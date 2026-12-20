@@ -39,6 +39,8 @@ export const RANK = {
   drawn: 45,
   /** The children. */
   children: 50,
+  /** The node items of the list a formula gives, after its typed rows (FX6, docs/plans/fx6-nodes-and-lists.md D29). */
+  formulaList: 55,
   /** An empty outline's add row. */
   add: 60,
   /** References at a page's foot, after its rows. */

@@ -125,6 +125,28 @@ describe('RowsModel', () => {
     expect(m.levels().map((r) => r.key)).toEqual(['host', 'child'])
   })
 
+  it('a formula’s list comes after its typed rows, and before the row that adds one (FX6, D29)', () => {
+    const { m, row, stop, list } = build()
+    row('formula', null)
+    list(null, [RANK.children], ['formula'])
+    row('typed', 'formula')
+    row('item1', 'formula')
+    row('item2', 'formula')
+    stop('stop:more-items', 'formula')
+    stop('stop:add', 'formula')
+    list('formula', [RANK.add], ['stop:add'])
+    list('formula', [RANK.formulaList], ['item1', 'item2', 'stop:more-items'])
+    list('formula', [RANK.children], ['typed'])
+    expect(keys(m)).toEqual(['formula', 'typed', 'item1', 'item2', 'stop:more-items', 'stop:add'])
+    // An item is a row under the formula's: one level in, as a typed row is.
+    expect(m.visible().map((r) => [r.key, r.depth])).toEqual([
+      ['formula', 0],
+      ['typed', 1],
+      ['item1', 1],
+      ['item2', 1],
+    ])
+  })
+
   it('a key under two parents is two rows, each in its parent’s place', () => {
     const { m, row, list } = build()
     row('p', null)

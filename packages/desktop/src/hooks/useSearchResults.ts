@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useRef, useState, type MutableRefObject, type RefObject } from 'react'
 import type { BlockWithPlacement, SearchQuery } from '@aleph/shared'
 import { keptByRetest } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
@@ -112,7 +112,6 @@ export function useSearchResults(
   // across writes, so a new query starts from a clean list.
   const shown = useRef({ key: '', items: [] as BlockWithPlacement[], json: '[]' })
   const held = useRef(new Set<string>())
-  const inside = useRef(false)
 
   // Stable cache key so the effect doesn't fire when an equal query is
   // re-built each render.
@@ -120,27 +119,11 @@ export function useSearchResults(
   const listKey = query ? listKeyOf(blockId, query) : `${blockId}\n${queryKey}`
   const holds = holdWithin !== undefined && query !== null
 
-  // Where the user works: inside the search node or elsewhere. A menu, a
-  // picker or a dialog renders in a portal outside the app's root and
-  // counts as neither, so a result's right-click menu keeps its row inside.
-  useEffect(() => {
-    if (!holds) return
-    const root = document.getElementById('root')
-    inside.current = holdWithin.current?.contains(document.activeElement) ?? false
-    const onActivity = (e: Event) => {
-      if (!(e.target instanceof Node)) return
-      if (root !== null && !root.contains(e.target)) return
-      const now = holdWithin.current?.contains(e.target) ?? false
-      if (inside.current && !now && held.current.size > 0) setReleases((n) => n + 1)
-      inside.current = now
-    }
-    document.addEventListener('pointerdown', onActivity, true)
-    document.addEventListener('focusin', onActivity, true)
-    return () => {
-      document.removeEventListener('pointerdown', onActivity, true)
-      document.removeEventListener('focusin', onActivity, true)
-    }
-  }, [holds, holdWithin])
+  // Where the user works: inside the search node or elsewhere.
+  const release = useCallback(() => {
+    if (held.current.size > 0) setReleases((n) => n + 1)
+  }, [])
+  const inside = useWorkingInside(holds ? holdWithin : undefined, release)
 
   useEffect(() => {
     let cancelled = false as boolean
@@ -218,11 +201,41 @@ export function useSearchResults(
 }
 
 /**
+ * Whether the user works inside `within` (a search node, a formula's list) or
+ * elsewhere, by where the last press or focus landed; `left` is told as they
+ * move on. A menu, a picker or a dialog renders in a portal outside the app's
+ * root and counts as neither, so a row's right-click menu keeps it inside.
+ * With no `within`, nothing is heard.
+ */
+export function useWorkingInside(within: RefObject<HTMLElement | null> | undefined, left: () => void): MutableRefObject<boolean> {
+  const inside = useRef(false)
+  useEffect(() => {
+    if (within === undefined) return
+    const root = document.getElementById('root')
+    inside.current = within.current?.contains(document.activeElement) ?? false
+    const onActivity = (e: Event) => {
+      if (!(e.target instanceof Node)) return
+      if (root !== null && !root.contains(e.target)) return
+      const now = within.current?.contains(e.target) ?? false
+      if (inside.current && !now) left()
+      inside.current = now
+    }
+    document.addEventListener('pointerdown', onActivity, true)
+    document.addEventListener('focusin', onActivity, true)
+    return () => {
+      document.removeEventListener('pointerdown', onActivity, true)
+      document.removeEventListener('focusin', onActivity, true)
+    }
+  }, [within, left])
+  return inside
+}
+
+/**
  * `fresh`, with each row of `previous` that dropped out of it put back where
  * it was. Each is fetched again so it shows its new state (a tick struck
  * through); a node that is gone or in the trash stays out.
  */
-async function keepLeavers(
+export async function keepLeavers(
   previous: BlockWithPlacement[],
   fresh: BlockWithPlacement[],
 ): Promise<{ items: BlockWithPlacement[]; held: Set<string> }> {

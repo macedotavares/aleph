@@ -4,7 +4,7 @@ import { useDataVersion, useTopicVersion } from '../../contexts/DataVersion.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { parseSoleLink } from '../../lib/render-links.js'
 import { useCollapseContext } from '../../contexts/CollapseContext.js'
-import { LIBRARY_BLOCK_ID, FIELDS_KIND } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, FIELDS_KIND, FORMULA_KIND } from '@aleph/shared'
 import { useFieldNamePicker, type FieldChoice } from '../../hooks/useFieldNamePicker.js'
 import { serializeEditorDOM } from '../../lib/editor-dom.js'
 import { localDataService, rawLocalDataService } from '../../services/local-data-service.js'
@@ -22,6 +22,7 @@ import { useChildren } from '../../hooks/useChildren.js'
 import { useSearchQuery } from '../../hooks/useSearchQuery.js'
 import type { SearchQuery } from '@aleph/shared'
 import { useSearchResults } from '../../hooks/useSearchResults.js'
+import { useKeptList, useOpensFirstList } from '../../hooks/useFormulaList.js'
 import { useNewResultsLook } from '../../hooks/useNewResultsLook.js'
 import { usePropertyDefinitionMode, usePropertyDefinitionSetBy } from '../../contexts/PropertyDefinitionsContext.js'
 import { definitionRows } from '../../lib/definition-rows.js'
@@ -314,7 +315,14 @@ export function useRowStructure(props: OutlineItemProps, fromShape: ReturnType<t
   // with no children of its own. Fields count, empty ones too: a tag's
   // fields are something the row shows, so its folded bullet draws the disc
   // (#1521, 2026-12-10; from 2026-10-13 it took a value held).
-  const hasHiddenContent = hasChildren || hasInheritedFields || hasProperties || searchPanel || hasSettingsRows
+  // A formula whose value is a list shows its items under its rows (FX6, D24, D27): something its fold hides, and shows.
+  const formulaList = useKeptList(item.block.kind === FORMULA_KIND && decoration.belowSlots.includes('children') ? item.block.id : null, item.facts?.formula)
+  const listsItems = formulaList !== null && formulaList.length > 0
+  const openOwnFold = useCallback(() => {
+    ensureExpanded(effectiveCollapseKey)
+  }, [ensureExpanded, effectiveCollapseKey])
+  useOpensFirstList(listsItems, fromShape.editingFrom !== null, openOwnFold)
+  const hasHiddenContent = hasChildren || hasInheritedFields || hasProperties || searchPanel || hasSettingsRows || listsItems
   // When this row is the primary row of a non-collapsible host (an in-place
   // portal panel via Alt+Click), `BlockRowShell` forces the body open
   // regardless of the row's own collapse state — so a togglable bullet there
@@ -326,7 +334,7 @@ export function useRowStructure(props: OutlineItemProps, fromShape: ReturnType<t
   // query, or its Properties section. Cmd+Opt+← closes the row with its
   // level, rows under it or none; the query panel keeps its own state (your
   // answers of 2026-11-13).
-  const foldShows = !collapsed && (searchPanel || hasProperties || hasInheritedFields || hasSettingsRows)
+  const foldShows = !collapsed && (searchPanel || hasProperties || hasInheritedFields || hasSettingsRows || listsItems)
 
   // Reactive wrapper-collapse: when this row's local children transition from
   // some-to-zero AND its content is a sole-link to a different block (i.e.
@@ -459,6 +467,7 @@ export function useRowStructure(props: OutlineItemProps, fromShape: ReturnType<t
     filterAbove,
     filterHere,
     foldShows,
+    formulaList,
     hasChildren,
     hasInheritedFields,
     hasProperties,

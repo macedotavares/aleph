@@ -8,6 +8,7 @@ import type {
   FormulaCandidate,
   FormulaCaret,
   FormulaFieldAnswer,
+  FormulaItems,
   FormulaPointFit,
   FormulaPreview,
   FormulaSlotShape,
@@ -19,6 +20,11 @@ import { invoke } from './ipc.js'
 /** Each id's value as a link to it yields it: a formula's kept result or pending, any other node's own. */
 export async function readFormulaValues(ids: string[]): Promise<Record<string, KeptFormula>> {
   return invoke<Record<string, KeptFormula>>('read_formula_values', { ids })
+}
+
+/** Items `from` to `from + count` of the list the formula `id` gives (FX6, D20): its nodes' ids or its plain values, with how many it holds; pending while it is worked out. */
+export async function readFormulaItems(args: { id: string; from: number; count: number }): Promise<FormulaItems> {
+  return invoke<FormulaItems>('read_formula_items', args)
 }
 
 /** Each of `ids` whose text holds a formula in its sentence: its text and its formulas' values (#1641). One left out holds none. */

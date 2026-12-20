@@ -6,7 +6,9 @@ import { useWorkspaceSetting } from '../lib/workspace-settings.js'
 // docs/plans/fx2-formula-rows.md 2.6, design-system D144), decorations of the
 // one row primitive (rule §10): at rest, its name and its value in place of
 // the formula; while the caret is in it, the faint result after the row's own
-// editable. Every state changes at once (motion rules 1, 2 and 6).
+// editable. Every state changes at once (motion rules 1, 2 and 6). A formula
+// whose value is a list shows it in words in both (FX6, D26), and its items
+// under the row (`FormulaListRows`).
 
 /** What a pending value says to a screen reader. */
 const PENDING_NAME = 'Calculating…'
@@ -20,8 +22,14 @@ const SIGN = (
   </span>
 )
 
-function useFormulaOptions() {
+/** The workspace's marks, for a formula's results as its row and the list under it show them. */
+export function useFormulaOptions() {
   return formulaOptionsOfNumbers(useWorkspaceSetting('numbers'))
+}
+
+/** A formula row's name as plain text; null when it has none. */
+export function formulaNameOf(content: string, options: ReturnType<typeof useFormulaOptions>): string | null {
+  return formulaRowShown(content, NOTHING, options).name
 }
 
 /**
@@ -38,7 +46,7 @@ export function FormulaRest({ content, kept, onPress }: { content: string; kept:
     onPress()
   }
   if (kept === undefined || 'pending' in kept) {
-    const { name } = formulaRowShown(content, NOTHING, options)
+    const name = formulaNameOf(content, options)
     return (
       <span className="formula-rest" data-formula-state="pending" onMouseDown={onMouseDown}>
         {name !== null && <span className="formula-name">{name}</span>}

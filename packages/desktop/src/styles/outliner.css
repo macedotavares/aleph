@@ -631,6 +631,35 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
   font-variant-numeric: tabular-nums;
   user-select: none;
 }
+/* The list a formula gives, under its row (FX6, design-system D170): its
+   items after the row's typed rows, in the same column, on the same guide.
+   With typed rows above, a line parts what was typed from what the formula
+   found, from the rows' left edge across the column, with the space of a
+   row's text padding on each side. Nothing here animates: the row's own fold
+   opens and closes the region (motion rule 2). */
+.formula-list.is-ruled {
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--rule);
+}
+/* A plain value of a list: a read-only row. Its dot is the node's dot at two
+   thirds of the size, in --ink-faint, so a value reads as lighter than a
+   node; it scales about the glyph box's centre, which stays on the bullets'
+   column and the text's first line (`e2e/formula-lists.spec.ts` reads both
+   from pixels). The pointer over it changes nothing, and its text is plain
+   text a pointer can select and copy. */
+.formula-value-row > .outline-item-toggle {
+  --bullet-rest: var(--ink-faint);
+}
+.formula-value-row > .outline-item-toggle svg {
+  transform: scale(0.6667);
+}
+.formula-value-text {
+  cursor: text;
+  font-variant-numeric: tabular-nums;
+  -webkit-user-select: text;
+  user-select: text;
+}
 /* A link in a formula's text (backlog #1653, design-system D166): one pill
    on a reference chip's ground (D159), the node's name in the pill's ink and,
    while the formula is edited, its value faint after it, drawn here from
@@ -973,16 +1002,20 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
    Each children list scopes `--thread` to itself, the toggle of its child on
    the path names it, and the list's `::after` runs from its top to that
    toggle's centre (anchor positioning), so the thread's length is the
-   layout's, whatever the rows above hold. */
+   layout's, whatever the rows above hold. A formula's list (`.formula-list`,
+   D170) stands in its row's children list, so the thread runs to one of its
+   node items as it does to a typed row. */
 .outline-item-children {
   anchor-scope: --thread;
 }
 
-.outline-item-children > .outline-item:not(.block-properties-item):is(:focus-within, [data-on-path]) > .outline-item-row > .outline-item-toggle {
+.outline-item-children > .outline-item:not(.block-properties-item):is(:focus-within, [data-on-path]) > .outline-item-row > .outline-item-toggle,
+.outline-item-children > .formula-list > .outline-item:not(.block-properties-item):is(:focus-within, [data-on-path]) > .outline-item-row > .outline-item-toggle {
   anchor-name: --thread;
 }
 
-.outline-item-children:has(> .outline-item:not(.block-properties-item):is(:focus-within, [data-on-path]))::after {
+.outline-item-children:has(> .outline-item:not(.block-properties-item):is(:focus-within, [data-on-path]))::after,
+.outline-item-children:has(> .formula-list > .outline-item:not(.block-properties-item):is(:focus-within, [data-on-path]))::after {
   content: '';
   position: absolute;
   /* On the guide (9px), to the bullet's edge, under a folded row's disc. */
@@ -1000,7 +1033,8 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
 
 /* From the ancestor's own bullet down to its children, past its text and
    anything under it (a note, images), where the guide starts. */
-.outline-item:not(.block-properties-item):has(> .outline-item-children > .outline-item:not(.block-properties-item):is(:focus-within, [data-on-path])) > .outline-item-row::after {
+.outline-item:not(.block-properties-item):has(> .outline-item-children > .outline-item:not(.block-properties-item):is(:focus-within, [data-on-path])) > .outline-item-row::after,
+.outline-item:not(.block-properties-item):has(> .outline-item-children > .formula-list > .outline-item:not(.block-properties-item):is(:focus-within, [data-on-path])) > .outline-item-row::after {
   content: '';
   position: absolute;
   left: 9px;
@@ -1020,14 +1054,17 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
    and comes back at once when the thread goes, as the thread does; while
    the row travels, the thread waits and the guide stays. Anything after the
    last row in the list (a "show more", an add row) keeps the guide. */
-.outline-item-children:has(> .outline-item:last-child:not(.block-properties-item):is(:focus-within, [data-on-path]):not([style*='translate']:not([data-landed])))::before {
+.outline-item-children:has(> .outline-item:last-child:not(.block-properties-item):is(:focus-within, [data-on-path]):not([style*='translate']:not([data-landed])))::before,
+.outline-item-children:has(> .formula-list:last-child > .outline-item:last-child:not(.block-properties-item):is(:focus-within, [data-on-path]):not([style*='translate']:not([data-landed])))::before {
   opacity: 0;
   transition: opacity var(--motion-quick) var(--ease-out);
 }
 
 @starting-style {
   .outline-item-children:has(> .outline-item:not(.block-properties-item):is(:focus-within, [data-on-path]))::after,
-  .outline-item:not(.block-properties-item):has(> .outline-item-children > .outline-item:not(.block-properties-item):is(:focus-within, [data-on-path])) > .outline-item-row::after {
+  .outline-item-children:has(> .formula-list > .outline-item:not(.block-properties-item):is(:focus-within, [data-on-path]))::after,
+  .outline-item:not(.block-properties-item):has(> .outline-item-children > .outline-item:not(.block-properties-item):is(:focus-within, [data-on-path])) > .outline-item-row::after,
+  .outline-item:not(.block-properties-item):has(> .outline-item-children > .formula-list > .outline-item:not(.block-properties-item):is(:focus-within, [data-on-path])) > .outline-item-row::after {
     opacity: 0;
   }
 }
@@ -1039,7 +1076,9 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
    from the travel's first frame, and fades back in over `quick` once the
    row has landed (`BlockRowShell`'s `data-landed`). */
 .outline-item-children:has(> .outline-item:not(.block-properties-item):is(:focus-within, [data-on-path])[style*='translate']:not([data-landed]))::after,
-.outline-item:has(> .outline-item-children > .outline-item:not(.block-properties-item):is(:focus-within, [data-on-path])[style*='translate']:not([data-landed])) > .outline-item-row::after {
+.outline-item-children:has(> .formula-list > .outline-item:not(.block-properties-item):is(:focus-within, [data-on-path])[style*='translate']:not([data-landed]))::after,
+.outline-item:has(> .outline-item-children > .outline-item:not(.block-properties-item):is(:focus-within, [data-on-path])[style*='translate']:not([data-landed])) > .outline-item-row::after,
+.outline-item:has(> .outline-item-children > .formula-list > .outline-item:not(.block-properties-item):is(:focus-within, [data-on-path])[style*='translate']:not([data-landed])) > .outline-item-row::after {
   opacity: 0;
   transition: none;
 }

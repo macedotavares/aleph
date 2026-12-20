@@ -75,7 +75,7 @@ function OutlineItemRow(props: OutlineItemProps) {
   const content = useRowContent(props, shape, structure, gestures, editor)
   const pointer = useRowPointer(props, { shape, structure, enter, gestures, editor, content })
   const menu = useRowMenu(props, shape, structure, gestures, content)
-  const childRows = useRowChildren(props, shape, structure)
+  const childRows = useRowChildren(props, shape, structure, OutlineItem)
   const {
     atKeyRow,
     atLibraryTop,
@@ -274,7 +274,7 @@ function OutlineItemRow(props: OutlineItemProps) {
     listedChildren,
     showMore,
     tabs,
-    tagSlotAddRow,
+    afterRows,
     taskCountLabel,
     valuesArrive,
     valuesKeys,
@@ -800,7 +800,7 @@ function OutlineItemRow(props: OutlineItemProps) {
           hasInheritedFields ||
           searchPanel ||
           hasSettingsRows ||
-          tagSlotAddRow !== null ||
+          afterRows !== null ||
           belowSlotAppend != null ? (
             <NoLayouts>
               {hasSettingsRows &&
@@ -870,7 +870,7 @@ function OutlineItemRow(props: OutlineItemProps) {
                   {firstRun === null && showMore}
                 </LaidOutChildren>
               )}
-              {tagSlotAddRow}
+              {afterRows}
               {belowSlotAppend}
             </NoLayouts>
           ) : null

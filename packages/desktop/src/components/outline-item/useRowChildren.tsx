@@ -4,8 +4,9 @@ import { countTasks } from '../../lib/task.js'
 import { firstRunOf } from '../../lib/held-list.js'
 import { entryRowKeys, viewEntries } from '../../lib/view-rows.js'
 import { useOwnRowsArrive } from '../../lib/definition-rows.js'
-import { useCallback, useMemo } from 'react'
+import { useCallback, useMemo, type ComponentType } from 'react'
 import { ShowMoreRows } from '../ShowMoreRows.js'
+import { FormulaListRows } from '../FormulaListRows.js'
 import { LIST_FIRST_WINDOW, FIELDS_KIND, type Block, type BlockWithPlacement, type TagContainerKind } from '@aleph/shared'
 import { isDrawnTemplate } from '../../lib/tag-slots.js'
 import { AddBlockRow } from '../AddBlockRow.js'
@@ -19,11 +20,16 @@ import { useNodeTabs } from '../../hooks/useNodeTabs.js'
 import type { ListDress } from '../../contexts/ListLayoutContext.js'
 import { listEnd } from '../../hooks/useChildren.js'
 
-export function useRowChildren(props: OutlineItemProps, fromShape: ReturnType<typeof useRowShape>, fromStructure: ReturnType<typeof useRowStructure>) {
-  const { item, parentBlockId } = props
-  const { decoration, effectiveCollapseKey, hasDefinitionRows, hasSettingsRows, readOnly } = fromShape
+/** `Row`: the row primitive itself, for the rows a formula's list draws under this one; imported here, it would close a cycle of imports. */
+export function useRowChildren(
+  props: OutlineItemProps,
+  fromShape: ReturnType<typeof useRowShape>,
+  fromStructure: ReturnType<typeof useRowStructure>,
+  Row: ComponentType<OutlineItemProps>,
+) {
+  const { item } = props
+  const { decoration, hasDefinitionRows, hasSettingsRows, readOnly } = fromShape
   const {
-    addTagSlotRow,
     children,
     childrenHeld,
     childrenLoading,
@@ -35,7 +41,6 @@ export function useRowChildren(props: OutlineItemProps, fromShape: ReturnType<ty
     ownRows,
     readsChildren,
     rowFacts,
-    slotKind,
     storedChildren,
     wantChildren,
   } = fromStructure
@@ -83,21 +88,6 @@ export function useRowChildren(props: OutlineItemProps, fromShape: ReturnType<ty
         }}
       />
     ) : null
-  // A tag's Fields and Template each end in their + row, open, on its page
-  // and on the Tags page alike (docs/plans/tag-page-config-only.md). A
-  // drawn Template's reads read-only and keeps it; a read-only outline's
-  // written lists take none.
-  const tagSlotAddRow =
-    slotKind !== null && !collapsed && (!readOnly || isDrawnTemplate(item.block.id)) ? (
-      <TagSlotAddRow
-        slotKind={slotKind}
-        parentBlockId={parentBlockId}
-        collapseKey={effectiveCollapseKey}
-        blockId={item.block.id}
-        addTagSlotRow={addTagSlotRow}
-      />
-    ) : null
-
   // The document's dress (docs/plans/document-view.md), and a card's or the open tab's (docs/plans/page-layouts.md).
   const { itemClass, inDocument, childDocument } = rowDress(item.block, isSearchKind, decoration.dayHeading === true, fromShape, fromStructure.hasChildren)
   return {
@@ -112,11 +102,54 @@ export function useRowChildren(props: OutlineItemProps, fromShape: ReturnType<ty
     listedChildren,
     showMore,
     tabs,
-    tagSlotAddRow,
+    afterRows: rowsAfter(props, fromShape, fromStructure, Row),
     taskCountLabel,
     valuesArrive,
     valuesKeys,
   }
+}
+
+/** A formula's list while its row is folded: nothing drawn, and not nothing. */
+const FOLDED_LIST = <></>
+
+/** What follows a row's own rows: a tag slot's + row while the row is open, or the list a formula gives. Null with neither. */
+function rowsAfter(
+  { item, parentBlockId, ancestorIds, onHoist }: OutlineItemProps,
+  { effectiveCollapseKey, readOnly, childTagContext }: ReturnType<typeof useRowShape>,
+  { addTagSlotRow, collapsed, formulaList, hasChildren, slotKind }: ReturnType<typeof useRowStructure>,
+  Row: ComponentType<OutlineItemProps>,
+) {
+  // A tag's Fields and Template each end in their + row, open, on its page
+  // and on the Tags page alike (docs/plans/tag-page-config-only.md). A
+  // drawn Template's reads read-only and keeps it; a read-only outline's
+  // written lists take none.
+  if (slotKind !== null && !collapsed && (!readOnly || isDrawnTemplate(item.block.id))) {
+    return (
+      <TagSlotAddRow
+        slotKind={slotKind}
+        parentBlockId={parentBlockId}
+        collapseKey={effectiveCollapseKey}
+        blockId={item.block.id}
+        addTagSlotRow={addTagSlotRow}
+      />
+    )
+  }
+  // The list a formula gives, after its typed rows (FX6, docs/plans/fx6-nodes-and-lists.md D24): each node the row primitive, as a search node's result is.
+  if (formulaList === null || formulaList.length === 0) return null
+  // Folded, the list is not drawn, and the row still has something under it: its body is its own to close and open (`BlockRowShell`'s `hasBelow`).
+  if (collapsed) return FOLDED_LIST
+  return (
+    <FormulaListRows
+      item={item}
+      parentBlockId={parentBlockId}
+      ancestorIds={ancestorIds}
+      tagContext={childTagContext}
+      onHoist={onHoist}
+      list={formulaList}
+      ruled={hasChildren}
+      Row={Row}
+    />
+  )
 }
 
 /** A row's dress: the classes on its item, whether it stands in a document, and the document its own rows stand in. */
