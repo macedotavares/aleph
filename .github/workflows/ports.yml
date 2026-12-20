@@ -30,7 +30,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest]
+        os: [windows-latest, ubuntu-latest, ubuntu-24.04-arm]
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -49,6 +49,8 @@ jobs:
         run: pnpm typecheck
       - name: The model semantic search ships with
         run: node scripts/fetch-model.mjs
+      - name: The map's world
+        run: pnpm exec tsx scripts/map-world.ts
       - name: Build
         run: node_modules/.bin/electron-vite build
       - name: Package, unpacked (Windows)
@@ -57,9 +59,15 @@ jobs:
       - name: Package, unpacked (Linux)
         if: runner.os == 'Linux'
         run: node_modules/.bin/electron-builder --linux --dir
+      - name: Only this platform's and CPU's binaries (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          arch=$([ "$RUNNER_ARCH" = ARM64 ] && echo arm64 || echo x64)
+          dir=release/linux-unpacked; [ "$arch" = arm64 ] && dir=release/linux-arm64-unpacked
+          pnpm exec tsx scripts/check-linux-package.ts "$dir" "$arch"
       - uses: actions/upload-artifact@v4
         with:
-          name: aleph-${{ runner.os }}
+          name: aleph-${{ runner.os }}-${{ runner.arch }}
           path: packages/desktop/release/*-unpacked
           retention-days: 7
       - name: Installer (Windows)
@@ -71,7 +79,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: inputs.installers
         with:
-          name: aleph-${{ runner.os }}-installers
+          name: aleph-${{ runner.os }}-${{ runner.arch }}-installers
           path: |
             packages/desktop/release/*.exe
             packages/desktop/release/*.AppImage

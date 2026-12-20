@@ -151,9 +151,57 @@ linux:
   category: Office
   # The package name is scoped (@aleph/desktop), which is not a safe file name.
   executableName: aleph
-  icon: build/exports/icon-iOS-Default-1024@1x.png
+  # The icon at the sizes desktops look up (16 to 512), made from
+  # build/exports/icon-iOS-Default-1024@1x.png. One 1024px file gave the
+  # theme a 1024x1024 folder alone, which every launcher had to scale.
+  icon: build/icons
+  synopsis: A tool for thought
+  description: Aleph is a block-based tool for thought. Your notes are a folder of plain Org files, with an outliner, a graph, semantic search and history on top.
   maintainer: Miguel Tavares <687343+macedotavares@users.noreply.github.com>
   artifactName: Aleph-${version}-${arch}.${ext}
+  desktop:
+    entry:
+      # The window's WM_CLASS and Wayland app_id are both "aleph" (the
+      # executable's name), and the match is case-sensitive. electron-builder
+      # writes the product name, "Aleph", here by default.
+      StartupWMClass: aleph
+      Keywords: notes;outliner;org;knowledge;graph;
+  # Linux keeps only this architecture's Linux binaries, as the Mac's build
+  # keeps the Mac's (see mac.files): no macOS or Windows libraries, no other
+  # CPU's, no musl builds (Electron needs glibc), and none of ONNX Runtime's
+  # CUDA and TensorRT providers, which semantic search never asks for (it
+  # runs on the CPU, packages/embeddings). better-sqlite3 loads a prebuilt
+  # binary, so its C sources stay out too. Together that was about 450 MB
+  # of the 0.1.77 deb's 1 GB installed.
+  files:
+    - out/**/*
+    - package.json
+    - licenses/**/*
+    - '!**/node_modules/onnxruntime-node/bin/napi-v6/darwin/**'
+    - '!**/node_modules/onnxruntime-node/bin/napi-v6/win32/**'
+    - '!**/node_modules/onnxruntime-node/bin/napi-v6/linux/!(${arch})/**'
+    - '!**/node_modules/onnxruntime-node/bin/napi-v6/linux/*/libonnxruntime_providers_cuda.so'
+    - '!**/node_modules/onnxruntime-node/bin/napi-v6/linux/*/libonnxruntime_providers_tensorrt.so'
+    - '!**/node_modules/better-sqlite3/prebuilds/!(linux-${arch}.node)'
+    - '!**/node_modules/better-sqlite3/{deps,src}/**'
+    - '!**/node_modules/better-sqlite3/binding.gyp'
 
 deb:
   packageName: aleph
+  packageCategory: editors
+  # electron-builder's default list, plus what the binary links that GTK
+  # does not bring: ALSA, GBM and xkbcommon (readelf -d on 0.1.77's aleph).
+  # On Debian 13 and Ubuntu 24.04 the t64 packages provide these names.
+  depends:
+    - libgtk-3-0
+    - libnotify4
+    - libnss3
+    - libxss1
+    - libxtst6
+    - xdg-utils
+    - libatspi2.0-0
+    - libuuid1
+    - libsecret-1-0
+    - libasound2
+    - libgbm1
+    - libxkbcommon0
