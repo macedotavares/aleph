@@ -136,3 +136,12 @@ export function rebindKeysTo(ctx: Ctx, definitionId: string): void {
   }
   ctx.requestOrgSync()
 }
+
+/** The keys nodes hold with no definition behind them, by name: a search's Property list offers them (docs/plans/ad-hoc-keys.md, step 3). */
+export function bareKeys(ctx: Ctx): string[] {
+  return statement(
+    ctx.db,
+    'SELECT DISTINCT key FROM block_properties WHERE property_id IS NULL AND block_id NOT IN (SELECT block_id FROM trash) ORDER BY key COLLATE NOCASE',
+    { pluck: true },
+  ).all() as string[]
+}

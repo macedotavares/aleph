@@ -18,7 +18,7 @@ import { searchBlockItems } from './picker/blockItems.js'
 import { contentToPlainText } from '../lib/render-links.js'
 import { loadPropertyValueEntries } from '../lib/property-value-entries.js'
 import { RemoveButton } from './buttons/RemoveButton.js'
-import type { ClauseDraft } from '../lib/search-draft.js'
+import { isBareKeyId, type ClauseDraft } from '../lib/search-draft.js'
 import { Icon } from './Icon.js'
 import { Select } from './buttons/Select.js'
 import { TextInput } from './buttons/TextInput.js'
@@ -971,7 +971,7 @@ function PropertyClauseEditor({
             Edited clauses read the block's times. */}
         {definitions.filter((d) => d.setBy === null).map((d) => (
           <option key={d.id} value={d.id}>
-            {formatPropertyName(d.name)}
+            {formatPropertyName(d.name)}{isBareKeyId(d.id) ? ' · ad hoc' : ''}
           </option>
         ))}
       </Select>

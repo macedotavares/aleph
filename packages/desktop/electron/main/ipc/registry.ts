@@ -341,6 +341,7 @@ const UNCHECKED: Record<string, Handler> = {
   get_options_container: (c, x) => propertyDefinitions.getOptionsContainer(c, a(x, 'defId')),
   bind_typed_field_row: (c, x) => typedFieldRows.bindTypedFieldRow(c, a(x, 'blockId'), x['defId'] as string | null | undefined),
   promote_adhoc_key: (c, x) => adhoc.promoteAdhocKey(c, a(x, 'key')),
+  get_bare_keys: (c) => adhoc.bareKeys(c),
   unpromote_adhoc_key: (c, x) => {
     adhoc.unpromoteAdhocKey(c, a(x, 'receipt'))
   },

@@ -3,7 +3,7 @@ import type { PropertyDefinition, TagOp } from '@aleph/shared'
 import { useTagSchemas } from './useTagSchemas.js'
 import { localDataService } from '../services/local-data-service.js'
 import { formatPropertyName } from '../lib/property-display.js'
-import { allowedPropertiesFor, positiveTagsOf, type ClauseDraft, type Combinator, type PanelDraft } from '../lib/search-draft.js'
+import { allowedPropertiesFor, isBareKeyId, positiveTagsOf, type ClauseDraft, type Combinator, type PanelDraft } from '../lib/search-draft.js'
 
 /**
  * What the tags and properties already chosen leave open to the search
@@ -57,7 +57,7 @@ export function useSearchConstraints(draft: PanelDraft, setDraft: Dispatch<SetSt
     for (const c of draft.clauses) {
       if (c.kind === 'property' && c.propertyId) inUse.add(c.propertyId)
     }
-    return definitions.filter((d) => allowedPropertyIds.has(d.id) || inUse.has(d.id))
+    return definitions.filter((d) => allowedPropertyIds.has(d.id) || inUse.has(d.id) || isBareKeyId(d.id))
   }, [definitions, allowedPropertyIds, draft.clauses])
 
   const firstOrphanedProperty = (clauses: ClauseDraft[]) => firstOrphaned(clauses, tagSchemas, propertyById)
@@ -106,7 +106,7 @@ function useAllowedTags(clauses: ClauseDraft[], combinator: Combinator): Set<str
   const propertyIdsKey = useMemo(() => {
     const out: string[] = []
     for (const c of clauses) {
-      if (c.kind === 'property' && !c.not && c.propertyId) out.push(c.propertyId)
+      if (c.kind === 'property' && !c.not && c.propertyId && !isBareKeyId(c.propertyId)) out.push(c.propertyId)
     }
     return JSON.stringify(Array.from(new Set(out)).sort())
   }, [clauses])
@@ -160,7 +160,7 @@ async function firstOrphaned(
   const allowed = allowedPropertiesFor(clauses, (tag) => schemas.get(tag))
   if (allowed === null) return null
   for (const c of clauses) {
-    if (c.kind !== 'property' || !c.propertyId) continue
+    if (c.kind !== 'property' || !c.propertyId || isBareKeyId(c.propertyId)) continue
     if (allowed.has(c.propertyId)) continue
     const def = propertyById.get(c.propertyId)
     return def ? formatPropertyName(def.name) : 'property'

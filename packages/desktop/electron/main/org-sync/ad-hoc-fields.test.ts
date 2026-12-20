@@ -17,7 +17,8 @@ import { loadWorkspace } from './load.js'
 import { serializeWorkspace } from './sync.js'
 import { writtenValues } from '../../../test-support/org-text.js'
 import { writtenLabel } from '../services/labels.js'
-import { present } from '@aleph/shared'
+import { present, type FilterNode } from '@aleph/shared'
+import { executeSearchQuery } from '../services/search.js'
 import { updateBlock } from '../services/block-edits.js'
 import { removePlacement } from '../services/placement-edits.js'
 
@@ -25,6 +26,7 @@ const PLAIN = 'ab000000-0000-4000-a000-000000000001'
 const TAGGED = 'ab000000-0000-4000-a000-000000000002'
 const ROW = 'ab000000-0000-4000-a000-000000000003'
 const UNDER_ROW = 'ab000000-0000-4000-a000-000000000004'
+const WALK = 'ab000000-0000-4000-a000-000000000005'
 const STATUS = 'a2000000-0000-4000-a000-000000000001'
 const RATING = 'a2000000-0000-4000-a000-000000000002'
 const TAG_RECIPE = 'a3000000-0000-4000-a000-000000000001'
@@ -32,13 +34,21 @@ const STAMP = '[2026-12-20 Sun 09:00]'
 
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
 
-// An untagged row holding a row with one of its own, and a #recipe row whose tag binds Rating.
+// An untagged row holding a row with one of its own, a row holding Mood, a key no definition names,
+// and a #recipe row whose tag binds Rating.
 const SOURCE = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Library
 ${drawer('00000000-0000-0000-0000-000000000002')}*** A loose idea
 ${drawer(PLAIN)}**** Status:: first draft
 ${drawer(ROW)}***** a point under it
-${drawer(UNDER_ROW)}*** Lentil soup  :recipe:
+${drawer(UNDER_ROW)}*** An evening walk
+${drawer(WALK)}**** Properties
+:PROPERTIES:
+:KIND: properties
+:END:
+***** Mood
+****** calm
+*** Lentil soup  :recipe:
 ${drawer(TAGGED)}** Tags
 ${drawer('00000000-0000-0000-0000-000000000004')}*** recipe
 ${drawer(TAG_RECIPE)}**** Fields
@@ -47,6 +57,18 @@ ${drawer('a3000000-0000-4000-a000-000000000002', ':KIND: fields\n')}***** [[id:$
 ${drawer('00000000-0000-0000-0000-000000000005')}*** Status
 ${drawer(STATUS, ':TYPE: free\n:MULTI: true\n')}*** Rating
 ${drawer(RATING, ':TYPE: free\n:MULTI: true\n')}`
+
+async function withCtxAsync<T>(fn: (ctx: Ctx) => Promise<T>): Promise<T> {
+  const dir = mkdtempSync(join(tmpdir(), 'aleph-ad-hoc-fields-'))
+  const db = openDatabase(dir)
+  try {
+    loadWorkspace(db, SOURCE)
+    return await fn({ db, requestOrgSync: () => {} })
+  } finally {
+    db.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
 
 function withCtx<T>(fn: (ctx: Ctx) => T): T {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-ad-hoc-fields-'))
@@ -129,5 +151,21 @@ describe('a row typed into a field', () => {
     expect(values).toEqual([[STATUS, 'adhoc', ROW]])
     expect(under).toEqual([UNDER_ROW])
     expect(places).toBe(0)
+  })
+})
+
+// Searches over every key (step 3): a clause on a key no definition names
+// finds the nodes holding it ad hoc.
+describe('a clause on a bare key', () => {
+  const found = (filter: FilterNode) => withCtxAsync(async (ctx) => (await executeSearchQuery(ctx, PLAIN, { filter })).map((r) => r.block.id))
+
+  it('finds its holders by value, and by holding it', async () => {
+    expect(await found({ kind: 'property', key: 'Mood', op: 'eq', values: [{ type: 'free', raw: 'calm' }] })).toEqual([WALK])
+    expect(await found({ kind: 'property', key: 'Mood', op: 'exists', values: [] })).toEqual([WALK])
+    expect(await found({ kind: 'property', key: 'Mood', op: 'eq', values: [{ type: 'free', raw: 'restless' }] })).toEqual([])
+  })
+
+  it('finds nothing for a key nothing holds', async () => {
+    expect(await found({ kind: 'property', key: 'Weather', op: 'exists', values: [] })).toEqual([])
   })
 })

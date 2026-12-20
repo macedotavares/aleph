@@ -39,6 +39,7 @@ import { liveAmong } from './library-filing.js'
 import { WriteHold } from './write-hold.js'
 import {
   ABOVE_SQL,
+  BARE_KEY,
   MEANING_POOL_LIMIT,
   compileQuery,
   matchBlocks,
@@ -840,9 +841,9 @@ function valueReadsOf(node: FilterNode): ValueReads {
     if (n.kind === 'all' || n.kind === 'any') n.children.forEach(walk)
     else if (n.kind === 'not') walk(n.child)
     else if (n.kind === 'relation' && n.relation === 'references') any = true
-    // A key no definition holds reads no value; once one does, the
-    // definitions change and the query runs whole.
-    else if (n.kind === 'property' && n.propertyId !== undefined && n.propertyId !== null) out.add(n.propertyId)
+    // A key nothing holds reads no value; once one does, the definitions change and the query runs whole.
+    // A bare key reads the fields with no definition, kept as `''` (`fieldsNaming`).
+    else if (n.kind === 'property' && n.propertyId !== undefined && n.propertyId !== null) out.add(n.propertyId.startsWith(BARE_KEY) ? '' : n.propertyId)
   }
   walk(node)
   return any ? 'any' : out.size > 0 ? out : null

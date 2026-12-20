@@ -3,7 +3,7 @@ import type { PropertyDefinition } from '@aleph/shared'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { useHoldReveal } from '../contexts/RevealGate.js'
 import { localDataService } from '../services/local-data-service.js'
-import { draftToQuery, queryToDraft, type ClauseDraft, type PanelDraft, type QuerySource } from '../lib/search-draft.js'
+import { draftToQuery, queryToDraft, withBareKeys, type ClauseDraft, type PanelDraft, type QuerySource } from '../lib/search-draft.js'
 
 const SAVE_DEBOUNCE_MS = 250
 
@@ -107,7 +107,8 @@ function useHydratedDraft(blockId: string, sourceRef: MutableRefObject<QuerySour
   // hydration owns its own fetch and stays order-independent.
   useEffect(() => {
     let cancelled = false
-    void Promise.all([sourceRef.current?.load() ?? localDataService.getSearchQuery(blockId), localDataService.getPropertyDefinitions()]).then(([q, defs]) => {
+    const fields = Promise.all([localDataService.getPropertyDefinitions(), localDataService.getBareKeys()]).then(([d, keys]) => withBareKeys(d, keys))
+    void Promise.all([sourceRef.current?.load() ?? localDataService.getSearchQuery(blockId), fields]).then(([q, defs]) => {
       if (cancelled) return
       const idByKey = new Map(defs.map((d) => [d.name, d.id]))
       keyById.current = new Map(defs.map((d) => [d.id, d.name]))

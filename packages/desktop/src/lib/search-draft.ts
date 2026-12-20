@@ -1,5 +1,6 @@
 import type {
   FilterNode,
+  PropertyDefinition,
   PropertyOp,
   SearchQuery,
   SearchRelation,
@@ -358,3 +359,42 @@ export const NEW_CLAUSES: Array<{ label: string; make: () => ClauseDraft }> = [
   { label: '+ Place', make: () => ({ id: nextDraftId(), kind: 'relation', relation: 'made-at', target: '', depth: 0, not: false }) },
   { label: '+ Origin', make: () => ({ id: nextDraftId(), kind: 'origin', from: 'elsewhere', edited: 'any', not: false }) },
 ]
+
+/**
+ * A bare key a node holds with no definition behind it, as a search's
+ * Property list offers it: an entry shaped as a Text property whose id is
+ * `key:` and the key (the main process's `BARE_KEY`), so the clause's key
+ * maps go through it as through a definition (docs/plans/ad-hoc-keys.md, step 3).
+ */
+const BARE_KEY_ID = 'key:'
+
+/** Whether a clause's property is a bare key: it belongs to no tag, so it narrows none and none narrows it. */
+export function isBareKeyId(id: string): boolean {
+  return id.startsWith(BARE_KEY_ID)
+}
+
+/** The definitions, then the bare keys no definition names. */
+export function withBareKeys(defs: readonly PropertyDefinition[], keys: readonly string[]): PropertyDefinition[] {
+  const named = new Set(defs.map((d) => d.name))
+  const bare = keys.filter((k) => !named.has(k)).map((name): PropertyDefinition => ({ ...BARE_KEY_FIELD, id: `${BARE_KEY_ID}${name}`, name }))
+  return [...defs, ...bare]
+}
+
+const BARE_KEY_FIELD: Omit<PropertyDefinition, 'id' | 'name'> = {
+  type: 'free',
+  multi: true,
+  valuesMode: 'freeform',
+  suggestSaved: true,
+  defaultValue: null,
+  setBy: null,
+  inverseName: null,
+  partOf: false,
+  fromParent: false,
+  dateShow: 'both',
+  onTags: [],
+  tagSettings: [],
+  sourceTag: null,
+  hasSource: false,
+  createdAt: 0,
+  updatedAt: 0,
+}

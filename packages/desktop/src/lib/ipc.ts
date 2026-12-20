@@ -1610,9 +1610,8 @@ export async function bindTypedFieldRow(blockId: string, defId?: string | null):
 }
 
 /** "Turn into property" on an ad-hoc key. */
-export async function promoteAdhocKey(key: string): Promise<PromotedAdhocKey> {
-  return invoke<PromotedAdhocKey>('promote_adhoc_key', { key })
-}
+export const promoteAdhocKey = (key: string) => invoke<PromotedAdhocKey>('promote_adhoc_key', { key })
+export const getBareKeys = () => invoke<string[]>('get_bare_keys')
 
 export async function unpromoteAdhocKey(receipt: PromotedAdhocKey): Promise<void> {
   return invoke<undefined>('unpromote_adhoc_key', { receipt })

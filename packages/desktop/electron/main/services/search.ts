@@ -70,16 +70,12 @@ function resolvedValue(value: TypedValue): string {
 // ---------------------------------------------------------------------------
 
 /**
- * Resolve every `key` in the tree to a property-definition id, in place.
+ * Resolve every `key` in the tree to its field, in place: a definition's id,
+ * or a bare key (`FIELD_ID_SQL`). Stored queries name fields by key; the SQL
+ * works in ids, and one pre-pass keeps the translation in one place.
  *
- * Stored queries name properties by key; the SQL compiler works in ids. A
- * pre-pass keeps that translation in one place instead of threading a
- * connection through `translate` and repeating a subquery per clause.
- *
- * An unresolvable key leaves `propertyId` as undefined, which translates to a
- * clause that matches nothing — a query naming a deleted property returns
- * no rows rather than silently dropping the constraint and returning
- * everything.
+ * A key nothing holds leaves `propertyId` undefined, which matches nothing:
+ * a query naming a deleted property returns no rows rather than everything.
  */
 function resolvePropertyKeys(db: Database, node: FilterNode): void {
   switch (node.kind) {
@@ -92,20 +88,15 @@ function resolvePropertyKeys(db: Database, node: FilterNode): void {
     case 'not':
       resolvePropertyKeys(db, node.child)
       break
-    case 'tag':
-    case 'relation':
-    case 'text':
-    case 'time':
-    case 'task':
-    case 'shape':
-    case 'block-kind':
-    case 'origin':
+    case 'tag': case 'relation': case 'text': case 'time':
+    case 'task': case 'shape': case 'block-kind': case 'origin':
       break
     case 'property': {
       delete node.propertyId
       const key = node.key
       if (key !== undefined && key !== null) {
-        const id = db.prepare('SELECT pd.id FROM property_definitions pd CROSS JOIN blocks b ON b.id = pd.id WHERE b.content = ?').pluck().get(key) as string | undefined
+        // A key no definition names is a bare key, held ad hoc (docs/plans/ad-hoc-keys.md, step 3).
+        const id = statement(db, DEFINITION_OR_BARE_KEY_SQL, { pluck: true }).get(key, key) as string | undefined
         if (id !== undefined) node.propertyId = id
       }
       break
@@ -117,16 +108,21 @@ function resolvePropertyKeys(db: Database, node: FilterNode): void {
 // AST → SQL
 // ---------------------------------------------------------------------------
 
+/** A clause's field: a definition's id, or `key:` and a bare key no definition names, as a row holds it. */
+export const BARE_KEY = 'key:'
+const FIELD_ID_SQL = `COALESCE(bp.property_id, '${BARE_KEY}' || bp.key)`
+const DEFINITION_OR_BARE_KEY_SQL =
+  'SELECT pd.id FROM property_definitions pd CROSS JOIN blocks b ON b.id = pd.id WHERE b.content = ? ' +
+  `UNION ALL SELECT '${BARE_KEY}' || bp.key FROM block_properties bp WHERE bp.property_id IS NULL AND bp.key = ? LIMIT 1`
+
 /**
- * The value rows of one property on the outer `blocks b` row, each joined
- * to the block it points at (`vb`), keeping only values that hold
- * something (see `VALUE_IS_FILLED_SQL`). Binds one `?`: the property id.
+ * The value rows of one field on the outer `blocks b` row, each joined to the
+ * block it points at (`vb`), keeping only values that hold something (see
+ * `VALUE_IS_FILLED_SQL`). Binds one `?`: the field (`FIELD_ID_SQL`).
  */
 const FILLED_VALUES_SQL =
-  'FROM block_properties bp ' +
-  'JOIN block_property_values bpv ON bpv.property_id = bp.id ' +
-  'LEFT JOIN blocks vb ON vb.id = bpv.ref_block_id ' +
-  `WHERE bp.block_id = b.id AND bp.property_id = ? AND ${VALUE_IS_FILLED_SQL}`
+  'FROM block_properties bp JOIN block_property_values bpv ON bpv.property_id = bp.id LEFT JOIN blocks vb ON vb.id = bpv.ref_block_id ' +
+  `WHERE bp.block_id = b.id AND ${FIELD_ID_SQL} = ? AND ${VALUE_IS_FILLED_SQL}`
 
 /**
  * A value's text, as its cell displays it: the content of the block it
@@ -239,8 +235,7 @@ function tagSql(node: Extract<FilterNode, { kind: 'tag' }>, params: string[], li
 
 /** A field clause's SQL. */
 function propertySql(node: Extract<FilterNode, { kind: 'property' }>, params: string[]): string {
-  // Unresolvable property (deleted definition, or a key with no
-  // match) — match nothing rather than dropping the constraint.
+  // A key nothing holds, or a deleted definition: nothing, rather than dropping the constraint.
   const propertyId = node.propertyId
   if (propertyId === undefined || propertyId === null) {
     return '1=0'
@@ -731,6 +726,8 @@ function propertyCandidate(node: Extract<FilterNode, { kind: 'property' }>): Can
   // A clause a row with no value passes looks nothing up; every other
   // op needs the field filled.
   if (node.propertyId === undefined || node.propertyId === null || passesEmpty(node)) return null
+  // A bare key's holders, whatever its values: it has no type to read a day or a node by.
+  if (node.propertyId.startsWith(BARE_KEY)) return { sql: 'SELECT block_id AS id FROM block_properties WHERE property_id IS NULL AND key = ?', params: [node.propertyId.slice(BARE_KEY.length)] }
   // Is a day or a moment: the holders of the values on that day (D15, #1587).
   const day = node.op === 'eq' ? clauseDay(node.values, formatLocalDate(new Date())) : null
   if (day !== null) return { sql: DATE_HOLDERS_ON_DAY_SQL, params: [day, day, day, node.propertyId] }

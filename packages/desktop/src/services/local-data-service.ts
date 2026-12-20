@@ -448,6 +448,7 @@ export interface LocalDataService {
   bindTypedFieldRow(blockId: string, defId?: string | null): Promise<BoundFieldRow | null>
   searchFieldCandidates(tag: string, query: string): Promise<FieldCandidates>
   promoteAdhocKey(key: string): Promise<PromotedAdhocKey>
+  getBareKeys(): Promise<string[]>
   unpromoteAdhocKey(receipt: PromotedAdhocKey): Promise<void>
   addTagSlotRow(tagBlockId: string, kind: TagContainerKind): Promise<AddedTagSlotRow>
   getPropertyDefinitions(): Promise<PropertyDefinition[]>
@@ -761,6 +762,7 @@ class ElectronLocalDataService implements LocalDataService {
   bindTypedFieldRow(blockId: string, defId?: string | null) { return ipc.bindTypedFieldRow(blockId, defId) }
   searchFieldCandidates(tag: string, query: string) { return ipc.searchFieldCandidates(tag, query) }
   promoteAdhocKey(key: string) { return ipc.promoteAdhocKey(key) }
+  getBareKeys() { return ipc.getBareKeys() }
   unpromoteAdhocKey(receipt: PromotedAdhocKey) { return ipc.unpromoteAdhocKey(receipt) }
   addTagSlotRow(tagBlockId: string, kind: TagContainerKind) { return ipc.addTagSlotRow(tagBlockId, kind) }
   // Promoting a row to Fields binds its children, which can mint definitions.
