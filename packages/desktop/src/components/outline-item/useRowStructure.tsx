@@ -28,6 +28,7 @@ import { definitionRows } from '../../lib/definition-rows.js'
 import { useAddTagSlotRow } from '../../hooks/useAddTagSlotRow.js'
 import { useInheritedTagFieldsLoaded } from '../../hooks/useTagExtends.js'
 import { useBlockProperties } from '../../hooks/useBlockProperties.js'
+import { useAddedFields } from '../../hooks/useAddedFields.js'
 import { useHeldLinkTags } from '../../lib/link-tags.js'
 import { useShownCheck } from '../../lib/shown-check.js'
 import { useOutlinerContext } from '../../contexts/OutlinerContext.js'
@@ -297,7 +298,10 @@ export function useRowStructure(props: OutlineItemProps, fromShape: ReturnType<t
   // The fields its list's read brought (EA6), or read here, for a row built
   // elsewhere: its open table reads its own.
   const { properties } = useBlockProperties(item.block.id, item.facts === undefined)
-  const fields = item.facts?.fields ?? (properties.some((p) => p.values.length > 0) ? 'held' : properties.some((p) => p.source === 'tag') ? 'shown' : 'none')
+  // A field given by hand (Add field…) shows before its first value, on a row with none.
+  const addedFields = useAddedFields(item.block.id)
+  const read = item.facts?.fields ?? (properties.some((p) => p.values.length > 0) ? 'held' : properties.some((p) => p.source === 'tag') ? 'shown' : 'none')
+  const fields = read === 'none' && addedFields.length > 0 ? 'shown' : read
   // A search node's too: its tags bind fields as any node's do (2026-10-11).
   // A value row's too (2026-10-13): the same node shows the same fields
   // wherever it is. A node already up the chain (a value whose fields name

@@ -2,6 +2,7 @@ import { motion } from 'motion/react'
 import type { PropertyDefinition } from '@aleph/shared'
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
 import { usePropertyDefinitions } from '../hooks/usePropertyDefinitions.js'
+import { useSearchFields } from '../hooks/useSearchFields.js'
 import { useSemanticStatus } from '../hooks/useSemanticSearch.js'
 import { useSearchDraft } from '../hooks/useSearchDraft.js'
 import { useSearchConstraints } from '../hooks/useSearchConstraints.js'
@@ -35,7 +36,7 @@ export function SearchSetupPanel({ blockId, placementId, source, bare = false }:
     ? `searchpanel:${blockId}:${placementId}`
     : `searchpanel:${blockId}`
   const { collapsed, toggle } = useBlockCollapse(collapseKey)
-  const { definitions } = usePropertyDefinitions()
+  const definitions = useSearchFields(usePropertyDefinitions().definitions)
   const { draft, setDraft, updateClause, reorderClauses, removeClause, addClause } = useSearchDraft(blockId, source, definitions)
   const constraints = useSearchConstraints(draft, setDraft, definitions)
   const drag = useClauseDrag(reorderClauses)

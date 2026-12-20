@@ -31,7 +31,7 @@
 // write of a random walk.
 
 import type { ChangeSet, FilterNode, SearchQuery } from '@aleph/shared'
-import { DAYS_BLOCK_ID, isThisNode, keptByRetest, meaningTexts, readsClock, present } from '@aleph/shared'
+import { DAYS_BLOCK_ID, isBareKeyId, isThisNode, keptByRetest, meaningTexts, readsClock, present } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { calendarBlockSql } from './calendar-blocks.js'
 import type { Ctx, SearchesPort } from './context.js'
@@ -840,9 +840,9 @@ function valueReadsOf(node: FilterNode): ValueReads {
     if (n.kind === 'all' || n.kind === 'any') n.children.forEach(walk)
     else if (n.kind === 'not') walk(n.child)
     else if (n.kind === 'relation' && n.relation === 'references') any = true
-    // A key no definition holds reads no value; once one does, the
-    // definitions change and the query runs whole.
-    else if (n.kind === 'property' && n.propertyId !== undefined && n.propertyId !== null) out.add(n.propertyId)
+    // A key nothing holds reads no value; once one does, the definitions change and the query runs whole.
+    // A bare key reads the fields with no definition, kept as `''` (`fieldsNaming`).
+    else if (n.kind === 'property' && n.propertyId !== undefined && n.propertyId !== null) out.add(isBareKeyId(n.propertyId) ? '' : n.propertyId)
   }
   walk(node)
   return any ? 'any' : out.size > 0 ? out : null

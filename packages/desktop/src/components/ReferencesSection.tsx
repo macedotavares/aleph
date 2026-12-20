@@ -107,6 +107,7 @@ export function ReferencesSection({ blockId, currentParentId, onHoist, onNavigat
   const hasClones = references.clonedInTotal > 0
   const hasProperties = references.appearsAsProperty.some((g) => g.total > 0)
   const hasUsedByTags = references.usedByTags.length > 0
+  const hasHeldBy = references.heldBy.length > 0
   const hasExtendedBy = references.extendedBy.length > 0
   // The clippings of the PDF this block holds (MD2b), wherever they are.
   const hasClippings = references.clippings.length > 0
@@ -249,6 +250,20 @@ export function ReferencesSection({ blockId, currentParentId, onHoist, onNavigat
             title="Used by tags"
             entries={references.usedByTags}
             total={references.usedByTags.length}
+            defaultExpanded
+            onHoist={onHoist}
+            onNavigateAbsolute={onNavigateAbsolute}
+          />
+        )}
+
+        {hasHeldBy && (
+          // The nodes holding this property with no tag giving it (docs/plans/ad-hoc-keys.md, step 4).
+          <ReferenceSubsection
+            rank={rank}
+            index={1000.5}
+            title="Held by"
+            entries={references.heldBy}
+            total={references.heldBy.length}
             defaultExpanded
             onHoist={onHoist}
             onNavigateAbsolute={onNavigateAbsolute}

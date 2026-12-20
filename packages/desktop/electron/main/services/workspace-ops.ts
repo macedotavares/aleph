@@ -19,7 +19,8 @@ import {
 import { createBlock, setBlockNote, setTaskState, updateBlock } from './block-edits.js'
 import { addTagProperty } from './tag-schema.js'
 import { addPropertyValue, removePropertyValue } from './block-properties.js'
-import { createPropertyDefinition, getOptionsContainer, getPropertyDefinitions, updatePropertyDefinition } from './property-definitions.js'
+import { getOptionsContainer, getPropertyDefinitions, updatePropertyDefinition } from './property-definitions.js'
+import { newProperty } from './adhoc-properties.js'
 import { deleteRendering } from './delete-rendering.js'
 import { movePlacement } from './placement-edits.js'
 import { setBlockKind } from './search.js'
@@ -88,12 +89,12 @@ export function definitionNamed(ctx: Ctx, field: string) {
   return def
 }
 
-/** Every value of the field on the block goes. */
+/** Every value of the field on the block goes, from its row whatever its id: a key a property took in keeps its own (backlog #3). */
 function clearField(ctx: Ctx, blockId: string, defId: string): number {
   const values = ctx.db
-    .prepare('SELECT id FROM block_property_values WHERE property_id = ?')
+    .prepare('SELECT v.id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE bp.block_id = ? AND bp.property_id = ?')
     .pluck()
-    .all(fieldRowId(blockId, defId)) as string[]
+    .all(blockId, defId) as string[]
   for (const v of values) removePropertyValue(ctx, v)
   return values.length
 }
@@ -186,13 +187,14 @@ function applyDefine(run: OpRun, op: OpOf<'define'>): string {
   // What a new field in a tag's Fields makes: its definition under
   // Properties, its Options when its values are fixed, and the binding.
   if (getPropertyDefinitions(ctx).some((d) => d.name === op.field)) throw new Error(`a field named “${op.field}” exists already`)
-  const def = createPropertyDefinition(ctx, op.field, op.type ?? 'free', op.multi ?? false).id
+  const def = newProperty(ctx, op.field, op.type ?? 'free', op.multi ?? false).id
   if (op.options !== undefined) {
     updatePropertyDefinition(ctx, def, { valuesMode: 'fixed' })
     const container = getOptionsContainer(ctx, def)
     if (container === null) throw new Error(`a ${op.type ?? 'free'} field takes no options`)
     for (const name of op.options) createBlock(ctx, name, null, container, positionAfterLast(ctx.db, container))
   }
+  if (op.tag === undefined) return `defined ${op.field}: ${def}`
   addTagProperty(ctx, op.tag, def)
   return `defined ${op.field} on #${op.tag}: ${def}`
 }

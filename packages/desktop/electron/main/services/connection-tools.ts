@@ -7,7 +7,7 @@
 // again. The words an app reads are Aleph's (docs/voice-and-words.md): a
 // model repeats them to the person.
 
-import { calendarLabel,
+import { bareKeyDefinition, calendarLabel,
   DAYS_BLOCK_ID,
   dayHeading,
   monthHeading,
@@ -16,13 +16,14 @@ import { calendarLabel,
   ROOT_BLOCK_ID,
   TAGS_BLOCK_ID,
   unescapeOrgLabel,
-  type AncestorEntry,
+  type AncestorEntry, type BlockProperty,
   type ConnectionStep,
   type FieldValue,
   type FilterNode,
   type PropertyDefinition,
   type SearchQuery,
   type WorkspaceOp, present } from '@aleph/shared'
+import { slugifyPropertyName } from '@aleph/org'
 import type { Ctx } from './context.js'
 import { AppError } from './context.js'
 import { getBlock } from './block-reads.js'
@@ -40,6 +41,7 @@ import { searchAll } from './global-search.js'
 import { tagCarrierCounts } from './kept-counts.js'
 import { convertToClone } from './clones.js'
 import { getBlockReferences } from './references.js'
+import { bareKeys } from './adhoc-properties.js'
 import { getChildren } from './child-rows.js'
 import { buildAncestorPaths, pathParentId } from './ancestor-paths.js'
 import { stripOrgLinks } from './org-links.js'
@@ -67,7 +69,7 @@ How a workspace is organised:
 - The Calendar holds one day for each date. A day holds what the person wrote that day. A new node with no other home goes on today's day: give the parent "today", or a date as YYYY-MM-DD for another day. In the Calendar, only days hold nodes: a year or a month refuses them.
 - Home is the person's own outline: the projects, areas and lists they built. Put a node there under the node they name.
 - The Library is kept by Aleph. It lists every tagged node, every node in two or more places, and nodes that only a link names. Never add or move a node into it. A tagged node made on a day stays on that day, and the Library lists it too: leave it where it is.
-- A tag, such as #book or #task, says what kind of thing a node is, and gives its nodes properties. A property is a named slot holding a value on one node: Author is “George Eliot”, Status is Active, Project is the node “Greenhouse rebuild”. A value is text, a number, a date, one of the property's options, or another node. tags_and_properties lists the workspace's tags and properties. Use the ones it has, spelt as it spells them. A tag named in a write that no node carries yet is made new; make one only when the person asks.
+- A tag, such as #book or #task, says what kind of thing a node is, and gives its nodes properties. A property is a named slot holding a value on one node: Author is “George Eliot”, Status is Active, Project is the node “Greenhouse rebuild”. A value is text, a number, a date, one of the property's options, or another node. tags_and_properties lists the workspace's tags and properties. Use the ones it has, spelt as it spells them. Any node can hold any property, whether or not one of its tags gives it. A node can also hold a key no property defines, written outside Aleph: read_node shows it, a search finds it by its name, and tags_and_properties lists it under keys. A tag named in a write that no node carries yet is made new; make one only when the person asks.
 - A node can appear in several places. Each place shows the same node, so an edit shows in all of them. references lists a node's places, the nodes whose text mentions it, and the properties holding it as a value. To mention a node in text, write its link: [[id:<id>][<its text>]]. A node whose whole text is one link shows the linked node in that place.
 - A task is a node with a checkbox, open or done. tick marks it done; untick opens it again. add_nodes makes one with "task": "open". A tag can make every node carrying it a task.
 - A search node lists every node that matches its search, and keeps the list current. add_search_node makes one; read_search_node reads what it lists.
@@ -110,7 +112,7 @@ const QUERY = {
   description: `What the search node finds: one condition, or several joined, as Aleph keeps it in the file.
 - {"kind":"all","children":[…]}: every condition holds. "any": at least one. {"kind":"not","child":{…}}: the condition fails.
 - {"kind":"tag","tags":["book"],"op":"has-any"}: by tag. op: has-any (the default), has-all, exists (any tag), not-exists (no tag). A tag includes the tags that extend it.
-- {"kind":"property","key":"Status","op":"eq","values":["Active"]}: by a property's value. op: eq (is), neq (is not, or empty), has-any (is one of), has-all, exists (holds a value), not-exists (empty), lt, lte, gt, gte (numbers and dates). A value: text, a number, an option's name, a date as YYYY-MM-DD or YYYY-MM-DDTHH:MM, "today" or "now" (they move with the clock), "this-day" (the date of the day the search node sits on), or {"node": id}.
+- {"kind":"property","key":"Status","op":"eq","values":["Active"]}: by a property's value. "key" names a property, or a key nodes hold that no property defines. op: eq (is), neq (is not, or empty), has-any (is one of), has-all, exists (holds a value), not-exists (empty), lt, lte, gt, gte (numbers and dates). A value: text, a number, an option's name, a date as YYYY-MM-DD or YYYY-MM-DDTHH:MM, "today" or "now" (they move with the clock), "this-day" (the date of the day the search node sits on), or {"node": id}.
 - {"kind":"relation","relation":"child-of","target":id}: by where a node sits or what it links. relation: child-of, parent-of, descendant-of, ancestor-of, links-to, linked-from, references (links, places and values naming the target), part-of (along part-of properties; "depth" for how many steps, left out for the whole chain), made-at (written at a location, or one inside it). target: an id; "this" for the node the search node sits under; "this-parent" for that node's parent.
 - {"kind":"text","text":"seed trays"}: every word, each the start of a word, in the text, other names or note. "exact": true for the words in that order.
 - {"kind":"meaning","text":"winter planting","count":25}: the count nodes closest in meaning among what the other conditions allow. Never inside not.
@@ -166,7 +168,7 @@ export const TOOLS: ToolDef[] = [
     name: 'references',
     title: 'Places and references',
     description:
-      "Where a node appears and what names it: its places (each parent it sits under, with that parent's path), the nodes whose text mentions it, and the properties holding it as a value, with the nodes holding them. Use it to find a node's other places. Up to 50 of each.",
+      "Where a node appears and what names it: its places (each parent it sits under, with that parent's path), the nodes whose text mentions it, and the properties holding it as a value, with the nodes holding them; for a property, the nodes holding it that none of their tags gives it to. Use it to find a node's other places. Up to 50 of each.",
     inputSchema: object({ id: ID }, ['id']),
     annotations: READ,
   },
@@ -188,7 +190,7 @@ export const TOOLS: ToolDef[] = [
     name: 'tags_and_properties',
     title: 'Tags and properties',
     description:
-      "The workspace's tags, each with how many nodes carry it, the properties it gives them, the tags it extends, and whether it makes its nodes tasks; and its properties, each with what its values are (text, number, date, yes or no, or a node), whether a node holds one value or several, and its options when it has a fixed list. Read it before tagging a node or setting a property.",
+      "The workspace's tags, each with how many nodes carry it, the properties it gives them, the tags it extends, and whether it makes its nodes tasks; and its properties, each with what its values are (text, number, date, yes or no, or a node), whether a node holds one value or several, and its options when it has a fixed list; and the keys nodes hold that no property defines, which a search finds by name. Read it before tagging a node or setting a property.",
     inputSchema: object({}),
     annotations: READ,
   },
@@ -240,7 +242,7 @@ export const TOOLS: ToolDef[] = [
     name: 'set_property',
     title: 'Set a property',
     description:
-      "Gives a node a property's value: text, a number, a date as YYYY-MM-DD, one of its options by name (value), or another node by its id (node). A property holding one value has it replaced; one holding several gains it. The property must exist: tags_and_properties lists them. Properties are made in Aleph, by the person.",
+      "Gives a node a property's value: text, a number, a date as YYYY-MM-DD, one of its options by name (value), or another node by its id (node). A property holding one value has it replaced; one holding several gains it. Any node can take any property, whether or not its tags give it. A name no property has makes a new Text property holding several values, as Aleph makes one; nodes holding a key that name slugs to take it too. tags_and_properties lists the properties: use one when it fits.",
     inputSchema: object({ id: ID, property: { type: 'string' }, value: { type: ['string', 'number'] }, node: ID }, ['id', 'property']),
     annotations: WRITE,
   },
@@ -527,7 +529,13 @@ function tagsAndProperties(ctx: Ctx) {
       ...(d.valuesMode === 'fixed' ? { options: options.length > 30 ? [...options.slice(0, 30), `and ${options.length - 30} more`] : options } : {}),
     }
   })
-  return { tags: listed, properties }
+  return { tags: listed, properties, ...keysOf(ctx) }
+}
+
+/** The keys nodes hold that no property defines (docs/plans/ad-hoc-keys.md): a search finds them by name. */
+function keysOf(ctx: Ctx): { keys?: string[] } {
+  const keys = bareKeys(ctx).slice(0, 200)
+  return keys.length > 0 ? { keys } : {}
 }
 
 const valuesOf = (d: PropertyDefinition): string => {
@@ -581,10 +589,8 @@ function valueFor(ctx: Ctx, def: PropertyDefinition, given: unknown): FieldValue
 }
 
 /** A property's values on a node, as the ops give them back. */
-function fieldValues(ctx: Ctx, id: string, field: string): WorkspaceOp[] {
-  const prop = getBlockProperties(ctx, id).find((p) => p.key === field)
-  if (prop === undefined) return []
-  return prop.values.map((v) => (typeof v.refBlockId === 'string' && v.refBlockId !== '' ? { op: 'field', id, field, ref: v.refBlockId } : { op: 'field', id, field, value: v.value }))
+function fieldValues(ctx: Ctx, id: string, field: string, holds: (p: BlockProperty) => boolean = (p) => p.key === field): WorkspaceOp[] {
+  return getBlockProperties(ctx, id).filter(holds).flatMap((prop) => prop.values.map((v): WorkspaceOp => (typeof v.refBlockId === 'string' && v.refBlockId !== '' ? { op: 'field', id, field, ref: v.refBlockId } : { op: 'field', id, field, value: v.value })))
 }
 
 /** Runs a write's ops as the app, in one transaction; its step back and forth. */
@@ -737,6 +743,7 @@ async function readReferences(ctx: Ctx, x: Args): Promise<ToolAnswer> {
       places: refs.clonedIn.map((e) => ({ parent: { id: e.parent.block.id, text: shownText(ctx, e.parent.block.id, e.parent.block.content) }, path: pathOf(e.ancestors) })),
       mentions: refs.mentionedIn.map((e) => ({ ...rowOf(ctx, e), path: pathOf(e.ancestors) })),
       values: refs.appearsAsProperty.flatMap((g) => g.entries.map((e) => ({ property: g.propertyName, holder: rowOf(ctx, e), path: pathOf(e.ancestors) }))),
+      ...(refs.heldBy.length > 0 ? { held: refs.heldBy.map((e) => ({ ...rowOf(ctx, e), path: pathOf(e.ancestors) })) } : {}),
     }),
   }
 }
@@ -853,25 +860,37 @@ function deleteNode(ctx: Ctx, app: string, x: Args): ToolAnswer {
 }
 
 /** What set_property writes: the value a person gave, or the node they named. */
-function propertyRedo(ctx: Ctx, x: Args, id: string, field: string): WorkspaceOp[] {
+function propertyRedo(ctx: Ctx, x: Args, id: string, def: PropertyDefinition): WorkspaceOp[] {
   const node = opt(x, 'node')
   const given = typeof x['value'] === 'number' ? x['value'] : opt(x, 'value')
   if (node === undefined && given === undefined) throw AppError.invalidInput('value or node is needed.')
-  const value = valueFor(ctx, definitionOf(ctx, field), node !== undefined ? { node } : given)
+  const value = valueFor(ctx, def, node !== undefined ? { node } : given)
+  const field = def.name
   return [typeof value === 'string' ? { op: 'field', id, field, value } : { op: 'field', id, field, ref: value.ref }]
+}
+
+/** The property set_property names; a name no property has is a new Text one, as the picker makes it (backlog #3). */
+function propertyToSet(ctx: Ctx, name: string): { def: PropertyDefinition; made: boolean } {
+  const def = propertyNamed(ctx, name)
+  if (def !== undefined) return { def, made: false }
+  if (name.trim() === '') throw AppError.invalidInput('property is needed.')
+  return { def: bareKeyDefinition(name.trim()), made: true }
 }
 
 const propertyTool =
   (clear: boolean): Handler =>
   (ctx, app, x) => {
     const id = idRefOrDay(ctx, str(x, 'id'))
-    const def = definitionOf(ctx, str(x, 'property'))
+    const { def, made } = clear ? { def: definitionOf(ctx, str(x, 'property')), made: false } : propertyToSet(ctx, str(x, 'property'))
     if (def.setBy === 'formula') throw AppError.invalidInput(setByFormulaWords(def.name))
     const field = def.name
-    const before = fieldValues(ctx, id, field)
-    const redo: WorkspaceOp[] = clear ? [{ op: 'unfield', id, field }] : propertyRedo(ctx, x, id, field)
+    // A key the new property takes in is its value from then on: the undo puts it back as one.
+    const slug = made ? slugifyPropertyName(field) : null
+    const before = fieldValues(ctx, id, field, (p) => p.key === field || (p.propertyId === null && p.key === slug))
+    const redo: WorkspaceOp[] = clear ? [{ op: 'unfield', id, field }] : propertyRedo(ctx, x, id, def)
     const undo: WorkspaceOp[] = [{ op: 'unfield', id, field }, ...before]
-    return write(ctx, app, `${field} of ${labelOf(ctx, id)}`, { redo, undo })
+    const first: WorkspaceOp[] = made ? [{ op: 'define', field, type: 'free', multi: true }, ...redo] : redo
+    return write(ctx, app, `${field} of ${labelOf(ctx, id)}`, { redo, undo, first })
   }
 
 const tagTool =

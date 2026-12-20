@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { present, type SearchQuery } from '@aleph/shared'
+import { isBareKeyId, present, withBareKeys, type PropertyDefinition, type SearchQuery } from '@aleph/shared'
 import { allowedPropertiesFor, draftHoldsThisDay, draftToQuery, queryToDraft } from '../lib/search-draft.js'
 
 // Property clauses are the part of a saved search a user can't retype from
@@ -276,5 +276,30 @@ describe('a clause on the day the search sits on (#1587)', () => {
     expect(draftHoldsThisDay({ ...draft, clauses: draft.clauses.slice(0, 1) })).toBe(true)
     expect(draftHoldsThisDay({ ...draft, clauses: draft.clauses.slice(1) })).toBe(true)
     expect(draftHoldsThisDay(queryToDraft(storedQuery, idByKey))).toBe(false)
+  })
+})
+
+// A key nodes hold with no definition behind it (docs/plans/ad-hoc-keys.md,
+// step 3): offered after the properties, it goes into the query by its key.
+describe('a bare key in the Property list', () => {
+  const property = { id: 'def-status', name: 'Status' } as PropertyDefinition
+  const fields = withBareKeys([property], ['Mood', 'Status'])
+
+  it('comes after the properties, one entry per key no property names', () => {
+    expect(fields.map((f) => [f.id, f.name, f.type])).toEqual([
+      ['def-status', 'Status', undefined],
+      ['key:Mood', 'Mood', 'free'],
+    ])
+    expect(isBareKeyId('key:Mood')).toBe(true)
+    expect(isBareKeyId('def-status')).toBe(false)
+  })
+
+  it('goes into the query by its key, and back', () => {
+    const names = new Map(fields.map((f) => [f.id, f.name]))
+    const ids = new Map(fields.map((f) => [f.name, f.id]))
+    const query: SearchQuery = { filter: { kind: 'property', key: 'Mood', op: 'eq', values: [{ type: 'free', raw: 'calm' }] } }
+    const draft = queryToDraft(query, (key) => ids.get(key))
+    expect(draft.clauses[0]).toMatchObject({ kind: 'property', propertyId: 'key:Mood' })
+    expect(draftToQuery(draft, (id) => names.get(id)).filter).toMatchObject({ children: [{ kind: 'property', key: 'Mood', op: 'eq' }] })
   })
 })

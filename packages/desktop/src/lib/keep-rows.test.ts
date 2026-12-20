@@ -55,6 +55,7 @@ function refs(mentionedIn: ReferenceEntry[], tagged: ReferenceEntry[] = []): Blo
     clonedInTotal: 0,
     appearsAsProperty: [{ propertyName: 'company', propertyId: 'def', entries: tagged, total: tagged.length }],
     usedByTags: [],
+    heldBy: [],
     extendedBy: [],
     clippings: [],
     clipDocument: null,

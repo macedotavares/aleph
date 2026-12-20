@@ -1483,9 +1483,9 @@ export async function getMissingRequiredProps(
   return invoke<MissingRequiredProp[]>('get_missing_required_props', { blockId, tag })
 }
 
-export async function getBlockProperties(blockId: string): Promise<BlockProperty[]> {
-  return invoke<BlockProperty[]>('get_block_properties', { blockId })
-}
+export const getBlockProperties = (blockId: string) => invoke<BlockProperty[]>('get_block_properties', { blockId })
+/** A field given to a node by hand, before its first value (Add field…, docs/plans/ad-hoc-keys.md). */
+export const getEmptyField = (blockId: string, propertyId: string) => invoke<BlockProperty | null>('get_empty_field', { blockId, propertyId })
 
 export async function addPropertyValue(
   field: FieldAddress,
@@ -1610,9 +1610,8 @@ export async function bindTypedFieldRow(blockId: string, defId?: string | null):
 }
 
 /** "Turn into property" on an ad-hoc key. */
-export async function promoteAdhocKey(key: string): Promise<PromotedAdhocKey> {
-  return invoke<PromotedAdhocKey>('promote_adhoc_key', { key })
-}
+export const promoteAdhocKey = (key: string) => invoke<PromotedAdhocKey>('promote_adhoc_key', { key })
+export const getBareKeys = () => invoke<string[]>('get_bare_keys')
 
 export async function unpromoteAdhocKey(receipt: PromotedAdhocKey): Promise<void> {
   return invoke<undefined>('unpromote_adhoc_key', { receipt })

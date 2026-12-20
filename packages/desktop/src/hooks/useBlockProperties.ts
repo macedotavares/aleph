@@ -10,6 +10,7 @@ import { useHoldReveal } from '../contexts/RevealGate.js'
 import { bridgeBump } from '../services/data-version-bridge.js'
 import { historyScope } from '../lib/history-scope.js'
 import { useShownCheck } from '../lib/shown-check.js'
+import { useAddedFields, withAddedFields } from './useAddedFields.js'
 
 // Properties read ahead of a page switch (a hoist, a crumb, a jump), so a
 // page's Properties section lands in the same frame as its outline, whose
@@ -72,7 +73,9 @@ export function useBlockProperties(blockId: string, enabled = true) {
   })
   const current = read?.blockId === blockId ? read.properties : null
   const early = current === null ? primedFor(blockId, version) : null
-  const properties = current ?? early ?? NONE
+  // With the fields given by hand that wait for a value (Add field…).
+  const added = useAddedFields(blockId)
+  const properties = withAddedFields(current ?? early ?? NONE, added)
 
   // A table an edit changes lands with the rows' travel topic, so its rows
   // and those below slide as an outline's do; one that loads snaps.
@@ -124,10 +127,12 @@ export function useBlockProperties(blockId: string, enabled = true) {
     value: string,
     refBlockId: string | null,
   ): Promise<PropertyValue> => {
+    const field = latest.current.find(p => p.id === propertyId)
     const newVal = await localDataService.addPropertyValue(addressOf(propertyId), value, refBlockId)
-    setProperties(prev => prev.map(p =>
-      p.id === propertyId ? { ...p, values: [...p.values, newVal] } : p
-    ))
+    // A field given by hand joins the read with its first value, its row now made.
+    setProperties(prev => prev.some(p => p.id === propertyId)
+      ? prev.map(p => p.id === propertyId ? { ...p, values: [...p.values, newVal] } : p)
+      : field === undefined ? prev : [...prev, { ...field, values: [newVal] }])
     return newVal
   }, [addressOf, setProperties])
 

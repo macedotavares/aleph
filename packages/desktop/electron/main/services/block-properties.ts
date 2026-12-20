@@ -38,6 +38,59 @@ import { sourceOf } from './node-sources.js'
 import { fieldCount } from './node-places.js'
 import { placeholders, quoteIdent } from '../db/sql.js'
 
+/** Definitions by id, with what an empty field shows of each, for a JSON list of ids; none in the trash. */
+const DEFINITIONS_SQL = `SELECT pd.id, b.content, pd.type, pd.multi, pd.values_mode, pd.suggest_saved, b.created_at, b.updated_at
+   FROM property_definitions pd CROSS JOIN blocks b ON b.id = pd.id
+  WHERE pd.id IN (SELECT value FROM json_each(?))
+    AND pd.id NOT IN (SELECT block_id FROM trash)`
+
+/**
+ * A field of `blockId` with no stored row yet, from its definition's row in
+ * `DEFINITIONS_SQL`: it reads under the id its first value creates the row with.
+ */
+function emptyField(
+  ctx: Ctx,
+  blockId: string,
+  def: unknown[],
+  { source, required, fromTag }: { source: PropertySource; required: boolean; fromTag: string | null },
+): BlockProperty {
+  const propertyId = def[0] as string
+  const type = def[2] as PrimitiveType
+  const declaration = readDeclaration(def, 4)
+  const setter = valueRowSource(ctx, propertyId, type, declaration.valuesMode)
+  return {
+    id: fieldRowId(blockId, propertyId),
+    blockId,
+    propertyId,
+    key: def[1] as string,
+    propertyType: type,
+    propertyMulti: (def[3] as number) !== 0,
+    propertyValuesMode: declaration.valuesMode,
+    propertySuggestSaved: declaration.suggestSaved,
+    ...setter,
+    isRequired: required && setter.propertySetBy === null,
+    source,
+    fromTag,
+    values: [],
+    createdAt: def[6] as number,
+    updatedAt: def[7] as number,
+  }
+}
+
+/**
+ * A field given to a node by hand (Add field…, docs/plans/ad-hoc-keys.md),
+ * before its first value: the definition's empty field on the block, `adhoc`
+ * unless a tag of the block binds it. The window holds it until a value is
+ * written, which makes its row (`ensureFieldRow`); nothing is stored before.
+ * Null when the definition is gone or in the trash.
+ */
+export function getEmptyField(ctx: Ctx, blockId: string, propertyId: string): BlockProperty | null {
+  const def = statement(ctx.db, DEFINITIONS_SQL, { raw: true }).get(JSON.stringify([propertyId])) as unknown[] | undefined
+  if (def === undefined) return null
+  const fromTag = boundFieldTags(ctx.db, blockId).get(propertyId) ?? null
+  return emptyField(ctx, blockId, def, { source: fromTag === null ? 'adhoc' : 'tag', required: false, fromTag })
+}
+
 /**
  * A block's fields (docs/plans/p3-tag-changes-without-a-row-per-block.md).
  *
@@ -81,14 +134,7 @@ export function getBlockProperties(ctx: Ctx, blockId: string): BlockProperty[] {
   const missing = bound.filter((pid) => !storedByDef.has(pid))
   const defs = new Map<string, unknown[]>()
   if (missing.length > 0) {
-    for (const row of statement(
-      db,
-      `SELECT pd.id, b.content, pd.type, pd.multi, pd.values_mode, pd.suggest_saved, b.created_at, b.updated_at
-         FROM property_definitions pd CROSS JOIN blocks b ON b.id = pd.id
-        WHERE pd.id IN (SELECT value FROM json_each(?))
-          AND pd.id NOT IN (SELECT block_id FROM trash)`,
-      { raw: true },
-    ).all(JSON.stringify(missing)) as unknown[][]) {
+    for (const row of statement(db, DEFINITIONS_SQL, { raw: true }).all(JSON.stringify(missing)) as unknown[][]) {
       defs.set(row[0] as string, row)
     }
   }
@@ -165,26 +211,7 @@ export function getBlockProperties(ctx: Ctx, blockId: string): BlockProperty[] {
   }
   const fromDef = (def: unknown[]): BlockProperty => {
     const propertyId = def[0] as string
-    const type = def[2] as PrimitiveType
-    const declaration = readDeclaration(def, 4)
-    const setter = valueRowSource(ctx, propertyId, type, declaration.valuesMode)
-    return {
-      id: fieldRowId(blockId, propertyId),
-      blockId,
-      propertyId,
-      key: def[1] as string,
-      propertyType: type,
-      propertyMulti: (def[3] as number) !== 0,
-      propertyValuesMode: declaration.valuesMode,
-      propertySuggestSaved: declaration.suggestSaved,
-      ...setter,
-      isRequired: required.has(propertyId) && setter.propertySetBy === null,
-      source: 'tag',
-      fromTag: fieldTags.get(propertyId) ?? null,
-      values: [],
-      createdAt: def[6] as number,
-      updatedAt: def[7] as number,
-    }
+    return emptyField(ctx, blockId, def, { source: 'tag', required: required.has(propertyId), fromTag: fieldTags.get(propertyId) ?? null })
   }
 
   const shown: BlockProperty[] = []

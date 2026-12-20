@@ -38,6 +38,7 @@ import {
 import { applyCodeEdit, codeSelection, normalizeCode } from '../lib/code-editor-dom.js'
 import { asWebAddress, contentToPlainText, hasWebLink, joinContent, textToContent } from '../lib/render-links.js'
 import { typedTaskPrefix } from '../lib/task.js'
+import { typedFieldPrefix, type TypedField } from '../lib/field-prefix.js'
 import { findTriggerQuery, takeOutQuery } from '../lib/trigger-query.js'
 import { ignoreTrigger, isTriggerIgnored } from '../lib/ignored-triggers.js'
 import { pasteLines, startsRow } from '../lib/paste-lines.js'
@@ -94,10 +95,8 @@ interface UseBlockEditorProps {
   // Cmd/Ctrl+↑/↓ — move block among siblings.
   onMoveUp: () => void | Promise<void>
   onMoveDown: () => void | Promise<void>
-  // Fired when the user types `?` as the first (and only) character of an
-  // empty plain block. The OutlineItem flips the block's kind to 'search',
-  // strips the `?`, and seeds an empty filter. Returning false skips the
-  // conversion (e.g. the block is protected) so the typed character stays.
+  // `?` typed as the only character of an empty plain block: the OutlineItem
+  // flips the block's kind to 'search' and seeds an empty filter.
   onSearchPrefix?: (() => void | Promise<void>) | undefined
   // Fired when the user pastes text spanning multiple lines. The hook has
   // already split the current block at the cursor (`head` / `tail`) and
@@ -125,6 +124,8 @@ interface UseBlockEditorProps {
   // "[] " or "TODO " typed first on the row (O8): the prefix is already
   // gone from the text when this runs.
   onTaskPrefix?: (() => void) | undefined
+  // `name::` typed first on the row (docs/plans/ad-hoc-keys.md): the typing has closed on the text as typed.
+  onFieldPrefix?: ((typed: TypedField) => void) | undefined
   // A code block's editor (C3, docs/plans/code-and-type.md): the code as
   // typed, over many lines. Enter adds a line, Tab and Shift+Tab indent,
   // and nothing in it is a link, a menu or inline code.
@@ -186,6 +187,7 @@ export function useBlockEditor({
   singleRow = false,
   onToggleTask,
   onTaskPrefix,
+  onFieldPrefix,
   code = false,
   codeLanguage = null,
   onCodeExit,
@@ -208,6 +210,8 @@ export function useBlockEditor({
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   // What the pending save will write, for the unmount below to write it.
   const pendingSave = useRef<string | null>(null)
+  // The pending save, dropped: the step at hand writes the row's text itself.
+  const dropSave = useCallback(() => { if (saveTimer.current) clearTimeout(saveTimer.current); saveTimer.current = null; pendingSave.current = null }, [])
   // Set when `?` turns the row into a search node; read and cleared by the
   // next beforeinput.
   const searchPrefixJustFired = useRef(false)
@@ -311,11 +315,7 @@ export function useBlockEditor({
   // input opened holds nothing then, and the typing after it starts here.
   const savePasted = useCallback(
     (held: string, content: string) => {
-      if (saveTimer.current) {
-        clearTimeout(saveTimer.current)
-        saveTimer.current = null
-      }
-      pendingSave.current = null
+      dropSave()
       historyStore.rebaseText(blockId, content)
       const origin = { before: originRef.current ?? null, after: 'pasted' }
       void (async () => {
@@ -331,7 +331,7 @@ export function useBlockEditor({
         bump(undefined, undefined, { travel: false })
       })()
     },
-    [blockId, bump],
+    [blockId, bump, dropSave],
   )
 
   // The save 300 ms after the last edit; the typing run holds the text
@@ -424,11 +424,7 @@ export function useBlockEditor({
     if (!el || !fire || codeRef.current) return false
     if (el.textContent !== '```' || getCursorOffset(el) !== 3) return false
     el.textContent = ''
-    if (saveTimer.current) {
-      clearTimeout(saveTimer.current)
-      saveTimer.current = null
-    }
-    pendingSave.current = null
+    dropSave()
     // The backticks were never text: the typing closes on the row without them.
     settleTextEdit(blockId, '')
     void fire()
@@ -1205,11 +1201,7 @@ export function useBlockEditor({
     // `?` as the only character of a plain block converts it to a search
     // node. Detected before the autocomplete logic runs so we don't try to
     // open `@`/`#` popups on a row that's about to flip kinds.
-    if (
-      onSearchPrefix &&
-      visible === '?' &&
-      cursorOffset === 1
-    ) {
+    if (onSearchPrefix && visible === '?' && cursorOffset === 1) {
       el.textContent = ''
       searchPrefixJustFired.current = true
       if (saveTimer.current) clearTimeout(saveTimer.current)
@@ -1244,6 +1236,10 @@ export function useBlockEditor({
     // menus open on typing alone, and only where a word starts
     // (`findTriggerQuery`).
     const pasted = (e.nativeEvent as InputEvent).inputType === 'insertFromPaste'
+    // `name::` typed first makes the row a field of its parent (docs/plans/ad-hoc-keys.md, step 2).
+    const { inputType, data } = e.nativeEvent as InputEvent
+    const field = onFieldPrefix && !caretInInlineCode(el, cursorOffset) ? typedFieldPrefix({ visible, caret: cursorOffset, canonical: () => serializeEditorDOM(el), inputType, data }) : null
+    if (field !== null && onFieldPrefix) { dropSave(); settleTextEdit(blockId, field.typed); onFieldPrefix(field); return }
     let trigger = prefix > 0 || pasted || inFormula ? null : findTriggerQuery(visible, cursorOffset, elementEndOffsets(el), formulaRef.current !== undefined)
     // Inside code, typing stays text: no menu (C2).
     if (trigger && (charInInlineCode(el, trigger.index) || caretInInlineCode(el, cursorOffset))) trigger = null
@@ -1296,7 +1292,7 @@ export function useBlockEditor({
     const serialized = serializeEditorDOM(el)
     updateTextEdit(blockId, serialized, null)
     scheduleSave(serialized)
-  }, [blockId, divRef, closeMention, closeTag, onSearchPrefix, formulaTyped, onTaskPrefix, scheduleSave, codeChanged, mentions, closeSlash])
+  }, [blockId, divRef, closeMention, closeTag, onSearchPrefix, formulaTyped, onTaskPrefix, onFieldPrefix, dropSave, scheduleSave, codeChanged, mentions, closeSlash])
 
   // A pasted image or file (A1, docs/plans/attachments.md): the bytes go to
   // the workspace folder's assets/ (`saveFilesAsAssets`), and a chip lands

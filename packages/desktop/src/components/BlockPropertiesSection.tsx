@@ -17,6 +17,8 @@ import { OutlineItem } from './OutlineItem.js'
 import { PropertyField } from './PropertyField.js'
 import { DashedAddButton } from './buttons/DashedAddButton.js'
 import { AdhocKeyCell } from './AdhocKeyCell.js'
+import { AddFieldPicker } from './picker/AddFieldPicker.js'
+import { dropAddedFields, useAddFieldTo } from '../hooks/useAddedFields.js'
 import { recordAddToTagFields } from '../services/history/index.js'
 import { listingRow } from '../lib/decoration.js'
 import { useTagColors } from '../hooks/useTagColors.js'
@@ -148,13 +150,20 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
     ctx.requestFocus(fieldFocusKey(p.blockId, placementId, p.propertyId))
   }, [addProperty, open, ctx, placementId])
 
+  // + Add field (docs/plans/ad-hoc-keys.md): any field on this node, its
+  // picker under the button. A field given here and left empty goes when the
+  // section unmounts (the user's answer of 2026-12-20).
+  const [addFieldButton, setAddFieldButton] = useState<HTMLElement | null>(null)
+  const addFieldTo = useAddFieldTo()
+  useEffect(() => () => { dropAddedFields(blockId) }, [blockId])
+
   if (visible.length === 0 && trayFields.length === 0) return null
   return (
     <div className="outline-item block-properties-item">
       <DisclosureToggle expanded={!collapsed} onToggle={toggle} label="Properties" />
       <CollapsibleBody open={!collapsed} className="outline-item-children outline-item-children--fade">
-          {trayFields.length > 0 && (
-            <div className="property-tray dashed-add-row">
+          {/* The tray: the fields a tag gives that wait empty, as chips, then + Add field. */}
+          <div className="property-tray dashed-add-row">
               {trayFields.map((f) => (
                 <DashedAddButton
                   key={f.id}
@@ -166,7 +175,21 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
                   + {formatPropertyName(f.key)}
                 </DashedAddButton>
               ))}
-            </div>
+              <DashedAddButton
+                onClick={(e) => { setAddFieldButton(addFieldButton === null ? e.currentTarget : null) }}
+                title="Add a field to this node"
+              >
+                + Add field
+              </DashedAddButton>
+          </div>
+          {addFieldButton && (
+            <AddFieldPicker
+              anchorEl={addFieldButton}
+              trigger={addFieldButton}
+              blockId={blockId}
+              onClose={() => { setAddFieldButton(null) }}
+              onAdd={(propertyId) => { void addFieldTo(blockId, propertyId, { collapseKey: null, placementId }) }}
+            />
           )}
           {/* With every field in the tray, no empty table draws its frame under the chips. */}
           {visible.length > 0 && <div className="property-table">

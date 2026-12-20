@@ -46,7 +46,8 @@ export type WorkspaceOp =
   | { op: 'take-away'; id: string }
   /** A row taken away or trashed, back where it was (a redo of `add`, an undo of `trash`). */
   | { op: 'bring-back'; id: string }
-  | { op: 'define'; tag: string; field: string; type?: string; multi?: boolean; options?: string[] }
+  /** A new property: a field in a tag's Fields, or with no tag one a node takes by name (set_property, backlog #3). */
+  | { op: 'define'; tag?: string; field: string; type?: string; multi?: boolean; options?: string[] }
   | { op: 'definition'; field: string; multi?: boolean; partOf?: boolean }
 
 /**

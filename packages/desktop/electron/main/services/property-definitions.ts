@@ -18,6 +18,7 @@ import {
   liveVariablesFor,
   optionsApply,
   type PropertyDefinition,
+  bareKeyDefinition,
   type PrimitiveType,
   type PropertyDefinitionPatch,
   type FieldSetBy,
@@ -107,28 +108,9 @@ export function createPropertyDefinition(ctx: Ctx, name: string, propType: strin
   insertDefinitionBlock(db, defId, name, now)
   db.prepare('INSERT INTO property_definitions (id, type, multi, created_at, updated_at) VALUES (?, ?, ?, ?, ?)').run(defId, propType, multi ? 1 : 0, now, now)
   ctx.requestOrgSync()
-  return {
-    id: defId,
-    name,
-    type: propType as PrimitiveType,
-    multi,
-    // A new property accepts anything and offers what has been used before.
-    // Constraining is a choice the user makes afterwards.
-    valuesMode: 'freeform',
-    suggestSaved: true,
-    defaultValue: null,
-    setBy: null,
-    inverseName: null,
-    partOf: false,
-    fromParent: false,
-    dateShow: 'both',
-    onTags: [],
-    tagSettings: [],
-    sourceTag: null,
-    hasSource: false,
-    createdAt: now,
-    updatedAt: now,
-  }
+  // A new property accepts anything and offers what has been used before.
+  // Constraining is a choice the user makes afterwards.
+  return { ...bareKeyDefinition(name), id: defId, type: propType as PrimitiveType, multi, createdAt: now, updatedAt: now }
 }
 
 /**

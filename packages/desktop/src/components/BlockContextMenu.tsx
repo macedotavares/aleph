@@ -23,6 +23,8 @@ interface BlockContextMenuProps extends Pick<BlockMenuActions, FromTheBlock> {
   // Optional — when omitted, the entry is hidden (e.g. value blocks that
   // don't expose a tag-input affordance).
   onAddTag?: (() => void) | undefined
+  /** Add field… (docs/plans/ad-hoc-keys.md): omitted where the node takes no fields. */
+  onAddField?: (() => void) | undefined
   // When the right-clicked row is part of an active multi-selection, the
   // "Add tag" entry retitles to "Add tag to N blocks" and the submit path
   // applies the tag to all selected blocks. Caller passes the count;
@@ -165,6 +167,7 @@ export function blockMenuLayout(p: EntryProps): BlockMenuLayout {
       // What the block holds.
       (add) => {
         add('add-tag', many(p.addTagMultiCount) ? `Add tag to ${p.addTagMultiCount} blocks` : 'Add tag', p.onAddTag)
+        add('add-field', 'Add field…', p.onAddField)
         add('note', p.hasNote ? 'Edit note' : 'Add note', p.onEditNote)
         add('checkbox', p.hasCheckbox ? 'Remove checkbox' : 'Add checkbox', p.onToggleCheckbox)
         add('attach-file', 'Attach file…', p.onAttachFile)

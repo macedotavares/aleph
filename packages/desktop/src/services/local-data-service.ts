@@ -394,6 +394,8 @@ export interface LocalDataService {
   reorderTagProperties(tag: string, orderedPropertyIds: string[]): Promise<void>
   getMissingRequiredProps(blockId: string, tag: string): Promise<MissingRequiredProp[]>
   getBlockProperties(blockId: string): Promise<BlockProperty[]>
+  /** A field given to a node by hand, before its first value (Add field…). */
+  getEmptyField(blockId: string, propertyId: string): Promise<BlockProperty | null>
   getPlacementCount(blockId: string): Promise<number>
   getRenderingCount(blockId: string): Promise<number>
   /** Renderings less the Library entry: the places an edit reaches (D3). */
@@ -446,6 +448,7 @@ export interface LocalDataService {
   bindTypedFieldRow(blockId: string, defId?: string | null): Promise<BoundFieldRow | null>
   searchFieldCandidates(tag: string, query: string): Promise<FieldCandidates>
   promoteAdhocKey(key: string): Promise<PromotedAdhocKey>
+  getBareKeys(): Promise<string[]>
   unpromoteAdhocKey(receipt: PromotedAdhocKey): Promise<void>
   addTagSlotRow(tagBlockId: string, kind: TagContainerKind): Promise<AddedTagSlotRow>
   getPropertyDefinitions(): Promise<PropertyDefinition[]>
@@ -707,16 +710,11 @@ class ElectronLocalDataService implements LocalDataService {
   removeSchemaProperty(tag: string, key: string) { return ipc.removeSchemaProperty(tag, key) }
   addTagProperty(tag: string, propertyId: string) { return ipc.addTagProperty(tag, propertyId) }
   removeTagProperty(tag: string, propertyId: string) { return ipc.removeTagProperty(tag, propertyId) }
-  updateTagPropertyRequired(tag: string, propertyId: string, required: boolean) {
-    return ipc.updateTagPropertyRequired(tag, propertyId, required)
-  }
-  reorderTagProperties(tag: string, orderedPropertyIds: string[]) {
-    return ipc.reorderTagProperties(tag, orderedPropertyIds)
-  }
-  getMissingRequiredProps(blockId: string, tag: string) {
-    return ipc.getMissingRequiredProps(blockId, tag)
-  }
+  updateTagPropertyRequired(tag: string, propertyId: string, required: boolean) { return ipc.updateTagPropertyRequired(tag, propertyId, required) }
+  reorderTagProperties(tag: string, orderedPropertyIds: string[]) { return ipc.reorderTagProperties(tag, orderedPropertyIds) }
+  getMissingRequiredProps(blockId: string, tag: string) { return ipc.getMissingRequiredProps(blockId, tag) }
   getBlockProperties(blockId: string) { return ipc.getBlockProperties(blockId) }
+  getEmptyField(blockId: string, propertyId: string) { return ipc.getEmptyField(blockId, propertyId) }
   getPlacementCount(blockId: string) { return ipc.getPlacementCount(blockId) }
   getRenderingCount(blockId: string) { return ipc.getRenderingCount(blockId) }
   getPlaceCount(blockId: string) { return ipc.getPlaceCount(blockId) }
@@ -764,6 +762,7 @@ class ElectronLocalDataService implements LocalDataService {
   bindTypedFieldRow(blockId: string, defId?: string | null) { return ipc.bindTypedFieldRow(blockId, defId) }
   searchFieldCandidates(tag: string, query: string) { return ipc.searchFieldCandidates(tag, query) }
   promoteAdhocKey(key: string) { return ipc.promoteAdhocKey(key) }
+  getBareKeys() { return ipc.getBareKeys() }
   unpromoteAdhocKey(receipt: PromotedAdhocKey) { return ipc.unpromoteAdhocKey(receipt) }
   addTagSlotRow(tagBlockId: string, kind: TagContainerKind) { return ipc.addTagSlotRow(tagBlockId, kind) }
   // Promoting a row to Fields binds its children, which can mint definitions.

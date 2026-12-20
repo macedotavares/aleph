@@ -11,9 +11,9 @@
 // drawer key is written as the definition's slug, so a key like `:Mood:`
 // becomes `:mood:` — a one-time diff, pinned by the round-trip test.
 
-import type { PromotedAdhocKey } from '@aleph/shared'
+import type { PromotedAdhocKey, PropertyDefinition } from '@aleph/shared'
 import { resolveDrawerKey, slugifyPropertyName } from '@aleph/org'
-import { findOrCreatePropertyDefinition } from './property-definitions.js'
+import { createPropertyDefinition, findOrCreatePropertyDefinition } from './property-definitions.js'
 import { AppError, nowMs, type Ctx } from './context.js'
 import { statement } from '../db/statements.js'
 import { moveFieldValues } from './tag-fields.js'
@@ -135,4 +135,20 @@ export function rebindKeysTo(ctx: Ctx, definitionId: string): void {
     unhide.run(row.block_id, definitionId)
   }
   ctx.requestOrgSync()
+}
+
+/** The keys nodes hold with no definition behind them, by name: a search's Property list offers them (docs/plans/ad-hoc-keys.md, step 3). */
+export function bareKeys(ctx: Ctx): string[] {
+  return statement(
+    ctx.db,
+    'SELECT DISTINCT key FROM block_properties WHERE property_id IS NULL AND block_id NOT IN (SELECT block_id FROM trash) ORDER BY key COLLATE NOCASE',
+    { pluck: true },
+  ).all() as string[]
+}
+
+/** A property made by its name, with the keys nodes hold under it taken in as a load reads them (docs/plans/ad-hoc-keys.md). */
+export function newProperty(ctx: Ctx, name: string, propType: string, multi: boolean): PropertyDefinition {
+  const def = createPropertyDefinition(ctx, name, propType, multi)
+  rebindKeysTo(ctx, def.id)
+  return def
 }

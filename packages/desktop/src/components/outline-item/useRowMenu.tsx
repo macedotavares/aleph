@@ -279,6 +279,18 @@ export function useRowMenu(
     ancestorIds,
     blockKind: isCodeKind ? CODE_KIND : (item.block.kind ?? null),
     protectedBlock: PROTECTED_IDS.has(item.block.id),
+    // Add field… opens this row onto the field (docs/plans/ad-hoc-keys.md): a
+    // row that shows its node's Properties, not a tag's, a definition's, a
+    // container's or the Calendar's own.
+    fieldRendering:
+      !readOnly &&
+      !isTagBlock &&
+      !isPropertyDefinition &&
+      !isCalendarBlock &&
+      !isSchemaContainerKind(item.block.kind) &&
+      decoration.belowSlots.includes('properties')
+        ? { collapseKey: rowKey, placementId: item.placement?.id }
+        : undefined,
     // Where the row shows its list, "View…" sets how (V1).
     // A tag, a field's definition and their containers list in the schema's
     // order: no view (2026-10-11).

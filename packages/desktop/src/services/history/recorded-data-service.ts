@@ -169,6 +169,9 @@ export class RecordedLocalDataService implements LocalDataService {
   getBlockProperties(blockId: string): Promise<BlockProperty[]> {
     return this.raw.getBlockProperties(blockId)
   }
+  getEmptyField(blockId: string, propertyId: string): Promise<BlockProperty | null> {
+    return this.raw.getEmptyField(blockId, propertyId)
+  }
   getPlacementCount(blockId: string) { return this.raw.getPlacementCount(blockId) }
   getRenderingCount(blockId: string) { return this.raw.getRenderingCount(blockId) }
   getPlaceCount(blockId: string) { return this.raw.getPlaceCount(blockId) }
@@ -249,6 +252,7 @@ export class RecordedLocalDataService implements LocalDataService {
   searchFieldCandidates(tag: string, query: string) { return this.raw.searchFieldCandidates(tag, query) }
   // Recorded by `recordPromoteAdhocKey`, which owns the receipt.
   promoteAdhocKey(key: string) { return this.raw.promoteAdhocKey(key) }
+  getBareKeys() { return this.raw.getBareKeys() }
   unpromoteAdhocKey(receipt: PromotedAdhocKey) { return this.raw.unpromoteAdhocKey(receipt) }
   // The next five are recorded by their callers, which own the receipts —
   // `Outliner`'s labelled add rows and `OutlineItem`'s blur and menu.
