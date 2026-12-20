@@ -45,13 +45,26 @@ export function useGraphPointerCards() {
       previewHideTimer.current = null
     }
   }, [])
+  // Whether the pointer is on the preview. React raises its enter from the
+  // pointer's `pointerout` on the canvas, before the canvas's own
+  // `pointerleave` schedules a hide, so the enter's cancel is lost: the hide
+  // that follows asks this when its time is up (#1357).
+  const pointerOnPreview = useRef(false)
   const schedulePreviewHide = useCallback(() => {
     cancelPreviewHide()
     previewHideTimer.current = window.setTimeout(() => {
       previewHideTimer.current = null
-      setPreview(null)
+      if (!pointerOnPreview.current) setPreview(null)
     }, 250)
   }, [cancelPreviewHide])
+  const enterPreview = useCallback(() => {
+    pointerOnPreview.current = true
+    cancelPreviewHide()
+  }, [cancelPreviewHide])
+  const leavePreview = useCallback(() => {
+    pointerOnPreview.current = false
+    schedulePreviewHide()
+  }, [schedulePreviewHide])
   const showPreview = useCallback(
     (blockId: string, x: number, y: number) => {
       cancelPreviewHide()
@@ -69,5 +82,5 @@ export function useGraphPointerCards() {
     return () => window.removeEventListener('keydown', onKey)
   }, [preview])
   useEffect(() => cancelPreviewHide, [cancelPreviewHide])
-  return { tooltip, setTooltip, tooltipElRef, moveTooltip, preview, setPreview, cancelPreviewHide, schedulePreviewHide, showPreview }
+  return { tooltip, setTooltip, tooltipElRef, moveTooltip, preview, setPreview, enterPreview, leavePreview, schedulePreviewHide, showPreview }
 }

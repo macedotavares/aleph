@@ -91,6 +91,8 @@ vi.mock('../services/local-data-service.js', () => ({
     getTagsWithProperties: vi.fn(async () => ['album']),
     getTagFieldIds: vi.fn(async (tag: string) => (tag === 'album' ? [RATING_ID] : [])),
     searchTags: vi.fn(async () => []),
+    // The hook behind a Property clause's key picker reads the bare keys on mount.
+    getBareKeys: vi.fn(async () => []),
     // A property clause loads its value picker's entries on mount
     // (`loadPropertyValueEntries`): no options container, nothing in use.
     getOptionsContainer: vi.fn(async () => null),
