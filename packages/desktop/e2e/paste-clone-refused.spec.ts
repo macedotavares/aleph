@@ -14,6 +14,7 @@ import { expect, test } from '@playwright/test'
 import type { ElectronApplication, Page } from 'playwright'
 import { withoutPropertyDrawers } from '../test-support/org-text.js'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
+import { lineEndKey } from './line-keys.js'
 import { drawer } from '../test-support/org-headings.js'
 
 const TARGET = 'pc000000-0000-4000-a000-000000000001'
@@ -60,7 +61,7 @@ test('a refused Shift+Cmd+V of an address into an empty row leaves the row and i
     await page.keyboard.press('ControlOrMeta+ArrowDown')
     const porto = page.locator('.block-editor-input', { hasText: /^Porto trip$/ }).first()
     await porto.click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.press('Enter')
     await expect.poll(() => texts(page).then((t) => t.at(-1))).toBe('')
     await page.waitForTimeout(400)

@@ -5,6 +5,7 @@
 
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG, type Workspace, workspaceText } from './workspace.js'
+import { lineEndKey } from './line-keys.js'
 import type { Page } from 'playwright'
 import { present } from '@aleph/shared'
 import { rowWithText } from './rows.js'
@@ -451,7 +452,7 @@ test.describe('typing in Fields', () => {
     try {
       await openFields(page)
       await rowWithText(page, 'status').locator('.pill-widget, .clone-pill').first().click()
-      await page.keyboard.press('End')
+      await page.keyboard.press(lineEndKey)
       await page.keyboard.press('Enter')
       await page.waitForTimeout(400)
       await page.keyboard.type('child')

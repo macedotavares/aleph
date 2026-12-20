@@ -8,6 +8,7 @@ import { expect, test } from '@playwright/test'
 import type { Locator, Page } from 'playwright'
 import { dayBlockId, present } from '@aleph/shared'
 import { invokedCalls, launchWith, tapInvokes, workspaceText } from './workspace.js'
+import { lineEndKey } from './line-keys.js'
 import { MONTHS, continuous, dated, datetree, dayAtLine, dayName, madeDay, neverMade, pad, press } from './calendar-days.js'
 import { centreBelow, elementInk, textInk } from './ink.js'
 import { awayFromMidnight } from '../test-support/away-from-midnight.js'
@@ -254,7 +255,7 @@ test('the arrows reach a fold’s button; Enter opens its picker on a day, Escap
     await expect.poll(() => dayAtLine(page)).toBe(dayName(-10))
     await page.waitForTimeout(800)
     await page.locator('.block-editor-input', { hasText: 'ten days back' }).click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.press('ArrowDown')
     const focused = (cls: string) => page.evaluate((c) => document.activeElement?.classList.contains(c) === true, cls)
     await expect.poll(() => focused('day-stream-fold-btn')).toBe(true)

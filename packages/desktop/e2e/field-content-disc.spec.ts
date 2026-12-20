@@ -6,6 +6,7 @@
 
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
+import { lineEndKey } from './line-keys.js'
 import { rowWithText } from './rows.js'
 
 const S = '[2026-10-13 Tue 09:00]'
@@ -83,7 +84,7 @@ test('a tag typed as #tag starts with its Fields, in the file too', async () => 
   try {
     await gotoSection(page, 'Notebook')
     await rowWithText(page, 'Plain row').locator('.block-editor-input').click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.type(' #brandnew', { delay: 30 })
     await page.keyboard.press('Enter')
     await gotoSection(page, 'Tags')

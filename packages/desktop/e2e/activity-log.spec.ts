@@ -10,6 +10,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith } from './workspace.js'
+import { lineEndKey } from './line-keys.js'
 import { present } from '@aleph/shared'
 import { drawer } from '../test-support/org-headings.js'
 import { rowOf } from './rows.js'
@@ -55,7 +56,7 @@ test('views, rows and writes are recorded with their page, and the switch stops 
     await rowOf(page, PROJECT).locator('.outline-item-bullet').first().dblclick()
     await expect(page.locator('.hoist-title').last()).toHaveText('Project')
     await rowOf(page, STEP).locator('.block-editor-input').click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.type(' one')
     await page.keyboard.type(' two')
     // The text saves 300 ms after the last key: a save still pending when the

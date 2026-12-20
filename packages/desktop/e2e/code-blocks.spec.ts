@@ -10,6 +10,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
+import { lineEndKey } from './line-keys.js'
 import { present } from '@aleph/shared'
 import { drawer } from '../test-support/org-headings.js'
 
@@ -250,7 +251,7 @@ ${drawer('00000000-0000-0000-0000-0000000000c4')}`
     // A save writes the index's rows: a Library row made at the open would reach the file now.
     await gotoSection(page, 'Notebook')
     await row(page, 'first').click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.type(' saved')
     await expect.poll(() => file(ws.dir)).toContain('*** first saved\n')
     expect(heading(ws.dir)).toBe(false)

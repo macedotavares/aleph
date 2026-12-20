@@ -8,6 +8,7 @@
 
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith } from './workspace.js'
+import { lineEndKey } from './line-keys.js'
 import type { Page } from 'playwright'
 import { present } from '@aleph/shared'
 import { drawer } from '../test-support/org-headings.js'
@@ -63,7 +64,7 @@ test('Enter after a fresh pill-only row leaves the pill where it is', async () =
     await gotoSection(page, 'Notebook')
     const row = page.locator(`.outline-item-row[data-row-block-id="${ROW}"]`).first()
     await row.locator('.block-editor-input').first().click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.press('Enter')
     await page.waitForTimeout(300)
     await page.keyboard.type('@Gas', { delay: 30 })

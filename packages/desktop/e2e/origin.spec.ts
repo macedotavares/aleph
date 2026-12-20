@@ -8,6 +8,7 @@
 
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
+import { lineEndKey } from './line-keys.js'
 import { present } from '@aleph/shared'
 import { drawer } from '../test-support/org-headings.js'
 import { rowOf } from './rows.js'
@@ -92,7 +93,7 @@ test('text pasted from outside marks each row it alone wrote as pasted, and a se
     await paste(app, page, 'From a web page')
     // One line into your own text: the row stays yours.
     await page.locator('.block-editor-input', { hasText: /^Typed here$/ }).last().click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await paste(app, page, ' and pasted')
     // Lines that split an empty row: each row is the paste's.
     await newRow(page)

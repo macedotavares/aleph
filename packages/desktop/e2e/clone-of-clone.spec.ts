@@ -13,6 +13,7 @@
 
 import { expect, test } from '@playwright/test'
 import { CANONICAL_AND_WRAPPER, CLONE_IDS, gotoSection, launchWith, workspaceText } from './workspace.js'
+import { lineEndKey } from './line-keys.js'
 
 test.describe('mentioning a block that has a wrapper', () => {
   test('the picker lists the name once, and Enter links the block itself', async () => {
@@ -29,7 +30,7 @@ test.describe('mentioning a block that has a wrapper', () => {
       const meeting = page.locator('.block-editor-input').nth(1)
       await expect(meeting).toHaveText('Reunião')
       await meeting.click()
-      await page.keyboard.press('End')
+      await page.keyboard.press(lineEndKey)
       await page.keyboard.type(' @mira')
       await page.waitForTimeout(900)
 

@@ -11,6 +11,7 @@
 import { expect, test } from '@playwright/test'
 import type { ElectronApplication, Page } from 'playwright'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
+import { lineEndKey } from './line-keys.js'
 import { withoutPropertyDrawers } from '../test-support/org-text.js'
 import { present } from '@aleph/shared'
 import { drawer } from '../test-support/org-headings.js'
@@ -60,7 +61,7 @@ async function clickMenu(app: ElectronApplication, label: string): Promise<void>
 /** The caret at the end of the row whose text is `text`. */
 async function caretAtEnd(page: Page, text: RegExp): Promise<void> {
   await editor(page, text).click()
-  await page.keyboard.press('End')
+  await page.keyboard.press(lineEndKey)
   await editor(page, text).evaluate((el) => {
     const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const range = document.createRange()

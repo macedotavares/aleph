@@ -13,6 +13,7 @@
 
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
+import { lineEndKey } from './line-keys.js'
 import { present } from '@aleph/shared'
 import { rowWithText } from './rows.js'
 
@@ -126,7 +127,7 @@ test.describe('overlays are painted', () => {
     try {
       await gotoSection(page, 'Library')
       await rowWithText(page, 'Write the thing').locator('.block-editor-input').first().click()
-      await page.keyboard.press('End')
+      await page.keyboard.press(lineEndKey)
       await page.keyboard.type(' @')
       await page.waitForTimeout(700)
 

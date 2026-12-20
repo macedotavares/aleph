@@ -6,6 +6,7 @@
 
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith, openFieldFromTray } from './workspace.js'
+import { lineEndKey } from './line-keys.js'
 import { heading } from '../test-support/org-headings.js'
 import { fieldOf } from './value-cells.js'
 
@@ -45,7 +46,7 @@ async function atTheMemoRowsEnd(page: Page) {
   await gotoSection(page, 'Notebook')
   const editor = page.locator(`.outline-item-row[data-row-block-id="${ROW}"] .block-editor-input`).first()
   await editor.click()
-  await page.keyboard.press('End')
+  await page.keyboard.press(lineEndKey)
   await page.keyboard.type(' @')
   return editor
 }

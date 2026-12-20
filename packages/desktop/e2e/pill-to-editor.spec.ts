@@ -12,6 +12,7 @@
 
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
+import { lineEndKey } from './line-keys.js'
 import { madeAt } from '../test-support/org-headings.js'
 
 const STAMP = '[2026-09-26 Sat 09:00]'
@@ -165,7 +166,7 @@ ${drawer('00000000-0000-0000-0000-000000000008')}*** Keep me
     await row('Anchor').click()
     // The user empties this one.
     await row('Drop me').click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     for (const key of Array.from('Drop me', () => 'Backspace')) await page.keyboard.press(key)
     await row('Anchor').click()
     await page.waitForTimeout(1500)

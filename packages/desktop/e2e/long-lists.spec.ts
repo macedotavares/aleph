@@ -6,6 +6,7 @@
 
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { clearInvokedCalls, gotoSection, invokedCalls, launchWith, tapInvokes, type Workspace, workspaceText } from './workspace.js'
+import { lineEndKey } from './line-keys.js'
 import { present } from '@aleph/shared'
 import { madeAt } from '../test-support/org-headings.js'
 
@@ -276,7 +277,7 @@ test('Tab under a closed row with a long list lands the row last at the key, the
     if ((await editor(page, 'Item 1').count()) > 0) await page.keyboard.press('ControlOrMeta+ArrowUp')
     await expect(editor(page, 'Item 1')).toHaveCount(0)
     await editor(page, 'Mover').click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.waitForTimeout(400)
     const { first, after } = await firstFrameAndAfter(page, 'Tab')
     const at = first.indexOf('  Mover')

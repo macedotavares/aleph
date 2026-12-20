@@ -7,6 +7,7 @@
 import { expect, test } from '@playwright/test'
 import { MONTH_NAMES, dayHeading, formatDayLabel, monthHeading, present } from '@aleph/shared'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
+import { lineEndKey } from './line-keys.js'
 import { awayFromMidnight } from '../test-support/away-from-midnight.js'
 import { drawer } from '../test-support/org-headings.js'
 
@@ -70,7 +71,7 @@ test('a day Emacs filed in Portuguese opens as today, and keeps its words', asyn
     await expect(page.locator('.block-editor-input', { hasText: 'Captured in Emacs' })).toBeVisible()
     // Saved once more, the file holds one month and one day, as Emacs wrote them.
     await page.locator('.block-editor-input', { hasText: 'Captured in Emacs' }).click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.type(', seen in Aleph', { delay: 20 })
     await expect.poll(() => readOrg(ws)).toContain('Captured in Emacs, seen in Aleph')
     const org = readOrg(ws)

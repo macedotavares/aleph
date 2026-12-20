@@ -5,6 +5,7 @@
 
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
+import { lineEndKey } from './line-keys.js'
 import { withoutPropertyDrawers } from '../test-support/org-text.js'
 import { madeAt } from '../test-support/org-headings.js'
 
@@ -40,7 +41,7 @@ test('a save after an edit keeps the preamble, the planning lines and the LOGBOO
     await gotoSection(page, 'Notebook')
     const alpha = page.locator('.outline-item-row .block-editor-input', { hasText: /^Alpha$/ }).first()
     await alpha.click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.type(' beta')
     await page.keyboard.press('Escape')
     const file = () => workspaceText(ws.dir)

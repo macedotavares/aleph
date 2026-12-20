@@ -5,6 +5,7 @@
 
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith } from './workspace.js'
+import { lineEndKey } from './line-keys.js'
 import { present } from '@aleph/shared'
 import { madeAt } from '../test-support/org-headings.js'
 
@@ -31,7 +32,7 @@ test('the node named what was typed leads the @ menu', async () => {
     await gotoSection(page, 'Notebook')
     const editor = page.locator(`.outline-item-row[data-row-block-id="${NOTE}"] .block-editor-input`).first()
     await editor.click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.type(' @Clara Nogueira', { delay: 20 })
     const items = page.locator('.mention-autocomplete-item')
     await expect(items).toHaveCount(3)

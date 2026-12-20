@@ -7,6 +7,7 @@
 
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
+import { lineEndKey } from './line-keys.js'
 import { drawer } from '../test-support/org-headings.js'
 
 const items = (page: import('playwright').Page) => page.locator('.mention-autocomplete-item')
@@ -78,7 +79,7 @@ test('with nothing typed after the #, Enter takes the highlighted tag at a word 
     await expect(items(page)).toHaveCount(0)
 
     // Inside a word: ↓ highlights the first tag, and Enter then takes it.
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.press('Enter')
     await expect(page.locator('.outline-item-row .block-editor-input:focus')).toHaveText('')
     await page.keyboard.type('Another row#')
