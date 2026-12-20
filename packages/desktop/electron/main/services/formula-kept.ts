@@ -39,6 +39,7 @@ import {
   cellKeyParts,
   evaluateFormula,
   formulaOptionsOfNumbers,
+  oneValue,
   parseFormula,
   type ChangeSet,
   type FormulaColumn,
@@ -461,7 +462,7 @@ export class FormulaKeeper implements KeeperReads {
     const t = this.transient(new Set(inline ? [] : [self, ...this.dependentsOf(self)]))
     for (let round = 0; ; round++) {
       const world = new Previewing(this, ctx, self, this.todayIs, t)
-      const { value } = evaluateFormula(parsed, world, this.options)
+      const value = oneValue(evaluateFormula(parsed, world, this.options).value)
       if (world.tooLong) return { tooLong: true }
       if (world.wanted.size === 0 || round > 0 || this.searchRows === null) return world.pending || world.wanted.size > 0 ? { pending: true } : { value }
       for (const node of world.wanted) {
@@ -870,7 +871,7 @@ export class FormulaKeeper implements KeeperReads {
       if (gate !== undefined) value = gate
       else if (f.parsed !== null) {
         const ran = evaluateFormula(f.parsed, world, this.options)
-        value = ran.value
+        value = oneValue(ran.value)
         clock = ran.reads.clock
         values = ran.reads.values
       }

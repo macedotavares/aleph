@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { date, fail, num } from './values.js'
+import type { FormulaListValue, FormulaValue } from '../types/formula.js'
+import { date, fail, num, text } from './values.js'
 import { formulaShown, groupedNumber, keptShownText } from './shown.js'
 
 const NNBSP = ' '
@@ -52,6 +53,49 @@ describe('formulaShown', () => {
       words: 'Fewer than 5 levels are above this node. Use a smaller count.',
     })
     expect(formulaShown(fail('#NUM!', 'not-a-level'), DOT).text).toBe('#NUM!')
+  })
+})
+
+describe('a list in words (FX6)', () => {
+  const list = (items: readonly FormulaValue[], of: FormulaListValue['of'] = 'values', length = items.length): FormulaListValue => ({
+    kind: 'list',
+    of,
+    length,
+    head: items,
+    rev: 1,
+  })
+  const names = (...all: string[]): FormulaValue[] => all.map((name) => text(name))
+
+  it('says None for an empty list, and names up to three items', () => {
+    expect(formulaShown(list([]), DOT).text).toBe('None')
+    expect(formulaShown(list(names('Ana')), DOT).text).toBe('Ana')
+    expect(formulaShown(list(names('Ana', 'Rui')), DOT).text).toBe('Ana and Rui')
+    expect(formulaShown(list(names('Ana', 'Rui', 'Eva')), DOT).text).toBe('Ana, Rui and Eva')
+  })
+
+  it('names two items past three, and counts the rest', () => {
+    expect(formulaShown(list(names('Ana', 'Rui', 'Eva', 'Ivo')), DOT).text).toBe('Ana, Rui and 2 more')
+    expect(formulaShown(list(names('Ana', 'Rui', 'Eva', 'Ivo', 'Lia')), DOT).text).toBe('Ana, Rui and 3 more')
+    // A long list's summary holds its first items alone: the count is the list's.
+    expect(formulaShown(list(names('Ana', 'Rui'), 'nodes', 1202), DOT).text).toBe(`Ana, Rui and 1${NNBSP}200 more`)
+  })
+
+  it('shows an item as a result shows, a node’s as a value’s', () => {
+    expect(formulaShown(list([num(1234.5), date('2012-05-03')]), COMMA).text).toBe(`1${NNBSP}234,5 and Thursday, 3 May 2012`)
+    expect(formulaShown(list([num(5), num(4), num(4), num(3), num(2)]), DOT).text).toBe('5, 4 and 3 more')
+    expect(formulaShown(list([fail('#DIV/0!', 'division-by-zero'), { kind: 'boolean', value: true }]), DOT).text).toBe('#DIV/0! and TRUE')
+    expect(formulaShown(list(names('Fix the door', 'Order felt'), 'nodes'), DOT)).toEqual({ text: 'Fix the door and Order felt' })
+  })
+
+  it('cuts an item’s text at 24 characters', () => {
+    const long = 'Measure the window in the back room'
+    expect(formulaShown(list(names(long, 'Order felt')), DOT).text).toBe('Measure the window in th… and Order felt')
+    expect(formulaShown(list(names('A'.repeat(24))), DOT).text).toBe('A'.repeat(24))
+    expect(formulaShown(list(names(`${'é'.repeat(24)}x`)), DOT).text).toBe(`${'é'.repeat(24)}…`)
+  })
+
+  it('shows through keptShownText as any kept result', () => {
+    expect(keptShownText({ value: list(names('Ana', 'Rui', 'Eva', 'Ivo', 'Lia')) }, DOT)).toBe('Ana, Rui and 3 more')
   })
 })
 

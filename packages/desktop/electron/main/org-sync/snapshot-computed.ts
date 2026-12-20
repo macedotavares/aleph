@@ -19,7 +19,7 @@
 // none out.
 
 import type { Database } from 'better-sqlite3'
-import { FORMULA_KIND, formulaShown, type FormulaValue, type GraphSnapshot } from '@aleph/shared'
+import { FORMULA_KIND, formulaShown, type FormulaResult, type GraphSnapshot } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import type { Ctx, FieldsAcross } from '../services/context.js'
 
@@ -177,7 +177,7 @@ async function readAsk(ctx: Ctx, across: FieldsAcross, ask: ComputedAsk, turn: (
 }
 
 /** A value as the snapshot carries it: the text the Mac shows at rest, an error's token; empty for an empty one. */
-function textOf(ctx: Ctx, value: FormulaValue): string {
+function textOf(ctx: Ctx, value: FormulaResult): string {
   return formulaShown(value, { decimalMark: ctx.formulas?.decimalMark() ?? '.' }).text
 }
 

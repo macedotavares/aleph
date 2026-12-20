@@ -22,6 +22,7 @@ import {
   FORMULA_ERRORS,
   ancestorReadsOf,
   evaluateFormula,
+  oneValue,
   rowValue,
   type FieldSetBy,
   type FormulaNode,
@@ -442,7 +443,8 @@ export class ColumnWork {
       world.chains = chains
       const ran = evaluateFormula(formula.parsed, world, work.options)
       // A row whose read is out stays stale; what it read is kept all the same, so its landing works the column out again.
-      if (!world.pending) column.set(i, computedCell(ran.value), null, 0)
+      // A property's formula that gives a list is `#VALUE!` (FX6, D5).
+      if (!world.pending) column.set(i, computedCell(oneValue(ran.value)), null, 0)
       addRow(union, added, world, ran.reads, { holder: holder.id, key })
     }
     return { union, added }

@@ -13,11 +13,25 @@ export interface Scalar {
   readonly from?: string
 }
 
-/** A list's items, the formula's own node left out; a list read at once (FX4) keeps its column, whose numbers the aggregates read with no item made. */
-interface List {
+/** Where a list of nodes comes from (FX6): the list its nodes are rows of (null: the rows above the formula), which of its rows, in order (null: all), and each item's node. */
+export interface ListFrom {
+  readonly key: string | null
+  readonly picks: readonly number[] | null
+  /** Item `i`'s node; null when the world that listed it keeps no id for it. */
+  node(i: number): string | null
+}
+
+/**
+ * A list's items, the formula's own node left out; a list read at once (FX4)
+ * keeps its column, whose numbers the aggregates read with no item made. A
+ * list of nodes says where they come from (`from`); one without is of plain
+ * values (FX6, D3).
+ */
+export interface List {
   readonly kind: 'list'
   readonly items: readonly FormulaValue[]
   readonly column?: FormulaColumn
+  readonly from?: ListFrom
 }
 
 export type Arg = Scalar | List
@@ -27,7 +41,7 @@ export interface FormulaCall {
   readonly count: number
   /** Whether argument `i` was left empty or not given. */
   missing(i: number): boolean
-  /** Argument `i` where one value is taken. */
+  /** Argument `i` where one value is taken. Given a list, the function runs once per item, and this is the item's value (FX6, D4). */
   value(i: number): Scalar
   /** Argument `i` where a list is taken. */
   list(i: number): Arg

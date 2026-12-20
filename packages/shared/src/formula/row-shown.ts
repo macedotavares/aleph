@@ -4,7 +4,7 @@
 // snapshot read it, so the two say the same.
 
 import { FORMULA_KIND } from '../types/block.js'
-import type { FormulaOptions, FormulaValue } from '../types/formula.js'
+import type { FormulaOptions, FormulaResult } from '../types/formula.js'
 import { contentToPlainText, labelOf } from '../row-text.js'
 import { FILE_FORMULA_OPTIONS } from './canonical.js'
 import { parseFormula } from './parse.js'
@@ -18,8 +18,8 @@ export interface FormulaRowShown {
   readonly shown: FormulaShown
 }
 
-/** What the formula row whose stored text is `stored` shows at rest, its result `value`, in the workspace's marks. */
-export function formulaRowShown(stored: string, value: FormulaValue, options: FormulaOptions): FormulaRowShown {
+/** What the formula row whose stored text is `stored` shows at rest, its result `value` (one value, or a list in words), in the workspace's marks. */
+export function formulaRowShown(stored: string, value: FormulaResult, options: FormulaOptions): FormulaRowShown {
   const named = (parseFormula(stored, FILE_FORMULA_OPTIONS)?.name ?? null) !== null
   const shownText = formulaShownText(stored, options)
   return {

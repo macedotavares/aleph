@@ -1,6 +1,7 @@
 // A world held in memory, for the formula tests and the oracle's: nodes by
 // id, each a value, a formula evaluated on demand (a cycle answering
-// `#REF!`), rows, the rows above it, fields, or gone. A tag node lists its
+// `#REF!`, a list `#VALUE!` where its one value is read), rows, the rows
+// above it, fields, or gone. A tag node lists its
 // carriers, which stand as its rows (FX4); a node without a field reads it
 // as empty, as a node without the property does. With `across`, a list's
 // rows, or a field across them, are read at once, as a column (FX4 step 7).
@@ -9,7 +10,7 @@
 
 import type { FormulaAncestor, FormulaAncestorBy, FormulaColumn, FormulaOptions, FormulaValue, FormulaWorld } from '../types/formula.js'
 import { approxAdd } from './numbers.js'
-import { evaluateText } from './evaluate.js'
+import { evaluateText, oneValue } from './evaluate.js'
 import { EMPTY, ERRORS, num, text } from './values.js'
 
 export interface TestNode {
@@ -121,7 +122,7 @@ export function testWorld(
       if (node.formula !== undefined) {
         if (visiting.has(String(id))) return ERRORS.cycle
         const inner = testWorld({ ...spec, self: String(id) }, options, counts, new Set([...visiting, String(id)]))
-        return evaluateText(node.formula, inner, options)?.value ?? ERRORS.parse
+        return oneValue(evaluateText(node.formula, inner, options)?.value ?? ERRORS.parse)
       }
       return asValue(node.value)
     },

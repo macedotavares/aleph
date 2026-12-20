@@ -4,7 +4,7 @@
 export { parseFormula, splitFormula, FORMULA_WORDS } from './parse.js'
 export { typedFormula } from './typed.js'
 export { ancestorReadsOf } from './tree.js'
-export { evaluateFormula, evaluateText } from './evaluate.js'
+export { evaluateFormula, evaluateText, oneValue } from './evaluate.js'
 export { canonicalFormula, displayFormula, formulaOptionsFor, formulaOptionsOfNumbers, FILE_FORMULA_OPTIONS } from './canonical.js'
 export { escapeFormulaMarkup, formulaShownText, formulaStoredText, withoutEscapes } from './stored.js'
 export { bareInlineBody, escapeInlineFormulas, plainInlineFormula, shownInlineBody, storedInlineBody } from './inline.js'

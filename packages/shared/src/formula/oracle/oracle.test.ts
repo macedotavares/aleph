@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { formatOrgLink } from '../../org-label.js'
 import type { FormulaValue } from '../../types/formula.js'
-import { evaluateText } from '../evaluate.js'
+import { evaluateText, oneValue } from '../evaluate.js'
 import { approxEqual } from '../numbers.js'
 import { DOT, testWorld, type TestNode } from '../test-world.js'
 import { date, fail } from '../values.js'
@@ -112,7 +112,7 @@ describe('the oracle', () => {
     (_formula, entry, answer) => {
       const result = evaluateText(aleph(entry.formula), world(), DOT)
       expect(result).not.toBeNull()
-      const v = present(result).value
+      const v = oneValue(present(result).value)
       // An entry with an answer of its own says what Aleph shows, and LibreOffice must differ.
       expect(show(v), entry.why).toBe(entry.aleph ?? show(v))
       const why = entry.aleph === undefined ? `Aleph ${show(v)}, LibreOffice ${JSON.stringify(answer)}` : `LibreOffice agrees, so ${entry.formula} needs no answer of its own`

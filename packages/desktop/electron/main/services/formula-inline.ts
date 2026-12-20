@@ -34,6 +34,7 @@ import {
   parseFormula,
   withoutEscapes,
   type FormulaOptions,
+  type FormulaResult,
   type FormulaValue,
   type KeptFormula,
   type ParsedFormula,
@@ -147,7 +148,7 @@ const textOf = (body: string): string => ['=', body].join('')
  * rest, or an error's token and words. The words name what the formula's
  * text names, so an error alone has its formula read again.
  */
-function atRest(body: string, value: FormulaValue, options: FormulaOptions): SnapshotInline['formula'] {
+function atRest(body: string, value: FormulaResult, options: FormulaOptions): SnapshotInline['formula'] {
   if (value.kind !== 'error') return { value: formulaShown(value, options).text }
   const { error } = snapshotFormula(textOf(body), value, options)
   return error === undefined ? {} : { error }

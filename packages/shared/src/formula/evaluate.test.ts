@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { formatOrgLink } from '../org-label.js'
-import type { FormulaValue } from '../types/formula.js'
+import type { FormulaResult } from '../types/formula.js'
 import { formulaOptionsFor } from './canonical.js'
 import { evaluateText } from './evaluate.js'
 import { DOT, testWorld, type TestWorldSpec, type WorldCounts } from './test-world.js'
@@ -14,9 +14,11 @@ function run(formula: string, spec: TestWorldSpec = {}, options = DOT) {
   return result
 }
 
-/** The value as a short string: a number, "text", TRUE, a day, or the error with its reason. */
-function show(v: FormulaValue): string {
+/** The value as a short string: a number, "text", TRUE, a day, the error with its reason, or a list's items in brackets. */
+function show(v: FormulaResult): string {
   switch (v.kind) {
+    case 'list':
+      return `[${v.head.map(show).join(', ')}]`
     case 'number':
       return String(v.value)
     case 'text':
@@ -74,7 +76,8 @@ describe('links and lists', () => {
   it('says a list stood where one value is taken', () => {
     expect(value(`=${L('expenses')}+1`, budget)).toBe('#VALUE! list-as-value')
     expect(value(`=${L('note')}+1`, budget)).toBe('#VALUE! not-a-number')
-    expect(value('=CHILDREN', budget)).toBe('#VALUE! list-as-value')
+    // CHILDREN alone is a list, the formula's result (FX6): `lists.test.ts` holds the rest.
+    expect(value('=CHILDREN', { self: 'p', nodes: { p: { rows: ['a', 'b'] }, a: { value: 2 }, b: { value: 3 } } })).toBe('[2, 3]')
     expect(value(`="Spent: "&${L('expenses')}`, budget)).toBe('"Spent: Expenses"')
   })
 

@@ -257,6 +257,26 @@ describe('a formula', () => {
     expect(keeper.fact(own)).toEqual({ value: { kind: 'number', value: 13 } })
   })
 
+  it('works a list out item by item over its kept rows and follows a write in one; a result that is a list shows #VALUE! (FX6 step 1)', async () => {
+    const { ctx, keeper, step } = session()
+    const { twelve } = budget(ctx)
+    const row = (n: number) => createBlock(ctx, '', null, HOME, `z${String(n).padStart(3, '0')}`).block.id
+    const doubled = row(5)
+    // The rows above: 12, 8, Total (20) and a row of words, whose item is an error of its own.
+    asFormula(ctx, doubled, '=SUM(IFERROR(ABOVE * 2; 0))')
+    const list = row(6)
+    asFormula(ctx, list, '=ABOVE * 2')
+    step()
+    keeper.open(ctx)
+    await keeper.settled()
+    expect(keeper.fact(doubled)).toEqual({ value: { kind: 'number', value: 80 } })
+    expect(keeper.fact(list)).toEqual({ value: { kind: 'error', code: '#VALUE!', why: 'list-as-value' } })
+    updateBlock(ctx, twelve, '15', null)
+    expect(step()).toContain(doubled)
+    expect(keeper.fact(doubled)).toEqual({ value: { kind: 'number', value: 92 } })
+    expect(keeper.fact(doubled)).toEqual((await freshKeeper()).fact(doubled))
+  })
+
   it('in a cycle shows #REF! on every formula in it, and its value again once the cycle is broken', async () => {
     const { ctx, keeper, step } = session()
     const { total } = budget(ctx)

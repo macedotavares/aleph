@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import { formatOrgLink } from '../org-label.js'
 import type { FormulaValue } from '../types/formula.js'
-import { evaluateText } from './evaluate.js'
+import { evaluateText, oneValue } from './evaluate.js'
 import { DOT, testWorld, type TestWorldSpec } from './test-world.js'
 import { date } from './values.js'
 
@@ -45,7 +45,7 @@ const world: TestWorldSpec = {
 const run = (formula: string, options = DOT): string => {
   const result = evaluateText(formula, testWorld(world, options), options)
   if (result === null) throw new Error('no formula')
-  return show(result.value)
+  return show(oneValue(result.value))
 }
 const L = (id: string): string => formatOrgLink(id, id)
 

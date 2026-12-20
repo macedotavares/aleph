@@ -9,6 +9,7 @@ import {
   type FormulaAncestor,
   type FormulaAncestorBy,
   evaluateFormula,
+  oneValue,
   type FormulaColumn,
   type FormulaOptions,
   type FormulaRow,
@@ -442,7 +443,7 @@ export class Previewing extends Evaluating {
       this.pending = true
       return EMPTY
     }
-    return fact.value
+    return oneValue(fact.value)
   }
 
   protected override listOf(id: string): KeptList | null {
@@ -491,7 +492,7 @@ export class Previewing extends Evaluating {
   override cellValue(key: string): FormulaValue {
     if (this.t.loops.has(key) || this.t.cells.has(key)) return CYCLE
     const fact = this.keeper.fact(key)
-    if (fact !== undefined && !('pending' in fact)) return fact.value
+    if (fact !== undefined && !('pending' in fact)) return oneValue(fact.value)
     const parsed = this.keeper.columnOf(this.ctx, key)
     const holder = cellKeyParts(key)?.holder
     if (parsed === null || holder === undefined) return EMPTY
@@ -504,7 +505,7 @@ export class Previewing extends Evaluating {
       this.pending ||= inner.pending
       this.tooLong ||= inner.tooLong
       for (const node of inner.wanted) this.wanted.add(node)
-      return value
+      return oneValue(value)
     } finally {
       this.t.cells.delete(key)
     }

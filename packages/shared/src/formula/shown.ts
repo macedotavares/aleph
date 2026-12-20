@@ -1,14 +1,19 @@
 // A formula's result as the row shows it (FX2, docs/plans/fx2-formula-rows.md
 // §2.7): a number grouped in threes by a narrow no-break space, in the
-// workspace's decimal mark; an error as its token and its words.
+// workspace's decimal mark; an error as its token and its words; a list in
+// words, its first items by name and the rest counted (FX6,
+// docs/plans/fx6-nodes-and-lists.md D26).
 
 import { formatDayLabel, MONTH_NAMES } from '../day-label.js'
-import type { FormulaValue, KeptFormula } from '../types/formula.js'
+import type { FormulaListValue, FormulaResult, KeptFormula } from '../types/formula.js'
 import { formatNumber } from './numbers.js'
 import type { DateValue } from './values.js'
 import { type ErrorDetail, formulaErrorWords } from './words.js'
 
 const GROUP = ' '
+
+/** The longest an item's text is in a list's words; a longer one is cut there, with `…`. */
+const ITEM_LENGTH = 24
 
 /** What a result shows: its text, and for an error its token as the text and its words. */
 export interface FormulaShown {
@@ -37,9 +42,32 @@ function dateShown(v: DateValue): string {
   return `${day} ${hh}:${mm}`
 }
 
+/** A list in words: up to three items by name; past three, two and how many more. An item shows as a result does, a node by its value. */
+function listShown(list: FormulaListValue, options: { readonly decimalMark: '.' | ',' }): string {
+  const item = (i: number): string => {
+    const value = list.head[i]
+    const chars = Array.from(value === undefined ? '' : formulaShown(value, options).text)
+    return chars.length > ITEM_LENGTH ? `${chars.slice(0, ITEM_LENGTH).join('')}…` : chars.join('')
+  }
+  switch (list.length) {
+    case 0:
+      return 'None'
+    case 1:
+      return item(0)
+    case 2:
+      return `${item(0)} and ${item(1)}`
+    case 3:
+      return `${item(0)}, ${item(1)} and ${item(2)}`
+    default:
+      return `${item(0)}, ${item(1)} and ${groupedNumber(list.length - 2, options.decimalMark)} more`
+  }
+}
+
 /** A result as a row shows it at rest. `detail` names what an error's words name. */
-export function formulaShown(value: FormulaValue, options: { readonly decimalMark: '.' | ',' }, detail?: ErrorDetail): FormulaShown {
+export function formulaShown(value: FormulaResult, options: { readonly decimalMark: '.' | ',' }, detail?: ErrorDetail): FormulaShown {
   switch (value.kind) {
+    case 'list':
+      return { text: listShown(value, options) }
     case 'number':
       return { text: groupedNumber(value.value, options.decimalMark) }
     case 'text':

@@ -1,0 +1,268 @@
+// Lists as values (FX6, docs/plans/fx6-nodes-and-lists.md D1 to D6): a list
+// where one value is taken runs the operator or the function once per item,
+// and a formula whose body is a list has it as its result. Every case is
+// read a row at a time and as a column at once, and the two agree.
+
+import { describe, expect, it } from 'vitest'
+import { formatOrgLink } from '../org-label.js'
+import { LIST_HEAD, type FormulaListValue, type FormulaValue } from '../types/formula.js'
+import { evaluateText, oneValue, type FormulaEvaluated } from './evaluate.js'
+import { DOT, testWorld, type TestNode, type TestWorldSpec, type WorldCounts } from './test-world.js'
+import { date } from './values.js'
+
+const L = (id: string): string => formatOrgLink(id, id)
+
+function run(formula: string, spec: TestWorldSpec, counts?: WorldCounts): FormulaEvaluated {
+  const result = evaluateText(formula, testWorld(spec, DOT, counts), DOT)
+  if (result === null) throw new Error('no formula')
+  return result
+}
+
+function show(v: FormulaValue): string {
+  switch (v.kind) {
+    case 'number':
+      return String(v.value)
+    case 'text':
+      return JSON.stringify(v.value)
+    case 'boolean':
+      return v.value ? 'TRUE' : 'FALSE'
+    case 'date':
+      return v.day
+    case 'error':
+      return `${v.code} ${v.why}`
+    case 'empty':
+      return 'empty'
+  }
+}
+
+/** A result as a short string: one value as `show` writes it, a list as its kind and every item, read from the whole list. */
+function shown(result: FormulaEvaluated): string {
+  if (result.value.kind !== 'list') return show(result.value)
+  const list = result.list
+  if (list === null) throw new Error('a list result with no list')
+  return `${result.value.of} [${Array.from({ length: list.length }, (_, i) => show(list.value(i))).join(', ')}]`
+}
+
+/** A formula's result in both worlds, which must agree. */
+function both(formula: string, spec: TestWorldSpec): string {
+  const one = shown(run(formula, spec))
+  expect(shown(run(formula, { ...spec, across: true })), formula).toBe(one)
+  return one
+}
+
+function summary(result: FormulaEvaluated): FormulaListValue {
+  if (result.value.kind !== 'list') throw new Error(`no list: ${show(result.value)}`)
+  return result.value
+}
+
+// A page with three rows above the formula's own, and three rows before the page's.
+const page: TestWorldSpec = {
+  self: 'f',
+  nodes: {
+    f: { rows: ['a', 'b', 'c', 'f'], above: ['x', 'y', 'z'], parent: 'top' },
+    a: { value: 3, fields: { hours: 1.5 } },
+    b: { value: 4, fields: { hours: 2.25 } },
+    c: { value: 5 },
+    x: { value: 10 },
+    y: { value: 20 },
+    z: { value: 30 },
+    two: { value: 'Two', rows: ['x', 'y'] },
+    none: { value: 'None yet', rows: [] },
+    digits: { value: 0 },
+    big: { value: 'big' },
+    small: { value: 'small' },
+    top: { value: 'Top' },
+  },
+}
+
+describe('a list where one value is taken (D4)', () => {
+  it('runs an operator once per item, giving a list of plain values', () => {
+    expect(both('=CHILDREN * 2', page)).toBe('values [6, 8, 10]')
+    expect(both('=2 * CHILDREN', page)).toBe('values [6, 8, 10]')
+    expect(both('=CHILDREN > 3', page)).toBe('values [FALSE, TRUE, TRUE]')
+    expect(both('=CHILDREN & "h"', page)).toBe('values ["3h", "4h", "5h"]')
+    expect(both('=-CHILDREN', page)).toBe('values [-3, -4, -5]')
+    expect(both('=+CHILDREN', page)).toBe('values [3, 4, 5]')
+    expect(both('=CHILDREN%', page)).toBe('values [0.03, 0.04, 0.05]')
+    expect(both('=CHILDREN + ABOVE', page)).toBe('values [13, 24, 35]')
+  })
+
+  it('runs a function once per item', () => {
+    expect(both('=ROUND(CHILDREN / 2; 0)', page)).toBe('values [2, 2, 3]')
+    expect(both('=ROUND(CHILDREN; 0)', page)).toBe('values [3, 4, 5]')
+    expect(both('=IF(CHILDREN > 3; "big"; "small")', page)).toBe('values ["small", "big", "big"]')
+    expect(both('=IF(CHILDREN > 3; CHILDREN; 0)', page)).toBe('values [0, 4, 5]')
+    expect(both('=ABS(0 - ABOVE)', page)).toBe('values [10, 20, 30]')
+  })
+
+  it('reads a property across CHILDREN and ABOVE as a list of plain values', () => {
+    expect(both(`=CHILDREN[${L('hours')}] * 2`, page)).toBe('values [3, 4.5, 0]')
+    expect(both(`=CHILDREN[${L('hours')}]`, page)).toBe('values [1.5, 2.25, empty]')
+  })
+
+  it('hands the list on to a function that takes one', () => {
+    expect(both('=SUM(CHILDREN * 2)', page)).toBe('24')
+    expect(both('=COUNT(CHILDREN > 3)', page)).toBe('3')
+    expect(both('=MAX(ROUND(CHILDREN / 2; 0))', page)).toBe('3')
+    expect(both('=SUM(IF(CHILDREN > 3; CHILDREN; 0))', page)).toBe('9')
+    expect(both('=COUNTIF(CHILDREN * 2; ">6")', page)).toBe('2')
+  })
+
+  it('says two lists of different lengths differ', () => {
+    expect(both(`=CHILDREN + SUM(${L('two')})`, page)).toBe('values [33, 34, 35]')
+    const short: TestWorldSpec = { ...page, nodes: { ...page.nodes, f: { rows: ['a', 'b', 'f'], above: ['x', 'y', 'z'] } } }
+    expect(both('=CHILDREN + ABOVE', short)).toBe('#VALUE! lists-differ')
+    expect(both('=ROUND(ABOVE; CHILDREN)', short)).toBe('#VALUE! lists-differ')
+    expect(both('=IF(ABOVE > 15; CHILDREN; 0)', short)).toBe('#VALUE! lists-differ')
+    expect(both('=SUM(CHILDREN + ABOVE)', short)).toBe('#VALUE! lists-differ')
+  })
+
+  it('keeps an error in its own item, and stops at an error on an operator’s left', () => {
+    const mixed: TestWorldSpec = { ...page, nodes: { ...page.nodes, b: { value: 'four' } } }
+    expect(both('=CHILDREN * 2', mixed)).toBe('values [6, #VALUE! not-a-number, 10]')
+    expect(both('=IFERROR(CHILDREN * 2; 0)', mixed)).toBe('values [6, 0, 10]')
+    expect(both('=SUM(CHILDREN * 2)', mixed)).toBe('#VALUE! not-a-number')
+    expect(both('=CHILDREN * NOPE', page)).toBe('values [#NAME? unknown-name, #NAME? unknown-name, #NAME? unknown-name]')
+    const left = run('=NOPE * CHILDREN', page)
+    expect(shown(left)).toBe('#NAME? unknown-name')
+    expect(left.reads.rows.size).toBe(0)
+  })
+
+  it('gives an empty list for an empty one', () => {
+    const empty: TestWorldSpec = { self: 'f', nodes: { f: { rows: ['f'] }, a: { value: 1 } } }
+    expect(both('=CHILDREN * 2', empty)).toBe('values []')
+    expect(both('=ROUND(CHILDREN; 0)', empty)).toBe('values []')
+    expect(both('=SUM(CHILDREN * 2)', empty)).toBe('0')
+    expect(both('=COUNT(CHILDREN * 2)', empty)).toBe('0')
+    expect(both('=CHILDREN', empty)).toBe('nodes []')
+  })
+
+  it('keeps a list an error where one value has to stand (D5)', () => {
+    expect(both('=ANCESTOR(CHILDREN)', page)).toBe('#VALUE! list-as-value')
+    // A link to a plain node with rows is its value, as before: the error names the list it stands for, in each item too.
+    expect(both(`=${L('two')} + 1`, page)).toBe('#VALUE! list-as-value')
+    expect(both(`=CHILDREN + ${L('two')}`, page)).toBe('values [#VALUE! list-as-value, #VALUE! list-as-value, #VALUE! list-as-value]')
+  })
+})
+
+describe('what a list’s evaluation reads', () => {
+  it('evaluates each argument once, however many items there are', () => {
+    for (const across of [false, true]) {
+      const counts: WorldCounts = { value: 0, rows: 0 }
+      const spec: TestWorldSpec = across ? { ...page, across: true } : page
+      const result = run(`=ROUND(CHILDREN; ${L('digits')})`, spec, counts)
+      expect(shown(result)).toBe('values [3, 4, 5]')
+      // The list once, its three rows once each, and the digits once for the three runs.
+      expect(counts).toEqual({ value: 4, rows: 1 })
+      expect([...result.reads.rows]).toEqual(['f'])
+      expect([...result.reads.values]).toEqual(['digits'])
+    }
+  })
+
+  it('reads a branch of IF once when several items take it, and never the branch none takes', () => {
+    const counts: WorldCounts = { value: 0, rows: 0 }
+    const result = run(`=IF(CHILDREN > 3; ${L('big')}; ${L('small')})`, page, counts)
+    expect(shown(result)).toBe('values ["small", "big", "big"]')
+    expect(counts).toEqual({ value: 5, rows: 1 })
+    expect([...result.reads.values].sort()).toEqual(['big', 'small'])
+
+    const all = run(`=IF(CHILDREN > 0; ${L('big')}; ${L('small')})`, page)
+    expect(shown(all)).toBe('values ["big", "big", "big"]')
+    expect([...all.reads.values]).toEqual(['big'])
+
+    const one = run(`=IF(${L('a')} > 3; ${L('big')}; ${L('small')})`, page)
+    expect(shown(one)).toBe('"small"')
+    expect([...one.reads.values].sort()).toEqual(['a', 'small'])
+  })
+
+  it('records the lists and the properties read across them', () => {
+    const { reads } = run(`=CHILDREN[${L('hours')}] * 2 + ABOVE`, { ...page, across: true })
+    expect([...reads.rows]).toEqual(['f'])
+    expect(reads.above).toBe(true)
+    expect([...reads.fieldsAcross]).toEqual(['hours'])
+  })
+})
+
+describe('a list as a formula’s result (D1, D2)', () => {
+  it('keeps the nodes of CHILDREN and ABOVE, the formula’s own node left out', () => {
+    const children = run('=CHILDREN', page)
+    expect(shown(children)).toBe('nodes [3, 4, 5]')
+    expect(summary(children)).toMatchObject({ kind: 'list', of: 'nodes', length: 3, nodes: ['a', 'b', 'c'] })
+    expect(children.list?.rows).toEqual({ key: 'f', picks: null })
+    expect([0, 1, 2].map((i) => children.list?.node(i))).toEqual(['a', 'b', 'c'])
+
+    const self: TestWorldSpec = { ...page, nodes: { ...page.nodes, f: { rows: ['a', 'f', 'b'], above: ['x', 'f'] } } }
+    expect(summary(run('=CHILDREN', self)).nodes).toEqual(['a', 'b'])
+    expect(both('=CHILDREN * 2', self)).toBe('values [6, 8]')
+    expect(both('=ABOVE', self)).toBe('nodes [10]')
+
+    const above = run('=ABOVE', page)
+    expect(summary(above).nodes).toEqual(['x', 'y', 'z'])
+    expect(above.list?.rows).toEqual({ key: null, picks: null })
+  })
+
+  it('names the kept rows when the world lists them at once, which keeps no id', () => {
+    const children = run('=CHILDREN', { ...page, across: true })
+    expect(shown(children)).toBe('nodes [3, 4, 5]')
+    expect(children.list?.rows).toEqual({ key: 'f', picks: null })
+    expect(summary(children).of).toBe('nodes')
+    expect(summary(children).nodes).toBeUndefined()
+  })
+
+  it('is a list of plain values once worked out per item, with no node and no rows', () => {
+    const doubled = run('=CHILDREN * 2', page)
+    expect(summary(doubled)).toMatchObject({ of: 'values', length: 3, head: [6, 8, 10].map((value) => ({ kind: 'number', value })) })
+    expect(summary(doubled).nodes).toBeUndefined()
+    expect(doubled.list?.rows).toBeNull()
+    expect(doubled.list?.node(0)).toBeNull()
+  })
+
+  it('yields one node’s value, as a link does, and one value’s as before', () => {
+    const one = run(`=${L('two')}`, page)
+    expect(shown(one)).toBe('"Two"')
+    expect(one.list).toBeNull()
+    expect(shown(run('=PARENT', page))).toBe('"Top"')
+    expect(shown(run(`=${L('none')}`, page))).toBe('"None yet"')
+    expect(shown(run('=1 + 1', page))).toBe('2')
+  })
+
+  it('summarises a long list by its length and its first items, and reads the rest from the list', () => {
+    const rows = Array.from({ length: 120 }, (_, i) => `r${i}`)
+    const nodes: Record<string, TestNode> = { f: { rows } }
+    rows.forEach((id, i) => (nodes[id] = { value: i }))
+    for (const across of [false, true]) {
+      const result = run('=CHILDREN + 1', across ? { self: 'f', nodes, across: true } : { self: 'f', nodes })
+      const value = summary(result)
+      expect(value.length).toBe(120)
+      expect(value.head).toHaveLength(LIST_HEAD)
+      expect(value.head[49]).toEqual({ kind: 'number', value: 50 })
+      expect(result.list?.value(119)).toEqual({ kind: 'number', value: 120 })
+    }
+    expect(summary(run('=CHILDREN', { self: 'f', nodes })).nodes).toEqual(rows.slice(0, LIST_HEAD))
+  })
+
+  it('never gives the same result twice (D21)', () => {
+    const first = summary(run('=CHILDREN', page))
+    const second = summary(run('=CHILDREN', page))
+    expect(second.rev).toBeGreaterThan(first.rev)
+    expect({ ...second, rev: 0 }).toEqual({ ...first, rev: 0 })
+  })
+
+  it('holds dates and text as items', () => {
+    const spec: TestWorldSpec = { self: 'f', nodes: { f: { rows: ['d', 't'] }, d: { value: date('2026-03-12') }, t: { value: 'Felt' } } }
+    expect(both('=CHILDREN', spec)).toBe('nodes [2026-03-12, "Felt"]')
+  })
+})
+
+describe('a list where one value has to stand', () => {
+  it('is #VALUE! through oneValue, and one value is itself', () => {
+    expect(oneValue(run('=CHILDREN * 2', page).value)).toEqual({ kind: 'error', code: '#VALUE!', why: 'list-as-value' })
+    expect(oneValue(run('=SUM(CHILDREN)', page).value)).toEqual({ kind: 'number', value: 12 })
+  })
+
+  it('is #VALUE! for a link to a formula whose result is a list', () => {
+    const spec: TestWorldSpec = { ...page, self: 'g', nodes: { ...page.nodes, f: { formula: '=CHILDREN * 2', rows: ['a', 'b', 'c', 'f'] } } }
+    expect(both(`=${L('f')}`, spec)).toBe('#VALUE! list-as-value')
+    expect(both(`=${L('f')} + 1`, spec)).toBe('#VALUE! list-as-value')
+  })
+})

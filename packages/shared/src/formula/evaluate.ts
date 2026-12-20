@@ -7,24 +7,33 @@
 // Every list leaves the formula's own node out, so a formula never sums
 // itself. Each evaluation says what it read, for FX2 to run it again when a
 // write changes any of it.
+//
+// A list is a value too (FX6, docs/plans/fx6-nodes-and-lists.md D1 to D5):
+// an operator or a function given one where it takes one value runs once per
+// item and gives a list of plain values (`spread`, D4), and a formula whose
+// body is a list has that list as its result.
 
 import type {
   FormulaAncestorNode,
+  FormulaBinaryOp,
   FormulaColumn,
+  FormulaList,
   FormulaNode,
   FormulaOwnerNode,
   FormulaOptions,
   FormulaReads,
+  FormulaResult,
   FormulaRow,
   FormulaValue,
   FormulaWorld,
   ParsedFormula,
 } from '../types/formula.js'
-import type { Arg, FormulaCall, Scalar } from './call.js'
+import type { Arg, FormulaCall, ListFrom, Scalar } from './call.js'
 import { toNumber } from './coerce.js'
 import { arity, FORMULA_FUNCTIONS } from './functions.js'
 import { approxAdd, approxSub } from './numbers.js'
 import { parseFormula } from './parse.js'
+import { asFormulaList, listOf, listSummary, PerItem, perItem, scalar } from './spread.js'
 import { bool, compareValues, dayNumber, EMPTY, ERRORS, fromDayNumber, holds, num, text, toText, type ErrorValue } from './values.js'
 
 type FieldNode = Extract<FormulaNode, { kind: 'field' }>
@@ -33,16 +42,22 @@ type OneNode = FormulaOwnerNode
 type BinaryNode = Extract<FormulaNode, { kind: 'binary' }>
 const MISSING: FormulaNode = { kind: 'missing', from: 0, to: 0 }
 
-function scalar(v: FormulaValue, direct = true): Scalar {
-  return { kind: 'scalar', v, direct }
-}
+/** The three ways a function asks for an argument, as `FormulaCall` names them: where one value is taken, a list, or either. */
+const ASKS = ['spread', 'list', 'either'] as const
 
-/** A column as a list: its items made only when a function reads them one by one. */
-function columnList(column: FormulaColumn): Arg {
+/** A list of nodes read at once, as a column: the world that gives it names its rows by no id. */
+const NO_ID = (): null => null
+
+/** How many list results were worked out: each takes the next number as its `rev`, so two are never the same (D20, D21). */
+let listResults = 0
+
+/** A column as a list: its items made only when a function reads them one by one; of nodes when `from` says where they come from. */
+function columnList(column: FormulaColumn, from: ListFrom | null): Arg {
   let items: FormulaValue[] | null = null
   return {
     kind: 'list',
     column,
+    ...(from === null ? {} : { from }),
     get items(): readonly FormulaValue[] {
       items ??= Array.from({ length: column.length }, (_, i) => column.at(i))
       return items
@@ -63,8 +78,19 @@ class Evaluation {
     private readonly options: FormulaOptions,
   ) {}
 
-  /** A node where one value is taken. */
-  value(node: FormulaNode): Scalar {
+  /** A node where one value has to stand: a list there is `#VALUE!` (D5). */
+  private value(node: FormulaNode): Scalar {
+    const got = this.spread(node)
+    return got.kind === 'scalar' ? got : scalar(ERRORS.listAsValue)
+  }
+
+  /**
+   * A node where one value is taken (D4): one value, or a list, which the
+   * operator or the function taking it runs over item by item. CHILDREN,
+   * ABOVE and a property across them are lists here; a link, PARENT and
+   * ANCESTOR(…) yield their node's value, as before.
+   */
+  spread(node: FormulaNode): Arg {
     switch (node.kind) {
       case 'number':
         return scalar(num(node.value))
@@ -82,31 +108,35 @@ class Evaluation {
         return this.linked(node.link.id)
       case 'word':
         if (node.word === 'PARENT') return this.viaNode(node, (id) => this.linked(id))
-        return scalar(node.word === 'THIS' ? ERRORS.cycle : ERRORS.listAsValue)
+        return this.list(node)
       case 'ancestor':
         return this.viaNode(node, (id) => this.linked(id))
       case 'field':
-        return this.fieldValue(node)
+        return namesList(node.of) && node.own !== true ? this.list(node) : this.fieldValue(node)
       case 'field-name':
         return scalar(ERRORS.unknownField)
       case 'call':
-        return scalar(this.call(node.name, node.args))
-      case 'unary': {
-        const a = this.value(node.arg)
-        if (node.op === '+' || a.v.kind === 'error') return a
-        if (a.v.kind === 'date') return scalar(ERRORS.wrongType)
-        const n = this.number(a)
-        return scalar(typeof n === 'number' ? num(-n) : n)
-      }
-      case 'percent': {
-        const a = this.value(node.arg)
-        if (a.v.kind === 'date') return scalar(ERRORS.wrongType)
-        const n = this.number(a)
-        return scalar(typeof n === 'number' ? num(n / 100) : n)
-      }
+        return this.call(node.name, node.args)
+      case 'unary':
+        return perItem([this.spread(node.arg)], (a) => this.signed(node.op, a))
+      case 'percent':
+        return perItem([this.spread(node.arg)], (a) => this.percent(a))
       case 'binary':
-        return scalar(this.binary(node))
+        return this.binary(node)
     }
+  }
+
+  private signed(op: '-' | '+', a: Scalar): Scalar {
+    if (op === '+' || a.v.kind === 'error') return a
+    if (a.v.kind === 'date') return scalar(ERRORS.wrongType)
+    const n = this.number(a)
+    return scalar(typeof n === 'number' ? num(-n) : n)
+  }
+
+  private percent(a: Scalar): Scalar {
+    if (a.v.kind === 'date') return scalar(ERRORS.wrongType)
+    const n = this.number(a)
+    return scalar(typeof n === 'number' ? num(n / 100) : n)
   }
 
   /** A node where a list is taken: a node's rows (a link, PARENT, ANCESTOR), `CHILDREN`, `ABOVE`, a field across them; any other a value. */
@@ -122,17 +152,26 @@ class Evaluation {
       if (of.kind === 'word' && namesList(of)) return this.rowsList(of.word === 'CHILDREN' ? this.world.self : null, node.field.id)
       return this.viaNode(of, (id) => this.rowsList(id, node.field.id))
     }
-    return this.value(node)
+    return this.spread(node)
   }
 
-  /** `source`'s rows, or with null the rows above THIS; each row's `field`, or with null its own value. */
+  /** `source`'s rows, or with null the rows above THIS, a list of nodes; each row's `field`, a list of plain values. */
   private rowsList(source: string | null, field: string | null): Arg {
     if (this.world.across !== undefined) return this.across(source, field)
     const ids = source === null ? this.aboveRows() : this.rowsOf(source)
     if ('code' in ids) return scalar(ids)
-    if (field === null) return { kind: 'list', items: ids.map((id) => this.world.value(id)) }
+    if (field === null) {
+      const node = (i: number): string | null => {
+        const row = ids[i]
+        return typeof row === 'string' ? row : null
+      }
+      return listOf(
+        ids.map((id) => this.world.value(id)),
+        { key: source, picks: null, node },
+      )
+    }
     this.fieldsAcross.add(field)
-    return { kind: 'list', items: ids.map((id) => this.world.field(id, field)) }
+    return listOf(ids.map((id) => this.world.field(id, field)))
   }
 
   /** A node where a value or a list is taken: a node standing for its rows when it is plain text, else its value (a link's rule, PARENT's and ANCESTOR's too). */
@@ -145,7 +184,7 @@ class Evaluation {
       if (namesList(of)) return this.list(node)
       return this.viaNode(of, (id) => (this.standsForRows(id) ? this.rowsList(id, node.field.id) : this.ownField(id, node.field.id)))
     }
-    return this.value(node)
+    return this.spread(node)
   }
 
   /**
@@ -197,25 +236,35 @@ class Evaluation {
     }
   }
 
-  call(name: string, args: readonly FormulaNode[]): FormulaValue {
+  /**
+   * A function called. Each argument is evaluated once, when the function
+   * first asks for it in a slot, so `IF` reads only the branch it takes. Given
+   * a list where it takes one value, the function runs once per item and
+   * gives a list of plain values (D4).
+   */
+  private call(name: string, args: readonly FormulaNode[]): Arg {
     const f = FORMULA_FUNCTIONS.get(name.toUpperCase())
-    if (f === undefined) return ERRORS.name
+    if (f === undefined) return scalar(ERRORS.name)
     const [min, max] = arity(f)
-    if (args.length < min || args.length > max) return ERRORS.arguments
+    if (args.length < min || args.length > max) return scalar(ERRORS.arguments)
     const arg = (i: number): FormulaNode => args[i] ?? MISSING
+    // Each argument's answer by the way it was asked, three places an argument.
+    const asked: Array<Arg | undefined> = []
+    const once = (ask: 0 | 1 | 2, i: number): Arg => (asked[i * 3 + ask] ??= this[ASKS[ask]](arg(i)))
+    const runs = new PerItem()
     const call: FormulaCall = {
       count: args.length,
       missing: (i) => arg(i).kind === 'missing',
-      value: (i) => this.value(arg(i)),
-      list: (i) => this.list(arg(i)),
-      either: (i) => this.either(arg(i)),
+      value: (i) => runs.item(once(0, i)),
+      list: (i) => once(1, i),
+      either: (i) => once(2, i),
       today: () => {
         this.clock = true
         return this.world.today
       },
       options: this.options,
     }
-    return f.run(call)
+    return runs.all(() => scalar(f.run(call)))
   }
 
   private linked(id: string): Scalar {
@@ -249,7 +298,7 @@ class Evaluation {
     if (source === null) this.above = true
     else this.rows.add(source)
     if (field !== null) this.fieldsAcross.add(field)
-    return columnList(column)
+    return columnList(column, field === null ? { key: source, picks: null, node: NO_ID } : null)
   }
 
   private rowsOf(id: string): readonly FormulaRow[] | ErrorValue {
@@ -274,12 +323,17 @@ class Evaluation {
     return n
   }
 
-  private binary(node: BinaryNode): FormulaValue {
-    const a = this.value(node.left)
+  /** An operator over its two sides, item by item when either is a list (D4). An error on the left stops it: the right is never read. */
+  private binary(node: BinaryNode): Arg {
+    const a = this.spread(node.left)
+    if (a.kind === 'scalar' && a.v.kind === 'error') return scalar(a.v)
+    const b = this.spread(node.right)
+    return perItem([a, b], (x, y) => scalar(this.binaryOf(node.op, x, y)))
+  }
+
+  private binaryOf(op: FormulaBinaryOp, a: Scalar, b: Scalar): FormulaValue {
     if (a.v.kind === 'error') return a.v
-    const b = this.value(node.right)
     if (b.v.kind === 'error') return b.v
-    const op = node.op
     if (op === '&') return text(toText(a.v, this.options.decimalMark) + toText(b.v, this.options.decimalMark))
     if (op === '=' || op === '<>' || op === '<' || op === '>' || op === '<=' || op === '>=') {
       const c = compareValues(a.v, b.v)
@@ -337,17 +391,31 @@ function isThis(node: FormulaNode): boolean {
   return node.kind === 'word' && node.word === 'THIS'
 }
 
-/** A parsed formula evaluated against a world: its value, and what it read. */
-export function evaluateFormula(
-  parsed: ParsedFormula,
-  world: FormulaWorld,
-  options: FormulaOptions,
-): { readonly value: FormulaValue; readonly reads: FormulaReads } {
+/** What an evaluation gives: the formula's result, what it read, and its items when the result is a list. */
+export interface FormulaEvaluated {
+  /** One value, or a list's summary (D20). */
+  readonly value: FormulaResult
+  readonly reads: FormulaReads
+  /** The whole list behind a list result, for as long as the world it read stands; null for one value. */
+  readonly list: FormulaList | null
+}
+
+/** A formula's result where one value has to stand: a list there is `#VALUE!` (D5). */
+export function oneValue(result: FormulaResult): FormulaValue {
+  return result.kind === 'list' ? ERRORS.listAsValue : result
+}
+
+/** A parsed formula evaluated against a world: its result, one value or a list (D2), and what it read. */
+export function evaluateFormula(parsed: ParsedFormula, world: FormulaWorld, options: FormulaOptions): FormulaEvaluated {
   const ev = new Evaluation(world, options)
-  let value: FormulaValue = ERRORS.parse
+  let value: FormulaResult = ERRORS.parse
+  let list: FormulaList | null = null
   if (parsed.body !== null) {
-    value = ev.value(parsed.body).v
-    if (value.kind === 'empty') value = num(0)
+    const got = ev.spread(parsed.body)
+    if (got.kind === 'list') {
+      list = asFormulaList(got)
+      value = listSummary(list, ++listResults)
+    } else value = got.v.kind === 'empty' ? num(0) : got.v
   }
   return {
     value,
@@ -359,15 +427,12 @@ export function evaluateFormula(
       fieldsAcross: ev.fieldsAcross,
       clock: ev.clock,
     },
+    list,
   }
 }
 
 /** A row's text parsed and evaluated; null when it holds no formula. */
-export function evaluateText(
-  text: string,
-  world: FormulaWorld,
-  options: FormulaOptions,
-): { readonly value: FormulaValue; readonly reads: FormulaReads } | null {
+export function evaluateText(text: string, world: FormulaWorld, options: FormulaOptions): FormulaEvaluated | null {
   const parsed = parseFormula(text, options)
   return parsed === null ? null : evaluateFormula(parsed, world, options)
 }

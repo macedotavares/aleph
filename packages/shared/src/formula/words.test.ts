@@ -67,6 +67,11 @@ describe('formulaErrorWords', () => {
     for (const [why, code] of WHYS) expect(formulaErrorWords(fail(code, why), { word: 'FOO', rest: 'x' })).not.toMatch(BANNED)
   })
 
+  it('says a list stands where one value goes, and that two lists differ (FX6)', () => {
+    expect(formulaErrorWords(ERRORS.listAsValue)).toBe('A list is here where one value goes. SUM(…) adds it up, and COUNT(…) counts it.')
+    expect(formulaErrorWords(ERRORS.listsDiffer)).toBe('Two lists here differ in length.')
+  })
+
   it('says nothing after the = sign', () => {
     expect(formulaErrorWords(fail('#ERROR!', 'parse'), detailOf('='))).toBe('Type a formula after the = sign.')
     expect(formulaErrorWords(fail('#ERROR!', 'parse'), detailOf('Rent = '))).toBe('Type a formula after the = sign.')

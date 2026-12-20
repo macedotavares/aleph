@@ -15,7 +15,7 @@ export type FormulaWhy =
   | 'arguments' // a function given too few or too many arguments
   | 'unknown-name' // a word that is no function, positional word or boolean
   | 'not-a-number' // a value where a number is taken that isn't one
-  | 'list-as-value' // a list, or a node that stands for its rows, where one value is taken
+  | 'list-as-value' // a list, or a node that stands for its rows, where one value has to stand
   | 'wrong-type' // a value of a kind the operation can't take (a date multiplied)
   | 'not-a-block' // a web or file link where a block is taken
   | 'trashed' // a link whose node is gone
@@ -35,7 +35,7 @@ export type FormulaWhy =
   | 'bad-pattern' // a REGEX pattern or flag JavaScript doesn't read (#1695)
   | 'bad-format' // a TEXT format the function doesn't know (#1695)
 
-/** A value a formula yields or reads. A list is never a value: it exists only as an argument. */
+/** One value a formula yields or reads. A list of them is a formula's result too (`FormulaResult`, FX6). */
 export type FormulaValue =
   | { readonly kind: 'number'; readonly value: number }
   | { readonly kind: 'text'; readonly value: string }
@@ -44,6 +44,39 @@ export type FormulaValue =
   | { readonly kind: 'date'; readonly day: string; readonly minutes?: number }
   | { readonly kind: 'error'; readonly code: FormulaErrorCode; readonly why: FormulaWhy }
   | { readonly kind: 'empty' }
+
+/** How many of a list's items its summary holds, and a window shows first (FX6, D20, D25). */
+export const LIST_HEAD = 50
+
+/**
+ * A list as a formula's result (FX6, docs/plans/fx6-nodes-and-lists.md D1,
+ * D20): of nodes or of plain values, never mixed. It is a summary: its length
+ * and its first items, never the whole list.
+ */
+export interface FormulaListValue {
+  readonly kind: 'list'
+  readonly of: 'nodes' | 'values'
+  readonly length: number
+  /** The first LIST_HEAD items' values. */
+  readonly head: readonly FormulaValue[]
+  /** The first LIST_HEAD items' ids, for a list of nodes. */
+  readonly nodes?: readonly string[]
+  /** Raised at each evaluation: two results are never the same. */
+  readonly rev: number
+}
+
+/** What a formula's own result is: one value, or a list. */
+export type FormulaResult = FormulaValue | FormulaListValue
+
+/** A list inside a formula, and a formula's items when its result is one. */
+export interface FormulaList {
+  readonly length: number
+  value(i: number): FormulaValue
+  /** The node item i is; null for a plain value. */
+  node(i: number): string | null
+  /** The kept list its nodes are rows of (null: the rows above the formula), and which rows, in order (null: all); null for plain values. */
+  readonly rows: { readonly key: string | null; readonly picks: readonly number[] | null } | null
+}
 
 /** The positional words: the formula's own node, its rows, the rows before it, and the node it sits under (#1576). */
 export type FormulaWord = 'THIS' | 'CHILDREN' | 'ABOVE' | 'PARENT'
@@ -217,7 +250,7 @@ export interface FormulaReads {
  * keeper's first build or a long list's read is out. Also what a link to any
  * node yields, for the faint values beside a formula's links.
  */
-export type KeptFormula = { readonly value: FormulaValue } | { readonly pending: true }
+export type KeptFormula = { readonly value: FormulaResult } | { readonly pending: true }
 
 /**
  * A node whose text holds a formula in its sentence, as a surface naming it
