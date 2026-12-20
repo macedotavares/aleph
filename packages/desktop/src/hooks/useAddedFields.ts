@@ -34,7 +34,7 @@ function subscribe(listener: () => void): () => void {
  * Give `blockId` the field of `propertyId`, empty, until a value is written.
  * Returns the field, or null when its definition is gone.
  */
-async function addFieldToNode(blockId: string, propertyId: string): Promise<BlockProperty | null> {
+export async function addFieldToNode(blockId: string, propertyId: string): Promise<BlockProperty | null> {
   const field = await localDataService.getEmptyField(blockId, propertyId)
   if (field === null) return null
   const list = added.get(blockId) ?? NONE
@@ -62,8 +62,19 @@ export function dropAddedFields(blockId: string): void {
   if (added.delete(blockId)) changed()
 }
 
+/** A field given by hand that the user removed: gone from the list, so the table stops drawing it. */
+export function forgetAddedField(blockId: string, propertyId: string): void {
+  const list = added.get(blockId)
+  if (!list?.some((f) => f.propertyId === propertyId)) return
+  added.set(
+    blockId,
+    list.filter((f) => f.propertyId !== propertyId),
+  )
+  changed()
+}
+
 /** The fields given to `blockId` by hand that wait for a value, now. */
-function addedFieldsOf(blockId: string): readonly BlockProperty[] {
+export function addedFieldsOf(blockId: string): readonly BlockProperty[] {
   return added.get(blockId) ?? NONE
 }
 

@@ -10,7 +10,7 @@ import { useHoldReveal } from '../contexts/RevealGate.js'
 import { bridgeBump } from '../services/data-version-bridge.js'
 import { historyScope } from '../lib/history-scope.js'
 import { useShownCheck } from '../lib/shown-check.js'
-import { useAddedFields, withAddedFields } from './useAddedFields.js'
+import { forgetAddedField, useAddedFields, withAddedFields } from './useAddedFields.js'
 
 // Properties read ahead of a page switch (a hoist, a crumb, a jump), so a
 // page's Properties section lands in the same frame as its outline, whose
@@ -174,11 +174,11 @@ export function useBlockProperties(blockId: string, enabled = true) {
 
   // × on a field: its values go, and a field a tag of the block binds is
   // hidden on this block (P3), so it moves to the section's tray. The
-  // definition under the Properties anchor isn't touched, nor the tag's
-  // other blocks. Every rendering of the block reads it again, as its
-  // change set says.
+  // definition and the tag's other blocks are untouched. Every rendering of
+  // the block reads it again, as its change set says.
   const removeProperty = useCallback(async (propertyDefId: string) => {
     await localDataService.hideBlockField(blockId, propertyDefId)
+    forgetAddedField(blockId, propertyDefId)
     setProperties(prev => prev.filter(p => p.propertyId !== propertyDefId))
     bridgeBump()
   }, [blockId, setProperties])
