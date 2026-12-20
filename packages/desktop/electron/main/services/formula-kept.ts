@@ -41,7 +41,6 @@ import {
   formulaOptionsOfNumbers,
   parseFormula,
   type ChangeSet,
-  type FormulaFitNode,
   type FormulaColumn,
   type FormulaOptions,
   type FormulaPreview,
@@ -52,14 +51,15 @@ import {
   type SnapshotInline,
 } from '@aleph/shared'
 import { numbersFromIndex, settingsFromIndex } from '../workspace-settings.js'
-import { CELL_FORMULA, CELL_LINK, cellKind, type Cell } from './formula-cells.js'
+import { CELL_FORMULA, type Cell } from './formula-cells.js'
 import { CELL_STALE, rowHash, type ColumnCell, type FieldColumn, type KeptList, type RowHash } from './formula-columns.js'
-import { readCells, readFormulas, readFormulasAmong, readNodes, readRowBlock, type FormulaRead } from './formula-world.js'
+import { readCells, readFormulas, readFormulasAmong, readRowBlock, type FormulaRead } from './formula-world.js'
 import { CYCLE, EMPTY, Evaluating, Previewing, type KeeperReads, type Transient } from './formula-evaluating.js'
 import { KeptFields, sameValue, todayIn, type DefState, type FieldChanges, type FieldWorld, type KeptF, type Reads } from './formula-fields.js'
 import { ColumnWork, columnKey, columnKeyParts, isColumnKey, readFieldCells, type BuiltReads, type StoredReads } from './formula-field-columns.js'
 import { KeptInline, type InlineRow } from './formula-inline.js'
 import { KeptLists, type FieldRows, type Limits, type SearchRows, type TagRows, type WholeRows } from './formula-lists.js'
+import { nodeFits, type NodeFit } from './formula-node-fits.js'
 import { Pass } from './formula-pass.js'
 import { Rebuilding } from './formula-rebuild.js'
 import { ColumnView, sameEverywhere } from './formula-column-view.js'
@@ -86,11 +86,7 @@ export type { FieldRows, SearchRows, TagRows, WholeRows }
 /** Formulas whose values changed outside a change set (a read that landed, the first build's end), or all of them. */
 export type ValuesHeard = (ids: readonly string[] | 'all') => void
 
-/** A node as the formula picker reads it (FX3 2.3): what the fit rule reads, and its value as a link yields it. */
-export interface NodeFit {
-  readonly fit: FormulaFitNode
-  readonly value: KeptFormula
-}
+export type { NodeFit }
 
 /** The open workspace's formulas, their values kept current. */
 export class FormulaKeeper implements KeeperReads {
@@ -403,44 +399,10 @@ export class FormulaKeeper implements KeeperReads {
     return this.inline.facts(ctx, rows)
   }
 
-  /**
-   * Each node as the formula picker reads it (FX3 2.3): its cell, its kind
-   * and its count of rows in one statement, and the targets of the rows that
-   * are one link in one more; each one's value, the cells held for the call
-   * alone. Null for a node gone. `values: false` reads no target and works
-   * out no value.
-   */
-  cellsOf(ctx: Ctx, ids: readonly string[], { values = true }: { values?: boolean } = {}): Map<string, NodeFit | null> {
-    const mark = this.options.decimalMark
-    const read = readNodes(ctx.db, ids, mark)
-    let worked: Record<string, KeptFormula> = {}
-    if (values) {
-      const added: string[] = []
-      const hold = (id: string, cell: Cell | null) => {
-        if (this.formulas.has(id) || this.direct.has(id)) return
-        this.direct.set(id, cell)
-        added.push(id)
-      }
-      for (const [id, node] of read) hold(id, node?.cell ?? null)
-      const targets = new Set([...read.values()].flatMap((node) => (node?.cell.kind === CELL_LINK ? [node.cell.target] : [])))
-      for (const [id, got] of readCells(
-        ctx.db,
-        [...targets].filter((t) => !this.formulas.has(t) && !this.direct.has(t)),
-        mark,
-      ))
-        hold(id, got?.cell ?? null)
-      worked = this.valuesOf(ctx, ids)
-      for (const id of added) if (!this.byValue.has(id)) this.direct.delete(id)
-    }
-    const out = new Map<string, NodeFit | null>()
-    for (const id of ids) {
-      const node = read.get(id) ?? null
-      out.set(
-        id,
-        node === null ? null : { fit: { cell: cellKind(node.cell), rows: node.rows, search: node.kind === 'search' }, value: worked[id] ?? { pending: true } },
-      )
-    }
-    return out
+  /** Each node as the formula picker reads it (FX3 2.3, `formula-node-fits.ts`); null for a node gone. `values: false` works out no value. */
+  cellsOf(ctx: Ctx, ids: readonly string[], options?: { values?: boolean }): Map<string, NodeFit | null> {
+    const host = { keeper: this, direct: this.direct, byValue: this.byValue, valuesOf: (c: Ctx, of: readonly string[]) => this.valuesOf(c, of) }
+    return nodeFits(host, ctx, ids, options)
   }
 
   /**
