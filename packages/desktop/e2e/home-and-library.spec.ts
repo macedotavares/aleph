@@ -8,6 +8,7 @@
 import { basename } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
+import { lineStartKey, lineEndKey } from './line-keys.js'
 import { withoutPropertyDrawers } from '../test-support/org-text.js'
 import { present } from '@aleph/shared'
 import { drawer } from '../test-support/org-headings.js'
@@ -126,9 +127,9 @@ test('the Library takes no rows by hand: no +, and Enter does nothing', async ()
 
     const lonely = rowOf(page, 'Lonely').locator('.block-editor-input').first()
     await lonely.click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.press('Enter')
-    await page.keyboard.press('Home')
+    await page.keyboard.press(lineStartKey)
     await page.keyboard.press('Enter')
     await page.waitForTimeout(600)
     await expect(page.locator('.outline-item-row[data-row-key]')).toHaveCount(before)
@@ -466,7 +467,7 @@ for (const choice of ['Delete everywhere'] as const) {
       const editor = page.locator(`.app-main .block-editor-input[data-block-id="${SEEING}"]`)
       await expect(editor).toHaveText('see Alpha here')
       await editor.click()
-      await page.keyboard.press('End')
+      await page.keyboard.press(lineEndKey)
       await expect(editor).toBeFocused()
       const pills = editor.locator('.inline-link')
       await expect(pills).toHaveCount(0)
@@ -484,7 +485,7 @@ for (const choice of ['Delete everywhere'] as const) {
 
       // Redo, with the row open again: the plain text, in both.
       await editor.click()
-      await page.keyboard.press('End')
+      await page.keyboard.press(lineEndKey)
       await expect(editor).toBeFocused()
       await expect(pills).toHaveCount(1)
       await page.keyboard.press('ControlOrMeta+Shift+z')
@@ -533,7 +534,7 @@ for (const choice of ['Delete everywhere'] as const) {
       await expect(side.locator('.hoist-title').last()).toHaveText('Notes')
       const editor = side.locator(`.block-editor-input[data-block-id="${SEEING}"]`)
       await editor.click()
-      await page.keyboard.press('End')
+      await page.keyboard.press(lineEndKey)
       await expect(editor).toBeFocused()
       const pills = editor.locator('.inline-link')
       await expect(pills).toHaveCount(1)
@@ -556,7 +557,7 @@ for (const choice of ['Delete everywhere'] as const) {
 
       // Typing in it writes the plain text on, with no link back.
       await editor.click()
-      await page.keyboard.press('End')
+      await page.keyboard.press(lineEndKey)
       await page.keyboard.type('!')
       await page.keyboard.press('Escape')
       await expect.poll(() => org(ws.dir)).toContain('**** see Alpha here!\n')

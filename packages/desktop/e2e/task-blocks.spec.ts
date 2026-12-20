@@ -3,6 +3,7 @@
 
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
+import { lineEndKey } from './line-keys.js'
 import { withoutPropertyDrawers } from '../test-support/org-text.js'
 import { present } from '@aleph/shared'
 import { madeAt } from '../test-support/org-headings.js'
@@ -164,7 +165,7 @@ test('"[] " or "TODO " typed first on a row makes it a task', async () => {
   try {
     await openTrip(page)
     await text(page, 'Book hotel').click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     // The new row takes the caret a moment after Enter.
     await page.keyboard.press('Enter')
     await page.waitForTimeout(500)
@@ -174,7 +175,7 @@ test('"[] " or "TODO " typed first on a row makes it a task', async () => {
 
     // On a plain row, "TODO " does the same.
     await text(page, 'Ideas').click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.press('Enter')
     await page.waitForTimeout(500)
     await page.keyboard.type('TODO call mom')
@@ -193,7 +194,7 @@ test('Enter on a task makes another task, and Enter on an empty one does what it
   try {
     await gotoSection(page, 'Notebook')
     await text(page, 'Finish Dune').click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.press('Enter')
     await page.waitForTimeout(500)
     await page.keyboard.type('Read Hyperion')
@@ -225,7 +226,7 @@ test('Enter on an empty task outdents it with its box, and Backspace takes the b
     await text(page, 'Book hotel').click()
     await page.keyboard.press('ControlOrMeta+Enter')
     await expect(box(page, 'Book hotel')).toHaveAttribute('aria-checked', 'false')
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.press('Enter')
     await page.waitForTimeout(500)
     const fresh = page.locator('.outline-item-row[data-row-key]', { has: page.locator('.block-editor-input:focus') })

@@ -10,6 +10,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { dayBlockId, present } from '@aleph/shared'
 import { fileHolding, gotoSection, launchWith, workspaceText } from './workspace.js'
+import { lineEndKey } from './line-keys.js'
 import { editorWithText } from './rows.js'
 import { chooseDayTag } from './day-tag.js'
 import { awayFromMidnight } from '../test-support/away-from-midnight.js'
@@ -78,7 +79,7 @@ test('a day draws its tag’s Template rows, writes none, and makes a copy of th
 
     // Typing in the second row makes its copy, and the row above it; the row under that one stays drawn.
     await editorWithText(page, 'Tomorrow').click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.type(': call the plumber')
     await expect.poll(() => workspaceText(ws.dir)).toContain('Tomorrow: call the plumber')
     const written = workspaceText(ws.dir)
@@ -123,7 +124,7 @@ test('a drawn row takes Enter, a tick and a delete: each writes the day, and the
 
     // Enter at the end of a drawn row: the new row stands between it and the next one, both written.
     await editorWithText(page, 'Highlights').click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.press('Enter')
     await page.keyboard.type('a row of my own')
     await expect.poll(() => rowTexts(page)).toEqual(['Highlights', 'a row of my own', 'Tomorrow', 'written today'])
@@ -248,7 +249,7 @@ test('a search in the day’s Template is drawn, lists its results while the day
 
     // A row written that the query finds joins the results once writing pauses, with no result kept for the day.
     await editorWithText(page, 'written today').click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.press('Enter')
     await page.keyboard.type('the plumber came')
     await expect.poll(async () => (await rowTexts(page)).filter((t) => t === 'the plumber came').length, { timeout: 8000 }).toBe(2)
@@ -259,7 +260,7 @@ test('a search in the day’s Template is drawn, lists its results while the day
 
     // Renamed, it is a search node of the day's own, written with its query, and still lists its results.
     await editorWithText(page, 'Plumbing').click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.type(' today')
     await expect.poll(() => workspaceText(ws.dir)).toContain('Plumbing today')
     const day = readFileSync(fileHolding(ws.dir, today()), 'utf8')

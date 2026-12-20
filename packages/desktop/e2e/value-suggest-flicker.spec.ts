@@ -7,6 +7,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith } from './workspace.js'
+import { lineStartKey, lineEndKey } from './line-keys.js'
 import { heading } from '../test-support/org-headings.js'
 
 const KICK = 'sf000000-0000-4000-a000-000000000001'
@@ -84,7 +85,7 @@ test("the caret moving up to a value that is already a node shows no '+ New' in 
   try {
     const child = await openValue(page)
     await child.click()
-    await page.keyboard.press('Home')
+    await page.keyboard.press(lineStartKey)
     await startRecorder(page)
     await page.keyboard.press('ArrowUp')
     await expect(valueRow(page).locator('.block-editor-input').first()).toBeFocused()
@@ -104,11 +105,11 @@ test("a typed name that is no node yet still offers '+ New'", async () => {
   try {
     const child = await openValue(page)
     await child.click()
-    await page.keyboard.press('Home')
+    await page.keyboard.press(lineStartKey)
     await page.keyboard.press('ArrowUp')
     const editor = valueRow(page).locator('.block-editor-input').first()
     await expect(editor).toBeFocused()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.type(' Nova')
     await expect(page.locator('.mention-autocomplete .mention-autocomplete-create')).toContainText('New "Ian Kowalk Nova"')
   } finally {
@@ -122,7 +123,7 @@ test("any-node field: the caret moving up to an existing value shows no '+ New' 
   try {
     const child = await openValue(page)
     await child.click()
-    await page.keyboard.press('Home')
+    await page.keyboard.press(lineStartKey)
     await startRecorder(page)
     await page.keyboard.press('ArrowUp')
     await expect(valueRow(page).locator('.block-editor-input').first()).toBeFocused()
@@ -141,13 +142,13 @@ test("any-node field: once the first answer has landed, a typed new name shows '
   try {
     const child = await openValue(page)
     await child.click()
-    await page.keyboard.press('Home')
+    await page.keyboard.press(lineStartKey)
     await page.keyboard.press('ArrowUp')
     const editor = valueRow(page).locator('.block-editor-input').first()
     await expect(editor).toBeFocused()
     // The first answer of this focus has landed.
     await page.waitForTimeout(600)
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await startRecorder(page)
     await page.keyboard.type(' Nova')
     await page.waitForTimeout(400)

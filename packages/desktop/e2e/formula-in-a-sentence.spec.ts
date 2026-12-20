@@ -31,6 +31,7 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from 'playwright'
 import { gotoSection, launchWith, workspaceText, type Workspace } from './workspace.js'
+import { lineEndKey } from './line-keys.js'
 import { colourDistance, elementInk, inkIn, mainColour, pixelsIn, textInk, type Ink } from './ink.js'
 import { drawer, heading } from '../test-support/org-headings.js'
 import { present } from '@aleph/shared'
@@ -101,7 +102,7 @@ test('a focus and a blur of the row write nothing to the file', async () => {
     const before = workspaceText(ws.dir)
     // Into the words after the chip, then away.
     await editorOf(page, SENTENCE).click({ position: { x: 4, y: 8 } })
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await expect(editorOf(page, SENTENCE)).toBeFocused()
     await editorOf(page, PLAIN).click()
     await expect(editorOf(page, PLAIN)).toBeFocused()
@@ -115,7 +116,7 @@ test('the number the formula reads, typed, changes the sentence’s value with n
   await withTree(async (page) => {
     await expect.poll(() => drawn(chipOf(page, SENTENCE))).toBe('1 240')
     await editorOf(page, NUMBER).click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.press('Backspace')
     await page.keyboard.type('5')
     await expect.poll(() => drawn(chipOf(page, SENTENCE))).toBe('1 245')
@@ -940,7 +941,7 @@ test('an accent made by a dead key inside an open formula keeps the chip, and th
   await withTree(async (page, ws) => {
     const plain = editorOf(page, PLAIN)
     await plain.click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.type(' diz {=IF(1="hey","sim","n')
     // `~` then `a`, as the Portuguese layout sends them: a composition, ended by the commit.
     const cdp = await page.context().newCDPSession(page)

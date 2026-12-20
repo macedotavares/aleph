@@ -11,6 +11,7 @@
 
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG, workspaceText } from './workspace.js'
+import { lineEndKey } from './line-keys.js'
 import type { Page } from 'playwright'
 import { withoutPropertyDrawers } from '../test-support/org-text.js'
 import { rowWithText } from './rows.js'
@@ -90,7 +91,7 @@ test.describe('a new tag, and "Fields" typed under it', () => {
       // row inside, and a row typed there is a field.
       const fieldsEditor = rowWithText(page, 'Fields').locator('.block-editor-input').first()
       await fieldsEditor.click()
-      await page.keyboard.press('End')
+      await page.keyboard.press(lineEndKey)
       await page.keyboard.press('Enter')
       await page.waitForTimeout(400)
       await page.keyboard.type('director')
@@ -110,7 +111,7 @@ test.describe('renaming a tag row', () => {
       await gotoTagsRoot(page)
       const editor = rowWithText(page, 'task').locator('.block-editor-input').first()
       await editor.click()
-      await page.keyboard.press('End')
+      await page.keyboard.press(lineEndKey)
       await page.keyboard.type('s')
       await blurEditor(page)
 
@@ -141,7 +142,7 @@ test.describe('a tag holds its configuration alone', () => {
       const before = orgText(ws.dir)
       const tagEditor = rowWithText(page, 'task').locator('.block-editor-input').first()
       await tagEditor.click()
-      await page.keyboard.press('End')
+      await page.keyboard.press(lineEndKey)
       await page.keyboard.press('Enter')
       await page.waitForTimeout(800)
       expect(orgText(ws.dir)).toBe(before)
@@ -150,7 +151,7 @@ test.describe('a tag holds its configuration alone', () => {
       await rowWithText(page, 'task').locator('.outline-item-bullet').first().dblclick()
       await page.waitForTimeout(700)
       await page.locator('.hoist-title').click()
-      await page.keyboard.press('End')
+      await page.keyboard.press(lineEndKey)
       await page.keyboard.press('Enter')
       await page.waitForTimeout(800)
       expect(orgText(ws.dir)).toBe(before)

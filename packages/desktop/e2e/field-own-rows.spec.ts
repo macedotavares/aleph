@@ -11,6 +11,7 @@
 
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
+import { lineEndKey, lineStartKey } from './line-keys.js'
 import { centreBelow, elementInk, inkIn, textInk, type Ink } from './ink.js'
 import { present } from '@aleph/shared'
 
@@ -114,7 +115,7 @@ async function walk(page: Page, key: 'ArrowDown' | 'ArrowUp', steps: number): Pr
 /** The caret at the end of a row's text. */
 async function caretIn(page: Page, blockId: string) {
   await rowOf(page, blockId).locator('.block-editor-input').first().click()
-  await page.keyboard.press('End')
+  await page.keyboard.press(lineEndKey)
 }
 
 const cx = (ink: Ink) => (ink.left + ink.right) / 2
@@ -234,7 +235,7 @@ test('a field\'s search sits under Values · Nodes, on its row and on its page, 
 
     // From the title down: the search, then the row below; and back.
     await page.locator('.hoist-title').click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     expect(await walk(page, 'ArrowDown', 2)).toEqual(pageDrawn.slice(0, 2))
     expect(await walk(page, 'ArrowUp', 2)).toEqual([pageDrawn[0], 'title'])
 
@@ -285,7 +286,7 @@ test('a field\'s Options sit under Values · Fixed options, its kept search hidd
     expect(pageDrawn[3]).toBe(await keyOf(page, STAGE_NOTE))
     expect(await modelKeys(page)).toEqual({ visible: pageDrawn, unlisted: 0 })
     await page.locator('.hoist-title').click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     expect(await walk(page, 'ArrowDown', 4)).toEqual(pageDrawn.slice(0, 4))
     expect(await walk(page, 'ArrowUp', 4)).toEqual([pageDrawn[2], pageDrawn[1], pageDrawn[0], 'title'])
 
@@ -466,7 +467,7 @@ test('Enter in a field\'s search or Options row under Values rings and makes no 
   const refused = async (blockId: string, steps: string[]) => {
     for (const step of steps) {
       await caretIn(page, blockId)
-      if (step !== 'End') await page.keyboard.press(step)
+      if (step !== 'End') await page.keyboard.press(step === 'Home' ? lineStartKey : step)
       const before = { rows: await rowCount(), file: workspaceText(ws.dir), caret: await focusedKey(page) }
       const rung = (await bells()).length
       await page.keyboard.press('Enter')

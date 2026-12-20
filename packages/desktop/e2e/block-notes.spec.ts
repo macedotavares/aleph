@@ -4,6 +4,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
+import { lineEndKey } from './line-keys.js'
 import { withoutPropertyDrawers } from '../test-support/org-text.js'
 import { inkIn, textInk } from './ink.js'
 import { present } from '@aleph/shared'
@@ -57,7 +58,7 @@ async function withNotes(fn: (page: Page, ws: Workspace) => Promise<void>) {
 
 async function openNoteOn(page: Page, title: string) {
   await text(page, title).click()
-  await page.keyboard.press('End')
+  await page.keyboard.press(lineEndKey)
   await page.keyboard.press('Alt+Enter')
   await expect.poll(() => focused(page)).toMatch(/^note:/)
 }
@@ -117,7 +118,7 @@ test('Enter in a title\'s note makes a first row under it', async () => {
     await rowWithText(page, 'Parent row').locator('.outline-item-bullet').first().dblclick()
     await expect(page.locator('.hoist-title')).toHaveText('Parent row')
     await page.locator('.hoist-title').click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.press('Alt+Enter')
     await page.keyboard.press('Enter')
     // The row is made asynchronously, and takes the caret when it mounts.
@@ -180,7 +181,7 @@ test('a value cell has no note', async () => {
     const value = page.locator('.property-field-values .block-editor-input', { hasText: 'calm' }).first()
     await expect(value).toBeVisible()
     await value.click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.press('Alt+Enter')
     await page.waitForTimeout(300)
     await expect(page.locator('.property-table .block-note')).toHaveCount(0)
@@ -194,7 +195,7 @@ test('the hoisted title shows the note, and takes Alt+Enter', async () => {
     await expect(page.locator('.block-note--title')).toHaveValue('wraps a note already')
 
     await page.locator('.hoist-title').click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.press('Alt+Enter')
     await expect.poll(() => focused(page)).toBe('note:wraps a note already')
     await page.keyboard.type(', and more', { delay: 20 })

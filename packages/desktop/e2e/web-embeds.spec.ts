@@ -15,6 +15,7 @@ import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { centreBelow, inkIn, textInk } from './ink.js'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
+import { lineEndKey } from './line-keys.js'
 import { present } from '@aleph/shared'
 import { drawer } from '../test-support/org-headings.js'
 
@@ -185,7 +186,7 @@ ${drawer('md300000-0000-4000-a000-000000000001')}`
     await page.keyboard.press('Escape')
     await expect(page.locator('.web-embed-card')).toHaveCount(1)
     await page.locator('.block-editor-input', { hasText: /^a row$/ }).click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.type(` and ${origin}/fern too`)
     await page.locator('.section-title').first().click()
     await page.waitForTimeout(600)
@@ -314,7 +315,7 @@ ${drawer(OWN)}`
     await expect(page.locator('.web-embed-card')).toHaveCount(2)
     // A new row, the address typed.
     await page.locator('.block-editor-input', { hasText: 'the moss guide' }).click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.press('Enter')
     await page.keyboard.type(`${origin}/moss`)
     await page.keyboard.press('Escape')
@@ -525,7 +526,7 @@ ${drawer(OTHER)}`
     const other = page.locator(`.outline-item-row[data-row-block-id="${OTHER}"]`)
     const paste = async (url: string) => {
       await other.locator('.block-editor-input').click()
-      await page.keyboard.press('End')
+      await page.keyboard.press(lineEndKey)
       await page.keyboard.type(' ')
       await app.evaluate(({ clipboard }, url) => clipboard.writeText(url), url)
       await page.keyboard.press('ControlOrMeta+v')

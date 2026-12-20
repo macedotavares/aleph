@@ -5,6 +5,7 @@
 
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
+import { lineEndKey } from './line-keys.js'
 import { elementInk, textInk } from './ink.js'
 import { propertyTexts, valueLines } from '../test-support/org-text.js'
 import { awayFromMidnight } from '../test-support/away-from-midnight.js'
@@ -67,7 +68,7 @@ test("a tag typed on a row writes its fields' defaults, and a Created field show
   try {
     await gotoSection(page, 'Notebook')
     await page.locator('.block-editor-input', { hasText: /^Write the report$/ }).first().click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.type(' #tare', { delay: 40 })
     await expect(page.locator('.mention-autocomplete-item--selected')).toContainText('tarefa')
     await page.keyboard.press('Enter')
@@ -217,7 +218,7 @@ test("a number field's Default is typed in place, drawn as the other settings' v
 
     await gotoSection(page, 'Notebook')
     await page.locator('.block-editor-input', { hasText: /^Write the report$/ }).first().click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.type(' #tare', { delay: 40 })
     await expect(page.locator('.mention-autocomplete-item--selected')).toContainText('tarefa')
     await page.keyboard.press('Enter')
@@ -269,7 +270,7 @@ test('a Date set by a system variable shows it live and writes nothing; a Date d
 
     await gotoSection(page, 'Notebook')
     await page.locator('.block-editor-input', { hasText: /^Write the report$/ }).first().click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.type(' #tare', { delay: 40 })
     await expect(page.locator('.mention-autocomplete-item--selected')).toContainText('tarefa')
     await page.keyboard.press('Enter')
@@ -421,7 +422,7 @@ test('a tag typed on a fresh row puts its required field in the table and leaves
   try {
     await gotoSection(page, 'Notebook')
     await page.locator('.block-editor-input', { hasText: /^Order the paper$/ }).first().click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.type(' #pedi', { delay: 40 })
     await expect(page.locator('.mention-autocomplete-item--selected')).toContainText('pedido')
     await page.keyboard.press('Enter')
@@ -480,7 +481,7 @@ test('a task tagged under a meeting takes its projecto, and undo takes it away w
     await gotoSection(page, 'Notebook')
     await page.locator(`.outline-item-row[data-row-block-id="${MEETING}"] .outline-item-toggle`).first().click()
     await page.locator('.block-editor-input', { hasText: /^Send the brief$/ }).first().click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.type(' #tare', { delay: 40 })
     await expect(page.locator('.mention-autocomplete-item--selected')).toContainText('tarefa')
     await page.keyboard.press('Enter')
@@ -506,7 +507,7 @@ test('a task Tabbed under a meeting takes its projecto; undo takes it away, redo
     const disc = page.locator(`.outline-item-row[data-row-block-id="${BOOK}"] .outline-item-bullet`).first()
     await expect(disc).toHaveAttribute('data-collapsed', '')
     await book.click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.press('Tab')
     // It stands under the meeting, its projecto Brightpath.
     const parent = () => page.locator(`.outline-item-row[data-row-block-id="${BOOK}"]`).first().getAttribute('data-parent-block-id')

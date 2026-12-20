@@ -8,6 +8,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
+import { lineEndKey } from './line-keys.js'
 import { editorOf } from './rows.js'
 import { writtenValues } from '../test-support/org-text.js'
 import { present } from '@aleph/shared'
@@ -50,7 +51,7 @@ const outsideRows = () =>
 async function readyForALargeReload(ws: Workspace): Promise<string[]> {
   const { page } = ws
   await editorOf(page, FIRST).click()
-  await page.keyboard.press('End')
+  await page.keyboard.press(lineEndKey)
   await expect(page.locator('.block-editor-input:focus')).toHaveCount(1)
   let stood = workspaceText(ws.dir)
   for (let quiet = 0; quiet < 2000; ) {
@@ -181,7 +182,7 @@ test('a row typed in Aleph and a heading appended to the file in the same second
   try {
     await gotoSection(page, 'Notebook')
     await editorOf(page, FIRST).click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.type(', typed')
     // Within the save's second, the file gains a heading under Home.
     writeFileSync(org, readFileSync(org, 'utf8').replace('* Second row\n', '* Appended by Claude\n* Second row\n'))
@@ -205,7 +206,7 @@ test('an undo never reverts an edit made outside: the step is dropped, with the 
   try {
     await gotoSection(page, 'Notebook')
     await editorOf(page, SECOND).click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.type(' typed')
     await expect.poll(() => readFileSync(org, 'utf8')).toContain('* Second row typed\n')
     // Claude rewrites the row the step typed into.
@@ -477,7 +478,7 @@ test('a value heading typed into a Properties outline by hand is read as the row
     // under the property as typed.
     await gotoSection(page, 'Notebook')
     await editorOf(page, FIRST).click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.type(', edited')
     await page.keyboard.press('Escape')
     await expect

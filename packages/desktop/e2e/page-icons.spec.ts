@@ -11,6 +11,7 @@ import { expect, test } from '@playwright/test'
 import type { Locator, Page } from 'playwright'
 import { present } from '@aleph/shared'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
+import { lineStartKey } from './line-keys.js'
 import { drawer } from '../test-support/org-headings.js'
 import { editorOf, rowOf } from './rows.js'
 import { centreBelow, elementInk, inkIn, textInk } from './ink.js'
@@ -107,7 +108,7 @@ test('an icon picked on a page shows before its name wherever the name shows, an
     // The Mac's line start is Cmd+Left: its Home key scrolls and leaves the caret where the click put it.
     const title = main(page).locator(`.hoist-title[data-block-id="${TRIP}"]`)
     await title.click()
-    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowLeft' : 'Home')
+    await page.keyboard.press(lineStartKey)
     await page.keyboard.press('ArrowLeft')
     const caret = await title.evaluate((el) => {
       const sel = getSelection()

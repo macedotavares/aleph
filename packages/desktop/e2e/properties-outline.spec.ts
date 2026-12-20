@@ -5,6 +5,7 @@
 
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
+import { lineEndKey, selectToLineStartKey } from './line-keys.js'
 import { writtenValues } from '../test-support/org-text.js'
 
 const STAMP = '[2026-01-05 Mon 09:00]'
@@ -60,7 +61,7 @@ test('a value edited keeps its edit time through a rebuild of the index from the
     await openDraft(page)
     await expect(statusValue(page)).toHaveText('Waiting on Joana')
     await statusValue(page).click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.type(' and Rui')
     await page.keyboard.press('Escape')
 
@@ -78,7 +79,7 @@ test('a value edited keeps its edit time through a rebuild of the index from the
     await gotoSection(again, 'Notebook')
     const draft = rowOf(again, /^Draft$/).locator('.block-editor-input').first()
     await draft.click()
-    await again.keyboard.press('End')
+    await again.keyboard.press(lineEndKey)
     await again.keyboard.type(', second pass')
     await again.keyboard.press('Escape')
     await expect.poll(() => workspaceText(ws.dir)).toContain('* Draft, second pass\n')
@@ -95,8 +96,8 @@ test('a property renamed writes its field at once, and its holders\' headings ca
     await gotoSection(page, 'Properties')
     const status = rowOf(page, /^status$/).locator('.block-editor-input').first()
     await status.click()
-    await page.keyboard.press('End')
-    await page.keyboard.press('Shift+Home')
+    await page.keyboard.press(lineEndKey)
+    await page.keyboard.press(selectToLineStartKey)
     await page.keyboard.type('stage')
     await page.keyboard.press('Escape')
 
