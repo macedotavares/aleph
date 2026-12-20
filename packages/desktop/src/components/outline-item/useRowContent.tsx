@@ -72,6 +72,7 @@ import type { useRowGestures } from './useRowGestures'
 import type { useRowEditor } from './useRowEditor'
 import { useRowFormula } from './useRowFormula'
 import { shownFormula } from '../../lib/formula-text.js'
+import { pressCardBlank } from '../LaidOutChildren.js'
 
 export function useRowContent(
   props: OutlineItemProps,
@@ -92,6 +93,7 @@ export function useRowContent(
     isPropertyDefinition,
     isQuoteKind,
     isTagBlock,
+    listDress,
     liveBlock,
     navigateToTag,
     noteRef,
@@ -917,6 +919,10 @@ export function useRowContent(
     [cellTakesPress, pillInCell, readOnly, divRef],
   )
 
+  // A card's cell takes no caret on a press: the press is the card's click (below, `pressCardBlank`).
+  let cellPress = cellTakesPress ? onTextCellMouseDown : undefined
+  if (listDress === 'card') cellPress = pressCardBlank
+
   return {
     addPreviewsOnLeave,
     armCloneWarning,
@@ -951,7 +957,7 @@ export function useRowContent(
     liveBlockContent,
     noteSlot,
     onReifyOnTypeRow,
-    onTextCellMouseDown: cellTakesPress ? onTextCellMouseDown : undefined,
+    onTextCellMouseDown: cellPress,
     openNote,
     openTagInputOnPillTarget,
     pastedAt,

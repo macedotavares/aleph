@@ -175,6 +175,66 @@ test('Cards in View…: a grid of closed cards with their fields; a click on a c
   }
 })
 
+// A press on a card's blank opens its page when it is released. Until then
+// no caret may stand in the card: a press on the title's blank, right of its
+// tags, put one at the end of the title, which showed for the frames before
+// the page took over (backlog #1693). The caret's place on every selection
+// and focus change, and on every frame, is kept from the press to the page,
+// and none holds a caret in the card.
+const PROJECT_TAG = 'pl000000-0000-4000-a000-000000000040'
+const TAGGED = withLayout('cards')
+  .replace('**** 🌱 Seeds', '**** 🌱 Seeds :project:')
+  .replace(
+    `** Tags\n${drawer('00000000-0000-0000-0000-000000000004')}`,
+    `** Tags\n${drawer('00000000-0000-0000-0000-000000000004')}*** project\n${drawer(PROJECT_TAG)}`,
+  )
+
+test("a press on the blank of a tagged card's title puts no caret in it, before the click opens the page", async () => {
+  const ws = await launchWith(TAGGED)
+  try {
+    const { page } = ws
+    await openShelf(page)
+    const cards = main(page).locator('.card-grid > .outline-item.card-row')
+    await expect(cards).toHaveCount(3)
+    const cell = present(await cards.nth(0).locator('.block-title-cell').first().boundingBox())
+    // The cell's right end, past its text and tags.
+    const at = { x: cell.x + cell.width - 6, y: cell.y + cell.height / 2 }
+    await page.evaluate(() => {
+      const log: string[] = []
+      const note = (what: string) => {
+        const sel = window.getSelection()
+        const node = sel?.focusNode ?? null
+        const el = node instanceof Element ? node : (node?.parentElement ?? null)
+        const caret = sel !== null && sel.isCollapsed && el?.closest('[contenteditable="true"]') != null
+        log.push(`${what}: ${caret ? 'caret' : 'none'}`)
+        document.documentElement.dataset['pressLog'] = log.join('|')
+      }
+      document.addEventListener('selectionchange', () => {
+        note('selectionchange')
+      })
+      document.addEventListener('focusin', () => {
+        note('focusin')
+      })
+      const frame = () => {
+        note('frame')
+        requestAnimationFrame(frame)
+      }
+      requestAnimationFrame(frame)
+    })
+    await page.mouse.move(at.x, at.y)
+    await page.mouse.down()
+    // Held as a person's press is, over several frames.
+    await page.waitForTimeout(250)
+    await page.mouse.up()
+    await expect(main(page).locator('.hoist-title')).toHaveText(['🌱 Seeds'])
+    const log = (await page.evaluate(() => document.documentElement.dataset['pressLog'] ?? '')).split('|')
+    expect(log.length).toBeGreaterThan(5)
+    expect(log.filter((entry) => !entry.endsWith(': none'))).toEqual([])
+  } finally {
+    await ws.close()
+  }
+})
+
 // A layout's switch fades the list into its new dress and gives the window
 // back: its wait looked on animation frames, which a view transition holds
 // until its update settles, so every switch froze the window for 4 s,

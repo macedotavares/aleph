@@ -71,3 +71,17 @@ export function openFromCard(
       open(id, ancestors)
   }
 }
+
+/**
+ * A press on a card's blank, in its title cell beside the text or its tags:
+ * it is the card's click, which opens its page. No caret is placed first,
+ * and the focus the press would take is let go: the caret at the end of the
+ * title showed for the frames before the page took over (backlog #1693). A
+ * press on the text, a tag or a pill stays theirs.
+ */
+export function pressCardBlank(e: MouseEvent<HTMLDivElement>): void {
+  if (e.defaultPrevented || e.button !== 0 || !(e.target instanceof Element)) return
+  if (e.target.closest('.block-tag, .block-editor-input, [data-pill-widget]') !== null) return
+  e.preventDefault()
+  if (document.activeElement instanceof HTMLElement && document.activeElement !== document.body) document.activeElement.blur()
+}
