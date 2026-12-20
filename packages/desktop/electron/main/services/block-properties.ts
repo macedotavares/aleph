@@ -378,14 +378,17 @@ export function showBlockField(ctx: Ctx, blockId: string, propertyId: string): v
  * no tag binds the field, so a tag taken off and put back keeps it hidden.
  * A field no tag binds just goes.
  */
-export function hideBlockField(ctx: Ctx, blockId: string, propertyId: string): HiddenBlockField {
+export function hideBlockField(ctx: Ctx, blockId: string, propertyId: string | null, key: string | null = null): HiddenBlockField {
   const { db } = ctx
   const now = nowMs()
-  const receipt: HiddenBlockField = { blockId, propertyId, row: null, values: [], hidden: false }
+  const receipt: HiddenBlockField = { blockId, propertyId, key, row: null, values: [], hidden: false }
   db.transaction(() => {
-    const row = db.prepare('SELECT * FROM block_properties WHERE block_id = ? AND property_id = ?').get(blockId, propertyId) as
-      | Record<string, unknown>
-      | undefined
+    // A key no property defines is found by its name: it has no property id to find it by.
+    const row = (
+      propertyId === null
+        ? db.prepare('SELECT * FROM block_properties WHERE block_id = ? AND property_id IS NULL AND key = ?').get(blockId, key)
+        : db.prepare('SELECT * FROM block_properties WHERE block_id = ? AND property_id = ?').get(blockId, propertyId)
+    ) as Record<string, unknown> | undefined
     if (row !== undefined) {
       receipt.row = row
       receipt.values = db.prepare('SELECT * FROM block_property_values WHERE property_id = ? ORDER BY position').all(row['id']) as Array<
@@ -399,7 +402,7 @@ export function hideBlockField(ctx: Ctx, blockId: string, propertyId: string): H
         receipt.values.flatMap((v) => (v['ref_block_id'] === null ? [] : [v['ref_block_id'] as string])),
       )
     }
-    if (isBoundOn(db, blockId, propertyId)) {
+    if (propertyId !== null && isBoundOn(db, blockId, propertyId)) {
       receipt.hidden =
         db.prepare('INSERT OR IGNORE INTO block_hidden_fields (block_id, property_id, created_at) VALUES (?, ?, ?)').run(blockId, propertyId, now).changes > 0
     }
@@ -412,7 +415,7 @@ export function hideBlockField(ctx: Ctx, blockId: string, propertyId: string): H
 export function unhideBlockField(ctx: Ctx, receipt: HiddenBlockField): void {
   const { db } = ctx
   db.transaction(() => {
-    if (receipt.hidden) {
+    if (receipt.hidden && receipt.propertyId !== null) {
       db.prepare('DELETE FROM block_hidden_fields WHERE block_id = ? AND property_id = ?').run(receipt.blockId, receipt.propertyId)
     }
     if (receipt.row !== null) putFieldRowsBack(ctx, receipt.row, receipt.values)

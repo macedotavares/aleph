@@ -78,3 +78,37 @@ test('name:: typed at the start of a row makes the row its parent’s field, and
     await ws.close()
   }
 })
+
+const WALK = 'f0003000-0000-4000-a000-000000000003'
+const WITH_KEY = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** An evening walk
+${drawer(WALK)}**** Properties
+:PROPERTIES:
+:KIND: properties
+:END:
+***** Subject
+****** calm
+** Properties
+${drawer('00000000-0000-0000-0000-000000000005')}`
+
+test('a key no property defines comes off its node with Backspace, and one undo brings it back', async () => {
+  const ws = await launchWith(WITH_KEY)
+  try {
+    await gotoSection(ws.page, 'Notebook')
+    await expect.poll(() => fieldsOf(ws.page, WALK)).toEqual([['Subject', 1]])
+    await rowOf(ws.page, 'An evening walk')
+      .locator('.outline-item-bullet')
+      .first()
+      .click({ modifiers: ['Alt'] })
+    const key = ws.page.locator('.property-table-key-adhoc .property-table-key-name', { hasText: 'Subject' })
+    await expect(key).toBeVisible()
+    await key.click()
+    await ws.page.keyboard.press('Backspace')
+    await expect.poll(() => fieldsOf(ws.page, WALK)).toEqual([])
+    await ws.page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(() => fieldsOf(ws.page, WALK)).toEqual([['Subject', 1]])
+  } finally {
+    await ws.close()
+  }
+})

@@ -1530,8 +1530,8 @@ export async function restoreRemovedValue(field: FieldAddress, value: string, re
   return invoke<PropertyValue>('restore_removed_value', { field, value, refBlockId, trashed })
 }
 
-export async function hideBlockField(blockId: string, propertyId: string): Promise<HiddenBlockField> {
-  return invoke<HiddenBlockField>('hide_block_field', { blockId, propertyId })
+export async function hideBlockField(blockId: string, propertyId: string | null, key: string | null = null): Promise<HiddenBlockField> {
+  return invoke<HiddenBlockField>('hide_block_field', { blockId, propertyId, key })
 }
 
 export async function unhideBlockField(receipt: HiddenBlockField): Promise<void> {

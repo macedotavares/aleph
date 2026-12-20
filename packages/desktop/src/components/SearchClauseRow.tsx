@@ -1,6 +1,6 @@
 import { HiddenRows, useRowList } from '../contexts/RowsModelContext.js'
 import { RANK } from '../lib/visible-rows.js'
-import { KIND_FILTERS, ORIGIN_FILTERS, THIS_NODE, THIS_NODE_LABELS, THIS_PARENT, canonicalTagName, foldValueText, displayTagName, isBareKeyId, isNearMatch, isThisNode, nodesApply, rankByWords, present } from '@aleph/shared'
+import { KIND_FILTERS, ORIGIN_FILTERS, THIS_NODE, THIS_NODE_LABELS, THIS_PARENT, canonicalTagName, foldValueText, displayTagName, isNearMatch, isThisNode, nodesApply, rankByWords, present } from '@aleph/shared'
 import { TagName } from './TagName.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { BlockWithPlacement, PrimitiveType, PropertyDefinition, PropertyOp, SearchRelation, TagOp, ShapeFilter, KindFilter, OriginFilter, TaskFilterState, TimeField, TypedValue, ValuesMode } from '@aleph/shared'
@@ -971,7 +971,7 @@ function PropertyClauseEditor({
             Edited clauses read the block's times. */}
         {definitions.filter((d) => d.setBy === null).map((d) => (
           <option key={d.id} value={d.id}>
-            {formatPropertyName(d.name)}{isBareKeyId(d.id) ? ' · ad hoc' : ''}
+            {formatPropertyName(d.name)}
           </option>
         ))}
       </Select>

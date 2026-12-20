@@ -5798,6 +5798,10 @@ span.file-chip-thumb {
 }
 
 /* An ad-hoc key: its text, then the quiet "ad hoc" word (AdhocKeyCell). */
+.property-table-key-adhoc [data-selected] {
+  background: var(--selection);
+  border-radius: 3px;
+}
 .property-table-key-adhoc {
   display: inline-flex;
   align-items: baseline;

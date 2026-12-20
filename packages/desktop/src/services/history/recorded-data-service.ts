@@ -342,8 +342,8 @@ export class RecordedLocalDataService implements LocalDataService {
   // (TASKS.md, undo coverage). A hidden tag field comes back, empty, from
   // the section's tray.
   // "Remove from this block": one undo step, the field's rows kept in the receipt.
-  async hideBlockField(blockId: string, propertyId: string) {
-    const receipt = await this.raw.hideBlockField(blockId, propertyId)
+  async hideBlockField(blockId: string, propertyId: string | null, key: string | null = null) {
+    const receipt = await this.raw.hideBlockField(blockId, propertyId, key)
     if (receipt.row !== null || receipt.hidden) historyStore.run({ kind: 'hideBlockField', receipt }, blockId)
     return receipt
   }

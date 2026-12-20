@@ -427,7 +427,7 @@ export interface LocalDataService {
   /** The undo of a removal that put the value's node in the Trash. */
   restoreRemovedValue(field: FieldAddress, value: string, refBlockId: string | null, trashed: string): Promise<PropertyValue>
   /** × on a field: its values go, and a tag field is hidden on this block. */
-  hideBlockField(blockId: string, propertyId: string): Promise<HiddenBlockField>
+  hideBlockField(blockId: string, propertyId: string | null, key?: string | null): Promise<HiddenBlockField>
   /** Undo of a hide: the field's rows back, shown again. */
   unhideBlockField(receipt: HiddenBlockField): Promise<void>
   /** "+ field" in the tray: a hidden tag field shows again. */
@@ -735,7 +735,7 @@ class ElectronLocalDataService implements LocalDataService {
   }
   removePropertyValue(valueId: string, trashNode?: boolean) { return ipc.removePropertyValue(valueId, trashNode) }
   restoreRemovedValue(field: FieldAddress, value: string, refBlockId: string | null, trashed: string) { return ipc.restoreRemovedValue(field, value, refBlockId, trashed) }
-  hideBlockField(blockId: string, propertyId: string) { return ipc.hideBlockField(blockId, propertyId) }
+  hideBlockField(blockId: string, propertyId: string | null, key: string | null = null) { return ipc.hideBlockField(blockId, propertyId, key) }
   unhideBlockField(receipt: HiddenBlockField) { return ipc.unhideBlockField(receipt) }
   showBlockField(blockId: string, propertyId: string) { return ipc.showBlockField(blockId, propertyId) }
   reorderPropertyValues(propertyId: string, valueIds: string[]) {

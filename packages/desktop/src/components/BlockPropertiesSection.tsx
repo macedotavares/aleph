@@ -42,7 +42,7 @@ export interface BlockPropertiesSectionProps {
 }
 
 export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestorIds }: BlockPropertiesSectionProps) {
-  const { properties, addValue, removeValue, reorderValues, removeProperty, addProperty } = useBlockProperties(blockId)
+  const { properties, addValue, removeValue, reorderValues, removeProperty, removeKey, addProperty } = useBlockProperties(blockId)
   const { collapsed, toggle } = useBlockCollapse(propertiesCollapseKey(blockId, placementId))
   // Property defs as real blocks under the Properties anchor — used to
   // render each property *name* as a read-only clone pill in the key
@@ -270,7 +270,7 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
                         rowExtrasAppend={p.source === 'trashed' ? <TrashedFieldMark /> : undefined}
                       /></HiddenRows>
                     ) : propertyId === null ? (
-                      <AdhocKeyCell keyName={p.key} tags={tags} settingsKey={(defId) => fieldSettingsCollapseKey(blockId, placementId, defId)} />
+                      <AdhocKeyCell keyName={p.key} tags={tags} onRemove={() => { void removeKey(p.key) }} settingsKey={(defId) => fieldSettingsCollapseKey(blockId, placementId, defId)} />
                     ) : (
                       <span className="property-table-key-name">
                         {formatPropertyName(p.key)}

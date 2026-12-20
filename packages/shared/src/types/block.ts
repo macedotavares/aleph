@@ -580,13 +580,13 @@ export interface AddedTagSlotRow {
 }
 
 /**
- * A field taken off a block ("Remove from this block"): its row and its
- * values as they were, and whether a tag's binding left it hidden there.
- * Undo puts the rows back and shows the field; redo takes it off again.
+ * A field taken off a block ("Remove from this block"): its row and values as
+ * they were, and whether a tag's binding hid it. Undo puts them back.
  */
 export interface HiddenBlockField {
   blockId: string
-  propertyId: string
+  propertyId: string | null // null for a key no property defines, named by `key`
+  key: string | null
   /** The block's field row, as SQLite held it; null when the block had none. */
   row: Record<string, unknown> | null
   values: Array<Record<string, unknown>>

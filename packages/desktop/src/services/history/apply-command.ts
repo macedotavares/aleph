@@ -288,7 +288,7 @@ const HANDLERS: Handlers = {
   },
   hideBlockField: async (svc, cmd, dir) => {
     if (dir === 'undo') await svc.unhideBlockField(cmd.receipt)
-    else cmd.receipt = await svc.hideBlockField(cmd.receipt.blockId, cmd.receipt.propertyId)
+    else cmd.receipt = await svc.hideBlockField(cmd.receipt.blockId, cmd.receipt.propertyId, cmd.receipt.key)
   },
   restoreVersion: async (svc, cmd, dir, rebase) => {
     if (dir === 'undo') await svc.undoRestoreVersion(cmd.receipt)

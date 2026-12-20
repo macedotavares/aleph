@@ -189,5 +189,12 @@ export function useBlockProperties(blockId: string, enabled = true) {
     bridgeBump()
   }, [blockId])
 
-  return { properties, addValue, removeValue, reorderValues, removeProperty, addProperty }
+  // A key no property defines: its row goes, found by its name.
+  const removeKey = useCallback(async (key: string) => {
+    await localDataService.hideBlockField(blockId, null, key)
+    setProperties(prev => prev.filter(p => !(p.propertyId === null && p.key === key)))
+    bridgeBump()
+  }, [blockId, setProperties])
+
+  return { properties, addValue, removeValue, reorderValues, removeProperty, removeKey, addProperty }
 }

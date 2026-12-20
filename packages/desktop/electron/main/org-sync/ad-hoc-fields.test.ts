@@ -11,7 +11,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openDatabase } from '../db/index.js'
-import { addPropertyValue, getBlockProperties, getEmptyField } from '../services/block-properties.js'
+import { addPropertyValue, getBlockProperties, getEmptyField, hideBlockField, unhideBlockField } from '../services/block-properties.js'
 import type { Ctx } from '../services/context.js'
 import { loadWorkspace } from './load.js'
 import { serializeWorkspace } from './sync.js'
@@ -183,5 +183,22 @@ describe('Held by', () => {
     })
     expect(status).toEqual([PLAIN])
     expect(rating).toEqual([])
+  })
+})
+
+// "Remove from this block" on a key no property defines: found by its name, and one undo brings it back.
+describe('a bare key taken off a block', () => {
+  it('goes with its values, and comes back with them', () => {
+    const [before, after, back] = withCtx((ctx) => {
+      const keys = () => getBlockProperties(ctx, WALK).map((p) => [p.key, p.values.length])
+      const before = keys()
+      const receipt = hideBlockField(ctx, WALK, null, 'Mood')
+      const after = keys()
+      unhideBlockField(ctx, receipt)
+      return [before, after, keys()] as const
+    })
+    expect(before).toEqual([['Mood', 1]])
+    expect(after).toEqual([])
+    expect(back).toEqual([['Mood', 1]])
   })
 })
