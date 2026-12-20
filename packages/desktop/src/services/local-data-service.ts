@@ -709,15 +709,9 @@ class ElectronLocalDataService implements LocalDataService {
   removeSchemaProperty(tag: string, key: string) { return ipc.removeSchemaProperty(tag, key) }
   addTagProperty(tag: string, propertyId: string) { return ipc.addTagProperty(tag, propertyId) }
   removeTagProperty(tag: string, propertyId: string) { return ipc.removeTagProperty(tag, propertyId) }
-  updateTagPropertyRequired(tag: string, propertyId: string, required: boolean) {
-    return ipc.updateTagPropertyRequired(tag, propertyId, required)
-  }
-  reorderTagProperties(tag: string, orderedPropertyIds: string[]) {
-    return ipc.reorderTagProperties(tag, orderedPropertyIds)
-  }
-  getMissingRequiredProps(blockId: string, tag: string) {
-    return ipc.getMissingRequiredProps(blockId, tag)
-  }
+  updateTagPropertyRequired(tag: string, propertyId: string, required: boolean) { return ipc.updateTagPropertyRequired(tag, propertyId, required) }
+  reorderTagProperties(tag: string, orderedPropertyIds: string[]) { return ipc.reorderTagProperties(tag, orderedPropertyIds) }
+  getMissingRequiredProps(blockId: string, tag: string) { return ipc.getMissingRequiredProps(blockId, tag) }
   getBlockProperties(blockId: string) { return ipc.getBlockProperties(blockId) }
   getEmptyField(blockId: string, propertyId: string) { return ipc.getEmptyField(blockId, propertyId) }
   getPlacementCount(blockId: string) { return ipc.getPlacementCount(blockId) }
