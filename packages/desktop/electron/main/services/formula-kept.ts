@@ -553,6 +553,11 @@ export class FormulaKeeper implements KeeperReads {
     return this.kept.listFor(ctx, node)
   }
 
+  /** The rows of a kept list that are `id`'s and no formula's (FX6, `KeptLists.rowsBeing`). */
+  rowsBeing(ctx: Ctx, list: KeptList, id: string): readonly number[] {
+    return this.kept.rowsBeing(ctx, list, id)
+  }
+
   /** A node's property as a formula reads it (FX4 2.9), recorded on `world`. */
   fieldOf(ctx: Ctx, owner: string, def: string, world: FieldWorld): FormulaValue {
     return this.fields.read(ctx.db, owner, def, world, { mark: this.options.decimalMark, zone: this.zone })

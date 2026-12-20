@@ -15,6 +15,7 @@
 // readers are stale, and a read that lands later tells the keeper whose
 // readers to work out.
 
+import { CELL_FORMULA } from './formula-cells.js'
 import { listLength, readCells, readListColumns, readSearchColumns, type CellRead } from './formula-world.js'
 import { KeptList, type ListColumns, type RowHash } from './formula-columns.js'
 import type { FieldRead, FieldRequest, StoredReads } from './formula-field-columns.js'
@@ -141,6 +142,21 @@ export class KeptLists {
     const hash = this.from.hash(id)
     for (const list of this.all.values()) if (list.state === 'ready' && list.rowsHashed(hash).length > 0) return true
     return false
+  }
+
+  /**
+   * The rows of a kept list that are `id`'s and no formula's, in order (FX6,
+   * D9, D14): where a sentence's row or a cell's node stands in a list that
+   * leaves THIS out. A formula's own rows are left out of what it reads
+   * already (`formula-column-view.ts`). Found by its hash, with no statement
+   * when no row may be it; each then confirmed by its identity, in one.
+   */
+  rowsBeing(ctx: Ctx, list: KeptList, id: string): readonly number[] {
+    if (list.state !== 'ready') return []
+    const found = list.rowsHashed(this.from.hash(id)).filter((i) => list.kinds[i] !== CELL_FORMULA || list.formulaAt.get(i) !== id)
+    if (found.length === 0) return found
+    const got = readCells(ctx.db, [id], this.host.mark(), true).get(id)
+    return got === undefined || got === null ? [] : found.filter((i) => isRow(list, i, got)).sort((a, b) => a - b)
   }
 
   /** The lists whose rows a change set changed, read or placed again, their columns' rows named stale: the lists whose readers are stale. */

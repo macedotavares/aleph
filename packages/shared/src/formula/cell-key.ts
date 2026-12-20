@@ -2,7 +2,10 @@
 // docs/plans/fx4-formulas-in-fields.md 2.12): the node's id and the
 // definition's, joined by a space. A key travels in the change set's
 // `formulas` beside formula ids, and the window holds it as it holds an id.
-// An id never holds a space, so the two can't be mistaken.
+// An id never holds a space, so the two can't be mistaken. It holds no colon
+// either: the key of a list read from the graph (`refs:<id> <def>`, FX6,
+// `sources.ts`) and of a list's column (`list:<list> <def>`, the keeper's)
+// hold a space too, and neither is a cell's.
 //
 // A formula in a sentence has a cell too (FX5,
 // docs/plans/fx5-formulas-in-a-sentence.md 2.12), keyed by its row and a hash
@@ -16,10 +19,10 @@ export function formulaCellKey(holder: string, def: string): string {
   return `${holder} ${def}`
 }
 
-/** A cell key's node and definition; null for a formula's id, which holds no space. */
+/** A cell key's node and definition; null for a formula's id, which holds no space, and for a list's key or a column's, which hold a colon. */
 export function cellKeyParts(key: string): { readonly holder: string; readonly def: string } | null {
   const at = key.indexOf(' ')
-  if (at <= 0 || at === key.length - 1) return null
+  if (at <= 0 || at === key.length - 1 || key.includes(':') || key.includes(' ', at + 1)) return null
   return { holder: key.slice(0, at), def: key.slice(at + 1) }
 }
 

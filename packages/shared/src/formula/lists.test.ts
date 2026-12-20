@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { formatOrgLink } from '../org-label.js'
-import { LIST_HEAD, type FormulaListValue, type FormulaValue } from '../types/formula.js'
+import { LIST_HEAD, type FormulaListValue, type FormulaValue, type FormulaWorld } from '../types/formula.js'
 import { evaluateText, oneValue, type FormulaEvaluated } from './evaluate.js'
 import { DOT, testWorld, type TestNode, type TestWorldSpec, type WorldCounts } from './test-world.js'
 import { date } from './values.js'
@@ -251,6 +251,208 @@ describe('a list as a formula’s result (D1, D2)', () => {
   it('holds dates and text as items', () => {
     const spec: TestWorldSpec = { self: 'f', nodes: { f: { rows: ['d', 't'] }, d: { value: date('2026-03-12') }, t: { value: 'Felt' } } }
     expect(both('=CHILDREN', spec)).toBe('nodes [2026-03-12, "Felt"]')
+  })
+})
+
+// A project under a top page, with two tasks beside the formula, a row deep
+// under one, two notes that refer to the project, and a supplier it links.
+const graph: TestWorldSpec = {
+  self: 'f',
+  nodes: {
+    top: { value: 'Top', rows: ['project', 'aside'] },
+    project: {
+      value: 'Kiln rebuild',
+      parent: 'top',
+      rows: ['t1', 'f', 't2'],
+      refs: ['n1', 'n2', 'f', 'old'],
+      refsBy: { lead: ['n2'] },
+      links: ['supplier', 'f'],
+    },
+    t1: { value: 3, parent: 'project', rows: ['deep'], fields: { hours: 2 } },
+    deep: { value: 7, parent: 't1' },
+    f: { parent: 'project', fields: { hours: 9 }, links: ['project'] },
+    t2: { value: 4, parent: 'project', fields: { hours: 5 } },
+    aside: { value: 'Aside', parent: 'top' },
+    n1: { value: 10, fields: { hours: 1 } },
+    n2: { value: 20, fields: { hours: 4 }, places: ['top', 'project'] },
+    supplier: { value: 'Clay supplier' },
+    old: { value: 1, gone: true },
+  },
+}
+const P = L('project')
+const H = L('hours')
+
+describe('SIBLINGS and ANCESTORS (D9)', () => {
+  it('lists the rows beside the formula, its own left out, and every node above it, nearest first', () => {
+    expect(both('=SIBLINGS', graph)).toBe('nodes [3, 4]')
+    expect(both('=SUM(SIBLINGS)', graph)).toBe('7')
+    expect(both('=ANCESTORS', graph)).toBe('nodes ["Kiln rebuild", "Top"]')
+    expect(both('=COUNT(ANCESTORS) + COUNTA(ANCESTORS)', graph)).toBe('2')
+    expect(summary(run('=SIBLINGS', graph)).nodes).toEqual(['t1', 't2'])
+    expect(summary(run('=ANCESTORS', graph)).nodes).toEqual(['project', 'top'])
+  })
+
+  it('reads a property across them, and runs an operator once per item', () => {
+    expect(both(`=SIBLINGS[${H}]`, graph)).toBe('values [2, 5]')
+    expect(both(`=SUM(SIBLINGS[${H}])`, graph)).toBe('7')
+    expect(both('=SIBLINGS + 1', graph)).toBe('values [4, 5]')
+    expect(both(`=SUM(FILTER(SIBLINGS; SIBLINGS > 3)[${H}])`, graph)).toBe('5')
+    expect(both(`=ANCESTORS[${H}]`, graph)).toBe('values [empty, empty]')
+  })
+
+  it('says a node at the top has no parent, and lists nothing above it', () => {
+    const top = { ...graph, self: 'top' }
+    expect(both('=SIBLINGS', top)).toBe('#REF! no-ancestor')
+    expect(both(`=SUM(SIBLINGS[${H}])`, top)).toBe('#REF! no-ancestor')
+    expect(both('=ANCESTORS', top)).toBe('nodes []')
+    expect(both('=COUNT(ANCESTORS)', top)).toBe('0')
+  })
+
+  it('is a list where a node is taken, which is #VALUE! (D5)', () => {
+    expect(both('=REFS(SIBLINGS)', graph)).toBe('#VALUE! list-as-value')
+    expect(both('=DESCENDANTS(ANCESTORS)', graph)).toBe('#VALUE! list-as-value')
+  })
+})
+
+describe('REFS, LINKS, PLACES and DESCENDANTS (D10, D11, D13, D14)', () => {
+  it('lists the nodes that refer to a node, the formula’s own and those gone left out', () => {
+    expect(both(`=REFS(${P})`, graph)).toBe('nodes [10, 20]')
+    expect(both(`=COUNT(REFS(${P}))`, graph)).toBe('2')
+    expect(both(`=SUM(REFS(${P}))`, graph)).toBe('30')
+    expect(summary(run(`=REFS(${P})`, graph)).nodes).toEqual(['n1', 'n2'])
+    expect(both('=REFS(THIS)', graph)).toBe('nodes []')
+    expect(both('=REFS(THIS)', { ...graph, self: 'project' })).toBe('nodes [10, 20, empty]')
+  })
+
+  it('lists those naming it in one property, with the property’s name', () => {
+    expect(both(`=REFS(${P}; [${L('lead')}])`, graph)).toBe('nodes [20]')
+    expect(both(`=REFS(${P}; [${L('owner')}])`, graph)).toBe('nodes []')
+    expect(both(`=REFS(${P};)`, graph)).toBe('nodes [10, 20]')
+    expect(both(`=REFS(${P}; [Lead])`, graph)).toBe('#NAME? unknown-field')
+    expect(both(`=REFS(${P}; 3)`, graph)).toBe('#VALUE! wrong-type')
+    expect(both(`=REFS(${P}; [@${L('hours')}])`, graph)).toBe('#VALUE! wrong-type')
+    expect(both(`=REFS(${P}; 1/0)`, graph)).toBe('#DIV/0! division-by-zero')
+  })
+
+  it('lists what a node links, where it is placed, and every node under it', () => {
+    expect(both(`=LINKS(${P})`, graph)).toBe('nodes ["Clay supplier"]')
+    expect(both('=LINKS(THIS)', graph)).toBe('nodes ["Kiln rebuild"]')
+    expect(both(`=PLACES(${L('t1')})`, graph)).toBe('nodes ["Kiln rebuild"]')
+    expect(both(`=PLACES(${L('n2')})`, graph)).toBe('nodes ["Top", "Kiln rebuild"]')
+    expect(both(`=PLACES(${L('top')})`, graph)).toBe('nodes []')
+    expect(both(`=DESCENDANTS(${P})`, graph)).toBe('nodes [3, 7, 4]')
+    expect(both(`=DESCENDANTS(${L('top')})`, graph)).toBe('nodes ["Kiln rebuild", 3, 7, 4, "Aside"]')
+    expect(both('=DESCENDANTS(THIS)', graph)).toBe('nodes []')
+    expect(summary(run(`=DESCENDANTS(${P})`, graph)).nodes).toEqual(['t1', 'deep', 't2'])
+  })
+
+  it('takes THIS, PARENT, ANCESTOR(…) and a name LET binds to one as its node', () => {
+    expect(both('=COUNT(REFS(PARENT))', graph)).toBe('2')
+    expect(both('=COUNT(REFS(ANCESTOR(1)))', graph)).toBe('2')
+    expect(both('=DESCENDANTS(ANCESTOR(2))', graph)).toBe('nodes ["Kiln rebuild", 3, 7, 4, "Aside"]')
+    expect(both('=LET(n; PARENT; SUM(REFS(n)) + COUNT(DESCENDANTS(n)))', graph)).toBe('33')
+    expect(both(`=LET(n; ${P}; m; n; COUNT(LINKS(m)))`, graph)).toBe('0')
+    expect(both('=COUNT(DESCENDANTS(THIS))', { ...graph, self: 't1' })).toBe('1')
+    expect(both('=REFS(ANCESTOR(5))', graph)).toBe('#REF! no-ancestor')
+    expect(both('=REFS(PARENT)', { ...graph, self: 'top' })).toBe('#REF! no-ancestor')
+  })
+
+  it('says what is no node where one is taken (D10), a list among them (D5), and keeps an error as it is', () => {
+    expect(both('=REFS(3)', graph)).toBe('#VALUE! not-a-node')
+    expect(both('=LINKS("Kiln rebuild")', graph)).toBe('#VALUE! not-a-node')
+    expect(both(`=PLACES(${P} & "")`, graph)).toBe('#VALUE! not-a-node')
+    expect(both('=DESCENDANTS(LET(n; PARENT; 2))', graph)).toBe('#VALUE! not-a-node')
+    expect(both('=REFS(;)', graph)).toBe('#VALUE! not-a-node')
+    expect(both('=REFS(CHILDREN)', graph)).toBe('#VALUE! list-as-value')
+    expect(both(`=LINKS(REFS(${P}))`, graph)).toBe('#VALUE! list-as-value')
+    expect(both('=REFS(FILTER(SIBLINGS; SIBLINGS > 1))', graph)).toBe('#VALUE! list-as-value')
+    expect(both('=LET(r; CHILDREN; REFS(r))', graph)).toBe('#VALUE! list-as-value')
+    expect(both('=REFS(1/0)', graph)).toBe('#DIV/0! division-by-zero')
+    expect(both('=REFS(nope)', graph)).toBe('#NAME? unknown-name')
+    expect(both('=LET(n; 1; REFS(m))', graph)).toBe('#NAME? unknown-name')
+    expect(both(`=REFS(${L('old')})`, graph)).toBe('#REF! trashed')
+    expect(both(`=DESCENDANTS(${L('nowhere')})`, graph)).toBe('#REF! trashed')
+    expect(both('=REFS()', graph)).toBe('#ERROR! arguments')
+    expect(both(`=LINKS(${P}; ${P})`, graph)).toBe('#ERROR! arguments')
+  })
+
+  it('gives a list of nodes: a property is read across it, and the list functions keep its nodes', () => {
+    expect(both(`=REFS(${P})[${H}]`, graph)).toBe('values [1, 4]')
+    expect(both(`=SUM(REFS(${P})[${H}])`, graph)).toBe('5')
+    expect(both(`=SUM(FILTER(REFS(${P}); REFS(${P})[${H}] > 2)[${H}])`, graph)).toBe('4')
+    expect(both(`=SORT(DESCENDANTS(${P}); 1; -1)`, graph)).toBe('nodes [7, 4, 3]')
+    expect(both(`=SUM(DESCENDANTS(${P})[${H}])`, graph)).toBe('7')
+    expect(both(`=REFS(${P})[@${H}]`, graph)).toBe('#VALUE! list-as-value')
+    expect(summary(run(`=FILTER(REFS(${P}); REFS(${P}) > 10)`, graph)).nodes).toEqual(['n2'])
+    // An item where one value is taken is its node's value, as a link's is: a list is compared with a node by their values.
+    expect(both(`=FILTER(DESCENDANTS(${P}); DESCENDANTS(${P}) = ${L('t2')})`, graph)).toBe('nodes [4]')
+  })
+
+  it('records each list it reads by its source’s key', () => {
+    for (const across of [false, true]) {
+      const spec = across ? { ...graph, across: true as const } : graph
+      const reads = run(`=COUNT(REFS(${P})) + COUNT(REFS(${P}; [${L('lead')}])) + COUNT(LINKS(THIS)) + COUNT(PLACES(PARENT))`, spec).reads
+      expect([...reads.rows].sort()).toEqual(['links:f', 'places:project', 'refs:project', 'refs:project lead'])
+      const tree = run(`=COUNT(DESCENDANTS(THIS)) + COUNT(ANCESTORS) + COUNT(SIBLINGS) + SUM(SIBLINGS[${H}])`, spec).reads
+      expect([...tree.rows].sort()).toEqual(['ancestors:f', 'descendants:f', 'project'])
+      expect([...tree.fieldsAcross]).toEqual(['hours'])
+      expect(reads.values.size + tree.values.size).toBe(0)
+    }
+  })
+})
+
+/**
+ * A world as the keeper's is for a sentence's row or a cell's node: its
+ * lists read at once keep THIS, and it says where THIS stands among them.
+ */
+function keepingThis(spec: TestWorldSpec): FormulaWorld {
+  const world = testWorld(spec)
+  const rowsOf = (of: string | null): ReadonlyArray<string | number> | null => (of === null ? world.above(world.self) : world.rows(of))
+  return {
+    ...world,
+    across(of, field) {
+      const rows = rowsOf(of)
+      if (rows === null) return null
+      const items = rows.map((row) => (field === null ? world.value(row) : world.field(row, field)))
+      return { length: items.length, at: (i) => items[i] ?? { kind: 'empty' }, numbers: () => null }
+    },
+    selfRows: (of) => (world.rows(of) ?? []).flatMap((row, i) => (row === world.self ? [i] : [])),
+  }
+}
+
+describe('a list that leaves THIS out whatever it is (D9, D14)', () => {
+  const kept = (formula: string, spec = graph): string => {
+    const result = evaluateText(formula, keepingThis(spec), DOT)
+    if (result === null) throw new Error('no formula')
+    return shown(result)
+  }
+
+  it('leaves THIS out of SIBLINGS and of a list read from the graph where the world’s lists keep it, as the picks of the list', () => {
+    for (const formula of [
+      '=SIBLINGS',
+      `=SIBLINGS[${H}]`,
+      `=SUM(FILTER(SIBLINGS; SIBLINGS > 3)[${H}])`,
+      `=REFS(${P})`,
+      `=REFS(${P})[${H}]`,
+      `=SUM(FILTER(REFS(${P}); REFS(${P})[${H}] > 2)[${H}])`,
+      `=LINKS(${P})`,
+      `=DESCENDANTS(${P})`,
+      `=SORT(DESCENDANTS(${L('top')}); 1; -1)`,
+      `=SUM(DESCENDANTS(${P})[${H}])`,
+      '=ANCESTORS',
+    ]) {
+      expect(kept(formula), formula).toBe(shown(run(formula, graph)))
+    }
+    const result = evaluateText('=SIBLINGS', keepingThis(graph), DOT)
+    expect(result?.list?.rows).toEqual({ key: 'project', picks: [0, 2] })
+    expect(evaluateText(`=DESCENDANTS(${P})`, keepingThis(graph), DOT)?.list?.rows).toEqual({ key: 'descendants:project', picks: [0, 1, 3] })
+  })
+
+  it('keeps THIS in CHILDREN’s and a link’s rows there, as the world gives them, and picks nothing where THIS stands in no row', () => {
+    expect(kept(`=SUM(${P}[${H}])`)).toBe('16')
+    expect(kept(`=COUNTA(${P}[${H}])`)).toBe('3')
+    expect(evaluateText(`=REFS(${L('t1')})`, keepingThis(graph), DOT)?.list?.rows).toEqual({ key: 'refs:t1', picks: null })
+    expect(evaluateText('=SIBLINGS', keepingThis({ ...graph, self: 'aside' }), DOT)?.list?.rows).toEqual({ key: 'top', picks: [0] })
   })
 })
 

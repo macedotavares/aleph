@@ -10,6 +10,15 @@
 // change set naming nothing a formula reads runs no statement, and a window's
 // read of values.
 //
+// The walk reads the graph too (FX6 step 4, docs/plans/fx6-nodes-and-lists.md
+// D9 to D14): formulas over who links to a node, what it links to, where it
+// is placed, what sits under it, and the rows beside and above them, with
+// steps that type a link to a node they read and take it away, set a
+// property's value naming one and clear it, trash a referrer, and add, move
+// and trash a row under a node whose DESCENDANTS are read. Then the single
+// cases: a count of who links to a node following a link typed elsewhere, and
+// a list leaving THIS out when THIS is a sentence's row or a cell's holder.
+//
 // The oracle is a second keeper, opened on the index as it stands: the same
 // evaluator over the same reads, so what is held is that each change set
 // reaches every value it changes. The evaluator's own answers are held by
@@ -21,22 +30,28 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { FORMULA_KIND, type KeptFormula } from '@aleph/shared'
-import { HOME, PROJECT, SEARCH, SOURCE, seeded, storedFormula, walkOps } from '../../../test-support/writer-workspace.js'
+import { FORMULA_KIND, formulaCellKey, inlineCellKey, type KeptFormula } from '@aleph/shared'
+import { DIRECTOR, FILM, HOME, MENTION, PERSON, PROJECT, SEARCH, SOURCE, seeded, storedFormula, walkOps } from '../../../test-support/writer-workspace.js'
 import { counted } from '../../../test-support/counted.js'
 import { letGo } from '../../../test-support/let-go.js'
 import { ChangeSets } from '../change-sets.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { createBlock, setBlockNote, updateBlock } from './block-edits.js'
+import { addPropertyValue, removePropertyValue } from './block-properties.js'
 import { movePlacement } from './placement-edits.js'
 import type { Ctx } from './context.js'
+import { createFieldFormula } from './field-formula.js'
 import { rowHash, type RowHash } from './formula-columns.js'
+import { columnKey, columnKeyParts } from './formula-field-columns.js'
+import { readGraphColumns } from './formula-graph-lists.js'
 import { FormulaKeeper } from './formula-kept.js'
 import { readFormulas, readListColumns } from './formula-world.js'
 import { executeSearchQuery, searchResultIds, setBlockKind } from './search.js'
 import { SearchKeeper } from './search-kept.js'
 import { getSearchQuery } from './search-queries.js'
+import { updatePropertyDefinition } from './property-definitions.js'
+import { fieldRowId } from './tag-fields.js'
 import { restoreBlock, trashBlock } from './trash.js'
 import { TrashHeldWatch } from './trash-held.js'
 
@@ -57,9 +72,9 @@ afterEach(() => {
 /**
  * The walk's index with a keeper beside it and the kept searches before it,
  * each change set given to both as the session's drain gives them. `late`:
- * a long list is read on a thread that answers once the writes made right
- * after have gone. `short`: the keeper's lengths lowered, so the walk's
- * lists take the long path.
+ * a long list, of a node's rows or read from the graph, is read on a thread
+ * that answers once the writes made right after have gone. `short`: the
+ * keeper's lengths lowered, so the walk's lists take the long path.
  */
 function session(options: { late?: boolean; short?: boolean; hash?: RowHash } = {}) {
   const hash = options.hash ?? rowHash
@@ -77,6 +92,14 @@ function session(options: { late?: boolean; short?: boolean; hash?: RowHash } = 
             const columns = readListColumns(db, parent, mark, hash)
             await new Promise((resolve) => setImmediate(resolve))
             return { columns }
+          }
+        : null,
+    graphRows:
+      options.late === true
+        ? async (key, mark) => {
+            const read = readGraphColumns(db, key, mark, hash)
+            await new Promise((resolve) => setImmediate(resolve))
+            return read
           }
         : null,
     heard: (ids) => heard.push(ids),
@@ -191,17 +214,85 @@ describe('the kept formulas', () => {
         },
         () => restoreBlock(ctx, pick(db.prepare('SELECT block_id FROM trash ORDER BY rowid').pluck().all() as string[])),
       )
+      // The graph (FX6 step 4). The nodes most of its formulas read, so a write to one reaches several.
+      const hub = () => pick([PROJECT, PERSON, HOME, pick(live())])
+      const graphs = new Set<string>()
+      const values: string[] = []
+      const referrers = (node: string) =>
+        db
+          .prepare(
+            "SELECT b.id FROM block_links l JOIN blocks b ON b.id = l.source_id WHERE l.target = ? AND l.kind = 'id' AND l.source_kind = 'block' " +
+              'AND b.id NOT IN (SELECT block_id FROM trash) ORDER BY b.rowid',
+          )
+          .pluck()
+          .all(node) as string[]
+      const below = (node: string) =>
+        db
+          .prepare(
+            'WITH RECURSIVE u(id) AS (SELECT block_id FROM placements WHERE parent_id = ? ' +
+              'UNION SELECT p.block_id FROM placements p JOIN u ON p.parent_id = u.id) ' +
+              'SELECT b.id FROM u JOIN blocks b ON b.id = u.id WHERE b.id NOT IN (SELECT block_id FROM trash) ORDER BY b.rowid',
+          )
+          .pluck()
+          .all(node) as string[]
+      const firstPlace = (row: string) =>
+        db.prepare('SELECT id FROM placements WHERE block_id = ? ORDER BY created_at, rowid LIMIT 1').pluck().get(row) as string
+      /** A row made a formula of `body`, one of the graph's. */
+      const graph = (body: (of: string) => string) => () => {
+        const id = pick(live())
+        asFormula(ctx, id, body(`[[id:${hub()}][x]]`))
+        graphs.add(id)
+      }
+      // Each list is summed and counted, so an error in a row it reads is the formula's own value. A formula that reads
+      // past an error shows a cycle of three or more by the order its formulas are worked out (found 2026-12-20, FX6 step 4).
+      const both = (list: string) => `SUM(${list})+COUNTA(${list})*100`
+      ops.push(
+        // Formulas over who links to a node, what it links to, where it is placed, what sits under it, and the rows beside and above.
+        graph((of) => `=${both(`REFS(${of})`)}`),
+        graph((of) => `=${both(`REFS(${of}; [[[id:${DIRECTOR}][director]]])`)}`),
+        graph((of) => `=${both(`LINKS(${of})`)}+${both(`PLACES(${of})`)}`),
+        graph((of) => `=${both(`DESCENDANTS(${of})`)}`),
+        graph(() => `=${both('REFS(THIS)')}+${both('REFS(PARENT)')}`),
+        graph(() => `=${both('SIBLINGS')}`),
+        graph(() => `=${both('ANCESTORS')}+${both('DESCENDANTS(PARENT)')}`),
+        graph(() => `=LET(n; ANCESTOR(2); ${both('LINKS(n)')}+${both('PLACES(n)')})`),
+        // A link added to a node they read, and removed.
+        () => updateBlock(ctx, pick(live()), `See [[id:${hub()}][x]] ${String(at.n)}`, null),
+        () => updateBlock(ctx, pick([...referrers(PROJECT), ...referrers(PERSON), ...referrers(HOME)]), `No link ${String(at.n)}`, null),
+        // A property's value naming one set, and cleared.
+        () => {
+          const holder = pick(live())
+          values.push(addPropertyValue(ctx, { id: fieldRowId(holder, DIRECTOR), blockId: holder, propertyId: DIRECTOR }, '', hub()).id)
+        },
+        () => {
+          const value = values.pop()
+          if (value !== undefined) removePropertyValue(ctx, value)
+        },
+        // A referrer trashed; the walk's own step restores it.
+        () => {
+          trashBlock(ctx, pick([...referrers(PROJECT), ...referrers(PERSON), ...referrers(HOME)]))
+        },
+        // A row added, moved and trashed under a node whose DESCENDANTS are read.
+        () => createBlock(ctx, String(at.n % 13), null, pick([PROJECT, ...below(PROJECT)]), `g${String(at.n).padStart(5, '0')}`),
+        () => movePlacement(ctx, firstPlace(pick(below(pick([PROJECT, HOME])))), pick([HOME, PROJECT, ...below(PROJECT)]), `h${String(at.n).padStart(5, '0')}`),
+        () => {
+          trashBlock(ctx, pick(below(PROJECT)))
+        },
+      )
       keeper.open(ctx)
       await keeper.settled()
       let changed = 0
       let numbers = 0
+      let graphChanged = 0
       for (at.n = 0; at.n < STEPS; at.n++) {
         try {
           pick(ops)()
         } catch {
           // A refused operation changes nothing, or rolls back what it began.
         }
-        if (step().length > 0) changed++
+        const named = step()
+        if (named.length > 0) changed++
+        if (named.some((id) => graphs.has(id))) graphChanged++
         await keeper.settled()
         const now = kept(keeper)
         const fresh = await freshKeeper()
@@ -216,6 +307,9 @@ describe('the kept formulas', () => {
       expect(formulaIds().length).toBeGreaterThan(3)
       expect(changed).toBeGreaterThan(STEPS / 20)
       expect(numbers).toBeGreaterThan(STEPS / 2)
+      // It made formulas reading the graph (16 to 22 when written), and a write changed one's value in 46 or 47 steps of 300.
+      expect(graphs.size).toBeGreaterThan(STEPS / 40)
+      expect(graphChanged).toBeGreaterThan(STEPS / 20)
     }, 240_000)
   }
 })
@@ -400,6 +494,179 @@ describe('a formula', () => {
     await keeper.settled()
     expect(keeper.fact(total)).toEqual({ value: { kind: 'number', value: 20.5 } })
     expect(heard).toEqual(['all'])
+  })
+})
+
+// The lists a formula reads from the graph, and the rows beside it (FX6 step 4,
+// docs/plans/fx6-nodes-and-lists.md D9 to D14). THIS is the formula row
+// itself, so a row under a node counts who links to that node with PARENT;
+// COUNT counts numbers, as in a spreadsheet, and COUNTA every node.
+describe('a formula reading the graph', () => {
+  const num = (value: number): KeptFormula => ({ value: { kind: 'number', value } })
+  const row = (ctx: Ctx, text: string, at: string, parent = HOME) => createBlock(ctx, text, null, parent, at).block.id
+  const formulaRow = (ctx: Ctx, typed: string, at: string, parent = HOME) => {
+    const id = row(ctx, '', at, parent)
+    asFormula(ctx, id, typed)
+    return id
+  }
+  const director = (holder: string) => ({ id: fieldRowId(holder, DIRECTOR), blockId: holder, propertyId: DIRECTOR })
+  const ana = `[[id:${PERSON}][Ana]]`
+
+  for (const short of [false, true]) {
+    it(`counts who links to a node and follows a link typed elsewhere, a value set and cleared, a referrer trashed and restored${short ? ' (lists past the keeper’s lengths, read late)' : ''}`, async () => {
+      const { ctx, keeper, step } = session(short ? { late: true, short: true } : {})
+      // Under Ana, whom a row mentions and a film names in its Director.
+      const linked = formulaRow(ctx, '=COUNTA(REFS(PARENT))', 'a', PERSON)
+      const numbers = formulaRow(ctx, '=COUNT(REFS(PARENT))', 'b', PERSON)
+      const own = formulaRow(ctx, '=COUNTA(REFS(THIS))', 'z900')
+      const other = row(ctx, 'A meeting', 'z901')
+      const seven = row(ctx, '7', 'z902')
+      step()
+      keeper.open(ctx)
+      await keeper.settled()
+      const read = async () => {
+        await keeper.settled()
+        return [linked, numbers, own].map((f) => keeper.fact(f))
+      }
+      expect(await read()).toEqual([num(2), num(0), num(0)])
+      // A link typed elsewhere, and one to the formula row itself.
+      updateBlock(ctx, other, `A meeting with ${ana}`, null)
+      expect(step()).toContain(linked)
+      expect(await read()).toEqual([num(3), num(0), num(0)])
+      updateBlock(ctx, other, `A meeting about [[id:${own}][the count]]`, null)
+      expect(step()).toEqual(expect.arrayContaining([linked, own]))
+      expect(await read()).toEqual([num(2), num(0), num(1)])
+      // A number row naming Ana in a property: one more node, and the one COUNT counts.
+      const value = addPropertyValue(ctx, director(seven), '', PERSON)
+      expect(step()).toEqual(expect.arrayContaining([linked, numbers]))
+      expect(await read()).toEqual([num(3), num(1), num(1)])
+      removePropertyValue(ctx, value.id)
+      expect(step()).toEqual(expect.arrayContaining([linked, numbers]))
+      expect(await read()).toEqual([num(2), num(0), num(1)])
+      // A referrer in the Trash, and back.
+      trashBlock(ctx, MENTION)
+      expect(step()).toContain(linked)
+      expect(await read()).toEqual([num(1), num(0), num(1)])
+      restoreBlock(ctx, MENTION)
+      expect(step()).toContain(linked)
+      expect(await read()).toEqual([num(2), num(0), num(1)])
+      expect(kept(keeper)).toEqual(await fromScratch())
+    })
+  }
+
+  it('follows a row added, moved and trashed under a node whose DESCENDANTS it reads, at any depth', async () => {
+    const { ctx, keeper, step } = session()
+    const shelf = row(ctx, 'Shelf', 'z900')
+    const box = row(ctx, 'Box', 'a', shelf)
+    row(ctx, '3', 'a', box)
+    const total = formulaRow(ctx, `=SUM(DESCENDANTS([[id:${shelf}][Shelf]]))`, 'z901')
+    const elsewhere = row(ctx, 'Elsewhere', 'z902')
+    step()
+    keeper.open(ctx)
+    await keeper.settled()
+    expect(keeper.fact(total)).toEqual(num(3))
+    const four = row(ctx, '4', 'b', box)
+    expect(step()).toEqual([total])
+    expect(keeper.fact(total)).toEqual(num(7))
+    movePlacement(ctx, db.prepare('SELECT id FROM placements WHERE block_id = ?').pluck().get(four) as string, elsewhere, 'a')
+    expect(step()).toEqual([total])
+    expect(keeper.fact(total)).toEqual(num(3))
+    movePlacement(ctx, db.prepare('SELECT id FROM placements WHERE block_id = ?').pluck().get(four) as string, shelf, 'b')
+    expect(step()).toEqual([total])
+    expect(keeper.fact(total)).toEqual(num(7))
+    trashBlock(ctx, box)
+    expect(step()).toEqual([total])
+    expect(keeper.fact(total)).toEqual(num(4))
+    expect(kept(keeper)).toEqual(await fromScratch())
+  })
+
+  it('reads the rows beside it and the nodes above it, and hears its row moved', async () => {
+    const { ctx, keeper, step } = session()
+    const shelf = row(ctx, 'Shelf', 'z900')
+    row(ctx, '3', 'a', shelf)
+    row(ctx, '4', 'b', shelf)
+    const beside = formulaRow(ctx, '=SUM(SIBLINGS)', 'c', shelf)
+    const above = formulaRow(ctx, '=COUNTA(ANCESTORS)', 'd', shelf)
+    const box = row(ctx, 'Box', 'z901')
+    row(ctx, '10', 'a', box)
+    const deep = row(ctx, 'Deep', 'b', box)
+    step()
+    keeper.open(ctx)
+    await keeper.settled()
+    // Shelf and Home are above; the other formula row beside it holds 2, then 7.
+    expect([beside, above].map((f) => keeper.fact(f))).toEqual([num(9), num(2)])
+    const place = (id: string) => db.prepare('SELECT id FROM placements WHERE block_id = ?').pluck().get(id) as string
+    movePlacement(ctx, place(beside), box, 'c')
+    expect(step()).toContain(beside)
+    expect(keeper.fact(beside)).toEqual(num(10))
+    movePlacement(ctx, place(above), deep, 'a')
+    expect(step()).toContain(above)
+    expect(keeper.fact(above)).toEqual(num(3))
+    expect(kept(keeper)).toEqual(await fromScratch())
+  })
+
+  // D14 and D9, held for every formula: a list never holds the node its formula stands on.
+  it('leaves THIS out of a list when THIS is a sentence’s row or a cell’s holder, as a keeper built from scratch does', async () => {
+    const { ctx, keeper, step } = session()
+    const shelf = row(ctx, 'Shelf', 'z900')
+    row(ctx, '3', 'a', shelf)
+    row(ctx, '4', 'b', shelf)
+    const bodies = { beside: 'COUNTA(SIBLINGS)', under: 'COUNTA(DESCENDANTS(PARENT))', linking: `COUNTA(REFS(${ana}))` }
+    // A sentence among the rows it counts, which links to the node whose referrers it counts.
+    const said = row(ctx, `With ${ana}: {=${bodies.beside}} beside, {=${bodies.under}} under, {=${bodies.linking}} linking`, 'c', shelf)
+    // A row holding 5, with a property set by a formula.
+    const five = row(ctx, '5', 'd', shelf)
+    addPropertyValue(ctx, director(five), '', PERSON)
+    updatePropertyDefinition(ctx, DIRECTOR, { setBy: 'formula' })
+    const formula = createFieldFormula(ctx, DIRECTOR)?.block.id ?? ''
+    updateBlock(ctx, formula, storedFormula('=SUM(SIBLINGS)*100+SUM(DESCENDANTS(PARENT))'), null)
+    // A formula row elsewhere counts every row of the Shelf, the sentence and the holder among them.
+    const all = formulaRow(ctx, `=COUNTA(DESCENDANTS([[id:${shelf}][Shelf]]))`, 'z901')
+    step()
+    keeper.open(ctx)
+    await keeper.settled()
+    const keys = [...Object.values(bodies).map((body) => inlineCellKey(said, body)), formulaCellKey(five, DIRECTOR)]
+    const read = async (from: FormulaKeeper) => {
+      from.inlineFacts(ctx, [{ id: said, content: db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(said) as string }])
+      from.valuesOf(ctx, keys)
+      await from.settled()
+      return keys.map((key) => from.valuesOf(ctx, [key])[key])
+    }
+    expect(keeper.fact(all)).toEqual(num(4))
+    // The sentence: 3, 4 and 5 beside it and under the Shelf; the mention row links to Ana beside it
+    // (the film's Director, set by a formula now, names nobody).
+    // The holder: 3 + 4 beside it, the sentence adding nothing, and the same under the Shelf.
+    expect(await read(keeper)).toEqual([num(3), num(3), num(1), num(707)])
+    expect(await read(await freshKeeper())).toEqual([num(3), num(3), num(1), num(707)])
+    // A row written beside them reaches both.
+    row(ctx, '10', 'e', shelf)
+    expect(step()).toEqual(expect.arrayContaining(keys.filter((key) => key !== inlineCellKey(said, bodies.linking))))
+    expect(await read(keeper)).toEqual([num(4), num(4), num(1), num(1717)])
+    expect(await read(await freshKeeper())).toEqual([num(4), num(4), num(1), num(1717)])
+  })
+
+  it('works a body reading the graph out for the picker and keeps nothing', async () => {
+    const { ctx, keeper, step } = session()
+    const { total } = budget(ctx)
+    step()
+    keeper.open(ctx)
+    await keeper.settled()
+    const before = { sizes: keeper.sizes(), values: kept(keeper) }
+    expect(await keeper.preview(ctx, total, `COUNTA(REFS(${ana}))`)).toEqual(num(2))
+    // The mention row links to Ana; Ana is placed under Home.
+    expect(await keeper.preview(ctx, total, `COUNTA(LINKS([[id:${MENTION}][Lunch]]))+COUNTA(PLACES(${ana}))`)).toEqual(num(2))
+    // A step and a detail under the Project; Home above Total.
+    expect(await keeper.preview(ctx, total, `COUNTA(DESCENDANTS([[id:${PROJECT}][Project]]))+COUNTA(ANCESTORS)`)).toEqual(num(3))
+    // The rows beside Total: 12, 8 and the words, with Home's own.
+    expect(await keeper.preview(ctx, total, 'COUNTA(SIBLINGS)')).toEqual(await keeper.preview(ctx, total, `COUNTA([[id:${HOME}][Home]])`))
+    expect(keeper.sizes()).toEqual(before.sizes)
+    expect(kept(keeper)).toEqual(before.values)
+  })
+
+  it('splits a column’s key at its last space, a list read from the graph by a property holding one', () => {
+    const list = `refs:${PERSON} ${DIRECTOR}`
+    expect(columnKeyParts(columnKey(list, FILM))).toEqual({ list, def: FILM })
+    expect(columnKeyParts(columnKey(HOME, DIRECTOR))).toEqual({ list: HOME, def: DIRECTOR })
   })
 })
 
@@ -589,6 +856,8 @@ describe('the formula picker’s readings', () => {
     })
     expect(await answer).toEqual({ tooLong: true })
     expect(ran.runs).toBe(1)
+    // The same for the nodes under it, read from the graph (FX6 step 4).
+    expect(await keeper.preview(ctx, self, `COUNT(DESCENDANTS([[id:${big}][Big]]))`)).toEqual({ tooLong: true })
     expect(keeper.sizes()).toEqual(before)
   })
 })

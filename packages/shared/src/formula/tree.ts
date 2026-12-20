@@ -36,7 +36,7 @@ export function firstNodeOf<T>(node: FormulaNode, pick: (node: FormulaNode) => T
 }
 
 /**
- * The nodes above THIS that `body` reads with what is written in it: PARENT,
+ * The nodes above THIS that `body` reads with what is written in it: PARENT and SIBLINGS,
  * ANCESTOR with a whole count of 1 or more, ANCESTOR with a link (a tag's, or
  * a node read as a count, which the read then says is no tag). Each once; an
  * ANCESTOR whose count is worked out is left to the evaluation.
@@ -52,7 +52,8 @@ export function ancestorReadsOf(body: FormulaNode): FormulaAncestorBy[] {
 }
 
 function writtenBy(node: FormulaNode): FormulaAncestorBy | null {
-  if (node.kind === 'word' && node.word === 'PARENT') return { levels: 1 }
+  // SIBLINGS finds the parent as PARENT does (FX6, D9).
+  if (node.kind === 'word' && (node.word === 'PARENT' || node.word === 'SIBLINGS')) return { levels: 1 }
   if (node.kind !== 'ancestor' || node.args.length !== 1) return null
   const arg = node.args[0]
   if (arg?.kind === 'link') return { tag: arg.link.id }

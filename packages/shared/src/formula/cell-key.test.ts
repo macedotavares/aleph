@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { cellKeyParts, fnv1a32, formulaCellKey, inlineCellKey, inlineKeyParts } from './cell-key.js'
+import { sourceKey } from './sources.js'
 
 describe('formula cell keys (FX4)', () => {
   it('round-trip a node and a definition', () => {
@@ -10,6 +11,15 @@ describe('formula cell keys (FX4)', () => {
 
   it('give null for an id', () => {
     expect(cellKeyParts('0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b')).toBeNull()
+  })
+
+  it('give null for the key of a list read from the graph, and of a column across a list (FX6)', () => {
+    const refs = sourceKey({ kind: 'refs', of: '0193a1b2-node', field: '0193a1b2-def' })
+    expect(refs).toBe('refs:0193a1b2-node 0193a1b2-def')
+    expect(cellKeyParts(refs)).toBeNull()
+    expect(cellKeyParts('list:0193a1b2-node 0193a1b2-def')).toBeNull()
+    expect(cellKeyParts(`list:${refs} 0193a1b2-other`)).toBeNull()
+    expect(cellKeyParts('0193a1b2-node 0193a1b2-def 0193a1b2-other')).toBeNull()
   })
 
   it('give null for a key with an empty side', () => {

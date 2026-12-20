@@ -48,10 +48,10 @@ export function isColumnKey(key: string): boolean {
   return key.startsWith('list:')
 }
 
-/** The list and the definition a column's key names. */
+/** The list and the definition a column's key names: the definition after the last space, since a list read from the graph may hold one in its key (`refs:<id> <def>`, FX6). */
 export function columnKeyParts(key: string): { list: string; def: string } | null {
   if (!isColumnKey(key)) return null
-  const space = key.indexOf(' ')
+  const space = key.lastIndexOf(' ')
   return space < 0 ? null : { list: key.slice(5, space), def: key.slice(space + 1) }
 }
 

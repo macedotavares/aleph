@@ -2,7 +2,8 @@
 // when the function asks, in the slot it asks for, so `IF` and `IFERROR`
 // evaluate only what they use and read only what they evaluate.
 
-import type { FormulaColumn, FormulaOptions, FormulaValue } from '../types/formula.js'
+import type { FormulaColumn, FormulaOptions, FormulaSource, FormulaValue } from '../types/formula.js'
+import type { ErrorValue } from './values.js'
 
 /** One value. `direct` when typed or computed in the formula; a link's value is not (a reference, as a cell's is). */
 export interface Scalar {
@@ -47,6 +48,12 @@ export interface FormulaCall {
   list(i: number): Arg
   /** Argument `i` where a value or a list is taken. */
   either(i: number): Arg
+  /** Argument `i` where a node is taken (FX6, D10): its id, from a link, THIS, PARENT, ANCESTOR(…) or a name LET binds to one; the error any other is. */
+  node(i: number): string | ErrorValue
+  /** The property argument `i` names, `[field]` (D11), by its definition's id; null for anything else. */
+  fieldRef(i: number): string | null
+  /** A list read from the graph (D13, D14): its nodes, the formula's own left out. */
+  source(source: FormulaSource): Arg
   /** Today; marks the evaluation as reading the clock. */
   today(): string
   readonly options: FormulaOptions

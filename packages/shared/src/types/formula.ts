@@ -91,8 +91,12 @@ export type FormulaSource =
   | { readonly kind: 'refs'; readonly of: string; readonly field?: string }
   | { readonly kind: 'links' | 'places' | 'descendants' | 'ancestors'; readonly of: string }
 
-/** The positional words: the formula's own node, its rows, the rows before it, and the node it sits under (#1576). */
-export type FormulaWord = 'THIS' | 'CHILDREN' | 'ABOVE' | 'PARENT'
+/**
+ * The positional words: the formula's own node, its rows, the rows before it,
+ * and the node it sits under (#1576); the rows beside it and every node above
+ * it (FX6, D9).
+ */
+export type FormulaWord = 'THIS' | 'CHILDREN' | 'ABOVE' | 'PARENT' | 'SIBLINGS' | 'ANCESTORS'
 
 export type FormulaBinaryOp = '+' | '-' | '*' | '/' | '^' | '&' | '=' | '<>' | '<' | '>' | '<=' | '>='
 
@@ -133,6 +137,8 @@ export type FormulaNode =
     })
   /** `ANCESTOR(levels or tag)`: the node that many levels above THIS, or the nearest carrying the tag (#1576). It stands where a link stands. */
   | (Span & { readonly kind: 'ancestor'; readonly args: readonly FormulaNode[] })
+  /** `[field]` alone, where a function takes a property's name: `REFS(x; [Attendees])` (FX6, D11). */
+  | (Span & { readonly kind: 'field-ref'; readonly field: FormulaLink })
   | (Span & { readonly kind: 'call'; readonly name: string; readonly args: readonly FormulaNode[] })
   /** `LET(name; value; …; calculation)` (FX6, D8): each name stands for its value from the next pair on, the calculation included. */
   | (Span & {
@@ -208,7 +214,7 @@ export interface FormulaWorld {
   value(node: FormulaRow): FormulaValue
   /** Whether the node is a formula, whose result stands for it even when it is text. */
   isFormula(node: FormulaRow): boolean
-  /** Its rows in order: a node's rows, a search node's results, a tag's blocks. Null for a node gone. */
+  /** Its rows in order: a node's rows, a search node's results, a tag's blocks; a list read from the graph, by its source's key (FX6, D13). Null for a node gone. */
   rows(node: string): readonly FormulaRow[] | null
   /** The rows before the node, in its first place. */
   above(node: string): readonly FormulaRow[]
@@ -222,6 +228,13 @@ export interface FormulaWorld {
    * `value` and `field`.
    */
   across?(of: string | null, field: string | null): FormulaColumn | null
+  /**
+   * Where `self` stands among the items `across` gives of `of`, for a world
+   * whose lists keep it when it is no formula's row (the keeper's: a
+   * sentence's row, a cell's node). A list that leaves THIS out whatever it is
+   * (FX6: SIBLINGS, D9; a list read from the graph, D14) leaves these out.
+   */
+  selfRows?(of: string): readonly number[]
   /** The node above `node` that `by` names, each step its first place (#1576): `levels` up, or the nearest carrying the tag block `tag`'s tag or one below it by Extends. */
   ancestor(node: string, by: FormulaAncestorBy): FormulaAncestor
   /** Today, in the workspace's zone (`YYYY-MM-DD`). */
@@ -289,8 +302,12 @@ export interface SentenceText {
   readonly values: Readonly<Record<string, KeptFormula>>
 }
 
-/** What a function's argument takes: one value, a list, or either (a link standing for a value or its rows). */
-export type FormulaSlot = 'value' | 'list' | 'either'
+/**
+ * What a function's argument takes: one value, a list, or either (a link
+ * standing for a value or its rows); a node, named by a link, THIS, PARENT or
+ * ANCESTOR(…) (FX6, D10); a property's name, `[field]` (D11).
+ */
+export type FormulaSlot = 'value' | 'list' | 'either' | 'node' | 'field'
 
 /** What a place must yield (FX3, docs/plans/fx3-picking-and-pointing.md 2.2): a number, a test, or any value; `level`, ANCESTOR's count or tag (#1576). */
 export type FormulaTakes = 'number' | 'test' | 'any' | 'level'

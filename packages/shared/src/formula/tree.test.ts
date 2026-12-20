@@ -28,6 +28,12 @@ describe('ancestorReadsOf', () => {
     expect(readsOf(`=SORT(ANCESTOR(3))[${price}]`)).toEqual([{ levels: 3 }])
   })
 
+  it('names SIBLINGS as PARENT, since it reads the parent’s rows (FX6, D9)', () => {
+    expect(readsOf('=SUM(SIBLINGS)')).toEqual([{ levels: 1 }])
+    expect(readsOf(`=SUM(SIBLINGS[${formatOrgLink('p', 'Price')}])+PARENT`)).toEqual([{ levels: 1 }])
+    expect(readsOf('=COUNT(ANCESTORS)+COUNT(REFS(THIS))')).toEqual([])
+  })
+
   it('leaves a count worked out, or one that is no whole level, to the evaluation', () => {
     expect(readsOf('=ANCESTOR(1+1)')).toEqual([])
     expect(readsOf('=ANCESTOR(0)+ANCESTOR(1.5)')).toEqual([])

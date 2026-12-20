@@ -15,6 +15,11 @@
 // (`list-functions.ts`) runs once. A name LET binds stands for its value's
 // node: it is worked out where the name is read, in the way it is asked
 // there, once for each way (D8), so a name bound to a link reads as the link.
+//
+// SIBLINGS, ANCESTORS and the lists read from the graph (REFS, LINKS, PLACES,
+// DESCENDANTS: D9, D13, D14) are lists of nodes like any other, read through
+// the world by a node's id or a source's key. Each leaves THIS out whatever
+// THIS is (`others`).
 
 import type {
   FormulaAncestorNode,
@@ -27,6 +32,7 @@ import type {
   FormulaResult,
   FormulaRow,
   FormulaValue,
+  FormulaWord,
   FormulaWordNode,
   FormulaWorld,
   ParsedFormula,
@@ -35,13 +41,14 @@ import type { Arg, FormulaCall, Scalar } from './call.js'
 import { toNumber } from './coerce.js'
 import { arity, FORMULA_FUNCTIONS } from './functions.js'
 import { approxAdd, approxSub } from './numbers.js'
-import { parseFormula } from './parse.js'
-import { asFormulaList, columnList, listOf, listSummary, PerItem, perItem, pick, scalar } from './spread.js'
+import { LIST_WORDS, parseFormula } from './parse.js'
+import { sourceKey } from './sources.js'
+import { asFormulaList, columnList, lengthOf, listOf, listSummary, PerItem, perItem, pick, scalar } from './spread.js'
 import { bool, compareValues, dayNumber, EMPTY, ERRORS, fromDayNumber, holds, num, text, toText, type ErrorValue } from './values.js'
 
 type FieldNode = Extract<FormulaNode, { kind: 'field' }>
 type LetNode = Extract<FormulaNode, { kind: 'let' }>
-/** A reference: a link, a positional word or ANCESTOR(…). One that names one node is a link, THIS, PARENT or ANCESTOR(…) (#1576); CHILDREN and ABOVE name a list. */
+/** A reference: a link, a positional word or ANCESTOR(…). One that names one node is a link, THIS, PARENT or ANCESTOR(…) (#1576); CHILDREN, ABOVE, SIBLINGS and ANCESTORS name a list. */
 type OneNode = FormulaLinkNode | FormulaWordNode | FormulaAncestorNode
 type BinaryNode = Extract<FormulaNode, { kind: 'binary' }>
 const MISSING: FormulaNode = { kind: 'missing', from: 0, to: 0 }
@@ -125,6 +132,9 @@ class Evaluation {
         return this.field(node.of, node, 0)
       case 'field-name':
         return scalar(ERRORS.unknownField)
+      case 'field-ref':
+        // A property's name is no value: only a function that takes one reads it (`FormulaCall.fieldRef`).
+        return scalar(ERRORS.wrongType)
       case 'call':
         return this.call(node.name, node.args)
       case 'let':
@@ -153,14 +163,40 @@ class Evaluation {
     return scalar(typeof n === 'number' ? num(n / 100) : n)
   }
 
-  /** A node where a list is taken: a node's rows (a link, PARENT, ANCESTOR), `CHILDREN`, `ABOVE`, a field across them; any other a value. */
+  /** A node where a list is taken: a node's rows (a link, PARENT, ANCESTOR), a word that names a list, a field across them; any other a value. */
   list(node: FormulaNode): Arg {
     if (isOneNode(node) && !isThis(node)) return this.viaNode(node, (id) => this.rowsList(id, null))
-    if (node.kind === 'word') {
-      if (node.word === 'THIS') return scalar(ERRORS.cycle)
-      return this.rowsList(node.word === 'CHILDREN' ? this.world.self : null, null)
-    }
+    if (node.kind === 'word') return node.word === 'THIS' ? scalar(ERRORS.cycle) : this.wordList(node.word, null)
     return this.named(node, 1) ?? this.spread(node)
+  }
+
+  /**
+   * The list a word names: THIS's rows (CHILDREN), the rows above it (ABOVE),
+   * the rows of its parent at its first place with THIS left out (SIBLINGS),
+   * every node above it, nearest first (ANCESTORS; D9). Each row's `field`,
+   * or with null its own value.
+   */
+  private wordList(word: FormulaWord, field: string | null): Arg {
+    if (word === 'CHILDREN') return this.rowsList(this.world.self, field)
+    if (word === 'ANCESTORS') return this.rowsList(sourceKey({ kind: 'ancestors', of: this.world.self }), field)
+    if (word !== 'SIBLINGS') return this.rowsList(null, field)
+    const parent = this.ancestor({ levels: 1 }) ?? ERRORS.noAncestor
+    return typeof parent === 'string' ? this.others(parent, field) : scalar(parent)
+  }
+
+  /**
+   * `source`'s rows with THIS left out whatever it is (D9, D14). A world read
+   * a row at a time names its rows, so THIS is left out as in every list;
+   * one read at once says where THIS stands among them (`selfRows`), and the
+   * list is the rows beside those: picks of the list, as FILTER's are.
+   */
+  private others(source: string, field: string | null): Arg {
+    const all = this.rowsList(source, field)
+    const own = all.kind === 'list' && this.world.across !== undefined ? (this.world.selfRows?.(source) ?? []) : []
+    if (all.kind !== 'list' || own.length === 0) return all
+    const kept: number[] = []
+    for (let i = 0; i < lengthOf(all); i++) if (!own.includes(i)) kept.push(i)
+    return pick(all, kept)
   }
 
   /** A property read, LET or a name it binds, each in the way it is asked; null for any other node. */
@@ -223,9 +259,7 @@ class Evaluation {
     }
     if (!isReference(of)) return this.fieldOn(this.list(of), node)
     const field = node.field.id
-    if (of.kind === 'word' && namesList(of)) {
-      return node.own === true ? scalar(ERRORS.listAsValue) : this.rowsList(of.word === 'CHILDREN' ? this.world.self : null, field)
-    }
+    if (of.kind === 'word' && namesList(of)) return node.own === true ? scalar(ERRORS.listAsValue) : this.wordList(of.word, field)
     if (ask === 0 || node.own === true || isThis(of)) return this.viaNode(of, (id) => this.ownField(id, field))
     if (ask === 1) return this.viaNode(of, (id) => this.rowsList(id, field))
     return this.viaNode(of, (id) => (this.standsForRows(id) ? this.rowsList(id, field) : this.ownField(id, field)))
@@ -291,6 +325,22 @@ class Evaluation {
     return this.ancestorOf(of)
   }
 
+  /**
+   * A node where a node is taken (D10): the one a link, THIS, PARENT or
+   * ANCESTOR(…) names, or a name LET binds to one. A list there is `#VALUE!`
+   * (D5), any other value no node, and an error stays the error it is.
+   */
+  private nodeArg(node: FormulaNode): string | ErrorValue {
+    if (isReference(node)) return this.nodeOf(node)
+    if (node.kind === 'local') {
+      const bound = this.bound(node.name)
+      return bound === null ? ERRORS.name : this.within(bound.up, () => this.nodeArg(bound.node))
+    }
+    const got = this.spread(node)
+    if (got.kind === 'list') return ERRORS.listAsValue
+    return got.v.kind === 'error' ? got.v : ERRORS.notANode
+  }
+
   private ancestorOf(node: FormulaAncestorNode): string | ErrorValue {
     if (node.args.length !== 1) return ERRORS.arguments
     const arg = node.args[0] ?? MISSING
@@ -345,6 +395,12 @@ class Evaluation {
       value: (i) => (whole ? oneOnly(once(0, i)) : runs.item(once(0, i))),
       list: (i) => once(1, i),
       either: (i) => once(2, i),
+      node: (i) => this.nodeArg(arg(i)),
+      fieldRef: (i) => {
+        const named = arg(i)
+        return named.kind === 'field-ref' ? named.field.id : null
+      },
+      source: (source) => this.others(sourceKey(source), null),
       today: () => {
         this.clock = true
         return this.world.today
@@ -467,9 +523,9 @@ function isOneNode(node: FormulaNode): node is OneNode {
   return isReference(node) && !namesList(node)
 }
 
-/** Whether a reference names a list: CHILDREN or ABOVE. */
+/** Whether a reference names a list: CHILDREN, ABOVE, SIBLINGS or ANCESTORS. */
 function namesList(node: OneNode): boolean {
-  return node.kind === 'word' && (node.word === 'CHILDREN' || node.word === 'ABOVE')
+  return node.kind === 'word' && LIST_WORDS.has(node.word)
 }
 
 function isThis(node: FormulaNode): boolean {

@@ -130,6 +130,12 @@ describe('formulaFieldRefs', () => {
       expect(parsedFields(text), text).toHaveLength(1)
       expect(drawn(text), text).toEqual([])
     }
+    // SIBLINGS and ANCESTORS, and a property named alone for REFS, draw as text too.
+    for (const text of [`=SUM(SIBLINGS[${TOTAL}])`, `=ANCESTORS[${TOTAL}]`, `=COUNT(REFS(THIS; [${TOTAL}]))`]) {
+      expect(parseFormula(text, DOT)?.error, text).toBeNull()
+      expect(drawn(text), text).toEqual([])
+    }
+    expect(drawn(`=SUM(REFS(${INVOICE}; [${TOTAL}])[${TOTAL}])+[@${PRICE}]`)).toEqual([[`[@${PRICE}]`, 'this']])
     // A reference inside one still draws.
     expect(drawn(`=LET(r; CHILDREN[${TOTAL}]; SUM(r)+[@${PRICE}])`)).toEqual([
       [`CHILDREN[${TOTAL}]`, 'children'],

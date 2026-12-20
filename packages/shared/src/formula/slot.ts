@@ -124,13 +124,15 @@ class Walk {
    * A field's brackets opened: whose properties they read and whether one
    * node's own (#1576). `[@` or `[` where a value is due opens THIS's; after
    * a link, a word or ANCESTOR(…), that owner's, its own after `[@` or where
-   * the owner stands for one value (the pick then writes the `@`).
+   * the owner stands for one value (the pick then writes the `@`). Where a
+   * function takes a property's name (FX6, D11: `REFS(x; [`), the brackets
+   * read no node's properties.
    */
   private openField(open: Token, before: Token | undefined): void {
     const due = this.operand && !this.broken
     let of: FieldOf | null = null
     let place = this.place
-    if (due) of = 'this'
+    if (due) of = this.slot()?.shape === 'field' ? null : 'this'
     else if (before?.t === 'link') of = linkOwner(before.link.id)
     else if (before?.t === 'ident') of = WORD_OF[before.name.toUpperCase()] ?? null
     else if (before?.t === ')' && this.closed !== null) {

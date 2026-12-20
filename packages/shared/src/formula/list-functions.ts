@@ -6,8 +6,12 @@
 // `#VALUE!` (D5), which the evaluator's call says. Where Aleph differs from
 // LibreOffice on purpose: an empty list is a list (D6), and a list has no
 // second column to sort by or to compare.
+//
+// REFS, LINKS, PLACES and DESCENDANTS (D10, D11, D13, D14) are Aleph's own:
+// each takes a node and gives a list of nodes read from the graph, the
+// formula's own node left out.
 
-import type { FormulaSignature, FormulaValue } from '../types/formula.js'
+import type { FormulaSignature, FormulaSource, FormulaValue } from '../types/formula.js'
 import type { Arg, FormulaCall, List } from './call.js'
 import { toBoolean, toNumber } from './coerce.js'
 import { itemAt, lengthOf, listOf, pick, scalar } from './spread.js'
@@ -183,7 +187,28 @@ function unique(call: FormulaCall): Arg {
   return pick(list, kept)
 }
 
+/** `REFS(node; [property])`: the nodes that link to a node or name it in a property; with a property, `[field]`, those naming it there. */
+function refs(call: FormulaCall): Arg {
+  const of = call.node(0)
+  if (typeof of !== 'string') return scalar(of)
+  if (call.count < 2 || call.missing(1)) return call.source({ kind: 'refs', of })
+  const field = call.fieldRef(1)
+  if (field !== null) return call.source({ kind: 'refs', of, field })
+  // Anything but a property's name: the error it is, or a value where a name goes.
+  const given = call.value(1).v
+  return scalar(given.kind === 'error' ? given : ERRORS.wrongType)
+}
+
+/** A function of one node that gives a list read from the graph, by its kind. */
+function fromGraph(kind: Exclude<FormulaSource['kind'], 'refs' | 'ancestors'>): (call: FormulaCall) => Arg {
+  return (call) => {
+    const of = call.node(0)
+    return typeof of === 'string' ? call.source({ kind, of }) : scalar(of)
+  }
+}
+
 const LIST: FormulaSignature['args'][number] = { name: 'list', slot: 'list', takes: 'any' }
+const NODE: FormulaSignature['args'][number] = { name: 'node', slot: 'node', takes: 'any' }
 
 export const LIST_FUNCTIONS: readonly ListFunction[] = [
   {
@@ -210,6 +235,10 @@ export const LIST_FUNCTIONS: readonly ListFunction[] = [
     gives: 'list',
     list: unique,
   },
+  { name: 'REFS', args: [NODE, { name: 'property', slot: 'field', takes: 'any', optional: true }], gives: 'list', list: refs },
+  { name: 'LINKS', args: [NODE], gives: 'list', list: fromGraph('links') },
+  { name: 'PLACES', args: [NODE], gives: 'list', list: fromGraph('places') },
+  { name: 'DESCENDANTS', args: [NODE], gives: 'list', list: fromGraph('descendants') },
 ]
 
 /**

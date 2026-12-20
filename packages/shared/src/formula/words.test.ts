@@ -168,6 +168,8 @@ describe('the words for the nodes above (#1576)', () => {
     expect(words('=ANCESTOR(5)')).toBe('Fewer than 5 levels are above this node. Use a smaller count.')
     expect(words('=ANCESTOR(1+4)')).toBe('Fewer levels are above this node than ANCESTOR counts. Use a smaller count.')
     expect(errorDetail('=ANCESTOR(5)+PARENT', parseFormula('=ANCESTOR(5)+PARENT', DOT)).levels).toBe(5)
+    // SIBLINGS reads the parent's rows: with no parent it says so (FX6, D9).
+    expect(words('=SUM(SIBLINGS)')).toBe('This node has no parent. Move it under another node.')
   })
 
   it('names the tag of the first ANCESTOR by a tag', () => {

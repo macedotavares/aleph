@@ -49,6 +49,10 @@ const TABLE: Record<string, string[]> = {
   SORTBY: ['list: list, any', 'by: list, any, repeat', 'order: value, number, optional, repeat'],
   UNIQUE: ['list: list, any', 'by column: value, test, optional', 'once: value, test, optional'],
   LET: ['name: value, any, repeat', 'value: either, any, repeat', 'calculation: either, any'],
+  REFS: ['node: node, any', 'property: field, any, optional'],
+  LINKS: ['node: node, any'],
+  PLACES: ['node: node, any'],
+  DESCENDANTS: ['node: node, any'],
 }
 
 describe('FORMULA_SIGNATURES', () => {
@@ -56,12 +60,21 @@ describe('FORMULA_SIGNATURES', () => {
     for (const f of FORMULA_SIGNATURES) for (const a of f.args) expect(['number', 'test', 'any', 'level']).toContain(a.takes)
   })
 
-  it('lists the sixteen essentials, the nineteen text functions (#1695), ANCESTOR (#1576), and the four list functions and LET (FX6)', () => {
+  it('lists the sixteen essentials, the nineteen text functions (#1695), ANCESTOR (#1576), and the four list functions, LET and the four graph functions (FX6)', () => {
     expect(FORMULA_SIGNATURES.map((f) => f.name).sort()).toEqual(Object.keys(TABLE).sort())
   })
 
   it('says which give a list, and that LET gives what its calculation does', () => {
-    expect(FORMULA_SIGNATURES.filter((f) => f.gives === 'list').map((f) => f.name)).toEqual(['FILTER', 'SORT', 'SORTBY', 'UNIQUE'])
+    expect(FORMULA_SIGNATURES.filter((f) => f.gives === 'list').map((f) => f.name)).toEqual([
+      'FILTER',
+      'SORT',
+      'SORTBY',
+      'UNIQUE',
+      'REFS',
+      'LINKS',
+      'PLACES',
+      'DESCENDANTS',
+    ])
     expect(FORMULA_SIGNATURES.find((f) => f.name === 'LET')?.gives).toBe('value')
   })
 

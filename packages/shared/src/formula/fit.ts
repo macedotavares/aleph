@@ -21,14 +21,20 @@ const GIVES: Readonly<Record<FormulaTakes, ReadonlySet<FormulaSignature['gives']
   level: new Set(['number', 'value']),
 }
 
+/** Whether a place takes a list: a list's, or one that takes either. */
+const takesList = (slot: FormulaSlotShape): boolean => slot.shape === 'list' || slot.shape === 'either'
+
+/** Whether a place takes one value: a value's, or one that takes either. */
+const takesValue = (slot: FormulaSlotShape): boolean => slot.shape === 'value' || slot.shape === 'either'
+
 /** The words, each with the places it fits. */
 const WORDS: ReadonlyArray<{ readonly name: string; readonly fits: (slot: FormulaSlotShape) => boolean }> = [
-  { name: 'ABOVE', fits: (slot) => slot.shape !== 'value' },
-  { name: 'CHILDREN', fits: (slot) => slot.shape !== 'value' },
-  // The node above stands where a link stands, so it fits every place (#1576).
-  { name: 'PARENT', fits: () => true },
-  { name: 'FALSE', fits: (slot) => slot.shape !== 'list' && slot.takes !== 'number' },
-  { name: 'TRUE', fits: (slot) => slot.shape !== 'list' && slot.takes !== 'number' },
+  { name: 'ABOVE', fits: takesList },
+  { name: 'CHILDREN', fits: takesList },
+  // The node above stands where a link stands, so it fits every place a node may stand in (#1576).
+  { name: 'PARENT', fits: (slot) => slot.shape !== 'field' },
+  { name: 'FALSE', fits: (slot) => takesValue(slot) && slot.takes !== 'number' },
+  { name: 'TRUE', fits: (slot) => takesValue(slot) && slot.takes !== 'number' },
 ]
 
 /** Whether a link to the node yields what a value place taking `takes` takes. */
@@ -42,9 +48,13 @@ function linkFits(node: FormulaFitNode, takes: FormulaTakes): boolean {
  * that is one link fits only where any value is taken, since its node is
  * offered by its own name. A tag fits every list and either place, with its
  * carriers or none. A property read on each node (`field`) fits where a
- * value is taken, by what its type yields, as `[@link]`.
+ * value is taken, by what its type yields, as `[@link]`. Where a node is
+ * taken (FX6, D10) every node fits by its link, a tag among them, and no
+ * property read; where a property's name is (D11), none.
  */
 export function fitAs(node: FormulaFitNode, slot: FormulaSlotShape): FormulaFitAs | null {
+  if (slot.shape === 'field' || (slot.shape === 'node' && node.field === true)) return null
+  if (slot.shape === 'node') return 'link'
   if (node.tag === true) return tagFit(slot)
   return node.field === true ? fieldFit(node, slot) : rowFit(node, slot)
 }
@@ -66,6 +76,9 @@ function rowFit(node: FormulaFitNode, slot: FormulaSlotShape): FormulaFitAs | nu
     case 'value':
       if (linkFits(node, slot.takes)) return 'link'
       return slot.takes === 'number' && listed && node.cell !== 'number' ? 'sum' : null
+    default:
+      // A node's place and a property's name: `fitAs` answers them.
+      return null
   }
 }
 
@@ -87,12 +100,15 @@ function tagFit(slot: FormulaSlotShape): FormulaFitAs | null {
 
 /**
  * Whether a function's result fits `slot`. ANCESTOR stands where a link
- * stands, so it fits every place (#1576), and LET where its calculation
- * would. A function that gives a list (FX6) fits where a list or either is
- * taken, and where one value of any kind is: there the formula's result is
- * the list, or what takes the value runs once per item.
+ * stands, so it fits every place a node may stand in (#1576), and LET where
+ * its calculation would. A function that gives a list (FX6) fits where a
+ * list or either is taken, and where one value of any kind is: there the
+ * formula's result is the list, or what takes the value runs once per item.
+ * Where a node is taken (D10) ANCESTOR alone fits, and where a property's
+ * name is (D11), no function.
  */
 function functionFits(f: FormulaSignature, slot: FormulaSlotShape): boolean {
+  if (slot.shape === 'node' || slot.shape === 'field') return slot.shape === 'node' && f.name === 'ANCESTOR'
   if (f.name === 'ANCESTOR' || f.name === 'LET') return true
   if (f.gives === 'list') return slot.shape !== 'value' || slot.takes === 'any'
   return slot.shape !== 'list' && GIVES[slot.takes].has(f.gives)

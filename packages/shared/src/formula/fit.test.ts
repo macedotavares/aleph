@@ -108,11 +108,15 @@ describe('wordCandidates', () => {
     expect(names('T', { shape: 'value', takes: 'number' })).toEqual(['TODAY'])
   })
 
-  it('gives the lists alone in a list place: the words, ANCESTOR, and since FX6 the list functions and LET', () => {
+  it('gives the lists alone in a list place: the words, ANCESTOR, and since FX6 the list functions, LET and the graph functions', () => {
     expect(wordCandidates('', { shape: 'list', takes: 'any' })).toEqual([
       { kind: 'function', name: 'ANCESTOR' },
+      { kind: 'function', name: 'DESCENDANTS' },
       { kind: 'function', name: 'FILTER' },
       { kind: 'function', name: 'LET' },
+      { kind: 'function', name: 'LINKS' },
+      { kind: 'function', name: 'PLACES' },
+      { kind: 'function', name: 'REFS' },
       { kind: 'function', name: 'SORT' },
       { kind: 'function', name: 'SORTBY' },
       { kind: 'function', name: 'UNIQUE' },
@@ -124,14 +128,14 @@ describe('wordCandidates', () => {
 
   it('gives the lists, TRUE and FALSE in an either place that takes a test, and no TODAY', () => {
     const all = names('', { shape: 'either', takes: 'test' })
-    expect(all).toHaveLength(26 + 5)
-    expect(all.slice(26)).toEqual(['ABOVE', 'CHILDREN', 'PARENT', 'FALSE', 'TRUE'])
+    expect(all).toHaveLength(30 + 5)
+    expect(all.slice(30)).toEqual(['ABOVE', 'CHILDREN', 'PARENT', 'FALSE', 'TRUE'])
     expect(all).not.toContain('TODAY')
   })
 
   it('gives everything but THIS in an any place', () => {
     const all = names('', { shape: 'value', takes: 'any' })
-    expect(all).toHaveLength(41 + 3)
+    expect(all).toHaveLength(45 + 3)
     expect(all).toContain('PARENT')
     expect(all).toContain('ANCESTOR')
     expect(all).toContain('TRUE')
@@ -145,7 +149,7 @@ describe('wordCandidates', () => {
   })
 
   it('gives a list function where a list or either is taken, and where one value of any kind is (FX6)', () => {
-    const lists = ['FILTER', 'SORT', 'SORTBY', 'UNIQUE']
+    const lists = ['DESCENDANTS', 'FILTER', 'LINKS', 'PLACES', 'REFS', 'SORT', 'SORTBY', 'UNIQUE']
     for (const [place, slot] of PLACES) {
       const fits = slot.shape !== 'value' || slot.takes === 'any'
       const given = names('', slot).filter((name) => lists.includes(name))
@@ -157,6 +161,29 @@ describe('wordCandidates', () => {
   it('gives LET in every place, since it stands where its calculation would (FX6)', () => {
     for (const [, slot] of PLACES) expect(names('L', slot)).toContain('LET')
     expect(names('LET', { shape: 'list', takes: 'any' })).toEqual(['LET'])
+  })
+
+  it('gives ANCESTOR and PARENT alone where a node is taken, and nothing where a property’s name is (FX6, D10, D11)', () => {
+    expect(names('', { shape: 'node', takes: 'any' })).toEqual(['ANCESTOR', 'PARENT'])
+    expect(names('', { shape: 'field', takes: 'any' })).toEqual([])
+  })
+
+  it('takes any node by its link where a node is taken, a tag among them, and none where a property’s name is (FX6, D10, D11)', () => {
+    const node = { shape: 'node', takes: 'any' } as const
+    const field = { shape: 'field', takes: 'any' } as const
+    const kinds: FormulaCellKind[] = ['number', 'date', 'boolean', 'text', 'empty', 'formula', 'link']
+    for (const cell of kinds) {
+      for (const rows of [0, 3]) {
+        expect(fitAs({ cell, rows, search: false }, node), cell).toBe('link')
+        expect(fitAs({ cell, rows, search: false }, field), cell).toBeNull()
+      }
+    }
+    expect(fitAs({ cell: 'text', rows: 0, search: true }, node)).toBe('link')
+    expect(fitAs({ cell: 'text', rows: 2, search: false, tag: true }, node)).toBe('link')
+    expect(fitAs({ cell: 'text', rows: 2, search: false, tag: true }, field)).toBeNull()
+    // A property read on each node, `[@link]`, is a value: no node, and no property's name.
+    expect(fitAs({ cell: 'number', rows: 0, search: false, field: true }, node)).toBeNull()
+    expect(fitAs({ cell: 'number', rows: 0, search: false, field: true }, field)).toBeNull()
   })
 
   it('takes numbers, formulas and tags in ANCESTOR’s argument (#1576)', () => {

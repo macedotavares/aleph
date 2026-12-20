@@ -83,6 +83,15 @@ const TABLE: Row[] = [
   ['=LET(r;CHILDREN;SUM(|', 'either, number', null, 'SUM, 0'],
   ['=LET(r;CHILDREN;r|', 'either, any', 'r', 'LET, 2'],
   ['=LET(r;CHILDREN;r)+|', 'value, number', null, null],
+  // The graph functions take a node, and REFS a property's name after it (FX6, D10, D11).
+  ['=REFS(|', 'node, any', null, 'REFS, 0'],
+  ['=REFS(TH|', 'node, any', 'TH', 'REFS, 0'],
+  ['=REFS(THIS;|', 'field, any', null, 'REFS, 1'],
+  ['=REFS(THIS;[[[id:p][Attendees]]])+|', 'value, number', null, null],
+  ['=REFS(THIS;[[[id:p][Attendees]]];|', null, null, 'REFS, 2'],
+  ['=COUNT(DESCENDANTS(|', 'node, any', null, 'DESCENDANTS, 0'],
+  ['=SUM(LINKS(PARENT)[[[id:f][F]]];|', 'either, number', null, 'SUM, 1'],
+  ['=PLACES(THIS;|', null, null, 'PLACES, 1'],
   ['=IF("a;b";|', 'value, any', null, 'IF, 1'],
   ['=IF("ab|c";', null, null, 'IF, 0'],
 ]
@@ -159,6 +168,18 @@ describe('formulaSlotAt', () => {
 
     it('reads no field after CHILDREN[@ or ABOVE[@, which name no one node (#1576)', () => {
       expect(at('=SUM(CHILDREN[@To|').field).toBeNull()
+    })
+
+    it('reads no node’s properties in the brackets of a property’s name, after REFS(x; (FX6, D11)', () => {
+      for (const marked of ['=REFS(THIS;[|', '=REFS(THIS;[Att|', '=COUNT(REFS([[id:inv][Invoices]];[|']) {
+        expect(at(marked).field, marked).toBeNull()
+        expect(at(marked).slot, marked).toBeNull()
+      }
+      // The brackets after the list it gives, and after SIBLINGS and ANCESTORS, offer no property yet.
+      expect(at('=SUM(REFS(THIS)[Ho|').field).toBeNull()
+      expect(at('=SUM(SIBLINGS[Ho|').field).toBeNull()
+      expect(at('=ANCESTORS[|').field).toBeNull()
+      expect(at('=REFS(THIS;[[[id:p][Attendees]]|').field).toBeNull()
     })
 
     it('keeps the call around the brackets', () => {

@@ -6,6 +6,10 @@
 // to a keeper built from scratch after every write: a node moved, trashed or
 // brought back (whose children a change set names in `places`, stop condition
 // 5), a node tagged or untagged, a tag's Extends changed or the tag trashed.
+// The walk's formulas read the lists that hang on the same chains too (FX6
+// step 4, docs/plans/fx6-nodes-and-lists.md D9, D10): the rows beside a
+// formula (SIBLINGS), the nodes above it (ANCESTORS), and the graph lists of
+// its PARENT or an ANCESTOR, which follow the formula to its new place.
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -14,12 +18,13 @@ import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { TAGS_BLOCK_ID } from '@aleph/org'
 import { FORMULA_KIND, formatOrgLink, present, type KeptFormula } from '@aleph/shared'
-import { HOME, SOURCE, seeded, storedFormula } from '../../../test-support/writer-workspace.js'
+import { DIRECTOR, HOME, SOURCE, seeded, storedFormula } from '../../../test-support/writer-workspace.js'
 import { counted } from '../../../test-support/counted.js'
 import { ChangeSets } from '../change-sets.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { createBlock, updateBlock } from './block-edits.js'
+import { addPropertyValue } from './block-properties.js'
 import type { Ctx } from './context.js'
 import { pinBlock } from './favorites.js'
 import { FormulaKeeper } from './formula-kept.js'
@@ -29,6 +34,7 @@ import { executeSearchQuery, searchResultIds, setBlockKind } from './search.js'
 import { SearchKeeper } from './search-kept.js'
 import { getSearchQuery } from './search-queries.js'
 import { addTag, removeTag } from './tag-edits.js'
+import { fieldRowId } from './tag-fields.js'
 import { setTagExtends } from './tag-extends.js'
 import { restoreBlock, trashBlock } from './trash.js'
 import { TrashHeldWatch } from './trash-held.js'
@@ -187,6 +193,27 @@ describe('the formulas reading the nodes above', () => {
         updateBlock(c, f, storedFormula(present(bodies[i % bodies.length])), null)
         formulas.push(f)
       }
+      // The lists that hang on the chain: the rows beside, the nodes above, and a graph list of the node a word names.
+      // Each is summed and counted, so an error in a row it reads is the formula's own value. A formula that reads
+      // past an error shows a cycle of three or more by the order its formulas are worked out (found 2026-12-20, FX6 step 4).
+      const both = (list: string) => `SUM(${list})+COUNTA(${list})*100`
+      const listBodies = [
+        `=${both('SIBLINGS')}`,
+        `=${both('ANCESTORS')}`,
+        `=SUM(SIBLINGS[${tagLink(DIRECTOR, 'director')}])+${both('ANCESTORS')}`,
+        `=${both('DESCENDANTS(PARENT)')}`,
+        `=${both('REFS(ANCESTOR(2))')}+${both('PLACES(PARENT)')}`,
+        `=${both(`DESCENDANTS(ANCESTOR(${tagLink(project, 'project')}))`)}`,
+        `=LET(p; PARENT; ${both('DESCENDANTS(p)')}+${both('LINKS(p)')})`,
+      ]
+      const lists: string[] = []
+      for (const [i, parent] of nodes.entries()) {
+        const f = createBlock(c, '', null, parent, `g${String(i)}`).block.id
+        setBlockKind(c, f, FORMULA_KIND)
+        updateBlock(c, f, storedFormula(present(listBodies[i % listBodies.length])), null)
+        formulas.push(f)
+        lists.push(f)
+      }
       keeper.open(c)
       await keeper.settled()
       step()
@@ -195,6 +222,9 @@ describe('the formulas reading the nodes above', () => {
       // The walk starts from values each read found: a number above, a tagged node's text.
       expect(first[present(formulas[0])]).toEqual({ value: { kind: 'number', value: 1 } })
       expect(first[present(formulas[6])]).toEqual({ value: { kind: 'number', value: 1 } })
+      // Beside the first: the nodes 2 and 1 and the formula reading 1 above. Above the second: its node 2, the first, 1, and Home.
+      expect(first[present(lists[0])]).toEqual({ value: { kind: 'number', value: 304 } })
+      expect(first[present(lists[1])]).toEqual({ value: { kind: 'number', value: 303 } })
       const random = seeded(seed)
       const pick = <T>(xs: readonly T[]): T => xs[Math.floor(random() * xs.length)] as T
       const placed = () => [...nodes, ...formulas].filter((n) => !live('SELECT block_id FROM trash').includes(n))
@@ -224,8 +254,18 @@ describe('the formulas reading the nodes above', () => {
         () => addTag(c, pick(nodes), pick(['project', 'phase'])),
         () => removeTag(c, pick(nodes), pick(['project', 'phase'])),
         (n) => updateBlock(c, pick(nodes), String(n % 9), null),
+        // A node's text linking to another, and a property's value typed: who links to a node, and a property across a list.
+        (n) => updateBlock(c, pick(nodes), `Note ${String(n)} on ${formatOrgLink(pick(nodes), 'a node')}`, null),
+        (n) => {
+          const holder = pick(nodes)
+          addPropertyValue(c, { id: fieldRowId(holder, DIRECTOR), blockId: holder, propertyId: DIRECTOR }, String(n % 7), null)
+        },
         // #phase extending #project, or no longer; the tag trashed and brought back.
-        () => setTagExtends(c, phase, pick([['project'], []])),
+        () => {
+          const names = pick([['project'], []])
+          // why: a tag in the Trash is no tag to extend.
+          if (names.length === 0 || !live('SELECT block_id FROM trash').includes(project)) setTagExtends(c, phase, names)
+        },
         () => {
           if (live('SELECT block_id FROM trash').includes(project)) restoreBlock(c, project)
           else trashBlock(c, project)

@@ -6,6 +6,7 @@
 import {
   FORMULA_ERRORS,
   cellKeyParts,
+  isFormulaSourceKey,
   type FormulaAncestor,
   type FormulaAncestorBy,
   evaluateFormula,
@@ -22,6 +23,7 @@ import { CELL_EMPTY, CELL_FORMULA, CELL_LINK, CELL_NUMBER, CELL_VALUE, type Cell
 import { ASK, KeptList, type ColumnCell, type FieldColumn, type RowHash } from './formula-columns.js'
 import type { FieldWorld, Reads, Slot } from './formula-fields.js'
 import { RowsView, itemsColumn, sameEverywhere } from './formula-column-view.js'
+import { readGraphUpTo } from './formula-graph-lists.js'
 import { RowsAsked } from './formula-rows-asked.js'
 import { lineageOf, listKindOf, readTagColumns } from './formula-tag-lists.js'
 import {
@@ -51,8 +53,10 @@ export interface KeeperReads {
   cell(ctx: Ctx, node: string): Cell | null
   /** A formula's result for a world reading it: pending travels by `world.pending`. */
   resultFor(ctx: Ctx, id: string, world: { pending: boolean }): FormulaValue
-  /** The list of a node's rows, kept, read now when no formula read it yet. */
+  /** The list of a node's rows, kept, read now when no formula read it yet; a list read from the graph by its source's key (FX6, D13). */
   listFor(ctx: Ctx, node: string): KeptList
+  /** The rows of a list that are a node's and no formula's: where THIS stands in a list that leaves it out (FX6, D9, D14). */
+  rowsBeing(ctx: Ctx, list: KeptList, id: string): readonly number[]
   isFormula(node: string): boolean
   fact(id: string): KeptFormula | undefined
   /** The workspace's decimal mark. */
@@ -328,6 +332,18 @@ export class Evaluating implements FormulaWorld, FieldWorld {
     })
   }
 
+  /**
+   * Where THIS stands among the rows `across` gives of `of` (FX6, D9, D14):
+   * a list keeps a sentence's row and a cell's node, and SIBLINGS and the
+   * lists read from the graph leave THIS out whatever it is. A formula's own
+   * row is never among them. No statement when the list holds no row whose
+   * id hashes as THIS's.
+   */
+  selfRows(of: string): readonly number[] {
+    const list = this.listOf(of)
+    return list === null ? [] : this.keeper.rowsBeing(this.ctx, list, this.self)
+  }
+
   /** The list THIS stands in at its first place, and how many of its rows stand above it. */
   private listAbove(): { list: KeptList | null; upTo: number } {
     const place = firstPlace(this.ctx.db, this.self)
@@ -449,8 +465,11 @@ export class Previewing extends Evaluating {
   protected override listOf(id: string): KeptList | null {
     const kept = this.keeper.keptList(id)
     if (kept !== undefined) return kept.state === 'ready' && kept.length > PREVIEW_KEPT ? this.refuse() : kept
-    const held = this.t.lists.get(id)
-    if (held !== undefined) return held
+    return this.t.lists.get(id) ?? (isFormulaSourceKey(id) ? this.graphList(id) : this.readList(id))
+  }
+
+  /** A node's rows, a search node's results or a tag's carriers, read for the preview alone; past 5,000, too long. */
+  private readList(id: string): KeptList | null {
     const node = this.node(id)
     const list = new KeptList(id)
     if (node?.kind === 'search') {
@@ -462,6 +481,17 @@ export class Previewing extends Evaluating {
     else if (node !== null && !this.readTag(list)) list.set(readListColumns(this.ctx.db, id, this.t.options.decimalMark, this.t.hash))
     else if (node === null) list.set(null)
     this.t.lists.set(id, list)
+    return list
+  }
+
+  /** A list read from the graph for the preview alone (FX6, D13), by its source's key; past 5,000 nodes, too long. */
+  private graphList(key: string): KeptList | null {
+    const read = readGraphUpTo(this.ctx.db, key, this.t.options.decimalMark, this.t.hash, PREVIEW_READ)
+    if (read === null) return this.refuse()
+    const list = new KeptList(key)
+    list.graph = true
+    list.set(read.columns)
+    this.t.lists.set(key, list)
     return list
   }
 

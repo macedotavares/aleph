@@ -7,10 +7,15 @@
 // rows, or a field across them, are read at once, as a column (FX4 step 7).
 // A node's `parent` and `tags` (tag ids) give ANCESTOR its tree (#1576); a
 // tag is a node with `carriers`, and `extends` names the tags below each.
+// A list read from the graph (FX6, D13) is answered by its source's key, as
+// a node's rows are by its id: who refers to a node and what it links are
+// given (`refs`, `refsBy`, `links`); where it is placed, what is under it and
+// what is above it are given, or read from the spec's tree.
 
-import type { FormulaAncestor, FormulaAncestorBy, FormulaColumn, FormulaOptions, FormulaValue, FormulaWorld } from '../types/formula.js'
+import type { FormulaAncestor, FormulaAncestorBy, FormulaColumn, FormulaOptions, FormulaSource, FormulaValue, FormulaWorld } from '../types/formula.js'
 import { approxAdd } from './numbers.js'
 import { evaluateText, oneValue } from './evaluate.js'
+import { sourceOf } from './sources.js'
 import { EMPTY, ERRORS, num, text } from './values.js'
 
 export interface TestNode {
@@ -26,6 +31,17 @@ export interface TestNode {
   readonly parent?: string
   /** The tags it carries, by their nodes' ids. */
   readonly tags?: readonly string[]
+  /** The nodes that link to it or name it in a property (`REFS`), and those naming it in each property, by the property's id. */
+  readonly refs?: readonly string[]
+  readonly refsBy?: Readonly<Record<string, readonly string[]>>
+  /** The nodes it links to (`LINKS`). */
+  readonly links?: readonly string[]
+  /** The nodes it is placed under (`PLACES`); its parent when not given. */
+  readonly places?: readonly string[]
+  /** Every node under it (`DESCENDANTS`); its rows and theirs, in outline order, when not given. */
+  readonly descendants?: readonly string[]
+  /** Every node above it, nearest first (`ANCESTORS`); its parents up the tree when not given. */
+  readonly ancestors?: readonly string[]
 }
 
 export interface TestWorldSpec {
@@ -102,6 +118,47 @@ function tagNames(spec: TestWorldSpec, tag: string): ReadonlySet<string> | { non
   return new Set([tag, ...(spec.extends?.[tag] ?? [])])
 }
 
+type Nodes = Readonly<Record<string, TestNode>>
+
+/** Every node under `top` in outline order, each once. */
+function under(nodes: Nodes, top: string, seen = new Set<string>([top])): string[] {
+  const out: string[] = []
+  for (const row of nodes[top]?.rows ?? []) {
+    if (seen.has(row)) continue
+    seen.add(row)
+    out.push(row, ...under(nodes, row, seen))
+  }
+  return out
+}
+
+/** Every node above `node`, nearest first. */
+function above(nodes: Nodes, node: string): string[] {
+  const out: string[] = []
+  for (let up = nodes[node]?.parent; up !== undefined && !out.includes(up); up = nodes[up]?.parent) out.push(up)
+  return out
+}
+
+/** The nodes a source lists, those gone left out (D14); null when its own node is gone. */
+function sourceRows(nodes: Nodes, source: FormulaSource): readonly string[] | null {
+  const node = nodes[source.of]
+  if (node === undefined || node.gone === true) return null
+  const listed = (): readonly string[] => {
+    switch (source.kind) {
+      case 'refs':
+        return (source.field === undefined ? node.refs : node.refsBy?.[source.field]) ?? []
+      case 'links':
+        return node.links ?? []
+      case 'places':
+        return node.places ?? (node.parent === undefined ? [] : [node.parent])
+      case 'descendants':
+        return node.descendants ?? under(nodes, source.of)
+      case 'ancestors':
+        return node.ancestors ?? above(nodes, source.of)
+    }
+  }
+  return listed().filter((id) => nodes[id]?.gone !== true)
+}
+
 export const DOT: FormulaOptions = { decimalMark: '.', separator: ',' }
 
 export function testWorld(
@@ -129,6 +186,8 @@ export function testWorld(
     isFormula: (id) => nodes[id]?.formula !== undefined,
     rows(id) {
       counts.rows++
+      const source = sourceOf(id)
+      if (source !== null) return sourceRows(nodes, source)
       const node = nodes[id]
       if (node === undefined || node.gone === true) return null
       return node.carriers ?? node.rows ?? []

@@ -25,6 +25,8 @@ function lisp(n: FormulaNode): string {
       return `(field${n.own === true && n.of.from !== n.of.to ? '@' : ''} ${lisp(n.of)} ${n.field.label})`
     case 'field-name':
       return `(field${n.own === true && n.of.from !== n.of.to ? '@' : ''} ${lisp(n.of)} ?${n.name})`
+    case 'field-ref':
+      return `(property ${n.field.label})`
     case 'ancestor':
       return `(ANCESTOR ${n.args.map(lisp).join(' ')})`.replace(' )', ')')
     case 'call':
@@ -310,6 +312,58 @@ describe('parseFormula: a property after a call or a name (FX6, D7)', () => {
     expect(tree(`=LET(r; CHILDREN; r)[${amount}]`)).toBe('error at 20')
     expect(tree(`=(CHILDREN)[${amount}]`)).toBe('error at 11')
     expect(tree(`=2[${amount}]`)).toBe('error at 2')
+  })
+})
+
+describe('parseFormula: the graph and tree words (FX6, D9 to D11)', () => {
+  const hours = formatOrgLink('h1', 'Hours')
+
+  it('reads SIBLINGS and ANCESTORS as words in any case, a property after one read across it', () => {
+    expect(tree('=siblings')).toBe('SIBLINGS')
+    expect(tree('=COUNT(Ancestors)')).toBe('(COUNT ANCESTORS)')
+    expect(tree(`=SUM(SIBLINGS[${hours}])`)).toBe('(SUM (field SIBLINGS Hours))')
+    expect(tree('=ANCESTORS[Unit price]')).toBe('(field ANCESTORS ?Unit price)')
+    // Each names a list, never one node: no `[@`, as after CHILDREN and ABOVE.
+    expect(tree(`=SIBLINGS[@${hours}]`)).toBe('error at 9')
+    expect(tree(`=ANCESTORS[@${hours}]`)).toBe('error at 10')
+    // LET binds neither.
+    expect(tree('=LET(siblings; 1; siblings)')).toBe('error at 5')
+    expect(tree('=LET(Ancestors; 1; 2)')).toBe('error at 5')
+  })
+
+  it('reads a property named alone where REFS takes one, and a name typed there as a field-name', () => {
+    expect(tree(`=REFS(THIS; [${hours}])`)).toBe('(REFS THIS (property Hours))')
+    expect(tree(`=COUNT(refs(${rent};[${hours}]))`)).toBe('(COUNT (refs [Rent] (property Hours)))')
+    expect(tree('=REFS(PARENT; [Attendees])')).toBe('(REFS PARENT (field THIS ?Attendees))')
+    expect(tree(`=REFS(ANCESTOR(2); [${hours}])[${amount}]`)).toBe('(field (REFS (ANCESTOR 2) (property Hours)) Amount)')
+    const text = `=REFS(THIS; [${hours}])`
+    const body = parseFormula(text, DOT)?.body
+    const named = body?.kind === 'call' ? body.args[1] : undefined
+    if (named?.kind !== 'field-ref') throw new Error('no property')
+    expect(named.field).toEqual({ id: 'h1', label: 'Hours' })
+    expect(text.slice(named.from, named.to)).toBe(`[${hours}]`)
+    expect(parseFormula(text, DOT)?.links).toEqual(['h1'])
+  })
+
+  it('keeps a bare [ the error it is anywhere but where a property’s name is taken', () => {
+    expect(tree(`=[${hours}]`)).toBe('error at 1')
+    expect(tree(`=SUM([${hours}])`)).toBe('error at 5')
+    expect(tree(`=REFS([${hours}])`)).toBe('error at 6')
+    expect(tree(`=LINKS(THIS; [${hours}])`)).toBe('error at 13')
+    expect(tree(`=REFS(THIS; [${hours}]; [${hours}])`)).toBe(`error at ${16 + hours.length}`)
+    expect(tree(`=NOPE(THIS; [${hours}])`)).toBe('error at 12')
+    // The brackets hold a link or a name, and close; nothing follows them but the separator or the `)`.
+    expect(tree('=REFS(THIS; [])')).toBe('error at 13')
+    expect(tree(`=REFS(THIS; [${hours})`)).toBe(`error at ${13 + hours.length}`)
+    expect(tree(`=REFS(THIS; [${hours}]+1)`)).toBe(`error at ${14 + hours.length}`)
+    expect(tree(`=REFS(THIS; [@${hours}])`)).toBe('(REFS THIS (field THIS Hours))')
+  })
+
+  it('reads the four graph functions as calls, their node any expression', () => {
+    expect(tree(`=LINKS(${rent})`)).toBe('(LINKS [Rent])')
+    expect(tree('=places(this)')).toBe('(places THIS)')
+    expect(tree('=DESCENDANTS(ANCESTOR(2))')).toBe('(DESCENDANTS (ANCESTOR 2))')
+    expect(tree('=LET(n; PARENT; COUNT(REFS(n)))')).toBe('(LET n=PARENT (COUNT (REFS $n)))')
   })
 })
 

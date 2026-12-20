@@ -168,6 +168,33 @@ describe('formulaStoredText and formulaShownText', () => {
     }
   })
 
+  it('keeps the graph functions, a property’s name and the two words through the escape and back (FX6)', () => {
+    const hours = formatOrgLink('h1', 'Hours')
+    // Typed, then as the file keeps it, its escapes aside.
+    const pairs: Array<[string, string]> = [
+      [`=count(refs(this; [${hours}]))`, `=COUNT(REFS(THIS; [${hours}]))`],
+      ['=refs(parent; [Attendees])', '=REFS(PARENT; [Attendees])'],
+      [`=sum(siblings[${hours}])/count(ancestors)`, `=SUM(SIBLINGS[${hours}])/COUNT(ANCESTORS)`],
+      [
+        `=sum(filter(descendants(this); descendants(this)[${status}]="open")[${hours}])`,
+        `=SUM(FILTER(DESCENDANTS(THIS); DESCENDANTS(THIS)[${status}]="open")[${hours}])`,
+      ],
+      [`=count(links(${status})) * count(places(ancestor(2)))`, `=COUNT(LINKS(${status})) * COUNT(PLACES(ANCESTOR(2)))`],
+    ]
+    for (const options of [DOT, COMMA]) {
+      for (const [typed, kept] of pairs) {
+        const stored = formulaStoredText(typed, options)
+        expect(withoutEscapes(stored)).toBe(kept)
+        const shown = formulaShownText(stored, options)
+        expect(formulaStoredText(shown, options)).toBe(stored)
+        const body = parseFormula(stored, FILE_FORMULA_OPTIONS)?.body
+        expect(body ?? null, stored).not.toBeNull()
+        expect(shape(body)).toEqual(shape(parseFormula(shown, options)?.body))
+        expect(readsMarkup(stored)).toBe(false)
+      }
+    }
+  })
+
   it('stores the same text whichever mark it was typed at', () => {
     expect(formulaStoredText('=ROUND(1,25;1)', COMMA)).toBe(formulaStoredText('=ROUND(1.25,1)', DOT))
   })

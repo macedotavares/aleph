@@ -6,8 +6,8 @@
 // link + `]`, the owner a list's link or the word THIS, CHILDREN or ABOVE in
 // any case. A unit test holds these spans to the parser's for every text that
 // parses. More owners (#1576's PARENT and ANCESTOR) join `FieldRefOwner`. A
-// property read after any other call or after a name LET binds (FX6, D7) is
-// no chip: it draws as text.
+// property read after any other call, after a name LET binds (FX6, D7) or
+// after SIBLINGS or ANCESTORS (D9) is no chip: it draws as text.
 
 import type { FormulaOptions, FormulaWord } from '../types/formula.js'
 import { tokenAt, type Token } from './lex.js'
@@ -41,6 +41,7 @@ function wordOwner(t: Token): FieldRefOwner | null {
   if (t.t !== 'ident') return null
   const word = t.name.toUpperCase()
   if (!FORMULA_WORDS.has(word as FormulaWord)) return null
+  if (word === 'SIBLINGS' || word === 'ANCESTORS') return null
   return word === 'THIS' ? 'this' : word === 'CHILDREN' ? 'children' : word === 'PARENT' ? 'parent' : 'above'
 }
 

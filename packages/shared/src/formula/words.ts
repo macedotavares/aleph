@@ -101,6 +101,10 @@ export const FORMULA_FUNCTION_WORDS: Readonly<Record<string, string>> = {
   SORT: 'Sorts a list, smallest first or largest first',
   SORTBY: 'Sorts a list by the values of another list',
   UNIQUE: 'Gives each item of a list once',
+  REFS: 'Lists the nodes that link to a node, or name it in a property',
+  LINKS: 'Lists the nodes a node links to',
+  PLACES: 'Lists the nodes a node is placed under',
+  DESCENDANTS: 'Lists every node under a node, at any depth',
   LET: 'Names a value, so a formula can use it more than once',
   ANCESTOR: 'Finds a node above this formula, by a count of levels or a tag',
 }
@@ -113,6 +117,8 @@ export const FORMULA_WORD_WORDS: Readonly<Record<Exclude<FormulaWord, 'THIS'> | 
   CHILDREN: 'This formula’s children',
   ABOVE: 'The siblings above this formula',
   PARENT: 'This formula’s parent',
+  SIBLINGS: 'The nodes beside this formula',
+  ANCESTORS: 'Every node above this formula, nearest first',
   TRUE: 'The value true',
   FALSE: 'The value false',
 }
@@ -170,9 +176,9 @@ function tailOf(text: string, from: number): string {
 
 const nameOf = (node: FormulaNode): string | undefined => (node.kind === 'name' ? node.name : undefined)
 
-/** A node above by a count: PARENT's 1, ANCESTOR's literal count, or null for one worked out; undefined for any other node. */
+/** A node above by a count: PARENT's 1, and SIBLINGS', which reads the parent's rows; ANCESTOR's literal count, or null for one worked out; undefined for any other node. */
 function levelsOf(node: FormulaNode): number | null | undefined {
-  if (node.kind === 'word' && node.word === 'PARENT') return 1
+  if (node.kind === 'word' && (node.word === 'PARENT' || node.word === 'SIBLINGS')) return 1
   if (node.kind !== 'ancestor' || node.args[0]?.kind === 'link') return undefined
   const arg = node.args[0]
   return arg?.kind === 'number' ? arg.value : null

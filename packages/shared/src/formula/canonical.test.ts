@@ -37,6 +37,14 @@ describe('canonicalFormula', () => {
     expect(displayFormula('=LET(r; CHILDREN; SORT(r; 1; -1.5))', COMMA)).toBe('=LET(r; CHILDREN; SORT(r; 1; -1,5))')
   })
 
+  it('writes the graph functions and the two words in capitals, a property’s name as typed (FX6)', () => {
+    const hours = formatOrgLink('h1', 'Hours')
+    expect(canonicalFormula(`=count(refs(this, [${hours}]))`, DOT)).toBe(`=COUNT(REFS(THIS; [${hours}]))`)
+    expect(canonicalFormula('=sum(siblings[Unit price]) + count(ancestors)', DOT)).toBe('=SUM(SIBLINGS[Unit price]) + COUNT(ANCESTORS)')
+    expect(canonicalFormula('=links(parent) & places(this) & descendants(ancestor(2))', DOT)).toBe('=LINKS(PARENT) & PLACES(THIS) & DESCENDANTS(ANCESTOR(2))')
+    expect(displayFormula('=REFS(THIS; [Attendees])', COMMA)).toBe('=REFS(THIS; [Attendees])')
+  })
+
   it('leaves a text that does not lex, or holds no formula, as it is', () => {
     expect(canonicalFormula('=sum(1 # 2)', DOT)).toBe('=sum(1 # 2)')
     expect(canonicalFormula('just text, sum', DOT)).toBe('just text, sum')
