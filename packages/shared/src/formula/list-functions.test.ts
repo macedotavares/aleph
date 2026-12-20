@@ -1,14 +1,13 @@
 // The list functions and LET (FX6, docs/plans/fx6-nodes-and-lists.md step 2,
 // D6 to D8, D12).
 //
-// The first tables hold, by hand, what LibreOffice 24.8 answers, read from its
-// documentation: the Mac has no LibreOffice, so the cloud's `pnpm oracle`
-// confirms or corrects each (plan §14, D32). Every formula there is written as
-// the oracle will hold it, one cell an entry: a list wrapped in an aggregate
-// or in TEXTJOIN, `@L8` a list of the corpus (`oracle/corpus.ts`), a range in
-// LibreOffice and a node whose rows are its items here. `MORE_LISTS` are the
-// lists these entries add to the corpus. Where Aleph differs on purpose the
-// row gives Aleph's answer and says why, as a corpus entry does.
+// The first tables hold what LibreOffice answers, written by hand from its
+// documentation and confirmed by the cloud's `pnpm oracle` with LibreOffice
+// 26.2 (plan §14, D32): each formula there is an entry of the oracle's corpus
+// (`oracle/corpus.ts`), one cell an entry: a list wrapped in an aggregate or
+// in TEXTJOIN, `@L8` a list of the corpus, a range in LibreOffice and a node
+// whose rows are its items here. Where Aleph differs on purpose the row gives
+// Aleph's answer and says why, as the corpus entry does.
 //
 // Two rules shape them. A link where one value is taken is its node's value
 // (D5), so a list compared item by item stands there through a call:
@@ -24,7 +23,7 @@ import { describe, expect, it } from 'vitest'
 import { formatOrgLink } from '../org-label.js'
 import type { FormulaValue } from '../types/formula.js'
 import { evaluateText, type FormulaEvaluated } from './evaluate.js'
-import { ORACLE_LISTS, type OracleCell } from './oracle/corpus.js'
+import { ORACLE_LISTS } from './oracle/corpus.js'
 import { DOT, testWorld, type TestNode, type TestWorldSpec, type WorldCounts } from './test-world.js'
 
 const L = (id: string): string => formatOrgLink(id, id)
@@ -67,22 +66,10 @@ function both(formula: string, spec: TestWorldSpec): string {
   return one
 }
 
-/** The lists these entries add to the corpus's. */
-const MORE_LISTS: Readonly<Record<string, readonly OracleCell[]>> = {
-  /** Numbers, some more than once. */
-  L10: [3, 1, 2, 3, 1, 5],
-  /** Words that differ by case alone. */
-  L11: ['pear', 'Fig', 'apple', 'fig', 'Pear', 'kiwi'],
-  /** Groups, for a sort by two lists. */
-  L12: ['b', 'a', 'b', 'a', 'c', 'a'],
-  /** Amounts beside L12, one each. */
-  L13: [2, 9, 1, 4, 7, 4],
-}
-
 /** The corpus's lists as the oracle's test makes them: a list a node of plain text holding a row an item. */
 function corpusWorld(): TestWorldSpec {
   const nodes: Record<string, TestNode> = {}
-  for (const [name, items] of Object.entries({ ...ORACLE_LISTS, ...MORE_LISTS })) {
+  for (const [name, items] of Object.entries(ORACLE_LISTS)) {
     nodes[name] = { value: name, rows: items.map((_, i) => `${name}.${i}`) }
     items.forEach((cell, i) => {
       if (typeof cell === 'number' || typeof cell === 'string') nodes[`${name}.${i}`] = { value: cell }
@@ -114,8 +101,9 @@ const EMPTY_IS_A_LIST = 'an empty list is a list in Aleph'
 const LINK_IS_A_VALUE = 'a link where one value is taken is its node’s value in Aleph, so the test is one value'
 const ONE_COLUMN = 'a list has one column in Aleph'
 const NODES_ONCE = 'a list of nodes holds each node once in Aleph, whatever its value'
+const NO_CASE = 'a name LET binds is matched without case in Aleph, as in Excel'
 
-describe('FILTER, as LibreOffice 24.8 answers', () => {
+describe('FILTER, as LibreOffice answers', () => {
   holds([
     ['=LET(r; UNIQUE(@L8); SUM(FILTER(r; r>15)))', '81'],
     ['=LET(r; UNIQUE(@L8); COUNT(FILTER(r; r>15)))', '3'],
@@ -125,6 +113,8 @@ describe('FILTER, as LibreOffice 24.8 answers', () => {
     // Nothing passing, with a fallback: the fallback.
     ['=LET(r; UNIQUE(@L8); FILTER(r; r>100; "none"))', '"none"'],
     ['=LET(r; UNIQUE(@L8); FILTER(r; r>100; 0)+1)', '1'],
+    // Nothing passing, with no fallback: COUNT passes over LibreOffice's error.
+    ['=LET(r; UNIQUE(@L8); COUNT(FILTER(r; r>100)))', '0'],
     // A test of another length than the list.
     ['=SUM(FILTER(@L8; UNIQUE(@L9)>1))', '#VALUE! lists-differ'],
   ])
@@ -135,7 +125,6 @@ describe('FILTER, where Aleph differs on purpose', () => {
     [
       // Nothing passing, with no fallback: LibreOffice gives an error (D6).
       ['=LET(r; UNIQUE(@L8); SUM(FILTER(r; r>100)))', '0', EMPTY_IS_A_LIST],
-      ['=LET(r; UNIQUE(@L8); COUNT(FILTER(r; r>100)))', '0', EMPTY_IS_A_LIST],
       // LibreOffice compares the range item by item and answers 81 (D5).
       ['=SUM(FILTER(@L8; @L8>15))', '#VALUE! lists-differ', LINK_IS_A_VALUE],
     ],
@@ -143,7 +132,7 @@ describe('FILTER, where Aleph differs on purpose', () => {
   )
 })
 
-describe('SORT, as LibreOffice 24.8 answers', () => {
+describe('SORT, as LibreOffice answers', () => {
   holds([
     ['=TEXTJOIN("|"; FALSE; SORT(@L10))', '"1|1|2|3|3|5"'],
     ['=TEXTJOIN("|"; FALSE; SORT(@L10; 1))', '"1|1|2|3|3|5"'],
@@ -171,7 +160,7 @@ describe('SORT, where Aleph differs on purpose', () => {
   )
 })
 
-describe('SORTBY, as LibreOffice 24.8 answers', () => {
+describe('SORTBY, as LibreOffice answers', () => {
   holds([
     ['=TEXTJOIN("|"; FALSE; SORTBY(@L3; @L4; -1))', '"Bread|ab|a*|banana|apricot|Apple"'],
     ['=TEXTJOIN("|"; FALSE; SORTBY(@L12; @L13))', '"b|b|a|a|c|a"'],
@@ -185,7 +174,7 @@ describe('SORTBY, as LibreOffice 24.8 answers', () => {
   ])
 })
 
-describe('UNIQUE, as LibreOffice 24.8 answers', () => {
+describe('UNIQUE, as LibreOffice answers', () => {
   holds([
     ['=LET(v; SORTBY(@L10; @L4)*1; TEXTJOIN("|"; FALSE; UNIQUE(v)))', '"3|1|2|5"'],
     ['=LET(v; SORTBY(@L10; @L4)*1; COUNT(UNIQUE(v)))', '4'],
@@ -216,17 +205,26 @@ describe('UNIQUE, where Aleph differs on purpose', () => {
   )
 })
 
-describe('LET, as LibreOffice 24.8 answers', () => {
+describe('LET, as LibreOffice answers', () => {
   holds([
     ['=LET(x; 5; x*2)', '10'],
     ['=LET(x; 2; y; x+1; x*y)', '6'],
     ['=LET(x; 2; y; x+1; z; x*y; z-x-y)', '1'],
     ['=LET(x; 1; x)+LET(x; 2; x)', '3'],
-    ['=LET(Rate; 0.5; rate*4)', '2'],
     ['=LET(r; SORT(@L8; 1; -1); big; FILTER(r; r>15); COUNT(big)+MAX(big))', '45'],
     ['=LET(r; @L10; SUM(r)+COUNT(r))', '21'],
     ['=LET(x; "a"; x&x)', '"aa"'],
   ])
+})
+
+describe('LET, where Aleph differs on purpose', () => {
+  holds(
+    [
+      // LibreOffice matches a name with its case, and answers #NAME? (D8).
+      ['=LET(Rate; 0.5; rate*4)', '2', NO_CASE],
+    ],
+    true,
+  )
 })
 
 // A page with four rows and the formula's own, three rows above it, and a page it sits in the middle of.

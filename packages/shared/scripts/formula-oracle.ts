@@ -1,7 +1,10 @@
 // Builds the formula oracle (FX1, docs/plans/fx1-the-formula-language.md §7):
 // writes the corpus as a flat ODS, has LibreOffice compute it headless, and
 // reads each formula's type and value into `src/formula/oracle/oracle.json`.
-// Runs where LibreOffice is installed (the cloud's container has it):
+// Runs where LibreOffice 26.2 or later is installed: the cloud's container
+// ships 24.2, which has no FILTER, SORT, SORTBY, UNIQUE, LET, TEXTBEFORE,
+// TEXTAFTER or TEXTSPLIT, so install Ubuntu's backport first:
+//   apt-get install -y -t noble-backports libreoffice-calc
 //   pnpm oracle            in packages/shared
 
 import { execFileSync } from 'node:child_process'
@@ -37,17 +40,41 @@ const listNames = Object.keys(ORACLE_LISTS)
 const valueNames = Object.keys(ORACLE_VALUES)
 const column = (i: number): string => String.fromCharCode(65 + i)
 
-/** An Aleph formula as LibreOffice reads it: lists as ranges, values as cells, today a fixed day. */
+/** The functions LibreOffice knows in ODF only by a name of its own: bare, they are `#NAME?`. */
+const ODF_NAMES: Readonly<Record<string, string>> = {
+  CONCAT: 'COM.MICROSOFT.CONCAT',
+  FILTER: 'COM.MICROSOFT.FILTER',
+  LET: 'COM.MICROSOFT.LET',
+  REGEX: 'ORG.LIBREOFFICE.REGEX',
+  SORT: 'COM.MICROSOFT.SORT',
+  SORTBY: 'COM.MICROSOFT.SORTBY',
+  TEXTAFTER: 'COM.MICROSOFT.TEXTAFTER',
+  TEXTBEFORE: 'COM.MICROSOFT.TEXTBEFORE',
+  TEXTJOIN: 'COM.MICROSOFT.TEXTJOIN',
+  TEXTSPLIT: 'COM.MICROSOFT.TEXTSPLIT',
+  UNIQUE: 'COM.MICROSOFT.UNIQUE',
+}
+
+/** An Aleph formula as LibreOffice reads it: lists as ranges, values as cells, today a fixed day, each function by its ODF name. */
 function translate(formula: string): string {
   const [y, m, d] = ORACLE_TODAY.split('-').map(Number)
+  // The odd pieces are the quoted texts, left as they stand.
   return formula
-    .replace(/@L(\d+)/gu, (_, n: string) => {
-      const i = listNames.indexOf(`L${n}`)
-      const length = present(ORACLE_LISTS[`L${n}`]).length
-      return `[$Data.${column(i)}1:.${column(i)}${length}]`
-    })
-    .replace(/@V(\d+)/gu, (_, n: string) => `[$Values.A${valueNames.indexOf(`V${n}`) + 1}]`)
-    .replaceAll('TODAY()', `DATE(${String(y)};${String(m)};${String(d)})`)
+    .split(/("(?:[^"]|"")*")/u)
+    .map((piece, i) =>
+      i % 2 === 1
+        ? piece
+        : piece
+            .replace(/@L(\d+)/gu, (_, n: string) => {
+              const at = listNames.indexOf(`L${n}`)
+              const length = present(ORACLE_LISTS[`L${n}`]).length
+              return `[$Data.${column(at)}1:.${column(at)}${length}]`
+            })
+            .replace(/@V(\d+)/gu, (_, n: string) => `[$Values.A${valueNames.indexOf(`V${n}`) + 1}]`)
+            .replaceAll('TODAY()', `DATE(${String(y)};${String(m)};${String(d)})`)
+            .replace(/(?<![\w.])([A-Z]+)\(/gu, (_, name: string) => `${ODF_NAMES[name] ?? name}(`),
+    )
+    .join('')
 }
 
 function build(): string {
@@ -92,6 +119,15 @@ function attr(tag: string, name: string): string | undefined {
   return m === null ? undefined : unxml(present(m[1]))
 }
 
+/** A date cell's day, and its minutes when it has a time other than midnight. */
+function dateResult(tag: string): Result {
+  const [day, time] = (attr(tag, 'office:date-value') ?? '').split('T')
+  if (time === undefined) return { kind: 'date', day: present(day) }
+  const [h, m] = time.split(':').map(Number)
+  const minutes = (h ?? 0) * 60 + (m ?? 0)
+  return minutes === 0 ? { kind: 'date', day: present(day) } : { kind: 'date', day: present(day), minutes }
+}
+
 function result(row: string): Result {
   const tag = /<table:table-cell[^>]*>/u.exec(row)?.[0] ?? ''
   const para = /<text:p>([^<]*)<\/text:p>/u.exec(row)?.[1]
@@ -100,14 +136,9 @@ function result(row: string): Result {
   if (type === 'float' || type === 'percentage' || type === 'currency') return { kind: 'number', value: Number(attr(tag, 'office:value')) }
   if (type === 'boolean') return { kind: 'boolean', value: attr(tag, 'office:boolean-value') === 'true' }
   if (type === 'string') return { kind: 'text', value: attr(tag, 'office:string-value') ?? unxml(para ?? '') }
-  if (type === 'date') {
-    const v = attr(tag, 'office:date-value') ?? ''
-    const [day, time] = v.split('T')
-    if (time === undefined) return { kind: 'date', day: present(day) }
-    const [h, m] = time.split(':').map(Number)
-    const minutes = (h ?? 0) * 60 + (m ?? 0)
-    return minutes === 0 ? { kind: 'date', day: present(day) } : { kind: 'date', day: present(day), minutes }
-  }
+  if (type === 'date') return dateResult(tag)
+  // An empty text is written with no type and no paragraph: `=LEFT("a";0)`.
+  if (type === undefined && para === undefined) return { kind: 'text', value: '' }
   return { kind: 'other', raw: tag }
 }
 

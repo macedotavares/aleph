@@ -30,6 +30,7 @@ const oracle = JSON.parse(readFileSync(new URL('./oracle.json', import.meta.url)
 
 /** LibreOffice's own error numbers, as the spreadsheets' tokens. */
 const LIBREOFFICE_ERRORS: Readonly<Record<string, string>> = {
+  'Err:502': '#VALUE!', // an argument out of its range: a count below one, a format or a pattern it can't read
   'Err:504': '#VALUE!', // an argument of the wrong kind
 }
 

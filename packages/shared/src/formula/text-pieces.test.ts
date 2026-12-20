@@ -1,8 +1,8 @@
 // TEXTSPLIT, REGEXALL, TEXTBEFORE and TEXTAFTER (#1695 step 2). The values
-// are what Excel and LibreOffice give for the same formula, except where a
-// test says Aleph differs on purpose (docs/spec.md §6.8). They are not yet in
-// the oracle's corpus: LibreOffice 24.8 has TEXTBEFORE and TEXTAFTER but no
-// TEXTSPLIT, and REGEXALL is Aleph's own.
+// are what Excel gives for the same formula (docs/spec.md §6.8). The oracle's
+// corpus (`oracle/corpus.ts`) holds TEXTBEFORE, TEXTAFTER and TEXTSPLIT with
+// two arguments, and says why at each entry where LibreOffice answers
+// otherwise; REGEXALL is Aleph's own.
 
 import { describe, expect, it } from 'vitest'
 import type { FormulaValue } from '../types/formula.js'

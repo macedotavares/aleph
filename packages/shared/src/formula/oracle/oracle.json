@@ -1,5 +1,5 @@
 {
- "libreoffice": "LibreOffice 24.2.7.2 420(Build:2)",
+ "libreoffice": "LibreOffice 26.2.7.3 620(Build:3)",
  "today": "2026-12-01",
  "results": [
   {
@@ -1491,6 +1491,1525 @@
    "result": {
     "kind": "number",
     "value": 46381
+   }
+  },
+  {
+   "formula": "=LEN(\"hello\")",
+   "result": {
+    "kind": "number",
+    "value": 5
+   }
+  },
+  {
+   "formula": "=LEN(\"\")",
+   "result": {
+    "kind": "number",
+    "value": 0
+   }
+  },
+  {
+   "formula": "=LEN(12.50)",
+   "result": {
+    "kind": "number",
+    "value": 4
+   }
+  },
+  {
+   "formula": "=LEN(@V3)",
+   "result": {
+    "kind": "number",
+    "value": 4
+   }
+  },
+  {
+   "formula": "=LEN(1/0)",
+   "result": {
+    "kind": "error",
+    "code": "#DIV/0!"
+   }
+  },
+  {
+   "formula": "=LEN(TODAY())",
+   "result": {
+    "kind": "number",
+    "value": 5
+   }
+  },
+  {
+   "formula": "=LEFT(\"hello\";2)",
+   "result": {
+    "kind": "text",
+    "value": "he"
+   }
+  },
+  {
+   "formula": "=LEFT(\"hello\")",
+   "result": {
+    "kind": "text",
+    "value": "h"
+   }
+  },
+  {
+   "formula": "=LEFT(\"hello\";9)",
+   "result": {
+    "kind": "text",
+    "value": "hello"
+   }
+  },
+  {
+   "formula": "=LEFT(\"hello\";0)",
+   "result": {
+    "kind": "text",
+    "value": ""
+   }
+  },
+  {
+   "formula": "=LEFT(\"hello\";1.9)",
+   "result": {
+    "kind": "text",
+    "value": "h"
+   }
+  },
+  {
+   "formula": "=LEFT(\"hello\";-1)",
+   "result": {
+    "kind": "error",
+    "code": "Err:502"
+   }
+  },
+  {
+   "formula": "=RIGHT(\"hello\";3)",
+   "result": {
+    "kind": "text",
+    "value": "llo"
+   }
+  },
+  {
+   "formula": "=RIGHT(\"hello\")",
+   "result": {
+    "kind": "text",
+    "value": "o"
+   }
+  },
+  {
+   "formula": "=RIGHT(\"hello\";0)",
+   "result": {
+    "kind": "text",
+    "value": ""
+   }
+  },
+  {
+   "formula": "=RIGHT(\"hello\";9)",
+   "result": {
+    "kind": "text",
+    "value": "hello"
+   }
+  },
+  {
+   "formula": "=MID(\"hello\";2;3)",
+   "result": {
+    "kind": "text",
+    "value": "ell"
+   }
+  },
+  {
+   "formula": "=MID(\"hello\";4;9)",
+   "result": {
+    "kind": "text",
+    "value": "lo"
+   }
+  },
+  {
+   "formula": "=MID(\"hello\";9;2)",
+   "result": {
+    "kind": "text",
+    "value": ""
+   }
+  },
+  {
+   "formula": "=MID(\"hello\";0;2)",
+   "result": {
+    "kind": "error",
+    "code": "Err:502"
+   }
+  },
+  {
+   "formula": "=MID(\"hello\";1;-2)",
+   "result": {
+    "kind": "error",
+    "code": "Err:502"
+   }
+  },
+  {
+   "formula": "=UPPER(\"Ada Lovelace\")",
+   "result": {
+    "kind": "text",
+    "value": "ADA LOVELACE"
+   }
+  },
+  {
+   "formula": "=UPPER(1/0)",
+   "result": {
+    "kind": "error",
+    "code": "#DIV/0!"
+   }
+  },
+  {
+   "formula": "=LOWER(\"Ada LOVELACE\")",
+   "result": {
+    "kind": "text",
+    "value": "ada lovelace"
+   }
+  },
+  {
+   "formula": "=PROPER(\"ada lovelace\")",
+   "result": {
+    "kind": "text",
+    "value": "Ada Lovelace"
+   }
+  },
+  {
+   "formula": "=PROPER(\"o'neil 2nd JOHN-PAUL\")",
+   "result": {
+    "kind": "text",
+    "value": "O'Neil 2Nd John-Paul"
+   }
+  },
+  {
+   "formula": "=TRIM(\"  a   b  \")",
+   "result": {
+    "kind": "text",
+    "value": "a b"
+   }
+  },
+  {
+   "formula": "=TRIM(\"a  b\")",
+   "result": {
+    "kind": "text",
+    "value": "a  b"
+   }
+  },
+  {
+   "formula": "=CONCAT(\"a\";\"b\";1;TRUE)",
+   "result": {
+    "kind": "text",
+    "value": "ab11"
+   }
+  },
+  {
+   "formula": "=CONCAT(@L3)",
+   "result": {
+    "kind": "text",
+    "value": "Appleapricotbananaa*abBread"
+   }
+  },
+  {
+   "formula": "=CONCAT(@L1)",
+   "result": {
+    "kind": "text",
+    "value": "800120paid451"
+   }
+  },
+  {
+   "formula": "=CONCAT(1/4;\" \";TODAY())",
+   "result": {
+    "kind": "text",
+    "value": "0.25 46357"
+   }
+  },
+  {
+   "formula": "=TEXTJOIN(\", \";TRUE;\"a\";\"\";\"b\")",
+   "result": {
+    "kind": "text",
+    "value": "a, b"
+   }
+  },
+  {
+   "formula": "=TEXTJOIN(\", \";FALSE;\"a\";\"\";\"b\")",
+   "result": {
+    "kind": "text",
+    "value": "a, , b"
+   }
+  },
+  {
+   "formula": "=TEXTJOIN(\", \";TRUE;@L1)",
+   "result": {
+    "kind": "text",
+    "value": "800, 120, paid, 45, 1"
+   }
+  },
+  {
+   "formula": "=TEXTJOIN(\"-\";FALSE;@L1)",
+   "result": {
+    "kind": "text",
+    "value": "800-120-paid-45--1"
+   }
+  },
+  {
+   "formula": "=TEXTJOIN(\", \";TRUE;@L5)",
+   "result": {
+    "kind": "error",
+    "code": "#DIV/0!"
+   }
+  },
+  {
+   "formula": "=TEXTJOIN(\", \";\"maybe\";\"a\")",
+   "result": {
+    "kind": "error",
+    "code": "#VALUE!"
+   }
+  },
+  {
+   "formula": "=FIND(\"l\";\"hello\")",
+   "result": {
+    "kind": "number",
+    "value": 3
+   }
+  },
+  {
+   "formula": "=FIND(\"L\";\"hello\")",
+   "result": {
+    "kind": "error",
+    "code": "#VALUE!"
+   }
+  },
+  {
+   "formula": "=FIND(\"l\";\"hello\";4)",
+   "result": {
+    "kind": "number",
+    "value": 4
+   }
+  },
+  {
+   "formula": "=FIND(\"\";\"hello\")",
+   "result": {
+    "kind": "error",
+    "code": "#VALUE!"
+   }
+  },
+  {
+   "formula": "=FIND(\"l\";\"hello\";7)",
+   "result": {
+    "kind": "error",
+    "code": "#VALUE!"
+   }
+  },
+  {
+   "formula": "=FIND(\"l\";\"hello\";0)",
+   "result": {
+    "kind": "error",
+    "code": "#VALUE!"
+   }
+  },
+  {
+   "formula": "=FIND(\"*\";\"a*b\")",
+   "result": {
+    "kind": "number",
+    "value": 2
+   }
+  },
+  {
+   "formula": "=SEARCH(\"L\";\"hello\")",
+   "result": {
+    "kind": "number",
+    "value": 3
+   }
+  },
+  {
+   "formula": "=SEARCH(\"h*o\";\"say hello\")",
+   "result": {
+    "kind": "number",
+    "value": 5
+   }
+  },
+  {
+   "formula": "=SEARCH(\"h?l\";\"say hello\")",
+   "result": {
+    "kind": "number",
+    "value": 5
+   }
+  },
+  {
+   "formula": "=SEARCH(\"~*\";\"a*b\")",
+   "result": {
+    "kind": "number",
+    "value": 2
+   }
+  },
+  {
+   "formula": "=SEARCH(\".\";\"a.b\")",
+   "result": {
+    "kind": "number",
+    "value": 2
+   }
+  },
+  {
+   "formula": "=SEARCH(\"z\";\"hello\")",
+   "result": {
+    "kind": "error",
+    "code": "#VALUE!"
+   }
+  },
+  {
+   "formula": "=SUBSTITUTE(\"a-b-c\";\"-\";\"+\")",
+   "result": {
+    "kind": "text",
+    "value": "a+b+c"
+   }
+  },
+  {
+   "formula": "=SUBSTITUTE(\"a-b-c\";\"-\";\"+\";2)",
+   "result": {
+    "kind": "text",
+    "value": "a-b+c"
+   }
+  },
+  {
+   "formula": "=SUBSTITUTE(\"a-b-c\";\"-\";\"+\";5)",
+   "result": {
+    "kind": "text",
+    "value": "a-b-c"
+   }
+  },
+  {
+   "formula": "=SUBSTITUTE(\"abc\";\"\";\"x\")",
+   "result": {
+    "kind": "text",
+    "value": "abc"
+   }
+  },
+  {
+   "formula": "=SUBSTITUTE(\"Abc\";\"a\";\"x\")",
+   "result": {
+    "kind": "text",
+    "value": "Abc"
+   }
+  },
+  {
+   "formula": "=SUBSTITUTE(\"aaa\";\"aa\";\"b\")",
+   "result": {
+    "kind": "text",
+    "value": "ba"
+   }
+  },
+  {
+   "formula": "=SUBSTITUTE(\"abc\";\"b\";\"x\";0)",
+   "result": {
+    "kind": "error",
+    "code": "Err:502"
+   }
+  },
+  {
+   "formula": "=REPLACE(\"hello\";2;3;\"ipp\")",
+   "result": {
+    "kind": "text",
+    "value": "hippo"
+   }
+  },
+  {
+   "formula": "=REPLACE(\"hello\";9;1;\"!\")",
+   "result": {
+    "kind": "text",
+    "value": "hello!"
+   }
+  },
+  {
+   "formula": "=REPLACE(\"hello\";1;0;\">\")",
+   "result": {
+    "kind": "text",
+    "value": ">hello"
+   }
+  },
+  {
+   "formula": "=REPLACE(\"hello\";0;1;\"x\")",
+   "result": {
+    "kind": "error",
+    "code": "Err:502"
+   }
+  },
+  {
+   "formula": "=EXACT(\"a\";\"a\")",
+   "result": {
+    "kind": "boolean",
+    "value": true
+   }
+  },
+  {
+   "formula": "=EXACT(\"a\";\"A\")",
+   "result": {
+    "kind": "boolean",
+    "value": false
+   }
+  },
+  {
+   "formula": "=EXACT(1;\"1\")",
+   "result": {
+    "kind": "boolean",
+    "value": true
+   }
+  },
+  {
+   "formula": "=REPT(\"ab\";3)",
+   "result": {
+    "kind": "text",
+    "value": "ababab"
+   }
+  },
+  {
+   "formula": "=REPT(\"ab\";0)",
+   "result": {
+    "kind": "text",
+    "value": ""
+   }
+  },
+  {
+   "formula": "=REPT(\"ab\";-1)",
+   "result": {
+    "kind": "error",
+    "code": "Err:502"
+   }
+  },
+  {
+   "formula": "=LEN(REPT(\"ab\";100000))",
+   "result": {
+    "kind": "number",
+    "value": 200000
+   }
+  },
+  {
+   "formula": "=VALUE(\"12.5\")",
+   "result": {
+    "kind": "number",
+    "value": 12.5
+   }
+  },
+  {
+   "formula": "=VALUE(\" 7 \")",
+   "result": {
+    "kind": "number",
+    "value": 7
+   }
+  },
+  {
+   "formula": "=VALUE(\"1,234.5\")",
+   "result": {
+    "kind": "number",
+    "value": 1234.5
+   }
+  },
+  {
+   "formula": "=VALUE(\"50%\")",
+   "result": {
+    "kind": "number",
+    "value": 0.5
+   }
+  },
+  {
+   "formula": "=VALUE(\"abc\")",
+   "result": {
+    "kind": "error",
+    "code": "Err:502"
+   }
+  },
+  {
+   "formula": "=VALUE(\"\")",
+   "result": {
+    "kind": "error",
+    "code": "Err:502"
+   }
+  },
+  {
+   "formula": "=VALUE(3)",
+   "result": {
+    "kind": "number",
+    "value": 3
+   }
+  },
+  {
+   "formula": "=VALUE(\"2026-12-01\")",
+   "result": {
+    "kind": "number",
+    "value": 46357
+   }
+  },
+  {
+   "formula": "=TEXT(1234.567;\"0.00\")",
+   "result": {
+    "kind": "text",
+    "value": "1234.57"
+   }
+  },
+  {
+   "formula": "=TEXT(1234.567;\"#,##0\")",
+   "result": {
+    "kind": "text",
+    "value": "1,235"
+   }
+  },
+  {
+   "formula": "=TEXT(1234.567;\"#,##0.0\")",
+   "result": {
+    "kind": "text",
+    "value": "1,234.6"
+   }
+  },
+  {
+   "formula": "=TEXT(0.5;\"0%\")",
+   "result": {
+    "kind": "text",
+    "value": "50%"
+   }
+  },
+  {
+   "formula": "=TEXT(0.256;\"0.0%\")",
+   "result": {
+    "kind": "text",
+    "value": "25.6%"
+   }
+  },
+  {
+   "formula": "=TEXT(5;\"000\")",
+   "result": {
+    "kind": "text",
+    "value": "005"
+   }
+  },
+  {
+   "formula": "=TEXT(0.5;\"#.00\")",
+   "result": {
+    "kind": "text",
+    "value": ".50"
+   }
+  },
+  {
+   "formula": "=TEXT(1.5;\"0.##\")",
+   "result": {
+    "kind": "text",
+    "value": "1.5"
+   }
+  },
+  {
+   "formula": "=TEXT(2;\"0.##\")",
+   "result": {
+    "kind": "text",
+    "value": "2"
+   }
+  },
+  {
+   "formula": "=TEXT(-3;\"0.0\")",
+   "result": {
+    "kind": "text",
+    "value": "-3.0"
+   }
+  },
+  {
+   "formula": "=TEXT(-3;\"0;(0)\")",
+   "result": {
+    "kind": "text",
+    "value": "(3)"
+   }
+  },
+  {
+   "formula": "=TEXT(0;\"0;-0;\"\"zero\"\"\")",
+   "result": {
+    "kind": "text",
+    "value": "zero"
+   }
+  },
+  {
+   "formula": "=TEXT(1234567;\"0,\")",
+   "result": {
+    "kind": "text",
+    "value": "1235"
+   }
+  },
+  {
+   "formula": "=TEXT(12;\"\"\"EUR \"\"0.00\")",
+   "result": {
+    "kind": "text",
+    "value": "EUR 12.00"
+   }
+  },
+  {
+   "formula": "=TEXT(12;\"0 \\k\\g\")",
+   "result": {
+    "kind": "text",
+    "value": "12 kg"
+   }
+  },
+  {
+   "formula": "=TEXT(\"abc\";\"0.00\")",
+   "result": {
+    "kind": "text",
+    "value": "abc"
+   }
+  },
+  {
+   "formula": "=TEXT(\"3.5\";\"0.00\")",
+   "result": {
+    "kind": "text",
+    "value": "3.50"
+   }
+  },
+  {
+   "formula": "=TEXT(TRUE;\"0\")",
+   "result": {
+    "kind": "text",
+    "value": "1"
+   }
+  },
+  {
+   "formula": "=TEXT(1;\"0.0.0.x\")",
+   "result": {
+    "kind": "text",
+    "value": "1.0.0.x"
+   }
+  },
+  {
+   "formula": "=TEXT(1;\"0 q\")",
+   "result": {
+    "kind": "error",
+    "code": "Err:502"
+   }
+  },
+  {
+   "formula": "=TEXT(@V4;\"yyyy-mm-dd\")",
+   "result": {
+    "kind": "text",
+    "value": "2026-12-25"
+   }
+  },
+  {
+   "formula": "=TEXT(@V4;\"d mmmm yyyy\")",
+   "result": {
+    "kind": "text",
+    "value": "25 December 2026"
+   }
+  },
+  {
+   "formula": "=TEXT(@V4;\"ddd d mmm yy\")",
+   "result": {
+    "kind": "text",
+    "value": "Fri 25 Dec 26"
+   }
+  },
+  {
+   "formula": "=TEXT(@V4;\"dddd\")",
+   "result": {
+    "kind": "text",
+    "value": "Friday"
+   }
+  },
+  {
+   "formula": "=TEXT(@V4;\"mm/yyyy\")",
+   "result": {
+    "kind": "text",
+    "value": "12/2026"
+   }
+  },
+  {
+   "formula": "=TEXT(@V4-0.5;\"hh:mm\")",
+   "result": {
+    "kind": "text",
+    "value": "12:00"
+   }
+  },
+  {
+   "formula": "=TEXT(@V4-0.5;\"h:mm AM/PM\")",
+   "result": {
+    "kind": "text",
+    "value": "12:00 PM"
+   }
+  },
+  {
+   "formula": "=TEXT(TODAY();\"dddd\")",
+   "result": {
+    "kind": "text",
+    "value": "Tuesday"
+   }
+  },
+  {
+   "formula": "=TEXT(@V4;\"0.00\")",
+   "result": {
+    "kind": "text",
+    "value": "46381.00"
+   }
+  },
+  {
+   "formula": "=TEXT(46000;\"yyyy\")",
+   "result": {
+    "kind": "text",
+    "value": "2025"
+   }
+  },
+  {
+   "formula": "=REGEX(\"order 123 of 456\";\"\\d+\")",
+   "result": {
+    "kind": "text",
+    "value": "123"
+   }
+  },
+  {
+   "formula": "=REGEX(\"order 123 of 456\";\"\\d+\";;2)",
+   "result": {
+    "kind": "text",
+    "value": "456"
+   }
+  },
+  {
+   "formula": "=REGEX(\"order 123 of 456\";\"\\d+\";;-1)",
+   "result": {
+    "kind": "error",
+    "code": "Err:502"
+   }
+  },
+  {
+   "formula": "=REGEX(\"order 123 of 456\";\"\\d+\";;3)",
+   "result": {
+    "kind": "error",
+    "code": "#N/A"
+   }
+  },
+  {
+   "formula": "=REGEX(\"abc\";\"\\d+\")",
+   "result": {
+    "kind": "error",
+    "code": "#N/A"
+   }
+  },
+  {
+   "formula": "=REGEX(\"abc\";\"\\d+\";\"#\")",
+   "result": {
+    "kind": "text",
+    "value": "abc"
+   }
+  },
+  {
+   "formula": "=REGEX(\"a1b22\";\"\\d+\";\"#\")",
+   "result": {
+    "kind": "text",
+    "value": "a#b22"
+   }
+  },
+  {
+   "formula": "=REGEX(\"a1b22\";\"\\d+\";\"#\";\"g\")",
+   "result": {
+    "kind": "text",
+    "value": "a#b#"
+   }
+  },
+  {
+   "formula": "=REGEX(\"a1b22\";\"\\d+\";\"#\";2)",
+   "result": {
+    "kind": "text",
+    "value": "a1b#"
+   }
+  },
+  {
+   "formula": "=REGEX(\"a1b22\";\"\\d+\";\"#\";-2)",
+   "result": {
+    "kind": "error",
+    "code": "Err:502"
+   }
+  },
+  {
+   "formula": "=REGEX(\"ADA\";\"a\";\"x\";\"g\")",
+   "result": {
+    "kind": "text",
+    "value": "ADA"
+   }
+  },
+  {
+   "formula": "=REGEX(\"ADA\";\"a\";\"x\";\"gi\")",
+   "result": {
+    "kind": "error",
+    "code": "Err:502"
+   }
+  },
+  {
+   "formula": "=REGEX(\"ada@example.org\";\".*@(.+)$\";\"$1\")",
+   "result": {
+    "kind": "text",
+    "value": "example.org"
+   }
+  },
+  {
+   "formula": "=REGEX(\"ada@example.org\";\"@(.+)$\";\"$1\")",
+   "result": {
+    "kind": "text",
+    "value": "adaexample.org"
+   }
+  },
+  {
+   "formula": "=REGEX(\"Ada Lovelace\";\"(\\w+) (\\w+)\";\"$2, $1\")",
+   "result": {
+    "kind": "text",
+    "value": "Lovelace, Ada"
+   }
+  },
+  {
+   "formula": "=REGEX(\"price\";\"price\";\"$$5 ($0)\")",
+   "result": {
+    "kind": "error",
+    "code": "Err:502"
+   }
+  },
+  {
+   "formula": "=REGEX(\"abc\";\"b\";\"\")",
+   "result": {
+    "kind": "text",
+    "value": "ac"
+   }
+  },
+  {
+   "formula": "=REGEX(\"abc\";\"(\")",
+   "result": {
+    "kind": "error",
+    "code": "Err:502"
+   }
+  },
+  {
+   "formula": "=REGEX(\"abc\";\"b\";\"x\";\"z\")",
+   "result": {
+    "kind": "error",
+    "code": "Err:502"
+   }
+  },
+  {
+   "formula": "=REGEX(\"abc\";\"b\";\"x\";0)",
+   "result": {
+    "kind": "text",
+    "value": "abc"
+   }
+  },
+  {
+   "formula": "=REGEX(\"a-b\";\"a\\-b\")",
+   "result": {
+    "kind": "text",
+    "value": "a-b"
+   }
+  },
+  {
+   "formula": "=REGEX(\"ab\";\"\";\"-\";\"g\")",
+   "result": {
+    "kind": "text",
+    "value": "-a-b-"
+   }
+  },
+  {
+   "formula": "=REGEX(\"a\";1/0)",
+   "result": {
+    "kind": "error",
+    "code": "#DIV/0!"
+   }
+  },
+  {
+   "formula": "=TEXTBEFORE(\"a-b-c\";\"-\")",
+   "result": {
+    "kind": "text",
+    "value": "a"
+   }
+  },
+  {
+   "formula": "=TEXTAFTER(\"a-b-c\";\"-\")",
+   "result": {
+    "kind": "text",
+    "value": "b-c"
+   }
+  },
+  {
+   "formula": "=TEXTBEFORE(\"a-b-c\";\"-\";2)",
+   "result": {
+    "kind": "text",
+    "value": "a-b"
+   }
+  },
+  {
+   "formula": "=TEXTAFTER(\"a-b-c\";\"-\";2)",
+   "result": {
+    "kind": "text",
+    "value": "c"
+   }
+  },
+  {
+   "formula": "=TEXTBEFORE(\"a-b-c\";\"-\";-1)",
+   "result": {
+    "kind": "text",
+    "value": "a-b"
+   }
+  },
+  {
+   "formula": "=TEXTAFTER(\"a-b-c\";\"-\";-1)",
+   "result": {
+    "kind": "text",
+    "value": "c"
+   }
+  },
+  {
+   "formula": "=TEXTAFTER(\"a-b-c\";\"-\";-2)",
+   "result": {
+    "kind": "text",
+    "value": "b-c"
+   }
+  },
+  {
+   "formula": "=TEXTBEFORE(\"a-b-c\";\"-\";3)",
+   "result": {
+    "kind": "error",
+    "code": "#N/A"
+   }
+  },
+  {
+   "formula": "=TEXTAFTER(\"a-b-c\";\"-\";-3)",
+   "result": {
+    "kind": "error",
+    "code": "#N/A"
+   }
+  },
+  {
+   "formula": "=TEXTAFTER(\"abc\";\"x\")",
+   "result": {
+    "kind": "error",
+    "code": "#N/A"
+   }
+  },
+  {
+   "formula": "=TEXTBEFORE(\"a-b\";\"-\";0)",
+   "result": {
+    "kind": "error",
+    "code": "#N/A"
+   }
+  },
+  {
+   "formula": "=TEXTBEFORE(\"aXb\";\"x\")",
+   "result": {
+    "kind": "error",
+    "code": "#N/A"
+   }
+  },
+  {
+   "formula": "=TEXTBEFORE(\"aXb\";\"x\";1;1)",
+   "result": {
+    "kind": "text",
+    "value": "a"
+   }
+  },
+  {
+   "formula": "=TEXTAFTER(\"aXb\";\"x\";1;1)",
+   "result": {
+    "kind": "text",
+    "value": "b"
+   }
+  },
+  {
+   "formula": "=TEXTBEFORE(\"abc\";\"\")",
+   "result": {
+    "kind": "error",
+    "code": "#N/A"
+   }
+  },
+  {
+   "formula": "=TEXTAFTER(\"abc\";\"\")",
+   "result": {
+    "kind": "error",
+    "code": "#N/A"
+   }
+  },
+  {
+   "formula": "=TEXTBEFORE(\"abc\";\"\";-1)",
+   "result": {
+    "kind": "error",
+    "code": "#N/A"
+   }
+  },
+  {
+   "formula": "=TEXTAFTER(\"abc\";\"\";-1)",
+   "result": {
+    "kind": "error",
+    "code": "#N/A"
+   }
+  },
+  {
+   "formula": "=TEXTBEFORE(\"a.b\";\".\")",
+   "result": {
+    "kind": "text",
+    "value": "a"
+   }
+  },
+  {
+   "formula": "=TEXTBEFORE(\"a-b\";\"-\";1;2)",
+   "result": {
+    "kind": "text",
+    "value": "a"
+   }
+  },
+  {
+   "formula": "=TEXTJOIN(\"|\";FALSE;TEXTSPLIT(\"a,b,c\";\",\"))",
+   "result": {
+    "kind": "text",
+    "value": "a|b|c"
+   }
+  },
+  {
+   "formula": "=TEXTJOIN(\"|\";FALSE;TEXTSPLIT(\"a, b, c\";\", \"))",
+   "result": {
+    "kind": "text",
+    "value": "a|b|c"
+   }
+  },
+  {
+   "formula": "=TEXTJOIN(\"|\";FALSE;TEXTSPLIT(\"a,,b\";\",\"))",
+   "result": {
+    "kind": "text",
+    "value": "a||b"
+   }
+  },
+  {
+   "formula": "=TEXTJOIN(\"|\";FALSE;TEXTSPLIT(\",a,\";\",\"))",
+   "result": {
+    "kind": "text",
+    "value": "|a"
+   }
+  },
+  {
+   "formula": "=COUNTA(TEXTSPLIT(\"\";\",\"))",
+   "result": {
+    "kind": "number",
+    "value": 1
+   }
+  },
+  {
+   "formula": "=TEXTJOIN(\"|\";FALSE;TEXTSPLIT(\"no separator\";\",\"))",
+   "result": {
+    "kind": "text",
+    "value": "no separator"
+   }
+  },
+  {
+   "formula": "=TEXTJOIN(\"|\";FALSE;TEXTSPLIT(\"a.b.c\";\".\"))",
+   "result": {
+    "kind": "text",
+    "value": "a|b|c"
+   }
+  },
+  {
+   "formula": "=TEXTJOIN(\"|\";FALSE;TEXTSPLIT(\"aXbxc\";\"x\"))",
+   "result": {
+    "kind": "text",
+    "value": "aXb|c"
+   }
+  },
+  {
+   "formula": "=COUNTA(TEXTSPLIT(\"a,b\";\"\"))",
+   "result": {
+    "kind": "number",
+    "value": 1
+   }
+  },
+  {
+   "formula": "=COUNTA(TEXTSPLIT(1/0;\",\"))",
+   "result": {
+    "kind": "number",
+    "value": 1
+   }
+  },
+  {
+   "formula": "=TEXTJOIN(\"|\";FALSE;TEXTSPLIT(12.5;\".\"))",
+   "result": {
+    "kind": "text",
+    "value": "12|5"
+   }
+  },
+  {
+   "formula": "=TEXTJOIN(\"-\";TRUE;TEXTSPLIT(\"a b c\";\" \"))",
+   "result": {
+    "kind": "text",
+    "value": "a-b-c"
+   }
+  },
+  {
+   "formula": "=COUNTA(TEXTSPLIT(\"a b c d\";\" \"))",
+   "result": {
+    "kind": "number",
+    "value": 4
+   }
+  },
+  {
+   "formula": "=TEXTJOIN(\"|\";FALSE;UPPER(TEXTSPLIT(\"a b\";\" \")))",
+   "result": {
+    "kind": "text",
+    "value": "A|B"
+   }
+  },
+  {
+   "formula": "=TEXTJOIN(\"|\";FALSE;TEXTBEFORE(TEXTSPLIT(\"Ada Byron,Grace Hopper\";\",\");\" \"))",
+   "result": {
+    "kind": "text",
+    "value": "Ada"
+   }
+  },
+  {
+   "formula": "=TEXTJOIN(\"|\";FALSE;TEXTAFTER(TEXTSPLIT(\"a-1 b-2\";\" \");\"-\"))",
+   "result": {
+    "kind": "text",
+    "value": "1"
+   }
+  },
+  {
+   "formula": "=LET(r; UNIQUE(@L8); SUM(FILTER(r; r>15)))",
+   "result": {
+    "kind": "number",
+    "value": 81
+   }
+  },
+  {
+   "formula": "=LET(r; UNIQUE(@L8); COUNT(FILTER(r; r>15)))",
+   "result": {
+    "kind": "number",
+    "value": 3
+   }
+  },
+  {
+   "formula": "=TEXTJOIN(\"|\"; FALSE; FILTER(@L3; UNIQUE(@L4)>=40))",
+   "result": {
+    "kind": "text",
+    "value": "a*|ab|Bread"
+   }
+  },
+  {
+   "formula": "=LET(r; UNIQUE(@L8); TEXTJOIN(\"|\"; FALSE; FILTER(r; (r>5)*(r<20))))",
+   "result": {
+    "kind": "text",
+    "value": "8|15|16"
+   }
+  },
+  {
+   "formula": "=LET(r; UNIQUE(@L8); SUM(FILTER(r; r>40; 0)))",
+   "result": {
+    "kind": "number",
+    "value": 42
+   }
+  },
+  {
+   "formula": "=LET(r; UNIQUE(@L8); FILTER(r; r>100; \"none\"))",
+   "result": {
+    "kind": "text",
+    "value": "none"
+   }
+  },
+  {
+   "formula": "=LET(r; UNIQUE(@L8); FILTER(r; r>100; 0)+1)",
+   "result": {
+    "kind": "number",
+    "value": 1
+   }
+  },
+  {
+   "formula": "=SUM(FILTER(@L8; UNIQUE(@L9)>1))",
+   "result": {
+    "kind": "error",
+    "code": "Err:504"
+   }
+  },
+  {
+   "formula": "=LET(r; UNIQUE(@L8); SUM(FILTER(r; r>100)))",
+   "result": {
+    "kind": "error",
+    "code": "Err:533"
+   }
+  },
+  {
+   "formula": "=LET(r; UNIQUE(@L8); COUNT(FILTER(r; r>100)))",
+   "result": {
+    "kind": "number",
+    "value": 0
+   }
+  },
+  {
+   "formula": "=SUM(FILTER(@L8; @L8>15))",
+   "result": {
+    "kind": "number",
+    "value": 81
+   }
+  },
+  {
+   "formula": "=TEXTJOIN(\"|\"; FALSE; SORT(@L10))",
+   "result": {
+    "kind": "text",
+    "value": "1|1|2|3|3|5"
+   }
+  },
+  {
+   "formula": "=TEXTJOIN(\"|\"; FALSE; SORT(@L10; 1))",
+   "result": {
+    "kind": "text",
+    "value": "1|1|2|3|3|5"
+   }
+  },
+  {
+   "formula": "=TEXTJOIN(\"|\"; FALSE; SORT(@L10; 1; -1))",
+   "result": {
+    "kind": "text",
+    "value": "5|3|3|2|1|1"
+   }
+  },
+  {
+   "formula": "=TEXTJOIN(\"|\"; FALSE; SORT(@L10; ; -1))",
+   "result": {
+    "kind": "text",
+    "value": "5|3|3|2|1|1"
+   }
+  },
+  {
+   "formula": "=TEXTJOIN(\"|\"; FALSE; SORT(@L8; 1; -1))",
+   "result": {
+    "kind": "text",
+    "value": "42|23|16|15|8|4"
+   }
+  },
+  {
+   "formula": "=TEXTJOIN(\"|\"; FALSE; SORT(@L3))",
+   "result": {
+    "kind": "text",
+    "value": "a*|ab|Apple|apricot|banana|Bread"
+   }
+  },
+  {
+   "formula": "=SUM(SORT(@L10; 1; -1))",
+   "result": {
+    "kind": "number",
+    "value": 15
+   }
+  },
+  {
+   "formula": "=SUM(SORT(@L10; 2))",
+   "result": {
+    "kind": "error",
+    "code": "Err:504"
+   }
+  },
+  {
+   "formula": "=SUM(SORT(@L10; 1; 0))",
+   "result": {
+    "kind": "error",
+    "code": "Err:504"
+   }
+  },
+  {
+   "formula": "=SUM(SORT(@L10; 1; 2))",
+   "result": {
+    "kind": "error",
+    "code": "Err:504"
+   }
+  },
+  {
+   "formula": "=SUM(SORT(@L10; 1; 1; FALSE))",
+   "result": {
+    "kind": "number",
+    "value": 15
+   }
+  },
+  {
+   "formula": "=TEXTJOIN(\"|\"; FALSE; SORTBY(@L3; @L4; -1))",
+   "result": {
+    "kind": "text",
+    "value": "Bread|ab|a*|banana|apricot|Apple"
+   }
+  },
+  {
+   "formula": "=TEXTJOIN(\"|\"; FALSE; SORTBY(@L12; @L13))",
+   "result": {
+    "kind": "text",
+    "value": "b|b|a|a|c|a"
+   }
+  },
+  {
+   "formula": "=TEXTJOIN(\"|\"; FALSE; SORTBY(@L13; @L12; 1; @L13; -1))",
+   "result": {
+    "kind": "text",
+    "value": "9|4|4|2|1|7"
+   }
+  },
+  {
+   "formula": "=TEXTJOIN(\"|\"; FALSE; SORTBY(@L13; @L12; -1; @L13))",
+   "result": {
+    "kind": "text",
+    "value": "7|1|2|4|4|9"
+   }
+  },
+  {
+   "formula": "=SUM(SORTBY(@L8; @L10; -1))",
+   "result": {
+    "kind": "number",
+    "value": 108
+   }
+  },
+  {
+   "formula": "=SUM(SORTBY(@L8; @L9))",
+   "result": {
+    "kind": "error",
+    "code": "Err:504"
+   }
+  },
+  {
+   "formula": "=SUM(SORTBY(@L8; @L4; 0))",
+   "result": {
+    "kind": "error",
+    "code": "Err:504"
+   }
+  },
+  {
+   "formula": "=LET(v; SORTBY(@L10; @L4)*1; TEXTJOIN(\"|\"; FALSE; UNIQUE(v)))",
+   "result": {
+    "kind": "text",
+    "value": "3|1|2|5"
+   }
+  },
+  {
+   "formula": "=LET(v; SORTBY(@L10; @L4)*1; COUNT(UNIQUE(v)))",
+   "result": {
+    "kind": "number",
+    "value": 4
+   }
+  },
+  {
+   "formula": "=LET(v; SORTBY(@L10; @L4)*1; SUM(UNIQUE(v)))",
+   "result": {
+    "kind": "number",
+    "value": 11
+   }
+  },
+  {
+   "formula": "=LET(v; SORTBY(@L10; @L4)*1; TEXTJOIN(\"|\"; FALSE; UNIQUE(v; FALSE)))",
+   "result": {
+    "kind": "text",
+    "value": "3|1|2|5"
+   }
+  },
+  {
+   "formula": "=LET(v; SORTBY(@L10; @L4)*1; TEXTJOIN(\"|\"; FALSE; UNIQUE(v; FALSE; TRUE)))",
+   "result": {
+    "kind": "text",
+    "value": "2|5"
+   }
+  },
+  {
+   "formula": "=LET(v; SORTBY(@L10; @L4)*1; TEXTJOIN(\"|\"; FALSE; UNIQUE(v; ; TRUE)))",
+   "result": {
+    "kind": "text",
+    "value": "2|5"
+   }
+  },
+  {
+   "formula": "=LET(v; SORTBY(@L12; @L4)&\"\"; TEXTJOIN(\"|\"; FALSE; UNIQUE(v; FALSE; TRUE)))",
+   "result": {
+    "kind": "text",
+    "value": "c"
+   }
+  },
+  {
+   "formula": "=LET(v; SORTBY(@L11; @L4)&\"\"; TEXTJOIN(\"|\"; FALSE; UNIQUE(v)))",
+   "result": {
+    "kind": "text",
+    "value": "pear|Fig|apple|kiwi"
+   }
+  },
+  {
+   "formula": "=LET(v; SORTBY(@L11; @L4)&\"\"; TEXTJOIN(\"|\"; FALSE; UNIQUE(v; FALSE; TRUE)))",
+   "result": {
+    "kind": "text",
+    "value": "apple|kiwi"
+   }
+  },
+  {
+   "formula": "=LET(v; SORTBY(@L10; @L4)*1; TEXTJOIN(\"|\"; FALSE; SORT(UNIQUE(v))))",
+   "result": {
+    "kind": "text",
+    "value": "1|2|3|5"
+   }
+  },
+  {
+   "formula": "=TEXTJOIN(\"|\"; FALSE; UNIQUE(SORT(@L10; 1; -1)*1))",
+   "result": {
+    "kind": "text",
+    "value": "5|3|2|1"
+   }
+  },
+  {
+   "formula": "=TEXTJOIN(\"|\"; FALSE; UNIQUE(@L10))",
+   "result": {
+    "kind": "text",
+    "value": "3|1|2|5"
+   }
+  },
+  {
+   "formula": "=COUNT(UNIQUE(@L10))",
+   "result": {
+    "kind": "number",
+    "value": 4
+   }
+  },
+  {
+   "formula": "=LET(v; SORTBY(@L10; @L4)*1; SUM(UNIQUE(v; TRUE)))",
+   "result": {
+    "kind": "number",
+    "value": 15
+   }
+  },
+  {
+   "formula": "=LET(x; 5; x*2)",
+   "result": {
+    "kind": "number",
+    "value": 10
+   }
+  },
+  {
+   "formula": "=LET(x; 2; y; x+1; x*y)",
+   "result": {
+    "kind": "number",
+    "value": 6
+   }
+  },
+  {
+   "formula": "=LET(x; 2; y; x+1; z; x*y; z-x-y)",
+   "result": {
+    "kind": "number",
+    "value": 1
+   }
+  },
+  {
+   "formula": "=LET(x; 1; x)+LET(x; 2; x)",
+   "result": {
+    "kind": "number",
+    "value": 3
+   }
+  },
+  {
+   "formula": "=LET(Rate; 0.5; rate*4)",
+   "result": {
+    "kind": "error",
+    "code": "#NAME?"
+   }
+  },
+  {
+   "formula": "=LET(r; SORT(@L8; 1; -1); big; FILTER(r; r>15); COUNT(big)+MAX(big))",
+   "result": {
+    "kind": "number",
+    "value": 45
+   }
+  },
+  {
+   "formula": "=LET(r; @L10; SUM(r)+COUNT(r))",
+   "result": {
+    "kind": "number",
+    "value": 21
+   }
+  },
+  {
+   "formula": "=LET(x; \"a\"; x&x)",
+   "result": {
+    "kind": "text",
+    "value": "aa"
    }
   }
  ]

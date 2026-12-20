@@ -1,6 +1,7 @@
 // The text functions (#1695). Each expected value is what LibreOffice gives
-// for the same formula, except where a test says Aleph differs on purpose
-// (docs/spec.md §6.8). The oracle corpus holds the recorded answers.
+// for the same formula, except where Aleph differs on purpose (docs/spec.md
+// §6.8): the oracle's corpus (`oracle/corpus.ts`) holds LibreOffice's recorded
+// answers, and says why at each entry where Aleph's differs.
 
 import { describe, expect, it } from 'vitest'
 import { formatOrgLink } from '../org-label.js'
