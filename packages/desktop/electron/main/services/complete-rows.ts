@@ -28,6 +28,13 @@ import { VALUE_BLOCKS_MENTIONING_SQL, fieldCount, fieldCountSql } from './node-p
 // occur inside a tag name.
 const TAG_SEPARATOR = '\u001f'
 
+/**
+ * The tags the block `id` carries, as one string for `splitTags`, in name order, as `getBlockTags` reads them. A
+ * bare GROUP_CONCAT leaves the order to the plan, and with the `implied` filter the plan walks the table in the
+ * order the tags were added: a row showed its tags in that order until its next read put them by name (#1719).
+ */
+export const tagsCsvSql = (id: string): string => `(SELECT GROUP_CONCAT(tag, char(31) ORDER BY tag) FROM block_tags WHERE block_id = ${id} AND implied = 0)`
+
 export function splitTags(csv: string | null): string[] {
   return csv === null ? [] : csv.split(TAG_SEPARATOR)
 }
@@ -290,7 +297,7 @@ export function completeRows<T extends BlockWithPlacement>(ctx: Ctx, rows: T[]):
     `SELECT b.id, b.content, b.type, b.created_at, b.updated_at, b.kind,
             b.template_tag, b.note, b.task_state, b.code_header, b.closed_at,
             b.clip_place, b.clip_document, b.aliases,
-            (SELECT GROUP_CONCAT(tag, char(31)) FROM block_tags WHERE block_id = b.id AND implied = 0),
+            ${tagsCsvSql('b.id')},
             (SELECT COUNT(*) FROM placements WHERE block_id = b.id),
             ${fieldCountSql('b.id')}
        FROM blocks b

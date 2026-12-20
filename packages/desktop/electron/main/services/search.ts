@@ -11,7 +11,7 @@ import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID } from '@aleph/org'
 import { AppError, nowMs, toBlock, toPlacement, type Ctx } from './context.js'
 import { inLine } from './write-line.js'
 import { VALUE_IS_FILLED_SQL } from './filled-values.js'
-import { completeRows } from './complete-rows.js'
+import { completeRows, tagsCsvSql } from './complete-rows.js'
 import { buildAncestorPaths, pathParentId } from './ancestor-paths.js'
 import { inOrderQuery, matchQuery } from './search-match.js'
 import { notCode } from './code-blocks.js'
@@ -1423,7 +1423,7 @@ function searchRows(ctx: Ctx, ids: readonly string[]): BlockWithPlacement[] {
             p.id, p.block_id, p.parent_id, p.position, p.created_at,
             (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
             ${fieldCountSql('b.id')} AS prop_value_refs,
-            (SELECT GROUP_CONCAT(tag, char(31)) FROM block_tags WHERE block_id = b.id AND implied = 0) AS tags_csv,
+            ${tagsCsvSql('b.id')} AS tags_csv,
             b.task_state, b.note, b.code_header, b.template_tag
        FROM json_each(?) c CROSS JOIN blocks b ON b.id = c.value
        JOIN placements p ON p.id = (

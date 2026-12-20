@@ -7,7 +7,7 @@ import { indexToKey } from '@aleph/org'
 import { nowMs, AppError, toPlacement, type Ctx } from './context.js'
 import { pluckGet, rawGet, countOr, rawAll } from './sql-rows.js'
 import { mentionRow, type JoinedRow } from './references.js'
-import { splitTags, completeRows } from './complete-rows.js'
+import { splitTags, completeRows, tagsCsvSql } from './complete-rows.js'
 import { fetchAncestorEntries, walkAncestors } from './breadcrumbs.js'
 import { isCalendarBlock } from './calendar-blocks.js'
 import { fieldCountSql } from './node-places.js'
@@ -87,7 +87,7 @@ export function getPinnedBlocks(ctx: Ctx): BlockWithPlacement[] {
                 (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
                 ${fieldCountSql('b.id')} AS prop_value_refs,
                 b.kind,
-                (SELECT GROUP_CONCAT(tag, char(31)) FROM block_tags WHERE block_id = b.id AND implied = 0) AS tags_csv
+                ${tagsCsvSql('b.id')} AS tags_csv
          FROM placements p
          JOIN blocks b ON b.id = p.block_id
          WHERE p.parent_id = ?

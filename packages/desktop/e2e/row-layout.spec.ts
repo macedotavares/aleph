@@ -14,6 +14,7 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from 'playwright'
 import { inkIn, textInk } from './ink.js'
+import { lineEndKey } from './line-keys.js'
 import { gotoSection, launchWith } from './workspace.js'
 import { present } from '@aleph/shared'
 import { drawer } from '../test-support/org-headings.js'
@@ -136,7 +137,7 @@ test.describe('a row’s tags follow its text', () => {
       const lines = await textLines(row)
       await page.mouse.click(present(lines[0]).right - 2, present(lines[0]).top + 8)
       await expect.poll(async () => (await caretAtEnd(page))?.text).toBe('Weekly sales 2026')
-      await page.keyboard.press('End')
+      await page.keyboard.press(lineEndKey)
       expect(await chip.boundingBox()).toEqual(resting)
 
       // Each frame while typing: the chip just after the last word, on its line.

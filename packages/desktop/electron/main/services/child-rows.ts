@@ -7,7 +7,7 @@ import { DAYS_BLOCK_ID } from '@aleph/org'
 import { toBlock, toPlacement, type Ctx } from './context.js'
 import { statement } from '../db/statements.js'
 import { rawAll } from './sql-rows.js'
-import { finishRows, splitTags } from './complete-rows.js'
+import { finishRows, splitTags, tagsCsvSql } from './complete-rows.js'
 import { libraryOrphans } from './library-filing.js'
 import { readNames } from './names.js'
 import { attachViews, placeInView, getBlockView } from './views.js'
@@ -263,7 +263,7 @@ export function childRowsIn(ctx: Ctx, parentId: string | null, w: ChildRowsWindo
                 (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
                 ${fieldCountSql('b.id')} AS prop_value_refs,
                 b.kind,
-                (SELECT GROUP_CONCAT(tag, char(31)) FROM block_tags WHERE block_id = b.id AND implied = 0) AS tags_csv,
+                ${tagsCsvSql('b.id')} AS tags_csv,
                 p.is_reference,
                 b.template_tag,
                 b.note,
