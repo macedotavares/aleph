@@ -4,6 +4,7 @@
 
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
+import { lineEndKey } from './line-keys.js'
 import { propertyTexts } from '../test-support/org-text.js'
 import { madeAt } from '../test-support/org-headings.js'
 
@@ -44,7 +45,7 @@ test("Shift+Enter on a value makes its child, which the file keeps under the val
     await expect(page.locator('.property-field-values .block-editor-input', { hasText: /^money$/ })).toBeVisible()
 
     await value.locator('.block-editor-input').first().click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.press('Shift+Enter')
     // The new child takes the caret once it is made.
     await expect(page.locator('.block-editor-input:focus')).toHaveText('')
@@ -116,7 +117,7 @@ test("Shift+Tab on a value in the Properties table rings and stays; ← at its s
     await expect(value).toBeVisible()
     const editor = value.locator('.block-editor-input').first()
     await editor.click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.press('Shift+Tab')
     await expect(value).toHaveAttribute('data-bell', '')
     await expect(editor).toBeFocused()
@@ -143,7 +144,7 @@ test('Shift+Enter on a value with no children yet opens the row on its new child
     const value = page.locator(`.property-field-values .outline-item-row[data-row-block-id="${PLAIN}"]`).first()
     await expect(value).toBeVisible()
     await value.locator('.block-editor-input').first().click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.press('Shift+Enter')
     // The row opens on the child, which takes the caret.
     const child = page.locator('.property-field-values .outline-item-children .block-editor-input').first()

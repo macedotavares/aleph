@@ -10,6 +10,7 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { textInk, elementInk } from './ink.js'
 import { gotoSection, launchWith, type Workspace, workspaceText, quitApp } from './workspace.js'
+import { lineEndKey } from './line-keys.js'
 import { awayFromMidnight } from '../test-support/away-from-midnight.js'
 import { present } from '@aleph/shared'
 import { drawer } from '../test-support/org-headings.js'
@@ -270,7 +271,7 @@ test('a row you made, undone, leaves nothing in the Trash, and Redo makes it aga
     await gotoSection(page, 'Notebook')
     const next = page.locator('.block-editor-input', { hasText: /^The next one$/ })
     await next.click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     // Each key once the row it makes holds the caret.
     const focused = page.locator('.block-editor-input:focus')
     await page.keyboard.press('Enter')

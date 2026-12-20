@@ -8,6 +8,7 @@
 
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG, workspaceText } from './workspace.js'
+import { lineEndKey } from './line-keys.js'
 import { centreBelow, elementInk } from './ink.js'
 import type { Page } from 'playwright'
 import { madeAt } from '../test-support/org-headings.js'
@@ -185,7 +186,7 @@ ${drawer(DISCO, ':COLOR: blue\n')}`)
     await expect(side.locator('.hoist-title').last()).toHaveText('Notes')
     const editor = side.locator(`.block-editor-input[data-block-id="${SEEING}"]`)
     await editor.click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await expect(editor).toBeFocused()
     await expect(editor.locator('.inline-link')).toHaveCount(1)
     await expect(editor).toContainText('album')
@@ -211,7 +212,7 @@ ${drawer(DISCO, ':COLOR: blue\n')}`)
 
     // Typing in it writes the new link on.
     await editor.click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.type('!')
     await page.keyboard.press('Escape')
     await expect.poll(org).toContain(`see [[id:${DISCO}][disco]] here!`)

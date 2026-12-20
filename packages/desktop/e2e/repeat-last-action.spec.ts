@@ -9,6 +9,7 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
+import { lineEndKey } from './line-keys.js'
 import { rowWithText } from './rows.js'
 import { withoutPropertyDrawers } from '../test-support/org-text.js'
 import { awayFromMidnight } from '../test-support/away-from-midnight.js'
@@ -80,7 +81,7 @@ test('a tag repeats on the row with the caret and on a selection, one undo each,
 
     // Typing in a row does not make Aleph forget it.
     await rowWithText(page, 'Ulysses').locator('.block-editor-input').first().click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.type(' 1922')
     await page.keyboard.press(REPEAT)
     await expect.poll(() => org(ws.dir)).toMatch(/Ulysses 1922\s+:reading:/)

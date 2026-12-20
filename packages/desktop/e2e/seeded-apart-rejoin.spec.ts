@@ -14,6 +14,7 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchPeer, launchWith } from './workspace.js'
+import { lineEndKey } from './line-keys.js'
 import { drawer } from '../test-support/org-headings.js'
 
 const HOME = '00000000-0000-0000-0000-000000000008'
@@ -116,7 +117,7 @@ test('a computer that started its own document joins the workspace’s once its 
     // A key typed into a row while the line shows lands.
     const row = rowOn(b, HOME_ROW).first()
     await row.click()
-    await b.keyboard.press('End')
+    await b.keyboard.press(lineEndKey)
     await b.keyboard.type(' typed', { delay: 20 })
     await expect(rowOn(b, `${HOME_ROW} typed`)).toHaveCount(1)
     await expect(rowOn(b, FIRST)).toHaveCount(1, { timeout: 15_000 })

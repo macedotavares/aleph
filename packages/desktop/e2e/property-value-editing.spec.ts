@@ -14,6 +14,7 @@
 import { expect, test } from '@playwright/test'
 import { settingsRowLabels } from './field-settings.js'
 import { gotoSection, launchWith, openFieldFromTray, VALUE_EDITING, workspaceText } from './workspace.js'
+import { lineEndKey } from './line-keys.js'
 import type { Page } from 'playwright'
 import { propertyTexts } from '../test-support/org-text.js'
 import { fieldOf, openDraftPane } from './value-cells.js'
@@ -340,7 +341,7 @@ test.describe('a saved value picked', () => {
       await expect.poll(() => propertyTexts(workspaceText(ws.dir), 'status').join('\n')).toMatch(/^(Joaquim|\[\[id:[^\]]+\]\[Joaquim\]\])$/mu)
       const cell = valuesOf(page, 'status').first().locator('.block-editor-input')
       await cell.click()
-      await page.keyboard.press('End')
+      await page.keyboard.press(lineEndKey)
       for (const key of Array.from('Joaquim', () => 'Backspace')) await page.keyboard.press(key)
       await page.keyboard.type('arquivo')
       await expect(cell).toHaveText('arquivo')

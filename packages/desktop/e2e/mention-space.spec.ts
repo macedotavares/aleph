@@ -5,6 +5,7 @@
 
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
+import { lineEndKey } from './line-keys.js'
 import { drawer } from '../test-support/org-headings.js'
 
 const GASPAR = 'ms000000-0000-4000-a000-000000000001'
@@ -29,7 +30,7 @@ test('the space typed after a new name stays after its link, and the node is nam
     const row = page.locator(`.outline-item-row[data-row-block-id="${ROW}"]`).first()
     const editor = row.locator('.block-editor-input').first()
     await editor.click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.type(' @Lúcia Calheiros ', { delay: 30 })
     await expect(page.locator('.mention-autocomplete-item--selected')).toContainText('Create')
     await page.keyboard.press('Enter')
@@ -52,7 +53,7 @@ test('the space typed after a picked name stays after its link too', async () =>
     const row = page.locator(`.outline-item-row[data-row-block-id="${OTHER}"]`).first()
     const editor = row.locator('.block-editor-input').first()
     await editor.click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.type(' @Gas', { delay: 30 })
     await expect(page.locator('.mention-autocomplete-item--selected')).toContainText('Gaspar')
     await page.keyboard.type(' ', { delay: 30 })

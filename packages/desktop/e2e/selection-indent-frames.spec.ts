@@ -8,6 +8,7 @@
 
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith } from './workspace.js'
+import { lineEndKey } from './line-keys.js'
 import type { Page } from 'playwright'
 import { present } from '@aleph/shared'
 import { drawer } from '../test-support/org-headings.js'
@@ -61,7 +62,7 @@ const editor = (page: Page, text: string) => page.locator('.block-editor-input',
 
 async function selectFrom(page: Page, text: string, more: number) {
   await editor(page, text).click()
-  await page.keyboard.press('End')
+  await page.keyboard.press(lineEndKey)
   for (let i = 0; i <= more; i++) await page.keyboard.press('Shift+ArrowDown')
   await expect(page.locator('.outline-item-row.is-selected')).toHaveCount(more + 1)
   await page.waitForTimeout(300)

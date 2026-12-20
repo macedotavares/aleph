@@ -4,6 +4,7 @@
 
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, invokedCalls, launchWith, tapInvokes } from './workspace.js'
+import { lineEndKey } from './line-keys.js'
 import { drawer } from '../test-support/org-headings.js'
 
 const TASKS = 'ls000000-0000-4000-a000-000000000001'
@@ -114,14 +115,14 @@ test('text typed outside a search adds a row at once; typed inside, it stays unt
 
     // Outside the search: the row starts matching.
     await homeEditor(page, 'Pay the electrician').click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.type(' and the plumber')
     await expect.poll(() => results(page, 'Plumbing')).toEqual(['Call the plumber', 'Pay the electrician and the plumber'])
 
     // Inside the search: the row stops matching, and stays under the caret.
     const call = searchItem(page, 'Plumbing').locator('.block-editor-input', { hasText: /^Call the plumber$/ })
     await call.click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     for (const key of Array.from('plumber', () => 'Backspace')) await page.keyboard.press(key)
     await page.keyboard.type('roofer')
     await page.waitForTimeout(1000)
@@ -149,7 +150,7 @@ test('a collapsed search node catches up once typing stops, and is current when 
     await expect(halo).toHaveCount(0)
 
     await homeEditor(page, 'Pay the electrician').click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.type(' and the roofer')
     await expect(halo).toHaveCount(1)
 

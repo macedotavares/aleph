@@ -9,6 +9,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { dayHeading, monthHeading, present } from '@aleph/shared'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
+import { lineEndKey } from './line-keys.js'
 import { awayFromMidnight } from '../test-support/away-from-midnight.js'
 import { drawer } from '../test-support/org-headings.js'
 
@@ -84,7 +85,7 @@ test('a Shift+click on a pill opens it to the side, and an edit there shows on t
     await expect(side(page).locator('.hoist-title').last()).toHaveText('Project')
 
     await text(side(page), 'A step').click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.type(' today')
     await page.waitForTimeout(500)
     // Opened in the page, the row has the pane's edit.
@@ -236,7 +237,7 @@ test('Cmd+Z after a drop from the pane takes back the drop, then the typing befo
     await main(page).locator('.outline-item-row[data-row-key]', { has: page.locator('.block-editor-input', { hasText: /^Target$/ }) }).first().locator('.outline-item-bullet').first().dblclick()
     await expect(main(page).locator('.hoist-title')).toHaveText('Target')
     await text(main(page), 'Existing').click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.type(' typed')
     const row = present(await text(main(page), 'Existing typed').boundingBox())
     await pickUpInPane(page, 'Item A', row.x + 10, row.y + row.height - 2)

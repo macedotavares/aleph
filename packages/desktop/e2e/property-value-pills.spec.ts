@@ -8,6 +8,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { CLONE_ROW, gotoSection, launchWith, VALUE_PILLS, type Workspace, workspaceText } from './workspace.js'
+import { lineEndKey } from './line-keys.js'
 import { propertyTexts } from '../test-support/org-text.js'
 import { fieldOf, openDraftPane } from './value-cells.js'
 
@@ -273,7 +274,7 @@ test.describe('other keys beside a pill value', () => {
       await expect(valuesOf(reopened, 'status')).toHaveCount(3)
 
       await row.locator('.block-editor-input').click()
-      await reopened.keyboard.press('End')
+      await reopened.keyboard.press(lineEndKey)
       await reopened.keyboard.type('y')
       await expect(row.locator('.block-editor-input')).toHaveText('Anchor target zzzy')
     })

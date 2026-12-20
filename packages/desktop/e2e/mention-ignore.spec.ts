@@ -5,6 +5,7 @@
 
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
+import { lineEndKey } from './line-keys.js'
 import { drawer } from '../test-support/org-headings.js'
 
 const ROW = 'mi000000-0000-4000-a000-000000000001'
@@ -23,7 +24,7 @@ test('Escape and the Ignore row keep a typed @ as text, and the menu stays shut 
     const editor = page.locator(`.outline-item-row[data-row-block-id="${ROW}"] .block-editor-input`).first()
     const menu = page.locator('.mention-autocomplete-create')
     await editor.click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.type(' @home', { delay: 30 })
     await expect(menu).toBeVisible()
     await page.keyboard.press('Escape')
@@ -50,7 +51,7 @@ test('Escape and the Ignore row keep a typed @ as text, and the menu stays shut 
     await gotoSection(page, 'Calendar')
     await gotoSection(page, 'Notebook')
     await editor.click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.type(' more', { delay: 30 })
     await expect(menu).toHaveCount(0)
   } finally {

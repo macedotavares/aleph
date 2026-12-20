@@ -10,6 +10,7 @@
 import { createServer, type Server } from 'node:http'
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
+import { lineEndKey } from './line-keys.js'
 import { elementInk, textInk } from './ink.js'
 import { drawer } from '../test-support/org-headings.js'
 
@@ -75,7 +76,7 @@ test('a row made with Places on links to where it was made, shown on its page', 
     // The window's reading reaches the main process before the row is made.
     await page.waitForTimeout(800)
     await page.locator('.block-editor-input', { hasText: 'A first row' }).click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.press('Enter')
     await page.keyboard.type('Written in Alvalade')
     await page.keyboard.press('Escape')

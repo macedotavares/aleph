@@ -23,6 +23,7 @@
 
 import { expect, test } from '@playwright/test'
 import { gotoSection, IDS, launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
+import { lineEndKey } from './line-keys.js'
 import { awayFromMidnight } from '../test-support/away-from-midnight.js'
 import { present } from '@aleph/shared'
 import { madeAt } from '../test-support/org-headings.js'
@@ -264,7 +265,7 @@ test('on the Tags page Cmd+Opt+← closes one level a press, back to the tags, w
       if (caret) {
         // The caret in a Template row, as a tag's own page can have it.
         await page.locator('.outline-item-row', { has: page.locator('.block-editor-input', { hasText: /^Template$/ }) }).first().locator('.block-editor-input').click()
-        await page.keyboard.press('End')
+        await page.keyboard.press(lineEndKey)
       }
       // Each press closes one level, fewer rows each time, down to the tags.
       const seen = [count]

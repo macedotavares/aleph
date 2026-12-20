@@ -10,6 +10,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { centreBelow, inkIn, textInk } from './ink.js'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
+import { lineEndKey } from './line-keys.js'
 import { present } from '@aleph/shared'
 import { drawer } from '../test-support/org-headings.js'
 
@@ -280,7 +281,7 @@ test('an address pasted alone is a web link to itself, and one typed is a pill o
     // Typed: plain text while its word is typed, a pill at the space after it,
     // its text the file's.
     await row(page, /^read/).click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.type(' at https://z.example.org')
     await expect(page.locator('.auto-link')).toHaveCount(0)
     await page.keyboard.type(' then')

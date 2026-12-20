@@ -10,6 +10,7 @@ import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { settingsRowLabels } from './field-settings.js'
 import { gotoSection, launchWith, openFieldFromTray, type Workspace, workspaceText } from './workspace.js'
+import { lineEndKey } from './line-keys.js'
 import { addClauseButton } from './search-panel.js'
 import { valueLinks } from '../test-support/org-text.js'
 import { present } from '@aleph/shared'
@@ -425,7 +426,7 @@ test('a node made in a cell is renamed in place and kept', async () => {
   try {
     const id = await newMercury(ws)
     await valueText(page).first().click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.type(' II')
     await rowWithText(page, 'Launch').locator('.block-editor-input').first().click()
     await expect(valueText(page)).toHaveText('Mercury II')

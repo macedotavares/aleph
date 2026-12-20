@@ -4,6 +4,7 @@
 
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
+import { lineEndKey } from './line-keys.js'
 import type { Page } from 'playwright'
 import { drawer } from '../test-support/org-headings.js'
 
@@ -39,7 +40,7 @@ function panes(page: Page) {
 
 async function typeAtEnd(page: Page, editor: ReturnType<Page['locator']>, text: string) {
   await editor.click()
-  await page.keyboard.press('End')
+  await page.keyboard.press(lineEndKey)
   await page.keyboard.type(text)
   await page.keyboard.press('Escape')
 }
@@ -116,7 +117,7 @@ ${drawer(GOALS)}`)
 
 async function typeAtEndKeepOpen(page: Page, editor: ReturnType<Page['locator']>, text: string) {
   await editor.click()
-  await page.keyboard.press('End')
+  await page.keyboard.press(lineEndKey)
   await page.keyboard.type(text)
 }
 
@@ -164,7 +165,7 @@ ${drawer(DRAFT)}`)
     await gotoSection(page, 'Notebook')
     const editor = main.locator(`.block-editor-input[data-block-id="${DRAFT}"]`).first()
     await editor.click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     for (let i = 0; i < 5; i++) await page.keyboard.press('Backspace')
     await page.keyboard.type('@Nin')
     await expect(page.locator('.mention-autocomplete-item--selected')).toContainText('Nina')

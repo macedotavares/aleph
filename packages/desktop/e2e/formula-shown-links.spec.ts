@@ -11,6 +11,7 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from 'playwright'
 import { gotoSection, launchWith, workspaceText, type Workspace } from './workspace.js'
+import { lineEndKey } from './line-keys.js'
 import { elementInk, textInk, type Ink } from './ink.js'
 import { graphScene, waitForGraph } from './graph.js'
 import { drawer } from '../test-support/org-headings.js'
@@ -65,7 +66,7 @@ async function withTree(fn: (page: Page, ws: Workspace) => Promise<void>, tree =
 async function typeFive(page: Page): Promise<void> {
   await row(page, NUMBER).locator('.block-title-cell').click()
   await expect(editorOf(page, NUMBER)).toBeFocused()
-  await page.keyboard.press('End')
+  await page.keyboard.press(lineEndKey)
   await page.keyboard.press('Backspace')
   await page.keyboard.type('5')
   await editorOf(page, BLANK).click()
@@ -116,7 +117,7 @@ test('a rename of the sentence relabels its links with its text and formula, nev
   await withTree(async (page, ws) => {
     await expect.poll(() => shownOf(pillIn(row(page, LINKER), SENTENCE))).toBe('we have 1 240 left of 5000')
     await editorOf(page, SENTENCE).click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.type(' today')
     await editorOf(page, BLANK).click()
     await expect.poll(() => shownOf(pillIn(row(page, LINKER), SENTENCE)), { timeout: 10_000 }).toBe('we have 1 240 left of 5000 today')
@@ -128,7 +129,7 @@ test('a rename of the sentence relabels its links with its text and formula, nev
 test('the link picker lists the sentence with its value, and the link it makes keeps the formula in its label', async () => {
   await withTree(async (page, ws) => {
     await editorOf(page, BLANK).click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.type(' @we have')
     const title = page.locator('.mention-autocomplete .suggestion-row-title', { hasText: 'left of 5000' }).first()
     await expect.poll(async () => plain(await title.textContent())).toBe('we have 1 240 left of 5000')

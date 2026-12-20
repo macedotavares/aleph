@@ -7,6 +7,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith } from './workspace.js'
+import { lineEndKey } from './line-keys.js'
 import { present } from '@aleph/shared'
 import { madeAt } from '../test-support/org-headings.js'
 import { editorWithText } from './rows.js'
@@ -181,7 +182,7 @@ test('a second window sees what the first writes', async () => {
 
     // An edit in the first window reaches the second.
     await editorWithText(page, 'Notes').click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.type(' for Friday')
     await expect(editorWithText(second, 'Notes for Friday')).toBeVisible({ timeout: 10_000 })
 

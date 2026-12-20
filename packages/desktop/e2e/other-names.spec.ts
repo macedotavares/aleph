@@ -9,6 +9,7 @@
 
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
+import { lineEndKey } from './line-keys.js'
 import type { Page } from 'playwright'
 import { drawer, STAMP } from '../test-support/org-headings.js'
 import { editorOf, rowOf } from './rows.js'
@@ -43,7 +44,7 @@ test('a rename typed in a row relabels once, and keeps a label typed by hand', a
     // The mentions are on Home, out of sight while she is renamed.
     await gotoSection(page, 'Library')
     await editorOf(page, CLARA).click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     for (const key of Array.from('clara', () => 'Backspace')) await page.keyboard.press(key)
     // Saves land while the name reads "Clara", the hand-made label's words.
     await page.keyboard.type('Clara', { delay: 40 })
@@ -69,7 +70,7 @@ test('undo of a rename typed to one of her other names puts back every label, an
   try {
     await gotoSection(page, 'Library')
     await editorOf(page, CLARA).click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     for (const key of Array.from('clara', () => 'Backspace')) await page.keyboard.press(key)
     await page.keyboard.type('Clara', { delay: 40 })
     await settle(page)
@@ -160,7 +161,7 @@ test('the @ menu lists her once where her own name matches, and finds her by ano
   try {
     await gotoSection(page, 'Notebook')
     await editorOf(page, TODAY).click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     await page.keyboard.type(' com @cla', { delay: 40 })
     const aside = page.locator('.mention-autocomplete-item').filter({ has: page.locator('.suggestion-row-aside') })
     // "clara" and Clar both start with "cla": her own row alone (the answer of 2026-10-22).

@@ -6,6 +6,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith } from './workspace.js'
+import { lineEndKey } from './line-keys.js'
 import { present } from '@aleph/shared'
 import { madeAt } from '../test-support/org-headings.js'
 
@@ -301,7 +302,7 @@ test('a word the spell checker marks takes the band as the words around it do', 
     // A first check can come before the macOS checker is ready, so each try moves the caret and reads again.
     await expect.poll(async () => {
       await page.keyboard.press('ArrowLeft')
-      await page.keyboard.press('End')
+      await page.keyboard.press(lineEndKey)
       return spellingDots(page, editor)
     }, { timeout: 10000 }).toBeGreaterThan(200)
     await tagAndHoldColumn(page, 'Zorblet')

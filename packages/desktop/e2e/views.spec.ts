@@ -6,6 +6,7 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from 'playwright'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
+import { lineEndKey } from './line-keys.js'
 import { present } from '@aleph/shared'
 import { madeAt } from '../test-support/org-headings.js'
 import { editorWithText, rowOf } from './rows.js'
@@ -659,7 +660,7 @@ test('a row made where a done task hides takes a position of its own', async () 
     await expect(editorWithText(page, 'Post office')).toBeVisible()
     const enterAfterPostOffice = async (typed: string) => {
       await editorWithText(page, 'Post office').click()
-      await page.keyboard.press('End')
+      await page.keyboard.press(lineEndKey)
       await page.keyboard.press('Enter')
       await page.waitForTimeout(400)
       await page.keyboard.type(typed)
@@ -707,7 +708,7 @@ test('a row tabbed into a closed row whose view hides its done tasks takes a pos
     const { page } = ws
     await gotoSection(page, 'Notebook')
     await editorWithText(page, 'Buy bread').click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEndKey)
     // The read ahead of the row above, which the caret's arrival starts.
     await page.waitForTimeout(400)
     await page.keyboard.press('Tab')
