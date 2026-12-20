@@ -104,6 +104,9 @@ test('the first two tags take neutral and purple, on the chip, the bullet and in
 
     const bullet = row(page, ALPHA_ROW).locator('.outline-item-bullet').first()
     await bullet.hover()
+    // The bullet fades to its active step over `quick` (outliner.css): a read
+    // taken mid-fade is an interpolated oklab colour, so read it settled.
+    await expect.poll(() => bullet.evaluate(el => el.getAnimations().length)).toBe(0)
     expect(await bullet.evaluate(el => getComputedStyle(el).color)).toBe(await resolve(page, active('var(--tag-neutral)')))
     await page.mouse.move(0, 0)
 
