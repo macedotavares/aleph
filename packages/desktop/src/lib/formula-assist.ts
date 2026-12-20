@@ -24,7 +24,9 @@
 // writes the `@` with the link (backlog #1556). A `]` typed
 // before the list has answered for the name is held until it does, then
 // picks or goes in as typed; the next key, an input or the list closing
-// puts it in as typed first.
+// puts it in as typed first. Where a function takes a property's name
+// (`REFS(x; [`, FX6 D11) the brackets list every property (`every`), and a
+// pick writes the link with no `@`.
 //
 // In a property's own formula the main process offers the properties the
 // formula reads on each node among the nodes, first (`as: 'field'`), and a
@@ -39,6 +41,7 @@
 
 import {
   FORMULA_FUNCTION_WORDS,
+  FORMULA_LIST_WORDS,
   FORMULA_SIGNATURES,
   FORMULA_WORD_WORDS,
   WordMatch,
@@ -60,6 +63,7 @@ import {
   type FormulaPreview,
   type FormulaSignaturePart,
   type FormulaSlotShape,
+  type FormulaWord,
 } from '@aleph/shared'
 import { getCursorOffset, setCursorAt, splitAtCursor } from './editor-dom.js'
 import { formulaCandidates, formulaFields, formulaPreview } from './formula-ipc.js'
@@ -88,6 +92,8 @@ export interface FormulaAssistPicker {
   readonly at: boolean
   /** Opened inside a field's brackets: properties alone (FX4). */
   readonly field: boolean
+  /** Those brackets name a property and read no node's, so they list every property (FX6, D11): the empty list says so. */
+  readonly every: boolean
   /** What is typed after the `@` or inside the brackets, trimmed: the empty states name it. */
   readonly query: string
   /** Where the word or the `@` starts in the editor's visible text: the popup's anchor. */
@@ -488,6 +494,7 @@ export class FormulaAssist {
     const now: FormulaAssistPicker = {
       at: open.at,
       field,
+      every: open.field === 'all',
       query: open.query.trim(),
       anchor: this.toShown(open.from, open.caret),
       rows: sameRows(was?.rows ?? [], rows) ? (was?.rows ?? rows) : rows,
@@ -506,6 +513,7 @@ function samePicker(was: FormulaAssistPicker, now: FormulaAssistPicker): boolean
   return (
     was.at === now.at &&
     was.field === now.field &&
+    was.every === now.every &&
     was.query === now.query &&
     was.anchor === now.anchor &&
     was.highlight === now.highlight &&
@@ -703,11 +711,16 @@ function pickContent(row: FormulaAssistRow, after: string, lead: '' | '@'): { te
   return { text: nodeContent(row.candidate.id, row.candidate.label, row.candidate.as) }
 }
 
-/** The formula whose value is a row's sum, when the row is a list (2.3); null for a row taken as a value. */
+/**
+ * The formula whose value is a row's sum, when the row is a list (2.3): a
+ * word that stands for one (SIBLINGS and ANCESTORS among them, FX6), a node
+ * summed or taken as its rows. Null for a row taken as a value, and for one
+ * taken as a node (D10), which is read for no value.
+ */
 function previewBody(row: FormulaAssistRow, slot: FormulaSlotShape): string | null {
-  if (row.kind === 'word') return row.name === 'CHILDREN' || row.name === 'ABOVE' ? `SUM(${row.name})` : null
+  if (row.kind === 'word') return FORMULA_LIST_WORDS.has(row.name as FormulaWord) ? `SUM(${row.name})` : null
   if (row.kind === 'function' || row.kind === 'field') return null
   const c = row.candidate
   if (c.as === 'field') return null
-  return c.as === 'sum' || (c.value === undefined && slot.shape !== 'value') ? `SUM(${linkOf(c)})` : null
+  return c.as === 'sum' || (c.value === undefined && slot.shape !== 'value' && slot.shape !== 'node') ? `SUM(${linkOf(c)})` : null
 }

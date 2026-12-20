@@ -26,7 +26,8 @@ type Frame =
    * `]`. Whose properties they read, null after anything but a link or a
    * positional word; whether a link is in them; the name typed (FX4 2.15).
    * A `[` typed where a value is due opens THIS's, as `[@` does (backlog
-   * #1556): the pick writes the `@`.
+   * #1556): the pick writes the `@`. Where a property's name is due it opens
+   * every property (FX6, D11).
    */
   | { readonly kind: 'field'; readonly of: FieldOf | null; readonly own: boolean; linked: boolean; word: string }
 
@@ -125,24 +126,29 @@ class Walk {
    * node's own (#1576). `[@` or `[` where a value is due opens THIS's; after
    * a link, a word or ANCESTOR(…), that owner's, its own after `[@` or where
    * the owner stands for one value (the pick then writes the `@`). Where a
-   * function takes a property's name (FX6, D11: `REFS(x; [`), the brackets
-   * read no node's properties.
+   * function takes a property's name (FX6, D11: `REFS(x; [`), a `[` opens
+   * every property, `all`, which no node owns, so no pick writes an `@`
+   * there; a `[@` is THIS's value, which is no name, so it opens none.
    */
   private openField(open: Token, before: Token | undefined): void {
-    const due = this.operand && !this.broken
-    let of: FieldOf | null = null
-    let place = this.place
-    if (due) of = this.slot()?.shape === 'field' ? null : 'this'
-    else if (before?.t === 'link') of = linkOwner(before.link.id)
-    else if (before?.t === 'ident') of = WORD_OF[before.name.toUpperCase()] ?? null
-    else if (before?.t === ')' && this.closed !== null) {
-      of = { ancestor: this.closed.by }
-      place = this.closed.place
-    }
-    const many = of === 'children' || of === 'above'
-    if (open.t === '[@' && many) of = null
-    const own = of === 'this' || (!many && (open.t === '[@' || place?.shape === 'value'))
+    const { owner, place } = this.fieldOwner(open, before)
+    const many = owner === 'children' || owner === 'above'
+    const of = open.t === '[@' && many ? null : owner
+    const own = of === 'this' || (of !== 'all' && !many && (open.t === '[@' || place?.shape === 'value'))
     this.frames.push({ kind: 'field', of, own, linked: false, word: '' })
+  }
+
+  /** Whose properties the brackets opening here read, by what comes before them, and the place that owner stood in. */
+  private fieldOwner(open: Token, before: Token | undefined): { readonly owner: FieldOf | null; readonly place: FormulaSlotShape | null } {
+    const place = this.place
+    if (this.operand && !this.broken) {
+      if (this.slot()?.shape !== 'field') return { owner: 'this', place }
+      return { owner: open.t === '[' ? 'all' : null, place }
+    }
+    if (before?.t === 'link') return { owner: linkOwner(before.link.id), place }
+    if (before?.t === 'ident') return { owner: WORD_OF[before.name.toUpperCase()] ?? null, place }
+    if (before?.t === ')' && this.closed !== null) return { owner: { ancestor: this.closed.by }, place: this.closed.place }
+    return { owner: null, place }
   }
 
   private open(token: Token, before: Token | undefined): void {
@@ -207,7 +213,7 @@ class Walk {
     return arg === undefined ? null : { shape: arg.slot, takes: arg.takes }
   }
 
-  /** The field's brackets the walk ends in, when they hold no link yet and read a node's properties. */
+  /** The field's brackets the walk ends in, when they hold no link yet and read a node's properties, or name one of them all. */
   field(): FormulaCaret['field'] {
     const top = this.top()
     if (this.broken || top?.kind !== 'field' || top.linked || top.of === null) return null

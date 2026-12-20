@@ -170,11 +170,21 @@ describe('formulaSlotAt', () => {
       expect(at('=SUM(CHILDREN[@To|').field).toBeNull()
     })
 
-    it('reads no node’s properties in the brackets of a property’s name, after REFS(x; (FX6, D11)', () => {
+    it('opens every property in the brackets of a property’s name, after REFS(x; : no node’s own, so no @ (FX6, D11)', () => {
+      const all = (word: string) => ({ of: 'all', word, own: false })
+      expect(at('=REFS(THIS;[|').field).toEqual(all(''))
+      expect(at('=REFS(THIS;[Att|').field).toEqual(all('Att'))
+      expect(at('=REFS(THIS; [ Att|').field).toEqual(all('Att'))
+      expect(at('=COUNT(REFS([[id:inv][Invoices]];[|').field).toEqual(all(''))
+      // In a place that takes one value too: the name is no value read on a node.
+      expect(at('=1+COUNT(REFS(PARENT;[Att|').field).toEqual(all('Att'))
       for (const marked of ['=REFS(THIS;[|', '=REFS(THIS;[Att|', '=COUNT(REFS([[id:inv][Invoices]];[|']) {
-        expect(at(marked).field, marked).toBeNull()
         expect(at(marked).slot, marked).toBeNull()
+        expect(at(marked).word, marked).toBeNull()
+        expect(at(marked).call?.name, marked).toBe('REFS')
       }
+      // `[@` there is THIS's value, which names no property: nothing is offered for it.
+      expect(at('=REFS(THIS;[@Att|').field).toBeNull()
       // The brackets after the list it gives, and after SIBLINGS and ANCESTORS, offer no property yet.
       expect(at('=SUM(REFS(THIS)[Ho|').field).toBeNull()
       expect(at('=SUM(SIBLINGS[Ho|').field).toBeNull()

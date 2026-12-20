@@ -14,6 +14,8 @@
 //   properties where one value is taken (`own`), its rows' where a list is;
 //   none there, the words of the error the formula would show; in a
 //   property's own formula, every property, since each node's parent differs.
+// - a property's name, where a function takes one (FX6, D11: `REFS(x; [`):
+//   every live property, by name, up to 50, since the brackets read no node's.
 // THIS and a single node give each property's value there, as the formula
 // would read it (`fieldsNow`), kept nowhere. Each read is a few statements
 // whatever the workspace's size; a tag's bindings come from the lineage's
@@ -42,8 +44,9 @@ import type { Ctx } from './context.js'
 /** Whose properties a field's brackets read: THIS, a link's node, its rows, or the rows above. */
 export type FormulaFieldOf = NonNullable<FormulaCaret['field']>['of']
 
-/** How many properties the list holds at most, and the rows read for the properties a list's rows have. */
+/** How many properties the list holds at most, of every property where the brackets name one (FX6, D11), and the rows read for the properties a list's rows have. */
 const CANDIDATES = 20
+const CANDIDATES_OF_ALL = 50
 const ROWS = 200
 
 /** A property definition as the list names it. */
@@ -128,7 +131,8 @@ const ROWS_DEFS =
 const DEFS_NAMED =
   'SELECT pd.id, b.content, pd.type FROM property_definitions pd JOIN blocks b ON b.id = pd.id ' +
   `WHERE pd.id IN (SELECT value FROM json_each(?)) AND pd.id ${LIVE}`
-const DEFS_ALL = `SELECT pd.id, b.content, pd.type FROM property_definitions pd JOIN blocks b ON b.id = pd.id WHERE pd.id ${LIVE} ORDER BY b.content`
+/** Every live property, by name, case aside. */
+const DEFS_ALL = `SELECT pd.id, b.content, pd.type FROM property_definitions pd JOIN blocks b ON b.id = pd.id WHERE pd.id ${LIVE} ORDER BY b.content COLLATE NOCASE, b.content`
 
 /**
  * The properties a field's brackets in the formula `self` offer for what is
@@ -144,11 +148,12 @@ export async function formulaFieldAnswer(
   ctx: Ctx,
   { self, of, own, query }: { self: string; of: FormulaFieldOf; own: boolean; query: string },
 ): Promise<FormulaFieldAnswer> {
-  const source = await sourceOf(ctx, self, of, own)
+  // A property's name reads no node: no statement asks what the formula is.
+  const source = of === 'all' ? null : await sourceOf(ctx, self, of, own)
   if (source !== null && 'missing' in source) return { fields: [], missing: source.missing }
   const defs = source === null ? allDefs(ctx) : source.defs
   const ranked = rankByWords(defs, query.trim(), (d) => d.name, 0)
-    .slice(0, CANDIDATES)
+    .slice(0, of === 'all' ? CANDIDATES_OF_ALL : CANDIDATES)
     .map((r) => r.item)
   const holder = source?.holder ?? null
   // The node's slots of the properties offered, and of those their formulas link, in one statement.
@@ -169,7 +174,7 @@ export async function formulaFieldAnswer(
 }
 
 /** Whose properties the brackets read, in order; null where no node's are known, so every property is offered. */
-async function sourceOf(ctx: Ctx, self: string, of: FormulaFieldOf, own: boolean): Promise<Source | { missing: string } | null> {
+async function sourceOf(ctx: Ctx, self: string, of: Exclude<FormulaFieldOf, 'all'>, own: boolean): Promise<Source | { missing: string } | null> {
   const [column, holder, held] = statement(ctx.db, SOURCE, { raw: true }).get({ self }) as [string | null, string | null, string | null]
   const named = (defs: readonly string[]): Source => ({ defs: namedDefs(ctx, defs), holder: null })
   if (column !== null) {

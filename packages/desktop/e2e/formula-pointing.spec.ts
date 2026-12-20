@@ -10,6 +10,10 @@
 // press with ⌘ is ordinary, and a pointed press starts no selection, no
 // marquee and no drag. The frame stands off the row's ground, from the
 // pixels, in both themes.
+//
+// Where a function takes a node (FX6 step 8,
+// docs/plans/fx6-nodes-and-lists.md D10) every row fits, a prose row and a
+// node with rows among them, and a press puts in the node's link.
 
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from 'playwright'
@@ -202,6 +206,32 @@ test('undo takes the pointed link out with its typing run', async () => {
     await expect(editing(page).locator('.inline-link')).toHaveCount(0)
     // One step takes out the run typed after `=` with the link; the `=` that made the row a formula is a step of its own.
     await expect.poll(() => editingText(page)).toBe('=')
+  })
+})
+
+test('where a node goes, a prose row and a node with rows are framed, and a click links each as itself (FX6)', async () => {
+  await onPage(async (page) => {
+    await formula(page, 'COUNTA(REFS(')
+    // A row of words fits no number's place; a node's place takes it.
+    await pointAt(text(page, SUMMER), cell(page, SUMMER))
+    await text(page, SUMMER).click()
+    await expect(editing(page).locator('.inline-link')).toHaveText('Summer trip')
+    await expect.poll(() => editingText(page)).toBe('=COUNTA(REFS(Summer trip')
+    await expect(page.locator(TARGET)).toHaveCount(0)
+    await page.keyboard.type('))')
+    await page.keyboard.press('Escape')
+    // One row links Summer trip in its text.
+    await expect(page.locator('.app-main .formula-rest .formula-value', { hasText: /^1$/ })).toHaveCount(1)
+
+    // A node with rows goes in as its link: no SUM is written around it.
+    await formula(page, 'COUNTA(DESCENDANTS(')
+    await pointAt(text(page, GROCERIES), cell(page, GROCERIES))
+    await text(page, GROCERIES).click()
+    await expect.poll(() => editingText(page)).toBe('=COUNTA(DESCENDANTS(Groceries')
+    await expect(editing(page)).toHaveCount(1)
+    await page.keyboard.type('))')
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.app-main .formula-rest .formula-value', { hasText: /^3$/ })).toHaveCount(1)
   })
 })
 

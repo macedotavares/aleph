@@ -27,12 +27,19 @@ const takesList = (slot: FormulaSlotShape): boolean => slot.shape === 'list' || 
 /** Whether a place takes one value: a value's, or one that takes either. */
 const takesValue = (slot: FormulaSlotShape): boolean => slot.shape === 'value' || slot.shape === 'either'
 
-/** The words, each with the places it fits. */
+/**
+ * The words, each with the places it fits: the lists (SIBLINGS and ANCESTORS
+ * where CHILDREN fits, FX6 D9), then the nodes, then TRUE and FALSE.
+ */
 const WORDS: ReadonlyArray<{ readonly name: string; readonly fits: (slot: FormulaSlotShape) => boolean }> = [
   { name: 'ABOVE', fits: takesList },
+  { name: 'ANCESTORS', fits: takesList },
   { name: 'CHILDREN', fits: takesList },
+  { name: 'SIBLINGS', fits: takesList },
   // The node above stands where a link stands, so it fits every place a node may stand in (#1576).
   { name: 'PARENT', fits: (slot) => slot.shape !== 'field' },
+  // The formula's own node, where a node is taken (FX6, D10): `REFS(THIS)`. Its one other use is a field of the row, `THIS[…]`, which `[` opens.
+  { name: 'THIS', fits: (slot) => slot.shape === 'node' },
   { name: 'FALSE', fits: (slot) => takesValue(slot) && slot.takes !== 'number' },
   { name: 'TRUE', fits: (slot) => takesValue(slot) && slot.takes !== 'number' },
 ]
@@ -117,8 +124,8 @@ function functionFits(f: FormulaSignature, slot: FormulaSlotShape): boolean {
 /**
  * The functions and words that fit `slot` and start with `word`, case aside:
  * an exact name first, then the functions in alphabetical order, then the
- * words. `THIS` is never given; FX4 builds its one use. ANCESTOR comes with
- * the functions.
+ * words. `THIS` is given where a node is taken alone (FX6, D10). ANCESTOR
+ * comes with the functions.
  */
 export function wordCandidates(word: string, slot: FormulaSlotShape | null): FormulaWordCandidate[] {
   if (slot === null) return []

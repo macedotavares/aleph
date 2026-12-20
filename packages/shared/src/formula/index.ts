@@ -1,7 +1,7 @@
 // The formula language (FX1, docs/plans/fx1-the-formula-language.md): what
 // the rest of Aleph uses of it.
 
-export { parseFormula, splitFormula, FORMULA_WORDS } from './parse.js'
+export { parseFormula, splitFormula, FORMULA_WORDS, LIST_WORDS as FORMULA_LIST_WORDS } from './parse.js'
 export { typedFormula } from './typed.js'
 export { ancestorReadsOf } from './tree.js'
 export { evaluateFormula, evaluateText, oneValue } from './evaluate.js'

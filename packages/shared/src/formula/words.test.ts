@@ -46,9 +46,9 @@ describe('the picker’s descriptions (FX3)', () => {
     expect(Object.keys(FORMULA_FUNCTION_WORDS).sort()).toEqual([...names].sort())
   })
 
-  it('describe every word but THIS, and TRUE and FALSE', () => {
-    const words = [...FORMULA_WORDS].filter((w) => w !== 'THIS')
-    expect(Object.keys(FORMULA_WORD_WORDS).sort()).toEqual([...words, 'TRUE', 'FALSE'].sort())
+  it('describe every word, THIS among them since a node’s place offers it (FX6), and TRUE and FALSE', () => {
+    expect(Object.keys(FORMULA_WORD_WORDS).sort()).toEqual([...FORMULA_WORDS, 'TRUE', 'FALSE'].sort())
+    expect(FORMULA_WORD_WORDS.THIS).toBe('This formula’s node')
   })
 
   it('are phrases with no full stop, no banned word and no antithesis', () => {

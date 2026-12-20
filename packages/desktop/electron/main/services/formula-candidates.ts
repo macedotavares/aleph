@@ -18,6 +18,11 @@
 // for a property, its row or one node's value of it, goes in as that
 // property, by what its type yields.
 //
+// Where a function takes a node (FX6, docs/plans/fx6-nodes-and-lists.md D10:
+// `REFS(`, `DESCENDANTS(`) every node fits by its link, a node with rows and
+// a tag among them, by the same rule; where it takes a property's name
+// (D11) none does, and nothing is read.
+//
 // Never offered: the formula itself, and every formula that reads it
 // (the keeper's `dependentsOf`). A list the formula is a row of counts its
 // rows without it, as its sum adds them (`rowsOf` in the evaluator leaves the
@@ -107,7 +112,8 @@ function home(ctx: Ctx, place: ReturnType<typeof firstPlace>) {
  */
 export function formulaCandidates(ctx: Ctx, self: string, query: string, slot: FormulaSlotShape, tagsAlone = false): FormulaCandidate[] {
   const keeper = ctx.formulas
-  if (keeper === undefined) return []
+  // Where a property's name is taken (FX6, D11) no node fits: nothing is read.
+  if (keeper === undefined || slot.shape === 'field') return []
   // A `#` typed where a tag fits: the tags alone, every one with nothing typed (#1576).
   if (tagsAlone) return tagCandidates(ctx, query.trim(), slot, true)
   const skip = new Set([self, ...keeper.dependentsOf(self)])
@@ -373,7 +379,7 @@ function distanceOf(node: readonly string[], chain: readonly string[] | null): n
  */
 export function formulaFits(ctx: Ctx, self: string, slot: FormulaSlotShape, ids: readonly string[]): Record<string, FormulaPointFit> {
   const keeper = ctx.formulas
-  if (keeper === undefined) return {}
+  if (keeper === undefined || slot.shape === 'field') return {}
   const skip = new Set([self, ...keeper.dependentsOf(self)])
   const { rows: own, column } = placesOf(ctx.db, self)
   const out: Record<string, FormulaPointFit> = {}

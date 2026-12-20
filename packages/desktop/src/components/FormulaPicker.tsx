@@ -58,11 +58,12 @@ function groupLabels(rows: readonly Row[]): Map<number, string> {
   return labels
 }
 
-/** What the list says when it holds nothing: for an `@`, and inside a field's brackets once answered. */
+/** What the list says when it holds nothing: for an `@`, and inside a field's brackets once answered; where they list every property (FX6, D11), that none is made yet. */
 function emptyWords(picker: FormulaAssistPicker): string {
   if (!picker.field) return 'No nodes fit here.'
   if (picker.missing !== null) return picker.missing
-  return picker.query === '' ? 'This node has no properties.' : `No properties match “${picker.query}”.`
+  if (picker.query !== '') return `No properties match “${picker.query}”.`
+  return picker.every ? 'No properties yet. Add one to a node or a tag, and it appears here.' : 'This node has no properties.'
 }
 
 /** A row's title and what it shows beside it. */

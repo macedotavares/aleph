@@ -214,6 +214,30 @@ describe('the properties a field’s brackets offer', () => {
     expect(names(await formulaFieldCandidates(ctx, ROW, 'above', ''))).toEqual(['Price'])
   })
 
+  it('where a function takes a property’s name, after REFS(x; : every live property by name, case aside, up to 50, with no value, in one statement (FX6, D11)', async () => {
+    const ctx = await opened()
+    const every = await formulaFieldAnswer(ctx, { self: ROW, of: 'all', own: false, query: '' })
+    expect(names(every.fields)).toEqual(['Made', 'Note', 'Price', 'Qty', 'Total'])
+    expect(every.fields.every((f) => f.value === undefined)).toBe(true)
+    expect(every.missing).toBeUndefined()
+    // The same list wherever the formula is: a formula value's holder and a property's own formula read no node here.
+    for (const self of [NOTE1, TOTAL_FORMULA]) expect(names(await formulaFieldCandidates(ctx, self, 'all', ''))).toEqual(names(every.fields))
+    expect(names(await formulaFieldCandidates(ctx, ROW, 'all', 'pr'))).toEqual(['Price'])
+    expect(await formulaFieldCandidates(ctx, ROW, 'all', 'zz')).toEqual([])
+    // A property in the Trash leaves the list; 60 more made, the first 50 by name are listed, a small letter beside its capital.
+    const plain: Ctx = { db, requestOrgSync: () => {} }
+    trashBlock(plain, QTY)
+    for (let i = 0; i < 60; i++) createPropertyDefinition(plain, `${i % 2 === 0 ? 'l' : 'L'}ot ${String(i).padStart(2, '0')}`, 'free', false)
+    const many = await formulaFieldCandidates(ctx, ROW, 'all', '')
+    expect(names(many)).toHaveLength(50)
+    expect(names(many)).not.toContain('Qty')
+    expect(names(many).slice(0, 4)).toEqual(['lot 00', 'Lot 01', 'lot 02', 'Lot 03'])
+    expect(names(many).slice(-1)).toEqual(['Lot 49'])
+    expect(names(await formulaFieldCandidates(ctx, ROW, 'all', 'lot 5'))).toEqual(expect.arrayContaining(['lot 50', 'Lot 59']))
+    const read = await countedAsync(db, () => formulaFieldCandidates(ctx, ROW, 'all', ''))
+    expect(read.runs).toBe(1)
+  })
+
   it('one node’s, in its Properties’ order: its tags’ in the order it got them, a tag’s from the farthest tag it extends, a hidden one and one in the trash left out, then its own', async () => {
     const plain: Ctx = { db, requestOrgSync: () => {} }
     const made = new Map<string, string>()

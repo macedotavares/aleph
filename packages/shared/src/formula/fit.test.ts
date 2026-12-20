@@ -88,12 +88,12 @@ const names = (word: string, slot: FormulaSlotShape | null): string[] => wordCan
 
 describe('wordCandidates', () => {
   it('gives the functions that yield a number in a number place, and those that give a list where a list may stand (FX6)', () => {
-    expect(names('S', { shape: 'either', takes: 'number' })).toEqual(['SEARCH', 'SORT', 'SORTBY', 'SUM', 'SUMIF'])
+    expect(names('S', { shape: 'either', takes: 'number' })).toEqual(['SEARCH', 'SORT', 'SORTBY', 'SUM', 'SUMIF', 'SIBLINGS'])
     expect(names('S', { shape: 'value', takes: 'number' })).toEqual(['SEARCH', 'SUM', 'SUMIF'])
   })
 
   it('gives words after functions, each group in alphabetical order', () => {
-    expect(names('A', { shape: 'either', takes: 'number' })).toEqual(['ABS', 'ANCESTOR', 'AVERAGE', 'ABOVE'])
+    expect(names('A', { shape: 'either', takes: 'number' })).toEqual(['ABS', 'ANCESTOR', 'AVERAGE', 'ABOVE', 'ANCESTORS'])
   })
 
   it('leaves out a function giving a test in a number place', () => {
@@ -121,26 +121,47 @@ describe('wordCandidates', () => {
       { kind: 'function', name: 'SORTBY' },
       { kind: 'function', name: 'UNIQUE' },
       { kind: 'word', name: 'ABOVE' },
+      { kind: 'word', name: 'ANCESTORS' },
       { kind: 'word', name: 'CHILDREN' },
+      { kind: 'word', name: 'SIBLINGS' },
       { kind: 'word', name: 'PARENT' },
     ])
   })
 
   it('gives the lists, TRUE and FALSE in an either place that takes a test, and no TODAY', () => {
     const all = names('', { shape: 'either', takes: 'test' })
-    expect(all).toHaveLength(30 + 5)
-    expect(all.slice(30)).toEqual(['ABOVE', 'CHILDREN', 'PARENT', 'FALSE', 'TRUE'])
+    expect(all).toHaveLength(30 + 7)
+    expect(all.slice(30)).toEqual(['ABOVE', 'ANCESTORS', 'CHILDREN', 'SIBLINGS', 'PARENT', 'FALSE', 'TRUE'])
     expect(all).not.toContain('TODAY')
   })
 
-  it('gives everything but THIS in an any place', () => {
+  it('gives everything but THIS and the words that stand for a list in an any place', () => {
     const all = names('', { shape: 'value', takes: 'any' })
     expect(all).toHaveLength(46 + 3)
     expect(all).toContain('PARENT')
     expect(all).toContain('ANCESTOR')
     expect(all).toContain('TRUE')
-    expect(all).not.toContain('CHILDREN')
+    for (const list of ['ABOVE', 'ANCESTORS', 'CHILDREN', 'SIBLINGS']) expect(all).not.toContain(list)
     expect(names('TH', { shape: 'value', takes: 'any' })).toEqual([])
+  })
+
+  it('gives SIBLINGS and ANCESTORS where CHILDREN fits, and nowhere else (FX6, D9)', () => {
+    const every: FormulaSlotShape[] = [
+      ...PLACES.map(([, slot]) => slot),
+      { shape: 'value', takes: 'level' },
+      { shape: 'node', takes: 'any' },
+      { shape: 'field', takes: 'any' },
+    ]
+    for (const slot of every) {
+      const given = names('', slot)
+      const children = given.includes('CHILDREN')
+      expect(given.includes('SIBLINGS'), JSON.stringify(slot)).toBe(children)
+      expect(given.includes('ANCESTORS'), JSON.stringify(slot)).toBe(children)
+    }
+    expect(names('SI', { shape: 'list', takes: 'any' })).toEqual(['SIBLINGS'])
+    // The function and the word named alike: the one typed whole comes first.
+    expect(names('ANCESTOR', { shape: 'either', takes: 'any' })).toEqual(['ANCESTOR', 'ANCESTORS'])
+    expect(names('ancestors', { shape: 'either', takes: 'any' })).toEqual(['ANCESTORS'])
   })
 
   it('gives PARENT and ANCESTOR in every place, since each stands where a link stands (#1576)', () => {
@@ -163,8 +184,9 @@ describe('wordCandidates', () => {
     expect(names('LET', { shape: 'list', takes: 'any' })).toEqual(['LET'])
   })
 
-  it('gives ANCESTOR and PARENT alone where a node is taken, and nothing where a property’s name is (FX6, D10, D11)', () => {
-    expect(names('', { shape: 'node', takes: 'any' })).toEqual(['ANCESTOR', 'PARENT'])
+  it('gives ANCESTOR, PARENT and THIS alone where a node is taken, and nothing where a property’s name is (FX6, D10, D11)', () => {
+    expect(names('', { shape: 'node', takes: 'any' })).toEqual(['ANCESTOR', 'PARENT', 'THIS'])
+    expect(wordCandidates('th', { shape: 'node', takes: 'any' })).toEqual([{ kind: 'word', name: 'THIS' }])
     expect(names('', { shape: 'field', takes: 'any' })).toEqual([])
   })
 
@@ -196,8 +218,9 @@ describe('wordCandidates', () => {
     expect(fitAs({ cell: 'text', rows: 4, search: false, tag: true }, { shape: 'value', takes: 'number' })).toBeNull()
   })
 
-  it('never gives THIS', () => {
+  it('gives THIS nowhere but where a node is taken', () => {
     for (const [, slot] of PLACES) expect(names('', slot)).not.toContain('THIS')
+    expect(names('', { shape: 'value', takes: 'level' })).not.toContain('THIS')
   })
 
   it('sorts an exact name first', () => {

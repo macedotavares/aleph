@@ -12,10 +12,17 @@
 // editor's ARIA follows both. The values stand on their titles' capitals
 // within 0.75 px, and the signature's inks stand off the glass and off each
 // other, from the pixels, in both themes.
+//
+// Nodes and lists (FX6 step 8, docs/plans/fx6-nodes-and-lists.md): where a
+// function takes a node the list offers THIS, PARENT and ANCESTOR, and nodes
+// by a word or an `@`, each as its link; a `[` after `REFS(node,` lists
+// every property by name, and a pick writes its link with no `@`; SIBLINGS
+// and ANCESTORS are offered where CHILDREN is; the list functions come with
+// their words and their arguments.
 
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from 'playwright'
-import { gotoSection, launchWith, type Workspace } from './workspace.js'
+import { gotoSection, launchWith, workspaceText, type Workspace } from './workspace.js'
 import { colourDistance, mainColour, pixelsIn, textInk, type Ink, type Rgb } from './ink.js'
 import { drawer } from '../test-support/org-headings.js'
 import { present } from '@aleph/shared'
@@ -484,5 +491,110 @@ test('a text function is offered with its description, and a text formula shows 
     await page.keyboard.type('"-"; TRUE; UPPER("ada"); LEFT("lovelace"; 4))')
     await page.keyboard.press('Escape')
     await expect(page.locator('.app-main .formula-rest .formula-value', { hasText: 'ADA-love' })).toHaveCount(1)
+  })
+})
+
+const ANA = 'f3200000-0000-4000-a000-000000000001'
+const ATTENDEES = 'f3200000-0000-4000-a000-000000000010'
+const HOURS = 'f3200000-0000-4000-a000-000000000011'
+
+/** Ana Lima, a row that links her, a survey that names her in Attendees, and two properties. */
+const PEOPLE_TREE = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Ana Lima
+${drawer(ANA)}*** Call notes with [[id:${ANA}][Ana Lima]]
+${drawer('f3200000-0000-4000-a000-000000000002')}*** Roof survey
+${drawer('f3200000-0000-4000-a000-000000000003', `:attendees: [[id:${ANA}][Ana Lima]]\n`)}*** a plain line
+${drawer('f3200000-0000-4000-a000-000000000004')}** Properties
+${drawer('00000000-0000-0000-0000-000000000005')}*** hours
+${drawer(HOURS, ':TYPE: number\n:MULTI: false\n')}*** attendees
+${drawer(ATTENDEES, ':TYPE: free\n:VALUES: nodes\n')}`
+
+test('where a node goes the list offers THIS and a node by @; [ after REFS(node, lists every property by name, and its pick goes in with no @ (FX6)', async () => {
+  const ws = await launchWith(PEOPLE_TREE)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Notebook')
+    await newFormula(page)
+    await page.keyboard.type('COUNTA(REFS(')
+    await expect(signature(page)).toHaveText('REFS(node, [property])')
+    await expect(signature(page).locator('.formula-signature-arg.is-current')).toHaveText('node')
+    // A word: the formula's own node, by its word.
+    await page.keyboard.type('TH')
+    await expect(option(page, 'THIS')).toContainText('This formula’s node')
+    await page.keyboard.press('Backspace')
+    await page.keyboard.press('Backspace')
+    await page.keyboard.type('PA')
+    await expect(option(page, 'PARENT')).toContainText('This formula’s parent')
+    await page.keyboard.press('Backspace')
+    await page.keyboard.press('Backspace')
+    // A node, which a number's place would leave out: its link goes in.
+    await page.keyboard.type('@Ana')
+    await highlight(page, 'Ana Lima')
+    await page.keyboard.press('Enter')
+    await expect(focused(page).locator('.inline-link')).toHaveText('Ana Lima')
+    await expect.poll(() => focusedText(page)).toBe('=COUNTA(REFS(Ana Lima')
+    await page.keyboard.type(',')
+    await expect(signature(page).locator('.formula-signature-arg.is-current')).toHaveText('[property]')
+    // Every property, by name, under Properties, none with a value: the brackets read no node.
+    await page.keyboard.type('[')
+    await expect(options(page)).toHaveCount(2)
+    await expect(options(page).locator('.suggestion-row-title')).toHaveText(['Attendees', 'Hours'])
+    await expect(picker(page).locator('.formula-picker-label')).toHaveText(['Properties'])
+    await expect(options(page).locator('.suggestion-row-value')).toHaveCount(0)
+    await page.keyboard.type('att')
+    await expect(options(page)).toHaveCount(1)
+    await page.keyboard.press('Enter')
+    await expect.poll(() => focusedText(page)).toBe('=COUNTA(REFS(Ana Lima,[attendees]')
+    await expect(picker(page)).toHaveCount(0)
+    await page.keyboard.type('))')
+    await page.keyboard.press('Escape')
+    // The survey names her in Attendees; the row that links her in its text does not.
+    await expect(page.locator('.app-main .formula-rest .formula-value', { hasText: exactly('1') })).toHaveCount(1)
+    await expect.poll(() => workspaceText(ws.dir)).toContain(`=COUNTA(REFS([[id:${ANA}][Ana Lima]];[[[id:${ATTENDEES}][attendees]]]))`)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('SIBLINGS and ANCESTORS are offered where a list goes, a list function with its words and arguments, and an empty property list says so (FX6)', async () => {
+  await withTree(async (page) => {
+    await newFormula(page)
+    await page.keyboard.type('SUM(SI')
+    await expect(option(page, 'SIBLINGS')).toContainText('The nodes beside this formula')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => focusedText(page)).toBe('=SUM(SIBLINGS')
+    // Where one value goes the word is not offered, as CHILDREN is not.
+    await page.keyboard.type(')+SI')
+    await page.waitForTimeout(400)
+    await expect(option(page, 'SIBLINGS')).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape')
+
+    await newFormula(page)
+    await page.keyboard.type('COUNTA(ANCESTOR')
+    await expect(option(page, 'ANCESTOR')).toBeVisible()
+    await expect(option(page, 'ANCESTORS')).toContainText('Every node above this formula, nearest first')
+    await highlight(page, 'ANCESTORS')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => focusedText(page)).toBe('=COUNTA(ANCESTORS')
+    await page.keyboard.type(')')
+    await page.keyboard.press('Escape')
+    // Home alone is above a row of Home.
+    await expect(page.locator('.app-main .formula-rest .formula-value', { hasText: exactly('1') })).toHaveCount(1)
+
+    await newFormula(page)
+    await page.keyboard.type('FIL')
+    await expect(option(page, 'FILTER')).toContainText('Keeps the items of a list that pass a test')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => focusedText(page)).toBe('=FILTER(')
+    await expect(signature(page)).toHaveText('FILTER(list, test, [fallback])')
+    await page.keyboard.type('CHILDREN,')
+    await expect(signature(page).locator('.formula-signature-arg.is-current')).toHaveText('test')
+    await page.keyboard.type('SORTBY(')
+    await expect(signature(page)).toHaveText('SORTBY(list, by, [order], …)')
+    // This page has no property: the list of them all says so.
+    await page.keyboard.type('REFS(THIS,[')
+    await expect(picker(page)).toContainText('No properties yet. Add one to a node or a tag, and it appears here.')
   })
 })

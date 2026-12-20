@@ -647,6 +647,125 @@ describe('the nodes above (#1576)', () => {
   })
 })
 
+describe('nodes, lists and a property’s name (FX6)', () => {
+  it('offers THIS where a node is taken, with its words, and puts it in', () => {
+    type('=REFS(TH')
+    expect(picker()?.rows).toEqual([{ kind: 'word', key: 'w:THIS', name: 'THIS', description: 'This formula’s node' }])
+    expect(assist.key('Enter', false)).toBe(true)
+    expect(serializeEditorDOM(el)).toBe('=REFS(THIS')
+    // Nowhere else: a value's place knows no THIS.
+    type('=1+TH')
+    expect(picker()).toBeNull()
+    type('=COUNTA(DESCENDANTS(')
+    expect(assist.getSnapshot().slot).toEqual({ shape: 'node', takes: 'any' })
+    type('=COUNTA(DESCENDANTS(P')
+    expect(keys()).toEqual(['w:PARENT'])
+  })
+
+  it('offers SIBLINGS and ANCESTORS where a list is taken, each with its words, and works out a highlighted one’s sum', async () => {
+    type('=SUM(SI')
+    expect(picker()?.rows).toEqual([{ kind: 'word', key: 'w:SIBLINGS', name: 'SIBLINGS', description: 'The nodes beside this formula' }])
+    await vi.advanceTimersByTimeAsync(FORMULA_ASSIST_PAUSE_MS)
+    expect(previewed.map((p) => p.body)).toEqual(['SUM(SIBLINGS)'])
+    type('=COUNTA(ANCESTOR')
+    expect(keys()).toEqual(['f:ANCESTOR', 'w:ANCESTORS'])
+    expect(picker()?.rows[1]).toMatchObject({ description: 'Every node above this formula, nearest first' })
+    type('=COUNTA(ANCESTORS')
+    expect(keys()).toEqual(['w:ANCESTORS'])
+    // Where one value is taken neither is offered, as CHILDREN isn't.
+    type('=1+SI')
+    expect(picker()).toBeNull()
+  })
+
+  it('offers the list functions by their fit, each with its signature and words', () => {
+    type('=FIL')
+    expect(picker()?.rows[0]).toMatchObject({
+      kind: 'function',
+      name: 'FILTER',
+      signature: 'FILTER(list; test; [fallback])',
+      description: 'Keeps the items of a list that pass a test',
+    })
+    type('=SUM(RE')
+    expect(picker()?.rows.find((r) => r.key === 'f:REFS')).toMatchObject({
+      signature: 'REFS(node; [property])',
+      description: 'Lists the nodes that link to a node, or name it in a property',
+    })
+    // A number's place takes no list.
+    type('=1+S')
+    expect(keys()).toEqual(['f:SEARCH', 'f:SUM', 'f:SUMIF'])
+    // LET's names are typed by hand: nothing is offered for one, nor a bound name where it is read.
+    type('=LET(ro')
+    expect(picker()).toBeNull()
+    type('=LET(rows; CHILDREN; SUM(row')
+    expect(picker()).toBeNull()
+  })
+
+  it('asks for the nodes where a node is taken, puts one in as its link, and asks for no sum of a tag or a list there', async () => {
+    type('=COUNTA(REFS(Gro')
+    await vi.advanceTimersByTimeAsync(FORMULA_ASSIST_PAUSE_MS)
+    expect(asked.map((a) => [a.query, a.slot])).toEqual([['Gro', { shape: 'node', takes: 'any' }]])
+    asked[0]?.answer.resolve([node('tag', 'groceries_run', { tag: true, rows: 2 }), node(GROCERIES, 'Groceries', { rows: 3 })])
+    await settle()
+    expect(keys()).toEqual(['n:link:tag', `n:link:${GROCERIES}`])
+    await vi.advanceTimersByTimeAsync(FORMULA_ASSIST_PAUSE_MS)
+    assist.key('ArrowDown', false)
+    await vi.advanceTimersByTimeAsync(FORMULA_ASSIST_PAUSE_MS)
+    expect(previewed).toHaveLength(0)
+    assist.key('Enter', false)
+    expect(serializeEditorDOM(el)).toBe(`=COUNTA(REFS(${formatOrgLink(GROCERIES, 'Groceries')}`)
+    // A `#` there lists the tags alone, and a node pointed at goes in as its link.
+    type('=REFS(#gro')
+    await vi.advanceTimersByTimeAsync(FORMULA_ASSIST_PAUSE_MS)
+    expect(asked[1]).toMatchObject({ query: 'gro', tags: true, slot: { shape: 'node', takes: 'any' } })
+    type('=LINKS(')
+    assist.point(GROCERIES, 'Groceries', 'link')
+    expect(serializeEditorDOM(el)).toBe(`=LINKS(${formatOrgLink(GROCERIES, 'Groceries')}`)
+    expect(assist.getSnapshot().slot).toBeNull()
+  })
+
+  it('lists every property in the brackets of a property’s name, after REFS(x; and a pick writes its link with no @', async () => {
+    type('=REFS(THIS;[')
+    expect(fieldsAsked.map((a) => [a.of, a.own, a.query])).toEqual([['all', false, '']])
+    expect(asked).toHaveLength(0)
+    expect(picker()).toMatchObject({ field: true, every: true, query: '', rows: [], answered: false })
+    fieldsAsked[0]?.answer.resolve([
+      { id: PRICE, name: 'Price', type: 'number' },
+      { id: QTY, name: 'Qty', type: 'number' },
+    ])
+    await settle()
+    expect(keys()).toEqual([`p:${PRICE}`, `p:${QTY}`])
+    type('=REFS(THIS;[Qt')
+    expect(fieldsAsked[1]).toMatchObject({ of: 'all', own: false, query: 'Qt' })
+    fieldsAsked[1]?.answer.resolve([{ id: QTY, name: 'Qty', type: 'number' }])
+    await settle()
+    expect(assist.key('Enter', false)).toBe(true)
+    expect(serializeEditorDOM(el)).toBe(`=REFS(THIS;[${formatOrgLink(QTY, 'Qty')}]`)
+    expect(getCursorOffset(el)).toBe(el.textContent.length)
+    expect(picker()).toBeNull()
+    // A `]` typed on a name the list holds picks it, as in any brackets.
+    type('=REFS(PARENT;[price')
+    fieldsAsked[2]?.answer.resolve([{ id: PRICE, name: 'Price', type: 'number' }])
+    await settle()
+    expect(assist.key(']', false)).toBe(true)
+    expect(serializeEditorDOM(el)).toBe(`=REFS(PARENT;[${formatOrgLink(PRICE, 'Price')}]`)
+  })
+
+  it('tells the empty list of every property from a node’s, and opens none for [@ where a name goes or for a word typed there', async () => {
+    type('=REFS(THIS;[')
+    fieldsAsked[0]?.answer.resolve([])
+    await settle()
+    expect(picker()).toMatchObject({ field: true, every: true, rows: [], answered: true })
+    type('=[@')
+    expect(picker()).toMatchObject({ field: true, every: false })
+    const before = fieldsAsked.length
+    type('=REFS(THIS;[@')
+    expect(picker()).toBeNull()
+    expect(fieldsAsked).toHaveLength(before)
+    type('=REFS(THIS;Pr')
+    expect(picker()).toBeNull()
+  })
+})
+
 describe('a tag ranked first (backlog #1567)', () => {
   it('leads the list, highlighted, its nodes after it', async () => {
     type('=SUM(invoice')

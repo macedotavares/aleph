@@ -367,9 +367,11 @@ export interface FormulaCaret {
    * trimmed. `own`: they read one node's own properties (`[@`, `THIS[`, or a
    * node's `[` where one value is taken), so the pick writes the `@` (#1576).
    * An ANCESTOR's owner is null when its argument isn't one literal count or one link.
+   * `all`: the brackets name a property and read no node's, where a function
+   * takes a property's name (FX6, D11: `REFS(x; [`), so every property is offered.
    */
   readonly field: {
-    readonly of: 'this' | { readonly link: string } | 'children' | 'above' | 'parent' | { readonly ancestor: FormulaAncestorBy | null }
+    readonly of: 'this' | { readonly link: string } | 'children' | 'above' | 'parent' | { readonly ancestor: FormulaAncestorBy | null } | 'all'
     readonly word: string
     readonly own: boolean
   } | null

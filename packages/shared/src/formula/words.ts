@@ -110,11 +110,9 @@ export const FORMULA_FUNCTION_WORDS: Readonly<Record<string, string>> = {
   ANCESTOR: 'Finds a node above this formula, by a count of levels or a tag',
 }
 
-/**
- * What each word the picker offers stands for (FX3 2.13). `THIS` is left
- * out: its one use is a field of the row, which FX4 builds.
- */
-export const FORMULA_WORD_WORDS: Readonly<Record<Exclude<FormulaWord, 'THIS'> | 'TRUE' | 'FALSE', string>> = {
+/** What each word the picker offers stands for (FX3 2.13); `THIS`, where a node is taken (FX6, D10). */
+export const FORMULA_WORD_WORDS: Readonly<Record<FormulaWord | 'TRUE' | 'FALSE', string>> = {
+  THIS: 'This formula’s node',
   CHILDREN: 'This formula’s children',
   ABOVE: 'The siblings above this formula',
   PARENT: 'This formula’s parent',

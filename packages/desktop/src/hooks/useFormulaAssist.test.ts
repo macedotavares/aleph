@@ -51,7 +51,7 @@ describe('each popup reads its own part', () => {
     type('=SUM(A')
     const signature = handle.getSignature()
     expect(signature?.parts.map((p) => p.text).join('')).toBe('SUM(number; …)')
-    expect(handle.getPicker()?.rows.map((r) => r.key)).toEqual(['f:ABS', 'f:ANCESTOR', 'f:AVERAGE', 'w:ABOVE'])
+    expect(handle.getPicker()?.rows.map((r) => r.key)).toEqual(['f:ABS', 'f:ANCESTOR', 'f:AVERAGE', 'w:ABOVE', 'w:ANCESTORS'])
     type('=SUM(AB')
     expect(handle.getPicker()?.rows.map((r) => r.key)).toEqual(['f:ABS', 'w:ABOVE'])
     expect(handle.getSignature()).toBe(signature)
@@ -70,6 +70,43 @@ describe('each popup reads its own part', () => {
     expect(handle.getSnapshot().slot).toEqual({ shape: 'value', takes: 'number' })
     expect(handle.getPicker()).toBe(before.picker)
     expect(handle.getSignature()).toBe(before.signature)
+  })
+})
+
+describe('the signature of the list and graph functions (FX6)', () => {
+  const shown = () =>
+    handle
+      .getSignature()
+      ?.parts.map((p) => (p.current === true ? `<${p.text}>` : p.text))
+      .join('')
+
+  it.each([
+    ['=FILTER(', 'FILTER(<list>; test; [fallback])'],
+    ['=FILTER(CHILDREN;', 'FILTER(list; <test>; [fallback])'],
+    ['=SORT(CHILDREN;1;', 'SORT(list; [index]; <[order]>)'],
+    ['=SORTBY(CHILDREN;ABOVE;', 'SORTBY(list; by; <[order]>; …)'],
+    ['=SORTBY(CHILDREN;ABOVE;1;', 'SORTBY(list; <by>; [order]; …)'],
+    ['=UNIQUE(CHILDREN;', 'UNIQUE(list; <[by column]>; [once])'],
+    ['=REFS(', 'REFS(<node>; [property])'],
+    ['=REFS(THIS;', 'REFS(node; <[property]>)'],
+    ['=REFS(THIS;[Att', 'REFS(node; <[property]>)'],
+    ['=COUNTA(LINKS(', 'LINKS(<node>)'],
+    ['=COUNTA(PLACES(', 'PLACES(<node>)'],
+    ['=COUNTA(DESCENDANTS(', 'DESCENDANTS(<node>)'],
+    ['=MAX(DAYOF(', 'DAYOF(<node>)'],
+    ['=LET(', 'LET(<name>; value; …; calculation)'],
+    ['=LET(r;', 'LET(name; <value>; …; calculation)'],
+    ['=LET(r;CHILDREN;', 'LET(name; value; …; <calculation>)'],
+  ])('%s shows %s', (typed, signature) => {
+    type(typed)
+    expect(shown()).toBe(signature)
+  })
+
+  it('names the place under the caret for pointing: a node’s in REFS(, none where a property’s name goes inside its brackets', () => {
+    type('=REFS(')
+    expect(handle.getSnapshot().slot).toEqual({ shape: 'node', takes: 'any' })
+    type('=REFS(THIS;[')
+    expect(handle.getSnapshot().slot).toBeNull()
   })
 })
 

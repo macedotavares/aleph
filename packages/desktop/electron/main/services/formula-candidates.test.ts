@@ -44,6 +44,8 @@ afterEach(() => {
 
 const NUMBER: FormulaSlotShape = { shape: 'value', takes: 'number' }
 const ANY: FormulaSlotShape = { shape: 'value', takes: 'any' }
+/** Where a function takes a node: REFS, LINKS, PLACES, DESCENDANTS and DAYOF (FX6, D10). */
+const NODE: FormulaSlotShape = { shape: 'node', takes: 'any' }
 const PLACES: readonly FormulaSlotShape[] = [
   NUMBER,
   { shape: 'value', takes: 'test' },
@@ -54,6 +56,7 @@ const PLACES: readonly FormulaSlotShape[] = [
   { shape: 'either', takes: 'any' },
   // ANCESTOR's count (#1576).
   { shape: 'value', takes: 'level' },
+  NODE,
 ]
 
 const ctx0 = (): Ctx => ({ db, requestOrgSync: () => {} })
@@ -359,6 +362,37 @@ describe('the formula picker’s nodes', () => {
     expect(every[0]).toEqual(expect.objectContaining({ label: 'groceries_run', rows: 2 }))
     expect(every.map((c) => c.rows)).toEqual(every.map((c) => c.rows).sort((x, y) => (y ?? 0) - (x ?? 0)))
     expect(formulaCandidates(ctx, self, 'groc', level, true).every((c) => c.tag === true)).toBe(true)
+  })
+
+  it('where a node is taken offer every node the word names by its link, a list and a prose row among them, and a tag by its name; pointing takes each the same way (FX6, D10)', async () => {
+    const b = budget(ctx0())
+    addTag(ctx0(), b.numbers[0] ?? '', 'groceries_run')
+    const self = row(ctx0(), HOME, '', 'z6')
+    asFormula(ctx0(), self, '=COUNTA(REFS(')
+    const ctx = await opened()
+    const got = formulaCandidates(ctx, self, 'Gro', NODE)
+    expect(ids(got)).toEqual(expect.arrayContaining([b.groceries, b.prose, ...b.numbers]))
+    expect(got.every((c) => c.as === 'link')).toBe(true)
+    // A node with rows is the node itself here: its link, with no sum.
+    expect(got.find((c) => c.id === b.groceries)).toMatchObject({ label: 'Groceries', as: 'link' })
+    // A tag named by the word, as its link; `#` lists the tags alone.
+    const tag = liveTagIdOf(db, 'groceries_run') ?? ''
+    expect(formulaCandidates(ctx, self, 'groceries run', NODE).find((c) => c.tag === true)).toMatchObject({ id: tag, as: 'link' })
+    expect(ids(formulaCandidates(ctx, self, '', NODE, true))).toContain(tag)
+    // `@` with nothing typed: the rows beside the formula, whatever they hold.
+    expect(ids(formulaCandidates(ctx, self, '', NODE))).toEqual(expect.arrayContaining([b.prose, b.rent, b.total, b.groceries]))
+    // Pointing: every node of the page by its link, the formula itself left out.
+    expect(formulaFits(ctx, self, NODE, [b.groceries, b.prose, b.rent, b.numbers[0] ?? '', self])).toEqual({
+      [b.groceries]: { as: 'link' },
+      [b.prose]: { as: 'link' },
+      [b.rent]: { as: 'link' },
+      [b.numbers[0] ?? '']: { as: 'link' },
+    })
+    // Where a property's name is taken no node fits, found or pointed at, and no statement runs.
+    const name = { shape: 'field', takes: 'any' } as const
+    const found = counted(db, () => formulaCandidates(ctx, self, 'Gro', name))
+    const pointed = counted(db, () => formulaFits(ctx, self, name, [b.groceries, b.prose]))
+    expect([found.result, found.runs, pointed.result, pointed.runs]).toEqual([[], 0, {}, 0])
   })
 
   it('list a tag once, as its tag row with its nodes counted, in its block’s place where the block fits as a node too (backlog #1567)', async () => {
