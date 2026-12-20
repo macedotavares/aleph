@@ -394,6 +394,8 @@ export interface LocalDataService {
   reorderTagProperties(tag: string, orderedPropertyIds: string[]): Promise<void>
   getMissingRequiredProps(blockId: string, tag: string): Promise<MissingRequiredProp[]>
   getBlockProperties(blockId: string): Promise<BlockProperty[]>
+  /** A field given to a node by hand, before its first value (Add field…). */
+  getEmptyField(blockId: string, propertyId: string): Promise<BlockProperty | null>
   getPlacementCount(blockId: string): Promise<number>
   getRenderingCount(blockId: string): Promise<number>
   /** Renderings less the Library entry: the places an edit reaches (D3). */
@@ -717,6 +719,7 @@ class ElectronLocalDataService implements LocalDataService {
     return ipc.getMissingRequiredProps(blockId, tag)
   }
   getBlockProperties(blockId: string) { return ipc.getBlockProperties(blockId) }
+  getEmptyField(blockId: string, propertyId: string) { return ipc.getEmptyField(blockId, propertyId) }
   getPlacementCount(blockId: string) { return ipc.getPlacementCount(blockId) }
   getRenderingCount(blockId: string) { return ipc.getRenderingCount(blockId) }
   getPlaceCount(blockId: string) { return ipc.getPlaceCount(blockId) }

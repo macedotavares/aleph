@@ -527,6 +527,8 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
           onAddTag={() => {
             setTagInputOpen(true)
           }}
+          // The page's own Properties, under its title (docs/plans/ad-hoc-keys.md).
+          fieldRendering={takesView ? { collapseKey: null, placementId: undefined } : undefined}
           onEditNote={openNote}
           hasNote={note !== ''}
           onAttachFile={decoration.editors && decoration.contentCell === null ? () => void attachFiles() : undefined}

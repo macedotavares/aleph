@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react'
-import { ANCHOR_BLOCK_IDS, type Placement } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, CONTAINER_KINDS, type Placement } from '@aleph/shared'
 import { BlockContextMenu, blockMenuEntries, type MenuExtra } from './BlockContextMenu.js'
 import { useProvideActions } from '../lib/action-registry.js'
 import { LinkLabelEditor } from './LinkLabelEditor.js'
@@ -7,6 +7,9 @@ import { OtherNamesEditor } from './OtherNamesEditor.js'
 import { NodeIconPicker } from './NodeIconPicker.js'
 import { ViewPanel } from './ViewPanel.js'
 import { MoveToPicker } from './picker/MoveToPicker.js'
+import { AddFieldPicker } from './picker/AddFieldPicker.js'
+import { useAddFieldTo } from '../hooks/useAddedFields.js'
+import type { PromptRendering } from '../hooks/useRequiredFieldPrompt.js'
 import { CalendarDatePicker } from './CalendarDatePicker.js'
 import { useBlockMenuActions } from '../hooks/useBlockMenuActions.js'
 import { refreshGraphMembership } from '../hooks/useGraphMembership.js'
@@ -51,6 +54,11 @@ interface BlockMenuProps {
   onKindChanged?: (() => void) | undefined
   onAddTag?: (() => void) | undefined
   addTagMultiCount?: number | undefined
+  /**
+   * The rendering Add field… opens onto (docs/plans/ad-hoc-keys.md); omitted
+   * where the node takes no fields of its own (a tag, a definition, the Calendar).
+   */
+  fieldRendering?: PromptRendering | undefined
   /** Opens this rendering's note (O6); omitted where the surface shows none. */
   onEditNote?: (() => void) | undefined
   onAttachFile?: (() => void) | undefined
@@ -115,6 +123,7 @@ export function BlockMenu({
   onKindChanged,
   onAddTag,
   addTagMultiCount,
+  fieldRendering,
   onEditNote,
   onAttachFile,
   hasNote,
@@ -162,6 +171,9 @@ export function BlockMenu({
   const [namesAnchor, setNamesAnchor] = useState<HTMLElement | null>(null)
   // The emoji panel for the node's icon, at the rendering.
   const [iconAnchor, setIconAnchor] = useState<HTMLElement | null>(null)
+  // Add field…'s picker, under the rendering (docs/plans/ad-hoc-keys.md).
+  const [addFieldAnchor, setAddFieldAnchor] = useState<HTMLElement | null>(null)
+  const addFieldTo = useAddFieldTo()
   // The list's view (V1), under the rendering.
   const [viewAnchor, setViewAnchor] = useState<HTMLElement | null>(null)
 
@@ -199,9 +211,13 @@ export function BlockMenu({
 
   // What the menu offers: drawn by the menu, and read by the palette and `/`
   // while this rendering's text holds the caret (K1).
+  const takesFields =
+    fieldRendering !== undefined && !protectedBlock && !(CONTAINER_KINDS as ReadonlyArray<string | null>).includes(blockKind)
   const entryProps = {
     onAddTag,
     addTagMultiCount,
+    // One node's fields: not offered on a multi-selection.
+    onAddField: batch || !takesFields ? undefined : () => { setAddFieldAnchor(pickerAnchor()) },
     // A note belongs to one block: not offered on a multi-selection.
     onEditNote: batch ? undefined : onEditNote,
     onAttachFile: batch ? undefined : onAttachFile,
@@ -294,6 +310,14 @@ export function BlockMenu({
             })
           }}
           onClose={() => { setBringBackAt(null) }}
+        />
+      )}
+      {addFieldAnchor && fieldRendering && (
+        <AddFieldPicker
+          anchorEl={addFieldAnchor}
+          blockId={blockId}
+          onClose={() => { setAddFieldAnchor(null) }}
+          onAdd={(propertyId) => { void addFieldTo(blockId, propertyId, fieldRendering) }}
         />
       )}
       {moveToAnchor && movablePlacement && (

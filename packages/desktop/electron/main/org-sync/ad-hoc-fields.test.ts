@@ -1,0 +1,101 @@
+// A field given to any node by hand (Add field…, docs/plans/ad-hoc-keys.md,
+// backlog #3), with no tag behind it.
+//
+// The window holds such a field until its first value: `getEmptyField` gives
+// its shape, and the value written through its address makes its row, `adhoc`
+// when no tag of the node binds the definition. Left empty, nothing is stored
+// and nothing reaches the file (the user's answer of 2026-12-20).
+
+import { describe, expect, it } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { openDatabase } from '../db/index.js'
+import { addPropertyValue, getBlockProperties, getEmptyField } from '../services/block-properties.js'
+import type { Ctx } from '../services/context.js'
+import { loadWorkspace } from './load.js'
+import { serializeWorkspace } from './sync.js'
+import { writtenValues } from '../../../test-support/org-text.js'
+import { writtenLabel } from '../services/labels.js'
+import { present } from '@aleph/shared'
+
+const PLAIN = 'ab000000-0000-4000-a000-000000000001'
+const TAGGED = 'ab000000-0000-4000-a000-000000000002'
+const STATUS = 'a2000000-0000-4000-a000-000000000001'
+const RATING = 'a2000000-0000-4000-a000-000000000002'
+const TAG_RECIPE = 'a3000000-0000-4000-a000-000000000001'
+const STAMP = '[2026-12-20 Sun 09:00]'
+
+const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
+
+// An untagged row, and a #recipe row whose tag binds Rating.
+const SOURCE = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Library
+${drawer('00000000-0000-0000-0000-000000000002')}*** A loose idea
+${drawer(PLAIN)}*** Lentil soup  :recipe:
+${drawer(TAGGED)}** Tags
+${drawer('00000000-0000-0000-0000-000000000004')}*** recipe
+${drawer(TAG_RECIPE)}**** Fields
+${drawer('a3000000-0000-4000-a000-000000000002', ':KIND: fields\n')}***** [[id:${RATING}][Rating]]
+** Properties
+${drawer('00000000-0000-0000-0000-000000000005')}*** Status
+${drawer(STATUS, ':TYPE: free\n:MULTI: true\n')}*** Rating
+${drawer(RATING, ':TYPE: free\n:MULTI: true\n')}`
+
+function withCtx<T>(fn: (ctx: Ctx) => T): T {
+  const dir = mkdtempSync(join(tmpdir(), 'aleph-ad-hoc-fields-'))
+  try {
+    const db = openDatabase(dir)
+    try {
+      loadWorkspace(db, SOURCE)
+      return fn({ db, requestOrgSync: () => {} })
+    } finally {
+      db.close()
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+describe('getEmptyField', () => {
+  it('gives an untagged node the property’s empty field, ad hoc, with nothing stored', () => {
+    const [field, stored] = withCtx((ctx) => [getEmptyField(ctx, PLAIN, STATUS), getBlockProperties(ctx, PLAIN)] as const)
+    expect(field).toMatchObject({ blockId: PLAIN, propertyId: STATUS, key: 'Status', source: 'adhoc', fromTag: null, values: [] })
+    expect(stored).toEqual([])
+  })
+
+  it('says a tag’s field is the tag’s', () => {
+    const field = withCtx((ctx) => getEmptyField(ctx, TAGGED, RATING))
+    expect(field).toMatchObject({ source: 'tag', fromTag: 'recipe' })
+  })
+
+  it('gives nothing for a property that isn’t there', () => {
+    expect(withCtx((ctx) => getEmptyField(ctx, PLAIN, 'a2000000-0000-4000-a000-0000000000ff'))).toBeNull()
+  })
+})
+
+describe('a field given by hand', () => {
+  it('takes its row with its first value, ad hoc, and comes back from the file', () => {
+    const [before, text, after] = withCtx((ctx) => {
+      // Each field as `[definition, source, its values as shown]` (a value follows its node, EA15b part 2).
+      const shape = () => getBlockProperties(ctx, PLAIN).map((p) => [p.propertyId, p.source, p.values.map((v) => writtenLabel(ctx.db, v.id) ?? v.value)])
+      const field = present(getEmptyField(ctx, PLAIN, STATUS))
+      addPropertyValue(ctx, { id: field.id, blockId: PLAIN, propertyId: STATUS }, 'draft', null)
+      const read = shape()
+      const written = serializeWorkspace(ctx.db)
+      loadWorkspace(ctx.db, written)
+      return [read, written, shape()] as const
+    })
+    expect(before).toEqual([[STATUS, 'adhoc', ['draft']]])
+    expect(writtenValues(text, PLAIN).map((v) => [v.property, v.title])).toEqual([['Status', 'draft']])
+    expect(after).toEqual([[STATUS, 'adhoc', ['draft']]])
+  })
+
+  it('left empty, writes nothing', () => {
+    const text = withCtx((ctx) => {
+      getEmptyField(ctx, PLAIN, STATUS)
+      return serializeWorkspace(ctx.db)
+    })
+    expect(writtenValues(text, PLAIN)).toEqual([])
+  })
+})

@@ -169,6 +169,9 @@ export class RecordedLocalDataService implements LocalDataService {
   getBlockProperties(blockId: string): Promise<BlockProperty[]> {
     return this.raw.getBlockProperties(blockId)
   }
+  getEmptyField(blockId: string, propertyId: string): Promise<BlockProperty | null> {
+    return this.raw.getEmptyField(blockId, propertyId)
+  }
   getPlacementCount(blockId: string) { return this.raw.getPlacementCount(blockId) }
   getRenderingCount(blockId: string) { return this.raw.getRenderingCount(blockId) }
   getPlaceCount(blockId: string) { return this.raw.getPlaceCount(blockId) }

@@ -1487,6 +1487,11 @@ export async function getBlockProperties(blockId: string): Promise<BlockProperty
   return invoke<BlockProperty[]>('get_block_properties', { blockId })
 }
 
+/** A field given to a node by hand, before its first value (Add field…, docs/plans/ad-hoc-keys.md). */
+export async function getEmptyField(blockId: string, propertyId: string): Promise<BlockProperty | null> {
+  return invoke<BlockProperty | null>('get_empty_field', { blockId, propertyId })
+}
+
 export async function addPropertyValue(
   field: FieldAddress,
   value: string,
