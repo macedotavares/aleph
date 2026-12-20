@@ -159,6 +159,7 @@
               }
             }
           },
+          "hidden" : false,
           "image-name" : "SVG Image 2.svg",
           "name" : "SVG Image 2",
           "position" : {

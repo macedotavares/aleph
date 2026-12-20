@@ -46,6 +46,7 @@ const BROKEN = id(16)
 const STOCK = id(17)
 const ALL_STOCK = id(18)
 const LAST = id(19)
+const SPLIT = id(20)
 /** The stock's rows: 60 lengths, 11 to 70. */
 const stockId = (n: number) => id(100 + n)
 const STOCK_ROWS = Array.from({ length: 60 }, (_, i) => `**** ${i + 11}\n${drawer(stockId(i + 11))}`).join('')
@@ -71,7 +72,8 @@ ${drawer(LINKED, FORMULA)}*** Broken =1/0
 ${drawer(BROKEN, FORMULA)}*** Stock
 ${drawer(STOCK)}${STOCK_ROWS}**** All stock =SIBLINGS
 ${drawer(ALL_STOCK, FORMULA)}*** after everything
-${drawer(LAST)}`
+${drawer(LAST)}**** Colours =TEXTSPLIT("red, green, blue"; ", ")
+${drawer(SPLIT, FORMULA)}`
 
 /** The workspace's headings, in order. */
 const headings = (dir: string) =>
@@ -345,6 +347,15 @@ test('a list of values: read-only rows with a dot, no caret on a press and no st
     expect(await caretAt(page)).toEqual({ block: DOUBLED, inList: false })
     await page.keyboard.press('Escape')
     expect(workspaceText(ws.dir)).toBe(before)
+  })
+})
+
+test('a text cut by TEXTSPLIT shows its pieces under the row, as read-only values (#1695)', async () => {
+  await withLists(async (page) => {
+    await open(page, LAST)
+    await expect(rest(page, SPLIT).locator('.formula-value')).toHaveText('red, green and blue')
+    await open(page, SPLIT)
+    await expect(listOf(page, SPLIT).locator('.formula-value-row .formula-value-text')).toHaveText(['red', 'green', 'blue'])
   })
 })
 

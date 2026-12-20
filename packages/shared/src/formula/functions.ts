@@ -12,6 +12,7 @@ import { approxAdd, readNumber, roundHalfAway } from './numbers.js'
 import { bool, date, dayNumber, ERRORS, fromDayNumber, num, type ErrorValue } from './values.js'
 import { LET_SIGNATURE, LIST_FUNCTIONS, type ListFunction } from './list-functions.js'
 import { TEXT_FUNCTIONS } from './text-functions.js'
+import { TEXT_LIST_FUNCTIONS, TEXT_PIECE_FUNCTIONS } from './text-pieces.js'
 import { present } from '../present'
 
 /** One item of an argument: its value, and whether it was typed or computed rather than read through a link. */
@@ -344,6 +345,7 @@ const DEFINITIONS: readonly ValueFunction[] = [
     run: (call) => date(call.today()),
   },
   ...TEXT_FUNCTIONS,
+  ...TEXT_PIECE_FUNCTIONS,
 ]
 
 /** `AND` (`all`) and `OR`: booleans and numbers; text and empty items in a list skipped, typed text an error. */
@@ -364,7 +366,9 @@ function logical(call: FormulaCall, all: boolean): FormulaValue {
 }
 
 /** The functions by name, in capitals: those that give a value, then those that give a list (FX6). */
-export const FORMULA_FUNCTIONS: ReadonlyMap<string, FormulaFunction> = new Map([...DEFINITIONS, ...LIST_FUNCTIONS].map((f) => [f.name, f]))
+export const FORMULA_FUNCTIONS: ReadonlyMap<string, FormulaFunction> = new Map(
+  [...DEFINITIONS, ...LIST_FUNCTIONS, ...TEXT_LIST_FUNCTIONS].map((f) => [f.name, f]),
+)
 
 /**
  * ANCESTOR's signature (#1576): the picker offers it with the functions and

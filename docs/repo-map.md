@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 804, most imported first.
+Showing 50 of 811, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 262 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 99 files
@@ -24,8 +24,8 @@ Showing 50 of 804, most imported first.
 - `PrimitiveType` (type) packages/shared/src/types/block.ts, 31 files
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 30 files
 - `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 30 files
+- `FormulaValue` (type) packages/shared/src/types/formula.ts, 27 files
 - `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 26 files
-- `FormulaValue` (type) packages/shared/src/types/formula.ts, 26 files
 - `SearchQuery` (interface) packages/shared/src/types/search.ts, 26 files
 - `contentToPlainText` (function) packages/shared/src/row-text.ts, 26 files
 - `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 25 files
@@ -48,12 +48,12 @@ Showing 50 of 804, most imported first.
 - `ReferenceEntry` (interface) packages/shared/src/types/block.ts, 15 files
 - `canonicalTagName` (function) packages/shared/src/tag-name.ts, 15 files
 - `labelOf` (function) packages/shared/src/row-text.ts, 14 files
+- `ERRORS` (const) packages/shared/src/formula/values.ts, 13 files
 - `FormulaResult` (type) packages/shared/src/types/formula.ts, 13 files
 - `QUOTE_KIND` (const) packages/shared/src/types/block.ts, 13 files
 - `calendarLabel` (function) packages/shared/src/calendar-names.ts, 13 files
 - `hostTimeZone` (function) packages/shared/src/time-zone.ts, 13 files
 - `BlockProperty` (interface) packages/shared/src/types/block.ts, 12 files
-- `ERRORS` (const) packages/shared/src/formula/values.ts, 12 files
 - `ListWindow` (interface) packages/shared/src/types/list-window.ts, 12 files
 - `rankByWords` (function) packages/shared/src/search-words.ts, 12 files
 - `CalendarDay` (interface) packages/shared/src/types/calendar-day.ts, 11 files

@@ -24,13 +24,13 @@ const LONGEST = 100_000
 const isError = (x: unknown): x is ErrorValue => typeof x === 'object' && x !== null && !Array.isArray(x)
 
 /** Argument `i` written as text; the error it holds, if any. */
-function textOf(call: FormulaCall, i: number): string | ErrorValue {
+export function textOf(call: FormulaCall, i: number): string | ErrorValue {
   const v = call.value(i).v
   return v.kind === 'error' ? v : toText(v, call.options.decimalMark)
 }
 
 /** Argument `i` as a whole number, cut toward zero, `least` or more; `fallback` when it is left out. */
-function countOf(call: FormulaCall, i: number, least: number, fallback: number): number | ErrorValue {
+export function countOf(call: FormulaCall, i: number, least: number, fallback: number): number | ErrorValue {
   if (i >= call.count || call.missing(i)) return fallback
   const n = toNumber(call.value(i).v, call.options.decimalMark)
   if (isError(n)) return n
@@ -55,7 +55,7 @@ function textsFrom(call: FormulaCall, from: number, skipEmpty: boolean): string[
 }
 
 /** Several texts and counts read from a call's first arguments, as a function reads them; the first error, if any. */
-function read<T extends readonly unknown[]>(...parts: { [K in keyof T]: T[K] | ErrorValue }): T | ErrorValue {
+export function read<T extends readonly unknown[]>(...parts: { [K in keyof T]: T[K] | ErrorValue }): T | ErrorValue {
   for (const p of parts) if (isError(p)) return p
   return parts as T
 }
@@ -152,7 +152,7 @@ function expand(template: string, m: RegExpMatchArray): string {
 }
 
 /** A pattern compiled with `flags`: with the Unicode flag, and without it where the pattern uses an escape only the older syntax allows. */
-function compile(pattern: string, flags: string): RegExp | null {
+export function compile(pattern: string, flags: string): RegExp | null {
   for (const f of [flags + 'u', flags]) {
     try {
       return new RegExp(pattern, f)

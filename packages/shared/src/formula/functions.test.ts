@@ -44,6 +44,10 @@ const TABLE: Record<string, string[]> = {
   TEXT: ['value: value, any', 'format: value, any'],
   VALUE: ['text: value, any'],
   REGEX: ['text: value, any', 'pattern: value, any', 'replacement: value, any, optional', 'flags or occurrence: value, any, optional'],
+  REGEXALL: ['text: value, any', 'pattern: value, any', 'flags: value, any, optional'],
+  TEXTSPLIT: ['text: value, any', 'separator: value, any', 'ignore empty: value, test, optional', 'match mode: value, number, optional'],
+  TEXTBEFORE: ['text: value, any', 'delimiter: value, any', 'instance: value, number, optional', 'match mode: value, number, optional'],
+  TEXTAFTER: ['text: value, any', 'delimiter: value, any', 'instance: value, number, optional', 'match mode: value, number, optional'],
   FILTER: ['list: list, any', 'test: list, test', 'fallback: value, any, optional'],
   SORT: ['list: list, any', 'index: value, number, optional', 'order: value, number, optional'],
   SORTBY: ['list: list, any', 'by: list, any, repeat', 'order: value, number, optional, repeat'],
@@ -61,7 +65,7 @@ describe('FORMULA_SIGNATURES', () => {
     for (const f of FORMULA_SIGNATURES) for (const a of f.args) expect(['number', 'test', 'any', 'level']).toContain(a.takes)
   })
 
-  it('lists the sixteen essentials, the nineteen text functions (#1695), ANCESTOR (#1576), and the four list functions, LET, the four graph functions and DAYOF (FX6)', () => {
+  it('lists the sixteen essentials, the nineteen text functions and the four that cut a text (#1695), ANCESTOR (#1576), and the four list functions, LET, the four graph functions and DAYOF (FX6)', () => {
     expect(FORMULA_SIGNATURES.map((f) => f.name).sort()).toEqual(Object.keys(TABLE).sort())
   })
 
@@ -75,6 +79,8 @@ describe('FORMULA_SIGNATURES', () => {
       'LINKS',
       'PLACES',
       'DESCENDANTS',
+      'TEXTSPLIT',
+      'REGEXALL',
     ])
     expect(FORMULA_SIGNATURES.find((f) => f.name === 'LET')?.gives).toBe('value')
     // DAYOF gives a node's day, and a list of days only for a list of nodes.

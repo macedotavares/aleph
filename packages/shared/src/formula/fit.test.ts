@@ -117,8 +117,10 @@ describe('wordCandidates', () => {
       { kind: 'function', name: 'LINKS' },
       { kind: 'function', name: 'PLACES' },
       { kind: 'function', name: 'REFS' },
+      { kind: 'function', name: 'REGEXALL' },
       { kind: 'function', name: 'SORT' },
       { kind: 'function', name: 'SORTBY' },
+      { kind: 'function', name: 'TEXTSPLIT' },
       { kind: 'function', name: 'UNIQUE' },
       { kind: 'word', name: 'ABOVE' },
       { kind: 'word', name: 'ANCESTORS' },
@@ -130,14 +132,14 @@ describe('wordCandidates', () => {
 
   it('gives the lists, TRUE and FALSE in an either place that takes a test, and no TODAY', () => {
     const all = names('', { shape: 'either', takes: 'test' })
-    expect(all).toHaveLength(30 + 7)
-    expect(all.slice(30)).toEqual(['ABOVE', 'ANCESTORS', 'CHILDREN', 'SIBLINGS', 'PARENT', 'FALSE', 'TRUE'])
+    expect(all).toHaveLength(32 + 7)
+    expect(all.slice(32)).toEqual(['ABOVE', 'ANCESTORS', 'CHILDREN', 'SIBLINGS', 'PARENT', 'FALSE', 'TRUE'])
     expect(all).not.toContain('TODAY')
   })
 
   it('gives everything but THIS and the words that stand for a list in an any place', () => {
     const all = names('', { shape: 'value', takes: 'any' })
-    expect(all).toHaveLength(46 + 3)
+    expect(all).toHaveLength(50 + 3)
     expect(all).toContain('PARENT')
     expect(all).toContain('ANCESTOR')
     expect(all).toContain('TRUE')
