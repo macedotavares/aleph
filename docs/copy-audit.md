@@ -686,7 +686,7 @@ Added 2026-12-16 with #1576 (`docs/plans/formula-ancestors.md`, section 7), writ
 
 ## Formulas: nodes and lists (FX6)
 
-Added 2026-12-20 with FX6 (`docs/plans/fx6-nodes-and-lists.md`, section 6, step 6), written with the UX copy skill against the guide. The pass kept the plan’s words and changed one: FL20 gained its next step. FL19 and FL20 replace the words of F19 and F26. A formula in a sentence and a formula row at rest show a list by the same words (FL14 to FL18). The phone draws the values the Mac works out and holds no string of its own. FL24 to FL27 are written here and reach the app with the steps their notes name.
+Added 2026-12-20 with FX6 (`docs/plans/fx6-nodes-and-lists.md`, section 6, step 6), written with the UX copy skill against the guide. The pass kept the plan’s words and changed one: FL20 gained its next step. FL19 and FL20 replace the words of F19 and F26. A formula in a sentence and a formula row at rest show a list by the same words (FL14 to FL18). The phone draws the values the Mac works out and holds no string of its own. FL24 to FL27 are written here and reach the app with the steps their notes name. FL28 joined with step 8.
 
 | # | Where in the app | Kind | String | Component | Source | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -713,10 +713,11 @@ Added 2026-12-20 with FX6 (`docs/plans/fx6-nodes-and-lists.md`, section 6, step 
 | FL21 | Formula · what is no node where a node goes | error | #VALUE! A node goes here: a link, THIS, PARENT or ANCESTOR(…). | formula/words | [words.ts](../packages/shared/src/formula/words.ts) | Says what to put there. |
 | FL22 | Formula · a property read on plain values | error | #VALUE! A property is read on nodes. This list holds plain values. | formula/words | [words.ts](../packages/shared/src/formula/words.ts) |  |
 | FL23 | Formula · a sort order that is neither | error | #VALUE! A sort order is 1, smallest first, or -1, largest first. | formula/words | [words.ts](../packages/shared/src/formula/words.ts) | The minus as it is typed in a formula. |
-| FL24 | Formula picker · the word THIS | helper | This formula’s node | formula/words | [words.ts](../packages/shared/src/formula/words.ts) | Step 8 offers THIS where a node goes, and adds the line. |
+| FL24 | Formula picker · the word THIS | helper | This formula’s node | formula/words | [words.ts](../packages/shared/src/formula/words.ts) | Offered where a node goes, such as REFS(THIS), since step 8. |
 | FL25 | Formula row · the list under it, named | label | Items of {name} | FormulaListRows | plan, step 7 | Heard by a screen reader alone. Step 7 builds the list. |
 | FL26 | Formula row · the list under it, with no name | label | Items of this formula | FormulaListRows | plan, step 7 | As FL25. The button under a long list is the existing “Show {n} more”. |
 | FL27 | AI apps · the guide | helper | A formula whose value is a list gives its items in read_node: nodes by id and text, values as text, the first 200. | connection-tools | plan, step 10 | Read by an app alone. Step 10 adds it after F10. |
+| FL28 | Formula picker · a property’s name, no property made yet | empty state | No properties yet. Add one to a node or a tag, and it appears here. | formula/FormulaPicker | [FormulaPicker.tsx](../packages/desktop/src/components/FormulaPicker.tsx) | Added with step 8, written with the UX copy skill. After REFS(node; a [ lists every property, so FF11’s “This node has no properties.” would name a node the list reads none of. With something typed, FF10. |
 
 ## The continuous calendar's end and folds (#1351)
 
