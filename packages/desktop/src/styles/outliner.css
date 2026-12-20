@@ -8675,8 +8675,11 @@ button.day-heading-label:hover {
    page's title, a pill, a crumb, a tab. At the name's size, on its first
    line, a word's gap after it, and outside the text, so the caret never
    enters it and the name is found and sorted without it. Apple Color Emoji
-   draws its picture above its line's centre by 0.055 of its size: the icon
-   drops by that to sit on the name's capitals (`.emoji-panel`). */
+   draws its picture above its line's centre by 0.055 of its size when the
+   line is the font's own (`.emoji-panel`): the icon drops by that to sit on
+   the name's capitals in the title, a crumb and a tab, each held within
+   0.75px from the pixels (e2e/page-icons.spec.ts). A box on the text's own
+   line takes its own drop, below. */
 .node-icon {
   display: inline-block;
   margin-right: 0.25em;
@@ -8698,6 +8701,18 @@ button.day-heading-label:hover {
   margin: calc(var(--row-first-line-center) - var(--node-icon-size) * 0.5) 4px 0 0;
   font-size: var(--node-icon-size);
   text-align: center;
+}
+
+/* A row's icon and a suggestion's stand in a box of line-height 1 centred on
+   the name's line, so the drop is the gap between two ink centres, measured
+   from the pixels at 12 to 30px: Apple Color Emoji's picture centres 0.031em
+   above its box's centre, Geist's capitals 0.015em above their line's, so
+   the picture drops 0.017em. The 0.055em above is the emoji's own line's.
+   At the body's 15px and each heading's 23, 21, 19 and 17px
+   it leaves the icon within 0.5px of the capitals, in both themes. */
+.node-icon--row,
+.suggestion-row .node-icon {
+  translate: 0 0.017em;
 }
 
 .outline-item-row:has(> .node-icon--row) {

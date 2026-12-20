@@ -9,10 +9,11 @@
 
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from 'playwright'
+import { present } from '@aleph/shared'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 import { drawer } from '../test-support/org-headings.js'
 import { editorOf, rowOf } from './rows.js'
-import { centreBelow, elementInk, textInk } from './ink.js'
+import { centreBelow, elementInk, inkIn, textInk } from './ink.js'
 
 const TRIP = 'ic000000-0000-4000-a000-000000000001'
 const TENT = 'ic000000-0000-4000-a000-000000000002'
@@ -42,6 +43,13 @@ ${drawer('00000000-0000-0000-0000-000000000005')}`
  * its picture lower, by 1.5 to 2 px at a row's and a title's size.
  */
 const ON_CAPITALS = process.platform === 'darwin' ? 1 : 2.5
+
+/**
+ * The rule for marks beside text (docs/testing.md): the icon's ink within
+ * 0.75 px of the capitals' on the Mac, where the drops are set. Linux's Noto
+ * draws its picture lower, so it keeps ON_CAPITALS' room.
+ */
+const ON_NAME = process.platform === 'darwin' ? 0.75 : 2.5
 
 const main = (page: Page): Locator => page.locator('.app-main:not(.app-main--side)')
 const mainRow = (page: Page, id: string): Locator => main(page).locator(`.outline-item-row[data-row-block-id="${id}"]`).first()
@@ -221,3 +229,160 @@ test('an emoji typed or pasted into the panel’s search finds itself and does n
     await ws.close()
   }
 })
+
+// The drop a node's icon takes is set from the pixels for each place it draws
+// (outliner.css, "A node's icon"): a row's and a suggestion's at the body's
+// size and at each heading size of a document, the title's, a crumb's, a
+// tab's and a link's, each within 0.75 px of the name's capitals, in both
+// themes (backlog #1716: a row's stood 1.0 px low).
+const ESSAY = 'ic000000-0000-4000-a000-000000000007'
+const part = (n: number) => `ic000000-0000-4000-a000-0000000002${String(n).padStart(2, '0')}`
+const PARTS = [1, 2, 3, 4, 5, 6, 7]
+const ESSAY_ORG = ORG.replace(
+  '** Favorites',
+  `*** Essay
+${drawer(ESSAY, ':LAYOUT: document\n')}**** Tone one
+${drawer(part(1), ':ICON: 🧭\n')}***** Tone two
+${drawer(part(2), ':ICON: 🌲\n')}****** Tone three
+${drawer(part(3), ':ICON: 🔥\n')}******* Tone four
+${drawer(part(4), ':ICON: 📌\n')}******** Tone five
+${drawer(part(5), ':ICON: ☎️\n')}********* Tone six
+${drawer(part(6), ':ICON: 🧭\n')}****** Tone paragraph
+${drawer(part(7), ':ICON: 🧭\n')}** Favorites`,
+).replace(`*** Trip plans\n${drawer(TRIP)}`, `*** Trip plans\n${drawer(TRIP, ':ICON: 🧭\n')}`)
+
+/** Waits until `el` has stopped moving: a page's title still settles after it opens. */
+async function still(el: Locator): Promise<void> {
+  let last = ''
+  await expect
+    .poll(
+      async () => {
+        const now = JSON.stringify(await el.boundingBox())
+        const same = now === last
+        last = now
+        return same
+      },
+      { intervals: [150] },
+    )
+    .toBe(true)
+}
+
+/** How far the icon's ink centre stands below the capitals' of `host`'s first "T". */
+async function gapOnCapitals(page: Page, icon: Locator, host: Locator): Promise<number> {
+  await still(icon)
+  await still(host)
+  const ink = await elementInk(page, icon, 0)
+  return centreBelow(ink, await textInk(page, host, 'T'))
+}
+
+/** The icon a link draws before its label: the ink in the box between the link's left edge and its first "T". */
+async function linkGapOnCapitals(page: Page, link: Locator): Promise<number> {
+  const at = await link.evaluate((el) => {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+    for (let n = walker.nextNode(); n !== null; n = walker.nextNode()) {
+      const i = (n.textContent ?? '').indexOf('T')
+      if (i < 0) continue
+      const range = document.createRange()
+      range.setStart(n, i)
+      range.setEnd(n, i + 1)
+      const b = range.getBoundingClientRect()
+      return { textLeft: b.x, top: el.getBoundingClientRect().y, bottom: b.bottom, size: parseFloat(getComputedStyle(el).fontSize) }
+    }
+    return null
+  })
+  if (at === null) throw new Error('no "T" in the link')
+  const width = at.size * 1.1
+  const ink = await inkIn(page, { x: at.textLeft - width, y: at.top, width: width - 1, height: at.bottom - at.top })
+  if (ink === null) throw new Error('the link draws no icon')
+  return centreBelow(ink, await textInk(page, link, 'T'))
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`a node's icon stands on its name's capitals within 0.75 px in a row, a heading, a suggestion, a link, a crumb, a tab and the title, ${theme}`, async () => {
+    const ws = await launchWith(ESSAY_ORG)
+    const { page } = ws
+    try {
+      await page.evaluate((t) => {
+        document.documentElement.setAttribute('data-theme', t)
+      }, theme)
+      await gotoSection(page, 'Notebook')
+      const gaps: Record<string, number> = {}
+      const park = () => page.mouse.move(1200, 880)
+
+      // A row, and a link to the page in another row.
+      await expect(mainRow(page, TRIP).locator('.node-icon--row')).toHaveText('🧭')
+      await expect.poll(() => linkIcon(page, TRIP)).toBe('"🧭"')
+      await park()
+      gaps['row'] = await gapOnCapitals(
+        page,
+        mainRow(page, TRIP).locator('.node-icon--row'),
+        main(page).locator(`.block-editor-input[data-block-id="${TRIP}"]`),
+      )
+      gaps['link'] = await linkGapOnCapitals(page, mainRow(page, ASK).locator(`.inline-link[data-link-id="${TRIP}"]`))
+
+      // The suggestions of ⌘F: the title's icon in its first line.
+      await page.keyboard.press('ControlOrMeta+f')
+      await page.locator('.global-search-input').fill('Trip')
+      const found = page.locator('.global-search-item', { hasText: 'Trip plans' }).first()
+      await expect(found.locator('.node-icon')).toHaveText('🧭')
+      await park()
+      const textBox = await found.evaluate((el) => {
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+        for (let n = walker.nextNode(); n !== null; n = walker.nextNode()) {
+          const i = (n.textContent ?? '').indexOf('T')
+          if (i < 0) continue
+          const range = document.createRange()
+          range.setStart(n, i)
+          range.setEnd(n, i + 1)
+          const b = range.getBoundingClientRect()
+          return { x: b.x + 1, y: b.y + 2, width: b.width - 2, height: b.height - 4 }
+        }
+        return null
+      })
+      // The typed word's band sits behind that "T": the band's corner is no ink, the letter is.
+      const caps = await inkIn(page, present(textBox))
+      const searchIcon = await elementInk(page, found.locator('.node-icon'), 0)
+      gaps['suggestion'] = centreBelow(searchIcon, present(caps))
+      await page.keyboard.press('Escape')
+
+      // The page's own title and, on a page under it, the crumb to it.
+      await openPage(page, TRIP, 'Trip plans')
+      await park()
+      gaps['title'] = await gapOnCapitals(page, main(page).locator('.node-icon--title'), main(page).locator('.hoist-title'))
+      await openPage(page, TENT, 'Pack the tent')
+      const crumb = main(page).locator('.breadcrumb-bar .crumb', { hasText: 'Trip plans' })
+      await park()
+      gaps['crumb'] = await gapOnCapitals(page, crumb.locator('.node-icon--crumb'), crumb)
+
+      // A document's headings at each size, and its paragraph.
+      await main(page).locator('.breadcrumb-bar .crumb').first().click()
+      await openPage(page, ESSAY, 'Essay')
+      await park()
+      for (const n of PARTS) {
+        const row = main(page)
+          .locator(`.outline-item-row[data-row-block-id="${part(n)}"]`)
+          .first()
+        const icon = row.locator('.node-icon--row')
+        await expect(icon).toHaveCount(1)
+        const size = await icon.evaluate((el) => getComputedStyle(el).fontSize)
+        gaps[`document row ${n} (${size})`] = await gapOnCapitals(page, icon, row.locator('.block-editor-input').first())
+      }
+      await main(page).locator('.breadcrumb-bar .crumb').first().click()
+
+      // A tab.
+      await mainRow(page, TRIP).click({ button: 'right' })
+      await page.locator('.block-context-menu-item', { hasText: 'Open in new tab' }).click()
+      const tab = page.locator('.titlebar-tab.is-active')
+      await expect(tab.locator('.node-icon--tab')).toHaveText('🧭')
+      await park()
+      gaps['tab'] = await gapOnCapitals(page, tab.locator('.node-icon--tab'), tab.locator('.titlebar-tab-title'))
+
+      for (const [place, gap] of Object.entries(gaps)) {
+        expect.soft(Math.abs(gap), `${place}: ${gap} px from its capitals`).toBeLessThanOrEqual(ON_NAME)
+      }
+      expect(Object.keys(gaps)).toHaveLength(6 + PARTS.length)
+    } finally {
+      await ws.close()
+    }
+  })
+}
