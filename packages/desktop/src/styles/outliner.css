@@ -1047,6 +1047,18 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
   transition: opacity var(--motion-quick) var(--ease-out);
 }
 
+/* A row on the way to the active row collapsing: its own accent segment, from
+   its bullet down, is drawn on the row and not in the children's body, so it
+   would hang at full length until the body went and then vanish at once
+   (backlog #1699, your Inbox, 2026-12-19; the grey guide above got the same
+   fix in #1679). It fades with the body, from the collapse's first frame. */
+.outline-item:not(.block-properties-item):has(> .outline-item-children > .outline-item:not(.block-properties-item):is(:focus-within, [data-on-path])) > .outline-item-row[data-collapsed]::after,
+.outline-item:not(.block-properties-item):has(> .outline-item-children > .formula-list > .outline-item:not(.block-properties-item):is(:focus-within, [data-on-path])) > .outline-item-row[data-collapsed]::after,
+.outline-item:not(.block-properties-item):has(> .outline-item-children > .settings-rows > .settings-row-children > .outline-item:not(.block-properties-item):is(:focus-within, [data-on-path])) > .outline-item-row[data-collapsed]::after {
+  opacity: 0;
+  transition: opacity var(--motion-flow) var(--ease-out);
+}
+
 /* The guide ends where the thread turns into the list's last row (your
    Inbox and answer, 2026-11-14): with the path in the last row, the thread
    covers the guide down to its curve, and the guide below it would run on
