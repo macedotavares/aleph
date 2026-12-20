@@ -17,7 +17,12 @@ export function headingLine(text: string, task: TaskState | null | undefined, ta
   // a space comes back. The single space after the stars is unconditional:
   // empty content emits a trailing space.
   const tagSuffix = tags !== undefined && tags.length > 0 ? `  :${tags.join(':')}:` : ''
-  return ` ${taskKeywordPrefix(task)}${text}${tagSuffix}`
+  // A load drops the spaces that start a line's text, so the writer drops
+  // them too: a row's text starting with a space (a split at a space leaves
+  // one) is the same row in the file as it is after a load (#1690). After a
+  // task keyword they stay, as the reader keeps them there.
+  const prefix = taskKeywordPrefix(task)
+  return ` ${prefix}${prefix === '' ? text.replace(/^\s+/u, '') : text}${tagSuffix}`
 }
 
 /** The text, keyword and tags a load reads from the line after a heading's stars. */
