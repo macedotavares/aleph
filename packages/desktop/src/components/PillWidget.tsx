@@ -148,6 +148,10 @@ export interface PillWidgetProps {
   // selected, its row's cell draws a box around the text and its tags; with
   // the caret beside it, its text breathes (outliner.css, D133).
   row?: boolean
+  // The row's cell takes a press on the widget's room beside the pill (a
+  // card's click opens its page): the widget places no caret for it and
+  // takes no focus. The pill's own press and the control after it stay its.
+  yieldsBlank?: boolean
   // A plain press that took a slot, after it took it: a single field of
   // fixed options opens its list (your Inbox, 2026-11-18).
   onPress?: ((widget: HTMLElement) => void) | undefined
@@ -191,6 +195,7 @@ export function PillWidget({
   chipOpen = false,
   after,
   row = false,
+  yieldsBlank = false,
   onPress,
   onKeyDownFirst,
 }: PillWidgetProps) {
@@ -262,6 +267,8 @@ export function PillWidget({
   const handleMouseDown = useCallback((e: ReactMouseEvent) => {
     // The control after the pill takes its own press.
     if ((e.target as HTMLElement).closest('[data-pill-after]')) return
+    // The widget fills the cell, so its room beside the pill is the cell's.
+    if (yieldsBlank && !(e.target as HTMLElement).closest('.clone-pill')) return
     // A file's chip, the pill of a clone of a file node: the press selects
     // it, and the click acts once no second press comes. A right-click is
     // the row's menu.
@@ -326,7 +333,7 @@ export function PillWidget({
     if (!pill) return
     setSlot(slotAt(row ? textBoxes(pill) : lineBoxes(pill), e.clientX, e.clientY))
     if (onPress && e.button === 0 && e.detail === 1 && rootRef.current) onPress(rootRef.current)
-  }, [readOnly, onLinkMouseDown, onOpenElsewhere, onEditCanonical, cancelPendingLink, onChipClick, row, onPress])
+  }, [readOnly, onLinkMouseDown, onOpenElsewhere, onEditCanonical, cancelPendingLink, onChipClick, row, onPress, yieldsBlank])
 
   // The chip is drawn from the content's HTML, so its open mark is set on it
   // after each draw, as a row's editor marks its own chips.

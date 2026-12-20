@@ -597,6 +597,7 @@ function OutlineItemRow(props: OutlineItemProps) {
                       chipOpen={cloneChipOpen}
                       after={quoteTools ?? undefined}
                       row
+                      yieldsBlank={listDress === 'card'}
                       onPress={rowGestures?.onPillPress}
                       onKeyDownFirst={rowGestures?.onPillKeyDown}
                     />

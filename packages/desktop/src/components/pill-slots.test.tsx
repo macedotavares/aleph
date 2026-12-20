@@ -63,3 +63,35 @@ describe('a control after the pill', () => {
     expect(onEditCanonical).toHaveBeenCalledTimes(1)
   })
 })
+
+describe("a widget whose blank is its row cell's (a clone card)", () => {
+  const press = { button: 0, detail: 1 }
+  const draw = (yieldsBlank: boolean, onPress: () => void) =>
+    render(
+      <PillWidget
+        content="[[id:72a2170a-96da-41d5-8fa6-75075fe35014][a passage]]"
+        blockId="b1"
+        onDetach={vi.fn()}
+        onAddText={vi.fn()}
+        row
+        yieldsBlank={yieldsBlank}
+        onPress={onPress}
+      />,
+    ).container
+
+  it("takes no press beside the pill, and keeps the pill's own", () => {
+    const onPress = vi.fn()
+    const container = draw(true, onPress)
+    fireEvent.mouseDown(present(container.querySelector('.pill-widget')), press)
+    expect(onPress).not.toHaveBeenCalled()
+    fireEvent.mouseDown(present(container.querySelector('.clone-pill')), press)
+    expect(onPress).toHaveBeenCalledTimes(1)
+  })
+
+  it('takes a press beside the pill otherwise, to place its caret', () => {
+    const onPress = vi.fn()
+    const container = draw(false, onPress)
+    fireEvent.mouseDown(present(container.querySelector('.pill-widget')), press)
+    expect(onPress).toHaveBeenCalledTimes(1)
+  })
+})

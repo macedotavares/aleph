@@ -189,47 +189,97 @@ const TAGGED = withLayout('cards')
     `** Tags\n${drawer('00000000-0000-0000-0000-000000000004')}*** project\n${drawer(PROJECT_TAG)}`,
   )
 
+/**
+ * Presses the right end of the title cell of the card at `index` (or its
+ * pill's middle, `on` 'pill'), holds it as
+ * a person's press is, and returns the caret's place on every selection and
+ * focus change and on every frame from the press to the opened page, whose
+ * title is `title` (none to wait for when it is `null`).
+ */
+async function pressLogOnCard(ws: Workspace, index: number, title: string | null, on: 'blank' | 'pill' = 'blank'): Promise<string[]> {
+  const { page } = ws
+  await openShelf(page)
+  const cards = main(page).locator('.card-grid > .outline-item.card-row')
+  await expect(cards.nth(index)).toBeVisible()
+  const cell = present(await cards.nth(index).locator('.block-title-cell').first().boundingBox())
+  // The cell's right end, past its text and tags.
+  let at = { x: cell.x + cell.width - 6, y: cell.y + cell.height / 2 }
+  if (on === 'pill') {
+    const pill = present(await cards.nth(index).locator('.clone-pill').first().boundingBox())
+    at = { x: pill.x + pill.width / 2, y: pill.y + pill.height / 2 }
+  }
+  await page.evaluate(() => {
+    const log: string[] = []
+    const note = (what: string) => {
+      const sel = window.getSelection()
+      const node = sel?.focusNode ?? null
+      const el = node instanceof Element ? node : (node?.parentElement ?? null)
+      const caret = sel !== null && sel.isCollapsed && el?.closest('[contenteditable="true"]') != null
+      const widget = document.activeElement?.closest('[data-pill-widget]') != null
+      log.push(`${what}: ${caret ? 'caret' : widget ? 'pill focused' : 'none'}`)
+      document.documentElement.dataset['pressLog'] = log.join('|')
+    }
+    document.addEventListener('selectionchange', () => {
+      note('selectionchange')
+    })
+    document.addEventListener('focusin', () => {
+      note('focusin')
+    })
+    const frame = () => {
+      note('frame')
+      requestAnimationFrame(frame)
+    }
+    requestAnimationFrame(frame)
+  })
+  await page.mouse.move(at.x, at.y)
+  await page.mouse.down()
+  // Held as a person's press is, over several frames.
+  await page.waitForTimeout(250)
+  await page.mouse.up()
+  await page.waitForTimeout(800)
+  const log = (await page.evaluate(() => document.documentElement.dataset['pressLog'] ?? '')).split('|')
+  if (title !== null) await expect(main(page).locator('.hoist-title')).toHaveText([title])
+  expect(log.length).toBeGreaterThan(5)
+  return log
+}
+
 test("a press on the blank of a tagged card's title puts no caret in it, before the click opens the page", async () => {
   const ws = await launchWith(TAGGED)
   try {
-    const { page } = ws
-    await openShelf(page)
-    const cards = main(page).locator('.card-grid > .outline-item.card-row')
-    await expect(cards).toHaveCount(3)
-    const cell = present(await cards.nth(0).locator('.block-title-cell').first().boundingBox())
-    // The cell's right end, past its text and tags.
-    const at = { x: cell.x + cell.width - 6, y: cell.y + cell.height / 2 }
-    await page.evaluate(() => {
-      const log: string[] = []
-      const note = (what: string) => {
-        const sel = window.getSelection()
-        const node = sel?.focusNode ?? null
-        const el = node instanceof Element ? node : (node?.parentElement ?? null)
-        const caret = sel !== null && sel.isCollapsed && el?.closest('[contenteditable="true"]') != null
-        log.push(`${what}: ${caret ? 'caret' : 'none'}`)
-        document.documentElement.dataset['pressLog'] = log.join('|')
-      }
-      document.addEventListener('selectionchange', () => {
-        note('selectionchange')
-      })
-      document.addEventListener('focusin', () => {
-        note('focusin')
-      })
-      const frame = () => {
-        note('frame')
-        requestAnimationFrame(frame)
-      }
-      requestAnimationFrame(frame)
-    })
-    await page.mouse.move(at.x, at.y)
-    await page.mouse.down()
-    // Held as a person's press is, over several frames.
-    await page.waitForTimeout(250)
-    await page.mouse.up()
-    await expect(main(page).locator('.hoist-title')).toHaveText(['🌱 Seeds'])
-    const log = (await page.evaluate(() => document.documentElement.dataset['pressLog'] ?? '')).split('|')
-    expect(log.length).toBeGreaterThan(5)
+    const log = await pressLogOnCard(ws, 0, '🌱 Seeds')
     expect(log.filter((entry) => !entry.endsWith(': none'))).toEqual([])
+  } finally {
+    await ws.close()
+  }
+})
+
+// A clone card, a child that is a sole link, rests as a pill whose widget
+// fills the title cell and is wider than the pill: a press right of the pill
+// focused it and drew the caret after it, and the page did not open (backlog
+// #1718). Only a press on the pill's own link is the pill's.
+const PEBBLES = 'pl000000-0000-4000-a000-000000000050'
+const CLONE_CARD = withLayout('cards')
+  .replace(drawer(LOOSE), `${drawer(LOOSE)}**** [[id:${PEBBLES}][Pebbles]]\n${drawer(id(50))}`)
+  .replace(
+    `** Tags\n`,
+    `*** [[id:${PEBBLES}][Pebbles]]\n${drawer(id(51))}** Library\n${drawer('00000000-0000-0000-0000-000000000002')}*** Pebbles\n${drawer(PEBBLES)}** Tags\n`,
+  )
+
+test("a press on the blank of a clone card's title puts no caret in it and does not focus its pill, before the click opens the page", async () => {
+  const ws = await launchWith(CLONE_CARD)
+  try {
+    const log = await pressLogOnCard(ws, 3, 'Pebbles')
+    expect(log.filter((entry) => !entry.endsWith(': none'))).toEqual([])
+  } finally {
+    await ws.close()
+  }
+})
+
+test("a press on a clone card's pill is still the pill's: it takes the focus", async () => {
+  const ws = await launchWith(CLONE_CARD)
+  try {
+    const log = await pressLogOnCard(ws, 3, null, 'pill')
+    expect(log).toContain('focusin: pill focused')
   } finally {
     await ws.close()
   }
