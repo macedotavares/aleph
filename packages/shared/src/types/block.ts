@@ -1127,8 +1127,6 @@ export interface BlockReferences {
   clonedIn: ClonedInEntry[]
   clonedInTotal: number
   appearsAsProperty: PropertyReferenceGroup[]
-  // Tag names whose schema references this block as a property. Only
-  // populated when the hoisted block is a property definition.
   /**
    * The tag BLOCKS whose `Fields` container binds this property.
    *
@@ -1138,6 +1136,8 @@ export interface BlockReferences {
    * render through the row primitive like everything else.
    */
   usedByTags: ReferenceEntry[]
+  /** The nodes holding this property with no tag giving it, ad hoc (docs/plans/ad-hoc-keys.md, step 4). */
+  heldBy: ReferenceEntry[]
   /**
    * The tag blocks that extend this one (T7). Only populated when the hoisted
    * block is a tag.

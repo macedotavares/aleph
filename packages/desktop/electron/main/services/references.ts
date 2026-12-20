@@ -443,6 +443,23 @@ export function getBlockReferences(
     blockId,
   ).map(tagEntry)
 
+  // --- 7b. The nodes holding this property ad hoc, each at its first place outside the Library ---
+  const heldBy = referenceEntries(
+    ctx,
+    rawAll(
+      ctx.db,
+      'SELECT b.id, b.content, b.type, b.kind, b.created_at, b.updated_at, ' +
+        '       pl.id, pl.block_id, pl.parent_id, pl.position, pl.created_at, pl.is_reference ' +
+        'FROM block_properties bp JOIN blocks b ON b.id = bp.block_id ' +
+        'JOIN placements pl ON pl.id = (SELECT p.id FROM placements p WHERE p.block_id = b.id ORDER BY p.parent_id = ?, p.created_at LIMIT 1) ' +
+        "WHERE bp.property_id = ? AND bp.source = 'adhoc' AND b.id NOT IN (SELECT block_id FROM trash) " +
+        'AND EXISTS (SELECT 1 FROM block_property_values v WHERE v.property_id = bp.id) ' +
+        'ORDER BY b.content COLLATE NOCASE',
+      LIBRARY_BLOCK_ID,
+      blockId,
+    ).map((r) => ({ ...blockAndPlaceOf(r), placementCount: 1, referenceCount: 0 })),
+  )
+
   // --- 8. Tags that extend this one (T7), when this block is a tag ---
   const extendedBy: ReferenceEntry[] = rawAll(
     ctx.db,
@@ -566,6 +583,7 @@ export function getBlockReferences(
     clonedInTotal,
     appearsAsProperty,
     usedByTags,
+    heldBy,
     extendedBy,
     clippings,
     clipDocument,

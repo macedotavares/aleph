@@ -19,6 +19,7 @@ import { writtenValues } from '../../../test-support/org-text.js'
 import { writtenLabel } from '../services/labels.js'
 import { present, type FilterNode } from '@aleph/shared'
 import { executeSearchQuery } from '../services/search.js'
+import { getBlockReferences } from '../services/references.js'
 import { updateBlock } from '../services/block-edits.js'
 import { removePlacement } from '../services/placement-edits.js'
 
@@ -167,5 +168,20 @@ describe('a clause on a bare key', () => {
 
   it('finds nothing for a key nothing holds', async () => {
     expect(await found({ kind: 'property', key: 'Weather', op: 'exists', values: [] })).toEqual([])
+  })
+})
+
+// A property's References (step 4): "Held by" lists the nodes holding it
+// with no tag giving it; a tag's field is the tag's, under "Used by tags".
+describe('Held by', () => {
+  it('lists the nodes holding the property ad hoc, not those a tag gives it to', () => {
+    const [status, rating] = withCtx((ctx) => {
+      addPropertyValue(ctx, { id: present(getEmptyField(ctx, PLAIN, STATUS)).id, blockId: PLAIN, propertyId: STATUS }, 'draft', null)
+      addPropertyValue(ctx, { id: present(getEmptyField(ctx, TAGGED, RATING)).id, blockId: TAGGED, propertyId: RATING }, 'five', null)
+      const held = (id: string) => getBlockReferences(ctx, id, 50, 0, 50, 0, 50, 0, null).heldBy.map((e) => e.block.id)
+      return [held(STATUS), held(RATING)] as const
+    })
+    expect(status).toEqual([PLAIN])
+    expect(rating).toEqual([])
   })
 })

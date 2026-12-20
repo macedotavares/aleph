@@ -39,6 +39,7 @@ function refs(mentionedInTotal: number): BlockReferences {
     clonedInTotal: 0,
     appearsAsProperty: [],
     usedByTags: [],
+    heldBy: [],
     extendedBy: [],
     clippings: [],
     clipDocument: null,

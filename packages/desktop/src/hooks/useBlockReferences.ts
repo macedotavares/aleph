@@ -63,7 +63,7 @@ function rowsOf(refs: BlockReferences | null, unlinked: UnlinkedMentions | null,
   return [
     ...(refs === null
       ? []
-      : [refs.mentionedIn, refs.clonedIn.map((e) => e.parent), refs.usedByTags, refs.extendedBy, refs.clippings]),
+      : [refs.mentionedIn, refs.clonedIn.map((e) => e.parent), refs.usedByTags, refs.heldBy, refs.extendedBy, refs.clippings]),
     unlinked?.entries ?? [],
     ...[...pages.values()].map((page) => page.entries),
   ]
@@ -295,6 +295,7 @@ export function useBlockReferences(blockId: string, currentParentId: string | nu
         ...references.appearsAsProperty.flatMap((g) => g.entries),
         ...[...propertyPages.values()].flatMap((p) => p.entries),
         ...references.usedByTags,
+        ...references.heldBy,
         ...references.extendedBy,
         ...references.clippings,
       ]
