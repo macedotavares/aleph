@@ -338,6 +338,26 @@ describe('a connection', () => {
     expect(read.properties.find((p) => p.name === 'director')?.values).toBe('text')
   })
 
+  // Ad hoc keys (docs/plans/ad-hoc-keys.md, backlog #3): a key a node holds that no property defines is listed,
+  // and a search finds it by name; a property given to a node by none of its tags lists the node under held.
+  it('lists the keys no property defines, and a search node finds a node by one', async () => {
+    loadWorkspace(db, SOURCE.replace(`:ID: ${PROJECT}\n`, `:ID: ${PROJECT}\n:mood: calm\n`))
+    const { read: listed } = await call<{ keys?: string[] }>('tags_and_properties', {})
+    expect(listed.keys).toEqual(['mood'])
+    const { read } = await call<{ rows: Array<{ id: string }> }>('add_search_node', {
+      parent: HOME,
+      title: 'Calm ones',
+      query: { kind: 'property', key: 'mood', op: 'eq', values: ['calm'] },
+    })
+    expect(read.rows.map((r) => r.id)).toEqual([PROJECT])
+  })
+
+  it('answers the nodes holding a property that none of their tags gives them', async () => {
+    await call('set_property', { id: PROJECT, property: 'Director', node: PERSON })
+    const { read } = await call<{ held?: Array<{ id: string }> }>('references', { id: DIRECTOR })
+    expect(read.held?.map((r) => r.id)).toContain(PROJECT)
+  })
+
   it('names a property whose values are nodes a node property, whatever its type', async () => {
     updatePropertyDefinition(ctx(), DIRECTOR, { valuesMode: 'nodes' })
     const { read } = await call<{ properties: Array<{ name: string; values: string }> }>('tags_and_properties', {})

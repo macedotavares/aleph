@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from 'react'
-import type { PropertyDefinition, TagOp } from '@aleph/shared'
+import { isBareKeyId, type PropertyDefinition, type TagOp } from '@aleph/shared'
 import { useTagSchemas } from './useTagSchemas.js'
 import { localDataService } from '../services/local-data-service.js'
 import { formatPropertyName } from '../lib/property-display.js'
-import { allowedPropertiesFor, isBareKeyId, positiveTagsOf, type ClauseDraft, type Combinator, type PanelDraft } from '../lib/search-draft.js'
+import { allowedPropertiesFor, positiveTagsOf, type ClauseDraft, type Combinator, type PanelDraft } from '../lib/search-draft.js'
 
 /**
  * What the tags and properties already chosen leave open to the search

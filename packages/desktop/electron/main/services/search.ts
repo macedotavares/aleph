@@ -5,7 +5,7 @@
 
 import type { BlockWithPlacement, FilterNode, PropertyOp, PropertyValueCount, SearchQuery, SearchRelation, SemanticHit, ShapeFilter, TaskFilterState, TypedValue } from '@aleph/shared'
 import { holderPartOfSql } from './tag-field-settings.js'
-import { ANCHOR_BLOCK_IDS, CODE_KIND, QUOTE_KIND, CONTAINER_KINDS, CONTENT_KIND_FILTERS, DEFAULT_SEARCH_LIMIT, KIND_FILTERS, MEANING_DEFAULT_COUNT, TAGS_BLOCK_ID, THIS_DAY, holdsMeaningClause, meaningUnderNot, foldValueText, tagFilterParts, typedWords, present } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, CODE_KIND, QUOTE_KIND, CONTAINER_KINDS, CONTENT_KIND_FILTERS, DEFAULT_SEARCH_LIMIT, KIND_FILTERS, MEANING_DEFAULT_COUNT, BARE_KEY_ID, TAGS_BLOCK_ID, THIS_DAY, holdsMeaningClause, meaningUnderNot, foldValueText, tagFilterParts, typedWords, present } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
 import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID } from '@aleph/org'
 import { AppError, nowMs, toBlock, toPlacement, type Ctx } from './context.js'
@@ -109,11 +109,10 @@ function resolvePropertyKeys(db: Database, node: FilterNode): void {
 // ---------------------------------------------------------------------------
 
 /** A clause's field: a definition's id, or `key:` and a bare key no definition names, as a row holds it. */
-export const BARE_KEY = 'key:'
-const FIELD_ID_SQL = `COALESCE(bp.property_id, '${BARE_KEY}' || bp.key)`
+const FIELD_ID_SQL = `COALESCE(bp.property_id, '${BARE_KEY_ID}' || bp.key)`
 const DEFINITION_OR_BARE_KEY_SQL =
   'SELECT pd.id FROM property_definitions pd CROSS JOIN blocks b ON b.id = pd.id WHERE b.content = ? ' +
-  `UNION ALL SELECT '${BARE_KEY}' || bp.key FROM block_properties bp WHERE bp.property_id IS NULL AND bp.key = ? LIMIT 1`
+  `UNION ALL SELECT '${BARE_KEY_ID}' || bp.key FROM block_properties bp WHERE bp.property_id IS NULL AND bp.key = ? LIMIT 1`
 
 /**
  * The value rows of one field on the outer `blocks b` row, each joined to the
@@ -727,7 +726,7 @@ function propertyCandidate(node: Extract<FilterNode, { kind: 'property' }>): Can
   // op needs the field filled.
   if (node.propertyId === undefined || node.propertyId === null || passesEmpty(node)) return null
   // A bare key's holders, whatever its values: it has no type to read a day or a node by.
-  if (node.propertyId.startsWith(BARE_KEY)) return { sql: 'SELECT block_id AS id FROM block_properties WHERE property_id IS NULL AND key = ?', params: [node.propertyId.slice(BARE_KEY.length)] }
+  if (node.propertyId.startsWith(BARE_KEY_ID)) return { sql: 'SELECT block_id AS id FROM block_properties WHERE property_id IS NULL AND key = ?', params: [node.propertyId.slice(BARE_KEY_ID.length)] }
   // Is a day or a moment: the holders of the values on that day (D15, #1587).
   const day = node.op === 'eq' ? clauseDay(node.values, formatLocalDate(new Date())) : null
   if (day !== null) return { sql: DATE_HOLDERS_ON_DAY_SQL, params: [day, day, day, node.propertyId] }

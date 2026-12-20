@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { present, type PropertyDefinition, type SearchQuery } from '@aleph/shared'
-import { allowedPropertiesFor, draftHoldsThisDay, draftToQuery, isBareKeyId, queryToDraft, withBareKeys } from '../lib/search-draft.js'
+import { isBareKeyId, present, withBareKeys, type PropertyDefinition, type SearchQuery } from '@aleph/shared'
+import { allowedPropertiesFor, draftHoldsThisDay, draftToQuery, queryToDraft } from '../lib/search-draft.js'
 
 // Property clauses are the part of a saved search a user can't retype from
 // memory, and a dropped clause is silent — the search just quietly returns

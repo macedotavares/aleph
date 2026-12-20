@@ -3,10 +3,9 @@
 // (docs/plans/ad-hoc-keys.md, step 3).
 
 import { useEffect, useMemo, useState } from 'react'
-import type { PropertyDefinition } from '@aleph/shared'
+import { withBareKeys, type PropertyDefinition } from '@aleph/shared'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
-import { withBareKeys } from '../lib/search-draft.js'
 
 /** `definitions` and the bare keys no definition names, read again as the workspace changes. */
 export function useSearchFields(definitions: readonly PropertyDefinition[]): PropertyDefinition[] {

@@ -12,6 +12,7 @@ import { canonicalTagName,
   isThisNode,
   KIND_FILTERS,
   ORIGIN_FILTERS,
+  bareKeyDefinition,
   THIS_NODE,
   THIS_DAY,
   THIS_NODE_LABELS,
@@ -26,6 +27,7 @@ import { flattenOrgLabel } from '@aleph/org'
 import type { Ctx } from './context.js'
 import { AppError } from './context.js'
 import { getOptionsContainer, getPropertyDefinitions } from './property-definitions.js'
+import { bareKeys } from './adhoc-properties.js'
 import { liveTagIdOf } from './tag-lineage.js'
 
 type Db = Ctx['db']
@@ -81,6 +83,13 @@ class Reader {
   private definitions(): PropertyDefinition[] {
     this.defs ??= getPropertyDefinitions(this.ctx)
     return this.defs
+  }
+
+  /** A key nodes hold that no property defines, read as a Text property of its name (docs/plans/ad-hoc-keys.md). */
+  private bareKey(key: string): PropertyDefinition | undefined {
+    const keys = bareKeys(this.ctx)
+    const name = keys.find((k) => k === key) ?? keys.find((k) => k.toLowerCase() === key.trim().toLowerCase())
+    return name === undefined ? undefined : bareKeyDefinition(name)
   }
 
   private choice<T extends string>(path: string, key: string, list: readonly T[], x: unknown): T | null {
@@ -203,7 +212,7 @@ class Reader {
     const op = this.choice(path, 'op', PROPERTY_OPS, given['op'])
     if (key === null) return null
     const defs = this.definitions()
-    const def = defs.find((d) => d.name === key) ?? defs.find((d) => d.name.toLowerCase() === key.trim().toLowerCase())
+    const def = defs.find((d) => d.name === key) ?? defs.find((d) => d.name.toLowerCase() === key.trim().toLowerCase()) ?? this.bareKey(key)
     if (def === undefined) return this.problem(path, noProperty(key))
     if (op === null) return null
     if (op === 'exists' || op === 'not-exists') return { kind: 'property', key: def.name, op, values: [] }

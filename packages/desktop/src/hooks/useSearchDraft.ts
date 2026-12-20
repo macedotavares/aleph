@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from 'react'
-import type { PropertyDefinition } from '@aleph/shared'
+import { withBareKeys, type PropertyDefinition } from '@aleph/shared'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { useHoldReveal } from '../contexts/RevealGate.js'
 import { localDataService } from '../services/local-data-service.js'
-import { draftToQuery, queryToDraft, withBareKeys, type ClauseDraft, type PanelDraft, type QuerySource } from '../lib/search-draft.js'
+import { draftToQuery, queryToDraft, type ClauseDraft, type PanelDraft, type QuerySource } from '../lib/search-draft.js'
 
 const SAVE_DEBOUNCE_MS = 250
 
