@@ -1,7 +1,7 @@
 // The row's editor: code block, keys, selection mention, tag input and mention.
 // Split out of OutlineItem.tsx (code health, CH3 step 4): the code is moved as it was.
 import { useCodeBlock } from '../../hooks/useCodeBlock.js'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useBlockEditor } from '../../hooks/useBlockEditor.js'
 import { canonicalTagName, displayTagName } from '@aleph/shared'
 import { historyStore, flushTextEdit, attachToTextEdit } from '../../services/history/index.js'
@@ -12,6 +12,7 @@ import { fieldChipKeyDown } from '../../lib/formula-field-edit.js'
 import { fieldChipOpenKeyDown } from '../../lib/formula-field-open.js'
 import { useFieldChipOpening } from '../../hooks/useFieldChipOpening.js'
 import { useFormulaRow } from '../../hooks/useFormulaRow.js'
+import { useRowIntoField } from '../../hooks/useRowIntoField.js'
 import { useFormulaAssist } from '../../hooks/useFormulaAssist.js'
 import { useInlineFormulas } from '../../hooks/useInlineFormulas.js'
 import { equalsMakesFormula, nameMakesFormula, shownFormula } from '../../lib/formula-text.js'
@@ -118,6 +119,38 @@ export function useRowEditor(
     bump,
   })
 
+  // `name::` typed first makes the row a field of its parent (docs/plans/ad-hoc-keys.md, step 2): a plain row
+  // of the tree under a plain node, not a value, nor in a tag's Fields or Template, nor at the Library's top.
+  const { parentBlockId, parentKind, parentIsCalendarBlock, parentPlacementId } = props
+  const takesField =
+    canBecomeCode &&
+    taskState === null &&
+    fieldHolderId === undefined &&
+    rowGestures === undefined &&
+    !atLibraryTop &&
+    !underDefinition &&
+    (parentKind ?? null) === null &&
+    parentIsCalendarBlock !== true &&
+    parentBlockId !== '' &&
+    !PROTECTED_IDS.has(parentBlockId)
+  const placement = item.placement
+  const hasNote = (item.block.note ?? '') !== ''
+  const fieldPlace = useMemo(
+    () =>
+      takesField && placement !== null
+        ? {
+            blockId: item.block.id,
+            placementId: placement.id,
+            position: placement.position,
+            parentId: parentBlockId,
+            parentPlacementId: parentPlacementId ?? undefined,
+            hasNote,
+          }
+        : null,
+    [takesField, placement, item.block.id, parentBlockId, parentPlacementId, hasNote],
+  )
+  const onFieldPrefix = useRowIntoField(fieldPlace)
+
   // A property's name draws `{=` as text and takes no chip (#1580), as a tag's does: set before the editor paints.
   useLayoutEffect(() => {
     if (isPropertyDefinition) divRef.current?.setAttribute(NO_INLINE_FORMULAS, '')
@@ -195,6 +228,7 @@ export function useRowEditor(
     singleRow: atLibraryTop || listingOnly,
     onToggleTask: taskActions.cmdEnter,
     onTaskPrefix: taskable && taskState === null ? taskActions.typedPrefix : undefined,
+    onFieldPrefix,
     onSearchPrefix:
       !PROTECTED_IDS.has(item.block.id) && !isSearchKind
         ? async () => {

@@ -3,7 +3,7 @@ import { FAVORITES_BLOCK_ID, present } from '@aleph/shared'
 import type { LocalDataService } from '../local-data-service.js'
 import { historyStore } from './history-store.js'
 import { mirrorBlockTexts } from './dom-writes.js'
-import { flushTextEdit } from './text-edit-coalesce.js'
+import { flushTextEdit, rebaseTextEdit } from './text-edit-coalesce.js'
 import { bridgeBump } from '../data-version-bridge.js'
 import { markTouched } from '../../lib/undo-mark.js'
 import { announceStaysInLibrary } from '../../lib/stays-in-library.js'
@@ -491,5 +491,39 @@ export async function recordAddToTagFields(
     await svc().addTagProperty(tag, propertyId)
     historyStore.run({ kind: 'addTagProperty', tag, propertyId })
   }, null)
+  bridgeBump()
+}
+
+/** The row `name::` was typed in (docs/plans/ad-hoc-keys.md, step 2). */
+export interface RowIntoField {
+  placementId: string
+  blockId: string
+  parentId: string
+  position: string
+}
+
+/**
+ * `name::` typed in a row: the row itself, with its id, note and rows, becomes
+ * the first value of its parent's field, as one step. The caller has stored
+ * the text as typed, under the typing's own step, so an undo puts the row
+ * back with `name::` in it, as an autoformat's undo does.
+ */
+export async function recordRowIntoField(row: RowIntoField, field: FieldAddress, text: { typed: string; rest: string }): Promise<void> {
+  const { blockId, placementId, parentId, position } = row
+  await historyStore.batch(
+    `row-into-field-${blockId}`,
+    async () => {
+      await svc().updateBlock(blockId, text.rest, null)
+      rebaseTextEdit(blockId, text.rest)
+      historyStore.run({ kind: 'updateBlock', blockId, before: text.typed, after: text.rest, beforeKind: null, afterKind: null }, blockId)
+      // Out of the outline first: a value naming a row still there would file it in the Library as a clone,
+      // and the file would write it there; with no other place, the field writes it in full.
+      await svc().removePlacement(placementId)
+      historyStore.run({ kind: 'removePlacement', placementId, blockId, parentId, position })
+      const value = await svc().addPropertyValue(field, text.rest, blockId)
+      historyStore.run({ kind: 'addPropertyValue', valueId: value.id, field, value: text.rest, refBlockId: blockId })
+    },
+    blockId,
+  )
   bridgeBump()
 }

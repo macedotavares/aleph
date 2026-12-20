@@ -18,9 +18,13 @@ import { serializeWorkspace } from './sync.js'
 import { writtenValues } from '../../../test-support/org-text.js'
 import { writtenLabel } from '../services/labels.js'
 import { present } from '@aleph/shared'
+import { updateBlock } from '../services/block-edits.js'
+import { removePlacement } from '../services/placement-edits.js'
 
 const PLAIN = 'ab000000-0000-4000-a000-000000000001'
 const TAGGED = 'ab000000-0000-4000-a000-000000000002'
+const ROW = 'ab000000-0000-4000-a000-000000000003'
+const UNDER_ROW = 'ab000000-0000-4000-a000-000000000004'
 const STATUS = 'a2000000-0000-4000-a000-000000000001'
 const RATING = 'a2000000-0000-4000-a000-000000000002'
 const TAG_RECIPE = 'a3000000-0000-4000-a000-000000000001'
@@ -28,11 +32,13 @@ const STAMP = '[2026-12-20 Sun 09:00]'
 
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
 
-// An untagged row, and a #recipe row whose tag binds Rating.
+// An untagged row holding a row with one of its own, and a #recipe row whose tag binds Rating.
 const SOURCE = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Library
 ${drawer('00000000-0000-0000-0000-000000000002')}*** A loose idea
-${drawer(PLAIN)}*** Lentil soup  :recipe:
+${drawer(PLAIN)}**** Status:: first draft
+${drawer(ROW)}***** a point under it
+${drawer(UNDER_ROW)}*** Lentil soup  :recipe:
 ${drawer(TAGGED)}** Tags
 ${drawer('00000000-0000-0000-0000-000000000004')}*** recipe
 ${drawer(TAG_RECIPE)}**** Fields
@@ -97,5 +103,31 @@ describe('a field given by hand', () => {
       return serializeWorkspace(ctx.db)
     })
     expect(writtenValues(text, PLAIN)).toEqual([])
+  })
+})
+
+// `name::` typed in a row (step 2): the row itself becomes the value, as
+// `recordRowIntoField` writes it: its text the rest, its place in the outline
+// gone, then a value naming it.
+describe('a row typed into a field', () => {
+  it('is the value under its id, with its rows, and comes back from the file', () => {
+    const [text, values, under, places] = withCtx((ctx) => {
+      updateBlock(ctx, ROW, 'first draft', null)
+      const placement = ctx.db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(ROW, PLAIN) as string
+      removePlacement(ctx, placement)
+      const field = present(getEmptyField(ctx, PLAIN, STATUS))
+      addPropertyValue(ctx, { id: field.id, blockId: PLAIN, propertyId: STATUS }, 'first draft', ROW)
+      const written = serializeWorkspace(ctx.db)
+      loadWorkspace(ctx.db, written)
+      const read = getBlockProperties(ctx, PLAIN).flatMap((p) => p.values.map((v) => [p.propertyId, p.source, v.refBlockId]))
+      const rows = ctx.db.prepare('SELECT block_id FROM placements WHERE parent_id = ?').pluck().all(ROW)
+      // Its one place is the field: no row in the outline, and none in the Library.
+      const places = ctx.db.prepare('SELECT COUNT(*) FROM placements WHERE block_id = ?').pluck().get(ROW)
+      return [written, read, rows, places] as const
+    })
+    expect(writtenValues(text, PLAIN).map((v) => [v.property, v.title, v.id])).toEqual([['Status', 'first draft', ROW]])
+    expect(values).toEqual([[STATUS, 'adhoc', ROW]])
+    expect(under).toEqual([UNDER_ROW])
+    expect(places).toBe(0)
   })
 })

@@ -31,4 +31,5 @@ export {
   recordSetBlockNote,
   recordSetTaskState,
   recordReifyPlacementToWrapper,
+  recordRowIntoField,
 } from './record.js'
