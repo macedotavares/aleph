@@ -5923,10 +5923,9 @@ span.file-chip-thumb {
   cursor: pointer;
 }
 
-.typed-editor-boolean input[type="checkbox"] {
-  width: 16px;
-  height: 16px;
-  cursor: pointer;
+.typed-editor-boolean-check.task-checkbox {
+  margin: 0;
+  align-self: center;
 }
 
 .typed-editor-number {

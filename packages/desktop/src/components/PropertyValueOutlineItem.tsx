@@ -47,6 +47,7 @@ import {
 } from '../services/property-picks.js'
 import { PropertyValueSuggestAutocomplete } from './AutocompletePopups.js'
 import { OutlineItem } from './OutlineItem.js'
+import { TaskCheckbox } from './TaskCheckbox.js'
 import { DatePropertyValue } from './DatePropertyValue.js'
 import { useCollapseContext } from '../contexts/CollapseContext.js'
 
@@ -1133,11 +1134,8 @@ function BooleanValueEditor({ blockId, initialValue }: { blockId: string; initia
 
   return (
     <label className="typed-editor typed-editor-boolean">
-      <input
-        type="checkbox"
-        checked={value === 'true'}
-        onChange={e => { handleChange(e.target.checked ? 'true' : 'false') }}
-      />
+      <TaskCheckbox className="typed-editor-boolean-check" state={value === 'true' ? 'done' : 'todo'} label="Value"
+        onToggle={() => { handleChange(value === 'true' ? 'false' : 'true') }} />
     </label>
   )
 }
