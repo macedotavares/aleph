@@ -1,0 +1,77 @@
+// Any field on any node (docs/plans/ad-hoc-keys.md, backlog #3): Add field… on an untagged row, a new name made a
+// Text property, a value typed and kept across a relaunch; `name::` typed at the start of a row making the row its
+// parent's field, the row itself the value, and one undo putting it back as typed.
+
+import { expect, test, type Page } from '@playwright/test'
+import { gotoSection, launchWith, workspaceText } from './workspace.js'
+import { drawer } from '../test-support/org-headings.js'
+
+const IDEA = 'f0003000-0000-4000-a000-000000000001'
+const DRAFT = 'f0003000-0000-4000-a000-000000000002'
+
+const SOURCE = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** A loose idea
+${drawer(IDEA)}**** first draft
+${drawer(DRAFT)}** Properties
+${drawer('00000000-0000-0000-0000-000000000005')}`
+
+interface Invoke {
+  aleph: { invoke: (c: string, a: unknown) => Promise<unknown> }
+}
+
+async function invoke(page: Page, channel: string, args: unknown): Promise<unknown> {
+  return page.evaluate(([c, a]) => (window as Window & Invoke).aleph.invoke(c, a), [channel, args] as const)
+}
+
+const rowOf = (page: Page, title: string) =>
+  page.locator('.app-main .outline-item-row', { has: page.locator('.block-editor-input', { hasText: new RegExp(`^${title}$`) }) }).first()
+
+/** The fields `blockId` holds, as `[name, how many values]`. */
+async function fieldsOf(page: Page, blockId: string): Promise<Array<[string, number]>> {
+  const fields = (await invoke(page, 'get_block_properties', { blockId })) as Array<{ key: string; values: unknown[] }>
+  return fields.map((f) => [f.key, f.values.length])
+}
+
+test('Add field… gives an untagged row a new property, and its value stays across a relaunch', async () => {
+  const ws = await launchWith(SOURCE)
+  try {
+    await gotoSection(ws.page, 'Notebook')
+    await rowOf(ws.page, 'A loose idea').click({ button: 'right' })
+    await ws.page.locator('.block-context-menu-item', { hasText: 'Add field…' }).click()
+    await expect(ws.page.locator('.picker-popover')).toBeVisible()
+    await ws.page.keyboard.type('Mood')
+    await expect(ws.page.locator('.picker-item').first()).toContainText('Create property')
+    await ws.page.keyboard.press('Enter')
+    // The caret is on the new field's + row: the first key starts its value.
+    await ws.page.keyboard.type('calm')
+    await expect.poll(() => workspaceText(ws.dir)).toMatch(/Mood\]\]\n[\s\S]*calm/)
+    await expect.poll(() => fieldsOf(ws.page, IDEA)).toEqual([['Mood', 1]])
+    const page = await ws.relaunch()
+    await expect.poll(() => fieldsOf(page, IDEA)).toEqual([['Mood', 1]])
+  } finally {
+    await ws.close()
+  }
+})
+
+test('name:: typed at the start of a row makes the row its parent’s field, and one undo puts it back', async () => {
+  const ws = await launchWith(SOURCE)
+  try {
+    await gotoSection(ws.page, 'Notebook')
+    const idea = rowOf(ws.page, 'A loose idea')
+    await expect(idea).toBeVisible()
+    if (!(await rowOf(ws.page, 'first draft').isVisible())) await idea.locator('.outline-item-bullet').first().click()
+    const draft = rowOf(ws.page, 'first draft').locator('.block-editor-input')
+    await draft.click()
+    await ws.page.keyboard.press('Home')
+    await ws.page.keyboard.type('Status::')
+    // The row is the value: it keeps its id, under the field in the parent's Properties.
+    await expect.poll(() => workspaceText(ws.dir)).toMatch(new RegExp(`Status\\]\\]\\n\\*+ first draft\\n:PROPERTIES:\\n:ID: ${DRAFT}\\n`))
+    await expect.poll(() => fieldsOf(ws.page, IDEA)).toEqual([['Status', 1]])
+    await ws.page.keyboard.press('ControlOrMeta+z')
+    await expect(rowOf(ws.page, 'Status:: first draft')).toBeVisible()
+    await expect.poll(() => fieldsOf(ws.page, IDEA)).toEqual([])
+  } finally {
+    await ws.close()
+  }
+})
