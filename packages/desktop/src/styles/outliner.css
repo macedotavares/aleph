@@ -8101,6 +8101,11 @@ button.day-heading-label:hover {
   color: var(--ink);
 }
 
+.web-embed-keep-check.task-checkbox {
+  margin: 0;
+  align-self: center;
+}
+
 .web-embed-keep-size,
 /* The lines as one grid of two columns, the names' as wide as the longest
    name, so every state starts on one line down the panel (your look of

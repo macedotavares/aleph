@@ -10,6 +10,7 @@ import { normalizeAutoLinkUrl, splitUrlSegments } from '../lib/render-links.js'
 import { notePreviewSite } from '../lib/preview-sites.js'
 import { useHoldReveal } from '../contexts/RevealGate.js'
 import { Button } from './buttons/Button.js'
+import { TaskCheckbox } from './TaskCheckbox.js'
 
 // A web embed (MD3, docs/plans/media-figures.md): a video site's player or a
 // page's preview card (`LinkCard`), among a row's figures
@@ -246,12 +247,15 @@ export function KeepPage({ url, title, onCancel, onKept }: { url: string; title:
     <div className="web-embed-keep-panel" role="group" aria-label="Keep page">
       {stage === 'choosing' && (
         <>
-          {(Object.keys(PART_NAMES) as Array<keyof KeepParts>).map((part) => (
-            <label key={part} className="web-embed-keep-part">
-              <input type="checkbox" checked={parts[part]} onChange={() => { toggle(part) }} />
-              {part === 'archive' ? 'Send to the Wayback Machine' : part === 'article' ? 'The article, as a page of its own' : part === 'picture' ? 'A picture of the page' : 'A local copy of the page'}
-            </label>
-          ))}
+          {(Object.keys(PART_NAMES) as Array<keyof KeepParts>).map((part) => {
+            const words = part === 'archive' ? 'Send to the Wayback Machine' : part === 'article' ? 'The article, as a page of its own' : part === 'picture' ? 'A picture of the page' : 'A local copy of the page'
+            return (
+              <label key={part} className="web-embed-keep-part">
+                <TaskCheckbox className="web-embed-keep-check" state={parts[part] ? 'done' : 'todo'} label={words} onToggle={() => { toggle(part) }} />
+                {words}
+              </label>
+            )
+          })}
           <div className="web-embed-keep-size">
             {estimate === null ? 'Reading the page…' : `${estimate.words.toLocaleString()} words · ≈ ${sizeOf(estimate.bytes)}`}
           </div>
