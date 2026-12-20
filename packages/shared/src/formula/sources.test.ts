@@ -1,13 +1,14 @@
 // The keys of the lists a formula reads from the graph (FX6,
 // docs/plans/fx6-nodes-and-lists.md D13, `sources.ts`): each source has one
 // key and a key names one source, and no block's id is a key, so a kept list
-// of a node's rows and a kept graph list never share one.
+// of a node's rows and a kept graph list never share one. A built-in column's
+// id (D16) is no block's either, so it is never a property's.
 
 import { describe, expect, it } from 'vitest'
 import { newBlockId } from '../block-id.js'
 import { ANCHOR_BLOCK_IDS } from '../constants/index.js'
 import type { FormulaSource } from '../types/formula.js'
-import { isSourceKey, sourceKey, sourceOf } from './sources.js'
+import { BUILT_IN_FIELDS, isBuiltInField, isSourceKey, sourceKey, sourceOf } from './sources.js'
 
 const NODE = '019b2f60-0000-7a00-a000-000000000001'
 const FIELD = '019b2f60-0000-7a00-a000-000000000002'
@@ -58,6 +59,22 @@ describe('a graph list’s key', () => {
       `children:${NODE}`,
     ]) {
       expect(sourceOf(key), key).toBeNull()
+    }
+  })
+})
+
+describe('a built-in column’s id', () => {
+  it('names the day a node sits in, and is known for one', () => {
+    expect(BUILT_IN_FIELDS.day).toBe('@day')
+    expect(isBuiltInField(BUILT_IN_FIELDS.day)).toBe(true)
+    expect(isBuiltInField('day')).toBe(false)
+  })
+
+  it('is never a block’s id, fixed or made, so never a property’s', () => {
+    for (const id of ANCHOR_BLOCK_IDS) expect(isBuiltInField(id), id).toBe(false)
+    for (let n = 0; n < 500; n++) {
+      const id = newBlockId(n * 86_400_000)
+      expect(isBuiltInField(id), id).toBe(false)
     }
   })
 })

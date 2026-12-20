@@ -10,13 +10,14 @@
 // A list read from the graph (FX6, D13) is answered by its source's key, as
 // a node's rows are by its id: who refers to a node and what it links are
 // given (`refs`, `refsBy`, `links`); where it is placed, what is under it and
-// what is above it are given, or read from the spec's tree.
+// what is above it are given, or read from the spec's tree. A node with a
+// `day` is a Calendar day, and the nodes under it sit in it (`DAYOF`, D17).
 
 import type { FormulaAncestor, FormulaAncestorBy, FormulaColumn, FormulaOptions, FormulaSource, FormulaValue, FormulaWorld } from '../types/formula.js'
 import { approxAdd } from './numbers.js'
 import { evaluateText, oneValue } from './evaluate.js'
-import { sourceOf } from './sources.js'
-import { EMPTY, ERRORS, num, text } from './values.js'
+import { BUILT_IN_FIELDS, sourceOf } from './sources.js'
+import { date, EMPTY, ERRORS, num, text } from './values.js'
 
 export interface TestNode {
   readonly value?: FormulaValue | number | string
@@ -42,6 +43,8 @@ export interface TestNode {
   readonly descendants?: readonly string[]
   /** Every node above it, nearest first (`ANCESTORS`); its parents up the tree when not given. */
   readonly ancestors?: readonly string[]
+  /** Its date, `2026-03-12`, when it is a Calendar day: the day of every node under it (`DAYOF`). */
+  readonly day?: string
 }
 
 export interface TestWorldSpec {
@@ -138,6 +141,17 @@ function above(nodes: Nodes, node: string): string[] {
   return out
 }
 
+/** The Calendar day a node sits in (D17): the nearest day above it, as a date; empty under none, `#REF!` for a node gone. */
+function dayOf(nodes: Nodes, node: string): FormulaValue {
+  const found = nodes[node]
+  if (found === undefined || found.gone === true) return ERRORS.trashed
+  for (const up of above(nodes, node)) {
+    const day = nodes[up]?.day
+    if (day !== undefined) return date(day)
+  }
+  return EMPTY
+}
+
 /** The nodes a source lists, those gone left out (D14); null when its own node is gone. */
 function sourceRows(nodes: Nodes, source: FormulaSource): readonly string[] | null {
   const node = nodes[source.of]
@@ -193,7 +207,7 @@ export function testWorld(
       return node.carriers ?? node.rows ?? []
     },
     above: (id) => nodes[id]?.above ?? [],
-    field: (id, field) => asValue(nodes[id]?.fields?.[field]),
+    field: (id, field) => (field === BUILT_IN_FIELDS.day ? dayOf(nodes, String(id)) : asValue(nodes[id]?.fields?.[field])),
     ancestor: (node, by) => ancestorIn(spec, node, by),
   }
   if (spec.across === true) {

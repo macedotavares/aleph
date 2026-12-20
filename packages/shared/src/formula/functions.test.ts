@@ -53,6 +53,7 @@ const TABLE: Record<string, string[]> = {
   LINKS: ['node: node, any'],
   PLACES: ['node: node, any'],
   DESCENDANTS: ['node: node, any'],
+  DAYOF: ['node: node, any'],
 }
 
 describe('FORMULA_SIGNATURES', () => {
@@ -60,7 +61,7 @@ describe('FORMULA_SIGNATURES', () => {
     for (const f of FORMULA_SIGNATURES) for (const a of f.args) expect(['number', 'test', 'any', 'level']).toContain(a.takes)
   })
 
-  it('lists the sixteen essentials, the nineteen text functions (#1695), ANCESTOR (#1576), and the four list functions, LET and the four graph functions (FX6)', () => {
+  it('lists the sixteen essentials, the nineteen text functions (#1695), ANCESTOR (#1576), and the four list functions, LET, the four graph functions and DAYOF (FX6)', () => {
     expect(FORMULA_SIGNATURES.map((f) => f.name).sort()).toEqual(Object.keys(TABLE).sort())
   })
 
@@ -76,6 +77,8 @@ describe('FORMULA_SIGNATURES', () => {
       'DESCENDANTS',
     ])
     expect(FORMULA_SIGNATURES.find((f) => f.name === 'LET')?.gives).toBe('value')
+    // DAYOF gives a node's day, and a list of days only for a list of nodes.
+    expect(FORMULA_SIGNATURES.find((f) => f.name === 'DAYOF')?.gives).toBe('date')
   })
 
   it.each([

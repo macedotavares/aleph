@@ -52,6 +52,7 @@ import {
   type SnapshotInline,
 } from '@aleph/shared'
 import { numbersFromIndex, settingsFromIndex } from '../workspace-settings.js'
+import { builtInColumn, builtInsMoved, type BuiltInHost } from './formula-built-ins.js'
 import { CELL_FORMULA, type Cell } from './formula-cells.js'
 import { CELL_STALE, rowHash, type ColumnCell, type FieldColumn, type KeptList, type RowHash } from './formula-columns.js'
 import { readCells, readFormulas, readFormulasAmong, readRowBlock, type FormulaRead } from './formula-world.js'
@@ -94,6 +95,7 @@ export class FormulaKeeper implements KeeperReads {
   private readonly formulas = new Map<string, KeptF>()
   /** The lists read, by their nodes (`formula-lists.ts`). */
   private readonly kept: KeptLists
+  private readonly builtIns: BuiltInHost
   private readonly byValue = new Readers()
   private readonly byList = new Readers()
   private readonly byClock = new Set<string>()
@@ -169,6 +171,7 @@ export class FormulaKeeper implements KeeperReads {
       },
     }
     this.kept = new KeptLists(host, { wholeRows, tagRows, graphRows, fieldRows, searchRows, limits: this.limits, hash })
+    this.builtIns = { ...host, kept: (node) => this.kept.all.get(node), thread: this.limits.thread, hash }
   }
 
   /** No read starts on the search thread until a large write of your own ends (`WriteHold`). */
@@ -276,6 +279,7 @@ export class FormulaKeeper implements KeeperReads {
       this.setReads(f, null)
     })
     for (const node of this.kept.take(ctx, { changes, named, again, cells })) this.listStale(node, pass)
+    for (const node of builtInsMoved(this.kept.all.values(), changes, this.hash)) this.listStale(node, pass)
     return this.settle(ctx, pass)
   }
 
@@ -671,6 +675,11 @@ export class FormulaKeeper implements KeeperReads {
         return EMPTY
       },
     })
+  }
+
+  /** A built-in column across a kept list (FX6, D23, `formula-built-ins.ts`), its stale rows filled here or in slices; its readers worked out when a long one lands. */
+  builtIn(ctx: Ctx, list: KeptList, def: string): FieldColumn {
+    return builtInColumn(this.builtIns, ctx, list, def)
   }
 
   /** A stored column's rows read from their value blocks, in one statement: a formula asked a value the column holds none of (FX4 step 7). */

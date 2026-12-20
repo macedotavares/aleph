@@ -218,7 +218,7 @@ export interface FormulaWorld {
   rows(node: string): readonly FormulaRow[] | null
   /** The rows before the node, in its first place. */
   above(node: string): readonly FormulaRow[]
-  /** The value of a node's field, by the field's definition id (FX4). */
+  /** The value of a node's field, by the field's definition id (FX4); a built-in column's, by its reserved id (FX6, D16: `@day`, the Calendar day the node sits in, as a date, empty under none). */
   field(node: FormulaRow, field: string): FormulaValue
   /**
    * A list's rows read at once (FX4): `of`'s rows, or with null the rows

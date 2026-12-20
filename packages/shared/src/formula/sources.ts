@@ -33,3 +33,18 @@ export function sourceOf(key: string): FormulaSource | null {
 export function isSourceKey(key: string): boolean {
   return sourceOf(key) !== null
 }
+
+/**
+ * The columns Aleph keeps of every node (D16), read through the world's
+ * `field` and `across` as a property is, each by a reserved id: `@day`, the
+ * Calendar day a node sits in, which DAYOF reads (D17). A property's id is
+ * its definition's block's, which holds no `@`: a built-in id is never one.
+ */
+export const BUILT_IN_FIELDS = { day: '@day' } as const
+
+const BUILT_IN_IDS: ReadonlySet<string> = new Set(Object.values(BUILT_IN_FIELDS))
+
+/** Whether a field's id names a built-in column. */
+export function isBuiltInField(field: string): boolean {
+  return BUILT_IN_IDS.has(field)
+}

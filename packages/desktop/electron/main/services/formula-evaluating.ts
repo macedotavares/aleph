@@ -1,11 +1,14 @@
 // One formula's evaluation over the keeper's lists and cells (FX2,
 // docs/plans/fx2-formula-rows.md 2.4), and a preview's, which keeps nothing
 // (FX3, docs/plans/fx3-picking-and-pointing.md 2.4). `formula-kept.ts` holds
-// the keeper these read through `KeeperReads`.
+// the keeper these read through `KeeperReads`. A built-in column (FX6, D16:
+// `@day`, which DAYOF reads) comes through `field` and `across` as a property
+// does, and branches there to `formula-built-ins.ts`.
 
 import {
   FORMULA_ERRORS,
   cellKeyParts,
+  isFormulaBuiltInField,
   isFormulaSourceKey,
   type FormulaAncestor,
   type FormulaAncestorBy,
@@ -19,10 +22,11 @@ import {
   type KeptFormula,
   type ParsedFormula,
 } from '@aleph/shared'
+import { builtInOf, fillBuiltIn } from './formula-built-ins.js'
 import { CELL_EMPTY, CELL_FORMULA, CELL_LINK, CELL_NUMBER, CELL_VALUE, type Cell } from './formula-cells.js'
-import { ASK, KeptList, type ColumnCell, type FieldColumn, type RowHash } from './formula-columns.js'
+import { ASK, FieldColumn, KeptList, type ColumnCell, type RowHash } from './formula-columns.js'
 import type { FieldWorld, Reads, Slot } from './formula-fields.js'
-import { RowsView, itemsColumn, sameEverywhere } from './formula-column-view.js'
+import { ColumnView, RowsView, itemsColumn, sameEverywhere } from './formula-column-view.js'
 import { readGraphUpTo } from './formula-graph-lists.js'
 import { RowsAsked } from './formula-rows-asked.js'
 import { lineageOf, listKindOf, readTagColumns } from './formula-tag-lists.js'
@@ -79,6 +83,8 @@ export interface KeeperReads {
   across(ctx: Ctx, list: KeptList, upTo: number, def: string, world: Evaluating): FormulaColumn
   /** A stored column's rows read from their value blocks, for a formula asking a value the column holds none of (FX4 step 7). */
   fieldCells(ctx: Ctx, list: KeptList, column: FieldColumn, rows: readonly number[]): ColumnCell[]
+  /** A built-in column across a kept list (FX6, D23), kept with the list, its stale rows filled as far as they go now: out while a long one is filled. */
+  builtIn(ctx: Ctx, list: KeptList, def: string): FieldColumn
 }
 
 const NO_ROWS = sameEverywhere(0, EMPTY)
@@ -300,10 +306,28 @@ export class Evaluating implements FormulaWorld, FieldWorld {
     return list.refs(upTo)
   }
 
-  /** A node's property: a row of the list just read by its index, from the list's column (2.13); any other node by its id (2.9). */
+  /** A node's property: a row of the list just read by its index, from the list's column (2.13); any other node by its id (2.9). A built-in column's value by the node (FX6, D16). */
   field(node: FormulaRow, def: string): FormulaValue {
+    if (isFormulaBuiltInField(def)) return this.builtIn(node, def)
     if (typeof node === 'string') return this.keeper.fieldOf(this.ctx, node, def, this)
     return this.listed === null ? TRASHED : this.keeper.fieldAt(this.ctx, this.listed, node, def, this)
+  }
+
+  /** One node's built-in column, read now: what the read walked is recorded as a read of the nodes above is, so a move works the formula out again. */
+  private builtIn(node: FormulaRow, def: string): FormulaValue {
+    const list = this.listed
+    const id = typeof node === 'string' ? node : list === null ? null : this.keeper.rowBlock(this.ctx, list, node)
+    return id === null ? TRASHED : builtInOf(this.ctx, def, id, this)
+  }
+
+  /** A built-in column across a kept list's rows before `upTo` (FX6, D23): the list's kept column of it, which holds a formula row's own too; pending while it is filled. */
+  private builtInAcross(list: KeptList, upTo: number, def: string): FormulaColumn {
+    const column = this.keeper.builtIn(this.ctx, list, def)
+    if (column.out || column.stale > 0) {
+      this.pending = true
+      return sameEverywhere(upTo, EMPTY)
+    }
+    return new ColumnView(list, column, upTo, this.self, { row: (i) => this.columnRow(list, column, i) ?? EMPTY })
   }
 
   /** A list's rows at once (FX4 step 7): `of`'s rows, or with null those above THIS in its first place; each row's property `def`, or with null its own value. */
@@ -324,7 +348,7 @@ export class Evaluating implements FormulaWorld, FieldWorld {
     if (list.state === 'gone') return of === null ? NO_ROWS : null
     this.listed = list
     const rows = Math.min(upTo, list.length)
-    if (def !== null) return this.keeper.across(this.ctx, list, rows, def, this)
+    if (def !== null) return isFormulaBuiltInField(def) ? this.builtInAcross(list, rows, def) : this.keeper.across(this.ctx, list, rows, def, this)
     return new RowsView(list, rows, this.self, {
       // A formula row of the list: its result, read as a row of the list; its own cell once it is a formula no more.
       byId: (id) => (this.keeper.isFormula(id) ? this.resolve(id, { kind: CELL_FORMULA }) : this.direct(id)),
@@ -368,7 +392,8 @@ export class Evaluating implements FormulaWorld, FieldWorld {
 /**
  * One row of a list a property's formula is worked out for (FX4 2.13): THIS
  * is the row's node, and its properties are read from the list's columns at
- * the row, so a plain formula costs no statement a row.
+ * the row, so a plain formula costs no statement a row. A built-in column of
+ * THIS is read by the node, its walk recorded with the row's reads.
  */
 export class RowEvaluating extends Evaluating {
   constructor(
@@ -389,7 +414,8 @@ export class RowEvaluating extends Evaluating {
   }
 
   override field(node: FormulaRow, def: string): FormulaValue {
-    return node === this.self ? this.keeper.fieldAt(this.ctx, this.row.list, this.row.i, def, this) : super.field(node, def)
+    if (node !== this.self || isFormulaBuiltInField(def)) return super.field(node, def)
+    return this.keeper.fieldAt(this.ctx, this.row.list, this.row.i, def, this)
   }
 
   /** The chains the batch read for its rows ahead (#1576, step 3), by `chainKey`. */
@@ -430,6 +456,8 @@ export class Previewing extends Evaluating {
   tooLong = false
   /** Search nodes whose results the body reads and the preview holds none of. */
   readonly wanted = new Set<string>()
+  /** The built-in columns read for the preview alone, each whole in one statement, by their list and id. */
+  private readonly builtIns = new Map<KeptList, Map<string, FieldColumn>>()
 
   constructor(
     keeper: KeeperReads,
@@ -495,7 +523,12 @@ export class Previewing extends Evaluating {
     return list
   }
 
-  /** A row's property: from the kept list's column where it is read, else by the row's block, keeping nothing; past 5,000 rows, too long. */
+  /**
+   * A row's property: from the kept list's column where it is read, else by
+   * the row's block, keeping nothing; past 5,000 rows, too long. A built-in
+   * column the list keeps none of is read whole for the preview, in one
+   * statement.
+   */
   override field(node: FormulaRow, def: string): FormulaValue {
     const list = this.listed
     if (typeof node === 'string' || list === null) return super.field(node, def)
@@ -506,8 +539,21 @@ export class Previewing extends Evaluating {
       this.refuse()
       return EMPTY
     }
+    if (isFormulaBuiltInField(def)) return this.columnRow(list, this.builtInFor(list, def), node) ?? EMPTY
     const owner = this.keeper.rowBlock(this.ctx, list, node)
     return owner === null ? TRASHED : this.keeper.fieldOf(this.ctx, owner, def, this)
+  }
+
+  /** A list's built-in column for this preview: every row read once, kept nowhere. */
+  private builtInFor(list: KeptList, def: string): FieldColumn {
+    let columns = this.builtIns.get(list)
+    if (columns === undefined) this.builtIns.set(list, (columns = new Map<string, FieldColumn>()))
+    let column = columns.get(def)
+    if (column === undefined) {
+      columns.set(def, (column = new FieldColumn(def, true, list.length)))
+      fillBuiltIn(this.ctx.db, list, column, column.staleRows(), this.t.hash)
+    }
+    return column
   }
 
   /** A property across a list, a row at a time, as a preview reads its rows; a list's own rows at once, by their kinds. */

@@ -20,6 +20,10 @@
 // DESCENDANTS: D9, D13, D14) are lists of nodes like any other, read through
 // the world by a node's id or a source's key. Each leaves THIS out whatever
 // THIS is (`others`).
+//
+// A built-in column (D16: `@day`, which DAYOF reads) is read as a property
+// is, through the world's `field` and `across`, by its reserved id: one
+// node's own, or across a list of nodes (`FormulaCall.fieldOf`).
 
 import type {
   FormulaAncestorNode,
@@ -47,6 +51,11 @@ import { asFormulaList, columnList, lengthOf, listOf, listSummary, PerItem, perI
 import { bool, compareValues, dayNumber, EMPTY, ERRORS, fromDayNumber, holds, num, text, toText, type ErrorValue } from './values.js'
 
 type FieldNode = Extract<FormulaNode, { kind: 'field' }>
+/** A property read: the property's id, a built-in column's among them (D16), and whether it reads one node's own (`[@`). */
+interface FieldRead {
+  readonly id: string
+  readonly own: boolean
+}
 type LetNode = Extract<FormulaNode, { kind: 'let' }>
 /** A reference: a link, a positional word or ANCESTOR(…). One that names one node is a link, THIS, PARENT or ANCESTOR(…) (#1576); CHILDREN, ABOVE, SIBLINGS and ANCESTORS name a list. */
 type OneNode = FormulaLinkNode | FormulaWordNode | FormulaAncestorNode
@@ -129,7 +138,7 @@ class Evaluation {
       case 'ancestor':
         return this.viaNode(node, (id) => this.linked(id))
       case 'field':
-        return this.field(node.of, node, 0)
+        return this.field(node.of, readOf(node), 0)
       case 'field-name':
         return scalar(ERRORS.unknownField)
       case 'field-ref':
@@ -201,7 +210,7 @@ class Evaluation {
 
   /** A property read, LET or a name it binds, each in the way it is asked; null for any other node. */
   private named(node: FormulaNode, ask: Ask): Arg | null {
-    if (node.kind === 'field') return this.field(node.of, node, ask)
+    if (node.kind === 'field') return this.field(node.of, readOf(node), ask)
     if (node.kind === 'let') return this.let(node, ask)
     return node.kind === 'local' ? this.local(node.name, ask) : null
   }
@@ -241,26 +250,26 @@ class Evaluation {
   }
 
   /**
-   * A property read (`node`) on `of`, in the way it is asked. A name LET
+   * A property read (`read`) on `of`, in the way it is asked. A name LET
    * binds is read as its value's node, so a name bound to a link follows the
    * link's rule. On one node: its own where one value is taken, after `[@`
    * and on THIS; its rows' where a list is; and where either is, its rows'
    * when it stands for them. On CHILDREN and ABOVE: across them. On anything
    * else, a call among them: on what it gives (`fieldOn`).
    */
-  private field(of: FormulaNode, node: FieldNode, ask: Ask): Arg {
+  private field(of: FormulaNode, read: FieldRead, ask: Ask): Arg {
     if (of.kind === 'local') {
       const bound = this.bound(of.name)
       if (bound === null) return scalar(ERRORS.name)
       const named = bound.node
       // A name bound to a reference, or to a name, reads as it does; any other by the list it gives, worked out once.
-      if (isReference(named) || named.kind === 'local') return this.within(bound.up, () => this.field(named, node, ask))
-      return this.fieldOn(this.local(of.name, 1), node)
+      if (isReference(named) || named.kind === 'local') return this.within(bound.up, () => this.field(named, read, ask))
+      return this.fieldOn(this.local(of.name, 1), read)
     }
-    if (!isReference(of)) return this.fieldOn(this.list(of), node)
-    const field = node.field.id
-    if (of.kind === 'word' && namesList(of)) return node.own === true ? scalar(ERRORS.listAsValue) : this.wordList(of.word, field)
-    if (ask === 0 || node.own === true || isThis(of)) return this.viaNode(of, (id) => this.ownField(id, field))
+    if (!isReference(of)) return this.fieldOn(this.list(of), read)
+    const field = read.id
+    if (of.kind === 'word' && namesList(of)) return read.own ? scalar(ERRORS.listAsValue) : this.wordList(of.word, field)
+    if (ask === 0 || read.own || isThis(of)) return this.viaNode(of, (id) => this.ownField(id, field))
     if (ask === 1) return this.viaNode(of, (id) => this.rowsList(id, field))
     return this.viaNode(of, (id) => (this.standsForRows(id) ? this.rowsList(id, field) : this.ownField(id, field)))
   }
@@ -271,12 +280,12 @@ class Evaluation {
    * of, then the rows the list holds, by its picks. A list's own (`[@`) is
    * `#VALUE!`, a list of plain values holds no node, and one value is no node.
    */
-  private fieldOn(owner: Arg, node: FieldNode): Arg {
+  private fieldOn(owner: Arg, read: FieldRead): Arg {
     if (owner.kind === 'scalar') return scalar(owner.v.kind === 'error' ? owner.v : ERRORS.notANode)
-    if (node.own === true) return scalar(ERRORS.listAsValue)
+    if (read.own) return scalar(ERRORS.listAsValue)
     const from = owner.from
     if (from === undefined) return scalar(ERRORS.notNodes)
-    const all = this.rowsList(from.key, node.field.id)
+    const all = this.rowsList(from.key, read.id)
     return all.kind === 'scalar' || from.picks === null ? all : pick(all, from.picks)
   }
 
@@ -401,6 +410,7 @@ class Evaluation {
         return named.kind === 'field-ref' ? named.field.id : null
       },
       source: (source) => this.others(sourceKey(source), null),
+      fieldOf: (i, field) => this.field(arg(i), { id: field, own: false }, 0),
       today: () => {
         this.clock = true
         return this.world.today
@@ -511,6 +521,11 @@ class Evaluation {
     }
     return ERRORS.wrongType
   }
+}
+
+/** What a property's brackets read: the property they link, and whether one node's own. */
+function readOf(node: FieldNode): FieldRead {
+  return { id: node.field.id, own: node.own === true }
 }
 
 /** Whether a node is a reference: a link, a positional word or ANCESTOR(…). */

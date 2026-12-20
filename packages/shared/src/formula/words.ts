@@ -105,6 +105,7 @@ export const FORMULA_FUNCTION_WORDS: Readonly<Record<string, string>> = {
   LINKS: 'Lists the nodes a node links to',
   PLACES: 'Lists the nodes a node is placed under',
   DESCENDANTS: 'Lists every node under a node, at any depth',
+  DAYOF: 'Gives the Calendar day a node sits in',
   LET: 'Names a value, so a formula can use it more than once',
   ANCESTOR: 'Finds a node above this formula, by a count of levels or a tag',
 }

@@ -135,7 +135,7 @@ describe('wordCandidates', () => {
 
   it('gives everything but THIS in an any place', () => {
     const all = names('', { shape: 'value', takes: 'any' })
-    expect(all).toHaveLength(45 + 3)
+    expect(all).toHaveLength(46 + 3)
     expect(all).toContain('PARENT')
     expect(all).toContain('ANCESTOR')
     expect(all).toContain('TRUE')

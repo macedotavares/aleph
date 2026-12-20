@@ -10,14 +10,19 @@
 // REFS, LINKS, PLACES and DESCENDANTS (D10, D11, D13, D14) are Aleph's own:
 // each takes a node and gives a list of nodes read from the graph, the
 // formula's own node left out.
+//
+// DAYOF (D16, D17) is Aleph's own too: the Calendar day a node sits in, as a
+// date, and for a list of nodes a list of dates. It stands here since it
+// answers with one value or a list, by what it is given.
 
 import type { FormulaSignature, FormulaSource, FormulaValue } from '../types/formula.js'
 import type { Arg, FormulaCall, List } from './call.js'
 import { toBoolean, toNumber } from './coerce.js'
+import { BUILT_IN_FIELDS } from './sources.js'
 import { itemAt, lengthOf, listOf, pick, scalar } from './spread.js'
 import { compareValues, ERRORS, type ErrorValue } from './values.js'
 
-/** A function that gives a list: its signature, and the list it makes of a call. */
+/** A function that gives a list, or a value or a list by what it is given: its signature, and what it makes of a call. */
 export interface ListFunction extends FormulaSignature {
   list(call: FormulaCall): Arg
 }
@@ -207,6 +212,11 @@ function fromGraph(kind: Exclude<FormulaSource['kind'], 'refs' | 'ancestors'>): 
   }
 }
 
+/** `DAYOF(node)`: the Calendar day a node sits in, empty under no day; given a list of nodes, each one's day. Read as the built-in column `@day`. */
+function dayOf(call: FormulaCall): Arg {
+  return call.fieldOf(0, BUILT_IN_FIELDS.day)
+}
+
 const LIST: FormulaSignature['args'][number] = { name: 'list', slot: 'list', takes: 'any' }
 const NODE: FormulaSignature['args'][number] = { name: 'node', slot: 'node', takes: 'any' }
 
@@ -239,6 +249,7 @@ export const LIST_FUNCTIONS: readonly ListFunction[] = [
   { name: 'LINKS', args: [NODE], gives: 'list', list: fromGraph('links') },
   { name: 'PLACES', args: [NODE], gives: 'list', list: fromGraph('places') },
   { name: 'DESCENDANTS', args: [NODE], gives: 'list', list: fromGraph('descendants') },
+  { name: 'DAYOF', args: [NODE], gives: 'date', list: dayOf },
 ]
 
 /**

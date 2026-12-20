@@ -358,8 +358,8 @@ export function firstPlace(db: Database, id: string): { parent: string; rowid: n
 /** A chain read stops after this many levels: a guard against a ring of placements, past it the top (#1576, D5). */
 export const ANCESTOR_LEVELS = 100
 
-/** Node `x`'s step up: its first place's parent, by `firstPlace`'s rule. */
-const STEP_UP = (x: string) =>
+/** Node `x`'s step up: its first place's parent, by `firstPlace`'s rule; read with `@library` and `@favorites`. */
+export const STEP_UP = (x: string): string =>
   `SELECT p.parent_id FROM placements p WHERE p.block_id = ${x} AND p.parent_id IS NOT NULL AND p.parent_id NOT IN (@library, @favorites) ` +
   'AND p.parent_id NOT IN (SELECT block_id FROM trash) ORDER BY p.created_at, p.rowid LIMIT 1'
 

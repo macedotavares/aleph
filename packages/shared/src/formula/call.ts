@@ -54,6 +54,13 @@ export interface FormulaCall {
   fieldRef(i: number): string | null
   /** A list read from the graph (D13, D14): its nodes, the formula's own left out. */
   source(source: FormulaSource): Arg
+  /**
+   * A column of argument `i`, by its id, a built-in one's (D16): the node's
+   * own where the argument names one node, as `node[@field]` reads it; each
+   * node's, a list of plain values, where it is a list of nodes. A plain
+   * value there is no node, and a list of them holds none.
+   */
+  fieldOf(i: number, field: string): Arg
   /** Today; marks the evaluation as reading the clock. */
   today(): string
   readonly options: FormulaOptions

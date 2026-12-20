@@ -15,8 +15,8 @@ import { numbersOf, type FieldColumn, type KeptList } from './formula-columns.js
 
 /** How a view's rows are read for the evaluator. */
 export interface ColumnReader {
-  /** A formula row of the list, read by its id. */
-  byId(id: string): FormulaValue
+  /** A formula row of the list, read by its id; with none, by its index as any row (a built-in column holds every row's own, FX6 D16). */
+  byId?(id: string): FormulaValue
   /** Any other row, by its index in the list. */
   row(i: number): FormulaValue
 }
@@ -73,7 +73,7 @@ abstract class ListView {
   at(j: number): FormulaValue {
     const i = this.rows === null ? j : (this.rows[j] ?? 0)
     const formula = this.list.kinds[i] === CELL_FORMULA ? this.list.formulaAt.get(i) : undefined
-    return formula === undefined ? this.reader.row(i) : this.reader.byId(formula)
+    return formula === undefined || this.reader.byId === undefined ? this.reader.row(i) : this.reader.byId(formula)
   }
 }
 

@@ -401,6 +401,101 @@ describe('REFS, LINKS, PLACES and DESCENDANTS (D10, D11, D13, D14)', () => {
   })
 })
 
+// A person four rows name: a meeting in a day, one three levels under that
+// day beside the formula, one in a later day, and a note under no day.
+const meetings: TestWorldSpec = {
+  self: 'f',
+  nodes: {
+    march: { value: date('2026-03-12'), day: '2026-03-12', rows: ['review', 'agenda'] },
+    april: { value: date('2026-04-02'), day: '2026-04-02', rows: ['kickoff'] },
+    review: { value: 'Review', parent: 'march', fields: { hours: 2 } },
+    agenda: { value: 'Agenda', parent: 'march', rows: ['topics'] },
+    topics: { value: 'Topics', parent: 'agenda', rows: ['budget', 'f'] },
+    budget: { value: 'Budget', parent: 'topics', fields: { hours: 1 } },
+    f: { parent: 'topics' },
+    kickoff: { value: 'Kick-off', parent: 'april', fields: { hours: 3 } },
+    loose: { value: 'A loose note' },
+    rui: { value: 'Rui', refs: ['review', 'kickoff', 'budget', 'loose', 'old'] },
+    old: { value: 1, gone: true },
+  },
+}
+const RUI = L('rui')
+
+describe('DAYOF (D16, D17)', () => {
+  it('gives the Calendar day a node sits in: a row in a day, and one three levels under it', () => {
+    expect(both(`=DAYOF(${L('review')})`, meetings)).toBe('2026-03-12')
+    expect(both(`=DAYOF(${L('budget')})`, meetings)).toBe('2026-03-12')
+    expect(both(`=DAYOF(${L('kickoff')})`, meetings)).toBe('2026-04-02')
+    expect(both(`=DAYOF(${L('kickoff')}) - DAYOF(${L('review')})`, meetings)).toBe('21')
+  })
+
+  it('is empty under no day, and for a day itself, which sits in none', () => {
+    expect(both(`=COUNT(DAYOF(${L('review')})) * 10 + COUNT(DAYOF(${L('loose')}))`, meetings)).toBe('10')
+    expect(both(`=DAYOF(${L('loose')})`, meetings)).toBe('0')
+    expect(both(`=DAYOF(${L('loose')}) & "|"`, meetings)).toBe('"|"')
+    expect(both(`=COUNT(DAYOF(${L('march')}))`, meetings)).toBe('0')
+  })
+
+  it('takes THIS, PARENT, ANCESTOR(…) and a name LET binds to a node', () => {
+    expect(both('=DAYOF(THIS)', meetings)).toBe('2026-03-12')
+    expect(both('=DAYOF(PARENT)', meetings)).toBe('2026-03-12')
+    expect(both('=DAYOF(ANCESTOR(2))', meetings)).toBe('2026-03-12')
+    expect(both('=COUNT(DAYOF(ANCESTOR(3)))', meetings)).toBe('0')
+    expect(both(`=LET(n; ${L('kickoff')}; DAYOF(n))`, meetings)).toBe('2026-04-02')
+    expect(both('=DAYOF(ANCESTOR(9))', meetings)).toBe('#REF! no-ancestor')
+  })
+
+  it('gives a list of dates for a list of nodes, empty where a node sits in no day', () => {
+    expect(both(`=DAYOF(REFS(${RUI}))`, meetings)).toBe('values [2026-03-12, 2026-04-02, 2026-03-12, empty]')
+    expect(both('=DAYOF(SIBLINGS)', meetings)).toBe('values [2026-03-12]')
+    expect(both('=DAYOF(ANCESTORS)', meetings)).toBe('values [2026-03-12, 2026-03-12, empty]')
+    expect(both(`=DAYOF(CHILDREN)`, { ...meetings, self: 'april' })).toBe('values [2026-04-02]')
+    expect(both(`=LET(r; REFS(${RUI}); DAYOF(r))`, meetings)).toBe('values [2026-03-12, 2026-04-02, 2026-03-12, empty]')
+    expect(both(`=COUNT(DAYOF(REFS(${RUI})))`, meetings)).toBe('3')
+  })
+
+  it('gives the latest day among the nodes that name a node: MAX(DAYOF(REFS(THIS)))', () => {
+    const rui = { ...meetings, self: 'rui' }
+    expect(both('=MAX(DAYOF(REFS(THIS)))', rui)).toBe('2026-04-02')
+    expect(both('=MIN(DAYOF(REFS(THIS)))', rui)).toBe('2026-03-12')
+    expect(both(`=MAX(DAYOF(REFS(${RUI})))`, meetings)).toBe('2026-04-02')
+    // A person nothing names: no day, which MAX gives as 0.
+    expect(both(`=MAX(DAYOF(REFS(${L('loose')})))`, meetings)).toBe('0')
+  })
+
+  it('reads the days of the nodes a list function kept, by the list’s picks', () => {
+    expect(both(`=DAYOF(FILTER(REFS(${RUI}); REFS(${RUI})[${H}] > 1))`, meetings)).toBe('values [2026-03-12, 2026-04-02]')
+    expect(both(`=DAYOF(SORTBY(REFS(${RUI}); REFS(${RUI})[${H}]; -1))`, meetings)).toBe('values [2026-04-02, 2026-03-12, 2026-03-12, empty]')
+    expect(both(`=LET(r; REFS(${RUI}); FILTER(r; DAYOF(r) = DAYOF(${L('kickoff')})))`, meetings)).toBe('nodes ["Kick-off"]')
+  })
+
+  it('says a list of plain values holds no node (not-nodes), a plain value is none, and keeps an error as it is', () => {
+    expect(both('=DAYOF(SIBLINGS & "")', meetings)).toBe('#VALUE! not-nodes')
+    expect(both(`=DAYOF(REFS(${RUI})[${H}])`, meetings)).toBe('#VALUE! not-nodes')
+    expect(both('=DAYOF(DAYOF(SIBLINGS))', meetings)).toBe('#VALUE! not-nodes')
+    expect(both('=DAYOF(5)', meetings)).toBe('#VALUE! not-a-node')
+    expect(both('=DAYOF("Review")', meetings)).toBe('#VALUE! not-a-node')
+    expect(both(`=DAYOF(DAYOF(${L('review')}))`, meetings)).toBe('#VALUE! not-a-node')
+    expect(both(`=DAYOF(${L('old')})`, meetings)).toBe('#REF! trashed')
+    expect(both('=DAYOF(1/0)', meetings)).toBe('#DIV/0! division-by-zero')
+    expect(both('=DAYOF()', meetings)).toBe('#ERROR! arguments')
+    expect(both(`=DAYOF(${RUI}; ${RUI})`, meetings)).toBe('#ERROR! arguments')
+  })
+
+  it('records the node whose day it read, or the list and the built-in column across it', () => {
+    for (const across of [false, true]) {
+      const spec = across ? { ...meetings, across: true as const } : meetings
+      const one = run(`=DAYOF(${L('review')}) - DAYOF(THIS)`, spec).reads
+      expect([...one.fields].sort()).toEqual(['f @day', 'review @day'])
+      expect(one.rows.size + one.fieldsAcross.size + one.values.size).toBe(0)
+      const many = run(`=MAX(DAYOF(REFS(${RUI})))`, spec).reads
+      expect([...many.rows]).toEqual(['refs:rui'])
+      expect([...many.fieldsAcross]).toEqual(['@day'])
+      expect(many.fields.size).toBe(0)
+    }
+  })
+})
+
 /**
  * A world as the keeper's is for a sentence's row or a cell's node: its
  * lists read at once keep THIS, and it says where THIS stands among them.
@@ -446,6 +541,13 @@ describe('a list that leaves THIS out whatever it is (D9, D14)', () => {
     const result = evaluateText('=SIBLINGS', keepingThis(graph), DOT)
     expect(result?.list?.rows).toEqual({ key: 'project', picks: [0, 2] })
     expect(evaluateText(`=DESCENDANTS(${P})`, keepingThis(graph), DOT)?.list?.rows).toEqual({ key: 'descendants:project', picks: [0, 1, 3] })
+  })
+
+  it('reads the built-in column of the same rows: the days of SIBLINGS and of a graph list, THIS left out', () => {
+    for (const formula of ['=DAYOF(SIBLINGS)', `=DAYOF(DESCENDANTS(${L('march')}))`, `=MAX(DAYOF(DESCENDANTS(${L('agenda')})))`, '=DAYOF(ANCESTORS)']) {
+      expect(kept(formula, meetings), formula).toBe(shown(run(formula, meetings)))
+    }
+    expect(kept(`=DAYOF(DESCENDANTS(${L('march')}))`, meetings)).toBe('values [2026-03-12, 2026-03-12, 2026-03-12, 2026-03-12]')
   })
 
   it('keeps THIS in CHILDREN’s and a link’s rows there, as the world gives them, and picks nothing where THIS stands in no row', () => {

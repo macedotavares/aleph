@@ -257,6 +257,14 @@ export class FieldColumn {
   private kept: KeptNumbers | null = null
   /** The whole column's numbers read while it holds a row that is no whole number, until a row changes; undefined when not read. */
   private summed: FormulaNumbers | null | undefined = undefined
+  /**
+   * A built-in column's walks (FX6, D23, `formula-built-ins.ts`): the hashes
+   * of the nodes they passed above its rows, and of the days they reached. A
+   * change set naming one makes the whole column stale. Hashes alone: a
+   * column holds no id.
+   */
+  readonly walked = new Set<number>()
+  readonly reached = new Set<number>()
 
   /** Every row stale, and its other arrays made only when a row is first set (`ready`): a column read whole takes the read's (FX4 step 7). */
   constructor(

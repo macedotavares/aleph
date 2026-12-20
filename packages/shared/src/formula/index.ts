@@ -19,6 +19,12 @@ export { formulaRowShown, type FormulaRowShown } from './row-shown.js'
 export { formulaSlotAt } from './slot.js'
 export { formulaFieldRefs, type FieldRef, type FieldRefOwner } from './field-refs.js'
 export { cellKeyParts, fnv1a32, formulaCellKey, inlineCellKey, inlineKeyParts } from './cell-key.js'
-export { isSourceKey as isFormulaSourceKey, sourceKey as formulaSourceKey, sourceOf as formulaSourceOf } from './sources.js'
+export {
+  BUILT_IN_FIELDS as FORMULA_BUILT_IN_FIELDS,
+  isBuiltInField as isFormulaBuiltInField,
+  isSourceKey as isFormulaSourceKey,
+  sourceKey as formulaSourceKey,
+  sourceOf as formulaSourceOf,
+} from './sources.js'
 export { signatureParts } from './signature-parts.js'
 export { fieldCellKind, fitAs, wordCandidates } from './fit.js'

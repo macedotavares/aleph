@@ -19,6 +19,12 @@
 // cases: a count of who links to a node following a link typed elsewhere, and
 // a list leaving THIS out when THIS is a sentence's row or a cell's holder.
 //
+// And the day a node sits in (FX6 step 5, D16, D17, D23): after every fourth
+// step the walk takes one about days, which makes a formula over DAYOF of one
+// node or of a list, makes a row in a day, or moves a row to a day or the
+// page it sits in to another. `formula-built-ins.test.ts` holds the single
+// cases.
+//
 // The oracle is a second keeper, opened on the index as it stands: the same
 // evaluator over the same reads, so what is held is that each change set
 // reaches every value it changes. The evaluator's own answers are held by
@@ -39,6 +45,7 @@ import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { createBlock, setBlockNote, updateBlock } from './block-edits.js'
 import { addPropertyValue, removePropertyValue } from './block-properties.js'
+import { getOrCreateDate } from './calendar-dates.js'
 import { movePlacement } from './placement-edits.js'
 import type { Ctx } from './context.js'
 import { createFieldFormula } from './field-formula.js'
@@ -279,27 +286,87 @@ describe('the kept formulas', () => {
           trashBlock(ctx, pick(below(PROJECT)))
         },
       )
+      // The day a node sits in (FX6 step 5). DAYOF reads no value, so none of these stands in a cycle.
+      const days = new Set<string>()
+      const october = () => getOrCreateDate(ctx, 2026, 10, 1 + Math.floor(random() * 5)).dayId
+      const pageOf = (row: string) =>
+        db.prepare('SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL ORDER BY created_at, rowid LIMIT 1').pluck().get(row) as
+          | string
+          | undefined
+      /** A formula of `body`, one reading days, made in a day or under a row, which a step moves to one. */
+      const dayOf = (body: (of: string) => string) => () => {
+        const parent = random() < 0.4 ? october() : pick(live())
+        const id = createBlock(ctx, '', null, parent, `k${String(at.n).padStart(5, '0')}`).block.id
+        asFormula(ctx, id, body(`[[id:${hub()}][x]]`))
+        days.add(id)
+      }
+      // A row moved to a day: any row, or one of the nodes the formulas read, with everything under it.
+      const toDay = () => {
+        movePlacement(ctx, firstPlace(pick([PROJECT, PERSON, pick(live()), pick(live())])), october(), `i${String(at.n).padStart(5, '0')}`)
+      }
+      // The page above a formula reading days as often as any other, or the page above that one, so the days it reads
+      // change with no row of its lists named.
+      const pageToDay = () => {
+        const near = pageOf(random() < 0.5 ? pick([...days]) : pick(live()))
+        const page = near !== undefined && random() < 0.35 ? (pageOf(near) ?? near) : near
+        if (page !== undefined && page !== HOME && live().includes(page)) movePlacement(ctx, firstPlace(page), october(), `j${String(at.n).padStart(5, '0')}`)
+      }
+      // The steps about days, one following every fourth step of the walk: picked among the others they would come too seldom to meet.
+      const dayOps = [
+        // One node's day: the formula's own, its parent's, a node's it links.
+        dayOf(() => '=DAYOF(THIS)'),
+        dayOf(() => '=DAYOF(PARENT)'),
+        dayOf((of) => `=DAYOF(${of})`),
+        // The days across a list: of who links to a node, of what it links to and where it is placed, of what sits
+        // under it, of the rows beside the formula.
+        dayOf((of) => `=MAX(DAYOF(REFS(${of})))`),
+        dayOf((of) => `=MAX(DAYOF(LINKS(${of})))`),
+        dayOf((of) => `=MAX(DAYOF(PLACES(${of})))`),
+        dayOf((of) => `=COUNT(DAYOF(DESCENDANTS(${of})))`),
+        dayOf(() => '=MAX(DAYOF(SIBLINGS))'),
+        dayOf(() => '=MIN(DAYOF(DESCENDANTS(PARENT)))'),
+        // And of a search node's results, a list kept by its blocks that a move reads again no part of.
+        dayOf(() => `=MAX(DAYOF(SORT([[id:${SEARCH}][Open tasks]])))`),
+        // A row made in a day, linking to a node they read.
+        () => createBlock(ctx, `Met [[id:${hub()}][x]] ${String(at.n)}`, null, october(), `l${String(at.n).padStart(5, '0')}`),
+        // A row moved to a day, and the page it sits in moved to another: every row under the page changes.
+        toDay,
+        toDay,
+        toDay,
+        pageToDay,
+        pageToDay,
+        pageToDay,
+      ]
       keeper.open(ctx)
       await keeper.settled()
       let changed = 0
       let numbers = 0
       let graphChanged = 0
-      for (at.n = 0; at.n < STEPS; at.n++) {
+      let daysChanged = 0
+      let dated = 0
+      /** One of `from` run, its change set given to the keeper, and every kept value held to a keeper built now. */
+      const walk = async (from: ReadonlyArray<() => void>, label: string) => {
         try {
-          pick(ops)()
+          pick(from)()
         } catch {
           // A refused operation changes nothing, or rolls back what it began.
         }
         const named = step()
         if (named.length > 0) changed++
         if (named.some((id) => graphs.has(id))) graphChanged++
+        if (named.some((id) => days.has(id))) daysChanged++
         await keeper.settled()
         const now = kept(keeper)
         const fresh = await freshKeeper()
-        expect(now, `step ${String(at.n)}`).toEqual(Object.fromEntries(readFormulas(db).map(([id]) => [id, fresh.fact(id)])))
+        expect(now, label).toEqual(Object.fromEntries(readFormulas(db).map(([id]) => [id, fresh.fact(id)])))
         // Who reads each formula, as the picker leaves them out (FX3 2.4): the same as a keeper built now says.
-        expect(dependents(keeper), `step ${String(at.n)}`).toEqual(dependents(fresh))
+        expect(dependents(keeper), label).toEqual(dependents(fresh))
         if (Object.values(now).some((v) => v !== undefined && 'value' in v && v.value.kind === 'number')) numbers++
+        if (Object.values(now).some((v) => v !== undefined && 'value' in v && v.value.kind === 'date')) dated++
+      }
+      for (at.n = 0; at.n < STEPS; at.n++) {
+        await walk(ops, `step ${String(at.n)}`)
+        if (at.n % 4 === 3) await walk(dayOps, `step ${String(at.n)}, its step about days`)
         if (at.n % 10 === 9) await letGo()
       }
       // The walk made formulas, its writes changed their values often (46 and 52 steps of 300
@@ -310,6 +377,11 @@ describe('the kept formulas', () => {
       // It made formulas reading the graph (16 to 22 when written), and a write changed one's value in 46 or 47 steps of 300.
       expect(graphs.size).toBeGreaterThan(STEPS / 40)
       expect(graphChanged).toBeGreaterThan(STEPS / 20)
+      // It made formulas reading days (39 to 47 when written), a write changed one's value in 66 to 117 of the 375
+      // writes, and most of them held a formula whose value is a day (225 to 363).
+      expect(days.size).toBeGreaterThan(STEPS / 20)
+      expect(daysChanged).toBeGreaterThan(STEPS / 20)
+      expect(dated).toBeGreaterThan(STEPS / 4)
     }, 240_000)
   }
 })

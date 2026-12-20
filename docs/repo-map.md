@@ -9,15 +9,15 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 797, most imported first.
+Showing 50 of 799, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 262 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 98 files
-- `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 88 files
+- `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 89 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 83 files
-- `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 48 files
+- `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 49 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 43 files
-- `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 39 files
+- `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 40 files
 - `CODE_KIND` (const) packages/shared/src/types/block.ts, 34 files
 - `newBlockId` (function) packages/shared/src/block-id.ts, 32 files
 - `Block` (interface) packages/shared/src/types/block.ts, 31 files
@@ -26,10 +26,10 @@ Showing 50 of 797, most imported first.
 - `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 29 files
 - `SearchQuery` (interface) packages/shared/src/types/search.ts, 26 files
 - `contentToPlainText` (function) packages/shared/src/row-text.ts, 26 files
+- `FormulaValue` (type) packages/shared/src/types/formula.ts, 25 files
+- `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 25 files
 - `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 24 files
 - `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 24 files
-- `FormulaValue` (type) packages/shared/src/types/formula.ts, 24 files
-- `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 24 files
 - `TaskState` (type) packages/shared/src/types/block.ts, 24 files
 - `displayTagName` (function) packages/shared/src/tag-name.ts, 24 files
 - `KeptFormula` (type) packages/shared/src/types/formula.ts, 23 files
@@ -52,10 +52,10 @@ Showing 50 of 797, most imported first.
 - `calendarLabel` (function) packages/shared/src/calendar-names.ts, 13 files
 - `hostTimeZone` (function) packages/shared/src/time-zone.ts, 13 files
 - `BlockProperty` (interface) packages/shared/src/types/block.ts, 12 files
+- `ERRORS` (const) packages/shared/src/formula/values.ts, 12 files
 - `ListWindow` (interface) packages/shared/src/types/list-window.ts, 12 files
 - `rankByWords` (function) packages/shared/src/search-words.ts, 12 files
 - `CalendarDay` (interface) packages/shared/src/types/calendar-day.ts, 11 files
-- `ERRORS` (const) packages/shared/src/formula/values.ts, 11 files
 - `FieldAddress` (interface) packages/shared/src/types/block.ts, 11 files
 - `TagColorValue` (type) packages/shared/src/types/tag-color.ts, 11 files
 - `WorkspaceStatus` (interface) packages/shared/src/types/workspace.ts, 11 files
@@ -133,10 +133,10 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1719, most imported first.
+Showing 60 of 1725, most imported first.
 
-- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 151 files
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 129 files
+- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 152 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 130 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 54 files
 - `nowMs` (function) packages/desktop/electron/main/services/context.ts, 41 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files
@@ -151,16 +151,18 @@ Showing 60 of 1719, most imported first.
 - `blockLabel` (function) packages/desktop/electron/main/services/code-blocks.ts, 11 files
 - `readIndexZone` (function) packages/desktop/electron/main/org-file-state.ts, 11 files
 - `BucketStore` (class) packages/desktop/electron/main/document/store.ts, 10 files
+- `KeptList` (class) packages/desktop/electron/main/services/formula-columns.ts, 10 files
 - `Loro` (type) packages/desktop/electron/main/document/loro.ts, 10 files
 - `createBlock` (function) packages/desktop/electron/main/services/block-edits.ts, 10 files
 - `fieldRowId` (function) packages/desktop/electron/main/services/tag-fields.ts, 10 files
 - `getSearchQuery` (function) packages/desktop/electron/main/services/search-queries.ts, 10 files
 - `readNames` (function) packages/desktop/electron/main/services/names.ts, 10 files
 - `settleTrashHeld` (function) packages/desktop/electron/main/services/trash-held.ts, 10 files
+- `Cell` (type) packages/desktop/electron/main/services/formula-cells.ts, 9 files
 - `DB_FILENAME` (const) packages/desktop/electron/main/db/index.ts, 9 files
 - `DocumentFolder` (class) packages/desktop/electron/main/document/folder.ts, 9 files
-- `KeptList` (class) packages/desktop/electron/main/services/formula-columns.ts, 9 files
 - `PreferenceStore` (interface) packages/desktop/electron/main/preferences.ts, 9 files
+- `RowHash` (type) packages/desktop/electron/main/services/formula-columns.ts, 9 files
 - `WriteSteps` (interface) packages/desktop/electron/main/services/context.ts, 9 files
 - `blobId` (function) packages/desktop/electron/main/org-file-state.ts, 9 files
 - `buildAncestorPaths` (function) packages/desktop/electron/main/services/ancestor-paths.ts, 9 files
@@ -171,8 +173,6 @@ Showing 60 of 1719, most imported first.
 - `reconcileLibraryFiling` (function) packages/desktop/electron/main/services/library-filing.ts, 9 files
 - `syncTagTemplate` (function) packages/desktop/electron/main/services/tag-blocks.ts, 9 files
 - `updateBlock` (function) packages/desktop/electron/main/services/block-edits.ts, 9 files
-- `Cell` (type) packages/desktop/electron/main/services/formula-cells.ts, 8 files
-- `RowHash` (type) packages/desktop/electron/main/services/formula-columns.ts, 8 files
 - `addPropertyValue` (function) packages/desktop/electron/main/services/block-properties.ts, 8 files
 - `addTag` (function) packages/desktop/electron/main/services/tag-edits.ts, 8 files
 - `blocksAtOrBelow` (function) packages/desktop/electron/main/services/tag-lineage.ts, 8 files
