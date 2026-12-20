@@ -95,10 +95,11 @@ test('an icon picked on a page shows before its name wherever the name shows, an
     await expect.poll(() => drawerOf(ws, TRIP)).toContain(':ICON: 🧭')
     expect(workspaceText(ws.dir)).toContain('*** Trip plans\n')
 
-    // The caret never enters it: Home puts it before the name's first letter, and Left keeps it there.
+    // The caret never enters it: the line's start puts it before the name's first letter, and Left keeps it there.
+    // The Mac's line start is Cmd+Left: its Home key scrolls and leaves the caret where the click put it.
     const title = main(page).locator(`.hoist-title[data-block-id="${TRIP}"]`)
     await title.click()
-    await page.keyboard.press('Home')
+    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowLeft' : 'Home')
     await page.keyboard.press('ArrowLeft')
     const caret = await title.evaluate((el) => {
       const sel = getSelection()
