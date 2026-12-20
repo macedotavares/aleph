@@ -5,7 +5,8 @@
 // `yyyy yy mmmm mmm mm m dddd ddd dd d hh h ss s AM/PM`, English names.
 // Anything else in quotes, after a backslash or among ` -/:.,()$€£+` is
 // written as it stands. A date is no serial number here (FX1), so a date
-// format reads dates and a number format reads numbers.
+// format reads dates and a number format reads numbers; an empty value under
+// a date format is empty text.
 
 import type { FormulaValue } from '../types/formula.js'
 import { readNumber, roundHalfAway } from './numbers.js'
@@ -198,12 +199,22 @@ function asFormatted(v: FormulaValue, mark: '.' | ','): FormulaValue {
   return v.kind === 'empty' ? { kind: 'number', value: 0 } : v
 }
 
-/** A value written by `format`; an error where the format isn't one this knows, or its kind doesn't match the value. */
+/**
+ * A value written by `format`; an error where the format isn't one this
+ * knows, or its kind doesn't match the value. An empty value under a date
+ * format is empty text (backlog #31, D3): Aleph has no day 0 to write, which
+ * LibreOffice writes there. Under a number format it is 0.
+ */
 export function formatText(given: FormulaValue, format: string, mark: '.' | ','): string | ErrorValue {
+  const all = sections(format)
+  return given.kind === 'empty' && isDateSection(all[2] ?? all[0] ?? '') ? '' : formatBySections(given, all, mark)
+}
+
+/** A value written by a format's sections, an empty value read as 0. */
+function formatBySections(given: FormulaValue, all: readonly string[], mark: '.' | ','): string | ErrorValue {
   const v = asFormatted(given, mark)
   if (v.kind === 'error') return v
   if (v.kind === 'text') return v.value
-  const all = sections(format)
   if (v.kind === 'date') {
     const s = all[0] ?? ''
     return isDateSection(s) ? formatDate(v, s) : ERRORS.wrongType

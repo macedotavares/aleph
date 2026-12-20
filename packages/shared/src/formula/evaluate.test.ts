@@ -92,6 +92,23 @@ describe('links and lists', () => {
     expect(value('=THIS', spec)).toBe('#REF! cycle')
   })
 
+  it('reads THIS as the row’s typed text where the world has it, always as text (backlog #31, D2)', () => {
+    const typed = (text: string, formula: string): string => value(formula, { self: 't', typed: text, nodes: { t: { value: 'Built' } } })
+    expect(typed('Kickoff', '=THIS')).toBe('"Kickoff"')
+    expect(typed('Kickoff', '=THIS & "!"')).toBe('"Kickoff!"')
+    expect(typed('Kickoff', '=TEXTJOIN(" — "; TRUE; THIS; "x")')).toBe('"Kickoff — x"')
+    expect(typed('Kickoff', '=COUNTA(THIS)')).toBe('1')
+    expect(typed('', '=LEN(THIS)')).toBe('0')
+    // A typed number or truth reads as typed.
+    expect(typed('2026', '=THIS')).toBe('"2026"')
+    expect(typed('True', '=THIS')).toBe('"True"')
+    // Without it, THIS where a value or a list is taken is `#REF!` as before, in each way it is asked.
+    const spec: TestWorldSpec = { self: 't', nodes: { t: { value: 'Built' } } }
+    expect(value('=THIS & "!"', spec)).toBe('#REF! cycle')
+    expect(value('=CONCAT(THIS)', spec)).toBe('#REF! cycle')
+    expect(value('=TEXTJOIN(", "; TRUE; THIS)', spec)).toBe('#REF! cycle')
+  })
+
   it('reads fields: its own, a node’s, and across a list', () => {
     const spec: TestWorldSpec = {
       self: 'inv',

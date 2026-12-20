@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
 import { newBlockId } from '../block-id.js'
 import { ANCHOR_BLOCK_IDS } from '../constants/index.js'
 import type { FormulaSource } from '../types/formula.js'
-import { BUILT_IN_FIELDS, isBuiltInField, isSourceKey, sourceKey, sourceOf } from './sources.js'
+import { BUILT_IN_FIELDS, isBuiltInField, isSourceKey, sourceKey, sourceOf, valuesKey, valuesKeyOf } from './sources.js'
 
 const NODE = '019b2f60-0000-7a00-a000-000000000001'
 const FIELD = '019b2f60-0000-7a00-a000-000000000002'
@@ -76,5 +76,21 @@ describe('a built-in column’s id', () => {
       const id = newBlockId(n * 86_400_000)
       expect(isBuiltInField(id), id).toBe(false)
     }
+  })
+})
+
+describe('the values key (backlog #31)', () => {
+  it('names a holder and a property, and back', () => {
+    expect(valuesKey(NODE, FIELD)).toBe(`values:${NODE} ${FIELD}`)
+    expect(valuesKeyOf(valuesKey(NODE, FIELD))).toEqual({ holder: NODE, def: FIELD })
+    for (const key of [`values:${NODE}`, `values: ${FIELD}`, `values:${NODE} `, `values:${NODE} a b`, sourceKey({ kind: 'refs', of: NODE }), NODE]) {
+      expect(valuesKeyOf(key), key).toBeNull()
+    }
+  })
+
+  it('names no graph list, and is no block’s id', () => {
+    expect(sourceOf(valuesKey(NODE, FIELD))).toBeNull()
+    expect(isSourceKey(valuesKey(NODE, FIELD))).toBe(false)
+    expect(valuesKeyOf(newBlockId(0))).toBeNull()
   })
 })

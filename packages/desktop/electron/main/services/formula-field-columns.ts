@@ -236,18 +236,42 @@ function computedCell(value: FormulaValue): Cell {
 const rowHolders = (join: string) =>
   'WITH r(k, rid) AS (SELECT key, value FROM json_each(@rows)) SELECT r.k, b.id, ' +
   'EXISTS (SELECT 1 FROM block_properties WHERE block_id = b.id AND property_id = @def) ' +
-  `OR EXISTS (SELECT 1 FROM block_tags WHERE block_id = b.id AND tag IN (${BINDING_TAGS})) FROM r ${join}`
+  `OR EXISTS (SELECT 1 FROM block_tags WHERE block_id = b.id AND tag IN (${BINDING_TAGS})), ` +
+  // The properties the formula links that the node holds two values or more of (backlog #31).
+  '(SELECT json_group_array(mp.property_id) FROM block_properties mp WHERE mp.block_id = b.id AND mp.property_id IN (SELECT value FROM json_each(@links)) ' +
+  `AND (SELECT COUNT(*) FROM (SELECT 1 FROM block_property_values mv WHERE mv.property_id = mp.id LIMIT 2)) = 2) FROM r ${join}`
 const ROW_HOLDERS_PLACED = rowHolders('JOIN placements p ON p.rowid = r.rid JOIN blocks b ON b.id = p.block_id')
 const ROW_HOLDERS_BY_BLOCK = rowHolders('JOIN blocks b ON b.rowid = r.rid')
 
-/** The nodes of a list's rows by their rowids, each with whether it has the property, in one statement; null for a row gone. */
-function readRowHolders(db: Database, byBlock: boolean, rowids: readonly number[], def: string): Array<{ id: string; has: boolean } | null> {
-  const out = new Array<{ id: string; has: boolean } | null>(rowids.length).fill(null)
+/** A row's node as a column's batch reads it: whether it has the property, and the properties `links` names it holds several values of. */
+interface RowHolder {
+  readonly id: string
+  readonly has: boolean
+  readonly several: readonly string[]
+}
+
+/** The nodes of a list's rows by their rowids, each with whether it has the property and which of `links` it holds several values of, in one statement; null for a row gone. */
+function readRowHolders(db: Database, byBlock: boolean, rowids: readonly number[], def: string, links: readonly string[]): Array<RowHolder | null> {
+  const out = new Array<RowHolder | null>(rowids.length).fill(null)
   if (rowids.length === 0) return out
-  const rows = statement(db, byBlock ? ROW_HOLDERS_BY_BLOCK : ROW_HOLDERS_PLACED, { raw: true }).all({ rows: JSON.stringify(rowids), def }) as Array<
-    [number, string, number]
-  >
-  for (const [k, id, has] of rows) out[k] = { id, has: has === 1 }
+  const rows = statement(db, byBlock ? ROW_HOLDERS_BY_BLOCK : ROW_HOLDERS_PLACED, { raw: true }).all({
+    rows: JSON.stringify(rowids),
+    def,
+    links: JSON.stringify(links),
+  }) as Array<[number, string, number, string]>
+  for (const [k, id, has, several] of rows) out[k] = { id, has: has === 1, several: JSON.parse(several) as string[] }
+  return out
+}
+
+/** What a property's formula links: the properties whose several values a row's node may hold. */
+function linksOf(formula: DefState['column']): readonly string[] {
+  return formula?.parsed?.links ?? []
+}
+
+/** The properties each node of a batch holds several values of, by `holder + ' ' + def`: a row's formula reads those as lists (backlog #31). */
+function severalOf(holders: ReadonlyArray<RowHolder | null>): Set<string> {
+  const out = new Set<string>()
+  for (const holder of holders) for (const def of holder?.several ?? []) out.add(`${holder?.id ?? ''} ${def}`)
   return out
 }
 
@@ -510,7 +534,9 @@ export class ColumnWork {
       list.byBlock,
       rows.map((i) => list.rowids[i] ?? 0),
       column.def,
+      linksOf(formula),
     )
+    const several = severalOf(holders)
     let world: RowEvaluating | null = null
     const chains = formula?.parsed?.body ? batchChains(work.ctx.db, formula.parsed.body, holders) : null
     // The lists the formula reads from the graph with THIS are read by each row (D22). A row of such a list keeps its own, as any formula: the rules of `graphStale` reach one row's lists and no further.
@@ -541,6 +567,7 @@ export class ColumnWork {
       else world.moveTo(holder.id, i)
       world.chains = chains
       world.graph = graph
+      world.several = several
       const ran = evaluateFormula(formula.parsed, world, work.options)
       // A row whose read is out stays stale; what it read is kept all the same, so its landing works the column out again.
       // A property's formula that gives a list is `#VALUE!` (FX6, D5).

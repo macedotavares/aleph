@@ -17,6 +17,11 @@
 // that world reads is this one's read too, and this one is pending when it
 // is. Where one value has to stand (a row of a list, a property's value) a
 // list is `#VALUE!`.
+//
+// A node's own property holding several values is the list of them where a
+// list is taken (backlog #31): the evaluator asks `across` by the values key
+// (`formulaValuesKey`), and the keeper's properties answer it (`ownValues`),
+// keeping no list.
 
 import {
   FORMULA_ERRORS,
@@ -38,11 +43,12 @@ import {
   type FormulaWorld,
   type KeptFormula,
   type ParsedFormula,
+  formulaValuesKeyOf,
 } from '@aleph/shared'
 import { builtInOf, fillBuiltIn } from './formula-built-ins.js'
 import { CELL_EMPTY, CELL_FORMULA, CELL_LINK, CELL_NUMBER, CELL_VALUE, type Cell } from './formula-cells.js'
 import { ASK, FieldColumn, KeptList, type ColumnCell, type RowHash } from './formula-columns.js'
-import type { FieldWorld, Reads, Slot } from './formula-fields.js'
+import type { FieldWorld, KeptFields, Reads, Slot } from './formula-fields.js'
 import { ColumnView, RowsView, itemsColumn, sameEverywhere } from './formula-column-view.js'
 import { readGraphColumns, readGraphUpTo } from './formula-graph-lists.js'
 import { RowsAsked } from './formula-rows-asked.js'
@@ -90,6 +96,8 @@ export interface KeeperReads {
   keptList(node: string): KeptList | undefined
   /** A node's property as a formula reads it (FX4 2.9), recorded on `world`. */
   fieldOf(ctx: Ctx, owner: string, def: string, world: FieldWorld): FormulaValue
+  /** The properties read: every value of one holding several, where a list is taken (backlog #31). */
+  readonly fields: Pick<KeptFields, 'values'>
   /** A cell's result for a world reading it, kept: pending travels by `world.pending`. */
   cellResult(ctx: Ctx, key: string, world: { pending: boolean }): FormulaValue
   /** The formula a cell's key works out, parsed; null for a definition with none. */
@@ -402,8 +410,18 @@ export class Evaluating implements FormulaWorld, FieldWorld {
     return new ColumnView(list, column, upTo, this.self, { row: (i) => this.columnRow(list, column, i) ?? EMPTY })
   }
 
-  /** A list's rows at once (FX4 step 7): `of`'s rows, or with null those above THIS in its first place; each row's property `def`, or with null its own value. */
+  /**
+   * A list's rows at once (FX4 step 7): `of`'s rows, or with null those above
+   * THIS in its first place; each row's property `def`, or with null its own
+   * value. A values key is a node's values of a property (`ownValues`).
+   */
   across(of: string | null, def: string | null): FormulaColumn | null {
+    const values = of === null || def !== null ? null : formulaValuesKeyOf(of)
+    return values === null ? this.rowsAt(of, def) : this.ownValues(values.holder, values.def)
+  }
+
+  /** `across` for a list's rows. */
+  private rowsAt(of: string | null, def: string | null): FormulaColumn | null {
     if (of !== null) this.whole.add(of)
     // THIS's own rows, for a cell or a column's row: read when asked, as ids, and kept nowhere.
     if (of !== null && def === null && this.ownRows && of === this.self && this.keeper.keptList(of) === undefined) {
@@ -445,6 +463,16 @@ export class Evaluating implements FormulaWorld, FieldWorld {
     const place = firstPlace(this.ctx.db, this.self)
     const list = place === null ? null : this.listOf(place.parent)
     return { list, upTo: place === null || list === null ? 0 : Math.max(list.rowids.indexOf(place.rowid), 0) }
+  }
+
+  /**
+   * Every value of `holder`'s property `def` where a list is taken (backlog
+   * #31), read now and kept nowhere; null where its one value stands, which
+   * the evaluator then reads as one value is read.
+   */
+  protected ownValues(holder: string, def: string): FormulaColumn | null {
+    const values = this.keeper.fields.values(this.ctx.db, holder, def, this, this.keeper.decimalMark())
+    return values === null ? null : itemsColumn(values)
   }
 
   /** A property column's row's cell as a formula reads it: a formula value's result, a link's target's value, or its own. */
@@ -494,6 +522,8 @@ export class RowEvaluating extends Evaluating {
   private readonly graphLists = new Map<string, KeptList>()
   /** Whether a column worked out for this row alone read the clock. */
   clock = false
+  /** The properties the row's node holds several values of, by `holder + ' ' + def`, read with its batch's holders: any other gives its one value with no statement. */
+  several: ReadonlySet<string> = new Set()
 
   constructor(
     keeper: KeeperReads,
@@ -517,6 +547,11 @@ export class RowEvaluating extends Evaluating {
   override field(node: FormulaRow, def: string): FormulaValue {
     if (node !== this.self || isFormulaBuiltInField(def)) return super.field(node, def)
     return this.keeper.fieldAt(this.ctx, this.row.list, this.row.i, def, this)
+  }
+
+  /** THIS's values of a property, read only when its batch's read found several (backlog #31); another node's as any world reads them. */
+  protected override ownValues(holder: string, def: string): FormulaColumn | null {
+    return holder === this.self && !this.several.has(`${holder} ${def}`) ? null : super.ownValues(holder, def)
   }
 
   /** A formula's result, its id among the values read: a formula row of a list read now is in no kept list that would say it changed. */

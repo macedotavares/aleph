@@ -6,7 +6,7 @@
 import type { FormulaNode, FormulaWhy, FormulaWord, ParsedFormula } from '../types/formula.js'
 import { ZWSP } from '../org-code.js'
 import type { ErrorValue } from './values.js'
-import { firstNodeOf } from './tree.js'
+import { firstNodeOf, type TitleRead } from './tree.js'
 
 /** What the words of some errors name: the unknown word, the text where parsing stopped. */
 export interface ErrorDetail {
@@ -28,12 +28,14 @@ export interface ErrorDetail {
   readonly levels?: number | null
   /** `untagged`: the label of the first ANCESTOR(tag)'s tag (#1576). */
   readonly tag?: string
+  /** `title`: what a tag's text formula reads beyond its row (`titleReadProblem`, backlog #31); none for its formula row, which has no value of its own. */
+  readonly titleRead?: TitleRead
 }
 
 /** The longest stretch of the formula's text a parse error quotes. */
 const REST_LENGTH = 12
 
-const FIXED: Readonly<Record<Exclude<FormulaWhy, 'parse' | 'unknown-name' | 'unknown-field' | 'no-ancestor' | 'untagged'>, string>> = {
+const FIXED: Readonly<Record<Exclude<FormulaWhy, 'parse' | 'unknown-name' | 'unknown-field' | 'no-ancestor' | 'untagged' | 'title'>, string>> = {
   arguments: 'A function here is given too many or too few values.',
   'not-a-number': 'A value here isn’t a number. Link a node that holds one.',
   'list-as-value': 'A list is here where one value goes. SUM(…) adds it up, and COUNT(…) counts it.',
@@ -134,6 +136,7 @@ export function formulaErrorWords(error: ErrorValue, detail: ErrorDetail = {}): 
     return `${detail.word === undefined ? 'A word here' : detail.word.toUpperCase()} isn’t a function or a word formulas know.`
   }
   if (why === 'no-ancestor' || why === 'untagged') return ancestorMissingWords(why, detail)
+  if (why === 'title') return titleWords(detail.titleRead)
   if (why === 'unknown-field') {
     const name = detail.fieldName === undefined || detail.fieldName === '' ? 'A name in brackets' : `“${detail.fieldName}”`
     return `${name} isn’t linked to a property. Type it again and pick it from the list.`
@@ -153,6 +156,32 @@ export function ancestorMissingWords(why: 'no-ancestor' | 'untagged', detail: Er
   if (detail.levels === 1) return 'This node has no parent. Move it under another node.'
   if (detail.levels === undefined || detail.levels === null) return 'Fewer levels are above this node than ANCESTOR counts. Use a smaller count.'
   return `Fewer than ${detail.levels} levels are above this node. Use a smaller count.`
+}
+
+/**
+ * A tag's text formula's words (backlog #31, D1, D2): what it reads beyond
+ * the row it builds, and what to do; with nothing refused, that its formula
+ * row has no value of its own, as a property's formula row says.
+ */
+function titleWords(read: TitleRead | undefined): string {
+  if (read === undefined) return 'A tag’s text formula builds each row’s text, so it has no value of its own.'
+  return `A tag’s text formula reads only the row it builds, and ${titleReadName(read)} reads beyond it. Take it out.`
+}
+
+/** A refused read as the words name it. */
+function titleReadName(read: TitleRead): string {
+  switch (read.kind) {
+    case 'word':
+      return read.word
+    case 'function':
+      return `${read.name}(…)`
+    case 'link':
+      return 'a link to another node'
+    case 'property':
+      return 'another node’s property'
+    case 'set-by':
+      return `a property set by ${read.by}`
+  }
 }
 
 function parseWords(detail: ErrorDetail): string {

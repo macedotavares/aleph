@@ -657,3 +657,40 @@ describe('a link to a formula whose result is a list (D15)', () => {
     expect(testWorld(shed, DOT, { value: 0, rows: 0 }, new Set(['open'])).items('open')).toBeNull()
   })
 })
+
+describe('a property with several values (backlog #31)', () => {
+  const people = `[@${formatOrgLink('who', 'People')}]`
+  const meeting: TestWorldSpec = {
+    self: 'm',
+    nodes: {
+      m: { value: 'Kickoff', fields: { who: ['Rita Moura', 'Tomás Vale'], cost: [3, 4], one: ['Ada'], none: [] } },
+    },
+  }
+  const across: TestWorldSpec = { ...meeting, across: true }
+
+  it('is every value in order where a list is taken', () => {
+    expect(shown(run(`=TEXTJOIN(", "; TRUE; ${people})`, across))).toBe('"Rita Moura, Tomás Vale"')
+    expect(shown(run(`=COUNTA(${people})`, across))).toBe('2')
+    expect(shown(run(`=SUM([@${formatOrgLink('cost', 'Cost')}])`, across))).toBe('7')
+    expect(shown(run(`=SORT(${people}; 1; -1)`, across))).toBe('values ["Tomás Vale", "Rita Moura"]')
+    // On THIS written out, and through a name LET binds to THIS.
+    expect(shown(run(`=TEXTJOIN("/"; TRUE; THIS[${formatOrgLink('who', 'People')}])`, across))).toBe('"Rita Moura/Tomás Vale"')
+    expect(shown(run(`=LET(r; THIS; TEXTJOIN("/"; TRUE; r[@${formatOrgLink('who', 'People')}]))`, across))).toBe('"Rita Moura/Tomás Vale"')
+  })
+
+  it('is its first value where one value is taken', () => {
+    expect(shown(run(`=${people}`, across))).toBe('"Rita Moura"')
+    expect(shown(run(`=${people} & "!"`, across))).toBe('"Rita Moura!"')
+    expect(shown(run(`=LEN(${people})`, across))).toBe('10')
+  })
+
+  it('is one value with one value or none, a list of plain values holding no node', () => {
+    expect(shown(run(`=TEXTJOIN(", "; TRUE; [@${formatOrgLink('one', 'One')}])`, across))).toBe('"Ada"')
+    expect(shown(run(`=TEXTJOIN(", "; TRUE; [@${formatOrgLink('none', 'None')}])`, across))).toBe('""')
+    expect(shown(run(`=SORT(${people})[${formatOrgLink('email', 'Email')}]`, across))).toBe('#VALUE! not-nodes')
+  })
+
+  it('is its first value in a world read a row at a time', () => {
+    expect(shown(run(`=TEXTJOIN(", "; TRUE; ${people})`, meeting))).toBe('"Rita Moura"')
+  })
+})

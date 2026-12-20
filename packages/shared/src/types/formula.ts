@@ -37,6 +37,7 @@ export type FormulaWhy =
   | 'not-a-node' // a plain value where a node is taken: a property read on it (FX6)
   | 'not-nodes' // a property read across a list of plain values (FX6)
   | 'bad-order' // SORT's index other than 1, or a sort order other than 1 and -1 (FX6)
+  | 'title' // a tag's text formula: it has no value of its own, and reads its own row alone (backlog #31)
 
 /** One value a formula yields or reads. A list of them is a formula's result too (`FormulaResult`, FX6). */
 export type FormulaValue =
@@ -257,6 +258,13 @@ export interface FormulaWorld {
   ancestor(node: string, by: FormulaAncestorBy): FormulaAncestor
   /** Today, in the workspace's zone (`YYYY-MM-DD`). */
   readonly today: string
+  /**
+   * THIS's typed text as plain text (links by their labels, markup gone),
+   * for a tag's text formula (backlog #31, D2): THIS where a value or a list
+   * is taken reads it, always as text. Only the world that builds a row's
+   * text has it; in every other world THIS there is `#REF!`.
+   */
+  readonly typedText?: string
 }
 
 /** How ANCESTOR finds its node: a count of levels up, or a tag's block. */

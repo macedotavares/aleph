@@ -35,6 +35,28 @@ export function isSourceKey(key: string): boolean {
 }
 
 /**
+ * The key of a node's values of one property, every one in order (backlog
+ * #31, FX6 §13's row): `values:<holder> <def>`. The evaluator asks a world
+ * for it where a list is taken on one node's own property (`across`), and a
+ * world that answers it gives the values of a property holding several; a
+ * property with one value or none, or one set by something, gives no list,
+ * and its one value stands. It names no graph list: `sourceOf` reads it as
+ * none, and no keeper keeps a list under it.
+ */
+export function valuesKey(holder: string, def: string): string {
+  return `values:${holder} ${def}`
+}
+
+/** The holder and the property a values key names; null for any other key. */
+export function valuesKeyOf(key: string): { readonly holder: string; readonly def: string } | null {
+  if (!key.startsWith('values:')) return null
+  const space = key.indexOf(' ', 7)
+  const holder = key.slice(7, space < 0 ? 7 : space)
+  const def = space < 0 ? '' : key.slice(space + 1)
+  return holder === '' || def === '' || def.includes(' ') ? null : { holder, def }
+}
+
+/**
  * The columns Aleph keeps of every node (D16), read through the world's
  * `field` and `across` as a property is, each by a reserved id: `@day`, the
  * Calendar day a node sits in, which DAYOF reads (D17). A property's id is
