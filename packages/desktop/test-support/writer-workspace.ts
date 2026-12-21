@@ -476,6 +476,18 @@ export const BASE_SCENARIOS: ReadonlyArray<readonly [name: string, run: (ctx: Ct
     },
   ],
   [
+    'after a value whose whole text is one link, with no rows, then one, then none again (#69)',
+    (ctx, check) => {
+      const director = valueBlockOf(ctx.db, FILM)
+      updateBlock(ctx, director, `[[id:${PERSON}][Ana]]`, null)
+      check('the value a link alone')
+      const row = createBlock(ctx, 'a note under the link', null, director, 'a0')
+      check('a row under the link')
+      deleteRendering(ctx, placementOf(ctx.db, row.block.id, director))
+      check('its row deleted, the link left alone')
+    },
+  ],
+  [
     'after a field takes nodes: its search written, a node made in its cell, picked by a second holder, renamed, and both values removed (2026-11-24)',
     (ctx, check) => {
       updatePropertyDefinition(ctx, DIRECTOR, { valuesMode: 'nodes' })
