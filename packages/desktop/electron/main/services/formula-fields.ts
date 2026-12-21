@@ -6,8 +6,10 @@
 //   row's text parsed once. `columnFor` is the one place a node's formula is
 //   found, so a later formula on one tag's binding changes it alone.
 // - Whether a node has a property (a tag of it binds the property, through
-//   Extends too, or it holds a row of it) and its first value's block are read
-//   in one statement and kept until a change set names the node.
+//   Extends too, or it holds a row of it), its first value's block and whether
+//   it holds a second are read in one statement and kept until a change set
+//   names the node. Where a list is taken, a property holding several values
+//   gives them all (`values`, backlog #31), read when asked and kept nowhere.
 // - A cell, the value a property's formula works out for one node, is kept as
 //   a formula is, under its key (`formulaCellKey`), with THIS its node. It is
 //   made when something reads it and kept until a rebuild, or until its node
@@ -172,6 +174,8 @@ export interface Slot {
   /** Its first value's block, and the value's text for one that has none. */
   readonly value: string | null
   readonly text: string | null
+  /** Whether it holds a second value: a list taken reads them all (backlog #31). */
+  readonly more: boolean
   readonly created: number
   readonly updated: number
   readonly closed: number | null
@@ -234,6 +238,11 @@ function sameDef(a: DefState, b: DefState): boolean {
   return a.live === b.live && a.setBy === b.setBy && a.column?.row === b.column?.row && a.column?.content === b.column?.content
 }
 
+/** Whether the node `b` holds two values or more of the property `def` (SQL), with no value read: a list taken reads them all (backlog #31). */
+const MORE = (def: string): string =>
+  '(SELECT COUNT(*) FROM (SELECT 1 FROM block_properties mp JOIN block_property_values mv ON mv.property_id = mp.id ' +
+  `WHERE mp.block_id = b.id AND mp.property_id = ${def} LIMIT 2)) = 2`
+
 /** The tags that bind `@def`, through their lineage, and a tag with no live block by its own bindings, as a node's read counts them. */
 export const BINDING_TAGS = 'SELECT tag FROM effective_tag_properties WHERE property_id = @def UNION SELECT tag FROM tag_properties WHERE property_id = @def'
 
@@ -241,20 +250,26 @@ const SLOT =
   'SELECT b.id IN (SELECT block_id FROM trash), b.created_at, b.updated_at, b.closed_at, ' +
   'EXISTS (SELECT 1 FROM block_properties WHERE block_id = b.id AND property_id = @def) ' +
   `OR EXISTS (SELECT 1 FROM block_tags WHERE block_id = b.id AND tag IN (${BINDING_TAGS})), ` +
-  'v.ref_block_id, v.value FROM blocks b LEFT JOIN block_property_values v ON v.id = (' +
+  `v.ref_block_id, v.value, ${MORE('@def')} FROM blocks b LEFT JOIN block_property_values v ON v.id = (` +
   'SELECT fv.id FROM block_properties bp JOIN block_property_values fv ON fv.property_id = bp.id ' +
   'WHERE bp.block_id = b.id AND bp.property_id = @def ORDER BY fv.position, fv.rowid LIMIT 1) WHERE b.id = @holder'
 
-const GONE: Slot = { gone: true, has: false, value: null, text: null, created: 0, updated: 0, closed: null }
+/** A node's values of one property in order, each its block's text and kind, whether in the Trash, and its own text. */
+const VALUES =
+  'SELECT v.ref_block_id, v.value, vb.content, vb.kind, vb.id IN (SELECT block_id FROM trash) FROM block_properties bp ' +
+  'JOIN block_property_values v ON v.property_id = bp.id LEFT JOIN blocks vb ON vb.id = v.ref_block_id ' +
+  'WHERE bp.block_id = ? AND bp.property_id = ? ORDER BY v.position, v.rowid'
+
+const GONE: Slot = { gone: true, has: false, value: null, text: null, more: false, created: 0, updated: 0, closed: null }
 
 /** A node and one property, in one statement. */
 function readSlot(db: Database, holder: string, def: string): Slot {
   const row = statement(db, SLOT, { raw: true }).get({ holder, def }) as
-    | [number, number, number, number | null, number, string | null, string | null]
+    | [number, number, number, number | null, number, string | null, string | null, number]
     | undefined
   if (row === undefined) return GONE
-  const [trashed, created, updated, closed, has, value, text] = row
-  return { gone: trashed === 1, has: has === 1, value, text, created, updated, closed }
+  const [trashed, created, updated, closed, has, value, text, more] = row
+  return { gone: trashed === 1, has: has === 1, value, text, more: more === 1, created, updated, closed }
 }
 
 /** Each holder's slots of each definition; `withDefs`: each definition's state with them (`DEF_COLUMNS`), for a read that may name definitions not kept yet. */
@@ -266,14 +281,28 @@ const slotsOf = (withDefs: boolean) =>
   'SELECT h.holder, d.id, b.id IN (SELECT block_id FROM trash), b.created_at, b.updated_at, b.closed_at, ' +
   'EXISTS (SELECT 1 FROM block_properties WHERE block_id = b.id AND property_id = d.id) ' +
   'OR EXISTS (SELECT 1 FROM block_tags bt JOIN dt ON dt.tag = bt.tag WHERE bt.block_id = b.id AND dt.def = d.id), ' +
-  `v.ref_block_id, v.value, vb.content, vb.kind, vb.id IN (SELECT block_id FROM trash)${withDefs ? `, ${DEF_COLUMNS}` : ''} ` +
+  `v.ref_block_id, v.value, vb.content, vb.kind, vb.id IN (SELECT block_id FROM trash), ${MORE('d.id')}${withDefs ? `, ${DEF_COLUMNS}` : ''} ` +
   'FROM h CROSS JOIN d JOIN blocks b ON b.id = h.holder LEFT JOIN block_property_values v ON v.id = (' +
   'SELECT fv.id FROM block_properties bp JOIN block_property_values fv ON fv.property_id = bp.id ' +
   `WHERE bp.block_id = b.id AND bp.property_id = d.id ORDER BY fv.position, fv.rowid LIMIT 1) LEFT JOIN blocks vb ON vb.id = v.ref_block_id${withDefs ? ` ${DEF_JOINS}` : ''}`
 const SLOTS = slotsOf(false)
 const SLOTS_WITH_DEFS = slotsOf(true)
 
-type SlotRow = [string, string, number, number, number, number | null, number, string | null, string | null, string | null, string | null, number | null]
+type SlotRow = [
+  string,
+  string,
+  number,
+  number,
+  number,
+  number | null,
+  number,
+  string | null,
+  string | null,
+  string | null,
+  string | null,
+  number | null,
+  number,
+]
 
 /**
  * Each holder's slots of each definition, the value blocks' cells with them,
@@ -291,11 +320,11 @@ function readSlots(
   const sql = states === undefined ? SLOTS : SLOTS_WITH_DEFS
   const rows = statement(db, sql, { raw: true }).all({ holders: JSON.stringify(holders), defs: JSON.stringify(defs) }) as Array<[...SlotRow, ...DefRow]>
   const first = rows[0]?.[0]
-  for (const [holder, def, trashed, created, updated, closed, has, value, text, content, kind, gone, ...state] of rows) {
+  for (const [holder, def, trashed, created, updated, closed, has, value, text, content, kind, gone, more, ...state] of rows) {
     let byDef = out.get(holder)
     if (byDef === undefined) out.set(holder, (byDef = new Map<string, Slot>()))
     const cell = value === null ? null : content === null || gone === 1 ? null : liveCell(db, value, content, kind, mark)
-    byDef.set(def, { gone: trashed === 1, has: has === 1, value, text, created, updated, closed, cell })
+    byDef.set(def, { gone: trashed === 1, has: has === 1, value, text, more: more === 1, created, updated, closed, cell })
     if (holder === first) states?.(def, state)
   }
   return out
@@ -506,6 +535,29 @@ export class KeptFields {
     if (d.setBy !== null) return variableValue(d.setBy, slot, how.zone)
     if (slot.value !== null) return oneValue(slot.cell === undefined ? world.value(slot.value) : world.valueOf(slot.value, slot.cell))
     return slot.text === null ? EMPTY : rowValue(slot.text, how.mark)
+  }
+
+  /**
+   * Every value of `owner`'s property `def`, in order, where a list is taken
+   * (backlog #31): each value block's as a link to it reads it, a value with
+   * no block its text. Null where its one value stands: a definition gone or
+   * set by something, a node gone or without the property, or holding one
+   * value or none, which the slot says with no statement. The owner, the
+   * definition and each value block are recorded, as `read` records them.
+   */
+  values(db: Database, owner: string, def: string, world: FieldWorld, mark: '.' | ','): FormulaValue[] | null {
+    const d = this.def(db, def)
+    if (!d.live || d.setBy !== null) return null
+    const slot = this.slot(db, owner, def, world)
+    if (slot.gone || !slot.has || !slot.more) return null
+    world.holders.add(owner)
+    world.defs.add(def)
+    const rows = statement(db, VALUES, { raw: true }).all(owner, def) as Array<[string | null, string, string | null, string | null, number | null]>
+    return rows.map(([block, text, content, kind, trashed]) => {
+      if (block === null) return rowValue(text, mark)
+      const cell = content === null || trashed === 1 ? null : liveCell(db, block, content, kind, mark)
+      return oneValue(world.valueOf(block, cell))
+    })
   }
 
   /**

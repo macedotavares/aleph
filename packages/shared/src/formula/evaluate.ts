@@ -31,6 +31,11 @@
 // A built-in column (D16: `@day`, which DAYOF reads) is read as a property
 // is, through the world's `field` and `across`, by its reserved id: one
 // node's own, or across a list of nodes (`FormulaCall.fieldOf`).
+//
+// For a tag's text formula (backlog #31, docs/plans/built-text.md D2, D3):
+// one node's own property holding several values is the list of them where a
+// list or either is taken (its first where one value is), and THIS there is
+// the row's typed text when the world has it (`FormulaWorld.typedText`).
 
 import type {
   FormulaAncestorNode,
@@ -53,7 +58,7 @@ import { toNumber } from './coerce.js'
 import { arity, FORMULA_FUNCTIONS } from './functions.js'
 import { approxAdd, approxSub } from './numbers.js'
 import { LIST_WORDS, parseFormula } from './parse.js'
-import { sourceKey } from './sources.js'
+import { isBuiltInField, sourceKey, valuesKey } from './sources.js'
 import { asFormulaList, columnList, fromFormulaList, lengthOf, listOf, listSummary, PerItem, perItem, pick, scalar } from './spread.js'
 import { bool, compareValues, dayNumber, EMPTY, ERRORS, fromDayNumber, holds, num, text, toText, type ErrorValue } from './values.js'
 
@@ -182,8 +187,18 @@ class Evaluation {
   /** A node where a list is taken: a node's rows (a link, PARENT, ANCESTOR), a word that names a list, a field across them; any other a value. */
   list(node: FormulaNode): Arg {
     if (isOneNode(node) && !isThis(node)) return this.viaNode(node, (id) => this.listFormula(id) ?? this.rowsList(id, null))
-    if (node.kind === 'word') return node.word === 'THIS' ? scalar(ERRORS.cycle) : this.wordList(node.word, null)
+    if (node.kind === 'word') return node.word === 'THIS' ? this.typed() : this.wordList(node.word, null)
     return this.named(node, 1) ?? this.spread(node)
+  }
+
+  /**
+   * THIS where a value or a list is taken: the row's typed text, as text,
+   * in the world that builds a row's text from a tag's formula (backlog #31,
+   * D2); `#REF!` in every other world, a formula reading its own value.
+   */
+  private typed(): Scalar {
+    const typed = this.world.typedText
+    return scalar(typed === undefined ? ERRORS.cycle : text(typed))
   }
 
   /**
@@ -259,8 +274,9 @@ class Evaluation {
   /**
    * A property read (`read`) on `of`, in the way it is asked. A name LET
    * binds is read as its value's node, so a name bound to a link follows the
-   * link's rule. On one node: its own where one value is taken, after `[@`
-   * and on THIS; its rows' where a list is; and where either is, its rows'
+   * link's rule. On one node: its own after `[@` and on THIS, every value of
+   * a property holding several where a list or either is taken (`ownValues`);
+   * else its own where one value is taken, its rows' where a list is; and where either is, its rows'
    * when it stands for them. On a link to a formula whose result is a list:
    * across its items (D15), its node's own after `[@`. On CHILDREN and ABOVE:
    * across them. On anything else, a call among them: on what it gives
@@ -280,7 +296,7 @@ class Evaluation {
     if (of.kind === 'word' && namesList(of)) return read.own ? scalar(ERRORS.listAsValue) : this.wordList(of.word, field)
     const id = this.nodeOf(of)
     if (typeof id !== 'string') return scalar(id)
-    if (read.own || isThis(of)) return this.ownField(id, field)
+    if (read.own || isThis(of)) return ask === 0 ? this.ownField(id, field) : this.ownValues(id, field)
     const linked = this.listFormula(id)
     if (linked !== null) return this.fieldOn(linked, read)
     if (ask === 0) return this.ownField(id, field)
@@ -471,6 +487,20 @@ class Evaluation {
   private ownField(owner: string, field: string): Scalar {
     this.fields.add(`${owner} ${field}`)
     return scalar(this.world.field(owner, field), false)
+  }
+
+  /**
+   * One node's own property where a list or either is taken (backlog #31):
+   * every value of a property holding several, in order, a list of plain
+   * values the world gives by the values key; its one value otherwise, as
+   * where one value is taken. A built-in column, a property with one value or
+   * none, one set by something, and a world read a row at a time give the one.
+   */
+  private ownValues(owner: string, field: string): Arg {
+    const column = isBuiltInField(field) ? null : (this.world.across?.(valuesKey(owner, field), null) ?? null)
+    if (column === null || column.length < 2) return this.ownField(owner, field)
+    this.fields.add(`${owner} ${field}`)
+    return columnList(column, null)
   }
 
   /** A list's rows read at once, as the world gives them (FX4): `source`'s, or with null those above; each row's `field`, or with null its own value. */

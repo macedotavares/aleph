@@ -252,3 +252,34 @@ describe('errors and lists', () => {
     expect(run('=CONCAT(1/4;" ";TODAY())')).toBe('"0.25 2026-12-01"')
   })
 })
+
+describe('a tag’s text built from its fields (backlog #31, D3)', () => {
+  const field = (id: string): string => `[@${formatOrgLink(id, id)}]`
+  const title = `=TEXTJOIN(" — "; TRUE; THIS; TEXTJOIN(" · "; TRUE; TEXTJOIN(", "; TRUE; ${field('who')}); TEXT(${field('when')}; "d mmm")))`
+  const built = (typed: string, who: readonly string[], when: FormulaValue | null): string => {
+    const spec: TestWorldSpec = { self: 'm', typed, across: true, nodes: { m: { fields: { who, ...(when === null ? {} : { when }) } } } }
+    const result = evaluateText(title, testWorld(spec), DOT)
+    return show((result as { value: FormulaValue }).value)
+  }
+
+  it('writes an empty value under a date format as empty text, and as 0 under a number format', () => {
+    const at = (format: string): string => {
+      const result = evaluateText(`=TEXT(${field('none')};"${format}")`, testWorld({ self: 'f', nodes: { f: {} } }), DOT)
+      return show((result as { value: FormulaValue }).value)
+    }
+    expect(at('d mmm')).toBe('""')
+    expect(at('yyyy-mm-dd hh:mm')).toBe('""')
+    expect(at('0')).toBe('"0"')
+    expect(at('0.00')).toBe('"0.00"')
+  })
+
+  it.each([
+    ['Kickoff', ['Rita Moura', 'Tomás Vale'], date('2026-10-16'), '"Kickoff — Rita Moura, Tomás Vale · 16 Oct"'],
+    ['Kickoff', [], date('2026-10-16'), '"Kickoff — 16 Oct"'],
+    ['', ['Rita Moura'], date('2026-10-16'), '"Rita Moura · 16 Oct"'],
+    ['Kickoff', [], null, '"Kickoff"'],
+    ['', [], null, '""'],
+  ] as const)('“%s” with %j on %j reads %s', (typed, who, when, expected) => {
+    expect(built(typed, who, when)).toBe(expected)
+  })
+})

@@ -54,6 +54,7 @@ export const ERRORS = {
   notANode: fail('#VALUE!', 'not-a-node'),
   notNodes: fail('#VALUE!', 'not-nodes'),
   badOrder: fail('#VALUE!', 'bad-order'),
+  title: fail('#VALUE!', 'title'),
   tooLong: fail('#NUM!', 'out-of-range'),
 } as const
 

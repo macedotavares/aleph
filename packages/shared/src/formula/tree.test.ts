@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest'
 import { formatOrgLink } from '../org-label.js'
 import { parseFormula } from './parse.js'
-import { ancestorReadsOf, graphReadsOf } from './tree.js'
+import { ancestorReadsOf, graphReadsOf, titleReadProblem } from './tree.js'
 
 const DOT = { decimalMark: '.', separator: ',' } as const
 const readsOf = (text: string) => {
@@ -74,5 +74,55 @@ describe('graphReadsOf', () => {
     // A name stands for its value only after its own pair.
     expect(graphOf(`=LET(r; REFS(THIS); SUM(r[${hours}]))`)).toEqual(['refs'])
     expect(graphOf('=LET(me; PARENT; LET(me; THIS; COUNTA(PLACES(me))) + COUNTA(DESCENDANTS(me)))')).toEqual(['places'])
+  })
+})
+
+describe('titleReadProblem (backlog #31, D2)', () => {
+  const field = (id: string): string => `[@${formatOrgLink(id, id)}]`
+  const problem = (text: string) => {
+    const body = parseFormula(text, DOT)?.body
+    if (body === null || body === undefined) throw new Error(`no formula: ${text}`)
+    return titleReadProblem(body)
+  }
+
+  it('lets a formula read its own row: THIS, its own properties, plain values', () => {
+    for (const text of [
+      '=THIS',
+      `=TEXTJOIN(" — "; TRUE; THIS; TEXTJOIN(", "; TRUE; ${field('who')}); TEXT(${field('when')}; "d mmm"))`,
+      `=THIS[${formatOrgLink('who', 'who')}] & UPPER(THIS)`,
+      `=LET(r; THIS; n; ${field('n')} * 2; r[@${formatOrgLink('who', 'who')}] & n)`,
+      '=IF(LEN(THIS) > 3; LEFT(THIS; 3) & "…"; THIS)',
+      '="Meeting " & 1 + 2%',
+      `=SORT(TEXTSPLIT(${field('tags')}; ","))`,
+    ]) {
+      expect(problem(text), text).toBeNull()
+    }
+  })
+
+  it.each([
+    ['=PARENT', { kind: 'word', word: 'PARENT' }],
+    ['=COUNTA(CHILDREN)', { kind: 'word', word: 'CHILDREN' }],
+    ['=SUM(ABOVE)', { kind: 'word', word: 'ABOVE' }],
+    ['=COUNTA(SIBLINGS)', { kind: 'word', word: 'SIBLINGS' }],
+    ['=COUNTA(ANCESTORS)', { kind: 'word', word: 'ANCESTORS' }],
+    ['=ANCESTOR(2)', { kind: 'function', name: 'ANCESTOR' }],
+    ['=COUNTA(REFS(THIS))', { kind: 'function', name: 'REFS' }],
+    ['=COUNTA(LINKS(THIS))', { kind: 'function', name: 'LINKS' }],
+    ['=COUNTA(PLACES(THIS))', { kind: 'function', name: 'PLACES' }],
+    ['=COUNTA(DESCENDANTS(THIS))', { kind: 'function', name: 'DESCENDANTS' }],
+    ['=TEXT(DAYOF(THIS); "d mmm")', { kind: 'function', name: 'DAYOF' }],
+    ['=THIS & " · " & TEXT(TODAY(); "d mmm")', { kind: 'function', name: 'TODAY' }],
+    [`=THIS & ${formatOrgLink('x', 'Rent')}`, { kind: 'link' }],
+    [`=${formatOrgLink('x', 'Acme')}[@${formatOrgLink('city', 'city')}]`, { kind: 'link' }],
+    [`=SORT(${field('who')})[${formatOrgLink('city', 'city')}]`, { kind: 'property' }],
+    [`=LET(c; ${formatOrgLink('x', 'Acme')}; c[@${formatOrgLink('city', 'city')}])`, { kind: 'link' }],
+    [`=THIS & PARENT[@${formatOrgLink('city', 'city')}]`, { kind: 'word', word: 'PARENT' }],
+  ] as const)('refuses %s', (text, read) => {
+    expect(problem(text)).toEqual(read)
+  })
+
+  it('names the first refused read in reading order', () => {
+    expect(problem('=TODAY() & PARENT')).toEqual({ kind: 'function', name: 'TODAY' })
+    expect(problem('=PARENT & TODAY()')).toEqual({ kind: 'word', word: 'PARENT' })
   })
 })

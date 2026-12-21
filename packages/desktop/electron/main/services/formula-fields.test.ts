@@ -211,8 +211,17 @@ describe('the properties a formula reads', () => {
       const random = seeded(seed)
       const pick = <T>(xs: readonly T[]): T => xs[Math.floor(random() * xs.length)] as T
       const at = { n: 0 }
-      const columns = [`=${P}*${Q}`, `=${P}+1`, `=[@${link(TOTAL, 'Total')}]+1`, '=SUM(CHILDREN)', `=[@${link(NOTE, 'Note')}]*3`, `=${P}*${Q}+COUNT(ABOVE)`]
-      const notes = [`=${P}*2`, `=[@${link(NOTE, 'Note')}]+1`, `=[@${link(TOTAL, 'Total')}]-${P}`, '=SUM(CHILDREN)']
+      // Price read as a list too: a value added makes it several (backlog #31).
+      const columns = [
+        `=${P}*${Q}`,
+        `=${P}+1`,
+        `=[@${link(TOTAL, 'Total')}]+1`,
+        '=SUM(CHILDREN)',
+        `=[@${link(NOTE, 'Note')}]*3`,
+        `=${P}*${Q}+COUNT(ABOVE)`,
+        `=SUM(${P})*10+${P}`,
+      ]
+      const notes = [`=${P}*2`, `=[@${link(NOTE, 'Note')}]+1`, `=[@${link(TOTAL, 'Total')}]-${P}`, '=SUM(CHILDREN)', `=COUNTA(${P})`]
       const ops: Array<() => void> = [
         // Values typed, Price's and Qty's most of all.
         () => updateBlock(ctx, pick([...valueBlocks(PRICE), ...valueBlocks(QTY)]), String(Math.floor(random() * 40)), null),
@@ -418,6 +427,39 @@ describe('a property set by a formula', () => {
     removeTag(ctx, INV2, 'invoice')
     expect(step()).toContain(key)
     expect(keeper.fact(key)).toBeUndefined()
+  })
+})
+
+describe('a property with several values (backlog #31)', () => {
+  it('is every value where a list is taken and its first where one value is, in a cell and across a list, and follows a value added and removed', async () => {
+    const { ctx, keeper, step } = session()
+    keeper.open(ctx)
+    await keeper.settled()
+    updateBlock(ctx, TOTAL_FORMULA, formula(`=SUM(${P})*10+${P}`), null)
+    step()
+    // One value: SUM reads it alone.
+    expect(keeper.fact(ONE)).toEqual(num(132))
+    const second = addPropertyValue(ctx, address(INV1, PRICE), '5', null)
+    step()
+    await keeper.settled()
+    // Invoice 1: (12 + 5) * 10 + 12; Invoice 2: 10 * 10 + 10. The sums read the column across the list and the tag's carriers.
+    expect(keeper.fact(ONE)).toEqual(num(182))
+    expect(keeper.valuesOf(ctx, [formulaCellKey(INV1, TOTAL)])).toEqual({ [formulaCellKey(INV1, TOTAL)]: num(182) })
+    expect(keeper.fact(SUM)).toEqual(num(292))
+    expect(keeper.fact(TAGSUM)).toEqual(num(292))
+    // A value of the several typed anew reaches every reader.
+    updateBlock(ctx, second.refBlockId ?? '', '8', null)
+    step()
+    await keeper.settled()
+    expect(keeper.fact(ONE)).toEqual(num(212))
+    expect(keeper.fact(TAGSUM)).toEqual(num(322))
+    removeValue(ctx, second.id, false)
+    step()
+    await keeper.settled()
+    expect(keeper.fact(ONE)).toEqual(num(132))
+    expect(keeper.fact(TAGSUM)).toEqual(num(242))
+    const fresh = await freshKeeper()
+    expect(fresh.fact(TAGSUM)).toEqual(num(242))
   })
 })
 

@@ -16,7 +16,9 @@
 // items through `items` (D15), named as the asking formula's lists name them:
 // found again by their rows in the same list, the asker left out. The rows
 // above another formula are found in its `parent`'s rows; with none they are
-// given as plain values.
+// given as plain values. A field given several values reads its first as
+// one value, and all of them, in order, through the values key where a list
+// is taken (`valuesKey`, backlog #31), with `across`.
 
 import type {
   FormulaAncestor,
@@ -31,7 +33,7 @@ import type {
 } from '../types/formula.js'
 import { approxAdd } from './numbers.js'
 import { evaluateText, oneValue } from './evaluate.js'
-import { BUILT_IN_FIELDS, sourceOf } from './sources.js'
+import { BUILT_IN_FIELDS, sourceOf, valuesKeyOf } from './sources.js'
 import { date, EMPTY, ERRORS, num, text } from './values.js'
 
 export interface TestNode {
@@ -39,7 +41,7 @@ export interface TestNode {
   readonly formula?: string
   readonly rows?: readonly string[]
   readonly above?: readonly string[]
-  readonly fields?: Readonly<Record<string, FormulaValue | number | string>>
+  readonly fields?: Readonly<Record<string, TestValue | readonly TestValue[]>>
   /** A tag's nodes, which a link to it yields where a list is taken (FX4 2.13). */
   readonly carriers?: readonly string[]
   readonly gone?: true
@@ -70,6 +72,8 @@ export interface TestWorldSpec {
   readonly across?: true
   /** The tags that extend each tag, by id: ANCESTOR by a tag stops at a carrier of any. */
   readonly extends?: Readonly<Record<string, readonly string[]>>
+  /** THIS's typed text, as the world that builds a row's text from a tag's formula gives it (backlog #31). */
+  readonly typed?: string
 }
 
 /** Counts of what the evaluator asked the world, for tests that count rather than time. */
@@ -106,7 +110,18 @@ function columnOf(items: readonly FormulaValue[]): FormulaColumn {
   }
 }
 
-function asValue(v: FormulaValue | number | string | undefined): FormulaValue {
+type TestValue = FormulaValue | number | string
+
+/** Whether a field was given several values. */
+const isSeveral = (v: TestValue | readonly TestValue[]): v is readonly TestValue[] => Array.isArray(v)
+
+/** A field's values: one given alone, or the several given. */
+function valuesOf(v: TestValue | readonly TestValue[] | undefined): readonly TestValue[] {
+  if (v === undefined) return []
+  return isSeveral(v) ? v : [v]
+}
+
+function asValue(v: TestValue | undefined): FormulaValue {
   if (v === undefined) return EMPTY
   if (typeof v === 'number') return num(v)
   if (typeof v === 'string') return text(v)
@@ -232,6 +247,8 @@ export function testWorld(
 ): FormulaWorld {
   const nodes = spec.nodes ?? {}
   const self = spec.self ?? 'self'
+  // Another formula's world: THIS's typed text is the building row's alone.
+  const { typed: _typed, ...others } = spec
   const world: FormulaWorld = {
     self,
     today: spec.today ?? '2026-12-01',
@@ -241,7 +258,7 @@ export function testWorld(
       if (node === undefined || node.gone === true) return ERRORS.trashed
       if (node.formula !== undefined) {
         if (visiting.has(String(id))) return ERRORS.cycle
-        const inner = testWorld({ ...spec, self: String(id) }, options, counts, new Set([...visiting, String(id)]))
+        const inner = testWorld({ ...others, self: String(id) }, options, counts, new Set([...visiting, String(id)]))
         return evaluateText(node.formula, inner, options)?.value ?? ERRORS.parse
       }
       return asValue(node.value)
@@ -249,7 +266,7 @@ export function testWorld(
     items(id) {
       const node = nodes[id]
       if (node?.formula === undefined || node.gone === true || visiting.has(id)) return null
-      const inner = testWorld({ ...spec, self: id }, options, counts, new Set([...visiting, id]))
+      const inner = testWorld({ ...others, self: id }, options, counts, new Set([...visiting, id]))
       const list = evaluateText(node.formula, inner, options)?.list ?? null
       if (list?.rows == null) return list
       // The rows above another formula are rows of its parent, when the spec names one.
@@ -268,11 +285,18 @@ export function testWorld(
       return node.carriers ?? node.rows ?? []
     },
     above: (id) => nodes[id]?.above ?? [],
-    field: (id, field) => (field === BUILT_IN_FIELDS.day ? dayOf(nodes, String(id)) : asValue(nodes[id]?.fields?.[field])),
+    field: (id, field) => (field === BUILT_IN_FIELDS.day ? dayOf(nodes, String(id)) : asValue(valuesOf(nodes[id]?.fields?.[field])[0])),
     ancestor: (node, by) => ancestorIn(spec, node, by),
   }
+  if (spec.typed !== undefined) Object.assign(world, { typedText: spec.typed })
   if (spec.across === true) {
     world.across = (of, field) => {
+      const values = of === null ? null : valuesKeyOf(of)
+      if (values !== null) {
+        const node = nodes[values.holder]
+        const all = valuesOf(node?.fields?.[values.def])
+        return node === undefined || node.gone === true || all.length < 2 ? null : columnOf(all.map(asValue))
+      }
       const rows = of === null ? world.above(self) : world.rows(of)
       return rows === null
         ? null

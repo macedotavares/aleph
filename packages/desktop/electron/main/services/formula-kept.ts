@@ -106,7 +106,7 @@ export class FormulaKeeper implements KeeperReads {
   /** Who reads the nodes above them (#1576). */
   private readonly ancestors = new KeptAncestors()
   /** The properties read, and the cells of the properties set by a formula (FX4). */
-  private readonly fields = new KeptFields()
+  readonly fields = new KeptFields()
   /** The lists' computed property columns (FX4 2.13). */
   private readonly columns = new ColumnWork()
   /** A formula by its id, a cell by its key, or a list's computed column by its. */

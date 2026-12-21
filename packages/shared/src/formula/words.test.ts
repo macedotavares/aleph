@@ -30,6 +30,7 @@ const WHYS: Array<[FormulaWhy, Parameters<typeof fail>[0]]> = [
   ['not-a-node', '#VALUE!'],
   ['not-nodes', '#VALUE!'],
   ['bad-order', '#VALUE!'],
+  ['title', '#VALUE!'],
 ]
 
 /** The words no copy holds: the tone rules' intensifiers and antitheses. */
@@ -183,5 +184,24 @@ describe('the words for the nodes above (#1576)', () => {
   it('gives the picker’s empty list the same words', () => {
     expect(ancestorMissingWords('no-ancestor', { levels: 1 })).toBe('This node has no parent. Move it under another node.')
     expect(ancestorMissingWords('untagged', { tag: 'meeting' })).toBe(words(`=ANCESTOR(${meeting})`))
+  })
+})
+
+describe('the words of a tag’s text formula (backlog #31)', () => {
+  it('says its formula row has no value of its own', () => {
+    expect(formulaErrorWords(ERRORS.title)).toBe('A tag’s text formula builds each row’s text, so it has no value of its own.')
+  })
+
+  it('names what it reads beyond the row', () => {
+    const words = (titleRead: NonNullable<Parameters<typeof formulaErrorWords>[1]>['titleRead']) =>
+      formulaErrorWords(ERRORS.title, { ...(titleRead === undefined ? {} : { titleRead }) })
+    expect(words({ kind: 'word', word: 'PARENT' })).toBe('A tag’s text formula reads only the row it builds, and PARENT reads beyond it. Take it out.')
+    expect(words({ kind: 'function', name: 'TODAY' })).toBe('A tag’s text formula reads only the row it builds, and TODAY(…) reads beyond it. Take it out.')
+    expect(words({ kind: 'link' })).toBe('A tag’s text formula reads only the row it builds, and a link to another node reads beyond it. Take it out.')
+    expect(words({ kind: 'property' })).toBe('A tag’s text formula reads only the row it builds, and another node’s property reads beyond it. Take it out.')
+    expect(words({ kind: 'set-by', by: 'a formula' })).toBe(
+      'A tag’s text formula reads only the row it builds, and a property set by a formula reads beyond it. Take it out.',
+    )
+    for (const read of [{ kind: 'link' }, { kind: 'property' }, { kind: 'word', word: 'ABOVE' }] as const) expect(words(read)).not.toMatch(BANNED)
   })
 })

@@ -2,9 +2,10 @@
 // nodes above THIS a parse holds with a count or a tag written in it (#1576),
 // which a computed column reads for its whole batch at once, and the lists it
 // reads from the graph with THIS (FX6, D22), which a computed column's rows
-// read when asked and keep nowhere.
+// read when asked and keep nowhere. And the first read a tag's text formula
+// refuses (backlog #31), which reads its own row alone.
 
-import type { FormulaAncestorBy, FormulaNode, FormulaSource } from '../types/formula.js'
+import type { FormulaAncestorBy, FormulaNode, FormulaSource, FormulaWord } from '../types/formula.js'
 
 /** The first node of a tree that `pick` names, in reading order; undefined when none does. */
 export function firstNodeOf<T>(node: FormulaNode, pick: (node: FormulaNode) => T | undefined): T | undefined {
@@ -132,5 +133,83 @@ function graphReads(node: FormulaNode, names: Names, found: Set<FormulaSource['k
       return
     }
     default:
+  }
+}
+
+/**
+ * A read a tag's text formula refuses (backlog #31, docs/plans/built-text.md
+ * D2), for its words (`formulaErrorWords`, reason `title`): a word that names
+ * another node or a list, a function that reads the graph or the clock, a link
+ * to another node, another node's property, or a property set by something
+ * (`by`, as its Set by names it), which the world finds as it reads one.
+ */
+export type TitleRead =
+  | { readonly kind: 'word'; readonly word: Exclude<FormulaWord, 'THIS'> }
+  | { readonly kind: 'function'; readonly name: string }
+  | { readonly kind: 'link' }
+  | { readonly kind: 'property' }
+  | { readonly kind: 'set-by'; readonly by: string }
+
+/** The functions a text formula refuses: they read the graph, a node's day or the clock. */
+const BEYOND_ROW: ReadonlySet<string> = new Set(['REFS', 'LINKS', 'PLACES', 'DESCENDANTS', 'DAYOF', 'TODAY'])
+
+/**
+ * The first read in `body`, in reading order, that goes beyond the row a
+ * tag's text formula builds; null when it reads the row alone: THIS (its
+ * typed text), THIS's own properties (`[@Field]`, `THIS[Field]`, or through a
+ * name LET binds to THIS) and plain values. Refused: PARENT, CHILDREN, ABOVE,
+ * SIBLINGS, ANCESTORS, ANCESTOR(…), REFS, LINKS, PLACES, DESCENDANTS, DAYOF,
+ * TODAY, a link to a node, and a property of anything but THIS. A property
+ * set by a formula or a system variable is the world's to refuse, as it
+ * reads one: the parse doesn't say which a property is.
+ */
+export function titleReadProblem(body: FormulaNode): TitleRead | null {
+  return titleRead(body, NO_NAMES)
+}
+
+/** The first refused read of each part, in order. */
+function firstTitleRead(parts: readonly FormulaNode[], names: Names): TitleRead | null {
+  for (const part of parts) {
+    const found = titleRead(part, names)
+    if (found !== null) return found
+  }
+  return null
+}
+
+function titleRead(node: FormulaNode, names: Names): TitleRead | null {
+  switch (node.kind) {
+    case 'link':
+      return { kind: 'link' }
+    case 'word':
+      return node.word === 'THIS' ? null : { kind: 'word', word: node.word }
+    case 'ancestor':
+      return { kind: 'function', name: 'ANCESTOR' }
+    case 'call': {
+      const name = node.name.toUpperCase()
+      return BEYOND_ROW.has(name) ? { kind: 'function', name } : firstTitleRead(node.args, names)
+    }
+    case 'unary':
+    case 'percent':
+      return titleRead(node.arg, names)
+    case 'binary':
+      return firstTitleRead([node.left, node.right], names)
+    case 'field':
+      // A property of THIS is the row's own; of anything else, another node's, once what names it reads nothing refused.
+      return titleRead(node.of, names) ?? (namesThis(node.of, names) ? null : { kind: 'property' })
+    case 'field-name':
+      return titleRead(node.of, names)
+    case 'let': {
+      let scope = names
+      for (const [i, name] of node.names.entries()) {
+        const value = node.values[i]
+        if (value === undefined) continue
+        const found = titleRead(value, scope)
+        if (found !== null) return found
+        scope = new Map(scope).set(name.toUpperCase(), namesThis(value, scope))
+      }
+      return titleRead(node.body, scope)
+    }
+    default:
+      return null
   }
 }
