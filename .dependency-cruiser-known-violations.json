@@ -2077,38 +2077,6 @@
   },
   {
     "type": "cycle",
-    "from": "packages/desktop/src/components/SearchClauseRow.tsx",
-    "to": "packages/desktop/src/components/SearchSetupPanel.tsx",
-    "unresolvedTo": "./SearchSetupPanel.js",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-circular"
-    },
-    "cycle": [
-      {
-        "name": "packages/desktop/src/components/SearchSetupPanel.tsx",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/desktop/src/components/SearchClauseRow.tsx",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      }
-    ]
-  },
-  {
-    "type": "cycle",
     "from": "packages/desktop/src/contexts/DataVersion.tsx",
     "to": "packages/desktop/src/lib/child-tags.ts",
     "unresolvedTo": "../lib/child-tags.js",
@@ -2130,6 +2098,13 @@
       },
       {
         "name": "packages/desktop/src/services/local-data-service.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/desktop/src/services/history/record.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -2213,38 +2188,7 @@
         ]
       },
       {
-        "name": "packages/desktop/src/services/data-version-bridge.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/desktop/src/contexts/DataVersion.tsx",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      }
-    ]
-  },
-  {
-    "type": "cycle",
-    "from": "packages/desktop/src/contexts/DataVersion.tsx",
-    "to": "packages/desktop/src/services/local-data-service.ts",
-    "unresolvedTo": "../services/local-data-service.js",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-circular"
-    },
-    "cycle": [
-      {
-        "name": "packages/desktop/src/services/local-data-service.ts",
+        "name": "packages/desktop/src/services/history/record.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -2331,58 +2275,6 @@
       },
       {
         "name": "packages/desktop/src/services/history/history-store.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      }
-    ]
-  },
-  {
-    "type": "cycle",
-    "from": "packages/desktop/src/services/history/record.ts",
-    "to": "packages/desktop/src/services/data-version-bridge.ts",
-    "unresolvedTo": "../data-version-bridge.js",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-circular"
-    },
-    "cycle": [
-      {
-        "name": "packages/desktop/src/services/data-version-bridge.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/desktop/src/contexts/DataVersion.tsx",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/desktop/src/lib/child-tags.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/desktop/src/services/local-data-service.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/desktop/src/services/history/record.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -2800,31 +2692,6 @@
         ]
       },
       {
-        "name": "packages/shared/src/types/block.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      }
-    ]
-  },
-  {
-    "type": "cycle",
-    "from": "packages/shared/src/types/view.ts",
-    "to": "packages/shared/src/types/search.ts",
-    "unresolvedTo": "./search.js",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-circular"
-    },
-    "cycle": [
-      {
         "name": "packages/shared/src/types/search.ts",
         "dependencyTypes": [
           "local",
@@ -2834,14 +2701,6 @@
       },
       {
         "name": "packages/shared/src/types/block.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/shared/src/types/view.ts",
         "dependencyTypes": [
           "local",
           "type-only",
