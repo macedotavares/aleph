@@ -12,6 +12,12 @@
 //   PostToolUse       the same, at most every 45 seconds, so a long run of tool
 //                     calls still meets a note posted meanwhile
 //
+// It also reads the latest finished run of the unit tests on main
+// (macedotavares/aleph, unit.yml; backlog #1453): at a session's start, and at a
+// prompt when the run changed. A red run prints its id, commit, date and link,
+// its failing tests (the job's check-run annotations) and the note that names
+// it, or the line that says to take it (docs/testing.md, A red run).
+//
 // The same hook watches the user's Inbox (the rows he writes in Aleph under
 // 🔘 Aleph › ✅ Tasks): a session on the Mac is told of each row it has not
 // yet seen, so the Inbox is filed without his asking (docs/backlog.md, Filing).
@@ -33,6 +39,9 @@ import { readInput } from './io.mjs'
 
 const REPO = 'macedotavares/aleph-backlog'
 const ACCOUNT = 'macedotavares'
+const CODE_REPO = 'macedotavares/aleph'
+const WORKFLOW = 'unit.yml'
+const MAX_FAILURES = 25
 const STATE_DIR = process.env.ALEPH_BOARD_STATE_DIR ?? path.join(os.homedir(), '.claude', 'cache', 'session-board')
 /** Seconds between two looks, by event. PostToolUse fires on every tool call. */
 const THROTTLE = { SessionStart: 0, UserPromptSubmit: 0, PreToolUse: 0, PostToolUse: 45 }
@@ -45,16 +54,70 @@ const WEEK_MS = 7 * 86_400_000
 
 const gh = (args, env) => execFileSync('gh', args, { encoding: 'utf8', timeout: 8000, env, stdio: ['ignore', 'pipe', 'ignore'] })
 
-function fetchNotes() {
-  let env = process.env
+function ghEnv() {
   try {
     const token = gh(['auth', 'token', '--user', ACCOUNT], process.env).trim()
-    if (token !== '') env = { ...process.env, GH_TOKEN: token }
+    if (token !== '') return { ...process.env, GH_TOKEN: token }
   } catch {
     // why: no such account here (the cloud); the ambient login is used
   }
+  return process.env
+}
+
+function fetchNotes(env) {
   const out = gh(['api', '-X', 'GET', `repos/${REPO}/issues`, '-f', 'labels=note', '-f', 'state=open', '-f', 'per_page=100'], env)
   return JSON.parse(out).filter((i) => i.pull_request === undefined)
+}
+
+const ghJson = (args, env) => JSON.parse(gh(['api', '-X', 'GET', ...args], env))
+
+/**
+ * The latest finished run of the unit tests on main: null when it is green,
+ * undefined when it can't be read, else what a session needs to act on it.
+ */
+function readRedRun(env) {
+  try {
+    const { workflow_runs: runs } = ghJson(
+      [`repos/${CODE_REPO}/actions/workflows/${WORKFLOW}/runs`, '-f', 'branch=main', '-f', 'status=completed', '-f', 'per_page=10'],
+      env,
+    )
+    const run = runs.find((r) => r.event !== 'pull_request' && r.conclusion !== 'cancelled' && r.conclusion !== 'skipped')
+    if (run === undefined || run.conclusion === 'success') return null
+    const { jobs } = ghJson([`repos/${CODE_REPO}/actions/runs/${run.id}/jobs`], env)
+    const job = jobs.find((j) => j.conclusion === 'failure')
+    // why: a job stopped before it began (billing, a spending limit) has no steps
+    const started = job === undefined || (job.steps ?? []).length > 0
+    let failures = []
+    if (job !== undefined && started) {
+      const notes = ghJson([`repos/${CODE_REPO}/check-runs/${job.id}/annotations`, '-f', 'per_page=100'], env)
+      failures = [
+        ...new Set(
+          notes
+            .filter((a) => a.annotation_level === 'failure' && a.path !== '.github')
+            .map((a) => `${a.path}:${a.start_line} ${String(a.message).split('\n')[0].slice(0, 200)}`),
+        ),
+      ]
+    }
+    return { id: run.id, sha: String(run.head_sha).slice(0, 7), date: String(run.created_at).slice(0, 10), url: run.html_url, started, failures }
+  } catch {
+    return undefined
+  }
+}
+
+function redRunText(red, notes) {
+  const head = `Red run: the unit tests on main failed, run ${red.id} on ${red.sha} (${red.date}), ${red.url}`
+  const taken = notes.find((n) => `${n.title}\n${n.body ?? ''}`.includes(String(red.id)))
+  const owner =
+    taken === undefined
+      ? 'No session has taken it: take it before other work (docs/testing.md, A red run).'
+      : `Note #${taken.number} names it: read it before other work (docs/testing.md, A red run).`
+  if (!red.started) {
+    return `${head}\nThe job never started (a billing or spending-limit stop on the account). Post one for:any note naming it for the user, unless one is open.\n${owner}`
+  }
+  const shown = red.failures.slice(0, MAX_FAILURES).map((f) => `- ${f}`)
+  const more = red.failures.length > MAX_FAILURES ? [`- and ${red.failures.length - MAX_FAILURES} more (the run's annotations)`] : []
+  const list = red.failures.length > 0 ? [...shown, ...more].join('\n') : 'No failing test is annotated: read the run.'
+  return `${head}\n${list}\n${owner}`
 }
 
 function age(iso) {
@@ -108,7 +171,11 @@ async function main() {
   const now = Date.now()
   if (state !== null && now - state.checked < THROTTLE[event] * 1000) return
 
-  const notes = fetchNotes()
+  const env = ghEnv()
+  const notes = fetchNotes(env)
+  const readsRun = event === 'SessionStart' || event === 'UserPromptSubmit'
+  const red = readsRun ? readRedRun(env) : undefined
+  const redSeen = red === undefined ? (state?.redSeen ?? null) : (red?.id ?? null)
   const inbox =
     event === 'PreToolUse' || (state !== null && event === 'PostToolUse' && now - (state.inboxChecked ?? 0) < INBOX_THROTTLE * 1000) ? null : readInbox()
   const inboxSeen = inbox === null ? (state?.inboxSeen ?? []) : Object.keys(inbox)
@@ -119,6 +186,7 @@ async function main() {
       checked: now,
       inboxChecked: inbox === null ? (state?.inboxChecked ?? 0) : now,
       inboxSeen,
+      redSeen,
       seen: Object.fromEntries(notes.map((i) => [String(i.number), i.updated_at])),
     }),
   )
@@ -149,6 +217,7 @@ async function main() {
       )
     }
   }
+  if (red && red.id !== state?.redSeen) parts.push(redRunText(red, notes))
   if (inboxNew.length > 0) {
     parts.push(
       `Inbox: ${inboxNew.length} row(s) the user wrote that this session has not seen. File them now, between tasks and without being asked (docs/backlog.md, Filing: re-read the Inbox right before apply, one issue per row, trash the row after). Check each against the Phase 1 exit tests (docs/plans/phase-1-exit.md) and any CRITICAL in his words: such a row goes to the top of Next up. Say in your next reply what was filed and whether any row skipped the list.\n${inboxNew.map(([id, text]) => `- ${id} ${text}`).join('\n')}`,

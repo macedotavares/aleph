@@ -479,3 +479,132 @@ describe('Stop', () => {
     for (const job of jobs) expect(gate, job).toContain(`name: '${job}'`)
   })
 })
+
+// The session board's hook reads the latest unit-test run on main (backlog #1453).
+// A stand-in `gh` on the PATH answers each call from a table, so no network is touched.
+describe('the session board: a red run', () => {
+  const made: string[] = []
+  afterAll(() => {
+    for (const d of made) rmSync(d, { recursive: true, force: true })
+  })
+
+  type Table = { notes: unknown[]; runs: unknown[]; jobs: unknown[]; annotations: unknown[] }
+  const run = (id: number, conclusion: string, extra: Record<string, unknown> = {}): unknown => ({
+    id,
+    conclusion,
+    event: 'schedule',
+    head_sha: 'abcdef0123456789',
+    created_at: '2026-12-21T03:41:00Z',
+    html_url: `https://github.com/macedotavares/aleph/actions/runs/${id}`,
+    ...extra,
+  })
+  const annotation = (p: string, line: number, message: string, level = 'failure'): unknown => ({
+    path: p,
+    start_line: line,
+    message,
+    annotation_level: level,
+  })
+
+  /** Runs the hook once for `event` against `table`; `state` is the session record dir, reused across calls. */
+  function board(table: Table, event: string, state: string, bin: string): string {
+    const r = spawnSync(process.execPath, [path.join(hooks, 'session-board.mjs')], {
+      cwd: root,
+      input: JSON.stringify({ hook_event_name: event, session_id: 'red-run-test' }),
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        ...NO_OVERRIDE,
+        PATH: `${bin}${path.delimiter}${process.env.PATH ?? ''}`,
+        FAKE_GH: JSON.stringify(table),
+        ALEPH_BOARD_STATE_DIR: state,
+        CLAUDE_PROJECT_DIR: state, // why: no workspace here, so the Inbox read stays silent
+      },
+    })
+    expect(r.status).toBe(0)
+    return r.stdout === '' ? '' : (JSON.parse(r.stdout) as { hookSpecificOutput: { additionalContext: string } }).hookSpecificOutput.additionalContext
+  }
+
+  function setup(): { state: string; bin: string } {
+    const state = mkdtempSync(path.join(tmpdir(), 'aleph-board-state-'))
+    const bin = mkdtempSync(path.join(tmpdir(), 'aleph-board-bin-'))
+    made.push(state, bin)
+    writeFileSync(
+      path.join(bin, 'gh'),
+      `#!${process.execPath}
+const a = process.argv.slice(2).join(' ')
+const t = JSON.parse(process.env.FAKE_GH)
+const out = (v) => process.stdout.write(JSON.stringify(v))
+if (a.startsWith('auth token')) process.exit(1)
+else if (a.includes('aleph-backlog/issues')) out(t.notes)
+else if (a.includes('/workflows/unit.yml/runs')) out({ workflow_runs: t.runs })
+else if (/\\/actions\\/runs\\/\\d+\\/jobs/.test(a)) out({ jobs: t.jobs })
+else if (a.includes('/annotations')) out(t.annotations)
+else process.exit(1)
+`,
+      { mode: 0o755 },
+    )
+    return { state, bin }
+  }
+
+  const red: Table = {
+    notes: [],
+    runs: [run(900, 'failure')],
+    jobs: [{ id: 77, conclusion: 'failure', steps: [{ name: 'Install' }] }],
+    annotations: [
+      annotation('packages/org/src/a.test.ts', 12, 'AssertionError: expected 1 to be 2\nmore'),
+      annotation('.github', 1, 'Process completed with exit code 1.'),
+      annotation('packages/shared/src/b.test.ts', 30, 'timed out'),
+      annotation('packages/shared/src/c.test.ts', 3, 'a warning', 'warning'),
+    ],
+  }
+
+  it('prints the run, its failing tests and the line that says to take it', () => {
+    const { state, bin } = setup()
+    const text = board(red, 'SessionStart', state, bin)
+    expect(text).toContain('Red run: the unit tests on main failed, run 900 on abcdef0 (2026-12-21)')
+    expect(text).toContain('https://github.com/macedotavares/aleph/actions/runs/900')
+    expect(text).toContain('- packages/org/src/a.test.ts:12 AssertionError: expected 1 to be 2')
+    expect(text).toContain('- packages/shared/src/b.test.ts:30 timed out')
+    expect(text).not.toContain('exit code 1')
+    expect(text).not.toContain('c.test.ts')
+    expect(text).toContain('No session has taken it: take it before other work (docs/testing.md, A red run).')
+  })
+
+  it('names the open note that mentions the run, and prints a run once per session', () => {
+    const { state, bin } = setup()
+    const table: Table = {
+      ...red,
+      notes: [
+        {
+          number: 1800,
+          title: 'Red run: unit tests on GitHub, run 900 on abcdef0',
+          body: 'From: x',
+          labels: [],
+          comments: 0,
+          updated_at: '2026-12-21T05:00:00Z',
+        },
+      ],
+    }
+    const first = board(table, 'SessionStart', state, bin)
+    expect(first).toContain('Note #1800 names it')
+    expect(first).not.toContain('No session has taken it')
+    expect(board(table, 'UserPromptSubmit', state, bin)).not.toContain('Red run:')
+    // a newer red run shows again at the next prompt
+    const newer: Table = { ...table, runs: [run(901, 'failure')] }
+    expect(board(newer, 'UserPromptSubmit', state, bin)).toContain('run 901')
+  })
+
+  it('says so when the job never started, and stays silent on a green run', () => {
+    const { state, bin } = setup()
+    const never: Table = { ...red, jobs: [{ id: 77, conclusion: 'failure', steps: [] }], annotations: [] }
+    expect(board(never, 'SessionStart', state, bin)).toContain('The job never started (a billing or spending-limit stop')
+    const green: Table = { ...red, runs: [run(902, 'success'), run(900, 'failure')] }
+    expect(board(green, 'SessionStart', state, bin)).toBe('')
+  })
+
+  it('skips a cancelled run and a pull request, and reads the one before', () => {
+    const { state, bin } = setup()
+    const table: Table = { ...red, runs: [run(905, 'cancelled'), run(904, 'failure', { event: 'pull_request' }), run(900, 'failure')] }
+    expect(board(table, 'SessionStart', state, bin)).toContain('run 900')
+  })
+})
