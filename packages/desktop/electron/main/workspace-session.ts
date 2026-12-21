@@ -65,6 +65,7 @@ import { installCopies } from './session/copies.js'
 import { installState } from './session/state.js'
 import { installSave } from './session/save.js'
 import { installCatchUp } from './session/catch-up.js'
+import { installBuilds } from './session/builds.js'
 import { installVersions } from './session/versions.js'
 import { installCheck } from './session/check.js'
 import { installOutside } from './session/outside.js'
@@ -563,6 +564,7 @@ export function createWorkspaceSession(
     installState(s)
     installSave(s)
     installCatchUp(s)
+    installBuilds(s)
     installVersions(s)
     installCheck(s)
     installOutside(s)
@@ -645,7 +647,11 @@ export function createWorkspaceSession(
       release: lock.release,
       cancel: s.cancel,
       flush: s.flush,
-      catchUp: deadline => s.catchUpNow(deadline, Infinity, true),
+      catchUp: deadline => {
+        // The rows' text left to build first, for half the time, so the save the catch-up makes takes them (D9).
+        s.buildNow((performance.now() + deadline) / 2)
+        return s.catchUpNow(deadline, Infinity, true)
+      },
       versionWaits: s.versionWaits,
       writer: () => s.writer,
       changes: () => s.changes,
@@ -676,6 +682,8 @@ export function createWorkspaceSession(
     // A rename's holders an earlier session left behind (a quit or a crash
     // mid-catch-up) follow once the launch's writes pause (EA15b part 2c).
     s.armCatchUp(ORG_FLUSH_DEBOUNCE_MS)
+    // And the rows' text a load, a quit or a crash left to build (docs/plans/built-text.md, D9).
+    s.armBuilds(ORG_FLUSH_DEBOUNCE_MS)
     // A snapshot of another file than the one the index holds (an edit made
     // while Aleph was closed) is written again.
     void s.snapshots.opened()

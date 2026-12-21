@@ -7,6 +7,7 @@ import { behindNote } from '../services/labels-behind.js'
 import { readLabelsNoteText, renderLabelsNote, writeLabelsNote } from '../labels-note.js'
 import { type LabelStep } from '../org-sync/org-writer.js'
 import { type SessionOpen, WATCH_WAITS, WATCH_SETTLE_MS, recordedBlobs } from './context.js'
+import { buildsOwed } from '../services/built-settle.js'
 
 /**
  * Between two steps of a rename's catch-up, the files its holders' headings
@@ -210,7 +211,8 @@ export function installCatchUp(s: SessionOpen): void {
    * waited for it.
    */
   s.caughtUp = (closing: boolean) => {
-    if (s.writer.labelsBehind()) return
+    // Rows' text left to build waits too: their steps call this at their end (`./builds.ts`).
+    if (s.writer.labelsBehind() || (s.db.open && buildsOwed(s.db))) return
     if (s.historyOwed) {
       s.historyOwed = false
       // What the saves wrote meanwhile is in the records: one version takes it all.

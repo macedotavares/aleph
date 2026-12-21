@@ -2,6 +2,7 @@
 // Split out of workspace-session.ts (code health, CH3 step 4): the code is moved as it was,
 // its shared names read from the open's context (`./context.ts`).
 import { type SessionOpen } from './context.js'
+import { buildsOwed } from '../services/built-settle.js'
 
 export function installVersions(s: SessionOpen): void {
   // Leaving a row cuts a version (your answer, 2026-10-18): its edit is in
@@ -20,15 +21,19 @@ export function installVersions(s: SessionOpen): void {
 
   /**
    * Whether History's next version waits: a rename's holders not all
-   * written (EA15b part 2c), or a version owed that takes every file.
+   * written (EA15b part 2c), rows' text left to build (docs/plans/built-text.md,
+   * D9), or a version owed that takes every file.
    */
-  s.versionWaits = () => s.historyOwed || s.writer.labelsBehind()
+  s.versionWaits = () => s.historyOwed || s.writer.labelsBehind() || (s.db.open && buildsOwed(s.db))
 
   // History opening lists what you just wrote: a save still waiting goes
   // now (through the merge, when the file changed outside Aleph), and its
   // version is committed before the list is read.
   s.settleVersion = async () => {
     if (s.history === null || s.stopped) return
+    // Rows' text left to build goes first, and the save below takes it: no
+    // version holds a tag's formula with its rows still to build (docs/plans/built-text.md, D9).
+    await s.buildAll()
     s.settle()
     // A save that waits for changed files being read in the jobs process
     // goes now too: the read stops, and the save's own reload reads them here (EA15b part 4).

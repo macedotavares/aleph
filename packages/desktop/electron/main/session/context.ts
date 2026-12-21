@@ -13,6 +13,7 @@ import { PlacesCopy, type PlacesTexts } from '../graph-places.js'
 import type { Ctx } from '../services/context.js'
 import type { SemanticIndex } from '../services/semantic-search.js'
 import { TakeLine } from '../document/take-line.js'
+import { type BuildLine } from './build-line.js'
 import { WriteLine } from '../services/write-line.js'
 import { ChangeSets } from '../change-sets.js'
 import { WorkspaceDocument } from '../document/document.js'
@@ -348,6 +349,13 @@ export interface SessionOpen {
   armCatchUp: (ms?: number) => void
   catchUpNow: (deadline: number, steps?: number, closing?: boolean) => boolean
   caughtUp: (closing: boolean) => void
+  // `./builds.ts`
+  buildTimer: NodeJS.Timeout | null
+  gestureAt: number
+  buildLine: BuildLine
+  armBuilds: (ms?: number) => void
+  buildNow: (deadline: number) => boolean
+  buildAll: () => Promise<void>
   // `./versions.ts`
   cutVersion: () => void
   versionWaits: () => boolean

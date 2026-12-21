@@ -10,9 +10,11 @@
  * What a large write does to its rows, which the window's status line
  * words. `outside`: the reload of a file changed outside Aleph. `device`:
  * another device's large change, taken in from its log (EA15d part 5); the
- * only kind that is not yours, and the only one that blocks nothing.
+ * only kind that is not yours. `build`: the text of many rows built from
+ * their tag's formula (docs/plans/built-text.md, D9), Aleph's upkeep of
+ * your edit. These two block nothing.
  */
-export type LongWriteKind = 'add' | 'delete' | 'restore' | 'move' | 'untag' | 'tag' | 'change' | 'outside' | 'device'
+export type LongWriteKind = 'add' | 'delete' | 'restore' | 'move' | 'untag' | 'tag' | 'change' | 'outside' | 'device' | 'build'
 
 /** How far a large write has got: `done` of `total`, and whether it ended, committed or refused. */
 export interface LongWriteProgress {

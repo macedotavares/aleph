@@ -174,6 +174,38 @@ describe('which large write shows', () => {
   })
 })
 
+// docs/plans/built-text.md, D9: the text of many tagged rows built from their
+// tags' formulas, a quiet line that blocks nothing, as another device's is.
+describe('the quiet line of rows’ text built from their tags', () => {
+  const build = (done: number, total: number, extra: Partial<LongWriteProgress> = {}): LongWriteProgress => ({
+    ...at(4, done, total, false, 'build'),
+    blocking: false,
+    cancellable: false,
+    ...extra,
+  })
+
+  it('says how many nodes it has written of how many, then what it wrote', () => {
+    expect(longWriteText(build(1200, 4300))).toBe('Writing the text of 1,200 of 4,300 nodes from their tags…')
+    expect(longWriteText(build(4300, 4300, { ended: true, outcome: 'done' }))).toBe('Wrote the text of 4,300 nodes from their tags')
+    expect(longWriteText(build(1, 1, { ended: true, outcome: 'done' }))).toBe('Wrote the text of 1 node from their tags')
+    expect(longWriteEnd(build(4300, 4300, { ended: true, outcome: 'done' }))).toBe('done')
+  })
+
+  it('says it couldn’t finish and will try again; stopped by a switch or a quit, it leaves as it was', () => {
+    expect(longWriteText(build(1200, 4300, { ended: true, outcome: 'failed' }))).toBe(
+      'Couldn’t finish writing the text of these nodes from their tags. Aleph tries again shortly.',
+    )
+    expect(longWriteEnd(build(1200, 4300, { ended: true, outcome: 'failed' }))).toBe('failed')
+    expect(longWriteText(build(1200, 4300, { ended: true, outcome: 'cancelled' }))).toBe('Writing the text of 1,200 of 4,300 nodes from their tags…')
+    expect(longWriteEnd(build(1200, 4300, { ended: true, outcome: 'cancelled' }))).toBe('done')
+  })
+
+  it('draws no bar and no time left, however long it runs', () => {
+    expect(longWriteBar(build(1200, 4300), 9_000)).toBe(false)
+    expect(longWriteText(build(1200, 45_901), 30_000)).toBe('Writing the text of 1,200 of 45,901 nodes from their tags…')
+  })
+})
+
 // EA15d part 5 (docs/plans/ea15d-waiting-screens.md, §4.3): another device's
 // large change, a quiet line that blocks nothing.
 describe('the quiet line of another device’s large change', () => {

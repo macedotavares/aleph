@@ -5,6 +5,8 @@
 import { join } from 'node:path'
 import { DB_FILENAME } from '../db/index.js'
 import { OrgWriter, labelsBehind } from '../org-sync/org-writer.js'
+import { buildsOwed } from '../services/built-settle.js'
+import type { Database } from 'better-sqlite3'
 import { snapshotsHere } from '../org-sync/snapshot-builds.js'
 import { placesHere } from '../graph-places.js'
 import { keepGraph, settleGraph, takeGraphDelta } from '../services/graph-kept.js'
@@ -23,6 +25,9 @@ import { type SessionOpen, recordedBlobs } from './context.js'
  * docs/plans/v2-self-contained-workspace.md).
  */
 const HISTORY_BUNDLE_MS = 30 * 60_000
+
+/** Whether History's first version waits at the open: a rename's holders behind, or rows' text left to build. */
+const versionWaitsAtOpen = (db: Database): boolean => labelsBehind(db) || buildsOwed(db)
 
 export function installServices(s: SessionOpen): void {
   s.db = s.opened.db
@@ -50,9 +55,10 @@ export function installServices(s: SessionOpen): void {
   s.lastTrash = null
   // What the open wrote (a rebuild's rewrite, a recovery) is a version
   // of its own, after the files as found. A rename's holders an earlier
-  // session left behind wait for their catch-up first (EA15b part 2c).
-  /** History's next version takes every file the index records, once a rename's holders are written (`caughtUp`). */
-  s.historyOwed = labelsBehind(s.db)
+  // session left behind wait for their catch-up first (EA15b part 2c), and
+  // rows' text left to build for their steps (docs/plans/built-text.md, D9).
+  /** History's next version takes every file the index records, once a rename's holders are written and the rows built (`caughtUp`). */
+  s.historyOwed = versionWaitsAtOpen(s.db)
   if (!s.historyOwed) s.history?.catchUp(recordedBlobs(s.db), (path) => s.last.fileOf(path))
   // The folder's copy of the history is written every half hour, and at
   // the switch or the quit that closes it.

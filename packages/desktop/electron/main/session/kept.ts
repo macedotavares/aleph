@@ -13,6 +13,7 @@ import { UnlinkedKeeper } from '../services/unlinked-kept.js'
 import { DaysKeeper } from '../services/days-kept.js'
 import { ListFilters } from '../services/list-filter.js'
 import { FormulaKeeper } from '../services/formula-kept.js'
+import { buildsToStep } from '../services/built-settle.js'
 import { getSearchQuery } from '../services/search-queries.js'
 import { searchResultIds } from '../services/search.js'
 import { type SessionOpen } from './context.js'
@@ -88,6 +89,8 @@ export function installKept(s: SessionOpen): void {
     drain: () => {
       s.document?.changed()
       let body = from.drain()
+      // Rows' text the drain left to build, and whole tags' rows: their steps follow once your writes pause (D9).
+      if (s.buildTimer === null && s.db.open && buildsToStep(s.db)) s.armBuilds()
       // What they changed of the kept graph goes with them, and alone
       // when they changed nothing else: a node's place (EA14b).
       // It goes out in the next change set, whose number it keeps for

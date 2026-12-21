@@ -661,7 +661,11 @@ export function installSave(s: SessionOpen): void {
   s.requestOrgSync = function requestOrgSync(): void {
     if (s.stopped) return
     // A write from a window is your gesture: the role follows it here (EA13b).
-    if (inWindow()) s.role.gesture()
+    if (inWindow()) {
+      s.role.gesture()
+      // The builds' steps wait a second past it (`./builds.ts`).
+      s.gestureAt = performance.now()
+    }
     // A write that changed what the trash holds: its held rows first, so
     // every read after it leaves them out (EA4).
     s.trashHeld.settle()

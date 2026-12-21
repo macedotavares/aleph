@@ -270,6 +270,9 @@ export function installState(s: SessionOpen): void {
     s.timer = null
     if (s.catchTimer !== null) clearTimeout(s.catchTimer)
     s.catchTimer = null
+    if (s.buildTimer !== null) clearTimeout(s.buildTimer)
+    s.buildTimer = null
+    s.buildLine.end('cancelled')
     if (s.logTimer !== null) clearTimeout(s.logTimer)
     s.logTimer = null
     if (s.idleTimer !== null) clearTimeout(s.idleTimer)

@@ -18,7 +18,7 @@ import { holdsBack, readIndexZone, readOrgFileRecords } from '../org-file-state.
 import { WorkspaceCopies } from '../workspace-files.js'
 import { TrashFile } from '../workspace-trash.js'
 import { TrashHeldWatch } from '../services/trash-held.js'
-import { type SessionOpen } from './context.js'
+import { ORG_FLUSH_DEBOUNCE_MS, type SessionOpen } from './context.js'
 
 /** How long the swap of an index built behind the window waits before it asks again whether a large write has ended (EA15b part 3). */
 const SWAP_RETRY_MS = 100
@@ -67,6 +67,8 @@ export function installSwap(s: SessionOpen): void {
     // The document reads the new index whole: it was built from the files.
     s.document?.reopened(s.db, intoIndex)
     if (s.current !== null) s.current.ctx = { ...s.current.ctx, db: s.db }
+    // The rows' text its load left to build follows once the writes pause (docs/plans/built-text.md, D9).
+    s.armBuilds(ORG_FLUSH_DEBOUNCE_MS)
   }
 
   /**

@@ -133,20 +133,20 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1760, most imported first.
+Showing 60 of 1766, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 153 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 135 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 54 files
 - `nowMs` (function) packages/desktop/electron/main/services/context.ts, 41 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files
-- `SessionOpen` (interface) packages/desktop/electron/main/session/context.ts, 16 files
+- `SessionOpen` (interface) packages/desktop/electron/main/session/context.ts, 17 files
 - `pluckGet` (function) packages/desktop/electron/main/services/sql-rows.ts, 16 files
 - `positionAfterLast` (function) packages/desktop/electron/main/services/positions.ts, 16 files
+- `auditScope` (function) packages/desktop/electron/main/audit.ts, 13 files
 - `isCalendarBlock` (function) packages/desktop/electron/main/services/calendar-blocks.ts, 13 files
 - `readOrgFileRecords` (function) packages/desktop/electron/main/org-file-state.ts, 13 files
 - `stripOrgLinks` (function) packages/desktop/electron/main/services/org-links.ts, 13 files
-- `auditScope` (function) packages/desktop/electron/main/audit.ts, 12 files
 - `quoteIdent` (function) packages/desktop/electron/main/db/sql.ts, 12 files
 - `Cell` (type) packages/desktop/electron/main/services/formula-cells.ts, 11 files
 - `KeptList` (class) packages/desktop/electron/main/services/formula-columns.ts, 11 files

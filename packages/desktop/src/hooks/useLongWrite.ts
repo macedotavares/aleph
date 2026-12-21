@@ -49,7 +49,7 @@ const LONG_WRITE_BAR_MS = 5000
 /** The time left is said once more than this is to go, ms: a shorter wait needs no estimate. */
 const LONG_WRITE_LEFT_MS = 15_000
 
-type OwnKind = Exclude<LongWriteKind, 'outside' | 'device'>
+type OwnKind = Exclude<LongWriteKind, 'outside' | 'device' | 'build'>
 
 /** What it is doing, while it runs. */
 const DOING: Record<OwnKind, string> = {
@@ -103,6 +103,8 @@ export function longWriteText(write: Pick<LongWriteProgress, 'kind' | 'done' | '
   const { kind, done, total } = write
   // Another device's change: a quiet line, with no Cancel, no time left and no cancelling.
   if (kind === 'device') return deviceText(write)
+  // Rows' text built from their tags' formulas: quiet too, Aleph's upkeep of your edit.
+  if (kind === 'build') return buildText(write)
   if (write.ended === true) return write.outcome === 'cancelled' ? LONG_WRITE_CANCELLED_TEXT : endedText(kind, total, write.outcome === 'failed')
   if (cancelling) return LONG_WRITE_CANCELLING
   // A reload still reading and comparing: it has no count yet.
@@ -135,14 +137,27 @@ function deviceText({ done, total, from, ended, outcome, held }: Pick<LongWriteP
   return total === 0 ? `Reading changes ${source}…` : `Taking in ${countWords(done, total, 'nodes')} ${source}…`
 }
 
+/**
+ * The text of many nodes built from their tags' formulas (docs/plans/built-text.md,
+ * D9), one tag's rows or several tags': the count while it runs; its end in the
+ * past tense, or that it couldn't finish and will try again. Stopped by a switch
+ * or a quit, it says what it was doing as it leaves.
+ */
+function buildText({ done, total, ended, outcome }: Pick<LongWriteProgress, 'done' | 'total'> & Partial<Pick<LongWriteProgress, 'ended' | 'outcome'>>): string {
+  if (ended === true && outcome === 'done') return `Wrote the text of ${amount(total, 'nodes')} from their tags`
+  if (ended === true && outcome === 'failed') return 'Couldn’t finish writing the text of these nodes from their tags. Aleph tries again shortly.'
+  return `Writing the text of ${countWords(done, total, 'nodes')} from their tags…`
+}
+
 /** How a write's line leaves, once it ended: the toast's end. A take that stopped leaves as it was; one that took in its change holds as a toast does. */
 export function longWriteEnd(write: Pick<LongWriteProgress, 'kind' | 'outcome'>): StatusEnd {
   if (write.kind === 'device') return write.outcome === 'failed' ? 'failed' : write.outcome === 'done' ? 'held' : 'done'
+  if (write.kind === 'build') return write.outcome === 'failed' ? 'failed' : 'done'
   return write.outcome ?? 'done'
 }
 
 /** What a write did, in the past tense, or what it couldn't do. */
-function endedText(kind: Exclude<LongWriteKind, 'device'>, total: number, failed: boolean): string {
+function endedText(kind: Exclude<LongWriteKind, 'device' | 'build'>, total: number, failed: boolean): string {
   // A reload from outside: the files changed already, so a failure leaves them so, and the index as it was.
   if (kind === 'outside') {
     const what = total === 0 ? 'what changed outside Aleph' : `${amount(total, 'nodes')} changed outside Aleph`
