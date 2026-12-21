@@ -20,7 +20,7 @@
 // two can't disagree on a byte.
 
 import { formatInverseFor, formatPartOfFor } from './tag-field-settings.js'
-import { CODE_KIND, present, QUOTE_KIND, dateOfId, formatCoverLink, formatOrgLink, labelOf, readDayHeading, readMonthHeading, readYearHeading, yearOfId } from '@aleph/shared'
+import { CODE_KIND, present, QUOTE_KIND, dateOfId, fnv1a32, formatCoverLink, formatOrgLink, labelOf, readDayHeading, readMonthHeading, readYearHeading, yearOfId } from '@aleph/shared'
 import { formatAliases } from './aliases.js'
 import { ANCHOR_FILE, HOME_FILE, isQuietNode, libraryFile, monthFile, ownLinesAsTop, quietTop, yearFile } from './folder.js'
 import { flattenOrgLabel } from './links.js'
@@ -41,6 +41,7 @@ import {
 } from './types.js'
 import {
   placementKey,
+  type BuiltRowKeys,
   type PropertyDef,
   type PropertyValues,
   type SerializeData,
@@ -138,6 +139,27 @@ function timeLines(createdAt: number, updatedAt: number, zone: string): string {
 }
 
 /**
+ * A built row's drawer lines (docs/plans/built-text.md, D5), for the heading
+ * `heading`: `:TEXT_BY:` when building stopped (`typed`) or another tag with
+ * a formula is on the row (the building tag); `:TEXT:` when the typed text
+ * differs from the heading, and beside it, while the row is built, `:BUILT:`,
+ * the heading's hash, by which a load tells a heading edited outside Aleph
+ * (D6).
+ */
+function builtLines(built: BuiltRowKeys, heading: string): string {
+  const by = built.stopped ? 'typed' : built.by === null ? null : `#${built.by}`
+  const lines = by === null ? '' : `:TEXT_BY: ${by}\n`
+  if (built.typed === heading) return lines
+  const text = built.typed === '' ? ':TEXT:\n' : `:TEXT: ${built.typed}\n`
+  return built.stopped ? `${lines}${text}` : `${lines}${text}:BUILT: ${headingHash(heading)}\n`
+}
+
+/** The hash `:BUILT:` holds: eight hex digits of the heading's FNV-1a (D5). */
+export function headingHash(heading: string): string {
+  return (fnv1a32(heading) >>> 0).toString(16).padStart(8, '0')
+}
+
+/**
  * A block's heading, planning line, drawer and note, after the stars. The
  * clipboard's plain flavour asks for it with no drawer
  * (docs/plans/rows-on-the-clipboard.md); the file always has one.
@@ -200,6 +222,9 @@ function renderBlock(blockId: string, data: SerializeData, drawer = true, marks:
   // nor do a month's and a day's: their date is their time
   // (docs/plans/leaner-files.md). So is a block whose id is a date's, wherever it stands.
   if (!isQuietNode(blockId) && dateOfId(blockId) === null && !dated) out.push(timeLines(createdAt, updatedAt, data.zone))
+  // A built row's keys, right after its times (docs/plans/built-text.md, D5).
+  const built = data.builtRows.get(blockId)
+  if (built !== undefined) out.push(builtLines(built, text))
   // Its other names, after its times (docs/plans/other-names.md).
   const aliases = data.aliases.get(blockId)
   if (aliases !== undefined && aliases.length > 0) out.push(`:ALIASES: ${formatAliases(aliases)}\n`)
@@ -388,6 +413,9 @@ function renderTag(tagBlockId: string, data: SerializeData, marks: readonly stri
   // Whether it joins every new clipping, after its task setting, written
   // only when on (Settings › PDFs).
   if (data.tagClippings.has(tagBlockId)) out.push(':CLIPPINGS: on\n')
+  // Whether a formula builds its rows' text, after its clippings, written
+  // only when one does (docs/plans/built-text.md, D1).
+  if (data.tagTextFormulas.has(tagBlockId)) out.push(':TEXT_BY: formula\n')
   // What Aleph uses it for (CLAUDE.md, rule 12): last, written only when set.
   const role = data.roles?.get(tagBlockId)
   if (role !== undefined) out.push(`:ALEPH_ROLE: ${role}\n`)

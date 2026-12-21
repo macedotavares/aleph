@@ -64,7 +64,7 @@ Showing 50 of 814, most imported first.
 
 ## packages/org
 
-Showing 40 of 110, most imported first.
+Showing 40 of 111, most imported first.
 
 - `flattenOrgLabel` (function) packages/org/src/links.ts, 19 files
 - `namedByLayout` (function) packages/org/src/folder.ts, 10 files

@@ -3,7 +3,7 @@ export { foldPropertiesOutlines } from './properties-outline.js'
 export { headingAsLoaded } from './heading-line.js'
 export { formatAliases, parseAliases } from './aliases.js'
 export { formatInverseFor, formatPartOfFor, parseInverseFor, parsePartOfFor, type TagInverse, type TagPartOf } from './tag-field-settings.js'
-export { serialize, serializeFiles, serializeFolder, serializeSubtree, serializeTrash, type FileRequest, type SubtreeOptions, type SubtreeRoot } from './serialize.js'
+export { headingHash, serialize, serializeFiles, serializeFolder, serializeSubtree, serializeTrash, type FileRequest, type SubtreeOptions, type SubtreeRoot } from './serialize.js'
 export {
   ANCHOR_FILE,
   ANCHOR_FILES,
@@ -26,6 +26,7 @@ export { parseFragment, textFragmentRoots, type Fragment, type FragmentNode } fr
 export {
   emptySerializeData,
   placementKey,
+  type BuiltRowKeys,
   type PropertyDef,
   type PropertyValues,
   type SerializeData,

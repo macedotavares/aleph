@@ -67,6 +67,16 @@ export interface PropertyValues {
   values: ReadonlyArray<readonly [line: string, ref: string | null]>
 }
 
+/** A built row's keys in the file (docs/plans/built-text.md, D5). */
+export interface BuiltRowKeys {
+  /** The typed text, with its links and markup. */
+  typed: string
+  /** Building stopped on it: an edit outside Aleph changed its heading (D6). */
+  stopped: boolean
+  /** The building tag's name, while another tag with a formula is on the row too (D8). */
+  by: string | null
+}
+
 export interface SerializeData {
   /**
    * The zone every time is written in, an IANA name: the workspace's home
@@ -222,6 +232,19 @@ export interface SerializeData {
    * `:CLIPPINGS: on` (Settings › PDFs). Written by the tag-block writer alone.
    */
   tagClippings: Set<string>
+  /**
+   * Tag block ids whose rows' text a formula builds, written
+   * `:TEXT_BY: formula` (docs/plans/built-text.md, D1). Written by the
+   * tag-block writer alone.
+   */
+  tagTextFormulas: Set<string>
+  /**
+   * A built row's keys (docs/plans/built-text.md, D5): blockId -> its typed
+   * text with its links and markup, whether building stopped on it, and the
+   * name of the tag that builds it while another tag with a formula is on it
+   * too (null otherwise). Absent on a row no tag builds.
+   */
+  builtRows: Map<string, BuiltRowKeys>
   /** The lines before the first heading, each ending in a newline, or ''. */
   preamble: string
 }
@@ -266,6 +289,8 @@ export function emptySerializeData(zone: string): SerializeData {
     tagChildren: new Map(),
     tagTasks: new Map(),
     tagClippings: new Set(),
+    tagTextFormulas: new Set(),
+    builtRows: new Map(),
     preamble: '',
   }
 }

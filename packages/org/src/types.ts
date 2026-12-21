@@ -217,6 +217,20 @@ export interface OrgBlock {
    */
   tagClippings: boolean
   /**
+   * `:TEXT:`, a built row's typed text, with its links and markup, as
+   * written (docs/plans/built-text.md, D5): '' when the key holds nothing,
+   * which is an empty typed text. Null when the drawer has none.
+   */
+  typedText: string | null
+  /** `:BUILT:`, the hash of the heading Aleph last built (D5, D6), as written. Null for none. */
+  builtHash: string | null
+  /**
+   * `:TEXT_BY:` as written (D5, D8): `formula` on a tag whose text formula
+   * builds its rows' text; on a row, `typed` once building stopped, or the
+   * building tag as `#name`. Null for none.
+   */
+  textBy: string | null
+  /**
    * The body lines under the heading, as the block's note (O6): unescaped and
    * normalised by `normalizeNote`. Empty when there are none.
    */
@@ -318,6 +332,9 @@ export function plainOrgBlock(content: string, level: number, task: OrgBlock['ta
     tagChildren: null,
     tagTask: null,
     tagClippings: false,
+    typedText: null,
+    builtHash: null,
+    textBy: null,
     note: '',
     task,
     closedAt: null,
@@ -391,6 +408,11 @@ export const RESERVED_KEYS: readonly string[] = [
   'TASK_DONE',
   'TASK_TODO',
   'CLIPPINGS',
+  // A tag's text formula, and a built row's typed text and the hash of its
+  // heading (docs/plans/built-text.md, D5).
+  'TEXT_BY',
+  'TEXT',
+  'BUILT',
   'LAST_REPEAT',
   // A clipping's place, and the PDF it came from (MD2, MD2b,
   // docs/plans/media-figures.md): read as the block's own, and derived at

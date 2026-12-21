@@ -177,7 +177,7 @@ type TextKey =
   | 'propValuesMode' | 'propSetBy' | 'propDefault' | 'propInverse' | 'kind' | 'clipPlace' | 'clipDocument'
   | 'origin' | 'changedBy' | 'madeAt' | 'geo' | 'radius' | 'role' | 'queryJson' | 'trailFrom' | 'trailTo'
   | 'viewSort' | 'viewGroup' | 'viewFilter' | 'viewWhere' | 'viewShow' | 'viewLayout' | 'viewPicture' | 'templateTag' | 'templateSourceId'
-  | 'propertyOf' | 'color' | 'icon' | 'cover'
+  | 'propertyOf' | 'color' | 'icon' | 'cover' | 'builtHash' | 'textBy'
 
 /**
  * The drawer keys whose value is a string, or null when empty, written as it
@@ -219,6 +219,10 @@ const TEXT_KEYS: Readonly<Record<string, TextKey>> = {
   // A tag block's colour (docs/plans/tag-colours.md). Reserved, so it needs
   // its own arm: the generic branch drops a reserved key it has no arm for.
   ':COLOR:': 'color',
+  // A built row's heading hash and what builds it, and a tag's text formula
+  // (docs/plans/built-text.md, D5).
+  ':BUILT:': 'builtHash',
+  ':TEXT_BY:': 'textBy',
 }
 
 const words = (v: string): string[] => v.trim().split(/\s+/u).filter(x => x.length > 0)
@@ -275,6 +279,9 @@ const DRAWER_READERS: Readonly<Record<string, (cur: OrgBlock, v: string, zone: s
   ':CHILDREN:': (cur, v) => { cur.tagChildren = emptyToNull(v.trim().split(/\s+/u)[0] ?? '') },
   // The tags a tag block extends (docs/plans/t7-tag-inheritance.md).
   ':EXTENDS:': (cur, v) => { cur.extends = words(v) },
+  // A built row's typed text (docs/plans/built-text.md, D5): a key with
+  // nothing after it is an empty typed text, so `emptyToNull` can't read it.
+  ':TEXT:': (cur, v) => { cur.typedText = v.trim() },
 }
 
 function taskOf(cur: OrgBlock): NonNullable<OrgBlock['tagTask']> {
