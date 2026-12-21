@@ -149,7 +149,10 @@ import { listWholeFolder, readOrgTexts } from '../workspace-folder.js'
 // Its digest moved without a raise with migration v58 (docs/plans/date-display.md): `date_show` on a
 // definition, `both` for every field in the corpus, which no file names. A load reads `:DATE_SHOW:`, and no
 // file written before this build holds the key, so a kept index holds what a load builds.
-const RECORDED = { version: 42, digest: '05186e09baf48af9' }
+// Version 43 reads a value's label as following its node when it is the node's name as a save writes it, flattened
+// (backlog #1654): a name holding Org's escape, markup typed as text, lost it in the file, and 42 read the label as one
+// of your own. The corpus's Budget holds such a row, its value in the page's deposit.
+const RECORDED = { version: 43, digest: 'fe543e28d0329351' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 

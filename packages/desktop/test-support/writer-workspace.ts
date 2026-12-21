@@ -16,6 +16,7 @@ import {
   formulaStoredText,
   monthBlockId,
   present,
+  textToContent,
   yearBlockId,
   type PasteReceipt,
   type RelabelReceipt,
@@ -473,6 +474,29 @@ export const BASE_SCENARIOS: ReadonlyArray<readonly [name: string, run: (ctx: Ct
       check('its child edited')
       deleteRendering(ctx, placementOf(ctx.db, child.block.id, director))
       check('a child deleted')
+    },
+  ],
+  [
+    'after a value following a row made a formula with no name, then turned back to a plain row (#1654)',
+    (ctx, check) => {
+      const status = present(getBlockProperties(ctx, WRITE).find(p => p.propertyId === STATUS))
+      addPropertyValue(ctx, status, 'Done', DONE)
+      check('a value following the option')
+      setBlockKind(ctx, DONE, FORMULA_KIND)
+      updateBlock(ctx, DONE, storedFormula(`=IF([[id:${STEP}][x]]="203";1;0)`), null)
+      check('the option a formula with no name, its body the name')
+      setBlockKind(ctx, DONE, null)
+      check('the formula a plain row again, its escaped text the name')
+    },
+  ],
+  [
+    'after a value following a row whose name holds markup typed as text (#1654)',
+    (ctx, check) => {
+      const status = present(getBlockProperties(ctx, WRITE).find(p => p.propertyId === STATUS))
+      addPropertyValue(ctx, status, 'Done', DONE)
+      check('a value following the option')
+      updateBlock(ctx, DONE, textToContent('Done =as typed= and *so*', FILE_FORMULA_OPTIONS), null)
+      check('the option renamed with markup as text, Org’s escape in its name')
     },
   ],
   [

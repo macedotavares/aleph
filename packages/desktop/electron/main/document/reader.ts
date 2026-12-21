@@ -320,7 +320,10 @@ export class DocumentReader {
     const flat = flattenOrgLabel(value)
     const follows =
       value === '' ||
-      this.following(ref, (content, kind) => labelOf(content, kind, stripOrgLinks)).some(l => l === value || flattenOrgLabel(l) === flat)
+      this.following(ref, (content, kind) => labelOf(content, kind, stripOrgLinks)).some(l => {
+        const written = flattenOrgLabel(l)
+        return l === value || written === value || written === flat
+      })
     return follows ? { ref } : { ref, label: value }
   }
 

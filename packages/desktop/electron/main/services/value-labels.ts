@@ -19,14 +19,18 @@ export function nodeValueLabel(content: string, kind: string | null): string {
 }
 
 /**
- * Whether `label` is `name` as a file writes a value's label: equal, or
- * equal once flattened. A name that still holds a link once its mentions are
- * read as their labels (a file or a web link, written as the value's own
- * line) is no label.
+ * Whether `label` is `name` as a file writes a value's label: equal, equal
+ * to the name flattened (what the file holds), or equal once both are
+ * flattened. A second flattening isn't always the first's: a formula turned
+ * back to a plain row is named `=` and Org's escape, which the file's label
+ * drops, and read again its `=…=` is markup (#1654). A name that still holds
+ * a link once its mentions are read as their labels (a file or a web link,
+ * written as the value's own line) is no label.
  */
 export function labelIsName(label: string, name: string): boolean {
   if (name.includes('[[')) return false
-  return label === name || flattenOrgLabel(label) === flattenOrgLabel(name)
+  const written = flattenOrgLabel(name)
+  return label === name || label === written || flattenOrgLabel(label) === written
 }
 
 /**

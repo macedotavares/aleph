@@ -158,6 +158,8 @@ With its body, written by hand.
 :END:
 *** mood
 **** [[id:01a1f600-0000-7a00-a000-000000000051][Rent]]
+*** deposit
+**** [[id:01a1f600-0000-7a00-a000-00000000006f][Deposit *kept* by the bank]]
 ** Rent =800
 :PROPERTIES:
 :ID: 01a1f600-0000-7a00-a000-000000000051
@@ -184,6 +186,11 @@ With its body, written by hand.
 :PROPERTIES:
 :ID: 01a1f600-0000-7a00-a000-00000000006e
 :CREATED: [2026-12-11 Fri 09:00]
+:END:
+** Deposit *​kept* by the bank
+:PROPERTIES:
+:ID: 01a1f600-0000-7a00-a000-00000000006f
+:CREATED: [2026-12-21 Mon 09:00]
 :END:
 * Invoice 1  :invoice:
 :PROPERTIES:

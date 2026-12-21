@@ -30,6 +30,7 @@ import { onTheMac } from '../../../test-support/on-the-mac.js'
 import { ESTADO, HOLDERS as NAMED_HOLDERS, HOME, NAMED, namedSource } from '../../../test-support/named-node.js'
 import { batchPlaceCounts } from './clone-rule.js'
 import { anyTagTask } from './tag-tasks.js'
+import { labelIsName } from './value-labels.js'
 import { withIndex } from '../../../test-support/with-index.js'
 
 const STAMP = '[2026-10-06 Tue 10:00]'
@@ -428,4 +429,21 @@ describe('the names a renamed node’s holders may still show (EA15b part 2d)', 
       rmSync(dir, { recursive: true, force: true })
     }
   }, 60_000)
+})
+
+describe('a label that is its node’s name as a save writes it (backlog #1654)', () => {
+  const Z = '\u200B'
+  it('follows the name a save flattened, though flattened again it reads otherwise', () => {
+    // Markup typed as text holds Org's escape, which the file's label drops.
+    expect(labelIsName('Deposit *kept* by the bank', `Deposit *${Z}kept* by the bank`)).toBe(true)
+    // A formula turned back to a plain row is named `=` and the escape.
+    expect(labelIsName('=IF(x="203";1;0)', `=${Z}IF(x="203";1;0)`)).toBe(true)
+    expect(labelIsName(`=${Z}IF(x="203";1;0)`, `=${Z}IF(x="203";1;0)`)).toBe(true)
+  })
+  it('keeps the rules it had: a bold name read as its words follows, other words and a name with a link don’t', () => {
+    expect(labelIsName('Ana', '*Ana*')).toBe(true)
+    expect(labelIsName('Deposit kept by the bank', `Deposit *${Z}kept* by the bank`)).toBe(false)
+    expect(labelIsName('IF(x"203";1;0)', `=${Z}IF(x="203";1;0)`)).toBe(false)
+    expect(labelIsName('paper.pdf', 'Paper [[file:assets/paper.pdf][paper.pdf]]')).toBe(false)
+  })
 })
