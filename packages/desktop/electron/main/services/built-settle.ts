@@ -86,6 +86,21 @@ export function settleBuilds(db: Database): number {
   })()
 }
 
+/** The log's two questions, in one statement: rows for the drain, and rows or tags for the steps. */
+const LOG_STATE = "SELECT EXISTS (SELECT 1 FROM builds_owed WHERE kind = 'b') AS rows, EXISTS (SELECT 1 FROM builds_owed WHERE kind IN ('s', 't')) AS steps"
+
+/**
+ * The drain's builds (`settleBuilds`), the log asked once for a write that
+ * logged none, as a write on a row no tag builds: whether the steps have rows
+ * or tags left after it.
+ */
+export function drainBuilds(db: Database): boolean {
+  const state = statement(db, LOG_STATE).get() as { rows: number; steps: number }
+  if (state.rows === 0) return state.steps === 1
+  settleBuilds(db)
+  return buildsToStep(db)
+}
+
 /** The drain's rows left, as the steps' rows. */
 function leaveToSteps(db: Database): void {
   statement(

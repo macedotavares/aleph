@@ -89,7 +89,7 @@ export function installKept(s: SessionOpen): void {
       s.document?.changed()
       let body = from.drain()
       // Rows' text the drain left to build, and whole tags' rows: their steps follow once your writes pause (D9).
-      if (s.buildTimer === null && s.buildsDue()) s.armBuilds()
+      if (s.buildTimer === null && from.stepsOwed) s.armBuilds()
       // What they changed of the kept graph goes with them, and alone
       // when they changed nothing else: a node's place (EA14b).
       // It goes out in the next change set, whose number it keeps for

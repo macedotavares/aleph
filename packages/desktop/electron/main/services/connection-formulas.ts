@@ -16,6 +16,8 @@ import { fieldValueForConnection } from './formula-fields.js'
 import { bodiesOf } from './formula-inline.js'
 import { snapshotList } from './formula-snapshot-reads.js'
 import { numbersFromIndex } from '../workspace-settings.js'
+import { typedWhileBuilding } from './built-rows.js'
+import { stripOrgLinks } from './org-links.js'
 
 /**
  * A formula node's result as an app reads it: its value as Aleph shows it, a
@@ -23,11 +25,12 @@ import { numbersFromIndex } from '../workspace-settings.js'
  * is still being worked out. Nothing for any other node. With `textOf`, a
  * node's text as the app reads it, a formula whose value is a list gives its
  * items too (D31): the first 200, nodes by id and text, plain values as text,
- * and in `more` how many follow them.
+ * and in `more` how many follow them. A row its tag builds gives its typed
+ * text, beside the text the tag's formula builds (docs/plans/built-text.md).
  */
 export function formulaOf(ctx: Ctx, id: string, textOf?: (node: string) => string): Record<string, unknown> {
   const keeper = ctx.formulas
-  if (keeper?.isFormula(id) !== true) return {}
+  if (keeper?.isFormula(id) !== true) return typedOf(ctx, id)
   const shown = keeper.snapshotOf([id]).get(id)
   if (shown === undefined) return { calculating: true }
   if (shown.error !== undefined) return { error: shown.error }
@@ -35,6 +38,12 @@ export function formulaOf(ctx: Ctx, id: string, textOf?: (node: string) => strin
   if (textOf === undefined || list === null) return { value: shown.value }
   const items = list.of === 'nodes' ? list.ids.map((node) => ({ id: node, text: textOf(node) })) : list.items
   return { value: shown.value, items, ...(list.more > 0 ? { more: list.more } : {}) }
+}
+
+/** A row its tag builds: the text typed in it, its links as their names, as read_node gives a node's text. */
+function typedOf(ctx: Ctx, id: string): Record<string, unknown> {
+  const typed = typedWhileBuilding(ctx.db, id)
+  return typed === null ? {} : { typed: stripOrgLinks(typed) }
 }
 
 /**

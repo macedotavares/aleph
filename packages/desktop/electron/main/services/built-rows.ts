@@ -251,7 +251,13 @@ export function typedAsKept(text: string): string {
 
 /** Whether a tag builds `row` now with building on: its text is the tag's to build, and what is typed is its typed text (D9). */
 export function isBuilding(db: Database, row: string): boolean {
-  return statement(db, 'SELECT EXISTS (SELECT 1 FROM built_rows WHERE block_id = ? AND stopped = 0)', { pluck: true }).get(row) === 1
+  return typedWhileBuilding(db, row) !== null
+}
+
+/** The typed text of a row a tag builds now; null for a row no tag builds or whose building stopped. */
+export function typedWhileBuilding(db: Database, row: string): string | null {
+  const typed = statement(db, 'SELECT typed FROM built_rows WHERE block_id = ? AND stopped = 0', { pluck: true }).get(row) as string | undefined
+  return typed ?? null
 }
 
 /** The tags with a text formula that build `row` now, in name order (D8); none for a row no such tag builds. */

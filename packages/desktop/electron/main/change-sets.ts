@@ -26,7 +26,7 @@ import { DAYS_BLOCK_ID, FORMULA_KIND, TAGS_BLOCK_ID, type ChangeSet, type Change
 import { statement } from './db/statements.js'
 import { ChangeSetCheck } from './change-set-check.js'
 import { settleCounts } from './services/kept-counts.js'
-import { settleBuilds } from './services/built-settle.js'
+import { drainBuilds } from './services/built-settle.js'
 import { settlePins } from './services/place-pins.js'
 import { settleGraph } from './services/graph-kept.js'
 import { deferredLabelsFrom } from './services/labels.js'
@@ -576,6 +576,8 @@ const EMPTY_BODY: ChangeSetBody = { blocks: [], lists: [], places: [], tags: [],
  */
 export class ChangeSets {
   private check: ChangeSetCheck | null = null
+  /** Whether the log held rows or tags for the session's steps at the last drain (docs/plans/built-text.md, D9). */
+  stepsOwed = false
 
   constructor(
     private readonly db: Database,
@@ -635,7 +637,7 @@ export class ChangeSets {
     // The rows a write left to build are built first, in a transaction of
     // their own, so the windows hear the new text with the write
     // (docs/plans/built-text.md, D9): what they write is the call's too.
-    settleBuilds(db)
+    this.stepsOwed = drainBuilds(db)
     // The kept counts follow the writes before any window hears of them, so
     // a read on another connection finds them settled (EA8).
     settleCounts(db)

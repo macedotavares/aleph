@@ -75,7 +75,7 @@ How a workspace is organised:
 - A search node lists every node that matches its search, and keeps the list current. add_search_node makes one; read_search_node reads what it lists.
 - A formula is a node whose text starts with =, as in Total =SUM(ABOVE). read_node gives its value; the file holds the formula alone. A formula whose value is a list gives its items in read_node: nodes by id and text, values as text, the first 200.
 - A sentence can hold a formula between {= and }, as in We have {=[[Left]]*2} left. read_node lists each with its value; the file holds the formula alone.
-- A property set by a formula works out its value for each node that has it. read_node shows the value; set_property and clear_property can’t write it.
+- A property set by a formula works out its value for each node that has it. read_node shows the value; set_property and clear_property can’t write it. A tag can build the text of each node carrying it from the node’s properties: read_node gives such a node’s text as the tag builds it, and typed, the text written in it, which is what edit_node writes.
 
 How to work:
 - Follow the workspace's own pattern. Before adding a node of a kind it already holds (a task, a book, a person), read one or two of them with tagged and read_node, and add yours the same way: the same tag, the same properties, the same kind of parent.

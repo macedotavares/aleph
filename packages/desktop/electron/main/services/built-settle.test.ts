@@ -32,6 +32,7 @@ import { fieldRowId } from './tag-fields.js'
 import { firstFormulaChild } from './field-formula.js'
 import { buildsLeft, buildsOwed, buildsToStep, DRAIN_BUILDS, settleBuilds, stepBuilds } from './built-settle.js'
 import type { Ctx } from './context.js'
+import { runTool } from './connection-tools.js'
 
 const textOf = (ctx: Ctx, row: string) => contentToPlainText(ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(row) as string)
 const lineOf = (ctx: Ctx, row: string) =>
@@ -287,6 +288,66 @@ describe('a renamed node’s built holders (D9, case 2)', () => {
       ctx.db.prepare('UPDATE built_rows SET stopped = 1 WHERE block_id = ?').run(KICKOFF)
       updateBlock(ctx, ADA, 'Ada Lane', null)
       expect(logged(ctx)).toEqual([])
+    })
+  })
+})
+
+describe('a built row’s links (D9)', () => {
+  const linksOf = (ctx: Ctx, row: string) =>
+    ctx.db.prepare("SELECT target, sole FROM block_links WHERE source_kind = 'block' AND source_id = ? ORDER BY target").all(row)
+  const typedLink = `[[id:${ADA}][Ada Brook]]`
+
+  it('come from its typed text, none of them sole, and from its text again once building stops', () => {
+    withMeetings('="Meet: " & THIS', (ctx) => {
+      updateBlock(ctx, KICKOFF, `Kickoff with ${typedLink}`, null)
+      settleBuilds(ctx.db)
+      expect(textOf(ctx, KICKOFF)).toBe('Meet: Kickoff with Ada Brook')
+      expect(linksOf(ctx, KICKOFF)).toEqual([{ target: ADA, sole: 0 }])
+      // A typed text that is one link whole names its node, and stands in for none.
+      updateBlock(ctx, KICKOFF, typedLink, null)
+      settleBuilds(ctx.db)
+      expect(linksOf(ctx, KICKOFF)).toEqual([{ target: ADA, sole: 0 }])
+      // The tag taken off: the typed text is the row's text, and its link is sole again.
+      removeTag(ctx, KICKOFF, 'meeting')
+      settleBuilds(ctx.db)
+      expect(lineOf(ctx, KICKOFF)).toBeUndefined()
+      expect(linksOf(ctx, KICKOFF)).toEqual([{ target: ADA, sole: 1 }])
+    })
+  })
+
+  it('come from the row’s text while an edit outside Aleph keeps it stopped', () => {
+    withMeetings('="Meet: " & THIS', (ctx) => {
+      updateBlock(ctx, KICKOFF, `Kickoff with ${typedLink}`, null)
+      settleBuilds(ctx.db)
+      ctx.db.prepare('UPDATE built_rows SET stopped = 1 WHERE block_id = ?').run(KICKOFF)
+      expect(linksOf(ctx, KICKOFF)).toEqual([])
+      ctx.db.prepare('UPDATE built_rows SET stopped = 0 WHERE block_id = ?').run(KICKOFF)
+      expect(linksOf(ctx, KICKOFF)).toEqual([{ target: ADA, sole: 0 }])
+    })
+  })
+
+  it('come from its typed text after a load of the files', () => {
+    const text = ORG.replace(
+      `*** Kickoff  :meeting:\n:PROPERTIES:\n`,
+      `*** Meet: Kickoff with Ada Brook  :meeting:\n:PROPERTIES:\n:TEXT: Kickoff with ${typedLink}\n:BUILT: ${headingHash('Meet: Kickoff with Ada Brook')}\n`,
+    )
+    withIndex(text, (ctx) => {
+      expect(lineOf(ctx, KICKOFF)?.typed).toBe(`Kickoff with ${typedLink}`)
+      expect(linksOf(ctx, KICKOFF)).toEqual([{ target: ADA, sole: 0 }])
+    })
+  })
+})
+
+describe('a built row through a connection (D9, rule §11)', () => {
+  it('reads with its text as built and its typed text, and an edit writes its typed text', async () => {
+    await withMeetings('="Meet: " & THIS', async (ctx) => {
+      const page = async () => JSON.parse((await runTool(ctx, 'Claude', 'read_node', { id: KICKOFF })).text) as { text: string; typed?: string }
+      expect(await page()).toMatchObject({ text: 'Meet: Kickoff', typed: 'Kickoff' })
+      await runTool(ctx, 'Claude', 'edit_node', { id: KICKOFF, text: 'Kickoff with the team' })
+      settleBuilds(ctx.db)
+      expect(await page()).toMatchObject({ text: 'Meet: Kickoff with the team', typed: 'Kickoff with the team' })
+      // A row no tag builds gives no typed text.
+      expect(JSON.parse((await runTool(ctx, 'Claude', 'read_node', { id: PLAIN })).text)).not.toHaveProperty('typed')
     })
   })
 })
