@@ -79,7 +79,11 @@ export function formulaShown(value: FormulaResult, options: { readonly decimalMa
     case 'empty':
       return { text: '' }
     case 'error':
-      return { text: value.code, error: { code: value.code, words: formulaErrorWords(value, detail) } }
+      // A read the parse can't see, which the keeper found (a property set by something, backlog #31), wins over the parse's.
+      return {
+        text: value.code,
+        error: { code: value.code, words: formulaErrorWords(value, value.read === undefined ? detail : { ...detail, titleRead: value.read }) },
+      }
   }
 }
 

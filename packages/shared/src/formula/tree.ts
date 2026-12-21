@@ -5,7 +5,7 @@
 // read when asked and keep nowhere. And the first read a tag's text formula
 // refuses (backlog #31), which reads its own row alone.
 
-import type { FormulaAncestorBy, FormulaNode, FormulaSource, FormulaWord } from '../types/formula.js'
+import type { FormulaAncestorBy, FormulaNode, FormulaSource, TitleRead } from '../types/formula.js'
 
 /** The first node of a tree that `pick` names, in reading order; undefined when none does. */
 export function firstNodeOf<T>(node: FormulaNode, pick: (node: FormulaNode) => T | undefined): T | undefined {
@@ -136,22 +136,13 @@ function graphReads(node: FormulaNode, names: Names, found: Set<FormulaSource['k
   }
 }
 
-/**
- * A read a tag's text formula refuses (backlog #31, docs/plans/built-text.md
- * D2), for its words (`formulaErrorWords`, reason `title`): a word that names
- * another node or a list, a function that reads the graph or the clock, a link
- * to another node, another node's property, or a property set by something
- * (`by`, as its Set by names it), which the world finds as it reads one.
- */
-export type TitleRead =
-  | { readonly kind: 'word'; readonly word: Exclude<FormulaWord, 'THIS'> }
-  | { readonly kind: 'function'; readonly name: string }
-  | { readonly kind: 'link' }
-  | { readonly kind: 'property' }
-  | { readonly kind: 'set-by'; readonly by: string }
-
 /** The functions a text formula refuses: they read the graph, a node's day or the clock. */
 const BEYOND_ROW: ReadonlySet<string> = new Set(['REFS', 'LINKS', 'PLACES', 'DESCENDANTS', 'DAYOF', 'TODAY'])
+
+/** Whether a tag's text formula refuses the function `name` (in capitals): it reads the graph, a node's day, the clock, or a node above. */
+export function titleRefuses(name: string): boolean {
+  return BEYOND_ROW.has(name) || name === 'ANCESTOR'
+}
 
 /**
  * The first read in `body`, in reading order, that goes beyond the row a

@@ -239,4 +239,18 @@ describe('wordCandidates', () => {
   it('gives nothing where no place is open', () => {
     expect(wordCandidates('S', null)).toEqual([])
   })
+
+  it('offers a tag’s text formula only what it reads: THIS where a value is taken, no list, PARENT or function beyond the row (backlog #31)', () => {
+    const any: FormulaSlotShape = { shape: 'value', takes: 'any' }
+    const title = (word: string, slot: FormulaSlotShape) => wordCandidates(word, slot, true).map((c) => c.name)
+    expect(title('TH', any)).toEqual(['THIS'])
+    expect(title('TH', { shape: 'value', takes: 'number' })).toEqual([])
+    expect(title('PAR', any)).toEqual([])
+    expect(title('CHI', { shape: 'list', takes: 'any' })).toEqual([])
+    expect(title('REF', any)).toEqual([])
+    expect(title('TOD', any)).toEqual([])
+    expect(title('ANC', any)).toEqual([])
+    expect(title('TEXTJ', any)).toEqual(['TEXTJOIN'])
+    expect(names('REF', any)).toEqual(['REFS'])
+  })
 })

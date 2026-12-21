@@ -612,31 +612,6 @@ export interface TagUsage {
 }
 
 /**
- * A field a tag has through a tag it extends (T7,
- * docs/plans/t7-tag-inheritance.md). A tag's inherited fields come in the
- * order its page shows them: the farthest ancestor's first, each tag's in its
- * `Fields` order. A field the tag binds itself is never inherited.
- */
-export interface InheritedTagField {
-  propertyId: string
-  /** The nearest tag up the lineage whose `Fields` binds it. */
-  fromTag: string
-  /** Its Required flag, from that nearest binding. */
-  required: boolean
-}
-
-/** A tag's links (T7): the tags it extends, and the tags below it. */
-export interface TagExtends {
-  /** The names of the tags it extends, in its order. */
-  parents: string[]
-  /**
-   * Every tag that extends it, directly or further down, by name. None of
-   * them can become its parent: that would close a cycle.
-   */
-  below: string[]
-}
-
-/**
  * A tag's task setting (T9, docs/plans/t9-tag-driven-tasks.md): whether its
  * blocks are tasks, and the field the checkbox sets. `off` is a child tag
  * overruling a parent's `on`. `doneId` and `todoId` are option blocks of the

@@ -30,6 +30,7 @@ import {
   type SearchQuery,
   type SetFieldReceipt,
   type SetFieldRequest,
+  type TagTextBy,
 } from '@aleph/shared'
 import { AppError, type Ctx } from '../services/context.js'
 import * as blockReads from '../services/block-reads.js'
@@ -99,6 +100,7 @@ import * as drawnTemplate from '../services/drawn-template.js'
 import * as searchHere from '../services/search-here.js'
 import * as ownRoles from '../services/own-roles.js'
 import * as tagChildren from '../services/tag-children.js'
+import * as tagText from '../services/tag-text.js'
 import * as assetLinks from '../services/asset-links.js'
 import * as tagExtends from '../services/tag-extends.js'
 import * as tagTasks from '../services/tag-tasks.js'
@@ -245,6 +247,8 @@ const UNCHECKED: Record<string, Handler> = {
   set_tag_child_tag: (c, x) => {
     tagChildren.setTagChildTag(c, a(x, 'tagId'), a<string | null>(x, 'childId'))
   },
+  get_tag_text_by: (c, x) => tagText.getTagTextBy(c, a(x, 'tagId')),
+  set_tag_text_by: (c, x) => tagText.setTagTextBy(c, a(x, 'tagId'), a<TagTextBy>(x, 'by')),
   child_places: (c, x) => childRows.childPlaces(c, a(x, 'parentId')),
   // What a row made under each block takes from its tags, read ahead for
   // Enter, a paste and a Duplicate at the key (P4): null where it takes nothing.

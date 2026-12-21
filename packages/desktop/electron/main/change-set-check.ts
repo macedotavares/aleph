@@ -121,8 +121,12 @@ function namesOf(table: string, r: Row): Array<[RawKind, string]> {
         ['tagBlock', str(r['parent_id'])],
       ]
     case 'tag_tasks':
-    case 'tag_text_formulas':
       return [['tagBlock', str(r['tag_id'])]]
+    case 'tag_text_formulas':
+      return [
+        ['tagBlock', str(r['tag_id'])],
+        ['global', 'tag-settings'],
+      ]
     case 'tag_colors':
     case 'tag_clippings':
     case 'tag_children':

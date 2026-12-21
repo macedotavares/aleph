@@ -46,7 +46,8 @@ export type FormulaValue =
   | { readonly kind: 'boolean'; readonly value: boolean }
   /** A day (`YYYY-MM-DD`), and its minutes after midnight when it has a time. Never a serial number. */
   | { readonly kind: 'date'; readonly day: string; readonly minutes?: number }
-  | { readonly kind: 'error'; readonly code: FormulaErrorCode; readonly why: FormulaWhy }
+  /** `read`: for `title`, a read of a tag's text formula the parse can't see, a property set by something (backlog #31, D2). */
+  | { readonly kind: 'error'; readonly code: FormulaErrorCode; readonly why: FormulaWhy; readonly read?: TitleRead }
   | { readonly kind: 'empty' }
 
 /** How many of a list's items its summary holds, and a window shows first (FX6, D20, D25). */
@@ -108,6 +109,20 @@ export type FormulaItems =
  * it (FX6, D9).
  */
 export type FormulaWord = 'THIS' | 'CHILDREN' | 'ABOVE' | 'PARENT' | 'SIBLINGS' | 'ANCESTORS'
+
+/**
+ * A read a tag's text formula refuses (backlog #31, docs/plans/built-text.md
+ * D2), for its words (`formulaErrorWords`, reason `title`): a word that names
+ * another node or a list, a function that reads the graph or the clock, a link
+ * to another node, another node's property, or a property set by something
+ * (`by`, as its Set by names it), which the world finds as it reads one.
+ */
+export type TitleRead =
+  | { readonly kind: 'word'; readonly word: Exclude<FormulaWord, 'THIS'> }
+  | { readonly kind: 'function'; readonly name: string }
+  | { readonly kind: 'link' }
+  | { readonly kind: 'property' }
+  | { readonly kind: 'set-by'; readonly by: string }
 
 export type FormulaBinaryOp = '+' | '-' | '*' | '/' | '^' | '&' | '=' | '<>' | '<' | '>' | '<=' | '>='
 

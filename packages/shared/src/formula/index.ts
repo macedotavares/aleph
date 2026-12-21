@@ -3,7 +3,7 @@
 
 export { parseFormula, splitFormula, FORMULA_WORDS, LIST_WORDS as FORMULA_LIST_WORDS } from './parse.js'
 export { typedFormula } from './typed.js'
-export { ancestorReadsOf, graphReadsOf, titleReadProblem, type TitleRead } from './tree.js'
+export { ancestorReadsOf, graphReadsOf, titleReadProblem } from './tree.js'
 export { evaluateFormula, evaluateText, oneValue } from './evaluate.js'
 export { canonicalFormula, displayFormula, formulaOptionsFor, formulaOptionsOfNumbers, FILE_FORMULA_OPTIONS } from './canonical.js'
 export { escapeFormulaMarkup, formulaShownText, formulaStoredText, withoutEscapes } from './stored.js'
@@ -13,7 +13,16 @@ export { rowValue } from './row-value.js'
 export { readNumber, formatNumber, approxAdd } from './numbers.js'
 export { FORMULA_SIGNATURES } from './functions.js'
 export { toText as formulaValueText, ERRORS as FORMULA_ERRORS, dayNumber as formulaDayNumber, fromDayNumber as formulaDateOfDayNumber } from './values.js'
-export { ancestorMissingWords, errorDetail, formulaErrorWords, FORMULA_FUNCTION_WORDS, FORMULA_WORD_WORDS, type ErrorDetail } from './words.js'
+export {
+  ancestorMissingWords,
+  errorDetail,
+  formulaErrorWords,
+  FORMULA_FUNCTION_WORDS,
+  FORMULA_TITLE_THIS_WORDS,
+  FORMULA_WORD_WORDS,
+  titleSetByRead,
+  type ErrorDetail,
+} from './words.js'
 export { formulaShown, groupedNumber, keptShownText, type FormulaShown } from './shown.js'
 export { formulaRowShown, type FormulaRowShown } from './row-shown.js'
 export { formulaSlotAt } from './slot.js'

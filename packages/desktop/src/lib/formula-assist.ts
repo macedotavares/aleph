@@ -45,6 +45,7 @@ import {
   FORMULA_FUNCTION_WORDS,
   FORMULA_LIST_WORDS,
   FORMULA_SIGNATURES,
+  FORMULA_TITLE_THIS_WORDS,
   FORMULA_WORD_WORDS,
   WordMatch,
   fitAs,
@@ -141,10 +142,16 @@ type Open = { readonly at: boolean; readonly from: number; readonly caret: numbe
 
 const CLOSED: FormulaAssistSnapshot = { picker: null, signature: null, slot: null }
 
-/** Where a store reads and writes: its editor alone by default; a sentence's open formula reads its body and writes into the row's editor, `host`, with `lead` (`=`) before the body's text. */
+/**
+ * Where a store reads and writes: its editor alone by default; a sentence's
+ * open formula reads its body and writes into the row's editor, `host`, with
+ * `lead` (`=`) before the body's text. `title`: the formula is a tag's text
+ * formula (backlog #31, D2), whose words leave out what it refuses.
+ */
 export interface FormulaAssistPlace {
   readonly host?: HTMLElement
   readonly lead?: string
+  readonly title?: boolean
 }
 
 export class FormulaAssist {
@@ -176,6 +183,8 @@ export class FormulaAssist {
   private readonly host: HTMLElement
   /** What the text read starts with before the editor's own: a sentence's formula's `=`. */
   private readonly lead: string
+  /** A tag's text formula: its words are those it takes. */
+  private readonly title: boolean
 
   constructor(
     private readonly el: HTMLElement,
@@ -186,6 +195,7 @@ export class FormulaAssist {
   ) {
     this.host = place.host ?? el
     this.lead = place.lead ?? ''
+    this.title = place.title === true
   }
 
   readonly subscribe = (listener: () => void): (() => void) => {
@@ -488,7 +498,7 @@ export class FormulaAssist {
   private pickerNow(was: FormulaAssistPicker | null): FormulaAssistPicker | null {
     const open = this.open
     if (open === null) return null
-    const words = open.at || open.slot === null ? [] : wordRows(open.query, open.slot, this.options().separator)
+    const words = open.at || open.slot === null ? [] : wordRows(open.query, open.slot, this.options().separator, this.title)
     const nodes = open.field === null ? inGroups(this.nodes).map(nodeRow) : this.fields.map(fieldRow)
     const rows = [...words, ...nodes]
     const field = open.field !== null
@@ -611,9 +621,12 @@ function askKey(open: Open): string {
   return `${open.at ? '@' : ''}${open.field === null && open.tags === true ? '#' : ''}${placeKey(open)}:${open.query}`
 }
 
-function wordRows(word: string, slot: FormulaSlotShape, separator: ';' | ','): FormulaAssistRow[] {
-  return wordCandidates(word, slot).map((c): FormulaAssistRow => {
-    if (c.kind === 'word') return { kind: 'word', key: `w:${c.name}`, name: c.name, description: FORMULA_WORD_WORDS[c.name as keyof typeof FORMULA_WORD_WORDS] }
+function wordRows(word: string, slot: FormulaSlotShape, separator: ';' | ',', title: boolean): FormulaAssistRow[] {
+  return wordCandidates(word, slot, title).map((c): FormulaAssistRow => {
+    if (c.kind === 'word') {
+      const description = title && c.name === 'THIS' ? FORMULA_TITLE_THIS_WORDS : FORMULA_WORD_WORDS[c.name as keyof typeof FORMULA_WORD_WORDS]
+      return { kind: 'word', key: `w:${c.name}`, name: c.name, description }
+    }
     const signature = FORMULA_SIGNATURES.find((f) => f.name === c.name)
     return {
       kind: 'function',

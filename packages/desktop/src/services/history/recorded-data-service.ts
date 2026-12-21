@@ -6,6 +6,7 @@ import type {
   RelabelReceipt,
   SetTagTaskResult,
   TagTaskSetting,
+  TagTextBy,
   TaskBoxChange,
   TagBackItem,
   SetFieldReceipt,
@@ -547,6 +548,22 @@ export class RecordedLocalDataService implements LocalDataService {
     const before = (await this.raw.getTagChildTag(tagId))?.tagId ?? null
     await this.raw.setTagChildTag(tagId, childId)
     if (before !== childId) historyStore.run({ kind: 'setTagChildTag', tagId, before, after: childId }, tagId)
+  }
+  getTagTextBy(tagId: string) { return this.raw.getTagTextBy(tagId) }
+  /**
+   * One undo step: the switch, and the `=THIS` row Formula wrote under a tag
+   * with none. The row is recorded first, so a redo brings it back before
+   * the switch looks for it, and an undo takes the switch off before it.
+   */
+  async setTagTextBy(tagId: string, by: TagTextBy): Promise<BlockWithPlacement | null> {
+    const before = await this.raw.getTagTextBy(tagId)
+    if (before === by) return null
+    return historyStore.batch(`tag-text-${tagId}`, async () => {
+      const made = await this.raw.setTagTextBy(tagId, by)
+      if (made !== null) pushMade(made, made.block.content)
+      historyStore.run({ kind: 'setTagTextBy', tagId, before, after: by }, tagId)
+      return made
+    }, tagId)
   }
   // The activity log and its switch are no undo steps.
   recordActivityEvent(report: ActivityReport) { return this.raw.recordActivityEvent(report) }

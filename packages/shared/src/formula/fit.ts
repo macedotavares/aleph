@@ -5,6 +5,7 @@
 import type { FieldSetBy, PrimitiveType } from '../types/block.js'
 import type { FormulaCellKind, FormulaFitAs, FormulaFitNode, FormulaSignature, FormulaSlotShape, FormulaTakes, FormulaWordCandidate } from '../types/formula.js'
 import { FORMULA_SIGNATURES } from './functions.js'
+import { titleRefuses } from './tree.js'
 
 /** The cells a link may bring to a place, by what it takes. */
 const LINKS: Readonly<Record<Exclude<FormulaTakes, 'any'>, ReadonlySet<FormulaCellKind>>> = {
@@ -42,6 +43,16 @@ const WORDS: ReadonlyArray<{ readonly name: string; readonly fits: (slot: Formul
   { name: 'THIS', fits: (slot) => slot.shape === 'node' },
   { name: 'FALSE', fits: (slot) => takesValue(slot) && slot.takes !== 'number' },
   { name: 'TRUE', fits: (slot) => takesValue(slot) && slot.takes !== 'number' },
+]
+
+/**
+ * The words of a tag's text formula (backlog #31, D2), which reads the row it
+ * builds alone: THIS, the row's typed text, where a value is taken; TRUE and
+ * FALSE. The lists and PARENT read beyond the row.
+ */
+const TITLE_WORDS: typeof WORDS = [
+  { name: 'THIS', fits: (slot) => takesValue(slot) && slot.takes !== 'number' },
+  ...WORDS.filter((w) => w.name === 'FALSE' || w.name === 'TRUE'),
 ]
 
 /** Whether a link to the node yields what a value place taking `takes` takes. */
@@ -125,13 +136,14 @@ function functionFits(f: FormulaSignature, slot: FormulaSlotShape): boolean {
  * The functions and words that fit `slot` and start with `word`, case aside:
  * an exact name first, then the functions in alphabetical order, then the
  * words. `THIS` is given where a node is taken alone (FX6, D10). ANCESTOR
- * comes with the functions.
+ * comes with the functions. `title`: for a tag's text formula, without what it
+ * refuses (`titleRefuses`), THIS its row's typed text.
  */
-export function wordCandidates(word: string, slot: FormulaSlotShape | null): FormulaWordCandidate[] {
+export function wordCandidates(word: string, slot: FormulaSlotShape | null, title = false): FormulaWordCandidate[] {
   if (slot === null) return []
   const typed = word.toUpperCase()
-  const functions = FORMULA_SIGNATURES.filter((f) => f.name.startsWith(typed) && functionFits(f, slot)).map((f) => f.name)
-  const words = WORDS.filter((w) => w.name.startsWith(typed) && w.fits(slot)).map((w) => w.name)
+  const functions = FORMULA_SIGNATURES.filter((f) => f.name.startsWith(typed) && functionFits(f, slot) && (!title || !titleRefuses(f.name))).map((f) => f.name)
+  const words = (title ? TITLE_WORDS : WORDS).filter((w) => w.name.startsWith(typed) && w.fits(slot)).map((w) => w.name)
   const all: FormulaWordCandidate[] = [
     ...functions.sort().map((name) => ({ kind: 'function' as const, name })),
     ...words.map((name) => ({ kind: 'word' as const, name })),

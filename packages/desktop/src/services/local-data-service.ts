@@ -41,7 +41,6 @@ import type {
   SemanticStatus,
   WorkspaceDevices,
   CalendarPath,
-  GraphDelta,
   GraphMembership,
   GraphFound,
   GraphNames,
@@ -58,6 +57,7 @@ import type {
   BlockView,
   TagColor,
   NamedTag,
+  TagTextBy,
   ClippingsTag,
   TagSchemaProperty,
   TagUsage,
@@ -83,10 +83,10 @@ import * as ipc from '../lib/ipc.js'
 import * as selectionIpc from '../lib/selection-ipc.js'
 import { getCalendarTags, getDrawnTemplate } from '../lib/calendar-ipc.js'
 import { createFieldFormula, readFormulaValues } from '../lib/formula-ipc.js'
+import { getTagTextBy, setTagTextBy } from '../lib/tag-text-ipc.js'
 import { onWorkspaceUnread } from '../lib/workspace-unread.js'
 import type { UpdateBlockOpts } from '../lib/ipc.js'
 import { showTextInEditors } from '../lib/show-outside-text.js'
-import { GRAPH_CHANGED_TOPIC, GRAPH_SETTLED_TOPIC, bridgeHear, bridgeNotify } from './data-version-bridge.js'
 import { announceTagAdded } from './tag-added-signal.js'
 
 /** Tells the views showing `blockId` that `tag` landed, for the tag wave. */
@@ -208,6 +208,10 @@ export interface LocalDataService {
   /** The tag a tag's blocks' new children take, or null. */
   getTagChildTag(tagId: string): Promise<NamedTag | null>
   setTagChildTag(tagId: string, childId: string | null): Promise<void>
+  /** What builds the text of the rows a tag tags (backlog #31, D1). */
+  getTagTextBy(tagId: string): Promise<TagTextBy>
+  /** Set a tag's Text; Formula returns the `=THIS` row it wrote under a tag with none. One undo step with it. */
+  setTagTextBy(tagId: string, by: TagTextBy): Promise<BlockWithPlacement | null>
   /** The tag every new clipping takes (Settings › PDFs), or null. */
   getClippingsTag(): Promise<ClippingsTag | null>
   getCalendarTags(): ReturnType<typeof getCalendarTags>
@@ -609,6 +613,8 @@ class ElectronLocalDataService implements LocalDataService {
   setTagColor(tagId: string, color: string) { return ipc.setTagColor(tagId, color) }
   getTagChildTag(tagId: string) { return ipc.getTagChildTag(tagId) }
   setTagChildTag(tagId: string, childId: string | null) { return ipc.setTagChildTag(tagId, childId) }
+  getTagTextBy(tagId: string) { return getTagTextBy(tagId) }
+  setTagTextBy(tagId: string, by: TagTextBy) { return setTagTextBy(tagId, by) }
   getClippingsTag() { return ipc.getClippingsTag() }
   getCalendarTags() { return getCalendarTags() }
   getDrawnTemplate(nodeId: string) { return getDrawnTemplate(nodeId) }
@@ -826,25 +832,12 @@ import { makingDrawnRows } from './drawn-writes.js'
 import { setRawForRecord } from './history/record.js'
 import { historyStore } from './history/history-store.js'
 import { endTextEditOn } from './history/text-edit-coalesce.js'
-import { present } from '@aleph/shared'
 
 export const localDataService: LocalDataService = makingDrawnRows(new RecordedLocalDataService(rawLocalDataService))
 
 // History replay calls the raw backend; a `record*` helper's write makes a drawn row's copy first.
 historyStore.setRawService(rawLocalDataService)
 setRawForRecord(makingDrawnRows(rawLocalDataService))
-
-/**
- * How long writes must pause before the search nodes on screen run again. A
- * burst (a batch, an undo of many steps) runs them once, at its end.
- */
-const GRAPH_CHANGED_SETTLE_MS = 50
-
-/** How long writes must pause before the editors showing a block they named take its text. */
-const EDITOR_TEXT_SETTLE_MS = 50
-
-/** How long writes must pause before the collapsed search nodes catch up. */
-export const GRAPH_SETTLED_MS = 1000
 
 /** Who hears a reload once this window has read again (the toast). */
 const reloadListeners = new Set<(reload: WorkspaceReload) => void>()
@@ -858,142 +851,12 @@ const reloadListeners = new Set<(reload: WorkspaceReload) => void>()
  * named a changed block are marked, so an undo never reverts an edit made
  * outside.
  */
-function listenForWorkspaceReloads(): void {
+export function listenForWorkspaceReloads(): void {
   ipc.onWorkspaceReloaded(reload => {
     const changed = new Set(reload.changed)
     endTextEditOn(changed)
     historyStore.forget(reload.changed)
     void showTextInEditors(changed, true, 'file')
     for (const listener of reloadListeners) listener(reload)
-  })
-}
-
-/** What the change sets named since a list that searches every text last read (EA9): their blocks and places, or a reload's everything. */
-export interface NamedSince {
-  ids: string[]
-  all: boolean
-}
-
-const trackers = new Set<{ ids: Set<string>; all: boolean }>()
-
-/**
- * What a change set changed of the kept graph (EA14b): its part, null for
- * none, and `all` when the index was built again.
- */
-export type GraphListener = (seq: number, delta: GraphDelta | null, all: boolean) => void
-
-const graphListeners = new Set<GraphListener>()
-
-/** Hear the kept graph's part of each change set from now on; returns the unsubscribe. */
-export function onGraphDelta(listener: GraphListener): () => void {
-  graphListeners.add(listener)
-  return () => {
-    graphListeners.delete(listener)
-  }
-}
-
-/** The places whose pin a change set named, or 'all' when the index was built again. */
-export type PinsListener = (pins: readonly string[] | 'all') => void
-
-const pinsListeners = new Set<PinsListener>()
-
-/** Hear the Map's part of each change set from now on (docs/plans/map-section.md, part 2); returns the unsubscribe. */
-export function onPinChanges(listener: PinsListener): () => void {
-  pinsListeners.add(listener)
-  return () => {
-    pinsListeners.delete(listener)
-  }
-}
-
-/** Gather what the change sets name from now on, until `stop`; `take` hands it over and starts again. */
-export function trackNamed(): { take(): NamedSince; stop(): void } {
-  const tracker = { ids: new Set<string>(), all: false }
-  trackers.add(tracker)
-  return {
-    take() {
-      const since = { ids: [...tracker.ids], all: tracker.all }
-      tracker.ids = new Set()
-      tracker.all = false
-      return since
-    },
-    stop() {
-      trackers.delete(tracker)
-    },
-  }
-}
-
-/**
- * What every write changed, from any caller (history replay and the typing
- * autosave included), heard from the app's entry on: the change sets land
- * on what the window shows (`DataVersion`, EA6), and `GRAPH_CHANGED_TOPIC`
- * and `GRAPH_SETTLED_TOPIC` go to the search nodes at each, and once the
- * writes pause. Called once, by the app's entry.
- */
-export function listenForGraphChanges(): void {
-  listenForWorkspaceReloads()
-  const debounced = (topic: string, ms: number) => {
-    let timer: ReturnType<typeof setTimeout> | null = null
-    return () => {
-      if (timer !== null) clearTimeout(timer)
-      timer = setTimeout(() => {
-        timer = null
-        bridgeNotify([topic])
-      }, ms)
-    }
-  }
-  const changed = debounced(GRAPH_CHANGED_TOPIC, GRAPH_CHANGED_SETTLE_MS)
-  const settled = debounced(GRAPH_SETTLED_TOPIC, GRAPH_SETTLED_MS)
-  // A write another window made (W1, docs/plans/tabs-and-windows.md) lands
-  // once its writes pause. A write from any window, or the main process's
-  // own, lands in the editors once the writes pause: those showing a block
-  // it named take the block's text unless they are being typed in
-  // (`showTextInEditors`, docs/plans/open-editors-take-their-text.md). A
-  // write with no window named is this window's or the main process's own.
-  let own: number | null = null
-  void ipc.windowId().then(id => {
-    own = id
-  })
-  let settle: ReturnType<typeof setTimeout> | null = null
-  const repaint = new Set<string>()
-  let repaintAll = false
-  ipc.onGraphChanged((changes) => {
-    const others = own !== null && changes.from.some((id) => id !== own)
-    bridgeHear(changes, !others)
-    if (changes.graph !== undefined || changes.all === true) {
-      for (const listener of graphListeners) listener(changes.seq, changes.graph ?? null, changes.all === true)
-    }
-    if ((changes.pins?.length ?? 0) > 0 || changes.all === true) {
-      for (const listener of pinsListeners) listener(changes.all === true ? 'all' : present(changes.pins))
-    }
-    for (const tracker of trackers) {
-      if (changes.all === true) tracker.all = true
-      for (const id of [...changes.blocks, ...changes.places]) tracker.ids.add(id)
-    }
-    // A semantic pass's end names what it changed and writes nothing: no
-    // pause in the writes follows from it (EA9).
-    if (changes.related.length > 0 || changes.globals.includes('meaning')) return
-    changed()
-    settled()
-    // Another device's writes (EA13b) land as a reload's do on what they
-    // changed: no undo step reverts them, and the row being typed in hears.
-    if (changes.device === true) {
-      const blocks = new Set(changes.blocks)
-      endTextEditOn(blocks)
-      historyStore.forget(changes.blocks)
-      void showTextInEditors(blocks, false, 'device')
-      return
-    }
-    for (const id of changes.blocks) repaint.add(id)
-    if (changes.all === true) repaintAll = true
-    if (repaint.size === 0 && !repaintAll) return
-    if (settle !== null) clearTimeout(settle)
-    settle = setTimeout(() => {
-      settle = null
-      const blocks = new Set(repaint)
-      const all = repaintAll
-      repaint.clear()
-      repaintAll = false
-      void showTextInEditors(blocks, all, 'window')
-    }, EDITOR_TEXT_SETTLE_MS)
   })
 }

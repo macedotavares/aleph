@@ -39,6 +39,7 @@ import {
   oneValue,
   parseFormula,
   rowValue,
+  titleSetByRead,
   wallTime,
   type ChangeSet,
   type FieldSetBy,
@@ -54,6 +55,7 @@ import type { Ctx } from './context.js'
 import { fieldSetBy } from './property-definitions.js'
 import type { Cell } from './formula-cells.js'
 import { liveCell, readRowsNow, readRowsOfMany, type FormulaRead } from './formula-world.js'
+import { TitleRows } from './formula-title-rows.js'
 
 const EMPTY: FormulaValue = { kind: 'empty' }
 
@@ -372,6 +374,8 @@ export class KeptFields {
   private readonly defs = new Map<string, DefState>()
   /** The formula rows of the definitions set by a formula, to their definition. */
   private readonly columnRows = new Map<string, string>()
+  /** The formula rows of the tags whose formula builds their rows' text (backlog #31, D1). */
+  private readonly titleRows = new TitleRows()
   private readonly slots = new Map<string, Map<string, Slot>>()
   /** The cells kept, by key, and how many of each definition. */
   private readonly cells = new Map<string, KeptCell>()
@@ -400,11 +404,13 @@ export class KeptFields {
   open(db: Database): void {
     this.reset()
     for (const [id, state] of readDefs(db, null)) this.setDef(id, state)
+    this.titleRows.open(db)
   }
 
   reset(): void {
     this.defs.clear()
     this.columnRows.clear()
+    this.titleRows.reset()
     this.slots.clear()
     this.cells.clear()
     this.cellDefs.clear()
@@ -562,15 +568,16 @@ export class KeptFields {
 
   /**
    * What stands before evaluating a kept formula or cell: a property's own
-   * formula row has no value (`per-node`); a cell whose node no longer has
-   * the property, or whose definition has no formula, is empty and let go
-   * once the pass settles. Undefined: evaluate it.
+   * formula row has no value (`per-node`), nor a tag's text formula row
+   * (`title`); a cell whose node no longer has the property, or whose
+   * definition has no formula, is empty and let go once the pass settles.
+   * Undefined: evaluate it.
    */
   gate(db: Database, f: KeptF, world: Pick<FieldWorld, 'self' | 'slots' | 'holders' | 'defs'>): FormulaValue | undefined {
     const parts = cellKeyParts(f.id)
     if (parts === null) {
       const def = this.columnRows.get(f.id)
-      if (def === undefined) return undefined
+      if (def === undefined) return this.titleRows.tagOf(f.id) === undefined ? undefined : this.titleGate(db, f, world)
       world.defs.add(def)
       return FORMULA_ERRORS.perNode
     }
@@ -581,6 +588,22 @@ export class KeptFields {
     if (slot !== null && !slot.gone && slot.has) return undefined
     this.orphans.add(f.id)
     return EMPTY
+  }
+
+  /**
+   * A tag's text formula row (backlog #31, D2): `title`, naming a property it
+   * links that something sets (a formula or a system variable), which the
+   * parse can't tell from one you fill in. Each definition linked is read, so
+   * a change to its Set by works the row out again.
+   */
+  private titleGate(db: Database, f: KeptF, world: Pick<FieldWorld, 'defs'>): FormulaValue {
+    for (const link of f.parsed?.links ?? []) {
+      const d = this.def(db, link)
+      if (!d.live) continue
+      world.defs.add(link)
+      if (d.setBy !== null) return { ...FORMULA_ERRORS.title, read: titleSetByRead(d.setBy) }
+    }
+    return FORMULA_ERRORS.title
   }
 
   /**
@@ -726,6 +749,7 @@ export class KeptFields {
    * of them let go.
    */
   take(db: Database, changes: FieldChanges, rows: readonly string[], now: ReadonlyMap<string, FormulaRead>, mark: (id: string) => boolean): string[] {
+    this.titleRows.take(db, changes.formulaTags ?? [], rows, (id) => now.get(id)?.parent, mark)
     const named = this.defsNamed(changes, rows, now)
     const changed: string[] = []
     if (named.size > 0) for (const [id, next] of readDefs(db, [...named])) if (this.defChanged(id, next, mark)) changed.push(id)

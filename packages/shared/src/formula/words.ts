@@ -3,10 +3,12 @@
 // process, the window and the snapshot (which carries them to the phone) say
 // the same. The token shows first (`#NAME?`), then the words.
 
-import type { FormulaNode, FormulaWhy, FormulaWord, ParsedFormula } from '../types/formula.js'
+import type { FormulaNode, FormulaWhy, FormulaWord, ParsedFormula, TitleRead } from '../types/formula.js'
 import { ZWSP } from '../org-code.js'
+import { systemVariable } from '../system-variables.js'
+import type { FieldSetBy } from '../types/block.js'
 import type { ErrorValue } from './values.js'
-import { firstNodeOf, type TitleRead } from './tree.js'
+import { firstNodeOf, titleReadProblem } from './tree.js'
 
 /** What the words of some errors name: the unknown word, the text where parsing stopped. */
 export interface ErrorDetail {
@@ -128,6 +130,9 @@ export const FORMULA_WORD_WORDS: Readonly<Record<FormulaWord | 'TRUE' | 'FALSE',
   FALSE: 'The value false',
 }
 
+/** What THIS stands for in a tag's text formula (backlog #31, D1): the text typed in the row it builds. */
+export const FORMULA_TITLE_THIS_WORDS = 'The text typed in the row'
+
 /** The few words an error says, for why it is and what it names. */
 export function formulaErrorWords(error: ErrorValue, detail: ErrorDetail = {}): string {
   const why = error.why
@@ -166,6 +171,11 @@ export function ancestorMissingWords(why: 'no-ancestor' | 'untagged', detail: Er
 function titleWords(read: TitleRead | undefined): string {
   if (read === undefined) return 'A tag’s text formula builds each row’s text, so it has no value of its own.'
   return `A tag’s text formula reads only the row it builds, and ${titleReadName(read)} reads beyond it. Take it out.`
+}
+
+/** A tag's text formula's read of a property set by something (backlog #31, D2), named as its Set by names it. */
+export function titleSetByRead(by: FieldSetBy): TitleRead {
+  return { kind: 'set-by', by: by === 'formula' ? 'a formula' : `“${systemVariable(by)?.label ?? by}”` }
 }
 
 /** A refused read as the words name it. */
@@ -240,10 +250,13 @@ export function errorDetail(text: string, parsed: ParsedFormula | null): ErrorDe
   const fieldName = firstNodeOf(parsed.body, fieldNameOf)
   const levels = firstNodeOf(parsed.body, levelsOf)
   const tag = firstNodeOf(parsed.body, tagOf)
+  // A tag's text formula's words name what it reads beyond its row (backlog #31); any other formula's error never reads it.
+  const titleRead = titleReadProblem(parsed.body)
   return {
     ...(word === undefined ? {} : { word }),
     ...(fieldName === undefined ? {} : { fieldName }),
     ...(levels === undefined ? {} : { levels }),
     ...(tag === undefined ? {} : { tag }),
+    ...(titleRead === null ? {} : { titleRead }),
   }
 }

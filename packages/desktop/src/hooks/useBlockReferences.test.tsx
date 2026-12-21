@@ -24,6 +24,9 @@ vi.mock('../services/local-data-service.js', () => ({
     getUnlinkedMentions: vi.fn(),
     mentionsUnlinked: vi.fn(),
   },
+}))
+
+vi.mock('../services/graph-changes.js', () => ({
   trackNamed: () => ({ take: () => named.since, stop: () => {} }),
 }))
 

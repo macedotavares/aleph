@@ -264,6 +264,9 @@ const HANDLERS: Handlers = {
   setTagChildTag: async (svc, cmd, dir) => {
     await svc.setTagChildTag(cmd.tagId, dir === 'undo' ? cmd.before : cmd.after)
   },
+  setTagTextBy: async (svc, cmd, dir) => {
+    await svc.setTagTextBy(cmd.tagId, dir === 'undo' ? cmd.before : cmd.after)
+  },
   clearTemplateMarks: async (svc, cmd, dir) => {
     if (dir === 'undo') await svc.restoreTemplateMarks(cmd.marks)
     else await svc.clearTemplateMarks(cmd.marks.map((m) => m.blockId))

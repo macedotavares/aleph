@@ -1,4 +1,4 @@
-import type { ConnectionStep, OriginChange, OwnTagRole } from '@aleph/shared'
+import type { ConnectionStep, OriginChange, OwnTagRole, TagTextBy } from '@aleph/shared'
 import type { BlockWithPlacement, PasteReceipt, RelabelReceipt, AddedTag, ClearedTemplateMark, FieldAddress, SetTagTaskResult, TaskBoxChange, TaskFieldSnapshot, RepeatReceipt, BlockKind, BoundFieldRow, DissolvedLibraryNode, TaskState, PromotedAdhocKey, NodeNames, PropertyDefinitionPatch, TagFieldSettingPatch, SearchQuery, BlockView, RestoreReceipt, HiddenBlockField, DateRepeatChange, RemovedRow, SetFieldReceipt, SetFieldRequest } from '@aleph/shared'
 
 // One user-facing mutation, with enough state to forward-apply and inverse-apply
@@ -155,6 +155,7 @@ export type Command =
   | { kind: 'setOwnTagRole'; role: OwnTagRole; before: string | null; after: string | null }
   // A tag's default tag for children chosen, or cleared (Properties & tags).
   | { kind: 'setTagChildTag'; tagId: string; before: string | null; after: string | null }
+  | { kind: 'setTagTextBy'; tagId: string; before: TagTextBy; after: TagTextBy }
   // Template copies kept as their rows' own when a tag replace took their
   // tag (docs/plans/tag-deletion.md): undo puts their marks back.
   | { kind: 'clearTemplateMarks'; marks: ClearedTemplateMark[] }

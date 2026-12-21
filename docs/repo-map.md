@@ -9,21 +9,21 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 815, most imported first.
+Showing 50 of 819, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 262 files
-- `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 99 files
+- `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 101 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 89 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 84 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 49 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 43 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 40 files
 - `CODE_KIND` (const) packages/shared/src/types/block.ts, 34 files
+- `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 32 files
 - `newBlockId` (function) packages/shared/src/block-id.ts, 32 files
 - `Block` (interface) packages/shared/src/types/block.ts, 31 files
 - `PrimitiveType` (type) packages/shared/src/types/block.ts, 31 files
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 30 files
-- `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 30 files
 - `FormulaValue` (type) packages/shared/src/types/formula.ts, 28 files
 - `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 27 files
 - `contentToPlainText` (function) packages/shared/src/row-text.ts, 27 files
@@ -40,9 +40,9 @@ Showing 50 of 815, most imported first.
 - `BlockView` (interface) packages/shared/src/types/view.ts, 21 files
 - `PropertyDefinition` (interface) packages/shared/src/types/block.ts, 21 files
 - `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 17 files
+- `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 17 files
 - `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 17 files
 - `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 17 files
-- `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 16 files
 - `ValuesMode` (type) packages/shared/src/types/block.ts, 16 files
 - `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 15 files
 - `ReferenceEntry` (interface) packages/shared/src/types/block.ts, 15 files
@@ -133,12 +133,12 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1769, most imported first.
+Showing 60 of 1774, most imported first.
 
-- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 153 files
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 135 files
-- `AppError` (class) packages/desktop/electron/main/services/context.ts, 54 files
-- `nowMs` (function) packages/desktop/electron/main/services/context.ts, 41 files
+- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 154 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 137 files
+- `AppError` (class) packages/desktop/electron/main/services/context.ts, 55 files
+- `nowMs` (function) packages/desktop/electron/main/services/context.ts, 42 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files
 - `SessionOpen` (interface) packages/desktop/electron/main/session/context.ts, 17 files
 - `pluckGet` (function) packages/desktop/electron/main/services/sql-rows.ts, 16 files
@@ -177,6 +177,7 @@ Showing 60 of 1769, most imported first.
 - `addPropertyValue` (function) packages/desktop/electron/main/services/block-properties.ts, 8 files
 - `addTag` (function) packages/desktop/electron/main/services/tag-edits.ts, 8 files
 - `blocksAtOrBelow` (function) packages/desktop/electron/main/services/tag-lineage.ts, 8 files
+- `effectiveFieldIds` (function) packages/desktop/electron/main/services/tag-lineage.ts, 8 files
 - `fieldCountSql` (const) packages/desktop/electron/main/services/node-places.ts, 8 files
 - `getTagContainer` (function) packages/desktop/electron/main/services/tag-blocks.ts, 8 files
 - `openDatabase` (function) packages/desktop/electron/main/db/index.ts, 8 files
@@ -188,7 +189,6 @@ Showing 60 of 1769, most imported first.
 - `OrgFileRecord` (interface) packages/desktop/electron/main/org-file-state.ts, 7 files
 - `askAway` (function) packages/desktop/electron/main/workspace-folder.ts, 7 files
 - `completeRows` (function) packages/desktop/electron/main/services/complete-rows.ts, 7 files
-- `effectiveFieldIds` (function) packages/desktop/electron/main/services/tag-lineage.ts, 7 files
 - `inFieldSql` (const) packages/desktop/electron/main/services/node-places.ts, 7 files
 - `liveAmong` (function) packages/desktop/electron/main/services/library-filing.ts, 7 files
 - `reconcileLibraryFilingOf` (function) packages/desktop/electron/main/services/library-filing.ts, 7 files
@@ -198,13 +198,13 @@ Showing 60 of 1769, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 1980, most imported first.
+Showing 60 of 1984, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 150 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 57 files
 - `Icon` (function) packages/desktop/src/components/Icon.tsx, 51 files
 - `useDataVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 50 files
-- `historyStore` (const) packages/desktop/src/services/history/history-store.ts, 47 files
+- `historyStore` (const) packages/desktop/src/services/history/history-store.ts, 48 files
 - `useOutlinerContext` (function) packages/desktop/src/contexts/OutlinerContext.tsx, 43 files
 - `useTopicVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 34 files
 - `useNavigationContext` (function) packages/desktop/src/contexts/NavigationContext.tsx, 29 files

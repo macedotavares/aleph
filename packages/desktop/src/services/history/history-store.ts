@@ -868,6 +868,7 @@ function primaryBlockIdForCommand(cmd: Command): string | null {
       return cmd.blockId
     case 'setTagExtends':
     case 'setTagChildTag':
+    case 'setTagTextBy':
     case 'setTagTask':
     case 'restoreTaskBoxes':
     case 'fillFieldDefault':

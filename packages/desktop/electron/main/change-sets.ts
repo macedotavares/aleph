@@ -277,7 +277,8 @@ const WATCHED: readonly Watch[] = [
   },
   { table: 'tag_extends', names: r => [{ kind: 'tagBlock', id: `${r}.tag_id` }, { kind: 'tagBlock', id: `${r}.parent_id` }] },
   { table: 'tag_tasks', names: r => [{ kind: 'tagBlock', id: `${r}.tag_id` }] },
-  { table: 'tag_text_formulas', names: r => [{ kind: 'tagBlock', id: `${r}.tag_id` }] },
+  // A tag's Text: the formulas' keeper hears the tag, and the windows its settings, which draw its formula row under Text.
+  { table: 'tag_text_formulas', names: r => [{ kind: 'tagBlock', id: `${r}.tag_id` }, { kind: 'global', id: "'tag-settings'" }] },
   { table: 'tag_colors', names: () => [{ kind: 'global', id: "'tag-settings'" }] },
   { table: 'tag_clippings', names: () => [{ kind: 'global', id: "'tag-settings'" }] },
   { table: 'tag_children', names: () => [{ kind: 'global', id: "'tag-settings'" }] },

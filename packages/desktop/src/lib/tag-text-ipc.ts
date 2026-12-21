@@ -1,0 +1,16 @@
+// A tag's Text, read and set in the main process (backlog #31,
+// docs/plans/built-text.md D1), beside the bridge's others in `ipc.ts`,
+// through its one `invoke`.
+
+import type { BlockWithPlacement, TagTextBy } from '@aleph/shared'
+import { invoke } from './ipc.js'
+
+/** What builds the text of the rows a tag tags: the text you type, or its formula. */
+export async function getTagTextBy(tagId: string): Promise<TagTextBy> {
+  return invoke<TagTextBy>('get_tag_text_by', { tagId })
+}
+
+/** Set a tag's Text; Formula returns the `=THIS` row it wrote under a tag with none, else null. */
+export async function setTagTextBy(tagId: string, by: TagTextBy): Promise<BlockWithPlacement | null> {
+  return invoke<BlockWithPlacement | null>('set_tag_text_by', { tagId, by })
+}

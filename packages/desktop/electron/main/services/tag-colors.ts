@@ -19,7 +19,7 @@ import { AppError, type Ctx } from './context.js'
  * trashed one keeps its row for undo and counts for nothing meanwhile.
  */
 const LIVE_TAGS_SQL =
-  'SELECT b.id AS id, b.content AS name, c.color AS color FROM placements p ' +
+  'SELECT b.id AS id, b.content AS name, c.color AS color, EXISTS (SELECT 1 FROM tag_text_formulas WHERE tag_id = b.id) AS text_formula FROM placements p ' +
   'JOIN blocks b ON b.id = p.block_id ' +
   'LEFT JOIN tag_colors c ON c.tag_id = b.id ' +
   "WHERE p.parent_id = ? AND b.content != '' " +
@@ -29,12 +29,13 @@ interface LiveTag {
   id: string
   name: string
   color: TagColorValue | null
+  textFormula: boolean
 }
 
 function liveTags(db: Database): LiveTag[] {
   return (
-    db.prepare(LIVE_TAGS_SQL).all(TAGS_BLOCK_ID) as Array<{ id: string; name: string; color: string | null }>
-  ).map(r => ({ id: r.id, name: r.name, color: isTagColorValue(r.color) ? r.color : null }))
+    db.prepare(LIVE_TAGS_SQL).all(TAGS_BLOCK_ID) as Array<{ id: string; name: string; color: string | null; text_formula: number }>
+  ).map(r => ({ id: r.id, name: r.name, color: isTagColorValue(r.color) ? r.color : null, textFormula: r.text_formula === 1 }))
 }
 
 /**
@@ -91,11 +92,11 @@ export function ensureTagColors(db: Database): number {
   return assigned
 }
 
-/** Every live tag's colour, by name and id, in placement order. A pure read. */
+/** Every live tag's colour, by name and id, in placement order, and whether a formula builds its rows' text. A pure read. */
 export function listTagColors(ctx: Ctx): TagColor[] {
   const out: TagColor[] = []
   for (const t of liveTags(ctx.db)) {
-    if (t.color !== null) out.push({ tagId: t.id, tag: t.name, color: t.color })
+    if (t.color !== null) out.push({ tagId: t.id, tag: t.name, color: t.color, ...(t.textFormula ? { textFormula: true as const } : {}) })
   }
   return out
 }

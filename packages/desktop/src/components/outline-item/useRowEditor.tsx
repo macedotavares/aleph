@@ -27,6 +27,7 @@ import { useTagBlocks } from '../../hooks/useTagBlocks.js'
 import { useMentionTagPopups } from '../../hooks/useMentionTagPopups.js'
 import { useOutlinerContext } from '../../contexts/OutlinerContext.js'
 import { usePropertyDefinitionMode } from '../../contexts/PropertyDefinitionsContext.js'
+import { useBuildsText } from '../../contexts/TagColorsContext.js'
 import type { OutlineItemProps } from './row-shared'
 import type { useRowShape } from './useRowShape'
 import type { useRowStructure } from './useRowStructure'
@@ -296,7 +297,9 @@ export function useRowEditor(
     editable: decoration.editors && !ctx.readOnly,
   })
   // The formula picker and the signature (FX3): a store per formula editor, its keys asked first.
-  const { formulaAssist: rowAssist, onFormulaKeyDown } = useFormulaAssist(divRef, item.block.id, isFormula && decoration.editors && !ctx.readOnly)
+  // Under a tag whose formula builds its rows' text, the first formula row is that formula; the picker's words then leave out what it refuses (backlog #31, D2).
+  const titleFormula = useBuildsText(isFormula ? parentBlockId : null)
+  const { formulaAssist: rowAssist, onFormulaKeyDown } = useFormulaAssist(divRef, item.block.id, isFormula && decoration.editors && !ctx.readOnly, titleFormula)
   // A reference's chip opens in place on a double press (backlog #1640).
   useFieldChipOpening(divRef, decoration.editors && !ctx.readOnly)
   // A sentence's open formula has the popups a formula row has: one row holds one or the other.

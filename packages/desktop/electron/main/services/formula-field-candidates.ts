@@ -6,6 +6,8 @@
 //   them, the value's own property left out;
 // - THIS in a property's own formula: the properties of the tags binding the
 //   definition, in binding order, the definition left out;
+// - THIS in a tag's text formula (backlog #31, D1): the tag's fields you fill
+//   in, the inherited ones first; no other node's, since it reads none;
 // - THIS in a formula row, and a link to a single node: its own properties;
 // - a link to a tag: the tag's, in binding order;
 // - a link to a search node or a node with rows, and CHILDREN and ABOVE:
@@ -36,11 +38,11 @@ import {
   type PrimitiveType,
 } from '@aleph/shared'
 import { statement } from '../db/statements.js'
-import { BINDING_TAGS } from './formula-fields.js'
 import { listKindOf } from './formula-tag-lists.js'
 import { firstPlace, readAncestor } from './formula-world.js'
 import { searchResultIds } from './search.js'
 import { effectiveFieldIds } from './tag-lineage.js'
+import { tagsBinding, titleFields } from './formula-own-fields.js'
 import type { Ctx } from './context.js'
 
 /** Whose properties a field's brackets read: THIS, a link's node, its rows, or the rows above. */
@@ -68,11 +70,13 @@ const LIVE = 'NOT IN (SELECT block_id FROM trash)'
 
 /**
  * What the formula `@self` is, in one statement: the definition it sits
- * under, when it is a property's own formula; a formula value's first live
- * holder and the property holding it.
+ * under, when it is a property's own formula; the tag it sits under, when it
+ * is that tag's text formula; a formula value's first live holder and the
+ * property holding it.
  */
 const SOURCE =
   `SELECT (SELECT p.parent_id FROM placements p JOIN property_definitions pd ON pd.id = p.parent_id WHERE p.block_id = @self AND p.parent_id ${LIVE} LIMIT 1), ` +
+  `(SELECT p.parent_id FROM placements p JOIN tag_text_formulas f ON f.tag_id = p.parent_id WHERE p.block_id = @self AND p.parent_id ${LIVE} LIMIT 1), ` +
   'h.block_id, h.property_id FROM (SELECT 1) LEFT JOIN (' +
   'SELECT bp.block_id, bp.property_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id ' +
   `WHERE v.ref_block_id = @self AND bp.block_id ${LIVE} ORDER BY bp.created_at, bp.rowid LIMIT 1) h ON 1`
@@ -177,8 +181,10 @@ export async function formulaFieldAnswer(
 
 /** Whose properties the brackets read, in order; null where no node's are known, so every property is offered. */
 async function sourceOf(ctx: Ctx, self: string, of: Exclude<FormulaFieldOf, 'all'>, own: boolean): Promise<Source | { missing: string } | null> {
-  const [column, holder, held] = statement(ctx.db, SOURCE, { raw: true }).get({ self }) as [string | null, string | null, string | null]
+  const [column, title, holder, held] = statement(ctx.db, SOURCE, { raw: true }).get({ self }) as [string | null, string | null, string | null, string | null]
   const named = (defs: readonly string[]): Source => ({ defs: namedDefs(ctx, defs), holder: null })
+  // A tag's text formula reads the row it builds alone (backlog #31, D2): THIS's are the tag's fields you fill in, and no other node's are read.
+  if (title !== null) return { defs: of === 'this' ? titleFields(ctx, title).map(({ id, name, type }) => ({ id, name, type })) : [], holder: null }
   if (column !== null) {
     // A property's own formula reads each node that has the property: THIS
     // is any of them, CHILDREN and ABOVE any node's rows (taken default).
@@ -228,12 +234,6 @@ async function linked(ctx: Ctx, id: string): Promise<Source> {
 /** A node's properties with a live definition, in the order its Properties list them, those it hides left out. */
 function ownDefs(ctx: Ctx, node: string): Def[] {
   return (statement(ctx.db, OWN_DEFS, { raw: true }).all({ node }) as Array<[string, string, PrimitiveType]>).map(([id, name, type]) => ({ id, name, type }))
-}
-
-/** The properties of the tags binding `def`, each tag's in binding order. */
-export function tagsBinding(ctx: Ctx, def: string): string[] {
-  const tags = statement(ctx.db, `SELECT tag FROM (${BINDING_TAGS}) ORDER BY tag`, { pluck: true }).all({ def }) as string[]
-  return [...new Set(tags.flatMap((tag) => effectiveFieldIds(ctx.db, tag)))]
 }
 
 function rowIds(ctx: Ctx, parent: string): string[] {

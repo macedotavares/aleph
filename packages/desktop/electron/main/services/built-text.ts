@@ -22,10 +22,9 @@ import {
   oneValue,
   parseFormula,
   rowValue,
-  systemVariable,
   titleReadProblem,
+  titleSetByRead,
   writeInline,
-  type FieldSetBy,
   type FormulaAncestor,
   type FormulaColumn,
   type FormulaErrorCode,
@@ -193,12 +192,6 @@ export class TextBuilds {
   }
 }
 
-/** A property set by something, as the words name it (`formulaErrorWords`, reason `title`). */
-function setByName(by: FieldSetBy): string {
-  if (by === 'formula') return 'a formula'
-  return `“${systemVariable(by)?.label ?? by}”`
-}
-
 /**
  * The world a row's build reads (D2): THIS's typed text, the row's own
  * properties, and the nodes those name, each by its text, or by its build
@@ -249,7 +242,7 @@ class BuildWorld implements FormulaWorld, FieldWorld {
       case CELL_EMPTY:
         return { kind: 'empty' }
       case CELL_FORMULA:
-        return this.refuse({ kind: 'set-by', by: setByName('formula') })
+        return this.refuse(titleSetByRead('formula'))
       case CELL_LINK: {
         // A row that is one link reads as its target; a ring of such rows is a cycle.
         if (through.has(cell.target)) return FORMULA_ERRORS.cycle
@@ -262,7 +255,7 @@ class BuildWorld implements FormulaWorld, FieldWorld {
   }
 
   cellValue(): FormulaValue {
-    return this.refuse({ kind: 'set-by', by: setByName('formula') })
+    return this.refuse(titleSetByRead('formula'))
   }
 
   field(node: FormulaRow, def: string): FormulaValue {
@@ -270,7 +263,7 @@ class BuildWorld implements FormulaWorld, FieldWorld {
     if (isFormulaBuiltInField(def)) return this.refuse({ kind: 'function', name: 'DAYOF' })
     const { db, options, fields } = this.builds
     const setBy = fields.def(db, def).setBy
-    if (setBy !== null) return this.refuse({ kind: 'set-by', by: setByName(setBy) })
+    if (setBy !== null) return this.refuse(titleSetByRead(setBy))
     return fields.read(db, node, def, this, { mark: options.decimalMark, zone: null })
   }
 

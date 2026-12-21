@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
-import type { TagColorValue } from '@aleph/shared'
+import type { TagColor, TagColorValue } from '@aleph/shared'
 import { useTopicVersion } from './DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
 import { TAG_SETTINGS_TOPIC } from '../services/data-version-bridge.js'
@@ -24,14 +24,28 @@ export interface TagColors {
   byName: ReadonlyMap<string, TagColorValue>
   /** Tag block id -> tag name, which is also the set of tag blocks. */
   byId: ReadonlyMap<string, string>
+  /** The tag blocks whose formula builds their rows' text (backlog #31, D1): their Text row reads Formula, and their formula row sits under it. */
+  textFormulas: ReadonlySet<string>
 }
 
-const EMPTY_TAG_COLORS: TagColors = { byName: new Map(), byId: new Map() }
+const EMPTY_TAG_COLORS: TagColors = { byName: new Map(), byId: new Map(), textFormulas: new Set() }
 
 const TagColorsContext = createContext<TagColors>(EMPTY_TAG_COLORS)
 
 function sameEntries(a: ReadonlyMap<string, string>, b: ReadonlyMap<string, string>): boolean {
   return a.size === b.size && [...b].every(([k, v]) => a.get(k) === v)
+}
+
+function sameColors(a: TagColors, b: TagColors): boolean {
+  return sameEntries(a.byName, b.byName) && sameEntries(a.byId, b.byId) && a.textFormulas.size === b.textFormulas.size && [...b.textFormulas].every(id => a.textFormulas.has(id))
+}
+
+function colorsOf(list: readonly TagColor[]): TagColors {
+  return {
+    byName: new Map(list.map(c => [c.tag, c.color])),
+    byId: new Map(list.map(c => [c.tagId, c.tag])),
+    textFormulas: new Set(list.flatMap(c => (c.textFormula === true ? [c.tagId] : []))),
+  }
 }
 
 export function TagColorsProvider({ children }: { children: ReactNode }) {
@@ -44,16 +58,11 @@ export function TagColorsProvider({ children }: { children: ReactNode }) {
       .listTagColors()
       .then((list) => {
         if (cancelled) return
-        const next: TagColors = {
-          byName: new Map(list.map(c => [c.tag, c.color])),
-          byId: new Map(list.map(c => [c.tagId, c.tag])),
-        }
+        const next = colorsOf(list)
         // Every tagged row reads this context, so a new object with the same
         // entries would re-render the whole outline for nothing, and most
         // bumps (a move, an edit) change no colour at all.
-        setColors(prev =>
-          prev !== null && sameEntries(prev.byName, next.byName) && sameEntries(prev.byId, next.byId) ? prev : next,
-        )
+        setColors(prev => (prev !== null && sameColors(prev, next) ? prev : next))
       })
       .catch(() => {
         if (cancelled) return
@@ -67,7 +76,7 @@ export function TagColorsProvider({ children }: { children: ReactNode }) {
 
   useShownCheck(
     colors === null ? null : "the tags' colours",
-    () => localDataService.listTagColors().then((list) => ({ byName: new Map(list.map(c => [c.tag, c.color])), byId: new Map(list.map(c => [c.tagId, c.tag])) })),
+    () => localDataService.listTagColors().then(colorsOf),
     colors,
   )
 
@@ -82,4 +91,10 @@ export function TagColorsProvider({ children }: { children: ReactNode }) {
 /** The colour map. Outside the provider it is empty, and every tag reads as untinted. */
 export function useTagColorsContext(): TagColors {
   return useContext(TagColorsContext)
+}
+
+/** Whether the tag `tagId`'s formula builds its rows' text (backlog #31, D1); false for any other block. */
+export function useBuildsText(tagId: string | null | undefined): boolean {
+  const { textFormulas } = useContext(TagColorsContext)
+  return tagId !== null && tagId !== undefined && textFormulas.has(tagId)
 }

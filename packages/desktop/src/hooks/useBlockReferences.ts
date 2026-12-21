@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ENTRIES_PAGE, type BlockReferences, type BlockWithPlacement, type ReferenceEntry, type UnlinkedMentions, present } from '@aleph/shared'
-import { localDataService, trackNamed } from '../services/local-data-service.js'
+import { localDataService } from '../services/local-data-service.js'
+import { trackNamed } from '../services/graph-changes.js'
 import { linkTargetsOf, useShowBlocks, useTopicVersion, useTopicVersions, useTravelLanding } from '../contexts/DataVersion.js'
 import { FILE_LINKS_TOPIC, GRAPH_SETTLED_TOPIC } from '../services/data-version-bridge.js'
 import { CLIPPINGS_TOPIC } from '../lib/land-changes.js'

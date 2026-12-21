@@ -128,15 +128,16 @@ export function pickerKeyDown(handle: FormulaAssistHandle, e: KeyboardEvent): bo
 /**
  * The store for the formula editor in `divRef`, while `on`. Returns the
  * handle the popups read, null while off, and the keys the picker takes:
- * true when it took one, its default prevented.
+ * true when it took one, its default prevented. `title`: the formula is a
+ * tag's text formula (backlog #31, D2).
  */
-export function useFormulaAssist(divRef: RefObject<HTMLDivElement | null>, self: string, on: boolean) {
+export function useFormulaAssist(divRef: RefObject<HTMLDivElement | null>, self: string, on: boolean, title = false) {
   const handle = useAssistHandle()
 
   useEffect(() => {
     const el = divRef.current
     if (!on || el === null) return
-    const store = new FormulaAssist(el, self)
+    const store = new FormulaAssist(el, self, undefined, undefined, { title })
     const pointing = new FormulaPointing(el, self, store)
     handle.attach(store, el)
     // Read after the editor's own input handler (React's, at the root), so
@@ -180,7 +181,7 @@ export function useFormulaAssist(divRef: RefObject<HTMLDivElement | null>, self:
       store.dispose()
       handle.detach()
     }
-  }, [divRef, self, on, handle])
+  }, [divRef, self, on, title, handle])
 
   const onKeyDown = useCallback((e: KeyboardEvent<HTMLDivElement>): boolean => pickerKeyDown(handle, e), [handle])
 

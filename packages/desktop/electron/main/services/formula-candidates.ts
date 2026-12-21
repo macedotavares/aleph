@@ -54,7 +54,7 @@ import { blockLabel } from './code-blocks.js'
 import { cellKind } from './formula-cells.js'
 import { settleCounts } from './kept-counts.js'
 import { firstPlace, placesOf, readListNodes, type ListNode, type NodeRead } from './formula-world.js'
-import { ownFieldCandidates, standingFields, type OwnField } from './formula-own-fields.js'
+import { ownFieldCandidates, standingFields, titleFieldCandidates, titleFields, type OwnField } from './formula-own-fields.js'
 import { tagsOf } from './result-rows.js'
 import type { Ctx } from './context.js'
 
@@ -116,13 +116,36 @@ export function formulaCandidates(ctx: Ctx, self: string, query: string, slot: F
   if (keeper === undefined || slot.shape === 'field') return []
   // A `#` typed where a tag fits: the tags alone, every one with nothing typed (#1576).
   if (tagsAlone) return tagCandidates(ctx, query.trim(), slot, true)
-  const skip = new Set([self, ...keeper.dependentsOf(self)])
   const places = placesOf(ctx.db, self)
+  // A tag's text formula reads the row it builds alone (backlog #31, D2): no node or tag, its tag's fields you fill in.
+  if (places.title !== null) return titleFieldCandidates(ctx, places.title, query, slot)
+  const skip = new Set([self, ...keeper.dependentsOf(self)])
   const own = places.rows
   const at = home(ctx, places.first)
   const typed = query.trim()
   const read = typed === '' ? besideThenNamed(ctx, at, { slot, skip, own }) : byWords(ctx, typed, { slot, skip, own })
   const { found, fields } = fieldsAmong(ctx, places.column, read, { typed, slot })
+  const fitting = fittingOf(ctx, keeper, found, own, slot)
+  if (typed !== '') rank(fitting, typed, at === null ? null : [...at.path.map((e) => e.blockId), self])
+  // With nothing typed both parts hold their own bounds: up to 20 rows beside the formula, then up to 20 named formulas.
+  const listed = typed === '' ? fitting : fitting.slice(0, CANDIDATES)
+  return [
+    ...fields,
+    ...withTags(
+      listed.map((f) => f.candidate),
+      tagCandidates(ctx, typed, slot),
+    ),
+  ]
+}
+
+/** Of the nodes found, each that fits `slot` as the keeper reads it, the formula's own rows left out of its count, with its candidate. */
+function fittingOf(
+  ctx: Ctx,
+  keeper: NonNullable<Ctx['formulas']>,
+  found: readonly Found[],
+  own: ReadonlyMap<string, number>,
+  slot: FormulaSlotShape,
+): Array<{ found: Found; candidate: FormulaCandidate }> {
   const nodes = keeper.cellsOf(
     ctx,
     found.map((f) => f.id),
@@ -137,16 +160,7 @@ export function formulaCandidates(ctx: Ctx, self: string, query: string, slot: F
     if (node === null || as === null) continue
     fitting.push({ found: f, candidate: candidateOf(ctx, { ...f, tags: f.tags ?? tags.get(f.id) ?? [] }, node, as, slot) })
   }
-  if (typed !== '') rank(fitting, typed, at === null ? null : [...at.path.map((e) => e.blockId), self])
-  // With nothing typed both parts hold their own bounds: up to 20 rows beside the formula, then up to 20 named formulas.
-  const listed = typed === '' ? fitting : fitting.slice(0, CANDIDATES)
-  return [
-    ...fields,
-    ...withTags(
-      listed.map((f) => f.candidate),
-      tagCandidates(ctx, typed, slot),
-    ),
-  ]
+  return fitting
 }
 
 /**
@@ -380,8 +394,9 @@ function distanceOf(node: readonly string[], chain: readonly string[] | null): n
 export function formulaFits(ctx: Ctx, self: string, slot: FormulaSlotShape, ids: readonly string[]): Record<string, FormulaPointFit> {
   const keeper = ctx.formulas
   if (keeper === undefined || slot.shape === 'field') return {}
+  const { rows: own, column, title } = placesOf(ctx.db, self)
+  if (title !== null) return titleFits(ctx, title, slot, ids)
   const skip = new Set([self, ...keeper.dependentsOf(self)])
-  const { rows: own, column } = placesOf(ctx.db, self)
   const out: Record<string, FormulaPointFit> = {}
   const standing = column === null ? new Map<string, OwnField>() : standingFields(ctx, ids)
   for (const [id, field] of standing) {
@@ -395,6 +410,15 @@ export function formulaFits(ctx: Ctx, self: string, slot: FormulaSlotShape, ids:
     const as = node === null ? null : fitAs(lessSelf(id, node.fit, own), slot)
     if (as === 'link' || as === 'sum') out[id] = { as }
   }
+  return out
+}
+
+/** In a tag's text formula (backlog #31, D2), a node fits only as one of the tag's fields you fill in, which it stands for. */
+function titleFits(ctx: Ctx, tag: string, slot: FormulaSlotShape, ids: readonly string[]): Record<string, FormulaPointFit> {
+  const fields = new Set(titleFields(ctx, tag).map((f) => f.id))
+  const out: Record<string, FormulaPointFit> = {}
+  for (const [id, field] of standingFields(ctx, ids))
+    if (fields.has(field.id) && fitAs(field.fit, slot) !== null) out[id] = { as: 'field', id: field.id, name: field.name }
   return out
 }
 

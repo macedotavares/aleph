@@ -80,4 +80,11 @@ export interface TagColor {
   /** The tag's name in Org form, what a tagged row's chip is looked up by. */
   tag: string
   color: TagColorValue
+  /**
+   * A formula builds the text of the rows the tag tags (`:TEXT_BY: formula`,
+   * backlog #31, docs/plans/built-text.md D1). Present only then. Read with
+   * the colours, since the outline needs it at first paint: the tag's formula
+   * row is drawn under its Text setting, never among its rows.
+   */
+  textFormula?: true
 }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { MapPin } from '@aleph/shared'
-import { localDataService, onPinChanges } from '../services/local-data-service.js'
+import { localDataService } from '../services/local-data-service.js'
+import { onPinChanges } from '../services/graph-changes.js'
 
 /**
  * The Map's pins (docs/plans/map-section.md, part 2): every place, read once

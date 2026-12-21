@@ -11,7 +11,7 @@ import { applyStoredThemeEarly, followThemeAcrossWindows } from './hooks/useThem
 import { applyStoredAppearanceEarly, followAppearanceAcrossWindows } from './hooks/useAppearance.js'
 import { applyStoredTextSettingsEarly, followTextSettingsAcrossWindows } from './hooks/useTextSettings.js'
 import { followWorkspaceSettings, loadWorkspaceSettings } from './lib/workspace-settings.js'
-import { listenForGraphChanges } from './services/local-data-service.js'
+import { listenForGraphChanges } from './services/graph-changes.js'
 import { IN_CAPTURE_WINDOW, installCaptureDraft } from './services/capture-draft.js'
 import { installCssGlyphs } from './lib/css-glyphs.js'
 import { guardDrops } from './lib/drop-guard.js'

@@ -7,11 +7,16 @@
 // tags that have it, the property itself left out, and the property each
 // node found or pointed at stands for. A property's name as text is typed in
 // quotes. Anywhere else a property's row is a row like any other.
+//
+// A tag's text formula (backlog #31, D1) reads the row it builds alone: the
+// picker offers no node there, and its `[@…]` are the tag's fields you fill
+// in, the inherited ones first.
 
 import { fieldCellKind, fitAs, rankByWords, type FormulaCandidate, type FormulaFitNode, type FormulaSlotShape, type PrimitiveType } from '@aleph/shared'
 import { statement } from '../db/statements.js'
-import { tagsBinding } from './formula-field-candidates.js'
+import { BINDING_TAGS } from './formula-fields.js'
 import { fieldSetBy } from './property-definitions.js'
+import { effectiveFieldIds } from './tag-lineage.js'
 import type { Ctx } from './context.js'
 
 /** How many properties the list offers at most. */
@@ -23,6 +28,7 @@ const LIVE = 'NOT IN (SELECT block_id FROM trash)'
 export interface OwnField {
   readonly id: string
   readonly name: string
+  readonly type: PrimitiveType
   readonly fit: FormulaFitNode
 }
 
@@ -41,7 +47,7 @@ const STANDING =
   `JOIN blocks b ON b.id = pd.id WHERE pd.id ${LIVE}`
 
 function ownField([id, name, type, setBy]: DefRow): OwnField {
-  return { id, name, fit: { cell: fieldCellKind(type, fieldSetBy(setBy, type)), rows: 0, search: false, field: true } }
+  return { id, name, type, fit: { cell: fieldCellKind(type, fieldSetBy(setBy, type)), rows: 0, search: false, field: true } }
 }
 
 /** Of `ids`, each that stands for a property, with it, in one statement. */
@@ -64,8 +70,38 @@ export function ownFieldCandidates(ctx: Ctx, column: string, query: string, slot
   const byId = new Map(rows.map((row) => [row[0], ownField(row)]))
   for (const field of found.values()) if (field.id !== column && !byId.has(field.id)) byId.set(field.id, field)
   const ordered = [...bound.flatMap((d) => byId.get(d) ?? []), ...[...byId.values()].filter((f) => !bound.includes(f.id))]
+  return listed(ordered, query, slot)
+}
+
+/** The properties of the tags binding `def`, each tag's in binding order. */
+export function tagsBinding(ctx: Ctx, def: string): string[] {
+  const tags = statement(ctx.db, `SELECT tag FROM (${BINDING_TAGS}) ORDER BY tag`, { pluck: true }).all({ def }) as string[]
+  return [...new Set(tags.flatMap((tag) => effectiveFieldIds(ctx.db, tag)))]
+}
+
+/**
+ * The fields a tag's text formula reads (backlog #31, D1, D2): the tag's,
+ * the inherited ones first in T7's order, those you fill in alone, since one a
+ * formula or a variable sets is refused there. In one statement past the
+ * tag's lineage, which is cached.
+ */
+export function titleFields(ctx: Ctx, tag: string): OwnField[] {
+  const name = statement(ctx.db, 'SELECT content FROM blocks WHERE id = ?', { pluck: true }).get(tag) as string | undefined
+  const bound = name === undefined ? [] : effectiveFieldIds(ctx.db, name)
+  const rows = bound.length === 0 ? [] : (statement(ctx.db, DEFS, { raw: true }).all(JSON.stringify(bound)) as DefRow[])
+  const byId = new Map(rows.filter(([, , type, setBy]) => fieldSetBy(setBy, type) === null).map((row) => [row[0], ownField(row)]))
+  return bound.flatMap((d) => byId.get(d) ?? [])
+}
+
+/** What the picker offers as `[@…]` in the text formula of `tag`: its fields you fill in that fit `slot`, matched by name, up to 20. */
+export function titleFieldCandidates(ctx: Ctx, tag: string, query: string, slot: FormulaSlotShape): FormulaCandidate[] {
+  return listed(titleFields(ctx, tag), query, slot)
+}
+
+/** Of `fields`, those that fit `slot`, matched by name, up to 20, each as `[@…]` with no value, since the formula is every node's. */
+function listed(fields: readonly OwnField[], query: string, slot: FormulaSlotShape): FormulaCandidate[] {
   return rankByWords(
-    ordered.filter((f) => fitAs(f.fit, slot) !== null),
+    fields.filter((f) => fitAs(f.fit, slot) !== null),
     query.trim(),
     (f) => f.name,
     0,
