@@ -354,6 +354,7 @@ export interface SessionOpen {
   gestureAt: number
   buildLine: BuildLine
   armBuilds: (ms?: number) => void
+  buildsDue: () => boolean
   buildNow: (deadline: number) => boolean
   buildAll: () => Promise<void>
   // `./versions.ts`

@@ -673,8 +673,9 @@ export const BASE_SCENARIOS: ReadonlyArray<readonly [name: string, run: (ctx: Ct
       }
       const formula = (tag: string, on: boolean) =>
         ctx.db.prepare(on ? 'INSERT INTO tag_text_formulas (tag_id) VALUES (?)' : 'DELETE FROM tag_text_formulas WHERE tag_id = ?').run(tag)
-      addTag(ctx, PERSON, 'task')
+      // Note first: the Graph orders a row's tags by when each was added, which a load gives them alike (backlog #1741).
       addTag(ctx, PERSON, 'note')
+      addTag(ctx, PERSON, 'task')
       check('a row with two tags')
       formula(TASK, true)
       settle()

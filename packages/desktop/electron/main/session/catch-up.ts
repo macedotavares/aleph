@@ -48,6 +48,15 @@ export function installCatchUp(s: SessionOpen): void {
    * A write in between goes first, its save taking what they rendered too,
    * and the catch-up follows that save's landing.
    */
+  /**
+   * What a step waits for: a save to land, a read of changed files in the
+   * jobs process (EA15b part 4) or a reload in turns (part 4b), whose
+   * landing arms it (`afterReading`); and rows' text left to build
+   * (docs/plans/built-text.md, D9), so the save that writes a built holder's
+   * heading writes its label with it, whose end arms it (`./builds.ts`).
+   */
+  const waits = () => s.dirty || s.timer !== null || s.flight !== null || s.saveOwed || s.taking || s.writing || s.reloading() || s.buildsDue()
+
   s.armCatchUp = (ms = CATCH_UP_GAP_MS) => {
     if (s.catchTimer !== null || s.stopped || !s.db.open || !s.role.writing) return
     if (!s.writer.labelsDue() && !s.writer.ahead()) {
@@ -59,7 +68,7 @@ export function installCatchUp(s: SessionOpen): void {
         s.catchTimer = null
         if (s.stopped || !s.db.open || s.current?.ctx.db !== s.db || !s.role.writing) return
         // A read of changed files in the jobs process (EA15b part 4), or a reload in turns (part 4b): the next step follows its landing (`afterReading`).
-        if (s.dirty || s.timer !== null || s.flight !== null || s.saveOwed || s.taking || s.writing || s.reloading()) return
+        if (waits()) return
         try {
           const at = performance.now()
           // A save that waited for the folder goes before any more steps.

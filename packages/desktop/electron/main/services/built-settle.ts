@@ -17,7 +17,8 @@
 // reads what the writes changed, so the windows hear the new text in the
 // call's change set and one undo takes a gesture and its build together.
 // Past `DRAIN_BUILDS` rows the rest go to the steps (`s`), as a whole tag's
-// rows do (`t`): `stepBuilds` settles those once the writes pause.
+// rows do (`t`), and a renamed node's built holders (migration v61):
+// `stepBuilds` settles those once the writes pause.
 
 import type { Database } from 'better-sqlite3'
 import { statement } from '../db/statements.js'

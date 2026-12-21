@@ -8,6 +8,7 @@ import { headingHash } from '@aleph/org'
 import { withIndex } from '../../../test-support/with-index.js'
 import {
   ADA,
+  BEN,
   DAILY,
   dated,
   giveFormula,
@@ -258,6 +259,34 @@ describe('the steps (D9)', () => {
       const first = stepBuilds(ctx.db, 0)
       expect(first).toEqual({ settled: 1, more: true })
       expect(stepAll(ctx)).toBe(2)
+    })
+  })
+})
+
+describe('a renamed node’s built holders (D9, case 2)', () => {
+  it('leaves them to the steps: typing a name rewrites no heading at each key', () => {
+    withMeetings(MEETING_FORMULA, (ctx) => {
+      person(ctx, KICKOFF, ADA, 'Ada Brook')
+      settleBuilds(ctx.db)
+      expect(textOf(ctx, KICKOFF)).toBe('Kickoff — Ada Brook')
+      updateBlock(ctx, ADA, 'Ada Lane', null)
+      expect(logged(ctx)).toEqual([{ kind: 's', id: KICKOFF }])
+      expect(settleBuilds(ctx.db)).toBe(0)
+      expect(textOf(ctx, KICKOFF)).toBe('Kickoff — Ada Brook')
+      expect(stepBuilds(ctx.db, Infinity)).toEqual({ settled: 1, more: false })
+      expect(textOf(ctx, KICKOFF)).toBe('Kickoff — Ada Lane')
+      expect(buildsOwed(ctx.db)).toBe(false)
+    })
+  })
+
+  it('leaves no row whose building stopped, and no row the node isn’t a value of', () => {
+    withMeetings(MEETING_FORMULA, (ctx) => {
+      person(ctx, KICKOFF, ADA, 'Ada Brook')
+      person(ctx, OTHER, BEN, 'Ben Ortiz')
+      settleBuilds(ctx.db)
+      ctx.db.prepare('UPDATE built_rows SET stopped = 1 WHERE block_id = ?').run(KICKOFF)
+      updateBlock(ctx, ADA, 'Ada Lane', null)
+      expect(logged(ctx)).toEqual([])
     })
   })
 })

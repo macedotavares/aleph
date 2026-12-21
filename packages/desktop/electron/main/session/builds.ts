@@ -26,6 +26,9 @@ export function installBuilds(s: SessionOpen): void {
   s.gestureAt = -Infinity
   s.buildLine = new BuildLine(sendLongWrite, () => s.line.nextId())
 
+  /** Whether the steps have rows or tags to settle in the index open now. */
+  s.buildsDue = () => s.db.open && buildsToStep(s.db)
+
   /** A step's writes: the windows hear them, and the files take them in a save a second after the first one not taken. */
   const wrote = () => {
     s.markDirty()
@@ -33,9 +36,15 @@ export function installBuilds(s: SessionOpen): void {
     notifyGraphChanged()
   }
 
+  /** The steps' end with nothing to land: a rename's catch-up, which waited for them, goes on, or History takes its version. */
+  const caughtUp = () => {
+    if (s.writer.labelsDue()) s.armCatchUp()
+    else s.caughtUp(false)
+  }
+
   /** The steps, `ms` from now, unless they are armed or have nothing to build. */
   s.armBuilds = (ms = BUILD_GAP_MS) => {
-    if (s.buildTimer !== null || s.stopped || !s.db.open || !buildsToStep(s.db)) return
+    if (s.buildTimer !== null || s.stopped || !s.buildsDue()) return
     s.buildTimer = setTimeout(() => {
       auditScope('built-text-steps', () => {
         s.buildTimer = null
@@ -61,8 +70,8 @@ export function installBuilds(s: SessionOpen): void {
           }
           s.buildLine.counting(settled, 0)
           s.buildLine.end('done')
-          // History's version: with writes still to land, their save's landing gives it (`afterFlight`, `armCatchUp`); with none, now.
-          if (!s.dirty && s.timer === null && s.flight === null) s.caughtUp(false)
+          // With writes still to land, their save's landing gives History its version and the catch-up its next step (`afterFlight`, `armCatchUp`); with none, now.
+          if (!s.dirty && s.timer === null && s.flight === null) caughtUp()
         } catch (err) {
           // What is logged stays logged: the steps try again after a pause, and the next open if not.
           console.error('[built-text] a step of the builds failed:', err)
@@ -73,6 +82,11 @@ export function installBuilds(s: SessionOpen): void {
     }, ms)
   }
 
+  installBuildsNow(s)
+}
+
+/** The steps held in the process: at the quit, and as History opens. */
+function installBuildsNow(s: SessionOpen): void {
   /**
    * The steps now, holding the process, until `deadline` (one step when it
    * has passed) or the end: at the quit before its save, and as History

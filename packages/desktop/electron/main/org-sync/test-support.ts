@@ -22,6 +22,7 @@ import { renderWorkspace, serializeWorkspace, type RenderedFolder } from './sync
 import type { RenderedOrg } from './org-writer.js'
 import { unwrittenAfter } from '../workspace-trash.js'
 import { renderTrash } from './trash-render.js'
+import { settleBuilds, stepBuilds } from '../services/built-settle.js'
 
 export { withoutPropertyDrawers } from '../../../test-support/org-text.js'
 
@@ -99,6 +100,17 @@ export function calendarIds(db: Database): string[] {
   return readCalendarBlocks(db)
     .map(c => c.id)
     .sort()
+}
+
+/**
+ * `db` with the rows' text its load left to build built, as the session's
+ * steps build it after an open (docs/plans/built-text.md, D9): a load reads
+ * each row and builds nothing, and where a typed text stands is the build's.
+ */
+export function builtUp(db: Database): Database {
+  settleBuilds(db)
+  while (stepBuilds(db, Infinity).more);
+  return db
 }
 
 /**

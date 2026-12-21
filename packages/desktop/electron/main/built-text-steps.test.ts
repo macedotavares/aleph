@@ -18,10 +18,25 @@ import { firstFormulaChild } from './services/field-formula.js'
 import { updateBlock } from './services/block-edits.js'
 import { buildsOwed } from './services/built-settle.js'
 import type { Ctx } from './services/context.js'
-import { giveFormula, KICKOFF, MEETING, ORG, OTHER } from '../../test-support/built-text-workspace.js'
+import { ADA, giveFormula, KICKOFF, MEETING, MEETING_FORMULA, ORG, OTHER, person } from '../../test-support/built-text-workspace.js'
+import { holderLabels } from '../../test-support/org-text.js'
 import { GIT } from '../../test-support/session-waits.js'
 
-vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
+// One window, whose change sets a case reads: the blocks each names.
+const heard = vi.hoisted(() => ({ blocks: [] as string[] }))
+vi.mock('electron', () => ({
+  BrowserWindow: {
+    getAllWindows: () => [
+      {
+        webContents: {
+          send: (_channel: string, body: { blocks?: Array<string | { id: string }> }) => {
+            for (const block of body.blocks ?? []) heard.blocks.push(typeof block === 'string' ? block : block.id)
+          },
+        },
+      },
+    ],
+  },
+}))
 
 let root: string
 let session: WorkspaceSession | null = null
@@ -181,5 +196,37 @@ describe('a tag’s rows built by steps in a session (D9)', () => {
     expect(textOf(s, KICKOFF)).toBe('Call: Kickoff')
     expect(headingIn(versionText(present(commits()[0])), KICKOFF)).toBe('Call: Kickoff')
     expect(halfBuilt()).toEqual([])
+  })
+
+  // D9, case 2: a person a built row names is renamed. The row is built by
+  // the steps once the writes pause, and the save that writes its new
+  // heading writes the label of the person with it: no save writes the
+  // heading with the old name beside the new label, or the other way round.
+  it('builds a renamed person’s built holders once the writes pause, each save writing the heading and the label together', { timeout: 30_000 }, async () => {
+    const s = start()
+    await vi.advanceTimersByTimeAsync(5_000)
+    fromWindow(() => {
+      giveFormula(ctxOf(s), MEETING_FORMULA)
+      person(ctxOf(s), KICKOFF, ADA, 'Ada Brook')
+    })
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(headingIn(files(), KICKOFF)).toBe('Kickoff — Ada Brook')
+    expect(holderLabels(files(), 'people', ADA)).toEqual(['Ada Brook'])
+    heard.blocks = []
+    fromWindow(() => {
+      updateBlock(ctxOf(s), ADA, 'Ada Lane', null)
+    })
+    // The drain leaves the meeting row: typing a name rewrites no heading at each key.
+    expect(textOf(s, KICKOFF)).toBe('Kickoff — Ada Brook')
+    const seen = new Set<string>()
+    for (let t = 0; t < 4_000; t += 10) {
+      await vi.advanceTimersByTimeAsync(10)
+      const text = files()
+      seen.add(`${String(headingIn(text, KICKOFF))} | ${holderLabels(text, 'people', ADA).join(', ')}`)
+    }
+    expect([...seen]).toEqual(['Kickoff — Ada Brook | Ada Brook', 'Kickoff — Ada Lane | Ada Lane'])
+    expect(textOf(s, KICKOFF)).toBe('Kickoff — Ada Lane')
+    expect(heard.blocks).toContain(KICKOFF)
+    expect(buildsOwed(ctxOf(s).db)).toBe(false)
   })
 })
