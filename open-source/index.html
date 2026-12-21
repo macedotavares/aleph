@@ -11,7 +11,66 @@
 <p>I’m looking for testers, ideas and code, and all three are welcome.</p>
 <p><strong>Test it.</strong> Install Aleph from the <a href="/aleph/download">download page</a>, use it on real notes, and tell me what breaks or confuses you. <a href="https://github.com/macedotavares/aleph/issues" target="_blank" rel="noopener noreferrer">Open an issue</a> and say what you did, what you expected and what happened, with your system and Aleph’s version. <strong>Share an idea</strong> the same way.</p>
 <p><strong>Write code.</strong> Fork the <a href="https://github.com/macedotavares/aleph" target="_blank" rel="noopener noreferrer">repository</a>, make your change on a branch and open a pull request. For anything large, open an issue first, so you and I agree on its shape before you write it. The <a href="https://github.com/macedotavares/aleph/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer">contributing guide</a> covers building the app, running the tests and what a pull request should hold. Changes written with an AI assistant are welcome too.</p>
-<p>You can also write to me at <span class="mail" data-user="miguel" data-host="tavar.es">miguel at tavar dot es</span>.</p></main><footer><nav><a href="/aleph/faq">FAQ</a><a href="/aleph/changelog">Changelog</a></nav><p>© 2026 Miguel Tavares</p></footer><script>
+<p>You can also write to me at <span class="mail" data-user="miguel" data-host="tavar.es">miguel at tavar dot es</span>.</p>
+<h2 id="built-on-open-source">Built on open source</h2>
+<p>Aleph stands on a lot of free and open-source work, and I’m grateful to the people who made it. This is everything the app uses, with a link to each project.</p>
+<h3 id="foundations">Foundations</h3>
+<ul>
+<li><a href="https://github.com/electron/electron" target="_blank" rel="noopener noreferrer">Electron</a> is the shell the desktop app runs in.</li>
+<li><a href="https://github.com/facebook/react" target="_blank" rel="noopener noreferrer">React</a> draws the interface.</li>
+<li><a href="https://sqlite.org" target="_blank" rel="noopener noreferrer">SQLite</a>, through <a href="https://github.com/WiseLibs/better-sqlite3" target="_blank" rel="noopener noreferrer">better-sqlite3</a>, is the fast index behind search.</li>
+<li><a href="https://orgmode.org" target="_blank" rel="noopener noreferrer">Org mode</a> is the plain-text format every note is saved in. <a href="https://github.com/rasendubi/uniorg" target="_blank" rel="noopener noreferrer">uniorg</a> and <a href="https://github.com/unifiedjs/unified" target="_blank" rel="noopener noreferrer">unified</a> help me read Org files.</li>
+<li><a href="https://github.com/microsoft/TypeScript" target="_blank" rel="noopener noreferrer">TypeScript</a> is the language the app is written in.</li>
+</ul>
+<h3 id="sync-and-data">Sync and data</h3>
+<ul>
+<li><a href="https://github.com/loro-dev/loro" target="_blank" rel="noopener noreferrer">Loro</a> is the CRDT that merges edits made on different computers.</li>
+<li><a href="https://github.com/rocicorp/fractional-indexing" target="_blank" rel="noopener noreferrer">fractional-indexing</a> keeps rows in order.</li>
+<li><a href="https://github.com/trpc/trpc" target="_blank" rel="noopener noreferrer">tRPC</a> and <a href="https://github.com/expressjs/express" target="_blank" rel="noopener noreferrer">Express</a> run the server for the published graph.</li>
+<li><a href="https://github.com/electron-userland/electron-builder" target="_blank" rel="noopener noreferrer">electron-updater</a> delivers updates.</li>
+</ul>
+<h3 id="search-by-meaning">Search by meaning</h3>
+<ul>
+<li><a href="https://github.com/microsoft/onnxruntime" target="_blank" rel="noopener noreferrer">ONNX Runtime</a> runs the embedding models on your computer.</li>
+<li><a href="https://github.com/huggingface/tokenizers.js" target="_blank" rel="noopener noreferrer">tokenizers.js</a> by Hugging Face splits text for those models.</li>
+<li>The models themselves: <a href="https://huggingface.co/Xenova/multilingual-e5-small" target="_blank" rel="noopener noreferrer">multilingual-e5-small</a> by Microsoft (ONNX conversion by Xenova), <a href="https://huggingface.co/hotchpotch/bekko-embedding-v1-a8m" target="_blank" rel="noopener noreferrer">bekko-embedding</a> by hotchpotch, and IBM’s Granite embedding models (<a href="https://huggingface.co/onnx-community/granite-embedding-97m-multilingual-r2-ONNX" target="_blank" rel="noopener noreferrer">97m</a> and <a href="https://huggingface.co/onnx-community/granite-embedding-311m-multilingual-r2-ONNX" target="_blank" rel="noopener noreferrer">311m</a>).</li>
+</ul>
+<h3 id="the-graph-and-the-map">The graph and the map</h3>
+<ul>
+<li><a href="https://github.com/cosmosgl/graph" target="_blank" rel="noopener noreferrer">cosmos.gl</a> draws the graph on the GPU, with <a href="https://github.com/visgl/luma.gl" target="_blank" rel="noopener noreferrer">luma.gl</a> underneath.</li>
+<li>The <a href="https://d3js.org" target="_blank" rel="noopener noreferrer">d3</a> modules <a href="https://github.com/d3/d3-force" target="_blank" rel="noopener noreferrer">d3-force</a>, <a href="https://github.com/d3/d3-drag" target="_blank" rel="noopener noreferrer">d3-drag</a>, <a href="https://github.com/d3/d3-selection" target="_blank" rel="noopener noreferrer">d3-selection</a> and <a href="https://github.com/d3/d3-zoom" target="_blank" rel="noopener noreferrer">d3-zoom</a> move and zoom it.</li>
+<li><a href="https://github.com/maplibre/maplibre-gl-js" target="_blank" rel="noopener noreferrer">MapLibre GL JS</a> draws the map, helped by <a href="https://github.com/maplibre/geojson-vt" target="_blank" rel="noopener noreferrer">geojson-vt</a>, <a href="https://github.com/maplibre/vt-pbf" target="_blank" rel="noopener noreferrer">vt-pbf</a>, Mapbox’s <a href="https://github.com/mapbox/vector-tile-js" target="_blank" rel="noopener noreferrer">vector-tile</a> and <a href="https://github.com/mapbox/pbf" target="_blank" rel="noopener noreferrer">pbf</a>.</li>
+</ul>
+<h3 id="the-maps-data">The map’s data</h3>
+<p>Map data © <a href="https://www.openstreetmap.org" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors. I’m grateful to the volunteers who map the world.</p>
+<ul>
+<li><a href="https://openfreemap.org" target="_blank" rel="noopener noreferrer">OpenFreeMap</a> serves the map tiles and styles, free and with no key.</li>
+<li><a href="https://openmaptiles.org" target="_blank" rel="noopener noreferrer">OpenMapTiles</a> is the schema those tiles follow.</li>
+<li><a href="https://nominatim.org" target="_blank" rel="noopener noreferrer">Nominatim</a> names a place from its coordinates.</li>
+<li><a href="https://photon.komoot.io" target="_blank" rel="noopener noreferrer">Photon</a> by komoot searches the world’s places.</li>
+</ul>
+<h3 id="the-interface">The interface</h3>
+<ul>
+<li><a href="https://github.com/TanStack/virtual" target="_blank" rel="noopener noreferrer">TanStack Virtual</a> keeps very long outlines smooth.</li>
+<li><a href="https://github.com/floating-ui/floating-ui" target="_blank" rel="noopener noreferrer">Floating UI</a> places menus and popovers.</li>
+<li><a href="https://github.com/motiondivision/motion" target="_blank" rel="noopener noreferrer">Motion</a> animates.</li>
+<li><a href="https://github.com/liveblocks/frimousse" target="_blank" rel="noopener noreferrer">Frimousse</a> is the emoji picker, with data from <a href="https://github.com/milesj/emojibase" target="_blank" rel="noopener noreferrer">Emojibase</a>.</li>
+<li><a href="https://github.com/highlightjs/highlight.js" target="_blank" rel="noopener noreferrer">highlight.js</a> colours code blocks.</li>
+<li><a href="https://github.com/mozilla/readability" target="_blank" rel="noopener noreferrer">Mozilla Readability</a> cleans up the web pages you clip.</li>
+<li><a href="https://github.com/mozilla/pdf.js" target="_blank" rel="noopener noreferrer">PDF.js</a> shows PDFs.</li>
+<li><a href="https://github.com/wanasit/chrono" target="_blank" rel="noopener noreferrer">chrono</a> understands dates you type in plain words.</li>
+<li><a href="https://github.com/dolanmiu/docx" target="_blank" rel="noopener noreferrer">docx</a> writes the Word export.</li>
+<li><a href="https://github.com/microsoft/fluentui-system-icons" target="_blank" rel="noopener noreferrer">Fluent UI System Icons</a> by Microsoft are the icons.</li>
+<li><a href="https://github.com/vercel/geist-font" target="_blank" rel="noopener noreferrer">Geist and Geist Mono</a> by Vercel and <a href="https://github.com/adobe-fonts/source-serif" target="_blank" rel="noopener noreferrer">Source Serif</a> by Adobe are the typefaces, packaged by <a href="https://github.com/fontsource/font-files" target="_blank" rel="noopener noreferrer">Fontsource</a>.</li>
+</ul>
+<h3 id="building-and-testing">Building and testing</h3>
+<ul>
+<li><a href="https://github.com/vitejs/vite" target="_blank" rel="noopener noreferrer">Vite</a>, <a href="https://github.com/alex8088/electron-vite" target="_blank" rel="noopener noreferrer">electron-vite</a>, <a href="https://github.com/electron-userland/electron-builder" target="_blank" rel="noopener noreferrer">electron-builder</a>, <a href="https://github.com/electron/fuses" target="_blank" rel="noopener noreferrer">Electron Fuses</a> and <a href="https://github.com/vercel/turborepo" target="_blank" rel="noopener noreferrer">Turborepo</a> build and package the app.</li>
+<li><a href="https://github.com/vitest-dev/vitest" target="_blank" rel="noopener noreferrer">Vitest</a>, <a href="https://github.com/microsoft/playwright" target="_blank" rel="noopener noreferrer">Playwright</a>, <a href="https://github.com/testing-library/react-testing-library" target="_blank" rel="noopener noreferrer">Testing Library</a> and <a href="https://github.com/jsdom/jsdom" target="_blank" rel="noopener noreferrer">jsdom</a> test it. <a href="https://github.com/desktop/dugite" target="_blank" rel="noopener noreferrer">dugite</a>, <a href="https://github.com/Stuk/jszip" target="_blank" rel="noopener noreferrer">JSZip</a>, <a href="https://github.com/AssemblyScript/wabt.js" target="_blank" rel="noopener noreferrer">wabt.js</a> and <a href="https://github.com/automerge/automerge" target="_blank" rel="noopener noreferrer">Automerge</a> help with tests and measurements.</li>
+<li><a href="https://github.com/eslint/eslint" target="_blank" rel="noopener noreferrer">ESLint</a>, <a href="https://github.com/typescript-eslint/typescript-eslint" target="_blank" rel="noopener noreferrer">typescript-eslint</a> and <a href="https://github.com/prettier/prettier" target="_blank" rel="noopener noreferrer">Prettier</a> keep the code tidy. <a href="https://github.com/webpro-nl/knip" target="_blank" rel="noopener noreferrer">knip</a>, <a href="https://github.com/sverweij/dependency-cruiser" target="_blank" rel="noopener noreferrer">dependency-cruiser</a>, <a href="https://github.com/kucherenko/jscpd" target="_blank" rel="noopener noreferrer">jscpd</a> and <a href="https://github.com/evilmartians/lefthook" target="_blank" rel="noopener noreferrer">Lefthook</a> hold the code-health checks, and <a href="https://github.com/privatenumber/tsx" target="_blank" rel="noopener noreferrer">tsx</a> runs the scripts.</li>
+<li>This website is built with <a href="https://astro.build" target="_blank" rel="noopener noreferrer">Astro</a>.</li>
+</ul>
+<p>Thank you to every maintainer. Aleph wouldn’t exist without you.</p></main><footer><nav><a href="/aleph/faq">FAQ</a><a href="/aleph/changelog">Changelog</a></nav><p>© 2026 Miguel Tavares</p></footer><script>
       // Auto follows the screen; Light and Dark are remembered in this browser only (no cookie, nothing sent anywhere).
       const picker = document.querySelector('.theme')
       const saved = () => { try { return localStorage.getItem('theme') } catch { return null } }
