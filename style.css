@@ -53,7 +53,7 @@ h1, h2, h3 { font-family: var(--title); line-height: 1.25; margin: 2rem 0 0.75re
 h1 { font-size: 2rem; margin-top: 1rem; }
 img, video, iframe { max-width: 100%; height: auto; }
 /* A screenshot takes the width of the frame and sits on a soft shadow; its own corners are round. */
-main > p:has(> .shot) { max-width: 100%; margin: 1.5rem 0; }
+main > p:has(> .shot) { max-width: 100%; margin: 1rem 0 3.5rem; }
 .shot, .shot img { display: block; }
 .shot img { width: 100%; filter: drop-shadow(0 0.5rem 1.25rem rgb(0 0 0 / 0.18)); }
 /* Both pictures are in the page; the one for the other theme stays hidden, so the browser never loads it. */
@@ -100,6 +100,11 @@ html { scrollbar-gutter: stable; }
 .button.primary { background: var(--accent); color: var(--on-accent); }
 .button.secondary { background: transparent; color: var(--accent); }
 .button:hover { opacity: 0.85; }
+/* A button that downloads a file shows a download icon; one that leaves the site shows an external-link icon. Both take the text colour. */
+.button[href$='.dmg']::before, .button.secondary[href^='http']::after { content: ''; width: 1.125em; height: 1.125em; background: currentColor; -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; }
+.button[href$='.dmg']::before { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v12M7 10l5 5 5-5M4 20h16'/%3E%3C/svg%3E"); margin-right: 0.5rem; }
+.button.secondary[href^='http']::after { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5'/%3E%3C/svg%3E"); margin-left: 0.5rem; }
+
 .button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 p:has(> .button) { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 1.5rem 0; }
 
