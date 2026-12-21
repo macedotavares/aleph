@@ -226,3 +226,50 @@ With its body, written by hand.
 :CREATED: [2026-11-24 Tue 10:00]
 :KIND: formula
 :END:
+* Standup — 21 Oct  :standup:
+:PROPERTIES:
+:ID: 01a1f700-0000-7a00-a000-0000000000a2
+:CREATED: [2026-12-21 Mon 10:00]
+:TEXT: Standup
+:BUILT: 74b99139
+:END:
+* Daily sync  :standup:
+:PROPERTIES:
+:ID: 01a1f700-0000-7a00-a000-0000000000a3
+:CREATED: [2026-12-21 Mon 10:00]
+:END:
+* Ada Brook · 16 Oct  :standup:
+:PROPERTIES:
+:ID: 01a1f700-0000-7a00-a000-0000000000a4
+:CREATED: [2026-12-21 Mon 10:00]
+:TEXT:
+:BUILT: f14dfb42
+:END:
+* Standup, moved to Friday  :standup:
+:PROPERTIES:
+:ID: 01a1f700-0000-7a00-a000-0000000000a5
+:CREATED: [2026-12-21 Mon 10:00]
+:TEXT_BY: typed
+:TEXT: Standup
+:END:
+* Standup edited in Emacs  :standup:
+:PROPERTIES:
+:ID: 01a1f700-0000-7a00-a000-0000000000a6
+:CREATED: [2026-12-21 Mon 10:00]
+:TEXT: Standup
+:BUILT: 74b99139
+:END:
+* Retro — standup notes  :retro:standup:
+:PROPERTIES:
+:ID: 01a1f700-0000-7a00-a000-0000000000a7
+:CREATED: [2026-12-21 Mon 10:00]
+:TEXT_BY: #standup
+:TEXT: Retro
+:BUILT: 3413980b
+:END:
+* Typed once
+:PROPERTIES:
+:ID: 01a1f700-0000-7a00-a000-0000000000a8
+:CREATED: [2026-12-21 Mon 10:00]
+:TEXT: Typed again
+:END:

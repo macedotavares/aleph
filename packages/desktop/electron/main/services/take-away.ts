@@ -213,7 +213,7 @@ function ownedWhole(db: Database, root: string, ids: readonly string[], copies: 
   )
 }
 
-/** Whether anything holds the tag `root`, named `name`: a row, a trash entry, an extension, a field, a setting, a task, a clipping or a link. */
+/** Whether anything holds the tag `root`, named `name`: a row, a trash entry, an extension, a field, a setting, a task, a clipping, a text formula or a link. */
 function tagInUse(db: Database, any: (sql: string, ...args: unknown[]) => boolean, root: string, name: string): boolean {
   if (any('SELECT 1 FROM trash WHERE block_id = ?', root)) return true
   if (any('SELECT 1 FROM block_tags WHERE tag = ?', name)) return true
@@ -221,6 +221,7 @@ function tagInUse(db: Database, any: (sql: string, ...args: unknown[]) => boolea
   if (any('SELECT 1 FROM tag_properties WHERE tag = ?', name) || any('SELECT 1 FROM tag_field_settings WHERE tag = ?', name)) return true
   if (any('SELECT 1 FROM tag_children WHERE tag_id = ? OR child_id = ?', root, root)) return true
   if (any('SELECT 1 FROM tag_tasks WHERE tag_id = ?', root) || any('SELECT 1 FROM tag_clippings WHERE tag_id = ?', root)) return true
+  if (any('SELECT 1 FROM tag_text_formulas WHERE tag_id = ?', root)) return true
   if (inField(db, root)) return true
   return any("SELECT 1 FROM block_links WHERE target = ? AND NOT (source_kind = 'block' AND source_id = ?)", root, root)
 }

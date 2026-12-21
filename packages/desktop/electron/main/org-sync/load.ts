@@ -20,7 +20,6 @@ import {
   indexToKey,
   parse,
   parsePreamble,
-  parseOrgLink,
   parsePlacementLine,
   resolveDrawerKey,
   buildPropertySlugIndex,
@@ -58,10 +57,11 @@ import { namesColumn, normalizeNames } from '../services/names.js'
 import { ensureTagColors } from '../services/tag-colors.js'
 import { carriedTagsAndAncestors, loadTagExtends, restLineageTriggers, type PendingExtends } from '../services/tag-lineage.js'
 import { loadTagChildren, type PendingChildren } from '../services/tag-children.js'
-import { reconcileTaskFieldsAtLoad } from '../services/tag-tasks.js'
+import { reconcileTaskFieldsAtLoad, writeTagTasks } from '../services/tag-tasks.js'
 import { restFieldsOwedTriggers, settleStoredSources } from '../services/tag-fields.js'
 import { drawerFieldRow, fieldOfKey, groupDrawerValues, readFieldLookups, type FieldLookups } from '../services/drawer-fields.js'
 import { positionAfterLast } from '../services/positions.js'
+import { noteBuiltKeys, settleBuiltRows, type BuiltKeys } from '../services/built-rows.js'
 import { setTrailQuestionFromOrg } from '../services/trail-question.js'
 import { followBehind, seedBehind, type BehindEntry } from '../services/labels-behind.js'
 import { quoteIdent } from '../db/sql.js'
@@ -222,6 +222,7 @@ function loadIntoSqlite(db: Database, content: string, opts: LoadOptions = {}): 
       'tag_tasks',
       'tag_clippings',
       'tag_children',
+      'tag_text_formulas', 'built_rows', 'builds_owed',
       'placements',
       'blocks',
       'org_preamble',
@@ -275,11 +276,13 @@ function loadIntoSqlite(db: Database, content: string, opts: LoadOptions = {}): 
     const pendingExtends: PendingExtends[] = []
     const pendingTagTasks: TreeLookups['pendingTagTasks'] = []
     const pendingChildren: PendingChildren[] = []
+    const pendingBuilt: TreeLookups['pendingBuilt'] = new Map()
     writeTree(db, readTree(blocks, definitionIds(definitions), now, zone), now, {
       ...readFieldLookups(db),
       pendingExtends,
       pendingTagTasks,
       pendingChildren,
+      pendingBuilt,
     })
     writeTagFieldSettings(db, definitions)
     // A label a rename's catch-up left behind in a holder's file follows its
@@ -297,7 +300,7 @@ function loadIntoSqlite(db: Database, content: string, opts: LoadOptions = {}): 
     // read as a session does (EA4).
     settleTrashHeld(db)
     lineageBack()
-    runRepairPasses(db, now, { trashedSet, held }, opts, { pendingExtends, pendingTagTasks, pendingChildren })
+    runRepairPasses(db, now, { trashedSet, held }, opts, { pendingExtends, pendingTagTasks, pendingChildren, pendingBuilt })
     // The index knows which nodes' holders its files are behind on.
     if (opts.behind !== undefined) seedBehind(db, opts.behind, stale)
     // The Library's view is no file's (EA12c): a load gives it the default,
@@ -556,6 +559,8 @@ export interface TreeLookups extends FieldLookups {
   pendingTagTasks: Array<{ tagId: string; task: OrgTagTask }>
   /** Each tag block's `:CHILDREN:`, resolved once every tag is loaded. */
   pendingChildren: PendingChildren[]
+  /** Each other heading's built-text keys, as read (docs/plans/built-text.md, D5), settled once its tags are in (D6). */
+  pendingBuilt: Map<string, BuiltKeys>
 }
 
 /** A heading of the tree pass, as it will be written. */
@@ -858,6 +863,7 @@ export function* writeTreeSteps(
   )
   const insertTagColor = db.prepare('INSERT OR REPLACE INTO tag_colors (tag_id, color) VALUES (?, ?)')
   const insertTagClippings = db.prepare('INSERT OR IGNORE INTO tag_clippings (tag_id) VALUES (?)')
+  const insertTagTextFormula = db.prepare('INSERT OR IGNORE INTO tag_text_formulas (tag_id) VALUES (?)')
   const insertProp = db.prepare(
     'INSERT OR IGNORE INTO block_properties (id, block_id, key, value, source, property_id, created_at, updated_at) ' +
       'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
@@ -973,7 +979,8 @@ export function* writeTreeSteps(
       if (block.tagClippings) insertTagClippings.run(blockId)
       // The tag its blocks' new children take, by name, resolved after.
       if (block.tagChildren !== null) lookups.pendingChildren.push({ tagId: blockId, name: block.tagChildren })
-    }
+      if (block.textBy === 'formula') insertTagTextFormula.run(blockId) // Its rows' text built by a formula (docs/plans/built-text.md, D1).
+    } else noteBuiltKeys(lookups.pendingBuilt, blockId, block) // A row's built-text keys, settled once its tags are in (D6).
 
     for (const [key, parsedRaw] of groupDrawerValues(block.properties)) {
       // Each value the line lists, one listed twice twice: the file holds
@@ -1261,18 +1268,6 @@ const amongIds = (among: readonly string[] | undefined, column: string): string 
 const amongParam = (among: readonly string[] | undefined): { among?: string } =>
   among === undefined ? {} : { among: JSON.stringify(among) }
 
-/** Each tag's task setting, as the tree read it (pass 1b). */
-export function writeTagTasks(db: Database, pending: TreeLookups['pendingTagTasks']): void {
-  const insert = db.prepare(
-    'INSERT OR REPLACE INTO tag_tasks (tag_id, mode, field_id, done_id, todo_id) VALUES (?, ?, ?, ?, ?)',
-  )
-  const idOf = (raw: string | null) => (raw === null ? null : (parseOrgLink(raw.trim())?.uuid ?? null))
-  for (const { tagId, task } of pending) {
-    if (task.mode !== 'on' && task.mode !== 'off') continue
-    insert.run(tagId, task.mode, idOf(task.field), idOf(task.done), idOf(task.todo))
-  }
-}
-
 /** Pass 2: a template mark with no source is a leftover. */
 export function clearOrphanTemplateMarks(db: Database, among?: readonly string[]): void {
   db.prepare(
@@ -1310,10 +1305,10 @@ function runRepairPasses(
   now: number,
   sets: { trashedSet: Set<string>; held: ReadonlySet<string> },
   opts: LoadOptions,
-  pending: { pendingExtends: PendingExtends[]; pendingTagTasks: TreeLookups['pendingTagTasks']; pendingChildren: PendingChildren[] },
+  pending: Pick<TreeLookups, 'pendingExtends' | 'pendingTagTasks' | 'pendingChildren' | 'pendingBuilt'>,
 ): void {
   const { trashedSet, held } = sets
-  const { pendingExtends, pendingTagTasks, pendingChildren } = pending
+  const { pendingExtends, pendingTagTasks, pendingChildren, pendingBuilt } = pending
   // 1. The org file is the source of truth: a heading that came back overrides
   //    its trash record, e.g. the user re-added it by editing the file. The
   //    trash file's own blocks stay trashed (EA4); one the org file holds
@@ -1411,6 +1406,9 @@ function runRepairPasses(
   convertSoleLinkWrappers(db)
   // 13d. The tag each Calendar level gives its nodes, from the setting (../services/calendar-tags.ts): no file writes it.
   settleCalendarTags(db)
+  // 13e. The rows tags with text formulas build, from their files' keys (docs/plans/built-text.md, D6): after every
+  //      pass that gives, takes or renames a tag.
+  settleBuiltRows(db, pendingBuilt)
 
   // 14a. Date values (./date-stamps.ts): a stamp line takes its value string.
   settleDateValues(db)

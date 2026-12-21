@@ -16,7 +16,7 @@
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
 import { newBlockId, present } from '@aleph/shared'
-import { OPTIONS_KIND, TAGS_BLOCK_ID } from '@aleph/org'
+import { OPTIONS_KIND, TAGS_BLOCK_ID, parseOrgLink, type OrgTagTask } from '@aleph/org'
 import {
   ANCHOR_BLOCK_IDS,
   type PrimitiveType,
@@ -595,3 +595,15 @@ export function undoTagTaskSteps(ctx: Ctx, tagId: string | null, receipt: SetTag
 
 /** The rows one step of a large write takes where a row is a statement or two (EA15b part 3). */
 export const STEP_ROWS = 20
+
+/** Each tag's task setting, as the tree read it (pass 1b). */
+export function writeTagTasks(db: Database, pending: ReadonlyArray<{ tagId: string; task: OrgTagTask }>): void {
+  const insert = db.prepare(
+    'INSERT OR REPLACE INTO tag_tasks (tag_id, mode, field_id, done_id, todo_id) VALUES (?, ?, ?, ?, ?)',
+  )
+  const idOf = (raw: string | null) => (raw === null ? null : (parseOrgLink(raw.trim())?.uuid ?? null))
+  for (const { tagId, task } of pending) {
+    if (task.mode !== 'on' && task.mode !== 'off') continue
+    insert.run(tagId, task.mode, idOf(task.field), idOf(task.done), idOf(task.todo))
+  }
+}

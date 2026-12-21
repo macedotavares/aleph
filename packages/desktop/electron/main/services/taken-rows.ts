@@ -55,6 +55,7 @@ export const OWNED: ReadonlyArray<readonly [table: string, where: string]> = [
   ['block_views', BY_BLOCK],
   ['block_search_queries', BY_BLOCK],
   ['block_trails', BY_BLOCK],
+  ['built_rows', BY_BLOCK],
   ['asset_widths', BY_BLOCK],
   ['cover_positions', BY_BLOCK],
   ['graph_node_positions', `node_id ${IN_IDS}`],
@@ -82,6 +83,7 @@ function insertSql(table: string, columns: readonly string[]): string {
 export const KEPT_FROM = new Set([
   'block_links',
   'block_places',
+  'builds_owed',
   'count_changes',
   'tag_carriers',
   'tag_lineage',
@@ -123,6 +125,7 @@ export const ELSEWHERE = new Set([
   'tag_field_settings',
   'tag_properties',
   'tag_tasks',
+  'tag_text_formulas',
   'trash',
   'aleph_file_state',
   'index_zone',

@@ -244,6 +244,8 @@ const WATCHED: readonly Watch[] = [
   },
   { table: 'block_search_queries', names: r => [{ kind: 'query', id: `${r}.block_id` }] },
   { table: 'block_trails', names: r => [{ kind: 'query', id: `${r}.block_id` }] },
+  // A built row's typed text and its parts, which its facts carry (docs/plans/built-text.md, D11).
+  { table: 'built_rows', names: r => [{ kind: 'block', id: `${r}.block_id` }] },
   {
     table: 'block_links',
     names: r => [
@@ -274,6 +276,7 @@ const WATCHED: readonly Watch[] = [
   },
   { table: 'tag_extends', names: r => [{ kind: 'tagBlock', id: `${r}.tag_id` }, { kind: 'tagBlock', id: `${r}.parent_id` }] },
   { table: 'tag_tasks', names: r => [{ kind: 'tagBlock', id: `${r}.tag_id` }] },
+  { table: 'tag_text_formulas', names: r => [{ kind: 'tagBlock', id: `${r}.tag_id` }] },
   { table: 'tag_colors', names: () => [{ kind: 'global', id: "'tag-settings'" }] },
   { table: 'tag_clippings', names: () => [{ kind: 'global', id: "'tag-settings'" }] },
   { table: 'tag_children', names: () => [{ kind: 'global', id: "'tag-settings'" }] },

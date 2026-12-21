@@ -53,6 +53,8 @@ const OWN_TABLES: ReadonlyArray<[table: string, column: string]> = [
   ['tag_tasks', 'tag_id'],
   ['tag_clippings', 'tag_id'],
   ['tag_children', 'tag_id'],
+  ['tag_text_formulas', 'tag_id'],
+  ['built_rows', 'block_id'],
   ['property_definitions', 'id'],
 ]
 
@@ -621,7 +623,13 @@ export function* planReloadSteps(
       yield done()
     }
 
-    const lookups: TreeLookups = { ...fields, pendingExtends: [] as PendingExtends[], pendingTagTasks: [], pendingChildren: [] as PendingChildren[] }
+    const lookups: TreeLookups = {
+      ...fields,
+      pendingExtends: [] as PendingExtends[],
+      pendingTagTasks: [],
+      pendingChildren: [] as PendingChildren[],
+      pendingBuilt: new Map(),
+    }
     for (const step of writeTreeSteps(db, a.tree, now, lookups, scope)) {
       if (step.kind === 'block' && own.has(step.id)) unitsDone++
       yield done()

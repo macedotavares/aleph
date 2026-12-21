@@ -39,6 +39,7 @@
 
 import type { Database, Statement } from 'better-sqlite3'
 import { HOME_FILE, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, libraryFile, monthFile, yearFile } from '@aleph/org'
+import { yearsOf } from './year-files.js'
 import { readMonthHeading, readYearHeading, present } from '@aleph/shared'
 import { HeldFile, IndexFiles, noChanges, renderHeld, renderSteps, rendersByPages, type OrgText, type WalkChanges } from './file-scope.js'
 import { FilesCarry } from './files-carry.js'
@@ -88,6 +89,8 @@ const WATCHED: ReadonlyArray<readonly [table: string, ids: (row: 'new' | 'old') 
   ['block_hidden_fields', r => [[`${r}.block_id`, CHANGES]]],
   ['block_template_declines', r => [[`${r}.block_id`, CHANGES]]],
   ['block_views', r => [[`${r}.block_id`, CHANGES]]],
+  // A built row's keys (docs/plans/built-text.md, D5).
+  ['built_rows', r => [[`${r}.block_id`, CHANGES]]],
   [
     'block_property_values',
     r => [
@@ -103,6 +106,7 @@ const WATCHED: ReadonlyArray<readonly [table: string, ids: (row: 'new' | 'old') 
   ['tag_extends', r => [[`${r}.tag_id`, CHANGES], [`${r}.parent_id`, CHANGES]]],
   ['tag_tasks', r => [[`${r}.tag_id`, CHANGES]]],
   ['tag_clippings', r => [[`${r}.tag_id`, CHANGES]]],
+  ['tag_text_formulas', r => [[`${r}.tag_id`, CHANGES]]],
   ['tag_children', r => [[`${r}.tag_id`, CHANGES], [`${r}.child_id`, CHANGES]]],
   // A field's heading and switch per tag, on the definition's drawer (docs/plans/inverse-by-tag.md).
   ['tag_field_settings', r => [[`${r}.property_id`, CHANGES]]],
@@ -112,7 +116,6 @@ const READ_WHOLE = ['tag_properties', 'org_preamble'] as const
 /** The files those are written in. */
 const WHOLE_FILES = [HOME_FILE, 'tags.org', 'properties.org']
 const EVENTS = ['insert', 'update', 'delete'] as const
-const MONTH_FILE = /^calendar\/(\d{4})-\d{2}\.org$/u
 
 /**
  * An update's condition: a column changed. One that writes what was there records nothing.
@@ -1153,20 +1156,6 @@ export class OrgWriter {
     for (const table of [CHANGES, PARENTS, GLOBALS, MOVED, TRASHED, LINKED, REDATED] as const) statement(db, `DELETE FROM ${table}`).run()
     return recorded
   }
-}
-
-/**
- * The year files a month's coming or going may take with it: of `files`, as
- * a save rendered them (a null for one the render writes nothing to), each
- * month's file that went or came, by `records`.
- */
-export function yearsOf(files: ReadonlyMap<string, unknown>, records: ReadonlyMap<string, unknown>): string[] {
-  const years = new Set<string>()
-  for (const [path, text] of files) {
-    const month = MONTH_FILE.exec(path)
-    if (month !== null && (text === null) === records.has(path)) years.add(yearFile(Number(month[1])))
-  }
-  return [...years]
 }
 
 /** Whether a render of `paths` passes what one save renders on the main process: more files, or several whose recorded sizes pass the bytes. */

@@ -204,6 +204,9 @@ export function graphOf(db: Database) {
     ...all<Record<string, unknown>>('SELECT * FROM tag_extends ORDER BY 1, 2'),
     ...all<Record<string, unknown>>('SELECT * FROM tag_tasks ORDER BY 1'),
     ...all<Record<string, unknown>>('SELECT * FROM tag_clippings ORDER BY 1'),
+    ...all<Record<string, unknown>>('SELECT * FROM tag_text_formulas ORDER BY 1'),
+    // A built row's line (docs/plans/built-text.md, D7).
+    ...all<Record<string, unknown>>('SELECT * FROM built_rows ORDER BY 1'),
     ...all<Record<string, unknown>>('SELECT * FROM tag_children ORDER BY 1'),
     ...all<Record<string, unknown>>(
       'SELECT id, type, multi, values_mode, suggest_saved FROM property_definitions ORDER BY 1',

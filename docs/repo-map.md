@@ -14,7 +14,7 @@ Showing 50 of 814, most imported first.
 - `present` (function) packages/shared/src/present.ts, 262 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 99 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 89 files
-- `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 83 files
+- `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 84 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 49 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 43 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 40 files
@@ -64,11 +64,11 @@ Showing 50 of 814, most imported first.
 
 ## packages/org
 
-Showing 40 of 111, most imported first.
+Showing 40 of 112, most imported first.
 
 - `flattenOrgLabel` (function) packages/org/src/links.ts, 19 files
+- `OrgBlock` (interface) packages/org/src/types.ts, 10 files
 - `namedByLayout` (function) packages/org/src/folder.ts, 10 files
-- `OrgBlock` (interface) packages/org/src/types.ts, 9 files
 - `indexToKey` (function) packages/org/src/position.ts, 9 files
 - `joinFolder` (function) packages/org/src/folder.ts, 9 files
 - `ANCHOR_IDS` (const) packages/org/src/types.ts, 8 files
@@ -78,6 +78,7 @@ Showing 40 of 111, most imported first.
 - `FragmentNode` (interface) packages/org/src/fragment.ts, 5 files
 - `LIBRARY_DIR` (const) packages/org/src/folder.ts, 5 files
 - `parseSolePlacementHeading` (function) packages/org/src/links.ts, 5 files
+- `yearFile` (function) packages/org/src/folder.ts, 5 files
 - `PartRead` (interface) packages/org/src/part.ts, 4 files
 - `SerializeData` (interface) packages/org/src/serialize-types.ts, 4 files
 - `buildPropertySlugIndex` (function) packages/org/src/slugify.ts, 4 files
@@ -85,7 +86,6 @@ Showing 40 of 111, most imported first.
 - `normalizeNote` (function) packages/org/src/note.ts, 4 files
 - `parseFragment` (function) packages/org/src/fragment.ts, 4 files
 - `plainOrgBlock` (function) packages/org/src/types.ts, 4 files
-- `yearFile` (function) packages/org/src/folder.ts, 4 files
 - `ANCHOR_FILE` (const) packages/org/src/folder.ts, 3 files
 - `CALENDAR_DIR` (const) packages/org/src/folder.ts, 3 files
 - `PROPERTIES_KIND` (const) packages/org/src/types.ts, 3 files
@@ -103,9 +103,9 @@ Showing 40 of 111, most imported first.
 - `scanSections` (function) packages/org/src/sections.ts, 3 files
 - `splitText` (function) packages/org/src/folder.ts, 3 files
 - `unescapeOrgLabel` (const) packages/org/src/links.ts, 3 files
+- `BuiltRowKeys` (interface) packages/org/src/serialize-types.ts, 2 files
+- `OrgTagTask` (interface) packages/org/src/types.ts, 2 files
 - `PropertyDef` (interface) packages/org/src/serialize-types.ts, 2 files
-- `PropertyValues` (interface) packages/org/src/serialize-types.ts, 2 files
-- `RESERVED_KEYS` (const) packages/org/src/types.ts, 2 files
 
 ## packages/api
 
@@ -133,10 +133,10 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1737, most imported first.
+Showing 60 of 1744, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 153 files
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 130 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 131 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 54 files
 - `nowMs` (function) packages/desktop/electron/main/services/context.ts, 41 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files

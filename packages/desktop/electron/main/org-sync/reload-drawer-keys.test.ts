@@ -42,6 +42,17 @@ const ANA = 'fd000000-0000-4000-a000-000000000004'
 const WRITE_THE_THING = 'fd000000-0000-4000-a000-000000000006'
 const SEARCH_NODE = '2a66179b-00ba-4e09-a7d8-a968ef418988'
 const TRAIL = 'd641b38f-5e2f-47dc-aafc-32c2c6a12c2f'
+// Built text (docs/plans/built-text.md, D6): two tags with formulas, and a row of each of the load's cases.
+const built = (n: string) => `01a1f700-0000-7a00-a000-0000000000${n}`
+const STANDUP = built('a0')
+const RETRO = built('a1')
+const BUILT_ROW = built('a2')
+const TYPED_ROW = built('a3')
+const EMPTY_TYPED = built('a4')
+const STOPPED_ROW = built('a5')
+const EDITED_ROW = built('a6')
+const TWO_TAGS = built('a7')
+const UNTAGGED = built('a8')
 
 /** The text with `key` of the heading holding `id` set to `value` (added when it has none), or taken out when `value` is null. */
 function withDrawerLine(text: string, id: string, key: string, value: string | null): string {
@@ -128,6 +139,13 @@ const CASES: ReadonlyArray<readonly [string, string, string, string | null]> = [
   ['a row’s other names', ANA, ':ALIASES', '"Ana L."'],
   ['the fields a row hides', WRITE_THE_THING, ':HIDDEN', 'status'],
   ['a trail’s start', TRAIL, ':FROM', '[[id:fd000000-0000-4000-a000-000000000004][Ana]]'],
+  ['a built row’s typed text (:TEXT:)', BUILT_ROW, ':TEXT', 'Standup, again'],
+  ['a built row’s heading hash (:BUILT:), as an edit outside Aleph leaves it', BUILT_ROW, ':BUILT', '00000000'],
+  ['a built row stopped (:TEXT_BY: typed)', TYPED_ROW, ':TEXT_BY', 'typed'],
+  ['the tag that builds a row with two (:TEXT_BY: #tag)', TWO_TAGS, ':TEXT_BY', '#retro'],
+  ['a tag’s text formula taken out', STANDUP, ':TEXT_BY', null],
+  ['a second tag’s text formula taken out', RETRO, ':TEXT_BY', null],
+  ['a tag’s text formula put on', TASK_TAG, ':TEXT_BY', 'formula'],
 ]
 
 describe('a drawer key changed outside Aleph, reloaded by heading, builds what a full load builds (W19)', () => {
@@ -138,6 +156,58 @@ describe('a drawer key changed outside Aleph, reloaded by heading, builds what a
       expect(changed, 'the edit changes what a load builds').not.toBe('')
     })
   }
+})
+
+describe('a built row read by D6’s rule (docs/plans/built-text.md)', () => {
+  it('reads each case of the rule into its line, and a save writes back what a load reads again', () => {
+    const root = mkdtempSync(join(tmpdir(), 'aleph-built-rows-'))
+    try {
+      const db = loaded(corpus, join(root, 'first'))
+      const lines = db.prepare('SELECT block_id, tag_id, typed, stopped FROM built_rows ORDER BY block_id').all()
+      const content = (id: string) => db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id)
+      expect(lines).toEqual([
+        { block_id: BUILT_ROW, tag_id: STANDUP, typed: 'Standup', stopped: 0 },
+        { block_id: TYPED_ROW, tag_id: STANDUP, typed: 'Daily sync', stopped: 0 },
+        { block_id: EMPTY_TYPED, tag_id: STANDUP, typed: '', stopped: 0 },
+        { block_id: STOPPED_ROW, tag_id: STANDUP, typed: 'Standup', stopped: 1 },
+        { block_id: EDITED_ROW, tag_id: STANDUP, typed: 'Standup', stopped: 1 },
+        { block_id: TWO_TAGS, tag_id: STANDUP, typed: 'Retro', stopped: 0 },
+      ])
+      // The headings stay the rows' text; a row no tag builds reads as its typed text.
+      expect(content(BUILT_ROW)).toBe('Standup — 21 Oct')
+      expect(content(EDITED_ROW)).toBe('Standup edited in Emacs')
+      expect(content(UNTAGGED)).toBe('Typed again')
+      expect(db.prepare('SELECT tag_id FROM tag_text_formulas ORDER BY 1').pluck().all()).toEqual([STANDUP, RETRO])
+      // From a save on (the corpus's first load trashes a template copy of its own), a load of a save is a load again.
+      const once = saved(db)
+      // A heading edited outside Aleph stops building at the save; a row no tag builds writes its typed text as its heading.
+      expect(once.text).toContain(
+        `* Standup edited in Emacs  :standup:\n:PROPERTIES:\n:ID: ${EDITED_ROW}\n:CREATED: [2026-12-21 Mon 10:00]\n:TEXT_BY: typed\n:TEXT: Standup\n:END:\n`,
+      )
+      expect(once.text).toContain(`* Typed again\n:PROPERTIES:\n:ID: ${UNTAGGED}\n:CREATED: [2026-12-21 Mon 10:00]\n:END:\n`)
+      const second = loaded(once, join(root, 'second'))
+      expect(saved(second)).toEqual(once)
+      const third = loaded(saved(second), join(root, 'third'))
+      expect(graphDiff(graphOf(third), graphOf(second))).toBe('')
+      third.close()
+      second.close()
+      db.close()
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  it('stops building a row whose heading was edited outside Aleph, as a load does', () => {
+    const { apart, changed } = reloadedAfter((text) => text.replace('* Standup — 21 Oct  :standup:', '* Standup — 22 Oct  :standup:'))
+    expect(apart).toBe('')
+    expect(changed, 'the edit changes what a load builds').not.toBe('')
+  })
+
+  it('reads a row tagged outside Aleph with a tag that builds as built from its heading', () => {
+    const { apart, changed } = reloadedAfter((text) => text.replace('* Typed again\n', '* Typed again  :standup:\n'))
+    expect(apart).toBe('')
+    expect(changed, 'the edit changes what a load builds').not.toBe('')
+  })
 })
 
 // A block that is one link and nothing else, typed under a plain row with a drawer of its own: the load turns it into a

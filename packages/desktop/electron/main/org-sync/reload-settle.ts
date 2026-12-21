@@ -14,8 +14,9 @@ import { loadTagChildren } from '../services/tag-children.js'
 import { ensureTagColors } from '../services/tag-colors.js'
 import { settleStoredSources } from '../services/tag-fields.js'
 import { blocksAtOrBelow, lineageOf, loadTagExtends } from '../services/tag-lineage.js'
-import { reconcileTaskFieldsAtLoad } from '../services/tag-tasks.js'
+import { reconcileTaskFieldsAtLoad, writeTagTasks } from '../services/tag-tasks.js'
 import { settleTrashHeld } from '../services/trash-held.js'
+import { settleBuiltRows } from '../services/built-rows.js'
 import { convertDayClonesToLinks, convertSoleLinkWrappers } from './clone-repairs.js'
 import { settleDateValues } from './date-stamps.js'
 import {
@@ -24,7 +25,6 @@ import {
   ensureTagContainers,
   makeStub,
   trashTemplateGhosts,
-  writeTagTasks,
   type LoadOptions,
   type TreeLookups,
 } from './load.js'
@@ -237,6 +237,15 @@ export function* settleSteps(db: Database, now: number, opts: Pick<LoadOptions, 
   // 13d: the tag each Calendar level gives, on the headings read anew (their tags were written again) and the nodes placed.
   if (touched.some((id) => isCalendarTag(db, id))) settleCalendarTags(db)
   else settleCalendarTagsOf(db, new Set([...touched, ...t.placed]))
+  // 13e: the rows tags with text formulas build (docs/plans/built-text.md,
+  // D6): the headings read anew or gone, and the rows a tag read anew builds
+  // or built, from the keys of the text read or, where the read left a
+  // row's file out, from its line, with the tags as the text before held
+  // them.
+  settleBuiltRows(db, t.lookups.pendingBuilt, [...t.own, ...t.went], (id) => {
+    const heading = b.byId.get(id)?.heading
+    return heading === undefined ? undefined : { name: heading.content, formula: heading.textBy === 'formula' }
+  })
 
   // 14a: date values.
   settleDateValues(db, [...t.own])

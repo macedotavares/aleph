@@ -60,7 +60,7 @@ export function joinTag(ctx: Ctx, now: number, kept: string, other: string, name
   // Its settings, where the kept tag has none of its own; the tags it
   // extends, unless that would close a loop; the tags that extend it, and
   // the tag it is a default of, now the kept one.
-  for (const table of ['tag_colors', 'tag_tasks', 'tag_clippings', 'tag_children'] as const) {
+  for (const table of ['tag_colors', 'tag_tasks', 'tag_clippings', 'tag_children', 'tag_text_formulas'] as const) {
     const columns = (statement(db, `SELECT name FROM pragma_table_info('${table}')`, { pluck: true }).all() as string[]).filter(c => c !== 'tag_id')
     const list = columns.map(quoteIdent).join(', ')
     statement(db, `INSERT OR IGNORE INTO ${table} (tag_id${columns.length > 0 ? `, ${list}` : ''}) SELECT ?${columns.length > 0 ? `, ${list}` : ''} FROM ${table} WHERE tag_id = ?`).run(kept, other)

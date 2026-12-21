@@ -359,6 +359,8 @@ export function holdsRows(db: Database): (id: string) => boolean {
         'OR EXISTS (SELECT 1 FROM tag_extends WHERE tag_id = @id OR parent_id = @id) ' +
         'OR EXISTS (SELECT 1 FROM tag_tasks WHERE tag_id = @id) ' +
         'OR EXISTS (SELECT 1 FROM tag_clippings WHERE tag_id = @id) ' +
+        'OR EXISTS (SELECT 1 FROM tag_text_formulas WHERE tag_id = @id) ' +
+        'OR EXISTS (SELECT 1 FROM built_rows WHERE block_id = @id) ' +
         'OR EXISTS (SELECT 1 FROM tag_children WHERE tag_id = @id OR child_id = @id)',
     )
     .pluck()

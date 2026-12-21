@@ -42,6 +42,8 @@ import { formatTrailEnd } from '../services/trail-question.js'
 import { deferredLabelsFrom } from '../services/labels.js'
 import { shownLabel } from '../services/value-labels.js'
 import { quoteIdent } from '../db/sql.js'
+import { bump, bumpPair } from './count-maps.js'
+import { readBuiltRowKeys } from '../services/built-rows.js'
 
 /** A web link in Org's form, `[[https://…]` or `[[http://…]`, which a value's label alone would lose. */
 const WEB_LINK_IN = /\[\[https?:\/\//
@@ -176,6 +178,7 @@ export interface Globals {
   tagTasks: SerializeData['tagTasks']
   tagClippings: Set<string>
   tagChildren: Map<string, string>
+  tagTextFormulas: Set<string> // The tags whose formula builds their rows' text (docs/plans/built-text.md, D1).
   preamble: string
   /** The zone the index read the files' times in, which they are written in (docs/plans/home-time-zone.md). */
   zone: string
@@ -216,26 +219,6 @@ export function definitionKeys(db: Database): Map<string, string> {
 // the connection and need no migration.
 const SCOPE = 'temp.org_scope'
 const SCOPE_PARENTS = 'temp.org_scope_parents'
-
-/** Add `delta` to a count, dropping it at zero. True when it crossed zero. */
-function bump(counts: Map<string, number>, key: string, delta: number): boolean {
-  const before = counts.get(key) ?? 0
-  const after = before + delta
-  if (after === 0) counts.delete(key)
-  else counts.set(key, after)
-  return (before === 0) !== (after === 0)
-}
-
-function bumpPair(pairs: Map<string, Map<string, number>>, key: string, member: string, delta: number): void {
-  let inner = pairs.get(key)
-  if (inner === undefined) {
-    if (delta < 0) return
-    inner = new Map()
-    pairs.set(key, inner)
-  }
-  bump(inner, member, delta)
-  if (inner.size === 0) pairs.delete(key)
-}
 
 /** A list's view as the index keeps it (V1). */
 interface ViewFact {
@@ -339,6 +322,7 @@ export class SerializeModel {
     for (const [id, color] of tags.tagColors) model.data.tagColors.set(id, color)
     for (const [id, task] of tags.tagTasks) model.data.tagTasks.set(id, task)
     for (const id of tags.tagClippings) model.data.tagClippings.add(id)
+    for (const id of tags.tagTextFormulas) model.data.tagTextFormulas.add(id)
     for (const [id, name] of tags.tagChildren) model.data.tagChildren.set(id, name)
     for (const def of readPropertyDefs(db, 'trashed in scope')) model.trashedDefinitions.set(def.id, def)
     // How many values name each node, from their kept count (`value_fields`,
@@ -552,6 +536,9 @@ export class SerializeModel {
     for (const r of statement(db, `SELECT block_id, from_id, from_label, to_id, to_label FROM block_trails WHERE 1${where('block_id')}`).all() as TrailRecordRow[]) {
       this.addTrail(r)
     }
+
+    // A built row's keys (docs/plans/built-text.md, D5).
+    for (const [id, keys] of readBuiltRowKeys(db, scoped)) this.data.builtRows.set(id, keys)
 
     // Tags, already ascending so the writer's suffix order is fixed.
     for (const r of statement(db, `SELECT block_id, tag FROM block_tags WHERE implied = 0${where('block_id')} ORDER BY block_id, tag ASC`).all() as Array<{ block_id: string; tag: string }>) {
@@ -963,6 +950,7 @@ export class SerializeModel {
     d.tagTasks = g.tagTasks
     d.tagClippings = g.tagClippings
     d.tagChildren = g.tagChildren
+    d.tagTextFormulas = g.tagTextFormulas
     d.preamble = g.preamble
     d.zone = g.zone
   }
@@ -987,8 +975,8 @@ export function globalsChanged(before: Globals, after: Globals): Set<string> {
   diff(before.tagExtends, after.tagExtends)
   diff(before.tagChildren, after.tagChildren)
   diff(before.tagTasks, after.tagTasks)
-  for (const id of new Set([...before.tagClippings, ...after.tagClippings])) {
-    if (before.tagClippings.has(id) !== after.tagClippings.has(id)) dirty.add(id)
+  for (const set of ['tagClippings', 'tagTextFormulas'] as const) {
+    for (const id of new Set([...before[set], ...after[set]])) if (before[set].has(id) !== after[set].has(id)) dirty.add(id)
   }
   return dirty
 }
@@ -1103,7 +1091,7 @@ function readPropertyDefRows(db: Database, which: Which): PropertyDef[] {
 function readTagSettings(
   db: Database,
   which: Which,
-): Pick<Globals, 'tagColors' | 'tagTasks' | 'tagClippings' | 'tagChildren'> {
+): Pick<Globals, 'tagColors' | 'tagTasks' | 'tagClippings' | 'tagChildren' | 'tagTextFormulas'> {
   // Tag colours (docs/plans/tag-colours.md): a trashed tag keeps its row,
   // which the org file leaves out and the trash file writes (EA4); a blank
   // row has no heading to carry one.
@@ -1169,7 +1157,11 @@ function readTagSettings(
     ).map((r) => [r.tagId, r.name] as const),
   )
 
-  return { tagColors, tagTasks, tagClippings, tagChildren }
+  // The tags whose formula builds their rows' text (docs/plans/built-text.md, D1).
+  const formulas = `SELECT t.tag_id FROM tag_text_formulas t JOIN placements p ON p.block_id = t.tag_id WHERE p.parent_id = ? AND ${among('t.tag_id', which)}`
+  const tagTextFormulas = new Set(statement(db, formulas, { pluck: true }).all(TAGS_BLOCK_ID) as string[])
+
+  return { tagColors, tagTasks, tagClippings, tagChildren, tagTextFormulas }
 }
 
 /** Definitions, tag bindings and settings, Required marks and the preamble. */
@@ -1232,7 +1224,7 @@ export function readGlobals(db: Database): Globals {
     else tagExtends.set(r.tag_id, [r.name])
   }
 
-  const { tagColors, tagTasks, tagClippings, tagChildren } = readTagSettings(db, 'live')
+  const { tagColors, tagTasks, tagClippings, tagChildren, tagTextFormulas } = readTagSettings(db, 'live')
 
   return {
     propDefs,
@@ -1246,6 +1238,7 @@ export function readGlobals(db: Database): Globals {
     tagTasks,
     tagClippings,
     tagChildren,
+    tagTextFormulas,
     preamble: (db.prepare('SELECT text FROM org_preamble WHERE id = 1').get() as { text: string } | undefined)?.text ?? '',
     zone: readIndexZone(db),
   }

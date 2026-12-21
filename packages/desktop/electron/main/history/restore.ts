@@ -83,8 +83,8 @@ export async function nodeVersions(ctx: Ctx, blockId: string): Promise<NodeVersi
 const ids = (list: Iterable<string>) => JSON.stringify([...list])
 const IN = 'IN (SELECT value FROM json_each(?))'
 
-/** The per-block tables, in the order they are written back. */
-const BLOCK_TABLES = ['block_tags', 'block_properties', 'block_search_queries', 'block_trails', 'block_hidden_fields', 'block_template_declines', 'block_views', 'trash'] as const
+/** The per-block tables, in the order they are written back: a built row's line too (docs/plans/built-text.md, D7). */
+const BLOCK_TABLES = ['block_tags', 'block_properties', 'block_search_queries', 'block_trails', 'block_hidden_fields', 'block_template_declines', 'block_views', 'built_rows', 'trash'] as const
 
 function snapshot(db: Database, blocks: Iterable<string>, parents: Iterable<string>): RowSnapshot {
   const b = ids(blocks)

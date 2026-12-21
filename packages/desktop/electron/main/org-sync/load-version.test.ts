@@ -152,7 +152,11 @@ import { listWholeFolder, readOrgTexts } from '../workspace-folder.js'
 // Version 43 reads a value's label as following its node when it is the node's name as a save writes it, flattened
 // (backlog #1654): a name holding Org's escape, markup typed as text, lost it in the file, and 42 read the label as one
 // of your own. The corpus's Budget holds such a row, its value in the page's deposit.
-const RECORDED = { version: 43, digest: '4b8335ce46478c8b' }
+// Version 44 reads a built row's `:TEXT:`, `:BUILT:` and `:TEXT_BY:`, and a tag's `:TEXT_BY: formula`
+// (docs/plans/built-text.md, D5 to D7, migration v59), which a load before it took for fields of the node's: each row a
+// tag with a formula builds gets its line, by D6's rule, and a row no tag builds reads as its `:TEXT:`. The corpus's
+// `standup` and `retro` and seven rows, one for each case of the rule.
+const RECORDED = { version: 44, digest: '5c07c0fffb8c026a' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 

@@ -59,6 +59,8 @@ export const GONE_KEYS = [
   'property_definitions.id',
   'tag_children.child_id', 'tag_children.tag_id',
   'tag_clippings.tag_id',
+  'tag_text_formulas.tag_id',
+  'built_rows.block_id', 'built_rows.tag_id',
   'tag_colors.tag_id',
   'tag_extends.parent_id', 'tag_extends.tag_id',
   'tag_field_settings.property_id',
@@ -79,6 +81,7 @@ export function needsRebuild(db: Database, ids: readonly string[]): boolean {
         'OR EXISTS (SELECT 1 FROM tag_extends WHERE tag_id = @id OR parent_id = @id) ' +
         'OR EXISTS (SELECT 1 FROM tag_tasks WHERE tag_id = @id OR field_id = @id OR done_id = @id OR todo_id = @id) ' +
         'OR EXISTS (SELECT 1 FROM tag_clippings WHERE tag_id = @id) ' +
+        'OR EXISTS (SELECT 1 FROM tag_text_formulas WHERE tag_id = @id) ' +
         'OR EXISTS (SELECT 1 FROM tag_children WHERE tag_id = @id OR child_id = @id) ' +
         'OR EXISTS (SELECT 1 FROM placements WHERE block_id = @id AND parent_id = @tags) ' +
         'OR EXISTS (SELECT 1 FROM blocks WHERE id = @id AND kind IN (@fields, @template, @options))',
@@ -163,6 +166,9 @@ export function compactUnwritten(db: Database, ids: readonly string[], now: numb
         `DELETE FROM tag_extends WHERE tag_id ${IN} OR parent_id ${IN}`,
         `DELETE FROM tag_tasks WHERE tag_id ${IN}`,
         `DELETE FROM tag_clippings WHERE tag_id ${IN}`,
+        `DELETE FROM tag_text_formulas WHERE tag_id ${IN}`,
+        `DELETE FROM built_rows WHERE block_id ${IN}`,
+        `UPDATE built_rows SET tag_id = NULL WHERE tag_id ${IN}`,
         `DELETE FROM tag_children WHERE tag_id ${IN} OR child_id ${IN}`,
         `DELETE FROM property_definitions WHERE id ${IN}`,
         `DELETE FROM blocks WHERE id ${IN}`,

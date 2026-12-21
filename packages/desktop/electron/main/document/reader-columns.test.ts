@@ -57,6 +57,7 @@ const READ_PER_BLOCK: Record<string, string> = {
 const DERIVED: Record<string, string> = {
   aleph_file_state: 'the writer: the files it last wrote, by hash',
   block_links: 'built from the text of the rows',
+  builds_owed: 'a queue of rows and tags whose text to build (docs/plans/built-text.md, D9)',
   count_changes: 'the kept counts: a queue the triggers fill',
   day_rows: 'the calendar days holding rows, derived from placements',
   day_rows_pending: 'a queue of days to recount',
@@ -96,6 +97,16 @@ const DERIVED: Record<string, string> = {
   value_fields: 'which fields name each node, derived from the values',
 }
 
+/**
+ * Tables the document will carry and doesn't yet, each with the work that brings it in. A table here is a gap in
+ * devices in step, written down: one taken from another computer leaves the index apart from a load until it goes.
+ */
+const NOT_YET: Record<string, string> = {
+  built_rows:
+    "a built row's typed text, recorded as the row's text beside its :TEXT_BY: (docs/plans/built-text.md, D10): stage 2, part d. No tag builds a row until a tag's Text row exists (stage 4)",
+  tag_text_formulas: "a tag's :TEXT_BY: formula, a settings row as tag_tasks is (D10): stage 2, part d",
+}
+
 const columnsOf = (db: Db, table: string): string[] => db.prepare(`SELECT name FROM pragma_table_info('${table}')`).pluck().all() as string[]
 
 /** What the index holds that no list names: a column of `blocks`, or a table. Empty while every one is held. */
@@ -105,7 +116,7 @@ function unaccounted(db: Db): string[] {
   for (const column of columnsOf(db, 'blocks')) {
     if (!own.has(column) && !(column in BLOCK_COLUMNS_OUTSIDE_OWN)) out.push(`blocks.${column}`)
   }
-  const named = new Set([...SETTINGS.map((t) => t.table), ...Object.keys(READ_PER_BLOCK), ...Object.keys(DERIVED)])
+  const named = new Set([...SETTINGS.map((t) => t.table), ...Object.keys(READ_PER_BLOCK), ...Object.keys(DERIVED), ...Object.keys(NOT_YET)])
   const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").pluck().all() as string[]
   for (const table of tables) if (!named.has(table)) out.push(table)
   return out.sort()
@@ -136,7 +147,7 @@ describe("the reader holds the index's columns and tables", () => {
   it('keeps the settings tables as listed here, each one in the index', () => {
     expect(SETTINGS.map((t) => t.table).sort()).toEqual(SETTINGS_TABLES)
     const tables = new Set(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").pluck().all() as string[])
-    const listed = [...SETTINGS_TABLES, ...Object.keys(READ_PER_BLOCK), ...Object.keys(DERIVED)]
+    const listed = [...SETTINGS_TABLES, ...Object.keys(READ_PER_BLOCK), ...Object.keys(DERIVED), ...Object.keys(NOT_YET)]
     expect(listed.filter((table) => !tables.has(table))).toEqual([])
   })
 

@@ -29,11 +29,13 @@ const TABLES: Record<string, readonly string[]> = {
   block_views: ['block_id'],
   block_search_queries: ['block_id'],
   block_trails: ['block_id'],
+  built_rows: ['block_id'],
   block_links: ['target', 'kind', 'source_kind', 'source_id'],
   property_definitions: ['id'],
   tag_properties: ['tag', 'property_id'],
   tag_extends: ['tag_id', 'parent_id'],
   tag_tasks: ['tag_id'],
+  tag_text_formulas: ['tag_id'],
   tag_colors: ['tag_id'],
   tag_clippings: ['tag_id'],
   tag_children: ['tag_id'],
@@ -93,6 +95,8 @@ function namesOf(table: string, r: Row): Array<[RawKind, string]> {
           ]
     case 'block_views':
       return [['list', str(r['block_id'])]]
+    case 'built_rows':
+      return [['block', str(r['block_id'])]]
     case 'block_search_queries':
     case 'block_trails':
       return [['query', str(r['block_id'])]]
@@ -117,6 +121,7 @@ function namesOf(table: string, r: Row): Array<[RawKind, string]> {
         ['tagBlock', str(r['parent_id'])],
       ]
     case 'tag_tasks':
+    case 'tag_text_formulas':
       return [['tagBlock', str(r['tag_id'])]]
     case 'tag_colors':
     case 'tag_clippings':

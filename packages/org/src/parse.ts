@@ -281,7 +281,10 @@ const DRAWER_READERS: Readonly<Record<string, (cur: OrgBlock, v: string, zone: s
   ':EXTENDS:': (cur, v) => { cur.extends = words(v) },
   // A built row's typed text (docs/plans/built-text.md, D5): a key with
   // nothing after it is an empty typed text, so `emptyToNull` can't read it.
-  ':TEXT:': (cur, v) => { cur.typedText = v.trim() },
+  // Only the space after the key goes. A line's end is trimmed before this,
+  // so spaces the typed text ends in are lost (docs/plans/built-text.md,
+  // stage 3, Open).
+  ':TEXT:': (cur, v) => { cur.typedText = v.startsWith(' ') ? v.slice(1) : v },
 }
 
 function taskOf(cur: OrgBlock): NonNullable<OrgBlock['tagTask']> {
