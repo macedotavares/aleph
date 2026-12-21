@@ -3,8 +3,11 @@
   --text: #1c1c1e;
   --muted: #6b6b70;
   --background: #ffffff;
-  --accent: #3b5bdb;
+  --accent: #5a63e0;
+  --accent-hover: #c2418c;
   --on-accent: #ffffff;
+  --accent-mid: #4a6fd0;
+  --gradient: linear-gradient(135deg, #2d7f98, #4a6fd0 50%, #6a5cdc);
   --width: 40rem;
   --font: 'Geist Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --title: 'Source Serif 4 Variable', ui-serif, Georgia, serif;
@@ -16,8 +19,11 @@
   --text: #ececee;
   --muted: #9a9aa2;
   --background: #161618;
-  --accent: #8ea2ff;
+  --accent: #9aa6ff;
+  --accent-hover: #ff8fb0;
   --on-accent: #161618;
+  --accent-mid: #8fb4ff;
+  --gradient: linear-gradient(135deg, #6fd0c4, #8fb4ff 50%, #a79bff);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
@@ -25,8 +31,11 @@
     --text: #ececee;
     --muted: #9a9aa2;
     --background: #161618;
-    --accent: #8ea2ff;
+    --accent: #9aa6ff;
+    --accent-hover: #ff8fb0;
     --on-accent: #161618;
+    --accent-mid: #8fb4ff;
+    --gradient: linear-gradient(135deg, #6fd0c4, #8fb4ff 50%, #a79bff);
   }
 }
 * { box-sizing: border-box; }
@@ -35,6 +44,7 @@ body {
   background: var(--background);
   color: var(--text);
   font: 1.0625rem/1.65 var(--font);
+  font-weight: 350;
 }
 /* Header, text and footer share one frame and one left edge; the text itself keeps a readable line length. */
 header, main, footer { max-width: 60rem; margin: 0 auto; padding: 1.25rem 1.5rem; }
@@ -49,8 +59,11 @@ nav { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; }
 nav a { color: var(--muted); text-decoration: none; white-space: nowrap; }
 nav a[aria-current='page'] { color: var(--text); }
 a { color: var(--accent); }
-h1, h2, h3 { font-family: var(--title); line-height: 1.25; margin: 2rem 0 0.75rem; }
-h1 { font-size: 2rem; margin-top: 1rem; }
+a:hover { color: var(--accent-hover); }
+::selection { background: color-mix(in srgb, var(--accent-hover) 28%, transparent); }
+h1, h2, h3 { font-family: var(--title); font-weight: 600; line-height: 1.25; letter-spacing: -0.01em; margin: 2rem 0 0.75rem; }
+h1 { font-size: 2.25rem; letter-spacing: -0.02em; margin-top: 1rem; }
+h2 { font-size: 1.625rem; margin-top: 3rem; }
 img, video, iframe { max-width: 100%; height: auto; }
 /* A screenshot takes the width of the frame and sits on a soft shadow; its own corners are round. */
 main > p:has(> .shot) { max-width: 100%; margin: 1rem 0 3.5rem; }
@@ -97,7 +110,9 @@ html { scrollbar-gutter: stable; }
 
 /* Buttons: a Markdown link titled "primary" or "secondary", like [Download](./download "primary"). */
 .button { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1.25rem; border: 1.5px solid var(--accent); border-radius: 8px; font-weight: 600; text-decoration: none; white-space: nowrap; }
-.button.primary { background: var(--accent); color: var(--on-accent); }
+.button.primary { background-color: var(--accent-mid); background-image: var(--gradient); border-color: transparent; color: var(--on-accent); }
+.button.primary:hover { color: var(--on-accent); }
+.button.secondary:hover { color: var(--accent); }
 .button.secondary { background: transparent; color: var(--accent); }
 .button:hover { opacity: 0.85; }
 /* A button that downloads a file shows a download icon; one that leaves the site shows an external-link icon. Both take the text colour. */
@@ -110,9 +125,11 @@ p:has(> .button) { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 1.5rem 
 
 /* The top bar stays at the top of the screen and slides away while you read down (a few lines of script in the layout). */
 html { scroll-padding-top: 5rem; }
-.bar { position: sticky; top: 0; z-index: 10; background: var(--background); border-bottom: 1px solid transparent; transition: transform 0.2s ease, border-color 0.2s ease; }
+.bar { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--background) 72%, transparent); -webkit-backdrop-filter: blur(14px) saturate(1.6); backdrop-filter: blur(14px) saturate(1.6); border-bottom: 1px solid transparent; transition: transform 0.2s ease, border-color 0.2s ease; }
 .bar.scrolled { border-bottom-color: color-mix(in srgb, var(--text) 10%, transparent); }
 .bar.away { transform: translateY(-100%); }
+/* Where a browser can't blur what is behind the bar, it stays solid so the text under it never shows through. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .bar { background: var(--background); } }
 @media (prefers-reduced-motion: reduce) { .bar { transition: none; } }
 
 /* An accordion (a part of a page between <!-- accordion --> and its end, like the FAQ): each question is a line you click, with a chevron that turns when its answer opens. */
@@ -134,3 +151,23 @@ html { scroll-padding-top: 5rem; }
 .question::details-content { block-size: 0; overflow-y: clip; transition: block-size 0.25s ease, content-visibility 0.25s allow-discrete; }
 .question[open]::details-content { block-size: auto; }
 @media (prefers-reduced-motion: reduce) { .question summary::after, .question::details-content { transition: none; } }
+
+/* The home page's top: a large headline, the download buttons and one big picture on a soft glow in the logo's colours. */
+.hero { padding: 2rem 0 0; }
+main > .hero > * { max-width: 36rem; }
+.hero h1 { font-size: clamp(2.5rem, 7vw, 3.75rem); line-height: 1.08; letter-spacing: -0.025em; margin: 0 0 1rem; }
+.hero p { font-size: 1.25rem; line-height: 1.5; color: var(--muted); margin: 0; }
+.hero p:has(> .button) { margin: 1.75rem 0 0.75rem; font-size: 1.0625rem; }
+.hero .hero-note { font-size: 0.9375rem; margin: 0; }
+main > .hero-shot { max-width: 100%; position: relative; isolation: isolate; margin: 2.5rem 0 3rem; }
+.hero-shot::before { content: ''; position: absolute; inset: 6% 0 -4%; z-index: -1; filter: blur(48px); opacity: 0.55;
+  background: radial-gradient(55% 60% at 20% 35%, #58b8ae, transparent), radial-gradient(55% 60% at 82% 70%, #7a72ee, transparent); }
+:root[data-theme='dark'] .hero-shot::before { opacity: 0.3; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .hero-shot::before { opacity: 0.3; } }
+.hero-shot > p { margin: 0; max-width: 100%; }
+.hero-shot .shot img { filter: drop-shadow(0 0 1px rgb(0 0 0 / 0.3)) drop-shadow(0 1rem 2.5rem rgb(0 0 0 / 0.2)); }
+/* Four short points, two across on a wide screen. */
+main > .points { max-width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.75rem 2.5rem; margin: 2.5rem 0; }
+.points p { margin: 0; font-size: 1rem; line-height: 1.55; }
+.points strong { display: block; font-family: var(--title); font-size: 1.1875rem; font-weight: 600; margin-bottom: 0.25rem; }
+@media (max-width: 40rem) { main > .points { grid-template-columns: minmax(0, 1fr); } }
