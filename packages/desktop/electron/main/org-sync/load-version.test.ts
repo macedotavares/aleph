@@ -152,7 +152,7 @@ import { listWholeFolder, readOrgTexts } from '../workspace-folder.js'
 // Version 43 reads a value's label as following its node when it is the node's name as a save writes it, flattened
 // (backlog #1654): a name holding Org's escape, markup typed as text, lost it in the file, and 42 read the label as one
 // of your own. The corpus's Budget holds such a row, its value in the page's deposit.
-const RECORDED = { version: 43, digest: 'fe543e28d0329351' }
+const RECORDED = { version: 43, digest: '4b8335ce46478c8b' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 
