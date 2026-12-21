@@ -53,6 +53,16 @@ function valueLine(content: string): string {
 }
 
 /**
+ * Whether a heading read alone is a Properties node: its marker, and no id of
+ * its own, since a heading with an id is a row, whatever its drawer says. It
+ * is an outline under the nearest heading above it at a lower level, and a
+ * row with none. The read in part (`part.ts`) goes by the same rule.
+ */
+export function isPropertiesNode(b: OrgBlock): boolean {
+  return b.kind === PROPERTIES_KIND && b.id === null
+}
+
+/**
  * `blocks` with every Properties outline read into its holder's values. A
  * value's own outline (a node held as a value holds values too) is read by
  * the next pass, once the value stands under its holder. A Properties node
@@ -87,7 +97,7 @@ function foldValue(holder: OrgBlock, key: string, x: OrgBlock, rows: OrgBlock[],
 }
 
 function foldOnce(blocks: OrgBlock[]): { out: OrgBlock[]; folded: number } {
-  if (!blocks.some(b => b.kind === PROPERTIES_KIND && b.id === null)) return { out: blocks, folded: 0 }
+  if (!blocks.some(isPropertiesNode)) return { out: blocks, folded: 0 }
   let folded = 0
   const out: OrgBlock[] = []
   /** The blocks written, by level, the last at each: a Properties node's holder is the nearest above it. */
@@ -97,9 +107,7 @@ function foldOnce(blocks: OrgBlock[]): { out: OrgBlock[]; folded: number } {
     const b = present(blocks[i])
     while (above.length > 0 && present(above[above.length - 1]).level >= b.level) above.pop()
     const holder = above.length > 0 ? present(above[above.length - 1]) : null
-    // A Properties node carries its marker and no id of its own: a heading
-    // with an id is a row, whatever its drawer says.
-    if (b.kind !== PROPERTIES_KIND || b.id !== null || holder === null) {
+    if (!isPropertiesNode(b) || holder === null) {
       out.push(b)
       above.push(b)
       i++

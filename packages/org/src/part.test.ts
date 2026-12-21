@@ -57,6 +57,36 @@ describe('a changed file read in part (EA15b part 4)', () => {
     expect(page0(part.after).properties).toEqual([['mood', 'calm']])
   })
 
+  // A load reads a Properties outline wherever its drawer opens among the
+  // heading's own lines, and under the nearest heading above it at any
+  // level. The part reads it by the same rule: read as a child of its
+  // holder, it was left out with the holder's rows, and the holder lost its
+  // values (backlog #1654: the corpus walk moved a page's `:END:` below its
+  // Properties heading).
+  it('keeps a Properties outline the load reads, whatever shape an edit outside left it in', () => {
+    const outline = (shape: 'drawer moved' | 'line above the drawer' | 'a level skipped') =>
+      shape === 'drawer moved'
+        ? `* Page p0\n:PROPERTIES:\n:ID: p0\n** Properties\n:END:\n:PROPERTIES:\n:KIND: properties\n:END:\n*** mood\n**** calm\n`
+        : shape === 'line above the drawer'
+          ? `${row(1, 'p0', 'Page p0')}** Properties\na line typed above the drawer\n:PROPERTIES:\n:KIND: properties\n:END:\n*** mood\n**** calm\n`
+          : `${row(1, 'p0', 'Page p0')}*** Properties\n:PROPERTIES:\n:KIND: properties\n:END:\n**** mood\n***** calm\n`
+    for (const shape of ['drawer moved', 'line above the drawer', 'a level skipped'] as const) {
+      // A row with no drawer keys nothing, so the top list is read child by
+      // child, and the page, alike in both texts, keeps its own lines alone.
+      const text = (word: string) => `${outline(shape)}* A row typed outside\n${row(1, 'p1', `Page p1 ${word}`)}`
+      const before = text('before')
+      const after = text('after')
+      const page0 = (t: string) => present(parse(t, 'UTC').find(b => b.id === 'p0'))
+      expect(page0(before).properties, shape).toEqual([['mood', 'calm']])
+      const part = readInPart(before, after)
+      expect(part.before, shape).toContain('Page p0')
+      expect(page0(part.before).properties, shape).toEqual([['mood', 'calm']])
+      expect(page0(part.after).properties, shape).toEqual([['mood', 'calm']])
+      held(before, part.before)
+      held(after, part.after)
+    }
+  })
+
   it('keeps nothing of two texts that are alike', () => {
     const text = file(20, 5)
     const part = readInPart(text, text)

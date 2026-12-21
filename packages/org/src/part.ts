@@ -35,6 +35,8 @@
 // them.
 
 import { fileTopNode, scanHeadings, type Headings } from './cut.js'
+import { parse } from './parse.js'
+import { isPropertiesNode } from './properties-outline.js'
 import { present } from '@aleph/shared'
 
 export interface PartRead {
@@ -81,16 +83,30 @@ interface Cut {
 }
 
 /**
- * Whether the heading at `at` is a node's Properties outline: a drawer that
- * says `:KIND: properties` (docs/plans/fields-as-rows.md).
+ * The headings of `h` a load reads as Properties nodes (docs/plans/fields-as-rows.md),
+ * by index. The parser reads a heading from its own lines alone, and a drawer
+ * opens anywhere among them, so each heading whose lines hold a `:KIND:` key
+ * is read by the parser itself, and none other can be one (backlog #1654: a
+ * drawer that opens below a line typed outside, or below a `:END:` moved
+ * there, is the load's outline still).
  */
-function isPropertiesNode(text: string, at: number): boolean {
-  const line = text.indexOf('\n', at)
-  if (line === -1 || !text.startsWith(':PROPERTIES:\n', line + 1)) return false
-  const end = text.indexOf('\n:END:', line)
-  const kind = text.indexOf('\n:KIND: properties\n', line)
-  return kind !== -1 && (end === -1 || kind < end)
+function propertiesNodes(text: string, h: Headings): Set<number> {
+  const found = new Set<number>()
+  const n = h.starts.length
+  if (n === 0) return found
+  let k = 0
+  let at = text.indexOf(KIND_KEY, present(h.starts[0]))
+  while (at !== -1) {
+    while (k + 1 < n && present(h.starts[k + 1]) <= at) k++
+    const end = k + 1 < n ? present(h.starts[k + 1]) : text.length
+    const read = parse(text.slice(h.starts[k], end), 'UTC')[0]
+    if (read !== undefined && isPropertiesNode(read)) found.add(k)
+    at = text.indexOf(KIND_KEY, end)
+  }
+  return found
 }
+
+const KIND_KEY = ':KIND:'
 
 /** Where each heading's subtree ends among all the headings, a Properties outline included: one after a child ends that child's subtree. */
 function subtreeEnds(h: Headings, textLength: number): number[] {
@@ -123,11 +139,11 @@ function noteOutline(outlines: Map<number, Array<[number, number]>>, holder: num
   else list.push([from, to])
 }
 
-/** The heading a Properties outline of `level` belongs to, one level up and the nearest above it, or -1 with none. */
+/** The heading a Properties outline of `level` belongs to, the nearest above it at a lower level, as a load folds it; -1 with none. */
 function holderOf(out: Headings, level: number): number {
   let holder = out.levels.length - 1
   while (holder >= 0 && present(out.levels[holder]) >= level) holder--
-  return holder >= 0 && out.levels[holder] === level - 1 ? holder : -1
+  return holder
 }
 
 /**
@@ -146,17 +162,15 @@ function headingsOf(
   const outlines = new Map<number, Array<[number, number]>>()
   const asked: number[] = []
   const n = h.starts.length
-  const isOutline = (i: number) => h.full[i] && h.ids[i] === null && isPropertiesNode(text, present(h.starts[i]))
-  let i = 0
-  while (i < n && !isOutline(i)) i++
-  if (i === n) return { h, outlines, ends: null, asked }
+  const nodes = propertiesNodes(text, h)
+  if (nodes.size === 0) return { h, outlines, ends: null, asked }
   const endOf = subtreeEnds(h, text.length)
   const ends: number[] = []
   const out: Headings = { starts: [], levels: [], ids: [], full: [] }
-  i = 0
+  let i = 0
   while (i < n) {
     const level = present(h.levels[i])
-    const holder = isOutline(i) ? holderOf(out, level) : -1
+    const holder = nodes.has(i) ? holderOf(out, level) : -1
     if (holder >= 0) {
       const from = present(h.starts[i])
       const skipped = skipOutline(h, i, level, keep)
