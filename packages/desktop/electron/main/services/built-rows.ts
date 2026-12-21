@@ -12,6 +12,7 @@ import type { Database } from 'better-sqlite3'
 import { headingHash, type BuiltRowKeys, type OrgBlock } from '@aleph/org'
 import { TAGS_BLOCK_ID } from '@aleph/shared'
 import { statement } from '../db/statements.js'
+import { restTriggers } from '../db/triggers.js'
 
 /** A row's keys as its file holds them (D5): `:TEXT:`, `:BUILT:`, `:TEXT_BY:`. */
 export interface BuiltKeys {
@@ -45,7 +46,7 @@ interface Line {
   stopped: number
 }
 
-interface FormulaTag {
+export interface FormulaTag {
   id: string
   name: string
 }
@@ -243,6 +244,21 @@ export function formulaCarriers(db: Database, among: readonly string[]): Set<str
   return among.length === 0 ? new Set() : new Set(carriersOf(db, among).keys())
 }
 
+/** A typed text as the line keeps it: without the spaces it begins or ends in, which a drawer line can't hold (D5). */
+export function typedAsKept(text: string): string {
+  return text.trim()
+}
+
+/** Whether a tag builds `row` now with building on: its text is the tag's to build, and what is typed is its typed text (D9). */
+export function isBuilding(db: Database, row: string): boolean {
+  return statement(db, 'SELECT EXISTS (SELECT 1 FROM built_rows WHERE block_id = ? AND stopped = 0)', { pluck: true }).get(row) === 1
+}
+
+/** The tags with a text formula that build `row` now, in name order (D8); none for a row no such tag builds. */
+export function formulaTagsOn(db: Database, row: string): readonly FormulaTag[] {
+  return carriersOf(db, [row]).get(row) ?? []
+}
+
 /**
  * The tags as the index holds them now, for a take (D10): a row the take
  * didn't write is settled from its line as it stands, naming its building tag
@@ -256,5 +272,21 @@ export function tagsAsIndexed(db: Database): TagAsWritten {
   return (tagId) => {
     const row = read.get(tagId) as { name: string; formula: number } | undefined
     return row === undefined ? undefined : { name: row.name, formula: row.formula === 1 }
+  }
+}
+
+/**
+ * A load's log of builds (D9, stage 3): its triggers (migration v60) rest
+ * while the load writes, and once its rows are in, the log holds every tag
+ * with a formula, so the session builds each row from what its file holds
+ * (D6's cases 2 and 3: a `:TEXT:` or a property edited outside Aleph
+ * reaches the heading). Returns what puts the triggers back.
+ */
+export function restBuildsOwedTriggers(db: Database): () => void {
+  const back = restTriggers(db, 'builds_owed_*')
+  return () => {
+    statement(db, 'DELETE FROM builds_owed').run()
+    statement(db, "INSERT INTO builds_owed (kind, id) SELECT 't', tag_id FROM tag_text_formulas").run()
+    back()
   }
 }

@@ -1,74 +1,34 @@
 // A row's text built from its tag's formula (docs/plans/built-text.md, D2,
 // D3, D9 and D11): the build and its world, read against an index a load
-// filled. Nothing writes here: stage 3's settle stores what a build gives.
+// filled. Nothing writes here: the settle's tests store what a build gives
+// (`built-settle.test.ts`).
 
 import { describe, expect, it } from 'vitest'
-import { contentToPlainText, formatOrgLink, FORMULA_KIND } from '@aleph/shared'
+import { contentToPlainText, formatOrgLink } from '@aleph/shared'
 import { withIndex } from '../../../test-support/with-index.js'
-import { addPropertyValue } from './block-properties.js'
 import type { Ctx } from './context.js'
 import { builtContent, TextBuilds, type Build } from './built-text.js'
-import { writeDefinitionRow } from './definition-rows.js'
-import { fieldRowId } from './tag-fields.js'
-
-const STAMP = '[2026-10-16 Fri 09:00]'
-const id = (n: number) => `b7000000-0000-4000-a000-${String(n).padStart(12, '0')}`
-const drawer = (of: string, extra = '') => `:PROPERTIES:\n:ID: ${of}\n:CREATED: ${STAMP}\n${extra}:END:\n`
-
-const MEETING = id(1)
-const STANDUP = id(2)
-const PEOPLE = id(11)
-const DAY = id(12)
-const TOTAL = id(13)
-const MADE = id(14)
-const ADA = id(21)
-const BEN = id(22)
-const KICKOFF = id(31)
-const OTHER = id(32)
-const DAILY = id(33)
-const STOPPED = id(34)
-const PLAIN = id(35)
-
-const definition = (of: string, name: string, keys: string) => `*** ${name}\n${drawer(of, keys)}`
-
-const ORG = `* Root
-${drawer('00000000-0000-0000-0000-000000000001')}** Home
-${drawer('00000000-0000-0000-0000-000000000008')}*** Ada Brook
-${drawer(ADA)}*** Ben Ortiz
-${drawer(BEN)}*** Kickoff  :meeting:
-${drawer(KICKOFF)}*** Review  :meeting:
-${drawer(OTHER)}*** Daily *notes*  :standup:
-${drawer(DAILY)}*** Moved by hand  :meeting:
-${drawer(STOPPED, ':TEXT_BY: typed\n:TEXT: Moved\n')}*** A plain row
-${drawer(PLAIN)}** Tags
-${drawer('00000000-0000-0000-0000-000000000004')}*** meeting
-${drawer(MEETING, ':TEXT_BY: formula\n')}**** Fields
-${drawer(id(41), ':KIND: fields\n')}***** [[ref:${PEOPLE}][people]]
-***** [[ref:${DAY}][when]]
-*** standup
-${drawer(STANDUP, ':TEXT_BY: formula\n')}** Properties
-${drawer('00000000-0000-0000-0000-000000000005')}${definition(PEOPLE, 'people', ':TYPE: free\n:MULTI: true\n:VALUES: nodes\n')}${definition(
-  DAY,
-  'when',
-  ':TYPE: date\n:MULTI: false\n',
-)}${definition(TOTAL, 'total', ':TYPE: number\n:MULTI: false\n:SET_BY: formula\n')}${definition(MADE, 'made', ':TYPE: date\n:MULTI: false\n:SET_BY: created\n')}`
-
-const own = (def: string, name: string) => `[@${formatOrgLink(def, name)}]`
-const PEOPLE_READ = own(PEOPLE, 'people')
-const DAY_READ = own(DAY, 'when')
-
-/** The plan's example (D3): the typed text, the people, the date, each joined with its own separator, an empty part dropped. */
-const MEETING_FORMULA = `=TEXTJOIN(" — "; TRUE; THIS; TEXTJOIN(" · "; TRUE; TEXTJOIN(", "; TRUE; ${PEOPLE_READ}); TEXT(${DAY_READ}; "d mmm")))`
-
-/** The tag's formula, as Text · Formula writes it (D1): a formula row, last under the tag. */
-function giveFormula(ctx: Ctx, formula: string, tag = MEETING): void {
-  writeDefinitionRow(ctx, tag, formula, FORMULA_KIND)
-}
-
-const person = (ctx: Ctx, holder: string, who: string, name: string) =>
-  addPropertyValue(ctx, { id: fieldRowId(holder, PEOPLE), blockId: holder, propertyId: PEOPLE }, name, who)
-const dated = (ctx: Ctx, holder: string, stamp: string) => addPropertyValue(ctx, { id: fieldRowId(holder, DAY), blockId: holder, propertyId: DAY }, stamp, null)
-const typed = (ctx: Ctx, row: string, text: string) => ctx.db.prepare('UPDATE built_rows SET typed = ? WHERE block_id = ?').run(text, row)
+import {
+  ADA,
+  BEN,
+  DAILY,
+  DAY_READ,
+  dated,
+  giveFormula,
+  KICKOFF,
+  MADE,
+  MEETING_FORMULA,
+  ORG,
+  OTHER,
+  own,
+  PEOPLE_READ,
+  person,
+  PLAIN,
+  STANDUP,
+  STOPPED,
+  TOTAL,
+  typed,
+} from '../../../test-support/built-text-workspace.js'
 
 /** The row's build in a settle of its own. */
 const built = (ctx: Ctx, row: string): Build | null => new TextBuilds(ctx.db).of(row)

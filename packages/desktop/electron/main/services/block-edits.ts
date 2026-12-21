@@ -32,6 +32,7 @@ import { routeUnderTag } from './tag-routing.js'
 import { ensureTagColors } from './tag-colors.js'
 import { writeBox, applyBoxToFields, syncBoxesFromValueBlock } from './tag-tasks.js'
 import { storedFormulaText, storedRowText } from './formula-text.js'
+import { isBuilding, typedAsKept } from './built-rows.js'
 
 /**
  * Set a block's note (O6): plain text, stored as the file will hold it
@@ -283,6 +284,14 @@ export function updateBlock(
   const content = storedText(db, named, priorKind, isTagRow > 0)
   assertNameFree(db, id, content, isTagRow > 0)
 
+  // A built row's text is its tag's to build (docs/plans/built-text.md, D9):
+  // what anyone writes is its typed text, and the drain builds the row.
+  if (isBuilding(db, id)) {
+    writeTyped(ctx, { id, typed: typedAsKept(content), blockType, now, origin })
+    ctx.requestOrgSync()
+    return readBlockRow(db, id)
+  }
+
   // Capture the pre-update content so we can decide which template
   // copies are still "unedited" (i.e., match the source) and should
   // therefore receive the new content. Copies that have diverged from
@@ -430,6 +439,15 @@ function writeText(
   touchOwnersOfOwnValue(db, id, now)
   if (origin !== undefined && ctx.actor === undefined) db.prepare('UPDATE blocks SET origin = ?, changed_by = NULL WHERE id = ?').run(origin, id)
   else if (w.changed) markTextEdit(ctx, id)
+}
+
+/** A built row's typed text written, its text left to the build; the time and the mark of your edit as `writeText` writes them. */
+function writeTyped(ctx: Ctx, w: { id: string; typed: string; blockType: string | null; now: number; origin: string | null | undefined }): void {
+  const { db } = ctx
+  const changed = db.prepare('UPDATE built_rows SET typed = ? WHERE block_id = ? AND typed IS NOT ?').run(w.typed, w.id, w.typed).changes > 0
+  db.prepare('UPDATE blocks SET type = ?, updated_at = ? WHERE id = ?').run(w.blockType, w.now, w.id)
+  if (w.origin !== undefined && ctx.actor === undefined) db.prepare('UPDATE blocks SET origin = ?, changed_by = NULL WHERE id = ?').run(w.origin, w.id)
+  else if (changed) markTextEdit(ctx, w.id)
 }
 
 /**

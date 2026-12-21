@@ -133,10 +133,10 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1750, most imported first.
+Showing 60 of 1760, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 153 files
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 134 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 135 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 54 files
 - `nowMs` (function) packages/desktop/electron/main/services/context.ts, 41 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files
@@ -171,6 +171,7 @@ Showing 60 of 1750, most imported first.
 - `lineageOf` (function) packages/desktop/electron/main/services/tag-lineage.ts, 9 files
 - `notCode` (function) packages/desktop/electron/main/services/code-blocks.ts, 9 files
 - `reconcileLibraryFiling` (function) packages/desktop/electron/main/services/library-filing.ts, 9 files
+- `restTriggers` (function) packages/desktop/electron/main/db/triggers.ts, 9 files
 - `syncTagTemplate` (function) packages/desktop/electron/main/services/tag-blocks.ts, 9 files
 - `updateBlock` (function) packages/desktop/electron/main/services/block-edits.ts, 9 files
 - `addPropertyValue` (function) packages/desktop/electron/main/services/block-properties.ts, 8 files
@@ -179,7 +180,6 @@ Showing 60 of 1750, most imported first.
 - `fieldCountSql` (const) packages/desktop/electron/main/services/node-places.ts, 8 files
 - `getTagContainer` (function) packages/desktop/electron/main/services/tag-blocks.ts, 8 files
 - `openDatabase` (function) packages/desktop/electron/main/db/index.ts, 8 files
-- `restTriggers` (function) packages/desktop/electron/main/db/triggers.ts, 8 files
 - `runSteps` (function) packages/desktop/electron/main/services/write-line.ts, 8 files
 - `settleCalendarTags` (function) packages/desktop/electron/main/services/calendar-tags.ts, 8 files
 - `trashBlock` (function) packages/desktop/electron/main/services/trash.ts, 8 files

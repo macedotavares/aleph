@@ -51,6 +51,7 @@ import { deferredLabelsFrom } from '../services/labels.js'
 import { clearBehind, recordWrittenNames, writtenName } from '../services/labels-behind.js'
 import { statement } from '../db/statements.js'
 import { quoteIdent } from '../db/sql.js'
+import { installTextByNames, uninstallTextByNames } from './built-text-names.js'
 
 export { STEP_COSTS, type StepCosts }
 
@@ -130,6 +131,8 @@ const EVENTS = ['insert', 'update', 'delete'] as const
 function whenChanged(db: Database, table: string): string {
   const columns = db.prepare(`SELECT name FROM pragma_table_info(?, 'main')`).pluck().all(table) as string[]
   const moved = (names: readonly string[]) => names.map(c => `old."${quoteIdent(c)}" IS NOT new."${quoteIdent(c)}"`).join(' OR ')
+  // A built row's file writes its line's tag, typed text and stop; where the typed text stands is the windows' (D11).
+  if (table === 'built_rows') return `WHEN ${moved(['block_id', 'tag_id', 'typed', 'stopped'])}`
   if (table !== 'block_properties') return `WHEN ${moved(columns)}`
   return (
     `WHEN ${moved(columns.filter(c => c !== 'key' && c !== 'updated_at'))} OR (old."key" IS NOT new."key" AND (new.property_id IS NULL ` +
@@ -449,6 +452,7 @@ export class OrgWriter {
         `BEGIN INSERT INTO ${REDATED} (id, was) SELECT b.id, b.created_at FROM main.blocks b WHERE b.id = old.block_id ` +
         `AND NOT EXISTS (SELECT 1 FROM ${REDATED} WHERE id = old.block_id); END`,
     )
+    installTextByNames(db)
     this.anyChange = db.prepare(
       `SELECT EXISTS (SELECT 1 FROM ${CHANGES}) OR EXISTS (SELECT 1 FROM ${PARENTS}) OR EXISTS (SELECT 1 FROM ${GLOBALS})`,
     ).pluck()
@@ -464,6 +468,7 @@ export class OrgWriter {
     }
     this.db.exec('DROP TRIGGER IF EXISTS temp.org_redated')
     this.db.exec('DROP TRIGGER IF EXISTS temp.org_unfiled')
+    uninstallTextByNames(this.db)
     this.anyChange = null
     for (const table of [CHANGES, PARENTS, GLOBALS, MOVED, TRASHED, LINKED, REDATED] as const) this.db.exec(`DROP TABLE IF EXISTS ${table}`)
     this.reset('the writer stopped')

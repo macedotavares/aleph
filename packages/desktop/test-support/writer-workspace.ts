@@ -58,6 +58,7 @@ import { setTagFieldSetting } from '../electron/main/services/tag-field-settings
 import { restoreBlock, trashBlock } from '../electron/main/services/trash.js'
 import { deleteForGood } from '../electron/main/services/trash-view.js'
 import { setTagTask } from '../electron/main/services/tag-tasks.js'
+import { settleBuilds, stepBuilds } from '../electron/main/services/built-settle.js'
 import { setBlockView } from '../electron/main/services/views.js'
 import { keepTrail, replaceTrailPath } from '../electron/main/services/trail-keep.js'
 
@@ -660,6 +661,30 @@ export const BASE_SCENARIOS: ReadonlyArray<readonly [name: string, run: (ctx: Ct
       check('the path replaced')
       undoPasteRows(ctx, kept.pasted.receipt)
       check('the Keep undone')
+    },
+  ],
+  [
+    'after a row carrying two tags whose text formulas come and go (docs/plans/built-text.md, D8)',
+    (ctx, check) => {
+      // What the drain and the steps settle, at once.
+      const settle = () => {
+        settleBuilds(ctx.db)
+        while (stepBuilds(ctx.db, Infinity).more);
+      }
+      const formula = (tag: string, on: boolean) =>
+        ctx.db.prepare(on ? 'INSERT INTO tag_text_formulas (tag_id) VALUES (?)' : 'DELETE FROM tag_text_formulas WHERE tag_id = ?').run(tag)
+      addTag(ctx, PERSON, 'task')
+      addTag(ctx, PERSON, 'note')
+      check('a row with two tags')
+      formula(TASK, true)
+      settle()
+      check('one of them builds its text')
+      formula(NOTE_TAG, true)
+      settle()
+      check('the other gains a formula: the row’s file names the tag that builds it')
+      formula(NOTE_TAG, false)
+      settle()
+      check('and loses it')
     },
   ],
 ]

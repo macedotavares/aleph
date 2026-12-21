@@ -61,7 +61,7 @@ import { reconcileTaskFieldsAtLoad, writeTagTasks } from '../services/tag-tasks.
 import { restFieldsOwedTriggers, settleStoredSources } from '../services/tag-fields.js'
 import { drawerFieldRow, fieldOfKey, groupDrawerValues, readFieldLookups, type FieldLookups } from '../services/drawer-fields.js'
 import { positionAfterLast } from '../services/positions.js'
-import { noteBuiltKeys, settleBuiltRows, type BuiltKeys } from '../services/built-rows.js'
+import { noteBuiltKeys, restBuildsOwedTriggers, settleBuiltRows, type BuiltKeys } from '../services/built-rows.js'
 import { setTrailQuestionFromOrg } from '../services/trail-question.js'
 import { followBehind, seedBehind, type BehindEntry } from '../services/labels-behind.js'
 import { quoteIdent } from '../db/sql.js'
@@ -182,6 +182,7 @@ function loadIntoSqlite(db: Database, content: string, opts: LoadOptions = {}): 
     // The passes settle every field's row, so the log of rows to settle at
     // an open ends empty, its triggers gone till then (EA15b part 6).
     const fieldsOwedBack = fieldsOwedTable ? restFieldsOwedTriggers(db) : null
+    const buildsOwedBack = restBuildsOwedTriggers(db) // And the log of texts to build, which ends holding every tag with a formula (D9).
     // The tags' kept lineage is filled once the tree is in, before the
     // passes that read it; their writes keep it through its triggers, gone
     // till then (migration v52).
@@ -322,6 +323,7 @@ function loadIntoSqlite(db: Database, content: string, opts: LoadOptions = {}): 
     dayRowsBack?.(opts.days !== false)
     listRowsBack?.()
     fieldsOwedBack?.()
+    buildsOwedBack()
     if (searchIndex) db.prepare('DELETE FROM search_fts_paused').run()
   })
 

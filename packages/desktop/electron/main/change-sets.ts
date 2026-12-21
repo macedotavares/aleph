@@ -26,6 +26,7 @@ import { DAYS_BLOCK_ID, FORMULA_KIND, TAGS_BLOCK_ID, type ChangeSet, type Change
 import { statement } from './db/statements.js'
 import { ChangeSetCheck } from './change-set-check.js'
 import { settleCounts } from './services/kept-counts.js'
+import { settleBuilds } from './services/built-settle.js'
 import { settlePins } from './services/place-pins.js'
 import { settleGraph } from './services/graph-kept.js'
 import { deferredLabelsFrom } from './services/labels.js'
@@ -631,6 +632,10 @@ export class ChangeSets {
   drain(): ChangeSetBody | null {
     const db = this.db
     if (!db.open) return null
+    // The rows a write left to build are built first, in a transaction of
+    // their own, so the windows hear the new text with the write
+    // (docs/plans/built-text.md, D9): what they write is the call's too.
+    settleBuilds(db)
     // The kept counts follow the writes before any window hears of them, so
     // a read on another connection finds them settled (EA8).
     settleCounts(db)
