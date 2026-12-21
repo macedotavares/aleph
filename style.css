@@ -109,3 +109,23 @@ html { scroll-padding-top: 5rem; }
 .bar.scrolled { border-bottom-color: color-mix(in srgb, var(--text) 10%, transparent); }
 .bar.away { transform: translateY(-100%); }
 @media (prefers-reduced-motion: reduce) { .bar { transition: none; } }
+
+/* An accordion (a part of a page between <!-- accordion --> and its end, like the FAQ): each question is a line you click, with a chevron that turns when its answer opens. */
+.question { border-bottom: 1px solid color-mix(in srgb, var(--text) 12%, transparent); }
+:not(.question) + .question { border-top: 1px solid color-mix(in srgb, var(--text) 12%, transparent); margin-top: 1.5rem; }
+.question summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 2.75rem; padding: 0.875rem 0; list-style: none; cursor: pointer; }
+.question summary::-webkit-details-marker { display: none; }
+.question summary :is(h2, h3, h4, h5, h6) { margin: 0; }
+.question summary h2 { font-size: 1.25rem; }
+.question + :not(.question) { margin-top: 1.5rem; }
+.question summary::after { content: ''; flex: none; width: 0.5rem; height: 0.5rem; margin: 0 0.25rem 0.25rem; border: solid var(--muted); border-width: 0 1.75px 1.75px 0; transform: rotate(45deg); transition: transform 0.2s ease; }
+.question[open] summary::after { margin-bottom: -0.25rem; transform: rotate(-135deg); }
+.question summary:hover::after { border-color: var(--text); }
+.question summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.question > summary + * { margin-top: 0; }
+.question > :last-child:not(summary) { margin-bottom: 1.25rem; }
+/* Where the browser can, the answer slides open instead of appearing at once. */
+:root { interpolate-size: allow-keywords; }
+.question::details-content { block-size: 0; overflow-y: clip; transition: block-size 0.25s ease, content-visibility 0.25s allow-discrete; }
+.question[open]::details-content { block-size: auto; }
+@media (prefers-reduced-motion: reduce) { .question summary::after, .question::details-content { transition: none; } }

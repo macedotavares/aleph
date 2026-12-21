@@ -89,6 +89,15 @@
         el.replaceWith(link)
       })
     </script><script>
+      // A link to one question of an accordion (/faq#is-it-free) opens its answer, on arrival and when the address changes.
+      const openLinked = () => {
+        const id = decodeURIComponent(location.hash.slice(1))
+        const details = id && document.getElementById(id)?.closest('details')
+        if (details) details.open = true
+      }
+      openLinked()
+      addEventListener('hashchange', openLinked)
+    </script><script>
       // The top bar slides away when you scroll down and comes back at the first scroll up, at the top of the page, or when a key puts focus in it.
       const bar = document.querySelector('.bar')
       let last = scrollY
