@@ -281,10 +281,12 @@ const DRAWER_READERS: Readonly<Record<string, (cur: OrgBlock, v: string, zone: s
   ':EXTENDS:': (cur, v) => { cur.extends = words(v) },
   // A built row's typed text (docs/plans/built-text.md, D5): a key with
   // nothing after it is an empty typed text, so `emptyToNull` can't read it.
-  // Only the space after the key goes. A line's end is trimmed before this,
-  // so spaces the typed text ends in are lost (docs/plans/built-text.md,
-  // stage 3, Open).
-  ':TEXT:': (cur, v) => { cur.typedText = v.startsWith(' ') ? v.slice(1) : v },
+  // Every space and tab before the value goes, as Org reads a property: Emacs
+  // pads a value it sets to a column (`org-property-format`), so
+  // `:TEXT:     Kickoff` is "Kickoff". A line's end is trimmed before this,
+  // so the file holds no typed text that begins or ends in spaces
+  // (docs/plans/built-text.md, stage 3).
+  ':TEXT:': (cur, v) => { cur.typedText = v.replace(/^[ \t]+/u, '') },
 }
 
 function taskOf(cur: OrgBlock): NonNullable<OrgBlock['tagTask']> {

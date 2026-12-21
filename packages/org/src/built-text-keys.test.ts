@@ -99,8 +99,24 @@ describe('the drawer keys of built text', () => {
     expect(parse(out).find((b) => b.id === TAG)?.textBy).toBe('formula')
   })
 
+  it('reads a :TEXT: that Emacs padded to its column without the padding, as Org reads it', () => {
+    // `org-set-property` writes the value after the key padded to ten characters (`org-property-format`).
+    const [a, b] = parse(`* x\n:PROPERTIES:\n:ID: a\n:TEXT:     Weekly standup\n:END:\n* y\n:PROPERTIES:\n:ID: b\n:TEXT:\t Kickoff\n:END:\n`)
+    expect(a?.typedText).toBe('Weekly standup')
+    expect(b?.typedText).toBe('Kickoff')
+  })
+
   it('hashes a heading as eight hex digits', () => {
     expect(headingHash(BUILT)).toMatch(/^[0-9a-f]{8}$/u)
     expect(headingHash(BUILT)).not.toBe(headingHash(`${BUILT}!`))
+  })
+
+  it('hashes a heading without the spaces it ends in, so tags Emacs realigns read as the same heading', () => {
+    // Emacs puts a heading's tags at its column (`org-tags-column`), and the spaces before them are read as text.
+    const realigned = rowOf(`* ${BUILT}${' '.repeat(40)}:meeting:\n:PROPERTIES:\n:ID: ${ROW}\n:TEXT: Kickoff\n:BUILT: ${headingHash(BUILT)}\n:END:\n`)
+    expect(realigned.content).not.toBe(BUILT)
+    expect(headingHash(realigned.content)).toBe(realigned.builtHash)
+    expect(headingHash(`${BUILT} `)).toBe(headingHash(BUILT))
+    expect(headingHash(` ${BUILT}`)).not.toBe(headingHash(BUILT))
   })
 })

@@ -158,6 +158,9 @@ describe('a drawer key changed outside Aleph, reloaded by heading, builds what a
   }
 })
 
+/** The built row's line, typed text and whether building stopped. */
+const builtLine = (db: Database): unknown => db.prepare('SELECT typed, stopped FROM built_rows WHERE block_id = ?').get(BUILT_ROW)
+
 describe('a built row read by D6’s rule (docs/plans/built-text.md)', () => {
   it('reads each case of the rule into its line, and a save writes back what a load reads again', () => {
     const root = mkdtempSync(join(tmpdir(), 'aleph-built-rows-'))
@@ -199,6 +202,29 @@ describe('a built row read by D6’s rule (docs/plans/built-text.md)', () => {
 
   it('stops building a row whose heading was edited outside Aleph, as a load does', () => {
     const { apart, changed } = reloadedAfter((text) => text.replace('* Standup — 21 Oct  :standup:', '* Standup — 22 Oct  :standup:'))
+    expect(apart).toBe('')
+    expect(changed, 'the edit changes what a load builds').not.toBe('')
+  })
+
+  it('keeps building a row whose tags Emacs realigned to its column, as a load does', () => {
+    // Emacs realigns a heading's tags whenever it touches the heading (`org-tags-column`).
+    const { apart } = reloadedAfter(
+      (text) => text.replace('* Standup — 21 Oct  :standup:', `* Standup — 21 Oct${' '.repeat(48)}:standup:`),
+      (kept) => {
+        expect(builtLine(kept)).toEqual({ typed: 'Standup', stopped: 0 })
+      },
+    )
+    expect(apart).toBe('')
+  })
+
+  it('reads a :TEXT: that Emacs set, padded to its column, as the typed text alone, as a load does', () => {
+    // `org-set-property` writes `:TEXT:     Weekly standup` (`org-property-format`).
+    const { apart, changed } = reloadedAfter(
+      (text) => withDrawerLine(text, BUILT_ROW, ':TEXT', '    Weekly standup'),
+      (kept) => {
+        expect(builtLine(kept)).toEqual({ typed: 'Weekly standup', stopped: 0 })
+      },
+    )
     expect(apart).toBe('')
     expect(changed, 'the edit changes what a load builds').not.toBe('')
   })
