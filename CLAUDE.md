@@ -185,7 +185,7 @@ carry the most weight:
 - A change lands with the tests that hold it: a bug with one that fails before the
   fix, behaviour the user sees with an e2e spec.
 - Unit tests: only the files a change touches, `pnpm test:guarded <files>` in
-  `packages/desktop`, never plain `pnpm test`. The full suite once a stage, after asking.
+  `packages/desktop`, never plain `pnpm test`. The full suite once a stage, unasked.
 - Never package into `release/` while the user's Aleph runs: e2e runs against a build
   in your scratchpad (`E2E_APP`), with `env -u ELECTRON_RUN_AS_NODE`.
 
