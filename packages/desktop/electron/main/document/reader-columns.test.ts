@@ -37,6 +37,7 @@ const SETTINGS_TABLES = [
   'tag_field_settings',
   'tag_properties',
   'tag_tasks',
+  'tag_text_formulas',
   'trash',
   'workspace_settings',
 ]
@@ -51,6 +52,7 @@ const READ_PER_BLOCK: Record<string, string> = {
   block_property_values: "the record's field values",
   block_hidden_fields: "the record's hidden fields",
   block_template_declines: "the record's Template rows taken out",
+  built_rows: "a built row's text, its typed text, beside its :TEXT_BY: and the :TEXT: a stopped row keeps (docs/plans/built-text.md, D10)",
 }
 
 /** The tables a load of the files rebuilds or the index keeps for itself, each with its reason. */
@@ -101,11 +103,7 @@ const DERIVED: Record<string, string> = {
  * Tables the document will carry and doesn't yet, each with the work that brings it in. A table here is a gap in
  * devices in step, written down: one taken from another computer leaves the index apart from a load until it goes.
  */
-const NOT_YET: Record<string, string> = {
-  built_rows:
-    "a built row's typed text, recorded as the row's text beside its :TEXT_BY: (docs/plans/built-text.md, D10): stage 2, part d. No tag builds a row until a tag's Text row exists (stage 4)",
-  tag_text_formulas: "a tag's :TEXT_BY: formula, a settings row as tag_tasks is (D10): stage 2, part d",
-}
+const NOT_YET: Record<string, string> = {}
 
 const columnsOf = (db: Db, table: string): string[] => db.prepare(`SELECT name FROM pragma_table_info('${table}')`).pluck().all() as string[]
 

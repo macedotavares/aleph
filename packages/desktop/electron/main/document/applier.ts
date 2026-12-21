@@ -30,6 +30,7 @@ import { DAYS_BLOCK_ID,
   type DocumentValue, present } from '@aleph/shared'
 import { createdOfId } from '@aleph/org'
 import { asRelabel } from '../db/relabel.js'
+import { foreignKeys, type ForeignKey } from '../db/foreign-keys.js'
 import { statement } from '../db/statements.js'
 import { getOrCreateDate } from '../services/calendar-dates.js'
 import { sortCalendar } from '../services/calendar-blocks.js'
@@ -47,6 +48,7 @@ import { listIn, recordIn, rowsIn, same } from './doc-read.js'
 import type { Loro } from './loro.js'
 import { NOT_KEPT, OWN, SETTINGS, SETTINGS_BY_TABLE, ownerOf, type BlockRecord, type DocumentReader, type SettingsRow, type SettingsTable } from './reader.js'
 import type { BucketStore, Projection } from './store.js'
+import { TakenBuiltRows } from './taken-built-rows.js'
 import { recordHash } from './translator.js'
 
 /** What an import changed in the document: the records, the child lists and the settings rows, by the block each belongs to. */
@@ -176,25 +178,6 @@ function sameEntries(a: readonly DocumentEntry[], b: readonly DocumentEntry[]): 
 
 const minute = (ms: number) => Math.floor(ms / 60_000) * 60_000
 
-/** A settings table's foreign key: the column, the row it names, and whether a delete of that row sets it null. */
-interface ForeignKey {
-  column: string
-  parent: string
-  parentColumn: string
-  setNull: boolean
-}
-
-/** A table's foreign keys, as the schema declares them. */
-function foreignKeys(db: Database, table: string): ForeignKey[] {
-  const keys = statement(db, `SELECT "from" AS col, "table" AS parent, "to" AS parentCol, on_delete AS onDelete FROM pragma_foreign_key_list(?)`).all(table) as Array<{
-    col: string
-    parent: string
-    parentCol: string
-    onDelete: string
-  }>
-  return keys.map(k => ({ column: k.col, parent: k.parent, parentColumn: k.parentCol, setNull: k.onDelete === 'SET NULL' }))
-}
-
 /** The record keys the blocks row writes, beside `text` and `templateTag`. */
 const COLUMNS = new Map(OWN.map(([column, key]) => [key, column]))
 const TIME_KEYS = new Set(['created', 'updated', 'closed', 'repeat'])
@@ -250,10 +233,13 @@ export class Applier {
     const filled = new Map<string, string>()
     const filling = new Set<string>()
     const contentRow = statement(db, 'SELECT content, kind FROM blocks WHERE id = ?')
+    // A row built here whose record's text is its typed text keeps its text, the built text (docs/plans/built-text.md, D10).
+    const built = new TakenBuiltRows(db, written)
+    const textOf = (id: string): string => (built.keeps(id) ? (contentRow.get(id) as { content: string }).content : fill(id))
     const contentOf = (id: string): { content: string; kind: string | null } | undefined => {
       const rec = written.get(id)
       if (rec === undefined) return contentRow.get(id) as { content: string; kind: string | null } | undefined
-      return { content: fill(id), kind: typeof rec.own['kind'] === 'string' ? rec.own['kind'] : null }
+      return { content: textOf(id), kind: typeof rec.own['kind'] === 'string' ? rec.own['kind'] : null }
     }
     const fill = (id: string): string => {
       const done = filled.get(id)
@@ -279,7 +265,7 @@ export class Applier {
       if (was !== undefined) before.set(id, was)
     }
     for (const [id, was] of before) {
-      const to = fill(id)
+      const to = textOf(id)
       if (was.content === to || was.content === '' || isTag.get(id) === undefined) continue
       asRelabel(db, () => {
         db.prepare('UPDATE block_tags SET tag = ? WHERE tag = ?').run(to, was.content)
@@ -293,9 +279,9 @@ export class Applier {
     // document's text, a label of its own included.
     for (const [id, was] of before) {
       const rec = present(written.get(id))
-      relabelRename(db, id, was.content, fill(id), typeof rec.own['kind'] === 'string' ? rec.own['kind'] : null, now)
+      relabelRename(db, id, was.content, textOf(id), typeof rec.own['kind'] === 'string' ? rec.own['kind'] : null, now)
     }
-    for (const [id, rec] of written) this.writeRow(id, rec, fill(id), tagName)
+    for (const [id, rec] of written) this.writeRow(id, rec, textOf(id), tagName)
     // A row's field and hidden mark name their definition by a foreign key:
     // the definition goes first (2026-11-30).
     let settings = this.writeSettingsOf(DEFINITIONS, names, contentOf, now)
@@ -338,12 +324,14 @@ export class Applier {
       if (r === 'written' || r === 'waiting') lists++
       if (r === 'waiting') waiting.push(parent)
     }
-    for (const [id, was] of before) this.redated(id, was.content, fill(id))
+    for (const [id, was] of before) this.redated(id, was.content, textOf(id))
     for (const [id, rec] of written) {
       this.writeLibrary(id, rec.own['lib'] === 1)
       this.writePlaces(id, rec.own['places'] as string[] | undefined)
     }
     settings += this.writeSettingsOf(SETTINGS.filter(t => t.table !== 'trash' && t.table !== 'property_definitions'), names, contentOf, now)
+    // Each built row's line, from its record and the tags written, by the rule a load reads the files by.
+    built.settle(text => this.fillLabels(text, contentOf), names.settings.get('tag_text_formulas') ?? [])
     // The Library's view row follows its setting (EA13c).
     if ([...(names.settings.get('workspace_settings') ?? [])].some(key => key.startsWith('["library"'))) {
       applyLibraryView(db, settingsFromIndex(db).library, now)
@@ -392,7 +380,7 @@ export class Applier {
       awaited: [...awaited],
       made: [...written.keys()].filter(id => !before.has(id)),
       tagged,
-      filled: [...written.keys()].filter(id => (before.get(id)?.content ?? '') === '' && fill(id) !== ''),
+      filled: [...written.keys()].filter(id => (before.get(id)?.content ?? '') === '' && textOf(id) !== ''),
       placed: [...placed, ...named],
       tables: [...names.settings.keys()],
       // A year, month or day kept in its place, whatever the document's list

@@ -29,20 +29,24 @@ export interface Device {
 }
 
 /**
- * Two devices over one folder, each seeded from the walk's workspace as
- * Aleph saves it: a load gives a heading the file names no id for a new
- * one each time (a tag's `Fields`), and a seed is a function of the files
- * Aleph saved. Everything goes after `fn`. Each writes the files unless
- * `writes` says otherwise.
+ * Two devices over one folder, each seeded from the walk's workspace, or
+ * `source`, as Aleph saves it: a load gives a heading the file names no id
+ * for a new one each time (a tag's `Fields`), and a seed is a function of
+ * the files Aleph saved. Everything goes after `fn`. Each writes the files
+ * unless `writes` says otherwise.
  */
-export async function withDevices(fn: (a: Device, b: Device) => void | Promise<void>, writes: readonly [boolean, boolean] = [true, true]): Promise<void> {
+export async function withDevices(
+  fn: (a: Device, b: Device) => void | Promise<void>,
+  writes: readonly [boolean, boolean] = [true, true],
+  source = SOURCE,
+): Promise<void> {
   const root = mkdtempSync(join(tmpdir(), 'aleph-devices-'))
   const zone = hostTimeZone()
   const folder = join(root, 'folder')
   const made: Device[] = []
   try {
     const first = openDatabase(join(root, 'source'))
-    loadWorkspace(first, throughFolder(SOURCE, zone), { zone })
+    loadWorkspace(first, throughFolder(source, zone), { zone })
     const text = renderWorkspace(first).text
     first.close()
     for (const [i, name] of ['a', 'b'].entries()) {

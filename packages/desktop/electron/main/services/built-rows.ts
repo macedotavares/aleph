@@ -206,14 +206,55 @@ function formulaTagsAsWritten(
 /** The scope a save's read of a few files takes (`../org-sync/serialize-data.ts`, `SCOPE`). */
 const IN_SCOPE = ' AND r.block_id IN (SELECT id FROM temp.org_scope)'
 
+/** Whether the line `r`'s row carries two tags with formulas or more: its file and its record name the building tag (D8). */
+const TWO_FORMULA_TAGS =
+  '(SELECT COUNT(*) FROM block_tags bt JOIN tag_lineage l ON l.tag = bt.tag AND l.tag_id = l.ancestor_id ' +
+  'JOIN tag_text_formulas f ON f.tag_id = l.tag_id WHERE bt.block_id = r.block_id AND bt.implied = 0) > 1'
+
 /** Each row's line as its file writes it (D5): the building tag named while the row carries two tags with formulas (D8). */
 const keysSql = (scope: string) =>
-  'SELECT r.block_id, r.typed, r.stopped, CASE WHEN (SELECT COUNT(*) FROM block_tags bt JOIN tag_lineage l ON l.tag = bt.tag AND l.tag_id = l.ancestor_id ' +
-  'JOIN tag_text_formulas f ON f.tag_id = l.tag_id WHERE bt.block_id = r.block_id AND bt.implied = 0) > 1 ' +
-  `THEN (SELECT content FROM blocks WHERE id = r.tag_id) END AS by FROM built_rows r WHERE 1${scope}`
+  `SELECT r.block_id, r.typed, r.stopped, CASE WHEN ${TWO_FORMULA_TAGS} THEN (SELECT content FROM blocks WHERE id = r.tag_id) END AS by FROM built_rows r WHERE 1${scope}`
 
 /** Each built row's keys, for a save: every row's, or the scope's (`scoped`). */
 export function readBuiltRowKeys(db: Database, scoped: boolean): Map<string, BuiltRowKeys> {
   const rows = statement(db, keysSql(scoped ? IN_SCOPE : '')).all() as Array<{ block_id: string; typed: string; stopped: number; by: string | null }>
   return new Map(rows.map((r) => [r.block_id, { typed: r.typed, stopped: r.stopped === 1, by: r.by }]))
+}
+
+/** A built row's line as the devices' document records it (D10), as its file writes it: the building tag by its id. */
+export interface BuiltLine {
+  readonly typed: string
+  readonly stopped: boolean
+  /** The building tag's id, while the row carries two tags with formulas and building hasn't stopped. */
+  readonly by: string | null
+}
+
+/** One row's line, as `readBuiltRowKeys` reads every row's; undefined for a row with none. */
+export function builtLineOf(db: Database, id: string): BuiltLine | undefined {
+  const row = statement(db, `SELECT r.typed, r.stopped, CASE WHEN ${TWO_FORMULA_TAGS} THEN r.tag_id END AS by FROM built_rows r WHERE r.block_id = ?`).get(
+    id,
+  ) as { typed: string; stopped: number; by: string | null } | undefined
+  if (row === undefined) return undefined
+  return { typed: row.typed, stopped: row.stopped === 1, by: row.stopped === 1 ? null : row.by }
+}
+
+/** Which of `among` a tag with a text formula builds now (D8). */
+export function formulaCarriers(db: Database, among: readonly string[]): Set<string> {
+  return among.length === 0 ? new Set() : new Set(carriersOf(db, among).keys())
+}
+
+/**
+ * The tags as the index holds them now, for a take (D10): a row the take
+ * didn't write is settled from its line as it stands, naming its building tag
+ * while it carries two tags with formulas now. A tag in the Trash has none.
+ */
+export function tagsAsIndexed(db: Database): TagAsWritten {
+  const read = statement(
+    db,
+    'SELECT content AS name, EXISTS (SELECT 1 FROM tag_text_formulas WHERE tag_id = b.id) AND b.id NOT IN (SELECT block_id FROM trash) AS formula FROM blocks b WHERE b.id = ?',
+  )
+  return (tagId) => {
+    const row = read.get(tagId) as { name: string; formula: number } | undefined
+    return row === undefined ? undefined : { name: row.name, formula: row.formula === 1 }
+  }
 }

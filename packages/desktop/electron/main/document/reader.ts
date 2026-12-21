@@ -29,6 +29,7 @@ import { CODE_KIND,
   type DocumentValue, present } from '@aleph/shared'
 import { textLinks } from '../db/links.js'
 import { statement } from '../db/statements.js'
+import { builtLineOf } from '../services/built-rows.js'
 import { blockLabel } from '../services/code-blocks.js'
 import { deferredLabelsFrom } from '../services/labels.js'
 import { stripOrgLinks } from '../services/org-links.js'
@@ -75,6 +76,8 @@ export const SETTINGS: readonly SettingsTable[] = [
   // undo, and the next open rebuilds without it (EA4, `namesTrashedSchema`).
   { table: 'tag_extends', key: ['tag_id', 'parent_id'], owner: 'tag_id', rank: 'position', where: 'parent_id NOT IN (SELECT block_id FROM trash)', undoKept: true },
   { table: 'tag_tasks', key: ['tag_id'], owner: 'tag_id' },
+  // A tag's `:TEXT_BY: formula`: its rows' text is built (docs/plans/built-text.md, D10).
+  { table: 'tag_text_formulas', key: ['tag_id'], owner: 'tag_id' },
   { table: 'tag_clippings', key: ['tag_id'], owner: 'tag_id' },
   { table: 'tag_children', key: ['tag_id'], owner: 'tag_id', where: 'child_id NOT IN (SELECT block_id FROM trash)', undoKept: true },
   // A field's heading and switch per tag, by the field, the tag by its name
@@ -218,8 +221,7 @@ export class DocumentReader {
     // The files write when a task closed while it is done (`CLOSED:`): a
     // merge can keep one device's tick undone and the other's time.
     if (row.task_state !== 'done') delete own['closed']
-    const text = this.text(row.content, row.kind)
-    if (text !== '') own['text'] = text
+    this.ownText(id, row, own)
     if (row.template_tag !== null && row.template_tag !== '') own['templateTag'] = this.tagId(row.template_tag)
 
     // Its places: the Library's mark, or where a clone is written in full and the others.
@@ -241,6 +243,22 @@ export class DocumentReader {
       .map(name => this.tagId(name))
       .sort()
     return { own, tags, fields: this.fields(id) }
+  }
+
+  /**
+   * A block's text, in `own`: a built row's is its typed text, beside its
+   * `:TEXT_BY:` (`textBy`: `typed`, or the building tag's id) and, once
+   * building stopped, the `:TEXT:` it keeps (`typed`). Its built text is each
+   * computer's own to build (docs/plans/built-text.md, D10).
+   */
+  private ownText(id: string, row: BlockRow, own: Record<string, OwnValue>): void {
+    const line = builtLineOf(this.db, id)
+    const text = this.text(line === undefined || line.stopped ? row.content : line.typed, row.kind)
+    if (text !== '') own['text'] = text
+    if (line === undefined) return
+    if (line.stopped) own['textBy'] = 'typed'
+    else if (line.by !== null) own['textBy'] = line.by
+    if (line.stopped && line.typed !== row.content) own['typed'] = this.text(line.typed, row.kind)
   }
 
   /**

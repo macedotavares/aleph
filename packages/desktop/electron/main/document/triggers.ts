@@ -119,6 +119,17 @@ const WATCHED: readonly Watch[] = [
   { table: 'tag_colors', names: (r) => [{ kind: 's:tag_colors', id: `${r}.tag_id` }] },
   { table: 'tag_extends', names: (r) => [{ kind: 's:tag_extends', id: `${r}.tag_id` }] },
   { table: 'tag_tasks', names: (r) => [{ kind: 's:tag_tasks', id: `${r}.tag_id` }] },
+  // A tag's text formula: its row, and its carriers, whose records name the building tag while they carry two such tags.
+  {
+    table: 'tag_text_formulas',
+    names: (r) => [
+      { kind: 's:tag_text_formulas', id: `${r}.tag_id` },
+      { kind: 'tagIdentity', id: TAG_NAME(`${r}.tag_id`) },
+    ],
+  },
+  // A built row's line: its record's text is its typed text (docs/plans/built-text.md, D10). The editor's parts and a
+  // build's error are the index's own.
+  { table: 'built_rows', names: (r) => [{ kind: 'block', id: `${r}.block_id` }], when: changed('block_id', 'tag_id', 'typed', 'stopped') },
   { table: 'tag_clippings', names: (r) => [{ kind: 's:tag_clippings', id: `${r}.tag_id` }] },
   { table: 'tag_children', names: (r) => [{ kind: 's:tag_children', id: `${r}.tag_id` }] },
   { table: 'tag_field_settings', names: (r) => [{ kind: 's:tag_field_settings', id: `${r}.property_id` }] },
