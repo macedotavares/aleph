@@ -20,6 +20,15 @@ the check that holds it, or a line saying why none can be written (since 2026-12
 - `docs/engine.md` is how the engine works, area by area, with each area's rules and
   the tests that hold them. An area's new rule goes there, not here.
 
+**Where the docs live.** `docs/` is a checkout of the private repository
+`macedotavares/aleph-docs` (its root holds a `docs/` folder), laid over aleph's own
+`docs/` and ignored by aleph's git, except the paths aleph tracks itself (`quality/`,
+`formats/`, `dependencies.md`, `repo-map.md`, `copy-audit.md`). One copy: pull before
+editing a doc, commit and push it to aleph-docs, never to aleph. On the Mac its git dir
+is `~/Documents/claude/aleph-docs.git`: `git --git-dir=$HOME/Documents/claude/aleph-docs.git pull`.
+The identity is the personal noreply address. No check holds this: it depends on each
+machine's checkout.
+
 **A stage** is one PR, planned in `docs/plans/<stage>.md` before code. The commit
 that ships it marks it `(✅ shipped <date>)` in the roadmap, moves its write-up to
 `docs/archive/roadmap-shipped.md`, raises the root `package.json`'s version to
