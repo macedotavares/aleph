@@ -5,7 +5,9 @@
 // reloaded index holds what a load of the edited files builds, the rows the
 // levels give among them: a day made in the file carries its level's tag, a
 // day gone carries none, and a day retagged by hand keeps what its level
-// gives.
+// gives. The fresh load takes the note of what the reloaded index lists as
+// behind, as `reload-plan.test.ts` explains: a node renamed outside Aleph is
+// listed by the reload, and its holders' lines read as following it in both.
 
 import { describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -20,15 +22,16 @@ import { reloadByHeading } from './reload-plan.js'
 import type { WorkspaceTexts } from './reload-types.js'
 import { graphDiff } from './test-support.js'
 import { syncTagTemplate } from '../services/tag-blocks.js'
+import { behindNote, type BehindEntry } from '../services/labels-behind.js'
 import { settingsFromIndex, writeSettingsToIndex } from '../workspace-settings.js'
 import { listRowsApart } from '../../../test-support/list-rows.js'
 import { EDITS, NOW, UUID, corpus, graphText, load, oneEditAtSixSeeds, saved } from '../../../test-support/reload-harness.js'
 
-/** A load of `texts` into a fresh index whose settings name `tags`, as an open's index holds its settings before its load. */
-function loadWith(texts: WorkspaceTexts, dir: string, tags: CalendarTagsSettings): Database {
+/** A load of `texts` into a fresh index whose settings name `tags`, as an open's index holds its settings before its load, with the note of the nodes `behind`. */
+function loadWith(texts: WorkspaceTexts, dir: string, tags: CalendarTagsSettings, behind?: ReadonlyMap<string, BehindEntry>): Database {
   const db = openDatabase(dir)
   writeSettingsToIndex(db, { ...settingsFromIndex(db), calendarTags: tags }, NOW)
-  loadFiles(db, texts.text, { zone: hostTimeZone(), trash: texts.trash, now: NOW })
+  loadFiles(db, texts.text, { zone: hostTimeZone(), trash: texts.trash, now: NOW, ...(behind === undefined ? {} : { behind }) })
   return db
 }
 
@@ -62,7 +65,7 @@ function compare(change: (before: WorkspaceTexts) => WorkspaceTexts): string {
       if (!reloaded.ok) return `refused: ${reloaded.reason}`
       const counts = listRowsApart(kept, 'the kept list counts after the reload')
       if (counts !== '') return counts
-      const fresh = loadWith(after, join(root, 'fresh'), tags)
+      const fresh = loadWith(after, join(root, 'fresh'), tags, behindNote(kept))
       try {
         const known = new Set([...after.text.matchAll(UUID), ...after.trash.matchAll(UUID)].map((m) => m[0]))
         return graphDiff(graphText(kept, known), graphText(fresh, known))

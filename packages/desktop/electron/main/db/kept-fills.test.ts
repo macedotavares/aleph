@@ -184,8 +184,9 @@ describe('v47, which fields name each node, filled from the rows an index holds'
 
 describe("v52, the tags' lineage, filled from the rows an index holds", () => {
   it('holds each live tag with the tags it extends, and the nearest binding of each property up its lineage', () => {
-    // The index as version 51 held it: the two views, and none of the tables, the indexes and the views v52 makes.
-    takeOff(['tag_lineage_*'], ['tag_lineage', 'effective_tag_properties'])
+    // The index as version 51 held it: the two views, and none of the tables, the indexes and the views v52 makes,
+    // nor v60's triggers, which read the lineage's table.
+    takeOff(['tag_lineage_*', 'builds_owed_*'], ['tag_lineage', 'effective_tag_properties'])
     db.exec('DROP VIEW tag_lineage_walk; DROP VIEW effective_tag_properties_nearest; DROP INDEX idx_tag_extends_parent; DROP INDEX idx_tag_properties_property')
     for (const view of ['tag_lineage', 'effective_tag_properties']) {
       db.exec((new RegExp(`CREATE VIEW ${view} AS[\\s\\S]*?;\\n`).exec(BASELINE_SCHEMA) ?? [''])[0])
