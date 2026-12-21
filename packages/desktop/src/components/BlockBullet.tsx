@@ -12,6 +12,8 @@ interface BlockBulletProps {
    * folded, it draws the disc. Its fields count, empty ones too (#1521).
    */
   hasHiddenContent: boolean
+  /** The row's only fold is a query panel with no results under it: nothing folded is drawn, so no disc (#1667). */
+  noDisc?: boolean
   // What the bullet's tooltip says: the block's times (lib/block-times.ts).
   title?: string | undefined
   collapsed: boolean
@@ -56,6 +58,7 @@ const DOUBLE_CLICK = 250
 
 export function BlockBullet({
   hasHiddenContent,
+  noDisc = false,
   title,
   collapsed,
   glyph,
@@ -161,8 +164,9 @@ export function BlockBullet({
   // A disc behind the glyph says the row hides content. `data-glyph` and
   // `data-collapsed` name the drawing for the drag layer and the specs, so
   // neither reads it off the SVG's geometry.
-  const halo = hasHiddenContent && collapsed
-  const haloFill = hasHiddenContent && tints !== undefined ? haloGradient(tints) : null
+  const drawn = hasHiddenContent && !noDisc
+  const halo = drawn && collapsed
+  const haloFill = drawn && tints !== undefined ? haloGradient(tints) : null
   const bulletClasses = ['outline-item-bullet']
   if (isLineGlyph(glyph)) bulletClasses.push('is-line')
   if (passive) bulletClasses.push('is-passive')
@@ -176,7 +180,7 @@ export function BlockBullet({
         {...(halo ? { 'data-collapsed': '' } : {})}
         onMouseDown={inert ? undefined : handleMouseDown}
       >
-        <BulletShape glyph={glyph} halo={hasHiddenContent} haloShown={halo} haloFill={haloFill} />
+        <BulletShape glyph={glyph} halo={drawn} haloShown={halo} haloFill={haloFill} />
       </span>
     </span>
   )

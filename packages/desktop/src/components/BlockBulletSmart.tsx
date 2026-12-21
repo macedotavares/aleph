@@ -9,6 +9,8 @@ interface BlockBulletSmartProps {
   title?: string | undefined
   ancestorIds: string[]
   hasHiddenContent: boolean
+  /** Forwarded to BlockBullet. */
+  noDisc?: boolean | undefined
   glyph: BulletGlyph
   onHoist: (blockId: string, ancestorIds: string[]) => void | Promise<void>
   // A double click with Cmd or Shift opens the block elsewhere. Forwarded to BlockBullet.
@@ -39,6 +41,7 @@ export function BlockBulletSmart({
   title,
   ancestorIds,
   hasHiddenContent,
+  noDisc,
   glyph,
   onHoist,
   onOpenElsewhere,
@@ -54,6 +57,7 @@ export function BlockBulletSmart({
     <BlockBullet
       title={title}
       hasHiddenContent={hasHiddenContent}
+      noDisc={noDisc === true}
       collapsed={collapsed}
       glyph={glyph}
       onToggleCollapse={toggle}

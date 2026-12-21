@@ -120,7 +120,7 @@ function OutlineItemRow(props: OutlineItemProps) {
   } = shape
 
   const {
-    bulletHasHiddenContent,
+    bulletFold,
     children,
     closePortal,
     collapsed,
@@ -292,7 +292,7 @@ function OutlineItemRow(props: OutlineItemProps) {
           collapseKey={effectiveCollapseKey}
           foldable={!openWhatever}
           foldShows={foldShows}
-          holds={bulletHasHiddenContent}
+          holds={bulletFold.hasHiddenContent}
           propertyValueId={propertyValueId}
           propertyId={propertyId}
           libraryEntry={isLibraryEntry}
@@ -311,7 +311,7 @@ function OutlineItemRow(props: OutlineItemProps) {
               blockId={item.block.id}
               title={bulletTimesTitle}
               ancestorIds={ancestorIds}
-              hasHiddenContent={bulletHasHiddenContent}
+              {...bulletFold}
               glyph="dot"
               onHoist={onHoist}
               onOpenElsewhere={openElsewhere}
@@ -471,7 +471,7 @@ function OutlineItemRow(props: OutlineItemProps) {
         stayOpen={decoration.dayHeading === true}
         foldable={!openWhatever && listDress === null}
         foldShows={foldShows}
-        holds={bulletHasHiddenContent}
+        holds={bulletFold.hasHiddenContent}
         pillMode={isPill || isVirtualPill}
         {...(itemClass !== undefined ? { itemClassName: itemClass } : {})}
         onItemClick={openFromCard(listDress, hoistFromBullet, item.block.id, ancestorIds)}
@@ -505,7 +505,7 @@ function OutlineItemRow(props: OutlineItemProps) {
             blockId={item.block.id}
             title={bulletTimesTitle}
             ancestorIds={ancestorIds}
-            hasHiddenContent={bulletHasHiddenContent}
+            {...bulletFold}
             glyph={bulletGlyph}
             onHoist={hoistFromBullet}
             onOpenElsewhere={openElsewhere}
