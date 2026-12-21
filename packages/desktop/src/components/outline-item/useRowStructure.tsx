@@ -330,6 +330,9 @@ export function useRowStructure(props: OutlineItemProps, fromShape: ReturnType<t
   // collapse affordance from the bullet in that case.
   const isInNonCollapsibleHost = belowSlotAppend != null
   const bulletHasHiddenContent = isInNonCollapsibleHost ? false : hasHiddenContent
+  // A search node with no results folds its query panel alone, which stays
+  // openable from the bullet but draws no disc (#1667).
+  const bulletNoDisc = searchPanel && !hasChildren && !hasInheritedFields && !hasProperties && !hasSettingsRows && !listsItems
   // The row's open fold shows something besides rows: a search node's
   // query, or its Properties section. Cmd+Opt+← closes the row with its
   // level, rows under it or none; the query panel keeps its own state (your
@@ -449,7 +452,7 @@ export function useRowStructure(props: OutlineItemProps, fromShape: ReturnType<t
 
   return {
     addTagSlotRow,
-    bulletHasHiddenContent,
+    bulletFold: { hasHiddenContent: bulletHasHiddenContent, noDisc: bulletNoDisc },
     bump,
     childCount,
     children,

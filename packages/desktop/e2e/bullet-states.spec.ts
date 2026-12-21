@@ -91,3 +91,37 @@ test('a tagged bullet stands as bright as a plain one: dot and magnifier, at res
     await ws.close()
   }
 })
+
+// A search node with no results folds its query panel alone: its bullet draws
+// no disc, as a row with nothing under it draws none (#1667). With results
+// the folded bullet draws it.
+test('a folded search node draws its disc only when it has results', async () => {
+  const none = 'bs000000-0000-4000-a000-000000000021'
+  const some = 'bs000000-0000-4000-a000-000000000022'
+  const org = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Nothing found
+${drawer(none, ':KIND: search\n:QUERY: {"filter":{"kind":"text","text":"zzqxnomatch"}}\n')}*** Needle row
+${drawer(some, ':KIND: search\n:QUERY: {"filter":{"kind":"text","text":"needle"}}\n')}*** A needle in a haystack
+${drawer('bs000000-0000-4000-a000-000000000023')}** Library
+${drawer('00000000-0000-0000-0000-000000000002')}`
+  const ws = await launchWith(org)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Notebook')
+    const bulletOf = (id: string) => page.locator(`.app-main .outline-item-row[data-row-block-id="${id}"]`).first().locator('.outline-item-bullet')
+    // Fold both, whatever state each opened in.
+    for (const id of [none, some]) {
+      await expect(bulletOf(id)).toBeVisible()
+      if ((await bulletOf(id).getAttribute('data-collapsed')) === null) {
+        await bulletOf(id).click()
+      }
+    }
+    await expect(bulletOf(some).locator('.outline-item-bullet-halo')).toHaveCount(1)
+    await expect(bulletOf(some)).toHaveAttribute('data-collapsed', '')
+    await expect(bulletOf(none).locator('.outline-item-bullet-halo')).toHaveCount(0)
+    await expect(bulletOf(none)).not.toHaveAttribute('data-collapsed', '')
+  } finally {
+    await ws.close()
+  }
+})
