@@ -125,14 +125,18 @@ dialog.lightbox button { position: absolute; top: 0.75rem; right: 0.75rem; width
 dialog.lightbox button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 dialog.lightbox::backdrop { background: var(--background); }
 
-/* The theme choice in the top bar: three icon buttons, shown once the page's script runs (hidden, not removed, so the menu never shifts). */
+/* The theme button: one icon in the accent colour, the theme in use, and a click steps to the next. It sits in the
+   menu, and floats at the bottom right of the screen once the page leaves a free margin beside its frame
+   (60rem, centred) for it, so it never covers text. It shows once the page's script runs (hidden, not removed,
+   so the menu never shifts). */
 .menu { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1.25rem; }
-.theme { display: flex; gap: 0.125rem; align-items: center; visibility: hidden; }
+.theme { display: inline-flex; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem; padding: 0; color: var(--accent); background: none; border: 0; border-radius: 0.5rem; cursor: pointer; visibility: hidden; }
 .theme[data-ready] { visibility: visible; }
-.theme button { display: inline-flex; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem; padding: 0; color: var(--muted); background: none; border: 0; border-radius: 0.5rem; cursor: pointer; }
-.theme button:hover { color: var(--text); }
-.theme button[aria-pressed='true'] { color: var(--on-accent); background: var(--accent); }
-.theme button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.theme:hover { color: var(--accent-hover); }
+.theme:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.theme svg { display: none; }
+:root:not([data-theme]) .theme .icon-auto, :root[data-theme='light'] .theme .icon-light, :root[data-theme='dark'] .theme .icon-dark { display: block; }
+@media (min-width: 68rem) { .theme { position: fixed; right: 1rem; bottom: 1rem; } }
 main { overflow-wrap: anywhere; }
 table { display: block; max-width: 100%; overflow-x: auto; }
 pre, code { font-family: var(--mono); font-size: 0.9em; }
@@ -159,11 +163,14 @@ p:has(> .button) { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 1.5rem 
 
 /* The top bar stays at the top of the screen and slides away while you read down (a few lines of script in the layout). */
 html { scroll-padding-top: 5rem; }
-.bar { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--background) 72%, transparent); -webkit-backdrop-filter: blur(14px) saturate(1.6); backdrop-filter: blur(14px) saturate(1.6); border-bottom: 1px solid transparent; transition: transform 0.2s ease, border-color 0.2s ease; }
+/* The bar slides by its sticky offset, and its frosted glass is a layer of its own: a transform or a filter on the
+   bar itself would hold the floating theme choice inside the bar, and away from the screen's corner. */
+.bar { position: sticky; top: 0; z-index: 10; border-bottom: 1px solid transparent; transition: top 0.2s ease, border-color 0.2s ease; }
+.bar::before { content: ''; position: absolute; inset: 0; z-index: -1; background: color-mix(in srgb, var(--background) 72%, transparent); -webkit-backdrop-filter: blur(14px) saturate(1.6); backdrop-filter: blur(14px) saturate(1.6); }
 .bar.scrolled { border-bottom-color: color-mix(in srgb, var(--text) 10%, transparent); }
-.bar.away { transform: translateY(-100%); }
-/* Where a browser can't blur what is behind the bar, it stays solid so the text under it never shows through. */
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .bar { background: var(--background); } }
+.bar.away { top: calc(-1 * var(--bar-height, 10rem)); }
+/* Where a browser can't blur what is behind the glass, it stays solid so the text under it never shows through. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .bar::before { background: var(--background); } }
 @media (prefers-reduced-motion: reduce) { .bar { transition: none; } }
 
 /* An accordion (a part of a page between <!-- accordion --> and its end, like the FAQ): each question is a line you click, with a chevron that turns when its answer opens. */
@@ -191,7 +198,7 @@ html { scroll-padding-top: 5rem; }
 main > .hero > * { max-width: 36rem; }
 .hero h1 { font-size: var(--size-headline); line-height: 1.02; letter-spacing: -0.035em; margin: 0 0 1.5rem; }
 .hero p { font-size: var(--size-sub); line-height: 1.45; color: var(--muted); margin: 0; }
-.hero p:has(> .button) { margin: 1.75rem 0 0.75rem; font-size: 1.0625rem; }
+.hero p:has(> .button) { margin: 2.5rem 0 0.75rem; font-size: 1.0625rem; }
 .hero .hero-note { font-size: 0.9375rem; margin: 0; }
 main > .hero-shot { max-width: 100%; position: relative; isolation: isolate; margin: 2.5rem 0 3rem; }
 .hero-shot::before { content: ''; position: absolute; inset: 6% 0 -4%; z-index: -1; filter: blur(48px); opacity: 0.55;
