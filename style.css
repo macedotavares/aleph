@@ -12,6 +12,25 @@
   --font: 'Geist Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --title: 'Source Serif 4 Variable', ui-serif, Georgia, serif;
   --mono: 'Geist Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
+  /* The type scale: each step about 1.41 times the one below, from the text's 17px. The two largest shrink
+     on narrow screens. The home page's headline is the top step; every other page's title is one below it. */
+  --size-text: 1.0625rem;
+  --size-sub: 1.5rem;
+  --size-section: clamp(1.625rem, 3.6vw, 2.125rem);
+  --size-title: clamp(2.75rem, 6.5vw, 4.25rem);
+  --size-headline: clamp(3.25rem, 9vw, 6rem);
+  /* The illustrations' colours: the app icon's teal, blue and violet disc and its coral to orchid pill.
+     Each -deep is for text on a tint of its colour. scripts/illustrations.mjs draws with these. */
+  --ill-card: #ffffff; --ill-edge: rgb(28 28 30 / 0.08); --ill-ink: #1c1c1e; --ill-muted: #6b6b70; --ill-guide: rgb(28 28 30 / 0.12);
+  --ill-tint: 0.14; --ill-shadow: 0.13; --ill-glow: 0.22;
+  --ill-teal: #58b8ae; --ill-teal-deep: #1f7a70; --ill-sky: #4f93c6; --ill-sky-deep: #2a689a;
+  --ill-blue: #5a80dc; --ill-blue-deep: #3453b0; --ill-violet: #7a72ee; --ill-violet-deep: #4b40c4;
+  --ill-orchid: #b85acf; --ill-orchid-deep: #8a2fa6; --ill-magenta: #e0488c; --ill-magenta-deep: #ad1f66;
+  --ill-coral: #fd4a6c; --ill-coral-deep: #c81f45;
+  /* The logo's own colours, which the illustrations' discs and gradients use in both themes, as the logo does. */
+  --ill-logo-teal: #58b8ae; --ill-logo-sky: #4f93c6; --ill-logo-blue: #5a80dc; --ill-logo-violet: #7a72ee;
+  --ill-logo-orchid: #b85acf; --ill-logo-magenta: #e0488c; --ill-logo-coral: #fd4a6c;
+  --ill-logo-mint: #6ed2b8; --ill-logo-ice: #8fd8ee; --ill-logo-core: #bfeaf6;
 }
 /* The dark values apply when the visitor chose Dark in the top bar, or chose nothing and their screen is dark. */
 :root[data-theme='dark'] {
@@ -24,6 +43,12 @@
   --on-accent: #161618;
   --accent-mid: #8fb4ff;
   --gradient: linear-gradient(135deg, #6fd0c4, #8fb4ff 50%, #a79bff);
+  --ill-card: #222226; --ill-edge: rgb(255 255 255 / 0.09); --ill-ink: #ececee; --ill-muted: #9a9aa2; --ill-guide: rgb(255 255 255 / 0.14);
+  --ill-tint: 0.2; --ill-shadow: 0.45; --ill-glow: 0.3;
+  --ill-teal: #6fd0c4; --ill-teal-deep: #8fe0d6; --ill-sky: #7fc2ee; --ill-sky-deep: #a3d4f5;
+  --ill-blue: #8fb4ff; --ill-blue-deep: #b0caff; --ill-violet: #a79bff; --ill-violet-deep: #c4bbff;
+  --ill-orchid: #d08aea; --ill-orchid-deep: #e2adf2; --ill-magenta: #ff7aae; --ill-magenta-deep: #ffa3c6;
+  --ill-coral: #ff8fa0; --ill-coral-deep: #ffb0bc;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
@@ -36,6 +61,12 @@
     --on-accent: #161618;
     --accent-mid: #8fb4ff;
     --gradient: linear-gradient(135deg, #6fd0c4, #8fb4ff 50%, #a79bff);
+    --ill-card: #222226; --ill-edge: rgb(255 255 255 / 0.09); --ill-ink: #ececee; --ill-muted: #9a9aa2; --ill-guide: rgb(255 255 255 / 0.14);
+    --ill-tint: 0.2; --ill-shadow: 0.45; --ill-glow: 0.3;
+    --ill-teal: #6fd0c4; --ill-teal-deep: #8fe0d6; --ill-sky: #7fc2ee; --ill-sky-deep: #a3d4f5;
+    --ill-blue: #8fb4ff; --ill-blue-deep: #b0caff; --ill-violet: #a79bff; --ill-violet-deep: #c4bbff;
+    --ill-orchid: #d08aea; --ill-orchid-deep: #e2adf2; --ill-magenta: #ff7aae; --ill-magenta-deep: #ffa3c6;
+    --ill-coral: #ff8fa0; --ill-coral-deep: #ffb0bc;
   }
 }
 * { box-sizing: border-box; }
@@ -61,9 +92,12 @@ nav a[aria-current='page'] { color: var(--text); }
 a { color: var(--accent); }
 a:hover { color: var(--accent-hover); }
 ::selection { background: color-mix(in srgb, var(--accent-hover) 28%, transparent); }
-h1, h2, h3 { font-family: var(--title); font-weight: 600; line-height: 1.25; letter-spacing: -0.01em; margin: 2rem 0 0.75rem; }
-h1 { font-size: 2.25rem; letter-spacing: -0.02em; margin-top: 1rem; }
-h2 { font-size: 1.625rem; margin-top: 3rem; }
+/* Headings take the type scale's steps (--size-* at the top), so each level stands well apart from the next.
+   Balanced lines, so a heading never ends on one word alone. */
+h1, h2, h3 { font-family: var(--title); font-weight: 600; line-height: 1.2; letter-spacing: -0.015em; margin: 2rem 0 0.75rem; text-wrap: balance; }
+h1 { font-size: var(--size-title); line-height: 1.08; letter-spacing: -0.03em; margin: 1rem 0 1.25rem; }
+h2 { font-size: var(--size-section); margin-top: 3.5rem; }
+h3 { font-size: var(--size-sub); }
 img, video, iframe { max-width: 100%; height: auto; }
 /* A screenshot takes the width of the frame and sits on a soft shadow; its own corners are round. */
 main > p:has(> .shot) { max-width: 100%; margin: 1rem 0 3.5rem; }
@@ -155,8 +189,8 @@ html { scroll-padding-top: 5rem; }
 /* The home page's top: a large headline, the download buttons and one big picture on a soft glow in the logo's colours. */
 .hero { padding: 2rem 0 0; }
 main > .hero > * { max-width: 36rem; }
-.hero h1 { font-size: clamp(2.5rem, 7vw, 3.75rem); line-height: 1.08; letter-spacing: -0.025em; margin: 0 0 1rem; }
-.hero p { font-size: 1.25rem; line-height: 1.5; color: var(--muted); margin: 0; }
+.hero h1 { font-size: var(--size-headline); line-height: 1.02; letter-spacing: -0.035em; margin: 0 0 1.5rem; }
+.hero p { font-size: var(--size-sub); line-height: 1.45; color: var(--muted); margin: 0; }
 .hero p:has(> .button) { margin: 1.75rem 0 0.75rem; font-size: 1.0625rem; }
 .hero .hero-note { font-size: 0.9375rem; margin: 0; }
 main > .hero-shot { max-width: 100%; position: relative; isolation: isolate; margin: 2.5rem 0 3rem; }
@@ -166,8 +200,25 @@ main > .hero-shot { max-width: 100%; position: relative; isolation: isolate; mar
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .hero-shot::before { opacity: 0.3; } }
 .hero-shot > p { margin: 0; max-width: 100%; }
 .hero-shot .shot img { filter: drop-shadow(0 0 1px rgb(0 0 0 / 0.3)) drop-shadow(0 1rem 2.5rem rgb(0 0 0 / 0.2)); }
-/* Four short points, two across on a wide screen. */
-main > .points { max-width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.75rem 2.5rem; margin: 2.5rem 0; }
-.points p { margin: 0; font-size: 1rem; line-height: 1.55; }
-.points strong { display: block; font-family: var(--title); font-size: 1.1875rem; font-weight: 600; margin-bottom: 0.25rem; }
-@media (max-width: 40rem) { main > .points { grid-template-columns: minmax(0, 1fr); } }
+/* The points: each is its picture, then its text, as two paragraphs. On a wide screen they sit side by side,
+   one point to a row, the picture on the left, then on the right, in turn. On a narrow one the picture is above.
+   The middle column is what makes the picture wider than the text on either side: a picture spans it and its
+   own column, the text takes the outer one. */
+/* The home page's points, one row each, the picture and the words side by side, swapping sides from one
+   point to the next. The picture takes a little more than half. On a phone the picture sits above. */
+main > .points { max-width: 100%; display: grid; gap: 4.5rem; margin: 3.5rem 0 4.5rem; }
+.point { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); align-items: center; gap: 1rem 3rem; }
+.point:nth-child(even) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); }
+.point:nth-child(even) > .point-text { order: -1; }
+.point > p { margin: 0; }
+.point-text > h3 { margin: 0 0 0.75rem; }
+.point-text > p { margin: 0; font-size: 1.0625rem; line-height: 1.6; }
+.point-text > p + p { margin-top: 0.75rem; }
+@media (max-width: 48rem) {
+  main > .points { gap: 3rem; }
+  .point, .point:nth-child(even) { grid-template-columns: minmax(0, 1fr); }
+  .point:nth-child(even) > .point-text { order: 0; }
+}
+/* An illustration, drawn into the page so it takes the site's fonts and the theme's colours. */
+.art { display: block; }
+.art svg { display: block; width: 100%; height: auto; overflow: visible; }
