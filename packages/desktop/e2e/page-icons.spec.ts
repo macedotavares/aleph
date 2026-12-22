@@ -327,23 +327,31 @@ for (const theme of ['light', 'dark'] as const) {
       const found = page.locator('.global-search-item', { hasText: 'Trip plans' }).first()
       await expect(found.locator('.node-icon')).toHaveText('🧭')
       await park()
-      const textBox = await found.evaluate((el) => {
-        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
-        for (let n = walker.nextNode(); n !== null; n = walker.nextNode()) {
-          const i = (n.textContent ?? '').indexOf('T')
-          if (i < 0) continue
-          const range = document.createRange()
-          range.setStart(n, i)
-          range.setEnd(n, i + 1)
-          const b = range.getBoundingClientRect()
-          return { x: b.x + 1, y: b.y + 2, width: b.width - 2, height: b.height - 4 }
-        }
-        return null
-      })
-      // The typed word's band sits behind that "T": the band's corner is no ink, the letter is.
-      const caps = await inkIn(page, present(textBox))
-      const searchIcon = await elementInk(page, found.locator('.node-icon'), 0)
-      gaps['suggestion'] = centreBelow(searchIcon, present(caps))
+      // The line "Search by meaning is getting ready" can land above the
+      // results while they are read and push them a line down: the "T" was
+      // read where the result stood and the icon where it went, 24.5 px apart
+      // (2026-12-22). A read counts only when the result stood still through it.
+      await expect(async () => {
+        const before = await found.boundingBox()
+        const textBox = await found.evaluate((el) => {
+          const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+          for (let n = walker.nextNode(); n !== null; n = walker.nextNode()) {
+            const i = (n.textContent ?? '').indexOf('T')
+            if (i < 0) continue
+            const range = document.createRange()
+            range.setStart(n, i)
+            range.setEnd(n, i + 1)
+            const b = range.getBoundingClientRect()
+            return { x: b.x + 1, y: b.y + 2, width: b.width - 2, height: b.height - 4 }
+          }
+          return null
+        })
+        // The typed word's band sits behind that "T": the band's corner is no ink, the letter is.
+        const caps = await inkIn(page, present(textBox))
+        const searchIcon = await elementInk(page, found.locator('.node-icon'), 0)
+        expect(await found.boundingBox(), 'the result stood still while it was read').toEqual(before)
+        gaps['suggestion'] = centreBelow(searchIcon, present(caps))
+      }).toPass({ intervals: [150], timeout: 10_000 })
       await page.keyboard.press('Escape')
 
       // The page's own title and, on a page under it, the crumb to it.

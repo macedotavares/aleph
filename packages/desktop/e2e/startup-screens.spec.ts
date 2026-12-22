@@ -10,7 +10,7 @@
 import { expect, test } from '@playwright/test'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join, parse } from 'node:path'
 import { _electron as electron, type ElectronApplication, type Page } from 'playwright'
 import { APP, HIDDEN_WINDOW, quitApp, writeWorkspaceText } from './workspace.js'
 import { drawer } from '../test-support/org-headings.js'
@@ -143,7 +143,12 @@ test('a short window scrolls the screen and cuts none of it off at the top', asy
 
 test('a path that fits on a line takes a line of its own, unbroken', async () => {
   const launched = await launch((root) => {
-    const gone = join(root, 'gone', 'Notebook')
+    // A path short enough for the 440 px column, which holds about 59 of the
+    // path's characters (12 px Geist Mono): a folder at the top of the disk,
+    // named after the test's own and never made. Under tmpdir() the path took
+    // 95 characters on the Mac (/private/var/folders/…/T/…), so it broke onto
+    // two lines whatever the screen did (2026-12-22).
+    const gone = join(parse(root).root, basename(root), 'gone', 'Notebook')
     return { workspaceDir: gone, recentWorkspaces: [gone] }
   })
   const { page } = launched
@@ -152,14 +157,27 @@ test('a path that fits on a line takes a line of its own, unbroken', async () =>
     // As tall as the same box holding one letter: one line.
     const heights = await page.evaluate(() => {
       const code = document.querySelector<HTMLElement>('.workspace-setup-sub code')
-      if (code === null) throw new Error('no path')
+      const sentence = code?.parentElement
+      if (code === null || sentence == null) throw new Error('no path')
       const one = code.cloneNode() as HTMLElement
       one.textContent = 'x'
       code.after(one)
-      const out = { path: code.getBoundingClientRect().height, line: one.getBoundingClientRect().height }
+      // The same path held on one line, to check the test's premise: it fits the column.
+      const unbroken = code.cloneNode(true) as HTMLElement
+      unbroken.style.whiteSpace = 'nowrap'
+      unbroken.style.maxWidth = 'none'
+      code.after(unbroken)
+      const out = {
+        path: code.getBoundingClientRect().height,
+        line: one.getBoundingClientRect().height,
+        wide: unbroken.getBoundingClientRect().width,
+        column: sentence.clientWidth,
+      }
       one.remove()
+      unbroken.remove()
       return out
     })
+    expect(heights.wide, "the test's path fits the column on one line").toBeLessThan(heights.column)
     expect(Math.abs(heights.path - heights.line)).toBeLessThanOrEqual(0.5)
   } finally {
     await close(launched)
