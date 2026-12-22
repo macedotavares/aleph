@@ -1,16 +1,17 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Open source</title><link rel="icon" type="image/svg+xml" href="/aleph/logo.svg"><script>
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Open source</title><meta name="description" content="Aleph's code is on GitHub under the GPL. How to test it, suggest ideas or write code, and the open-source projects it's built on."><link rel="icon" type="image/svg+xml" href="/aleph/logo.svg"><script>
       // The visitor's theme choice, applied before the page paints so it never flashes the other one.
       try { const t = localStorage.getItem('theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t } catch {}
-    </script><link rel="stylesheet" href="/aleph/style.css?v=12b788c7ab"><script async data-goatcounter="https://aleph-website.goatcounter.com/count" src="//gc.zgo.at/count.js"></script><link rel="stylesheet" href="/aleph/_astro/about.BVG2PVfh.css"></head><body><div class="bar"><header><a class="name" href="/aleph/"><img src="/aleph/logo.svg" alt="" width="28" height="28"><span>Aleph</span></a><nav><a href="/aleph/features">Features</a><a href="/aleph/download">Download</a><a href="/aleph/changelog">Changelog</a><a href="/aleph/roadmap">Roadmap</a><a href="/aleph/open-source" aria-current="page">Open source</a><a href="/aleph/faq">FAQ</a><a href="/aleph/about">About</a></nav><button type="button" class="theme" aria-label="Theme: Auto"><svg class="icon-auto" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"></rect><path d="M8 20h8M12 16v4"></path></svg><svg class="icon-light" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path></svg><svg class="icon-dark" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"></path></svg></button></header></div><main><h1 id="open-source">Open source</h1>
+    </script><link rel="stylesheet" href="/aleph/style.css?v=e280e98f0f"><script async data-goatcounter="https://aleph-website.goatcounter.com/count" src="//gc.zgo.at/count.js"></script><link rel="stylesheet" href="/aleph/_astro/about.BVG2PVfh.css"></head><body><div class="bar"><header><a class="name" href="/aleph/"><img src="/aleph/logo.svg" alt="" width="28" height="28"><span>Aleph</span></a><nav><a href="/aleph/features">Features</a><a href="/aleph/download">Download</a><a href="/aleph/changelog">Changelog</a><a href="/aleph/roadmap">Roadmap</a><a href="/aleph/open-source" aria-current="page">Open source</a><a href="/aleph/faq">FAQ</a><a href="/aleph/about">About</a></nav><button type="button" class="theme" aria-label="Theme: Auto"><svg class="icon-auto" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"></rect><path d="M8 20h8M12 16v4"></path></svg><svg class="icon-light" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path></svg><svg class="icon-dark" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"></path></svg></button></header></div><main><h1 id="open-source">Open source</h1>
 <ul>
 <li><a href="https://github.com/macedotavares/aleph" target="_blank" rel="noopener noreferrer">GitHub repository</a></li>
 <li><a href="https://github.com/macedotavares/aleph/issues" target="_blank" rel="noopener noreferrer">Report a bug or suggest an idea</a></li>
-<li>Licence: GPL-3.0-or-later, and AGPL-3.0-or-later for the instance server.</li>
+<li>Licence: GPL-3.0-or-later for the app. The server for publishing (phase 3) is under AGPL-3.0-or-later.</li>
 </ul>
 <h2 id="how-to-contribute">How to contribute</h2>
-<p>I’m looking for testers, ideas and code, and all three are welcome.</p>
-<p><strong>Test it.</strong> Install Aleph from the <a href="/aleph/download">download page</a>, use it on real notes, and tell me what breaks or confuses you. <a href="https://github.com/macedotavares/aleph/issues" target="_blank" rel="noopener noreferrer">Open an issue</a> and say what you did, what you expected and what happened, with your system and Aleph’s version. <strong>Share an idea</strong> the same way.</p>
-<p><strong>Write code.</strong> Fork the <a href="https://github.com/macedotavares/aleph" target="_blank" rel="noopener noreferrer">repository</a>, make your change on a branch and open a pull request. For anything large, open an issue first, so you and I agree on its shape before you write it. The <a href="https://github.com/macedotavares/aleph/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer">contributing guide</a> covers building the app, running the tests and what a pull request should hold. Changes written with an AI assistant are welcome too.</p>
+<p>I’m looking for people to test Aleph, suggest ideas and write code.</p>
+<p><strong>Test it.</strong> Install Aleph from the <a href="/aleph/download">download page</a> and use it on your real notes for a while. When something breaks or confuses you, <a href="https://github.com/macedotavares/aleph/issues" target="_blank" rel="noopener noreferrer">open an issue</a> on GitHub. Say what you did, what you expected to happen and what happened, and include your system and Aleph’s version.</p>
+<p><strong>Suggest an idea.</strong> Open an issue in the same place and describe what you’d like Aleph to do.</p>
+<p><strong>Write code.</strong> Fork the <a href="https://github.com/macedotavares/aleph" target="_blank" rel="noopener noreferrer">repository</a>, make your change on a branch and open a pull request. For anything large, open an issue first, so you and I can agree on how it should work before you write it. The <a href="https://github.com/macedotavares/aleph/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer">contributing guide</a> covers building the app, running the tests and what a pull request should hold. Changes written with an AI assistant are welcome too.</p>
 <p>You can also write to me at <span class="mail" data-user="miguel" data-host="tavar.es">miguel at tavar dot es</span>.</p>
 <h2 id="built-on-open-source">Built on open source</h2>
 <p>Aleph stands on a lot of free and open-source work, and I’m grateful to the people who made it.</p>
@@ -24,14 +25,14 @@
 </ul>
 <h3 id="sync-and-data">Sync and data</h3>
 <ul>
-<li><a href="https://github.com/loro-dev/loro" target="_blank" rel="noopener noreferrer">Loro</a> is the CRDT that merges edits made on different computers.</li>
-<li><a href="https://github.com/rocicorp/fractional-indexing" target="_blank" rel="noopener noreferrer">fractional-indexing</a> keeps rows in order.</li>
-<li><a href="https://github.com/trpc/trpc" target="_blank" rel="noopener noreferrer">tRPC</a> and <a href="https://github.com/expressjs/express" target="_blank" rel="noopener noreferrer">Express</a> run the server for the published graph.</li>
+<li><a href="https://github.com/loro-dev/loro" target="_blank" rel="noopener noreferrer">Loro</a> merges the edits made on different computers.</li>
+<li><a href="https://github.com/rocicorp/fractional-indexing" target="_blank" rel="noopener noreferrer">fractional-indexing</a> keeps nodes in order.</li>
+<li><a href="https://github.com/trpc/trpc" target="_blank" rel="noopener noreferrer">tRPC</a> and <a href="https://github.com/expressjs/express" target="_blank" rel="noopener noreferrer">Express</a> will run the server for publishing, in phase 3.</li>
 <li><a href="https://github.com/electron-userland/electron-builder" target="_blank" rel="noopener noreferrer">electron-updater</a> delivers updates.</li>
 </ul>
 <h3 id="search-by-meaning">Search by meaning</h3>
 <ul>
-<li><a href="https://github.com/microsoft/onnxruntime" target="_blank" rel="noopener noreferrer">ONNX Runtime</a> runs the embedding models on your computer.</li>
+<li><a href="https://github.com/microsoft/onnxruntime" target="_blank" rel="noopener noreferrer">ONNX Runtime</a> runs the models behind search by meaning, on your computer.</li>
 <li><a href="https://github.com/huggingface/tokenizers.js" target="_blank" rel="noopener noreferrer">tokenizers.js</a> by Hugging Face splits text for those models.</li>
 <li>The models themselves: <a href="https://huggingface.co/Xenova/multilingual-e5-small" target="_blank" rel="noopener noreferrer">multilingual-e5-small</a> by Microsoft (ONNX conversion by Xenova), <a href="https://huggingface.co/hotchpotch/bekko-embedding-v1-a8m" target="_blank" rel="noopener noreferrer">bekko-embedding</a> by hotchpotch, and IBM’s Granite embedding models (<a href="https://huggingface.co/onnx-community/granite-embedding-97m-multilingual-r2-ONNX" target="_blank" rel="noopener noreferrer">97m</a> and <a href="https://huggingface.co/onnx-community/granite-embedding-311m-multilingual-r2-ONNX" target="_blank" rel="noopener noreferrer">311m</a>).</li>
 </ul>
@@ -53,9 +54,9 @@
 <ul>
 <li><a href="https://github.com/TanStack/virtual" target="_blank" rel="noopener noreferrer">TanStack Virtual</a> keeps very long outlines smooth.</li>
 <li><a href="https://github.com/floating-ui/floating-ui" target="_blank" rel="noopener noreferrer">Floating UI</a> places menus and popovers.</li>
-<li><a href="https://github.com/motiondivision/motion" target="_blank" rel="noopener noreferrer">Motion</a> animates.</li>
+<li><a href="https://github.com/motiondivision/motion" target="_blank" rel="noopener noreferrer">Motion</a> animates the interface.</li>
 <li><a href="https://github.com/liveblocks/frimousse" target="_blank" rel="noopener noreferrer">Frimousse</a> is the emoji picker, with data from <a href="https://github.com/milesj/emojibase" target="_blank" rel="noopener noreferrer">Emojibase</a>.</li>
-<li><a href="https://github.com/highlightjs/highlight.js" target="_blank" rel="noopener noreferrer">highlight.js</a> colours code blocks.</li>
+<li><a href="https://github.com/highlightjs/highlight.js" target="_blank" rel="noopener noreferrer">highlight.js</a> colours code snippets.</li>
 <li><a href="https://github.com/mozilla/readability" target="_blank" rel="noopener noreferrer">Mozilla Readability</a> cleans up the web pages you clip.</li>
 <li><a href="https://github.com/mozilla/pdf.js" target="_blank" rel="noopener noreferrer">PDF.js</a> shows PDFs.</li>
 <li><a href="https://github.com/wanasit/chrono" target="_blank" rel="noopener noreferrer">chrono</a> understands dates you type in plain words.</li>
@@ -151,11 +152,86 @@
           const y = Math.max(scrollY, 0)
           const moved = y - last
           bar.classList.toggle('scrolled', y > 0)
-          if (y <= bar.offsetHeight || moved < -4) bar.classList.remove('away')
+          // The bar stays while the table of contents' panel hangs from it.
+          const panelOpen = document.querySelector('.contents-panel')?.matches(':popover-open') ?? false
+          if (y <= bar.offsetHeight || moved < -4 || panelOpen) bar.classList.remove('away')
           else if (moved > 4 && !bar.contains(document.activeElement)) bar.classList.add('away')
           last = y
           waiting = false
         })
       }, { passive: true })
       bar.addEventListener('focusin', () => bar.classList.remove('away'))
+      // A link to a heading lands it just below the bar. The bar grows when the menu wraps on a narrow screen, and a
+      // jump back up brings the bar back, so the space kept above the heading is the bar's own height.
+      const keepClear = () => { document.documentElement.style.scrollPaddingTop = bar.offsetHeight + 16 + 'px' }
+      keepClear()
+      new ResizeObserver(keepClear).observe(bar)
+    </script><script>
+      // The table of contents marks the section you are reading: the last heading that has passed the top quarter of the screen,
+      // or the last one of all once the page is scrolled to its end. Above the first heading nothing is marked.
+      const contentsLinks = [...document.querySelectorAll('.contents-list a')]
+      if (contentsLinks.length > 0) {
+        const bar = document.querySelector('.bar')
+        const idOf = a => decodeURIComponent(a.hash.slice(1))
+        const sections = [...new Set(contentsLinks.map(idOf))].map(id => document.getElementById(id)).filter(Boolean)
+        let pending = false
+        const mark = () => {
+          pending = false
+          const line = innerHeight / 4
+          const atEnd = scrollY + innerHeight >= document.documentElement.scrollHeight - 2
+          let current = null
+          for (const heading of sections) if (heading.getBoundingClientRect().top <= line) current = heading
+          if (atEnd && sections.length > 0) current = sections.at(-1)
+          for (const a of contentsLinks) {
+            if (current && idOf(a) === current.id) a.setAttribute('aria-current', 'location')
+            else a.removeAttribute('aria-current')
+          }
+        }
+        const soon = () => { if (!pending) { pending = true; requestAnimationFrame(mark) } }
+        addEventListener('scroll', soon, { passive: true })
+        addEventListener('resize', soon)
+        addEventListener('hashchange', soon)
+        mark()
+        // A section chosen below the one in view lands near the top, since the bar slides away as the page moves
+        // down. One chosen above lands under the bar, which comes back as the page moves up. The browser does the
+        // jump itself, with the space above the heading set for it, so the address and the next Tab follow as usual.
+        for (const a of contentsLinks)
+          a.addEventListener('click', () => {
+            const heading = document.getElementById(idOf(a))
+            if (!heading) return
+            const under = bar.offsetHeight + 16
+            const down = heading.getBoundingClientRect().top > under + 4
+            document.documentElement.style.scrollPaddingTop = (down ? 24 : under) + 'px'
+            requestAnimationFrame(() => { document.documentElement.style.scrollPaddingTop = under + 'px' })
+          })
+        // The panel the row's button opens hangs just under the bar, on the frame's left edge, and scrolls its own
+        // list to the section you are reading. Choosing a section closes it, and so does a screen wide enough for the
+        // list in the margin.
+        const panel = document.querySelector('.contents-panel')
+        if (panel) {
+          panel.addEventListener('beforetoggle', event => {
+            if (event.newState !== 'open') return
+            const header = document.querySelector('header')
+            const frame = header.getBoundingClientRect()
+            const style = getComputedStyle(header)
+            const left = frame.left + parseFloat(style.paddingLeft), right = frame.right - parseFloat(style.paddingRight)
+            panel.style.top = bar.getBoundingClientRect().bottom + 8 + 'px'
+            panel.style.left = left + 'px'
+            panel.style.width = Math.min(320, right - left) + 'px'
+          })
+          panel.addEventListener('toggle', event => {
+            if (event.newState !== 'open') return
+            const current = panel.querySelector('[aria-current]')
+            if (current) panel.scrollTop = current.offsetTop - panel.clientHeight / 2
+          })
+          // Closing hands focus back to the button, which would hold the bar on screen; letting it go leaves the next
+          // Tab to start from the chosen section.
+          panel.addEventListener('click', event => {
+            if (!event.target.closest('a')) return
+            panel.hidePopover()
+            document.activeElement?.blur()
+          })
+          matchMedia('(width >= 88rem)').addEventListener('change', wide => { if (wide.matches) panel.hidePopover() })
+        }
+      }
     </script></body></html>

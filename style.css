@@ -225,6 +225,51 @@ main > .points { max-width: 100%; display: grid; gap: 4.5rem; margin: 3.5rem 0 4
   .point, .point:nth-child(even) { grid-template-columns: minmax(0, 1fr); }
   .point:nth-child(even) > .point-text { order: 0; }
 }
+/* The table of contents of a page that asks for one (`contents: true`): a list of its sections. On a screen wide
+   enough to hold it beside the frame (88rem, which leaves the list 12rem and a margin past it, with a scrollbar), it
+   sits in the margin to the right of the pictures and stays in view, just under the top bar, or at the top while the
+   bar is away. On a narrower screen a row under the top bar's name and menu opens the same list in a panel. */
+main { position: relative; }
+.contents { display: none; }
+.contents-label { margin: 0 0 0.75rem; font-size: 0.8125rem; font-weight: 500; color: var(--muted); }
+.contents-list { list-style: none; margin: 0; padding: 0; border-left: 1px solid color-mix(in srgb, var(--text) 12%, transparent); }
+/* Each link's box is trimmed to its capitals and its last baseline, so the mark beside the one you are reading,
+   the same padding above and below, centres on its capitals. */
+.contents-list a { display: block; margin-left: -1px; padding: 0.5rem 0 0.5rem 0.875rem; border-left: 2px solid transparent; color: var(--muted); font-size: 0.875rem; line-height: 1.4; text-decoration: none; text-box: trim-both cap alphabetic; white-space: normal; overflow-wrap: normal; }
+.contents-list [data-depth='3'] a { padding-left: 1.75rem; }
+.contents-list a:hover { color: var(--text); }
+.contents-list a[aria-current] { color: var(--text); border-left-color: var(--accent); }
+.contents-list a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+@media (width >= 88rem) {
+  .contents { display: block; position: absolute; top: 0; bottom: 0; left: 100%; width: 12rem; padding-left: 1rem; }
+  .contents nav { position: sticky; top: 5.75rem; max-height: calc(100vh - 7.25rem); overflow: hidden auto; margin-top: 2.25rem; transition: top 0.2s ease, max-height 0.2s ease; }
+  .bar.away ~ main .contents nav { top: 1.5rem; max-height: calc(100vh - 3rem); }
+}
+@media (prefers-reduced-motion: reduce) { .contents nav { transition: none; } }
+/* On a narrower screen the top bar gains a row under the name and the menu, so neither moves. Its button names the
+   section you are reading and opens the list in a panel. The button and its panel need the browser's popovers,
+   which every current browser has; without them neither shows. The list icon, the name's capitals and the chevron
+   share one centre line: the name's box is trimmed to its capitals, and the icons are centred on it. */
+.contents-row, .contents-panel { display: none; }
+@supports selector(:popover-open) {
+  .contents-row { display: block; max-width: 60rem; margin: 0 auto; padding: 0 1.5rem 0.375rem; }
+  header:has(+ .contents-row) { padding-bottom: 0.375rem; }
+  .contents-panel:popover-open { display: block; }
+  @media (width >= 88rem) {
+    .contents-row { display: none; }
+    header:has(+ .contents-row) { padding-bottom: 1.25rem; }
+  }
+}
+.contents-button { display: inline-flex; align-items: center; gap: 0.5rem; max-width: 100%; min-height: 2.75rem; margin-left: -0.5rem; padding: 0 0.5rem; color: var(--text); font: inherit; font-size: 0.9375rem; background: none; border: 0; border-radius: 0.5rem; cursor: pointer; }
+.contents-button svg { flex: none; color: var(--accent); }
+.contents-button .chevron { color: var(--muted); }
+.contents-button-text { text-box: trim-both cap alphabetic; }
+.contents-button:hover, .contents-button:hover svg { color: var(--accent-hover); }
+.contents-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* The panel hangs under the bar; the layout's script sets its top, left and width from the bar and the frame as it opens. */
+.contents-panel { position: fixed; inset: 7rem auto auto 1.5rem; width: min(20rem, calc(100vw - 3rem)); max-height: calc(100vh - 8rem); overflow: hidden auto; overscroll-behavior: contain; margin: 0; padding: 1rem 1.25rem 1rem 1rem; color: var(--text); border: 1px solid color-mix(in srgb, var(--text) 12%, transparent); border-radius: 12px; background: color-mix(in srgb, var(--background) 86%, transparent); -webkit-backdrop-filter: blur(14px) saturate(1.6); backdrop-filter: blur(14px) saturate(1.6); box-shadow: 0 0.75rem 2rem rgb(0 0 0 / 0.18); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .contents-panel { background: var(--background); } }
+
 /* An illustration, drawn into the page so it takes the site's fonts and the theme's colours. */
 .art { display: block; }
 .art svg { display: block; width: 100%; height: auto; overflow: visible; }
