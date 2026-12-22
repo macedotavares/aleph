@@ -1,0 +1,23 @@
+# Aleph
+
+> Aleph is a free and open-source outliner that keeps your notes as plain text files in a folder on your computer. It runs on Macs and works offline.
+
+Aleph is made by one person, Miguel Tavares. The Mac app is signed and is the tested one. Builds for Windows and Linux exist and are untested. The app is licensed under GPL-3.0-or-later. Notes are Org files, so Emacs or any text editor can open them.
+
+## Pages
+
+- [Features](https://macedotavares.github.io/aleph/features.md): What Aleph does, from the outline and its tags and properties to search, the graph, the map, formulas and the Emacs package.
+- [Download](https://macedotavares.github.io/aleph/download.md): Download Aleph for Macs with Apple silicon, or build it yourself from the code. Builds for Windows and Linux exist too.
+- [Changelog](https://macedotavares.github.io/aleph/changelog.md): What changed in each release of Aleph, starting with 0.1.77, the first version anyone can download.
+- [Roadmap](https://macedotavares.github.io/aleph/roadmap.md): Where Aleph is going, in five phases: from a dependable app for one person to publishing, working together and an open network.
+- [About](https://macedotavares.github.io/aleph/about.md): Who makes Aleph and why, and how a designer who doesn't write code builds it with Claude Code, in numbers.
+- [FAQ](https://macedotavares.github.io/aleph/faq.md): Answers about Aleph: what it costs, whether it works offline, where your notes live, which systems it runs on, and where its name comes from.
+- [Open source](https://macedotavares.github.io/aleph/open-source.md): Aleph's code is on GitHub under the GPL. How to test it, suggest ideas or write code, and the open-source projects it's built on.
+
+## Code
+
+- [Repository](https://github.com/macedotavares/aleph): the source code, the issues and the releases.
+
+## Optional
+
+- [The whole site in one file](https://macedotavares.github.io/aleph/llms-full.txt): every page's text, one after the other.

@@ -1,0 +1,486 @@
+<!-- https://macedotavares.github.io/aleph/ -->
+
+# Every note, from every angle
+
+Aleph is a free and open-source outliner that keeps your notes as plain files in a local folder.
+
+[Download for Mac](https://macedotavares.github.io/aleph/download) [See the features](https://macedotavares.github.io/aleph/features)
+
+![The Notebook as an outline: a search node showing the books being read, a book with a quote under it, a project with its properties and tasks, a code snippet, and a trip budget added up by formulas](https://macedotavares.github.io/aleph/screenshots/home-light.png)
+
+![A project open as a page, with its properties, five tasks and a node of decisions](https://macedotavares.github.io/aleph/screenshots/crop-outline-light.png)
+
+## An outline that connects your notes
+
+(Drawing: The bullet Aleph draws for each kind of node: a page, a clone, a search, a tag, a formula, and Free, date, number and yes-or-no properties)
+
+### Everything is a node
+Anything you write in Aleph is a node, whether it's one line or a whole page. A node can be a page, a tag, a property, a search, a link, a task, a formula, a quote, a code snippet, a trail between two other nodes, or an attachment such as an image, a PDF, audio or video. Nodes nest inside other nodes without limit.
+
+(Drawing: A window on the file calendar/2026-12.org as Emacs shows it: a day’s headings, its formulas such as Total =SUM(ABOVE), and a TODO)
+
+### Plain files you own
+Your notes are Org files, kept in a folder you choose. Org is a plain-text format that started in Emacs over twenty years ago. Aleph adds a few conventions of its own, which are plain text too, so Emacs or any text editor can still open the files. If Aleph disappeared tomorrow, your notes would still be there, and you could still read them.
+
+(Drawing: The task Pick up the proof, shown under the Quiet Rooms catalogue project and under Saturday 19 December, with a line joining the two places to show they’re one node)
+
+### One node, many places
+The same node can appear in several places at once. A meeting note, for example, can sit under its project and under the day it happened. Both places show the one node, so editing it in either changes it everywhere, and there's no copy to fall out of date. Removing it from one place leaves it in all the others.
+
+(Drawing: Marta Okonkwo’s page: the notes that mention her, the project that names her as Client, and a mention with a Link this button, beside the graph of those notes)
+
+### Notes turn up where you need them
+Links work in both directions. A meeting note that links to a person also appears on that person's page. If you mention something without linking it, Aleph notices and offers to make the link. The graph shows which notes connect to which, and which have no links at all.
+
+## Change it once
+
+This task belongs to a project, and it's also on the list of follow-ups from a call. Aleph keeps one task in two places, so ticking it in either place ticks it in both.
+
+[Recording: A task shown under its project and in a day's follow-ups: ticked on the left, it's ticked on the right as well, and unticked on the right, it's unticked on the left](https://macedotavares.github.io/aleph/clips/clone-light.mp4)
+
+## The same notes, seen another way
+
+The graph draws your notes as dots and the links between them as lines, so you can see which notes hold a subject together and which ones nothing links to yet.
+
+![The graph: notes, people, places and the links between them](https://macedotavares.github.io/aleph/screenshots/crop-graph-light.png)
+
+![A search node called Books waiting, with its conditions and the three books that match](https://macedotavares.github.io/aleph/screenshots/crop-search-light.png)
+
+### Searches that stay current
+Save a search as a node, and its results change along with your notes.
+
+![Trails between a book and a project, with the nodes along each path](https://macedotavares.github.io/aleph/screenshots/crop-trails-light.png)
+
+### Trails between two notes
+Aleph finds the paths that connect any two nodes, and says how each step is related to the next.
+
+[See all the features](https://macedotavares.github.io/aleph/features)
+
+## Get Aleph for your Mac
+
+Aleph is free, and there's no account to create. Your notes go into a folder you choose.
+
+[Download for Mac](https://macedotavares.github.io/aleph/download) [Read the FAQ](https://macedotavares.github.io/aleph/faq)
+
+---
+
+<!-- https://macedotavares.github.io/aleph/features -->
+
+# Features
+
+## Write and organise
+
+### Outliner
+Everything you write in Aleph is a node, whether it's one line or a whole book, and nodes nest inside each other as deep as you need. Any node can open as a page of its own, so a line on today's page can grow into a whole project without being moved.
+
+![A project open as a page, with its properties, five tasks and a node of decisions](https://macedotavares.github.io/aleph/screenshots/crop-outline-light.png)
+
+![A book page with its Author, Status, Rating and Finished properties](https://macedotavares.github.io/aleph/screenshots/crop-tags-light.png)
+
+### Tags and properties
+A tag says what a node is. It can bring its own properties, so every book you tag has an author, a status and a rating to fill in. A tag can also hold a template, and its content is added to each node you tag.
+
+![Thursday 17 December in the Calendar, with morning notes and a call](https://macedotavares.github.io/aleph/screenshots/crop-day-light.png)
+
+### Calendar
+Every day has a page of its own, where you can write before you know where a note belongs. The notes of a call can stay on the day it happened and also sit under their project, because one node can have several places.
+
+![A trip budget whose formulas add up the nodes under it](https://macedotavares.github.io/aleph/screenshots/crop-formulas-light.png)
+
+### Formulas
+You can write a formula in any node, with the syntax you know from Excel. In this trip budget, the total adds up the costs above it.
+
+## Find and connect
+
+### Graph
+The graph draws your notes as dots and the links between them as lines. The colours come from your tags, so people, places and books are easy to tell apart.
+
+![The graph: notes, people, places and the links between them](https://macedotavares.github.io/aleph/screenshots/crop-graph-light.png)
+
+### Search
+Cmd+F searches your whole workspace as you type, and it allows for typos. It can also look for notes that are close in meaning to what you typed, and it does that on your own computer.
+
+[Recording: Global search in Aleph: the word catalogue is typed with a mistake, the Quiet Rooms catalogue is found, and Enter opens it](https://macedotavares.github.io/aleph/clips/search-light.mp4)
+
+![A search node with its conditions and its live results](https://macedotavares.github.io/aleph/screenshots/crop-search-light.png)
+
+### Search nodes
+A search node keeps a question and its answers together, such as the books you haven't read yet. You choose the conditions once, and the results change along with your notes.
+
+![Trails between a book and a project, with the nodes along each path](https://macedotavares.github.io/aleph/screenshots/crop-trails-light.png)
+
+### Trails
+Pick a starting node and a destination, and Aleph lists the paths that connect them. Each step says how one node is related to the next, for example by a mention or by a similar meaning.
+
+![The Map zoomed in on Bristol, with pins where notes were made](https://macedotavares.github.io/aleph/screenshots/crop-map-light.png)
+
+### Map
+The map shows where your notes were taken, and groups the ones that sit close together. You can search it for a place, and zoom in to see what else is around. Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.
+
+## Read and look back
+
+![A PDF open in Aleph, with a sentence selected and a button to clip it](https://macedotavares.github.io/aleph/screenshots/crop-pdf-light.png)
+
+### PDF clippings
+You can read PDFs inside Aleph. A passage you clip becomes a note of its own, with an arrow that takes you back to its page. Aleph marks each clipping on the page whenever you open the PDF there.
+
+![An earlier version of a node, with buttons to step through versions and restore one](https://macedotavares.github.io/aleph/screenshots/crop-history-light.png)
+
+### History
+Aleph keeps the past versions of your notes. You can open any node's page as it was, step back through its versions, and restore the one you want.
+
+## Make it yours
+
+![A page with a cover, an emoji icon and a warm accent colour](https://macedotavares.github.io/aleph/screenshots/crop-customisation-light.png)
+
+### Customisation
+Aleph has a light and a dark theme, and you can change the accent colour and the tint of the window. Any page can have a cover and an emoji.
+
+### Pinned, recents, tabs and side pane
+Pin the nodes you return to, and they stay in the sidebar above the ones you opened last. Tabs and a side pane let you keep several pages open at once.
+
+![Pinned nodes, recents, three tabs and a side pane open at once](https://macedotavares.github.io/aleph/screenshots/feature-pinned-recents-tabs-sidepane-light.png)
+
+## Beyond the app
+
+### Emacs
+Your notes are Org files, so Emacs opens them without any help from Aleph. For people who use Emacs, I also made [a free package](https://github.com/macedotavares/aleph/tree/main/packages/emacs) that lays the workspace out the way Aleph does, with the sidebar, the calendar's days and your search nodes, and lets you follow links from note to note. You can keep reading and editing your workspace with it even if you stop using Aleph. The laid-out view is read-only, so you can't damage a file by accident. To edit a file, press `C-x C-q` to see it as it's written, and press the same keys to go back. If you still use Aleph, it picks up your edits.
+
+### Phone
+I'm also making an iPhone companion for quick captures and edits. It's coming soon, and the [roadmap](https://macedotavares.github.io/aleph/roadmap) says what it can do so far.
+
+## More features
+
+**Writing and structure**
+- **Clones.** The same node can sit under several parents, and editing it under any of them changes it everywhere.
+- **Inverse relations.** When a property points to another node, that node can list everything that points to it, under a name you choose. A book whose Author property points to a person, for example, appears on that person's page under Books.
+- **Bi-directional linking.** Every node shows where it's mentioned or cloned.
+- **Alternative views.** A page can show its nodes as continuous text, and a list can lay its children out as tabs or cards.
+- **Sort, filter and group** any outline or search.
+- **Unlinked mentions and related nodes.** At the bottom of each page, Aleph lists the nodes that mention its name without a link, and the nodes closest to it in meaning that nothing links to yet.
+- **Long outlines.** The path to the node you're in stays at the top as you scroll, and one command folds every branch except the one you're working in.
+- **Code snippets** with syntax highlighting and a copy button.
+- **Kept web pages.** Keep a copy of any web page in your workspace: a picture of it, the page itself in one file that opens offline, and a link to its copy on the Wayback Machine.
+
+**Tags, properties and tasks**
+- **Tasks.** Any node can become a task with a checkbox, and its parent shows how many of its tasks are done. Tasks can also repeat.
+- **Tag inheritance.** A tag can extend another tag and inherit its properties and template.
+- **Property options.** A property can be required, start with a default, copy its value from the parent, or be worked out by a formula. A date property can also record when a task was ticked.
+- **Calendar tags.** Choose one tag for the calendar's years, one for its months and one for its days. Each new year, month or day then starts from its tag's template.
+- **Dates in plain words.** Aleph understands dates such as "next Friday" and links each one to that day's page.
+
+**Finding things**
+- **Command palette and slash commands.** Find any action by its name in one box, or type / in a node to pick one.
+- **Search by location.** When you turn on Locations in Settings, each new note records where you wrote it. A search for notes made in England then also finds the ones made in Bristol, because Aleph knows that Bristol is part of England.
+- **Trash.** Deleted nodes wait in the Trash, and you can restore them from there.
+
+**Files and attachments**
+- **Attachments.** Drop in images, audio, video and PDFs. They're saved in your workspace folder, beside your notes.
+- **Plain Org files.** Your notes live in a folder you own, and Emacs or any text editor can open them. When you change a file outside Aleph, Aleph picks up the change.
+- **Sync between computers** through any synced folder: iCloud, Dropbox, OneDrive or Syncthing.
+- **Print and export** a page as PDF, Markdown or Word.
+
+**Around the app**
+- **Quick capture.** A global shortcut adds a note to today's page from any app.
+- **Custom shortcuts.** Rebind any key.
+- **Text settings.** Adjust text size and page width.
+- **Private.** Aleph has no accounts, and I run no server that sees your notes. It goes online to check for updates, and otherwise only when you ask it to, for example to show a link's preview, keep a copy of a web page or show the map in detail.
+- **Links from other apps.** Every node has an aleph:// address, and opening it from any app takes you to that node in Aleph.
+- **Connect an AI assistant.** A switch in Settings lets AI assistants read and write your workspace through MCP, and every change they make can be undone.
+- **Automatic updates.** The Mac app downloads new versions by itself and installs each one the next time you quit and reopen Aleph.
+
+## Get Aleph for your Mac
+
+Aleph is free, and there's no account to create. Your notes go into a folder you choose.
+
+[Download for Mac](https://macedotavares.github.io/aleph/download) [See the roadmap](https://macedotavares.github.io/aleph/roadmap)
+
+---
+
+<!-- https://macedotavares.github.io/aleph/download -->
+
+# Download
+
+## Mac
+
+[Download for Mac](https://github.com/macedotavares/aleph/releases/latest/download/Aleph.dmg) [All releases](https://github.com/macedotavares/aleph/releases)
+
+Aleph runs on Macs with Apple silicon (M1 or later), and Intel Macs aren't supported. The download is about 300 MB.
+
+1. Open the disk image you downloaded.
+2. Drag Aleph into your Applications folder.
+3. Open Aleph. It's signed and has been checked by Apple (notarized), so macOS opens it without a warning.
+
+## Windows and Linux
+
+Installers for both are on the [releases page](https://github.com/macedotavares/aleph/releases). They're unsigned, and nobody has tested them yet, so some things may not work.
+
+- **Windows:** download `Aleph-Setup.exe`. Windows shows a SmartScreen warning at the first install. Choose More info, then Run anyway.
+- **Linux:** download the AppImage or the `.deb` package.
+
+If you try one and something breaks, [please tell me](https://github.com/macedotavares/aleph/issues).
+
+## iPhone
+
+There's no download for the iPhone companion yet. For now, the only way to get it is to build it onto your phone with Xcode, from the [repository](https://github.com/macedotavares/aleph).
+
+## Updates
+
+On the Mac, Aleph checks for new versions in the background, downloads them, and installs each one the next time you quit and reopen Aleph. You can turn automatic updates off and choose when to download. See [what changed in each release](https://macedotavares.github.io/aleph/changelog).
+
+## Your notes are safe if you uninstall
+
+Your notes live in a folder, as plain text files. Uninstalling Aleph leaves that folder alone, and you can open the files in any text editor.
+
+## Build it yourself
+
+Aleph is open source, so you can build it from the code. You need an Apple silicon Mac, Node 22.23 or later, and pnpm 9.
+
+```
+git clone https://github.com/macedotavares/aleph.git
+cd aleph
+pnpm install
+cd packages/desktop
+pnpm package
+```
+
+The app lands in `packages/desktop/release/mac-arm64/Aleph.app`. macOS opens it without a warning, because it only checks apps that arrive from the internet. If you copy the app to another Mac, macOS will block it there the first time. To open it, go to System Settings › Privacy & Security and choose Open Anyway beside Aleph.
+
+---
+
+<!-- https://macedotavares.github.io/aleph/changelog -->
+
+# Changelog
+
+_Every release is also on [GitHub](https://github.com/macedotavares/aleph/releases)._
+
+## Aleph 0.1.77 · 18 December 2026
+
+This is the first version of Aleph that anyone can download. It's an early release, and version 1.0 comes after it. Aleph is a free and open-source outliner that keeps your notes as plain files in a folder on your computer.
+
+[Download Aleph](https://macedotavares.github.io/aleph/download)
+
+### What's new
+
+- **Write in an outline.** Every line is a node you can nest under another. Any node can turn into a page, a tag, a property, a search node or a link.
+- **Show one node in several places.** A node can sit under several parents, and you can edit it from any of them. There's only ever one node, so an edit in one place is already in all the others.
+- **Tag anything.** Type # to give a node a tag. A tag has its own page with properties, a template, a colour and a parent tag, so every node with that tag gets the same properties and the same template.
+- **Search by words and by meaning.** Cmd+F finds nodes despite typos and accents. Search by meaning runs on your Mac, so nothing you write leaves it.
+- **Plain files you own.** Your notes are Org files in a folder. Emacs or any text editor can open them, and Aleph picks up the changes you make there without ever writing over them. If the folder is synced with iCloud, Dropbox, OneDrive or Syncthing, every computer that opens it sees the same notes.
+- **A signed download that updates itself.** Aleph is signed and has been checked by Apple (notarized), so macOS opens it without a warning. It downloads new versions by itself and installs each one the next time you quit and reopen Aleph.
+- **Private.** Aleph has no accounts, and I run no server that sees your notes.
+
+Everything else Aleph does is described on the [Features page](https://macedotavares.github.io/aleph/features).
+
+### Not here yet
+
+- You can't publish nodes, share them or edit together with someone yet. Those come in phases 3 and 4.
+- There's no import from other tools yet, and no way to export a whole workspace at once.
+- Search results can't be shown as a table yet.
+- The iPhone companion can read and search your workspace and add quick notes. It can't edit yet.
+- Builds for Windows and Linux exist, and nobody has tested them yet. The Mac app is the one to use today.
+
+---
+
+<!-- https://macedotavares.github.io/aleph/roadmap -->
+
+# Roadmap
+
+_See what already shipped in the [changelog](https://macedotavares.github.io/aleph/changelog)._
+
+## The aim
+
+Aleph is meant to become an open, free tool for thought, where a note written in one workspace can be linked to and shared from any other. I want Aleph to start as the best tool one person can use on their own, and then grow outward from there in five phases.
+
+## Now
+
+**Phase 1: Aleph for one person, on one computer.** Every feature planned for this phase is built. What remains is making the app dependable for daily use. I want to be absolutely sure that nothing you write can be lost or misplaced, that the gestures you use every day always work, and that it stays fast with 100,000+ nodes. I’ll only move on when two weeks of daily use turn up nothing new.
+
+- **Dependable.** I'm fixing the bugs and rough edges that daily use turns up, starting with anything that could lose a note or move it by accident.
+- **Formulas that read further.** Since 0.1.77 I've taught formulas to give a list as their result, to read the nodes that link to a node and the nodes above and beside it, and to split and search text. These come with the next release. I'm now working on text built by a tag's formula: you type the start of a node's text, such as "Kickoff", and the formula adds the rest from the node's properties. Date functions come after that.
+- **The first public release.** Version 1.0 will add a guided first run for people who start from an empty workspace. The signed Mac download and automatic updates already arrived in [0.1.77](https://macedotavares.github.io/aleph/changelog).
+- **Windows and Linux.** Builds for both exist, and nobody has tested them yet. They're unsigned, and they [need people to test them](https://macedotavares.github.io/aleph/open-source#how-to-contribute) before anyone relies on them.
+
+## Next
+
+**Phase 2: Launching the iPhone companion.** The phone app reads your whole workspace, searches it and captures into today's page. It will soon be able to edit, and every change will sync between devices.
+
+**Phase 3: publishing.** Choose a node and publish it under your name. Everything is cryptographically signed, so people can tell it’s yours. It gets a public address and other Aleph users can embed it. It comes after the first public release.
+
+## Later
+
+**Phase 4: working together.** You'll be able to share a node with another person and edit it with them at the same time. The node appears in both of your outlines, and each of you sees where the other is typing.
+
+**Phase 5: the Aleph Federation Network.** Workspaces will join an open network in which every node has its own address. You'll be able to link to nodes in other people's workspaces, and browse and search them. No single company runs the network.
+
+## Follow along
+
+Aleph is open source. Watch the [repository](https://github.com/macedotavares/aleph) on GitHub to see what I'm working on, and open an issue to tell me what you'd like to see.
+
+---
+
+<!-- https://macedotavares.github.io/aleph/about -->
+
+# About
+
+## The maker
+I’m Miguel Tavares, a UX/UI designer living in Porto and working at [Metyis](https://metyis.com). I’m in my forties, and I like taking notes and making lists since elementary school.
+
+## Why it exists
+Over the years, I tried *many* notes apps, from the most popular to the really niche ones. 
+
+I liked the thinking behind them almost as much as actually using them. That’s [a dangerous condition](https://www.outlinersoftware.com/topics/viewt/17/0/crimp-defined). I accumulated so many opinions, preferences and ideas, that at some point no existing app would satisfy me.
+
+I’ve dreamed of building my own for a long time. Decades, actually. I wanted to take what I loved in each of the existing apps, add my own ideas, and build the Perfect™ knowledge management system.
+
+That’s what Aleph is becoming *for me* now. Sharing it with others is just a natural step: someone may appreciate it as much as I do; and [feedback](https://macedotavares.github.io/aleph/open-source) from other users will help make it better.
+
+## How I’m building it
+I couldn’t code an app to save my life. I did write a few nifty automations in Python, Bash and JavaScript over the years, but something like Aleph was beyond my capabilities. Until Claude Code came along, that is.
+
+My stance on the 2020s generation of AI is a mixed bag[^1], but in the end it came down to whether I’d build *anything* at all using AI, or pass on the opportunity.
+
+> So, this is just AI slop?
+
+Well, I hope not.
+
+It’s been 9 months now (ha! funny that), so it’s very far from a one-shot prompted app at least.
+
+I spent several weeks writing the spec document before I even fired up Claude. Then I hit a few walls, including a very costly false start with Tauri. Since then, every change has gone through the same loop. I describe what I want, and Claude Code writes a plan. I review the plan before Claude Code builds it, and then a stack of automatic checks, along with my own testing, decides whether it needs more work.
+
+As of 20 December 2026, the loop had produced these numbers. I counted them from the git history, the test files, the project's backlog and Claude Code's own transcripts of what I typed.
+
+- **3,600+ commits**, made on 117 different days since 12 March. Of those, 964 are fixes, 778 are features and 156 are performance work.
+- **At least 3,000 prompts** that I typed myself. Claude Code keeps transcripts for only part of the project, so the true number is higher.
+- **238 planning documents**, written before any of the code they cover.
+- **619 unit-test files holding about 5,900 tests**, and **326 end-to-end test files holding about 1,370 tests** that open the real app and use it as a person would.
+- **192,000 lines of test code beside 225,000 lines of app code**: 85 lines of tests for every 100 lines of the app.
+- **1,405 backlog items filed**, with 543 bugs fixed, 417 improvements and 115 features shipped.
+- **Checks on every commit.** Before a change is accepted, automatic checks look for code that breaks the project's rules, code that nothing uses, code copied from elsewhere, and parts that depend on each other the wrong way. A ratchet refuses any commit that makes one of those counts worse, and speed is measured on workspaces of 100,000 nodes and more.
+
+None of this proves the code is good. I’m just taking Claude’s word for it. It does show, however, that the code is planned, tested, and used: **I run Aleph on my own notes every day**, and the code is [public](https://macedotavares.github.io/aleph/open-source), so you can read it, judge, and **improve it**.
+
+## Get in touch
+
+I’m not big on social media. You can find me on [Mastodon](https://pkm.social/@migueltavares), though. Or write to miguel at tavar dot es.
+
+[^1]: I abhor the hype, the false promises, the fear mongering, the copyright violations; I worry that society and the economy are becoming its hostages, I fear the environmental impact of its uncontrolled growth (the list goes on). But I also find the technology fascinating and impressive, and I see a lot of valid use cases.
+
+---
+
+<!-- https://macedotavares.github.io/aleph/faq -->
+
+# FAQ
+
+## Is it free?
+Yes, forever. No hidden costs, no premium features. I have absolutely no intention of making money with Aleph.
+
+## Does it work offline?
+Yes. Aleph works perfectly fine without an internet connection. It’s up to you to sync the local workspace folder with something like Dropbox or iCloud.
+
+## Where are my notes stored?
+Your whole workspace is stored in a folder you choose. You can have multiple workspaces, and switch between them at any time.
+
+## Can I leave and keep my notes?
+Your notes are stored locally as .org files. Any text editor can read them, but due to the amount of org markup in them, they’re best viewed with [Emacs](https://www.gnu.org/software/emacs/).
+
+Obsidian-compatible markdown, JSON and OPML exporting is also planned for the future.
+
+## Which platforms does it run on?
+I can only vouch for macOS; it’s the one I’ve been running for months. Builds for Linux and Windows are made by GitHub, and nobody has tested them yet.
+
+## How is it different from other note apps?
+Aleph’s biggest strength is combining the best parts of several other apps, without their downsides.
+
+It’s a friendly outliner like [Workflowy](https://workflowy.com), local-first and text-based like [Obsidian](https://obsidian.md), and has a very special tagging system like [Tana](https://outliner.tana.inc/). Then there’s [some more magic](https://macedotavares.github.io/aleph/features) sprinkled on top, like map and graph views, Trails, Excel-style formulas, etc.
+
+Also, it’s [free](#is-it-free).
+
+## Where does the name come from?
+_El Aleph_ is a 1945 short story by Jorge Luis Borges. In it, a man is shown a small sphere that contains the whole universe, including itself and the man looking at it. The story has one of the most beautiful passages that I know (which happens to be a list).
+
+## Still have a question?
+[Get in touch](https://macedotavares.github.io/aleph/about#get-in-touch).
+
+---
+
+<!-- https://macedotavares.github.io/aleph/open-source -->
+
+# Open source
+
+- [GitHub repository](https://github.com/macedotavares/aleph)
+- [Report a bug or suggest an idea](https://github.com/macedotavares/aleph/issues)
+- Licence: GPL-3.0-or-later for the app. The server for publishing (phase 3) is under AGPL-3.0-or-later.
+
+## How to contribute
+
+I'm looking for people to test Aleph, suggest ideas and write code.
+
+**Test it.** Install Aleph from the [download page](https://macedotavares.github.io/aleph/download) and use it on your real notes for a while. When something breaks or confuses you, [open an issue](https://github.com/macedotavares/aleph/issues) on GitHub. Say what you did, what you expected to happen and what happened, and include your system and Aleph's version.
+
+**Suggest an idea.** Open an issue in the same place and describe what you'd like Aleph to do.
+
+**Write code.** Fork the [repository](https://github.com/macedotavares/aleph), make your change on a branch and open a pull request. For anything large, open an issue first, so you and I can agree on how it should work before you write it. The [contributing guide](https://github.com/macedotavares/aleph/blob/main/CONTRIBUTING.md) covers building the app, running the tests and what a pull request should hold. Changes written with an AI assistant are welcome too.
+
+You can also write to me at miguel at tavar dot es.
+
+## Built on open source
+
+Aleph stands on a lot of free and open-source work, and I'm grateful to the people who made it.
+
+### Foundations
+
+- [Electron](https://github.com/electron/electron) is the shell the desktop app runs in.
+- [React](https://github.com/facebook/react) draws the interface.
+- [SQLite](https://sqlite.org), through [better-sqlite3](https://github.com/WiseLibs/better-sqlite3), is the fast index behind search.
+- [Org mode](https://orgmode.org) is the plain-text format every note is saved in. [uniorg](https://github.com/rasendubi/uniorg) and [unified](https://github.com/unifiedjs/unified) help me read Org files.
+- [TypeScript](https://github.com/microsoft/TypeScript) is the language the app is written in.
+
+### Sync and data
+
+- [Loro](https://github.com/loro-dev/loro) merges the edits made on different computers.
+- [fractional-indexing](https://github.com/rocicorp/fractional-indexing) keeps nodes in order.
+- [tRPC](https://github.com/trpc/trpc) and [Express](https://github.com/expressjs/express) will run the server for publishing, in phase 3.
+- [electron-updater](https://github.com/electron-userland/electron-builder) delivers updates.
+
+### Search by meaning
+
+- [ONNX Runtime](https://github.com/microsoft/onnxruntime) runs the models behind search by meaning, on your computer.
+- [tokenizers.js](https://github.com/huggingface/tokenizers.js) by Hugging Face splits text for those models.
+- The models themselves: [multilingual-e5-small](https://huggingface.co/Xenova/multilingual-e5-small) by Microsoft (ONNX conversion by Xenova), [bekko-embedding](https://huggingface.co/hotchpotch/bekko-embedding-v1-a8m) by hotchpotch, and IBM's Granite embedding models ([97m](https://huggingface.co/onnx-community/granite-embedding-97m-multilingual-r2-ONNX) and [311m](https://huggingface.co/onnx-community/granite-embedding-311m-multilingual-r2-ONNX)).
+
+### The graph and the map
+
+- [cosmos.gl](https://github.com/cosmosgl/graph) draws the graph on the GPU, with [luma.gl](https://github.com/visgl/luma.gl) underneath.
+- The [d3](https://d3js.org) modules [d3-force](https://github.com/d3/d3-force), [d3-drag](https://github.com/d3/d3-drag), [d3-selection](https://github.com/d3/d3-selection) and [d3-zoom](https://github.com/d3/d3-zoom) move and zoom it.
+- [MapLibre GL JS](https://github.com/maplibre/maplibre-gl-js) draws the map, helped by [geojson-vt](https://github.com/maplibre/geojson-vt), [vt-pbf](https://github.com/maplibre/vt-pbf), Mapbox's [vector-tile](https://github.com/mapbox/vector-tile-js) and [pbf](https://github.com/mapbox/pbf).
+
+### The map's data
+
+Map data © [OpenStreetMap](https://www.openstreetmap.org) contributors. Thank you to the volunteers who map the world.
+
+- [OpenFreeMap](https://openfreemap.org) serves the map tiles and styles, free and with no key.
+- [OpenMapTiles](https://openmaptiles.org) is the schema those tiles follow.
+- [Nominatim](https://nominatim.org) names a place from its coordinates.
+- [Photon](https://photon.komoot.io) by komoot searches the world's places.
+
+### The interface
+
+- [TanStack Virtual](https://github.com/TanStack/virtual) keeps very long outlines smooth.
+- [Floating UI](https://github.com/floating-ui/floating-ui) places menus and popovers.
+- [Motion](https://github.com/motiondivision/motion) animates the interface.
+- [Frimousse](https://github.com/liveblocks/frimousse) is the emoji picker, with data from [Emojibase](https://github.com/milesj/emojibase).
+- [highlight.js](https://github.com/highlightjs/highlight.js) colours code snippets.
+- [Mozilla Readability](https://github.com/mozilla/readability) cleans up the web pages you clip.
+- [PDF.js](https://github.com/mozilla/pdf.js) shows PDFs.
+- [chrono](https://github.com/wanasit/chrono) understands dates you type in plain words.
+- [docx](https://github.com/dolanmiu/docx) writes the Word export.
+- [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) by Microsoft are the icons.
+- [Geist and Geist Mono](https://github.com/vercel/geist-font) by Vercel and [Source Serif](https://github.com/adobe-fonts/source-serif) by Adobe are the typefaces, packaged by [Fontsource](https://github.com/fontsource/font-files).
+
+### Building and testing
+
+- [Vite](https://github.com/vitejs/vite), [electron-vite](https://github.com/alex8088/electron-vite), [electron-builder](https://github.com/electron-userland/electron-builder), [Electron Fuses](https://github.com/electron/fuses) and [Turborepo](https://github.com/vercel/turborepo) build and package the app.
+- [Vitest](https://github.com/vitest-dev/vitest), [Playwright](https://github.com/microsoft/playwright), [Testing Library](https://github.com/testing-library/react-testing-library) and [jsdom](https://github.com/jsdom/jsdom) test it. [dugite](https://github.com/desktop/dugite), [JSZip](https://github.com/Stuk/jszip), [wabt.js](https://github.com/AssemblyScript/wabt.js) and [Automerge](https://github.com/automerge/automerge) help with tests and measurements.
+- [ESLint](https://github.com/eslint/eslint), [typescript-eslint](https://github.com/typescript-eslint/typescript-eslint) and [Prettier](https://github.com/prettier/prettier) keep the code tidy. [knip](https://github.com/webpro-nl/knip), [dependency-cruiser](https://github.com/sverweij/dependency-cruiser), [jscpd](https://github.com/kucherenko/jscpd) and [Lefthook](https://github.com/evilmartians/lefthook) hold the code-health checks, and [tsx](https://github.com/privatenumber/tsx) runs the scripts.
+- This website is built with [Astro](https://astro.build).

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://macedotavares.github.io/aleph/sitemap.xml
