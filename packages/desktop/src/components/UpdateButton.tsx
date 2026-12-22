@@ -15,7 +15,7 @@ export function UpdateButton() {
       variant="primary"
       className="titlebar-update"
       onClick={() => void installUpdate()}
-      title={`Version ${state.version} is ready. Aleph restarts to install it.`}
+      title={`Version ${state.version} is ready. Restart Aleph to install it.`}
       data-testid="update-button"
     >
       Restart to update

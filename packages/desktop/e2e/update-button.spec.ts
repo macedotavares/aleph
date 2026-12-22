@@ -44,6 +44,17 @@ test('a downloaded version shows Restart to update at the title bar, and nothing
   }
 })
 
+test("the button's tooltip says to restart Aleph to install the version", async () => {
+  // Your words of 2026-12-22, in place of "Aleph restarts to install it."
+  const ws = await launchWith(ONE_PROPERTY_ONE_TAG, { env: { ALEPH_UPDATE_STATE: READY } })
+  try {
+    await ws.page.getByTestId('update-button').hover()
+    await expect(ws.page.locator('.app-tooltip')).toHaveText('Version 0.2.0 is ready. Restart Aleph to install it.')
+  } finally {
+    await ws.close()
+  }
+})
+
 test('About › Updates says where the service stands and keeps Update automatically', async () => {
   const ws = await launchWith(ONE_PROPERTY_ONE_TAG, { env: { ALEPH_UPDATE_STATE: READY } })
   try {
