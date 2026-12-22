@@ -108,17 +108,17 @@ struct RootView: View {
             switch graph.state {
             case .failed(let why):
                 ContentUnavailableView {
-                    Label("Can't read the workspace", systemImage: "exclamationmark.triangle")
+                    Label("Couldn’t read the workspace", systemImage: "exclamationmark.triangle")
                 } description: {
                     Text(why)
                 } actions: {
                     Button("Try Again") { Task { await graph.refresh() } }
                     Button("Choose Folder") { nav.choosingFolder = true }
                 }
-            case .reading(let status?):
-                ProgressView("Snapshot \(status)")
+            case .reading(let state):
+                OpeningView(name: folder.url?.lastPathComponent ?? "your workspace", state: state, percent: graph.downloadPercent)
             default:
-                ProgressView()
+                OpeningView(name: folder.url?.lastPathComponent ?? "your workspace", state: nil, percent: nil)
             }
         } else {
             NavigationStack(path: $nav.path) {

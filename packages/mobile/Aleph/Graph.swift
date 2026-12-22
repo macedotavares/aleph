@@ -10,7 +10,7 @@ import UIKit
 final class Graph {
     enum State {
         case idle
-        case reading(status: String?)
+        case reading(DownloadState?)
         case read
         case failed(String)
     }
@@ -101,7 +101,12 @@ final class Graph {
     }
 
     private func readOnce(_ folder: URL) async {
-        if reading == nil { state = .reading(status: SnapshotReader.downloadStatus(in: folder)) }
+        if reading == nil {
+            state = .reading(SnapshotReader.downloadState(in: folder))
+            watchDownload(of: SnapshotReader.url(in: folder))
+            // `-AlephOpenPause <ms>` holds the first read, to see the opening state.
+            if let pause = OpeningWords.debugPause() { try? await Task.sleep(for: pause) }
+        }
         stopped = await SnapshotReader.stopped(folder: folder)
         do {
             let next = try await SnapshotReader.read(folder: folder)
@@ -141,6 +146,24 @@ final class Graph {
             }
             state = .failed(error.localizedDescription)
         }
+        stopWatchingDownload()
+    }
+
+    /// iCloud's percentage of the snapshot downloaded, while the first read waits.
+    private(set) var downloadPercent: Double?
+    private var download: DownloadProgress?
+
+    private func watchDownload(of file: URL) {
+        download?.stop()
+        downloadPercent = nil
+        let progress = DownloadProgress()
+        progress.start(file: file) { [weak self] percent in self?.downloadPercent = percent }
+        download = progress
+    }
+
+    private func stopWatchingDownload() {
+        download?.stop()
+        download = nil
     }
 
     /// Writes a capture for the Mac to file: nil once written, or why not.

@@ -43,15 +43,10 @@ nonisolated enum SnapshotReader {
     }
 
     /// The snapshot's download state as iCloud reports it, or nil for a file iCloud doesn't hold.
-    static func downloadStatus(in folder: URL) -> String? {
+    static func downloadState(in folder: URL) -> DownloadState? {
         let values = try? url(in: folder).resourceValues(forKeys: [.isUbiquitousItemKey, .ubiquitousItemDownloadingStatusKey])
         guard values?.isUbiquitousItem == true, let status = values?.ubiquitousItemDownloadingStatus else { return nil }
-        switch status {
-        case .current: return "current"
-        case .downloaded: return "downloaded, older than iCloud's"
-        case .notDownloaded: return "not downloaded"
-        default: return status.rawValue
-        }
+        return status == .notDownloaded ? .notDownloaded : .downloaded
     }
 
     /// Reads and decodes the snapshot off the main actor. The coordinated
