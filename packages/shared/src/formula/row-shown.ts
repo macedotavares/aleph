@@ -10,6 +10,7 @@ import { FILE_FORMULA_OPTIONS } from './canonical.js'
 import { parseFormula } from './parse.js'
 import { formulaShown, type FormulaShown } from './shown.js'
 import { formulaShownText } from './stored.js'
+import { titleReadProblem } from './tree.js'
 import { errorDetail } from './words.js'
 
 /** A formula row at rest: its name as plain text (null when it has none), and its result. */
@@ -26,4 +27,17 @@ export function formulaRowShown(stored: string, value: FormulaResult, options: F
     name: named ? labelOf(stored, FORMULA_KIND, contentToPlainText) : null,
     shown: formulaShown(value, options, errorDetail(shownText, parseFormula(shownText, options))),
   }
+}
+
+/**
+ * Whether a tag's text formula row, kept with the gate's reason `title`,
+ * reads nothing beyond the row it builds (backlog #1748): neither the keeper
+ * (`read`) nor the parse found such a read. It builds each row's text, so it
+ * shows its formula at rest and what it builds while edited, as a formula
+ * that works; one that reads further shows its error and words.
+ */
+export function titleRowBuilds(stored: string, value: FormulaResult): boolean {
+  if (value.kind !== 'error' || value.why !== 'title' || value.read !== undefined) return false
+  const body = parseFormula(stored, FILE_FORMULA_OPTIONS)?.body
+  return body == null || titleReadProblem(body) === null
 }

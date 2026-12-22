@@ -249,6 +249,7 @@ const UNCHECKED: Record<string, Handler> = {
   },
   get_tag_text_by: (c, x) => tagText.getTagTextBy(c, a(x, 'tagId')),
   set_tag_text_by: (c, x) => tagText.setTagTextBy(c, a(x, 'tagId'), a<TagTextBy>(x, 'by')),
+  built_text_preview: (c, x) => tagText.builtTextPreview(c, a(x, 'row'), a(x, 'content')),
   set_row_building: (c, x) => {
     tagText.setRowBuilding(c, a(x, 'blockId'), a<boolean>(x, 'on'), a<string | null>(x, 'text'))
   },

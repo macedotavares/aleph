@@ -107,6 +107,12 @@ function placeOf(text: string, plain: string, read: boolean, marked: string | nu
   return ALONE
 }
 
+/** A tag's formula from its row's stored text: parsed, with the first read beyond the row the parse finds. */
+function tagFormula(content: string): TagFormula {
+  const parsed = parseFormula(content, FILE_FORMULA_OPTIONS)
+  return { parsed, problem: parsed?.body == null ? null : titleReadProblem(parsed.body) }
+}
+
 /** One settle's builds: each row built once, a named node that is built built on the same stack. */
 export class TextBuilds {
   private readonly done = new Map<string, Build>()
@@ -127,6 +133,11 @@ export class TextBuilds {
     return input === null ? null : this.build(row, input)
   }
 
+  /** What `tag`'s formula builds for `row` with `typed` as its typed text (backlog #1748): a row of the tag, or `''`, a row with no property, for a stand-in. */
+  buildAs(tag: string, row: string, typed: string): Build {
+    return this.evaluate(row, { typed, formula: this.formulaOf(tag) })
+  }
+
   /** A named node's value (D9): a node a tag builds, its build read as its text is; null for any other, read as its text is. */
   builtValue(node: string): FormulaValue | null {
     const input = this.inputOf(node)
@@ -140,12 +151,16 @@ export class TextBuilds {
     return line === undefined ? null : { typed: line.typed, formula: this.formulaOf(line.tag_id) }
   }
 
+  /** Build `tag`'s rows from `content`, its formula as it stands in its editor, unsaved yet (backlog #1748). */
+  formulaIs(tag: string, content: string): void {
+    this.formulas.set(tag, tagFormula(content))
+  }
+
   private formulaOf(tag: string): TagFormula | null {
     if (this.formulas.has(tag)) return this.formulas.get(tag) ?? null
     const row = firstFormulaChild(this.db, tag)
     const content = row === null ? null : (statement(this.db, 'SELECT content FROM blocks WHERE id = ?', { pluck: true }).get(row) as string)
-    const parsed = content === null ? null : parseFormula(content, FILE_FORMULA_OPTIONS)
-    const formula = content === null ? null : { parsed, problem: parsed?.body == null ? null : titleReadProblem(parsed.body) }
+    const formula = content === null ? null : tagFormula(content)
     this.formulas.set(tag, formula)
     return formula
   }

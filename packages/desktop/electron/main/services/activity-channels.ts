@@ -195,6 +195,7 @@ export const CHANNELS: Record<string, ChannelUse> = {
   child_places: READ,
   set_tag_child_tag: on('tagId'),
   get_tag_text_by: READ,
+  built_text_preview: READ,
   set_tag_text_by: on('tagId', x => ({ by: x['by'] })),
   set_row_building: on('blockId', x => ({ on: x['on'] })),
   get_tag_extends: READ,

@@ -487,6 +487,57 @@ test('a heading edited outside Aleph stops the building; the row’s menu builds
   )
 })
 
+/** The faint result after the tag's formula while the caret is in it, and its error at rest, under Text. */
+const tagResult = (page: Page) => page.locator('.app-main .settings-row-children .formula-result').first()
+const tagError = (page: Page) => page.locator('.app-main .settings-row-children .formula-error')
+
+test('the tag’s formula shows its text at rest, and while edited what it builds for the newest of its rows; one that reads further keeps its error (#1748)', async () => {
+  await withSource(async (page) => {
+    await openMeeting(page)
+    await giveFormula(page, '="Meet: " & THIS')
+    // At rest: its formula, in its editor, and no error, since it works.
+    await expect(tagFormula(page)).toBeVisible()
+    await expect(tagFormula(page)).toHaveText('="Meet: " & THIS')
+    await expect(tagError(page)).toHaveCount(0)
+
+    // Edited: what it builds for Review, the newest of the tag's rows, and again after a pause in the typing.
+    await tagFormula(page).click()
+    await expect(tagResult(page)).toHaveText('→ Meet: Review')
+    await page.keyboard.press(lineEndKey)
+    await page.keyboard.type(' & "!"')
+    await expect(tagResult(page)).toHaveText('→ Meet: Review!')
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape')
+    await expect(tagResult(page)).toHaveCount(0)
+    await expect(tagError(page)).toHaveCount(0)
+
+    // A formula that reads beyond the row keeps its error and words at rest.
+    await tagFormula(page).click()
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type('=THIS & COUNTA(REFS(THIS))')
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape')
+    await expect(tagError(page)).toHaveText('#VALUE!')
+    await expect(page.locator('.app-main .settings-row-children .formula-error-words')).toContainText('REFS(…) reads beyond it')
+  })
+})
+
+test('while no row has the tag, its formula builds a stand-in for the typed text while edited (#1748)', async () => {
+  await withSource(
+    async (page) => {
+      await gotoSection(page, 'Tags')
+      await rowWithText(page, 'standup').locator('.outline-item-bullet').first().click()
+      await expect(settingRow(page, 'Text')).toBeVisible()
+      await pickText(page, 'Formula')
+      await expect.poll(() => focusedText(page)).toBe('=THIS')
+      await page.keyboard.press('ControlOrMeta+a')
+      await page.keyboard.type('="Daily: " & THIS')
+      await expect(tagResult(page)).toHaveText('→ Daily: Typed text')
+    },
+    SOURCE + heading(3, 'standup', STANDUP),
+  )
+})
+
 test('Text · Typed gives the rows their typed text back and keeps the formula, hidden, which Formula finds again', async () => {
   await withSource(async (page, ws) => {
     await openMeeting(page)

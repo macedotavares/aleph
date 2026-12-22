@@ -3,7 +3,7 @@
 // the text the formula built (D11). Carried by a row's reads, so the row's
 // editor holds the typed text and no list works out a formula to draw it.
 
-import type { FormulaWhy } from './formula.js'
+import type { FormulaErrorCode, FormulaWhy, TitleRead } from './formula.js'
 
 /** Where the typed text stands in the built text: once, between `before` and `after` (`around`); nowhere (`none`); twice or more, or where the build can't say (`alone`). */
 export type BuiltPlace = 'around' | 'none' | 'alone'
@@ -26,3 +26,13 @@ export interface BuiltText {
 export interface StoppedBuild {
   tag: string
 }
+
+/**
+ * What a tag's text formula builds, shown after it while it is edited
+ * (backlog #1748): the text of the newest row the tag builds, or, while no row
+ * has the tag, of a stand-in for the typed text (`sample` false); or the
+ * error the build gives.
+ */
+export type BuiltTextPreview =
+  | { readonly text: string; readonly sample: boolean }
+  | { readonly error: FormulaErrorCode; readonly why: FormulaWhy; readonly read?: TitleRead }

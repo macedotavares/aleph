@@ -133,6 +133,9 @@ export const FORMULA_WORD_WORDS: Readonly<Record<FormulaWord | 'TRUE' | 'FALSE',
 /** What THIS stands for in a tag's text formula (backlog #31, D1): the text typed in the row it builds. */
 export const FORMULA_TITLE_THIS_WORDS = 'The text typed in the row'
 
+/** What a tag's text formula reads as THIS while no row has the tag, for what it builds while edited (backlog #1748). */
+export const BUILT_TEXT_STAND_IN = 'Typed text'
+
 /** The few words an error says, for why it is and what it names. */
 export function formulaErrorWords(error: ErrorValue, detail: ErrorDetail = {}): string {
   const why = error.why

@@ -7,13 +7,26 @@
 import { describe, expect, it } from 'vitest'
 import { FORMULA_KIND, TEMPLATE_KIND, contentToPlainText } from '@aleph/shared'
 import { withIndex } from '../../../test-support/with-index.js'
-import { giveFormula, KICKOFF, MEETING, ORG, OTHER, STANDUP, STOPPED } from '../../../test-support/built-text-workspace.js'
+import {
+  BEN,
+  DAILY,
+  giveFormula,
+  KICKOFF,
+  MEETING,
+  ORG,
+  OTHER,
+  PEOPLE_READ,
+  person,
+  PLAIN,
+  STANDUP,
+  STOPPED,
+} from '../../../test-support/built-text-workspace.js'
 import { ChangeSets } from '../change-sets.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
 import { firstFormulaChild } from './field-formula.js'
 import { stepBuilds } from './built-settle.js'
 import { listTagColors } from './tag-colors.js'
-import { getTagTextBy, setRowBuilding, setTagTextBy } from './tag-text.js'
+import { builtTextPreview, getTagTextBy, setRowBuilding, setTagTextBy } from './tag-text.js'
 import type { Ctx } from './context.js'
 
 const textOf = (ctx: Ctx, row: string) => contentToPlainText(ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(row) as string)
@@ -167,6 +180,53 @@ describe('a row an edit outside Aleph stopped, built again (D6, case 4)', () => 
       expect(() => {
         setRowBuilding(ctx, KICKOFF, true, null)
       }).toThrow(/no row to build again/)
+    })
+  })
+})
+
+describe('what a tag’s text formula builds while it is edited (#1748)', () => {
+  it('builds the newest row carrying the tag from the text in the editor, its properties read, and stores nothing', () => {
+    withIndex(ORG, (ctx) => {
+      giveFormula(ctx, '=THIS')
+      const row = firstFormulaChild(ctx.db, MEETING) ?? ''
+      person(ctx, OTHER, BEN, 'Ben Ortiz')
+      // Review is the newest of the tag's rows: its id was made last.
+      expect(builtTextPreview(ctx, row, `=THIS & " with " & TEXTJOIN(", "; TRUE; ${PEOPLE_READ})`)).toEqual({ text: 'Review with Ben Ortiz', sample: true })
+      expect(textOf(ctx, OTHER)).toBe('Review')
+      expect(ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(row)).toBe('=THIS')
+      // A row the steps haven't given its line yet, as just after Text · Formula, reads its own text as typed.
+      ctx.db.prepare('DELETE FROM built_rows WHERE block_id = ?').run(OTHER)
+      expect(builtTextPreview(ctx, row, '="Meet: " & THIS')).toEqual({ text: 'Meet: Review', sample: true })
+    })
+  })
+
+  it('builds a stand-in for the typed text while no row has the tag, and gives the error a build gives', () => {
+    withIndex(ORG, (ctx) => {
+      ctx.db.prepare('DELETE FROM built_rows WHERE tag_id = ?').run(STANDUP)
+      ctx.db.prepare('DELETE FROM block_tags WHERE block_id = ?').run(DAILY)
+      giveFormula(ctx, '=THIS', STANDUP)
+      const row = firstFormulaChild(ctx.db, STANDUP) ?? ''
+      expect(builtTextPreview(ctx, row, '="Daily: " & THIS')).toEqual({ text: 'Daily: Typed text', sample: false })
+      expect(builtTextPreview(ctx, row, '=THIS & (1/0)')).toEqual({ error: '#DIV/0!', why: 'division-by-zero' })
+      expect(builtTextPreview(ctx, row, '=THIS & COUNTA(REFS(THIS))')).toEqual({ error: '#VALUE!', why: 'title', read: { kind: 'function', name: 'REFS' } })
+    })
+  })
+
+  it('is null for any row but a tag’s first formula row, and refuses a text that is none', () => {
+    withIndex(ORG, (ctx) => {
+      giveFormula(ctx, '=THIS')
+      giveFormula(ctx, '="second"')
+      const formulas = childrenOf(ctx, MEETING).filter((c) => c.kind === FORMULA_KIND)
+      expect(formulas).toHaveLength(2)
+      const second = ctx.db
+        .prepare(`SELECT b.id FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ? AND b.content = '="second"'`)
+        .pluck()
+        .get(MEETING) as string
+      expect(builtTextPreview(ctx, second, '="second"')).toBeNull()
+      expect(builtTextPreview(ctx, PLAIN, '=THIS')).toBeNull()
+      // The channel's edge, where any value can arrive.
+      const fromTheWindow = builtTextPreview as (ctx: Ctx, row: string, content: unknown) => unknown
+      expect(() => fromTheWindow(ctx, firstFormulaChild(ctx.db, MEETING) ?? '', null)).toThrow(/preview takes its text/)
     })
   })
 })

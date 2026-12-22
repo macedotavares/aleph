@@ -15,6 +15,7 @@ export { FORMULA_SIGNATURES } from './functions.js'
 export { toText as formulaValueText, ERRORS as FORMULA_ERRORS, dayNumber as formulaDayNumber, fromDayNumber as formulaDateOfDayNumber } from './values.js'
 export {
   ancestorMissingWords,
+  BUILT_TEXT_STAND_IN,
   errorDetail,
   formulaErrorWords,
   FORMULA_FUNCTION_WORDS,
@@ -24,7 +25,7 @@ export {
   type ErrorDetail,
 } from './words.js'
 export { formulaShown, groupedNumber, keptShownText, type FormulaShown } from './shown.js'
-export { formulaRowShown, type FormulaRowShown } from './row-shown.js'
+export { formulaRowShown, titleRowBuilds, type FormulaRowShown } from './row-shown.js'
 export { formulaSlotAt } from './slot.js'
 export { formulaFieldRefs, type FieldRef, type FieldRefOwner } from './field-refs.js'
 export { cellKeyParts, fnv1a32, formulaCellKey, inlineCellKey, inlineKeyParts } from './cell-key.js'

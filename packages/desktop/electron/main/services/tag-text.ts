@@ -12,7 +12,8 @@
 // Formula again finds it as it was. The builds follow from the log the
 // switch's triggers fill (`builds_owed`, ./built-settle.ts).
 
-import { FORMULA_KIND, type BlockWithPlacement, type TagTextBy } from '@aleph/shared'
+import { BUILT_TEXT_STAND_IN, contentToPlainText, FORMULA_KIND, type BlockWithPlacement, type BuiltTextPreview, type TagTextBy } from '@aleph/shared'
+import { TextBuilds } from './built-text.js'
 import { AppError, nowMs, type Ctx } from './context.js'
 import { writeDefinitionRow } from './definition-rows.js'
 import { firstFormulaChild } from './field-formula.js'
@@ -67,4 +68,40 @@ export function setRowBuilding(ctx: Ctx, blockId: string, on: boolean, text: str
     statement(ctx.db, 'UPDATE blocks SET updated_at = ? WHERE id = ?').run(nowMs(), blockId)
     ctx.requestOrgSync()
   })()
+}
+
+/** The tag a formula row is under while the tag builds its rows' text; the row must also be its first live formula row. */
+const TITLE_TAG_OF =
+  'SELECT p.parent_id FROM placements p JOIN tag_text_formulas f ON f.tag_id = p.parent_id ' +
+  'WHERE p.block_id = ? AND p.parent_id NOT IN (SELECT block_id FROM trash)'
+
+/**
+ * The newest row carrying a tag, with what it typed: its line's typed text,
+ * or its own text before the steps give it a line. A row built by another
+ * tag, or stopped, is left out. A row's id (UUIDv7) sorts by when it was made.
+ */
+const NEWEST_CARRIER =
+  'SELECT bt.block_id AS id, COALESCE(r.typed, b.content) AS typed FROM tag_lineage l ' +
+  'JOIN block_tags bt ON bt.tag = l.tag AND bt.implied = 0 JOIN blocks b ON b.id = bt.block_id ' +
+  'LEFT JOIN built_rows r ON r.block_id = bt.block_id ' +
+  'WHERE l.tag_id = ? AND l.depth = 0 AND bt.block_id NOT IN (SELECT block_id FROM trash) ' +
+  'AND (r.block_id IS NULL OR (r.tag_id = l.tag_id AND r.stopped = 0)) ORDER BY bt.block_id DESC LIMIT 1'
+
+/**
+ * What the tag's text formula row `row` builds, shown after it while it is
+ * edited (backlog #1748), from `content`, its text as the editor holds it:
+ * the text of the newest row carrying the tag; while no row has the tag, the
+ * text it builds from a stand-in for the typed text. Kept nowhere. Null for
+ * a row that is no tag's text formula.
+ */
+export function builtTextPreview(ctx: Ctx, row: string, content: string): BuiltTextPreview | null {
+  if (typeof content !== 'string') throw AppError.invalidInput('a text formula’s preview takes its text')
+  const tag = statement(ctx.db, TITLE_TAG_OF, { pluck: true }).get(row) as string | undefined
+  if (tag === undefined || firstFormulaChild(ctx.db, tag) !== row) return null
+  const builds = new TextBuilds(ctx.db)
+  builds.formulaIs(tag, content)
+  const sample = statement(ctx.db, NEWEST_CARRIER).get(tag) as { id: string; typed: string } | undefined
+  const built = sample === undefined ? builds.buildAs(tag, '', BUILT_TEXT_STAND_IN) : builds.buildAs(tag, sample.id, sample.typed)
+  if ('error' in built) return { error: built.error, why: built.why, ...(built.read === undefined ? {} : { read: built.read }) }
+  return { text: contentToPlainText(built.content), sample: sample !== undefined }
 }
