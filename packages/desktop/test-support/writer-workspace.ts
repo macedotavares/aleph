@@ -58,6 +58,7 @@ import { setTagFieldSetting } from '../electron/main/services/tag-field-settings
 import { restoreBlock, trashBlock } from '../electron/main/services/trash.js'
 import { deleteForGood } from '../electron/main/services/trash-view.js'
 import { setTagTask } from '../electron/main/services/tag-tasks.js'
+import { setTagTextBy } from '../electron/main/services/tag-text.js'
 import { settleBuilds, stepBuilds } from '../electron/main/services/built-settle.js'
 import { setBlockView } from '../electron/main/services/views.js'
 import { keepTrail, replaceTrailPath } from '../electron/main/services/trail-keep.js'
@@ -331,6 +332,11 @@ export const BASE_SCENARIOS: ReadonlyArray<readonly [name: string, run: (ctx: Ct
       check('a child tag')
       setTagChildTag(ctx, TASK, null)
       check('no child tag')
+      // Text · Formula writes the tag's `=THIS` row; Typed keeps it, hidden (backlog #31).
+      setTagTextBy(ctx, TASK, 'formula')
+      check('text built by a formula')
+      setTagTextBy(ctx, TASK, 'typed')
+      check('text typed again')
       setTagExtends(ctx, NOTE_TAG, [])
       check('extends cleared')
       setTagExtends(ctx, NOTE_TAG, ['task'])
