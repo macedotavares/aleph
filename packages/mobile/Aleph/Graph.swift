@@ -101,6 +101,8 @@ final class Graph {
     }
 
     private func readOnce(_ folder: URL) async {
+        // Every way out of the read stops iCloud's watcher, the early returns too.
+        defer { stopWatchingDownload() }
         if reading == nil {
             state = .reading(SnapshotReader.downloadState(in: folder))
             watchDownload(of: SnapshotReader.url(in: folder))
@@ -146,7 +148,6 @@ final class Graph {
             }
             state = .failed(error.localizedDescription)
         }
-        stopWatchingDownload()
     }
 
     /// iCloud's percentage of the snapshot downloaded, while the first read waits.
