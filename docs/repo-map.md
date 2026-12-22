@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 821, most imported first.
+Showing 50 of 822, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 262 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 103 files
@@ -28,11 +28,11 @@ Showing 50 of 821, most imported first.
 - `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 27 files
 - `contentToPlainText` (function) packages/shared/src/row-text.ts, 27 files
 - `SearchQuery` (interface) packages/shared/src/types/search.ts, 26 files
+- `displayTagName` (function) packages/shared/src/tag-name.ts, 26 files
 - `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 25 files
 - `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 24 files
 - `KeptFormula` (type) packages/shared/src/types/formula.ts, 24 files
 - `TaskState` (type) packages/shared/src/types/block.ts, 24 files
-- `displayTagName` (function) packages/shared/src/tag-name.ts, 24 files
 - `Placement` (interface) packages/shared/src/types/block.ts, 23 files
 - `formatOrgLink` (function) packages/shared/src/org-label.ts, 23 files
 - `BlockKind` (type) packages/shared/src/types/block.ts, 22 files
@@ -44,10 +44,10 @@ Showing 50 of 821, most imported first.
 - `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 17 files
 - `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 17 files
 - `ValuesMode` (type) packages/shared/src/types/block.ts, 16 files
+- `ERRORS` (const) packages/shared/src/formula/values.ts, 15 files
 - `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 15 files
 - `ReferenceEntry` (interface) packages/shared/src/types/block.ts, 15 files
 - `canonicalTagName` (function) packages/shared/src/tag-name.ts, 15 files
-- `ERRORS` (const) packages/shared/src/formula/values.ts, 14 files
 - `FormulaResult` (type) packages/shared/src/types/formula.ts, 14 files
 - `labelOf` (function) packages/shared/src/row-text.ts, 14 files
 - `QUOTE_KIND` (const) packages/shared/src/types/block.ts, 13 files
@@ -133,7 +133,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1776, most imported first.
+Showing 60 of 1778, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 154 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 137 files
@@ -198,7 +198,7 @@ Showing 60 of 1776, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 1992, most imported first.
+Showing 60 of 1995, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 150 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 57 files
@@ -212,16 +212,16 @@ Showing 60 of 1992, most imported first.
 - `useBlock` (function) packages/desktop/src/hooks/useBlock.ts, 22 files
 - `serializeEditorDOM` (function) packages/desktop/src/lib/editor-dom.ts, 20 files
 - `RANK` (const) packages/desktop/src/lib/visible-rows.ts, 19 files
-- `ringRowBell` (function) packages/desktop/src/lib/row-bell.ts, 18 files
+- `ringRowBell` (function) packages/desktop/src/lib/row-bell.ts, 19 files
+- `isModKey` (function) packages/desktop/src/lib/keys.ts, 17 files
 - `OutlineItem` (const) packages/desktop/src/components/OutlineItem.tsx, 16 files
 - `TextInput` (const) packages/desktop/src/components/buttons/TextInput.tsx, 16 files
-- `isModKey` (function) packages/desktop/src/lib/keys.ts, 16 files
 - `rawLocalDataService` (const) packages/desktop/src/services/local-data-service.ts, 16 files
 - `showToast` (function) packages/desktop/src/lib/toast.ts, 16 files
 - `useCollapseContext` (function) packages/desktop/src/contexts/CollapseContext.tsx, 16 files
 - `EmptyState` (function) packages/desktop/src/components/EmptyState.tsx, 15 files
+- `setCursorAt` (function) packages/desktop/src/lib/editor-dom.ts, 15 files
 - `getCursorOffset` (function) packages/desktop/src/lib/editor-dom.ts, 14 files
-- `setCursorAt` (function) packages/desktop/src/lib/editor-dom.ts, 14 files
 - `useShowBlocks` (function) packages/desktop/src/contexts/DataVersion.tsx, 14 files
 - `useTopicVersions` (function) packages/desktop/src/contexts/DataVersion.tsx, 14 files
 - `CollapsibleBody` (function) packages/desktop/src/components/CollapsibleBody.tsx, 13 files

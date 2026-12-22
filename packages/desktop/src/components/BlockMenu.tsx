@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react'
-import { ANCHOR_BLOCK_IDS, CONTAINER_KINDS, type Placement } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, CONTAINER_KINDS, type Placement, type StoppedBuild } from '@aleph/shared'
 import { BlockContextMenu, blockMenuEntries, type MenuExtra } from './BlockContextMenu.js'
 import { useProvideActions } from '../lib/action-registry.js'
 import { LinkLabelEditor } from './LinkLabelEditor.js'
@@ -61,6 +61,8 @@ interface BlockMenuProps {
   fieldRendering?: PromptRendering | undefined
   /** Opens this rendering's note (O6); omitted where the surface shows none. */
   onEditNote?: (() => void) | undefined
+  /** A row whose building an edit outside Aleph stopped (backlog #31, D6): its menu builds it again. */
+  buildStopped?: StoppedBuild | undefined
   onAttachFile?: (() => void) | undefined
   hasNote?: boolean | undefined
   /** Adds or takes off the block's checkbox (O8); omitted where it can't be a task. */
@@ -145,6 +147,7 @@ export function BlockMenu({
   listView,
   openView,
   offers,
+  buildStopped,
 }: BlockMenuProps) {
   // The right-click menu comes from the BLOCK, through the same hook every
   // surface uses. Deriving it per surface is what left a property value
@@ -157,6 +160,7 @@ export function BlockMenu({
     placement: movablePlacement,
     onPickLanguage,
     namesFixed: namesFixed ?? false,
+    buildStopped,
   })
   const moveTo = useMoveTo()
   const bringBackOn = useBringBackOn()

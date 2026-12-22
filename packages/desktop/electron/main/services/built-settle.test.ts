@@ -162,7 +162,7 @@ describe('a write builds its rows in the drain that follows it (D9)', () => {
       updateBlock(ctx, KICKOFF, '', null)
       changes.drain()
       expect(textOf(ctx, KICKOFF)).toBe('0.142857142857143')
-      expect(lineOf(ctx, KICKOFF)).toMatchObject({ typed: '', error: '#DIV/0!' })
+      expect(lineOf(ctx, KICKOFF)).toMatchObject({ typed: '', error: 'division-by-zero' })
       updateBlock(ctx, KICKOFF, 'Hi', null)
       changes.drain()
       expect(textOf(ctx, KICKOFF)).toBe('0.5')

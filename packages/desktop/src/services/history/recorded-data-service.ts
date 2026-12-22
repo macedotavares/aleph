@@ -565,6 +565,12 @@ export class RecordedLocalDataService implements LocalDataService {
       return made
     }, tagId)
   }
+  /** One undo step: building on again, whose undo stops it with the text the row had. */
+  async setRowBuilding(blockId: string, on: boolean, text: string | null): Promise<void> {
+    const before = (await this.raw.getBlock(blockId)).content
+    await this.raw.setRowBuilding(blockId, on, text)
+    historyStore.run({ kind: 'setRowBuilding', blockId, on, before }, blockId)
+  }
   // The activity log and its switch are no undo steps.
   recordActivityEvent(report: ActivityReport) { return this.raw.recordActivityEvent(report) }
   getRecordActivity() { return this.raw.getRecordActivity() }

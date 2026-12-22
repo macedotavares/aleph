@@ -6,8 +6,10 @@ import {
   PROPERTIES_BLOCK_ID,
   blockUrl,
   takesLookFacts,
+  displayTagName,
   type BlockKind,
   type Placement,
+  type StoppedBuild,
 } from '@aleph/shared'
 import { usePropertyDefinitionTypes } from '../contexts/PropertyDefinitionsContext.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
@@ -19,6 +21,7 @@ import { materializeSearchAsPlain } from '../services/search-node.js'
 import { flushEdit, turnIntoCode, turnIntoText } from '../services/code-block.js'
 import { serializeEditorDOM } from '../lib/editor-dom.js'
 import { useIsTagBlock } from './useTagColors.js'
+import { useTagColorsContext } from '../contexts/TagColorsContext.js'
 import { useIsCalendarBlock } from './useIsCalendarBlock.js'
 import { useHistory } from '../contexts/HistoryContext.js'
 import { graphNodeOf } from './useGraphMembership.js'
@@ -76,6 +79,10 @@ export interface BlockMenuActions {
    * protected block. The surface opens the emoji panel.
    */
   iconAllowed: boolean
+  /** "Build text from #meeting": a row whose building an edit outside Aleph stopped, built again from its tag (backlog #31, D6). One undo step. */
+  onBuildText?: (() => void) | undefined
+  /** The tag that builds it, as its chip names it. */
+  buildTextTag?: string | undefined
 }
 
 export interface BlockMenuOptions {
@@ -99,6 +106,8 @@ export interface BlockMenuOptions {
   onPickLanguage?: (() => void) | undefined
   /** The block's name is not the user's to give others here: a day's is its date. */
   namesFixed?: boolean
+  /** A row whose building an edit outside Aleph stopped, and the tag that builds it again. */
+  buildStopped?: StoppedBuild | undefined
 }
 
 export function useBlockMenuActions(
@@ -110,7 +119,7 @@ export function useBlockMenuActions(
   const { navigateToGraphFocused } = useNavigationContext()
   const history = useHistory()
   const isPinned = useIsPinned(blockId)
-  const { protectedBlock = false, kindFixed: surfaceKindFixed = false, onKindChanged, editorRef, placement, onPickLanguage, namesFixed = false } = opts
+  const { protectedBlock = false, kindFixed: surfaceKindFixed = false, onKindChanged, editorRef, placement, onPickLanguage, namesFixed = false, buildStopped } = opts
   const isSearchKind = blockKind === 'search'
   const isCodeKind = blockKind === CODE_KIND
   // A tag's heading is its name: it holds no code.
@@ -175,6 +184,8 @@ export function useBlockMenuActions(
   }, [blockId, bump, currentText, onKindChanged, placement])
 
   const canPin = !protectedBlock && blockId !== PROPERTIES_BLOCK_ID
+  // The tag that builds a stopped row again, by the name its chip shows.
+  const buildTextTag = useTagColorsContext().byId.get(buildStopped?.tag ?? '')
 
   return {
     onPin: canPin && !isPinned
@@ -203,6 +214,8 @@ export function useBlockMenuActions(
     onTurnIntoCode: blockKind === null && !protectedBlock && !kindIsFixed && !isTag ? () => void makeCode() : undefined,
     onTurnIntoText: isCodeKind && !surfaceKindFixed && placement ? () => void makeText() : undefined,
     onPickLanguage: isCodeKind ? onPickLanguage : undefined,
+    onBuildText: buildTextTag === undefined ? undefined : () => void localDataService.setRowBuilding(blockId, true, null),
+    buildTextTag: buildTextTag === undefined ? undefined : displayTagName(buildTextTag),
     otherNamesAllowed:
       !protectedBlock && !ANCHOR_BLOCK_IDS.has(blockId) && !isTag && !kindIsFixed && !namesFixed && !isCodeKind && placement != null,
     iconAllowed:

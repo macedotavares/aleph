@@ -83,7 +83,7 @@ import * as ipc from '../lib/ipc.js'
 import * as selectionIpc from '../lib/selection-ipc.js'
 import { getCalendarTags, getDrawnTemplate } from '../lib/calendar-ipc.js'
 import { createFieldFormula, readFormulaValues } from '../lib/formula-ipc.js'
-import { getTagTextBy, setTagTextBy } from '../lib/tag-text-ipc.js'
+import { getTagTextBy, setRowBuilding, setTagTextBy } from '../lib/tag-text-ipc.js'
 import { onWorkspaceUnread } from '../lib/workspace-unread.js'
 import type { UpdateBlockOpts } from '../lib/ipc.js'
 import { showTextInEditors } from '../lib/show-outside-text.js'
@@ -212,6 +212,8 @@ export interface LocalDataService {
   getTagTextBy(tagId: string): Promise<TagTextBy>
   /** Set a tag's Text; Formula returns the `=THIS` row it wrote under a tag with none. One undo step with it. */
   setTagTextBy(tagId: string, by: TagTextBy): Promise<BlockWithPlacement | null>
+  /** Build a row an edit outside Aleph stopped again (D6), or, for that step's undo, stop it with `text` as its own. One undo step. */
+  setRowBuilding(blockId: string, on: boolean, text: string | null): Promise<void>
   /** The tag every new clipping takes (Settings › PDFs), or null. */
   getClippingsTag(): Promise<ClippingsTag | null>
   getCalendarTags(): ReturnType<typeof getCalendarTags>
@@ -615,6 +617,7 @@ class ElectronLocalDataService implements LocalDataService {
   setTagChildTag(tagId: string, childId: string | null) { return ipc.setTagChildTag(tagId, childId) }
   getTagTextBy(tagId: string) { return getTagTextBy(tagId) }
   setTagTextBy(tagId: string, by: TagTextBy) { return setTagTextBy(tagId, by) }
+  setRowBuilding(blockId: string, on: boolean, text: string | null) { return setRowBuilding(blockId, on, text) }
   getClippingsTag() { return ipc.getClippingsTag() }
   getCalendarTags() { return getCalendarTags() }
   getDrawnTemplate(nodeId: string) { return getDrawnTemplate(nodeId) }

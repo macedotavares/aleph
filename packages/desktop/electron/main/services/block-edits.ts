@@ -20,7 +20,7 @@ import {
 } from '@aleph/shared'
 import { normalizeNote, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, FIELDS_KIND } from '@aleph/org'
 import { takeDeferredLabels, deferLabels, keepRelabelReceipt, relabelRename } from './labels.js'
-import { AppError, builtOfColumn, builtSql, nowMs, type Ctx } from './context.js'
+import { AppError, builtSql, nowMs, withBuilt, type Ctx } from './context.js'
 import { canonicalizeContentLinks, soleLinkTarget } from './canonical.js'
 import { isSchemaBlock } from './schema-blocks.js'
 import { isCalendarBlock, assertNotIntoCalendar } from './calendar-blocks.js'
@@ -290,8 +290,9 @@ export function updateBlock(
     writeTyped(ctx, { id, typed: typedAsKept(content), blockType, now, origin })
     ctx.requestOrgSync()
     // With its typed text, which the row's editor holds and records as stored.
-    const built = builtOfColumn(statement(db, `SELECT ${builtSql('?')}`, { pluck: true }).get(id))
-    return { ...readBlockRow(db, id), ...(built === undefined ? {} : { built }) }
+    const block = readBlockRow(db, id)
+    withBuilt(block, statement(db, `SELECT ${builtSql('?')}`, { pluck: true }).get(id))
+    return block
   }
 
   // Capture the pre-update content so we can decide which template

@@ -1,6 +1,6 @@
 // A tag's Text, read and set in the main process (backlog #31,
-// docs/plans/built-text.md D1), beside the bridge's others in `ipc.ts`,
-// through its one `invoke`.
+// docs/plans/built-text.md D1), and a row's building turned on again (D6),
+// beside the bridge's others in `ipc.ts`, through its one `invoke`.
 
 import type { BlockWithPlacement, TagTextBy } from '@aleph/shared'
 import { invoke } from './ipc.js'
@@ -13,4 +13,9 @@ export async function getTagTextBy(tagId: string): Promise<TagTextBy> {
 /** Set a tag's Text; Formula returns the `=THIS` row it wrote under a tag with none, else null. */
 export async function setTagTextBy(tagId: string, by: TagTextBy): Promise<BlockWithPlacement | null> {
   return invoke<BlockWithPlacement | null>('set_tag_text_by', { tagId, by })
+}
+
+/** Build a row an edit outside Aleph stopped again (`on`), or stop it with `text` as its own, which the entry's undo asks for. */
+export async function setRowBuilding(blockId: string, on: boolean, text: string | null): Promise<void> {
+  await invoke('set_row_building', { blockId, on, text })
 }

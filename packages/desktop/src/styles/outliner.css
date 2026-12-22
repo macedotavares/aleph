@@ -601,6 +601,50 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
 .built-rest {
   cursor: text;
 }
+
+/* A built row's cell (backlog #31, D11): one run of lines, as a formula
+   row's, so the parts of its built text, its built text at rest and an
+   error's token follow the typed text and wrap with it. */
+.block-title-cell.is-built {
+  display: block;
+  min-width: 0;
+  padding: var(--row-text-pad) 0;
+  line-height: var(--type-body-leading);
+  white-space: normal;
+}
+.block-title-cell.is-built > .block-editor-input {
+  display: inline;
+  padding: 0;
+  min-height: 0;
+}
+/* The built text's parts beside the typed text, outside the editor: the
+   row's text at rest, muted while the caret is in the row. A part keeps its
+   spaces. The row looks the same in the frame the caret arrives, with no
+   transition (rows feel instant). */
+.built-part {
+  white-space: pre-wrap;
+  cursor: text;
+}
+/* A row whose formula doesn't show what you type reads its built text, read
+   only: a press opens its fields. */
+.built-rest[data-built-place='none'],
+.hoist-title-rest[data-built-place='none'] {
+  cursor: pointer;
+}
+.block-title-cell:focus-within > .built-part,
+.block-title-cell:focus-within > .built-rest[data-built-place='none'],
+.hoist-title-run:focus-within > .built-part,
+.hoist-title-run:focus-within > .hoist-title-rest[data-built-place='none'] {
+  color: var(--ink-muted);
+}
+/* A build that failed: the row keeps its text, and the error's token
+   follows it, faint, its words on hover. */
+.built-error {
+  margin-inline-start: var(--space-2);
+  color: var(--ink-faint);
+  white-space: nowrap;
+  user-select: none;
+}
 .formula-name {
   margin-inline-end: var(--space-3);
 }
@@ -1471,6 +1515,7 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
 
 .hoist-title,
 .hoist-title-rest,
+.hoist-title-run,
 .section-title {
   font-size: var(--type-title-size);
   letter-spacing: var(--type-title-tracking);
@@ -1489,17 +1534,33 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
   padding-left: 0;
   line-height: var(--type-title-leading);
 }
-/* A built row's page at rest (backlog #31): its built text in the title's
-   place, the title's editor kept beside it, out of sight and focusable,
-   holding the typed text, as a row's is (`.is-built-rest`). */
-.hoist-title-rest {
+/* A page's title, and a built title's parts and error (backlog #31): a run
+   with no box of its own, so the title stands in the morph as it always
+   has. A built title's run is one block of lines, beside a task's box or an
+   icon, its title inline, so its parts and its text wrap together; the run
+   keeps the 12px under the title the title's margin keeps elsewhere. */
+.hoist-title-run {
+  display: contents;
+}
+.hoist-title-morph.is-built > .hoist-title-run {
   display: block;
+  min-width: 0;
+  padding-bottom: 12px;
+}
+.hoist-title-morph.is-built > .hoist-title-run > :is(.hoist-title, .hoist-title-rest) {
+  display: inline;
+  margin: 0;
+}
+/* A built row's page at rest: its built text in the title's place, the
+   title's editor kept beside it, out of sight and focusable, holding the
+   typed text, as a row's is (`.is-built-rest`). */
+.hoist-title-rest {
   cursor: text;
 }
 .hoist-title-morph.is-built-rest {
   position: relative;
 }
-.hoist-title-morph.is-built-rest > .hoist-title {
+.hoist-title-morph.is-built-rest > .hoist-title-run > .hoist-title {
   position: absolute;
   inset-block-start: 0;
   inset-inline-start: 0;
@@ -1535,7 +1596,7 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
 
 /* A hoisted code block (C3): its code where the title goes, at the body's
    size on the code ground, read-only; it is edited as its row. */
-.hoist-title-morph:has(> .hoist-title[data-code]) {
+.hoist-title-morph:has(> .hoist-title-run > .hoist-title[data-code]) {
   position: relative;
   display: block;
 }
@@ -7016,13 +7077,16 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
    so both showed an open task struck through. */
 .outline-item-row.has-task > .block-title-cell .block-editor-input,
 .outline-item-row.has-task > .block-title-cell .pill-widget,
-.hoist-title-morph.has-task .hoist-title {
+.outline-item-row.has-task > .block-title-cell :is(.built-part, .built-rest),
+.hoist-title-morph.has-task :is(.hoist-title, .built-part, .hoist-title-rest) {
   text-decoration-color: transparent;
 }
 
+/* A built row's parts and built text with it (backlog #31). */
 .outline-item-row.is-task-done > .block-title-cell .block-editor-input,
 .outline-item-row.is-task-done > .block-title-cell .pill-widget,
-.hoist-title-morph.is-task-done .hoist-title {
+.outline-item-row.is-task-done > .block-title-cell :is(.built-part, .built-rest),
+.hoist-title-morph.is-task-done :is(.hoist-title, .built-part, .hoist-title-rest) {
   text-decoration-line: line-through;
   text-decoration-color: var(--ink-faint);
   color: var(--ink-muted);
@@ -7055,22 +7119,29 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
    strike its count. */
 .block-title-cell[data-task-count] > .block-editor-input::after,
 .block-title-cell[data-task-count] .pill-widget::after,
-.block-title-cell[data-task-count] > .built-rest::after {
+.block-title-cell[data-task-count] > .built-end::after {
   content: var(--task-count);
 }
 
 .calendar-label[data-task-count]::after,
 .hoist-title[data-task-count]::after,
-.hoist-title-rest[data-task-count]::after {
+.hoist-title-run > .built-end[data-task-count]::after {
   content: attr(data-task-count);
+}
+
+/* A built row's count follows the last of its text (backlog #31): its part
+   after the typed text, its built text at rest, or an error's token. */
+.block-title-cell.is-built[data-task-count] > .block-editor-input::after,
+.hoist-title-morph.is-built .hoist-title[data-task-count]::after {
+  content: none;
 }
 
 .block-title-cell[data-task-count] > .block-editor-input::after,
 .block-title-cell[data-task-count] .pill-widget::after,
-.block-title-cell[data-task-count] > .built-rest::after,
+.block-title-cell[data-task-count] > .built-end::after,
 .calendar-label[data-task-count]::after,
 .hoist-title[data-task-count]::after,
-.hoist-title-rest[data-task-count]::after {
+.hoist-title-run > .built-end[data-task-count]::after {
   display: inline-block;
   margin-left: var(--space-3);
   /* A hoisted title is set in the serif; its count is the row's, in the interface face. */
@@ -7195,7 +7266,7 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   padding-bottom: 12px;
 }
 
-.hoist-title-morph > .hoist-title:has(~ .quote-page-mark--title) {
+.hoist-title-morph:has(> .quote-page-mark--title) > .hoist-title-run > .hoist-title {
   display: inline;
   margin: 0;
 }
@@ -7675,6 +7746,7 @@ button.day-heading-label:hover {
    from here; code keeps its own face. */
 .hoist-title,
 .hoist-title-rest,
+.hoist-title-run,
 .section-title,
 .day-heading-label {
   font-family: var(--font-title);

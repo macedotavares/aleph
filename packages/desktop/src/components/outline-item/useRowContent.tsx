@@ -13,7 +13,7 @@ import {
   type NoterPlace,
   present,
 } from '@aleph/shared'
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import {
   hasLinks,
   parseSoleFileLink,
@@ -61,7 +61,8 @@ import { bulletTitle, usePlaceLine } from '../../lib/place-lines.js'
 import { originWords } from '@aleph/shared'
 import { blockTimesTitle } from '../../lib/block-times.js'
 import { usePillModeEditor } from '../../hooks/usePillModeEditor.js'
-import { TagChip } from '../TagChip.js'
+import { RowTagChips } from './RowTagChips.js'
+import { propertiesCollapseKey } from '../../lib/property-keys.js'
 import type { MouseEvent as ReactMouseEvent } from 'react'
 import { PILL_ENTER } from '../PillWidget.js'
 import { useOutlinerContext } from '../../contexts/OutlinerContext.js'
@@ -90,6 +91,7 @@ export function useRowContent(
     decoration,
     divRef,
     editingFrom,
+    effectiveCollapseKey,
     isCodeKind,
     isLiveTag,
     isPropertyDefinition,
@@ -854,38 +856,25 @@ export function useRowContent(
   const pillInCell = isPill && !isEditingPill
   // A formula's rest or its faint result, after the editor (FX2), and the cell's classes with it.
   const formula = useRowFormula({ item, isFormula, editing: editingFrom !== null, readOnly, content: liveBlockContent, divRef, assist: formulaAssist })
-  const built = useRowBuilt({ block: liveBlock ?? item.block, editing: editingFrom !== null, readOnly, divRef })
-  const cellClass = [
-    'block-title-cell',
-    inlineTags && 'has-inline-tags',
-    isFormula && 'is-formula',
-    formula.rest && 'is-formula-rest',
-    built.rest && 'is-built-rest',
-  ]
+  // A built row (backlog #31, D11): its parts around the editor, or its built text at rest, and a press on a read-only one opens its fields (#1521).
+  const openFields = useCallback(() => {
+    ensureExpanded(effectiveCollapseKey)
+    ensureExpanded(propertiesCollapseKey(item.block.id, item.placement?.id))
+  }, [ensureExpanded, effectiveCollapseKey, item.block.id, item.placement?.id])
+  const liveBuilt = (liveBlock ?? item.block).built
+  const built = useRowBuilt({ block: liveBlock ?? item.block, editing: editingFrom !== null, readOnly, divRef, after: formula.cell, onOpenFields: openFields })
+  const cellClass = ['block-title-cell', inlineTags && 'has-inline-tags', isFormula && 'is-formula', formula.rest && 'is-formula-rest', built.cellClass]
     .filter(Boolean)
     .join(' ')
-  // A space before each chip: where a line may break, and gone at a line's
-  // start, so a tag that wraps starts at the text's edge.
+  // Its tags after its text's last word; on hover, a tag whose formula doesn't build it names the tag that does (backlog #31).
   const inlineTagChips = inlineTags ? (
-    <span className="block-tags-inline">
-      {shownTags.map((tag) => (
-        <Fragment key={tag}>
-          {' '}
-          <TagChip
-            tag={tag}
-            onOpen={() => {
-              navigateToTag(tag)
-            }}
-            onRemove={() => {
-              void removeShownTag(tag)
-            }}
-          />
-        </Fragment>
-      ))}
-      {/* A pill row's caret right of its pill stands after its tags (D133):
-          the drawn caret reads this marker then (`pillCaretSlot`). */}
-      {(pillInCell || isVirtualPill) && <span className="caret-slot caret-after-tags" data-caret-after-tags="" aria-hidden />}
-    </span>
+    <RowTagChips
+      tags={shownTags}
+      built={liveBuilt}
+      pillCaret={pillInCell || isVirtualPill}
+      onOpen={navigateToTag}
+      onRemove={(tag) => void removeShownTag(tag)}
+    />
   ) : null
   // A press on the cell outside the text and its chips (the blank after the
   // tags, or beside a line the tags pushed down) puts the caret in the text,
@@ -940,7 +929,7 @@ export function useRowContent(
     badgeCount,
     blockNote,
     bulletGlyph,
-    cellClass,
+    cellProps: { className: cellClass, before: built.before },
     bulletTimesTitle,
     chipClickPending,
     clearChipSelection,
@@ -949,7 +938,7 @@ export function useRowContent(
     committedContent,
     detailsSlot,
     figureOpen,
-    formulaCell: built.cell ?? formula.cell,
+    formulaCell: built.cell,
     handleChipClipboard,
     handleChipKeyDown,
     handlePillDoubleClick,

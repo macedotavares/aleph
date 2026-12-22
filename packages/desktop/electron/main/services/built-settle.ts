@@ -10,8 +10,9 @@
 // - a line whose tag no longer builds it: the first of the others does;
 // - building stopped: nothing more.
 // A build that gives text stores it as the row's text, with where the typed
-// text stands (D11); one that fails keeps the row's text and stores the
-// error's token. A build is Aleph's upkeep: `updated_at` stays as it was.
+// text stands (D11); one that fails keeps the row's text and stores why, from
+// which the row shows the error's token and its words. A build is Aleph's
+// upkeep: `updated_at` stays as it was.
 //
 // The drain settles the rows (`b`) in a transaction of its own, before it
 // reads what the writes changed, so the windows hear the new text in the
@@ -193,11 +194,11 @@ function stop(db: Database, row: string, line: Line): void {
   statement(db, 'DELETE FROM built_rows WHERE block_id = ?').run(row)
 }
 
-/** A build stored: its text as the row's, `updated_at` untouched, and where the typed text stands; or its error, the text kept. */
+/** A build stored: its text as the row's, `updated_at` untouched, and where the typed text stands; or why it failed, the text kept. */
 function store(db: Database, row: string, built: Build | null): void {
   if (built === null) return
   if ('error' in built) {
-    statement(db, 'UPDATE built_rows SET error = ? WHERE block_id = ? AND error IS NOT ?').run(built.error, row, built.error)
+    statement(db, 'UPDATE built_rows SET error = ? WHERE block_id = ? AND error IS NOT ?').run(built.why, row, built.why)
     return
   }
   statement(db, 'UPDATE blocks SET content = ? WHERE id = ? AND content IS NOT ?').run(built.content, row, built.content)

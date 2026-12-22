@@ -232,7 +232,7 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
     taskPrefixRef,
   })
   const taskCountShown = taskCount.total > 0 ? `${taskCount.done}/${taskCount.total}` : undefined
-  // A built row's page (backlog #31): its editor holds the typed text, and the built text stands in its place at rest.
+  // A built row's page (backlog #31, D11): its editor holds the typed text, drawn as the row draws it (`useRowBuilt`).
   const [titleEditing, setTitleEditing] = useState(false)
   const builtTitle = useRowBuilt({
     block: block ?? { content: '' },
@@ -304,12 +304,7 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
     >
       <BlockTitleText
         morphKey={`title:${blockId}`}
-        className={[
-          'hoist-title-morph',
-          taskState !== null ? 'has-task' : null,
-          taskState === 'done' ? 'is-task-done' : null,
-          builtTitle.rest ? 'is-built-rest' : null,
-        ]
+        className={['hoist-title-morph', taskState !== null ? 'has-task' : null, taskState === 'done' ? 'is-task-done' : null, builtTitle.cellClass]
           .filter(Boolean)
           .join(' ')}
       >
@@ -327,8 +322,9 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
           // element with no block id, as a file node's title is.
           <div className="hoist-title hoist-title--date">{dateTitle}</div>
         ) : (
-          <>
-            {builtTitle.cell}
+          // One run of lines: a built title's parts, its text and an error's token wrap together, beside a task's box or an icon too.
+          <div className="hoist-title-run">
+            {builtTitle.before}
             <div
               ref={ref}
               className="hoist-title"
@@ -382,7 +378,8 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
                 linkifyAfterInput(e.currentTarget, { wrapAll: true })
               }}
             />
-          </>
+            {builtTitle.cell}
+          </div>
         )}
         {isCode && (
           <CodeBlockTools
@@ -558,6 +555,7 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
           fieldRendering={takesView ? { collapseKey: null, placementId: undefined } : undefined}
           onEditNote={openNote}
           hasNote={note !== ''}
+          buildStopped={block?.buildStopped}
           onAttachFile={decoration.editors && decoration.contentCell === null ? () => void attachFiles() : undefined}
           onToggleCheckbox={taskable ? taskActions.toggleCheckbox : undefined}
           hasCheckbox={taskState !== null}

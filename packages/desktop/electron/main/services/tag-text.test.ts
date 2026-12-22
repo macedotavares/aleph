@@ -7,13 +7,13 @@
 import { describe, expect, it } from 'vitest'
 import { FORMULA_KIND, TEMPLATE_KIND, contentToPlainText } from '@aleph/shared'
 import { withIndex } from '../../../test-support/with-index.js'
-import { KICKOFF, MEETING, ORG, OTHER, STANDUP } from '../../../test-support/built-text-workspace.js'
+import { giveFormula, KICKOFF, MEETING, ORG, OTHER, STANDUP, STOPPED } from '../../../test-support/built-text-workspace.js'
 import { ChangeSets } from '../change-sets.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
 import { firstFormulaChild } from './field-formula.js'
 import { stepBuilds } from './built-settle.js'
 import { listTagColors } from './tag-colors.js'
-import { getTagTextBy, setTagTextBy } from './tag-text.js'
+import { getTagTextBy, setRowBuilding, setTagTextBy } from './tag-text.js'
 import type { Ctx } from './context.js'
 
 const textOf = (ctx: Ctx, row: string) => contentToPlainText(ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(row) as string)
@@ -124,6 +124,49 @@ describe('a load and a tag’s formula row (D1)', () => {
       expect(getTagTextBy(ctx, MEETING)).toBe('formula')
       expect(firstFormulaChild(ctx.db, MEETING)).toBe(written.row)
       expect(childrenOf(ctx, MEETING).map((c) => c.kind)).toEqual(['fields', FORMULA_KIND])
+    })
+  })
+})
+
+describe('a row an edit outside Aleph stopped, built again (D6, case 4)', () => {
+  const lineOf = (ctx: Ctx) => ctx.db.prepare('SELECT stopped, typed FROM built_rows WHERE block_id = ?').get(STOPPED) as { stopped: number; typed: string }
+
+  it('builds from its kept typed text, writes the file without `:TEXT_BY: typed`, and its undo stops it with the text it had', () => {
+    withIndex(ORG, (ctx) => {
+      giveFormula(ctx, '="Meet: " & THIS')
+      const changes = new ChangeSets(ctx.db)
+      changes.install()
+      stepAll(ctx)
+      changes.drain()
+      expect(textOf(ctx, STOPPED)).toBe('Moved by hand')
+      expect(serializeWorkspace(ctx.db)).toContain(':TEXT_BY: typed')
+
+      setRowBuilding(ctx, STOPPED, true, null)
+      changes.drain()
+      expect(lineOf(ctx)).toEqual({ stopped: 0, typed: 'Moved' })
+      expect(textOf(ctx, STOPPED)).toBe('Meet: Moved')
+      const file = serializeWorkspace(ctx.db)
+      expect(file).toContain('*** Meet: Moved  :meeting:')
+      expect(file).not.toContain(':TEXT_BY: typed')
+
+      // The entry's undo: stopped again, the text the edit outside Aleph gave it back.
+      setRowBuilding(ctx, STOPPED, false, 'Moved by hand')
+      changes.drain()
+      stepAll(ctx)
+      expect(lineOf(ctx)).toEqual({ stopped: 1, typed: 'Moved' })
+      expect(textOf(ctx, STOPPED)).toBe('Moved by hand')
+      expect(serializeWorkspace(ctx.db)).toContain(':TEXT_BY: typed')
+    })
+  })
+
+  it('refuses a row that isn’t stopped, or one no tag builds', () => {
+    withIndex(ORG, (ctx) => {
+      expect(() => {
+        setRowBuilding(ctx, STOPPED, false, 'x')
+      }).toThrow(/no row to stop/)
+      expect(() => {
+        setRowBuilding(ctx, KICKOFF, true, null)
+      }).toThrow(/no row to build again/)
     })
   })
 })

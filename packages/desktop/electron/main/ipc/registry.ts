@@ -249,6 +249,9 @@ const UNCHECKED: Record<string, Handler> = {
   },
   get_tag_text_by: (c, x) => tagText.getTagTextBy(c, a(x, 'tagId')),
   set_tag_text_by: (c, x) => tagText.setTagTextBy(c, a(x, 'tagId'), a<TagTextBy>(x, 'by')),
+  set_row_building: (c, x) => {
+    tagText.setRowBuilding(c, a(x, 'blockId'), a<boolean>(x, 'on'), a<string | null>(x, 'text'))
+  },
   child_places: (c, x) => childRows.childPlaces(c, a(x, 'parentId')),
   // What a row made under each block takes from its tags, read ahead for
   // Enter, a paste and a Duplicate at the key (P4): null where it takes nothing.

@@ -14,7 +14,7 @@ export interface MenuExtra {
 }
 
 /** The entries the block decides for itself (`useBlockMenuActions`), typed there. */
-type FromTheBlock = 'onPin' | 'onUnpin' | 'onCopyLink' | 'onShowHistory' | 'onTurnIntoSearch' | 'onTurnIntoPlain' | 'onTurnIntoCode' | 'onTurnIntoText' | 'onPickLanguage'
+type FromTheBlock = 'onPin' | 'onUnpin' | 'onCopyLink' | 'onShowHistory' | 'onTurnIntoSearch' | 'onTurnIntoPlain' | 'onTurnIntoCode' | 'onTurnIntoText' | 'onPickLanguage' | 'onBuildText' | 'buildTextTag'
 
 interface BlockContextMenuProps extends Pick<BlockMenuActions, FromTheBlock> {
   x: number
@@ -181,6 +181,8 @@ export function blockMenuLayout(p: EntryProps): BlockMenuLayout {
         add('turn-into-code', 'Turn into code block', p.onTurnIntoCode)
         add('turn-into-text', 'Turn into text', p.onTurnIntoText)
         add('language', 'Language…', p.onPickLanguage)
+        // A row an edit outside Aleph stopped building (backlog #31, D6).
+        add('build-text', `Build text from #${p.buildTextTag ?? ''}`, p.onBuildText)
       },
       // Where it sits.
       (add) => {

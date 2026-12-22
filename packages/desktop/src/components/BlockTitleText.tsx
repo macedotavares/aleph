@@ -25,6 +25,8 @@ interface BlockTitleTextProps {
   onMouseDown?: ((e: ReactMouseEvent<HTMLDivElement>) => void) | undefined
   /** A row resting as a pill: its node's colour, for the box the cell draws while the pill is selected (D133). */
   tint?: string | undefined
+  /** Drawn before the text: a built row's part of its built text before the typed text (backlog #31, D11). */
+  before?: ReactNode
 }
 
 /**
@@ -53,6 +55,7 @@ export function BlockTitleText({
   taskCount,
   onMouseDown,
   tint,
+  before = null,
 }: BlockTitleTextProps) {
   const own = useRef<HTMLDivElement | null>(null)
   const setRef = useCallback((el: HTMLDivElement | null) => {
@@ -115,6 +118,7 @@ export function BlockTitleText({
         ...(tint !== undefined ? { '--row-pill-tint': tint } : {}),
       }}
     >
+      {before}
       {children}
     </motion.div>
   )

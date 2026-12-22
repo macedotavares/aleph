@@ -1,4 +1,4 @@
-import type { BuiltText } from './built-text.js'
+import type { BuiltText, StoppedBuild } from './built-text.js'
 import type { OwnTagRole } from './own-roles.js'
 import type { SystemVariableId } from '../system-variables.js'
 import type { BlockView, ViewPlace } from './view.js'
@@ -171,6 +171,9 @@ export interface Block {
   // on any other block and once building stopped. Carried by `getBlock`,
   // `getChildren` and a list of entries' rows, like the note.
   built?: BuiltText
+  // A row whose building an edit outside Aleph stopped: its text is its own,
+  // and its menu offers to build it again from this tag.
+  buildStopped?: StoppedBuild
 }
 
 /**

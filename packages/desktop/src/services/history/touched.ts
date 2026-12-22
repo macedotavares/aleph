@@ -73,6 +73,9 @@ export function touchedBy(commands: readonly Command[]): Touched {
       case 'setNodeCover':
         blocks.add(c.id)
         break
+      case 'setRowBuilding':
+        blocks.add(c.blockId)
+        break
       case 'setTagColor':
       case 'setTagExtends':
       case 'setTagChildTag':

@@ -307,6 +307,7 @@ export function useRowMenu(
     },
     canDelete,
     onDelete: onDeleteRow,
+    buildStopped: item.block.buildStopped,
     onWrap,
     onUnwrap,
     deleteLabel: rowGestures?.deleteLabel,

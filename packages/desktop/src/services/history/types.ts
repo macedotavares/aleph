@@ -156,6 +156,8 @@ export type Command =
   // A tag's default tag for children chosen, or cleared (Properties & tags).
   | { kind: 'setTagChildTag'; tagId: string; before: string | null; after: string | null }
   | { kind: 'setTagTextBy'; tagId: string; before: TagTextBy; after: TagTextBy }
+  // A row's building turned on again (backlog #31, D6), or off by its undo: the text the row had before.
+  | { kind: 'setRowBuilding'; blockId: string; on: boolean; before: string }
   // Template copies kept as their rows' own when a tag replace took their
   // tag (docs/plans/tag-deletion.md): undo puts their marks back.
   | { kind: 'clearTemplateMarks'; marks: ClearedTemplateMark[] }

@@ -7,7 +7,7 @@ import type { Block } from '@aleph/shared'
 import { readNames } from './names.js'
 import { getBlockView } from './views.js'
 import { nodeLookOf } from './node-looks.js'
-import { AppError, blockOfColumns, builtOfColumn, builtSql, type Ctx } from './context.js'
+import { AppError, blockOfColumns, builtSql, withBuilt, type Ctx } from './context.js'
 import { batchPlaceCounts } from './clone-rule.js'
 import { countBlockMentions, batchUnlistedPlacements, batchTaggedCounts } from './complete-rows.js'
 import { fieldCount, firstLiveFieldHolder } from './node-places.js'
@@ -119,8 +119,7 @@ export function getBlock(ctx: Ctx, id: string): Block {
   // How the list under it shows (V1, docs/plans/views.md).
   const view = getBlockView(ctx.db, id)
   if (view !== null) block.view = view
-  // A built row's typed text (backlog #31).
-  const built = builtOfColumn(row[13])
-  if (built !== undefined) block.built = built
+  // A built row's typed text, or a stopped row's tag (backlog #31).
+  withBuilt(block, row[13])
   return block
 }

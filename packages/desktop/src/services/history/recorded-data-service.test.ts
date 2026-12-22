@@ -8,7 +8,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FAVORITES_BLOCK_ID } from '@aleph/shared'
 import type { LocalDataService } from '../local-data-service.js'
+import { applyCommand } from './apply-command.js'
 import { historyStore } from './history-store.js'
+import type { Command } from './types.js'
 import { RecordedLocalDataService } from './recorded-data-service.js'
 
 const mocks = vi.hoisted(() => ({ bump: vi.fn(), flush: vi.fn(), rebase: vi.fn() }))
@@ -224,6 +226,21 @@ describe('a tag or a field changed', () => {
     ran.length = 0
     await service.setClippingsTag(null)
     expect(ran).toEqual([])
+  })
+
+  it('a row built again records the text it had, and its undo stops it again with that text', async () => {
+    answers('getBlock', { id: 'r', content: 'Kickoff, moved by hand' })
+    answers('setRowBuilding')
+    await service.setRowBuilding('r', true, null)
+    expect(raw['setRowBuilding']).toHaveBeenCalledWith('r', true, null)
+    const command: Command = { kind: 'setRowBuilding', blockId: 'r', on: true, before: 'Kickoff, moved by hand' }
+    expect(last()).toEqual([command, 'r'])
+    const setRowBuilding = vi.fn<LocalDataService['setRowBuilding']>(() => Promise.resolve())
+    const svc: Pick<LocalDataService, 'setRowBuilding'> = { setRowBuilding }
+    await applyCommand(svc as LocalDataService, command, 'undo', () => undefined)
+    expect(setRowBuilding).toHaveBeenCalledWith('r', false, 'Kickoff, moved by hand')
+    await applyCommand(svc as LocalDataService, command, 'redo', () => undefined)
+    expect(setRowBuilding).toHaveBeenLastCalledWith('r', true, null)
   })
 
   it('a field hidden records the receipt only when it hid something', async () => {

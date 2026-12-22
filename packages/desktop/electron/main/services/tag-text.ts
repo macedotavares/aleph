@@ -50,3 +50,21 @@ export function setTagTextBy(ctx: Ctx, tagId: string, by: TagTextBy): BlockWithP
     return made
   })()
 }
+
+/**
+ * Turn building on again for a row an edit outside Aleph stopped (D6, case
+ * 4): "Build text from #meeting" on its menu. The row's line takes building
+ * back, and the drain builds it from its kept typed text. Off, which only
+ * that entry's undo asks for, stops it again with `text` as its own, the
+ * text the edit outside Aleph gave it. Your own edit of the row: its
+ * `:TEXT_BY: typed` comes or goes, so `updated_at` moves.
+ */
+export function setRowBuilding(ctx: Ctx, blockId: string, on: boolean, text: string | null): void {
+  ctx.db.transaction(() => {
+    const changed = statement(ctx.db, 'UPDATE built_rows SET stopped = ? WHERE block_id = ? AND stopped = ?').run(on ? 0 : 1, blockId, on ? 1 : 0)
+    if (changed.changes === 0) throw AppError.invalidInput(`no row to ${on ? 'build again' : 'stop'}: ${blockId}`)
+    if (!on && text !== null) statement(ctx.db, 'UPDATE blocks SET content = ? WHERE id = ?').run(text, blockId)
+    statement(ctx.db, 'UPDATE blocks SET updated_at = ? WHERE id = ?').run(nowMs(), blockId)
+    ctx.requestOrgSync()
+  })()
+}

@@ -58,7 +58,7 @@ import { setTagFieldSetting } from '../electron/main/services/tag-field-settings
 import { restoreBlock, trashBlock } from '../electron/main/services/trash.js'
 import { deleteForGood } from '../electron/main/services/trash-view.js'
 import { setTagTask } from '../electron/main/services/tag-tasks.js'
-import { setTagTextBy } from '../electron/main/services/tag-text.js'
+import { setRowBuilding, setTagTextBy } from '../electron/main/services/tag-text.js'
 import { settleBuilds, stepBuilds } from '../electron/main/services/built-settle.js'
 import { setBlockView } from '../electron/main/services/views.js'
 import { keepTrail, replaceTrailPath } from '../electron/main/services/trail-keep.js'
@@ -686,6 +686,13 @@ export const BASE_SCENARIOS: ReadonlyArray<readonly [name: string, run: (ctx: Ct
       formula(TASK, true)
       settle()
       check('one of them builds its text')
+      // Stopped with a heading of its own, as the menu's undo leaves it, and built again (D6).
+      setRowBuilding(ctx, PERSON, false, 'Ana, written by hand')
+      settle()
+      check('its building stopped, its heading as written')
+      setRowBuilding(ctx, PERSON, true, null)
+      settle()
+      check('built again from its typed text')
       formula(NOTE_TAG, true)
       settle()
       check('the other gains a formula: the row’s file names the tag that builds it')

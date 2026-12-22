@@ -855,6 +855,8 @@ function primaryBlockIdForCommand(cmd: Command): string | null {
     case 'setNodeIcon':
     case 'setNodeCover':
       return cmd.id
+    case 'setRowBuilding':
+      return cmd.blockId
     case 'setTagColor':
     case 'setDateValue':
     case 'setClippingsTag':

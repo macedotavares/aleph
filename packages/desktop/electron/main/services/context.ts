@@ -6,7 +6,7 @@
 import type { Database } from 'better-sqlite3'
 import type {
   BuiltPlace,
-  BuiltText,
+  FormulaWhy,
   ActivityReport,
   Block,
   BlockKind,
@@ -437,15 +437,22 @@ export function blockOfColumns(row: readonly unknown[]): Block {
   }
 }
 
-/** A built row's typed text and its parts (backlog #31, D11), as one JSON array: what a row's reads select beside its block. */
+/**
+ * A row's line of `built_rows` (backlog #31): a built row's typed text, its
+ * parts (D11), its tag and the reason its last build failed; a stopped row's
+ * tag. One JSON array, what a row's reads select beside its block.
+ */
 export const builtSql = (id: string): string =>
-  `(SELECT json_array(typed, place, before, after) FROM built_rows WHERE block_id = ${id} AND stopped = 0)`
+  `(SELECT json_array(r.stopped, r.tag_id, r.typed, r.place, r.before, r.after, r.error) FROM built_rows r WHERE r.block_id = ${id})`
 
-/** A row's `builtSql` column read: undefined for a block no tag builds. */
-export function builtOfColumn(column: unknown): BuiltText | undefined {
-  if (typeof column !== 'string') return undefined
-  const [typed, place, before, after] = JSON.parse(column) as [string, BuiltPlace, string, string]
-  return { typed, place, before, after }
+type BuiltColumn = [stopped: number, tag: string | null, typed: string, place: BuiltPlace, before: string, after: string, error: FormulaWhy | null]
+
+/** A row's `builtSql` column read onto its block: `built` while a tag builds it, `buildStopped` once an edit outside Aleph stopped it. */
+export function withBuilt(block: Block, column: unknown): void {
+  if (typeof column !== 'string') return
+  const [stopped, tag, typed, place, before, after, error] = JSON.parse(column) as BuiltColumn
+  if (stopped === 0) block.built = { tag, typed, place, before, after, error }
+  else if (tag !== null) block.buildStopped = { tag }
 }
 
 /**
@@ -488,8 +495,7 @@ export function toBlock(row: BlockRow): Block {
   const aliases = readNames(row.aliases)
   if (aliases.length > 0) block.aliases = aliases
   // A built row's typed text (backlog #31), where the query selects it.
-  const built = builtOfColumn(row.built)
-  if (built !== undefined) block.built = built
+  withBuilt(block, row.built)
   return block
 }
 

@@ -14,6 +14,8 @@ interface TagChipProps {
   readOnly?: boolean | undefined
   /** The colour drawn in its tag's place: the picker's tooltip shows a colour before the tag takes it. */
   color?: TagColorValue | undefined
+  /** Words a hover shows on the chip: a tag whose formula doesn't build this row's text (backlog #31, D8). */
+  note?: string | undefined
 }
 
 /**
@@ -26,14 +28,14 @@ interface TagChipProps {
  * every surface that draws a tag gets the colour with nothing to pass
  * (docs/plans/tag-colours.md). A tag with no colour yet keeps the accent.
  */
-export function TagChip({ tag, onOpen, onRemove, readOnly = false, color: shown }: TagChipProps) {
+export function TagChip({ tag, onOpen, onRemove, readOnly = false, color: shown, note }: TagChipProps) {
   const name = displayTagName(tag)
   const kept = useTagColors().byName.get(tag)
   const color = shown ?? kept
   const style = color !== undefined ? ({ '--tag-tint': tagTintVar(color) } as CSSProperties) : undefined
   if (readOnly) {
     return (
-      <span className="block-tag block-tag--readonly" style={style}>
+      <span className="block-tag block-tag--readonly" style={style} title={note}>
         <TagIcon className="block-tag-icon" />
         <span className="block-tag-name">{name}</span>
       </span>
@@ -43,6 +45,7 @@ export function TagChip({ tag, onOpen, onRemove, readOnly = false, color: shown 
     <span
       className="block-tag"
       style={style}
+      title={note}
       onMouseDown={(e) => { e.preventDefault() }}
       onClick={onOpen}
     >

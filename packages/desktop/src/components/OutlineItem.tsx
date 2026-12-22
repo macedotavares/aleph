@@ -522,7 +522,7 @@ function OutlineItemRow(props: OutlineItemProps) {
             <RowLead blockId={item.block.id} taskState={taskState} onToggle={taskActions.click} />
             <BlockTitleText
               morphKey={decoration.motion ? `row:${rowKey}` : null}
-              className={content.cellClass}
+              {...content.cellProps}
               taskCount={taskCountLabel}
               onMouseDown={onTextCellMouseDown}
               tint={isPill ? ownTint : isVirtualPill ? soleLinkTint : undefined}
