@@ -80,8 +80,9 @@ body {
 /* Header, text and footer share one frame and one left edge; the text itself keeps a readable line length. */
 header, main, footer { max-width: 60rem; margin: 0 auto; padding: 1.25rem 1.5rem; }
 main > * { max-width: var(--width); }
-/* The frame is wide enough for a menu of eight on one line; it wraps below that. */
-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem 2rem; }
+/* The name sits at the left, and the menu and the theme button at the right, on one line while they fit. */
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.25rem; }
+header .name { margin-right: auto; }
 header .name { display: inline-flex; align-items: center; gap: 0.5rem; font-family: var(--title); font-size: 1.25rem; font-weight: 650; color: var(--text); text-decoration: none; }
 header .name img { height: 1.75rem; width: auto; }
 /* Trim the name to the height of its capitals, so the icon beside it centres on the letters and not on the line. */
@@ -125,18 +126,19 @@ dialog.lightbox button { position: absolute; top: 0.75rem; right: 0.75rem; width
 dialog.lightbox button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 dialog.lightbox::backdrop { background: var(--background); }
 
-/* The theme button: one icon in the accent colour, the theme in use, and a click steps to the next. It sits in the
-   menu, and floats at the bottom right of the screen once the page leaves a free margin beside its frame
-   (60rem, centred) for it, so it never covers text. It shows once the page's script runs (hidden, not removed,
-   so the menu never shifts). */
-.menu { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1.25rem; }
-.theme { display: inline-flex; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem; padding: 0; color: var(--accent); background: none; border: 0; border-radius: 0.5rem; cursor: pointer; visibility: hidden; }
+/* The theme button: one icon in the accent colour, the theme in use, and a click steps to the next. It follows
+   the menu on one line. Where the line can't hold them all, the menu takes the rows below and the button stays on
+   the name's line, at the right: at the end of a wrapped menu some widths would leave it alone on a row. Its 44px
+   target takes only the icon's room in the line (negative margins), so the gaps match the menu's. It shows once
+   the page's script runs (hidden, not removed, so the menu never shifts). The one line needs 812px (2026-12-22,
+   with a scrollbar), so it holds from 52rem. */
+@media (width < 52rem) { header nav { order: 1; flex-basis: 100%; } }
+.theme { display: inline-flex; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem; margin: -0.625rem -0.75rem; padding: 0; color: var(--accent); background: none; border: 0; border-radius: 0.5rem; cursor: pointer; visibility: hidden; }
 .theme[data-ready] { visibility: visible; }
 .theme:hover { color: var(--accent-hover); }
 .theme:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .theme svg { display: none; }
 :root:not([data-theme]) .theme .icon-auto, :root[data-theme='light'] .theme .icon-light, :root[data-theme='dark'] .theme .icon-dark { display: block; }
-@media (min-width: 68rem) { .theme { position: fixed; right: 1rem; bottom: 1rem; } }
 main { overflow-wrap: anywhere; }
 table { display: block; max-width: 100%; overflow-x: auto; }
 pre, code { font-family: var(--mono); font-size: 0.9em; }
@@ -163,14 +165,11 @@ p:has(> .button) { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 1.5rem 
 
 /* The top bar stays at the top of the screen and slides away while you read down (a few lines of script in the layout). */
 html { scroll-padding-top: 5rem; }
-/* The bar slides by its sticky offset, and its frosted glass is a layer of its own: a transform or a filter on the
-   bar itself would hold the floating theme choice inside the bar, and away from the screen's corner. */
-.bar { position: sticky; top: 0; z-index: 10; border-bottom: 1px solid transparent; transition: top 0.2s ease, border-color 0.2s ease; }
-.bar::before { content: ''; position: absolute; inset: 0; z-index: -1; background: color-mix(in srgb, var(--background) 72%, transparent); -webkit-backdrop-filter: blur(14px) saturate(1.6); backdrop-filter: blur(14px) saturate(1.6); }
+.bar { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--background) 72%, transparent); -webkit-backdrop-filter: blur(14px) saturate(1.6); backdrop-filter: blur(14px) saturate(1.6); border-bottom: 1px solid transparent; transition: transform 0.2s ease, border-color 0.2s ease; }
 .bar.scrolled { border-bottom-color: color-mix(in srgb, var(--text) 10%, transparent); }
-.bar.away { top: calc(-1 * var(--bar-height, 10rem)); }
-/* Where a browser can't blur what is behind the glass, it stays solid so the text under it never shows through. */
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .bar::before { background: var(--background); } }
+.bar.away { transform: translateY(-100%); }
+/* Where a browser can't blur what is behind the bar, it stays solid so the text under it never shows through. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .bar { background: var(--background); } }
 @media (prefers-reduced-motion: reduce) { .bar { transition: none; } }
 
 /* An accordion (a part of a page between <!-- accordion --> and its end, like the FAQ): each question is a line you click, with a chevron that turns when its answer opens. */
