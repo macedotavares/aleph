@@ -147,7 +147,7 @@ struct RootView: View {
     }
 }
 
-/// The list at the root, the desktop's sidebar: Today, Home, Calendar,
+/// The list at the root, the desktop's sidebar: Today, Calendar, Notebook,
 /// Library, Tags, then the pins.
 struct SidebarView: View {
     @Environment(Graph.self) private var graph
@@ -159,8 +159,8 @@ struct SidebarView: View {
             List {
                 Section {
                     NavigationLink(value: Route.today) { Label("Today", systemImage: "sun.max") }
-                    NavigationLink(value: Route.node(s.roots.home)) { Label("Home", systemImage: "house") }
                     NavigationLink(value: Route.node(s.roots.calendar)) { Label("Calendar", systemImage: "calendar") }
+                    NavigationLink(value: Route.node(s.roots.home)) { Label("Notebook", systemImage: "book.closed") }
                     NavigationLink(value: Route.node(s.roots.library)) { Label("Library", systemImage: "books.vertical") }
                     NavigationLink(value: Route.node(s.roots.tags)) { Label("Tags", systemImage: "tag") }
                 }
