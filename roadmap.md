@@ -13,7 +13,7 @@ Aleph is meant to become an open, free tool for thought, where a note written in
 - **Dependable.** I'm fixing the bugs and rough edges that daily use turns up, starting with anything that could lose a note or move it by accident.
 - **Formulas that read further.** Since [0.1.78](https://macedotavares.github.io/aleph/changelog), formulas can give a list, read the nodes around a node and build a node's text from its properties. Next, I'll teach them the dates in a node's life (when it was made, changed, done or scheduled) and a spreadsheet's date functions, and after that a node's value on a past day, read from History.
 - **The first public release.** Version 1.0 will add a guided first run for people who start from an empty workspace. The signed Mac download and automatic updates already arrived in [0.1.77](https://macedotavares.github.io/aleph/changelog).
-- **Windows and Linux.** Builds for both exist, and nobody has tested them yet. They're unsigned, and they [need people to test them](https://macedotavares.github.io/aleph/open-source#how-to-contribute) before anyone relies on them.
+- **Windows and Linux.** Builds for both exist. A contributor has tried the Linux one, and nobody has tested the Windows one yet. They're unsigned, and they [need people to test them](https://macedotavares.github.io/aleph/open-source#how-to-contribute) before anyone relies on them.
 
 ## Next
 

@@ -227,7 +227,7 @@ Beta ends with version 1.0. The [roadmap](https://macedotavares.github.io/aleph/
 
 ## Windows and Linux
 
-Installers for both are on the [releases page](https://github.com/macedotavares/aleph/releases). They're unsigned, and nobody has tested them yet, so some things may not work.
+Installers for both are on the [releases page](https://github.com/macedotavares/aleph/releases). They're unsigned. A contributor has installed and started Aleph on Linux, and nobody has tested the Windows one yet, so some things may not work.
 
 - **Windows:** download `Aleph-Setup.exe`. Windows shows a SmartScreen warning at the first install. Choose More info, then Run anyway.
 - **Linux:** download the AppImage or the `.deb` package.
@@ -300,6 +300,10 @@ This release teaches formulas to read the rest of your outline, and lets a tag w
 - **Properties:** a property you added by hand leaves the table as soon as you remove it.
 - **Formulas:** the list of suggestions offers SIBLINGS, ANCESTORS, CHILDREN and ABOVE at the start of a formula.
 
+### Linux
+
+The Linux builds are about half the size, the `.deb` installs the system libraries Aleph needs, and there are new builds for ARM computers. Thank you to [@sandbranch](https://github.com/sandbranch), who made all of this in [#1](https://github.com/macedotavares/aleph/pull/1), Aleph's first outside contribution.
+
 ## Aleph 0.1.77 · 18 December 2026
 
 This is the first version of Aleph that anyone can download. It's an early release, and version 1.0 comes after it. Aleph is a free and open-source outliner that keeps your notes as plain files in a folder on your computer.
@@ -345,7 +349,7 @@ Aleph is meant to become an open, free tool for thought, where a note written in
 - **Dependable.** I'm fixing the bugs and rough edges that daily use turns up, starting with anything that could lose a note or move it by accident.
 - **Formulas that read further.** Since [0.1.78](https://macedotavares.github.io/aleph/changelog), formulas can give a list, read the nodes around a node and build a node's text from its properties. Next, I'll teach them the dates in a node's life (when it was made, changed, done or scheduled) and a spreadsheet's date functions, and after that a node's value on a past day, read from History.
 - **The first public release.** Version 1.0 will add a guided first run for people who start from an empty workspace. The signed Mac download and automatic updates already arrived in [0.1.77](https://macedotavares.github.io/aleph/changelog).
-- **Windows and Linux.** Builds for both exist, and nobody has tested them yet. They're unsigned, and they [need people to test them](https://macedotavares.github.io/aleph/open-source#how-to-contribute) before anyone relies on them.
+- **Windows and Linux.** Builds for both exist. A contributor has tried the Linux one, and nobody has tested the Windows one yet. They're unsigned, and they [need people to test them](https://macedotavares.github.io/aleph/open-source#how-to-contribute) before anyone relies on them.
 
 ## Next
 
@@ -433,7 +437,7 @@ Your notes are stored locally as .org files. Any text editor can read them, but 
 Obsidian-compatible markdown, JSON and OPML exporting is also planned for the future.
 
 ## Which platforms does it run on?
-I can only vouch for macOS; it’s the one I’ve been running for months. Builds for Linux and Windows are made by GitHub, and nobody has tested them yet.
+I can only vouch for macOS; it’s the one I’ve been running for months. Builds for Linux and Windows are made by GitHub. A contributor has installed and started the Linux one, and nobody has tested the Windows one yet.
 
 ## How is it different from other note apps?
 Aleph’s biggest strength is combining the best parts of several other apps, without their downsides.

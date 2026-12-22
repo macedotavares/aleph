@@ -34,6 +34,10 @@ This release teaches formulas to read the rest of your outline, and lets a tag w
 - **Properties:** a property you added by hand leaves the table as soon as you remove it.
 - **Formulas:** the list of suggestions offers SIBLINGS, ANCESTORS, CHILDREN and ABOVE at the start of a formula.
 
+### Linux
+
+The Linux builds are about half the size, the `.deb` installs the system libraries Aleph needs, and there are new builds for ARM computers. Thank you to [@sandbranch](https://github.com/sandbranch), who made all of this in [#1](https://github.com/macedotavares/aleph/pull/1), Aleph's first outside contribution.
+
 ## Aleph 0.1.77 · 18 December 2026
 
 This is the first version of Aleph that anyone can download. It's an early release, and version 1.0 comes after it. Aleph is a free and open-source outliner that keeps your notes as plain files in a folder on your computer.

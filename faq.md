@@ -15,7 +15,7 @@ Your notes are stored locally as .org files. Any text editor can read them, but 
 Obsidian-compatible markdown, JSON and OPML exporting is also planned for the future.
 
 ## Which platforms does it run on?
-I can only vouch for macOS; it’s the one I’ve been running for months. Builds for Linux and Windows are made by GitHub, and nobody has tested them yet.
+I can only vouch for macOS; it’s the one I’ve been running for months. Builds for Linux and Windows are made by GitHub. A contributor has installed and started the Linux one, and nobody has tested the Windows one yet.
 
 ## How is it different from other note apps?
 Aleph’s biggest strength is combining the best parts of several other apps, without their downsides.

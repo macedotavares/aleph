@@ -24,7 +24,7 @@ Beta ends with version 1.0. The [roadmap](https://macedotavares.github.io/aleph/
 
 ## Windows and Linux
 
-Installers for both are on the [releases page](https://github.com/macedotavares/aleph/releases). They're unsigned, and nobody has tested them yet, so some things may not work.
+Installers for both are on the [releases page](https://github.com/macedotavares/aleph/releases). They're unsigned. A contributor has installed and started Aleph on Linux, and nobody has tested the Windows one yet, so some things may not work.
 
 - **Windows:** download `Aleph-Setup.exe`. Windows shows a SmartScreen warning at the first install. Choose More info, then Run anyway.
 - **Linux:** download the AppImage or the `.deb` package.
