@@ -1632,11 +1632,6 @@
       "count": 1
     }
   },
-  "packages/desktop/src/components/GroupHead.tsx": {
-    "aleph/no-dangerously-set-inner-html": {
-      "count": 1
-    }
-  },
   "packages/desktop/src/components/LinkLabelEditor.tsx": {
     "max-lines-per-function": {
       "count": 1
@@ -1774,6 +1769,11 @@
   },
   "packages/desktop/src/components/SearchSetupPanel.tsx": {
     "@typescript-eslint/prefer-optional-chain": {
+      "count": 1
+    }
+  },
+  "packages/desktop/src/components/StoredText.tsx": {
+    "aleph/no-dangerously-set-inner-html": {
       "count": 1
     }
   },
