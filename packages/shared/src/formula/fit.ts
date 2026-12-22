@@ -22,8 +22,13 @@ const GIVES: Readonly<Record<FormulaTakes, ReadonlySet<FormulaSignature['gives']
   level: new Set(['number', 'value']),
 }
 
-/** Whether a place takes a list: a list's, or one that takes either. */
-const takesList = (slot: FormulaSlotShape): boolean => slot.shape === 'list' || slot.shape === 'either'
+/**
+ * Whether a list may stand in a place: one that takes a list or either, or
+ * one value of any kind. There the formula's result is the list (FX6: a
+ * formula's start is such a place), or what takes the value runs once per
+ * item. A list function and a list word fit the same places (#1747).
+ */
+const takesAList = (slot: FormulaSlotShape): boolean => slot.shape === 'list' || slot.shape === 'either' || (slot.shape === 'value' && slot.takes === 'any')
 
 /** Whether a place takes one value: a value's, or one that takes either. */
 const takesValue = (slot: FormulaSlotShape): boolean => slot.shape === 'value' || slot.shape === 'either'
@@ -33,10 +38,10 @@ const takesValue = (slot: FormulaSlotShape): boolean => slot.shape === 'value' |
  * where CHILDREN fits, FX6 D9), then the nodes, then TRUE and FALSE.
  */
 const WORDS: ReadonlyArray<{ readonly name: string; readonly fits: (slot: FormulaSlotShape) => boolean }> = [
-  { name: 'ABOVE', fits: takesList },
-  { name: 'ANCESTORS', fits: takesList },
-  { name: 'CHILDREN', fits: takesList },
-  { name: 'SIBLINGS', fits: takesList },
+  { name: 'ABOVE', fits: takesAList },
+  { name: 'ANCESTORS', fits: takesAList },
+  { name: 'CHILDREN', fits: takesAList },
+  { name: 'SIBLINGS', fits: takesAList },
   // The node above stands where a link stands, so it fits every place a node may stand in (#1576).
   { name: 'PARENT', fits: (slot) => slot.shape !== 'field' },
   // The formula's own node, where a node is taken (FX6, D10): `REFS(THIS)`. Its one other use is a field of the row, `THIS[…]`, which `[` opens.
@@ -128,7 +133,7 @@ function tagFit(slot: FormulaSlotShape): FormulaFitAs | null {
 function functionFits(f: FormulaSignature, slot: FormulaSlotShape): boolean {
   if (slot.shape === 'node' || slot.shape === 'field') return slot.shape === 'node' && f.name === 'ANCESTOR'
   if (f.name === 'ANCESTOR' || f.name === 'LET') return true
-  if (f.gives === 'list') return slot.shape !== 'value' || slot.takes === 'any'
+  if (f.gives === 'list') return takesAList(slot)
   return slot.shape !== 'list' && GIVES[slot.takes].has(f.gives)
 }
 

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { FieldSetBy, PrimitiveType } from '../types/block.js'
 import type { FormulaCellKind, FormulaFitNode, FormulaSlotShape } from '../types/formula.js'
+import { FILE_FORMULA_OPTIONS } from './canonical.js'
 import { fieldCellKind, fitAs, wordCandidates } from './fit.js'
+import { formulaSlotAt } from './slot.js'
 
 // The plan's node table (docs/plans/fx3-picking-and-pointing.md 2.2), one
 // row a cell kind. Each place holds three marks: a node with no rows, a node
@@ -137,14 +139,21 @@ describe('wordCandidates', () => {
     expect(all).not.toContain('TODAY')
   })
 
-  it('gives everything but THIS and the words that stand for a list in an any place', () => {
+  it('gives everything but THIS in an any place, the words that stand for a list among them, as the functions that give one are (#1747)', () => {
     const all = names('', { shape: 'value', takes: 'any' })
-    expect(all).toHaveLength(50 + 3)
-    expect(all).toContain('PARENT')
+    expect(all).toHaveLength(50 + 7)
+    expect(all.slice(50)).toEqual(['ABOVE', 'ANCESTORS', 'CHILDREN', 'SIBLINGS', 'PARENT', 'FALSE', 'TRUE'])
     expect(all).toContain('ANCESTOR')
-    expect(all).toContain('TRUE')
-    for (const list of ['ABOVE', 'ANCESTORS', 'CHILDREN', 'SIBLINGS']) expect(all).not.toContain(list)
+    expect(all).toContain('FILTER')
     expect(names('TH', { shape: 'value', takes: 'any' })).toEqual([])
+  })
+
+  it('gives the list words at a formula’s start, where its value may be a list (#1747)', () => {
+    const at = (text: string) => formulaSlotAt(text, text.length, FILE_FORMULA_OPTIONS).slot
+    expect(names('SIB', at('=SIB'))).toEqual(['SIBLINGS'])
+    expect(names('ANCESTOR', at('=ANCESTOR'))).toEqual(['ANCESTOR', 'ANCESTORS'])
+    // Where a number is taken, as after an operator, a list word stays out.
+    expect(names('SIB', at('=1+SIB'))).toEqual([])
   })
 
   it('gives SIBLINGS and ANCESTORS where CHILDREN fits, and nowhere else (FX6, D9)', () => {

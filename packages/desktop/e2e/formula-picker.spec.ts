@@ -602,6 +602,26 @@ test('SIBLINGS and ANCESTORS are offered where a list goes, a list function with
   })
 })
 
+test('at a formula’s start, where its value may be a list, SIBLINGS and ANCESTORS are offered with their words (#1747)', async () => {
+  await withTree(async (page) => {
+    await newFormula(page)
+    await page.keyboard.type('SIB')
+    await expect(option(page, 'SIBLINGS')).toContainText('The nodes beside this formula')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => focusedText(page)).toBe('=SIBLINGS')
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape')
+
+    await newFormula(page)
+    await page.keyboard.type('ANCESTOR')
+    await expect(option(page, 'ANCESTOR')).toBeVisible()
+    await expect(option(page, 'ANCESTORS')).toContainText('Every node above this formula, nearest first')
+    await highlight(page, 'ANCESTORS')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => focusedText(page)).toBe('=ANCESTORS')
+  })
+})
+
 /** Two jobs that each hold Hours, a plain line beside them, and two properties. */
 const JOBS_TREE = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
