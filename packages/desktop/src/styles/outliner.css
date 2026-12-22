@@ -1425,15 +1425,22 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
   color: var(--ink-faint);
 }
 
+/* The date and what made the version stand as one pair inside the buttons'
+   28px beside them (the user's ask, 2026-12-22: the lines stood apart and
+   the pair rose taller than Older and Newer): two lines at the label's
+   leading, about half that height each at the caption size, no gap between
+   them, centred, so the pair's middle is the buttons' middle.
+   Its lines never wrap, so the pair stays two lines: a window too narrow for
+   it moves it to the bar's next row, which wraps. */
 .btn.history-bar-when {
   flex-direction: column;
   align-items: flex-start;
-  justify-content: flex-start;
-  min-width: 0;
-  padding: 2px 6px;
+  justify-content: center;
+  gap: 0;
+  padding: 0 6px;
   font: inherit;
+  line-height: var(--leading-label);
   color: var(--ink-muted);
-  white-space: normal;
   text-align: left;
 }
 

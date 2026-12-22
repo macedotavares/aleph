@@ -10,6 +10,8 @@ import { gotoSection, launchWith, type Workspace, workspaceText } from './worksp
 import { awayFromMidnight } from '../test-support/away-from-midnight.js'
 import { madeAt } from '../test-support/org-headings.js'
 import { rowWithText } from './rows.js'
+import { textInk } from './ink.js'
+import { present } from '@aleph/shared'
 
 // A run that crosses midnight between the runner's clock and the app's would
 // name two days: the spec waits out the minutes around midnight first
@@ -29,6 +31,22 @@ ${drawer(KICKOFF)}**** Budget
 ${drawer(BUDGET)}`
 
 const org = (ws: Workspace) => workspaceText(ws.dir)
+
+/**
+ * The bar's date and the line under it, from their ink, against Older beside
+ * them (the user's ask, 2026-12-22): the pair's middle within 0.75px of the
+ * button's, the pair no taller than the button. The time is digits and the
+ * line has no descender, so each run's ink is its capitals' and baseline's.
+ */
+async function pairOnButtons(page: Page): Promise<{ off: number; pair: number; button: number }> {
+  const when = page.locator('.history-bar-when')
+  const time = present(/\d\d:\d\d/.exec(await page.locator('.history-bar-date').innerText()))[0]
+  const date = await textInk(page, when, time)
+  const detail = await textInk(page, when, 'This node')
+  const older = present(await page.locator('.history-bar .btn', { hasText: 'Older' }).boundingBox())
+  const off = (date.top + detail.bottom) / 2 - (older.y + older.height / 2)
+  return { off, pair: detail.bottom - date.top, button: older.height }
+}
 
 async function openProject(page: Page): Promise<void> {
   await gotoSection(page, 'Notebook')
@@ -63,6 +81,16 @@ test('a page as it was, read-only, and Restore inside it', async () => {
     await expect(rowWithText(page, 'Kickoff')).toHaveClass(/is-history-removed/)
     // The bar says what the version changed, a whole phrase.
     await expect(page.locator('.history-bar-detail')).toHaveText('This node and 1 under it')
+    // The date and its line stand as one pair on Older and Newer, in both themes.
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((t) => {
+        document.documentElement.setAttribute('data-theme', t)
+      }, theme)
+      const { off, pair, button } = await pairOnButtons(page)
+      console.log(`${theme}: the pair ${pair.toFixed(2)}px on Older's ${button}px, its middle ${off.toFixed(2)}px off`)
+      expect(Math.abs(off), `${theme}: the pair's middle is ${off.toFixed(2)}px off Older's`).toBeLessThanOrEqual(0.75)
+      expect(pair, `${theme}: the pair's ink is ${pair.toFixed(1)}px, Older ${button}px`).toBeLessThanOrEqual(button)
+    }
 
     // Older: the page before the edits.
     await page.locator('.history-bar .btn', { hasText: 'Older' }).click()
