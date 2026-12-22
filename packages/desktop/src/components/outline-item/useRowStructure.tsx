@@ -24,8 +24,7 @@ import type { SearchQuery } from '@aleph/shared'
 import { useSearchResults } from '../../hooks/useSearchResults.js'
 import { useKeptList, useOpensFirstList } from '../../hooks/useFormulaList.js'
 import { useNewResultsLook } from '../../hooks/useNewResultsLook.js'
-import { usePropertyDefinitionMode, usePropertyDefinitionSetBy } from '../../contexts/PropertyDefinitionsContext.js'
-import { definitionRows } from '../../lib/definition-rows.js'
+import { useOwnRows } from '../../hooks/useOwnRows.js'
 import { useAddTagSlotRow } from '../../hooks/useAddTagSlotRow.js'
 import { useInheritedTagFieldsLoaded } from '../../hooks/useTagExtends.js'
 import { useBlockProperties } from '../../hooks/useBlockProperties.js'
@@ -261,11 +260,12 @@ export function useRowStructure(props: OutlineItemProps, fromShape: ReturnType<t
   // Nodes, its Options under Values · Fixed options, its search hidden
   // while Values is anything else (`lib/definition-rows.ts`). Everything
   // else reads the children as the file holds them.
-  const definitionMode = usePropertyDefinitionMode(isPropertyDefinition ? item.block.id : null)
-  const definitionSetBy = usePropertyDefinitionSetBy(isPropertyDefinition ? item.block.id : null)
-  const ownRows = useMemo(
-    () => definitionRows(definitionMode, definitionSetBy, children, hasDefinitionRows),
-    [definitionMode, definitionSetBy, children, hasDefinitionRows],
+  // A tag's formula that builds its rows' text sits under its Text the same way (backlog #31).
+  const { mode: definitionMode, rows: ownRows } = useOwnRows(
+    isPropertyDefinition ? item.block.id : null,
+    isLiveTag ? item.block.id : null,
+    children,
+    isLiveTag ? hasSettingsRows : hasDefinitionRows,
   )
   const addTagSlotRow = useAddTagSlotRow()
   // A tag's Fields or Template: a list that ends in its + row

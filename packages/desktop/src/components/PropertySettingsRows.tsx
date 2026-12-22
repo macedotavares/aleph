@@ -473,8 +473,9 @@ export interface SettingRows {
 }
 
 /**
- * A setting's own rows, a level in: Values' (its search, its Options), or
- * Set by · Formula's formula (FX4). A choice that brings them opens their space
+ * A setting's own rows, a level in: Values' (its search, its Options),
+ * Set by · Formula's formula (FX4), or a tag's Text · Formula's formula
+ * (backlog #31, `TagSettingsRows`). A choice that brings them opens their space
  * on the row spring, pushing the settings after Values and the rows below
  * down, while they fade in at `base`, as a row an edit brings arrives
  * (`arriveAsSpace`, motion rule 4); opening the field or its page puts them
@@ -484,7 +485,7 @@ export interface SettingRows {
  * (`leaveAsSpace`, D43); a field folded or a page left takes them at once
  * with the rest.
  */
-function OwnRows({ rows, leaves }: { rows: SettingRows; leaves: RefObject<boolean> }) {
+export function OwnRows({ rows, leaves }: { rows: SettingRows; leaves: RefObject<boolean> }) {
   const [fades] = useState(rows.arrives)
   const ref = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {

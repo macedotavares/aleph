@@ -4,7 +4,7 @@
 
 import { LIBRARY_BLOCK_ID, type BlockWithPlacement, type ChildPlace, present } from '@aleph/shared'
 import { DAYS_BLOCK_ID } from '@aleph/org'
-import { toBlock, toPlacement, type Ctx } from './context.js'
+import { builtSql, toBlock, toPlacement, type Ctx } from './context.js'
 import { statement } from '../db/statements.js'
 import { rawAll } from './sql-rows.js'
 import { finishRows, splitTags, tagsCsvSql } from './complete-rows.js'
@@ -21,7 +21,7 @@ import { fieldCountSql } from './node-places.js'
 // p.id, p.block_id, p.parent_id, p.position, p.created_at,
 // placement_count, prop_value_refs, b.kind, tags_csv, p.is_reference,
 // b.template_tag, b.note, b.task_state, b.code_header, b.closed_at,
-// b.clip_place, b.clip_document, b.aliases
+// b.clip_place, b.clip_document, b.aliases, built
 type ChildRow = [
   string,
   string,
@@ -43,6 +43,7 @@ type ChildRow = [
   string | null,
   string | null,
   number | null,
+  string | null,
   string | null,
   string | null,
   string | null,
@@ -273,6 +274,7 @@ export function childRowsIn(ctx: Ctx, parentId: string | null, w: ChildRowsWindo
                 b.clip_place,
                 b.clip_document,
                 b.aliases,
+                ${builtSql('b.id')},
                 p.rowid
          FROM ${from}
          JOIN blocks b ON b.id = p.block_id
@@ -283,7 +285,7 @@ export function childRowsIn(ctx: Ctx, parentId: string | null, w: ChildRowsWindo
   ) as Array<[...ChildRow, number]>
   // Read nearest first, before a place: the list's order is the other way.
   const rows = backwards ? raw.reverse() : raw
-  return { rows: rows.map((row) => toChildRow(row.slice(0, 23) as ChildRow)), rowids: rows.map((row) => row[23]) }
+  return { rows: rows.map((row) => toChildRow(row.slice(0, 24) as ChildRow)), rowids: rows.map((row) => row[24]) }
 }
 
 function toChildRow(row: ChildRow): BlockWithPlacement {
@@ -305,6 +307,7 @@ function toChildRow(row: ChildRow): BlockWithPlacement {
     closed_at: row[19],
     clip_place: row[20],
     clip_document: row[21],
+    built: row[23],
   })
   const aliases = readNames(row[22])
   if (aliases.length > 0) block.aliases = aliases

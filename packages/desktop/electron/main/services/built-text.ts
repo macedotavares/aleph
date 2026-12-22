@@ -25,6 +25,7 @@ import {
   titleReadProblem,
   titleSetByRead,
   writeInline,
+  type BuiltPlace,
   type FormulaAncestor,
   type FormulaColumn,
   type FormulaErrorCode,
@@ -45,9 +46,6 @@ import { itemsColumn } from './formula-column-view.js'
 import { KeptFields, type FieldWorld } from './formula-fields.js'
 import { workspaceFormulaOptions } from './formula-text.js'
 import { readCells } from './formula-world.js'
-
-/** Where the typed text stands in the built text (D11): once, with the parts drawn around it; never; or twice or more, or where the build can't say. */
-type BuiltPlace = 'around' | 'none' | 'alone'
 
 /** A row's build: the text to store and where its typed text stands; or the error the row shows, its text kept (D9). */
 export type Build =

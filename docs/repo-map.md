@@ -9,19 +9,19 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 819, most imported first.
+Showing 50 of 821, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 262 files
-- `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 101 files
+- `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 103 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 89 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 84 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 49 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 43 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 40 files
 - `CODE_KIND` (const) packages/shared/src/types/block.ts, 34 files
+- `Block` (interface) packages/shared/src/types/block.ts, 33 files
 - `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 32 files
 - `newBlockId` (function) packages/shared/src/block-id.ts, 32 files
-- `Block` (interface) packages/shared/src/types/block.ts, 31 files
 - `PrimitiveType` (type) packages/shared/src/types/block.ts, 31 files
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 30 files
 - `FormulaValue` (type) packages/shared/src/types/formula.ts, 28 files
@@ -133,7 +133,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1774, most imported first.
+Showing 60 of 1776, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 154 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 137 files
@@ -198,14 +198,14 @@ Showing 60 of 1774, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 1984, most imported first.
+Showing 60 of 1992, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 150 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 57 files
 - `Icon` (function) packages/desktop/src/components/Icon.tsx, 51 files
 - `useDataVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 50 files
 - `historyStore` (const) packages/desktop/src/services/history/history-store.ts, 48 files
-- `useOutlinerContext` (function) packages/desktop/src/contexts/OutlinerContext.tsx, 43 files
+- `useOutlinerContext` (function) packages/desktop/src/contexts/OutlinerContext.tsx, 44 files
 - `useTopicVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 34 files
 - `useNavigationContext` (function) packages/desktop/src/contexts/NavigationContext.tsx, 29 files
 - `useShownCheck` (const) packages/desktop/src/lib/shown-check.ts, 28 files
@@ -256,7 +256,7 @@ Showing 60 of 1984, most imported first.
 - `assetUrl` (function) packages/desktop/src/lib/render-links.ts, 9 files
 - `historyScope` (function) packages/desktop/src/lib/history-scope.ts, 9 files
 - `linkTargetsOf` (function) packages/desktop/src/contexts/DataVersion.tsx, 9 files
+- `setCursorAtEnd` (function) packages/desktop/src/lib/editor-dom.ts, 9 files
 - `tagTintVar` (function) packages/desktop/src/lib/tag-tint.ts, 9 files
 - `typeHeldKeysInto` (function) packages/desktop/src/lib/held-keys.ts, 9 files
 - `useDismiss` (function) packages/desktop/src/hooks/useDismiss.ts, 9 files
-- `useHoldReveal` (function) packages/desktop/src/contexts/RevealGate.tsx, 9 files

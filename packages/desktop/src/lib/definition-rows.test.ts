@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { definitionRows } from './definition-rows.js'
+import { definitionRows, tagTextRows } from './definition-rows.js'
 
 const row = (id: string, kind: string | null = null) => ({ id, block: { kind } })
 const ids = (rows: ReadonlyArray<{ id: string }>) => rows.map((r) => r.id)
@@ -90,5 +90,31 @@ describe('where a property\'s formula shows', () => {
     const at = definitionRows('freeform', 'formula', [note], true)
     expect(at.values).toEqual([])
     expect(at.under).toBeNull()
+  })
+})
+
+describe('where a tag’s formula that builds its rows’ text shows (backlog #31)', () => {
+  const fields = row('fields', 'fields')
+  const formula = row('formula', 'formula')
+  const later = row('later', 'formula')
+  const tagRows = [fields, formula, later]
+
+  it('draws its first formula row under Text while Text is Formula, a later one among the rows', () => {
+    const at = tagTextRows(true, tagRows, true)
+    expect(ids(at.values)).toEqual(['formula'])
+    expect(at.under).toBe('text')
+    expect(ids(at.listed)).toEqual(['fields', 'later'])
+  })
+
+  it('hides it, kept, while Text is Typed', () => {
+    const at = tagTextRows(false, tagRows, true)
+    expect(ids(at.values)).toEqual([])
+    expect(at.under).toBeNull()
+    expect(ids(at.listed)).toEqual(['fields', 'later'])
+  })
+
+  it('leaves it among the rows where no settings are drawn, and hands back the same list', () => {
+    expect(tagTextRows(true, tagRows, false).listed).toBe(tagRows)
+    expect(tagTextRows(true, [fields], true).listed).toEqual([fields])
   })
 })

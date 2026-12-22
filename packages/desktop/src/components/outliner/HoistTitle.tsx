@@ -13,7 +13,6 @@ import { useDataVersion } from '../../contexts/DataVersion.js'
 import { useAutoLinkClick } from '../../hooks/useAutoLinkClick.js'
 import { useLinkClickHoist } from '../../hooks/useLinkClickHoist.js'
 import { useNavigationContext } from '../../contexts/NavigationContext.js'
-import { TagSettingsRows } from '../TagSettingsRows.js'
 import { useIsTagBlock } from '../../hooks/useTagColors.js'
 import { BlockTitleText } from '../BlockTitleText.js'
 import { BlockNote } from '../BlockNote.js'
@@ -47,7 +46,8 @@ import { useTitleEditor } from '../../hooks/useTitleEditor.js'
 import { useTitleKeys } from '../../hooks/useTitleKeys.js'
 import { useTitleRowMenu } from '../../hooks/useTitleRowMenu.js'
 import { useWrapEntries } from '../../hooks/useWrapRows.js'
-import { TitleSettingsRows } from './TitleSettingsRows.js'
+import { TitleSettingsRows, TitleTagSettingsRows } from './TitleSettingsRows.js'
+import { useRowBuilt } from '../outline-item/useRowBuilt.js'
 import type { OnHoist } from './types.js'
 
 // A forwardRef, so `AnimatePresence mode="popLayout"` can reach the outgoing
@@ -231,6 +231,17 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
     taskCmdEnterRef,
     taskPrefixRef,
   })
+  const taskCountShown = taskCount.total > 0 ? `${taskCount.done}/${taskCount.total}` : undefined
+  // A built row's page (backlog #31): its editor holds the typed text, and the built text stands in its place at rest.
+  const [titleEditing, setTitleEditing] = useState(false)
+  const builtTitle = useRowBuilt({
+    block: block ?? { content: '' },
+    editing: titleEditing,
+    readOnly: isCode || !decoration.editors,
+    divRef: ref,
+    className: 'hoist-title-rest',
+    taskCount: taskCountShown,
+  })
   // Where the page's icon and cover are the user's to add and change.
   const coverable = hasMenu && !isCode && takesIcon && decoration.editors
   // Where the row offers Duplicate and Unwrap: not on a
@@ -293,7 +304,14 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
     >
       <BlockTitleText
         morphKey={`title:${blockId}`}
-        className={['hoist-title-morph', taskState !== null ? 'has-task' : null, taskState === 'done' ? 'is-task-done' : null].filter(Boolean).join(' ')}
+        className={[
+          'hoist-title-morph',
+          taskState !== null ? 'has-task' : null,
+          taskState === 'done' ? 'is-task-done' : null,
+          builtTitle.rest ? 'is-built-rest' : null,
+        ]
+          .filter(Boolean)
+          .join(' ')}
       >
         {taskState !== null && <TaskCheckbox state={taskState} onToggle={taskActions.click} />}
         {takesIcon && <TitleIcon blockId={blockId} editable={hasMenu && !isCode && decoration.editors} />}
@@ -309,53 +327,62 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
           // element with no block id, as a file node's title is.
           <div className="hoist-title hoist-title--date">{dateTitle}</div>
         ) : (
-          <div
-            ref={ref}
-            className="hoist-title"
-            // A row focusable (`OutlinerContext`'s FOCUSABLE), so the arrows
-            // reach it. `data-title-row` keeps it out of text merges.
-            data-block-id={blockId}
-            data-title-row=""
-            data-task-count={taskCount.total > 0 ? `${taskCount.done}/${taskCount.total}` : undefined}
-            data-placeholder={untitledLabel(block?.kind)}
-            data-code={isCode ? '' : undefined}
-            contentEditable={!isCode}
-            suppressContentEditableWarning
-            spellCheck={spellcheck && !isCode}
-            onKeyDown={(e) => {
-              // A formula in the title takes its keys first (FX5 2.21).
-              if (!fieldChipOpenKeyDown(e.currentTarget, e) && !onInlineFormulaKeyDown(e) && !fieldChipKeyDown(e.currentTarget, e)) handleKeyDown(e)
-            }}
-            onInput={handleInput}
-            onFocus={handleFocus}
-            onBlur={handleBlur}
-            onMouseDown={(e) => {
-              // A triple-click selects the whole title, pills included, as on
-              // a row (`handleDivMouseDown` in OutlineItem).
-              if (e.detail >= 3 && e.button === 0) {
+          <>
+            {builtTitle.cell}
+            <div
+              ref={ref}
+              className="hoist-title"
+              // A row focusable (`OutlinerContext`'s FOCUSABLE), so the arrows
+              // reach it. `data-title-row` keeps it out of text merges.
+              data-block-id={blockId}
+              data-title-row=""
+              data-task-count={taskCountShown}
+              data-placeholder={untitledLabel(block?.kind)}
+              data-code={isCode ? '' : undefined}
+              contentEditable={!isCode}
+              suppressContentEditableWarning
+              spellCheck={spellcheck && !isCode}
+              onKeyDown={(e) => {
+                // A formula in the title takes its keys first (FX5 2.21).
+                if (!fieldChipOpenKeyDown(e.currentTarget, e) && !onInlineFormulaKeyDown(e) && !fieldChipKeyDown(e.currentTarget, e)) handleKeyDown(e)
+              }}
+              onInput={handleInput}
+              onFocus={() => {
+                setTitleEditing(true)
+                handleFocus()
+              }}
+              onBlur={() => {
+                setTitleEditing(false)
+                handleBlur()
+              }}
+              onMouseDown={(e) => {
+                // A triple-click selects the whole title, pills included, as on
+                // a row (`handleDivMouseDown` in OutlineItem).
+                if (e.detail >= 3 && e.button === 0) {
+                  e.preventDefault()
+                  selectAllContents(e.currentTarget)
+                  return
+                }
+                handleAutoLinkClick(e)
+                if (e.defaultPrevented) return
+                void handleMouseDown(e)
+              }}
+              onPaste={(e) => {
+                // Titles are single-line. Strip formatting AND collapse newlines
+                // so a multi-line clipboard doesn't sneak past the Enter guard
+                // above and inject visible \n into the title.
+                // A title starts its heading, so it keeps no leading spaces
+                // either (`pasteLines`).
+                const text = e.clipboardData.getData('text/plain')
+                if (text == null) return
                 e.preventDefault()
-                selectAllContents(e.currentTarget)
-                return
-              }
-              handleAutoLinkClick(e)
-              if (e.defaultPrevented) return
-              void handleMouseDown(e)
-            }}
-            onPaste={(e) => {
-              // Titles are single-line. Strip formatting AND collapse newlines
-              // so a multi-line clipboard doesn't sneak past the Enter guard
-              // above and inject visible \n into the title.
-              // A title starts its heading, so it keeps no leading spaces
-              // either (`pasteLines`).
-              const text = e.clipboardData.getData('text/plain')
-              if (text == null) return
-              e.preventDefault()
-              const el = e.currentTarget
-              const before = el.textContent.slice(0, getCursorOffset(el))
-              document.execCommand('insertText', false, pasteLines(text, startsRow(before)).join(' '))
-              linkifyAfterInput(e.currentTarget, { wrapAll: true })
-            }}
-          />
+                const el = e.currentTarget
+                const before = el.textContent.slice(0, getCursorOffset(el))
+                document.execCommand('insertText', false, pasteLines(text, startsRow(before)).join(' '))
+                linkifyAfterInput(e.currentTarget, { wrapAll: true })
+              }}
+            />
+          </>
         )}
         {isCode && (
           <CodeBlockTools
@@ -473,8 +500,8 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
         <TitleSettingsRows blockId={blockId} ancestorIds={ancestorIds} onHoist={onHoist} />
       )}
       {isTagBlock && decoration.editors && (
-        // A tag's Colour and Extends rows, under its title as under its row.
-        <TagSettingsRows tagId={blockId} />
+        // A tag's settings, under its title as under its row, its text formula under Text.
+        <TitleTagSettingsRows blockId={blockId} ancestorIds={ancestorIds} onHoist={onHoist} />
       )}
       {(tags.length > 0 || tagInputOpen) && (
         <div className="hoist-title-tags">

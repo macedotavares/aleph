@@ -13,7 +13,7 @@ import {
   type Block,
 } from '@aleph/shared'
 import { FIELDS_KIND, OPTIONS_KIND, TEMPLATE_KIND } from '@aleph/org'
-import { toBlock, type Ctx } from './context.js'
+import { builtSql, toBlock, type Ctx } from './context.js'
 import { statement } from '../db/statements.js'
 import { countOr, rawAll } from './sql-rows.js'
 import { notCode } from './code-blocks.js'
@@ -257,7 +257,7 @@ export function finishRows(
 // b.id, b.content, b.type, b.created_at, b.updated_at, b.kind,
 // b.template_tag, b.note, b.task_state, b.code_header, b.closed_at,
 // b.clip_place, b.clip_document, b.aliases, tags_csv, placement_count,
-// prop_value_refs
+// prop_value_refs, built
 type WholeRow = [
   string,
   string,
@@ -276,6 +276,7 @@ type WholeRow = [
   string | null,
   number,
   number,
+  string | null,
 ]
 
 /**
@@ -299,7 +300,8 @@ export function completeRows<T extends BlockWithPlacement>(ctx: Ctx, rows: T[]):
             b.clip_place, b.clip_document, b.aliases,
             ${tagsCsvSql('b.id')},
             (SELECT COUNT(*) FROM placements WHERE block_id = b.id),
-            ${fieldCountSql('b.id')}
+            ${fieldCountSql('b.id')},
+            ${builtSql('b.id')}
        FROM blocks b
       WHERE b.id IN (SELECT value FROM json_each(?))`,
     { raw: true },
@@ -319,6 +321,7 @@ export function completeRows<T extends BlockWithPlacement>(ctx: Ctx, rows: T[]):
       clip_place: r[11],
       clip_document: r[12],
       aliases: r[13],
+      built: r[17],
     })
     whole.set(r[0], { block, tags: splitTags(r[14]), placements: r[15], values: r[16] })
   }

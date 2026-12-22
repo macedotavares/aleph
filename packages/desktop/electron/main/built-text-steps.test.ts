@@ -16,6 +16,7 @@ import { HISTORY_REPO } from './history/workspace-history.js'
 import { asWindow, sendChangeSet } from './ipc/graph-changed.js'
 import { firstFormulaChild } from './services/field-formula.js'
 import { updateBlock } from './services/block-edits.js'
+import { setTagTextBy } from './services/tag-text.js'
 import { buildsOwed } from './services/built-settle.js'
 import type { Ctx } from './services/context.js'
 import { ADA, giveFormula, KICKOFF, MEETING, MEETING_FORMULA, ORG, OTHER, person } from '../../test-support/built-text-workspace.js'
@@ -135,6 +136,9 @@ describe('a tag’s rows built by steps in a session (D9)', () => {
     await vi.advanceTimersByTimeAsync(2_000)
     expect(headingIn(files(), KICKOFF)).toBe('Call: Kickoff')
     expect(files()).toContain(':TEXT: Kickoff\n')
+    // Every row the tag builds, the last a step built too.
+    expect(headingIn(files(), OTHER)).toBe('Call: Review')
+    expect(files()).toContain(':TEXT: Review\n')
     // And the idle check finds every file as a full render writes it: the
     // placement lines on Home follow the text built.
     await vi.advanceTimersByTimeAsync(70_000)
@@ -228,5 +232,49 @@ describe('a tag’s rows built by steps in a session (D9)', () => {
     expect(textOf(s, KICKOFF)).toBe('Kickoff — Ada Lane')
     expect(heard.blocks).toContain(KICKOFF)
     expect(buildsOwed(ctxOf(s).db)).toBe(false)
+  })
+})
+
+// Every save here goes through the thread pool (`ALEPH_SAVE_POOL_BYTES=0`),
+// as a save over 1 MiB does and every save of the packaged app's specs does:
+// the save lands some turns after it starts, and the steps' writes in those
+// turns are the next save's.
+describe('a tag’s rows built by steps while a save flies (D9)', () => {
+  let pool: string | undefined
+  beforeEach(() => {
+    pool = process.env['ALEPH_SAVE_POOL_BYTES']
+    process.env['ALEPH_SAVE_POOL_BYTES'] = '0'
+  })
+  afterEach(() => {
+    if (pool === undefined) delete process.env['ALEPH_SAVE_POOL_BYTES']
+    else process.env['ALEPH_SAVE_POOL_BYTES'] = pool
+  })
+  /** Real time for the pool, fake time moving a little with each look. */
+  const landed = (check: () => void) => vi.waitFor(check, { interval: 5, timeout: 4_000 })
+
+  it('writes every row Text · Formula and its typed formula build, the steps landing while the formula’s save flies (stage 4)', async () => {
+    // The tag as a window finds it before Text · Formula: no key, no row built.
+    writeFolderText(folder(), ORG.replace(new RegExp(`(:ID: ${MEETING}\\n:CREATED: [^\\n]*\\n):TEXT_BY: formula\\n`, 'u'), '$1'))
+    const s = start()
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(ctxOf(s).db.prepare('SELECT COUNT(*) FROM tag_text_formulas WHERE tag_id = ?').pluck().get(MEETING)).toBe(0)
+    fromWindow(() => {
+      setTagTextBy(ctxOf(s), MEETING, 'formula')
+    })
+    vi.advanceTimersByTime(300)
+    // The formula typed a key at a time, as the editor saves it.
+    for (const typed of ['="', '="Meet: "', '="Meet: " & ', '="Meet: " & THIS']) {
+      editFormula(s, typed)
+      vi.advanceTimersByTime(300)
+    }
+    // A second past the last key the save starts, and flies; the steps build in the same turn.
+    vi.advanceTimersByTime(700)
+    expect(textOf(s, KICKOFF)).toBe('Meet: Kickoff')
+    expect(textOf(s, OTHER)).toBe('Meet: Review')
+    await landed(() => {
+      expect(headingIn(files(), KICKOFF)).toBe('Meet: Kickoff')
+      expect(headingIn(files(), OTHER)).toBe('Meet: Review')
+    })
+    expect(files()).toContain(':TEXT: Review\n')
   })
 })

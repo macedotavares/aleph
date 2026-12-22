@@ -28,7 +28,7 @@ export function useRowChildren(
   Row: ComponentType<OutlineItemProps>,
 ) {
   const { item } = props
-  const { decoration, hasDefinitionRows, hasSettingsRows, readOnly } = fromShape
+  const { decoration, hasSettingsRows, readOnly } = fromShape
   const {
     children,
     childrenHeld,
@@ -63,7 +63,7 @@ export function useRowChildren(
   // The setting a field's own rows are drawn under, while they are drawn (`under` is null with none).
   const valuesUnder = collapsed || !hasSettingsRows ? null : ownRows.under
   const valuesKeys = valuesUnder === null ? NO_KEYS : ownRows.values.map((c) => c.placement.id)
-  const valuesArrive = useOwnRowsArrive(valuesUnder, !collapsed && hasDefinitionRows && definitionMode !== null && !childrenLoading)
+  const valuesArrive = useOwnRowsArrive(valuesUnder, !collapsed && hasSettingsRows && (definitionMode !== null || fromShape.isLiveTag) && !childrenLoading)
   const rowKeys = entryRowKeys(entries, item.block.id)
   const childKeys =
     hasChildren && !collapsed

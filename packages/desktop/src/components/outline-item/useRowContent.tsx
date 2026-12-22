@@ -71,6 +71,8 @@ import type { useRowStructure } from './useRowStructure'
 import type { useRowGestures } from './useRowGestures'
 import type { useRowEditor } from './useRowEditor'
 import { useRowFormula } from './useRowFormula'
+import { useRowBuilt } from './useRowBuilt.js'
+import { editorTextOf } from '../../lib/built-row.js'
 import { shownFormula } from '../../lib/formula-text.js'
 import { pressCardBlank } from '../LaidOutChildren.js'
 
@@ -254,7 +256,8 @@ export function useRowContent(
     [rowGestures, handleReifyOnType, item.block.id, rowContextRef],
   )
 
-  const liveBlockContent = liveBlock?.content ?? item.block.content
+  // A built row's is its typed text, which its editor holds (backlog #31); its built text shows at rest (`useRowBuilt`).
+  const liveBlockContent = editorTextOf(liveBlock ?? item.block)
 
   // The block's note (O6), under the row's text. Alt+Enter or the menu opens
   // an empty one; it stays shown while it holds text, and goes when focus
@@ -851,7 +854,14 @@ export function useRowContent(
   const pillInCell = isPill && !isEditingPill
   // A formula's rest or its faint result, after the editor (FX2), and the cell's classes with it.
   const formula = useRowFormula({ item, isFormula, editing: editingFrom !== null, readOnly, content: liveBlockContent, divRef, assist: formulaAssist })
-  const cellClass = ['block-title-cell', inlineTags && 'has-inline-tags', isFormula && 'is-formula', formula.rest && 'is-formula-rest']
+  const built = useRowBuilt({ block: liveBlock ?? item.block, editing: editingFrom !== null, readOnly, divRef })
+  const cellClass = [
+    'block-title-cell',
+    inlineTags && 'has-inline-tags',
+    isFormula && 'is-formula',
+    formula.rest && 'is-formula-rest',
+    built.rest && 'is-built-rest',
+  ]
     .filter(Boolean)
     .join(' ')
   // A space before each chip: where a line may break, and gone at a line's
@@ -939,7 +949,7 @@ export function useRowContent(
     committedContent,
     detailsSlot,
     figureOpen,
-    formulaCell: formula.cell,
+    formulaCell: built.cell ?? formula.cell,
     handleChipClipboard,
     handleChipKeyDown,
     handlePillDoubleClick,

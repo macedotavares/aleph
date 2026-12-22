@@ -4,6 +4,7 @@
 // of `local-data-service.ts`, which calls it, as it is.
 
 import { present } from '@aleph/shared'
+import { editorTextOf } from './built-row.js'
 import { serializeEditorDOM } from './editor-dom.js'
 import * as ipc from './ipc.js'
 import { OUTSIDE_TEXT_EVENT, type OutsideSource, type OutsideText } from './outside-text.js'
@@ -24,7 +25,8 @@ export async function showTextInEditors(changed: ReadonlySet<string>, every: boo
   const seen = new Map(editors.map((el) => [el, serializeEditorDOM(el)] as const))
   const ids = [...new Set(editors.map((el) => present(el.dataset['blockId'])))]
   const blocks = await Promise.all(ids.map((id) => ipc.getBlock(id).catch(() => /* why: a block that can't be read keeps what the editor shows. */ null)))
-  const texts = new Map(blocks.flatMap((b) => (b === null ? [] : [[b.id, b.content] as const])))
+  // A built row's editor holds its typed text (backlog #31).
+  const texts = new Map(blocks.flatMap((b) => (b === null ? [] : [[b.id, editorTextOf(b)] as const])))
   for (const el of editors) {
     const text = texts.get(present(el.dataset['blockId']))
     if (text === undefined || !el.isConnected) continue

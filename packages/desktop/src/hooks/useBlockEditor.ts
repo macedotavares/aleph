@@ -4,6 +4,7 @@ import { useDataVersion } from '../contexts/DataVersion.js'
 import { localDataService, rawLocalDataService } from '../services/local-data-service.js'
 import { makeDrawn } from '../services/drawn-edits.js'
 import { drawnEntry } from '../lib/drawn-rows.js'
+import { editorTextOf } from '../lib/built-row.js'
 import { beginTextEdit, flushTextEdit, historyStore, recordAddressAsClone, settleTextEdit, updateTextEdit } from '../services/history/index.js'
 import {
   caretInInlineCode,
@@ -252,7 +253,7 @@ export function useBlockEditor({
         // A row its day draws from no block: its copy first, undone with the typing (`drawn-edits.ts`).
         if (drawnEntry(blockId) !== undefined) await makeDrawn([blockId], { typing: blockId, live: content })
         const stored = await rawLocalDataService.updateBlock(blockId, formulaRef.current?.kept(content) ?? content, null, { labelsLater: true })
-        outsideStored.current(stored.content)
+        outsideStored.current(editorTextOf(stored))
       } catch (err) {
         if (NAME_TAKEN.test(String(err))) {
           nameTakenRef.current = true
@@ -323,7 +324,7 @@ export function useBlockEditor({
         try {
           if (drawnEntry(blockId) !== undefined) await makeDrawn([blockId], { live: content })
           const stored = await rawLocalDataService.updateBlock(blockId, content, null, { labelsLater: true, origin })
-          outsideStored.current(stored.content)
+          outsideStored.current(editorTextOf(stored))
         } finally {
           savesInFlight.current--
         }

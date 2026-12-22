@@ -1,8 +1,7 @@
 import { useMemo, useRef } from 'react'
 import { FIELDS_KIND, LIBRARY_BLOCK_ID, TAGS_BLOCK_ID, type SearchQuery } from '@aleph/shared'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
-import { usePropertyDefinitionMode, usePropertyDefinitionSetBy } from '../contexts/PropertyDefinitionsContext.js'
-import { definitionRows } from '../lib/definition-rows.js'
+import { useOwnRows } from './useOwnRows.js'
 import { isWhole } from '../lib/held-list.js'
 import { usePageDrawnRows } from './useDrawnTemplate.js'
 import { useBlock } from './useBlock.js'
@@ -69,9 +68,8 @@ export function usePageRows({ hoistedBlockId, hoistStack, listsCalendar, orphans
   // A definition's page draws its own rows under its settings, under the
   // title (`TitleSettingsRows`), and hides its search while Values isn't
   // Nodes: the list leaves them out (`lib/definition-rows.ts`).
-  const definitionMode = usePropertyDefinitionMode(isSearchKind ? null : hoistedBlockId)
-  const definitionSetBy = usePropertyDefinitionSetBy(isSearchKind ? null : hoistedBlockId)
-  const ownRows = useMemo(() => definitionRows(definitionMode, definitionSetBy, pageItems, true), [definitionMode, definitionSetBy, pageItems])
+  // A tag's page draws its formula that builds its rows' text under Text the same way (backlog #31, `TitleTagSettingsRows`).
+  const { rows: ownRows } = useOwnRows(isSearchKind ? null : hoistedBlockId, onTagPage ? hoistedBlockId : null, pageItems, true)
   const items = ownRows.listed
   // The rows the list leaves out, for a long list's window, which draws by index.
   const drawnElsewhere = useMemo(() => {

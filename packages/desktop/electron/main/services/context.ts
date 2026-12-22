@@ -5,6 +5,8 @@
 
 import type { Database } from 'better-sqlite3'
 import type {
+  BuiltPlace,
+  BuiltText,
   ActivityReport,
   Block,
   BlockKind,
@@ -404,6 +406,8 @@ export interface BlockRow {
   clip_place?: string | null
   clip_document?: string | null
   aliases?: string | null
+  /** A built row's typed text and its parts, as `builtSql` gives them. */
+  built?: string | null
 }
 
 export interface PlacementRow {
@@ -431,6 +435,17 @@ export function blockOfColumns(row: readonly unknown[]): Block {
     createdAt: row[3] as number,
     updatedAt: row[4] as number,
   }
+}
+
+/** A built row's typed text and its parts (backlog #31, D11), as one JSON array: what a row's reads select beside its block. */
+export const builtSql = (id: string): string =>
+  `(SELECT json_array(typed, place, before, after) FROM built_rows WHERE block_id = ${id} AND stopped = 0)`
+
+/** A row's `builtSql` column read: undefined for a block no tag builds. */
+export function builtOfColumn(column: unknown): BuiltText | undefined {
+  if (typeof column !== 'string') return undefined
+  const [typed, place, before, after] = JSON.parse(column) as [string, BuiltPlace, string, string]
+  return { typed, place, before, after }
 }
 
 /**
@@ -472,6 +487,9 @@ export function toBlock(row: BlockRow): Block {
   // Its other names, where the query selects them (`getBlock`).
   const aliases = readNames(row.aliases)
   if (aliases.length > 0) block.aliases = aliases
+  // A built row's typed text (backlog #31), where the query selects it.
+  const built = builtOfColumn(row.built)
+  if (built !== undefined) block.built = built
   return block
 }
 

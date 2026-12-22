@@ -15,6 +15,7 @@ import {
   setEditorContent,
   syncAutoLinks,
 } from '../lib/editor-dom.js'
+import { editorTextOf } from '../lib/built-row.js'
 import { FORMULA_TEXT_ATTR } from '../lib/formula-field-dom.js'
 import { keptFormula, shownFormula } from '../lib/formula-text.js'
 import { NO_INLINE_FORMULAS } from '../lib/inline-formula-dom.js'
@@ -85,7 +86,7 @@ export function useTitleEditor({ ref, blockId, block, isTagTitle, tagMenu, taskP
   const { onInlineFormulaKeyDown } = useInlineFormulas({
     divRef: ref,
     blockId,
-    content: block?.content ?? '',
+    content: block ? editorTextOf(block) : '',
     facts: undefined,
     on: block != null && !isFormula && !isTagTitle && !isCode,
     editable: !isCode,
@@ -106,7 +107,7 @@ export function useTitleEditor({ ref, blockId, block, isTagTitle, tagMenu, taskP
   useEffect(() => {
     if (initialized.current) return
     if (!block || !ref.current) return
-    setEditorContent(ref.current, isTagTitle ? displayTagName(block.content) : isFormula ? shownFormula(block.content) : block.content)
+    setEditorContent(ref.current, isTagTitle ? displayTagName(block.content) : isFormula ? shownFormula(block.content) : editorTextOf(block))
     initialized.current = true
   }, [block, isTagTitle, isFormula, ref])
   useShownAtTheMarks(isFormula, ref)
@@ -129,7 +130,7 @@ export function useTitleEditor({ ref, blockId, block, isTagTitle, tagMenu, taskP
       savesInFlight.current++
       try {
         const stored = await rawLocalDataService.updateBlock(blockId, formulaRef.current ? keptFormula(content) : content, null, { labelsLater: true })
-        outsideStored.current(stored.content)
+        outsideStored.current(editorTextOf(stored))
       } finally {
         savesInFlight.current--
       }
@@ -145,7 +146,7 @@ export function useTitleEditor({ ref, blockId, block, isTagTitle, tagMenu, taskP
 
   useAutoRenamePills(ref, blockId)
   // A pill to a row whose text holds a formula shows the formula's value (#1641).
-  useShownLinks(ref, block?.content ?? '')
+  useShownLinks(ref, block ? editorTextOf(block) : '')
   // A reference's chip opens in place on a double press (backlog #1640).
   useFieldChipOpening(ref, !isCode)
 

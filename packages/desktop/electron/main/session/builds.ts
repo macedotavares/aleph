@@ -32,7 +32,7 @@ export function installBuilds(s: SessionOpen): void {
   /** A step's writes: the windows hear them, and the files take them in a save a second after the first one not taken. */
   const wrote = () => {
     s.markDirty()
-    if (s.timer === null && s.flight === null) s.armSave(ORG_FLUSH_DEBOUNCE_MS)
+    saveSteps(s)
     notifyGraphChanged()
   }
 
@@ -125,6 +125,16 @@ function installBuildsNow(s: SessionOpen): void {
   /** Every row left to build, a step a turn, then a save armed for what they wrote: as History opens. A large write of your own goes first. */
   s.buildAll = async () => {
     while (!s.stopped && s.db.open && !s.writing && s.buildNow(-Infinity)) await new Promise((resolve) => setImmediate(resolve))
-    if (!s.stopped && s.dirty && s.timer === null && s.flight === null) s.armSave(ORG_FLUSH_DEBOUNCE_MS)
+    if (!s.stopped && s.dirty) saveSteps(s)
   }
+}
+
+/**
+ * The save that takes the steps' writes, a second from now, unless one is
+ * armed. One that comes due while a save flies follows its landing
+ * (`armSave`): the flight rendered before the step wrote, and its landing
+ * saves nothing more unless a save was owed.
+ */
+function saveSteps(s: SessionOpen): void {
+  if (s.timer === null) s.armSave(ORG_FLUSH_DEBOUNCE_MS)
 }

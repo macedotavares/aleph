@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
-import { TAG_COLOR_NAMES, canonicalTagName, displayTagName, isCustomTagColor, normalTagColor, type TagColorValue, type TagTaskInfo, type TagTaskSetting, type NamedTag, present } from '@aleph/shared'
+import { TAG_COLOR_NAMES, canonicalTagName, displayTagName, isCustomTagColor, normalTagColor, type TagColorValue, type TagTaskInfo, type TagTaskSetting, type TagTextBy, type NamedTag, present } from '@aleph/shared'
 import { TagName } from './TagName.js'
 import { useTagColors } from '../hooks/useTagColors.js'
 import { useTagExtends, useWriteFresh } from '../hooks/useTagExtends.js'
@@ -10,7 +10,9 @@ import { ownTagColor, ownTagHueStrength, ownTagInk, tagTintVar } from '../lib/ta
 import { useEffectiveTheme, useTheme } from '../hooks/useTheme.js'
 import { CollapsibleBody } from './CollapsibleBody.js'
 import { ColorStrip } from './settings/ColorStrip.js'
-import { SettingRow, SettingsBullet, type Choice } from './PropertySettingsRows.js'
+import { OwnRows, SettingRow, SettingsBullet, type Choice, type SettingRows } from './PropertySettingsRows.js'
+import { useBuildsText } from '../contexts/TagColorsContext.js'
+import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { PickerPopover, type PickerItem } from './picker/PickerPopover.js'
 import { TagChip } from './TagChip.js'
 import { ContextMenu } from './ContextMenu.js'
@@ -18,7 +20,8 @@ import { Icon } from './Icon.js'
 
 // A tag's settings, as rows inside the outline: Colour
 // (docs/plans/tag-colours.md), Extends (T7,
-// docs/plans/t7-tag-inheritance.md), and the task rows (T9,
+// docs/plans/t7-tag-inheritance.md), Children, Text (backlog #31,
+// docs/plans/built-text.md), and the task rows (T9,
 // docs/plans/t9-tag-driven-tasks.md). Synthesised like a definition's rows
 // (`PropertySettingsRows`, D13), drawn wherever the tag's row is expanded
 // and under its hoisted title. Colour's value is a swatch, and it opens the
@@ -404,7 +407,43 @@ function TaskRows({ tagId }: { tagId: string }) {
   )
 }
 
-export function TagSettingsRows({ tagId }: { tagId: string }) {
+const TEXT_CHOICES: Array<Choice<TagTextBy>> = [
+  { value: 'typed', label: 'Typed' },
+  { value: 'formula', label: 'Formula' },
+]
+
+/**
+ * Text (backlog #31, docs/plans/built-text.md D1): whether a tagged row's
+ * text is what you typed, or what the tag's formula builds from its fields.
+ * Formula writes the tag's `=THIS` row when it has none, with the caret at
+ * its end, and the row is drawn under Text a level in, as Set by draws a
+ * property's formula (rule §10: the formula row any formula is). Typed keeps
+ * the row, hidden, and Formula again finds it. The choice reads where the
+ * rows under it read it (`useBuildsText`), so both change in one frame.
+ */
+function TextRows({ tagId, rows }: { tagId: string; rows: SettingRows | undefined }) {
+  const builds = useBuildsText(tagId)
+  const { requestFocus } = useOutlinerContext()
+  // Whether the formula drawn last time goes with this render: read by it as it unmounts (`OwnRows`).
+  const leaves = useRef(false)
+  leaves.current = !builds
+  return (
+    <>
+      <SettingRow<TagTextBy>
+        label="Text"
+        value={builds ? 'formula' : 'typed'}
+        choices={TEXT_CHOICES}
+        onPick={async (by) => {
+          const made = await localDataService.setTagTextBy(tagId, by)
+          if (made !== null) requestFocus(made.block.id, made.block.content.length)
+        }}
+      />
+      {builds && rows !== undefined && rows.keys.length > 0 && <OwnRows rows={rows} leaves={leaves} />}
+    </>
+  )
+}
+
+export function TagSettingsRows({ tagId, textRows }: { tagId: string; textRows?: SettingRows | undefined }) {
   const { byId, byName, setColor } = useTagColors()
   const tag = byId.get(tagId)
   // A tag gets its colour as it comes to exist, so the value is unset only
@@ -416,6 +455,7 @@ export function TagSettingsRows({ tagId }: { tagId: string }) {
       <ColourRow color={color ?? null} tag={tag} onPick={(next) => { void setColor(tagId, next) }} />
       {tag !== undefined && <ExtendsRow tagId={tagId} tag={tag} />}
       {tag !== undefined && <ChildrenRow tagId={tagId} />}
+      {tag !== undefined && <TextRows tagId={tagId} rows={textRows} />}
       {tag !== undefined && <TaskRows tagId={tagId} />}
     </div>
   )

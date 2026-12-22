@@ -4,8 +4,8 @@ import { useBlock } from '../hooks/useBlock.js'
 import { useInlineFormulas } from '../hooks/useInlineFormulas.js'
 import { useShownLinks } from '../hooks/useShownText.js'
 import { listingRow } from '../lib/decoration.js'
-import { renderLinksHTML } from '../lib/render-links.js'
 import { OutlineItem } from './OutlineItem.js'
+import { StoredText } from './StoredText.js'
 import { useDocumentLayout } from '../contexts/DocumentLayoutContext.js'
 
 // A group's head in a list's view (V1, docs/plans/views.md). A value that is
@@ -105,8 +105,9 @@ function NodeHead({
             onClick={() => {
               onHoist(nodeId, ancestorIds)
             }}
-            dangerouslySetInnerHTML={{ __html: renderLinksHTML(shown) || '&nbsp;' }}
-          />
+          >
+            <StoredText content={shown} keepLine />
+          </button>
         ),
       }}
     />

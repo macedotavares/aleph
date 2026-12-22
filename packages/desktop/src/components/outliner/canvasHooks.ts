@@ -117,11 +117,11 @@ export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement
       // `[data-pill-widget]`: a pill widget maps its own press to a slot
       // and takes focus, wherever it sits. A Date value's pill is one in a
       // row that isn't in pill mode (the fifth look, docs/plans/datetime.md).
-      // A web link's pill selects on a press and shows its toolbar, as a
-      // chip does (docs/plans/web-link-pill.md); a formula at rest, its caret (FX2).
+      // A web link's pill selects on a press and shows its toolbar, as a chip does (docs/plans/web-link-pill.md);
+      // a formula at rest, its caret (FX2), and a built row's text at rest, its typed text's (backlog #31).
       // A card's press opens its page (docs/plans/page-layouts.md).
       return !!target.closest(
-        'button, a, input, textarea, select, label, [role="button"], [draggable="true"], .inline-link, .block-tag, .outline-item-bullet, .block-editor-input[contenteditable="false"], .outline-item-row.is-pill-mode, [data-pill-widget], .attachment-image, .file-chip, .web-link, .auto-link, .formula-rest, .outline-item.card-row'
+        'button, a, input, textarea, select, label, [role="button"], [draggable="true"], .inline-link, .block-tag, .outline-item-bullet, .block-editor-input[contenteditable="false"], .outline-item-row.is-pill-mode, [data-pill-widget], .attachment-image, .file-chip, .web-link, .auto-link, .formula-rest, [data-built-rest], .outline-item.card-row'
       )
     }
 

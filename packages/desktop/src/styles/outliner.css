@@ -577,11 +577,14 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
 }
 /* At rest the editor stays in the cell, out of sight and focusable, where a
    focus asked for or an arrow lands (rule §10: one editor); the rest view
-   shows in its place. */
-.block-title-cell.is-formula-rest {
+   shows in its place: a formula's name and value, a built row's built text
+   (backlog #31), its editor holding the typed text. */
+.block-title-cell.is-formula-rest,
+.block-title-cell.is-built-rest {
   position: relative;
 }
-.block-title-cell.is-formula-rest > .block-editor-input {
+.block-title-cell.is-formula-rest > .block-editor-input,
+.block-title-cell.is-built-rest > .block-editor-input {
   position: absolute;
   inset-block-start: var(--row-text-pad);
   inset-inline-start: 0;
@@ -594,7 +597,8 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
 }
 /* At rest: the name in the row's ink, then the value in figures of one
    width; an error's token in --danger, then its words; … while pending. */
-.formula-rest {
+.formula-rest,
+.built-rest {
   cursor: text;
 }
 .formula-name {
@@ -1466,6 +1470,7 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
 }
 
 .hoist-title,
+.hoist-title-rest,
 .section-title {
   font-size: var(--type-title-size);
   letter-spacing: var(--type-title-tracking);
@@ -1478,10 +1483,33 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
 /* Hoist titles and section titles both sit flush-left so they align
    with the breadcrumb bar above and the leftmost edge of the bullet
    column below. */
-.hoist-title {
+.hoist-title,
+.hoist-title-rest {
   margin: 0 0 12px 0;
   padding-left: 0;
   line-height: var(--type-title-leading);
+}
+/* A built row's page at rest (backlog #31): its built text in the title's
+   place, the title's editor kept beside it, out of sight and focusable,
+   holding the typed text, as a row's is (`.is-built-rest`). */
+.hoist-title-rest {
+  display: block;
+  cursor: text;
+}
+.hoist-title-morph.is-built-rest {
+  position: relative;
+}
+.hoist-title-morph.is-built-rest > .hoist-title {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
 }
 
 /* A file node's page (docs/plans/clones-pills-links.md): the file's name
@@ -7026,19 +7054,23 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
    faint ink, never a chip. Inline-block, so a struck-through row doesn't
    strike its count. */
 .block-title-cell[data-task-count] > .block-editor-input::after,
-.block-title-cell[data-task-count] .pill-widget::after {
+.block-title-cell[data-task-count] .pill-widget::after,
+.block-title-cell[data-task-count] > .built-rest::after {
   content: var(--task-count);
 }
 
 .calendar-label[data-task-count]::after,
-.hoist-title[data-task-count]::after {
+.hoist-title[data-task-count]::after,
+.hoist-title-rest[data-task-count]::after {
   content: attr(data-task-count);
 }
 
 .block-title-cell[data-task-count] > .block-editor-input::after,
 .block-title-cell[data-task-count] .pill-widget::after,
+.block-title-cell[data-task-count] > .built-rest::after,
 .calendar-label[data-task-count]::after,
-.hoist-title[data-task-count]::after {
+.hoist-title[data-task-count]::after,
+.hoist-title-rest[data-task-count]::after {
   display: inline-block;
   margin-left: var(--space-3);
   /* A hoisted title is set in the serif; its count is the row's, in the interface face. */
@@ -7642,6 +7674,7 @@ button.day-heading-label:hover {
    pill, a chip, a link's mark, a highlight) reads its glyph box and descent
    from here; code keeps its own face. */
 .hoist-title,
+.hoist-title-rest,
 .section-title,
 .day-heading-label {
   font-family: var(--font-title);

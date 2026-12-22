@@ -809,7 +809,7 @@ function OutlineItemRow(props: OutlineItemProps) {
                 (isPropertyDefinition ? (
                   <PropertySettingsRows propertyId={item.block.id} valuesRows={valuesRows} />
                 ) : (
-                  <TagSettingsRows tagId={item.block.id} />
+                  <TagSettingsRows tagId={item.block.id} textRows={valuesRows} />
                 ))}
               {portalLinkId !== null && (
                 <PortalView

@@ -28,6 +28,7 @@ import { useMentionTagPopups } from '../../hooks/useMentionTagPopups.js'
 import { useOutlinerContext } from '../../contexts/OutlinerContext.js'
 import { usePropertyDefinitionMode } from '../../contexts/PropertyDefinitionsContext.js'
 import { useBuildsText } from '../../contexts/TagColorsContext.js'
+import { editorTextOf } from '../../lib/built-row.js'
 import type { OutlineItemProps } from './row-shared'
 import type { useRowShape } from './useRowShape'
 import type { useRowStructure } from './useRowStructure'
@@ -194,7 +195,7 @@ export function useRowEditor(
     closeSelectionMention,
   } = useBlockEditor({
     blockId: item.block.id,
-    initialContent: isTagBlock ? displayTagName(item.block.content) : isFormula ? shownFormula(item.block.content) : item.block.content,
+    initialContent: isTagBlock ? displayTagName(item.block.content) : isFormula ? shownFormula(item.block.content) : editorTextOf(item.block),
     divRef,
     // A tag row draws its display name, and a formula its text at the workspace's marks (FX2); text a write
     // elsewhere gives the editor is drawn the same way, and taken as the name the row had at focus.
@@ -286,12 +287,12 @@ export function useRowEditor(
 
   useAutoRenamePills(divRef, item.block.id)
   // A pill to a row whose text holds a formula shows the formula's value (#1641).
-  useShownLinks(divRef, item.block.content)
+  useShownLinks(divRef, editorTextOf(item.block))
   // A formula in the sentence, its value on its chip (FX5): where the text takes mentions, and is no formula, code, tag's name or property's name (#1580).
   const { onInlineFormulaKeyDown, inlineAssist } = useInlineFormulas({
     divRef,
     blockId: item.block.id,
-    content: item.block.content,
+    content: editorTextOf(item.block),
     facts: item.facts?.inline,
     on: decoration.mentions && !isFormula && !isCodeKind && !isTagBlock && !isPropertyDefinition,
     editable: decoration.editors && !ctx.readOnly,

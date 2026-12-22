@@ -1,3 +1,4 @@
+import type { BuiltText } from './built-text.js'
 import type { OwnTagRole } from './own-roles.js'
 import type { SystemVariableId } from '../system-variables.js'
 import type { BlockView, ViewPlace } from './view.js'
@@ -165,6 +166,11 @@ export interface Block {
   // How the list under it shows (V1, docs/plans/views.md): sorted,
   // filtered, grouped. Absent when it shows your order, every row.
   view?: BlockView
+  // A row its tag's formula builds (backlog #31): its typed text, which its
+  // editor holds, and where it stands in `content`, the built text. Absent
+  // on any other block and once building stopped. Carried by `getBlock`,
+  // `getChildren` and a list of entries' rows, like the note.
+  built?: BuiltText
 }
 
 /**

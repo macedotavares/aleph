@@ -7,7 +7,7 @@ import type { Block } from '@aleph/shared'
 import { readNames } from './names.js'
 import { getBlockView } from './views.js'
 import { nodeLookOf } from './node-looks.js'
-import { AppError, blockOfColumns, type Ctx } from './context.js'
+import { AppError, blockOfColumns, builtOfColumn, builtSql, type Ctx } from './context.js'
 import { batchPlaceCounts } from './clone-rule.js'
 import { countBlockMentions, batchUnlistedPlacements, batchTaggedCounts } from './complete-rows.js'
 import { fieldCount, firstLiveFieldHolder } from './node-places.js'
@@ -91,7 +91,7 @@ export function existingBlocks(ctx: Ctx, ids: readonly string[]): string[] {
 export function getBlock(ctx: Ctx, id: string): Block {
   const row = rawAll(
     ctx.db,
-    'SELECT id, content, type, created_at, updated_at, kind, note, task_state, code_header, aliases, clip_place, clip_document, closed_at FROM blocks WHERE id = ?',
+    `SELECT id, content, type, created_at, updated_at, kind, note, task_state, code_header, aliases, clip_place, clip_document, closed_at, ${builtSql('id')} FROM blocks WHERE id = ?`,
     id,
   )[0]
   if (row === undefined) {
@@ -119,5 +119,8 @@ export function getBlock(ctx: Ctx, id: string): Block {
   // How the list under it shows (V1, docs/plans/views.md).
   const view = getBlockView(ctx.db, id)
   if (view !== null) block.view = view
+  // A built row's typed text (backlog #31).
+  const built = builtOfColumn(row[13])
+  if (built !== undefined) block.built = built
   return block
 }

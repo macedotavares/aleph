@@ -60,7 +60,9 @@
   .references-section,
   .block-title-cell[data-task-count] > .block-editor-input::after,
   .block-title-cell[data-task-count] .pill-widget::after,
-  .hoist-title[data-task-count]::after {
+  .block-title-cell[data-task-count] > .built-rest::after,
+  .hoist-title[data-task-count]::after,
+  .hoist-title-rest[data-task-count]::after {
     display: none !important;
   }
 

@@ -16,8 +16,8 @@ interface KindedRow {
   block: { kind?: string | null | undefined }
 }
 
-/** The setting a definition's own rows are drawn under: Values, or Set by for its formula (FX4). */
-export type OwnRowsUnder = 'values' | 'set-by'
+/** The setting a definition's own rows are drawn under: Values, Set by for its formula (FX4), or a tag's Text for the formula that builds its rows' text (backlog #31). */
+export type OwnRowsUnder = 'values' | 'set-by' | 'text'
 
 export interface DefinitionRows<T> {
   /** Drawn under a setting, in their order: Values' rows, or the formula under Set by. */
@@ -59,6 +59,20 @@ export function definitionRows<T extends KindedRow>(
   }
   const under = values.length === 0 ? null : byFormula ? 'set-by' : 'values'
   return { values, under, listed: values.length === 0 && listed.length === rows.length ? (rows as T[]) : listed }
+}
+
+/**
+ * Where a tag's children show (backlog #31, docs/plans/built-text.md D1):
+ * its first formula child is the formula that builds its rows' text, drawn
+ * under Text while Text is Formula (`builds`), and kept, hidden, while it is
+ * Typed. Where no settings are drawn (`nested` false) it stays among the
+ * children. A later formula child is an ordinary row.
+ */
+export function tagTextRows<T extends KindedRow>(builds: boolean, rows: readonly T[], nested: boolean): DefinitionRows<T> {
+  const formula = rows.find((row) => row.block.kind === FORMULA_KIND)
+  if (formula === undefined || (builds && !nested)) return { values: [], under: null, listed: rows as T[] }
+  const listed = rows.filter((row) => row !== formula)
+  return builds ? { values: [formula], under: 'text', listed } : { values: [], under: null, listed }
 }
 
 /** The property's formula: under Set by while it is Formula, hidden and kept otherwise. */
