@@ -27,6 +27,10 @@ node_modules/.bin/electron-builder --linux --config electron-builder.release.yml
 
 They land in `packages/desktop/release/`.
 
+## Your notes in Emacs
+
+A workspace is a folder of Org files, and Emacs can read it without Aleph. [packages/emacs](packages/emacs/README.md) adds the sections, days, saved searches and references that Aleph shows around them.
+
 ## Contributing
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before you send a change. Report a security problem as [SECURITY.md](SECURITY.md) describes.

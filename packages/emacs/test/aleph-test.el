@@ -1,0 +1,51 @@
+;;; aleph-test.el --- What aleph.el reads from the files  -*- lexical-binding: t; -*-
+(require 'ert)
+(defvar aleph-test-dir (make-temp-file "aleph-ert-" t))
+(setq user-emacs-directory (file-name-as-directory aleph-test-dir))
+(let ((here (file-name-directory (or load-file-name buffer-file-name))))
+  (call-process "python3" nil nil nil "-c" "import sys; sys.path.insert(0,sys.argv[1]); import fixture; fixture.make(sys.argv[2])" here (expand-file-name "ws" aleph-test-dir))
+  (load (expand-file-name "../aleph.el" here) nil t))
+(add-hook 'kill-emacs-hook (lambda () (delete-directory aleph-test-dir t)))
+(defun at-root () (file-name-as-directory (expand-file-name "ws" aleph-test-dir)))
+(defun at-find (filter &optional title)
+  "The titles FILTER finds, from the search row TITLE."
+  (let* ((rows (aleph--rows (at-root))) (index (aleph--index rows))
+         (here (seq-find (lambda (r) (equal (aleph-row-title r) (or title "Parent row"))) rows))
+         (row (make-aleph-row :id "s" :level 2 :file (aleph-row-file here) :up here
+                              :props `(("QUERY" . ,(json-serialize `(:filter ,filter)))))))
+    (sort (mapcar #'aleph--label (aleph--results row rows index)) #'string<)))
+(ert-deftest tags () (should (equal (at-find '(:kind "tag" :op "has-any" :tags ["person"])) '("Otto Berg" "Vera Lin")))
+             (should (equal (at-find '(:kind "tag" :op "has-any" :tags ["sailor"])) '("Otto Berg"))))
+(ert-deftest tasks () (should (equal (at-find '(:kind "task" :state "todo")) '("Buy rope")))
+             (should (equal (at-find '(:kind "task" :state "done")) '("Paint hull")))
+             (should (equal (at-find '(:kind "all" :children [(:kind "task" :state "any") (:kind "not" :child (:kind "task" :state "done"))])) '("Buy rope"))))
+(ert-deftest fields ()
+  (should (equal (at-find '(:kind "property" :key "City" :op "has-any" :values [(:type "free" :raw "PORTO")])) '("Vera Lin")))
+  (should (equal (at-find '(:kind "property" :key "city" :op "exists")) nil)) ; a name matches whole, capitals included
+  (should (equal (at-find '(:kind "property" :key "Crew" :op "eq" :values [(:type "free" :raw "This node" :refBlockId "this")]) "Vera Lin") '("Boat trip"))))
+(ert-deftest part-of () (should (equal (at-find '(:kind "relation" :relation "part-of" :target "aa000000-0000-4000-a000-000000000010")) '("Boat trip"))))
+(ert-deftest time () (should (equal (at-find '(:kind "time" :field "created" :op "within" :days 1)) nil)))
+(ert-deftest never-a-wrong-answer ()
+  "A clause Emacs doesn't know stops the search; it never drops out in silence."
+  (dolist (clause '((:kind "meaning" :text "x") (:kind "time" :field "edited" :op "before" :date "today") (:kind "invented")
+                    (:kind "relation" :relation "made-at" :target "x") (:kind "property" :key "City" :op "gt" :values [(:raw "1")])))
+    (should-error (at-find `(:kind "any" :children [(:kind "task" :state "todo") ,clause])) :type 'aleph-cannot)))
+(ert-deftest an-unread-file-is-named ()
+  (let ((file (expand-file-name "library/2025-01.org" (at-root))))
+    (unwind-protect
+        (progn (write-region "* X\n" nil file nil 'silent)
+               (cl-letf* ((read (symbol-function 'aleph--read)) ((symbol-function 'aleph--read) (lambda (f) (and (not (equal f file)) (funcall read f)))))
+                 (should (aleph--rows (at-root))) (should (equal aleph--unread (list file)))))
+      (delete-file file))))
+(ert-deftest a-title-never-breaks-its-link () (should (equal (aleph--plain "see [[id:x][A b]] [1]") "see A b (1)")))
+
+(ert-deftest an-id-holds-its-time ()
+  (should (equal (format-time-string "%F %T" (aleph--id-time "01a288e8-3bec-73cb-9874-fa742e5263c5") t) "2026-12-18 11:27:30"))
+  (should-not (aleph--id-time "aa000000-0000-4000-a000-000000000010")))
+(ert-deftest it-compiles-without-a-warning ()
+  (let ((out (expand-file-name "aleph.elc" aleph-test-dir)))
+    (should (equal "" (with-temp-buffer
+      (call-process (expand-file-name invocation-name invocation-directory) nil t nil "-Q" "--batch" "--eval"
+                    (format "(setq byte-compile-dest-file-function (lambda (_) %S))" out)
+                    "-f" "batch-byte-compile" (symbol-file 'aleph-mode))
+      (buffer-string))))))
