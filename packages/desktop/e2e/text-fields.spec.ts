@@ -350,7 +350,8 @@ test('the Graph\'s search is a regular search field', async () => {
   })
 })
 
-test('the Move to… picker\'s search is a regular search field', async () => {
+// The picker's field is large since 2026-12-15 (backlog #1619: the popover opens roomy, its field 32 px).
+test('the Move to… picker\'s search is a large search field', async () => {
   await withWorkspace(ONE_PROPERTY_ONE_TAG, async ({ page }) => {
     await gotoSection(page, 'Library')
     await row(page, 'Write the thing').click({ button: 'right' })
@@ -360,7 +361,7 @@ test('the Move to… picker\'s search is a regular search field', async () => {
       name: 'picker',
       box: page.locator('.picker-search-box'),
       input: page.locator('.picker-search'),
-      size: 'regular',
+      size: 'large',
       search: true,
     })
   })
@@ -555,8 +556,8 @@ test('the corner holds when the keyboard focuses a control: the Graph\'s field a
 test('fields of one size cut the same corner, read from the pixels', async () => {
   // The case measures the corners it compares, in its own apps, so it runs
   // alone, or after a failure, as it does in the file: the fields of one app
-  // (the Graph's search, the Move to… picker's, Settings' name and the emoji
-  // panel's) and the Map's, the one large field.
+  // (the Graph's search, Settings' name and the emoji panel's) and the large
+  // ones, the Move to… picker's (since 2026-12-15) and the Map's.
   const corners: Corner[] = []
   await withWorkspace(ONE_PROPERTY_ONE_TAG, async ({ page }) => {
     await gotoSection(page, 'Graph')
@@ -568,7 +569,7 @@ test('fields of one size cut the same corner, read from the pixels', async () =>
     await row(page, 'Write the thing').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Move to…' }).click()
     await expect(page.locator('.picker-search')).toBeFocused()
-    corners.push(...(await cornersOf(page, { name: 'picker', box: page.locator('.picker-search-box'), input: page.locator('.picker-search'), size: 'regular', search: true })))
+    corners.push(...(await cornersOf(page, { name: 'picker', box: page.locator('.picker-search-box'), input: page.locator('.picker-search'), size: 'large', search: true })))
     await page.keyboard.press('Escape')
 
     await page.keyboard.press('ControlOrMeta+,')

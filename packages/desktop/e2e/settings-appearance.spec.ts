@@ -122,7 +122,8 @@ test.describe('settings appearance', () => {
       await openSettings(page)
       await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'About' }).click()
       await expect(page.locator('.settings-about-version')).toHaveText(new RegExp(`^${version.replaceAll('.', '\\.')} \\(\\d+ · [0-9a-f]{8}\\)$`))
-      await expect(page.locator('.settings-item-description')).toContainText(`stage ${String(version.split('.')[2])}`)
+      // About also describes updates since the signed releases (2026-12-17): the phase's line is the one that names a phase.
+      await expect(page.locator('.settings-item-description', { hasText: /^Phase / })).toContainText(`stage ${String(version.split('.')[2])}`)
     } finally {
       await ws.close()
     }

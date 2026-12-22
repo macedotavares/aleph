@@ -398,6 +398,11 @@ test('a row whose value becomes a list as its editor closes opens once; folded b
   await withLists(async (page, ws) => {
     await caretAtEnd(page, row(page, LAST).locator('.block-editor-input'))
     await page.keyboard.press('Enter')
+    // The `=` makes a formula only typed in the new row. Typed while Enter's
+    // row is still on its way, it is held and put in with the rest as plain
+    // text (`lib/enter-hold.ts`), and the row stays plain: the full run of
+    // 2026-12-22 typed ahead of a row that came a round trip after the key.
+    await expect.poll(async () => (await caretAt(page))?.block ?? LAST).not.toBe(LAST)
     await page.keyboard.type('=siblings')
     await expect.poll(() => headings(ws.dir)).toContain('*** =SIBLINGS')
     const formula = present((await caretAt(page))?.block)

@@ -58,7 +58,8 @@ const extendsRow = (page: Page) => page.locator('.settings-row').filter({ hasTex
 async function fieldsOf(page: Page, blockId: string): Promise<string[]> {
   const item = page.locator('.outline-item').filter({ has: row(page, blockId) }).first()
   const names = await item.locator('.property-table-key').allInnerTexts()
-  const chips = await item.locator('.property-tray .dashed-add-button').allInnerTexts()
+  // The tray ends with + Add field since 2026-12-20 (backlog #3), which is no field waiting.
+  const chips = await item.locator('.property-tray .dashed-add-button').filter({ hasNotText: /^\+ Add field$/ }).allInnerTexts()
   return [...names, ...chips].map(n => n.trim()).sort()
 }
 

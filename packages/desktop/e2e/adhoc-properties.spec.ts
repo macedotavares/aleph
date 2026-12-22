@@ -37,14 +37,13 @@ const menuItem = (page: Page, label: string) =>
   page.locator('.block-context-menu .block-context-menu-item', { hasText: label })
 
 test.describe('an ad-hoc key in a block’s properties', () => {
-  test('says so, and Turn into property gives it a definition', async () => {
+  test('Turn into property, in its menu, gives it a definition', async () => {
     const ws = await launchWith(WITH_MOOD)
     const { page } = ws
     try {
       await openProperties(page)
-      const cell = page.locator('.property-table-key-adhoc', { hasText: 'Mood' })
-      await expect(cell.locator('.binding-required-word')).toHaveText('ad hoc')
-      await cell.locator('.binding-required-word').click()
+      // The key carries no "ad hoc" word since 2026-12-20: a field is a field, whether or not a tag brought it.
+      await page.locator('.property-table-key-adhoc', { hasText: 'Mood' }).click({ button: 'right' })
       await menuItem(page, 'Turn into property').click()
       await page.waitForTimeout(1500)
 

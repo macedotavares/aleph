@@ -60,7 +60,12 @@ async function drawnCaret(page: Page): Promise<Bar | null> {
 async function nativeCaret(page: Page): Promise<Bar | null> {
   const area = await page.evaluate(() => {
     const el = document.activeElement as HTMLElement
-    const r = (el.parentElement ?? el).getBoundingClientRect()
+    // The nearest box around it: a page's title stands in a run with no box
+    // of its own (`.hoist-title-run`, display: contents, 2026-12-22), whose
+    // rect is all zeros and sent the screenshot to the window's corner.
+    let box: HTMLElement = el.parentElement ?? el
+    while (box !== el && getComputedStyle(box).display === 'contents') box = box.parentElement ?? el
+    const r = box.getBoundingClientRect()
     return { x: Math.max(0, r.left - 20), y: Math.max(0, r.top - 4), width: r.width + 40, height: r.height + 8 }
   })
   // The native caret paints on the next frame; give it a few.

@@ -468,8 +468,13 @@ test('a value heading typed into a Properties outline by hand is read as the row
     await expect(page.locator('.block-editor-input', { hasText: /^Properties$/ })).toHaveCount(0)
     await expect(page.locator('.block-editor-input', { hasText: /^calm, typed in Emacs$/ })).toHaveCount(0)
 
-    // On the row's page, its value.
-    await page.locator('.outline-item-row').filter({ has: editorOf(page, FIRST) }).first().locator('.outline-item-bullet').first().click()
+    // Opened, the row shows its value. The toast comes before the change set
+    // that gives the row its field (`onReload` before `notifyGraphChanged`,
+    // session/reload.ts), and a bullet with nothing folded under it takes a
+    // click as nothing: the click waits for the bullet's folded disc (2026-12-22).
+    const bullet = page.locator('.outline-item-row').filter({ has: editorOf(page, FIRST) }).first().locator('.outline-item-bullet').first()
+    await expect(bullet).toHaveAttribute('data-collapsed', '')
+    await bullet.click()
     const values = page.locator('.property-table')
     await expect(values).toContainText(/mood/i)
     await expect(values).toContainText('calm, typed in Emacs')

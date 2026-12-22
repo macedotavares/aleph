@@ -3,7 +3,7 @@
 // A day link written before DT1 reads as the day; a pick with a time and an
 // end is one stamp, `<2026-09-24 Thu 14:00-15:30>`.
 
-import { expect, test } from '@playwright/test'
+import { expect, test, type Locator } from '@playwright/test'
 import { graphNode, waitForSettled } from './graph.js'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 import { propertyTexts } from '../test-support/org-text.js'
@@ -34,6 +34,18 @@ async function openMeeting(ws: Workspace) {
   const meeting = page.locator('.outline-item', { has: page.locator('.block-editor-input', { hasText: /^Meeting$/ }) }).first()
   await meeting.locator('.outline-item-bullet').first().click()
   return meeting.locator('.outline-item-row[data-property-value-id]').first()
+}
+
+/**
+ * A press in the widget's room right of the date, 8px from its end. The
+ * value row comes in as Meeting's fold grows, clipped until the fold reaches
+ * it, so a press read off its box at once could land under the fold's edge,
+ * and did once + Add field stood above the table and the row sat lower
+ * (2026-12-20). The locator's click waits until the point takes the press.
+ */
+async function pressRightOf(widget: Locator) {
+  const box = present(await widget.boundingBox())
+  await widget.click({ position: { x: box.width - 8, y: box.height / 2 } })
 }
 
 test('a Date value is its day: a pill, and its diamond opens it', async () => {
@@ -74,8 +86,7 @@ test('a press beside a date places the caret; two Backspaces take the value; typ
     const pill = widget.locator('.clone-pill')
 
     // The room right of the date, past the calendar icon: the caret after the pill.
-    const box = present(await widget.boundingBox())
-    await page.mouse.click(box.x + box.width - 8, box.y + box.height / 2)
+    await pressRightOf(widget)
     await expect(widget).toBeFocused()
     await expect(widget).toHaveAttribute('data-slot', 'caretRight')
     // The calendar icon is attached to the pill: the caret stands after it,
@@ -123,8 +134,7 @@ test("Tab and Shift+Tab on a Date value's pill ring; ← from its left goes to t
   try {
     const value = await openMeeting(ws)
     const widget = value.locator('.pill-widget')
-    const box = present(await widget.boundingBox())
-    await page.mouse.click(box.x + box.width - 8, box.y + box.height / 2)
+    await pressRightOf(widget)
     await expect(widget).toBeFocused()
     for (const key of ['Shift+Tab', 'Tab']) {
       await page.keyboard.press(key)

@@ -166,13 +166,14 @@ async function oneCommitEachWay(page: Page, gesture: () => Promise<void>, after:
   await expectScreen(page, before)
 }
 
-async function dragBullet(page: Page, from: string, to: { y: number }, dwell = 150) {
+/** Press on the row's bullet and move to `to`, straight down or up unless `to.x` says where. */
+async function dragBullet(page: Page, from: string, to: { x?: number; y: number }, dwell = 150) {
   const bullet = await rowOf(page, from).locator('.outline-item-bullet').first().boundingBox()
   if (!bullet) throw new Error(`no bullet for ${from}`)
   const x = bullet.x + bullet.width / 2
   await page.mouse.move(x, bullet.y + bullet.height / 2)
   await page.mouse.down()
-  await page.mouse.move(x, to.y, { steps: 10 })
+  await page.mouse.move(to.x ?? x, to.y, { steps: 10 })
   await page.waitForTimeout(dwell)
 }
 
@@ -338,15 +339,18 @@ ${drawer(ANTONIO)}**** detalhe
 test('a row dropped into a clone stays in that place', async () => {
   await withHome(async (page, ws) => {
     await expectScreen(page, ['António', 'mais coisas', '  António', 'coisas'])
-    const clone = await page.locator('.outline-item-children .outline-item-row[data-placement-id]').first().boundingBox()
-    if (!clone) throw new Error('clone row not laid out')
-    // Into the middle of the collapsed clone, held until it arms.
-    await dragBullet(page, 'coisas', { y: clone.y + clone.height / 2 }, 900)
+    const clone = page.locator('.outline-item-children .outline-item-row[data-placement-id]').first()
+    const row = present(await clone.boundingBox())
+    const bullet = present(await clone.locator('.outline-item-bullet').first().boundingBox())
+    // One indent right of the collapsed clone, in its lower half: the nest
+    // line, as onto any row. A dwell in the row's middle armed a drop onto
+    // it until 2026-12-12, when that gesture went (backlog #1572).
+    await dragBullet(page, 'coisas', { x: bullet.x + bullet.width / 2 + 24, y: row.y + row.height * 0.75 })
+    await expect(page.locator('.outliner-dnd-indicator:not(.is-invalid)')).toHaveCount(1)
     await page.mouse.up()
-    await page.waitForTimeout(1500)
     const org = () => withoutPropertyDrawers(workspaceText(ws.dir))
     // The clone became a local wrapper holding the row; the node took no child.
-    expect(org()).toMatch(/\*\*\* mais coisas\n\*\*\*\* \[\[id:[^\]]+\]\[António\]\]\n\*\*\*\*\* coisas\n/)
+    await expect.poll(org).toMatch(/\*\*\* mais coisas\n\*\*\*\* \[\[id:[^\]]+\]\[António\]\]\n\*\*\*\*\* coisas\n/)
     expect(org()).toMatch(/\*\*\* António\n\*\*\*\* detalhe\n\*\* /)
     // One undo takes the drop and the wrapper back, and the place comes
     // back as it was, the node's own (`id:`). It came back as a reference

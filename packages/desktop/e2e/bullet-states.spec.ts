@@ -53,7 +53,10 @@ async function bulletLC(page: Page, id: string): Promise<{ l: number; c: number 
 
 /** A row's bullet's lightness, from its computed `oklch()`: exact, where a canvas clips a colour outside sRGB. */
 async function bulletL(page: Page, id: string): Promise<number> {
-  const color = await page.locator(`.outline-item-row[data-row-block-id="${id}"] .outline-item-bullet`).first().evaluate((el) => getComputedStyle(el).color)
+  const bullet = page.locator(`.outline-item-row[data-row-block-id="${id}"] .outline-item-bullet`).first()
+  // A bullet's colour fades over `quick` since 2026-12-12: read it once the fade ends, or the colour is a mid-fade oklab().
+  await expect.poll(() => bullet.evaluate((el) => el.getAnimations().length)).toBe(0)
+  const color = await bullet.evaluate((el) => getComputedStyle(el).color)
   const l = /^oklch\(([\d.]+) /.exec(color)
   expect(l, `${color} is an oklch() colour`).not.toBeNull()
   return Number(present(l)[1])
