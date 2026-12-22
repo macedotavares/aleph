@@ -4,6 +4,8 @@ Aleph is a free and open-source outliner that keeps your notes as plain files in
 
 [Download for Mac](https://macedotavares.github.io/aleph/download) [See the features](https://macedotavares.github.io/aleph/features)
 
+In beta. [What that means](https://macedotavares.github.io/aleph/download#what-beta-means)
+
 ![The Notebook as an outline: a search node showing the books being read, a book with a quote under it, a project with its properties and tasks, a code snippet, and a trip budget added up by formulas](https://macedotavares.github.io/aleph/screenshots/home-light.png)
 
 ![A project open as a page, with its properties, five tasks and a node of decisions](https://macedotavares.github.io/aleph/screenshots/crop-outline-light.png)

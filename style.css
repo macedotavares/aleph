@@ -260,6 +260,7 @@ main > .hero > h1 { max-width: 100%; text-wrap: wrap; }
 .hero h1 { font-size: var(--size-headline); line-height: 1.02; letter-spacing: -0.035em; margin: 0 0 1.5rem; }
 .hero p { font-size: var(--size-sub); line-height: 1.45; color: var(--muted); margin: 0; }
 .hero p:has(> .button) { margin: 2.5rem 0 0.75rem; font-size: 1.0625rem; }
+.hero p:has(> .button) + p { font-size: 1rem; }
 main > .hero-shot { max-width: 100%; position: relative; isolation: isolate; margin: 2.5rem 0 3rem; }
 .hero-shot::before { content: ''; position: absolute; inset: 6% 0 -4%; z-index: -1; filter: blur(48px); opacity: 0.55;
   background: radial-gradient(55% 60% at 20% 35%, #58b8ae, transparent), radial-gradient(55% 60% at 82% 70%, #7a72ee, transparent); }
