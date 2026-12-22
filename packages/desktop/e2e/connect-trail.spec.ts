@@ -54,7 +54,10 @@ async function openConnect(page: Page, from: string) {
 async function connect(page: Page, from: string, to: string) {
   await openConnect(page, from)
   await page.keyboard.type(to)
-  await expect(page.locator('.picker-item .suggestion-row-title').first()).toHaveText(to)
+  // The row Enter takes: the list that answers what was typed puts it first,
+  // and until it comes the row under the pointer that chose Connect… holds
+  // the keyboard (Linux; the Mac's test window is hidden, so it has none).
+  await expect(page.locator('.picker-item.is-active .suggestion-row-title')).toHaveText(to)
   await page.keyboard.press('Enter')
   await expect(pane(page).locator('.connect-question')).toHaveText(`${from} → ${to}`)
 }
