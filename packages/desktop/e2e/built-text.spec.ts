@@ -17,6 +17,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith, workspaceText, type Workspace } from './workspace.js'
+import { textInk } from './ink.js'
 import { rowWithText } from './rows.js'
 import { lineEndKey } from './line-keys.js'
 import { heading } from '../test-support/org-headings.js'
@@ -148,6 +149,53 @@ test('the formula builds each row’s text once the writing pauses, and a keystr
     // A second press and keystroke: still the typed text under the caret.
     await row.locator('.built-rest').click()
     await expect.poll(() => focusedText(page)).toBe('Kickoffx')
+  })
+})
+
+test('the built text at rest stands on the line the editor’s text stands on, within 0.75 px, in both themes', async () => {
+  await withSource(async (page, ws) => {
+    await openMeeting(page)
+    await giveFormula(page, '="Meet: " & THIS')
+    await expect.poll(() => file(ws.dir), { timeout: 10_000 }).toContain('*** Meet: Kickoff  :meeting:')
+    await gotoSection(page, 'Notebook')
+    const row = page.locator(`.app-main .outline-item-row[data-row-block-id="${KICKOFF}"]`).first()
+    const middle = (ink: { top: number; bottom: number }) => (ink.top + ink.bottom) / 2
+    for (const theme of ['light', 'dark'] as const) {
+      await page.evaluate((t) => {
+        document.documentElement.setAttribute('data-theme', t)
+      }, theme)
+      await page.waitForTimeout(200)
+      // The capital K of "Kickoff", at rest in the built text and in the editor under the caret.
+      const rest = middle(await textInk(page, row.locator('.built-rest'), 'K'))
+      await row.locator('.built-rest').click()
+      await expect.poll(() => focusedText(page)).toBe('Kickoff')
+      await page.waitForTimeout(100)
+      const editing = middle(await textInk(page, row.locator('.block-editor-input'), 'K'))
+      expect(Math.abs(rest - editing)).toBeLessThanOrEqual(0.75)
+      await page.keyboard.press('Escape')
+      await expect(row.locator('.built-rest')).toHaveText('Meet: Kickoff')
+    }
+    // And on the row's page, its title.
+    await row.locator('.outline-item-bullet').first().dblclick()
+    const title = page.locator('.app-main .hoist-title-rest')
+    await expect(title).toHaveText('Meet: Kickoff')
+    for (const theme of ['light', 'dark'] as const) {
+      await page.evaluate((t) => {
+        document.documentElement.setAttribute('data-theme', t)
+      }, theme)
+      await page.waitForTimeout(200)
+      const rest = middle(await textInk(page, title, 'K'))
+      await title.click()
+      await expect.poll(() => focusedText(page)).toBe('Kickoff')
+      await page.waitForTimeout(100)
+      const editing = middle(await textInk(page, page.locator('.app-main .hoist-title'), 'K'))
+      expect(Math.abs(rest - editing)).toBeLessThanOrEqual(0.75)
+      // A title keeps the caret on Escape: the focus leaving it, as a press elsewhere takes it, brings the rest back.
+      await page.locator('.app-main .hoist-title').evaluate((el) => {
+        ;(el as HTMLElement).blur()
+      })
+      await expect(title).toHaveText('Meet: Kickoff')
+    }
   })
 })
 
