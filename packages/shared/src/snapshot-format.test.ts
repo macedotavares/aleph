@@ -269,6 +269,42 @@ describe('a snapshot checked against its format', () => {
     expect(problemsAfter(viewed({ paths: 1, hideDone: 'yes' }))).toEqual([`${at}.hideDone is not true`, `${at}.paths is not true`])
   })
 
+  it('takes a Cards list’s pictures and fields by the rows it holds, and names what is wrong (backlog #1773)', () => {
+    const cards =
+      (value: unknown, id = 'home', layout: unknown = 'cards') =>
+      (s: Json) => {
+        node(s, id)['layout'] = layout
+        node(s, id)['cards'] = value
+      }
+    const at = 'nodes.home.cards'
+    // `home` is a search node, so its cards are keyed by its results.
+    expect(problemsAfter(cards({ fit: true, pictures: { page: 'images/pear.jpg' }, fields: { page: ['f1', 'key:loose'] } }))).toEqual([])
+    expect(problemsAfter(cards({}))).toEqual([])
+    // A plain list holds its rows.
+    const listed = (value: unknown) => (s: Json) => {
+      const page = node(s, 'page')
+      page['layout'] = 'cards'
+      page['rows'] = [{ id: 'home' }]
+      page['cards'] = value
+    }
+    expect(problemsAfter(listed({ pictures: { home: 'a.png' }, fields: { home: ['f1'] } }))).toEqual([])
+    expect(problemsAfter(listed({ pictures: { page: 'a.png' } }))).toEqual([`nodes.page.cards.pictures is no row of the node: page`])
+    expect(problemsAfter(cards('fit'))).toEqual([`${at} is not an object`])
+    expect(problemsAfter(cards({ fit: false }))).toEqual([`${at}.fit is not true`])
+    expect(problemsAfter(cards({ fit: true }, 'home', 'outline'))).toEqual([`${at} is on a node that is not laid out as cards`])
+    expect(problemsAfter(cards({ pictures: { page: 'a.png' } }, 'page'))).toEqual(['nodes.page.cards.pictures is no row of the node: page'])
+    expect(problemsAfter(cards({ pictures: { page: '' } }))).toEqual([`${at}.pictures[page] is not a path`])
+    expect(problemsAfter(cards({ pictures: { page: 3 } }))).toEqual([`${at}.pictures[page] is not a path`])
+    expect(problemsAfter(cards({ pictures: 'a.png' }))).toEqual([`${at}.pictures is not an object`])
+    expect(problemsAfter(cards({ fields: ['f1'] }))).toEqual([`${at}.fields is not an object`])
+    expect(problemsAfter(cards({ fields: { page: 'f1' } }))).toEqual([`${at}.fields[page] is not a list`])
+    expect(problemsAfter(cards({ fields: { page: ['f9', 4] } }))).toEqual([
+      `${at}.fields[page][0] names no field: f9`,
+      `${at}.fields[page][1] is not a field's id`,
+    ])
+    expect(problemsAfter(cards({ fields: { gone: ['f1'] } }))).toEqual([`${at}.fields is no row of the node: gone`])
+  })
+
   it('names a field’s values that are wrong or name no field, and lets a loose key stand', () => {
     expect(problemsAfter((s) => void (node(s, 'home')['fields'] = 'f1'))).toEqual(['nodes.home.fields is not a list'])
     expect(problemsAfter((s) => void (node(s, 'home')['fields'] = [{ field: 'f1' }]))).toEqual(["nodes.home.fields[0] is not a field's values"])

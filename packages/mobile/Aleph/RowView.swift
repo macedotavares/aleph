@@ -14,6 +14,7 @@ nonisolated struct RowSearch: Sendable {
 /// in place, a task's box, the text with its tags, the note, and, while
 /// open, the fields. A tap anywhere else opens the row's node. A capture
 /// the Mac hasn't filed is a row too, faded, with a clock for its bullet.
+/// A card of a Cards list is a row too, dressed as one (`card`).
 struct RowView: View {
     let row: VisibleRow
     let node: SnapshotNode
@@ -25,6 +26,9 @@ struct RowView: View {
     var fresh = false
     /// The heading of the group this result starts, in a grouped search (backlog #1792).
     var head: GroupHeads.Heading? = nil
+    /// Set on a card of a list laid out as Cards (backlog #1773): its picture across its top, its fields under its
+    /// text, and the card's frame. A card stays closed, and a tap anywhere on it, its bullet too, opens its node.
+    var card: CardDress? = nil
     let toggle: () -> Void
 
     @Environment(Graph.self) private var graph
@@ -54,21 +58,25 @@ struct RowView: View {
 
     private var rowBody: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // Its path above it, lined up with its text, when it is a result of a search that shows paths (backlog #1778).
-            if let crumbs = resultPath {
-                ResultPathLine(crumbs: crumbs)
-                    .padding(.leading, 28)
+            // A card's picture, across its top and flush with its sides, above its path and its row.
+            if let card, let picture = card.picture {
+                CardPicture(path: picture, fit: card.fit)
             }
-            rowLine
+            VStack(alignment: .leading, spacing: 0) {
+                // Its path above it, lined up with its text, when it is a result of a search that shows paths (backlog #1778).
+                if let crumbs = resultPath {
+                    ResultPathLine(crumbs: crumbs)
+                        .padding(.leading, 28)
+                }
+                rowLine
+            }
+            .padding(card == nil ? EdgeInsets(top: gap, leading: 0, bottom: gap, trailing: 0) : Cards.inset)
         }
-        .padding(.vertical, gap)
         .opacity(pending ? 0.6 : 1)
         .padding(.top, row.ruled ? ListRule.space : 0)
         .padding(.leading, CGFloat(row.depth) * Self.indent)
-        .background { if fresh { RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Ink.newWash) } }
-        .background(alignment: .leading) { RowGuides(depth: row.depth) }
+        .modifier(RowGround(depth: row.depth, fresh: fresh, card: card != nil))
         .overlay(alignment: .top) { if row.ruled { ListRule(depth: row.depth) } }
-        .contentShape(Rectangle())
         .onTapGesture { if !pending { nav.open(shownId) } }
         .accessibilityHint(pending ? "Waiting for the Mac to file it" : "")
     }
@@ -109,7 +117,12 @@ struct RowView: View {
                         }
                     }
                 } else {
-                    RowContent(id: shownId, node: shown, details: resultDetails)
+                    // A card shows its fields under its text, so its row's end holds none (backlog #1773).
+                    RowContent(id: shownId, node: shown, details: card == nil ? resultDetails : nil)
+                    if let fields = card?.fields, !fields.isEmpty {
+                        CardFields(fields: fields)
+                            .padding(.top, 1)
+                    }
                     // Its pictures under its text, above its note, as the Mac's figures (backlog #1771).
                     RowPictures(node: shown)
                     // A web link's card, where the Mac shows one (backlog #1772); none on a search's result.
@@ -190,9 +203,9 @@ struct RowView: View {
             // The bullet's hit area is wider than its column, 44 pt with the row's start.
             .contentShape(Rectangle().inset(by: -10))
             .onTapGesture {
-                if content { toggle() } else if !pending { nav.open(row.node) }
+                if card != nil { nav.open(shownId) } else if content { toggle() } else if !pending { nav.open(row.node) }
             }
-            .accessibilityLabel(content ? (isOpen ? "Close" : "Open") : "Go to")
+            .accessibilityLabel(content && card == nil ? (isOpen ? "Close" : "Open") : "Go to")
     }
 
     /// A link alone on a row, nothing under it, drawn as its node's clone
@@ -469,6 +482,31 @@ struct FieldsView: View {
         guard let formula = node.formula else { return .node(node.title) }
         if let error = formula.error { return .error(error.token) }
         return .result(formula.value ?? "")
+    }
+}
+
+/// A row's ground: the wash of a search's new result, and the guides at its depth. A card's is clear, or the
+/// wash when it is new, inside a 1 pt hairline with the Mac's corner (design-system D155), as tall as its line.
+private struct RowGround: ViewModifier {
+    let depth: Int
+    let fresh: Bool
+    let card: Bool
+
+    func body(content: Content) -> some View {
+        if card {
+            let shape = RoundedRectangle(cornerRadius: Cards.corner, style: .continuous)
+            content
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .background { if fresh { Ink.newWash } }
+                .clipShape(shape)
+                .overlay { shape.strokeBorder(Ink.rule, lineWidth: 1) }
+                .contentShape(shape)
+        } else {
+            content
+                .background { if fresh { RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Ink.newWash) } }
+                .background(alignment: .leading) { RowGuides(depth: depth) }
+                .contentShape(Rectangle())
+        }
     }
 }
 
