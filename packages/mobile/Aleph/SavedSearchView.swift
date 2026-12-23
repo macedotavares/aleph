@@ -135,6 +135,83 @@ enum SavedSearchView {
     }
 }
 
+/// Group headings in a grouped search's results, as the Mac's `GroupHead` and
+/// `groupOf` (`views.ts`) draw them (backlog #1792). The Mac has already ordered
+/// the results by the group's field, so a heading falls before a result whose
+/// first value of that field differs from the result before it, in the same list.
+enum GroupHeads {
+    /// A group: the first value of the field. `key` is the node's id for a node
+    /// value, `text:` and its text for any other value, and empty for a result with none.
+    struct Heading: Equatable, Sendable {
+        let key: String
+        let label: String
+        /// The node a node value is, which the heading opens; nil for a plain value or none.
+        let node: String?
+    }
+
+    /// The heading a result's first value in `field` makes. A result with no value
+    /// reads "No Stage", or "No value" for a field with no name, as the Mac's.
+    static func heading(of node: SnapshotNode, field: String, in s: GraphSnapshot) -> Heading {
+        let first = (node.fields ?? []).first { $0.field == field && !$0.values.isEmpty }?.values.first
+        guard let value = first else {
+            let name = s.fields[field]?.name.trimmingCharacters(in: .whitespaces) ?? ""
+            return Heading(key: "", label: "No \(name.isEmpty ? "value" : name)", node: nil)
+        }
+        let label = SavedSearchView.text(of: value, field: field, in: s)
+        // A date's node reads as its text, as a value block of the row's own does on the Mac.
+        if let target = s.nodes[value], target.date == nil {
+            return Heading(key: value, label: label, node: value)
+        }
+        return Heading(key: "text:\(label)", label: label, node: nil)
+    }
+
+    /// One result as the page lists it: its row's id, its node, the list it
+    /// stands in (its row's parent key) and the search it is a result of.
+    struct Entry: Equatable, Sendable {
+        let id: String
+        let node: String
+        let parent: String
+        let resultOf: String?
+    }
+
+    /// The heading before each row that starts a group, by the row's id: the
+    /// first result of each list, and each result whose group differs from the one before it.
+    static func headings(of entries: [Entry], in s: GraphSnapshot) -> [String: Heading] {
+        var out: [String: Heading] = [:]
+        var last: [String: String] = [:]
+        for e in entries {
+            guard let search = e.resultOf, let field = s.nodes[search]?.view?.group, let node = s.nodes[e.node] else { continue }
+            let h = heading(of: node, field: field, in: s)
+            if last[e.parent] != h.key { out[e.id] = h }
+            last[e.parent] = h.key
+        }
+        return out
+    }
+}
+
+/// A group's heading: a node value as a row's caption, muted and semibold, a plain
+/// value or none as a label, as the Mac's `view-group-head` and `view-group-label`.
+/// In a document it reads as a section heading.
+struct GroupHeadView: View {
+    let heading: GroupHeads.Heading
+    var inDocument = false
+
+    @Environment(Navigator.self) private var nav
+
+    var body: some View {
+        Text(heading.label)
+            .font(inDocument ? DocumentRowView.headingFont(1) : Face.text(.footnote, weight: .semibold))
+            .foregroundStyle(inDocument ? Ink.ink : Ink.muted)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, inDocument ? 22 : 16)
+            .padding(.bottom, inDocument ? 2 : 0)
+            .padding(.leading, inDocument ? 0 : 28)
+            .contentShape(Rectangle())
+            .onTapGesture { if let node = heading.node { nav.open(node) } }
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
 /// A search result's path above it, when its search shows paths: the crumbs in
 /// the footnote face, faint, on one line, as the phone's search draws a path. A
 /// path too long for the line keeps its last crumbs whole.

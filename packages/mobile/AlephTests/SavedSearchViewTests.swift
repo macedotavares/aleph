@@ -135,3 +135,58 @@ private func chip(_ view: String?, layout: String? = nil) throws -> SavedSearchV
         "… › Beds › North",
     ])
 }
+
+// Group headings (backlog #1792), as the Mac's `groupOf` and `GroupHead` make them.
+
+private func entries(_ ids: [String], parent: String = "", resultOf: String? = "jobs") -> [GroupHeads.Entry] {
+    ids.enumerated().map { .init(id: "\(parent)/\($0):\($1)", node: $1, parent: parent, resultOf: resultOf) }
+}
+
+@Test func aHeadingFallsBeforeTheFirstResultAndWhereTheValueChanges() throws {
+    let s = try garden(view: #"{"group":"stage"}"#)
+    let list = entries(["beans", "roses", "hedge", "shed", "pot"])
+    let heads = GroupHeads.headings(of: list, in: s)
+    // Beans hold Stage "doing", a node; the other four hold none and stand in one group.
+    #expect(heads.keys.sorted() == [list[0].id, list[1].id])
+    #expect(heads[list[0].id] == .init(key: "doing", label: "Doing", node: "doing"))
+    #expect(heads[list[1].id] == .init(key: "", label: "No Stage", node: nil))
+}
+
+@Test func aSearchWithNoGroupHasNoHeadings() throws {
+    let s = try garden(view: #"{"sort":{"by":"text"}}"#)
+    #expect(GroupHeads.headings(of: entries(["beans", "roses"]), in: s).isEmpty)
+    #expect(GroupHeads.headings(of: entries(["beans"], resultOf: nil), in: s).isEmpty)
+}
+
+@Test func aNodeValueHeadsAsItsNodeAndAMultiValueFieldGroupsByItsFirstValue() throws {
+    let s = try garden(view: #"{"group":"owner"}"#)
+    let heads = GroupHeads.headings(of: entries(["beans", "roses"]), in: s)
+    #expect(heads["/0:beans"] == .init(key: "ana", label: "Ana", node: "ana"))
+    #expect(heads["/1:roses"]?.label == "No Owner")
+}
+
+@Test func aDatesHeadingReadsAsTheFieldsLabelAndGroupsAsText() throws {
+    let s = try garden(view: #"{"group":"due"}"#)
+    let beans = try #require(s.nodes["beans"])
+    let roses = try #require(s.nodes["roses"])
+    // A date typed as text reads as its field's Show setting; a date node reads as its text and opens nothing.
+    let typed = GroupHeads.heading(of: beans, field: "due", in: s)
+    #expect(typed.node == nil)
+    #expect(typed.label == DateLabel.text("2026-10-08", show: .day))
+    #expect(typed.key == "text:" + typed.label)
+    let node = GroupHeads.heading(of: roses, field: "due", in: s)
+    let label = try #require(DateLabel.text("2026-10-01", show: .day))
+    #expect(node == .init(key: "text:" + label, label: label, node: nil))
+}
+
+@Test func aFieldWithNoNameSaysNoValueAndEachListHeadsItsOwnFirstResult() throws {
+    let s = try garden(view: #"{"group":"blank"}"#)
+    #expect(GroupHeads.heading(of: try #require(s.nodes["hedge"]), field: "blank", in: s).label == "No value")
+    // Results of an open search row stand in their own list: a heading for it, none carried over.
+    let list = entries(["beans", "hedge"]) + entries(["hedge"], parent: "/0:jobs")
+    let heads = GroupHeads.headings(of: list, in: s)
+    #expect(heads.count == 2)
+    #expect(heads["/0:beans"]?.label == "No value")
+    #expect(heads["/0:jobs/0:hedge"]?.label == "No value")
+    #expect(heads["/1:hedge"] == nil)
+}

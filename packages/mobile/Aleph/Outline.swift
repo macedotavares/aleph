@@ -116,6 +116,10 @@ nonisolated struct DocumentRow: Identifiable, Sendable, Equatable {
     let node: String
     /// 1 for a row of the page itself, 2 for a row under that, and so on; nil for a paragraph.
     let heading: Int?
+    /// The key of the row it sits under, "" for the page itself.
+    var parent = ""
+    /// The search node it is a result of, whose view says what it shows besides its text (backlog #1792).
+    var resultOf: String? = nil
 }
 
 extension Outline {
@@ -137,10 +141,11 @@ extension Outline {
                 let under = node.kind == "search" || i >= typed || path.contains(row.id)
                     ? []
                     : children(of: row.id, child, within: filter(of: child, above: below))
+                let resultOf = node.kind == "search" ? id : nil
                 if under.isEmpty {
-                    out.append(DocumentRow(id: k, node: row.id, heading: nil))
+                    out.append(DocumentRow(id: k, node: row.id, heading: nil, parent: key, resultOf: resultOf))
                 } else {
-                    out.append(DocumentRow(id: k, node: row.id, heading: depth))
+                    out.append(DocumentRow(id: k, node: row.id, heading: depth, parent: key, resultOf: resultOf))
                     walk(row.id, key: k, depth: depth + 1, path: path.union([row.id]), above: below)
                 }
             }

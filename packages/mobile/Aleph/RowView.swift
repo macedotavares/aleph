@@ -23,6 +23,8 @@ struct RowView: View {
     var search: RowSearch? = nil
     /// A search's result new since its last look: a light wash on the row.
     var fresh = false
+    /// The heading of the group this result starts, in a grouped search (backlog #1792).
+    var head: GroupHeads.Heading? = nil
     let toggle: () -> Void
 
     @Environment(Graph.self) private var graph
@@ -40,6 +42,17 @@ struct RowView: View {
     static let indent: CGFloat = 24
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            // A group's heading stands over its first result, outside the row's own tap (backlog #1792).
+            if let head {
+                GroupHeadView(heading: head)
+                    .padding(.leading, CGFloat(row.depth) * Self.indent)
+            }
+            rowBody
+        }
+    }
+
+    private var rowBody: some View {
         VStack(alignment: .leading, spacing: 0) {
             // Its path above it, lined up with its text, when it is a result of a search that shows paths (backlog #1778).
             if let crumbs = resultPath {
