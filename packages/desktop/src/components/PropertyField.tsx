@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { BlockProperty, SavedAsset, SystemVariableId } from '@aleph/shared'
-import { dateValueLabel, formatOrgFileLink, formulaCellKey, formulaOptionsOfNumbers, formulaShown, generateKeyBetween, hasFigure, resolveSystemVariable } from '@aleph/shared'
+import { dateValueLabel, formatOrgFileLink, formulaCellKey, formulaOptionsOfNumbers, formulaShown, generateKeyBetween, hasFigure, resolveSystemVariable, nowDate } from '@aleph/shared'
 import { useFormulaValue } from '../hooks/useFormulaValue.js'
 import { useWorkspaceSetting } from '../lib/workspace-settings.js'
 import { formatPropertyName } from '../lib/property-display.js'
@@ -58,7 +58,7 @@ function SystemFieldValue({ property, variable }: { property: BlockProperty; var
           createdAt: block.createdAt,
           updatedAt: block.updatedAt,
           closedAt: block.closedAt ?? null,
-          now: new Date(),
+          now: nowDate(),
         })
   // An open task's Task done has no value: the cell stays empty.
   const label = value === null ? '' : dateValueLabel(value, property.propertyDateShow)

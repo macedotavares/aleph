@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 850, most imported first.
+Showing 50 of 851, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 263 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 103 files
@@ -19,6 +19,7 @@ Showing 50 of 850, most imported first.
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 43 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 42 files
 - `CODE_KIND` (const) packages/shared/src/types/block.ts, 35 files
+- `now` (function) packages/shared/src/clock.ts, 34 files
 - `Block` (interface) packages/shared/src/types/block.ts, 33 files
 - `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 33 files
 - `PrimitiveType` (type) packages/shared/src/types/block.ts, 32 files
@@ -40,6 +41,7 @@ Showing 50 of 850, most imported first.
 - `TEMPLATE_KIND` (const) packages/shared/src/types/block.ts, 22 files
 - `PropertyDefinition` (interface) packages/shared/src/types/block.ts, 21 files
 - `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 18 files
+- `nowDate` (function) packages/shared/src/clock.ts, 18 files
 - `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 17 files
 - `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 17 files
 - `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 17 files
@@ -59,8 +61,6 @@ Showing 50 of 850, most imported first.
 - `CalendarDay` (interface) packages/shared/src/types/calendar-day.ts, 11 files
 - `FieldAddress` (interface) packages/shared/src/types/block.ts, 11 files
 - `GraphSnapshot` (interface) packages/shared/src/types/snapshot.ts, 11 files
-- `TagColorValue` (type) packages/shared/src/types/tag-color.ts, 11 files
-- `WorkspaceStatus` (interface) packages/shared/src/types/workspace.ts, 11 files
 
 ## packages/org
 

@@ -11,7 +11,7 @@ import { LIBRARY_BLOCK_ID,
   type ClipboardSourceRow,
   type CopiedRows,
   type PasteTarget,
-  type TaskState, present } from '@aleph/shared'
+  type TaskState, present, now as clockNow } from '@aleph/shared'
 import { useSelectionContext } from '../../contexts/SelectionContext.js'
 import { useCollapseContext } from '../../contexts/CollapseContext.js'
 import { useOutlinerContext } from '../../contexts/OutlinerContext.js'
@@ -1770,7 +1770,7 @@ export function useFocusKeeper(
       timer = window.setTimeout(() => {
         timer = null
         if (!focusIsLost()) return
-        if (Date.now() - deliberateAt < DELIBERATE_MS || selectingRef.current) {
+        if (clockNow() - deliberateAt < DELIBERATE_MS || selectingRef.current) {
           suspended = true
           return
         }
@@ -1804,14 +1804,14 @@ export function useFocusKeeper(
       // the Delete in each removes rows, and focus should follow the outline.
       const t = e.target as Element | null
       if (t?.closest?.(`${KEYBOARD_OWNER}, .floating-toolbar`)) return
-      deliberateAt = Date.now()
+      deliberateAt = clockNow()
     }
     function onKeyDownCapture(e: KeyboardEvent) {
       if (!present(container).contains(document.activeElement)) return
       // Escape is "stop editing". Any other key means a focus loss that
       // follows is the key's doing (Cmd+Shift+Backspace deleting the row), not the
       // click that came before it.
-      deliberateAt = e.key === 'Escape' ? Date.now() : 0
+      deliberateAt = e.key === 'Escape' ? clockNow() : 0
     }
 
     // Resume on a navigation key when nothing holds focus, or when a button

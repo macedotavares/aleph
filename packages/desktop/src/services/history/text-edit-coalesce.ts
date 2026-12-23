@@ -1,6 +1,7 @@
 import type { BlockKind, RelabelReceipt } from '@aleph/shared'
 import { historyStore } from './history-store.js'
 import type { Command } from './types.js'
+import { now as clockNow } from '@aleph/shared/clock'
 
 interface ActiveRun {
   blockId: string
@@ -165,7 +166,7 @@ export function noteTextEditInput(blockId: string, inputType: string, midComposi
   if (suspended || inputType === 'insertParagraph' || inputType === 'insertLineBreak') return
   const kind: InputKind | null = inputType.startsWith('delete') ? 'delete' : inputType.startsWith('insert') ? 'insert' : null
   if (kind === null) return
-  const now = Date.now()
+  const now = clockNow()
   if (active?.blockId === blockId) {
     const switched = active.kind !== undefined && active.kind !== kind
     const paused = active.lastInputAt !== undefined && now - active.lastInputAt >= TYPING_PAUSE_MS

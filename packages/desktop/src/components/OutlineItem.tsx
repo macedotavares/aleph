@@ -21,7 +21,7 @@ import { CLONE_WARNING_HOLD_MS } from '../lib/motion.js'
 import { TagChip } from './TagChip.js'
 import { ActionAutocomplete, FieldCandidateAutocomplete, MentionAutocomplete, SelectionMentionAutocomplete, TagAutocomplete } from './AutocompletePopups.js'
 import { BlockReferenceBadge } from './BlockReferenceBadge.js'
-import { FIELDS_KIND } from '@aleph/shared'
+import { FIELDS_KIND, now } from '@aleph/shared'
 import { BindingRequiredWord } from './BindingRequiredWord.js'
 import { entryKey } from '../hooks/useFieldNamePicker.js'
 import { PropertySettingsRows } from './PropertySettingsRows.js'
@@ -637,7 +637,7 @@ function OutlineItemRow(props: OutlineItemProps) {
                   }}
                   onPaste={(e) => {
                     // A link pasted amid the text opens its card (above).
-                    pastedAt.current = Date.now()
+                    pastedAt.current = now()
                     // Files land as attachments on every surface; a gesture's
                     // own paste (a value cell's single line) takes the rest.
                     if (handleFilePaste(e)) return

@@ -1,7 +1,7 @@
 import type { BlockWithPlacement, OutlineOp, RelabelReceipt } from '@aleph/shared'
 import type { LocalDataService } from '../local-data-service.js'
 import type { Batch, Command } from './types.js'
-import { displayTagName, isLongWriteCancelled, present } from '@aleph/shared'
+import { displayTagName, isLongWriteCancelled, present, now as clockNow } from '@aleph/shared'
 import { getCursorOffset, setCursorAt } from '../../lib/editor-dom.js'
 import { cssEscape, holdDomWrites, releaseDomWrites, setBlockDomContent, setNoteDomContent } from './dom-writes.js'
 import { contentToVisibleText } from '../../lib/render-links.js'
@@ -51,7 +51,7 @@ class HistoryStore {
    */
   private replayedAtKey(batch: Batch, dir: 'undo' | 'redo'): boolean {
     if (batch.rows === undefined || this.replayAtKeyFn === null) return false
-    const ops = replayOps(batch, dir, Date.now())
+    const ops = replayOps(batch, dir, clockNow())
     if (ops === null) return false
     const landed = this.replayAtKeyFn(ops, batch.rows, batch.primaryBlockId, () => {
       // Refused: the step goes back where it was.
@@ -427,7 +427,7 @@ class HistoryStore {
    * forgotten; the calls arrive in order.
    */
   private reportStep(step: 'undo' | 'redo', startedAt?: number): number {
-    const now = Date.now()
+    const now = clockNow()
     const report = startedAt === undefined
       ? { kind: 'history' as const, at: now, step, phase: 'start' as const }
       : { kind: 'history' as const, at: startedAt, step, phase: 'end' as const, ms: now - startedAt }

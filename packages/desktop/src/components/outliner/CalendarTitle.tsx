@@ -180,7 +180,7 @@ export function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateTo
           <Button
             className="calendar-nav-btn calendar-nav-today"
             onClick={() => {
-              if (inPast) void goToPastDay(isoOf(new Date()))
+              if (inPast) void goToPastDay(isoOf(nowDate()))
               else void navigateToToday()
             }}
             disabled={isViewingToday || (inPast && !pastToday)}
