@@ -150,6 +150,28 @@ describe('the Trash view', () => {
     expect(getChildren(ctx, HOME).map(c => c.block.id)).toContain(NOTE)
   })
 
+  // Backlog #1853: a load stamps its placements at its own time, so places
+  // read in one millisecond share it, and the time alone named no place
+  // first; SQLite then gave them in its index's order, by parent id, and the
+  // path showed the place made second.
+  it('shows the place a node was made in first when its places share one time', () => {
+    const PAGE = 'fe000000-0000-4000-a000-000000000001'
+    const SHARED = 'fe000000-0000-4000-a000-000000000002'
+    writeFolderText(
+      join(root, 'workspace'),
+      h(1, 'Root', '00000000-0000-0000-0000-000000000001') +
+        h(2, 'Home', HOME) +
+        h(3, 'A page made later', PAGE) +
+        h(4, 'A note in two places', SHARED) +
+        `*** [[id:${SHARED}][A note in two places]]\n`,
+    )
+    const ctx = present(start().getCtx())
+    ctx.db.prepare('UPDATE placements SET created_at = 1 WHERE block_id = ?').run(SHARED)
+    trashBlock(ctx, SHARED)
+    const entry = present(present(readTrashWindows(ctx, [[0, Number.MAX_SAFE_INTEGER]])[0]).rows.find(e => e.ids[0] === SHARED))
+    expect(entry.entry.ancestors.map(a => a.blockId).at(-1)).toBe(PAGE)
+  })
+
   it('names the Library as the place of a node whose only place it was', () => {
     const s = start()
     const ctx = present(s.getCtx())
