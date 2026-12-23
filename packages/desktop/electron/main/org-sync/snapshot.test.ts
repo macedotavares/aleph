@@ -308,6 +308,8 @@ describe('the snapshot is the one a fresh load of the file builds', () => {
       expect(n[WRITE]).toMatchObject({ task: 'done', closedAt: new Date(2026, 9, 20, 9, 2).getTime(), tags: ['task'] })
       expect(present(n[PROJECT]).note).toBe('Why this matters.')
       expect(present(n[search.block.id]).results).toEqual([WRITE, PROJECT])
+      // What it looks for, in words, for the phone to show under its title (backlog #1826).
+      expect(present(n[search.block.id]).searchLine).toBe('Lists the nodes tagged #task.')
       expect(present(n[onTheDay.block.id]).created).toBe(new Date(2026, 9, 20, 9, 3).getTime())
       // Left out: the deleted row and the row under it, the empty day.
       for (const id of [scrap.block.id, scrapChild.block.id, emptyDay]) expect(n[id]).toBeUndefined()

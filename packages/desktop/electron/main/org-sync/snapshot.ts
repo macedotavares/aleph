@@ -90,6 +90,7 @@ import { getBlockView, placeInView } from '../services/views.js'
 import { ComputedReads, computedFieldsOf, withComputed, type ComputedValues } from './snapshot-computed.js'
 import { inlineNodesOf, inlineValues, inlineValuesNow, withInline, type InlineRead, type InlineValues } from './snapshot-inline.js'
 import { snapshotCode } from './snapshot-code.js'
+import { withSearchLines } from './snapshot-search.js'
 import { cardListsOf, cardsNow, cardsOf, withCards, type CardsWorked } from './snapshot-cards.js'
 import { withWeb, type SnapshotWeb } from './snapshot-web.js'
 
@@ -394,6 +395,8 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
     if (madeAt !== undefined && reached.has(madeAt)) node.madeAt = madeAt
     nodes[id] = node
   }
+
+  withSearchLines(db, nodes)
 
   const days = new Map<string, string>()
   for (const d of listCalendarDays(db)) {
