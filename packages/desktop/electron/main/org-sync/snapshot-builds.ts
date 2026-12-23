@@ -17,10 +17,19 @@ import { restartingThread } from '../threads.js'
 import { loadSerializeData } from './serialize-data.js'
 import { buildSnapshot, filteredListsOf, snapshotLimit, snapshotStopped, withResults, writeSnapshot, writeSnapshotStopped } from './snapshot.js'
 import { formulaNodesOf, withFormulas, withLists } from './snapshot-formulas.js'
+import { loadGuesses, saveGuesses } from './snapshot-code.js'
 import { inlineNodesOf, withInline } from './snapshot-inline.js'
 import { cardListsOf, withCards, type CardList, type CardsWorked } from './snapshot-cards.js'
 import { withWeb, type SnapshotWeb } from './snapshot-web.js'
-import { computedAsks, computedFieldsOf, withComputed, type ComputedAsk, type ComputedColumn, type ComputedField, type ComputedValues } from './snapshot-computed.js'
+import {
+  computedAsks,
+  computedFieldsOf,
+  withComputed,
+  type ComputedAsk,
+  type ComputedColumn,
+  type ComputedField,
+  type ComputedValues,
+} from './snapshot-computed.js'
 
 /** A snapshot built: its search nodes, which the main process runs, and the file its index names. */
 export interface SnapshotBuilt {
@@ -110,7 +119,11 @@ export class SnapshotBuilder {
   constructor(
     private readonly folder: string,
     private readonly limit: number = snapshotLimit(),
-  ) {}
+    /** The app's data folder, which keeps the code guesses between launches. */
+    appDataDir: string | null = null,
+  ) {
+    loadGuesses(appDataDir)
+  }
 
   /**
    * The snapshot of what `db` holds, in one read: null when the index has
@@ -138,10 +151,13 @@ export class SnapshotBuilder {
       }
       return built
     })()
+    // The guesses this build made, to the file once; the write goes on while the snapshot does.
+    void saveGuesses()
     this.filtered = new Set(filteredLists)
     this.computed = computedFields
     this.stopped = stopped
-    if (stopped !== null) return { searchNodes: [], filteredLists: [], formulaNodes: [], inlineNodes: [], computedFields: [], cardLists: [], orgSha256: sha, stopped }
+    if (stopped !== null)
+      return { searchNodes: [], filteredLists: [], formulaNodes: [], inlineNodes: [], computedFields: [], cardLists: [], orgSha256: sha, stopped }
     if (this.built === null) return null
     return {
       searchNodes: Object.entries(this.built.nodes).flatMap(([id, node]) => (node.kind === 'search' ? [id] : [])),
@@ -178,26 +194,34 @@ export class SnapshotBuilder {
 }
 
 /** The snapshot built on the main process: the tests', and a session's past its thread's restarts. */
-export function snapshotsHere(folder: string, db: () => Database | null): SnapshotBuilds {
-  const builder = new SnapshotBuilder(folder)
+export function snapshotsHere(folder: string, db: () => Database | null, appDataDir: string | null = null): SnapshotBuilds {
+  const builder = new SnapshotBuilder(folder, undefined, appDataDir)
   return {
     build: async () => {
       const open = db()
       return open === null ? null : builder.build(open)
     },
-    write: async (results, sha, web, filters, worked) => { builder.write(results, sha, web, filters, worked) },
+    write: async (results, sha, web, filters, worked) => {
+      builder.write(results, sha, web, filters, worked)
+    },
     reopened: () => {},
     stop: () => {},
   }
 }
 
-export function startSnapshotThread(options: { workerPath: string; indexPath: string; folder: string; db: () => Database | null }): SnapshotBuilds {
+export function startSnapshotThread(options: {
+  workerPath: string
+  indexPath: string
+  folder: string
+  db: () => Database | null
+  appDataDir?: string
+}): SnapshotBuilds {
   const thread = restartingThread<Exclude<SnapshotRequest, { type: 'reopen' }>, SnapshotReply>({
     name: 'snapshot',
     workerPath: options.workerPath,
-    workerData: { indexPath: options.indexPath, folder: options.folder },
+    workerData: { indexPath: options.indexPath, folder: options.folder, appDataDir: options.appDataDir ?? null },
   })
-  const here = snapshotsHere(options.folder, options.db)
+  const here = snapshotsHere(options.folder, options.db, options.appDataDir ?? null)
   let stopped = false
   /** Built here, past the restarts: the write goes here too. */
   let builtHere = false

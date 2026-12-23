@@ -423,7 +423,7 @@ function bootstrap(): void {
   const startRebuild: StartRebuild = job => jobs.run({ kind: 'rebuild', ...job })
   // And the phone's snapshot (EA12b).
   const startSnapshots: StartSnapshots = (indexPath, folder, db) =>
-    startSnapshotThread({ workerPath: path.join(__dirname, 'snapshot-worker.js'), indexPath, folder, db })
+    startSnapshotThread({ workerPath: path.join(__dirname, 'snapshot-worker.js'), indexPath, folder, db, appDataDir })
   // And the Graph's places' texts (EA14d, part 5).
   const startPlaces: StartPlaces = (indexPath, db) => placesThread({ workerPath: path.join(__dirname, 'places-worker.js'), indexPath, db })
   const current = createWorkspaceSession(

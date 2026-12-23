@@ -10,10 +10,10 @@ import Database from 'better-sqlite3'
 import { SnapshotBuilder, type SnapshotReply, type SnapshotRequest } from './org-sync/snapshot-builds.js'
 import { present } from '@aleph/shared'
 
-const { indexPath, folder } = workerData as { indexPath: string; folder: string }
+const { indexPath, folder, appDataDir } = workerData as { indexPath: string; folder: string; appDataDir: string | null }
 const open = () => new Database(indexPath, { readonly: true, fileMustExist: true })
 let db = open()
-const builder = new SnapshotBuilder(folder)
+const builder = new SnapshotBuilder(folder, undefined, appDataDir)
 const port = present(parentPort)
 
 port.on('message', (message: SnapshotRequest) => {
