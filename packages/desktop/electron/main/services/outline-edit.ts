@@ -8,7 +8,7 @@
 // row somewhere other than where the window put it: the window then reads
 // its lists again, and the row goes back.
 
-import { newBlockId, type LongWriteKind, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, TEMPLATE_KIND, withFillTokens, type BlockWithPlacement, type CopyOp, type CreateOp, type DrawnOp, type MadeUnder, type MoveOp, type NoteOp, type OutlineEdit, type OutlineEditAnswer, type OutlineOp, type ReifyOp, type RemovedRow, type RestoreOp, type TaskOp, type TaskStateChange, type TextOp, type TrashOp, type UnwrapOp } from '@aleph/shared'
+import { newBlockId, type LongWriteKind, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, TEMPLATE_KIND, withFillTokens, type BlockWithPlacement, type CopyOp, type CreateOp, type DrawnOp, type MadeUnder, type MoveOp, type NoteOp, type OutlineEdit, type OutlineEditAnswer, type OutlineOp, type ReifyOp, type RemovedRow, type RestoreOp, type TaskOp, type TaskStateChange, type TextOp, type TrashOp, type UnwrapOp, now } from '@aleph/shared'
 import { randomUUID } from 'node:crypto'
 import { createBlock, setBlockNote, setTaskState, updateBlock } from './block-edits.js'
 import { findTagBlock, getTagContainer } from './tag-blocks.js'
@@ -150,7 +150,7 @@ export function madeUnder(ctx: Ctx, parentId: string): MadeUnder | null {
   return keepingOwnWrappers(ctx, () => {
     ctx.db.exec('SAVEPOINT made_under')
     try {
-      const at = Date.now()
+      const at = now()
       const id = newBlockId(at)
       // Last in the list, as the unwrap's read ahead places its row: the
       // read needs a row there, and no read of the list's keys.

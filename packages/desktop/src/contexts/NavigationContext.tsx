@@ -7,7 +7,8 @@ import { HOME_BLOCK_ID,
   PROPERTIES_BLOCK_ID,
   TAGS_BLOCK_ID,
   type ActivityReport,
-  type ActivityVia, dateOfId, present } from '@aleph/shared'
+  type ActivityVia, dateOfId, present,
+  now } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { readCalendarContinuous } from '../hooks/useCalendarView.js'
 import { closeWindow } from '../lib/ipc.js'
@@ -153,7 +154,7 @@ function sectionOf(view: AppView): Section | null {
 
 /** The page's node, for the activity log: the hoisted block, a section's anchor, the graph's focus. */
 function viewReport(view: AppView, via: ActivityVia): ActivityReport {
-  const at = Date.now()
+  const at = now()
   if (view.type === 'block') {
     return { kind: 'view', at, via, block: view.blockId, stack: view.hoistStack, pathFrom: view.pathFrom }
   }

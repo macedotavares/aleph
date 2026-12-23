@@ -7,12 +7,17 @@
 
 import { contextBridge, ipcRenderer } from 'electron'
 import type { ChangeSet, TrashedAssets, UnreadFile, UpdateState } from '@aleph/shared'
+// The clock alone, by its own entry: the package's whole entry would bring
+// its dependencies into a preload that a sandbox lets require none.
+import { offsetFromArgv } from '@aleph/shared/clock'
 
 const api = {
   /** The efficiency audit's switch, `ALEPH_AUDIT=1`: the window counts its renders too (`src/lib/audit.ts`). */
   audit: process.env['ALEPH_AUDIT'] === '1',
   /** The e2e harness's `ALEPH_VERIFY_CHANGES=1`: the window checks what it shows after each landing (EA6, `src/lib/shown-check.ts`). */
   verifyChanges: process.env['ALEPH_VERIFY_CHANGES'] === '1',
+  /** The app clock's offset in milliseconds, which the main process passes in the window's argv (`--aleph-clock-offset`); 0 with none. */
+  clockOffset: offsetFromArgv(process.argv),
 
   /**
    * Call a data-layer channel. `channel` is validated against the handler

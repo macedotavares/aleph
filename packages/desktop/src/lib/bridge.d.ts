@@ -45,6 +45,8 @@ declare global {
       /** The efficiency audit's switch (`lib/audit.ts`). */
       audit?: boolean
       verifyChanges?: boolean
+      /** The app clock's offset in milliseconds (`@aleph/shared`'s clock.ts); 0 or absent on the real clock. */
+      clockOffset?: number
       invoke<T>(channel: string, args?: Record<string, unknown>): Promise<T>
       invokeAnswer?<T>(channel: string, args?: Record<string, unknown>): Promise<{ value: T; upTo: number | null }>
       invokeMany?(

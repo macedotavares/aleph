@@ -10,7 +10,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
-import { CODE_KIND, DEFAULT_LIBRARY_SETTINGS, TRAIL_KIND, generateKeyBetween, hostTimeZone, newBlockId, yearBlockId, monthBlockId, dayBlockId, dateOfId, normalTagColor, parseCoverLink, parseNodeIcon, readDayHeading, readMonthHeading, readValuesMode, readYearHeading, zonedInstant, present } from '@aleph/shared'
+import { CODE_KIND, DEFAULT_LIBRARY_SETTINGS, TRAIL_KIND, generateKeyBetween, hostTimeZone, newBlockId, yearBlockId, monthBlockId, dayBlockId, dateOfId, normalTagColor, parseCoverLink, parseNodeIcon, readDayHeading, readMonthHeading, readValuesMode, readYearHeading, zonedInstant, present, now as clockNow } from '@aleph/shared'
 import { ANCHOR_LABELS, seedIfNeeded } from '../db/seed.js'
 import { statement } from '../db/statements.js'
 import { recordIndexZone } from '../org-file-state.js'
@@ -138,7 +138,7 @@ export function loadWorkspace(db: Database, content: string, opts: LoadOptions =
  * historic pill-resurrection bug.
  */
 function loadIntoSqlite(db: Database, content: string, opts: LoadOptions = {}): void {
-  const now = opts.now ?? Date.now()
+  const now = opts.now ?? clockNow()
   const zone = opts.zone ?? hostTimeZone()
   const grafted = opts.trash === undefined ? null : graftTrash(parse(content, zone), parse(opts.trash, zone))
   const blocks = grafted?.blocks ?? parse(content, zone)

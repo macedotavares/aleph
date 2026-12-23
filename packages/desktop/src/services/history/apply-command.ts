@@ -1,6 +1,6 @@
 import type { LocalDataService } from '../local-data-service.js'
 import type { Command } from './types.js'
-import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, displayTagName, present, type TextOp } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, displayTagName, present, type TextOp, now } from '@aleph/shared'
 import { mirrorBlockTexts, setBlockDomContent, setNoteDomContent } from './dom-writes.js'
 import { setNodeCover as writeNodeCover, setNodeIcon as writeNodeIcon } from '../../lib/looks-ipc.js'
 
@@ -48,7 +48,7 @@ async function updateAgain(svc: LocalDataService, cmd: UpdateCmd, dir: Dir, writ
 function kindAndText(cmd: UpdateCmd, dir: Dir): TextOp {
   const [before, after] = dir === 'undo' ? [cmd.after, cmd.before] : [cmd.before, cmd.after]
   const rowKind = dir === 'undo' ? { before: cmd.afterKind, after: cmd.beforeKind } : { before: cmd.beforeKind, after: cmd.afterKind }
-  return { kind: 'text', blockId: cmd.blockId, content: after, before, at: Date.now(), rowKind }
+  return { kind: 'text', blockId: cmd.blockId, content: after, before, at: now(), rowKind }
 }
 
 /** What a step's labels changed goes back: its write kept the labels, and these are put back, newest first. */

@@ -33,7 +33,7 @@ import type { Database } from 'better-sqlite3'
 import { existsSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { HOME_FILE, joinFolder, namedByLayout } from '@aleph/org'
-import { CLOUD_ONLY_CODE, ONLINE_ONLY_CODE, present } from '@aleph/shared'
+import { CLOUD_ONLY_CODE, ONLINE_ONLY_CODE, present, now as clockNow } from '@aleph/shared'
 import { DB_FILENAME, INDEX_VERSION, IndexVersionMismatch, openDatabase, removeIndex } from './db/index.js'
 import { BASELINE_VERSION } from './db/schema.js'
 import { DocumentTriggers } from './document/triggers.js'
@@ -353,7 +353,7 @@ type Listed = { ok: true; listing: FolderListing } | { ok: false; error: unknown
 /** Open the index in `dir` for the workspace folder `folder`. */
 export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOptions): OpenedWorkspace {
   const start = performance.now()
-  const now = opts.now ?? Date.now
+  const now = opts.now ?? clockNow
   const staging = orgWriteStaging(dir)
   const copies = new LastWritten(lastWrittenDir(dir))
   const hold = opts.named?.leave === true

@@ -12,15 +12,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { expect, test, type Page } from '@playwright/test'
-import { gotoSection, launchWith, workspaceText } from './workspace.js'
-import { awayFromMidnight } from '../test-support/away-from-midnight.js'
+import { gotoSection, launchOn, workspaceText } from './workspace.js'
 import { present } from '@aleph/shared'
 import { madeAt } from '../test-support/org-headings.js'
 
-// A run that crosses midnight between the runner's clock and the app's would
-// name two days: the spec waits out the minutes around midnight first
-// (test-support/away-from-midnight.ts, docs/test-audit.md, EB6).
-await awayFromMidnight()
+// The app's clock starts on a day of this spec's own, so the dates it reads are fixed (docs/plans/app-clock.md).
+const NOW = '2026-03-18T10:00:00'
+const launch = launchOn(NOW)
 
 const { drawer } = madeAt('[2026-11-16 Mon 09:00]')
 const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
@@ -116,7 +114,7 @@ const linkBar = (page: Page) => page.locator('.floating-toolbar[aria-label="Link
 
 test('a page kept from its link: the article as rows in the Library, a copy with its image and no script, shown through the link, one undo', async () => {
   const url = `${base}/article.html`
-  const ws = await launchWith(`* Root
+  const ws = await launch(`* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** ${url}
 ${drawer('kp000000-0000-4000-a000-000000000001')}`, { env: { ALEPH_ARCHIVE_URL: base } })
@@ -235,7 +233,7 @@ ${drawer('kp000000-0000-4000-a000-000000000001')}`, { env: { ALEPH_ARCHIVE_URL: 
 test('a kept address shows its page through its link, text around the link or none, and today’s version is kept beside it', async () => {
   const url = `${base}/article.html`
   const ROW = 'kp000000-0000-4000-a000-000000000003'
-  const ws = await launchWith(`* Root
+  const ws = await launch(`* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** ${url}
 ${drawer(ROW)}`)
@@ -294,7 +292,7 @@ ${drawer(ROW)}`)
     const again = page.locator('.web-embed-keep-panel')
     await again.getByRole('button', { name: 'Keep' }).click()
     await expect(again.locator('.web-embed-keep-line', { hasText: 'Page' })).toContainText('done · kept in the Library')
-    const d = new Date()
+    const d = new Date(NOW)
     const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
     const dated = `On keeping pages (${d.getDate()} ${String(months[d.getMonth()])} ${d.getFullYear()})`
     await expect.poll(() => workspaceText(ws.dir)).toContain(dated)
@@ -310,7 +308,7 @@ ${drawer(ROW)}`)
 test('a page kept as a copy runs none of its code in the fold and keeps no file of the Mac', async () => {
   const url = `${base}/hostile.html`
   leaks.length = 0
-  const ws = await launchWith(`* Root
+  const ws = await launch(`* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** ${url}
 ${drawer('kp000000-0000-4000-a000-000000000005')}`)
@@ -358,7 +356,7 @@ ${drawer('kp000000-0000-4000-a000-000000000005')}`)
 test('a page kept from a web link in a page title opens from the toolbar’s Open page', async () => {
   const url = `${base}/article.html`
   const PAGE = 'kp000000-0000-4000-a000-000000000005'
-  const ws = await launchWith(`* Root
+  const ws = await launch(`* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** read [[${url}][the article]] now
 ${drawer(PAGE)}`)

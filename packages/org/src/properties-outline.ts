@@ -20,7 +20,7 @@
 // The Properties node and the property headings are no blocks: a heading
 // with an `:ID:` is a row, whatever its drawer says.
 
-import { newBlockId, present } from '@aleph/shared'
+import { newBlockId, present, now } from '@aleph/shared'
 import { escapeOrgLabel, parsePlacementLine } from './links.js'
 import { PROPERTIES_KIND, VALUE_HEADING_KIND, type OrgBlock } from './types.js'
 
@@ -86,7 +86,7 @@ function foldValue(holder: OrgBlock, key: string, x: OrgBlock, rows: OrgBlock[],
     holder.properties.push([key, line])
     return
   }
-  const id = x.id ?? newBlockId(Date.now())
+  const id = x.id ?? newBlockId(now())
   // The title whole, as a drawer line held the value: a file or web
   // link's address, and a mention beside words, stay in the value's
   // text, which its label alone would lose. Escaped as the writer

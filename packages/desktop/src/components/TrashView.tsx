@@ -1,7 +1,7 @@
 import { RowList } from "../contexts/RowsModelContext.js";
 import { RANK } from "../lib/visible-rows.js";
 import { useCallback, useMemo, useState } from "react";
-import { DAY_NAMES, MONTH_NAMES, type TrashEntry } from "@aleph/shared";
+import { DAY_NAMES, MONTH_NAMES, type TrashEntry, now as clockNow } from "@aleph/shared";
 import { localDataService } from "../services/local-data-service.js";
 import { linkTargetsOf, useDataVersion, useShowBlocks } from "../contexts/DataVersion.js";
 import { TRASH_TOPIC } from "../services/data-version-bridge.js";
@@ -54,7 +54,7 @@ const dayOf = (at: number): number => {
  * 2026-11-13: entries under the day they went, newest first, and no time
  * of their own).
  */
-function trashDay(at: number, now = Date.now()): string {
+function trashDay(at: number, now = clockNow()): string {
   const d = new Date(at);
   const days = Math.round((dayOf(now) - dayOf(at)) / 86_400_000);
   if (days === 0) return "Today";

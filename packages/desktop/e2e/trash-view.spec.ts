@@ -9,17 +9,15 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { textInk, elementInk } from './ink.js'
-import { gotoSection, launchWith, type Workspace, workspaceText, quitApp } from './workspace.js'
+import { gotoSection, launchOn, type Workspace, workspaceText, quitApp } from './workspace.js'
 import { lineEndKey } from './line-keys.js'
-import { awayFromMidnight } from '../test-support/away-from-midnight.js'
 import { present } from '@aleph/shared'
 import { drawer } from '../test-support/org-headings.js'
 import { trashBlock } from './trash.js'
 
-// A run that crosses midnight between the runner's clock and the app's would
-// name two days: the spec waits out the minutes around midnight first
-// (test-support/away-from-midnight.ts, docs/test-audit.md, EC7).
-await awayFromMidnight()
+// The app's clock starts on a day of this spec's own, so the dates it reads are fixed (docs/plans/app-clock.md).
+const NOW = '2026-03-18T10:00:00'
+const launch = launchOn(NOW)
 
 const NOTE = 'af000000-0000-4000-a000-000000000001'
 
@@ -48,7 +46,7 @@ async function trashTheNote(ws: Workspace): Promise<void> {
 }
 
 test('a trashed row is listed where it was, and Restore puts it back', async () => {
-  const ws = await launchWith(SOURCE)
+  const ws = await launch(SOURCE)
   const { page } = ws
   try {
     await trashTheNote(ws)
@@ -85,7 +83,7 @@ test('a trashed row is listed where it was, and Restore puts it back', async () 
 })
 
 test('after a relaunch the trash lists it from the index, its rows with it; Delete for good and Empty', async () => {
-  const ws = await launchWith(SOURCE)
+  const ws = await launch(SOURCE)
   try {
     await trashTheNote(ws)
     await expect.poll(() => readTrash(ws)).toContain(NOTE)
@@ -120,7 +118,7 @@ test('after a relaunch the trash lists it from the index, its rows with it; Dele
 // V2 and EA4: the folder carries the trash in `.aleph/trash.org`, so a new
 // Mac or a moved folder, with no index, lists the row and restores it.
 test('with the app’s data gone, the folder’s trash file lists the row, and Restore puts it back', async () => {
-  const ws = await launchWith(SOURCE)
+  const ws = await launch(SOURCE)
   try {
     await trashTheNote(ws)
     const page = await ws.reopen()
@@ -155,7 +153,7 @@ ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** ${text}
 ${drawer('af000000-0000-4000-a000-000000000011')}${deep}${'*'.repeat(11)} ${text}
 ${drawer(LONG)}`
-  const ws = await launchWith(source)
+  const ws = await launch(source)
   const { page } = ws
   try {
     await gotoSection(page, 'Notebook')
@@ -213,7 +211,7 @@ ${drawer('00000000-0000-0000-0000-000000000008')}*** Bring the umbrella
 ${drawer(NOTE)}*** Projects
 ${drawer('af000000-0000-4000-a000-000000000030')}**** Write the plan
 ${drawer(DEEP)}`
-  const ws = await launchWith(source)
+  const ws = await launch(source)
   try {
     let page = ws.page
     await gotoSection(page, 'Notebook')
@@ -222,7 +220,7 @@ ${drawer(DEEP)}`
     // Two days back, in the folder's trash file, which a fresh index reads;
     // written with the app shut, which writes the file as it quits.
     await quitApp(ws.app)
-    const before = new Date(Date.now() - 2 * 86_400_000)
+    const before = new Date(new Date(NOW).getTime() - 2 * 86_400_000)
     const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
     const pad = (n: number) => String(n).padStart(2, '0')
     const stamp = `[${before.getFullYear()}-${pad(before.getMonth() + 1)}-${pad(before.getDate())} ${String(days[before.getDay()])} 10:00]`
@@ -265,7 +263,7 @@ ${drawer(DEEP)}`
 // take-away.ts): the row you made, and the row you made under it, leave
 // nothing in the Trash, and Redo makes them again as they were.
 test('a row you made, undone, leaves nothing in the Trash, and Redo makes it again', async () => {
-  const ws = await launchWith(SOURCE)
+  const ws = await launch(SOURCE)
   const { page } = ws
   try {
     await gotoSection(page, 'Notebook')
@@ -339,7 +337,7 @@ const libraryRows = (page: import('@playwright/test').Page) =>
   )
 
 test('a pinned row under a deleted row goes to the Trash with it once unpinned, and what it held leaves the Library, after a rebuild too', async () => {
-  const ws = await launchWith(PINNED_UNDER_A_DELETED_ROW)
+  const ws = await launch(PINNED_UNDER_A_DELETED_ROW)
   try {
     let page = ws.page
     await gotoSection(page, 'Library')
@@ -382,7 +380,7 @@ ${drawer('af000000-0000-4000-a000-000000000023')}*** A book to find
 ${drawer(PILLED)}`
 
 test('a pill row under a deleted row, deleted too, comes back a pill row after a rebuild and Restore', async () => {
-  const ws = await launchWith(A_PILL_ROW)
+  const ws = await launch(A_PILL_ROW)
   try {
     let page = ws.page
     await trashBlock(page, PILLED)

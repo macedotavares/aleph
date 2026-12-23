@@ -13,6 +13,7 @@ import {
   configSplitRefused,
   slotEdit,
   type Split,
+  now,
 } from '@aleph/shared'
 import { madeUnderKnown } from '../../lib/child-tags.js'
 import { editAtKey } from '../../services/outline-edit.js'
@@ -105,7 +106,7 @@ export function useRowEnter(props: OutlineItemProps, fromShape: ReturnType<typeo
         // At the key (P4): the empty first row, where the window holds the
         // container's rows and a row made in it takes no tag.
         if (madeUnderKnown(item.block.id) === null) {
-          const at = Date.now()
+          const at = now()
           const madeId = newBlockId(at)
           const made = slotEdit({ ...item, placement }, heldList(item.block.id) ?? null, { blockId: madeId, placementId: crypto.randomUUID(), at }, hiddenIn)
           if (made !== null && editAtKey({ label: 'enter-split', ...made, primaryBlockId: item.block.id })) {
@@ -162,7 +163,7 @@ export function useRowEnter(props: OutlineItemProps, fromShape: ReturnType<typeo
         // A row a tag's Template gives rows to shows them where it opens as
         // it's made: the main process's way, which reads them.
         if (under !== null && takes !== undefined && (takes === null || takes.facts.children === 0 || isCollapsedKey(madePlacementId))) {
-          const at = Date.now()
+          const at = now()
           const madeId = newBlockId(at)
           const split: Split = {
             row: { ...item, placement },
@@ -363,7 +364,7 @@ export function useRowEnter(props: OutlineItemProps, fromShape: ReturnType<typeo
         takes !== undefined &&
         (takes === null || takes.facts.children === 0 || ids.every((m) => isCollapsedKey(m.placementId)))
       ) {
-        const at = Date.now()
+        const at = now()
         for (const m of ids) m.blockId = newBlockId(at)
         const made = linesEdit({
           row: { ...item, placement },

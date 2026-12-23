@@ -17,10 +17,10 @@
 // before the first deferred save to the text it has now.
 
 import type { Database } from 'better-sqlite3'
-import { formatOrgLink, type RelabelReceipt } from '@aleph/shared'
+import { formatOrgLink, type RelabelReceipt, now as clockNow } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { blockLabel, notCode } from './code-blocks.js'
-import { nowMs, type Ctx } from './context.js'
+import { type Ctx } from './context.js'
 import { namesColumn, readNames } from './names.js'
 import { labelFollows, shownLabel } from './value-labels.js'
 
@@ -168,7 +168,7 @@ export function relabelRename(db: Database, id: string, from: NamedText, to: Nam
  */
 export function restoreLabels(ctx: Ctx, receipt: RelabelReceipt): void {
   const { db } = ctx
-  const now = nowMs()
+  const now = clockNow()
   db.transaction(() => {
     const text = statement(db, 'UPDATE blocks SET content = ? WHERE id = ? AND content = ?')
     for (const t of receipt.texts) text.run(t.before, t.id, t.after)
@@ -277,7 +277,7 @@ export function settleLabels(ctx: Ctx, id: string): RelabelReceipt | null {
     | { content: string; kind: string | null }
     | undefined
   if (row === undefined) return null
-  const receipt = ctx.db.transaction(() => relabelRename(ctx.db, id, { content: from, kind: row.kind }, row, nowMs()))()
+  const receipt = ctx.db.transaction(() => relabelRename(ctx.db, id, { content: from, kind: row.kind }, row, clockNow()))()
   ctx.requestOrgSync()
   return receipt
 }
