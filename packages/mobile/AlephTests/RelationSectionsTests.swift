@@ -91,3 +91,13 @@ private let shared: SearchIndex = {
 @Test func aRowListedAtTheLibraryAloneShowsNoPath() {
     #expect(shared.crumbItems(of: "shared", through: LIBRARY) == nil)
 }
+
+@MainActor @Test func aPagesPictureListIsNotWorkedOutUntilOneIsShown() {
+    var asked = 0
+    let list = { () -> [URL] in asked += 1; return [URL(filePath: "/a.png"), URL(filePath: "/b.png")] }
+    #expect(PicturesFullScreen.items(shown: nil, urls: list).isEmpty)
+    #expect(asked == 0)
+    #expect(PicturesFullScreen.items(shown: URL(filePath: "/b.png"), urls: list).count == 2)
+    // A picture that isn't one of the page's, a PDF for one, shows alone.
+    #expect(PicturesFullScreen.items(shown: URL(filePath: "/c.pdf"), urls: list) == [URL(filePath: "/c.pdf")])
+}

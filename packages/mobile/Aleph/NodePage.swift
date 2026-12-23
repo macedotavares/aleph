@@ -64,9 +64,9 @@ struct NodePage: View {
         if let unlinked, unlinked.read == read, !unlinked.entries.isEmpty {
             relations.append(RelationIndex.Group(title: RelationIndex.unlinkedTitle, kind: .unlinked, entries: unlinked.entries))
         }
-        let pagePictures = (title == nil ? Picture.paths(of: node) : [])
+        let pagePictures = { () -> [String] in (title == nil ? Picture.paths(of: node) : [])
             + (node.layout == "document" ? document.flatMap { pictures(of: $0.node, in: s) } : rows.flatMap { pictures(of: $0, in: s) })
-            + relations.flatMap(\.entries).flatMap { pictures(of: $0.node, in: s) }
+            + relations.flatMap(\.entries).flatMap { pictures(of: $0.node, in: s) } }
         return ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 if title == nil, let cover = node.cover {
@@ -118,12 +118,12 @@ struct NodePage: View {
         .defaultScrollAnchor(Self.startsAtFootForScreenshots ? .bottom : .top)
         // The scroll view's width comes from the screen, never from its rows, so measuring it lays nothing out again.
         .onGeometryChange(for: CGFloat.self) { $0.size.width - 2 * Self.margin } action: { width = $0 }
-        .picturesFullScreen(pictureShow, urls: pictureURLs(pagePictures))
+        .picturesFullScreen(pictureShow) { pictureURLs(pagePictures()) }
         .titleOnceScrolled(title ?? RowText.titled(graph.derived.calendar[id]?.name ?? node.title, icon: node.icon))
         .bottomBar()
         .onAppear {
             openAllForScreenshots(in: s, drawing: drawing)
-            showPictureForScreenshots(pictureURLs(pagePictures))
+            showPictureForScreenshots { pictureURLs(pagePictures()) }
             // A look begins as the page shows, or a search's row opens: the last one's results are read, then these are kept.
             looks.sync(active)
         }
@@ -235,9 +235,10 @@ struct NodePage: View {
     }
 
     /// `-AlephShowPicture <n>` shows the page's picture `n`, from 1, full screen, to check the viewer by screenshot.
-    private func showPictureForScreenshots(_ urls: [URL]) {
+    private func showPictureForScreenshots(_ pictures: () -> [URL]) {
         #if DEBUG
         let n = UserDefaults.standard.integer(forKey: "AlephShowPicture")
+        let urls = n > 0 ? pictures() : []
         guard n > 0, urls.indices.contains(n - 1), pictureShow.url == nil else { return }
         Task {
             try? await Task.sleep(for: .seconds(1))
