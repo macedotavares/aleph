@@ -28,6 +28,8 @@ struct NodePage: View {
         let active = Looks.active(page: id, in: s, rows: rows, open: open)
         let fresh = looks.fresh(active)
         let backlinks = graph.derived.backlinks[id] ?? []
+        let tagged = graph.derived.tagOf[id].flatMap { graph.derived.taggedWith[$0] } ?? []
+        let held = graph.derived.heldBy[id] ?? []
         let madeHere = graph.derived.madeHere[id] ?? []
         return ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
@@ -72,24 +74,16 @@ struct NodePage: View {
                         }
                     }
                 }
-                if !backlinks.isEmpty {
-                    Text("Linked from")
-                        .font(Face.text(.footnote, weight: .semibold))
-                        .foregroundStyle(Ink.faint)
-                        .padding(.top, 24)
-                        .padding(.bottom, 4)
-                    ForEach(backlinks, id: \.self) { from in
-                        if let node = s.nodes[from] {
-                            RowView(row: VisibleRow(id: "linked:\(from)", node: from, depth: 0, clone: false, cycle: false), node: node, isOpen: false) {}
-                        }
-                    }
-                }
+                // The Mac's order: what carries the tag, what mentions the node, then who holds the field.
+                relation("Tagged with this", tagged, key: "tagged", in: s)
+                relation("Mentioned in", backlinks, key: "linked", in: s)
+                relation("Held by", held, key: "held", in: s)
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 40)
             .outlineType()
         }
-        .titleOnceScrolled(title ?? node.title)
+        .titleOnceScrolled(title ?? RowText.titled(node.title, icon: node.icon))
         .bottomBar()
         .onAppear {
             openAllForScreenshots(in: s)
@@ -100,6 +94,23 @@ struct NodePage: View {
         .onChange(of: active) { _, now in looks.sync(now) }
     }
 
+    /// A section of nodes related to this page: a footnote heading and each node as a closed row.
+    @ViewBuilder
+    private func relation(_ heading: String, _ ids: [String], key: String, in s: GraphSnapshot) -> some View {
+        if !ids.isEmpty {
+            Text(heading)
+                .font(Face.text(.footnote, weight: .semibold))
+                .foregroundStyle(Ink.faint)
+                .padding(.top, 24)
+                .padding(.bottom, 4)
+            ForEach(ids, id: \.self) { from in
+                if let node = s.nodes[from] {
+                    RowView(row: VisibleRow(id: "\(key):\(from)", node: from, depth: 0, clone: false, cycle: false), node: node, isOpen: false) {}
+                }
+            }
+        }
+    }
+
     private func header(_ node: SnapshotNode, in s: GraphSnapshot) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             if let title {
@@ -107,8 +118,24 @@ struct NodePage: View {
             } else {
                 RowContent(id: id, node: node, font: Face.title(.title2))
             }
+            // The node's other names, as the Mac's "Also" line under its title.
+            let names = PageLines.otherNames(of: node)
+            if !names.isEmpty {
+                PageLines.also(names).font(Face.text(.footnote))
+            }
             if let note = node.note, !note.isEmpty {
                 Text(note).font(Face.text(.subheadline)).foregroundStyle(Ink.muted)
+            }
+            // Where it was made, the place alone, opening its page.
+            if let place = PageLines.madeIn(node, in: s) {
+                HStack(spacing: 4) {
+                    Text("Made in").foregroundStyle(Ink.muted)
+                    NavigationLink(value: Route.node(place.id)) {
+                        Text(place.name).foregroundStyle(Ink.muted).underline(color: Ink.ruleStrong)
+                    }
+                    .buttonStyle(.plain)
+                }
+                .font(Face.text(.footnote))
             }
             if let fields = node.fields, !fields.isEmpty {
                 FieldsView(fields: fields).padding(.top, 4)
@@ -135,6 +162,35 @@ struct NodePage: View {
     }
 }
 
+/// The lines under a page's title that the Mac draws there: the node's other
+/// names after "Also", and "Made in" its place.
+nonisolated enum PageLines {
+    /// The node's other names, none of them empty, in the order it keeps them.
+    static func otherNames(of node: SnapshotNode) -> [String] {
+        (node.aliases ?? []).filter { !$0.isEmpty }
+    }
+
+    /// The line's words as plain text: `Also  Anna  ·  A.`.
+    static func alsoWords(_ names: [String]) -> String {
+        "Also" + names.enumerated().map { ($0 == 0 ? "  " : "  ·  ") + $1 }.joined()
+    }
+
+    /// "Also", then each name with a middle dot between, the word faint and the names muted.
+    static func also(_ names: [String]) -> Text {
+        var line = Text("Also").foregroundStyle(Ink.faint)
+        for (i, name) in names.enumerated() {
+            line = line + Text(i == 0 ? "  " : "  ·  ").foregroundStyle(Ink.faint) + Text(name).foregroundStyle(Ink.muted)
+        }
+        return line
+    }
+
+    /// The place a node was made in, when the snapshot holds it.
+    static func madeIn(_ node: SnapshotNode, in s: GraphSnapshot) -> (id: String, name: String)? {
+        guard let id = node.madeAt, let place = s.nodes[id] else { return nil }
+        return (id, place.title)
+    }
+}
+
 /// A day's page title, `Tuesday, 21 October`, from its date.
 nonisolated func dayTitle(_ day: String) -> String? {
     let parts = day.split(separator: "-").compactMap { Int($0) }
@@ -150,6 +206,15 @@ private struct TitleOnceScrolled: ViewModifier {
     let title: String
     @State private var scrolled = false
 
+    /// `-AlephScrolled YES` shows the bar's title at rest, to check it by screenshot.
+    private static var showsTitleForScreenshots: Bool {
+        #if DEBUG
+        UserDefaults.standard.bool(forKey: "AlephScrolled")
+        #else
+        false
+        #endif
+    }
+
     func body(content: Content) -> some View {
         content
             .onScrollGeometryChange(for: Bool.self) { geo in
@@ -157,7 +222,7 @@ private struct TitleOnceScrolled: ViewModifier {
             } action: { _, now in
                 scrolled = now
             }
-            .navigationTitle(scrolled ? title : "")
+            .navigationTitle(scrolled || Self.showsTitleForScreenshots ? title : "")
             .navigationBarTitleDisplayMode(.inline)
     }
 }
