@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 825, most imported first.
+Showing 50 of 826, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 262 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 103 files
@@ -21,8 +21,8 @@ Showing 50 of 825, most imported first.
 - `CODE_KIND` (const) packages/shared/src/types/block.ts, 34 files
 - `Block` (interface) packages/shared/src/types/block.ts, 33 files
 - `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 32 files
+- `PrimitiveType` (type) packages/shared/src/types/block.ts, 32 files
 - `newBlockId` (function) packages/shared/src/block-id.ts, 32 files
-- `PrimitiveType` (type) packages/shared/src/types/block.ts, 31 files
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 30 files
 - `FormulaValue` (type) packages/shared/src/types/formula.ts, 28 files
 - `contentToPlainText` (function) packages/shared/src/row-text.ts, 28 files
@@ -33,9 +33,9 @@ Showing 50 of 825, most imported first.
 - `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 25 files
 - `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 24 files
 - `TaskState` (type) packages/shared/src/types/block.ts, 24 files
+- `BlockKind` (type) packages/shared/src/types/block.ts, 23 files
 - `Placement` (interface) packages/shared/src/types/block.ts, 23 files
 - `formatOrgLink` (function) packages/shared/src/org-label.ts, 23 files
-- `BlockKind` (type) packages/shared/src/types/block.ts, 22 files
 - `TEMPLATE_KIND` (const) packages/shared/src/types/block.ts, 22 files
 - `BlockView` (interface) packages/shared/src/types/view.ts, 21 files
 - `PropertyDefinition` (interface) packages/shared/src/types/block.ts, 21 files
@@ -89,6 +89,7 @@ Showing 40 of 112, most imported first.
 - `ANCHOR_FILE` (const) packages/org/src/folder.ts, 3 files
 - `CALENDAR_DIR` (const) packages/org/src/folder.ts, 3 files
 - `PROPERTIES_KIND` (const) packages/org/src/types.ts, 3 files
+- `PropertyDef` (interface) packages/org/src/serialize-types.ts, 3 files
 - `drawerId` (function) packages/org/src/drawer-id.ts, 3 files
 - `extractInlineLinks` (function) packages/org/src/property-values.ts, 3 files
 - `formatOrgTimestamp` (function) packages/org/src/timestamp.ts, 3 files
@@ -105,7 +106,6 @@ Showing 40 of 112, most imported first.
 - `unescapeOrgLabel` (const) packages/org/src/links.ts, 3 files
 - `BuiltRowKeys` (interface) packages/org/src/serialize-types.ts, 2 files
 - `OrgTagTask` (interface) packages/org/src/types.ts, 2 files
-- `PropertyDef` (interface) packages/org/src/serialize-types.ts, 2 files
 
 ## packages/api
 
@@ -133,7 +133,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1779, most imported first.
+Showing 60 of 1781, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 154 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 137 files

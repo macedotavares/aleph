@@ -10,6 +10,8 @@ nonisolated struct VisibleRow: Identifiable, Sendable, Equatable {
     let clone: Bool
     /// The row holds a node above it on its own path, so it stops there.
     let cycle: Bool
+    /// The key of the row it sits under, "" for the page itself: where a search's results find their look.
+    var parent = ""
     /// Whether it has something to open, where a list's filter decides; nil: as its node has.
     var holds: Bool? = nil
     /// The plain values of a formula's list (FX6), drawn here in place of a node's row;
@@ -73,6 +75,7 @@ nonisolated enum Outline {
                 let cycle = path.contains(row.id)
                 var visible = VisibleRow(id: k, node: row.id, depth: depth, clone: row.clone == true, cycle: cycle)
                 visible.ruled = i == typed && typed > 0
+                visible.parent = key
                 // Under a filter, a row opens on the rows it shows there: its bullet says so.
                 if within != nil, let child = snapshot.nodes[row.id] {
                     let under = children(of: row.id, child, within: filter(of: child, above: below))

@@ -285,7 +285,7 @@ struct FieldsView: View {
                         .foregroundStyle(Ink.faint)
                         .frame(width: 96, alignment: .leading)
                         .lineLimit(1)
-                    Text(values(f.values))
+                    Text(values(f.values, field: f.field))
                         .foregroundStyle(Ink.ink)
                         .tint(Ink.accentHover)
                         .fixedSize(horizontal: false, vertical: true)
@@ -295,11 +295,11 @@ struct FieldsView: View {
         }
     }
 
-    private func values(_ values: [String]) -> AttributedString {
+    private func values(_ values: [String], field: String) -> AttributedString {
         var out = AttributedString()
         for (i, v) in values.enumerated() {
             if i > 0 { out += AttributedString(", ") }
-            switch Self.shown(v, in: graph.snapshot) {
+            switch Self.shown(v, field: field, in: graph.snapshot) {
             case .result(let text):
                 var a = AttributedString(text)
                 a.font = Face.text(.subheadline).monospacedDigit()
@@ -332,10 +332,14 @@ struct FieldsView: View {
     }
 
     /// How a value draws (docs/plans/fx4-formulas-in-fields.md, 2.16): a value
-    /// node that is a formula as FormulaRest draws its result, any other node by
-    /// its title, anything else as its text.
-    static func shown(_ value: String, in snapshot: GraphSnapshot?) -> Shown {
+    /// node that is a formula as FormulaRest draws its result, a Date value by its
+    /// field's setting, any other node by its title, anything else as its text.
+    static func shown(_ value: String, field: String? = nil, in snapshot: GraphSnapshot?) -> Shown {
         guard let node = snapshot?.nodes[value] else { return .text(value) }
+        // A Date value reads as its field's Show setting says, in the phone's language (#1674).
+        if let date = node.date, let label = DateLabel.text(date, show: .init(field.flatMap { snapshot?.fields[$0]?.dateShow }), locale: .current) {
+            return .node(label)
+        }
         guard let formula = node.formula else { return .node(node.title) }
         if let error = formula.error { return .error(error.token) }
         return .result(formula.value ?? "")

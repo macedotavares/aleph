@@ -102,6 +102,16 @@ describe('a snapshot checked against its format', () => {
     expect(problemsAfter((s) => void (s['fields'] = { f1: { name: 'status', type: 'color', multi: false } }))).toEqual(['fields.f1 is not a field'])
     expect(problemsAfter((s) => void (s['fields'] = { f1: { name: 'status', type: 'free' } }))).toEqual(['fields.f1 is not a field'])
     expect(problemsAfter((s) => void (s['fields'] = 'f1'))).toEqual(['fields is not an object'])
+    // A Date value's node carries its value string.
+    expect(problemsAfter((s) => void (node(s, 'home')['date'] = '2026-10-08T14:00/2026-10-08T15:30'))).toEqual([])
+    expect(problemsAfter((s) => void (node(s, 'home')['date'] = 'Thursday'))).toEqual(['nodes.home.date is not a date value'])
+    // A Date field's `dateShow`: optional, and one of three words (docs/plans/date-display.md).
+    for (const dateShow of ['day', 'time', 'both', undefined]) {
+      expect(problemsAfter((s) => void (s['fields'] = { f1: { name: 'when', type: 'date', multi: false, dateShow } }))).toEqual([])
+    }
+    expect(problemsAfter((s) => void (s['fields'] = { f1: { name: 'when', type: 'date', multi: false, dateShow: 'hours' } }))).toEqual([
+      'fields.f1.dateShow is not day, time or both',
+    ])
   })
 
   it('names a node that is wrong in its title, times, kind or task', () => {

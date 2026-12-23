@@ -1,4 +1,5 @@
 import type { Emphasis } from '../org-code.js'
+import type { DateShow } from '../date-value.js'
 import type { BlockKind, PrimitiveType, TaskState } from './block.js'
 import type { TagColorValue } from './tag-color.js'
 import type { ViewLayout } from './view.js'
@@ -54,9 +55,10 @@ export interface GraphSnapshot {
   tags: Record<string, { id: string; color?: TagColorValue; extends?: string[] }>
   /**
    * Each field by its definition's id. A key no definition names, kept as
-   * Emacs wrote it, is `key:` and the key, typed as text.
+   * Emacs wrote it, is `key:` and the key, typed as text. A Date field also
+   * carries `dateShow`, what its cell shows of a value (docs/plans/date-display.md).
    */
-  fields: Record<string, { name: string; type: PrimitiveType; multi: boolean }>
+  fields: Record<string, { name: string; type: PrimitiveType; multi: boolean; dateShow?: DateShow }>
   nodes: Record<string, SnapshotNode>
   /**
    * Each site's icon, by its site as a web link's address names it (its
@@ -74,6 +76,13 @@ export interface SnapshotNode {
   /** Its text as runs, only when it holds markup; a code block's code is one run. */
   runs?: SnapshotRun[]
   kind?: BlockKind
+  /**
+   * A Date value's block, whose whole text is one Org stamp: the value string
+   * (`2026-10-08`, `2026-10-08T14:00`, a range as two joined by `/`), so a
+   * reader labels it as its field's `dateShow` says. `title` holds the label
+   * the Mac draws with both.
+   */
+  date?: string
   /** A formula row's result as the Mac worked it out (FX2, docs/plans/fx2-formula-rows.md, 2.10). */
   formula?: SnapshotFormula
   note?: string
