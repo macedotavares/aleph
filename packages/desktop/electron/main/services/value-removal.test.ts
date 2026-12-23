@@ -3,7 +3,7 @@
 // Trash lists it, and the undo brings both back as they were. A field hidden
 // (its ×) removes each of its values by the same rule (backlog #1840), and so
 // does a connection's property write, whose undo takes the nodes it made away
-// for good (backlog #1852).
+// for good, as the undo of a tick takes the value block the tick made (backlog #1852).
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -17,11 +17,12 @@ import { renderTrash, trashShown } from '../org-sync/trash-render.js'
 import { renderWorkspace } from '../org-sync/sync.js'
 import { differences, indexState } from '../document/test-support.js'
 import type { Ctx } from './context.js'
-import { createBlock } from './block-edits.js'
+import { createBlock, setTaskState } from './block-edits.js'
 import { addPropertyValue, getBlockProperties } from './block-properties.js'
 import { removeValue, restoreRemovedValue, hideBlockField, unhideBlockField } from './value-removal.js'
 import { applyStepOps, runTool } from './connection-tools.js'
 import { fieldRowId } from './tag-fields.js'
+import { restoreTaskFields } from './tag-tasks.js'
 
 const STAMP = '[2026-11-14 Fri 09:00]'
 const h = (lvl: number, title: string, id: string, extra = '') =>
@@ -31,6 +32,9 @@ const MEETING = id(1)
 const ANA = id(2)
 const WHO = id(3)
 const LEAD = id(4)
+const ROOM = id(5)
+const JOB = id(6)
+const FINISHED = id(8)
 
 // A meeting whose participants field names Ana, who has a place on Home.
 const SOURCE =
@@ -38,9 +42,16 @@ const SOURCE =
   h(2, 'Home', '00000000-0000-0000-0000-000000000008') +
   h(3, 'Christmas campaign', MEETING, `:participantes: [[id:${ANA}][Ana]]\n`) +
   h(3, 'Ana', ANA) +
+  // A #job is a task whose box sets its Boolean finished field.
+  h(3, 'TODO Book the room  :job:', ROOM) +
+  h(2, 'Tags', '00000000-0000-0000-0000-000000000004') +
+  h(3, 'job', JOB, `:TASK: on\n:TASK_FIELD: [[id:${FINISHED}][finished]]\n`) +
+  h(4, 'Fields', id(7), ':KIND: fields\n') +
+  `***** [[ref:${FINISHED}][finished]]\n` +
   h(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
   h(3, 'participantes', WHO, ':TYPE: free\n:MULTI: true\n') +
   h(3, 'lead', LEAD, ':TYPE: free\n:MULTI: false\n') +
+  h(3, 'finished', FINISHED, ':TYPE: boolean\n:MULTI: false\n') +
   // The anchors a load would make, written, so a load of the saved files makes none anew.
   h(1, 'Library', '00000000-0000-0000-0000-000000000002') +
   h(1, 'Calendar', '00000000-0000-0000-0000-000000000003')
@@ -238,6 +249,45 @@ describe("a connection's property write (backlog #1852)", () => {
     expect(values()).toEqual([ANA, node])
     expect(trashShown(db)).toEqual([])
     expect(places(node)).toEqual([])
+    expect(loadReadsOtherwise()).toEqual([])
+  })
+})
+
+describe('the undo of a tick on a task whose box sets a field (backlog #1852)', () => {
+  const finished = () => getBlockProperties(ctx(), ROOM).find((p) => p.propertyId === FINISHED)?.values.map((v) => v.refBlockId) ?? []
+  const exists = (blockId: string) => db.prepare('SELECT 1 FROM blocks WHERE id = ?').get(blockId) !== undefined
+  /** The window's undo of a tick: the box back, then the fields as they were. */
+  const untick = (fields: Parameters<typeof restoreTaskFields>[1]) => {
+    setTaskState(ctx(), ROOM, 'todo')
+    restoreTaskFields(ctx(), fields)
+  }
+
+  it('takes the value block the tick made away for good, and leaves what a load of the files builds', () => {
+    expect(loadReadsOtherwise()).toEqual([])
+    const tick = setTaskState(ctx(), ROOM, 'done')
+    const made = present(finished()[0])
+    expect(loadReadsOtherwise()).toEqual([])
+    untick(tick.fields)
+    expect(loadReadsOtherwise()).toEqual([])
+    expect(finished()).toEqual([])
+    expect(exists(made)).toBe(false)
+    expect(inTrash(made)).toBe(false)
+    // The redo ticks it again, and the undo takes that one away too.
+    const again = setTaskState(ctx(), ROOM, 'done')
+    expect(loadReadsOtherwise()).toEqual([])
+    untick(again.fields)
+    expect(finished()).toEqual([])
+    expect(loadReadsOtherwise()).toEqual([])
+  })
+
+  it('keeps the block the field held before the tick, with its text', () => {
+    const own = createBlock(ctx(), 'false', null, null, '').block.id
+    addPropertyValue(ctx(), { id: fieldRowId(ROOM, FINISHED), blockId: ROOM, propertyId: FINISHED }, 'false', own)
+    const tick = setTaskState(ctx(), ROOM, 'done')
+    untick(tick.fields)
+    expect(finished()).toEqual([own])
+    expect(db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(own)).toBe('false')
+    expect(inTrash(own)).toBe(false)
     expect(loadReadsOtherwise()).toEqual([])
   })
 })
