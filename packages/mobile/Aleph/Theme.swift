@@ -344,6 +344,30 @@ nonisolated enum Face {
         .custom(name("GeistMono", weight), size: size(of: style), relativeTo: style)
     }
 
+    /// The Mac's modifier keys in code (backlog #1821): Geist Mono has no ⌃ ⌘ ⌥,
+    /// and the system's stand-ins draw them at about two thirds of a letter's
+    /// height, so they come from the desktop's subset of JetBrains Mono, 'Aleph
+    /// Keys' (`Fonts/AlephKeys.ttf`, made by `scripts/keys-font.py`), which
+    /// draws them near a capital's height. ⇧ is Geist Mono's own, as on the Mac.
+    static let keysName = "AlephKeys-Regular"
+    static let keyCharacters: Set<Character> = ["\u{2303}", "\u{2318}", "\u{2325}"]
+
+    static func keys(_ style: Font.TextStyle) -> Font {
+        .custom(keysName, size: size(of: style), relativeTo: style)
+    }
+
+    /// `code` with each modifier key Geist Mono lacks set in the keys' face, at `style`'s size.
+    static func keyed(_ code: AttributedString, _ style: Font.TextStyle) -> AttributedString {
+        var out = code
+        var i = out.characters.startIndex
+        while i < out.characters.endIndex {
+            let next = out.characters.index(after: i)
+            if keyCharacters.contains(out.characters[i]) { out[i..<next].font = keys(style) }
+            i = next
+        }
+        return out
+    }
+
     /// The tag icon, the desktop's, as one glyph at U+E000 one em of the
     /// text it stands in, its gap to the name inside its advance
     /// (`Fonts/AlephTag.ttf`, made by `scripts/tag-glyph-font.py`).
