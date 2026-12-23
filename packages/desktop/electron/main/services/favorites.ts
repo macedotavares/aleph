@@ -2,9 +2,9 @@
 // (docs/plans/split-placements.md, seam 9).
 
 import { randomUUID } from 'node:crypto'
-import { ANCHOR_BLOCK_IDS, FAVORITES_BLOCK_ID, type Placement, type BlockWithPlacement } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, FAVORITES_BLOCK_ID, type Placement, type BlockWithPlacement, now as clockNow } from '@aleph/shared'
 import { indexToKey } from '@aleph/org'
-import { nowMs, AppError, toPlacement, type Ctx } from './context.js'
+import { AppError, toPlacement, type Ctx } from './context.js'
 import { pluckGet, rawGet, countOr, rawAll } from './sql-rows.js'
 import { mentionRow, type JoinedRow } from './references.js'
 import { splitTags, completeRows, tagsCsvSql } from './complete-rows.js'
@@ -20,7 +20,7 @@ function isAnchorId(id: string): boolean {
 // --- pinned (Favorites) — sidebar quick-access -----------------------------
 
 export function pinBlock(ctx: Ctx, blockId: string): Placement {
-  const now = nowMs()
+  const now = clockNow()
 
   if (isAnchorId(blockId)) {
     throw AppError.invalidInput('anchor blocks cannot be pinned')

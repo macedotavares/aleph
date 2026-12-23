@@ -17,9 +17,10 @@ import {
   dayBlockId,
   nowDate,
   type CalendarPath,
+  now as clockNow,
 } from '@aleph/shared'
 import { DAYS_BLOCK_ID } from '@aleph/org'
-import { AppError, nowMs, type Ctx } from './context.js'
+import { AppError, type Ctx } from './context.js'
 import { findCalendarChild, calendarPosition } from './calendar-blocks.js'
 import { settleCalendarTagsOf } from './calendar-tags.js'
 import { settleTrashHeld } from './trash-held.js'
@@ -83,7 +84,7 @@ export function getOrCreateDate(ctx: Ctx, year: number, month: number, day: numb
     if (found === null) throw AppError.notFound(`${year}-${month}-${day}, not in this version`)
     return found
   }
-  const now = nowMs()
+  const now = clockNow()
   const [yearText, monthText, dayText] = calendarHeadings(year, month, day)
 
   const yearNode = findOrCreateCalendarChild(ctx.db, DAYS_BLOCK_ID, 1, yearText, now)

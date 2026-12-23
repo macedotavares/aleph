@@ -9,7 +9,7 @@ import { auditSend } from '../audit.js'
 import { existsSync } from 'node:fs'
 import { availableParallelism, setPriority } from 'node:os'
 import { APP_MODEL } from '@aleph/embeddings'
-import { envWithClockOffset, type RankInput, type SemanticStatus } from '@aleph/shared'
+import { envWithClockOffset, type RankInput, type SemanticStatus, now as clockNow } from '@aleph/shared'
 import type { Ctx, SemanticPort } from './context.js'
 import type { ChangeSetBody } from '../change-sets.js'
 import { GatheredChanges } from '../semantic/changes.js'
@@ -218,7 +218,7 @@ export function startSemanticIndex(options: SemanticIndexOptions): SemanticIndex
       gathered.add(body)
     },
     saved() {
-      const now = Date.now()
+      const now = clockNow()
       firstSave ??= now
       lastSave = now
       if (passTimer !== null) clearTimeout(passTimer)

@@ -14,12 +14,12 @@ Showing 50 of 851, most imported first.
 - `present` (function) packages/shared/src/present.ts, 263 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 103 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 90 files
+- `now` (function) packages/shared/src/clock.ts, 86 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 84 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 49 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 43 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 42 files
 - `CODE_KIND` (const) packages/shared/src/types/block.ts, 35 files
-- `now` (function) packages/shared/src/clock.ts, 34 files
 - `Block` (interface) packages/shared/src/types/block.ts, 33 files
 - `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 33 files
 - `PrimitiveType` (type) packages/shared/src/types/block.ts, 32 files
@@ -39,9 +39,9 @@ Showing 50 of 851, most imported first.
 - `Placement` (interface) packages/shared/src/types/block.ts, 23 files
 - `formatOrgLink` (function) packages/shared/src/org-label.ts, 23 files
 - `TEMPLATE_KIND` (const) packages/shared/src/types/block.ts, 22 files
+- `nowDate` (function) packages/shared/src/clock.ts, 22 files
 - `PropertyDefinition` (interface) packages/shared/src/types/block.ts, 21 files
 - `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 18 files
-- `nowDate` (function) packages/shared/src/clock.ts, 18 files
 - `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 17 files
 - `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 17 files
 - `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 17 files
@@ -133,12 +133,11 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1816, most imported first.
+Showing 60 of 1815, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 157 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 140 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 55 files
-- `nowMs` (function) packages/desktop/electron/main/services/context.ts, 43 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files
 - `SessionOpen` (interface) packages/desktop/electron/main/session/context.ts, 17 files
 - `pluckGet` (function) packages/desktop/electron/main/services/sql-rows.ts, 16 files
@@ -195,6 +194,7 @@ Showing 60 of 1816, most imported first.
 - `reconcileLibraryFilingOf` (function) packages/desktop/electron/main/services/library-filing.ts, 7 files
 - `renderFolder` (function) packages/desktop/electron/main/org-sync/sync.ts, 7 files
 - `soleLinkTarget` (function) packages/desktop/electron/main/services/canonical.ts, 7 files
+- `toPlacement` (function) packages/desktop/electron/main/services/context.ts, 7 files
 
 ## packages/desktop/src
 

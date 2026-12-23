@@ -31,7 +31,7 @@
 import type { RelinkedFromTrash, RestoredFromTrash, TakenPlainNode, TrashRestoreUndo, TrashUnlinked } from '@aleph/shared'
 import { ownLabel, readUnlinked, readValueFrom, unlinkedColumn } from '@aleph/org'
 import type { Database } from 'better-sqlite3'
-import { nowMs, type Ctx } from './context.js'
+import { type Ctx } from './context.js'
 import { statement } from '../db/statements.js'
 import { bringBack } from './take-away.js'
 import { trashBlock } from './trash.js'
@@ -40,6 +40,7 @@ import { reconcileLibraryFiling } from './library-filing.js'
 import { labelFollows, nodeValueLabel } from './value-labels.js'
 import { unlink } from './library-dissolve.js'
 import { keepValueFrom } from './value-removal.js'
+import { now as clockNow } from '@aleph/shared/clock'
 
 const PLUCK = { pluck: true }
 
@@ -78,7 +79,7 @@ export function restoreFromTrash(ctx: Ctx, blockId: string): RestoredFromTrash {
  */
 function relink(db: Database, blockId: string, node: { content: string; kind: string | null }, record: TrashUnlinked): RelinkedFromTrash {
   const name = nodeValueLabel(node.content, node.kind)
-  const now = nowMs()
+  const now = clockNow()
   const out: RelinkedFromTrash = {
     blockId,
     record,
@@ -156,7 +157,7 @@ function namedAnywhere(db: Database, id: string): boolean {
 /** The undo of `restoreFromTrash`: what it put back plain again, the block in the Trash, and its records on its trash row. */
 export function unrestoreFromTrash(ctx: Ctx, u: TrashRestoreUndo): void {
   const { db } = ctx
-  const now = nowMs()
+  const now = clockNow()
   db.transaction(() => {
     const { relinked } = u
     if (relinked !== null) {

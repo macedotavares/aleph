@@ -45,9 +45,10 @@ import { CARD_DEFAULT_FIELDS,
   type ViewSort,
   type ViewSortKey,
   type DrawerViewLines,
-  type LibrarySettings, present, viewLayout, fieldValueLabel, type DateShow } from '@aleph/shared'
+  type LibrarySettings, present, viewLayout, fieldValueLabel, type DateShow,
+  now as clockNow } from '@aleph/shared'
 import { updateWorkspaceSettings } from '../workspace-settings.js'
-import { AppError, nowMs, type Ctx } from './context.js'
+import { AppError, type Ctx } from './context.js'
 import { statement } from '../db/statements.js'
 import { stripOrgLinks } from './org-links.js'
 import { shownLabel } from './value-labels.js'
@@ -232,7 +233,7 @@ export function setBlockView(ctx: Ctx, blockId: string, view: BlockView | null):
     throw AppError.invalidInput('a tag, a field and their containers take no view')
   }
   checkViewFields(db, view)
-  const now = nowMs()
+  const now = clockNow()
   const shown = view?.showFields == null ? view : { ...view, showFields: [...new Set(view.showFields)] }
   writeViewRow(db, blockId, shown, now)
   // The Library's view is the folder's settings', and no file's (EA12c).

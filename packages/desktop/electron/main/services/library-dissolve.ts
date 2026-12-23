@@ -30,11 +30,11 @@
 // Delete everywhere also keeps what it made plain on the node's trash row,
 // which the Trash's Restore reads (`trash-relink.ts`).
 
-import { hostTimeZone, newBlockId } from '@aleph/shared'
+import { hostTimeZone, newBlockId, now as clockNow } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
 import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, parseFragment, unescapeOrgLabel, unlinkedColumn, type FragmentNode } from '@aleph/org'
 import type { DissolvedLibraryNode, LibraryNodeUsage, TrashUnlinked } from '@aleph/shared'
-import { AppError, nowMs, type Ctx } from './context.js'
+import { AppError, type Ctx } from './context.js'
 import { statement } from '../db/statements.js'
 import { fieldCount, CANONICAL_ORDER } from './node-places.js'
 import { liveAmong, livenessOf, reconcileLibraryFiling, reconcileLibraryFilingOf, standIns, valueTargets, type Liveness } from './library-filing.js'
@@ -188,7 +188,7 @@ export function dissolveLibraryNode(ctx: Ctx, blockId: string, everywhere = fals
     | undefined
   if (node === undefined) throw AppError.notFound(blockId)
 
-  const now = nowMs()
+  const now = clockNow()
   const live = livenessOf(db)
   const text = stripOrgLinks(node.content)
   const receipt: DissolvedLibraryNode = { blockId, copies: [], standIns: [], mentions: [], values: [] }
@@ -324,7 +324,7 @@ function unshareCopies(db: Database, copies: DissolvedLibraryNode['copies']): st
 /** Undo of `dissolveLibraryNode`: the node, its places, its tags, its links. */
 export function undissolveLibraryNode(ctx: Ctx, receipt: DissolvedLibraryNode): void {
   const { db } = ctx
-  const now = nowMs()
+  const now = clockNow()
   const { kept } = receipt
   if (kept === undefined) restoreBlock(ctx, receipt.blockId)
   for (const id of receipt.everywhere?.standIns ?? []) restoreBlock(ctx, id)

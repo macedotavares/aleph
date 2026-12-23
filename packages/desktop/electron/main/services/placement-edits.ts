@@ -3,9 +3,9 @@
 // (docs/plans/split-placements.md, seam 10).
 
 import { randomUUID } from 'node:crypto'
-import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, type Placement } from '@aleph/shared'
+import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, type Placement, now as clockNow } from '@aleph/shared'
 import { PROPERTIES_BLOCK_ID, FIELDS_KIND, TEMPLATE_KIND } from '@aleph/org'
-import { AppError, nowMs, toPlacement, type Ctx } from './context.js'
+import { AppError, toPlacement, type Ctx } from './context.js'
 import { requireRow, rawGet } from './sql-rows.js'
 import { resolveTagForTemplateBlock, syncTagTemplate } from './tag-blocks.js'
 import { fieldsParentOfPlacement, reconcileTagFields } from './typed-field-rows.js'
@@ -45,7 +45,7 @@ export function createPlacement(
   if (parentId !== null && isInsideItself(ctx.db, blockId, parentId)) {
     throw AppError.invalidInput('a block cannot be placed inside itself')
   }
-  const now = nowMs()
+  const now = clockNow()
   const placementId = givenId ?? randomUUID()
   const reference = isReference ?? false
   // A node the trash holds, given a place outside it: a pin an undo puts back.
@@ -218,7 +218,7 @@ function syncTemplateAbove(ctx: Ctx, newParentId: string): void {
   } catch {
     resolved = null // why: as createBlock reads it: an error walking the chain leaves the templates alone.
   }
-  if (resolved !== null) syncTagTemplate(ctx, resolved[1], nowMs())
+  if (resolved !== null) syncTagTemplate(ctx, resolved[1], clockNow())
 }
 
 export function movePlacement(
@@ -267,7 +267,7 @@ export function movePlacement(
   if (rows === 0) {
     throw AppError.notFound(placementId)
   }
-  if (entering) ensureDefinitionRow(ctx.db, before.block_id, nowMs())
+  if (entering) ensureDefinitionRow(ctx.db, before.block_id, clockNow())
   // Out of the Library (to Home), or under a parent that is gone: where the
   // node sits changed, so does whether it is filed.
   if (!restoringLibrary) reconcileLibraryFiling(ctx, before.block_id)

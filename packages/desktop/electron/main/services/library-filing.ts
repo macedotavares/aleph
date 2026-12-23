@@ -36,8 +36,8 @@
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
 import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, parseOrgLink } from '@aleph/org'
-import { ANCHOR_BLOCK_IDS, OPTIONS_KIND, QUOTE_KIND, generateKeyBetween, type Placement, present } from '@aleph/shared'
-import { AppError, nowMs, type Ctx } from './context.js'
+import { ANCHOR_BLOCK_IDS, OPTIONS_KIND, QUOTE_KIND, generateKeyBetween, type Placement, present, now } from '@aleph/shared'
+import { AppError, type Ctx } from './context.js'
 import { isCalendarBlock } from './calendar-blocks.js'
 import { isSchemaBlock } from './schema-blocks.js'
 import { positionAfterLast } from './positions.js'
@@ -647,7 +647,7 @@ export function fileInLibrary(db: Database, blockId: string): Placement {
     blockId,
     parentId: LIBRARY_BLOCK_ID,
     position: libraryPosition(db, blockId),
-    createdAt: nowMs(),
+    createdAt: now(),
     isReference: false,
   }
   statement(
