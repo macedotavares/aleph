@@ -241,6 +241,36 @@ test('the caret going back into a row ends the row selection', async () => {
   }
 })
 
+// Two selected rows show the rows' toolbar, which stands on the popovers'
+// surface and owns no key. Read as a popover, it held ↑, ↓ and Enter from
+// 2026-12-10 (backlog #1746).
+test('with the rows toolbar over the selection, ↓ and Enter put the caret back too', async () => {
+  const ws = await launchWith(TREE)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Notebook')
+    const select = async () => {
+      await text(page, 'Alpha').click()
+      await page.keyboard.press('ControlOrMeta+ArrowLeft')
+      for (let i = 0; i < 3; i++) await page.keyboard.press('Shift+ArrowDown')
+      expect(await selectedRows(page)).toEqual(['Alpha', 'Bravo'])
+      await expect(page.locator('.floating-toolbar')).toBeVisible()
+    }
+    const rows = await page.locator('.block-editor-input').count()
+    for (const key of ['ArrowDown', 'Enter']) {
+      await select()
+      await page.keyboard.press(key)
+      await expect.poll(() => caret(page)).toMatchObject({ text: 'Alpha' })
+      expect(await selectedRows(page)).toEqual([])
+      await expect(page.locator('.floating-toolbar')).toHaveCount(0)
+    }
+    // Enter put the caret back and made no row.
+    await expect(page.locator('.block-editor-input')).toHaveCount(rows)
+  } finally {
+    await ws.close()
+  }
+})
+
 test('Opt+↑/↓ go by paragraph, a row being one', async () => {
   const ws = await launchWith(TREE)
   const { page } = ws

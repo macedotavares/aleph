@@ -1638,8 +1638,8 @@ export function useOutlinerShortcuts(
 // as for the arrow keys (`OutlinerContext`): when an undo takes away a day's
 // only row, the + takes its place, not the first row of the references
 // below.
-// Anything that owns the keyboard while it is open.
-const KEYBOARD_OWNER = '.overlay-surface, [role="dialog"], .global-search-modal'
+// Anything that owns the keyboard while open. A floating toolbar owns no key: its buttons take no focus (#1746).
+const KEYBOARD_OWNER = '.overlay-surface:not(.floating-toolbar), [role="dialog"], .global-search-modal'
 // A click or an Escape this recent means the user chose where focus went.
 const DELIBERATE_MS = 300
 
@@ -1800,10 +1800,10 @@ export function useFocusKeeper(
       scheduleRestore()
     }
     function onPointerDown(e: PointerEvent) {
-      // A press inside a menu or dialog is not a choice of focus: the
-      // menu's Delete removes the row, and focus should follow the outline.
+      // A press inside a menu, a dialog or a toolbar is no choice of focus:
+      // the Delete in each removes rows, and focus should follow the outline.
       const t = e.target as Element | null
-      if (t?.closest?.(KEYBOARD_OWNER)) return
+      if (t?.closest?.(`${KEYBOARD_OWNER}, .floating-toolbar`)) return
       deliberateAt = Date.now()
     }
     function onKeyDownCapture(e: KeyboardEvent) {
