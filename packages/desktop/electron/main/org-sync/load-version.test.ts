@@ -156,10 +156,13 @@ import { listWholeFolder, readOrgTexts } from '../workspace-folder.js'
 // (docs/plans/built-text.md, D5 to D7, migration v59), which a load before it took for fields of the node's: each row a
 // tag with a formula builds gets its line, by D6's rule, and a row no tag builds reads as its `:TEXT:`. The corpus's
 // `standup` and `retro` and seven rows, one for each case of the rule.
+// Version 45 (backlog #104): a value line with no label naming an id no block has stays text, which the corpus does not hold, so the digest held.
 // Its digest moved without a raise with migration v60 (docs/plans/built-text.md, D9, stage 3): a load ends with
 // `builds_owed` holding every tag with a formula, so the session builds each row from what its file holds, and the
 // migration logs the same at the upgrade, so a kept index holds what a load builds. The corpus's `standup` and `retro`.
-const RECORDED = { version: 44, digest: '46da636a4b7c97de' }
+// Version 46 (backlog #1783): when one id has a value line with no label and one with a label, the node takes the label
+// whichever line comes first, where 45 made no node when the bare line came first. The corpus holds no such pair.
+const RECORDED = { version: 46, digest: '46da636a4b7c97de' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 

@@ -23,6 +23,8 @@ struct RowView: View {
     var search: RowSearch? = nil
     /// A search's result new since its last look: a light wash on the row.
     var fresh = false
+    /// The heading of the group this result starts, in a grouped search (backlog #1792).
+    var head: GroupHeads.Heading? = nil
     let toggle: () -> Void
 
     @Environment(Graph.self) private var graph
@@ -40,6 +42,39 @@ struct RowView: View {
     static let indent: CGFloat = 24
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            // A group's heading stands over its first result, outside the row's own tap (backlog #1792).
+            if let head {
+                GroupHeadView(heading: head)
+                    .padding(.leading, CGFloat(row.depth) * Self.indent)
+            }
+            rowBody
+        }
+    }
+
+    private var rowBody: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            // Its path above it, lined up with its text, when it is a result of a search that shows paths (backlog #1778).
+            if let crumbs = resultPath {
+                ResultPathLine(crumbs: crumbs)
+                    .padding(.leading, 28)
+            }
+            rowLine
+        }
+        .padding(.vertical, gap)
+        .opacity(pending ? 0.6 : 1)
+        .padding(.top, row.ruled ? ListRule.space : 0)
+        .padding(.leading, CGFloat(row.depth) * Self.indent)
+        .background { if fresh { RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Ink.newWash) } }
+        .background(alignment: .leading) { RowGuides(depth: row.depth) }
+        .overlay(alignment: .top) { if row.ruled { ListRule(depth: row.depth) } }
+        .contentShape(Rectangle())
+        .onTapGesture { if !pending { nav.open(shownId) } }
+        .accessibilityHint(pending ? "Waiting for the Mac to file it" : "")
+    }
+
+    /// The row's line: the bullet, a task's box, the text, the note and, while open, the fields.
+    private var rowLine: some View {
         HStack(alignment: .top, spacing: 0) {
             bullet
             if let task = node.task {
@@ -59,7 +94,7 @@ struct RowView: View {
                         // The chips whole, then the path, a long one keeping its end (decision 17).
                         HStack(spacing: 0) {
                             if let chips {
-                                Text(chips).lineLimit(1).fixedSize()
+                                RowText.chipText(chips).textRenderer(TagChipGrounds()).lineLimit(1).fixedSize()
                             }
                             if chips != nil, s.crumbs != nil {
                                 Text("  ").font(Face.text(.footnote))
@@ -74,7 +109,11 @@ struct RowView: View {
                         }
                     }
                 } else {
-                    RowContent(id: shownId, node: shown)
+                    RowContent(id: shownId, node: shown, details: resultDetails)
+                    // Its pictures under its text, above its note, as the Mac's figures (backlog #1771).
+                    RowPictures(node: shown)
+                    // A web link's card, where the Mac shows one (backlog #1772); none on a search's result.
+                    LinkCardsView(node: shown)
                 }
                 if let note = node.note, !note.isEmpty {
                     if let s = search {
@@ -96,23 +135,36 @@ struct RowView: View {
                 if isOpen, let filter = node.filter, node.kind != "search" {
                     FilterLine(filter: filter)
                 }
-                if isOpen, let fields = node.fields, !fields.isEmpty {
-                    FieldsView(fields: fields)
-                        .padding(.top, 3)
+                if isOpen, let s = graph.snapshot {
+                    let lines = FieldTable.lines(of: node, in: s)
+                    if !lines.isEmpty {
+                        FieldsView(lines: lines)
+                            .padding(.top, 3)
+                    }
+                    // A search's view chip, between its fields and its results, as the Mac's.
+                    if let chip = SavedSearchView.chip(of: node, in: s) {
+                        ViewChipLine(chip: chip)
+                    }
                 }
             }
             Spacer(minLength: 0)
         }
-        .padding(.vertical, gap)
-        .opacity(pending ? 0.6 : 1)
-        .padding(.top, row.ruled ? ListRule.space : 0)
-        .padding(.leading, CGFloat(row.depth) * Self.indent)
-        .background { if fresh { RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Ink.newWash) } }
-        .background(alignment: .leading) { RowGuides(depth: row.depth) }
-        .overlay(alignment: .top) { if row.ruled { ListRule(depth: row.depth) } }
-        .contentShape(Rectangle())
-        .onTapGesture { if !pending { nav.open(shownId) } }
-        .accessibilityHint(pending ? "Waiting for the Mac to file it" : "")
+    }
+
+    /// The view of the search this row is a result of, when it is one.
+    private var resultView: SnapshotView? {
+        row.resultOf.flatMap { graph.snapshot?.nodes[$0]?.view }
+    }
+
+    /// The result's path, when its search shows paths: worked out from the rows that hold it (`SearchIndex.crumbs`).
+    private var resultPath: [String]? {
+        resultView?.paths == true ? graph.search.crumbs(of: row.node) : nil
+    }
+
+    /// The result's values in the fields its search shows, at the end of its line.
+    private var resultDetails: String? {
+        guard let view = resultView, let s = graph.snapshot else { return nil }
+        return SavedSearchView.details(of: node, fields: SavedSearchView.shownFields(view), in: s)
     }
 
     /// The row's text column on the Search page: its width less the bullet's
@@ -129,7 +181,8 @@ struct RowView: View {
     }
 
     private var bullet: some View {
-        let content = !row.cycle && (row.holds ?? Outline.hasContent(node))
+        // A capture the Mac hasn't filed holds nothing yet, whatever its tags give.
+        let content = !row.cycle && (row.holds ?? Outline.hasContent(node, in: pending ? nil : graph.snapshot))
         return Bullet(glyph: glyph, tint: tint, haloStops: haloStops, closedWithContent: content && !isOpen)
             .frame(height: line)
             .frame(width: 24, alignment: .leading)
@@ -222,12 +275,16 @@ struct RowContent: View {
     let id: String
     let node: SnapshotNode
     var font: Font = Face.text(.body)
+    /// The face `font` is, for the chips' ground to centre on its capitals (`TagChipGrounds`).
+    var reference: ChipReference = .geist
     /// A search's matches, and where the text starts (`RowText.text`); a code block takes neither.
     var marks: [Range<Int>] = []
     var from = 0
     var showTags = true
     /// At most this many lines, on a search's result.
     var lines: Int? = nil
+    /// The values of the fields a saved search shows, muted after the text and its tags (backlog #1778).
+    var details: String? = nil
 
     @Environment(Graph.self) private var graph
     /// Leading near the desktop's line 1.5.
@@ -236,7 +293,9 @@ struct RowContent: View {
     var body: some View {
         switch node.kind {
         case "code":
-            Text(node.runs?.first?.s ?? node.title)
+            // Coloured by its language as the desktop does (`CodeTokens`); plain when it has none.
+            let code = node.runs?.first?.s ?? node.title
+            Text(CodeTokens.attributed(code, language: node.codeLanguage) ?? AttributedString(code))
                 .font(Face.code(.callout))
                 .lineLimit(lines)
                 .padding(.vertical, 6)
@@ -256,43 +315,110 @@ struct RowContent: View {
         }
     }
 
-    private var text: some View {
-        RowText.text(
+    /// The row's task count after its text, in the faint caption face, when its list holds tasks (#1780).
+    private var count: Text {
+        guard let c = graph.derived.taskCounts[id] else { return Text("") }
+        return Text(" \(Text(c.label).font(Face.text(.caption)).monospacedDigit().foregroundStyle(Ink.faint))")
+    }
+
+    /// The values a saved search shows, after an en space, in the footnote face and the muted ink: the Mac's caption at the row's end.
+    private var detailsText: Text {
+        guard let details else { return Text("") }
+        return Text("\u{2002}\(Text(details).font(Face.text(.footnote)).monospacedDigit().foregroundStyle(Ink.muted))")
+    }
+
+    @ViewBuilder private var text: some View {
+        let words = RowText.text(
             of: node, tags: graph.snapshot?.tags ?? [:], icons: graph.siteIcons, isTag: graph.derived.tagOf[id] != nil,
             showTags: showTags, marks: marks, from: from, linkIcon: { graph.snapshot?.nodes[$0]?.icon }
         )
+        let text = Text("\(words)\(count)\(detailsText)")
             .font(font)
             .lineLimit(lines)
             .lineSpacing(leading)
             .foregroundStyle(Ink.ink)
             .tint(Ink.accentHover)
             .fixedSize(horizontal: false, vertical: true)
+        // Only a row with chips draws through the renderer that grounds them.
+        if showTags, node.tags?.isEmpty == false {
+            text.textRenderer(TagChipGrounds(reference: reference))
+        } else {
+            text
+        }
     }
 }
 
-/// A row's fields, one line each: the field's name, then its values, a
-/// value that is a node a link to it.
+/// A row's fields, one line each, as the Mac's Properties table lists them
+/// (`FieldTable`): the field's current name, then its values, a value that is
+/// a node a link to it; a time Aleph fills in, in the muted ink; or
+/// "Required" on an empty field a tag requires, as the Mac marks it.
 struct FieldsView: View {
-    let fields: [FieldValues]
+    let lines: [FieldTable.Line]
 
     @Environment(Graph.self) private var graph
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            ForEach(fields, id: \.field) { f in
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(graph.snapshot?.fields[f.field]?.name ?? f.field)
+            ForEach(lines, id: \.field) { line in
+                HStack(alignment: alignment(of: line), spacing: 8) {
+                    Text(graph.snapshot?.fields[line.field]?.name ?? line.field)
                         .foregroundStyle(Ink.faint)
                         .frame(width: 96, alignment: .leading)
                         .lineLimit(1)
-                    Text(values(f.values, field: f.field))
-                        .foregroundStyle(Ink.ink)
-                        .tint(Ink.accentHover)
-                        .fixedSize(horizontal: false, vertical: true)
+                    cell(line)
                 }
                 .font(Face.text(.subheadline))
             }
         }
+    }
+
+    private func alignment(of line: FieldTable.Line) -> VerticalAlignment {
+        guard case .values = line.cell, Self.isYesNo(line.field, in: graph.snapshot) else { return .firstTextBaseline }
+        return .center
+    }
+
+    @ViewBuilder private func cell(_ line: FieldTable.Line) -> some View {
+        switch line.cell {
+        case .values(let values):
+            if let ticks = Self.ticks(values, field: line.field, in: graph.snapshot) {
+                // A yes/no value is the task's box, read only: ticked for yes (#1782).
+                HStack(spacing: 6) {
+                    ForEach(Array(ticks.enumerated()), id: \.offset) { _, yes in
+                        TaskBox(done: yes)
+                            .accessibilityElement()
+                            .accessibilityLabel(yes ? "Yes" : "No")
+                    }
+                }
+            } else {
+                Text(self.values(values, field: line.field))
+                    .foregroundStyle(Ink.ink)
+                    .tint(Ink.accentHover)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        case .time(let value):
+            // The node's own time, read only, labelled as the field's Show setting says (`DateLabel`).
+            Text(DateLabel.text(value, show: .init(graph.snapshot?.fields[line.field]?.dateShow)) ?? value)
+                .foregroundStyle(Ink.muted)
+                .fixedSize(horizontal: false, vertical: true)
+        case .required:
+            // The desktop's hint: the caption size, semibold, in the warning ink, its letters spaced 0.04 em.
+            Text("Required")
+                .font(Face.text(.caption, weight: .semibold))
+                .tracking(0.5)
+                .foregroundStyle(Ink.warn)
+                .accessibilityLabel("Required. One of this node’s tags requires this property.")
+        }
+    }
+
+    /// Whether the field is a yes/no one, which the Mac draws as a checkbox.
+    static func isYesNo(_ field: String, in snapshot: GraphSnapshot?) -> Bool {
+        snapshot?.fields[field]?.type == "boolean"
+    }
+
+    /// A yes/no field's values as boxes, ticked for `true` as the Mac reads a value; nil for any other field.
+    static func ticks(_ values: [String], field: String, in snapshot: GraphSnapshot?) -> [Bool]? {
+        guard isYesNo(field, in: snapshot), !values.isEmpty else { return nil }
+        return values.map { (snapshot?.nodes[$0]?.title ?? $0).lowercased() == "true" }
     }
 
     private func values(_ values: [String], field: String) -> AttributedString {

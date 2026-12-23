@@ -19,6 +19,8 @@ nonisolated struct VisibleRow: Identifiable, Sendable, Equatable {
     var values: [String]? = nil
     /// The first of a formula's list, with rows typed above it: a rule stands between them.
     var ruled = false
+    /// The search node it is a result of, whose view says what it shows besides its text (backlog #1778).
+    var resultOf: String? = nil
 }
 
 nonisolated enum Outline {
@@ -41,8 +43,15 @@ nonisolated enum Outline {
     }
 
     /// Whether a row has something to open: rows, results, a list's items or fields.
-    static func hasContent(_ node: SnapshotNode) -> Bool {
-        !children(of: node).isEmpty || !(node.fields ?? []).isEmpty || !values(of: node).isEmpty
+    static func hasContent(_ node: SnapshotNode, in s: GraphSnapshot? = nil) -> Bool {
+        !children(of: node).isEmpty || hasFields(node, in: s) || !values(of: node).isEmpty
+    }
+
+    /// Whether a row shows fields when open: the lines its table lists (`FieldTable`), or with no
+    /// snapshot to read its tags in, the values it holds.
+    static func hasFields(_ node: SnapshotNode, in s: GraphSnapshot?) -> Bool {
+        guard let s else { return !(node.fields ?? []).isEmpty }
+        return !FieldTable.lines(of: node, in: s).isEmpty
     }
 
     /// The filter a node's rows show by: its own list's, else the one it sits under,
@@ -76,10 +85,11 @@ nonisolated enum Outline {
                 var visible = VisibleRow(id: k, node: row.id, depth: depth, clone: row.clone == true, cycle: cycle)
                 visible.ruled = i == typed && typed > 0
                 visible.parent = key
+                if node.kind == "search" { visible.resultOf = id }
                 // Under a filter, a row opens on the rows it shows there: its bullet says so.
                 if within != nil, let child = snapshot.nodes[row.id] {
                     let under = children(of: row.id, child, within: filter(of: child, above: below))
-                    visible.holds = !under.isEmpty || !(child.fields ?? []).isEmpty || !values(of: child).isEmpty
+                    visible.holds = !under.isEmpty || hasFields(child, in: snapshot) || !values(of: child).isEmpty
                 }
                 out.append(visible)
                 if !cycle, open.contains(k) {
@@ -106,6 +116,10 @@ nonisolated struct DocumentRow: Identifiable, Sendable, Equatable {
     let node: String
     /// 1 for a row of the page itself, 2 for a row under that, and so on; nil for a paragraph.
     let heading: Int?
+    /// The key of the row it sits under, "" for the page itself.
+    var parent = ""
+    /// The search node it is a result of, whose view says what it shows besides its text (backlog #1792).
+    var resultOf: String? = nil
 }
 
 extension Outline {
@@ -127,10 +141,11 @@ extension Outline {
                 let under = node.kind == "search" || i >= typed || path.contains(row.id)
                     ? []
                     : children(of: row.id, child, within: filter(of: child, above: below))
+                let resultOf = node.kind == "search" ? id : nil
                 if under.isEmpty {
-                    out.append(DocumentRow(id: k, node: row.id, heading: nil))
+                    out.append(DocumentRow(id: k, node: row.id, heading: nil, parent: key, resultOf: resultOf))
                 } else {
-                    out.append(DocumentRow(id: k, node: row.id, heading: depth))
+                    out.append(DocumentRow(id: k, node: row.id, heading: depth, parent: key, resultOf: resultOf))
                     walk(row.id, key: k, depth: depth + 1, path: path.union([row.id]), above: below)
                 }
             }
@@ -150,6 +165,12 @@ nonisolated struct Derived: Sendable {
     let dayOf: [String: String]
     /// Each place's Made here: the notes made there, newest first, as the Mac lists them.
     var madeHere: [String: [String]] = [:]
+    /// Each row's count of done and all tasks directly under it (#1780).
+    var taskCounts: [String: TaskCount] = [:]
+    /// Each tag's name to the nodes carrying it, or a tag that extends it, newest edit first, as the Mac's "Tagged with this".
+    var taggedWith: [String: [String]] = [:]
+    /// Each field's definition id to the nodes holding it with a value and no tag giving it, by name, as the Mac's "Held by".
+    var heldBy: [String: [String]] = [:]
 
     static let empty = Derived(backlinks: [:], tagOf: [:], dayOf: [:])
 
@@ -178,8 +199,70 @@ nonisolated struct Derived: Sendable {
             dayOf: Dictionary(s.days.map { ($1, $0) }, uniquingKeysWith: { a, _ in a }),
             madeHere: made.mapValues { ids in
                 ids.sorted { ((s.nodes[$0]?.created ?? 0), $0) > ((s.nodes[$1]?.created ?? 0), $1) }
-            }
+            },
+            taskCounts: TaskCount.all(in: s.nodes),
+            taggedWith: tagged(in: s),
+            heldBy: held(in: s)
         )
+    }
+
+    /// A tag and every tag it extends, by name, itself first; a loop in `extends` is walked once.
+    static func lineage(of tag: String, in s: GraphSnapshot) -> [String] {
+        var seen: [String] = []
+        var queue = [tag]
+        while let next = queue.popLast() {
+            guard !seen.contains(next) else { continue }
+            seen.append(next)
+            queue.append(contentsOf: s.tags[next]?.extends ?? [])
+        }
+        return seen
+    }
+
+    /// Each tag's carriers: a node counts for every tag it carries and for each tag those extend, once however many.
+    static func tagged(in s: GraphSnapshot) -> [String: [String]] {
+        var by: [String: Set<String>] = [:]
+        for (id, node) in s.nodes {
+            for tag in node.tags ?? [] {
+                for name in lineage(of: tag, in: s) { by[name, default: []].insert(id) }
+            }
+        }
+        return by.mapValues { ids in
+            ids.sorted { ((s.nodes[$0]?.updated ?? 0), $0) > ((s.nodes[$1]?.updated ?? 0), $1) }
+        }
+    }
+
+    /// The fields a tag gives its carriers: the definitions in the rows of its `fields` node, and those of the tags it extends.
+    static func givenFields(by tag: String, in s: GraphSnapshot) -> Set<String> {
+        var out: Set<String> = []
+        for name in lineage(of: tag, in: s) {
+            guard let node = s.nodes[s.tags[name]?.id ?? ""] else { continue }
+            for row in node.rows ?? [] {
+                guard let schema = s.nodes[row.id], schema.kind == "fields" else { continue }
+                out.formUnion((schema.rows ?? []).map(\.id))
+            }
+        }
+        return out
+    }
+
+    /// Each field's ad hoc holders: nodes with a value for it that none of their tags gives, by name.
+    static func held(in s: GraphSnapshot) -> [String: [String]] {
+        var given: [String: Set<String>] = [:]
+        var by: [String: [String]] = [:]
+        for (id, node) in s.nodes {
+            for field in node.fields ?? [] where !field.values.isEmpty {
+                let fromTags = (node.tags ?? []).contains { tag in
+                    if given[tag] == nil { given[tag] = givenFields(by: tag, in: s) }
+                    return given[tag]?.contains(field.field) == true
+                }
+                if !fromTags { by[field.field, default: []].append(id) }
+            }
+        }
+        return by.mapValues { ids in
+            ids.sorted {
+                let a = (s.nodes[$0]?.title ?? "").lowercased(), b = (s.nodes[$1]?.title ?? "").lowercased()
+                return a == b ? $0 < $1 : a < b
+            }
+        }
     }
 }
 

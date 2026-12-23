@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 835, most imported first.
+Showing 50 of 840, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 262 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 103 files
@@ -18,7 +18,7 @@ Showing 50 of 835, most imported first.
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 49 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 43 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 40 files
-- `CODE_KIND` (const) packages/shared/src/types/block.ts, 34 files
+- `CODE_KIND` (const) packages/shared/src/types/block.ts, 35 files
 - `Block` (interface) packages/shared/src/types/block.ts, 33 files
 - `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 32 files
 - `PrimitiveType` (type) packages/shared/src/types/block.ts, 32 files
@@ -29,15 +29,15 @@ Showing 50 of 835, most imported first.
 - `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 27 files
 - `SearchQuery` (interface) packages/shared/src/types/search.ts, 26 files
 - `displayTagName` (function) packages/shared/src/tag-name.ts, 26 files
+- `BlockKind` (type) packages/shared/src/types/block.ts, 25 files
 - `KeptFormula` (type) packages/shared/src/types/formula.ts, 25 files
 - `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 25 files
 - `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 24 files
 - `TaskState` (type) packages/shared/src/types/block.ts, 24 files
 - `formatOrgLink` (function) packages/shared/src/org-label.ts, 24 files
-- `BlockKind` (type) packages/shared/src/types/block.ts, 23 files
 - `Placement` (interface) packages/shared/src/types/block.ts, 23 files
+- `BlockView` (interface) packages/shared/src/types/view.ts, 22 files
 - `TEMPLATE_KIND` (const) packages/shared/src/types/block.ts, 22 files
-- `BlockView` (interface) packages/shared/src/types/view.ts, 21 files
 - `PropertyDefinition` (interface) packages/shared/src/types/block.ts, 21 files
 - `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 17 files
 - `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 17 files
@@ -80,6 +80,7 @@ Showing 40 of 112, most imported first.
 - `parseSolePlacementHeading` (function) packages/org/src/links.ts, 5 files
 - `yearFile` (function) packages/org/src/folder.ts, 5 files
 - `PartRead` (interface) packages/org/src/part.ts, 4 files
+- `PropertyDef` (interface) packages/org/src/serialize-types.ts, 4 files
 - `SerializeData` (interface) packages/org/src/serialize-types.ts, 4 files
 - `buildPropertySlugIndex` (function) packages/org/src/slugify.ts, 4 files
 - `createdOfId` (function) packages/org/src/timestamp.ts, 4 files
@@ -89,7 +90,6 @@ Showing 40 of 112, most imported first.
 - `ANCHOR_FILE` (const) packages/org/src/folder.ts, 3 files
 - `CALENDAR_DIR` (const) packages/org/src/folder.ts, 3 files
 - `PROPERTIES_KIND` (const) packages/org/src/types.ts, 3 files
-- `PropertyDef` (interface) packages/org/src/serialize-types.ts, 3 files
 - `drawerId` (function) packages/org/src/drawer-id.ts, 3 files
 - `extractInlineLinks` (function) packages/org/src/property-values.ts, 3 files
 - `formatOrgTimestamp` (function) packages/org/src/timestamp.ts, 3 files
@@ -137,17 +137,17 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1793, most imported first.
+Showing 60 of 1804, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 156 files
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 137 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 138 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 55 files
 - `nowMs` (function) packages/desktop/electron/main/services/context.ts, 42 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files
 - `SessionOpen` (interface) packages/desktop/electron/main/session/context.ts, 17 files
 - `pluckGet` (function) packages/desktop/electron/main/services/sql-rows.ts, 16 files
 - `positionAfterLast` (function) packages/desktop/electron/main/services/positions.ts, 16 files
-- `stripOrgLinks` (function) packages/desktop/electron/main/services/org-links.ts, 14 files
+- `stripOrgLinks` (function) packages/desktop/electron/main/services/org-links.ts, 15 files
 - `auditScope` (function) packages/desktop/electron/main/audit.ts, 13 files
 - `isCalendarBlock` (function) packages/desktop/electron/main/services/calendar-blocks.ts, 13 files
 - `readOrgFileRecords` (function) packages/desktop/electron/main/org-file-state.ts, 13 files
@@ -171,6 +171,7 @@ Showing 60 of 1793, most imported first.
 - `WriteSteps` (interface) packages/desktop/electron/main/services/context.ts, 9 files
 - `blobId` (function) packages/desktop/electron/main/org-file-state.ts, 9 files
 - `buildAncestorPaths` (function) packages/desktop/electron/main/services/ancestor-paths.ts, 9 files
+- `effectiveFieldIds` (function) packages/desktop/electron/main/services/tag-lineage.ts, 9 files
 - `fieldCount` (function) packages/desktop/electron/main/services/node-places.ts, 9 files
 - `getBlockView` (function) packages/desktop/electron/main/services/views.ts, 9 files
 - `lineageOf` (function) packages/desktop/electron/main/services/tag-lineage.ts, 9 files
@@ -178,17 +179,16 @@ Showing 60 of 1793, most imported first.
 - `reconcileLibraryFiling` (function) packages/desktop/electron/main/services/library-filing.ts, 9 files
 - `restTriggers` (function) packages/desktop/electron/main/db/triggers.ts, 9 files
 - `syncTagTemplate` (function) packages/desktop/electron/main/services/tag-blocks.ts, 9 files
+- `BehindEntry` (interface) packages/desktop/electron/main/services/labels-behind.ts, 8 files
 - `addPropertyValue` (function) packages/desktop/electron/main/services/block-properties.ts, 8 files
 - `addTag` (function) packages/desktop/electron/main/services/tag-edits.ts, 8 files
 - `blocksAtOrBelow` (function) packages/desktop/electron/main/services/tag-lineage.ts, 8 files
-- `effectiveFieldIds` (function) packages/desktop/electron/main/services/tag-lineage.ts, 8 files
 - `fieldCountSql` (const) packages/desktop/electron/main/services/node-places.ts, 8 files
 - `getTagContainer` (function) packages/desktop/electron/main/services/tag-blocks.ts, 8 files
 - `openDatabase` (function) packages/desktop/electron/main/db/index.ts, 8 files
 - `runSteps` (function) packages/desktop/electron/main/services/write-line.ts, 8 files
 - `settleCalendarTags` (function) packages/desktop/electron/main/services/calendar-tags.ts, 8 files
 - `trashBlock` (function) packages/desktop/electron/main/services/trash.ts, 8 files
-- `BehindEntry` (interface) packages/desktop/electron/main/services/labels-behind.ts, 7 files
 - `CELL_FORMULA` (const) packages/desktop/electron/main/services/formula-cells.ts, 7 files
 - `OrgFileRecord` (interface) packages/desktop/electron/main/org-file-state.ts, 7 files
 - `askAway` (function) packages/desktop/electron/main/workspace-folder.ts, 7 files
@@ -202,7 +202,7 @@ Showing 60 of 1793, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2005, most imported first.
+Showing 60 of 2010, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 150 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 57 files
@@ -211,7 +211,7 @@ Showing 60 of 2005, most imported first.
 - `historyStore` (const) packages/desktop/src/services/history/history-store.ts, 48 files
 - `useOutlinerContext` (function) packages/desktop/src/contexts/OutlinerContext.tsx, 44 files
 - `useTopicVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 34 files
-- `useNavigationContext` (function) packages/desktop/src/contexts/NavigationContext.tsx, 29 files
+- `useNavigationContext` (function) packages/desktop/src/contexts/NavigationContext.tsx, 30 files
 - `useShownCheck` (const) packages/desktop/src/lib/shown-check.ts, 28 files
 - `useBlock` (function) packages/desktop/src/hooks/useBlock.ts, 22 files
 - `serializeEditorDOM` (function) packages/desktop/src/lib/editor-dom.ts, 21 files

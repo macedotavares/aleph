@@ -4,7 +4,8 @@
 // another phone, or any other reader, checks a file against these; the
 // desktop's tests hold what it writes to them.
 
-import { SNAPSHOT_FILE, type GraphSnapshot } from './types/snapshot.js'
+import { isSnapshotSetBy, SNAPSHOT_FILE, type GraphSnapshot } from './types/snapshot.js'
+import { VIEW_SORT_KEYS, type ViewSortKey } from './types/view.js'
 import { DATE_SHOWS, parseDateValue } from './date-value.js'
 import { isPhoneCapture } from './types/capture.js'
 
@@ -61,6 +62,14 @@ function tagsProblems(s: Snapshot, out: string[]): void {
   }
   for (const [name, t] of Object.entries(s.tags)) {
     if (!isObj(t) || typeof t.id !== 'string') out.push(`tags.${name} has no id`)
+    else if (t.fields !== undefined) {
+      // The fields a node carrying it has (backlog #1774): each a field the snapshot lists.
+      eachItem(t.fields, `tags.${name}.fields`, out, (f, i) => {
+        if (!isObj(f) || typeof f['field'] !== 'string' || (f['required'] !== undefined && f['required'] !== true))
+          out.push(`tags.${name}.fields[${i}] is not a tag's field`)
+        else if (isObj(s.fields) && !(f['field'] in s.fields)) out.push(`tags.${name}.fields[${i}] names no field: ${f['field']}`)
+      })
+    }
   }
 }
 
@@ -75,6 +84,34 @@ function siteIconsProblems(s: Snapshot, out: string[]): void {
   }
 }
 
+const CARD_KEYS = new Set(['title', 'siteName'])
+
+/** One card's page: an object whose title and site's name are strings when there, and which holds nothing else. */
+function linkPreviewProblems(page: unknown, at: string, out: string[]): void {
+  if (!isObj(page)) {
+    out.push(`${at} is not an object`)
+    return
+  }
+  for (const [k, v] of Object.entries(page)) {
+    if (!CARD_KEYS.has(k)) out.push(`${at} holds ${k}, which a card has not`)
+    else if (typeof v !== 'string') out.push(`${at}.${k} is not a string`)
+  }
+}
+
+/** The cards' pages (docs/plans/web-link-pill.md), each by a web address. */
+function linkPreviewsProblems(s: Snapshot, out: string[]): void {
+  if (s.linkPreviews === undefined) return
+  if (!isObj(s.linkPreviews)) {
+    out.push('linkPreviews is not an object')
+    return
+  }
+  for (const [address, page] of Object.entries(s.linkPreviews)) {
+    const at = `linkPreviews[${address}]`
+    if (!/^https?:\/\//i.test(address)) out.push(`${at} is not a web address`)
+    linkPreviewProblems(page, at, out)
+  }
+}
+
 function fieldsProblems(s: Snapshot, out: string[]): void {
   if (!isObj(s.fields)) {
     out.push('fields is not an object')
@@ -83,6 +120,8 @@ function fieldsProblems(s: Snapshot, out: string[]): void {
   for (const [id, f] of Object.entries(s.fields)) {
     if (!isObj(f) || typeof f.name !== 'string' || typeof f.multi !== 'boolean' || !TYPES.has(f.type)) out.push(`fields.${id} is not a field`)
     else if (f.dateShow !== undefined && !DATE_SHOWS.includes(f.dateShow)) out.push(`fields.${id}.dateShow is not day, time or both`)
+    else if (f.setBy !== undefined && (f.type !== 'date' || !isSnapshotSetBy(f.setBy)))
+      out.push(`fields.${id}.setBy is not created, edited or done on a Date field`)
   }
 }
 
@@ -170,17 +209,59 @@ function lookProblems(n: SnapshotNode, at: string, out: string[]): void {
   for (const k of ['icon', 'cover'] as const) if (n[k] !== undefined && typeof n[k] !== 'string') out.push(`${at}.${k} is not a string`)
 }
 
+/**
+ * A search node's view (backlog #1778): on a search node alone, each field it
+ * names one the snapshot lists, and a flag `true` when there.
+ */
+function viewProblems(n: SnapshotNode, at: string, s: Snapshot, out: string[]): void {
+  const v: unknown = n.view
+  if (!isObj(v)) {
+    out.push(`${at}.view is not an object`)
+    return
+  }
+  if (n.kind !== 'search') out.push(`${at}.view is on a node that is no search`)
+  const field = (id: unknown, where: string) => {
+    if (typeof id !== 'string') out.push(`${where} is not a field's id`)
+    else if (isObj(s.fields) && !(id in s.fields)) out.push(`${where} names no field: ${id}`)
+  }
+  const sort = v['sort']
+  if (sort !== undefined) {
+    if (!isObj(sort) || !VIEW_SORT_KEYS.includes(sort['by'] as ViewSortKey) || (sort['desc'] !== undefined && sort['desc'] !== true))
+      out.push(`${at}.view.sort is not a sort`)
+    else if (sort['field'] !== undefined) field(sort['field'], `${at}.view.sort.field`)
+  }
+  if (v['group'] !== undefined) field(v['group'], `${at}.view.group`)
+  if (v['show'] !== undefined)
+    eachItem(v['show'], `${at}.view.show`, out, (id, i) => {
+      field(id, `${at}.view.show[${i}]`)
+    })
+  for (const k of ['hideDone', 'paths']) if (v[k] !== undefined && v[k] !== true) out.push(`${at}.view.${k} is not true`)
+}
+
+/** A node's tags a Calendar level gives it and the fields × took off it, each a list of names (backlog #1774). */
+function namesProblems(n: SnapshotNode, at: string, out: string[]): void {
+  for (const k of ['implied', 'hidden'] as const) {
+    if (n[k] === undefined) continue
+    eachItem(n[k], `${at}.${k}`, out, (x, i) => {
+      if (typeof x !== 'string') out.push(`${at}.${k}[${i}] is not a string`)
+    })
+  }
+}
+
 function nodeProblems(n: SnapshotNode, at: string, s: Snapshot, known: Known, out: string[]): void {
   if (typeof n.title !== 'string') out.push(`${at}.title is not a string`)
   lookProblems(n, at, out)
   if (typeof n.created !== 'number' || typeof n.updated !== 'number') out.push(`${at} has no times`)
   if (n.kind !== undefined && !KINDS.has(n.kind)) out.push(`${at}.kind is ${n.kind}`)
+  if (n.codeLanguage !== undefined && (typeof n.codeLanguage !== 'string' || n.codeLanguage === '')) out.push(`${at}.codeLanguage is not a language id`)
   if (n.date !== undefined && (typeof n.date !== 'string' || parseDateValue(n.date) === null)) out.push(`${at}.date is not a date value`)
   if (n.formula !== undefined) formulaProblems(n.formula, `${at}.formula`, out)
   // A list is of nodes or of plain values, never both (FX6).
   if (n.results !== undefined && isObj(n.formula) && n.formula.items !== undefined) out.push(`${at} lists both results and formula.items`)
   if (n.task !== undefined && !TASKS.has(n.task)) out.push(`${at}.task is ${n.task}`)
   nodeListsProblems(n, at, known, out)
+  namesProblems(n, at, out)
+  if (n.view !== undefined) viewProblems(n, at, s, out)
   if (n.fields === undefined) return
   eachItem(n.fields, `${at}.fields`, out, (f, i) => {
     if (!isObj(f) || typeof f['field'] !== 'string' || !Array.isArray(f['values'])) out.push(`${at}.fields[${i}] is not a field's values`)
@@ -209,6 +290,7 @@ export function snapshotProblems(v: unknown): string[] {
   daysProblems(s, known, out)
   tagsProblems(s, out)
   siteIconsProblems(s, out)
+  linkPreviewsProblems(s, out)
   fieldsProblems(s, out)
   for (const [id, n] of Object.entries(nodes)) {
     const at = `nodes.${id}`

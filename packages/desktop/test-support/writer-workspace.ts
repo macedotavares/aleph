@@ -541,6 +541,28 @@ export const BASE_SCENARIOS: ReadonlyArray<readonly [name: string, run: (ctx: Ct
     },
   ],
   [
+    // A node with no name taken as a value is written with an empty label on
+    // its holder's line, which the catch-up writes once it is named; one
+    // taken while its name is typed is written with the name at the typing's
+    // end (backlog #91, `labels-catch-up.test.ts` for a save in between).
+    'after nodes with no name taken as values and named: one in the Library named after, one on Home taken while its name is typed (backlog #91)',
+    (ctx, check) => {
+      const made = createBlock(ctx, '', null, null, 'a0').block.id
+      addTag(ctx, made, 'note')
+      addPropertyValue(ctx, { id: 'e1', blockId: STEP, propertyId: DIRECTOR }, '', made)
+      check('a value naming a node with no name, filed in the Library')
+      updateBlock(ctx, made, 'Wo', null, { labels: 'later' })
+      updateBlock(ctx, made, 'Wong', null, { labels: 'later' })
+      settleLabels(ctx, made)
+      check('named, its typing done')
+      const typed = createBlock(ctx, '', null, HOME, 'zz').block.id
+      updateBlock(ctx, typed, 'Chen', null, { labels: 'later' })
+      addPropertyValue(ctx, { id: 'e2', blockId: PROJECT, propertyId: DIRECTOR }, '', typed)
+      settleLabels(ctx, typed)
+      check('a row on Home taken as a value while its name is typed')
+    },
+  ],
+  [
     'after a property set by a formula: its formula row written and typed, then Set by back to You, the row kept (FX4)',
     (ctx, check) => {
       updatePropertyDefinition(ctx, DIRECTOR, { setBy: 'formula' })

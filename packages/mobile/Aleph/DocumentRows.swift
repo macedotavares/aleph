@@ -8,6 +8,7 @@ struct DocumentRowView: View {
     let node: SnapshotNode
 
     @Environment(Navigator.self) private var nav
+    @Environment(Graph.self) private var graph
     /// The first line's height, which a task's box centres on.
     @ScaledMetric(relativeTo: .body) private var line: CGFloat = 22
     @ScaledMetric(relativeTo: .body) private var gap: CGFloat = 6
@@ -22,19 +23,43 @@ struct DocumentRowView: View {
         }
     }
 
+    /// The view of the search this row is a result of, when it is one.
+    private var resultView: SnapshotView? {
+        row.resultOf.flatMap { graph.snapshot?.nodes[$0]?.view }
+    }
+
+    private var resultPath: [String]? {
+        resultView?.paths == true ? graph.search.crumbs(of: row.node) : nil
+    }
+
+    private var resultDetails: String? {
+        guard let view = resultView, let s = graph.snapshot else { return nil }
+        return SavedSearchView.details(of: node, fields: SavedSearchView.shownFields(view), in: s)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
+            // A result's path above it, when its search shows paths, as on an outline's result (backlog #1792).
+            if let crumbs = resultPath {
+                ResultPathLine(crumbs: crumbs)
+            }
             HStack(alignment: .top, spacing: 8) {
                 if let task = node.task {
                     TaskBox(done: task == "done").frame(height: line)
                 }
-                if let depth = row.heading {
-                    RowContent(id: row.node, node: node, font: Self.headingFont(depth))
-                } else {
-                    RowContent(id: row.node, node: node)
+                VStack(alignment: .leading, spacing: 3) {
+                    if let depth = row.heading {
+                        RowContent(id: row.node, node: node, font: Self.headingFont(depth), reference: depth <= 2 ? .title : .geist)
+                    } else {
+                        RowContent(id: row.node, node: node, details: resultDetails)
+                    }
+                    // Its pictures under its text, as on an outline's row (backlog #1771).
+                    RowPictures(node: node)
                 }
                 Spacer(minLength: 0)
             }
+            // A web link's card, where the Mac shows one (backlog #1772).
+            LinkCardsView(node: node)
             if let note = node.note, !note.isEmpty {
                 Text(note)
                     .font(Face.text(.footnote))

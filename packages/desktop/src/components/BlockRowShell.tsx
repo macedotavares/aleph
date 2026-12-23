@@ -135,6 +135,10 @@ interface BlockRowShellProps {
   // pops in afterwards.
   asyncBelow?: boolean
 
+  // What the row still reads for `below`, its own rows: an opening body
+  // grows once they are in (backlog #1523).
+  belowWaiting?: boolean | undefined
+
   // Suppresses DnD initiation on the row's bullet (useOutlinerDnD's
   // mousedown handler bails when this is set). Informational rows
   // mirror a block whose canonical placement is elsewhere; dragging
@@ -194,6 +198,7 @@ export function BlockRowShell({
   onRowClick,
   layoutId,
   asyncBelow = false,
+  belowWaiting,
   dndDisabled = false,
   pillMode = false,
 }: BlockRowShellProps) {
@@ -405,7 +410,7 @@ export function BlockRowShell({
           )
         ) : (
           hasBelow && (
-            <CollapsibleBody open={!collapsed} className="outline-item-children" clipAlways duration={MOTION.flow}>
+            <CollapsibleBody open={!collapsed} className="outline-item-children" clipAlways duration={MOTION.flow} waiting={belowWaiting}>
               {below}
             </CollapsibleBody>
           )

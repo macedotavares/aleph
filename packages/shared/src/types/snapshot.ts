@@ -2,7 +2,7 @@ import type { Emphasis } from '../org-code.js'
 import type { DateShow } from '../date-value.js'
 import type { BlockKind, PrimitiveType, TaskState } from './block.js'
 import type { TagColorValue } from './tag-color.js'
-import type { ViewLayout } from './view.js'
+import type { ViewLayout, ViewSortKey } from './view.js'
 
 // The graph as the phone reads it (M2, docs/plans/m2-snapshot-and-captures.md):
 // a snapshot the desktop writes whole into the workspace folder's `.aleph/`
@@ -51,14 +51,18 @@ export interface GraphSnapshot {
   roots: { home: string; library: string; calendar: string; tags: string; pinned: string[] }
   /** Each calendar day's id by its date, `2026-10-20`. */
   days: Record<string, string>
-  /** Each tag by its name, in Org form (`displayTagName` shows it). */
-  tags: Record<string, { id: string; color?: TagColorValue; extends?: string[] }>
+  /**
+   * Each tag by its name, in Org form (`displayTagName` shows it). `fields`
+   * lists the fields a node carrying it has (backlog #1774).
+   */
+  tags: Record<string, { id: string; color?: TagColorValue; extends?: string[]; fields?: SnapshotTagField[] }>
   /**
    * Each field by its definition's id. A key no definition names, kept as
    * Emacs wrote it, is `key:` and the key, typed as text. A Date field also
-   * carries `dateShow`, what its cell shows of a value (docs/plans/date-display.md).
+   * carries `dateShow`, what its cell shows of a value (docs/plans/date-display.md),
+   * and `setBy` when Aleph fills it in from the node's own times (backlog #1774).
    */
-  fields: Record<string, { name: string; type: PrimitiveType; multi: boolean; dateShow?: DateShow }>
+  fields: Record<string, { name: string; type: PrimitiveType; multi: boolean; dateShow?: DateShow; setBy?: SnapshotSetBy }>
   nodes: Record<string, SnapshotNode>
   /**
    * Each site's icon, by its site as a web link's address names it (its
@@ -67,6 +71,26 @@ export interface GraphSnapshot {
    * when there are none.
    */
   siteIcons?: Record<string, string>
+  /**
+   * The page behind each web address the Mac shows a card for (a link's
+   * preview, docs/plans/web-link-pill.md), by the address as the rows' `web`
+   * runs name it: only the addresses a row of the snapshot holds. A reader
+   * draws the card under each row holding the address. Left out when there
+   * are none.
+   */
+  linkPreviews?: Record<string, SnapshotLinkPreview>
+}
+
+/**
+ * A web page as its card shows it on the Mac. Its picture stays on the Mac,
+ * which keeps none in the folder. A card with no `title` is a page behind a
+ * sign-in, which the Mac shows by its address.
+ */
+export interface SnapshotLinkPreview {
+  /** The page's title. */
+  title?: string
+  /** The site's own name (`og:site_name`); a reader shows the address's host when there is none. */
+  siteName?: string
 }
 
 /** A live block the outline reaches, or a field's value. */
@@ -76,6 +100,13 @@ export interface SnapshotNode {
   /** Its text as runs, only when it holds markup; a code block's code is one run. */
   runs?: SnapshotRun[]
   kind?: BlockKind
+  /**
+   * A code block's language, as the Mac colours it: the id of one of the
+   * languages in `CODE_LANGUAGES` (`python`, `bash`, `xml` for HTML). Absent
+   * when the block's header names none or names one the Mac doesn't colour,
+   * which a reader draws as plain code.
+   */
+  codeLanguage?: string
   /**
    * A Date value's block, whose whole text is one Org stamp: the value string
    * (`2026-10-08`, `2026-10-08T14:00`, a range as two joined by `/`), so a
@@ -132,6 +163,12 @@ export interface SnapshotNode {
    */
   layout?: ViewLayout
   /**
+   * A search node's view (backlog #1778): what its results show besides
+   * their text, and what its view chip names. None when the view sets none
+   * of it.
+   */
+  view?: SnapshotView
+  /**
    * Its icon and its page's cover, the picture's path in the folder
    * (`:ICON:`, `:COVER:`, docs/plans/page-icons-and-covers.md): none on a
    * node that takes neither (a tag, a field, a Calendar node, an image or
@@ -139,6 +176,40 @@ export interface SnapshotNode {
    */
   icon?: string
   cover?: string
+  /**
+   * The tags a Calendar level gives it (Settings › Calendar,
+   * docs/plans/calendar-tags.md), by name: no chip shows them, and their
+   * fields come before those of its `tags`, as the Mac lists them.
+   */
+  implied?: string[]
+  /**
+   * The fields its tags give that × took off it (P3), by definition id:
+   * while one holds no value, it shows nowhere.
+   */
+  hidden?: string[]
+}
+
+/**
+ * The variable a field shows live, read only (docs/plans/system-variables.md):
+ * the node's `created`, its `updated` for `edited`, its `closedAt` for `done`,
+ * none while its task is open.
+ */
+export type SnapshotSetBy = 'created' | 'edited' | 'done'
+
+const SNAPSHOT_SET_BY: readonly unknown[] = ['created', 'edited', 'done'] satisfies SnapshotSetBy[]
+
+/** Whether `x` is a variable the snapshot names a field's `setBy` by; a new one waits until the phone can work its value out. */
+export const isSnapshotSetBy = (x: unknown): x is SnapshotSetBy => SNAPSHOT_SET_BY.includes(x)
+
+/**
+ * A field a tag gives the nodes carrying it, in the order a node lists them:
+ * the fields of the tags it extends first, then its own (`effectiveFieldIds`).
+ * `required` when its nearest binding marks it so; never on a field Aleph or
+ * a formula fills in.
+ */
+export interface SnapshotTagField {
+  field: string
+  required?: true
 }
 
 /**
@@ -169,6 +240,30 @@ export const SNAPSHOT_LIST_ITEMS = 200
  * many items follow them.
  */
 export type SnapshotList = { of: 'nodes'; ids: string[]; more: number } | { of: 'values'; items: string[]; more: number }
+
+/**
+ * A search node's view as its drawer keeps it (`:SORT:`, `:GROUP:`,
+ * `:FILTER:`, `:SHOW:`, docs/plans/views.md). The Mac has already sorted,
+ * grouped and filtered the node's `results` by it, so a reader takes it for
+ * what each result shows and for the view chip's words. Each field is named
+ * by its definition's id, one the snapshot's `fields` lists.
+ */
+export interface SnapshotView {
+  /** What the results are sorted by: their text, their times, or a field's value (`field`); `desc` when high to low. */
+  sort?: { by: ViewSortKey; field?: string; desc?: true }
+  /** The field the results are grouped by. */
+  group?: string
+  /** Done tasks are left out of the results. */
+  hideDone?: true
+  /**
+   * The fields each result shows at the end of its line, in order, when
+   * the view names them, empty when it names none. Left out for the
+   * default: the sort's field, when it sorts by one (`shownFieldIds`).
+   */
+  show?: string[]
+  /** Each result shows its path above it, which a reader works out from the rows that hold it. */
+  paths?: true
+}
 
 /** A filtered list as the Mac shows it: the rows its filter matches, each under its parents. */
 export interface SnapshotFilter {

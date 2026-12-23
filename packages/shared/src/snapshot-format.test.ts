@@ -16,6 +16,7 @@ function snapshot(): Json {
     tags: { task: { id: 'page' } },
     fields: { f1: { name: 'status', type: 'free', multi: false } },
     siteIcons: { 'example.org': 'data:image/png;base64,AAAA' },
+    linkPreviews: { 'https://example.org/notes': { title: 'Notes on gardens', siteName: 'Example' }, 'https://example.org/in': {} },
     nodes: {
       home: {
         title: 'Home',
@@ -114,6 +115,59 @@ describe('a snapshot checked against its format', () => {
     ])
   })
 
+  it('takes a code block\u2019s language as a language id, and names one that is not (backlog #1781)', () => {
+    const language = (codeLanguage: unknown) => problemsAfter((s) => void (node(s, 'page')['codeLanguage'] = codeLanguage))
+    expect(language('python')).toEqual([])
+    expect(language(3)).toEqual(['nodes.page.codeLanguage is not a language id'])
+    expect(language('')).toEqual(['nodes.page.codeLanguage is not a language id'])
+    // A snapshot written before the field has none, and is the format still.
+    expect(problemsAfter(() => {})).toEqual([])
+  })
+
+  it('takes the cards’ pages by web address, each with a title and a site’s name or neither, and names one that is wrong', () => {
+    const cards = (linkPreviews: unknown) => problemsAfter((s) => void (s['linkPreviews'] = linkPreviews))
+    expect(cards({ 'https://example.org/a': { title: 'A page' }, 'http://example.org/b': { siteName: 'Example' } })).toEqual([])
+    expect(cards('cards')).toEqual(['linkPreviews is not an object'])
+    expect(cards({ 'example.org/a': { title: 'A page' } })).toEqual(['linkPreviews[example.org/a] is not a web address'])
+    expect(cards({ 'https://example.org/a': 'A page' })).toEqual(['linkPreviews[https://example.org/a] is not an object'])
+    expect(cards({ 'https://example.org/a': { title: 3, siteName: null } })).toEqual([
+      'linkPreviews[https://example.org/a].title is not a string',
+      'linkPreviews[https://example.org/a].siteName is not a string',
+    ])
+    // The picture stays on the Mac: a card that carries one is not the format.
+    expect(cards({ 'https://example.org/a': { title: 'A page', image: 'data:image/png;base64,AAAA' } })).toEqual([
+      'linkPreviews[https://example.org/a] holds image, which a card has not',
+    ])
+    // A snapshot written before the cards has none, and is the format still.
+    expect(
+      problemsAfter((s) => {
+        delete s['linkPreviews']
+      }),
+    ).toEqual([])
+  })
+
+  it('takes the fields Aleph fills in and a tag’s fields with their Required, and names one that is wrong (backlog #1774)', () => {
+    const made = { name: 'Made', type: 'date', multi: false, setBy: 'created' }
+    const withFilled = (s: Json) => {
+      s['fields'] = { ...(s['fields'] as Json), made }
+      s['tags'] = { task: { id: 'page', fields: [{ field: 'made' }, { field: 'f1', required: true }] } }
+      Object.assign(node(s, 'page'), { implied: ['task'], hidden: ['made'] })
+    }
+    expect(problemsAfter(withFilled)).toEqual([])
+    const madeAs = (change: Json) => (s: Json) => void (s['fields'] = { ...(s['fields'] as Json), made: { ...made, ...change } })
+    for (const setBy of ['edited', 'done']) expect(problemsAfter(madeAs({ setBy }))).toEqual([])
+    const wrong = 'fields.made.setBy is not created, edited or done on a Date field'
+    expect(problemsAfter(madeAs({ setBy: 'today' }))).toEqual([wrong])
+    expect(problemsAfter(madeAs({ type: 'free' }))).toEqual([wrong])
+    expect(problemsAfter((s) => void (s['tags'] = { task: { id: 'page', fields: 'f1' } }))).toEqual(['tags.task.fields is not a list'])
+    expect(problemsAfter((s) => void (s['tags'] = { task: { id: 'page', fields: [{ field: 'f1', required: 'yes' }] } }))).toEqual([
+      "tags.task.fields[0] is not a tag's field",
+    ])
+    expect(problemsAfter((s) => void (s['tags'] = { task: { id: 'page', fields: [{ field: 'f9' }] } }))).toEqual(['tags.task.fields[0] names no field: f9'])
+    expect(problemsAfter((s) => void (node(s, 'page')['implied'] = 'task'))).toEqual(['nodes.page.implied is not a list'])
+    expect(problemsAfter((s) => void (node(s, 'page')['hidden'] = [3]))).toEqual(['nodes.page.hidden[0] is not a string'])
+  })
+
   it('names a node that is wrong in its title, times, kind or task', () => {
     expect(problemsAfter((s) => void (s['nodes'] = { ...(s['nodes'] as Json), page: 'x' }))).toContain('nodes.page is not an object')
     expect(problemsAfter((s) => void (node(s, 'page')['title'] = 4))).toEqual(['nodes.page.title is not a string'])
@@ -192,6 +246,27 @@ describe('a snapshot checked against its format', () => {
     expect(problemsAfter((s) => void (node(s, 'home')['filter'] = { matched: 1, total: 2, shown: { home: ['gone'] } }))).toEqual([
       'nodes.home.filter.shown[home][0] names no node: gone',
     ])
+  })
+
+  it('takes a search node’s view, its fields each one the snapshot lists, and names one that is wrong (backlog #1778)', () => {
+    const viewed =
+      (view: unknown, id = 'home') =>
+      (s: Json) =>
+        void (node(s, id)['view'] = view)
+    expect(problemsAfter(viewed({ sort: { by: 'field', field: 'f1', desc: true }, group: 'f1', hideDone: true, show: ['f1'], paths: true }))).toEqual([])
+    // The sort's field in the trash, and a list that shows none.
+    expect(problemsAfter(viewed({ sort: { by: 'field' }, show: [] }))).toEqual([])
+    expect(problemsAfter(viewed({ sort: { by: 'created' } }))).toEqual([])
+    const at = 'nodes.home.view'
+    expect(problemsAfter(viewed('paths'))).toEqual([`${at} is not an object`])
+    expect(problemsAfter(viewed({ paths: true }, 'page'))).toEqual(['nodes.page.view is on a node that is no search'])
+    expect(problemsAfter(viewed({ sort: { by: 'size' } }))).toEqual([`${at}.sort is not a sort`])
+    expect(problemsAfter(viewed({ sort: { by: 'text', desc: false } }))).toEqual([`${at}.sort is not a sort`])
+    expect(problemsAfter(viewed({ sort: { by: 'field', field: 'f9' } }))).toEqual([`${at}.sort.field names no field: f9`])
+    expect(problemsAfter(viewed({ group: 3 }))).toEqual([`${at}.group is not a field's id`])
+    expect(problemsAfter(viewed({ show: 'f1' }))).toEqual([`${at}.show is not a list`])
+    expect(problemsAfter(viewed({ show: ['f1', 'f9'] }))).toEqual([`${at}.show[1] names no field: f9`])
+    expect(problemsAfter(viewed({ paths: 1, hideDone: 'yes' }))).toEqual([`${at}.hideDone is not true`, `${at}.paths is not true`])
   })
 
   it('names a field’s values that are wrong or name no field, and lets a loose key stand', () => {

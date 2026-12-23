@@ -65,6 +65,7 @@ import { noteBuiltKeys, restBuildsOwedTriggers, settleBuiltRows, type BuiltKeys 
 import { setTrailQuestionFromOrg } from '../services/trail-question.js'
 import { followBehind, seedBehind, type BehindEntry } from '../services/labels-behind.js'
 import { quoteIdent } from '../db/sql.js'
+import { keepBareValueAsText } from './bare-value-links.js'
 
 export interface LoadOptions {
   /**
@@ -1233,7 +1234,7 @@ export function settleUnheadedBlocks(
     const propLinked = new Map<string, string>()
     for (const row of statement(db, 'SELECT ref_block_id, value FROM block_property_values WHERE ref_block_id IS NOT NULL')
       .all() as Array<{ ref_block_id: string; value: string }>) {
-      if (!propLinked.has(row.ref_block_id)) propLinked.set(row.ref_block_id, row.value)
+      if ((propLinked.get(row.ref_block_id) ?? '') === '') propLinked.set(row.ref_block_id, row.value) // a label that names it wins (#1783)
     }
 
     const createStub = (uuid: string, label: string, withLibrary: boolean): boolean => makeStub(db, uuid, label, withLibrary, now)
@@ -1243,10 +1244,9 @@ export function settleUnheadedBlocks(
       if (createStub(uuid, label, library) && library) filed.push(uuid)
     }
     for (const [uuid, label] of propLinked) {
-      if (contentLinked.has(uuid)) continue
-      // A node a rename's catch-up left behind takes the name its note
-      // gives: its holders' labels read its old name here and its new one
-      // there, whichever a load reads first (EA15b part 2d).
+      if (contentLinked.has(uuid) || (label === '' && keepBareValueAsText(db, uuid, trashedSet, behind))) continue
+      // A node a rename's catch-up left behind takes the name its note gives: its holders' labels
+      // read its old name here and its new one there, whichever a load reads first (EA15b part 2d).
       createStub(uuid, behind?.get(uuid)?.name ?? label, false)
     }
   }
