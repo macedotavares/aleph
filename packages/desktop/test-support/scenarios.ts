@@ -8,7 +8,7 @@
 
 import { randomUUID } from 'node:crypto'
 import Database from 'better-sqlite3'
-import { newBlockId, present, type WorkspaceOp } from '@aleph/shared'
+import { FAVORITES_BLOCK_ID, newBlockId, present, type WorkspaceOp } from '@aleph/shared'
 import { addTag, addTagToBlocks, removeTag, putTagBackOnBlocks, removeTagFromBlocks } from '../electron/main/services/tag-edits.js'
 import { setFieldOnBlocks, undoSetFieldOnBlocks } from '../electron/main/services/selection-fields.js'
 import { createBlock, setTaskState, setBlockNote, updateBlock } from '../electron/main/services/block-edits.js'
@@ -49,6 +49,8 @@ import { addTagSlotRow } from '../electron/main/services/tag-containers.js'
 import { fieldRowId } from '../electron/main/services/tag-fields.js'
 import { setBlockView } from '../electron/main/services/views.js'
 import { deleteRendering } from '../electron/main/services/delete-rendering.js'
+import { pinBlock } from '../electron/main/services/favorites.js'
+import { setBlockKind } from '../electron/main/services/search.js'
 import { makeKeptPage } from '../electron/main/services/keep-page.js'
 import { namePlaceHere, setPlaceQuiet, stampMadeAt } from '../electron/main/services/places.js'
 import {
@@ -587,5 +589,67 @@ const LAST_PATHS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check: C
   ],
 ]
 
+/**
+ * What the load walk found once the Trash's Restore joined it (2026-12-23,
+ * docs/plans/restore-puts-links-back.md): after each case's last step the
+ * index holds what a load of the files it saved doesn't build. Each fails
+ * until it is fixed: the test files that fail on it mark it with `it.fails`,
+ * from `WALK_FOUND`, which says why.
+ */
+export const WALK_FOUND = {
+  label: [
+    'after a value labelled other than its node, the node deleted everywhere',
+    'Delete everywhere’s plain node takes the node’s name, its value keeps its own label, and the file holds one',
+  ],
+  code: [
+    'after a code block of three lines, named by a value, deleted everywhere',
+    'Delete everywhere’s plain node takes a code block’s lines as a row’s text, which its heading writes on one line',
+  ],
+  pin: [
+    'after a pinned row under a deleted row, a pinned row under it placed there too, and the first one’s pin taken away',
+    'a row whose one place is under a deleted row stays live, and a load reads it otherwise',
+  ],
+} as const
+
+const WALK_FINDS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check: Check) => void]> = [
+  [
+    WALK_FOUND.label[0],
+    (ctx, check) => {
+      addPropertyValue(ctx, { id: fieldRowId(WRITE, DIRECTOR), blockId: WRITE, propertyId: DIRECTOR }, 'Another name for it', SHARED)
+      check('a value naming the node under another label')
+      dissolveLibraryNode(ctx, SHARED, true)
+      check('deleted everywhere: the plain node holds the node’s name, the value its own label')
+    },
+  ],
+  [
+    WALK_FOUND.code[0],
+    (ctx, check) => {
+      setBlockKind(ctx, SHARED, 'code')
+      updateBlock(ctx, SHARED, 'first line\n  * a list item\nlast line\n', null)
+      addPropertyValue(ctx, { id: fieldRowId(WRITE, DIRECTOR), blockId: WRITE, propertyId: DIRECTOR }, 'first line\n  * a list item\nlast line\n', SHARED)
+      check('a value naming a code block')
+      dissolveLibraryNode(ctx, SHARED, true)
+      check('deleted everywhere: the plain node holds the three lines, as a row')
+    },
+  ],
+  [
+    WALK_FOUND.pin[0],
+    (ctx, check) => {
+      const row = createBlock(ctx, 'A row its pin keeps', null, STEP, 'zz').block.id
+      pinBlock(ctx, row)
+      const under = createBlock(ctx, 'A tagged row under it', null, row, 'a0').block.id
+      addTag(ctx, under, 'task')
+      const further = createBlock(ctx, 'A pinned row further down', null, under, 'a0').block.id
+      pinBlock(ctx, further)
+      createPlacement(ctx, further, row, 'a1')
+      check('a row under the step, kept by its pin, with rows under it')
+      trashBlock(ctx, STEP)
+      check('the step deleted, the row kept by its pin')
+      deleteRendering(ctx, placementOf(ctx.db, row, FAVORITES_BLOCK_ID))
+      check('its pin taken away: its one place is under the deleted step')
+    },
+  ],
+]
+
 /** The writer's cases, then the gaps' and the many-row calls'. */
-export const SCENARIOS = [...BASE_SCENARIOS, ...GAP_SCENARIOS, ...MANY_ROWS, ...LAST_PATHS] as const
+export const SCENARIOS = [...BASE_SCENARIOS, ...GAP_SCENARIOS, ...MANY_ROWS, ...LAST_PATHS, ...WALK_FINDS] as const
