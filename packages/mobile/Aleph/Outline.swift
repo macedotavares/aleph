@@ -27,6 +27,9 @@ nonisolated struct VisibleRow: Identifiable, Sendable, Equatable {
     var cards: [CardSlot]? = nil
     /// How many cards a line of this list holds, so the last line's cards keep the width of the others.
     var columns = 1
+    /// A Template row its day draws from no block (`DrawnTemplate`): `node` is then the Template row, drawn as
+    /// its copy reads, read only.
+    var drawn = false
 }
 
 /// A card in a line: the row it stands for, under the key the row would have in an outline.
@@ -85,24 +88,86 @@ nonisolated enum Outline {
         return (node.rows ?? []).filter { shown.contains($0.id) } + listed(node)
     }
 
+    /// The days whose Template rows a page draws among its rows (`DrawnTemplate`, backlog #1586).
+    struct Drawing {
+        /// What the day the page is, or stands in, draws.
+        var page: DrawnTemplate.Plan?
+        /// Each Calendar day's date by its node id (`Derived.dayOf`): a day met as a row draws its own.
+        var dayOf: [String: String] = [:]
+    }
+
+    /// The rows a list shows with the rows its day draws among them (`DrawnTemplate.Plan.entries`): those of
+    /// its own, then a formula's list after them. A search's results and a Cards list's cards draw none.
+    static func entries(of id: String, _ node: SnapshotNode, shown: [Row], plan: DrawnTemplate.Plan?, cards: Bool) -> [DrawnTemplate.Entry] {
+        let typed = Array(shown.prefix(shown.count - listed(node).count))
+        let rest = shown.dropFirst(typed.count).map(DrawnTemplate.Entry.held)
+        guard let plan, node.kind != "search", !cards else { return typed.map(DrawnTemplate.Entry.held) + rest }
+        return plan.entries(of: id, held: typed, ordered: DrawnTemplate.ordered(node.view)) + rest
+    }
+
+    /// The node a page walks from: its own, or an empty one for a day the snapshot holds no node for, whose
+    /// rows are those it draws.
+    private static func root(_ id: String, in snapshot: GraphSnapshot, drawing: Drawing?) -> SnapshotNode? {
+        if let node = snapshot.nodes[id] { return node }
+        guard drawing?.page?.day == id else { return nil }
+        return SnapshotNode(
+            title: "", runs: nil, kind: nil, note: nil, task: nil, closedAt: nil, created: 0, updated: 0,
+            tags: nil, aliases: nil, fields: nil, rows: nil, results: nil, orphan: nil
+        )
+    }
+
     /// The rows a page shows under `page`, those in `open` opened. With a `width` (the page's, in points), a list laid out
     /// as Cards shows its rows as lines of cards, each level taking `RowView.indent` off the width; without one, as rows.
     /// A card is never opened, so nothing under it is walked.
     /// A Cards list's line ends before each card `breaks` names, so a group's heading stands over a line of its own (backlog #1803).
-    static func rows(of page: String, in snapshot: GraphSnapshot, open: Set<String>, width: CGFloat? = nil, breaks: Set<String> = []) -> [VisibleRow] {
+    /// With `drawing`, a day's rows, and the rows of the copies under it, take the Template rows it draws.
+    static func rows(
+        of page: String, in snapshot: GraphSnapshot, open: Set<String>, width: CGFloat? = nil, breaks: Set<String> = [],
+        drawing: Drawing? = nil
+    ) -> [VisibleRow] {
         var out: [VisibleRow] = []
-        func walk(_ id: String, key: String, depth: Int, path: Set<String>, above: SnapshotFilter?) {
-            guard let node = snapshot.nodes[id] else { return }
+        var plans: [String: DrawnTemplate.Plan?] = [:]
+        /// What a row's rows draw: a day's own, worked out once a walk; any other row's, the day's above it.
+        func plan(of id: String, above: DrawnTemplate.Plan?) -> DrawnTemplate.Plan? {
+            guard let drawing, let day = drawing.dayOf[id] else { return above }
+            if let known = plans[day] { return known }
+            let made = DrawnTemplate.plan(day: day, in: snapshot)
+            plans[day] = .some(made)
+            return made
+        }
+        /// A drawn row, and while it is open the rows under it, every one of them drawn.
+        func walkDrawn(_ seed: DrawnTemplate.Seed, key: String, at i: Int, depth: Int, list: String?) {
+            guard snapshot.nodes[seed.id] != nil else { return }
+            let k = "\(key)/\(i):\(seed.id)"
+            var visible = VisibleRow(id: k, node: seed.id, depth: depth, clone: false, cycle: false)
+            visible.parent = key
+            visible.list = list
+            visible.drawn = true
+            visible.holds = DrawnTemplate.holds(seed, in: snapshot)
+            out.append(visible)
+            guard visible.holds == true, open.contains(k) else { return }
+            for (j, under) in seed.under.enumerated() { walkDrawn(under, key: k, at: j, depth: depth + 1, list: nil) }
+        }
+        func walk(_ id: String, key: String, depth: Int, path: Set<String>, above: SnapshotFilter?, drawn: DrawnTemplate.Plan?) {
+            guard let node = depth == 0 ? root(id, in: snapshot, drawing: drawing) : snapshot.nodes[id] else { return }
             let within = filter(of: node, above: above)
             // A filter on the list's own rows alone (the Library's) stops there: the rows under each show whole.
             let below = within?.ownRows == true ? nil : within
-            let shown = children(of: id, node, within: within)
-            // A formula's list stands after the rows typed there, a rule between the two.
-            let typed = shown.count - listed(node).count
             let cardWidth = width.map { $0 - CGFloat(depth) * RowView.indent }
             let asCards = cardWidth != nil && node.layout == "cards" && node.kind != "formula"
+            let items = Outline.entries(of: id, node, shown: children(of: id, node, within: within), plan: drawn, cards: asCards)
+            // A formula's list stands after the rows typed there, a rule between the two.
+            let typed = items.count - listed(node).count
             var slots: [CardSlot] = []
-            for (i, row) in shown.enumerated() where snapshot.nodes[row.id] != nil {
+            for (i, item) in items.enumerated() {
+                let row: Row
+                switch item {
+                case .held(let held): row = held
+                case .drawn(let seed):
+                    walkDrawn(seed, key: key, at: i, depth: depth, list: id)
+                    continue
+                }
+                guard snapshot.nodes[row.id] != nil else { continue }
                 let k = "\(key)/\(i):\(row.id)"
                 let cycle = path.contains(row.id)
                 if asCards {
@@ -123,9 +188,12 @@ nonisolated enum Outline {
                     let under = children(of: row.id, child, within: filter(of: child, above: below))
                     visible.holds = !under.isEmpty || hasFields(child, in: snapshot) || !values(of: child).isEmpty
                 }
+                // A day, or a copy, with Template rows drawn under it has rows to open.
+                let draws = plan(of: row.id, above: drawn)
+                if draws?.draws(in: row.id) == true, snapshot.nodes[row.id]?.kind != "search" { visible.holds = true }
                 out.append(visible)
                 if !cycle, open.contains(k) {
-                    walk(row.id, key: k, depth: depth + 1, path: path.union([row.id]), above: below)
+                    walk(row.id, key: k, depth: depth + 1, path: path.union([row.id]), above: below, drawn: draws)
                 }
             }
             if let cardWidth, !slots.isEmpty {
@@ -149,7 +217,7 @@ nonisolated enum Outline {
                 out.append(block)
             }
         }
-        walk(page, key: "", depth: 0, path: [page], above: nil)
+        walk(page, key: "", depth: 0, path: [page], above: nil, drawn: drawing?.page)
         return out
     }
 }
@@ -164,28 +232,47 @@ nonisolated struct DocumentRow: Identifiable, Sendable, Equatable {
     var parent = ""
     /// The node whose list it stands in, whose view says what it shows besides its text (backlog #1792, #1803).
     var list: String? = nil
+    /// A Template row its day draws from no block, read as its copy reads (`DrawnTemplate`).
+    var drawn = false
 }
 
 extension Outline {
     /// The rows under `page` read as the desktop reads Document: every row open, a row with rows a heading at
     /// its depth and a row without a paragraph. A search node's results are paragraphs, their own rows closed
     /// (docs/plans/document-view.md, Search results as a document), and so are the nodes of a formula's list.
-    /// A row met again on its own path stops there.
-    static func document(of page: String, in snapshot: GraphSnapshot) -> [DocumentRow] {
+    /// A row met again on its own path stops there. With `drawn`, what the day the page is, or stands in, draws:
+    /// its Template rows stand among the rows, each read as its copy reads.
+    static func document(of page: String, in snapshot: GraphSnapshot, drawn: DrawnTemplate.Plan? = nil) -> [DocumentRow] {
         var out: [DocumentRow] = []
+        func walkDrawn(_ seed: DrawnTemplate.Seed, key: String, at i: Int, depth: Int, list: String?) {
+            guard snapshot.nodes[seed.id] != nil else { return }
+            let k = "\(key)/\(i):\(seed.id)"
+            let opens = DrawnTemplate.holds(seed, in: snapshot)
+            var row = DocumentRow(id: k, node: seed.id, heading: opens ? depth : nil, parent: key, list: list)
+            row.drawn = true
+            out.append(row)
+            guard opens else { return }
+            for (j, under) in seed.under.enumerated() { walkDrawn(under, key: k, at: j, depth: depth + 1, list: nil) }
+        }
         func walk(_ id: String, key: String, depth: Int, path: Set<String>, above: SnapshotFilter?) {
             guard let node = snapshot.nodes[id] else { return }
             let within = filter(of: node, above: above)
             let below = within?.ownRows == true ? nil : within
-            let shown = children(of: id, node, within: within)
-            let typed = shown.count - listed(node).count
-            for (i, row) in shown.enumerated() {
+            let items = entries(of: id, node, shown: children(of: id, node, within: within), plan: drawn, cards: false)
+            let typed = items.count - listed(node).count
+            for (i, item) in items.enumerated() {
+                let row: Row
+                switch item {
+                case .held(let held): row = held
+                case .drawn(let seed):
+                    walkDrawn(seed, key: key, at: i, depth: depth, list: id)
+                    continue
+                }
                 guard let child = snapshot.nodes[row.id] else { continue }
                 let k = "\(key)/\(i):\(row.id)"
-                let under = node.kind == "search" || i >= typed || path.contains(row.id)
-                    ? []
-                    : children(of: row.id, child, within: filter(of: child, above: below))
-                if under.isEmpty {
+                let opens = node.kind != "search" && i < typed && !path.contains(row.id)
+                let under = opens ? children(of: row.id, child, within: filter(of: child, above: below)) : []
+                if under.isEmpty && !(opens && drawn?.draws(in: row.id) == true) {
                     out.append(DocumentRow(id: k, node: row.id, heading: nil, parent: key, list: id))
                 } else {
                     out.append(DocumentRow(id: k, node: row.id, heading: depth, parent: key, list: id))

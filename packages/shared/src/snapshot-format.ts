@@ -300,6 +300,31 @@ function namesProblems(n: SnapshotNode, at: string, out: string[]): void {
   }
 }
 
+/** A copy's Template row and the Template rows a node keeps out (backlog #1586), each a node the snapshot holds. */
+function templateProblems(n: SnapshotNode, at: string, known: Known, out: string[]): void {
+  if (n.templateSource !== undefined) known(n.templateSource, `${at}.templateSource`)
+  if (n.templateDeleted !== undefined)
+    eachItem(n.templateDeleted, `${at}.templateDeleted`, out, (id, i) => {
+      known(id, `${at}.templateDeleted[${i}]`)
+    })
+}
+
+const LEVELS = new Set(['year', 'month', 'day'])
+
+/** The tag each Calendar level gives (backlog #1586): a level's name to a tag the snapshot lists, and nothing else. */
+function calendarTagsProblems(s: Snapshot, out: string[]): void {
+  if (s.calendarTags === undefined) return
+  if (!isObj(s.calendarTags)) {
+    out.push('calendarTags is not an object')
+    return
+  }
+  for (const [level, tag] of Object.entries(s.calendarTags)) {
+    if (!LEVELS.has(level)) out.push(`calendarTags holds ${level}, which is no Calendar level`)
+    else if (typeof tag !== 'string') out.push(`calendarTags.${level} is not a tag's name`)
+    else if (isObj(s.tags) && !Object.hasOwn(s.tags, tag)) out.push(`calendarTags.${level} names no tag: ${tag}`)
+  }
+}
+
 /** A node's view and its cards, each when there. */
 function layoutProblems(n: SnapshotNode, at: string, s: Snapshot, out: string[]): void {
   if (n.view !== undefined) viewProblems(n, at, s, out)
@@ -319,6 +344,7 @@ function nodeProblems(n: SnapshotNode, at: string, s: Snapshot, known: Known, ou
   if (n.task !== undefined && !TASKS.has(n.task)) out.push(`${at}.task is ${n.task}`)
   nodeListsProblems(n, at, known, out)
   namesProblems(n, at, out)
+  templateProblems(n, at, known, out)
   layoutProblems(n, at, s, out)
   if (n.fields === undefined) return
   eachItem(n.fields, `${at}.fields`, out, (f, i) => {
@@ -347,6 +373,7 @@ export function snapshotProblems(v: unknown): string[] {
   rootProblems(s, known, out)
   daysProblems(s, known, out)
   tagsProblems(s, out)
+  calendarTagsProblems(s, out)
   siteIconsProblems(s, out)
   linkPreviewsProblems(s, out)
   fieldsProblems(s, out)

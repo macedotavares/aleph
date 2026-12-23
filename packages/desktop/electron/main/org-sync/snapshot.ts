@@ -66,6 +66,7 @@ import { placementKey, type SerializeData } from '@aleph/org'
 import { loadSerializeData } from './serialize-data.js'
 import { snapshotDate, snapshotField } from './snapshot-dates.js'
 import { withFieldTables } from './snapshot-fields.js'
+import { withTemplates } from './snapshot-template.js'
 import { formulaNodesOf, withFormulas, withLists } from './snapshot-formulas.js'
 import { snapshotView } from './snapshot-view.js'
 import type { SnapshotBuilds, SnapshotBuilt, SnapshotWorked } from './snapshot-builds.js'
@@ -402,7 +403,7 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
     })
   }
 
-  return withFieldTables(db, data.propDefs, {
+  return withTemplates(db, data, withFieldTables(db, data.propDefs, {
     version: 1,
     writtenAt: Date.now(),
     orgSha256: record.sha256,
@@ -419,7 +420,7 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
     tags: Object.fromEntries(tags),
     fields: Object.fromEntries(fields),
     nodes,
-  })
+  }))
 }
 
 // --- the search results -------------------------------------------------------------
