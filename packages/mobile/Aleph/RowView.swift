@@ -178,7 +178,7 @@ struct RowView: View {
 
     /// The result's path, when its search shows paths: worked out from the rows that hold it (`SearchIndex.crumbs`).
     private var resultPath: [String]? {
-        ListInView.showsPath(row.list, in: graph.snapshot) ? graph.search.crumbs(of: row.node) : nil
+        ListInView.showsPath(row.list, in: graph.snapshot) ? graph.search.shownCrumbs(of: row.node) : nil
     }
 
     /// The row's values in the fields its list shows, at the end of its line.
@@ -401,7 +401,8 @@ struct RowContent: View {
         let words = RowText.text(
             of: node, tags: graph.snapshot?.tags ?? [:], icons: graph.siteIcons, isTag: graph.derived.tagOf[id] != nil,
             showTags: showTags, marks: marks, from: from,
-            calendarName: graph.derived.calendar[id]?.name, linkIcon: { graph.snapshot?.nodes[$0]?.icon }
+            calendarName: graph.derived.calendar[id]?.name, linkIcon: { graph.snapshot?.nodes[$0]?.icon },
+            linkLook: { LinkLook.look(of: $0, in: graph.snapshot, tagOf: graph.derived.tagOf) }
         )
         let text = Text("\(words)\(count)\(detailsText)")
             .font(font)
@@ -473,7 +474,7 @@ struct FieldsView: View {
                     }
                 }
             } else {
-                Text(self.values(values, field: line.field))
+                Text(Self.values(values, field: line.field, in: graph.snapshot, tagOf: graph.derived.tagOf))
                     .foregroundStyle(Ink.ink)
                     .tint(Ink.accentHover)
                     .fixedSize(horizontal: false, vertical: true)
@@ -504,11 +505,12 @@ struct FieldsView: View {
         return values.map { (snapshot?.nodes[$0]?.title ?? $0).lowercased() == "true" }
     }
 
-    private func values(_ values: [String], field: String) -> AttributedString {
+    /// A field's values as the line draws them, a node's with its icon before it.
+    static func values(_ values: [String], field: String, in snapshot: GraphSnapshot?, tagOf: [String: String]) -> AttributedString {
         var out = AttributedString()
         for (i, v) in values.enumerated() {
             if i > 0 { out += AttributedString(", ") }
-            switch Self.shown(v, field: field, in: graph.snapshot) {
+            switch Self.shown(v, field: field, in: snapshot) {
             case .result(let text):
                 var a = AttributedString(text)
                 a.font = Face.text(.subheadline).monospacedDigit()
@@ -518,9 +520,9 @@ struct FieldsView: View {
                 a.foregroundColor = Ink.danger
                 out += a
             case .node(let title):
-                var a = AttributedString(title)
-                a.link = RowText.url(of: v)
-                out += a
+                // The node's icon before it, as before a link in a sentence; the value, a link in its target's look.
+                if let icon = snapshot?.nodes[v]?.icon, !icon.isEmpty { out += RowText.iconMark(icon) }
+                out += RowText.link(title, to: v, look: LinkLook.look(of: v, in: snapshot, tagOf: tagOf))
             case .text(let text):
                 out += AttributedString(text)
             }

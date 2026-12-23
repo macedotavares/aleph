@@ -46,7 +46,7 @@ struct PagePath: View {
                 separator
                 Menu {
                     ForEach(parts.folded, id: \.id) { c in
-                        Button(c.label) { if let id = c.id { nav.open(id) } }
+                        Button(c.shown) { if let id = c.id { nav.open(id) } }
                     }
                 } label: {
                     Text("…").padding(.horizontal, 2)
@@ -69,10 +69,10 @@ struct PagePath: View {
 
     @ViewBuilder private func crumb(_ c: SearchIndex.Crumb) -> some View {
         if let id = c.id {
-            Button { nav.open(id) } label: { Text(c.label).lineLimit(1) }
+            Button { nav.open(id) } label: { Text(c.shown).lineLimit(1) }
                 .buttonStyle(.plain)
         } else {
-            Text(c.label).lineLimit(1)
+            Text(c.shown).lineLimit(1)
         }
     }
 }

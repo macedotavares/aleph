@@ -25,7 +25,7 @@ struct DocumentRowView: View {
 
     /// The result's path, when its search shows paths.
     private var resultPath: [String]? {
-        ListInView.showsPath(row.list, in: graph.snapshot) ? graph.search.crumbs(of: row.node) : nil
+        ListInView.showsPath(row.list, in: graph.snapshot) ? graph.search.shownCrumbs(of: row.node) : nil
     }
 
     /// The row's values in the fields its list shows.

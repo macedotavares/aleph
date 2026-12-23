@@ -33,7 +33,7 @@ struct SearchPage: View {
                             RowView(
                                 row: VisibleRow(id: "search:\(r.id)", node: r.id, depth: 0, clone: false, cycle: false),
                                 node: node, isOpen: false,
-                                search: RowSearch(query: query, near: r.near, crumbs: graph.search.crumbs(of: r.id), width: max(0, width - 40))
+                                search: RowSearch(query: query, near: r.near, crumbs: graph.search.shownCrumbs(of: r.id), width: max(0, width - 40))
                             ) {}
                         }
                     }
