@@ -417,6 +417,30 @@ refused whatever the variable says, and a person who needs either runs the git
 command in their own terminal. A raise of a number the ratchet holds is a
 commit that starts with `ratchet:`, made after the user said so.
 
+**What reaches the user** (the user's word, 2026-12-23). The user's approval is
+needed only for a change that weakens a protection. The gates session decides
+every other change to a protected file itself, whoever asks for it: it reads
+the diff in full, without the asking session's explanation, and commits it
+when it finds that the change weakens nothing, saying why in the commit
+message. A change weakens a protection when it does any of these:
+
+- in a workflow, changes a trigger, a permission, the use of a secret, or a
+  step that runs a contributor's code;
+- loosens a lint rule, a suppression, a check or a hook, or widens what the
+  hooks allow;
+- raises a ceiling, a baseline or a number the ratchet holds, beyond the
+  routine cases above.
+
+Such a change goes to the user with a brief that names what it weakens. The
+reason: the user can't check a gate change on their
+own, so an approval asked for every change becomes a formality, and the one
+change that matters gets the same quick yes. Two changes of 2026-12-23 show
+the line. The PR checks workflow (5e42f0f50) runs a contributor's code, so it
+went to the user. The Mac check's icon flag (e22ee38b9) weakens nothing, and
+under this rule the gates session commits it alone. The rule changes no
+mechanism: a write to a protected file still needs the override, so the gates
+session runs with it.
+
 **`PostToolUse`: what remains.** After an edit to a TypeScript file under
 `packages/`, ESLint (the frozen violations stay silent) and the Prettier check
 run on that file, and the file's length is held against its ceiling. A clean
