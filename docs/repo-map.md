@@ -11,8 +11,8 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 Showing 50 of 843, most imported first.
 
-- `present` (function) packages/shared/src/present.ts, 264 files
-- `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 103 files
+- `present` (function) packages/shared/src/present.ts, 265 files
+- `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 104 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 90 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 84 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 49 files
@@ -21,8 +21,8 @@ Showing 50 of 843, most imported first.
 - `CODE_KIND` (const) packages/shared/src/types/block.ts, 35 files
 - `Block` (interface) packages/shared/src/types/block.ts, 33 files
 - `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 33 files
+- `newBlockId` (function) packages/shared/src/block-id.ts, 33 files
 - `PrimitiveType` (type) packages/shared/src/types/block.ts, 32 files
-- `newBlockId` (function) packages/shared/src/block-id.ts, 32 files
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 30 files
 - `FormulaValue` (type) packages/shared/src/types/formula.ts, 28 files
 - `contentToPlainText` (function) packages/shared/src/row-text.ts, 28 files
@@ -133,11 +133,11 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1817, most imported first.
+Showing 60 of 1819, most imported first.
 
-- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 157 files
+- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 158 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 140 files
-- `AppError` (class) packages/desktop/electron/main/services/context.ts, 55 files
+- `AppError` (class) packages/desktop/electron/main/services/context.ts, 56 files
 - `nowMs` (function) packages/desktop/electron/main/services/context.ts, 43 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files
 - `SessionOpen` (interface) packages/desktop/electron/main/session/context.ts, 17 files
