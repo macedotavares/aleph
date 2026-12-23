@@ -96,7 +96,7 @@ nonisolated enum RowText {
             let name = node.title.replacingOccurrences(of: "_", with: " ")
             add(name, AttributedString(name))
         } else if let runs = node.runs {
-            for run in runs {
+            for (i, run) in runs.enumerated() {
                 // A link's target's icon, before the link, where the text is not cut away.
                 if case .link(let target) = run.kind, o >= from, let icon = linkIcon(target) {
                     out.append(.text(iconMark(icon)))
@@ -105,6 +105,17 @@ nonisolated enum RowText {
                     add(run.s, attributed(run), icon: href)
                 } else if formulaShown(run) != nil {
                     add(run.s, attributed(run), whole: true)
+                } else if case .file = run.kind {
+                    // A file's name, with the room the Mac's chip has on either side where a word
+                    // or another name touches it. The spaces are no part of the text a search marks.
+                    let next = runs.indices.contains(i + 1) ? runs[i + 1] : nil
+                    let room = nameRoom(
+                        after: i > 0 ? drawn(runs[i - 1]).last : nil,
+                        before: next.flatMap { if case .file = $0.kind { nil } else { drawn($0).first } }
+                    )
+                    if room.before, o > from { out.append(styled(AttributedString(" "))) }
+                    add(run.s, attributed(run))
+                    if room.after, o > from { out.append(styled(AttributedString(" "))) }
                 } else {
                     add(run.s, attributed(run))
                 }
@@ -125,7 +136,27 @@ nonisolated enum RowText {
         return icon + "\u{00A0}" + title
     }
 
-    /// An icon before a name: the emoji and a thin space.
+    /// Whether a file's name in a sentence takes a space before it and after it.
+    /// The Mac draws the name as a chip with room on either side, and the phone
+    /// draws it as text, so a name typed against a word would run into it
+    /// (backlog #1771). A space goes before the name when the character before
+    /// it is no space and no opening bracket or quote, and after it when the
+    /// character after it is a letter or a number. Punctuation that ends a phrase
+    /// stays against the name, and a name with spaces around it stays as it is.
+    static func nameRoom(after previous: Character?, before next: Character?) -> (before: Bool, after: Bool) {
+        let before = previous.map { !$0.isWhitespace && !opening.contains($0) } ?? false
+        let after = next.map { $0.isLetter || $0.isNumber } ?? false
+        return (before, after)
+    }
+
+    private static let opening: Set<Character> = ["(", "[", "{", "“", "‘", "\"", "'", "«", "/"]
+
+    /// A run's text as drawn: a formula's value in place of its text.
+    private static func drawn(_ run: SnapshotRun) -> String {
+        formulaShown(run).map { String($0.characters) } ?? run.s
+    }
+
+    /// An icon before a name: the emoji and a no-break space.
     static func iconMark(_ icon: String) -> AttributedString {
         // The Mac leaves a quarter em after a node's icon; a no-break space is that wide.
         AttributedString(icon + "\u{00A0}")
