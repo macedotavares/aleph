@@ -59,7 +59,7 @@ struct RowView: View {
                         // The chips whole, then the path, a long one keeping its end (decision 17).
                         HStack(spacing: 0) {
                             if let chips {
-                                Text(chips).lineLimit(1).fixedSize()
+                                RowText.chipText(chips).textRenderer(TagChipGrounds()).lineLimit(1).fixedSize()
                             }
                             if chips != nil, s.crumbs != nil {
                                 Text("  ").font(Face.text(.footnote))
@@ -75,6 +75,8 @@ struct RowView: View {
                     }
                 } else {
                     RowContent(id: shownId, node: shown)
+                    // Its pictures under its text, above its note, as the Mac's figures (backlog #1771).
+                    RowPictures(node: shown)
                 }
                 if let note = node.note, !note.isEmpty {
                     if let s = search {
@@ -259,20 +261,27 @@ struct RowContent: View {
     /// The row's task count after its text, in the faint caption face, when its list holds tasks (#1780).
     private var count: Text {
         guard let c = graph.derived.taskCounts[id] else { return Text("") }
-        return Text(" ") + Text(c.label).font(Face.text(.caption)).monospacedDigit().foregroundStyle(Ink.faint)
+        return Text(" \(Text(c.label).font(Face.text(.caption)).monospacedDigit().foregroundStyle(Ink.faint))")
     }
 
-    private var text: some View {
-        (RowText.text(
+    @ViewBuilder private var text: some View {
+        let words = RowText.text(
             of: node, tags: graph.snapshot?.tags ?? [:], icons: graph.siteIcons, isTag: graph.derived.tagOf[id] != nil,
             showTags: showTags, marks: marks, from: from, linkIcon: { graph.snapshot?.nodes[$0]?.icon }
-        ) + count)
+        )
+        let text = Text("\(words)\(count)")
             .font(font)
             .lineLimit(lines)
             .lineSpacing(leading)
             .foregroundStyle(Ink.ink)
             .tint(Ink.accentHover)
             .fixedSize(horizontal: false, vertical: true)
+        // Only a row with chips draws through the renderer that grounds them.
+        if showTags, node.tags?.isEmpty == false {
+            text.textRenderer(TagChipGrounds())
+        } else {
+            text
+        }
     }
 }
 
