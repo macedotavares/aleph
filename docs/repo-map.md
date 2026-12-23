@@ -45,9 +45,9 @@ Showing 50 of 877, most imported first.
 - `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 17 files
 - `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 17 files
 - `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 17 files
+- `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 16 files
 - `ValuesMode` (type) packages/shared/src/types/block.ts, 16 files
 - `ERRORS` (const) packages/shared/src/formula/values.ts, 15 files
-- `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 15 files
 - `ReferenceEntry` (interface) packages/shared/src/types/block.ts, 15 files
 - `canonicalTagName` (function) packages/shared/src/tag-name.ts, 15 files
 - `FormulaResult` (type) packages/shared/src/types/formula.ts, 14 files
@@ -198,11 +198,11 @@ Showing 60 of 1888, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2027, most imported first.
+Showing 60 of 2066, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 150 files
-- `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 57 files
-- `Icon` (function) packages/desktop/src/components/Icon.tsx, 51 files
+- `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 59 files
+- `Icon` (function) packages/desktop/src/components/Icon.tsx, 52 files
 - `useDataVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 50 files
 - `historyStore` (const) packages/desktop/src/services/history/history-store.ts, 48 files
 - `useOutlinerContext` (function) packages/desktop/src/contexts/OutlinerContext.tsx, 44 files
@@ -211,28 +211,30 @@ Showing 60 of 2027, most imported first.
 - `useShownCheck` (const) packages/desktop/src/lib/shown-check.ts, 28 files
 - `useBlock` (function) packages/desktop/src/hooks/useBlock.ts, 22 files
 - `serializeEditorDOM` (function) packages/desktop/src/lib/editor-dom.ts, 20 files
+- `showToast` (function) packages/desktop/src/lib/toast.ts, 20 files
 - `RANK` (const) packages/desktop/src/lib/visible-rows.ts, 19 files
 - `ringRowBell` (function) packages/desktop/src/lib/row-bell.ts, 19 files
-- `showToast` (function) packages/desktop/src/lib/toast.ts, 18 files
+- `TextInput` (const) packages/desktop/src/components/buttons/TextInput.tsx, 17 files
 - `isModKey` (function) packages/desktop/src/lib/keys.ts, 17 files
 - `OutlineItem` (const) packages/desktop/src/components/OutlineItem.tsx, 16 files
-- `TextInput` (const) packages/desktop/src/components/buttons/TextInput.tsx, 16 files
 - `rawLocalDataService` (const) packages/desktop/src/services/local-data-service.ts, 16 files
 - `useCollapseContext` (function) packages/desktop/src/contexts/CollapseContext.tsx, 16 files
 - `EmptyState` (function) packages/desktop/src/components/EmptyState.tsx, 15 files
 - `setCursorAt` (function) packages/desktop/src/lib/editor-dom.ts, 15 files
 - `CollapsibleBody` (function) packages/desktop/src/components/CollapsibleBody.tsx, 14 files
+- `SettingsGroup` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 14 files
+- `SettingsRow` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 14 files
 - `getCursorOffset` (function) packages/desktop/src/lib/editor-dom.ts, 14 files
 - `useShowBlocks` (function) packages/desktop/src/contexts/DataVersion.tsx, 14 files
 - `useTopicVersions` (function) packages/desktop/src/contexts/DataVersion.tsx, 14 files
+- `ConfirmDialog` (function) packages/desktop/src/components/ConfirmDialog.tsx, 13 files
 - `DataVersionContext` (const) packages/desktop/src/contexts/DataVersion.tsx, 13 files
-- `SettingsGroup` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 13 files
-- `SettingsRow` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 13 files
+- `SettingsPage` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 13 files
 - `OutlineItemProps` (interface) packages/desktop/src/components/outline-item/row-shared.tsx, 12 files
-- `SettingsPage` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 12 files
 - `flushTextEdit` (function) packages/desktop/src/services/history/text-edit-coalesce.ts, 12 files
 - `parseSoleLink` (function) packages/desktop/src/lib/render-links.ts, 12 files
 - `setEditorContent` (function) packages/desktop/src/lib/editor-dom.ts, 12 files
+- `MOTION` (const) packages/desktop/src/lib/motion.ts, 11 files
 - `Switch` (function) packages/desktop/src/components/buttons/Switch.tsx, 11 files
 - `bridgeBump` (function) packages/desktop/src/services/data-version-bridge.ts, 11 files
 - `historyScope` (function) packages/desktop/src/lib/history-scope.ts, 11 files
@@ -240,7 +242,6 @@ Showing 60 of 2027, most imported first.
 - `ContextMenu` (function) packages/desktop/src/components/ContextMenu.tsx, 10 files
 - `GraphRun` (type) packages/desktop/src/components/graph-view/run.ts, 10 files
 - `GraphShape` (interface) packages/desktop/src/lib/held-graph.ts, 10 files
-- `MOTION` (const) packages/desktop/src/lib/motion.ts, 10 files
 - `PickerItem` (interface) packages/desktop/src/components/picker/PickerPopover.tsx, 10 files
 - `PickerPopover` (function) packages/desktop/src/components/picker/PickerPopover.tsx, 10 files
 - `RowsModel` (class) packages/desktop/src/lib/visible-rows.ts, 10 files
@@ -259,4 +260,3 @@ Showing 60 of 2027, most imported first.
 - `setCursorAtEnd` (function) packages/desktop/src/lib/editor-dom.ts, 9 files
 - `tagTintVar` (function) packages/desktop/src/lib/tag-tint.ts, 9 files
 - `typeHeldKeysInto` (function) packages/desktop/src/lib/held-keys.ts, 9 files
-- `useDismiss` (function) packages/desktop/src/hooks/useDismiss.ts, 9 files

@@ -2,11 +2,44 @@ import { useSyncExternalStore } from 'react'
 import type { IdentityView, IncomingRequest } from '@aleph/shared'
 import { showToast } from '../lib/toast.js'
 import { openSettingsAt } from '../lib/open-settings.js'
-import { identityView, subscribeIdentity } from '../services/identity-service.js'
+import {
+  approveDevice,
+  askToJoin,
+  cancelAsking,
+  confirmSheet,
+  createIdentity,
+  identitySheetWords,
+  identityView,
+  recoverIdentity,
+  refreshIdentity,
+  removeDevice,
+  sheetChallenge,
+  subscribeIdentity,
+  unlockIdentity,
+} from '../services/identity-service.js'
 
 // The identity service's view in a component (docs/plans/n1-identity.md, 4.5
 // and 4.6): kept current in every window, `{ available: false }` where the
 // channel has no identity.
+
+/**
+ * The identity service's calls, as the Identity page and its dialogs make
+ * them: a component reaches the service through this hook module. Each
+ * answers a result with a reason, and asks for the view after.
+ */
+export const identityCalls = {
+  refresh: refreshIdentity,
+  unlock: unlockIdentity,
+  create: createIdentity,
+  sheet: identitySheetWords,
+  challenge: sheetChallenge,
+  confirmSheet,
+  recover: recoverIdentity,
+  ask: askToJoin,
+  cancelAsk: cancelAsking,
+  approve: approveDevice,
+  remove: removeDevice,
+}
 
 /** The identity view, kept current. */
 export function useIdentity(): IdentityView {
@@ -34,7 +67,7 @@ function showRequestToast(request: IncomingRequest): void {
 }
 
 /**
- * Shows a toast for each incoming request this window has not shown one for,
+ * Shows a toast for each incoming request this window has not seen, in the window that has focus,
  * the first answer's included: a person who opens Aleph with a computer
  * waiting is told as one who had it open. Returns the stop.
  */
@@ -45,7 +78,8 @@ export function followIdentity(): () => void {
       const key = requestKey(request)
       if (told.has(key)) continue
       told.add(key)
-      showRequestToast(request)
+      // Every open window hears the request; the one in front tells it, so two windows don't both show a toast.
+      if (document.hasFocus()) showRequestToast(request)
     }
   }
   const stop = subscribeIdentity(look)

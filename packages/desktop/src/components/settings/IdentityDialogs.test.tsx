@@ -1,0 +1,122 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { CAI_REQUEST, NONE_VIEW, READY_VIEW, answerNext, installIdentityBridge } from '../../../test-support/identity-bridge.js'
+import { currentToast, dismissToast } from '../../lib/toast.js'
+import { ApproveDeviceDialog } from './ApproveDeviceDialog.js'
+import { RecoverDialog } from './RecoverDialog.js'
+
+// The Identity page's two dialogs that take typed words
+// (docs/plans/n1-identity.md, 4.6): the recovery sheet, with its count and
+// its three errors, and the approval, with its tries.
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+  const shown = currentToast()
+  if (shown !== null) dismissToast(shown.id)
+})
+
+const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)))
+const words = (n: number) => Array.from({ length: n }, (_, i) => `word${String(i + 1)}`).join(' ')
+
+describe('RecoverDialog', () => {
+  it('counts the words as they are typed, list numbers left out, and waits for all 24', () => {
+    installIdentityBridge(NONE_VIEW)
+    render(<RecoverDialog onClose={() => {}} />)
+    expect(screen.getByText('0 of 24 words')).toBeTruthy()
+    const field = screen.getByLabelText('Recovery sheet')
+    fireEvent.change(field, { target: { value: '1. abandon, 2) ability 3 able' } })
+    expect(screen.getByText('3 of 24 words')).toBeTruthy()
+    fireEvent.change(field, { target: { value: words(18) } })
+    expect(screen.getByText('18 of 24 words')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Bring back my identity' })).toHaveProperty('disabled', true)
+    fireEvent.change(field, { target: { value: words(24) } })
+    expect(screen.getByRole('button', { name: 'Bring back my identity' })).toHaveProperty('disabled', false)
+  })
+
+  it('says which word isn’t one of the sheet’s, when the words make no sheet, and when they are another identity’s', async () => {
+    const bridge = installIdentityBridge(NONE_VIEW)
+    answerNext(bridge, 'identityRecover', { ok: false, reason: 'unknown-word', word: 3, text: 'abandn' })
+    answerNext(bridge, 'identityRecover', { ok: false, reason: 'checksum' })
+    answerNext(bridge, 'identityRecover', { ok: false, reason: 'other-identity' })
+    render(<RecoverDialog onClose={() => {}} />)
+    fireEvent.change(screen.getByLabelText('Recovery sheet'), { target: { value: words(24) } })
+    const send = screen.getByRole('button', { name: 'Bring back my identity' })
+    fireEvent.click(send)
+    await settle()
+    expect(screen.getByRole('alert').textContent).toBe('Word 3, “abandn”, isn’t one of the sheet’s words.')
+    fireEvent.click(send)
+    await settle()
+    expect(screen.getByRole('alert').textContent).toBe('These 24 words don’t make a recovery sheet. Check each one against the paper.')
+    fireEvent.click(send)
+    await settle()
+    expect(screen.getByRole('alert').textContent).toBe('These words belong to another identity.')
+  })
+
+  it('brings the identity back and says so', async () => {
+    const bridge = installIdentityBridge(NONE_VIEW)
+    const onClose = vi.fn()
+    render(<RecoverDialog onClose={onClose} />)
+    fireEvent.change(screen.getByLabelText('Recovery sheet'), { target: { value: words(24) } })
+    fireEvent.click(screen.getByRole('button', { name: 'Bring back my identity' }))
+    await settle()
+    expect(bridge.calls[0]).toEqual({ name: 'identityRecover', args: [words(24), null] })
+    expect(onClose).toHaveBeenCalledOnce()
+    expect(currentToast()?.text).toBe('Your identity is back on this computer.')
+  })
+
+  it('asks for a passphrase where the computer has none yet, then sends it with the words', async () => {
+    const bridge = installIdentityBridge({ ...NONE_VIEW, keyStore: 'passphrase' })
+    answerNext(bridge, 'identityRecover', { ok: false, reason: 'locked' })
+    render(<RecoverDialog onClose={() => {}} />)
+    fireEvent.change(screen.getByLabelText('Recovery sheet'), { target: { value: words(24) } })
+    fireEvent.click(screen.getByRole('button', { name: 'Bring back my identity' }))
+    await settle()
+    fireEvent.change(screen.getByLabelText('Passphrase'), { target: { value: 'a long passphrase' } })
+    fireEvent.change(screen.getByLabelText('Type it again'), { target: { value: 'a long passphrase' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Bring back my identity' }))
+    await settle()
+    expect(bridge.calls.map((call) => call.args[1])).toEqual([null, 'a long passphrase'])
+  })
+})
+
+describe('ApproveDeviceDialog', () => {
+  it('approves with the four words, lower-cased, once all four are typed', async () => {
+    const bridge = installIdentityBridge(READY_VIEW)
+    const onClose = vi.fn()
+    render(<ApproveDeviceDialog request={CAI_REQUEST} onClose={onClose} />)
+    expect(screen.getByRole('alertdialog').textContent).toContain('Approve Cai’s tablet?')
+    expect(screen.getByRole('alertdialog').textContent).toContain('Type the four words shown on Cai’s tablet. Once approved, it can publish and share as you.')
+    const approve = screen.getByRole('button', { name: 'Approve' })
+    fireEvent.change(screen.getByLabelText('Words on the other computer'), { target: { value: 'Acid bike cave' } })
+    expect(approve).toHaveProperty('disabled', true)
+    fireEvent.change(screen.getByLabelText('Words on the other computer'), { target: { value: 'Acid bike cave dune' } })
+    fireEvent.click(approve)
+    await settle()
+    expect(bridge.calls[0]).toEqual({ name: 'identityApprove', args: [CAI_REQUEST.device, ['acid', 'bike', 'cave', 'dune']] })
+    expect(onClose).toHaveBeenCalledOnce()
+  })
+
+  it('counts down the tries on wrong words, and says when the request ran out', async () => {
+    const bridge = installIdentityBridge(READY_VIEW)
+    answerNext(bridge, 'identityApprove', { ok: false, reason: 'wrong-words', triesLeft: 4 })
+    answerNext(bridge, 'identityApprove', { ok: false, reason: 'wrong-words', triesLeft: 1 })
+    answerNext(bridge, 'identityApprove', { ok: false, reason: 'wrong-words', triesLeft: 0 })
+    answerNext(bridge, 'identityApprove', { ok: false, reason: 'sheet-unconfirmed' })
+    render(<ApproveDeviceDialog request={CAI_REQUEST} onClose={() => {}} />)
+    fireEvent.change(screen.getByLabelText('Words on the other computer'), { target: { value: 'acid bike cave dune' } })
+    const approve = screen.getByRole('button', { name: 'Approve' })
+    fireEvent.click(approve)
+    await settle()
+    expect(screen.getByRole('alert').textContent).toBe('Those aren’t the words on that computer. 4 tries left.')
+    fireEvent.click(approve)
+    await settle()
+    expect(screen.getByRole('alert').textContent).toBe('Those aren’t the words on that computer. 1 try left.')
+    fireEvent.click(approve)
+    await settle()
+    expect(screen.getByRole('alert').textContent).toBe('This request ran out. Ask again from the other computer.')
+    fireEvent.click(approve)
+    await settle()
+    expect(screen.getByRole('alert').textContent).toBe('Check your recovery sheet before you approve another computer.')
+  })
+})

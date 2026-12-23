@@ -1,0 +1,203 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import type { IdentityView } from '@aleph/shared'
+import { identityCalls } from '../../hooks/useIdentity.js'
+import {
+  BEA_LAPTOP,
+  CAI_REQUEST,
+  NONE_VIEW,
+  READY_VIEW,
+  answerNext,
+  installIdentityBridge,
+  type FakeIdentityBridge,
+} from '../../../test-support/identity-bridge.js'
+import { IdentitySection } from './IdentitySection.js'
+
+// Settings › Identity, one test a state of docs/plans/n1-identity.md, 4.6, on
+// a fake bridge: what each state shows, and which call each press makes.
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+/** The page drawn over the view the main process answers. */
+async function page(view: IdentityView): Promise<FakeIdentityBridge> {
+  const bridge = installIdentityBridge(view)
+  await act(async () => {
+    await identityCalls.refresh()
+  })
+  render(<IdentitySection />)
+  return bridge
+}
+
+const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)))
+const called = (bridge: FakeIdentityBridge) => bridge.calls.map((call) => call.name)
+
+describe('Settings › Identity', () => {
+  it('draws nothing while identity is off', async () => {
+    await page({ available: false })
+    expect(document.body.textContent).toBe('')
+  })
+
+  it('with no identity, says what one is, and offers to set one up or bring one back', async () => {
+    const bridge = await page(NONE_VIEW)
+    expect(screen.getByText(/Your identity is a key that signs what you publish and share/)).toBeTruthy()
+    const setUp = screen.getByRole('button', { name: 'Set up identity' })
+    expect(setUp.className).toMatch(/btn--primary/)
+    expect(screen.getByRole('button', { name: 'Use a recovery sheet' })).toBeTruthy()
+    answerNext(bridge, 'identityCreate', { ok: true, words: Array.from({ length: 24 }, () => 'abandon') })
+    fireEvent.click(setUp)
+    await settle()
+    expect(called(bridge)).toEqual(['identityCreate'])
+    expect(screen.getByRole('alertdialog').textContent).toContain('Your recovery sheet')
+  })
+
+  it('where the workspace has an identity, offers to ask for approval, and asks before starting a new one', async () => {
+    const bridge = await page({ ...NONE_VIEW, folderIdentity: { person: READY_VIEW.person, madeOn: 'Ana’s desktop' } })
+    expect(screen.getByText('This workspace already has an identity, made on Ana’s desktop.')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Ask to approve this computer' }).className).toMatch(/btn--primary/)
+    expect(screen.getByRole('button', { name: 'Use a recovery sheet' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Start a new identity' }))
+    const dialog = screen.getByRole('alertdialog')
+    expect(dialog.textContent).toContain('Start a new identity?')
+    expect(dialog.textContent).toContain('A new identity is a different person to everyone you share with.')
+    expect(called(bridge)).toEqual([])
+    fireEvent.click(screen.getByRole('button', { name: 'Ask to approve this computer' }))
+    await settle()
+    expect(called(bridge)).toEqual(['identityAsk'])
+  })
+
+  it('while waiting, shows the four words, when the request ends, and Cancel request', async () => {
+    const bridge = await page({ ...NONE_VIEW, request: { words: ['acid', 'bike', 'cave', 'dune'], expiresAt: '2026-12-23T10:30:00Z', expired: false } })
+    expect(screen.getByText('acid bike cave dune')).toBeTruthy()
+    expect(screen.getByText(/^Waiting for approval\. On a computer that holds your key, open Settings › Identity and type these words\.$/)).toBeTruthy()
+    expect(screen.getByText(/^The request lasts 30 minutes, until \d\d:\d\d\.$/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel request' }))
+    await settle()
+    expect(called(bridge)).toEqual(['identityCancelAsk'])
+  })
+
+  it('when the request ran out, says so and offers to ask again', async () => {
+    const bridge = await page({ ...NONE_VIEW, request: { words: ['acid', 'bike', 'cave', 'dune'], expiresAt: '2026-12-23T10:30:00Z', expired: true } })
+    expect(screen.getByText('The request ran out.')).toBeTruthy()
+    expect(screen.queryByText('acid bike cave dune')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Ask again' }))
+    await settle()
+    expect(called(bridge)).toEqual(['identityAsk'])
+  })
+
+  it('ready, shows the key in fours, the sheet, this computer first and the requests after', async () => {
+    await page({ ...READY_VIEW, requests: [CAI_REQUEST] })
+    expect(screen.getByRole('region', { name: 'You' }).textContent).toContain('a1b2 c3d4 e5f6 a7b8')
+    const devices = screen.getByRole('region', { name: 'Your devices' })
+    const text = devices.textContent
+    expect(text.indexOf('Ana’s desktop')).toBeLessThan(text.indexOf('Bea’s laptop'))
+    expect(text.indexOf('Bea’s laptop')).toBeLessThan(text.indexOf('Cai’s tablet'))
+    expect(text).toContain('This computer · Mac')
+    expect(text).toContain('Key bea10000')
+    expect(within(devices).getByRole('button', { name: 'Approve…' })).toBeTruthy()
+    // This computer's row has no Remove; another's has.
+    expect(within(devices).queryByRole('button', { name: 'Remove Ana’s desktop' })).toBeNull()
+    expect(within(devices).getByRole('button', { name: 'Remove Bea’s laptop' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Show the sheet' })).toBeTruthy()
+    // Two holders: no note under "You".
+    expect(screen.queryByText(/Your key is on this computer alone/)).toBeNull()
+  })
+
+  it('with the sheet unchecked, its row carries the warning icon, the note and Check the sheet', async () => {
+    const bridge = await page({ ...READY_VIEW, sheetConfirmed: false, canShare: false })
+    const row = screen.getByText(/Before you share anything, check that you can read your recovery sheet\./).closest('.settings-item')
+    expect(row?.classList.contains('is-warning')).toBe(true)
+    expect(row?.querySelector('.settings-item-warning-icon')).not.toBeNull()
+    answerNext(bridge, 'identitySheet', { ok: true, words: Array.from({ length: 24 }, () => 'zoo') })
+    fireEvent.click(screen.getByRole('button', { name: 'Check the sheet' }))
+    await settle()
+    expect(called(bridge)).toEqual(['identitySheet'])
+    expect(screen.getByRole('alertdialog').textContent).toContain('Your recovery sheet')
+  })
+
+  it('without the key here, offers to keep it here too, and has no Approve or Remove', async () => {
+    await page({ ...READY_VIEW, holdsKey: false, requests: [CAI_REQUEST] })
+    expect(screen.getByText('Your key isn’t on this computer. To approve or remove devices from here, type your recovery sheet.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Approve…' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Remove / })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Keep my key here too' }))
+    expect(screen.getByRole('alertdialog').textContent).toContain('Use your recovery sheet')
+  })
+
+  it('on the one computer that holds the key, says so calmly under "You"', async () => {
+    await page({ ...READY_VIEW, holders: 1 })
+    expect(screen.getByText('Your key is on this computer alone. If you lose it, you’ll need your recovery sheet.')).toBeTruthy()
+  })
+
+  it('locked by a passphrase, shows the devices, and an action opens the passphrase dialog first', async () => {
+    const bridge = await page({ ...READY_VIEW, keyStore: 'passphrase', locked: true })
+    expect(screen.getByText('Bea’s laptop')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Bea’s laptop' }))
+    expect(screen.getByRole('alertdialog').textContent).toContain('Unlock your key')
+    fireEvent.change(screen.getByLabelText('Passphrase'), { target: { value: 'a long passphrase' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Unlock' }))
+    await settle()
+    expect(screen.getByRole('alertdialog').textContent).toContain('Remove Bea’s laptop?')
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
+    await settle()
+    expect(bridge.calls.map((call) => [call.name, ...call.args])).toEqual([
+      ['identityUnlock', 'a long passphrase'],
+      ['identityRemove', BEA_LAPTOP.device],
+    ])
+  })
+
+  it('locked with no identity, unlocks before it asks to join', async () => {
+    const bridge = await page({ ...NONE_VIEW, keyStore: 'passphrase', locked: true, folderIdentity: { person: READY_VIEW.person, madeOn: 'Ana’s desktop' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Ask to approve this computer' }))
+    expect(called(bridge)).toEqual([])
+    fireEvent.change(screen.getByLabelText('Passphrase'), { target: { value: 'a long passphrase' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Unlock' }))
+    await settle()
+    expect(called(bridge)).toEqual(['identityUnlock', 'identityAsk'])
+  })
+
+  it('with no passphrase chosen yet, asks for one when the request needs it', async () => {
+    const bridge = await page({ ...NONE_VIEW, keyStore: 'passphrase', folderIdentity: { person: READY_VIEW.person, madeOn: 'Ana’s desktop' } })
+    answerNext(bridge, 'identityAsk', { ok: false, reason: 'locked' })
+    fireEvent.click(screen.getByRole('button', { name: 'Ask to approve this computer' }))
+    await settle()
+    expect(screen.getByRole('alertdialog').textContent).toContain('Choose a passphrase')
+    fireEvent.change(screen.getByLabelText('Passphrase'), { target: { value: 'a long passphrase' } })
+    fireEvent.change(screen.getByLabelText('Type it again'), { target: { value: 'a long passphrase' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    await settle()
+    expect(called(bridge)).toEqual(['identityAsk', 'identityUnlock', 'identityAsk'])
+  })
+
+  it('removed, says so once and offers to ask again', async () => {
+    const bridge = await page({ ...READY_VIEW, status: 'removed', canShare: false })
+    expect(screen.getByText(/^This computer was removed from your devices\./)).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Your devices' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Ask again' }))
+    await settle()
+    expect(called(bridge)).toEqual(['identityAsk'])
+  })
+
+  it('with keys it can’t read, offers the recovery sheet', async () => {
+    await page({ available: true, status: 'unreadable', keyStore: 'system' })
+    expect(screen.getByText('Aleph can’t read the keys on this computer. Your recovery sheet brings them back.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Use a recovery sheet' }))
+    expect(screen.getByRole('alertdialog').textContent).toContain('Use your recovery sheet')
+  })
+
+  it('with the key store not answering, says so and tries again', async () => {
+    const bridge = await page({ available: true, status: 'unavailable', keyStore: 'system' })
+    expect(screen.getByText('The system’s key store isn’t answering.')).toBeTruthy()
+    bridge.view = NONE_VIEW
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await settle()
+    expect(screen.getByRole('button', { name: 'Set up identity' })).toBeTruthy()
+  })
+
+  it('has no control that copies anything', async () => {
+    await page({ ...READY_VIEW, sheetConfirmed: false, requests: [CAI_REQUEST] })
+    expect(screen.queryByRole('button', { name: /copy/i })).toBeNull()
+  })
+})

@@ -1,0 +1,73 @@
+// The words of the Identity page and its dialogs (docs/plans/n1-identity.md,
+// 4.6), worked out from the identity's view: a key in fours, a device's line,
+// a request's line, and what each refusal says. The page and the dialogs
+// draw them; nothing here holds a secret.
+
+import { DAY_NAMES, MONTH_NAMES, type DevicePlatform, type IdentityDevice, type IdentityFailure, type IncomingRequest } from '@aleph/shared'
+import { dayName } from './device-line.js'
+
+// Made once, as lib/device-line.ts's.
+const clock = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' })
+
+const PLATFORM_NAMES: Record<DevicePlatform, string> = { mac: 'Mac', windows: 'Windows', linux: 'Linux' }
+
+/** A key as the page shows it: its first 16 hex characters in fours. */
+export function keyInFours(key: string): string {
+  return (key.slice(0, 16).match(/.{1,4}/g) ?? []).join(' ')
+}
+
+/** The line under a device's name: this computer first, its system, when it was approved, and the start of its key. */
+export function deviceLine(device: IdentityDevice, now: number): string {
+  const parts = [PLATFORM_NAMES[device.platform], `Approved ${dayName(new Date(device.approvedAt), new Date(now))}`, `Key ${device.device.slice(0, 8)}`]
+  return (device.thisDevice ? ['This computer', ...parts] : parts).join(' · ')
+}
+
+/** "4 tries left", "1 try left". */
+export const triesLine = (tries: number): string => `${tries} ${tries === 1 ? 'try' : 'tries'} left`
+
+/** A time of day as the page writes it, "10:42". */
+export const timeOfDay = (iso: string): string => clock.format(new Date(iso))
+
+/** The line under a request's name: what it asks, its system, until when, tries spent, and the start of its key. */
+export function requestLine(request: IncomingRequest, tries: number): string {
+  const parts = ['Asks to join', PLATFORM_NAMES[request.platform], `Until ${timeOfDay(request.expiresAt)}`]
+  if (request.triesLeft < tries) parts.push(triesLine(request.triesLeft))
+  parts.push(`Key ${request.device.slice(0, 8)}`)
+  return parts.join(' · ')
+}
+
+/** The date line of a printed sheet: "Wednesday, 23 December 2026", the year always, since paper outlives the year. */
+export function printedOn(now: Date): string {
+  return `Printed on ${String(DAY_NAMES[now.getDay()])}, ${now.getDate()} ${String(MONTH_NAMES[now.getMonth()])} ${now.getFullYear()}`
+}
+
+/** The typed words of a field, as the service splits them: on white space and commas, list numbers ("3." or "3)") left out. */
+export function typedWords(text: string): string[] {
+  return text.split(/[\s,]+/).filter((word) => word !== '' && !/^\d+[.)]?$/.test(word))
+}
+
+/** What a refusal says where no dialog has a line of its own for it: a toast, or a dialog's error line. */
+export function failureLine(reason: IdentityFailure): string {
+  switch (reason) {
+    case 'unavailable':
+    case 'key-store':
+      return 'The system’s key store isn’t answering.'
+    case 'no-workspace':
+      return 'Open a workspace first. Aleph asks for approval through its synced folder.'
+    case 'not-holder':
+      return 'Your key isn’t on this computer. To approve or remove devices from here, type your recovery sheet.'
+    case 'sheet-unconfirmed':
+      return 'Check your recovery sheet before you approve another computer.'
+    case 'expired':
+    case 'unknown-device':
+      return 'This request ran out. Ask again from the other computer.'
+    case 'exists':
+      return 'This computer already has an identity.'
+    case 'wrong-passphrase':
+      return 'That isn’t the passphrase.'
+    case 'weak-passphrase':
+      return 'At least 10 characters.'
+    default:
+      return 'Aleph couldn’t do that. Try again.'
+  }
+}

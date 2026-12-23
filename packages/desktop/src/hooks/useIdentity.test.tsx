@@ -70,6 +70,14 @@ describe('useIdentity', () => {
 })
 
 describe('followIdentity', () => {
+  // The window in front tells of a request (jsdom's document never has focus of its own).
+  beforeEach(() => {
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true)
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
   it('shows a toast for a request that appears, once, with a Review action that opens the Identity page', async () => {
     // The toast module the hook imports is the one this test reads: a fresh one with the hook.
     const toast = await import('../lib/toast.js')
@@ -110,6 +118,26 @@ describe('followIdentity', () => {
     const stop = followIdentity()
     await settle()
     expect(toast.currentToast()?.text).toBe('Bea’s laptop asks to join your devices.')
+    const later = { ...REQUEST, device: 'ef'.repeat(32), name: 'Cai’s desktop' }
+    answer = ready([REQUEST, later])
+    act(() => {
+      changed[0]?.()
+    })
+    await settle()
+    expect(toast.currentToast()?.text).toBe('Cai’s desktop asks to join your devices.')
+    stop()
+  })
+
+  it('shows the toast only in the window that has focus, so two open windows don’t both show it', async () => {
+    const toast = await import('../lib/toast.js')
+    const { followIdentity } = await import('./useIdentity.js')
+    const focus = vi.mocked(document.hasFocus).mockReturnValue(false)
+    answer = ready([REQUEST])
+    const stop = followIdentity()
+    await settle()
+    expect(toast.currentToast()).toBeNull()
+    // The request this window saw while in the back is not told later; a new one, with the window in front, is.
+    focus.mockReturnValue(true)
     const later = { ...REQUEST, device: 'ef'.repeat(32), name: 'Cai’s desktop' }
     answer = ready([REQUEST, later])
     act(() => {

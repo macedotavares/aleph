@@ -37,9 +37,13 @@ function start(): void {
   if (started) return
   started = true
   void refreshIdentity()
-  ipc.onIdentityChanged(() => {
-    void refreshIdentity()
-  })
+  try {
+    ipc.onIdentityChanged(() => {
+      void refreshIdentity()
+    })
+  } catch {
+    // why: a window with no identity bridge (a component test's) hears no change, and its view stays off.
+  }
 }
 
 /** Hears every change of the view, and starts following the main process on the first listener. */

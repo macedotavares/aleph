@@ -2250,6 +2250,137 @@
   flex: 1;
 }
 
+/* Settings › Identity and its dialogs (docs/plans/n1-identity.md, 4.6): built
+   from the layout's rows and ConfirmDialog, on the existing tokens. */
+
+/* The key's start, in fours: the code face, its digits even. */
+.settings-item-value.identity-key {
+  font-family: var(--font-code);
+  color: var(--ink);
+}
+
+/* The waiting computer's four words, in the row's label: they fade in at
+   `base` as they arrive, and again when new words replace them. */
+.identity-words {
+  font-family: var(--font-code);
+  font-weight: var(--weight-semibold);
+  word-spacing: 0.5em;
+  animation: aleph-fade-in var(--motion-base) var(--ease-out);
+}
+
+/* A device row in a wrapper that fades it in and out (motion): the rule
+   between two rows is the layout's, restated across the wrappers. */
+.identity-list-row + .identity-list-row > .settings-item {
+  border-top: 1px solid var(--rule);
+}
+
+/* A dialog's labelled fields, under its sentence. */
+.identity-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-top: var(--space-5);
+}
+
+.identity-fields--row {
+  flex-direction: row;
+}
+
+.identity-fields--row > .identity-field {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.identity-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.identity-field-label {
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-leading);
+  color: var(--ink);
+}
+
+.identity-field .input {
+  width: 100%;
+}
+
+/* A field's hint, and the recovery sheet's count under its field. */
+.identity-hint {
+  margin: 0;
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-leading);
+  color: var(--ink-faint);
+}
+
+.identity-count {
+  margin-top: calc(-1 * var(--space-2));
+  font-variant-numeric: tabular-nums;
+}
+
+/* An error line appears at `quick` (4.6, Motion). */
+.identity-error {
+  margin: var(--space-4) 0 0;
+  color: var(--danger);
+  animation: aleph-fade-in var(--motion-quick) var(--ease-out);
+}
+
+/* The set-up dialog's steps cross-fade at `base`, with no slide; reduced
+   motion shortens the token and keeps the fade. */
+.identity-step {
+  animation: aleph-fade-in var(--motion-base) var(--ease-out);
+}
+
+/* The recovery sheet: four columns of six, read down each column, a word's
+   number before it in the same face and size on the same baseline, so the
+   two share their capitals' centre. The words can't be selected (D14). The
+   title line and the date show on paper alone (print.css). */
+.recovery-sheet {
+  margin-top: var(--space-5);
+  user-select: none;
+}
+
+.recovery-sheet-print-head {
+  display: none;
+}
+
+.recovery-sheet-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(6, auto);
+  grid-auto-flow: column;
+  column-gap: var(--space-6);
+  row-gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-5) 0;
+  list-style: none;
+  border-block: 1px solid var(--rule);
+}
+
+.recovery-sheet-word {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  min-width: 0;
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-leading);
+}
+
+.recovery-sheet-number {
+  flex: none;
+  min-width: 2ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-faint);
+}
+
+.recovery-sheet-text {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
 /* Settings › Shortcuts (K2): an action's keys are a button that records new
    ones, Reset beside it once they're changed. */
 .btn.shortcut-keys {

@@ -17,7 +17,9 @@ import { PdfsSection } from './PdfsSection.js'
 import { SidebarSettingsSection } from './SidebarSettingsSection.js'
 import { FeaturesSection } from './FeaturesSection.js'
 import { WorkspaceSettingsSection } from './WorkspaceSettingsSection.js'
-import { useSectionSwitch } from '../../hooks/useSectionSwitch.js'
+import { useSectionSwitch, type SectionReads } from '../../hooks/useSectionSwitch.js'
+import { useIdentity } from '../../hooks/useIdentity.js'
+import { IdentitySection } from './IdentitySection.js'
 
 /**
  * The Settings pane (docs/plans/appearance-settings.md): a floating window
@@ -65,6 +67,8 @@ const SECTIONS: readonly [Section, ...Section[]] = [
   { id: 'previews', label: 'Previews', icon: (on) => <Icon name="globe" size={16} filled={on} /> },
   { id: 'places', label: 'Places', icon: (on) => <Icon name="location" size={16} filled={on} /> },
   { id: 'connections', label: 'Connections', icon: (on) => <Icon name="link" size={16} filled={on} /> },
+  // Shown only where identity is on (docs/plans/n1-identity.md, D19): `SettingsPane` leaves it out while the view is `{ available: false }`.
+  { id: 'identity', label: 'Identity', icon: (on) => <Icon name="key" size={16} filled={on} /> },
   { id: 'about', label: 'About', icon: (on) => <Icon name="info" size={16} filled={on} /> },
 ]
 
@@ -84,8 +88,44 @@ const CONTROLS = [
   'button:not([tabindex="-1"])',
 ]
 
+/** The page of the section in view: a section's component, with what it read at the switch. */
+function SectionPage({ section, read, draft, onClose }: { section: SectionId; read: SectionReads; draft: ReturnType<typeof useAppearance>; onClose: () => void }) {
+  switch (section) {
+    case 'workspace':
+      return <WorkspaceSettingsSection onClose={onClose} />
+    case 'appearance':
+      return <AppearanceSection draft={draft} />
+    case 'sidebar':
+      return <SidebarSettingsSection />
+    case 'features':
+      return <FeaturesSection />
+    case 'storage':
+      return <StorageSection />
+    case 'calendar':
+      return <CalendarSettingsSection />
+    case 'pdfs':
+      return <PdfsSection />
+    case 'shortcuts':
+      return <ShortcutsSection />
+    case 'places':
+      return <PlacesSection initial={read.places} />
+    case 'connections':
+      return <ConnectionsSection initial={read.connections} />
+    case 'identity':
+      return <IdentitySection />
+    case 'about':
+      return <AboutSection />
+    case 'previews':
+      return <PreviewsSection />
+  }
+}
+
 export function SettingsPane({ onClose, at = null }: { onClose: () => void; at?: SettingsAt | null }) {
   const { picked, section, read, switchTo } = useSectionSwitch(at?.section ?? SECTIONS[0].id)
+  // Identity's page reads the window's identity store, which holds the view from the window's start, so it
+  // needs no read at the switch (`useSectionSwitch`'s READS) and draws whole at once.
+  const identityOn = useIdentity().available
+  const sections = identityOn ? SECTIONS : SECTIONS.filter((s) => s.id !== 'identity')
   const paneRef = useRef<HTMLDivElement>(null)
   useOverlayLeave(paneRef)
 
@@ -183,7 +223,7 @@ export function SettingsPane({ onClose, at = null }: { onClose: () => void; at?:
     bar.addEventListener('pointerup', onUp)
   }, [])
 
-  const title = SECTIONS.find((s) => s.id === picked)?.label ?? ''
+  const title = sections.find((s) => s.id === picked)?.label ?? ''
 
   return createPortal(
     <div
@@ -197,7 +237,7 @@ export function SettingsPane({ onClose, at = null }: { onClose: () => void; at?:
         <div className="settings-pane-titlebar" onPointerDown={onTitlebarPointerDown} />
         {/* The rows scroll under the title bar, which stays (2026-11-18). */}
         <div className="settings-pane-nav-list">
-          {SECTIONS.map(({ id, label, icon }) => (
+          {sections.map(({ id, label, icon }) => (
             <button
               key={id}
               type="button"
@@ -219,31 +259,7 @@ export function SettingsPane({ onClose, at = null }: { onClose: () => void; at?:
           </Button>
         </div>
         <div className="settings-pane-content">
-          {section === 'workspace' ? (
-            <WorkspaceSettingsSection onClose={onClose} />
-          ) : section === 'appearance' ? (
-            <AppearanceSection draft={draft} />
-          ) : section === 'sidebar' ? (
-            <SidebarSettingsSection />
-          ) : section === 'features' ? (
-            <FeaturesSection />
-          ) : section === 'storage' ? (
-            <StorageSection />
-          ) : section === 'calendar' ? (
-            <CalendarSettingsSection />
-          ) : section === 'pdfs' ? (
-            <PdfsSection />
-          ) : section === 'shortcuts' ? (
-            <ShortcutsSection />
-          ) : section === 'places' ? (
-            <PlacesSection initial={read.places} />
-          ) : section === 'connections' ? (
-            <ConnectionsSection initial={read.connections} />
-          ) : section === 'about' ? (
-            <AboutSection />
-          ) : (
-            <PreviewsSection />
-          )}
+          <SectionPage section={section} read={read} draft={draft} onClose={onClose} />
         </div>
       </div>
     </div>,
