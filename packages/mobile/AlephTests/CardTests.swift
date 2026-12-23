@@ -39,6 +39,17 @@ private func rows(_ ids: [String]) -> String { ids.map { #"{"id":"\#($0)"}"# }.j
     #expect(Cards.columns(width: 683) == 2)
 }
 
+@Test func theCardsOfAListShareOneWidth() {
+    // One column takes the line whole.
+    #expect(Cards.width(ofLine: 353, columns: 1) == 353)
+    // Two in 464 points leave 12 between them, 226 each; a last line of one card keeps the 226.
+    #expect(Cards.width(ofLine: 464, columns: 2) == 226)
+    #expect(Cards.width(ofLine: 684, columns: 3) == 220)
+    // A line too narrow for its gaps, or no columns, gives no width below 0.
+    #expect(Cards.width(ofLine: 10, columns: 3) == 0)
+    #expect(Cards.width(ofLine: 100, columns: 0) == 100)
+}
+
 @Test func aPictureDecodesAtTheSizeItsBandNeeds() {
     let band = CGSize(width: 353, height: 198.5625)
     // A 4000 x 3000 photo fills a 16:9 band by its width, cropped: 353 / 4000 of its longer side, at 3x.

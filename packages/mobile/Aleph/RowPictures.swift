@@ -50,7 +50,7 @@ struct PictureFigure: View {
             let size = found?.size ?? loader.size(of: url)
             let pixels = size.map { Picture.decodedPixels(shown: shown, scale: scale, of: $0) } ?? 0
             content(url, size: size, drawn: image ?? loader.drawn(url)?.image)
-                .task(id: graph.readAt) { await find(url) }
+                .task(id: graph.readAt) { await loader.follow(url) { found = $0 } }
                 .task(id: pixels) { await draw(url, pixels: pixels) }
                 // Out of view, the row lets its drawing go: the loader's cache keeps it while memory allows.
                 .onDisappear { image = nil }
@@ -97,18 +97,6 @@ struct PictureFigure: View {
             .font(Face.text(.footnote))
             .foregroundStyle(Ink.muted)
             .lineLimit(1)
-    }
-
-    /// Its size, or why it has none; while iCloud downloads it, asked again each second the row is in view.
-    private func find(_ url: URL) async {
-        var now = await PictureLoader.shared.find(url)
-        while now == .downloading {
-            found = now
-            try? await Task.sleep(for: .seconds(1))
-            if Task.isCancelled { return }
-            now = await PictureLoader.shared.find(url)
-        }
-        found = now
     }
 
     /// Its drawing at `pixels`, faded in when it had to wait for it.

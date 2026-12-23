@@ -135,6 +135,19 @@ nonisolated final class PictureLoader: Sendable {
         return .ready(size)
     }
 
+    /// The picture's size or why it has none, as `find` reads it, told to `seen` each time: while iCloud
+    /// downloads it, it is asked again each second until the view waiting for it goes away.
+    @MainActor func follow(_ url: URL, seen: (Found) -> Void) async {
+        var now = await find(url)
+        while now == .downloading {
+            seen(now)
+            try? await Task.sleep(for: .seconds(1))
+            if Task.isCancelled { return }
+            now = await find(url)
+        }
+        seen(now)
+    }
+
     /// The picture drawn `pixels` along its longer side, upright, a GIF's first
     /// frame. A drawing made before at that size or larger serves. Nil for a file
     /// it can't read, or when the row went out of view before the work began.
