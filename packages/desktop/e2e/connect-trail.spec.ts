@@ -46,6 +46,8 @@ const pane = (page: Page) => page.locator('.helper-pane')
 async function openConnect(page: Page, from: string) {
   await rowOf(page, from).click({ button: 'right' })
   await page.locator('.block-context-menu-item', { hasText: 'Connect…' }).click()
+  // Off the picker, which opens under the pointer: a row drawn there takes the highlight.
+  await page.mouse.move(0, 0)
   await expect(pane(page)).toBeVisible()
   await expect(page.locator('.picker-popover')).toBeVisible()
   await expect(page.locator('.picker-search')).toBeFocused()
