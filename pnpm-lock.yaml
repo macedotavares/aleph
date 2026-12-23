@@ -356,6 +356,10 @@ importers:
         version: 4.1.12(@types/node@20.19.37)(@vitest/coverage-v8@4.1.12)(jsdom@25.0.1)(vite@8.3.8(@types/node@20.19.37)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.1))
 
   packages/identity:
+    dependencies:
+      '@aleph/shared':
+        specifier: workspace:*
+        version: link:../shared
     devDependencies:
       '@types/node':
         specifier: 24.9.2
