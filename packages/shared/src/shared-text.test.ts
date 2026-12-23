@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ZWSP } from './org-code.js'
-import { PILL_CHAR, fromSharedText, sharedOffset, spliceOf, toSharedText, visibleOffset, type SharedRowText } from './shared-text.js'
+import { PILL_CHAR, fromSharedText, sharedOffset, sharedRowOfDelta, spliceOf, toSharedText, visibleOffset, type SharedRowText } from './shared-text.js'
 
 const ID_A = '11111111-1111-4111-8111-111111111111'
 const ID_B = '22222222-2222-4222-8222-222222222222'
@@ -59,6 +59,20 @@ describe('toSharedText and fromSharedText', () => {
     ['emphasis on a mention', `*[[id:${ID_A}][Maya]]*`],
   ])('returns null for a row with %s', (_name, content) => {
     expect(toSharedText(content)).toBeNull()
+  })
+})
+
+describe('sharedRowOfDelta', () => {
+  it('reads each placeholder under a pill mark as a mention, two neighbours given as one piece included', () => {
+    const mark = { pill: { id: ID_A, label: 'Tent' } }
+    const delta = [{ insert: 'Pack ' }, { insert: PILL_CHAR + PILL_CHAR, attributes: mark }, { insert: ' now' + PILL_CHAR }, { retain: 2 }]
+    expect(sharedRowOfDelta(delta)).toEqual({
+      text: `Pack ${PILL_CHAR}${PILL_CHAR} now${PILL_CHAR}`,
+      pills: [
+        { at: 5, id: ID_A, label: 'Tent' },
+        { at: 6, id: ID_A, label: 'Tent' },
+      ],
+    })
   })
 })
 

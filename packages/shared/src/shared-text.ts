@@ -86,6 +86,33 @@ export function fromSharedText(row: SharedRowText): string {
   return writeInline(pieces)
 }
 
+/** One piece of a Loro text's delta, as `toDelta()` gives it: some text, and the marks on it. */
+export interface SharedDeltaPiece {
+  insert?: string | undefined
+  attributes?: Readonly<Record<string, unknown>> | undefined
+}
+
+/**
+ * A Loro text's delta read as a shared row: each `PILL_CHAR` under a `pill`
+ * mark (`{ id, label }`) is a mention. Each placeholder is read on its own,
+ * since Loro gives two neighbouring pills with the same mark as one piece.
+ */
+export function sharedRowOfDelta(delta: readonly SharedDeltaPiece[]): SharedRowText {
+  let text = ''
+  const pills: SharedPill[] = []
+  for (const item of delta) {
+    if (item.insert === undefined) continue
+    const mark = item.attributes?.['pill'] as { id?: unknown; label?: unknown } | undefined
+    if (mark !== undefined && typeof mark.id === 'string' && typeof mark.label === 'string') {
+      for (let i = 0; i < item.insert.length; i++) {
+        if (item.insert.charAt(i) === PILL_CHAR) pills.push({ at: text.length + i, id: mark.id, label: mark.label })
+      }
+    }
+    text += item.insert
+  }
+  return { text, pills }
+}
+
 /**
  * A caret as the shared text counts it, from where the screen counts it. A
  * pill is as long on screen as its label and 1 in the shared text. A caret

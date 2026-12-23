@@ -12,7 +12,7 @@
 // different rooms and never mix.
 
 import { createHash } from 'node:crypto'
-import { fromSharedText, PILL_CHAR, toSharedText, type SharedPill, type SharedRowText } from '@aleph/shared'
+import { fromSharedText, sharedRowOfDelta, toSharedText } from '@aleph/shared'
 import { newPeer } from './device.js'
 import { loro, release, type Loro } from './loro.js'
 import { BucketStore } from './store.js'
@@ -70,23 +70,6 @@ export function roomOf(nodeId: string, seed: Uint8Array): string {
   return `${nodeId}-${createHash('sha256').update(seed).digest('hex').slice(0, 16)}`
 }
 
-/** A Loro text's delta read as a shared row: each PILL_CHAR under a `pill` mark a mention. */
-function rowOfDelta(delta: ReadonlyArray<Loro.Delta<string>>): SharedRowText {
-  let text = ''
-  const pills: SharedPill[] = []
-  for (const item of delta) {
-    if (item.insert === undefined) continue
-    const mark = item.attributes?.['pill'] as { id?: unknown; label?: unknown } | undefined
-    if (mark !== undefined && typeof mark.id === 'string' && typeof mark.label === 'string') {
-      for (let i = 0; i < item.insert.length; i++) {
-        if (item.insert.charAt(i) === PILL_CHAR) pills.push({ at: text.length + i, id: mark.id, label: mark.label })
-      }
-    }
-    text += item.insert
-  }
-  return { text, pills }
-}
-
 /**
  * The shared document of `nodeId`, kept at `path`. When the store is empty it
  * is seeded from `seedRows`, the node's rows as the index holds them; once
@@ -135,7 +118,7 @@ export function openSharedDocument(path: string, nodeId: string, seedRows: Reado
           return null
         }
         try {
-          return fromSharedText(rowOfDelta(text.toDelta()))
+          return fromSharedText(sharedRowOfDelta(text.toDelta()))
         } finally {
           release(text)
         }
