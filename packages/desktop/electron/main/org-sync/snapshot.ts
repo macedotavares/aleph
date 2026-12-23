@@ -64,6 +64,7 @@ import { CODE_KIND,
 import { placementKey, type SerializeData } from '@aleph/org'
 import { loadSerializeData } from './serialize-data.js'
 import { snapshotDate, snapshotField } from './snapshot-dates.js'
+import { withFieldTables } from './snapshot-fields.js'
 import type { SnapshotBuilds, SnapshotBuilt, SnapshotWorked } from './snapshot-builds.js'
 import { readOrgFileState, unwrittenBlocks } from '../org-file-state.js'
 import { writeCopyText } from '../workspace-files.js'
@@ -321,8 +322,7 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
     })
   }
 
-  const fields = new Map<string, GraphSnapshot['fields'][string]>()
-  for (const def of data.propDefs) fields.set(def.id, snapshotField(def, typeOf(def.type)))
+  const fields = new Map(data.propDefs.map(def => [def.id, snapshotField(def, typeOf(def.type))] as const))
 
   const orphans = libraryOrphans(db)
   // Where each note was made, a named place, for a place's Made here
@@ -399,7 +399,7 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
     })
   }
 
-  return {
+  return withFieldTables(db, data.propDefs, {
     version: 1,
     writtenAt: Date.now(),
     orgSha256: record.sha256,
@@ -416,7 +416,7 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
     tags: Object.fromEntries(tags),
     fields: Object.fromEntries(fields),
     nodes,
-  }
+  })
 }
 
 // --- the search results -------------------------------------------------------------

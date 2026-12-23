@@ -51,14 +51,18 @@ export interface GraphSnapshot {
   roots: { home: string; library: string; calendar: string; tags: string; pinned: string[] }
   /** Each calendar day's id by its date, `2026-10-20`. */
   days: Record<string, string>
-  /** Each tag by its name, in Org form (`displayTagName` shows it). */
-  tags: Record<string, { id: string; color?: TagColorValue; extends?: string[] }>
+  /**
+   * Each tag by its name, in Org form (`displayTagName` shows it). `fields`
+   * lists the fields a node carrying it has (backlog #1774).
+   */
+  tags: Record<string, { id: string; color?: TagColorValue; extends?: string[]; fields?: SnapshotTagField[] }>
   /**
    * Each field by its definition's id. A key no definition names, kept as
    * Emacs wrote it, is `key:` and the key, typed as text. A Date field also
-   * carries `dateShow`, what its cell shows of a value (docs/plans/date-display.md).
+   * carries `dateShow`, what its cell shows of a value (docs/plans/date-display.md),
+   * and `setBy` when Aleph fills it in from the node's own times (backlog #1774).
    */
-  fields: Record<string, { name: string; type: PrimitiveType; multi: boolean; dateShow?: DateShow }>
+  fields: Record<string, { name: string; type: PrimitiveType; multi: boolean; dateShow?: DateShow; setBy?: SnapshotSetBy }>
   nodes: Record<string, SnapshotNode>
   /**
    * Each site's icon, by its site as a web link's address names it (its
@@ -159,6 +163,40 @@ export interface SnapshotNode {
    */
   icon?: string
   cover?: string
+  /**
+   * The tags a Calendar level gives it (Settings › Calendar,
+   * docs/plans/calendar-tags.md), by name: no chip shows them, and their
+   * fields come before those of its `tags`, as the Mac lists them.
+   */
+  implied?: string[]
+  /**
+   * The fields its tags give that × took off it (P3), by definition id:
+   * while one holds no value, it shows nowhere.
+   */
+  hidden?: string[]
+}
+
+/**
+ * The variable a field shows live, read only (docs/plans/system-variables.md):
+ * the node's `created`, its `updated` for `edited`, its `closedAt` for `done`,
+ * none while its task is open.
+ */
+export type SnapshotSetBy = 'created' | 'edited' | 'done'
+
+const SNAPSHOT_SET_BY: readonly unknown[] = ['created', 'edited', 'done'] satisfies SnapshotSetBy[]
+
+/** Whether `x` is a variable the snapshot names a field's `setBy` by; a new one waits until the phone can work its value out. */
+export const isSnapshotSetBy = (x: unknown): x is SnapshotSetBy => SNAPSHOT_SET_BY.includes(x)
+
+/**
+ * A field a tag gives the nodes carrying it, in the order a node lists them:
+ * the fields of the tags it extends first, then its own (`effectiveFieldIds`).
+ * `required` when its nearest binding marks it so; never on a field Aleph or
+ * a formula fills in.
+ */
+export interface SnapshotTagField {
+  field: string
+  required?: true
 }
 
 /**

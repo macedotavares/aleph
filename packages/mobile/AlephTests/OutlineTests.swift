@@ -140,8 +140,9 @@ private func node(titled title: String) -> String {
     let write = fixture.nodes[node(titled: "Write the thing")]!
     let text = String(RowText.string(of: write, tags: fixture.tags).characters)
     #expect(text.hasPrefix("Write the thing"))
-    // The tag icon, a glyph of a font of its own, then the name: no #.
-    #expect(text.hasSuffix("\u{2009}\u{E000}task\u{2009}"))
+    // The tag icon, a glyph of a font of its own, then the name, between
+    // the chip's padding, a blank glyph of the same font: no #.
+    #expect(text.hasSuffix("  \u{E001}\u{E000}task\u{E001}"))
     #expect(!text.contains("#"))
 }
 
@@ -154,6 +155,13 @@ private func node(titled title: String) -> String {
     var char: UniChar = 0xE000
     #expect(CTFontGetGlyphsForCharacters(font, &char, &glyph, 1))
     #expect(glyph != 0)
+    // The chip's padding: a blank glyph half an em wide (backlog #1777).
+    var pad: CGGlyph = 0
+    var padChar: UniChar = 0xE001
+    #expect(CTFontGetGlyphsForCharacters(font, &padChar, &pad, 1))
+    var advance = CGSize.zero
+    CTFontGetAdvancesForGlyphs(font, .horizontal, &pad, &advance, 1)
+    #expect(pad != 0 && abs(advance.width - 6.5) < 0.01)
 }
 
 // A colour of your own (the snapshot's `#3a7bd5`) takes its hue and strength

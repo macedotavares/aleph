@@ -32,6 +32,14 @@ esac
 mobile="$(cd "$(dirname "$0")/.." && pwd)"
 team=4TF2JKYGG9
 
+# Xcode reads the account from the login keychain, which it can't do while the
+# screen is locked: the export then fails with "Failed to Use Accounts" after
+# the archive has taken minutes (seen 2026-12-23). So the script stops first.
+if ioreg -n Root -d1 -a 2>/dev/null | grep -A1 IOConsoleLocked | grep -q '<true/>'; then
+  echo "The Mac's screen is locked, so Xcode can't use the Apple account to sign. Unlock it and run this again." >&2
+  exit 1
+fi
+
 out="$(mktemp -d "${TMPDIR:-/tmp}/aleph-testflight-XXXXXX")"
 keep=0
 finish() {

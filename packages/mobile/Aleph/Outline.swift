@@ -41,8 +41,15 @@ nonisolated enum Outline {
     }
 
     /// Whether a row has something to open: rows, results, a list's items or fields.
-    static func hasContent(_ node: SnapshotNode) -> Bool {
-        !children(of: node).isEmpty || !(node.fields ?? []).isEmpty || !values(of: node).isEmpty
+    static func hasContent(_ node: SnapshotNode, in s: GraphSnapshot? = nil) -> Bool {
+        !children(of: node).isEmpty || hasFields(node, in: s) || !values(of: node).isEmpty
+    }
+
+    /// Whether a row shows fields when open: the lines its table lists (`FieldTable`), or with no
+    /// snapshot to read its tags in, the values it holds.
+    static func hasFields(_ node: SnapshotNode, in s: GraphSnapshot?) -> Bool {
+        guard let s else { return !(node.fields ?? []).isEmpty }
+        return !FieldTable.lines(of: node, in: s).isEmpty
     }
 
     /// The filter a node's rows show by: its own list's, else the one it sits under,
@@ -79,7 +86,7 @@ nonisolated enum Outline {
                 // Under a filter, a row opens on the rows it shows there: its bullet says so.
                 if within != nil, let child = snapshot.nodes[row.id] {
                     let under = children(of: row.id, child, within: filter(of: child, above: below))
-                    visible.holds = !under.isEmpty || !(child.fields ?? []).isEmpty || !values(of: child).isEmpty
+                    visible.holds = !under.isEmpty || hasFields(child, in: snapshot) || !values(of: child).isEmpty
                 }
                 out.append(visible)
                 if !cycle, open.contains(k) {

@@ -33,6 +33,8 @@ nonisolated enum Ink {
     static let accent = Color(light: 0x3c4ac4, dark: 0x8b94f5)
     /// An error's token: the desktop's `--danger`.
     static let danger = Color(light: 0xb4283c, dark: 0xf2788a)
+    /// A constraint not met, "Required" on an empty field: the desktop's `--warn`.
+    static let warn = Color(light: 0x8a5a00, dark: 0xe0b268)
     static let accentHover = Color(light: 0x303ca6, dark: 0xa0aaf8)
     static let accentEdge = Color(light: 0xbfcbf3, dark: 0x454a8f)
     /// Inline code's and a code block's ground: the ink at 7 %.

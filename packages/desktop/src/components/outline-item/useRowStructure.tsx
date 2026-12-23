@@ -255,6 +255,8 @@ export function useRowStructure(props: OutlineItemProps, fromShape: ReturnType<t
     [isLiveTag, decoration.editors, childrenLoading, readsChildren, item.block.id, storedChildren, drawnRows, drawnHere],
   )
   const children = !decoration.belowSlots.includes('children') ? NO_ROWS : isSearchKind ? searchChildren : tagRows
+  // The rows it opens on, still read: its body grows once they are in (#1523).
+  const belowLoading = isSearchKind ? searchLoading : childrenLoading
   // A field's own rows sit under the setting they belong to, drawn there
   // and left out of the children drawn below: its search under Values ·
   // Nodes, its Options under Values · Fixed options, its search hidden
@@ -452,6 +454,7 @@ export function useRowStructure(props: OutlineItemProps, fromShape: ReturnType<t
 
   return {
     addTagSlotRow,
+    belowLoading,
     bulletFold: { hasHiddenContent: bulletHasHiddenContent, noDisc: bulletNoDisc },
     bump,
     childCount,

@@ -68,6 +68,16 @@ nonisolated struct Tag: Decodable, Sendable {
     let id: String
     let color: String?
     let extends: [String]?
+    /// The fields a node carrying it has, the inherited first, each with its Required (backlog #1774).
+    /// Missing in a snapshot from before them.
+    var fields: [TagField]? = nil
+}
+
+/// A field a tag gives the nodes carrying it: `required` when its nearest binding marks it so,
+/// never on a field Aleph or a formula fills in.
+nonisolated struct TagField: Decodable, Sendable, Equatable {
+    let field: String
+    var required: Bool? = nil
 }
 
 nonisolated struct Field: Decodable, Sendable {
@@ -77,6 +87,8 @@ nonisolated struct Field: Decodable, Sendable {
     let multi: Bool
     /// A Date field's choice of what its cell shows: `day`, `time` or `both`. Missing in a snapshot from before it, which reads as both.
     var dateShow: String? = nil
+    /// What Aleph fills a Date field in with, from the node's own times: `created`, `edited` or `done` (backlog #1774).
+    var setBy: String? = nil
 }
 
 /// A live block the outline reaches, or a field's value.
@@ -122,6 +134,10 @@ nonisolated struct SnapshotNode: Decodable, Sendable {
     var layout: String? = nil
     /// A Date value's value string (`2026-10-08T14:00`), when its whole text is one stamp; `title` is its label with the day and the time.
     var date: String? = nil
+    /// The tags a Calendar level gives it, which show no chip; their fields come before its `tags`' (backlog #1774).
+    var implied: [String]? = nil
+    /// The fields its tags give that × took off it: while one holds no value, it shows nowhere.
+    var hidden: [String]? = nil
 }
 
 /// A formula row's result as it shows at rest: its name when it has one, and
