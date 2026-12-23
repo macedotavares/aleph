@@ -38,14 +38,12 @@ struct NodePage: View {
         let (rows, heads) = headed(in: s, document: document)
         let active = Looks.active(page: id, in: s, rows: rows, open: open)
         let fresh = looks.fresh(active)
-        let backlinks = graph.derived.backlinks[id] ?? []
-        let tagged = graph.derived.tagOf[id].flatMap { graph.derived.taggedWith[$0] } ?? []
-        let held = graph.derived.heldBy[id] ?? []
-        let madeHere = graph.derived.madeHere[id] ?? []
-        let dated = graph.derived.dayOf[id].map { graph.derived.dated.groups(on: $0) } ?? []
+        // The page is reached through the parent its path shows, which its "Cloned in" leaves out.
+        let cameThrough = graph.search.crumbItems(of: id, trail: true)?.last { $0.id != nil }?.id
+        let relations = graph.derived.relations.groups(of: id, cameThrough: cameThrough)
         let pagePictures = (title == nil ? Picture.paths(of: node) : [])
             + (node.layout == "document" ? document.flatMap { pictures(of: $0.node, in: s) } : rows.flatMap { pictures(of: $0, in: s) })
-            + (madeHere + backlinks + dated.flatMap(\.holders)).flatMap { pictures(of: $0, in: s) }
+            + relations.flatMap(\.entries).flatMap { pictures(of: $0.node, in: s) }
         return ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 if title == nil, let cover = node.cover {
@@ -87,26 +85,10 @@ struct NodePage: View {
                 if let day = graph.derived.dayOf[id] {
                     PendingRows(day: day)
                 }
-                // A place's notes made there, first of its relations, as on the Mac.
-                if !madeHere.isEmpty {
-                    Text("Made here")
-                        .font(Face.text(.footnote, weight: .semibold))
-                        .foregroundStyle(Ink.faint)
-                        .padding(.top, 24)
-                        .padding(.bottom, 4)
-                        .accessibilityAddTraits(.isHeader)
-                    ForEach(madeHere, id: \.self) { from in
-                        if let node = s.nodes[from] {
-                            RowView(row: VisibleRow(id: "made:\(from)", node: from, depth: 0, clone: false, cycle: false), node: node, isOpen: false) {}
-                        }
-                    }
+                // The page's relations in the Mac's order (backlog #1801), each group a heading and its rows.
+                ForEach(relations, id: \.key) { group in
+                    RelationRows(heading: group.title, entries: group.entries, key: group.key)
                 }
-                // The Mac's order: what carries the tag, what mentions the node, on a day what its fields
-                // date on it, then who holds the field.
-                RelationRows(heading: "Tagged with this", ids: tagged, key: "tagged")
-                RelationRows(heading: "Mentioned in", ids: backlinks, key: "linked")
-                DatedSections(groups: dated)
-                RelationRows(heading: "Held by", ids: held, key: "held")
             }
             .padding(.horizontal, Self.margin)
             .padding(.bottom, 40)
@@ -263,40 +245,40 @@ nonisolated enum PageLines {
     }
 }
 
-/// A section of nodes related to a page: a footnote heading and each node as a closed row.
-/// Nothing shows when it lists none.
+/// A section of nodes related to a page: a footnote heading and each node as a closed row, a row once
+/// a place where the group lists one. Nothing shows when it lists none.
 struct RelationRows: View {
     let heading: String
-    let ids: [String]
+    let entries: [RelationIndex.Entry]
     /// What the rows' keys start with, so a node two sections list is a row in each.
     let key: String
 
     @Environment(Graph.self) private var graph
 
     var body: some View {
-        if let s = graph.snapshot, !ids.isEmpty {
+        if let s = graph.snapshot, !entries.isEmpty {
             Text(heading)
                 .font(Face.text(.footnote, weight: .semibold))
                 .foregroundStyle(Ink.faint)
                 .padding(.top, 24)
                 .padding(.bottom, 4)
                 .accessibilityAddTraits(.isHeader)
-            ForEach(ids, id: \.self) { from in
-                if let node = s.nodes[from] {
-                    RowView(row: VisibleRow(id: "\(key):\(from)", node: from, depth: 0, clone: false, cycle: false), node: node, isOpen: false) {}
+            ForEach(entries, id: \.self) { entry in
+                if let node = s.nodes[entry.node] {
+                    RowView(row: VisibleRow(id: "\(key):\(entry.node)@\(entry.place ?? "")", node: entry.node, depth: 0, clone: false, cycle: false), node: node, isOpen: false) {}
                 }
             }
         }
     }
 }
 
-/// A day's "Appears as" groups, a section a field, in the Mac's words and order (backlog #1800).
+/// The "Appears as" groups of a day with no node of its own, a section a field, in the Mac's words and order (backlog #1800).
 struct DatedSections: View {
     let groups: [DatedGroup]
 
     var body: some View {
         ForEach(groups, id: \.name) { group in
-            RelationRows(heading: DatedIndex.heading(group.name), ids: group.holders, key: "dated:\(group.name)")
+            RelationRows(heading: DatedIndex.heading(group.name), entries: group.holders.map { RelationIndex.Entry(node: $0) }, key: "dated:\(group.name)")
         }
     }
 }

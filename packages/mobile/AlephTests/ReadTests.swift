@@ -72,6 +72,25 @@ private func decode(_ json: String) throws -> GraphSnapshot {
     #expect(s.linkPreviews?["https://example.org/"] == LinkPreview(title: nil, siteName: "Example"))
 }
 
+@Test func aHoldersSectionANodesPlacesAndAPlacesCoordinatesReadAsAbsentInAnotherShape() throws {
+    // The two keys a page's relations read (backlog #1801): a section names a heading, and places are ids.
+    let n = try node(#"""
+    {"title":"Kept","created":0,"updated":0,"places":["p1","p2"],
+     "fields":[{"field":"f","values":["a"],"section":"Notes on it"},{"field":"g","values":["b"],"section":7},{"field":"h","values":["c"],"section":""}]}
+    """#)
+    #expect(n.places == ["p1", "p2"])
+    #expect(n.fields?.map(\.section) == ["Notes on it", nil, nil])
+    #expect(n.fields?.map(\.values) == [["a"], ["b"], ["c"]])
+    let odd = try node(#"{"title":"Odd","created":0,"updated":0,"places":"p1","fields":[{"field":"f","values":["a"]}]}"#)
+    #expect(odd.places == nil)
+    // A place's coordinates: a latitude and a longitude in range, or none.
+    #expect(try node(#"{"title":"Park","created":0,"updated":0,"coordinates":[38.7,-9.1]}"#).coordinates == [38.7, -9.1])
+    for wrong in [#"[91,0]"#, #"[0,-181]"#, #"[38.7]"#, #""38.7,-9.1""#] {
+        #expect(try node(#"{"title":"Park","created":0,"updated":0,"coordinates":"# + wrong + "}").coordinates == nil)
+    }
+    #expect(odd.fields?.first?.section == nil)
+}
+
 @Test func aRequiredKeyStaysStrict() {
     // A node with no `title`: the snapshot isn't read.
     #expect(throws: DecodingError.self) { try decode(snapshotJSON(nodes: #""h":{"created":0,"updated":0}"#)) }
@@ -104,10 +123,10 @@ private func keys<K: CodingKey & CaseIterable>(_: K.Type) -> Set<String> {
     #expect(properties(try one(SnapshotFormula.self, "{}")) == keys(SnapshotFormula.CodingKeys.self))
     #expect(properties(try one(SnapshotFilter.self, #"{"matched":0,"total":0,"shown":{}}"#)) == keys(SnapshotFilter.CodingKeys.self))
     #expect(properties(try one(Row.self, #"{"id":"r"}"#)) == keys(Row.CodingKeys.self))
+    #expect(properties(try one(FieldValues.self, #"{"field":"f","values":[]}"#)) == keys(FieldValues.CodingKeys.self))
     // The structs decoded as Swift writes it hold no optional key, which it would read strictly.
     for value: Any in [
         try one(Roots.self, #"{"home":"h","library":"h","calendar":"h","tags":"h","pinned":[]}"#),
-        try one(FieldValues.self, #"{"field":"f","values":[]}"#),
         try one(SnapshotFormula.FormulaError.self, ##"{"token":"#REF!","words":"w"}"##),
     ] {
         let optional = Mirror(reflecting: value).children.filter { Mirror(reflecting: $0.value).displayStyle == .optional }

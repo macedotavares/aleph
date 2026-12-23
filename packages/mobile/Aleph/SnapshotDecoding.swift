@@ -110,7 +110,7 @@ nonisolated extension SnapshotNode {
 
     enum CodingKeys: String, CodingKey, CaseIterable {
         case title, runs, kind, note, task, closedAt, created, updated, tags, aliases, fields, rows, results, orphan
-        case madeAt, filter, formula, icon, cover, layout, date, implied, hidden, view, codeLanguage, cards
+        case madeAt, places, coordinates, filter, formula, icon, cover, layout, date, implied, hidden, view, codeLanguage, cards
     }
 
     init(from decoder: Decoder) throws {
@@ -130,6 +130,11 @@ nonisolated extension SnapshotNode {
         results = c.lenient([String].self, .results)
         orphan = c.lenient(Bool.self, .orphan)
         madeAt = c.lenient(String.self, .madeAt)
+        places = c.lenient([String].self, .places)
+        // A latitude and a longitude in range, or none.
+        coordinates = c.lenient([Double].self, .coordinates).flatMap { at in
+            at.count == 2 && at.allSatisfy(\.isFinite) && abs(at[0]) <= 90 && abs(at[1]) <= 180 ? at : nil
+        }
         filter = c.lenient(SnapshotFilter.self, .filter)
         formula = c.lenient(SnapshotFormula.self, .formula)
         icon = c.lenient(String.self, .icon)
@@ -201,6 +206,18 @@ nonisolated extension SnapshotFilter {
         total = try c.decode(Int.self, forKey: .total)
         shown = try c.decode([String: [String]].self, forKey: .shown)
         ownRows = c.lenient(Bool.self, .ownRows)
+    }
+}
+
+nonisolated extension FieldValues {
+    enum CodingKeys: String, CodingKey, CaseIterable { case field, values, section }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        field = try c.decode(String.self, forKey: .field)
+        values = try c.decode([String].self, forKey: .values)
+        // A heading is a name: an empty one names no section, and the holder lists under "Appears as".
+        section = c.lenient(String.self, .section).flatMap { $0.isEmpty ? nil : $0 }
     }
 }
 

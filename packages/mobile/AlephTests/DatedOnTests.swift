@@ -101,8 +101,11 @@ private func snapshot() throws -> GraphSnapshot {
 
 @Test func aValueNamingTheDayIsListedUnderItsFieldAlone() async throws {
     let derived = await Derived.of(try snapshot())
-    #expect(!(derived.backlinks["d20"] ?? []).contains("h"))
+    let groups = derived.relations.groups(of: "d20", cameThrough: nil)
+    #expect(groups.first { $0.title == "Mentioned in" }?.entries.contains { $0.node == "h" } != true)
     #expect(derived.dated.groups(on: "2026-10-20").first { $0.name == "due" }?.holders.contains("h") == true)
+    // On the day's page, once, under its field.
+    #expect(groups.filter { $0.entries.contains { $0.node == "h" } }.map(\.title) == ["Appears as Due"])
 }
 
 @Test func aGroupIsHeadedAsTheMacHeadsIt() {

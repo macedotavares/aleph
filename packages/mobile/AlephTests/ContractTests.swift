@@ -101,6 +101,49 @@ private func repoFile(_ path: String) throws -> Data {
     #expect(before.more == nil)
 }
 
+/// The parity fixture of a page's relations (backlog #1801), which the desktop's `snapshot.test.ts` writes: a
+/// snapshot, and for each of its nodes the place its page is reached through and the groups the Mac lists there.
+private struct RelationsFixture: Decodable {
+    struct Page: Decodable {
+        let cameThrough: String?
+        let groups: [Group]
+    }
+
+    struct Group: Decodable {
+        let title: String
+        let entries: [String]
+    }
+
+    let snapshot: GraphSnapshot
+    let nodes: [String: Page]
+}
+
+@Test func aPagesGroupsMatchTheMacsGroupForGroup() async throws {
+    let fixture = try JSONDecoder().decode(RelationsFixture.self, from: try repoFile("shared/fixtures/relations.json"))
+    let derived = await Derived.of(fixture.snapshot)
+    // Unlinked mentions come in a later step, and the phone lists no Clippings.
+    let notYet: Set<String> = ["Unlinked mentions", "Clippings", "Clipped from", "Other clippings"]
+    var compared = 0
+    var differences: [String] = []
+    for (id, page) in fixture.nodes.sorted(by: { $0.key < $1.key }) {
+        let mac = page.groups.filter { !notYet.contains($0.title) }
+        let phone = derived.relations.groups(of: id, cameThrough: page.cameThrough)
+        compared += mac.count
+        let title = fixture.snapshot.nodes[id]?.title ?? id
+        if phone.map(\.title) != mac.map(\.title) {
+            differences.append("\(title): the Mac lists \(mac.map(\.title)), the phone \(phone.map(\.title))")
+            continue
+        }
+        for (m, p) in zip(mac, phone) {
+            // A fresh load stamps every place with one time, so the Mac's own Cloned in order isn't stable (#1816).
+            let same = m.title == "Cloned in" ? m.entries.sorted() == p.entries.map(\.node).sorted() : m.entries == p.entries.map(\.node)
+            if !same { differences.append("\(title), \(m.title): the Mac lists \(m.entries), the phone \(p.entries.map(\.node))") }
+        }
+    }
+    #expect(compared > 30)
+    #expect(differences.isEmpty, "\(differences.count) of \(compared) groups differ:\n\(differences.joined(separator: "\n"))")
+}
+
 @Test func theStoppedMarkerFixtureDecodes() throws {
     // Written by the desktop's snapshot test past a lowered limit (EA15b part 13).
     let stopped = try JSONDecoder().decode(SnapshotStopped.self, from: try repoFile("shared/fixtures/snapshot-stopped.json"))

@@ -200,62 +200,33 @@ extension Outline {
 
 /// What the phone works out from a snapshot, once a read.
 nonisolated struct Derived: Sendable {
-    /// Each node's backlinks: the nodes whose runs or field values name it, latest edit first.
-    let backlinks: [String: [String]]
     /// Each tag block's name, by its id.
     let tagOf: [String: String]
     /// Each calendar day's date by its id, `2026-10-21`.
     let dayOf: [String: String]
-    /// Each place's Made here: the notes made there, newest first, as the Mac lists them.
-    var madeHere: [String: [String]] = [:]
     /// Each row's count of done and all tasks directly under it (#1780).
     var taskCounts: [String: TaskCount] = [:]
-    /// Each tag's name to the nodes carrying it, or a tag that extends it, newest edit first, as the Mac's "Tagged with this".
-    var taggedWith: [String: [String]] = [:]
-    /// Each field's definition id to the nodes holding it with a value and no tag giving it, by name, as the Mac's "Held by".
-    var heldBy: [String: [String]] = [:]
-    /// The nodes each Calendar day's Date values date on it, for its "Appears as" groups (backlog #1800).
+    /// The nodes each Calendar day's Date values date on it (backlog #1800): a day with no node of its own lists them.
     var dated: DatedIndex = .empty
+    /// Each page's relation groups, as the Mac lists them under its outline (backlog #1801).
+    var relations: RelationIndex = .empty
     /// Each Calendar node's name as the Mac shows it (`CalendarNames`), by its id.
     var calendar: [String: CalendarNames.Entry] = [:]
     /// The value blocks that are their holder's own, which a group's heading reads as their text (`ownValues`).
     var ownValues: Set<String> = []
 
-    static let empty = Derived(backlinks: [:], tagOf: [:], dayOf: [:])
+    static let empty = Derived(tagOf: [:], dayOf: [:])
 
     @concurrent static func of(_ s: GraphSnapshot) async -> Derived {
-        let days = Set(s.days.values)
-        var links: [String: Set<String>] = [:]
-        for (id, node) in s.nodes {
-            for run in node.runs ?? [] {
-                if case .link(let target) = run.kind, target != id { links[target, default: []].insert(id) }
-            }
-            for field in node.fields ?? [] {
-                // A Date value naming a Calendar day dates the node on it, and the day lists it under its field (`DatedIndex`).
-                let dates = DatedIndex.reads(field.field, in: s)
-                for value in field.values where value != id && s.nodes[value] != nil && !(dates && days.contains(value)) {
-                    links[value, default: []].insert(id)
-                }
-            }
-        }
-        let backlinks = links.mapValues { from in
-            from.sorted { (s.nodes[$0]?.updated ?? 0) > (s.nodes[$1]?.updated ?? 0) }
-        }
-        var made: [String: [String]] = [:]
-        for (id, node) in s.nodes {
-            if let place = node.madeAt { made[place, default: []].append(id) }
-        }
+        let tagOf = Dictionary(s.tags.map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let dayOf = Dictionary(s.days.map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
+        let dated = DatedIndex(s)
         return Derived(
-            backlinks: backlinks,
-            tagOf: Dictionary(s.tags.map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a }),
-            dayOf: Dictionary(s.days.map { ($1, $0) }, uniquingKeysWith: { a, _ in a }),
-            madeHere: made.mapValues { ids in
-                ids.sorted { ((s.nodes[$0]?.created ?? 0), $0) > ((s.nodes[$1]?.created ?? 0), $1) }
-            },
+            tagOf: tagOf,
+            dayOf: dayOf,
             taskCounts: TaskCount.all(in: s.nodes),
-            taggedWith: tagged(in: s),
-            heldBy: held(in: s),
-            dated: DatedIndex(s),
+            dated: dated,
+            relations: RelationIndex(s, tagOf: tagOf, dayOf: dayOf, dated: dated),
             calendar: CalendarNames.entries(in: s),
             ownValues: ownValues(in: s)
         )

@@ -4,7 +4,7 @@ import Testing
 
 // What a page's relations cost the phone at 100,000 blocks (backlog #1801, step 0): the time `Derived.of`
 // and `SearchIndex.of` take over an invented snapshot built here, which the steps after this one measure
-// against. It runs only when asked, since it takes seconds:
+// against, and the time the heaviest page's groups take (step 3). It runs only when asked, since it takes seconds:
 //
 //   TEST_RUNNER_ALEPH_MEASURE=1 xcodebuild … -only-testing:AlephTests/RelationsMeasure test
 //
@@ -156,8 +156,11 @@ private func median(_ runs: Int, _ work: () async -> Void) async -> Double {
         let derivedMs = await median(5) { derived = await Derived.of(s) }
         var index: SearchIndex? = nil
         let searchMs = await median(5) { index = await SearchIndex.of(s) }
-        #expect((derived.backlinks["p0"]?.count ?? 0) >= 10_000)
+        // The heaviest page's groups, as its page asks for them each time it draws (step 3's budget: 2 ms).
+        var groups: [RelationIndex.Group] = []
+        let groupsMs = await median(21) { groups = derived.relations.groups(of: "p0", cameThrough: nil) }
+        #expect(groups.reduce(0) { $0 + $1.entries.count } >= 10_000)
         #expect(index != nil)
-        print(String(format: "[measure] 100,000 nodes: Derived.of %.0f ms, SearchIndex.of %.0f ms (medians of 5)", derivedMs, searchMs))
+        print(String(format: "[measure] 100,000 nodes: Derived.of %.0f ms, SearchIndex.of %.0f ms (medians of 5); groups(of:) on the heaviest page %.3f ms (median of 21)", derivedMs, searchMs, groupsMs))
     }
 }

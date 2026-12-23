@@ -91,14 +91,19 @@ private func node(titled title: String) -> String {
     #expect(rows.count == fixture.nodes[page]!.rows!.count + 1)
 }
 
-@Test func backlinksComeFromRunsAndFieldValues() async {
+@Test func mentionedInListsTheRowsThatLinkAndNoFieldsHolder() async {
     let derived = await Derived.of(fixture)
+    func group(_ title: String, of id: String) -> [String]? {
+        derived.relations.groups(of: id, cameThrough: nil).first { $0.title == title }?.entries.map(\.node)
+    }
     let person = node(titled: "Ana")
     let lunch = node(titled: "Lunch with Ana")
     let step = node(titled: "See Ana run pnpm backlog and this, on the site")
-    #expect(Set(derived.backlinks[person]!).isSuperset(of: [lunch, step]))
+    #expect(Set(group("Mentioned in", of: person) ?? []).isSuperset(of: [lunch, step]))
+    // Project holds Done as its status: the Mac lists it under "Appears as Status", never under "Mentioned in".
     let done = node(titled: "Done")
-    #expect(derived.backlinks[done]!.contains(node(titled: "Project")))
+    #expect(group("Mentioned in", of: done)?.contains(node(titled: "Project")) != true)
+    #expect(group("Appears as Status", of: done)?.contains(node(titled: "Project")) == true)
 }
 
 @Test func aRowsRunsBecomeItsText() {
@@ -223,14 +228,14 @@ private func node(titled title: String) -> String {
 }
 
 // A place's page lists Made here, the notes made there, newest first, as the
-// Mac's does (backlog 01a1ec4c-d1e4): the fixture's step was made at Project,
-// which stands in for a place.
-@Test func aPlacesPageListsTheNotesMadeThere() async {
+// Mac's does (backlog 01a1ec4c-d1e4), and only a place with coordinates, a place
+// on the Mac's map (backlog #1801): the fixture's step was made at Project, which has none.
+@Test func onlyAPlaceWithCoordinatesListsTheNotesMadeThere() async {
     let derived = await Derived.of(fixture)
     let project = node(titled: "Project")
-    let step = node(titled: "See Ana run pnpm backlog and this, on the site")
-    #expect(derived.madeHere[project] == [step])
-    #expect(derived.madeHere[step] == nil)
+    #expect(fixture.nodes[node(titled: "See Ana run pnpm backlog and this, on the site")]?.madeAt == project)
+    #expect(derived.relations.madeHere[project] == nil)
+    #expect(derived.relations.groups(of: project, cameThrough: nil).contains { $0.title == "Made here" } == false)
 }
 
 @Test func aFilteredListShowsTheRowsItsFilterShowsUnderTheirParents() throws {

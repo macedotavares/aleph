@@ -126,6 +126,12 @@ nonisolated struct SnapshotNode: Decodable, Sendable {
     let orphan: Bool?
     /// Where it was made, a place's id, when the place is in the snapshot.
     var madeAt: String? = nil
+    /// Its places outside the Library and Favorites, each its parent's id, the oldest first: written for a node
+    /// with two or more, or with one its list's rows leave out, which a page's "Cloned in" reads (backlog #1801).
+    /// Without it, its places are the rows holding it.
+    var places: [String]? = nil
+    /// A place's latitude and longitude, in degrees: a place whose page lists Made here, as the Mac's does (backlog #1801).
+    var coordinates: [Double]? = nil
     /// Its list's filter, run by the Mac: the rows under it show only where it names them.
     var filter: SnapshotFilter? = nil
     /// A formula row's result as the Mac worked it out (FX2); the phone works out none.
@@ -224,6 +230,9 @@ nonisolated struct SnapshotFilter: Decodable, Sendable, Equatable {
 nonisolated struct FieldValues: Decodable, Sendable {
     let field: String
     let values: [String]
+    /// The heading this node is listed under on the page of a node a value names (backlog #1801): its tag's
+    /// heading for the field, the field's inverse name, or `Parts`. None where it lists under "Appears as".
+    var section: String? = nil
 }
 
 nonisolated struct Row: Decodable, Sendable {
