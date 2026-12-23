@@ -12,10 +12,8 @@ struct NodePage: View {
     @Environment(Navigator.self) private var nav
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var open: Set<String> = []
-    /// A search node's results when its last look ended; nil on the first look.
-    @State private var seen: Set<String>?
-    /// A look is in progress: the page appeared and has not gone. SwiftUI may appear a page twice in a row.
-    @State private var looking = false
+    /// The looks in progress: this page's search, and each search open as a row (backlog #1681).
+    @State private var looks = Looks()
 
     var body: some View {
         if let s = graph.snapshot, let node = s.nodes[id] {
@@ -27,8 +25,8 @@ struct NodePage: View {
 
     private func page(_ node: SnapshotNode, in s: GraphSnapshot) -> some View {
         let rows = Outline.rows(of: id, in: s, open: open)
-        let results = node.kind == "search" ? (node.results ?? []) : []
-        let fresh = NewResults.fresh(results, seen: seen)
+        let active = Looks.active(page: id, in: s, rows: rows, open: open)
+        let fresh = looks.fresh(active)
         let backlinks = graph.derived.backlinks[id] ?? []
         let madeHere = graph.derived.madeHere[id] ?? []
         return ScrollView {
@@ -53,7 +51,7 @@ struct NodePage: View {
                             FormulaItemsView(row: row, values: values)
                                 .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
                         } else if let child = s.nodes[row.node] {
-                            RowView(row: row, node: child, isOpen: open.contains(row.id), fresh: row.depth == 0 && fresh.contains(row.node)) { toggle(row.id) }
+                            RowView(row: row, node: child, isOpen: open.contains(row.id), fresh: fresh[row.parent]?.contains(row.node) == true) { toggle(row.id) }
                                 .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
                         }
                     }
@@ -95,15 +93,11 @@ struct NodePage: View {
         .bottomBar()
         .onAppear {
             openAllForScreenshots(in: s)
-            // A look begins as the page shows: the last one's results are read, then these are kept.
-            if node.kind == "search", !looking {
-                looking = true
-                seen = NewResults.read(id)
-                NewResults.keep(id, results)
-            }
+            // A look begins as the page shows, or a search's row opens: the last one's results are read, then these are kept.
+            looks.sync(active)
         }
-        .onDisappear { looking = false }
-        .onChange(of: results) { _, now in NewResults.keep(id, now) }
+        .onDisappear { looks.sync([:]) }
+        .onChange(of: active) { _, now in looks.sync(now) }
     }
 
     private func header(_ node: SnapshotNode, in s: GraphSnapshot) -> some View {
