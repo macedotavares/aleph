@@ -593,9 +593,10 @@ const LAST_PATHS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check: C
 /**
  * What the load walk found once the Trash's Restore joined it (2026-12-23,
  * docs/plans/restore-puts-links-back.md): after each case's last step the
- * index holds what a load of the files it saved doesn't build. Each fails
- * until it is fixed: the test files that fail on it mark it with `it.fails`,
- * from `WALK_FOUND`, which says why.
+ * index held what a load of the files it saved doesn't build. A case still
+ * open fails, and the test files that fail on it mark it with `it.fails`,
+ * from `WALK_FOUND`, which says why. Fixed: `label` (backlog #1809) and
+ * `code` (#1810), which pass everywhere. Open: `pin` (#1811).
  */
 export const WALK_FOUND = {
   label: [
