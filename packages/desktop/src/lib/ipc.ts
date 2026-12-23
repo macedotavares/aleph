@@ -159,16 +159,14 @@ function one<T>(channel: string, args?: Record<string, unknown>): Promise<T> {
   })
 }
 
-// The reads a row makes as it mounts cross to the main process in one round
-// trip per tick (2026-10-16): seven calls a row, and a day of the continuous
-// calendar mounting a hundred rows sent seven hundred messages, whose
-// answers each rendered on their own. Batched, they run in the order made
-// and come back together. Only these: each is a read of the index, answered
-// at once, so none holds the others back, as a search on the semantic
-// worker would. A call alone in its tick goes as it always did. An open
-// row's own reads joined them in EA6 (your answer of 2026-10-24): its tags,
-// whether it can be ticked, its inverse relations, its tags' fields and
-// whether it is in the trash, which Cmd+Opt+→ sent one message each.
+// The reads a row makes as it mounts cross to the main process in one round trip per tick (2026-10-16): seven calls
+// a row, and a day of the continuous calendar mounting a hundred rows sent seven hundred messages, whose answers each
+// rendered on their own. Batched, they run in the order made and come back together. Only these: each is a read of
+// the index, answered at once, so none holds the others back, as a search on the semantic worker would. A call alone
+// in its tick goes as it always did. An open row's own reads joined them in EA6 (your answer of 2026-10-24): its tags,
+// whether it can be ticked, its inverse relations, its tags' fields and whether it is in the trash, which Cmd+Opt+→
+// sent one message each. Whether a row is a calendar block, and a search node's query, joined them in backlog #1835:
+// alone they took 37 of the 88 trips a launch onto the Notebook made.
 const BATCHED = new Set([
   'get_block',
   'get_block_properties',
@@ -192,6 +190,8 @@ const BATCHED = new Set([
   'made_under',
   'child_places',
   'preview_outline_edit',
+  'is_calendar_block',
+  'get_search_query',
 ])
 interface Queued {
   channel: string
