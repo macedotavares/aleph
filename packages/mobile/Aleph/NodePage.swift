@@ -34,6 +34,9 @@ struct NodePage: View {
         let held = graph.derived.heldBy[id] ?? []
         let madeHere = graph.derived.madeHere[id] ?? []
         let document = node.layout == "document" ? Outline.document(of: id, in: s) : []
+        let heads = GroupHeads.headings(of: node.layout == "document"
+            ? document.map { .init(id: $0.id, node: $0.node, parent: $0.parent, resultOf: $0.resultOf) }
+            : rows.filter { $0.values == nil }.map { .init(id: $0.id, node: $0.node, parent: $0.parent, resultOf: $0.resultOf) }, in: s)
         let shown = [title == nil ? id : nil].compactMap { $0 }
             + (node.layout == "document" ? document.map(\.node) : rows.filter { $0.values == nil }.map(\.node))
             + madeHere + backlinks
@@ -49,6 +52,7 @@ struct NodePage: View {
                 if node.layout == "document" {
                     ForEach(document) { row in
                         if let child = s.nodes[row.node] {
+                            if let head = heads[row.id] { GroupHeadView(heading: head, inDocument: true) }
                             DocumentRowView(row: row, node: child)
                         }
                     }
@@ -59,7 +63,7 @@ struct NodePage: View {
                             FormulaItemsView(row: row, values: values)
                                 .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
                         } else if let child = s.nodes[row.node] {
-                            RowView(row: row, node: child, isOpen: open.contains(row.id), fresh: fresh[row.parent]?.contains(row.node) == true) { toggle(row.id) }
+                            RowView(row: row, node: child, isOpen: open.contains(row.id), fresh: fresh[row.parent]?.contains(row.node) == true, head: heads[row.id]) { toggle(row.id) }
                                 .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
                         }
                     }
