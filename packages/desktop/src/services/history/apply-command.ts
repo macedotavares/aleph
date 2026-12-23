@@ -1,6 +1,6 @@
 import type { LocalDataService } from '../local-data-service.js'
 import type { Command } from './types.js'
-import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, displayTagName, present, type TextOp, now } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, displayTagName, present, textOpLabels, type TextOp, now } from '@aleph/shared'
 import { mirrorBlockTexts, setBlockDomContent, setNoteDomContent } from './dom-writes.js'
 import { setNodeCover as writeNodeCover, setNodeIcon as writeNodeIcon } from '../../lib/looks-ipc.js'
 
@@ -65,13 +65,13 @@ async function relearnLabels(svc: LocalDataService, cmd: { blockId: string; labe
 /**
  * A kind that changed with the text (a formula made or unmade, FX2): both
  * back as one write. Its undo puts back what the step's labels changed
- * (backlog #1730), and its redo learns them again.
+ * (backlog #1730), and its redo learns them again, from the edit's answer (#1837).
  */
 async function kindAndTextAgain(svc: LocalDataService, cmd: UpdateCmd, dir: Dir): Promise<void> {
   const labels = dir === 'undo' ? cmd.labels : undefined
-  await svc.applyOutlineEdit({ ops: [{ ...kindAndText(cmd, dir), ...(labels !== undefined ? { keepLabels: true as const } : {}) }] })
+  const answer = await svc.applyOutlineEdit({ ops: [{ ...kindAndText(cmd, dir), ...(labels !== undefined ? { keepLabels: true as const } : {}) }] })
   if (labels !== undefined) await restoreStepLabels(svc, labels)
-  if (dir === 'redo') await relearnLabels(svc, cmd)
+  if (dir === 'redo') cmd.labels = textOpLabels(answer.receipts[0])
 }
 
 /** A value as a call that may have no result reads it, where the types promise one. */

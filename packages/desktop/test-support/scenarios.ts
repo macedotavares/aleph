@@ -8,13 +8,23 @@
 
 import { randomUUID } from 'node:crypto'
 import Database from 'better-sqlite3'
-import { FAVORITES_BLOCK_ID, FORMULA_KIND, newBlockId, present, type BlockKind, type WorkspaceOp } from '@aleph/shared'
+import {
+  FAVORITES_BLOCK_ID,
+  FILE_FORMULA_OPTIONS,
+  FORMULA_KIND,
+  formatOrgLink,
+  newBlockId,
+  present,
+  textToContent,
+  type BlockKind,
+  type WorkspaceOp,
+} from '@aleph/shared'
 import { addTag, addTagToBlocks, removeTag, putTagBackOnBlocks, removeTagFromBlocks } from '../electron/main/services/tag-edits.js'
 import { setFieldOnBlocks, undoSetFieldOnBlocks } from '../electron/main/services/selection-fields.js'
 import { createBlock, setTaskState, setBlockNote, updateBlock } from '../electron/main/services/block-edits.js'
 import { addTagProperty, reorderTagProperties } from '../electron/main/services/tag-schema.js'
 import { findOrCreateTagBlock } from '../electron/main/services/tag-blocks.js'
-import { addPropertyValue, getBlockProperties, hideBlockField, reorderPropertyValues, unhideBlockField } from '../electron/main/services/block-properties.js'
+import { addPropertyValue, getBlockProperties, reorderPropertyValues } from '../electron/main/services/block-properties.js'
 import { bindTypedFieldRow, unbindTypedFieldRow } from '../electron/main/services/typed-field-rows.js'
 import { createPropertyDefinition, updatePropertyDefinition, deletePropertyDefinition } from '../electron/main/services/property-definitions.js'
 import { createLinkTarget, linkUnlinkedMention } from '../electron/main/services/mention-links.js'
@@ -29,7 +39,7 @@ import { serializeWorkspace } from '../electron/main/org-sync/sync.js'
 import { reifyPlacementToWrapper } from '../electron/main/services/clones.js'
 import { applyOutlineEdit } from '../electron/main/services/outline-edit.js'
 import { moveFilling } from '../electron/main/services/field-from-parent.js'
-import { rebindValue, removeValue, restoreRemovedValue } from '../electron/main/services/value-removal.js'
+import { rebindValue, removeValue, restoreRemovedValue, hideBlockField, unhideBlockField } from '../electron/main/services/value-removal.js'
 import { restoreFromTrash, unrestoreFromTrash } from '../electron/main/services/trash-relink.js'
 import { applyChildTags, setTagChildTag } from '../electron/main/services/tag-children.js'
 import { restoreBlocks, trashBlock, trashBlocks } from '../electron/main/services/trash.js'
@@ -52,6 +62,7 @@ import { setBlockView } from '../electron/main/services/views.js'
 import { deleteRendering } from '../electron/main/services/delete-rendering.js'
 import { pinBlock } from '../electron/main/services/favorites.js'
 import { setBlockKind } from '../electron/main/services/search.js'
+import { blockLabel } from '../electron/main/services/code-blocks.js'
 import { makeKeptPage } from '../electron/main/services/keep-page.js'
 import { namePlaceHere, setPlaceQuiet, stampMadeAt } from '../electron/main/services/places.js'
 import {
@@ -726,5 +737,38 @@ const KIND_CHANGES: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check:
   ],
 ]
 
+/**
+ * Labels whose characters form Org's markup, which Aleph writes as plain
+ * text (backlog #1836): a formula, a plain row holding a formula's text and a
+ * row whose text holds `*…*` typed as text, each mentioned from a row, named
+ * by a value and placed by a link line, and values whose labels of their own
+ * are such text. A load reads each label as written.
+ */
+const LABEL_MARKUP: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check: Check) => void]> = [
+  [
+    'after labels whose characters form Org markup, each mentioned, valued and placed (#1836)',
+    (ctx, check) => {
+      const nodes: ReadonlyArray<readonly [text: string, kind: BlockKind | null, holder: string]> = [
+        [storedFormula('=IF(x="203";1;0)'), FORMULA_KIND, STEP],
+        [storedFormula('=IF(x="203";1;0)'), null, DETAIL],
+        [textToContent('a *starred* word and C++ vs +C+', FILE_FORMULA_OPTIONS), null, PROJECT],
+      ]
+      for (const [text, kind, holder] of nodes) {
+        const id = createBlock(ctx, text, null, HOME, 'zz').block.id
+        if (kind !== null) setBlockKind(ctx, id, kind)
+        const label = blockLabel(text, kind)
+        createBlock(ctx, `see ${formatOrgLink(id, label)} here`, null, HOME, 'zz')
+        addPropertyValue(ctx, { id: fieldRowId(holder, DIRECTOR), blockId: holder, propertyId: DIRECTOR }, label, id)
+        createPlacement(ctx, id, PERSON, 'zz')
+      }
+      check('three labels holding markers, each in a mention, a value and a link line')
+      for (const own of ['=IF(x="203";1;0)', 'a *starred* word', 'C++ vs +C+']) {
+        addPropertyValue(ctx, { id: fieldRowId(WRITE, DIRECTOR), blockId: WRITE, propertyId: DIRECTOR }, own, PERSON)
+      }
+      check('three values naming one row, each with a label of its own holding markers')
+    },
+  ],
+]
+
 /** The writer's cases, then the gaps' and the many-row calls'. */
-export const SCENARIOS = [...BASE_SCENARIOS, ...GAP_SCENARIOS, ...MANY_ROWS, ...LAST_PATHS, ...WALK_FINDS, ...KIND_CHANGES] as const
+export const SCENARIOS = [...BASE_SCENARIOS, ...GAP_SCENARIOS, ...MANY_ROWS, ...LAST_PATHS, ...WALK_FINDS, ...KIND_CHANGES, ...LABEL_MARKUP] as const

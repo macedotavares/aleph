@@ -32,11 +32,12 @@ import { clearTemplateMarks } from './tag-replace.js'
 /**
  * An entry's path is the place it was deleted from: a page before the
  * Library or Pinned, which hold a node without being where it stands, and
- * the oldest of each. A node whose only place was the Library shows it (the
- * Trash's own decoration, `EntryPath`'s `libraryAlone`).
+ * the oldest of each, made first when two share a time, as a load's often
+ * do (`CANONICAL_ORDER`'s tie-break; #1853). A node whose only place was the
+ * Library shows it (the Trash's own decoration, `EntryPath`'s `libraryAlone`).
  */
 const ASIDE = [LIBRARY_BLOCK_ID, FAVORITES_BLOCK_ID] as const
-const PAGE_FIRST = 'ORDER BY parent_id IN (?, ?) ASC, created_at ASC'
+const PAGE_FIRST = 'ORDER BY parent_id IN (?, ?) ASC, created_at ASC, rowid ASC'
 
 /**
  * `rootId` and what is under it, through every row and through the fields

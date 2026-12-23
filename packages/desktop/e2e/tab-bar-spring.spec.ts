@@ -12,6 +12,7 @@ import type { Page } from 'playwright'
 import { present } from '@aleph/shared'
 import { gotoSection, launchWith } from './workspace.js'
 import { editorWithText, rowOf } from './rows.js'
+import { type Frame, PAGE_TABS, readFrames, startFrames } from './tab-frames.js'
 import { madeAt } from '../test-support/org-headings.js'
 
 const { drawer } = madeAt('[2026-10-09 Fri 09:00]')
@@ -21,90 +22,6 @@ ${drawer('00000000-0000-0000-0000-000000000008')}*** Project
 ${drawer('w7000000-0000-4000-a000-000000000001')}**** A step
 ${drawer('w7000000-0000-4000-a000-000000000002')}*** Notes
 ${drawer('w7000000-0000-4000-a000-000000000003')}`
-
-interface Frame {
-  /** Milliseconds from the press. */
-  t: number
-  tabs: Array<{ name: string; x: number; shift: number }>
-  /** The +'s left edge. */
-  plus: number
-  /** The x of the +'s transform. */
-  plusShift: number
-}
-
-/** What the sampler reads: the strip's tabs and the button that follows them. */
-interface Selectors {
-  tabs: string
-  plus: string
-}
-
-const WINDOW_BAR: Selectors = { tabs: '.titlebar-tabs .titlebar-tab', plus: '.titlebar-tab-new' }
-const PAGE_TABS: Selectors = { tabs: '.node-tabs-strip .titlebar-tab', plus: '.node-tabs-add' }
-
-declare global {
-  interface Window {
-    /** The frames the sampler is reading; set by `startFrames`. */
-    tabFrames: Promise<Frame[]>
-  }
-}
-
-/**
- * Starts reading every painted frame for `ms`: each tab's name, left edge and
- * the x of its transform, and the +'s left edge. A 1 px probe changes width
- * on every animation frame, and a ResizeObserver made last reads the bar when
- * it sees the change. Times count from the next click.
- */
-async function startFrames(page: Page, ms: number, sel: Selectors = WINDOW_BAR): Promise<void> {
-  await page.evaluate(
-    ([ms, sel]) => {
-      const w = window
-      w.tabFrames = new Promise<Frame[]>((resolve) => {
-        const frames: Frame[] = []
-        let pressAt = Infinity
-        document.addEventListener(
-          'click',
-          () => {
-            pressAt = performance.now()
-          },
-          { capture: true, once: true },
-        )
-        const start = performance.now()
-        const probe = document.createElement('div')
-        probe.style.cssText = 'position:fixed;left:-50px;top:0;width:1px;height:1px;pointer-events:none'
-        document.body.appendChild(probe)
-        const ro = new ResizeObserver(() => {
-          const now = performance.now()
-          if (now > pressAt) {
-            frames.push({
-              t: now - pressAt,
-              tabs: [...document.querySelectorAll<HTMLElement>(sel.tabs)].map((e) => ({
-                name: e.textContent.trim(),
-                x: e.getBoundingClientRect().x,
-                shift: new DOMMatrixReadOnly(getComputedStyle(e).transform).m41,
-              })),
-              plus: document.querySelector(sel.plus)?.getBoundingClientRect().x ?? NaN,
-              plusShift: new DOMMatrixReadOnly(getComputedStyle(document.querySelector(sel.plus) ?? document.body).transform).m41,
-            })
-          }
-          if (now - start > ms) {
-            ro.disconnect()
-            probe.remove()
-            resolve(frames)
-          }
-        })
-        ro.observe(probe)
-        const flip = () => {
-          probe.style.width = probe.style.width === '1px' ? '2px' : '1px'
-          if (performance.now() - start < ms + 50) requestAnimationFrame(flip)
-        }
-        requestAnimationFrame(flip)
-      })
-    },
-    [ms, sel] as const,
-  )
-}
-
-const readFrames = (page: Page) => page.evaluate(() => window.tabFrames)
 
 const tabX = (name: string) => (f: Frame) => f.tabs.find((t) => t.name === name)?.x
 
