@@ -16,8 +16,8 @@ struct RowPictures: View {
                 ForEach(items, id: \.path) { item in
                     Group {
                         switch item.kind {
-                        case .picture: PictureFigure(path: item.path)
-                        case .video, .pdf: MediaFigure(path: item.path, kind: item.kind)
+                        case .picture: PictureFigure(path: item.path, name: Spoken.fileName(item.label, path: item.path))
+                        case .video, .pdf: MediaFigure(path: item.path, kind: item.kind, name: Spoken.fileName(item.label, path: item.path))
                         case .page: KeptPageCard(path: item.path, title: item.label)
                         }
                     }
@@ -43,6 +43,8 @@ final class PictureShow {
 /// why in one line. A tap shows it full screen.
 struct PictureFigure: View {
     let path: String
+    /// What VoiceOver calls it: its file's name, as the row's text names it (`Spoken.fileName`).
+    let name: String
 
     @Environment(Graph.self) private var graph
     @Environment(PictureShow.self) private var show: PictureShow?
@@ -91,7 +93,7 @@ struct PictureFigure: View {
             .contentShape(.rect)
             .onTapGesture { show?.url = url }
             .accessibilityElement()
-            .accessibilityLabel("Picture")
+            .accessibilityLabel(Spoken.figure(.picture, name: name))
             .accessibilityAddTraits([.isImage, .isButton])
             .accessibilityHint("Shows it full screen")
         } else if let words = PictureWords.line(for: found) {

@@ -116,6 +116,7 @@ struct LinkCardView: View {
         }
         .buttonStyle(CardPress())
         .accessibilityElement(children: .combine)
+        .accessibilityLabel(Spoken.card(href: href, page: page))
         .accessibilityAddTraits(.isLink)
         .accessibilityHint("Opens the page")
         .task(id: PictureAsk(url: picture, readAt: graph.readAt, scale: scale)) { await load(picture) }
