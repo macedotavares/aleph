@@ -85,6 +85,14 @@ export interface OrgBlock {
    * last value of each key.
    */
   properties: Array<[string, string]>
+  /**
+   * The ids its Properties outline named by a bare value line, one link with
+   * no label (`[[id:X]]`), which `properties` holds as `[[id:X][]]`, as the
+   * empty label it reads as. A load keeps a line naming no block as the text
+   * it was typed as (#104); `[[id:X][]]` written out names an empty value
+   * (#1830). Absent when it named none.
+   */
+  bareValueIds?: string[]
   /** `:TYPE:`, property definitions only. */
   propType: string | null
   /** `:MULTI:`. Strict equality with the literal "true". */

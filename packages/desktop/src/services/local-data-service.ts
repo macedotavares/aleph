@@ -486,7 +486,7 @@ export interface LocalDataService {
   /** Places the Graph found by slot, as of the change set its copy held: how many were saved. */
   saveGraphPlaces(places: GraphPlaces): Promise<number>
   clearGraphPositions(): Promise<void>
-  setBlockKind(blockId: string, kind: BlockKind | null): Promise<void>
+  setBlockKind(blockId: string, kind: BlockKind | null, opts?: { keepLabels?: boolean }): Promise<void>
   /** A code block's header (C3): its language first; null names none. */
   setCodeHeader(blockId: string, header: string | null): Promise<void>
   /**
@@ -799,7 +799,7 @@ class ElectronLocalDataService implements LocalDataService {
   getGraphMembership(ids: readonly string[]) { return ipc.getGraphMembership(ids) }
   saveGraphPlaces(places: GraphPlaces) { return ipc.saveGraphPlaces(places) }
   clearGraphPositions() { return ipc.clearGraphPositions() }
-  setBlockKind(blockId: string, kind: BlockKind | null) { return ipc.setBlockKind(blockId, kind) }
+  setBlockKind(blockId: string, kind: BlockKind | null, opts?: { keepLabels?: boolean }) { return ipc.setBlockKind(blockId, kind, opts) }
   setCodeHeader(blockId: string, header: string | null) { return ipc.setCodeHeader(blockId, header) }
   clipPassage(hostId: string, passage: string, place: string, path: string) { return ipc.clipPassage(hostId, passage, place, path) }
   listClippings(path: string, hostId: string | null) { return ipc.listClippings(path, hostId) }

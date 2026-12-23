@@ -35,11 +35,13 @@ nonisolated struct DatedIndex: Sendable {
 
     /// The Date values of every node the snapshot lists, read once a snapshot.
     init(_ s: GraphSnapshot) {
-        // A node a field names that no row shows lives in its field alone: the Mac lists none as a holder.
+        // A node a field names that no row holds lives in its field alone: the Mac lists none as a holder. A done
+        // task a list hides is still placed there (#1819).
         var inRows: Set<String> = []
         var named: Set<String> = []
         for node in s.nodes.values {
             for row in node.rows ?? [] { inRows.insert(row.id) }
+            inRows.formUnion(node.hiddenRows ?? [])
             for field in node.fields ?? [] { named.formUnion(field.values) }
         }
         for (id, node) in s.nodes where inRows.contains(id) || !named.contains(id) {

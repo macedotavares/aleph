@@ -26,12 +26,55 @@ nonisolated extension KeyedDecodingContainer {
     }
 }
 
+/// The strings a read meets again and again, held once (backlog #1812): a node's id is the key of its node, a
+/// row under its parent, a link's target and a field's value, and each would be a string of its own, 80 bytes
+/// for 36 characters. A read keeps one of each id and each tag list, and the copies share it. A string of 15
+/// bytes or fewer is held inside its value already and passes as it is. `SnapshotReader` gives a read one in
+/// its decoder's `userInfo`; a decode without one, as the tests' are, holds every string as the file has it.
+nonisolated final class Interner: @unchecked Sendable {
+    /// The one that holds nothing, for a decode with no interner of its own.
+    static let off = Interner(on: false)
+
+    private let on: Bool
+    private var strings: Set<String> = []
+    private var lists: Set<[String]> = []
+
+    init(on: Bool = true) { self.on = on }
+
+    /// `s`, or the equal string met before it.
+    func callAsFunction(_ s: String) -> String {
+        guard on, s.utf8.count > 15 else { return s }
+        return strings.insert(s).memberAfterInsert
+    }
+
+    /// A list of names (a node's tags, a run's emphasis), or the equal list met before it.
+    func callAsFunction(_ list: [String]) -> [String] {
+        guard on, !list.isEmpty else { return list }
+        return lists.insert(list).memberAfterInsert
+    }
+
+    /// Each id of a list, held once.
+    func ids(_ list: [String]?) -> [String]? {
+        guard on, let list else { return list }
+        return list.map { callAsFunction($0) }
+    }
+}
+
+nonisolated extension CodingUserInfoKey {
+    static let interner = CodingUserInfoKey(rawValue: "aleph.interner")!
+}
+
+nonisolated extension Decoder {
+    /// The read's interner, or one that holds nothing.
+    var interner: Interner { userInfo[.interner] as? Interner ?? .off }
+}
+
 nonisolated extension GraphSnapshot {
     /// The version of the format the phone reads (docs/formats/snapshot-and-captures.md, Versions).
     static let knownVersion = 1
 
     enum CodingKeys: String, CodingKey, CaseIterable {
-        case version, writtenAt, orgSha256, resultsSha256, roots, days, tags, fields, nodes, siteIcons, linkPreviews
+        case version, writtenAt, orgSha256, resultsSha256, roots, days, tags, fields, nodes, siteIcons, linkPreviews, calendarTags
     }
 
     init(from decoder: Decoder) throws {
@@ -48,9 +91,27 @@ nonisolated extension GraphSnapshot {
         days = try c.decode([String: String].self, forKey: .days)
         tags = try c.decode([String: Tag].self, forKey: .tags)
         fields = try c.decode([String: Field].self, forKey: .fields)
-        nodes = try c.decode([String: SnapshotNode].self, forKey: .nodes)
+        // Node by node, so each id is held once, and the table is made at its size.
+        let intern = decoder.interner
+        let all = try c.nestedContainer(keyedBy: AnyKey.self, forKey: .nodes)
+        let ids = all.allKeys
+        var nodes = [String: SnapshotNode](minimumCapacity: ids.count)
+        for key in ids { nodes[intern(key.stringValue)] = try all.decode(SnapshotNode.self, forKey: key) }
+        self.nodes = nodes
         siteIcons = c.lenient([String: String].self, .siteIcons)
         linkPreviews = c.lenient([String: LinkPreview].self, .linkPreviews)
+        calendarTags = c.lenient(CalendarTags.self, .calendarTags)
+    }
+}
+
+nonisolated extension CalendarTags {
+    enum CodingKeys: String, CodingKey, CaseIterable { case year, month, day }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        year = c.lenient(String.self, .year)
+        month = c.lenient(String.self, .month)
+        day = c.lenient(String.self, .day)
     }
 }
 
@@ -104,43 +165,58 @@ nonisolated extension Field {
     }
 }
 
-nonisolated extension SnapshotNode {
-    /// The kinds the format lists; any other reads as none.
-    static let kinds: Set<String> = ["search", "code", "quote", "trail", "formula", "options", "fields", "template"]
-
+nonisolated extension SnapshotNode: Decodable {
     enum CodingKeys: String, CodingKey, CaseIterable {
         case title, runs, kind, note, task, closedAt, created, updated, tags, aliases, fields, rows, results, orphan
-        case madeAt, filter, formula, icon, cover, layout, date, implied, hidden, view, codeLanguage, cards
+        case madeAt, places, coordinates, filter, formula, icon, cover, layout, date, implied, hidden, view, codeLanguage, cards
+        case templateSource, templateDeleted, hiddenRows
     }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        title = try c.decode(String.self, forKey: .title)
-        created = try c.decode(Double.self, forKey: .created)
-        updated = try c.decode(Double.self, forKey: .updated)
-        runs = c.lenient([SnapshotRun].self, .runs)
-        kind = c.lenient(String.self, .kind).flatMap { Self.kinds.contains($0) ? $0 : nil }
-        note = c.lenient(String.self, .note)
-        task = c.lenient(String.self, .task)
-        closedAt = c.lenient(Double.self, .closedAt)
-        tags = c.lenient([String].self, .tags)
-        aliases = c.lenient([String].self, .aliases)
-        fields = c.lenient([FieldValues].self, .fields)
-        rows = c.lenient([Row].self, .rows)
-        results = c.lenient([String].self, .results)
-        orphan = c.lenient(Bool.self, .orphan)
-        madeAt = c.lenient(String.self, .madeAt)
-        filter = c.lenient(SnapshotFilter.self, .filter)
-        formula = c.lenient(SnapshotFormula.self, .formula)
-        icon = c.lenient(String.self, .icon)
-        cover = c.lenient(String.self, .cover)
-        layout = c.lenient(String.self, .layout)
-        date = c.lenient(String.self, .date)
-        implied = c.lenient([String].self, .implied)
-        hidden = c.lenient([String].self, .hidden)
-        view = c.lenient(SnapshotView.self, .view)
-        codeLanguage = c.lenient(String.self, .codeLanguage)
-        cards = c.lenient(SnapshotCards.self, .cards)
+        let intern = decoder.interner
+        let task = c.lenient(String.self, .task)
+        let inline = Inline(
+            title: try c.decode(String.self, forKey: .title),
+            runs: c.lenient([SnapshotRun].self, .runs),
+            created: try c.decode(Double.self, forKey: .created),
+            updated: try c.decode(Double.self, forKey: .updated),
+            tags: c.lenient([String].self, .tags).map { intern($0) },
+            fields: c.lenient([FieldValues].self, .fields),
+            rows: c.lenient([Row].self, .rows),
+            kind: KindCode(c.lenient(String.self, .kind)),
+            task: Self.taskCode(task),
+            orphan: c.lenient(Bool.self, .orphan)
+        )
+        var rest = Rest()
+        rest.aliases = c.lenient([String].self, .aliases)
+        rest.results = intern.ids(c.lenient([String].self, .results))
+        rest.places = intern.ids(c.lenient([String].self, .places))
+        // A latitude and a longitude in range, or none.
+        rest.coordinates = c.lenient([Double].self, .coordinates).flatMap { at in
+            at.count == 2 && at.allSatisfy(\.isFinite) && abs(at[0]) <= 90 && abs(at[1]) <= 180 ? at : nil
+        }
+        rest.filter = c.lenient(SnapshotFilter.self, .filter)
+        rest.formula = c.lenient(SnapshotFormula.self, .formula)
+        rest.icon = c.lenient(String.self, .icon)
+        rest.cover = c.lenient(String.self, .cover)
+        rest.layout = c.lenient(String.self, .layout)
+        rest.implied = c.lenient([String].self, .implied).map { intern($0) }
+        rest.hidden = c.lenient([String].self, .hidden)
+        rest.view = c.lenient(SnapshotView.self, .view)
+        rest.codeLanguage = c.lenient(String.self, .codeLanguage)
+        rest.cards = c.lenient(SnapshotCards.self, .cards)
+        rest.templateSource = c.lenient(String.self, .templateSource).map { intern($0) }
+        rest.templateDeleted = intern.ids(c.lenient([String].self, .templateDeleted))
+        rest.hiddenRows = intern.ids(c.lenient([String].self, .hiddenRows))
+        var more = More()
+        more.note = c.lenient(String.self, .note)
+        more.closedAt = c.lenient(Double.self, .closedAt)
+        more.madeAt = c.lenient(String.self, .madeAt).map { intern($0) }
+        more.date = c.lenient(String.self, .date)
+        if inline.task == .other { more.otherTask = task }
+        if !rest.isEmpty { more.rest = Boxed(rest) }
+        self.init(inline, more: more)
     }
 }
 
@@ -204,12 +280,25 @@ nonisolated extension SnapshotFilter {
     }
 }
 
+nonisolated extension FieldValues {
+    enum CodingKeys: String, CodingKey, CaseIterable { case field, values, section }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let intern = decoder.interner
+        field = intern(try c.decode(String.self, forKey: .field))
+        values = try c.decode([String].self, forKey: .values).map { intern($0) }
+        // A heading is a name: an empty one names no section, and the holder lists under "Appears as".
+        section = c.lenient(String.self, .section).flatMap { $0.isEmpty ? nil : $0 }
+    }
+}
+
 nonisolated extension Row {
     enum CodingKeys: String, CodingKey, CaseIterable { case id, clone }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        id = try c.decode(String.self, forKey: .id)
+        id = decoder.interner(try c.decode(String.self, forKey: .id))
         clone = c.lenient(Bool.self, .clone)
     }
 }
@@ -220,17 +309,27 @@ nonisolated extension SnapshotRun {
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        s = try c.decode(String.self, forKey: .s)
-        em = c.lenient([String].self, .em)
+        let intern = decoder.interner
+        let s = try c.decode(String.self, forKey: .s)
+        let em = c.lenient([String].self, .em).map { intern($0) }
         let t = try c.decode(String.self, forKey: .t)
+        let kind: Kind
         switch t {
         case "code": kind = .code
-        case "link": kind = .link(id: try c.decode(String.self, forKey: .id))
+        case "link": kind = .link(id: intern(try c.decode(String.self, forKey: .id)))
         case "web": kind = .web(href: try c.decode(String.self, forKey: .href))
         case "file": kind = .file(path: try c.decode(String.self, forKey: .path))
         default: kind = .text
         }
         // Only a text run holds a formula; a run of a kind the phone doesn't know draws its `s`.
-        formula = t == "text" ? c.lenient(SnapshotFormula.self, .formula) : nil
+        self.init(s: s, em: em, kind: kind, formula: t == "text" ? c.lenient(SnapshotFormula.self, .formula) : nil)
     }
+}
+
+/// A key of an object whose keys are ids, the snapshot's `nodes`.
+nonisolated struct AnyKey: CodingKey {
+    let stringValue: String
+    var intValue: Int? { nil }
+    init(stringValue: String) { self.stringValue = stringValue }
+    init?(intValue: Int) { nil }
 }

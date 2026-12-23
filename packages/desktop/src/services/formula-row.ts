@@ -22,9 +22,21 @@ async function kindWithText(
   await rawLocalDataService.applyOutlineEdit({
     ops: [{ kind: 'text', blockId, content: text.after, before: text.before, at: now(), rowKind: kind }],
   })
+  // What the write's labels changed, which its undo puts back (backlog #1730).
+  const receipt = await rawLocalDataService.takeRelabelReceipt(blockId)
   historyStore.recordStep(
     label,
-    [{ kind: 'updateBlock', blockId, before: text.before, after: text.after, beforeKind: kind.before, afterKind: kind.after }],
+    [
+      {
+        kind: 'updateBlock',
+        blockId,
+        before: text.before,
+        after: text.after,
+        beforeKind: kind.before,
+        afterKind: kind.after,
+        labels: receipt ? [receipt] : [],
+      },
+    ],
     blockId,
     caretBefore,
   )

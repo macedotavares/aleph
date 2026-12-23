@@ -5,11 +5,14 @@
 // dropped. Now the relabel returns what it changed, and undo restores that.
 
 import { describe, expect, it } from 'vitest'
+import { FORMULA_KIND, present, type BlockKind } from '@aleph/shared'
 import { getBlock } from './block-reads.js'
 import { addTag, renameTag } from './tag-edits.js'
 import { updateBlock } from './block-edits.js'
 import type { Ctx } from './context.js'
 import { restoreLabels, settleLabels, takeRelabelReceipt, writtenLabel } from './labels.js'
+import { applyOutlineEdit } from './outline-edit.js'
+import { setBlockKind } from './search.js'
 import { withIndex } from '../../../test-support/with-index.js'
 
 const STAMP = '[2026-10-06 Tue 10:00]'
@@ -113,6 +116,58 @@ describe('a rename and the rows that show the name', () => {
       renameTag(ctx, 'plans', 'outings')
       expect(ctx.db.prepare('SELECT tag FROM block_tags WHERE block_id = ?').pluck().all(DINNER)).toEqual(['outings'])
       expect(edited(ctx, DINNER)).toBe(1)
+    })
+  })
+})
+
+// A change of a row's kind changes its name as a change of its text does
+// (backlog #1730): `Rate =1+2` is named so as a plain row, and `Rate` as a
+// formula. The labels follow once, each side's name read under its own kind,
+// and the step's undo puts back exactly what they did.
+describe('a change of kind and the labels that follow the name', () => {
+  const RATE = 'ru000000-0000-4000-a000-000000000011'
+  const HOLDER = 'ru000000-0000-4000-a000-000000000012'
+  const NOTE = 'ru000000-0000-4000-a000-000000000013'
+  /** Under the Library: the row, a field holding it under a label of your own, and a mention of it by its name. */
+  const rows =
+    `*** Rate =1+2\n${drawer(RATE)}` +
+    `*** Ana\n${drawer(HOLDER, `:spouse: [[id:${RATE}][Rate]]\n`)}` +
+    `*** See [[id:${RATE}][Rate =1+2]]\n${drawer(NOTE)}`
+  const RATED = SOURCE.replace('** Properties\n', `${rows}** Properties\n`)
+  /** The value's label as the index keeps it: empty while it follows the name (EA15b part 2). */
+  const stored = (ctx: Ctx) => ctx.db.prepare('SELECT value FROM block_property_values WHERE ref_block_id = ?').pluck().get(RATE)
+  const mention = (label: string) => `See [[id:${RATE}][${label}]]`
+  const kindAndText = (ctx: Ctx, content: string, before: BlockKind | null, after: BlockKind | null, keepLabels = false) =>
+    applyOutlineEdit(ctx, {
+      ops: [{ kind: 'text', blockId: RATE, content, before: text(ctx, RATE), at: Date.now(), rowKind: { before, after }, ...(keepLabels ? { keepLabels: true as const } : {}) }],
+    })
+
+  it('by the kind alone: a label of your own the new name equals follows it, a mention takes it, and the undo puts both back', () => {
+    withIndex(RATED, ctx => {
+      expect([stored(ctx), text(ctx, NOTE)]).toEqual(['Rate', mention('Rate =1+2')])
+      setBlockKind(ctx, RATE, FORMULA_KIND)
+      expect([stored(ctx), text(ctx, NOTE)]).toEqual(['', mention('Rate')])
+      const receipt = present(takeRelabelReceipt(ctx.db, RATE))
+      setBlockKind(ctx, RATE, null, { labels: 'keep' })
+      restoreLabels(ctx, receipt)
+      expect([stored(ctx), text(ctx, NOTE)]).toEqual(['Rate', mention('Rate =1+2')])
+      // The redo follows again.
+      setBlockKind(ctx, RATE, FORMULA_KIND)
+      expect([stored(ctx), text(ctx, NOTE)]).toEqual(['', mention('Rate')])
+    })
+  })
+
+  it('with the text in one write: the labels follow once, from the name under the kind it had, and the undo puts them back', () => {
+    withIndex(RATED, ctx => {
+      kindAndText(ctx, 'Rate =1+2', null, FORMULA_KIND)
+      expect([stored(ctx), text(ctx, NOTE)]).toEqual(['', mention('Rate')])
+      const receipt = present(takeRelabelReceipt(ctx.db, RATE))
+      kindAndText(ctx, 'Rate =1+2', FORMULA_KIND, null, true)
+      restoreLabels(ctx, receipt)
+      expect([stored(ctx), text(ctx, RATE), text(ctx, NOTE)]).toEqual(['Rate', 'Rate =1+2', mention('Rate =1+2')])
+      // A new text with the kind: the mention said the plain row's name, which the formula's replaces.
+      kindAndText(ctx, 'Rate =2+2', null, FORMULA_KIND)
+      expect([stored(ctx), text(ctx, NOTE)]).toEqual(['', mention('Rate')])
     })
   })
 })

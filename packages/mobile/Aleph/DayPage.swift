@@ -40,6 +40,8 @@ struct DayPage: View {
             }
             .presentationDetents([.medium])
         }
+        // The next turn of the main loop, once the frame holding the page is committed.
+        .onAppear { DispatchQueue.main.async { LaunchClock.mark("Today drawn") } }
     }
 
     /// A step slides in from the side it comes from; with Reduce Motion, a cross-fade.
@@ -60,9 +62,9 @@ struct DayPage: View {
     }
 }
 
-/// One day: its node's page, or its title and what the snapshot dates on it when
-/// it holds no node for the day (the Mac makes a day when something lands in it).
-/// With nothing dated on it either, an empty line.
+/// One day: its node's page, or its title, the Template rows it draws and what the
+/// snapshot dates on it when it holds no node for the day (the Mac makes a day when
+/// something lands in it). With nothing on it either, an empty line.
 private struct DayContent: View {
     let day: String
     @Environment(Graph.self) private var graph
@@ -73,17 +75,21 @@ private struct DayContent: View {
             NodePage(id: id, title: title)
         } else {
             let dated = graph.derived.dated.groups(on: day)
+            let drawn = graph.snapshot.flatMap { DrawnTemplate.plan(day: day, in: $0) }
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(title).font(Face.title(.title2)).foregroundStyle(Ink.ink)
                         .accessibilityAddTraits(.isHeader)
                         .padding(.bottom, 16)
-                    if graph.pending(on: day).isEmpty && dated.isEmpty {
+                    if graph.pending(on: day).isEmpty && dated.isEmpty && drawn == nil {
                         Text(DayMath.emptyLine(day)).foregroundStyle(Ink.faint)
+                    }
+                    if let drawn {
+                        DrawnDayRows(plan: drawn)
                     }
                     PendingRows(day: day)
                     // The Mac opens a day by making it, so its References list what is dated on it.
-                    DatedSections(groups: dated)
+                    RelationSections(groups: RelationSections.dated(dated))
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 20)
@@ -93,6 +99,43 @@ private struct DayContent: View {
             .titleOnceScrolled(title)
             .bottomBar()
         }
+    }
+}
+
+/// The Template rows a day the snapshot holds no node for draws (`DrawnTemplate`, backlog #1586): its
+/// outline, every row of it drawn, each opening in place on the rows under it.
+private struct DrawnDayRows: View {
+    let plan: DrawnTemplate.Plan
+
+    @Environment(Graph.self) private var graph
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var open: Set<String> = []
+
+    var body: some View {
+        if let s = graph.snapshot {
+            let drawing = Outline.Drawing(page: plan, dayOf: graph.derived.dayOf)
+            ForEach(Outline.rows(of: plan.day, in: s, open: open, drawing: drawing)) { row in
+                if let node = s.nodes[row.node].map(DrawnTemplate.asCopy) {
+                    RowView(row: row, node: node, isOpen: open.contains(row.id)) { toggle(row.id) }
+                        .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
+                }
+            }
+            .onAppear { openAllForScreenshots(in: s, drawing: drawing) }
+        }
+    }
+
+    private func toggle(_ key: String) {
+        withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : .snappy) {
+            if open.contains(key) { open.remove(key) } else { open.insert(key) }
+        }
+    }
+
+    /// `-AlephOpenAll YES` opens every row three levels down, as on a node's page.
+    private func openAllForScreenshots(in s: GraphSnapshot, drawing: Outline.Drawing) {
+        #if DEBUG
+        guard UserDefaults.standard.bool(forKey: "AlephOpenAll"), open.isEmpty else { return }
+        for _ in 0..<3 { open.formUnion(Outline.rows(of: plan.day, in: s, open: open, drawing: drawing).map(\.id)) }
+        #endif
     }
 }
 

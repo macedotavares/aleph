@@ -178,6 +178,10 @@ function nodeListsProblems(n: SnapshotNode, at: string, known: Known, out: strin
     eachItem(n.rows, `${at}.rows`, out, (r, i) => {
       known(isObj(r) ? r['id'] : undefined, `${at}.rows[${i}]`)
     })
+  if (n.hiddenRows !== undefined)
+    eachItem(n.hiddenRows, `${at}.hiddenRows`, out, (id, i) => {
+      known(id, `${at}.hiddenRows[${i}]`)
+    })
   if (n.results !== undefined)
     eachItem(n.results, `${at}.results`, out, (r, i) => {
       known(r, `${at}.results[${i}]`)
@@ -300,6 +304,31 @@ function namesProblems(n: SnapshotNode, at: string, out: string[]): void {
   }
 }
 
+/** A copy's Template row and the Template rows a node keeps out (backlog #1586), each a node the snapshot holds. */
+function templateProblems(n: SnapshotNode, at: string, known: Known, out: string[]): void {
+  if (n.templateSource !== undefined) known(n.templateSource, `${at}.templateSource`)
+  if (n.templateDeleted !== undefined)
+    eachItem(n.templateDeleted, `${at}.templateDeleted`, out, (id, i) => {
+      known(id, `${at}.templateDeleted[${i}]`)
+    })
+}
+
+const LEVELS = new Set(['year', 'month', 'day'])
+
+/** The tag each Calendar level gives (backlog #1586): a level's name to a tag the snapshot lists, and nothing else. */
+function calendarTagsProblems(s: Snapshot, out: string[]): void {
+  if (s.calendarTags === undefined) return
+  if (!isObj(s.calendarTags)) {
+    out.push('calendarTags is not an object')
+    return
+  }
+  for (const [level, tag] of Object.entries(s.calendarTags)) {
+    if (!LEVELS.has(level)) out.push(`calendarTags holds ${level}, which is no Calendar level`)
+    else if (typeof tag !== 'string') out.push(`calendarTags.${level} is not a tag's name`)
+    else if (isObj(s.tags) && !Object.hasOwn(s.tags, tag)) out.push(`calendarTags.${level} names no tag: ${tag}`)
+  }
+}
+
 /** A node's view and its cards, each when there. */
 function layoutProblems(n: SnapshotNode, at: string, s: Snapshot, out: string[]): void {
   if (n.view !== undefined) viewProblems(n, at, s, out)
@@ -319,6 +348,7 @@ function nodeProblems(n: SnapshotNode, at: string, s: Snapshot, known: Known, ou
   if (n.task !== undefined && !TASKS.has(n.task)) out.push(`${at}.task is ${n.task}`)
   nodeListsProblems(n, at, known, out)
   namesProblems(n, at, out)
+  templateProblems(n, at, known, out)
   layoutProblems(n, at, s, out)
   placesProblems(n, at, known, out)
   if (n.fields === undefined) return
@@ -329,13 +359,25 @@ function nodeProblems(n: SnapshotNode, at: string, s: Snapshot, known: Known, ou
   })
 }
 
-/** A node's places (backlog #1801): two or more, each a node the snapshot holds. */
+/**
+ * A node's places (backlog #1801): two or more, each a node the snapshot holds, since a list's `rows` or
+ * `hiddenRows` name a node's one place (backlog #1819); and a place's coordinates.
+ */
 function placesProblems(n: SnapshotNode, at: string, known: Known, out: string[]): void {
+  if (n.coordinates !== undefined) coordinatesProblems(n.coordinates, `${at}.coordinates`, out)
   if (n.places === undefined) return
   eachItem(n.places, `${at}.places`, out, (id, i) => {
     known(id, `${at}.places[${i}]`)
   })
-  if (Array.isArray(n.places) && n.places.length < 2) out.push(`${at}.places holds fewer than two`)
+  if (Array.isArray(n.places) && n.places.length === 0) out.push(`${at}.places holds none`)
+  else if (Array.isArray(n.places) && n.places.length === 1) out.push(`${at}.places holds one place, which its list names`)
+}
+
+/** Two finite numbers, a latitude from -90 to 90 and a longitude from -180 to 180. */
+function coordinatesProblems(c: unknown, at: string, out: string[]): void {
+  const [lat, lon] = Array.isArray(c) && c.length === 2 ? (c as unknown[]) : []
+  const within = (x: unknown, limit: number) => typeof x === 'number' && Number.isFinite(x) && Math.abs(x) <= limit
+  if (!within(lat, 90) || !within(lon, 180)) out.push(`${at} is not a latitude and a longitude`)
 }
 
 /**
@@ -358,6 +400,7 @@ export function snapshotProblems(v: unknown): string[] {
   rootProblems(s, known, out)
   daysProblems(s, known, out)
   tagsProblems(s, out)
+  calendarTagsProblems(s, out)
   siteIconsProblems(s, out)
   linkPreviewsProblems(s, out)
   fieldsProblems(s, out)

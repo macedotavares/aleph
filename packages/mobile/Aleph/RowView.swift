@@ -71,6 +71,10 @@ struct RowView: View {
                 if let crumbs = resultPath {
                     ResultPathLine(crumbs: crumbs)
                         .padding(.leading, TypeScale.textStart(column: column))
+                } else if row.relation {
+                    // A page's relation entry: its path in the page's own style, drawn as the row comes on screen (backlog #1801).
+                    PagePath(id: row.node, place: row.place)
+                        .padding(.leading, TypeScale.textStart(column: column))
                 }
                 rowLine
             }
@@ -81,8 +85,12 @@ struct RowView: View {
         .padding(.leading, CGFloat(row.depth) * Self.indent)
         .modifier(RowGround(depth: row.depth, fresh: fresh, card: card != nil))
         .overlay(alignment: .top) { if row.ruled { ListRule(depth: row.depth) } }
-        .onTapGesture { if !pending { nav.open(shownId) } }
+        .onTapGesture { if opensPage { nav.open(shownId) } }
     }
+
+    /// Whether a tap opens the row's page. A capture the Mac hasn't filed has none yet, nor a row its day draws
+    /// from its Template (`DrawnTemplate`), which is no node's until the Mac makes its copy.
+    private var opensPage: Bool { !pending && !row.drawn }
 
     /// The row's line: the bullet, a task's box, the text, the note and, while open, the fields.
     private var rowLine: some View {
@@ -101,7 +109,7 @@ struct RowView: View {
                     let budget = MatchLine.budget(lines: 4, width: textWidth(s), size: bodySize)
                     let ranges = SearchWords.matchRanges(shown.title, s.query, s.near)
                     let from = MatchLine.cut(shown, query: s.query, ranges: ranges, line: budget, before: MatchLine.lead(budget: budget))
-                    speaking(RowContent(id: shownId, node: shown, marks: ranges, from: from, showTags: false, lines: 4, spoken: spoken))
+                    speaking(RowContent(id: shownId, node: shown, marks: ranges, from: from, showTags: false, lines: 4, counted: !row.drawn, spoken: spoken))
                     let chips = RowText.chips(shown.tags, of: graph.snapshot?.tags ?? [:])
                     if chips != nil || s.crumbs != nil {
                         // The chips whole, then the path, a long one keeping its end (decision 17).
@@ -130,7 +138,7 @@ struct RowView: View {
                     }
                 } else {
                     // A card shows its fields under its text, so its row's end holds none (backlog #1773).
-                    speaking(RowContent(id: shownId, node: shown, details: card == nil ? resultDetails : nil, spoken: spoken))
+                    speaking(RowContent(id: shownId, node: shown, details: card == nil ? resultDetails : nil, counted: !row.drawn, spoken: spoken))
                     if let fields = card?.fields, !fields.isEmpty {
                         CardFields(fields: fields)
                             .padding(.top, 1)
@@ -166,8 +174,8 @@ struct RowView: View {
                         FieldsView(lines: lines)
                             .padding(.top, 3)
                     }
-                    // Its list's view chip, between its fields and its rows, as the Mac's.
-                    if let chip = ListInView.chip(of: row.node, in: s) {
+                    // Its list's view chip, between its fields and its rows, as the Mac's. A drawn row's copy takes no view.
+                    if !row.drawn, let chip = ListInView.chip(of: row.node, in: s) {
                         ViewChipLine(chip: chip)
                     }
                 }
@@ -214,7 +222,7 @@ struct RowView: View {
             // The bullet's hit area is 44 by 44 pt at least, whatever is drawn.
             .contentShape(TapArea())
             .onTapGesture {
-                if card != nil { nav.open(shownId) } else if content { toggle() } else if !pending { nav.open(row.node) }
+                if card != nil { if opensPage { nav.open(shownId) } } else if content { toggle() } else if opensPage { nav.open(row.node) }
             }
             // VoiceOver reaches it through the row: its kind in the row's label, its state in the
             // row's value, and Expand or Collapse among the row's actions (`speaking`).
@@ -226,24 +234,25 @@ struct RowView: View {
     private var spoken: String {
         Spoken.label(
             text: Spoken.text(of: shown, isTag: graph.derived.tagOf[shownId] != nil, calendarName: graph.derived.calendar[shownId]?.name),
-            kind: Spoken.kind(glyph), tags: shown.tags, count: graph.derived.taskCounts[shownId],
+            kind: Spoken.kind(glyph), tags: shown.tags, count: row.drawn ? nil : graph.derived.taskCounts[shownId],
             details: card == nil ? resultDetails : nil, note: node.note
         )
     }
 
     /// The row as one element for VoiceOver, on its text: its task's state and, with rows under it,
     /// whether they show as its value; a double tap opens its page, as a tap does; the bullet's
-    /// Expand or Collapse is an action. A card stays closed, and a capture the Mac hasn't filed opens nothing.
+    /// Expand or Collapse is an action. A card stays closed, and a capture the Mac hasn't filed, or a row
+    /// its day draws from its Template, opens nothing.
     private func speaking(_ content: some View) -> some View {
         let opens = holds && card == nil
         return content
             .accessibilityValue(Spoken.value(task: node.task, open: opens ? isOpen : nil))
-            .accessibilityAddTraits(pending ? [] : .isButton)
-            .accessibilityAction { if !pending { nav.open(shownId) } }
+            .accessibilityAddTraits(opensPage ? .isButton : [])
+            .accessibilityAction { if opensPage { nav.open(shownId) } }
             .accessibilityActions {
                 if opens { Button(isOpen ? "Collapse" : "Expand", action: toggle) }
             }
-            .accessibilityHint(pending ? "Waiting for the Mac to file it" : "")
+            .accessibilityHint(pending ? "Waiting for the Mac to file it" : row.drawn ? DrawnTemplate.hint : "")
     }
 
     /// A link alone on a row, nothing under it, drawn as its node's clone
@@ -336,6 +345,8 @@ struct RowContent: View {
     var lines: Int? = nil
     /// The values of the fields a saved search shows, muted after the text and its tags (backlog #1778).
     var details: String? = nil
+    /// Whether its task count shows: a row its day draws from its Template shows none, since its copy holds no task.
+    var counted = true
     /// What VoiceOver says for it: its row's words, when a row passes them (`RowView`); else its text,
     /// its tags as words, its task count and the values its search shows (backlog #1805).
     var spoken: String? = nil
@@ -351,7 +362,7 @@ struct RowContent: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(spoken ?? Spoken.label(
                 text: Spoken.text(of: node, isTag: graph.derived.tagOf[id] != nil, calendarName: graph.derived.calendar[id]?.name),
-                tags: showTags ? node.tags : nil, count: graph.derived.taskCounts[id], details: details
+                tags: showTags ? node.tags : nil, count: counted ? graph.derived.taskCounts[id] : nil, details: details
             ))
             .accessibilityActions {
                 ForEach(Spoken.links(of: node), id: \.self) { link in
@@ -387,7 +398,7 @@ struct RowContent: View {
 
     /// The row's task count after its text, in the faint caption face, when its list holds tasks (#1780).
     private var count: Text {
-        guard let c = graph.derived.taskCounts[id] else { return Text("") }
+        guard counted, let c = graph.derived.taskCounts[id] else { return Text("") }
         return Text(" \(Text(c.label).font(Face.text(.caption)).monospacedDigit().foregroundStyle(Ink.faint))")
     }
 

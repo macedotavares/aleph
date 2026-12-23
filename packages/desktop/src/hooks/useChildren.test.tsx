@@ -269,6 +269,54 @@ describe('useChildren and the one-commit bump', () => {
     expect(getChildren).not.toHaveBeenCalled()
   })
 
+  // A pin in the sidebar that is also a row of the page a launch reopens:
+  // its second row mounts while the first row's read is unanswered, and
+  // joins it (backlog #1637).
+  it('reads a list once for two rows of its parent, the second mounted while the first read waits', async () => {
+    const fetchLists = vi.fn(async (parentIds: Array<string | null>) => parentIds.map(listOf))
+    const first = deferred<BlockWithPlacement[]>()
+    getChildren.mockImplementationOnce(() => first.promise)
+    const seen: string[] = []
+    function List({ name }: { name: string }) {
+      const a = useChildren('a')
+      seen.push(`${name}:${a.loading ? 'loading' : ids(a.items)}`)
+      return null
+    }
+    const wrap = (count: number) => (
+      <DataVersionProvider fetchLists={fetchLists}>{Array.from({ length: count }, (_, i) => <List key={i} name={String(i)} />)}</DataVersionProvider>
+    )
+    const view = render(wrap(1))
+    view.rerender(wrap(2))
+    await act(async () => { first.resolve(listOf('a')) })
+    await waitFor(() => { expect(seen).toContain('1:x,y') })
+    expect(seen).toContain('0:x,y')
+    expect(getChildren).toHaveBeenCalledTimes(1)
+  })
+
+  it('reads a list again for a row that mounts after the list changed, while the first read waits', async () => {
+    const fetchLists = vi.fn(async (parentIds: Array<string | null>) => parentIds.map(listOf))
+    getChildren.mockImplementationOnce(() => new Promise(() => {}))
+    let bump: (t?: string[]) => void = () => {}
+    const seen: string[] = []
+    function List({ name }: { name: string }) {
+      const a = useChildren('a')
+      seen.push(`${name}:${a.loading ? 'loading' : ids(a.items)}`)
+      return null
+    }
+    function Probe({ count }: { count: number }) {
+      bump = useDataVersion().bump
+      return <>{Array.from({ length: count }, (_, i) => <List key={i} name={String(i)} />)}</>
+    }
+    const wrap = (count: number) => <DataVersionProvider fetchLists={fetchLists}><Probe count={count} /></DataVersionProvider>
+    const view = render(wrap(1))
+    store = { a: ['z'] }
+    await act(async () => { bump(['children:a']) })
+    await waitFor(() => { expect(seen.at(-1)).toBe('0:z') })
+    view.rerender(wrap(2))
+    await waitFor(() => { expect(seen).toContain('1:z') })
+    expect(getChildren).toHaveBeenCalledTimes(2)
+  })
+
   it('refuses a prime read before the list changed', async () => {
     const fetchLists = vi.fn(async (parentIds: Array<string | null>) => parentIds.map(listOf))
     let prime: (key: string, items: BlockWithPlacement[], options?: PrimeOptions) => void = () => {}

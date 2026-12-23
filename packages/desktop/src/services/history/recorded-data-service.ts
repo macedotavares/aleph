@@ -679,9 +679,11 @@ export class RecordedLocalDataService implements LocalDataService {
       beforeHeader = prev.codeHeader ?? null
     } catch { /* why: a block that can't be read has no before; the raw call below raises the real error. */ }
     await this.raw.setBlockKind(blockId, kind)
+    // What its labels changed, for undo to put back (backlog #1730).
+    const receipt = await this.raw.takeRelabelReceipt(blockId)
     // A code block's header goes with its kind (C3), so undo brings it back.
     push(
-      { kind: 'setBlockKind', blockId, before, after: kind, ...(beforeHeader !== null ? { beforeHeader } : {}) },
+      { kind: 'setBlockKind', blockId, before, after: kind, labels: receipt ? [receipt] : [], ...(beforeHeader !== null ? { beforeHeader } : {}) },
       blockId,
     )
   }

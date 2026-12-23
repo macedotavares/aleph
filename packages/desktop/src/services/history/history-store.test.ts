@@ -63,6 +63,45 @@ describe('historyStore', () => {
     expect(recorder.calls.filter((c) => c.method === 'updateBlock')).toEqual([])
   })
 
+  // Backlog #1730: a change of kind moves the labels that follow the name, as a
+  // rename does. Its undo writes with the labels kept and puts back what the
+  // step holds; its redo relabels and learns them again.
+  describe('the labels a change of kind moved', () => {
+    const receipt = { blockId: 'f', content: 'Rate =1+2', texts: [], values: [{ id: 'v', before: 'Rate', after: '' }], trails: [], names: null }
+    const calls = (...methods: string[]) => recorder.calls.filter((c) => methods.includes(c.method))
+
+    it('with the text: put back from the step, and learned again by its redo', async () => {
+      historyStore.recordStep('make-formula', [{ kind: 'updateBlock', blockId: 'f', before: 'Rate =1+2', after: 'Rate =1+2', beforeKind: null, afterKind: 'formula', labels: [receipt] }], 'f')
+      await historyStore.undo()
+      const op = { kind: 'text', blockId: 'f', content: 'Rate =1+2', before: 'Rate =1+2', at: expect.any(Number) as number }
+      expect(calls('applyOutlineEdit', 'restoreLabels', 'takeRelabelReceipt')).toEqual([
+        { method: 'applyOutlineEdit', args: [{ ops: [{ ...op, rowKind: { before: 'formula', after: null }, keepLabels: true }] }] },
+        { method: 'restoreLabels', args: [receipt] },
+      ])
+      recorder.calls.length = 0
+      await historyStore.redo()
+      expect(calls('applyOutlineEdit', 'restoreLabels', 'takeRelabelReceipt')).toEqual([
+        { method: 'applyOutlineEdit', args: [{ ops: [{ ...op, rowKind: { before: null, after: 'formula' } }] }] },
+        { method: 'takeRelabelReceipt', args: ['f'] },
+      ])
+    })
+
+    it('alone: put back from the step, and learned again by its redo', async () => {
+      historyStore.run({ kind: 'setBlockKind', blockId: 'f', before: null, after: 'formula', labels: [receipt] })
+      await historyStore.undo()
+      expect(calls('setBlockKind', 'restoreLabels', 'takeRelabelReceipt')).toEqual([
+        { method: 'setBlockKind', args: ['f', null, { keepLabels: true }] },
+        { method: 'restoreLabels', args: [receipt] },
+      ])
+      recorder.calls.length = 0
+      await historyStore.redo()
+      expect(calls('setBlockKind', 'restoreLabels', 'takeRelabelReceipt')).toEqual([
+        { method: 'setBlockKind', args: ['f', 'formula'] },
+        { method: 'takeRelabelReceipt', args: ['f'] },
+      ])
+    })
+  })
+
   describe('a placement made again keeps its id', () => {
     const removed = (r: Recorder) => r.calls.filter(c => c.method === 'removePlacement').map(c => c.args[0])
 

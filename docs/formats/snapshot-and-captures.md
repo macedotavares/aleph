@@ -50,6 +50,7 @@ reader never sees half of one. The folder service brings it to the phone.
 | `siteIcons` | optional: each site's icon by its site, a web link's host with `www.` off, a data URL (`data:image/…`), for the sites whose previews show on the desktop (Settings › Previews on, the site not switched off); a reader draws it before the site's links, and one it can't decode (an SVG) it leaves out (since 2026-11-17: a reader that knows none of it draws its links as before, so the version stays 1) |
 | `linkPreviews` | optional: the page behind each web address the desktop shows a card for (a link's preview, docs/plans/web-link-pill.md), by the address as the rows' `web` runs name it, and only the addresses a row of the snapshot holds: `{ title?, siteName?, picture? }`, the page's title, the site's own name (`og:site_name`) and the page's picture, each a string when there and nothing else. A card with no `title` is a page behind a sign-in, which the desktop shows by its address. The desktop keeps each card's page in its app data as the card shows, and forgets it when the card is taken off its row. A reader draws a card under each row holding the address, one for each address in the text's order, and keeps the row's text as the file holds it: the desktop writes a page's title into the file when it labels a link, so the title shows in the card (since 2026-12-23: a reader that knows none of it draws its links as before, so the version stays 1). `picture` is below |
 | `linkPreviews[…].picture` | optional: the page's picture as the desktop's card shows it, a copy the desktop shrank and wrote into the folder: its path there, `.aleph/link-pictures/` and a file name (a hash of the address, `.jpg`, or `.png` for a picture that is see-through somewhere), never an absolute path, a folder below that one or `..`. The copy is the picture's middle at the card's proportions, 3:2, at most 288 by 192 pixels: the desktop's 96 by 64 at three pixels a point, a few KB. The desktop's window makes the copy on a worker of its own when it shows the card and the folder lacks it, with the browser's decoder, so a page's PNG, JPEG, WebP, AVIF or GIF (its first frame) each gets one; its main process writes the bytes, and removes the file when the card is taken off its row or the page has no picture any more. A page behind a sign-in, one with no picture, and one whose picture the browser can't decode as a bitmap (an SVG) have none. The snapshot names the file without reading it, so it can be missing for a while (the desktop showed the card in another workspace, or the file hasn't synced yet): a reader draws the card without the picture then, and the desktop writes the file again the next time it shows the card. A reader draws it at the card's right, 96 by 64 points, filled and cut to its box, and opens no path outside the folder (since 2026-12-23: a reader that knows none of it draws the card without a picture, so the version stays 1) |
+| `calendarTags` | optional: the tag each Calendar level gives its nodes (Settings › Calendar, `docs/plans/calendar-tags.md`), by name, a key of `tags`: `{ year?, month?, day? }`, a level with none left out, and the key left out when no level has one. A day draws its level's tag's Template rows from it, below (since 2026-12-23: a reader that knows none of it draws a day's own rows alone, as before, so the version stays 1) |
 | `nodes` | every live block the outline reaches, and every field value, by id |
 
 A node:
@@ -72,12 +73,16 @@ A node:
 | `fields?` | `[{ field, values[], section? }]` in the drawer's order: `field` a key of `fields`; each value a node id, or its text when it has none |
 | `fields[…].section?` | the heading this node lists under on the page of a node a value names, as the desktop answers it: the heading the node's tag gives the field (the first of its tags that sets one), else the field's own inverse name (`:INVERSE:`), else `Parts` for a part-of field. Written on a field with a value naming a node the snapshot holds, and left out where the node lists under "Appears as" (a field with no heading, a key no definition names). The heading depends on the order the node got its tags, which the snapshot doesn't hold, so the desktop works it out. A non-empty string (since 2026-12-23: a reader that knows none of it lists the node under "Appears as", so the version stays 1) |
 | `rows?` | `[{ id, ref?, clone? }]`, the rows under it as the desktop lists them: in its view's order, done tasks left out where it hides them; `ref` a reference placement, `clone` a clone |
+| `hiddenRows?` | the rows under it that its view leaves out of `rows` (done tasks while it hides them), by id, in the file's order: the list's structure, which a day's Template rows are matched against (below). A reader shows the list by `rows` and never draws these, and takes the list as each one's place, its path and its parent (since 2026-12-23: a reader that knows none of it shows the list as before, so the version stays 1) |
 | `formula?` | a formula node's result as the desktop works it out (below); a node still being worked out when the snapshot is written has none, and a reader shows its `title` |
 | `results?` | a search node's results, node ids in its order; on a formula node whose value is a list of nodes, the list's first nodes (below) |
 | `orphan?` | `true` for a node in the Library alone that nothing names |
-| `places?` | its places outside the Library and Favorites, each as its parent's id, the oldest place first, on a node with two or more of them under nodes the snapshot holds; two places under one parent are two entries. A page's "Cloned in" reads them, since a place's age is in no file's line (since 2026-12-23: a reader that knows none of it takes the places from the nodes' `rows`, so the version stays 1) |
+| `places?` | its places outside the Library and Favorites, each as its parent's id, the oldest place first, under nodes the snapshot holds: on a node with two or more of them; two places under one parent are two entries. A node with one place has no key: its list's `rows` name it, or its `hiddenRows` when the list's view hides done tasks, so a reader takes a node's parents from both (since 2026-12-23, backlog #1819: until then a done task hidden in its one place carried the key too). A page's "Cloned in" reads them, since a place's age is in no file's line (since 2026-12-23: a reader that knows none of it takes the places from the nodes' `rows`, so the version stays 1) |
+| `coordinates?` | a place's coordinates, `[latitude, longitude]` in degrees as the desktop keeps them (`:GEO:`): on a node the desktop's map shows, whose page lists Made here. A place's page lists the notes made there (`madeAt`) only when it has them, as the desktop does (since 2026-12-23: a reader that knows none of it lists Made here on every page some `madeAt` names, so the version stays 1) |
 | `implied?` | the tags a Calendar level gives it (Settings › Calendar, `docs/plans/calendar-tags.md`), by name: no chip shows them, and their fields come before those of its `tags` (since 2026-12-23) |
 | `hidden?` | the fields its tags give that × took off it, by definition id: one shows nowhere while it holds no value (since 2026-12-23) |
+| `templateSource?` | on a copy of a tag's Template row, that row's id (`:TEMPLATE_SOURCE:`), when the snapshot holds it: a day holding the copy draws no row for it (below, since 2026-12-23) |
+| `templateDeleted?` | the Template rows deleted from it (`:TEMPLATE_DELETED:`, `docs/plans/template-rows-you-delete.md`), by id, those the snapshot holds: a day draws none of them, nor the rows under them (below, since 2026-12-23) |
 | `view?` | its list's view, on a search node and on a plain list alike: what each row shows besides its text, the heading where a group starts, and what the view chip names (below, since 2026-12-23) |
 | `layout?` | how its rows lay out when they don't lay out as the outline (`:LAYOUT:`, `docs/plans/page-layouts.md`): `document`, `tabs` or `cards`. A reader draws a layout it doesn't know as the outline (since 2026-12-12: a reader that knows none of it draws the outline, so the version stays 1) |
 | `cards?` | on a node whose `layout` is `cards`, what its cards draw besides their rows' text (below, since 2026-12-23) |
@@ -209,8 +214,8 @@ field in the trash is named nowhere.
   first, then the oldest node, the Library after those and Favorites last. Root and Favorites are named
   nowhere, and a path that is the Library alone draws nothing. The desktop takes the oldest placement at
   each step. The snapshot holds no placement's age, so a reader takes the oldest node, and a node kept in
-  two places outside the Library can show the other one. A result no row of the snapshot holds (a done
-  task under a list that hides done tasks) shows no path. A plain list's rows draw no path.
+  two places outside the Library can show the other one. A done task under a list that hides done tasks
+  walks up through that list, which names it in its `hiddenRows`. A plain list's rows draw no path.
 
 The chip names the view as the desktop's does, each part apart from the next by ` · `: the layout
 (`Document`, `Tabs`, `Cards`), the sort (`Created ↓`, `Text ↑`, a field's name and its arrow), `By` and the
@@ -255,6 +260,49 @@ three cards, its pictures shown whole, with covers on the first two and a rating
   }
 }
 ```
+
+A day's Template rows (backlog #1586, `docs/plans/calendar-tags.md`, part 5). The tag Settings › Calendar
+chooses for every day gives each day the rows of its Template, and of the Templates of the tags it extends.
+The desktop draws each row a day holds no copy of on the day, where its copy would stand, and writes the
+copy only when the row is changed (`drawnTemplateOf`). A reader draws the same rows from `calendarTags`, a
+copy's `templateSource` and a day's `templateDeleted`:
+
+1. The day's tag is `calendarTags.day`. A day whose own `tags` hold it draws nothing, because its copies
+   are made and are its `rows`. A date `days` names no node for, one nothing was written on, draws the rows
+   under its title.
+2. The Templates are the tag's and those of the tags it extends, farthest first: walk `extends` from the
+   tag, each tag once at its nearest, and take them by their distance, the farthest first and tags at one
+   distance in the order they were met. A tag's Template is the first of its node's `rows` whose `kind` is
+   `template`.
+3. A Template's rows that copy are its `rows`, each with the rows under it that copy. A field's definition
+   (a key of `fields`), a row of `kind` `fields`, `template` or `options`, and a row with an empty `title`
+   that is no search copy nothing.
+4. Each Template in turn is matched with the day, level by level. A row's copy is the first of the list's
+   `rows` whose `templateSource` is the row. A copy in the list's `hiddenRows` (a ticked task on a day that
+   hides done tasks) is a copy too: its row is neither drawn nor shown, and the rows drawn around it go
+   where they would go without it. A row with no copy, and not in the day's `templateDeleted`, is
+   drawn with every row under it. The rows drawn between two copies go right after the first copy, in the
+   Template's order, or at the start of the list when no copy comes before them. A row with a copy has its
+   own rows matched next, the same way, against the copy's `rows`. The day's `templateDeleted` counts at
+   every depth. Each Template sees the rows the ones before it drew, so the nearest tag's rows come first.
+5. A list whose `view` sorts, groups or shows fields shows its drawn rows first, in the order they were
+   drawn, then its own `rows`.
+
+A drawn row reads as its copy will: the Template row's text, its `kind` when it is `code`, `quote`,
+`search`, `trail` or `formula`, and a code block's `codeLanguage`. A copy takes no task, note, tag, field,
+icon or view, so the row shows none, and no task count. It is read only and opens no page, since it is no
+node's until the desktop makes its copy. A drawn search shows no results: the desktop runs its query for
+the day while it is on screen and keeps the results nowhere, and the Template search's own `results` were
+run for the Template, so a reader draws it as a search not yet run. A drawn formula shows its `title`, the
+formula as typed, for the same reason.
+
+A list laid out as Cards draws its drawn rows as cards, each with its text alone, as the desktop does.
+
+One case draws otherwise than the desktop. A row drawn under a copy goes by the rule above, and the
+desktop places it by the Template row's place in its list, which the snapshot doesn't carry: the two agree
+until the copy's own rows are moved in among the drawn ones. The keys are additions: a reader that knows none of them draws a day's own rows alone, and a snapshot from before them
+has no `calendarTags`, so such a reader draws no Template row and never draws one twice. The version
+stays 1.
 
 Every id the snapshot names is a node it holds.
 

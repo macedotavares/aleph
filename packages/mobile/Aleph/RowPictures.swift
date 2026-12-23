@@ -162,18 +162,27 @@ extension View {
     /// pinch to zoom, swipe down to close, and swipe across to the page's other
     /// pictures. `urls` are the page's pictures in its order; one a tap shows that
     /// isn't among them, a PDF for one, shows alone. A kept page shows in its own
-    /// viewer (`KeptPageViewer`).
-    func picturesFullScreen(_ show: PictureShow, urls: [URL]) -> some View {
+    /// viewer (`KeptPageViewer`). `urls` is asked for only when a picture is shown, since a page with thousands of relations holds a
+    /// long list the page never needs otherwise (backlog #1801).
+    func picturesFullScreen(_ show: PictureShow, urls: @escaping () -> [URL]) -> some View {
         modifier(PicturesFullScreen(show: show, urls: urls))
     }
 }
 
-private struct PicturesFullScreen: ViewModifier {
+struct PicturesFullScreen: ViewModifier {
     @Bindable var show: PictureShow
-    let urls: [URL]
+    let urls: () -> [URL]
+
+    /// What the viewer swipes through: the page's pictures when the one shown is among them, that one alone when it
+    /// isn't, none while nothing shows, so the page's list is never worked out until a picture opens.
+    static func items(shown: URL?, urls: () -> [URL]) -> [URL] {
+        guard let shown else { return [] }
+        let all = urls()
+        return all.contains(shown) ? all : [shown]
+    }
 
     func body(content: Content) -> some View {
-        let items = show.url.map { urls.contains($0) ? urls : [$0] } ?? urls
+        let items = Self.items(shown: show.url, urls: urls)
         content
             .environment(show)
             .quickLookPreview($show.url, in: items)

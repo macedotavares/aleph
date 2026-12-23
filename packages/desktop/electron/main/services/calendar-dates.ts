@@ -56,7 +56,7 @@ export function peekToday(ctx: Ctx): CalendarPath | null {
 }
 
 /** A date's year, month and day blocks, if all three exist; nothing is made. */
-function findDate(ctx: Ctx, year: number, month: number, day: number): CalendarPath | null {
+export function findDate(ctx: Ctx, year: number, month: number, day: number): CalendarPath | null {
   const { db } = ctx
   const [yearText, monthText, dayText] = calendarHeadings(year, month, day)
 

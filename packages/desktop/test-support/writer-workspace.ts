@@ -760,15 +760,14 @@ export function walkOps(
   ctx: Ctx,
   random: () => number,
   /**
-   * `trash: false` leaves out the steps that put a row in the trash or take
-   * one out (a rendering deleted, a block restored, a cut): a walk of two
-   * devices where one writes while its takes land (EA15b part 7,
-   * `devices.test.ts`), until a trashed row's value line reads alike in the
-   * index and in the document (found 2026-11-27). `formulas: false` leaves
-   * out the formula rows' steps (FX2), a walk whose counts were tuned to its
-   * path before them keeping that path.
+   * `trash: false` leaves out the steps that put a row in the trash or take one out (a rendering deleted, a
+   * block restored, a cut): a walk of two devices where one writes while its takes land (EA15b part 7,
+   * `devices.test.ts`), until a trashed row's value line reads alike in the index and in the document (found
+   * 2026-11-27). `formulas: false` leaves out the formula rows' steps (FX2), and `restores: false` the Trash's
+   * Restore steps (a node deleted everywhere, a Restore, a value taken out of its field; #50): a walk whose
+   * counts were tuned to its path before them keeps that path.
    */
-  opts: { calendar?: boolean; tagSettings?: boolean; trash?: boolean; formulas?: boolean } = {},
+  opts: { calendar?: boolean; tagSettings?: boolean; trash?: boolean; formulas?: boolean; restores?: boolean } = {},
 ): { ops: Array<() => void>; at: { n: number }; pick: <T>(xs: readonly T[]) => T; live: () => string[]; clipboardSteps: () => number } {
   const calendar =
     opts.calendar === false
@@ -961,7 +960,7 @@ export function walkOps(
       ),
     // The Trash's Restore of a node deleted everywhere, and a value taken out
     // of its field (docs/plans/restore-puts-links-back.md).
-    ...(opts.trash === false
+    ...(opts.trash === false || opts.restores === false
       ? []
       : [
           () => {

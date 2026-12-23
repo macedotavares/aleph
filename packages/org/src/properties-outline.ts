@@ -80,7 +80,10 @@ export function foldPropertiesOutlines(blocks: OrgBlock[]): OrgBlock[] {
 /** A value under a property: a drawer line when it is bare, else a block of its own with its rows. */
 function foldValue(holder: OrgBlock, key: string, x: OrgBlock, rows: OrgBlock[], out: OrgBlock[]): void {
   if (x.id === null && rows.length === 0) {
-    holder.properties.push([key, valueLine(x.content)])
+    const line = valueLine(x.content)
+    // A bare link, which the drawer form can't tell from a written empty label: kept on the holder (#1830).
+    if (line !== x.content) holder.bareValueIds = [...(holder.bareValueIds ?? []), present(parsePlacementLine(x.content)).uuid]
+    holder.properties.push([key, line])
     return
   }
   const id = x.id ?? newBlockId(now())

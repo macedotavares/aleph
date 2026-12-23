@@ -526,7 +526,7 @@ const UNCHECKED: Record<string, Handler> = {
 
   // --- search nodes ---------------------------------------------------------
   set_block_kind: (c, x) => {
-    search.setBlockKind(c, a(x, 'blockId'), a<BlockKind | null>(x, 'kind'))
+    search.setBlockKind(c, a(x, 'blockId'), a<BlockKind | null>(x, 'kind'), { labels: a<'now' | 'keep' | undefined>(x, 'labels') ?? 'now' })
   },
   // --- code blocks (C3) ------------------------------------------------------
   set_code_header: (c, x) => {

@@ -204,9 +204,48 @@ describe('a snapshot checked against its format', () => {
     expect(after((s) => void (node(s, 'home')['fields'] = [{ field: 'f1', values: ['page'], section: 3 }]))).toEqual([
       'nodes.home.fields[0].section is not a heading',
     ])
-    expect(after((s) => void (node(s, 'page')['places'] = ['home']))).toEqual(['nodes.page.places holds fewer than two'])
+    // One place is its list's to name, in its rows or its hidden rows (backlog #1819).
+    expect(after((s) => void (node(s, 'page')['places'] = ['home']))).toEqual(['nodes.page.places holds one place, which its list names'])
+    expect(after((s) => void (node(s, 'page')['places'] = []))).toEqual(['nodes.page.places holds none'])
     expect(after((s) => void (node(s, 'page')['places'] = ['home', 'gone']))).toEqual(['nodes.page.places[1] names no node: gone'])
     expect(after((s) => void (node(s, 'page')['places'] = 'home'))).toEqual(['nodes.page.places is not a list'])
+  })
+
+  it('takes a place’s coordinates, and names any that are no latitude and longitude (backlog #1801)', () => {
+    expect(problemsAfter((s) => void (node(s, 'page')['coordinates'] = [38.7486, -9.1452]))).toEqual([])
+    for (const wrong of [[91, 0], [0, -181], [Number.NaN, 0], ['38', '-9'], [38], 38])
+      expect(
+        problemsAfter((s) => void (node(s, 'page')['coordinates'] = wrong)),
+        String(wrong),
+      ).toEqual(['nodes.page.coordinates is not a latitude and a longitude'])
+  })
+
+  it('takes the Calendar levels’ tags, a copy’s Template row and the rows a node keeps out, and names one that is wrong (backlog #1586)', () => {
+    const withTemplate = (s: Json) => {
+      s['calendarTags'] = { day: 'task', month: 'task' }
+      Object.assign(node(s, 'page'), { templateSource: 'home', templateDeleted: ['home'] })
+    }
+    expect(problemsAfter(withTemplate)).toEqual([])
+    const after = (change: (s: Json) => void) =>
+      problemsAfter((s) => {
+        withTemplate(s)
+        change(s)
+      })
+    expect(after((s) => void (s['calendarTags'] = 'task'))).toEqual(['calendarTags is not an object'])
+    expect(after((s) => void (s['calendarTags'] = { week: 'task' }))).toEqual(['calendarTags holds week, which is no Calendar level'])
+    expect(after((s) => void (s['calendarTags'] = { day: 3 }))).toEqual(["calendarTags.day is not a tag's name"])
+    expect(after((s) => void (s['calendarTags'] = { day: 'journal' }))).toEqual(['calendarTags.day names no tag: journal'])
+    expect(after((s) => void (node(s, 'page')['templateSource'] = 'gone'))).toEqual(['nodes.page.templateSource names no node: gone'])
+    expect(after((s) => void (node(s, 'page')['templateDeleted'] = 'home'))).toEqual(['nodes.page.templateDeleted is not a list'])
+    expect(after((s) => void (node(s, 'page')['templateDeleted'] = ['home', 'gone']))).toEqual(['nodes.page.templateDeleted[1] names no node: gone'])
+    // A snapshot written before the keys has none of them, and is the format still.
+    expect(problemsAfter(() => {})).toEqual([])
+  })
+
+  it('takes the rows a view hides from a list, and names one that is wrong (backlog #1586)', () => {
+    expect(problemsAfter((s) => void (node(s, 'home')['hiddenRows'] = ['page']))).toEqual([])
+    expect(problemsAfter((s) => void (node(s, 'home')['hiddenRows'] = 'page'))).toEqual(['nodes.home.hiddenRows is not a list'])
+    expect(problemsAfter((s) => void (node(s, 'home')['hiddenRows'] = ['page', 'gone']))).toEqual(['nodes.home.hiddenRows[1] names no node: gone'])
   })
 
   it('names a node that is wrong in its title, times, kind or task', () => {

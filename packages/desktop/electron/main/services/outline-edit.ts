@@ -311,11 +311,13 @@ function applyText(ctx: Ctx, op: TextOp): void {
   if (kind === undefined) throw AppError.notFound(op.blockId)
   // The row's kind changes with its text, as one write (a formula made or
   // unmade, FX2): refused whole when the row's kind moved since the window read it.
+  // Its labels follow once, with the text, from the name under the kind it had (#1730).
   if (op.rowKind !== undefined) {
     if (kind !== op.rowKind.before) throw AppError.invalidInput(`The row's kind changed since the edit was made: ${op.blockId}`)
-    setBlockKind(ctx, op.blockId, op.rowKind.after)
+    setBlockKind(ctx, op.blockId, op.rowKind.after, { labels: 'keep' })
   }
-  updateBlock(ctx, op.blockId, op.content, null, { at: op.at, ...(op.origin !== undefined ? { origin: op.origin.after } : {}) })
+  const labels = op.keepLabels === true ? 'keep' : 'now'
+  updateBlock(ctx, op.blockId, op.content, null, { at: op.at, labels, kindBefore: kind, ...(op.origin !== undefined ? { origin: op.origin.after } : {}) })
 }
 
 function applyReify(ctx: Ctx, op: ReifyOp): void {
