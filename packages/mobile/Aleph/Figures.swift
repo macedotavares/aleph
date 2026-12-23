@@ -78,11 +78,13 @@ nonisolated enum Figure {
     /// The size a figure of `size` draws at in a column `column` points wide: a
     /// picture by `Picture.shownSize`; a video or a PDF's first page at the Mac's
     /// width, or the column's when that is narrower, its height by its proportions.
+    /// A video stops at a picture's height too (backlog #1796), so a portrait one is
+    /// a narrow poster, as a portrait photo is, and a tap plays it full screen.
     /// Zero for a size it can't read, and for a kept page, whose card sizes to its words.
     static func shownSize(_ kind: Kind, of size: CGSize, column: CGFloat) -> CGSize {
         switch kind {
         case .picture: Picture.shownSize(of: size, column: column)
-        case .video: byWidth(min(videoWidth, column), of: size)
+        case .video: cappedInHeight(byWidth(min(videoWidth, column), of: size))
         case .pdf: byWidth(min(pdfWidth, column), of: size)
         case .page: .zero
         }
@@ -102,6 +104,12 @@ nonisolated enum Figure {
         case .page:
             return 0
         }
+    }
+
+    /// A size made smaller, its proportions kept, until it is no taller than a picture's cap.
+    private static func cappedInHeight(_ size: CGSize) -> CGSize {
+        guard size.height > Picture.maxHeight else { return size }
+        return CGSize(width: size.width * Picture.maxHeight / size.height, height: Picture.maxHeight)
     }
 
     private static func byWidth(_ width: CGFloat, of size: CGSize) -> CGSize {

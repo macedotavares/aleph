@@ -3096,8 +3096,20 @@ span.file-chip-thumb {
 }
 
 .attachment-figure--video:not([data-sized]) {
-  width: 480px;
+  width: auto;
+  max-width: min(480px, 100%);
+}
+
+/* A video stops at a height as a picture does (backlog #1796): the same
+   token, so a portrait video is a narrow poster in its row, as a portrait
+   photo is, and a click plays it. Its own proportions decide the width, and
+   the floor is the picture's, which keeps the hover menu inside the figure. */
+.attachment-figure--video:not([data-sized]) > video {
+  width: auto;
+  height: auto;
+  min-width: 96px;
   max-width: 100%;
+  max-height: var(--attachment-preview-max-height);
 }
 
 .attachment-image-menu {
