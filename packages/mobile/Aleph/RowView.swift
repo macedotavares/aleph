@@ -256,11 +256,17 @@ struct RowContent: View {
         }
     }
 
+    /// The row's task count after its text, in the faint caption face, when its list holds tasks (#1780).
+    private var count: Text {
+        guard let c = graph.derived.taskCounts[id] else { return Text("") }
+        return Text(" ") + Text(c.label).font(Face.text(.caption)).monospacedDigit().foregroundStyle(Ink.faint)
+    }
+
     private var text: some View {
-        RowText.text(
+        (RowText.text(
             of: node, tags: graph.snapshot?.tags ?? [:], icons: graph.siteIcons, isTag: graph.derived.tagOf[id] != nil,
             showTags: showTags, marks: marks, from: from, linkIcon: { graph.snapshot?.nodes[$0]?.icon }
-        )
+        ) + count)
             .font(font)
             .lineLimit(lines)
             .lineSpacing(leading)

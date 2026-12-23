@@ -150,6 +150,8 @@ nonisolated struct Derived: Sendable {
     let dayOf: [String: String]
     /// Each place's Made here: the notes made there, newest first, as the Mac lists them.
     var madeHere: [String: [String]] = [:]
+    /// Each row's count of done and all tasks directly under it (#1780).
+    var taskCounts: [String: TaskCount] = [:]
 
     static let empty = Derived(backlinks: [:], tagOf: [:], dayOf: [:])
 
@@ -178,7 +180,8 @@ nonisolated struct Derived: Sendable {
             dayOf: Dictionary(s.days.map { ($1, $0) }, uniquingKeysWith: { a, _ in a }),
             madeHere: made.mapValues { ids in
                 ids.sorted { ((s.nodes[$0]?.created ?? 0), $0) > ((s.nodes[$1]?.created ?? 0), $1) }
-            }
+            },
+            taskCounts: TaskCount.all(in: s.nodes)
         )
     }
 }
