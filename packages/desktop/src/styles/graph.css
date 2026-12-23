@@ -410,35 +410,17 @@
   padding-top: 8px;
 }
 
-.graph-tuning-summary {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: var(--type-caption-size);
-  color: var(--ink-muted);
-  cursor: pointer;
-  user-select: none;
-  list-style: none;
-}
-
-.graph-tuning-summary::-webkit-details-marker {
-  display: none;
-}
-
-.graph-tuning-chevron {
-  color: var(--ink-faint);
-  transition: transform var(--motion-quick) var(--ease-out);
-}
-
-.graph-tuning[open] .graph-tuning-chevron {
-  transform: rotate(90deg);
+.graph-tuning .disclosure-toggle {
+  /* The card has no bullets to centre the chevron on: its content starts at
+     the body's own padding, where the chevron sits. */
+  padding-left: 0;
 }
 
 .graph-tuning-body {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin-top: 8px;
+  padding-top: 8px;
 }
 
 .graph-tuning-row {
