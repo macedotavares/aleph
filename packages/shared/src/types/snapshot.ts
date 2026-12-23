@@ -190,6 +190,12 @@ export interface SnapshotNode {
    * first nodes that the snapshot holds, in the list's order.
    */
   results?: string[]
+  /**
+   * On a search node, what its search looks for, as one sentence of plain
+   * words the Mac makes from its conditions (`searchLine`, backlog #1826):
+   * "Lists the nodes tagged #idea." The phone shows it under the title.
+   */
+  searchLine?: string
   /** An orphan (O7): in the Library alone, tagged or not, with nothing naming it (since 2026-11-14). */
   orphan?: true
   /**

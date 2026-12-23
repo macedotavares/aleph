@@ -814,6 +814,7 @@
         "created": 1792483380000,
         "updated": 1792483380000,
         "kind": "search",
+        "searchLine": "Lists the nodes tagged #task.",
         "results": [
           "fd000000-0000-4000-a000-000000000006",
           "fd000000-0000-4000-a000-000000000001"

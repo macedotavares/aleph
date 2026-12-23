@@ -11,7 +11,10 @@ struct NodePage: View {
     @Environment(Graph.self) private var graph
     @Environment(Navigator.self) private var nav
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var open: Set<String> = []
+    /// Whether the Calendar's page has opened this year and month, so a row closed after stays closed.
+    @State private var calendarOpened = false
     /// The looks in progress: this page's search, and each search open as a row (backlog #1681).
     @State private var looks = Looks()
     /// The picture shown full screen, from a tap on its figure (backlog #1771).
@@ -122,6 +125,7 @@ struct NodePage: View {
         .titleOnceScrolled(title ?? RowText.titled(graph.derived.calendar[id]?.name ?? node.title, icon: node.icon))
         .bottomBar()
         .onAppear {
+            openCalendar(in: s, drawing: drawing)
             openAllForScreenshots(in: s, drawing: drawing)
             showPictureForScreenshots { pictureURLs(pagePictures()) }
             // A look begins as the page shows, or a search's row opens: the last one's results are read, then these are kept.
@@ -144,10 +148,14 @@ struct NodePage: View {
                 Text(title).font(Face.title(.title2)).foregroundStyle(Ink.ink)
                     .accessibilityAddTraits(.isHeader)
             } else {
-                RowContent(id: id, node: node, font: Face.title(.title2), reference: .title)
+                RowContent(id: id, node: node, face: RowFace(family: .title, style: .title2))
                     .accessibilityAddTraits(.isHeader)
                 // A picture's own page shows it under its name, as the Mac's file page does.
                 RowPictures(node: node)
+            }
+            // What a search node looks for, as the Mac's page shows its conditions (backlog #1826).
+            if let line = PageLines.searchLine(of: node) {
+                Text(line).font(Face.text(.footnote)).foregroundStyle(Ink.muted)
             }
             // The node's other names, as the Mac's "Also" line under its title.
             let names = PageLines.otherNames(of: node)
@@ -155,7 +163,7 @@ struct NodePage: View {
                 PageLines.also(names).font(Face.text(.footnote))
             }
             if let note = node.note, !note.isEmpty {
-                Text(note).font(Face.text(.subheadline)).foregroundStyle(Ink.muted)
+                RowFace(family: .text, style: .subheadline).note(AttributedString(note), at: typeSize).foregroundStyle(Ink.muted)
             }
             // Where it was made, the place alone, opening its page.
             if let place = PageLines.madeIn(node, in: s) {
@@ -203,6 +211,16 @@ struct NodePage: View {
         let dayOf = graph.derived.dayOf
         let day = dayOf[id] ?? graph.search.crumbItems(of: id)?.lazy.compactMap { $0.id.flatMap { dayOf[$0] } }.first
         return Outline.Drawing(page: day.flatMap { DrawnTemplate.plan(day: $0, in: s) }, dayOf: dayOf)
+    }
+
+    /// The Calendar's page opens on this year and this month, once a visit, so their days show (backlog #1825).
+    private func openCalendar(in s: GraphSnapshot, drawing: Outline.Drawing?) {
+        guard !calendarOpened else { return }
+        calendarOpened = true
+        let opening = CalendarNames.opening(of: id, in: s, entries: graph.derived.calendar) {
+            Outline.rows(of: id, in: s, open: $0, width: width, drawing: drawing)
+        }
+        open.formUnion(opening)
     }
 
     /// `-AlephOpenAll YES` opens every row three levels down, to check a page by screenshot.
@@ -265,6 +283,12 @@ nonisolated enum PageLines {
     /// The line's words as plain text: `Also  Anna  ·  A.`.
     static func alsoWords(_ names: [String]) -> String {
         "Also" + names.enumerated().map { ($0 == 0 ? "  " : "  ·  ") + $1 }.joined()
+    }
+
+    /// What a search node looks for, in the Mac's words; nil on any other node, or from a Mac that writes none.
+    static func searchLine(of node: SnapshotNode) -> String? {
+        guard node.kind == "search", let line = node.searchLine, !line.isEmpty else { return nil }
+        return line
     }
 
     /// "Also", then each name with a middle dot between, the word faint and the names muted.
