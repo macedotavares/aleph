@@ -777,10 +777,13 @@ nonisolated struct SearchIndex: Sendable {
         return (listed ? 1 : 0) | (holdsSpans(node) ? 2 : 0)
     }
 
-    /// Whether a row's text holds a link, an address or a file: the Mac's `MAY_HOLD_SPANS`.
+    /// Whether a row's text holds a link, an address or a file: the Mac's `MAY_HOLD_SPANS`. A formula row's links
+    /// are in its formula (backlog #1838).
     private static func holdsSpans(_ node: SnapshotNode) -> Bool {
-        node.runs?.contains { run in
-            switch run.kind {
+        if node.formula?.links?.isEmpty == false { return true }
+        return node.runs?.contains { run in
+            if run.formula?.links?.isEmpty == false { return true }
+            return switch run.kind {
             case .link, .web, .file: true
             case .text, .code: false
             }
@@ -808,9 +811,17 @@ nonisolated struct SearchIndex: Sendable {
     /// says one with its links, addresses, files and formulas made spaces, and has no link to `page` (the Mac's
     /// `unlinkedText`). `ascii`: every word of the names is ASCII, so a label's lower case is its folded words.
     static func saysOutsideLinks(_ node: SnapshotNode, page: String, names: [[String]], ascii: Bool) -> Bool {
+        // A formula row: its links are in its formula, and its title shows each as `[[label]]` (backlog #1838).
+        if let links = node.formula?.links, !links.isEmpty {
+            if links.contains(page) { return false }
+            let words = SearchWords.searchWords(node.title.replacingOccurrences(of: #"\[\[.*?\]\]"#, with: " ", options: .regularExpression))
+            for name in names where SearchWords.holdsInOrder(words, name) { return true }
+            return false
+        }
         guard let runs = node.runs, holdsSpans(node) else { return true }
         for run in runs {
             if case .link(let id) = run.kind, id == page { return false }
+            if run.formula?.links?.contains(page) == true { return false }
         }
         if ascii && blankingKeeps(runs, names) { return true }
         let words = wordsOutsideLinks(runs)

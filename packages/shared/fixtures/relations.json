@@ -593,7 +593,10 @@
         "kind": "formula",
         "formula": {
           "name": "Yearly",
-          "value": "11 580"
+          "value": "11 580",
+          "links": [
+            "f2000000-0000-4000-a000-000000000002"
+          ]
         }
       },
       "f2000000-0000-4000-a000-000000000008": {
@@ -606,7 +609,10 @@
           "error": {
             "token": "#REF!",
             "words": "This formula reads its own value, through the formulas it links."
-          }
+          },
+          "links": [
+            "f2000000-0000-4000-a000-000000000009"
+          ]
         }
       },
       "f2000000-0000-4000-a000-000000000009": {
@@ -619,7 +625,10 @@
           "error": {
             "token": "#REF!",
             "words": "This formula reads its own value, through the formulas it links."
-          }
+          },
+          "links": [
+            "f2000000-0000-4000-a000-000000000008"
+          ]
         }
       },
       "f2000000-0000-4000-a000-000000000010": {
@@ -712,7 +721,10 @@
             "t": "text",
             "s": "{=Monthly*12}",
             "formula": {
-              "value": "11 580"
+              "value": "11 580",
+              "links": [
+                "f2000000-0000-4000-a000-000000000002"
+              ]
             }
           },
           {
@@ -726,7 +738,10 @@
               "error": {
                 "token": "#DIV/0!",
                 "words": "This formula divides by zero."
-              }
+              },
+              "links": [
+                "f2000000-0000-4000-a000-000000000002"
+              ]
             }
           },
           {
@@ -747,7 +762,10 @@
         ],
         "formula": {
           "name": "Costs",
-          "value": "800, 120 and 45"
+          "value": "800, 120 and 45",
+          "links": [
+            "f2000000-0000-4000-a000-000000000002"
+          ]
         },
         "results": [
           "f2000000-0000-4000-a000-000000000004",
@@ -768,6 +786,9 @@
         "formula": {
           "name": "Halves",
           "value": "400, 60 and 22.5",
+          "links": [
+            "f2000000-0000-4000-a000-000000000002"
+          ],
           "items": [
             "400",
             "60",
@@ -782,7 +803,10 @@
         "kind": "formula",
         "formula": {
           "name": "Over a thousand",
-          "value": "None"
+          "value": "None",
+          "links": [
+            "f2000000-0000-4000-a000-000000000002"
+          ]
         }
       },
       "01a15856-414a-7000-8000-000000000079": {
@@ -1160,7 +1184,10 @@
           "error": {
             "token": "#VALUE!",
             "words": "A property’s formula here works out a value for each node, so it has none of its own."
-          }
+          },
+          "links": [
+            "f2000000-0000-4000-a000-000000000021"
+          ]
         }
       },
       "f2000000-0000-4000-a000-000000000021": {

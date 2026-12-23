@@ -474,8 +474,8 @@ describe('a formula row on the phone', () => {
       expect(keeper.snapshotOf([DETAIL]).size).toBe(0)
       await keeper.settled()
       const written = withFormulas(snapshot, keeper.snapshotOf(formulaNodesOf(snapshot)))
-      // As the Mac shows it at rest, its thousands set apart by a narrow space.
-      expect(present(written.nodes[DETAIL]).formula).toEqual({ name: 'Yearly', value: '9\u202f600' })
+      // As the Mac shows it at rest, its thousands set apart by a narrow space, with the node it links (backlog #1838).
+      expect(present(written.nodes[DETAIL]).formula).toEqual({ name: 'Yearly', value: '9\u202f600', links: [STEP] })
       expect(snapshotProblems(written)).toEqual([])
     } finally {
       db.close()

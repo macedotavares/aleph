@@ -184,12 +184,14 @@ nonisolated struct RelationIndex: Sendable {
     private static func mentions(in s: GraphSnapshot, places: (String) -> [String]) -> [String: [Entry]] {
         var sources: [String: [String]] = [:]
         for (id, node) in s.nodes where node.kind != "code" {
-            guard let runs = node.runs else { continue }
+            // A formula's links ride in its formula: a formula row's, since it has no runs, and a sentence's (backlog #1838).
+            let targets = (node.runs ?? []).flatMap { run -> [String] in
+                if case .link(let target) = run.kind { return [target] }
+                return run.formula?.links ?? []
+            } + (node.formula?.links ?? [])
             var linked: Set<String> = []
-            for run in runs {
-                if case .link(let target) = run.kind, target != id, s.nodes[target] != nil, linked.insert(target).inserted {
-                    sources[target, default: []].append(id)
-                }
+            for target in targets where target != id && s.nodes[target] != nil && linked.insert(target).inserted {
+                sources[target, default: []].append(id)
             }
         }
         return sources.mapValues { placed($0, in: s.nodes, library: s.roots.library, places: places) }

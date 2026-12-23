@@ -162,6 +162,7 @@ function runFormulaProblems(r: Record<string, unknown>, at: string, out: string[
     out.push(`${at}.formula.error has no token and words`)
   }
   if (f['value'] !== undefined && e !== undefined) out.push(`${at}.formula has both a value and an error`)
+  linksProblems(f, `${at}.formula`, out)
 }
 
 function nodeListsProblems(n: SnapshotNode, at: string, known: Known, out: string[]): void {
@@ -211,6 +212,15 @@ function listProblems(f: Record<string, unknown>, at: string, out: string[]): vo
   if (items !== undefined && !(Array.isArray(items) && items.every((item) => typeof item === 'string'))) out.push(`${at}.items is not a list of texts`)
   if (more !== undefined && !(typeof more === 'number' && Number.isInteger(more) && more > 0)) out.push(`${at}.more is not a count above zero`)
   if ((items !== undefined || more !== undefined) && f['error'] !== undefined) out.push(`${at} has both a list and an error`)
+  linksProblems(f, at, out)
+}
+
+/** The nodes a formula's text links to (backlog #1838): ids, each once. */
+function linksProblems(f: Record<string, unknown>, at: string, out: string[]): void {
+  const { links } = f
+  if (links !== undefined && !(Array.isArray(links) && links.every((id) => typeof id === 'string') && new Set(links).size === links.length)) {
+    out.push(`${at}.links is not a list of ids, each once`)
+  }
 }
 
 /** A node's icon and cover, each a string when there (docs/plans/page-icons-and-covers.md). */

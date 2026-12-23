@@ -421,6 +421,8 @@ nonisolated struct SnapshotFormula: Decodable, Sendable, Equatable {
     let error: FormulaError?
     var items: [String]? = nil
     var more: Int? = nil
+    /// The nodes the formula's text links to, in its order, each once (backlog #1838): a formula row has no runs.
+    var links: [String]? = nil
 
     nonisolated struct FormulaError: Decodable, Sendable, Equatable {
         let token: String
