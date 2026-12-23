@@ -343,7 +343,8 @@ struct RowContent: View {
     @ViewBuilder private var text: some View {
         let words = RowText.text(
             of: node, tags: graph.snapshot?.tags ?? [:], icons: graph.siteIcons, isTag: graph.derived.tagOf[id] != nil,
-            showTags: showTags, marks: marks, from: from, linkIcon: { graph.snapshot?.nodes[$0]?.icon }
+            showTags: showTags, marks: marks, from: from,
+            calendarName: graph.derived.calendar[id]?.name, linkIcon: { graph.snapshot?.nodes[$0]?.icon }
         )
         let text = Text("\(words)\(count)\(detailsText)")
             .font(font)

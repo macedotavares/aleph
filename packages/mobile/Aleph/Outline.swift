@@ -214,6 +214,8 @@ nonisolated struct Derived: Sendable {
     var heldBy: [String: [String]] = [:]
     /// The nodes each Calendar day's Date values date on it, for its "Appears as" groups (backlog #1800).
     var dated: DatedIndex = .empty
+    /// Each Calendar node's name as the Mac shows it (`CalendarNames`), by its id.
+    var calendar: [String: CalendarNames.Entry] = [:]
 
     static let empty = Derived(backlinks: [:], tagOf: [:], dayOf: [:])
 
@@ -249,7 +251,8 @@ nonisolated struct Derived: Sendable {
             taskCounts: TaskCount.all(in: s.nodes),
             taggedWith: tagged(in: s),
             heldBy: held(in: s),
-            dated: DatedIndex(s)
+            dated: DatedIndex(s),
+            calendar: CalendarNames.entries(in: s)
         )
     }
 
