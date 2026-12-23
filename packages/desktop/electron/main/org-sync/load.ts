@@ -302,7 +302,7 @@ function loadIntoSqlite(db: Database, content: string, opts: LoadOptions = {}): 
     // read as a session does (EA4).
     settleTrashHeld(db)
     lineageBack()
-    runRepairPasses(db, now, { trashedSet, held }, opts, { pendingExtends, pendingTagTasks, pendingChildren, pendingBuilt })
+    runRepairPasses(db, now, { trashedSet, held, bareNamed: new Set(blocks.flatMap(b => b.bareValueIds ?? [])) }, opts, { pendingExtends, pendingTagTasks, pendingChildren, pendingBuilt })
     // The index knows which nodes' holders its files are behind on.
     if (opts.behind !== undefined) seedBehind(db, opts.behind, stale)
     // The Library's view is no file's (EA12c): a load gives it the default,
@@ -1211,6 +1211,7 @@ export function settleUnheadedBlocks(
   now: number,
   trashedSet: ReadonlySet<string>,
   behind?: ReadonlyMap<string, BehindEntry>,
+  bareNamed: ReadonlySet<string> = new Set(), // the ids a Properties outline named by a bare line (#1830)
 ): string[] {
   const filed: string[] = []
   // 5. Resurrect referenced-but-unheaded blocks. A pill or a property value
@@ -1244,7 +1245,7 @@ export function settleUnheadedBlocks(
       if (createStub(uuid, label, library) && library) filed.push(uuid)
     }
     for (const [uuid, label] of propLinked) {
-      if (contentLinked.has(uuid) || (label === '' && keepBareValueAsText(db, uuid, trashedSet, behind))) continue
+      if (contentLinked.has(uuid) || (label === '' && bareNamed.has(uuid) && keepBareValueAsText(db, uuid, trashedSet, behind))) continue
       // A node a rename's catch-up left behind takes the name its note gives: its holders' labels
       // read its old name here and its new one there, whichever a load reads first (EA15b part 2d).
       createStub(uuid, behind?.get(uuid)?.name ?? label, false)
@@ -1305,11 +1306,11 @@ export function collapseDuplicatePlacements(db: Database, among?: readonly strin
 function runRepairPasses(
   db: Database,
   now: number,
-  sets: { trashedSet: Set<string>; held: ReadonlySet<string> },
+  sets: { trashedSet: Set<string>; held: ReadonlySet<string>; bareNamed: ReadonlySet<string> },
   opts: LoadOptions,
   pending: Pick<TreeLookups, 'pendingExtends' | 'pendingTagTasks' | 'pendingChildren' | 'pendingBuilt'>,
 ): void {
-  const { trashedSet, held } = sets
+  const { trashedSet, held, bareNamed } = sets
   const { pendingExtends, pendingTagTasks, pendingChildren, pendingBuilt } = pending
   // 1. The org file is the source of truth: a heading that came back overrides
   //    its trash record, e.g. the user re-added it by editing the file. The
@@ -1363,8 +1364,7 @@ function runRepairPasses(
   if (opts.syncTagTemplate) {
     for (const tag of carriedTagsAndAncestors(db)) opts.syncTagTemplate(db, tag, now)
   }
-
-  settleUnheadedBlocks(db, now, trashedSet, opts.behind)
+  settleUnheadedBlocks(db, now, trashedSet, opts.behind, bareNamed)
 
   // 8. Each field row's source: `tag` when a tag of its block binds it,
   //    directly or through a tag it extends, `adhoc` otherwise. The tree

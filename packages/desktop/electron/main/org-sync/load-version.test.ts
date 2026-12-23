@@ -167,7 +167,10 @@ import { listWholeFolder, readOrgTexts } from '../workspace-folder.js'
 // table's `unlinked` and `value_from` (migration v64, docs/plans/restore-puts-links-back.md). The corpus's trash file
 // holds the three keys: a mention and a value on "Gone with its child", the value with its own label (#1809), a field
 // and a loose key on two entries of its own.
-const RECORDED = { version: 47, digest: '854af3042d817947' }
+// Version 48 (backlog #1830): a drawer's value written `[[id:X][]]` whose node has no heading is an empty value again,
+// its node made, where 47 kept it as the text `[[id:X]]`; #104's rule holds for a bare Properties outline line alone.
+// The corpus holds no such line, so the digest stays.
+const RECORDED = { version: 48, digest: '854af3042d817947' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 
