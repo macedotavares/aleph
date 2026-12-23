@@ -373,8 +373,9 @@ nonisolated enum Face {
     /// (`Fonts/AlephTag.ttf`, made by `scripts/tag-glyph-font.py`).
     static let tagGlyph = "\u{E000}"
 
-    static func tagIcon(_ style: Font.TextStyle) -> Font {
-        .custom("AlephTag-Regular", size: size(of: style), relativeTo: style)
+    /// The tag icon's font at `scale` of `style`'s size, scaled with it.
+    static func tagIcon(_ style: Font.TextStyle, scale: CGFloat = 1) -> Font {
+        .custom("AlephTag-Regular", size: size(of: style) * scale, relativeTo: style)
     }
 
     /// The UIKit font for a navigation bar's titles: Geist at the style's default size, scaled

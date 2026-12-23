@@ -422,8 +422,8 @@ struct RowContent: View {
             .foregroundStyle(Ink.ink)
             .tint(Ink.accentHover)
             .fixedSize(horizontal: false, vertical: true)
-        // Only a row with chips draws through the renderer that grounds them.
-        if showTags, node.tags?.isEmpty == false {
+        // Only a row with chips or inline code draws through the renderer that grounds them.
+        if showTags && node.tags?.isEmpty == false || RowText.holdsCode(node) {
             text.textRenderer(TagChipGrounds(reference: reference))
         } else {
             text

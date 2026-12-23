@@ -120,6 +120,11 @@ nonisolated enum RowText {
                     if room.before, o > from { out.append(styled(AttributedString(" "))) }
                     add(run.s, attributed(run))
                     if room.after, o > from { out.append(styled(AttributedString(" "))) }
+                } else if case .code = run.kind {
+                    // Its ground is drawn under it, with round corners and room on each side (`CodeGround`).
+                    var a = attributed(run)
+                    a[CodeSpanKey.self] = CodeSpan(index: i)
+                    add(run.s, a)
                 } else {
                     add(run.s, attributed(run))
                 }
@@ -318,7 +323,6 @@ nonisolated enum RowText {
             // The desktop's 0.92 em, its modifier keys from the keys' face.
             a.font = Face.code(.callout)
             a = Face.keyed(a, .callout)
-            a.backgroundColor = Ink.codeGround
         case .link(let id):
             a = link(run.s, to: id, look: look)
         case .web(let href):
