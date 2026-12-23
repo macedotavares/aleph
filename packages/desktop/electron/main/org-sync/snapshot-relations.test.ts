@@ -1,9 +1,10 @@
 // A page's relations on the phone (backlog #1801, ./snapshot-relations.ts):
 // each holder's field names the heading it lists under on the page of the
 // node it names, as `sectionsByField` answers on the Mac, a node placed
-// twice or more outside the Library and Favorites, or once where its list
-// hides it, lists its places' parents, the oldest place first, and a place
-// carries its coordinates.
+// twice or more outside the Library and Favorites lists its places'
+// parents, the oldest place first (a done task its list hides is named in
+// that list's `hiddenRows`, backlog #1819), and a place carries its
+// coordinates.
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -147,13 +148,15 @@ describe('a page’s relations, on the phone (backlog #1801)', () => {
     }
   })
 
-  it('lists the places of a done task its list hides from its rows, alone or beside another', () => {
+  it('names a done task its list hides in that list’s hidden rows, with places only beside a second place', () => {
     const { db, ctx } = workspace()
     try {
       const s = snapshotOf(ctx)
-      // Errands hides done tasks: its rows leave both out, so the key names the place the rows can't.
+      // Errands hides done tasks: its rows leave both out, and its hidden rows name them, in the file's order.
       expect(present(s.nodes[ERRANDS]).rows ?? []).toEqual([])
-      expect(present(s.nodes[LETTER]).places).toEqual([ERRANDS])
+      expect(present(s.nodes[ERRANDS]).hiddenRows).toEqual([LETTER, WATER])
+      // One place: the hidden rows say it, so no key says it again (backlog #1819).
+      expect(present(s.nodes[LETTER]).places).toBeUndefined()
       // Two places, one hidden: both, as any node with two (a fresh load stamps them with one time).
       expect([...(present(s.nodes[WATER]).places ?? [])].sort()).toEqual([ERRANDS, WEEK].sort())
       expect(snapshotProblems(s)).toEqual([])

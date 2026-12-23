@@ -365,6 +365,8 @@ nonisolated struct Derived: Sendable {
         var own = Set(named.compactMap { $0.value == 1 ? $0.key : nil })
         for node in s.nodes.values where !own.isEmpty {
             for row in node.rows ?? [] { own.remove(row.id) }
+            // A done task its list hides is placed there all the same (#1819).
+            for row in node.hiddenRows ?? [] { own.remove(row) }
         }
         return own
     }

@@ -316,3 +316,41 @@ private func unlinked(of id: String) async throws -> [String] {
     #expect(try await unlinked(of: "tg-lantern").isEmpty)
     #expect(try await unlinked(of: "f-glow").isEmpty)
 }
+
+// A done task its list hides (backlog #1819): the list's `hiddenRows` name it, and the snapshot carries no
+// `places` for a task with one place. Errands hides both its tasks; Water the beds sits in Week too.
+private func hiddenGraph() throws -> GraphSnapshot {
+    func n(_ title: String, created: Int = 0, _ extra: String = "") -> String {
+        "{\"title\":\"\(title)\",\"created\":\(created),\"updated\":\(created)\(extra)}"
+    }
+    let json = """
+    {"version":1,"writtenAt":0,"orgSha256":"","resultsSha256":"","roots":{"home":"home","library":"lib","calendar":"cal","tags":"tags","pinned":[]},
+     "days":{},"tags":{},"fields":{},
+     "nodes":{
+      "home":\(n("Home", ",\"rows\":[{\"id\":\"errands\"},{\"id\":\"week\"}]")),
+      "lib":\(n("Library")), "cal":\(n("Calendar")), "tags":\(n("Tags")),
+      "errands":\(n("Errands", created: 1, ",\"hiddenRows\":[\"letter\",\"water\"]")),
+      "week":\(n("Week", created: 2, ",\"rows\":[{\"id\":\"water\",\"clone\":true}]")),
+      "letter":\(n("Post the letter", created: 3, ",\"task\":\"done\"")),
+      "water":\(n("Water the beds", created: 4, ",\"task\":\"done\",\"places\":[\"errands\",\"week\"]"))}}
+    """
+    return try JSONDecoder().decode(GraphSnapshot.self, from: Data(json.utf8))
+}
+
+@Test func aDoneTaskItsListHidesHasThatListAsItsPlaceAndPathThoughTheListNeverDrawsIt() async throws {
+    let s = try hiddenGraph()
+    let derived = await Derived.of(s)
+    #expect(derived.relations.places(of: "letter") == ["errands"])
+    #expect(derived.relations.places(of: "water") == ["errands", "week"])
+    // Reached with no place, its page's Cloned in names its one list, as when `places` named it.
+    #expect(derived.relations.clonedIn(of: "letter", cameThrough: nil).map(\.node) == ["errands"])
+    let index = SearchIndex.build(s)
+    #expect(index.crumbs(of: "letter") == ["Home", "Errands"])
+    // Reached through its path, the list it came through is left out, as on the Mac.
+    let through = index.crumbItems(of: "letter", trail: true)?.last { $0.id != nil }?.id
+    #expect(through == "errands")
+    #expect(derived.relations.clonedIn(of: "letter", cameThrough: through).isEmpty)
+    // The list draws its rows alone: the hidden tasks stay out of it.
+    #expect(Outline.rows(of: "errands", in: s, open: []).isEmpty)
+    #expect(Outline.rows(of: "week", in: s, open: []).map(\.node) == ["water"])
+}

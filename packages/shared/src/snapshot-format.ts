@@ -359,7 +359,10 @@ function nodeProblems(n: SnapshotNode, at: string, s: Snapshot, known: Known, ou
   })
 }
 
-/** A node's places (backlog #1801): one or more, each a node the snapshot holds; and a place's coordinates. */
+/**
+ * A node's places (backlog #1801): two or more, each a node the snapshot holds, since a list's `rows` or
+ * `hiddenRows` name a node's one place (backlog #1819); and a place's coordinates.
+ */
 function placesProblems(n: SnapshotNode, at: string, known: Known, out: string[]): void {
   if (n.coordinates !== undefined) coordinatesProblems(n.coordinates, `${at}.coordinates`, out)
   if (n.places === undefined) return
@@ -367,6 +370,7 @@ function placesProblems(n: SnapshotNode, at: string, known: Known, out: string[]
     known(id, `${at}.places[${i}]`)
   })
   if (Array.isArray(n.places) && n.places.length === 0) out.push(`${at}.places holds none`)
+  else if (Array.isArray(n.places) && n.places.length === 1) out.push(`${at}.places holds one place, which its list names`)
 }
 
 /** Two finite numbers, a latitude from -90 to 90 and a longitude from -180 to 180. */

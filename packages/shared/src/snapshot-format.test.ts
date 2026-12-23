@@ -204,7 +204,8 @@ describe('a snapshot checked against its format', () => {
     expect(after((s) => void (node(s, 'home')['fields'] = [{ field: 'f1', values: ['page'], section: 3 }]))).toEqual([
       'nodes.home.fields[0].section is not a heading',
     ])
-    expect(after((s) => void (node(s, 'page')['places'] = ['home']))).toEqual([])
+    // One place is its list's to name, in its rows or its hidden rows (backlog #1819).
+    expect(after((s) => void (node(s, 'page')['places'] = ['home']))).toEqual(['nodes.page.places holds one place, which its list names'])
     expect(after((s) => void (node(s, 'page')['places'] = []))).toEqual(['nodes.page.places holds none'])
     expect(after((s) => void (node(s, 'page')['places'] = ['home', 'gone']))).toEqual(['nodes.page.places[1] names no node: gone'])
     expect(after((s) => void (node(s, 'page')['places'] = 'home'))).toEqual(['nodes.page.places is not a list'])

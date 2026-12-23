@@ -125,8 +125,8 @@ nonisolated struct RelationIndex: Sendable {
     }
 
     /// A node's places, each its parent's id: the snapshot's `places` and its pins and Library entry when it
-    /// carries them, else the rows holding it, a place outside the Library first, then the oldest (the order
-    /// `SearchIndex` walks a path by).
+    /// carries them (a node placed twice or more), else the rows holding it, a list's hidden rows included, a
+    /// place outside the Library first, then the oldest (the order `SearchIndex` walks a path by).
     func places(of id: String) -> [String] {
         let fromRows = table.parents(of: id) ?? []
         if let listed = nodes[id]?.places?.filter({ nodes[$0] != nil }), !listed.isEmpty {

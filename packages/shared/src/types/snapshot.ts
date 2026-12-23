@@ -181,7 +181,7 @@ export interface SnapshotNode {
    * The rows under it that its view leaves out of `rows` (done tasks while
    * it hides them), by id, in the file's order. A list's structure holds
    * them still: a day's Template rows count a hidden copy as a copy
-   * (backlog #1586).
+   * (backlog #1586), and a hidden row's place is here (backlog #1819).
    */
   hiddenRows?: string[]
   /**
@@ -200,8 +200,9 @@ export interface SnapshotNode {
   /**
    * Its places outside the Library and Favorites, each as its parent's id,
    * the oldest first (backlog #1801), under nodes the snapshot holds: on a
-   * node with two or more of them, or with one its list's `rows` leave out (a
-   * done task in a list that hides them). A page's "Cloned in" reads them.
+   * node with two or more of them. A node's one place is the list whose
+   * `rows` or `hiddenRows` name it (backlog #1819). A page's "Cloned in"
+   * reads them.
    */
   places?: string[]
   /**
