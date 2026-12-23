@@ -15,6 +15,7 @@ import {
   graftTrash,
   parseTrashField,
   parseTrashPlace,
+  readUnlinked,
   readValueFrom,
   unlinkedColumn,
   valueFromColumn,
@@ -304,6 +305,31 @@ describe('what a Delete everywhere made plain, and the row and field a value lef
     const grafted = graftTrash(parse(main), parse(withRecord([])))
     expect(grafted.unlinked.size).toBe(0)
     expect(present(parse(main).find(b => b.id === C)).properties).toEqual([])
+  })
+
+  it('labels a value’s plain node with the value’s own label, reads it back whole, and reads a bare link as no label (#1809)', () => {
+    const labelled = {
+      mentions: [],
+      values: [
+        { holderId: C, plainId: U, label: 'The desert novel' },
+        { holderId: A, plainId: CHILD, label: 'odd ]] and [[ and ends] ' },
+        { holderId: B, plainId: T },
+      ],
+    }
+    const lines = formatTrashUnlinked(labelled)
+    expect(lines[0]).toBe(`:TRASHED_VALUE: [[id:${C}]] [[id:${U}][The desert novel]]`)
+    expect(lines[2]).toBe(`:TRASHED_VALUE+: [[id:${B}]] [[id:${T}]]`)
+    const grafted = graftTrash(parse(MAIN), parse(withRecord(lines)))
+    expect(grafted.unlinked.get(T)).toEqual(labelled)
+    const column = present(unlinkedColumn(labelled))
+    expect(column).toContain(`{"holderId":"${C}","plainId":"${U}","label":"The desert novel"}`)
+    expect(column).toContain(`{"holderId":"${B}","plainId":"${T}"}`)
+    expect(unlinkedColumn(readUnlinked(column))).toBe(column)
+    // An empty label is none, in the column and in the file.
+    expect(unlinkedColumn({ mentions: [], values: [{ holderId: B, plainId: T, label: '' }] })).toBe(
+      unlinkedColumn({ mentions: [], values: [{ holderId: B, plainId: T }] }),
+    )
+    expect(formatTrashUnlinked({ mentions: [], values: [{ holderId: B, plainId: T, label: '' }] })).toEqual([`:TRASHED_VALUE: [[id:${B}]] [[id:${T}]]`])
   })
 
   it('skips a line that names nothing, and reads no record from none', () => {

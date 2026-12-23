@@ -154,8 +154,9 @@ function copyAt(ctx: Ctx, blockId: string, place: Place, run: Run): string {
  * showed: its own label when it has one, else `named`, the node's name as a
  * value names it (a code block's first line, one line as every plain node's
  * text is, #1810). Its label then follows the plain node, stored empty, as a
- * load of the files stores it (#1809). Returns each value's holder and plain
- * node, for the trash row's record.
+ * load of the files stores it (#1809). Returns each value's holder, plain
+ * node and own label, for the trash row's record, so the Trash's Restore
+ * gives the value its label back.
  */
 function plainValues(db: Database, blockId: string, named: string, now: number, receipt: DissolvedLibraryNode): TrashUnlinked['values'] {
   const values = statement(
@@ -169,7 +170,7 @@ function plainValues(db: Database, blockId: string, named: string, now: number, 
     statement(db, 'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)').run(plainId, shown, now, now)
     statement(db, "UPDATE block_property_values SET ref_block_id = ?, value = '', updated_at = ? WHERE id = ?").run(plainId, now, valueId)
     receipt.values.push({ valueId, plainId, label })
-    holders.push({ holderId: holder, plainId })
+    holders.push({ holderId: holder, plainId, ...(label !== '' ? { label } : {}) })
   }
   return holders
 }
@@ -267,12 +268,13 @@ export function dissolveLibraryNode(ctx: Ctx, blockId: string, everywhere = fals
  * What a Delete everywhere made plain, kept on the node's trash row, so the
  * Trash's Restore points it back days later or on another computer
  * (`trash-relink.ts`, docs/plans/restore-puts-links-back.md). A mention
- * whose text holds a line break is left out: the trash file keeps each on
- * one drawer line, so it would not read back as it is.
+ * whose text, or a value whose label, holds a line break is left out: the
+ * trash file keeps each on one drawer line, so it would not read back as it
+ * is.
  */
 function keepUnlinked(db: Database, receipt: DissolvedLibraryNode, values: TrashUnlinked['values']): void {
   const mentions = receipt.mentions.filter(m => !/[\r\n]/u.test(m.before)).map(m => ({ blockId: m.blockId, before: m.before }))
-  const column = unlinkedColumn({ mentions, values })
+  const column = unlinkedColumn({ mentions, values: values.filter(v => !/[\r\n]/u.test(v.label ?? '')) })
   if (column !== null) statement(db, 'UPDATE trash SET unlinked = ? WHERE block_id = ? AND root_id IS NULL').run(column, receipt.blockId)
 }
 

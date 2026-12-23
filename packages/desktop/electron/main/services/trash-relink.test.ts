@@ -259,6 +259,74 @@ describe('Restore from the Trash, after a Delete everywhere', () => {
   })
 })
 
+// #1809: the plain node holds what the value showed, its own label here,
+// and the value's label follows it, stored empty. The record keeps the
+// label, so the Restore gives it back.
+describe('Restore from the Trash of a value that showed its own label', () => {
+  const LABELLED = SOURCE.replace(`:status: [[id:${ALPHA}][Alpha]]`, `:status: [[id:${ALPHA}][The first letter]]`)
+  const valueRow = (ctx: Ctx) =>
+    ctx.db
+      .prepare(
+        'SELECT v.ref_block_id AS ref, v.value AS value FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE bp.block_id = ?',
+      )
+      .get(HOLDER) as { ref: string; value: string }
+
+  it('keeps the label in the record, points the value back with it, and its undo leaves the value following the plain node again', () => {
+    withCtx((ctx) => {
+      const { before, plain } = deleted(ctx)
+      expect(contentOf(ctx, plain)).toBe('The first letter')
+      expect(valueRow(ctx)).toEqual({ ref: plain, value: '' })
+      expect(unlinkedOf(ctx, ALPHA)).toContain(`{"holderId":"${HOLDER}","plainId":"${plain}","label":"The first letter"}`)
+      const r = restoreFromTrash(ctx, ALPHA)
+      expect([present(r.relinked).back, present(r.relinked).total]).toEqual([3, 3])
+      expect(valueRow(ctx)).toEqual({ ref: ALPHA, value: 'The first letter' })
+      expect(withoutPropertyDrawers(serializeWorkspace(ctx.db))).toBe(before)
+      unrestoreFromTrash(ctx, { blockId: ALPHA, relinked: r.relinked, from: r.from })
+      expect(valueRow(ctx)).toEqual({ ref: plain, value: '' })
+      expect(contentOf(ctx, plain)).toBe('The first letter')
+    }, LABELLED)
+  })
+
+  it('reads the label from the trash file in a fresh index, and gives it back', () => {
+    let text = ''
+    let trash = ''
+    let before = ''
+    withCtx((ctx) => {
+      const d = deleted(ctx)
+      before = d.before
+      text = serializeWorkspace(ctx.db)
+      trash = renderTrash(ctx.db, new Set()).text
+      expect(trash).toContain(`:TRASHED_VALUE: [[id:${HOLDER}]] [[id:${d.plain}][The first letter]]`)
+    }, LABELLED)
+    const dir = mkdtempSync(join(tmpdir(), 'aleph-trash-relink-label-'))
+    try {
+      const db = openDatabase(dir)
+      try {
+        loadWorkspace(db, text, { trash })
+        const ctx: Ctx = { db, requestOrgSync: () => {} }
+        const r = restoreFromTrash(ctx, ALPHA)
+        expect([present(r.relinked).back, present(r.relinked).total]).toEqual([3, 3])
+        expect(valueRow(ctx)).toEqual({ ref: ALPHA, value: 'The first letter' })
+        expect(withoutPropertyDrawers(serializeWorkspace(db))).toBe(before)
+      } finally {
+        db.close()
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('counts the value changed when its plain node no longer reads the label', () => {
+    withCtx((ctx) => {
+      const { plain } = deleted(ctx)
+      updateBlock(ctx, plain, 'The first letter, again', null)
+      const r = restoreFromTrash(ctx, ALPHA)
+      expect(valueRow(ctx)).toEqual({ ref: plain, value: '' })
+      expect([present(r.relinked).back, present(r.relinked).total]).toEqual([2, 3])
+    }, LABELLED)
+  })
+})
+
 describe('Restore from the Trash of a removed value', () => {
   it('files it in the Library and returns its row and field; its undo puts the node back in the Trash with them, and a second Restore takes them again', () => {
     withCtx((ctx) => {

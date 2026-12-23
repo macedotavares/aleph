@@ -26,6 +26,7 @@ export {
   formatTrashPlace,
   formatTrashUnlinked,
   graftTrash,
+  ownLabel,
   parseTrashField,
   parseTrashPlace,
   parseTrashUnlinked,

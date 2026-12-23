@@ -9,7 +9,7 @@
 // that the org file still has, after its row, and every other place as a
 // placement line, so the load builds the whole outline in one pass.
 
-import { DAYS_BLOCK_ID, calendarOrder, dateOfId, datedIdOfHeading, dayBlockId, dayHeading, formatOrgLink, labelOf, monthBlockId, monthHeading, present, yearBlockId } from '@aleph/shared'
+import { DAYS_BLOCK_ID, calendarOrder, dateOfId, datedIdOfHeading, dayBlockId, dayHeading, formatOrgLink, labelOf, monthBlockId, monthHeading, present, unescapeOrgLabel, yearBlockId } from '@aleph/shared'
 import { flattenOrgLabel, parsePlacementLine } from './links.js'
 import type { TrashUnlinked, TrashValueFrom } from '@aleph/shared'
 import { LIBRARY_BLOCK_ID, plainOrgBlock, ROOT_BLOCK_ID, type OrgBlock } from './types.js'
@@ -43,21 +43,25 @@ export function parseTrashPlace(raw: string): TrashPlace | null {
 // What an entry's going changed (docs/plans/restore-puts-links-back.md):
 // `:TRASHED_MENTION:` lines, each a row a Delete everywhere made plain text
 // and its text before; `:TRASHED_VALUE:` lines, each a value's holder and
-// the plain node it gave the value; `:TRASHED_FIELD:`, the row and the
-// field a value's node left. Their links carry no label, so a rename of a
-// row they name renders no trash file. The index keeps each record as JSON
-// in a column of the trash table, built by one helper each, so a session's
-// and a load's match byte for byte.
+// the plain node it gave the value, that link labelled with the value's own
+// label when it had one (#1809), so Emacs shows it as the link's text;
+// `:TRASHED_FIELD:`, the row and the field a value's node left. The links
+// to rows carry no label, so a rename of a row they name renders no trash
+// file. The index keeps each record as JSON in a column of the trash table,
+// built by one helper each, so a session's and a load's match byte for byte.
 
 const MENTION_LINE = /^\[\[id:([^\]\s]+)\]\] (.*)$/u
-const VALUE_LINE = /^\[\[id:([^\]\s]+)\]\] \[\[id:([^\]\s]+)\]\]\s*$/u
+const VALUE_LINE = /^\[\[id:([^\]\s]+)\]\] \[\[id:([^\]\s]+)\](?:\[(.*)\])?\]\s*$/u
 const FIELD_LINE = /^\[\[id:([^\]\s]+)\]\] (?:\[\[id:([^\]\s]+)\]\]|([^\s:]+))\s*$/u
 
 /** The drawer lines of what a Delete everywhere made plain: mentions first, `+` on the second and later of each key. */
 export function formatTrashUnlinked(u: TrashUnlinked): string[] {
   return [
     ...u.mentions.map((m, i) => `:TRASHED_MENTION${i === 0 ? '' : '+'}: [[id:${m.blockId}]] ${m.before}`),
-    ...u.values.map((v, i) => `:TRASHED_VALUE${i === 0 ? '' : '+'}: [[id:${v.holderId}]] [[id:${v.plainId}]]`),
+    ...u.values.map(
+      (v, i) =>
+        `:TRASHED_VALUE${i === 0 ? '' : '+'}: [[id:${v.holderId}]] ${ownLabel(v) !== null ? formatOrgLink(v.plainId, v.label ?? '') : `[[id:${v.plainId}]]`}`,
+    ),
   ]
 }
 
@@ -70,9 +74,16 @@ export function parseTrashUnlinked(mentions: readonly string[], values: readonly
   }
   for (const line of values) {
     const m = VALUE_LINE.exec(line)
-    if (m !== null) u.values.push({ holderId: present(m[1]), plainId: present(m[2]) })
+    if (m === null) continue
+    const label = unescapeOrgLabel(m[3] ?? '')
+    u.values.push({ holderId: present(m[1]), plainId: present(m[2]), ...(label !== '' ? { label } : {}) })
   }
   return u.mentions.length === 0 && u.values.length === 0 ? null : u
+}
+
+/** A recorded value's own label; null when it showed the node's name (none, or a record written before #1809 kept it). */
+export function ownLabel(v: TrashUnlinked['values'][number]): string | null {
+  return typeof v.label === 'string' && v.label !== '' ? v.label : null
 }
 
 /** The `trash.unlinked` column for `u`, its keys in one order; null when it names nothing. */
@@ -80,7 +91,10 @@ export function unlinkedColumn(u: TrashUnlinked | null): string | null {
   if (u === null || (u.mentions.length === 0 && u.values.length === 0)) return null
   return JSON.stringify({
     mentions: u.mentions.map(m => ({ blockId: m.blockId, before: m.before })),
-    values: u.values.map(v => ({ holderId: v.holderId, plainId: v.plainId })),
+    values: u.values.map(v => {
+      const label = ownLabel(v)
+      return label !== null ? { holderId: v.holderId, plainId: v.plainId, label } : { holderId: v.holderId, plainId: v.plainId }
+    }),
   })
 }
 

@@ -4,10 +4,16 @@
 
 import type { AncestorEntry } from './ancestor.js'
 
-/** What a Delete everywhere made plain (`trash.unlinked`): each mention's text before it, and each value's plain node. */
+/**
+ * What a Delete everywhere made plain (`trash.unlinked`): each mention's text
+ * before it, and each value's plain node, with the value's own label when it
+ * had one (#1809: the plain node holds what the value showed, and the value's
+ * label follows it, stored empty). No label means the value showed the
+ * node's name.
+ */
 export interface TrashUnlinked {
   mentions: Array<{ blockId: string; before: string }>
-  values: Array<{ holderId: string; plainId: string }>
+  values: Array<{ holderId: string; plainId: string; label?: string }>
 }
 
 /** What the Trash's Restore pointed back at the node, and what it left as text. */

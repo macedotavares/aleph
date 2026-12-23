@@ -3,10 +3,11 @@
 //
 // Delete everywhere keeps what it made plain on the node's trash row
 // (`trash.unlinked`, `library-dissolve.ts`): each mention row with its text
-// before, each value's holder with the plain node it gave the value. The
-// Trash's Restore brings the node back, then points back each mention row
-// that reads exactly what the delete left, and each value whose plain node
-// is unchanged; a row or a plain node changed since stays text, and is
+// before, each value's holder with the plain node it gave the value and the
+// value's own label when it had one. The Trash's Restore brings the node
+// back, then points back each mention row that reads exactly what the delete
+// left, and each value whose plain node is unchanged, with its label; a row
+// or a plain node changed since stays text, and is
 // counted for the toast. A plain name typed after the delete is never
 // touched: only the rows the record names are read. A plain node nothing
 // names once its values point back is Aleph's own stand-in, and goes for
@@ -28,7 +29,7 @@
 // records alone.
 
 import type { RelinkedFromTrash, RestoredFromTrash, TakenPlainNode, TrashRestoreUndo, TrashUnlinked } from '@aleph/shared'
-import { readUnlinked, readValueFrom, unlinkedColumn } from '@aleph/org'
+import { ownLabel, readUnlinked, readValueFrom, unlinkedColumn } from '@aleph/org'
 import type { Database } from 'better-sqlite3'
 import { nowMs, type Ctx } from './context.js'
 import { statement } from '../db/statements.js'
@@ -36,7 +37,7 @@ import { bringBack } from './take-away.js'
 import { trashBlock } from './trash.js'
 import { deleteTaken, insertTaken, readTaken } from './taken-rows.js'
 import { reconcileLibraryFiling } from './library-filing.js'
-import { stripOrgLinks } from './org-links.js'
+import { labelFollows, nodeValueLabel } from './value-labels.js'
 import { unlink } from './library-dissolve.js'
 import { keepValueFrom } from './value-removal.js'
 
@@ -53,20 +54,30 @@ export function restoreFromTrash(ctx: Ctx, blockId: string): RestoredFromTrash {
     | undefined
   const record = readUnlinked(row?.unlinked ?? null)
   const valueFrom = readValueFrom(row?.value_from ?? null)
-  const content = (statement(db, 'SELECT content FROM blocks WHERE id = ?', PLUCK).get(blockId) as string | undefined) ?? ''
+  const node = (statement(db, 'SELECT content, kind FROM blocks WHERE id = ?').get(blockId) as { content: string; kind: string | null } | undefined) ?? {
+    content: '',
+    kind: null,
+  }
   return db.transaction((): RestoredFromTrash => {
     const { joinedInto } = bringBack(ctx, blockId)
     const from = joinedInto === null ? valueFrom : null
     if (joinedInto !== null || record === null) return { joinedInto, relinked: null, from }
-    const relinked = relink(db, blockId, stripOrgLinks(content), record)
+    const relinked = relink(db, blockId, node, record)
     reconcileLibraryFiling(ctx, blockId)
     ctx.requestOrgSync()
     return { joinedInto, relinked, from }
   })()
 }
 
-/** The record's mentions and values pointed back at `blockId`, where each reads as the delete left it. */
-function relink(db: Database, blockId: string, name: string, record: TrashUnlinked): RelinkedFromTrash {
+/**
+ * The record's mentions and values pointed back at `blockId`, where each
+ * reads as the delete left it. A value's plain node held what the value
+ * showed: its own label when the record keeps one, else the node's name as a
+ * value names it (#1809, #1810). A value pointed back takes that label
+ * again, stored empty when it is the name, as a load stores it.
+ */
+function relink(db: Database, blockId: string, node: { content: string; kind: string | null }, record: TrashUnlinked): RelinkedFromTrash {
+  const name = nodeValueLabel(node.content, node.kind)
   const now = nowMs()
   const out: RelinkedFromTrash = {
     blockId,
@@ -92,12 +103,14 @@ function relink(db: Database, blockId: string, name: string, record: TrashUnlink
     'SELECT v.id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE bp.block_id = ? AND v.ref_block_id = ?',
     PLUCK,
   )
-  const repoint = statement(db, 'UPDATE block_property_values SET ref_block_id = ?, updated_at = ? WHERE id = ?')
+  const repoint = statement(db, 'UPDATE block_property_values SET ref_block_id = ?, value = ?, updated_at = ? WHERE id = ?')
   for (const v of record.values) {
     const ids = valuesNaming.all(v.holderId, v.plainId) as string[]
-    if (ids.length === 0 || !isLive(db, v.holderId) || !unchangedPlain(db, v.plainId, name)) continue
+    const shown = ownLabel(v) ?? name
+    if (ids.length === 0 || !isLive(db, v.holderId) || !unchangedPlain(db, v.plainId, shown)) continue
+    const label = labelFollows(shown, node.content, node.kind) ? '' : shown
     for (const valueId of ids) {
-      repoint.run(blockId, now, valueId)
+      repoint.run(blockId, label, now, valueId)
       out.values.push({ valueId, holderId: v.holderId, plainId: v.plainId })
     }
     out.back += 1
@@ -112,7 +125,7 @@ function relink(db: Database, blockId: string, name: string, record: TrashUnlink
   return out
 }
 
-/** The plain node a delete made, still holding the name alone: live, its text the name, nothing under it, on it or placing it. */
+/** The plain node a delete made, still holding what the value showed alone: live, its text that, nothing under it, on it or placing it. */
 function unchangedPlain(db: Database, plainId: string, name: string): boolean {
   if (!isLive(db, plainId)) return false
   const untouched = statement(
@@ -151,7 +164,8 @@ export function unrestoreFromTrash(ctx: Ctx, u: TrashRestoreUndo): void {
       for (const m of relinked.mentions) setText.run(m.plain, now, m.blockId)
       // The plain nodes taken away for good, made again under their ids, before the values name them.
       for (const t of relinked.taken) insertTaken(db, t)
-      const repoint = statement(db, 'UPDATE block_property_values SET ref_block_id = ?, updated_at = ? WHERE id = ?')
+      // The value's label follows its plain node again, stored empty, as the delete left it.
+      const repoint = statement(db, "UPDATE block_property_values SET ref_block_id = ?, value = '', updated_at = ? WHERE id = ?")
       for (const v of relinked.values) repoint.run(v.plainId, now, v.valueId)
     }
     trashBlock(ctx, u.blockId)

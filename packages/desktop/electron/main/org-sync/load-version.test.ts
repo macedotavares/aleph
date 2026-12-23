@@ -165,8 +165,9 @@ import { listWholeFolder, readOrgTexts } from '../workspace-folder.js'
 // Version 47 reads a trash entry's `:TRASHED_MENTION:` and `:TRASHED_VALUE:`, what a Delete everywhere changed, and
 // `:TRASHED_FIELD:`, the row and field a value left, which a load before it read as fields of the entry, into the trash
 // table's `unlinked` and `value_from` (migration v64, docs/plans/restore-puts-links-back.md). The corpus's trash file
-// holds the three keys: a mention and a value on "Gone with its child", a field and a loose key on two entries of its own.
-const RECORDED = { version: 47, digest: 'f52c72d9eb0003aa' }
+// holds the three keys: a mention and a value on "Gone with its child", the value with its own label (#1809), a field
+// and a loose key on two entries of its own.
+const RECORDED = { version: 47, digest: '854af3042d817947' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 
