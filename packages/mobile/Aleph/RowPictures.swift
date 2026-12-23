@@ -2,8 +2,8 @@ import SwiftUI
 import QuickLook
 
 /// A row's figures, under its text and above its note, as the Mac draws them,
-/// in the order its text holds them (backlog #1771): its pictures, and its
-/// videos as their posters (`Figure.items`). The name stays in the text above,
+/// in the order its text holds them (backlog #1771): its pictures, its videos
+/// as their posters and its PDFs as their first pages (`Figure.items`). The name stays in the text above,
 /// as the Mac's chip does.
 struct RowPictures: View {
     let node: SnapshotNode
@@ -16,7 +16,7 @@ struct RowPictures: View {
                     Group {
                         switch item.kind {
                         case .picture: PictureFigure(path: item.path)
-                        case .video: VideoFigure(path: item.path)
+                        case .video, .pdf: MediaFigure(path: item.path, kind: item.kind)
                         }
                     }
                     // The Mac's 4 px above and below each figure (`--space-2`).

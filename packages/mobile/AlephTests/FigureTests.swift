@@ -24,6 +24,11 @@ private func close(_ a: CGSize, _ b: CGSize) -> Bool {
     }
 }
 
+@Test func aPDFIsAPDF() {
+    #expect(Figure.kind(of: "assets/paper.pdf") == .pdf)
+    #expect(Figure.kind(of: "assets/Scan 2026.PDF") == .pdf)
+}
+
 @Test func picturesStayPicturesAndOtherFilesDrawNothing() {
     #expect(Figure.kind(of: "assets/ridge.png") == .picture)
     #expect(Figure.kind(of: "assets/HEAD.JPG") == .picture)
@@ -36,11 +41,12 @@ private func close(_ a: CGSize, _ b: CGSize) -> Bool {
     let node = try row(#"""
     {"s":"Before ","t":"text"},{"s":"talk.mov","t":"file","path":"assets/talk.mov"},
     {"s":"notes.txt","t":"file","path":"assets/notes.txt"},{"s":"ridge.png","t":"file","path":"assets/ridge.png"},
-    {"s":"talk.mov","t":"file","path":"assets/talk.mov"}
+    {"s":"talk.mov","t":"file","path":"assets/talk.mov"},{"s":"paper.pdf","t":"file","path":"assets/paper.pdf"}
     """#)
     #expect(Figure.items(of: node) == [
         Figure.Item(path: "assets/talk.mov", kind: .video),
         Figure.Item(path: "assets/ridge.png", kind: .picture),
+        Figure.Item(path: "assets/paper.pdf", kind: .pdf),
     ])
     #expect(Figure.items(of: try decode(#"{"title":"Plain","created":0,"updated":0}"#)).isEmpty)
 }
@@ -57,6 +63,27 @@ private func close(_ a: CGSize, _ b: CGSize) -> Bool {
     #expect(Figure.shownSize(.video, of: .zero, column: 350) == .zero)
 }
 
+@Test func aPDFsFirstPageTakesTheMacsWidthOrTheColumnsWithItsProportions() {
+    let a4 = CGSize(width: 595, height: 842)
+    // On a phone, the column's width; the page keeps its shape, as the Mac's figure does.
+    #expect(close(Figure.shownSize(.pdf, of: a4, column: 350), CGSize(width: 350.0, height: 350.0 * 842 / 595)))
+    // A wider column holds it at the Mac's 420 points.
+    #expect(close(Figure.shownSize(.pdf, of: a4, column: 700), CGSize(width: 420.0, height: 420.0 * 842 / 595)))
+    // A landscape slide too.
+    #expect(close(Figure.shownSize(.pdf, of: CGSize(width: 960, height: 540), column: 350), CGSize(width: 350, height: 196.875)))
+    #expect(Figure.shownSize(.pdf, of: .zero, column: 350) == .zero)
+}
+
+@Test func aPDFsPageIsDrawnAtTheScreensPixelsAndAPosterNoLargerThanItsVideo() {
+    // A page is drawn from its shapes: the longer side it shows, in the screen's pixels.
+    #expect(Figure.drawnPixels(.pdf, shown: CGSize(width: 350, height: 495), scale: 3, of: CGSize(width: 595, height: 842)) == 1485)
+    // A poster takes no more pixels than the video has.
+    #expect(Figure.drawnPixels(.video, shown: CGSize(width: 350, height: 196.875), scale: 3, of: CGSize(width: 640, height: 360)) == 640)
+    #expect(Figure.drawnPixels(.video, shown: CGSize(width: 350, height: 196.875), scale: 3, of: CGSize(width: 1920, height: 1080)) == 1050)
+    // Not laid out yet: nothing to draw.
+    #expect(Figure.drawnPixels(.pdf, shown: .zero, scale: 3, of: CGSize(width: 595, height: 842)) == 0)
+}
+
 @Test func aPicturesSizeIsStillThePicturesRule() {
     #expect(close(Figure.shownSize(.picture, of: CGSize(width: 1000, height: 4000), column: 350), Picture.shownSize(of: CGSize(width: 1000, height: 4000), column: 350)))
 }
@@ -71,6 +98,10 @@ private func close(_ a: CGSize, _ b: CGSize) -> Bool {
     #expect(poster.path(percentEncoded: false) == video.path(percentEncoded: false))
     let picture = folder.appending(path: "ridge.png")
     #expect(Figure.cacheKey(picture, .picture) == picture)
+    // A PDF's first page has its own mark, apart from a poster's.
+    let paper = folder.appending(path: "paper.pdf")
+    #expect(Figure.cacheKey(paper, .pdf).fragment == "page-1")
+    #expect(Figure.cacheKey(paper, .pdf).path(percentEncoded: false) == paper.path(percentEncoded: false))
 }
 
 @Test func aVideosLengthReadsAsAPlayerShowsIt() {
@@ -82,11 +113,14 @@ private func close(_ a: CGSize, _ b: CGSize) -> Bool {
     #expect(Figure.duration(-1) == nil)
 }
 
-@Test func aVideosLinesNameItAsAVideo() {
+@Test func eachKindsLinesNameItByWhatItIs() {
     #expect(PictureWords.line(for: .downloading, kind: .video) == "iCloud is still downloading this video…")
     #expect(PictureWords.line(for: .missing, kind: .video) == "This video isn’t in the workspace folder.")
     #expect(PictureWords.line(for: .unreadable, kind: .video) == "Aleph on iPhone can’t play this video.")
     #expect(PictureWords.line(for: .ready(CGSize(width: 1, height: 1)), kind: .video) == nil)
+    #expect(PictureWords.line(for: .missing, kind: .pdf) == "This PDF isn’t in the workspace folder.")
+    #expect(PictureWords.line(for: .unreadable, kind: .pdf) == "Aleph on iPhone can’t show this PDF.")
+    #expect(PictureWords.line(for: .downloading, kind: .pdf) == "iCloud is still downloading this PDF…")
     // A picture's lines are as they were.
     #expect(PictureWords.line(for: .missing) == "This picture isn’t in the workspace folder.")
 }

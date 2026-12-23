@@ -1,10 +1,11 @@
 import SwiftUI
 import AVFoundation
+import PDFKit
 import Synchronization
 
 // The files a row holds that the phone draws under its text, as the Mac draws
-// its figures (docs/plans/media-figures.md, backlog #1771): a picture, and a
-// video as its poster. The bytes stay in the workspace's `assets/`; the
+// its figures (docs/plans/media-figures.md, backlog #1771): a picture, a
+// video as its poster, and a PDF as its first page. The bytes stay in the workspace's `assets/`; the
 // snapshot names each file by its path in a `file` run.
 
 nonisolated enum Figure {
@@ -12,12 +13,14 @@ nonisolated enum Figure {
     enum Kind: Sendable, Equatable {
         case picture
         case video
+        case pdf
 
         /// The word a line about the file names it by.
         var noun: String {
             switch self {
             case .picture: "picture"
             case .video: "video"
+            case .pdf: "PDF"
             }
         }
     }
@@ -32,8 +35,9 @@ nonisolated enum Figure {
     /// iOS plays MP4, M4V and QuickTime; a WebM or an Ogg video says it can't.
     static let videoExtensions: Set<String> = ["mp4", "m4v", "mov", "webm", "ogv"]
 
-    /// The Mac's width for a video's figure before it is resized (`outliner.css`, MD1).
+    /// The Mac's widths for a figure before it is resized (`outliner.css`, MD1): a video's and a PDF's.
     static let videoWidth: CGFloat = 480
+    static let pdfWidth: CGFloat = 420
 
     /// The file's extension, in lower case: what follows the last dot of its name,
     /// when the name has more than a dot.
@@ -48,6 +52,7 @@ nonisolated enum Figure {
         guard let ext = fileExtension(of: path) else { return nil }
         if Picture.extensions.contains(ext) { return .picture }
         if videoExtensions.contains(ext) { return .video }
+        if ext == "pdf" { return .pdf }
         return nil
     }
 
@@ -61,12 +66,28 @@ nonisolated enum Figure {
     }
 
     /// The size a figure of `size` draws at in a column `column` points wide: a
-    /// picture by `Picture.shownSize`; a video at the Mac's width, or the column's
-    /// when that is narrower, its height by its proportions. Zero for a size it can't read.
+    /// picture by `Picture.shownSize`; a video or a PDF's first page at the Mac's
+    /// width, or the column's when that is narrower, its height by its proportions.
+    /// Zero for a size it can't read.
     static func shownSize(_ kind: Kind, of size: CGSize, column: CGFloat) -> CGSize {
         switch kind {
         case .picture: Picture.shownSize(of: size, column: column)
         case .video: byWidth(min(videoWidth, column), of: size)
+        case .pdf: byWidth(min(pdfWidth, column), of: size)
+        }
+    }
+
+    /// The pixels a figure's drawing is made at, along its longer side: the size it
+    /// shows on a screen of `scale` pixels a point. A picture or a video's poster
+    /// never takes more than its own pixels; a PDF's page is drawn from its shapes,
+    /// so it takes the screen's.
+    static func drawnPixels(_ kind: Kind, shown: CGSize, scale: CGFloat, of size: CGSize) -> Int {
+        switch kind {
+        case .picture, .video:
+            return Picture.decodedPixels(shown: shown, scale: scale, of: size)
+        case .pdf:
+            guard shown.width > 0, shown.height > 0 else { return 0 }
+            return Int((max(shown.width, shown.height) * scale).rounded(.up))
         }
     }
 
@@ -76,12 +97,14 @@ nonisolated enum Figure {
     }
 
     /// The key a figure's drawing is kept by in the pictures' cache: a picture's
-    /// file itself, and a video's poster its file with `#poster`, so the cache
-    /// says what each drawing is and a file's own name is kept whole.
+    /// file itself, a video's poster its file with `#poster`, and a PDF's first page
+    /// its file with `#page-1`, so the cache says what each drawing is and a file's
+    /// own name is kept whole.
     static func cacheKey(_ url: URL, _ kind: Kind) -> URL {
         switch kind {
         case .picture: return url
         case .video: return url.withFragment("poster")
+        case .pdf: return url.withFragment("page-1")
         }
     }
 
@@ -103,10 +126,10 @@ extension URL {
     }
 }
 
-/// Reads a row's videos off the main thread: each one's size and length from
-/// its tracks, and its poster, the first frame, at the size it shows, kept in
-/// the pictures' cache (`PictureLoader`), so a row scrolled back into view
-/// draws at once.
+/// Reads a row's videos and PDFs off the main thread: a video's size and length
+/// from its tracks, and its poster, the first frame; a PDF's first page's size,
+/// and the page drawn. Each drawing is made at the size it shows and kept in the
+/// pictures' cache (`PictureLoader`), so a row scrolled back into view draws at once.
 nonisolated final class FigureLoader: Sendable {
     static let shared = FigureLoader()
 
@@ -152,6 +175,48 @@ nonisolated final class FigureLoader: Sendable {
         guard let frame = try? await generator.image(at: .zero) else { return nil }
         let image = UIImage(cgImage: frame.image)
         PictureLoader.shared.keep(image, pixels: pixels, as: key, cost: frame.image.bytesPerRow * frame.image.height)
+        return image
+    }
+
+    /// A PDF's first page's size in points, as it shows upright; or why it can't be
+    /// read now. A PDF locked by a password is unreadable here.
+    @concurrent func findPDF(_ url: URL) async -> PictureLoader.Found {
+        let loader = PictureLoader.shared
+        if let size = loader.size(of: url) { return .ready(size) }
+        if let state = PictureLoader.fileState(url) { return state }
+        guard let document = PDFDocument(url: url), !document.isLocked, let page = document.page(at: 0) else { return .unreadable }
+        let box = page.bounds(for: .cropBox).size
+        // A page turned a quarter shows with its sides swapped.
+        let size = page.rotation % 180 == 0 ? box : CGSize(width: box.height, height: box.width)
+        guard size.width > 0, size.height > 0 else { return .unreadable }
+        loader.remember(size, of: url)
+        return .ready(size)
+    }
+
+    /// A PDF's first page drawn by PDFKit, `pixels` along its longer side, on paper
+    /// white, as the Mac draws it in either theme. A drawing made before at that
+    /// size or larger serves. Nil for a file it can't read, or when the row went out
+    /// of view first.
+    @concurrent func firstPage(_ url: URL, pixels: Int) async -> UIImage? {
+        let key = Figure.cacheKey(url, .pdf)
+        if let kept = PictureLoader.shared.drawn(key), kept.pixels >= pixels { return kept.image }
+        guard !Task.isCancelled, pixels > 0, let document = PDFDocument(url: url), let page = document.page(at: 0) else { return nil }
+        let side = CGFloat(pixels)
+        let thumbnail = page.thumbnail(of: CGSize(width: side, height: side), for: .cropBox)
+        guard thumbnail.size.width > 0, thumbnail.size.height > 0 else { return nil }
+        // The thumbnail's shape, its longer side at `pixels`, drawn once more at one pixel a point on white.
+        let fit = min(side / thumbnail.size.width, side / thumbnail.size.height)
+        let size = CGSize(width: (thumbnail.size.width * fit).rounded(), height: (thumbnail.size.height * fit).rounded())
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        let image = UIGraphicsImageRenderer(size: size, format: format).image { context in
+            UIColor.white.setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+            thumbnail.draw(in: CGRect(origin: .zero, size: size))
+        }
+        guard let cg = image.cgImage else { return nil }
+        PictureLoader.shared.keep(image, pixels: pixels, as: key, cost: cg.bytesPerRow * cg.height)
         return image
     }
 }
