@@ -376,7 +376,7 @@ struct RowContent: View {
         case "code":
             // Coloured by its language as the desktop does (`CodeTokens`); plain when it has none.
             let code = node.runs?.first?.s ?? node.title
-            Text(CodeTokens.attributed(code, language: node.codeLanguage) ?? AttributedString(code))
+            Text(Face.keyed(CodeTokens.attributed(code, language: node.codeLanguage) ?? AttributedString(code), .callout))
                 .font(Face.code(.callout))
                 .lineLimit(lines)
                 .padding(.vertical, 6)

@@ -315,8 +315,9 @@ nonisolated enum RowText {
             a = formulaShown(run) ?? AttributedString(run.s)
         case .code:
             a = AttributedString(run.s)
-            // The desktop's 0.92 em.
+            // The desktop's 0.92 em, its modifier keys from the keys' face.
             a.font = Face.code(.callout)
+            a = Face.keyed(a, .callout)
             a.backgroundColor = Ink.codeGround
         case .link(let id):
             a = link(run.s, to: id, look: look)
