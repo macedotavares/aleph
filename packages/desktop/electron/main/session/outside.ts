@@ -178,7 +178,12 @@ export function installOutside(s: SessionOpen): void {
   /**
    * The files of `changed` a writer named (EA13b, §6), and the trash file,
    * recorded as written: the base an edit made outside Aleph is read
-   * against. Their content arrives by that writer's log. The paths taken.
+   * against. Their content arrives by that writer's log. On the computer
+   * that writes the files, each is named in its tenure too, as a read by
+   * heading and a save name theirs: the save after a take that finds the
+   * file as its index renders it writes nothing and names nothing, and a
+   * tenure naming a version the folder no longer holds keeps the next
+   * writer waiting for it (#1845). The paths taken.
    */
   s.takeNamed = (
     changed: ReadonlyMap<string, Found | null>,
@@ -199,7 +204,14 @@ export function installOutside(s: SessionOpen): void {
       s.keepFound(taken)
     }
     const trash = readTrashFile(s.folder)
-    if (trash.kind === 'text' && !trashFileStands(trashRecord(s.db), trash) && namedTrash(trash.sha256)) recordFile(s.db, TRASH_FILE, trash.sha256, clockNow())
+    let trashTaken: string | undefined
+    if (trash.kind === 'text' && !trashFileStands(trashRecord(s.db), trash) && namedTrash(trash.sha256)) {
+      recordFile(s.db, TRASH_FILE, trash.sha256, clockNow())
+      trashTaken = trash.sha256
+    }
+    // A computer that doesn't write the files names nothing (`wrote`).
+    if (taken.size > 0 || trashTaken !== undefined)
+      s.role.wrote(new Map([...taken].map(([path, file]) => [path, file === null ? null : file.record.blob])), trashTaken)
     return [...taken.keys()]
   }
 

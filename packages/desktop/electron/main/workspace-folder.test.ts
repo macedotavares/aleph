@@ -15,6 +15,7 @@ import {
   changedFiles,
   fetchKeptOnline,
   listOrgFiles,
+  landOrgFiles,
   listWholeFolder,
   readOrgTexts,
   recordOf,
@@ -256,6 +257,37 @@ describe("a file's written mark, taken off as it is read (#1845)", () => {
     expect(changedFiles(dir, records, every, undefined, undefined, blobs, undefined, undefined, marks).get('home.org')).toBe(`${BODY}* Added in Emacs\n`)
     expect(blobs.get('home.org')).toBe(blobId(`${BODY}* Added in Emacs\n`))
     expect(marks.get('home.org')).toEqual({ base: blobId(BODY), valid: false })
+  })
+})
+
+describe("a session's save, which marks the files it lands (#1845)", () => {
+  /** Each text staged in app data, as a save stages it, and landed. */
+  function land(texts: Record<string, string>, mark: boolean) {
+    const staging = join(dir, 'org-write')
+    const staged = stageTextsSync(staging, mark ? 'marked' : 'plain', new Map(Object.entries(texts).map(([path, text]) => [path, Buffer.from(text)])))
+    const blobs = new Map(Object.entries(texts).map(([path, text]) => [path, blobId(text)]))
+    mkdirSync(join(dir, 'folder', 'calendar'), { recursive: true })
+    return landOrgFiles(join(dir, 'folder'), staging, new Map([...staged.files]), blobs, mark)
+  }
+  const fileText = (path: string) => readFileSync(join(dir, 'folder', path), 'utf8')
+  const every = () => true
+
+  it('ends each file whose last line ends, or that is empty, with the mark naming its text, and records the text', () => {
+    const texts = { 'home.org': '* Home\n* Café\n', 'tags.org': '', 'calendar/2026-10.org': '* A line still being wri' }
+    const { wrote } = land(texts, true)
+    expect(fileText('home.org')).toBe(texts['home.org'] + writtenMarkLine(blobId(texts['home.org'])))
+    expect(fileText('tags.org')).toBe(writtenMarkLine(blobId('')))
+    expect(fileText('calendar/2026-10.org')).toBe(texts['calendar/2026-10.org'])
+    // The record names the text without the mark, and the file's own size: a listing reads it no more.
+    const size = statSync(join(dir, 'folder', 'home.org')).size
+    expect(wrote.get('home.org')).toMatchObject({ blob: blobId(texts['home.org']), size })
+    expect(size).toBe(Buffer.byteLength(texts['home.org']) + 61)
+    expect(changedFiles(join(dir, 'folder'), wrote, every).size).toBe(0)
+  })
+
+  it('writes no mark without `mark`, as the open, the close and the scripts write', () => {
+    land({ 'home.org': '* Home\n' }, false)
+    expect(fileText('home.org')).toBe('* Home\n')
   })
 })
 

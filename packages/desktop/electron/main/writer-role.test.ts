@@ -29,7 +29,7 @@ import { LastWritten } from './workspace-folder.js'
 import { getBlockView } from './services/views.js'
 import { settingsFromIndex, writeSettingsToIndex } from './workspace-settings.js'
 import { LIBRARY_BLOCK_ID, placeGroup, present, type WorkspaceSettings } from '@aleph/shared'
-import { HOME_BLOCK_ID, PROPERTIES_BLOCK_ID, ROOT_BLOCK_ID } from '@aleph/org'
+import { HOME_BLOCK_ID, PROPERTIES_BLOCK_ID, ROOT_BLOCK_ID, splitWrittenMark } from '@aleph/org'
 import { WriteLine } from './services/write-line.js'
 import { holderLabels } from '../../test-support/org-text.js'
 import { LABELS_NOTE_FILE } from './labels-note.js'
@@ -81,7 +81,7 @@ const contentOf = (s: WorkspaceSession, id: string) =>
   ctxOf(s).db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id) as string | undefined
 const idsOf = (s: WorkspaceSession, content: string) =>
   ctxOf(s).db.prepare('SELECT id FROM blocks WHERE content = ?').pluck().all(content) as string[]
-const file = () => readFileSync(org, 'utf8')
+const file = () => splitWrittenMark(readFileSync(org, 'utf8')).body
 /** A write from a window: your gesture on that computer. */
 const typeOn = (s: WorkspaceSession, id: string, text: string) => asWindow(1, () => updateBlock(ctxOf(s), id, text, null))
 const until = (check: () => boolean, ms = 15000) => waitUntil(check, ms, 50)
@@ -259,7 +259,7 @@ describe('the computer taking the role (E103)', () => {
     updateBlock(ctxOf(a), PAGE, 'A page of October, edited on the first', null)
     await until(() => readFileSync(month, 'utf8').includes('edited on the first'))
     // The other takes the month as the writer named it.
-    await until(() => readOrgFileRecords(ctxOf(b).db).get('library/2026-10.org')?.blob === blobId(readFileSync(month, 'utf8')))
+    await until(() => readOrgFileRecords(ctxOf(b).db).get('library/2026-10.org')?.blob === blobId(splitWrittenMark(readFileSync(month, 'utf8')).body))
     const copied = vi.spyOn(LastWritten.prototype, 'write')
     try {
       typeOn(b, NOTE, 'Typed on the second')
@@ -301,7 +301,7 @@ describe('two computers cut off from each other', () => {
         await watchArmed(dir)
         return s
       }
-      const homeIn = (i: 0 | 1) => readFileSync(join(dirs[i], 'home.org'), 'utf8')
+      const homeIn = (i: 0 | 1) => splitWrittenMark(readFileSync(join(dirs[i], 'home.org'), 'utf8')).body
       const a = await at('a', dirs[0])
       const [first] = readdirSync(join(dirs[0], '.aleph', 'devices'))
       // The second starts from the folder as the first left it.
@@ -399,7 +399,7 @@ describe("the note of a rename's catch-up (EA15b part 2d)", () => {
     }
     expect(b.writesFiles()).toBe(false)
     expect(behind(b)).toEqual([NODE])
-    expect(readFileSync(join(dirs[1], 'home.org'), 'utf8')).toContain(`[[id:${NODE}][Phase 1]]`)
+    expect(splitWrittenMark(readFileSync(join(dirs[1], 'home.org'), 'utf8')).body).toContain(`[[id:${NODE}][Phase 1]]`)
     // Opened again on its kept index, which still lists the node: the open
     // writes the note only on the computer that writes the files.
     open.splice(open.indexOf(b), 1)
@@ -440,7 +440,7 @@ describe("a rename's catch-up as the role passes (EA15b part 2c)", () => {
     const holderFiles = ['home.org', ...[1, 2, 3, 4, 5, 6].map(m => `library/2026-0${m}.org`)]
     // A drawer line in a file not saved since it was written so, a
     // Properties outline's line once saved (docs/plans/fields-as-rows.md).
-    const labelsIn = (path: string) => new Set(holderLabels(readFileSync(join(folder, path), 'utf8'), 'fase', NODE))
+    const labelsIn = (path: string) => new Set(holderLabels(splitWrittenMark(readFileSync(join(folder, path), 'utf8')).body, 'fase', NODE))
     const behind = (s: WorkspaceSession) => ctxOf(s).db.prepare('SELECT id FROM labels_behind').pluck().all() as string[]
 
     // Alone, the second computer writes the files. It renames the node and

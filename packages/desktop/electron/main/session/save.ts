@@ -97,7 +97,8 @@ export function installSave(s: SessionOpen): void {
     // holds until they follow it: a stop between leaves them unmarked (EA15b).
     s.last.unmark(changes.keys())
     const placed = (of: Map<string, string>) => new Map([...changes].map(([path, text]) => [path, text === null ? null : present(of.get(path))]))
-    const { wrote, gone } = landOrgFiles(s.folder, s.staging, placed(staged.files), blobs)
+    // Marked as Aleph's write where a document records how the computers' edits combine (#1845).
+    const { wrote, gone } = landOrgFiles(s.folder, s.staging, placed(staged.files), blobs, s.document !== null)
     recordOrgFiles(s.db, wrote, gone, unwritten, s.indexLoad, clockNow(), clean)
     // A renamed node whose every holder the files now hold leaves the list (EA15b part 2c).
     s.writer.landed(labels)

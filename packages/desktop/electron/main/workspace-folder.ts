@@ -23,11 +23,11 @@
 // as the base of a merge with an edit Aleph holds unsaved and as what the
 // index held of that file, so no open reads the folder to have it.
 
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { closeSync, copyFileSync, existsSync, fstatSync, mkdirSync, openSync, readSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs'
 import { isUtf8 } from 'node:buffer'
 import { mkdir, open } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import { CALENDAR_DIR, LIBRARY_DIR, splitWrittenMark, splitWrittenMarkBytes } from '@aleph/org'
+import { CALENDAR_DIR, LIBRARY_DIR, splitWrittenMark, splitWrittenMarkBytes, writtenMarkLine } from '@aleph/org'
 import { CLOUD_ONLY_CODE, ONLINE_ONLY_CODE, present, now as clockNow } from '@aleph/shared'
 import { blobId, blobOfBytes, type OrgFileRecord } from './org-file-state.js'
 import { askCloudForFile, downloadByReading, isOnlineOnly } from './platform.js'
@@ -505,17 +505,25 @@ export function unstage(staged: StagedTexts): void {
  * renamed over it, or for a null the file removed; several behind the list
  * an open finishes. Returns what each written file holds, as the index
  * records it, named by `blobs`.
+ *
+ * With `mark`, a session's save (backlog #1845, docs/plans/sync-order.md):
+ * each staged file whose last line ends, or that is empty, gains the
+ * written mark naming its blob before anything lands, so the file says by
+ * itself that Aleph wrote it. Its record keeps the blob of the text without
+ * it, and the file's own size and time.
  */
 export function landOrgFiles(
   dir: string,
   staging: string,
   changes: ReadonlyMap<string, string | null>,
   blobs: ReadonlyMap<string, string>,
+  mark = false,
 ): { wrote: Map<string, OrgFileRecord>; gone: string[] } {
   const wrote = new Map<string, OrgFileRecord>()
   const gone: string[] = []
   if (changes.size === 0) return { wrote, gone }
   if (!existsSync(dir)) throw new Error(`Aleph can’t find the workspace folder at ${dir}.`)
+  if (mark) for (const [path, from] of changes) if (from !== null) markStaged(from, present(blobs.get(path)))
   const steps: Step[] = [...changes].map(([path, from]) => (from === null ? { remove: path } : { from, to: path }))
   // Several land as one: the list first, which an open finishes.
   const several = steps.length > 1
@@ -527,6 +535,22 @@ export function landOrgFiles(
     else wrote.set(path, stamped(dir, path, present(blobs.get(path))))
   }
   return { wrote, gone }
+}
+
+/** The written mark naming `blob` appended to the staged file `file`, when its last line ends or it is empty: its last byte read, and the line written, through one handle. */
+function markStaged(file: string, blob: string): void {
+  const fd = openSync(file, 'a+')
+  try {
+    const size = fstatSync(fd).size
+    if (size > 0) {
+      const last = new Uint8Array(1)
+      readSync(fd, last, 0, 1, size - 1)
+      if (last[0] !== 0x0a) return
+    }
+    writeSync(fd, writtenMarkLine(blob))
+  } finally {
+    closeSync(fd)
+  }
 }
 
 /** What the file at `path` holds once `text` is written there, as the index records it. */

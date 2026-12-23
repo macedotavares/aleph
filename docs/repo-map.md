@@ -64,7 +64,7 @@ Showing 50 of 853, most imported first.
 
 ## packages/org
 
-Showing 40 of 122, most imported first.
+Showing 40 of 123, most imported first.
 
 - `flattenOrgLabel` (function) packages/org/src/links.ts, 19 files
 - `OrgBlock` (interface) packages/org/src/types.ts, 10 files
