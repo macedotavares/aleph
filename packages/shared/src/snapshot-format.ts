@@ -178,6 +178,10 @@ function nodeListsProblems(n: SnapshotNode, at: string, known: Known, out: strin
     eachItem(n.rows, `${at}.rows`, out, (r, i) => {
       known(isObj(r) ? r['id'] : undefined, `${at}.rows[${i}]`)
     })
+  if (n.hiddenRows !== undefined)
+    eachItem(n.hiddenRows, `${at}.hiddenRows`, out, (id, i) => {
+      known(id, `${at}.hiddenRows[${i}]`)
+    })
   if (n.results !== undefined)
     eachItem(n.results, `${at}.results`, out, (r, i) => {
       known(r, `${at}.results[${i}]`)

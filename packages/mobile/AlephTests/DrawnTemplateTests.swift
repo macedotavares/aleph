@@ -84,6 +84,35 @@ private let everyRow = ["~What happened", "  ~Who was there", "~Plumbing", "~Tom
     #expect(shows("2026-10-23", in: s) == everyRow + ["Written on the day"])
 }
 
+@Test func aTickedCopyADayHidesWithDoneIsNeitherShownNorDrawnAgain() throws {
+    // "Tomorrow" was made a task on the day and ticked, and the day hides done tasks: the Mac names the copy in `hiddenRows`.
+    let s = try snapshot(days: #""2026-10-27":"d27""#, nodes: """
+    ,"d27":{"title":"2026-10-27 Tuesday","created":0,"updated":0,"view":{"hideDone":true},"hiddenRows":["c27"]},
+     "c27":{"title":"Tomorrow","created":0,"updated":0,"task":"done","templateSource":"tm"}
+    """)
+    #expect(shows("2026-10-27", in: s) == ["~What happened", "  ~Who was there", "~Plumbing", "~Weather"])
+    // A Mac from before the key names no hidden row: the copy is lost, and its row is drawn again.
+    let before = try snapshot(days: #""2026-10-27":"d27""#, nodes: """
+    ,"d27":{"title":"2026-10-27 Tuesday","created":0,"updated":0,"view":{"hideDone":true}},
+     "c27":{"title":"Tomorrow","created":0,"updated":0,"task":"done","templateSource":"tm"}
+    """)
+    #expect(shows("2026-10-27", in: before) == everyRow)
+}
+
+@Test func aCardsDayDrawsItsTemplateRowsAsCards() throws {
+    let s = try snapshot(days: #""2026-10-28":"d28""#, nodes: """
+    ,"d28":{"title":"2026-10-28 Wednesday","created":0,"updated":0,"layout":"cards","rows":[{"id":"own"}]},
+     "own":{"title":"Written on the day","created":0,"updated":0}
+    """)
+    let plan = try #require(DrawnTemplate.plan(day: "2026-10-28", in: s))
+    let lines = Outline.rows(of: "d28", in: s, open: [], width: 390, drawing: Outline.Drawing(page: plan))
+    let cards = lines.flatMap { $0.cards ?? [] }
+    #expect(cards.map(\.node) == ["wh", "pl", "tm", "we", "own"])
+    #expect(cards.map(\.drawn) == [true, true, true, true, false])
+    // A drawn card starts no group.
+    #expect(GroupHeads.entries(of: lines).map(\.node) == ["own"])
+}
+
 @Test func aRowCopiedAloneDrawsTheRowsUnderItInIt() throws {
     let s = try snapshot(days: #""2026-10-24":"d24""#, nodes: """
     ,"d24":{"title":"2026-10-24 Saturday","created":0,"updated":0,"rows":[{"id":"c24"}]},

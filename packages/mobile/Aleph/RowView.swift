@@ -218,7 +218,7 @@ struct RowView: View {
             // The bullet's hit area is 44 by 44 pt at least, whatever is drawn.
             .contentShape(TapArea())
             .onTapGesture {
-                if card != nil { nav.open(shownId) } else if content { toggle() } else if opensPage { nav.open(row.node) }
+                if card != nil { if opensPage { nav.open(shownId) } } else if content { toggle() } else if opensPage { nav.open(row.node) }
             }
             // VoiceOver reaches it through the row: its kind in the row's label, its state in the
             // row's value, and Expand or Collapse among the row's actions (`speaking`).

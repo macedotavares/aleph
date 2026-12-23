@@ -172,6 +172,13 @@ export interface SnapshotNode {
    */
   rows?: Array<{ id: string; clone?: true }>
   /**
+   * The rows under it that its view leaves out of `rows` (done tasks while
+   * it hides them), by id, in the file's order. A list's structure holds
+   * them still: a day's Template rows count a hidden copy as a copy
+   * (backlog #1586).
+   */
+  hiddenRows?: string[]
+  /**
    * A search node's results, in its order. On a formula node whose value is
    * a list of nodes (FX6, docs/plans/fx6-nodes-and-lists.md D30), the list's
    * first nodes that the snapshot holds, in the list's order.

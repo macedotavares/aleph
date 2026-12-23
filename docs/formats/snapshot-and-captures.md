@@ -72,6 +72,7 @@ A node:
 | `cover?` | its page's cover, the picture's path in the folder (`assets/NAME`), `:COVER:`; on the nodes that take an icon (since 2026-12-16: a reader that knows none of it draws the page with none, so the version stays 1) |
 | `fields?` | `[{ field, values[] }]` in the drawer's order: `field` a key of `fields`; each value a node id, or its text when it has none |
 | `rows?` | `[{ id, ref?, clone? }]`, the rows under it as the desktop lists them: in its view's order, done tasks left out where it hides them; `ref` a reference placement, `clone` a clone |
+| `hiddenRows?` | the rows under it that its view leaves out of `rows` (done tasks while it hides them), by id, in the file's order: the list's structure, which a day's Template rows are matched against (below). A reader shows the list by `rows` and never draws these (since 2026-12-23: a reader that knows none of it shows the list as before, so the version stays 1) |
 | `formula?` | a formula node's result as the desktop works it out (below); a node still being worked out when the snapshot is written has none, and a reader shows its `title` |
 | `results?` | a search node's results, node ids in its order; on a formula node whose value is a list of nodes, the list's first nodes (below) |
 | `orphan?` | `true` for a node in the Library alone that nothing names |
@@ -274,7 +275,9 @@ copy's `templateSource` and a day's `templateDeleted`:
    (a key of `fields`), a row of `kind` `fields`, `template` or `options`, and a row with an empty `title`
    that is no search copy nothing.
 4. Each Template in turn is matched with the day, level by level. A row's copy is the first of the list's
-   `rows` whose `templateSource` is the row. A row with no copy, and not in the day's `templateDeleted`, is
+   `rows` whose `templateSource` is the row. A copy in the list's `hiddenRows` (a ticked task on a day that
+   hides done tasks) is a copy too: its row is neither drawn nor shown, and the rows drawn around it go
+   where they would go without it. A row with no copy, and not in the day's `templateDeleted`, is
    drawn with every row under it. The rows drawn between two copies go right after the first copy, in the
    Template's order, or at the start of the list when no copy comes before them. A row with a copy has its
    own rows matched next, the same way, against the copy's `rows`. The day's `templateDeleted` counts at
@@ -290,11 +293,11 @@ the day while it is on screen and keeps the results nowhere, and the Template se
 run for the Template, so a reader draws it as a search not yet run. A drawn formula shows its `title`, the
 formula as typed, for the same reason.
 
-Two cases draw otherwise than the desktop. A row drawn under a copy goes by the rule above, and the
+A list laid out as Cards draws its drawn rows as cards, each with its text alone, as the desktop does.
+
+One case draws otherwise than the desktop. A row drawn under a copy goes by the rule above, and the
 desktop places it by the Template row's place in its list, which the snapshot doesn't carry: the two agree
-until the copy's own rows are moved in among the drawn ones. A copy the day's view leaves out (a done task
-under a list that hides done tasks) is in no `rows`, so a reader draws its Template row again. The keys are
-additions: a reader that knows none of them draws a day's own rows alone, and a snapshot from before them
+until the copy's own rows are moved in among the drawn ones. The keys are additions: a reader that knows none of them draws a day's own rows alone, and a snapshot from before them
 has no `calendarTags`, so such a reader draws no Template row and never draws one twice. The version
 stays 1.
 

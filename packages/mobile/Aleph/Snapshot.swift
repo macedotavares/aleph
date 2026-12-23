@@ -167,6 +167,9 @@ nonisolated struct SnapshotNode: Decodable, Sendable {
     var templateSource: String? = nil
     /// The Template rows taken out of it (`:TEMPLATE_DELETED:`), by id: a day draws none of them, nor the rows under them.
     var templateDeleted: [String]? = nil
+    /// The rows under it its view leaves out of `rows` (done tasks while it hides them), in the file's order: never
+    /// shown, and a day's Template rows count a hidden copy as a copy (backlog #1586).
+    var hiddenRows: [String]? = nil
 }
 
 /// The pictures and fields of a Cards list's cards, each by the id of a row the node holds

@@ -5,7 +5,7 @@ import Foundation
 /// each day the rows of its Template, and of the Templates of the tags it extends. The Mac draws
 /// a row the day holds no copy of and hasn't deleted, where its copy would stand, and writes it
 /// only when it's changed (`drawnTemplateOf`). The phone draws the same rows from the snapshot
-/// (`calendarTags`, a copy's `templateSource`, a day's `templateDeleted`), read only, each as its
+/// (`calendarTags`, a copy's `templateSource`, a day's `templateDeleted`, a list's `hiddenRows`), read only, each as its
 /// copy would read. The rule is docs/formats/snapshot-and-captures.md, A day's Template rows.
 nonisolated enum DrawnTemplate {
     /// A Template row that copies, and the rows under it that do.
@@ -82,7 +82,9 @@ nonisolated enum DrawnTemplate {
             while !level.isEmpty {
                 var next: [(list: String, rows: [Seed])] = []
                 for (list, rows) in level {
-                    let held = (list == plan.day ? node?.rows : s.nodes[list]?.rows) ?? []
+                    let listNode = list == plan.day ? node : s.nodes[list]
+                    let held = listNode?.rows ?? []
+                    let hidden = listNode?.hiddenRows ?? []
                     var after: String?
                     var run: [Seed] = []
                     func place() {
@@ -92,6 +94,9 @@ nonisolated enum DrawnTemplate {
                     }
                     for row in rows {
                         guard let copy = held.first(where: { s.nodes[$0.id]?.templateSource == row.id }) else {
+                            // A copy the list's view hides (a ticked task on a day that hides done tasks) is a copy
+                            // still: neither drawn nor shown, and the rows around it go where they would without it.
+                            if hidden.contains(where: { s.nodes[$0]?.templateSource == row.id }) { continue }
                             // A row deleted from the day draws no more, nor the rows under it, at any depth.
                             if !keptOut.contains(row.id) { run.append(row) }
                             continue

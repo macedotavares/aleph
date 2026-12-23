@@ -247,7 +247,7 @@ enum GroupHeads {
             // A drawn row starts no group: the Mac heads a group at its first row of the list's own (`DrawnTemplate`).
             if row.values != nil || row.drawn { return [] }
             guard let cards = row.cards else { return [Entry(id: row.id, node: row.node, parent: row.parent, list: row.list)] }
-            return cards.map { Entry(id: $0.id, node: $0.node, parent: row.parent, list: row.list) }
+            return cards.filter { !$0.drawn }.map { Entry(id: $0.id, node: $0.node, parent: row.parent, list: row.list) }
         }
     }
 }

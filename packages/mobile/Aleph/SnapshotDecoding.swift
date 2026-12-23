@@ -123,7 +123,7 @@ nonisolated extension SnapshotNode {
     enum CodingKeys: String, CodingKey, CaseIterable {
         case title, runs, kind, note, task, closedAt, created, updated, tags, aliases, fields, rows, results, orphan
         case madeAt, filter, formula, icon, cover, layout, date, implied, hidden, view, codeLanguage, cards
-        case templateSource, templateDeleted
+        case templateSource, templateDeleted, hiddenRows
     }
 
     init(from decoder: Decoder) throws {
@@ -156,6 +156,7 @@ nonisolated extension SnapshotNode {
         cards = c.lenient(SnapshotCards.self, .cards)
         templateSource = c.lenient(String.self, .templateSource)
         templateDeleted = c.lenient([String].self, .templateDeleted)
+        hiddenRows = c.lenient([String].self, .hiddenRows)
     }
 }
 

@@ -209,6 +209,12 @@ describe('a snapshot checked against its format', () => {
     expect(problemsAfter(() => {})).toEqual([])
   })
 
+  it('takes the rows a view hides from a list, and names one that is wrong (backlog #1586)', () => {
+    expect(problemsAfter((s) => void (node(s, 'home')['hiddenRows'] = ['page']))).toEqual([])
+    expect(problemsAfter((s) => void (node(s, 'home')['hiddenRows'] = 'page'))).toEqual(['nodes.home.hiddenRows is not a list'])
+    expect(problemsAfter((s) => void (node(s, 'home')['hiddenRows'] = ['page', 'gone']))).toEqual(['nodes.home.hiddenRows[1] names no node: gone'])
+  })
+
   it('names a node that is wrong in its title, times, kind or task', () => {
     expect(problemsAfter((s) => void (s['nodes'] = { ...(s['nodes'] as Json), page: 'x' }))).toContain('nodes.page is not an object')
     expect(problemsAfter((s) => void (node(s, 'page')['title'] = 4))).toEqual(['nodes.page.title is not a string'])

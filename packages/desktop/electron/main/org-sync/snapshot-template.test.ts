@@ -4,8 +4,9 @@
 // phone's rule over them (`DrawnTemplate.swift`), written out here, draws on
 // each day the rows the Mac draws (`drawnTemplateOf`), where the Mac shows
 // them: on a day with none of its rows made, with one made, with one deleted,
-// with rows of its own, with a view that sorts them, and on a day that
-// carries the tag as its own.
+// with rows of its own, with a view that sorts them, on a day that carries
+// the tag as its own, and on a day whose view hides a ticked copy, which the
+// snapshot names in the day's `hiddenRows`.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
@@ -13,7 +14,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { newBlockId, present, snapshotProblems, type BlockWithPlacement, type DrawnTemplate, type GraphSnapshot } from '@aleph/shared'
 import { getOrCreateDate } from '../services/calendar-dates.js'
-import { createBlock } from '../services/block-edits.js'
+import { createBlock, setTaskState } from '../services/block-edits.js'
 import { getChildren } from '../services/child-rows.js'
 import { deleteRendering } from '../services/delete-rendering.js'
 import { drawnTemplateOf } from '../services/drawn-template.js'
@@ -217,7 +218,9 @@ function phoneShows(s: GraphSnapshot, iso: string): string[] {
           for (const row of rows) {
             const copy = list.find((e): e is { held: string } => 'held' in e && s.nodes[e.held]?.templateSource === row.id)
             if (copy === undefined) {
-              if (!keptOut.has(row.id)) run.push(row)
+              // A copy the list's view hides is a copy still: neither drawn nor shown, and the rows around it go where they would without it.
+              const hidden = s.nodes[parent === DAY ? (dayId ?? '') : parent]?.hiddenRows ?? []
+              if (!keptOut.has(row.id) && !hidden.some((id) => s.nodes[id]?.templateSource === row.id)) run.push(row)
               continue
             }
             place()
@@ -275,6 +278,23 @@ describe('a day’s Template rows on the phone (backlog #1586, part 5)', () => {
     })
   })
 
+  it('names the rows a view hides from a list, in the file’s order', () => {
+    inSession((ctx) => {
+      const { dayId } = getOrCreateDate(ctx, 2026, 10, 21)
+      const first = createBlock(ctx, 'Fed the cat', null, dayId, 'a0').block.id
+      createBlock(ctx, 'Wrote to the bank', null, dayId, 'a1')
+      const third = createBlock(ctx, 'Swept the porch', null, dayId, 'a2').block.id
+      setTaskState(ctx, third, 'done')
+      setTaskState(ctx, first, 'done')
+      expect(snapshotOf(ctx).nodes[dayId]?.hiddenRows).toBeUndefined()
+      setBlockView(ctx, dayId, { sort: null, groupPropertyId: null, hideDone: true, showFields: null, showPath: false })
+      const s = snapshotOf(ctx)
+      expect(snapshotProblems(s)).toEqual([])
+      expect(s.nodes[dayId]?.rows?.map((r) => s.nodes[r.id]?.title)).toEqual(['Wrote to the bank'])
+      expect(s.nodes[dayId]?.hiddenRows).toEqual([first, third])
+    })
+  })
+
   it('leaves the key out when no level gives a tag', () => {
     writeWorkspaceSettings(folder, { calendarTags: { year: null, month: null, day: null } })
     inSession((ctx) => {
@@ -310,6 +330,11 @@ describe('a day’s Template rows on the phone (backlog #1586, part 5)', () => {
       })
       const tagged = day(26)
       addTag(ctx, tagged, 'entry')
+      // The 27th hides done tasks, and "Tomorrow" was made a task there and ticked.
+      const ticked = day(27)
+      const placed = make(ctx, ticked, SECOND, ticked)
+      setTaskState(ctx, present(getChildren(ctx, ticked).find((r) => r.placement.id === placed)).block.id, 'done')
+      setBlockView(ctx, ticked, { sort: null, groupPropertyId: null, hideDone: true, showFields: null, showPath: false })
 
       const s = snapshotOf(ctx)
       expect(snapshotProblems(s)).toEqual([])
@@ -342,6 +367,8 @@ describe('a day’s Template rows on the phone (backlog #1586, part 5)', () => {
       ])
       // The tag its own: its rows are made, and none is drawn.
       expect(shows('2026-10-26', tagged)).toEqual(['Weather', 'What happened', '  Who was there', 'Plumbing', 'Tomorrow'])
+      // A ticked copy the day's view hides is neither shown nor drawn again.
+      expect(shows('2026-10-27', ticked)).toEqual(['~What happened', '  ~Who was there', '~Plumbing', '~Weather'])
     })
   })
 })

@@ -41,6 +41,8 @@ nonisolated struct CardSlot: Identifiable, Sendable, Equatable {
     let cycle: Bool
     /// Whether the node has something to open, where a list's filter decides; nil: as the node has.
     var holds: Bool? = nil
+    /// A Template row its day draws from no block (`DrawnTemplate`): `node` is then the Template row, drawn as its copy reads.
+    var drawn = false
 }
 
 nonisolated enum Outline {
@@ -97,11 +99,11 @@ nonisolated enum Outline {
     }
 
     /// The rows a list shows with the rows its day draws among them (`DrawnTemplate.Plan.entries`): those of
-    /// its own, then a formula's list after them. A search's results and a Cards list's cards draw none.
-    static func entries(of id: String, _ node: SnapshotNode, shown: [Row], plan: DrawnTemplate.Plan?, cards: Bool) -> [DrawnTemplate.Entry] {
+    /// its own, then a formula's list after them. A search's results draw none.
+    static func entries(of id: String, _ node: SnapshotNode, shown: [Row], plan: DrawnTemplate.Plan?) -> [DrawnTemplate.Entry] {
         let typed = Array(shown.prefix(shown.count - listed(node).count))
         let rest = shown.dropFirst(typed.count).map(DrawnTemplate.Entry.held)
-        guard let plan, node.kind != "search", !cards else { return typed.map(DrawnTemplate.Entry.held) + rest }
+        guard let plan, node.kind != "search" else { return typed.map(DrawnTemplate.Entry.held) + rest }
         return plan.entries(of: id, held: typed, ordered: DrawnTemplate.ordered(node.view)) + rest
     }
 
@@ -155,7 +157,7 @@ nonisolated enum Outline {
             let below = within?.ownRows == true ? nil : within
             let cardWidth = width.map { $0 - CGFloat(depth) * RowView.indent }
             let asCards = cardWidth != nil && node.layout == "cards" && node.kind != "formula"
-            let items = Outline.entries(of: id, node, shown: children(of: id, node, within: within), plan: drawn, cards: asCards)
+            let items = Outline.entries(of: id, node, shown: children(of: id, node, within: within), plan: drawn)
             // A formula's list stands after the rows typed there, a rule between the two.
             let typed = items.count - listed(node).count
             var slots: [CardSlot] = []
@@ -164,7 +166,16 @@ nonisolated enum Outline {
                 switch item {
                 case .held(let held): row = held
                 case .drawn(let seed):
-                    walkDrawn(seed, key: key, at: i, depth: depth, list: id)
+                    // On a Cards list a drawn row is a card, with its text alone, as the Mac's.
+                    if asCards {
+                        if snapshot.nodes[seed.id] != nil {
+                            var slot = CardSlot(id: "\(key)/\(i):\(seed.id)", node: seed.id, clone: false, cycle: false)
+                            slot.drawn = true
+                            slots.append(slot)
+                        }
+                    } else {
+                        walkDrawn(seed, key: key, at: i, depth: depth, list: id)
+                    }
                     continue
                 }
                 guard snapshot.nodes[row.id] != nil else { continue }
@@ -258,7 +269,7 @@ extension Outline {
             guard let node = snapshot.nodes[id] else { return }
             let within = filter(of: node, above: above)
             let below = within?.ownRows == true ? nil : within
-            let items = entries(of: id, node, shown: children(of: id, node, within: within), plan: drawn, cards: false)
+            let items = entries(of: id, node, shown: children(of: id, node, within: within), plan: drawn)
             let typed = items.count - listed(node).count
             for (i, item) in items.enumerated() {
                 let row: Row

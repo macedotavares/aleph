@@ -122,7 +122,7 @@ struct CardLineView: View {
     var body: some View {
         CardLine(columns: line.columns) {
             ForEach(line.cards ?? []) { slot in
-                if let s = graph.snapshot, let node = s.nodes[slot.node] {
+                if let s = graph.snapshot, let node = s.nodes[slot.node].map({ slot.drawn ? DrawnTemplate.asCopy($0) : $0 }) {
                     RowView(row: row(of: slot), node: node, isOpen: false, fresh: fresh.contains(slot.node), card: dress(of: slot, node, in: s)) {}
                 }
             }
@@ -139,9 +139,11 @@ struct CardLineView: View {
         row.parent = line.parent
         row.holds = slot.holds
         row.list = line.list
+        row.drawn = slot.drawn
         return row
     }
 
+    /// A drawn card has no picture or field of its own: the list's `cards` name none for it, and its copy holds no field.
     private func dress(of slot: CardSlot, _ node: SnapshotNode, in s: GraphSnapshot) -> CardDress {
         let cards = list.cards
         return CardDress(
