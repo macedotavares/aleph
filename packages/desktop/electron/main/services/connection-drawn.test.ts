@@ -19,7 +19,7 @@ import { serializeWorkspace } from '../org-sync/sync.js'
 import { settingsFromIndex, writeSettingsToIndex } from '../workspace-settings.js'
 import { settleCalendarTags } from './calendar-tags.js'
 import { getChildren } from './child-rows.js'
-import { applyStepOps, runTool, type ToolAnswer } from './connection-tools.js'
+import { applyStepOps, runTool, TOOLS, type ToolAnswer } from './connection-tools.js'
 import type { Ctx } from './context.js'
 import { drawnTemplateOf } from './drawn-template.js'
 
@@ -211,5 +211,87 @@ describe('the nodes a day draws from its tag’s Template, through a connection 
     writeSettingsToIndex(db, { ...settingsFromIndex(db), calendarTags: { year: null, month: null, day: null } }, Date.now())
     settleCalendarTags(db)
     expect(shape(await today())).toEqual([['written today']])
+  })
+})
+
+const HOME = '00000000-0000-0000-0000-000000000008'
+const madeIds = (answer: ToolAnswer) => (JSON.parse(answer.text) as { made: Array<{ id: string }> }).made.map((m) => m.id)
+
+describe('a write at the first place of a day, and a read of a day’s copy, as the window shows them (#1833)', () => {
+  it('puts a node added first above the first drawn node, that node made the day’s copy alone, one step with the write', async () => {
+    const searches = present((await today()).find((r) => r.text === 'Searches')).id
+    const step = await call('add_nodes', { parent: 'today', at: 'first', nodes: [{ text: 'call the bakery' }] })
+    expect(own(DAY)).toEqual(['call the bakery', 'Searches', 'written today'])
+    expect(markOf(searches)).toEqual({ source: SEARCHES, tag: 'journal' })
+    expect(drawnSources()).toEqual([TOMORROW, PINNED])
+    expect(shape(await today())).toEqual([['call the bakery'], ['Searches'], ['Tomorrow', 'drawn', [['Pinned', 'drawn']]], ['written today']])
+    loadsAlike()
+    // Its undo takes the node away, then the copy for good, and the row is drawn again under its id; its redo brings the copy back first.
+    undo(step)
+    expect(own(DAY)).toEqual(['written today'])
+    expect(drawnSources()).toEqual([SEARCHES, TOMORROW, PINNED])
+    expect((await today())[0]).toEqual({ id: searches, text: 'Searches', drawn: true })
+    redo(step)
+    expect(own(DAY)).toEqual(['call the bakery', 'Searches', 'written today'])
+    expect(markOf(searches)).toEqual({ source: SEARCHES, tag: 'journal' })
+    expect(drawnSources()).toEqual([TOMORROW, PINNED])
+    loadsAlike()
+  })
+
+  it('makes no copy for a node added last, which goes below every drawn node', async () => {
+    await call('add_nodes', { parent: 'today', at: 'last', nodes: [{ text: 'water the plants' }] })
+    expect(own(DAY)).toEqual(['written today', 'water the plants'])
+    expect(drawnSources()).toEqual([SEARCHES, TOMORROW, PINNED])
+    expect(shape(await today())).toEqual([['Searches', 'drawn'], ['Tomorrow', 'drawn', [['Pinned', 'drawn']]], ['written today'], ['water the plants']])
+  })
+
+  it('puts a node moved first onto the day, and a search node added first, above the first drawn node too', async () => {
+    // The tools that take a place, each read by the code that finds where it puts a node (`PLACED_UNDER`).
+    const placing = TOOLS.filter((t) => 'at' in (t.inputSchema as { properties: object }).properties).map((t) => t.name)
+    expect(placing).toEqual(['add_nodes', 'move_node', 'add_search_node'])
+    const parcel = present(madeIds(await call('add_nodes', { parent: HOME, nodes: [{ text: 'pick up the parcel' }] }))[0])
+    const moved = await call('move_node', { id: parcel, to: 'today', at: 'first' })
+    expect(own(DAY)).toEqual(['pick up the parcel', 'Searches', 'written today'])
+    expect(drawnSources()).toEqual([TOMORROW, PINNED])
+    undo(moved)
+    expect(own(DAY)).toEqual(['written today'])
+    expect(drawnSources()).toEqual([SEARCHES, TOMORROW, PINNED])
+    await call('add_search_node', { parent: '2026-09-25', at: 'first', title: 'Journal days', query: { kind: 'tag', tags: ['journal'] } })
+    expect(own(DAY)).toEqual(['Journal days', 'Searches', 'written today'])
+    expect(drawnSources()).toEqual([TOMORROW, PINNED])
+    loadsAlike()
+  })
+
+  it('puts a node added first under a drawn node, or under its copy, above the node drawn under it, made a copy', async () => {
+    const tomorrow = present((await today()).find((r) => r.text === 'Tomorrow')).id
+    const step = await call('add_nodes', { parent: tomorrow, at: 'first', nodes: [{ text: 'book the ferry' }] })
+    expect(own(DAY)).toEqual(['Searches', 'Tomorrow', 'written today'])
+    expect(own(tomorrow)).toEqual(['book the ferry', 'Pinned'])
+    expect(drawnSources()).toEqual([])
+    undo(step)
+    expect(drawnSources()).toEqual([SEARCHES, TOMORROW, PINNED])
+    // The copy of Tomorrow made by a write that leaves Pinned drawn, then a node added first under the copy.
+    await call('edit_node', { id: tomorrow, text: 'Tomorrow: call the plumber' })
+    expect(drawnSources()).toEqual([PINNED])
+    await call('add_nodes', { parent: tomorrow, at: 'first', nodes: [{ text: 'book the ferry' }] })
+    expect(own(tomorrow)).toEqual(['book the ferry', 'Pinned'])
+    expect(drawnSources()).toEqual([])
+    loadsAlike()
+  })
+
+  it('lists the nodes drawn under a day’s copy in a read of the copy, under the ids a read of the day gives them, after a restart too', async () => {
+    const tomorrow = present((await today()).find((r) => r.text === 'Tomorrow'))
+    const pinned = present(tomorrow.rows?.[0]).id
+    await call('edit_node', { id: tomorrow.id, text: 'Tomorrow: call the plumber' })
+    const read = async (id: string) => rowsOf(await call('read_node', { id }))
+    expect(await read(tomorrow.id)).toEqual([{ id: pinned, text: 'Pinned', drawn: true }])
+    expect(present((await today()).find((r) => r.id === tomorrow.id)).rows).toEqual([{ id: pinned, text: 'Pinned', drawn: true }])
+    // A restart: the ids kept for the session go, and both reads give the row new ones, the same in each.
+    db.close()
+    db = openDatabase(dir)
+    const again = present(present((await today()).find((r) => r.id === tomorrow.id)).rows?.[0])
+    expect(again).toMatchObject({ text: 'Pinned', drawn: true })
+    expect(again.id).not.toBe(pinned)
+    expect(await read(tomorrow.id)).toEqual([{ id: again.id, text: 'Pinned', drawn: true }])
   })
 })

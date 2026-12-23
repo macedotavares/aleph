@@ -22,8 +22,7 @@ import { bareKeyDefinition, calendarLabel,
   type FilterNode,
   type PropertyDefinition,
   type SearchQuery,
-  type WorkspaceOp, present,
-  nowDate } from '@aleph/shared'
+  type WorkspaceOp, present } from '@aleph/shared'
 import { slugifyPropertyName } from '@aleph/org'
 import type { Ctx } from './context.js'
 import { AppError } from './context.js'
@@ -37,7 +36,7 @@ import { readTaggedWindow } from './tagged-window.js'
 import { findCalendarChild } from './calendar-blocks.js'
 import { batchPlaceCounts } from './clone-rule.js'
 import { holdersReady } from './holders-kept.js'
-import { idFromApp, noProperty, optionsOf, propertyNamed, queryForApp, queryFromApp, tagFromApp } from './connection-query.js'
+import { dayRef, idFromApp, noProperty, optionsOf, propertyNamed, queryForApp, queryFromApp, tagFromApp } from './connection-query.js'
 import { searchAll } from './global-search.js'
 import { tagCarrierCounts } from './kept-counts.js'
 import { convertToClone } from './clones.js'
@@ -323,23 +322,6 @@ const json = (value: unknown) => JSON.stringify(value, null, 2)
 const contentOf = (ctx: Ctx, id: string) => (ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id) as string | undefined) ?? ''
 
 // --- refs -----------------------------------------------------------------------------
-
-const DATE = /^(\d{4})-(\d{2})-(\d{2})$/
-
-/** A day the app names, by 'today' or its date; null when the ref names no day. */
-function dayRef(ref: string): { y: number; m: number; d: number; iso: string } | null {
-  if (ref === 'today') {
-    const now = nowDate()
-    const [y, m, d] = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
-    return { y, m, d, iso: `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}` }
-  }
-  const match = DATE.exec(ref)
-  if (match === null) return null
-  const [y, m, d] = [Number(match[1]), Number(match[2]), Number(match[3])]
-  const date = new Date(Date.UTC(y, m - 1, d))
-  if (date.getUTCMonth() !== m - 1 || date.getUTCDate() !== d) throw AppError.invalidInput(`“${ref}” is no date in the Calendar: write YYYY-MM-DD.`)
-  return { y, m, d, iso: ref }
-}
 
 /** A day's block, found and never made: null while nothing is on that day. */
 function findDay(ctx: Ctx, day: { y: number; m: number; d: number }): string | null {
