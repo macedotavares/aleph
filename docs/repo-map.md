@@ -9,9 +9,9 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 854, most imported first.
+Showing 50 of 855, most imported first.
 
-- `present` (function) packages/shared/src/present.ts, 266 files
+- `present` (function) packages/shared/src/present.ts, 267 files
 - `now` (function) packages/shared/src/clock.ts, 118 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 104 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 90 files
@@ -29,7 +29,7 @@ Showing 50 of 854, most imported first.
 - `contentToPlainText` (function) packages/shared/src/row-text.ts, 28 files
 - `nowDate` (function) packages/shared/src/clock.ts, 28 files
 - `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 27 files
-- `SearchQuery` (interface) packages/shared/src/types/search.ts, 26 files
+- `SearchQuery` (interface) packages/shared/src/types/search.ts, 27 files
 - `displayTagName` (function) packages/shared/src/tag-name.ts, 26 files
 - `KeptFormula` (type) packages/shared/src/types/formula.ts, 25 files
 - `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 25 files
@@ -51,12 +51,12 @@ Showing 50 of 854, most imported first.
 - `ReferenceEntry` (interface) packages/shared/src/types/block.ts, 15 files
 - `canonicalTagName` (function) packages/shared/src/tag-name.ts, 15 files
 - `FormulaResult` (type) packages/shared/src/types/formula.ts, 14 files
+- `calendarLabel` (function) packages/shared/src/calendar-names.ts, 14 files
 - `labelOf` (function) packages/shared/src/row-text.ts, 14 files
+- `GraphSnapshot` (interface) packages/shared/src/types/snapshot.ts, 13 files
 - `QUOTE_KIND` (const) packages/shared/src/types/block.ts, 13 files
-- `calendarLabel` (function) packages/shared/src/calendar-names.ts, 13 files
 - `hostTimeZone` (function) packages/shared/src/time-zone.ts, 13 files
 - `BlockProperty` (interface) packages/shared/src/types/block.ts, 12 files
-- `GraphSnapshot` (interface) packages/shared/src/types/snapshot.ts, 12 files
 - `ListWindow` (interface) packages/shared/src/types/list-window.ts, 12 files
 - `rankByWords` (function) packages/shared/src/search-words.ts, 12 files
 - `CalendarDay` (interface) packages/shared/src/types/calendar-day.ts, 11 files
@@ -133,7 +133,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1831, most imported first.
+Showing 60 of 1833, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 158 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 143 files

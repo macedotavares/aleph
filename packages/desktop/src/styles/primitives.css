@@ -325,7 +325,7 @@
 .input--floating:focus,
 .input--floating:focus-within {
   background-color: var(--overlay-glass);
-  background-image: linear-gradient(var(--field-fill-focus), var(--field-fill-focus));
+  background-image: linear-gradient(var(--field-fill-focus-floating), var(--field-fill-focus-floating));
 }
 
 /* No box: its container is the field (Cmd+F's bar, a tag typed in a row).

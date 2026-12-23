@@ -153,16 +153,14 @@ struct RowView: View {
                         let noteBudget = MatchLine.budget(lines: 2, width: textWidth(s), size: noteSize)
                         let noteMarks = SearchWords.matchRanges(note, s.query, s.near)
                         let from = MatchLine.start(note, s.query, noteMarks, line: noteBudget, before: MatchLine.lead(budget: noteBudget))
-                        Text(RowText.marked(note, noteMarks, from: from))
-                            .font(Face.text(.footnote))
+                        RowFace(family: .text, style: .footnote).note(RowText.marked(note, noteMarks, from: from), at: typeSize)
                             .foregroundStyle(Ink.muted)
                             .lineSpacing(2)
                             .lineLimit(2)
                             // Said whole in the row's label.
                             .accessibilityHidden(true)
                     } else {
-                        Text(note)
-                            .font(Face.text(.footnote))
+                        RowFace(family: .text, style: .footnote).note(AttributedString(note), at: typeSize)
                             .foregroundStyle(Ink.muted)
                             .lineSpacing(2)
                             .accessibilityHidden(true)
@@ -334,9 +332,8 @@ struct PendingRows: View {
 struct RowContent: View {
     let id: String
     let node: SnapshotNode
-    var font: Font = Face.text(.body)
-    /// The face `font` is, for the chips' ground to centre on its capitals (`TagChipGrounds`).
-    var reference: ChipReference = .geist
+    /// The face its text is set in: its font, the middle its chips centre on, its keys' face.
+    var face: RowFace = .body
     /// A search's matches, and where the text starts (`RowText.text`); a code block takes neither.
     var marks: [Range<Int>] = []
     var from = 0
@@ -353,6 +350,7 @@ struct RowContent: View {
 
     @Environment(Graph.self) private var graph
     @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// Leading near the desktop's line 1.5.
     @ScaledMetric(relativeTo: .body) private var leading: CGFloat = 3
 
@@ -384,7 +382,7 @@ struct RowContent: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Ink.codeGround, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
         case "formula" where node.formula != nil:
-            FormulaRest(formula: node.formula!, font: font)
+            FormulaRest(formula: node.formula!, font: face.font)
         case "quote":
             text
                 .padding(.leading, 6)
@@ -413,18 +411,19 @@ struct RowContent: View {
             of: node, tags: graph.snapshot?.tags ?? [:], icons: graph.siteIcons, isTag: graph.derived.tagOf[id] != nil,
             showTags: showTags, marks: marks, from: from,
             calendarName: graph.derived.calendar[id]?.name, linkIcon: { graph.snapshot?.nodes[$0]?.icon },
-            linkLook: { LinkLook.look(of: $0, in: graph.snapshot, tagOf: graph.derived.tagOf) }
+            linkLook: { LinkLook.look(of: $0, in: graph.snapshot, tagOf: graph.derived.tagOf) },
+            keys: face.keys(at: typeSize)
         )
         let text = Text("\(words)\(count)\(detailsText)")
-            .font(font)
+            .font(face.font)
             .lineLimit(lines)
             .lineSpacing(leading)
             .foregroundStyle(Ink.ink)
             .tint(Ink.accentHover)
             .fixedSize(horizontal: false, vertical: true)
-        // Only a row with chips draws through the renderer that grounds them.
-        if showTags, node.tags?.isEmpty == false {
-            text.textRenderer(TagChipGrounds(reference: reference))
+        // Only a row with chips or inline code draws through the renderer that grounds them.
+        if showTags && node.tags?.isEmpty == false || RowText.holdsCode(node) {
+            text.textRenderer(TagChipGrounds(reference: face.reference))
         } else {
             text
         }
