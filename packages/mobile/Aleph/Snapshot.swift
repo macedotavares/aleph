@@ -145,7 +145,7 @@ nonisolated struct SnapshotNode: Decodable, Sendable {
     var implied: [String]? = nil
     /// The fields its tags give that × took off it: while one holds no value, it shows nowhere.
     var hidden: [String]? = nil
-    /// A search node's view: what each result shows besides its text, and what the view chip names (backlog #1778).
+    /// Its list's view, a search's or a plain list's: what each row shows besides its text, its groups' headings, and what the view chip names (backlog #1778, #1803).
     var view: SnapshotView? = nil
     /// A code block's language as the Mac colours it, a highlight.js id (`python`); none when its header names none the Mac colours (backlog #1781).
     var codeLanguage: String? = nil
@@ -164,8 +164,8 @@ nonisolated struct SnapshotCards: Decodable, Sendable, Equatable {
     var fields: [String: [String]]? = nil
 }
 
-/// A search node's view as its drawer keeps it (`:SORT:`, `:GROUP:`, `:FILTER:`, `:SHOW:`).
-/// The Mac has already sorted, grouped and filtered the results by it. Each field by its
+/// A list's view as its drawer keeps it (`:SORT:`, `:GROUP:`, `:FILTER:`, `:SHOW:`).
+/// The Mac has already sorted, grouped and filtered the rows, or a search's results, by it. Each field by its
 /// definition's id. `SnapshotView` in the contract.
 nonisolated struct SnapshotView: Decodable, Sendable, Equatable {
     /// What the results are sorted by: `text`, `created`, `edited`, or `field` and the field.

@@ -36,6 +36,22 @@ nonisolated enum Cards {
         return max(1, Int(((width + gap) / pitch).rounded(.down)))
     }
 
+    /// The cards of a list of `count` in lines of `columns`, by their places in the list: a line ends at its
+    /// columns, and before each card `breaks` names, where a group's heading stands over a line of its own,
+    /// as the Mac's grid spans a group's head across its lines (backlog #1803).
+    static func lines(of count: Int, columns: Int, breaks: Set<Int> = []) -> [Range<Int>] {
+        let columns = max(1, columns)
+        var out: [Range<Int>] = []
+        var start = 0
+        while start < count {
+            var end = start + 1
+            while end < count, end - start < columns, !breaks.contains(end) { end += 1 }
+            out.append(start..<end)
+            start = end
+        }
+        return out
+    }
+
     /// The pixels a picture is decoded at, along its longer side, for a card's band `band` points across:
     /// the picture scaled by the larger of the band's ratios to it (it fills the band, cropped), or the
     /// smaller with `fit` (it shows whole), on a screen of `scale` pixels a point, and never more than its own.
@@ -66,7 +82,7 @@ nonisolated enum Cards {
             return DateLabel.text(stamp, show: .init(definition.dateShow)) ?? stamp
         }
         let values = (node.fields ?? []).filter { $0.field == field }.flatMap(\.values)
-            .map { SavedSearchView.text(of: $0, field: field, in: s) }
+            .map { ListInView.text(of: $0, field: field, in: s) }
             .filter { !$0.isEmpty }
         return values.isEmpty ? nil : values.joined(separator: ", ")
     }
@@ -122,7 +138,7 @@ struct CardLineView: View {
         var row = VisibleRow(id: slot.id, node: slot.node, depth: 0, clone: slot.clone, cycle: slot.cycle)
         row.parent = line.parent
         row.holds = slot.holds
-        row.resultOf = line.resultOf
+        row.list = line.list
         return row
     }
 
