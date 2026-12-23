@@ -171,6 +171,10 @@ export function renderTrash(db: Database, mainWritten: Carried): RenderedTrash {
     return s
   }
 
+  // A block with a place that isn't a reference: reached by reference, it is
+  // a link line there, and its heading goes to its own place, as the org file
+  // writes it (#1815). One held only by reference is written in full there.
+  const hasOwnPlace = db.prepare('SELECT 1 FROM placements WHERE block_id = ? AND parent_id IS NOT NULL AND COALESCE(is_reference, 0) = 0 LIMIT 1').pluck()
   const full = new Set<string>()
   const links = new Set<string>()
   /** Each block written in full, with what it sits under in the file. */
@@ -186,7 +190,8 @@ export function renderTrash(db: Database, mainWritten: Carried): RenderedTrash {
       node.children.push(walk(value, blockId, 'value', path))
     }
     for (const c of childrenOf.all(blockId) as Array<{ block_id: string; is_reference: number | null }>) {
-      if (mainWritten.has(c.block_id) || full.has(c.block_id) || path.has(c.block_id) || isSchema(c.block_id)) {
+      const byReference = c.is_reference === 1 && hasOwnPlace.get(c.block_id) !== undefined
+      if (mainWritten.has(c.block_id) || full.has(c.block_id) || path.has(c.block_id) || isSchema(c.block_id) || byReference) {
         links.add(c.block_id)
         node.children.push({ blockId: c.block_id, parentId: blockId, asLink: true, as: 'block', marks: [], children: [] })
       } else {

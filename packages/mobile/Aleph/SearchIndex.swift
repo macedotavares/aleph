@@ -493,10 +493,19 @@ nonisolated struct SearchIndex: Sendable {
         crumbItems(of: id)?.map(\.label)
     }
 
-    /// A path's crumb: the node it opens, none on a value's field.
+    /// The path's crumbs as drawn: each with its node's icon before it, as the Mac's crumbs show it.
+    func shownCrumbs(of id: String) -> [String]? {
+        crumbItems(of: id)?.map(\.shown)
+    }
+
+    /// A path's crumb: the node it opens, none on a value's field, and that node's icon.
     struct Crumb: Equatable {
         let id: String?
         let label: String
+        var icon: String? = nil
+
+        /// The label as drawn, the icon and a no-break space before it.
+        var shown: String { RowText.titled(label, icon: icon) }
     }
 
     /// `crumbs(of:)` with each crumb's node, for the path above a page. A trail
@@ -513,7 +522,7 @@ nonisolated struct SearchIndex: Sendable {
             if nodes == [s.roots.library] { return nil }
         }
         let bare = trail && nodes.contains { calendar[$0]?.level == .year }
-        let items = nodes.map { Crumb(id: $0, label: label($0, bare: bare)) } + tail
+        let items = nodes.map { Crumb(id: $0, label: label($0, bare: bare), icon: s.nodes[$0]?.icon) } + tail
         return items.isEmpty ? nil : items
     }
 

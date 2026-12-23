@@ -16,6 +16,8 @@ struct MediaFigure: View {
     let path: String
     /// `.video` or `.pdf`.
     let kind: Figure.Kind
+    /// What VoiceOver calls it: its file's name, as the row's text names it (`Spoken.fileName`).
+    let name: String
 
     @Environment(Graph.self) private var graph
     @Environment(PictureShow.self) private var show: PictureShow?
@@ -67,7 +69,7 @@ struct MediaFigure: View {
             .contentShape(.rect)
             .onTapGesture { open(url) }
             .accessibilityElement()
-            .accessibilityLabel(kind == .video ? (length.map { "Video, \($0)" } ?? "Video") : "PDF")
+            .accessibilityLabel(Spoken.figure(kind, name: name, length: length))
             .accessibilityAddTraits(kind == .video ? [.isButton, .startsMediaSession] : [.isImage, .isButton])
             .accessibilityHint(kind == .video ? "Plays it full screen" : "Shows it full screen")
         } else if let words = PictureWords.line(for: found, kind: kind) {

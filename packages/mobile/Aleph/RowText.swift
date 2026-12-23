@@ -24,9 +24,10 @@ nonisolated enum RowText {
     /// text starts (`MatchLine.cut`), both in UTF-16 offsets of the text.
     static func text(
         of node: SnapshotNode, tags: [String: Tag], icons: [String: UIImage] = [:], isTag: Bool = false, showTags: Bool = true,
-        marks: [Range<Int>] = [], from: Int = 0, calendarName: String? = nil, linkIcon: (String) -> String? = { _ in nil }
+        marks: [Range<Int>] = [], from: Int = 0, calendarName: String? = nil, linkIcon: (String) -> String? = { _ in nil },
+        linkLook: (String) -> LinkLook.Look = { _ in .accent }
     ) -> Text {
-        pieces(of: node, tags: tags, isTag: isTag, showTags: showTags, marks: marks, from: from, calendarName: calendarName, linkIcon: linkIcon).reduce(Text(verbatim: "")) { out, piece in
+        pieces(of: node, tags: tags, isTag: isTag, showTags: showTags, marks: marks, from: from, calendarName: calendarName, linkIcon: linkIcon, linkLook: linkLook).reduce(Text(verbatim: "")) { out, piece in
             switch piece {
             case .text(let a): Text("\(out)\(chipText(a))")
             case .icon(let href): Text("\(out)\(icon(for: href, icons: icons))")
@@ -43,7 +44,8 @@ nonisolated enum RowText {
 
     static func pieces(
         of node: SnapshotNode, tags: [String: Tag], isTag: Bool = false, showTags: Bool = true,
-        marks: [Range<Int>] = [], from: Int = 0, calendarName: String? = nil, linkIcon: (String) -> String? = { _ in nil }
+        marks: [Range<Int>] = [], from: Int = 0, calendarName: String? = nil, linkIcon: (String) -> String? = { _ in nil },
+        linkLook: (String) -> LinkLook.Look = { _ in .accent }
     ) -> [Piece] {
         let done = node.task == "done"
         func styled(_ run: AttributedString) -> Piece {
@@ -105,6 +107,8 @@ nonisolated enum RowText {
                     add(run.s, attributed(run), icon: href)
                 } else if formulaShown(run) != nil {
                     add(run.s, attributed(run), whole: true)
+                } else if case .link(let target) = run.kind {
+                    add(run.s, attributed(run, look: linkLook(target)))
                 } else if case .file = run.kind {
                     // A file's name, with the room the Mac's chip has on either side where a word
                     // or another name touches it. The spaces are no part of the text a search marks.
@@ -168,9 +172,10 @@ nonisolated enum RowText {
     /// The row's text alone, its marks left out.
     static func string(
         of node: SnapshotNode, tags: [String: Tag], isTag: Bool = false, showTags: Bool = true,
-        marks: [Range<Int>] = [], from: Int = 0, linkIcon: (String) -> String? = { _ in nil }
+        marks: [Range<Int>] = [], from: Int = 0, linkIcon: (String) -> String? = { _ in nil },
+        linkLook: (String) -> LinkLook.Look = { _ in .accent }
     ) -> AttributedString {
-        pieces(of: node, tags: tags, isTag: isTag, showTags: showTags, marks: marks, from: from, linkIcon: linkIcon).reduce(into: AttributedString()) { out, piece in
+        pieces(of: node, tags: tags, isTag: isTag, showTags: showTags, marks: marks, from: from, linkIcon: linkIcon, linkLook: linkLook).reduce(into: AttributedString()) { out, piece in
             if case .text(let a) = piece { out += a }
         }
     }
@@ -303,7 +308,7 @@ nonisolated enum RowText {
         return out
     }
 
-    static func attributed(_ run: SnapshotRun) -> AttributedString {
+    static func attributed(_ run: SnapshotRun, look: LinkLook.Look = .accent) -> AttributedString {
         var a: AttributedString
         switch run.kind {
         case .text:
@@ -314,9 +319,7 @@ nonisolated enum RowText {
             a.font = Face.code(.callout)
             a.backgroundColor = Ink.codeGround
         case .link(let id):
-            a = AttributedString(run.s)
-            a.link = url(of: id)
-            a.underlineStyle = Text.LineStyle(pattern: .solid, color: Ink.accentEdge)
+            a = link(run.s, to: id, look: look)
         case .web(let href):
             // Its site's icon goes before it (`icon`), where the ↗ went after.
             a = AttributedString(run.s)
@@ -338,6 +341,28 @@ nonisolated enum RowText {
             }
         }
         if !intent.isEmpty { a.inlinePresentationIntent = intent }
+        return a
+    }
+
+    /// A link to a node as its target's look draws it: in the target's tag colour, its line a wash of it,
+    /// or struck through and faint with no link when the target is gone, as the desktop's `.inline-link`.
+    static func link(_ text: String, to id: String, look: LinkLook.Look) -> AttributedString {
+        var a = AttributedString(text)
+        switch look {
+        case .accent:
+            a.link = url(of: id)
+            a.underlineStyle = Text.LineStyle(pattern: .solid, color: Ink.accentEdge)
+        case .tinted(let light, let dark):
+            let paint = TagColors.link((light, dark))
+            a.link = url(of: id)
+            a.foregroundColor = paint.ink
+            a.underlineStyle = Text.LineStyle(pattern: .solid, color: paint.edge)
+        case .trashed:
+            // The hairline stays under it, as on the desktop; a tap opens nothing.
+            a.foregroundColor = Ink.faint
+            a.strikethroughStyle = Text.LineStyle(pattern: .solid, color: Ink.faint)
+            a.underlineStyle = Text.LineStyle(pattern: .solid, color: Ink.accentEdge)
+        }
         return a
     }
 

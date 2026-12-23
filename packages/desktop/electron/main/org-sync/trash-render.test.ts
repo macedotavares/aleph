@@ -204,6 +204,26 @@ describe('the trash file', () => {
     })
   })
 
+  // A node placed by reference under a trashed row, and trashed itself, kept
+  // the reference in the index and lost it in the trash file, whose line read
+  // `[[id:…]]`: a load made it a plain place (backlog #1815, found by #50's
+  // load walk, seed 0, step 274).
+  for (const order of ['the node first', 'the row first'] as const) {
+    it(`writes a node placed by reference under a trashed row, trashed too, by reference (${order})`, () => {
+      withIndex((ctx, again) => {
+        const holder = createBlock(ctx, 'Holder', null, HOME, 'zz').block.id
+        createPlacement(ctx, FIRST, holder, 'a0', { isReference: true })
+        createBlock(ctx, 'after it', null, holder, 'a1')
+        for (const id of order === 'the node first' ? [FIRST, holder] : [holder, FIRST]) trashBlock(ctx, id)
+        const { trash, main, back, trashBack } = roundTrip(ctx, again)
+        expect(trash).toContain(`[[ref:${FIRST}][First]]`)
+        expect(trash).not.toContain(`[[id:${FIRST}][First]]\n`)
+        expect(back).toBe(main)
+        expect(trashBack).toBe(trash)
+      })
+    })
+  }
+
   // A row whose text starts with a space (a split at a space leaves one) was
   // written to the trash file as `***  sad` and read back as `*** sad`, so
   // the files were not as Aleph writes them (#1690).

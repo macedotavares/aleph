@@ -259,6 +259,8 @@ struct GroupHeadView: View {
     var inDocument = false
 
     @Environment(Navigator.self) private var nav
+    @ScaledMetric(relativeTo: .body) private var disc: CGFloat = 16
+    private var column: CGFloat { TypeScale.bulletColumn(disc: disc) }
 
     var body: some View {
         Text(heading.label)
@@ -267,7 +269,7 @@ struct GroupHeadView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, inDocument ? 22 : 16)
             .padding(.bottom, inDocument ? 2 : 0)
-            .padding(.leading, inDocument ? 0 : 28)
+            .padding(.leading, inDocument ? 0 : TypeScale.textStart(column: column))
             .contentShape(Rectangle())
             .onTapGesture { if let node = heading.node { nav.open(node) } }
             .accessibilityAddTraits(.isHeader)

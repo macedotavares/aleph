@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { joinFolder, namedByLayout, splitText } from '@aleph/org'
-import { hostTimeZone, parseOrgDate, present } from '@aleph/shared'
+import { hostTimeZone, parseOrgDate, present, type GraphSnapshot } from '@aleph/shared'
 import { leftOut, readOrgFileRecords, recordOrgFiles } from '../org-file-state.js'
 import { listWholeFolder, orgWriteStaging, readOrgTexts, writeOrgFiles } from '../workspace-folder.js'
 import { openDatabase } from '../db/index.js'
@@ -23,6 +23,11 @@ import type { RenderedOrg } from './org-writer.js'
 import { unwrittenAfter } from '../workspace-trash.js'
 import { renderTrash } from './trash-render.js'
 import { settleBuilds, stepBuilds } from '../services/built-settle.js'
+import { pickCanonicalPlacement } from '../services/ancestor-paths.js'
+import { getBlockReferences, getInverseRelations } from '../services/references.js'
+import { readTaggedWindow } from '../services/tagged-window.js'
+import { getUnlinkedMentions } from '../services/unlinked-mentions.js'
+import { formatPropertyName } from '../../../src/lib/property-display.js'
 
 export { withoutPropertyDrawers } from '../../../test-support/org-text.js'
 
@@ -338,4 +343,56 @@ export function graphDiff(kept: Graph, rebuilt: Graph): string {
     }
   }
   return diffs.join('\n')
+}
+
+/** One of a page's relation groups as the Mac lists it: its title, and its entries' block ids in order. */
+export interface RelationGroup {
+  title: string
+  entries: string[]
+}
+
+/** More entries than any fixture's group holds: every group read whole. */
+const EVERY_ENTRY = 10_000
+
+/**
+ * The groups the Mac lists on `id`'s page, reached through `cameThrough`,
+ * in its order, each left out when empty (backlog #1801): Made here and the
+ * sections an inverse name gives, then References' Tagged with this,
+ * Mentioned in, Cloned in, each Appears as, Used by tags, Held by, Extended
+ * by and Unlinked mentions. The Clippings, which the phone doesn't list,
+ * and Related are left out. `tag` is the page's name when it is a tag.
+ */
+function macRelationGroups(ctx: Ctx, id: string, cameThrough: string | null, tag: string | null): RelationGroup[] {
+  const groups: RelationGroup[] = []
+  const add = (title: string, entries: string[]) => {
+    if (entries.length > 0) groups.push({ title, entries })
+  }
+  for (const s of getInverseRelations(ctx, id, EVERY_ENTRY, true)) add(s.name, s.entries.map(e => e.block.id))
+  if (tag !== null) add('Tagged with this', readTaggedWindow(ctx, tag, 0, EVERY_ENTRY).rows.map(e => e.block.id))
+  const refs = getBlockReferences(ctx, id, EVERY_ENTRY, 0, EVERY_ENTRY, 0, EVERY_ENTRY, 0, cameThrough)
+  add('Mentioned in', refs.mentionedIn.map(e => e.block.id))
+  add('Cloned in', refs.clonedIn.map(e => e.parent.block.id))
+  for (const g of refs.appearsAsProperty) add(`Appears as ${formatPropertyName(g.propertyName)}`, g.entries.map(e => e.block.id))
+  add('Used by tags', refs.usedByTags.map(e => e.block.id))
+  add('Held by', refs.heldBy.map(e => e.block.id))
+  add('Extended by', refs.extendedBy.map(e => e.block.id))
+  add('Unlinked mentions', getUnlinkedMentions(ctx, id, EVERY_ENTRY, 0).entries.map(e => e.block.id))
+  return groups
+}
+
+/**
+ * The parity fixture of a page's relations (backlog #1801), written into
+ * `packages/shared/fixtures/relations.json` beside `snapshot` itself: for
+ * every node of `snapshot`, the place its page is reached through, its
+ * canonical place's parent as the Mac's trail shows it, and the groups the
+ * Mac lists there.
+ */
+export function relationsFixture(ctx: Ctx, snapshot: GraphSnapshot): Record<string, { cameThrough: string | null; groups: RelationGroup[] }> {
+  const tagOf = new Map(Object.entries(snapshot.tags).map(([name, t]) => [t.id, name]))
+  const out: Record<string, { cameThrough: string | null; groups: RelationGroup[] }> = {}
+  for (const id of Object.keys(snapshot.nodes).sort()) {
+    const cameThrough = pickCanonicalPlacement(ctx, id)?.parentId ?? null
+    out[id] = { cameThrough, groups: macRelationGroups(ctx, id, cameThrough, tagOf.get(id) ?? null) }
+  }
+  return out
 }

@@ -59,6 +59,7 @@ struct KeptPageCard: View {
             }
             .buttonStyle(CardPress())
             .accessibilityElement(children: .combine)
+            .accessibilityLabel(Spoken.keptPage(title: title, site: site))
             .accessibilityHint("Shows the copy kept in your workspace")
         }
     }

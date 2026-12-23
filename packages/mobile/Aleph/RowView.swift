@@ -37,6 +37,10 @@ struct RowView: View {
     @ScaledMetric(relativeTo: .body) private var line: CGFloat = 22
     /// Half the space between two rows, above and below each.
     @ScaledMetric(relativeTo: .body) private var gap: CGFloat = 6
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// The bullet's column, which grows with the bullet's disc (backlog #1806).
+    @ScaledMetric(relativeTo: .body) private var disc: CGFloat = 16
+    private var column: CGFloat { TypeScale.bulletColumn(disc: disc) }
     /// Face's body and footnote at the default size, scaled as the text is:
     /// what the four lines and the note's two hold (`MatchLine.budget`).
     @ScaledMetric(relativeTo: .body) private var bodySize: CGFloat = 17
@@ -66,7 +70,7 @@ struct RowView: View {
                 // Its path above it, lined up with its text, when it is a result of a search that shows paths (backlog #1778).
                 if let crumbs = resultPath {
                     ResultPathLine(crumbs: crumbs)
-                        .padding(.leading, 28)
+                        .padding(.leading, TypeScale.textStart(column: column))
                 }
                 rowLine
             }
@@ -78,7 +82,6 @@ struct RowView: View {
         .modifier(RowGround(depth: row.depth, fresh: fresh, card: card != nil))
         .overlay(alignment: .top) { if row.ruled { ListRule(depth: row.depth) } }
         .onTapGesture { if !pending { nav.open(shownId) } }
-        .accessibilityHint(pending ? "Waiting for the Mac to file it" : "")
     }
 
     /// The row's line: the bullet, a task's box, the text, the note and, while open, the fields.
@@ -90,25 +93,34 @@ struct RowView: View {
                     .frame(height: line)
                     .padding(.leading, 2)
                     .padding(.trailing, 8)
+                    // Its state is the row's value (`speaking`).
+                    .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 3) {
                 if let s = search {
                     let budget = MatchLine.budget(lines: 4, width: textWidth(s), size: bodySize)
                     let ranges = SearchWords.matchRanges(shown.title, s.query, s.near)
                     let from = MatchLine.cut(shown, query: s.query, ranges: ranges, line: budget, before: MatchLine.lead(budget: budget))
-                    RowContent(id: shownId, node: shown, marks: ranges, from: from, showTags: false, lines: 4)
+                    speaking(RowContent(id: shownId, node: shown, marks: ranges, from: from, showTags: false, lines: 4, spoken: spoken))
                     let chips = RowText.chips(shown.tags, of: graph.snapshot?.tags ?? [:])
                     if chips != nil || s.crumbs != nil {
                         // The chips whole, then the path, a long one keeping its end (decision 17).
-                        HStack(spacing: 0) {
+                        // The chips wrap when they outgrow the line, and at the accessibility sizes the path goes under them (backlog #1806).
+                        let stacked = TypeScale.stacksFieldNames(typeSize)
+                        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 0))
+                        layout {
                             if let chips {
-                                RowText.chipText(chips).textRenderer(TagChipGrounds()).lineLimit(1).fixedSize()
+                                // Said as words in the row's label.
+                                RowText.chipText(chips).textRenderer(TagChipGrounds())
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .layoutPriority(1)
+                                    .accessibilityHidden(true)
                             }
-                            if chips != nil, s.crumbs != nil {
-                                Text("  ").font(Face.text(.footnote))
+                            if chips != nil, s.crumbs != nil, !stacked {
+                                Text("  ").font(Face.text(.footnote)).accessibilityHidden(true)
                             }
                             if let crumbs = s.crumbs {
-                                Text(SearchIndex.pathLine(crumbs, limit: pathLimit(s, tags: shown.tags ?? [])))
+                                Text(SearchIndex.pathLine(crumbs, limit: pathLimit(s, tags: stacked ? [] : shown.tags ?? [])))
                                     .font(Face.text(.footnote))
                                     .foregroundStyle(Ink.faint)
                                     .lineLimit(1)
@@ -118,7 +130,7 @@ struct RowView: View {
                     }
                 } else {
                     // A card shows its fields under its text, so its row's end holds none (backlog #1773).
-                    RowContent(id: shownId, node: shown, details: card == nil ? resultDetails : nil)
+                    speaking(RowContent(id: shownId, node: shown, details: card == nil ? resultDetails : nil, spoken: spoken))
                     if let fields = card?.fields, !fields.isEmpty {
                         CardFields(fields: fields)
                             .padding(.top, 1)
@@ -138,11 +150,14 @@ struct RowView: View {
                             .foregroundStyle(Ink.muted)
                             .lineSpacing(2)
                             .lineLimit(2)
+                            // Said whole in the row's label.
+                            .accessibilityHidden(true)
                     } else {
                         Text(note)
                             .font(Face.text(.footnote))
                             .foregroundStyle(Ink.muted)
                             .lineSpacing(2)
+                            .accessibilityHidden(true)
                     }
                 }
                 if isOpen, let s = graph.snapshot {
@@ -163,7 +178,7 @@ struct RowView: View {
 
     /// The result's path, when its search shows paths: worked out from the rows that hold it (`SearchIndex.crumbs`).
     private var resultPath: [String]? {
-        ListInView.showsPath(row.list, in: graph.snapshot) ? graph.search.crumbs(of: row.node) : nil
+        ListInView.showsPath(row.list, in: graph.snapshot) ? graph.search.shownCrumbs(of: row.node) : nil
     }
 
     /// The row's values in the fields its list shows, at the end of its line.
@@ -173,9 +188,9 @@ struct RowView: View {
     }
 
     /// The row's text column on the Search page: its width less the bullet's
-    /// column (24 + 4) and a task's box with its padding; 0 while unknown.
+    /// column (24 at the default size, and 4) and a task's box with its padding; 0 while unknown.
     private func textWidth(_ s: RowSearch) -> CGFloat {
-        s.width <= 0 ? 0 : s.width - 28 - (node.task != nil ? line + 2 : 0)
+        s.width <= 0 ? 0 : s.width - TypeScale.textStart(column: column) - (node.task != nil ? line + 2 : 0)
     }
 
     /// What the path's line holds beside the tag chips: one footnote line,
@@ -185,19 +200,50 @@ struct RowView: View {
         return line - tags.reduce(0) { $0 + $1.utf16.count + 4 } - (tags.isEmpty ? 0 : 2)
     }
 
+    /// Whether the row holds rows to show under it. A capture the Mac hasn't filed holds nothing yet, whatever its tags give.
+    private var holds: Bool {
+        !row.cycle && (row.holds ?? Outline.hasContent(node, in: pending ? nil : graph.snapshot))
+    }
+
     private var bullet: some View {
-        // A capture the Mac hasn't filed holds nothing yet, whatever its tags give.
-        let content = !row.cycle && (row.holds ?? Outline.hasContent(node, in: pending ? nil : graph.snapshot))
+        let content = holds
         return Bullet(glyph: glyph, tint: tint, haloStops: haloStops, closedWithContent: content && !isOpen)
             .frame(height: line)
-            .frame(width: 24, alignment: .leading)
+            .frame(width: column, alignment: .leading)
             .padding(.trailing, 4)
-            // The bullet's hit area is wider than its column, 44 pt with the row's start.
-            .contentShape(Rectangle().inset(by: -10))
+            // The bullet's hit area is 44 by 44 pt at least, whatever is drawn.
+            .contentShape(TapArea())
             .onTapGesture {
                 if card != nil { nav.open(shownId) } else if content { toggle() } else if !pending { nav.open(row.node) }
             }
-            .accessibilityLabel(content && card == nil ? (isOpen ? "Close" : "Open") : "Go to")
+            // VoiceOver reaches it through the row: its kind in the row's label, its state in the
+            // row's value, and Expand or Collapse among the row's actions (`speaking`).
+            .accessibilityHidden(true)
+    }
+
+    /// What VoiceOver says for the row (`Spoken`): its text, then its kind, tags, task count, the values
+    /// its search shows and its note.
+    private var spoken: String {
+        Spoken.label(
+            text: Spoken.text(of: shown, isTag: graph.derived.tagOf[shownId] != nil, calendarName: graph.derived.calendar[shownId]?.name),
+            kind: Spoken.kind(glyph), tags: shown.tags, count: graph.derived.taskCounts[shownId],
+            details: card == nil ? resultDetails : nil, note: node.note
+        )
+    }
+
+    /// The row as one element for VoiceOver, on its text: its task's state and, with rows under it,
+    /// whether they show as its value; a double tap opens its page, as a tap does; the bullet's
+    /// Expand or Collapse is an action. A card stays closed, and a capture the Mac hasn't filed opens nothing.
+    private func speaking(_ content: some View) -> some View {
+        let opens = holds && card == nil
+        return content
+            .accessibilityValue(Spoken.value(task: node.task, open: opens ? isOpen : nil))
+            .accessibilityAddTraits(pending ? [] : .isButton)
+            .accessibilityAction { if !pending { nav.open(shownId) } }
+            .accessibilityActions {
+                if opens { Button(isOpen ? "Collapse" : "Expand", action: toggle) }
+            }
+            .accessibilityHint(pending ? "Waiting for the Mac to file it" : "")
     }
 
     /// A link alone on a row, nothing under it, drawn as its node's clone
@@ -290,12 +336,31 @@ struct RowContent: View {
     var lines: Int? = nil
     /// The values of the fields a saved search shows, muted after the text and its tags (backlog #1778).
     var details: String? = nil
+    /// What VoiceOver says for it: its row's words, when a row passes them (`RowView`); else its text,
+    /// its tags as words, its task count and the values its search shows (backlog #1805).
+    var spoken: String? = nil
 
     @Environment(Graph.self) private var graph
+    @Environment(\.openURL) private var openURL
     /// Leading near the desktop's line 1.5.
     @ScaledMetric(relativeTo: .body) private var leading: CGFloat = 3
 
+    /// One element for VoiceOver, its tag chips said as words, each link in its text an action that opens it.
     var body: some View {
+        drawn
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(spoken ?? Spoken.label(
+                text: Spoken.text(of: node, isTag: graph.derived.tagOf[id] != nil, calendarName: graph.derived.calendar[id]?.name),
+                tags: showTags ? node.tags : nil, count: graph.derived.taskCounts[id], details: details
+            ))
+            .accessibilityActions {
+                ForEach(Spoken.links(of: node), id: \.self) { link in
+                    Button(link.name) { openURL(link.url) }
+                }
+            }
+    }
+
+    @ViewBuilder private var drawn: some View {
         switch node.kind {
         case "code":
             // Coloured by its language as the desktop does (`CodeTokens`); plain when it has none.
@@ -336,7 +401,8 @@ struct RowContent: View {
         let words = RowText.text(
             of: node, tags: graph.snapshot?.tags ?? [:], icons: graph.siteIcons, isTag: graph.derived.tagOf[id] != nil,
             showTags: showTags, marks: marks, from: from,
-            calendarName: graph.derived.calendar[id]?.name, linkIcon: { graph.snapshot?.nodes[$0]?.icon }
+            calendarName: graph.derived.calendar[id]?.name, linkIcon: { graph.snapshot?.nodes[$0]?.icon },
+            linkLook: { LinkLook.look(of: $0, in: graph.snapshot, tagOf: graph.derived.tagOf) }
         )
         let text = Text("\(words)\(count)\(detailsText)")
             .font(font)
@@ -362,18 +428,30 @@ struct FieldsView: View {
     let lines: [FieldTable.Line]
 
     @Environment(Graph.self) private var graph
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// The names' column, which grows with the text it holds (backlog #1806).
+    private var nameColumn: CGFloat { TypeScale.nameColumn(at: typeSize) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             ForEach(lines, id: \.field) { line in
-                HStack(alignment: alignment(of: line), spacing: 8) {
-                    Text(graph.snapshot?.fields[line.field]?.name ?? line.field)
-                        .foregroundStyle(Ink.faint)
-                        .frame(width: 96, alignment: .leading)
-                        .lineLimit(1)
-                    cell(line)
+                let name = Text(graph.snapshot?.fields[line.field]?.name ?? line.field).foregroundStyle(Ink.faint)
+                if TypeScale.stacksFieldNames(typeSize) {
+                    // The accessibility sizes: the name above its value, both the line's whole width.
+                    VStack(alignment: .leading, spacing: 0) {
+                        name.fixedSize(horizontal: false, vertical: true)
+                        cell(line)
+                    }
+                    .font(Face.text(.subheadline))
+                } else {
+                    HStack(alignment: alignment(of: line), spacing: 8) {
+                        name
+                            .frame(width: nameColumn, alignment: .leading)
+                            .lineLimit(1)
+                        cell(line)
+                    }
+                    .font(Face.text(.subheadline))
                 }
-                .font(Face.text(.subheadline))
             }
         }
     }
@@ -396,7 +474,7 @@ struct FieldsView: View {
                     }
                 }
             } else {
-                Text(self.values(values, field: line.field))
+                Text(Self.values(values, field: line.field, in: graph.snapshot, tagOf: graph.derived.tagOf))
                     .foregroundStyle(Ink.ink)
                     .tint(Ink.accentHover)
                     .fixedSize(horizontal: false, vertical: true)
@@ -427,11 +505,12 @@ struct FieldsView: View {
         return values.map { (snapshot?.nodes[$0]?.title ?? $0).lowercased() == "true" }
     }
 
-    private func values(_ values: [String], field: String) -> AttributedString {
+    /// A field's values as the line draws them, a node's with its icon before it.
+    static func values(_ values: [String], field: String, in snapshot: GraphSnapshot?, tagOf: [String: String]) -> AttributedString {
         var out = AttributedString()
         for (i, v) in values.enumerated() {
             if i > 0 { out += AttributedString(", ") }
-            switch Self.shown(v, field: field, in: graph.snapshot) {
+            switch Self.shown(v, field: field, in: snapshot) {
             case .result(let text):
                 var a = AttributedString(text)
                 a.font = Face.text(.subheadline).monospacedDigit()
@@ -441,9 +520,9 @@ struct FieldsView: View {
                 a.foregroundColor = Ink.danger
                 out += a
             case .node(let title):
-                var a = AttributedString(title)
-                a.link = RowText.url(of: v)
-                out += a
+                // The node's icon before it, as before a link in a sentence; the value, a link in its target's look.
+                if let icon = snapshot?.nodes[v]?.icon, !icon.isEmpty { out += RowText.iconMark(icon) }
+                out += RowText.link(title, to: v, look: LinkLook.look(of: v, in: snapshot, tagOf: tagOf))
             case .text(let text):
                 out += AttributedString(text)
             }
@@ -549,6 +628,8 @@ struct FormulaItemsView: View {
     /// A row's first line and the space around it, as `RowView` has them.
     @ScaledMetric(relativeTo: .body) private var line: CGFloat = 22
     @ScaledMetric(relativeTo: .body) private var gap: CGFloat = 6
+    @ScaledMetric(relativeTo: .body) private var disc: CGFloat = 16
+    private var column: CGFloat { TypeScale.bulletColumn(disc: disc) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -556,7 +637,7 @@ struct FormulaItemsView: View {
                 HStack(alignment: .top, spacing: 0) {
                     Bullet(glyph: .value)
                         .frame(height: line)
-                        .frame(width: 24, alignment: .leading)
+                        .frame(width: column, alignment: .leading)
                         .padding(.trailing, 4)
                         .accessibilityHidden(true)
                     Text(value)

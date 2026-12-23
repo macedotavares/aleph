@@ -94,6 +94,7 @@ struct NodePage: View {
                         .foregroundStyle(Ink.faint)
                         .padding(.top, 24)
                         .padding(.bottom, 4)
+                        .accessibilityAddTraits(.isHeader)
                     ForEach(madeHere, id: \.self) { from in
                         if let node = s.nodes[from] {
                             RowView(row: VisibleRow(id: "made:\(from)", node: from, depth: 0, clone: false, cycle: false), node: node, isOpen: false) {}
@@ -129,10 +130,13 @@ struct NodePage: View {
     private func header(_ node: SnapshotNode, in s: GraphSnapshot) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             PagePath(id: id)
+            // The page's title is its heading for VoiceOver, its tags said as words (backlog #1805).
             if let title {
                 Text(title).font(Face.title(.title2)).foregroundStyle(Ink.ink)
+                    .accessibilityAddTraits(.isHeader)
             } else {
                 RowContent(id: id, node: node, font: Face.title(.title2), reference: .title)
+                    .accessibilityAddTraits(.isHeader)
                 // A picture's own page shows it under its name, as the Mac's file page does.
                 RowPictures(node: node)
             }
@@ -276,6 +280,7 @@ struct RelationRows: View {
                 .foregroundStyle(Ink.faint)
                 .padding(.top, 24)
                 .padding(.bottom, 4)
+                .accessibilityAddTraits(.isHeader)
             ForEach(ids, id: \.self) { from in
                 if let node = s.nodes[from] {
                     RowView(row: VisibleRow(id: "\(key):\(from)", node: from, depth: 0, clone: false, cycle: false), node: node, isOpen: false) {}
@@ -304,7 +309,11 @@ nonisolated func dayTitle(_ day: String) -> String? {
 }
 
 /// The page's title in the bar once the page has scrolled its own title away:
-/// the page shows it first, in full, with its tags.
+/// the page shows it first, in full, with its tags. VoiceOver hears the title in
+/// the bar at once, as a heading: before the page scrolls, the bar holds it in
+/// clear ink, where the title will show (backlog #1805). A day's page has no
+/// room for it beside its four day controls, scrolled or not, so there VoiceOver
+/// meets the day's name as the page's own heading.
 private struct TitleOnceScrolled: ViewModifier {
     let title: String
     @State private var scrolled = false
@@ -319,14 +328,27 @@ private struct TitleOnceScrolled: ViewModifier {
     }
 
     func body(content: Content) -> some View {
+        let shows = scrolled || Self.showsTitleForScreenshots
         content
             .onScrollGeometryChange(for: Bool.self) { geo in
                 geo.contentOffset.y + geo.contentInsets.top > 44
             } action: { _, now in
                 scrolled = now
             }
-            .navigationTitle(scrolled || Self.showsTitleForScreenshots ? title : "")
+            .navigationTitle(shows ? title : "")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                if !shows {
+                    ToolbarItem(placement: .principal) {
+                        Text(title)
+                            .font(Face.text(.headline, weight: .semibold))
+                            .lineLimit(1)
+                            .foregroundStyle(.clear)
+                            .accessibilityAddTraits(.isHeader)
+                    }
+                    .sharedBackgroundVisibility(.hidden)
+                }
+            }
     }
 }
 
