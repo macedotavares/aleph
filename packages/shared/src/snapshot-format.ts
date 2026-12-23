@@ -329,13 +329,21 @@ function nodeProblems(n: SnapshotNode, at: string, s: Snapshot, known: Known, ou
   })
 }
 
-/** A node's places (backlog #1801): two or more, each a node the snapshot holds. */
+/** A node's places (backlog #1801): one or more, each a node the snapshot holds; and a place's coordinates. */
 function placesProblems(n: SnapshotNode, at: string, known: Known, out: string[]): void {
+  if (n.coordinates !== undefined) coordinatesProblems(n.coordinates, `${at}.coordinates`, out)
   if (n.places === undefined) return
   eachItem(n.places, `${at}.places`, out, (id, i) => {
     known(id, `${at}.places[${i}]`)
   })
-  if (Array.isArray(n.places) && n.places.length < 2) out.push(`${at}.places holds fewer than two`)
+  if (Array.isArray(n.places) && n.places.length === 0) out.push(`${at}.places holds none`)
+}
+
+/** Two finite numbers, a latitude from -90 to 90 and a longitude from -180 to 180. */
+function coordinatesProblems(c: unknown, at: string, out: string[]): void {
+  const [lat, lon] = Array.isArray(c) && c.length === 2 ? (c as unknown[]) : []
+  const within = (x: unknown, limit: number) => typeof x === 'number' && Number.isFinite(x) && Math.abs(x) <= limit
+  if (!within(lat, 90) || !within(lon, 180)) out.push(`${at} is not a latitude and a longitude`)
 }
 
 /**

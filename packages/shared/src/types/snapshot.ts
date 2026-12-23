@@ -180,10 +180,17 @@ export interface SnapshotNode {
   madeAt?: string
   /**
    * Its places outside the Library and Favorites, each as its parent's id,
-   * the oldest first (backlog #1801): on a node with two or more of them,
-   * under nodes the snapshot holds. A page's "Cloned in" reads them.
+   * the oldest first (backlog #1801), under nodes the snapshot holds: on a
+   * node with two or more of them, or with one its list's `rows` leave out (a
+   * done task in a list that hides them). A page's "Cloned in" reads them.
    */
   places?: string[]
+  /**
+   * A place's coordinates, latitude then longitude in degrees, as the Mac
+   * keeps them (`:GEO:`, docs/plans/where-made.md): on a node the Mac treats
+   * as a place on its map, whose page lists Made here (backlog #1801).
+   */
+  coordinates?: [number, number]
   /**
    * Its list's filter (docs/plans/view-filter.md), run by the Mac, as a
    * search node's results are: the rows under it show only where `shown`

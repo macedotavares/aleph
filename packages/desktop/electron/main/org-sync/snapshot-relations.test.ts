@@ -1,8 +1,9 @@
 // A page's relations on the phone (backlog #1801, ./snapshot-relations.ts):
 // each holder's field names the heading it lists under on the page of the
-// node it names, as `sectionsByField` answers on the Mac, and a node placed
-// twice or more outside the Library and Favorites lists its places' parents,
-// the oldest place first.
+// node it names, as `sectionsByField` answers on the Mac, a node placed
+// twice or more outside the Library and Favorites, or once where its list
+// hides it, lists its places' parents, the oldest place first, and a place
+// carries its coordinates.
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -36,6 +37,11 @@ const SITE = id(22)
 const WITHIN = id(23)
 const MOOD = id(24)
 const CHORE = id(31)
+const PICNIC = id(11)
+const ERRANDS = id(12)
+const LETTER = id(13)
+const WATER = id(14)
+const WEEK = id(15)
 
 const drawer = (at: string, extra = '') => `:PROPERTIES:\n:ID: ${at}\n:CREATED: ${STAMP}\n${extra}:END:\n`
 const h = (lvl: number, title: string, at: string, extra = '') => `${'*'.repeat(lvl)} ${title}\n${drawer(at, extra)}`
@@ -57,6 +63,12 @@ const SOURCE =
   h(3, 'Bed B', BED_B) +
   h(3, 'Bed C', BED_C) +
   `*** [[id:${COMPOST}][Compost bin]]\n` +
+  h(3, 'Picnic spot', PICNIC, ':GEO: 38.7486,-9.1452\n:RADIUS: 200\n') +
+  h(3, 'Errands', ERRANDS, ':FILTER: hide-done\n') +
+  h(4, 'DONE Post the letter', LETTER) +
+  h(4, 'DONE Water the beds', WATER) +
+  h(3, 'Week', WEEK) +
+  `**** [[id:${WATER}][Water the beds]]\n` +
   h(2, 'Library', '00000000-0000-0000-0000-000000000002') +
   h(3, 'Compost bin', COMPOST) +
   h(2, 'Calendar', '00000000-0000-0000-0000-000000000003') +
@@ -129,6 +141,33 @@ describe('a page’s relations, on the phone (backlog #1801)', () => {
       expect(present(s.nodes[SEEDS]).places).toEqual([HOME_BLOCK_ID, BED_B, BED_C])
       expect(present(s.nodes[COMPOST]).places).toBeUndefined()
       expect(present(s.nodes[GARDEN]).places).toBeUndefined()
+      expect(snapshotProblems(s)).toEqual([])
+    } finally {
+      db.close()
+    }
+  })
+
+  it('lists the places of a done task its list hides from its rows, alone or beside another', () => {
+    const { db, ctx } = workspace()
+    try {
+      const s = snapshotOf(ctx)
+      // Errands hides done tasks: its rows leave both out, so the key names the place the rows can't.
+      expect(present(s.nodes[ERRANDS]).rows ?? []).toEqual([])
+      expect(present(s.nodes[LETTER]).places).toEqual([ERRANDS])
+      // Two places, one hidden: both, as any node with two (a fresh load stamps them with one time).
+      expect([...(present(s.nodes[WATER]).places ?? [])].sort()).toEqual([ERRANDS, WEEK].sort())
+      expect(snapshotProblems(s)).toEqual([])
+    } finally {
+      db.close()
+    }
+  })
+
+  it('gives a place its coordinates, latitude then longitude, and a node with none no key', () => {
+    const { db, ctx } = workspace()
+    try {
+      const s = snapshotOf(ctx)
+      expect(present(s.nodes[PICNIC]).coordinates).toEqual([38.7486, -9.1452])
+      expect(present(s.nodes[GARDEN]).coordinates).toBeUndefined()
       expect(snapshotProblems(s)).toEqual([])
     } finally {
       db.close()

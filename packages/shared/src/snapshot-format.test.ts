@@ -204,9 +204,19 @@ describe('a snapshot checked against its format', () => {
     expect(after((s) => void (node(s, 'home')['fields'] = [{ field: 'f1', values: ['page'], section: 3 }]))).toEqual([
       'nodes.home.fields[0].section is not a heading',
     ])
-    expect(after((s) => void (node(s, 'page')['places'] = ['home']))).toEqual(['nodes.page.places holds fewer than two'])
+    expect(after((s) => void (node(s, 'page')['places'] = ['home']))).toEqual([])
+    expect(after((s) => void (node(s, 'page')['places'] = []))).toEqual(['nodes.page.places holds none'])
     expect(after((s) => void (node(s, 'page')['places'] = ['home', 'gone']))).toEqual(['nodes.page.places[1] names no node: gone'])
     expect(after((s) => void (node(s, 'page')['places'] = 'home'))).toEqual(['nodes.page.places is not a list'])
+  })
+
+  it('takes a place’s coordinates, and names any that are no latitude and longitude (backlog #1801)', () => {
+    expect(problemsAfter((s) => void (node(s, 'page')['coordinates'] = [38.7486, -9.1452]))).toEqual([])
+    for (const wrong of [[91, 0], [0, -181], [Number.NaN, 0], ['38', '-9'], [38], 38])
+      expect(
+        problemsAfter((s) => void (node(s, 'page')['coordinates'] = wrong)),
+        String(wrong),
+      ).toEqual(['nodes.page.coordinates is not a latitude and a longitude'])
   })
 
   it('names a node that is wrong in its title, times, kind or task', () => {
