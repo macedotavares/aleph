@@ -312,21 +312,37 @@ nonisolated struct Derived: Sendable {
     var calendar: [String: CalendarNames.Entry] = [:]
     /// The value blocks that are their holder's own, which a group's heading reads as their text (`ownValues`).
     var ownValues: Set<String> = []
+    /// Every node by a number, with its parents (`NodeTable`): the relations and the search's paths share it.
+    var table: NodeTable = .empty
+    /// The search with its paths and its words still to build (`SearchIndex.paths`): a page's path reads it
+    /// from the first frame, and `Graph` builds the words after.
+    var paths: SearchIndex = .empty
 
     static let empty = Derived(tagOf: [:], dayOf: [:])
 
+    /// Worked out off the main thread, the parts that don't need each other side by side.
     @concurrent static func of(_ s: GraphSnapshot) async -> Derived {
         let tagOf = Dictionary(s.tags.map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a })
         let dayOf = Dictionary(s.days.map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
-        let dated = DatedIndex(s)
-        return Derived(
+        async let counts = TaskCount.all(in: s.nodes)
+        async let names = CalendarNames.entries(in: s)
+        async let own = ownValues(in: s)
+        async let datedOn = DatedIndex(s)
+        let table = NodeTable(s)
+        let dated = await datedOn
+        async let relations = RelationIndex(s, table: table, tagOf: tagOf, dayOf: dayOf, dated: dated)
+        let calendar = await names
+        async let paths = SearchIndex.paths(s, table: table, tagOf: tagOf, dayOf: dayOf, calendar: calendar)
+        return await Derived(
             tagOf: tagOf,
             dayOf: dayOf,
-            taskCounts: TaskCount.all(in: s.nodes),
+            taskCounts: counts,
             dated: dated,
-            relations: RelationIndex(s, tagOf: tagOf, dayOf: dayOf, dated: dated),
-            calendar: CalendarNames.entries(in: s),
-            ownValues: ownValues(in: s)
+            relations: relations,
+            calendar: calendar,
+            ownValues: own,
+            table: table,
+            paths: paths
         )
     }
 

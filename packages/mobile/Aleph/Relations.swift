@@ -49,8 +49,8 @@ nonisolated struct RelationIndex: Sendable {
     private var nodes: [String: SnapshotNode] = [:]
     private var fields: [String: Field] = [:]
     private var library = ""
-    /// Each node's parents: the nodes whose rows hold it, search nodes aside.
-    private var parents: [String: [String]] = [:]
+    /// Each node's parents: the nodes whose rows hold it, search nodes aside (`NodeTable`).
+    private var table: NodeTable = .empty
     private var tagOf: [String: String] = [:]
     private var dayOf: [String: String] = [:]
     private var dated: DatedIndex = .empty
@@ -74,28 +74,26 @@ nonisolated struct RelationIndex: Sendable {
 
     private init() {}
 
-    init(_ s: GraphSnapshot, tagOf: [String: String], dayOf: [String: String], dated: DatedIndex) {
+    init(_ s: GraphSnapshot, table: NodeTable, tagOf: [String: String], dayOf: [String: String], dated: DatedIndex) {
         nodes = s.nodes
         fields = s.fields
         library = s.roots.library
+        self.table = table
         self.tagOf = tagOf
         self.dayOf = dayOf
         self.dated = dated
 
-        // Every row's parents, and the nodes a field's value names: a node in no row that a value names lives in
-        // its field alone, and no list shows it as a holder or a row (the Mac's `LISTED_HOLDER`).
+        // The nodes a field's value names: a node in no row that a value names lives in its field alone, and no
+        // list shows it as a holder or a row (the Mac's `LISTED_HOLDER`).
         var values: Set<String> = []
-        for (id, node) in s.nodes {
-            if node.kind != "search" {
-                for row in node.rows ?? [] { parents[row.id, default: []].append(id) }
-            }
+        for node in s.nodes.values {
             for field in node.fields ?? [] { values.formUnion(field.values) }
         }
         let built = self
-        let listed = { (id: String) in built.parents[id] != nil || !values.contains(id) }
+        let listed = { (id: String) in table.hasParents(id) || !values.contains(id) }
 
         mentioned = Self.mentions(in: s) { built.places(of: $0) }
-        (named, appears) = Self.holders(in: s, listed: listed) { built.parents[$0] != nil }
+        (named, appears) = Self.holders(in: s, listed: listed) { table.hasParents($0) }
         madeHere = Self.made(in: s)
         tagged = Derived.tagged(in: s)
         held = Derived.held(in: s)
@@ -130,7 +128,7 @@ nonisolated struct RelationIndex: Sendable {
     /// carries them, else the rows holding it, a place outside the Library first, then the oldest (the order
     /// `SearchIndex` walks a path by).
     func places(of id: String) -> [String] {
-        let fromRows = parents[id] ?? []
+        let fromRows = table.parents(of: id) ?? []
         if let listed = nodes[id]?.places?.filter({ nodes[$0] != nil }), !listed.isEmpty {
             return listed + fromRows.filter { $0 == library || $0 == Self.favoritesId }
         }

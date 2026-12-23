@@ -42,8 +42,15 @@ final class Graph {
     private(set) var state: State = .idle
     private(set) var reading: SnapshotReading?
     private(set) var derived: Derived = .empty
-    /// The words of every node the search finds, built at each read (docs/plans/m5-phone-search.md).
+    /// The words of every node the search finds, built at each read (docs/plans/m5-phone-search.md): its
+    /// paths at once, its words after the page shows (backlog #1812).
     private(set) var search: SearchIndex = .empty
+    /// While search's words are built: the nodes done, of how many. Nil once built.
+    private(set) var searchProgress: (done: Int, of: Int)?
+    /// The words' build of the snapshot shown, stopped when another read takes its place.
+    private var wordsBuild: Task<SearchIndex.Words?, Never>?
+    /// Counts the words' builds, so a slice of a build stopped since moves no count.
+    private var wordsBuilds = 0
     /// The sites' icons the snapshot carries, decoded once a read, 16 points each.
     private(set) var siteIcons: [String: UIImage] = [:]
     /// When the snapshot in `reading` reached the phone.
@@ -79,7 +86,7 @@ final class Graph {
         self.folder = folder
         reading = nil
         derived = .empty
-        search = .empty
+        stopSearch()
         seen = nil
         reads = 0
         let watch = ChangeWatch { [weak self] mechanism, detail in
@@ -147,7 +154,7 @@ final class Graph {
             log("too little memory to keep the workspace shown during the read: released it first")
             reading = nil
             derived = .empty
-            search = .empty
+            stopSearch()
             siteIcons = [:]
         }
         if reading == nil {
@@ -178,15 +185,18 @@ final class Graph {
                 notices[i].lagMs = notices[i].at.timeIntervalSince(written) * 1000
             }
             LaunchClock.mark("snapshot decoded")
-            async let built = SearchIndex.of(next.snapshot)
+            // The words of the snapshot shown stop building: this one's take their place. Its paths stay until then.
+            stopBuildingSearch()
             let derived = await Derived.of(next.snapshot)
             LaunchClock.mark("Derived done")
-            let search = await built
-            LaunchClock.mark("search ready")
+            // A read after one search answers for: the new words are built before the page changes, so search keeps
+            // answering, and the page and its search change together. A first read shows the page at once.
+            var words: SearchIndex.Words?
+            let started = ContinuousClock.now
+            if search.answers { words = await derived.paths.buildWords { _ in } }
             let listed = await CaptureWriter.pending(folder: folder)
             reading = next
             self.derived = derived
-            self.search = search
             siteIcons = RowText.icons(of: next.snapshot)
             readAt = now
             let memory = memoryFootprint()
@@ -194,6 +204,12 @@ final class Graph {
             peakMB = memory?.peak
             if let memory { log(String(format: "memory %.0f MB, at most %.0f MB since launch", memory.now, memory.peak)) }
             settle(listed, in: next.snapshot, at: now)
+            if let words {
+                searchBuilt(derived.paths.with(words: words), since: started)
+            } else {
+                // The page shows now, its paths with it; search answers once its words are built.
+                buildSearch(derived.paths)
+            }
             state = .read
         } catch {
             // The detail goes to the log; the page shows `ReadWords`' sentence.
@@ -211,6 +227,59 @@ final class Graph {
             }
             state = .failed(error)
         }
+    }
+
+    /// Builds search's words off the main thread, in slices side by side, while the page shows: `search` holds
+    /// the paths meanwhile, and a page's Unlinked mentions wait for the words (backlog #1812).
+    private func buildSearch(_ paths: SearchIndex) {
+        let total = paths.entryCount
+        searchProgress = (0, total)
+        wordsBuilds += 1
+        let number = wordsBuilds
+        let started = ContinuousClock.now
+        let build = Task { [weak self] in
+            await paths.buildWords { done in
+                Task { @MainActor in self?.searchMoved(to: done, of: total, build: number) }
+            }
+        }
+        wordsBuild = build
+        search = paths.with(words: nil, building: build)
+        Task { [weak self] in
+            let words = await build.value
+            guard let self, wordsBuild == build, let words else { return }
+            searchBuilt(paths.with(words: words), since: started)
+        }
+    }
+
+    /// Search answers, its words built since `started`.
+    private func searchBuilt(_ index: SearchIndex, since started: ContinuousClock.Instant) {
+        search = index
+        searchProgress = nil
+        wordsBuild = nil
+        log(String(format: "search index %.0f ms, %d nodes, %d words", (ContinuousClock.now - started).ms, index.entryCount, index.vocabCount))
+        LaunchClock.mark("search ready")
+        let memory = memoryFootprint()
+        footprintMB = memory?.now
+        peakMB = memory?.peak
+    }
+
+    /// A slice of the words built: the count moves, while the build is the one of the snapshot shown.
+    private func searchMoved(to done: Int, of total: Int, build number: Int) {
+        guard wordsBuild != nil, number == wordsBuilds else { return }
+        searchProgress = (done, total)
+    }
+
+    /// Stops the words' build, the search shown kept until the next takes its place.
+    private func stopBuildingSearch() {
+        wordsBuild?.cancel()
+        wordsBuild = nil
+        searchProgress = nil
+    }
+
+    /// Stops the words' build and lets search go.
+    private func stopSearch() {
+        stopBuildingSearch()
+        search = .empty
     }
 
     /// A read's peak, the file's bytes times this: 1,317 MB for a file of 211 MB (400,000
