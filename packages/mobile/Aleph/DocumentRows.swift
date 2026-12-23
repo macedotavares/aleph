@@ -47,9 +47,9 @@ struct DocumentRowView: View {
                 }
                 VStack(alignment: .leading, spacing: 3) {
                     if let depth = row.heading {
-                        speaking(RowContent(id: row.node, node: node, font: Self.headingFont(depth), reference: depth <= 2 ? .title : .geist, spoken: spoken(details: nil)))
+                        speaking(RowContent(id: row.node, node: node, font: Self.headingFont(depth), reference: depth <= 2 ? .title : .geist, counted: !row.drawn, spoken: spoken(details: nil)))
                     } else {
-                        speaking(RowContent(id: row.node, node: node, details: resultDetails, spoken: spoken(details: resultDetails)))
+                        speaking(RowContent(id: row.node, node: node, details: resultDetails, counted: !row.drawn, spoken: spoken(details: resultDetails)))
                     }
                     // Its pictures under its text, as on an outline's row (backlog #1771).
                     RowPictures(node: node)
@@ -70,23 +70,27 @@ struct DocumentRowView: View {
         .padding(.top, row.heading == nil ? gap : gap + 14)
         .padding(.bottom, gap)
         .contentShape(Rectangle())
-        .onTapGesture { nav.open(row.node) }
+        // A row the day draws from its Template is no node's yet, so it opens nothing.
+        .onTapGesture { if !row.drawn { nav.open(row.node) } }
     }
 
     /// What VoiceOver says for the row (`Spoken`): its text, tags, task count, the values its search shows and its note.
     private func spoken(details: String?) -> String {
         Spoken.label(
             text: Spoken.text(of: node, isTag: graph.derived.tagOf[row.node] != nil, calendarName: graph.derived.calendar[row.node]?.name),
-            tags: node.tags, count: graph.derived.taskCounts[row.node], details: details, note: node.note
+            tags: node.tags, count: row.drawn ? nil : graph.derived.taskCounts[row.node], details: details, note: node.note
         )
     }
 
     /// The row as one element for VoiceOver, on its text: a heading for a row with rows, its task's state
     /// as its value, and a double tap that opens its page, as a tap does (backlog #1805).
     private func speaking(_ content: some View) -> some View {
-        content
+        // A row its day draws from its Template opens nothing, so it is no button.
+        let opens: AccessibilityTraits = row.drawn ? [] : .isButton
+        return content
             .accessibilityValue(Spoken.value(task: node.task, open: nil))
-            .accessibilityAddTraits(row.heading == nil ? .isButton : [.isHeader, .isButton])
-            .accessibilityAction { nav.open(row.node) }
+            .accessibilityAddTraits(row.heading == nil ? opens : opens.union(.isHeader))
+            .accessibilityAction { if !row.drawn { nav.open(row.node) } }
+            .accessibilityHint(row.drawn ? DrawnTemplate.hint : "")
     }
 }

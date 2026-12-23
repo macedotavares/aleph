@@ -47,6 +47,18 @@ nonisolated struct GraphSnapshot: Decodable, Sendable {
     /// address as the rows' web runs name it (backlog #1772): drawn as a card
     /// under each row holding it. Left out by a snapshot written before them.
     var linkPreviews: [String: LinkPreview]? = nil
+    /// The tag each Calendar level gives its nodes, by name (backlog #1586): a day draws its
+    /// level's tag's Template rows (`DrawnTemplate.swift`). Left out by a snapshot written before it,
+    /// and then a day draws none.
+    var calendarTags: CalendarTags? = nil
+}
+
+/// The tag each Calendar level gives, by name, a key of `tags`; a level with none is nil.
+/// `SnapshotCalendarTags` in the contract.
+nonisolated struct CalendarTags: Decodable, Sendable, Equatable {
+    var year: String? = nil
+    var month: String? = nil
+    var day: String? = nil
 }
 
 /// A web page as its card shows it on the Mac: its title, its site's own name
@@ -157,6 +169,13 @@ nonisolated struct SnapshotNode: Decodable, Sendable {
     var codeLanguage: String? = nil
     /// What a node laid out as Cards draws on each card besides its text, as the Mac worked it out (backlog #1773).
     var cards: SnapshotCards? = nil
+    /// On a copy of a Template row, that row's id (`:TEMPLATE_SOURCE:`): a day holding the copy draws no row for it (backlog #1586).
+    var templateSource: String? = nil
+    /// The Template rows taken out of it (`:TEMPLATE_DELETED:`), by id: a day draws none of them, nor the rows under them.
+    var templateDeleted: [String]? = nil
+    /// The rows under it its view leaves out of `rows` (done tasks while it hides them), in the file's order: never
+    /// shown, and a day's Template rows count a hidden copy as a copy (backlog #1586).
+    var hiddenRows: [String]? = nil
 }
 
 /// The pictures and fields of a Cards list's cards, each by the id of a row the node holds

@@ -117,6 +117,7 @@ private func keys<K: CodingKey & CaseIterable>(_: K.Type) -> Set<String> {
     #expect(properties(try one(Field.self, #"{"name":"n","type":"free","multi":false}"#)) == keys(Field.CodingKeys.self))
     #expect(properties(try node(#"{"title":"x","created":0,"updated":0}"#)) == keys(SnapshotNode.CodingKeys.self))
     #expect(properties(try one(LinkPreview.self, "{}")) == keys(LinkPreview.CodingKeys.self))
+    #expect(properties(try one(CalendarTags.self, "{}")) == keys(CalendarTags.CodingKeys.self))
     #expect(properties(try one(SnapshotCards.self, "{}")) == keys(SnapshotCards.CodingKeys.self))
     #expect(properties(try one(SnapshotView.self, "{}")) == keys(SnapshotView.CodingKeys.self))
     #expect(properties(try one(SnapshotView.Sort.self, #"{"by":"text"}"#)) == keys(SnapshotView.Sort.CodingKeys.self))
