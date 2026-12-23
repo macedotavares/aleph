@@ -3,6 +3,9 @@ import { createExpressMiddleware } from '@trpc/server/adapters/express'
 import { appRouter } from './routers/_app.js'
 import { createContext, type ApiRequest, type ApiResponse } from './trpc.js'
 import { config } from './config.js'
+import { relayRoutes } from './routers/relay.js'
+import { openRelayLog } from './services/relay-log.js'
+import type { AddressInfo } from 'node:net'
 
 const app = express()
 
@@ -20,6 +23,10 @@ app.get('/health', (_req: ApiRequest, res: ApiResponse) => {
   res.json({ ok: true })
 })
 
-app.listen(config.port, () => {
-  console.log(`Aleph API running on http://localhost:${config.port}`)
+if (config.relayDir !== null) app.use('/relay', relayRoutes(openRelayLog(config.relayDir)))
+
+const server = app.listen(config.port, () => {
+  // `PORT=0` lets the system choose, so the line names the port the server actually got.
+  const { port } = server.address() as AddressInfo
+  console.log(`Aleph API running on http://localhost:${port}`)
 })
