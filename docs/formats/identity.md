@@ -192,6 +192,18 @@ allowance for clocks that disagree. An approver allows 5 wrong codes for one
 request, after which the request is dead and the new computer asks again with new
 words.
 
+## On each computer
+
+A computer keeps its own state in its app data, never in the synced folder: the
+device key and, on a computer that holds it, the person key, each sealed by the
+operating system's key store or by a passphrase the person typed; the public
+statement that approves this computer; and the union of the records, removals and
+holder statements it has seen. A person key made or typed on one computer stays
+there. Another computer gets a statement from an approval and never the key,
+unless its person types the recovery sheet into it. The desktop picks the key
+store once the app is ready, because the operating system's store reports itself
+unavailable before then.
+
 ## Not yet
 
 - N2 adds the signature of a published block: the `author_pubkey`, the
