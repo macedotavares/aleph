@@ -286,19 +286,41 @@ struct FieldsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             ForEach(fields, id: \.field) { f in
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                HStack(alignment: Self.isYesNo(f.field, in: graph.snapshot) ? .center : .firstTextBaseline, spacing: 8) {
                     Text(graph.snapshot?.fields[f.field]?.name ?? f.field)
                         .foregroundStyle(Ink.faint)
                         .frame(width: 96, alignment: .leading)
                         .lineLimit(1)
-                    Text(values(f.values, field: f.field))
-                        .foregroundStyle(Ink.ink)
-                        .tint(Ink.accentHover)
-                        .fixedSize(horizontal: false, vertical: true)
+                    if let ticks = Self.ticks(f.values, field: f.field, in: graph.snapshot) {
+                        // A yes/no value is the task's box, read only: ticked for yes (#1782).
+                        HStack(spacing: 6) {
+                            ForEach(Array(ticks.enumerated()), id: \.offset) { _, yes in
+                                TaskBox(done: yes)
+                                    .accessibilityElement()
+                                    .accessibilityLabel(yes ? "Yes" : "No")
+                            }
+                        }
+                    } else {
+                        Text(values(f.values, field: f.field))
+                            .foregroundStyle(Ink.ink)
+                            .tint(Ink.accentHover)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 .font(Face.text(.subheadline))
             }
         }
+    }
+
+    /// Whether the field is a yes/no one, which the Mac draws as a checkbox.
+    static func isYesNo(_ field: String, in snapshot: GraphSnapshot?) -> Bool {
+        snapshot?.fields[field]?.type == "boolean"
+    }
+
+    /// A yes/no field's values as boxes, ticked for `true` as the Mac reads a value; nil for any other field.
+    static func ticks(_ values: [String], field: String, in snapshot: GraphSnapshot?) -> [Bool]? {
+        guard isYesNo(field, in: snapshot), !values.isEmpty else { return nil }
+        return values.map { (snapshot?.nodes[$0]?.title ?? $0).lowercased() == "true" }
     }
 
     private func values(_ values: [String], field: String) -> AttributedString {
