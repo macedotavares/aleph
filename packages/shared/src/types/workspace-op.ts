@@ -35,7 +35,13 @@ export type WorkspaceOp =
   | { op: 'query'; id: string; query: SearchQuery }
   | { op: 'tag' | 'untag'; id: string; tag: string }
   | { op: 'field'; id: string; field: string; value?: string; ref?: string }
-  | { op: 'unfield'; id: string; field: string }
+  /**
+   * Every value of the field on the row goes. A node the field alone held
+   * goes to the Trash when it holds something, as a value you remove does.
+   * An undo's (`undo`) takes the values off and leaves their nodes as they
+   * are, for the step's own `take-away` and `bring-back` after it (backlog #1852).
+   */
+  | { op: 'unfield'; id: string; field: string; undo?: boolean }
   | { op: 'tick'; id: string; on?: string }
   | { op: 'untick'; id: string }
   /** A task's state as it was: open, done, or no task. */
@@ -44,7 +50,11 @@ export type WorkspaceOp =
   | { op: 'trash'; id: string }
   /** A row a step made, taken away for good (an undo of `add`). */
   | { op: 'take-away'; id: string }
-  /** A row taken away or trashed, back where it was (a redo of `add`, an undo of `trash`). */
+  /**
+   * A row taken away or trashed, back where it was (a redo of `add`, an undo
+   * of `trash`). A node a removed value took to the Trash comes back with no
+   * place, for the value the step gives it next (backlog #1852).
+   */
   | { op: 'bring-back'; id: string }
   /** A new property: a field in a tag's Fields, or with no tag one a node takes by name (set_property, backlog #3). */
   | { op: 'define'; tag?: string; field: string; type?: string; multi?: boolean; options?: string[] }

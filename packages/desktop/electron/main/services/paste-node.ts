@@ -12,11 +12,10 @@ import {
   picksNodes,
   readValuesMode,
   textToContent,
-  unescapeOrgLabel,
   type CopyOp,
   type PrimitiveType,
 } from '@aleph/shared'
-import { ANCHOR_IDS, flattenOrgLabel, indexToKey, parseFragment, parsePlacementLine, walkLink, type FragmentNode } from '@aleph/org'
+import { ANCHOR_IDS, flattenOrgLabel, indexToKey, labelAsText, parseFragment, parsePlacementLine, walkLink, type FragmentNode } from '@aleph/org'
 import type { Database } from 'better-sqlite3'
 import { statement } from '../db/statements.js'
 import { blockLabel } from './code-blocks.js'
@@ -342,7 +341,8 @@ function copyOwnValue(ctx: Ctx, ref: string, run: Run): string {
 /**
  * A row's links as they should land: a link to a node this workspace has
  * points where a load would point it, and one to a node it doesn't have
- * becomes its label (a load would make a stub node for it in the Library).
+ * becomes its label (a load would make a stub node for it in the Library),
+ * as text that reads as the label did (`labelAsText`, backlog #1850).
  */
 function settleLinks(db: Database, content: string, selfId: string): string {
   if (!content.includes('[[id:')) return content
@@ -361,7 +361,7 @@ function settleLinks(db: Database, content: string, selfId: string): string {
         const uuid = dec.decode(bytes.subarray(idStart, labelStart - 2))
         if (!isLive(db, uuid)) {
           out.push(dec.decode(bytes.subarray(textStart, i)))
-          out.push(unescapeOrgLabel(dec.decode(bytes.subarray(labelStart, labelEnd))))
+          out.push(labelAsText(dec.decode(bytes.subarray(labelStart, labelEnd))))
           i = labelEnd + 2
           textStart = i
           changed = true
