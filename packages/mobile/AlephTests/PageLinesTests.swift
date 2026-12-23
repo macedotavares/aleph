@@ -18,8 +18,9 @@ private func snapshot() throws -> GraphSnapshot {
 
 @Test func otherNamesKeepTheirOrderAndLeaveOutEmptyOnes() throws {
     let s = try snapshot()
-    #expect(PageLines.otherNames(of: try #require(s.nodes["a"])) == ["Anna", "A."])
-    #expect(PageLines.otherNames(of: try #require(s.nodes["b"])).isEmpty)
+    let a = try #require(s.nodes["a"]), b = try #require(s.nodes["b"])
+    #expect(PageLines.otherNames(of: a) == ["Anna", "A."])
+    #expect(PageLines.otherNames(of: b).isEmpty)
 }
 
 @Test func theAlsoLineReadsAlsoThenTheNamesSeparatedByDots() {
@@ -29,8 +30,9 @@ private func snapshot() throws -> GraphSnapshot {
 
 @Test func madeInNamesThePlaceWhenTheSnapshotHoldsIt() throws {
     let s = try snapshot()
-    let place = try #require(PageLines.madeIn(try #require(s.nodes["a"]), in: s))
+    let a = try #require(s.nodes["a"]), b = try #require(s.nodes["b"]), c = try #require(s.nodes["c"])
+    let place = try #require(PageLines.madeIn(a, in: s))
     #expect(place.id == "p" && place.name == "Harbour")
-    #expect(PageLines.madeIn(try #require(s.nodes["b"]), in: s) == nil)
-    #expect(PageLines.madeIn(try #require(s.nodes["c"]), in: s) == nil)
+    #expect(PageLines.madeIn(b, in: s) == nil)
+    #expect(PageLines.madeIn(c, in: s) == nil)
 }

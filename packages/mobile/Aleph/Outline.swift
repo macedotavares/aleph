@@ -150,6 +150,10 @@ nonisolated struct Derived: Sendable {
     let dayOf: [String: String]
     /// Each place's Made here: the notes made there, newest first, as the Mac lists them.
     var madeHere: [String: [String]] = [:]
+    /// Each tag's name to the nodes carrying it, or a tag that extends it, newest edit first, as the Mac's "Tagged with this".
+    var taggedWith: [String: [String]] = [:]
+    /// Each field's definition id to the nodes holding it with a value and no tag giving it, by name, as the Mac's "Held by".
+    var heldBy: [String: [String]] = [:]
 
     static let empty = Derived(backlinks: [:], tagOf: [:], dayOf: [:])
 
@@ -178,8 +182,69 @@ nonisolated struct Derived: Sendable {
             dayOf: Dictionary(s.days.map { ($1, $0) }, uniquingKeysWith: { a, _ in a }),
             madeHere: made.mapValues { ids in
                 ids.sorted { ((s.nodes[$0]?.created ?? 0), $0) > ((s.nodes[$1]?.created ?? 0), $1) }
-            }
+            },
+            taggedWith: tagged(in: s),
+            heldBy: held(in: s)
         )
+    }
+
+    /// A tag and every tag it extends, by name, itself first; a loop in `extends` is walked once.
+    static func lineage(of tag: String, in s: GraphSnapshot) -> [String] {
+        var seen: [String] = []
+        var queue = [tag]
+        while let next = queue.popLast() {
+            guard !seen.contains(next) else { continue }
+            seen.append(next)
+            queue.append(contentsOf: s.tags[next]?.extends ?? [])
+        }
+        return seen
+    }
+
+    /// Each tag's carriers: a node counts for every tag it carries and for each tag those extend, once however many.
+    static func tagged(in s: GraphSnapshot) -> [String: [String]] {
+        var by: [String: Set<String>] = [:]
+        for (id, node) in s.nodes {
+            for tag in node.tags ?? [] {
+                for name in lineage(of: tag, in: s) { by[name, default: []].insert(id) }
+            }
+        }
+        return by.mapValues { ids in
+            ids.sorted { ((s.nodes[$0]?.updated ?? 0), $0) > ((s.nodes[$1]?.updated ?? 0), $1) }
+        }
+    }
+
+    /// The fields a tag gives its carriers: the definitions in the rows of its `fields` node, and those of the tags it extends.
+    static func givenFields(by tag: String, in s: GraphSnapshot) -> Set<String> {
+        var out: Set<String> = []
+        for name in lineage(of: tag, in: s) {
+            guard let node = s.nodes[s.tags[name]?.id ?? ""] else { continue }
+            for row in node.rows ?? [] {
+                guard let schema = s.nodes[row.id], schema.kind == "fields" else { continue }
+                out.formUnion((schema.rows ?? []).map(\.id))
+            }
+        }
+        return out
+    }
+
+    /// Each field's ad hoc holders: nodes with a value for it that none of their tags gives, by name.
+    static func held(in s: GraphSnapshot) -> [String: [String]] {
+        var given: [String: Set<String>] = [:]
+        var by: [String: [String]] = [:]
+        for (id, node) in s.nodes {
+            for field in node.fields ?? [] where !field.values.isEmpty {
+                let fromTags = (node.tags ?? []).contains { tag in
+                    if given[tag] == nil { given[tag] = givenFields(by: tag, in: s) }
+                    return given[tag]?.contains(field.field) == true
+                }
+                if !fromTags { by[field.field, default: []].append(id) }
+            }
+        }
+        return by.mapValues { ids in
+            ids.sorted {
+                let a = (s.nodes[$0]?.title ?? "").lowercased(), b = (s.nodes[$1]?.title ?? "").lowercased()
+                return a == b ? $0 < $1 : a < b
+            }
+        }
     }
 }
 

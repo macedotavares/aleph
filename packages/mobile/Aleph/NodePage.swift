@@ -28,6 +28,8 @@ struct NodePage: View {
         let active = Looks.active(page: id, in: s, rows: rows, open: open)
         let fresh = looks.fresh(active)
         let backlinks = graph.derived.backlinks[id] ?? []
+        let tagged = graph.derived.tagOf[id].flatMap { graph.derived.taggedWith[$0] } ?? []
+        let held = graph.derived.heldBy[id] ?? []
         let madeHere = graph.derived.madeHere[id] ?? []
         return ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
@@ -72,18 +74,10 @@ struct NodePage: View {
                         }
                     }
                 }
-                if !backlinks.isEmpty {
-                    Text("Linked from")
-                        .font(Face.text(.footnote, weight: .semibold))
-                        .foregroundStyle(Ink.faint)
-                        .padding(.top, 24)
-                        .padding(.bottom, 4)
-                    ForEach(backlinks, id: \.self) { from in
-                        if let node = s.nodes[from] {
-                            RowView(row: VisibleRow(id: "linked:\(from)", node: from, depth: 0, clone: false, cycle: false), node: node, isOpen: false) {}
-                        }
-                    }
-                }
+                // The Mac's order: what carries the tag, what mentions the node, then who holds the field.
+                relation("Tagged with this", tagged, key: "tagged", in: s)
+                relation("Mentioned in", backlinks, key: "linked", in: s)
+                relation("Held by", held, key: "held", in: s)
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 40)
@@ -98,6 +92,23 @@ struct NodePage: View {
         }
         .onDisappear { looks.sync([:]) }
         .onChange(of: active) { _, now in looks.sync(now) }
+    }
+
+    /// A section of nodes related to this page: a footnote heading and each node as a closed row.
+    @ViewBuilder
+    private func relation(_ heading: String, _ ids: [String], key: String, in s: GraphSnapshot) -> some View {
+        if !ids.isEmpty {
+            Text(heading)
+                .font(Face.text(.footnote, weight: .semibold))
+                .foregroundStyle(Ink.faint)
+                .padding(.top, 24)
+                .padding(.bottom, 4)
+            ForEach(ids, id: \.self) { from in
+                if let node = s.nodes[from] {
+                    RowView(row: VisibleRow(id: "\(key):\(from)", node: from, depth: 0, clone: false, cycle: false), node: node, isOpen: false) {}
+                }
+            }
+        }
     }
 
     private func header(_ node: SnapshotNode, in s: GraphSnapshot) -> some View {
