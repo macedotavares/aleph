@@ -5,7 +5,8 @@ import Synchronization
 
 // The files a row holds that the phone draws under its text, as the Mac draws
 // its figures (docs/plans/media-figures.md, backlog #1771): a picture, a
-// video as its poster, and a PDF as its first page. The bytes stay in the workspace's `assets/`; the
+// video as its poster, a PDF as its first page, and a kept page's local copy
+// (docs/plans/keep-page.md) as a card. The bytes stay in the workspace's `assets/`; the
 // snapshot names each file by its path in a `file` run.
 
 nonisolated enum Figure {
@@ -14,6 +15,8 @@ nonisolated enum Figure {
         case picture
         case video
         case pdf
+        /// A kept page's local copy: the page as one HTML file, kept by the Mac's Keep page.
+        case page
 
         /// The word a line about the file names it by.
         var noun: String {
@@ -21,6 +24,7 @@ nonisolated enum Figure {
             case .picture: "picture"
             case .video: "video"
             case .pdf: "PDF"
+            case .page: "kept page"
             }
         }
     }
@@ -29,11 +33,16 @@ nonisolated enum Figure {
     struct Item: Hashable, Sendable {
         let path: String
         let kind: Kind
+        /// The name the text gives it: a kept page's title, as the Mac labels its copy.
+        let label: String
     }
 
     /// The Mac's videos (`VIDEO_EXTENSIONS`, `packages/shared/src/types/assets.ts`).
     /// iOS plays MP4, M4V and QuickTime; a WebM or an Ogg video says it can't.
     static let videoExtensions: Set<String> = ["mp4", "m4v", "mov", "webm", "ogv"]
+
+    /// A kept page's local copy, the one HTML file Keep page writes into `assets/`.
+    static let pageExtensions: Set<String> = ["html", "htm"]
 
     /// The Mac's widths for a figure before it is resized (`outliner.css`, MD1): a video's and a PDF's.
     static let videoWidth: CGFloat = 480
@@ -53,6 +62,7 @@ nonisolated enum Figure {
         if Picture.extensions.contains(ext) { return .picture }
         if videoExtensions.contains(ext) { return .video }
         if ext == "pdf" { return .pdf }
+        if pageExtensions.contains(ext) { return .page }
         return nil
     }
 
@@ -61,19 +71,20 @@ nonisolated enum Figure {
         var seen = Set<String>()
         return (node.runs ?? []).compactMap { run in
             guard case .file(let path) = run.kind, let kind = kind(of: path), seen.insert(path).inserted else { return nil }
-            return Item(path: path, kind: kind)
+            return Item(path: path, kind: kind, label: run.s)
         }
     }
 
     /// The size a figure of `size` draws at in a column `column` points wide: a
     /// picture by `Picture.shownSize`; a video or a PDF's first page at the Mac's
     /// width, or the column's when that is narrower, its height by its proportions.
-    /// Zero for a size it can't read.
+    /// Zero for a size it can't read, and for a kept page, whose card sizes to its words.
     static func shownSize(_ kind: Kind, of size: CGSize, column: CGFloat) -> CGSize {
         switch kind {
         case .picture: Picture.shownSize(of: size, column: column)
         case .video: byWidth(min(videoWidth, column), of: size)
         case .pdf: byWidth(min(pdfWidth, column), of: size)
+        case .page: .zero
         }
     }
 
@@ -88,6 +99,8 @@ nonisolated enum Figure {
         case .pdf:
             guard shown.width > 0, shown.height > 0 else { return 0 }
             return Int((max(shown.width, shown.height) * scale).rounded(.up))
+        case .page:
+            return 0
         }
     }
 
@@ -99,10 +112,10 @@ nonisolated enum Figure {
     /// The key a figure's drawing is kept by in the pictures' cache: a picture's
     /// file itself, a video's poster its file with `#poster`, and a PDF's first page
     /// its file with `#page-1`, so the cache says what each drawing is and a file's
-    /// own name is kept whole.
+    /// own name is kept whole. A kept page's card draws nothing to keep.
     static func cacheKey(_ url: URL, _ kind: Kind) -> URL {
         switch kind {
-        case .picture: return url
+        case .picture, .page: return url
         case .video: return url.withFragment("poster")
         case .pdf: return url.withFragment("page-1")
         }
@@ -117,6 +130,35 @@ nonisolated enum Figure {
     }
 }
 
+/// A kept page's local copy (docs/plans/keep-page.md): what its card reads from
+/// the file's first bytes, and the words it shows.
+nonisolated enum KeptPage {
+    /// How much of the copy's start is read for its address. The Mac writes the
+    /// `<base>` second in the head, after the copy's policy, so a few hundred bytes hold it.
+    static let headBytes = 16 << 10
+
+    /// The address the copy was kept from: the web address the Mac's Keep page
+    /// writes in the copy's `<base>`. Nil when it names none, or one that isn't on the web.
+    static func address(inHead head: String) -> String? {
+        let base = /<base\s[^>]*?href\s*=\s*(?:"([^"]*)"|'([^']*)')/.ignoresCase()
+        guard let match = head.firstMatch(of: base),
+              let raw = match.output.1 ?? match.output.2 else { return nil }
+        // An attribute's value as the Mac's DOM wrote it: its marks spelled as entities.
+        let value = String(raw)
+            .replacingOccurrences(of: "&quot;", with: "\"")
+            .replacingOccurrences(of: "&#39;", with: "'")
+            .replacingOccurrences(of: "&lt;", with: "<")
+            .replacingOccurrences(of: "&gt;", with: ">")
+            .replacingOccurrences(of: "&amp;", with: "&")
+        return RowText.site(of: value) == nil ? nil : value
+    }
+
+    /// The line under the card's title: the site it was kept from, when the copy names it, then what the card opens.
+    static func line(site: String?) -> String {
+        site.map { "\($0) · Local copy" } ?? "Local copy"
+    }
+}
+
 extension URL {
     /// The URL with `fragment` after it, its path kept as it is.
     nonisolated func withFragment(_ fragment: String) -> URL {
@@ -126,10 +168,11 @@ extension URL {
     }
 }
 
-/// Reads a row's videos and PDFs off the main thread: a video's size and length
-/// from its tracks, and its poster, the first frame; a PDF's first page's size,
-/// and the page drawn. Each drawing is made at the size it shows and kept in the
-/// pictures' cache (`PictureLoader`), so a row scrolled back into view draws at once.
+/// Reads a row's videos, PDFs and kept pages off the main thread: a video's size
+/// and length from its tracks, and its poster, the first frame; a PDF's first
+/// page's size, and the page drawn; a kept page's address. Each drawing is made at
+/// the size it shows and kept in the pictures' cache (`PictureLoader`), so a row
+/// scrolled back into view draws at once.
 nonisolated final class FigureLoader: Sendable {
     static let shared = FigureLoader()
 
@@ -218,5 +261,26 @@ nonisolated final class FigureLoader: Sendable {
         guard let cg = image.cgImage else { return nil }
         PictureLoader.shared.keep(image, pixels: pixels, as: key, cost: cg.bytesPerRow * cg.height)
         return image
+    }
+
+    private let addresses = Mutex<[URL: String]>([:])
+
+    /// The web address a kept page's copy was kept from, read before, with no wait.
+    func address(of url: URL) -> String? {
+        addresses.withLock { $0[url] }
+    }
+
+    /// Whether a kept page's copy is there to open, reading the address it was kept
+    /// from in its first bytes; or why it can't be opened now. A copy has no size
+    /// of its own, so a ready one stands at zero.
+    @concurrent func findPage(_ url: URL) async -> PictureLoader.Found {
+        if let state = PictureLoader.fileState(url) { return state }
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return .unreadable }
+        defer { try? handle.close() }
+        let head = (try? handle.read(upToCount: KeptPage.headBytes)) ?? Data()
+        if let address = KeptPage.address(inHead: String(decoding: head, as: UTF8.self)) {
+            addresses.withLock { $0[url] = address }
+        }
+        return .ready(.zero)
     }
 }

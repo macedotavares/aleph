@@ -3,7 +3,8 @@ import QuickLook
 
 /// A row's figures, under its text and above its note, as the Mac draws them,
 /// in the order its text holds them (backlog #1771): its pictures, its videos
-/// as their posters and its PDFs as their first pages (`Figure.items`). The name stays in the text above,
+/// as their posters, its PDFs as their first pages and its kept pages as cards
+/// (`Figure.items`). The name stays in the text above,
 /// as the Mac's chip does.
 struct RowPictures: View {
     let node: SnapshotNode
@@ -17,6 +18,7 @@ struct RowPictures: View {
                         switch item.kind {
                         case .picture: PictureFigure(path: item.path)
                         case .video, .pdf: MediaFigure(path: item.path, kind: item.kind)
+                        case .page: KeptPageCard(path: item.path, title: item.label)
                         }
                     }
                     // The Mac's 4 px above and below each figure (`--space-2`).
@@ -27,10 +29,12 @@ struct RowPictures: View {
     }
 }
 
-/// The picture a page shows full screen, set by a tap on one of its figures.
+/// What a page shows full screen, set by a tap on one of its figures: a picture
+/// or a PDF in Quick Look, or a kept page in its viewer.
 @Observable
 final class PictureShow {
     var url: URL?
+    var page: KeptPageShow?
 }
 
 /// One picture under a row: drawn at the size the Mac draws it, decoded off the
@@ -167,7 +171,8 @@ extension View {
     /// Shows a page's pictures full screen with the system's viewer, Quick Look:
     /// pinch to zoom, swipe down to close, and swipe across to the page's other
     /// pictures. `urls` are the page's pictures in its order; one a tap shows that
-    /// isn't among them shows alone.
+    /// isn't among them, a PDF for one, shows alone. A kept page shows in its own
+    /// viewer (`KeptPageViewer`).
     func picturesFullScreen(_ show: PictureShow, urls: [URL]) -> some View {
         modifier(PicturesFullScreen(show: show, urls: urls))
     }
@@ -182,5 +187,6 @@ private struct PicturesFullScreen: ViewModifier {
         content
             .environment(show)
             .quickLookPreview($show.url, in: items)
+            .fullScreenCover(item: $show.page) { KeptPageViewer(page: $0) }
     }
 }

@@ -29,6 +29,11 @@ private func close(_ a: CGSize, _ b: CGSize) -> Bool {
     #expect(Figure.kind(of: "assets/Scan 2026.PDF") == .pdf)
 }
 
+@Test func aKeptPagesCopyIsAKeptPage() {
+    #expect(Figure.kind(of: "assets/reading-tide-tables.html") == .page)
+    #expect(Figure.kind(of: "assets/Old Page.HTM") == .page)
+}
+
 @Test func picturesStayPicturesAndOtherFilesDrawNothing() {
     #expect(Figure.kind(of: "assets/ridge.png") == .picture)
     #expect(Figure.kind(of: "assets/HEAD.JPG") == .picture)
@@ -41,12 +46,15 @@ private func close(_ a: CGSize, _ b: CGSize) -> Bool {
     let node = try row(#"""
     {"s":"Before ","t":"text"},{"s":"talk.mov","t":"file","path":"assets/talk.mov"},
     {"s":"notes.txt","t":"file","path":"assets/notes.txt"},{"s":"ridge.png","t":"file","path":"assets/ridge.png"},
-    {"s":"talk.mov","t":"file","path":"assets/talk.mov"},{"s":"paper.pdf","t":"file","path":"assets/paper.pdf"}
+    {"s":"talk.mov","t":"file","path":"assets/talk.mov"},{"s":"paper.pdf","t":"file","path":"assets/paper.pdf"},
+    {"s":"Reading tide tables","t":"file","path":"assets/reading-tide-tables.html"}
     """#)
     #expect(Figure.items(of: node) == [
-        Figure.Item(path: "assets/talk.mov", kind: .video),
-        Figure.Item(path: "assets/ridge.png", kind: .picture),
-        Figure.Item(path: "assets/paper.pdf", kind: .pdf),
+        Figure.Item(path: "assets/talk.mov", kind: .video, label: "talk.mov"),
+        Figure.Item(path: "assets/ridge.png", kind: .picture, label: "ridge.png"),
+        Figure.Item(path: "assets/paper.pdf", kind: .pdf, label: "paper.pdf"),
+        // A kept page's copy carries the page's title as its label, which its card shows.
+        Figure.Item(path: "assets/reading-tide-tables.html", kind: .page, label: "Reading tide tables"),
     ])
     #expect(Figure.items(of: try decode(#"{"title":"Plain","created":0,"updated":0}"#)).isEmpty)
 }
@@ -121,6 +129,35 @@ private func close(_ a: CGSize, _ b: CGSize) -> Bool {
     #expect(PictureWords.line(for: .missing, kind: .pdf) == "This PDF isn’t in the workspace folder.")
     #expect(PictureWords.line(for: .unreadable, kind: .pdf) == "Aleph on iPhone can’t show this PDF.")
     #expect(PictureWords.line(for: .downloading, kind: .pdf) == "iCloud is still downloading this PDF…")
+    #expect(PictureWords.line(for: .missing, kind: .page) == "This kept page isn’t in the workspace folder.")
+    #expect(PictureWords.line(for: .downloading, kind: .page) == "iCloud is still downloading this kept page…")
+    #expect(PictureWords.line(for: .ready(.zero), kind: .page) == nil)
     // A picture's lines are as they were.
     #expect(PictureWords.line(for: .missing) == "This picture isn’t in the workspace folder.")
+}
+
+@Test func aKeptPagesAddressIsTheBaseTheMacWritesFirstInItsHead() {
+    // As Keep page writes the copy: its policy, then its `<base>`, the address's marks as entities.
+    let head = #"<!doctype html>\n<html lang="en"><head><meta http-equiv="Content-Security-Policy" content="script-src 'none'"><base href="https://tides.example.org/articles/reading?ref=feed&amp;lang=en"><title>Reading</title>"#
+    #expect(KeptPage.address(inHead: head) == "https://tides.example.org/articles/reading?ref=feed&lang=en")
+    #expect(KeptPage.address(inHead: #"<HEAD><BASE target="_self" HREF='http://www.example.org/a'>"#) == "http://www.example.org/a")
+    // No base, or one that isn't on the web, names no site.
+    #expect(KeptPage.address(inHead: "<!doctype html><html><head><title>Plain</title>") == nil)
+    #expect(KeptPage.address(inHead: #"<base href="file:///Users/someone/page.html">"#) == nil)
+    #expect(KeptPage.address(inHead: "") == nil)
+}
+
+@Test func aKeptPagesCardNamesItsSiteThenItsCopy() {
+    #expect(KeptPage.line(site: "tides.example.org") == "tides.example.org · Local copy")
+    #expect(KeptPage.line(site: nil) == "Local copy")
+}
+
+@Test func theKeptPagesRulesBlockTheWebAndLetThroughWhatTheCopyCarries() throws {
+    let rules = try #require(try JSONSerialization.jsonObject(with: Data(KeptPageRules.json.utf8)) as? [[String: [String: String]]])
+    #expect(rules.first?["trigger"]?["url-filter"] == ".*")
+    #expect(rules.first?["action"]?["type"] == "block")
+    // Only what is no address on the web comes after, let through.
+    let through = rules.dropFirst().compactMap { $0["trigger"]?["url-filter"] }
+    #expect(through == ["^data:", "^about:"])
+    #expect(rules.dropFirst().allSatisfy { $0["action"]?["type"] == "ignore-previous-rules" })
 }

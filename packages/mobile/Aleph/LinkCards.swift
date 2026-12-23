@@ -94,7 +94,8 @@ struct LinkCardView: View {
 }
 
 /// The card's box: the Mac's hairline, and the pressed ground the Mac's card takes under the pointer.
-private struct CardPress: ButtonStyle {
+/// A kept page's card takes it too (`KeptPageCard`).
+struct CardPress: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         let shape = RoundedRectangle(cornerRadius: LinkCardView.corner, style: .continuous)
         configuration.label
