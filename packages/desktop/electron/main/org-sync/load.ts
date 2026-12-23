@@ -66,6 +66,7 @@ import { setTrailQuestionFromOrg } from '../services/trail-question.js'
 import { followBehind, seedBehind, type BehindEntry } from '../services/labels-behind.js'
 import { quoteIdent } from '../db/sql.js'
 import { keepBareValueAsText } from './bare-value-links.js'
+import { keepEntryOrder } from './place-order.js'
 
 export interface LoadOptions {
   /**
@@ -287,6 +288,7 @@ function loadIntoSqlite(db: Database, content: string, opts: LoadOptions = {}): 
       pendingBuilt,
     })
     writeTagFieldSettings(db, definitions)
+    if (grafted !== null) keepEntryOrder(db, grafted.places) // A node in the Trash, its places in its entry's order (#1841).
     // A label a rename's catch-up left behind in a holder's file follows its
     // node (EA15b part 2d), before the passes read the values.
     const stale = opts.behind === undefined ? [] : followBehind(db, opts.behind, now)
@@ -1377,9 +1379,6 @@ function runRepairPasses(
   //     takes the keyword's word (T9, Q7). The loader gives and takes no
   //     box: the file's keywords are the truth.
   reconcileTaskFieldsAtLoad(db, now)
-
-  // 9. (Library citizenship for tagged blocks now comes from step 15, the
-  //    filing pass, which covers every kind of node the Library holds.)
 
   // 10. Collapse duplicate (block_id, parent_id) placements. A block cannot be
   //     a child of the same parent twice; duplicates make it render twice and

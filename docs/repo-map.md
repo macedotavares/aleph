@@ -11,7 +11,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 Showing 50 of 852, most imported first.
 
-- `present` (function) packages/shared/src/present.ts, 265 files
+- `present` (function) packages/shared/src/present.ts, 266 files
 - `now` (function) packages/shared/src/clock.ts, 118 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 104 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 90 files
@@ -133,10 +133,10 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1822, most imported first.
+Showing 60 of 1825, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 158 files
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 140 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 141 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 56 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files
 - `SessionOpen` (interface) packages/desktop/electron/main/session/context.ts, 17 files
@@ -145,8 +145,8 @@ Showing 60 of 1822, most imported first.
 - `stripOrgLinks` (function) packages/desktop/electron/main/services/org-links.ts, 15 files
 - `auditScope` (function) packages/desktop/electron/main/audit.ts, 13 files
 - `isCalendarBlock` (function) packages/desktop/electron/main/services/calendar-blocks.ts, 13 files
+- `quoteIdent` (function) packages/desktop/electron/main/db/sql.ts, 13 files
 - `readOrgFileRecords` (function) packages/desktop/electron/main/org-file-state.ts, 13 files
-- `quoteIdent` (function) packages/desktop/electron/main/db/sql.ts, 12 files
 - `Cell` (type) packages/desktop/electron/main/services/formula-cells.ts, 11 files
 - `KeptList` (class) packages/desktop/electron/main/services/formula-columns.ts, 11 files
 - `blockLabel` (function) packages/desktop/electron/main/services/code-blocks.ts, 11 files

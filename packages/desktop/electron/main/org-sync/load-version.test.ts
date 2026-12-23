@@ -174,7 +174,10 @@ import { listWholeFolder, readOrgTexts } from '../workspace-folder.js'
 // as nothing, where 48 took out only the ones beside a bracket. A value's line naming a node whose text holds a mention
 // of a title ending in `]` now reads that mention whole, and a label written before with a zero-width space away from
 // a bracket reads without it. The corpus holds neither, so the digest stays.
-const RECORDED = { version: 49, digest: '854af3042d817947' }
+// Version 50 (backlog #1841): a node in the Trash has its places in the order its entry's `:TRASHED_FROM:` lines name
+// them, home first, which is the order the index made them in, where 49 made them in the order the outline holds them.
+// The order is the placements' rowids, which the digest leaves out, so it stays.
+const RECORDED = { version: 50, digest: '854af3042d817947' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 

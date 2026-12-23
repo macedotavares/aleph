@@ -23,9 +23,11 @@ import { setBlockView } from '../services/views.js'
 import { dissolveLibraryNode } from '../services/library-dissolve.js'
 import { createPropertyDefinition } from '../services/property-definitions.js'
 import { keepValueFrom, removeValue } from '../services/value-removal.js'
+import { CANONICAL_ORDER } from '../services/node-places.js'
 import { loadWorkspace } from './load.js'
 import { renderWorkspace } from './sync.js'
 import { renderTrash } from './trash-render.js'
+import { reloadByHeading } from './reload-plan.js'
 import { writtenValues } from '../../../test-support/org-text.js'
 
 const STAMP = '[2026-10-22 Thu 12:00]'
@@ -85,6 +87,9 @@ function roundTrip(ctx: Ctx, again: (trash: string, main: string) => Database) {
   const back = renderWorkspace(loaded)
   return { main: main.text, trash: trash.text, loaded, back: back.text, trashBack: renderTrash(loaded, back.written).text }
 }
+
+/** The parents of `id`'s places in the canonical order, the Library first, then the order they were made in. */
+const placesOf = (db: Database, id: string) => db.prepare(`SELECT parent_id FROM placements WHERE block_id = ? ORDER BY ${CANONICAL_ORDER}`).pluck().all(id)
 
 /**
  * Whether a load of `main` and `trash` writes them back unchanged: every
@@ -270,6 +275,60 @@ describe('the trash file', () => {
       // Second's place is after First, itself in the trash.
       expect(trash).toContain(`:TRASHED_FROM: [[id:${HOME}][Home]] after [[id:${FIRST}][First]]\n`)
       expect(trashBack).toBe(trash)
+    })
+  })
+
+  /**
+   * A node made under Third and placed under First, which the Library files,
+   * then deleted while First was in the Trash, so its entry left the Library,
+   * and First restored: two places and no Library entry, as the long walk's
+   * seed 5 left one. Its entry's lines name Third first.
+   */
+  const deletedInTwoPlaces = (ctx: Ctx): string => {
+    const node = createBlock(ctx, 'Made under the third', null, THIRD, 'a0').block.id
+    createPlacement(ctx, node, FIRST, 'a0')
+    trashBlock(ctx, FIRST)
+    trashBlock(ctx, node)
+    restoreBlock(ctx, FIRST)
+    return node
+  }
+  const THIRD_FIRST = `:TRASHED_FROM: [[id:${THIRD}][Third]]\n:TRASHED_FROM+: [[id:${FIRST}][First]]\n`
+
+  // A node in the Trash with two places keeps them in the order they were
+  // made, which its entry's lines give, home first. A load made them in the
+  // order the files hold them, so a place whose parent stands higher in the
+  // files came first: the trash file put the node's heading there at the
+  // next save, and the place a node's path runs through moved (backlog
+  // #1841, the long walk's seed 5).
+  it("keeps a deleted node's places through a load in the order its entry names them, before a Restore and after it", () => {
+    withIndex((ctx, again) => {
+      const node = deletedInTwoPlaces(ctx)
+      const { trash, loaded, trashBack } = roundTrip(ctx, again)
+      expect(placesOf(ctx.db, node)).toEqual([THIRD, FIRST])
+      expect(trash).toContain(THIRD_FIRST)
+      expect(placesOf(loaded, node)).toEqual(placesOf(ctx.db, node))
+      expect(trashBack).toBe(trash)
+      // Restored in both, the node's places read alike, and so do the files.
+      restoreBlock(ctx, node)
+      restoreBlock({ db: loaded, requestOrgSync: () => {} }, node)
+      expect(placesOf(ctx.db, node)).toEqual([LIBRARY, THIRD, FIRST])
+      expect(placesOf(loaded, node)).toEqual(placesOf(ctx.db, node))
+      expect(renderWorkspace(loaded).text).toBe(renderWorkspace(ctx.db).text)
+    })
+  })
+
+  // A reload places them again in the order its read names, which follows the entry's lines too: in the outline's
+  // order it put First first, where a load of the same files puts Third first (#1841).
+  it("gives a deleted node's places the order its entry names them in a reload that places them again, as a load does", () => {
+    withIndex((ctx, again) => {
+      const node = deletedInTwoPlaces(ctx)
+      const { main, trash } = roundTrip(ctx, again)
+      const swapped = trash.replace(THIRD_FIRST, `:TRASHED_FROM: [[id:${FIRST}][First]]\n:TRASHED_FROM+: [[id:${THIRD}][Third]]\n`)
+      expect(swapped).not.toBe(trash)
+      const reloaded = again(swapped, main)
+      expect(reloadByHeading(reloaded, { text: main, trash: swapped }, { text: main, trash }).ok).toBe(true)
+      expect(placesOf(again(trash, main), node)).toEqual([THIRD, FIRST])
+      expect(placesOf(reloaded, node)).toEqual([THIRD, FIRST])
     })
   })
 
