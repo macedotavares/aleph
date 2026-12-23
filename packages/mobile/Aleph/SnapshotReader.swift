@@ -107,7 +107,10 @@ nonisolated enum SnapshotReader {
         guard let data, let opened else { throw .missing }
         let snapshot: GraphSnapshot
         do {
-            snapshot = try JSONDecoder().decode(GraphSnapshot.self, from: data)
+            // Each id held once (`Interner`): its copies share it.
+            let decoder = JSONDecoder()
+            decoder.userInfo[.interner] = Interner()
+            snapshot = try decoder.decode(GraphSnapshot.self, from: data)
         } catch let error as SnapshotError {
             throw error
         } catch {

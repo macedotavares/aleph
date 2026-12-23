@@ -40,6 +40,8 @@ struct DayPage: View {
             }
             .presentationDetents([.medium])
         }
+        // The next turn of the main loop, once the frame holding the page is committed.
+        .onAppear { DispatchQueue.main.async { LaunchClock.mark("Today drawn") } }
     }
 
     /// A step slides in from the side it comes from; with Reduce Motion, a cross-fade.
