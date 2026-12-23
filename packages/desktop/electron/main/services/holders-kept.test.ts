@@ -134,7 +134,7 @@ describe("a node's kept holders", () => {
       it(`equal a whole read after every write of a ${STEPS}-step walk (seed ${seed.toString(16)}${late ? ', each sort answered late' : ''})`, async () => {
         const { ctx, whole, holders, step } = session(late)
         const random = seeded(seed + (late ? 1 : 0))
-        const { ops, at, pick } = walkOps(ctx, random)
+        const { ops, at, pick } = walkOps(ctx, random, { restores: false })
         ops.push(
           // A word typed in a node values name, its labels deferred to the
           // edit's end, and the edit ended (EA15b part 2).

@@ -282,11 +282,11 @@ describe('a tag or a field changed', () => {
 
 describe('other writes', () => {
   it('a row restored from the Trash records a step, none for a tag that joined another', async () => {
-    answers('restoreBlock', { joinedInto: null })
+    answers('restoreFromTrash', { joinedInto: null, relinked: null, from: null })
     await service.restoreFromTrash('b')
     expect(last()).toEqual([{ kind: 'restoreFromTrash', blockId: 'b' }, 'b'])
     ran.length = 0
-    answers('restoreBlock', { joinedInto: 'other' })
+    answers('restoreFromTrash', { joinedInto: 'other', relinked: null, from: null })
     await service.restoreFromTrash('b')
     expect(ran).toEqual([])
   })
