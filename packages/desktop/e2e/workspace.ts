@@ -231,6 +231,16 @@ export async function launchWith(
   return ws
 }
 
+/**
+ * `launchWith` with the app's clock pinned at `now` for every launch a spec
+ * makes (docs/plans/app-clock.md): a spec that reads the day names it once, in
+ * ISO form and local time ("2026-03-18T10:00:00"), and reads its own dates
+ * from the same constant.
+ */
+export function launchOn(now: string): typeof launchWith {
+  return (org, options) => launchWith(org, { now, ...options })
+}
+
 /** A second computer on the workspace of `ws` (`launchPeer`). */
 export interface Peer {
   app: ElectronApplication
