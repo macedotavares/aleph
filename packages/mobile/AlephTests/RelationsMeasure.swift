@@ -4,7 +4,8 @@ import Testing
 
 // What a page's relations cost the phone at 100,000 blocks (backlog #1801, step 0): the time `Derived.of`
 // and `SearchIndex.of` take over an invented snapshot built here, which the steps after this one measure
-// against, and the time the heaviest page's groups take (step 3). It runs only when asked, since it takes seconds:
+// against, the time the heaviest page's groups take (step 3), and its Unlinked mentions, its name the word
+// the rows say most (step 4). It runs only when asked, since it takes seconds:
 //
 //   TEST_RUNNER_ALEPH_MEASURE=1 xcodebuild … -only-testing:AlephTests/RelationsMeasure test
 //
@@ -32,6 +33,11 @@ private func node(
     )
     n.madeAt = madeAt
     return n
+}
+
+/// A page's title: the heaviest page's is a word the rows say most, so its Unlinked mentions are the costliest (step 4).
+private func pageTitle(_ p: Int) -> String {
+    p == 0 ? words[0] : "Page \(words[p % 20]) \(p)"
 }
 
 /// The invented snapshot of 100,000 nodes.
@@ -109,7 +115,7 @@ func relationsMeasureSnapshot() -> GraphSnapshot {
         pageRows[into, default: []].append(Row(id: id, clone: true))
     }
     for p in 0 ..< pages {
-        nodes["p\(p)"] = node("Page \(words[p % 20]) \(p)", created: Double(500 + p), rows: pageRows["p\(p)"])
+        nodes["p\(p)"] = node(pageTitle(p), created: Double(500 + p), rows: pageRows["p\(p)"])
     }
     nodes["lib"] = node("Library", created: 0, rows: (0 ..< pages).map { Row(id: "p\($0)", clone: nil) })
     nodes["home"] = node("Home", created: 0, rows: [Row(id: "lib", clone: nil), Row(id: "cal", clone: nil)])
@@ -124,7 +130,7 @@ func relationsMeasureSnapshot() -> GraphSnapshot {
     }
     if extra > 0 {
         for p in 0 ..< min(pages, extra) {
-            nodes["p\(p)"] = node("Page \(words[p % 20]) \(p)", created: Double(500 + p), rows: pageRows["p\(p)"])
+            nodes["p\(p)"] = node(pageTitle(p), created: Double(500 + p), rows: pageRows["p\(p)"])
         }
     }
     return GraphSnapshot(
@@ -161,6 +167,10 @@ private func median(_ runs: Int, _ work: () async -> Void) async -> Double {
         let groupsMs = await median(21) { groups = derived.relations.groups(of: "p0", cameThrough: nil) }
         #expect(groups.reduce(0) { $0 + $1.entries.count } >= 10_000)
         #expect(index != nil)
-        print(String(format: "[measure] 100,000 nodes: Derived.of %.0f ms, SearchIndex.of %.0f ms (medians of 5); groups(of:) on the heaviest page %.3f ms (median of 21)", derivedMs, searchMs, groupsMs))
+        // The heaviest page's Unlinked mentions, its name the commonest word (step 4's budget: 50 ms).
+        var mentions: [RelationIndex.Entry] = []
+        let unlinkedMs = await median(5) { mentions = index!.unlinked(of: "p0", in: derived.relations) }
+        #expect(mentions.count > 1_000)
+        print(String(format: "[measure] 100,000 nodes: Derived.of %.0f ms, SearchIndex.of %.0f ms (medians of 5); groups(of:) on the heaviest page %.3f ms (median of 21); its Unlinked mentions %.1f ms, %d entries (median of 5)", derivedMs, searchMs, groupsMs, unlinkedMs, mentions.count))
     }
 }

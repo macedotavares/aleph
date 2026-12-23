@@ -6,7 +6,8 @@ import Foundation
 ///
 /// Built once a snapshot inside `Derived.of`, so a page asks for its groups (`groups(of:cameThrough:)`) without
 /// walking the snapshot: the work a page does is the "Cloned in" of one node and, on a day, its dated values.
-/// Unlinked mentions (step 4) and the Clippings, which the phone doesn't list, are not here.
+/// Unlinked mentions come from the search index (`SearchIndex.unlinked(of:in:)`), off the main thread, and the
+/// page adds them last; the Clippings, which the phone doesn't list, are not here.
 nonisolated struct RelationIndex: Sendable {
     /// A row a group lists: its node, and for "Mentioned in", which lists a row once a place, the place it is
     /// listed at, its parent's id. Nil where the group lists the node once, where it lives.
@@ -16,8 +17,11 @@ nonisolated struct RelationIndex: Sendable {
     }
 
     enum Kind: Sendable, Equatable {
-        case madeHere, named, tagged, mentioned, cloned, appearsAs, usedBy, heldBy, extendedBy
+        case madeHere, named, tagged, mentioned, cloned, appearsAs, usedBy, heldBy, extendedBy, unlinked
     }
+
+    /// The title of the group `SearchIndex.unlinked(of:in:)` gives, which a page adds last when it lands.
+    static let unlinkedTitle = "Unlinked mentions"
 
     /// One of a page's groups: its title, the kind of group it is, and its rows in the Mac's order.
     struct Group: Sendable, Equatable {
@@ -190,19 +194,42 @@ nonisolated struct RelationIndex: Sendable {
                 }
             }
         }
-        let library = s.roots.library
-        return sources.mapValues { ids in
-            ids.sorted { a, b in
-                let ua = s.nodes[a]?.updated ?? 0, ub = s.nodes[b]?.updated ?? 0
-                return ua != ub ? ua > ub : a < b
-            }
-            .flatMap { source -> [Entry] in
-                let all = places(source)
-                let outside = all.filter { $0 != library && $0 != favoritesId }
-                return (outside.isEmpty ? all.filter { $0 == library } : outside).map { Entry(node: source, place: $0) }
-            }
+        return sources.mapValues { placed($0, in: s.nodes, library: s.roots.library, places: places) }
+            .filter { !$0.value.isEmpty }
+    }
+
+    /// Rows as "Mentioned in" and "Unlinked mentions" list them (`LISTED_MENTION_SQL`): newest edit first, each
+    /// once a place, its pins in Favorites left out, and its Library entry too when the row lives somewhere else.
+    /// A row with no place, a value, is left out.
+    static func placed(_ ids: [String], in nodes: [String: SnapshotNode], library: String, places: (String) -> [String]) -> [Entry] {
+        let sorted = ids.sorted { a, b in
+            let ua = nodes[a]?.updated ?? 0, ub = nodes[b]?.updated ?? 0
+            return ua != ub ? ua > ub : a < b
         }
-        .filter { !$0.value.isEmpty }
+        return placed(sorted: sorted, library: library, places: places)
+    }
+
+    /// `placed` of rows already in its order.
+    private static func placed(sorted ids: [String], library: String, places: (String) -> [String]) -> [Entry] {
+        var out: [Entry] = []
+        out.reserveCapacity(ids.count)
+        for source in ids {
+            let all = places(source)
+            // Most rows have one place, in a list, which is listed as it is.
+            if all.count == 1, all[0] != library, all[0] != favoritesId {
+                out.append(Entry(node: source, place: all[0]))
+                continue
+            }
+            let outside = all.filter { $0 != library && $0 != favoritesId }
+            for place in outside.isEmpty ? all.filter({ $0 == library }) : outside { out.append(Entry(node: source, place: place)) }
+        }
+        return out
+    }
+
+    /// Rows already newest edit first, then by id, as "Unlinked mentions" lists them: `placed`, with this
+    /// snapshot's places.
+    func placed(sorted ids: [String]) -> [Entry] {
+        Self.placed(sorted: ids, library: library) { places(of: $0) }
     }
 
     /// A value naming or mentioning a node, as `readHolders` reads it: its field's name, its holder, the holder's

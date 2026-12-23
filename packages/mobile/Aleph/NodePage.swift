@@ -19,6 +19,15 @@ struct NodePage: View {
     /// The width the page's rows have, the screen's less the margins: how many cards a line of a Cards list holds.
     /// 0 until measured, which holds one, as a phone's screen does upright.
     @State private var width: CGFloat = 0
+    /// The page's Unlinked mentions, worked out off the main thread for the snapshot they were read from (backlog
+    /// #1801): they land after the other groups, last on the page, so nothing above them moves.
+    @State private var unlinked: (read: UnlinkedRead, entries: [RelationIndex.Entry])?
+
+    /// What a page's Unlinked mentions were read for: the page, and the snapshot's write.
+    private struct UnlinkedRead: Equatable {
+        let id: String
+        let writtenAt: Double?
+    }
 
     /// The room on each side of the page.
     private static let margin: CGFloat = 20
@@ -40,7 +49,11 @@ struct NodePage: View {
         let fresh = looks.fresh(active)
         // The page is reached through the parent its path shows, which its "Cloned in" leaves out.
         let cameThrough = graph.search.crumbItems(of: id, trail: true)?.last { $0.id != nil }?.id
-        let relations = graph.derived.relations.groups(of: id, cameThrough: cameThrough)
+        let read = UnlinkedRead(id: id, writtenAt: s.writtenAt)
+        var relations = graph.derived.relations.groups(of: id, cameThrough: cameThrough)
+        if let unlinked, unlinked.read == read, !unlinked.entries.isEmpty {
+            relations.append(RelationIndex.Group(title: RelationIndex.unlinkedTitle, kind: .unlinked, entries: unlinked.entries))
+        }
         let pagePictures = (title == nil ? Picture.paths(of: node) : [])
             + (node.layout == "document" ? document.flatMap { pictures(of: $0.node, in: s) } : rows.flatMap { pictures(of: $0, in: s) })
             + relations.flatMap(\.entries).flatMap { pictures(of: $0.node, in: s) }
@@ -104,6 +117,11 @@ struct NodePage: View {
             showPictureForScreenshots(pictureURLs(pagePictures))
             // A look begins as the page shows, or a search's row opens: the last one's results are read, then these are kept.
             looks.sync(active)
+        }
+        .task(id: read) {
+            let search = graph.search, index = graph.derived.relations
+            let entries = await search.unlinkedLater(of: read.id, in: index)
+            if !Task.isCancelled { unlinked = (read, entries) }
         }
         .onDisappear { looks.sync([:]) }
         .onChange(of: active) { _, now in looks.sync(now) }
