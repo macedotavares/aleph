@@ -61,7 +61,7 @@ import { CODE_KIND,
   type SnapshotFilter,
   type SnapshotList,
   type SnapshotNode, type SnapshotRun, type SnapshotStopped,
-  type TagColorValue, type BlockView, present, typedPieces } from '@aleph/shared'
+  type TagColorValue, type BlockView, present, typedPieces, now as clockNow } from '@aleph/shared'
 import { placementKey, type SerializeData } from '@aleph/org'
 import { loadSerializeData } from './serialize-data.js'
 import { snapshotDate, snapshotField } from './snapshot-dates.js'
@@ -405,7 +405,7 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
 
   return withRelations(db, withFieldTables(db, data.propDefs, {
     version: 1,
-    writtenAt: Date.now(),
+    writtenAt: clockNow(),
     orgSha256: record.sha256,
     resultsSha256: '',
     roots: {
@@ -598,7 +598,7 @@ async function readSnapshotShas(folder: string): Promise<{ orgSha256: string; re
 }
 
 /** `snapshot` as the file `.aleph/snapshot.json`, through a temporary file renamed over it; the marker of a stop goes. */
-export function writeSnapshot(folder: string, snapshot: GraphSnapshot, now: number = Date.now()): void {
+export function writeSnapshot(folder: string, snapshot: GraphSnapshot, now: number = clockNow()): void {
   snapshot.writtenAt = now
   writeCopyText(folder, SNAPSHOT_FILE, `${JSON.stringify(snapshot)}\n`)
   rmSync(join(folder, SETTINGS_DIR, SNAPSHOT_STOPPED_FILE), { force: true })
@@ -622,7 +622,7 @@ export function snapshotStopped(db: Database, limit: number = snapshotLimit()): 
  * the limit rewrites no synced file at each save. `snapshot.json` stays as
  * it was.
  */
-export function writeSnapshotStopped(folder: string, stopped: { blocks: number; limit: number }, now: number = Date.now()): void {
+export function writeSnapshotStopped(folder: string, stopped: { blocks: number; limit: number }, now: number = clockNow()): void {
   const path = join(folder, SETTINGS_DIR, SNAPSHOT_STOPPED_FILE)
   try {
     const found = JSON.parse(readFileSync(path, 'utf8')) as Partial<SnapshotStopped>
@@ -780,7 +780,7 @@ export class SnapshotWriter {
   }
 
   /** A save landed, or a reload: the snapshot follows within its quiet, and its wait. */
-  saved(now: number = Date.now()): void {
+  saved(now: number = clockNow()): void {
     if (this.closed) return
     this.first ??= now
     this.last = now
@@ -963,7 +963,7 @@ export class SnapshotWriter {
     } finally {
       this.running = false
       // Saves made while it ran start the next.
-      if (!this.closed && this.first !== null) this.arm(Date.now())
+      if (!this.closed && this.first !== null) this.arm(clockNow())
     }
   }
 }

@@ -16,7 +16,7 @@ interface ActiveRun {
   labels?: RelabelReceipt[]
   // Typing in or deleting: a switch ends the step (`noteTextEditInput`).
   kind?: InputKind
-  // When the run's last input came (`Date.now`): a pause ends the step.
+  // When the run's last input came (`now()`): a pause ends the step.
   lastInputAt?: number
 }
 

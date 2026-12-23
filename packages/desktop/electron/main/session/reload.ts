@@ -3,7 +3,7 @@
 // Split out of workspace-session.ts (code health, CH3 step 4): the code is moved as it was,
 // its shared names read from the open's context (`./context.ts`).
 import type { Database } from 'better-sqlite3'
-import { newBlockId, present } from '@aleph/shared'
+import { newBlockId, present, now as clockNow, nowDate } from '@aleph/shared'
 import { appendFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { changedSections, flattenOrgLabel, joinFolder, mergeOrg, namedByLayout, scanSections, type PartRead } from '@aleph/org'
@@ -256,7 +256,7 @@ export function installReload(s: SessionOpen): void {
         const held = joinFolder(ours(paths)).text
         const both = mergeOrg(joinFolder(base).text, held, joinFolder(theirs).text, {
           newId: () => newBlockId(),
-          conflictNote: conflictNote(new Date()),
+          conflictNote: conflictNote(nowDate()),
         })
         return { before: held, after: both.text, conflicts: both.conflicts.length }
       },
@@ -290,7 +290,7 @@ export function installReload(s: SessionOpen): void {
       // the next save writes the index's trash over it. Left on Aleph's last
       // write, the record called every later write another writer's and
       // refused it until the next open (2026-11-22, a trash by `pnpm backlog`).
-      if (trashTaken !== null && trashRecord(s.db)?.sha256 !== trashTaken) recordFile(s.db, TRASH_FILE, trashTaken, Date.now())
+      if (trashTaken !== null && trashRecord(s.db)?.sha256 !== trashTaken) recordFile(s.db, TRASH_FILE, trashTaken, clockNow())
       trashTaken = null
       // The writer holds each from the text its last save wrote, before the copy moves (EA15b part 4, E50):
       // read here where the reload did not, since the jobs process's part held it (decision 17).
@@ -341,7 +341,7 @@ export function installReload(s: SessionOpen): void {
         headings: byHeading.outside,
         conflicts: byHeading.conflicts,
         places: reloadPlaces(s.db, byHeading.places),
-        at: Date.now(),
+        at: clockNow(),
         versioned: s.history !== null,
       })
       // The windows hear what the writes changed, as for any write.
@@ -371,7 +371,7 @@ export function installReload(s: SessionOpen): void {
       if (pending || holdersBehind) {
         const merged = mergeOrg(baseText, joinFolder(renderFolder(s.db).files).text, content, {
           newId: () => newBlockId(),
-          conflictNote: conflictNote(new Date()),
+          conflictNote: conflictNote(nowDate()),
         })
         content = merged.text
         conflicts = merged.conflicts.length
@@ -405,7 +405,7 @@ export function installReload(s: SessionOpen): void {
         return 'failed'
       }
       s.takeIndex(opened.db)
-      applyLibraryView(opened.db, settingsFromIndex(opened.db).library, Date.now())
+      applyLibraryView(opened.db, settingsFromIndex(opened.db).library, clockNow())
       // What the load wrote back, as the files now hold it, named for the others (EA13b).
       const rebuilt = readOrgFileRecords(s.db)
       s.role.wrote(new Map([...changed.keys()].map((path) => [path, rebuilt.get(path)?.blob ?? null])), trashRecord(s.db)?.sha256 ?? null)
@@ -427,7 +427,7 @@ export function installReload(s: SessionOpen): void {
         `[org] reloaded from the files in ${Math.round(performance.now() - start)} ms` +
           ` (${sections.blocks.size} headings changed outside${pending ? `, merged with an unsaved edit, ${conflicts} conflicts` : ''})`,
       )
-      s.onReload({ changed: [...sections.blocks], headings: sections.blocks.size, conflicts, places: [], at: Date.now(), versioned: s.history !== null })
+      s.onReload({ changed: [...sections.blocks], headings: sections.blocks.size, conflicts, places: [], at: clockNow(), versioned: s.history !== null })
       // The index was built whole: its change set names everything.
       sendEverything()
       // The phone's snapshot follows the files, as it follows a save (M2).
@@ -600,7 +600,7 @@ export function installReload(s: SessionOpen): void {
           const b = theirs.text.split('\n')
           const at = a.findIndex((line, i) => line !== b[i])
           const report =
-            `${new Date().toISOString()} a reload by heading differs from a load of the files` +
+            `${nowDate().toISOString()} a reload by heading differs from a load of the files` +
             (at === -1
               ? ' in the trash\n'
               : ` at line ${at + 1}\n  reloaded: ${a.slice(Math.max(0, at - 2), at + 3).join('\n            ')}\n  loaded:   ${b.slice(Math.max(0, at - 2), at + 3).join('\n            ')}\n`)

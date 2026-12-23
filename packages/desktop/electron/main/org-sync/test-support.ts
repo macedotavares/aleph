@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { joinFolder, namedByLayout, splitText } from '@aleph/org'
-import { hostTimeZone, parseOrgDate, present, type GraphSnapshot } from '@aleph/shared'
+import { hostTimeZone, parseOrgDate, present, type GraphSnapshot, now as clockNow } from '@aleph/shared'
 import { leftOut, readOrgFileRecords, recordOrgFiles } from '../org-file-state.js'
 import { listWholeFolder, orgWriteStaging, readOrgTexts, writeOrgFiles } from '../workspace-folder.js'
 import { openDatabase } from '../db/index.js'
@@ -70,7 +70,7 @@ export function saveFolder(
   indexDir: string,
   out: RenderedFolder | RenderedOrg,
   loadVersion = 'b',
-  now = Date.now(),
+  now = clockNow(),
 ): void {
   const whole = !('whole' in out) || out.whole
   const changes = new Map<string, string | null>([...out.files].map(([path, text]) => [path, text === null ? null : String(text)]))

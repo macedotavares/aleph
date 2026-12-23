@@ -23,7 +23,7 @@ import {
 import { recordFile } from '../workspace-files.js'
 import { TRASH_FILE, readTrashFile, trashFileStands, trashRecord } from '../workspace-trash.js'
 import { type SessionOpen, type Found, CLOUD_NOTICE_MS, ORG_FLUSH_DEBOUNCE_MS, Stale, UNREAD_FIRST_MS, UNREAD_MAX_MS } from './context.js'
-import { present } from '@aleph/shared'
+import { present, now as clockNow } from '@aleph/shared'
 
 /** How a log line names a place or a file the folder couldn't read. */
 const unreadName = (key: string): string => (key === '' ? 'the workspace folder' : key.endsWith('.org') ? key : `${key}/`)
@@ -40,7 +40,7 @@ export function installOutside(s: SessionOpen): void {
    */
   s.listFolder = (): FolderListing => {
     const listing = withOnlineOnly(s.folder, listOrgFiles(s.folder), () => readOrgFileRecords(s.db), namedByLayout)
-    const now = Date.now()
+    const now = clockNow()
     for (const [key, entry] of s.unread) {
       if (keptOnline(entry.code) || now >= entry.next || !listing.files.has(key)) continue
       listing.files.delete(key)
@@ -69,7 +69,7 @@ export function installOutside(s: SessionOpen): void {
    * each try, once it has stood `CLOUD_NOTICE_MS` (#1363).
    */
   s.noteUnread = (found: ReadonlyMap<string, string>, scope: ReadonlySet<string> | null): void => {
-    const now = Date.now()
+    const now = clockNow()
     for (const [key, code] of found) {
       const was = s.unread.get(key)
       if (was?.code !== code) {
@@ -191,7 +191,7 @@ export function installOutside(s: SessionOpen): void {
       s.keepFound(taken)
     }
     const trash = readTrashFile(s.folder)
-    if (trash.kind === 'text' && !trashFileStands(trashRecord(s.db), trash) && namedTrash(trash.sha256)) recordFile(s.db, TRASH_FILE, trash.sha256, Date.now())
+    if (trash.kind === 'text' && !trashFileStands(trashRecord(s.db), trash) && namedTrash(trash.sha256)) recordFile(s.db, TRASH_FILE, trash.sha256, clockNow())
     return [...taken.keys()]
   }
 
@@ -339,7 +339,7 @@ export function installOutside(s: SessionOpen): void {
    * holds that is gone. The poll then reloads, and the reload notes it.
    */
   s.cloudNews = (listing: FolderListing): boolean => {
-    const now = Date.now()
+    const now = clockNow()
     for (const [key, code] of listing.unread) {
       if (!keptOnline(code) || !namedByLayout(key)) continue
       const was = s.unread.get(key)

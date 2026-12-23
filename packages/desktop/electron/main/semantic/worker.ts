@@ -10,7 +10,7 @@ import '../clock-start.js'
 import { backgroundBand, IS_MAC } from '../platform.js'
 import Database from 'better-sqlite3'
 import { APP_MODEL, createOnnxEmbedder, type Embedder } from '@aleph/embeddings'
-import { RELATED_CONFIG, type SemanticHit, type SemanticStatus, present } from '@aleph/shared'
+import { RELATED_CONFIG, type SemanticHit, type SemanticStatus, present, now as clockNow } from '@aleph/shared'
 import type { Ctx } from '../services/context.js'
 import { DOCUMENTS_VERSION } from '../services/semantic-documents.js'
 import { KeptAnswers } from './answers.js'
@@ -185,7 +185,7 @@ async function pass(): Promise<void> {
             if (asked !== wholeAsked) return
             whole = { kind, from: to }
             kept.setWhole(whole)
-            const now = Date.now()
+            const now = clockNow()
             const samples = [...(progress?.samples ?? []).filter(([ms]) => now - ms <= RATE_MS), [now, done] as [number, number]]
             progress = { done, total, samples }
             if (changed.size > 0) passed(on, changed)
