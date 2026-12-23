@@ -1,1 +1,7 @@
-export {}
+export { codeKey, makeRequest, proofHolds, sealHolds, sealOf, verifyRequest } from './approval.js'
+export { canonicalJson } from './canonical-json.js'
+export { newSeed, publicKeyOf, SEED_BYTES, signBytes, verifyBytes } from './keys.js'
+export { randomWords, seedOf, wordsOf, type SeedFailure } from './recovery.js'
+export { Secret } from './secret.js'
+export { signingBytes } from './shapes.js'
+export { checkSigned, makeDeviceStatement, makeRemoval, signAs, verifyStatement, type DeviceSigned } from './statements.js'

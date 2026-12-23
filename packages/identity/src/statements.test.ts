@@ -1,0 +1,218 @@
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import type { DeviceRemoval, DeviceStatement, PublicKeyHex } from '@aleph/shared'
+import { describe, expect, it } from 'vitest'
+import { publicKeyOf, signBytes } from './keys.js'
+import { bodyOf, signingBytes } from './shapes.js'
+import { checkSigned, makeDeviceStatement, makeRemoval, signAs, verifyStatement, type DeviceSigned } from './statements.js'
+
+// The documents were made by this package and are held here so that another implementation (the
+// phone's Swift) can be held to the same bytes. Every seed is the SHA-256 of a fixed text.
+interface Party {
+  text: string
+  seed: string
+  public: string
+}
+interface Documents {
+  person: Party
+  device: Party
+  statement: { document: DeviceStatement; signing_bytes: string }
+  removal: { document: DeviceRemoval; signing_bytes: string }
+}
+const fixture = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../shared/fixtures/identity-vectors.json'), 'utf8')) as {
+  documents: Documents
+}
+const { documents } = fixture
+
+const seedOfText = (text: string): Uint8Array => new Uint8Array(createHash('sha256').update(text, 'utf8').digest())
+const hexOf = (bytes: Uint8Array): string => Buffer.from(bytes).toString('hex')
+const at = (stamp: string): number => Date.parse(stamp)
+
+const ana = seedOfText('aleph test person 1')
+const other = seedOfText('aleph test person 2')
+const laptop = seedOfText('aleph test device 1')
+const desktop = seedOfText('aleph test device 2')
+const LAPTOP = publicKeyOf(laptop)
+const DESKTOP = publicKeyOf(desktop)
+const APPROVED = '2026-12-23T10:15:00Z'
+const REMOVED = '2026-12-23T11:00:00Z'
+
+const approval = makeDeviceStatement(ana, LAPTOP, at(APPROVED))
+const removal = makeRemoval(ana, LAPTOP, at(REMOVED))
+
+/** What the laptop signs: a body of a purpose of a later stage, with the time it claims. */
+function signedByLaptop(claimed: string, statement: unknown = approval): DeviceSigned {
+  const body = { text: 'A note by Bea', signed_at: claimed }
+  return { purpose: 'test-note', body, sig: signAs('test-note', body, laptop), signer: { device: LAPTOP, statement: statement as DeviceStatement } }
+}
+
+describe('the fixture', () => {
+  it('reproduces: the seeds, the keys, the statement, the removal and their signing bytes', () => {
+    expect(hexOf(ana)).toBe(documents.person.seed)
+    expect(hexOf(laptop)).toBe(documents.device.seed)
+    expect(publicKeyOf(ana)).toBe(documents.person.public)
+    expect(LAPTOP).toBe(documents.device.public)
+    expect(approval).toEqual(documents.statement.document)
+    expect(removal).toEqual(documents.removal.document)
+    expect(hexOf(signingBytes('device', bodyOf(approval, 'sig')))).toBe(documents.statement.signing_bytes)
+    expect(hexOf(signingBytes('device-removal', bodyOf(removal, 'sig')))).toBe(documents.removal.signing_bytes)
+    expect(verifyStatement(documents.statement.document)).toBe(true)
+    expect(verifyStatement(documents.removal.document)).toBe(true)
+  })
+
+  it('writes the signing bytes as the prefix, the purpose and the canonical JSON, one per line', () => {
+    const text = Buffer.from(documents.statement.signing_bytes, 'hex').toString('utf8')
+    expect(text).toBe(
+      `aleph-sig-v1\ndevice\n{"issued_at":"${APPROVED}","issuer":"${documents.person.public}","purpose":"device","subject":"${documents.device.public}","v":1}`,
+    )
+  })
+})
+
+describe('a statement', () => {
+  it('fails when any field changes, when a field is added, and when its purpose is relabelled', () => {
+    const changes: Record<string, unknown> = {
+      v: 2,
+      purpose: 'device-removal',
+      issuer: publicKeyOf(other),
+      subject: DESKTOP,
+      issued_at: '2026-12-23T10:15:01Z',
+      sig: signBytes(ana, new Uint8Array([1])),
+    }
+    for (const [name, value] of Object.entries(changes)) {
+      expect(verifyStatement({ ...approval, [name]: value }), name).toBe(false)
+    }
+    expect(verifyStatement({ ...approval, note: 'added' })).toBe(false)
+    expect(verifyStatement({ ...removal, purpose: 'device' })).toBe(false)
+  })
+
+  it('covers a field added later, so the issuer may sign one', () => {
+    const body = { ...bodyOf(approval, 'sig'), note: 'added' }
+    expect(verifyStatement({ ...body, sig: signBytes(ana, signingBytes('device', body)) })).toBe(true)
+  })
+
+  it('refuses a malformed shape, even when the issuer signed it, and never throws', () => {
+    const signedBody = (body: Record<string, unknown>): Record<string, unknown> => ({ ...body, sig: signBytes(ana, signingBytes('device', body)) })
+    const base = bodyOf(approval, 'sig')
+    expect(verifyStatement(signedBody({ ...base, v: 2 }))).toBe(false)
+    expect(verifyStatement(signedBody({ ...base, subject: LAPTOP.toUpperCase() }))).toBe(false)
+    expect(verifyStatement(signedBody({ ...base, issued_at: '2026-12-23T10:15:00.000Z' }))).toBe(false)
+    expect(verifyStatement(signedBody({ ...base, issued_at: '2026-02-30T10:15:00Z' }))).toBe(false)
+    for (const junk of [null, undefined, 'statement', 7, [], { ...approval, sig: 7 }, { ...approval, note: '\ud800' }]) {
+      expect(() => verifyStatement(junk)).not.toThrow()
+      expect(verifyStatement(junk)).toBe(false)
+    }
+  })
+
+  it('takes its time from the argument, in whole seconds', () => {
+    expect(makeDeviceStatement(ana, LAPTOP, at(APPROVED) + 999).issued_at).toBe(APPROVED)
+    expect(() => makeDeviceStatement(ana, 'not a key', at(APPROVED))).toThrow('A device key is 64 lowercase hex characters.')
+  })
+})
+
+describe('checkSigned', () => {
+  it('answers the person when every check holds', () => {
+    expect(checkSigned(signedByLaptop('2026-12-23T10:30:00Z'), [])).toEqual({ ok: true, person: publicKeyOf(ana) })
+  })
+
+  it('answers bad-statement for a statement that does not verify, or has no statement at all', () => {
+    const signed = signedByLaptop('2026-12-23T10:30:00Z')
+    expect(checkSigned({ ...signed, signer: { device: LAPTOP, statement: { ...approval, issued_at: '2026-12-23T09:00:00Z' } } }, [])).toEqual({
+      ok: false,
+      reason: 'bad-statement',
+    })
+    for (const signer of [null, {}, { device: LAPTOP }, { device: LAPTOP, statement: 'statement' }]) {
+      expect(checkSigned({ ...signed, signer: signer as DeviceSigned['signer'] }, [])).toEqual({ ok: false, reason: 'bad-statement' })
+    }
+  })
+
+  it('answers bad-statement for a statement of a version it does not know, even one the person signed', () => {
+    const body = { ...bodyOf(approval, 'sig'), v: 2 }
+    const unknown = { ...body, sig: signBytes(ana, signingBytes('device', body)) }
+    expect(checkSigned(signedByLaptop('2026-12-23T10:30:00Z', unknown), [])).toEqual({ ok: false, reason: 'bad-statement' })
+  })
+
+  it('answers bad-statement for a valid removal offered as a device statement, because purposes never cross', () => {
+    expect(verifyStatement(removal)).toBe(true)
+    expect(checkSigned(signedByLaptop('2026-12-23T10:30:00Z', removal), [])).toEqual({ ok: false, reason: 'bad-statement' })
+  })
+
+  it('answers bad-statement for a statement of any other purpose the person signed', () => {
+    const body = { ...bodyOf(approval, 'sig'), purpose: 'grant' }
+    const grant = { ...body, sig: signBytes(ana, signingBytes('grant', body)) }
+    expect(verifyStatement(grant)).toBe(true)
+    expect(checkSigned(signedByLaptop('2026-12-23T10:30:00Z', grant), [])).toEqual({ ok: false, reason: 'bad-statement' })
+  })
+
+  it('answers wrong-device when the statement names another device than the signer', () => {
+    const signed = signedByLaptop('2026-12-23T10:30:00Z', makeDeviceStatement(ana, DESKTOP, at(APPROVED)))
+    expect(checkSigned(signed, [])).toEqual({ ok: false, reason: 'wrong-device' })
+    expect(checkSigned({ ...signed, signer: { device: LAPTOP.toUpperCase(), statement: approval } }, [])).toEqual({ ok: false, reason: 'wrong-device' })
+  })
+
+  it('answers bad-signature when the body, the purpose or the signature differs from what the device signed', () => {
+    const signed = signedByLaptop('2026-12-23T10:30:00Z')
+    expect(checkSigned({ ...signed, body: { text: 'Another note', signed_at: '2026-12-23T10:30:00Z' } }, [])).toEqual({ ok: false, reason: 'bad-signature' })
+    expect(checkSigned({ ...signed, purpose: 'other-note' }, [])).toEqual({ ok: false, reason: 'bad-signature' })
+    expect(checkSigned({ ...signed, sig: signAs('test-note', signed.body, desktop) }, [])).toEqual({ ok: false, reason: 'bad-signature' })
+    expect(checkSigned({ ...signed, body: { text: '\ud800' } }, [])).toEqual({ ok: false, reason: 'bad-signature' })
+  })
+
+  it('answers removed for a removed device, whatever time its body claims', () => {
+    // The removal is at 11:00. The laptop signs after it, and also claims 10:30 and 1999, before it:
+    // a stolen computer can claim any time, so no claimed time escapes the removal.
+    for (const claimed of ['2026-12-23T12:00:00Z', '2026-12-23T10:30:00Z', '1999-01-01T00:00:00Z']) {
+      expect(checkSigned(signedByLaptop(claimed), [removal]), claimed).toEqual({ ok: false, reason: 'removed' })
+    }
+    // The removal's own stamp is not read either: one dated long after the signature still refuses it.
+    const later = makeRemoval(ana, LAPTOP, at('2030-01-01T00:00:00Z'))
+    expect(checkSigned(signedByLaptop('2026-12-23T10:30:00Z'), [later])).toEqual({ ok: false, reason: 'removed' })
+  })
+
+  it('finds the removal anywhere in a list of other documents', () => {
+    const list = [makeRemoval(ana, DESKTOP, at(REMOVED)), null, 'junk', removal] as unknown[]
+    expect(checkSigned(signedByLaptop('2026-12-23T10:30:00Z'), list as DeviceRemoval[])).toEqual({ ok: false, reason: 'removed' })
+  })
+
+  it('ignores a removal whose signature fails', () => {
+    const forged = { ...removal, sig: signBytes(other, signingBytes('device-removal', bodyOf(removal, 'sig'))) }
+    const altered = { ...removal, issued_at: '2026-12-23T11:00:01Z' }
+    expect(checkSigned(signedByLaptop('2026-12-23T12:00:00Z'), [forged, altered])).toEqual({ ok: true, person: publicKeyOf(ana) })
+  })
+
+  it('ignores a removal signed by another person, whether it names them or the person', () => {
+    const theirs = makeRemoval(other, LAPTOP, at(REMOVED))
+    expect(verifyStatement(theirs)).toBe(true)
+    const body = { ...bodyOf(theirs, 'sig'), issuer: publicKeyOf(ana) }
+    const claimed = { ...body, sig: signBytes(other, signingBytes('device-removal', body)) }
+    expect(checkSigned(signedByLaptop('2026-12-23T12:00:00Z'), [theirs, claimed as DeviceRemoval])).toEqual({ ok: true, person: publicKeyOf(ana) })
+  })
+
+  it('ignores a removal of another device of the same person', () => {
+    expect(checkSigned(signedByLaptop('2026-12-23T12:00:00Z'), [makeRemoval(ana, DESKTOP, at(REMOVED))])).toEqual({ ok: true, person: publicKeyOf(ana) })
+  })
+
+  it('ignores a document of another purpose in the removals, even the device statement itself', () => {
+    // The approval names the same issuer and device and its signature verifies: only its purpose
+    // tells it from a removal, so a check that forgot the purpose would remove every device.
+    const relabelled = { ...approval, purpose: 'device-removal' }
+    const list = [approval, relabelled] as unknown[]
+    expect(checkSigned(signedByLaptop('2026-12-23T12:00:00Z'), list as DeviceRemoval[])).toEqual({ ok: true, person: publicKeyOf(ana) })
+  })
+
+  it('runs its checks in order: the statement, the device, the signature, the removals', () => {
+    const signed = signedByLaptop('2026-12-23T12:00:00Z')
+    const broken = { ...approval, sig: removal.sig }
+    const otherDevice: PublicKeyHex = DESKTOP
+    expect(checkSigned({ ...signed, sig: removal.sig, signer: { device: otherDevice, statement: broken } }, [removal])).toEqual({
+      ok: false,
+      reason: 'bad-statement',
+    })
+    expect(checkSigned({ ...signed, sig: removal.sig, signer: { device: otherDevice, statement: approval } }, [removal])).toEqual({
+      ok: false,
+      reason: 'wrong-device',
+    })
+    expect(checkSigned({ ...signed, sig: removal.sig }, [removal])).toEqual({ ok: false, reason: 'bad-signature' })
+    expect(checkSigned(signed, [removal])).toEqual({ ok: false, reason: 'removed' })
+  })
+})
