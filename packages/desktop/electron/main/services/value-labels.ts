@@ -9,7 +9,7 @@
 // to the node's other name, a Date value's date and a file link's line keep
 // their text.
 
-import { FORMULA_KIND, labelOf } from '@aleph/shared'
+import { CODE_KIND, FORMULA_KIND, escapeOrgLabel, labelOf } from '@aleph/shared'
 import { flattenOrgLabel } from '@aleph/org'
 import { stripOrgLinks } from './org-links.js'
 
@@ -58,4 +58,17 @@ export function shownLabel(value: string, ref: string | null, content: string | 
 export function writtenLabel(value: string, ref: string | null, content: string | null, kind: string | null): string {
   const shown = shownLabel(value, ref, content, kind)
   return value === '' && ref !== null && kind !== FORMULA_KIND ? flattenOrgLabel(shown) : shown
+}
+
+/**
+ * What a value naming a node showed, as the text of a row that reads as it,
+ * the plain node a Delete everywhere leaves (backlog #1850): a label of the
+ * value's own, a formula's name and a code block's first line are plain
+ * text, written with a label's escape; the name of any other node is its
+ * text with its links as their labels, which is a row's text already.
+ */
+export function shownAsText(label: string, content: string, kind: string | null): string {
+  if (label !== '') return escapeOrgLabel(label)
+  const name = nodeValueLabel(content, kind)
+  return kind === FORMULA_KIND || kind === CODE_KIND ? escapeOrgLabel(name) : name
 }

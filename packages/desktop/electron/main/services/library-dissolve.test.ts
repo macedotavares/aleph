@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { present, type FilterNode } from '@aleph/shared'
+import { FILE_FORMULA_OPTIONS, formatOrgLink, formulaStoredText, linkPieces, present, type FilterNode } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
@@ -229,6 +229,38 @@ describe('Delete everywhere’s plain node for a value', () => {
       expect(valueOf(ctx)).toEqual({ value: '', ref: ALPHA })
       expect(serializeWorkspace(ctx.db)).toBe(before)
     })
+  })
+
+  // Backlog #1850: a label whose characters form Org's markup becomes text
+  // that reads as the label did, its markers as written.
+  it('leaves a mention and a label of the value’s own whose characters form markup reading as the label did', async () => {
+    const source = SOURCE.replace(`:client: [[id:${ALPHA}][Alpha]]`, `:client: ${formatOrgLink(ALPHA, 'C++ vs +C+')}`).replace(
+      `*** see [[id:${ALPHA}][Alpha]] here`,
+      `*** see ${formatOrgLink(ALPHA, 'a *starred* word')} here`,
+    )
+    await withCtx((ctx) => {
+      const before = serializeWorkspace(ctx.db)
+      const see = idByText(ctx, 'see')
+      const receipt = dissolveLibraryNode(ctx, ALPHA, true)
+      expect(linkPieces(contentOf(ctx, see))).toEqual([{ kind: 'text', text: 'see a *starred* word here', em: [] }])
+      expect(linkPieces(contentOf(ctx, valueOf(ctx).ref))).toEqual([{ kind: 'text', text: 'C++ vs +C+', em: [] }])
+      undissolveLibraryNode(ctx, receipt)
+      expect(serializeWorkspace(ctx.db)).toBe(before)
+    }, source)
+  })
+
+  it('holds a formula’s name and a code block’s first line as written, when the value follows the node (#1850)', async () => {
+    const nodes = [
+      ['formula', formulaStoredText('+C+ =1', FILE_FORMULA_OPTIONS), '+C+'],
+      ['code', '*ptr* = x\nmore\n', '*ptr* = x'],
+    ] as const
+    for (const [kind, content, shown] of nodes) {
+      await withCtx((ctx) => {
+        ctx.db.prepare('UPDATE blocks SET kind = ?, content = ? WHERE id = ?').run(kind, content, ALPHA)
+        dissolveLibraryNode(ctx, ALPHA, true)
+        expect(linkPieces(contentOf(ctx, valueOf(ctx).ref)), kind).toEqual([{ kind: 'text', text: shown, em: [] }])
+      })
+    }
   })
 })
 
