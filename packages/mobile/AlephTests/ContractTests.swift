@@ -71,6 +71,20 @@ private func repoFile(_ path: String) throws -> Data {
     let none = try #require(snapshot.nodes.values.first { $0.formula?.name == "Over a thousand" })
     #expect(none.formula == SnapshotFormula(name: "Over a thousand", value: "None", error: nil))
     #expect(none.results == nil)
+    // A Cards list: each card's picture and fields, by the id of a row (backlog #1773).
+    let garden = try #require(snapshot.nodes.values.first { $0.title == "Garden reading" })
+    #expect(garden.layout == "cards")
+    #expect(garden.cards == SnapshotCards(
+        fit: true,
+        pictures: [
+            "f3000000-0000-4000-a000-000000000002": "images/pear-tree.jpg",
+            "f3000000-0000-4000-a000-000000000003": "images/greenhouse.png",
+        ],
+        fields: [
+            "f3000000-0000-4000-a000-000000000002": ["01a15854-6c8a-7be2-ac01-7de1192d19c1", "key:nickname"],
+            "f3000000-0000-4000-a000-000000000004": ["01a15854-6c8a-7be2-ac01-7de1192d19c1"],
+        ]
+    ))
 }
 
 @Test func aFormulasListDecodesWithHowManyItemsAreLeftOutAndAnOlderFormulaWithNeither() throws {
@@ -85,6 +99,57 @@ private func repoFile(_ path: String) throws -> Data {
     let before = try formula(#"{"name":"Rent","value":"800"}"#)
     #expect(before.items == nil)
     #expect(before.more == nil)
+}
+
+/// The parity fixture of a page's relations (backlog #1801), which the desktop's `snapshot.test.ts` writes: a
+/// snapshot, and for each of its nodes the place its page is reached through and the groups the Mac lists there.
+private struct RelationsFixture: Decodable {
+    struct Page: Decodable {
+        let cameThrough: String?
+        let groups: [Group]
+    }
+
+    struct Group: Decodable {
+        let title: String
+        let entries: [String]
+    }
+
+    let snapshot: GraphSnapshot
+    let nodes: [String: Page]
+}
+
+@Test func aPagesGroupsMatchTheMacsGroupForGroup() async throws {
+    let fixture = try JSONDecoder().decode(RelationsFixture.self, from: try repoFile("shared/fixtures/relations.json"))
+    let derived = await Derived.of(fixture.snapshot)
+    let search = SearchIndex.build(fixture.snapshot)
+    // The phone lists no Clippings.
+    let notYet: Set<String> = ["Clippings", "Clipped from", "Other clippings"]
+    var compared = 0
+    var differences: [String] = []
+    for (id, page) in fixture.nodes.sorted(by: { $0.key < $1.key }) {
+        // A node the snapshot leaves out, an empty day, is no row the phone can list: the Mac's Unlinked mentions
+        // of a year list its empty days, since their text says the year.
+        let mac = page.groups.filter { !notYet.contains($0.title) }.map { g in
+            RelationsFixture.Group(title: g.title, entries: g.entries.filter { fixture.snapshot.nodes[$0] != nil })
+        }
+        var phone = derived.relations.groups(of: id, cameThrough: page.cameThrough)
+        // Unlinked mentions land last, from the search index (step 4).
+        let unlinked = search.unlinked(of: id, in: derived.relations)
+        if !unlinked.isEmpty { phone.append(RelationIndex.Group(title: RelationIndex.unlinkedTitle, kind: .unlinked, entries: unlinked)) }
+        compared += mac.count
+        let title = fixture.snapshot.nodes[id]?.title ?? id
+        if phone.map(\.title) != mac.map(\.title) {
+            differences.append("\(title): the Mac lists \(mac.map(\.title)), the phone \(phone.map(\.title))")
+            continue
+        }
+        for (m, p) in zip(mac, phone) {
+            // A fresh load stamps every place with one time, so the Mac's own Cloned in order isn't stable (#1816).
+            let same = m.title == "Cloned in" ? m.entries.sorted() == p.entries.map(\.node).sorted() : m.entries == p.entries.map(\.node)
+            if !same { differences.append("\(title), \(m.title): the Mac lists \(m.entries), the phone \(p.entries.map(\.node))") }
+        }
+    }
+    #expect(compared > 30)
+    #expect(differences.isEmpty, "\(differences.count) of \(compared) groups differ:\n\(differences.joined(separator: "\n"))")
 }
 
 @Test func theStoppedMarkerFixtureDecodes() throws {

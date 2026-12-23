@@ -26,8 +26,9 @@ import {
   type ReboundValue,
   type HiddenBlockField,
   type ValuesMode,
+  now as clockNow,
 } from '@aleph/shared'
-import { nowMs, AppError, type Ctx } from './context.js'
+import { AppError, type Ctx } from './context.js'
 import { resolveCanonicalTarget } from './canonical.js'
 import { stripOrgLinks } from './org-links.js'
 import { reconcileLibraryFiling, reconcileLibraryFilingOf, valueTargets } from './library-filing.js'
@@ -254,7 +255,7 @@ export function addPropertyValue(
   id?: string,
 ): PropertyValue {
   const { db } = ctx
-  const now = nowMs()
+  const now = clockNow()
   const propertyId = ensureFieldRow(db, field, now)
   const maxPos = pluckGet<number>(db, 'SELECT COALESCE(MAX(position), -1) FROM block_property_values WHERE property_id = ?', propertyId) ?? -1
   const position = maxPos + 1
@@ -311,7 +312,7 @@ function ownValueBlock(db: Ctx['db'], content: string, now: number): string {
  */
 export function rebindPropertyValueRef(ctx: Ctx, valueId: string, newRefBlockId: string, label: string, fromTrash = false): ReboundValue {
   const { db } = ctx
-  const now = nowMs()
+  const now = clockNow()
 
   const oldRef = pluckGet<string | null>(db, 'SELECT ref_block_id FROM block_property_values WHERE id = ?', valueId) ?? null
 
@@ -380,7 +381,7 @@ export function showBlockField(ctx: Ctx, blockId: string, propertyId: string): v
  */
 export function hideBlockField(ctx: Ctx, blockId: string, propertyId: string | null, key: string | null = null): HiddenBlockField {
   const { db } = ctx
-  const now = nowMs()
+  const now = clockNow()
   const receipt: HiddenBlockField = { blockId, propertyId, key, row: null, values: [], hidden: false }
   db.transaction(() => {
     // A key no property defines is found by its name: it has no property id to find it by.
@@ -448,7 +449,7 @@ export function putFieldRowsBack(ctx: Ctx, row: Record<string, unknown>, values:
 
 export function removePropertyValue(ctx: Ctx, valueId: string): void {
   const { db } = ctx
-  const now = nowMs()
+  const now = clockNow()
   const propertyId = pluckGet<string>(db, 'SELECT property_id FROM block_property_values WHERE id = ?', valueId) ?? null
   const named = pluckGet<string | null>(db, 'SELECT ref_block_id FROM block_property_values WHERE id = ?', valueId) ?? null
   db.prepare('DELETE FROM block_property_values WHERE id = ?').run(valueId)
@@ -466,7 +467,7 @@ export function removePropertyValue(ctx: Ctx, valueId: string): void {
 
 export function reorderPropertyValues(ctx: Ctx, propertyId: string, valueIds: string[]): void {
   const { db } = ctx
-  const now = nowMs()
+  const now = clockNow()
   const update = db.prepare('UPDATE block_property_values SET position = ?, updated_at = ? WHERE id = ? AND property_id = ?')
   // (property_id, position) is UNIQUE, and SQLite checks it row by row, so
   // writing the final positions straight away collides on any swap: moving

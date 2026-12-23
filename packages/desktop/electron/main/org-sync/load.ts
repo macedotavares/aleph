@@ -10,7 +10,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
-import { CODE_KIND, DEFAULT_LIBRARY_SETTINGS, TRAIL_KIND, generateKeyBetween, hostTimeZone, newBlockId, yearBlockId, monthBlockId, dayBlockId, dateOfId, normalTagColor, parseCoverLink, parseNodeIcon, readDayHeading, readMonthHeading, readValuesMode, readYearHeading, zonedInstant, present } from '@aleph/shared'
+import { CODE_KIND, DEFAULT_LIBRARY_SETTINGS, TRAIL_KIND, generateKeyBetween, hostTimeZone, newBlockId, yearBlockId, monthBlockId, dayBlockId, dateOfId, normalTagColor, parseCoverLink, parseNodeIcon, readDayHeading, readMonthHeading, readValuesMode, readYearHeading, zonedInstant, present, now as clockNow } from '@aleph/shared'
 import { ANCHOR_LABELS, seedIfNeeded } from '../db/seed.js'
 import { statement } from '../db/statements.js'
 import { recordIndexZone } from '../org-file-state.js'
@@ -42,7 +42,7 @@ import { settleCalendarTags } from '../services/calendar-tags.js'
 import { convertDayClonesToLinks, convertSoleLinkWrappers } from './clone-repairs.js'
 import { settleDateValues } from './date-stamps.js'
 import { reconcileAllLibraryFiling, sortLibrary } from '../services/library-filing.js'
-import { settleTrashHeld } from '../services/trash-held.js'
+import { settleTrashHeld, trashSeed } from '../services/trash-held.js'
 import { fillLinks, restLinkTriggers } from '../db/links.js'
 import { fillSearchWords } from '../db/search-words.js'
 import { fillCounts, restCountTriggers } from '../services/kept-counts.js'
@@ -65,6 +65,7 @@ import { noteBuiltKeys, restBuildsOwedTriggers, settleBuiltRows, type BuiltKeys 
 import { setTrailQuestionFromOrg } from '../services/trail-question.js'
 import { followBehind, seedBehind, type BehindEntry } from '../services/labels-behind.js'
 import { quoteIdent } from '../db/sql.js'
+import { keepBareValueAsText } from './bare-value-links.js'
 
 export interface LoadOptions {
   /**
@@ -137,7 +138,7 @@ export function loadWorkspace(db: Database, content: string, opts: LoadOptions =
  * historic pill-resurrection bug.
  */
 function loadIntoSqlite(db: Database, content: string, opts: LoadOptions = {}): void {
-  const now = opts.now ?? Date.now()
+  const now = opts.now ?? clockNow()
   const zone = opts.zone ?? hostTimeZone()
   const grafted = opts.trash === undefined ? null : graftTrash(parse(content, zone), parse(opts.trash, zone))
   const blocks = grafted?.blocks ?? parse(content, zone)
@@ -193,8 +194,8 @@ function loadIntoSqlite(db: Database, content: string, opts: LoadOptions = {}): 
     // which the file can't tell apart, list in the file's order.
     if (grafted !== null) {
       db.prepare('DELETE FROM trash').run()
-      const seed = db.prepare('INSERT INTO trash (block_id, trashed_at) VALUES (?, ?)')
-      for (const [id, at] of [...grafted.trashed].reverse()) seed.run(id, at)
+      const seed = trashSeed(db, grafted)
+      for (const [id, at] of [...grafted.trashed].reverse()) seed(id, at)
     }
 
     // Snapshot BEFORE the trash table is touched. The resurrection pass reads
@@ -301,7 +302,7 @@ function loadIntoSqlite(db: Database, content: string, opts: LoadOptions = {}): 
     // read as a session does (EA4).
     settleTrashHeld(db)
     lineageBack()
-    runRepairPasses(db, now, { trashedSet, held }, opts, { pendingExtends, pendingTagTasks, pendingChildren, pendingBuilt })
+    runRepairPasses(db, now, { trashedSet, held, bareNamed: new Set(blocks.flatMap(b => b.bareValueIds ?? [])) }, opts, { pendingExtends, pendingTagTasks, pendingChildren, pendingBuilt })
     // The index knows which nodes' holders its files are behind on.
     if (opts.behind !== undefined) seedBehind(db, opts.behind, stale)
     // The Library's view is no file's (EA12c): a load gives it the default,
@@ -1210,6 +1211,7 @@ export function settleUnheadedBlocks(
   now: number,
   trashedSet: ReadonlySet<string>,
   behind?: ReadonlyMap<string, BehindEntry>,
+  bareNamed: ReadonlySet<string> = new Set(), // the ids a Properties outline named by a bare line (#1830)
 ): string[] {
   const filed: string[] = []
   // 5. Resurrect referenced-but-unheaded blocks. A pill or a property value
@@ -1233,7 +1235,7 @@ export function settleUnheadedBlocks(
     const propLinked = new Map<string, string>()
     for (const row of statement(db, 'SELECT ref_block_id, value FROM block_property_values WHERE ref_block_id IS NOT NULL')
       .all() as Array<{ ref_block_id: string; value: string }>) {
-      if (!propLinked.has(row.ref_block_id)) propLinked.set(row.ref_block_id, row.value)
+      if ((propLinked.get(row.ref_block_id) ?? '') === '') propLinked.set(row.ref_block_id, row.value) // a label that names it wins (#1783)
     }
 
     const createStub = (uuid: string, label: string, withLibrary: boolean): boolean => makeStub(db, uuid, label, withLibrary, now)
@@ -1243,10 +1245,9 @@ export function settleUnheadedBlocks(
       if (createStub(uuid, label, library) && library) filed.push(uuid)
     }
     for (const [uuid, label] of propLinked) {
-      if (contentLinked.has(uuid)) continue
-      // A node a rename's catch-up left behind takes the name its note
-      // gives: its holders' labels read its old name here and its new one
-      // there, whichever a load reads first (EA15b part 2d).
+      if (contentLinked.has(uuid) || (label === '' && bareNamed.has(uuid) && keepBareValueAsText(db, uuid, trashedSet, behind))) continue
+      // A node a rename's catch-up left behind takes the name its note gives: its holders' labels
+      // read its old name here and its new one there, whichever a load reads first (EA15b part 2d).
       createStub(uuid, behind?.get(uuid)?.name ?? label, false)
     }
   }
@@ -1305,11 +1306,11 @@ export function collapseDuplicatePlacements(db: Database, among?: readonly strin
 function runRepairPasses(
   db: Database,
   now: number,
-  sets: { trashedSet: Set<string>; held: ReadonlySet<string> },
+  sets: { trashedSet: Set<string>; held: ReadonlySet<string>; bareNamed: ReadonlySet<string> },
   opts: LoadOptions,
   pending: Pick<TreeLookups, 'pendingExtends' | 'pendingTagTasks' | 'pendingChildren' | 'pendingBuilt'>,
 ): void {
-  const { trashedSet, held } = sets
+  const { trashedSet, held, bareNamed } = sets
   const { pendingExtends, pendingTagTasks, pendingChildren, pendingBuilt } = pending
   // 1. The org file is the source of truth: a heading that came back overrides
   //    its trash record, e.g. the user re-added it by editing the file. The
@@ -1363,8 +1364,7 @@ function runRepairPasses(
   if (opts.syncTagTemplate) {
     for (const tag of carriedTagsAndAncestors(db)) opts.syncTagTemplate(db, tag, now)
   }
-
-  settleUnheadedBlocks(db, now, trashedSet, opts.behind)
+  settleUnheadedBlocks(db, now, trashedSet, opts.behind, bareNamed)
 
   // 8. Each field row's source: `tag` when a tag of its block binds it,
   //    directly or through a tag it extends, `adhoc` otherwise. The tree

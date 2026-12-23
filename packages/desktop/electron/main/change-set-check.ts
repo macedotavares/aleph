@@ -12,7 +12,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { appendFileSync } from 'node:fs'
-import { TAGS_BLOCK_ID, present } from '@aleph/shared'
+import { TAGS_BLOCK_ID, present, nowDate } from '@aleph/shared'
 import type { RawChanges, RawKind } from './change-sets.js'
 import { statement } from './db/statements.js'
 import { quoteIdent } from './db/sql.js'
@@ -239,7 +239,7 @@ export class ChangeSetCheck {
     this.before = after
     if (missed.length === 0) return
     const report =
-      `${new Date().toISOString()} a change set missed ${missed.length} names:\n` +
+      `${nowDate().toISOString()} a change set missed ${missed.length} names:\n` +
       missed.map(([kind, id, table]) => `  ${kind} ${id} (a ${table} row)\n`).join('')
     console.error(`[changes] ${report}`)
     try {

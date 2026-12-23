@@ -24,15 +24,17 @@
 // it goes to the Trash, its mentions plain text, as Delete everywhere's are.
 //
 // Both ways each property value that named it gets a plain block of its
-// own, holding its name.
+// own, holding the label it showed.
 //
 // Everything done is written into a receipt, so undo puts it all back.
+// Delete everywhere also keeps what it made plain on the node's trash row,
+// which the Trash's Restore reads (`trash-relink.ts`).
 
-import { hostTimeZone, newBlockId } from '@aleph/shared'
+import { hostTimeZone, newBlockId, now as clockNow } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
-import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, parseFragment, unescapeOrgLabel, type FragmentNode } from '@aleph/org'
-import type { DissolvedLibraryNode, LibraryNodeUsage } from '@aleph/shared'
-import { AppError, nowMs, type Ctx } from './context.js'
+import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, parseFragment, unescapeOrgLabel, unlinkedColumn, type FragmentNode } from '@aleph/org'
+import type { DissolvedLibraryNode, LibraryNodeUsage, TrashUnlinked } from '@aleph/shared'
+import { AppError, type Ctx } from './context.js'
 import { statement } from '../db/statements.js'
 import { fieldCount, CANONICAL_ORDER } from './node-places.js'
 import { liveAmong, livenessOf, reconcileLibraryFiling, reconcileLibraryFilingOf, standIns, valueTargets, type Liveness } from './library-filing.js'
@@ -42,6 +44,7 @@ import { notCode } from './code-blocks.js'
 import { nodeText } from './rows-clipboard.js'
 import { insertNode, type Run } from './paste-node.js'
 import { readFieldLookups } from './drawer-fields.js'
+import { nodeValueLabel } from './value-labels.js'
 
 interface Place {
   id: string
@@ -88,7 +91,7 @@ function mentioning(db: Database, blockId: string, skip: Set<string>): string[] 
 }
 
 /** `content` with every link to `blockId` replaced by its label. */
-function unlink(content: string, blockId: string): string {
+export function unlink(content: string, blockId: string): string {
   const open = `[[id:${blockId}][`
   let out = ''
   let rest = content
@@ -146,6 +149,32 @@ function copyAt(ctx: Ctx, blockId: string, place: Place, run: Run): string {
   return made.blockId
 }
 
+/**
+ * Each value naming the node gets a plain node of its own, the value as it
+ * showed: its own label when it has one, else `named`, the node's name as a
+ * value names it (a code block's first line, one line as every plain node's
+ * text is, #1810). Its label then follows the plain node, stored empty, as a
+ * load of the files stores it (#1809). Returns each value's holder, plain
+ * node and own label, for the trash row's record, so the Trash's Restore
+ * gives the value its label back.
+ */
+function plainValues(db: Database, blockId: string, named: string, now: number, receipt: DissolvedLibraryNode): TrashUnlinked['values'] {
+  const values = statement(
+    db,
+    'SELECT v.id AS id, v.value AS value, bp.block_id AS holder FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE v.ref_block_id = ?',
+  ).all(blockId) as Array<{ id: string; value: string; holder: string }>
+  const holders: TrashUnlinked['values'] = []
+  for (const { id: valueId, value: label, holder } of values) {
+    const plainId = newBlockId(now)
+    const shown = label !== '' ? label : named
+    statement(db, 'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)').run(plainId, shown, now, now)
+    statement(db, "UPDATE block_property_values SET ref_block_id = ?, value = '', updated_at = ? WHERE id = ?").run(plainId, now, valueId)
+    receipt.values.push({ valueId, plainId, label })
+    holders.push({ holderId: holder, plainId, ...(label !== '' ? { label } : {}) })
+  }
+  return holders
+}
+
 /** Delete a top-level Library row: everywhere, or keeping it where it is. */
 export function dissolveLibraryNode(ctx: Ctx, blockId: string, everywhere = false): DissolvedLibraryNode {
   const { db } = ctx
@@ -154,12 +183,12 @@ export function dissolveLibraryNode(ctx: Ctx, blockId: string, everywhere = fals
     LIBRARY_BLOCK_ID,
   ) as number
   if (filed === 0) throw AppError.invalidInput('Only a Library row is dissolved.')
-  const node = statement(db, 'SELECT content, note FROM blocks WHERE id = ?').get(blockId) as
-    | { content: string; note: string }
+  const node = statement(db, 'SELECT content, note, kind FROM blocks WHERE id = ?').get(blockId) as
+    | { content: string; note: string; kind: string | null }
     | undefined
   if (node === undefined) throw AppError.notFound(blockId)
 
-  const now = nowMs()
+  const now = clockNow()
   const live = livenessOf(db)
   const text = stripOrgLinks(node.content)
   const receipt: DissolvedLibraryNode = { blockId, copies: [], standIns: [], mentions: [], values: [] }
@@ -169,6 +198,7 @@ export function dissolveLibraryNode(ctx: Ctx, blockId: string, everywhere = fals
   // the node at each, and Restore shows it there again.
   const [home, ...others] = everywhere ? [] : outsidePlaces(db, blockId, live)
   const touched: string[] = []
+  const holders: TrashUnlinked['values'] = []
 
   db.transaction(() => {
     if (home !== undefined) {
@@ -217,19 +247,14 @@ export function dissolveLibraryNode(ctx: Ctx, blockId: string, everywhere = fals
       receipt.mentions.push({ blockId: id, before, after })
     }
 
-    const values = statement(db, 'SELECT id FROM block_property_values WHERE ref_block_id = ?', { pluck: true }).all(blockId) as string[]
-    for (const valueId of values) {
-      const plainId = newBlockId(now)
-      statement(db, 'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)').run(plainId, text, now, now)
-      statement(db, 'UPDATE block_property_values SET ref_block_id = ?, updated_at = ? WHERE id = ?').run(plainId, now, valueId)
-      receipt.values.push({ valueId, plainId })
-    }
+    holders.push(...plainValues(db, blockId, nodeValueLabel(node.content, node.kind), now, receipt))
   })()
 
   if (home === undefined) {
     trashBlock(ctx, blockId)
     // The rows that stood for it go too, with what they held.
     for (const id of receipt.everywhere?.standIns ?? []) trashBlock(ctx, id)
+    if (everywhere) keepUnlinked(db, receipt, holders)
   } else {
     // Out of the Library, and the copies and what they hold filed as any
     // row is (a value a copy's field holds, a row it shares).
@@ -237,6 +262,20 @@ export function dissolveLibraryNode(ctx: Ctx, blockId: string, everywhere = fals
   }
   ctx.requestOrgSync()
   return receipt
+}
+
+/**
+ * What a Delete everywhere made plain, kept on the node's trash row, so the
+ * Trash's Restore points it back days later or on another computer
+ * (`trash-relink.ts`, docs/plans/restore-puts-links-back.md). A mention
+ * whose text, or a value whose label, holds a line break is left out: the
+ * trash file keeps each on one drawer line, so it would not read back as it
+ * is.
+ */
+function keepUnlinked(db: Database, receipt: DissolvedLibraryNode, values: TrashUnlinked['values']): void {
+  const mentions = receipt.mentions.filter(m => !/[\r\n]/u.test(m.before)).map(m => ({ blockId: m.blockId, before: m.before }))
+  const column = unlinkedColumn({ mentions, values: values.filter(v => !/[\r\n]/u.test(v.label ?? '')) })
+  if (column !== null) statement(db, 'UPDATE trash SET unlinked = ? WHERE block_id = ? AND root_id IS NULL').run(column, receipt.blockId)
 }
 
 /** Keep it where it is, undone at the home place: the tags back on, the @ back, the Library entry back where it stood. */
@@ -285,7 +324,7 @@ function unshareCopies(db: Database, copies: DissolvedLibraryNode['copies']): st
 /** Undo of `dissolveLibraryNode`: the node, its places, its tags, its links. */
 export function undissolveLibraryNode(ctx: Ctx, receipt: DissolvedLibraryNode): void {
   const { db } = ctx
-  const now = nowMs()
+  const now = clockNow()
   const { kept } = receipt
   if (kept === undefined) restoreBlock(ctx, receipt.blockId)
   for (const id of receipt.everywhere?.standIns ?? []) restoreBlock(ctx, id)
@@ -303,8 +342,9 @@ export function undissolveLibraryNode(ctx: Ctx, receipt: DissolvedLibraryNode): 
       statement(db, 'UPDATE blocks SET content = ?, updated_at = ? WHERE id = ?').run(s.before, now, s.blockId)
     }
     for (const v of receipt.values) {
-      statement(db, 'UPDATE block_property_values SET ref_block_id = ?, updated_at = ? WHERE id = ?').run(
+      statement(db, 'UPDATE block_property_values SET ref_block_id = ?, value = ?, updated_at = ? WHERE id = ?').run(
         receipt.blockId,
+        v.label,
         now,
         v.valueId,
       )

@@ -28,7 +28,7 @@ import { isUtf8 } from 'node:buffer'
 import { mkdir, open } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { CALENDAR_DIR, LIBRARY_DIR } from '@aleph/org'
-import { CLOUD_ONLY_CODE, ONLINE_ONLY_CODE, present } from '@aleph/shared'
+import { CLOUD_ONLY_CODE, ONLINE_ONLY_CODE, present, now as clockNow } from '@aleph/shared'
 import { blobId, blobOfBytes, type OrgFileRecord } from './org-file-state.js'
 import { askCloudForFile, downloadByReading, isOnlineOnly } from './platform.js'
 
@@ -172,9 +172,9 @@ export function waitForCloud(dir: string, listing: FolderListing, ms: number, on
   for (const path of asked) askCloudForFile(join(dir, path))
   const waits = ms > 0 ? ` and waits up to ${String(Math.round(ms / 1000))} s` : ''
   console.warn(`[org] iCloud keeps ${asked.join(', ')} online only; Aleph asked for ${asked.length === 1 ? 'it' : 'them'}${waits}`)
-  const until = Date.now() + ms
+  const until = clockNow() + ms
   let now = listing
-  while (Date.now() < until) {
+  while (clockNow() < until) {
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, CLOUD_POLL_MS)
     now = listOrgFiles(dir)
     if (cloudOnly(now).length === 0) break
@@ -203,7 +203,7 @@ export function fetchKeptOnline(files: ReadonlyMap<string, string>): void {
  * it is. The reader takes it as away, and nothing writes over it.
  */
 export function askAway(file: string, code: string): void {
-  const now = Date.now()
+  const now = clockNow()
   if (now - (askedAt.get(file) ?? -Infinity) < ASK_AGAIN_MS) return
   askedAt.set(file, now)
   console.warn(`[workspace] ${file} is kept online only (${code}): Aleph asked for it, and writes nothing over it until it is back`)

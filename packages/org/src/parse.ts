@@ -228,7 +228,7 @@ const TEXT_KEYS: Readonly<Record<string, TextKey>> = {
 const words = (v: string): string[] => v.trim().split(/\s+/u).filter(x => x.length > 0)
 
 /** The other drawer keys: each reads its value its own way. */
-const DRAWER_READERS: Readonly<Record<string, (cur: OrgBlock, v: string, zone: string) => void>> = {
+const DRAWER_READERS: Readonly<Record<string, (cur: OrgBlock, v: string, zone: string, whole: string) => void>> = {
   ':ID:': (cur, v) => { cur.id = v.trim() },
   ':CREATED:': (cur, v, zone) => { cur.createdAt = parseCreatedValue(v, zone) },
   ':UPDATED:': (cur, v, zone) => { cur.updatedAt = parseCreatedValue(v, zone) },
@@ -239,6 +239,16 @@ const DRAWER_READERS: Readonly<Record<string, (cur: OrgBlock, v: string, zone: s
   // A place it held, the trash file's too.
   ':TRASHED_FROM:': (cur, v) => { cur.trashedFrom.push(v.trim()) },
   ':TRASHED_FROM+:': (cur, v) => { cur.trashedFrom.push(v.trim()) },
+  // What a Delete everywhere made plain, the trash file's too
+  // (docs/plans/restore-puts-links-back.md): a row's text is kept whole, the
+  // spaces it ends in included, so the line is read before its end is
+  // trimmed, and only the one space after the key goes.
+  ':TRASHED_MENTION:': (cur, _v, _zone, whole) => { cur.trashedMentions.push(afterKeySpace(whole)) },
+  ':TRASHED_MENTION+:': (cur, _v, _zone, whole) => { cur.trashedMentions.push(afterKeySpace(whole)) },
+  ':TRASHED_VALUE:': (cur, _v, _zone, whole) => { cur.trashedValues.push(afterKeySpace(whole)) },
+  ':TRASHED_VALUE+:': (cur, _v, _zone, whole) => { cur.trashedValues.push(afterKeySpace(whole)) },
+  // The row and the field a value's node left: ids and a key alone.
+  ':TRASHED_FIELD:': (cur, v) => { cur.trashedField = v.trim() },
   // The node's other names (docs/plans/other-names.md).
   ':ALIASES:': (cur, v) => { cur.aliases = parseAliases(v) },
   ':TYPE:': (cur, v) => { cur.propType = v.trim() },
@@ -289,12 +299,21 @@ const DRAWER_READERS: Readonly<Record<string, (cur: OrgBlock, v: string, zone: s
   ':TEXT:': (cur, v) => { cur.typedText = v.replace(/^[ \t]+/u, '') },
 }
 
+/** A drawer value with the one space after its key taken off, and nothing else. */
+function afterKeySpace(v: string): string {
+  return v.startsWith(' ') ? v.slice(1) : v
+}
+
 function taskOf(cur: OrgBlock): NonNullable<OrgBlock['tagTask']> {
   return (cur.tagTask ??= { mode: null, field: null, done: null, todo: null })
 }
 
-/** A property-drawer line, read without its indent, applied to `cur`. */
-function readDrawerLine(cur: OrgBlock, t: string, zone: string): void {
+/**
+ * A property-drawer line, read without its indent, applied to `cur`.
+ * `whole` is the line with its end kept, for the readers that keep a text
+ * whole (`:TRASHED_MENTION:`).
+ */
+function readDrawerLine(cur: OrgBlock, t: string, zone: string, whole: string = t): void {
   // A line with no second ':' is dropped, as is anything not starting with ':'.
   if (!t.startsWith(':')) return
   const colon = t.indexOf(':', 1)
@@ -308,7 +327,7 @@ function readDrawerLine(cur: OrgBlock, t: string, zone: string): void {
   }
   const reader = Object.hasOwn(DRAWER_READERS, key) ? DRAWER_READERS[key] : undefined
   if (reader !== undefined) {
-    reader(cur, value, zone)
+    reader(cur, value, zone, whole.slice(colon + 1))
     return
   }
   // `:key+:` adds a value to `key`, as in Org: Aleph writes a field's later
@@ -460,8 +479,7 @@ function parseLines(content: string, zone: string): OrgBlock[] {
       inProps = false
     } else if (inProps) {
       // The chain reads the line without its indent.
-      // The chain reads the line without its indent.
-      readDrawerLine(cur, d, zone)
+      readDrawerLine(cur, d, zone, trimStart(line))
     } else if (hasBlock) {
       readBodyLine(cur, read, t)
     }

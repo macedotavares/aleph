@@ -13,7 +13,7 @@ import { FIELDS_KIND, TAGS_BLOCK_ID } from '@aleph/org'
 import type { RestoredBlock } from '@aleph/shared'
 import { getTagContainer, syncTagTemplate } from './tag-blocks.js'
 import { fieldsParentsOfBlock, reconcileTagFields } from './typed-field-rows.js'
-import { AppError, nowMs, type Ctx, type WriteSteps } from './context.js'
+import { AppError, type Ctx, type WriteSteps } from './context.js'
 import { fileIfOrphaned, reconcileSubtree } from './library-filing.js'
 import { ensureTagColors } from './tag-colors.js'
 import { isTagContainerOnTag } from './tag-routing.js'
@@ -31,6 +31,7 @@ import { rebindKeysTo } from './adhoc-properties.js'
 import { isFieldNameTaken } from './property-definitions.js'
 import { isNameHeldOnHolders } from './properties-anchor.js'
 import { isCopyDeclined, noteCopyBroughtBack, noteCopyTakenOut } from './template-declines.js'
+import { now as clockNow } from '@aleph/shared/clock'
 
 export function trashBlock(ctx: Ctx, blockId: string): void {
   // A block gone for good has nothing to trash: a redo reaching a tag a
@@ -41,7 +42,7 @@ export function trashBlock(ctx: Ctx, blockId: string): void {
   if (takeAwayEmpty(ctx, blockId)) return
   // A tag holds its Fields from the start, and they go with it.
   if (isTagContainerOnTag(ctx, blockId, [FIELDS_KIND])) throw AppError.invalidInput('A tag’s Fields go with the tag.')
-  const now = nowMs()
+  const now = clockNow()
   // Captured before the trash row lands, so the containers are still
   // reachable; reconciled after, so they see the block as gone.
   const fieldsParents = fieldsParentsOfBlock(ctx, blockId)
@@ -172,7 +173,7 @@ export function restoreBlock(ctx: Ctx, blockId: string): RestoredBlock {
   for (const copy of cascadedCopies(ctx, blockId, trashedAt)) restoreBlock(ctx, copy)
   // A tag's Fields or Template beside a live one of its kind joins it, its
   // copies back first, and leaves no step for an undo (backlog #155).
-  const joinedContainer = joinRestoredContainer(ctx, blockId, nowMs())
+  const joinedContainer = joinRestoredContainer(ctx, blockId, clockNow())
   if (joinedContainer !== null) {
     ctx.requestOrgSync()
     return { joinedInto: joinedContainer }
@@ -214,7 +215,7 @@ function freeRestoredFieldName(ctx: Ctx, id: string): void {
   let n = 2
   while (taken(`${name} ${String(n)}`)) n++
   const next = `${name} ${String(n)}`
-  const now = nowMs()
+  const now = clockNow()
   statement(db, 'UPDATE blocks SET content = ?, updated_at = ? WHERE id = ?').run(next, now, id)
   statement(db, 'UPDATE block_properties SET key = ?, updated_at = ? WHERE property_id = ?').run(next, now, id)
 }
@@ -262,7 +263,7 @@ function joinRestoredTag(ctx: Ctx, blockId: string): string | null {
     { pluck: true },
   ).get(TAGS_BLOCK_ID, name, blockId) as string | undefined
   if (live === undefined) return null
-  const now = nowMs()
+  const now = clockNow()
   joinTag(ctx, now, live, blockId, name)
   if (blocksAtOrBelow(db, name).length > 0) syncTagTemplate(ctx, name, now)
   return live

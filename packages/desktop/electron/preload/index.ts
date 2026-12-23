@@ -7,12 +7,17 @@
 
 import { contextBridge, ipcRenderer } from 'electron'
 import type { ChangeSet, TrashedAssets, UnreadFile, UpdateState } from '@aleph/shared'
+// The clock alone, by its own entry: the package's whole entry would bring
+// its dependencies into a preload that a sandbox lets require none.
+import { offsetFromArgv } from '@aleph/shared/clock'
 
 const api = {
   /** The efficiency audit's switch, `ALEPH_AUDIT=1`: the window counts its renders too (`src/lib/audit.ts`). */
   audit: process.env['ALEPH_AUDIT'] === '1',
   /** The e2e harness's `ALEPH_VERIFY_CHANGES=1`: the window checks what it shows after each landing (EA6, `src/lib/shown-check.ts`). */
   verifyChanges: process.env['ALEPH_VERIFY_CHANGES'] === '1',
+  /** The app clock's offset in milliseconds, which the main process passes in the window's argv (`--aleph-clock-offset`); 0 with none. */
+  clockOffset: offsetFromArgv(process.argv),
 
   /**
    * Call a data-layer channel. `channel` is validated against the handler
@@ -373,6 +378,9 @@ const api = {
     ipcRenderer.invoke('aleph:set_preview_site', site, answer),
   linkPreview: (url: string): Promise<unknown> => ipcRenderer.invoke('aleph:link_preview', url),
   forgetLinkPreview: (url: string): Promise<unknown> => ipcRenderer.invoke('aleph:forget_link_preview', url),
+  // The phone's copy of a card's picture (backlog #1788): made on the window's worker, written by the main process.
+  linkPictureWanted: (url: string): Promise<boolean> => ipcRenderer.invoke('aleph:link_picture_wanted', url),
+  writeLinkPicture: (url: string, bytes: ArrayBuffer): Promise<boolean> => ipcRenderer.invoke('aleph:write_link_picture', url, bytes),
   setPreviewsOn: (on: boolean): Promise<unknown> => ipcRenderer.invoke('aleph:set_previews_on', on),
 }
 

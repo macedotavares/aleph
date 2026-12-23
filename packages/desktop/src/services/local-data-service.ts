@@ -1,4 +1,4 @@
-import type { SelectionFacts, SetFieldReceipt, SetFieldRequest, TaggedBlock } from '@aleph/shared'
+import type { RestoredFromTrash, SelectionFacts, SetFieldReceipt, SetFieldRequest, TaggedBlock, TrashRestoreUndo } from '@aleph/shared'
 import type { ChildPlace, ChildrenWindowRead, MadeUnder, ClearedTemplateMark, ConvertedToClone, EntriesWindowRead, RemovedValue, RemovedRow, ReboundValue, RebindText, ListWindow, Clipping, MoveFill, OutlineEdit, OutlineEditAnswer, OwnTagRole, InverseRelation, MapPin, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, LongWriteProgress, DayRows, WorkspaceOp, UnreadFile, KeptFormula } from '@aleph/shared'
 import type {
   CaptureDraft,
@@ -81,6 +81,7 @@ import type {
 } from '@aleph/shared'
 import * as ipc from '../lib/ipc.js'
 import * as selectionIpc from '../lib/selection-ipc.js'
+import * as trashIpc from '../lib/trash-ipc.js'
 import { getCalendarTags, getDrawnTemplate } from '../lib/calendar-ipc.js'
 import { createFieldFormula, readFormulaValues } from '../lib/formula-ipc.js'
 import { getTagTextBy, setRowBuilding, setTagTextBy } from '../lib/tag-text-ipc.js'
@@ -371,8 +372,14 @@ export interface LocalDataService {
    * cancel, rolls back and ends `cancelled`, its call refused.
    */
   cancelLongWrite(id: number): Promise<boolean>
-  /** Restore from the Trash view: one undo step where history records. */
-  restoreFromTrash(blockId: string): Promise<void>
+  /**
+   * Restore from the Trash view: one undo step where history records. It
+   * puts back the links a Delete everywhere made plain, and returns the row
+   * and field a value's entry left (docs/plans/restore-puts-links-back.md).
+   */
+  restoreFromTrash(blockId: string): Promise<RestoredFromTrash>
+  /** The undo of `restoreFromTrash`: the links plain again, the block in the Trash with its records. */
+  unrestoreFromTrash(undo: TrashRestoreUndo): Promise<void>
   deleteForGood(ids: string[]): Promise<void>
   emptyTrash(): Promise<void>
   isBlockTrashed(blockId: string): Promise<boolean>
@@ -479,7 +486,7 @@ export interface LocalDataService {
   /** Places the Graph found by slot, as of the change set its copy held: how many were saved. */
   saveGraphPlaces(places: GraphPlaces): Promise<number>
   clearGraphPositions(): Promise<void>
-  setBlockKind(blockId: string, kind: BlockKind | null): Promise<void>
+  setBlockKind(blockId: string, kind: BlockKind | null, opts?: { keepLabels?: boolean }): Promise<void>
   /** A code block's header (C3): its language first; null names none. */
   setCodeHeader(blockId: string, header: string | null): Promise<void>
   /**
@@ -700,7 +707,8 @@ class ElectronLocalDataService implements LocalDataService {
   onWorkspaceUnread(callback: (files: UnreadFile[]) => void) { return onWorkspaceUnread(callback) }
   onLongWrite(callback: (progress: LongWriteProgress) => void) { return ipc.onLongWrite(callback) }
   cancelLongWrite(id: number) { return ipc.cancelLongWrite(id) }
-  async restoreFromTrash(blockId: string) { await this.restoreBlock(blockId) }
+  restoreFromTrash(blockId: string) { return trashIpc.restoreFromTrash(blockId) }
+  unrestoreFromTrash(undo: TrashRestoreUndo) { return trashIpc.unrestoreFromTrash(undo) }
   deleteForGood(ids: string[]) { return ipc.deleteForGood(ids) }
   emptyTrash() { return ipc.emptyTrash() }
   isBlockTrashed(blockId: string) { return ipc.isBlockTrashed(blockId) }
@@ -791,7 +799,7 @@ class ElectronLocalDataService implements LocalDataService {
   getGraphMembership(ids: readonly string[]) { return ipc.getGraphMembership(ids) }
   saveGraphPlaces(places: GraphPlaces) { return ipc.saveGraphPlaces(places) }
   clearGraphPositions() { return ipc.clearGraphPositions() }
-  setBlockKind(blockId: string, kind: BlockKind | null) { return ipc.setBlockKind(blockId, kind) }
+  setBlockKind(blockId: string, kind: BlockKind | null, opts?: { keepLabels?: boolean }) { return ipc.setBlockKind(blockId, kind, opts) }
   setCodeHeader(blockId: string, header: string | null) { return ipc.setCodeHeader(blockId, header) }
   clipPassage(hostId: string, passage: string, place: string, path: string) { return ipc.clipPassage(hostId, passage, place, path) }
   listClippings(path: string, hostId: string | null) { return ipc.listClippings(path, hostId) }

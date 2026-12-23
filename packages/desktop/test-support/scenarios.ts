@@ -8,7 +8,7 @@
 
 import { randomUUID } from 'node:crypto'
 import Database from 'better-sqlite3'
-import { newBlockId, present, type WorkspaceOp } from '@aleph/shared'
+import { FAVORITES_BLOCK_ID, FORMULA_KIND, newBlockId, present, type BlockKind, type WorkspaceOp } from '@aleph/shared'
 import { addTag, addTagToBlocks, removeTag, putTagBackOnBlocks, removeTagFromBlocks } from '../electron/main/services/tag-edits.js'
 import { setFieldOnBlocks, undoSetFieldOnBlocks } from '../electron/main/services/selection-fields.js'
 import { createBlock, setTaskState, setBlockNote, updateBlock } from '../electron/main/services/block-edits.js'
@@ -30,6 +30,7 @@ import { reifyPlacementToWrapper } from '../electron/main/services/clones.js'
 import { applyOutlineEdit } from '../electron/main/services/outline-edit.js'
 import { moveFilling } from '../electron/main/services/field-from-parent.js'
 import { rebindValue, removeValue, restoreRemovedValue } from '../electron/main/services/value-removal.js'
+import { restoreFromTrash, unrestoreFromTrash } from '../electron/main/services/trash-relink.js'
 import { applyChildTags, setTagChildTag } from '../electron/main/services/tag-children.js'
 import { restoreBlocks, trashBlock, trashBlocks } from '../electron/main/services/trash.js'
 import { deleteForGood, emptyTrash } from '../electron/main/services/trash-view.js'
@@ -49,6 +50,8 @@ import { addTagSlotRow } from '../electron/main/services/tag-containers.js'
 import { fieldRowId } from '../electron/main/services/tag-fields.js'
 import { setBlockView } from '../electron/main/services/views.js'
 import { deleteRendering } from '../electron/main/services/delete-rendering.js'
+import { pinBlock } from '../electron/main/services/favorites.js'
+import { setBlockKind } from '../electron/main/services/search.js'
 import { makeKeptPage } from '../electron/main/services/keep-page.js'
 import { namePlaceHere, setPlaceQuiet, stampMadeAt } from '../electron/main/services/places.js'
 import {
@@ -61,12 +64,14 @@ import {
   NOTE_TAG,
   PERSON,
   PROJECT,
+  SHARED,
   STATUS,
   STEP,
   TASK,
   TODO,
   WRITE,
   placementOf,
+  storedFormula,
   BASE_SCENARIOS,
   type Check,
 } from './writer-workspace.js'
@@ -585,7 +590,141 @@ const LAST_PATHS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check: C
       check('the other text kept beside the row')
     },
   ],
+  // The Trash's Restore puts back what a Delete everywhere made plain, and a
+  // value's entry keeps its row and field (docs/plans/restore-puts-links-back.md).
+  [
+    'after a node deleted everywhere, a mention edited, its Restore from the Trash, undone and done again',
+    (ctx, check) => {
+      const one = createBlock(ctx, `See [[id:${SHARED}][A shared node]] first`, null, HOME, 'zx').block.id
+      createBlock(ctx, `And [[id:${SHARED}][A shared node]] again`, null, HOME, 'zy')
+      addPropertyValue(ctx, { id: fieldRowId(WRITE, DIRECTOR), blockId: WRITE, propertyId: DIRECTOR }, 'A shared node', SHARED)
+      check('two mentions and a value of a Library node')
+      dissolveLibraryNode(ctx, SHARED, true)
+      check('deleted everywhere, its record on its trash row')
+      updateBlock(ctx, one, 'See A shared node first, edited', null)
+      check('a mention edited since')
+      const r = restoreFromTrash(ctx, SHARED)
+      check('restored, the unchanged mention and the value pointed back')
+      unrestoreFromTrash(ctx, { blockId: SHARED, relinked: r.relinked, from: r.from })
+      check('the Restore undone, the record back')
+      restoreFromTrash(ctx, SHARED)
+      check('restored again')
+    },
+  ],
+  [
+    'after a value made in its field and removed to the Trash, its Restore undone and done again, and a typed value a pick replaced',
+    (ctx, check) => {
+      const node = createBlock(ctx, 'A director who went', null, null, '').block.id
+      const value = addPropertyValue(ctx, { id: fieldRowId(PROJECT, DIRECTOR), blockId: PROJECT, propertyId: DIRECTOR }, 'A director who went', node).id
+      check('a value made in its field')
+      removeValue(ctx, value, true)
+      check('removed to the Trash, its row and field kept')
+      const r = restoreFromTrash(ctx, node)
+      check('restored to the Library')
+      unrestoreFromTrash(ctx, { blockId: node, relinked: r.relinked, from: r.from })
+      check('the Restore undone, its row and field back')
+      restoreFromTrash(ctx, node)
+      check('restored again')
+      const typed = createBlock(ctx, 'Typed before a pick', null, null, '').block.id
+      const second = addPropertyValue(ctx, { id: fieldRowId(STEP, DIRECTOR), blockId: STEP, propertyId: DIRECTOR }, 'Typed before a pick', typed).id
+      check('a second value typed in its field')
+      rebindValue(ctx, second, PERSON, 'Ana', false, { entered: 'Typed before a pick' })
+      check('a pick replaced it, its node in the Trash with its row and field')
+    },
+  ],
+]
+
+/**
+ * What the load walk found once the Trash's Restore joined it (2026-12-23,
+ * docs/plans/restore-puts-links-back.md): after each case's last step the
+ * index held what a load of the files it saved doesn't build. All three are
+ * fixed and pass everywhere: Delete everywhere's plain node keeps a value's
+ * own label (backlog #1809) and a code block's lines (#1810), and a pin taken
+ * off a row whose one place is under a deleted row leaves it in the Trash
+ * with that row (#1811).
+ */
+const WALK_FINDS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check: Check) => void]> = [
+  [
+    'after a value labelled other than its node, the node deleted everywhere',
+    (ctx, check) => {
+      addPropertyValue(ctx, { id: fieldRowId(WRITE, DIRECTOR), blockId: WRITE, propertyId: DIRECTOR }, 'Another name for it', SHARED)
+      check('a value naming the node under another label')
+      dissolveLibraryNode(ctx, SHARED, true)
+      check('deleted everywhere: the plain node holds the node’s name, the value its own label')
+    },
+  ],
+  [
+    'after a code block of three lines, named by a value, deleted everywhere',
+    (ctx, check) => {
+      setBlockKind(ctx, SHARED, 'code')
+      updateBlock(ctx, SHARED, 'first line\n  * a list item\nlast line\n', null)
+      addPropertyValue(ctx, { id: fieldRowId(WRITE, DIRECTOR), blockId: WRITE, propertyId: DIRECTOR }, 'first line\n  * a list item\nlast line\n', SHARED)
+      check('a value naming a code block')
+      dissolveLibraryNode(ctx, SHARED, true)
+      check('deleted everywhere: the plain node holds the three lines, as a row')
+    },
+  ],
+  [
+    'after a pinned row under a deleted row, a pinned row under it placed there too, and the first one’s pin taken away',
+    (ctx, check) => {
+      const row = createBlock(ctx, 'A row its pin keeps', null, STEP, 'zz').block.id
+      pinBlock(ctx, row)
+      const under = createBlock(ctx, 'A tagged row under it', null, row, 'a0').block.id
+      addTag(ctx, under, 'task')
+      const further = createBlock(ctx, 'A pinned row further down', null, under, 'a0').block.id
+      pinBlock(ctx, further)
+      createPlacement(ctx, further, row, 'a1')
+      check('a row under the step, kept by its pin, with rows under it')
+      trashBlock(ctx, STEP)
+      check('the step deleted, the row kept by its pin')
+      deleteRendering(ctx, placementOf(ctx.db, row, FAVORITES_BLOCK_ID))
+      check('its pin taken away: its one place is under the deleted step')
+    },
+  ],
+]
+
+/**
+ * A row's kind changed while a value names it under a label of its own that
+ * the row's name under the new kind equals: the label follows the row from
+ * then on, stored empty, as a load of the files reads it (backlog #1730). By
+ * the kind alone, as the writer's walk and a code block's menu change it, and
+ * with the text in one write, as the window makes a formula and unmakes it.
+ */
+const KIND_CHANGES: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check: Check) => void]> = [
+  [
+    'after values labelled as the name a row takes when its kind changes, by its kind alone and with its text (#1730)',
+    (ctx, check) => {
+      const field = (holder: string) => ({ id: fieldRowId(holder, DIRECTOR), blockId: holder, propertyId: DIRECTOR })
+      const made = (text: string, kind: string | null) => {
+        const id = createBlock(ctx, text, null, HOME, 'zz').block.id
+        if (kind !== null) setBlockKind(ctx, id, kind)
+        return id
+      }
+      const kindAndText = (id: string, content: string, before: BlockKind | null, after: BlockKind | null) => {
+        const was = ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id) as string
+        applyOutlineEdit(ctx, { ops: [{ kind: 'text', blockId: id, content, before: was, at: Date.now(), rowKind: { before, after } }] })
+      }
+      // Each row keeps the kind it ends with, so a load of the files at the end reads every label.
+      const condition = made(storedFormula('=IF(x="203";1;0)'), null)
+      addPropertyValue(ctx, field(STEP), 'IF(x="203";1;0)', condition)
+      const rate = made('Rate =1+2', FORMULA_KIND)
+      addPropertyValue(ctx, field(DETAIL), 'Rate =1+2', rate)
+      const share = made('Share =1/2', null)
+      addPropertyValue(ctx, field(PROJECT), 'Share', share)
+      const total = made('Total =3', FORMULA_KIND)
+      addPropertyValue(ctx, field(PERSON), 'Sum', total)
+      check('four values, each labelled as the name its row takes when its kind changes')
+      setBlockKind(ctx, condition, FORMULA_KIND)
+      check('a plain row holding a formula’s text made a formula by its kind alone: its label is its name')
+      setBlockKind(ctx, rate, null)
+      check('a formula made a plain row by its kind alone: its label is its name')
+      kindAndText(share, 'Share =1/2', null, FORMULA_KIND)
+      check('a plain row made a formula with its text as it stands, in one write')
+      kindAndText(total, 'Sum', FORMULA_KIND, null)
+      check('a formula made a plain row with a new text, in one write')
+    },
+  ],
 ]
 
 /** The writer's cases, then the gaps' and the many-row calls'. */
-export const SCENARIOS = [...BASE_SCENARIOS, ...GAP_SCENARIOS, ...MANY_ROWS, ...LAST_PATHS] as const
+export const SCENARIOS = [...BASE_SCENARIOS, ...GAP_SCENARIOS, ...MANY_ROWS, ...LAST_PATHS, ...WALK_FINDS, ...KIND_CHANGES] as const

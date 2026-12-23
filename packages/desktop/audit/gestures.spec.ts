@@ -16,7 +16,7 @@ import type { Locator, Page } from 'playwright'
 import { present } from '@aleph/shared'
 import { gotoSection } from '../e2e/workspace.js'
 import { invokeIn, openSession, saveRun, type Session } from './harness.js'
-import { pageSteps } from './page-steps.js'
+import { pageSteps, type StepFilter } from './page-steps.js'
 import { findTargets } from './targets.js'
 
 const label = process.env['AUDIT_LABEL'] ?? 'run'
@@ -31,9 +31,12 @@ const PEER = process.env['AUDIT_PEER'] !== '0'
 
 /**
  * `AUDIT_ONLY=<step names, comma apart>` runs those steps alone, for a probe of
- * one gesture; set-up that is no step of its own still runs.
+ * one gesture; set-up that is no step of its own still runs. A name that holds
+ * a comma itself ("Move to…, typing") is picked when it stands whole between
+ * two of the list's commas, or at one of its ends (backlog #1505).
  */
-const ONLY = process.env['AUDIT_ONLY'] === undefined ? null : new Set(process.env['AUDIT_ONLY'].split(','))
+const ONLY_LIST = process.env['AUDIT_ONLY']
+const ONLY: StepFilter | null = ONLY_LIST === undefined ? null : { has: (name) => `,${ONLY_LIST},`.includes(`,${name},`) }
 
 /**
  * The caret at the end of a row in the main outline: the `index`th of the
@@ -291,8 +294,7 @@ test('the gestures', async () => {
     // Formula rows (FX2, docs/plans/fx2-formula-rows.md, 2.12), on the day:
     // three numbers and a SUM over the rows above them, then one over a
     // thousand. Esc leaves a row with no caret anywhere, so the number a
-    // formula reads is reached by a click in the set-up. AUDIT_ONLY can't name
-    // the two steps with a comma in their names.
+    // formula reads is reached by a click in the set-up.
     const paste = async (text: string) => {
       await s.app.evaluate(({ clipboard }, t) => clipboard.writeText(t), text)
       await s.page.keyboard.press('Meta+v')
@@ -744,7 +746,6 @@ test('the gestures', async () => {
       const row = s.page.locator('.outline-item-row[data-placement-id]', { has: s.page.locator(':focus') }).first()
       for (let i = 0; i < 3 && (await row.locator(':scope > .task-checkbox[aria-checked="false"]').count()) === 0; i++) await s.page.keyboard.press('Meta+Enter')
     }
-    // The name has no comma: the budget tool splits AUDIT_ONLY on commas (backlog #1590).
     await step('Tick done on a selection', async () => {
       await s.page.locator('[data-action="selection.tick-done"]').click()
       // Both rows ticked: the two tasks the set-up made read done.

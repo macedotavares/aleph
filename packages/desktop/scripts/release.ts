@@ -15,6 +15,7 @@ import { existsSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { outsidePulls, releaseNotes, type PullRequest } from './release-notes'
 import { fetchSources } from './release-sources'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -80,6 +81,19 @@ function problems(id: string | null, key: unknown): string[] {
   return found
 }
 
+/** The release's text, with the pull requests other people made since the tag before this one. */
+function notes(): string {
+  const previous = out('git', ['describe', '--tags', '--abbrev=0', '--match', 'v*', `${tag}^`])
+  const commits = new Set(out('git', ['rev-list', `${previous}..${tag}`]).split('\n'))
+  const pulls: PullRequest[] = []
+  for (let page = 1; ; page += 1) {
+    const found = JSON.parse(out('gh', ['api', `repos/${REPO}/pulls?state=closed&per_page=100&page=${String(page)}`])) as PullRequest[]
+    pulls.push(...found)
+    if (found.length < 100) break
+  }
+  return releaseNotes(version, outsidePulls(pulls, commits, GH_USER))
+}
+
 async function main(): Promise<void> {
   console.log(`Release ${tag}`)
   const id = identity()
@@ -94,6 +108,9 @@ async function main(): Promise<void> {
     return
   }
   if (id === null || key === null) return
+  // Read before the build, so a failed lookup costs no build.
+  const text = notes()
+  console.log(text)
   const env = { ...process.env, ...key }
   // A folder left by an earlier run would put its files into this release.
   rmSync(OUT, { recursive: true, force: true })
@@ -140,18 +157,7 @@ async function main(): Promise<void> {
     console.log(`Dry run: ${String(files.length)} files in ${OUT}, nothing published.`)
     return
   }
-  run('gh', [
-    'release',
-    'create',
-    tag,
-    '--repo',
-    REPO,
-    '--title',
-    `Aleph ${version}`,
-    '--notes',
-    `Aleph ${version}. Download the disk image, or let a running Aleph update itself.`,
-    ...files,
-  ])
+  run('gh', ['release', 'create', tag, '--repo', REPO, '--title', `Aleph ${version}`, '--notes', text, ...files])
   console.log(`Published https://github.com/${REPO}/releases/tag/${tag}`)
 }
 

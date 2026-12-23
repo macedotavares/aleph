@@ -11,7 +11,7 @@ import { LIBRARY_BLOCK_ID,
   type ClipboardSourceRow,
   type CopiedRows,
   type PasteTarget,
-  type TaskState, present } from '@aleph/shared'
+  type TaskState, present, now as clockNow } from '@aleph/shared'
 import { useSelectionContext } from '../../contexts/SelectionContext.js'
 import { useCollapseContext } from '../../contexts/CollapseContext.js'
 import { useOutlinerContext } from '../../contexts/OutlinerContext.js'
@@ -1638,8 +1638,8 @@ export function useOutlinerShortcuts(
 // as for the arrow keys (`OutlinerContext`): when an undo takes away a day's
 // only row, the + takes its place, not the first row of the references
 // below.
-// Anything that owns the keyboard while it is open.
-const KEYBOARD_OWNER = '.overlay-surface, [role="dialog"], .global-search-modal'
+// Anything that owns the keyboard while open. A floating toolbar owns no key: its buttons take no focus (#1746).
+const KEYBOARD_OWNER = '.overlay-surface:not(.floating-toolbar), [role="dialog"], .global-search-modal'
 // A click or an Escape this recent means the user chose where focus went.
 const DELIBERATE_MS = 300
 
@@ -1770,7 +1770,7 @@ export function useFocusKeeper(
       timer = window.setTimeout(() => {
         timer = null
         if (!focusIsLost()) return
-        if (Date.now() - deliberateAt < DELIBERATE_MS || selectingRef.current) {
+        if (clockNow() - deliberateAt < DELIBERATE_MS || selectingRef.current) {
           suspended = true
           return
         }
@@ -1800,18 +1800,18 @@ export function useFocusKeeper(
       scheduleRestore()
     }
     function onPointerDown(e: PointerEvent) {
-      // A press inside a menu or dialog is not a choice of focus: the
-      // menu's Delete removes the row, and focus should follow the outline.
+      // A press inside a menu, a dialog or a toolbar is no choice of focus:
+      // the Delete in each removes rows, and focus should follow the outline.
       const t = e.target as Element | null
-      if (t?.closest?.(KEYBOARD_OWNER)) return
-      deliberateAt = Date.now()
+      if (t?.closest?.(`${KEYBOARD_OWNER}, .floating-toolbar`)) return
+      deliberateAt = clockNow()
     }
     function onKeyDownCapture(e: KeyboardEvent) {
       if (!present(container).contains(document.activeElement)) return
       // Escape is "stop editing". Any other key means a focus loss that
       // follows is the key's doing (Cmd+Shift+Backspace deleting the row), not the
       // click that came before it.
-      deliberateAt = e.key === 'Escape' ? Date.now() : 0
+      deliberateAt = e.key === 'Escape' ? clockNow() : 0
     }
 
     // Resume on a navigation key when nothing holds focus, or when a button

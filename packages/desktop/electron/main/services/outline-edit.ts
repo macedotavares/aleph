@@ -8,7 +8,7 @@
 // row somewhere other than where the window put it: the window then reads
 // its lists again, and the row goes back.
 
-import { newBlockId, type LongWriteKind, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, TEMPLATE_KIND, withFillTokens, type BlockWithPlacement, type CopyOp, type CreateOp, type DrawnOp, type MadeUnder, type MoveOp, type NoteOp, type OutlineEdit, type OutlineEditAnswer, type OutlineOp, type ReifyOp, type RemovedRow, type RestoreOp, type TaskOp, type TaskStateChange, type TextOp, type TrashOp, type UnwrapOp } from '@aleph/shared'
+import { newBlockId, type LongWriteKind, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, TEMPLATE_KIND, withFillTokens, type BlockWithPlacement, type CopyOp, type CreateOp, type DrawnOp, type MadeUnder, type MoveOp, type NoteOp, type OutlineEdit, type OutlineEditAnswer, type OutlineOp, type ReifyOp, type RemovedRow, type RestoreOp, type TaskOp, type TaskStateChange, type TextOp, type TrashOp, type UnwrapOp, now } from '@aleph/shared'
 import { randomUUID } from 'node:crypto'
 import { createBlock, setBlockNote, setTaskState, updateBlock } from './block-edits.js'
 import { findTagBlock, getTagContainer } from './tag-blocks.js'
@@ -150,7 +150,7 @@ export function madeUnder(ctx: Ctx, parentId: string): MadeUnder | null {
   return keepingOwnWrappers(ctx, () => {
     ctx.db.exec('SAVEPOINT made_under')
     try {
-      const at = Date.now()
+      const at = now()
       const id = newBlockId(at)
       // Last in the list, as the unwrap's read ahead places its row: the
       // read needs a row there, and no read of the list's keys.
@@ -311,11 +311,13 @@ function applyText(ctx: Ctx, op: TextOp): void {
   if (kind === undefined) throw AppError.notFound(op.blockId)
   // The row's kind changes with its text, as one write (a formula made or
   // unmade, FX2): refused whole when the row's kind moved since the window read it.
+  // Its labels follow once, with the text, from the name under the kind it had (#1730).
   if (op.rowKind !== undefined) {
     if (kind !== op.rowKind.before) throw AppError.invalidInput(`The row's kind changed since the edit was made: ${op.blockId}`)
-    setBlockKind(ctx, op.blockId, op.rowKind.after)
+    setBlockKind(ctx, op.blockId, op.rowKind.after, { labels: 'keep' })
   }
-  updateBlock(ctx, op.blockId, op.content, null, { at: op.at, ...(op.origin !== undefined ? { origin: op.origin.after } : {}) })
+  const labels = op.keepLabels === true ? 'keep' : 'now'
+  updateBlock(ctx, op.blockId, op.content, null, { at: op.at, labels, kindBefore: kind, ...(op.origin !== undefined ? { origin: op.origin.after } : {}) })
 }
 
 function applyReify(ctx: Ctx, op: ReifyOp): void {

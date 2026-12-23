@@ -7,6 +7,7 @@ import { SnapshotWriter } from '../org-sync/snapshot.js'
 import { PlacesCopy } from '../graph-places.js'
 import { workspaceSettings } from '../workspace-settings.js'
 import { keptSiteIcons } from '../site-icons.js'
+import { keptLinkPreviews } from '../link-previews-kept.js'
 import { WorkspaceCopies } from '../workspace-files.js'
 import { TrashFile } from '../workspace-trash.js'
 import { TrashHeldWatch } from '../services/trash-held.js'
@@ -46,7 +47,8 @@ export function installCopies(s: SessionOpen): void {
     ctx: () => (s.stopped || !s.db.open || !s.role.writing ? null : (s.current?.ctx ?? null)),
     builds: () => s.snapshotBuilds,
     pending: () => s.dirty || s.timer !== null || s.flight !== null || s.saveOwed || s.taking || s.writing,
-    siteIcons: () => keptSiteIcons(s.appDataDir, workspaceSettings(s.folder).previews),
+    // The sites' icons and the cards' pages, as app data keeps them, read once a snapshot (backlog #1772).
+    web: () => ({ siteIcons: keptSiteIcons(s.appDataDir, workspaceSettings(s.folder).previews), linkPreviews: keptLinkPreviews(s.appDataDir) }),
     // Each formula's result as the keeper holds it (FX2): one still pending is written without.
     formulas: (ids) => s.formulas.snapshotOf(ids),
     // And each formula in a sentence, worked out when the snapshot asks (FX5).

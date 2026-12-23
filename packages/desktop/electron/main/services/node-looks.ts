@@ -7,10 +7,10 @@
 // and a look written on one by hand is kept in the file and drawn nowhere.
 
 import type { Database } from 'better-sqlite3'
-import { TAGS_BLOCK_ID, figureKindOf, parseNodeIcon, takesLookFacts, type NodeCover, type NodeIconEntry } from '@aleph/shared'
+import { TAGS_BLOCK_ID, figureKindOf, parseNodeIcon, takesLookFacts, type NodeCover, type NodeIconEntry, now } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { soleFilePath } from './asset-links.js'
-import { AppError, nowMs, type Ctx } from './context.js'
+import { AppError, type Ctx } from './context.js'
 
 /** A node's icon and cover, each absent when unset. */
 interface NodeLook {
@@ -63,7 +63,7 @@ export function setNodeIcon(ctx: Ctx, id: string, icon: string | null): void {
   const value = parseNodeIcon(icon)
   if (icon !== null && value === null) throw AppError.invalidInput('an icon is an emoji')
   if (value !== null && /\s/u.test(value)) throw AppError.invalidInput('an icon is one emoji')
-  statement(db, 'UPDATE blocks SET icon = ?, updated_at = ? WHERE id = ?').run(value, nowMs(), id)
+  statement(db, 'UPDATE blocks SET icon = ?, updated_at = ? WHERE id = ?').run(value, now(), id)
   ctx.requestOrgSync()
 }
 
@@ -72,7 +72,7 @@ export function setNodeCover(ctx: Ctx, id: string, path: string | null): void {
   const db = ctx.db
   lookingNode(db, id)
   if (path !== null && (!COVER_PATH.test(path) || figureKindOf(path) !== 'image')) throw AppError.invalidInput('a cover is a picture in assets/')
-  statement(db, 'UPDATE blocks SET cover = ?, updated_at = ? WHERE id = ?').run(path, nowMs(), id)
+  statement(db, 'UPDATE blocks SET cover = ?, updated_at = ? WHERE id = ?').run(path, now(), id)
   ctx.requestOrgSync()
 }
 
@@ -102,7 +102,7 @@ export function setCoverPosition(ctx: Ctx, blockId: string, path: string, y: num
       db,
       `INSERT INTO cover_positions (block_id, path, y, updated_at) VALUES (?, ?, ?, ?)
        ON CONFLICT(block_id, path) DO UPDATE SET y = excluded.y, updated_at = excluded.updated_at`,
-    ).run(blockId, path, Math.round(y * 10) / 10, nowMs())
+    ).run(blockId, path, Math.round(y * 10) / 10, now())
   }
   ctx.requestOrgSync()
 }

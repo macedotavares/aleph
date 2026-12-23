@@ -65,7 +65,7 @@ describe('the clean-up of unused attachments', () => {
 })
 
 describe('a web address', () => {
-  for (const channel of ['aleph:link_preview', 'aleph:keep_page_estimate']) {
+  for (const channel of ['aleph:link_preview', 'aleph:keep_page_estimate', 'aleph:link_picture_wanted']) {
     it(`${channel} takes http and https alone`, () => {
       expect(refused(channel, 'https://example.com/a?b=1#c')).toBeNull()
       expect(refused(channel, 'http://example.com')).toBeNull()
@@ -78,6 +78,15 @@ describe('a web address', () => {
       expect(refused(channel, 5)).not.toBeNull()
     })
   }
+
+  it('aleph:write_link_picture takes a card’s address and the bytes of its picture', () => {
+    const bytes = new Uint8Array([0xff, 0xd8, 0xff])
+    expect(refused('aleph:write_link_picture', 'https://example.com/a', bytes.buffer)).toBeNull()
+    expect(refused('aleph:write_link_picture', 'https://example.com/a', bytes)).toBeNull()
+    expect(refused('aleph:write_link_picture', 'file:///etc/passwd', bytes)).toMatch(/http or https/)
+    expect(refused('aleph:write_link_picture', 'https://example.com/a', 'data:image/png;base64,AAEC')).toMatch(/its bytes/)
+    expect(refused('aleph:write_link_picture', 'https://example.com/a')).toMatch(/its bytes/)
+  })
 
   it('aleph:keep_page takes its address, title and parts', () => {
     const parts = { article: true, copy: false, picture: true, archive: false }

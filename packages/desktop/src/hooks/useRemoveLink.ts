@@ -16,7 +16,8 @@ export function useRemoveLink(): (pill: HTMLElement) => Promise<void> {
   const { bump } = useDataVersion()
   return useCallback(
     async (pill: HTMLElement) => {
-      const editor = pill.closest<HTMLElement>('.block-editor-input[data-block-id]')
+      // A row's editor or a page's title, the pair show-outside-text.ts uses.
+      const editor = pill.closest<HTMLElement>('.block-editor-input[data-block-id], .hoist-title[data-block-id]')
       const blockId = editor?.dataset['blockId']
       if (editor === null || blockId === undefined) return
       // Typing still being coalesced is its own undo step, not part of this.

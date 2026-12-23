@@ -16,6 +16,7 @@ import { FormulaKeeper } from '../services/formula-kept.js'
 import { getSearchQuery } from '../services/search-queries.js'
 import { searchResultIds } from '../services/search.js'
 import { type SessionOpen } from './context.js'
+import { nowDate } from '@aleph/shared/clock'
 
 /** After the last change set, how long before the search nodes no re-test keeps are named (EA8). */
 const SEARCHES_SETTLE_MS = 1000
@@ -65,7 +66,7 @@ export function installKept(s: SessionOpen): void {
   s.midnightTimer = null
   s.armMidnight = () => {
     if (s.midnightTimer !== null) clearTimeout(s.midnightTimer)
-    const now = new Date()
+    const now = nowDate()
     const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
     s.midnightTimer = setTimeout(
       () => {

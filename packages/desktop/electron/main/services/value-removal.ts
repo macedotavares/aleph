@@ -10,9 +10,13 @@
 // (`trashShown`, `trash-render.ts`), so the node is filed in the Library as
 // it goes: the Trash shows it, and Restore brings it back to the Library,
 // where nothing naming it marks it an orphan. The undo takes that entry away
-// again, so the node is the value's alone, as it was.
+// again, so the node is the value's alone, as it was. The Trash names the
+// row and the field the node left, from `trash.value_from`, which the trash
+// file keeps as `:TRASHED_FIELD:` (docs/plans/restore-puts-links-back.md).
 
-import { LIBRARY_BLOCK_ID, type FieldAddress, type PropertyValue, type RebindText, type ReboundValue, type RemovedValue } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, type FieldAddress, type PropertyValue, type RebindText, type ReboundValue, type RemovedValue, type TrashValueFrom } from '@aleph/shared'
+import { valueFromColumn } from '@aleph/org'
+import type { Database } from 'better-sqlite3'
 import type { Ctx } from './context.js'
 import { statement } from '../db/statements.js'
 import { inFieldSql } from './node-places.js'
@@ -29,11 +33,13 @@ const PLUCK = { pluck: true }
  */
 export function removeValue(ctx: Ctx, valueId: string, trashNode: boolean): RemovedValue {
   const node = statement(ctx.db, 'SELECT ref_block_id FROM block_property_values WHERE id = ?', PLUCK).get(valueId) as string | null | undefined
+  const from = valueFromOf(ctx.db, valueId)
   removePropertyValue(ctx, valueId)
   if (!trashNode || node === null || node === undefined) return { trashed: null }
   if (!livesNowhere(ctx, node) || !holdsAnything(ctx, node)) return { trashed: null }
   fileInLibrary(ctx.db, node)
   trashBlock(ctx, node)
+  if (from !== null) keepValueFrom(ctx.db, node, from)
   return { trashed: node }
 }
 
@@ -99,6 +105,8 @@ export function rebindValue(
     }
 
     const old = statement(db, 'SELECT ref_block_id FROM block_property_values WHERE id = ?', PLUCK).get(valueId) as string | null | undefined
+    // The value's row stays: its row and field are the same after the rebind.
+    const from = valueFromOf(db, valueId)
     const rebound = rebindPropertyValueRef(ctx, valueId, newRefBlockId, label, fromTrash)
     if (entered === null || entered.replace(/[\u200B\uFEFF]/gu, '').trim() === '' || old === null || old === undefined) {
       return { ...rebound, replaced: null }
@@ -111,8 +119,29 @@ export function rebindValue(
     setText(ctx, old, entered)
     fileInLibrary(db, old)
     trashBlock(ctx, old)
+    if (from !== null) keepValueFrom(db, old, from)
     return { trashed: old, replaced }
   })()
+}
+
+/**
+ * The row and the field a value's node left, kept on its trash row for the
+ * Trash to name. One helper builds the column, so a session's and a load's
+ * match byte for byte. Called by the two removals and by the undo of the
+ * Trash's Restore (`trash-relink.ts`).
+ */
+export function keepValueFrom(db: Database, nodeId: string, from: TrashValueFrom): void {
+  statement(db, 'UPDATE trash SET value_from = ? WHERE block_id = ? AND root_id IS NULL').run(valueFromColumn(from), nodeId)
+}
+
+/** The row and the field that hold the value `valueId`; null when it is gone. */
+function valueFromOf(db: Database, valueId: string): TrashValueFrom | null {
+  const row = statement(
+    db,
+    'SELECT bp.block_id AS holder, bp.property_id AS field, bp.key AS key FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE v.id = ?',
+  ).get(valueId) as { holder: string; field: string | null; key: string } | undefined
+  if (row === undefined) return null
+  return { holderId: row.holder, fieldId: row.field, key: row.field === null ? row.key : null }
 }
 
 /** The node's text set, its kind kept. */

@@ -30,7 +30,7 @@
 import type { WorkspaceDevice } from '@aleph/shared'
 import type { DeviceFile, DocumentFolder } from './folder.js'
 import { lineageOf, workspaceLineage, type Lineage } from './lineage.js'
-import { present } from '@aleph/shared'
+import { present, now as clockNow } from '@aleph/shared'
 
 /** A running computer says so this often. */
 const ROLE_BEAT_MS = 30_000
@@ -250,7 +250,7 @@ export class WriterRole {
     private readonly folder: DocumentFolder,
     private readonly name: string,
     private readonly hooks: RoleHooks,
-    private readonly now: () => number = Date.now,
+    private readonly now: () => number = clockNow,
   ) {
     const was = folder.readDevice(folder.device)
     let writes = was?.writes ?? null

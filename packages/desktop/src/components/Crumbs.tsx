@@ -162,25 +162,48 @@ export function CrumbItem({ label, onClick, section, node, absent = false, named
  * gets the crumb's index in the full path. Draws nothing when the path names
  * no place (a node in the Library alone). A path that is a section alone
  * names it beside its icon ("Home"; your answer of 2026-11-13).
+ *
+ * The Trash's value entry decorates it (docs/plans/restore-puts-links-back.md):
+ * `field` is one more crumb, the field's name, which opens what the path's
+ * last crumb opens; `closedFrom` draws the crumbs from that index on, and the
+ * field's, as places that open nothing (a row in the Trash too).
  */
 export function EntryPath({
   ancestors,
   onNavigate,
   libraryAlone = false,
+  field,
+  closedFrom,
 }: {
   ancestors: AncestorEntry[]
   onNavigate: (index: number) => void
   /** The Trash names the Library when it was the entry's only place. */
   libraryAlone?: boolean
+  /** A last crumb after the path: the field a value's entry came from. */
+  field?: string | undefined
+  /** The index in the full path from which crumbs open nothing. */
+  closedFrom?: number | undefined
 }) {
   const shown = useShownText()
   const crumbs = pathCrumbs(ancestors, { libraryAlone, shown })
-  if (crumbs.length === 0) return null
+  if (crumbs.length === 0 && field === undefined) return null
+  const closed = (index: number) => closedFrom !== undefined && index >= closedFrom
+  const last = ancestors.length - 1
   return (
     <CrumbPath compact>
       {crumbs.map((c) => (
-        <CrumbItem key={c.blockId} label={c.label} node={c.blockId} section={anchorSection(c.blockId)} named={crumbs.length === 1} onClick={() => { onNavigate(c.index) }} />
+        <CrumbItem
+          key={c.blockId}
+          label={c.label}
+          node={c.blockId}
+          section={anchorSection(c.blockId)}
+          named={crumbs.length === 1 && field === undefined}
+          {...(closed(c.index) ? {} : { onClick: () => { onNavigate(c.index) } })}
+        />
       ))}
+      {field !== undefined && (
+        <CrumbItem key={`field:${field}`} label={field} {...(closed(last) || last < 0 ? {} : { onClick: () => { onNavigate(last) } })} />
+      )}
     </CrumbPath>
   )
 }

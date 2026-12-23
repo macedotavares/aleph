@@ -1,6 +1,6 @@
 import { memo, useCallback, useId, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type Ref } from 'react'
 import type { VirtualItem } from '@tanstack/react-virtual'
-import { DAYS_BLOCK_ID, MONTH_NAMES, calendarLabel, formatDayLabel, generateKeyBetween, type CalendarDay, present } from '@aleph/shared'
+import { DAYS_BLOCK_ID, MONTH_NAMES, calendarLabel, formatDayLabel, generateKeyBetween, type CalendarDay, present, nowDate } from '@aleph/shared'
 import { listEnd, useChildren } from '../hooks/useChildren.js'
 import { useCalendarDays } from '../hooks/useCalendarDays.js'
 import { useDayPreload } from '../hooks/useDayPreload.js'
@@ -167,7 +167,7 @@ export function DayStream({ onHoist, onNavigateAbsolute, handle, landingDayId }:
   const { view, lastMove, crossFade } = useNavigationContext()
   const { containerRef } = useOutlinerContext()
   const windowRef = useRef<RowWindowHandle>(null)
-  const today = useMemo(() => isoOf(new Date()), [])
+  const today = useMemo(() => isoOf(nowDate()), [])
 
   // The first day of each date: the one a date opens (`getOrCreateDate`).
   const byDate = useMemo(() => {
@@ -525,7 +525,7 @@ export function DayStream({ onHoist, onNavigateAbsolute, handle, landingDayId }:
       handledView.current = view
       return
     }
-    const iso = landingDayId === null ? isoOf(new Date()) : dateOfDay.get(landingDayId)
+    const iso = landingDayId === null ? isoOf(nowDate()) : dateOfDay.get(landingDayId)
     if (iso === undefined) {
       if (refreshedFor.current !== landingDayId) {
         refreshedFor.current = landingDayId
@@ -549,7 +549,7 @@ export function DayStream({ onHoist, onNavigateAbsolute, handle, landingDayId }:
 
   // Today, asked from the keyboard or the palette while the list shows.
   useEffect(() => {
-    const onToday = () => { goTo(isoOf(new Date())) }
+    const onToday = () => { goTo(isoOf(nowDate())) }
     window.addEventListener(CALENDAR_TODAY_EVENT, onToday)
     return () => { window.removeEventListener(CALENDAR_TODAY_EVENT, onToday) }
   }, [goTo])
@@ -702,7 +702,7 @@ const FoldLine = memo(function FoldLine({ fold, onPick }: { fold: DayFold; onPic
   return (
     <div className="day-stream-fold">
       <span id={id} className="day-stream-fold-text">
-        {foldLabel(fold, new Date().getFullYear())}
+        {foldLabel(fold, nowDate().getFullYear())}
       </span>
       <PickDayButton
         className="day-stream-fold-btn"

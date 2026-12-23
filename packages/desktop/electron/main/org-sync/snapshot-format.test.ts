@@ -24,7 +24,8 @@ import {
 } from '@aleph/shared'
 import { openWorkspaceIndex } from '../open-workspace.js'
 import { loadWorkspace } from './load.js'
-import { buildSnapshot, withLists } from './snapshot.js'
+import { buildSnapshot } from './snapshot.js'
+import { withLists } from './snapshot-formulas.js'
 import { loadSerializeData } from './serialize-data.js'
 import { corpusText, writeFolderText } from './test-support.js'
 import { SnapshotWriter } from './snapshot.js'
@@ -170,7 +171,7 @@ describe('a property set by a formula in the snapshot', () => {
       ctx: () => ctx,
       builds: () => snapshotsHere(folder, () => db),
       pending: () => false,
-      siteIcons: () => ({}),
+      web: () => ({}),
       formulas: (ids) => keeper.snapshotOf(ids),
     })
   const written = (folder: string) => JSON.parse(readFileSync(join(folder, '.aleph', 'snapshot.json'), 'utf8')) as GraphSnapshot
@@ -343,7 +344,7 @@ describe('a formula whose value is a list in the snapshot (FX6)', () => {
       ctx: () => ctx,
       builds: () => snapshotsHere(folder, () => db),
       pending: () => false,
-      siteIcons: () => ({}),
+      web: () => ({}),
       formulas: (ids) => keeper.snapshotOf(ids),
       lists: (c, ids, stop) => snapshotLists(keeper, c, ids, stop),
       listsNow: (c, ids) => snapshotListsNow(keeper, c, ids),
@@ -428,7 +429,7 @@ describe('a formula whose value is a list in the snapshot (FX6)', () => {
       ctx: () => ctx,
       builds: () => snapshotsHere(folder, () => db),
       pending: () => false,
-      siteIcons: () => ({}),
+      web: () => ({}),
       formulas: (ids) => keeper.snapshotOf(ids),
       lists: () => new Promise(() => {}),
       listsNow: (c, ids) => snapshotListsNow(keeper, c, ids),
