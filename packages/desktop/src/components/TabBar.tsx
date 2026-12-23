@@ -1,4 +1,4 @@
-import { forwardRef, useRef, type ReactNode, type RefObject } from 'react'
+import { forwardRef, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { AnimatePresence, Reorder, motion } from 'motion/react'
 import { useNavigationContext, type TabSummary } from '../contexts/NavigationContext.js'
 import { useViewTitle } from '../hooks/useViewTitle.js'
@@ -31,8 +31,10 @@ import { MOTION, SPRING, tween } from '../lib/motion.js'
 // which move aside on the row spring as it passes their middles; let go,
 // it settles into its place on the same spring. The press that drags is no
 // click: the tab shown stays shown.
-// The new-tab button is the chrome button, moved by the bar's layout.
-const MotionButton = motion.create(Button)
+// The new-tab button is the chrome button, in a slot the bar's layout moves:
+// the slot's transform is motion's alone, and the button keeps its own (the
+// press's nudge, tweened over `quick`), which on one element tweened every
+// frame motion wrote and cut the +'s spring short.
 
 const ARRIVE = { opacity: 1 }
 const AWAY = { opacity: 0 }
@@ -61,6 +63,12 @@ const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab({ tab, useTitle, n
   const title = useTitle(tab)
   // Set by a drag, read by the click its release sends.
   const dragged = useRef(false)
+  // The bar holds a tab only while a press is on it, as Pinned holds a pin
+  // (design-system D122). Held at rest, motion watched the bar's size and put
+  // every tab back at its place as a tab came or went, so the tabs after it
+  // showed a frame at their new place, and lost their spring when the close
+  // or the open also switched the page (U4, drift 3).
+  const [pressed, setPressed] = useState(false)
   return (
     <Reorder.Item
       ref={ref}
@@ -72,10 +80,16 @@ const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab({ tab, useTitle, n
       exit={LEAVE}
       transition={MOVE}
       dragListener={draggable}
-      dragConstraints={bar}
+      dragConstraints={pressed ? bar : false}
       dragElastic={0}
       whileDrag={DRAGGING}
-      onPointerDown={() => { dragged.current = false }}
+      onPointerDown={(e) => {
+        dragged.current = false
+        if (!draggable || e.button !== 0) return
+        setPressed(true)
+        window.addEventListener('pointerup', () => { setPressed(false) }, { once: true })
+        window.addEventListener('pointercancel', () => { setPressed(false) }, { once: true })
+      }}
       onDragStart={() => { dragged.current = true }}
       className={active ? 'titlebar-tab is-active' : 'titlebar-tab'}
       role="tab"
@@ -193,19 +207,19 @@ export function TabBar() {
       onReorder={reorderTabs}
       label="Tabs"
     >
-      <MotionButton
-        layout="position"
-        transition={MOVE}
-        variant="ghost"
-        size="chrome"
-        iconOnly
-        className="titlebar-btn titlebar-tab-new"
-        onClick={requestNewTab}
-        aria-label="New tab"
-        title={nameWithKeys('New tab', effectiveKeys('app.new-tab'))}
-      >
-        <Icon name="add" size={16} />
-      </MotionButton>
+      <motion.div layout="position" transition={MOVE} className="titlebar-tab-new-slot">
+        <Button
+          variant="ghost"
+          size="chrome"
+          iconOnly
+          className="titlebar-btn titlebar-tab-new"
+          onClick={requestNewTab}
+          aria-label="New tab"
+          title={nameWithKeys('New tab', effectiveKeys('app.new-tab'))}
+        >
+          <Icon name="add" size={16} />
+        </Button>
+      </motion.div>
     </TabStrip>
   )
 }
