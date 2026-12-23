@@ -120,7 +120,7 @@ export function ReferencesSection({ blockId, currentParentId, onHoist, onNavigat
   const showUnlinked = (unlinkedMentions?.entries.length ?? 0) > 0
 
   if (
-    !hasMentions && !hasClones && !hasProperties && !hasUsedByTags && !hasExtendedBy &&
+    !hasMentions && !hasClones && !hasProperties && !hasUsedByTags && !hasHeldBy && !hasExtendedBy &&
     !hasClippings && !hasClippedFrom && !hasOtherClippings && !showUnlinked && !hasTagged
   ) {
     return null
