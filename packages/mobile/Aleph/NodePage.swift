@@ -119,12 +119,18 @@ struct NodePage: View {
             .outlineType()
         }
         .defaultScrollAnchor(Self.startsAtFootForScreenshots ? .bottom : .top)
+        #if ALEPH_PROBE
+        .background { PageOpenMarker() }
+        #endif
         // The scroll view's width comes from the screen, never from its rows, so measuring it lays nothing out again.
         .onGeometryChange(for: CGFloat.self) { $0.size.width - 2 * Self.margin } action: { width = $0 }
         .picturesFullScreen(pictureShow) { pictureURLs(pagePictures()) }
         .titleOnceScrolled(title ?? RowText.titled(graph.derived.calendar[id]?.name ?? node.title, icon: node.icon))
         .bottomBar()
         .onAppear {
+            #if ALEPH_PROBE
+            PageOpenProbe.appeared()
+            #endif
             openCalendar(in: s, drawing: drawing)
             openAllForScreenshots(in: s, drawing: drawing)
             showPictureForScreenshots { pictureURLs(pagePictures()) }
