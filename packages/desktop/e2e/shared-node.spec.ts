@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
-import { gotoSection, launchWith, type Workspace } from './workspace.js'
+import { gotoSection, launchWith, workspaceText, type Workspace } from './workspace.js'
 import { editorOf } from './rows.js'
 import { drawer, heading } from '../test-support/org-headings.js'
 
@@ -50,16 +50,20 @@ const API = resolve(import.meta.dirname, '../../api')
 interface Relay {
   /** The relay's base address, as `ALEPH_RELAY_URL` takes it. */
   url: string
+  /** Stop the relay's process and keep its folder, as a crash or a server's restart does. */
+  halt: () => Promise<void>
+  /** Start it again on the same folder and port; resolves once it listens. */
+  resume: () => Promise<void>
+  /** Stop it and remove its folder. */
   stop: () => Promise<void>
 }
 
-/** The relay of `packages/api`, on a port the system picks and a folder of its own; stopped by its process group. */
-async function startRelay(): Promise<Relay> {
-  const dir = mkdtempSync(join(tmpdir(), 'aleph-e2e-relay-'))
+/** One run of the relay of `packages/api` on `dir` and `port` (0: the system picks), in a process group of its own. */
+async function runRelay(dir: string, port: number): Promise<{ port: number; halt: () => Promise<void> }> {
   // Its own process group: `tsx` runs the server in a child of its own, and the group's stop reaches both.
   const child = spawn(join(API, 'node_modules/.bin/tsx'), ['src/index.ts'], {
     cwd: API,
-    env: { ...process.env, RELAY_DIR: dir, PORT: '0' },
+    env: { ...process.env, RELAY_DIR: dir, PORT: String(port) },
     detached: true,
     stdio: ['ignore', 'pipe', 'pipe'],
   })
@@ -70,7 +74,7 @@ async function startRelay(): Promise<Relay> {
   })
   let printed = ''
   child.stderr.on('data', (chunk: Buffer) => (printed += chunk.toString()))
-  const stop = async () => {
+  const halt = async () => {
     if (child.exitCode === null && child.pid !== undefined) {
       try {
         process.kill(-child.pid, 'SIGTERM')
@@ -79,11 +83,10 @@ async function startRelay(): Promise<Relay> {
       }
       await Promise.race([exited, new Promise((done) => setTimeout(done, 5000))])
     }
-    rmSync(dir, { recursive: true, force: true })
   }
   try {
     // The line comes after a deprecation warning on stderr, within seconds on a busy machine.
-    const port = await new Promise<number>((done, fail) => {
+    const listening = await new Promise<number>((done, fail) => {
       const timer = setTimeout(() => {
         fail(new Error(`the relay named no port in 60 s:\n${printed}`))
       }, 60_000)
@@ -100,17 +103,61 @@ async function startRelay(): Promise<Relay> {
         fail(new Error(`the relay quit:\n${printed}`))
       })
     })
-    return { url: `http://127.0.0.1:${port}`, stop }
+    return { port: listening, halt }
   } catch (e) {
-    await stop()
+    await halt()
     throw e
   }
 }
 
+/** The relay, on a port the system picks and a folder of its own; `halt` and `resume` keep both. */
+async function startRelay(): Promise<Relay> {
+  const dir = mkdtempSync(join(tmpdir(), 'aleph-e2e-relay-'))
+  let run: Awaited<ReturnType<typeof runRelay>>
+  try {
+    run = await runRelay(dir, 0)
+  } catch (e) {
+    rmSync(dir, { recursive: true, force: true })
+    throw e
+  }
+  const { port } = run
+  const halt = () => run.halt()
+  return {
+    url: `http://127.0.0.1:${port}`,
+    halt,
+    resume: async () => {
+      await halt()
+      run = await runRelay(dir, port)
+    },
+    stop: async () => {
+      await halt()
+      rmSync(dir, { recursive: true, force: true })
+    },
+  }
+}
+
 interface Copies {
-  a: Page
-  b: Page
+  /** Each copy's page, read anew from its workspace, so a relaunch's new page is the one used. */
+  readonly a: Page
+  readonly b: Page
+  wa: Workspace
+  wb: Workspace
+  relay: Relay
   close: () => Promise<void>
+}
+
+/** Show "Trip plan" in the copy's Notebook, unfolded, and wait until every shared row's editor is bound. */
+async function showShared(page: Page): Promise<void> {
+  await gotoSection(page, 'Notebook')
+  // "Trip plan" opens folded: its rows show once it unfolds.
+  const trip = page.locator(`.outline-item-row[data-row-block-id="${TRIP}"]`)
+  await trip.waitFor()
+  if ((await editorOf(page, FERRY).count()) === 0) await trip.locator('.outline-item-toggle').first().click()
+}
+
+/** The window's copy opens at the first shared row's editor, then loads Loro: a bound editor is marked. */
+async function bound(page: Page): Promise<void> {
+  for (const id of SHARED_ROWS) await expect(editorOf(page, id)).toHaveAttribute('data-shared', 'bound', { timeout: 30_000 })
 }
 
 /**
@@ -130,23 +177,29 @@ async function twoCopies(): Promise<Copies> {
     for (let i = 0; i < 2; i++) {
       const ws = await launchWith(TRIP_TREE, { env: { ALEPH_SHARED_NODE: TRIP, ALEPH_RELAY_URL: relay.url } })
       opened.push(ws)
-      await gotoSection(ws.page, 'Notebook')
-      // "Trip plan" opens folded: its rows show once it unfolds.
-      const trip = ws.page.locator(`.outline-item-row[data-row-block-id="${TRIP}"]`)
-      await trip.waitFor()
-      if ((await editorOf(ws.page, FERRY).count()) === 0) await trip.locator('.outline-item-toggle').first().click()
+      await showShared(ws.page)
     }
-    // The window's copy opens at the first shared row's editor, then loads Loro: a bound editor is marked.
     const shown = Date.now()
-    for (const ws of opened) for (const id of SHARED_ROWS) await expect(editorOf(ws.page, id)).toHaveAttribute('data-shared', 'bound', { timeout: 30_000 })
+    for (const ws of opened) await bound(ws.page)
     console.log(`[shared] both copies bound ${Date.now() - shown} ms after both showed the node`)
   } catch (e) {
     await close().catch(() => undefined)
     throw e
   }
-  const [a, b] = opened
-  if (a === undefined || b === undefined) throw new Error('two copies expected')
-  return { a: a.page, b: b.page, close }
+  const [wa, wb] = opened
+  if (wa === undefined || wb === undefined) throw new Error('two copies expected')
+  return {
+    get a() {
+      return wa.page
+    },
+    get b() {
+      return wb.page
+    },
+    wa,
+    wb,
+    relay,
+    close,
+  }
 }
 
 /** A row's text as its editor shows it: a pill as `[label]`, without the zero-width spaces beside one. */
@@ -444,6 +497,73 @@ test.describe('two copies of Aleph Server, one shared node', () => {
         await expect(pills).toHaveCount(1)
         await expect(pills).toHaveAttribute('data-link-id', CAMPING)
       }
+      await agree(copies)
+    } finally {
+      await copies.close()
+    }
+  })
+
+  // D13: each copy's own writer puts the merged row in its own file, the pill as an Org link.
+  test("the other copy's file holds the merged row within 2 s, its pill as a link", async () => {
+    const copies = await twoCopies()
+    try {
+      await typeAt(copies.a, PACK, 'Pack '.length, 'the ')
+      const typed = Date.now()
+      const line = `Pack the [[id:${CAMPING}][Camping list]] and maps\n`
+      await expect.poll(() => workspaceText(copies.wb.dir), { intervals: [50], timeout: 2000 }).toContain(line)
+      console.log(`[shared] A's text in B's file: ${Date.now() - typed} ms after A typed`)
+      expect(await indexed(copies.b, PACK)).toBe(`Pack the [[id:${CAMPING}][Camping list]] and maps`)
+      await expect.poll(() => workspaceText(copies.wa.dir)).toContain(line)
+      await agree(copies)
+    } finally {
+      await copies.close()
+    }
+  })
+
+  // The closed copy keeps its document and its room (`<userData>/shared/<nodeId>.db`), and asks the relay for what it missed.
+  test('a copy closed while the other types has that text in its row and its file when it opens again', async () => {
+    const copies = await twoCopies()
+    try {
+      let launched = 0
+      await copies.wb.relaunch(async () => {
+        await typeAt(copies.a, FERRY, 'Book the ferry'.length, ' on Friday')
+        await expect.poll(() => indexed(copies.a, FERRY)).toBe('Book the ferry on Friday')
+        launched = Date.now()
+      })
+      await showShared(copies.b)
+      await expect.poll(() => rowText(copies.b, FERRY), { intervals: [20] }).toBe('Book the ferry on Friday')
+      console.log(`[shared] B's row caught up ${Date.now() - launched} ms after B was launched again`)
+      await bound(copies.b)
+      await expect.poll(() => workspaceText(copies.wb.dir)).toContain(' Book the ferry on Friday\n')
+      console.log(`[shared] B's file caught up ${Date.now() - launched} ms after B was launched again`)
+
+      // And the reopened copy still shares: its own text reaches the other.
+      await typeAt(copies.b, FERRY, 'Book the ferry on Friday'.length, ' early')
+      await bothShow(copies, FERRY, 'Book the ferry on Friday early')
+      await agree(copies)
+    } finally {
+      await copies.close()
+    }
+  })
+
+  // The relay keeps its log on disk: stopped and started again on its folder and port, it passes on what waited.
+  test('text typed while the relay is down reaches the other copy once it is back', async () => {
+    const copies = await twoCopies()
+    try {
+      await copies.relay.halt()
+      await typeAt(copies.a, CALL, 'Call the harbour office'.length, ' soon')
+      await expect.poll(() => indexed(copies.a, CALL)).toBe('Call the harbour office soon')
+      // Long enough for A's send to fail and B's listener to lose the relay and retry.
+      await copies.a.waitForTimeout(2000)
+      expect(await rowText(copies.b, CALL)).toBe('Call the harbour office')
+
+      await copies.relay.resume()
+      const back = Date.now()
+      await expect.poll(() => rowText(copies.b, CALL), { intervals: [20], timeout: 5000 }).toBe('Call the harbour office soon')
+      console.log(`[shared] B had A's text ${Date.now() - back} ms after the relay was back`)
+
+      await typeAt(copies.b, CALL, 'Call the harbour office soon'.length, '!')
+      await bothShow(copies, CALL, 'Call the harbour office soon!')
       await agree(copies)
     } finally {
       await copies.close()
