@@ -1,6 +1,6 @@
 import { ConnectionsSection } from './ConnectionsSection.js'
 import { PlacesSection } from './PlacesSection.js'
-import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react'
+import { useCallback, useEffect, useRef, type ReactElement } from 'react'
 import type { SettingsSectionId } from '../../lib/settings-catalog.js'
 import { createPortal } from 'react-dom'
 import { useAppearance } from '../../hooks/useAppearance.js'
@@ -17,6 +17,7 @@ import { PdfsSection } from './PdfsSection.js'
 import { SidebarSettingsSection } from './SidebarSettingsSection.js'
 import { FeaturesSection } from './FeaturesSection.js'
 import { WorkspaceSettingsSection } from './WorkspaceSettingsSection.js'
+import { useSectionSwitch } from '../../hooks/useSectionSwitch.js'
 
 /**
  * The Settings pane (docs/plans/appearance-settings.md): a floating window
@@ -84,7 +85,7 @@ const CONTROLS = [
 ]
 
 export function SettingsPane({ onClose, at = null }: { onClose: () => void; at?: SettingsAt | null }) {
-  const [section, setSection] = useState<SectionId>(at?.section ?? SECTIONS[0].id)
+  const { picked, section, read, switchTo } = useSectionSwitch(at?.section ?? SECTIONS[0].id)
   const paneRef = useRef<HTMLDivElement>(null)
   useOverlayLeave(paneRef)
 
@@ -94,8 +95,8 @@ export function SettingsPane({ onClose, at = null }: { onClose: () => void; at?:
   // a section's switch is, as a press on the rail switches it. A section
   // that reads its rows (Storage's activity) shows the row a frame or two on.
   useEffect(() => {
-    if (at !== null) setSection(at.section)
-  }, [at])
+    if (at !== null) switchTo(at.section)
+  }, [at, switchTo])
   useEffect(() => {
     if (section !== at?.section) return
     let frame = 0
@@ -182,7 +183,7 @@ export function SettingsPane({ onClose, at = null }: { onClose: () => void; at?:
     bar.addEventListener('pointerup', onUp)
   }, [])
 
-  const title = SECTIONS.find((s) => s.id === section)?.label ?? ''
+  const title = SECTIONS.find((s) => s.id === picked)?.label ?? ''
 
   return createPortal(
     <div
@@ -200,11 +201,11 @@ export function SettingsPane({ onClose, at = null }: { onClose: () => void; at?:
             <button
               key={id}
               type="button"
-              className={section === id ? 'sidebar-item sidebar-item--active' : 'sidebar-item'}
-              aria-current={section === id ? 'page' : undefined}
-              onClick={() => { setSection(id) }}
+              className={picked === id ? 'sidebar-item sidebar-item--active' : 'sidebar-item'}
+              aria-current={picked === id ? 'page' : undefined}
+              onClick={() => { switchTo(id) }}
             >
-              <span className="sidebar-item-icon">{icon(section === id)}</span>
+              <span className="sidebar-item-icon">{icon(picked === id)}</span>
               <span className="sidebar-item-label">{label}</span>
             </button>
           ))}
@@ -235,9 +236,9 @@ export function SettingsPane({ onClose, at = null }: { onClose: () => void; at?:
           ) : section === 'shortcuts' ? (
             <ShortcutsSection />
           ) : section === 'places' ? (
-            <PlacesSection />
+            <PlacesSection initial={read.places} />
           ) : section === 'connections' ? (
-            <ConnectionsSection />
+            <ConnectionsSection initial={read.connections} />
           ) : section === 'about' ? (
             <AboutSection />
           ) : (

@@ -37,7 +37,7 @@ import { bringBack } from './take-away.js'
 import { trashBlock } from './trash.js'
 import { deleteTaken, insertTaken, readTaken } from './taken-rows.js'
 import { reconcileLibraryFiling } from './library-filing.js'
-import { labelFollows, nodeValueLabel } from './value-labels.js'
+import { labelFollows, nodeValueLabel, shownAsText } from './value-labels.js'
 import { unlink } from './library-dissolve.js'
 import { keepValueFrom } from './value-removal.js'
 import { now as clockNow } from '@aleph/shared/clock'
@@ -108,7 +108,9 @@ function relink(db: Database, blockId: string, node: { content: string; kind: st
   for (const v of record.values) {
     const ids = valuesNaming.all(v.holderId, v.plainId) as string[]
     const shown = ownLabel(v) ?? name
-    if (ids.length === 0 || !isLive(db, v.holderId) || !unchangedPlain(db, v.plainId, shown)) continue
+    // Its text as the delete wrote it, read as the value showed (#1850).
+    const text = shownAsText(ownLabel(v) ?? '', node.content, node.kind)
+    if (ids.length === 0 || !isLive(db, v.holderId) || !unchangedPlain(db, v.plainId, text)) continue
     const label = labelFollows(shown, node.content, node.kind) ? '' : shown
     for (const valueId of ids) {
       repoint.run(blockId, label, now, valueId)

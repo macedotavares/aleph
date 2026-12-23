@@ -8,6 +8,7 @@ import { readDrawerView } from '../services/views.js'
 import { definitionIds, readBindings, readDefinitions, readTree, type DefinitionHeading, type TagBindings, type TreeBlock } from './load.js'
 import { fieldOfKey, type FieldLookups } from '../services/drawer-fields.js'
 import type { WorkspaceTexts, Entry, Read } from './reload-types.js'
+import { inNamedOrder } from './place-order.js'
 
 /**
  * What a load reads in `texts`, their times in `zone`, in pieces (EA15b
@@ -64,7 +65,8 @@ export function* readSteps(texts: WorkspaceTexts, now: number, zone: string): Ge
     defs: new Map(definitions.map((d) => [d.id, d])),
     entries,
     lists: new Map([...entries].map(([k, list]) => [k, list.map((e) => e.key).join('\n')])),
-    placesOf: new Map([...parents].map(([k, list]) => [k, list.join('\n')])),
+    // A node in the Trash has its places in the order its entry names them, as a load makes them (backlog #1841).
+    placesOf: new Map([...parents].map(([k, list]) => [k, inNamedOrder(list, (p) => p, grafted.places.get(k)).join('\n')])),
     order,
   }
 }

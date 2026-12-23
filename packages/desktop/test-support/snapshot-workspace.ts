@@ -3,6 +3,10 @@
 // `packages/shared/fixtures/snapshot.json` and `relations.json` from it, which
 // the phone's tests decode and match. Its other tests open it too. Every
 // relation group a page lists on the phone has rows in it (backlog #1801).
+// The fixture's own test opens `PHONE_SOURCE`, which adds the formulas the
+// phone draws (backlog #1820).
+
+import { FILE_FORMULA_OPTIONS, formulaStoredText } from '@aleph/shared'
 
 const STAMP = '[2026-09-30 Wed 12:00]'
 const ROOT = '00000000-0000-0000-0000-000000000001'
@@ -85,3 +89,63 @@ export const SOURCE =
   h(3, 'site', SITE, ':TYPE: free\n:MULTI: false\n:VALUES: nodes\n:INVERSE: Sites\n:INVERSE_FOR: #chore "Chores"\n') +
   h(3, 'mood', MOOD, ':TYPE: free\n:MULTI: false\n') +
   h(2, 'Favorites', FAVORITES)
+
+// The phone's formulas (FX2, FX4, FX5, FX6): an invented household budget
+// under Home. Monthly sums its rows, Yearly reads it, two formulas read each
+// other, one divides by zero; two #invoice nodes, each with a Note that is a
+// formula and a Total set by the formula `[@Note]+12`; a sentence holding two
+// formulas; and three formulas whose value is a list, one with a row of its own.
+const budget = (n: number) => `f2000000-0000-4000-a000-${String(n).padStart(12, '0')}`
+/** The household budget's node, under Home. */
+export const HOUSEHOLD_BUDGET = budget(1)
+const MONTHLY = budget(2)
+const LOOP_A = budget(8)
+const LOOP_B = budget(9)
+const TOTAL = budget(20)
+const NOTE = budget(21)
+const INVOICE = budget(23)
+const link = (id: string, label: string) => `[[id:${id}][${label}]]`
+const formula = (typed: string) => formulaStoredText(typed, FILE_FORMULA_OPTIONS)
+const KIND_FORMULA = ':KIND: formula\n'
+const props = (lvl: number) => `${'*'.repeat(lvl)} Properties\n:PROPERTIES:\n:KIND: properties\n:END:\n`
+const noteOf = (lvl: number, typed: string, id: string) => `${'*'.repeat(lvl)} ${link(NOTE, 'note')}\n` + h(lvl + 1, formula(typed), id, KIND_FORMULA)
+const M = link(MONTHLY, 'Monthly')
+
+const HOUSEHOLD =
+  h(3, 'Budget', HOUSEHOLD_BUDGET) +
+  h(4, formula('Monthly =SUM(CHILDREN)'), MONTHLY, KIND_FORMULA) +
+  h(5, formula('Rent =800'), budget(4), KIND_FORMULA) +
+  h(5, formula('Food =120'), budget(5), KIND_FORMULA) +
+  h(5, '45', budget(6)) +
+  h(4, formula(`Yearly =${M}*12`), budget(3), KIND_FORMULA) +
+  h(4, formula(`Loop A =${link(LOOP_B, 'Loop B')}`), LOOP_A, KIND_FORMULA) +
+  h(4, formula(`Loop B =${link(LOOP_A, 'Loop A')}`), LOOP_B, KIND_FORMULA) +
+  h(4, formula('=1/0'), budget(10), KIND_FORMULA) +
+  h(4, 'Invoice 7  :invoice:', budget(11)) +
+  props(5) +
+  noteOf(6, '=12*2', budget(12)) +
+  h(4, 'Invoice 8  :invoice:', budget(13)) +
+  props(5) +
+  noteOf(6, '=24/0', budget(14)) +
+  h(4, `We spend {=${M}*12} a year and {=${M}/0} a guest`, budget(15)) +
+  h(4, formula(`Costs =DESCENDANTS(${M})`), budget(16), KIND_FORMULA) +
+  h(5, 'Check these in March', budget(17)) +
+  h(4, formula(`Halves =DESCENDANTS(${M})/2`), budget(18), KIND_FORMULA) +
+  h(4, formula(`Over a thousand =FILTER(DESCENDANTS(${M}); DESCENDANTS(${M})>1000)`), budget(19), KIND_FORMULA)
+
+/** The workspace the phone's fixtures are written from: `SOURCE` and the household budget, its #invoice and its two properties. */
+export const PHONE_SOURCE = SOURCE.replace(h(2, 'Library', LIBRARY), HOUSEHOLD + h(2, 'Library', LIBRARY))
+  .replace(
+    h(2, 'Properties', PROPERTIES),
+    h(3, 'invoice', INVOICE) +
+      h(4, 'Fields', budget(24), ':KIND: fields\n') +
+      `***** [[ref:${TOTAL}][total]]\n***** [[ref:${NOTE}][note]]\n` +
+      h(2, 'Properties', PROPERTIES),
+  )
+  .replace(
+    h(2, 'Favorites', FAVORITES),
+    h(3, 'total', TOTAL, ':TYPE: number\n:MULTI: false\n:SET_BY: formula\n') +
+      h(4, formula(`=[@${link(NOTE, 'note')}]+12`), budget(22), KIND_FORMULA) +
+      h(3, 'note', NOTE, ':TYPE: free\n:MULTI: false\n') +
+      h(2, 'Favorites', FAVORITES),
+  )

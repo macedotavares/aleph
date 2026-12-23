@@ -85,6 +85,9 @@ struct RootView: View {
             .onChange(of: phase) {
                 if phase == .active { graph.foreground() }
             }
+            #if ALEPH_PROBE
+            .task { await PageOpenProbe.run(graph: graph, nav: nav) }
+            #endif
     }
 
     @ViewBuilder private var content: some View {

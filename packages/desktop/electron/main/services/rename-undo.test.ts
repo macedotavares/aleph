@@ -5,7 +5,7 @@
 // dropped. Now the relabel returns what it changed, and undo restores that.
 
 import { describe, expect, it } from 'vitest'
-import { FORMULA_KIND, present, type BlockKind } from '@aleph/shared'
+import { FORMULA_KIND, present, textOpLabels, type BlockKind, type TextOp } from '@aleph/shared'
 import { getBlock } from './block-reads.js'
 import { addTag, renameTag } from './tag-edits.js'
 import { updateBlock } from './block-edits.js'
@@ -159,15 +159,88 @@ describe('a change of kind and the labels that follow the name', () => {
 
   it('with the text in one write: the labels follow once, from the name under the kind it had, and the undo puts them back', () => {
     withIndex(RATED, ctx => {
-      kindAndText(ctx, 'Rate =1+2', null, FORMULA_KIND)
+      // What the labels changed comes in the edit's answer (backlog #1837).
+      const [receipt] = textOpLabels(kindAndText(ctx, 'Rate =1+2', null, FORMULA_KIND).receipts[0])
       expect([stored(ctx), text(ctx, NOTE)]).toEqual(['', mention('Rate')])
-      const receipt = present(takeRelabelReceipt(ctx.db, RATE))
       kindAndText(ctx, 'Rate =1+2', FORMULA_KIND, null, true)
-      restoreLabels(ctx, receipt)
+      restoreLabels(ctx, present(receipt))
       expect([stored(ctx), text(ctx, RATE), text(ctx, NOTE)]).toEqual(['Rate', 'Rate =1+2', mention('Rate =1+2')])
       // A new text with the kind: the mention said the plain row's name, which the formula's replaces.
       kindAndText(ctx, 'Rate =2+2', null, FORMULA_KIND)
       expect([stored(ctx), text(ctx, NOTE)]).toEqual(['', mention('Rate')])
+    })
+  })
+})
+
+// A text written at the key, an outline edit's text op, relabels as any write
+// does, and the edit's answer carries what its labels changed (backlog
+// #1837). The step keeps it, so its undo writes the text back with the labels
+// kept and puts back exactly that, and its redo moves them again. Each node
+// has a mention whose label follows its name, and a mention and a field's
+// value whose labels of their own equal the name the edit gives it.
+describe('a text edit made at the key and the labels that follow the name', () => {
+  const NODE = 'ru000000-0000-4000-a000-000000000021'
+  const HOLDER = 'ru000000-0000-4000-a000-000000000022'
+  const FOLLOWS = 'ru000000-0000-4000-a000-000000000023'
+  const OWN = 'ru000000-0000-4000-a000-000000000024'
+  /** Under the Library: the node, named `name`; a mention of it by that name; a mention and a field labelled `label`. */
+  const named = (name: string, label: string) =>
+    SOURCE.replace(
+      '** Properties\n',
+      `*** ${name}\n${drawer(NODE)}` +
+        `*** Ana\n${drawer(HOLDER, `:spouse: [[id:${NODE}][${label}]]\n`)}` +
+        `*** See [[id:${NODE}][${name}]]\n${drawer(FOLLOWS)}` +
+        `*** Also [[id:${NODE}][${label}]]\n${drawer(OWN)}` +
+        '** Properties\n',
+    )
+  /** The labels as the index keeps them: each mention's, and the value's, empty while it follows the name (EA15b part 2). */
+  const labels = (ctx: Ctx) => [text(ctx, FOLLOWS), text(ctx, OWN), ctx.db.prepare('SELECT value FROM block_property_values WHERE ref_block_id = ?').pluck().get(NODE)]
+  const state = (follows: string, own: string, value: string) => [`See [[id:${NODE}][${follows}]]`, `Also [[id:${NODE}][${own}]]`, value]
+  const op = (content: string, before: string, rowKind?: TextOp['rowKind']): TextOp => ({ kind: 'text', blockId: NODE, content, before, at: Date.now(), ...(rowKind ? { rowKind } : {}) })
+
+  /** `edit` made at the key, then its step's undo and redo, as the history replays them with the receipt the answer gave. */
+  function undoAndRedo(ctx: Ctx, edit: TextOp) {
+    const before = labels(ctx)
+    const answer = applyOutlineEdit(ctx, { ops: [edit] })
+    const after = labels(ctx)
+    const back = edit.rowKind ? { rowKind: { before: edit.rowKind.after, after: edit.rowKind.before } } : {}
+    applyOutlineEdit(ctx, { ops: [{ ...edit, content: edit.before, before: edit.content, ...back, keepLabels: true }] })
+    for (const receipt of textOpLabels(answer.receipts[0]).reverse()) restoreLabels(ctx, receipt)
+    const undone = labels(ctx)
+    applyOutlineEdit(ctx, { ops: [edit] })
+    return { before, after, undone, redone: labels(ctx) }
+  }
+
+  it('a rename (Enter’s head, a merge, a paste’s first line): the undo puts every label back, and the redo moves them again', () => {
+    withIndex(named('Rate draft', 'Rate'), ctx => {
+      const { before, after, undone, redone } = undoAndRedo(ctx, op('Rate', 'Rate draft'))
+      expect(before).toEqual(state('Rate draft', 'Rate', 'Rate'))
+      expect(after).toEqual(state('Rate', 'Rate', ''))
+      expect(undone).toEqual(before)
+      expect(redone).toEqual(after)
+    })
+  })
+
+  it('a formula made by typing =: the undo puts every label back, and the redo moves them again', () => {
+    withIndex(named('Rate =1+2', 'Rate'), ctx => {
+      const { before, after, undone, redone } = undoAndRedo(ctx, op('Rate =1+2', 'Rate =1+2', { before: null, after: FORMULA_KIND }))
+      expect(before).toEqual(state('Rate =1+2', 'Rate', 'Rate'))
+      expect(after).toEqual(state('Rate', 'Rate', ''))
+      expect(undone).toEqual(before)
+      expect(redone).toEqual(after)
+    })
+  })
+
+  // `Rate =` is named `Rate` as a formula, whose name is trimmed, and `Rate `
+  // as the plain row Backspace on its `=` leaves.
+  it('the Backspace that unmakes a formula: the undo puts every label back, and the redo moves them again', () => {
+    withIndex(named('Rate', 'Rate '), ctx => {
+      applyOutlineEdit(ctx, { ops: [op('Rate =', 'Rate =', { before: null, after: FORMULA_KIND })] })
+      const { before, after, undone, redone } = undoAndRedo(ctx, op('Rate ', 'Rate =', { before: FORMULA_KIND, after: null }))
+      expect(before).toEqual(state('Rate', 'Rate ', 'Rate '))
+      expect(after).toEqual(state('Rate ', 'Rate ', ''))
+      expect(undone).toEqual(before)
+      expect(redone).toEqual(after)
     })
   })
 })

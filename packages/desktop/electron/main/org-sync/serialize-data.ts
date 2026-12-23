@@ -40,7 +40,7 @@ import { readNames } from '../services/names.js'
 import { readShowFields, storedCardPicture, viewDrawerValues, type ViewRow } from '../services/views.js'
 import { formatTrailEnd } from '../services/trail-question.js'
 import { deferredLabelsFrom } from '../services/labels.js'
-import { shownLabel } from '../services/value-labels.js'
+import { writtenLabel } from '../services/value-labels.js'
 import { quoteIdent } from '../db/sql.js'
 import { bump, bumpPair } from './count-maps.js'
 import { readBuiltRowKeys } from '../services/built-rows.js'
@@ -593,7 +593,7 @@ export class SerializeModel {
     ).all() as Array<{ property_id: string; value: string; ref_block_id: string | null; content: string | null; kind: string | null }>
     for (const v of values) {
       const content = v.content !== null && v.ref_block_id !== null ? (deferredLabelsFrom(db, v.ref_block_id) ?? v.content) : v.content
-      byRow.get(v.property_id)?.values.push([shownLabel(v.value, v.ref_block_id, content, v.kind), v.ref_block_id])
+      byRow.get(v.property_id)?.values.push([writtenLabel(v.value, v.ref_block_id, content, v.kind), v.ref_block_id])
     }
     for (const r of rows) this.addPropRow(r.block_id, present(byRow.get(r.id)))
 
@@ -888,7 +888,7 @@ export class SerializeModel {
       const values = r.values.map(([value, refId]): readonly [string, string | null] => {
         const line = refId !== null ? this.ownLine(refId) : null
         if (line !== null) return [line, refId]
-        return refId !== null ? [`[[id:${refId}][${escapeOrgLabel(flattenOrgLabel(value))}]]`, refId] : [value, null]
+        return refId !== null ? [`[[id:${refId}][${escapeOrgLabel(value)}]]`, refId] : [value, null]
       })
       if (r.propertyId !== null && (g.propDefNames.has(r.propertyId) || g.trashedDefIds.has(r.propertyId))) properties.push({ property: r.propertyId, name: g.propDefNames.get(r.propertyId) ?? r.key, values })
       else properties.push({ property: null, name: r.key, values })

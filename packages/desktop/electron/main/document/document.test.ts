@@ -41,6 +41,7 @@ import { settleLabels } from '../services/labels.js'
 import { setTagChildTag } from '../services/tag-children.js'
 import { fieldRowId } from '../services/tag-fields.js'
 import { restoreBlock, trashBlock } from '../services/trash.js'
+import { TrashHeldWatch } from '../services/trash-held.js'
 import { WorkspaceDocument } from './document.js'
 import { DocumentFolder } from './folder.js'
 import { DocumentReader } from './reader.js'
@@ -106,6 +107,8 @@ function outboxBuckets(doc: WorkspaceDocument): number[] {
 const SEEDS = Number(process.env['DOCUMENT_SEEDS'] ?? 1)
 const STEPS = Number(process.env['DOCUMENT_STEPS'] ?? 400)
 const LOAD_SEEDS = Number(process.env['DOCUMENT_LOAD_SEEDS'] ?? 6)
+// A walk's timeout grows with its steps: today's at the default 400, and room on a slow Mac past it.
+const walkTimeout = (floor: number, msPerStep: number) => Math.max(floor, STEPS * msPerStep)
 
 /**
  * The writer's cases that reach a state a load of the files builds
@@ -176,7 +179,7 @@ describe('the document (EA13a)', () => {
         expect(differences(documentState(doc.store), indexState(ctx.db)), `step ${at.n}`).toEqual([])
       }
     })
-  }, 300_000)
+  }, walkTimeout(300_000, 750))
 
   // A load of the files a writer saved reads as its index, in the
   // document's form, wherever a walk of the app's gestures leaves it: what
@@ -184,33 +187,43 @@ describe('the document (EA13a)', () => {
   // changed past the base (EA13d, question 10).
   it.each(Array.from({ length: LOAD_SEEDS }, (_, i) => i))('a load of the files a walk saved reads as the index that saved them (seed %i)', async seed => {
     await withDocument(async ({ ctx }) => {
-      const zone = hostTimeZone()
-      const walk = walkOps(ctx, seeded(0x10ad + seed), { calendar: false })
-      const { at, pick } = walk
-      const ops = [...walk.ops, ...layoutOps(ctx, walk)]
-      for (at.n = 0; at.n < STEPS; at.n++) {
-        try {
-          pick(ops)()
-        } catch {
-          // A refused operation changes nothing.
+      // A session settles the rows the trash holds after each write, before its save.
+      const trashHeld = new TrashHeldWatch(ctx.db)
+      trashHeld.install()
+      ctx.requestOrgSync = () => {
+        trashHeld.settle()
+      }
+      try {
+        const zone = hostTimeZone()
+        const walk = walkOps(ctx, seeded(0x10ad + seed), { calendar: false })
+        const { at, pick } = walk
+        const ops = [...walk.ops, ...layoutOps(ctx, walk)]
+        for (at.n = 0; at.n < STEPS; at.n++) {
+          try {
+            pick(ops)()
+          } catch {
+            // A refused operation changes nothing.
+          }
+          if (at.n % 10 !== 9) continue
+          await new Promise(resolve => setImmediate(resolve))
+          const saved = renderWorkspace(ctx.db)
+          const root = mkdtempSync(join(tmpdir(), 'aleph-document-load-'))
+          const loaded = openDatabase(join(root, 'index'))
+          try {
+            loadWorkspace(loaded, saved.text, { zone, trash: renderTrash(ctx.db, saved.written).text })
+            // The folder's `.aleph/` copies load apart from the files.
+            const apart = (lines: string[]) => lines.filter(l => !/^settings (graph_node_positions|asset_widths|cover_positions|workspace_settings):/.test(l))
+            expect(apart(differences(indexState(loaded), indexState(ctx.db))), `step ${at.n}`).toEqual([])
+          } finally {
+            loaded.close()
+            rmSync(root, { recursive: true, force: true })
+          }
         }
-        if (at.n % 10 !== 9) continue
-        await new Promise(resolve => setImmediate(resolve))
-        const saved = renderWorkspace(ctx.db)
-        const root = mkdtempSync(join(tmpdir(), 'aleph-document-load-'))
-        const loaded = openDatabase(join(root, 'index'))
-        try {
-          loadWorkspace(loaded, saved.text, { zone, trash: renderTrash(ctx.db, saved.written).text })
-          // The folder's `.aleph/` copies load apart from the files.
-          const apart = (lines: string[]) => lines.filter(l => !/^settings (graph_node_positions|asset_widths|cover_positions|workspace_settings):/.test(l))
-          expect(apart(differences(indexState(loaded), indexState(ctx.db))), `step ${at.n}`).toEqual([])
-        } finally {
-          loaded.close()
-          rmSync(root, { recursive: true, force: true })
-        }
+      } finally {
+        trashHeld.uninstall()
       }
     })
-  }, 120_000)
+  }, walkTimeout(120_000, 300))
 
   it.each(SCENARIOS)('after the writer\'s case %s, holds what the index holds, and what a seed of the saved files holds', async (name, run) => {
     // The seed holds until a case reaches what a load of the files builds

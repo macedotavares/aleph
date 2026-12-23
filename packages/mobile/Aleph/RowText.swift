@@ -22,17 +22,32 @@ nonisolated enum RowText {
     /// (docs/plans/web-link-pill.md).
     /// A search's result passes `marks`, what it found, and `from`, where its
     /// text starts (`MatchLine.cut`), both in UTF-16 offsets of the text.
+    /// `keys` is the face the modifier keys outside code take (`RowFace.keys`).
     static func text(
         of node: SnapshotNode, tags: [String: Tag], icons: [String: UIImage] = [:], isTag: Bool = false, showTags: Bool = true,
         marks: [Range<Int>] = [], from: Int = 0, calendarName: String? = nil, linkIcon: (String) -> String? = { _ in nil },
-        linkLook: (String) -> LinkLook.Look = { _ in .accent }
+        linkLook: (String) -> LinkLook.Look = { _ in .accent }, keys: Font? = nil
     ) -> Text {
-        pieces(of: node, tags: tags, isTag: isTag, showTags: showTags, marks: marks, from: from, calendarName: calendarName, linkIcon: linkIcon, linkLook: linkLook).reduce(Text(verbatim: "")) { out, piece in
+        let pieces = pieces(of: node, tags: tags, isTag: isTag, showTags: showTags, marks: marks, from: from, calendarName: calendarName, linkIcon: linkIcon, linkLook: linkLook)
+        if let whole = joined(pieces, keys: keys) { return Text(whole) }
+        return pieces.reduce(Text(verbatim: "")) { out, piece in
             switch piece {
-            case .text(let a): Text("\(out)\(chipText(a))")
+            case .text(let a): Text("\(out)\(chipText(keys.map { RowFace.keyed(a, $0) } ?? a))")
             case .icon(let href): Text("\(out)\(icon(for: href, icons: icons))")
             }
         }
+    }
+
+    /// The pieces as one attributed string, drawn as their Texts joined would be, when none is a web link's icon, a
+    /// tag chip or inline code, which only a Text can carry (`chipText`); else nil. Texts joined by interpolation are a
+    /// localized key, whose format SwiftUI scans each time it lays the row out (backlog #1818).
+    static func joined(_ pieces: [Piece], keys: Font?) -> AttributedString? {
+        var out = AttributedString()
+        for piece in pieces {
+            guard case .text(let a) = piece, !a.runs[TagChipKey.self, CodeSpanKey.self].contains(where: { $0.0 != nil || $0.1 != nil }) else { return nil }
+            out += keys.map { RowFace.keyed(a, $0) } ?? a
+        }
+        return out
     }
 
     /// What a row's text is drawn from, in order: its text, and a mark
@@ -120,6 +135,11 @@ nonisolated enum RowText {
                     if room.before, o > from { out.append(styled(AttributedString(" "))) }
                     add(run.s, attributed(run))
                     if room.after, o > from { out.append(styled(AttributedString(" "))) }
+                } else if case .code = run.kind {
+                    // Its ground is drawn under it, with round corners and room on each side (`CodeGround`).
+                    var a = attributed(run)
+                    a[CodeSpanKey.self] = CodeSpan(index: i)
+                    add(run.s, a)
                 } else {
                     add(run.s, attributed(run))
                 }
@@ -318,7 +338,6 @@ nonisolated enum RowText {
             // The desktop's 0.92 em, its modifier keys from the keys' face.
             a.font = Face.code(.callout)
             a = Face.keyed(a, .callout)
-            a.backgroundColor = Ink.codeGround
         case .link(let id):
             a = link(run.s, to: id, look: look)
         case .web(let href):

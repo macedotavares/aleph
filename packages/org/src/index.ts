@@ -85,6 +85,7 @@ export {
 export {
   escapeOrgLabel,
   flattenOrgLabel,
+  labelAsText,
   parseOrgLink,
   parsePlacementLine,
   parseSolePlacementHeading,

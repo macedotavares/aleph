@@ -6191,10 +6191,20 @@ span.file-chip-thumb {
   color: var(--color-text-faint);
   /* Points right when closed and down when open, turning as it opens. */
   transition: transform var(--motion-quick) var(--ease-out);
+  /* The glyph's ink is centred in its box, then it turns about the box's
+     centre. Fluent's 12px chevron draws between x 4.51 and 8.99 (its tips'
+     round caps) and y 2.15 to 9.85: centred up and down (6) but at 6.75
+     across, 0.75 right of the box's centre. Turned about the box's centre,
+     that 0.75 became 0.75 of drop, so the open chevron stood 0.75px lower
+     than the closed one, and 1px below its label's capitals where the
+     closed one stood 0.25px below them (#1839). Shifted 0.75px (1/16 em
+     of the 12px box) left first, its ink is at the box's centre in both
+     states, and its centre is also what the bullets' axis wants. */
+  transform: rotate(0deg) translateX(-0.0625em);
 }
 
 .disclosure-toggle.is-expanded .disclosure-toggle-icon {
-  transform: rotate(90deg);
+  transform: rotate(90deg) translateX(-0.0625em);
 }
 
 @media (prefers-reduced-motion: reduce) {

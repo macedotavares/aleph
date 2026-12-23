@@ -15,7 +15,7 @@ import { addTag, deleteTag } from './tag-edits.js'
 import { createBlock } from './block-edits.js'
 import { addTagProperty } from './tag-schema.js'
 import { findOrCreateTagBlock } from './tag-blocks.js'
-import { addPropertyValue, getBlockProperties, hideBlockField } from './block-properties.js'
+import { addPropertyValue, getBlockProperties } from './block-properties.js'
 import { createPropertyDefinition } from './property-definitions.js'
 import { setTagColor } from './tag-colors.js'
 import { setTagExtends } from './tag-extends.js'
@@ -28,7 +28,7 @@ import { LIBRARY_BLOCK_ID, present } from '@aleph/shared'
 import { dissolveLibraryNode } from './library-dissolve.js'
 import { restoreBlock, trashBlock } from './trash.js'
 import { deleteForGood, emptyTrash, readTrashWindows } from './trash-view.js'
-import { rebindValue, removeValue } from './value-removal.js'
+import { rebindValue, removeValue, hideBlockField } from './value-removal.js'
 import { updateBlock } from './block-edits.js'
 import { updatePropertyDefinition } from './property-definitions.js'
 import { setAssetWidth } from './asset-widths.js'
@@ -148,6 +148,28 @@ describe('the Trash view', () => {
     expect(entry.entry.ancestors.map(a => a.blockId)).not.toContain(LIBRARY_BLOCK_ID)
     restoreBlock(ctx, NOTE)
     expect(getChildren(ctx, HOME).map(c => c.block.id)).toContain(NOTE)
+  })
+
+  // Backlog #1853: a load stamps its placements at its own time, so places
+  // read in one millisecond share it, and the time alone named no place
+  // first; SQLite then gave them in its index's order, by parent id, and the
+  // path showed the place made second.
+  it('shows the place a node was made in first when its places share one time', () => {
+    const PAGE = 'fe000000-0000-4000-a000-000000000001'
+    const SHARED = 'fe000000-0000-4000-a000-000000000002'
+    writeFolderText(
+      join(root, 'workspace'),
+      h(1, 'Root', '00000000-0000-0000-0000-000000000001') +
+        h(2, 'Home', HOME) +
+        h(3, 'A page made later', PAGE) +
+        h(4, 'A note in two places', SHARED) +
+        `*** [[id:${SHARED}][A note in two places]]\n`,
+    )
+    const ctx = present(start().getCtx())
+    ctx.db.prepare('UPDATE placements SET created_at = 1 WHERE block_id = ?').run(SHARED)
+    trashBlock(ctx, SHARED)
+    const entry = present(present(readTrashWindows(ctx, [[0, Number.MAX_SAFE_INTEGER]])[0]).rows.find(e => e.ids[0] === SHARED))
+    expect(entry.entry.ancestors.map(a => a.blockId).at(-1)).toBe(PAGE)
   })
 
   it('names the Library as the place of a node whose only place it was', () => {

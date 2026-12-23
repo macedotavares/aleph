@@ -16,15 +16,17 @@ import { Button } from '../buttons/Button.js'
 
 const copy = (text: string, what: string) => void navigator.clipboard.writeText(text).then(() => showToast(`${what} copied`))
 
-export function ConnectionsSection() {
-  const [state, setState] = useState<ConnectionsState | null>(null)
+/** `initial` is what the pane read as it switched here, so the page draws whole; without it the page reads its own. */
+export function ConnectionsSection({ initial }: { initial?: ConnectionsState | null | undefined }) {
+  const [state, setState] = useState<ConnectionsState | null>(initial ?? null)
   useEffect(() => {
+    if (initial !== undefined) return
     let live = true
     void getConnections().then((s) => { if (live) setState(s) })
     return () => {
       live = false
     }
-  }, [])
+  }, [initial])
   if (state === null) return null
   const set = async (patch: { mcp?: boolean; api?: boolean }) => { setState(await setConnections(patch)) }
   return (
