@@ -124,7 +124,7 @@ private func rows(_ ids: [String]) -> String { ids.map { #"{"id":"\#($0)"}"# }.j
     let s = try snapshot(["p": #","rows":[{"id":"s"}]"#, "s": #","kind":"search","layout":"cards","results":["a","b"]"#, "a": "", "b": ""])
     let page = Outline.rows(of: "s", in: s, open: [], width: 353)
     #expect(page.flatMap { $0.cards ?? [] }.map(\.node) == ["a", "b"])
-    #expect(page.allSatisfy { $0.resultOf == "s" })
+    #expect(page.allSatisfy { $0.list == "s" })
 }
 
 @Test func aCardWithRowsUnderItIsNeverWalked() throws {

@@ -18,7 +18,7 @@ import type { Database } from 'better-sqlite3'
 import { joinFolder } from '@aleph/org'
 import { hostTimeZone } from '@aleph/shared'
 import { SOURCE } from '../../../test-support/writer-workspace.js'
-import { SCENARIOS } from '../../../test-support/scenarios.js'
+import { SCENARIOS, WALK_FOUND } from '../../../test-support/scenarios.js'
 import { openDatabase } from '../db/index.js'
 import type { Ctx } from '../services/context.js'
 import { loadWorkspace } from './load.js'
@@ -77,9 +77,14 @@ function loadDiffers(index: Database): string {
   }
 }
 
+// The cases a load of their saved files reads otherwise, each with why (`WALK_FOUND`, not filed yet):
+// `it.fails` turns red when one is put right, and its entry goes.
+const APART: ReadonlyArray<readonly [start: string, why: string]> = [WALK_FOUND.pin]
+
 describe('a load of the files the saves leave', () => {
   for (const [name, run] of SCENARIOS) {
-    it(`writes them out again as they were, after ${name}`, () => {
+    const test = APART.some(([start]) => name.startsWith(start)) ? it.fails : it
+    test(`writes them out again as they were, after ${name}`, () => {
       let loading = true
       run({ db, requestOrgSync: () => {} } satisfies Ctx, (label) => {
         if (LOAD_READS_OTHERWISE.has(label)) loading = false

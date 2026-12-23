@@ -1,13 +1,14 @@
 import SwiftUI
 
-/// A saved search's view as the Mac shows its results (backlog #1778,
-/// docs/plans/views.md): each result's path above it when the search shows
-/// paths, the values of the fields the view shows at the end of each result's
-/// line (`RowDetails` on the Mac), and the view chip under the search, which
-/// names the view in the Mac's words (`ViewChip`). The Mac has already sorted,
-/// grouped and filtered the results, so the phone draws only what the view adds.
-enum SavedSearchView {
-    /// The fields each result shows, in order: the view's own list, or the
+/// A list's view as the Mac shows its rows (backlog #1778 for a search's
+/// results, #1803 for a plain list's rows, docs/plans/views.md): the heading
+/// where a group starts, the values of the fields the view shows at the end of
+/// each row's line (`RowDetails` on the Mac), each result's path above it when
+/// a search shows paths, and the view chip under the list, which names the view
+/// in the Mac's words (`ViewChip`). The Mac has already sorted, grouped and
+/// filtered the rows, so the phone draws only what the view adds.
+enum ListInView {
+    /// The fields each row shows, in order: the view's own list, or the
     /// sort's field when it sorts by one and names none (`shownFieldIds`).
     static func shownFields(_ view: SnapshotView?) -> [String] {
         if let show = view?.show { return show }
@@ -22,17 +23,20 @@ enum SavedSearchView {
         let said: String
     }
 
-    /// What the chip under a search node says, in the Mac's order: its layout,
-    /// its sort, its group, done tasks hidden, paths, and the fields it shows.
-    /// Nil on any other node, and when the view names nothing.
-    static func chip(of node: SnapshotNode, in s: GraphSnapshot) -> Chip? {
-        guard node.kind == "search" else { return nil }
+    /// What the chip under a list says, in the Mac's order: its layout, its
+    /// sort, its group, done tasks hidden, a plain list's filter, paths, and the
+    /// fields it shows. Nil when it names nothing. The Mac's Library also says
+    /// Orphans while a window lists its orphans alone: that choice lives in the
+    /// window and is never saved, so the phone, which lists the Library whole,
+    /// never says it.
+    static func chip(of id: String, in s: GraphSnapshot) -> Chip? {
+        guard let node = s.nodes[id] else { return nil }
         let view = node.view
         var parts: [String] = []
         var said: [String] = []
-        if node.layout == "document" {
-            parts.append("Document")
-            said.append("The rows read as a document: headings and paragraphs.")
+        if let layout = node.layout.flatMap({ layoutWords[$0] }) {
+            parts.append(layout.part)
+            said.append(layout.sentence)
         }
         if let sort = view?.sort, let words = sortWords(sort, in: s) {
             parts.append(words.part)
@@ -47,6 +51,10 @@ enum SavedSearchView {
             parts.append("Done hidden")
             said.append("Done tasks are hidden.")
         }
+        if node.kind != "search", let filter = node.filter {
+            parts.append("Filtered: \(count(filter.matched)) of \(count(filter.total))")
+            said.append(id == s.roots.library ? libraryFilterSentence(filter) : filterSentence(filter))
+        }
         if view?.paths == true {
             parts.append("Paths")
             said.append("Each result shows its path above it.")
@@ -58,6 +66,35 @@ enum SavedSearchView {
         }
         guard !parts.isEmpty else { return nil }
         return Chip(words: parts.joined(separator: " · "), said: said.joined(separator: " "))
+    }
+
+    /// What the chip says of each layout but the outline, and its sentence, as the Mac's `LAYOUT_SAID`.
+    private static let layoutWords: [String: (part: String, sentence: String)] = [
+        "document": ("Document", "The rows read as a document: headings and paragraphs."),
+        "tabs": ("Tabs", "Each child shows as a tab, with one tab open below the strip."),
+        "cards": ("Cards", "Each child shows as a card in a grid."),
+    ]
+
+    /// A count as the Mac's chip writes it, its thousands grouped by commas: `1,234`.
+    private static func count(_ n: Int) -> String {
+        n.formatted(.number.locale(Locale(identifier: "en")))
+    }
+
+    /// What a list's filter keeps, in a sentence, as the Mac's `filterSentence`.
+    private static func filterSentence(_ f: SnapshotFilter) -> String {
+        if f.total == 1 { return f.matched == 1 ? "The node under it matches the filter." : "The node under it doesn’t match the filter." }
+        let of = "of the \(count(f.total)) nodes under it"
+        if f.matched == 0 { return "None \(of) match the filter." }
+        return f.matched == 1 ? "1 \(of) matches the filter, shown under its parents." : "\(count(f.matched)) \(of) match the filter, each shown under its parents."
+    }
+
+    /// What the Library's filter keeps of its own nodes, in a sentence, as the Mac's `libraryFilterSentence`.
+    private static func libraryFilterSentence(_ f: SnapshotFilter) -> String {
+        if f.total == 0 { return "The Library holds no nodes." }
+        if f.total == 1 { return f.matched == 1 ? "The Library’s one node matches the filter." : "The Library’s one node doesn’t match the filter." }
+        let of = "of the Library’s \(count(f.total)) nodes"
+        if f.matched == 0 { return "None \(of) match the filter." }
+        return f.matched == 1 ? "1 \(of) matches the filter." : "\(count(f.matched)) \(of) match the filter."
     }
 
     /// The sort's part of the chip, `Created ↓`, and its sentence; nil for a key this phone doesn't know.
@@ -91,7 +128,14 @@ enum SavedSearchView {
         return "\(names.dropLast().joined(separator: ", ")) and \(last)"
     }
 
-    /// A result's values in the fields its search shows, as the Mac's `RowDetails`
+    /// Whether a row of `list` shows its path above it: a search's result, when the
+    /// search shows paths. The Mac draws no path on a plain list's rows.
+    static func showsPath(_ list: String?, in s: GraphSnapshot?) -> Bool {
+        guard let list, let node = s?.nodes[list] else { return false }
+        return node.kind == "search" && node.view?.paths == true
+    }
+
+    /// A row's values in the fields its list shows, as the Mac's `RowDetails`
     /// reads them: a field's values joined by commas, the fields by middle dots,
     /// a field it holds no value in left out. Nil when it holds none.
     static func details(of node: SnapshotNode, fields: [String], in s: GraphSnapshot) -> String? {
@@ -140,13 +184,14 @@ enum SavedSearchView {
     }
 }
 
-/// Group headings in a grouped search's results, as the Mac's `GroupHead` and
-/// `groupOf` (`views.ts`) draw them (backlog #1792). The Mac has already ordered
-/// the results by the group's field, so a heading falls before a result whose
-/// first value of that field differs from the result before it, in the same list.
+/// Group headings in a grouped list, a search's results (backlog #1792) or a
+/// plain list's rows (#1803), as the Mac's `GroupHead` and `groupOf`
+/// (`views.ts`) draw them. The Mac has already ordered the rows by the group's
+/// field, so a heading falls before a row whose first value of that field
+/// differs from the row's before it, in the same list.
 enum GroupHeads {
     /// A group: the first value of the field. `key` is the node's id for a node
-    /// value, `text:` and its text for any other value, and empty for a result with none.
+    /// value, `text:` and its text for any other value, and empty for a row with none.
     struct Heading: Equatable, Sendable {
         let key: String
         let label: String
@@ -154,43 +199,55 @@ enum GroupHeads {
         let node: String?
     }
 
-    /// The heading a result's first value in `field` makes. A result with no value
+    /// The heading a row's first value in `field` makes. A row with no value
     /// reads "No Stage", or "No value" for a field with no name, as the Mac's.
-    static func heading(of node: SnapshotNode, field: String, in s: GraphSnapshot) -> Heading {
+    /// A value block of the row's own (`own`, `Derived.ownValues`) and a Date
+    /// value read as their text and open nothing, as the Mac reads them, so two
+    /// rows that hold the same words stand in one group.
+    static func heading(of node: SnapshotNode, field: String, in s: GraphSnapshot, own: Set<String>) -> Heading {
         let first = (node.fields ?? []).first { $0.field == field && !$0.values.isEmpty }?.values.first
         guard let value = first else {
             let name = s.fields[field]?.name.trimmingCharacters(in: .whitespaces) ?? ""
             return Heading(key: "", label: "No \(name.isEmpty ? "value" : name)", node: nil)
         }
-        let label = SavedSearchView.text(of: value, field: field, in: s)
-        // A date's node reads as its text, as a value block of the row's own does on the Mac.
-        if let target = s.nodes[value], target.date == nil {
+        let label = ListInView.text(of: value, field: field, in: s)
+        if let target = s.nodes[value], target.date == nil, !own.contains(value) {
             return Heading(key: value, label: label, node: value)
         }
         return Heading(key: "text:\(label)", label: label, node: nil)
     }
 
-    /// One result as the page lists it: its row's id, its node, the list it
-    /// stands in (its row's parent key) and the search it is a result of.
+    /// One row as the page lists it: its row's id (a card's, in a Cards list),
+    /// its node, the list it stands in (its row's parent key) and the node whose
+    /// list it is, whose view's group heads it.
     struct Entry: Equatable, Sendable {
         let id: String
         let node: String
         let parent: String
-        let resultOf: String?
+        let list: String?
     }
 
     /// The heading before each row that starts a group, by the row's id: the
-    /// first result of each list, and each result whose group differs from the one before it.
-    static func headings(of entries: [Entry], in s: GraphSnapshot) -> [String: Heading] {
+    /// first row of each list, and each row whose group differs from the one before it.
+    static func headings(of entries: [Entry], in s: GraphSnapshot, own: Set<String>) -> [String: Heading] {
         var out: [String: Heading] = [:]
         var last: [String: String] = [:]
         for e in entries {
-            guard let search = e.resultOf, let field = s.nodes[search]?.view?.group, let node = s.nodes[e.node] else { continue }
-            let h = heading(of: node, field: field, in: s)
+            guard let list = e.list, let field = s.nodes[list]?.view?.group, let node = s.nodes[e.node] else { continue }
+            let h = heading(of: node, field: field, in: s, own: own)
             if last[e.parent] != h.key { out[e.id] = h }
             last[e.parent] = h.key
         }
         return out
+    }
+
+    /// A page's rows as entries, each card of a Cards line one, the rows of a formula's plain values left out.
+    static func entries(of rows: [VisibleRow]) -> [Entry] {
+        rows.flatMap { row -> [Entry] in
+            if row.values != nil { return [] }
+            guard let cards = row.cards else { return [Entry(id: row.id, node: row.node, parent: row.parent, list: row.list)] }
+            return cards.map { Entry(id: $0.id, node: $0.node, parent: row.parent, list: row.list) }
+        }
     }
 }
 
@@ -224,7 +281,7 @@ struct ResultPathLine: View {
     let crumbs: [String]
 
     var body: some View {
-        let lines = SavedSearchView.pathLines(crumbs)
+        let lines = ListInView.pathLines(crumbs)
         ViewThatFits(in: .horizontal) {
             ForEach(lines, id: \.self) { Text($0).lineLimit(1) }
             Text(lines.last ?? "").lineLimit(1).truncationMode(.head)
@@ -235,10 +292,10 @@ struct ResultPathLine: View {
     }
 }
 
-/// A search's view chip, under its open row and its page's title: the Mac's
-/// words in the footnote line the phone gives a list's filter (`FilterLine`).
+/// A list's view chip, under its open row and its page's title: the Mac's
+/// words, a filter's count among them, in a footnote line.
 struct ViewChipLine: View {
-    let chip: SavedSearchView.Chip
+    let chip: ListInView.Chip
 
     var body: some View {
         Text(chip.words)

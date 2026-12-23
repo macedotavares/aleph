@@ -1,17 +1,29 @@
-// A search node's view in the phone's snapshot (backlog #1778,
-// ./snapshot-view.ts): the sort, the group, done tasks hidden, the fields each
-// result shows and its path, on the search node alone. With the rows that hold
-// each result and the values its node carries, the phone's rule over them
-// (`SavedSearchView.swift`) shows the path and the fields the Mac shows.
+// A list's view in the phone's snapshot (./snapshot-view.ts): the sort, the
+// group, done tasks hidden, the fields each row shows and a search result's
+// path, on a search node (backlog #1778) and on a plain list (#1803). With the
+// rows that hold each result and the values each row's node carries, the
+// phone's rules over them (`ListInView.swift`) show the path, the fields and
+// the group headings the Mac shows.
 
 import { afterEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { hostTimeZone, NO_VIEW, present, snapshotProblems, type BlockView, type GraphSnapshot, type SearchQuery } from '@aleph/shared'
+import {
+  hostTimeZone,
+  LIBRARY_RESTING_VIEW,
+  NO_VIEW,
+  present,
+  snapshotProblems,
+  type BlockView,
+  type BlockWithPlacement,
+  type GraphSnapshot,
+  type SearchQuery,
+} from '@aleph/shared'
 import { openWorkspaceIndex } from '../open-workspace.js'
 import { createBlock } from '../services/block-edits.js'
+import { getChildren } from '../services/child-rows.js'
 import { pinBlock } from '../services/favorites.js'
 import type { Ctx } from '../services/context.js'
 import { executeSearchQuery, setBlockKind } from '../services/search.js'
@@ -135,11 +147,12 @@ function macPath(path: ReadonlyArray<{ blockId: string }> | undefined): string[]
 }
 
 /**
- * The values the phone shows at a result's end, from the snapshot alone: the
- * view's fields, or the sort's, each value a node's date or title, or its text.
+ * The values the phone shows at a row's end, from the snapshot alone: its
+ * list's view's fields, or the sort's, each value a node's date or title, or
+ * its text.
  */
-function phoneDetails(s: GraphSnapshot, search: string, id: string): Array<{ field: string; values: string[] }> {
-  const view = present(s.nodes[search]).view
+function phoneDetails(s: GraphSnapshot, list: string, id: string): Array<{ field: string; values: string[] }> {
+  const view = present(s.nodes[list]).view
   const shown = view?.show ?? (view?.sort?.by === 'field' && view.sort.field !== undefined ? [view.sort.field] : [])
   const fields = present(s.nodes[id]).fields ?? []
   return shown.flatMap((field) => {
@@ -172,10 +185,12 @@ describe('a search node’s view, on the phone (backlog #1778)', () => {
         paths: true,
       })
       expect(snapshotProblems(s)).toEqual([])
-      // A list's view is no search's: the Garden's sort stays the Mac's own.
+      // A plain list's view is carried as a search's (backlog #1803), its layout beside it.
       setBlockView(ctx, GARDEN, { ...NO_VIEW, sort: { by: 'text', propertyId: null, desc: false }, showPath: true, layout: 'document' })
-      expect(present(present(buildSnapshot(ctx, loadSerializeData(ctx.db))).nodes[GARDEN])).toMatchObject({ layout: 'document' })
-      expect(present(present(buildSnapshot(ctx, loadSerializeData(ctx.db))).nodes[GARDEN]).view).toBeUndefined()
+      expect(present(present(buildSnapshot(ctx, loadSerializeData(ctx.db))).nodes[GARDEN])).toMatchObject({
+        layout: 'document',
+        view: { sort: { by: 'text' }, paths: true },
+      })
     } finally {
       db.close()
     }
@@ -232,12 +247,203 @@ describe('a search node’s view, on the phone (backlog #1778)', () => {
   it('names no field the snapshot leaves out', () => {
     const listed = new Set([STAGE])
     const view: BlockView = { ...NO_VIEW, sort: { by: 'field', propertyId: DUE, desc: true }, groupPropertyId: DUE, showFields: [DUE, STAGE] }
-    expect(snapshotView(view, 'search', listed)).toEqual({ view: { sort: { by: 'field', desc: true }, show: [STAGE] } })
-    expect(snapshotView(view, undefined, listed)).toEqual({})
-    expect(snapshotView({ ...NO_VIEW, layout: 'cards', sort: { by: 'created', propertyId: null, desc: true } }, 'search', listed)).toEqual({
+    expect(snapshotView(GARDEN, view, listed)).toEqual({ view: { sort: { by: 'field', desc: true }, show: [STAGE] } })
+    expect(snapshotView(GARDEN, { ...NO_VIEW, layout: 'cards', sort: { by: 'created', propertyId: null, desc: true } }, listed)).toEqual({
       layout: 'cards',
       view: { sort: { by: 'created', desc: true } },
     })
-    expect(snapshotView(null, 'search', listed)).toEqual({})
+    expect(snapshotView(GARDEN, null, listed)).toEqual({})
+  })
+
+  it('names nothing of the Library’s own order, Created newest first, and what the person set beside it', () => {
+    const listed = new Set([STAGE])
+    expect(snapshotView(LIBRARY, LIBRARY_RESTING_VIEW, listed)).toEqual({})
+    expect(snapshotView(LIBRARY, { ...LIBRARY_RESTING_VIEW, groupPropertyId: STAGE, hideDone: true }, listed)).toEqual({
+      view: { group: STAGE, hideDone: true },
+    })
+    // Another order on the Library is the person's, and the same order anywhere else is too.
+    expect(snapshotView(LIBRARY, { ...NO_VIEW, sort: { by: 'created', propertyId: null, desc: false } }, listed)).toEqual({ view: { sort: { by: 'created' } } })
+    expect(snapshotView(GARDEN, LIBRARY_RESTING_VIEW, listed)).toEqual({ view: { sort: { by: 'created', desc: true } } })
+  })
+})
+
+// --- a plain list's view (backlog #1803) ------------------------------------------
+
+const ERRANDS = 'f8000000-0000-4000-a000-000000000051'
+const SEEDS = 'f8000000-0000-4000-a000-000000000052'
+const PARCEL = 'f8000000-0000-4000-a000-000000000053'
+const BOOKS = 'f8000000-0000-4000-a000-000000000054'
+const PLUMBER = 'f8000000-0000-4000-a000-000000000055'
+const VET = 'f8000000-0000-4000-a000-000000000056'
+const CITY = 'f8000000-0000-4000-a000-000000000023'
+
+// Errands under Home, each typed with its city as text: two in Lisboa, two in
+// Porto (one of them done), one with none; the seeds' stage is an option.
+const ERRANDS_SOURCE =
+  h(1, 'Root', ROOT) +
+  h(2, 'Home', HOME) +
+  h(3, 'Errands', ERRANDS) +
+  h(4, 'TODO Buy seeds', SEEDS, `:city: Lisboa\n:stage: [[id:${DOING}][Doing]]\n`) +
+  h(4, 'TODO Post the parcel', PARCEL, ':city: Porto\n') +
+  h(4, 'TODO Return the books', BOOKS, ':city: Lisboa\n') +
+  h(4, 'DONE Pay the plumber', PLUMBER, ':city: Porto\n') +
+  h(4, 'Call the vet', VET) +
+  h(2, 'Library', LIBRARY) +
+  h(2, 'Calendar', '00000000-0000-0000-0000-000000000003') +
+  h(2, 'Tags', '00000000-0000-0000-0000-000000000004') +
+  h(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
+  h(3, 'city', CITY, ':TYPE: free\n:MULTI: false\n') +
+  h(3, 'stage', STAGE, ':TYPE: free\n:MULTI: false\n') +
+  h(4, 'Options', 'f8000000-0000-4000-a000-000000000042', ':KIND: options\n') +
+  h(5, 'Doing', DOING) +
+  h(2, 'Favorites', FAVORITES)
+
+/** The errands' workspace opened from its folder, the list set to `view`, and its snapshot as the build writes it. */
+function errands(view: BlockView): { db: Database; ctx: Ctx; s: GraphSnapshot } {
+  const root = mkdtempSync(join(tmpdir(), 'aleph-snapshot-list-view-'))
+  dirs.push(root)
+  const folder = join(root, 'w')
+  writeFolderText(folder, ERRANDS_SOURCE)
+  const load = (db: Database, content: string, trash: string) => {
+    loadWorkspace(db, content, { trash })
+  }
+  const opened = openWorkspaceIndex(join(root, 'index'), folder, { load, loadVersion: 'b', zone: hostTimeZone() })
+  if (!opened.ok) throw opened.error
+  const ctx: Ctx = { db: opened.db, requestOrgSync: () => {} }
+  setBlockView(ctx, ERRANDS, view)
+  return { db: opened.db, ctx, s: present(buildSnapshot(ctx, loadSerializeData(ctx.db))) }
+}
+
+/** The list's rows as the Mac's window shows them (`getChildren`), in the view's order. */
+function macRows(ctx: Ctx, list: string): BlockWithPlacement[] {
+  return getChildren(ctx, list).sort((a, b) => (a.view?.rank ?? 0) - (b.view?.rank ?? 0))
+}
+
+/** The heads the Mac draws in the list (`viewEntries`): before each row that starts a group. */
+function macHeads(ctx: Ctx, list: string): Array<{ at: string; label: string; node: string | null }> {
+  return macRows(ctx, list).flatMap((r) =>
+    r.view?.headed === true && r.view.group !== null ? [{ at: r.block.id, label: r.view.group.label, node: r.view.group.nodeId }] : [],
+  )
+}
+
+/**
+ * The heads the phone draws in the list from the snapshot alone (`GroupHeads`):
+ * before the first row and each row whose first value in the group's field
+ * differs from the row's before it. A value is the node it names, unless it
+ * is a block of the row's own, which no row places and no other value names:
+ * that one, a Date value's too, reads as its text. A row with none, "No"
+ * and the field's name.
+ */
+function phoneHeads(s: GraphSnapshot, list: string): Array<{ at: string; label: string; node: string | null }> {
+  const field = present(s.nodes[list]).view?.group
+  if (field === undefined) return []
+  const named = new Map<string, number>()
+  const placed = new Set<string>()
+  for (const n of Object.values(s.nodes)) {
+    for (const r of n.rows ?? []) placed.add(r.id)
+    for (const f of n.fields ?? []) for (const v of f.values) if (Object.hasOwn(s.nodes, v)) named.set(v, (named.get(v) ?? 0) + 1)
+  }
+  const out: Array<{ at: string; label: string; node: string | null }> = []
+  let last: string | null = null
+  for (const { id } of present(s.nodes[list]).rows ?? []) {
+    const value = present(s.nodes[id]).fields?.find((f) => f.field === field && f.values.length > 0)?.values[0]
+    const target = value === undefined ? undefined : s.nodes[value]
+    const own = value !== undefined && named.get(value) === 1 && !placed.has(value)
+    const label = value === undefined ? `No ${present(s.fields[field]).name.trim() || 'value'}` : (target?.title ?? value)
+    const node = value !== undefined && target !== undefined && !own && target.date === undefined ? value : null
+    const key = value === undefined ? '' : (node ?? `text:${label}`)
+    if (key !== last) out.push({ at: id, label, node })
+    last = key
+  }
+  return out
+}
+
+describe('a plain list’s view, on the phone (backlog #1803)', () => {
+  it('heads each group where the Mac does, a city typed on each row as one group by its text', () => {
+    const { db, ctx, s } = errands({ ...NO_VIEW, groupPropertyId: CITY })
+    try {
+      expect(present(s.nodes[ERRANDS]).view).toEqual({ group: CITY })
+      expect(snapshotProblems(s)).toEqual([])
+      // The rows in the Mac's order: Lisboa's two, then Porto's, then the one with none.
+      const order = (present(s.nodes[ERRANDS]).rows ?? []).map((r) => r.id)
+      expect(order).toEqual(macRows(ctx, ERRANDS).map((r) => r.block.id))
+      expect(order).toEqual([SEEDS, BOOKS, PARCEL, PLUMBER, VET])
+      expect(phoneHeads(s, ERRANDS)).toEqual(macHeads(ctx, ERRANDS))
+      expect(phoneHeads(s, ERRANDS)).toEqual([
+        { at: SEEDS, label: 'Lisboa', node: null },
+        { at: PARCEL, label: 'Porto', node: null },
+        { at: VET, label: 'No city', node: null },
+      ])
+    } finally {
+      db.close()
+    }
+  })
+
+  it('heads a group by an option as that node, and shows the fields the Mac shows at each row’s end', () => {
+    const { db, ctx, s } = errands({ ...NO_VIEW, groupPropertyId: STAGE, showFields: [CITY] })
+    try {
+      expect(present(s.nodes[ERRANDS]).view).toEqual({ group: STAGE, show: [CITY] })
+      expect(phoneHeads(s, ERRANDS)).toEqual(macHeads(ctx, ERRANDS))
+      expect(phoneHeads(s, ERRANDS)).toEqual([
+        { at: SEEDS, label: 'Doing', node: DOING },
+        { at: PARCEL, label: 'No stage', node: null },
+      ])
+      for (const r of macRows(ctx, ERRANDS)) {
+        const macDetails = (r.view?.details ?? []).map((d) => ({ field: d.propertyId, values: d.values }))
+        expect(phoneDetails(s, ERRANDS, r.block.id), r.block.id).toEqual(macDetails)
+      }
+    } finally {
+      db.close()
+    }
+  })
+
+  it('carries a sort, and its rows in the sort’s order', () => {
+    const { db, ctx, s } = errands({ ...NO_VIEW, sort: { by: 'text', propertyId: null, desc: true } })
+    try {
+      expect(present(s.nodes[ERRANDS]).view).toEqual({ sort: { by: 'text', desc: true } })
+      const order = (present(s.nodes[ERRANDS]).rows ?? []).map((r) => r.id)
+      expect(order).toEqual(macRows(ctx, ERRANDS).map((r) => r.block.id))
+      expect(order).toEqual([BOOKS, PARCEL, PLUMBER, VET, SEEDS])
+      expect(phoneHeads(s, ERRANDS)).toEqual([])
+    } finally {
+      db.close()
+    }
+  })
+
+  it('carries done tasks hidden, and leaves them out of the rows', () => {
+    const { db, ctx, s } = errands({ ...NO_VIEW, hideDone: true, groupPropertyId: CITY })
+    try {
+      expect(present(s.nodes[ERRANDS]).view).toEqual({ group: CITY, hideDone: true })
+      expect((present(s.nodes[ERRANDS]).rows ?? []).map((r) => r.id)).toEqual([SEEDS, BOOKS, PARCEL, VET])
+      expect(phoneHeads(s, ERRANDS)).toEqual(macHeads(ctx, ERRANDS))
+    } finally {
+      db.close()
+    }
+  })
+
+  it('carries the view under Cards and under Tabs, the layout beside it', () => {
+    const cards = errands({ ...NO_VIEW, layout: 'cards', groupPropertyId: CITY, showFields: [STAGE] })
+    try {
+      expect(present(cards.s.nodes[ERRANDS])).toMatchObject({ layout: 'cards', view: { group: CITY, show: [STAGE] } })
+      expect(phoneHeads(cards.s, ERRANDS)).toEqual(macHeads(cards.ctx, ERRANDS))
+      expect(snapshotProblems(cards.s)).toEqual([])
+    } finally {
+      cards.db.close()
+    }
+    const tabs = errands({ ...NO_VIEW, layout: 'tabs', sort: { by: 'created', propertyId: null, desc: true } })
+    try {
+      expect(present(tabs.s.nodes[ERRANDS])).toMatchObject({ layout: 'tabs', view: { sort: { by: 'created', desc: true } } })
+      expect(snapshotProblems(tabs.s)).toEqual([])
+    } finally {
+      tabs.db.close()
+    }
+    // A layout alone names nothing more.
+    const laid = errands({ ...NO_VIEW, layout: 'cards' })
+    try {
+      expect(present(laid.s.nodes[ERRANDS]).layout).toBe('cards')
+      expect(present(laid.s.nodes[ERRANDS]).view).toBeUndefined()
+    } finally {
+      laid.db.close()
+    }
   })
 })
