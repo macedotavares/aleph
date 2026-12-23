@@ -321,7 +321,7 @@
   color: var(--ink-faint);
 }
 
-.graph-controls--open .graph-controls-body {
+.graph-controls-body {
   border-top: 1px solid var(--rule);
   padding: 8px 12px;
   display: flex;
