@@ -6,8 +6,15 @@ import { defineConfig } from '@playwright/test'
 // and per CLAUDE.md tests are an on-demand tool, never a gate.
 //
 //   pnpm package && pnpm test:e2e
+// The multiplayer spike's specs (docs/plans/multiplayer-spike.md) need the Aleph
+// Server build, whose window may run WebAssembly: a run against any other build
+// leaves them out, so no spec carries a skip.
+const SERVER_BUILD_ONLY = ['**/shared-node.spec.ts']
+const serverBuild = process.env['E2E_APP']?.includes('release-server') === true
+
 export default defineConfig({
   testDir: './e2e',
+  testIgnore: serverBuild ? [] : SERVER_BUILD_ONLY,
   // Each test launches its own Electron process against its own user-data
   // dir. Serial keeps the machine sane and the failures readable.
   workers: 1,
