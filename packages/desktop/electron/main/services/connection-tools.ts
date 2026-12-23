@@ -22,8 +22,7 @@ import { bareKeyDefinition, calendarLabel,
   type FilterNode,
   type PropertyDefinition,
   type SearchQuery,
-  type WorkspaceOp, present,
-  nowDate } from '@aleph/shared'
+  type WorkspaceOp, present } from '@aleph/shared'
 import { slugifyPropertyName } from '@aleph/org'
 import type { Ctx } from './context.js'
 import { AppError } from './context.js'
@@ -37,13 +36,14 @@ import { readTaggedWindow } from './tagged-window.js'
 import { findCalendarChild } from './calendar-blocks.js'
 import { batchPlaceCounts } from './clone-rule.js'
 import { holdersReady } from './holders-kept.js'
-import { idFromApp, noProperty, optionsOf, propertyNamed, queryForApp, queryFromApp, tagFromApp } from './connection-query.js'
+import { dayRef, idFromApp, noProperty, optionsOf, propertyNamed, queryForApp, queryFromApp, tagFromApp } from './connection-query.js'
 import { searchAll } from './global-search.js'
 import { tagCarrierCounts } from './kept-counts.js'
 import { convertToClone } from './clones.js'
 import { getBlockReferences } from './references.js'
 import { bareKeys } from './adhoc-properties.js'
 import { makingDrawnCopies, rowsWithDrawn } from './connection-drawn.js'
+import { fieldWriteStep } from './connection-field-step.js'
 import { buildAncestorPaths, pathParentId } from './ancestor-paths.js'
 import { stripOrgLinks } from './org-links.js'
 import { soleLinkTarget } from './canonical.js'
@@ -161,7 +161,7 @@ export const TOOLS: ToolDef[] = [
     name: 'read_node',
     title: 'Read a node',
     description:
-      "A node's page: its text, note, tags, task state, every property its tags give it with the values it holds, how many places it appears in, and its child nodes to a depth, each with its id, text, tags, task state and the nodes it mentions. A day by 'today' or its date; a day with nothing on it reads as empty, but for the nodes its tag's Template gives it. A day lists those it holds no copy of yet, each marked drawn, from before anything is on it: a write that names one makes it the day's own first. For a search node, its search and how many nodes it lists: read_search_node reads them. For a formula, its value next to its text, or its error, or that it is still being worked out. For a sentence that holds formulas, each with its value.",
+      "A node's page: its text, note, tags, task state, every property its tags give it with the values it holds, how many places it appears in, and its child nodes to a depth, each with its id, text, tags, task state and the nodes it mentions. A day by 'today' or its date; a day with nothing on it reads as empty, but for the nodes its tag's Template gives it. A day lists those it holds no copy of yet, each marked drawn, from before anything is on it, and a node copied from them lists those drawn under it: a write that names one makes it the day's own first. For a search node, its search and how many nodes it lists: read_search_node reads them. For a formula, its value next to its text, or its error, or that it is still being worked out. For a sentence that holds formulas, each with its value.",
     inputSchema: object({ id: ID, depth: { type: 'number', description: 'Levels of child nodes, 1 to 4; 2 by default.' } }, ['id']),
     annotations: READ,
   },
@@ -322,23 +322,6 @@ const json = (value: unknown) => JSON.stringify(value, null, 2)
 const contentOf = (ctx: Ctx, id: string) => (ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id) as string | undefined) ?? ''
 
 // --- refs -----------------------------------------------------------------------------
-
-const DATE = /^(\d{4})-(\d{2})-(\d{2})$/
-
-/** A day the app names, by 'today' or its date; null when the ref names no day. */
-function dayRef(ref: string): { y: number; m: number; d: number; iso: string } | null {
-  if (ref === 'today') {
-    const now = nowDate()
-    const [y, m, d] = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
-    return { y, m, d, iso: `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}` }
-  }
-  const match = DATE.exec(ref)
-  if (match === null) return null
-  const [y, m, d] = [Number(match[1]), Number(match[2]), Number(match[3])]
-  const date = new Date(Date.UTC(y, m - 1, d))
-  if (date.getUTCMonth() !== m - 1 || date.getUTCDate() !== d) throw AppError.invalidInput(`“${ref}” is no date in the Calendar: write YYYY-MM-DD.`)
-  return { y, m, d, iso: ref }
-}
 
 /** A day's block, found and never made: null while nothing is on that day. */
 function findDay(ctx: Ctx, day: { y: number; m: number; d: number }): string | null {
@@ -885,9 +868,9 @@ const propertyTool =
     const slug = made ? slugifyPropertyName(field) : null
     const before = fieldValues(ctx, id, field, (p) => p.key === field || (p.propertyId === null && p.key === slug))
     const redo: WorkspaceOp[] = clear ? [{ op: 'unfield', id, field }] : propertyRedo(ctx, x, id, def)
-    const undo: WorkspaceOp[] = [{ op: 'unfield', id, field }, ...before]
     const first: WorkspaceOp[] = made ? [{ op: 'define', field, type: 'free', multi: true }, ...redo] : redo
-    return write(ctx, app, `${field} of ${labelOf(ctx, id)}`, { redo, undo, first })
+    // Its undo and redo follow the nodes the write made and put in the Trash (backlog #1852).
+    return fieldWriteStep(ctx.db, id, field, before, () => write(ctx, app, `${field} of ${labelOf(ctx, id)}`, { redo, undo: [], first }))
   }
 
 const tagTool =

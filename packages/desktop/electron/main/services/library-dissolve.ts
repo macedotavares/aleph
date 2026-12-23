@@ -32,7 +32,7 @@
 
 import { hostTimeZone, newBlockId, now as clockNow } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
-import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, parseFragment, unescapeOrgLabel, unlinkedColumn, type FragmentNode } from '@aleph/org'
+import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, labelAsText, parseFragment, unlinkedColumn, type FragmentNode } from '@aleph/org'
 import type { DissolvedLibraryNode, LibraryNodeUsage, TrashUnlinked } from '@aleph/shared'
 import { AppError, type Ctx } from './context.js'
 import { statement } from '../db/statements.js'
@@ -44,7 +44,7 @@ import { notCode } from './code-blocks.js'
 import { nodeText } from './rows-clipboard.js'
 import { insertNode, type Run } from './paste-node.js'
 import { readFieldLookups } from './drawer-fields.js'
-import { nodeValueLabel } from './value-labels.js'
+import { shownAsText } from './value-labels.js'
 
 interface Place {
   id: string
@@ -90,7 +90,7 @@ function mentioning(db: Database, blockId: string, skip: Set<string>): string[] 
   return sources.filter(id => live.has(id))
 }
 
-/** `content` with every link to `blockId` replaced by its label. */
+/** `content` with every link to `blockId` replaced by its label, as text that reads as the label did (`labelAsText`). */
 export function unlink(content: string, blockId: string): string {
   const open = `[[id:${blockId}][`
   let out = ''
@@ -101,7 +101,7 @@ export function unlink(content: string, blockId: string): string {
     const labelStart = at + open.length
     const end = rest.indexOf(']]', labelStart)
     if (end === -1) return out + rest
-    out += rest.slice(0, at) + unescapeOrgLabel(rest.slice(labelStart, end))
+    out += rest.slice(0, at) + labelAsText(rest.slice(labelStart, end))
     rest = rest.slice(end + 2)
   }
 }
@@ -151,14 +151,14 @@ function copyAt(ctx: Ctx, blockId: string, place: Place, run: Run): string {
 
 /**
  * Each value naming the node gets a plain node of its own, the value as it
- * showed: its own label when it has one, else `named`, the node's name as a
- * value names it (a code block's first line, one line as every plain node's
- * text is, #1810). Its label then follows the plain node, stored empty, as a
- * load of the files stores it (#1809). Returns each value's holder, plain
- * node and own label, for the trash row's record, so the Trash's Restore
- * gives the value its label back.
+ * showed: its own label when it has one, else the node's name as a value
+ * names it (a code block's first line, one line as every plain node's text
+ * is, #1810), as text that reads as it did (`shownAsText`, #1850). Its label
+ * then follows the plain node, stored empty, as a load of the files stores
+ * it (#1809). Returns each value's holder, plain node and own label, for the
+ * trash row's record, so the Trash's Restore gives the value its label back.
  */
-function plainValues(db: Database, blockId: string, named: string, now: number, receipt: DissolvedLibraryNode): TrashUnlinked['values'] {
+function plainValues(db: Database, blockId: string, node: { content: string; kind: string | null }, now: number, receipt: DissolvedLibraryNode): TrashUnlinked['values'] {
   const values = statement(
     db,
     'SELECT v.id AS id, v.value AS value, bp.block_id AS holder FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE v.ref_block_id = ?',
@@ -166,8 +166,8 @@ function plainValues(db: Database, blockId: string, named: string, now: number, 
   const holders: TrashUnlinked['values'] = []
   for (const { id: valueId, value: label, holder } of values) {
     const plainId = newBlockId(now)
-    const shown = label !== '' ? label : named
-    statement(db, 'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)').run(plainId, shown, now, now)
+    const text = shownAsText(label, node.content, node.kind)
+    statement(db, 'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)').run(plainId, text, now, now)
     statement(db, "UPDATE block_property_values SET ref_block_id = ?, value = '', updated_at = ? WHERE id = ?").run(plainId, now, valueId)
     receipt.values.push({ valueId, plainId, label })
     holders.push({ holderId: holder, plainId, ...(label !== '' ? { label } : {}) })
@@ -247,7 +247,7 @@ export function dissolveLibraryNode(ctx: Ctx, blockId: string, everywhere = fals
       receipt.mentions.push({ blockId: id, before, after })
     }
 
-    holders.push(...plainValues(db, blockId, nodeValueLabel(node.content, node.kind), now, receipt))
+    holders.push(...plainValues(db, blockId, node, now, receipt))
   })()
 
   if (home === undefined) {
