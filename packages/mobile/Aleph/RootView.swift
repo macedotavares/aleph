@@ -106,13 +106,16 @@ struct RootView: View {
             }
         } else if graph.snapshot == nil {
             switch graph.state {
-            case .failed(let why):
+            case .failed(let error):
+                // Plain words; the detail is in the log (backlog #1808).
                 ContentUnavailableView {
-                    Label("Couldn’t read the workspace", systemImage: "exclamationmark.triangle")
+                    Label(ReadWords.title(error), systemImage: ReadWords.canTryAgain(error) ? "exclamationmark.triangle" : "arrow.down.app")
                 } description: {
-                    Text(why)
+                    Text(ReadWords.sentence(error))
                 } actions: {
-                    Button("Try Again") { Task { await graph.refresh() } }
+                    if ReadWords.canTryAgain(error) {
+                        Button("Try Again") { Task { await graph.refresh(force: true) } }
+                    }
                     Button("Choose Folder") { nav.choosingFolder = true }
                 }
             case .reading(let state):
@@ -187,17 +190,15 @@ struct SidebarView: View {
                     Button("Workspace Folder", systemImage: "folder") { nav.choosingFolder = true }
                 }
             }
-            .refreshable { await graph.refresh() }
+            .refreshable { await graph.refresh(force: true) }
             .bottomBar()
         }
     }
 
+    /// When the Mac wrote what the list shows. Why it may be out of date is the quiet line under every page.
     private func footer(_ s: GraphSnapshot) -> some View {
-        let written = Date(timeIntervalSince1970: s.writtenAt / 1000)
-        var line = "As of \(written.formatted(date: .abbreviated, time: .shortened))"
-        if case .failed(let why) = graph.state { line += ". The last read failed: \(why)" }
-        return VStack(alignment: .leading, spacing: 4) {
-            Text(line)
+        VStack(alignment: .leading, spacing: 4) {
+            Text("As of \(s.written.formatted(date: .abbreviated, time: .shortened))")
             if let stopped = graph.stopped {
                 Text("\(RootView.grownPast(stopped)) It shows the workspace as it was then. Captures still reach the Mac.")
             }
@@ -218,12 +219,13 @@ struct SidebarView: View {
 }
 
 /// The bottom bar of every screen: Search at its leading end, Capture at its
-/// trailing end. A capture lands under today whatever the screen.
+/// trailing end. A capture lands under today whatever the screen. Above it, the
+/// quiet line while the workspace shown may be out of date.
 private struct BottomBar: ViewModifier {
     @Environment(Navigator.self) private var nav
 
     func body(content: Content) -> some View {
-        content.toolbar {
+        content.staleLine().toolbar {
             ToolbarItem(placement: .bottomBar) {
                 Button("Search", systemImage: "magnifyingglass") { nav.search() }
             }

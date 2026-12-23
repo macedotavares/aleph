@@ -52,6 +52,7 @@ struct SearchPage: View {
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .navigationTitle("Search")
+        .staleLine()
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $query, isPresented: $presented, prompt: "Search nodes…")
         .autocorrectionDisabled()
