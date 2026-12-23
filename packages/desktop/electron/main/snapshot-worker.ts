@@ -5,6 +5,8 @@
 // the snapshot from one read, holds it while the main process runs the
 // search nodes it names, and writes it into the folder with their results.
 
+// The app's clock, set before any module below reads the time (./clock-start.ts).
+import './clock-start.js'
 import { parentPort, workerData } from 'node:worker_threads'
 import Database from 'better-sqlite3'
 import { SnapshotBuilder, type SnapshotReply, type SnapshotRequest } from './org-sync/snapshot-builds.js'

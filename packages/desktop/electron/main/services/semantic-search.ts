@@ -9,7 +9,7 @@ import { auditSend } from '../audit.js'
 import { existsSync } from 'node:fs'
 import { availableParallelism, setPriority } from 'node:os'
 import { APP_MODEL } from '@aleph/embeddings'
-import type { RankInput, SemanticStatus } from '@aleph/shared'
+import { envWithClockOffset, type RankInput, type SemanticStatus } from '@aleph/shared'
 import type { Ctx, SemanticPort } from './context.js'
 import type { ChangeSetBody } from '../change-sets.js'
 import { GatheredChanges } from '../semantic/changes.js'
@@ -106,7 +106,8 @@ export function startSemanticIndex(options: SemanticIndexOptions): SemanticIndex
   function start(): UtilityProcess | null {
     if (worker !== null || stopped) return worker
     if (restarts > RESTARTS) return null
-    const child = utilityProcess.fork(options.workerPath, [], { serviceName: 'Aleph semantic index' })
+    // The main process's environment, with its clock's offset (../clock-start.ts).
+    const child = utilityProcess.fork(options.workerPath, [], { serviceName: 'Aleph semantic index', env: envWithClockOffset(process.env) })
     worker = child
     child.once('spawn', () => {
       try {

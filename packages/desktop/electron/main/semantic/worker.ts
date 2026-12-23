@@ -5,6 +5,8 @@
 // docs/plans/ea9-semantic-index-by-change.md), a whole pass only when it
 // has nothing to go on, and answers searches over what it holds.
 
+// The app's clock, set before any module below reads the time (./clock-start.ts).
+import '../clock-start.js'
 import { backgroundBand, IS_MAC } from '../platform.js'
 import Database from 'better-sqlite3'
 import { APP_MODEL, createOnnxEmbedder, type Embedder } from '@aleph/embeddings'
