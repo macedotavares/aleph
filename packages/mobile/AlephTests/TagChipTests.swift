@@ -17,13 +17,13 @@ private let tags: [String: Aleph.Tag] = [
 @Test func aChipHoldsNoBreakOpportunity() {
     for name in ["mono", "follow-up", "a/b", "two words", "snake_case", "読書"] {
         var chip = RowText.tagChips([name], tags: tags)
-        chip.removeSubrange(chip.startIndex..<chip.characters.index(chip.startIndex, offsetBy: 2))
+        chip.removeSubrange(chip.startIndex..<chip.characters.index(chip.startIndex, offsetBy: 1))
         #expect(RowText.breaks(in: String(chip.characters)).isEmpty, "\(name)")
     }
-    // Two chips: a break before each, after the two spaces that part them.
+    // Two chips: a break before each, after the space that parts them.
     let both = String(RowText.tagChips(["mono", "follow-up"], tags: tags).characters)
-    let second = both.utf16.count - String(RowText.tagChips(["follow-up"], tags: tags).characters).utf16.count + 2
-    #expect(RowText.breaks(in: both) == [2, second])
+    let second = both.utf16.count - String(RowText.tagChips(["follow-up"], tags: tags).characters).utf16.count + 1
+    #expect(RowText.breaks(in: both) == [1, second])
     // The word joiner only where a line could break: a plain name keeps its letters.
     #expect(RowText.unbroken("mono") == "mono")
     #expect(RowText.unbroken("follow-up") == "follow-\u{2060}up")
@@ -137,8 +137,92 @@ private let tags: [String: Aleph.Tag] = [
     #expect(left >= 6 && right >= 6 && abs(left - right) <= 1, "padding \(left) and \(right) pt")
 }
 
+/// `text` drawn through the chips' renderer at three pixels a point on
+/// `background`, in `scheme`, the ink in `ink`.
+@MainActor
+private func render(_ text: Text, reference: ChipReference = .geist, scheme: ColorScheme, background: Color, ink: Color) throws -> CGImage {
+    let view = text
+        .foregroundStyle(ink)
+        .textRenderer(TagChipGrounds(reference: reference))
+        .padding(12)
+        .background(background)
+        .environment(\.colorScheme, scheme)
+    var drawn: CGImage?
+    ImageRenderer(content: view).render(rasterizationScale: 3) { size, draw in
+        guard let context = CGContext(
+            data: nil, width: Int(size.width * 3), height: Int(size.height * 3), bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else { return }
+        context.scaleBy(x: 3, y: 3)
+        draw(context)
+        drawn = context.makeImage()
+    }
+    return try #require(drawn)
+}
+
+/// The runs of columns holding something other than the background, stretches
+/// less than `join` pixels apart made one.
+private func stretches(_ px: Pixels, join: Int, _ test: (Pixels.RGB) -> Bool) -> [ClosedRange<Int>] {
+    var out: [ClosedRange<Int>] = []
+    for x in (0..<px.width) where (0..<px.height).contains(where: { test(px.at(x, $0)) }) {
+        if let last = out.last, x - last.upperBound <= join { out[out.count - 1] = last.lowerBound...x } else { out.append(x...x) }
+    }
+    return out
+}
+
+// Two chips stand as far apart as the desktop's 4 px at its 12 px caption,
+// a third of the chip's text size (4.33 pt at the phone's 13 pt), and so
+// does the first from the text before it, in both themes (backlog #1786).
+@MainActor
+@Test(arguments: [ColorScheme.light, .dark])
+func chipsStandTheDesktopsGapApart(scheme: ColorScheme) throws {
+    Face.register()
+    var row = AttributedString("HOLD")
+    row.font = Face.text(.body)
+    let light = scheme == .light
+    let image = try render(
+        RowText.chipText(row + RowText.tagChips(["mono", "follow-up"], tags: tags)), scheme: scheme,
+        background: light ? .white : .black, ink: light ? .black : .white
+    )
+    let px = Pixels(image)
+    let bg = px.at(0, 0)
+    let parts = stretches(px, join: 6) { $0.far(from: bg, by: 8) }
+    #expect(parts.count == 3, "the text and two chips: \(parts)")
+    let want = 13.0 / 3
+    // The grounds are drawn to the chips' runs, so their edges are the gaps' edges.
+    let between = Double(parts[2].lowerBound - parts[1].upperBound - 1) / 3
+    #expect(abs(between - want) <= 0.75, "\(between) pt between the chips")
+    // The text's last letter has a side bearing of its own, under a point.
+    let before = Double(parts[1].lowerBound - parts[0].upperBound - 1) / 3
+    #expect(before >= want - 0.75 && before <= want + 1.5, "\(before) pt between the text and the first chip")
+}
+
+// Beside the serif page title, the ground's middle sits on the middle of the
+// title's capitals and on its digits', each within 0.75 pt, in both themes
+// (backlog #1786).
+@MainActor
+@Test(arguments: [ColorScheme.light, .dark], ["HEAD", "2019"])
+func aChipSitsOnTheTitlesCapitalsAndDigits(scheme: ColorScheme, words: String) throws {
+    Face.register()
+    var title = AttributedString(words)
+    title.font = Face.title(.title2)
+    let light = scheme == .light
+    let image = try render(
+        RowText.chipText(title + RowText.tagChips(["mono"], tags: tags)), reference: .title, scheme: scheme,
+        background: light ? .white : .black, ink: light ? .black : .white
+    )
+    let px = Pixels(image)
+    let bg = px.at(0, 0)
+    let parts = stretches(px, join: 6) { $0.far(from: bg, by: 8) }
+    let chip = try #require(parts.last)
+    let ground = try #require(px.rows(in: chip) { $0.far(from: bg, by: 8) })
+    let ink = try #require(px.rows(in: parts[0]) { $0.far(from: bg, by: 60) })
+    func middle(_ r: ClosedRange<Int>) -> Double { Double(r.lowerBound + r.upperBound + 1) / 2 / 3 }
+    #expect(abs(middle(ground) - middle(ink)) <= 0.75, "\(words): the ground \(middle(ground)) against the ink \(middle(ink))")
+}
+
 /// A rendered image's pixels, to read ink from.
-private struct Pixels {
+fileprivate struct Pixels {
     let width: Int
     let height: Int
     private let bytes: [UInt8]

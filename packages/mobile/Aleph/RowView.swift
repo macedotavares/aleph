@@ -228,6 +228,8 @@ struct RowContent: View {
     let id: String
     let node: SnapshotNode
     var font: Font = Face.text(.body)
+    /// The face `font` is, for the chips' ground to centre on its capitals (`TagChipGrounds`).
+    var reference: ChipReference = .geist
     /// A search's matches, and where the text starts (`RowText.text`); a code block takes neither.
     var marks: [Range<Int>] = []
     var from = 0
@@ -282,7 +284,7 @@ struct RowContent: View {
             .fixedSize(horizontal: false, vertical: true)
         // Only a row with chips draws through the renderer that grounds them.
         if showTags, node.tags?.isEmpty == false {
-            text.textRenderer(TagChipGrounds())
+            text.textRenderer(TagChipGrounds(reference: reference))
         } else {
             text
         }

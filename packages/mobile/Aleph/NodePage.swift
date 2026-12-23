@@ -124,7 +124,7 @@ struct NodePage: View {
             if let title {
                 Text(title).font(Face.title(.title2)).foregroundStyle(Ink.ink)
             } else {
-                RowContent(id: id, node: node, font: Face.title(.title2))
+                RowContent(id: id, node: node, font: Face.title(.title2), reference: .title)
                 // A picture's own page shows it under its name, as the Mac's file page does.
                 RowPictures(node: node)
             }
