@@ -154,6 +154,10 @@ struct NodePage: View {
             if let filter = node.filter, node.kind != "search" {
                 FilterLine(filter: filter).padding(.top, 4)
             }
+            // A search's view chip, between its fields and its results, as the Mac's (backlog #1778).
+            if let chip = SavedSearchView.chip(of: node, in: s) {
+                ViewChipLine(chip: chip).padding(.top, 4)
+            }
         }
         .padding(.top, 8)
     }

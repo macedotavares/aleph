@@ -19,6 +19,8 @@ nonisolated struct VisibleRow: Identifiable, Sendable, Equatable {
     var values: [String]? = nil
     /// The first of a formula's list, with rows typed above it: a rule stands between them.
     var ruled = false
+    /// The search node it is a result of, whose view says what it shows besides its text (backlog #1778).
+    var resultOf: String? = nil
 }
 
 nonisolated enum Outline {
@@ -83,6 +85,7 @@ nonisolated enum Outline {
                 var visible = VisibleRow(id: k, node: row.id, depth: depth, clone: row.clone == true, cycle: cycle)
                 visible.ruled = i == typed && typed > 0
                 visible.parent = key
+                if node.kind == "search" { visible.resultOf = id }
                 // Under a filter, a row opens on the rows it shows there: its bullet says so.
                 if within != nil, let child = snapshot.nodes[row.id] {
                     let under = children(of: row.id, child, within: filter(of: child, above: below))

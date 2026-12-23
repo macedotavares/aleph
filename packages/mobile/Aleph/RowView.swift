@@ -40,6 +40,28 @@ struct RowView: View {
     static let indent: CGFloat = 24
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            // Its path above it, lined up with its text, when it is a result of a search that shows paths (backlog #1778).
+            if let crumbs = resultPath {
+                ResultPathLine(crumbs: crumbs)
+                    .padding(.leading, 28)
+            }
+            rowLine
+        }
+        .padding(.vertical, gap)
+        .opacity(pending ? 0.6 : 1)
+        .padding(.top, row.ruled ? ListRule.space : 0)
+        .padding(.leading, CGFloat(row.depth) * Self.indent)
+        .background { if fresh { RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Ink.newWash) } }
+        .background(alignment: .leading) { RowGuides(depth: row.depth) }
+        .overlay(alignment: .top) { if row.ruled { ListRule(depth: row.depth) } }
+        .contentShape(Rectangle())
+        .onTapGesture { if !pending { nav.open(shownId) } }
+        .accessibilityHint(pending ? "Waiting for the Mac to file it" : "")
+    }
+
+    /// The row's line: the bullet, a task's box, the text, the note and, while open, the fields.
+    private var rowLine: some View {
         HStack(alignment: .top, spacing: 0) {
             bullet
             if let task = node.task {
@@ -74,7 +96,7 @@ struct RowView: View {
                         }
                     }
                 } else {
-                    RowContent(id: shownId, node: shown)
+                    RowContent(id: shownId, node: shown, details: resultDetails)
                     // Its pictures under its text, above its note, as the Mac's figures (backlog #1771).
                     RowPictures(node: shown)
                     // A web link's card, where the Mac shows one (backlog #1772); none on a search's result.
@@ -106,20 +128,30 @@ struct RowView: View {
                         FieldsView(lines: lines)
                             .padding(.top, 3)
                     }
+                    // A search's view chip, between its fields and its results, as the Mac's.
+                    if let chip = SavedSearchView.chip(of: node, in: s) {
+                        ViewChipLine(chip: chip)
+                    }
                 }
             }
             Spacer(minLength: 0)
         }
-        .padding(.vertical, gap)
-        .opacity(pending ? 0.6 : 1)
-        .padding(.top, row.ruled ? ListRule.space : 0)
-        .padding(.leading, CGFloat(row.depth) * Self.indent)
-        .background { if fresh { RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Ink.newWash) } }
-        .background(alignment: .leading) { RowGuides(depth: row.depth) }
-        .overlay(alignment: .top) { if row.ruled { ListRule(depth: row.depth) } }
-        .contentShape(Rectangle())
-        .onTapGesture { if !pending { nav.open(shownId) } }
-        .accessibilityHint(pending ? "Waiting for the Mac to file it" : "")
+    }
+
+    /// The view of the search this row is a result of, when it is one.
+    private var resultView: SnapshotView? {
+        row.resultOf.flatMap { graph.snapshot?.nodes[$0]?.view }
+    }
+
+    /// The result's path, when its search shows paths: worked out from the rows that hold it (`SearchIndex.crumbs`).
+    private var resultPath: [String]? {
+        resultView?.paths == true ? graph.search.crumbs(of: row.node) : nil
+    }
+
+    /// The result's values in the fields its search shows, at the end of its line.
+    private var resultDetails: String? {
+        guard let view = resultView, let s = graph.snapshot else { return nil }
+        return SavedSearchView.details(of: node, fields: SavedSearchView.shownFields(view), in: s)
     }
 
     /// The row's text column on the Search page: its width less the bullet's
@@ -238,6 +270,8 @@ struct RowContent: View {
     var showTags = true
     /// At most this many lines, on a search's result.
     var lines: Int? = nil
+    /// The values of the fields a saved search shows, muted after the text and its tags (backlog #1778).
+    var details: String? = nil
 
     @Environment(Graph.self) private var graph
     /// Leading near the desktop's line 1.5.
@@ -272,12 +306,18 @@ struct RowContent: View {
         return Text(" \(Text(c.label).font(Face.text(.caption)).monospacedDigit().foregroundStyle(Ink.faint))")
     }
 
+    /// The values a saved search shows, after an en space, in the footnote face and the muted ink: the Mac's caption at the row's end.
+    private var detailsText: Text {
+        guard let details else { return Text("") }
+        return Text("\u{2002}\(Text(details).font(Face.text(.footnote)).monospacedDigit().foregroundStyle(Ink.muted))")
+    }
+
     @ViewBuilder private var text: some View {
         let words = RowText.text(
             of: node, tags: graph.snapshot?.tags ?? [:], icons: graph.siteIcons, isTag: graph.derived.tagOf[id] != nil,
             showTags: showTags, marks: marks, from: from, linkIcon: { graph.snapshot?.nodes[$0]?.icon }
         )
-        let text = Text("\(words)\(count)")
+        let text = Text("\(words)\(count)\(detailsText)")
             .font(font)
             .lineLimit(lines)
             .lineSpacing(leading)

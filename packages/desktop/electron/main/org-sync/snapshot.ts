@@ -13,7 +13,7 @@
 // the filled values. It holds what the file holds, as a load would read it
 // back: what the last save left out (an empty day, the rows under a trashed
 // block) stays out, and so do the Trash, graph positions, widths, activity,
-// and a view's settings beyond the order it gives. Times go to the minute,
+// and a list's view, but for its order, layout and a search node's (`snapshot-view.ts`). Times go to the minute,
 // as the file keeps them.
 //
 // Every search node's results follow the build, off the save path: each
@@ -65,6 +65,7 @@ import { placementKey, type SerializeData } from '@aleph/org'
 import { loadSerializeData } from './serialize-data.js'
 import { snapshotDate, snapshotField } from './snapshot-dates.js'
 import { withFieldTables } from './snapshot-fields.js'
+import { snapshotView } from './snapshot-view.js'
 import type { SnapshotBuilds, SnapshotBuilt, SnapshotWorked } from './snapshot-builds.js'
 import { readOrgFileState, unwrittenBlocks } from '../org-file-state.js'
 import { writeCopyText } from '../workspace-files.js'
@@ -371,8 +372,7 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
     }
     const rows = rowsOf(id)
     if (rows.length > 0) node.rows = rows
-    const layout = viewOf(id)?.layout
-    if (layout !== undefined && layout !== 'outline') node.layout = layout
+    Object.assign(node, snapshotView(viewOf(id), kind, fields))
     if (orphans.has(id)) node.orphan = true
     const madeAt = madeAtOf.get(id)
     if (madeAt !== undefined && reached.has(madeAt)) node.madeAt = madeAt

@@ -239,6 +239,27 @@ describe('a snapshot checked against its format', () => {
     ])
   })
 
+  it('takes a search node’s view, its fields each one the snapshot lists, and names one that is wrong (backlog #1778)', () => {
+    const viewed =
+      (view: unknown, id = 'home') =>
+      (s: Json) =>
+        void (node(s, id)['view'] = view)
+    expect(problemsAfter(viewed({ sort: { by: 'field', field: 'f1', desc: true }, group: 'f1', hideDone: true, show: ['f1'], paths: true }))).toEqual([])
+    // The sort's field in the trash, and a list that shows none.
+    expect(problemsAfter(viewed({ sort: { by: 'field' }, show: [] }))).toEqual([])
+    expect(problemsAfter(viewed({ sort: { by: 'created' } }))).toEqual([])
+    const at = 'nodes.home.view'
+    expect(problemsAfter(viewed('paths'))).toEqual([`${at} is not an object`])
+    expect(problemsAfter(viewed({ paths: true }, 'page'))).toEqual(['nodes.page.view is on a node that is no search'])
+    expect(problemsAfter(viewed({ sort: { by: 'size' } }))).toEqual([`${at}.sort is not a sort`])
+    expect(problemsAfter(viewed({ sort: { by: 'text', desc: false } }))).toEqual([`${at}.sort is not a sort`])
+    expect(problemsAfter(viewed({ sort: { by: 'field', field: 'f9' } }))).toEqual([`${at}.sort.field names no field: f9`])
+    expect(problemsAfter(viewed({ group: 3 }))).toEqual([`${at}.group is not a field's id`])
+    expect(problemsAfter(viewed({ show: 'f1' }))).toEqual([`${at}.show is not a list`])
+    expect(problemsAfter(viewed({ show: ['f1', 'f9'] }))).toEqual([`${at}.show[1] names no field: f9`])
+    expect(problemsAfter(viewed({ paths: 1, hideDone: 'yes' }))).toEqual([`${at}.hideDone is not true`, `${at}.paths is not true`])
+  })
+
   it('names a field’s values that are wrong or name no field, and lets a loose key stand', () => {
     expect(problemsAfter((s) => void (node(s, 'home')['fields'] = 'f1'))).toEqual(['nodes.home.fields is not a list'])
     expect(problemsAfter((s) => void (node(s, 'home')['fields'] = [{ field: 'f1' }]))).toEqual(["nodes.home.fields[0] is not a field's values"])

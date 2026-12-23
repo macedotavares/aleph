@@ -2,7 +2,7 @@ import type { Emphasis } from '../org-code.js'
 import type { DateShow } from '../date-value.js'
 import type { BlockKind, PrimitiveType, TaskState } from './block.js'
 import type { TagColorValue } from './tag-color.js'
-import type { ViewLayout } from './view.js'
+import type { ViewLayout, ViewSortKey } from './view.js'
 
 // The graph as the phone reads it (M2, docs/plans/m2-snapshot-and-captures.md):
 // a snapshot the desktop writes whole into the workspace folder's `.aleph/`
@@ -156,6 +156,12 @@ export interface SnapshotNode {
    */
   layout?: ViewLayout
   /**
+   * A search node's view (backlog #1778): what its results show besides
+   * their text, and what its view chip names. None when the view sets none
+   * of it.
+   */
+  view?: SnapshotView
+  /**
    * Its icon and its page's cover, the picture's path in the folder
    * (`:ICON:`, `:COVER:`, docs/plans/page-icons-and-covers.md): none on a
    * node that takes neither (a tag, a field, a Calendar node, an image or
@@ -227,6 +233,30 @@ export const SNAPSHOT_LIST_ITEMS = 200
  * many items follow them.
  */
 export type SnapshotList = { of: 'nodes'; ids: string[]; more: number } | { of: 'values'; items: string[]; more: number }
+
+/**
+ * A search node's view as its drawer keeps it (`:SORT:`, `:GROUP:`,
+ * `:FILTER:`, `:SHOW:`, docs/plans/views.md). The Mac has already sorted,
+ * grouped and filtered the node's `results` by it, so a reader takes it for
+ * what each result shows and for the view chip's words. Each field is named
+ * by its definition's id, one the snapshot's `fields` lists.
+ */
+export interface SnapshotView {
+  /** What the results are sorted by: their text, their times, or a field's value (`field`); `desc` when high to low. */
+  sort?: { by: ViewSortKey; field?: string; desc?: true }
+  /** The field the results are grouped by. */
+  group?: string
+  /** Done tasks are left out of the results. */
+  hideDone?: true
+  /**
+   * The fields each result shows at the end of its line, in order, when
+   * the view names them, empty when it names none. Left out for the
+   * default: the sort's field, when it sorts by one (`shownFieldIds`).
+   */
+  show?: string[]
+  /** Each result shows its path above it, which a reader works out from the rows that hold it. */
+  paths?: true
+}
 
 /** A filtered list as the Mac shows it: the rows its filter matches, each under its parents. */
 export interface SnapshotFilter {

@@ -29,6 +29,9 @@ nonisolated struct SearchFound: Sendable {
 nonisolated struct SearchIndex: Sendable {
     /// Root, which no path names: the desktop's `ROOT_BLOCK_ID`.
     static let rootId = "00000000-0000-0000-0000-000000000001"
+    /// Favorites, whose pins hold a node without being where it stands: a path
+    /// walks through it last and names it nowhere, the desktop's `FAVORITES_BLOCK_ID`.
+    static let favoritesId = "00000000-0000-0000-0000-000000000006"
     /// The results a page shows.
     static let limit = 50
     /// With fewer found, a typo's neighbours and a word inside another join.
@@ -466,17 +469,17 @@ nonisolated struct SearchIndex: Sendable {
         return u.count > 8 && (0..<4).allSatisfy(digit) && u[4] == 0x2D && digit(5) && digit(6) && u[7] == 0x20
     }
 
-    /// The nodes above a node, top first: each step a place outside the Library first, then the oldest; Root left out.
+    /// The nodes above a node, top first: each step a place outside the Library first, then the oldest,
+    /// the Library after those and Favorites last (the desktop's `LOCATION_ORDER`); Root left out.
     private func above(_ id: String) -> [String] {
         guard let s = snapshot else { return [] }
+        func rank(_ p: String) -> Int { p == Self.favoritesId ? 2 : p == s.roots.library ? 1 : 0 }
         var out: [String] = []
         var walked: Set<String> = [id]
         var at = id
         for _ in 0..<32 {
             let next = (parents[at] ?? []).filter { !walked.contains($0) }.min { a, b in
-                let la = a == s.roots.library
-                let lb = b == s.roots.library
-                if la != lb { return lb }
+                if rank(a) != rank(b) { return rank(a) < rank(b) }
                 let ca = s.nodes[a]?.created ?? 0
                 let cb = s.nodes[b]?.created ?? 0
                 return ca != cb ? ca < cb : a < b
@@ -490,15 +493,15 @@ nonisolated struct SearchIndex: Sendable {
     }
 
     /// The path's crumbs under a result, the desktop's rule (`pathCrumbs`, `buildBreadcrumb`):
-    /// nil when there are none, or they are the Library alone. A value with no place
-    /// names its holder's path, its holder and the field.
+    /// nil when there are none, or they are the Library alone; Favorites named nowhere. A value
+    /// with no place names its holder's path, its holder and the field.
     func crumbs(of id: String) -> [String]? {
         guard let s = snapshot else { return nil }
         let labels: [String]
         if parents[id] == nil, let h = holder[id] {
-            labels = above(h.node).map(label) + [label(h.node), s.fields[h.field]?.name ?? h.field]
+            labels = above(h.node).filter { $0 != Self.favoritesId }.map(label) + [label(h.node), s.fields[h.field]?.name ?? h.field]
         } else {
-            let steps = above(id)
+            let steps = above(id).filter { $0 != Self.favoritesId }
             if steps == [s.roots.library] { return nil }
             labels = steps.map(label)
         }

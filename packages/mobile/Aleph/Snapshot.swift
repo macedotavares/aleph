@@ -138,6 +138,30 @@ nonisolated struct SnapshotNode: Decodable, Sendable {
     var implied: [String]? = nil
     /// The fields its tags give that × took off it: while one holds no value, it shows nowhere.
     var hidden: [String]? = nil
+    /// A search node's view: what each result shows besides its text, and what the view chip names (backlog #1778).
+    var view: SnapshotView? = nil
+}
+
+/// A search node's view as its drawer keeps it (`:SORT:`, `:GROUP:`, `:FILTER:`, `:SHOW:`).
+/// The Mac has already sorted, grouped and filtered the results by it. Each field by its
+/// definition's id. `SnapshotView` in the contract.
+nonisolated struct SnapshotView: Decodable, Sendable, Equatable {
+    /// What the results are sorted by: `text`, `created`, `edited`, or `field` and the field.
+    var sort: Sort? = nil
+    /// The field the results are grouped by.
+    var group: String? = nil
+    /// Done tasks are left out of the results.
+    var hideDone: Bool? = nil
+    /// The fields each result shows at its line's end, when the view names them; nil for the default, the sort's field.
+    var show: [String]? = nil
+    /// Each result shows its path above it.
+    var paths: Bool? = nil
+
+    nonisolated struct Sort: Decodable, Sendable, Equatable {
+        let by: String
+        var field: String? = nil
+        var desc: Bool? = nil
+    }
 }
 
 /// A formula row's result as it shows at rest: its name when it has one, and

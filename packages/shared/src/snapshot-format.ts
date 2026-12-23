@@ -5,6 +5,7 @@
 // desktop's tests hold what it writes to them.
 
 import { isSnapshotSetBy, SNAPSHOT_FILE, type GraphSnapshot } from './types/snapshot.js'
+import { VIEW_SORT_KEYS, type ViewSortKey } from './types/view.js'
 import { DATE_SHOWS, parseDateValue } from './date-value.js'
 import { isPhoneCapture } from './types/capture.js'
 
@@ -208,6 +209,35 @@ function lookProblems(n: SnapshotNode, at: string, out: string[]): void {
   for (const k of ['icon', 'cover'] as const) if (n[k] !== undefined && typeof n[k] !== 'string') out.push(`${at}.${k} is not a string`)
 }
 
+/**
+ * A search node's view (backlog #1778): on a search node alone, each field it
+ * names one the snapshot lists, and a flag `true` when there.
+ */
+function viewProblems(n: SnapshotNode, at: string, s: Snapshot, out: string[]): void {
+  const v: unknown = n.view
+  if (!isObj(v)) {
+    out.push(`${at}.view is not an object`)
+    return
+  }
+  if (n.kind !== 'search') out.push(`${at}.view is on a node that is no search`)
+  const field = (id: unknown, where: string) => {
+    if (typeof id !== 'string') out.push(`${where} is not a field's id`)
+    else if (isObj(s.fields) && !(id in s.fields)) out.push(`${where} names no field: ${id}`)
+  }
+  const sort = v['sort']
+  if (sort !== undefined) {
+    if (!isObj(sort) || !VIEW_SORT_KEYS.includes(sort['by'] as ViewSortKey) || (sort['desc'] !== undefined && sort['desc'] !== true))
+      out.push(`${at}.view.sort is not a sort`)
+    else if (sort['field'] !== undefined) field(sort['field'], `${at}.view.sort.field`)
+  }
+  if (v['group'] !== undefined) field(v['group'], `${at}.view.group`)
+  if (v['show'] !== undefined)
+    eachItem(v['show'], `${at}.view.show`, out, (id, i) => {
+      field(id, `${at}.view.show[${i}]`)
+    })
+  for (const k of ['hideDone', 'paths']) if (v[k] !== undefined && v[k] !== true) out.push(`${at}.view.${k} is not true`)
+}
+
 /** A node's tags a Calendar level gives it and the fields × took off it, each a list of names (backlog #1774). */
 function namesProblems(n: SnapshotNode, at: string, out: string[]): void {
   for (const k of ['implied', 'hidden'] as const) {
@@ -230,6 +260,7 @@ function nodeProblems(n: SnapshotNode, at: string, s: Snapshot, known: Known, ou
   if (n.task !== undefined && !TASKS.has(n.task)) out.push(`${at}.task is ${n.task}`)
   nodeListsProblems(n, at, known, out)
   namesProblems(n, at, out)
+  if (n.view !== undefined) viewProblems(n, at, s, out)
   if (n.fields === undefined) return
   eachItem(n.fields, `${at}.fields`, out, (f, i) => {
     if (!isObj(f) || typeof f['field'] !== 'string' || !Array.isArray(f['values'])) out.push(`${at}.fields[${i}] is not a field's values`)
