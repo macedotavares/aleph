@@ -39,13 +39,14 @@ struct NodePage: View {
         let tagged = graph.derived.tagOf[id].flatMap { graph.derived.taggedWith[$0] } ?? []
         let held = graph.derived.heldBy[id] ?? []
         let madeHere = graph.derived.madeHere[id] ?? []
+        let dated = graph.derived.dayOf[id].map { graph.derived.dated.groups(on: $0) } ?? []
         let document = node.layout == "document" ? Outline.document(of: id, in: s) : []
         let heads = GroupHeads.headings(of: node.layout == "document"
             ? document.map { .init(id: $0.id, node: $0.node, parent: $0.parent, resultOf: $0.resultOf) }
             : rows.filter { $0.values == nil && $0.cards == nil }.map { .init(id: $0.id, node: $0.node, parent: $0.parent, resultOf: $0.resultOf) }, in: s)
         let pagePictures = (title == nil ? Picture.paths(of: node) : [])
             + (node.layout == "document" ? document.flatMap { pictures(of: $0.node, in: s) } : rows.flatMap { pictures(of: $0, in: s) })
-            + (madeHere + backlinks).flatMap { pictures(of: $0, in: s) }
+            + (madeHere + backlinks + dated.flatMap(\.holders)).flatMap { pictures(of: $0, in: s) }
         return ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 if title == nil, let cover = node.cover {
@@ -94,10 +95,12 @@ struct NodePage: View {
                         }
                     }
                 }
-                // The Mac's order: what carries the tag, what mentions the node, then who holds the field.
-                relation("Tagged with this", tagged, key: "tagged", in: s)
-                relation("Mentioned in", backlinks, key: "linked", in: s)
-                relation("Held by", held, key: "held", in: s)
+                // The Mac's order: what carries the tag, what mentions the node, on a day what its fields
+                // date on it, then who holds the field.
+                RelationRows(heading: "Tagged with this", ids: tagged, key: "tagged")
+                RelationRows(heading: "Mentioned in", ids: backlinks, key: "linked")
+                DatedSections(groups: dated)
+                RelationRows(heading: "Held by", ids: held, key: "held")
             }
             .padding(.horizontal, Self.margin)
             .padding(.bottom, 40)
@@ -116,23 +119,6 @@ struct NodePage: View {
         }
         .onDisappear { looks.sync([:]) }
         .onChange(of: active) { _, now in looks.sync(now) }
-    }
-
-    /// A section of nodes related to this page: a footnote heading and each node as a closed row.
-    @ViewBuilder
-    private func relation(_ heading: String, _ ids: [String], key: String, in s: GraphSnapshot) -> some View {
-        if !ids.isEmpty {
-            Text(heading)
-                .font(Face.text(.footnote, weight: .semibold))
-                .foregroundStyle(Ink.faint)
-                .padding(.top, 24)
-                .padding(.bottom, 4)
-            ForEach(ids, id: \.self) { from in
-                if let node = s.nodes[from] {
-                    RowView(row: VisibleRow(id: "\(key):\(from)", node: from, depth: 0, clone: false, cycle: false), node: node, isOpen: false) {}
-                }
-            }
-        }
     }
 
     private func header(_ node: SnapshotNode, in s: GraphSnapshot) -> some View {
@@ -252,6 +238,43 @@ nonisolated enum PageLines {
     static func madeIn(_ node: SnapshotNode, in s: GraphSnapshot) -> (id: String, name: String)? {
         guard let id = node.madeAt, let place = s.nodes[id] else { return nil }
         return (id, place.title)
+    }
+}
+
+/// A section of nodes related to a page: a footnote heading and each node as a closed row.
+/// Nothing shows when it lists none.
+struct RelationRows: View {
+    let heading: String
+    let ids: [String]
+    /// What the rows' keys start with, so a node two sections list is a row in each.
+    let key: String
+
+    @Environment(Graph.self) private var graph
+
+    var body: some View {
+        if let s = graph.snapshot, !ids.isEmpty {
+            Text(heading)
+                .font(Face.text(.footnote, weight: .semibold))
+                .foregroundStyle(Ink.faint)
+                .padding(.top, 24)
+                .padding(.bottom, 4)
+            ForEach(ids, id: \.self) { from in
+                if let node = s.nodes[from] {
+                    RowView(row: VisibleRow(id: "\(key):\(from)", node: from, depth: 0, clone: false, cycle: false), node: node, isOpen: false) {}
+                }
+            }
+        }
+    }
+}
+
+/// A day's "Appears as" groups, a section a field, in the Mac's words and order (backlog #1800).
+struct DatedSections: View {
+    let groups: [DatedGroup]
+
+    var body: some View {
+        ForEach(groups, id: \.name) { group in
+            RelationRows(heading: DatedIndex.heading(group.name), ids: group.holders, key: "dated:\(group.name)")
+        }
     }
 }
 

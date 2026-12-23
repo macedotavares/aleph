@@ -60,8 +60,9 @@ struct DayPage: View {
     }
 }
 
-/// One day: its node's page, or its title and an empty line when the snapshot
-/// holds no node for it (the Mac makes a day when something lands in it).
+/// One day: its node's page, or its title and what the snapshot dates on it when
+/// it holds no node for the day (the Mac makes a day when something lands in it).
+/// With nothing dated on it either, an empty line.
 private struct DayContent: View {
     let day: String
     @Environment(Graph.self) private var graph
@@ -71,14 +72,17 @@ private struct DayContent: View {
         if let id = graph.snapshot?.days[day] {
             NodePage(id: id, title: title)
         } else {
+            let dated = graph.derived.dated.groups(on: day)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(title).font(Face.title(.title2)).foregroundStyle(Ink.ink)
                         .padding(.bottom, 16)
-                    if graph.pending(on: day).isEmpty {
+                    if graph.pending(on: day).isEmpty && dated.isEmpty {
                         Text(DayMath.emptyLine(day)).foregroundStyle(Ink.faint)
                     }
                     PendingRows(day: day)
+                    // The Mac opens a day by making it, so its References list what is dated on it.
+                    DatedSections(groups: dated)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 20)

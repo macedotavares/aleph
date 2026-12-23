@@ -212,17 +212,22 @@ nonisolated struct Derived: Sendable {
     var taggedWith: [String: [String]] = [:]
     /// Each field's definition id to the nodes holding it with a value and no tag giving it, by name, as the Mac's "Held by".
     var heldBy: [String: [String]] = [:]
+    /// The nodes each Calendar day's Date values date on it, for its "Appears as" groups (backlog #1800).
+    var dated: DatedIndex = .empty
 
     static let empty = Derived(backlinks: [:], tagOf: [:], dayOf: [:])
 
     @concurrent static func of(_ s: GraphSnapshot) async -> Derived {
+        let days = Set(s.days.values)
         var links: [String: Set<String>] = [:]
         for (id, node) in s.nodes {
             for run in node.runs ?? [] {
                 if case .link(let target) = run.kind, target != id { links[target, default: []].insert(id) }
             }
             for field in node.fields ?? [] {
-                for value in field.values where value != id && s.nodes[value] != nil {
+                // A Date value naming a Calendar day dates the node on it, and the day lists it under its field (`DatedIndex`).
+                let dates = DatedIndex.reads(field.field, in: s)
+                for value in field.values where value != id && s.nodes[value] != nil && !(dates && days.contains(value)) {
                     links[value, default: []].insert(id)
                 }
             }
@@ -243,7 +248,8 @@ nonisolated struct Derived: Sendable {
             },
             taskCounts: TaskCount.all(in: s.nodes),
             taggedWith: tagged(in: s),
-            heldBy: held(in: s)
+            heldBy: held(in: s),
+            dated: DatedIndex(s)
         )
     }
 
