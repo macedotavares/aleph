@@ -1,30 +1,40 @@
 import SwiftUI
 import QuickLook
 
-/// A row's pictures, under its text and above its note, as the Mac draws its
-/// figures, in the order its text holds them (backlog #1771). The name stays in
-/// the text above, as the Mac's chip does.
+/// A row's figures, under its text and above its note, as the Mac draws them,
+/// in the order its text holds them (backlog #1771): its pictures, its videos
+/// as their posters, its PDFs as their first pages and its kept pages as cards
+/// (`Figure.items`). The name stays in the text above,
+/// as the Mac's chip does.
 struct RowPictures: View {
     let node: SnapshotNode
 
     var body: some View {
-        let paths = Picture.paths(of: node)
-        if !paths.isEmpty {
+        let items = Figure.items(of: node)
+        if !items.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
-                ForEach(paths, id: \.self) { path in
-                    PictureFigure(path: path)
-                        // The Mac's 4 px above and below each figure (`--space-2`).
-                        .padding(.vertical, 4)
+                ForEach(items, id: \.path) { item in
+                    Group {
+                        switch item.kind {
+                        case .picture: PictureFigure(path: item.path)
+                        case .video, .pdf: MediaFigure(path: item.path, kind: item.kind)
+                        case .page: KeptPageCard(path: item.path, title: item.label)
+                        }
+                    }
+                    // The Mac's 4 px above and below each figure (`--space-2`).
+                    .padding(.vertical, 4)
                 }
             }
         }
     }
 }
 
-/// The picture a page shows full screen, set by a tap on one of its figures.
+/// What a page shows full screen, set by a tap on one of its figures: a picture
+/// or a PDF in Quick Look, or a kept page in its viewer.
 @Observable
 final class PictureShow {
     var url: URL?
+    var page: KeptPageShow?
 }
 
 /// One picture under a row: drawn at the size the Mac draws it, decoded off the
@@ -143,13 +153,15 @@ private struct PictureBox: Layout {
     }
 }
 
-/// The line a picture shows in its place while the phone can't draw it.
+/// The line a figure shows in its place while the phone can't draw it, naming
+/// the file by what it is: "this picture", "this video".
 nonisolated enum PictureWords {
-    static func line(for found: PictureLoader.Found?) -> String? {
-        switch found {
-        case .downloading: "iCloud is still downloading this picture…"
-        case .missing: "This picture isn’t in the workspace folder."
-        case .unreadable: "Aleph on iPhone can’t show this picture."
+    static func line(for found: PictureLoader.Found?, kind: Figure.Kind = .picture) -> String? {
+        let noun = kind.noun
+        return switch found {
+        case .downloading: "iCloud is still downloading this \(noun)…"
+        case .missing: "This \(noun) isn’t in the workspace folder."
+        case .unreadable: kind == .video ? "Aleph on iPhone can’t play this video." : "Aleph on iPhone can’t show this \(noun)."
         case .ready, nil: nil
         }
     }
@@ -159,7 +171,8 @@ extension View {
     /// Shows a page's pictures full screen with the system's viewer, Quick Look:
     /// pinch to zoom, swipe down to close, and swipe across to the page's other
     /// pictures. `urls` are the page's pictures in its order; one a tap shows that
-    /// isn't among them shows alone.
+    /// isn't among them, a PDF for one, shows alone. A kept page shows in its own
+    /// viewer (`KeptPageViewer`).
     func picturesFullScreen(_ show: PictureShow, urls: [URL]) -> some View {
         modifier(PicturesFullScreen(show: show, urls: urls))
     }
@@ -174,5 +187,6 @@ private struct PicturesFullScreen: ViewModifier {
         content
             .environment(show)
             .quickLookPreview($show.url, in: items)
+            .fullScreenCover(item: $show.page) { KeptPageViewer(page: $0) }
     }
 }
