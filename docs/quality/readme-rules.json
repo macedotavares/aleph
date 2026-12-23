@@ -217,6 +217,14 @@
     ]
   },
   {
+    "folder": "packages/identity/src",
+    "forbids": [
+      "packages/api",
+      "packages/desktop",
+      "packages/org"
+    ]
+  },
+  {
     "folder": "packages/org/src",
     "forbids": [
       "packages/api",
