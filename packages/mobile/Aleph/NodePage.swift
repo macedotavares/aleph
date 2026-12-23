@@ -11,6 +11,7 @@ struct NodePage: View {
     @Environment(Graph.self) private var graph
     @Environment(Navigator.self) private var nav
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var open: Set<String> = []
     /// The looks in progress: this page's search, and each search open as a row (backlog #1681).
     @State private var looks = Looks()
@@ -144,7 +145,7 @@ struct NodePage: View {
                 Text(title).font(Face.title(.title2)).foregroundStyle(Ink.ink)
                     .accessibilityAddTraits(.isHeader)
             } else {
-                RowContent(id: id, node: node, font: Face.title(.title2), reference: .title)
+                RowContent(id: id, node: node, face: RowFace(family: .title, style: .title2))
                     .accessibilityAddTraits(.isHeader)
                 // A picture's own page shows it under its name, as the Mac's file page does.
                 RowPictures(node: node)
@@ -155,7 +156,7 @@ struct NodePage: View {
                 PageLines.also(names).font(Face.text(.footnote))
             }
             if let note = node.note, !note.isEmpty {
-                Text(note).font(Face.text(.subheadline)).foregroundStyle(Ink.muted)
+                RowFace(family: .text, style: .subheadline).note(AttributedString(note), at: typeSize).foregroundStyle(Ink.muted)
             }
             // Where it was made, the place alone, opening its page.
             if let place = PageLines.madeIn(node, in: s) {

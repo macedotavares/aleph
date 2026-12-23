@@ -22,14 +22,15 @@ nonisolated enum RowText {
     /// (docs/plans/web-link-pill.md).
     /// A search's result passes `marks`, what it found, and `from`, where its
     /// text starts (`MatchLine.cut`), both in UTF-16 offsets of the text.
+    /// `keys` is the face the modifier keys outside code take (`RowFace.keys`).
     static func text(
         of node: SnapshotNode, tags: [String: Tag], icons: [String: UIImage] = [:], isTag: Bool = false, showTags: Bool = true,
         marks: [Range<Int>] = [], from: Int = 0, calendarName: String? = nil, linkIcon: (String) -> String? = { _ in nil },
-        linkLook: (String) -> LinkLook.Look = { _ in .accent }
+        linkLook: (String) -> LinkLook.Look = { _ in .accent }, keys: Font? = nil
     ) -> Text {
         pieces(of: node, tags: tags, isTag: isTag, showTags: showTags, marks: marks, from: from, calendarName: calendarName, linkIcon: linkIcon, linkLook: linkLook).reduce(Text(verbatim: "")) { out, piece in
             switch piece {
-            case .text(let a): Text("\(out)\(chipText(a))")
+            case .text(let a): Text("\(out)\(chipText(keys.map { RowFace.keyed(a, $0) } ?? a))")
             case .icon(let href): Text("\(out)\(icon(for: href, icons: icons))")
             }
         }

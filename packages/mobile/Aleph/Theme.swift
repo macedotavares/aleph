@@ -400,8 +400,9 @@ nonisolated enum Face {
         }
     }
 
-    private static func size(of style: Font.TextStyle) -> CGFloat {
-        let ui: UIFont.TextStyle = switch style {
+    /// UIKit's text style for a SwiftUI one.
+    static func uiStyle(_ style: Font.TextStyle) -> UIFont.TextStyle {
+        switch style {
         case .largeTitle: .largeTitle
         case .title: .title1
         case .title2: .title2
@@ -414,7 +415,10 @@ nonisolated enum Face {
         case .caption2: .caption2
         default: .body
         }
+    }
+
+    private static func size(of style: Font.TextStyle) -> CGFloat {
         // The size at the default Dynamic Type, which `relativeTo` scales.
-        return UIFont.preferredFont(forTextStyle: ui, compatibleWith: UITraitCollection(preferredContentSizeCategory: .large)).pointSize
+        UIFont.preferredFont(forTextStyle: uiStyle(style), compatibleWith: UITraitCollection(preferredContentSizeCategory: .large)).pointSize
     }
 }
