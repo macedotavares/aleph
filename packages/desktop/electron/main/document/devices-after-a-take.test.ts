@@ -17,7 +17,7 @@ import { loadFiles } from '../org-sync/load-files.js'
 import { renderWorkspace } from '../org-sync/sync.js'
 import { renderTrash } from '../org-sync/trash-render.js'
 import { graphDiff, graphOf } from '../org-sync/test-support.js'
-import { SCENARIOS, WALK_FOUND } from '../../../test-support/scenarios.js'
+import { SCENARIOS } from '../../../test-support/scenarios.js'
 import { exchange, settled, withDevices, type Device } from '../../../test-support/devices.js'
 
 /** What a device's index holds that a load of the files it would save does not, spelled out; empty when they hold alike. */
@@ -54,7 +54,7 @@ const LEFT_OUT = ['after a value takes children, loses them, and is shared']
 
 // The cases whose take leaves the taker apart from its files, each with the bug that says why. They fail until it is
 // fixed, and the day it is, vitest reports the case as passing, which is the cue to take it off this list.
-const TAKE_DRIFTS: ReadonlyArray<readonly [start: string, bug: string]> = [WALK_FOUND.pin]
+const TAKE_DRIFTS: ReadonlyArray<readonly [start: string, bug: string]> = []
 
 describe('a device after it takes another’s log holds what a load of its files builds', () => {
   for (const [name, run] of SCENARIOS) {

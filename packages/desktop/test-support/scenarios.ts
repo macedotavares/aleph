@@ -593,29 +593,15 @@ const LAST_PATHS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check: C
 /**
  * What the load walk found once the Trash's Restore joined it (2026-12-23,
  * docs/plans/restore-puts-links-back.md): after each case's last step the
- * index held what a load of the files it saved doesn't build. A case still
- * open fails, and the test files that fail on it mark it with `it.fails`,
- * from `WALK_FOUND`, which says why. Fixed: `label` (backlog #1809) and
- * `code` (#1810), which pass everywhere. Open: `pin` (#1811).
+ * index held what a load of the files it saved doesn't build. All three are
+ * fixed and pass everywhere: Delete everywhere's plain node keeps a value's
+ * own label (backlog #1809) and a code block's lines (#1810), and a pin taken
+ * off a row whose one place is under a deleted row leaves it in the Trash
+ * with that row (#1811).
  */
-export const WALK_FOUND = {
-  label: [
-    'after a value labelled other than its node, the node deleted everywhere',
-    'Delete everywhere’s plain node takes the node’s name, its value keeps its own label, and the file holds one',
-  ],
-  code: [
-    'after a code block of three lines, named by a value, deleted everywhere',
-    'Delete everywhere’s plain node takes a code block’s lines as a row’s text, which its heading writes on one line',
-  ],
-  pin: [
-    'after a pinned row under a deleted row, a pinned row under it placed there too, and the first one’s pin taken away',
-    'a row whose one place is under a deleted row stays live, and a load reads it otherwise',
-  ],
-} as const
-
 const WALK_FINDS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check: Check) => void]> = [
   [
-    WALK_FOUND.label[0],
+    'after a value labelled other than its node, the node deleted everywhere',
     (ctx, check) => {
       addPropertyValue(ctx, { id: fieldRowId(WRITE, DIRECTOR), blockId: WRITE, propertyId: DIRECTOR }, 'Another name for it', SHARED)
       check('a value naming the node under another label')
@@ -624,7 +610,7 @@ const WALK_FINDS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check: C
     },
   ],
   [
-    WALK_FOUND.code[0],
+    'after a code block of three lines, named by a value, deleted everywhere',
     (ctx, check) => {
       setBlockKind(ctx, SHARED, 'code')
       updateBlock(ctx, SHARED, 'first line\n  * a list item\nlast line\n', null)
@@ -635,7 +621,7 @@ const WALK_FINDS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check: C
     },
   ],
   [
-    WALK_FOUND.pin[0],
+    'after a pinned row under a deleted row, a pinned row under it placed there too, and the first one’s pin taken away',
     (ctx, check) => {
       const row = createBlock(ctx, 'A row its pin keeps', null, STEP, 'zz').block.id
       pinBlock(ctx, row)

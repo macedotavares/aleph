@@ -17,7 +17,7 @@ Showing 50 of 835, most imported first.
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 84 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 49 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 43 files
-- `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 40 files
+- `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 41 files
 - `CODE_KIND` (const) packages/shared/src/types/block.ts, 35 files
 - `Block` (interface) packages/shared/src/types/block.ts, 33 files
 - `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 33 files
@@ -133,9 +133,9 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1806, most imported first.
+Showing 60 of 1808, most imported first.
 
-- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 155 files
+- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 156 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 139 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 55 files
 - `nowMs` (function) packages/desktop/electron/main/services/context.ts, 42 files
