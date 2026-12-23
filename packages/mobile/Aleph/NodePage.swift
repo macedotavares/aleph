@@ -28,6 +28,8 @@ struct NodePage: View {
             page(node, in: s)
         } else if graph.snapshot != nil {
             ContentUnavailableView("Not in the graph any more", systemImage: "questionmark.circle", description: Text("It was trashed on the Mac, or moved out of reach."))
+                // A node missing from a stale workspace: the line says how old it is.
+                .staleLine()
         }
     }
 
