@@ -223,6 +223,7 @@ function nodeProblems(n: SnapshotNode, at: string, s: Snapshot, known: Known, ou
   lookProblems(n, at, out)
   if (typeof n.created !== 'number' || typeof n.updated !== 'number') out.push(`${at} has no times`)
   if (n.kind !== undefined && !KINDS.has(n.kind)) out.push(`${at}.kind is ${n.kind}`)
+  if (n.codeLanguage !== undefined && (typeof n.codeLanguage !== 'string' || n.codeLanguage === '')) out.push(`${at}.codeLanguage is not a language id`)
   if (n.date !== undefined && (typeof n.date !== 'string' || parseDateValue(n.date) === null)) out.push(`${at}.date is not a date value`)
   if (n.formula !== undefined) formulaProblems(n.formula, `${at}.formula`, out)
   // A list is of nodes or of plain values, never both (FX6).

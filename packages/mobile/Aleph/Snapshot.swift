@@ -138,6 +138,8 @@ nonisolated struct SnapshotNode: Decodable, Sendable {
     var implied: [String]? = nil
     /// The fields its tags give that × took off it: while one holds no value, it shows nowhere.
     var hidden: [String]? = nil
+    /// A code block's language as the Mac colours it, a highlight.js id (`python`); none when its header names none the Mac colours (backlog #1781).
+    var codeLanguage: String? = nil
 }
 
 /// A formula row's result as it shows at rest: its name when it has one, and

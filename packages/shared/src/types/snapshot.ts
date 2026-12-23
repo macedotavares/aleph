@@ -101,6 +101,13 @@ export interface SnapshotNode {
   runs?: SnapshotRun[]
   kind?: BlockKind
   /**
+   * A code block's language, as the Mac colours it: the id of one of the
+   * languages in `CODE_LANGUAGES` (`python`, `bash`, `xml` for HTML). Absent
+   * when the block's header names none or names one the Mac doesn't colour,
+   * which a reader draws as plain code.
+   */
+  codeLanguage?: string
+  /**
    * A Date value's block, whose whole text is one Org stamp: the value string
    * (`2026-10-08`, `2026-10-08T14:00`, a range as two joined by `/`), so a
    * reader labels it as its field's `dateShow` says. `title` holds the label

@@ -47,6 +47,7 @@ A node:
 | `title` | its text as plain text, for search and for a row with no markup |
 | `runs?` | its text as runs, only when it holds markup (below) |
 | `kind?` | `search`, `code`, `quote`, `trail`, `options`, `fields`, `template`, `formula` |
+| `codeLanguage?` | on a code block, the id of the language its header names, one of the Mac's bundled languages: `bash`, `c`, `cpp`, `css`, `lisp`, `go`, `xml` (HTML), `java`, `javascript`, `json`, `markdown`, `python`, `rust`, `sql`, `typescript`, `yaml`. Left out when the header names none or one the Mac doesn't colour; the Mac's guess from the code is not carried. A reader colours the code by it, and draws plain code when it is absent or unknown (since 2026-12-23: a reader that knows none of it draws plain code, so the version stays 1) |
 | `note?` | its note, one line |
 | `task?` | `todo` or `done` |
 | `closedAt?` | when a done task was ticked, ms, to the minute |
