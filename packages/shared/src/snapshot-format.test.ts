@@ -114,6 +114,28 @@ describe('a snapshot checked against its format', () => {
     ])
   })
 
+  it('takes the fields Aleph fills in and a tag’s fields with their Required, and names one that is wrong (backlog #1774)', () => {
+    const made = { name: 'Made', type: 'date', multi: false, setBy: 'created' }
+    const withFilled = (s: Json) => {
+      s['fields'] = { ...(s['fields'] as Json), made }
+      s['tags'] = { task: { id: 'page', fields: [{ field: 'made' }, { field: 'f1', required: true }] } }
+      Object.assign(node(s, 'page'), { implied: ['task'], hidden: ['made'] })
+    }
+    expect(problemsAfter(withFilled)).toEqual([])
+    const madeAs = (change: Json) => (s: Json) => void (s['fields'] = { ...(s['fields'] as Json), made: { ...made, ...change } })
+    for (const setBy of ['edited', 'done']) expect(problemsAfter(madeAs({ setBy }))).toEqual([])
+    const wrong = 'fields.made.setBy is not created, edited or done on a Date field'
+    expect(problemsAfter(madeAs({ setBy: 'today' }))).toEqual([wrong])
+    expect(problemsAfter(madeAs({ type: 'free' }))).toEqual([wrong])
+    expect(problemsAfter((s) => void (s['tags'] = { task: { id: 'page', fields: 'f1' } }))).toEqual(['tags.task.fields is not a list'])
+    expect(problemsAfter((s) => void (s['tags'] = { task: { id: 'page', fields: [{ field: 'f1', required: 'yes' }] } }))).toEqual([
+      "tags.task.fields[0] is not a tag's field",
+    ])
+    expect(problemsAfter((s) => void (s['tags'] = { task: { id: 'page', fields: [{ field: 'f9' }] } }))).toEqual(['tags.task.fields[0] names no field: f9'])
+    expect(problemsAfter((s) => void (node(s, 'page')['implied'] = 'task'))).toEqual(['nodes.page.implied is not a list'])
+    expect(problemsAfter((s) => void (node(s, 'page')['hidden'] = [3]))).toEqual(['nodes.page.hidden[0] is not a string'])
+  })
+
   it('names a node that is wrong in its title, times, kind or task', () => {
     expect(problemsAfter((s) => void (s['nodes'] = { ...(s['nodes'] as Json), page: 'x' }))).toContain('nodes.page is not an object')
     expect(problemsAfter((s) => void (node(s, 'page')['title'] = 4))).toEqual(['nodes.page.title is not a string'])
