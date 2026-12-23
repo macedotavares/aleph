@@ -34,6 +34,22 @@ describe('RecoverDialog', () => {
     expect(screen.getByRole('button', { name: 'Bring back my identity' })).toHaveProperty('disabled', false)
   })
 
+  it('takes the words in a field of four lines, where Enter inserts nothing and sends only all 24', async () => {
+    const bridge = installIdentityBridge(NONE_VIEW)
+    render(<RecoverDialog onClose={() => {}} />)
+    const field = screen.getByLabelText('Recovery sheet')
+    expect(field.tagName).toBe('TEXTAREA')
+    expect((field as HTMLTextAreaElement).rows).toBe(4)
+    fireEvent.change(field, { target: { value: words(18) } })
+    expect(fireEvent.keyDown(field, { key: 'Enter' })).toBe(false)
+    await settle()
+    expect(bridge.calls).toEqual([])
+    fireEvent.change(field, { target: { value: words(24) } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    await settle()
+    expect(bridge.calls.map((call) => call.name)).toEqual(['identityRecover'])
+  })
+
   it('says which word isn’t one of the sheet’s, when the words make no sheet, and when they are another identity’s', async () => {
     const bridge = installIdentityBridge(NONE_VIEW)
     answerNext(bridge, 'identityRecover', { ok: false, reason: 'unknown-word', word: 3, text: 'abandn' })

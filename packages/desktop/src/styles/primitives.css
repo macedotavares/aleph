@@ -229,6 +229,19 @@
   border-radius: var(--radius-md);
 }
 
+/* The field's multi-line form (TextArea): the boxed field's look, as tall as
+   its lines (`rows`) and its padding, the text wrapping; it scrolls past its
+   lines and has no resize handle. */
+.input--lines {
+  display: block;
+  height: auto;
+  padding: var(--space-3) var(--space-4);
+  line-height: var(--type-body-leading);
+  resize: none;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
 /* A search field: the magnifier inside the box's start, the input filling
    the rest. The box is the field; the input inside draws nothing of its own.
    Its position is at no weight, so a caller's box class can make it sticky

@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { identityCalls } from '../../hooks/useIdentity.js'
 import { failureLine } from '../../lib/identity-words.js'
 import { ConfirmDialog } from '../ConfirmDialog.js'
-import { TextInput } from '../buttons/TextInput.js'
+import { TextArea, TextInput } from '../buttons/TextInput.js'
 
 // The passphrase, on a computer with no key store Aleph can use
 // (docs/plans/n1-identity.md, D11 and 4.6): chosen once, with the set-up or
@@ -28,36 +28,55 @@ function IdentityField({ label, children }: { label: string; children: ReactNode
   )
 }
 
-/** A labelled field for typed words (the sheet's, or a request's four): no spelling check, no autofill, Enter sends. */
+/**
+ * A labelled field for typed words (the sheet's, or a request's four): no
+ * spelling check, no autofill. Enter sends, and inserts nothing: the words
+ * are split on white space. With `lines`, it is the field's multi-line form.
+ */
 export function WordsField({
   label,
   value,
   onChange,
   onEnter,
   autoFocus = true,
+  lines,
 }: {
   label: string
   value: string
   onChange: (value: string) => void
   onEnter: () => void
   autoFocus?: boolean
+  lines?: number
 }) {
+  const common = {
+    autoFocus,
+    autoComplete: 'off',
+    spellCheck: false,
+    value,
+    onKeyDown: (e: React.KeyboardEvent) => {
+      if (e.key !== 'Enter') return
+      e.preventDefault()
+      onEnter()
+    },
+  }
   return (
     <IdentityField label={label}>
-      <TextInput
-        autoFocus={autoFocus}
-        autoComplete="off"
-        spellCheck={false}
-        value={value}
-        onChange={(e) => {
-          onChange(e.target.value)
-        }}
-        onKeyDown={(e) => {
-          if (e.key !== 'Enter') return
-          e.preventDefault()
-          onEnter()
-        }}
-      />
+      {lines === undefined ? (
+        <TextInput
+          {...common}
+          onChange={(e) => {
+            onChange(e.target.value)
+          }}
+        />
+      ) : (
+        <TextArea
+          {...common}
+          lines={lines}
+          onChange={(e) => {
+            onChange(e.target.value)
+          }}
+        />
+      )}
     </IdentityField>
   )
 }

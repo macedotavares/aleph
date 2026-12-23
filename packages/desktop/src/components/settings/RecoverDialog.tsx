@@ -9,11 +9,14 @@ import { CHOOSE_BODY, EMPTY_DRAFT, IdentityError, PassphraseFields, WordsField, 
 // The recovery sheet, typed (docs/plans/n1-identity.md, 4.4 and 4.6): on a
 // computer with no identity it brings the identity back; on an approved one
 // without the key ("Keep my key here too") it puts the key here as well. The
-// words go in one field, in order, split as the service splits them, with a
+// words go in one field of four lines, in order, split as the service splits them, with a
 // count under it that changes as they are typed (motion rule 1: typing is
 // still). Where the computer has no key store Aleph can use and no
 // passphrase yet, the service answers `locked`, and the passphrase's fields
 // appear under the words. The words live in the field alone.
+
+/** The sheet's field shows four lines: 24 words of the sheet's list, with their numbers, show whole at the dialog's width. */
+const SHEET_LINES = 4
 
 /** The error line of a refused recovery. */
 function refusalLine(result: Exclude<IdentityResult, { ok: true }>): string {
@@ -66,7 +69,7 @@ export function RecoverDialog({ keep = false, onClose }: { keep?: boolean; onClo
         <>
           <p>Type the 24 words in order, with a space after each.</p>
           <div className="identity-fields">
-            <WordsField label="Recovery sheet" value={typed} onChange={setTyped} onEnter={() => void send()} />
+            <WordsField label="Recovery sheet" lines={SHEET_LINES} value={typed} onChange={setTyped} onEnter={() => void send()} />
             <p className="identity-hint identity-count">{`${String(count)} of ${String(RECOVERY_WORD_COUNT)} words`}</p>
           </div>
           {askPassphrase && (
