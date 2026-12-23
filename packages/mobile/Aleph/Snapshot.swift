@@ -46,13 +46,16 @@ nonisolated struct GraphSnapshot: Decodable, Sendable {
     var linkPreviews: [String: LinkPreview]? = nil
 }
 
-/// A web page as its card shows it on the Mac: its title and its site's own
-/// name. A card with no title is a page behind a sign-in, shown by its
-/// address. Its picture stays on the Mac. `SnapshotLinkPreview` in the contract.
+/// A web page as its card shows it on the Mac: its title, its site's own name
+/// and its picture. A card with no title is a page behind a sign-in, shown by
+/// its address. `SnapshotLinkPreview` in the contract.
 nonisolated struct LinkPreview: Decodable, Sendable, Equatable {
     var title: String? = nil
     /// The site's own name (`og:site_name`); the card shows the address's host when there is none.
     var siteName: String? = nil
+    /// The page's picture, a copy the Mac shrank to the card's size: its path in the folder,
+    /// `.aleph/link-pictures/` and a file name (backlog #1788). Left out by a snapshot written before it.
+    var picture: String? = nil
 }
 
 nonisolated struct Roots: Decodable, Sendable {
