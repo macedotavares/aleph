@@ -1329,6 +1329,32 @@
         "statements": "The picker lists up to 40 nodes the word matches, each with its path, read a statement a level above it (E99): the grown copy's matches sit deeper, and its word, matched by more rows, takes the newest-first walk."
       }
     },
+    "Bring back on…, a day picked": {
+      "ceiling": {
+        "calls": 13,
+        "trips": 12,
+        "statements": 1429,
+        "files": 4,
+        "bytes": 2726099,
+        "renders": 179
+      },
+      "grown": {
+        "bytes": 8174703
+      },
+      "grows": {
+        "bytes": ""
+      }
+    },
+    "Bring back on…, a day picked, after": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 0,
+        "statements": 3,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    },
     "Tick done on a selection": {
       "ceiling": {
         "calls": 16,
