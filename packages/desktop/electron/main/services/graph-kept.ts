@@ -394,7 +394,7 @@ class Keep {
             trashed: row.trashed === 1,
             placed: row.placed === 1,
             value: row.value === 1,
-            tags: statement(this.db, 'SELECT tag FROM block_tags WHERE block_id = ? ORDER BY created_at, tag', { pluck: true }).all(id) as string[],
+            tags: statement(this.db, 'SELECT tag FROM block_tags WHERE block_id = ? ORDER BY tag', { pluck: true }).all(id) as string[],
           }
     this.facts.set(id, f)
     return f
