@@ -136,14 +136,14 @@ Showing 5 of 5, most imported first.
 Showing 60 of 1782, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 154 files
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 137 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 138 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 55 files
 - `nowMs` (function) packages/desktop/electron/main/services/context.ts, 42 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files
 - `SessionOpen` (interface) packages/desktop/electron/main/session/context.ts, 17 files
 - `pluckGet` (function) packages/desktop/electron/main/services/sql-rows.ts, 16 files
 - `positionAfterLast` (function) packages/desktop/electron/main/services/positions.ts, 16 files
-- `stripOrgLinks` (function) packages/desktop/electron/main/services/org-links.ts, 14 files
+- `stripOrgLinks` (function) packages/desktop/electron/main/services/org-links.ts, 15 files
 - `auditScope` (function) packages/desktop/electron/main/audit.ts, 13 files
 - `isCalendarBlock` (function) packages/desktop/electron/main/services/calendar-blocks.ts, 13 files
 - `readOrgFileRecords` (function) packages/desktop/electron/main/org-file-state.ts, 13 files
@@ -174,6 +174,7 @@ Showing 60 of 1782, most imported first.
 - `restTriggers` (function) packages/desktop/electron/main/db/triggers.ts, 9 files
 - `syncTagTemplate` (function) packages/desktop/electron/main/services/tag-blocks.ts, 9 files
 - `updateBlock` (function) packages/desktop/electron/main/services/block-edits.ts, 9 files
+- `BehindEntry` (interface) packages/desktop/electron/main/services/labels-behind.ts, 8 files
 - `addPropertyValue` (function) packages/desktop/electron/main/services/block-properties.ts, 8 files
 - `addTag` (function) packages/desktop/electron/main/services/tag-edits.ts, 8 files
 - `blocksAtOrBelow` (function) packages/desktop/electron/main/services/tag-lineage.ts, 8 files
@@ -184,7 +185,6 @@ Showing 60 of 1782, most imported first.
 - `runSteps` (function) packages/desktop/electron/main/services/write-line.ts, 8 files
 - `settleCalendarTags` (function) packages/desktop/electron/main/services/calendar-tags.ts, 8 files
 - `trashBlock` (function) packages/desktop/electron/main/services/trash.ts, 8 files
-- `BehindEntry` (interface) packages/desktop/electron/main/services/labels-behind.ts, 7 files
 - `CELL_FORMULA` (const) packages/desktop/electron/main/services/formula-cells.ts, 7 files
 - `OrgFileRecord` (interface) packages/desktop/electron/main/org-file-state.ts, 7 files
 - `askAway` (function) packages/desktop/electron/main/workspace-folder.ts, 7 files
