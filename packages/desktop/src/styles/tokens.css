@@ -71,12 +71,13 @@
   --chrome-h: 282;
   --chrome-s: 1;
   /* The chrome's depth (`chromeDepth`, 0–1): the light chrome steps down
-     from white by `--light-drop`, 0.075 at the most, every light chrome token
-     and the two faint inks together so the steps hold; the dark chrome's
-     greys go deeper by `--dark-drop`, 0.05 at the most, the inks staying
-     put (`lightDrop`, `darkDrop`). */
+     from white by `--light-drop`, 0.015 at depth 0, so the page is never pure
+     white (Miguel's word, 2026-12-23), and 0.075 at the most, every light
+     chrome token and the two faint inks together so the steps hold; the
+     dark chrome's greys go deeper by `--dark-drop`, 0.05 at the most, the
+     inks staying put (`lightDrop`, `darkDrop`). */
   --chrome-depth: 0;
-  --light-drop: calc(var(--chrome-depth) * 0.075);
+  --light-drop: calc(0.015 + var(--chrome-depth) * 0.06);
   --dark-drop: calc(var(--chrome-depth) * 0.05);
   --accent-h: 272;
   --accent-c: 0.189;
@@ -86,9 +87,9 @@
   /* ── Surfaces ──────────────────────────────────────────────────────────
      `ground` is the app behind everything; `surface` is anything raised off
      it (sidebar, popovers, menus, and the outline page itself);
-     `sunken` is anything you type into. The light `surface` is paper-white
-     at depth 0 whatever the vividness, and a tinted paper as the depth
-     steps it down (`chromeSurface` in lib/appearance-color.ts holds the same
+     `sunken` is anything you type into. The light `surface` is an
+     off-white paper (#fafafa) at depth 0 whatever the vividness, and a
+     tinted paper as the depth steps it down (`chromeSurface` in lib/appearance-color.ts holds the same
      formula). Every chrome token gives up its theme's drop of lightness, so
      the steps hold. Until 2026-10-04 the surface stayed white whatever the
      tint (direction rule 3); D42 then tied its tint to the vividness, and
@@ -388,6 +389,10 @@
      the surface in light, more ink in dark; the accent edge carries the focus. */
   --field-fill: light-dark(color-mix(in srgb, var(--ink) 5%, transparent), color-mix(in srgb, var(--ink) 8%, transparent));
   --field-fill-focus: light-dark(var(--surface), color-mix(in srgb, var(--ink) 12%, transparent));
+  /* The same on a field that is its own pane of glass (the Map's): the light
+     glass rests lighter than the surface, so its focus goes nearer white,
+     short of it, and still lifts at every depth. */
+  --field-fill-focus-floating: light-dark(color-mix(in oklab, var(--surface) 40%, white), var(--field-fill-focus));
 
   /* Focus. One ring, everywhere, so keyboard position is never ambiguous. */
   --focus-ring: 0 0 0 2px var(--ground), 0 0 0 4px var(--accent-edge);

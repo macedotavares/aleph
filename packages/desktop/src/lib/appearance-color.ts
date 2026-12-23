@@ -108,13 +108,16 @@ function chromeMultiplier(chromeSat: number): number {
  * chrome steps down from white, every light chrome token and the two faint
  * inks together, and how much deeper the dark chrome's greys go. 0.075 is
  * the most the light ramp gives before the muted ink on a pressed row falls
- * under 4.5:1. tokens.css holds the same numbers.
+ * under 4.5:1. The ramp starts 0.015 below white, so the page is never pure
+ * white (Miguel's word, 2026-12-23), and the depth covers the rest.
+ * tokens.css holds the same numbers.
  */
-const LIGHT_DEPTH = 0.075
+const LIGHT_REST = 0.015
+const LIGHT_DEPTH = 0.075 - LIGHT_REST
 const DARK_DEPTH = 0.05
 
 export function lightDrop(depth: number): number {
-  return depth * LIGHT_DEPTH
+  return LIGHT_REST + depth * LIGHT_DEPTH
 }
 
 function darkDrop(depth: number): number {
@@ -133,9 +136,10 @@ export const CHROME_SURFACES = {
 export type ChromeSurface = keyof typeof CHROME_SURFACES
 
 /**
- * A chrome surface under these settings. The light `--surface` is white at
- * depth 0 whatever the vividness, near white having no room for colour, and
- * takes `depth × --chrome-s × 0.0075` of chroma as it steps down.
+ * A chrome surface under these settings. The light `--surface` is a
+ * neutral off-white at depth 0 whatever the vividness, near white having
+ * little room for colour, and takes `depth × --chrome-s × 0.0075` of chroma
+ * as it steps down.
  */
 export function chromeSurface(name: ChromeSurface, theme: Theme, s: AppearanceSettings): Oklch {
   const [l, c] = CHROME_SURFACES[name][theme]

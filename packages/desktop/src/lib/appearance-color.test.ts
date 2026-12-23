@@ -225,15 +225,31 @@ describe('the floors hold over the whole control space, with nothing clamped', (
 })
 
 describe('the chrome', () => {
-  it('leaves the designed palette as it was at depth 0', () => {
-    expect(lightDrop(0)).toBe(0)
-    expect(chromeSurface('surface', 'light', DEFAULT_APPEARANCE)).toEqual({ l: 1, c: 0, h: 282 })
+  it('rests on an off-white page at depth 0, the dark one as designed', () => {
+    const page = chromeSurface('surface', 'light', DEFAULT_APPEARANCE)
+    expect(oklchToRgb(page.l, page.c, page.h)).toEqual([250, 250, 250])
     expect(chromeSurface('ground', 'dark', DEFAULT_APPEARANCE)).toEqual({ l: 0.1924, c: 0.0102, h: 282 })
   })
 
-  it('keeps the light page white at any vividness until the depth steps it down', () => {
+  it('never draws a pure white or a pure black surface, at any setting', () => {
+    for (let chromeHue = 0; chromeHue < 360; chromeHue += 30) {
+      for (const chromeSat of [0, 0.25, 1]) {
+        for (const chromeDepth of [0, 0.5, 1]) {
+          const s = { ...DEFAULT_APPEARANCE, chromeHue, chromeSat, chromeDepth }
+          for (const name of Object.keys(CHROME_SURFACES) as ChromeSurface[]) {
+            const light = chromeSurface(name, 'light', s)
+            const dark = chromeSurface(name, 'dark', s)
+            expect(Math.min(...oklchToRgb(light.l, light.c, light.h)), `light ${name} ${JSON.stringify(s)}`).toBeLessThan(255)
+            expect(Math.max(...oklchToRgb(dark.l, dark.c, dark.h)), `dark ${name} ${JSON.stringify(s)}`).toBeGreaterThan(0)
+          }
+        }
+      }
+    }
+  })
+
+  it('keeps the light page a neutral off-white at any vividness until the depth steps it down', () => {
     const vivid = { ...DEFAULT_APPEARANCE, chromeSat: 1 }
-    expect(chromeSurface('surface', 'light', vivid)).toEqual({ l: 1, c: 0, h: 282 })
+    expect(chromeSurface('surface', 'light', vivid)).toEqual({ l: 0.985, c: 0, h: 282 })
     const deep = chromeSurface('surface', 'light', { ...vivid, chromeDepth: 1 })
     expect(deep.l).toBeCloseTo(0.925, 6)
     expect(deep.c).toBeCloseTo(0.03, 6)
