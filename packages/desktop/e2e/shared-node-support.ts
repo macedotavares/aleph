@@ -10,7 +10,7 @@ import { gotoSection, launchWith, type Workspace } from './workspace.js'
 import { editorOf } from './rows.js'
 import { drawer, heading } from '../test-support/org-headings.js'
 
-const TRIP = '7a000000-0000-4000-8000-000000000001'
+export const TRIP = '7a000000-0000-4000-8000-000000000001'
 export const FERRY = '7a000000-0000-4000-8000-000000000002'
 export const PACK = '7a000000-0000-4000-8000-000000000003'
 export const CALL = '7a000000-0000-4000-8000-000000000004'
@@ -18,7 +18,7 @@ export const CAMPING = '7a000000-0000-4000-8000-000000000005'
 const SHARED_ROWS = [FERRY, PACK, CALL]
 
 /** Home holds "Trip plan", the shared node, with three rows; one mentions "Camping list", a node outside it. */
-const TRIP_TREE = `* Root
+export const TRIP_TREE = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}${heading(3, 'Trip plan', TRIP)}${heading(4, 'Book the ferry', FERRY)}${heading(
   4,
@@ -28,9 +28,11 @@ ${drawer('00000000-0000-0000-0000-000000000008')}${heading(3, 'Trip plan', TRIP)
 
 const API = resolve(import.meta.dirname, '../../api')
 
-interface Relay {
+export interface Relay {
   /** The relay's base address, as `ALEPH_RELAY_URL` takes it. */
   url: string
+  /** The process group's id, which is the pid of the relay's `tsx` parent. */
+  pid: () => number | undefined
   /** The relay's folder, where its log is kept. */
   dir: string
   /** Stop the relay's process and keep its folder, as a crash or a server's restart does. */
@@ -42,7 +44,7 @@ interface Relay {
 }
 
 /** One run of the relay of `packages/api` on `dir` and `port` (0: the system picks), in a process group of its own. */
-async function runRelay(dir: string, port: number): Promise<{ port: number; halt: () => Promise<void> }> {
+async function runRelay(dir: string, port: number): Promise<{ port: number; pid: number | undefined; halt: () => Promise<void> }> {
   // Its own process group: `tsx` runs the server in a child of its own, and the group's stop reaches both.
   const child = spawn(join(API, 'node_modules/.bin/tsx'), ['src/index.ts'], {
     cwd: API,
@@ -86,7 +88,7 @@ async function runRelay(dir: string, port: number): Promise<{ port: number; halt
         fail(new Error(`the relay quit:\n${printed}`))
       })
     })
-    return { port: listening, halt }
+    return { port: listening, pid: child.pid, halt }
   } catch (e) {
     await halt()
     throw e
@@ -94,7 +96,7 @@ async function runRelay(dir: string, port: number): Promise<{ port: number; halt
 }
 
 /** The relay, on a port the system picks and a folder of its own; `halt` and `resume` keep both. */
-async function startRelay(): Promise<Relay> {
+export async function startRelay(): Promise<Relay> {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-e2e-relay-'))
   let run: Awaited<ReturnType<typeof runRelay>>
   try {
@@ -107,6 +109,7 @@ async function startRelay(): Promise<Relay> {
   const halt = () => run.halt()
   return {
     url: `http://127.0.0.1:${port}`,
+    pid: () => run.pid,
     dir,
     halt,
     resume: async () => {
