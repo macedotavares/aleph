@@ -3,7 +3,7 @@
 // (docs/plans/split-placements.md, seam 10).
 
 import { randomUUID } from 'node:crypto'
-import { LIBRARY_BLOCK_ID, type Placement } from '@aleph/shared'
+import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, type Placement } from '@aleph/shared'
 import { PROPERTIES_BLOCK_ID, FIELDS_KIND, TEMPLATE_KIND } from '@aleph/org'
 import { AppError, nowMs, toPlacement, type Ctx } from './context.js'
 import { requireRow, rawGet } from './sql-rows.js'
@@ -15,6 +15,7 @@ import { positionAfterLast } from './positions.js'
 import { assertNotIntoLibrary, reconcileLibraryFiling, libraryPositionAt } from './library-filing.js'
 import { assertCanPlaceUnderProperties, assertCanEnterProperties, leaveProperties, ensureDefinitionRow } from './properties-anchor.js'
 import { noteCopyMoved } from './template-declines.js'
+import { isHeldInTrash, settleHeldNode } from './trash-held.js'
 
 // --- placement CRUD --------------------------------------------------------
 
@@ -47,6 +48,8 @@ export function createPlacement(
   const now = nowMs()
   const placementId = givenId ?? randomUUID()
   const reference = isReference ?? false
+  // A node the trash holds, given a place outside it: a pin an undo puts back.
+  const wasHeld = isHeldInTrash(ctx.db, blockId)
 
   ctx.db
     .prepare('INSERT INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES (?, ?, ?, ?, ?, ?)')
@@ -66,6 +69,7 @@ export function createPlacement(
   }
   // A second place files an untagged node in the Library (./library-filing.ts).
   reconcileLibraryFiling(ctx, blockId)
+  if (wasHeld) settleHeldNode(ctx, blockId, true)
 
   ctx.requestOrgSync()
 
@@ -96,6 +100,8 @@ export function removePlacement(ctx: Ctx, placementId: string): void {
   if (fieldsParent !== null) reconcileTagFields(ctx, fieldsParent)
   // One place fewer: an untagged node down to one place leaves the Library.
   reconcileLibraryFiling(ctx, row.block_id)
+  // A pin is no place: taken off, its node may go with its rows into the trash.
+  if (row.parent_id === FAVORITES_BLOCK_ID) settleHeldNode(ctx, row.block_id, false)
 
   ctx.requestOrgSync()
 }

@@ -68,7 +68,12 @@ struct CaptureSheet: View {
                             .frame(width: 20, height: 22)
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel(task ? "A task" : "Make it a task")
+                        // A switch for VoiceOver, its state on or off (backlog #1805). Its name is
+                        // no text laid out, so the audit finds no text clipped in the box's 20 pt.
+                        .accessibilityRepresentation {
+                            Toggle(isOn: $task) { EmptyView() }
+                                .accessibilityLabel("Task")
+                        }
                         TextField("Capture", text: $text, axis: .vertical)
                             .focused($focus, equals: .text)
                             .onChange(of: text) {
@@ -82,6 +87,7 @@ struct CaptureSheet: View {
                     if !typed.tags.isEmpty {
                         RowText.chipText(RowText.tagChips(typed.tags, tags: graph.snapshot?.tags ?? [:]))
                             .textRenderer(TagChipGrounds())
+                            .accessibilityLabel(Spoken.tags(typed.tags) ?? "")
                     }
                     TextField("Note", text: $note)
                         .focused($focus, equals: .note)
