@@ -10,6 +10,8 @@ import type { Command } from './types.js'
 const answers = (method: string, args: unknown[], calls: Recorder['calls']): unknown => {
   // Some methods need a non-undefined return shape.
   if (method === 'addPropertyValue') return { id: 'pv-new' }
+  // An outline edit answers each op: a text whose labels changed nothing, null.
+  if (method === 'applyOutlineEdit') return { receipts: (args[0] as { ops: OutlineOp[] }).ops.map(() => null) }
   if (method === 'dissolveLibraryNode') return { ...EMPTY_RECEIPT, copies: [{ copyId: 'fresh' }] }
   // A Restore again from the Trash takes the row and field afresh.
   if (method === 'restoreFromTrash') return { joinedInto: null, relinked: null, from: { ...FROM, holderId: 'row-again' } }
@@ -70,8 +72,12 @@ describe('historyStore', () => {
     const receipt = { blockId: 'f', content: 'Rate =1+2', texts: [], values: [{ id: 'v', before: 'Rate', after: '' }], trails: [], names: null }
     const calls = (...methods: string[]) => recorder.calls.filter((c) => methods.includes(c.method))
 
-    it('with the text: put back from the step, and learned again by its redo', async () => {
-      historyStore.recordStep('make-formula', [{ kind: 'updateBlock', blockId: 'f', before: 'Rate =1+2', after: 'Rate =1+2', beforeKind: null, afterKind: 'formula', labels: [receipt] }], 'f')
+    it('with the text: put back from the step, and learned again from its redo’s answer', async () => {
+      // The edit's answer carries what the redo's labels changed (backlog #1837).
+      const learned = { ...receipt, values: [{ id: 'v', before: 'Rent', after: '' }] }
+      recorder = recordingService((method, args, c) => (method === 'applyOutlineEdit' ? { receipts: [learned] } : answers(method, args, c)))
+      historyStore.setRawService(recorder.service)
+      const step = present(historyStore.recordStep('make-formula', [{ kind: 'updateBlock', blockId: 'f', before: 'Rate =1+2', after: 'Rate =1+2', beforeKind: null, afterKind: 'formula', labels: [receipt] }], 'f'))
       await historyStore.undo()
       const op = { kind: 'text', blockId: 'f', content: 'Rate =1+2', before: 'Rate =1+2', at: expect.any(Number) as number }
       expect(calls('applyOutlineEdit', 'restoreLabels', 'takeRelabelReceipt')).toEqual([
@@ -82,8 +88,8 @@ describe('historyStore', () => {
       await historyStore.redo()
       expect(calls('applyOutlineEdit', 'restoreLabels', 'takeRelabelReceipt')).toEqual([
         { method: 'applyOutlineEdit', args: [{ ops: [{ ...op, rowKind: { before: null, after: 'formula' } }] }] },
-        { method: 'takeRelabelReceipt', args: ['f'] },
       ])
+      expect(step.commands[0]).toMatchObject({ labels: [learned] })
     })
 
     it('alone: put back from the step, and learned again by its redo', async () => {

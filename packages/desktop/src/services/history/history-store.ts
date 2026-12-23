@@ -1,7 +1,7 @@
-import type { BlockWithPlacement, OutlineOp, RelabelReceipt } from '@aleph/shared'
+import type { BlockWithPlacement, OutlineEditAnswer, OutlineOp, RelabelReceipt } from '@aleph/shared'
 import type { LocalDataService } from '../local-data-service.js'
 import type { Batch, Command } from './types.js'
-import { displayTagName, isLongWriteCancelled, present, now as clockNow } from '@aleph/shared'
+import { displayTagName, isLongWriteCancelled, present, textOpLabels, now as clockNow } from '@aleph/shared'
 import { getCursorOffset, setCursorAt } from '../../lib/editor-dom.js'
 import { cssEscape, holdDomWrites, releaseDomWrites, setBlockDomContent, setNoteDomContent } from './dom-writes.js'
 import { contentToVisibleText } from '../../lib/render-links.js'
@@ -62,7 +62,7 @@ class HistoryStore {
         this.past = this.past.filter((b) => b !== batch)
         this.future.push(batch)
       }
-    })
+    }, dir === 'redo' ? (answer) => { learnLabels(batch.commands, ops, answer) } : undefined)
     if (!landed) return false
     this.replayCaret = null
     this.coalescerSuspend?.()
@@ -661,7 +661,24 @@ type ReplayAtKey = (
   rows: ReadonlyMap<string, BlockWithPlacement>,
   primaryBlockId: string | null,
   refused: () => void,
+  answered?: (answer: OutlineEditAnswer) => void,
 ) => boolean
+
+/**
+ * What a redo replayed at the key learned of its texts' labels, from the
+ * answer (backlog #1837): each text's, kept in the command it came from for
+ * the next undo, as a redo the main process's way learns them. A redo's ops
+ * come in the order of the step's commands, one text for each text written.
+ */
+function learnLabels(commands: readonly Command[], ops: readonly OutlineOp[], answer: OutlineEditAnswer): void {
+  const texts = commands.filter((c) => c.kind === 'updateBlock')
+  let next = 0
+  ops.forEach((op, i) => {
+    if (op.kind !== 'text') return
+    const cmd = texts[next++]
+    if (cmd !== undefined) cmd.labels = textOpLabels(answer.receipts[i])
+  })
+}
 
 /**
  * A step made at the key as the ops its undo or redo makes, in order, at
@@ -704,12 +721,14 @@ function replayOps(batch: Batch, dir: 'undo' | 'redo', at: number): OutlineOp[] 
         break
       }
       case 'updateBlock': {
+        // Labels the text moved go back the main process's way (`apply-command.ts`); an undo of one that moved none keeps them (#1837).
         if ((c.labels?.length ?? 0) > 0) return null
         const [from, to] = undo ? [c.after, c.before] : [c.before, c.after]
         const origin = c.origin === undefined ? {} : { origin: undo ? { before: c.origin.after, after: c.origin.before } : c.origin }
         // A kind that changed with the text (a formula made or unmade, FX2) changes back with it, in the same op.
         const rowKind = c.beforeKind === c.afterKind ? {} : { rowKind: undo ? { before: c.afterKind, after: c.beforeKind } : { before: c.beforeKind, after: c.afterKind } }
-        ops.push({ kind: 'text', blockId: c.blockId, content: to, before: from, at, ...origin, ...rowKind })
+        const keep = undo && c.labels !== undefined ? { keepLabels: true as const } : {}
+        ops.push({ kind: 'text', blockId: c.blockId, content: to, before: from, at, ...origin, ...rowKind, ...keep })
         break
       }
       case 'setBlockNote': {
