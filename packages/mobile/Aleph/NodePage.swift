@@ -341,7 +341,7 @@ private struct TitleOnceScrolled: ViewModifier {
                 if !shows {
                     ToolbarItem(placement: .principal) {
                         Text(title)
-                            .font(.headline)
+                            .font(Face.text(.headline, weight: .semibold))
                             .lineLimit(1)
                             .foregroundStyle(.clear)
                             .accessibilityAddTraits(.isHeader)

@@ -30,6 +30,8 @@ final class Navigator {
         if UserDefaults.standard.bool(forKey: "AlephChooseFolder") { path = []; choosingFolder = true }
         // `-AlephSearch <words>` opens on Search with those words, to check it by screenshot.
         if UserDefaults.standard.string(forKey: "AlephSearch") != nil { path = [.today, .search] }
+        // `-AlephCapture YES` opens the capture sheet.
+        if UserDefaults.standard.bool(forKey: "AlephCapture") { capturing = true }
         #endif
     }
 

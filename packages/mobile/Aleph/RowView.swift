@@ -37,6 +37,10 @@ struct RowView: View {
     @ScaledMetric(relativeTo: .body) private var line: CGFloat = 22
     /// Half the space between two rows, above and below each.
     @ScaledMetric(relativeTo: .body) private var gap: CGFloat = 6
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// The bullet's column, which grows with the bullet's disc (backlog #1806).
+    @ScaledMetric(relativeTo: .body) private var disc: CGFloat = 16
+    private var column: CGFloat { TypeScale.bulletColumn(disc: disc) }
     /// Face's body and footnote at the default size, scaled as the text is:
     /// what the four lines and the note's two hold (`MatchLine.budget`).
     @ScaledMetric(relativeTo: .body) private var bodySize: CGFloat = 17
@@ -66,7 +70,7 @@ struct RowView: View {
                 // Its path above it, lined up with its text, when it is a result of a search that shows paths (backlog #1778).
                 if let crumbs = resultPath {
                     ResultPathLine(crumbs: crumbs)
-                        .padding(.leading, 28)
+                        .padding(.leading, TypeScale.textStart(column: column))
                 }
                 rowLine
             }
@@ -101,17 +105,22 @@ struct RowView: View {
                     let chips = RowText.chips(shown.tags, of: graph.snapshot?.tags ?? [:])
                     if chips != nil || s.crumbs != nil {
                         // The chips whole, then the path, a long one keeping its end (decision 17).
-                        HStack(spacing: 0) {
+                        // The chips wrap when they outgrow the line, and at the accessibility sizes the path goes under them (backlog #1806).
+                        let stacked = TypeScale.stacksFieldNames(typeSize)
+                        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 0))
+                        layout {
                             if let chips {
                                 // Said as words in the row's label.
-                                RowText.chipText(chips).textRenderer(TagChipGrounds()).lineLimit(1).fixedSize()
+                                RowText.chipText(chips).textRenderer(TagChipGrounds())
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .layoutPriority(1)
                                     .accessibilityHidden(true)
                             }
-                            if chips != nil, s.crumbs != nil {
+                            if chips != nil, s.crumbs != nil, !stacked {
                                 Text("  ").font(Face.text(.footnote)).accessibilityHidden(true)
                             }
                             if let crumbs = s.crumbs {
-                                Text(SearchIndex.pathLine(crumbs, limit: pathLimit(s, tags: shown.tags ?? [])))
+                                Text(SearchIndex.pathLine(crumbs, limit: pathLimit(s, tags: stacked ? [] : shown.tags ?? [])))
                                     .font(Face.text(.footnote))
                                     .foregroundStyle(Ink.faint)
                                     .lineLimit(1)
@@ -179,9 +188,9 @@ struct RowView: View {
     }
 
     /// The row's text column on the Search page: its width less the bullet's
-    /// column (24 + 4) and a task's box with its padding; 0 while unknown.
+    /// column (24 at the default size, and 4) and a task's box with its padding; 0 while unknown.
     private func textWidth(_ s: RowSearch) -> CGFloat {
-        s.width <= 0 ? 0 : s.width - 28 - (node.task != nil ? line + 2 : 0)
+        s.width <= 0 ? 0 : s.width - TypeScale.textStart(column: column) - (node.task != nil ? line + 2 : 0)
     }
 
     /// What the path's line holds beside the tag chips: one footnote line,
@@ -200,10 +209,10 @@ struct RowView: View {
         let content = holds
         return Bullet(glyph: glyph, tint: tint, haloStops: haloStops, closedWithContent: content && !isOpen)
             .frame(height: line)
-            .frame(width: 24, alignment: .leading)
+            .frame(width: column, alignment: .leading)
             .padding(.trailing, 4)
-            // The bullet's hit area is wider than its column, 44 pt with the row's start.
-            .contentShape(Rectangle().inset(by: -10))
+            // The bullet's hit area is 44 by 44 pt at least, whatever is drawn.
+            .contentShape(TapArea())
             .onTapGesture {
                 if card != nil { nav.open(shownId) } else if content { toggle() } else if !pending { nav.open(row.node) }
             }
@@ -418,18 +427,30 @@ struct FieldsView: View {
     let lines: [FieldTable.Line]
 
     @Environment(Graph.self) private var graph
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// The names' column, which grows with the text it holds (backlog #1806).
+    private var nameColumn: CGFloat { TypeScale.nameColumn(at: typeSize) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             ForEach(lines, id: \.field) { line in
-                HStack(alignment: alignment(of: line), spacing: 8) {
-                    Text(graph.snapshot?.fields[line.field]?.name ?? line.field)
-                        .foregroundStyle(Ink.faint)
-                        .frame(width: 96, alignment: .leading)
-                        .lineLimit(1)
-                    cell(line)
+                let name = Text(graph.snapshot?.fields[line.field]?.name ?? line.field).foregroundStyle(Ink.faint)
+                if TypeScale.stacksFieldNames(typeSize) {
+                    // The accessibility sizes: the name above its value, both the line's whole width.
+                    VStack(alignment: .leading, spacing: 0) {
+                        name.fixedSize(horizontal: false, vertical: true)
+                        cell(line)
+                    }
+                    .font(Face.text(.subheadline))
+                } else {
+                    HStack(alignment: alignment(of: line), spacing: 8) {
+                        name
+                            .frame(width: nameColumn, alignment: .leading)
+                            .lineLimit(1)
+                        cell(line)
+                    }
+                    .font(Face.text(.subheadline))
                 }
-                .font(Face.text(.subheadline))
             }
         }
     }
@@ -605,6 +626,8 @@ struct FormulaItemsView: View {
     /// A row's first line and the space around it, as `RowView` has them.
     @ScaledMetric(relativeTo: .body) private var line: CGFloat = 22
     @ScaledMetric(relativeTo: .body) private var gap: CGFloat = 6
+    @ScaledMetric(relativeTo: .body) private var disc: CGFloat = 16
+    private var column: CGFloat { TypeScale.bulletColumn(disc: disc) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -612,7 +635,7 @@ struct FormulaItemsView: View {
                 HStack(alignment: .top, spacing: 0) {
                     Bullet(glyph: .value)
                         .frame(height: line)
-                        .frame(width: 24, alignment: .leading)
+                        .frame(width: column, alignment: .leading)
                         .padding(.trailing, 4)
                         .accessibilityHidden(true)
                     Text(value)

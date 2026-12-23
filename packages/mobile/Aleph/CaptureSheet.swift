@@ -48,6 +48,7 @@ struct CaptureSheet: View {
     @State private var task = false
     @State private var failure: String?
     @FocusState private var focus: Field?
+    /// The box's frame, which grows with the text; its tap area is 44 by 44 pt at least.
 
     private enum Field { case text, note }
 
@@ -65,7 +66,8 @@ struct CaptureSheet: View {
                             Group {
                                 if task { TaskBox(done: false) } else { Bullet(glyph: .dot) }
                             }
-                            .frame(width: 20, height: 22)
+                            .frame(minWidth: 20, minHeight: 22)
+                            .contentShape(TapArea())
                         }
                         .buttonStyle(.plain)
                         // A switch for VoiceOver, its state on or off (backlog #1805). Its name is

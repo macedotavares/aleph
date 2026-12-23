@@ -335,10 +335,17 @@ nonisolated enum Face {
         .custom("AlephTag-Regular", size: size(of: style), relativeTo: style)
     }
 
-    /// The UIKit font for a navigation bar's titles.
+    /// The UIKit font for a navigation bar's titles: Geist at the style's default size, scaled
+    /// with the text size the person sets, live (backlog #1806).
     static func uiText(_ style: UIFont.TextStyle, weight: Font.Weight) -> UIFont {
-        UIFont(name: name("Geist", weight), size: UIFont.preferredFont(forTextStyle: style).pointSize)
-            ?? .preferredFont(forTextStyle: style)
+        let base = barPointSize(style, category: .large)
+        guard let font = UIFont(name: name("Geist", weight), size: base) else { return .preferredFont(forTextStyle: style) }
+        return UIFontMetrics(forTextStyle: style).scaledFont(for: font)
+    }
+
+    /// A bar title's size in points at a text size.
+    static func barPointSize(_ style: UIFont.TextStyle, category: UIContentSizeCategory) -> CGFloat {
+        UIFont.preferredFont(forTextStyle: style, compatibleWith: UITraitCollection(preferredContentSizeCategory: category)).pointSize
     }
 
     private static func name(_ family: String, _ weight: Font.Weight) -> String {
