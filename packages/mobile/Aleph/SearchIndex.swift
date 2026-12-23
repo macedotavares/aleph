@@ -882,7 +882,7 @@ nonisolated struct SearchIndex: Sendable {
             }
             return false
         }
-        // Each row found, with its last edit, for the list's order: the newest edit first, then by id.
+        // Each row found, with its last edit, for the list's order: the newest edit first, then the newer id.
         var found: [(id: String, updated: Double)] = []
         for e32 in candidates {
             let e = Int(e32)
@@ -898,7 +898,7 @@ nonisolated struct SearchIndex: Sendable {
                   Self.saysOutsideLinks(node, page: id, names: names, ascii: ascii) else { continue }
             found.append((cid, node.updated))
         }
-        found.sort { a, b in a.updated != b.updated ? a.updated > b.updated : a.id < b.id }
+        found.sort { a, b in a.updated != b.updated ? a.updated > b.updated : a.id > b.id }
         return relations.placed(sorted: found.map(\.id))
     }
 

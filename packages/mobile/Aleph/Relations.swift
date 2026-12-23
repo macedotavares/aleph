@@ -196,13 +196,14 @@ nonisolated struct RelationIndex: Sendable {
             .filter { !$0.value.isEmpty }
     }
 
-    /// Rows as "Mentioned in" and "Unlinked mentions" list them (`LISTED_MENTION_SQL`): newest edit first, each
+    /// Rows as "Mentioned in" and "Unlinked mentions" list them (`LISTED_MENTION_SQL`): newest edit first, then
+    /// the newer node, by its id (a UUIDv7 holds its making's time), as the Mac orders them (backlog #1820); each
     /// once a place, its pins in Favorites left out, and its Library entry too when the row lives somewhere else.
     /// A row with no place, a value, is left out.
     static func placed(_ ids: [String], in nodes: [String: SnapshotNode], library: String, places: (String) -> [String]) -> [Entry] {
         let sorted = ids.sorted { a, b in
             let ua = nodes[a]?.updated ?? 0, ub = nodes[b]?.updated ?? 0
-            return ua != ub ? ua > ub : a < b
+            return ua != ub ? ua > ub : a > b
         }
         return placed(sorted: sorted, library: library, places: places)
     }
@@ -224,7 +225,7 @@ nonisolated struct RelationIndex: Sendable {
         return out
     }
 
-    /// Rows already newest edit first, then by id, as "Unlinked mentions" lists them: `placed`, with this
+    /// Rows already newest edit first, then the newer id, as "Unlinked mentions" lists them: `placed`, with this
     /// snapshot's places.
     func placed(sorted ids: [String]) -> [Entry] {
         Self.placed(sorted: ids, library: library) { places(of: $0) }
