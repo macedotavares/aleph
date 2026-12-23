@@ -222,6 +222,50 @@ async function agree(copies: Copies): Promise<void> {
   for (const id of SHARED_ROWS) await expect.poll(async () => (await rowText(copies.a, id)) === (await rowText(copies.b, id))).toBe(true)
 }
 
+interface Invoke {
+  aleph: { invoke: (channel: string, args: unknown) => Promise<unknown> }
+}
+
+/**
+ * The row's text in the copy's index. The main process writes the merged text there 500 ms after a change arrives,
+ * and it sends the change to the window as it arrives: once the index holds it, the window has had it that long.
+ */
+const indexed = (page: Page, id: string) =>
+  page.evaluate(async (blockId) => {
+    const block = await (window as Window & Invoke).aleph.invoke('get_block', { id: blockId })
+    return (block as { content: string }).content
+  }, id)
+
+interface Heard {
+  __heard?: string[]
+}
+
+/**
+ * What the row's editor heard, from now on: composition events, input events and mutations, each with the text it left.
+ * A failing composition test prints it (the plan's stop condition 5 asks what the events did).
+ */
+async function listen(page: Page, id: string): Promise<() => Promise<string[]>> {
+  await editorOf(page, id).evaluate((el) => {
+    const log: string[] = []
+    ;(window as Window & Heard).__heard = log
+    const t0 = performance.now()
+    const note = (what: string) => log.push(`${(performance.now() - t0).toFixed(1)} ${what} ${JSON.stringify(el.textContent)}`)
+    for (const name of ['compositionstart', 'compositionupdate', 'compositionend', 'beforeinput', 'input']) el.addEventListener(name, () => note(name), true)
+    new MutationObserver((records) => note(`mutation x${records.length}`)).observe(el, { childList: true, characterData: true, subtree: true })
+  })
+  return () => page.evaluate(() => (window as Window & Heard).__heard ?? [])
+}
+
+/** Run `body`; when it fails, print what the editor heard first. */
+async function reporting(heard: () => Promise<string[]>, body: () => Promise<void>): Promise<void> {
+  try {
+    await body()
+  } catch (e) {
+    console.log(`[shared] what B's editor heard:\n${(await heard().catch(() => [])).join('\n')}`)
+    throw e
+  }
+}
+
 test.describe('two copies of Aleph Server, one shared node', () => {
   // Two launches, a relay and the copies' first open: minutes on a busy machine.
   test.describe.configure({ timeout: 240_000 })
@@ -315,6 +359,90 @@ test.describe('two copies of Aleph Server, one shared node', () => {
         await expect(pills).toHaveCount(1)
         await expect(pills).toHaveAttribute('data-link-id', CAMPING)
         await expect(pills).toHaveText('Camping list')
+      }
+      await agree(copies)
+    } finally {
+      await copies.close()
+    }
+  })
+
+  // D9: from a composition's start to its end, the window holds text from elsewhere and sends none of its own.
+  test('a dead-key accent holds text from elsewhere until it ends, and sends nothing before', async () => {
+    const copies = await twoCopies()
+    try {
+      await typeAt(copies.b, CALL, 'Call the harbour office'.length, ' caf')
+      await bothShow(copies, CALL, 'Call the harbour office caf')
+      const heard = await listen(copies.b, CALL)
+      await reporting(heard, async () => {
+        const ime = await copies.b.context().newCDPSession(copies.b)
+        await ime.send('Input.imeSetComposition', { text: '´', selectionStart: 1, selectionEnd: 1 })
+        await expect.poll(() => rowText(copies.b, CALL)).toBe('Call the harbour office caf´')
+
+        await typeAt(copies.a, CALL, 0, 'Now ')
+        await expect.poll(() => indexed(copies.b, CALL)).toBe('Now Call the harbour office caf')
+        expect(await rowText(copies.b, CALL)).toBe('Call the harbour office caf´')
+        expect(await rowText(copies.a, CALL)).toBe('Now Call the harbour office caf')
+
+        await ime.send('Input.insertText', { text: 'é' })
+        await bothShow(copies, CALL, 'Now Call the harbour office café')
+        await agree(copies)
+      })
+    } finally {
+      await copies.close()
+    }
+  })
+
+  // A Japanese word through an input method: three steps of composition, the other copy typing between them.
+  test('a composition in steps holds text from elsewhere until the word is chosen', async () => {
+    const copies = await twoCopies()
+    try {
+      await typeAt(copies.b, FERRY, 'Book the ferry'.length, ' to ')
+      await bothShow(copies, FERRY, 'Book the ferry to ')
+      const heard = await listen(copies.b, FERRY)
+      await reporting(heard, async () => {
+        const ime = await copies.b.context().newCDPSession(copies.b)
+        await ime.send('Input.imeSetComposition', { text: 'k', selectionStart: 1, selectionEnd: 1 })
+        await typeAt(copies.a, FERRY, 0, 'Please ')
+        await expect.poll(() => indexed(copies.b, FERRY)).toBe('Please Book the ferry to ')
+        expect(await rowText(copies.b, FERRY)).toBe('Book the ferry to k')
+
+        await ime.send('Input.imeSetComposition', { text: 'か', selectionStart: 1, selectionEnd: 1 })
+        await typeAt(copies.a, FERRY, 'Please Book the '.length, 'big ')
+        await expect.poll(() => indexed(copies.b, FERRY)).toBe('Please Book the big ferry to ')
+        expect(await rowText(copies.b, FERRY)).toBe('Book the ferry to か')
+
+        await ime.send('Input.imeSetComposition', { text: 'かん', selectionStart: 2, selectionEnd: 2 })
+        expect(await rowText(copies.b, FERRY)).toBe('Book the ferry to かん')
+        expect(await rowText(copies.a, FERRY)).toBe('Please Book the big ferry to ')
+
+        await ime.send('Input.insertText', { text: '漢' })
+        await bothShow(copies, FERRY, 'Please Book the big ferry to 漢')
+        await agree(copies)
+      })
+    } finally {
+      await copies.close()
+    }
+  })
+
+  // The `@` menu remembers a place in the row: changes from elsewhere wait while it's open, and the copy's own go out.
+  test('a mention picked while text arrives before it lands where it was typed', async () => {
+    const copies = await twoCopies()
+    try {
+      await typeAt(copies.b, FERRY, 'Book the ferry'.length, ' with @Ca')
+      const choice = copies.b.locator('.mention-autocomplete-item').filter({ hasText: 'Camping list' }).first()
+      await choice.waitFor()
+      await expect.poll(() => rowText(copies.a, FERRY)).toBe('Book the ferry with @Ca')
+
+      await typeAt(copies.a, FERRY, 0, 'Please ')
+      await expect.poll(() => indexed(copies.b, FERRY)).toBe('Please Book the ferry with @Ca')
+      expect(await rowText(copies.b, FERRY)).toBe('Book the ferry with @Ca')
+
+      await choice.click()
+      await bothShow(copies, FERRY, 'Please Book the ferry with [Camping list]')
+      for (const page of [copies.a, copies.b]) {
+        const pills = editorOf(page, FERRY).locator('.inline-link')
+        await expect(pills).toHaveCount(1)
+        await expect(pills).toHaveAttribute('data-link-id', CAMPING)
       }
       await agree(copies)
     } finally {
