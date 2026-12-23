@@ -6,6 +6,7 @@ import { Button } from '../buttons/Button.js'
 import { SegmentedControl } from '../buttons/SegmentedControl.js'
 import { Switch } from '../buttons/Switch.js'
 import { TextInput } from '../buttons/TextInput.js'
+import { CollapsibleBody } from '../CollapsibleBody.js'
 import { Icon } from '../Icon.js'
 
 interface GraphControlsProps {
@@ -27,7 +28,9 @@ export function GraphControls({ settings, localGraph, local, searchHidden, hidde
         <span className="graph-controls-title">Graph</span>
         <Icon name={panelOpen ? 'chevron_up' : 'chevron_down'} size={16} className="graph-controls-chevron" />
       </button>
-      {panelOpen && (
+      {/* The card's body is a disclosure's panel: it grows and shrinks on
+          the tween every disclosure takes (design-system rule 2, D16). */}
+      <CollapsibleBody open={panelOpen} className="graph-controls-fold">
         <div className="graph-controls-body">
           <div className="graph-control-row graph-control-row--stacked">
             <span className="graph-control-label">Search</span>
@@ -95,7 +98,7 @@ export function GraphControls({ settings, localGraph, local, searchHidden, hidde
             )}
           </div>
         </div>
-      )}
+      </CollapsibleBody>
     </div>
   )
 }
