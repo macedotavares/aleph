@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { newSeed, publicKeyOf, signBytes, verifyBytes } from './keys.js'
 
 interface Ed25519Case {
@@ -15,6 +15,13 @@ const fixture = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../shar
   ed25519: { cases: [Ed25519Case, Ed25519Case, Ed25519Case] }
 }
 const hex = (text: string): Uint8Array => new Uint8Array(Buffer.from(text, 'hex'))
+// Values of another type where a typed one is expected, as a caller past the types could give them.
+const asText = (value: unknown): string => value as string
+const asBytes = (value: unknown): Uint8Array => value as Uint8Array
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
 
 describe('ed25519 keys', () => {
   it('holds the published vectors', () => {
@@ -49,6 +56,28 @@ describe('ed25519 keys', () => {
     expect(() => verifyBytes('ff'.repeat(32), empty, c.signature)).not.toThrow()
   })
 
+  it('answers false, and never throws, for a key, a message or a signature of the wrong type', () => {
+    const [c] = fixture.ed25519.cases
+    const message = hex(c.message)
+    // A list of one hex text passes a regular expression's test, which prints its argument first.
+    expect(verifyBytes(asText([c.public]), message, c.signature)).toBe(false)
+    expect(verifyBytes(c.public, message, asText([c.signature]))).toBe(false)
+    expect(verifyBytes(c.public, asBytes(c.message), c.signature)).toBe(false)
+    expect(verifyBytes(asText(null), message, c.signature)).toBe(false)
+  })
+
+  it('wipes the copy of the seed it makes for the private key, once the key is made', () => {
+    const concat = vi.spyOn(Buffer, 'concat')
+    const seed = hex(fixture.ed25519.cases[0].seed)
+    const bytes = new TextEncoder().encode('aleph')
+    publicKeyOf(seed)
+    signBytes(seed, bytes)
+    const copies = concat.mock.results.map((result) => result.value as Buffer)
+    expect(copies).toHaveLength(2)
+    for (const copy of copies) expect(copy.every((byte) => byte === 0)).toBe(true)
+    expect(Buffer.from(seed).toString('hex')).toBe(fixture.ed25519.cases[0].seed)
+  })
+
   it('makes a new seed of 32 bytes that differs each time and signs and verifies', () => {
     const a = newSeed()
     const b = newSeed()
@@ -62,5 +91,6 @@ describe('ed25519 keys', () => {
   it('refuses a seed that is not 32 bytes', () => {
     expect(() => publicKeyOf(new Uint8Array(31))).toThrow('32 bytes')
     expect(() => signBytes(new Uint8Array(33), new Uint8Array())).toThrow('32 bytes')
+    expect(() => publicKeyOf(asBytes('a'.repeat(32)))).toThrow('32 bytes')
   })
 })

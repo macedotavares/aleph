@@ -79,10 +79,16 @@ const hexOf = (bytes: Uint8Array): string => Buffer.from(bytes.buffer, bytes.byt
 
 const HEX = /^(?:[0-9a-f]{2})*$/
 
-/** The bytes a hex text stands for, or null when it is not lowercase hex. */
+/**
+ * The bytes a hex text stands for, or null when it is not lowercase hex. The decoded buffer
+ * can come from Node's shared pool, which later allocations reuse, so it is zeroed once copied.
+ */
 function bytesOfHex(text: string): Uint8Array | null {
   if (!HEX.test(text)) return null
-  return new Uint8Array(Buffer.from(text, 'hex'))
+  const decoded = Buffer.from(text, 'hex')
+  const bytes = new Uint8Array(decoded)
+  decoded.fill(0)
+  return bytes
 }
 
 const isRecordObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -178,13 +184,21 @@ function decrypt(key: Buffer, nonceHex: string, dataHex: string): Buffer | null 
   const nonce = bytesOfHex(nonceHex)
   const data = bytesOfHex(dataHex)
   if (nonce === null || data === null || nonce.length !== NONCE_BYTES || data.length < TAG_BYTES) return null
+  let head: Buffer | null = null
   try {
     const decipher = createDecipheriv('aes-256-gcm', key, nonce)
     decipher.setAuthTag(data.subarray(data.length - TAG_BYTES))
-    return Buffer.concat([decipher.update(data.subarray(0, data.length - TAG_BYTES)), decipher.final()])
+    head = decipher.update(data.subarray(0, data.length - TAG_BYTES))
+    const tail = decipher.final()
+    const plain = Buffer.concat([head, tail])
+    tail.fill(0)
+    return plain
   } catch {
     // why: a failed tag; the message is dropped.
     return null
+  } finally {
+    // The decipher's parts hold the plain text too: only the joined copy leaves, and its caller zeroes it.
+    head?.fill(0)
   }
 }
 

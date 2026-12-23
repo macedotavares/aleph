@@ -63,7 +63,9 @@ aleph-sig-v1
 
 The three lines are joined by a newline character, with no newline after the
 last. The purpose line stops a signature made for one kind of document from
-passing as another. The body is every field of the document except `sig`
+passing as another. A purpose is a string of one line: a writer refuses any
+other value, and a reader refuses a signature whose purpose is anything else,
+such as a list or an object that would print as a purpose. The body is every field of the document except `sig`
 (and except `proof` for the request's own proof, as the table lists), so a later version can add a field
 with no new signing rule.
 

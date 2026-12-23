@@ -37,6 +37,10 @@ const SEAL = PURPOSES.seal
  * which is what makes a search of the 44 bits of four words cost years.
  */
 export async function codeKey(words: readonly string[], device: PublicKeyHex): Promise<Uint8Array> {
+  // The salt and the password are printed into strings, so a list or an object must not reach them.
+  if (!isPublicKey(device)) throw new Error('A device key is 64 lowercase hex characters.')
+  const typed: readonly unknown[] = words
+  if (!typed.every((word) => typeof word === 'string')) throw new Error('Approval words are strings.')
   return derive(words.map((word) => word.toLowerCase()).join(' '), SALT_PREFIX + device, ROUNDS, CODE_BYTES, 'sha256')
 }
 
@@ -60,6 +64,8 @@ function labelOf(name: string): string {
  * `proof` and `sig`. A name longer than 64 code points is cut to 64.
  */
 export function makeRequest(deviceSeed: Uint8Array, key: Uint8Array, label: { name: string; platform: DevicePlatform }, at: number): DeviceRequest {
+  const name: unknown = label.name
+  if (typeof name !== 'string' || !PLATFORMS.has(label.platform)) throw new Error('A request’s label is a name and a platform the format knows.')
   const unproved = { v: 1, device: publicKeyOf(deviceSeed), name: labelOf(label.name), platform: label.platform, requested_at: stampOf(at) } satisfies Omit<
     DeviceRequest,
     'proof' | 'sig'
@@ -81,9 +87,12 @@ function wellFormed(request: Record<string, unknown>): boolean {
  * `proofHolds`, once the person has typed the words. Never throws.
  */
 export function verifyRequest(request: unknown, at: number): boolean {
+  // A time that is not a number compares false with every bound, which would pass any request.
+  const time: unknown = at
+  if (typeof time !== 'number' || !Number.isFinite(time)) return false
   if (!isRecord(request) || !wellFormed(request)) return false
-  const time = timeOf(request.requested_at)
-  if (time === null || time < at - REQUEST_LIFE_MS || time > at + CLOCK_SKEW_MS) return false
+  const made = timeOf(request.requested_at)
+  if (made === null || made < at - REQUEST_LIFE_MS || made > at + CLOCK_SKEW_MS) return false
   const device = request.device
   return isPublicKey(device) && verifiesUnder(device, REQUEST, bodyOf(request, 'sig'), request.sig)
 }

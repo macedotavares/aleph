@@ -9,9 +9,19 @@ const SPKI_PREFIX = Buffer.from('302a300506032b6570032100', 'hex')
 const PUBLIC_HEX = /^[0-9a-f]{64}$/
 const SIGNATURE_HEX = /^[0-9a-f]{128}$/
 
+/**
+ * The private key of a seed. The DER text it is made from holds a copy of the seed, which is
+ * zeroed once the key is made. The key object keeps its own copy inside OpenSSL, out of reach.
+ */
 function privateKeyOf(seed: Uint8Array): KeyObject {
-  if (seed.length !== SEED_BYTES) throw new Error(`A seed is ${SEED_BYTES} bytes, not ${seed.length}.`)
-  return createPrivateKey({ key: Buffer.concat([PKCS8_PREFIX, seed]), format: 'der', type: 'pkcs8' })
+  const given: unknown = seed
+  if (!(given instanceof Uint8Array) || given.length !== SEED_BYTES) throw new Error(`A seed is ${SEED_BYTES} bytes.`)
+  const der = Buffer.concat([PKCS8_PREFIX, given])
+  try {
+    return createPrivateKey({ key: der, format: 'der', type: 'pkcs8' })
+  } finally {
+    der.fill(0)
+  }
 }
 
 /** A new seed: 32 random bytes from the system's generator. */
@@ -31,11 +41,15 @@ export function signBytes(seed: Uint8Array, bytes: Uint8Array): SignatureHex {
 }
 
 /**
- * Whether `sig` is a signature of `bytes` under `publicKey`. A malformed key or signature
- * answers false and never throws, because both arrive from files that anyone can write.
+ * Whether `sig` is a signature of `bytes` under `publicKey`. A malformed key or signature, or
+ * a value of another type, answers false and never throws, because both arrive from files
+ * that anyone can write.
  */
 export function verifyBytes(publicKey: PublicKeyHex, bytes: Uint8Array, sig: SignatureHex): boolean {
-  if (!PUBLIC_HEX.test(publicKey) || !SIGNATURE_HEX.test(sig)) return false
-  const key = createPublicKey({ key: Buffer.concat([SPKI_PREFIX, Buffer.from(publicKey, 'hex')]), format: 'der', type: 'spki' })
-  return verify(null, bytes, key, Buffer.from(sig, 'hex'))
+  const [hex, message, signature]: unknown[] = [publicKey, bytes, sig]
+  // A regular expression's test prints its argument first, so a list of one hex text would pass it: the types come first.
+  if (typeof hex !== 'string' || typeof signature !== 'string' || !(message instanceof Uint8Array)) return false
+  if (!PUBLIC_HEX.test(hex) || !SIGNATURE_HEX.test(signature)) return false
+  const key = createPublicKey({ key: Buffer.concat([SPKI_PREFIX, Buffer.from(hex, 'hex')]), format: 'der', type: 'spki' })
+  return verify(null, message, key, Buffer.from(signature, 'hex'))
 }

@@ -15,6 +15,8 @@ const fixture = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../shar
 const ENTROPY = '68a79eaca2324873eacc50cb9c6eca8cc68ea5d936f98787c60c7ebc74e6ce7c'
 const hex = (text: string): Uint8Array => new Uint8Array(Buffer.from(text, 'hex'))
 const repeated = (byte: number): Uint8Array => new Uint8Array(32).fill(byte)
+// Values of another type where a typed one is expected, as a caller past the types could give them.
+const asBytes = (value: unknown): Uint8Array => value as Uint8Array
 const caseOf = (entropy: string): { entropy: string; words: string } => {
   const found = fixture.recovery.cases.find((c) => c.entropy === entropy)
   if (found === undefined) throw new Error(`No vector for ${entropy}`)
@@ -61,6 +63,7 @@ describe('wordsOf', () => {
 
   it('refuses a seed that is not 32 bytes', () => {
     expect(() => wordsOf(new Uint8Array(16))).toThrow('32 bytes')
+    expect(() => wordsOf(asBytes('a'.repeat(32)))).toThrow('32 bytes')
   })
 })
 
@@ -101,6 +104,10 @@ describe('seedOf', () => {
     expect(seedOf(words.slice(0, 23).join(' '))).toEqual({ reason: 'word-count' })
     expect(seedOf([...words, 'abandon'].join(' '))).toEqual({ reason: 'word-count' })
     expect(seedOf('abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about')).toEqual({ reason: 'word-count' })
+  })
+
+  it('answers word-count for a value that is not text, and never throws', () => {
+    for (const typed of [null, undefined, 7, words] as unknown[]) expect(seedOf(typed as string), String(typed)).toEqual({ reason: 'word-count' })
   })
 
   it('answers unknown-word with the place and the text of the first bad word', () => {

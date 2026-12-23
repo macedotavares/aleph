@@ -27,6 +27,9 @@ const seedOfText = (text: string): Uint8Array => new Uint8Array(createHash('sha2
 const hexOf = (bytes: Uint8Array): string => Buffer.from(bytes).toString('hex')
 const at = (stamp: string): number => Date.parse(stamp)
 const MINUTE = 60_000
+// Values of another type where a typed one is expected, as a caller past the types could give them.
+const asText = (value: unknown): string => value as string
+const asWords = (value: unknown): string[] => value as string[]
 
 const ana = seedOfText('aleph test person 1')
 const laptop = seedOfText('aleph test device 1')
@@ -135,11 +138,30 @@ describe('verifyRequest', () => {
     }
   })
 
+  it('fails at a time that is not a number, and never takes it as any time', () => {
+    for (const time of [Number.NaN, '2026-12-23T10:12:00Z', undefined] as unknown[]) {
+      expect(verifyRequest(request, time as number), String(time)).toBe(false)
+    }
+  })
+
   it('cuts a long name to 64 code points without splitting a character', () => {
     const long = makeRequest(laptop, key, { name: '😀'.repeat(70), platform: 'mac' }, at(ASKED))
     expect(Array.from(long.name)).toHaveLength(64)
     expect(long.name).toBe('😀'.repeat(64))
     expect(verifyRequest(long, at(ASKED))).toBe(true)
+  })
+})
+
+describe('values of the wrong type', () => {
+  it('refuses to make a code key from a device that is not a key, or from words that are not strings', async () => {
+    await expect(codeKey(WORDS, asText([LAPTOP]))).rejects.toThrow('A device key is 64 lowercase hex characters.')
+    await expect(codeKey(WORDS, LAPTOP.toUpperCase())).rejects.toThrow('A device key is 64 lowercase hex characters.')
+    await expect(codeKey(asWords([['orbit'], 'velvet', 'cactus', 'dolphin']), LAPTOP)).rejects.toThrow('Approval words are strings.')
+  })
+
+  it('refuses to make a request with a name that is not a string or a platform it does not know', () => {
+    expect(() => makeRequest(laptop, key, { name: asText(['Bea']), platform: 'mac' }, at(ASKED))).toThrow('A request’s label')
+    expect(() => makeRequest(laptop, key, { name: 'Bea’s laptop', platform: 'phone' as 'mac' }, at(ASKED))).toThrow('A request’s label')
   })
 })
 

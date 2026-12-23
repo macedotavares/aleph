@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { chooseStore, keystoreRecordOf, passphraseStore, systemStore, type KeyStore } from './key-store'
 import { openSealed, readKeystore, writeKeystore, writeSealed } from './store'
 import { FakeSafeStorage } from './test-support'
@@ -15,6 +15,7 @@ const PASSPHRASE = 'bea-test-passphrase'
 const made: string[] = []
 const fakes: FakeSafeStorage[] = []
 afterEach(() => {
+  vi.restoreAllMocks()
   // setUsePlainTextEncryption is never called, by any test (D11).
   for (const fake of fakes.splice(0)) expect(fake.plainTextCalls).toBe(0)
   for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true })
@@ -234,6 +235,30 @@ describe('what reaches the disk', () => {
     const opened = await store.open(await sealOk(store, SEED))
     expect(JSON.stringify(opened)).not.toContain(SEED_HEX)
     expect(String(opened.ok && opened.secret)).not.toContain(SEED_HEX)
+  })
+})
+
+describe('what stays in memory', () => {
+  /** Whether `buffer` holds the seed as raw bytes or as hex text. */
+  const holdsSeed = (buffer: Buffer): boolean => buffer.indexOf(Buffer.from(SEED)) !== -1 || buffer.includes(SEED_HEX)
+
+  it('an open zeroes every buffer it made of the seed on its way to the secret, under either store', async () => {
+    for (const store of [systemStore(fake(), { api: 'async', platform: 'darwin' }), await unlocked()]) {
+      const sealed = await sealOk(store, SEED)
+      // Spied after the seal, so only the open's own buffers are seen: hex decoded by Buffer.from, and the parts the decipher gives.
+      const from = vi.spyOn(Buffer, 'from')
+      const concat = store.kind === 'passphrase' ? vi.spyOn(Buffer, 'concat') : null
+      const opened = await store.open(sealed)
+      const made: Uint8Array[] = [
+        ...from.mock.results.map((result) => result.value as Buffer),
+        ...(concat?.mock.calls.flatMap(([parts]) => [...parts]) ?? []),
+        ...(concat?.mock.results.map((result) => result.value as Buffer) ?? []),
+      ]
+      vi.restoreAllMocks()
+      expect(opened.ok && opened.secret.use((bytes) => Buffer.from(bytes).equals(Buffer.from(SEED)))).toBe(true)
+      if (opened.ok) opened.secret.wipe()
+      expect(made.filter((bytes) => holdsSeed(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength))).length, store.kind).toBe(0)
+    }
   })
 })
 

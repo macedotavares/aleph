@@ -21,8 +21,12 @@ function wordAt(index: number): string {
   return word
 }
 
+/** The first byte of the seed's SHA-256. The hash is zeroed once its byte is read. */
 function checksumByte(seed: Uint8Array): number {
-  return createHash('sha256').update(seed).digest().readUInt8(0)
+  const digest = createHash('sha256').update(seed).digest()
+  const byte = digest.readUInt8(0)
+  digest.fill(0)
+  return byte
 }
 
 /**
@@ -30,9 +34,13 @@ function checksumByte(seed: Uint8Array): number {
  * followed by the first 8 bits of its SHA-256, cut into 11-bit numbers that each pick a word.
  */
 export function wordsOf(seed: Uint8Array): string[] {
-  if (seed.length !== SEED_BYTES) throw new Error(`A seed is ${SEED_BYTES} bytes, not ${seed.length}.`)
+  const given: unknown = seed
+  if (!(given instanceof Uint8Array) || given.length !== SEED_BYTES) throw new Error(`A seed is ${SEED_BYTES} bytes.`)
+  const bytes = [...given, checksumByte(given)]
   let bits = ''
-  for (const byte of [...seed, checksumByte(seed)]) bits += byte.toString(2).padStart(8, '0')
+  for (const byte of bytes) bits += byte.toString(2).padStart(8, '0')
+  // The list of numbers can be zeroed; the text of bits and the words are strings, which can't.
+  bytes.fill(0)
   const words: string[] = []
   for (let i = 0; i < RECOVERY_WORD_COUNT; i++) {
     words.push(wordAt(parseInt(bits.slice(i * BITS_PER_WORD, (i + 1) * BITS_PER_WORD), 2)))
@@ -68,7 +76,9 @@ function placeOf(token: string): number | undefined {
  * order: the count of words, then each word, then BIP-39's checksum.
  */
 export function seedOf(text: string): Uint8Array | SeedFailure {
-  const tokens = tokensOf(text)
+  const typed: unknown = text
+  if (typeof typed !== 'string') return { reason: 'word-count' }
+  const tokens = tokensOf(typed)
   if (tokens.length !== RECOVERY_WORD_COUNT) return { reason: 'word-count' }
   let bits = ''
   for (const [place, token] of tokens.entries()) {
@@ -79,7 +89,11 @@ export function seedOf(text: string): Uint8Array | SeedFailure {
   const entropyBits = bits.length - CHECKSUM_BITS
   const seed = new Uint8Array(SEED_BYTES)
   for (let i = 0; i < SEED_BYTES; i++) seed[i] = parseInt(bits.slice(i * 8, i * 8 + 8), 2)
-  if (checksumByte(seed) !== parseInt(bits.slice(entropyBits), 2)) return { reason: 'checksum' }
+  if (checksumByte(seed) !== parseInt(bits.slice(entropyBits), 2)) {
+    // Words that are nearly a sheet are nearly a key: the seed they made is zeroed before it is dropped.
+    seed.fill(0)
+    return { reason: 'checksum' }
+  }
   return seed
 }
 

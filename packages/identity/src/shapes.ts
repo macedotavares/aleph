@@ -30,10 +30,14 @@ const STAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/
  * The bytes a signature or an HMAC of this format covers: the UTF-8 of `aleph-sig-v1`, a
  * newline, the purpose, a newline and the RFC 8785 canonical JSON of the body. The purpose
  * line keeps a signature made for one kind of document from passing as another. Throws when
- * the body has no canonical form (a lone surrogate, a number that is not finite).
+ * the purpose is not a string of one line (a list or an object would print as one, and a
+ * newline would move the body), and when the body has no canonical form (a lone surrogate,
+ * a number that is not finite).
  */
 export function signingBytes(purpose: string, body: unknown): Uint8Array {
-  return new TextEncoder().encode(`${SIGNING_PREFIX}\n${purpose}\n${canonicalJson(body)}`)
+  const line: unknown = purpose
+  if (typeof line !== 'string' || line.includes('\n')) throw new Error('A purpose is a string of one line.')
+  return new TextEncoder().encode(`${SIGNING_PREFIX}\n${line}\n${canonicalJson(body)}`)
 }
 
 /** Whether a signature of `body` for `purpose` verifies under `key`. Never throws. */
@@ -68,6 +72,13 @@ export function isPublicKey(value: unknown): value is PublicKeyHex {
 /** Whether a value is a JSON object (not null, not an array). */
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/** Whether a value is a plain object, as JSON makes one: a record whose prototype is `Object`'s or none. */
+export function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  if (!isRecord(value)) return false
+  const proto = Object.getPrototypeOf(value) as unknown
+  return proto === Object.prototype || proto === null
 }
 
 /** A copy of a document without the fields named, which is the body a signature or HMAC covers. */

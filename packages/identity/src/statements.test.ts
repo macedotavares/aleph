@@ -68,6 +68,13 @@ describe('the fixture', () => {
     expect(verifyStatement(documents.holder.document)).toBe(true)
   })
 
+  it('refuses to make signing bytes for a purpose that is not a string of one line', () => {
+    // A list or an object would be printed into the purpose line by a template string, and a newline would move the body.
+    for (const purpose of [['device'], { toString: () => 'device' }, 7, null, 'device\nnote']) {
+      expect(() => signingBytes(purpose as string, { text: 'A note by Bea' }), String(purpose)).toThrow('A purpose is a string of one line.')
+    }
+  })
+
   it('writes the signing bytes as the prefix, the purpose and the canonical JSON, one per line', () => {
     const text = Buffer.from(documents.statement.signing_bytes, 'hex').toString('utf8')
     expect(text).toBe(
@@ -234,6 +241,28 @@ describe('checkSigned', () => {
     const relabelled = { ...approval, purpose: 'device-removal' }
     const list = [approval, relabelled] as unknown[]
     expect(checkSigned(signedByLaptop('2026-12-23T12:00:00Z'), list as DeviceRemoval[])).toEqual({ ok: true, person: publicKeyOf(ana) })
+  })
+
+  it('answers bad-signature for a purpose that is not a string, even one that prints as a purpose', () => {
+    // The laptop's real request, offered under its purpose wrapped in a list: a lookup in the set of
+    // reserved purposes compares by identity and missed it, while the signing bytes printed it whole.
+    const body = bodyOf(makeDeviceStatement(ana, DESKTOP, at(APPROVED)), 'sig')
+    const proof = { device: LAPTOP, statement: approval }
+    const offered: unknown[] = [
+      { purpose: ['device-request'], body, sig: signBytes(laptop, signingBytes('device-request', body)), signer: proof },
+      { purpose: { toString: () => 'test-note' }, body, sig: signAs('test-note', body, laptop), signer: proof },
+    ]
+    for (const signed of offered) expect(checkSigned(signed as DeviceSigned, [])).toEqual({ ok: false, reason: 'bad-signature' })
+  })
+
+  it('answers, and never throws, for a signed value or a list of removals of the wrong type', () => {
+    for (const signed of [null, undefined, 'signed', 7, [signedByLaptop('2026-12-23T10:30:00Z')]] as unknown[]) {
+      expect(checkSigned(signed as DeviceSigned, []), String(signed)).toEqual({ ok: false, reason: 'bad-statement' })
+    }
+    // A list that is not one can't show that no removal is known, so the check refuses as for a removal.
+    for (const removals of [null, undefined, 'none', { length: 0 }] as unknown[]) {
+      expect(checkSigned(signedByLaptop('2026-12-23T10:30:00Z'), removals as DeviceRemoval[]), String(removals)).toEqual({ ok: false, reason: 'removed' })
+    }
   })
 
   it('runs its checks in order: the statement, the device, the signature, the removals', () => {

@@ -1,6 +1,6 @@
 import type { DeviceHolder, DeviceRemoval, DeviceStatement, PublicKeyHex, SignatureHex, SignerCheck, SignerProof, Statement } from '@aleph/shared'
 import { publicKeyOf, signBytes } from './keys.js'
-import { bodyOf, isPublicKey, isRecord, PURPOSES, RESERVED_PURPOSES, signingBytes, stampOf, timeOf, verifiesUnder } from './shapes.js'
+import { bodyOf, isPlainRecord, isPublicKey, isRecord, PURPOSES, RESERVED_PURPOSES, signingBytes, stampOf, timeOf, verifiesUnder } from './shapes.js'
 
 /** What a device signed, as a reader meets it: the purpose and body it signed, its signature, and its proof. */
 export interface DeviceSigned {
@@ -55,6 +55,7 @@ export function verifyStatement(statement: unknown): boolean {
  * signs under one, and each of those documents has its own maker.
  */
 export function signAs(purpose: string, body: unknown, deviceSeed: Uint8Array): SignatureHex {
+  // A purpose that is not a string is refused by `signingBytes`, after this lookup by identity.
   if (RESERVED_PURPOSES.has(purpose)) throw new Error(`A device never signs under the format's own purpose "${purpose}".`)
   return signBytes(deviceSeed, signingBytes(purpose, body))
 }
@@ -82,18 +83,27 @@ function removes(value: unknown, issuer: PublicKeyHex, device: PublicKeyHex): bo
  *    signature that verifies (`removed`).
  * No date is compared anywhere: a removed computer can claim any time in what it signs, so a
  * removal refuses every signature of its device, whenever the signature says it was made.
- * Never throws: every part may come from a file that anyone can write.
+ * Never throws: every part may come from a file that anyone can write. A `signed` that is not
+ * a plain object answers `bad-statement`, a `purpose` that is not a string `bad-signature`, and
+ * a `removals` that is not a list `removed`, since it can't show that no removal is known.
  */
 export function checkSigned(signed: DeviceSigned, removals: readonly DeviceRemoval[]): SignerCheck {
-  const proof: unknown = signed.signer
+  // Typed for the caller, read as unknown: each field is read once, then checked by its type.
+  const given: unknown = signed
+  const list: unknown = removals
+  if (!isPlainRecord(given)) return { ok: false, reason: 'bad-statement' }
+  const { purpose, body, sig, signer: proof } = given
   const statement = heldStatement(isRecord(proof) ? proof.statement : undefined)
   if (statement?.purpose !== PURPOSES.device) return { ok: false, reason: 'bad-statement' }
   const device = isRecord(proof) ? proof.device : undefined
   if (!isPublicKey(device) || statement.subject !== device) return { ok: false, reason: 'wrong-device' }
   // No device signature is valid under a purpose of the format's own documents, so none is checked.
-  if (RESERVED_PURPOSES.has(signed.purpose) || !verifiesUnder(device, signed.purpose, signed.body, signed.sig)) {
+  // The type comes first: a set's lookup compares by identity, so a list holding a reserved purpose would pass it.
+  if (typeof purpose !== 'string' || RESERVED_PURPOSES.has(purpose) || !verifiesUnder(device, purpose, body, sig)) {
     return { ok: false, reason: 'bad-signature' }
   }
-  if (removals.some((removal) => removes(removal, statement.issuer, device))) return { ok: false, reason: 'removed' }
+  if (!isList(list) || list.some((removal) => removes(removal, statement.issuer, device))) return { ok: false, reason: 'removed' }
   return { ok: true, person: statement.issuer }
 }
+
+const isList = (value: unknown): value is readonly unknown[] => Array.isArray(value)
