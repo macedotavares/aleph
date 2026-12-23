@@ -221,6 +221,8 @@ test('Connect…’s picker finds Y by meaning, as Cmd+F does', async () => {
     await indexed(page)
     await rowOf(page, 'Reunião com a Marenor sobre a loja online').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Connect…' }).click()
+    // Off the picker, which opens under the pointer: a row drawn there takes the highlight.
+    await page.mouse.move(0, 0)
     await expect(page.locator('.picker-search')).toBeFocused()
     // A phrase no row holds (TQ4): the text search alone lists nothing, and
     // Cmd+F's list finds the recipes by meaning. The picker opens on the
@@ -234,7 +236,8 @@ test('Connect…’s picker finds Y by meaning, as Cmd+F does', async () => {
     await page.keyboard.type('baked sea bream')
     await expect(titles.filter({ hasText: 'Renovar o seguro do carro antes de março' })).toHaveCount(0)
     await expect(titles.first()).toHaveText(/^(Dourada (no|assada no) forno com batatas e cebola|(Mais r|R)eceitas de peixe)/)
-    const picked = present(await titles.first().textContent()).trim()
+    // The row Enter takes.
+    const picked = present(await page.locator('.picker-item.is-active .suggestion-row-title').textContent()).trim()
     await page.keyboard.press('Enter')
     await expect(pane(page).locator('.connect-question')).toHaveText(`Reunião com a Marenor sobre a loja online → ${picked}`)
   } finally {
