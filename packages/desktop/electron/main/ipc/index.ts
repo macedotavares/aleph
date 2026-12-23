@@ -85,6 +85,8 @@ export interface IpcDeps {
   /** Null until a workspace is open — the setup screen runs without one. */
   getCtx: () => Ctx | null
   appDataDir: string
+  /** The data folders of the channels whose workspaces this run never opens (../channel.ts). */
+  refusedData: readonly string[]
   getWorkspaceStatus: () => WorkspaceStatus
   /** The person's skip of the opening card's wait for the workspace's base (#1378). */
   skipBaseWait: () => void
@@ -410,7 +412,7 @@ export function registerIpc(deps: IpcDeps): void {
   handleFromApp('aleph:take_unread_files', () => deps.takeUnread?.() ?? [])
   // A folder with no settings yet starts from the open workspace's (V2).
   handleFromApp('aleph:open_workspace_dir', (_e, dir: string) =>
-    { openWorkspaceDir(deps.appDataDir, dir, deps.switchWorkspace, openDir()) },
+    { openWorkspaceDir(deps.appDataDir, dir, deps.switchWorkspace, openDir(), deps.refusedData) },
   )
   handleFromApp('aleph:create_workspace', (_e, dir: string) =>
     { createWorkspace(deps.appDataDir, dir, deps.switchWorkspace, openDir()) },

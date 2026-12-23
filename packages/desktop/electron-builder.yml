@@ -1,6 +1,6 @@
 # electron-builder configuration.
 #
-# Two channels come from this file (docs/plans/test-releases.md, Two channels).
+# Three channels come from this file (docs/plans/test-releases.md, The channels).
 # This file is the dev channel: "Aleph Dev", com.aleph.desktop.dev, ad-hoc
 # signed (`pnpm package`, the e2e runs, a scratch build), no certificate, no
 # Apple, no hardened runtime, no aleph:// scheme. The release channel is
@@ -8,9 +8,12 @@
 # "Aleph", com.aleph.desktop (`pnpm release`, scripts/release.ts). It takes
 # the Developer ID, the hardened runtime, the entitlements and notarization
 # from the command line, so no everyday build waits on the keychain or Apple.
+# The server channel is electron-builder.server.yml, which extends this file
+# too and renames the app "Aleph Server", com.aleph.desktop.server
+# (`pnpm package:server`, on the branch `server`).
 
 appId: com.aleph.desktop.dev
-# The files stay Aleph.app and Contents/MacOS/Aleph in both channels, so every
+# The files stay Aleph.app and Contents/MacOS/Aleph in every channel, so every
 # build recipe keeps its paths; the Dock and menu bar name is the bundle's
 # CFBundleDisplayName (mac.extendInfo below). CFBundleName stays Aleph:
 # Electron finds its helper apps ("Aleph Helper") by it.
