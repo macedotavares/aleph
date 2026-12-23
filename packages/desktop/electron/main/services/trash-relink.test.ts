@@ -63,6 +63,7 @@ function withCtx<T>(fn: (ctx: Ctx) => T, source = SOURCE): T {
 
 const contentOf = (ctx: Ctx, id: string) => ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id) as string
 const inTrash = (ctx: Ctx, id: string) => ctx.db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(id) !== undefined
+const blockOf = (ctx: Ctx, id: string) => ctx.db.prepare('SELECT * FROM blocks WHERE id = ?').get(id)
 const valuesOf = (ctx: Ctx, holder: string) => present(getBlockProperties(ctx, holder).find((p) => p.propertyId === STATUS)).values.map((v) => v.refBlockId)
 const unlinkedOf = (ctx: Ctx, id: string) =>
   ctx.db.prepare('SELECT unlinked FROM trash WHERE block_id = ? AND root_id IS NULL').pluck().get(id) as string | null | undefined
@@ -89,7 +90,10 @@ describe('Restore from the Trash, after a Delete everywhere', () => {
       expect(present(r.relinked).back).toBe(3)
       expect(present(r.relinked).total).toBe(3)
       expect(r.from).toBeNull()
-      expect(inTrash(ctx, plain)).toBe(true)
+      // The plain node, Aleph's own stand-in, goes for good: neither in the index nor in the Trash.
+      expect(blockOf(ctx, plain)).toBeUndefined()
+      expect(inTrash(ctx, plain)).toBe(false)
+      expect(present(r.relinked).taken.map((t) => t.root)).toEqual([plain])
       expect(withoutPropertyDrawers(serializeWorkspace(ctx.db))).toBe(before)
     })
   })
@@ -147,9 +151,11 @@ describe('Restore from the Trash, after a Delete everywhere', () => {
       // A second row's value names the plain node: picked there since.
       const other = createBlock(ctx, 'Other holder', null, HOME, 'z5').block.id
       addPropertyValue(ctx, { id: '', blockId: other, propertyId: STATUS }, 'Alpha', plain)
-      restoreFromTrash(ctx, ALPHA)
+      const r = restoreFromTrash(ctx, ALPHA)
       expect(valuesOf(ctx, HOLDER)).toEqual([ALPHA])
       expect(inTrash(ctx, plain)).toBe(false)
+      expect(blockOf(ctx, plain)).toBeDefined()
+      expect(present(r.relinked).taken).toEqual([])
       expect(valuesOf(ctx, other)).toEqual([plain])
     })
   })
@@ -196,6 +202,28 @@ describe('Restore from the Trash, after a Delete everywhere', () => {
       const again = restoreFromTrash(ctx, ALPHA)
       expect(present(again.relinked).back).toBe(3)
       expect(contentOf(ctx, see)).toBe(`see [[id:${ALPHA}][Alpha]] here`)
+    })
+  })
+
+  it('takes the plain node away for good; its undo makes it again under its id, text and times, the value naming it; a redo takes it away again', () => {
+    withCtx((ctx) => {
+      const { plain } = deleted(ctx)
+      const made = blockOf(ctx, plain)
+      expect(made).toBeDefined()
+      const r = restoreFromTrash(ctx, ALPHA)
+      expect(blockOf(ctx, plain)).toBeUndefined()
+      unrestoreFromTrash(ctx, { blockId: ALPHA, relinked: r.relinked, from: r.from })
+      // Every column as it was, the id, the text and the times among them.
+      expect(blockOf(ctx, plain)).toEqual(made)
+      expect(inTrash(ctx, plain)).toBe(false)
+      expect(valuesOf(ctx, HOLDER)).toEqual([plain])
+      // The redo is a Restore afresh: the same node taken away again, held on its own receipt.
+      const again = restoreFromTrash(ctx, ALPHA)
+      expect(blockOf(ctx, plain)).toBeUndefined()
+      expect(valuesOf(ctx, HOLDER)).toEqual([ALPHA])
+      expect(present(again.relinked).taken.map((t) => t.root)).toEqual([plain])
+      unrestoreFromTrash(ctx, { blockId: ALPHA, relinked: again.relinked, from: again.from })
+      expect(blockOf(ctx, plain)).toEqual(made)
     })
   })
 

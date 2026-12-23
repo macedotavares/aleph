@@ -19,10 +19,21 @@ export interface RelinkedFromTrash {
   mentions: Array<{ blockId: string; linked: string; plain: string }>
   /** Each value pointed back at the node, and the plain node it named. */
   values: Array<{ valueId: string; holderId: string; plainId: string }>
+  /**
+   * Each plain node the values left with nothing naming it, taken away for
+   * good with every row it owned, which the undo inserts again under its id.
+   */
+  taken: TakenPlainNode[]
   /** Mentions and values put back. */
   back: number
   /** Mentions and values the record names. */
   total: number
+}
+
+/** A plain node the Restore took away for good: each table's rows it owned, every column, in the order they go back. */
+export interface TakenPlainNode {
+  root: string
+  tables: Array<[table: string, rows: Array<Record<string, string | number | null>>]>
 }
 
 /** The row and the field a value's node left for the Trash (`trash.value_from`): the field's definition, or an ad hoc key. */

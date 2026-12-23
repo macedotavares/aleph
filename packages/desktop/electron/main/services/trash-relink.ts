@@ -8,7 +8,13 @@
 // that reads exactly what the delete left, and each value whose plain node
 // is unchanged; a row or a plain node changed since stays text, and is
 // counted for the toast. A plain name typed after the delete is never
-// touched: only the rows the record names are read.
+// touched: only the rows the record names are read. A plain node nothing
+// names once its values point back is Aleph's own stand-in, and goes for
+// good (`taken-rows.ts`, as an undo takes away a row it made); the receipt
+// carries its rows, and the undo makes it again under its id, so the value
+// names it again (decision 5, revised 2026-12-23: in the Trash it was an
+// entry the user never deleted, and the trash file leaves out a node with
+// no place, so a load lost it).
 //
 // A value taken out of its field keeps the row and the field it came from
 // (`trash.value_from`, `value-removal.ts`). Restore files it in the Library
@@ -21,13 +27,14 @@
 // undo of a trash, an outline edit, take-away's bring-back) leaves the
 // records alone.
 
-import type { RelinkedFromTrash, RestoredFromTrash, TrashRestoreUndo, TrashUnlinked } from '@aleph/shared'
+import type { RelinkedFromTrash, RestoredFromTrash, TakenPlainNode, TrashRestoreUndo, TrashUnlinked } from '@aleph/shared'
 import { readUnlinked, readValueFrom, unlinkedColumn } from '@aleph/org'
 import type { Database } from 'better-sqlite3'
 import { nowMs, type Ctx } from './context.js'
 import { statement } from '../db/statements.js'
 import { bringBack } from './take-away.js'
 import { trashBlock } from './trash.js'
+import { deleteTaken, insertTaken, readTaken } from './taken-rows.js'
 import { reconcileLibraryFiling } from './library-filing.js'
 import { stripOrgLinks } from './org-links.js'
 import { unlink } from './library-dissolve.js'
@@ -66,6 +73,7 @@ function relink(db: Database, blockId: string, name: string, record: TrashUnlink
     record,
     mentions: [],
     values: [],
+    taken: [],
     back: 0,
     total: record.mentions.length + record.values.length,
   }
@@ -93,8 +101,13 @@ function relink(db: Database, blockId: string, name: string, record: TrashUnlink
       out.values.push({ valueId, holderId: v.holderId, plainId: v.plainId })
     }
     out.back += 1
-    // The plain node goes with its last value: one picked elsewhere since lives on there.
-    if (!namedAnywhere(db, v.plainId)) statement(db, 'INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?, ?)').run(v.plainId, now)
+    // The plain node goes for good with its last value, held on the receipt
+    // for the undo: one picked elsewhere since lives on there.
+    if (!namedAnywhere(db, v.plainId) && !out.taken.some((t) => t.root === v.plainId)) {
+      // why the cast: the tables a plain node owns hold no blob and no integer past 2^53.
+      out.taken.push(readTaken(db, v.plainId, [v.plainId]) as TakenPlainNode)
+      deleteTaken(db, [v.plainId])
+    }
   }
   return out
 }
@@ -136,11 +149,10 @@ export function unrestoreFromTrash(ctx: Ctx, u: TrashRestoreUndo): void {
     if (relinked !== null) {
       const setText = statement(db, 'UPDATE blocks SET content = ?, updated_at = ? WHERE id = ?')
       for (const m of relinked.mentions) setText.run(m.plain, now, m.blockId)
+      // The plain nodes taken away for good, made again under their ids, before the values name them.
+      for (const t of relinked.taken) insertTaken(db, t)
       const repoint = statement(db, 'UPDATE block_property_values SET ref_block_id = ?, updated_at = ? WHERE id = ?')
-      for (const v of relinked.values) {
-        repoint.run(v.plainId, now, v.valueId)
-        statement(db, 'DELETE FROM trash WHERE block_id = ? AND root_id IS NULL').run(v.plainId)
-      }
+      for (const v of relinked.values) repoint.run(v.plainId, now, v.valueId)
     }
     trashBlock(ctx, u.blockId)
     if (relinked !== null) statement(db, 'UPDATE trash SET unlinked = ? WHERE block_id = ? AND root_id IS NULL').run(unlinkedColumn(relinked.record), u.blockId)
