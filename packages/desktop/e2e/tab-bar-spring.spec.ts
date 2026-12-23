@@ -11,7 +11,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { present } from '@aleph/shared'
 import { gotoSection, launchWith } from './workspace.js'
-import { editorWithText } from './rows.js'
+import { editorWithText, rowOf } from './rows.js'
 import { madeAt } from '../test-support/org-headings.js'
 
 const { drawer } = madeAt('[2026-10-09 Fri 09:00]')
@@ -28,7 +28,18 @@ interface Frame {
   tabs: Array<{ name: string; x: number; shift: number }>
   /** The +'s left edge. */
   plus: number
+  /** The x of the +'s transform. */
+  plusShift: number
 }
+
+/** What the sampler reads: the strip's tabs and the button that follows them. */
+interface Selectors {
+  tabs: string
+  plus: string
+}
+
+const WINDOW_BAR: Selectors = { tabs: '.titlebar-tabs .titlebar-tab', plus: '.titlebar-tab-new' }
+const PAGE_TABS: Selectors = { tabs: '.node-tabs-strip .titlebar-tab', plus: '.node-tabs-add' }
 
 declare global {
   interface Window {
@@ -43,50 +54,54 @@ declare global {
  * on every animation frame, and a ResizeObserver made last reads the bar when
  * it sees the change. Times count from the next click.
  */
-async function startFrames(page: Page, ms: number): Promise<void> {
-  await page.evaluate((ms) => {
-    const w = window
-    w.tabFrames = new Promise<Frame[]>((resolve) => {
-      const frames: Frame[] = []
-      let pressAt = Infinity
-      document.addEventListener(
-        'click',
-        () => {
-          pressAt = performance.now()
-        },
-        { capture: true, once: true },
-      )
-      const start = performance.now()
-      const probe = document.createElement('div')
-      probe.style.cssText = 'position:fixed;left:-50px;top:0;width:1px;height:1px;pointer-events:none'
-      document.body.appendChild(probe)
-      const ro = new ResizeObserver(() => {
-        const now = performance.now()
-        if (now > pressAt) {
-          frames.push({
-            t: now - pressAt,
-            tabs: [...document.querySelectorAll<HTMLElement>('.titlebar-tabs .titlebar-tab')].map((e) => ({
-              name: e.textContent.trim(),
-              x: e.getBoundingClientRect().x,
-              shift: new DOMMatrixReadOnly(getComputedStyle(e).transform).m41,
-            })),
-            plus: document.querySelector('.titlebar-tab-new')?.getBoundingClientRect().x ?? NaN,
-          })
+async function startFrames(page: Page, ms: number, sel: Selectors = WINDOW_BAR): Promise<void> {
+  await page.evaluate(
+    ([ms, sel]) => {
+      const w = window
+      w.tabFrames = new Promise<Frame[]>((resolve) => {
+        const frames: Frame[] = []
+        let pressAt = Infinity
+        document.addEventListener(
+          'click',
+          () => {
+            pressAt = performance.now()
+          },
+          { capture: true, once: true },
+        )
+        const start = performance.now()
+        const probe = document.createElement('div')
+        probe.style.cssText = 'position:fixed;left:-50px;top:0;width:1px;height:1px;pointer-events:none'
+        document.body.appendChild(probe)
+        const ro = new ResizeObserver(() => {
+          const now = performance.now()
+          if (now > pressAt) {
+            frames.push({
+              t: now - pressAt,
+              tabs: [...document.querySelectorAll<HTMLElement>(sel.tabs)].map((e) => ({
+                name: e.textContent.trim(),
+                x: e.getBoundingClientRect().x,
+                shift: new DOMMatrixReadOnly(getComputedStyle(e).transform).m41,
+              })),
+              plus: document.querySelector(sel.plus)?.getBoundingClientRect().x ?? NaN,
+              plusShift: new DOMMatrixReadOnly(getComputedStyle(document.querySelector(sel.plus) ?? document.body).transform).m41,
+            })
+          }
+          if (now - start > ms) {
+            ro.disconnect()
+            probe.remove()
+            resolve(frames)
+          }
+        })
+        ro.observe(probe)
+        const flip = () => {
+          probe.style.width = probe.style.width === '1px' ? '2px' : '1px'
+          if (performance.now() - start < ms + 50) requestAnimationFrame(flip)
         }
-        if (now - start > ms) {
-          ro.disconnect()
-          probe.remove()
-          resolve(frames)
-        }
+        requestAnimationFrame(flip)
       })
-      ro.observe(probe)
-      const flip = () => {
-        probe.style.width = probe.style.width === '1px' ? '2px' : '1px'
-        if (performance.now() - start < ms + 50) requestAnimationFrame(flip)
-      }
-      requestAnimationFrame(flip)
-    })
-  }, ms)
+    },
+    [ms, sel] as const,
+  )
 }
 
 const readFrames = (page: Page) => page.evaluate(() => window.tabFrames)
@@ -283,6 +298,111 @@ test("a tab dragged past the bar's end is held inside it, also after the bar has
     await page.mouse.up()
     await page.waitForTimeout(500)
     await expect(page.locator('.titlebar-tab .titlebar-tab-title')).toHaveText(['Notes', 'Project', 'Notebook'])
+  } finally {
+    await ws.close()
+  }
+})
+
+// A node with `:LAYOUT: tabs`: its page's tabs and + Add tab are the same
+// strip, and what follows the tabs rides in the strip's slot (U4, drift 4).
+const SHELF = 'w7000000-0000-4000-a000-000000000010'
+const child = (n: number) => `w7000000-0000-4000-a000-0000000001${String(n).padStart(2, '0')}`
+
+const shelfWith = (names: string[]) => `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Shelf
+${drawer(SHELF, ':LAYOUT: tabs\n')}${names.map((n, i) => `**** ${n}\n${drawer(child(i + 1))}`).join('')}** Tags
+${drawer('00000000-0000-0000-0000-000000000004')}** Properties
+${drawer('00000000-0000-0000-0000-000000000005')}`
+
+/** Opens the shelf's page, whose tabs are the strip under its title. */
+async function openShelf(page: Page) {
+  await gotoSection(page, 'Notebook')
+  await rowOf(page, SHELF).locator('.outline-item-bullet').first().dblclick()
+  await expect(page.locator('.app-main:not(.app-main--side) .node-tabs-strip .titlebar-tab').first()).toBeVisible()
+  await page.mouse.move(2, 2)
+  await page.waitForTimeout(500)
+}
+
+test("a page's + Add tab moves on the spring as the new tab comes", async () => {
+  const ws = await launchWith(shelfWith(['Alpha', 'Beta', 'Gamma']))
+  try {
+    const { page } = ws
+    await openShelf(page)
+    const add = page.locator('.node-tabs-add')
+    const from = present(await add.boundingBox()).x
+    await startFrames(page, 700, PAGE_TABS)
+    await add.click()
+    await expect(page.locator('.node-tabs-strip .titlebar-tab')).toHaveCount(4)
+    const frames = await readFrames(page)
+    const to = present(await add.boundingBox()).x
+    expect(to - from).toBeGreaterThan(20)
+    expectGlide(
+      frames.map((f) => f.plus),
+      from,
+      to,
+    )
+  } finally {
+    await ws.close()
+  }
+})
+
+test("under reduced motion a page's + Add tab lands in one frame", async () => {
+  const ws = await launchWith(shelfWith(['Alpha', 'Beta', 'Gamma']))
+  try {
+    const { page } = ws
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await openShelf(page)
+    const add = page.locator('.node-tabs-add')
+    const from = present(await add.boundingBox()).x
+    await startFrames(page, 500, PAGE_TABS)
+    await add.click()
+    await expect(page.locator('.node-tabs-strip .titlebar-tab')).toHaveCount(4)
+    const frames = await readFrames(page)
+    const to = present(await add.boundingBox()).x
+    expect(to - from).toBeGreaterThan(20)
+    const xs = frames.map((f) => f.plus)
+    const moved = xs.findIndex((x) => Math.abs(x - to) < 1.5)
+    expect(moved).toBeGreaterThanOrEqual(0)
+    expect(xs.slice(moved).every((x) => Math.abs(x - to) < 1.5)).toBe(true)
+  } finally {
+    await ws.close()
+  }
+})
+
+test("scrolling a page's tab strip is no layout change: nothing is drawn displaced", async () => {
+  const names = Array.from({ length: 14 }, (_, n) => `Chapter number ${n + 1} of the long book`)
+  const ws = await launchWith(shelfWith(names))
+  try {
+    const { page } = ws
+    await openShelf(page)
+    const strip = page.locator('.app-main:not(.app-main--side) .node-tabs-strip')
+    await strip.evaluate((el) => {
+      el.scrollLeft = el.scrollWidth
+    })
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+    expect(await strip.evaluate((el) => el.scrollLeft)).toBeGreaterThan(100)
+    const box = present(await strip.boundingBox())
+    const inView = await page.locator('.node-tabs-strip .titlebar-tab').evaluateAll(
+      (els, edges) => {
+        for (const [i, el] of els.entries()) {
+          const r = el.getBoundingClientRect()
+          if (r.x > edges.left + 40 && r.right < edges.right - 40) return i
+        }
+        return -1
+      },
+      { left: box.x, right: box.x + box.width },
+    )
+    expect(inView).toBeGreaterThanOrEqual(0)
+    await startFrames(page, 600, PAGE_TABS)
+    await page.locator('.node-tabs-strip .titlebar-tab').nth(inView).click()
+    await page.waitForTimeout(700)
+    const frames = await readFrames(page)
+    expect(frames.length).toBeGreaterThan(3)
+    for (const f of frames) {
+      expect(Math.abs(f.plusShift)).toBeLessThanOrEqual(1)
+      for (const t of f.tabs) expect(Math.abs(t.shift)).toBeLessThanOrEqual(1)
+    }
   } finally {
     await ws.close()
   }

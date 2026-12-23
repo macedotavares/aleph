@@ -7867,9 +7867,10 @@ button.day-heading-label:hover {
   -webkit-app-region: no-drag;
 }
 
-/* The + rides in a slot the bar's layout moves on the row spring (TabBar.tsx):
-   the slot's transform is motion's, the button's its own. */
-.titlebar-tab-new-slot {
+/* The window bar's + and a page's + Add tab ride in a slot the strip's layout
+   moves on the row spring (TabBar.tsx): the slot's transform is motion's, the
+   button's its own. */
+.titlebar-tabs-end {
   display: flex;
   flex: none;
 }

@@ -31,10 +31,11 @@ import { MOTION, SPRING, tween } from '../lib/motion.js'
 // which move aside on the row spring as it passes their middles; let go,
 // it settles into its place on the same spring. The press that drags is no
 // click: the tab shown stays shown.
-// The new-tab button is the chrome button, in a slot the bar's layout moves:
-// the slot's transform is motion's alone, and the button keeps its own (the
-// press's nudge, tweened over `quick`), which on one element tweened every
-// frame motion wrote and cut the +'s spring short.
+// What follows the tabs (the window bar's +, a page's + Add tab) rides in a
+// slot the strip's layout moves on the row spring, as a tab comes or goes
+// (design-system D73, D155). The slot's transform is motion's alone; the
+// button keeps its own (the press's nudge, tweened over `quick`), which on
+// one element tweened every frame motion wrote and cut its spring short.
 
 const ARRIVE = { opacity: 1 }
 const AWAY = { opacity: 0 }
@@ -179,7 +180,11 @@ export function TabStrip<T extends { id: string }>({
           ))}
         </AnimatePresence>
       </Reorder.Group>
-      {children}
+      {children !== undefined && (
+        <motion.div layout="position" transition={MOVE} className="titlebar-tabs-end">
+          {children}
+        </motion.div>
+      )}
     </div>
   )
 }
@@ -207,19 +212,17 @@ export function TabBar() {
       onReorder={reorderTabs}
       label="Tabs"
     >
-      <motion.div layout="position" transition={MOVE} className="titlebar-tab-new-slot">
-        <Button
-          variant="ghost"
-          size="chrome"
-          iconOnly
-          className="titlebar-btn titlebar-tab-new"
-          onClick={requestNewTab}
-          aria-label="New tab"
-          title={nameWithKeys('New tab', effectiveKeys('app.new-tab'))}
-        >
-          <Icon name="add" size={16} />
-        </Button>
-      </motion.div>
+      <Button
+        variant="ghost"
+        size="chrome"
+        iconOnly
+        className="titlebar-btn titlebar-tab-new"
+        onClick={requestNewTab}
+        aria-label="New tab"
+        title={nameWithKeys('New tab', effectiveKeys('app.new-tab'))}
+      >
+        <Icon name="add" size={16} />
+      </Button>
     </TabStrip>
   )
 }
