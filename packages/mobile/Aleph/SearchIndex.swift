@@ -777,10 +777,13 @@ nonisolated struct SearchIndex: Sendable {
         return (listed ? 1 : 0) | (holdsSpans(node) ? 2 : 0)
     }
 
-    /// Whether a row's text holds a link, an address or a file: the Mac's `MAY_HOLD_SPANS`.
+    /// Whether a row's text holds a link, an address or a file: the Mac's `MAY_HOLD_SPANS`. A formula row's links
+    /// are in its formula (backlog #1838).
     private static func holdsSpans(_ node: SnapshotNode) -> Bool {
-        node.runs?.contains { run in
-            switch run.kind {
+        if node.formula?.links?.isEmpty == false { return true }
+        return node.runs?.contains { run in
+            if run.formula?.links?.isEmpty == false { return true }
+            return switch run.kind {
             case .link, .web, .file: true
             case .text, .code: false
             }
@@ -808,9 +811,17 @@ nonisolated struct SearchIndex: Sendable {
     /// says one with its links, addresses, files and formulas made spaces, and has no link to `page` (the Mac's
     /// `unlinkedText`). `ascii`: every word of the names is ASCII, so a label's lower case is its folded words.
     static func saysOutsideLinks(_ node: SnapshotNode, page: String, names: [[String]], ascii: Bool) -> Bool {
+        // A formula row: its links are in its formula, and its title shows each as `[[label]]` (backlog #1838).
+        if let links = node.formula?.links, !links.isEmpty {
+            if links.contains(page) { return false }
+            let words = SearchWords.searchWords(node.title.replacingOccurrences(of: #"\[\[.*?\]\]"#, with: " ", options: .regularExpression))
+            for name in names where SearchWords.holdsInOrder(words, name) { return true }
+            return false
+        }
         guard let runs = node.runs, holdsSpans(node) else { return true }
         for run in runs {
             if case .link(let id) = run.kind, id == page { return false }
+            if run.formula?.links?.contains(page) == true { return false }
         }
         if ascii && blankingKeeps(runs, names) { return true }
         let words = wordsOutsideLinks(runs)
@@ -882,7 +893,7 @@ nonisolated struct SearchIndex: Sendable {
             }
             return false
         }
-        // Each row found, with its last edit, for the list's order: the newest edit first, then by id.
+        // Each row found, with its last edit, for the list's order: the newest edit first, then the newer id.
         var found: [(id: String, updated: Double)] = []
         for e32 in candidates {
             let e = Int(e32)
@@ -898,7 +909,7 @@ nonisolated struct SearchIndex: Sendable {
                   Self.saysOutsideLinks(node, page: id, names: names, ascii: ascii) else { continue }
             found.append((cid, node.updated))
         }
-        found.sort { a, b in a.updated != b.updated ? a.updated > b.updated : a.id < b.id }
+        found.sort { a, b in a.updated != b.updated ? a.updated > b.updated : a.id > b.id }
         return relations.placed(sorted: found.map(\.id))
     }
 
