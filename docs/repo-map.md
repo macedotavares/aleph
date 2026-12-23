@@ -125,9 +125,9 @@ Showing 9 of 9, most imported first.
 
 Showing 5 of 5, most imported first.
 
-- `APP_MODEL` (const) packages/embeddings/src/models.ts, 5 files
+- `APP_MODEL` (const) packages/embeddings/src/models.ts, 6 files
+- `createOnnxEmbedder` (function) packages/embeddings/src/onnx-embedder.ts, 3 files
 - `Embedder` (interface) packages/embeddings/src/embedder.ts, 2 files
-- `createOnnxEmbedder` (function) packages/embeddings/src/onnx-embedder.ts, 2 files
 - `EmbedRole` (type) packages/embeddings/src/embedder.ts, 1 file
 - `ModelSpec` (interface) packages/embeddings/src/models.ts, 1 file
 

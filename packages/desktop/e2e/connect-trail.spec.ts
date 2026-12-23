@@ -226,12 +226,14 @@ test('Connect…’s picker finds Y by meaning, as Cmd+F does', async () => {
     // Cmd+F's list finds the recipes by meaning. The picker opens on the
     // blocks the meeting reaches, edited last, the car's row among them (the
     // row to read mentions both), so its leaving says the list answers the
-    // phrase.
+    // phrase. First comes a recipe or the list of fish recipes it sits in:
+    // the full-precision model scores them within 0.005 of each other, the
+    // list first (0.865 to 0.861), so which leads is the rounding's choice.
     const titles = page.locator('.picker-item .suggestion-row-title')
     await expect(titles.filter({ hasText: 'Renovar o seguro do carro antes de março' })).toHaveCount(1)
     await page.keyboard.type('baked sea bream')
     await expect(titles.filter({ hasText: 'Renovar o seguro do carro antes de março' })).toHaveCount(0)
-    await expect(titles.first()).toHaveText(/^Dourada (no|assada no) forno com batatas e cebola/)
+    await expect(titles.first()).toHaveText(/^(Dourada (no|assada no) forno com batatas e cebola|(Mais r|R)eceitas de peixe)/)
     const picked = present(await titles.first().textContent()).trim()
     await page.keyboard.press('Enter')
     await expect(pane(page).locator('.connect-question')).toHaveText(`Reunião com a Marenor sobre a loja online → ${picked}`)

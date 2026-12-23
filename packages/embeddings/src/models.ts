@@ -46,10 +46,15 @@ export const MODELS = {
     prefixes: { query: '', document: '' },
     licence: 'MIT',
   },
+  // Its weights quantized alone, activations float (8-bit matrices, a 4-bit
+  // embedding table): the hub's int8 file gives every text nearly the same
+  // vector on x64 CPUs without VNNI (macedotavares/aleph#3). Made from the
+  // hub's onnx/model.onnx by packages/desktop/scripts/quantize-model.py;
+  // fetch-model.mjs gets it from this repository's `models` release.
   granite97m: {
-    id: 'granite-embedding-97m-multilingual-r2@int8',
+    id: 'granite-embedding-97m-multilingual-r2@w8e4',
     repo: 'onnx-community/granite-embedding-97m-multilingual-r2-ONNX',
-    onnxFile: 'onnx/model_quantized.onnx',
+    onnxFile: 'onnx/model_w8e4.onnx',
     pooling: 'cls',
     dimensions: 384,
     maxTokens: 32768,
