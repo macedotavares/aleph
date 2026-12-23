@@ -147,8 +147,9 @@ struct NodePage: View {
                 }
                 .font(Face.text(.footnote))
             }
-            if let fields = node.fields, !fields.isEmpty {
-                FieldsView(fields: fields).padding(.top, 4)
+            let lines = FieldTable.lines(of: node, in: s)
+            if !lines.isEmpty {
+                FieldsView(lines: lines).padding(.top, 4)
             }
             if let filter = node.filter, node.kind != "search" {
                 FilterLine(filter: filter).padding(.top, 4)
