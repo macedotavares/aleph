@@ -67,6 +67,7 @@ import {
   TODO,
   WRITE,
   placementOf,
+  valueBlockOf,
   BASE_SCENARIOS,
   type Check,
 } from './writer-workspace.js'
@@ -583,6 +584,22 @@ const LAST_PATHS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check: C
     (ctx, check) => {
       keepOtherDeviceText(ctx, STEP, 'Lunch, as the other computer has it')
       check('the other text kept beside the row')
+    },
+  ],
+  [
+    'after a value with one row, the row deleted, and the value’s text written over with a link (backlog #70)',
+    (ctx, check) => {
+      const director = valueBlockOf(ctx.db, FILM)
+      const row = createBlock(ctx, 'a row under the value', null, director, 'a0').block.id
+      check('a row under the value')
+      deleteRendering(ctx, placementOf(ctx.db, row, director))
+      check('its row deleted, in the Trash')
+      updateBlock(ctx, director, `[[id:${PROJECT}][Project]]`, null)
+      check('the value’s text written over with a link')
+      // As leaving the cell does (`PropertyValueOutlineItem`'s blur): a text that is one link binds the value to its node.
+      const value = present(getBlockProperties(ctx, FILM).find((p) => p.propertyId === DIRECTOR)?.values[0])
+      rebindValue(ctx, value.id, PROJECT, 'Project', false)
+      check('the value bound to the link’s node, as leaving the cell binds it')
     },
   ],
 ]
