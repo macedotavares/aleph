@@ -3,7 +3,7 @@
 // `device.json` that names its version. Both computers end with every row, in their index and in the files,
 // whatever the order, and a later write on either changes none of it.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ROLE_STALE_MS } from './document/role.js'
@@ -11,6 +11,8 @@ import { asWindow } from './ipc/graph-changed.js'
 import { writeFolderText } from './org-sync/test-support.js'
 import { createBlock, updateBlock } from './services/block-edits.js'
 import { present } from '@aleph/shared'
+import { splitWrittenMark } from '@aleph/org'
+import { blobId } from './org-file-state.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
 import { FolderSync } from '../../test-support/folder-sync.js'
 import { sleep, waitUntil, watchArmed } from '../../test-support/session-waits.js'
@@ -128,5 +130,100 @@ describe('the order a sync service brings files in after an offline spell', () =
         }
       }, 120_000)
     }
+  }
+})
+
+describe('a computer that opens before the device file naming what it finds', () => {
+  let sync: FolderSync | null = null
+  afterEach(() => sync?.stop())
+
+  for (const ending of ['closed', 'quit without its close'] as const) {
+    it(`keeps every row when a computer ${ending} while the other wrote opens before the other’s device file and log arrive`, async () => {
+      const dirs = [join(root, 'copy-a'), join(root, 'copy-b')] as const
+      for (const d of dirs) mkdirSync(d, { recursive: true })
+      writeFolderText(dirs[0], ORG)
+      sync = new FolderSync(dirs, 0, root)
+      sync.step()
+      const at = async (name: string, dir: string) => {
+        const s = createWorkspaceSession(join(root, `app-${name}`), 'build-1')
+        s.open({ path: join(dir, 'home.org'), dir, status: 'ready' })
+        open.push(s)
+        await watchArmed(dir)
+        return s
+      }
+      const homeIn = (i: 0 | 1) => readFileSync(join(dirs[i], 'home.org'), 'utf8')
+      const devices = (i: 0 | 1) => join(dirs[i], '.aleph', 'devices')
+      const a = await at('a', dirs[0])
+      const [first] = readdirSync(devices(0))
+      sync.step()
+      sync.start()
+      let b = await at('b', dirs[1])
+      typeOn(a, NOTE, 'Typed on the first')
+      await until(() => a.writesFiles() && !b.writesFiles())
+      await until(() => homeIn(1).includes('Typed on the first') && has(b, 'Typed on the first'))
+      const second = present(readdirSync(devices(1)).find((d) => d !== first))
+
+      // Cut off, the second takes the role, as from a computer asleep, and each adds two rows to its own file.
+      sync.up = false
+      const device = (id: string) => join('.aleph', 'devices', id, 'device.json')
+      const quiet = JSON.parse(readFileSync(join(dirs[1], device(present(first))), 'utf8')) as { seen: number }
+      sync.arrive(1, device(present(first)), Buffer.from(JSON.stringify({ ...quiet, seen: Date.now() - ROLE_STALE_MS - 5000 })))
+      await until(() => b.writesFiles())
+      addOn(a, ROWS[0], 'a1')
+      addOn(a, ROWS[1], 'a2')
+      addOn(b, ROWS[2], 'b1')
+      addOn(b, ROWS[3], 'b2')
+      await until(() => homeIn(0).includes(ROWS[0]) && homeIn(0).includes(ROWS[1]) && homeIn(1).includes(ROWS[2]) && homeIn(1).includes(ROWS[3]))
+
+      // The second ends, still cut off: closed, its tenure ended; or quit without its close, its tenure still open.
+      open.splice(open.indexOf(b), 1)
+      b.close()
+      if (ending === 'quit without its close') {
+        const path = join(dirs[1], device(second))
+        const file = JSON.parse(readFileSync(path, 'utf8')) as { seen: number; writes: { yielded: number | null } }
+        writeFileSync(path, JSON.stringify({ ...file, seen: Date.now(), writes: { ...file.writes, yielded: null } }))
+      }
+
+      // Back: the org files cross first, the sync keeping the first's, and the second opens before the
+      // first's device file and log arrive. The file it finds lacks its rows, and names nothing it knows.
+      sync.held = (path) => path.startsWith('.aleph/')
+      sync.up = true
+      await until(() => homeIn(1) === homeIn(0) && homeIn(1).includes(ROWS[0]) && !homeIn(1).includes(ROWS[2]))
+      b = await at('b', dirs[1])
+      await sleep(3000)
+      // What its tenure names, where it holds the role, is the file in the folder (#1845).
+      const tenure = (i: 0 | 1, id: string) =>
+        (
+          JSON.parse(readFileSync(join(devices(i), id, 'device.json'), 'utf8')) as {
+            writes: { yielded: number | null; files: Record<string, string | null> } | null
+          }
+        ).writes
+      const namesTheFolder = (i: 0 | 1, id: string) => {
+        const w = tenure(i, id)
+        if (w?.yielded !== null || w.files['home.org'] === undefined) return true
+        return w.files['home.org'] === blobId(splitWrittenMark(homeIn(i)).body)
+      }
+      if (b.writesFiles()) await until(() => namesTheFolder(1, second), 5000)
+      for (const row of ROWS.slice(2)) expect(has(b, row), `${row} on the second as it opened`).toBe(true)
+      sync.held = () => false
+
+      const all = () => {
+        for (const s of [a, b]) for (const row of ROWS) expect(has(s, row), `${row} in an index`).toBe(true)
+        for (const i of [0, 1] as const) for (const row of ROWS) expect(homeIn(i), `copy ${String(i)}'s home.org`).toContain(row)
+      }
+      const agreed = () => ROWS.every((row) => has(a, row) && has(b, row) && homeIn(0).includes(row) && homeIn(1).includes(row))
+      await until(agreed, 30_000).catch(() => undefined)
+      all()
+      for (const [s, other, text] of [
+        [a, b, 'Typed on the first after it all'],
+        [b, a, 'Typed on the second after it all'],
+      ] as const) {
+        typeOn(s, OTHER, text)
+        await until(() => has(other, text))
+        await until(() => homeIn(0).includes(text) && homeIn(1).includes(text))
+        await sleep(2000)
+        all()
+      }
+    }, 120_000)
   }
 })

@@ -399,6 +399,23 @@ export class WriterRole {
     this.write()
   }
 
+  /**
+   * After an open, while this computer holds the role (a session that ended
+   * without its close): each file its tenure names, named again as the open
+   * recorded the folder, what it adopted by a writer's name or by its mark
+   * included. A tenure names what the folder holds, which the next writer
+   * waits for (#1845).
+   */
+  opened(records: ReadonlyMap<string, string>, trash: string | null): void {
+    if (!holds(this.mine)) return
+    const stale = new Map<string, string | null>()
+    for (const [path, blob] of Object.entries(this.mine.writes.files)) {
+      const now = records.get(path) ?? null
+      if (now !== blob) stale.set(path, now)
+    }
+    if (stale.size > 0 || this.mine.writes.trash !== trash) this.wrote(stale, trash)
+  }
+
   /** A copy in `.aleph/` this computer's tenure wrote or took in: named in its file. */
   wroteCopy(name: string, hash: string): void {
     this.wroteCopies([[name, hash]])
