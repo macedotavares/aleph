@@ -61,6 +61,7 @@ import { deleteLinkBeforeCaret } from '../lib/link-backspace.js'
 import { useKeyboardRowSelection } from './useKeyboardRowSelection.js'
 import { useTypingStepBreaks } from './useTypingStepBreaks.js'
 import { useOutsideText } from './useOutsideText.js'
+import { useSharedText } from './useSharedText.js'
 import { useDeferredLabels } from './useDeferredLabels.js'
 import { useSaveOnUnmount } from './useSaveOnUnmount.js'
 import { useCompositionRepair } from './useCompositionRepair.js'
@@ -750,13 +751,14 @@ export function useBlockEditor({
   )
   const unlinkSelectionMention = useCallback(() => { editCapturedSelection(unlinkSelection) }, [editCapturedSelection])
 
+  const shared = useSharedText(divRef, blockId, () => isMentionOpenRef.current || isTagOpenRef.current || isSlashOpenRef.current || isSelectionMentionOpenRef.current)
   // A write elsewhere changed this block (this window's, another window's,
   // the main process's own, a reload from the file, another device's): the
   // editor takes the text once the writes pause, unless it holds text the
   // index doesn't have yet (docs/plans/open-editors-take-their-text.md).
   const outside = useOutsideText({
     blockId, ref: divRef, shown: shownText, kept: formula?.kept,
-    busy: () => saveTimer.current !== null || savesInFlight.current > 0 || isMentionOpenRef.current || isTagOpenRef.current
+    busy: () => shared.bound() || saveTimer.current !== null || savesInFlight.current > 0 || isMentionOpenRef.current || isTagOpenRef.current
       || isSlashOpenRef.current || isSelectionMentionOpenRef.current || nameTakenRef.current
       || (divRef.current !== null && isRowHeld(divRef.current)),
     onTaken: (text) => { focusSnapshot.current = text; onTextTaken?.(text) },

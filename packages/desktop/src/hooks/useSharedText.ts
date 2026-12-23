@@ -154,9 +154,12 @@ class EditorBinding implements SharedBinder {
     }
     this.observer.observe(this.el, { childList: true, characterData: true, subtree: true })
     this.unbind = row.bind(this)
+    // A mark a test can wait on: the editor's text is the copy's from here on.
+    this.el.dataset['shared'] = 'bound'
   }
 
   private detach(): void {
+    delete this.el.dataset['shared']
     this.observer.disconnect()
     this.unbind?.()
     this.unbind = null
