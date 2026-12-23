@@ -284,7 +284,12 @@ export function settleLabels(ctx: Ctx, id: string): RelabelReceipt | null {
   return receipt
 }
 
+/** The blocks whose typing defers their labels. */
+export function deferredIds(db: Database): string[] {
+  return [...(deferred.get(db)?.keys() ?? [])]
+}
+
 /** Every block whose labels still wait: the workspace is closing. */
 export function settleAllLabels(ctx: Ctx): void {
-  for (const id of [...(deferred.get(ctx.db)?.keys() ?? [])]) settleLabels(ctx, id)
+  for (const id of deferredIds(ctx.db)) settleLabels(ctx, id)
 }
