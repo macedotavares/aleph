@@ -21,6 +21,22 @@ nonisolated struct VisibleRow: Identifiable, Sendable, Equatable {
     var ruled = false
     /// The search node it is a result of, whose view says what it shows besides its text (backlog #1778).
     var resultOf: String? = nil
+    /// A line of cards, for a list laid out as Cards (backlog #1773): one entry holds a line, so the page builds only the lines near the screen.
+    /// `node` is then the list, whose `cards` say what each card draws.
+    var cards: [CardSlot]? = nil
+    /// How many cards a line of this list holds, so the last line's cards keep the width of the others.
+    var columns = 1
+}
+
+/// A card in a line: the row it stands for, under the key the row would have in an outline.
+nonisolated struct CardSlot: Identifiable, Sendable, Equatable {
+    let id: String
+    let node: String
+    let clone: Bool
+    /// The card's node sits above it on its own path.
+    let cycle: Bool
+    /// Whether the node has something to open, where a list's filter decides; nil: as the node has.
+    var holds: Bool? = nil
 }
 
 nonisolated enum Outline {
@@ -68,8 +84,10 @@ nonisolated enum Outline {
         return (node.rows ?? []).filter { shown.contains($0.id) } + listed(node)
     }
 
-    /// The rows a page shows under `page`, those in `open` opened.
-    static func rows(of page: String, in snapshot: GraphSnapshot, open: Set<String>) -> [VisibleRow] {
+    /// The rows a page shows under `page`, those in `open` opened. With a `width` (the page's, in points), a list laid out
+    /// as Cards shows its rows as lines of cards, each level taking `RowView.indent` off the width; without one, as rows.
+    /// A card is never opened, so nothing under it is walked.
+    static func rows(of page: String, in snapshot: GraphSnapshot, open: Set<String>, width: CGFloat? = nil) -> [VisibleRow] {
         var out: [VisibleRow] = []
         func walk(_ id: String, key: String, depth: Int, path: Set<String>, above: SnapshotFilter?) {
             guard let node = snapshot.nodes[id] else { return }
@@ -79,9 +97,21 @@ nonisolated enum Outline {
             let shown = children(of: id, node, within: within)
             // A formula's list stands after the rows typed there, a rule between the two.
             let typed = shown.count - listed(node).count
+            let cardWidth = width.map { $0 - CGFloat(depth) * RowView.indent }
+            let asCards = cardWidth != nil && node.layout == "cards" && node.kind != "formula"
+            var slots: [CardSlot] = []
             for (i, row) in shown.enumerated() where snapshot.nodes[row.id] != nil {
                 let k = "\(key)/\(i):\(row.id)"
                 let cycle = path.contains(row.id)
+                if asCards {
+                    var slot = CardSlot(id: k, node: row.id, clone: row.clone == true, cycle: cycle)
+                    if within != nil, let child = snapshot.nodes[row.id] {
+                        let under = children(of: row.id, child, within: filter(of: child, above: below))
+                        slot.holds = !under.isEmpty || hasFields(child, in: snapshot) || !values(of: child).isEmpty
+                    }
+                    slots.append(slot)
+                    continue
+                }
                 var visible = VisibleRow(id: k, node: row.id, depth: depth, clone: row.clone == true, cycle: cycle)
                 visible.ruled = i == typed && typed > 0
                 visible.parent = key
@@ -94,6 +124,17 @@ nonisolated enum Outline {
                 out.append(visible)
                 if !cycle, open.contains(k) {
                     walk(row.id, key: k, depth: depth + 1, path: path.union([row.id]), above: below)
+                }
+            }
+            if let cardWidth, !slots.isEmpty {
+                let columns = Cards.columns(width: cardWidth)
+                for start in stride(from: 0, to: slots.count, by: columns) {
+                    var line = VisibleRow(id: "\(key)/cards:\(start)", node: id, depth: depth, clone: false, cycle: false)
+                    line.parent = key
+                    line.cards = Array(slots[start..<min(start + columns, slots.count)])
+                    line.columns = columns
+                    if node.kind == "search" { line.resultOf = id }
+                    out.append(line)
                 }
             }
             // A list of plain values: no node to open, so one row holds them all.
