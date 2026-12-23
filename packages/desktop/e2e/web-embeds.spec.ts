@@ -294,11 +294,12 @@ ${drawer(ROW)}`
 })
 
 // The phone draws a card where the Mac does (backlog #1772): a card shown
-// keeps its page's title and site in app data, and its picture shrunk into
-// the folder's `.aleph/link-pictures/` by a hash of its address (#1788; the
-// stand-in's picture is see-through, so a PNG); the phone's snapshot written
-// after the next save carries both, and a card taken off its row forgets
-// its page and removes its picture.
+// keeps its page's title and site in app data, and its picture, shrunk on
+// the window's worker and written by the main process into the folder's
+// `.aleph/link-pictures/` by a hash of its address (#1788; the stand-in's
+// picture is see-through, so a PNG, of its own size as it is smaller than
+// the copy's); the phone's snapshot written after the next save carries
+// both, and a card taken off its row forgets its page and removes its picture.
 test("a card shown keeps its page and its picture for the phone's snapshot, and one taken off forgets both", async () => {
   const MOSS = `${origin}/moss`
   const PICTURE = `.aleph/link-pictures/${createHash('sha256').update(MOSS).digest('hex').slice(0, 32)}.png`
@@ -326,7 +327,10 @@ ${drawer('md300000-0000-4000-a000-000000000042')}`
     await expect(page.locator('.web-embed-card')).toHaveCount(1)
     await page.keyboard.press('Escape')
     await expect.poll(kept).toEqual([[MOSS, PAGE]])
-    expect(existsSync(join(ws.dir, PICTURE))).toBe(true)
+    const copy = readFileSync(join(ws.dir, PICTURE))
+    expect(copy.subarray(1, 4).toString('latin1')).toBe('PNG')
+    // Its header's width and height: the 1×1 stand-in, never made larger.
+    expect([copy.readUInt32BE(16), copy.readUInt32BE(20)]).toEqual([1, 1])
     // A save, and the snapshot written after it carries the page and names its picture.
     await page.locator('.block-editor-input', { hasText: 'A row to type in' }).click()
     await page.keyboard.press(lineEndKey)

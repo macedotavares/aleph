@@ -8,6 +8,7 @@ import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { normalizeAutoLinkUrl, splitUrlSegments } from '../lib/render-links.js'
 import { notePreviewSite } from '../lib/preview-sites.js'
+import { makeLinkPicture } from '../lib/link-pictures.js'
 import { useHoldReveal } from '../contexts/RevealGate.js'
 import { Button } from './buttons/Button.js'
 import { TaskCheckbox } from './TaskCheckbox.js'
@@ -118,7 +119,10 @@ export function LinkCard({ url, blockId, bare = false, onRemove }: { url: string
     if (player !== null) return
     let cancelled = false
     void linkPreview(url).then(p => {
-      if (!cancelled) setPreview(p)
+      if (cancelled) return
+      setPreview(p)
+      // The phone's copy of the card's picture (backlog #1788), made on a worker when the folder lacks it.
+      void makeLinkPicture(p)
     })
     return () => {
       cancelled = true
