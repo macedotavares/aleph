@@ -9,7 +9,7 @@ import { defineConfig } from '@playwright/test'
 // The multiplayer spike's specs (docs/plans/multiplayer-spike.md) need the Aleph
 // Server build, whose window may run WebAssembly: a run against any other build
 // leaves them out, so no spec carries a skip.
-const SERVER_BUILD_ONLY = ['**/shared-node.spec.ts']
+const SERVER_BUILD_ONLY = ['**/shared-node.spec.ts', '**/shared-node-measure.spec.ts']
 const serverBuild = process.env['E2E_APP']?.includes('release-server') === true
 
 export default defineConfig({
