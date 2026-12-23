@@ -74,15 +74,17 @@ private func repoFile(_ path: String) throws -> Data {
     // A Cards list: each card's picture and fields, by the id of a row (backlog #1773).
     let garden = try #require(snapshot.nodes.values.first { $0.title == "Garden reading" })
     #expect(garden.layout == "cards")
+    let rating = try #require(snapshot.fields.first { $0.value.name == "rating" }?.key)
+    let company = try #require(snapshot.fields.first { $0.value.name == "company" }?.key)
     #expect(garden.cards == SnapshotCards(
         fit: true,
         pictures: [
-            "f3000000-0000-4000-a000-000000000002": "images/pear-tree.jpg",
-            "f3000000-0000-4000-a000-000000000003": "images/greenhouse.png",
+            "f3000000-0000-4000-a000-000000000002": "assets/pear-tree.jpg",
+            "f3000000-0000-4000-a000-000000000003": "assets/greenhouse.png",
         ],
         fields: [
-            "f3000000-0000-4000-a000-000000000002": ["01a15854-6c8a-7be2-ac01-7de1192d19c1", "key:nickname"],
-            "f3000000-0000-4000-a000-000000000004": ["01a15854-6c8a-7be2-ac01-7de1192d19c1"],
+            "f3000000-0000-4000-a000-000000000002": [rating, company],
+            "f3000000-0000-4000-a000-000000000004": [rating],
         ]
     ))
 }

@@ -71,7 +71,7 @@ private func rows(_ ids: [String]) -> String { ids.map { #"{"id":"\#($0)"}"# }.j
     let pear = try #require(fixture.nodes["f3000000-0000-4000-a000-000000000002"])
     #expect(Cards.fields(of: pear, shown: ids, in: fixture) == [
         Cards.Field(field: ids[0], name: "rating", text: "4"),
-        Cards.Field(field: ids[1], name: "nickname", text: "the pear book"),
+        Cards.Field(field: ids[1], name: "company", text: "the pear book"),
     ])
     // A field the card holds no value in, and one the snapshot doesn't know, show nothing.
     let compost = try #require(fixture.nodes["f3000000-0000-4000-a000-000000000004"])
@@ -99,9 +99,10 @@ private func rows(_ ids: [String]) -> String { ids.map { #"{"id":"\#($0)"}"# }.j
 @Test func aCardsListSnapshotDecodesItsCards() throws {
     let cards = try #require(fixture.nodes[gardenReading]?.cards)
     #expect(cards.fit == true)
-    #expect(cards.pictures?["f3000000-0000-4000-a000-000000000002"] == "images/pear-tree.jpg")
+    #expect(cards.pictures?["f3000000-0000-4000-a000-000000000002"] == "assets/pear-tree.jpg")
     #expect(cards.pictures?.count == 2)
-    #expect(cards.fields?["f3000000-0000-4000-a000-000000000004"] == ["01a15854-6c8a-7be2-ac01-7de1192d19c1"])
+    let rating = try #require(fixture.fields.first { $0.value.name == "rating" }?.key)
+    #expect(cards.fields?["f3000000-0000-4000-a000-000000000004"] == [rating])
 }
 
 @Test func aCardsListShowsItsRowsAsLinesOfCards() throws {
