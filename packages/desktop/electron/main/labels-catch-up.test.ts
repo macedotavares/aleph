@@ -27,7 +27,9 @@ import { LOAD_STAMP } from './org-sync/load-version.js'
 import { openWorkspaceIndex } from './open-workspace.js'
 import { removeIndex } from './db/index.js'
 import { LABELS_NOTE_FILE, readLabelsNote } from './labels-note.js'
-import { updateBlock } from './services/block-edits.js'
+import { createBlock, updateBlock } from './services/block-edits.js'
+import { addPropertyValue } from './services/block-properties.js'
+import { fieldRowId } from './services/tag-fields.js'
 import { settleLabels } from './services/labels.js'
 import { trashBlock } from './services/trash.js'
 import { workspaceIndexDir, workspaceKey } from './workspace-index.js'
@@ -434,6 +436,30 @@ describe("a rename's holders in a session (EA15b part 2c)", () => {
     expect(noted()).toBe(false)
     expect(labelsIn(readFileSync(join(folder(), '.aleph', 'trash.org'), 'utf8'))).toEqual(['Phase 1 — Local'])
     expect(writes).toEqual([true])
+  })
+
+  // A row made, taken as a value while its name is typed (backlog #91): the
+  // save writes the holder's line with the name from before the typing,
+  // empty, and the trigger that lists a rename saw no write of the node's
+  // text after the value came. The save that writes the line lists the
+  // node, and the typing's end catches the line up.
+  it("a node taken as a value while its name is typed: its holder's line takes the name once the typing ends (backlog #91)", async () => {
+    const s = start()
+    await settle(s)
+    const ctx = present(s.getCtx())
+    const made = createBlock(ctx, '', null, HOME_BLOCK_ID, 'zz').block.id
+    updateBlock(ctx, made, 'Phase 2', null, { labels: 'later' })
+    addPropertyValue(ctx, { id: fieldRowId(OTHER, FIELD), blockId: OTHER, propertyId: FIELD }, '', made)
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(holderLabels(read('home.org'), 'fase', made)).toEqual([''])
+    expect(behind(s)).toBe(1)
+    expect(noted()).toBe(true)
+    settleLabels(ctx, made)
+    for (let n = 0; n < 40 && behind(s) > 0; n++) await vi.advanceTimersByTimeAsync(100)
+    expect(behind(s)).toBe(0)
+    expect(holderLabels(read('home.org'), 'fase', made)).toEqual(['Phase 2'])
+    await vi.advanceTimersByTimeAsync(40_000)
+    expect(divergence()).toBe(false)
   })
 
   it('Rebuild Index writes the holders first: the rebuilt index reads every label as following its node', async () => {

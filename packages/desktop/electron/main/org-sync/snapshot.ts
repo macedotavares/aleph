@@ -59,12 +59,12 @@ import { CODE_KIND,
   type PrimitiveType,
   type SnapshotFilter,
   type SnapshotList,
-  type SnapshotNode, type SnapshotRun,
-  type SnapshotStopped,
+  type SnapshotNode, type SnapshotRun, type SnapshotStopped,
   type TagColorValue, type BlockView, present, typedPieces } from '@aleph/shared'
 import { placementKey, type SerializeData } from '@aleph/org'
 import { loadSerializeData } from './serialize-data.js'
 import { snapshotDate, snapshotField } from './snapshot-dates.js'
+import { withFieldTables } from './snapshot-fields.js'
 import type { SnapshotBuilds, SnapshotBuilt, SnapshotWorked } from './snapshot-builds.js'
 import { readOrgFileState, unwrittenBlocks } from '../org-file-state.js'
 import { writeCopyText } from '../workspace-files.js'
@@ -83,6 +83,7 @@ import { getSearchQuery } from '../services/search-queries.js'
 import { getBlockView, placeInView } from '../services/views.js'
 import { ComputedReads, computedFieldsOf, withComputed, type ComputedValues } from './snapshot-computed.js'
 import { inlineNodesOf, inlineValues, inlineValuesNow, withInline, type InlineRead, type InlineValues } from './snapshot-inline.js'
+import { withWeb, type SnapshotWeb } from './snapshot-web.js'
 
 /** How long after the last save the snapshot waits for quiet. */
 const SNAPSHOT_QUIET_MS = 10_000
@@ -321,8 +322,7 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
     })
   }
 
-  const fields = new Map<string, GraphSnapshot['fields'][string]>()
-  for (const def of data.propDefs) fields.set(def.id, snapshotField(def, typeOf(def.type)))
+  const fields = new Map(data.propDefs.map(def => [def.id, snapshotField(def, typeOf(def.type))] as const))
 
   const orphans = libraryOrphans(db)
   // Where each note was made, a named place, for a place's Made here
@@ -399,7 +399,7 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
     })
   }
 
-  return {
+  return withFieldTables(db, data.propDefs, {
     version: 1,
     writtenAt: Date.now(),
     orgSha256: record.sha256,
@@ -416,7 +416,7 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
     tags: Object.fromEntries(tags),
     fields: Object.fromEntries(fields),
     nodes,
-  }
+  })
 }
 
 // --- the search results -------------------------------------------------------------
@@ -684,8 +684,8 @@ export interface SnapshotSession {
   builds(): SnapshotBuilds
   /** A save is on its way: the snapshot waits for it, to name the file that save writes. */
   pending(): boolean
-  /** The icons of the sites whose previews show, which the phone draws before their links (docs/plans/web-link-pill.md). */
-  siteIcons(): Readonly<Record<string, string>>
+  /** The icons of the sites whose previews show, and the pages of the cards shown, which the phone draws (docs/plans/web-link-pill.md). */
+  web(): SnapshotWeb
   /** The named formulas' results as the keeper holds them, those pending left out (FX2, 2.10); none without a keeper. */
   formulas?(ids: readonly string[]): ReadonlyMap<string, SnapshotFormula>
   /** The formulas in the named nodes' texts as the keeper works them out, each node's in its text's order (FX5 2.17), read in slices (`inlineValues`); none without a keeper. */
@@ -872,7 +872,7 @@ export class SnapshotWriter {
       const lists = this.session.listsNow?.(ctx, formulaNodes) ?? NO_LISTS
       const worked = this.workedOf(formulaNodes, this.computed.valuesNow(ctx, fields), inlineValuesNow(ctx, inlineNodesOf(snapshot), this.session.inline), lists)
       const listed = withResults(snapshot, this.results ?? new Map(), this.resultsSha, filters, new Set(filteredListsOf(ctx.db, snapshot)))
-      writeSnapshot(this.session.folder, withComputed(withInline(withLists(withFormulas(listed, worked.formulas), lists), worked.inline), fields, worked.computed))
+      writeSnapshot(this.session.folder, withWeb(withComputed(withInline(withLists(withFormulas(listed, worked.formulas), lists), worked.inline), fields, worked.computed), this.session.web()))
     } catch (err) {
       console.error('[snapshot] the last snapshot could not be written:', err)
     }
@@ -918,7 +918,7 @@ export class SnapshotWriter {
       this.keptResults()
       // Late: the properties' values as the keeper's columns hold them now, and the sentences read for a quarter second at most.
       const { computed, inline, lists } = run ?? this.readNow(ctx, snapshot)
-      await builds.write(this.results ?? new Map(), this.resultsSha, this.session.siteIcons(), this.filters ?? new Map(), this.workedOf(snapshot.formulaNodes, computed, inline, lists))
+      await builds.write(this.results ?? new Map(), this.resultsSha, this.session.web(), this.filters ?? new Map(), this.workedOf(snapshot.formulaNodes, computed, inline, lists))
     } catch (err) {
       console.error('[snapshot] the last snapshot could not be written:', err)
     } finally {
@@ -963,7 +963,7 @@ export class SnapshotWriter {
       if (snapshot === null || this.closed) return
       const built = performance.now() - start
       if (snapshot.stopped !== undefined) {
-        await builds.write(new Map(), snapshot.orgSha256, this.session.siteIcons(), new Map())
+        await builds.write(new Map(), snapshot.orgSha256, {}, new Map())
         if (!this.toldStopped) console.log(`[snapshot] not written: the workspace holds ${snapshot.stopped.blocks} blocks, past ${snapshot.stopped.limit}; the phone keeps its last one`)
         this.toldStopped = true
         // No snapshot reads the keeper's columns past the limit: those held for the last one are let go (FX4 step 11).
@@ -984,7 +984,7 @@ export class SnapshotWriter {
       this.filters = filters
       this.resultsSha = snapshot.orgSha256
       const written = performance.now()
-      await builds.write(results, snapshot.orgSha256, this.session.siteIcons(), filters, this.workedOf(snapshot.formulaNodes, computed, inline, lists))
+      await builds.write(results, snapshot.orgSha256, this.session.web(), filters, this.workedOf(snapshot.formulaNodes, computed, inline, lists))
       console.log(
         `[snapshot] written: built in ${Math.round(built)} ms, ${results.size} searches and ${filters.size} filters in ` +
           `${Math.round(written - searched)} ms, written in ${Math.round(performance.now() - written)} ms`,

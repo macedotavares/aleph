@@ -124,7 +124,7 @@ struct NodePage: View {
             if let title {
                 Text(title).font(Face.title(.title2)).foregroundStyle(Ink.ink)
             } else {
-                RowContent(id: id, node: node, font: Face.title(.title2))
+                RowContent(id: id, node: node, font: Face.title(.title2), reference: .title)
                 // A picture's own page shows it under its name, as the Mac's file page does.
                 RowPictures(node: node)
             }
@@ -147,8 +147,9 @@ struct NodePage: View {
                 }
                 .font(Face.text(.footnote))
             }
-            if let fields = node.fields, !fields.isEmpty {
-                FieldsView(fields: fields).padding(.top, 4)
+            let lines = FieldTable.lines(of: node, in: s)
+            if !lines.isEmpty {
+                FieldsView(lines: lines).padding(.top, 4)
             }
             if let filter = node.filter, node.kind != "search" {
                 FilterLine(filter: filter).padding(.top, 4)

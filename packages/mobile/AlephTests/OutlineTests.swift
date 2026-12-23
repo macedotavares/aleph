@@ -142,7 +142,7 @@ private func node(titled title: String) -> String {
     #expect(text.hasPrefix("Write the thing"))
     // The tag icon, a glyph of a font of its own, then the name, between
     // the chip's padding, a blank glyph of the same font: no #.
-    #expect(text.hasSuffix("  \u{E001}\u{E000}task\u{E001}"))
+    #expect(text.hasSuffix(" \u{E001}\u{E000}task\u{E001}"))
     #expect(!text.contains("#"))
 }
 

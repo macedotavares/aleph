@@ -16,9 +16,16 @@
 # no space: a line never breaks beside it, and the line doesn't hang it past
 # the column's edge as it hangs a trailing no-break space.
 #
+# A third glyph is the space (U+0020), 4/12 em wide: the desktop leaves 4 px
+# between two chips, and between a row's text and its first chip
+# (`.block-tags-inline`, outliner.css), at the chip's 12 px caption. The
+# chips' separator is a space set in this font, so a line still breaks
+# there and drops it at the line's edge (backlog #1786).
+#
 # Run once with fontTools (`pip install fonttools`), from anywhere:
 #   python3 tag-glyph-font.py <out.ttf>
-# The font: family "Aleph Tag", the tag at U+E000, the padding at U+E001.
+# The font: family "Aleph Tag", the tag at U+E000, the padding at U+E001,
+# the 4 px space at U+0020.
 
 import sys
 
@@ -50,6 +57,8 @@ CODEPOINT = 0xE000
 # The chip's padding: 6 px at 12 px.
 PAD = round(UPM * 6 / 12)
 PAD_CODEPOINT = 0xE001
+# The gap between chips: 4 px at 12 px.
+SPACE = round(UPM * 4 / 12)
 
 
 def drawn(pen, dx=0.0, dy=0.0):
@@ -74,11 +83,11 @@ def main(out: str) -> None:
 
     fb = FontBuilder(UPM, isTTF=True)
     pad = TTGlyphPen(None).glyph()
-    fb.setupGlyphOrder([".notdef", "tag", "pad"])
-    fb.setupCharacterMap({CODEPOINT: "tag", PAD_CODEPOINT: "pad"})
-    fb.setupGlyf({".notdef": notdef, "tag": tag, "pad": pad})
+    fb.setupGlyphOrder([".notdef", "space", "tag", "pad"])
+    fb.setupCharacterMap({0x20: "space", CODEPOINT: "tag", PAD_CODEPOINT: "pad"})
+    fb.setupGlyf({".notdef": notdef, "space": TTGlyphPen(None).glyph(), "tag": tag, "pad": pad})
     tag.recalcBounds(fb.font["glyf"])
-    fb.setupHorizontalMetrics({".notdef": (UPM // 2, 0), "tag": (BOX + GAP, tag.xMin), "pad": (PAD, 0)})
+    fb.setupHorizontalMetrics({".notdef": (UPM // 2, 0), "space": (SPACE, 0), "tag": (BOX + GAP, tag.xMin), "pad": (PAD, 0)})
     fb.setupHorizontalHeader(ascent=ASCENT, descent=DESCENT)
     fb.setupNameTable({"familyName": "Aleph Tag", "styleName": "Regular", "psName": "AlephTag-Regular",
                        "copyright": "The tag icon from Fluent UI System Icons, MIT License, Copyright (c) 2020 Microsoft Corporation"})
@@ -86,7 +95,7 @@ def main(out: str) -> None:
                 sxHeight=X_HEIGHT, sCapHeight=CAP_HEIGHT, fsType=0)
     fb.setupPost()
     fb.save(out)
-    print(f"{out}: ink {round(x1 - x0)}x{round(y1 - y0)} units, advance {BOX + GAP}, centre at {X_HEIGHT / 2}, padding {PAD}")
+    print(f"{out}: ink {round(x1 - x0)}x{round(y1 - y0)} units, advance {BOX + GAP}, centre at {X_HEIGHT / 2}, padding {PAD}, space {SPACE}")
 
 
 if __name__ == "__main__":

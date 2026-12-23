@@ -21,10 +21,31 @@ nonisolated enum TagChipKey: AttributedStringKey {
     static let name = "AlephTagChip"
 }
 
+/// The face a line's text is set in, as far as a chip beside it needs: its
+/// line (ascent plus descent) and the middle of its capitals and digits
+/// above the baseline, both in ems (backlog #1786). The ground centres on
+/// that middle, so it sits on the text's ink whatever the face.
+nonisolated struct ChipReference: Sendable {
+    let line: CGFloat
+    let middle: CGFloat
+
+    /// Geist: line 1005 + 295, capitals and digits 710 tall, middle 355 (`Fonts/Geist-Variable.ttf`).
+    static let geist = ChipReference(line: 1.3, middle: 0.355)
+    /// The titles' Source Serif 4 (`Fonts/AlephTitle-SemiBold.ttf`): line 1036 + 335.
+    /// Its capitals are 664 tall (middle 332), its flat-topped digits 648 and
+    /// its round ones 654 with a 14 overshoot below (middle 324 to 334), so
+    /// the middle of the two sits at 328, within 0.2 pt of both at 24.5 pt.
+    /// The line's own middle, half of ascent less descent (350.5), is 22 above that.
+    static let title = ChipReference(line: 1.371, middle: 0.328)
+}
+
 /// Draws each chip's ground on its line, then the text: the chip's text
-/// raised so its middle sits on the line's middle, and the ground centred
-/// on it.
+/// raised so its middle sits on the middle of the line's capitals and
+/// digits, and the ground centred on it.
 nonisolated struct TagChipGrounds: TextRenderer {
+    /// The face of the text the chips stand beside.
+    var reference: ChipReference = .geist
+
     /// The desktop's chip at its 12 px caption: 19 px tall, its corners 7 px.
     static let height: CGFloat = 19 / 12
     static let radius: CGFloat = 7 / 12
@@ -46,9 +67,13 @@ nonisolated struct TagChipGrounds: TextRenderer {
     func draw(layout: Text.Layout, in ctx: inout GraphicsContext) {
         for line in layout {
             let bounds = line.typographicBounds
-            // The line's middle: for Geist, its capitals' and digits' middle.
-            let middle = bounds.origin.y - (bounds.ascent - bounds.descent) / 2
             let runs = line.map { (chip: $0[TagChip.self], bounds: $0.typographicBounds) }
+            // The middle of the capitals and digits of the line's own text,
+            // sized by its tallest run; a line of chips alone, Geist's.
+            let text = runs.filter { $0.chip == nil }
+            let face = text.isEmpty ? ChipReference.geist : reference
+            let size = (text.isEmpty ? runs : text).map { ($0.bounds.ascent + $0.bounds.descent) / face.line }.max() ?? 0
+            let middle = bounds.origin.y - face.middle * size
             var lift: [Int: CGFloat] = [:]
             for g in Self.grounds(runs.map { ($0.chip, $0.bounds.rect) }) {
                 let size = runs.filter { $0.chip == g.chip }.map { ($0.bounds.ascent + $0.bounds.descent) / Self.geistLine }.max() ?? 0

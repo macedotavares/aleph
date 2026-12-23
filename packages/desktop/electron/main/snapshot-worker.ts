@@ -31,7 +31,7 @@ port.on('message', (message: SnapshotRequest) => {
       break
     case 'write':
       try {
-        builder.write(new Map(message.results), message.sha, message.siteIcons, new Map(message.filters), {
+        builder.write(new Map(message.results), message.sha, message.web, new Map(message.filters), {
           formulas: new Map(message.formulas),
           inline: new Map(message.inline),
           computed: message.computed,
