@@ -17,12 +17,15 @@ export function useChipSelection({
   onRemove,
   onActivate,
   onSelect,
+  isChip,
 }: {
   divRef: RefObject<HTMLElement | null>
   onRemove: (chip: HTMLElement) => void
   onActivate: (chip: HTMLElement) => void
   /** The chip now selected, or null once none is. */
   onSelect?: (chip: HTMLElement | null) => void
+  /** What an arrow or Backspace beside the caret may select; the default is a file chip or a web link. */
+  isChip?: ((node: HTMLElement) => boolean) | undefined
 }) {
   const selectedRef = useRef<HTMLElement | null>(null)
   const onSelectRef = useRef(onSelect)
@@ -94,7 +97,7 @@ export function useChipSelection({
       }
 
       if (e.key === 'ArrowRight' || e.key === 'Delete') {
-        const chip = chipBesideCursor(el, 'right')
+        const chip = chipBesideCursor(el, 'right', isChip)
         if (chip) {
           e.preventDefault()
           selectChip(chip)
@@ -102,7 +105,7 @@ export function useChipSelection({
         }
       }
       if (e.key === 'ArrowLeft' || e.key === 'Backspace') {
-        const chip = chipBesideCursor(el, 'left')
+        const chip = chipBesideCursor(el, 'left', isChip)
         if (chip) {
           e.preventDefault()
           selectChip(chip)
@@ -111,7 +114,7 @@ export function useChipSelection({
       }
       return false
     },
-    [divRef, current, clearChipSelection, selectChip, onRemove, onActivate],
+    [divRef, current, clearChipSelection, selectChip, onRemove, onActivate, isChip],
   )
 
   /**
