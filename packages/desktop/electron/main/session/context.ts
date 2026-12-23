@@ -336,6 +336,8 @@ export interface SessionOpen {
   unread: Map<string, UnreadEntry>
   /** The files a save held back since they couldn't be read: written once they read (`releaseHeld`). */
   held: Set<string>
+  /** The last blobs this session's saves landed, oldest first (`OWN_BLOBS`): a sync copy of one is this computer's own version (#1845). */
+  ownBlobs: Set<string>
   // `./save.ts`
   divergence: (path: string, saved: string, full: string) => void
   commitNow: (changes: FolderChanges, trash: RenderedTrash, unwritten: Unwritten) => void

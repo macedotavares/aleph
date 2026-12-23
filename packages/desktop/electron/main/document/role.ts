@@ -327,10 +327,18 @@ export class WriterRole {
     return out
   }
 
-  /** Whether a computer named a file with `blob`, under any path: a sync service's copy of a version a log holds. */
-  namedBlob(blob: string): boolean {
-    for (const s of [this.mine, ...this.others.values()]) if (s.writes !== null && Object.values(s.writes.files).includes(blob)) return true
-    return false
+  /**
+   * The computer that named a file with `blob`, under any path: a sync
+   * service's copy of a version a log holds (#1845). `own` when it is this
+   * computer's tenure, looked at first; `heard`, how far that tenure's index
+   * had taken each device's log, which a copy's rows are held past. Null for
+   * a version nobody named.
+   */
+  namedBy(blob: string): { own: boolean; heard: Tenure['heard'] } | null {
+    for (const [own, s] of [[true, this.mine] as const, ...[...this.others.values()].map((o) => [false, o] as const)]) {
+      if (s.writes !== null && Object.values(s.writes.files).includes(blob)) return { own, heard: s.writes.heard }
+    }
+    return null
   }
 
   /** Whether another fresh computer holds the role now, as the files say: the open leaves an edit outside Aleph to it. */
