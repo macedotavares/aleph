@@ -141,17 +141,20 @@ describe('a bare line and the Library', () => {
 describe('a value line with no label naming an id no block has', () => {
   const FILM = id(20)
   const SUMMARY = id(21)
-  const film = (value: string) =>
+  const summary = (value: string) => `**** Properties\n:PROPERTIES:\n:KIND: properties\n:END:\n***** [[id:${SUMMARY}][summary]]\n****** ${value}\n`
+  const film = (value: string, another?: string) =>
     h(1, 'Root', ROOT) +
     h(2, 'Home', HOME) +
     h(3, 'A film', FILM) +
-    `**** Properties\n:PROPERTIES:\n:KIND: properties\n:END:\n***** [[id:${SUMMARY}][summary]]\n****** ${value}\n` +
+    summary(value) +
+    (another === undefined ? '' : h(3, 'Another film', id(22)) + summary(another)) +
     h(2, 'Properties', PROPERTIES) +
     h(3, 'summary', SUMMARY, ':TYPE: free\n')
   const read = (text: string) =>
     withIndex(text, db => ({
       nameless: db.prepare("SELECT COUNT(*) FROM blocks WHERE content = ''").pluck().get() as number,
       named: db.prepare('SELECT COUNT(*) FROM blocks WHERE id = ?').pluck().get(NOBODY) as number,
+      name: db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(NOBODY) as string | undefined,
       values: db.prepare('SELECT b.content FROM block_property_values v JOIN blocks b ON b.id = v.ref_block_id').pluck().all() as string[],
       rendered: renderWorkspace(db).text,
     }))
@@ -172,5 +175,16 @@ describe('a value line with no label naming an id no block has', () => {
     const built = read(film(`[[id:${NOBODY}][Gone]]`))
     expect(built.named).toBe(1)
     expect(built.nameless).toBe(0)
+  })
+
+  // Backlog #1783: the load kept the first line's label for the id, so a
+  // bare line read first named the node with nothing.
+  it('a bare line and a labelled one naming it: the node takes the label, whichever comes first', () => {
+    for (const [first, second] of [[`[[id:${NOBODY}]]`, `[[id:${NOBODY}][Gone]]`], [`[[id:${NOBODY}][Gone]]`, `[[id:${NOBODY}]]`]] as const) {
+      const built = read(film(first, second))
+      expect(built.name).toBe('Gone')
+      expect(built.nameless).toBe(0)
+      expect(read(built.rendered).rendered).toBe(built.rendered)
+    }
   })
 })
