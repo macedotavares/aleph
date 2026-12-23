@@ -72,7 +72,7 @@ private struct DayContent: View {
     var body: some View {
         let title = DayMath.title(day)
         if let id = graph.snapshot?.days[day] {
-            NodePage(id: id, title: title)
+            NodePage(id: id, title: title, tipsLine: day == dayString(.now))
         } else {
             let dated = graph.derived.dated.groups(on: day)
             let drawn = graph.snapshot.flatMap { DrawnTemplate.plan(day: day, in: $0) }
@@ -81,6 +81,7 @@ private struct DayContent: View {
                     Text(title).font(Face.title(.title2)).foregroundStyle(Ink.ink)
                         .accessibilityAddTraits(.isHeader)
                         .padding(.bottom, 16)
+                    if day == dayString(.now) { TipsLineView() }
                     if graph.pending(on: day).isEmpty && dated.isEmpty && drawn == nil {
                         Text(DayMath.emptyLine(day)).foregroundStyle(Ink.faint)
                     }

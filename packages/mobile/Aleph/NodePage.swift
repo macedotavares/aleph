@@ -7,6 +7,8 @@ struct NodePage: View {
     let id: String
     /// The title a day's page takes, in place of the node's.
     var title: String?
+    /// Whether the phone's own line about the tips stands under the title (backlog #1824): Today's page.
+    var tipsLine = false
 
     @Environment(Graph.self) private var graph
     @Environment(Navigator.self) private var nav
@@ -79,6 +81,7 @@ struct NodePage: View {
                 }
                 header(node, in: s)
                     .padding(.bottom, 16)
+                if tipsLine { TipsLineView() }
                 if node.layout == "document" {
                     ForEach(document) { row in
                         if let child = s.nodes[row.node].map({ row.drawn ? DrawnTemplate.asCopy($0) : $0 }) {
