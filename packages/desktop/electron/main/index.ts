@@ -56,7 +56,7 @@ import { SNAPSHOT_QUIT_WAIT_MS } from './org-sync/snapshot.js'
 import { installAudit } from './audit.js'
 import { setAppPage } from './app-page.js'
 import { guardWindows } from './window-guard.js'
-import { appName, readBundleMeta } from './channel.js'
+import { appName, readBundleMeta, refusedChannelsData } from './channel.js'
 
 // The efficiency audit's counters, before anything they count runs
 // (`ALEPH_AUDIT=1`, ./audit.ts); nothing without the switch.
@@ -465,6 +465,7 @@ function bootstrap(): void {
   registerIpc({
     getCtx: () => current.getCtx(),
     appDataDir,
+    refusedData: refusedChannelsData(app.getName(), app.getPath('appData')),
     preferences,
     getWorkspaceStatus: () => current.getStatus(),
     skipBaseWait: () => {
@@ -616,7 +617,7 @@ void app.whenReady().then(() => {
   // P1 hands the index every workspace shared to the configured one
   // (./workspace-index.ts).
   try {
-    session?.open(resolveWorkspace(app.getPath('userData')))
+    session?.open(resolveWorkspace(app.getPath('userData'), refusedChannelsData(app.getName(), app.getPath('appData'))))
   } catch (err) {
     const detail = err instanceof Error ? (err.stack ?? err.message) : String(err)
     console.error('[bootstrap] the workspace failed to open:', detail)

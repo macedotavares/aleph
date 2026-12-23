@@ -788,11 +788,10 @@ function OutlineItemRow(props: OutlineItemProps) {
         // leaf row would be invisible — the shell hides `below` while
         // collapsed, and leaf rows default to collapsed.
         collapsed={portalLinkId !== null || referencesOpen || belowSlotAppend != null ? false : collapsed}
-        // Async-resizing inner content: portal panels load their target
-        // async, the references panel's useBlockReferences fetches async.
-        // Skipping the height entrance animation prevents the
-        // animation-locks-at-loading-height stagger we hit before.
+        // Async-resizing inner content (a portal's target, the references panel's fetch) skips the
+        // height entrance, which locked at the loading height and then snapped.
         asyncBelow={portalLinkId !== null || referencesOpen || inDocument}
+        belowWaiting={structure.belowLoading}
         below={
           portalLinkId !== null ||
           referencesOpen ||

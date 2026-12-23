@@ -59,7 +59,7 @@ struct RowView: View {
                         // The chips whole, then the path, a long one keeping its end (decision 17).
                         HStack(spacing: 0) {
                             if let chips {
-                                Text(chips).lineLimit(1).fixedSize()
+                                RowText.chipText(chips).textRenderer(TagChipGrounds()).lineLimit(1).fixedSize()
                             }
                             if chips != nil, s.crumbs != nil {
                                 Text("  ").font(Face.text(.footnote))
@@ -75,6 +75,10 @@ struct RowView: View {
                     }
                 } else {
                     RowContent(id: shownId, node: shown)
+                    // Its pictures under its text, above its note, as the Mac's figures (backlog #1771).
+                    RowPictures(node: shown)
+                    // A web link's card, where the Mac shows one (backlog #1772); none on a search's result.
+                    LinkCardsView(node: shown)
                 }
                 if let note = node.note, !note.isEmpty {
                     if let s = search {
@@ -96,9 +100,12 @@ struct RowView: View {
                 if isOpen, let filter = node.filter, node.kind != "search" {
                     FilterLine(filter: filter)
                 }
-                if isOpen, let fields = node.fields, !fields.isEmpty {
-                    FieldsView(fields: fields)
-                        .padding(.top, 3)
+                if isOpen, let s = graph.snapshot {
+                    let lines = FieldTable.lines(of: node, in: s)
+                    if !lines.isEmpty {
+                        FieldsView(lines: lines)
+                            .padding(.top, 3)
+                    }
                 }
             }
             Spacer(minLength: 0)
@@ -129,7 +136,8 @@ struct RowView: View {
     }
 
     private var bullet: some View {
-        let content = !row.cycle && (row.holds ?? Outline.hasContent(node))
+        // A capture the Mac hasn't filed holds nothing yet, whatever its tags give.
+        let content = !row.cycle && (row.holds ?? Outline.hasContent(node, in: pending ? nil : graph.snapshot))
         return Bullet(glyph: glyph, tint: tint, haloStops: haloStops, closedWithContent: content && !isOpen)
             .frame(height: line)
             .frame(width: 24, alignment: .leading)
@@ -222,6 +230,8 @@ struct RowContent: View {
     let id: String
     let node: SnapshotNode
     var font: Font = Face.text(.body)
+    /// The face `font` is, for the chips' ground to centre on its capitals (`TagChipGrounds`).
+    var reference: ChipReference = .geist
     /// A search's matches, and where the text starts (`RowText.text`); a code block takes neither.
     var marks: [Range<Int>] = []
     var from = 0
@@ -256,43 +266,104 @@ struct RowContent: View {
         }
     }
 
-    private var text: some View {
-        RowText.text(
+    /// The row's task count after its text, in the faint caption face, when its list holds tasks (#1780).
+    private var count: Text {
+        guard let c = graph.derived.taskCounts[id] else { return Text("") }
+        return Text(" \(Text(c.label).font(Face.text(.caption)).monospacedDigit().foregroundStyle(Ink.faint))")
+    }
+
+    @ViewBuilder private var text: some View {
+        let words = RowText.text(
             of: node, tags: graph.snapshot?.tags ?? [:], icons: graph.siteIcons, isTag: graph.derived.tagOf[id] != nil,
             showTags: showTags, marks: marks, from: from, linkIcon: { graph.snapshot?.nodes[$0]?.icon }
         )
+        let text = Text("\(words)\(count)")
             .font(font)
             .lineLimit(lines)
             .lineSpacing(leading)
             .foregroundStyle(Ink.ink)
             .tint(Ink.accentHover)
             .fixedSize(horizontal: false, vertical: true)
+        // Only a row with chips draws through the renderer that grounds them.
+        if showTags, node.tags?.isEmpty == false {
+            text.textRenderer(TagChipGrounds(reference: reference))
+        } else {
+            text
+        }
     }
 }
 
-/// A row's fields, one line each: the field's name, then its values, a
-/// value that is a node a link to it.
+/// A row's fields, one line each, as the Mac's Properties table lists them
+/// (`FieldTable`): the field's current name, then its values, a value that is
+/// a node a link to it; a time Aleph fills in, in the muted ink; or
+/// "Required" on an empty field a tag requires, as the Mac marks it.
 struct FieldsView: View {
-    let fields: [FieldValues]
+    let lines: [FieldTable.Line]
 
     @Environment(Graph.self) private var graph
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            ForEach(fields, id: \.field) { f in
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(graph.snapshot?.fields[f.field]?.name ?? f.field)
+            ForEach(lines, id: \.field) { line in
+                HStack(alignment: alignment(of: line), spacing: 8) {
+                    Text(graph.snapshot?.fields[line.field]?.name ?? line.field)
                         .foregroundStyle(Ink.faint)
                         .frame(width: 96, alignment: .leading)
                         .lineLimit(1)
-                    Text(values(f.values, field: f.field))
-                        .foregroundStyle(Ink.ink)
-                        .tint(Ink.accentHover)
-                        .fixedSize(horizontal: false, vertical: true)
+                    cell(line)
                 }
                 .font(Face.text(.subheadline))
             }
         }
+    }
+
+    private func alignment(of line: FieldTable.Line) -> VerticalAlignment {
+        guard case .values = line.cell, Self.isYesNo(line.field, in: graph.snapshot) else { return .firstTextBaseline }
+        return .center
+    }
+
+    @ViewBuilder private func cell(_ line: FieldTable.Line) -> some View {
+        switch line.cell {
+        case .values(let values):
+            if let ticks = Self.ticks(values, field: line.field, in: graph.snapshot) {
+                // A yes/no value is the task's box, read only: ticked for yes (#1782).
+                HStack(spacing: 6) {
+                    ForEach(Array(ticks.enumerated()), id: \.offset) { _, yes in
+                        TaskBox(done: yes)
+                            .accessibilityElement()
+                            .accessibilityLabel(yes ? "Yes" : "No")
+                    }
+                }
+            } else {
+                Text(self.values(values, field: line.field))
+                    .foregroundStyle(Ink.ink)
+                    .tint(Ink.accentHover)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        case .time(let value):
+            // The node's own time, read only, labelled as the field's Show setting says (`DateLabel`).
+            Text(DateLabel.text(value, show: .init(graph.snapshot?.fields[line.field]?.dateShow)) ?? value)
+                .foregroundStyle(Ink.muted)
+                .fixedSize(horizontal: false, vertical: true)
+        case .required:
+            // The desktop's hint: the caption size, semibold, in the warning ink, its letters spaced 0.04 em.
+            Text("Required")
+                .font(Face.text(.caption, weight: .semibold))
+                .tracking(0.5)
+                .foregroundStyle(Ink.warn)
+                .accessibilityLabel("Required. One of this node’s tags requires this property.")
+        }
+    }
+
+    /// Whether the field is a yes/no one, which the Mac draws as a checkbox.
+    static func isYesNo(_ field: String, in snapshot: GraphSnapshot?) -> Bool {
+        snapshot?.fields[field]?.type == "boolean"
+    }
+
+    /// A yes/no field's values as boxes, ticked for `true` as the Mac reads a value; nil for any other field.
+    static func ticks(_ values: [String], field: String, in snapshot: GraphSnapshot?) -> [Bool]? {
+        guard isYesNo(field, in: snapshot), !values.isEmpty else { return nil }
+        return values.map { (snapshot?.nodes[$0]?.title ?? $0).lowercased() == "true" }
     }
 
     private func values(_ values: [String], field: String) -> AttributedString {

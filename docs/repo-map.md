@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 826, most imported first.
+Showing 50 of 829, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 262 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 103 files
@@ -80,6 +80,7 @@ Showing 40 of 112, most imported first.
 - `parseSolePlacementHeading` (function) packages/org/src/links.ts, 5 files
 - `yearFile` (function) packages/org/src/folder.ts, 5 files
 - `PartRead` (interface) packages/org/src/part.ts, 4 files
+- `PropertyDef` (interface) packages/org/src/serialize-types.ts, 4 files
 - `SerializeData` (interface) packages/org/src/serialize-types.ts, 4 files
 - `buildPropertySlugIndex` (function) packages/org/src/slugify.ts, 4 files
 - `createdOfId` (function) packages/org/src/timestamp.ts, 4 files
@@ -89,7 +90,6 @@ Showing 40 of 112, most imported first.
 - `ANCHOR_FILE` (const) packages/org/src/folder.ts, 3 files
 - `CALENDAR_DIR` (const) packages/org/src/folder.ts, 3 files
 - `PROPERTIES_KIND` (const) packages/org/src/types.ts, 3 files
-- `PropertyDef` (interface) packages/org/src/serialize-types.ts, 3 files
 - `drawerId` (function) packages/org/src/drawer-id.ts, 3 files
 - `extractInlineLinks` (function) packages/org/src/property-values.ts, 3 files
 - `formatOrgTimestamp` (function) packages/org/src/timestamp.ts, 3 files
@@ -133,17 +133,17 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1782, most imported first.
+Showing 60 of 1790, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 154 files
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 137 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 138 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 55 files
 - `nowMs` (function) packages/desktop/electron/main/services/context.ts, 42 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files
 - `SessionOpen` (interface) packages/desktop/electron/main/session/context.ts, 17 files
 - `pluckGet` (function) packages/desktop/electron/main/services/sql-rows.ts, 16 files
 - `positionAfterLast` (function) packages/desktop/electron/main/services/positions.ts, 16 files
-- `stripOrgLinks` (function) packages/desktop/electron/main/services/org-links.ts, 14 files
+- `stripOrgLinks` (function) packages/desktop/electron/main/services/org-links.ts, 15 files
 - `auditScope` (function) packages/desktop/electron/main/audit.ts, 13 files
 - `isCalendarBlock` (function) packages/desktop/electron/main/services/calendar-blocks.ts, 13 files
 - `readOrgFileRecords` (function) packages/desktop/electron/main/org-file-state.ts, 13 files
@@ -166,6 +166,7 @@ Showing 60 of 1782, most imported first.
 - `WriteSteps` (interface) packages/desktop/electron/main/services/context.ts, 9 files
 - `blobId` (function) packages/desktop/electron/main/org-file-state.ts, 9 files
 - `buildAncestorPaths` (function) packages/desktop/electron/main/services/ancestor-paths.ts, 9 files
+- `effectiveFieldIds` (function) packages/desktop/electron/main/services/tag-lineage.ts, 9 files
 - `fieldCount` (function) packages/desktop/electron/main/services/node-places.ts, 9 files
 - `getBlockView` (function) packages/desktop/electron/main/services/views.ts, 9 files
 - `lineageOf` (function) packages/desktop/electron/main/services/tag-lineage.ts, 9 files
@@ -174,17 +175,16 @@ Showing 60 of 1782, most imported first.
 - `restTriggers` (function) packages/desktop/electron/main/db/triggers.ts, 9 files
 - `syncTagTemplate` (function) packages/desktop/electron/main/services/tag-blocks.ts, 9 files
 - `updateBlock` (function) packages/desktop/electron/main/services/block-edits.ts, 9 files
+- `BehindEntry` (interface) packages/desktop/electron/main/services/labels-behind.ts, 8 files
 - `addPropertyValue` (function) packages/desktop/electron/main/services/block-properties.ts, 8 files
 - `addTag` (function) packages/desktop/electron/main/services/tag-edits.ts, 8 files
 - `blocksAtOrBelow` (function) packages/desktop/electron/main/services/tag-lineage.ts, 8 files
-- `effectiveFieldIds` (function) packages/desktop/electron/main/services/tag-lineage.ts, 8 files
 - `fieldCountSql` (const) packages/desktop/electron/main/services/node-places.ts, 8 files
 - `getTagContainer` (function) packages/desktop/electron/main/services/tag-blocks.ts, 8 files
 - `openDatabase` (function) packages/desktop/electron/main/db/index.ts, 8 files
 - `runSteps` (function) packages/desktop/electron/main/services/write-line.ts, 8 files
 - `settleCalendarTags` (function) packages/desktop/electron/main/services/calendar-tags.ts, 8 files
 - `trashBlock` (function) packages/desktop/electron/main/services/trash.ts, 8 files
-- `BehindEntry` (interface) packages/desktop/electron/main/services/labels-behind.ts, 7 files
 - `CELL_FORMULA` (const) packages/desktop/electron/main/services/formula-cells.ts, 7 files
 - `OrgFileRecord` (interface) packages/desktop/electron/main/org-file-state.ts, 7 files
 - `askAway` (function) packages/desktop/electron/main/workspace-folder.ts, 7 files
@@ -198,7 +198,7 @@ Showing 60 of 1782, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 1997, most imported first.
+Showing 60 of 1998, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 150 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 57 files

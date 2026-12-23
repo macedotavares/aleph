@@ -8,7 +8,7 @@
 // per view, out of the file, as an image's figure is. A local server stands
 // in for the web.
 
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
@@ -287,6 +287,52 @@ ${drawer(ROW)}`
     await expect(card).toHaveCount(1)
     // Nothing of it in the file.
     expect(workspaceText(ws.dir)).not.toContain('LINK_PREVIEW')
+  } finally {
+    await ws.close()
+  }
+})
+
+// The phone draws a card where the Mac does (backlog #1772): a card shown
+// keeps its page's title and site in app data, the phone's snapshot written
+// after the next save carries it, and a card taken off its row forgets it.
+test("a card shown keeps its page for the phone's snapshot, and one taken off forgets it", async () => {
+  const MOSS = `${origin}/moss`
+  const PAGE = { title: 'A Field Guide to Moss', siteName: 'Moss Society' }
+  const source = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** [[${MOSS}]]
+${drawer('md300000-0000-4000-a000-000000000041')}*** A row to type in
+${drawer('md300000-0000-4000-a000-000000000042')}`
+  const ws = await launchWith(source)
+  const read = (path: string): unknown => {
+    try {
+      return JSON.parse(readFileSync(join(ws.dir, path), 'utf8'))
+    } catch {
+      // why: not written yet.
+      return null
+    }
+  }
+  const kept = () => read('userdata/link-previews.json')
+  const carried = () => (read('.aleph/snapshot.json') as { linkPreviews?: unknown } | null)?.linkPreviews ?? null
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Notebook')
+    await switchPreview(page, pills(page).first(), 'Show preview')
+    await expect(page.locator('.web-embed-card')).toHaveCount(1)
+    await page.keyboard.press('Escape')
+    await expect.poll(kept).toEqual([[MOSS, PAGE]])
+    // A save, and the snapshot written after it carries the page, its picture left on the Mac.
+    await page.locator('.block-editor-input', { hasText: 'A row to type in' }).click()
+    await page.keyboard.press(lineEndKey)
+    await page.keyboard.type(' now')
+    await page.locator('.section-title').first().click()
+    await expect.poll(() => workspaceText(ws.dir)).toContain('*** A row to type in now\n')
+    await expect.poll(carried, { timeout: 30_000 }).toEqual({ [MOSS]: PAGE })
+    // Taken off by its ×, its page is forgotten.
+    await page.locator('.web-embed-card').hover()
+    await page.locator('.web-embed-remove').click()
+    await expect(page.locator('.web-embed-card')).toHaveCount(0)
+    await expect.poll(kept).toEqual([])
   } finally {
     await ws.close()
   }

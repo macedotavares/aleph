@@ -14,6 +14,8 @@ struct NodePage: View {
     @State private var open: Set<String> = []
     /// The looks in progress: this page's search, and each search open as a row (backlog #1681).
     @State private var looks = Looks()
+    /// The picture shown full screen, from a tap on its figure (backlog #1771).
+    @State private var pictureShow = PictureShow()
 
     var body: some View {
         if let s = graph.snapshot, let node = s.nodes[id] {
@@ -28,7 +30,13 @@ struct NodePage: View {
         let active = Looks.active(page: id, in: s, rows: rows, open: open)
         let fresh = looks.fresh(active)
         let backlinks = graph.derived.backlinks[id] ?? []
+        let tagged = graph.derived.tagOf[id].flatMap { graph.derived.taggedWith[$0] } ?? []
+        let held = graph.derived.heldBy[id] ?? []
         let madeHere = graph.derived.madeHere[id] ?? []
+        let document = node.layout == "document" ? Outline.document(of: id, in: s) : []
+        let shown = [title == nil ? id : nil].compactMap { $0 }
+            + (node.layout == "document" ? document.map(\.node) : rows.filter { $0.values == nil }.map(\.node))
+            + madeHere + backlinks
         return ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 if title == nil, let cover = node.cover {
@@ -39,7 +47,7 @@ struct NodePage: View {
                 header(node, in: s)
                     .padding(.bottom, 16)
                 if node.layout == "document" {
-                    ForEach(Outline.document(of: id, in: s)) { row in
+                    ForEach(document) { row in
                         if let child = s.nodes[row.node] {
                             DocumentRowView(row: row, node: child)
                         }
@@ -72,27 +80,21 @@ struct NodePage: View {
                         }
                     }
                 }
-                if !backlinks.isEmpty {
-                    Text("Linked from")
-                        .font(Face.text(.footnote, weight: .semibold))
-                        .foregroundStyle(Ink.faint)
-                        .padding(.top, 24)
-                        .padding(.bottom, 4)
-                    ForEach(backlinks, id: \.self) { from in
-                        if let node = s.nodes[from] {
-                            RowView(row: VisibleRow(id: "linked:\(from)", node: from, depth: 0, clone: false, cycle: false), node: node, isOpen: false) {}
-                        }
-                    }
-                }
+                // The Mac's order: what carries the tag, what mentions the node, then who holds the field.
+                relation("Tagged with this", tagged, key: "tagged", in: s)
+                relation("Mentioned in", backlinks, key: "linked", in: s)
+                relation("Held by", held, key: "held", in: s)
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 40)
             .outlineType()
         }
-        .titleOnceScrolled(title ?? node.title)
+        .picturesFullScreen(pictureShow, urls: pictureURLs(of: shown, in: s))
+        .titleOnceScrolled(title ?? RowText.titled(node.title, icon: node.icon))
         .bottomBar()
         .onAppear {
             openAllForScreenshots(in: s)
+            showPictureForScreenshots(pictureURLs(of: shown, in: s))
             // A look begins as the page shows, or a search's row opens: the last one's results are read, then these are kept.
             looks.sync(active)
         }
@@ -100,18 +102,54 @@ struct NodePage: View {
         .onChange(of: active) { _, now in looks.sync(now) }
     }
 
+    /// A section of nodes related to this page: a footnote heading and each node as a closed row.
+    @ViewBuilder
+    private func relation(_ heading: String, _ ids: [String], key: String, in s: GraphSnapshot) -> some View {
+        if !ids.isEmpty {
+            Text(heading)
+                .font(Face.text(.footnote, weight: .semibold))
+                .foregroundStyle(Ink.faint)
+                .padding(.top, 24)
+                .padding(.bottom, 4)
+            ForEach(ids, id: \.self) { from in
+                if let node = s.nodes[from] {
+                    RowView(row: VisibleRow(id: "\(key):\(from)", node: from, depth: 0, clone: false, cycle: false), node: node, isOpen: false) {}
+                }
+            }
+        }
+    }
+
     private func header(_ node: SnapshotNode, in s: GraphSnapshot) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             if let title {
                 Text(title).font(Face.title(.title2)).foregroundStyle(Ink.ink)
             } else {
-                RowContent(id: id, node: node, font: Face.title(.title2))
+                RowContent(id: id, node: node, font: Face.title(.title2), reference: .title)
+                // A picture's own page shows it under its name, as the Mac's file page does.
+                RowPictures(node: node)
+            }
+            // The node's other names, as the Mac's "Also" line under its title.
+            let names = PageLines.otherNames(of: node)
+            if !names.isEmpty {
+                PageLines.also(names).font(Face.text(.footnote))
             }
             if let note = node.note, !note.isEmpty {
                 Text(note).font(Face.text(.subheadline)).foregroundStyle(Ink.muted)
             }
-            if let fields = node.fields, !fields.isEmpty {
-                FieldsView(fields: fields).padding(.top, 4)
+            // Where it was made, the place alone, opening its page.
+            if let place = PageLines.madeIn(node, in: s) {
+                HStack(spacing: 4) {
+                    Text("Made in").foregroundStyle(Ink.muted)
+                    NavigationLink(value: Route.node(place.id)) {
+                        Text(place.name).foregroundStyle(Ink.muted).underline(color: Ink.ruleStrong)
+                    }
+                    .buttonStyle(.plain)
+                }
+                .font(Face.text(.footnote))
+            }
+            let lines = FieldTable.lines(of: node, in: s)
+            if !lines.isEmpty {
+                FieldsView(lines: lines).padding(.top, 4)
             }
             if let filter = node.filter, node.kind != "search" {
                 FilterLine(filter: filter).padding(.top, 4)
@@ -128,10 +166,60 @@ struct NodePage: View {
         #endif
     }
 
+    /// The pictures the page shows, in its order, each once: what the full-screen viewer swipes through.
+    private func pictureURLs(of nodes: [String], in s: GraphSnapshot) -> [URL] {
+        guard let folder = graph.workspace else { return [] }
+        var seen = Set<String>()
+        return nodes.flatMap { s.nodes[$0].map(Picture.paths) ?? [] }
+            .filter { seen.insert($0).inserted }
+            .compactMap { Cover.fileURL($0, in: folder) }
+    }
+
+    /// `-AlephShowPicture <n>` shows the page's picture `n`, from 1, full screen, to check the viewer by screenshot.
+    private func showPictureForScreenshots(_ urls: [URL]) {
+        #if DEBUG
+        let n = UserDefaults.standard.integer(forKey: "AlephShowPicture")
+        guard n > 0, urls.indices.contains(n - 1), pictureShow.url == nil else { return }
+        Task {
+            try? await Task.sleep(for: .seconds(1))
+            pictureShow.url = urls[n - 1]
+        }
+        #endif
+    }
+
     private func toggle(_ key: String) {
         withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : .snappy) {
             if open.contains(key) { open.remove(key) } else { open.insert(key) }
         }
+    }
+}
+
+/// The lines under a page's title that the Mac draws there: the node's other
+/// names after "Also", and "Made in" its place.
+nonisolated enum PageLines {
+    /// The node's other names, none of them empty, in the order it keeps them.
+    static func otherNames(of node: SnapshotNode) -> [String] {
+        (node.aliases ?? []).filter { !$0.isEmpty }
+    }
+
+    /// The line's words as plain text: `Also  Anna  ·  A.`.
+    static func alsoWords(_ names: [String]) -> String {
+        "Also" + names.enumerated().map { ($0 == 0 ? "  " : "  ·  ") + $1 }.joined()
+    }
+
+    /// "Also", then each name with a middle dot between, the word faint and the names muted.
+    static func also(_ names: [String]) -> Text {
+        var line = Text("Also").foregroundStyle(Ink.faint)
+        for (i, name) in names.enumerated() {
+            line = line + Text(i == 0 ? "  " : "  ·  ").foregroundStyle(Ink.faint) + Text(name).foregroundStyle(Ink.muted)
+        }
+        return line
+    }
+
+    /// The place a node was made in, when the snapshot holds it.
+    static func madeIn(_ node: SnapshotNode, in s: GraphSnapshot) -> (id: String, name: String)? {
+        guard let id = node.madeAt, let place = s.nodes[id] else { return nil }
+        return (id, place.title)
     }
 }
 
@@ -150,6 +238,15 @@ private struct TitleOnceScrolled: ViewModifier {
     let title: String
     @State private var scrolled = false
 
+    /// `-AlephScrolled YES` shows the bar's title at rest, to check it by screenshot.
+    private static var showsTitleForScreenshots: Bool {
+        #if DEBUG
+        UserDefaults.standard.bool(forKey: "AlephScrolled")
+        #else
+        false
+        #endif
+    }
+
     func body(content: Content) -> some View {
         content
             .onScrollGeometryChange(for: Bool.self) { geo in
@@ -157,7 +254,7 @@ private struct TitleOnceScrolled: ViewModifier {
             } action: { _, now in
                 scrolled = now
             }
-            .navigationTitle(scrolled ? title : "")
+            .navigationTitle(scrolled || Self.showsTitleForScreenshots ? title : "")
             .navigationBarTitleDisplayMode(.inline)
     }
 }

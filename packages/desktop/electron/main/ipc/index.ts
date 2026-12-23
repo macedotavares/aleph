@@ -45,6 +45,7 @@ import { DEFAULT_WORKSPACE_SETTINGS,
   type RenamedAsset,
   type WorkspaceSettings, IMAGE_EXTENSIONS, present } from '@aleph/shared'
 import { forgetLinkPreview, linkPreview } from '../link-preview.js'
+import { forgetKeptLinkPreview, keepLinkPreview } from '../link-previews-kept.js'
 import { asWindow, changeSeq, currentWindow, sendChangeSet } from './graph-changed.js'
 import { LONG_ROWS, inLine } from '../services/write-line.js'
 import { outlineEditSteps } from '../services/outline-edit.js'
@@ -85,6 +86,8 @@ export interface IpcDeps {
   /** Null until a workspace is open — the setup screen runs without one. */
   getCtx: () => Ctx | null
   appDataDir: string
+  /** The data folders of the channels whose workspaces this run never opens (../channel.ts). */
+  refusedData: readonly string[]
   getWorkspaceStatus: () => WorkspaceStatus
   /** The person's skip of the opening card's wait for the workspace's base (#1378). */
   skipBaseWait: () => void
@@ -410,7 +413,7 @@ export function registerIpc(deps: IpcDeps): void {
   handleFromApp('aleph:take_unread_files', () => deps.takeUnread?.() ?? [])
   // A folder with no settings yet starts from the open workspace's (V2).
   handleFromApp('aleph:open_workspace_dir', (_e, dir: string) =>
-    { openWorkspaceDir(deps.appDataDir, dir, deps.switchWorkspace, openDir()) },
+    { openWorkspaceDir(deps.appDataDir, dir, deps.switchWorkspace, openDir(), deps.refusedData) },
   )
   handleFromApp('aleph:create_workspace', (_e, dir: string) =>
     { createWorkspace(deps.appDataDir, dir, deps.switchWorkspace, openDir()) },
@@ -831,8 +834,13 @@ export function registerIpc(deps: IpcDeps): void {
       return next
     }),
   )
-  handleFromApp('aleph:link_preview', (_e, url: string) => linkPreview(String(url)))
-  handleFromApp('aleph:forget_link_preview', (_e, url: string) => { forgetLinkPreview(String(url)) })
+  // A card shown keeps its page for the phone's snapshot, and one taken off or read afresh forgets it (backlog #1772).
+  handleFromApp('aleph:link_preview', (_e, url: string) => linkPreview(String(url)).then((p) => keepLinkPreview(deps.appDataDir, p)))
+  handleFromApp('aleph:forget_link_preview', (_e, url: string) => {
+    const address = String(url)
+    forgetLinkPreview(address)
+    forgetKeptLinkPreview(deps.appDataDir, address)
+  })
   // A site's icon, before each of its links' pills, where it shows (`siteIconShows`, docs/plans/web-link-pill.md).
   handleFromApp('aleph:site_icon', (_e, site: string) => siteIcon(deps.appDataDir, previews(), String(site)))
   // Settings › Previews' switch (docs/plans/web-link-pill.md): a link gets its preview automatically, from every site not switched off.

@@ -28,13 +28,19 @@ struct DocumentRowView: View {
                 if let task = node.task {
                     TaskBox(done: task == "done").frame(height: line)
                 }
-                if let depth = row.heading {
-                    RowContent(id: row.node, node: node, font: Self.headingFont(depth))
-                } else {
-                    RowContent(id: row.node, node: node)
+                VStack(alignment: .leading, spacing: 3) {
+                    if let depth = row.heading {
+                        RowContent(id: row.node, node: node, font: Self.headingFont(depth), reference: depth <= 2 ? .title : .geist)
+                    } else {
+                        RowContent(id: row.node, node: node)
+                    }
+                    // Its pictures under its text, as on an outline's row (backlog #1771).
+                    RowPictures(node: node)
                 }
                 Spacer(minLength: 0)
             }
+            // A web link's card, where the Mac shows one (backlog #1772).
+            LinkCardsView(node: node)
             if let note = node.note, !note.isEmpty {
                 Text(note)
                     .font(Face.text(.footnote))

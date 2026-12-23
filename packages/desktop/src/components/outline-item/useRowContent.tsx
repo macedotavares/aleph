@@ -30,7 +30,7 @@ import { typeHeldKeysInto } from '../../lib/held-keys.js'
 import { useNoteSlot } from '../../hooks/useBlockNote.js'
 import { BlockNote } from '../BlockNote.js'
 import { useCollapsedKeys } from '../../contexts/CollapseContext.js'
-import { previewsNow } from '../../lib/preview-sites.js'
+import { forgetCardPage, previewsNow } from '../../lib/preview-sites.js'
 import {
   ensureTrailingTextNode,
   isWebPill,
@@ -366,9 +366,11 @@ export function useRowContent(
   const linkCardOpen = useCallback((href: string) => !isCollapsedKey(linkCardKey(href)), [isCollapsedKey, linkCardKey, figuresShown])
   const toggleLinkCard = useCallback(
     (href: string) => {
+      // A card taken off its row leaves the phone's snapshot too: its page, kept for the phone, is forgotten (backlog #1772).
+      if (linkCardOpen(href)) forgetCardPage(href)
       toggleCollapsedKey(linkCardKey(href))
     },
-    [toggleCollapsedKey, linkCardKey],
+    [toggleCollapsedKey, linkCardKey, linkCardOpen],
   )
   // Previews added automatically (Settings › Previews, off until turned on,
   // and each site's switch): a link that lands in the row opens its card.
