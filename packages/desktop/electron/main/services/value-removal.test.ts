@@ -1,14 +1,16 @@
 // A field's value removed by the user (2026-11-14): the node it named goes to
 // the Trash with it when it lived only in the field and held something, the
 // Trash lists it, and the undo brings both back as they were. A field hidden
-// (its ×) removes each of its values by the same rule (backlog #1840).
+// (its ×) removes each of its values by the same rule (backlog #1840), and so
+// does a connection's property write, whose undo takes the nodes it made away
+// for good (backlog #1852).
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { LIBRARY_BLOCK_ID, present, type FieldAddress } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, present, type ConnectionStep, type FieldAddress } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { renderTrash, trashShown } from '../org-sync/trash-render.js'
@@ -18,6 +20,8 @@ import type { Ctx } from './context.js'
 import { createBlock } from './block-edits.js'
 import { addPropertyValue, getBlockProperties } from './block-properties.js'
 import { removeValue, restoreRemovedValue, hideBlockField, unhideBlockField } from './value-removal.js'
+import { applyStepOps, runTool } from './connection-tools.js'
+import { fieldRowId } from './tag-fields.js'
 
 const STAMP = '[2026-11-14 Fri 09:00]'
 const h = (lvl: number, title: string, id: string, extra = '') =>
@@ -26,6 +30,7 @@ const id = (n: number) => `vr000000-0000-4000-a000-0000000000${String(n).padStar
 const MEETING = id(1)
 const ANA = id(2)
 const WHO = id(3)
+const LEAD = id(4)
 
 // A meeting whose participants field names Ana, who has a place on Home.
 const SOURCE =
@@ -35,6 +40,7 @@ const SOURCE =
   h(3, 'Ana', ANA) +
   h(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
   h(3, 'participantes', WHO, ':TYPE: free\n:MULTI: true\n') +
+  h(3, 'lead', LEAD, ':TYPE: free\n:MULTI: false\n') +
   // The anchors a load would make, written, so a load of the saved files makes none anew.
   h(1, 'Library', '00000000-0000-0000-0000-000000000002') +
   h(1, 'Calendar', '00000000-0000-0000-0000-000000000003')
@@ -60,9 +66,10 @@ const field = (): FieldAddress => {
 }
 
 /** A node made in the field, as the value cell makes one: no place, then the value. */
-function madeInField(content: string): { node: string; value: string } {
+function madeInField(content: string, propertyId = WHO): { node: string; value: string } {
   const node = createBlock(ctx(), content, null, null, '').block.id
-  const value = addPropertyValue(ctx(), field(), content, node)
+  const address = propertyId === WHO ? field() : { id: fieldRowId(MEETING, propertyId), blockId: MEETING, propertyId }
+  const value = addPropertyValue(ctx(), address, content, node)
   return { node, value: value.id }
 }
 
@@ -171,5 +178,66 @@ describe('a field hidden by its × (backlog #1840)', () => {
     expect(loadReadsOtherwise()).toEqual([])
     // The redo takes it to the Trash again.
     expect(hideBlockField(ctx(), MEETING, WHO).trashed).toEqual([node])
+  })
+})
+
+describe("a connection's property write (backlog #1852)", () => {
+  const step = async (name: string, args: Record<string, unknown>): Promise<ConnectionStep> => present((await runTool(ctx(), 'Claude', name, args)).step)
+  const undo = (s: ConnectionStep) => applyStepOps(ctx(), s.undo, null)
+  const redo = (s: ConnectionStep) => applyStepOps(ctx(), s.redo, 'Claude')
+  const exists = (blockId: string) => db.prepare('SELECT 1 FROM blocks WHERE id = ?').get(blockId) !== undefined
+  const lead = () => getBlockProperties(ctx(), MEETING).find((p) => p.propertyId === LEAD)?.values.map((v) => v.refBlockId) ?? []
+
+  it('clear_property takes a node made in the field to the Trash, and its undo and redo leave what a load of the files builds', async () => {
+    const { node } = madeInField('Wren')
+    const cleared = await step('clear_property', { id: MEETING, property: 'participantes' })
+    expect(loadReadsOtherwise()).toEqual([])
+    expect(trashShown(db).map((t) => t.id)).toContain(node)
+    expect(db.prepare('SELECT value_from FROM trash WHERE block_id = ?').pluck().get(node)).toBe(JSON.stringify({ holderId: MEETING, fieldId: WHO }))
+    undo(cleared)
+    expect(inTrash(node)).toBe(false)
+    expect(places(node)).toEqual([])
+    expect(values()).toEqual([ANA, node])
+    expect(loadReadsOtherwise()).toEqual([])
+    redo(cleared)
+    expect(inTrash(node)).toBe(true)
+    expect(loadReadsOtherwise()).toEqual([])
+    undo(cleared)
+    expect(values()).toEqual([ANA, node])
+    expect(places(node)).toEqual([])
+  })
+
+  it('set_property on a single field takes the value it replaces to the Trash, and its undo takes the node it made away for good', async () => {
+    const { node: wren } = madeInField('Wren', LEAD)
+    const set = await step('set_property', { id: MEETING, property: 'lead', value: 'Ivo' })
+    const ivo = present(lead()[0])
+    expect(inTrash(wren)).toBe(true)
+    expect(loadReadsOtherwise()).toEqual([])
+    undo(set)
+    expect(lead()).toEqual([wren])
+    expect(places(wren)).toEqual([])
+    expect(exists(ivo)).toBe(false)
+    expect(trashShown(db)).toEqual([])
+    expect(loadReadsOtherwise()).toEqual([])
+    // The redo makes the same node again, so the next undo finds it.
+    redo(set)
+    expect(lead()).toEqual([ivo])
+    expect(inTrash(wren)).toBe(true)
+    expect(loadReadsOtherwise()).toEqual([])
+    undo(set)
+    expect(lead()).toEqual([wren])
+    expect(exists(ivo)).toBe(false)
+    expect(loadReadsOtherwise()).toEqual([])
+  })
+
+  it("set_property's undo on a field of several takes its values off with nothing in the Trash, and gives back the ones it had", async () => {
+    const { node } = madeInField('Wren')
+    const set = await step('set_property', { id: MEETING, property: 'participantes', value: 'Ivo' })
+    expect(trashShown(db)).toEqual([])
+    undo(set)
+    expect(values()).toEqual([ANA, node])
+    expect(trashShown(db)).toEqual([])
+    expect(places(node)).toEqual([])
+    expect(loadReadsOtherwise()).toEqual([])
   })
 })

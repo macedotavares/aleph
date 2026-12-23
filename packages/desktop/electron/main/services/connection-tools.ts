@@ -44,6 +44,7 @@ import { convertToClone } from './clones.js'
 import { getBlockReferences } from './references.js'
 import { bareKeys } from './adhoc-properties.js'
 import { makingDrawnCopies, rowsWithDrawn } from './connection-drawn.js'
+import { fieldWriteStep } from './connection-field-step.js'
 import { buildAncestorPaths, pathParentId } from './ancestor-paths.js'
 import { stripOrgLinks } from './org-links.js'
 import { soleLinkTarget } from './canonical.js'
@@ -885,9 +886,9 @@ const propertyTool =
     const slug = made ? slugifyPropertyName(field) : null
     const before = fieldValues(ctx, id, field, (p) => p.key === field || (p.propertyId === null && p.key === slug))
     const redo: WorkspaceOp[] = clear ? [{ op: 'unfield', id, field }] : propertyRedo(ctx, x, id, def)
-    const undo: WorkspaceOp[] = [{ op: 'unfield', id, field }, ...before]
     const first: WorkspaceOp[] = made ? [{ op: 'define', field, type: 'free', multi: true }, ...redo] : redo
-    return write(ctx, app, `${field} of ${labelOf(ctx, id)}`, { redo, undo, first })
+    // Its undo and redo follow the nodes the write made and put in the Trash (backlog #1852).
+    return fieldWriteStep(ctx.db, id, field, before, () => write(ctx, app, `${field} of ${labelOf(ctx, id)}`, { redo, undo: [], first }))
   }
 
 const tagTool =
