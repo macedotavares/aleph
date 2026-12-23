@@ -155,6 +155,17 @@ describe('identity on', () => {
     })
   }
 
+  it('chooses the key store once the app is ready, since safeStorage says no before it', async () => {
+    const r = rig(DEV_NAME, { ALEPH_IDENTITY: '1' })
+    r.safeStorage.available = false
+    let ready: () => void = () => undefined
+    r.start({ ready: new Promise<void>((resolve) => (ready = resolve)) })
+    // The store comes up as the app becomes ready: the choice made now would have been a passphrase.
+    r.safeStorage.available = true
+    ready()
+    expect(await call('identity:state')).toMatchObject({ available: true, status: 'none', keyStore: 'system' })
+  })
+
   it('answers a wrong sheet word as a result', async () => {
     const r = rig(SERVER_NAME)
     r.start()

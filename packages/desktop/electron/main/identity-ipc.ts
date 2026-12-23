@@ -54,6 +54,11 @@ export interface IdentityStart {
   computerName: () => string | null
   /** Defaults to this process's platform. */
   platform?: NodeJS.Platform
+  /**
+   * Settles when the app is ready (`app.whenReady()`). `safeStorage` answers "not available" until then, and the
+   * app starts the channels before it, so the store is chosen after it. Absent, the service starts at once.
+   */
+  ready?: Promise<unknown>
 }
 
 const UNAVAILABLE: IdentityResult<never> = { ok: false, reason: 'unavailable' }
@@ -130,6 +135,7 @@ function register(): void {
 async function makeService(options: IdentityStart, dir: string): Promise<IdentityService | null> {
   const platform = options.platform ?? process.platform
   try {
+    await options.ready
     const recorded = readKeystore(dir)
     const store = await chooseStore({ recorded: recorded === UNREADABLE ? null : recorded, safeStorage: options.safeStorage, platform, env: options.env })
     return new IdentityService({

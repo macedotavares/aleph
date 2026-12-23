@@ -487,6 +487,8 @@ function bootstrap(): void {
     appName: app.getName(),
     env: process.env,
     safeStorage,
+    // `safeStorage` says "not available" until the app is ready, and this runs before it.
+    ready: app.whenReady(),
     windows: () => BrowserWindow.getAllWindows(),
     workspaceFolder: () => {
       const open = current.getStatus()
