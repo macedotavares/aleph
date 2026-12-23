@@ -7867,6 +7867,14 @@ button.day-heading-label:hover {
   -webkit-app-region: no-drag;
 }
 
+/* The window bar's + and a page's + Add tab ride in a slot the strip's layout
+   moves on the row spring (TabBar.tsx): the slot's transform is motion's, the
+   button's its own. */
+.titlebar-tabs-end {
+  display: flex;
+  flex: none;
+}
+
 /* Quick capture's window (W2, docs/plans/tabs-and-windows.md; design-system
    D74): the row's box at the top of a clear window, the rest left for its
    menus and for clicks through to the app below. The box is opaque, as its
