@@ -66,6 +66,8 @@ A node:
 | `implied?` | the tags a Calendar level gives it (Settings › Calendar, `docs/plans/calendar-tags.md`), by name: no chip shows them, and their fields come before those of its `tags` (since 2026-12-23) |
 | `hidden?` | the fields its tags give that × took off it, by definition id: one shows nowhere while it holds no value (since 2026-12-23) |
 | `view?` | on a search node, its view: what each result shows besides its text and what the view chip names (below, since 2026-12-23) |
+| `layout?` | how its rows lay out when they don't lay out as the outline (`:LAYOUT:`, `docs/plans/page-layouts.md`): `document`, `tabs` or `cards`. A reader draws a layout it doesn't know as the outline (since 2026-12-12: a reader that knows none of it draws the outline, so the version stays 1) |
+| `cards?` | on a node whose `layout` is `cards`, what its cards draw besides their rows' text (below, since 2026-12-23) |
 
 A run: `{ s, em?, t }` where `s` is its text, `em` its emphasis
 (`bold`, `italic`, `underline`, `strike`, `highlight`), and `t` one of:
@@ -189,6 +191,40 @@ The chip names the view as the desktop's does: the layout when it is Document, t
 `Text ↑`, a field's name and its arrow), `By` and the group's field, `Done hidden`, `Paths`, and `Shows`
 with the fields `show` names, each part apart from the next by ` · `. A reader that doesn't know the key
 draws the results as before, so the version stays 1.
+
+A Cards list's cards (backlog #1773, `docs/plans/page-layouts.md`), `cards?` on a node whose `layout` is
+`cards`: `{ fit?, pictures?, fields? }`. The desktop works them out as it lays the list out on its own
+screen, so a reader draws what the desktop draws and needs none of its rules. Each card is one of the
+node's `rows`, or of its `results` on a search node, and the two maps key a card by that row's id. A card
+neither map names draws its text alone.
+
+- `fit`: `true` when the pictures show whole in their band. When it is left out, a picture fills its band,
+  cropped at its centre.
+- `pictures`: each card's picture, its path in the folder (`assets/NAME`). It is the node's cover, or the
+  first image among the card's values in the field the list's view names, as the view says. A card with
+  none draws no band.
+- `fields`: the fields each card shows under its text, in order, by their definitions' ids, each a key of
+  `fields`. They are the fields the view's Show names, or, when it names none, the card's own first three
+  that hold a value. A card shows its own values in them (its `fields`), each as a search result shows a
+  field (above). A field whose value the card's node doesn't carry shows nothing, and never "Required".
+
+The desktop leaves `cards` out when no card draws a picture or a field and the pictures fill their bands.
+A reader that knows none of it draws each card with its text alone, so the version stays 1. A list of
+three cards, its pictures shown whole, with covers on the first two and a rating on the first and the last:
+
+```json
+"cards": {
+  "fit": true,
+  "pictures": {
+    "f3000000-0000-4000-a000-000000000002": "assets/pear-tree.jpg",
+    "f3000000-0000-4000-a000-000000000003": "assets/greenhouse.png"
+  },
+  "fields": {
+    "f3000000-0000-4000-a000-000000000002": ["01a15854-6c8a-7be2-ac01-7de1192d19c1"],
+    "f3000000-0000-4000-a000-000000000004": ["01a15854-6c8a-7be2-ac01-7de1192d19c1"]
+  }
+}
+```
 
 Every id the snapshot names is a node it holds.
 

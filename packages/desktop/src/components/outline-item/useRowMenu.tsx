@@ -12,7 +12,6 @@ import { selectedTagTargets } from '../../lib/selected-tag-targets.js'
 import { isImageFileName, isSchemaContainerKind, FAVORITES_BLOCK_ID, CODE_KIND, present } from '@aleph/shared'
 import type { MenuExtra } from '../BlockContextMenu.js'
 import { showToast } from '../../lib/toast.js'
-import { useEditLinkLabel } from '../../hooks/useEditLinkLabel.js'
 import { useWrapEntries } from '../../hooks/useWrapRows.js'
 import { removableLink, useRemoveLink } from '../../hooks/useRemoveLink.js'
 import { useOutlinerContext } from '../../contexts/OutlinerContext.js'
@@ -61,12 +60,12 @@ export function useRowMenu(
     blockNote,
     committedContent,
     isVirtualPill,
+    keepLink,
     linkCardKey,
     linkCardOpen,
     openNote,
     renameChip,
     rowLinks,
-    setKeeping,
     setWebLabelAnchor,
     toggleLinkCard,
   } = fromContent
@@ -182,9 +181,6 @@ export function useRowMenu(
         ensureExpanded(linkCardKey(href))
       })
   }
-  const keepLink = (url: string, pill: HTMLElement | null) => {
-    setKeeping((was) => ({ url, title: (pill?.textContent ?? '').trim() || url, ask: (was?.ask ?? 0) + 1 }))
-  }
   const rowPill = () => divRef.current?.querySelector<HTMLElement>('.web-link[data-href], .auto-link[data-href]') ?? null
   const menuLink = menuWeb !== null && (menuWeb.pill !== null || menuWeb.url === rowLink) ? menuWeb : null
   const removeLink = useRemoveLink()
@@ -252,8 +248,6 @@ export function useRowMenu(
           // A link with a label, back to plain text (#113), as the toolbar's Remove link.
           ...(removableLink(unlinkable) ? [{ label: 'Remove link', onSelect: () => void removeLink(unlinkable) }] : []),
         ]
-  // The same edit a link pill's Edit label makes (`useEditLinkLabel`), on the row's web link.
-  const editLinkLabel = useEditLinkLabel(divRef, item.block.id)
   // Put under a new row (#143) and Unwrap (#150), on a row of the tree where
   // Duplicate is offered: one list's rows under a row made in their place,
   // the caret in it; a row's own rows lifted into its place, the row deleted.
@@ -351,10 +345,8 @@ export function useRowMenu(
   }
 
   return {
-    editLinkLabel,
     handleRowContextMenu,
     hoistFromBullet,
-    keepLink,
     menuBase,
     menuBatch,
     menuMultiTagIds,

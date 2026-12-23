@@ -145,6 +145,19 @@ nonisolated struct SnapshotNode: Decodable, Sendable {
     var view: SnapshotView? = nil
     /// A code block's language as the Mac colours it, a highlight.js id (`python`); none when its header names none the Mac colours (backlog #1781).
     var codeLanguage: String? = nil
+    /// What a node laid out as Cards draws on each card besides its text, as the Mac worked it out (backlog #1773).
+    var cards: SnapshotCards? = nil
+}
+
+/// The pictures and fields of a Cards list's cards, each by the id of a row the node holds
+/// (its `results` on a search node). `SnapshotCards` in the contract.
+nonisolated struct SnapshotCards: Decodable, Sendable, Equatable {
+    /// The pictures show whole in their band, not cropped to fill it.
+    var fit: Bool? = nil
+    /// A card's picture, its path in the folder; a card with none draws no band.
+    var pictures: [String: String]? = nil
+    /// A card's fields, the ids of those it shows in order.
+    var fields: [String: [String]]? = nil
 }
 
 /// A search node's view as its drawer keeps it (`:SORT:`, `:GROUP:`, `:FILTER:`, `:SHOW:`).

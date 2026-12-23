@@ -186,6 +186,12 @@ export interface SnapshotNode {
    */
   layout?: ViewLayout
   /**
+   * What a node laid out as Cards draws on each card, as the Mac works it
+   * out (backlog #1773): on a node whose `layout` is `cards` alone, keyed by
+   * the ids of its `rows`, or of its `results` on a search node.
+   */
+  cards?: SnapshotCards
+  /**
    * A search node's view (backlog #1778): what its results show besides
    * their text, and what its view chip names. None when the view sets none
    * of it.
@@ -286,6 +292,16 @@ export interface SnapshotView {
   show?: string[]
   /** Each result shows its path above it, which a reader works out from the rows that hold it. */
   paths?: true
+}
+
+/** The pictures and fields of a Cards list's cards, each by the id of a row the node holds. */
+export interface SnapshotCards {
+  /** The pictures show whole in their band, not cropped to fill it. */
+  fit?: true
+  /** A card's picture, the path in the folder; a card with none draws no band. */
+  pictures?: Record<string, string>
+  /** A card's fields, the ids of the fields it shows in order; a card with none shows none. */
+  fields?: Record<string, string[]>
 }
 
 /** A filtered list as the Mac shows it: the rows its filter matches, each under its parents. */

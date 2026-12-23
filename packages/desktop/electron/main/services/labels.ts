@@ -289,6 +289,11 @@ export function deferredIds(db: Database): string[] {
   return [...(deferred.get(db)?.keys() ?? [])]
 }
 
+/** Each block whose typing defers its labels, with the text they still read: a large save's job defers them too (#1789). */
+export function deferredLabels(db: Database): Array<[string, string]> {
+  return [...(deferred.get(db)?.entries() ?? [])]
+}
+
 /** Every block whose labels still wait: the workspace is closing. */
 export function settleAllLabels(ctx: Ctx): void {
   for (const id of deferredIds(ctx.db)) settleLabels(ctx, id)
