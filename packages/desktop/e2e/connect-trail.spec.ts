@@ -46,6 +46,8 @@ const pane = (page: Page) => page.locator('.helper-pane')
 async function openConnect(page: Page, from: string) {
   await rowOf(page, from).click({ button: 'right' })
   await page.locator('.block-context-menu-item', { hasText: 'Connect…' }).click()
+  // Off the picker, which opens under the pointer: a row drawn there takes the highlight.
+  await page.mouse.move(0, 0)
   await expect(pane(page)).toBeVisible()
   await expect(page.locator('.picker-popover')).toBeVisible()
   await expect(page.locator('.picker-search')).toBeFocused()
@@ -54,7 +56,10 @@ async function openConnect(page: Page, from: string) {
 async function connect(page: Page, from: string, to: string) {
   await openConnect(page, from)
   await page.keyboard.type(to)
-  await expect(page.locator('.picker-item .suggestion-row-title').first()).toHaveText(to)
+  // The row Enter takes: the list that answers what was typed puts it first,
+  // and until it comes the row under the pointer that chose Connect… holds
+  // the keyboard (Linux; the Mac's test window is hidden, so it has none).
+  await expect(page.locator('.picker-item.is-active .suggestion-row-title')).toHaveText(to)
   await page.keyboard.press('Enter')
   await expect(pane(page).locator('.connect-question')).toHaveText(`${from} → ${to}`)
 }
