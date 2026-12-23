@@ -131,9 +131,11 @@ test('a press on a web link in a page title selects it and shows its toolbar, as
         .locator('button')
         .evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label'))),
     ).toEqual(['Open link', 'Copy address', 'Keep page', 'Edit link', 'Remove link'])
+    // The toolbar sits clear of the pill: a title is near the top of the view,
+    // where the toolbar flips below its anchor (FloatingToolbar, D15).
     const bar = present(await toolbar(page).boundingBox())
     const pill = present(await link.boundingBox())
-    expect(bar.y + bar.height).toBeLessThanOrEqual(pill.y)
+    expect(bar.y + bar.height <= pill.y || bar.y >= pill.y + pill.height).toBe(true)
 
     // Cmd+C on the selected pill copies its link as Org writes it.
     await ws.app.evaluate(({ clipboard }) => clipboard.writeText(''))
