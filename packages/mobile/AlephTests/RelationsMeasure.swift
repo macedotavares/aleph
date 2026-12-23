@@ -171,6 +171,11 @@ private func median(_ runs: Int, _ work: () async -> Void) async -> Double {
         var mentions: [RelationIndex.Entry] = []
         let unlinkedMs = await median(5) { mentions = index!.unlinked(of: "p0", in: derived.relations) }
         #expect(mentions.count > 1_000)
-        print(String(format: "[measure] 100,000 nodes: Derived.of %.0f ms, SearchIndex.of %.0f ms (medians of 5); groups(of:) on the heaviest page %.3f ms (median of 21); its Unlinked mentions %.1f ms, %d entries (median of 5)", derivedMs, searchMs, groupsMs, unlinkedMs, mentions.count))
+        // The paths above the first forty rows of the page's biggest group, a screen's worth (step 5: drawn as a row comes on screen).
+        let screen = Array((groups.max { $0.entries.count < $1.entries.count }?.entries ?? []).prefix(40))
+        var drawn = 0
+        let pathsMs = await median(21) { drawn = screen.filter { index!.crumbItems(of: $0.node, trail: true, through: $0.place) != nil }.count }
+        #expect(drawn > 0)
+        print(String(format: "[measure] 100,000 nodes: Derived.of %.0f ms, SearchIndex.of %.0f ms (medians of 5); groups(of:) on the heaviest page %.3f ms (median of 21); its Unlinked mentions %.1f ms, %d entries (median of 5); the paths of 40 rows %.3f ms, %d drawn (median of 21)", derivedMs, searchMs, groupsMs, unlinkedMs, mentions.count, pathsMs, drawn))
     }
 }
