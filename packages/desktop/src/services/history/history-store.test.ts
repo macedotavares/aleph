@@ -1,4 +1,4 @@
-import { LIBRARY_BLOCK_ID, present, PROPERTIES_BLOCK_ID, type BlockWithPlacement, type DeletedTag, type DissolvedLibraryNode, type OutlineOp, type PasteReceipt, type ReplacedTag } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, present, PROPERTIES_BLOCK_ID, type BlockWithPlacement, type DeletedTag, type DissolvedLibraryNode, type OutlineOp, type PasteReceipt, type ReplacedTag, type TrashValueFrom } from '@aleph/shared'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { historyStore } from './history-store.js'
 import { recordDeleteTag, recordDissolveLibraryNode, recordReplaceTag, setRawForRecord } from './record.js'
@@ -11,6 +11,8 @@ const answers = (method: string, args: unknown[], calls: Recorder['calls']): unk
   // Some methods need a non-undefined return shape.
   if (method === 'addPropertyValue') return { id: 'pv-new' }
   if (method === 'dissolveLibraryNode') return { ...EMPTY_RECEIPT, copies: [{ copyId: 'fresh' }] }
+  // A Restore again from the Trash takes the row and field afresh.
+  if (method === 'restoreFromTrash') return { joinedInto: null, relinked: null, from: { ...FROM, holderId: 'row-again' } }
   // A paste put back places its clones again under fresh placements.
   if (method === 'redoPasteRows') return { ...PASTE_RECEIPT, placed: [{ ...present(PASTE_RECEIPT.placed[0]), placementId: 'fresh' }] }
   // A placement made again comes back under a new id, as the main
@@ -23,6 +25,8 @@ const answers = (method: string, args: unknown[], calls: Recorder['calls']): unk
 }
 
 const EMPTY_RECEIPT: DissolvedLibraryNode = { blockId: 'n1', copies: [], standIns: [], mentions: [], values: [] }
+
+const FROM: TrashValueFrom = { holderId: 'row', fieldId: 'field', key: null }
 
 const PASTE_RECEIPT: PasteReceipt = {
   created: [{ blockId: 'copy', placementId: 'p-copy' }],
@@ -471,6 +475,23 @@ describe('historyStore', () => {
         args: [{ ...EMPTY_RECEIPT, copies: [{ copyId: 'fresh' }] }],
       })
     })
+  })
+
+  // docs/plans/restore-puts-links-back.md
+  it('undo of a Restore that carried a value’s row and field calls unrestoreFromTrash with them; redo takes the fresh ones', async () => {
+    historyStore.run({ kind: 'restoreFromTrash', blockId: 'v1', from: FROM })
+    await historyStore.undo()
+    expect(recorder.calls.at(-1)).toEqual({ method: 'unrestoreFromTrash', args: [{ blockId: 'v1', relinked: null, from: FROM }] })
+    await historyStore.redo()
+    expect(recorder.calls.at(-1)).toEqual({ method: 'restoreFromTrash', args: ['v1'] })
+    await historyStore.undo()
+    expect(recorder.calls.at(-1)).toEqual({ method: 'unrestoreFromTrash', args: [{ blockId: 'v1', relinked: null, from: { ...FROM, holderId: 'row-again' } }] })
+  })
+
+  it('undo of a Restore with nothing kept trashes the block again, as before', async () => {
+    historyStore.run({ kind: 'restoreFromTrash', blockId: 'v1' })
+    await historyStore.undo()
+    expect(recorder.calls.at(-1)).toEqual({ method: 'trashBlock', args: ['v1'] })
   })
 
   describe('batches', () => {

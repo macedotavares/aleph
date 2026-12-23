@@ -55,6 +55,8 @@ export function* readSteps(texts: WorkspaceTexts, now: number, zone: string): Ge
   return {
     blocks,
     trashed: grafted.trashed,
+    unlinked: grafted.unlinked,
+    from: grafted.from,
     definitions,
     bindings,
     tree,

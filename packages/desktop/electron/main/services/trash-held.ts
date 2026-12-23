@@ -24,7 +24,31 @@ import { statement } from '../db/statements.js'
 import { liveAmong, reconcileSubtree } from './library-filing.js'
 import type { Ctx } from './context.js'
 import { present } from '@aleph/shared'
+import { unlinkedColumn, valueFromColumn, type GraftedTrash } from '@aleph/org'
 import { quoteIdent } from '../db/sql.js'
+
+/** An entry's records as a graft of the trash file reads them (docs/plans/restore-puts-links-back.md). */
+export type TrashRecords = Pick<GraftedTrash, 'unlinked' | 'from'>
+
+/**
+ * A seed of entries' trash rows from the trash file: each its time and its
+ * records, the columns built by the helpers a session's writers use, so the
+ * two match byte for byte. `replace`, for a reload, seeds over the index's.
+ */
+export function trashSeed(db: Database, records: TrashRecords, replace = false): (id: string, at: number) => void {
+  const seed = statement(db, `INSERT ${replace ? 'OR REPLACE ' : ''}INTO trash (block_id, trashed_at, unlinked, value_from) VALUES (?, ?, ?, ?)`)
+  return (id, at) => {
+    seed.run(id, at, unlinkedColumn(records.unlinked.get(id) ?? null), valueFromColumn(records.from.get(id) ?? null))
+  }
+}
+
+/** Whether two reads of the trash file give `id` different records. */
+export function recordsDiffer(a: TrashRecords, b: TrashRecords, id: string): boolean {
+  return (
+    unlinkedColumn(a.unlinked.get(id) ?? null) !== unlinkedColumn(b.unlinked.get(id) ?? null) ||
+    valueFromColumn(a.from.get(id) ?? null) !== valueFromColumn(b.from.get(id) ?? null)
+  )
+}
 
 /** Each connection's watch, told when a settle has run, so the session's doesn't run it again. */
 const watches = new WeakMap<Database, TrashHeldWatch>()

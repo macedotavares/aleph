@@ -5,6 +5,7 @@ import type { BlockView, ViewPlace } from './view.js'
 import type { SearchQuery } from './search.js'
 import type { RowFacts } from './row-facts.js'
 import type { AncestorEntry } from './ancestor.js'
+import type { TrashFrom } from './trash.js'
 import type { NodeCover } from './node-look.js'
 import type { DateShow } from '../date-value.js'
 /**
@@ -1188,6 +1189,8 @@ export interface TrashEntry {
   ids: string[]
   trashedAt: number
   entry: ReferenceEntry
+  /** A value's entry: the row and the field it came from (`trash.value_from`); null for any other. */
+  from: TrashFrom | null
 }
 
 /**

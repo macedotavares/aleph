@@ -1,4 +1,5 @@
 export * from './types/block.js'
+export * from './types/trash.js'
 export * from './types/row-facts.js'
 export * from './types/reference-parts.js'
 export * from './types/own-roles.js'

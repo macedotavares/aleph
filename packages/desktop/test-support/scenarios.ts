@@ -30,6 +30,7 @@ import { reifyPlacementToWrapper } from '../electron/main/services/clones.js'
 import { applyOutlineEdit } from '../electron/main/services/outline-edit.js'
 import { moveFilling } from '../electron/main/services/field-from-parent.js'
 import { rebindValue, removeValue, restoreRemovedValue } from '../electron/main/services/value-removal.js'
+import { restoreFromTrash, unrestoreFromTrash } from '../electron/main/services/trash-relink.js'
 import { applyChildTags, setTagChildTag } from '../electron/main/services/tag-children.js'
 import { restoreBlocks, trashBlock, trashBlocks } from '../electron/main/services/trash.js'
 import { deleteForGood, emptyTrash } from '../electron/main/services/trash-view.js'
@@ -586,6 +587,48 @@ const LAST_PATHS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check: C
     (ctx, check) => {
       keepOtherDeviceText(ctx, STEP, 'Lunch, as the other computer has it')
       check('the other text kept beside the row')
+    },
+  ],
+  // The Trash's Restore puts back what a Delete everywhere made plain, and a
+  // value's entry keeps its row and field (docs/plans/restore-puts-links-back.md).
+  [
+    'after a node deleted everywhere, a mention edited, its Restore from the Trash, undone and done again',
+    (ctx, check) => {
+      const one = createBlock(ctx, `See [[id:${SHARED}][A shared node]] first`, null, HOME, 'zx').block.id
+      createBlock(ctx, `And [[id:${SHARED}][A shared node]] again`, null, HOME, 'zy')
+      addPropertyValue(ctx, { id: fieldRowId(WRITE, DIRECTOR), blockId: WRITE, propertyId: DIRECTOR }, 'A shared node', SHARED)
+      check('two mentions and a value of a Library node')
+      dissolveLibraryNode(ctx, SHARED, true)
+      check('deleted everywhere, its record on its trash row')
+      updateBlock(ctx, one, 'See A shared node first, edited', null)
+      check('a mention edited since')
+      const r = restoreFromTrash(ctx, SHARED)
+      check('restored, the unchanged mention and the value pointed back')
+      unrestoreFromTrash(ctx, { blockId: SHARED, relinked: r.relinked, from: r.from })
+      check('the Restore undone, the record back')
+      restoreFromTrash(ctx, SHARED)
+      check('restored again')
+    },
+  ],
+  [
+    'after a value made in its field and removed to the Trash, its Restore undone and done again, and a typed value a pick replaced',
+    (ctx, check) => {
+      const node = createBlock(ctx, 'A director who went', null, null, '').block.id
+      const value = addPropertyValue(ctx, { id: fieldRowId(PROJECT, DIRECTOR), blockId: PROJECT, propertyId: DIRECTOR }, 'A director who went', node).id
+      check('a value made in its field')
+      removeValue(ctx, value, true)
+      check('removed to the Trash, its row and field kept')
+      const r = restoreFromTrash(ctx, node)
+      check('restored to the Library')
+      unrestoreFromTrash(ctx, { blockId: node, relinked: r.relinked, from: r.from })
+      check('the Restore undone, its row and field back')
+      restoreFromTrash(ctx, node)
+      check('restored again')
+      const typed = createBlock(ctx, 'Typed before a pick', null, null, '').block.id
+      const second = addPropertyValue(ctx, { id: fieldRowId(STEP, DIRECTOR), blockId: STEP, propertyId: DIRECTOR }, 'Typed before a pick', typed).id
+      check('a second value typed in its field')
+      rebindValue(ctx, second, PERSON, 'Ana', false, { entered: 'Typed before a pick' })
+      check('a pick replaced it, its node in the Trash with its row and field')
     },
   ],
 ]

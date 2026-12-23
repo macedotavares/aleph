@@ -367,3 +367,39 @@ test('a pinned row under a deleted row goes to the Trash with it once unpinned, 
     await ws.close()
   }
 })
+
+// A pill row (a node placed by reference) under a row, with both deleted,
+// kept the reference in the trash file only in the index: after a rebuild
+// from the folder, Restore brought it back as a plain place (backlog #1815).
+const HOLDER = 'af000000-0000-4000-a000-000000000021'
+const PILLED = 'af000000-0000-4000-a000-000000000022'
+const A_PILL_ROW = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** A reading list
+${drawer(HOLDER)}**** [[ref:${PILLED}][A book to find]]
+**** after it
+${drawer('af000000-0000-4000-a000-000000000023')}*** A book to find
+${drawer(PILLED)}`
+
+test('a pill row under a deleted row, deleted too, comes back a pill row after a rebuild and Restore', async () => {
+  const ws = await launchWith(A_PILL_ROW)
+  try {
+    let page = ws.page
+    await trashBlock(page, PILLED)
+    await trashBlock(page, HOLDER)
+    await expect.poll(() => readOrg(ws)).not.toContain(HOLDER)
+    await expect.poll(() => readTrash(ws) ?? '').toContain(`[[ref:${PILLED}]`)
+    // A reopen builds the index from the folder, the trash file with it.
+    page = await ws.reopen()
+    await gotoSection(page, 'Trash')
+    for (const title of ['A reading list', 'A book to find']) {
+      const entry = page.locator('.trash-entry').filter({ has: page.locator('.block-editor-input', { hasText: new RegExp(`^${title}$`) }) }).first()
+      await entry.hover()
+      await entry.getByRole('button', { name: 'Restore' }).click()
+      await expect(entry).toHaveCount(0)
+    }
+    await expect.poll(() => readOrg(ws)).toContain(`**** [[ref:${PILLED}][A book to find]]\n`)
+  } finally {
+    await ws.close()
+  }
+})

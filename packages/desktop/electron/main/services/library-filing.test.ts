@@ -623,6 +623,37 @@ describe('deleting a Library row', () => {
     })
   })
 
+  // What it changed is kept for the Trash's Restore (docs/plans/restore-puts-links-back.md).
+  const unlinkedOf = (ctx: Ctx, id: string) =>
+    ctx.db.prepare('SELECT unlinked FROM trash WHERE block_id = ? AND root_id IS NULL').pluck().get(id) as string | null | undefined
+
+  it('Delete everywhere keeps what it changed on the node’s trash row; Keep plain copies keeps nothing', () => {
+    withCtx(ctx => {
+      const { alpha, mention } = setUp(ctx)
+      const receipt = dissolveLibraryNode(ctx, alpha, true)
+      const task = idOf(ctx, 'Task')
+      const plainId = present(receipt.values[0]).plainId
+      expect(unlinkedOf(ctx, alpha)).toBe(
+        JSON.stringify({ mentions: [{ blockId: mention, before: `see [[id:${alpha}][Alpha]] here` }], values: [{ holderId: task, plainId }] }),
+      )
+    })
+    withCtx(ctx => {
+      dissolveLibraryNode(ctx, LONELY)
+      expect(isTrashed(ctx, LONELY)).toBe(true)
+      expect(unlinkedOf(ctx, LONELY)).toBeNull()
+    })
+  })
+
+  it('undo of Delete everywhere leaves no record', () => {
+    withCtx(ctx => {
+      const { alpha } = setUp(ctx)
+      const receipt = dissolveLibraryNode(ctx, alpha, true)
+      undissolveLibraryNode(ctx, receipt)
+      expect(unlinkedOf(ctx, alpha)).toBeUndefined()
+      expect(ctx.db.prepare('SELECT COUNT(*) FROM trash WHERE unlinked IS NOT NULL').pluck().get()).toBe(0)
+    })
+  })
+
   it('Restore from the Trash puts a node deleted everywhere back on every page it stood on', () => {
     withCtx(ctx => {
       const { alpha, holder } = setUp(ctx)

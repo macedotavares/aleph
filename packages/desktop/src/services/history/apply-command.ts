@@ -100,9 +100,32 @@ const HANDLERS: Handlers = {
       await svc.trashBlock(cmd.blockId)
     }
   },
-  restoreFromTrash: async (svc, cmd, dir) => {
-    if (dir === 'undo') await svc.trashBlock(cmd.blockId)
-    else await svc.restoreBlock(cmd.blockId)
+  restoreFromTrash: async (svc, cmd, dir, rebase) => {
+    if (cmd.relinked === undefined && cmd.from === undefined) {
+      if (dir === 'undo') await svc.trashBlock(cmd.blockId)
+      else await svc.restoreBlock(cmd.blockId)
+      return
+    }
+    // The Trash's Restore that put links back or named a value's row and
+    // field (docs/plans/restore-puts-links-back.md): its undo takes them out
+    // again, and its redo restores afresh and keeps the new receipt.
+    if (dir === 'undo') {
+      await svc.unrestoreFromTrash({ blockId: cmd.blockId, relinked: cmd.relinked ?? null, from: cmd.from ?? null })
+      mirrorBlockTexts(
+        (cmd.relinked?.mentions ?? []).map((m) => ({ id: m.blockId, content: m.plain })),
+        rebase,
+      )
+      return
+    }
+    const r = await svc.restoreFromTrash(cmd.blockId)
+    if (r.relinked !== null) cmd.relinked = r.relinked
+    else delete cmd.relinked
+    if (r.from !== null) cmd.from = r.from
+    else delete cmd.from
+    mirrorBlockTexts(
+      (r.relinked?.mentions ?? []).map((m) => ({ id: m.blockId, content: m.linked })),
+      rebase,
+    )
   },
   createPlacement: async (svc, cmd, dir) => {
     if (dir === 'undo') {

@@ -37,7 +37,10 @@ import { clipPassage } from '../electron/main/services/clippings.js'
 import { deleteRendering } from '../electron/main/services/delete-rendering.js'
 import { createSourceSearch } from '../electron/main/services/node-sources.js'
 import { createFieldFormula } from '../electron/main/services/field-formula.js'
-import { removeValue } from '../electron/main/services/value-removal.js'
+import { rebindValue, removeValue } from '../electron/main/services/value-removal.js'
+import { restoreFromTrash } from '../electron/main/services/trash-relink.js'
+import { dissolveLibraryNode } from '../electron/main/services/library-dissolve.js'
+import { fieldRowId } from '../electron/main/services/tag-fields.js'
 import { convertToClone } from '../electron/main/services/clones.js'
 import { restoreRemovedRow } from '../electron/main/services/removed-rows.js'
 import { createPlacement, movePlacement, removePlacement } from '../electron/main/services/placement-edits.js'
@@ -956,6 +959,28 @@ export function walkOps(
           text: `- pasted ${at.n}\n  - [[id:${pick(live())}][x]] under\n- next ${at.n}`,
         }).receipt,
       ),
+    // The Trash's Restore of a node deleted everywhere, and a value taken out
+    // of its field (docs/plans/restore-puts-links-back.md).
+    ...(opts.trash === false
+      ? []
+      : [
+          () => {
+            const filed = ctx.db
+              .prepare('SELECT block_id FROM placements WHERE parent_id = ? AND block_id NOT IN (SELECT block_id FROM trash) ORDER BY rowid')
+              .pluck()
+              .all(LIBRARY_BLOCK_ID) as string[]
+            if (filed.length > 0) dissolveLibraryNode(ctx, pick(filed), true)
+          },
+          () => restoreFromTrash(ctx, pick(trashed())),
+          () => {
+            const holder = pick(live())
+            const text = `Went ${at.n}`
+            const node = createBlock(ctx, text, null, null, '').block.id
+            const value = addPropertyValue(ctx, { id: fieldRowId(holder, DIRECTOR), blockId: holder, propertyId: DIRECTOR }, text, node).id
+            if (random() < 0.5) removeValue(ctx, value, true)
+            else rebindValue(ctx, value, PERSON, 'Ana', false, { entered: text })
+          },
+        ]),
   ]
   return { ops, at, pick, live, clipboardSteps: () => clipboardSteps }
 }

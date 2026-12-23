@@ -5,7 +5,8 @@
 // filed there and leaves when it is down to one, and an orphan carries a
 // chip and can be listed alone.
 
-import { basename } from 'node:path'
+import { readFileSync } from 'node:fs'
+import { basename, join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import { lineStartKey, lineEndKey } from './line-keys.js'
@@ -436,6 +437,103 @@ test('Delete everywhere leaves the node in the Trash under the page it stood on,
     await entry.locator('.trash-entry-line').hover()
     await entry.getByRole('button', { name: 'Restore' }).click()
     await expect.poll(() => org(ws.dir)).toBe(before)
+  } finally {
+    await ws.close()
+  }
+})
+
+// The Trash's Restore puts back what a Delete everywhere made plain
+// (docs/plans/restore-puts-links-back.md, backlog #50): each mention that
+// still reads what the delete left and each value whose plain node is
+// unchanged, from the trash file too, and says how many in a toast.
+const READ_ROW = 'ab000000-0000-4000-a000-000000000031'
+const LEND_ROW = 'ab000000-0000-4000-a000-000000000032'
+const A_SHELF = 'ab000000-0000-4000-a000-000000000033'
+const USED = SHELF.replace(
+  '*** Ideas\n',
+  `*** Read [[id:${DUNE}][Dune]] next\n${drawer(READ_ROW)}*** Lend [[id:${DUNE}][Dune]] to Ana\n${drawer(LEND_ROW)}*** A shelf\n${drawer(A_SHELF, `:book: [[id:${DUNE}][Dune]]\n`)}*** Ideas\n`,
+).concat(`** Properties\n${drawer('00000000-0000-0000-0000-000000000005')}*** book\n${drawer(BOOK, ':TYPE: free\n')}`)
+
+/** The book field's value line naming Dune, as the file writes a field under its row: the field's heading, then the value. */
+const bookNamesDune = (label: string) => new RegExp(`\\[\\[id:${BOOK}\\]\\[book\\]\\]\\n\\*+ \\[\\[id:${DUNE}\\]\\[${label}\\]\\]\\n`)
+
+const trashFile = (dir: string): string => {
+  try {
+    return readFileSync(join(dir, '.aleph', 'trash.org'), 'utf8')
+  } catch {
+    return ''
+  }
+}
+
+async function deleteDuneEverywhere(page: Page, dir: string): Promise<void> {
+  await gotoSection(page, 'Library')
+  await rowOf(page, 'Dune').click({ button: 'right' })
+  await menuItem(page, 'Delete block').click()
+  await page.locator('.confirm-dialog').getByRole('button', { name: 'Delete everywhere' }).click()
+  await expect.poll(() => org(dir)).not.toContain(DUNE)
+}
+
+async function restoreDune(page: Page): Promise<void> {
+  await gotoSection(page, 'Trash')
+  const entry = page.locator('.trash-entry', { has: page.locator('.block-editor-input', { hasText: /^Dune$/ }) })
+  await entry.locator('.trash-entry-line').hover()
+  await entry.getByRole('button', { name: 'Restore' }).click()
+}
+
+test('Restore puts back the links Delete everywhere left, leaves a row changed since, says how many, and one undo takes them out again', async () => {
+  const ws = await launchWith(USED)
+  const { page } = ws
+  try {
+    await deleteDuneEverywhere(page, ws.dir)
+    await expect.poll(() => trashFile(ws.dir)).toContain(':TRASHED_MENTION:')
+    await gotoSection(page, 'Notebook')
+    await rowOf(page, 'Lend Dune to Ana').locator('.block-editor-input').click()
+    await page.keyboard.press(lineEndKey)
+    await page.keyboard.type(' soon')
+    await expect.poll(() => org(ws.dir)).toContain('Lend Dune to Ana soon')
+    await restoreDune(page)
+    await expect(page.locator('.toast')).toHaveText('2 of 3 links put back. 1 changed since and stays as text.')
+    await expect.poll(() => workspaceText(ws.dir)).toContain(`Read [[id:${DUNE}][Dune]] next`)
+    const text = workspaceText(ws.dir)
+    expect(text).toContain('Lend Dune to Ana soon')
+    expect(text).toMatch(bookNamesDune('Dune'))
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(() => org(ws.dir)).not.toContain(DUNE)
+    expect(org(ws.dir)).toContain('Read Dune next')
+  } finally {
+    await ws.close()
+  }
+})
+
+test('with the app’s data gone, Restore still puts back every link from the trash file', async () => {
+  const ws = await launchWith(USED)
+  try {
+    await deleteDuneEverywhere(ws.page, ws.dir)
+    await expect.poll(() => trashFile(ws.dir)).toContain(':TRASHED_VALUE:')
+    const page = await ws.reopen()
+    await restoreDune(page)
+    await expect(page.locator('.toast')).toHaveText('3 links put back')
+    await expect.poll(() => workspaceText(ws.dir)).toContain(`Read [[id:${DUNE}][Dune]] next`)
+    const text = workspaceText(ws.dir)
+    expect(text).toContain(`Lend [[id:${DUNE}][Dune]] to Ana`)
+    expect(text).toMatch(bookNamesDune('Dune'))
+  } finally {
+    await ws.close()
+  }
+})
+
+// A value that showed its own label gets it back with its link (#1809 left
+// the label on the plain node; the trash record keeps it for the Restore).
+test('Restore gives a value that showed its own label its link and its label back, in the file too', async () => {
+  const ws = await launchWith(SHELF_WITH_A_FIELD)
+  const { page } = ws
+  try {
+    await deleteDuneEverywhere(page, ws.dir)
+    await expect.poll(() => trashFile(ws.dir)).toMatch(/:TRASHED_VALUE: \[\[id:[^\]]+\]\] \[\[id:[^\]]+\]\[The desert novel\]\]/)
+    await restoreDune(page)
+    await expect(page.locator('.toast')).toHaveText('1 link put back')
+    await expect.poll(() => workspaceText(ws.dir)).toMatch(bookNamesDune('The desert novel'))
+    await expect.poll(() => shownValues(page, IDEAS)).toEqual(['The desert novel'])
   } finally {
     await ws.close()
   }

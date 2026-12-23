@@ -42,7 +42,7 @@ import { settleCalendarTags } from '../services/calendar-tags.js'
 import { convertDayClonesToLinks, convertSoleLinkWrappers } from './clone-repairs.js'
 import { settleDateValues } from './date-stamps.js'
 import { reconcileAllLibraryFiling, sortLibrary } from '../services/library-filing.js'
-import { settleTrashHeld } from '../services/trash-held.js'
+import { settleTrashHeld, trashSeed } from '../services/trash-held.js'
 import { fillLinks, restLinkTriggers } from '../db/links.js'
 import { fillSearchWords } from '../db/search-words.js'
 import { fillCounts, restCountTriggers } from '../services/kept-counts.js'
@@ -194,8 +194,8 @@ function loadIntoSqlite(db: Database, content: string, opts: LoadOptions = {}): 
     // which the file can't tell apart, list in the file's order.
     if (grafted !== null) {
       db.prepare('DELETE FROM trash').run()
-      const seed = db.prepare('INSERT INTO trash (block_id, trashed_at) VALUES (?, ?)')
-      for (const [id, at] of [...grafted.trashed].reverse()) seed.run(id, at)
+      const seed = trashSeed(db, grafted)
+      for (const [id, at] of [...grafted.trashed].reverse()) seed(id, at)
     }
 
     // Snapshot BEFORE the trash table is touched. The resurrection pass reads

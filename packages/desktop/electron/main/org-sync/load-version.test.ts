@@ -162,7 +162,12 @@ import { listWholeFolder, readOrgTexts } from '../workspace-folder.js'
 // migration logs the same at the upgrade, so a kept index holds what a load builds. The corpus's `standup` and `retro`.
 // Version 46 (backlog #1783): when one id has a value line with no label and one with a label, the node takes the label
 // whichever line comes first, where 45 made no node when the bare line came first. The corpus holds no such pair.
-const RECORDED = { version: 46, digest: '46da636a4b7c97de' }
+// Version 47 reads a trash entry's `:TRASHED_MENTION:` and `:TRASHED_VALUE:`, what a Delete everywhere changed, and
+// `:TRASHED_FIELD:`, the row and field a value left, which a load before it read as fields of the entry, into the trash
+// table's `unlinked` and `value_from` (migration v64, docs/plans/restore-puts-links-back.md). The corpus's trash file
+// holds the three keys: a mention and a value on "Gone with its child", the value with its own label (#1809), a field
+// and a loose key on two entries of its own.
+const RECORDED = { version: 47, digest: '854af3042d817947' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 
