@@ -20,7 +20,7 @@ Showing 50 of 831, most imported first.
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 40 files
 - `CODE_KIND` (const) packages/shared/src/types/block.ts, 35 files
 - `Block` (interface) packages/shared/src/types/block.ts, 33 files
-- `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 32 files
+- `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 33 files
 - `PrimitiveType` (type) packages/shared/src/types/block.ts, 32 files
 - `newBlockId` (function) packages/shared/src/block-id.ts, 32 files
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 30 files
