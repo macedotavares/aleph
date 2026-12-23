@@ -14,6 +14,8 @@ struct NodePage: View {
     @State private var open: Set<String> = []
     /// The looks in progress: this page's search, and each search open as a row (backlog #1681).
     @State private var looks = Looks()
+    /// The picture shown full screen, from a tap on its figure (backlog #1771).
+    @State private var pictureShow = PictureShow()
 
     var body: some View {
         if let s = graph.snapshot, let node = s.nodes[id] {
@@ -29,6 +31,10 @@ struct NodePage: View {
         let fresh = looks.fresh(active)
         let backlinks = graph.derived.backlinks[id] ?? []
         let madeHere = graph.derived.madeHere[id] ?? []
+        let document = node.layout == "document" ? Outline.document(of: id, in: s) : []
+        let shown = [title == nil ? id : nil].compactMap { $0 }
+            + (node.layout == "document" ? document.map(\.node) : rows.filter { $0.values == nil }.map(\.node))
+            + madeHere + backlinks
         return ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 if title == nil, let cover = node.cover {
@@ -39,7 +45,7 @@ struct NodePage: View {
                 header(node, in: s)
                     .padding(.bottom, 16)
                 if node.layout == "document" {
-                    ForEach(Outline.document(of: id, in: s)) { row in
+                    ForEach(document) { row in
                         if let child = s.nodes[row.node] {
                             DocumentRowView(row: row, node: child)
                         }
@@ -89,10 +95,12 @@ struct NodePage: View {
             .padding(.bottom, 40)
             .outlineType()
         }
+        .picturesFullScreen(pictureShow, urls: pictureURLs(of: shown, in: s))
         .titleOnceScrolled(title ?? node.title)
         .bottomBar()
         .onAppear {
             openAllForScreenshots(in: s)
+            showPictureForScreenshots(pictureURLs(of: shown, in: s))
             // A look begins as the page shows, or a search's row opens: the last one's results are read, then these are kept.
             looks.sync(active)
         }
@@ -106,6 +114,8 @@ struct NodePage: View {
                 Text(title).font(Face.title(.title2)).foregroundStyle(Ink.ink)
             } else {
                 RowContent(id: id, node: node, font: Face.title(.title2))
+                // A picture's own page shows it under its name, as the Mac's file page does.
+                RowPictures(node: node)
             }
             if let note = node.note, !note.isEmpty {
                 Text(note).font(Face.text(.subheadline)).foregroundStyle(Ink.muted)
@@ -125,6 +135,27 @@ struct NodePage: View {
         #if DEBUG
         guard UserDefaults.standard.bool(forKey: "AlephOpenAll"), open.isEmpty else { return }
         for _ in 0..<3 { open.formUnion(Outline.rows(of: id, in: s, open: open).map(\.id)) }
+        #endif
+    }
+
+    /// The pictures the page shows, in its order, each once: what the full-screen viewer swipes through.
+    private func pictureURLs(of nodes: [String], in s: GraphSnapshot) -> [URL] {
+        guard let folder = graph.workspace else { return [] }
+        var seen = Set<String>()
+        return nodes.flatMap { s.nodes[$0].map(Picture.paths) ?? [] }
+            .filter { seen.insert($0).inserted }
+            .compactMap { Cover.fileURL($0, in: folder) }
+    }
+
+    /// `-AlephShowPicture <n>` shows the page's picture `n`, from 1, full screen, to check the viewer by screenshot.
+    private func showPictureForScreenshots(_ urls: [URL]) {
+        #if DEBUG
+        let n = UserDefaults.standard.integer(forKey: "AlephShowPicture")
+        guard n > 0, urls.indices.contains(n - 1), pictureShow.url == nil else { return }
+        Task {
+            try? await Task.sleep(for: .seconds(1))
+            pictureShow.url = urls[n - 1]
+        }
         #endif
     }
 

@@ -75,6 +75,8 @@ struct RowView: View {
                     }
                 } else {
                     RowContent(id: shownId, node: shown)
+                    // Its pictures under its text, above its note, as the Mac's figures (backlog #1771).
+                    RowPictures(node: shown)
                 }
                 if let note = node.note, !note.isEmpty {
                     if let s = search {
