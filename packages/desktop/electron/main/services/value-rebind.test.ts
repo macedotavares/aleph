@@ -156,6 +156,17 @@ describe('a typed value a pick replaces', () => {
     expect(contentOf(own.node)).toBe('Joaquim')
   })
 
+  it('keeps the row and the field the replaced value left, and the redo writes them again', () => {
+    const fromOf = (node: string) => db.prepare('SELECT value_from FROM trash WHERE block_id = ? AND root_id IS NULL').pluck().get(node)
+    const { own, picked, rebound } = pickOverTyped()
+    const kept = JSON.stringify({ holderId: PAGE, fieldId: ADDRESS })
+    expect(fromOf(own.node)).toBe(kept)
+    rebindValue(ctx(), own.value, own.node, 'arq', true, { back: rebound.replaced ?? null })
+    expect(fromOf(own.node)).toBeUndefined()
+    rebindValue(ctx(), own.value, picked.node, 'https://arquivo.pt/morphineband', false, { entered: 'Joaquim' })
+    expect(fromOf(own.node)).toBe(kept)
+  })
+
   it('and Restore from the Trash brings it back to the Library, as a removed value', () => {
     const { own, picked } = pickOverTyped()
     restoreBlock(ctx(), own.node)

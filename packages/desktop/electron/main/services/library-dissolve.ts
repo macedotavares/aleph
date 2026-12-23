@@ -27,11 +27,13 @@
 // own, holding its name.
 //
 // Everything done is written into a receipt, so undo puts it all back.
+// Delete everywhere also keeps what it made plain on the node's trash row,
+// which the Trash's Restore reads (`trash-relink.ts`).
 
 import { hostTimeZone, newBlockId } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
-import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, parseFragment, unescapeOrgLabel, type FragmentNode } from '@aleph/org'
-import type { DissolvedLibraryNode, LibraryNodeUsage } from '@aleph/shared'
+import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, parseFragment, unescapeOrgLabel, unlinkedColumn, type FragmentNode } from '@aleph/org'
+import type { DissolvedLibraryNode, LibraryNodeUsage, TrashUnlinked } from '@aleph/shared'
 import { AppError, nowMs, type Ctx } from './context.js'
 import { statement } from '../db/statements.js'
 import { fieldCount, CANONICAL_ORDER } from './node-places.js'
@@ -88,7 +90,7 @@ function mentioning(db: Database, blockId: string, skip: Set<string>): string[] 
 }
 
 /** `content` with every link to `blockId` replaced by its label. */
-function unlink(content: string, blockId: string): string {
+export function unlink(content: string, blockId: string): string {
   const open = `[[id:${blockId}][`
   let out = ''
   let rest = content
@@ -169,6 +171,7 @@ export function dissolveLibraryNode(ctx: Ctx, blockId: string, everywhere = fals
   // the node at each, and Restore shows it there again.
   const [home, ...others] = everywhere ? [] : outsidePlaces(db, blockId, live)
   const touched: string[] = []
+  const holders: TrashUnlinked['values'] = []
 
   db.transaction(() => {
     if (home !== undefined) {
@@ -217,12 +220,16 @@ export function dissolveLibraryNode(ctx: Ctx, blockId: string, everywhere = fals
       receipt.mentions.push({ blockId: id, before, after })
     }
 
-    const values = statement(db, 'SELECT id FROM block_property_values WHERE ref_block_id = ?', { pluck: true }).all(blockId) as string[]
-    for (const valueId of values) {
+    const values = statement(
+      db,
+      'SELECT v.id AS id, bp.block_id AS holder FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE v.ref_block_id = ?',
+    ).all(blockId) as Array<{ id: string; holder: string }>
+    for (const { id: valueId, holder } of values) {
       const plainId = newBlockId(now)
       statement(db, 'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)').run(plainId, text, now, now)
       statement(db, 'UPDATE block_property_values SET ref_block_id = ?, updated_at = ? WHERE id = ?').run(plainId, now, valueId)
       receipt.values.push({ valueId, plainId })
+      holders.push({ holderId: holder, plainId })
     }
   })()
 
@@ -230,6 +237,7 @@ export function dissolveLibraryNode(ctx: Ctx, blockId: string, everywhere = fals
     trashBlock(ctx, blockId)
     // The rows that stood for it go too, with what they held.
     for (const id of receipt.everywhere?.standIns ?? []) trashBlock(ctx, id)
+    if (everywhere) keepUnlinked(db, receipt, holders)
   } else {
     // Out of the Library, and the copies and what they hold filed as any
     // row is (a value a copy's field holds, a row it shares).
@@ -237,6 +245,19 @@ export function dissolveLibraryNode(ctx: Ctx, blockId: string, everywhere = fals
   }
   ctx.requestOrgSync()
   return receipt
+}
+
+/**
+ * What a Delete everywhere made plain, kept on the node's trash row, so the
+ * Trash's Restore points it back days later or on another computer
+ * (`trash-relink.ts`, docs/plans/restore-puts-links-back.md). A mention
+ * whose text holds a line break is left out: the trash file keeps each on
+ * one drawer line, so it would not read back as it is.
+ */
+function keepUnlinked(db: Database, receipt: DissolvedLibraryNode, values: TrashUnlinked['values']): void {
+  const mentions = receipt.mentions.filter(m => !/[\r\n]/u.test(m.before)).map(m => ({ blockId: m.blockId, before: m.before }))
+  const column = unlinkedColumn({ mentions, values })
+  if (column !== null) statement(db, 'UPDATE trash SET unlinked = ? WHERE block_id = ? AND root_id IS NULL').run(column, receipt.blockId)
 }
 
 /** Keep it where it is, undone at the home place: the tags back on, the @ back, the Library entry back where it stood. */

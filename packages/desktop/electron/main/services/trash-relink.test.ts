@@ -1,0 +1,253 @@
+// Restore from the Trash puts back the links a Delete everywhere made plain
+// (docs/plans/restore-puts-links-back.md, backlog #50): each mention row that
+// still reads what the delete left, and each value whose plain node is
+// unchanged; the rest stays text and is counted. Its undo takes them out
+// again, and a removed value's Restore keeps the row and field it came from.
+
+import { describe, expect, it } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { LIBRARY_BLOCK_ID, present } from '@aleph/shared'
+import { openDatabase } from '../db/index.js'
+import { loadWorkspace } from '../org-sync/load.js'
+import { serializeWorkspace } from '../org-sync/sync.js'
+import { renderTrash } from '../org-sync/trash-render.js'
+import { withoutPropertyDrawers } from '../org-sync/test-support.js'
+import type { Ctx } from './context.js'
+import { createBlock, updateBlock } from './block-edits.js'
+import { addPropertyValue, getBlockProperties } from './block-properties.js'
+import { dissolveLibraryNode } from './library-dissolve.js'
+import { trashBlock } from './trash.js'
+import { readTrashWindows } from './trash-view.js'
+import { removeValue } from './value-removal.js'
+import { restoreFromTrash, unrestoreFromTrash } from './trash-relink.js'
+
+const STAMP = '[2026-11-21 Sat 09:00]'
+const ROOT = '00000000-0000-0000-0000-000000000001'
+const LIBRARY = LIBRARY_BLOCK_ID
+const HOME = '00000000-0000-0000-0000-000000000008'
+const PROPERTIES = '00000000-0000-0000-0000-000000000005'
+const ALPHA = 'af000000-0000-4000-a000-000000000001'
+const HOLDER = 'af000000-0000-4000-a000-000000000002'
+const STATUS = 'af000000-0000-4000-a000-000000000003'
+const BETA = 'af000000-0000-4000-a000-000000000004'
+const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
+
+// Home holds Alpha (untagged, so the Library files it too) and a row whose
+// field names it; Beta, a second Library node.
+const SOURCE = `* Root
+${drawer(ROOT)}** Home
+${drawer(HOME)}*** Alpha
+${drawer(ALPHA)}*** Holder
+${drawer(HOLDER, `:status: [[id:${ALPHA}][Alpha]]\n`)}** Library
+${drawer(LIBRARY)}*** Beta
+${drawer(BETA)}** Properties
+${drawer(PROPERTIES)}*** status
+${drawer(STATUS, ':TYPE: free\n:MULTI: true\n')}`
+
+function withCtx<T>(fn: (ctx: Ctx) => T, source = SOURCE): T {
+  const dir = mkdtempSync(join(tmpdir(), 'aleph-trash-relink-'))
+  try {
+    const db = openDatabase(dir)
+    try {
+      loadWorkspace(db, source)
+      return fn({ db, requestOrgSync: () => {} })
+    } finally {
+      db.close()
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+const contentOf = (ctx: Ctx, id: string) => ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id) as string
+const inTrash = (ctx: Ctx, id: string) => ctx.db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(id) !== undefined
+const valuesOf = (ctx: Ctx, holder: string) => present(getBlockProperties(ctx, holder).find((p) => p.propertyId === STATUS)).values.map((v) => v.refBlockId)
+const unlinkedOf = (ctx: Ctx, id: string) =>
+  ctx.db.prepare('SELECT unlinked FROM trash WHERE block_id = ? AND root_id IS NULL').pluck().get(id) as string | null | undefined
+
+/** Two rows mentioning Alpha on Home, then Delete everywhere. */
+function deleted(ctx: Ctx) {
+  const see = createBlock(ctx, `see [[id:${ALPHA}][Alpha]] here`, null, HOME, 'z0').block.id
+  const ask = createBlock(ctx, `ask [[id:${ALPHA}][Alpha]] later`, null, HOME, 'z1').block.id
+  const before = withoutPropertyDrawers(serializeWorkspace(ctx.db))
+  const receipt = dissolveLibraryNode(ctx, ALPHA, true)
+  const plain = present(receipt.values[0]).plainId
+  return { see, ask, before, plain }
+}
+
+describe('Restore from the Trash, after a Delete everywhere', () => {
+  it('puts back every mention and value a Delete everywhere left, when none changed since', () => {
+    withCtx((ctx) => {
+      const { see, ask, before, plain } = deleted(ctx)
+      expect(contentOf(ctx, see)).toBe('see Alpha here')
+      const r = restoreFromTrash(ctx, ALPHA)
+      expect(contentOf(ctx, see)).toBe(`see [[id:${ALPHA}][Alpha]] here`)
+      expect(contentOf(ctx, ask)).toBe(`ask [[id:${ALPHA}][Alpha]] later`)
+      expect(valuesOf(ctx, HOLDER)).toEqual([ALPHA])
+      expect(present(r.relinked).back).toBe(3)
+      expect(present(r.relinked).total).toBe(3)
+      expect(r.from).toBeNull()
+      expect(inTrash(ctx, plain)).toBe(true)
+      expect(withoutPropertyDrawers(serializeWorkspace(ctx.db))).toBe(before)
+    })
+  })
+
+  it('leaves a mention edited since as text, and counts it', () => {
+    withCtx((ctx) => {
+      const { see, ask } = deleted(ctx)
+      updateBlock(ctx, see, 'see Alpha here soon', null)
+      const r = restoreFromTrash(ctx, ALPHA)
+      expect(contentOf(ctx, see)).toBe('see Alpha here soon')
+      expect(contentOf(ctx, ask)).toBe(`ask [[id:${ALPHA}][Alpha]] later`)
+      expect([present(r.relinked).back, present(r.relinked).total]).toEqual([2, 3])
+    })
+  })
+
+  it('leaves a mention row trashed since, and counts it', () => {
+    withCtx((ctx) => {
+      const { see } = deleted(ctx)
+      trashBlock(ctx, see)
+      const r = restoreFromTrash(ctx, ALPHA)
+      expect(contentOf(ctx, see)).toBe('see Alpha here')
+      expect([present(r.relinked).back, present(r.relinked).total]).toEqual([2, 3])
+    })
+  })
+
+  it('never touches a row typed after the delete with the same plain text', () => {
+    withCtx((ctx) => {
+      deleted(ctx)
+      const typed = createBlock(ctx, 'see Alpha here', null, HOME, 'z9').block.id
+      restoreFromTrash(ctx, ALPHA)
+      expect(contentOf(ctx, typed)).toBe('see Alpha here')
+    })
+  })
+
+  it('leaves a value whose plain node was renamed, or given a row, and counts it', () => {
+    withCtx((ctx) => {
+      const { plain } = deleted(ctx)
+      updateBlock(ctx, plain, 'Alpha, renamed', null)
+      const r = restoreFromTrash(ctx, ALPHA)
+      expect(valuesOf(ctx, HOLDER)).toEqual([plain])
+      expect([present(r.relinked).back, present(r.relinked).total]).toEqual([2, 3])
+    })
+    withCtx((ctx) => {
+      const { plain } = deleted(ctx)
+      createBlock(ctx, 'a row under it', null, plain, 'a0')
+      const r = restoreFromTrash(ctx, ALPHA)
+      expect(valuesOf(ctx, HOLDER)).toEqual([plain])
+      expect(present(r.relinked).back).toBe(2)
+    })
+  })
+
+  it('keeps a plain node another value names alive after its value points back', () => {
+    withCtx((ctx) => {
+      const { plain } = deleted(ctx)
+      // A second row's value names the plain node: picked there since.
+      const other = createBlock(ctx, 'Other holder', null, HOME, 'z5').block.id
+      addPropertyValue(ctx, { id: '', blockId: other, propertyId: STATUS }, 'Alpha', plain)
+      restoreFromTrash(ctx, ALPHA)
+      expect(valuesOf(ctx, HOLDER)).toEqual([ALPHA])
+      expect(inTrash(ctx, plain)).toBe(false)
+      expect(valuesOf(ctx, other)).toEqual([plain])
+    })
+  })
+
+  it('puts back the same after a save and a load into a fresh index', () => {
+    let text = ''
+    let trash = ''
+    withCtx((ctx) => {
+      deleted(ctx)
+      text = serializeWorkspace(ctx.db)
+      trash = renderTrash(ctx.db, new Set()).text
+      expect(trash).toContain(':TRASHED_MENTION:')
+      expect(trash).toContain(':TRASHED_VALUE:')
+    })
+    const dir = mkdtempSync(join(tmpdir(), 'aleph-trash-relink-fresh-'))
+    try {
+      const db = openDatabase(dir)
+      try {
+        loadWorkspace(db, text, { trash })
+        const ctx: Ctx = { db, requestOrgSync: () => {} }
+        const r = restoreFromTrash(ctx, ALPHA)
+        expect([present(r.relinked).back, present(r.relinked).total]).toEqual([3, 3])
+        expect(valuesOf(ctx, HOLDER)).toEqual([ALPHA])
+        expect(db.prepare('SELECT COUNT(*) FROM blocks WHERE content LIKE ?').pluck().get(`%[[id:${ALPHA}][Alpha]]%`)).toBe(2)
+      } finally {
+        db.close()
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('its undo brings the plain text, the node back in the Trash and the record back; a second Restore relinks again', () => {
+    withCtx((ctx) => {
+      const { see, plain } = deleted(ctx)
+      const record = unlinkedOf(ctx, ALPHA)
+      const r = restoreFromTrash(ctx, ALPHA)
+      unrestoreFromTrash(ctx, { blockId: ALPHA, relinked: r.relinked, from: r.from })
+      expect(contentOf(ctx, see)).toBe('see Alpha here')
+      expect(valuesOf(ctx, HOLDER)).toEqual([plain])
+      expect(inTrash(ctx, ALPHA)).toBe(true)
+      expect(inTrash(ctx, plain)).toBe(false)
+      expect(unlinkedOf(ctx, ALPHA)).toBe(record)
+      const again = restoreFromTrash(ctx, ALPHA)
+      expect(present(again.relinked).back).toBe(3)
+      expect(contentOf(ctx, see)).toBe(`see [[id:${ALPHA}][Alpha]] here`)
+    })
+  })
+
+  it('restores a trashed node with no record as a restore does', () => {
+    withCtx((ctx) => {
+      trashBlock(ctx, BETA)
+      expect(restoreFromTrash(ctx, BETA)).toEqual({ joinedInto: null, relinked: null, from: null })
+      expect(inTrash(ctx, BETA)).toBe(false)
+    })
+  })
+
+  // Claude's call 2: mentions match on exact text.
+  it('two nodes deleted everywhere from one row: the later one first relinks both, the earlier one first finds the row changed', () => {
+    const both = (ctx: Ctx) => {
+      const row = createBlock(ctx, `[[id:${ALPHA}][Alpha]] and [[id:${BETA}][Beta]]`, null, HOME, 'z0').block.id
+      dissolveLibraryNode(ctx, ALPHA, true)
+      dissolveLibraryNode(ctx, BETA, true)
+      return row
+    }
+    withCtx((ctx) => {
+      const row = both(ctx)
+      restoreFromTrash(ctx, BETA)
+      expect(contentOf(ctx, row)).toBe(`Alpha and [[id:${BETA}][Beta]]`)
+      restoreFromTrash(ctx, ALPHA)
+      expect(contentOf(ctx, row)).toBe(`[[id:${ALPHA}][Alpha]] and [[id:${BETA}][Beta]]`)
+    })
+    withCtx((ctx) => {
+      const row = both(ctx)
+      const r = restoreFromTrash(ctx, ALPHA)
+      expect(contentOf(ctx, row)).toBe('Alpha and Beta')
+      expect(present(r.relinked).back).toBe(present(r.relinked).total - 1)
+    })
+  })
+})
+
+describe('Restore from the Trash of a removed value', () => {
+  it('files it in the Library and returns its row and field; its undo puts the node back in the Trash with them, and a second Restore takes them again', () => {
+    withCtx((ctx) => {
+      const node = createBlock(ctx, 'Second thoughts', null, null, '').block.id
+      const f = present(getBlockProperties(ctx, HOLDER).find((p) => p.propertyId === STATUS))
+      const value = addPropertyValue(ctx, { id: f.id, blockId: HOLDER, propertyId: STATUS }, 'Second thoughts', node).id
+      removeValue(ctx, value, true)
+      const kept = ctx.db.prepare('SELECT value_from FROM trash WHERE block_id = ?').pluck().get(node)
+      const r = restoreFromTrash(ctx, node)
+      expect(r.relinked).toBeNull()
+      expect(r.from).toEqual({ holderId: HOLDER, fieldId: STATUS, key: null })
+      expect(ctx.db.prepare('SELECT parent_id FROM placements WHERE block_id = ?').pluck().all(node)).toEqual([LIBRARY])
+      unrestoreFromTrash(ctx, { blockId: node, relinked: null, from: r.from })
+      expect(ctx.db.prepare('SELECT value_from FROM trash WHERE block_id = ?').pluck().get(node)).toBe(kept)
+      const entry = present(present(readTrashWindows(ctx, [[0, 100]])[0]).rows.find((e) => e.ids.includes(node)))
+      expect(present(entry.from).ancestors.at(-1)?.blockId).toBe(HOLDER)
+      expect(restoreFromTrash(ctx, node).from).toEqual(r.from)
+    })
+  })
+})

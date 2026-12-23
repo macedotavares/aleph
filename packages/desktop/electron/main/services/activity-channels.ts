@@ -345,6 +345,8 @@ export const CHANNELS: Record<string, ChannelUse> = {
   // --- trash ----------------------------------------------------------------
   trash_block: on('blockId'),
   restore_block: on('blockId'),
+  restore_from_trash: on('blockId'),
+  unrestore_from_trash: on('blockId'),
   trash_blocks: about(x => ({ blocks: x['blockIds'] })),
   restore_blocks: about(x => ({ blocks: x['blockIds'] })),
   take_away_made: on('blockId'),

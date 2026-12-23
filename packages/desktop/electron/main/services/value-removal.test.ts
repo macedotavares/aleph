@@ -73,6 +73,14 @@ describe('a value removed from its field', () => {
     expect(trashShown(db).map((t) => t.id)).toContain(node)
   })
 
+  it('keeps the row and the field on the node’s trash row, and its undo leaves none', () => {
+    const { node, value } = madeInField('Joaquim')
+    removeValue(ctx(), value, true)
+    expect(db.prepare('SELECT value_from FROM trash WHERE block_id = ?').pluck().get(node)).toBe(JSON.stringify({ holderId: MEETING, fieldId: WHO }))
+    restoreRemovedValue(ctx(), field(), 'Joaquim', node, node)
+    expect(db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(node)).toBeUndefined()
+  })
+
   it('and the undo brings both back as they were: the value in its field, the node in no place', () => {
     const { node, value } = madeInField('Joaquim')
     removeValue(ctx(), value, true)

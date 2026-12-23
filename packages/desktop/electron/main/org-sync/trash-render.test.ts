@@ -20,6 +20,9 @@ import { restoreRemovedRow } from '../services/removed-rows.js'
 import { createPlacement, removePlacement } from '../services/placement-edits.js'
 import { restoreBlock, trashBlock } from '../services/trash.js'
 import { setBlockView } from '../services/views.js'
+import { dissolveLibraryNode } from '../services/library-dissolve.js'
+import { createPropertyDefinition } from '../services/property-definitions.js'
+import { keepValueFrom, removeValue } from '../services/value-removal.js'
 import { loadWorkspace } from './load.js'
 import { renderWorkspace } from './sync.js'
 import { renderTrash } from './trash-render.js'
@@ -285,6 +288,41 @@ describe('the trash file', () => {
       expect(trash.entries.map(e => e.id)).toContain(SECOND)
       const loaded = again(trash.text, main.text)
       expect(loaded.prepare('SELECT sort_property_id FROM block_views WHERE block_id = ?').pluck().get(SECOND)).toBe(RATING)
+    })
+  })
+})
+
+// What an entry's going changed, after its places (docs/plans/restore-puts-links-back.md).
+describe('the trash file’s records', () => {
+  const recordsOf = (db: Database, id: string) => db.prepare('SELECT unlinked, value_from FROM trash WHERE block_id = ? AND root_id IS NULL').get(id)
+
+  it('an entry deleted everywhere writes what the delete changed after its places, loads back to the same record, and renders the same text', () => {
+    withIndex((ctx, again) => {
+      addTag(ctx, FIRST, 'book')
+      const mention = createBlock(ctx, `read [[id:${FIRST}][First]] soon  `, null, HOME, 'zz').block.id
+      dissolveLibraryNode(ctx, FIRST, true)
+      const { trash, loaded, trashBack } = roundTrip(ctx, again)
+      const places = trash.lastIndexOf(':TRASHED_FROM')
+      expect(trash.indexOf(`:TRASHED_MENTION: [[id:${mention}]] read [[id:${FIRST}][First]] soon  \n`)).toBeGreaterThan(places)
+      expect(recordsOf(loaded, FIRST)).toEqual(recordsOf(ctx.db, FIRST))
+      expect(trashBack).toBe(trash)
+    })
+  })
+
+  it('a value taken out of its field writes its row and field after its places, for a field and for a loose key, loads back to the same record, and renders the same text', () => {
+    withIndex((ctx, again) => {
+      const who = createPropertyDefinition(ctx, 'who', 'free', true).id
+      const node = createBlock(ctx, 'Second thoughts', null, null, '').block.id
+      const value = addPropertyValue(ctx, { id: '', blockId: THIRD, propertyId: who }, 'Second thoughts', node).id
+      removeValue(ctx, value, true)
+      // A loose key, as a field of its own names it.
+      trashBlock(ctx, UNDER)
+      keepValueFrom(ctx.db, UNDER, { holderId: SECOND, fieldId: null, key: 'mood' })
+      const { trash, loaded, trashBack } = roundTrip(ctx, again)
+      expect(trash).toContain(`:TRASHED_FIELD: [[id:${THIRD}]] [[id:${who}]]\n:END:`)
+      expect(trash).toContain(`:TRASHED_FIELD: [[id:${SECOND}]] mood\n:END:`)
+      for (const id of [node, UNDER]) expect(recordsOf(loaded, id)).toEqual(recordsOf(ctx.db, id))
+      expect(trashBack).toBe(trash)
     })
   })
 })

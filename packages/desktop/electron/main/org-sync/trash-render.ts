@@ -20,7 +20,11 @@ import {
   TAGS_BLOCK_ID,
   flattenOrgLabel,
   formatOrgTimestamp,
+  formatTrashField,
   formatTrashPlace,
+  formatTrashUnlinked,
+  readUnlinked,
+  readValueFrom,
   serializeTrash,
   type TrashNode,
   type TrashPlace,
@@ -214,14 +218,12 @@ export function renderTrash(db: Database, mainWritten: Carried): RenderedTrash {
   for (const s of shown) if (!full.has(s.id)) asRoot(s)
 
   const fullIds = JSON.stringify([...full])
-  const trashedAt = new Map(
-    (
-      db.prepare('SELECT block_id, trashed_at FROM trash WHERE root_id IS NULL AND block_id IN (SELECT value FROM json_each(?))').all(fullIds) as Array<{
-        block_id: string
-        trashed_at: number
-      }>
-    ).map(r => [r.block_id, r.trashed_at]),
-  )
+  const trashRows = db
+    .prepare('SELECT block_id, trashed_at, unlinked, value_from FROM trash WHERE root_id IS NULL AND block_id IN (SELECT value FROM json_each(?))')
+    .all(fullIds) as Array<{ block_id: string; trashed_at: number; unlinked: string | null; value_from: string | null }>
+  const trashedAt = new Map(trashRows.map(r => [r.block_id, r.trashed_at]))
+  // What its going changed (docs/plans/restore-puts-links-back.md): lines after its places.
+  const records = new Map(trashRows.map(r => [r.block_id, recordLines(r.unlinked, r.value_from)]))
   const reads = new Set<string>([...full, ...links])
   // The years, months and days the places name: one the org file leaves out, a load makes again. Named
   // whatever the org file holds, so a save that leaves the trash file as it was still finds them held.
@@ -287,6 +289,7 @@ export function renderTrash(db: Database, mainWritten: Carried): RenderedTrash {
       if (p.afterId !== null) reads.add(p.afterId)
       for (const id of calendarChain(p.parentId)) dated.add(id)
     })
+    node.marks.push(...(records.get(node.blockId) ?? []))
   }
 
   // The rows' data: the blocks written in full, the placement lines' blocks
@@ -319,6 +322,17 @@ export function renderTrash(db: Database, mainWritten: Carried): RenderedTrash {
     reads,
     entries,
   }
+}
+
+/**
+ * The drawer lines of an entry's records: the row and the field a value
+ * left, then what a Delete everywhere made plain. Their links carry no
+ * label, so nothing they name is read.
+ */
+function recordLines(unlinked: string | null, valueFrom: string | null): string[] {
+  const from = readValueFrom(valueFrom)
+  const plain = readUnlinked(unlinked)
+  return [...(from === null ? [] : [formatTrashField(from)]), ...(plain === null ? [] : formatTrashUnlinked(plain))]
 }
 
 /** A place's year, month and day, by their dates' ids, when it is one of the Calendar's; none otherwise. */
