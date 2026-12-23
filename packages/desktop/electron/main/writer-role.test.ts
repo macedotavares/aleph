@@ -266,7 +266,7 @@ describe('a sync copy, taken away once its rows are held (#1845)', () => {
   const COPY = 'home 2.org'
 
   /** Two copies of the folder, the first computer writing the files, each telling what it finds left out. */
-  async function twoCopies(wins: 0 | 1) {
+  async function twoCopies(wins: 0 | 1, removeCopy?: (file: string) => Promise<void>) {
     const dirs = [join(root, 'copy-a'), join(root, 'copy-b')] as const
     for (const d of dirs) mkdirSync(d, { recursive: true })
     writeFolderText(dirs[0], ORG)
@@ -275,10 +275,22 @@ describe('a sync copy, taken away once its rows are held (#1845)', () => {
     s.step()
     const told: [string[], string[]] = [[], []]
     const at = async (i: 0 | 1) => {
-      const session = createWorkspaceSession(join(root, `app-${String(i)}`), 'build-1', undefined, undefined, undefined, null, undefined, undefined, paths => {
-        told[i].push(...paths)
-        return true
-      })
+      const session = createWorkspaceSession(
+        join(root, `app-${String(i)}`),
+        'build-1',
+        undefined,
+        undefined,
+        undefined,
+        null,
+        undefined,
+        undefined,
+        paths => {
+          told[i].push(...paths)
+          return true
+        },
+        undefined,
+        removeCopy,
+      )
       session.open({ path: join(dirs[i], 'home.org'), dir: dirs[i], status: 'ready' })
       open.push(session)
       await watchArmed(dirs[i])
@@ -309,6 +321,36 @@ describe('a sync copy, taken away once its rows are held (#1845)', () => {
     writeFileSync(join(dirs[1], COPY), own)
     await until(() => !existsSync(join(dirs[1], COPY)))
     expect(told[1]).toEqual([])
+  }, 60_000)
+
+  it('a copy the Trash refuses stays, and the log says so once, never that it went', async () => {
+    const asked: string[] = []
+    const logged: string[] = []
+    const log = vi.spyOn(console, 'log').mockImplementation((...args: unknown[]) => { logged.push(args.map(String).join(' ')) })
+    const error = vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => { logged.push(args.map(String).join(' ')) })
+    try {
+      // A Trash that refuses, as one on a folder with no Trash does (a tmpfs).
+      const { dirs, s, b, told, raw, homeIn } = await twoCopies(0, file => {
+        asked.push(file)
+        return Promise.reject(new Error('no Trash on this volume'))
+      })
+      typeOn(b, OTHER, 'Typed on the second')
+      await until(() => b.writesFiles() && homeIn(1).includes('Typed on the second'))
+      s.held = path => path === COPY
+      writeFileSync(join(dirs[1], COPY), raw(1))
+      await until(() => asked.length > 0)
+      // Past a poll of the folder and a write that lists it again, the Trash is asked once, and the copy stays.
+      typeOn(b, OTHER, 'Typed on the second again')
+      await sleep(6000)
+      expect(asked).toEqual([join(dirs[1], COPY)])
+      expect(existsSync(join(dirs[1], COPY))).toBe(true)
+      expect(logged.filter(l => l.includes(`${COPY},`) && l.includes('taken away'))).toEqual([])
+      expect(logged.filter(l => l.includes(`${COPY},`) && l.includes('the Trash refused it'))).toHaveLength(1)
+      expect(told[1]).toEqual([])
+    } finally {
+      log.mockRestore()
+      error.mockRestore()
+    }
   }, 60_000)
 
   it('the writer keeps a copy of another computer’s version while that computer’s log is held back, and takes it away once the log arrives', async () => {

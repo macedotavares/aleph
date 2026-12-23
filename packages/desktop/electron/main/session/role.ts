@@ -189,7 +189,7 @@ export function installRole(s: SessionOpen): void {
   /** This session's own versions, as its saves land them (`save.ts`). */
   s.ownBlobs = new Set()
   /** Each file the layout leaves out, by its size and time when read: its blob, null for none. */
-  const leftOutBlobs = new Map<string, OrgFileStamp & { blob: string | null }>()
+  const leftOutBlobs = new Map<string, OrgFileStamp & { blob: string | null; trash?: 'asked' | 'refused' }>()
   /**
    * The files of `listing` the layout leaves out, but for a sync service's
    * copies (EA13b, §6): a file whose text is a version a computer named,
@@ -208,6 +208,25 @@ export function installRole(s: SessionOpen): void {
     if (by === null) return 'tell'
     return s.role.writing && (s.document === null || s.document.holds(by.heard)) ? 'take' : 'keep'
   }
+  /**
+   * Puts the copy at `path` in the Trash, once for the file as `known` read it:
+   * the log says it went once the Trash has taken it, and says once that it
+   * stays when the Trash refuses it, its blob kept so no later listing asks
+   * again until the file changes (#1845).
+   */
+  const takeAway = (path: string, known: OrgFileStamp & { blob: string | null; trash?: 'asked' | 'refused' }) => {
+    known.trash = 'asked'
+    void s.removeCopy(join(s.folder, path)).then(
+      () => {
+        if (leftOutBlobs.get(path) === known) leftOutBlobs.delete(path)
+        console.log(`[org] ${path}, a sync copy of a version the devices' logs hold, taken away`)
+      },
+      (err: unknown) => {
+        known.trash = 'refused'
+        console.error(`[org] ${path}, a sync copy of a version the devices' logs hold, stays: the Trash refused it:`, err)
+      },
+    )
+  }
   s.leftOutBut = (listing: ReadonlyMap<string, OrgFileStamp>): string[] => {
     const out: string[] = []
     for (const [path, stamp] of listing) {
@@ -225,11 +244,7 @@ export function installRole(s: SessionOpen): void {
       }
       const step = copyStep(known.blob)
       if (step === 'tell') out.push(path)
-      else if (step === 'take') {
-        s.removeCopy(join(s.folder, path))
-        leftOutBlobs.delete(path)
-        console.log(`[org] ${path}, a sync copy of a version the devices' logs hold, taken away`)
-      }
+      else if (step === 'take' && known.trash === undefined) takeAway(path, known)
     }
     return out
   }

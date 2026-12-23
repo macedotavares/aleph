@@ -219,7 +219,7 @@ export interface SessionOpen {
   readonly startSearchRuns: StartSearchRuns | undefined
   readonly startRebuild: StartRebuild | undefined
   readonly startSnapshots: StartSnapshots | undefined
-  readonly removeCopy: (file: string) => void
+  readonly removeCopy: (file: string) => Promise<void>
   readonly startPlaces: StartPlaces | undefined
   readonly jobs: WorkspaceJobs | undefined
   readonly startSaveBytes: (() => SaveBytes) | undefined
