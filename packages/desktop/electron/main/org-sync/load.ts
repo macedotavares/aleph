@@ -1234,7 +1234,7 @@ export function settleUnheadedBlocks(
     const propLinked = new Map<string, string>()
     for (const row of statement(db, 'SELECT ref_block_id, value FROM block_property_values WHERE ref_block_id IS NOT NULL')
       .all() as Array<{ ref_block_id: string; value: string }>) {
-      if (!propLinked.has(row.ref_block_id)) propLinked.set(row.ref_block_id, row.value)
+      if ((propLinked.get(row.ref_block_id) ?? '') === '') propLinked.set(row.ref_block_id, row.value) // a label that names it wins (#1783)
     }
 
     const createStub = (uuid: string, label: string, withLibrary: boolean): boolean => makeStub(db, uuid, label, withLibrary, now)

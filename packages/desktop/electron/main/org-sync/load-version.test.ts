@@ -160,7 +160,9 @@ import { listWholeFolder, readOrgTexts } from '../workspace-folder.js'
 // Its digest moved without a raise with migration v60 (docs/plans/built-text.md, D9, stage 3): a load ends with
 // `builds_owed` holding every tag with a formula, so the session builds each row from what its file holds, and the
 // migration logs the same at the upgrade, so a kept index holds what a load builds. The corpus's `standup` and `retro`.
-const RECORDED = { version: 45, digest: '46da636a4b7c97de' }
+// Version 46 (backlog #1783): when one id has a value line with no label and one with a label, the node takes the label
+// whichever line comes first, where 45 made no node when the bare line came first. The corpus holds no such pair.
+const RECORDED = { version: 46, digest: '46da636a4b7c97de' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 
