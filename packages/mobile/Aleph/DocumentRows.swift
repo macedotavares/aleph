@@ -35,6 +35,8 @@ struct DocumentRowView: View {
                 }
                 Spacer(minLength: 0)
             }
+            // A web link's card, where the Mac shows one (backlog #1772).
+            LinkCardsView(node: node)
             if let note = node.note, !note.isEmpty {
                 Text(note)
                     .font(Face.text(.footnote))

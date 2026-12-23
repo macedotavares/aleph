@@ -40,6 +40,19 @@ nonisolated struct GraphSnapshot: Decodable, Sendable {
     /// the sites whose previews show on the Mac; drawn before the site's links.
     /// Left out by a snapshot written before them.
     var siteIcons: [String: String]? = nil
+    /// The page behind each web address the Mac shows a card for, by the
+    /// address as the rows' web runs name it (backlog #1772): drawn as a card
+    /// under each row holding it. Left out by a snapshot written before them.
+    var linkPreviews: [String: LinkPreview]? = nil
+}
+
+/// A web page as its card shows it on the Mac: its title and its site's own
+/// name. A card with no title is a page behind a sign-in, shown by its
+/// address. Its picture stays on the Mac. `SnapshotLinkPreview` in the contract.
+nonisolated struct LinkPreview: Decodable, Sendable, Equatable {
+    var title: String? = nil
+    /// The site's own name (`og:site_name`); the card shows the address's host when there is none.
+    var siteName: String? = nil
 }
 
 nonisolated struct Roots: Decodable, Sendable {
