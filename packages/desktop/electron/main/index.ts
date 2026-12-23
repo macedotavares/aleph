@@ -5,6 +5,8 @@
 // behind it (./workspace-session.ts), register IPC, and open the window.
 
 import { Connections } from './connections.js'
+import { startSharedNode } from './shared-node-ipc.js'
+import type { SharedNode } from './shared-node.js'
 import { Places } from './places.js'
 import { MapPieces, pieceOf, type FetchWeb } from './map/map-pieces.js'
 import { openFreeMapBase } from './map/openfreemap.js'
@@ -105,6 +107,8 @@ let session: WorkspaceSession | null = null
 let appPreferences: PreferenceStore | null = null
 /** The connections you turn on (docs/plans/mcp-and-api.md). */
 let connections: Connections | null = null
+/** The shared node of the multiplayer spike (`ALEPH_SHARED_NODE`, the Server channel alone), stopped at quit. */
+let sharedNode: SharedNode | null = null
 /** Where nodes are made, on this Mac (docs/plans/where-made.md). */
 let places: Places | null = null
 /** The workspace's large jobs' host (EA15b, part 8), stopped at quit. */
@@ -389,6 +393,7 @@ function bootstrap(): void {
     scriptPath: app.isPackaged ? path.join(process.resourcesPath, 'aleph-mcp.cjs') : path.join(app.getAppPath(), 'resources', 'aleph-mcp.cjs'),
   })
   void connections.apply()
+  sharedNode = startSharedNode({ appName: app.getName(), dataDir: path.join(app.getPath('userData'), 'shared'), getCtx: () => session?.getCtx() ?? null })
   // Where nodes are made, on this Mac (docs/plans/where-made.md).
   places = new Places(preferences)
   // The map's pieces (docs/plans/map-section.md): the built-in world ships in
@@ -650,6 +655,7 @@ let quitReady = false
 app.on('before-quit', event => {
   if (quitReady) {
     connections?.stop()
+    sharedNode?.stop()
     session?.close()
     workspaceJobs?.stop()
     mapPieces?.close()
@@ -659,6 +665,8 @@ app.on('before-quit', event => {
   event.preventDefault()
   if (quitHeld) return
   quitHeld = true
+  // Its rows written before the last save, and the relay let go.
+  sharedNode?.stop()
   // The Mac hides the app; elsewhere each window goes.
   if (IS_MAC) app.hide()
   else for (const win of BrowserWindow.getAllWindows()) win.hide()

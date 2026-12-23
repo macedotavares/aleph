@@ -80,6 +80,20 @@ const api = {
   cancelLongWrite: (id: number): Promise<boolean> => ipcRenderer.invoke('aleph:long-write-cancel', id),
 
   /**
+   * The shared node of the multiplayer spike (`main/shared-node.ts`): its
+   * rows and its document, or null where no node is shared; the window's
+   * updates out, a row it stops sharing, and the updates of the others in.
+   */
+  sharedOpen: (): Promise<unknown> => ipcRenderer.invoke('aleph:shared-open'),
+  sharedSend: (update: Uint8Array): void => { ipcRenderer.send('aleph:shared-update', update) },
+  sharedRelease: (id: string): void => { ipcRenderer.send('aleph:shared-release', id) },
+  onSharedUpdate(callback: (update: Uint8Array) => void): () => void {
+    const listener = (_e: unknown, update: Uint8Array) => { callback(update) }
+    ipcRenderer.on('aleph:shared-updates', listener)
+    return () => ipcRenderer.removeListener('aleph:shared-updates', listener)
+  },
+
+  /**
    * Hear the files in the folder the load leaves out (EA12a,
    * `main/workspace-session.ts`). Returns the unsubscribe.
    */
