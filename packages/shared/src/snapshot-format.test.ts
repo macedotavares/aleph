@@ -187,6 +187,28 @@ describe('a snapshot checked against its format', () => {
     expect(problemsAfter((s) => void (node(s, 'page')['hidden'] = [3]))).toEqual(['nodes.page.hidden[0] is not a string'])
   })
 
+  it('takes a holder’s heading and a node’s places, and names one that is wrong (backlog #1801)', () => {
+    const withRelations = (s: Json) => {
+      node(s, 'home')['fields'] = [{ field: 'f1', values: ['page'], section: 'Parts' }]
+      node(s, 'page')['places'] = ['home', 'page']
+    }
+    expect(problemsAfter(withRelations)).toEqual([])
+    const after = (change: (s: Json) => void) =>
+      problemsAfter((s) => {
+        withRelations(s)
+        change(s)
+      })
+    expect(after((s) => void (node(s, 'home')['fields'] = [{ field: 'f1', values: ['page'], section: '' }]))).toEqual([
+      'nodes.home.fields[0].section is not a heading',
+    ])
+    expect(after((s) => void (node(s, 'home')['fields'] = [{ field: 'f1', values: ['page'], section: 3 }]))).toEqual([
+      'nodes.home.fields[0].section is not a heading',
+    ])
+    expect(after((s) => void (node(s, 'page')['places'] = ['home']))).toEqual(['nodes.page.places holds fewer than two'])
+    expect(after((s) => void (node(s, 'page')['places'] = ['home', 'gone']))).toEqual(['nodes.page.places[1] names no node: gone'])
+    expect(after((s) => void (node(s, 'page')['places'] = 'home'))).toEqual(['nodes.page.places is not a list'])
+  })
+
   it('names a node that is wrong in its title, times, kind or task', () => {
     expect(problemsAfter((s) => void (s['nodes'] = { ...(s['nodes'] as Json), page: 'x' }))).toContain('nodes.page is not an object')
     expect(problemsAfter((s) => void (node(s, 'page')['title'] = 4))).toEqual(['nodes.page.title is not a string'])

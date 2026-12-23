@@ -39,10 +39,12 @@ import { buildSnapshot, filteredListsOf, filterResults, searchNodesOf, searchRes
 import { formulaNodesOf, withFormulas } from './snapshot-formulas.js'
 import { cardListsOf, cardsOf, withCards } from './snapshot-cards.js'
 import { GARDEN, gardenCards, gardenReading } from '../../../test-support/garden-cards.js'
+import { h, CALENDAR, DETAIL, DONE, HOME, IDEA, LIBRARY, MENTION, ORPHAN, PERSON, PROJECT, SOURCE, STATUS, STEP, SWEEP, TAGS, TASK, WRITE } from '../../../test-support/snapshot-workspace.js'
 import { FormulaKeeper } from '../services/formula-kept.js'
 import { snapshotsHere, startSnapshotThread } from './snapshot-builds.js'
 import { DB_FILENAME } from '../db/index.js'
-import { readFolderText, saveFolder, writeFolderText } from './test-support.js'
+import { readFolderText, relationsFixture, saveFolder, writeFolderText } from './test-support.js'
+import { fieldRowId } from '../services/tag-fields.js'
 
 /** The hash of the folder's files as they stand: what the index records of them. */
 const folderHashOf = (folder: string) =>
@@ -52,56 +54,6 @@ import { writeTrashFile } from '../workspace-trash.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 
-const STAMP = '[2026-09-30 Wed 12:00]'
-const ROOT = '00000000-0000-0000-0000-000000000001'
-const LIBRARY = '00000000-0000-0000-0000-000000000002'
-const CALENDAR = '00000000-0000-0000-0000-000000000003'
-const TAGS = '00000000-0000-0000-0000-000000000004'
-const PROPERTIES = '00000000-0000-0000-0000-000000000005'
-const FAVORITES = '00000000-0000-0000-0000-000000000006'
-const HOME = '00000000-0000-0000-0000-000000000008'
-const PROJECT = 'fd000000-0000-4000-a000-000000000001'
-const STEP = 'fd000000-0000-4000-a000-000000000002'
-const DETAIL = 'fd000000-0000-4000-a000-000000000003'
-const PERSON = 'fd000000-0000-4000-a000-000000000004'
-const MENTION = 'fd000000-0000-4000-a000-000000000005'
-const WRITE = 'fd000000-0000-4000-a000-000000000006'
-const ORPHAN = 'fd000000-0000-4000-a000-000000000007'
-const TASK = 'fa000000-0000-4000-a000-000000000001'
-const IDEA = 'fa000000-0000-4000-a000-000000000009'
-const STATUS = 'fb000000-0000-4000-a000-000000000001'
-const TODO = 'fc000000-0000-4000-a000-000000000001'
-const DONE = 'fc000000-0000-4000-a000-000000000003'
-
-const h = (lvl: number, title: string, id: string, extra = '') =>
-  `${'*'.repeat(lvl)} ${title}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n${extra}:END:\n`
-
-// A project with a step and a detail under it; a person mentioned from
-// another row, with a key no definition names; a #task with a status field,
-// Todo and Done; a node the Library holds alone.
-const SOURCE =
-  h(1, 'Root', ROOT) +
-  h(2, 'Home', HOME) +
-  h(3, 'Project', PROJECT) +
-  h(4, 'A step', STEP) +
-  h(5, 'A detail', DETAIL) +
-  h(3, 'Ana', PERSON, ':nickname: Aninhas\n') +
-  h(3, `Lunch with [[id:${PERSON}][Ana]]`, MENTION) +
-  h(3, 'TODO Write the thing  :task:', WRITE, `:status: [[id:${TODO}][Todo]]\n`) +
-  h(2, 'Library', LIBRARY) +
-  h(3, 'A thought filed alone', ORPHAN) +
-  h(2, 'Calendar', CALENDAR) +
-  h(2, 'Tags', TAGS) +
-  h(3, 'task', TASK, `:COLOR: teal\n:TASK: on\n:TASK_FIELD: [[id:${STATUS}][status]]\n:TASK_DONE: [[id:${DONE}][Done]]\n:TASK_TODO: [[id:${TODO}][Todo]]\n`) +
-  h(4, 'Fields', 'fe000000-0000-4000-a000-000000000001', ':KIND: fields\n') +
-  `***** [[ref:${STATUS}][status]]\n` +
-  h(3, 'idea', IDEA, ':COLOR: #3a7bd5\n') +
-  h(2, 'Properties', PROPERTIES) +
-  h(3, 'status', STATUS, ':TYPE: free\n:MULTI: false\n:VALUES: fixed\n') +
-  h(4, 'Options', 'fe000000-0000-4000-a000-000000000002', ':KIND: options\n') +
-  h(5, 'Todo', TODO) +
-  h(5, 'Done', DONE) +
-  h(2, 'Favorites', FAVORITES)
 
 const opts = { load: (db: Database, content: string, trash: string) => { loadWorkspace(db, content, { trash }) }, loadVersion: 'b', zone: hostTimeZone() }
 
@@ -122,10 +74,9 @@ async function snapshotOf(ctx: Ctx, data = loadSerializeData(ctx.db)): Promise<G
 }
 
 /**
- * A snapshot without what a load mints: the id of a value written whole on
- * its holder's line, which reads as its text, as a value with no block of its
- * own does; and the times of a block with no heading of its own. `text` is
- * the file the load read.
+ * A snapshot without what a load mints: the id of a value written whole on its holder's line, which reads as its text, as a value
+ * with no block of its own does; the times of a block with no heading of its own; and the order of a node's `places`, by each
+ * place's age, which a load sets to its own time (backlog #1801), so they are compared as a set. `text` is the file the load read.
  */
 function comparable(s: GraphSnapshot, text: string) {
   const headed = new Set([...text.matchAll(/^:ID: (\S+)$/gm)].map(m => present(m[1])))
@@ -140,7 +91,8 @@ function comparable(s: GraphSnapshot, text: string) {
     if (minted.has(id)) continue
     const { created, updated, ...rest } = node
     const kept: Partial<SnapshotNode> = headed.has(id) ? { ...rest, created, updated } : rest
-    if (node.fields !== undefined) kept.fields = node.fields.map(f => ({ field: f.field, values: f.values.map(valueOf) }))
+    if (node.fields !== undefined) kept.fields = node.fields.map(f => ({ ...f, values: f.values.map(valueOf) }))
+    if (node.places !== undefined) kept.places = [...node.places].sort()
     nodes[id] = kept
   }
   return { roots: s.roots, days: s.days, tags: s.tags, fields: s.fields, nodes }
@@ -238,6 +190,9 @@ describe('the snapshot is the one a fresh load of the file builds', () => {
       const emptyDay = getOrCreateDate(ctx, 2026, 10, 19).dayId
       const { dayId, monthId } = getOrCreateDate(ctx, 2026, 10, 20)
       const onTheDay = createBlock(ctx, 'Written on the day', null, dayId, 'a0')
+      // A Date value on the porch's sweep, which the day lists under "Appears as Due".
+      const due = createPropertyDefinition(ctx, 'due', 'date', false)
+      addPropertyValue(ctx, { id: fieldRowId(SWEEP, due.id), blockId: SWEEP, propertyId: due.id }, '2026-10-20', null)
       // A code block.
       const snippet = createBlock(ctx, '', null, PROJECT, 'zzz')
       setBlockKind(ctx, snippet.block.id, 'code')
@@ -266,9 +221,16 @@ describe('the snapshot is the one a fresh load of the file builds', () => {
       expectSame(live, rebuilt, saved)
       // The fixture the phone's tests decode (packages/mobile, ContractTests.swift):
       // written again with `ALEPH_WRITE_FIXTURES=1` when the contract changes.
+      // Beside it, this snapshot with the groups the Mac lists on each node's page, which the phone's own match (backlog #1801).
+      const relations = relationsFixture(ctx, live)
       if (process.env['ALEPH_WRITE_FIXTURES'] === '1') {
         writeFileSync(new URL('../../../../shared/fixtures/snapshot.json', import.meta.url), JSON.stringify(live, null, 2) + '\n')
+        writeFileSync(new URL('../../../../shared/fixtures/relations.json', import.meta.url), JSON.stringify({ snapshot: live, nodes: relations }, null, 2) + '\n')
       }
+      // Every group the phone lists has rows in it, the Clippings and Related aside.
+      const titles = new Set(Object.values(relations).flatMap(r => r.groups.map(g => g.title)))
+      for (const title of ['Made here', 'Notes on it', 'Parts', 'Chores', 'Sites', 'Tagged with this', 'Mentioned in', 'Cloned in', 'Appears as Status', 'Appears as Due', 'Used by tags', 'Held by', 'Extended by', 'Unlinked mentions'])
+        expect([...titles], title).toContain(title)
 
       expect(live.orgSha256).toBe(present(readOrgFileState(db)).sha256)
       expect(live.resultsSha256).toBe(live.orgSha256)
