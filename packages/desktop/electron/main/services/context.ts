@@ -342,6 +342,8 @@ export interface ActivityPort {
   idleSample(seconds: number): void
   /** The screen locked or unlocked, the machine slept or woke. */
   system(what: 'lock' | 'unlock' | 'suspend' | 'resume'): void
+  /** A window's page process ended, and the window loaded its page again or stopped on the plain page (`page-ends.ts`). */
+  pageGone(gone: { window: string; reason: string; exitCode: number; answer: 'reload' | 'stop' }): void
   isRecording(): boolean
   setRecording(on: boolean): void
   /**
