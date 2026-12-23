@@ -227,11 +227,13 @@ export function projectGraph(conn: Database): GraphProjection {
   const tagSet = new Set<string>()
   const supertagEdges: Array<[string, string]> = []
   {
-    // ORDER BY is load-bearing: "first tag" is the block's earliest-created
-    // tag, the first by name of two made together, and that tag decides
-    // the node's colour.
+    // ORDER BY is load-bearing: "first tag" is the block's first by name,
+    // the order the file's heading keeps and a load reads, and that tag
+    // decides the node's colour. A tag's time is not in the files, so a
+    // load gives a row's tags one time, and an order by time made a kept
+    // index and a rebuild colour a node apart (backlog #1741).
     const rows = conn
-      .prepare('SELECT block_id, tag FROM block_tags ORDER BY block_id ASC, created_at ASC, tag ASC')
+      .prepare('SELECT block_id, tag FROM block_tags ORDER BY block_id ASC, tag ASC')
       .all() as BlockTagRow[]
     for (const { block_id: blockId, tag } of rows) {
       if (isAnchor(blockId) || trashed.has(blockId)) {
