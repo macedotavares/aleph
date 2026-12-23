@@ -22,7 +22,7 @@ private let plain = #"{"title":"Plain","created":0,"updated":0}"#
 
 @Test func aRowDrawsItsIconBeforeItsName() throws {
     let text = RowText.string(of: try decode(project), tags: [:])
-    #expect(String(text.characters) == "🧭\u{2009}Project")
+    #expect(String(text.characters) == "🧭\u{00A0}Project")
 }
 
 @Test func aRowWithNoIconDrawsItsNameAlone() throws {
@@ -42,7 +42,7 @@ private let plain = #"{"title":"Plain","created":0,"updated":0}"#
 @Test func aLinkDrawsItsTargetsIconBeforeIt() throws {
     let row = try decode(#"{"title":"See Project","created":0,"updated":0,"runs":[{"s":"See ","t":"text"},{"s":"Project","t":"link","id":"p"}]}"#)
     let text = RowText.string(of: row, tags: [:], linkIcon: { $0 == "p" ? "🧭" : nil })
-    #expect(String(text.characters) == "See 🧭\u{2009}Project")
+    #expect(String(text.characters) == "See 🧭\u{00A0}Project")
 }
 
 @Test func aCoverPathStaysInsideTheFoldersAssets() {
@@ -61,7 +61,7 @@ private let plain = #"{"title":"Plain","created":0,"updated":0}"#
 
 @Test func aPinnedNodeAndTheBarsTitleDrawTheIconBeforeTheName() throws {
     let node = try decode(project)
-    #expect(RowText.titled(node.title, icon: node.icon) == "🧭\u{2009}Project")
+    #expect(RowText.titled(node.title, icon: node.icon) == "🧭\u{00A0}Project")
     // The same text a row draws before its name.
     #expect(RowText.titled(node.title, icon: node.icon) == String(RowText.string(of: node, tags: [:]).characters))
 }
