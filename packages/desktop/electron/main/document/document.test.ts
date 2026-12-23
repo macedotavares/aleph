@@ -36,7 +36,7 @@ import { updateBlock } from '../services/block-edits.js'
 import { addPropertyValue } from '../services/block-properties.js'
 import type { Ctx } from '../services/context.js'
 import { NOTE_TAG, PERSON, SOURCE, TASK, seeded, walkOps } from '../../../test-support/writer-workspace.js'
-import { SCENARIOS, WALK_FOUND } from '../../../test-support/scenarios.js'
+import { SCENARIOS } from '../../../test-support/scenarios.js'
 import { settleLabels } from '../services/labels.js'
 import { setTagChildTag } from '../services/tag-children.js'
 import { fieldRowId } from '../services/tag-fields.js'
@@ -212,12 +212,7 @@ describe('the document (EA13a)', () => {
     })
   }, 120_000)
 
-  // The cases a seed of their saved files reads otherwise, each with why (`WALK_FOUND`, not filed
-  // yet): `it.fails` turns red when one is put right, and its entry goes.
-  const APART: ReadonlyArray<readonly [start: string, why: string]> = [WALK_FOUND.pin]
-  const apart = SCENARIOS.filter(([name]) => APART.some(([start]) => name.startsWith(start)))
-  const together = SCENARIOS.filter(([name]) => !APART.some(([start]) => name.startsWith(start)))
-  const seedHolds = async (name: string, run: (typeof SCENARIOS)[number][1]) => {
+  it.each(SCENARIOS)('after the writer\'s case %s, holds what the index holds, and what a seed of the saved files holds', async (name, run) => {
     // The seed holds until a case reaches what a load of the files builds
     // otherwise, by the file's design, which these cases hold the writer to.
     const loadsOtherwise = SEED_STOPS.find(([prefix]) => name.startsWith(prefix))?.[1]
@@ -232,15 +227,6 @@ describe('the document (EA13a)', () => {
       })
     })
     // A seed of the saved files at each step.
-  }
-  const title = "after the writer's case %s, holds what the index holds, and what a seed of the saved files holds"
-  it.each(together)(title, async (name, run) => {
-    expect.hasAssertions()
-    await seedHolds(name, run)
-  }, 30_000)
-  it.fails.each(apart)(title, async (name, run) => {
-    expect.hasAssertions()
-    await seedHolds(name, run)
   }, 30_000)
 
   it('names the files it saves as holding its base, unless a row names a tag or a field in the trash (EA13d)', async () => {
