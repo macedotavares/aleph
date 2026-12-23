@@ -122,10 +122,9 @@ async function snapshotOf(ctx: Ctx, data = loadSerializeData(ctx.db)): Promise<G
 }
 
 /**
- * A snapshot without what a load mints: the id of a value written whole on
- * its holder's line, which reads as its text, as a value with no block of its
- * own does; and the times of a block with no heading of its own. `text` is
- * the file the load read.
+ * A snapshot without what a load mints: the id of a value written whole on its holder's line, which reads as its text, as a value
+ * with no block of its own does; the times of a block with no heading of its own; and the order of a node's `places`, by each
+ * place's age, which a load sets to its own time (backlog #1801), so they are compared as a set. `text` is the file the load read.
  */
 function comparable(s: GraphSnapshot, text: string) {
   const headed = new Set([...text.matchAll(/^:ID: (\S+)$/gm)].map(m => present(m[1])))
@@ -140,7 +139,8 @@ function comparable(s: GraphSnapshot, text: string) {
     if (minted.has(id)) continue
     const { created, updated, ...rest } = node
     const kept: Partial<SnapshotNode> = headed.has(id) ? { ...rest, created, updated } : rest
-    if (node.fields !== undefined) kept.fields = node.fields.map(f => ({ field: f.field, values: f.values.map(valueOf) }))
+    if (node.fields !== undefined) kept.fields = node.fields.map(f => ({ ...f, values: f.values.map(valueOf) }))
+    if (node.places !== undefined) kept.places = [...node.places].sort()
     nodes[id] = kept
   }
   return { roots: s.roots, days: s.days, tags: s.tags, fields: s.fields, nodes }

@@ -320,11 +320,22 @@ function nodeProblems(n: SnapshotNode, at: string, s: Snapshot, known: Known, ou
   nodeListsProblems(n, at, known, out)
   namesProblems(n, at, out)
   layoutProblems(n, at, s, out)
+  placesProblems(n, at, known, out)
   if (n.fields === undefined) return
   eachItem(n.fields, `${at}.fields`, out, (f, i) => {
     if (!isObj(f) || typeof f['field'] !== 'string' || !Array.isArray(f['values'])) out.push(`${at}.fields[${i}] is not a field's values`)
     else if (!f['field'].startsWith('key:') && isObj(s.fields) && !(f['field'] in s.fields)) out.push(`${at}.fields[${i}] names no field: ${f['field']}`)
+    else if (f['section'] !== undefined && (typeof f['section'] !== 'string' || f['section'] === '')) out.push(`${at}.fields[${i}].section is not a heading`)
   })
+}
+
+/** A node's places (backlog #1801): two or more, each a node the snapshot holds. */
+function placesProblems(n: SnapshotNode, at: string, known: Known, out: string[]): void {
+  if (n.places === undefined) return
+  eachItem(n.places, `${at}.places`, out, (id, i) => {
+    known(id, `${at}.places[${i}]`)
+  })
+  if (Array.isArray(n.places) && n.places.length < 2) out.push(`${at}.places holds fewer than two`)
 }
 
 /**

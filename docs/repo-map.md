@@ -13,11 +13,11 @@ Showing 50 of 835, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 263 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 103 files
-- `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 89 files
+- `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 90 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 84 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 49 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 43 files
-- `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 40 files
+- `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 41 files
 - `CODE_KIND` (const) packages/shared/src/types/block.ts, 35 files
 - `Block` (interface) packages/shared/src/types/block.ts, 33 files
 - `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 33 files
@@ -58,9 +58,9 @@ Showing 50 of 835, most imported first.
 - `rankByWords` (function) packages/shared/src/search-words.ts, 12 files
 - `CalendarDay` (interface) packages/shared/src/types/calendar-day.ts, 11 files
 - `FieldAddress` (interface) packages/shared/src/types/block.ts, 11 files
+- `GraphSnapshot` (interface) packages/shared/src/types/snapshot.ts, 11 files
 - `TagColorValue` (type) packages/shared/src/types/tag-color.ts, 11 files
 - `WorkspaceStatus` (interface) packages/shared/src/types/workspace.ts, 11 files
-- `searchWords` (function) packages/shared/src/search-words.ts, 11 files
 
 ## packages/org
 
@@ -133,7 +133,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1806, most imported first.
+Showing 60 of 1807, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 155 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 139 files
