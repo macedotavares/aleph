@@ -351,3 +351,42 @@ ${drawer('kp000000-0000-4000-a000-000000000005')}`)
     await ws.close()
   }
 })
+
+// A web link in a page's title keeps its page too (backlog #75). The title has
+// no place under it to show the page in place, so the toolbar's page button is
+// Open page, which hoists the kept page.
+test('a page kept from a web link in a page title opens from the toolbar’s Open page', async () => {
+  const url = `${base}/article.html`
+  const PAGE = 'kp000000-0000-4000-a000-000000000005'
+  const ws = await launchWith(`* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** read [[${url}][the article]] now
+${drawer(PAGE)}`)
+  const { page } = ws
+  try {
+    const main = '.app-main:not(.app-main--side)'
+    await gotoSection(page, 'Notebook')
+    await page.locator(`${main} .outline-item-row[data-row-block-id="${PAGE}"] .outline-item-bullet`).first().dblclick()
+    const title = page.locator(`${main} .hoist-title`)
+    await expect(title).toHaveText(['read the article now'])
+    await title.locator('.web-link').click()
+    await linkBar(page).locator('[data-action="link.keep"]').click()
+    await expect(linkBar(page)).toHaveCount(0)
+    const panel = page.locator('.hoist-title-wrapper .web-embed-keep-panel')
+    await expect(panel).toBeVisible()
+    const archive = panel.getByLabel('Send to the Wayback Machine')
+    if (await archive.isChecked()) await archive.uncheck()
+    await panel.getByRole('button', { name: 'Keep' }).click()
+    await expect(panel.locator('.web-embed-keep-line', { hasText: 'Page' })).toContainText('done · kept in the Library')
+    await panel.getByRole('button', { name: 'Done' }).click()
+    await expect(panel).toHaveCount(0)
+
+    // The next press offers Open page, not Show page, and it opens the kept page.
+    await title.locator('.web-link').click()
+    await expect(linkBar(page).locator('[data-action="link.page"]')).toHaveCount(0)
+    await linkBar(page).locator('[data-action="link.open-page"]').click()
+    await expect(page.locator(`${main} .hoist-title`)).toHaveText(['On keeping pages'])
+  } finally {
+    await ws.close()
+  }
+})

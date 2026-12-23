@@ -133,7 +133,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1798, most imported first.
+Showing 60 of 1799, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 155 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 139 files
@@ -198,7 +198,7 @@ Showing 60 of 1798, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 1998, most imported first.
+Showing 60 of 2002, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 150 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 57 files
@@ -207,7 +207,7 @@ Showing 60 of 1998, most imported first.
 - `historyStore` (const) packages/desktop/src/services/history/history-store.ts, 48 files
 - `useOutlinerContext` (function) packages/desktop/src/contexts/OutlinerContext.tsx, 44 files
 - `useTopicVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 34 files
-- `useNavigationContext` (function) packages/desktop/src/contexts/NavigationContext.tsx, 29 files
+- `useNavigationContext` (function) packages/desktop/src/contexts/NavigationContext.tsx, 30 files
 - `useShownCheck` (const) packages/desktop/src/lib/shown-check.ts, 28 files
 - `useBlock` (function) packages/desktop/src/hooks/useBlock.ts, 22 files
 - `serializeEditorDOM` (function) packages/desktop/src/lib/editor-dom.ts, 20 files

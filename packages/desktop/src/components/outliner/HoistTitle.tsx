@@ -11,6 +11,8 @@ import { useBlock } from '../../hooks/useBlock.js'
 import { useBlockDecoration } from '../../hooks/useBlockDecoration.js'
 import { useDataVersion } from '../../contexts/DataVersion.js'
 import { useAutoLinkClick } from '../../hooks/useAutoLinkClick.js'
+import { useWebLinkPill } from '../../hooks/useWebLinkPill.js'
+import { KeepPagePanel, WebLinkOverlays } from '../WebLinkPillSlots.js'
 import { useLinkClickHoist } from '../../hooks/useLinkClickHoist.js'
 import { useNavigationContext } from '../../contexts/NavigationContext.js'
 import { useIsTagBlock } from '../../hooks/useTagColors.js'
@@ -198,6 +200,10 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
   // Cmd+click on a web link in the title opens it in the browser, as it does
   // in a row (`useAutoLinkClick`).
   const handleAutoLinkClick = useAutoLinkClick()
+  // A plain press on a web link selects it and shows its toolbar, as in a row
+  // (`useWebLinkPill`, backlog #75). A title has no file chips and no place under
+  // it for a page shown in place.
+  const webPill = useWebLinkPill({ divRef: ref, blockId, readOnly: isCode })
 
   const {
     parentId,
@@ -294,6 +300,8 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
         e.preventDefault()
         e.stopPropagation()
         el.focus()
+        // A press past the end of the line never blurs the title, so it clears the pill itself.
+        webPill.clearChipSelection()
         const at = onMorph ? document.caretRangeFromPoint(e.clientX, e.clientY) : null
         const selection = window.getSelection()
         if (at !== null && selection !== null && el.contains(at.startContainer)) {
@@ -340,6 +348,8 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
               spellCheck={spellcheck && !isCode}
               onKeyDown={(e) => {
                 // A formula in the title takes its keys first (FX5 2.21).
+                // A selected web link's pill takes its keys first, as in a row.
+                if (webPill.handleChipKeyDown(e)) return
                 if (!fieldChipOpenKeyDown(e.currentTarget, e) && !onInlineFormulaKeyDown(e) && !fieldChipKeyDown(e.currentTarget, e)) handleKeyDown(e)
               }}
               onInput={handleInput}
@@ -349,6 +359,7 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
               }}
               onBlur={() => {
                 setTitleEditing(false)
+                webPill.clearChipSelection()
                 handleBlur()
               }}
               onMouseDown={(e) => {
@@ -361,8 +372,11 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
                 }
                 handleAutoLinkClick(e)
                 if (e.defaultPrevented) return
+                if (webPill.press(e)) return
                 void handleMouseDown(e)
               }}
+              onCopy={webPill.handleChipClipboard}
+              onCut={webPill.handleChipClipboard}
               onPaste={(e) => {
                 // Titles are single-line. Strip formatting AND collapse newlines
                 // so a multi-line clipboard doesn't sneak past the Enter guard
@@ -431,6 +445,7 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
         </div>
       )}
       {fileTitle !== null && <FileNodeBody blockId={blockId} path={fileTitle.path} label={fileTitle.label} />}
+      <KeepPagePanel pill={webPill} />
       {otherNames.length > 0 && (
         // The node's other names (docs/plans/other-names.md); a click opens
         // the editor under the line.
@@ -580,6 +595,7 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
         />
       )}
       {tagDeleteDialog}
+      <WebLinkOverlays pill={webPill} />
     </motion.div>
   )
 })
