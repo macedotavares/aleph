@@ -43,6 +43,9 @@ nonisolated enum DateLabel {
         }
         func day(_ p: Point) -> String { dayLabel(p, locale: locale, now: now) }
         func clock(_ t: (h: Int, min: Int)) -> String { String(format: "%02d:%02d", t.h, t.min) }
+        // A range of times on one day stays on one line: word joiners on both sides of
+        // the dash take away the break a line would otherwise make after it.
+        let timeDash = "\u{2060}–\u{2060}"
 
         if show == .day {
             guard let end, end.dayKey != start.dayKey else { return day(start) }
@@ -50,11 +53,11 @@ nonisolated enum DateLabel {
         }
         if show == .time, let time = start.time {
             guard let endTime = end?.time, let end else { return clock(time) }
-            return "\(clock(time))\(end.dayKey == start.dayKey ? "–" : " – ")\(clock(endTime))"
+            return "\(clock(time))\(end.dayKey == start.dayKey ? timeDash : " – ")\(clock(endTime))"
         }
         let first = start.time.map { "\(day(start)), \(clock($0))" } ?? day(start)
         guard let end else { return first }
-        if end.dayKey == start.dayKey, start.time != nil, let endTime = end.time { return "\(first)–\(clock(endTime))" }
+        if end.dayKey == start.dayKey, start.time != nil, let endTime = end.time { return "\(first)\(timeDash)\(clock(endTime))" }
         let last = end.time.map { "\(day(end)), \(clock($0))" } ?? day(end)
         return "\(first) – \(last)"
     }

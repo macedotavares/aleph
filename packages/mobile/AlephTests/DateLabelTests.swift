@@ -15,7 +15,7 @@ private func label(_ value: String, _ show: DateLabel.Show, _ locale: Locale = e
 @Test func aDateFieldShowingBothReadsAsTheDesktopDoes() {
     #expect(label("2026-10-08", .both) == "Thursday, 8 October")
     #expect(label("2026-10-08T14:00", .both) == "Thursday, 8 October, 14:00")
-    #expect(label("2026-10-08T14:00/2026-10-08T15:30", .both) == "Thursday, 8 October, 14:00–15:30")
+    #expect(label("2026-10-08T14:00/2026-10-08T15:30", .both) == "Thursday, 8 October, 14:00\u{2060}–\u{2060}15:30")
     #expect(label("2026-10-08T22:00/2026-10-09T01:00", .both) == "Thursday, 8 October, 22:00 – Friday, 9 October, 01:00")
     #expect(label("2026-10-12/2026-10-15", .both) == "Monday, 12 October – Thursday, 15 October")
     // A day of another year names it.
@@ -30,7 +30,7 @@ private func label(_ value: String, _ show: DateLabel.Show, _ locale: Locale = e
 
 @Test func aDateFieldShowingTheTimeLeavesTheDaysOut() {
     #expect(label("2026-10-08T14:00", .time) == "14:00")
-    #expect(label("2026-10-08T14:00/2026-10-08T15:30", .time) == "14:00–15:30")
+    #expect(label("2026-10-08T14:00/2026-10-08T15:30", .time) == "14:00\u{2060}–\u{2060}15:30")
     #expect(label("2026-10-08T22:00/2026-10-09T01:00", .time) == "22:00 – 01:00")
     // A value with no time reads as its day, so a cell is never empty.
     #expect(label("2026-10-08", .time) == "Thursday, 8 October")
