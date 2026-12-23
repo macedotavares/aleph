@@ -214,7 +214,7 @@ describe('the document (EA13a)', () => {
 
   // The cases a seed of their saved files reads otherwise, each with why (`WALK_FOUND`, not filed
   // yet): `it.fails` turns red when one is put right, and its entry goes.
-  const APART: ReadonlyArray<readonly [start: string, why: string]> = [WALK_FOUND.label, WALK_FOUND.code, WALK_FOUND.pin]
+  const APART: ReadonlyArray<readonly [start: string, why: string]> = [WALK_FOUND.code, WALK_FOUND.pin]
   const apart = SCENARIOS.filter(([name]) => APART.some(([start]) => name.startsWith(start)))
   const together = SCENARIOS.filter(([name]) => !APART.some(([start]) => name.startsWith(start)))
   const seedHolds = async (name: string, run: (typeof SCENARIOS)[number][1]) => {

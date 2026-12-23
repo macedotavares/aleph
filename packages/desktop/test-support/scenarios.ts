@@ -63,6 +63,7 @@ import {
   NOTE_TAG,
   PERSON,
   PROJECT,
+  SHARED,
   STATUS,
   STEP,
   TASK,
