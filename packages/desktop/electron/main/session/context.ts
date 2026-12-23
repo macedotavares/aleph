@@ -31,7 +31,7 @@ import type { RebuildBehind, StartRebuild } from '../rebuild-behind.js'
 import type { RunningJob, WorkspaceJobs } from '../workspace-jobs.js'
 import { type FoundFile } from '../found-job.js'
 import { EncodedText, readOrgFileRecords, type OrgFileRecord, type Unwritten } from '../org-file-state.js'
-import { LastWritten, type FolderChanges, type FolderListing, type OrgFileStamp } from '../workspace-folder.js'
+import { LastWritten, type FileMark, type FolderChanges, type FolderListing, type OrgFileStamp } from '../workspace-folder.js'
 import type { SaveBytes } from '../save-bytes.js'
 import { WorkspaceCopies } from '../workspace-files.js'
 import { TrashFile } from '../workspace-trash.js'
@@ -188,6 +188,8 @@ export interface Found {
   bytes: Uint8Array | null
   copy: string | null
   stored: boolean
+  /** What its written mark says (#1845): its text, its bytes and its blob are the rest's. */
+  mark: FileMark
 }
 
 /** A file the jobs process read is another by now: nothing of that read is taken, and the next one reads it. */
@@ -368,7 +370,7 @@ export interface SessionOpen {
   listFolder: () => FolderListing
   noteUnread: (found: ReadonlyMap<string, string>, scope: ReadonlySet<string> | null) => void
   releaseHeld: () => void
-  outside: (listing?: FolderListing, blobs?: Map<string, string>, found?: Map<string, Uint8Array>) => Map<string, string | null>
+  outside: (listing?: FolderListing, blobs?: Map<string, string>, found?: Map<string, Uint8Array>, marks?: Map<string, FileMark>) => Map<string, string | null>
   outsideAmong: (paths: readonly string[]) => number
   takeNamed: (
     changed: ReadonlyMap<string, Found | null>,

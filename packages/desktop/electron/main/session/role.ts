@@ -4,7 +4,7 @@
 // its shared names read from the open's context (`./context.ts`).
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { namedByLayout } from '@aleph/org'
+import { namedByLayout, splitWrittenMark } from '@aleph/org'
 import { DocumentFolder } from '../document/folder.js'
 import { lineageOf } from '../document/lineage.js'
 import { WriterRole, type RoleHooks } from '../document/role.js'
@@ -202,7 +202,7 @@ export function installRole(s: SessionOpen): void {
       if (known?.size !== stamp.size || known.mtimeMs !== stamp.mtimeMs) {
         let blob: string | null = null
         try {
-          blob = blobId(readFileSync(join(s.folder, path), 'utf8'))
+          blob = blobId(splitWrittenMark(readFileSync(join(s.folder, path), 'utf8')).body)
         } catch {
           // why: a file gone since the listing has no blob, so it counts as left out and the next listing reads it again.
         }

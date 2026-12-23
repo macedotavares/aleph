@@ -64,7 +64,7 @@ Showing 50 of 853, most imported first.
 
 ## packages/org
 
-Showing 40 of 120, most imported first.
+Showing 40 of 122, most imported first.
 
 - `flattenOrgLabel` (function) packages/org/src/links.ts, 19 files
 - `OrgBlock` (interface) packages/org/src/types.ts, 10 files
@@ -104,8 +104,8 @@ Showing 40 of 120, most imported first.
 - `resolveDrawerKey` (function) packages/org/src/slugify.ts, 3 files
 - `scanSections` (function) packages/org/src/sections.ts, 3 files
 - `splitText` (function) packages/org/src/folder.ts, 3 files
-- `unescapeOrgLabel` (const) packages/org/src/links.ts, 3 files
-- `unlinkedColumn` (function) packages/org/src/trash.ts, 3 files
+- `splitWrittenMark` (function) packages/org/src/written-mark.ts, 3 files
+- `splitWrittenMarkBytes` (function) packages/org/src/written-mark.ts, 3 files
 
 ## packages/api
 
@@ -133,7 +133,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1825, most imported first.
+Showing 60 of 1826, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 158 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 141 files
