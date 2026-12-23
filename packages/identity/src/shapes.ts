@@ -5,6 +5,23 @@ import { verifyBytes } from './keys.js'
 // What every document of the format shares: the bytes a signature covers, the time stamps,
 // and the shape checks a reader runs on a document that arrived from a file anyone can write.
 
+/** The purposes of the format's own documents: the person's statements, the request, and the two HMACs. */
+export const PURPOSES = {
+  device: 'device',
+  removal: 'device-removal',
+  request: 'device-request',
+  proof: 'device-request-proof',
+  seal: 'device-approval-seal',
+} as const
+
+/**
+ * The purposes reserved for the format's own documents. Each has its own maker and its own
+ * check, so a device's signature of anything else never uses one: `signAs` refuses them and
+ * `checkSigned` answers `bad-signature` for them. Otherwise a device could sign a body shaped
+ * like a statement, and a reader that took the check's answer as the person's word would be fooled.
+ */
+export const RESERVED_PURPOSES: ReadonlySet<string> = new Set<string>(Object.values(PURPOSES))
+
 const PUBLIC_HEX = /^[0-9a-f]{64}$/
 const STAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/
 

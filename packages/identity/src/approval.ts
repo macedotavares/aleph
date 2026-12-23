@@ -9,9 +9,8 @@ import {
   type DeviceStatement,
   type PublicKeyHex,
 } from '@aleph/shared'
-import { publicKeyOf } from './keys.js'
-import { bodyOf, isPublicKey, isRecord, signingBytes, stampOf, timeOf, verifiesUnder } from './shapes.js'
-import { signAs } from './statements.js'
+import { publicKeyOf, signBytes } from './keys.js'
+import { bodyOf, isPublicKey, isRecord, PURPOSES, signingBytes, stampOf, timeOf, verifiesUnder } from './shapes.js'
 
 // A second computer is approved by typing, on a computer that holds the person's key, the four
 // words the new computer shows. Both sides make the same code key from the words and the new
@@ -27,9 +26,9 @@ const PLATFORMS: ReadonlySet<unknown> = new Set<DevicePlatform>(['mac', 'windows
 /** The longest label a request carries, in Unicode code points. */
 const NAME_LIMIT = 64
 
-const REQUEST = 'device-request'
-const PROOF = 'device-request-proof'
-const SEAL = 'device-approval-seal'
+const REQUEST = PURPOSES.request
+const PROOF = PURPOSES.proof
+const SEAL = PURPOSES.seal
 
 /**
  * The code key of four approval words for one device: PBKDF2-HMAC-SHA256 over the words in
@@ -66,7 +65,7 @@ export function makeRequest(deviceSeed: Uint8Array, key: Uint8Array, label: { na
     'proof' | 'sig'
   >
   const unsigned = { ...unproved, proof: hmacOf(PROOF, unproved, key) }
-  return { ...unsigned, sig: signAs(REQUEST, unsigned, deviceSeed) }
+  return { ...unsigned, sig: signBytes(deviceSeed, signingBytes(REQUEST, unsigned)) }
 }
 
 function wellFormed(request: Record<string, unknown>): boolean {

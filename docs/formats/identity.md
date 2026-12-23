@@ -129,13 +129,19 @@ order:
 1. The statement's own signature verifies under its `issuer`, and its purpose is
    `device`. Otherwise the answer is `bad-statement`.
 2. `statement.subject` equals `device`. Otherwise `wrong-device`.
-3. The signature verifies under the device key. Otherwise `bad-signature`.
+3. The purpose is not one of the five in the table above, and the signature
+   verifies under the device key. Otherwise `bad-signature`.
 4. No removal that names this issuer and this device, and whose own signature
    verifies, is known. Otherwise `removed`.
 
 A removal whose signature fails is ignored, because anyone can write a file. The
 test never compares dates: a stolen computer can backdate what it signs, so a date
 test would protect nothing.
+
+The five purposes in the table belong to the format's own documents, and each of
+those documents has its own rule for who signs it. A device never signs anything
+else under one of them, so a reader refuses a device's signature under any of the
+five, even when the signature itself verifies.
 
 When all four hold, the signature belongs to the person named by `issuer`.
 

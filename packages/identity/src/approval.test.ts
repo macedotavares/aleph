@@ -7,7 +7,7 @@ import { codeKey, makeRequest, proofHolds, sealHolds, sealOf, verifyRequest } fr
 import { publicKeyOf, signBytes } from './keys.js'
 import { RECOVERY_WORDS } from './recovery-words.js'
 import { bodyOf, signingBytes } from './shapes.js'
-import { makeDeviceStatement, signAs } from './statements.js'
+import { makeDeviceStatement } from './statements.js'
 
 // The documents were made by this package and are held here so that another implementation (the
 // phone's Swift) can be held to the same bytes. Every seed is the SHA-256 of a fixed text.
@@ -80,7 +80,7 @@ describe('the code key and the proof', () => {
     // Someone who can write to the folder copies the request under their own key. The person
     // types the words shown on the laptop, and the code key is made with the intruder's key.
     const body = { ...bodyOf(request, 'sig'), device: publicKeyOf(intruder) }
-    const swapped = { ...body, sig: signAs('device-request', body, intruder) } as DeviceRequest
+    const swapped = { ...body, sig: signBytes(intruder, signingBytes('device-request', body)) } as DeviceRequest
     expect(verifyRequest(swapped, at(ASKED))).toBe(true)
     expect(proofHolds(swapped, await codeKey(WORDS, swapped.device))).toBe(false)
     expect(proofHolds(swapped, key)).toBe(false)
@@ -115,7 +115,7 @@ describe('verifyRequest', () => {
       platform: 'mac',
       requested_at: '2026-12-23T10:12:01Z',
       proof: 'ab'.repeat(32),
-      sig: signAs('device-request', bodyOf(request, 'sig'), intruder),
+      sig: signBytes(intruder, signingBytes('device-request', bodyOf(request, 'sig'))),
     }
     for (const [name, value] of Object.entries(changes)) {
       expect(verifyRequest({ ...request, [name]: value }, at(ASKED)), name).toBe(false)

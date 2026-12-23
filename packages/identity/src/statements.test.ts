@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 import type { DeviceRemoval, DeviceStatement, PublicKeyHex } from '@aleph/shared'
 import { describe, expect, it } from 'vitest'
 import { publicKeyOf, signBytes } from './keys.js'
-import { bodyOf, signingBytes } from './shapes.js'
+import { bodyOf, RESERVED_PURPOSES, signingBytes } from './shapes.js'
 import { checkSigned, makeDeviceStatement, makeRemoval, signAs, verifyStatement, type DeviceSigned } from './statements.js'
 
 // The documents were made by this package and are held here so that another implementation (the
@@ -36,6 +36,8 @@ const desktop = seedOfText('aleph test device 2')
 const LAPTOP = publicKeyOf(laptop)
 const DESKTOP = publicKeyOf(desktop)
 const APPROVED = '2026-12-23T10:15:00Z'
+// Written out here, so that a purpose dropped from the code's list fails a test.
+const RESERVED = ['device', 'device-removal', 'device-request', 'device-request-proof', 'device-approval-seal']
 const REMOVED = '2026-12-23T11:00:00Z'
 
 const approval = makeDeviceStatement(ana, LAPTOP, at(APPROVED))
@@ -110,6 +112,16 @@ describe('a statement', () => {
   })
 })
 
+describe('signAs', () => {
+  it('refuses every purpose of the format’s own documents, and signs any other', () => {
+    for (const purpose of RESERVED) {
+      expect(() => signAs(purpose, { text: 'A note by Bea' }, laptop), purpose).toThrow(`A device never signs under the format's own purpose "${purpose}".`)
+    }
+    expect(RESERVED_PURPOSES).toEqual(new Set(RESERVED))
+    expect(signAs('test-note', { text: 'A note by Bea' }, laptop)).toBe(signBytes(laptop, signingBytes('test-note', { text: 'A note by Bea' })))
+  })
+})
+
 describe('checkSigned', () => {
   it('answers the person when every check holds', () => {
     expect(checkSigned(signedByLaptop('2026-12-23T10:30:00Z'), [])).toEqual({ ok: true, person: publicKeyOf(ana) })
@@ -156,6 +168,18 @@ describe('checkSigned', () => {
     expect(checkSigned({ ...signed, purpose: 'other-note' }, [])).toEqual({ ok: false, reason: 'bad-signature' })
     expect(checkSigned({ ...signed, sig: signAs('test-note', signed.body, desktop) }, [])).toEqual({ ok: false, reason: 'bad-signature' })
     expect(checkSigned({ ...signed, body: { text: '\ud800' } }, [])).toEqual({ ok: false, reason: 'bad-signature' })
+  })
+
+  it('answers bad-signature for a device’s signature under a purpose of the format’s own documents', () => {
+    // The laptop signs a body shaped like a statement, by hand, past signAs. Its signature is real,
+    // and only the purpose tells it from a note: a reader must never take it as the person's word.
+    const body = bodyOf(makeDeviceStatement(ana, DESKTOP, at(APPROVED)), 'sig')
+    for (const purpose of RESERVED) {
+      const sig = signBytes(laptop, signingBytes(purpose, body))
+      const signed: DeviceSigned = { purpose, body, sig, signer: { device: LAPTOP, statement: approval } }
+      expect(checkSigned(signed, []), purpose).toEqual({ ok: false, reason: 'bad-signature' })
+    }
+    expect(checkSigned(signedByLaptop('2026-12-23T10:30:00Z'), [])).toEqual({ ok: true, person: publicKeyOf(ana) })
   })
 
   it('answers removed for a removed device, whatever time its body claims', () => {

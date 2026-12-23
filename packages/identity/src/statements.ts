@@ -1,6 +1,6 @@
 import type { DeviceRemoval, DeviceStatement, PublicKeyHex, SignatureHex, SignerCheck, SignerProof, Statement } from '@aleph/shared'
 import { publicKeyOf, signBytes } from './keys.js'
-import { bodyOf, isPublicKey, isRecord, signingBytes, stampOf, timeOf, verifiesUnder } from './shapes.js'
+import { bodyOf, isPublicKey, isRecord, PURPOSES, RESERVED_PURPOSES, signingBytes, stampOf, timeOf, verifiesUnder } from './shapes.js'
 
 /** What a device signed, as a reader meets it: the purpose and body it signed, its signature, and its proof. */
 export interface DeviceSigned {
@@ -18,12 +18,12 @@ function makeStatement<P extends string>(purpose: P, personSeed: Uint8Array, dev
 
 /** The person's statement that `device` is one of their computers, signed with the person's seed at time `at` (ms). */
 export function makeDeviceStatement(personSeed: Uint8Array, device: PublicKeyHex, at: number): DeviceStatement {
-  return makeStatement('device', personSeed, device, at)
+  return makeStatement(PURPOSES.device, personSeed, device, at)
 }
 
 /** The person's removal of `device`, signed with the person's seed. It is permanent for that device key. */
 export function makeRemoval(personSeed: Uint8Array, device: PublicKeyHex, at: number): DeviceRemoval {
-  return makeStatement('device-removal', personSeed, device, at)
+  return makeStatement(PURPOSES.removal, personSeed, device, at)
 }
 
 /**
@@ -49,15 +49,20 @@ export function verifyStatement(statement: unknown): boolean {
   return heldStatement(statement) !== null
 }
 
-/** A device's signature of `body` for `purpose`, which `checkSigned` checks against its proof. */
+/**
+ * A device's signature of `body` for `purpose`, which `checkSigned` checks against its proof.
+ * Throws for a purpose of the format's own documents (`RESERVED_PURPOSES`): a device never
+ * signs under one, and each of those documents has its own maker.
+ */
 export function signAs(purpose: string, body: unknown, deviceSeed: Uint8Array): SignatureHex {
+  if (RESERVED_PURPOSES.has(purpose)) throw new Error(`A device never signs under the format's own purpose "${purpose}".`)
   return signBytes(deviceSeed, signingBytes(purpose, body))
 }
 
 /** Whether `value` is a valid removal, by `issuer`, of `device`. A removal whose signature fails counts for nothing. */
 function removes(value: unknown, issuer: PublicKeyHex, device: PublicKeyHex): boolean {
   // The cheap comparisons first, so a long list costs one signature check per match alone.
-  if (!isRecord(value) || value.purpose !== 'device-removal' || value.issuer !== issuer || value.subject !== device) return false
+  if (!isRecord(value) || value.purpose !== PURPOSES.removal || value.issuer !== issuer || value.subject !== device) return false
   return heldStatement(value) !== null
 }
 
@@ -66,7 +71,8 @@ function removes(value: unknown, issuer: PublicKeyHex, device: PublicKeyHex): bo
  * and the first that fails gives the reason:
  * 1. `signer.statement` is a statement signed by its `issuer`, of purpose `device` (`bad-statement`);
  * 2. the statement's `subject` is `signer.device` (`wrong-device`);
- * 3. `sig` verifies under `signer.device` for `signed.purpose` and `signed.body` (`bad-signature`);
+ * 3. `signed.purpose` is not one of the format's own (`RESERVED_PURPOSES`), and `sig` verifies
+ *    under `signer.device` for `signed.purpose` and `signed.body` (`bad-signature`);
  * 4. no removal in `removals` of purpose `device-removal`, by that issuer, of that device, has a
  *    signature that verifies (`removed`).
  * No date is compared anywhere: a removed computer can claim any time in what it signs, so a
@@ -76,10 +82,13 @@ function removes(value: unknown, issuer: PublicKeyHex, device: PublicKeyHex): bo
 export function checkSigned(signed: DeviceSigned, removals: readonly DeviceRemoval[]): SignerCheck {
   const proof: unknown = signed.signer
   const statement = heldStatement(isRecord(proof) ? proof.statement : undefined)
-  if (statement?.purpose !== 'device') return { ok: false, reason: 'bad-statement' }
+  if (statement?.purpose !== PURPOSES.device) return { ok: false, reason: 'bad-statement' }
   const device = isRecord(proof) ? proof.device : undefined
   if (!isPublicKey(device) || statement.subject !== device) return { ok: false, reason: 'wrong-device' }
-  if (!verifiesUnder(device, signed.purpose, signed.body, signed.sig)) return { ok: false, reason: 'bad-signature' }
+  // No device signature is valid under a purpose of the format's own documents, so none is checked.
+  if (RESERVED_PURPOSES.has(signed.purpose) || !verifiesUnder(device, signed.purpose, signed.body, signed.sig)) {
+    return { ok: false, reason: 'bad-signature' }
+  }
   if (removals.some((removal) => removes(removal, statement.issuer, device))) return { ok: false, reason: 'removed' }
   return { ok: true, person: statement.issuer }
 }
