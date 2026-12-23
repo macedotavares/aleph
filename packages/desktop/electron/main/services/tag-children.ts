@@ -18,6 +18,7 @@ import type { Ctx } from './context.js'
 import { statement } from '../db/statements.js'
 import { loadTagByName } from './tag-lineage.js'
 import { assertTag } from './tag-marks.js'
+import { now as clockNow } from '@aleph/shared/clock'
 
 /** A tag block's `:CHILDREN:` as the file names it, for the load. */
 export interface PendingChildren {
@@ -58,7 +59,7 @@ export function setTagChildTag(ctx: Ctx, tagId: string, childId: string | null):
     if (childId === null) ctx.db.prepare('DELETE FROM tag_children WHERE tag_id = ?').run(tagId)
     else ctx.db.prepare('INSERT OR REPLACE INTO tag_children (tag_id, child_id) VALUES (?, ?)').run(tagId, childId)
     // The tag's drawer gains or loses the key.
-    ctx.db.prepare('UPDATE blocks SET updated_at = ? WHERE id = ?').run(Date.now(), tagId)
+    ctx.db.prepare('UPDATE blocks SET updated_at = ? WHERE id = ?').run(clockNow(), tagId)
   })()
   ctx.requestOrgSync()
 }

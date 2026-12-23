@@ -12,6 +12,7 @@ import {
   noterPage,
   type NoterPlace,
   present,
+  now as clockNow,
 } from '@aleph/shared'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import {
@@ -386,7 +387,7 @@ export function useRowContent(
     const now = new Set(rowLinks)
     const before = heldLinksRef.current
     heldLinksRef.current = now
-    if (before === null || Date.now() - pastedAt.current > 2000) return
+    if (before === null || clockNow() - pastedAt.current > 2000) return
     for (const href of now) if (!before.has(href)) openAutomatically(href)
   }, [rowLinks, openAutomatically])
   /** The addresses the row gained since it took the focus, as it is left. */

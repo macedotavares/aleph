@@ -385,11 +385,6 @@ export interface VersionsPort {
   closeAll(): void
 }
 
-/** Milliseconds since the epoch. Matches the Rust `now_ms`. */
-export function nowMs(): number {
-  return Date.now()
-}
-
 // --- row shapes as SQLite returns them -------------------------------------
 
 export interface BlockRow {

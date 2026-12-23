@@ -25,7 +25,7 @@
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
 import { ANCHOR_IDS, HOME_FILE, LIBRARY_BLOCK_ID, TAGS_BLOCK_ID, indexToKey, parsePreamble } from '@aleph/org'
-import { addToSet, generateNKeysBetween, present } from '@aleph/shared'
+import { addToSet, generateNKeysBetween, present, now as clockNow } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import type { PendingChildren } from '../services/tag-children.js'
 import { behindNote, followBehind, listBehind, writtenName } from '../services/labels-behind.js'
@@ -151,7 +151,7 @@ export function* planReloadSteps(
   after: WorkspaceTexts,
   opts: ReloadOptions = {},
 ): Generator<void, Reloaded | ReloadPlan, void> {
-  const now = opts.now ?? Date.now()
+  const now = opts.now ?? clockNow()
   /** The files the texts hold, when they are some of the folder's. */
   const reads = opts.scope
   // The same texts: nothing to read. A rebuild behind the window whose

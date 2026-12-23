@@ -4,12 +4,14 @@
 // open its index caught up with its org file, with the debounced writer
 // behind it (./workspace-session.ts), register IPC, and open the window.
 
+// The app's clock, set before any module below reads the time (./clock-start.ts).
+import './clock-start.js'
 import { Connections } from './connections.js'
 import { Places } from './places.js'
 import { MapPieces, pieceOf, type FetchWeb } from './map/map-pieces.js'
 import { openFreeMapBase } from './map/openfreemap.js'
 import { startTileCuts } from './map/tile-cuts.js'
-import { MAP_SCHEME } from '@aleph/shared'
+import { clockOffsetArg, MAP_SCHEME } from '@aleph/shared'
 import { IS_MAC, QUITS_WITH_LAST_WINDOW, WINDOW_MATERIAL, windowControls } from './platform.js'
 import { app, BrowserWindow, ipcMain, nativeTheme, net, protocol, screen, session as electronSession, shell } from 'electron'
 import { WORKSPACE_LEFT_OUT_CHANNEL, WORKSPACE_RELOADED_CHANNEL, WORKSPACE_UNREAD_CHANNEL } from './ipc/graph-changed.js'
@@ -302,6 +304,8 @@ const WEB_PREFERENCES = {
   nodeIntegration: false,
   sandbox: true,
   backgroundThrottling: !BACKGROUND,
+  // The app clock's offset, which the preload hands the window (./clock-start.ts).
+  additionalArguments: [clockOffsetArg()],
 }
 
 /** The renderer, at `hash` when given: `capture` is the quick-capture window (W2), `window` a second window (W1). */

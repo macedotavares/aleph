@@ -16,11 +16,10 @@ import type { Page } from 'playwright'
 import { present } from '@aleph/shared'
 import { chooseDayTag } from './day-tag.js'
 import { gotoSection, launchWith, workspaceText, type Workspace } from './workspace.js'
-import { awayFromMidnight } from '../test-support/away-from-midnight.js'
 import { drawer } from '../test-support/org-headings.js'
 
-// A run that crosses midnight between the runner's clock and the app's would name two days.
-await awayFromMidnight()
+// The app's clock, pinned: the day the Calendar holds and the day the API calls today are one (#1325).
+const NOW = '2026-03-18T10:00:00'
 
 const SOURCE = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
@@ -75,7 +74,7 @@ async function connect(page: Page, cache: string) {
 
 /** A launch with the API on its own port, and the workflow's cache folder, both let go after `act`. */
 async function withAlfred(source: string, act: (ws: Workspace, cache: string) => Promise<void>): Promise<void> {
-  const ws = await launchWith(source, { env: { ALEPH_API_PORT: String(await freePort()) } })
+  const ws = await launchWith(source, { now: NOW, env: { ALEPH_API_PORT: String(await freePort()) } })
   const cache = mkdtempSync(join(tmpdir(), 'aleph-alfred-'))
   try {
     await act(ws, cache)
@@ -112,9 +111,9 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 const pad = (n: number) => String(n).padStart(2, '0')
 const SEARCHES = 'ad000000-0000-4000-a000-000000000002'
 
-/** A datetree holding one row today. */
+/** A datetree holding one row on the pinned day. */
 function calendar(): string {
-  const d = new Date()
+  const d = new Date(NOW)
   const day = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${present(DAYS[d.getDay()])}`
   return `*** ${d.getFullYear()}\n**** ${d.getFullYear()}-${pad(d.getMonth() + 1)} ${present(MONTHS[d.getMonth()])}\n***** ${day}\n****** written today\n`
 }

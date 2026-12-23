@@ -15,7 +15,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
-import { newBlockId, present } from '@aleph/shared'
+import { newBlockId, present, now as clockNow } from '@aleph/shared'
 import { OPTIONS_KIND, TAGS_BLOCK_ID, parseOrgLink, type OrgTagTask } from '@aleph/org'
 import {
   ANCHOR_BLOCK_IDS,
@@ -28,7 +28,7 @@ import {
   type TaskFieldSnapshot,
   type TaskState,
 } from '@aleph/shared'
-import { AppError, nowMs, type Ctx, type WriteSteps } from './context.js'
+import { AppError, type Ctx, type WriteSteps } from './context.js'
 import { statement } from '../db/statements.js'
 import { fieldCount } from './node-places.js'
 import { runSteps } from './write-line.js'
@@ -515,7 +515,7 @@ function pinned(db: Database, setting: TagTaskSetting): TagTaskSetting {
  */
 export function setTagTask(ctx: Ctx, tagId: string, requested: TagTaskSetting | null): SetTagTaskResult {
   const { db } = ctx
-  const now = nowMs()
+  const now = clockNow()
   const tag = liveTagName(db, tagId)
   if (requested !== null && requested.mode !== 'on' && requested.mode !== 'off') {
     throw AppError.invalidInput(`unknown task mode: ${String(requested.mode)}`)
@@ -546,7 +546,7 @@ export function setTagTask(ctx: Ctx, tagId: string, requested: TagTaskSetting | 
 /** Put fields back as snapshots found them: the undo of a tick (O8, T9). */
 export function restoreTaskFields(ctx: Ctx, snapshots: TaskFieldSnapshot[]): void {
   const { db } = ctx
-  const now = nowMs()
+  const now = clockNow()
   db.transaction(() => {
     for (const snap of snapshots) restoreFieldSnapshot(db, snap, now)
   })()
@@ -570,7 +570,7 @@ export function undoTagTask(ctx: Ctx, tagId: string | null, receipt: SetTagTaskR
 export function undoTagTaskSteps(ctx: Ctx, tagId: string | null, receipt: SetTagTaskResult): WriteSteps<void> {
   const { db } = ctx
   function* steps(): Generator<number, void, void> {
-    const now = nowMs()
+    const now = clockNow()
     if (tagId !== null) {
       if (receipt.before === null) db.prepare('DELETE FROM tag_tasks WHERE tag_id = ?').run(tagId)
       else {

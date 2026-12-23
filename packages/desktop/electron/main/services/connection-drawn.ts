@@ -21,7 +21,7 @@
 // stays made, as the undo of a write to 'today' leaves it.
 
 import type { Database } from 'better-sqlite3'
-import { newBlockId, present, type BlockWithPlacement, type ConnectionStep, type DrawnOp, type WorkspaceOp } from '@aleph/shared'
+import { newBlockId, now as clockNow, present, type BlockWithPlacement, type ConnectionStep, type DrawnOp, type WorkspaceOp } from '@aleph/shared'
 import { calendarDayDate } from './calendar-blocks.js'
 import { findDate, getOrCreateDate } from './calendar-dates.js'
 import { getCalendarTags } from './calendar-tags.js'
@@ -191,7 +191,7 @@ function toCopy(named: Drawn[], drawn: Drawn[], alone: boolean): Drawn[] {
 
 /** The copies of `rows`, made in one transaction through the copying's own writer; their block ids, in the order made. */
 function makeCopies(ctx: Ctx, rows: Drawn[]): string[] {
-  const at = Date.now()
+  const at = clockNow()
   const ops = rows.map(
     (d): DrawnOp => ({
       kind: 'drawn',

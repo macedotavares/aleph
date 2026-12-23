@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { playerUrlOf, previewSiteOf, readWebLinkAt, type KeepEstimate, type KeepParts, type KeepProgress, type KeptPage, type LinkPreview, present } from '@aleph/shared'
+import { playerUrlOf, previewSiteOf, readWebLinkAt, type KeepEstimate, type KeepParts, type KeepProgress, type KeptPage, type LinkPreview, present, now as clockNow } from '@aleph/shared'
 import { keepPage, keepPageEstimate, linkPreview, onKeepPageProgress, openUrl } from '../lib/ipc.js'
 import { historyStore } from '../services/history/index.js'
 import { localDataService } from '../services/local-data-service.js'
@@ -80,7 +80,7 @@ function useTitleAsLabel(blockId: string | null, url: string, bare: boolean, tit
         const now = await localDataService.getBlock(blockId)
         // Still the bare address it was, written just now: anything else is yours.
         if (soleWebLink(now.content) !== url || now.content.trim().startsWith('[[')) return
-        if (Date.now() - now.updatedAt > FRESH_MS) return
+        if (clockNow() - now.updatedAt > FRESH_MS) return
         labelled.add(blockId)
         await historyStore.batch(`label-from-page-${blockId}`, () => localDataService.updateBlock(blockId, `[[${url}][${label}]]`, null).then(() => undefined), blockId)
       } finally {

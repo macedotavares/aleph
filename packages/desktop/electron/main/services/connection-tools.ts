@@ -22,7 +22,8 @@ import { bareKeyDefinition, calendarLabel,
   type FilterNode,
   type PropertyDefinition,
   type SearchQuery,
-  type WorkspaceOp, present } from '@aleph/shared'
+  type WorkspaceOp, present,
+  nowDate } from '@aleph/shared'
 import { slugifyPropertyName } from '@aleph/org'
 import type { Ctx } from './context.js'
 import { AppError } from './context.js'
@@ -327,7 +328,7 @@ const DATE = /^(\d{4})-(\d{2})-(\d{2})$/
 /** A day the app names, by 'today' or its date; null when the ref names no day. */
 function dayRef(ref: string): { y: number; m: number; d: number; iso: string } | null {
   if (ref === 'today') {
-    const now = new Date()
+    const now = nowDate()
     const [y, m, d] = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
     return { y, m, d, iso: `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}` }
   }

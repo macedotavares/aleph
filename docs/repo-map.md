@@ -9,9 +9,10 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 843, most imported first.
+Showing 50 of 852, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 265 files
+- `now` (function) packages/shared/src/clock.ts, 116 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 104 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 90 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 84 files
@@ -26,6 +27,7 @@ Showing 50 of 843, most imported first.
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 30 files
 - `FormulaValue` (type) packages/shared/src/types/formula.ts, 28 files
 - `contentToPlainText` (function) packages/shared/src/row-text.ts, 28 files
+- `nowDate` (function) packages/shared/src/clock.ts, 28 files
 - `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 27 files
 - `SearchQuery` (interface) packages/shared/src/types/search.ts, 26 files
 - `displayTagName` (function) packages/shared/src/tag-name.ts, 26 files
@@ -59,8 +61,6 @@ Showing 50 of 843, most imported first.
 - `rankByWords` (function) packages/shared/src/search-words.ts, 12 files
 - `CalendarDay` (interface) packages/shared/src/types/calendar-day.ts, 11 files
 - `FieldAddress` (interface) packages/shared/src/types/block.ts, 11 files
-- `TagColorValue` (type) packages/shared/src/types/tag-color.ts, 11 files
-- `WorkspaceStatus` (interface) packages/shared/src/types/workspace.ts, 11 files
 
 ## packages/org
 
@@ -133,12 +133,11 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1823, most imported first.
+Showing 60 of 1822, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 158 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 140 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 56 files
-- `nowMs` (function) packages/desktop/electron/main/services/context.ts, 43 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files
 - `SessionOpen` (interface) packages/desktop/electron/main/session/context.ts, 17 files
 - `pluckGet` (function) packages/desktop/electron/main/services/sql-rows.ts, 16 files
@@ -195,6 +194,7 @@ Showing 60 of 1823, most imported first.
 - `nodeValueLabel` (function) packages/desktop/electron/main/services/value-labels.ts, 7 files
 - `reconcileLibraryFilingOf` (function) packages/desktop/electron/main/services/library-filing.ts, 7 files
 - `renderFolder` (function) packages/desktop/electron/main/org-sync/sync.ts, 7 files
+- `soleLinkTarget` (function) packages/desktop/electron/main/services/canonical.ts, 7 files
 
 ## packages/desktop/src
 

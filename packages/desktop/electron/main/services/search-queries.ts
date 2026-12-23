@@ -4,8 +4,8 @@
 // query stays out of search.ts's import loops
 // (docs/plans/open-services-loop.md, Cut D).
 
-import { meaningUnderNot, searchQueryProblem, type SearchQuery } from '@aleph/shared'
-import { AppError, nowMs, type Ctx } from './context.js'
+import { meaningUnderNot, searchQueryProblem, type SearchQuery, now as clockNow } from '@aleph/shared'
+import { AppError, type Ctx } from './context.js'
 
 /** What a node's stored search reads as when it can't run. */
 const UNREADABLE: SearchQuery = { filter: null, unreadable: true }
@@ -40,7 +40,7 @@ export function setSearchQuery(ctx: Ctx, blockId: string, query: SearchQuery): v
     // Decided with S4: "far in meaning" has no edge a user could predict.
     throw AppError.invalidInput('a meaning clause cannot sit under Not')
   }
-  const now = nowMs()
+  const now = clockNow()
   let json: string
   try {
     // The reader's mark of a search it couldn't read is never written.

@@ -17,10 +17,11 @@ import {
   type BlockWithPlacement,
   type ContentKind,
   type Block,
+  now as clockNow,
 } from '@aleph/shared'
 import { normalizeNote, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, FIELDS_KIND } from '@aleph/org'
 import { takeDeferredLabels, deferLabels, keepRelabelReceipt, relabelRename } from './labels.js'
-import { AppError, builtSql, nowMs, withBuilt, type Ctx } from './context.js'
+import { AppError, builtSql, withBuilt, type Ctx } from './context.js'
 import { canonicalizeContentLinks, soleLinkTarget } from './canonical.js'
 import { isSchemaBlock } from './schema-blocks.js'
 import { isCalendarBlock, assertNotIntoCalendar } from './calendar-blocks.js'
@@ -56,7 +57,7 @@ export function setBlockNote(
   if (placed === 0 && normalized !== '') {
     throw AppError.invalidInput('a block with no place in the outline cannot hold a note')
   }
-  db.prepare('UPDATE blocks SET note = ?, updated_at = ? WHERE id = ?').run(normalized, at ?? nowMs(), id)
+  db.prepare('UPDATE blocks SET note = ?, updated_at = ? WHERE id = ?').run(normalized, at ?? clockNow(), id)
   ctx.requestOrgSync()
   return normalized
 }
@@ -94,7 +95,7 @@ export function setTaskState(
   if (row === undefined) throw AppError.notFound(id)
   const parents = db.prepare('SELECT DISTINCT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL').pluck().all(id) as string[]
   if (state !== null) assertCanBeTask(ctx, id, row.kind, parents.length)
-  const now = at ?? nowMs()
+  const now = at ?? clockNow()
   const before = (db.prepare('SELECT task_state FROM blocks WHERE id = ?').pluck().get(id) as TaskState | null) ?? null
   // A tick on a repeating task moves its dates on and leaves it to do, as
   // Emacs does (docs/plans/datetime.md, DT3): the box and its fields stay.
@@ -194,7 +195,7 @@ export function createBlock(
   const underProperties = parentId === PROPERTIES_BLOCK_ID
   if (underProperties) assertDefinitionNameFree(db, content, null)
 
-  const now = given.at ?? nowMs()
+  const now = given.at ?? clockNow()
   const createdAt = given.created ?? now
   const blockId = given.id ?? newBlockId(createdAt)
   const placementId = given.placementId ?? randomUUID()
@@ -256,7 +257,7 @@ export function updateBlock(
   { labels = 'now', at, origin, kindBefore }: { labels?: 'now' | 'later' | 'keep'; at?: number; origin?: string | null; kindBefore?: string | null } = {},
 ): Block {
   const { db } = ctx
-  const now = at ?? nowMs()
+  const now = at ?? clockNow()
 
   // A year's, a month's or a day's heading is its date: the calendar names
   // it, and the folder of org files writes each year and month in a file

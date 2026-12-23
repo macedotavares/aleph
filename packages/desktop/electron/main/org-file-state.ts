@@ -24,7 +24,7 @@ import { createHash, webcrypto } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { ANCHOR_IDS } from '@aleph/org'
-import { hostTimeZone, present } from '@aleph/shared'
+import { hostTimeZone, present, now as clockNow } from '@aleph/shared'
 import { statement } from './db/statements.js'
 
 export interface OrgFileState {
@@ -189,7 +189,7 @@ export function recordOrgFiles(
   gone: Iterable<string>,
   unwritten: Unwritten,
   loadVersion: string,
-  now: number = Date.now(),
+  now: number = clockNow(),
   clean = true,
 ): void {
   db.transaction(() => {

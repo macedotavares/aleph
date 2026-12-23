@@ -22,6 +22,7 @@ import {
   type DocumentEntry,
   type DocumentField,
   present,
+  now as clockNow,
 } from '@aleph/shared'
 import { loro, release, type Loro } from './loro.js'
 import { listIn, recordIn, rowsIn, same } from './doc-read.js'
@@ -339,7 +340,7 @@ export class Translator {
     /** Who a move's entry names: this device. */
     private readonly device: string,
     /** When a move's entry says it was made. */
-    private readonly now: () => number = Date.now,
+    private readonly now: () => number = clockNow,
   ) {
     this.mentioning = db
       .prepare(
