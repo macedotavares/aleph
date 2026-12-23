@@ -177,9 +177,12 @@ final class Graph {
             for i in notices.indices where notices[i].lagMs == nil && notices[i].at >= written {
                 notices[i].lagMs = notices[i].at.timeIntervalSince(written) * 1000
             }
+            LaunchClock.mark("snapshot decoded")
             async let built = SearchIndex.of(next.snapshot)
             let derived = await Derived.of(next.snapshot)
+            LaunchClock.mark("Derived done")
             let search = await built
+            LaunchClock.mark("search ready")
             let listed = await CaptureWriter.pending(folder: folder)
             reading = next
             self.derived = derived
