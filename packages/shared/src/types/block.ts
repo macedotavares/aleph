@@ -591,7 +591,8 @@ export interface AddedTagSlotRow {
 
 /**
  * A field taken off a block ("Remove from this block"): its row and values as
- * they were, and whether a tag's binding hid it. Undo puts them back.
+ * they were, whether a tag's binding hid it, and the nodes it put in the
+ * Trash. Undo puts them back.
  */
 export interface HiddenBlockField {
   blockId: string
@@ -602,6 +603,8 @@ export interface HiddenBlockField {
   values: Array<Record<string, unknown>>
   /** The hide marked the field hidden on the block (a tag binds it). */
   hidden: boolean
+  /** The nodes its values named that the hide put in the Trash, as a removed value's (backlog #1840). Undo brings them back. */
+  trashed: string[]
 }
 
 // What deleting a tag would cost, for the confirmation that precedes it.

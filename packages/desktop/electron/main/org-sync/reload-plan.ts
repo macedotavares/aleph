@@ -40,6 +40,7 @@ import { readSteps, ownOf, defOf, bindingsByTag, sameFields, keysReadDifferently
 import { settleSteps } from './reload-settle.js'
 import { trashedStamps } from './reload-trash.js'
 import { recordsDiffer, trashSeed } from '../services/trash-held.js'
+import { putPlacesInOrder } from './place-order.js'
 
 /** The rows a heading owns, besides its block and its places. */
 const OWN_TABLES: ReadonlyArray<[table: string, column: string]> = [
@@ -651,30 +652,21 @@ export function* planReloadSteps(
     followBehind(db, behindNote(db), now, own)
 
     // The places of a block in several, in the file's order.
-    if (reorder.size > 0) {
-      const of = db.prepare('SELECT * FROM placements WHERE block_id = ? ORDER BY rowid')
-      const drop = db.prepare('DELETE FROM placements WHERE id = ?')
-      let looked = 0
-      for (const id of reorder) {
-        if (looked > 0 && looked % LIST_STEP === 0) yield done()
-        looked++
-        const rows = of.all(id) as Array<Record<string, unknown> & { parent_id: string }>
-        const order = present(a.placesOf.get(id)).split('\n')
-        const rank = (r: { parent_id: string }) => {
-          const i = order.indexOf(r.parent_id)
-          return i === -1 ? order.length : i
-        }
-        const sorted = rows
+    let looked = 0
+    for (const id of reorder) {
+      if (looked > 0 && looked % LIST_STEP === 0) yield done()
+      looked++
+      const order = present(a.placesOf.get(id)).split('\n')
+      const rank = (r: { parent_id: string | null }) => {
+        const i = order.indexOf(r.parent_id ?? '')
+        return i === -1 ? order.length : i
+      }
+      putPlacesInOrder(db, id, (rows) =>
+        rows
           .map((r, i) => ({ r, i }))
           .sort((x, y) => rank(x.r) - rank(y.r) || x.i - y.i)
-          .map((e) => e.r)
-        if (sorted.every((r, i) => r === rows[i])) continue
-        for (const r of rows) drop.run(r['id'])
-        for (const r of sorted) {
-          const cols = Object.keys(r)
-          statement(db, `INSERT INTO placements (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`).run(...cols.map((c) => r[c]))
-        }
-      }
+          .map((e) => e.r),
+      )
     }
 
     const written = Math.floor(size * WRITES_SHARE)

@@ -256,7 +256,7 @@ nonisolated extension SnapshotView.Sort {
 }
 
 nonisolated extension SnapshotFormula {
-    enum CodingKeys: String, CodingKey, CaseIterable { case name, value, error, items, more }
+    enum CodingKeys: String, CodingKey, CaseIterable { case name, value, error, items, more, links }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -265,6 +265,7 @@ nonisolated extension SnapshotFormula {
         error = c.lenient(FormulaError.self, .error)
         items = c.lenient([String].self, .items)
         more = c.lenient(Int.self, .more)
+        links = c.lenient([String].self, .links)
     }
 }
 

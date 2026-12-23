@@ -94,7 +94,7 @@ A run: `{ s, em?, t }` where `s` is its text, `em` its emphasis
 sentence (below).
 
 A formula, `formula?` on a node of `kind` `formula` (FX2, `docs/plans/fx2-formula-rows.md`):
-`{ name?, value?, error?, items?, more? }`, the last two a list's (below). `name` is the formula's name when it has one (`Rent` for `Rent =800`).
+`{ name?, value?, error?, items?, more?, links? }`, `items` and `more` a list's (below). `name` is the formula's name when it has one (`Rent` for `Rent =800`).
 `value` is its result as the desktop shows it at rest: thousands grouped with a narrow no-break space,
 the workspace's decimal mark, dates as the Calendar writes them, booleans as `TRUE` and `FALSE`.
 `error` is `{ token, words }`, an error's token (`#DIV/0!`) and the few words saying why. `value` and
@@ -102,6 +102,11 @@ the workspace's decimal mark, dates as the Calendar writes them, booleans as `TR
 The desktop works every value out and the phone only draws it, as it draws a search node's results,
 so a value is as current as the snapshot (a formula reading today's date shows the desktop's last result).
 A reader that doesn't know the field shows the `title`, so the version stays 1.
+`links` names the nodes the formula's text links to, by id, in the order it names them, each once
+(backlog #1838, since 2026-12-23): a formula row carries no `runs`, so a reader lists the row under each
+of those nodes' Mentioned in from here, and leaves it out of their Unlinked mentions, as the desktop does.
+It is there only beside a `value` or an `error`, so a formula still being worked out names none. A reader
+that doesn't know it lists none, so the version stays 1.
 
 A formula whose value is a list (FX6, `docs/plans/fx6-nodes-and-lists.md`, D30) carries the list in words
 as its `value`, as the desktop shows it at rest: `None`, `Ana and Rui`, `Ana, Rui and 3 more`. Its items

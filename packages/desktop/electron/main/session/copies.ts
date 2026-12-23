@@ -3,7 +3,7 @@
 // Split out of workspace-session.ts (code health, CH3 step 4): the code is moved as it was,
 // its shared names read from the open's context (`./context.ts`).
 import type { Database } from 'better-sqlite3'
-import { SnapshotWriter } from '../org-sync/snapshot.js'
+import { SnapshotWriter, type SnapshotSession } from '../org-sync/snapshot.js'
 import { PlacesCopy } from '../graph-places.js'
 import { workspaceSettings } from '../workspace-settings.js'
 import { keptSiteIcons } from '../site-icons.js'
@@ -12,7 +12,21 @@ import { WorkspaceCopies } from '../workspace-files.js'
 import { TrashFile } from '../workspace-trash.js'
 import { TrashHeldWatch } from '../services/trash-held.js'
 import { snapshotLists, snapshotListsNow } from '../services/formula-snapshot-reads.js'
+import type { FormulaKeeper } from '../services/formula-kept.js'
 import { type SessionOpen } from './context.js'
+
+/** What the phone's snapshot reads of the formulas' keeper; the phone's fixtures (`snapshot.test.ts`) read it so too. */
+export function snapshotFormulaReads(formulas: FormulaKeeper): Pick<SnapshotSession, 'formulas' | 'inline' | 'lists' | 'listsNow'> {
+  return {
+    // Each formula's result as the keeper holds it (FX2): one still pending is written without.
+    formulas: (ids) => formulas.snapshotOf(ids),
+    // And each formula in a sentence, worked out when the snapshot asks (FX5).
+    inline: (ctx, ids) => formulas.inlineSnapshotOf(ctx, ids),
+    // And the first items of each formula whose value is a list, a long list worked out again for it (FX6).
+    lists: (ctx, ids, stop) => snapshotLists(formulas, ctx, ids, stop),
+    listsNow: (ctx, ids) => snapshotListsNow(formulas, ctx, ids),
+  }
+}
 
 export function installCopies(s: SessionOpen): void {
   // And heard for the folder's copies (V2): positions and widths a second
@@ -49,12 +63,7 @@ export function installCopies(s: SessionOpen): void {
     pending: () => s.dirty || s.timer !== null || s.flight !== null || s.saveOwed || s.taking || s.writing,
     // The sites' icons and the cards' pages, as app data keeps them, read once a snapshot (backlog #1772).
     web: () => ({ siteIcons: keptSiteIcons(s.appDataDir, workspaceSettings(s.folder).previews), linkPreviews: keptLinkPreviews(s.appDataDir) }),
-    // Each formula's result as the keeper holds it (FX2): one still pending is written without.
-    formulas: (ids) => s.formulas.snapshotOf(ids),
-    // And each formula in a sentence, worked out when the snapshot asks (FX5).
-    inline: (ctx, ids) => s.formulas.inlineSnapshotOf(ctx, ids),
-    // And the first items of each formula whose value is a list, a long list worked out again for it (FX6).
-    lists: (ctx, ids, stop) => snapshotLists(s.formulas, ctx, ids, stop),
-    listsNow: (ctx, ids) => snapshotListsNow(s.formulas, ctx, ids),
+    // Each formula's result, the sentences' formulas and the formulas' lists, from the keeper.
+    ...snapshotFormulaReads(s.formulas),
   })
 }
