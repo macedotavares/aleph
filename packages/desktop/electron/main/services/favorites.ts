@@ -11,6 +11,7 @@ import { splitTags, completeRows, tagsCsvSql } from './complete-rows.js'
 import { fetchAncestorEntries, walkAncestors } from './breadcrumbs.js'
 import { isCalendarBlock } from './calendar-blocks.js'
 import { fieldCountSql } from './node-places.js'
+import { settleHeldNode } from './trash-held.js'
 
 function isAnchorId(id: string): boolean {
   return ANCHOR_BLOCK_IDS.has(id)
@@ -70,6 +71,8 @@ export function pinBlock(ctx: Ctx, blockId: string): Placement {
 
 export function unpinBlock(ctx: Ctx, blockId: string): void {
   ctx.db.prepare('DELETE FROM placements WHERE block_id = ? AND parent_id = ?').run(blockId, FAVORITES_BLOCK_ID)
+  // A pin is no place: taken off, its node may go with its rows into the trash.
+  settleHeldNode(ctx, blockId, false)
 
   ctx.requestOrgSync()
 }

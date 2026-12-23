@@ -4,7 +4,7 @@
 // another phone, or any other reader, checks a file against these; the
 // desktop's tests hold what it writes to them.
 
-import { isSnapshotSetBy, SNAPSHOT_FILE, type GraphSnapshot } from './types/snapshot.js'
+import { isLinkPicturePath, isSnapshotSetBy, LINK_PICTURES_DIR, SNAPSHOT_FILE, type GraphSnapshot } from './types/snapshot.js'
 import { VIEW_SORT_KEYS, type ViewSortKey } from './types/view.js'
 import { DATE_SHOWS, parseDateValue } from './date-value.js'
 import { isPhoneCapture } from './types/capture.js'
@@ -84,9 +84,13 @@ function siteIconsProblems(s: Snapshot, out: string[]): void {
   }
 }
 
-const CARD_KEYS = new Set(['title', 'siteName'])
+const CARD_KEYS = new Set(['title', 'siteName', 'picture'])
 
-/** One card's page: an object whose title and site's name are strings when there, and which holds nothing else. */
+/**
+ * One card's page: an object whose title and site's name are strings when
+ * there, whose picture is a path under `.aleph/link-pictures/` when there
+ * (backlog #1788), and which holds nothing else.
+ */
 function linkPreviewProblems(page: unknown, at: string, out: string[]): void {
   if (!isObj(page)) {
     out.push(`${at} is not an object`)
@@ -95,6 +99,7 @@ function linkPreviewProblems(page: unknown, at: string, out: string[]): void {
   for (const [k, v] of Object.entries(page)) {
     if (!CARD_KEYS.has(k)) out.push(`${at} holds ${k}, which a card has not`)
     else if (typeof v !== 'string') out.push(`${at}.${k} is not a string`)
+    else if (k === 'picture' && !isLinkPicturePath(v)) out.push(`${at}.picture is not a file in ${LINK_PICTURES_DIR}/`)
   }
 }
 
@@ -210,8 +215,8 @@ function lookProblems(n: SnapshotNode, at: string, out: string[]): void {
 }
 
 /**
- * A search node's view (backlog #1778): on a search node alone, each field it
- * names one the snapshot lists, and a flag `true` when there.
+ * A list's view (backlog #1778, #1803 for a plain list): on any node, each
+ * field it names one the snapshot lists, and a flag `true` when there.
  */
 function viewProblems(n: SnapshotNode, at: string, s: Snapshot, out: string[]): void {
   const v: unknown = n.view
@@ -219,7 +224,6 @@ function viewProblems(n: SnapshotNode, at: string, s: Snapshot, out: string[]): 
     out.push(`${at}.view is not an object`)
     return
   }
-  if (n.kind !== 'search') out.push(`${at}.view is on a node that is no search`)
   const field = (id: unknown, where: string) => {
     if (typeof id !== 'string') out.push(`${where} is not a field's id`)
     else if (isObj(s.fields) && !(id in s.fields)) out.push(`${where} names no field: ${id}`)
@@ -238,6 +242,54 @@ function viewProblems(n: SnapshotNode, at: string, s: Snapshot, out: string[]): 
   for (const k of ['hideDone', 'paths']) if (v[k] !== undefined && v[k] !== true) out.push(`${at}.view.${k} is not true`)
 }
 
+/**
+ * A Cards list's cards (backlog #1773): on a node laid out as `cards` alone,
+ * `fit` true when there, each picture a path and each field list's ids of
+ * fields the snapshot lists, all keyed by an id the node holds in its `rows`
+ * or, on a search node, its `results`.
+ */
+function cardsProblems(n: SnapshotNode, at: string, s: Snapshot, out: string[]): void {
+  const c: unknown = n.cards
+  if (!isObj(c)) {
+    out.push(`${at}.cards is not an object`)
+    return
+  }
+  if (n.layout !== 'cards') out.push(`${at}.cards is on a node that is not laid out as cards`)
+  if (c['fit'] !== undefined && c['fit'] !== true) out.push(`${at}.cards.fit is not true`)
+  const listed = n.kind === 'search' ? n.results : n.rows?.map((r) => r.id)
+  const held = new Set<unknown>(Array.isArray(listed) ? (listed as unknown[]) : [])
+  cardPicturesProblems(c['pictures'], held, at, out)
+  cardFieldsProblems(c['fields'], held, at, s, out)
+}
+
+function cardPicturesProblems(pictures: unknown, held: ReadonlySet<unknown>, at: string, out: string[]): void {
+  if (pictures === undefined) return
+  if (!isObj(pictures)) {
+    out.push(`${at}.cards.pictures is not an object`)
+    return
+  }
+  for (const [id, path] of Object.entries(pictures)) {
+    if (!held.has(id)) out.push(`${at}.cards.pictures is no row of the node: ${id}`)
+    if (typeof path !== 'string' || path === '') out.push(`${at}.cards.pictures[${id}] is not a path`)
+  }
+}
+
+function cardFieldsProblems(fields: unknown, held: ReadonlySet<unknown>, at: string, s: Snapshot, out: string[]): void {
+  if (fields === undefined) return
+  if (!isObj(fields)) {
+    out.push(`${at}.cards.fields is not an object`)
+    return
+  }
+  for (const [id, ids] of Object.entries(fields)) {
+    if (!held.has(id)) out.push(`${at}.cards.fields is no row of the node: ${id}`)
+    eachItem(ids, `${at}.cards.fields[${id}]`, out, (f, i) => {
+      const where = `${at}.cards.fields[${id}][${i}]`
+      if (typeof f !== 'string') out.push(`${where} is not a field's id`)
+      else if (!f.startsWith('key:') && isObj(s.fields) && !(f in s.fields)) out.push(`${where} names no field: ${f}`)
+    })
+  }
+}
+
 /** A node's tags a Calendar level gives it and the fields × took off it, each a list of names (backlog #1774). */
 function namesProblems(n: SnapshotNode, at: string, out: string[]): void {
   for (const k of ['implied', 'hidden'] as const) {
@@ -246,6 +298,12 @@ function namesProblems(n: SnapshotNode, at: string, out: string[]): void {
       if (typeof x !== 'string') out.push(`${at}.${k}[${i}] is not a string`)
     })
   }
+}
+
+/** A node's view and its cards, each when there. */
+function layoutProblems(n: SnapshotNode, at: string, s: Snapshot, out: string[]): void {
+  if (n.view !== undefined) viewProblems(n, at, s, out)
+  if (n.cards !== undefined) cardsProblems(n, at, s, out)
 }
 
 function nodeProblems(n: SnapshotNode, at: string, s: Snapshot, known: Known, out: string[]): void {
@@ -261,7 +319,7 @@ function nodeProblems(n: SnapshotNode, at: string, s: Snapshot, known: Known, ou
   if (n.task !== undefined && !TASKS.has(n.task)) out.push(`${at}.task is ${n.task}`)
   nodeListsProblems(n, at, known, out)
   namesProblems(n, at, out)
-  if (n.view !== undefined) viewProblems(n, at, s, out)
+  layoutProblems(n, at, s, out)
   if (n.fields === undefined) return
   eachItem(n.fields, `${at}.fields`, out, (f, i) => {
     if (!isObj(f) || typeof f['field'] !== 'string' || !Array.isArray(f['values'])) out.push(`${at}.fields[${i}] is not a field's values`)

@@ -16,35 +16,41 @@ struct NodePage: View {
     @State private var looks = Looks()
     /// The picture shown full screen, from a tap on its figure (backlog #1771).
     @State private var pictureShow = PictureShow()
+    /// The width the page's rows have, the screen's less the margins: how many cards a line of a Cards list holds.
+    /// 0 until measured, which holds one, as a phone's screen does upright.
+    @State private var width: CGFloat = 0
+
+    /// The room on each side of the page.
+    private static let margin: CGFloat = 20
 
     var body: some View {
         if let s = graph.snapshot, let node = s.nodes[id] {
             page(node, in: s)
         } else if graph.snapshot != nil {
             ContentUnavailableView("Not in the graph any more", systemImage: "questionmark.circle", description: Text("It was trashed on the Mac, or moved out of reach."))
+                // A node missing from a stale workspace: the line says how old it is.
+                .staleLine()
         }
     }
 
     private func page(_ node: SnapshotNode, in s: GraphSnapshot) -> some View {
-        let rows = Outline.rows(of: id, in: s, open: open)
+        let document = node.layout == "document" ? Outline.document(of: id, in: s) : []
+        let (rows, heads) = headed(in: s, document: document)
         let active = Looks.active(page: id, in: s, rows: rows, open: open)
         let fresh = looks.fresh(active)
         let backlinks = graph.derived.backlinks[id] ?? []
         let tagged = graph.derived.tagOf[id].flatMap { graph.derived.taggedWith[$0] } ?? []
         let held = graph.derived.heldBy[id] ?? []
         let madeHere = graph.derived.madeHere[id] ?? []
-        let document = node.layout == "document" ? Outline.document(of: id, in: s) : []
-        let heads = GroupHeads.headings(of: node.layout == "document"
-            ? document.map { .init(id: $0.id, node: $0.node, parent: $0.parent, resultOf: $0.resultOf) }
-            : rows.filter { $0.values == nil }.map { .init(id: $0.id, node: $0.node, parent: $0.parent, resultOf: $0.resultOf) }, in: s)
-        let shown = [title == nil ? id : nil].compactMap { $0 }
-            + (node.layout == "document" ? document.map(\.node) : rows.filter { $0.values == nil }.map(\.node))
-            + madeHere + backlinks
+        let dated = graph.derived.dayOf[id].map { graph.derived.dated.groups(on: $0) } ?? []
+        let pagePictures = (title == nil ? Picture.paths(of: node) : [])
+            + (node.layout == "document" ? document.flatMap { pictures(of: $0.node, in: s) } : rows.flatMap { pictures(of: $0, in: s) })
+            + (madeHere + backlinks + dated.flatMap(\.holders)).flatMap { pictures(of: $0, in: s) }
         return ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 if title == nil, let cover = node.cover {
                     CoverBand(id: id, path: cover)
-                        .padding(.horizontal, -20)
+                        .padding(.horizontal, -Self.margin)
                         .padding(.bottom, 12)
                 }
                 header(node, in: s)
@@ -62,6 +68,16 @@ struct NodePage: View {
                             // The plain values of a formula's list, under the rows typed there (FX6).
                             FormulaItemsView(row: row, values: values)
                                 .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
+                        } else if let cards = row.cards, let list = s.nodes[row.node] {
+                            // A line of a Cards list's cards (backlog #1773), a group's heading over its first line.
+                            VStack(alignment: .leading, spacing: 0) {
+                                if let head = cards.first.flatMap({ heads[$0.id] }) {
+                                    GroupHeadView(heading: head)
+                                        .padding(.leading, CGFloat(row.depth) * RowView.indent)
+                                }
+                                CardLineView(line: row, list: list, fresh: fresh[row.parent] ?? [])
+                            }
+                            .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
                         } else if let child = s.nodes[row.node] {
                             RowView(row: row, node: child, isOpen: open.contains(row.id), fresh: fresh[row.parent]?.contains(row.node) == true, head: heads[row.id]) { toggle(row.id) }
                                 .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
@@ -84,21 +100,25 @@ struct NodePage: View {
                         }
                     }
                 }
-                // The Mac's order: what carries the tag, what mentions the node, then who holds the field.
-                relation("Tagged with this", tagged, key: "tagged", in: s)
-                relation("Mentioned in", backlinks, key: "linked", in: s)
-                relation("Held by", held, key: "held", in: s)
+                // The Mac's order: what carries the tag, what mentions the node, on a day what its fields
+                // date on it, then who holds the field.
+                RelationRows(heading: "Tagged with this", ids: tagged, key: "tagged")
+                RelationRows(heading: "Mentioned in", ids: backlinks, key: "linked")
+                DatedSections(groups: dated)
+                RelationRows(heading: "Held by", ids: held, key: "held")
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, Self.margin)
             .padding(.bottom, 40)
             .outlineType()
         }
-        .picturesFullScreen(pictureShow, urls: pictureURLs(of: shown, in: s))
-        .titleOnceScrolled(title ?? RowText.titled(node.title, icon: node.icon))
+        // The scroll view's width comes from the screen, never from its rows, so measuring it lays nothing out again.
+        .onGeometryChange(for: CGFloat.self) { $0.size.width - 2 * Self.margin } action: { width = $0 }
+        .picturesFullScreen(pictureShow, urls: pictureURLs(pagePictures))
+        .titleOnceScrolled(title ?? RowText.titled(graph.derived.calendar[id]?.name ?? node.title, icon: node.icon))
         .bottomBar()
         .onAppear {
             openAllForScreenshots(in: s)
-            showPictureForScreenshots(pictureURLs(of: shown, in: s))
+            showPictureForScreenshots(pictureURLs(pagePictures))
             // A look begins as the page shows, or a search's row opens: the last one's results are read, then these are kept.
             looks.sync(active)
         }
@@ -106,25 +126,9 @@ struct NodePage: View {
         .onChange(of: active) { _, now in looks.sync(now) }
     }
 
-    /// A section of nodes related to this page: a footnote heading and each node as a closed row.
-    @ViewBuilder
-    private func relation(_ heading: String, _ ids: [String], key: String, in s: GraphSnapshot) -> some View {
-        if !ids.isEmpty {
-            Text(heading)
-                .font(Face.text(.footnote, weight: .semibold))
-                .foregroundStyle(Ink.faint)
-                .padding(.top, 24)
-                .padding(.bottom, 4)
-            ForEach(ids, id: \.self) { from in
-                if let node = s.nodes[from] {
-                    RowView(row: VisibleRow(id: "\(key):\(from)", node: from, depth: 0, clone: false, cycle: false), node: node, isOpen: false) {}
-                }
-            }
-        }
-    }
-
     private func header(_ node: SnapshotNode, in s: GraphSnapshot) -> some View {
         VStack(alignment: .leading, spacing: 6) {
+            PagePath(id: id)
             if let title {
                 Text(title).font(Face.title(.title2)).foregroundStyle(Ink.ink)
             } else {
@@ -155,32 +159,56 @@ struct NodePage: View {
             if !lines.isEmpty {
                 FieldsView(lines: lines).padding(.top, 4)
             }
-            if let filter = node.filter, node.kind != "search" {
-                FilterLine(filter: filter).padding(.top, 4)
-            }
-            // A search's view chip, between its fields and its results, as the Mac's (backlog #1778).
-            if let chip = SavedSearchView.chip(of: node, in: s) {
+            // Its list's view chip, between its fields and its rows, as the Mac's (backlog #1778, #1803).
+            if let chip = ListInView.chip(of: id, in: s) {
                 ViewChipLine(chip: chip).padding(.top, 4)
             }
         }
         .padding(.top, 8)
     }
 
+    /// The page's rows and the heading before each row that starts a group (backlog #1792, #1803), by the row's id,
+    /// a card's in a Cards list. A grouped Cards list's lines break where a group starts, so its heading stands over
+    /// a line of its own: the rows are laid out again when a heading falls inside a line.
+    private func headed(in s: GraphSnapshot, document: [DocumentRow]) -> (rows: [VisibleRow], heads: [String: GroupHeads.Heading]) {
+        let own = graph.derived.ownValues
+        if !document.isEmpty {
+            let entries = document.map { GroupHeads.Entry(id: $0.id, node: $0.node, parent: $0.parent, list: $0.list) }
+            return (Outline.rows(of: id, in: s, open: open, width: width), GroupHeads.headings(of: entries, in: s, own: own))
+        }
+        let rows = Outline.rows(of: id, in: s, open: open, width: width)
+        let heads = GroupHeads.headings(of: GroupHeads.entries(of: rows), in: s, own: own)
+        let inside = rows.contains { $0.cards?.dropFirst().contains { heads[$0.id] != nil } == true }
+        return inside ? (Outline.rows(of: id, in: s, open: open, width: width, breaks: Set(heads.keys)), heads) : (rows, heads)
+    }
+
     /// `-AlephOpenAll YES` opens every row three levels down, to check a page by screenshot.
     private func openAllForScreenshots(in s: GraphSnapshot) {
         #if DEBUG
         guard UserDefaults.standard.bool(forKey: "AlephOpenAll"), open.isEmpty else { return }
-        for _ in 0..<3 { open.formUnion(Outline.rows(of: id, in: s, open: open).map(\.id)) }
+        for _ in 0..<3 { open.formUnion(Outline.rows(of: id, in: s, open: open, width: width).map(\.id)) }
         #endif
     }
 
     /// The pictures the page shows, in its order, each once: what the full-screen viewer swipes through.
-    private func pictureURLs(of nodes: [String], in s: GraphSnapshot) -> [URL] {
+    private func pictureURLs(_ paths: [String]) -> [URL] {
         guard let folder = graph.workspace else { return [] }
         var seen = Set<String>()
-        return nodes.flatMap { s.nodes[$0].map(Picture.paths) ?? [] }
-            .filter { seen.insert($0).inserted }
-            .compactMap { Cover.fileURL($0, in: folder) }
+        return paths.filter { seen.insert($0).inserted }.compactMap { Cover.fileURL($0, in: folder) }
+    }
+
+    /// The pictures a node's text holds.
+    private func pictures(of node: String, in s: GraphSnapshot) -> [String] {
+        s.nodes[node].map(Picture.paths) ?? []
+    }
+
+    /// The pictures a row of the outline shows: those its text holds; on a line of cards, each card's picture
+    /// across its top, then those its text holds (backlog #1773).
+    private func pictures(of row: VisibleRow, in s: GraphSnapshot) -> [String] {
+        if row.values != nil { return [] }
+        guard let cards = row.cards else { return pictures(of: row.node, in: s) }
+        let band = s.nodes[row.node]?.cards?.pictures ?? [:]
+        return cards.flatMap { [band[$0.node]].compactMap { $0 } + pictures(of: $0.node, in: s) }
     }
 
     /// `-AlephShowPicture <n>` shows the page's picture `n`, from 1, full screen, to check the viewer by screenshot.
@@ -231,13 +259,48 @@ nonisolated enum PageLines {
     }
 }
 
-/// A day's page title, `Tuesday, 21 October`, from its date.
+/// A section of nodes related to a page: a footnote heading and each node as a closed row.
+/// Nothing shows when it lists none.
+struct RelationRows: View {
+    let heading: String
+    let ids: [String]
+    /// What the rows' keys start with, so a node two sections list is a row in each.
+    let key: String
+
+    @Environment(Graph.self) private var graph
+
+    var body: some View {
+        if let s = graph.snapshot, !ids.isEmpty {
+            Text(heading)
+                .font(Face.text(.footnote, weight: .semibold))
+                .foregroundStyle(Ink.faint)
+                .padding(.top, 24)
+                .padding(.bottom, 4)
+            ForEach(ids, id: \.self) { from in
+                if let node = s.nodes[from] {
+                    RowView(row: VisibleRow(id: "\(key):\(from)", node: from, depth: 0, clone: false, cycle: false), node: node, isOpen: false) {}
+                }
+            }
+        }
+    }
+}
+
+/// A day's "Appears as" groups, a section a field, in the Mac's words and order (backlog #1800).
+struct DatedSections: View {
+    let groups: [DatedGroup]
+
+    var body: some View {
+        ForEach(groups, id: \.name) { group in
+            RelationRows(heading: DatedIndex.heading(group.name), ids: group.holders, key: "dated:\(group.name)")
+        }
+    }
+}
+
+/// A day's page title as the Mac names it (`CalendarNames`): `Tuesday, 21 October`, with the year for another year's day.
 nonisolated func dayTitle(_ day: String) -> String? {
     let parts = day.split(separator: "-").compactMap { Int($0) }
-    guard parts.count == 3,
-          let date = Calendar(identifier: .gregorian).date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
-    else { return nil }
-    return date.formatted(.dateTime.weekday(.wide).day().month(.wide).year())
+    guard parts.count == 3 else { return nil }
+    return CalendarNames.day(parts[0], parts[1], parts[2])
 }
 
 /// The page's title in the bar once the page has scrolled its own title away:

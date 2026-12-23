@@ -147,8 +147,20 @@ test('the Library takes no rows by hand: no +, and Enter does nothing', async ()
 // Library page drags as anywhere else.
 const SHELF_WITH_ROWS = SHELF.replace('*** Lonely\n', '*** Lonely\n**** First thought\n**** Second thought\n')
 
+/**
+ * Press `title`'s bullet and move to `to`. A row just shown by an expand is
+ * revealed over a quarter second, its children's body growing in height and
+ * clipping the rest, with the rows below sliding down under it: a press aimed
+ * in those frames lands on the row below (backlog #1813). So the press waits
+ * until the bullet's centre is the row's own.
+ */
 async function pressAndMoveTo(page: Page, title: string, to: { x?: number; y: number }): Promise<void> {
-  const bullet = await rowOf(page, title).locator('.outline-item-bullet').first().boundingBox()
+  const row = rowOf(page, title)
+  await expect.poll(() => row.evaluate((el) => {
+    const b = el.querySelector('.outline-item-bullet')?.getBoundingClientRect()
+    return b !== undefined && el.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2))
+  })).toBe(true)
+  const bullet = await row.locator('.outline-item-bullet').first().boundingBox()
   if (!bullet) throw new Error(`no bullet for ${title}`)
   const x = bullet.x + bullet.width / 2
   await page.mouse.move(x, bullet.y + bullet.height / 2)
@@ -301,7 +313,8 @@ test('Move to… Notebook takes an orphan out of the Library, and undo puts it b
     await page.waitForTimeout(1500)
 
     await expect(page.locator('.block-editor-input', { hasText: /^Lonely$/ })).toHaveCount(0)
-    expect(org(ws.dir)).toMatch(/\*\*\* Ideas\n\*\*\* Lonely\n\*\* Library/)
+    // The save lands after the window shows the move: on a busy Mac, past the 1.5 s above (backlog #1813).
+    await expect.poll(() => org(ws.dir)).toMatch(/\*\*\* Ideas\n\*\*\* Lonely\n\*\* Library/)
 
     await page.keyboard.press('ControlOrMeta+z')
     await page.waitForTimeout(1500)
@@ -354,6 +367,52 @@ test('Delete everywhere takes a used Library node out of every place, and undo p
     expect(org(ws.dir)).toMatch(/\*\*\* Reading list\n\*\*\* Ideas/)
     await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(() => org(ws.dir)).toBe(before)
+  } finally {
+    await ws.close()
+  }
+})
+
+// A field's value that shows a label of its own keeps it when its node is
+// deleted everywhere, in the window, in the file and after a rebuild
+// (backlog #1809): the plain node the value is left with holds the label.
+// The file wrote the deleted node's name before, which Emacs showed, and
+// the window kept the label only through the shared document.
+const BOOK = 'ab000000-0000-4000-a000-000000000021'
+const IDEAS = 'ab000000-0000-4000-a000-000000000022'
+const SHELF_WITH_A_FIELD = SHELF.replace('*** Ideas\n', `*** Ideas\n${drawer(IDEAS, `:book: [[id:${DUNE}][The desert novel]]\n`)}`).concat(
+  `** Properties\n${drawer('00000000-0000-0000-0000-000000000005')}*** book\n${drawer(BOOK, ':TYPE: free\n')}`,
+)
+
+/** What the window shows for each value of `blockId`'s fields: its own label, or its node's text. */
+async function shownValues(page: Page, blockId: string): Promise<string[]> {
+  return page.evaluate(async (id) => {
+    const { aleph } = window as Window & { aleph: { invoke: <T>(c: string, a: unknown) => Promise<T> } }
+    const fields = await aleph.invoke<Array<{ values: Array<{ value: string; refBlockId: string | null }> }>>('get_block_properties', { blockId: id })
+    const shown: string[] = []
+    for (const v of fields.flatMap((f) => f.values)) {
+      if (v.value !== '' || v.refBlockId === null) shown.push(v.value)
+      else shown.push((await aleph.invoke<{ content: string }>('get_block', { id: v.refBlockId })).content)
+    }
+    return shown
+  }, blockId)
+}
+
+test('Delete everywhere leaves a value that showed its own label showing it, after a rebuild too', async () => {
+  const ws = await launchWith(SHELF_WITH_A_FIELD)
+  try {
+    let page = ws.page
+    await expect.poll(() => shownValues(page, IDEAS)).toEqual(['The desert novel'])
+    await gotoSection(page, 'Library')
+    await rowOf(page, 'Dune').click({ button: 'right' })
+    await menuItem(page, 'Delete block').click()
+    await page.locator('.confirm-dialog').getByRole('button', { name: 'Delete everywhere' }).click()
+    await expect.poll(() => org(ws.dir)).not.toContain(DUNE)
+    await expect.poll(() => shownValues(page, IDEAS)).toEqual(['The desert novel'])
+    // The file, the record: the value's plain node is written in full under the field, holding the label it showed.
+    await expect.poll(() => org(ws.dir)).toMatch(/\*\*\*\*\* \[\[id:[^\]]+\]\[book\]\]\n\*\*\*\*\*\* The desert novel\n/)
+    // A reopen builds the index from the folder.
+    page = await ws.reopen()
+    await expect.poll(() => shownValues(page, IDEAS)).toEqual(['The desert novel'])
   } finally {
     await ws.close()
   }

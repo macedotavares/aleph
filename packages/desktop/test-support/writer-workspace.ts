@@ -704,9 +704,10 @@ export const BASE_SCENARIOS: ReadonlyArray<readonly [name: string, run: (ctx: Ct
       }
       const formula = (tag: string, on: boolean) =>
         ctx.db.prepare(on ? 'INSERT INTO tag_text_formulas (tag_id) VALUES (?)' : 'DELETE FROM tag_text_formulas WHERE tag_id = ?').run(tag)
-      // Note first: the Graph orders a row's tags by when each was added, which a load gives them alike (backlog #1741).
-      addTag(ctx, PERSON, 'note')
+      // Task first, the later name: the Graph colours a node by its first tag by name, the order the file keeps and a
+      // load reads, so the order they were added in changes nothing a rebuild doesn't (backlog #1741).
       addTag(ctx, PERSON, 'task')
+      addTag(ctx, PERSON, 'note')
       check('a row with two tags')
       formula(TASK, true)
       settle()

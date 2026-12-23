@@ -373,6 +373,9 @@ const api = {
     ipcRenderer.invoke('aleph:set_preview_site', site, answer),
   linkPreview: (url: string): Promise<unknown> => ipcRenderer.invoke('aleph:link_preview', url),
   forgetLinkPreview: (url: string): Promise<unknown> => ipcRenderer.invoke('aleph:forget_link_preview', url),
+  // The phone's copy of a card's picture (backlog #1788): made on the window's worker, written by the main process.
+  linkPictureWanted: (url: string): Promise<boolean> => ipcRenderer.invoke('aleph:link_picture_wanted', url),
+  writeLinkPicture: (url: string, bytes: ArrayBuffer): Promise<boolean> => ipcRenderer.invoke('aleph:write_link_picture', url, bytes),
   setPreviewsOn: (on: boolean): Promise<unknown> => ipcRenderer.invoke('aleph:set_previews_on', on),
 }
 

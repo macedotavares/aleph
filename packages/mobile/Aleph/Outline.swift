@@ -19,8 +19,25 @@ nonisolated struct VisibleRow: Identifiable, Sendable, Equatable {
     var values: [String]? = nil
     /// The first of a formula's list, with rows typed above it: a rule stands between them.
     var ruled = false
-    /// The search node it is a result of, whose view says what it shows besides its text (backlog #1778).
-    var resultOf: String? = nil
+    /// The node whose list it stands in: a search node's results, or a list's rows. That node's view says what the
+    /// row shows besides its text and where a group's heading falls (backlog #1778, #1803); nil outside a list.
+    var list: String? = nil
+    /// A line of cards, for a list laid out as Cards (backlog #1773): one entry holds a line, so the page builds only the lines near the screen.
+    /// `node` is then the list, whose `cards` say what each card draws.
+    var cards: [CardSlot]? = nil
+    /// How many cards a line of this list holds, so the last line's cards keep the width of the others.
+    var columns = 1
+}
+
+/// A card in a line: the row it stands for, under the key the row would have in an outline.
+nonisolated struct CardSlot: Identifiable, Sendable, Equatable {
+    let id: String
+    let node: String
+    let clone: Bool
+    /// The card's node sits above it on its own path.
+    let cycle: Bool
+    /// Whether the node has something to open, where a list's filter decides; nil: as the node has.
+    var holds: Bool? = nil
 }
 
 nonisolated enum Outline {
@@ -68,8 +85,11 @@ nonisolated enum Outline {
         return (node.rows ?? []).filter { shown.contains($0.id) } + listed(node)
     }
 
-    /// The rows a page shows under `page`, those in `open` opened.
-    static func rows(of page: String, in snapshot: GraphSnapshot, open: Set<String>) -> [VisibleRow] {
+    /// The rows a page shows under `page`, those in `open` opened. With a `width` (the page's, in points), a list laid out
+    /// as Cards shows its rows as lines of cards, each level taking `RowView.indent` off the width; without one, as rows.
+    /// A card is never opened, so nothing under it is walked.
+    /// A Cards list's line ends before each card `breaks` names, so a group's heading stands over a line of its own (backlog #1803).
+    static func rows(of page: String, in snapshot: GraphSnapshot, open: Set<String>, width: CGFloat? = nil, breaks: Set<String> = []) -> [VisibleRow] {
         var out: [VisibleRow] = []
         func walk(_ id: String, key: String, depth: Int, path: Set<String>, above: SnapshotFilter?) {
             guard let node = snapshot.nodes[id] else { return }
@@ -79,13 +99,25 @@ nonisolated enum Outline {
             let shown = children(of: id, node, within: within)
             // A formula's list stands after the rows typed there, a rule between the two.
             let typed = shown.count - listed(node).count
+            let cardWidth = width.map { $0 - CGFloat(depth) * RowView.indent }
+            let asCards = cardWidth != nil && node.layout == "cards" && node.kind != "formula"
+            var slots: [CardSlot] = []
             for (i, row) in shown.enumerated() where snapshot.nodes[row.id] != nil {
                 let k = "\(key)/\(i):\(row.id)"
                 let cycle = path.contains(row.id)
+                if asCards {
+                    var slot = CardSlot(id: k, node: row.id, clone: row.clone == true, cycle: cycle)
+                    if within != nil, let child = snapshot.nodes[row.id] {
+                        let under = children(of: row.id, child, within: filter(of: child, above: below))
+                        slot.holds = !under.isEmpty || hasFields(child, in: snapshot) || !values(of: child).isEmpty
+                    }
+                    slots.append(slot)
+                    continue
+                }
                 var visible = VisibleRow(id: k, node: row.id, depth: depth, clone: row.clone == true, cycle: cycle)
                 visible.ruled = i == typed && typed > 0
                 visible.parent = key
-                if node.kind == "search" { visible.resultOf = id }
+                visible.list = id
                 // Under a filter, a row opens on the rows it shows there: its bullet says so.
                 if within != nil, let child = snapshot.nodes[row.id] {
                     let under = children(of: row.id, child, within: filter(of: child, above: below))
@@ -94,6 +126,18 @@ nonisolated enum Outline {
                 out.append(visible)
                 if !cycle, open.contains(k) {
                     walk(row.id, key: k, depth: depth + 1, path: path.union([row.id]), above: below)
+                }
+            }
+            if let cardWidth, !slots.isEmpty {
+                let columns = Cards.columns(width: cardWidth)
+                let heads = Set(slots.indices.filter { breaks.contains(slots[$0].id) })
+                for range in Cards.lines(of: slots.count, columns: columns, breaks: heads) {
+                    var line = VisibleRow(id: "\(key)/cards:\(range.lowerBound)", node: id, depth: depth, clone: false, cycle: false)
+                    line.parent = key
+                    line.cards = Array(slots[range])
+                    line.columns = columns
+                    line.list = id
+                    out.append(line)
                 }
             }
             // A list of plain values: no node to open, so one row holds them all.
@@ -118,8 +162,8 @@ nonisolated struct DocumentRow: Identifiable, Sendable, Equatable {
     let heading: Int?
     /// The key of the row it sits under, "" for the page itself.
     var parent = ""
-    /// The search node it is a result of, whose view says what it shows besides its text (backlog #1792).
-    var resultOf: String? = nil
+    /// The node whose list it stands in, whose view says what it shows besides its text (backlog #1792, #1803).
+    var list: String? = nil
 }
 
 extension Outline {
@@ -141,11 +185,10 @@ extension Outline {
                 let under = node.kind == "search" || i >= typed || path.contains(row.id)
                     ? []
                     : children(of: row.id, child, within: filter(of: child, above: below))
-                let resultOf = node.kind == "search" ? id : nil
                 if under.isEmpty {
-                    out.append(DocumentRow(id: k, node: row.id, heading: nil, parent: key, resultOf: resultOf))
+                    out.append(DocumentRow(id: k, node: row.id, heading: nil, parent: key, list: id))
                 } else {
-                    out.append(DocumentRow(id: k, node: row.id, heading: depth, parent: key, resultOf: resultOf))
+                    out.append(DocumentRow(id: k, node: row.id, heading: depth, parent: key, list: id))
                     walk(row.id, key: k, depth: depth + 1, path: path.union([row.id]), above: below)
                 }
             }
@@ -171,17 +214,26 @@ nonisolated struct Derived: Sendable {
     var taggedWith: [String: [String]] = [:]
     /// Each field's definition id to the nodes holding it with a value and no tag giving it, by name, as the Mac's "Held by".
     var heldBy: [String: [String]] = [:]
+    /// The nodes each Calendar day's Date values date on it, for its "Appears as" groups (backlog #1800).
+    var dated: DatedIndex = .empty
+    /// Each Calendar node's name as the Mac shows it (`CalendarNames`), by its id.
+    var calendar: [String: CalendarNames.Entry] = [:]
+    /// The value blocks that are their holder's own, which a group's heading reads as their text (`ownValues`).
+    var ownValues: Set<String> = []
 
     static let empty = Derived(backlinks: [:], tagOf: [:], dayOf: [:])
 
     @concurrent static func of(_ s: GraphSnapshot) async -> Derived {
+        let days = Set(s.days.values)
         var links: [String: Set<String>] = [:]
         for (id, node) in s.nodes {
             for run in node.runs ?? [] {
                 if case .link(let target) = run.kind, target != id { links[target, default: []].insert(id) }
             }
             for field in node.fields ?? [] {
-                for value in field.values where value != id && s.nodes[value] != nil {
+                // A Date value naming a Calendar day dates the node on it, and the day lists it under its field (`DatedIndex`).
+                let dates = DatedIndex.reads(field.field, in: s)
+                for value in field.values where value != id && s.nodes[value] != nil && !(dates && days.contains(value)) {
                     links[value, default: []].insert(id)
                 }
             }
@@ -202,8 +254,29 @@ nonisolated struct Derived: Sendable {
             },
             taskCounts: TaskCount.all(in: s.nodes),
             taggedWith: tagged(in: s),
-            heldBy: held(in: s)
+            heldBy: held(in: s),
+            dated: DatedIndex(s),
+            calendar: CalendarNames.entries(in: s),
+            ownValues: ownValues(in: s)
         )
+    }
+
+    /// The value blocks that are their holder's own (backlog #1803): a field's value whose node one value names and
+    /// no row places. Every value the Mac makes has such a block, so two rows that hold the same words hold two of
+    /// them; the Mac's `fieldFacts` reads each as its text, so they stand in one group. A value another value names
+    /// too, or a row places (an option, a mentioned node), is a node of its own.
+    static func ownValues(in s: GraphSnapshot) -> Set<String> {
+        var named: [String: Int] = [:]
+        for node in s.nodes.values {
+            for field in node.fields ?? [] {
+                for value in field.values where s.nodes[value] != nil { named[value, default: 0] += 1 }
+            }
+        }
+        var own = Set(named.compactMap { $0.value == 1 ? $0.key : nil })
+        for node in s.nodes.values where !own.isEmpty {
+            for row in node.rows ?? [] { own.remove(row.id) }
+        }
+        return own
     }
 
     /// A tag and every tag it extends, by name, itself first; a loop in `extends` is walked once.

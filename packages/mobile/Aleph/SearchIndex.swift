@@ -86,6 +86,8 @@ nonisolated struct SearchIndex: Sendable {
     private var tagOf: [String: String] = [:]
     /// Each calendar day's date, by its id.
     private var dayOf: [String: String] = [:]
+    /// Each Calendar node's name as the Mac shows it, by its id.
+    private var calendar: [String: CalendarNames.Entry] = [:]
 
     private init() {}
 
@@ -126,6 +128,7 @@ nonisolated struct SearchIndex: Sendable {
             if list.allSatisfy({ ["date", "number"].contains(s.fields[$0.field]?.type) }) { left.insert(id) }
         }
         x.dayOf = Dictionary(s.days.map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
+        x.calendar = CalendarNames.entries(in: s)
         x.tagOf = Dictionary(s.tags.map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a })
 
         // The calendar's nodes, found and never named.
@@ -450,23 +453,14 @@ nonisolated struct SearchIndex: Sendable {
 
     // MARK: Path
 
-    /// A node's label in a path: a section's title, a tag by its name, a day as its date, a month by its name.
-    private func label(_ id: String) -> String {
+    /// A node's label in a path: a section's title, a tag by its name, a Calendar node as the Mac names it
+    /// (`CalendarNames`). `bare`: a day with no year, as a trail names it under its year's crumb.
+    private func label(_ id: String, bare: Bool = false) -> String {
         guard let s = snapshot, let node = s.nodes[id] else { return "…" }
         if [s.roots.home, s.roots.library, s.roots.calendar, s.roots.tags].contains(id) { return node.title }
         if let tag = tagOf[id] { return tag.replacingOccurrences(of: "_", with: " ") }
-        if let day = dayOf[id], let title = dayTitle(day) { return title }
-        if Self.isMonth(node.title), let space = node.title.firstIndex(of: " ") {
-            return String(node.title[node.title.index(after: space)...])
-        }
+        if let e = calendar[id] { return bare ? e.bare : e.name }
         return node.title.isEmpty ? "…" : node.title
-    }
-
-    /// A month's title, `2026-01 January`.
-    private static func isMonth(_ title: String) -> Bool {
-        let u = Array(title.utf8)
-        func digit(_ i: Int) -> Bool { u[i] >= 0x30 && u[i] <= 0x39 }
-        return u.count > 8 && (0..<4).allSatisfy(digit) && u[4] == 0x2D && digit(5) && digit(6) && u[7] == 0x20
     }
 
     /// The nodes above a node, top first: each step a place outside the Library first, then the oldest,
@@ -496,16 +490,31 @@ nonisolated struct SearchIndex: Sendable {
     /// nil when there are none, or they are the Library alone; Favorites named nowhere. A value
     /// with no place names its holder's path, its holder and the field.
     func crumbs(of id: String) -> [String]? {
+        crumbItems(of: id)?.map(\.label)
+    }
+
+    /// A path's crumb: the node it opens, none on a value's field.
+    struct Crumb: Equatable {
+        let id: String?
+        let label: String
+    }
+
+    /// `crumbs(of:)` with each crumb's node, for the path above a page. A trail
+    /// that holds a year's crumb names the days under it without their year (the Mac's `yearShown`).
+    func crumbItems(of id: String, trail: Bool = false) -> [Crumb]? {
         guard let s = snapshot else { return nil }
-        let labels: [String]
+        let nodes: [String]
+        var tail: [Crumb] = []
         if parents[id] == nil, let h = holder[id] {
-            labels = above(h.node).filter { $0 != Self.favoritesId }.map(label) + [label(h.node), s.fields[h.field]?.name ?? h.field]
+            nodes = above(h.node).filter { $0 != Self.favoritesId } + [h.node]
+            tail = [Crumb(id: nil, label: s.fields[h.field]?.name ?? h.field)]
         } else {
-            let steps = above(id).filter { $0 != Self.favoritesId }
-            if steps == [s.roots.library] { return nil }
-            labels = steps.map(label)
+            nodes = above(id).filter { $0 != Self.favoritesId }
+            if nodes == [s.roots.library] { return nil }
         }
-        return labels.isEmpty ? nil : labels
+        let bare = trail && nodes.contains { calendar[$0]?.level == .year }
+        let items = nodes.map { Crumb(id: $0, label: label($0, bare: bare)) } + tail
+        return items.isEmpty ? nil : items
     }
 
     /// The path's line within `limit` UTF-16 units: whole when it fits, else

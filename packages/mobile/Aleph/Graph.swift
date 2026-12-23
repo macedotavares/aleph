@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import os
 import UIKit
 
 /// The graph the phone shows: the snapshot read from the picked folder,
@@ -12,7 +13,14 @@ final class Graph {
         case idle
         case reading(DownloadState?)
         case read
-        case failed(String)
+        /// The last read failed; a snapshot read before it stays, shown as stale.
+        case failed(SnapshotError)
+    }
+
+    /// The snapshot's file and the desktop's marker as the last read found them.
+    struct FolderStamps: Equatable {
+        let snapshot: FileStamp?
+        let stopped: FileStamp?
     }
 
     struct Notice: Identifiable {
@@ -45,8 +53,11 @@ final class Graph {
     /// phone or another, waiting for the Mac to file them.
     private(set) var pending: [PhoneCapture] = []
     private(set) var filed: [Filed] = []
-    /// The app's memory once the snapshot is decoded, in MB.
+    /// The app's memory once the snapshot is decoded, in MB, and the most it has held since launch.
     private(set) var footprintMB: Double?
+    private(set) var peakMB: Double?
+    /// The snapshot's reads and decodes since the folder opened: a notice that changed neither file adds none.
+    private(set) var reads = 0
 
     var snapshot: GraphSnapshot? { reading?.snapshot }
     /// The desktop writes no snapshot: the workspace grew past what the phone
@@ -59,12 +70,18 @@ final class Graph {
     private var watch: ChangeWatch?
     private var busy = false
     private var again = false
+    private var forceAgain = false
+    /// The files a read settled: a notice that finds them as they were reads nothing (backlog #1808).
+    /// Nil after a read the disk or iCloud refused, so the next notice tries again.
+    private var seen: FolderStamps?
 
     func open(_ folder: URL) async {
         self.folder = folder
         reading = nil
         derived = .empty
         search = .empty
+        seen = nil
+        reads = 0
         let watch = ChangeWatch { [weak self] mechanism, detail in
             self?.notice(mechanism, detail)
         }
@@ -86,43 +103,76 @@ final class Graph {
     }
 
     /// Reads the snapshot, once at a time: a notice during a read reads again after it.
-    func refresh() async {
+    /// A notice reads only when the snapshot's file or the desktop's marker changed;
+    /// `force`, a person asking (Try Again, a pull), reads whatever the files say.
+    func refresh(force: Bool = false) async {
         guard let folder else { return }
         if busy {
             again = true
+            forceAgain = forceAgain || force
             return
         }
         busy = true
         defer { busy = false }
+        var force = force
         repeat {
             again = false
-            await readOnce(folder)
+            await readOnce(folder, force: force)
+            force = forceAgain
+            forceAgain = false
         } while again
     }
 
-    private func readOnce(_ folder: URL) async {
+    private func readOnce(_ folder: URL, force: Bool) async {
+        // Two looks at the files' metadata: a change elsewhere in `.aleph/`, History's files
+        // among them, finds both as they were and reads nothing.
+        let stamps = FolderStamps(
+            snapshot: FileStamp.of(SnapshotReader.url(in: folder)),
+            stopped: FileStamp.of(SnapshotReader.stoppedURL(in: folder))
+        )
+        if !force, stamps == seen { return }
+        if force || seen == nil || stamps.stopped != seen?.stopped {
+            stopped = await SnapshotReader.stopped(folder: folder)
+        }
+        if !force, let seen, stamps.snapshot == seen.snapshot {
+            // The marker alone changed.
+            self.seen = stamps
+            return
+        }
         // Every way out of the read stops iCloud's watcher, the early returns too.
         defer { stopWatchingDownload() }
+        if reading != nil, Self.releasesFirst(bytes: stamps.snapshot?.size, available: Self.headroom()) {
+            // Too little room to hold the workspace shown beside the read: it goes first,
+            // and the opening screen shows until the new one is read.
+            log("too little memory to keep the workspace shown during the read: released it first")
+            reading = nil
+            derived = .empty
+            search = .empty
+            siteIcons = [:]
+        }
         if reading == nil {
             state = .reading(SnapshotReader.downloadState(in: folder))
             watchDownload(of: SnapshotReader.url(in: folder))
             // `-AlephOpenPause <ms>` holds the first read, to see the opening state.
             if let pause = OpeningWords.debugPause() { try? await Task.sleep(for: pause) }
         }
-        stopped = await SnapshotReader.stopped(folder: folder)
         do {
+            reads += 1
             let next = try await SnapshotReader.read(folder: folder)
+            seen = FolderStamps(snapshot: next.stamp, stopped: stamps.stopped)
             let now = Date.now
             guard next.snapshot.writtenAt != reading?.snapshot.writtenAt else {
                 state = .read
                 return
             }
             let written = Date(timeIntervalSince1970: next.snapshot.writtenAt / 1000)
+            let decoded = memoryFootprint()
             log(String(
-                format: "snapshot written %@, %.0f ms ago; %d bytes; download %.0f ms, read %.0f ms, decode %.0f ms; %d nodes",
+                format: "snapshot written %@, %.0f ms ago; %d bytes; download %.0f ms, read %.0f ms, decode %.0f ms; %d nodes; memory %.0f MB, at most %.0f MB",
                 written.formatted(date: .omitted, time: .standard),
                 now.timeIntervalSince(written) * 1000,
-                next.bytes, next.downloadMs, next.readMs, next.decodeMs, next.snapshot.nodes.count
+                next.bytes, next.downloadMs, next.readMs, next.decodeMs, next.snapshot.nodes.count,
+                decoded?.now ?? 0, decoded?.peak ?? 0
             ))
             for i in notices.indices where notices[i].lagMs == nil && notices[i].at >= written {
                 notices[i].lagMs = notices[i].at.timeIntervalSince(written) * 1000
@@ -136,18 +186,57 @@ final class Graph {
             self.search = search
             siteIcons = RowText.icons(of: next.snapshot)
             readAt = now
-            footprintMB = memoryFootprintMB()
+            let memory = memoryFootprint()
+            footprintMB = memory?.now
+            peakMB = memory?.peak
+            if let memory { log(String(format: "memory %.0f MB, at most %.0f MB since launch", memory.now, memory.peak)) }
             settle(listed, in: next.snapshot, at: now)
             state = .read
         } catch {
-            log("read failed: \(error.localizedDescription)")
+            // The detail goes to the log; the page shows `ReadWords`' sentence.
+            log("read failed: \(error.detail)")
+            if case .unreadable = error {
+                seen = nil
+            } else {
+                // The same broken or newer file isn't read again until it changes.
+                seen = stamps
+            }
             // No snapshot and the desktop's marker: the workspace grew past what the phone reads before it read one.
-            if stopped != nil, reading == nil, let missing = error as? SnapshotError, case .missing = missing {
+            if stopped != nil, reading == nil, error == .missing {
                 state = .read
                 return
             }
-            state = .failed(error.localizedDescription)
+            state = .failed(error)
         }
+    }
+
+    /// A read's peak, the file's bytes times this: 1,317 MB for a file of 211 MB (400,000
+    /// nodes) and 341 MB for 52 MB (100,000), measured on the simulator on 2026-12-23,
+    /// with a margin. The decoded snapshot holds about four times the file, and the
+    /// decoder as much again while it works (backlog #1808).
+    nonisolated static let readPeakPerByte = 7.0
+
+    /// The snapshot shown goes before the read when the phone can't hold both: the
+    /// memory left before iOS ends the app (`available`, 0 where it sets no limit, as
+    /// in the simulator) is less than the read's peak.
+    nonisolated static func releasesFirst(bytes: Int?, available: Int) -> Bool {
+        guard let bytes, available > 0 else { return false }
+        return Double(available) < Double(bytes) * readPeakPerByte
+    }
+
+    /// The memory left before iOS ends the app; `-AlephHeadroom <MB>` stands in for it (debug builds only).
+    private static func headroom() -> Int {
+        #if DEBUG
+        let mb = UserDefaults.standard.integer(forKey: "AlephHeadroom")
+        if mb > 0 { return mb * 1_048_576 }
+        #endif
+        return os_proc_available_memory()
+    }
+
+    /// Why the workspace shown may be out of date at `now`, or nil: none is shown, or it's current.
+    func staleness(at now: Date) -> Staleness? {
+        guard let snapshot else { return nil }
+        return Staleness.of(snapshot, failure: { if case .failed(let e) = state { e } else { nil } }(), stopped: stopped, at: now)
     }
 
     /// iCloud's percentage of the snapshot downloaded, while the first read waits.
@@ -202,8 +291,9 @@ final class Graph {
     }
 }
 
-/// The app's physical footprint, as Xcode's memory gauge shows it.
-nonisolated func memoryFootprintMB() -> Double? {
+/// The app's physical footprint, as Xcode's memory gauge shows it, and the most it has been since launch, in MB.
+/// The footprint is what iOS weighs when it ends an app for its memory.
+nonisolated func memoryFootprint() -> (now: Double, peak: Double)? {
     var info = task_vm_info_data_t()
     var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
     let result = withUnsafeMutablePointer(to: &info) {
@@ -211,5 +301,6 @@ nonisolated func memoryFootprintMB() -> Double? {
             task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
         }
     }
-    return result == KERN_SUCCESS ? Double(info.phys_footprint) / 1_048_576 : nil
+    guard result == KERN_SUCCESS else { return nil }
+    return (Double(info.phys_footprint) / 1_048_576, Double(info.ledger_phys_footprint_peak) / 1_048_576)
 }

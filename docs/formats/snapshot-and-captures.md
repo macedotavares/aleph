@@ -14,7 +14,18 @@ desktop writes, and adds JSON files the desktop files and deletes.
 Each file carries `version`, an integer. A change a reader must know of
 (a field removed or renamed, a meaning changed) raises it; a field added
 that a reader may ignore doesn't. A reader refuses a version it doesn't
-know, and says so. Today both are **1**.
+know, and tells the person in plain words why it can't show the file. Today
+both are **1**.
+
+A reader checks `version` before any other key, and reads the rest of a file
+from a later desktop as far as it knows it (backlog #1808). An optional key in
+a shape it doesn't know reads as absent, and the rest of its object is kept. A
+node's `kind` it doesn't know draws as a plain node, a field's `type` as Free,
+and a run's `t` as `text`, its `s` drawn plain. A required key missing or in
+another shape fails the object holding it, and the failure climbs to the
+nearest optional key, which is dropped: a broken run drops its node's `runs`,
+and the row draws its `title`. A broken node fails the snapshot, which isn't
+read. The iPhone app holds these rules in `packages/mobile/Aleph/SnapshotDecoding.swift`.
 
 The executable form of this document is `packages/shared/src/snapshot-format.ts`:
 `snapshotProblems(v)` and `captureProblems(v)` list what is wrong with a
@@ -37,7 +48,8 @@ reader never sees half of one. The folder service brings it to the phone.
 | `tags` | each tag by its name as Org writes it: `{ id, color?, extends?[], fields?[] }`; `color` one of the twelve tag colours' names, or a colour of your own, `#` and six lowercase hex digits (since 2026-11-16: a reader that knows the twelve alone draws such a tag as one with no colour, so the version stays 1); `fields` the fields a node carrying the tag has, below (since 2026-12-23) |
 | `fields` | each field by its definition's id: `{ name, type, multi }`, `type` one of `free`, `number`, `date`, `boolean` (`search-result` until 2026-11-24, when a field whose values are nodes became Free with Values · Nodes, `docs/plans/one-field-type-for-writing.md`; a reader draws a type it doesn't know as Free); a key no definition names is `key:<the key>`, typed as free; a `date` field also has `dateShow?`, `day`, `time` or `both`, what its cell shows of a value (`:DATE_SHOW:`, docs/plans/date-display.md), and a reader draws `both` when it is missing (since 2026-12-23: a reader that knows none of it draws the whole value, so the version stays 1), and `setBy?` when Aleph fills it in, below |
 | `siteIcons` | optional: each site's icon by its site, a web link's host with `www.` off, a data URL (`data:image/…`), for the sites whose previews show on the desktop (Settings › Previews on, the site not switched off); a reader draws it before the site's links, and one it can't decode (an SVG) it leaves out (since 2026-11-17: a reader that knows none of it draws its links as before, so the version stays 1) |
-| `linkPreviews` | optional: the page behind each web address the desktop shows a card for (a link's preview, docs/plans/web-link-pill.md), by the address as the rows' `web` runs name it, and only the addresses a row of the snapshot holds: `{ title?, siteName? }`, the page's title and the site's own name (`og:site_name`), each a string when there and nothing else. A card with no `title` is a page behind a sign-in, which the desktop shows by its address. The desktop keeps each card's page in its app data as the card shows, and forgets it when the card is taken off its row; the page's picture stays on the desktop. A reader draws a card under each row holding the address, one for each address in the text's order, and a row whose whole text is one web link written as its own address shows the page's title as the link's text, its site's icon still before it (since 2026-12-23: a reader that knows none of it draws its links as before, so the version stays 1) |
+| `linkPreviews` | optional: the page behind each web address the desktop shows a card for (a link's preview, docs/plans/web-link-pill.md), by the address as the rows' `web` runs name it, and only the addresses a row of the snapshot holds: `{ title?, siteName?, picture? }`, the page's title, the site's own name (`og:site_name`) and the page's picture, each a string when there and nothing else. A card with no `title` is a page behind a sign-in, which the desktop shows by its address. The desktop keeps each card's page in its app data as the card shows, and forgets it when the card is taken off its row. A reader draws a card under each row holding the address, one for each address in the text's order, and keeps the row's text as the file holds it: the desktop writes a page's title into the file when it labels a link, so the title shows in the card (since 2026-12-23: a reader that knows none of it draws its links as before, so the version stays 1). `picture` is below |
+| `linkPreviews[…].picture` | optional: the page's picture as the desktop's card shows it, a copy the desktop shrank and wrote into the folder: its path there, `.aleph/link-pictures/` and a file name (a hash of the address, `.jpg`, or `.png` for a picture that is see-through somewhere), never an absolute path, a folder below that one or `..`. The copy is the picture's middle at the card's proportions, 3:2, at most 288 by 192 pixels: the desktop's 96 by 64 at three pixels a point, a few KB. The desktop's window makes the copy on a worker of its own when it shows the card and the folder lacks it, with the browser's decoder, so a page's PNG, JPEG, WebP, AVIF or GIF (its first frame) each gets one; its main process writes the bytes, and removes the file when the card is taken off its row or the page has no picture any more. A page behind a sign-in, one with no picture, and one whose picture the browser can't decode as a bitmap (an SVG) have none. The snapshot names the file without reading it, so it can be missing for a while (the desktop showed the card in another workspace, or the file hasn't synced yet): a reader draws the card without the picture then, and the desktop writes the file again the next time it shows the card. A reader draws it at the card's right, 96 by 64 points, filled and cut to its box, and opens no path outside the folder (since 2026-12-23: a reader that knows none of it draws the card without a picture, so the version stays 1) |
 | `nodes` | every live block the outline reaches, and every field value, by id |
 
 A node:
@@ -64,7 +76,9 @@ A node:
 | `orphan?` | `true` for a node in the Library alone that nothing names |
 | `implied?` | the tags a Calendar level gives it (Settings › Calendar, `docs/plans/calendar-tags.md`), by name: no chip shows them, and their fields come before those of its `tags` (since 2026-12-23) |
 | `hidden?` | the fields its tags give that × took off it, by definition id: one shows nowhere while it holds no value (since 2026-12-23) |
-| `view?` | on a search node, its view: what each result shows besides its text and what the view chip names (below, since 2026-12-23) |
+| `view?` | its list's view, on a search node and on a plain list alike: what each row shows besides its text, the heading where a group starts, and what the view chip names (below, since 2026-12-23) |
+| `layout?` | how its rows lay out when they don't lay out as the outline (`:LAYOUT:`, `docs/plans/page-layouts.md`): `document`, `tabs` or `cards`. A reader draws a layout it doesn't know as the outline (since 2026-12-12: a reader that knows none of it draws the outline, so the version stays 1) |
+| `cards?` | on a node whose `layout` is `cards`, what its cards draw besides their rows' text (below, since 2026-12-23) |
 
 A run: `{ s, em?, t }` where `s` is its text, `em` its emphasis
 (`bold`, `italic`, `underline`, `strike`, `highlight`), and `t` one of:
@@ -162,32 +176,83 @@ next load of the files reads them in their heading's order, which is the `tags` 
 additions: a reader that knows none of them shows the values a node's `fields` hold, as before, so the
 version stays 1.
 
-A search node's view (backlog #1778, `docs/plans/views.md`), `view?` on a node of `kind` `search`:
-`{ sort?, group?, hideDone?, show?, paths? }`, written only when the view sets one of them. The desktop
-has already sorted, grouped and filtered the node's `results` by it, so a reader uses it for two things:
-what each result shows besides its text, and the words of the view chip under the search. Each field is
-named by its definition's id, one the snapshot's `fields` lists; a field in the trash is named nowhere.
+A list's view (backlog #1778 for a search node, #1803 for a plain list, `docs/plans/views.md`), `view?` on
+any node: `{ sort?, group?, hideDone?, show?, paths? }`, written only when the view sets one of them and is
+not the list's resting view. The Library rests on its own order, Created newest first, which Aleph sets and
+the chip never names: its `view` leaves that sort out and holds only what the person set beside it. The
+desktop has already sorted, grouped and filtered the list by it: a search node's `results` and a plain
+list's `rows` come in the view's order, done tasks left out where it hides them. So a reader uses it for
+three things: what each row shows besides its text, the heading where a group starts, and the words of the
+view chip under the list. Each field is named by its definition's id, one the snapshot's `fields` lists; a
+field in the trash is named nowhere.
 
 - `sort`: `{ by, field?, desc? }`, `by` one of `text`, `created`, `edited`, `field`; `field` the field
   when `by` is `field`; `desc` `true` when it runs high to low.
-- `group`: the field the results are grouped by. `hideDone`: `true` when done tasks are left out.
-- `show`: the fields each result shows at the end of its line, in order, when the view names them; an
-  empty list when it shows none. Left out, each result shows the sort's field when the search sorts by
-  one, and none otherwise. A result shows its own values in those fields (its `fields`), a field it
+- `group`: the field the rows are grouped by. A reader heads each group before its first row: the first
+  row of the list, and each row whose first value in the field differs from the row's before it, each
+  list on its own (an open row's rows start their own). The heading is the first value: a node by its
+  text, and a tap opens it; a value that is a block of the row's own reads as its text and opens nothing.
+  That block is a node that no row's `rows` place and no other value names: each value the desktop makes
+  has one, so two rows that hold the same words stand in one group. A Date value reads by its field's
+  `dateShow`, a yes/no as `Yes` or `No`, and the rows with no value, which come last, under `No` and the field's
+  name (`No value` for a field with no name).
+- `hideDone`: `true` when done tasks are left out.
+- `show`: the fields each row shows at the end of its line, in order, when the view names them; an
+  empty list when it shows none. Left out, each row shows the sort's field when the list sorts by
+  one, and none otherwise. A row shows its own values in those fields (its `fields`), a field it
   holds no value in left out: each value as its node's text (a Date value by its field's `dateShow`),
-  or as its text when it is none.
-- `paths`: `true` when each result shows its path above it. The snapshot carries no path: a reader walks
-  up the `rows` that hold the result, at each step through a place outside the Library first, then the
-  oldest node, the Library after those and Favorites last. Root and Favorites are named nowhere, and a
-  path that is the Library alone draws nothing. The desktop takes the oldest placement at each step. The
-  snapshot holds no placement's age, so a reader takes the oldest node, and a node kept in two places
-  outside the Library can show the other one. A result no row of the snapshot holds (a done task under a
-  list that hides done tasks) shows no path.
+  or as its text when it is none. On a Cards list, a card shows the fields its list's `cards` name (below).
+- `paths`: `true` when each result of a search shows its path above it. The snapshot carries no path: a
+  reader walks up the `rows` that hold the result, at each step through a place outside the Library
+  first, then the oldest node, the Library after those and Favorites last. Root and Favorites are named
+  nowhere, and a path that is the Library alone draws nothing. The desktop takes the oldest placement at
+  each step. The snapshot holds no placement's age, so a reader takes the oldest node, and a node kept in
+  two places outside the Library can show the other one. A result no row of the snapshot holds (a done
+  task under a list that hides done tasks) shows no path. A plain list's rows draw no path.
 
-The chip names the view as the desktop's does: the layout when it is Document, the sort (`Created ↓`,
-`Text ↑`, a field's name and its arrow), `By` and the group's field, `Done hidden`, `Paths`, and `Shows`
-with the fields `show` names, each part apart from the next by ` · `. A reader that doesn't know the key
-draws the results as before, so the version stays 1.
+The chip names the view as the desktop's does, each part apart from the next by ` · `: the layout
+(`Document`, `Tabs`, `Cards`), the sort (`Created ↓`, `Text ↑`, a field's name and its arrow), `By` and the
+group's field, `Done hidden`, a plain list's filter (`Filtered: 3 of 12`, from its `filter`), `Paths`, and
+`Shows` with the fields `show` names. The desktop's Library also says `Orphans` while a window lists its
+orphans alone: that choice lives in the window and is never saved, so it never reaches the snapshot.
+
+A reader that knows `view` only on a search node, as the phone did before #1803, draws a plain list's
+rows in the order `rows` holds, with no headings and no chip; one that knows none of it draws the results
+and the rows as before. So the version stays 1.
+
+A Cards list's cards (backlog #1773, `docs/plans/page-layouts.md`), `cards?` on a node whose `layout` is
+`cards`: `{ fit?, pictures?, fields? }`. The desktop works them out as it lays the list out on its own
+screen, so a reader draws what the desktop draws and needs none of its rules. Each card is one of the
+node's `rows`, or of its `results` on a search node, and the two maps key a card by that row's id. A card
+neither map names draws its text alone.
+
+- `fit`: `true` when the pictures show whole in their band. When it is left out, a picture fills its band,
+  cropped at its centre.
+- `pictures`: each card's picture, its path in the folder (`assets/NAME`). It is the node's cover, or the
+  first image among the card's values in the field the list's view names, as the view says. A card with
+  none draws no band.
+- `fields`: the fields each card shows under its text, in order, by their definitions' ids, each a key of
+  `fields`. They are the fields the view's Show names, or, when it names none, the card's own first three
+  that hold a value. A card shows its own values in them (its `fields`), each as a search result shows a
+  field (above). A field whose value the card's node doesn't carry shows nothing, and never "Required".
+
+The desktop leaves `cards` out when no card draws a picture or a field and the pictures fill their bands.
+A reader that knows none of it draws each card with its text alone, so the version stays 1. A list of
+three cards, its pictures shown whole, with covers on the first two and a rating on the first and the last:
+
+```json
+"cards": {
+  "fit": true,
+  "pictures": {
+    "f3000000-0000-4000-a000-000000000002": "assets/pear-tree.jpg",
+    "f3000000-0000-4000-a000-000000000003": "assets/greenhouse.png"
+  },
+  "fields": {
+    "f3000000-0000-4000-a000-000000000002": ["01a15854-6c8a-7be2-ac01-7de1192d19c1"],
+    "f3000000-0000-4000-a000-000000000004": ["01a15854-6c8a-7be2-ac01-7de1192d19c1"]
+  }
+}
+```
 
 Every id the snapshot names is a node it holds.
 

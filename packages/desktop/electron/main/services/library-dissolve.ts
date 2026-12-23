@@ -24,7 +24,7 @@
 // it goes to the Trash, its mentions plain text, as Delete everywhere's are.
 //
 // Both ways each property value that named it gets a plain block of its
-// own, holding its name.
+// own, holding the label it showed.
 //
 // Everything done is written into a receipt, so undo puts it all back.
 // Delete everywhere also keeps what it made plain on the node's trash row,
@@ -44,6 +44,7 @@ import { notCode } from './code-blocks.js'
 import { nodeText } from './rows-clipboard.js'
 import { insertNode, type Run } from './paste-node.js'
 import { readFieldLookups } from './drawer-fields.js'
+import { nodeValueLabel } from './value-labels.js'
 
 interface Place {
   id: string
@@ -148,6 +149,31 @@ function copyAt(ctx: Ctx, blockId: string, place: Place, run: Run): string {
   return made.blockId
 }
 
+/**
+ * Each value naming the node gets a plain node of its own, the value as it
+ * showed: its own label when it has one, else `named`, the node's name as a
+ * value names it (a code block's first line, one line as every plain node's
+ * text is, #1810). Its label then follows the plain node, stored empty, as a
+ * load of the files stores it (#1809). Returns each value's holder and plain
+ * node, for the trash row's record.
+ */
+function plainValues(db: Database, blockId: string, named: string, now: number, receipt: DissolvedLibraryNode): TrashUnlinked['values'] {
+  const values = statement(
+    db,
+    'SELECT v.id AS id, v.value AS value, bp.block_id AS holder FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE v.ref_block_id = ?',
+  ).all(blockId) as Array<{ id: string; value: string; holder: string }>
+  const holders: TrashUnlinked['values'] = []
+  for (const { id: valueId, value: label, holder } of values) {
+    const plainId = newBlockId(now)
+    const shown = label !== '' ? label : named
+    statement(db, 'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)').run(plainId, shown, now, now)
+    statement(db, "UPDATE block_property_values SET ref_block_id = ?, value = '', updated_at = ? WHERE id = ?").run(plainId, now, valueId)
+    receipt.values.push({ valueId, plainId, label })
+    holders.push({ holderId: holder, plainId })
+  }
+  return holders
+}
+
 /** Delete a top-level Library row: everywhere, or keeping it where it is. */
 export function dissolveLibraryNode(ctx: Ctx, blockId: string, everywhere = false): DissolvedLibraryNode {
   const { db } = ctx
@@ -156,8 +182,8 @@ export function dissolveLibraryNode(ctx: Ctx, blockId: string, everywhere = fals
     LIBRARY_BLOCK_ID,
   ) as number
   if (filed === 0) throw AppError.invalidInput('Only a Library row is dissolved.')
-  const node = statement(db, 'SELECT content, note FROM blocks WHERE id = ?').get(blockId) as
-    | { content: string; note: string }
+  const node = statement(db, 'SELECT content, note, kind FROM blocks WHERE id = ?').get(blockId) as
+    | { content: string; note: string; kind: string | null }
     | undefined
   if (node === undefined) throw AppError.notFound(blockId)
 
@@ -220,17 +246,7 @@ export function dissolveLibraryNode(ctx: Ctx, blockId: string, everywhere = fals
       receipt.mentions.push({ blockId: id, before, after })
     }
 
-    const values = statement(
-      db,
-      'SELECT v.id AS id, bp.block_id AS holder FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE v.ref_block_id = ?',
-    ).all(blockId) as Array<{ id: string; holder: string }>
-    for (const { id: valueId, holder } of values) {
-      const plainId = newBlockId(now)
-      statement(db, 'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)').run(plainId, text, now, now)
-      statement(db, 'UPDATE block_property_values SET ref_block_id = ?, updated_at = ? WHERE id = ?').run(plainId, now, valueId)
-      receipt.values.push({ valueId, plainId })
-      holders.push({ holderId: holder, plainId })
-    }
+    holders.push(...plainValues(db, blockId, nodeValueLabel(node.content, node.kind), now, receipt))
   })()
 
   if (home === undefined) {
@@ -324,8 +340,9 @@ export function undissolveLibraryNode(ctx: Ctx, receipt: DissolvedLibraryNode): 
       statement(db, 'UPDATE blocks SET content = ?, updated_at = ? WHERE id = ?').run(s.before, now, s.blockId)
     }
     for (const v of receipt.values) {
-      statement(db, 'UPDATE block_property_values SET ref_block_id = ?, updated_at = ? WHERE id = ?').run(
+      statement(db, 'UPDATE block_property_values SET ref_block_id = ?, value = ?, updated_at = ? WHERE id = ?').run(
         receipt.blockId,
+        v.label,
         now,
         v.valueId,
       )

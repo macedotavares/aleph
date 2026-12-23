@@ -309,3 +309,61 @@ test('a row you made, undone, leaves nothing in the Trash, and Redo makes it aga
     await ws.close()
   }
 })
+
+// A pin is no place (backlog #1811). A pinned row under a deleted row stays
+// live, kept by its pin; once Unpin takes the pin off, it goes to the Trash
+// with the row it hung under, as a load of the files reads it. A node under
+// it that a live page holds too is down to that one place, and leaves the
+// Library, in the window and after a rebuild alike.
+const OLD = 'af000000-0000-4000-a000-000000000011'
+const DRAFT = 'af000000-0000-4000-a000-000000000012'
+const IDEA = 'af000000-0000-4000-a000-000000000013'
+const PINNED_UNDER_A_DELETED_ROW = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Old project
+${drawer(OLD)}**** Draft notes
+${drawer(DRAFT)}***** Loose idea
+${drawer(IDEA)}*** Ideas
+${drawer('af000000-0000-4000-a000-000000000014')}**** [[id:${IDEA}][Loose idea]]
+** Library
+${drawer('00000000-0000-0000-0000-000000000002')}** Favorites
+${drawer('00000000-0000-0000-0000-000000000006')}*** [[id:${DRAFT}][Draft notes]]
+`
+
+/** The texts of the Library's own rows. */
+const libraryRows = (page: import('@playwright/test').Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('.outline-item-row[data-parent-block-id="00000000-0000-0000-0000-000000000002"]')].map((row) =>
+      (row.querySelector('.block-editor-input, .pill-widget')?.textContent ?? '').replace(/\u200B/g, '').trim(),
+    ),
+  )
+
+test('a pinned row under a deleted row goes to the Trash with it once unpinned, and what it held leaves the Library, after a rebuild too', async () => {
+  const ws = await launchWith(PINNED_UNDER_A_DELETED_ROW)
+  try {
+    let page = ws.page
+    await gotoSection(page, 'Library')
+    await expect.poll(() => libraryRows(page)).toEqual(['Loose idea'])
+    await trashBlock(page, OLD)
+    await expect.poll(() => readOrg(ws)).not.toContain(OLD)
+    // Kept by its pin, Draft notes still holds Loose idea: two places.
+    await expect.poll(() => libraryRows(page)).toEqual(['Loose idea'])
+
+    const pinRow = page.locator('.sidebar-pin > .outline-item > .outline-item-row', { has: page.locator('.sidebar-row-name', { hasText: /^Draft notes$/ }) })
+    await pinRow.click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'Unpin from sidebar' }).click()
+    await expect(pinRow).toHaveCount(0)
+    await expect.poll(() => libraryRows(page)).toEqual([])
+    await gotoSection(page, 'Trash')
+    await expect(page.locator('.trash-entry .block-editor-input').first()).toHaveText('Old project')
+
+    // A reopen builds the index from the folder.
+    page = await ws.reopen()
+    await gotoSection(page, 'Library')
+    await expect.poll(() => libraryRows(page)).toEqual([])
+    await gotoSection(page, 'Trash')
+    await expect(page.locator('.trash-entry .block-editor-input').first()).toHaveText('Old project')
+  } finally {
+    await ws.close()
+  }
+})

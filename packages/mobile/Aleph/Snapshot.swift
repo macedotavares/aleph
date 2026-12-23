@@ -2,7 +2,9 @@ import Foundation
 
 // The graph as the desktop writes it, `.aleph/snapshot.json` (M2). The
 // contract is `packages/shared/src/types/snapshot.ts`; these structs follow
-// it by hand. The phone never reads the org file.
+// it by hand. The phone never reads the org file. Each struct's keys are read
+// in `SnapshotDecoding.swift`, which says what the phone does with a key or a
+// word it doesn't know: a property added here gets its key read there.
 
 /// The snapshot's place in the workspace folder.
 nonisolated let snapshotPath = ".aleph/snapshot.json"
@@ -21,6 +23,7 @@ nonisolated struct SnapshotStopped: Decodable, Sendable, Equatable {
 }
 
 nonisolated struct GraphSnapshot: Decodable, Sendable {
+    /// The format's version, the one the phone knows (`knownVersion`); a reader refuses another.
     let version: Int
     /// When it was written, in ms.
     let writtenAt: Double
@@ -46,13 +49,16 @@ nonisolated struct GraphSnapshot: Decodable, Sendable {
     var linkPreviews: [String: LinkPreview]? = nil
 }
 
-/// A web page as its card shows it on the Mac: its title and its site's own
-/// name. A card with no title is a page behind a sign-in, shown by its
-/// address. Its picture stays on the Mac. `SnapshotLinkPreview` in the contract.
+/// A web page as its card shows it on the Mac: its title, its site's own name
+/// and its picture. A card with no title is a page behind a sign-in, shown by
+/// its address. `SnapshotLinkPreview` in the contract.
 nonisolated struct LinkPreview: Decodable, Sendable, Equatable {
     var title: String? = nil
     /// The site's own name (`og:site_name`); the card shows the address's host when there is none.
     var siteName: String? = nil
+    /// The page's picture, a copy the Mac shrank to the card's size: its path in the folder,
+    /// `.aleph/link-pictures/` and a file name (backlog #1788). Left out by a snapshot written before it.
+    var picture: String? = nil
 }
 
 nonisolated struct Roots: Decodable, Sendable {
@@ -82,7 +88,7 @@ nonisolated struct TagField: Decodable, Sendable, Equatable {
 
 nonisolated struct Field: Decodable, Sendable {
     let name: String
-    /// `free`, `number`, `date` or `boolean`.
+    /// `free`, `number`, `date` or `boolean`: a type the phone doesn't know reads as `free`.
     let type: String
     let multi: Bool
     /// A Date field's choice of what its cell shows: `day`, `time` or `both`. Missing in a snapshot from before it, which reads as both.
@@ -97,7 +103,8 @@ nonisolated struct SnapshotNode: Decodable, Sendable {
     let title: String
     /// Its text as runs, only when it holds markup.
     let runs: [SnapshotRun]?
-    /// `search`, `code`, `quote`, `trail`, `formula`, `options`, `fields` or `template`.
+    /// `search`, `code`, `quote`, `trail`, `formula`, `options`, `fields` or `template`:
+    /// a kind the phone doesn't know reads as none, and the node draws as a plain one.
     let kind: String?
     let note: String?
     /// `todo` or `done`.
@@ -138,14 +145,27 @@ nonisolated struct SnapshotNode: Decodable, Sendable {
     var implied: [String]? = nil
     /// The fields its tags give that × took off it: while one holds no value, it shows nowhere.
     var hidden: [String]? = nil
-    /// A search node's view: what each result shows besides its text, and what the view chip names (backlog #1778).
+    /// Its list's view, a search's or a plain list's: what each row shows besides its text, its groups' headings, and what the view chip names (backlog #1778, #1803).
     var view: SnapshotView? = nil
     /// A code block's language as the Mac colours it, a highlight.js id (`python`); none when its header names none the Mac colours (backlog #1781).
     var codeLanguage: String? = nil
+    /// What a node laid out as Cards draws on each card besides its text, as the Mac worked it out (backlog #1773).
+    var cards: SnapshotCards? = nil
 }
 
-/// A search node's view as its drawer keeps it (`:SORT:`, `:GROUP:`, `:FILTER:`, `:SHOW:`).
-/// The Mac has already sorted, grouped and filtered the results by it. Each field by its
+/// The pictures and fields of a Cards list's cards, each by the id of a row the node holds
+/// (its `results` on a search node). `SnapshotCards` in the contract.
+nonisolated struct SnapshotCards: Decodable, Sendable, Equatable {
+    /// The pictures show whole in their band, not cropped to fill it.
+    var fit: Bool? = nil
+    /// A card's picture, its path in the folder; a card with none draws no band.
+    var pictures: [String: String]? = nil
+    /// A card's fields, the ids of those it shows in order.
+    var fields: [String: [String]]? = nil
+}
+
+/// A list's view as its drawer keeps it (`:SORT:`, `:GROUP:`, `:FILTER:`, `:SHOW:`).
+/// The Mac has already sorted, grouped and filtered the rows, or a search's results, by it. Each field by its
 /// definition's id. `SnapshotView` in the contract.
 nonisolated struct SnapshotView: Decodable, Sendable, Equatable {
     /// What the results are sorted by: `text`, `created`, `edited`, or `field` and the field.
@@ -212,6 +232,9 @@ nonisolated struct Row: Decodable, Sendable {
 }
 
 /// A stretch of a row's text: plain, inline code, or a link, with its emphasis.
+/// A run of a kind the phone doesn't know reads as text, its `s` drawn plain.
+/// `s` and `t` are required, and so is a link's `id`, a web run's `href` and a
+/// file's `path`: a run missing one fails, and its node keeps its `title`.
 nonisolated struct SnapshotRun: Decodable, Sendable {
     enum Kind: Sendable, Equatable {
         case text
@@ -230,22 +253,4 @@ nonisolated struct SnapshotRun: Decodable, Sendable {
     /// error's token and words, or neither while it is being worked out. The
     /// node's struct with no name. `s` is then the formula as plain text.
     let formula: SnapshotFormula?
-
-    private enum Key: String, CodingKey { case s, em, t, id, href, path, formula }
-
-    init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: Key.self)
-        s = try c.decode(String.self, forKey: .s)
-        em = try c.decodeIfPresent([String].self, forKey: .em)
-        switch try c.decode(String.self, forKey: .t) {
-        case "text": kind = .text
-        case "code": kind = .code
-        case "link": kind = .link(id: try c.decode(String.self, forKey: .id))
-        case "web": kind = .web(href: try c.decode(String.self, forKey: .href))
-        case "file": kind = .file(path: try c.decode(String.self, forKey: .path))
-        case let t:
-            throw DecodingError.dataCorruptedError(forKey: .t, in: c, debugDescription: "A run of kind \(t)")
-        }
-        formula = kind == .text ? try c.decodeIfPresent(SnapshotFormula.self, forKey: .formula) : nil
-    }
 }

@@ -70,7 +70,6 @@
     "d3-zoom": "^3.0.0",
     "electron-updater": "6.8.11",
     "frimousse": "0.4.0",
-    "highlight.js": "^11",
     "loro-crdt": "1.17.1",
     "maplibre-gl": "6.16.0",
     "motion": "^12.38.0",

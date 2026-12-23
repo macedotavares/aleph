@@ -134,7 +134,26 @@ describe('a snapshot checked against its format', () => {
       'linkPreviews[https://example.org/a].title is not a string',
       'linkPreviews[https://example.org/a].siteName is not a string',
     ])
-    // The picture stays on the Mac: a card that carries one is not the format.
+    // The picture is a file the Mac shrank into the folder, named by its path there (backlog #1788).
+    const picture = '.aleph/link-pictures/0123456789abcdef0123456789abcdef.jpg'
+    expect(cards({ 'https://example.org/a': { title: 'A page', picture } })).toEqual([])
+    const wrong = (path: unknown) => cards({ 'https://example.org/a': { title: 'A page', picture: path } })
+    const notThere = ['linkPreviews[https://example.org/a].picture is not a file in .aleph/link-pictures/']
+    expect(wrong(3)).toEqual(['linkPreviews[https://example.org/a].picture is not a string'])
+    // An absolute path, one outside the folder, one climbing out of it or into a folder below it, and the folder alone.
+    for (const path of [
+      '/Users/someone/picture.jpg',
+      'assets/picture.jpg',
+      '.aleph/snapshot.json',
+      '.aleph/link-pictures/../snapshot.json',
+      '.aleph/link-pictures/..',
+      '.aleph/link-pictures/a/b.jpg',
+      '.aleph/link-pictures/a\\b.jpg',
+      '.aleph/link-pictures/',
+      '../.aleph/link-pictures/a.jpg',
+    ])
+      expect(wrong(path)).toEqual(notThere)
+    // The picture's bytes stay out of the snapshot: a card that carries them is not the format.
     expect(cards({ 'https://example.org/a': { title: 'A page', image: 'data:image/png;base64,AAAA' } })).toEqual([
       'linkPreviews[https://example.org/a] holds image, which a card has not',
     ])
@@ -259,7 +278,6 @@ describe('a snapshot checked against its format', () => {
     expect(problemsAfter(viewed({ sort: { by: 'created' } }))).toEqual([])
     const at = 'nodes.home.view'
     expect(problemsAfter(viewed('paths'))).toEqual([`${at} is not an object`])
-    expect(problemsAfter(viewed({ paths: true }, 'page'))).toEqual(['nodes.page.view is on a node that is no search'])
     expect(problemsAfter(viewed({ sort: { by: 'size' } }))).toEqual([`${at}.sort is not a sort`])
     expect(problemsAfter(viewed({ sort: { by: 'text', desc: false } }))).toEqual([`${at}.sort is not a sort`])
     expect(problemsAfter(viewed({ sort: { by: 'field', field: 'f9' } }))).toEqual([`${at}.sort.field names no field: f9`])
@@ -267,6 +285,61 @@ describe('a snapshot checked against its format', () => {
     expect(problemsAfter(viewed({ show: 'f1' }))).toEqual([`${at}.show is not a list`])
     expect(problemsAfter(viewed({ show: ['f1', 'f9'] }))).toEqual([`${at}.show[1] names no field: f9`])
     expect(problemsAfter(viewed({ paths: 1, hideDone: 'yes' }))).toEqual([`${at}.hideDone is not true`, `${at}.paths is not true`])
+  })
+
+  it('takes a plain list’s view as a search’s, under any layout, and names one that is wrong (backlog #1803)', () => {
+    const viewed = (view: unknown, layout?: string) => (s: Json) => {
+      node(s, 'page')['rows'] = [{ id: 'home' }]
+      node(s, 'page')['view'] = view
+      if (layout !== undefined) node(s, 'page')['layout'] = layout
+    }
+    // Grouped by a field, sorted, done tasks hidden, and the same under Cards and Tabs.
+    expect(problemsAfter(viewed({ group: 'f1' }))).toEqual([])
+    expect(problemsAfter(viewed({ sort: { by: 'text', desc: true } }))).toEqual([])
+    expect(problemsAfter(viewed({ hideDone: true }))).toEqual([])
+    expect(problemsAfter(viewed({ sort: { by: 'field', field: 'f1' }, group: 'f1', show: ['f1'] }, 'cards'))).toEqual([])
+    expect(problemsAfter(viewed({ hideDone: true }, 'tabs'))).toEqual([])
+    // A plain list's view is checked as a search's.
+    expect(problemsAfter(viewed({ group: 'f9', hideDone: false }))).toEqual([
+      'nodes.page.view.group names no field: f9',
+      'nodes.page.view.hideDone is not true',
+    ])
+  })
+
+  it('takes a Cards list’s pictures and fields by the rows it holds, and names what is wrong (backlog #1773)', () => {
+    const cards =
+      (value: unknown, id = 'home', layout: unknown = 'cards') =>
+      (s: Json) => {
+        node(s, id)['layout'] = layout
+        node(s, id)['cards'] = value
+      }
+    const at = 'nodes.home.cards'
+    // `home` is a search node, so its cards are keyed by its results.
+    expect(problemsAfter(cards({ fit: true, pictures: { page: 'images/pear.jpg' }, fields: { page: ['f1', 'key:loose'] } }))).toEqual([])
+    expect(problemsAfter(cards({}))).toEqual([])
+    // A plain list holds its rows.
+    const listed = (value: unknown) => (s: Json) => {
+      const page = node(s, 'page')
+      page['layout'] = 'cards'
+      page['rows'] = [{ id: 'home' }]
+      page['cards'] = value
+    }
+    expect(problemsAfter(listed({ pictures: { home: 'a.png' }, fields: { home: ['f1'] } }))).toEqual([])
+    expect(problemsAfter(listed({ pictures: { page: 'a.png' } }))).toEqual([`nodes.page.cards.pictures is no row of the node: page`])
+    expect(problemsAfter(cards('fit'))).toEqual([`${at} is not an object`])
+    expect(problemsAfter(cards({ fit: false }))).toEqual([`${at}.fit is not true`])
+    expect(problemsAfter(cards({ fit: true }, 'home', 'outline'))).toEqual([`${at} is on a node that is not laid out as cards`])
+    expect(problemsAfter(cards({ pictures: { page: 'a.png' } }, 'page'))).toEqual(['nodes.page.cards.pictures is no row of the node: page'])
+    expect(problemsAfter(cards({ pictures: { page: '' } }))).toEqual([`${at}.pictures[page] is not a path`])
+    expect(problemsAfter(cards({ pictures: { page: 3 } }))).toEqual([`${at}.pictures[page] is not a path`])
+    expect(problemsAfter(cards({ pictures: 'a.png' }))).toEqual([`${at}.pictures is not an object`])
+    expect(problemsAfter(cards({ fields: ['f1'] }))).toEqual([`${at}.fields is not an object`])
+    expect(problemsAfter(cards({ fields: { page: 'f1' } }))).toEqual([`${at}.fields[page] is not a list`])
+    expect(problemsAfter(cards({ fields: { page: ['f9', 4] } }))).toEqual([
+      `${at}.fields[page][0] names no field: f9`,
+      `${at}.fields[page][1] is not a field's id`,
+    ])
+    expect(problemsAfter(cards({ fields: { gone: ['f1'] } }))).toEqual([`${at}.fields is no row of the node: gone`])
   })
 
   it('names a field’s values that are wrong or name no field, and lets a loose key stand', () => {

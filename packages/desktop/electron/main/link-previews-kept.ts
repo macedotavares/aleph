@@ -5,16 +5,21 @@
 // after a save whatever the windows showed this session; so each card's page
 // is kept here too, its title and its site's name, by its address, in app
 // data (`link-previews.json`), as the sites' icons are (`site-icons.json`).
-// A card taken off its row forgets it. Its picture stays on the Mac: the
-// phone reads nothing from the web, and the folder holds no copy of it.
+// A card taken off its row forgets it. The phone reads nothing from the web,
+// so a page's picture comes as a copy the window shrinks on a worker and this
+// process writes into the workspace folder (`link-pictures.ts`, backlog
+// #1788), which the kept page names once it is written, and which goes with
+// the card.
 //
 // Kept for every workspace at once: the snapshot carries the pages its own
 // rows name (`org-sync/snapshot-web.ts`). At most `KEPT_PAGES`, the one kept
-// longest ago going first, so the file stays small however long it is used.
+// longest ago going first, so the file stays small however long it is used;
+// the pictures of the pages that go past it leave the open workspace's folder.
 
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { LinkPreview, SnapshotLinkPreview } from '@aleph/shared'
+import { isLinkPicturePath, type LinkPreview, type SnapshotLinkPreview } from '@aleph/shared'
+import { findLinkPicture, removeLinkPicture, writeLinkPicture } from './link-pictures.js'
 
 const FILE = 'link-previews.json'
 /** The most pages kept, a few hundred KB at most. */
@@ -49,7 +54,9 @@ function keepEntry(into: Map<string, SnapshotLinkPreview>, entry: unknown): void
   if (!Array.isArray(entry) || typeof entry[0] !== 'string') return
   const page = entry[1] as Partial<Record<string, unknown>> | null
   if (page === null || typeof page !== 'object') return
-  into.set(entry[0], cut(typeof page['title'] === 'string' ? page['title'] : null, typeof page['siteName'] === 'string' ? page['siteName'] : null))
+  const kept = cut(typeof page['title'] === 'string' ? page['title'] : null, typeof page['siteName'] === 'string' ? page['siteName'] : null)
+  if (isLinkPicturePath(page['picture'])) kept.picture = page['picture']
+  into.set(entry[0], kept)
 }
 
 function save(appDataDir: string, all: Map<string, SnapshotLinkPreview>): void {
@@ -73,33 +80,86 @@ function cut(title: string | null, siteName: string | null): SnapshotLinkPreview
   return page
 }
 
-const sameCard = (a: SnapshotLinkPreview, b: SnapshotLinkPreview): boolean => a.title === b.title && a.siteName === b.siteName
+const sameCard = (a: SnapshotLinkPreview, b: SnapshotLinkPreview): boolean => a.title === b.title && a.siteName === b.siteName && a.picture === b.picture
 
 /**
  * Keeps the page of a card shown, and gives the preview back. A video's
- * player is no card, and a page kept as it reads now writes nothing.
+ * player is no card, and a page kept as it reads now writes nothing. The
+ * page keeps naming its picture while it has one (the window makes the copy,
+ * `linkPictureWanted`); a page that has no picture now loses its file in the
+ * open workspace's `folder`.
  */
-export function keepLinkPreview(appDataDir: string, preview: LinkPreview | null): LinkPreview | null {
+export function keepLinkPreview(appDataDir: string, preview: LinkPreview | null, folder: string | null = null): LinkPreview | null {
   if (preview?.player !== null) return preview
   const all = load(appDataDir)
   const page = cut(preview.title, preview.siteName)
   const was = all.get(preview.url)
-  if (was !== undefined && sameCard(was, page)) return preview
-  // Kept again, it goes last: the one kept longest ago goes first past the limit.
-  all.delete(preview.url)
-  all.set(preview.url, page)
-  for (const address of all.keys()) {
-    if (all.size <= KEPT_PAGES) break
-    all.delete(address)
+  // The picture's file stays named while the page has a picture: it is looked for when the window asks (`linkPictureWanted`).
+  if (preview.image !== null && was?.picture !== undefined) page.picture = was.picture
+  if (was === undefined || !sameCard(was, page)) {
+    keepLast(all, preview.url, page, folder)
+    save(appDataDir, all)
   }
-  save(appDataDir, all)
+  if (folder !== null && preview.image === null && was?.picture !== undefined) void removeLinkPicture(folder, preview.url)
   return preview
 }
 
-/** Forgets the page of `url`: its card was taken off its row, or is read afresh. */
-export function forgetKeptLinkPreview(appDataDir: string, url: string): void {
+/** Kept again, a page goes last: the one kept longest ago goes first past the limit, with its picture in `folder`. */
+function keepLast(all: Map<string, SnapshotLinkPreview>, url: string, page: SnapshotLinkPreview, folder: string | null): void {
+  all.delete(url)
+  all.set(url, page)
+  for (const [address, gone] of all) {
+    if (all.size <= KEPT_PAGES) break
+    all.delete(address)
+    if (gone.picture !== undefined && folder !== null) void removeLinkPicture(folder, address)
+  }
+}
+
+/** The page of `url` names its picture at `path`; false when the page is no longer kept. */
+function namePicture(appDataDir: string, url: string, path: string): boolean {
+  const all = load(appDataDir)
+  const page = all.get(url)
+  if (page === undefined) return false
+  // In its place: a picture written is no page kept again.
+  if (page.picture !== path) {
+    all.set(url, { ...page, picture: path })
+    save(appDataDir, all)
+  }
+  return true
+}
+
+/**
+ * Whether the open workspace's `folder` lacks the picture of the kept card
+ * page of `url`, which the window then makes (`src/lib/link-pictures.ts`). A
+ * picture already there is named by the page, and none is wanted; none is for
+ * a page not kept, or with no workspace open.
+ */
+export async function linkPictureWanted(appDataDir: string, folder: string | null, url: string): Promise<boolean> {
+  const page = folder === null ? undefined : load(appDataDir).get(url)
+  if (folder === null || page === undefined) return false
+  const found = await findLinkPicture(folder, url, page.picture ?? null)
+  if (found === null) return true
+  namePicture(appDataDir, url, found)
+  return false
+}
+
+/**
+ * Writes the window's copy of the picture of the kept card page of `url`
+ * into the open workspace's `folder`, and the page names it. False when it
+ * was refused (no workspace, a page not kept, bytes that are no JPEG or PNG)
+ * or the page was forgotten meanwhile, whose removal follows the write.
+ */
+export async function keepLinkPictureBytes(appDataDir: string, folder: string | null, url: string, bytes: Uint8Array): Promise<boolean> {
+  if (folder === null || !load(appDataDir).has(url)) return false
+  const path = await writeLinkPicture(folder, url, bytes)
+  return path !== null && namePicture(appDataDir, url, path)
+}
+
+/** Forgets the page of `url`, and its picture in the open workspace's `folder`: its card was taken off its row, or is read afresh. */
+export function forgetKeptLinkPreview(appDataDir: string, url: string, folder: string | null = null): void {
   const all = load(appDataDir)
   if (all.delete(url)) save(appDataDir, all)
+  if (folder !== null) void removeLinkPicture(folder, url)
 }
 
 /** The pages kept, by address: the phone's snapshot carries those its rows name. */

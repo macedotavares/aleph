@@ -82,15 +82,38 @@ export interface GraphSnapshot {
 }
 
 /**
- * A web page as its card shows it on the Mac. Its picture stays on the Mac,
- * which keeps none in the folder. A card with no `title` is a page behind a
- * sign-in, which the Mac shows by its address.
+ * A web page as its card shows it on the Mac. A card with no `title` is a
+ * page behind a sign-in, which the Mac shows by its address.
  */
 export interface SnapshotLinkPreview {
   /** The page's title. */
   title?: string
   /** The site's own name (`og:site_name`); a reader shows the address's host when there is none. */
   siteName?: string
+  /**
+   * The page's picture as the card shows it, a copy the Mac shrank to the
+   * card's size at three pixels a point: its path in the workspace folder,
+   * `.aleph/link-pictures/` and a file name (`isLinkPicturePath`). Left out
+   * for a page with no picture, one behind a sign-in, and one whose picture
+   * the Mac couldn't shrink. The file can be missing for a while (it is
+   * written again the next time the Mac shows the card): a reader then draws
+   * the card without it.
+   */
+  picture?: string
+}
+
+/** Where the Mac keeps the cards' pictures it shrank, in the workspace folder (backlog #1788). */
+export const LINK_PICTURES_DIR = '.aleph/link-pictures'
+
+/**
+ * Whether `path` names a card's picture: `.aleph/link-pictures/` and a file
+ * name, with no folder below it, no `.` or `..` and nothing before it. The
+ * snapshot is a file anyone can edit, so a reader opens no other path.
+ */
+export function isLinkPicturePath(path: unknown): path is string {
+  if (typeof path !== 'string' || !path.startsWith(`${LINK_PICTURES_DIR}/`)) return false
+  const name = path.slice(LINK_PICTURES_DIR.length + 1)
+  return name !== '' && name !== '.' && name !== '..' && !/[/\\]/u.test(name)
 }
 
 /** A live block the outline reaches, or a field's value. */
@@ -163,14 +186,21 @@ export interface SnapshotNode {
    */
   layout?: ViewLayout
   /**
-   * A search node's view (backlog #1778): what its results show besides
-   * their text, and what its view chip names. None when the view sets none
-   * of it.
+   * What a node laid out as Cards draws on each card, as the Mac works it
+   * out (backlog #1773): on a node whose `layout` is `cards` alone, keyed by
+   * the ids of its `rows`, or of its `results` on a search node.
+   */
+  cards?: SnapshotCards
+  /**
+   * Its list's view (backlog #1778, #1803 for a plain list): what its rows,
+   * or a search node's results, show besides their text, the heading where
+   * a group starts, and what its view chip names. None when the view sets
+   * none of it, or is the list's resting view.
    */
   view?: SnapshotView
   /**
-   * Its icon and its page's cover, the picture's path in the folder
-   * (`:ICON:`, `:COVER:`, docs/plans/page-icons-and-covers.md): none on a
+   * Its icon, one emoji, and its page's cover, the picture's path in the
+   * folder (`:ICON:`, `:COVER:`, docs/plans/page-icons-and-covers.md): none on a
    * node that takes neither (a tag, a field, a Calendar node, an image or
    * video node), whatever its drawer holds.
    */
@@ -242,27 +272,38 @@ export const SNAPSHOT_LIST_ITEMS = 200
 export type SnapshotList = { of: 'nodes'; ids: string[]; more: number } | { of: 'values'; items: string[]; more: number }
 
 /**
- * A search node's view as its drawer keeps it (`:SORT:`, `:GROUP:`,
- * `:FILTER:`, `:SHOW:`, docs/plans/views.md). The Mac has already sorted,
- * grouped and filtered the node's `results` by it, so a reader takes it for
- * what each result shows and for the view chip's words. Each field is named
- * by its definition's id, one the snapshot's `fields` lists.
+ * A list's view as its drawer keeps it (`:SORT:`, `:GROUP:`, `:FILTER:`,
+ * `:SHOW:`, docs/plans/views.md). The Mac has already sorted, grouped and
+ * filtered the node's `rows`, or a search node's `results`, by it, so a
+ * reader takes it for what each row shows, the heading where a group
+ * starts, and the view chip's words. Each field is named by its
+ * definition's id, one the snapshot's `fields` lists.
  */
 export interface SnapshotView {
-  /** What the results are sorted by: their text, their times, or a field's value (`field`); `desc` when high to low. */
+  /** What the rows are sorted by: their text, their times, or a field's value (`field`); `desc` when high to low. */
   sort?: { by: ViewSortKey; field?: string; desc?: true }
-  /** The field the results are grouped by. */
+  /** The field the rows are grouped by: a heading stands where its first value changes. */
   group?: string
-  /** Done tasks are left out of the results. */
+  /** Done tasks are left out of the rows. */
   hideDone?: true
   /**
-   * The fields each result shows at the end of its line, in order, when
+   * The fields each row shows at the end of its line, in order, when
    * the view names them, empty when it names none. Left out for the
    * default: the sort's field, when it sorts by one (`shownFieldIds`).
    */
   show?: string[]
-  /** Each result shows its path above it, which a reader works out from the rows that hold it. */
+  /** A search's results each show their path above them, which a reader works out from the rows that hold each. */
   paths?: true
+}
+
+/** The pictures and fields of a Cards list's cards, each by the id of a row the node holds. */
+export interface SnapshotCards {
+  /** The pictures show whole in their band, not cropped to fill it. */
+  fit?: true
+  /** A card's picture, the path in the folder; a card with none draws no band. */
+  pictures?: Record<string, string>
+  /** A card's fields, the ids of the fields it shows in order; a card with none shows none. */
+  fields?: Record<string, string[]>
 }
 
 /** A filtered list as the Mac shows it: the rows its filter matches, each under its parents. */
