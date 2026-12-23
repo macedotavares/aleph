@@ -278,7 +278,6 @@ describe('a snapshot checked against its format', () => {
     expect(problemsAfter(viewed({ sort: { by: 'created' } }))).toEqual([])
     const at = 'nodes.home.view'
     expect(problemsAfter(viewed('paths'))).toEqual([`${at} is not an object`])
-    expect(problemsAfter(viewed({ paths: true }, 'page'))).toEqual(['nodes.page.view is on a node that is no search'])
     expect(problemsAfter(viewed({ sort: { by: 'size' } }))).toEqual([`${at}.sort is not a sort`])
     expect(problemsAfter(viewed({ sort: { by: 'text', desc: false } }))).toEqual([`${at}.sort is not a sort`])
     expect(problemsAfter(viewed({ sort: { by: 'field', field: 'f9' } }))).toEqual([`${at}.sort.field names no field: f9`])
@@ -286,6 +285,25 @@ describe('a snapshot checked against its format', () => {
     expect(problemsAfter(viewed({ show: 'f1' }))).toEqual([`${at}.show is not a list`])
     expect(problemsAfter(viewed({ show: ['f1', 'f9'] }))).toEqual([`${at}.show[1] names no field: f9`])
     expect(problemsAfter(viewed({ paths: 1, hideDone: 'yes' }))).toEqual([`${at}.hideDone is not true`, `${at}.paths is not true`])
+  })
+
+  it('takes a plain list’s view as a search’s, under any layout, and names one that is wrong (backlog #1803)', () => {
+    const viewed = (view: unknown, layout?: string) => (s: Json) => {
+      node(s, 'page')['rows'] = [{ id: 'home' }]
+      node(s, 'page')['view'] = view
+      if (layout !== undefined) node(s, 'page')['layout'] = layout
+    }
+    // Grouped by a field, sorted, done tasks hidden, and the same under Cards and Tabs.
+    expect(problemsAfter(viewed({ group: 'f1' }))).toEqual([])
+    expect(problemsAfter(viewed({ sort: { by: 'text', desc: true } }))).toEqual([])
+    expect(problemsAfter(viewed({ hideDone: true }))).toEqual([])
+    expect(problemsAfter(viewed({ sort: { by: 'field', field: 'f1' }, group: 'f1', show: ['f1'] }, 'cards'))).toEqual([])
+    expect(problemsAfter(viewed({ hideDone: true }, 'tabs'))).toEqual([])
+    // A plain list's view is checked as a search's.
+    expect(problemsAfter(viewed({ group: 'f9', hideDone: false }))).toEqual([
+      'nodes.page.view.group names no field: f9',
+      'nodes.page.view.hideDone is not true',
+    ])
   })
 
   it('takes a Cards list’s pictures and fields by the rows it holds, and names what is wrong (backlog #1773)', () => {

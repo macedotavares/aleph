@@ -32,7 +32,8 @@ struct NodePage: View {
     }
 
     private func page(_ node: SnapshotNode, in s: GraphSnapshot) -> some View {
-        let rows = Outline.rows(of: id, in: s, open: open, width: width)
+        let document = node.layout == "document" ? Outline.document(of: id, in: s) : []
+        let (rows, heads) = headed(in: s, document: document)
         let active = Looks.active(page: id, in: s, rows: rows, open: open)
         let fresh = looks.fresh(active)
         let backlinks = graph.derived.backlinks[id] ?? []
@@ -40,10 +41,6 @@ struct NodePage: View {
         let held = graph.derived.heldBy[id] ?? []
         let madeHere = graph.derived.madeHere[id] ?? []
         let dated = graph.derived.dayOf[id].map { graph.derived.dated.groups(on: $0) } ?? []
-        let document = node.layout == "document" ? Outline.document(of: id, in: s) : []
-        let heads = GroupHeads.headings(of: node.layout == "document"
-            ? document.map { .init(id: $0.id, node: $0.node, parent: $0.parent, resultOf: $0.resultOf) }
-            : rows.filter { $0.values == nil && $0.cards == nil }.map { .init(id: $0.id, node: $0.node, parent: $0.parent, resultOf: $0.resultOf) }, in: s)
         let pagePictures = (title == nil ? Picture.paths(of: node) : [])
             + (node.layout == "document" ? document.flatMap { pictures(of: $0.node, in: s) } : rows.flatMap { pictures(of: $0, in: s) })
             + (madeHere + backlinks + dated.flatMap(\.holders)).flatMap { pictures(of: $0, in: s) }
@@ -69,10 +66,16 @@ struct NodePage: View {
                             // The plain values of a formula's list, under the rows typed there (FX6).
                             FormulaItemsView(row: row, values: values)
                                 .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
-                        } else if row.cards != nil, let list = s.nodes[row.node] {
-                            // A line of a Cards list's cards (backlog #1773).
-                            CardLineView(line: row, list: list, fresh: fresh[row.parent] ?? [])
-                                .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
+                        } else if let cards = row.cards, let list = s.nodes[row.node] {
+                            // A line of a Cards list's cards (backlog #1773), a group's heading over its first line.
+                            VStack(alignment: .leading, spacing: 0) {
+                                if let head = cards.first.flatMap({ heads[$0.id] }) {
+                                    GroupHeadView(heading: head)
+                                        .padding(.leading, CGFloat(row.depth) * RowView.indent)
+                                }
+                                CardLineView(line: row, list: list, fresh: fresh[row.parent] ?? [])
+                            }
+                            .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
                         } else if let child = s.nodes[row.node] {
                             RowView(row: row, node: child, isOpen: open.contains(row.id), fresh: fresh[row.parent]?.contains(row.node) == true, head: heads[row.id]) { toggle(row.id) }
                                 .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
@@ -154,15 +157,27 @@ struct NodePage: View {
             if !lines.isEmpty {
                 FieldsView(lines: lines).padding(.top, 4)
             }
-            if let filter = node.filter, node.kind != "search" {
-                FilterLine(filter: filter).padding(.top, 4)
-            }
-            // A search's view chip, between its fields and its results, as the Mac's (backlog #1778).
-            if let chip = SavedSearchView.chip(of: node, in: s) {
+            // Its list's view chip, between its fields and its rows, as the Mac's (backlog #1778, #1803).
+            if let chip = ListInView.chip(of: id, in: s) {
                 ViewChipLine(chip: chip).padding(.top, 4)
             }
         }
         .padding(.top, 8)
+    }
+
+    /// The page's rows and the heading before each row that starts a group (backlog #1792, #1803), by the row's id,
+    /// a card's in a Cards list. A grouped Cards list's lines break where a group starts, so its heading stands over
+    /// a line of its own: the rows are laid out again when a heading falls inside a line.
+    private func headed(in s: GraphSnapshot, document: [DocumentRow]) -> (rows: [VisibleRow], heads: [String: GroupHeads.Heading]) {
+        let own = graph.derived.ownValues
+        if !document.isEmpty {
+            let entries = document.map { GroupHeads.Entry(id: $0.id, node: $0.node, parent: $0.parent, list: $0.list) }
+            return (Outline.rows(of: id, in: s, open: open, width: width), GroupHeads.headings(of: entries, in: s, own: own))
+        }
+        let rows = Outline.rows(of: id, in: s, open: open, width: width)
+        let heads = GroupHeads.headings(of: GroupHeads.entries(of: rows), in: s, own: own)
+        let inside = rows.contains { $0.cards?.dropFirst().contains { heads[$0.id] != nil } == true }
+        return inside ? (Outline.rows(of: id, in: s, open: open, width: width, breaks: Set(heads.keys)), heads) : (rows, heads)
     }
 
     /// `-AlephOpenAll YES` opens every row three levels down, to check a page by screenshot.

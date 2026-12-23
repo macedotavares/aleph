@@ -192,9 +192,10 @@ export interface SnapshotNode {
    */
   cards?: SnapshotCards
   /**
-   * A search node's view (backlog #1778): what its results show besides
-   * their text, and what its view chip names. None when the view sets none
-   * of it.
+   * Its list's view (backlog #1778, #1803 for a plain list): what its rows,
+   * or a search node's results, show besides their text, the heading where
+   * a group starts, and what its view chip names. None when the view sets
+   * none of it, or is the list's resting view.
    */
   view?: SnapshotView
   /**
@@ -271,26 +272,27 @@ export const SNAPSHOT_LIST_ITEMS = 200
 export type SnapshotList = { of: 'nodes'; ids: string[]; more: number } | { of: 'values'; items: string[]; more: number }
 
 /**
- * A search node's view as its drawer keeps it (`:SORT:`, `:GROUP:`,
- * `:FILTER:`, `:SHOW:`, docs/plans/views.md). The Mac has already sorted,
- * grouped and filtered the node's `results` by it, so a reader takes it for
- * what each result shows and for the view chip's words. Each field is named
- * by its definition's id, one the snapshot's `fields` lists.
+ * A list's view as its drawer keeps it (`:SORT:`, `:GROUP:`, `:FILTER:`,
+ * `:SHOW:`, docs/plans/views.md). The Mac has already sorted, grouped and
+ * filtered the node's `rows`, or a search node's `results`, by it, so a
+ * reader takes it for what each row shows, the heading where a group
+ * starts, and the view chip's words. Each field is named by its
+ * definition's id, one the snapshot's `fields` lists.
  */
 export interface SnapshotView {
-  /** What the results are sorted by: their text, their times, or a field's value (`field`); `desc` when high to low. */
+  /** What the rows are sorted by: their text, their times, or a field's value (`field`); `desc` when high to low. */
   sort?: { by: ViewSortKey; field?: string; desc?: true }
-  /** The field the results are grouped by. */
+  /** The field the rows are grouped by: a heading stands where its first value changes. */
   group?: string
-  /** Done tasks are left out of the results. */
+  /** Done tasks are left out of the rows. */
   hideDone?: true
   /**
-   * The fields each result shows at the end of its line, in order, when
+   * The fields each row shows at the end of its line, in order, when
    * the view names them, empty when it names none. Left out for the
    * default: the sort's field, when it sorts by one (`shownFieldIds`).
    */
   show?: string[]
-  /** Each result shows its path above it, which a reader works out from the rows that hold it. */
+  /** A search's results each show their path above them, which a reader works out from the rows that hold each. */
   paths?: true
 }
 

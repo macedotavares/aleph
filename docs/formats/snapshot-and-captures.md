@@ -65,7 +65,7 @@ A node:
 | `orphan?` | `true` for a node in the Library alone that nothing names |
 | `implied?` | the tags a Calendar level gives it (Settings › Calendar, `docs/plans/calendar-tags.md`), by name: no chip shows them, and their fields come before those of its `tags` (since 2026-12-23) |
 | `hidden?` | the fields its tags give that × took off it, by definition id: one shows nowhere while it holds no value (since 2026-12-23) |
-| `view?` | on a search node, its view: what each result shows besides its text and what the view chip names (below, since 2026-12-23) |
+| `view?` | its list's view, on a search node and on a plain list alike: what each row shows besides its text, the heading where a group starts, and what the view chip names (below, since 2026-12-23) |
 | `layout?` | how its rows lay out when they don't lay out as the outline (`:LAYOUT:`, `docs/plans/page-layouts.md`): `document`, `tabs` or `cards`. A reader draws a layout it doesn't know as the outline (since 2026-12-12: a reader that knows none of it draws the outline, so the version stays 1) |
 | `cards?` | on a node whose `layout` is `cards`, what its cards draw besides their rows' text (below, since 2026-12-23) |
 
@@ -165,32 +165,49 @@ next load of the files reads them in their heading's order, which is the `tags` 
 additions: a reader that knows none of them shows the values a node's `fields` hold, as before, so the
 version stays 1.
 
-A search node's view (backlog #1778, `docs/plans/views.md`), `view?` on a node of `kind` `search`:
-`{ sort?, group?, hideDone?, show?, paths? }`, written only when the view sets one of them. The desktop
-has already sorted, grouped and filtered the node's `results` by it, so a reader uses it for two things:
-what each result shows besides its text, and the words of the view chip under the search. Each field is
-named by its definition's id, one the snapshot's `fields` lists; a field in the trash is named nowhere.
+A list's view (backlog #1778 for a search node, #1803 for a plain list, `docs/plans/views.md`), `view?` on
+any node: `{ sort?, group?, hideDone?, show?, paths? }`, written only when the view sets one of them and is
+not the list's resting view. The Library rests on its own order, Created newest first, which Aleph sets and
+the chip never names: its `view` leaves that sort out and holds only what the person set beside it. The
+desktop has already sorted, grouped and filtered the list by it: a search node's `results` and a plain
+list's `rows` come in the view's order, done tasks left out where it hides them. So a reader uses it for
+three things: what each row shows besides its text, the heading where a group starts, and the words of the
+view chip under the list. Each field is named by its definition's id, one the snapshot's `fields` lists; a
+field in the trash is named nowhere.
 
 - `sort`: `{ by, field?, desc? }`, `by` one of `text`, `created`, `edited`, `field`; `field` the field
   when `by` is `field`; `desc` `true` when it runs high to low.
-- `group`: the field the results are grouped by. `hideDone`: `true` when done tasks are left out.
-- `show`: the fields each result shows at the end of its line, in order, when the view names them; an
-  empty list when it shows none. Left out, each result shows the sort's field when the search sorts by
-  one, and none otherwise. A result shows its own values in those fields (its `fields`), a field it
+- `group`: the field the rows are grouped by. A reader heads each group before its first row: the first
+  row of the list, and each row whose first value in the field differs from the row's before it, each
+  list on its own (an open row's rows start their own). The heading is the first value: a node by its
+  text, and a tap opens it; a value that is a block of the row's own reads as its text and opens nothing.
+  That block is a node that no row's `rows` place and no other value names: each value the desktop makes
+  has one, so two rows that hold the same words stand in one group. A Date value reads by its field's
+  `dateShow`, a yes/no as `Yes` or `No`, and the rows with no value, which come last, under `No` and the field's
+  name (`No value` for a field with no name).
+- `hideDone`: `true` when done tasks are left out.
+- `show`: the fields each row shows at the end of its line, in order, when the view names them; an
+  empty list when it shows none. Left out, each row shows the sort's field when the list sorts by
+  one, and none otherwise. A row shows its own values in those fields (its `fields`), a field it
   holds no value in left out: each value as its node's text (a Date value by its field's `dateShow`),
-  or as its text when it is none.
-- `paths`: `true` when each result shows its path above it. The snapshot carries no path: a reader walks
-  up the `rows` that hold the result, at each step through a place outside the Library first, then the
-  oldest node, the Library after those and Favorites last. Root and Favorites are named nowhere, and a
-  path that is the Library alone draws nothing. The desktop takes the oldest placement at each step. The
-  snapshot holds no placement's age, so a reader takes the oldest node, and a node kept in two places
-  outside the Library can show the other one. A result no row of the snapshot holds (a done task under a
-  list that hides done tasks) shows no path.
+  or as its text when it is none. On a Cards list, a card shows the fields its list's `cards` name (below).
+- `paths`: `true` when each result of a search shows its path above it. The snapshot carries no path: a
+  reader walks up the `rows` that hold the result, at each step through a place outside the Library
+  first, then the oldest node, the Library after those and Favorites last. Root and Favorites are named
+  nowhere, and a path that is the Library alone draws nothing. The desktop takes the oldest placement at
+  each step. The snapshot holds no placement's age, so a reader takes the oldest node, and a node kept in
+  two places outside the Library can show the other one. A result no row of the snapshot holds (a done
+  task under a list that hides done tasks) shows no path. A plain list's rows draw no path.
 
-The chip names the view as the desktop's does: the layout when it is Document, the sort (`Created ↓`,
-`Text ↑`, a field's name and its arrow), `By` and the group's field, `Done hidden`, `Paths`, and `Shows`
-with the fields `show` names, each part apart from the next by ` · `. A reader that doesn't know the key
-draws the results as before, so the version stays 1.
+The chip names the view as the desktop's does, each part apart from the next by ` · `: the layout
+(`Document`, `Tabs`, `Cards`), the sort (`Created ↓`, `Text ↑`, a field's name and its arrow), `By` and the
+group's field, `Done hidden`, a plain list's filter (`Filtered: 3 of 12`, from its `filter`), `Paths`, and
+`Shows` with the fields `show` names. The desktop's Library also says `Orphans` while a window lists its
+orphans alone: that choice lives in the window and is never saved, so it never reaches the snapshot.
+
+A reader that knows `view` only on a search node, as the phone did before #1803, draws a plain list's
+rows in the order `rows` holds, with no headings and no chip; one that knows none of it draws the results
+and the rows as before. So the version stays 1.
 
 A Cards list's cards (backlog #1773, `docs/plans/page-layouts.md`), `cards?` on a node whose `layout` is
 `cards`: `{ fit?, pictures?, fields? }`. The desktop works them out as it lays the list out on its own
