@@ -56,6 +56,7 @@ import { SNAPSHOT_QUIT_WAIT_MS } from './org-sync/snapshot.js'
 import { installAudit } from './audit.js'
 import { setAppPage } from './app-page.js'
 import { guardWindows } from './window-guard.js'
+import { watchPageEnds } from './page-ends.js'
 import { appName, readBundleMeta, refusedChannelsData } from './channel.js'
 
 // The efficiency audit's counters, before anything they count runs
@@ -80,10 +81,25 @@ if (typeof __ALEPH_VERSION__ !== 'undefined') {
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const RENDERER_DEV_URL = process.env['ELECTRON_RENDERER_URL']
 const RENDERER_FILE = path.join(__dirname, '../renderer/index.html')
+/** The plain page a window stops on when its page process keeps ending (./page-ends.ts). */
+const STOPPED_FILE = path.join(__dirname, '../renderer/window-gone.html')
 
 // Every window stays on Aleph's page, and every channel answers it alone (S1, ./app-page.ts).
 setAppPage(RENDERER_DEV_URL ?? pathToFileURL(RENDERER_FILE).href)
 guardWindows()
+
+let session: WorkspaceSession | null = null
+
+// A window whose page process ends loads its page again, and stops on a plain
+// page when it ends three times in a minute (backlog #1822, ./page-ends.ts).
+watchPageEnds({
+  log: () => session?.getCtx()?.activity ?? null,
+  stoppedPage: (hash) => {
+    const page = RENDERER_DEV_URL === undefined ? pathToFileURL(STOPPED_FILE) : new URL('window-gone.html', RENDERER_DEV_URL)
+    page.hash = hash
+    return page.href
+  },
+})
 
 // The renderer shows a workspace's attachments over `aleph-asset:` URLs
 // (A1, docs/plans/attachments.md): the dev build loads over HTTP, so
@@ -100,7 +116,6 @@ protocol.registerSchemesAsPrivileged([
   { scheme: MAP_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
 ])
 
-let session: WorkspaceSession | null = null
 /** The app's preferences, read once at bootstrap. */
 let appPreferences: PreferenceStore | null = null
 /** The connections you turn on (docs/plans/mcp-and-api.md). */

@@ -201,6 +201,10 @@ export function createActivityLog(db: Database, opts: ActivityLogOptions): Activ
       write(at, 'system', null, { what })
     },
 
+    pageGone(gone) {
+      write(now(), 'gone', null, { ...gone })
+    },
+
     isRecording: () => opts.preferences.get().recordActivity,
 
     setRecording(on) {
