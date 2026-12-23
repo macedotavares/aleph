@@ -328,12 +328,12 @@ const UNCHECKED: Record<string, Handler> = {
   remove_property_value: (c, x) => valueRemoval.removeValue(c, a(x, 'valueId'), a<boolean | undefined>(x, 'trashNode') === true),
   restore_removed_value: (c, x) => valueRemoval.restoreRemovedValue(c, a(x, 'field'), a(x, 'value'), a(x, 'refBlockId'), a(x, 'trashed')),
   hide_block_field: (c, x) =>
-    blockProperties.hideBlockField(c, a(x, 'blockId'), a<string | null>(x, 'propertyId'), a<string | null | undefined>(x, 'key') ?? null),
+    valueRemoval.hideBlockField(c, a(x, 'blockId'), a<string | null>(x, 'propertyId'), a<string | null | undefined>(x, 'key') ?? null),
   show_block_field: (c, x) => {
     blockProperties.showBlockField(c, a(x, 'blockId'), a(x, 'propertyId'))
   },
   unhide_block_field: (c, x) => {
-    blockProperties.unhideBlockField(c, a<HiddenBlockField>(x, 'receipt'))
+    valueRemoval.unhideBlockField(c, a<HiddenBlockField>(x, 'receipt'))
   },
   reorder_property_values: (c, x) => {
     blockProperties.reorderPropertyValues(c, a(x, 'propertyId'), a(x, 'valueIds'))

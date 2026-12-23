@@ -76,6 +76,7 @@ A node:
 | `hiddenRows?` | the rows under it that its view leaves out of `rows` (done tasks while it hides them), by id, in the file's order: the list's structure, which a day's Template rows are matched against (below). A reader shows the list by `rows` and never draws these, and takes the list as each one's place, its path and its parent (since 2026-12-23: a reader that knows none of it shows the list as before, so the version stays 1) |
 | `formula?` | a formula node's result as the desktop works it out (below); a node still being worked out when the snapshot is written has none, and a reader shows its `title` |
 | `results?` | a search node's results, node ids in its order; on a formula node whose value is a list of nodes, the list's first nodes (below) |
+| `searchLine?` | on a search node, what its search looks for as one sentence of plain words the Mac makes from its conditions: "Lists the nodes tagged #idea." A reader shows it as it is, under the node's title (since 2026-12-23: a reader that doesn't know it shows nothing, so the version stays 1) |
 | `orphan?` | `true` for a node in the Library alone that nothing names |
 | `places?` | its places outside the Library and Favorites, each as its parent's id, the oldest place first, under nodes the snapshot holds: on a node with two or more of them; two places under one parent are two entries. A node with one place has no key: its list's `rows` name it, or its `hiddenRows` when the list's view hides done tasks, so a reader takes a node's parents from both (since 2026-12-23, backlog #1819: until then a done task hidden in its one place carried the key too). A page's "Cloned in" reads them, since a place's age is in no file's line (since 2026-12-23: a reader that knows none of it takes the places from the nodes' `rows`, so the version stays 1) |
 | `coordinates?` | a place's coordinates, `[latitude, longitude]` in degrees as the desktop keeps them (`:GEO:`): on a node the desktop's map shows, whose page lists Made here. A place's page lists the notes made there (`madeAt`) only when it has them, as the desktop does (since 2026-12-23: a reader that knows none of it lists Made here on every page some `madeAt` names, so the version stays 1) |
@@ -94,7 +95,7 @@ A run: `{ s, em?, t }` where `s` is its text, `em` its emphasis
 sentence (below).
 
 A formula, `formula?` on a node of `kind` `formula` (FX2, `docs/plans/fx2-formula-rows.md`):
-`{ name?, value?, error?, items?, more? }`, the last two a list's (below). `name` is the formula's name when it has one (`Rent` for `Rent =800`).
+`{ name?, value?, error?, items?, more?, links? }`, `items` and `more` a list's (below). `name` is the formula's name when it has one (`Rent` for `Rent =800`).
 `value` is its result as the desktop shows it at rest: thousands grouped with a narrow no-break space,
 the workspace's decimal mark, dates as the Calendar writes them, booleans as `TRUE` and `FALSE`.
 `error` is `{ token, words }`, an error's token (`#DIV/0!`) and the few words saying why. `value` and
@@ -102,6 +103,11 @@ the workspace's decimal mark, dates as the Calendar writes them, booleans as `TR
 The desktop works every value out and the phone only draws it, as it draws a search node's results,
 so a value is as current as the snapshot (a formula reading today's date shows the desktop's last result).
 A reader that doesn't know the field shows the `title`, so the version stays 1.
+`links` names the nodes the formula's text links to, by id, in the order it names them, each once
+(backlog #1838, since 2026-12-23): a formula row carries no `runs`, so a reader lists the row under each
+of those nodes' Mentioned in from here, and leaves it out of their Unlinked mentions, as the desktop does.
+It is there only beside a `value` or an `error`, so a formula still being worked out names none. A reader
+that doesn't know it lists none, so the version stays 1.
 
 A formula whose value is a list (FX6, `docs/plans/fx6-nodes-and-lists.md`, D30) carries the list in words
 as its `value`, as the desktop shows it at rest: `None`, `Ana and Rui`, `Ana, Rui and 3 more`. Its items

@@ -1,7 +1,8 @@
 // A formula made or unmade the main process's way (FX2, `kindWithText`): one
 // write of the row's kind and its text, and one undo step. The step holds what
-// the write's labels changed (backlog #1730), so its undo puts back a label
-// of your own that the formula's name made follow it.
+// the write's labels changed (backlog #1730), from the edit's answer as a text
+// made at the key keeps it (#1837), so its undo puts back a label of your own
+// that the formula's name made follow it.
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { FORMULA_KIND, type RelabelReceipt } from '@aleph/shared'
@@ -20,12 +21,11 @@ describe('a formula made or unmade the main process’s way', () => {
     raw.takeRelabelReceipt.mockReset()
   })
 
-  it('keeps in its step what the write’s labels changed, taken once the write is made', async () => {
-    raw.takeRelabelReceipt.mockResolvedValue(RECEIPT)
+  it('keeps in its step what the write’s labels changed, from the edit’s answer', async () => {
+    raw.applyOutlineEdit.mockResolvedValue({ receipts: [RECEIPT] })
     const recordStep = vi.spyOn(historyStore, 'recordStep').mockReturnValue(null)
     await formulaFromTyped('f', 'Rate =1+2', 'Rate =1+2')
-    expect(raw.applyOutlineEdit.mock.invocationCallOrder[0]).toBeLessThan(raw.takeRelabelReceipt.mock.invocationCallOrder[0] ?? 0)
-    expect(raw.takeRelabelReceipt).toHaveBeenCalledWith('f')
+    expect(raw.takeRelabelReceipt).not.toHaveBeenCalled()
     expect(recordStep).toHaveBeenCalledWith(
       MAKE_FORMULA,
       [{ kind: 'updateBlock', blockId: 'f', before: 'Rate =1+2', after: 'Rate =1+2', beforeKind: null, afterKind: FORMULA_KIND, labels: [RECEIPT] }],
@@ -35,7 +35,7 @@ describe('a formula made or unmade the main process’s way', () => {
   })
 
   it('keeps an empty list when the labels changed nothing', async () => {
-    raw.takeRelabelReceipt.mockResolvedValue(null)
+    raw.applyOutlineEdit.mockResolvedValue({ receipts: [null] })
     const recordStep = vi.spyOn(historyStore, 'recordStep').mockReturnValue(null)
     await unmakeFormula('f', { before: 'Rate=', after: 'Rate' }, 5)
     expect(recordStep).toHaveBeenCalledWith(

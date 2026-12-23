@@ -54,6 +54,9 @@ async function openConnect(page: Page, from: string) {
 async function connect(page: Page, from: string, to: string) {
   await openConnect(page, from)
   await page.keyboard.type(to)
+  // The picker opens under the pointer that chose Connect…. A row drawn there
+  // does not take the highlight until the pointer moves (#1846), so the top
+  // match is the row Enter takes.
   await expect(page.locator('.picker-item .suggestion-row-title').first()).toHaveText(to)
   await page.keyboard.press('Enter')
   await expect(pane(page).locator('.connect-question')).toHaveText(`${from} → ${to}`)

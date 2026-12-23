@@ -6,6 +6,7 @@ import { useFocusWhenPlaced } from '../../hooks/useFocusWhenPlaced.js'
 import { Icon } from '../Icon.js'
 import { TextInput } from '../buttons/TextInput.js'
 import { NEAR_LABEL, firstActive } from '../../lib/near-rows.js'
+import { pointerMoved } from '../../lib/pointer-moved.js'
 import { EmptyState } from '../EmptyState.js'
 
 export interface PickerItem {
@@ -153,8 +154,11 @@ export function PickerPopover({
                   className={`picker-item${index === active ? ' is-active' : ''}${selected ? ' is-selected' : ''}${item.muted ? ' is-muted' : ''}`}
                   title={item.title}
                   aria-selected={selected}
-                  onMouseEnter={() => {
-                    setActive(index)
+                  // The pointer highlights a row by moving over it. A row drawn under
+                  // a resting pointer gets a mouseenter and a synthetic move, and
+                  // must not take the highlight from the top match (#1846).
+                  onMouseMove={(e) => {
+                    if (pointerMoved(e)) setActive(index)
                   }}
                   onMouseDown={(e) => {
                     // Keep focus in the search box, so a toggling picker can

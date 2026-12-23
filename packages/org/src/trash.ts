@@ -7,7 +7,9 @@
 // parent, the row before it there, and `reference` when the place was one.
 // Before a load, `graftTrash` puts each entry back under its first place
 // that the org file still has, after its row, and every other place as a
-// placement line, so the load builds the whole outline in one pass.
+// placement line, so the load builds the whole outline in one pass. The
+// lines' order is the order the index made the places in, which the load
+// gives them again (`places`, backlog #1841).
 
 import { DAYS_BLOCK_ID, calendarOrder, dateOfId, datedIdOfHeading, dayBlockId, dayHeading, formatOrgLink, labelOf, monthBlockId, monthHeading, present, unescapeOrgLabel, yearBlockId } from '@aleph/shared'
 import { flattenOrgLabel, parsePlacementLine } from './links.js'
@@ -152,6 +154,12 @@ export interface GraftedTrash {
   unlinked: Map<string, TrashUnlinked>
   /** The row and the field a value's node left, by the trashed heading that carries it. */
   from: Map<string, TrashValueFrom>
+  /**
+   * The parents of each trashed heading's places outside the trash, in the
+   * order its lines name them, an entry's home first: the order the index
+   * made them in, which the outline's order can't hold. Only for two or more.
+   */
+  places: Map<string, string[]>
 }
 
 /** One heading set under a parent: an entry's rows, or a placement line. */
@@ -173,7 +181,8 @@ export function graftTrash(files: readonly OrgBlock[], trash: readonly OrgBlock[
   const trashed = new Map<string, number>()
   const unlinked = new Map<string, TrashUnlinked>()
   const from = new Map<string, TrashValueFrom>()
-  if (trash.length === 0) return { blocks: [...files], trashed, unlinked, from }
+  const places = new Map<string, string[]>()
+  if (trash.length === 0) return { blocks: [...files], trashed, unlinked, from, places }
   const main = withCalendarPlaces(files, trash)
 
   // Where each heading's subtree ends, and each id's heading.
@@ -183,9 +192,9 @@ export function graftTrash(files: readonly OrgBlock[], trash: readonly OrgBlock[
     if (b.id !== null && !at.has(b.id)) at.set(b.id, i)
   })
 
-  const g: Graft = { main, at, byParent: new Map<number, Item[]>(), trashed, unlinked, from }
+  const g: Graft = { main, at, byParent: new Map<number, Item[]>(), trashed, unlinked, from, places }
   for (const entry of entries(trash)) placeEntry(g, entry)
-  return { blocks: withInserts(main, insertsOf(main, end, g.byParent)), trashed, unlinked, from }
+  return { blocks: withInserts(main, insertsOf(main, end, g.byParent)), trashed, unlinked, from, places }
 }
 
 /** What `graftTrash` collects while it places the trash's entries. */
@@ -198,6 +207,7 @@ interface Graft {
   readonly trashed: Map<string, number>
   readonly unlinked: Map<string, TrashUnlinked>
   readonly from: Map<string, TrashValueFrom>
+  readonly places: Map<string, string[]>
 }
 
 function place(g: Graft, parent: number, item: Item): void {
@@ -233,14 +243,23 @@ function placeEntry(g: Graft, entry: OrgBlock[]): void {
   const shift = present(g.main[parent]).level
   place(g, parent, { id: root.id, afterId: home.afterId, blocks: rows.map(b => ({ ...b, level: b.level + shift })) })
   for (const p of places.slice(1)) placeLink(g, root, root.id, p)
+  keepOrder(g, root.id, places)
   for (const b of rows) {
     if (b.id === null || b.trashedAt === null) continue
     g.trashed.set(b.id, b.trashedAt)
     keepRecords(g, b.id, b)
     // A block trashed inside the entry: its places outside it.
     if (b === root) continue
-    for (const p of resolved(g, b.trashedFrom)) placeLink(g, b, b.id, p)
+    const outside = resolved(g, b.trashedFrom)
+    for (const p of outside) placeLink(g, b, b.id, p)
+    keepOrder(g, b.id, outside)
   }
+}
+
+/** The order of a trashed heading's places, when it names two or more. */
+function keepOrder(g: Graft, id: string, places: readonly TrashPlace[]): void {
+  const parents = [...new Set(places.map(p => p.parentId))]
+  if (parents.length > 1) g.places.set(id, parents)
 }
 
 /** What a trashed heading's going changed, as its drawer lines name it. */

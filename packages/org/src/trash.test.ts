@@ -114,6 +114,20 @@ describe('the graft', () => {
     expect(outline(MAIN, trash)).toContain(`3 ${T}`)
   })
 
+  // The outline's order puts the place under A first, wherever the lines
+  // put it: the load reads the order from `places` (backlog #1841).
+  it('keeps the order its lines name its places in, home first, for an entry and for a block trashed inside one', () => {
+    const inner = h(2, 'a row trashed on its own', CHILD, `:TRASHED: ${STAMP}\n:TRASHED_FROM: ${from(C, null)}\n:TRASHED_FROM+: ${from(A, null, true)}\n`)
+    const trash = entry('T', T, [from(C, null), from(A, null, true), from('cc000000-0000-4000-a000-000000000009', null), from(B, null)]) + inner
+    const grafted = graftTrash(parse(MAIN), parse(trash))
+    expect([...grafted.places]).toEqual([
+      [T, [C, A, B]],
+      [CHILD, [C, A]],
+    ])
+    // One place names no order.
+    expect(graftTrash(parse(MAIN), parse(entry('U', U, [from(HOME, A)]))).places.size).toBe(0)
+  })
+
   it('files an entry with no parent left in the Library', () => {
     const trash = entry('T', T, [from('cc000000-0000-4000-a000-000000000009', null)])
     expect(outline(MAIN, trash).slice(-3)).toEqual([`2 ${LIBRARY_BLOCK_ID}`, `3 ${T}`, `2 ${PROPERTIES_BLOCK_ID}`])

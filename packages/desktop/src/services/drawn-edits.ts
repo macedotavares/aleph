@@ -8,7 +8,7 @@
 // copy alone, which the delete then takes out of the node for good
 // (`:TEMPLATE_DELETED:`).
 
-import { drawnRowMade, listKey, present, type BlockWithPlacement, type DrawnOp, type OutlineOp, now } from '@aleph/shared'
+import { drawnAroundPlace, drawnRowMade, listKey, present, type BlockWithPlacement, type DrawnOp, type OutlineOp, now } from '@aleph/shared'
 import { anyDrawn, drawnEntry, drawnUnder, type DrawnEntry } from '../lib/drawn-rows.js'
 import { bridgeLandEdit, bridgeSettleEdit, bridgeShownList } from './data-version-bridge.js'
 import { historyStore } from './history/history-store.js'
@@ -56,11 +56,10 @@ function gather(): { add: (e: DrawnEntry, above: boolean) => void; placed: (pare
   // A row put above a drawn row: the drawn rows before its place, and the
   // one right after it, so the row stays where it was put between them. A
   // row put below every drawn row makes none: they keep their place above.
+  // A connection's write follows the same rule (`drawnAroundPlace`).
   const placed = (parentId: string | null, position: string): void => {
     if (parentId === null) return
-    const siblings = drawnUnder(parentId).filter(waits)
-    const next = siblings.findIndex((s) => s.row.placement.position >= position)
-    for (const sibling of next === -1 ? [] : siblings.slice(0, next + 1)) add(sibling, false)
+    for (const sibling of drawnAroundPlace(drawnUnder(parentId).filter(waits), position)) add(sibling, false)
   }
   return { add, placed, out }
 }

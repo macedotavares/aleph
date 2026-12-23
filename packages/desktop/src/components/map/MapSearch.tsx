@@ -4,6 +4,7 @@ import { searchWorld } from '../../lib/ipc.js'
 import { TextInput } from '../buttons/TextInput.js'
 import { Button } from '../buttons/Button.js'
 import { EmptyState } from '../EmptyState.js'
+import { pointerMoved } from '../../lib/pointer-moved.js'
 
 // The map's search (docs/plans/map-section.md, part 4): a field at the map's
 // top left. Your places come first, at once, matched by the rule every
@@ -43,7 +44,7 @@ function ResultRow({ active, onHover, onPick, children }: { active: boolean; onH
       aria-selected={active}
       className="map-search-row"
       data-active={active ? 'true' : 'false'}
-      onPointerMove={onHover}
+      onPointerMove={(e) => { if (pointerMoved(e)) onHover() }}
       onClick={onPick}
     >
       {children}
