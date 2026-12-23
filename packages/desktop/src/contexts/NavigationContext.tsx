@@ -733,6 +733,9 @@ export function NavigationProvider({
       const here = viewRef.current
       const opens = blockView(blockId, [...ancestorIds], here.type === 'block' ? here.pathFrom : 0)
       if (opens !== null) {
+        // why: read the page first, as jumpToBlock does, so the tab's title
+        // is primed in its first painted frame and never reads "Untitled".
+        await prefetchPage(blockId)
         openTab(opens)
         return
       }
@@ -745,8 +748,10 @@ export function NavigationProvider({
       return
     }
     const opens = blockView(blockId, stack, stack.length === 0 ? 0 : jumpPathFrom(stack))
-    if (opens !== null) openTab(opens)
-  }, [openTab])
+    if (opens === null) return
+    await prefetchPage(blockId)
+    openTab(opens)
+  }, [openTab, prefetchPage])
 
   // The tabs closed this session, the last closed last, each with the place
   // it stood in the bar: Cmd+Opt+T brings them back in turn (backlog #141).
