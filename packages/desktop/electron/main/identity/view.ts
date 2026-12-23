@@ -45,6 +45,8 @@ async function noneView(ctx: Context, keyStore: KeyStoreKind): Promise<IdentityV
     available: true,
     status: 'none',
     keyStore,
+    // A passphrase store recorded and not unlocked: the page asks to unlock it, never to choose one.
+    locked: ctx.store.locked() && ctx.store.record() !== null,
     workspaceOpen: carrier !== null,
     folderIdentity: carrier === null ? null : folderIdentityOf(carrier),
     request: await outgoingOf(ctx),
@@ -71,17 +73,12 @@ function devicesOf(ctx: Context, local: Identity): IdentityDevice[] {
 }
 
 /**
- * The computers known to hold the key, on a computer that holds it: those
- * whose record has no seal (made here or typed in), not removed, and this
- * one. Elsewhere 0, as section 4.1 says.
+ * The computers that hold the key: each with a holder statement and no
+ * removal. Every computer of the identity merges the same statements from
+ * the folder, so each counts the same.
  */
 function holdersOf(local: Identity): number {
-  if (!local.holdsKey) return 0
-  const holders = new Set([local.state.device])
-  for (const record of local.known.devices) {
-    if (record.seal === null && !isRemoved(local.known, record.statement.subject)) holders.add(record.statement.subject)
-  }
-  return holders.size
+  return new Set(local.known.holders.map((holder) => holder.subject).filter((device) => !isRemoved(local.known, device))).size
 }
 
 /** The requests in the folder this computer could approve: alive, with tries left, from devices neither approved nor removed. */

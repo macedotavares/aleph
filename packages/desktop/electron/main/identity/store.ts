@@ -12,7 +12,7 @@
 
 import { chmodSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { DeviceRecord, DeviceRemoval, DeviceStatement, PublicKeyHex, Statement } from '@aleph/shared'
+import type { DeviceHolder, DeviceRecord, DeviceRemoval, DeviceStatement, PublicKeyHex, Statement } from '@aleph/shared'
 import { keystoreRecordOf, type KeyStore, type KeystoreRecord, type OpenResult } from './key-store.js'
 
 /** The sealed files: this computer's seed, the person's seed (on a holder alone), and a pending request's words and time. */
@@ -27,11 +27,12 @@ export interface IdentityState {
   sheetConfirmed: boolean
 }
 
-/** What `known.json` holds: the union of every record and removal this computer has seen. */
+/** What `known.json` holds: the union of every record, removal and holder statement this computer has seen. */
 export interface KnownSet {
   v: 1
   devices: DeviceRecord[]
   removals: DeviceRemoval[]
+  holders: DeviceHolder[]
 }
 
 /** A file that is there but cannot be read as the shape this file writes. */
@@ -145,6 +146,7 @@ function isDeviceRecord(value: unknown): value is DeviceRecord {
 }
 
 const isRemoval = (value: unknown): value is DeviceRemoval => isStatement(value, 'device-removal')
+const isHolder = (value: unknown): value is DeviceHolder => isStatement(value, 'device-holder')
 
 function stateOf(value: unknown): IdentityState | null {
   if (!isObject(value) || value.v !== 1) return null
@@ -177,8 +179,10 @@ export function removeState(dir: string): void {
  */
 export function readKnown(dir: string): KnownSet {
   const json = readJson(dir, 'known.json')
-  if (!isObject(json) || json.v !== 1 || !Array.isArray(json.devices) || !Array.isArray(json.removals)) return { v: 1, devices: [], removals: [] }
-  return { v: 1, devices: json.devices.filter(isDeviceRecord), removals: json.removals.filter(isRemoval) }
+  if (!isObject(json) || json.v !== 1 || !Array.isArray(json.devices) || !Array.isArray(json.removals) || !Array.isArray(json.holders)) {
+    return { v: 1, devices: [], removals: [], holders: [] }
+  }
+  return { v: 1, devices: json.devices.filter(isDeviceRecord), removals: json.removals.filter(isRemoval), holders: json.holders.filter(isHolder) }
 }
 
 export function writeKnown(dir: string, known: KnownSet): void {

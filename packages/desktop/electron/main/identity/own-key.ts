@@ -10,7 +10,7 @@
 
 import { randomInt } from 'node:crypto'
 import { RECOVERY_WORD_COUNT, type DeviceRecord, type IdentityResult } from '@aleph/shared'
-import { makeDeviceStatement, newSeed, publicKeyOf, Secret, seedOf, wordsOf } from '@aleph/identity'
+import { makeDeviceStatement, makeHolder, newSeed, publicKeyOf, Secret, seedOf, wordsOf } from '@aleph/identity'
 import { forgetRequest } from './asking.js'
 import { isRefusal, isRemoved, localNow, readLocal, refuse, storeForNew, withSealed, type Context, type Local, type Refusal } from './context.js'
 import type { KeyStore } from './key-store.js'
@@ -27,7 +27,8 @@ type Identity = Extract<Local, { kind: 'identity' }>
  * Writes a new identity on this computer, sealed with `store`: its files in
  * the order that leaves no identity if it stops part-way (`keystore.json`,
  * `device.sealed`, `person.sealed`, `known.json`, then `state.json`). The
- * record of this computer has no seal, since no request made it.
+ * record of this computer has no seal, since no request made it, and its
+ * holder statement says that it holds the key.
  */
 async function writeIdentity(
   ctx: Context,
@@ -38,7 +39,9 @@ async function writeIdentity(
   const keystore = store.record()
   if (keystore === null) return refuse('locked')
   const device = publicKeyOf(seeds.device)
-  const statement = makeDeviceStatement(seeds.person, device, ctx.clock())
+  const at = ctx.clock()
+  const statement = makeDeviceStatement(seeds.person, device, at)
+  const holder = makeHolder(seeds.person, device, at)
   const record: DeviceRecord = { v: 1, statement, name: ctx.deviceName, platform: ctx.platform, seal: null }
   writeKeystore(ctx.dir, keystore)
   for (const [name, bytes] of [
@@ -48,8 +51,9 @@ async function writeIdentity(
     const written = await writeSealed(ctx.dir, name, store, bytes)
     if (!written.ok) return refuse(written.reason)
   }
-  writeKnown(ctx.dir, { v: 1, devices: [record], removals: [] })
+  writeKnown(ctx.dir, { v: 1, devices: [record], removals: [], holders: [holder] })
   writeState(ctx.dir, { v: 1, person: statement.issuer, device, statement, sheetConfirmed })
+  ctx.carrier()?.writeHolder(holder)
   ctx.store = store
   ctx.memory.challenge = null
   ctx.memory.deviceOpens = true
@@ -95,6 +99,10 @@ async function keepKeyHere(ctx: Context, local: Identity, person: Secret, passph
   }
   const written = await person.use((seed) => writeSealed(ctx.dir, 'person', ctx.store, seed))
   if (!written.ok) return refuse(written.reason)
+  // The other computers learn that this one holds the key, so each counts the holders alike.
+  const holder = person.use((seed) => makeHolder(seed, local.state.device, ctx.clock()))
+  writeKnown(ctx.dir, { ...local.known, holders: [...local.known.holders, holder] })
+  ctx.carrier()?.writeHolder(holder)
   // Every word was typed, which is more than the check asks.
   writeState(ctx.dir, { ...local.state, sheetConfirmed: true })
   return { ok: true }

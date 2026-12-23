@@ -10,7 +10,7 @@ import type { DevicePlatform, IdentityFailure, PublicKeyHex } from '@aleph/share
 import { verifyStatement, type Secret } from '@aleph/identity'
 import type { FolderCarrier } from './folder-carrier.js'
 import { passphraseStore, type KeyStore } from './key-store.js'
-import { removalOf, recordOf } from './documents.js'
+import { holderOf, removalOf, recordOf } from './documents.js'
 import { openSealed, readKeystore, readKnown, readState, UNREADABLE, type IdentityState, type KnownSet, type SealedName } from './store.js'
 
 /** What the service is made with. */
@@ -102,12 +102,13 @@ export async function storeForNew(current: KeyStore, passphrase: string | null):
 /** This computer's identity, as app data holds it. */
 export type Local = { kind: 'none' } | { kind: 'unreadable' } | { kind: 'identity'; state: IdentityState; known: KnownSet; holdsKey: boolean }
 
-/** The records and removals of `known` that are `person`'s and verify. `known.json` is checked for its shape alone when read. */
+/** The records, removals and holder statements of `known` that are `person`'s and verify. `known.json` is checked for its shape alone when read. */
 function trustedKnown(known: KnownSet, person: PublicKeyHex): KnownSet {
   return {
     v: 1,
     devices: known.devices.filter((record) => recordOf(record, person, record.statement.subject) !== null),
     removals: known.removals.filter((removal) => removalOf(removal, person, removal.subject) !== null),
+    holders: known.holders.filter((holder) => holderOf(holder, person, holder.subject) !== null),
   }
 }
 

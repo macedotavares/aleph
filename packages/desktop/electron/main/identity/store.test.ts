@@ -3,7 +3,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import type { DeviceRecord, DeviceRemoval, DeviceStatement } from '@aleph/shared'
+import type { DeviceHolder, DeviceRecord, DeviceRemoval, DeviceStatement } from '@aleph/shared'
 import { passphraseStore, type KeyStore } from './key-store'
 import {
   openSealed,
@@ -27,6 +27,7 @@ const statement: DeviceStatement = { v: 1, purpose: 'device', issuer: ANA, subje
 const state: IdentityState = { v: 1, person: ANA, device: LAPTOP, statement, sheetConfirmed: false }
 const record: DeviceRecord = { v: 1, statement, name: 'Ana’s laptop', platform: 'mac', seal: null }
 const removal: DeviceRemoval = { ...statement, purpose: 'device-removal' }
+const holder: DeviceHolder = { ...statement, purpose: 'device-holder' }
 const SEED = new Uint8Array(createHash('sha256').update('ana person seed, a test value').digest())
 
 const made: string[] = []
@@ -53,7 +54,7 @@ async function setUpUntilState(dir: string, store: KeyStore): Promise<void> {
   writeKeystore(dir, keystore)
   expect(await writeSealed(dir, 'device', store, SEED)).toEqual({ ok: true })
   expect(await writeSealed(dir, 'person', store, SEED)).toEqual({ ok: true })
-  writeKnown(dir, { v: 1, devices: [record], removals: [] })
+  writeKnown(dir, { v: 1, devices: [record], removals: [], holders: [] })
 }
 
 describe('the files in app data', () => {
@@ -61,7 +62,7 @@ describe('the files in app data', () => {
     const dir = appData()
     expect(readState(dir)).toBeNull()
     expect(readKeystore(dir)).toBeNull()
-    expect(readKnown(dir)).toEqual({ v: 1, devices: [], removals: [] })
+    expect(readKnown(dir)).toEqual({ v: 1, devices: [], removals: [], holders: [] })
   })
 
   it('a crash before state.json reads as no identity, and the next set-up writes over the leftovers', async () => {
@@ -86,8 +87,8 @@ describe('the files in app data', () => {
     const dir = appData()
     writeState(dir, { ...state, sheetConfirmed: true })
     expect(readState(dir)).toEqual({ ...state, sheetConfirmed: true })
-    writeKnown(dir, { v: 1, devices: [record], removals: [removal] })
-    expect(readKnown(dir)).toEqual({ v: 1, devices: [record], removals: [removal] })
+    writeKnown(dir, { v: 1, devices: [record], removals: [removal], holders: [holder] })
+    expect(readKnown(dir)).toEqual({ v: 1, devices: [record], removals: [removal], holders: [holder] })
   })
 
   it('a damaged state.json or keystore.json reads as unreadable, never as no identity', () => {
@@ -104,11 +105,11 @@ describe('the files in app data', () => {
   it('known.json keeps the entries of its shape and leaves out the rest; a damaged one reads as empty', () => {
     const dir = appData()
     mkdirSync(dir, { recursive: true })
-    const planted = { v: 1, devices: [record, { v: 1, name: 'no statement' }, 'text'], removals: [removal, statement] }
+    const planted = { v: 1, devices: [record, { v: 1, name: 'no statement' }, 'text'], removals: [removal, statement], holders: [holder, removal] }
     writeFileSync(join(dir, 'known.json'), JSON.stringify(planted))
-    expect(readKnown(dir)).toEqual({ v: 1, devices: [record], removals: [removal] })
+    expect(readKnown(dir)).toEqual({ v: 1, devices: [record], removals: [removal], holders: [holder] })
     writeFileSync(join(dir, 'known.json'), '[')
-    expect(readKnown(dir)).toEqual({ v: 1, devices: [], removals: [] })
+    expect(readKnown(dir)).toEqual({ v: 1, devices: [], removals: [], holders: [] })
   })
 
   it('removes a sealed file, and a second removal is quiet', async () => {

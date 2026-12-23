@@ -1,4 +1,4 @@
-import type { DeviceRemoval, DeviceStatement, PublicKeyHex, SignatureHex, SignerCheck, SignerProof, Statement } from '@aleph/shared'
+import type { DeviceHolder, DeviceRemoval, DeviceStatement, PublicKeyHex, SignatureHex, SignerCheck, SignerProof, Statement } from '@aleph/shared'
 import { publicKeyOf, signBytes } from './keys.js'
 import { bodyOf, isPublicKey, isRecord, PURPOSES, RESERVED_PURPOSES, signingBytes, stampOf, timeOf, verifiesUnder } from './shapes.js'
 
@@ -41,7 +41,7 @@ function heldStatement(value: unknown): Statement<string> | null {
 }
 
 /**
- * Whether a statement of either purpose is well formed and signed by its `issuer`. Never
+ * Whether a statement of any of the person's purposes is well formed and signed by its `issuer`. Never
  * throws, because statements arrive from files that anyone can write. It says nothing of
  * the purpose: a caller that needs a `device` statement checks the purpose too.
  */
@@ -57,6 +57,11 @@ export function verifyStatement(statement: unknown): boolean {
 export function signAs(purpose: string, body: unknown, deviceSeed: Uint8Array): SignatureHex {
   if (RESERVED_PURPOSES.has(purpose)) throw new Error(`A device never signs under the format's own purpose "${purpose}".`)
   return signBytes(deviceSeed, signingBytes(purpose, body))
+}
+
+/** The person's statement that `device` holds the person's key, signed with the person's seed. A removal of the device ends it. */
+export function makeHolder(personSeed: Uint8Array, device: PublicKeyHex, at: number): DeviceHolder {
+  return makeStatement(PURPOSES.holder, personSeed, device, at)
 }
 
 /** Whether `value` is a valid removal, by `issuer`, of `device`. A removal whose signature fails counts for nothing. */

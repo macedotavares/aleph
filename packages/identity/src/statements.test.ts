@@ -1,11 +1,11 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import type { DeviceRemoval, DeviceStatement, PublicKeyHex } from '@aleph/shared'
+import type { DeviceHolder, DeviceRemoval, DeviceStatement, PublicKeyHex } from '@aleph/shared'
 import { describe, expect, it } from 'vitest'
 import { publicKeyOf, signBytes } from './keys.js'
 import { bodyOf, RESERVED_PURPOSES, signingBytes } from './shapes.js'
-import { checkSigned, makeDeviceStatement, makeRemoval, signAs, verifyStatement, type DeviceSigned } from './statements.js'
+import { checkSigned, makeDeviceStatement, makeHolder, makeRemoval, signAs, verifyStatement, type DeviceSigned } from './statements.js'
 
 // The documents were made by this package and are held here so that another implementation (the
 // phone's Swift) can be held to the same bytes. Every seed is the SHA-256 of a fixed text.
@@ -19,6 +19,7 @@ interface Documents {
   device: Party
   statement: { document: DeviceStatement; signing_bytes: string }
   removal: { document: DeviceRemoval; signing_bytes: string }
+  holder: { document: DeviceHolder; signing_bytes: string }
 }
 const fixture = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../shared/fixtures/identity-vectors.json'), 'utf8')) as {
   documents: Documents
@@ -37,11 +38,12 @@ const LAPTOP = publicKeyOf(laptop)
 const DESKTOP = publicKeyOf(desktop)
 const APPROVED = '2026-12-23T10:15:00Z'
 // Written out here, so that a purpose dropped from the code's list fails a test.
-const RESERVED = ['device', 'device-removal', 'device-request', 'device-request-proof', 'device-approval-seal']
+const RESERVED = ['device', 'device-removal', 'device-holder', 'device-request', 'device-request-proof', 'device-approval-seal']
 const REMOVED = '2026-12-23T11:00:00Z'
 
 const approval = makeDeviceStatement(ana, LAPTOP, at(APPROVED))
 const removal = makeRemoval(ana, LAPTOP, at(REMOVED))
+const holder = makeHolder(ana, LAPTOP, at('2026-12-23T10:20:00Z'))
 
 /** What the laptop signs: a body of a purpose of a later stage, with the time it claims. */
 function signedByLaptop(claimed: string, statement: unknown = approval): DeviceSigned {
@@ -50,7 +52,7 @@ function signedByLaptop(claimed: string, statement: unknown = approval): DeviceS
 }
 
 describe('the fixture', () => {
-  it('reproduces: the seeds, the keys, the statement, the removal and their signing bytes', () => {
+  it('reproduces: the seeds, the keys, the statement, the removal, the holder statement and their signing bytes', () => {
     expect(hexOf(ana)).toBe(documents.person.seed)
     expect(hexOf(laptop)).toBe(documents.device.seed)
     expect(publicKeyOf(ana)).toBe(documents.person.public)
@@ -61,6 +63,9 @@ describe('the fixture', () => {
     expect(hexOf(signingBytes('device-removal', bodyOf(removal, 'sig')))).toBe(documents.removal.signing_bytes)
     expect(verifyStatement(documents.statement.document)).toBe(true)
     expect(verifyStatement(documents.removal.document)).toBe(true)
+    expect(holder).toEqual(documents.holder.document)
+    expect(hexOf(signingBytes('device-holder', bodyOf(holder, 'sig')))).toBe(documents.holder.signing_bytes)
+    expect(verifyStatement(documents.holder.document)).toBe(true)
   })
 
   it('writes the signing bytes as the prefix, the purpose and the canonical JSON, one per line', () => {
@@ -86,6 +91,8 @@ describe('a statement', () => {
     }
     expect(verifyStatement({ ...approval, note: 'added' })).toBe(false)
     expect(verifyStatement({ ...removal, purpose: 'device' })).toBe(false)
+    expect(verifyStatement({ ...holder, purpose: 'device' })).toBe(false)
+    expect(verifyStatement({ ...approval, purpose: 'device-holder' })).toBe(false)
   })
 
   it('covers a field added later, so the issuer may sign one', () => {
@@ -147,6 +154,11 @@ describe('checkSigned', () => {
   it('answers bad-statement for a valid removal offered as a device statement, because purposes never cross', () => {
     expect(verifyStatement(removal)).toBe(true)
     expect(checkSigned(signedByLaptop('2026-12-23T10:30:00Z', removal), [])).toEqual({ ok: false, reason: 'bad-statement' })
+  })
+
+  it('answers bad-statement for a holder statement offered as a device statement', () => {
+    expect(verifyStatement(holder)).toBe(true)
+    expect(checkSigned(signedByLaptop('2026-12-23T10:30:00Z', holder), [])).toEqual({ ok: false, reason: 'bad-statement' })
   })
 
   it('answers bad-statement for a statement of any other purpose the person signed', () => {

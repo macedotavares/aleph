@@ -36,6 +36,8 @@ export interface Statement<P extends string> {
 export type DeviceStatement = Statement<'device'>
 /** The person removes a device. It is permanent for that device key. */
 export type DeviceRemoval = Statement<'device-removal'>
+/** The person says that a device holds the person's key: it made the identity, or the recovery sheet was typed into it. A removal of the device ends it. */
+export type DeviceHolder = Statement<'device-holder'>
 
 /** What a new computer writes to ask for approval. */
 export interface DeviceRequest {
@@ -95,13 +97,14 @@ export interface OutgoingRequest {
   expiresAt: string
   expired: boolean
 }
-/** What the Identity page shows. `canShare` is true when the status is `ready` and the sheet is confirmed. `holders` counts the computers known to hold the key, which a computer learns from records it made itself, so it is exact on a holder and 0 elsewhere. */
+/** What the Identity page shows. `canShare` is true when the status is `ready` and the sheet is confirmed. `holders` counts the computers with a holder statement and no removal, the same on every computer of the identity once each has read the folder. `locked` is true when a passphrase store is recorded and not unlocked in this run. */
 export type IdentityView =
   | { available: false }
   | {
       available: true
       status: 'none'
       keyStore: KeyStoreKind
+      locked: boolean
       workspaceOpen: boolean
       folderIdentity: { person: PublicKeyHex; madeOn: string } | null
       request: OutgoingRequest | null

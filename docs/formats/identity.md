@@ -12,10 +12,16 @@ A person has one **person key**, an ed25519 key pair. Each computer has its own
 **device key**, also ed25519. The person key signs a **statement** that names a
 device key, and that statement is how others learn that the computer belongs to
 the person. A removal is a second kind of statement, and it is permanent for the
-device key it names. A removed computer that comes back makes a new key.
+device key it names. A removed computer that comes back makes a new key. A holder
+statement is the third kind: it says that the device it names holds the person
+key, because the identity was made on it or its recovery sheet was typed into it.
+A removal of the device ends what its holder statement says.
 
-Approvals and removals are two sets that only grow. Any two copies of the data
-merge by taking the union of both sets, with no ordering rule.
+Approvals, removals and holder statements are three sets that only grow. Any two
+copies of the data merge by taking the union of each set, with no ordering rule.
+The number of computers that hold the person key is the count of holder
+statements whose device has no removal, and every computer of the person counts
+the same once it has read the folder.
 
 ## Encodings
 
@@ -65,6 +71,7 @@ with no new signing rule.
 | ---------------------- | ----------------------------- | ------------------------------------------ |
 | `device`               | the person's key              | the statement without `sig`                |
 | `device-removal`       | the person's key              | the statement without `sig`                |
+| `device-holder`        | the person's key              | the statement without `sig`                |
 | `device-request`       | the device's key              | the request without `sig`                  |
 | `device-request-proof` | HMAC-SHA256 with the code key | the request without `proof` and `sig`      |
 | `device-approval-seal` | HMAC-SHA256 with the code key | the whole device statement, `sig` included |
@@ -91,7 +98,8 @@ for nothing else.
 ## The documents
 
 **A statement** is `{ v, purpose, issuer, subject, issued_at, sig }`. `purpose` is
-`device` for an approval and `device-removal` for a removal. `issuer` is the
+`device` for an approval, `device-removal` for a removal and `device-holder` for
+a holder statement. `issuer` is the
 person's public key, `subject` is the device's public key, and `sig` is the
 issuer's signature. A statement has no device name and no expiry. It travels
 inside signed documents, so a name would become public, and an expiry would stop
@@ -129,7 +137,7 @@ order:
 1. The statement's own signature verifies under its `issuer`, and its purpose is
    `device`. Otherwise the answer is `bad-statement`.
 2. `statement.subject` equals `device`. Otherwise `wrong-device`.
-3. The purpose is not one of the five in the table above, and the signature
+3. The purpose is not one of the six in the table above, and the signature
    verifies under the device key. Otherwise `bad-signature`.
 4. No removal that names this issuer and this device, and whose own signature
    verifies, is known. Otherwise `removed`.
@@ -138,10 +146,10 @@ A removal whose signature fails is ignored, because anyone can write a file. The
 test never compares dates: a stolen computer can backdate what it signs, so a date
 test would protect nothing.
 
-The five purposes in the table belong to the format's own documents, and each of
+The six purposes in the table belong to the format's own documents, and each of
 those documents has its own rule for who signs it. A device never signs anything
 else under one of them, so a reader refuses a device's signature under any of the
-five, even when the signature itself verifies.
+six, even when the signature itself verifies.
 
 When all four hold, the signature belongs to the person named by `issuer`.
 
@@ -155,18 +163,26 @@ the workspace:
   requests/<device>.json
   <person>/devices/<device>.json
   <person>/removals/<device>.json
+  <person>/holders/<device>.json
 ```
 
 - `requests/<device>.json` holds a request. Its author deletes it once it is
   approved, cancelled or expired. No other computer deletes it.
 - `<person>/devices/<device>.json` holds a record.
 - `<person>/removals/<device>.json` holds a removal statement.
+- `<person>/holders/<device>.json` holds a holder statement. A computer writes its
+  own when the identity is made on it, when it is recovered on it, and when the
+  sheet is typed into an approved computer so that it holds the key too.
 
 `<device>` and `<person>` are public keys in hex. The folder holds public material
 alone: no seed, no word and no passphrase is ever written there.
 
-A file is written once and never rewritten, so a sync service has nothing to
-merge. A reader ignores a file whose name disagrees with its content, whose
+A file is written once, and a file that holds a valid document is never
+rewritten, so two computers never contend for one and a sync service has nothing
+to merge. A file that fails the reader's check holds no document: a writer with a
+valid document for that path writes over it, through a staged file renamed into
+place, so a file planted at a path cannot keep a document out. Nothing is written
+over a file that a sync service keeps online only. A reader ignores a file whose name disagrees with its content, whose
 signature fails, or that is larger than 4,096 bytes (a record is about 600). It
 reads at most 200 files from a folder and 8 person folders, so a hostile folder
 cannot stall it.

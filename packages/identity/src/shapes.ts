@@ -9,6 +9,7 @@ import { verifyBytes } from './keys.js'
 export const PURPOSES = {
   device: 'device',
   removal: 'device-removal',
+  holder: 'device-holder',
   request: 'device-request',
   proof: 'device-request-proof',
   seal: 'device-approval-seal',

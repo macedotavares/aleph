@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { DeviceRecord, DeviceRequest } from '@aleph/shared'
-import { makeDeviceStatement, makeRemoval, makeRequest, publicKeyOf } from '@aleph/identity'
+import { makeDeviceStatement, makeHolder, makeRemoval, makeRequest, publicKeyOf } from '@aleph/identity'
 import { FILE_LIMIT, FOLDER_LIMIT, folderCarrier, PERSON_LIMIT } from './folder-carrier'
 
 // Fixed test values: hashes of fixed texts, never a real key.
@@ -22,6 +22,7 @@ const T0 = Date.parse('2026-12-23T10:00:00Z')
 const statement = makeDeviceStatement(PERSON_SEED, DEVICE, T0)
 const record: DeviceRecord = { v: 1, statement, name: 'Bea’s laptop', platform: 'mac', seal: null }
 const removal = makeRemoval(PERSON_SEED, DEVICE, T0)
+const holder = makeHolder(PERSON_SEED, DEVICE, T0)
 const request: DeviceRequest = makeRequest(DEVICE_SEED, CODE, { name: 'Bea’s laptop', platform: 'mac' }, T0)
 
 const roots: string[] = []
@@ -48,21 +49,71 @@ function plant(ws: string, parts: string[], text: string): void {
 const hexName = (n: number): string => `${createHash('sha256').update(String(n)).digest('hex')}.json`
 
 describe('the folder carrier', () => {
-  it('writes each document once, never over a file, and reads it back', () => {
+  it('writes each document once, never over a valid file, and reads it back', () => {
     const ws = workspace()
     const carrier = folderCarrier(ws)
-    expect([carrier.writeRequest(request), carrier.writeRecord(record), carrier.writeRemoval(removal)]).toEqual(['written', 'written', 'written'])
+    expect([carrier.writeRequest(request), carrier.writeRecord(record), carrier.writeRemoval(removal), carrier.writeHolder(holder)]).toEqual([
+      'written',
+      'written',
+      'written',
+      'written',
+    ])
     const written = readFileSync(at(ws, PERSON, 'devices', `${DEVICE}.json`), 'utf8')
     expect(carrier.writeRecord({ ...record, name: 'Mallory’s laptop' })).toBe('exists')
     expect(readFileSync(at(ws, PERSON, 'devices', `${DEVICE}.json`), 'utf8')).toBe(written)
 
     expect(carrier.persons()).toEqual([PERSON])
-    expect([carrier.requestKeys(), carrier.recordKeys(PERSON), carrier.removalKeys(PERSON)]).toEqual([[DEVICE], [DEVICE], [DEVICE]])
+    expect([carrier.requestKeys(), carrier.recordKeys(PERSON), carrier.removalKeys(PERSON), carrier.holderKeys(PERSON)]).toEqual([
+      [DEVICE],
+      [DEVICE],
+      [DEVICE],
+      [DEVICE],
+    ])
     expect(carrier.request(DEVICE, T0)).toEqual({ request, alive: true })
     expect(carrier.record(PERSON, DEVICE)).toEqual(record)
     expect(carrier.removal(PERSON, DEVICE)).toEqual(removal)
+    expect(carrier.holder(PERSON, DEVICE)).toEqual(holder)
+    expect(carrier.removal(PERSON, ELSEWHERE)).toBeNull()
     carrier.deleteRequest(DEVICE)
     expect(carrier.requestKeys()).toEqual([])
+  })
+
+  it('writes over a file that holds no valid document, staged and renamed, and leaves nothing beside it', () => {
+    const ws = workspace()
+    const planted: Array<[string[], string]> = [
+      [['requests', `${DEVICE}.json`], '{ "v": 1, '],
+      [[PERSON, 'devices', `${DEVICE}.json`], JSON.stringify({ ...record, statement: { ...statement, issued_at: '2026-12-23T10:00:01Z' } })],
+      [[PERSON, 'removals', `${DEVICE}.json`], JSON.stringify(holder)],
+      [[PERSON, 'holders', `${DEVICE}.json`], JSON.stringify(makeHolder(OTHER_SEED, DEVICE, T0))],
+    ]
+    for (const [parts, text] of planted) plant(ws, parts, text)
+    const carrier = folderCarrier(ws)
+    expect([carrier.writeRequest(request), carrier.writeRecord(record), carrier.writeRemoval(removal), carrier.writeHolder(holder)]).toEqual([
+      'written',
+      'written',
+      'written',
+      'written',
+    ])
+    expect([carrier.request(DEVICE, T0)?.request, carrier.record(PERSON, DEVICE), carrier.removal(PERSON, DEVICE), carrier.holder(PERSON, DEVICE)]).toEqual([
+      request,
+      record,
+      removal,
+      holder,
+    ])
+    for (const folder of [['requests'], [PERSON, 'devices'], [PERSON, 'removals'], [PERSON, 'holders']]) {
+      expect(readdirSync(at(ws, ...folder))).toEqual([`${DEVICE}.json`])
+    }
+  })
+
+  it('writes over a file too large to read, and answers a folder in a file’s place as failed', () => {
+    const ws = workspace()
+    plant(ws, [PERSON, 'devices', `${DEVICE}.json`], ' '.repeat(FILE_LIMIT + 1))
+    mkdirSync(at(ws, PERSON, 'holders', `${DEVICE}.json`), { recursive: true })
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const carrier = folderCarrier(ws)
+    expect(carrier.writeRecord(record)).toBe('written')
+    expect(carrier.record(PERSON, DEVICE)).toEqual(record)
+    expect(carrier.writeHolder(holder)).toBe('failed')
   })
 
   it('reads a request that ran out as not alive, and an empty folder as holding nothing', () => {

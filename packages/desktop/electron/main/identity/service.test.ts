@@ -4,9 +4,23 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { DeviceRecord, DeviceRequest, PublicKeyHex } from '@aleph/shared'
-import { checkSigned, codeKey, makeDeviceStatement, makeRequest, publicKeyOf, sealOf, signBytes, signingBytes, verifyStatement, wordsOf } from '@aleph/identity'
+import {
+  checkSigned,
+  codeKey,
+  makeDeviceStatement,
+  makeHolder,
+  makeRequest,
+  publicKeyOf,
+  sealOf,
+  signBytes,
+  signingBytes,
+  verifyStatement,
+  wordsOf,
+} from '@aleph/identity'
+import { folderCarrier } from './folder-carrier'
 import { chooseStore } from './key-store'
 import { readKeystore, readKnown, readState, UNREADABLE } from './store'
+import type { IdentityService } from './service'
 import { FakeSafeStorage, serviceOn, signedBy, testComputer, viewIn, type ComputerOptions, type TestComputer } from './test-support'
 
 // Each test stands two or three computers of one person on temp folders: an
@@ -84,6 +98,13 @@ async function approveNew(holder: TestComputer, asker: TestComputer): Promise<Pu
   return device
 }
 
+/** The next start of the app on `computer`'s app data: a new service on the store `keystore.json` records. */
+async function restart(computer: TestComputer, options: ComputerOptions): Promise<IdentityService> {
+  const recorded = readKeystore(computer.dir)
+  const store = await chooseStore({ recorded: recorded === UNREADABLE ? null : recorded, safeStorage: new FakeSafeStorage(), platform: 'darwin', env: {} })
+  return serviceOn(computer.dir, store, options)
+}
+
 function personOf(computer: TestComputer): PublicKeyHex {
   const state = readState(computer.dir)
   if (state === null || state === UNREADABLE) throw new Error('no identity')
@@ -116,7 +137,7 @@ describe('device approval', () => {
     expect(onB.person).toBe(onA.person)
     expect(onB.devices[0]).toMatchObject({ device, thisDevice: true, removedAt: null })
     expect(onA.requests).toEqual([])
-    expect(onB).toMatchObject({ holdsKey: false, holders: 0, sheetConfirmed: true, canShare: true })
+    expect(onB).toMatchObject({ holdsKey: false, holders: 1, sheetConfirmed: true, canShare: true })
     expect(existsSync(join(b.dir, 'person.sealed'))).toBe(false)
     expect(existsSync(join(b.dir, 'request.sealed'))).toBe(false)
     expect(filesIn(identityFolder(ws, 'requests'))).toEqual([])
@@ -218,6 +239,32 @@ describe('device approval', () => {
     await b.service.tick()
     expect(viewIn(await b.service.state(), 'none').request).not.toBeNull()
     expect(readState(b.dir)).toBeNull()
+  })
+
+  it('a file planted at the record’s path is written over, so the approval still lands', async () => {
+    const { ws, computer } = world()
+    const a = computer('Ana’s desktop')
+    const b = computer('Ana’s laptop')
+    await setUp(a)
+    const words = await asks(b)
+    const device = await incoming(a)
+    plant(ws, [personOf(a), 'devices', `${device}.json`], { v: 1, note: 'not a record' })
+    expect(await a.service.approve(device, words)).toEqual({ ok: true })
+    await b.service.tick()
+    expect(viewIn(await b.service.state(), 'ready').person).toBe(personOf(a))
+  })
+
+  it('a tick writes a valid copy over a known document’s file that stopped verifying', async () => {
+    const { ws, computer } = world()
+    const a = computer('Ana’s desktop')
+    await setUp(a)
+    const own = readState(a.dir)
+    const device = own === null || own === UNREADABLE ? '' : own.device
+    plant(ws, [personOf(a), 'devices', `${device}.json`], '{ "v": 1, ')
+    plant(ws, [personOf(a), 'holders', `${device}.json`], { ...makeHolder(OTHER_PERSON, device, now), issuer: personOf(a) })
+    await a.service.tick()
+    expect(folderCarrier(ws).record(personOf(a), device)).not.toBeNull()
+    expect(folderCarrier(ws).holder(personOf(a), device)).not.toBeNull()
   })
 
   it('a removed device is refused approval, and a device approved twice is told so', async () => {
@@ -343,6 +390,40 @@ describe('identity recovery', () => {
   })
 })
 
+describe('the holders of the key', () => {
+  it('every computer counts the holders alike, and a removal ends one', async () => {
+    const { computer } = world()
+    const a = computer('Ana’s desktop')
+    const b = computer('Ana’s laptop')
+    const c = computer('Ana’s tablet')
+    const words = await setUp(a)
+    const laptop = await approveNew(a, b)
+    await approveNew(a, c)
+    for (const each of [a, b, c]) expect(viewIn(await each.service.state(), 'ready').holders).toBe(1)
+
+    expect(await b.service.recover(words.join(' '), null)).toEqual({ ok: true })
+    for (const each of [b, a, c]) await each.service.tick()
+    for (const each of [a, b, c]) expect(viewIn(await each.service.state(), 'ready').holders).toBe(2)
+
+    expect(await a.service.remove(laptop)).toEqual({ ok: true })
+    for (const each of [a, c]) await each.service.tick()
+    for (const each of [a, c]) expect(viewIn(await each.service.state(), 'ready').holders).toBe(1)
+  })
+
+  it('a holder statement signed by another person, or offered at another device’s path, counts for nothing', async () => {
+    const { ws, computer } = world()
+    const a = computer('Ana’s desktop')
+    const b = computer('Ana’s laptop')
+    await setUp(a)
+    const laptop = await approveNew(a, b)
+    const forged = makeHolder(OTHER_PERSON, laptop, now)
+    plant(ws, [personOf(a), 'holders', `${laptop}.json`], forged)
+    plant(ws, [personOf(a), 'holders', `${publicKeyOf(PLANTED_DEVICE)}.json`], makeHolder(OTHER_PERSON, publicKeyOf(PLANTED_DEVICE), now))
+    for (const each of [a, b]) await each.service.tick()
+    for (const each of [a, b]) expect(viewIn(await each.service.state(), 'ready').holders).toBe(1)
+  })
+})
+
 describe('the sheet', () => {
   it('shows the same words again on a holder, and checks three of them', async () => {
     const { computer } = world()
@@ -378,7 +459,15 @@ describe('the view in each state', () => {
   it('none, with no workspace open: nothing to ask through', async () => {
     const { computer } = world()
     const c = computer('Ana’s desktop', { workspace: () => null })
-    expect(await c.service.state()).toEqual({ available: true, status: 'none', keyStore: 'system', workspaceOpen: false, folderIdentity: null, request: null })
+    expect(await c.service.state()).toEqual({
+      available: true,
+      status: 'none',
+      keyStore: 'system',
+      locked: false,
+      workspaceOpen: false,
+      folderIdentity: null,
+      request: null,
+    })
     expect(await c.service.ask()).toEqual({ ok: false, reason: 'no-workspace' })
   })
 
@@ -419,7 +508,7 @@ describe('the view in each state', () => {
     await setUp(a)
     await approveNew(a, b)
     await asks(computer('Ana’s tablet'))
-    expect(viewIn(await b.service.state(), 'ready')).toMatchObject({ holdsKey: false, holders: 0, requests: [] })
+    expect(viewIn(await b.service.state(), 'ready')).toMatchObject({ holdsKey: false, holders: 1, requests: [] })
     expect(viewIn(await a.service.state(), 'ready').requests).toHaveLength(1)
   })
 
@@ -430,16 +519,26 @@ describe('the view in each state', () => {
     expect(await a.service.create('short')).toEqual({ ok: false, reason: 'weak-passphrase' })
     const made = await a.service.create(PASSPHRASE)
     expect(made.ok).toBe(true)
-    // The next start of the app: a new service on the recorded store.
-    const recorded = readKeystore(a.dir)
-    const store = await chooseStore({ recorded: recorded === UNREADABLE ? null : recorded, safeStorage: new FakeSafeStorage(), platform: 'darwin', env: {} })
-    const restarted = serviceOn(a.dir, store, options('Ana’s desktop'))
+    const restarted = await restart(a, options('Ana’s desktop'))
     expect(viewIn(await restarted.state(), 'ready')).toMatchObject({ keyStore: 'passphrase', locked: true, devices: [{ name: 'Ana’s desktop' }] })
     expect(await restarted.sheet()).toEqual({ ok: false, reason: 'locked' })
     expect(await restarted.unlock('not the passphrase')).toEqual({ ok: false, reason: 'wrong-passphrase' })
     expect(await restarted.unlock(PASSPHRASE)).toEqual({ ok: true })
     expect(viewIn(await restarted.state(), 'ready').locked).toBe(false)
     expect(await restarted.sheet()).toEqual(made)
+  })
+
+  it('none, locked: a computer that asked with a passphrase shows its request once the store is unlocked', async () => {
+    const { computer, options } = world()
+    const b = computer('Ana’s laptop', { passphrase: true })
+    expect(viewIn(await b.service.state(), 'none').locked).toBe(false)
+    expect(await b.service.ask()).toEqual({ ok: false, reason: 'locked' })
+    expect(await b.service.unlock(PASSPHRASE)).toEqual({ ok: true })
+    const words = await asks(b)
+    const restarted = await restart(b, options('Ana’s laptop'))
+    expect(viewIn(await restarted.state(), 'none')).toMatchObject({ keyStore: 'passphrase', locked: true, request: null })
+    expect(await restarted.unlock(PASSPHRASE)).toEqual({ ok: true })
+    expect(viewIn(await restarted.state(), 'none')).toMatchObject({ locked: false, request: { words, expired: false } })
   })
 
   it('unreadable: a damaged state, or keys sealed by another computer’s store; the sheet brings it back', async () => {

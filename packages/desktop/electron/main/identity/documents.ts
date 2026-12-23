@@ -2,12 +2,12 @@
 // (docs/plans/n1-identity.md, section 4.3). Every document of the synced
 // folder arrives from a file that anyone with access to the folder can write,
 // and `known.json` is checked for its shape alone when it is read, so each
-// record, removal and request goes through one of these on its way in, and
+// record, removal, holder statement and request goes through one of these on its way in, and
 // again where it is used. A document that fails is ignored, never repaired:
 // its signature covers every field but `sig`, so the object that verified is
 // the object kept.
 
-import type { DevicePlatform, DeviceRecord, DeviceRemoval, DeviceRequest, PublicKeyHex, Statement } from '@aleph/shared'
+import type { DeviceHolder, DevicePlatform, DeviceRecord, DeviceRemoval, DeviceRequest, PublicKeyHex, Statement } from '@aleph/shared'
 import { timeOf, verifyRequest, verifyStatement } from '@aleph/identity'
 
 /** The longest label a record carries, in Unicode code points, as a request's. */
@@ -39,6 +39,11 @@ export function recordOf(value: unknown, person: PublicKeyHex | null, device: Pu
   if (typeof name !== 'string' || Array.from(name).length > NAME_LIMIT || !isPlatform(platform)) return null
   if (seal !== null && typeof seal !== 'string') return null
   return { v: 1, statement, name, platform, seal }
+}
+
+/** The statement of `person` that `device` holds the person's key, from `value`, or null. */
+export function holderOf(value: unknown, person: PublicKeyHex, device: PublicKeyHex): DeviceHolder | null {
+  return isStatementOf(value, 'device-holder', person, device) ? value : null
 }
 
 /** The removal of `device` by `person` that `value` holds, or null. */

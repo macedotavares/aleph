@@ -171,7 +171,7 @@ function approves(record: DeviceRecord, pending: Pending): boolean {
 
 /** Takes an approval: this computer is the person's from here on, holding no person key. */
 function accept(ctx: Context, carrier: FolderCarrier, record: DeviceRecord, pending: Pending): void {
-  writeKnown(ctx.dir, { v: 1, devices: [record], removals: [] })
+  writeKnown(ctx.dir, { v: 1, devices: [record], removals: [], holders: [] })
   // An approval comes from a computer whose sheet was confirmed (D15), so it counts as confirmed here too.
   writeState(ctx.dir, { v: 1, person: record.statement.issuer, device: pending.device, statement: record.statement, sheetConfirmed: true })
   carrier.deleteRequest(pending.device)

@@ -169,7 +169,7 @@
     ]
   },
   "documents": {
-    "source": "Made by packages/identity (N1, step 4) and held by its statements and approval tests. Each seed is the SHA-256 of the UTF-8 of its text. Every *_bytes field is the hex of the bytes a signature or an HMAC covers: aleph-sig-v1, a newline, the purpose, a newline, the RFC 8785 canonical JSON of the body. The request is the device's; the statement approves that device and the removal removes it; code is the PBKDF2 code of the request's words for that device; the seal is the HMAC of the whole statement under code.",
+    "source": "Made by packages/identity (N1, step 4) and held by its statements and approval tests. Each seed is the SHA-256 of the UTF-8 of its text. Every *_bytes field is the hex of the bytes a signature or an HMAC covers: aleph-sig-v1, a newline, the purpose, a newline, the RFC 8785 canonical JSON of the body. The request is the device's; the statement approves that device, the holder statement says that device holds the person's key, and the removal removes it; code is the PBKDF2 code of the request's words for that device; the seal is the HMAC of the whole statement under code.",
     "person": {
       "text": "aleph test person 1",
       "seed": "30e22df823aa5408733099110551586dba73ff7544de7e5d989dc2d2f4de81c2",
@@ -201,6 +201,17 @@
         "sig": "8decb8f45fd2c7182276dcf56f2610b3983904a0189ebacb054f4e2c8c6dfd46c2dd3121b0c93fee5a918bb54e292b2611b7e039bca7274728cd56fb050a060e"
       },
       "signing_bytes": "616c6570682d7369672d76310a6465766963652d72656d6f76616c0a7b226973737565645f6174223a22323032362d31322d32335431313a30303a30305a222c22697373756572223a2230616538636366323338346635623331393263323766306362346136653831313961656530666432636562383535376436623532343063306638616339303133222c22707572706f7365223a226465766963652d72656d6f76616c222c227375626a656374223a2261313965323433623638633839343936393631386465303861373366306230656232366361623462356538643664653366336664653133666432363338303531222c2276223a317d"
+    },
+    "holder": {
+      "document": {
+        "v": 1,
+        "purpose": "device-holder",
+        "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+        "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+        "issued_at": "2026-12-23T10:20:00Z",
+        "sig": "af8d469147becc0cfacf4591ea62758d34adcbefe61d39673bc86c5541015893aede526f2e0f7570ab1c71e9849701a1c943b56e24b40676a294a1469c37f700"
+      },
+      "signing_bytes": "616c6570682d7369672d76310a6465766963652d686f6c6465720a7b226973737565645f6174223a22323032362d31322d32335431303a32303a30305a222c22697373756572223a2230616538636366323338346635623331393263323766306362346136653831313961656530666432636562383535376436623532343063306638616339303133222c22707572706f7365223a226465766963652d686f6c646572222c227375626a656374223a2261313965323433623638633839343936393631386465303861373366306230656232366361623462356538643664653366336664653133666432363338303531222c2276223a317d"
     },
     "request": {
       "words": [

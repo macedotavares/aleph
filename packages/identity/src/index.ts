@@ -4,4 +4,4 @@ export { newSeed, publicKeyOf, SEED_BYTES, signBytes, verifyBytes } from './keys
 export { randomWords, seedOf, wordsOf, type SeedFailure } from './recovery.js'
 export { Secret } from './secret.js'
 export { isPublicKey, signingBytes, stampOf, timeOf } from './shapes.js'
-export { checkSigned, makeDeviceStatement, makeRemoval, signAs, verifyStatement, type DeviceSigned } from './statements.js'
+export { checkSigned, makeDeviceStatement, makeHolder, makeRemoval, signAs, verifyStatement, type DeviceSigned } from './statements.js'
