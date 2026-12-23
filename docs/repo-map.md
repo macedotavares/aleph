@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 826, most imported first.
+Showing 50 of 832, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 262 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 103 files
@@ -137,9 +137,9 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1782, most imported first.
+Showing 60 of 1793, most imported first.
 
-- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 154 files
+- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 156 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 137 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 55 files
 - `nowMs` (function) packages/desktop/electron/main/services/context.ts, 42 files
@@ -152,17 +152,18 @@ Showing 60 of 1782, most imported first.
 - `isCalendarBlock` (function) packages/desktop/electron/main/services/calendar-blocks.ts, 13 files
 - `readOrgFileRecords` (function) packages/desktop/electron/main/org-file-state.ts, 13 files
 - `quoteIdent` (function) packages/desktop/electron/main/db/sql.ts, 12 files
+- `BucketStore` (class) packages/desktop/electron/main/document/store.ts, 11 files
 - `Cell` (type) packages/desktop/electron/main/services/formula-cells.ts, 11 files
 - `KeptList` (class) packages/desktop/electron/main/services/formula-columns.ts, 11 files
+- `Loro` (type) packages/desktop/electron/main/document/loro.ts, 11 files
 - `blockLabel` (function) packages/desktop/electron/main/services/code-blocks.ts, 11 files
 - `readIndexZone` (function) packages/desktop/electron/main/org-file-state.ts, 11 files
-- `BucketStore` (class) packages/desktop/electron/main/document/store.ts, 10 files
-- `Loro` (type) packages/desktop/electron/main/document/loro.ts, 10 files
 - `createBlock` (function) packages/desktop/electron/main/services/block-edits.ts, 10 files
 - `fieldRowId` (function) packages/desktop/electron/main/services/tag-fields.ts, 10 files
 - `getSearchQuery` (function) packages/desktop/electron/main/services/search-queries.ts, 10 files
 - `readNames` (function) packages/desktop/electron/main/services/names.ts, 10 files
 - `settleTrashHeld` (function) packages/desktop/electron/main/services/trash-held.ts, 10 files
+- `updateBlock` (function) packages/desktop/electron/main/services/block-edits.ts, 10 files
 - `DB_FILENAME` (const) packages/desktop/electron/main/db/index.ts, 9 files
 - `DocumentFolder` (class) packages/desktop/electron/main/document/folder.ts, 9 files
 - `PreferenceStore` (interface) packages/desktop/electron/main/preferences.ts, 9 files
@@ -177,7 +178,6 @@ Showing 60 of 1782, most imported first.
 - `reconcileLibraryFiling` (function) packages/desktop/electron/main/services/library-filing.ts, 9 files
 - `restTriggers` (function) packages/desktop/electron/main/db/triggers.ts, 9 files
 - `syncTagTemplate` (function) packages/desktop/electron/main/services/tag-blocks.ts, 9 files
-- `updateBlock` (function) packages/desktop/electron/main/services/block-edits.ts, 9 files
 - `addPropertyValue` (function) packages/desktop/electron/main/services/block-properties.ts, 8 files
 - `addTag` (function) packages/desktop/electron/main/services/tag-edits.ts, 8 files
 - `blocksAtOrBelow` (function) packages/desktop/electron/main/services/tag-lineage.ts, 8 files
@@ -195,10 +195,10 @@ Showing 60 of 1782, most imported first.
 - `completeRows` (function) packages/desktop/electron/main/services/complete-rows.ts, 7 files
 - `inFieldSql` (const) packages/desktop/electron/main/services/node-places.ts, 7 files
 - `liveAmong` (function) packages/desktop/electron/main/services/library-filing.ts, 7 files
+- `loro` (const) packages/desktop/electron/main/document/loro.ts, 7 files
 - `reconcileLibraryFilingOf` (function) packages/desktop/electron/main/services/library-filing.ts, 7 files
 - `renderFolder` (function) packages/desktop/electron/main/org-sync/sync.ts, 7 files
 - `soleLinkTarget` (function) packages/desktop/electron/main/services/canonical.ts, 7 files
-- `toPlacement` (function) packages/desktop/electron/main/services/context.ts, 7 files
 
 ## packages/desktop/src
 

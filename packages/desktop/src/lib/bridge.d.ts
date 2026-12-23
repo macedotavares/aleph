@@ -27,6 +27,7 @@ import type {
   RecentWorkspace,
   RenamedAsset,
   SavedAsset,
+  SharedNodeOpen,
   ThemePreference,
   TrashedAssets,
   UnreadFile,
@@ -56,6 +57,11 @@ declare global {
       onWorkspaceStatusChanged?(callback: (status: WorkspaceStatus) => void): () => void
       onLongWrite?(callback: (progress: LongWriteProgress) => void): () => void
       cancelLongWrite?(id: number): Promise<boolean>
+      /** The multiplayer spike's shared node (`main/shared-node.ts`): null where none is shared. */
+      sharedOpen?(): Promise<SharedNodeOpen | null>
+      sharedSend?(update: Uint8Array): void
+      sharedRelease?(id: string): void
+      onSharedUpdate?(callback: (update: Uint8Array) => void): () => void
       onWorkspaceLeftOut?(callback: (files: string[]) => void): () => void
       takeLeftOutFiles?(): Promise<string[]>
       onWorkspaceUnread?(callback: (files: UnreadFile[]) => void): () => void

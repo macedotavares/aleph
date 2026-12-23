@@ -42,7 +42,7 @@ const SETTLE_MS = 300
  * reads again what it shows, as for a write another window made
  * (`ipc/graph-changed.ts`). A window's id is never negative.
  */
-const NO_WINDOW = -1
+export const NO_WINDOW = -1
 
 /**
  * Files a pass's captures through the session: `file` runs with the
