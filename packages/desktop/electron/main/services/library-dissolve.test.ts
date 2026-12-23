@@ -215,6 +215,21 @@ describe('Delete everywhere’s plain node for a value', () => {
       expect(serializeWorkspace(ctx.db)).toBe(before)
     }, source)
   })
+
+  it('holds a code block’s label, its first line, when the value follows the node (#1810)', async () => {
+    await withCtx((ctx) => {
+      ctx.db.prepare("UPDATE blocks SET kind = 'code', content = ? WHERE id = ?").run('first line\n  * an item\nlast line\n', ALPHA)
+      expect(valueOf(ctx).value).toBe('')
+      const before = serializeWorkspace(ctx.db)
+      const receipt = dissolveLibraryNode(ctx, ALPHA, true)
+      const value = valueOf(ctx)
+      expect(contentOf(ctx, value.ref)).toBe('first line')
+      expect(value.value).toBe('')
+      undissolveLibraryNode(ctx, receipt)
+      expect(valueOf(ctx)).toEqual({ value: '', ref: ALPHA })
+      expect(serializeWorkspace(ctx.db)).toBe(before)
+    })
+  })
 })
 
 function idByText(ctx: Ctx, start: string): string {

@@ -188,7 +188,7 @@ describe('an index opened without a load is the one a rebuild makes', () => {
   // Each of the writer's fixed cases, on the writer's own workspace (W13): its writes, then the files, then
   // the index kept and the index a rebuild makes. A case apart today (its name starts as listed, with its
   // bug, or `WALK_FOUND`'s why): `it.fails` turns red when it is put right, and the entry goes.
-  const APART = [['after rows Aleph takes away for good', 1323], WALK_FOUND.code, WALK_FOUND.pin] as const
+  const APART = [['after rows Aleph takes away for good', 1323], WALK_FOUND.pin] as const
   for (const [name, run] of SCENARIOS) {
     const apart = APART.some(([start]) => name.startsWith(start))
     ;(apart ? it.fails : it)(`after the writer’s case ${name}`, () => {
