@@ -5,7 +5,7 @@
 // what it was when the pane opened. The colours are
 // five strips (Five strips, 2026-10-19); the accent's vividness runs over
 // its per-hue safe range, so its lowest point is still a colour, and the
-// depth steps the off-white page down. The strips are canvas, so this is where
+// depth steps the white page down. The strips are canvas, so this is where
 // their pixels are driven; the unit tests drive the same path from the
 // keyboard.
 
@@ -24,19 +24,6 @@ async function resolved(page: Page, token: string): Promise<string> {
     probe.remove()
     return color
   }, token)
-}
-
-/** The colour painted at a point, read from a screenshot. */
-async function pixelAt(page: Page, x: number, y: number): Promise<number[]> {
-  const png = await page.screenshot({ clip: { x, y, width: 1, height: 1 }, animations: 'disabled' })
-  return page.evaluate(async (b64) => {
-    const bytes = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0))
-    const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
-    const g = new OffscreenCanvas(1, 1).getContext('2d')
-    if (g === null) throw new Error('no canvas')
-    g.drawImage(bitmap, 0, 0)
-    return [...g.getImageData(0, 0, 1, 1).data.slice(0, 3)]
-  }, png.toString('base64'))
 }
 
 async function openSettings(page: Page): Promise<void> {
@@ -106,35 +93,20 @@ test.describe('settings appearance', () => {
     }
   })
 
-  test('the depth steps the off-white page down, and vividness alone leaves it as it was', async () => {
+  test('the depth steps the white page down, and vividness alone leaves it white', async () => {
     const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
     const { page } = ws
     try {
       await page.emulateMedia({ colorScheme: 'light' })
-      const rest = await resolved(page, '--surface')
+      const white = await resolved(page, '--surface')
       await openSettings(page)
       await pressStrip(page, 'Chrome depth', 1)
-      expect(await resolved(page, '--surface')).not.toBe(rest)
+      expect(await resolved(page, '--surface')).not.toBe(white)
       await expect(page.getByRole('slider', { name: 'Chrome depth' })).toHaveAttribute('aria-valuenow', '100')
-      // Vividness alone leaves the page as it was.
+      // Vividness alone leaves the page white.
       await page.getByRole('slider', { name: 'Chrome depth' }).press('Home')
       await pressStrip(page, 'Chrome vividness', 1)
-      expect(await resolved(page, '--surface')).toBe(rest)
-    } finally {
-      await ws.close()
-    }
-  })
-
-  test('the page paints neither pure white in light nor pure black in dark', async () => {
-    const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
-    const { page } = ws
-    try {
-      for (const [colorScheme, painted] of [['light', [250, 250, 250]], ['dark', [27, 28, 35]]] as const) {
-        await page.emulateMedia({ colorScheme })
-        // The page's lower right, clear of the sidebar and the rows.
-        const { x, y } = await page.evaluate(() => ({ x: innerWidth - 60, y: innerHeight - 120 }))
-        await expect.poll(() => pixelAt(page, x, y), { message: colorScheme }).toEqual([...painted])
-      }
+      expect(await resolved(page, '--surface')).toBe(white)
     } finally {
       await ws.close()
     }
