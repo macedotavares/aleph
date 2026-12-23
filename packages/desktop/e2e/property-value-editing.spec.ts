@@ -11,6 +11,8 @@
 // change to the row primitive can now break a property field — which is the
 // price of having one renderer, and the reason to keep the receipts.
 
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { settingsRowLabels } from './field-settings.js'
 import { gotoSection, launchWith, openFieldFromTray, VALUE_EDITING, workspaceText } from './workspace.js'
@@ -192,6 +194,44 @@ test('a value deleted from its field goes to the Trash, and undo brings it back'
     await expect(page.locator('.trash-entry .block-editor-input', { hasText: /^Joaquim$/ })).toHaveCount(0)
     // The value is back in Draft's field, in the file.
     await expect.poll(() => propertyTexts(workspaceText(ws.dir), 'status').join('\n')).toMatch(/^(Joaquim|\[\[id:[^\]]+\]\[Joaquim\]\])$/mu)
+  } finally {
+    await ws.close()
+  }
+})
+
+// The Trash names the row and the field a deleted value came from
+// (docs/plans/restore-puts-links-back.md, backlog #68): the row's path,
+// then the field's name, kept in the trash file for a rebuild.
+test('a value deleted from its field is listed under the row and the property it came from, after Restore’s undo and with the app’s data gone too', async () => {
+  const ws = await launchWith(VALUE_EDITING)
+  let page = ws.page
+  try {
+    await openDraft(page)
+    await typeAValue(page, 'Second thoughts')
+    await valuesOf(page, 'status').first().locator('.block-editor-input').click()
+    await page.keyboard.press('ControlOrMeta+Shift+Backspace')
+    await expect(valuesOf(page, 'status').filter({ hasText: 'Second thoughts' })).toHaveCount(0)
+    await gotoSection(page, 'Trash')
+    const entryIn = (p: Page) => p.locator('.trash-entry').filter({ has: p.locator('.block-editor-input', { hasText: /^Second thoughts$/ }) })
+    const crumbs = (p: Page) => entryIn(p).locator('.trash-entry-line .crumb')
+    await expect(crumbs(page)).toHaveText([/Library/, 'Draft', 'status'])
+    await expect
+      .poll(() => {
+        try {
+          return readFileSync(join(ws.dir, '.aleph', 'trash.org'), 'utf8')
+        } catch {
+          return ''
+        }
+      })
+      .toMatch(/:TRASHED_FIELD: \[\[id:[^\]]+\]\] \[\[id:[^\]]+\]\]/)
+    await entryIn(page).locator('.trash-entry-line').hover()
+    await entryIn(page).getByRole('button', { name: 'Restore' }).click()
+    await expect(entryIn(page)).toHaveCount(0)
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect(crumbs(page)).toHaveText([/Library/, 'Draft', 'status'])
+    page = await ws.reopen()
+    await gotoSection(page, 'Trash')
+    await expect(crumbs(page)).toHaveText([/Library/, 'Draft', 'status'])
   } finally {
     await ws.close()
   }
