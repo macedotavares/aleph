@@ -4,7 +4,7 @@
 // applies it in one transaction. A refusal reads the lists again, so the
 // rows go back where the main process keeps them, and the step goes.
 
-import { contentKind, isLongWriteCancelled, restoredOwnLists, withFillTokens, type BlockWithPlacement, type OutlineEdit, type OutlineEditAnswer, type OutlineOp } from '@aleph/shared'
+import { contentKind, isLongWriteCancelled, restoredOwnLists, textOpLabels, withFillTokens, type BlockWithPlacement, type OutlineEdit, type OutlineEditAnswer, type OutlineOp } from '@aleph/shared'
 import type { EditLanding } from '../contexts/DataVersion.js'
 import { bridgeEditRows, bridgeLandEdit, bridgeSettleEdit } from './data-version-bridge.js'
 import { historyStore } from './history/history-store.js'
@@ -73,10 +73,11 @@ export function editAtKey(made: AtKey): boolean {
   for (const op of edit.ops) if (op.kind === 'text') historyStore.rebaseText(op.blockId, op.content)
   send(edit, seq, made.bellBlockId ?? made.primaryBlockId, (answer) => {
     // What only the main process knew goes into the step: a tick's mapped
-    // fields as they were (T9), and a wrapper gone for good as it was,
-    // which their undo puts back.
+    // fields as they were (T9), a wrapper gone for good as it was, and what
+    // a text's labels changed (backlog #1837), which their undo puts back.
     answer.receipts.forEach((receipt, i) => {
       const command = step?.commands[i]
+      if (command?.kind === 'updateBlock') command.labels = [...(command.labels ?? []), ...textOpLabels(receipt)]
       if (receipt === null) return
       if (command?.kind === 'setTaskState' && 'fields' in receipt && receipt.fields.length > 0) command.fields = receipt.fields
       if (command?.kind === 'convertToClone' && 'placement' in receipt) command.removed = receipt
@@ -92,14 +93,21 @@ export function editAtKey(made: AtKey): boolean {
  * landed on what the window shows with the rows the step kept, and sent.
  * False when the window can't land them: the history store replays the step
  * the main process's way. `refused`: the main process refused them, and the
- * lists read again show where the rows are.
+ * lists read again show where the rows are. `answered`: what it answered,
+ * which a redo learns its labels from (backlog #1837).
  */
-export function replayAtKey(ops: OutlineOp[], rows: ReadonlyMap<string, BlockWithPlacement>, primaryBlockId: string | null, refused: () => void): boolean {
+export function replayAtKey(
+  ops: OutlineOp[],
+  rows: ReadonlyMap<string, BlockWithPlacement>,
+  primaryBlockId: string | null,
+  refused: () => void,
+  answered: (answer: OutlineEditAnswer) => void = () => {},
+): boolean {
   // A redo of rows made at the key (a Duplicate's copy and its rows): the
   // undo unmounted the copy's own list, so its rows land in an empty one.
   const seq = bridgeLandEdit(ops, restoredOwnLists(ops, rows), { made: rows })
   if (seq === null) return false
-  send({ ops }, seq, primaryBlockId, () => {}, refused)
+  send({ ops }, seq, primaryBlockId, answered, refused)
   return true
 }
 

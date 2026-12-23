@@ -6,9 +6,9 @@
 // block goes by its first line with text wherever one line names it
 // (`blockLabel`).
 
-import { CODE_KIND, labelOf } from '@aleph/shared'
+import { CODE_KIND, labelOf, now as clockNow } from '@aleph/shared'
 import { flattenOrgLabel } from '@aleph/org'
-import { AppError, nowMs, type Ctx } from './context.js'
+import { AppError, type Ctx } from './context.js'
 
 /** A SQL condition on `alias.kind`: the block is not a code block. */
 export function notCode(alias: string): string {
@@ -34,7 +34,7 @@ export function setCodeHeader(ctx: Ctx, blockId: string, header: string | null):
   if (row === undefined) throw AppError.notFound(blockId)
   if (row.kind !== CODE_KIND) throw AppError.invalidInput('Only a code block has a language.')
   if (row.code_header === next) return
-  const now = nowMs()
+  const now = clockNow()
   db.prepare('UPDATE blocks SET code_header = ?, updated_at = ? WHERE id = ?').run(next, now, blockId)
   db.prepare(
     'UPDATE blocks SET code_header = ?, updated_at = ? ' +

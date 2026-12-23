@@ -23,16 +23,18 @@ const SIGN_IN = 'https://example.org/in'
 // A step that links two pages, and a row under it that is one of them alone.
 const WITH_LINKS = SOURCE.replace('* A step\n', `* See [[${GARDENS}][the gardens]] and [[${SIGN_IN}]]\n`).replace('* A detail\n', `* [[${GARDENS}]]\n`)
 
+// The picture the Mac shrank for the gardens' card (backlog #1788): its path, and no file read.
+const PICTURE = '.aleph/link-pictures/0123456789abcdef0123456789abcdef.jpg'
 const WEB: SnapshotWeb = {
   siteIcons: { 'example.org': 'data:image/png;base64,AAAA' },
   linkPreviews: {
-    [GARDENS]: { title: 'Notes on gardens', siteName: 'Example Journal' },
+    [GARDENS]: { title: 'Notes on gardens', siteName: 'Example Journal', picture: PICTURE },
     [SIGN_IN]: {},
     // A page of a row since deleted, or of another workspace.
-    'https://example.org/elsewhere': { title: 'Somewhere else' },
+    'https://example.org/elsewhere': { title: 'Somewhere else', picture: '.aleph/link-pictures/fedcba9876543210fedcba9876543210.png' },
   },
 }
-const CARRIED = { [GARDENS]: { title: 'Notes on gardens', siteName: 'Example Journal' }, [SIGN_IN]: {} }
+const CARRIED = { [GARDENS]: { title: 'Notes on gardens', siteName: 'Example Journal', picture: PICTURE }, [SIGN_IN]: {} }
 
 let root: string
 let folder: string

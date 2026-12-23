@@ -1728,9 +1728,9 @@ export async function clearGraphPositions(): Promise<void> {
   return invoke<undefined>('clear_graph_positions')
 }
 
-// Search-node commands
-export async function setBlockKind(blockId: string, kind: BlockKind | null): Promise<void> {
-  return invoke<undefined>('set_block_kind', { blockId, kind })
+// A block's kind (a search node, code, a formula). `keepLabels`: undo's change, which puts the labels back itself (`restoreLabels`).
+export async function setBlockKind(blockId: string, kind: BlockKind | null, opts: { keepLabels?: boolean } = {}): Promise<void> {
+  return invoke<undefined>('set_block_kind', { blockId, kind, ...(opts.keepLabels === true ? { labels: 'keep' } : {}) })
 }
 
 // A code block's header (C3): its language, then what else Emacs gave it.

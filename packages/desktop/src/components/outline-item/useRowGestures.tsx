@@ -14,6 +14,7 @@ import {
   removeEdit,
   mergeEdit,
   configMoveRefused,
+  now,
 } from '@aleph/shared'
 import { editAtKey } from '../../services/outline-edit.js'
 import {
@@ -111,7 +112,7 @@ export function useRowGestures(
       const madePlacementId = crypto.randomUUID()
       // A row a tag's Template gives rows to, open as it's made: the main process's way.
       if (takes !== undefined && (takes === null || takes.facts.children === 0 || isCollapsedKey(madePlacementId))) {
-        const at = Date.now()
+        const at = now()
         const madeId = newBlockId(at)
         const made = childEdit(row, heldList(item.block.id) ?? null, { blockId: madeId, placementId: madePlacementId, at }, wrapper, hiddenIn, takes)
         if (made !== null && editAtKey({ label: 'shift-enter-create-child', ...made, primaryBlockId: item.block.id })) {
@@ -320,7 +321,7 @@ export function useRowGestures(
             note: noteRef.current !== '' ? normalizeNote(joinNotes(prevRow.block.note ?? '', noteRef.current)) : null,
             awayRows: ownRows,
             intoRows: heldList(prevRow.block.id) ?? (prevRow.facts?.children === 0 ? [] : null),
-            at: Date.now(),
+            at: now(),
             ...(unwrap !== undefined ? { unwrap } : {}),
             hidden: hiddenIn,
           })
@@ -501,7 +502,7 @@ export function useRowGestures(
                 note: nextNote !== '' ? normalizeNote(joinNotes(ownNote, nextNote)) : null,
                 awayRows: nextRows,
                 intoRows: heldList(item.block.id) ?? (item.facts?.children === 0 ? [] : null),
-                at: Date.now(),
+                at: now(),
                 hidden: hiddenIn,
               })
         if (made === 'refused') {

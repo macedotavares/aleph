@@ -14,6 +14,7 @@ import { readAheadIfAny } from '../open-workspace.js'
 import { PhoneCaptures } from '../phone-captures.js'
 import { fetchKeptOnline, keptOnline } from '../workspace-folder.js'
 import { type SessionOpen, UNREAD_FIRST_MS } from './context.js'
+import { now as clockNow } from '@aleph/shared/clock'
 
 /**
  * From how many bytes of rendered text a save's ids and writes go through
@@ -245,7 +246,7 @@ export function installState(s: SessionOpen): void {
   /** The phone's captures (M2), filed as they arrive: watched while the file is. */
   s.captures = new PhoneCaptures(s.folder, (file) => s.fileFromPhone(file))
   /** What the open couldn't read (#1345), each read again once its first wait is out. */
-  const now = Date.now()
+  const now = clockNow()
   s.unread = new Map([...s.opened.unread].map(([key, code]) => [key, { code, wait: UNREAD_FIRST_MS, next: now + UNREAD_FIRST_MS, since: now }]))
   // A file kept online only is fetched at once, and the window hears of it only if it stays so (#1363, #1399).
   fetchKeptOnline(new Map([...s.opened.unread].filter(([, code]) => keptOnline(code)).map(([key, code]) => [join(s.folder, key), code])))

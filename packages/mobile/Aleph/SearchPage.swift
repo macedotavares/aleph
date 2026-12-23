@@ -23,7 +23,9 @@ struct SearchPage: View {
         let found = graph.search.search(query)
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                if typed.isEmpty {
+                if !graph.search.isReady {
+                    line(Self.gettingReady(graph.searchProgress, typed: typed))
+                } else if typed.isEmpty {
                     line("Nodes whose text, other names or note hold the words you type appear here.")
                 } else if found.results.isEmpty {
                     line("No node holds “\(typed)”. Try fewer words, or the start of a word.")
@@ -33,7 +35,7 @@ struct SearchPage: View {
                             RowView(
                                 row: VisibleRow(id: "search:\(r.id)", node: r.id, depth: 0, clone: false, cycle: false),
                                 node: node, isOpen: false,
-                                search: RowSearch(query: query, near: r.near, crumbs: graph.search.crumbs(of: r.id), width: max(0, width - 40))
+                                search: RowSearch(query: query, near: r.near, crumbs: graph.search.shownCrumbs(of: r.id), width: max(0, width - 40))
                             ) {}
                         }
                     }
@@ -52,6 +54,7 @@ struct SearchPage: View {
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .navigationTitle("Search")
+        .staleLine()
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $query, isPresented: $presented, prompt: "Search nodes…")
         .autocorrectionDisabled()
@@ -72,6 +75,14 @@ struct SearchPage: View {
             log(String(format: "search \"%@\": %d of %d, %.2f ms", query, result.results.count, result.total, ms))
         }
         #endif
+    }
+
+    /// While search's words are built after the workspace opens (backlog #1812): how far it has come, and what
+    /// was typed meanwhile, whose results appear by themselves once it's done.
+    static func gettingReady(_ progress: (done: Int, of: Int)?, typed: String) -> String {
+        guard let progress else { return "Search is getting ready…" }
+        let count = "Search is getting ready: \(progress.done.formatted()) of \(progress.of.formatted()) nodes."
+        return typed.isEmpty ? count : count + " The nodes holding “\(typed)” appear once it’s done."
     }
 
     private func line(_ text: String) -> some View {

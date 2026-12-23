@@ -160,7 +160,24 @@ import { listWholeFolder, readOrgTexts } from '../workspace-folder.js'
 // Its digest moved without a raise with migration v60 (docs/plans/built-text.md, D9, stage 3): a load ends with
 // `builds_owed` holding every tag with a formula, so the session builds each row from what its file holds, and the
 // migration logs the same at the upgrade, so a kept index holds what a load builds. The corpus's `standup` and `retro`.
-const RECORDED = { version: 45, digest: '46da636a4b7c97de' }
+// Version 46 (backlog #1783): when one id has a value line with no label and one with a label, the node takes the label
+// whichever line comes first, where 45 made no node when the bare line came first. The corpus holds no such pair.
+// Version 47 reads a trash entry's `:TRASHED_MENTION:` and `:TRASHED_VALUE:`, what a Delete everywhere changed, and
+// `:TRASHED_FIELD:`, the row and field a value left, which a load before it read as fields of the entry, into the trash
+// table's `unlinked` and `value_from` (migration v64, docs/plans/restore-puts-links-back.md). The corpus's trash file
+// holds the three keys: a mention and a value on "Gone with its child", the value with its own label (#1809), a field
+// and a loose key on two entries of its own.
+// Version 48 (backlog #1830): a drawer's value written `[[id:X][]]` whose node has no heading is an empty value again,
+// its node made, where 47 kept it as the text `[[id:X]]`; #104's rule holds for a bare Properties outline line alone.
+// The corpus holds no such line, so the digest stays.
+// Version 49 (backlog #1836): a link label's zero-width spaces read as the writer's escapes, a pair as one and one alone
+// as nothing, where 48 took out only the ones beside a bracket. A value's line naming a node whose text holds a mention
+// of a title ending in `]` now reads that mention whole, and a label written before with a zero-width space away from
+// a bracket reads without it. The corpus holds neither, so the digest stays.
+// Version 50 (backlog #1841): a node in the Trash has its places in the order its entry's `:TRASHED_FROM:` lines name
+// them, home first, which is the order the index made them in, where 49 made them in the order the outline holds them.
+// The order is the placements' rowids, which the digest leaves out, so it stays.
+const RECORDED = { version: 50, digest: '854af3042d817947' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 

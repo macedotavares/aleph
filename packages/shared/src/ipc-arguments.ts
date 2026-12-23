@@ -107,6 +107,10 @@ const APP_CHANNELS: Record<string, Check> = {
   'aleph:keep_page_estimate': ([url]) => webAddress(url),
   'aleph:keep_page': ([request]) => keepRequest(request),
   'aleph:link_preview': ([url]) => webAddress(url),
+  // The phone's copy of a card's picture (backlog #1788): its address, and the bytes the window made.
+  'aleph:link_picture_wanted': ([url]) => webAddress(url),
+  'aleph:write_link_picture': ([url, bytes]) =>
+    webAddress(url) ?? (bytes instanceof ArrayBuffer || bytes instanceof Uint8Array ? null : 'A card’s picture comes as its bytes'),
   'aleph:site_icon': ([site]) => siteName(site),
 }
 

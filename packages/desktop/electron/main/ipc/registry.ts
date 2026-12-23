@@ -25,12 +25,14 @@ import {
   type OwnTagRole,
   type RebindText,
   type RelabelReceipt,
+  type RelinkedFromTrash,
   type ReplaceTrailPathRequest,
   type RestoreReceipt,
   type SearchQuery,
   type SetFieldReceipt,
   type SetFieldRequest,
   type TagTextBy,
+  type TrashValueFrom,
 } from '@aleph/shared'
 import { AppError, type Ctx } from '../services/context.js'
 import * as blockReads from '../services/block-reads.js'
@@ -52,6 +54,7 @@ import * as resultRows from '../services/result-rows.js'
 import * as mentionLinks from '../services/mention-links.js'
 import * as dayRows from '../services/day-rows.js'
 import * as takeAway from '../services/take-away.js'
+import * as trashRelink from '../services/trash-relink.js'
 import * as templateDeclines from '../services/template-declines.js'
 import * as devices from '../services/devices.js'
 import * as clones from '../services/clones.js'
@@ -325,12 +328,12 @@ const UNCHECKED: Record<string, Handler> = {
   remove_property_value: (c, x) => valueRemoval.removeValue(c, a(x, 'valueId'), a<boolean | undefined>(x, 'trashNode') === true),
   restore_removed_value: (c, x) => valueRemoval.restoreRemovedValue(c, a(x, 'field'), a(x, 'value'), a(x, 'refBlockId'), a(x, 'trashed')),
   hide_block_field: (c, x) =>
-    blockProperties.hideBlockField(c, a(x, 'blockId'), a<string | null>(x, 'propertyId'), a<string | null | undefined>(x, 'key') ?? null),
+    valueRemoval.hideBlockField(c, a(x, 'blockId'), a<string | null>(x, 'propertyId'), a<string | null | undefined>(x, 'key') ?? null),
   show_block_field: (c, x) => {
     blockProperties.showBlockField(c, a(x, 'blockId'), a(x, 'propertyId'))
   },
   unhide_block_field: (c, x) => {
-    blockProperties.unhideBlockField(c, a<HiddenBlockField>(x, 'receipt'))
+    valueRemoval.unhideBlockField(c, a<HiddenBlockField>(x, 'receipt'))
   },
   reorder_property_values: (c, x) => {
     blockProperties.reorderPropertyValues(c, a(x, 'propertyId'), a(x, 'valueIds'))
@@ -468,6 +471,16 @@ const UNCHECKED: Record<string, Handler> = {
   },
   // From the trash, or made again from what an undo took away (take-away.ts).
   restore_block: (c, x) => takeAway.bringBack(c, a(x, 'blockId')),
+  // The Trash view's Restore, which puts back the links a Delete everywhere
+  // made plain, and its undo (docs/plans/restore-puts-links-back.md).
+  restore_from_trash: (c, x) => trashRelink.restoreFromTrash(c, a(x, 'blockId')),
+  unrestore_from_trash: (c, x) => {
+    trashRelink.unrestoreFromTrash(c, {
+      blockId: a(x, 'blockId'),
+      relinked: a<RelinkedFromTrash | null | undefined>(x, 'relinked') ?? null,
+      from: a<TrashValueFrom | null | undefined>(x, 'from') ?? null,
+    })
+  },
   take_away_made: (c, x) => {
     takeAway.beginTaking(c.db)
     return takeAway.takeAwayMade(c, a(x, 'blockId'))
@@ -513,7 +526,7 @@ const UNCHECKED: Record<string, Handler> = {
 
   // --- search nodes ---------------------------------------------------------
   set_block_kind: (c, x) => {
-    search.setBlockKind(c, a(x, 'blockId'), a<BlockKind | null>(x, 'kind'))
+    search.setBlockKind(c, a(x, 'blockId'), a<BlockKind | null>(x, 'kind'), { labels: a<'now' | 'keep' | undefined>(x, 'labels') ?? 'now' })
   },
   // --- code blocks (C3) ------------------------------------------------------
   set_code_header: (c, x) => {

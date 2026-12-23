@@ -14,13 +14,14 @@ import { LaidOutChildren, NoLayouts, openFromCard } from './LaidOutChildren.js'
 import { RowLead } from './outline-item/RowLead.js'
 import { BlockTitleText } from './BlockTitleText.js'
 import { PillWidget } from './PillWidget.js'
-import { normalizeAutoLinkUrl, untitledLabel } from '../lib/render-links.js'
+import { WebLinkOverlays } from './WebLinkPillSlots.js'
+import { untitledLabel } from '../lib/render-links.js'
 import { CodeBlockTools } from './CodeBlockTools.js'
 import { CLONE_WARNING_HOLD_MS } from '../lib/motion.js'
 import { TagChip } from './TagChip.js'
 import { ActionAutocomplete, FieldCandidateAutocomplete, MentionAutocomplete, SelectionMentionAutocomplete, TagAutocomplete } from './AutocompletePopups.js'
 import { BlockReferenceBadge } from './BlockReferenceBadge.js'
-import { FIELDS_KIND } from '@aleph/shared'
+import { FIELDS_KIND, now } from '@aleph/shared'
 import { BindingRequiredWord } from './BindingRequiredWord.js'
 import { entryKey } from '../hooks/useFieldNamePicker.js'
 import { PropertySettingsRows } from './PropertySettingsRows.js'
@@ -36,8 +37,6 @@ import { GroupHead } from './GroupHead.js'
 import { ChildEntries } from './outline-item/ChildEntries.js'
 import { memo } from 'react'
 import { AttachmentLightbox } from './AttachmentLightbox.js'
-import { LinkToolbar } from './LinkToolbar.js'
-import { LinkLabelEditor } from './LinkLabelEditor.js'
 import { samePlaces } from '../lib/keep-rows.js'
 import { useRowShape } from './outline-item/useRowShape'
 import { useRowStructure } from './outline-item/useRowStructure'
@@ -144,7 +143,6 @@ function OutlineItemRow(props: OutlineItemProps) {
     referencesOpen,
     searchPanel,
     searchRegionRef,
-    togglePortal,
   } = structure
 
   const { handleDuplicate } = enter
@@ -215,7 +213,6 @@ function OutlineItemRow(props: OutlineItemProps) {
     isPill,
     isVirtualPill,
     lightbox,
-    linkPill,
     liveBlockContent,
     noteSlot,
     onReifyOnTypeRow,
@@ -229,13 +226,12 @@ function OutlineItemRow(props: OutlineItemProps) {
     removeShownTag,
     renameChip,
     setLightbox,
-    setWebLabelAnchor,
     showCloneEditWarning,
     shownTags,
     soleLinkTint,
     underRowSlot,
     viewSlot,
-    webLabelAnchor,
+    webPill,
   } = content
 
   const {
@@ -249,18 +245,7 @@ function OutlineItemRow(props: OutlineItemProps) {
     openPillElsewhere,
   } = pointer
 
-  const {
-    editLinkLabel,
-    handleRowContextMenu,
-    hoistFromBullet,
-    keepLink,
-    menuBase,
-    menuBatch,
-    menuMultiTagIds,
-    movablePlacement,
-    previewSwitchOf,
-    switchPreviewOf,
-  } = menu
+  const { handleRowContextMenu, hoistFromBullet, menuBase, menuBatch, menuMultiTagIds, movablePlacement, previewSwitchOf, switchPreviewOf } = menu
 
   const {
     childDocument,
@@ -652,7 +637,7 @@ function OutlineItemRow(props: OutlineItemProps) {
                   }}
                   onPaste={(e) => {
                     // A link pasted amid the text opens its card (above).
-                    pastedAt.current = Date.now()
+                    pastedAt.current = now()
                     // Files land as attachments on every surface; a gesture's
                     // own paste (a value cell's single line) takes the rest.
                     if (handleFilePaste(e)) return
@@ -890,27 +875,7 @@ function OutlineItemRow(props: OutlineItemProps) {
           onClose={() => setLightbox(null)}
         />
       )}
-      {linkPill && !readOnly && (
-        <LinkToolbar
-          pill={linkPill}
-          preview={previewSwitchOf(linkPill.dataset['href'] ?? '')}
-          shownPage={portalLinkId}
-          onTogglePage={(pageId) => togglePortal(rowKey, pageId)}
-          onKeep={(url) => keepLink(url, linkPill)}
-          onPreview={() => switchPreviewOf(linkPill.dataset['href'] ?? '')}
-          onEdit={() => setWebLabelAnchor(linkPill)}
-          onDone={clearChipSelection}
-        />
-      )}
-      {webLabelAnchor && (
-        <LinkLabelEditor
-          pill={webLabelAnchor}
-          placeholder="Link text…"
-          href={webLabelAnchor.dataset['href'] ?? normalizeAutoLinkUrl(webLabelAnchor.textContent)}
-          onSave={(label, opts) => void editLinkLabel(webLabelAnchor, label, opts)}
-          onClose={() => setWebLabelAnchor(null)}
-        />
-      )}
+      <WebLinkOverlays pill={webPill} preview={{ of: previewSwitchOf, switchOf: switchPreviewOf }} />
       <BlockMenu
         {...menuBase}
         movablePlacement={movablePlacement}

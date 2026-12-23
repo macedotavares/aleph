@@ -1,30 +1,40 @@
 import SwiftUI
 import QuickLook
 
-/// A row's pictures, under its text and above its note, as the Mac draws its
-/// figures, in the order its text holds them (backlog #1771). The name stays in
-/// the text above, as the Mac's chip does.
+/// A row's figures, under its text and above its note, as the Mac draws them,
+/// in the order its text holds them (backlog #1771): its pictures, its videos
+/// as their posters, its PDFs as their first pages and its kept pages as cards
+/// (`Figure.items`). The name stays in the text above,
+/// as the Mac's chip does.
 struct RowPictures: View {
     let node: SnapshotNode
 
     var body: some View {
-        let paths = Picture.paths(of: node)
-        if !paths.isEmpty {
+        let items = Figure.items(of: node)
+        if !items.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
-                ForEach(paths, id: \.self) { path in
-                    PictureFigure(path: path)
-                        // The Mac's 4 px above and below each figure (`--space-2`).
-                        .padding(.vertical, 4)
+                ForEach(items, id: \.path) { item in
+                    Group {
+                        switch item.kind {
+                        case .picture: PictureFigure(path: item.path, name: Spoken.fileName(item.label, path: item.path))
+                        case .video, .pdf: MediaFigure(path: item.path, kind: item.kind, name: Spoken.fileName(item.label, path: item.path))
+                        case .page: KeptPageCard(path: item.path, title: item.label)
+                        }
+                    }
+                    // The Mac's 4 px above and below each figure (`--space-2`).
+                    .padding(.vertical, 4)
                 }
             }
         }
     }
 }
 
-/// The picture a page shows full screen, set by a tap on one of its figures.
+/// What a page shows full screen, set by a tap on one of its figures: a picture
+/// or a PDF in Quick Look, or a kept page in its viewer.
 @Observable
 final class PictureShow {
     var url: URL?
+    var page: KeptPageShow?
 }
 
 /// One picture under a row: drawn at the size the Mac draws it, decoded off the
@@ -33,6 +43,8 @@ final class PictureShow {
 /// why in one line. A tap shows it full screen.
 struct PictureFigure: View {
     let path: String
+    /// What VoiceOver calls it: its file's name, as the row's text names it (`Spoken.fileName`).
+    let name: String
 
     @Environment(Graph.self) private var graph
     @Environment(PictureShow.self) private var show: PictureShow?
@@ -50,7 +62,7 @@ struct PictureFigure: View {
             let size = found?.size ?? loader.size(of: url)
             let pixels = size.map { Picture.decodedPixels(shown: shown, scale: scale, of: $0) } ?? 0
             content(url, size: size, drawn: image ?? loader.drawn(url)?.image)
-                .task(id: graph.readAt) { await find(url) }
+                .task(id: graph.readAt) { await loader.follow(url) { found = $0 } }
                 .task(id: pixels) { await draw(url, pixels: pixels) }
                 // Out of view, the row lets its drawing go: the loader's cache keeps it while memory allows.
                 .onDisappear { image = nil }
@@ -81,7 +93,7 @@ struct PictureFigure: View {
             .contentShape(.rect)
             .onTapGesture { show?.url = url }
             .accessibilityElement()
-            .accessibilityLabel("Picture")
+            .accessibilityLabel(Spoken.figure(.picture, name: name))
             .accessibilityAddTraits([.isImage, .isButton])
             .accessibilityHint("Shows it full screen")
         } else if let words = PictureWords.line(for: found) {
@@ -97,18 +109,6 @@ struct PictureFigure: View {
             .font(Face.text(.footnote))
             .foregroundStyle(Ink.muted)
             .lineLimit(1)
-    }
-
-    /// Its size, or why it has none; while iCloud downloads it, asked again each second the row is in view.
-    private func find(_ url: URL) async {
-        var now = await PictureLoader.shared.find(url)
-        while now == .downloading {
-            found = now
-            try? await Task.sleep(for: .seconds(1))
-            if Task.isCancelled { return }
-            now = await PictureLoader.shared.find(url)
-        }
-        found = now
     }
 
     /// Its drawing at `pixels`, faded in when it had to wait for it.
@@ -143,13 +143,15 @@ private struct PictureBox: Layout {
     }
 }
 
-/// The line a picture shows in its place while the phone can't draw it.
+/// The line a figure shows in its place while the phone can't draw it, naming
+/// the file by what it is: "this picture", "this video".
 nonisolated enum PictureWords {
-    static func line(for found: PictureLoader.Found?) -> String? {
-        switch found {
-        case .downloading: "iCloud is still downloading this picture…"
-        case .missing: "This picture isn’t in the workspace folder."
-        case .unreadable: "Aleph on iPhone can’t show this picture."
+    static func line(for found: PictureLoader.Found?, kind: Figure.Kind = .picture) -> String? {
+        let noun = kind.noun
+        return switch found {
+        case .downloading: "iCloud is still downloading this \(noun)…"
+        case .missing: "This \(noun) isn’t in the workspace folder."
+        case .unreadable: kind == .video ? "Aleph on iPhone can’t play this video." : "Aleph on iPhone can’t show this \(noun)."
         case .ready, nil: nil
         }
     }
@@ -159,20 +161,31 @@ extension View {
     /// Shows a page's pictures full screen with the system's viewer, Quick Look:
     /// pinch to zoom, swipe down to close, and swipe across to the page's other
     /// pictures. `urls` are the page's pictures in its order; one a tap shows that
-    /// isn't among them shows alone.
-    func picturesFullScreen(_ show: PictureShow, urls: [URL]) -> some View {
+    /// isn't among them, a PDF for one, shows alone. A kept page shows in its own
+    /// viewer (`KeptPageViewer`). `urls` is asked for only when a picture is shown, since a page with thousands of relations holds a
+    /// long list the page never needs otherwise (backlog #1801).
+    func picturesFullScreen(_ show: PictureShow, urls: @escaping () -> [URL]) -> some View {
         modifier(PicturesFullScreen(show: show, urls: urls))
     }
 }
 
-private struct PicturesFullScreen: ViewModifier {
+struct PicturesFullScreen: ViewModifier {
     @Bindable var show: PictureShow
-    let urls: [URL]
+    let urls: () -> [URL]
+
+    /// What the viewer swipes through: the page's pictures when the one shown is among them, that one alone when it
+    /// isn't, none while nothing shows, so the page's list is never worked out until a picture opens.
+    static func items(shown: URL?, urls: () -> [URL]) -> [URL] {
+        guard let shown else { return [] }
+        let all = urls()
+        return all.contains(shown) ? all : [shown]
+    }
 
     func body(content: Content) -> some View {
-        let items = show.url.map { urls.contains($0) ? urls : [$0] } ?? urls
+        let items = Self.items(shown: show.url, urls: urls)
         content
             .environment(show)
             .quickLookPreview($show.url, in: items)
+            .fullScreenCover(item: $show.page) { KeptPageViewer(page: $0) }
     }
 }

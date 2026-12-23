@@ -85,6 +85,14 @@ export interface OrgBlock {
    * last value of each key.
    */
   properties: Array<[string, string]>
+  /**
+   * The ids its Properties outline named by a bare value line, one link with
+   * no label (`[[id:X]]`), which `properties` holds as `[[id:X][]]`, as the
+   * empty label it reads as. A load keeps a line naming no block as the text
+   * it was typed as (#104); `[[id:X][]]` written out names an empty value
+   * (#1830). Absent when it named none.
+   */
+  bareValueIds?: string[]
   /** `:TYPE:`, property definitions only. */
   propType: string | null
   /** `:MULTI:`. Strict equality with the literal "true". */
@@ -269,6 +277,17 @@ export interface OrgBlock {
    * written (`./trash.ts` reads them). Empty when there are none.
    */
   trashedFrom: string[]
+  /**
+   * `:TRASHED_MENTION:` and its `+` lines, each a row a Delete everywhere
+   * made plain text, with its text before (`./trash.ts` reads them), as
+   * written, whole: a row's text may end in spaces. Empty when there are
+   * none (docs/plans/restore-puts-links-back.md).
+   */
+  trashedMentions: string[]
+  /** `:TRASHED_VALUE:` and its `+` lines, each a value a Delete everywhere gave a plain node, as written. */
+  trashedValues: string[]
+  /** `:TRASHED_FIELD:`, the row and the field a value's node left, as written; null when there is none. */
+  trashedField: string | null
 }
 
 /**
@@ -342,6 +361,9 @@ export function plainOrgBlock(content: string, level: number, task: OrgBlock['ta
     lastRepeat: null,
     trashedAt: null,
     trashedFrom: [],
+    trashedMentions: [],
+    trashedValues: [],
+    trashedField: null,
   }
 }
 
@@ -424,6 +446,11 @@ export const RESERVED_KEYS: readonly string[] = [
   // file's own (EA4, docs/plans/ea4-trash-from-the-index.md).
   'TRASHED',
   'TRASHED_FROM',
+  // What a Delete everywhere made plain, and the row and the field a value
+  // left: the trash file's too (docs/plans/restore-puts-links-back.md).
+  'TRASHED_MENTION',
+  'TRASHED_VALUE',
+  'TRASHED_FIELD',
 ]
 
 /**

@@ -45,7 +45,7 @@ import { DEFAULT_WORKSPACE_SETTINGS,
   type RenamedAsset,
   type WorkspaceSettings, IMAGE_EXTENSIONS, present } from '@aleph/shared'
 import { forgetLinkPreview, linkPreview } from '../link-preview.js'
-import { forgetKeptLinkPreview, keepLinkPreview } from '../link-previews-kept.js'
+import { forgetKeptLinkPreview, keepLinkPictureBytes, keepLinkPreview, linkPictureWanted } from '../link-previews-kept.js'
 import { asWindow, changeSeq, currentWindow, sendChangeSet } from './graph-changed.js'
 import { LONG_ROWS, inLine } from '../services/write-line.js'
 import { outlineEditSteps } from '../services/outline-edit.js'
@@ -834,12 +834,20 @@ export function registerIpc(deps: IpcDeps): void {
       return next
     }),
   )
-  // A card shown keeps its page for the phone's snapshot, and one taken off or read afresh forgets it (backlog #1772).
-  handleFromApp('aleph:link_preview', (_e, url: string) => linkPreview(String(url)).then((p) => keepLinkPreview(deps.appDataDir, p)))
+  // A card shown keeps its page for the phone's snapshot, and its picture in the workspace's folder; one taken off or read afresh forgets both (backlog #1772, #1788).
+  handleFromApp('aleph:link_preview', (_e, url: string) => linkPreview(String(url)).then((p) => keepLinkPreview(deps.appDataDir, p, deps.getWorkspaceDir())))
   handleFromApp('aleph:forget_link_preview', (_e, url: string) => {
     const address = String(url)
     forgetLinkPreview(address)
-    forgetKeptLinkPreview(deps.appDataDir, address)
+    forgetKeptLinkPreview(deps.appDataDir, address, deps.getWorkspaceDir())
+  })
+  // The phone's copy of a card's picture (backlog #1788): the window asks whether the folder lacks it, makes it on a
+  // worker of its own, and hands its bytes here, where they are only written; this process decodes nothing.
+  handleFromApp('aleph:link_picture_wanted', (_e, url: unknown) => typeof url === 'string' && linkPictureWanted(deps.appDataDir, deps.getWorkspaceDir(), url))
+  handleFromApp('aleph:write_link_picture', (_e, url: unknown, bytes: unknown) => {
+    const given = bytes instanceof ArrayBuffer ? new Uint8Array(bytes) : bytes instanceof Uint8Array ? bytes : null
+    if (typeof url !== 'string' || given === null) return false
+    return keepLinkPictureBytes(deps.appDataDir, deps.getWorkspaceDir(), url, given)
   })
   // A site's icon, before each of its links' pills, where it shows (`siteIconShows`, docs/plans/web-link-pill.md).
   handleFromApp('aleph:site_icon', (_e, site: string) => siteIcon(deps.appDataDir, previews(), String(site)))

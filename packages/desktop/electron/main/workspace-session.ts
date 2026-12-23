@@ -26,7 +26,7 @@ import type { Database } from 'better-sqlite3'
 import { appendFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { namedByLayout } from '@aleph/org'
-import { hostTimeZone, settingsEqual, type AssetCleanupHold, type OpeningProgress, type UnreadFile, type WorkspaceStatus, present } from '@aleph/shared'
+import { hostTimeZone, settingsEqual, type AssetCleanupHold, type OpeningProgress, type UnreadFile, type WorkspaceStatus, present, now, nowDate } from '@aleph/shared'
 import { loadBroadcast, loadFiles } from './org-sync/load-files.js'
 import { type BehindEntry } from './services/labels-behind.js'
 import { applyLibraryView } from './services/views.js'
@@ -547,7 +547,7 @@ export function createWorkspaceSession(
           {
             path: opened.path,
             ms: opened.ms,
-            at: new Date().toISOString(),
+            at: nowDate().toISOString(),
             ...(builtByJob === null ? {} : { job: { path: builtByJob.path, ms: builtByJob.ms } }),
           },
           null,
@@ -579,7 +579,7 @@ export function createWorkspaceSession(
     keepSettingsIn(folder, {
       read: () => settingsFromIndex(s.db),
       write: next => {
-        if (!writeSettingsToIndex(s.db, next, Date.now())) return
+        if (!writeSettingsToIndex(s.db, next, now())) return
         // A Calendar level's tag chosen or cleared: its nodes carry what the setting says now, and the windows read them again.
         settleCalendarTags(s.db)
         notifyGraphChanged()
@@ -593,7 +593,7 @@ export function createWorkspaceSession(
         if (was === null) return
         // An edit made in the file by hand, taken (backlog #1403): the Library's view follows its setting, as at an open (EA12c), and the document's log takes the rows.
         const { library, calendarTags } = settingsFromIndex(s.db)
-        if (!settingsEqual(was.library, library)) applyLibraryView(s.db, library, Date.now())
+        if (!settingsEqual(was.library, library)) applyLibraryView(s.db, library, now())
         if (!settingsEqual(was.calendarTags, calendarTags)) {
           settleCalendarTags(s.db)
           notifyGraphChanged()
@@ -632,7 +632,7 @@ export function createWorkspaceSession(
               devices: {
                 name: s.document.identity.name,
                 textFrom: (id: string) => present(s.document).textFrom(id),
-                list: () => ({ thisComputer: thisComputerWord(), devices: listDevices(s.role, present(s.document).folder, present(s.document).identity.name, Date.now()) }),
+                list: () => ({ thisComputer: thisComputerWord(), devices: listDevices(s.role, present(s.document).folder, present(s.document).identity.name, now()) }),
               },
             }),
         ...(s.history === null

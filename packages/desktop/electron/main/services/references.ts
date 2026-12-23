@@ -249,7 +249,7 @@ function mentionsPage(ctx: Ctx, blockId: string, offset: number, limit: number, 
   const from = Math.max(0, Math.min(Math.floor(offset), total))
   const places = pluckAll<string>(
     ctx.db,
-    `SELECT p.id ${mentionsSql()} ORDER BY b.updated_at DESC, p.id LIMIT ? OFFSET ?`,
+    `SELECT p.id ${mentionsSql()} ORDER BY b.updated_at DESC, b.id DESC, p.id LIMIT ? OFFSET ?`,
     blockId,
     blockId,
     Math.max(0, Math.floor(limit)),

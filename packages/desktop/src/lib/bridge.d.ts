@@ -45,6 +45,8 @@ declare global {
       /** The efficiency audit's switch (`lib/audit.ts`). */
       audit?: boolean
       verifyChanges?: boolean
+      /** The app clock's offset in milliseconds (`@aleph/shared`'s clock.ts); 0 or absent on the real clock. */
+      clockOffset?: number
       invoke<T>(channel: string, args?: Record<string, unknown>): Promise<T>
       invokeAnswer?<T>(channel: string, args?: Record<string, unknown>): Promise<{ value: T; upTo: number | null }>
       invokeMany?(
@@ -151,6 +153,9 @@ declare global {
       setPreviewSite(site: string, answer: boolean | null): Promise<WorkspaceSettings | null>
       linkPreview(url: string): Promise<LinkPreview | null>
       forgetLinkPreview?(url: string): Promise<unknown>
+      /** The phone's copy of a card's picture (backlog #1788): whether the folder lacks it, and its bytes to write. */
+      linkPictureWanted?(url: string): Promise<boolean>
+      writeLinkPicture?(url: string, bytes: ArrayBuffer): Promise<boolean>
       setPreviewsOn(on: boolean): Promise<WorkspaceSettings | null>
     }
   }

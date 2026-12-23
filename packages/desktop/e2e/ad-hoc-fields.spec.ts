@@ -39,7 +39,8 @@ test('Add field… gives an untagged row a new property, and its value stays acr
     await gotoSection(ws.page, 'Notebook')
     await rowOf(ws.page, 'A loose idea').click({ button: 'right' })
     await ws.page.locator('.block-context-menu-item', { hasText: 'Add field…' }).click()
-    await expect(ws.page.locator('.picker-popover')).toBeVisible()
+    // The search box takes focus once the picker is placed, a moment after it shows (backlog #1797).
+    await expect(ws.page.locator('.picker-popover .picker-search')).toBeFocused()
     await ws.page.keyboard.type('Mood')
     await expect(ws.page.locator('.picker-item').first()).toContainText('Create property')
     await ws.page.keyboard.press('Enter')
@@ -49,6 +50,31 @@ test('Add field… gives an untagged row a new property, and its value stays acr
     await expect.poll(() => fieldsOf(ws.page, IDEA)).toEqual([['Mood', 1]])
     const page = await ws.relaunch()
     await expect.poll(() => fieldsOf(page, IDEA)).toEqual([['Mood', 1]])
+  } finally {
+    await ws.close()
+  }
+})
+
+// A property no tag uses opens with References showing the node that holds it (backlog #1745): the section hid when
+// none of its other groups had entries, and its check left Held by out.
+test('a property only held by hand opens with References listing the node that holds it under Held by', async () => {
+  const ws = await launchWith(SOURCE)
+  try {
+    await gotoSection(ws.page, 'Notebook')
+    await rowOf(ws.page, 'A loose idea').click({ button: 'right' })
+    await ws.page.locator('.block-context-menu-item', { hasText: 'Add field…' }).click()
+    // The search box takes focus once the picker is placed, a moment after it shows (backlog #1797).
+    await expect(ws.page.locator('.picker-popover .picker-search')).toBeFocused()
+    await ws.page.keyboard.type('Mood')
+    await expect(ws.page.locator('.picker-item').first()).toContainText('Create property')
+    await ws.page.keyboard.press('Enter')
+    await ws.page.keyboard.type('calm')
+    await expect.poll(() => fieldsOf(ws.page, IDEA)).toEqual([['Mood', 1]])
+    await gotoSection(ws.page, 'Properties')
+    await rowOf(ws.page, 'Mood').locator('.outline-item-bullet').first().dblclick()
+    await expect(ws.page.locator('.hoist-title')).toHaveText(['Mood'])
+    const heldBy = ws.page.locator('.references-section .references-subsection').filter({ hasText: 'Held by' })
+    await expect(heldBy.locator('.block-editor-input', { hasText: /^A loose idea$/ })).toBeVisible()
   } finally {
     await ws.close()
   }

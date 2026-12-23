@@ -1,6 +1,6 @@
 import { cardDropAt } from './card-drop.js'
 import { useEffect, useRef, useState } from 'react'
-import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, dropEdit, generateKeyBetween, readDayHeading, present } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, dropEdit, generateKeyBetween, readDayHeading, present, now } from '@aleph/shared'
 import { editAtKey } from '../../services/outline-edit.js'
 import { wrapperFor } from '../../lib/clone-wrapper.js'
 import { localDataService } from '../../services/local-data-service.js'
@@ -518,12 +518,12 @@ export function useOutlinerDnD({
       const id = row?.dataset.rowBlockId ?? null
       if (state.hoverRowId !== id) {
         state.hoverRowId = id
-        state.hoverStart = Date.now()
+        state.hoverStart = now()
         return
       }
       if (!id || !row) return
       if (state.hoverExpandedFor === id) return
-      if (Date.now() - state.hoverStart < AUTO_EXPAND_DELAY) return
+      if (now() - state.hoverStart < AUTO_EXPAND_DELAY) return
       if (!elHasHiddenChildren(row)) return
       if (!collapseRef.current.isCollapsed(id)) return
       collapseRef.current.toggleCollapsed(id)

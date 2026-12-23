@@ -15,7 +15,7 @@ import type { Database } from 'better-sqlite3'
 import type { PropertyDef } from '@aleph/org'
 import type { GraphSnapshot, SnapshotTagField } from '@aleph/shared'
 import { fieldSetBy } from '../services/property-definitions.js'
-import { effectiveFieldIds, forgetTagLineage, inheritedTagFields } from '../services/tag-lineage.js'
+import { effectiveFieldIds, inheritedTagFields } from '../services/tag-lineage.js'
 
 /** The bindings a tag marks Required itself, each as its tag and its definition. */
 const OWN_REQUIRED = 'SELECT tag, property_id FROM tag_properties WHERE required != 0'
@@ -31,10 +31,6 @@ const HIDDEN = 'SELECT block_id, property_id FROM block_hidden_fields ORDER BY b
  * Required, as on the Mac.
  */
 export function withFieldTables(db: Database, defs: readonly PropertyDef[], snapshot: GraphSnapshot): GraphSnapshot {
-  // The lineage the services read is kept with the connection until it writes,
-  // and the build's connection never writes: what it kept from an earlier
-  // build may be stale, so it reads the lineage again.
-  forgetTagLineage(db)
   const live = new Set(defs.map((d) => d.id))
   const filledIn = new Set(defs.filter((d) => fieldSetBy(d.setBy, snapshot.fields[d.id]?.type ?? 'free') !== null).map((d) => d.id))
   const ownRequired = new Set((db.prepare(OWN_REQUIRED).raw().all() as Array<[string, string]>).map(([tag, field]) => `${tag}\n${field}`))

@@ -557,9 +557,10 @@ export class SerializeModel {
       if (list) list.push(fact)
       else this.placementsOf.set(r.block_id, [fact])
       // Which placements are references, so a non-canonical one picks `ref:`
-      // rather than `id:`. Losing this collapses the
-      // categorization-vs-reference distinction on the next load.
-      if (fact.isReference && !this.trashed.has(r.block_id)) {
+      // over `id:`. Losing this collapses the categorization-vs-reference
+      // distinction on the next load. A trashed block's count too: the trash
+      // file writes its line under a trashed row (#1815).
+      if (fact.isReference) {
         this.data.referencePlacements.add(placementKey(r.block_id, r.parent_id))
       }
     }
@@ -590,9 +591,13 @@ export class SerializeModel {
         (scoped ? `JOIN block_properties bp ON bp.id = v.property_id WHERE bp.block_id IN (SELECT id FROM ${SCOPE}) ` : '') +
         'ORDER BY v.property_id, v.position ASC, v.rowid ASC',
     ).all() as Array<{ property_id: string; value: string; ref_block_id: string | null; content: string | null; kind: string | null }>
+    // The name is the node's text, read as a label reads it; a label of the
+    // value's own is plain text already, and reading it again would take its
+    // characters for markup (backlog #1836).
     for (const v of values) {
       const content = v.content !== null && v.ref_block_id !== null ? (deferredLabelsFrom(db, v.ref_block_id) ?? v.content) : v.content
-      byRow.get(v.property_id)?.values.push([shownLabel(v.value, v.ref_block_id, content, v.kind), v.ref_block_id])
+      const shown = shownLabel(v.value, v.ref_block_id, content, v.kind)
+      byRow.get(v.property_id)?.values.push([v.value === '' && v.ref_block_id !== null ? flattenOrgLabel(shown) : shown, v.ref_block_id])
     }
     for (const r of rows) this.addPropRow(r.block_id, present(byRow.get(r.id)))
 
@@ -887,7 +892,7 @@ export class SerializeModel {
       const values = r.values.map(([value, refId]): readonly [string, string | null] => {
         const line = refId !== null ? this.ownLine(refId) : null
         if (line !== null) return [line, refId]
-        return refId !== null ? [`[[id:${refId}][${escapeOrgLabel(flattenOrgLabel(value))}]]`, refId] : [value, null]
+        return refId !== null ? [`[[id:${refId}][${escapeOrgLabel(value)}]]`, refId] : [value, null]
       })
       if (r.propertyId !== null && (g.propDefNames.has(r.propertyId) || g.trashedDefIds.has(r.propertyId))) properties.push({ property: r.propertyId, name: g.propDefNames.get(r.propertyId) ?? r.key, values })
       else properties.push({ property: null, name: r.key, values })

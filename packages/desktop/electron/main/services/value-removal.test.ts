@@ -1,6 +1,7 @@
 // A field's value removed by the user (2026-11-14): the node it named goes to
 // the Trash with it when it lived only in the field and held something, the
-// Trash lists it, and the undo brings both back as they were.
+// Trash lists it, and the undo brings both back as they were. A field hidden
+// (its ×) removes each of its values by the same rule (backlog #1840).
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -10,11 +11,13 @@ import type { Database } from 'better-sqlite3'
 import { LIBRARY_BLOCK_ID, present, type FieldAddress } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
-import { trashShown } from '../org-sync/trash-render.js'
+import { renderTrash, trashShown } from '../org-sync/trash-render.js'
+import { renderWorkspace } from '../org-sync/sync.js'
+import { differences, indexState } from '../document/test-support.js'
 import type { Ctx } from './context.js'
 import { createBlock } from './block-edits.js'
 import { addPropertyValue, getBlockProperties } from './block-properties.js'
-import { removeValue, restoreRemovedValue } from './value-removal.js'
+import { removeValue, restoreRemovedValue, hideBlockField, unhideBlockField } from './value-removal.js'
 
 const STAMP = '[2026-11-14 Fri 09:00]'
 const h = (lvl: number, title: string, id: string, extra = '') =>
@@ -31,7 +34,10 @@ const SOURCE =
   h(3, 'Christmas campaign', MEETING, `:participantes: [[id:${ANA}][Ana]]\n`) +
   h(3, 'Ana', ANA) +
   h(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
-  h(3, 'participantes', WHO, ':TYPE: free\n:MULTI: true\n')
+  h(3, 'participantes', WHO, ':TYPE: free\n:MULTI: true\n') +
+  // The anchors a load would make, written, so a load of the saved files makes none anew.
+  h(1, 'Library', '00000000-0000-0000-0000-000000000002') +
+  h(1, 'Calendar', '00000000-0000-0000-0000-000000000003')
 
 let dir: string
 let db: Database
@@ -73,6 +79,14 @@ describe('a value removed from its field', () => {
     expect(trashShown(db).map((t) => t.id)).toContain(node)
   })
 
+  it('keeps the row and the field on the node’s trash row, and its undo leaves none', () => {
+    const { node, value } = madeInField('Joaquim')
+    removeValue(ctx(), value, true)
+    expect(db.prepare('SELECT value_from FROM trash WHERE block_id = ?').pluck().get(node)).toBe(JSON.stringify({ holderId: MEETING, fieldId: WHO }))
+    restoreRemovedValue(ctx(), field(), 'Joaquim', node, node)
+    expect(db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(node)).toBeUndefined()
+  })
+
   it('and the undo brings both back as they were: the value in its field, the node in no place', () => {
     const { node, value } = madeInField('Joaquim')
     removeValue(ctx(), value, true)
@@ -112,5 +126,50 @@ describe('a value removed from its field', () => {
     const { node, value } = madeInField('Joaquim')
     expect(removeValue(ctx(), value, false)).toEqual({ trashed: null })
     expect(inTrash(node)).toBe(false)
+  })
+})
+
+/** Where a load of the files the index saves reads otherwise, as the long document walk checks it: none. */
+function loadReadsOtherwise(): string[] {
+  const saved = renderWorkspace(db)
+  const again = mkdtempSync(join(tmpdir(), 'aleph-value-removal-load-'))
+  const loaded = openDatabase(again)
+  try {
+    loadWorkspace(loaded, saved.text, { trash: renderTrash(db, saved.written).text })
+    return differences(indexState(loaded), indexState(db))
+  } finally {
+    loaded.close()
+    rmSync(again, { recursive: true, force: true })
+  }
+}
+
+describe('a field hidden by its × (backlog #1840)', () => {
+  it('takes a node that lived only in it and held text to the Trash, so a load of the saved files reads as the index', () => {
+    const { node } = madeInField('Wren')
+    const receipt = hideBlockField(ctx(), MEETING, WHO)
+    expect(loadReadsOtherwise()).toEqual([])
+    expect(receipt.trashed).toEqual([node])
+    expect(inTrash(node)).toBe(true)
+    expect(trashShown(db).map((t) => t.id)).toContain(node)
+    expect(db.prepare('SELECT value_from FROM trash WHERE block_id = ?').pluck().get(node)).toBe(JSON.stringify({ holderId: MEETING, fieldId: WHO }))
+  })
+
+  it('leaves a node that stands somewhere, and an empty one, as removing their values does', () => {
+    const { node } = madeInField('')
+    expect(hideBlockField(ctx(), MEETING, WHO).trashed).toEqual([])
+    expect(inTrash(ANA)).toBe(false)
+    expect(inTrash(node)).toBe(false)
+  })
+
+  it('and one undo brings the field, its values and their nodes back as they were', () => {
+    const { node } = madeInField('Wren')
+    const receipt = hideBlockField(ctx(), MEETING, WHO)
+    unhideBlockField(ctx(), receipt)
+    expect(inTrash(node)).toBe(false)
+    expect(places(node)).toEqual([])
+    expect(values()).toEqual([ANA, node])
+    expect(loadReadsOtherwise()).toEqual([])
+    // The redo takes it to the Trash again.
+    expect(hideBlockField(ctx(), MEETING, WHO).trashed).toEqual([node])
   })
 })

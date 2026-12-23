@@ -10,7 +10,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
-import { ANCHOR_LABELS } from '@aleph/shared'
+import { ANCHOR_LABELS, now as clockNow } from '@aleph/shared'
 import {
   ANCHOR_IDS,
   DAYS_BLOCK_ID,
@@ -65,7 +65,7 @@ export function seedIfNeeded(db: Database): void {
     return
   }
 
-  const now = Date.now()
+  const now = clockNow()
   const insert = db.prepare(
     'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)',
   )
@@ -85,7 +85,7 @@ export function seedIfNeeded(db: Database): void {
  * delete-and-insert would have taken it with them.
  */
 function ensureSeedPlacements(db: Database): void {
-  const now = Date.now()
+  const now = clockNow()
 
   // Root must exist first — it is the foreign-key target for the rest.
   db.prepare(

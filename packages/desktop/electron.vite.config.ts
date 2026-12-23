@@ -77,7 +77,9 @@ export default defineConfig({
     plugins: [react(), emojiDataPlugin(), packagedCspPlugin()],
     define: VERSION,
     build: {
-      rollupOptions: { input: 'index.html' },
+      // The app's page, and the plain page a window stops on when its page
+      // process keeps ending (electron/main/page-ends.ts).
+      rollupOptions: { input: { index: 'index.html', 'window-gone': 'window-gone.html' } },
       // Chromium 152 ships with Electron 44, so the old `chrome105` target
       // (chosen for the system WebView) no longer applies.
       target: 'chrome134',
