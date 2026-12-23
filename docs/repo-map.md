@@ -198,7 +198,7 @@ Showing 60 of 1820, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2010, most imported first.
+Showing 60 of 2012, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 150 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 57 files
@@ -235,6 +235,7 @@ Showing 60 of 2010, most imported first.
 - `setEditorContent` (function) packages/desktop/src/lib/editor-dom.ts, 12 files
 - `Switch` (function) packages/desktop/src/components/buttons/Switch.tsx, 11 files
 - `bridgeBump` (function) packages/desktop/src/services/data-version-bridge.ts, 11 files
+- `historyScope` (function) packages/desktop/src/lib/history-scope.ts, 11 files
 - `useSelectionContext` (function) packages/desktop/src/contexts/SelectionContext.tsx, 11 files
 - `ContextMenu` (function) packages/desktop/src/components/ContextMenu.tsx, 10 files
 - `GraphRun` (type) packages/desktop/src/components/graph-view/run.ts, 10 files
@@ -254,7 +255,6 @@ Showing 60 of 2010, most imported first.
 - `TagChip` (function) packages/desktop/src/components/TagChip.tsx, 9 files
 - `TagName` (function) packages/desktop/src/components/TagName.tsx, 9 files
 - `assetUrl` (function) packages/desktop/src/lib/render-links.ts, 9 files
-- `historyScope` (function) packages/desktop/src/lib/history-scope.ts, 9 files
 - `linkTargetsOf` (function) packages/desktop/src/contexts/DataVersion.tsx, 9 files
 - `setCursorAtEnd` (function) packages/desktop/src/lib/editor-dom.ts, 9 files
 - `tagTintVar` (function) packages/desktop/src/lib/tag-tint.ts, 9 files
