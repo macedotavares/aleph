@@ -35,6 +35,7 @@ import { holderLabels } from '../../test-support/org-text.js'
 import { LABELS_NOTE_FILE } from './labels-note.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
 import { sleep, waitUntil, GIT, watchArmed } from '../../test-support/session-waits.js'
+import { FolderSync } from '../../test-support/folder-sync.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 
@@ -248,105 +249,6 @@ describe('which computer writes the files', () => {
   }, 60_000)
 })
 
-/**
- * A sync service between two copies of the folder, as iCloud is between two
- * computers: each copy's changes reach the other, until the network is cut.
- * Joined again, a file both copies changed keeps the version of copy `wins`
- * and puts the other beside it, `home 2.org`.
- */
-class Sync {
-  up = true
-  /** Each file as both copies last held it. */
-  private base = new Map<string, Buffer>()
-  private timer: ReturnType<typeof setInterval> | null = null
-
-  constructor(
-    private readonly dirs: readonly [string, string],
-    private readonly wins: 0 | 1,
-  ) {}
-
-  start(): void {
-    this.timer = setInterval(() => {
-      if (this.up) this.step()
-    }, 100)
-  }
-
-  stop(): void {
-    if (this.timer !== null) clearInterval(this.timer)
-  }
-
-  /** `data` at `path` in copy `side`, as the service brought it there. */
-  arrive(side: 0 | 1, path: string, data: Buffer): void {
-    this.put(side, path, data)
-    this.base.set(path, data)
-  }
-
-  step(): void {
-    const a = files(this.dirs[0])
-    const b = files(this.dirs[1])
-    for (const path of new Set([...a.keys(), ...b.keys()])) {
-      const x = a.get(path)
-      const y = b.get(path)
-      const o = this.base.get(path)
-      if (same(x, y)) {
-        if (x === undefined) this.base.delete(path)
-        else this.base.set(path, x)
-        continue
-      }
-      const xMoved = !same(x, o)
-      const yMoved = !same(y, o)
-      if (xMoved && !yMoved) this.both(path, x)
-      else if (yMoved && !xMoved) this.both(path, y)
-      else if (x === undefined || y === undefined) this.both(path, x ?? y)
-      else {
-        const [kept, set] = this.wins === 0 ? [x, y] : [y, x]
-        this.both(path, kept)
-        this.both(path.replace(/(\.[^./]+)$/, ' 2$1'), set)
-      }
-    }
-  }
-
-  private both(path: string, data: Buffer | undefined): void {
-    this.put(0, path, data)
-    this.put(1, path, data)
-    if (data === undefined) this.base.delete(path)
-    else this.base.set(path, data)
-  }
-
-  private put(side: 0 | 1, path: string, data: Buffer | undefined): void {
-    const target = join(this.dirs[side], path)
-    if (data === undefined) {
-      rmSync(target, { force: true })
-      return
-    }
-    if (existsSync(target) && readFileSync(target).equals(data)) return
-    // Through a rename, as a sync service lands a file.
-    const staged = join(root, `sync-${side}`)
-    writeFileSync(staged, data)
-    mkdirSync(dirname(target), { recursive: true })
-    renameSync(staged, target)
-  }
-}
-
-const same = (x: Buffer | undefined, y: Buffer | undefined) => (x === undefined ? y === undefined : y !== undefined && x.equals(y))
-
-/** Every file under `dir`, by its path in it. */
-function files(dir: string, under = ''): Map<string, Buffer> {
-  const out = new Map<string, Buffer>()
-  for (const e of readdirSync(join(dir, under), { withFileTypes: true })) {
-    const path = under === '' ? e.name : `${under}/${e.name}`
-    if (e.isDirectory()) for (const [p, data] of files(dir, path)) out.set(p, data)
-    else if (e.isFile()) {
-      try {
-        out.set(path, readFileSync(join(dir, path)))
-      } catch {
-        // Gone since the listing.
-      }
-    }
-  }
-  return out
-}
-
 describe('the computer taking the role (E103)', () => {
   it('the computer taking the role reads no file it took as written already', async () => {
     const PAGE = 'aa000000-0000-4000-a000-000000000006'
@@ -382,7 +284,7 @@ describe('what moves the role (E103)', () => {
 })
 
 describe('two computers cut off from each other', () => {
-  let sync: Sync | null = null
+  let sync: FolderSync | null = null
   afterEach(() => sync?.stop())
 
   for (const wins of [0, 1] as const) {
@@ -390,7 +292,7 @@ describe('two computers cut off from each other', () => {
       const dirs = [join(root, 'copy-a'), join(root, 'copy-b')] as const
       for (const d of dirs) mkdirSync(d, { recursive: true })
       writeFolderText(dirs[0], ORG)
-      sync = new Sync(dirs, wins)
+      sync = new FolderSync(dirs, wins, root)
       sync.step()
       const at = async (name: string, dir: string) => {
         const s = createWorkspaceSession(join(root, `app-${name}`), 'build-1')
@@ -443,7 +345,7 @@ describe('two computers cut off from each other', () => {
 })
 
 describe("the note of a rename's catch-up (EA15b part 2d)", () => {
-  let sync: Sync | null = null
+  let sync: FolderSync | null = null
   afterEach(() => sync?.stop())
 
   // Decision 15: the computer that writes the files writes the note, and
@@ -462,7 +364,7 @@ describe("the note of a rename's catch-up (EA15b part 2d)", () => {
         `*** Phase 1\n${drawer(NODE)}*** A task naming it\n${drawer(HOLDER).replace(':END:', `:fase: [[id:${NODE}][Phase 1]]\n:END:`)}` +
         `** Properties\n${drawer(PROPERTIES_BLOCK_ID)}*** fase\n${drawer(FIELD).replace(':END:', ':TYPE: free\n:END:')}`,
     )
-    sync = new Sync(dirs, 0)
+    sync = new FolderSync(dirs, 0, root)
     sync.step()
     const at = async (name: string, dir: string) => {
       const s = createWorkspaceSession(join(root, `app-${name}`), 'build-1')
