@@ -249,6 +249,17 @@ describe('which computer writes the files', () => {
   }, 60_000)
 })
 
+describe('an edit made outside Aleph, read by the writer (#1845)', () => {
+  it('an edit made outside Aleph in the writer’s file reaches the other computer, though the reload’s save writes nothing', async () => {
+    const [a, b] = await two()
+    // Emacs replaces a heading's text in place: the writer reads it, and its index renders the file as it stands.
+    writeFileSync(org, file().replace('* Another note\n', '* Another note, renamed in Emacs\n'))
+    await until(() => contentOf(a, OTHER) === 'Another note, renamed in Emacs')
+    await until(() => contentOf(b, OTHER) === 'Another note, renamed in Emacs', 15_000)
+    expect(a.writesFiles()).toBe(true)
+  }, 60_000)
+})
+
 describe('a sync copy, taken away once its rows are held (#1845)', () => {
   let sync: FolderSync | null = null
   afterEach(() => sync?.stop())

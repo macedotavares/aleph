@@ -611,6 +611,8 @@ export function installSave(s: SessionOpen): void {
         s.writer.landed(labels)
         s.syncLabelsNote()
         s.document?.rendered()
+        // A reload's operations, which found the files as the index renders them, still reach the log (#1845).
+        if (s.document?.pending() === true) s.document.saved()
         s.role.wrote(new Map(), trashRecord(s.db)?.sha256 ?? null)
         s.captures.written()
         const waits = s.versionWaits()
