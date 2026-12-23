@@ -4,9 +4,9 @@ import SwiftUI
 // backlog #1772): the page's title, two lines at most, and its site; a tap opens the
 // address. The snapshot carries the pages of the cards the Mac shows, by address, and
 // the phone draws a card for each web link of a row whose page it carries, in the order
-// the text names them, as the Mac lists a row's cards. A row holding only an address
-// takes its page's title as its label, as the Mac labels it. The page's picture stays
-// on the Mac.
+// the text names them, as the Mac lists a row's cards. The row's text stays what the
+// file holds, as on the Mac, which writes a page's title into the file when it labels a
+// link. The page's picture stays on the Mac.
 
 nonisolated enum LinkCards {
     /// The web addresses a row's text names whose pages the snapshot carries, each once, in the text's order.
@@ -17,25 +17,6 @@ nonisolated enum LinkCards {
             guard case .web(let href) = run.kind, pages[href] != nil, seen.insert(href).inserted else { return nil }
             return href
         }
-    }
-
-    /// The title a row holding only an address shows for its link, as the Mac labels such a
-    /// row: its whole text one web link whose text is its own address, and its page carried
-    /// with a title. Nil for any other row: a link you labelled, or one inside a sentence.
-    static func label(of node: SnapshotNode, pages: [String: LinkPreview]) -> String? {
-        guard !pages.isEmpty, let runs = node.runs else { return nil }
-        let shown = runs.filter { !($0.kind == .text && $0.s.allSatisfy(\.isWhitespace)) }
-        guard shown.count == 1, case .web(let href) = shown[0].kind, isAddress(shown[0].s, of: href),
-              let title = pages[href]?.title?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !title.isEmpty, title != href else { return nil }
-        return title
-    }
-
-    /// Whether a link's text is its own address as written: the address, or the address without its scheme.
-    static func isAddress(_ text: String, of href: String) -> Bool {
-        let written = text.trimmingCharacters(in: .whitespaces)
-        if written == href { return true }
-        return ["https://", "http://"].contains { href.lowercased().hasPrefix($0) && String(href.dropFirst($0.count)) == written }
     }
 
     /// The site a card names under its title: the site's own name, or the address's host, `www.` off, as on the Mac.

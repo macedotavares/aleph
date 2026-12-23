@@ -2,10 +2,10 @@ import Foundation
 import Testing
 @testable import Aleph
 
-// A web link's card and its page's title on the phone (backlog #1772): the
-// snapshot's `linkPreviews` decoded, or left out by a snapshot from before
-// them; a row holding only an address labelled with its page's title, as the
-// Mac labels it; and a card for each web link whose page the snapshot carries.
+// A web link's card on the phone (backlog #1772): the snapshot's
+// `linkPreviews` decoded, or left out by a snapshot from before them; a row's
+// text kept as the file holds it, as on the Mac; and a card for each web link
+// whose page the snapshot carries.
 
 private let gardens = "https://example.org/gardens"
 private let signIn = "https://example.org/in"
@@ -48,7 +48,7 @@ private let snapshot = try! JSONDecoder().decode(GraphSnapshot.self, from: Data(
 private let pages = snapshot.linkPreviews ?? [:]
 private func row(_ id: String) -> SnapshotNode { snapshot.nodes[id]! }
 private func drawn(_ id: String, marks: [Range<Int>] = []) -> String {
-    String(RowText.string(of: row(id), tags: [:], marks: marks, pages: pages).characters)
+    String(RowText.string(of: row(id), tags: [:], marks: marks).characters)
 }
 
 @Test func theCardsPagesDecodeByAddress() {
@@ -65,31 +65,22 @@ private func drawn(_ id: String, marks: [Range<Int>] = []) -> String {
     // Its web link draws as before: its own text, no card.
     let step = try #require(fixture.nodes.values.first { $0.title == "See Ana run pnpm backlog and this, on the site" })
     #expect(LinkCards.addresses(of: step, pages: fixture.linkPreviews ?? [:]).isEmpty)
-    #expect(String(RowText.string(of: step, tags: fixture.tags, pages: fixture.linkPreviews ?? [:]).characters).hasSuffix("on the site"))
+    #expect(String(RowText.string(of: step, tags: fixture.tags).characters).hasSuffix("on the site"))
 }
 
-@Test func aRowHoldingOnlyAnAddressShowsItsPagesTitleAndKeepsItsIcon() {
-    #expect(LinkCards.label(of: row("alone"), pages: pages) == "Notes on gardens")
-    #expect(drawn("alone") == "Notes on gardens")
-    // The address as written without its scheme is still the address alone.
-    #expect(drawn("noScheme") == "Notes on gardens")
+@Test func aRowKeepsTheTextItsFileHoldsAndItsIconWhenItsPageIsCarried() {
+    // The Mac writes a page's title into the file when it labels a link, so the
+    // row shows the file's text, and the title stays in the card.
+    #expect(drawn("alone") == gardens)
+    #expect(drawn("noScheme") == "example.org/gardens")
+    #expect(drawn("labelled") == "My notes")
+    #expect(drawn("sentence") == "Read \(signIn), then \(gardens) and \(gardens)")
+    #expect(drawn("signInAlone") == signIn)
     // The site's icon still stands before the link, which still opens the address.
-    let pieces = RowText.pieces(of: row("alone"), tags: [:], pages: pages)
+    let pieces = RowText.pieces(of: row("alone"), tags: [:])
     #expect(pieces.first == .icon(href: gardens))
     guard case .text(let link) = pieces[1] else { Issue.record("no link after the icon"); return }
     #expect(link.runs.first?.link == URL(string: gardens))
-}
-
-@Test func aLabelledLinkALinkInASentenceAndAPageWithNoTitleKeepTheirText() {
-    #expect(drawn("labelled") == "My notes")
-    #expect(drawn("sentence") == "Read \(signIn), then \(gardens) and \(gardens)")
-    // A page behind a sign-in has no title: its address stays, as on the Mac.
-    #expect(drawn("signInAlone") == signIn)
-    #expect(drawn("uncarried") == "https://example.org/other")
-    // A search's result keeps the address, which its marks count in.
-    #expect(drawn("alone", marks: [0..<5]) == gardens)
-    // With no pages, as a snapshot from before them, the address alone keeps its text.
-    #expect(String(RowText.string(of: row("alone"), tags: [:]).characters) == gardens)
 }
 
 @Test func aRowHasACardForEachWebLinkWhosePageIsCarriedOnceInTheTextsOrder() {
@@ -104,7 +95,4 @@ private func drawn(_ id: String, marks: [Range<Int>] = []) -> String {
 @Test func aCardNamesTheSitesOwnNameOrTheAddressesHost() {
     #expect(LinkCards.site(of: gardens, page: pages[gardens]!) == "Example Journal")
     #expect(LinkCards.site(of: "https://www.example.org/in", page: LinkPreview()) == "example.org")
-    #expect(LinkCards.isAddress("example.org/gardens", of: gardens))
-    #expect(LinkCards.isAddress(gardens, of: gardens))
-    #expect(!LinkCards.isAddress("gardens", of: gardens))
 }

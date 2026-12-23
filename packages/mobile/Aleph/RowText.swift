@@ -22,13 +22,11 @@ nonisolated enum RowText {
     /// (docs/plans/web-link-pill.md).
     /// A search's result passes `marks`, what it found, and `from`, where its
     /// text starts (`MatchLine.cut`), both in UTF-16 offsets of the text.
-    /// `pages`, the snapshot's cards' pages: a row holding only an address
-    /// shows its page's title (`LinkCards.label`).
     static func text(
         of node: SnapshotNode, tags: [String: Tag], icons: [String: UIImage] = [:], isTag: Bool = false, showTags: Bool = true,
-        marks: [Range<Int>] = [], from: Int = 0, pages: [String: LinkPreview] = [:], linkIcon: (String) -> String? = { _ in nil }
+        marks: [Range<Int>] = [], from: Int = 0, linkIcon: (String) -> String? = { _ in nil }
     ) -> Text {
-        pieces(of: node, tags: tags, isTag: isTag, showTags: showTags, marks: marks, from: from, pages: pages, linkIcon: linkIcon).reduce(Text("")) { out, piece in
+        pieces(of: node, tags: tags, isTag: isTag, showTags: showTags, marks: marks, from: from, linkIcon: linkIcon).reduce(Text("")) { out, piece in
             switch piece {
             case .text(let a): out + Text(a)
             case .icon(let href): out + icon(for: href, icons: icons)
@@ -45,12 +43,9 @@ nonisolated enum RowText {
 
     static func pieces(
         of node: SnapshotNode, tags: [String: Tag], isTag: Bool = false, showTags: Bool = true,
-        marks: [Range<Int>] = [], from: Int = 0, pages: [String: LinkPreview] = [:], linkIcon: (String) -> String? = { _ in nil }
+        marks: [Range<Int>] = [], from: Int = 0, linkIcon: (String) -> String? = { _ in nil }
     ) -> [Piece] {
         let done = node.task == "done"
-        // A row holding only an address shows its page's title, as the Mac labels it; not on a
-        // search's result, whose marks count the address's own letters.
-        let titled = marks.isEmpty && from == 0 ? LinkCards.label(of: node, pages: pages) : nil
         func styled(_ run: AttributedString) -> Piece {
             var a = run
             if done {
@@ -107,7 +102,7 @@ nonisolated enum RowText {
                     out.append(.text(iconMark(icon)))
                 }
                 if case .web(let href) = run.kind {
-                    add(run.s, attributed(run, text: titled), icon: href)
+                    add(run.s, attributed(run), icon: href)
                 } else if formulaShown(run) != nil {
                     add(run.s, attributed(run), whole: true)
                 } else {
@@ -139,9 +134,9 @@ nonisolated enum RowText {
     /// The row's text alone, its marks left out.
     static func string(
         of node: SnapshotNode, tags: [String: Tag], isTag: Bool = false, showTags: Bool = true,
-        marks: [Range<Int>] = [], from: Int = 0, pages: [String: LinkPreview] = [:], linkIcon: (String) -> String? = { _ in nil }
+        marks: [Range<Int>] = [], from: Int = 0, linkIcon: (String) -> String? = { _ in nil }
     ) -> AttributedString {
-        pieces(of: node, tags: tags, isTag: isTag, showTags: showTags, marks: marks, from: from, pages: pages, linkIcon: linkIcon).reduce(into: AttributedString()) { out, piece in
+        pieces(of: node, tags: tags, isTag: isTag, showTags: showTags, marks: marks, from: from, linkIcon: linkIcon).reduce(into: AttributedString()) { out, piece in
             if case .text(let a) = piece { out += a }
         }
     }
@@ -224,8 +219,7 @@ nonisolated enum RowText {
         return out
     }
 
-    /// A run as drawn; `text`, when given, in place of its own (a web link's page title).
-    static func attributed(_ run: SnapshotRun, text: String? = nil) -> AttributedString {
+    static func attributed(_ run: SnapshotRun) -> AttributedString {
         var a: AttributedString
         switch run.kind {
         case .text:
@@ -241,7 +235,7 @@ nonisolated enum RowText {
             a.underlineStyle = Text.LineStyle(pattern: .solid, color: Ink.accentEdge)
         case .web(let href):
             // Its site's icon goes before it (`icon`), where the ↗ went after.
-            a = AttributedString(text ?? run.s)
+            a = AttributedString(run.s)
             a.link = URL(string: href)
             a.underlineStyle = Text.LineStyle(pattern: .solid, color: Ink.accentEdge)
         case .file:

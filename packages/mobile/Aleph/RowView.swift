@@ -267,7 +267,7 @@ struct RowContent: View {
     private var text: some View {
         (RowText.text(
             of: node, tags: graph.snapshot?.tags ?? [:], icons: graph.siteIcons, isTag: graph.derived.tagOf[id] != nil,
-            showTags: showTags, marks: marks, from: from, pages: graph.snapshot?.linkPreviews ?? [:], linkIcon: { graph.snapshot?.nodes[$0]?.icon }
+            showTags: showTags, marks: marks, from: from, linkIcon: { graph.snapshot?.nodes[$0]?.icon }
         ) + count)
             .font(font)
             .lineLimit(lines)
