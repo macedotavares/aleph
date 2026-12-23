@@ -80,7 +80,8 @@ struct CaptureSheet: View {
                             }
                     }
                     if !typed.tags.isEmpty {
-                        Text(RowText.tagChips(typed.tags, tags: graph.snapshot?.tags ?? [:]))
+                        RowText.chipText(RowText.tagChips(typed.tags, tags: graph.snapshot?.tags ?? [:]))
+                            .textRenderer(TagChipGrounds())
                     }
                     TextField("Note", text: $note)
                         .focused($focus, equals: .note)

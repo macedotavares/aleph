@@ -1,4 +1,4 @@
-# The tag icon as a one-glyph font for the phone (the backlog's item on the
+# The tag icon as a glyph of a font for the phone (the backlog's item on the
 # tag icon, your answer of 2026-11-15): a row draws its text and its tag
 # chips as one attributed string, which keeps the chips wrapping with the
 # text, and an attributed string holds a glyph where it can't hold an image
@@ -11,9 +11,14 @@
 # holds the desktop's within 0.75 px). Its line is Geist's, so a chip's
 # line keeps its height.
 #
+# A second glyph, blank, is the chip's padding on each side, the desktop's
+# 6 px at its 12 px caption (`.block-tag--readonly`, backlog #1777). It is
+# no space: a line never breaks beside it, and the line doesn't hang it past
+# the column's edge as it hangs a trailing no-break space.
+#
 # Run once with fontTools (`pip install fonttools`), from anywhere:
 #   python3 tag-glyph-font.py <out.ttf>
-# The font: family "Aleph Tag", the glyph at U+E000.
+# The font: family "Aleph Tag", the tag at U+E000, the padding at U+E001.
 
 import sys
 
@@ -42,6 +47,9 @@ ASCENT, DESCENT, X_HEIGHT, CAP_HEIGHT = 1005, -295, 530, 710
 BOX = round(UPM * 13 / 12)
 GAP = round(UPM * 2 / 12)
 CODEPOINT = 0xE000
+# The chip's padding: 6 px at 12 px.
+PAD = round(UPM * 6 / 12)
+PAD_CODEPOINT = 0xE001
 
 
 def drawn(pen, dx=0.0, dy=0.0):
@@ -65,11 +73,12 @@ def main(out: str) -> None:
     notdef = TTGlyphPen(None).glyph()
 
     fb = FontBuilder(UPM, isTTF=True)
-    fb.setupGlyphOrder([".notdef", "tag"])
-    fb.setupCharacterMap({CODEPOINT: "tag"})
-    fb.setupGlyf({".notdef": notdef, "tag": tag})
+    pad = TTGlyphPen(None).glyph()
+    fb.setupGlyphOrder([".notdef", "tag", "pad"])
+    fb.setupCharacterMap({CODEPOINT: "tag", PAD_CODEPOINT: "pad"})
+    fb.setupGlyf({".notdef": notdef, "tag": tag, "pad": pad})
     tag.recalcBounds(fb.font["glyf"])
-    fb.setupHorizontalMetrics({".notdef": (UPM // 2, 0), "tag": (BOX + GAP, tag.xMin)})
+    fb.setupHorizontalMetrics({".notdef": (UPM // 2, 0), "tag": (BOX + GAP, tag.xMin), "pad": (PAD, 0)})
     fb.setupHorizontalHeader(ascent=ASCENT, descent=DESCENT)
     fb.setupNameTable({"familyName": "Aleph Tag", "styleName": "Regular", "psName": "AlephTag-Regular",
                        "copyright": "The tag icon from Fluent UI System Icons, MIT License, Copyright (c) 2020 Microsoft Corporation"})
@@ -77,7 +86,7 @@ def main(out: str) -> None:
                 sxHeight=X_HEIGHT, sCapHeight=CAP_HEIGHT, fsType=0)
     fb.setupPost()
     fb.save(out)
-    print(f"{out}: ink {round(x1 - x0)}x{round(y1 - y0)} units, advance {BOX + GAP}, centre at {X_HEIGHT / 2}")
+    print(f"{out}: ink {round(x1 - x0)}x{round(y1 - y0)} units, advance {BOX + GAP}, centre at {X_HEIGHT / 2}, padding {PAD}")
 
 
 if __name__ == "__main__":

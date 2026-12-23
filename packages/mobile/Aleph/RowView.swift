@@ -59,7 +59,7 @@ struct RowView: View {
                         // The chips whole, then the path, a long one keeping its end (decision 17).
                         HStack(spacing: 0) {
                             if let chips {
-                                Text(chips).lineLimit(1).fixedSize()
+                                RowText.chipText(chips).textRenderer(TagChipGrounds()).lineLimit(1).fixedSize()
                             }
                             if chips != nil, s.crumbs != nil {
                                 Text("  ").font(Face.text(.footnote))
@@ -256,8 +256,8 @@ struct RowContent: View {
         }
     }
 
-    private var text: some View {
-        RowText.text(
+    @ViewBuilder private var text: some View {
+        let text = RowText.text(
             of: node, tags: graph.snapshot?.tags ?? [:], icons: graph.siteIcons, isTag: graph.derived.tagOf[id] != nil,
             showTags: showTags, marks: marks, from: from, linkIcon: { graph.snapshot?.nodes[$0]?.icon }
         )
@@ -267,6 +267,12 @@ struct RowContent: View {
             .foregroundStyle(Ink.ink)
             .tint(Ink.accentHover)
             .fixedSize(horizontal: false, vertical: true)
+        // Only a row with chips draws through the renderer that grounds them.
+        if showTags, node.tags?.isEmpty == false {
+            text.textRenderer(TagChipGrounds())
+        } else {
+            text
+        }
     }
 }
 
