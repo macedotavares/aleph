@@ -346,7 +346,7 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
     const node: SnapshotNode = { title: text.title, created: toMinute(created), updated: toMinute(updated ?? created) }
     if (text.runs !== undefined) node.runs = text.runs
     if (kind !== undefined) node.kind = kind
-    Object.assign(node, snapshotDate(kind, content), snapshotCode(kind, data.codeHeaders.get(id)))
+    Object.assign(node, snapshotDate(kind, content), snapshotCode(kind, data.codeHeaders.get(id), content))
     const note = data.notes.get(id)
     if (note !== undefined && note !== '') node.note = note
     const task = data.taskStates.get(id)
