@@ -19,6 +19,7 @@ import { workspaceService } from '../services/workspace-service.js'
 import { SuggestionRow } from './SuggestionRow.js'
 import { Icon } from './Icon.js'
 import { EmptyState } from './EmptyState.js'
+import { pointerMoved } from '../lib/pointer-moved.js'
 
 interface GlobalSearchProps {
   onClose: () => void
@@ -217,7 +218,7 @@ export function GlobalSearch({ onClose, insertTarget = null, initialQuery = '', 
         // The pointer selects a row by moving over it. A row the results
         // bring under a resting pointer gets a mouseenter too, and took the
         // selection from the best match, so Enter opened that row instead.
-        onMouseMove={() => { setSelectedIndex(i) }}
+        onMouseMove={(e) => { if (pointerMoved(e)) setSelectedIndex(i) }}
         // A click with Shift or Cmd opens as it does everywhere.
         onMouseDown={e => {
           e.preventDefault()
