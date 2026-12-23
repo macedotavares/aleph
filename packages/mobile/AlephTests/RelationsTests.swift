@@ -216,3 +216,103 @@ private func group(_ title: String, of id: String, cameThrough: String? = nil) a
     #expect(try await group("Extended by", of: "tg-book") == ["tg-poem", "tg-novel"])
     #expect(try await group("Extended by", of: "tg-poem") == nil)
 }
+
+// "Unlinked mentions" as the Mac lists them (backlog #1801, step 4, `unlinked-mentions.ts`): the rows whose text says
+// one of a page's names, whole words in order, outside every link, with no link to the page; one entry a place.
+
+/// A page, `pg` ("Lantern", also "Old lamp"), and the rows around it, each edited at the time its comment gives:
+/// - `r1` (10) says it under Home and Lake; `r2` (20) says "Lanterns", another word; `r3` (30) links to the page;
+///   `r4` (40) says it only as another link's label; `r5` (50) says it beside a link elsewhere; `r6` (60) is code;
+///   `r7` (70) says "lantern," with its comma; `r8` (80) says "old lamp" under the Library and Home; `r9` (90) says
+///   "Old lamp" in the Library alone; `r10` (100) says it as a web address's label; `r12` (130) as a link's label
+///   with an accent, and `r13` (140) with its link holding "tern"; `val`, a value with no row, says it.
+/// - The tag #lantern, and the field "Glowing", which `r11` names; "Ana" (also "Aninha"), "Zoé", "Zoe" and
+///   "Mid-year review", with rows saying each.
+private func unlinkedGraph() throws -> GraphSnapshot {
+    func n(_ title: String, created: Int = 0, updated: Int = 0, _ extra: String = "") -> String {
+        "{\"title\":\"\(title)\",\"created\":\(created),\"updated\":\(updated)\(extra)}"
+    }
+    func rows(_ ids: String...) -> String { ",\"rows\":[" + ids.map { "{\"id\":\"\($0)\"}" }.joined(separator: ",") + "]" }
+    func runs(_ list: String...) -> String { ",\"runs\":[" + list.joined(separator: ",") + "]" }
+    func text(_ s: String) -> String { "{\"t\":\"text\",\"s\":\"\(s)\"}" }
+    func link(_ s: String, _ id: String) -> String { "{\"t\":\"link\",\"s\":\"\(s)\",\"id\":\"\(id)\"}" }
+    func web(_ s: String) -> String { "{\"t\":\"web\",\"s\":\"\(s)\",\"href\":\"https://example.org\"}" }
+    let json = """
+    {"version":1,"writtenAt":0,"orgSha256":"","resultsSha256":"",
+     "roots":{"home":"home","library":"lib","calendar":"cal","tags":"tagsroot","pinned":[]},
+     "days":{},
+     "tags":{"lantern":{"id":"tg-lantern"}},
+     "fields":{"f-glow":{"name":"Glowing","type":"free","multi":false}},
+     "nodes":{
+      "\(root)":\(n("Root", rows("home", "lib", "tagsroot", properties, favorites, "cal"))),
+      "home":\(n("Home", rows("pg", "lake", "r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8", "r10", "r11", "r12", "r13", "h1", "ana", "ra1", "ra2", "zoe", "rz", "mid", "rm1", "rm2"))),
+      "lake":\(n("Lake", created: 1, rows("r1"))),
+      "lib":\(n("Library", rows("r8", "r9"))),
+      "\(favorites)":\(n("Favorites", rows("r1"))),
+      "\(properties)":\(n("Properties", rows("f-glow"))),
+      "cal":\(n("Calendar")),
+      "tagsroot":\(n("Tags", rows("tg-lantern"))),
+      "tg-lantern":\(n("lantern")), "f-glow":\(n("Glowing")),
+      "pg":\(n("Lantern", ",\"aliases\":[\"Old lamp\"]")),
+      "r1":\(n("Lantern fair", updated: 10)),
+      "r2":\(n("Lanterns at dusk", updated: 20)),
+      "r3":\(n("Saw the Lantern", updated: 30, runs(text("Saw the "), link("Lantern", "pg")))),
+      "r4":\(n("Bought a Lantern", updated: 40, runs(text("Bought a "), link("Lantern", "lake")))),
+      "r5":\(n("Lantern near it", updated: 50, runs(text("Lantern near "), link("it", "lake")))),
+      "r6":\(n("lantern", updated: 60, ",\"kind\":\"code\"")),
+      "r7":\(n("The lantern, lit.", updated: 70)),
+      "r8":\(n("an old lamp here", updated: 80)),
+      "r9":\(n("Old lamp", updated: 90)),
+      "r10":\(n("Read Lantern", updated: 100, runs(text("Read "), web("Lantern")))),
+      "r11":\(n("Glowing embers lantern", updated: 110)),
+      "r12":\(n("Bought a Lántern", updated: 130, runs(text("Bought a "), link("Lántern", "lake")))),
+      "r13":\(n("Lantern", updated: 140, runs(text("Lan"), link("tern", "lake")))),
+      "h1":\(n("Holder", ",\"fields\":[{\"field\":\"f-glow\",\"values\":[\"val\"]}]")),
+      "val":\(n("Lantern lit", updated: 120)),
+      "ana":\(n("Ana", ",\"aliases\":[\"Aninha\"]")),
+      "ra1":\(n("Ana came", updated: 1)), "ra2":\(n("Aninha came", updated: 2)),
+      "zoe":\(n("Zoé")), "zoe3":\(n("Zoe")), "rz":\(n("Zoe sang", updated: 3)),
+      "mid":\(n("Mid-year review")),
+      "rm1":\(n("Mid year review!", updated: 4)), "rm2":\(n("mid-year plans", updated: 5))}}
+    """
+    return try JSONDecoder().decode(GraphSnapshot.self, from: Data(json.utf8))
+}
+
+/// A page's Unlinked mentions, each its row's node and the place it is listed at.
+private func unlinked(of id: String) async throws -> [String] {
+    let s = try unlinkedGraph()
+    let derived = await Derived.of(s)
+    return SearchIndex.build(s).unlinked(of: id, in: derived.relations).map { "\($0.node)@\($0.place ?? "")" }
+}
+
+@Test func unlinkedMentionsListTheRowsSayingAPagesNamesOutsideLinksOneEntryAPlaceNewestFirst() async throws {
+    // r9 in the Library alone; r8 under Home only, its Library entry left out; r1 at Home and at Lake, Favorites left
+    // out; the tag's own row under Tags says "lantern" too.
+    let listed = try await unlinked(of: "pg")
+    #expect(listed == ["r11@home", "r9@lib", "r8@home", "r7@home", "r5@home", "r1@home", "r1@lake", "tg-lantern@tagsroot"], "\(listed)")
+}
+
+@Test func unlinkedMentionsLeaveOutALinkedRowANameInsideALinkAnotherWordCodeAndAValue() async throws {
+    let listed = Set(try await unlinked(of: "pg").map { String($0.prefix { $0 != "@" }) })
+    // r2 says "Lanterns"; r3 links to the page; r4, r10 and r12 say it as a link's or an address's label, r12's with
+    // an accent; r13's link holds half of the word; r6 is code; val lives in a field alone; the page says its own name.
+    for id in ["r2", "r3", "r4", "r6", "r10", "r12", "r13", "val", "pg"] { #expect(!listed.contains(id), "\(id)") }
+}
+
+@Test func unlinkedMentionsSkipNamesUnderFourBytes() async throws {
+    // "Ana" is three bytes: only its other name, "Aninha", is looked for.
+    #expect(try await unlinked(of: "ana") == ["ra2@home"])
+    // "Zoé" is four bytes in UTF-8 and "Zoe" three: the first is looked for, as a word with its accent off.
+    #expect(try await unlinked(of: "zoe") == ["rz@home"])
+    #expect(try await unlinked(of: "zoe3").isEmpty)
+}
+
+@Test func unlinkedMentionsReadPunctuationAsTheMacsWordsDo() async throws {
+    // "Mid-year review" is the words mid, year, review, in that order: "Mid year review!" says it, "mid-year plans" doesn't.
+    #expect(try await unlinked(of: "mid") == ["rm1@home"])
+}
+
+@Test func aTagsPageAndAFieldsPageListNoUnlinkedMentions() async throws {
+    #expect(try await unlinked(of: "tg-lantern").isEmpty)
+    #expect(try await unlinked(of: "f-glow").isEmpty)
+}

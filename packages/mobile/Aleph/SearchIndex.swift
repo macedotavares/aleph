@@ -67,6 +67,11 @@ nonisolated struct SearchIndex: Sendable {
     /// The entry a row stands for: the node its sole link names, past `ids` when that node isn't indexed.
     private var foldKey: [Int32] = []
     private var extraIds: [String] = []
+    /// The rows the entries leave out, a few: the roots, and each tag's Fields, Options and Template.
+    private var unindexed: [String] = []
+    /// What Unlinked mentions ask of each entry, kept so a page's list reads no node it can leave out: 1, it can
+    /// be listed (a row of a list, neither code nor a field's definition); 2, its text holds a link, an address or a file.
+    private var mentionable: [UInt8] = []
 
     /// The distinct words, sorted by their UTF-8 bytes, and the ascending entries holding each.
     private var vocab: [String] = []
@@ -154,8 +159,11 @@ nonisolated struct SearchIndex: Sendable {
         var calendarRank: [Int32: Int] = [:]
         var entryOf: [String: Int32] = [:]
         for (id, node) in s.nodes {
-            if left.contains(id) { continue }
-            if let kind = node.kind, ["fields", "options", "template"].contains(kind) { continue }
+            if left.contains(id) || ["fields", "options", "template"].contains(node.kind ?? "") {
+                // A row search leaves out can still say a page's name: the Mac's Unlinked mentions list it.
+                if parents[id] != nil { x.unindexed.append(id) }
+                continue
+            }
             let e = Int32(x.ids.count)
             entryOf[id] = e
             let title = SearchWords.searchWords(node.title)
@@ -167,6 +175,7 @@ nonisolated struct SearchIndex: Sendable {
             x.notes.append(note)
             x.tagged.append(!(node.tags ?? []).isEmpty)
             x.updated.append(node.updated)
+            x.mentionable.append(Self.mentionable(id, node, in: s, parents: parents))
             x.titleUnits.append(units(title))
             x.aliasUnits.append(names.map(units))
             if yearSet.contains(id) {
@@ -449,6 +458,142 @@ nonisolated struct SearchIndex: Sendable {
         }
         for e in nearEntries { take(e, .near, near) }
         return SearchFound(results: results, total: total)
+    }
+
+    // MARK: Unlinked mentions
+
+    /// The names a page's Unlinked mentions look for (`mentionMatch`, `nodeNames`): its text as a label reads it
+    /// and its other names, each of 4 UTF-8 bytes or more, as their words. A formula goes by its name, and a
+    /// search with no title of its own by none.
+    static func mentionNames(of node: SnapshotNode) -> [[String]] {
+        var main = node.kind == "formula" ? (node.formula?.name ?? node.title) : node.title
+        if node.kind == "search" && main == "Untitled search" { main = "" }
+        let all = [main.trimmingCharacters(in: .whitespacesAndNewlines)] + (node.aliases ?? [])
+        return all.filter { $0.utf8.count >= 4 }.map(SearchWords.searchWords).filter { !$0.isEmpty }
+    }
+
+    /// An entry's `mentionable` flags.
+    private static func mentionable(_ id: String, _ node: SnapshotNode, in s: GraphSnapshot, parents: [String: [String]]) -> UInt8 {
+        let listed = parents[id] != nil && node.kind != "code" && s.fields[id] == nil
+        return (listed ? 1 : 0) | (holdsSpans(node) ? 2 : 0)
+    }
+
+    /// Whether a row's text holds a link, an address or a file: the Mac's `MAY_HOLD_SPANS`.
+    private static func holdsSpans(_ node: SnapshotNode) -> Bool {
+        node.runs?.contains { run in
+            switch run.kind {
+            case .link, .web, .file: true
+            case .text, .code: false
+            }
+        } ?? false
+    }
+
+    /// Whether a run is one Unlinked mentions read past (`blankLinkSpans`): a link, a web address, a file, a formula.
+    private static func blanked(_ run: SnapshotRun) -> Bool {
+        switch run.kind {
+        case .link, .web, .file: true
+        case .text: run.formula != nil
+        case .code: false
+        }
+    }
+
+    /// A row's words with its links, web addresses, files and formulas made spaces (`blankLinkSpans`), so no
+    /// word of it reads from inside one.
+    static func wordsOutsideLinks(_ runs: [SnapshotRun]) -> [String] {
+        var text = ""
+        for run in runs { text += blanked(run) ? " " : run.s }
+        return SearchWords.searchWords(text)
+    }
+
+    /// Of a row whose text says one of `names` as the index reads it, its links by their labels, whether it still
+    /// says one with its links, addresses, files and formulas made spaces, and has no link to `page` (the Mac's
+    /// `unlinkedText`). `ascii`: every word of the names is ASCII, so a label's lower case is its folded words.
+    static func saysOutsideLinks(_ node: SnapshotNode, page: String, names: [[String]], ascii: Bool) -> Bool {
+        guard let runs = node.runs, holdsSpans(node) else { return true }
+        for run in runs {
+            if case .link(let id) = run.kind, id == page { return false }
+        }
+        if ascii && blankingKeeps(runs, names) { return true }
+        let words = wordsOutsideLinks(runs)
+        for name in names where SearchWords.holdsInOrder(words, name) { return true }
+        return false
+    }
+
+    /// Whether making the row's blanked runs spaces leaves every name its text says said, without reading its words
+    /// again: each such run is ASCII, holds none of the names' words even inside another, and starts and ends where
+    /// a word does. The words a match is made of then all come from the runs kept, side by side as before.
+    private static func blankingKeeps(_ runs: [SnapshotRun], _ names: [[String]]) -> Bool {
+        func wordy(_ s: Unicode.Scalar?) -> Bool {
+            guard let s else { return false }
+            return SearchWords.isLetterOrNumber(s) || SearchWords.isMark(s)
+        }
+        var before: Unicode.Scalar? = nil
+        for (i, run) in runs.enumerated() {
+            if blanked(run) {
+                guard run.s.utf8.allSatisfy({ $0 < 0x80 }) else { return false }
+                let lower = run.s.lowercased()
+                for name in names {
+                    for word in name where lower.contains(word) { return false }
+                }
+                let first = run.s.unicodeScalars.first, last = run.s.unicodeScalars.last
+                if wordy(before) && wordy(first) { return false }
+                if i + 1 < runs.count, wordy(last), wordy(runs[i + 1].s.unicodeScalars.first) { return false }
+            }
+            before = run.s.unicodeScalars.last ?? before
+        }
+        return true
+    }
+
+    /// "Unlinked mentions" (`unlinked-mentions.ts`): the rows whose text says one of the page's names, its words
+    /// whole and in order, outside every link, with no link to the page, one entry a place in "Mentioned in"'s
+    /// order. None on a tag's page or a field's. The candidates are each name's rarest word's nodes, as the
+    /// Mac's full-text index finds them, kept when their text says a name as the index reads it; a row holding
+    /// a link, an address or a file is read again with those made spaces (`MAY_HOLD_SPANS`). Left out: the page
+    /// itself, code, a field's definition, a value with no row.
+    func unlinked(of id: String, in relations: RelationIndex) -> [RelationIndex.Entry] {
+        guard let s = snapshot, let page = s.nodes[id], tagOf[id] == nil, s.fields[id] == nil else { return [] }
+        let names = Self.mentionNames(of: page)
+        if names.isEmpty { return [] }
+        let ascii = names.allSatisfy { $0.allSatisfy { $0.utf8.allSatisfy { $0 < 0x80 } } }
+        var candidates: [Int32] = []
+        for name in names {
+            let held = name.map { vocabIndex[$0] }
+            // A word no node holds: no row says this name.
+            guard !held.contains(where: { $0 == nil }) else { continue }
+            let rarest = held.compactMap { $0 }.min { postings[$0].count < postings[$1].count }!
+            candidates += postings[rarest]
+        }
+        if names.count > 1 {
+            candidates.sort()
+            candidates = candidates.reduce(into: []) { out, e in if out.last != e { out.append(e) } }
+        }
+        func says(_ words: [String]) -> Bool {
+            for name in names where SearchWords.holdsInOrder(words, name) { return true }
+            return false
+        }
+        // Each row found, with its last edit, for the list's order: the newest edit first, then by id.
+        var found: [(id: String, updated: Double)] = []
+        for e32 in candidates {
+            let e = Int(e32)
+            let flags = mentionable[e]
+            guard flags & 1 != 0, ids[e] != id, says(titles[e]) else { continue }
+            if flags & 2 != 0 {
+                guard let node = s.nodes[ids[e]], Self.saysOutsideLinks(node, page: id, names: names, ascii: ascii) else { continue }
+            }
+            found.append((ids[e], updated[e]))
+        }
+        for cid in unindexed where cid != id {
+            guard let node = s.nodes[cid], node.kind != "code", s.fields[cid] == nil, says(SearchWords.searchWords(node.title)),
+                  Self.saysOutsideLinks(node, page: id, names: names, ascii: ascii) else { continue }
+            found.append((cid, node.updated))
+        }
+        found.sort { a, b in a.updated != b.updated ? a.updated > b.updated : a.id < b.id }
+        return relations.placed(sorted: found.map(\.id))
+    }
+
+    /// `unlinked(of:in:)` off the main thread, for a page to take when it lands.
+    @concurrent func unlinkedLater(of id: String, in relations: RelationIndex) async -> [RelationIndex.Entry] {
+        unlinked(of: id, in: relations)
     }
 
     // MARK: Path

@@ -219,6 +219,34 @@ describe('a snapshot checked against its format', () => {
       ).toEqual(['nodes.page.coordinates is not a latitude and a longitude'])
   })
 
+  it('takes the Calendar levels’ tags, a copy’s Template row and the rows a node keeps out, and names one that is wrong (backlog #1586)', () => {
+    const withTemplate = (s: Json) => {
+      s['calendarTags'] = { day: 'task', month: 'task' }
+      Object.assign(node(s, 'page'), { templateSource: 'home', templateDeleted: ['home'] })
+    }
+    expect(problemsAfter(withTemplate)).toEqual([])
+    const after = (change: (s: Json) => void) =>
+      problemsAfter((s) => {
+        withTemplate(s)
+        change(s)
+      })
+    expect(after((s) => void (s['calendarTags'] = 'task'))).toEqual(['calendarTags is not an object'])
+    expect(after((s) => void (s['calendarTags'] = { week: 'task' }))).toEqual(['calendarTags holds week, which is no Calendar level'])
+    expect(after((s) => void (s['calendarTags'] = { day: 3 }))).toEqual(["calendarTags.day is not a tag's name"])
+    expect(after((s) => void (s['calendarTags'] = { day: 'journal' }))).toEqual(['calendarTags.day names no tag: journal'])
+    expect(after((s) => void (node(s, 'page')['templateSource'] = 'gone'))).toEqual(['nodes.page.templateSource names no node: gone'])
+    expect(after((s) => void (node(s, 'page')['templateDeleted'] = 'home'))).toEqual(['nodes.page.templateDeleted is not a list'])
+    expect(after((s) => void (node(s, 'page')['templateDeleted'] = ['home', 'gone']))).toEqual(['nodes.page.templateDeleted[1] names no node: gone'])
+    // A snapshot written before the keys has none of them, and is the format still.
+    expect(problemsAfter(() => {})).toEqual([])
+  })
+
+  it('takes the rows a view hides from a list, and names one that is wrong (backlog #1586)', () => {
+    expect(problemsAfter((s) => void (node(s, 'home')['hiddenRows'] = ['page']))).toEqual([])
+    expect(problemsAfter((s) => void (node(s, 'home')['hiddenRows'] = 'page'))).toEqual(['nodes.home.hiddenRows is not a list'])
+    expect(problemsAfter((s) => void (node(s, 'home')['hiddenRows'] = ['page', 'gone']))).toEqual(['nodes.home.hiddenRows[1] names no node: gone'])
+  })
+
   it('names a node that is wrong in its title, times, kind or task', () => {
     expect(problemsAfter((s) => void (s['nodes'] = { ...(s['nodes'] as Json), page: 'x' }))).toContain('nodes.page is not an object')
     expect(problemsAfter((s) => void (node(s, 'page')['title'] = 4))).toEqual(['nodes.page.title is not a string'])

@@ -31,7 +31,7 @@ nonisolated extension GraphSnapshot {
     static let knownVersion = 1
 
     enum CodingKeys: String, CodingKey, CaseIterable {
-        case version, writtenAt, orgSha256, resultsSha256, roots, days, tags, fields, nodes, siteIcons, linkPreviews
+        case version, writtenAt, orgSha256, resultsSha256, roots, days, tags, fields, nodes, siteIcons, linkPreviews, calendarTags
     }
 
     init(from decoder: Decoder) throws {
@@ -51,6 +51,18 @@ nonisolated extension GraphSnapshot {
         nodes = try c.decode([String: SnapshotNode].self, forKey: .nodes)
         siteIcons = c.lenient([String: String].self, .siteIcons)
         linkPreviews = c.lenient([String: LinkPreview].self, .linkPreviews)
+        calendarTags = c.lenient(CalendarTags.self, .calendarTags)
+    }
+}
+
+nonisolated extension CalendarTags {
+    enum CodingKeys: String, CodingKey, CaseIterable { case year, month, day }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        year = c.lenient(String.self, .year)
+        month = c.lenient(String.self, .month)
+        day = c.lenient(String.self, .day)
     }
 }
 
@@ -111,6 +123,7 @@ nonisolated extension SnapshotNode {
     enum CodingKeys: String, CodingKey, CaseIterable {
         case title, runs, kind, note, task, closedAt, created, updated, tags, aliases, fields, rows, results, orphan
         case madeAt, places, coordinates, filter, formula, icon, cover, layout, date, implied, hidden, view, codeLanguage, cards
+        case templateSource, templateDeleted, hiddenRows
     }
 
     init(from decoder: Decoder) throws {
@@ -146,6 +159,9 @@ nonisolated extension SnapshotNode {
         view = c.lenient(SnapshotView.self, .view)
         codeLanguage = c.lenient(String.self, .codeLanguage)
         cards = c.lenient(SnapshotCards.self, .cards)
+        templateSource = c.lenient(String.self, .templateSource)
+        templateDeleted = c.lenient([String].self, .templateDeleted)
+        hiddenRows = c.lenient([String].self, .hiddenRows)
     }
 }
 

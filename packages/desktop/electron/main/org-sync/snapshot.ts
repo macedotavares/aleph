@@ -67,6 +67,7 @@ import { loadSerializeData } from './serialize-data.js'
 import { snapshotDate, snapshotField } from './snapshot-dates.js'
 import { withFieldTables } from './snapshot-fields.js'
 import { withRelations } from './snapshot-relations.js'
+import { withTemplates } from './snapshot-template.js'
 import { formulaNodesOf, withFormulas, withLists } from './snapshot-formulas.js'
 import { snapshotView } from './snapshot-view.js'
 import type { SnapshotBuilds, SnapshotBuilt, SnapshotWorked } from './snapshot-builds.js'
@@ -308,8 +309,12 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
     if (!readViews.has(id)) readViews.set(id, getBlockView(db, id))
     return readViews.get(id) ?? null
   }
-  const rowsOf = (parent: string): NonNullable<SnapshotNode['rows']> => {
-    let ids = (data.children.get(parent) ?? []).filter(id => reached.has(id))
+  // A list's rows as its view shows them, and those it hides (done tasks under
+  // Done hidden), in the file's order: the list's structure, which a day's
+  // Template rows are matched against (backlog #1586).
+  const rowsOf = (parent: string): { rows: NonNullable<SnapshotNode['rows']>; hidden: string[] } => {
+    const all = (data.children.get(parent) ?? []).filter(id => reached.has(id))
+    let ids = all
     const view = viewOf(parent)
     if (view !== null && ids.length > 0) {
       ids = placeInView(ctx, view, ids.map(id => viewRow(data, id, parent)))
@@ -317,7 +322,8 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
         .sort((a, b) => (a.row.view?.rank ?? a.index) - (b.row.view?.rank ?? b.index))
         .map(e => e.row.block.id)
     }
-    return ids.map(id => {
+    const shown = new Set(ids)
+    const rows = ids.map(id => {
       const ref = data.referencePlacements.has(placementKey(id, parent))
       const c = counts.get(id)
       const target = linkOnly.get(id)
@@ -325,6 +331,7 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
       const clone = cloneRule(parent, ref, c) || cloneRule(parent, false, t)
       return { id, ...(clone ? { clone: true as const } : {}) }
     })
+    return { rows, hidden: all.filter(id => !shown.has(id)) }
   }
 
   const fields = new Map(data.propDefs.map(def => [def.id, snapshotField(def, typeOf(def.type))] as const))
@@ -374,8 +381,9 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
         if (f.field.startsWith('key:') && !fields.has(f.field)) fields.set(f.field, { name: f.field.slice(4), type: 'free', multi: true })
       }
     }
-    const rows = rowsOf(id)
+    const { rows, hidden } = rowsOf(id)
     if (rows.length > 0) node.rows = rows
+    if (hidden.length > 0) node.hiddenRows = hidden
     Object.assign(node, snapshotView(id, viewOf(id), fields))
     if (orphans.has(id)) node.orphan = true
     const madeAt = madeAtOf.get(id)
@@ -403,7 +411,7 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
     })
   }
 
-  return withRelations(db, withFieldTables(db, data.propDefs, {
+  return withTemplates(db, data, withRelations(db, withFieldTables(db, data.propDefs, {
     version: 1,
     writtenAt: Date.now(),
     orgSha256: record.sha256,
@@ -420,7 +428,7 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
     tags: Object.fromEntries(tags),
     fields: Object.fromEntries(fields),
     nodes,
-  }))
+  })))
 }
 
 // --- the search results -------------------------------------------------------------

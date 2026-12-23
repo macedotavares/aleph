@@ -1,4 +1,5 @@
 import type { Emphasis } from '../org-code.js'
+import type { CalendarLevel } from '../calendar-names.js'
 import type { DateShow } from '../date-value.js'
 import type { BlockKind, PrimitiveType, TaskState } from './block.js'
 import type { TagColorValue } from './tag-color.js'
@@ -79,7 +80,18 @@ export interface GraphSnapshot {
    * are none.
    */
   linkPreviews?: Record<string, SnapshotLinkPreview>
+  /**
+   * The tag each Calendar level gives its nodes (Settings › Calendar,
+   * docs/plans/calendar-tags.md), by name, a key of `tags`: a level with none
+   * is left out, and the key with it when no level has one. A day draws its
+   * level's tag's Template rows from it, the day the snapshot holds no node
+   * for too (backlog #1586).
+   */
+  calendarTags?: SnapshotCalendarTags
 }
+
+/** Each Calendar level's tag, by name. */
+export type SnapshotCalendarTags = Partial<Record<CalendarLevel, string>>
 
 /**
  * A web page as its card shows it on the Mac. A card with no `title` is a
@@ -166,6 +178,13 @@ export interface SnapshotNode {
    */
   rows?: Array<{ id: string; clone?: true }>
   /**
+   * The rows under it that its view leaves out of `rows` (done tasks while
+   * it hides them), by id, in the file's order. A list's structure holds
+   * them still: a day's Template rows count a hidden copy as a copy
+   * (backlog #1586).
+   */
+  hiddenRows?: string[]
+  /**
    * A search node's results, in its order. On a formula node whose value is
    * a list of nodes (FX6, docs/plans/fx6-nodes-and-lists.md D30), the list's
    * first nodes that the snapshot holds, in the list's order.
@@ -236,6 +255,18 @@ export interface SnapshotNode {
    * while one holds no value, it shows nowhere.
    */
   hidden?: string[]
+  /**
+   * On a copy of a tag's Template row, that row's id (`:TEMPLATE_SOURCE:`),
+   * when the snapshot holds it: a day holding the copy draws no row for it
+   * (backlog #1586).
+   */
+  templateSource?: string
+  /**
+   * The Template rows taken out of it (`:TEMPLATE_DELETED:`,
+   * docs/plans/template-rows-you-delete.md), by id, those the snapshot holds:
+   * a day draws none of them, nor the rows under them.
+   */
+  templateDeleted?: string[]
 }
 
 /**

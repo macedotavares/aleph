@@ -121,13 +121,21 @@ private struct RelationsFixture: Decodable {
 @Test func aPagesGroupsMatchTheMacsGroupForGroup() async throws {
     let fixture = try JSONDecoder().decode(RelationsFixture.self, from: try repoFile("shared/fixtures/relations.json"))
     let derived = await Derived.of(fixture.snapshot)
-    // Unlinked mentions come in a later step, and the phone lists no Clippings.
-    let notYet: Set<String> = ["Unlinked mentions", "Clippings", "Clipped from", "Other clippings"]
+    let search = SearchIndex.build(fixture.snapshot)
+    // The phone lists no Clippings.
+    let notYet: Set<String> = ["Clippings", "Clipped from", "Other clippings"]
     var compared = 0
     var differences: [String] = []
     for (id, page) in fixture.nodes.sorted(by: { $0.key < $1.key }) {
-        let mac = page.groups.filter { !notYet.contains($0.title) }
-        let phone = derived.relations.groups(of: id, cameThrough: page.cameThrough)
+        // A node the snapshot leaves out, an empty day, is no row the phone can list: the Mac's Unlinked mentions
+        // of a year list its empty days, since their text says the year.
+        let mac = page.groups.filter { !notYet.contains($0.title) }.map { g in
+            RelationsFixture.Group(title: g.title, entries: g.entries.filter { fixture.snapshot.nodes[$0] != nil })
+        }
+        var phone = derived.relations.groups(of: id, cameThrough: page.cameThrough)
+        // Unlinked mentions land last, from the search index (step 4).
+        let unlinked = search.unlinked(of: id, in: derived.relations)
+        if !unlinked.isEmpty { phone.append(RelationIndex.Group(title: RelationIndex.unlinkedTitle, kind: .unlinked, entries: unlinked)) }
         compared += mac.count
         let title = fixture.snapshot.nodes[id]?.title ?? id
         if phone.map(\.title) != mac.map(\.title) {

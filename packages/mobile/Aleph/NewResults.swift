@@ -54,7 +54,8 @@ nonisolated struct Looks {
     static func active(page: String, in snapshot: GraphSnapshot, rows: [VisibleRow], open: Set<String>) -> [String: Active] {
         var out: [String: Active] = [:]
         if let node = snapshot.nodes[page], node.kind == "search" { out[Self.page] = Active(node: page, results: node.results ?? []) }
-        for row in rows where row.values == nil && row.cards == nil && open.contains(row.id) {
+        // A drawn search is no search's look: it shows no results (`DrawnTemplate`).
+        for row in rows where row.values == nil && row.cards == nil && !row.drawn && open.contains(row.id) {
             if let node = snapshot.nodes[row.node], node.kind == "search" { out[row.id] = Active(node: row.node, results: node.results ?? []) }
         }
         return out

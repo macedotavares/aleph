@@ -9,9 +9,9 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 842, most imported first.
+Showing 50 of 843, most imported first.
 
-- `present` (function) packages/shared/src/present.ts, 263 files
+- `present` (function) packages/shared/src/present.ts, 264 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 103 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 90 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 84 files
@@ -54,11 +54,11 @@ Showing 50 of 842, most imported first.
 - `calendarLabel` (function) packages/shared/src/calendar-names.ts, 13 files
 - `hostTimeZone` (function) packages/shared/src/time-zone.ts, 13 files
 - `BlockProperty` (interface) packages/shared/src/types/block.ts, 12 files
+- `GraphSnapshot` (interface) packages/shared/src/types/snapshot.ts, 12 files
 - `ListWindow` (interface) packages/shared/src/types/list-window.ts, 12 files
 - `rankByWords` (function) packages/shared/src/search-words.ts, 12 files
 - `CalendarDay` (interface) packages/shared/src/types/calendar-day.ts, 11 files
 - `FieldAddress` (interface) packages/shared/src/types/block.ts, 11 files
-- `GraphSnapshot` (interface) packages/shared/src/types/snapshot.ts, 11 files
 - `TagColorValue` (type) packages/shared/src/types/tag-color.ts, 11 files
 - `WorkspaceStatus` (interface) packages/shared/src/types/workspace.ts, 11 files
 
@@ -77,11 +77,11 @@ Showing 40 of 120, most imported first.
 - `parse` (function) packages/org/src/parse.ts, 6 files
 - `FragmentNode` (interface) packages/org/src/fragment.ts, 5 files
 - `LIBRARY_DIR` (const) packages/org/src/folder.ts, 5 files
+- `SerializeData` (interface) packages/org/src/serialize-types.ts, 5 files
 - `parseSolePlacementHeading` (function) packages/org/src/links.ts, 5 files
 - `yearFile` (function) packages/org/src/folder.ts, 5 files
 - `PartRead` (interface) packages/org/src/part.ts, 4 files
 - `PropertyDef` (interface) packages/org/src/serialize-types.ts, 4 files
-- `SerializeData` (interface) packages/org/src/serialize-types.ts, 4 files
 - `buildPropertySlugIndex` (function) packages/org/src/slugify.ts, 4 files
 - `createdOfId` (function) packages/org/src/timestamp.ts, 4 files
 - `normalizeNote` (function) packages/org/src/note.ts, 4 files
@@ -133,7 +133,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1816, most imported first.
+Showing 60 of 1817, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 157 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 140 files
