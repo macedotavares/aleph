@@ -124,6 +124,7 @@ describe('the workspace jobs host', () => {
       label: 'j1',
       recorded: { changed: [], parents: [], globals: false, moved: [], trashed: [], linked: [], redated: [] },
       keys: null,
+      deferred: [],
       forced: [],
       writes: true,
     }
