@@ -22,7 +22,8 @@ private func garden(view: String? = nil, layout: String? = nil) throws -> GraphS
      "fields":{"stage":{"name":"Stage","type":"free","multi":false},
                "due":{"name":"Due","type":"date","multi":false,"dateShow":"day"},
                "owner":{"name":"Owner","type":"free","multi":true},
-               "blank":{"name":" ","type":"free","multi":false}},
+               "blank":{"name":" ","type":"free","multi":false},
+               "watered":{"name":"Watered","type":"boolean","multi":false}},
      "nodes":{
        "\(SearchIndex.rootId)":{"title":"Root","created":0,"updated":0,"rows":[{"id":"home"},{"id":"lib"},{"id":"cal"},{"id":"tags"},{"id":"\(favorites)"}]},
        "home":{"title":"Home","created":1,"updated":1,"rows":[{"id":"garden"},{"id":"jobs"}]},
@@ -189,4 +190,10 @@ private func entries(_ ids: [String], parent: String = "", resultOf: String? = "
     #expect(heads["/0:beans"]?.label == "No value")
     #expect(heads["/0:jobs/0:hedge"]?.label == "No value")
     #expect(heads["/1:hedge"] == nil)
+}
+
+@Test func aYesNoValueReadsYesOrNoInAHeadingAndAShownField() throws {
+    let s = try garden()
+    #expect(SavedSearchView.text(of: "true", field: "watered", in: s) == "Yes")
+    #expect(SavedSearchView.text(of: "false", field: "watered", in: s) == "No")
 }

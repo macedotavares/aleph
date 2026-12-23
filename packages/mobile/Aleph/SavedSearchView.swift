@@ -118,6 +118,11 @@ enum SavedSearchView {
         if s.fields[field]?.type == "date", let label = DateLabel.text(value, show: .init(s.fields[field]?.dateShow)) {
             return label
         }
+        // A yes/no value in words, as its box reads to VoiceOver (#1782). The Mac
+        // shows the stored "true" or "false" here today, which #1793 changes.
+        if s.fields[field]?.type == "boolean" {
+            return value.trimmingCharacters(in: .whitespaces) == "true" ? "Yes" : "No"
+        }
         return value.trimmingCharacters(in: .whitespaces)
     }
 
