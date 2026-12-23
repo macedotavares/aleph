@@ -30,7 +30,7 @@ struct DocumentRowView: View {
                 }
                 VStack(alignment: .leading, spacing: 3) {
                     if let depth = row.heading {
-                        RowContent(id: row.node, node: node, font: Self.headingFont(depth))
+                        RowContent(id: row.node, node: node, font: Self.headingFont(depth), reference: depth <= 2 ? .title : .geist)
                     } else {
                         RowContent(id: row.node, node: node)
                     }

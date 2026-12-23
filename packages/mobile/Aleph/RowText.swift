@@ -190,7 +190,7 @@ nonisolated enum RowText {
     static func chips(_ names: [String]?, of tags: [String: Tag]) -> AttributedString? {
         guard let names, !names.isEmpty else { return nil }
         var out = tagChips(names, tags: tags)
-        out.removeSubrange(out.startIndex..<out.characters.index(out.startIndex, offsetBy: 2))
+        out.removeSubrange(out.startIndex..<out.characters.index(out.startIndex, offsetBy: 1))
         return out
     }
 
@@ -233,8 +233,10 @@ nonisolated enum RowText {
     /// `TagChipGrounds` draws its ground with round corners (backlog #1777).
     static func tagChips(_ names: [String], tags: [String: Tag]) -> AttributedString {
         var out = AttributedString()
+        var gap = AttributedString(" ")
+        gap.font = Face.tagIcon(.footnote)
         for (index, name) in names.enumerated() {
-            out += AttributedString("  ")
+            out += gap
             let paint = TagColors.paint(tags[name]?.color)
             var pad = AttributedString(chipPad)
             pad.font = Face.tagIcon(.footnote)
@@ -250,6 +252,11 @@ nonisolated enum RowText {
         return out
     }
 
+    /// The space before each chip: a space set in the tag icon's font, which
+    /// makes it the desktop's 4 px at the chip's 12 px caption (a third of an
+    /// em), between two chips and between the text and the first. A line
+    /// breaks at it and drops it at the edge, as at any space (backlog #1786).
+    ///
     /// A chip's padding on each side, the desktop's 6 px at its 12 px
     /// caption: a blank glyph of the tag icon's font, half an em
     /// (`scripts/tag-glyph-font.py`). It is no space, so the line never
