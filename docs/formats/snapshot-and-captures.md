@@ -35,7 +35,7 @@ reader never sees half of one. The folder service brings it to the phone.
 | `roots` | `{ home, library, calendar, tags, pinned[] }`: the outline's tops by node id, and the pins in the sidebar's order |
 | `days` | each calendar day's node id by its date, `"2026-10-20"` |
 | `tags` | each tag by its name as Org writes it: `{ id, color?, extends?[] }`; `color` one of the twelve tag colours' names, or a colour of your own, `#` and six lowercase hex digits (since 2026-11-16: a reader that knows the twelve alone draws such a tag as one with no colour, so the version stays 1) |
-| `fields` | each field by its definition's id: `{ name, type, multi }`, `type` one of `free`, `number`, `date`, `boolean` (`search-result` until 2026-11-24, when a field whose values are nodes became Free with Values · Nodes, `docs/plans/one-field-type-for-writing.md`; a reader draws a type it doesn't know as Free); a key no definition names is `key:<the key>`, typed as free |
+| `fields` | each field by its definition's id: `{ name, type, multi }`, `type` one of `free`, `number`, `date`, `boolean` (`search-result` until 2026-11-24, when a field whose values are nodes became Free with Values · Nodes, `docs/plans/one-field-type-for-writing.md`; a reader draws a type it doesn't know as Free); a key no definition names is `key:<the key>`, typed as free; a `date` field also has `dateShow?`, `day`, `time` or `both`, what its cell shows of a value (`:DATE_SHOW:`, docs/plans/date-display.md), and a reader draws `both` when it is missing (since 2026-12-23: a reader that knows none of it draws the whole value, so the version stays 1) |
 | `siteIcons` | optional: each site's icon by its site, a web link's host with `www.` off, a data URL (`data:image/…`), for the sites whose previews show on the desktop (Settings › Previews on, the site not switched off); a reader draws it before the site's links, and one it can't decode (an SVG) it leaves out (since 2026-11-17: a reader that knows none of it draws its links as before, so the version stays 1) |
 | `nodes` | every live block the outline reaches, and every field value, by id |
 
@@ -53,6 +53,7 @@ A node:
 | `tags?` | by name |
 | `aliases?` | its other names |
 | `icon?` | the emoji drawn before its name, `:ICON:` (docs/plans/page-icons-and-covers.md); none on a tag, a field, a Calendar node, or an image or video node (since 2026-12-16: a reader that knows none of it draws the name alone, so the version stays 1) |
+| `date?` | on a Date value's node, whose whole text is one Org stamp: the value string, `2026-10-08`, `2026-10-08T14:00`, a range as two joined by `/`; `title` holds its label with the day and the time (since 2026-12-23: a reader that knows none of it draws the `title`, so the version stays 1) |
 | `cover?` | its page's cover, the picture's path in the folder (`assets/NAME`), `:COVER:`; on the nodes that take an icon (since 2026-12-16: a reader that knows none of it draws the page with none, so the version stays 1) |
 | `fields?` | `[{ field, values[] }]` in the drawer's order: `field` a key of `fields`; each value a node id, or its text when it has none |
 | `rows?` | `[{ id, ref?, clone? }]`, the rows under it as the desktop lists them: in its view's order, done tasks left out where it hides them; `ref` a reference placement, `clone` a clone |

@@ -62,6 +62,8 @@ nonisolated struct Field: Decodable, Sendable {
     /// `free`, `number`, `date` or `boolean`.
     let type: String
     let multi: Bool
+    /// A Date field's choice of what its cell shows: `day`, `time` or `both`. Missing in a snapshot from before it, which reads as both.
+    var dateShow: String? = nil
 }
 
 /// A live block the outline reaches, or a field's value.
@@ -105,6 +107,8 @@ nonisolated struct SnapshotNode: Decodable, Sendable {
     /// `document` as the desktop does and draws any other layout as the outline
     /// (docs/plans/document-view.md, part 5).
     var layout: String? = nil
+    /// A Date value's value string (`2026-10-08T14:00`), when its whole text is one stamp; `title` is its label with the day and the time.
+    var date: String? = nil
 }
 
 /// A formula row's result as it shows at rest: its name when it has one, and

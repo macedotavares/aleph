@@ -59,12 +59,12 @@ import { CODE_KIND,
   type PrimitiveType,
   type SnapshotFilter,
   type SnapshotList,
-  type SnapshotNode,
-  type SnapshotRun,
+  type SnapshotNode, type SnapshotRun,
   type SnapshotStopped,
   type TagColorValue, type BlockView, present, typedPieces } from '@aleph/shared'
 import { placementKey, type SerializeData } from '@aleph/org'
 import { loadSerializeData } from './serialize-data.js'
+import { snapshotDate, snapshotField } from './snapshot-dates.js'
 import type { SnapshotBuilds, SnapshotBuilt, SnapshotWorked } from './snapshot-builds.js'
 import { readOrgFileState, unwrittenBlocks } from '../org-file-state.js'
 import { writeCopyText } from '../workspace-files.js'
@@ -322,7 +322,7 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
   }
 
   const fields = new Map<string, GraphSnapshot['fields'][string]>()
-  for (const def of data.propDefs) fields.set(def.id, { name: def.name, type: typeOf(def.type), multi: def.multi })
+  for (const def of data.propDefs) fields.set(def.id, snapshotField(def, typeOf(def.type)))
 
   const orphans = libraryOrphans(db)
   // Where each note was made, a named place, for a place's Made here
@@ -342,6 +342,7 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
     const node: SnapshotNode = { title: text.title, created: toMinute(created), updated: toMinute(updated ?? created) }
     if (text.runs !== undefined) node.runs = text.runs
     if (kind !== undefined) node.kind = kind
+    Object.assign(node, snapshotDate(kind, content))
     const note = data.notes.get(id)
     if (note !== undefined && note !== '') node.note = note
     const task = data.taskStates.get(id)

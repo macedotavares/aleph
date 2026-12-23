@@ -5,6 +5,7 @@
 // desktop's tests hold what it writes to them.
 
 import { SNAPSHOT_FILE, type GraphSnapshot } from './types/snapshot.js'
+import { DATE_SHOWS, parseDateValue } from './date-value.js'
 import { isPhoneCapture } from './types/capture.js'
 
 /** The snapshot's format version, which a change a reader must know of raises. */
@@ -81,6 +82,7 @@ function fieldsProblems(s: Snapshot, out: string[]): void {
   }
   for (const [id, f] of Object.entries(s.fields)) {
     if (!isObj(f) || typeof f.name !== 'string' || typeof f.multi !== 'boolean' || !TYPES.has(f.type)) out.push(`fields.${id} is not a field`)
+    else if (f.dateShow !== undefined && !DATE_SHOWS.includes(f.dateShow)) out.push(`fields.${id}.dateShow is not day, time or both`)
   }
 }
 
@@ -173,6 +175,7 @@ function nodeProblems(n: SnapshotNode, at: string, s: Snapshot, known: Known, ou
   lookProblems(n, at, out)
   if (typeof n.created !== 'number' || typeof n.updated !== 'number') out.push(`${at} has no times`)
   if (n.kind !== undefined && !KINDS.has(n.kind)) out.push(`${at}.kind is ${n.kind}`)
+  if (n.date !== undefined && (typeof n.date !== 'string' || parseDateValue(n.date) === null)) out.push(`${at}.date is not a date value`)
   if (n.formula !== undefined) formulaProblems(n.formula, `${at}.formula`, out)
   // A list is of nodes or of plain values, never both (FX6).
   if (n.results !== undefined && isObj(n.formula) && n.formula.items !== undefined) out.push(`${at} lists both results and formula.items`)
