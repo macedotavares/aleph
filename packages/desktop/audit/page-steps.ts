@@ -26,9 +26,14 @@ export interface StepKit {
   step: (name: string, act: () => Promise<void>, opts?: StepOptions) => Promise<void>
   call: <R>(channel: string, args: Record<string, unknown>) => Promise<R>
   /** `AUDIT_ONLY`'s names, or null for every step. */
-  only: Set<string> | null
+  only: StepFilter | null
   openUrl: (s: Session, url: string) => Promise<void>
   pause: (page: Page, ms: number) => Promise<void>
+}
+
+/** Which steps `AUDIT_ONLY` names. */
+export interface StepFilter {
+  has: (name: string) => boolean
 }
 
 export async function pageSteps({ s, t, step, call, only: ONLY, openUrl, pause }: StepKit): Promise<void> {

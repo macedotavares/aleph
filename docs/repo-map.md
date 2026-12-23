@@ -18,7 +18,7 @@ Showing 50 of 831, most imported first.
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 49 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 43 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 40 files
-- `CODE_KIND` (const) packages/shared/src/types/block.ts, 34 files
+- `CODE_KIND` (const) packages/shared/src/types/block.ts, 35 files
 - `Block` (interface) packages/shared/src/types/block.ts, 33 files
 - `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 32 files
 - `PrimitiveType` (type) packages/shared/src/types/block.ts, 32 files
@@ -29,10 +29,10 @@ Showing 50 of 831, most imported first.
 - `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 27 files
 - `SearchQuery` (interface) packages/shared/src/types/search.ts, 26 files
 - `displayTagName` (function) packages/shared/src/tag-name.ts, 26 files
+- `BlockKind` (type) packages/shared/src/types/block.ts, 25 files
 - `KeptFormula` (type) packages/shared/src/types/formula.ts, 25 files
 - `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 25 files
 - `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 24 files
-- `BlockKind` (type) packages/shared/src/types/block.ts, 24 files
 - `TaskState` (type) packages/shared/src/types/block.ts, 24 files
 - `Placement` (interface) packages/shared/src/types/block.ts, 23 files
 - `formatOrgLink` (function) packages/shared/src/org-label.ts, 23 files
@@ -133,7 +133,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1790, most imported first.
+Showing 60 of 1792, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 154 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 138 files

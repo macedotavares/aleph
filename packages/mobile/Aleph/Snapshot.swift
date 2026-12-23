@@ -140,6 +140,8 @@ nonisolated struct SnapshotNode: Decodable, Sendable {
     var hidden: [String]? = nil
     /// A search node's view: what each result shows besides its text, and what the view chip names (backlog #1778).
     var view: SnapshotView? = nil
+    /// A code block's language as the Mac colours it, a highlight.js id (`python`); none when its header names none the Mac colours (backlog #1781).
+    var codeLanguage: String? = nil
 }
 
 /// A search node's view as its drawer keeps it (`:SORT:`, `:GROUP:`, `:FILTER:`, `:SHOW:`).

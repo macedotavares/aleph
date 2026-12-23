@@ -84,11 +84,11 @@ import { getSearchQuery } from '../services/search-queries.js'
 import { getBlockView, placeInView } from '../services/views.js'
 import { ComputedReads, computedFieldsOf, withComputed, type ComputedValues } from './snapshot-computed.js'
 import { inlineNodesOf, inlineValues, inlineValuesNow, withInline, type InlineRead, type InlineValues } from './snapshot-inline.js'
+import { snapshotCode } from './snapshot-code.js'
 import { withWeb, type SnapshotWeb } from './snapshot-web.js'
 
 /** How long after the last save the snapshot waits for quiet. */
 const SNAPSHOT_QUIET_MS = 10_000
-
 /** How long after the first save it hasn't taken it waits at most. */
 const SNAPSHOT_MAX_WAIT_MS = 60_000
 
@@ -343,7 +343,7 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
     const node: SnapshotNode = { title: text.title, created: toMinute(created), updated: toMinute(updated ?? created) }
     if (text.runs !== undefined) node.runs = text.runs
     if (kind !== undefined) node.kind = kind
-    Object.assign(node, snapshotDate(kind, content))
+    Object.assign(node, snapshotDate(kind, content), snapshotCode(kind, data.codeHeaders.get(id)))
     const note = data.notes.get(id)
     if (note !== undefined && note !== '') node.note = note
     const task = data.taskStates.get(id)

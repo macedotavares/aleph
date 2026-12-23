@@ -115,6 +115,15 @@ describe('a snapshot checked against its format', () => {
     ])
   })
 
+  it('takes a code block\u2019s language as a language id, and names one that is not (backlog #1781)', () => {
+    const language = (codeLanguage: unknown) => problemsAfter((s) => void (node(s, 'page')['codeLanguage'] = codeLanguage))
+    expect(language('python')).toEqual([])
+    expect(language(3)).toEqual(['nodes.page.codeLanguage is not a language id'])
+    expect(language('')).toEqual(['nodes.page.codeLanguage is not a language id'])
+    // A snapshot written before the field has none, and is the format still.
+    expect(problemsAfter(() => {})).toEqual([])
+  })
+
   it('takes the cards’ pages by web address, each with a title and a site’s name or neither, and names one that is wrong', () => {
     const cards = (linkPreviews: unknown) => problemsAfter((s) => void (s['linkPreviews'] = linkPreviews))
     expect(cards({ 'https://example.org/a': { title: 'A page' }, 'http://example.org/b': { siteName: 'Example' } })).toEqual([])
