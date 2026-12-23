@@ -557,9 +557,10 @@ export class SerializeModel {
       if (list) list.push(fact)
       else this.placementsOf.set(r.block_id, [fact])
       // Which placements are references, so a non-canonical one picks `ref:`
-      // rather than `id:`. Losing this collapses the
-      // categorization-vs-reference distinction on the next load.
-      if (fact.isReference && !this.trashed.has(r.block_id)) {
+      // over `id:`. Losing this collapses the categorization-vs-reference
+      // distinction on the next load. A trashed block's count too: the trash
+      // file writes its line under a trashed row (#1815).
+      if (fact.isReference) {
         this.data.referencePlacements.add(placementKey(r.block_id, r.parent_id))
       }
     }
