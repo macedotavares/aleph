@@ -107,8 +107,24 @@ struct NodePage: View {
             } else {
                 RowContent(id: id, node: node, font: Face.title(.title2))
             }
+            // The node's other names, as the Mac's "Also" line under its title.
+            let names = PageLines.otherNames(of: node)
+            if !names.isEmpty {
+                PageLines.also(names).font(Face.text(.footnote))
+            }
             if let note = node.note, !note.isEmpty {
                 Text(note).font(Face.text(.subheadline)).foregroundStyle(Ink.muted)
+            }
+            // Where it was made, the place alone, opening its page.
+            if let place = PageLines.madeIn(node, in: s) {
+                HStack(spacing: 4) {
+                    Text("Made in").foregroundStyle(Ink.muted)
+                    NavigationLink(value: Route.node(place.id)) {
+                        Text(place.name).foregroundStyle(Ink.muted).underline(color: Ink.ruleStrong)
+                    }
+                    .buttonStyle(.plain)
+                }
+                .font(Face.text(.footnote))
             }
             if let fields = node.fields, !fields.isEmpty {
                 FieldsView(fields: fields).padding(.top, 4)
@@ -132,6 +148,35 @@ struct NodePage: View {
         withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : .snappy) {
             if open.contains(key) { open.remove(key) } else { open.insert(key) }
         }
+    }
+}
+
+/// The lines under a page's title that the Mac draws there: the node's other
+/// names after "Also", and "Made in" its place.
+nonisolated enum PageLines {
+    /// The node's other names, none of them empty, in the order it keeps them.
+    static func otherNames(of node: SnapshotNode) -> [String] {
+        (node.aliases ?? []).filter { !$0.isEmpty }
+    }
+
+    /// The line's words as plain text: `Also  Anna  ·  A.`.
+    static func alsoWords(_ names: [String]) -> String {
+        "Also" + names.enumerated().map { ($0 == 0 ? "  " : "  ·  ") + $1 }.joined()
+    }
+
+    /// "Also", then each name with a middle dot between, the word faint and the names muted.
+    static func also(_ names: [String]) -> Text {
+        var line = Text("Also").foregroundStyle(Ink.faint)
+        for (i, name) in names.enumerated() {
+            line = line + Text(i == 0 ? "  " : "  ·  ").foregroundStyle(Ink.faint) + Text(name).foregroundStyle(Ink.muted)
+        }
+        return line
+    }
+
+    /// The place a node was made in, when the snapshot holds it.
+    static func madeIn(_ node: SnapshotNode, in s: GraphSnapshot) -> (id: String, name: String)? {
+        guard let id = node.madeAt, let place = s.nodes[id] else { return nil }
+        return (id, place.title)
     }
 }
 
