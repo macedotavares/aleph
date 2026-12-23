@@ -135,6 +135,9 @@ importers:
       '@aleph/export':
         specifier: workspace:*
         version: link:../export
+      '@aleph/identity':
+        specifier: workspace:*
+        version: link:../identity
       '@aleph/org':
         specifier: workspace:*
         version: link:../org

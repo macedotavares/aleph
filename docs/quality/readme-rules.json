@@ -55,6 +55,13 @@
     ]
   },
   {
+    "folder": "packages/desktop/electron/main/identity",
+    "forbids": [
+      "packages/desktop/electron/main/ipc",
+      "packages/desktop/electron/main/session"
+    ]
+  },
+  {
     "folder": "packages/desktop/electron/main/ipc",
     "forbids": [
       "packages/desktop/src"
