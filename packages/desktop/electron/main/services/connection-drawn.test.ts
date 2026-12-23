@@ -176,6 +176,37 @@ describe('the nodes a day draws from its tag’s Template, through a connection 
     expect(drawnSources()).toEqual([SEARCHES, TOMORROW, PINNED])
   })
 
+  it('lists what a day not made yet draws without making it, and a write naming one makes the day and the copy under the id read before', async () => {
+    // The next morning: the app ran overnight, and nothing made the day.
+    vi.setSystemTime(new Date(2026, 8, 26, 9, 0))
+    const next = dayBlockId(2026, 9, 26)
+    const blocks = () => db.prepare('SELECT COUNT(*) FROM blocks').pluck().get()
+    const before = blocks()
+    const rows = await today()
+    expect(shape(rows)).toEqual([
+      ['Searches', 'drawn'],
+      ['Tomorrow', 'drawn', [['Pinned', 'drawn']]],
+    ])
+    expect(rowsOf(await call('read_node', { id: '2026-09-26' })).map((r) => r.id)).toEqual(rows.map((r) => r.id))
+    expect(blocks()).toBe(before)
+    const searches = present(rows[0]).id
+    const step = await alfred('olive oil')
+    expect(own(next)).toEqual(['Searches'])
+    expect(markOf(searches)).toEqual({ source: SEARCHES, tag: 'journal' })
+    expect(own(searches)).toEqual(['olive oil'])
+    expect(shape(await today())).toEqual([
+      ['Searches', [['olive oil']]],
+      ['Tomorrow', 'drawn', [['Pinned', 'drawn']]],
+    ])
+    loadsAlike()
+    // Its undo takes the copy away and leaves the day, as add_nodes leaves a day it made; the row is drawn again under its id.
+    undo(step)
+    expect(own(next)).toEqual([])
+    expect((await today())[0]).toEqual({ id: searches, text: 'Searches', drawn: true })
+    redo(step)
+    expect(own(searches)).toEqual(['olive oil'])
+  })
+
   it('lists only the day’s own nodes when its level gives no tag', async () => {
     writeSettingsToIndex(db, { ...settingsFromIndex(db), calendarTags: { year: null, month: null, day: null } }, Date.now())
     settleCalendarTags(db)

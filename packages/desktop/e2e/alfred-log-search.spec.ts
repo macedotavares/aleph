@@ -63,12 +63,14 @@ async function connect(page: Page, cache: string) {
     expect(run.stdout).toBe(entry)
     return run
   }
-  const today = async (): Promise<Row[]> => {
+  /** Today's page: its id, which a day not made yet has none of, and its rows. */
+  const todayPage = async (): Promise<{ id?: string; rows: Row[] }> => {
     const res = await fetch(`${on.apiUrl}/tools/today`, { method: 'POST', headers: { Authorization: `Bearer ${on.token}` }, body: '{}' })
-    return (JSON.parse(((await res.json()) as { text: string }).text) as { rows: Row[] }).rows
+    return JSON.parse(((await res.json()) as { text: string }).text) as { id?: string; rows: Row[] }
   }
+  const today = async () => (await todayPage()).rows
   const under = async () => (await today()).filter((r) => r.text === 'Searches').map((r) => (r.rows ?? []).map((c) => c.text))
-  return { alfred, today, under }
+  return { alfred, todayPage, today, under }
 }
 
 /** A launch with the API on its own port, and the workflow's cache folder, both let go after `act`. */
@@ -117,11 +119,11 @@ function calendar(): string {
   return `*** ${d.getFullYear()}\n**** ${d.getFullYear()}-${pad(d.getMonth() + 1)} ${present(MONTHS[d.getMonth()])}\n***** ${day}\n****** written today\n`
 }
 
-// #journal's Template: Searches, then Tomorrow.
-const WITH_TEMPLATE = `* Root
+// #journal's Template: Searches, then Tomorrow. The Calendar holds `days`.
+const withTemplate = (days: string) => `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}** Calendar
-${drawer('00000000-0000-0000-0000-000000000003')}${calendar()}** Tags
+${drawer('00000000-0000-0000-0000-000000000003')}${days}** Tags
 ${drawer('00000000-0000-0000-0000-000000000004')}*** journal
 ${drawer('ad000000-0000-4000-a000-000000000001')}**** Template
 ${drawer('ad000000-0000-4000-a000-000000000004', ':KIND: template\n')}***** Searches
@@ -133,7 +135,7 @@ ${drawer('00000000-0000-0000-0000-000000000005')}`
 const rowTexts = (page: Page) => page.locator('.app-main .outline-item-row .block-editor-input').allInnerTexts()
 
 test('an Alfred search goes under the Searches row the day’s tag’s Template puts on today, made the day’s own, and no second one is made', async () => {
-  await withAlfred(WITH_TEMPLATE, async (ws, cache) => {
+  await withAlfred(withTemplate(calendar()), async (ws, cache) => {
     const { page } = ws
     await gotoSection(page, 'Calendar')
     await expect(page.locator('.block-editor-input', { hasText: 'written today' })).toBeVisible()
@@ -160,6 +162,59 @@ test('an Alfred search goes under the Searches row the day’s tag’s Template 
       ['written today', false],
     ])
     // The file holds the Template row's copy, marked as its copy, with the searches under it.
+    const written = workspaceText(ws.dir)
+    expect(written).toContain(`:TEMPLATE_SOURCE: ${SEARCHES}`)
+    expect(written.match(/\* Searches\n/g)?.length).toBe(2)
+  })
+})
+
+/**
+ * The main process's clock moved on a day, as for an app left running
+ * overnight: the API's today is a date with no day yet, since the window
+ * made today's at the launch and nothing has opened the next one.
+ */
+async function nextMorning(ws: Workspace): Promise<void> {
+  await ws.app.evaluate(
+    (_electron, day) => {
+      const Real = Date
+      const Fake = new Proxy(Real, {
+        construct: (target, args: unknown[], newTarget: new () => object): object => {
+          const made: unknown = Reflect.construct(target, args.length === 0 ? [Real.now() + day] : args, newTarget)
+          if (!(made instanceof Real)) throw new Error('no date')
+          return made
+        },
+        get: (target, key, receiver): unknown => (key === 'now' ? () => Real.now() + day : Reflect.get(target, key, receiver)),
+      })
+      Object.defineProperty(globalThis, 'Date', { value: Fake, configurable: true, writable: true })
+    },
+    24 * 60 * 60 * 1000,
+  )
+}
+
+test('the first Alfred search of a morning, on a day not made yet, goes under the Searches row its Template will put there, and no second one is made', async () => {
+  await withAlfred(withTemplate(''), async (ws, cache) => {
+    const { page } = ws
+    await gotoSection(page, 'Calendar')
+    await chooseDayTag(page, 'journal')
+    const { alfred, todayPage, under } = await connect(page, cache)
+    await nextMorning(ws)
+    const before = await todayPage()
+    // Today has no day yet, and the API lists what it will draw once made.
+    expect(before.id).toBeUndefined()
+    expect(before.rows.map((r) => [r.text, r.drawn ?? false])).toEqual([
+      ['Searches', true],
+      ['Tomorrow', true],
+    ])
+
+    alfred('olive oil')
+    alfred('tide tables')
+    expect(await under()).toEqual([['olive oil', 'tide tables']])
+    const after = await todayPage()
+    expect(after.rows.map((r) => [r.id, r.drawn ?? false])).toEqual([
+      [present(before.rows[0]).id, false],
+      [present(before.rows[1]).id, true],
+    ])
+    await expect.poll(() => workspaceText(ws.dir)).toContain('tide tables')
     const written = workspaceText(ws.dir)
     expect(written).toContain(`:TEMPLATE_SOURCE: ${SEARCHES}`)
     expect(written.match(/\* Searches\n/g)?.length).toBe(2)

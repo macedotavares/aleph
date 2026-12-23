@@ -133,7 +133,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1819, most imported first.
+Showing 60 of 1820, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 158 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 140 files
@@ -189,12 +189,12 @@ Showing 60 of 1819, most imported first.
 - `OrgFileRecord` (interface) packages/desktop/electron/main/org-file-state.ts, 7 files
 - `askAway` (function) packages/desktop/electron/main/workspace-folder.ts, 7 files
 - `completeRows` (function) packages/desktop/electron/main/services/complete-rows.ts, 7 files
+- `getOrCreateDate` (function) packages/desktop/electron/main/services/calendar-dates.ts, 7 files
 - `inFieldSql` (const) packages/desktop/electron/main/services/node-places.ts, 7 files
 - `liveAmong` (function) packages/desktop/electron/main/services/library-filing.ts, 7 files
 - `nodeValueLabel` (function) packages/desktop/electron/main/services/value-labels.ts, 7 files
 - `reconcileLibraryFilingOf` (function) packages/desktop/electron/main/services/library-filing.ts, 7 files
 - `renderFolder` (function) packages/desktop/electron/main/org-sync/sync.ts, 7 files
-- `soleLinkTarget` (function) packages/desktop/electron/main/services/canonical.ts, 7 files
 
 ## packages/desktop/src
 

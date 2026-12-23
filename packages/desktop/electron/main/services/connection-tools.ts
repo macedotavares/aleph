@@ -160,7 +160,7 @@ export const TOOLS: ToolDef[] = [
     name: 'read_node',
     title: 'Read a node',
     description:
-      "A node's page: its text, note, tags, task state, every property its tags give it with the values it holds, how many places it appears in, and its child nodes to a depth, each with its id, text, tags, task state and the nodes it mentions. A day by 'today' or its date; a day with nothing on it reads as empty. A day also lists the nodes its tag's Template gives it that it holds no copy of yet, each marked drawn: a write that names one makes it the day's own first. For a search node, its search and how many nodes it lists: read_search_node reads them. For a formula, its value next to its text, or its error, or that it is still being worked out. For a sentence that holds formulas, each with its value.",
+      "A node's page: its text, note, tags, task state, every property its tags give it with the values it holds, how many places it appears in, and its child nodes to a depth, each with its id, text, tags, task state and the nodes it mentions. A day by 'today' or its date; a day with nothing on it reads as empty, but for the nodes its tag's Template gives it. A day lists those it holds no copy of yet, each marked drawn, from before anything is on it: a write that names one makes it the day's own first. For a search node, its search and how many nodes it lists: read_search_node reads them. For a formula, its value next to its text, or its error, or that it is still being worked out. For a sentence that holds formulas, each with its value.",
     inputSchema: object({ id: ID, depth: { type: 'number', description: 'Levels of child nodes, 1 to 4; 2 by default.' } }, ['id']),
     annotations: READ,
   },
@@ -408,8 +408,8 @@ function rowOf(ctx: Ctx, row: { block: { id: string; content: string; task?: str
   }
 }
 
-/** The child nodes to a depth, a day's drawn nodes among them (#1737). */
-const rowsUnder = (ctx: Ctx, id: string, depth: number) => rowsWithDrawn(ctx, id, depth, (row) => rowOf(ctx, row))
+/** The child nodes to a depth, a day's drawn nodes among them, and a day not made yet as it will draw them (#1737). */
+const rowsUnder = (ctx: Ctx, at: string | { date: string }, depth: number) => rowsWithDrawn(ctx, at, depth, (row) => rowOf(ctx, row))
 
 const CALENDAR_LEVELS = ['year', 'month', 'day'] as const
 
@@ -691,11 +691,11 @@ function nodesAsOps(ctx: Ctx, given: unknown[], where: { parent: string; at: 'fi
 
 type Handler = (ctx: Ctx, app: string, x: Args) => ToolAnswer | Promise<ToolAnswer>
 
-const pageOfDay = (date: string): ToolAnswer => ({ text: json({ date, text: dayText(date), rows: [] }) })
+const pageOfDay = (ctx: Ctx, date: string, depth = 2): ToolAnswer => ({ text: json({ date, text: dayText(date), rows: rowsUnder(ctx, { date }, depth) }) })
 
 function readToday(ctx: Ctx): ToolAnswer {
   const found = readRef(ctx, 'today')
-  if (found.id === null) return pageOfDay(found.date)
+  if (found.id === null) return pageOfDay(ctx, found.date)
   const id = found.id
   getBlock(ctx, id)
   const date = dayDate(ctx, id)
@@ -704,7 +704,7 @@ function readToday(ctx: Ctx): ToolAnswer {
 
 async function readNode(ctx: Ctx, x: Args): Promise<ToolAnswer> {
   const found = readRef(ctx, str(x, 'id'))
-  if (found.id === null) return pageOfDay(found.date)
+  if (found.id === null) return pageOfDay(ctx, found.date, num(x, 'depth', 2, 4))
   const id = found.id
   const block = getBlock(ctx, id)
   const date = dayDate(ctx, id)
