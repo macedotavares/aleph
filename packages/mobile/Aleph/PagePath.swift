@@ -6,12 +6,14 @@ import SwiftUI
 /// starts and where the page sits. A page with no path (a top-level one, the Library alone) draws none.
 struct PagePath: View {
     let id: String
+    /// The parent a relation's row is listed at: its path is then that place's (backlog #1801).
+    var place: String? = nil
 
     @Environment(Graph.self) private var graph
     @Environment(Navigator.self) private var nav
 
     var body: some View {
-        if let crumbs = graph.search.crumbItems(of: id, trail: true), !crumbs.isEmpty {
+        if let crumbs = graph.search.crumbItems(of: id, trail: true, through: place), !crumbs.isEmpty {
             // The widest line that fits, then fewer of the last crumbs, then one with the first and the last.
             ViewThatFits(in: .horizontal) {
                 ForEach(PagePath.folds(of: crumbs.count), id: \.self) { kept in

@@ -29,6 +29,15 @@ struct NodePage: View {
         let writtenAt: Double?
     }
 
+    /// `-AlephScrollEnd YES` opens a page at its foot, where its relations are, to check them by screenshot.
+    private static var startsAtFootForScreenshots: Bool {
+        #if DEBUG
+        UserDefaults.standard.bool(forKey: "AlephScrollEnd")
+        #else
+        false
+        #endif
+    }
+
     /// The room on each side of the page.
     private static let margin: CGFloat = 20
 
@@ -99,15 +108,14 @@ struct NodePage: View {
                 if let day = graph.derived.dayOf[id] {
                     PendingRows(day: day)
                 }
-                // The page's relations in the Mac's order (backlog #1801), each group a heading and its rows.
-                ForEach(relations, id: \.key) { group in
-                    RelationRows(heading: group.title, entries: group.entries, key: group.key)
-                }
+                // The page's relations in the Mac's order (backlog #1801), under Relations and References.
+                RelationSections(groups: relations)
             }
             .padding(.horizontal, Self.margin)
             .padding(.bottom, 40)
             .outlineType()
         }
+        .defaultScrollAnchor(Self.startsAtFootForScreenshots ? .bottom : .top)
         // The scroll view's width comes from the screen, never from its rows, so measuring it lays nothing out again.
         .onGeometryChange(for: CGFloat.self) { $0.size.width - 2 * Self.margin } action: { width = $0 }
         .picturesFullScreen(pictureShow, urls: pictureURLs(pagePictures))
@@ -271,44 +279,6 @@ nonisolated enum PageLines {
     static func madeIn(_ node: SnapshotNode, in s: GraphSnapshot) -> (id: String, name: String)? {
         guard let id = node.madeAt, let place = s.nodes[id] else { return nil }
         return (id, place.title)
-    }
-}
-
-/// A section of nodes related to a page: a footnote heading and each node as a closed row, a row once
-/// a place where the group lists one. Nothing shows when it lists none.
-struct RelationRows: View {
-    let heading: String
-    let entries: [RelationIndex.Entry]
-    /// What the rows' keys start with, so a node two sections list is a row in each.
-    let key: String
-
-    @Environment(Graph.self) private var graph
-
-    var body: some View {
-        if let s = graph.snapshot, !entries.isEmpty {
-            Text(heading)
-                .font(Face.text(.footnote, weight: .semibold))
-                .foregroundStyle(Ink.faint)
-                .padding(.top, 24)
-                .padding(.bottom, 4)
-                .accessibilityAddTraits(.isHeader)
-            ForEach(entries, id: \.self) { entry in
-                if let node = s.nodes[entry.node] {
-                    RowView(row: VisibleRow(id: "\(key):\(entry.node)@\(entry.place ?? "")", node: entry.node, depth: 0, clone: false, cycle: false), node: node, isOpen: false) {}
-                }
-            }
-        }
-    }
-}
-
-/// The "Appears as" groups of a day with no node of its own, a section a field, in the Mac's words and order (backlog #1800).
-struct DatedSections: View {
-    let groups: [DatedGroup]
-
-    var body: some View {
-        ForEach(groups, id: \.name) { group in
-            RelationRows(heading: DatedIndex.heading(group.name), entries: group.holders.map { RelationIndex.Entry(node: $0) }, key: "dated:\(group.name)")
-        }
     }
 }
 

@@ -71,6 +71,10 @@ struct RowView: View {
                 if let crumbs = resultPath {
                     ResultPathLine(crumbs: crumbs)
                         .padding(.leading, TypeScale.textStart(column: column))
+                } else if row.relation {
+                    // A page's relation entry: its path in the page's own style, drawn as the row comes on screen (backlog #1801).
+                    PagePath(id: row.node, place: row.place)
+                        .padding(.leading, TypeScale.textStart(column: column))
                 }
                 rowLine
             }

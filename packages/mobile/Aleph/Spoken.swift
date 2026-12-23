@@ -77,6 +77,12 @@ enum Spoken {
             .joined(separator: ", ")
     }
 
+    /// A relations fold's label: its title and how many rows it holds, "Mentioned in, 3". Its state is the fold's
+    /// value (`value(task:open:)`), "Expanded" or "Collapsed".
+    static func fold(title: String, count: Int) -> String {
+        "\(title), \(count)"
+    }
+
     /// A link in a row's text, as an action VoiceOver offers on the row.
     struct Link: Hashable {
         let name: String

@@ -655,11 +655,16 @@ nonisolated struct SearchIndex: Sendable {
 
     /// `crumbs(of:)` with each crumb's node, for the path above a page. A trail
     /// that holds a year's crumb names the days under it without their year (the Mac's `yearShown`).
-    func crumbItems(of id: String, trail: Bool = false) -> [Crumb]? {
+    /// `place`: the parent a row is listed at, when a list gives a row once a place (a relation's entry): the path
+    /// is then that place's, whichever place the node's own path would take.
+    func crumbItems(of id: String, trail: Bool = false, through place: String? = nil) -> [Crumb]? {
         guard let s = snapshot else { return nil }
         let nodes: [String]
         var tail: [Crumb] = []
-        if parents[id] == nil, let h = holder[id] {
+        if let place {
+            nodes = (above(place) + [place]).filter { $0 != Self.favoritesId && $0 != Self.rootId }
+            if nodes == [s.roots.library] { return nil }
+        } else if parents[id] == nil, let h = holder[id] {
             nodes = above(h.node).filter { $0 != Self.favoritesId } + [h.node]
             tail = [Crumb(id: nil, label: s.fields[h.field]?.name ?? h.field)]
         } else {

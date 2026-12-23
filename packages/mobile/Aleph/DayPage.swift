@@ -87,7 +87,7 @@ private struct DayContent: View {
                     }
                     PendingRows(day: day)
                     // The Mac opens a day by making it, so its References list what is dated on it.
-                    DatedSections(groups: dated)
+                    RelationSections(groups: RelationSections.dated(dated))
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 20)

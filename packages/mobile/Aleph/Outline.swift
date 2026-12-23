@@ -30,6 +30,11 @@ nonisolated struct VisibleRow: Identifiable, Sendable, Equatable {
     /// A Template row its day draws from no block (`DrawnTemplate`): `node` is then the Template row, drawn as
     /// its copy reads, read only.
     var drawn = false
+    /// A row a page's relations list (backlog #1801): its path stands above it, as the Mac's entry shows it.
+    var relation = false
+    /// For such a row, the place it is listed at (its parent's id), when the group lists a row once a place; the
+    /// path above it is that place's. Nil: the row's own path.
+    var place: String? = nil
 }
 
 /// A card in a line: the row it stands for, under the key the row would have in an outline.
