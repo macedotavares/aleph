@@ -169,7 +169,7 @@ struct SidebarView: View {
                         ForEach(s.roots.pinned, id: \.self) { id in
                             if let node = s.nodes[id] {
                                 NavigationLink(value: Route.node(id)) {
-                                    Text(node.title).lineLimit(1)
+                                    Text(RowText.titled(node.title, icon: node.icon)).lineLimit(1)
                                 }
                             }
                         }

@@ -118,6 +118,12 @@ nonisolated enum RowText {
         return out
     }
 
+    /// A title with the node's icon before it, as a row draws it: for the pinned list and the bar's title.
+    static func titled(_ title: String, icon: String?) -> String {
+        guard let icon, !icon.isEmpty else { return title }
+        return icon + "\u{2009}" + title
+    }
+
     /// An icon before a name: the emoji and a thin space.
     static func iconMark(_ icon: String) -> AttributedString {
         AttributedString(icon + "\u{2009}")

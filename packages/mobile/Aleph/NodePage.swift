@@ -83,7 +83,7 @@ struct NodePage: View {
             .padding(.bottom, 40)
             .outlineType()
         }
-        .titleOnceScrolled(title ?? node.title)
+        .titleOnceScrolled(title ?? RowText.titled(node.title, icon: node.icon))
         .bottomBar()
         .onAppear {
             openAllForScreenshots(in: s)
@@ -206,6 +206,15 @@ private struct TitleOnceScrolled: ViewModifier {
     let title: String
     @State private var scrolled = false
 
+    /// `-AlephScrolled YES` shows the bar's title at rest, to check it by screenshot.
+    private static var showsTitleForScreenshots: Bool {
+        #if DEBUG
+        UserDefaults.standard.bool(forKey: "AlephScrolled")
+        #else
+        false
+        #endif
+    }
+
     func body(content: Content) -> some View {
         content
             .onScrollGeometryChange(for: Bool.self) { geo in
@@ -213,7 +222,7 @@ private struct TitleOnceScrolled: ViewModifier {
             } action: { _, now in
                 scrolled = now
             }
-            .navigationTitle(scrolled ? title : "")
+            .navigationTitle(scrolled || Self.showsTitleForScreenshots ? title : "")
             .navigationBarTitleDisplayMode(.inline)
     }
 }
