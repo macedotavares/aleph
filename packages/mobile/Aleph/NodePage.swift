@@ -13,6 +13,8 @@ struct NodePage: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var open: Set<String> = []
+    /// Whether the Calendar's page has opened this year and month, so a row closed after stays closed.
+    @State private var calendarOpened = false
     /// The looks in progress: this page's search, and each search open as a row (backlog #1681).
     @State private var looks = Looks()
     /// The picture shown full screen, from a tap on its figure (backlog #1771).
@@ -123,6 +125,7 @@ struct NodePage: View {
         .titleOnceScrolled(title ?? RowText.titled(graph.derived.calendar[id]?.name ?? node.title, icon: node.icon))
         .bottomBar()
         .onAppear {
+            openCalendar(in: s, drawing: drawing)
             openAllForScreenshots(in: s, drawing: drawing)
             showPictureForScreenshots { pictureURLs(pagePictures()) }
             // A look begins as the page shows, or a search's row opens: the last one's results are read, then these are kept.
@@ -204,6 +207,16 @@ struct NodePage: View {
         let dayOf = graph.derived.dayOf
         let day = dayOf[id] ?? graph.search.crumbItems(of: id)?.lazy.compactMap { $0.id.flatMap { dayOf[$0] } }.first
         return Outline.Drawing(page: day.flatMap { DrawnTemplate.plan(day: $0, in: s) }, dayOf: dayOf)
+    }
+
+    /// The Calendar's page opens on this year and this month, once a visit, so their days show (backlog #1825).
+    private func openCalendar(in s: GraphSnapshot, drawing: Outline.Drawing?) {
+        guard !calendarOpened else { return }
+        calendarOpened = true
+        let opening = CalendarNames.opening(of: id, in: s, entries: graph.derived.calendar) {
+            Outline.rows(of: id, in: s, open: $0, width: width, drawing: drawing)
+        }
+        open.formUnion(opening)
     }
 
     /// `-AlephOpenAll YES` opens every row three levels down, to check a page by screenshot.
