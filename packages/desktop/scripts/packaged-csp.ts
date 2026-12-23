@@ -12,11 +12,19 @@ export function withoutWebsocketSource(html: string): string {
   return html.replace(/(connect-src)((?:\s+[^\s;"]+)*)/g, (_whole, name: string, sources: string) => name + sources.replace(/\s+wss?:(?=\s|$)/g, ''))
 }
 
-/** Vite plugin: the production build's page carries no websocket source. */
-export function packagedCspPlugin(): Plugin {
+/** The page's HTML with `'wasm-unsafe-eval'` added to its `script-src`, so the window can compile WebAssembly. */
+export function withWasm(html: string): string {
+  return html.replace(/(script-src)((?:\s+[^\s;"]+)*)/g, (_whole, name: string, sources: string) => `${name}${sources} 'wasm-unsafe-eval'`)
+}
+
+/**
+ * Vite plugin: the production build's page carries no websocket source. With `wasm` (the Aleph Server build alone)
+ * its `script-src` also allows WebAssembly.
+ */
+export function packagedCspPlugin(wasm: boolean): Plugin {
   return {
     name: 'aleph-packaged-csp',
     apply: 'build',
-    transformIndexHtml: { order: 'post', handler: withoutWebsocketSource },
+    transformIndexHtml: { order: 'post', handler: (html: string) => (wasm ? withWasm(withoutWebsocketSource(html)) : withoutWebsocketSource(html)) },
   }
 }

@@ -73,8 +73,9 @@ export default defineConfig({
     // `virtual:aleph-emoji`, the emoji panel's data in six languages, joined
     // once a build from emojibase's (docs/plans/emoji-panel.md).
     // `packagedCspPlugin` drops `ws:` from the page's policy in a production
-    // build; `electron-vite dev` keeps it for the hot reload (S8).
-    plugins: [react(), emojiDataPlugin(), packagedCspPlugin()],
+    // build; `electron-vite dev` keeps it for the hot reload (S8). The Aleph Server build also lets the window
+    // compile WebAssembly, for the shared text's Loro module (docs/plans/multiplayer-spike.md, step 1).
+    plugins: [react(), emojiDataPlugin(), packagedCspPlugin(process.env['ALEPH_CHANNEL'] === 'server')],
     define: VERSION,
     build: {
       rollupOptions: { input: 'index.html' },

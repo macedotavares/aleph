@@ -3,7 +3,7 @@
 // (`apply: 'build'`), so its page keeps `ws:` for the reload.
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { packagedCspPlugin, withoutWebsocketSource } from '../scripts/packaged-csp'
+import { packagedCspPlugin, withoutWebsocketSource, withWasm } from '../scripts/packaged-csp'
 
 const PAGE = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
 
@@ -25,5 +25,21 @@ describe('the packaged page policy', () => {
 
   it('runs for a production build alone', () => {
     expect(packagedCspPlugin().apply).toBe('build')
+  })
+
+  it("adds 'wasm-unsafe-eval' to script-src and leaves every other directive alone", () => {
+    expect(PAGE).toMatch(/script-src 'self';/)
+    const out = withWasm(PAGE)
+    expect(out).toContain("script-src 'self' 'wasm-unsafe-eval';")
+    expect(out.replace(" 'wasm-unsafe-eval'", '')).toBe(PAGE)
+  })
+
+  it('leaves script-src as it is without the flag', () => {
+    const plugin = packagedCspPlugin(false)
+    const handler = (plugin.transformIndexHtml as { handler: (html: string) => string }).handler
+    expect(handler(PAGE)).toContain("script-src 'self';")
+    expect(handler(PAGE)).not.toContain('wasm-unsafe-eval')
+    const withFlag = (packagedCspPlugin(true).transformIndexHtml as { handler: (html: string) => string }).handler
+    expect(withFlag(PAGE)).toContain("script-src 'self' 'wasm-unsafe-eval';")
   })
 })
