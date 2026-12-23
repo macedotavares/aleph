@@ -198,8 +198,8 @@ export interface SnapshotNode {
    */
   view?: SnapshotView
   /**
-   * Its icon and its page's cover, the picture's path in the folder
-   * (`:ICON:`, `:COVER:`, docs/plans/page-icons-and-covers.md): none on a
+   * Its icon, one emoji, and its page's cover, the picture's path in the
+   * folder (`:ICON:`, `:COVER:`, docs/plans/page-icons-and-covers.md): none on a
    * node that takes neither (a tag, a field, a Calendar node, an image or
    * video node), whatever its drawer holds.
    */
