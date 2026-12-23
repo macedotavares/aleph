@@ -9,7 +9,7 @@
 // to the node's other name, a Date value's date and a file link's line keep
 // their text.
 
-import { labelOf } from '@aleph/shared'
+import { FORMULA_KIND, labelOf } from '@aleph/shared'
 import { flattenOrgLabel } from '@aleph/org'
 import { stripOrgLinks } from './org-links.js'
 
@@ -47,4 +47,15 @@ export function labelFollows(label: string, content: string | null, kind: string
 export function shownLabel(value: string, ref: string | null, content: string | null, kind: string | null): string {
   if (value !== '' || ref === null || content === null) return value
   return nodeValueLabel(content, kind)
+}
+
+/**
+ * The label a value's line writes: its own as it is, since reading plain
+ * text again would take its characters for markup (backlog #1836), or its
+ * node's name read as a label reads the node's text. A formula's name is its
+ * label as typed already, and stays as it is too (backlog #1849).
+ */
+export function writtenLabel(value: string, ref: string | null, content: string | null, kind: string | null): string {
+  const shown = shownLabel(value, ref, content, kind)
+  return value === '' && ref !== null && kind !== FORMULA_KIND ? flattenOrgLabel(shown) : shown
 }

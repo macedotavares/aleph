@@ -177,7 +177,10 @@ import { listWholeFolder, readOrgTexts } from '../workspace-folder.js'
 // Version 50 (backlog #1841): a node in the Trash has its places in the order its entry's `:TRASHED_FROM:` lines name
 // them, home first, which is the order the index made them in, where 49 made them in the order the outline holds them.
 // The order is the placements' rowids, which the digest leaves out, so it stays.
-const RECORDED = { version: 50, digest: '854af3042d817947' }
+// Version 51 (backlog #1849): a formula's name is its label as typed, `+C+`, where 50 read Org's markup in it and named
+// it `C`, so a formula's other name equal to its name as typed is its main name and dropped, where 50 kept it. The
+// corpus holds no formula whose name forms markup, so the digest stays.
+const RECORDED = { version: 51, digest: '854af3042d817947' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 

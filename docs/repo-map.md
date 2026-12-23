@@ -20,8 +20,8 @@ Showing 50 of 854, most imported first.
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 43 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 42 files
 - `CODE_KIND` (const) packages/shared/src/types/block.ts, 35 files
+- `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 34 files
 - `Block` (interface) packages/shared/src/types/block.ts, 33 files
-- `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 33 files
 - `newBlockId` (function) packages/shared/src/block-id.ts, 33 files
 - `PrimitiveType` (type) packages/shared/src/types/block.ts, 32 files
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 30 files
@@ -133,7 +133,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1829, most imported first.
+Showing 60 of 1830, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 158 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 143 files
