@@ -13,7 +13,7 @@
 // the filled values. It holds what the file holds, as a load would read it
 // back: what the last save left out (an empty day, the rows under a trashed
 // block) stays out, and so do the Trash, graph positions, widths, activity,
-// and a list's view, but for its order, layout and a search node's (`snapshot-view.ts`). Times go to the minute,
+// and a list's view, but for its order and what `snapshot-view.ts` carries. Times go to the minute,
 // as the file keeps them.
 //
 // Every search node's results follow the build, off the save path: each
@@ -375,7 +375,7 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
     }
     const rows = rowsOf(id)
     if (rows.length > 0) node.rows = rows
-    Object.assign(node, snapshotView(viewOf(id), kind, fields))
+    Object.assign(node, snapshotView(id, viewOf(id), fields))
     if (orphans.has(id)) node.orphan = true
     const madeAt = madeAtOf.get(id)
     if (madeAt !== undefined && reached.has(madeAt)) node.madeAt = madeAt

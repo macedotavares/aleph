@@ -215,8 +215,8 @@ function lookProblems(n: SnapshotNode, at: string, out: string[]): void {
 }
 
 /**
- * A search node's view (backlog #1778): on a search node alone, each field it
- * names one the snapshot lists, and a flag `true` when there.
+ * A list's view (backlog #1778, #1803 for a plain list): on any node, each
+ * field it names one the snapshot lists, and a flag `true` when there.
  */
 function viewProblems(n: SnapshotNode, at: string, s: Snapshot, out: string[]): void {
   const v: unknown = n.view
@@ -224,7 +224,6 @@ function viewProblems(n: SnapshotNode, at: string, s: Snapshot, out: string[]): 
     out.push(`${at}.view is not an object`)
     return
   }
-  if (n.kind !== 'search') out.push(`${at}.view is on a node that is no search`)
   const field = (id: unknown, where: string) => {
     if (typeof id !== 'string') out.push(`${where} is not a field's id`)
     else if (isObj(s.fields) && !(id in s.fields)) out.push(`${where} names no field: ${id}`)

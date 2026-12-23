@@ -145,17 +145,14 @@ struct RowView: View {
                             .lineSpacing(2)
                     }
                 }
-                if isOpen, let filter = node.filter, node.kind != "search" {
-                    FilterLine(filter: filter)
-                }
                 if isOpen, let s = graph.snapshot {
                     let lines = FieldTable.lines(of: node, in: s)
                     if !lines.isEmpty {
                         FieldsView(lines: lines)
                             .padding(.top, 3)
                     }
-                    // A search's view chip, between its fields and its results, as the Mac's.
-                    if let chip = SavedSearchView.chip(of: node, in: s) {
+                    // Its list's view chip, between its fields and its rows, as the Mac's.
+                    if let chip = ListInView.chip(of: row.node, in: s) {
                         ViewChipLine(chip: chip)
                     }
                 }
@@ -164,20 +161,15 @@ struct RowView: View {
         }
     }
 
-    /// The view of the search this row is a result of, when it is one.
-    private var resultView: SnapshotView? {
-        row.resultOf.flatMap { graph.snapshot?.nodes[$0]?.view }
-    }
-
     /// The result's path, when its search shows paths: worked out from the rows that hold it (`SearchIndex.crumbs`).
     private var resultPath: [String]? {
-        resultView?.paths == true ? graph.search.crumbs(of: row.node) : nil
+        ListInView.showsPath(row.list, in: graph.snapshot) ? graph.search.crumbs(of: row.node) : nil
     }
 
-    /// The result's values in the fields its search shows, at the end of its line.
+    /// The row's values in the fields its list shows, at the end of its line.
     private var resultDetails: String? {
-        guard let view = resultView, let s = graph.snapshot else { return nil }
-        return SavedSearchView.details(of: node, fields: SavedSearchView.shownFields(view), in: s)
+        guard let s = graph.snapshot, let view = row.list.flatMap({ s.nodes[$0]?.view }) else { return nil }
+        return ListInView.details(of: node, fields: ListInView.shownFields(view), in: s)
     }
 
     /// The row's text column on the Search page: its width less the bullet's
@@ -585,17 +577,3 @@ struct FormulaItemsView: View {
     }
 }
 
-/// A filtered list's line, as the Mac's view chip says it: how many rows its
-/// filter matches, of every row under it (docs/plans/view-filter.md).
-struct FilterLine: View {
-    let filter: SnapshotFilter
-
-    var body: some View {
-        Text("Filtered: \(filter.matched) of \(filter.total)")
-            .font(Face.text(.footnote))
-            .foregroundStyle(Ink.muted)
-            .accessibilityLabel(filter.ownRows == true
-                ? "\(filter.matched) of the \(filter.total) rows under it match the filter."
-                : "\(filter.matched) of the \(filter.total) rows under it match the filter, each shown under its parents.")
-    }
-}

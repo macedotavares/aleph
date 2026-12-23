@@ -23,18 +23,15 @@ struct DocumentRowView: View {
         }
     }
 
-    /// The view of the search this row is a result of, when it is one.
-    private var resultView: SnapshotView? {
-        row.resultOf.flatMap { graph.snapshot?.nodes[$0]?.view }
-    }
-
+    /// The result's path, when its search shows paths.
     private var resultPath: [String]? {
-        resultView?.paths == true ? graph.search.crumbs(of: row.node) : nil
+        ListInView.showsPath(row.list, in: graph.snapshot) ? graph.search.crumbs(of: row.node) : nil
     }
 
+    /// The row's values in the fields its list shows.
     private var resultDetails: String? {
-        guard let view = resultView, let s = graph.snapshot else { return nil }
-        return SavedSearchView.details(of: node, fields: SavedSearchView.shownFields(view), in: s)
+        guard let s = graph.snapshot, let view = row.list.flatMap({ s.nodes[$0]?.view }) else { return nil }
+        return ListInView.details(of: node, fields: ListInView.shownFields(view), in: s)
     }
 
     var body: some View {

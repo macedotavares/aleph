@@ -147,8 +147,20 @@ test('the Library takes no rows by hand: no +, and Enter does nothing', async ()
 // Library page drags as anywhere else.
 const SHELF_WITH_ROWS = SHELF.replace('*** Lonely\n', '*** Lonely\n**** First thought\n**** Second thought\n')
 
+/**
+ * Press `title`'s bullet and move to `to`. A row just shown by an expand is
+ * revealed over a quarter second, its children's body growing in height and
+ * clipping the rest, with the rows below sliding down under it: a press aimed
+ * in those frames lands on the row below (backlog #1813). So the press waits
+ * until the bullet's centre is the row's own.
+ */
 async function pressAndMoveTo(page: Page, title: string, to: { x?: number; y: number }): Promise<void> {
-  const bullet = await rowOf(page, title).locator('.outline-item-bullet').first().boundingBox()
+  const row = rowOf(page, title)
+  await expect.poll(() => row.evaluate((el) => {
+    const b = el.querySelector('.outline-item-bullet')?.getBoundingClientRect()
+    return b !== undefined && el.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2))
+  })).toBe(true)
+  const bullet = await row.locator('.outline-item-bullet').first().boundingBox()
   if (!bullet) throw new Error(`no bullet for ${title}`)
   const x = bullet.x + bullet.width / 2
   await page.mouse.move(x, bullet.y + bullet.height / 2)
@@ -301,7 +313,8 @@ test('Move to… Notebook takes an orphan out of the Library, and undo puts it b
     await page.waitForTimeout(1500)
 
     await expect(page.locator('.block-editor-input', { hasText: /^Lonely$/ })).toHaveCount(0)
-    expect(org(ws.dir)).toMatch(/\*\*\* Ideas\n\*\*\* Lonely\n\*\* Library/)
+    // The save lands after the window shows the move: on a busy Mac, past the 1.5 s above (backlog #1813).
+    await expect.poll(() => org(ws.dir)).toMatch(/\*\*\* Ideas\n\*\*\* Lonely\n\*\* Library/)
 
     await page.keyboard.press('ControlOrMeta+z')
     await page.waitForTimeout(1500)
