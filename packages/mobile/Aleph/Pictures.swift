@@ -61,7 +61,8 @@ nonisolated enum Picture {
 /// Reads the pictures from the workspace folder off the main thread: each one's
 /// size from its header, and its drawing at the size it shows, decoded there so
 /// the main thread only draws it. Both are kept while memory allows, so a row
-/// scrolled back into view draws at once. A cover's band loads through it too.
+/// scrolled back into view draws at once. A cover's band loads through it too,
+/// and `FigureLoader` keeps a video's poster and a PDF's first page in its cache.
 nonisolated final class PictureLoader: Sendable {
     static let shared = PictureLoader()
 
@@ -105,15 +106,27 @@ nonisolated final class PictureLoader: Sendable {
         sizes.withLock { $0[url] }
     }
 
-    /// The drawing made before, at whatever size, with no wait.
+    /// The drawing made before, at whatever size, with no wait: a picture's by its
+    /// file, a video's poster or a PDF's first page by `Figure.cacheKey`.
     func drawn(_ url: URL) -> Drawn? {
         drawings.object(forKey: url as NSURL)
     }
 
-    /// The picture's size from its header, a few kilobytes read; or why it can't
-    /// be read now. A file iCloud keeps online only is asked for here.
-    @concurrent func find(_ url: URL) async -> Found {
-        if let size = size(of: url) { return .ready(size) }
+    /// Keeps a size another figure read, a video's or a PDF's first page's, by its file.
+    func remember(_ size: CGSize, of url: URL) {
+        sizes.withLock { $0[url] = size }
+    }
+
+    /// Keeps a drawing another figure made, a video's poster or a PDF's first page,
+    /// by its key (`Figure.cacheKey`), in the cache the pictures share.
+    func keep(_ image: UIImage, pixels: Int, as key: URL, cost: Int) {
+        drawings.setObject(Drawn(image: image, pixels: pixels), forKey: key as NSURL, cost: cost)
+    }
+
+    /// Where a file in the folder stands before anything reads it: iCloud is
+    /// downloading it, or it is missing; nil when it is there to read. A file iCloud
+    /// keeps online only is asked for here. Every figure asks this first.
+    static func fileState(_ url: URL) -> Found? {
         // A fresh URL each time: one keeps the resource values it read first.
         let file = URL(filePath: url.path(percentEncoded: false))
         let values = try? file.resourceValues(forKeys: [.isUbiquitousItemKey, .ubiquitousItemDownloadingStatusKey])
@@ -122,6 +135,15 @@ nonisolated final class PictureLoader: Sendable {
             return .downloading
         }
         guard FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) else { return .missing }
+        return nil
+    }
+
+    /// The picture's size from its header, a few kilobytes read; or why it can't
+    /// be read now. A file iCloud keeps online only is asked for here.
+    @concurrent func find(_ url: URL) async -> Found {
+        if let size = size(of: url) { return .ready(size) }
+        if let state = Self.fileState(url) { return state }
+        let file = URL(filePath: url.path(percentEncoded: false))
         guard let source = CGImageSourceCreateWithURL(file as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
               let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
               let width = (properties[kCGImagePropertyPixelWidth] as? NSNumber)?.doubleValue,

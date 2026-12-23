@@ -1,20 +1,26 @@
 import SwiftUI
 import QuickLook
 
-/// A row's pictures, under its text and above its note, as the Mac draws its
-/// figures, in the order its text holds them (backlog #1771). The name stays in
-/// the text above, as the Mac's chip does.
+/// A row's figures, under its text and above its note, as the Mac draws them,
+/// in the order its text holds them (backlog #1771): its pictures, and its
+/// videos as their posters (`Figure.items`). The name stays in the text above,
+/// as the Mac's chip does.
 struct RowPictures: View {
     let node: SnapshotNode
 
     var body: some View {
-        let paths = Picture.paths(of: node)
-        if !paths.isEmpty {
+        let items = Figure.items(of: node)
+        if !items.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
-                ForEach(paths, id: \.self) { path in
-                    PictureFigure(path: path)
-                        // The Mac's 4 px above and below each figure (`--space-2`).
-                        .padding(.vertical, 4)
+                ForEach(items, id: \.path) { item in
+                    Group {
+                        switch item.kind {
+                        case .picture: PictureFigure(path: item.path)
+                        case .video: VideoFigure(path: item.path)
+                        }
+                    }
+                    // The Mac's 4 px above and below each figure (`--space-2`).
+                    .padding(.vertical, 4)
                 }
             }
         }
@@ -143,13 +149,15 @@ private struct PictureBox: Layout {
     }
 }
 
-/// The line a picture shows in its place while the phone can't draw it.
+/// The line a figure shows in its place while the phone can't draw it, naming
+/// the file by what it is: "this picture", "this video".
 nonisolated enum PictureWords {
-    static func line(for found: PictureLoader.Found?) -> String? {
-        switch found {
-        case .downloading: "iCloud is still downloading this picture…"
-        case .missing: "This picture isn’t in the workspace folder."
-        case .unreadable: "Aleph on iPhone can’t show this picture."
+    static func line(for found: PictureLoader.Found?, kind: Figure.Kind = .picture) -> String? {
+        let noun = kind.noun
+        return switch found {
+        case .downloading: "iCloud is still downloading this \(noun)…"
+        case .missing: "This \(noun) isn’t in the workspace folder."
+        case .unreadable: kind == .video ? "Aleph on iPhone can’t play this video." : "Aleph on iPhone can’t show this \(noun)."
         case .ready, nil: nil
         }
     }
