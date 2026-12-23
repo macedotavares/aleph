@@ -12,7 +12,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 Showing 50 of 852, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 265 files
-- `now` (function) packages/shared/src/clock.ts, 116 files
+- `now` (function) packages/shared/src/clock.ts, 117 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 104 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 90 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 84 files

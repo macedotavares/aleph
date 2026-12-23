@@ -15,6 +15,7 @@
 // (`keep-page.ts`) stand aside: hidden, in a session of their own, and closed
 // once their page is read.
 
+import { now as appNow } from '@aleph/shared'
 import { app, session, type RenderProcessGoneDetails } from 'electron'
 import type { ActivityLog } from './services/activity-log.js'
 
@@ -56,7 +57,7 @@ export interface PageEndsDeps {
 
 /** Every window made from now on loads its page again when its page process ends. */
 export function watchPageEnds(deps: PageEndsDeps): void {
-  const now = deps.now ?? Date.now
+  const now = deps.now ?? appNow
   let quitting = false
   app.on('before-quit', () => {
     quitting = true
