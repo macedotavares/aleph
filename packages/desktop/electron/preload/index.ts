@@ -371,6 +371,28 @@ const api = {
   },
 
   /**
+   * The identity service (docs/plans/n1-identity.md, 4.5). Its channels stay
+   * outside the registry (D22), so what is typed never reaches a log: each
+   * answers a result with a reason, and `identity:changed` carries nothing.
+   */
+  identityState: (): Promise<unknown> => ipcRenderer.invoke('identity:state'),
+  identityUnlock: (passphrase: string): Promise<unknown> => ipcRenderer.invoke('identity:unlock', passphrase),
+  identityCreate: (passphrase: string | null): Promise<unknown> => ipcRenderer.invoke('identity:create', passphrase),
+  identitySheet: (): Promise<unknown> => ipcRenderer.invoke('identity:sheet'),
+  identityChallenge: (): Promise<unknown> => ipcRenderer.invoke('identity:challenge'),
+  identityConfirmSheet: (answers: string[]): Promise<unknown> => ipcRenderer.invoke('identity:confirm-sheet', answers),
+  identityRecover: (text: string, passphrase: string | null): Promise<unknown> => ipcRenderer.invoke('identity:recover', text, passphrase),
+  identityAsk: (): Promise<unknown> => ipcRenderer.invoke('identity:ask'),
+  identityCancelAsk: (): Promise<unknown> => ipcRenderer.invoke('identity:cancel-ask'),
+  identityApprove: (device: string, words: string[]): Promise<unknown> => ipcRenderer.invoke('identity:approve', device, words),
+  identityRemove: (device: string): Promise<unknown> => ipcRenderer.invoke('identity:remove', device),
+  onIdentityChanged(callback: () => void): () => void {
+    const listener = () => { callback() }
+    ipcRenderer.on('identity:changed', listener)
+    return () => ipcRenderer.removeListener('identity:changed', listener)
+  },
+
+  /**
    * Web embeds (MD3): a site's answer and whether to ask about a link, kept
    * in the workspace's settings, each answering with them; a link's preview.
    */

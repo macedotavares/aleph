@@ -12,8 +12,8 @@ import { MapPieces, pieceOf, type FetchWeb } from './map/map-pieces.js'
 import { openFreeMapBase } from './map/openfreemap.js'
 import { startTileCuts } from './map/tile-cuts.js'
 import { clockOffsetArg, MAP_SCHEME } from '@aleph/shared'
-import { IS_MAC, QUITS_WITH_LAST_WINDOW, WINDOW_MATERIAL, windowControls } from './platform.js'
-import { app, BrowserWindow, ipcMain, nativeTheme, net, protocol, screen, session as electronSession, shell } from 'electron'
+import { computerName, IS_MAC, QUITS_WITH_LAST_WINDOW, WINDOW_MATERIAL, windowControls } from './platform.js'
+import { app, BrowserWindow, ipcMain, nativeTheme, net, protocol, safeStorage, screen, session as electronSession, shell } from 'electron'
 import { WORKSPACE_LEFT_OUT_CHANNEL, WORKSPACE_RELOADED_CHANNEL, WORKSPACE_UNREAD_CHANNEL } from './ipc/graph-changed.js'
 import { existsSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -25,6 +25,7 @@ import { locateGit } from './history/git.js'
 import { resolveWorkspace, statusForDir } from './workspace.js'
 import { writeStartupError } from './startup-log.js'
 import { startUpdates } from './update-ipc.js'
+import { startIdentity, stopIdentity } from './identity-ipc.js'
 import { resolveAssetPath } from './services/assets.js'
 import { CARD_THUMBS_DIR, cardThumbFile } from './services/card-thumbs.js'
 import { pathToFileURL } from 'node:url'
@@ -480,6 +481,19 @@ function bootstrap(): void {
   )
   session = current
   startUpdates(preferences)
+  // The identity channels (docs/plans/n1-identity.md): answered as off unless the channel has identity (D19).
+  startIdentity({
+    dataDir: appDataDir,
+    appName: app.getName(),
+    env: process.env,
+    safeStorage,
+    windows: () => BrowserWindow.getAllWindows(),
+    workspaceFolder: () => {
+      const open = current.getStatus()
+      return open.status === 'ready' ? open.dir : null
+    },
+    computerName,
+  })
 
   registerIpc({
     getCtx: () => current.getCtx(),
@@ -668,6 +682,7 @@ let quitHeld = false
 let quitReady = false
 app.on('before-quit', event => {
   if (quitReady) {
+    stopIdentity()
     connections?.stop()
     session?.close()
     workspaceJobs?.stop()

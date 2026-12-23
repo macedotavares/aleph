@@ -116,6 +116,57 @@ describe('a site', () => {
   })
 })
 
+describe('the identity channels', () => {
+  const DEVICE = 'ab'.repeat(32)
+
+  it('the calls with no arguments take none', () => {
+    for (const channel of ['identity:state', 'identity:sheet', 'identity:challenge', 'identity:ask', 'identity:cancel-ask']) {
+      expect(refused(channel)).toBeNull()
+      expect(refused(channel, 'x')).not.toBeNull()
+    }
+  })
+
+  it('take a passphrase as text, or null where a store may already be unlocked, and refuse the rest', () => {
+    expect(refused('identity:unlock', 'correct horse battery')).toBeNull()
+    expect(refused('identity:unlock', null)).not.toBeNull()
+    expect(refused('identity:unlock', 7)).not.toBeNull()
+    expect(refused('identity:create', null)).toBeNull()
+    expect(refused('identity:create', 'a passphrase')).toBeNull()
+    expect(refused('identity:create', 5)).not.toBeNull()
+    expect(refused('identity:create')).not.toBeNull()
+    expect(refused('identity:recover', 'one two three', null)).toBeNull()
+    expect(refused('identity:recover', 'one two three', 'a passphrase')).toBeNull()
+    expect(refused('identity:recover', 3, null)).not.toBeNull()
+    expect(refused('identity:recover', 'one two three', 4)).not.toBeNull()
+  })
+
+  it('take lists of words, and a device by its key', () => {
+    expect(refused('identity:confirm-sheet', ['abandon', 'ability', 'able'])).toBeNull()
+    expect(refused('identity:confirm-sheet', 'abandon')).not.toBeNull()
+    expect(refused('identity:confirm-sheet', ['abandon', 3])).not.toBeNull()
+    expect(
+      refused(
+        'identity:confirm-sheet',
+        Array.from({ length: 25 }, () => 'a'),
+      ),
+    ).not.toBeNull()
+    expect(refused('identity:approve', DEVICE, ['a', 'b', 'c', 'd'])).toBeNull()
+    expect(refused('identity:approve', 'not a key', ['a'])).not.toBeNull()
+    expect(refused('identity:approve', DEVICE.toUpperCase(), ['a'])).not.toBeNull()
+    expect(refused('identity:approve', DEVICE, 'a b c d')).not.toBeNull()
+    expect(refused('identity:remove', DEVICE)).toBeNull()
+    expect(refused('identity:remove', 'abc')).not.toBeNull()
+  })
+
+  it('a refusal never quotes what was typed', () => {
+    const typed = 'my secret passphrase'
+    expect(refused('identity:unlock', 7)).not.toContain(typed)
+    expect(refused('identity:remove', typed)).not.toContain(typed)
+    expect(refused('identity:confirm-sheet', [typed, 3])).not.toContain(typed)
+    expect(refused('identity:recover', typed.repeat(2000), null)).not.toContain(typed)
+  })
+})
+
 describe('a past version', () => {
   it('is named by a full commit id', () => {
     expect(isCommitId(COMMIT)).toBe(true)

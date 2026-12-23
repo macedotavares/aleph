@@ -18,6 +18,7 @@ import { IN_CAPTURE_WINDOW, installCaptureDraft } from './services/capture-draft
 import { installCssGlyphs } from './lib/css-glyphs.js'
 import { guardDrops } from './lib/drop-guard.js'
 import { WINDOW_CONTROLS } from './lib/platform.js'
+import { followIdentity } from './hooks/useIdentity.js'
 // The faces, bundled (design-system D46; Geist since 2026-11-14): Geist for
 // the window, Geist Mono for code, each variable and with its italic, in
 // subsets the browser loads only for the characters a page uses.
@@ -71,6 +72,9 @@ const capture = IN_CAPTURE_WINDOW
 if (capture) {
   document.documentElement.classList.add('capture-mode')
   installCaptureDraft()
+} else {
+  // A computer asking to join the person's devices is told as a toast (docs/plans/n1-identity.md, 4.6).
+  followIdentity()
 }
 
 // The faces load before the first render: their @font-face swaps, so a row
