@@ -143,12 +143,9 @@ nonisolated enum DayMath {
 }
 
 @MainActor extension DayMath {
-    /// Today without its year, as the Mac's Today page; any other day with it.
+    /// A day's title: the year shows only for a day of another year, as the Mac's.
     static func title(_ day: String) -> String {
-        if day == dayString(.now), let d = date(of: day) {
-            return d.formatted(.dateTime.weekday(.wide).day().month(.wide))
-        }
-        return dayTitle(day) ?? day
+        dayTitle(day) ?? day
     }
 
     static func emptyLine(_ day: String) -> String {

@@ -14,7 +14,18 @@ desktop writes, and adds JSON files the desktop files and deletes.
 Each file carries `version`, an integer. A change a reader must know of
 (a field removed or renamed, a meaning changed) raises it; a field added
 that a reader may ignore doesn't. A reader refuses a version it doesn't
-know, and says so. Today both are **1**.
+know, and tells the person in plain words why it can't show the file. Today
+both are **1**.
+
+A reader checks `version` before any other key, and reads the rest of a file
+from a later desktop as far as it knows it (backlog #1808). An optional key in
+a shape it doesn't know reads as absent, and the rest of its object is kept. A
+node's `kind` it doesn't know draws as a plain node, a field's `type` as Free,
+and a run's `t` as `text`, its `s` drawn plain. A required key missing or in
+another shape fails the object holding it, and the failure climbs to the
+nearest optional key, which is dropped: a broken run drops its node's `runs`,
+and the row draws its `title`. A broken node fails the snapshot, which isn't
+read. The iPhone app holds these rules in `packages/mobile/Aleph/SnapshotDecoding.swift`.
 
 The executable form of this document is `packages/shared/src/snapshot-format.ts`:
 `snapshotProblems(v)` and `captureProblems(v)` list what is wrong with a

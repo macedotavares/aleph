@@ -28,6 +28,8 @@ struct NodePage: View {
             page(node, in: s)
         } else if graph.snapshot != nil {
             ContentUnavailableView("Not in the graph any more", systemImage: "questionmark.circle", description: Text("It was trashed on the Mac, or moved out of reach."))
+                // A node missing from a stale workspace: the line says how old it is.
+                .staleLine()
         }
     }
 
@@ -109,7 +111,7 @@ struct NodePage: View {
         // The scroll view's width comes from the screen, never from its rows, so measuring it lays nothing out again.
         .onGeometryChange(for: CGFloat.self) { $0.size.width - 2 * Self.margin } action: { width = $0 }
         .picturesFullScreen(pictureShow, urls: pictureURLs(pagePictures))
-        .titleOnceScrolled(title ?? RowText.titled(node.title, icon: node.icon))
+        .titleOnceScrolled(title ?? RowText.titled(graph.derived.calendar[id]?.name ?? node.title, icon: node.icon))
         .bottomBar()
         .onAppear {
             openAllForScreenshots(in: s)
@@ -123,6 +125,7 @@ struct NodePage: View {
 
     private func header(_ node: SnapshotNode, in s: GraphSnapshot) -> some View {
         VStack(alignment: .leading, spacing: 6) {
+            PagePath(id: id)
             if let title {
                 Text(title).font(Face.title(.title2)).foregroundStyle(Ink.ink)
             } else {
@@ -278,13 +281,11 @@ struct DatedSections: View {
     }
 }
 
-/// A day's page title, `Tuesday, 21 October`, from its date.
+/// A day's page title as the Mac names it (`CalendarNames`): `Tuesday, 21 October`, with the year for another year's day.
 nonisolated func dayTitle(_ day: String) -> String? {
     let parts = day.split(separator: "-").compactMap { Int($0) }
-    guard parts.count == 3,
-          let date = Calendar(identifier: .gregorian).date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
-    else { return nil }
-    return date.formatted(.dateTime.weekday(.wide).day().month(.wide).year())
+    guard parts.count == 3 else { return nil }
+    return CalendarNames.day(parts[0], parts[1], parts[2])
 }
 
 /// The page's title in the bar once the page has scrolled its own title away:

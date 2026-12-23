@@ -24,9 +24,9 @@ nonisolated enum RowText {
     /// text starts (`MatchLine.cut`), both in UTF-16 offsets of the text.
     static func text(
         of node: SnapshotNode, tags: [String: Tag], icons: [String: UIImage] = [:], isTag: Bool = false, showTags: Bool = true,
-        marks: [Range<Int>] = [], from: Int = 0, linkIcon: (String) -> String? = { _ in nil }
+        marks: [Range<Int>] = [], from: Int = 0, calendarName: String? = nil, linkIcon: (String) -> String? = { _ in nil }
     ) -> Text {
-        pieces(of: node, tags: tags, isTag: isTag, showTags: showTags, marks: marks, from: from, linkIcon: linkIcon).reduce(Text(verbatim: "")) { out, piece in
+        pieces(of: node, tags: tags, isTag: isTag, showTags: showTags, marks: marks, from: from, calendarName: calendarName, linkIcon: linkIcon).reduce(Text(verbatim: "")) { out, piece in
             switch piece {
             case .text(let a): Text("\(out)\(chipText(a))")
             case .icon(let href): Text("\(out)\(icon(for: href, icons: icons))")
@@ -43,7 +43,7 @@ nonisolated enum RowText {
 
     static func pieces(
         of node: SnapshotNode, tags: [String: Tag], isTag: Bool = false, showTags: Bool = true,
-        marks: [Range<Int>] = [], from: Int = 0, linkIcon: (String) -> String? = { _ in nil }
+        marks: [Range<Int>] = [], from: Int = 0, calendarName: String? = nil, linkIcon: (String) -> String? = { _ in nil }
     ) -> [Piece] {
         let done = node.task == "done"
         func styled(_ run: AttributedString) -> Piece {
@@ -120,6 +120,9 @@ nonisolated enum RowText {
                     add(run.s, attributed(run))
                 }
             }
+        } else if let calendarName, marks.isEmpty, from == 0 {
+            // A Calendar node's heading as the Mac names it. A search's marks and cut are offsets in the heading, so a result keeps it.
+            add(node.title, AttributedString(calendarName))
         } else {
             add(node.title, AttributedString(node.title))
         }
