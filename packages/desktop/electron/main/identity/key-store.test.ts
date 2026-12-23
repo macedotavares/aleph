@@ -1,69 +1,11 @@
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto'
+import { createHash } from 'node:crypto'
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { SafeStorage } from 'electron'
 import { afterEach, describe, expect, it } from 'vitest'
 import { chooseStore, keystoreRecordOf, passphraseStore, systemStore, type KeyStore } from './key-store'
 import { openSealed, readKeystore, writeKeystore, writeSealed } from './store'
-
-// A stand-in for Electron's `safeStorage`, typed as the installed `SafeStorage`
-// so its signatures can't drift from Electron's. It seals with a key of its own,
-// so a second fake plays another computer whose store can't open the first's.
-// The real key store is reached only in the e2e step.
-type Backend = ReturnType<SafeStorage['getSelectedStorageBackend']>
-class FakeSafeStorage implements SafeStorage {
-  available = true
-  asyncAvailable = true
-  backend: Backend = 'gnome_libsecret'
-  reEncrypt = false
-  plainTextCalls = 0
-  readonly calls: string[] = []
-  readonly #key = randomBytes(32)
-
-  #seal(text: string): Buffer {
-    if (!this.available) throw new Error('Encryption is not available.')
-    const nonce = randomBytes(12)
-    const cipher = createCipheriv('aes-256-gcm', this.#key, nonce)
-    return Buffer.concat([nonce, cipher.update(text, 'utf8'), cipher.final(), cipher.getAuthTag()])
-  }
-
-  #open(sealed: Buffer): string {
-    if (!this.available) throw new Error('Encryption is not available.')
-    const decipher = createDecipheriv('aes-256-gcm', this.#key, sealed.subarray(0, 12))
-    decipher.setAuthTag(sealed.subarray(sealed.length - 16))
-    return Buffer.concat([decipher.update(sealed.subarray(12, sealed.length - 16)), decipher.final()]).toString('utf8')
-  }
-
-  decryptString(encrypted: Buffer): string {
-    this.calls.push('decryptString')
-    return this.#open(encrypted)
-  }
-  decryptStringAsync(encrypted: Buffer): Promise<Electron.DecryptStringAsyncReturnValue> {
-    this.calls.push('decryptStringAsync')
-    return Promise.resolve({ result: this.#open(encrypted), shouldReEncrypt: this.reEncrypt })
-  }
-  encryptString(plainText: string): Buffer {
-    this.calls.push('encryptString')
-    return this.#seal(plainText)
-  }
-  encryptStringAsync(plainText: string): Promise<Buffer> {
-    this.calls.push('encryptStringAsync')
-    return Promise.resolve(this.#seal(plainText))
-  }
-  getSelectedStorageBackend(): Backend {
-    return this.backend
-  }
-  isAsyncEncryptionAvailable(): Promise<boolean> {
-    return Promise.resolve(this.available && this.asyncAvailable)
-  }
-  isEncryptionAvailable(): boolean {
-    return this.available
-  }
-  setUsePlainTextEncryption(): void {
-    this.plainTextCalls += 1
-  }
-}
+import { FakeSafeStorage } from './test-support'
 
 // Fixed test values: hashes of fixed texts, never a real key.
 const SEED = new Uint8Array(createHash('sha256').update('ana device seed, a test value').digest())

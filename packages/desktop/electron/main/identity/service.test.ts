@@ -1,0 +1,484 @@
+import { createHash } from 'node:crypto'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import type { DeviceRecord, DeviceRequest, PublicKeyHex } from '@aleph/shared'
+import { checkSigned, codeKey, makeDeviceStatement, makeRequest, publicKeyOf, sealOf, signBytes, signingBytes, verifyStatement, wordsOf } from '@aleph/identity'
+import { chooseStore } from './key-store'
+import { readKeystore, readKnown, readState, UNREADABLE } from './store'
+import { FakeSafeStorage, serviceOn, signedBy, testComputer, viewIn, type ComputerOptions, type TestComputer } from './test-support'
+
+// Each test stands two or three computers of one person on temp folders: an
+// app data folder each, and one folder for the workspace they share, which a
+// sync service would keep the same on each. The service's clock is the test's.
+
+// Fixed test values: hashes of fixed texts, never a real key.
+const seedOfText = (text: string): Uint8Array => new Uint8Array(createHash('sha256').update(text).digest())
+const OTHER_PERSON = seedOfText('aleph test person 2')
+const PLANTED_DEVICE = seedOfText('aleph test planted device')
+const PASSPHRASE = 'ana-test-passphrase'
+const SOME_WORDS = ['abandon', 'ability', 'able', 'about']
+
+const T0 = Date.parse('2026-12-23T10:00:00Z')
+let now = T0
+const clock = (): number => now
+
+const roots: string[] = []
+afterEach(() => {
+  now = T0
+  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
+})
+
+/** A workspace folder shared by the computers made with `computer`. */
+function world(): { ws: string; computer: (name: string, more?: Partial<ComputerOptions>) => TestComputer; options: (name: string) => ComputerOptions } {
+  const root = mkdtempSync(join(tmpdir(), 'aleph-identity-service-'))
+  roots.push(root)
+  const ws = join(root, 'workspace')
+  mkdirSync(ws)
+  const options = (name: string): ComputerOptions => ({ root, name, workspace: () => ws, clock })
+  return { ws, options, computer: (name, more = {}) => testComputer({ ...options(name), ...more }) }
+}
+
+const identityFolder = (ws: string, ...parts: string[]): string => join(ws, '.aleph', 'identity', ...parts)
+const filesIn = (dir: string): string[] => (existsSync(dir) ? readdirSync(dir) : [])
+
+/** Sets up an identity on `computer`, confirms its sheet unless asked not to, and ticks. Answers the sheet's words. */
+async function setUp(computer: TestComputer, confirm = true): Promise<string[]> {
+  const made = await computer.service.create(null)
+  if (!made.ok) throw new Error(`set-up refused: ${made.reason}`)
+  if (confirm) {
+    const asked = await computer.service.challenge()
+    if (!asked.ok) throw new Error(`challenge refused: ${asked.reason}`)
+    const confirmed = await computer.service.confirmSheet(asked.ask.map((place) => made.words[place - 1] ?? ''))
+    if (!confirmed.ok) throw new Error(`confirm refused: ${confirmed.reason}`)
+  }
+  await computer.service.tick()
+  return made.words
+}
+
+/** `computer` asks; answers the words it shows. */
+async function asks(computer: TestComputer): Promise<string[]> {
+  const asked = await computer.service.ask()
+  if (!asked.ok) throw new Error(`ask refused: ${asked.reason}`)
+  const request = viewIn(await computer.service.view(), 'none').request
+  if (request === null) throw new Error('no request shows')
+  return request.words
+}
+
+/** The one request `holder` sees. */
+async function incoming(holder: TestComputer): Promise<PublicKeyHex> {
+  const requests = viewIn(await holder.service.state(), 'ready').requests
+  if (requests.length !== 1 || requests[0] === undefined) throw new Error(`${requests.length} requests show`)
+  return requests[0].device
+}
+
+/** `holder` approves `asker`, and both tick. Answers the asker's device key. */
+async function approveNew(holder: TestComputer, asker: TestComputer): Promise<PublicKeyHex> {
+  const words = await asks(asker)
+  const device = await incoming(holder)
+  const approved = await holder.service.approve(device, words)
+  if (!approved.ok) throw new Error(`approve refused: ${approved.reason}`)
+  await asker.service.tick()
+  await holder.service.tick()
+  return device
+}
+
+function personOf(computer: TestComputer): PublicKeyHex {
+  const state = readState(computer.dir)
+  if (state === null || state === UNREADABLE) throw new Error('no identity')
+  return state.person
+}
+
+/** Writes `value` into the workspace's identity folder, as anyone who can write to the folder could. */
+function plant(ws: string, path: string[], value: unknown): void {
+  const file = identityFolder(ws, ...path)
+  mkdirSync(join(file, '..'), { recursive: true })
+  writeFileSync(file, JSON.stringify(value))
+}
+
+const otherThan = (words: readonly string[]): string[] => words.map((word, index) => (index === 0 ? (word === 'zoo' ? 'abandon' : 'zoo') : word))
+
+describe('device approval', () => {
+  it('A sets up and confirms, B asks, A approves with B’s words, and each lists both while B holds no person key', async () => {
+    const { ws, computer } = world()
+    const a = computer('Ana’s desktop')
+    const b = computer('Ana’s laptop')
+    await setUp(a)
+    const none = viewIn(await b.service.state(), 'none')
+    expect(none.folderIdentity).toEqual({ person: personOf(a), madeOn: 'Ana’s desktop' })
+
+    const device = await approveNew(a, b)
+
+    const onA = viewIn(await a.service.state(), 'ready')
+    const onB = viewIn(await b.service.state(), 'ready')
+    for (const view of [onA, onB]) expect(view.devices.map((row) => row.name).sort()).toEqual(['Ana’s desktop', 'Ana’s laptop'])
+    expect(onB.person).toBe(onA.person)
+    expect(onB.devices[0]).toMatchObject({ device, thisDevice: true, removedAt: null })
+    expect(onA.requests).toEqual([])
+    expect(onB).toMatchObject({ holdsKey: false, holders: 0, sheetConfirmed: true, canShare: true })
+    expect(existsSync(join(b.dir, 'person.sealed'))).toBe(false)
+    expect(existsSync(join(b.dir, 'request.sealed'))).toBe(false)
+    expect(filesIn(identityFolder(ws, 'requests'))).toEqual([])
+    expect(filesIn(identityFolder(ws, onA.person, 'devices'))).toHaveLength(2)
+  })
+
+  it('wrong words cost a try, and the fifth wrong answer kills the request', async () => {
+    const { computer } = world()
+    const a = computer('Ana’s desktop')
+    const b = computer('Ana’s laptop')
+    await setUp(a)
+    const words = await asks(b)
+    const device = await incoming(a)
+    for (let left = 4; left >= 0; left--)
+      expect(await a.service.approve(device, otherThan(words))).toEqual({ ok: false, reason: 'wrong-words', triesLeft: left })
+    expect(await a.service.approve(device, words)).toEqual({ ok: false, reason: 'expired' })
+    expect(viewIn(await a.service.state(), 'ready').requests).toEqual([])
+    await b.service.tick()
+    expect(viewIn(await b.service.view(), 'none').request).not.toBeNull()
+  })
+
+  it('shows the tries left on the request', async () => {
+    const { computer } = world()
+    const a = computer('Ana’s desktop')
+    const b = computer('Ana’s laptop')
+    await setUp(a)
+    const words = await asks(b)
+    const device = await incoming(a)
+    await a.service.approve(device, otherThan(words))
+    expect(viewIn(await a.service.state(), 'ready').requests[0]).toMatchObject({ device, name: 'Ana’s laptop', platform: 'mac', triesLeft: 4 })
+  })
+
+  it('an expired request can’t be approved, and its author deletes it from the folder', async () => {
+    const { ws, computer } = world()
+    const a = computer('Ana’s desktop')
+    const b = computer('Ana’s laptop')
+    await setUp(a)
+    const words = await asks(b)
+    const device = await incoming(a)
+    now += 31 * 60_000
+    expect(await a.service.approve(device, words)).toEqual({ ok: false, reason: 'expired' })
+    expect(viewIn(await a.service.state(), 'ready').requests).toEqual([])
+    expect(viewIn(await b.service.state(), 'none').request).toMatchObject({ words, expired: true })
+    expect(filesIn(identityFolder(ws, 'requests'))).toEqual([])
+  })
+
+  it('an unconfirmed sheet can’t approve', async () => {
+    const { computer } = world()
+    const a = computer('Ana’s desktop')
+    const b = computer('Ana’s laptop')
+    await setUp(a, false)
+    const words = await asks(b)
+    expect(await a.service.approve(await incoming(a), words)).toEqual({ ok: false, reason: 'sheet-unconfirmed' })
+  })
+
+  it('a planted request with a forged proof never passes, whatever words are typed', async () => {
+    const { ws, computer } = world()
+    const a = computer('Ana’s desktop')
+    await setUp(a)
+    const device = publicKeyOf(PLANTED_DEVICE)
+    const made = makeRequest(PLANTED_DEVICE, await codeKey(SOME_WORDS, device), { name: 'Bea’s laptop', platform: 'mac' }, now)
+    // A proof that is no HMAC of any words, under a signature that verifies.
+    const unsigned = { v: made.v, device, name: made.name, platform: made.platform, requested_at: made.requested_at, proof: 'ab'.repeat(32) }
+    const forged: DeviceRequest = { ...unsigned, sig: signBytes(PLANTED_DEVICE, signingBytes('device-request', unsigned)) }
+    plant(ws, ['requests', `${device}.json`], forged)
+    expect(await incoming(a)).toBe(device)
+    expect(await a.service.approve(device, SOME_WORDS)).toEqual({ ok: false, reason: 'wrong-words', triesLeft: 4 })
+    expect(await a.service.approve(device, otherThan(SOME_WORDS))).toEqual({ ok: false, reason: 'wrong-words', triesLeft: 3 })
+    expect(readKnown(a.dir).devices).toHaveLength(1)
+  })
+
+  it('a request whose signature fails, or whose file names another device, is never shown or approved', async () => {
+    const { ws, computer } = world()
+    const a = computer('Ana’s desktop')
+    await setUp(a)
+    const device = publicKeyOf(PLANTED_DEVICE)
+    const made = makeRequest(PLANTED_DEVICE, await codeKey(SOME_WORDS, device), { name: 'Bea’s laptop', platform: 'mac' }, now)
+    plant(ws, ['requests', `${device}.json`], { ...made, name: 'Ana’s laptop' })
+    const elsewhere = publicKeyOf(seedOfText('aleph test planted device 2'))
+    plant(ws, ['requests', `${elsewhere}.json`], made)
+    expect(viewIn(await a.service.state(), 'ready').requests).toEqual([])
+    expect(await a.service.approve(device, SOME_WORDS)).toEqual({ ok: false, reason: 'unknown-device' })
+    expect(await a.service.approve(elsewhere, SOME_WORDS)).toEqual({ ok: false, reason: 'unknown-device' })
+  })
+
+  it('a planted approval, signed by another person’s key and so without a valid seal, is never accepted', async () => {
+    const { ws, computer } = world()
+    const a = computer('Ana’s desktop')
+    const b = computer('Ana’s laptop')
+    await setUp(a)
+    await asks(b)
+    const device = await incoming(a)
+    const other = publicKeyOf(OTHER_PERSON)
+    const statement = makeDeviceStatement(OTHER_PERSON, device, now)
+    const sealed: DeviceRecord = { v: 1, statement, name: 'Bea’s desktop', platform: 'mac', seal: sealOf(statement, await codeKey(SOME_WORDS, device)) }
+    plant(ws, [other, 'devices', `${device}.json`], sealed)
+    // Under the person's own folder too, and once with no seal at all.
+    plant(ws, [personOf(a), 'devices', `${device}.json`], { ...sealed, seal: null })
+    await b.service.tick()
+    expect(viewIn(await b.service.state(), 'none').request).not.toBeNull()
+    expect(readState(b.dir)).toBeNull()
+  })
+
+  it('a removed device is refused approval, and a device approved twice is told so', async () => {
+    const { computer } = world()
+    const a = computer('Ana’s desktop')
+    const b = computer('Ana’s laptop')
+    await setUp(a)
+    const device = await approveNew(a, b)
+    expect(await a.service.approve(device, SOME_WORDS)).toEqual({ ok: false, reason: 'exists' })
+    expect(await b.service.approve(device, SOME_WORDS)).toEqual({ ok: false, reason: 'not-holder' })
+  })
+})
+
+describe('device removal', () => {
+  it('B is removed: B sees it, and A and a third computer refuse what B signed before and after', async () => {
+    const { computer } = world()
+    const a = computer('Ana’s desktop')
+    const b = computer('Ana’s laptop')
+    const c = computer('Ana’s tablet')
+    await setUp(a)
+    const removed = await approveNew(a, b)
+    await approveNew(a, c)
+    const person = personOf(a)
+    const before = await signedBy(b, 'test-note', { text: 'Bea’s note, before' })
+    expect(checkSigned(before, readKnown(c.dir).removals)).toEqual({ ok: true, person })
+
+    now += 60_000
+    expect(await a.service.remove(removed)).toEqual({ ok: true })
+    await b.service.tick()
+    await c.service.tick()
+    expect(viewIn(await b.service.state(), 'removed')).toMatchObject({ canShare: false, requests: [] })
+    // A removed computer can claim any time in what it signs.
+    const after = await signedBy(b, 'test-note', { text: 'Bea’s note, after', written: '2020-01-01T00:00:00Z' })
+    for (const dir of [a.dir, c.dir]) {
+      for (const signed of [before, after]) expect(checkSigned(signed, readKnown(dir).removals)).toEqual({ ok: false, reason: 'removed' })
+    }
+    const row = viewIn(await a.service.state(), 'ready').devices.find((device) => device.device === removed)
+    expect(row?.removedAt).toBe('2026-12-23T10:01:00Z')
+  })
+
+  it('the computer in use can’t remove itself, a computer without the key can’t remove, and removing twice is a no-op', async () => {
+    const { computer } = world()
+    const a = computer('Ana’s desktop')
+    const b = computer('Ana’s laptop')
+    await setUp(a)
+    const device = await approveNew(a, b)
+    const own = readState(a.dir)
+    expect(own === null || own === UNREADABLE ? null : await a.service.remove(own.device)).toEqual({ ok: false, reason: 'unknown-device' })
+    expect(await b.service.remove(device)).toEqual({ ok: false, reason: 'not-holder' })
+    expect(await a.service.remove(publicKeyOf(PLANTED_DEVICE))).toEqual({ ok: false, reason: 'unknown-device' })
+    expect(await a.service.remove(device)).toEqual({ ok: true })
+    expect(await a.service.remove(device)).toEqual({ ok: true })
+    expect(readKnown(a.dir).removals).toHaveLength(1)
+  })
+
+  it('a removed computer asks again with a new device key', async () => {
+    const { computer } = world()
+    const a = computer('Ana’s desktop')
+    const b = computer('Ana’s laptop')
+    await setUp(a)
+    const removed = await approveNew(a, b)
+    await a.service.remove(removed)
+    await b.service.tick()
+    const words = await asks(b)
+    expect(words).toHaveLength(4)
+    expect(readState(b.dir)).toBeNull()
+    const device = await incoming(a)
+    expect(device).not.toBe(removed)
+    expect(await a.service.approve(device, words)).toEqual({ ok: true })
+    await b.service.tick()
+    expect(viewIn(await b.service.state(), 'ready').devices.find((row) => row.thisDevice)?.device).toBe(device)
+  })
+})
+
+describe('identity recovery', () => {
+  it('a fresh computer recovers from the 24 words: the same person, old signatures pass, and its own statement verifies on A', async () => {
+    const { computer } = world()
+    const a = computer('Ana’s desktop')
+    const words = await setUp(a)
+    const person = personOf(a)
+    const old = await signedBy(a, 'test-note', { text: 'Ana’s note' })
+
+    const c = computer('Ana’s new desktop')
+    const typed = words.map((word, index) => `${index + 1}. ${word.toUpperCase()}`).join('\n')
+    expect(await c.service.recover(typed, null)).toEqual({ ok: true })
+    const onC = viewIn(await c.service.state(), 'ready')
+    expect(onC).toMatchObject({ person, holdsKey: true, sheetConfirmed: true, canShare: true })
+    expect(onC.devices.map((row) => row.name)).toEqual(['Ana’s new desktop', 'Ana’s desktop'])
+    expect(checkSigned(old, readKnown(c.dir).removals)).toEqual({ ok: true, person })
+
+    const state = readState(c.dir)
+    expect(state !== null && state !== UNREADABLE && verifyStatement(state.statement)).toBe(true)
+    await a.service.tick()
+    expect(checkSigned(await signedBy(c, 'test-note', { text: 'from the new desktop' }), readKnown(a.dir).removals)).toEqual({ ok: true, person })
+    expect(viewIn(await a.service.state(), 'ready')).toMatchObject({ holders: 2 })
+  })
+
+  it('refuses a sheet with the wrong count of words, an unknown word or a failed checksum', async () => {
+    const { computer } = world()
+    const c = computer('Ana’s new desktop')
+    const zeros = wordsOf(new Uint8Array(32))
+    expect(await c.service.recover(zeros.slice(1).join(' '), null)).toEqual({ ok: false, reason: 'word-count' })
+    expect(await c.service.recover([...zeros.slice(0, 23), 'abandn'].join(' '), null)).toEqual({ ok: false, reason: 'unknown-word', word: 24, text: 'abandn' })
+    expect(await c.service.recover([...zeros.slice(0, 23), 'abandon'].join(' '), null)).toEqual({ ok: false, reason: 'checksum' })
+    expect(readState(c.dir)).toBeNull()
+  })
+
+  it('“Keep my key here too” makes an approved computer a holder with the right words, and refuses another identity’s', async () => {
+    const { computer } = world()
+    const a = computer('Ana’s desktop')
+    const b = computer('Ana’s laptop')
+    const words = await setUp(a)
+    await approveNew(a, b)
+    expect(await b.service.recover(wordsOf(OTHER_PERSON).join(' '), null)).toEqual({ ok: false, reason: 'other-identity' })
+    expect(existsSync(join(b.dir, 'person.sealed'))).toBe(false)
+    expect(await b.service.recover(words.join(' '), null)).toEqual({ ok: true })
+    expect(viewIn(await b.service.state(), 'ready')).toMatchObject({ holdsKey: true, holders: 2, person: personOf(a) })
+    expect(await b.service.recover(words.join(' '), null)).toEqual({ ok: false, reason: 'exists' })
+    // A holder now: it approves a third computer.
+    const c = computer('Ana’s tablet')
+    await approveNew(b, c)
+    expect(viewIn(await c.service.state(), 'ready').person).toBe(personOf(a))
+  })
+})
+
+describe('the sheet', () => {
+  it('shows the same words again on a holder, and checks three of them', async () => {
+    const { computer } = world()
+    const a = computer('Ana’s desktop')
+    const words = await setUp(a, false)
+    expect(await a.service.sheet()).toEqual({ ok: true, words })
+    expect(await a.service.confirmSheet(['one', 'two', 'three'])).toEqual({ ok: false, reason: 'expired' })
+    const asked = await a.service.challenge()
+    const ask = asked.ok ? asked.ask : []
+    expect(ask).toHaveLength(3)
+    const answers = ask.map((place) => words[place - 1] ?? '')
+    const wrong = [...answers.slice(0, 2), 'zzzz']
+    expect(await a.service.confirmSheet(wrong)).toEqual({ ok: false, reason: 'wrong-words', word: ask[2] })
+    expect(await a.service.confirmSheet(answers.slice(0, 2))).toEqual({ ok: false, reason: 'word-count' })
+    expect(await a.service.confirmSheet(answers.map((word) => ` ${word.slice(0, 4).toUpperCase()}`))).toEqual({ ok: true })
+    expect(viewIn(await a.service.state(), 'ready')).toMatchObject({ sheetConfirmed: true, canShare: true })
+  })
+
+  it('refuses a second identity where one stands, and the sheet where the key isn’t', async () => {
+    const { computer } = world()
+    const a = computer('Ana’s desktop')
+    const b = computer('Ana’s laptop')
+    await setUp(a)
+    await approveNew(a, b)
+    expect(await a.service.create(null)).toEqual({ ok: false, reason: 'exists' })
+    expect(await b.service.sheet()).toEqual({ ok: false, reason: 'not-holder' })
+    expect(await b.service.challenge()).toEqual({ ok: false, reason: 'not-holder' })
+    expect(await b.service.ask()).toEqual({ ok: false, reason: 'exists' })
+  })
+})
+
+describe('the view in each state', () => {
+  it('none, with no workspace open: nothing to ask through', async () => {
+    const { computer } = world()
+    const c = computer('Ana’s desktop', { workspace: () => null })
+    expect(await c.service.state()).toEqual({ available: true, status: 'none', keyStore: 'system', workspaceOpen: false, folderIdentity: null, request: null })
+    expect(await c.service.ask()).toEqual({ ok: false, reason: 'no-workspace' })
+  })
+
+  it('none, with no identity in the workspace', async () => {
+    const { computer } = world()
+    expect(await computer('Ana’s desktop').service.state()).toMatchObject({ status: 'none', workspaceOpen: true, folderIdentity: null, request: null })
+  })
+
+  it('none, waiting, then the request runs out, then it is cancelled', async () => {
+    const { ws, computer } = world()
+    const b = computer('Ana’s laptop')
+    const words = await asks(b)
+    expect(viewIn(await b.service.state(), 'none').request).toEqual({ words, expiresAt: '2026-12-23T10:30:00Z', expired: false })
+    expect(filesIn(identityFolder(ws, 'requests'))).toHaveLength(1)
+    now += 31 * 60_000
+    expect(viewIn(await b.service.state(), 'none').request).toEqual({ words, expiresAt: '2026-12-23T10:30:00Z', expired: true })
+    expect(filesIn(identityFolder(ws, 'requests'))).toEqual([])
+    expect(await b.service.cancelAsk()).toEqual({ ok: true })
+    expect(viewIn(await b.service.state(), 'none').request).toBeNull()
+    expect(filesIn(b.dir).filter((name) => name.endsWith('.sealed'))).toEqual([])
+  })
+
+  it('ready, one holder, sheet unconfirmed', async () => {
+    const { computer } = world()
+    const a = computer('Ana’s desktop')
+    await setUp(a, false)
+    const view = viewIn(await a.service.state(), 'ready')
+    expect(view).toMatchObject({ keyStore: 'system', locked: false, holdsKey: true, holders: 1, sheetConfirmed: false, canShare: false, requests: [] })
+    const state = readState(a.dir)
+    const device = state === null || state === UNREADABLE ? null : state.device
+    expect(view.devices).toEqual([{ device, name: 'Ana’s desktop', platform: 'mac', approvedAt: '2026-12-23T10:00:00Z', thisDevice: true, removedAt: null }])
+  })
+
+  it('ready, no key here: no requests show, though one waits in the folder', async () => {
+    const { computer } = world()
+    const a = computer('Ana’s desktop')
+    const b = computer('Ana’s laptop')
+    await setUp(a)
+    await approveNew(a, b)
+    await asks(computer('Ana’s tablet'))
+    expect(viewIn(await b.service.state(), 'ready')).toMatchObject({ holdsKey: false, holders: 0, requests: [] })
+    expect(viewIn(await a.service.state(), 'ready').requests).toHaveLength(1)
+  })
+
+  it('locked, with a passphrase: the devices show, actions wait for the passphrase, and a wrong one is told apart', async () => {
+    const { computer, options } = world()
+    const a = computer('Ana’s desktop', { passphrase: true })
+    expect(await a.service.create(null)).toEqual({ ok: false, reason: 'locked' })
+    expect(await a.service.create('short')).toEqual({ ok: false, reason: 'weak-passphrase' })
+    const made = await a.service.create(PASSPHRASE)
+    expect(made.ok).toBe(true)
+    // The next start of the app: a new service on the recorded store.
+    const recorded = readKeystore(a.dir)
+    const store = await chooseStore({ recorded: recorded === UNREADABLE ? null : recorded, safeStorage: new FakeSafeStorage(), platform: 'darwin', env: {} })
+    const restarted = serviceOn(a.dir, store, options('Ana’s desktop'))
+    expect(viewIn(await restarted.state(), 'ready')).toMatchObject({ keyStore: 'passphrase', locked: true, devices: [{ name: 'Ana’s desktop' }] })
+    expect(await restarted.sheet()).toEqual({ ok: false, reason: 'locked' })
+    expect(await restarted.unlock('not the passphrase')).toEqual({ ok: false, reason: 'wrong-passphrase' })
+    expect(await restarted.unlock(PASSPHRASE)).toEqual({ ok: true })
+    expect(viewIn(await restarted.state(), 'ready').locked).toBe(false)
+    expect(await restarted.sheet()).toEqual(made)
+  })
+
+  it('unreadable: a damaged state, or keys sealed by another computer’s store; the sheet brings it back', async () => {
+    const { computer } = world()
+    const a = computer('Ana’s desktop')
+    const words = await setUp(a)
+    const c = computer('Ana’s copied desktop')
+    cpSync(a.dir, c.dir, { recursive: true })
+    expect(await c.service.state()).toEqual({ available: true, status: 'unreadable', keyStore: 'system' })
+    expect(await c.service.recover(words.join(' '), null)).toEqual({ ok: true })
+    expect(viewIn(await c.service.state(), 'ready').person).toBe(personOf(a))
+
+    writeFileSync(join(a.dir, 'state.json'), '{ "v": 1, "person": ')
+    expect(await a.service.state()).toEqual({ available: true, status: 'unreadable', keyStore: 'system' })
+    // Asking would forget a key that may open again: the sheet is the way out.
+    expect(await a.service.ask()).toEqual({ ok: false, reason: 'key-store' })
+    expect(existsSync(join(a.dir, 'person.sealed'))).toBe(true)
+  })
+
+  it('unavailable while the system store doesn’t answer, and ready again when it does', async () => {
+    const { computer } = world()
+    const a = computer('Ana’s desktop')
+    await setUp(a)
+    a.safeStorage.available = false
+    expect(await a.service.state()).toEqual({ available: true, status: 'unavailable', keyStore: 'system' })
+    expect(await a.service.sheet()).toEqual({ ok: false, reason: 'unavailable' })
+    a.safeStorage.available = true
+    expect(viewIn(await a.service.state(), 'ready').status).toBe('ready')
+  })
+
+  it('a tick says when the view changed, and a stopped service answers as if identity were off', async () => {
+    const { computer } = world()
+    const a = computer('Ana’s desktop')
+    expect(await a.service.tick()).toBe(true)
+    expect(await a.service.tick()).toBe(false)
+    await a.service.create(null)
+    expect(await a.service.tick()).toBe(true)
+    a.service.stop()
+    expect(await a.service.state()).toEqual({ available: false })
+    expect(await a.service.ask()).toEqual({ ok: false, reason: 'unavailable' })
+  })
+})

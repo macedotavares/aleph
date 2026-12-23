@@ -1,0 +1,80 @@
+// The checks a document passes before anything here believes it
+// (docs/plans/n1-identity.md, section 4.3). Every document of the synced
+// folder arrives from a file that anyone with access to the folder can write,
+// and `known.json` is checked for its shape alone when it is read, so each
+// record, removal and request goes through one of these on its way in, and
+// again where it is used. A document that fails is ignored, never repaired:
+// its signature covers every field but `sig`, so the object that verified is
+// the object kept.
+
+import type { DevicePlatform, DeviceRecord, DeviceRemoval, DeviceRequest, PublicKeyHex, Statement } from '@aleph/shared'
+import { timeOf, verifyRequest, verifyStatement } from '@aleph/identity'
+
+/** The longest label a record carries, in Unicode code points, as a request's. */
+const NAME_LIMIT = 64
+const PLATFORMS: ReadonlySet<unknown> = new Set<DevicePlatform>(['mac', 'windows', 'linux'])
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
+const isPlatform = (value: unknown): value is DevicePlatform => PLATFORMS.has(value)
+
+/**
+ * Whether `value` is a statement of `purpose` about `device`, by `person` (any
+ * person with null), whose signature verifies under its own issuer.
+ */
+function isStatementOf<P extends string>(value: unknown, purpose: P, person: PublicKeyHex | null, device: PublicKeyHex): value is Statement<P> {
+  if (!isObject(value) || value.purpose !== purpose || value.subject !== device) return false
+  return (person === null || value.issuer === person) && verifyStatement(value)
+}
+
+/**
+ * The record of `device` that `value` holds, approved by `person` (any person
+ * with null), or null. Its statement must verify and name that device. Its
+ * name and platform are unsigned labels, held to the request's limits; its
+ * seal is checked by the one computer that can, the one that asked.
+ */
+export function recordOf(value: unknown, person: PublicKeyHex | null, device: PublicKeyHex): DeviceRecord | null {
+  if (!isObject(value) || value.v !== 1) return null
+  const { statement, name, platform, seal } = value
+  if (!isStatementOf(statement, 'device', person, device)) return null
+  if (typeof name !== 'string' || Array.from(name).length > NAME_LIMIT || !isPlatform(platform)) return null
+  if (seal !== null && typeof seal !== 'string') return null
+  return { v: 1, statement, name, platform, seal }
+}
+
+/** The removal of `device` by `person` that `value` holds, or null. */
+export function removalOf(value: unknown, person: PublicKeyHex, device: PublicKeyHex): DeviceRemoval | null {
+  return isStatementOf(value, 'device-removal', person, device) ? value : null
+}
+
+function isRequestShape(value: unknown): value is DeviceRequest {
+  if (!isObject(value) || value.v !== 1) return false
+  const { device, name, platform, requested_at, proof, sig } = value
+  return (
+    typeof device === 'string' &&
+    typeof name === 'string' &&
+    isPlatform(platform) &&
+    typeof requested_at === 'string' &&
+    typeof proof === 'string' &&
+    typeof sig === 'string'
+  )
+}
+
+/** A request read from the folder: the document, and whether it is alive at the time it was read. */
+export interface FoundRequest {
+  request: DeviceRequest
+  alive: boolean
+}
+
+/**
+ * The request of `device` that `value` holds, or null: it names that device,
+ * and its device signed it. `alive` says whether it is alive at `at` (ms), so
+ * a caller can tell a request that ran out from one that never was. Its proof
+ * is checked apart, once the person has typed the words (`proofHolds`).
+ */
+export function requestOf(value: unknown, device: PublicKeyHex, at: number): FoundRequest | null {
+  if (!isRequestShape(value) || value.device !== device) return null
+  const made = timeOf(value.requested_at)
+  // Checked at its own time, the request is alive by definition: what this checks is its shape and signature.
+  if (made === null || !verifyRequest(value, made)) return null
+  return { request: value, alive: verifyRequest(value, at) }
+}

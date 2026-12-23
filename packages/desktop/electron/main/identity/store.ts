@@ -165,6 +165,11 @@ export function writeState(dir: string, state: IdentityState): void {
   writeStaged(dir, 'state.json', asJson(state))
 }
 
+/** Forgets this computer's identity, which then reads as none: a removed computer that asks again starts anew. */
+export function removeState(dir: string): void {
+  rmSync(join(dir, 'state.json'), { force: true })
+}
+
 /**
  * The known records and removals. A missing or damaged file reads as an empty
  * set: every entry also lives in the workspace's folder, so the next tick's

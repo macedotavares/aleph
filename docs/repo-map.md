@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 868, most imported first.
+Showing 50 of 876, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 266 files
 - `now` (function) packages/shared/src/clock.ts, 118 files
@@ -52,6 +52,7 @@ Showing 50 of 868, most imported first.
 - `canonicalTagName` (function) packages/shared/src/tag-name.ts, 15 files
 - `FormulaResult` (type) packages/shared/src/types/formula.ts, 14 files
 - `labelOf` (function) packages/shared/src/row-text.ts, 14 files
+- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 13 files
 - `QUOTE_KIND` (const) packages/shared/src/types/block.ts, 13 files
 - `calendarLabel` (function) packages/shared/src/calendar-names.ts, 13 files
 - `hostTimeZone` (function) packages/shared/src/time-zone.ts, 13 files
@@ -60,7 +61,6 @@ Showing 50 of 868, most imported first.
 - `ListWindow` (interface) packages/shared/src/types/list-window.ts, 12 files
 - `rankByWords` (function) packages/shared/src/search-words.ts, 12 files
 - `CalendarDay` (interface) packages/shared/src/types/calendar-day.ts, 11 files
-- `FieldAddress` (interface) packages/shared/src/types/block.ts, 11 files
 
 ## packages/org
 
@@ -133,7 +133,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1831, most imported first.
+Showing 60 of 1879, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 158 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 141 files
