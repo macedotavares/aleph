@@ -150,8 +150,14 @@ export interface SnapshotNode {
   tags?: string[]
   /** Its other names (docs/plans/other-names.md). */
   aliases?: string[]
-  /** The fields holding a value, in the drawer's order: each value a node's id, or its text when it has none. */
-  fields?: Array<{ field: string; values: string[] }>
+  /**
+   * The fields holding a value, in the drawer's order: each value a node's
+   * id, or its text when it has none. `section` is the heading the field
+   * lists this node under on the page of a node a value names (backlog
+   * #1801): its tag's heading for the field, the field's inverse name, or
+   * `Parts`; none where it lists under "Appears as".
+   */
+  fields?: Array<{ field: string; values: string[]; section?: string }>
   /**
    * The rows under it as the desktop lists them: in its view's order, done
    * tasks left out when it hides them. `clone` draws the diamond: the row's
@@ -172,6 +178,12 @@ export interface SnapshotNode {
    * place is in the snapshot: a place's page lists its Made here from these.
    */
   madeAt?: string
+  /**
+   * Its places outside the Library and Favorites, each as its parent's id,
+   * the oldest first (backlog #1801): on a node with two or more of them,
+   * under nodes the snapshot holds. A page's "Cloned in" reads them.
+   */
+  places?: string[]
   /**
    * Its list's filter (docs/plans/view-filter.md), run by the Mac, as a
    * search node's results are: the rows under it show only where `shown`
