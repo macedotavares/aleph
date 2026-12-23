@@ -17,7 +17,11 @@ const UNREADABLE: SearchQuery = { filter: null, unreadable: true }
  * line in the file, until the search is edited.
  */
 export function readSearchQuery(ctx: Ctx, blockId: string): SearchQuery | null {
-  const json = ctx.db.prepare('SELECT query_json FROM block_search_queries WHERE block_id = ?').pluck().get(blockId) as string | undefined
+  return searchQueryOf(ctx.db.prepare('SELECT query_json FROM block_search_queries WHERE block_id = ?').pluck().get(blockId) as string | undefined)
+}
+
+/** A stored search's line as `readSearchQuery` reads it: null for none, `UNREADABLE` for one that can't run. */
+export function searchQueryOf(json: string | undefined): SearchQuery | null {
   if (json === undefined) return null
   let query: unknown
   try {

@@ -345,12 +345,19 @@ function layoutProblems(n: SnapshotNode, at: string, s: Snapshot, out: string[])
   if (n.cards !== undefined) cardsProblems(n, at, s, out)
 }
 
+/** A search node's sentence (backlog #1826): words, on a search node alone. */
+function searchLineProblems(n: SnapshotNode, at: string, out: string[]): void {
+  if (n.searchLine === undefined) return
+  if (typeof n.searchLine !== 'string' || n.searchLine === '' || n.kind !== 'search') out.push(`${at}.searchLine is not a search node's sentence`)
+}
+
 function nodeProblems(n: SnapshotNode, at: string, s: Snapshot, known: Known, out: string[]): void {
   if (typeof n.title !== 'string') out.push(`${at}.title is not a string`)
   lookProblems(n, at, out)
   if (typeof n.created !== 'number' || typeof n.updated !== 'number') out.push(`${at} has no times`)
   if (n.kind !== undefined && !KINDS.has(n.kind)) out.push(`${at}.kind is ${n.kind}`)
   if (n.codeLanguage !== undefined && (typeof n.codeLanguage !== 'string' || n.codeLanguage === '')) out.push(`${at}.codeLanguage is not a language id`)
+  searchLineProblems(n, at, out)
   if (n.date !== undefined && (typeof n.date !== 'string' || parseDateValue(n.date) === null)) out.push(`${at}.date is not a date value`)
   if (n.formula !== undefined) formulaProblems(n.formula, `${at}.formula`, out)
   // A list is of nodes or of plain values, never both (FX6).

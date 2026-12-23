@@ -124,6 +124,18 @@ describe('a snapshot checked against its format', () => {
     expect(problemsAfter(() => {})).toEqual([])
   })
 
+  it('takes a search node’s sentence, and names one that is no words or not on a search node (backlog #1826)', () => {
+    const line = (kind: unknown, searchLine: unknown) =>
+      problemsAfter((s) => {
+        node(s, 'page')['kind'] = kind
+        node(s, 'page')['searchLine'] = searchLine
+      })
+    expect(line('search', 'Lists the nodes tagged #idea.')).toEqual([])
+    expect(line('search', '')).toEqual(["nodes.page.searchLine is not a search node's sentence"])
+    expect(line('search', 3)).toEqual(["nodes.page.searchLine is not a search node's sentence"])
+    expect(line(undefined, 'Lists the nodes tagged #idea.')).toEqual(["nodes.page.searchLine is not a search node's sentence"])
+  })
+
   it('takes the cards’ pages by web address, each with a title and a site’s name or neither, and names one that is wrong', () => {
     const cards = (linkPreviews: unknown) => problemsAfter((s) => void (s['linkPreviews'] = linkPreviews))
     expect(cards({ 'https://example.org/a': { title: 'A page' }, 'http://example.org/b': { siteName: 'Example' } })).toEqual([])

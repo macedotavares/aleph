@@ -153,6 +153,10 @@ struct NodePage: View {
                 // A picture's own page shows it under its name, as the Mac's file page does.
                 RowPictures(node: node)
             }
+            // What a search node looks for, as the Mac's page shows its conditions (backlog #1826).
+            if let line = PageLines.searchLine(of: node) {
+                Text(line).font(Face.text(.footnote)).foregroundStyle(Ink.muted)
+            }
             // The node's other names, as the Mac's "Also" line under its title.
             let names = PageLines.otherNames(of: node)
             if !names.isEmpty {
@@ -279,6 +283,12 @@ nonisolated enum PageLines {
     /// The line's words as plain text: `Also  Anna  ·  A.`.
     static func alsoWords(_ names: [String]) -> String {
         "Also" + names.enumerated().map { ($0 == 0 ? "  " : "  ·  ") + $1 }.joined()
+    }
+
+    /// What a search node looks for, in the Mac's words; nil on any other node, or from a Mac that writes none.
+    static func searchLine(of node: SnapshotNode) -> String? {
+        guard node.kind == "search", let line = node.searchLine, !line.isEmpty else { return nil }
+        return line
     }
 
     /// "Also", then each name with a middle dot between, the word faint and the names muted.

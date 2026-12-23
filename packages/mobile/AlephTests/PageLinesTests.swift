@@ -36,3 +36,19 @@ private func snapshot() throws -> GraphSnapshot {
     #expect(PageLines.madeIn(b, in: s) == nil)
     #expect(PageLines.madeIn(c, in: s) == nil)
 }
+
+// A search node's page says what its search looks for, in the words the Mac
+// writes into the snapshot (backlog #1826): the fixture's search node lists
+// the nodes tagged task. Another node, or a search from a Mac that writes no
+// words, shows no line.
+@Test func aSearchNodesPageSaysWhatItLooksFor() throws {
+    let root = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    let fixture = try JSONDecoder().decode(GraphSnapshot.self, from: Data(contentsOf: root.appending(path: "shared/fixtures/snapshot.json")))
+    let search = try #require(fixture.nodes.values.first { $0.title == "Open tasks" && $0.kind == "search" })
+    #expect(PageLines.searchLine(of: search) == "Lists the nodes tagged #task.")
+    let s = try snapshot()
+    #expect(PageLines.searchLine(of: try #require(s.nodes["b"])) == nil)
+    var bare = search
+    bare.searchLine = nil
+    #expect(PageLines.searchLine(of: bare) == nil)
+}
