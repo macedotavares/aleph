@@ -250,8 +250,10 @@ export function updateBlock(
    * `at`: the time the window wrote it, a text written at the key (P4).
    * `origin`: the block's origin the write sets, exactly, in place of the
    * mark your edit leaves: a paste that fills an empty row, and its undo (F6).
+   * `kindBefore`: the kind the row had before a change of kind this text goes
+   * with (a formula made or unmade, FX2), which its labels follow from (#1730).
    */
-  { labels = 'now', at, origin }: { labels?: 'now' | 'later' | 'keep'; at?: number; origin?: string | null } = {},
+  { labels = 'now', at, origin, kindBefore }: { labels?: 'now' | 'later' | 'keep'; at?: number; origin?: string | null; kindBefore?: string | null } = {},
 ): Block {
   const { db } = ctx
   const now = at ?? nowMs()
@@ -303,7 +305,8 @@ export function updateBlock(
 
   writeText(ctx, { id, content, blockType, now, origin, changed: priorContent !== content })
 
-  const written: Written = { id, content, priorContent, priorKind, now, isTagRow: isTagRow > 0, isCode }
+  const labelsKind = kindBefore === undefined ? priorKind : kindBefore
+  const written: Written = { id, content, priorContent, priorKind, labelsKind, now, isTagRow: isTagRow > 0, isCode }
   followTemplates(ctx, written)
 
   const block = readBlockRow(db, id)
@@ -327,6 +330,8 @@ interface Written {
   content: string
   priorContent: string | null | undefined
   priorKind: string | null
+  /** The kind the labels read the name under before the write: `priorKind`, or the one a kind change with the text left. */
+  labelsKind: string | null
   now: number
   isTagRow: boolean
   isCode: boolean
@@ -383,16 +388,17 @@ function followTemplates(ctx: Ctx, w: Written): void {
 /** The labels, definition keys, Library filing and boxes that follow a text write. */
 function followText(ctx: Ctx, w: Written, labels: 'now' | 'later' | 'keep'): void {
   const { db } = ctx
-  const { id, content, priorContent, priorKind, now, isCode } = w
+  const { id, content, priorContent, priorKind, labelsKind, now, isCode } = w
   // The labels that follow the block's main name, on mentions and on values
   // (./labels.ts). A typing save defers them to the edit's end; any other
-  // write relabels from the text they still read; a swap of names
-  // (./other-names.ts) relabels nothing.
+  // write relabels from the text they still read, under the kind it had; a
+  // swap of names (./other-names.ts) relabels nothing.
   // What the relabel changed is kept for the step that records this write
   // (`takeRelabelReceipt`); `keep` is undo's, which puts labels back itself.
   const labelsFrom = takeDeferredLabels(db, id) ?? priorContent ?? ''
   if (labels === 'later') deferLabels(db, id, labelsFrom)
-  keepRelabelReceipt(db, id, labels === 'now' ? relabelRename(db, id, labelsFrom, content, priorKind, now) : undefined)
+  const relabel = () => relabelRename(db, id, { content: labelsFrom, kind: labelsKind }, { content, kind: priorKind }, now)
+  keepRelabelReceipt(db, id, labels === 'now' ? relabel() : undefined)
 
   // If this block is a property definition, update block_properties.key
   // for all properties referencing this definition.

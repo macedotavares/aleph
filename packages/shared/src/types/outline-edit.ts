@@ -173,6 +173,11 @@ export interface TextOp {
    * edit whole when the row's kind isn't `before`.
    */
   rowKind?: { before: BlockKind | null; after: BlockKind | null }
+  /**
+   * Undo's write: the labels the step's write changed go back from its
+   * receipt (`restoreLabels`), so this one relabels none.
+   */
+  keepLabels?: true
 }
 
 /**

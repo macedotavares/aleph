@@ -25,7 +25,8 @@ import { VALUE_BLOCKS_MENTIONING_SQL, fieldAboveArm, fieldCountSql, ownFieldsBel
 import { statement } from '../db/statements.js'
 import { getSearchQuery } from './search-queries.js'
 import { thisNodesOf, type DrawnAt } from './search-here.js'
-import { assertKindChangeAllowed, followKindChange } from './block-kind-change.js'
+import { assertKindChangeAllowed, followKindChange, followKindLabels } from './block-kind-change.js'
+import type { NamedText } from './labels.js'
 
 // ---------------------------------------------------------------------------
 // Value resolution
@@ -1150,17 +1151,16 @@ export function getPropertyValueCounts(ctx: Ctx, propertyId: string): PropertyVa
   return rows
 }
 
-export function setBlockKind(ctx: Ctx, blockId: string, kind: string | null): void {
+/** A block's kind. `labels`: `keep` for a change a text write's relabel follows, or undo's (`followKindLabels`). */
+export function setBlockKind(ctx: Ctx, blockId: string, kind: string | null, { labels = 'now' }: { labels?: 'now' | 'keep' } = {}): void {
   const now = nowMs()
 
   // Normalize: empty string means "clear".
   const normalized = kind !== null && kind !== '' ? kind : null
 
-  const current = ctx.db.prepare('SELECT kind FROM blocks WHERE id = ?').pluck().get(blockId) as
-    | string
-    | null
-    | undefined
-  if (current === undefined) throw AppError.notFound(blockId)
+  const was = ctx.db.prepare('SELECT content, kind FROM blocks WHERE id = ?').get(blockId) as NamedText | undefined
+  if (was === undefined) throw AppError.notFound(blockId)
+  const current = was.kind
   assertKindChangeAllowed(ctx, blockId, current, normalized)
 
   // A code block's header goes with its kind (C3).
@@ -1193,6 +1193,7 @@ export function setBlockKind(ctx: Ctx, blockId: string, kind: string | null): vo
     }
   }
 
+  followKindLabels(ctx, blockId, was, labels, now)
   ctx.requestOrgSync()
 }
 

@@ -208,6 +208,9 @@ export type Command =
       after: BlockKind | null
       // A code block's header as it was (C3): leaving code clears it.
       beforeHeader?: string
+      // What the change's labels changed (backlog #1730), as `updateBlock`'s:
+      // undo puts back these; absent, it relabels backwards.
+      labels?: RelabelReceipt[]
     }
   // A code block's header (C3): its language, then what else it keeps.
   | { kind: 'setCodeHeader'; blockId: string; before: string | null; after: string | null }

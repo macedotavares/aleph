@@ -8,7 +8,7 @@
 
 import { randomUUID } from 'node:crypto'
 import Database from 'better-sqlite3'
-import { FAVORITES_BLOCK_ID, newBlockId, present, type WorkspaceOp } from '@aleph/shared'
+import { FAVORITES_BLOCK_ID, FORMULA_KIND, newBlockId, present, type BlockKind, type WorkspaceOp } from '@aleph/shared'
 import { addTag, addTagToBlocks, removeTag, putTagBackOnBlocks, removeTagFromBlocks } from '../electron/main/services/tag-edits.js'
 import { setFieldOnBlocks, undoSetFieldOnBlocks } from '../electron/main/services/selection-fields.js'
 import { createBlock, setTaskState, setBlockNote, updateBlock } from '../electron/main/services/block-edits.js'
@@ -71,6 +71,7 @@ import {
   TODO,
   WRITE,
   placementOf,
+  storedFormula,
   BASE_SCENARIOS,
   type Check,
 } from './writer-workspace.js'
@@ -682,5 +683,48 @@ const WALK_FINDS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check: C
   ],
 ]
 
+/**
+ * A row's kind changed while a value names it under a label of its own that
+ * the row's name under the new kind equals: the label follows the row from
+ * then on, stored empty, as a load of the files reads it (backlog #1730). By
+ * the kind alone, as the writer's walk and a code block's menu change it, and
+ * with the text in one write, as the window makes a formula and unmakes it.
+ */
+const KIND_CHANGES: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check: Check) => void]> = [
+  [
+    'after values labelled as the name a row takes when its kind changes, by its kind alone and with its text (#1730)',
+    (ctx, check) => {
+      const field = (holder: string) => ({ id: fieldRowId(holder, DIRECTOR), blockId: holder, propertyId: DIRECTOR })
+      const made = (text: string, kind: string | null) => {
+        const id = createBlock(ctx, text, null, HOME, 'zz').block.id
+        if (kind !== null) setBlockKind(ctx, id, kind)
+        return id
+      }
+      const kindAndText = (id: string, content: string, before: BlockKind | null, after: BlockKind | null) => {
+        const was = ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id) as string
+        applyOutlineEdit(ctx, { ops: [{ kind: 'text', blockId: id, content, before: was, at: Date.now(), rowKind: { before, after } }] })
+      }
+      // Each row keeps the kind it ends with, so a load of the files at the end reads every label.
+      const condition = made(storedFormula('=IF(x="203";1;0)'), null)
+      addPropertyValue(ctx, field(STEP), 'IF(x="203";1;0)', condition)
+      const rate = made('Rate =1+2', FORMULA_KIND)
+      addPropertyValue(ctx, field(DETAIL), 'Rate =1+2', rate)
+      const share = made('Share =1/2', null)
+      addPropertyValue(ctx, field(PROJECT), 'Share', share)
+      const total = made('Total =3', FORMULA_KIND)
+      addPropertyValue(ctx, field(PERSON), 'Sum', total)
+      check('four values, each labelled as the name its row takes when its kind changes')
+      setBlockKind(ctx, condition, FORMULA_KIND)
+      check('a plain row holding a formula’s text made a formula by its kind alone: its label is its name')
+      setBlockKind(ctx, rate, null)
+      check('a formula made a plain row by its kind alone: its label is its name')
+      kindAndText(share, 'Share =1/2', null, FORMULA_KIND)
+      check('a plain row made a formula with its text as it stands, in one write')
+      kindAndText(total, 'Sum', FORMULA_KIND, null)
+      check('a formula made a plain row with a new text, in one write')
+    },
+  ],
+]
+
 /** The writer's cases, then the gaps' and the many-row calls'. */
-export const SCENARIOS = [...BASE_SCENARIOS, ...GAP_SCENARIOS, ...MANY_ROWS, ...LAST_PATHS, ...WALK_FINDS] as const
+export const SCENARIOS = [...BASE_SCENARIOS, ...GAP_SCENARIOS, ...MANY_ROWS, ...LAST_PATHS, ...WALK_FINDS, ...KIND_CHANGES] as const

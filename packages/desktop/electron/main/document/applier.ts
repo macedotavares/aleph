@@ -279,7 +279,7 @@ export class Applier {
     // document's text, a label of its own included.
     for (const [id, was] of before) {
       const rec = present(written.get(id))
-      relabelRename(db, id, was.content, textOf(id), typeof rec.own['kind'] === 'string' ? rec.own['kind'] : null, now)
+      relabelRename(db, id, was, { content: textOf(id), kind: typeof rec.own['kind'] === 'string' ? rec.own['kind'] : null }, now)
     }
     for (const [id, rec] of written) this.writeRow(id, rec, textOf(id), tagName)
     // A row's field and hidden mark name their definition by a foreign key:
