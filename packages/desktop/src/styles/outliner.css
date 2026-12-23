@@ -4594,6 +4594,12 @@ span.file-chip-thumb {
   color: var(--ink-faint);
 }
 
+/* The + is drawn as a bullet, whose colour fades under the pointer (rule 2's
+   bullet exception). Here it follows the row's hover with its label, at once. */
+.outline-item-add-row .outline-item-add-bullet {
+  transition: none;
+}
+
 /* The words beside a labelled + (a tag page's "Add field"). They sit where a
    row's text sits and read as a placeholder: the faint ink an empty editor's
    placeholder uses, darkening with the + on hover. */
