@@ -323,7 +323,7 @@ describe('the snapshot is the one a fresh load of the file builds', () => {
         [rating.id]: { name: 'rating', type: 'number', multi: false },
         'key:nickname': { name: 'nickname', type: 'free', multi: true },
       })
-      expect(live.tags['task']).toEqual({ id: TASK, color: 'teal' })
+      expect(live.tags['task']).toEqual({ id: TASK, color: 'teal', fields: [STATUS, rating.id, company.id].map(field => ({ field })) })
       // A tag in a colour of your own, which the phone draws (2026-11-16).
       expect(live.tags['idea']).toEqual({ id: IDEA, color: '#3a7bd5' })
       // The task, done, its note, the search node's results, newest edit first.

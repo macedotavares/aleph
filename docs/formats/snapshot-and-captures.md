@@ -34,8 +34,8 @@ reader never sees half of one. The folder service brings it to the phone.
 | `resultsSha256` | the files its search results were run on (`orgSha256`, unless a quit wrote the outline after the last run) |
 | `roots` | `{ home, library, calendar, tags, pinned[] }`: the outline's tops by node id, and the pins in the sidebar's order |
 | `days` | each calendar day's node id by its date, `"2026-10-20"` |
-| `tags` | each tag by its name as Org writes it: `{ id, color?, extends?[] }`; `color` one of the twelve tag colours' names, or a colour of your own, `#` and six lowercase hex digits (since 2026-11-16: a reader that knows the twelve alone draws such a tag as one with no colour, so the version stays 1) |
-| `fields` | each field by its definition's id: `{ name, type, multi }`, `type` one of `free`, `number`, `date`, `boolean` (`search-result` until 2026-11-24, when a field whose values are nodes became Free with Values · Nodes, `docs/plans/one-field-type-for-writing.md`; a reader draws a type it doesn't know as Free); a key no definition names is `key:<the key>`, typed as free; a `date` field also has `dateShow?`, `day`, `time` or `both`, what its cell shows of a value (`:DATE_SHOW:`, docs/plans/date-display.md), and a reader draws `both` when it is missing (since 2026-12-23: a reader that knows none of it draws the whole value, so the version stays 1) |
+| `tags` | each tag by its name as Org writes it: `{ id, color?, extends?[], fields?[] }`; `color` one of the twelve tag colours' names, or a colour of your own, `#` and six lowercase hex digits (since 2026-11-16: a reader that knows the twelve alone draws such a tag as one with no colour, so the version stays 1); `fields` the fields a node carrying the tag has, below (since 2026-12-23) |
+| `fields` | each field by its definition's id: `{ name, type, multi }`, `type` one of `free`, `number`, `date`, `boolean` (`search-result` until 2026-11-24, when a field whose values are nodes became Free with Values · Nodes, `docs/plans/one-field-type-for-writing.md`; a reader draws a type it doesn't know as Free); a key no definition names is `key:<the key>`, typed as free; a `date` field also has `dateShow?`, `day`, `time` or `both`, what its cell shows of a value (`:DATE_SHOW:`, docs/plans/date-display.md), and a reader draws `both` when it is missing (since 2026-12-23: a reader that knows none of it draws the whole value, so the version stays 1), and `setBy?` when Aleph fills it in, below |
 | `siteIcons` | optional: each site's icon by its site, a web link's host with `www.` off, a data URL (`data:image/…`), for the sites whose previews show on the desktop (Settings › Previews on, the site not switched off); a reader draws it before the site's links, and one it can't decode (an SVG) it leaves out (since 2026-11-17: a reader that knows none of it draws its links as before, so the version stays 1) |
 | `nodes` | every live block the outline reaches, and every field value, by id |
 
@@ -60,6 +60,8 @@ A node:
 | `formula?` | a formula node's result as the desktop works it out (below); a node still being worked out when the snapshot is written has none, and a reader shows its `title` |
 | `results?` | a search node's results, node ids in its order; on a formula node whose value is a list of nodes, the list's first nodes (below) |
 | `orphan?` | `true` for a node in the Library alone that nothing names |
+| `implied?` | the tags a Calendar level gives it (Settings › Calendar, `docs/plans/calendar-tags.md`), by name: no chip shows them, and their fields come before those of its `tags` (since 2026-12-23) |
+| `hidden?` | the fields its tags give that × took off it, by definition id: one shows nowhere while it holds no value (since 2026-12-23) |
 
 A run: `{ s, em?, t }` where `s` is its text, `em` its emphasis
 (`bold`, `italic`, `underline`, `strike`, `highlight`), and `t` one of:
@@ -135,6 +137,27 @@ its text as the desktop shows it at rest, or an error's token (`#REF!`). One sti
 or empty, is left out. What the node held before the property was set by a formula is not written.
 A value that is a formula is a node of `kind` `formula` with its `formula?`, and a reader draws its
 `value`, or its error's token. The version stays 1.
+
+The fields Aleph fills in, and the Required on an empty field (backlog #1774). A tag's `fields` is
+`[{ field, required? }]`: the fields a node carrying the tag has, in the order the desktop lists them,
+the fields of the tags it extends first, then its own. `required` is `true` when the nearest binding of
+the field up the tag's lineage marks it Required, and never on a field Aleph or a formula fills in. A
+Date field's `setBy` names the variable that fills it in from the node's own times, read only
+(`docs/plans/system-variables.md`): `created`, the node's `created`; `edited`, its `updated`; `done`,
+its `closedAt`, with no value while the task is open. A reader lists a node's fields as the desktop's
+Properties table does:
+
+1. For each tag in its `implied`, then each in its `tags`, the tag's `fields`, each field once, where it
+   first comes. A field is Required when any of the node's tags requires it.
+2. Then the node's `fields` that no tag gave, in their order.
+3. Each field shows its value, worked out from the node's times when it has a `setBy`. A field with no
+   value shows "Required" when it is Required, and nothing otherwise. A field in `hidden` with no value
+   shows nothing.
+
+On the desktop, the fields of a node with two tags follow the order the node got its tags, until the
+next load of the files reads them in their heading's order, which is the `tags` order. The keys are
+additions: a reader that knows none of them shows the values a node's `fields` hold, as before, so the
+version stays 1.
 
 Every id the snapshot names is a node it holds.
 
