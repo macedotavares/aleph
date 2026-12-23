@@ -134,7 +134,26 @@ describe('a snapshot checked against its format', () => {
       'linkPreviews[https://example.org/a].title is not a string',
       'linkPreviews[https://example.org/a].siteName is not a string',
     ])
-    // The picture stays on the Mac: a card that carries one is not the format.
+    // The picture is a file the Mac shrank into the folder, named by its path there (backlog #1788).
+    const picture = '.aleph/link-pictures/0123456789abcdef0123456789abcdef.jpg'
+    expect(cards({ 'https://example.org/a': { title: 'A page', picture } })).toEqual([])
+    const wrong = (path: unknown) => cards({ 'https://example.org/a': { title: 'A page', picture: path } })
+    const notThere = ['linkPreviews[https://example.org/a].picture is not a file in .aleph/link-pictures/']
+    expect(wrong(3)).toEqual(['linkPreviews[https://example.org/a].picture is not a string'])
+    // An absolute path, one outside the folder, one climbing out of it or into a folder below it, and the folder alone.
+    for (const path of [
+      '/Users/someone/picture.jpg',
+      'assets/picture.jpg',
+      '.aleph/snapshot.json',
+      '.aleph/link-pictures/../snapshot.json',
+      '.aleph/link-pictures/..',
+      '.aleph/link-pictures/a/b.jpg',
+      '.aleph/link-pictures/a\\b.jpg',
+      '.aleph/link-pictures/',
+      '../.aleph/link-pictures/a.jpg',
+    ])
+      expect(wrong(path)).toEqual(notThere)
+    // The picture's bytes stay out of the snapshot: a card that carries them is not the format.
     expect(cards({ 'https://example.org/a': { title: 'A page', image: 'data:image/png;base64,AAAA' } })).toEqual([
       'linkPreviews[https://example.org/a] holds image, which a card has not',
     ])

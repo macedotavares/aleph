@@ -834,12 +834,12 @@ export function registerIpc(deps: IpcDeps): void {
       return next
     }),
   )
-  // A card shown keeps its page for the phone's snapshot, and one taken off or read afresh forgets it (backlog #1772).
-  handleFromApp('aleph:link_preview', (_e, url: string) => linkPreview(String(url)).then((p) => keepLinkPreview(deps.appDataDir, p)))
+  // A card shown keeps its page for the phone's snapshot, and its picture in the workspace's folder; one taken off or read afresh forgets both (backlog #1772, #1788).
+  handleFromApp('aleph:link_preview', (_e, url: string) => linkPreview(String(url)).then((p) => keepLinkPreview(deps.appDataDir, p, deps.getWorkspaceDir())))
   handleFromApp('aleph:forget_link_preview', (_e, url: string) => {
     const address = String(url)
     forgetLinkPreview(address)
-    forgetKeptLinkPreview(deps.appDataDir, address)
+    forgetKeptLinkPreview(deps.appDataDir, address, deps.getWorkspaceDir())
   })
   // A site's icon, before each of its links' pills, where it shows (`siteIconShows`, docs/plans/web-link-pill.md).
   handleFromApp('aleph:site_icon', (_e, site: string) => siteIcon(deps.appDataDir, previews(), String(site)))

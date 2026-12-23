@@ -8,7 +8,8 @@
 // per view, out of the file, as an image's figure is. A local server stands
 // in for the web.
 
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
@@ -293,11 +294,15 @@ ${drawer(ROW)}`
 })
 
 // The phone draws a card where the Mac does (backlog #1772): a card shown
-// keeps its page's title and site in app data, the phone's snapshot written
-// after the next save carries it, and a card taken off its row forgets it.
-test("a card shown keeps its page for the phone's snapshot, and one taken off forgets it", async () => {
+// keeps its page's title and site in app data, and its picture shrunk into
+// the folder's `.aleph/link-pictures/` by a hash of its address (#1788; the
+// stand-in's picture is see-through, so a PNG); the phone's snapshot written
+// after the next save carries both, and a card taken off its row forgets
+// its page and removes its picture.
+test("a card shown keeps its page and its picture for the phone's snapshot, and one taken off forgets both", async () => {
   const MOSS = `${origin}/moss`
-  const PAGE = { title: 'A Field Guide to Moss', siteName: 'Moss Society' }
+  const PICTURE = `.aleph/link-pictures/${createHash('sha256').update(MOSS).digest('hex').slice(0, 32)}.png`
+  const PAGE = { title: 'A Field Guide to Moss', siteName: 'Moss Society', picture: PICTURE }
   const source = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** [[${MOSS}]]
@@ -321,7 +326,8 @@ ${drawer('md300000-0000-4000-a000-000000000042')}`
     await expect(page.locator('.web-embed-card')).toHaveCount(1)
     await page.keyboard.press('Escape')
     await expect.poll(kept).toEqual([[MOSS, PAGE]])
-    // A save, and the snapshot written after it carries the page, its picture left on the Mac.
+    expect(existsSync(join(ws.dir, PICTURE))).toBe(true)
+    // A save, and the snapshot written after it carries the page and names its picture.
     await page.locator('.block-editor-input', { hasText: 'A row to type in' }).click()
     await page.keyboard.press(lineEndKey)
     await page.keyboard.type(' now')
@@ -333,6 +339,7 @@ ${drawer('md300000-0000-4000-a000-000000000042')}`
     await page.locator('.web-embed-remove').click()
     await expect(page.locator('.web-embed-card')).toHaveCount(0)
     await expect.poll(kept).toEqual([])
+    await expect.poll(() => existsSync(join(ws.dir, PICTURE))).toBe(false)
   } finally {
     await ws.close()
   }

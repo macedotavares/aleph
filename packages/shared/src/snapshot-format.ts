@@ -4,7 +4,7 @@
 // another phone, or any other reader, checks a file against these; the
 // desktop's tests hold what it writes to them.
 
-import { isSnapshotSetBy, SNAPSHOT_FILE, type GraphSnapshot } from './types/snapshot.js'
+import { isLinkPicturePath, isSnapshotSetBy, LINK_PICTURES_DIR, SNAPSHOT_FILE, type GraphSnapshot } from './types/snapshot.js'
 import { VIEW_SORT_KEYS, type ViewSortKey } from './types/view.js'
 import { DATE_SHOWS, parseDateValue } from './date-value.js'
 import { isPhoneCapture } from './types/capture.js'
@@ -84,9 +84,13 @@ function siteIconsProblems(s: Snapshot, out: string[]): void {
   }
 }
 
-const CARD_KEYS = new Set(['title', 'siteName'])
+const CARD_KEYS = new Set(['title', 'siteName', 'picture'])
 
-/** One card's page: an object whose title and site's name are strings when there, and which holds nothing else. */
+/**
+ * One card's page: an object whose title and site's name are strings when
+ * there, whose picture is a path under `.aleph/link-pictures/` when there
+ * (backlog #1788), and which holds nothing else.
+ */
 function linkPreviewProblems(page: unknown, at: string, out: string[]): void {
   if (!isObj(page)) {
     out.push(`${at} is not an object`)
@@ -95,6 +99,7 @@ function linkPreviewProblems(page: unknown, at: string, out: string[]): void {
   for (const [k, v] of Object.entries(page)) {
     if (!CARD_KEYS.has(k)) out.push(`${at} holds ${k}, which a card has not`)
     else if (typeof v !== 'string') out.push(`${at}.${k} is not a string`)
+    else if (k === 'picture' && !isLinkPicturePath(v)) out.push(`${at}.picture is not a file in ${LINK_PICTURES_DIR}/`)
   }
 }
 

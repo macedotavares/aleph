@@ -82,15 +82,38 @@ export interface GraphSnapshot {
 }
 
 /**
- * A web page as its card shows it on the Mac. Its picture stays on the Mac,
- * which keeps none in the folder. A card with no `title` is a page behind a
- * sign-in, which the Mac shows by its address.
+ * A web page as its card shows it on the Mac. A card with no `title` is a
+ * page behind a sign-in, which the Mac shows by its address.
  */
 export interface SnapshotLinkPreview {
   /** The page's title. */
   title?: string
   /** The site's own name (`og:site_name`); a reader shows the address's host when there is none. */
   siteName?: string
+  /**
+   * The page's picture as the card shows it, a copy the Mac shrank to the
+   * card's size at three pixels a point: its path in the workspace folder,
+   * `.aleph/link-pictures/` and a file name (`isLinkPicturePath`). Left out
+   * for a page with no picture, one behind a sign-in, and one whose picture
+   * the Mac couldn't shrink. The file can be missing for a while (it is
+   * written again the next time the Mac shows the card): a reader then draws
+   * the card without it.
+   */
+  picture?: string
+}
+
+/** Where the Mac keeps the cards' pictures it shrank, in the workspace folder (backlog #1788). */
+export const LINK_PICTURES_DIR = '.aleph/link-pictures'
+
+/**
+ * Whether `path` names a card's picture: `.aleph/link-pictures/` and a file
+ * name, with no folder below it, no `.` or `..` and nothing before it. The
+ * snapshot is a file anyone can edit, so a reader opens no other path.
+ */
+export function isLinkPicturePath(path: unknown): path is string {
+  if (typeof path !== 'string' || !path.startsWith(`${LINK_PICTURES_DIR}/`)) return false
+  const name = path.slice(LINK_PICTURES_DIR.length + 1)
+  return name !== '' && name !== '.' && name !== '..' && !/[/\\]/u.test(name)
 }
 
 /** A live block the outline reaches, or a field's value. */
