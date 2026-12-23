@@ -7,7 +7,8 @@
   "main": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./code-detect": "./src/code-detect.ts"
+    "./code-detect": "./src/code-detect.ts",
+    "./clock": "./src/clock.ts"
   },
   "scripts": {
     "build": "tsc --noEmit",

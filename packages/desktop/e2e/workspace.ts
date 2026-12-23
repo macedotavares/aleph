@@ -81,6 +81,11 @@ const BACKGROUND_ENV = {
   ALEPH_UPDATES: '0',
 } as Record<string, string>
 
+/** The app's clock pinned at `now` (`ALEPH_NOW`), or the real clock with none. */
+function nowEnv(now: string | undefined): Record<string, string> {
+  return now === undefined ? {} : { ALEPH_NOW: now }
+}
+
 /** What the checks found, read before the index folder goes. */
 function divergences(userData: string): string {
   const root = join(userData, 'workspaces')
@@ -139,10 +144,13 @@ export async function launchWith(
   {
     checkChanges = true,
     env = {},
+    now,
     parent,
   }: {
     checkChanges?: boolean
     env?: Record<string, string>
+    /** The time the app's clock starts at, in ISO form ("2026-03-02T10:00:00", local time): `ALEPH_NOW` (docs/plans/app-clock.md). */
+    now?: string
     /**
      * The folder the workspace is made in: iCloud Drive's, for a spec that needs a sync service; the app data then
      * lies in a temporary folder of its own, outside it, since a live index never sits in a synced folder (CLAUDE.md).
@@ -165,7 +173,7 @@ export async function launchWith(
       executablePath: APP,
       args: [`--user-data-dir=${userData}`, ...PLATFORM_SWITCHES],
       // A test's own variables after the harness's: a stand-in for a web service.
-      env: { ...(checkChanges ? BACKGROUND_ENV : { ...BACKGROUND_ENV, ALEPH_VERIFY_CHANGES: '0' }), ...env },
+      env: { ...(checkChanges ? BACKGROUND_ENV : { ...BACKGROUND_ENV, ALEPH_VERIFY_CHANGES: '0' }), ...nowEnv(now), ...env },
     })
     next.on('console', (msg) => {
       lines.push(msg.text())
@@ -238,7 +246,7 @@ export interface Peer {
  * (`workspace-lock.ts`). Its checks are off unless `env` turns them on: the
  * first session's `close` holds the folder to them.
  */
-export async function launchPeer(ws: Workspace, { env = {} }: { env?: Record<string, string> } = {}): Promise<Peer> {
+export async function launchPeer(ws: Workspace, { env = {}, now }: { env?: Record<string, string>; now?: string } = {}): Promise<Peer> {
   const root = mkdtempSync(join(tmpdir(), 'aleph-e2e-peer-'))
   const userData = join(root, 'userdata')
   const temp = join(root, 'tmp')
@@ -249,7 +257,7 @@ export async function launchPeer(ws: Workspace, { env = {} }: { env?: Record<str
     const app = await electron.launch({
       executablePath: APP,
       args: [`--user-data-dir=${userData}`, ...PLATFORM_SWITCHES],
-      env: { ...BACKGROUND_ENV, ALEPH_VERIFY_ORG_WRITES: '0', ALEPH_VERIFY_CHANGES: '0', ALEPH_VERIFY_RELOAD: '0', TMPDIR: temp, ...env },
+      env: { ...BACKGROUND_ENV, ALEPH_VERIFY_ORG_WRITES: '0', ALEPH_VERIFY_CHANGES: '0', ALEPH_VERIFY_RELOAD: '0', TMPDIR: temp, ...nowEnv(now), ...env },
     })
     const page = await app.firstWindow()
     await page.waitForSelector('.sidebar-item-label', { timeout: 30_000 })

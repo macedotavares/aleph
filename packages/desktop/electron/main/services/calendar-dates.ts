@@ -15,6 +15,7 @@ import {
   readMonthHeading,
   monthBlockId,
   dayBlockId,
+  nowDate,
   type CalendarPath,
 } from '@aleph/shared'
 import { DAYS_BLOCK_ID } from '@aleph/org'
@@ -101,7 +102,7 @@ export function getOrCreateDate(ctx: Ctx, year: number, month: number, day: numb
  * the day's title, the Today button and search's `today` read.
  */
 function localToday(): [number, number, number] {
-  const now = new Date()
+  const now = nowDate()
   return [now.getFullYear(), now.getMonth() + 1, now.getDate()]
 }
 
