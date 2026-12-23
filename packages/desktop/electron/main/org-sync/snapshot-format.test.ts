@@ -170,7 +170,7 @@ describe('a property set by a formula in the snapshot', () => {
       ctx: () => ctx,
       builds: () => snapshotsHere(folder, () => db),
       pending: () => false,
-      siteIcons: () => ({}),
+      web: () => ({}),
       formulas: (ids) => keeper.snapshotOf(ids),
     })
   const written = (folder: string) => JSON.parse(readFileSync(join(folder, '.aleph', 'snapshot.json'), 'utf8')) as GraphSnapshot
@@ -343,7 +343,7 @@ describe('a formula whose value is a list in the snapshot (FX6)', () => {
       ctx: () => ctx,
       builds: () => snapshotsHere(folder, () => db),
       pending: () => false,
-      siteIcons: () => ({}),
+      web: () => ({}),
       formulas: (ids) => keeper.snapshotOf(ids),
       lists: (c, ids, stop) => snapshotLists(keeper, c, ids, stop),
       listsNow: (c, ids) => snapshotListsNow(keeper, c, ids),
@@ -428,7 +428,7 @@ describe('a formula whose value is a list in the snapshot (FX6)', () => {
       ctx: () => ctx,
       builds: () => snapshotsHere(folder, () => db),
       pending: () => false,
-      siteIcons: () => ({}),
+      web: () => ({}),
       formulas: (ids) => keeper.snapshotOf(ids),
       lists: () => new Promise(() => {}),
       listsNow: (c, ids) => snapshotListsNow(keeper, c, ids),

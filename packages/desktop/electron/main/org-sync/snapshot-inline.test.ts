@@ -71,7 +71,7 @@ const writerOf = ({ folder, db, ctx, keeper }: Awaited<ReturnType<typeof sentenc
     ctx: () => ctx,
     builds: () => snapshotsHere(folder, () => db),
     pending: () => false,
-    siteIcons: () => ({}),
+    web: () => ({}),
     formulas: (ids) => keeper.snapshotOf(ids),
     inline: (c, ids) => keeper.inlineSnapshotOf(c, ids),
   })

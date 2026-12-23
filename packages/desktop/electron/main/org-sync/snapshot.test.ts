@@ -516,7 +516,7 @@ describe('the snapshot’s cadence', () => {
   const file = () => join(root, '.aleph', 'snapshot.json')
   const written = (): GraphSnapshot | null => (existsSync(file()) ? (JSON.parse(readFileSync(file(), 'utf8')) as GraphSnapshot) : null)
   const snapshots = () =>
-    new SnapshotWriter({ folder: root, ctx: () => (open ? ctx : null), builds: () => snapshotsHere(root, () => (open ? db : null)), pending: () => pending, siteIcons: () => ({}) })
+    new SnapshotWriter({ folder: root, ctx: () => (open ? ctx : null), builds: () => snapshotsHere(root, () => (open ? db : null)), pending: () => pending, web: () => ({}) })
   /** An edit, saved as the session saves it. */
   const edit = (text: string) => {
     updateBlock(ctx, STEP, text, null)
@@ -619,7 +619,7 @@ describe('the snapshot’s cadence', () => {
     const keeper = new FormulaKeeper()
     keeper.open({ ...ctx, formulas: keeper }, new Date(2026, 9, 20, 23, 59))
     await keeper.settled()
-    const s = new SnapshotWriter({ folder: root, ctx: () => ctx, builds: () => snapshotsHere(root, () => db), pending: () => false, siteIcons: () => ({}), formulas: ids => keeper.snapshotOf(ids) })
+    const s = new SnapshotWriter({ folder: root, ctx: () => ctx, builds: () => snapshotsHere(root, () => db), pending: () => false, web: () => ({}), formulas: ids => keeper.snapshotOf(ids) })
     s.saved()
     await after(10_000)
     const before = present(present(present(written()).nodes[STEP]).formula)
@@ -978,14 +978,14 @@ describe('the snapshot’s thread (EA12b)', () => {
       expect(await here.build()).toEqual(built)
       expect(built.searchNodes).toEqual([SEARCH])
       const results = present(await searchResults(ctx, built.searchNodes))
-      // The sites' icons ride along (docs/plans/web-link-pill.md).
-      const icons = { 'example.com': 'data:image/png;base64,AAAA' }
-      await here.write(results, built.orgSha256, icons)
+      // The sites' icons ride along (docs/plans/web-link-pill.md); the cards' pages too (`snapshot-web.test.ts`).
+      const web = { siteIcons: { 'example.com': 'data:image/png;base64,AAAA' } }
+      await here.write(results, built.orgSha256, web)
       const fromHere = read()
-      await thread.write(results, built.orgSha256, icons)
+      await thread.write(results, built.orgSha256, web)
       expect(read()).toEqual(fromHere)
       expect(present(fromHere.nodes[SEARCH]).results).toEqual([WRITE])
-      expect(fromHere.siteIcons).toEqual(icons)
+      expect(fromHere.siteIcons).toEqual(web.siteIcons)
       expect(snapshotProblems(fromHere)).toEqual([])
       // A write the files lack waits for its save's snapshot.
       markIndexDirty(db)

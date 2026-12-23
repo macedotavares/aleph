@@ -67,6 +67,26 @@ export interface GraphSnapshot {
    * when there are none.
    */
   siteIcons?: Record<string, string>
+  /**
+   * The page behind each web address the Mac shows a card for (a link's
+   * preview, docs/plans/web-link-pill.md), by the address as the rows' `web`
+   * runs name it: only the addresses a row of the snapshot holds. A reader
+   * draws the card under each row holding the address. Left out when there
+   * are none.
+   */
+  linkPreviews?: Record<string, SnapshotLinkPreview>
+}
+
+/**
+ * A web page as its card shows it on the Mac. Its picture stays on the Mac,
+ * which keeps none in the folder. A card with no `title` is a page behind a
+ * sign-in, which the Mac shows by its address.
+ */
+export interface SnapshotLinkPreview {
+  /** The page's title. */
+  title?: string
+  /** The site's own name (`og:site_name`); a reader shows the address's host when there is none. */
+  siteName?: string
 }
 
 /** A live block the outline reaches, or a field's value. */

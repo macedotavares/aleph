@@ -16,6 +16,7 @@ function snapshot(): Json {
     tags: { task: { id: 'page' } },
     fields: { f1: { name: 'status', type: 'free', multi: false } },
     siteIcons: { 'example.org': 'data:image/png;base64,AAAA' },
+    linkPreviews: { 'https://example.org/notes': { title: 'Notes on gardens', siteName: 'Example' }, 'https://example.org/in': {} },
     nodes: {
       home: {
         title: 'Home',
@@ -112,6 +113,28 @@ describe('a snapshot checked against its format', () => {
     expect(problemsAfter((s) => void (s['fields'] = { f1: { name: 'when', type: 'date', multi: false, dateShow: 'hours' } }))).toEqual([
       'fields.f1.dateShow is not day, time or both',
     ])
+  })
+
+  it('takes the cards’ pages by web address, each with a title and a site’s name or neither, and names one that is wrong', () => {
+    const cards = (linkPreviews: unknown) => problemsAfter((s) => void (s['linkPreviews'] = linkPreviews))
+    expect(cards({ 'https://example.org/a': { title: 'A page' }, 'http://example.org/b': { siteName: 'Example' } })).toEqual([])
+    expect(cards('cards')).toEqual(['linkPreviews is not an object'])
+    expect(cards({ 'example.org/a': { title: 'A page' } })).toEqual(['linkPreviews[example.org/a] is not a web address'])
+    expect(cards({ 'https://example.org/a': 'A page' })).toEqual(['linkPreviews[https://example.org/a] is not an object'])
+    expect(cards({ 'https://example.org/a': { title: 3, siteName: null } })).toEqual([
+      'linkPreviews[https://example.org/a].title is not a string',
+      'linkPreviews[https://example.org/a].siteName is not a string',
+    ])
+    // The picture stays on the Mac: a card that carries one is not the format.
+    expect(cards({ 'https://example.org/a': { title: 'A page', image: 'data:image/png;base64,AAAA' } })).toEqual([
+      'linkPreviews[https://example.org/a] holds image, which a card has not',
+    ])
+    // A snapshot written before the cards has none, and is the format still.
+    expect(
+      problemsAfter((s) => {
+        delete s['linkPreviews']
+      }),
+    ).toEqual([])
   })
 
   it('names a node that is wrong in its title, times, kind or task', () => {

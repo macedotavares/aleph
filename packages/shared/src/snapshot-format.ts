@@ -75,6 +75,34 @@ function siteIconsProblems(s: Snapshot, out: string[]): void {
   }
 }
 
+const CARD_KEYS = new Set(['title', 'siteName'])
+
+/** One card's page: an object whose title and site's name are strings when there, and which holds nothing else. */
+function linkPreviewProblems(page: unknown, at: string, out: string[]): void {
+  if (!isObj(page)) {
+    out.push(`${at} is not an object`)
+    return
+  }
+  for (const [k, v] of Object.entries(page)) {
+    if (!CARD_KEYS.has(k)) out.push(`${at} holds ${k}, which a card has not`)
+    else if (typeof v !== 'string') out.push(`${at}.${k} is not a string`)
+  }
+}
+
+/** The cards' pages (docs/plans/web-link-pill.md), each by a web address. */
+function linkPreviewsProblems(s: Snapshot, out: string[]): void {
+  if (s.linkPreviews === undefined) return
+  if (!isObj(s.linkPreviews)) {
+    out.push('linkPreviews is not an object')
+    return
+  }
+  for (const [address, page] of Object.entries(s.linkPreviews)) {
+    const at = `linkPreviews[${address}]`
+    if (!/^https?:\/\//i.test(address)) out.push(`${at} is not a web address`)
+    linkPreviewProblems(page, at, out)
+  }
+}
+
 function fieldsProblems(s: Snapshot, out: string[]): void {
   if (!isObj(s.fields)) {
     out.push('fields is not an object')
@@ -209,6 +237,7 @@ export function snapshotProblems(v: unknown): string[] {
   daysProblems(s, known, out)
   tagsProblems(s, out)
   siteIconsProblems(s, out)
+  linkPreviewsProblems(s, out)
   fieldsProblems(s, out)
   for (const [id, n] of Object.entries(nodes)) {
     const at = `nodes.${id}`
