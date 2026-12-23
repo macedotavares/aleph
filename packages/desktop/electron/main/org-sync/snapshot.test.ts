@@ -10,15 +10,11 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { present, type BlockWithPlacement, type GraphSnapshot, type SnapshotNode } from '@aleph/shared'
-import { FILE_FORMULA_OPTIONS, formulaStoredText, hostTimeZone, LIBRARY_RESTING_VIEW, snapshotProblems } from '@aleph/shared'
+import { present, type BlockWithPlacement, type GraphSnapshot, type SnapshotNode, FILE_FORMULA_OPTIONS, formulaStoredText, hostTimeZone, LIBRARY_RESTING_VIEW, snapshotProblems } from '@aleph/shared'
 import { blobId, folderHash, markIndexDirty, readOrgFileState } from '../org-file-state.js'
 import { listWholeFolder, readOrgTexts } from '../workspace-folder.js'
 import { openWorkspaceIndex } from '../open-workspace.js'
-import {
-  addTag,
-  removeTag,
-} from '../services/tag-edits.js'
+import { addTag, removeTag } from '../services/tag-edits.js'
 import { createBlock, setBlockNote, setTaskState, updateBlock } from '../services/block-edits.js'
 import { addTagProperty } from '../services/tag-schema.js'
 import { addPropertyValue, getBlockProperties } from '../services/block-properties.js'
@@ -41,6 +37,8 @@ import { OrgWriter } from './org-writer.js'
 import { loadSerializeData } from './serialize-data.js'
 import { buildSnapshot, filteredListsOf, filterResults, searchNodesOf, searchResults, SnapshotWriter, withResults } from './snapshot.js'
 import { formulaNodesOf, withFormulas } from './snapshot-formulas.js'
+import { cardListsOf, cardsOf, withCards } from './snapshot-cards.js'
+import { GARDEN, gardenCards, gardenReading } from '../../../test-support/garden-cards.js'
 import { FormulaKeeper } from '../services/formula-kept.js'
 import { snapshotsHere, startSnapshotThread } from './snapshot-builds.js'
 import { DB_FILENAME } from '../db/index.js'
@@ -114,13 +112,13 @@ function openIndex(dir: string, folder: string): Database {
   return opened.db
 }
 
-/** The snapshot of `ctx`'s index with its search results, as a run writes it. */
+/** The snapshot of `ctx`'s index with its search results and its Cards lists' cards, as a run writes it. */
 async function snapshotOf(ctx: Ctx, data = loadSerializeData(ctx.db)): Promise<GraphSnapshot> {
   const snapshot = buildSnapshot(ctx, data)
   if (snapshot === null) throw new Error('the index holds no record of the file')
   const results = await searchResults(ctx, searchNodesOf(snapshot))
   const filters = await filterResults(ctx, filteredListsOf(ctx.db, snapshot))
-  return withResults(snapshot, present(results), snapshot.orgSha256, present(filters))
+  return withCards(withResults(snapshot, present(results), snapshot.orgSha256, present(filters)), present(await cardsOf(ctx, cardListsOf(snapshot), present(results))))
 }
 
 /**
@@ -253,6 +251,7 @@ describe('the snapshot is the one a fresh load of the file builds', () => {
       setBlockKind(ctx, search.block.id, 'search')
       setSearchQuery(ctx, search.block.id, { filter: { kind: 'tag', op: 'has-any', tags: ['task'] } })
       setBlockView(ctx, HOME, { sort: { by: 'text', propertyId: null, desc: true }, groupPropertyId: null, hideDone: true, showFields: null, showPath: false })
+      gardenReading(ctx, HOME, 'zzzzzz', rating.id) // A list laid out as Cards (backlog #1773).
       aMinuteOn()
 
       // Saved as the session saves it (`workspace-session.ts`): the trash file first.
@@ -299,11 +298,12 @@ describe('the snapshot is the one a fresh load of the file builds', () => {
       // Home in its view: by text, high to low, the done tasks left out
       // (the project's status, Done, ticks its box).
       expect(present(n[PROJECT]).task).toBe('done')
-      expect(present(present(n[HOME]).rows).map(r => r.id)).toEqual([search.block.id, MENTION, PERSON, DETAIL])
+      expect(present(present(n[HOME]).rows).map(r => r.id)).toEqual([search.block.id, MENTION, GARDEN, PERSON, DETAIL])
       expect(present(present(n[HOME]).rows).find(r => r.id === DETAIL)).toEqual({ id: DETAIL, clone: true })
       // A layout, where a node has one; the outline says nothing.
       expect(present(n[PROJECT]).layout).toBe('document')
       expect(present(n[HOME]).layout).toBeUndefined()
+      expect(n[GARDEN]).toMatchObject({ layout: 'cards', cards: gardenCards(rating.id) })
       // The Library's orphan, the pin, the days.
       expect(present(n[ORPHAN]).orphan).toBe(true)
       expect(present(n[LIBRARY]).rows).toContainEqual({ id: ORPHAN })

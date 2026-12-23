@@ -11,13 +11,14 @@
 // snapshot is built on the main process, as it is in the tests.
 
 import type { Database } from 'better-sqlite3'
-import type { GraphSnapshot, SnapshotFilter, SnapshotFormula, SnapshotInline, SnapshotList } from '@aleph/shared'
+import type { GraphSnapshot, SnapshotCards, SnapshotFilter, SnapshotFormula, SnapshotInline, SnapshotList } from '@aleph/shared'
 import { readOrgFileState } from '../org-file-state.js'
 import { restartingThread } from '../threads.js'
 import { loadSerializeData } from './serialize-data.js'
 import { buildSnapshot, filteredListsOf, snapshotLimit, snapshotStopped, withResults, writeSnapshot, writeSnapshotStopped } from './snapshot.js'
 import { formulaNodesOf, withFormulas, withLists } from './snapshot-formulas.js'
 import { inlineNodesOf, withInline } from './snapshot-inline.js'
+import { cardListsOf, withCards, type CardList, type CardsWorked } from './snapshot-cards.js'
 import { withWeb, type SnapshotWeb } from './snapshot-web.js'
 import { computedAsks, computedFieldsOf, withComputed, type ComputedAsk, type ComputedColumn, type ComputedField, type ComputedValues } from './snapshot-computed.js'
 
@@ -32,17 +33,20 @@ export interface SnapshotBuilt {
   inlineNodes: string[]
   /** Its nodes' properties set by a formula, whose values the main process's keeper works out (FX4 2.16): the nodes by their blocks' rowids, their ids kept with the build. */
   computedFields: ComputedAsk[]
+  /** Its lists laid out as Cards, whose cards the main process works out after the searches (backlog #1773). */
+  cardLists: CardList[]
   orgSha256: string
   /** Past the limit (EA15b part 13): nothing was built, and the write writes the marker. */
   stopped?: { blocks: number; limit: number }
 }
 
-/** What the main process's keeper worked out for a snapshot: its formula nodes' results, the formulas in its sentences, its nodes' properties set by a formula, and the first items of its formulas' lists (FX6 D30). */
+/** What the main process's keeper worked out for a snapshot: its formula nodes' results, the formulas in its sentences, its nodes' properties set by a formula, the first items of its formulas' lists (FX6 D30), and its Cards lists' cards. */
 export interface SnapshotWorked {
   formulas: ReadonlyMap<string, SnapshotFormula>
   inline: ReadonlyMap<string, readonly SnapshotInline[]>
   computed: ComputedValues
   lists?: ReadonlyMap<string, SnapshotList>
+  cards?: CardsWorked
 }
 
 const NOTHING_WORKED: SnapshotWorked = { formulas: new Map(), inline: new Map(), computed: [] }
@@ -64,6 +68,8 @@ export type SnapshotRequest =
       computed: ComputedColumn[]
       /** A formula's list: 200 ids or texts at most (FX6 D30). */
       lists: Array<[string, SnapshotList]>
+      /** Each Cards list's cards, by its node (backlog #1773). */
+      cards: Array<[string, SnapshotCards]>
     }
   /** The index was built again, under the same path. */
   | { type: 'reopen' }
@@ -135,7 +141,7 @@ export class SnapshotBuilder {
     this.filtered = new Set(filteredLists)
     this.computed = computedFields
     this.stopped = stopped
-    if (stopped !== null) return { searchNodes: [], filteredLists: [], formulaNodes: [], inlineNodes: [], computedFields: [], orgSha256: sha, stopped }
+    if (stopped !== null) return { searchNodes: [], filteredLists: [], formulaNodes: [], inlineNodes: [], computedFields: [], cardLists: [], orgSha256: sha, stopped }
     if (this.built === null) return null
     return {
       searchNodes: Object.entries(this.built.nodes).flatMap(([id, node]) => (node.kind === 'search' ? [id] : [])),
@@ -143,11 +149,12 @@ export class SnapshotBuilder {
       formulaNodes: formulaNodesOf(this.built),
       inlineNodes: inlineNodesOf(this.built),
       computedFields: computedAsks(computedFields),
+      cardLists: cardListsOf(this.built),
       orgSha256: this.built.orgSha256,
     }
   }
 
-  /** The snapshot built last, written with `results`, what the keeper worked out, the sites' icons and the cards' pages; nothing without one. */
+  /** The snapshot built last, written with `results`, what the keeper worked out, its Cards lists' cards, the sites' icons and the cards' pages; nothing without one. */
   write(
     results: ReadonlyMap<string, readonly string[]>,
     sha: string,
@@ -166,7 +173,7 @@ export class SnapshotBuilder {
     const listed = withResults(snapshot, results, sha, filters, this.filtered)
     const formulas = withLists(withFormulas(listed, worked.formulas), worked.lists ?? new Map())
     const written = withComputed(withInline(formulas, worked.inline), this.computed, worked.computed)
-    writeSnapshot(this.folder, withWeb(written, web))
+    writeSnapshot(this.folder, withWeb(withCards(written, worked.cards ?? new Map()), web))
   }
 }
 
@@ -217,6 +224,7 @@ export function startSnapshotThread(options: { workerPath: string; indexPath: st
         inline: [...worked.inline],
         computed: [...worked.computed],
         lists: [...(worked.lists ?? [])],
+        cards: [...(worked.cards ?? [])],
       }))
       if (reply?.error !== undefined) throw new Error(reply.error)
     },
