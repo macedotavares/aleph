@@ -70,12 +70,12 @@
   min-width: 72px;
   text-align: right;
   font-size: var(--type-caption-size);
-  color: var(--ink-faint);
+  color: var(--ink-muted);
   white-space: nowrap;
 }
 
 .pdf-viewer-find-count.is-none {
-  color: var(--ink-ghost);
+  color: var(--ink-muted);
 }
 
 .pdf-viewer-pages {
@@ -126,7 +126,7 @@
   background: transparent;
   font: inherit;
   font-size: var(--type-caption-size);
-  color: var(--ink-faint);
+  color: var(--ink-muted);
   cursor: pointer;
 }
 

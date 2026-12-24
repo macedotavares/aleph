@@ -102,7 +102,7 @@ struct FieldsView: View {
 
     /// A field's name, after its bullet in the colour of the tag that brings it, a tap on either opening the property's page.
     private func key(_ line: FieldTable.Line) -> some View {
-        let name = graph.snapshot?.fields[line.field]?.name ?? line.field
+        let name = graph.snapshot?.fields[line.field]?.shownName ?? line.field
         let type = graph.snapshot?.fields[line.field]?.type ?? ""
         return HStack(alignment: .top, spacing: 4) {
             Bullet(glyph: .field(type: type), tint: tint(of: line.field))

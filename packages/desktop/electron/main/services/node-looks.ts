@@ -33,10 +33,15 @@ export function takesLook(db: Database, id: string): boolean {
   })
 }
 
-/** The look a node shows: none on a node that takes none, whatever its drawer holds. */
-export function nodeLookOf(db: Database, id: string): NodeLook {
-  const row = statement(db, 'SELECT icon, cover FROM blocks WHERE id = ?').get(id) as { icon: string | null; cover: string | null } | undefined
-  if (row === undefined || (row.icon === null && row.cover === null) || !takesLook(db, id)) return {}
+/**
+ * The look a node shows, from its row's `icon` and `cover` as the statement
+ * reading the block read them: none on a node that takes none, whatever its
+ * drawer holds. A node with neither, most of them, costs no statement: a
+ * read of its own for every block a window asks for was one more statement a
+ * row (macedotavares/aleph-backlog#1868).
+ */
+export function nodeLookOf(db: Database, id: string, row: { icon: string | null; cover: string | null }): NodeLook {
+  if ((row.icon === null && row.cover === null) || !takesLook(db, id)) return {}
   return { ...(row.icon === null ? {} : { icon: row.icon }), ...(row.cover === null ? {} : { cover: { path: row.cover } }) }
 }
 

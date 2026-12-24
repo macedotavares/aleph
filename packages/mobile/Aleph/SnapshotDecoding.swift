@@ -152,7 +152,7 @@ nonisolated extension Field {
     /// The types the format lists; any other draws as Free.
     static let types: Set<String> = ["free", "number", "date", "boolean"]
 
-    enum CodingKeys: String, CodingKey, CaseIterable { case name, type, multi, dateShow, setBy }
+    enum CodingKeys: String, CodingKey, CaseIterable { case name, label, type, multi, dateShow, setBy }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -162,6 +162,7 @@ nonisolated extension Field {
         multi = try c.decode(Bool.self, forKey: .multi)
         dateShow = c.lenient(String.self, .dateShow)
         setBy = c.lenient(String.self, .setBy)
+        label = c.lenient(String.self, .label)
     }
 }
 

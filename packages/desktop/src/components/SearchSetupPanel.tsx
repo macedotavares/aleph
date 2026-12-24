@@ -1,5 +1,6 @@
 import { motion } from 'motion/react'
 import type { PropertyDefinition } from '@aleph/shared'
+import { formatPropertyName } from '@aleph/shared'
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
 import { usePropertyDefinitions } from '../hooks/usePropertyDefinitions.js'
 import { useSearchFields } from '../hooks/useSearchFields.js'
@@ -15,7 +16,6 @@ import { DisclosureToggle } from './DisclosureToggle.js'
 import { CollapsibleBody } from './CollapsibleBody.js'
 import { SearchClauseRow } from './SearchClauseRow.js'
 import { DashedAddButton } from './buttons/DashedAddButton.js'
-import { formatPropertyName } from '../lib/property-display.js'
 import { EmptyState } from './EmptyState.js'
 
 export interface SearchSetupPanelProps {

@@ -2,7 +2,7 @@ import SwiftUI
 
 /// A search result's decoration on its row (docs/plans/m5-phone-search.md,
 /// decision 14): what was typed, the words a typo was read as, the path's crumbs
-/// under it, and the Search page's column in points, which sets how much four lines hold.
+/// under it, and the results' column in points, which sets how much four lines hold.
 nonisolated struct RowSearch: Sendable {
     let query: String
     let near: [String]
@@ -132,7 +132,7 @@ struct RowView: View {
                             if let crumbs = s.crumbs {
                                 Text(SearchIndex.pathLine(crumbs, limit: pathLimit(s, tags: stacked ? [] : shown.tags ?? [])))
                                     .font(Face.text(.footnote))
-                                    .foregroundStyle(Ink.faint)
+                                    .foregroundStyle(Ink.muted)
                                     .lineLimit(1)
                                     .truncationMode(.head)
                             }
@@ -195,7 +195,7 @@ struct RowView: View {
         return ListInView.details(of: node, fields: ListInView.shownFields(view), in: s)
     }
 
-    /// The row's text column on the Search page: its width less the bullet's
+    /// The row's text column among Search's results: its width less the bullet's
     /// column (24 at the default size, and 4) and a task's box with its padding; 0 while unknown.
     private func textWidth(_ s: RowSearch) -> CGFloat {
         s.width <= 0 ? 0 : s.width - TypeScale.textStart(column: column) - (node.task != nil ? line + 2 : 0)
@@ -399,7 +399,7 @@ struct RowContent: View {
     /// The row's task count after its text, in the faint caption face, when its list holds tasks (#1780).
     private var count: Text? {
         guard counted, let c = graph.derived.taskCounts[id] else { return nil }
-        return Text(" \(Text(c.label).font(Face.text(.caption)).monospacedDigit().foregroundStyle(Ink.faint))")
+        return Text(" \(Text(c.label).font(Face.text(.caption)).monospacedDigit().foregroundStyle(Ink.muted))")
     }
 
     /// The values a saved search shows, after an en space, in the footnote face and the muted ink: the Mac's caption at the row's end.

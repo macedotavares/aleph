@@ -64,8 +64,10 @@ private func close(_ a: CGSize, _ b: CGSize) -> Bool {
     #expect(close(Figure.shownSize(.video, of: CGSize(width: 1920, height: 1080), column: 350), CGSize(width: 350, height: 196.875)))
     // A wider column holds it at the Mac's width.
     #expect(close(Figure.shownSize(.video, of: CGSize(width: 1920, height: 1080), column: 700), CGSize(width: 480, height: 270)))
-    // A portrait video keeps its proportions, as on the Mac, which caps no video's height.
-    #expect(close(Figure.shownSize(.video, of: CGSize(width: 1080, height: 1920), column: 360), CGSize(width: 360, height: 640)))
+    // A portrait video stops at a picture's height, 280, its proportions kept (backlog #1796).
+    #expect(close(Figure.shownSize(.video, of: CGSize(width: 1080, height: 1920), column: 360), CGSize(width: 157.5, height: 280)))
+    #expect(close(Figure.shownSize(.video, of: CGSize(width: 1080, height: 1920), column: 360), Picture.shownSize(of: CGSize(width: 1080, height: 1920), column: 360)))
+    #expect(Figure.shownSize(.video, of: CGSize(width: 1080, height: 1920), column: 360).height == Picture.maxHeight)
     // A small video still takes the width: the Mac sizes a video by its figure, never by its pixels.
     #expect(close(Figure.shownSize(.video, of: CGSize(width: 160, height: 90), column: 350), CGSize(width: 350, height: 196.875)))
     #expect(Figure.shownSize(.video, of: .zero, column: 350) == .zero)
