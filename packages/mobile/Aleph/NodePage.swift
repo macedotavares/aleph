@@ -130,7 +130,6 @@ struct NodePage: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width - 2 * Self.margin } action: { width = $0 }
         .picturesFullScreen(pictureShow) { pictureURLs(pagePictures()) }
         .titleOnceScrolled(title ?? RowText.titled(graph.derived.calendar[id]?.name ?? node.title, icon: node.icon))
-        .bottomBar()
         .onAppear {
             #if ALEPH_PROBE
             PageOpenProbe.appeared()

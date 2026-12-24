@@ -55,6 +55,7 @@ import { useTags } from '../../hooks/useTags.js'
 import { bulletTitle, usePlaceLine } from '../../lib/place-lines.js'
 import { originWords } from '@aleph/shared'
 import { blockTimesTitle } from '../../lib/block-times.js'
+import { useEditedAt } from '../../hooks/useEditedAt.js'
 import { usePillModeEditor } from '../../hooks/usePillModeEditor.js'
 import { RowTagChips } from './RowTagChips.js'
 import { propertiesCollapseKey } from '../../lib/property-keys.js'
@@ -779,7 +780,9 @@ export function useRowContent(
   // 2026-11-18): the Origin criterion finds such rows.
   const madeAtLine = usePlaceLine(item.facts?.madeAt)
   const originSaid = originWords(item.facts?.origin, item.facts?.changedBy) ?? undefined
-  const bulletTimesTitle = bulletTitle(blockTimesTitle(item.block.createdAt, item.block.updatedAt), madeAtLine, originSaid)
+  // The edited time comes from the store a change set naming only that time lands in, so a keystroke in a value renders this row alone (#1910).
+  const editedAt = useEditedAt(item.block.id, item.block.updatedAt)
+  const bulletTimesTitle = bulletTitle(blockTimesTitle(item.block.createdAt, editedAt), madeAtLine, originSaid)
   const removeShownTag = standsFor !== null ? linkTargetTags.removeTag : removeTag
 
   // The pill hook owns the editor's pill-mode state and all the keyboard

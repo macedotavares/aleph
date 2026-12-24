@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 865, most imported first.
+Showing 50 of 868, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 268 files
 - `now` (function) packages/shared/src/clock.ts, 119 files
@@ -64,7 +64,7 @@ Showing 50 of 865, most imported first.
 
 ## packages/org
 
-Showing 40 of 121, most imported first.
+Showing 40 of 124, most imported first.
 
 - `flattenOrgLabel` (function) packages/org/src/links.ts, 19 files
 - `OrgBlock` (interface) packages/org/src/types.ts, 10 files
@@ -105,7 +105,7 @@ Showing 40 of 121, most imported first.
 - `resolveDrawerKey` (function) packages/org/src/slugify.ts, 3 files
 - `scanSections` (function) packages/org/src/sections.ts, 3 files
 - `splitText` (function) packages/org/src/folder.ts, 3 files
-- `unlinkedColumn` (function) packages/org/src/trash.ts, 3 files
+- `splitWrittenMark` (function) packages/org/src/written-mark.ts, 3 files
 
 ## packages/api
 
@@ -133,7 +133,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1843, most imported first.
+Showing 60 of 1846, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 159 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 145 files
@@ -144,9 +144,9 @@ Showing 60 of 1843, most imported first.
 - `positionAfterLast` (function) packages/desktop/electron/main/services/positions.ts, 16 files
 - `stripOrgLinks` (function) packages/desktop/electron/main/services/org-links.ts, 15 files
 - `isCalendarBlock` (function) packages/desktop/electron/main/services/calendar-blocks.ts, 14 files
+- `readOrgFileRecords` (function) packages/desktop/electron/main/org-file-state.ts, 14 files
 - `auditScope` (function) packages/desktop/electron/main/audit.ts, 13 files
 - `quoteIdent` (function) packages/desktop/electron/main/db/sql.ts, 13 files
-- `readOrgFileRecords` (function) packages/desktop/electron/main/org-file-state.ts, 13 files
 - `readIndexZone` (function) packages/desktop/electron/main/org-file-state.ts, 12 files
 - `Cell` (type) packages/desktop/electron/main/services/formula-cells.ts, 11 files
 - `KeptList` (class) packages/desktop/electron/main/services/formula-columns.ts, 11 files
@@ -182,7 +182,6 @@ Showing 60 of 1843, most imported first.
 - `fieldCountSql` (const) packages/desktop/electron/main/services/node-places.ts, 8 files
 - `getTagContainer` (function) packages/desktop/electron/main/services/tag-blocks.ts, 8 files
 - `liveAmong` (function) packages/desktop/electron/main/services/library-filing.ts, 8 files
-- `openDatabase` (function) packages/desktop/electron/main/db/index.ts, 8 files
 - `reconcileLibraryFilingOf` (function) packages/desktop/electron/main/services/library-filing.ts, 8 files
 - `runSteps` (function) packages/desktop/electron/main/services/write-line.ts, 8 files
 - `settleCalendarTags` (function) packages/desktop/electron/main/services/calendar-tags.ts, 8 files
@@ -192,13 +191,14 @@ Showing 60 of 1843, most imported first.
 - `completeRows` (function) packages/desktop/electron/main/services/complete-rows.ts, 7 files
 - `getOrCreateDate` (function) packages/desktop/electron/main/services/calendar-dates.ts, 7 files
 - `inFieldSql` (const) packages/desktop/electron/main/services/node-places.ts, 7 files
+- `openDatabase` (function) packages/desktop/electron/main/db/index.ts, 7 files
 - `renderFolder` (function) packages/desktop/electron/main/org-sync/sync.ts, 7 files
 - `soleLinkTarget` (function) packages/desktop/electron/main/services/canonical.ts, 7 files
 - `takeAwayMade` (function) packages/desktop/electron/main/services/take-away.ts, 7 files
 
 ## packages/desktop/src
 
-Showing 60 of 2026, most imported first.
+Showing 60 of 2033, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 151 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 59 files
@@ -208,7 +208,7 @@ Showing 60 of 2026, most imported first.
 - `useOutlinerContext` (function) packages/desktop/src/contexts/OutlinerContext.tsx, 44 files
 - `useTopicVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 35 files
 - `useNavigationContext` (function) packages/desktop/src/contexts/NavigationContext.tsx, 33 files
-- `useShownCheck` (const) packages/desktop/src/lib/shown-check.ts, 28 files
+- `useShownCheck` (const) packages/desktop/src/lib/shown-check.ts, 29 files
 - `useBlock` (function) packages/desktop/src/hooks/useBlock.ts, 22 files
 - `RANK` (const) packages/desktop/src/lib/visible-rows.ts, 20 files
 - `serializeEditorDOM` (function) packages/desktop/src/lib/editor-dom.ts, 20 files
