@@ -329,8 +329,7 @@ export class SerializeModel {
     // How many values name each node, from their kept count (`value_fields`,
     // migration v47): a node many values name is counted with no read of
     // them (EA15b part 9: 5.4 ms a catch-up step at 500k, 284 steps).
-    const counts = db
-      .prepare('SELECT node AS id, sum(count) AS n FROM value_fields WHERE node IN (SELECT value FROM json_each(?)) GROUP BY node')
+    const counts = statement(db, 'SELECT node AS id, sum(count) AS n FROM value_fields WHERE node IN (SELECT value FROM json_each(?)) GROUP BY node')
       .all(JSON.stringify([...model.valueCount.keys()])) as Array<{ id: string; n: number }>
     for (const { id, n } of counts) model.valueCount.set(id, n)
     for (const holder of new Set([...model.propRowsOf.keys(), ...model.hiddenOf.keys(), ...model.viewOf.keys()])) {
@@ -450,9 +449,7 @@ export class SerializeModel {
   ): SerializeModel {
     const blocks = new Set<string>()
     const parents = new Set<string>()
-    const childrenOf = db
-      .prepare('SELECT block_id FROM placements WHERE parent_id = ? AND block_id NOT IN (SELECT block_id FROM trash) ORDER BY position, rowid')
-      .pluck()
+    const childrenOf = statement(db, 'SELECT block_id FROM placements WHERE parent_id = ? AND block_id NOT IN (SELECT block_id FROM trash) ORDER BY position, rowid', { pluck: true })
     const stack: string[] = []
     for (const root of roots) {
       blocks.add(root.id)
@@ -1010,13 +1007,12 @@ function readPropertyDefs(db: Database, which: Which): PropertyDef[] {
   if (defs.length === 0) return defs
   // Each one's heading and switch per tag (docs/plans/inverse-by-tag.md),
   // by the tag's name.
-  const rows = db
-    .prepare(
-      'SELECT s.property_id AS property_id, s.tag AS tag, s.inverse_name AS inverse_name, s.part_of AS part_of ' +
-        'FROM tag_field_settings s WHERE s.property_id IN (SELECT value FROM json_each(?)) ' +
-        'ORDER BY s.property_id, s.position',
-    )
-    .all(JSON.stringify(defs.map(d => d.id))) as Array<{ property_id: string; tag: string; inverse_name: string | null; part_of: number | null }>
+  const rows = statement(
+    db,
+    'SELECT s.property_id AS property_id, s.tag AS tag, s.inverse_name AS inverse_name, s.part_of AS part_of ' +
+      'FROM tag_field_settings s WHERE s.property_id IN (SELECT value FROM json_each(?)) ' +
+      'ORDER BY s.property_id, s.position',
+  ).all(JSON.stringify(defs.map(d => d.id))) as Array<{ property_id: string; tag: string; inverse_name: string | null; part_of: number | null }>
   if (rows.length === 0) return defs
   const byDef = new Map<string, typeof rows>()
   for (const r of rows) {
@@ -1041,25 +1037,24 @@ function readPropertyDefRows(db: Database, which: Which): PropertyDef[] {
   // is only the fallback for a definition with no Properties placement; the
   // anchor's placements order the rest. The trash file writes a trashed one (EA4).
   return (
-    db
-      .prepare(
-        'SELECT pd.id AS id, b.content AS name, pd.type AS type, pd.multi AS multi, ' +
-          'pd.values_mode AS values_mode, pd.suggest_saved AS suggest_saved, ' +
-          'pd.default_value AS default_value, pd.set_by AS set_by, pd.inverse_name AS inverse_name, pd.part_of AS part_of, pd.from_parent AS from_parent, pd.date_show AS date_show, ' +
-          'b.created_at AS created_at, MAX(b.updated_at, pd.updated_at) AS updated_at ' +
-          'FROM property_definitions pd CROSS JOIN blocks b ON b.id = pd.id ' +
-          `WHERE ${among('pd.id', which)} ` +
-          // A nameless definition nothing uses is a row the user has not
-          // typed into yet; written, it would load back as a nameless
-          // property. One that IS used — bound in a Fields container, holding
-          // options, carrying values — is kept, or those would dangle.
-          "AND NOT (TRIM(b.content) = '' " +
-          'AND NOT EXISTS (SELECT 1 FROM placements p WHERE p.block_id = pd.id AND p.parent_id != ?) ' +
-          'AND NOT EXISTS (SELECT 1 FROM placements c WHERE c.parent_id = pd.id) ' +
-          'AND NOT EXISTS (SELECT 1 FROM block_properties bp WHERE bp.property_id = pd.id)) ' +
-          'ORDER BY b.created_at ASC',
-      )
-      .all(PROPERTIES_BLOCK_ID) as Array<{
+    statement(
+      db,
+      'SELECT pd.id AS id, b.content AS name, pd.type AS type, pd.multi AS multi, ' +
+        'pd.values_mode AS values_mode, pd.suggest_saved AS suggest_saved, ' +
+        'pd.default_value AS default_value, pd.set_by AS set_by, pd.inverse_name AS inverse_name, pd.part_of AS part_of, pd.from_parent AS from_parent, pd.date_show AS date_show, ' +
+        'b.created_at AS created_at, MAX(b.updated_at, pd.updated_at) AS updated_at ' +
+        'FROM property_definitions pd CROSS JOIN blocks b ON b.id = pd.id ' +
+        `WHERE ${among('pd.id', which)} ` +
+        // A nameless definition nothing uses is a row the user has not
+        // typed into yet; written, it would load back as a nameless
+        // property. One that IS used — bound in a Fields container, holding
+        // options, carrying values — is kept, or those would dangle.
+        "AND NOT (TRIM(b.content) = '' " +
+        'AND NOT EXISTS (SELECT 1 FROM placements p WHERE p.block_id = pd.id AND p.parent_id != ?) ' +
+        'AND NOT EXISTS (SELECT 1 FROM placements c WHERE c.parent_id = pd.id) ' +
+        'AND NOT EXISTS (SELECT 1 FROM block_properties bp WHERE bp.property_id = pd.id)) ' +
+        'ORDER BY b.created_at ASC',
+    ).all(PROPERTIES_BLOCK_ID) as Array<{
       id: string
       name: string
       type: string
@@ -1115,7 +1110,7 @@ function readTagSettings(
   // and options as links with their names at this save. A link to a block
   // that is gone is left out.
   const tagTasks = new Map<string, { mode: string; field: string | null; done: string | null; todo: string | null }>()
-  const liveContent = db.prepare('SELECT content FROM blocks WHERE id = ? AND id NOT IN (SELECT block_id FROM trash)').pluck()
+  const liveContent = statement(db, 'SELECT content FROM blocks WHERE id = ? AND id NOT IN (SELECT block_id FROM trash)', { pluck: true })
   const link = (id: string | null): string | null => {
     if (id === null) return null
     const label = liveContent.get(id) as string | undefined
@@ -1139,27 +1134,25 @@ function readTagSettings(
 
   // The tag that joins every new clipping (Settings › PDFs).
   const tagClippings = new Set(
-    db
-      .prepare(
-        'SELECT t.tag_id FROM tag_clippings t JOIN placements p ON p.block_id = t.tag_id ' +
-          `WHERE p.parent_id = ? AND ${among('t.tag_id', which)}`,
-      )
-      .pluck()
-      .all(TAGS_BLOCK_ID) as string[],
+    statement(
+      db,
+      'SELECT t.tag_id FROM tag_clippings t JOIN placements p ON p.block_id = t.tag_id ' +
+        `WHERE p.parent_id = ? AND ${among('t.tag_id', which)}`,
+      { pluck: true },
+    ).all(TAGS_BLOCK_ID) as string[],
   )
 
   // The tag each tag's new children take (Properties & tags), by its name at
   // this save.
   const tagChildren = new Map(
     (
-      db
-        .prepare(
-          'SELECT c.tag_id AS tagId, child.content AS name FROM tag_children c ' +
-            'JOIN blocks child ON child.id = c.child_id JOIN placements p ON p.block_id = c.tag_id ' +
-            "WHERE p.parent_id = ? AND child.content != '' " +
-            `AND ${among('c.tag_id', which)} AND c.child_id NOT IN (SELECT block_id FROM trash)`,
-        )
-        .all(TAGS_BLOCK_ID) as Array<{ tagId: string; name: string }>
+      statement(
+        db,
+        'SELECT c.tag_id AS tagId, child.content AS name FROM tag_children c ' +
+          'JOIN blocks child ON child.id = c.child_id JOIN placements p ON p.block_id = c.tag_id ' +
+          "WHERE p.parent_id = ? AND child.content != '' " +
+          `AND ${among('c.tag_id', which)} AND c.child_id NOT IN (SELECT block_id FROM trash)`,
+      ).all(TAGS_BLOCK_ID) as Array<{ tagId: string; name: string }>
     ).map((r) => [r.tagId, r.name] as const),
   )
 
@@ -1245,7 +1238,7 @@ export function readGlobals(db: Database): Globals {
     tagClippings,
     tagChildren,
     tagTextFormulas,
-    preamble: (db.prepare('SELECT text FROM org_preamble WHERE id = 1').get() as { text: string } | undefined)?.text ?? '',
+    preamble: (statement(db, 'SELECT text FROM org_preamble WHERE id = 1').get() as { text: string } | undefined)?.text ?? '',
     zone: readIndexZone(db),
   }
 }

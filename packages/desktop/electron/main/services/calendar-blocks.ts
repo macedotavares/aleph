@@ -94,14 +94,12 @@ export function isCalendarBlock(db: Database, blockId: string): boolean {
  */
 export function dropCalendarBlocksFromLibrary(db: Database, among?: readonly string[]): void {
   if (among === undefined) {
-    db.prepare(
-      `${CALENDAR_BLOCKS_CTE}DELETE FROM placements WHERE parent_id = ? AND block_id IN (SELECT id FROM cal)`,
-    ).run(DAYS_BLOCK_ID, LIBRARY_BLOCK_ID)
+    statement(db, `${CALENDAR_BLOCKS_CTE}DELETE FROM placements WHERE parent_id = ? AND block_id IN (SELECT id FROM cal)`).run(DAYS_BLOCK_ID, LIBRARY_BLOCK_ID)
     return
   }
   // A reload's (EA11): the blocks it touched, each walked up from.
-  const drop = db.prepare('DELETE FROM placements WHERE parent_id = ? AND block_id = ?')
-  const filed = db.prepare('SELECT 1 FROM placements WHERE parent_id = ? AND block_id = ?').pluck()
+  const drop = statement(db, 'DELETE FROM placements WHERE parent_id = ? AND block_id = ?')
+  const filed = statement(db, 'SELECT 1 FROM placements WHERE parent_id = ? AND block_id = ?', { pluck: true })
   for (const id of among) if (filed.get(LIBRARY_BLOCK_ID, id) !== undefined && isCalendarBlock(db, id)) drop.run(LIBRARY_BLOCK_ID, id)
 }
 
@@ -116,12 +114,11 @@ interface CalendarRow {
 }
 
 function calendarRows(db: Database, parentId: string): CalendarRow[] {
-  return db
-    .prepare(
-      'SELECT p.id AS id, b.content AS content, p.position AS position FROM placements p ' +
-        'JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ? ORDER BY p.position ASC',
-    )
-    .all(parentId) as CalendarRow[]
+  return statement(
+    db,
+    'SELECT p.id AS id, b.content AS content, p.position AS position FROM placements p ' +
+      'JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ? ORDER BY p.position ASC',
+  ).all(parentId) as CalendarRow[]
 }
 
 /**
@@ -251,8 +248,8 @@ export function calendarPosition(db: Database, parentId: string, depth: number, 
  * already in order is left alone.
  */
 export function sortCalendar(db: Database, only?: ReadonlyArray<{ parentId: string; depth: number }>): void {
-  const setPosition = db.prepare('UPDATE placements SET position = ? WHERE id = ?')
-  const blockOf = db.prepare('SELECT block_id FROM placements WHERE id = ?').pluck()
+  const setPosition = statement(db, 'UPDATE placements SET position = ? WHERE id = ?')
+  const blockOf = statement(db, 'SELECT block_id FROM placements WHERE id = ?', { pluck: true })
   const sortLevel = (parentId: string, depth: number, deep: boolean): void => {
     const rows = calendarRows(db, parentId)
     const slots = rows.flatMap((r, i) => (calendarOrder(depth, r.content) === null ? [] : [i]))
