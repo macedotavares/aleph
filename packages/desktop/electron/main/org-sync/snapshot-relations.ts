@@ -2,8 +2,7 @@
 // #1801) that the rest of the snapshot can't give it: the heading each
 // holder's field lists it under on the value's page, and the order of a
 // node's places. The heading depends on the order the holder got its tags,
-// and a place's age is in no file's line, so the phone could work out
-// neither. And the coordinates of a place, which decide whether its page
+// which the phone can't work out. And the coordinates of a place, which decide whether its page
 // lists Made here.
 //
 // Read once a build, in the build's transaction: one `sectionsByField` call
@@ -18,17 +17,18 @@ import { sectionsByField } from '../services/tag-field-settings.js'
 
 /**
  * The places outside the Library and Favorites, each as its parent, a
- * node's oldest place first, of every node placed twice or more there. A
+ * node's oldest parent first, as Cloned in lists them on the Mac
+ * (`services/references.ts`), of every node placed twice or more there. A
  * node with one place needs no key: a list's `rows` name it, or its
  * `hiddenRows` when its view hides done tasks (backlog #1819).
  */
 const PLACES = `
-  SELECT p.block_id, p.parent_id FROM placements p
+  SELECT p.block_id, p.parent_id FROM placements p JOIN blocks b ON b.id = p.parent_id
   WHERE p.parent_id NOT IN (@library, @favorites)
     AND p.block_id IN (
       SELECT block_id FROM placements WHERE parent_id NOT IN (@library, @favorites)
       GROUP BY block_id HAVING COUNT(*) >= 2)
-  ORDER BY p.block_id, p.created_at, p.rowid`
+  ORDER BY p.block_id, b.created_at, p.parent_id`
 
 /** The places with coordinates, out of the Trash, as the Mac's map and Made here read them (`place-pins.ts`). */
 const COORDINATES = 'SELECT id, geo FROM blocks WHERE geo IS NOT NULL AND id NOT IN (SELECT block_id FROM trash)'

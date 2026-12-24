@@ -184,9 +184,8 @@ describe('scanner details', () => {
 
 // Xavier's trailing space (TASKS.md, 2026-10-02): a drawer-carrying heading
 // whose text is a sole link plus whitespace loads trimmed, so no layer can
-// disagree about whether it is one link. Other content keeps its spaces, its
-// last ones too since 2026-11-14, as the writer wrote them.
-it('trims whitespace around a sole-link heading, and only there', () => {
+// disagree about whether it is one link.
+it('trims whitespace around a sole-link heading, and at the end of any other', () => {
   const content =
     '* Root\n:PROPERTIES:\n:ID: 00000000-0000-0000-0000-000000000001\n:CREATED: [2026-10-02 Fri 09:00]\n:END:\n' +
     '** [[id:aa000000-0000-4000-a000-000000000001][Alpha]] \n' +
@@ -197,15 +196,16 @@ it('trims whitespace around a sole-link heading, and only there', () => {
   const sole = blocks.find(b => b.id === 'bb000000-0000-4000-a000-000000000001')
   const mixed = blocks.find(b => b.id === 'bb000000-0000-4000-a000-000000000002')
   expect(present(sole).content).toBe('[[id:aa000000-0000-4000-a000-000000000001][Alpha]]')
-  expect(present(mixed).content).toBe('mentions [[id:aa000000-0000-4000-a000-000000000001][Alpha]] ')
+  expect(present(mixed).content).toBe('mentions [[id:aa000000-0000-4000-a000-000000000001][Alpha]]')
 })
 
-// A row whose text ends in a space, saved while the caret was in it, loads as
-// it was saved (2026-11-14): the kept index stays what a rebuild makes.
-it('keeps the spaces a heading ends in, and drops the ones after its tags', () => {
-  const blocks = parse('* as you can imagine. \n* two  \n* TODO task \n* tagged   :a:  \n* \n* TODO \n')
-  expect(blocks.map(b => b.content)).toEqual(['as you can imagine. ', 'two  ', 'task ', 'tagged ', '', ''])
-  expect(blocks.map(b => b.task)).toEqual([null, null, 'todo', null, null, 'todo'])
+// Emacs puts a heading's tags at a column, with spaces or tabs before them,
+// whenever it touches the heading, and Org reads the title without them (#1739).
+it('reads a heading without the spaces its text ends in, its tags at a column or not', () => {
+  const blocks = parse(`* as you can imagine. \n* two  \n* TODO task \n* Daily sync${' '.repeat(47)}:standup:  \n* tabs\t\t:a:\n* \n* TODO \n* TODO${' '.repeat(60)}:a:\n`)
+  expect(blocks.map(b => b.content)).toEqual(['as you can imagine.', 'two', 'task', 'Daily sync', 'tabs', '', '', ''])
+  expect(blocks.map(b => b.task)).toEqual([null, null, 'todo', null, null, null, 'todo', 'todo'])
+  expect(blocks.map(b => b.tags)).toEqual([[], [], [], ['standup'], ['a'], [], [], ['a']])
 })
 
 // Inline code (C2, docs/plans/code-and-type.md) is heading text: the markers
