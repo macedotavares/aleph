@@ -459,6 +459,8 @@ A file a cloud folder took off the disk can time out in Emacs, so
     (if (org-before-first-heading-p) (goto-char (point-min))
       (org-back-to-heading t)
       (dolist (o (overlays-at (point))) (when (overlay-get o 'aleph-kids) (delete-overlay o)))
+      ;; On its own page a node goes by its title, not a field's label for it.
+      (dolist (o (overlays-in (point) (line-end-position))) (when (overlay-get o 'aleph-label) (delete-overlay o)))
       (org-narrow-to-subtree)
       (setq aleph--shown id))
     t))
@@ -727,6 +729,21 @@ That is ROW's icon, count, state and tags; ROWS and INDEX are the workspace's."
           (overlay-put o 'help-echo "Click to see what this search finds")
           (overlay-put o 'keymap aleph-search-map))))))
 
+(defun aleph--value-label (row)
+  "The label ROW's holder shows it under, or nil when that is its own title.
+A node written in full under a field keeps such a label in its drawer.  The
+zero-width spaces are the file's: one alone is an escape, a pair is one."
+  (when-let* ((label (aleph--prop row "VALUE_LABEL")))
+    (replace-regexp-in-string "\u200b\u200b?" (lambda (m) (substring m 1)) label t t)))
+
+(defun aleph--draw-value-label (beg end row)
+  "Show ROW's label as a value over its title, from BEG to END."
+  (when-let* ((label (aleph--value-label row)) ((< beg end)) ((not (string-empty-p label))))
+    (let ((o (make-overlay beg end)))
+      (overlay-put o 'aleph t) (overlay-put o 'aleph-label t) (overlay-put o 'evaporate t)
+      (overlay-put o 'help-echo (concat "The node is " (aleph--label row)))
+      (overlay-put o 'display (propertize label 'face (nth (mod (1- (aleph-row-level row)) 8) org-level-faces))))))
+
 (defun aleph--decorate ()
   "Hide the drawers and draw the bullets.
 A dot has nothing under it, a ring is a search, an arrow says what is folded."
@@ -764,7 +781,9 @@ A dot has nothing under it, a ring is a search, an arrow says what is folded."
                      (row (or (and id (gethash id index))
                               (and (not id) (string-match (concat "\\`" aleph--link "\\'") text) (make-aleph-row :ref (match-string 1 text)))))
                      (end (save-excursion (goto-char title) (if (re-search-forward "[ \t]+:[[:alnum:]_@#%:]+:[ \t]*$" eol t) (match-beginning 0) eol))))
-                (when row (aleph--decorate-title title end row rows index))
+                (when row
+                  (aleph--decorate-title title end row rows index)
+                  (aleph--draw-value-label title end row))
                 ;; As in Aleph, a search lists what it finds; what was written
                 ;; under it is on its page.
                 (when (and search kids)

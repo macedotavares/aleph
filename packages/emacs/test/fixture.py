@@ -28,7 +28,7 @@ def make(root):
      'library/2026-01.org': h(1, 'Vera Lin  :person:', 10, OLD)
         + h(2, 'Properties', None, ':KIND: properties') + h(3, link(30, 'City')) + h(4, 'Porto', 31, OLD)
         + h(1, 'Otto Berg  :sailor:', 11, OLD) + h(1, 'Boat trip  :trip:', 12, OLD)
-        + h(2, 'Properties', None, ':KIND: properties') + h(3, link(32, 'Crew')) + h(4, link(10, 'Vera Lin'))
+        + h(2, 'Properties', None, ':KIND: properties') + h(3, link(32, 'Crew')) + h(4, link(10, 'Vera Lin')) + h(4, 'Nina Holt', 33, OLD, ':VALUE_LABEL: skipper [1]\u200b')
         + h(1, 'TODO Buy rope  :errand:', 13, OLD) + h(1, 'DONE Paint hull  :errand:', 14, OLD, plan='CLOSED: [2026-01-06 Tue 10:00]\n'),
      'calendar/2026-01.org': top('00000000-0000-0000-0003-000020260100', '2026-01 January')
         + h(1, day(past), 20) + h(2, 'First day note', 21, OLD) + h(2, '[[file:assets/boat.png]]', 24, OLD),
