@@ -10,7 +10,7 @@
 // the index and `.aleph/cover-positions.json`, and Cancel, Esc or a press
 // outside put it back at once.
 
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
@@ -98,6 +98,20 @@ async function dropOn(page: Page, target: Locator, name: string, type: string, b
   )
 }
 
+/** The folders of pictures the tests made, removed after each test. */
+const madePictures: string[] = []
+
+/** A folder for a test's pictures in the system's temp folder. */
+function picturesFolder(): string {
+  const folder = mkdtempSync(join(tmpdir(), 'aleph-covers-'))
+  madePictures.push(folder)
+  return folder
+}
+
+test.afterEach(() => {
+  for (const folder of madePictures.splice(0)) rmSync(folder, { recursive: true, force: true })
+})
+
 async function openPage(page: Page, id: string, title: string): Promise<void> {
   await mainRow(page, id).locator('.outline-item-bullet').first().dblclick()
   await expect(main(page).locator('.hoist-title')).toHaveText([title])
@@ -107,7 +121,7 @@ test('a cover from the file chooser opens above the title across the main column
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
-    const pictures = mkdtempSync(join(tmpdir(), 'aleph-covers-'))
+    const pictures = picturesFolder()
     const dawn = join(pictures, 'dawn.png')
     const ridge = join(pictures, 'ridge.png')
     writeFileSync(dawn, Buffer.from(await gradient(page, '#f4a259', '#5b8e7d'), 'base64'))
@@ -262,7 +276,7 @@ test('an image dropped on the title sets the cover and one on the band replaces 
     await page.keyboard.type('Remove cover')
     await page.getByRole('dialog', { name: 'Actions' }).locator('.palette-item', { hasText: 'Remove cover' }).first().click()
     await expect(band(page)).toHaveCount(0)
-    const pictures = mkdtempSync(join(tmpdir(), 'aleph-covers-'))
+    const pictures = picturesFolder()
     const dawn = join(pictures, 'dawn.png')
     writeFileSync(dawn, Buffer.from(await gradient(page, '#f4a259', '#5b8e7d'), 'base64'))
     await chooserAnswers(ws, [dawn])
@@ -306,7 +320,7 @@ test('Reposition drags the picture and Save position keeps its place across a re
   const ws = await launchWith(ORG)
   let page = ws.page
   try {
-    const pictures = mkdtempSync(join(tmpdir(), 'aleph-covers-'))
+    const pictures = picturesFolder()
     const dawn = join(pictures, 'dawn.png')
     writeFileSync(dawn, Buffer.from(await gradient(page, '#f4a259', '#5b8e7d'), 'base64'))
     await gotoSection(page, 'Notebook')
