@@ -100,3 +100,29 @@ nonisolated enum CalendarNames {
         Calendar(identifier: .gregorian).component(.year, from: now)
     }
 }
+
+extension CalendarNames {
+    /// The rows the Calendar's page opens as it shows (backlog #1825): the
+    /// year it is now and, inside it, this month, so this month's days show
+    /// and today's page is one tap away. A year or month the Calendar doesn't
+    /// hold yet stays out; any other page opens nothing. `rows` lays the page
+    /// out with the rows it is given open (`Outline.rows`).
+    static func opening(
+        of page: String, in s: GraphSnapshot, entries: [String: Entry], now: Date = .now,
+        rows: (Set<String>) -> [VisibleRow]
+    ) -> Set<String> {
+        guard page == s.roots.calendar else { return [] }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        let date = calendar.dateComponents([.year, .month], from: now)
+        guard let y = date.year, let m = date.month else { return [] }
+        var open: Set<String> = []
+        guard let year = rows(open).first(where: { $0.depth == 0 && entries[$0.node] == Entry(level: .year, name: String(y), bare: String(y)) }) else { return open }
+        open.insert(year.id)
+        let month = monthNames[m - 1]
+        if let row = rows(open).first(where: { $0.parent == year.id && entries[$0.node] == Entry(level: .month, name: month, bare: month) }) {
+            open.insert(row.id)
+        }
+        return open
+    }
+}

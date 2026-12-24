@@ -162,6 +162,7 @@ function runFormulaProblems(r: Record<string, unknown>, at: string, out: string[
     out.push(`${at}.formula.error has no token and words`)
   }
   if (f['value'] !== undefined && e !== undefined) out.push(`${at}.formula has both a value and an error`)
+  linksProblems(f, `${at}.formula`, out)
 }
 
 function nodeListsProblems(n: SnapshotNode, at: string, known: Known, out: string[]): void {
@@ -211,6 +212,15 @@ function listProblems(f: Record<string, unknown>, at: string, out: string[]): vo
   if (items !== undefined && !(Array.isArray(items) && items.every((item) => typeof item === 'string'))) out.push(`${at}.items is not a list of texts`)
   if (more !== undefined && !(typeof more === 'number' && Number.isInteger(more) && more > 0)) out.push(`${at}.more is not a count above zero`)
   if ((items !== undefined || more !== undefined) && f['error'] !== undefined) out.push(`${at} has both a list and an error`)
+  linksProblems(f, at, out)
+}
+
+/** The nodes a formula's text links to (backlog #1838): ids, each once. */
+function linksProblems(f: Record<string, unknown>, at: string, out: string[]): void {
+  const { links } = f
+  if (links !== undefined && !(Array.isArray(links) && links.every((id) => typeof id === 'string') && new Set(links).size === links.length)) {
+    out.push(`${at}.links is not a list of ids, each once`)
+  }
 }
 
 /** A node's icon and cover, each a string when there (docs/plans/page-icons-and-covers.md). */
@@ -335,12 +345,19 @@ function layoutProblems(n: SnapshotNode, at: string, s: Snapshot, out: string[])
   if (n.cards !== undefined) cardsProblems(n, at, s, out)
 }
 
+/** A search node's sentence (backlog #1826): words, on a search node alone. */
+function searchLineProblems(n: SnapshotNode, at: string, out: string[]): void {
+  if (n.searchLine === undefined) return
+  if (typeof n.searchLine !== 'string' || n.searchLine === '' || n.kind !== 'search') out.push(`${at}.searchLine is not a search node's sentence`)
+}
+
 function nodeProblems(n: SnapshotNode, at: string, s: Snapshot, known: Known, out: string[]): void {
   if (typeof n.title !== 'string') out.push(`${at}.title is not a string`)
   lookProblems(n, at, out)
   if (typeof n.created !== 'number' || typeof n.updated !== 'number') out.push(`${at} has no times`)
   if (n.kind !== undefined && !KINDS.has(n.kind)) out.push(`${at}.kind is ${n.kind}`)
   if (n.codeLanguage !== undefined && (typeof n.codeLanguage !== 'string' || n.codeLanguage === '')) out.push(`${at}.codeLanguage is not a language id`)
+  searchLineProblems(n, at, out)
   if (n.date !== undefined && (typeof n.date !== 'string' || parseDateValue(n.date) === null)) out.push(`${at}.date is not a date value`)
   if (n.formula !== undefined) formulaProblems(n.formula, `${at}.formula`, out)
   // A list is of nodes or of plain values, never both (FX6).

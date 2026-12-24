@@ -60,3 +60,17 @@ import Testing
     #expect(TypeScale.nameColumn(at: .xLarge) == 96)
     #expect(TypeScale.nameColumn(at: .accessibility5) > 96 * 2)
 }
+
+@Test func theWorkspacesLargeTitleIsTheTitlesFaceAndGrowsWithTheTextSize() {
+    Face.register()
+    let font = Face.uiTitle(.largeTitle)
+    #expect(font.fontName.hasPrefix("AlephTitle"))
+    // 29/26 of the style's size at the default, as `Face.title` takes it.
+    let base = Face.barPointSize(.largeTitle, category: .large)
+    #expect(abs(font.pointSize - base * 29 / 26) < 0.5)
+    let big = UITraitCollection(preferredContentSizeCategory: .accessibilityExtraExtraExtraLarge)
+    #expect(font.withSize(font.pointSize).fontName.hasPrefix("AlephTitle"))
+    #expect(UIFontMetrics(forTextStyle: .largeTitle).scaledValue(for: font.pointSize, compatibleWith: big) > font.pointSize)
+    let small = Face.uiTitle(.headline)
+    #expect(small.fontName.hasPrefix("AlephTitle"))
+}

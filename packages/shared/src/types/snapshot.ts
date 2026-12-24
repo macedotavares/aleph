@@ -62,8 +62,11 @@ export interface GraphSnapshot {
    * Emacs wrote it, is `key:` and the key, typed as text. A Date field also
    * carries `dateShow`, what its cell shows of a value (docs/plans/date-display.md),
    * and `setBy` when Aleph fills it in from the node's own times (backlog #1774).
+   * `label` is the name as the Mac's Properties table draws it (`formatPropertyName`),
+   * which the phone's table shows; `name` stays as stored, for the headings the Mac
+   * draws unchanged (backlog #1899).
    */
-  fields: Record<string, { name: string; type: PrimitiveType; multi: boolean; dateShow?: DateShow; setBy?: SnapshotSetBy }>
+  fields: Record<string, { name: string; label: string; type: PrimitiveType; multi: boolean; dateShow?: DateShow; setBy?: SnapshotSetBy }>
   nodes: Record<string, SnapshotNode>
   /**
    * Each site's icon, by its site as a web link's address names it (its
@@ -190,6 +193,12 @@ export interface SnapshotNode {
    * first nodes that the snapshot holds, in the list's order.
    */
   results?: string[]
+  /**
+   * On a search node, what its search looks for, as one sentence of plain
+   * words the Mac makes from its conditions (`searchLine`, backlog #1826):
+   * "Lists the nodes tagged #idea." The phone shows it under the title.
+   */
+  searchLine?: string
   /** An orphan (O7): in the Library alone, tagged or not, with nothing naming it (since 2026-11-14). */
   orphan?: true
   /**
@@ -303,6 +312,10 @@ export interface SnapshotTagField {
  * its first items in `items`, each as the Mac shows it; a list of nodes has
  * them in the node's `results`. `more` counts the items the snapshot leaves
  * out. An empty list has neither.
+ *
+ * `links` names the nodes the formula's text links to, in the order it names
+ * them, each once (backlog #1838): the snapshot carries no runs for a formula
+ * row, so this is how a reader lists the row under each one's Mentioned in.
  */
 export interface SnapshotFormula {
   name?: string
@@ -310,6 +323,7 @@ export interface SnapshotFormula {
   error?: { token: string; words: string }
   items?: string[]
   more?: number
+  links?: string[]
 }
 
 /** The most items of a formula's list a snapshot carries, and `read_node` gives an app (FX6, D30 and D31). */
@@ -377,9 +391,10 @@ export interface SnapshotFilter {
  * A formula in a sentence as the Mac worked it out (FX5,
  * docs/plans/fx5-formulas-in-a-sentence.md 2.17): its `value` as the Mac
  * shows it, or its `error` as a token and the words saying why; neither
- * while it is still being worked out. Never both.
+ * while it is still being worked out. Never both. `links`, as a formula
+ * row's, the nodes it links to (backlog #1838), there from the build on.
  */
-export type SnapshotRunFormula = Pick<SnapshotFormula, 'value' | 'error'>
+export type SnapshotRunFormula = Pick<SnapshotFormula, 'value' | 'error' | 'links'>
 
 /**
  * One formula of a row's text as the keeper answers the snapshot's build:

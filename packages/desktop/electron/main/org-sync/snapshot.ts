@@ -61,7 +61,7 @@ import { CODE_KIND,
   type SnapshotFilter,
   type SnapshotList,
   type SnapshotNode, type SnapshotRun, type SnapshotStopped,
-  type TagColorValue, type BlockView, present, typedPieces, now as clockNow } from '@aleph/shared'
+  type TagColorValue, type BlockView, formatPropertyName, present, typedPieces, now as clockNow } from '@aleph/shared'
 import { placementKey, type SerializeData } from '@aleph/org'
 import { loadSerializeData } from './serialize-data.js'
 import { snapshotDate, snapshotField } from './snapshot-dates.js'
@@ -85,10 +85,12 @@ import { batchPlaceCounts, cloneRule } from '../services/clone-rule.js'
 import { batchLinkOnlyTargets } from '../services/complete-rows.js'
 import { executeSearchQuery } from '../services/search.js'
 import { getSearchQuery } from '../services/search-queries.js'
+import { formulaLinks } from '../services/formula-snapshot-reads.js'
 import { getBlockView, placeInView } from '../services/views.js'
 import { ComputedReads, computedFieldsOf, withComputed, type ComputedValues } from './snapshot-computed.js'
 import { inlineNodesOf, inlineValues, inlineValuesNow, withInline, type InlineRead, type InlineValues } from './snapshot-inline.js'
 import { snapshotCode } from './snapshot-code.js'
+import { withSearchLines } from './snapshot-search.js'
 import { cardListsOf, cardsNow, cardsOf, withCards, type CardsWorked } from './snapshot-cards.js'
 import { withWeb, type SnapshotWeb } from './snapshot-web.js'
 
@@ -150,8 +152,11 @@ function runOf(p: LinkPiece): SnapshotRun {
     case 'file':
       return { t: 'file', s: p.label, path: p.path, ...em }
     // A formula in a sentence as its plain text, its value filled at the write (FX5 2.17, `snapshot-inline.ts`).
-    case 'formula':
-      return { t: 'text', s: inlineFormulaText(p.body), formula: {}, ...em }
+    case 'formula': {
+      // With the nodes it links to, which list its row under Mentioned in (backlog #1838).
+      const links = formulaLinks(p.body)
+      return { t: 'text', s: inlineFormulaText(p.body), formula: links.length > 0 ? { links } : {}, ...em }
+    }
   }
 }
 
@@ -378,7 +383,7 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
     if (held.length > 0) {
       node.fields = held
       for (const f of held) {
-        if (f.field.startsWith('key:') && !fields.has(f.field)) fields.set(f.field, { name: f.field.slice(4), type: 'free', multi: true })
+        if (f.field.startsWith('key:') && !fields.has(f.field)) fields.set(f.field, { name: f.field.slice(4), label: formatPropertyName(f.field.slice(4)), type: 'free', multi: true })
       }
     }
     const { rows, hidden } = rowsOf(id)
@@ -390,6 +395,8 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
     if (madeAt !== undefined && reached.has(madeAt)) node.madeAt = madeAt
     nodes[id] = node
   }
+
+  withSearchLines(db, nodes)
 
   const days = new Map<string, string>()
   for (const d of listCalendarDays(db)) {

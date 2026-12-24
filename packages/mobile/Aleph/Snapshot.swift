@@ -107,6 +107,10 @@ nonisolated struct Field: Decodable, Sendable {
     var dateShow: String? = nil
     /// What Aleph fills a Date field in with, from the node's own times: `created`, `edited` or `done` (backlog #1774).
     var setBy: String? = nil
+    /// The name as the Mac's Properties table draws it, title-cased (backlog #1899). Missing in a snapshot from before it, which reads as `name`.
+    var label: String? = nil
+    /// The name the Properties table shows: the Mac's `label`, else the stored name.
+    var shownName: String { label ?? name }
 }
 
 /// A live block the outline reaches, or a field's value.
@@ -223,6 +227,8 @@ nonisolated struct SnapshotNode: Sendable {
         /// The rows under it its view leaves out of `rows` (done tasks while it hides them), in the file's order: never
         /// shown, and a day's Template rows count a hidden copy as a copy (backlog #1586).
         var hiddenRows: [String]? = nil
+        /// On a search node, what its search looks for, one sentence of plain words the Mac makes (backlog #1826).
+        var searchLine: String? = nil
     }
 
     private(set) var inline: Inline
@@ -332,6 +338,7 @@ nonisolated struct SnapshotNode: Sendable {
     var templateSource: String? { get { self[rest: \.templateSource] } set { self[rest: \.templateSource] = newValue } }
     var templateDeleted: [String]? { get { self[rest: \.templateDeleted] } set { self[rest: \.templateDeleted] = newValue } }
     var hiddenRows: [String]? { get { self[rest: \.hiddenRows] } set { self[rest: \.hiddenRows] = newValue } }
+    var searchLine: String? { get { self[rest: \.searchLine] } set { self[rest: \.searchLine] = newValue } }
 }
 
 nonisolated extension SnapshotNode.More {
@@ -347,6 +354,7 @@ nonisolated extension SnapshotNode.Rest {
         aliases == nil && results == nil && places == nil && coordinates == nil && filter == nil && formula == nil
             && icon == nil && cover == nil && layout == nil && implied == nil && hidden == nil && view == nil
             && codeLanguage == nil && cards == nil && templateSource == nil && templateDeleted == nil && hiddenRows == nil
+            && searchLine == nil
     }
 }
 
@@ -421,6 +429,8 @@ nonisolated struct SnapshotFormula: Decodable, Sendable, Equatable {
     let error: FormulaError?
     var items: [String]? = nil
     var more: Int? = nil
+    /// The nodes the formula's text links to, in its order, each once (backlog #1838): a formula row has no runs.
+    var links: [String]? = nil
 
     nonisolated struct FormulaError: Decodable, Sendable, Equatable {
         let token: String

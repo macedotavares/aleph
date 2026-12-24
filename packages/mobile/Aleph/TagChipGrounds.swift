@@ -39,7 +39,8 @@ nonisolated struct ChipReference: Sendable {
     static let title = ChipReference(line: 1.371, middle: 0.328)
 }
 
-/// Draws each chip's ground on its line, then the text: the chip's text
+/// Draws each inline code span's ground and each chip's ground on its line
+/// (`CodeGround`), then the text: the chip's text
 /// raised so its middle sits on the middle of the line's capitals and
 /// digits, and the ground centred on it.
 nonisolated struct TagChipGrounds: TextRenderer {
@@ -67,6 +68,13 @@ nonisolated struct TagChipGrounds: TextRenderer {
     func draw(layout: Text.Layout, in ctx: inout GraphicsContext) {
         for line in layout {
             let bounds = line.typographicBounds
+            // Inline code's grounds first, under the code (backlog #1823).
+            for (code, rect) in Self.spans(line.map { ($0[CodeSpan.self], $0.typographicBounds.rect) }) {
+                // The code's size from its own runs; the room on its sides is set smaller.
+                let size = line.filter { $0[CodeSpan.self] == code }.map { ($0.typographicBounds.ascent + $0.typographicBounds.descent) / CodeGround.line }.max() ?? 0
+                let ground = CodeGround.ground(across: rect, size: size, baseline: bounds.origin.y)
+                ctx.fill(Path(roundedRect: ground, cornerRadius: CodeGround.radius * size, style: .continuous), with: .color(Ink.codeGround))
+            }
             let runs = line.map { (chip: $0[TagChip.self], bounds: $0.typographicBounds) }
             // The middle of the capitals and digits of the line's own text,
             // sized by its tallest run; a line of chips alone, Geist's.
@@ -96,12 +104,18 @@ nonisolated struct TagChipGrounds: TextRenderer {
     /// One line's chips: the runs each chip marks, joined into one
     /// rectangle, in the order of their first run.
     static func grounds(_ runs: [(TagChip?, CGRect)]) -> [(chip: TagChip, rect: CGRect)] {
-        var out: [(chip: TagChip, rect: CGRect)] = []
-        for case let (chip?, rect) in runs {
-            if let i = out.firstIndex(where: { $0.chip == chip }) {
-                out[i].rect = out[i].rect.union(rect)
+        spans(runs).map { (chip: $0.0, rect: $0.1) }
+    }
+
+    /// One line's stretches of a kind, a chip or a code span: the runs each
+    /// marks, joined into one rectangle, in the order of their first run.
+    static func spans<Mark: Equatable>(_ runs: [(Mark?, CGRect)]) -> [(Mark, CGRect)] {
+        var out: [(Mark, CGRect)] = []
+        for case let (mark?, rect) in runs {
+            if let i = out.firstIndex(where: { $0.0 == mark }) {
+                out[i].1 = out[i].1.union(rect)
             } else {
-                out.append((chip, rect))
+                out.append((mark, rect))
             }
         }
         return out
@@ -116,16 +130,33 @@ nonisolated struct TagChipGrounds: TextRenderer {
 }
 
 nonisolated extension RowText {
-    /// Text from an attributed string whose chips carry `TagChipKey`: each
-    /// chip's text marked with its `TagChip`, for `TagChipGrounds` to draw.
+    /// Text from an attributed string whose chips carry `TagChipKey` and
+    /// whose inline code carries `CodeSpanKey`: each chip's text marked with
+    /// its `TagChip`, and each code span's with its `CodeSpan` between the
+    /// room on its two sides (`CodeGround.pad`), for `TagChipGrounds` to draw.
     static func chipText(_ a: AttributedString) -> Text {
-        let runs = a.runs[TagChipKey.self]
-        guard runs.contains(where: { $0.0 != nil }) else { return Text(a) }
-        return runs.reduce(Text(verbatim: "")) { out, run in
-            var part = AttributedString(a[run.1])
+        let runs = Array(a.runs[TagChipKey.self, CodeSpanKey.self])
+        guard runs.contains(where: { $0.0 != nil || $0.1 != nil }) else { return Text(a) }
+        var out = Text(verbatim: "")
+        for (i, run) in runs.enumerated() {
+            var part = AttributedString(a[run.2])
             part[TagChipKey.self] = nil
-            let text = Text(part)
-            return run.0.map { Text("\(out)\(text.customAttribute($0))") } ?? Text("\(out)\(text)")
+            part[CodeSpanKey.self] = nil
+            var text = Text(part)
+            if let chip = run.0 { text = text.customAttribute(chip) }
+            if let code = run.1 {
+                let pad = CodeGround.pad(.callout).customAttribute(code)
+                let first = i == 0 || runs[i - 1].1 != code
+                let last = i == runs.count - 1 || runs[i + 1].1 != code
+                text = Text("\(first ? pad : Text(verbatim: ""))\(text.customAttribute(code))\(last ? pad : Text(verbatim: ""))")
+            }
+            out = Text("\(out)\(text)")
         }
+        return out
+    }
+
+    /// Whether a row's text holds inline code, whose ground `TagChipGrounds` draws.
+    static func holdsCode(_ node: SnapshotNode) -> Bool {
+        node.runs?.contains { if case .code = $0.kind { true } else { false } } ?? false
     }
 }

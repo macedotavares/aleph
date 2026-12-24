@@ -1,5 +1,6 @@
 import CoreGraphics
 import CoreText
+import Foundation
 import SwiftUI
 import Testing
 @testable import Aleph
@@ -76,14 +77,75 @@ private func code(_ s: String) -> SnapshotRun {
     }
 }
 
-/// `text` drawn black on white at three pixels a point, on the processor.
+// Outside code (backlog #1827): Geist and the titles' serif have no ⌃ ⌘ ⌥,
+// and the Mac draws them from the system's face, next in its text face's list.
+// The phone sets them in the system's face at the text's size and weight;
+// a run with a face of its own, as code, keeps it, and the text is unchanged.
+@Test func plainTextsKeysTakeTheSystemsFace() throws {
+    let node = try JSONDecoder().decode(SnapshotNode.self, from: Data(#"{"title":"","created":0,"updated":0,"runs":[{"s":"Hold ⌥ and ","t":"text"},{"s":"⌘K","t":"code"}]}"#.utf8))
+    let keys = RowFace.body.keys(at: .large)
+    let a = RowFace.keyed(RowText.string(of: node, tags: [:]), keys)
+    #expect(String(a.characters) == "Hold ⌥ and ⌘K")
+    let fonts = a.runs.map { (String(a[$0.range].characters), $0.font) }
+    #expect(fonts.map(\.0) == ["Hold ", "⌥", " and ", "⌘", "K"])
+    #expect(fonts.map(\.1) == [nil, keys, nil, Face.keys(.callout), Face.code(.callout)])
+    // The system's face at the face's own size: a title's is a step larger, at 600.
+    #expect(RowFace.body.keys(at: .large) == .system(size: 17, weight: .regular))
+    #expect(RowFace(family: .title, style: .title2).keys(at: .large) == .system(size: 22 * 29 / 26, weight: .semibold))
+    #expect(RowFace.body.keys(at: .xxLarge) == .system(size: 21, weight: .regular))
+}
+
+// From the pixels, at three pixels a point, in both themes, in a row's text
+// and in a note: ⌥ and ⌘ are the system face's glyphs at the text's size, as
+// tall as the glyph within half a point and standing on the capital's
+// baseline, and ⌥ is at least nine tenths of the capital's height (SF draws
+// it as tall as an H).
 @MainActor
-private func render(_ text: Text) throws -> CGImage {
+@Test(arguments: [ColorScheme.light, .dark], ["row", "note"])
+func aPlainKeyStandsAsTallAsACapital(scheme: ColorScheme, place: String) throws {
+    Face.register()
+    let face = place == "row" ? RowFace.body : RowFace(family: .text, style: .footnote)
+    let size = UIFont.preferredFont(forTextStyle: Face.uiStyle(face.style)).pointSize
+    let system = UIFont.systemFont(ofSize: size) as CTFont
+    for (key, char) in [("⌥", UniChar(0x2325)), ("⌘", UniChar(0x2318))] {
+        var glyph = CGGlyph(0)
+        var c = char
+        #expect(CTFontGetGlyphsForCharacters(system, &c, &glyph, 1))
+        let box = CTFontGetBoundingRectsForGlyphs(system, .horizontal, &glyph, nil, 1)
+        let text: Text
+        if place == "row" {
+            let node = try JSONDecoder().decode(SnapshotNode.self, from: Data("{\"title\":\"H \(key)\",\"created\":0,\"updated\":0}".utf8))
+            text = RowText.text(of: node, tags: [:], keys: face.keys(at: .large)).font(face.font)
+        } else {
+            text = face.note(AttributedString("H \(key)"), at: .large)
+        }
+        let image = try render(text, scheme: scheme)
+        let px = KeyPixels(image)
+        let bg = px.at(0, 0)
+        let parts = px.stretches { $0.far(from: bg, by: 60) }
+        #expect(parts.count == 2, "\(key): the capital and the key, \(parts)")
+        guard parts.count == 2 else { continue }
+        let capital = try #require(px.rows(in: parts[0]) { $0.far(from: bg, by: 60) })
+        let ink = try #require(px.rows(in: parts[1]) { $0.far(from: bg, by: 60) })
+        let tall = Double(ink.count) / 3
+        let bottom = Double(capital.upperBound - ink.upperBound) / 3
+        #expect(abs(tall - box.height) <= 0.5, "\(place) \(scheme) \(key) is \(tall) pt tall, the system's glyph \(box.height)")
+        #expect(abs(bottom - box.minY) <= 0.5, "\(place) \(scheme) \(key) stands \(bottom) pt over the baseline, its glyph \(box.minY)")
+        if key == "⌥" {
+            #expect(Double(ink.count) >= Double(capital.count) * 0.9, "\(place) \(scheme) ⌥ is \(ink.count) px tall, the capital \(capital.count)")
+        }
+    }
+}
+
+/// `text` drawn at three pixels a point on the processor: black on white, or white on black in the dark.
+@MainActor
+private func render(_ text: Text, scheme: ColorScheme = .light) throws -> CGImage {
+    let light = scheme == .light
     let view = text
-        .foregroundStyle(Color.black)
+        .foregroundStyle(light ? Color.black : Color.white)
         .padding(12)
-        .background(Color.white)
-        .environment(\.colorScheme, .light)
+        .background(light ? Color.white : Color.black)
+        .environment(\.colorScheme, scheme)
     var drawn: CGImage?
     ImageRenderer(content: view).render(rasterizationScale: 3) { size, draw in
         guard let context = CGContext(

@@ -1,12 +1,13 @@
 // Helpers for tests that read the org files Aleph writes, and compare two
 // indexes of them.
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { expect } from 'vitest'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { joinFolder, namedByLayout, splitText } from '@aleph/org'
-import { hostTimeZone, parseOrgDate, present, type GraphSnapshot, now as clockNow } from '@aleph/shared'
+import { formatPropertyName, hostTimeZone, parseOrgDate, present, type GraphSnapshot, now as clockNow } from '@aleph/shared'
 import { leftOut, readOrgFileRecords, recordOrgFiles } from '../org-file-state.js'
 import { listWholeFolder, orgWriteStaging, readOrgTexts, writeOrgFiles } from '../workspace-folder.js'
 import { openDatabase } from '../db/index.js'
@@ -21,13 +22,16 @@ import { loadWorkspace } from './load.js'
 import { renderWorkspace, serializeWorkspace, type RenderedFolder } from './sync.js'
 import type { RenderedOrg } from './org-writer.js'
 import { unwrittenAfter } from '../workspace-trash.js'
+import { FormulaKeeper } from '../services/formula-kept.js'
+import { snapshotFormulaReads } from '../session/copies.js'
+import { SnapshotWriter } from './snapshot.js'
+import { snapshotsHere } from './snapshot-builds.js'
 import { renderTrash } from './trash-render.js'
 import { settleBuilds, stepBuilds } from '../services/built-settle.js'
 import { pickCanonicalPlacement } from '../services/ancestor-paths.js'
 import { getBlockReferences, getInverseRelations } from '../services/references.js'
 import { readTaggedWindow } from '../services/tagged-window.js'
 import { getUnlinkedMentions } from '../services/unlinked-mentions.js'
-import { formatPropertyName } from '../../../src/lib/property-display.js'
 
 export { withoutPropertyDrawers } from '../../../test-support/org-text.js'
 
@@ -395,4 +399,31 @@ export function relationsFixture(ctx: Ctx, snapshot: GraphSnapshot): Record<stri
     out[id] = { cameThrough, groups: macRelationGroups(ctx, id, cameThrough, tagOf.get(id) ?? null) }
   }
   return out
+}
+
+/**
+ * A fixture the phone's tests decode (packages/mobile, ContractTests.swift and others): written again with
+ * `ALEPH_WRITE_FIXTURES=1`; otherwise the committed copy must be what this run writes.
+ */
+export function phoneFixture(name: string, text: string): void {
+  const file = new URL(`../../../../shared/fixtures/${name}`, import.meta.url)
+  if (process.env['ALEPH_WRITE_FIXTURES'] === '1') writeFileSync(file, text)
+  else expect(readFileSync(file, 'utf8'), `packages/shared/fixtures/${name} differs from what the Mac writes now: run snapshot.test.ts with ALEPH_WRITE_FIXTURES=1, read the diff and commit it`).toBe(text)
+}
+
+/** The snapshot a session's writer writes into `folder` at quit, its formulas' values worked out by a keeper opened on `ctx`. */
+export async function writtenWithFormulas(ctx: Ctx, folder: string): Promise<GraphSnapshot> {
+  const keeper = new FormulaKeeper()
+  const withKeeper: Ctx = { ...ctx, formulas: keeper }
+  keeper.open(withKeeper)
+  await keeper.settled()
+  const writer = new SnapshotWriter({ folder, ctx: () => withKeeper, builds: () => snapshotsHere(folder, () => ctx.db), pending: () => false, web: () => ({}), ...snapshotFormulaReads(keeper) })
+  try {
+    writer.saved()
+    await writer.finish(60_000)
+  } finally {
+    writer.close()
+    keeper.clear()
+  }
+  return JSON.parse(readFileSync(join(folder, '.aleph', 'snapshot.json'), 'utf8')) as GraphSnapshot
 }

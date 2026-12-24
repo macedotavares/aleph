@@ -12,7 +12,7 @@ import { useBlockDecoration } from '../../hooks/useBlockDecoration.js'
 import { useDataVersion } from '../../contexts/DataVersion.js'
 import { useAutoLinkClick } from '../../hooks/useAutoLinkClick.js'
 import { useWebLinkPill } from '../../hooks/useWebLinkPill.js'
-import { KeepPagePanel, WebLinkOverlays } from '../WebLinkPillSlots.js'
+import { KeepPagePanel, WebLinkOverlays, webLinkOverlaysOpen } from '../WebLinkPillSlots.js'
 import { useLinkClickHoist } from '../../hooks/useLinkClickHoist.js'
 import { useNavigationContext } from '../../contexts/NavigationContext.js'
 import { useIsTagBlock } from '../../hooks/useTagColors.js'
@@ -316,7 +316,7 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
           .filter(Boolean)
           .join(' ')}
       >
-        {taskState !== null && <TaskCheckbox state={taskState} onToggle={taskActions.click} />}
+        {taskState !== null && <TaskCheckbox blockId={blockId} state={taskState} onToggle={taskActions.click} />}
         {takesIcon && <TitleIcon blockId={blockId} editable={hasMenu && !isCode && decoration.editors} />}
         {fileTitle !== null ? (
           // A file node's page: the file's name as its title
@@ -595,7 +595,7 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
         />
       )}
       {tagDeleteDialog}
-      <WebLinkOverlays pill={webPill} />
+      {webLinkOverlaysOpen(webPill) && <WebLinkOverlays pill={webPill} />}
     </motion.div>
   )
 })

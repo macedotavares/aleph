@@ -7,11 +7,16 @@ struct NodePage: View {
     let id: String
     /// The title a day's page takes, in place of the node's.
     var title: String?
+    /// Whether the phone's own line about the tips stands under the title (backlog #1824): Today's page.
+    var tipsLine = false
 
     @Environment(Graph.self) private var graph
     @Environment(Navigator.self) private var nav
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var open: Set<String> = []
+    /// Whether the Calendar's page has opened this year and month, so a row closed after stays closed.
+    @State private var calendarOpened = false
     /// The looks in progress: this page's search, and each search open as a row (backlog #1681).
     @State private var looks = Looks()
     /// The picture shown full screen, from a tap on its figure (backlog #1771).
@@ -76,6 +81,7 @@ struct NodePage: View {
                 }
                 header(node, in: s)
                     .padding(.bottom, 16)
+                if tipsLine { TipsLineView() }
                 if node.layout == "document" {
                     ForEach(document) { row in
                         if let child = s.nodes[row.node].map({ row.drawn ? DrawnTemplate.asCopy($0) : $0 }) {
@@ -114,14 +120,21 @@ struct NodePage: View {
             .padding(.horizontal, Self.margin)
             .padding(.bottom, 40)
             .outlineType()
+            .environment(\.propertiesPage, id)
         }
         .defaultScrollAnchor(Self.startsAtFootForScreenshots ? .bottom : .top)
+        #if ALEPH_PROBE
+        .background { PageOpenMarker() }
+        #endif
         // The scroll view's width comes from the screen, never from its rows, so measuring it lays nothing out again.
         .onGeometryChange(for: CGFloat.self) { $0.size.width - 2 * Self.margin } action: { width = $0 }
         .picturesFullScreen(pictureShow) { pictureURLs(pagePictures()) }
         .titleOnceScrolled(title ?? RowText.titled(graph.derived.calendar[id]?.name ?? node.title, icon: node.icon))
-        .bottomBar()
         .onAppear {
+            #if ALEPH_PROBE
+            PageOpenProbe.appeared()
+            #endif
+            openCalendar(in: s, drawing: drawing)
             openAllForScreenshots(in: s, drawing: drawing)
             showPictureForScreenshots { pictureURLs(pagePictures()) }
             // A look begins as the page shows, or a search's row opens: the last one's results are read, then these are kept.
@@ -144,10 +157,14 @@ struct NodePage: View {
                 Text(title).font(Face.title(.title2)).foregroundStyle(Ink.ink)
                     .accessibilityAddTraits(.isHeader)
             } else {
-                RowContent(id: id, node: node, font: Face.title(.title2), reference: .title)
+                RowContent(id: id, node: node, face: RowFace(family: .title, style: .title2))
                     .accessibilityAddTraits(.isHeader)
                 // A picture's own page shows it under its name, as the Mac's file page does.
                 RowPictures(node: node)
+            }
+            // What a search node looks for, as the Mac's page shows its conditions (backlog #1826).
+            if let line = PageLines.searchLine(of: node) {
+                Text(line).font(Face.text(.footnote)).foregroundStyle(Ink.muted)
             }
             // The node's other names, as the Mac's "Also" line under its title.
             let names = PageLines.otherNames(of: node)
@@ -155,7 +172,7 @@ struct NodePage: View {
                 PageLines.also(names).font(Face.text(.footnote))
             }
             if let note = node.note, !note.isEmpty {
-                Text(note).font(Face.text(.subheadline)).foregroundStyle(Ink.muted)
+                RowFace(family: .text, style: .subheadline).note(AttributedString(note), at: typeSize).foregroundStyle(Ink.muted)
             }
             // Where it was made, the place alone, opening its page.
             if let place = PageLines.madeIn(node, in: s) {
@@ -170,7 +187,7 @@ struct NodePage: View {
             }
             let lines = FieldTable.lines(of: node, in: s)
             if !lines.isEmpty {
-                FieldsView(lines: lines).padding(.top, 4)
+                FieldsView(node: node, lines: lines, place: PropertiesFold.page(id), onPage: true).padding(.top, 4)
             }
             // Its list's view chip, between its fields and its rows, as the Mac's (backlog #1778, #1803).
             if let chip = ListInView.chip(of: id, in: s) {
@@ -203,6 +220,16 @@ struct NodePage: View {
         let dayOf = graph.derived.dayOf
         let day = dayOf[id] ?? graph.search.crumbItems(of: id)?.lazy.compactMap { $0.id.flatMap { dayOf[$0] } }.first
         return Outline.Drawing(page: day.flatMap { DrawnTemplate.plan(day: $0, in: s) }, dayOf: dayOf)
+    }
+
+    /// The Calendar's page opens on this year and this month, once a visit, so their days show (backlog #1825).
+    private func openCalendar(in s: GraphSnapshot, drawing: Outline.Drawing?) {
+        guard !calendarOpened else { return }
+        calendarOpened = true
+        let opening = CalendarNames.opening(of: id, in: s, entries: graph.derived.calendar) {
+            Outline.rows(of: id, in: s, open: $0, width: width, drawing: drawing)
+        }
+        open.formUnion(opening)
     }
 
     /// `-AlephOpenAll YES` opens every row three levels down, to check a page by screenshot.
@@ -267,9 +294,15 @@ nonisolated enum PageLines {
         "Also" + names.enumerated().map { ($0 == 0 ? "  " : "  ·  ") + $1 }.joined()
     }
 
+    /// What a search node looks for, in the Mac's words; nil on any other node, or from a Mac that writes none.
+    static func searchLine(of node: SnapshotNode) -> String? {
+        guard node.kind == "search", let line = node.searchLine, !line.isEmpty else { return nil }
+        return line
+    }
+
     /// "Also", then each name with a middle dot between, the word faint and the names muted.
     static func also(_ names: [String]) -> Text {
-        var line = Text("Also").foregroundStyle(Ink.faint)
+        var line = Text("Also").foregroundStyle(Ink.muted)
         for (i, name) in names.enumerated() {
             line = line + Text(i == 0 ? "  " : "  ·  ").foregroundStyle(Ink.faint) + Text(name).foregroundStyle(Ink.muted)
         }

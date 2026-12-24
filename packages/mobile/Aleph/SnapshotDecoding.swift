@@ -152,7 +152,7 @@ nonisolated extension Field {
     /// The types the format lists; any other draws as Free.
     static let types: Set<String> = ["free", "number", "date", "boolean"]
 
-    enum CodingKeys: String, CodingKey, CaseIterable { case name, type, multi, dateShow, setBy }
+    enum CodingKeys: String, CodingKey, CaseIterable { case name, label, type, multi, dateShow, setBy }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -162,6 +162,7 @@ nonisolated extension Field {
         multi = try c.decode(Bool.self, forKey: .multi)
         dateShow = c.lenient(String.self, .dateShow)
         setBy = c.lenient(String.self, .setBy)
+        label = c.lenient(String.self, .label)
     }
 }
 
@@ -169,7 +170,7 @@ nonisolated extension SnapshotNode: Decodable {
     enum CodingKeys: String, CodingKey, CaseIterable {
         case title, runs, kind, note, task, closedAt, created, updated, tags, aliases, fields, rows, results, orphan
         case madeAt, places, coordinates, filter, formula, icon, cover, layout, date, implied, hidden, view, codeLanguage, cards
-        case templateSource, templateDeleted, hiddenRows
+        case templateSource, templateDeleted, hiddenRows, searchLine
     }
 
     init(from decoder: Decoder) throws {
@@ -209,6 +210,7 @@ nonisolated extension SnapshotNode: Decodable {
         rest.templateSource = c.lenient(String.self, .templateSource).map { intern($0) }
         rest.templateDeleted = intern.ids(c.lenient([String].self, .templateDeleted))
         rest.hiddenRows = intern.ids(c.lenient([String].self, .hiddenRows))
+        rest.searchLine = c.lenient(String.self, .searchLine)
         var more = More()
         more.note = c.lenient(String.self, .note)
         more.closedAt = c.lenient(Double.self, .closedAt)
@@ -256,7 +258,7 @@ nonisolated extension SnapshotView.Sort {
 }
 
 nonisolated extension SnapshotFormula {
-    enum CodingKeys: String, CodingKey, CaseIterable { case name, value, error, items, more }
+    enum CodingKeys: String, CodingKey, CaseIterable { case name, value, error, items, more, links }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -265,6 +267,7 @@ nonisolated extension SnapshotFormula {
         error = c.lenient(FormulaError.self, .error)
         items = c.lenient([String].self, .items)
         more = c.lenient(Int.self, .more)
+        links = c.lenient([String].self, .links)
     }
 }
 

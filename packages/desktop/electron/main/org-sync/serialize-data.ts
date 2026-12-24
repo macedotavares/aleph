@@ -40,7 +40,7 @@ import { readNames } from '../services/names.js'
 import { readShowFields, storedCardPicture, viewDrawerValues, type ViewRow } from '../services/views.js'
 import { formatTrailEnd } from '../services/trail-question.js'
 import { deferredLabelsFrom } from '../services/labels.js'
-import { shownLabel } from '../services/value-labels.js'
+import { writtenLabel } from '../services/value-labels.js'
 import { quoteIdent } from '../db/sql.js'
 import { bump, bumpPair } from './count-maps.js'
 import { readBuiltRowKeys } from '../services/built-rows.js'
@@ -591,13 +591,9 @@ export class SerializeModel {
         (scoped ? `JOIN block_properties bp ON bp.id = v.property_id WHERE bp.block_id IN (SELECT id FROM ${SCOPE}) ` : '') +
         'ORDER BY v.property_id, v.position ASC, v.rowid ASC',
     ).all() as Array<{ property_id: string; value: string; ref_block_id: string | null; content: string | null; kind: string | null }>
-    // The name is the node's text, read as a label reads it; a label of the
-    // value's own is plain text already, and reading it again would take its
-    // characters for markup (backlog #1836).
     for (const v of values) {
       const content = v.content !== null && v.ref_block_id !== null ? (deferredLabelsFrom(db, v.ref_block_id) ?? v.content) : v.content
-      const shown = shownLabel(v.value, v.ref_block_id, content, v.kind)
-      byRow.get(v.property_id)?.values.push([v.value === '' && v.ref_block_id !== null ? flattenOrgLabel(shown) : shown, v.ref_block_id])
+      byRow.get(v.property_id)?.values.push([writtenLabel(v.value, v.ref_block_id, content, v.kind), v.ref_block_id])
     }
     for (const r of rows) this.addPropRow(r.block_id, present(byRow.get(r.id)))
 

@@ -296,7 +296,7 @@
 
 .input::placeholder,
 .input-box-control::placeholder {
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 .input:hover:not(:focus):not(:disabled),
@@ -338,7 +338,7 @@
 .input--floating:focus,
 .input--floating:focus-within {
   background-color: var(--overlay-glass);
-  background-image: linear-gradient(var(--field-fill-focus), var(--field-fill-focus));
+  background-image: linear-gradient(var(--field-fill-focus-floating), var(--field-fill-focus-floating));
 }
 
 /* No box: its container is the field (Cmd+F's bar, a tag typed in a row).
@@ -356,7 +356,7 @@
 }
 
 .input--bare::placeholder {
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 .input--bare:focus-visible {
@@ -383,7 +383,7 @@
 }
 
 .input--inline::placeholder {
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 .input--inline:focus-visible {
@@ -426,7 +426,7 @@
 }
 
 .input--word:focus::placeholder {
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 
@@ -528,7 +528,7 @@
 .block-tag {
   --tag-wash: color-mix(in oklab, var(--tag-tint, var(--accent)) var(--tag-wash-mix), var(--surface));
   background: var(--tag-wash);
-  color: var(--tag-tint, var(--accent));
+  color: var(--tag-ink, var(--tag-ink-default));
 }
 
 /* A tag chip opens its tag from anywhere on it. On hover the remove cross
@@ -610,7 +610,7 @@
   align-items: flex-start;
   gap: var(--space-3);
   padding: var(--space-6) 0;
-  color: var(--ink-faint);
+  color: var(--ink-muted);
   font-size: var(--type-body-size);
   /* Never italic. It was used once for a placeholder here and reads as an
      apology rather than an invitation. */
@@ -794,7 +794,7 @@
 .toast-action-keys {
   font: inherit;
   font-weight: var(--weight-regular);
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 /* A status's action that has left (a large write's `Cancel` past its last
@@ -980,8 +980,8 @@
 
 /* Reference counts sit in a column at the right of the measure, which makes
    them scannable down the page. They stay quiet until the row is under the
-   cursor, so the column reads as texture. The brightening is instant, like
-   the row's highlight (design-system.md, rule 3). Open, it wears the pressed
+   cursor, so the column reads as texture. The brightening fades over `quick`
+   with the bullet (design-system.md, rule 2). Open, it wears the pressed
    look (D146). */
 .outline-item-row .block-reference-count {
   opacity: 0.55;
@@ -1256,7 +1256,7 @@
    that treatment is harder to read than what it replaces. */
 .app-menu-label {
   padding: var(--space-2) var(--space-4) var(--space-3);
-  color: var(--ink-faint);
+  color: var(--ink-muted);
   font-size: var(--type-caption-size);
 }
 
@@ -1368,7 +1368,7 @@
 }
 
 .recent-workspace-dir {
-  color: var(--ink-faint);
+  color: var(--ink-muted);
   font-size: var(--type-caption-size);
 }
 
@@ -1590,7 +1590,7 @@
   flex: none;
   border-radius: var(--radius-sm);
   background: var(--tag-wash);
-  color: var(--tag-tint, var(--accent));
+  color: var(--tag-ink, var(--tag-ink-default));
   font-size: var(--type-body-size);
   font-weight: var(--weight-medium);
 }
@@ -1715,16 +1715,17 @@
   border-radius: var(--radius-xs);
   font: inherit;
   font-size: var(--type-caption-size);
-  color: var(--ink-ghost);
+  color: var(--ink-muted);
   cursor: pointer;
-  /* The row's hover darkens the word, so its colour switches instantly
-     (rule 3); the wash of pointing at the word itself fades. */
-  transition: background var(--motion-quick) var(--ease-out);
+  /* The row's hover darkens the word and pointing at the word itself washes
+     it: both fade over `quick` (rule 2). */
+  transition: background var(--motion-quick) var(--ease-out),
+              color var(--motion-quick) var(--ease-out);
 }
 
 .outline-item-row:hover .binding-required-word,
 .property-table-row:hover .binding-required-word {
-  color: var(--ink-muted);
+  color: var(--ink);
 }
 
 .binding-required-word:hover {
@@ -2402,7 +2403,7 @@
 }
 
 .btn.shortcut-keys.is-none {
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 /* Which action lost its keys, in the page's lead, read as news. */

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useOverlayLeave } from '../hooks/useOverlayLeave.js'
+import { useEscapeLayer } from '../hooks/useEscapeLayer.js'
 import { Button } from './buttons/Button.js'
 
 // The app's modal confirmation, for a delete that reaches what the user
@@ -76,16 +77,7 @@ export function ConfirmDialog({
     if (focusConfirm) confirmRef.current?.focus()
   }, [focusConfirm])
 
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') {
-        e.stopPropagation()
-        onCancel()
-      }
-    }
-    document.addEventListener('keydown', onKey, true)
-    return () => { document.removeEventListener('keydown', onKey, true) }
-  }, [onCancel])
+  useEscapeLayer(onCancel)
 
   return createPortal(
     <div ref={backdropRef} className="confirm-backdrop" onMouseDown={onCancel}>
