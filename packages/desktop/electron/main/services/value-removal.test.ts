@@ -19,10 +19,12 @@ import { differences, indexState } from '../document/test-support.js'
 import type { Ctx } from './context.js'
 import { createBlock, setTaskState } from './block-edits.js'
 import { addPropertyValue, getBlockProperties } from './block-properties.js'
-import { removeValue, restoreRemovedValue, hideBlockField, unhideBlockField } from './value-removal.js'
+import { removeValue, restoreRemovedValue, takeValueBack, hideBlockField, unhideBlockField } from './value-removal.js'
 import { applyStepOps, runTool } from './connection-tools.js'
 import { fieldRowId } from './tag-fields.js'
 import { restoreTaskFields } from './tag-tasks.js'
+import { addTag, putTagBackOnBlocks, removeTag } from './tag-edits.js'
+import { moveFilling } from './field-from-parent.js'
 
 const STAMP = '[2026-11-14 Fri 09:00]'
 const h = (lvl: number, title: string, id: string, extra = '') =>
@@ -35,6 +37,9 @@ const LEAD = id(4)
 const ROOM = id(5)
 const JOB = id(6)
 const FINISHED = id(8)
+const TRIP = id(9)
+const TO_CHECK = id(11)
+const TRAIN = id(12)
 
 // A meeting whose participants field names Ana, who has a place on Home.
 const SOURCE =
@@ -44,13 +49,20 @@ const SOURCE =
   h(3, 'Ana', ANA) +
   // A #job is a task whose box sets its Boolean finished field.
   h(3, 'TODO Book the room  :job:', ROOM) +
+  h(3, 'Book the train', TRAIN) +
   h(2, 'Tags', '00000000-0000-0000-0000-000000000004') +
   h(3, 'job', JOB, `:TASK: on\n:TASK_FIELD: [[id:${FINISHED}][finished]]\n`) +
   h(4, 'Fields', id(7), ':KIND: fields\n') +
   `***** [[ref:${FINISHED}][finished]]\n` +
+  // A #trip fills its to check field with a typed default, and takes its lead from the row above.
+  h(3, 'trip', TRIP) +
+  h(4, 'Fields', id(10), ':KIND: fields\n') +
+  `***** [[ref:${TO_CHECK}][to check]]\n` +
+  `***** [[ref:${LEAD}][lead]]\n` +
   h(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
   h(3, 'participantes', WHO, ':TYPE: free\n:MULTI: true\n') +
-  h(3, 'lead', LEAD, ':TYPE: free\n:MULTI: false\n') +
+  h(3, 'lead', LEAD, ':TYPE: free\n:MULTI: false\n:FROM_PARENT: t\n') +
+  h(3, 'to check', TO_CHECK, ':TYPE: free\n:MULTI: false\n:DEFAULT: the timetable\n') +
   h(3, 'finished', FINISHED, ':TYPE: boolean\n:MULTI: false\n') +
   // The anchors a load would make, written, so a load of the saved files makes none anew.
   h(1, 'Library', '00000000-0000-0000-0000-000000000002') +
@@ -289,5 +301,67 @@ describe('the undo of a tick on a task whose box sets a field (backlog #1852)', 
     expect(db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(own)).toBe('false')
     expect(inTrash(own)).toBe(false)
     expect(loadReadsOtherwise()).toEqual([])
+  })
+})
+
+describe('the undo of values a tag or a move wrote (backlog #1857)', () => {
+  const HOME = '00000000-0000-0000-0000-000000000008'
+  const held = (blockId: string, propertyId: string) => (getBlockProperties(ctx(), blockId).find((p) => p.propertyId === propertyId)?.values ?? []).map((v) => present(v.refBlockId))
+  const blocks = () => db.prepare('SELECT id FROM blocks ORDER BY id').pluck().all()
+  /** The train's place on Home, not the Library's, which its tag files it in. */
+  const onHome = () => db.prepare('SELECT id, position FROM placements WHERE block_id = ? AND parent_id = ?').get(TRAIN, HOME) as { id: string; position: string }
+
+  it('takes the nodes a tag’s default and the row above made away for good, and leaves what a load of the files builds', () => {
+    madeInField('Wren', LEAD)
+    const at = onHome()
+    db.prepare('UPDATE placements SET parent_id = ? WHERE id = ?').run(MEETING, at.id)
+    const before = blocks()
+    const added = addTag(ctx(), TRAIN, 'trip')
+    expect(added.defaulted).toHaveLength(2)
+    expect(loadReadsOtherwise()).toEqual([])
+    for (const value of present(added.defaulted)) takeValueBack(ctx(), value)
+    removeTag(ctx(), TRAIN, 'trip')
+    expect(blocks()).toEqual(before)
+    expect(loadReadsOtherwise()).toEqual([])
+  })
+
+  it('and so does the undo of a tag taken off, which writes the defaults as the tag goes back on', () => {
+    const before = blocks()
+    putTagBackOnBlocks(ctx(), 'trip', [{ blockId: TRAIN, boxes: [] }])
+    expect(held(TRAIN, TO_CHECK)).toEqual([])
+    expect(blocks()).toEqual(before)
+    expect(loadReadsOtherwise()).toEqual([])
+  })
+
+  it('and so does a move’s undo, whose redo writes the same value and the same node again', () => {
+    madeInField('Wren', LEAD)
+    addTag(ctx(), TRAIN, 'trip')
+    const at = onHome()
+    const before = blocks()
+    moveFilling(ctx(), at.id, MEETING, 'y0', false, false, { fill: 'tab-1' })
+    const [copy] = held(TRAIN, LEAD)
+    expect(before).not.toContain(present(copy))
+    expect(loadReadsOtherwise()).toEqual([])
+    moveFilling(ctx(), at.id, HOME, at.position, false, false, { unfill: 'tab-1' })
+    expect(held(TRAIN, LEAD)).toEqual([])
+    expect(blocks()).toEqual(before)
+    expect(loadReadsOtherwise()).toEqual([])
+    moveFilling(ctx(), at.id, MEETING, 'y0', false, false, { fill: 'tab-1' })
+    expect(held(TRAIN, LEAD)).toEqual([copy])
+    expect(loadReadsOtherwise()).toEqual([])
+  })
+
+  it('keeps a node that stands somewhere or that another row names, and puts one that holds rows by now in the Trash', () => {
+    addPropertyValue(ctx(), { id: fieldRowId(MEETING, LEAD), blockId: MEETING, propertyId: LEAD }, 'Ana', ANA)
+    const named = madeInField('Wren')
+    createBlock(ctx(), `Ask [[id:${named.node}][Wren]]`, null, HOME, 'y1')
+    const kept = madeInField('Joaquim')
+    const row = createBlock(ctx(), 'brings the projector', null, kept.node, 'a0').block.id
+    const lead = present(getBlockProperties(ctx(), MEETING).find((p) => p.propertyId === LEAD)?.values[0]).id
+    for (const value of [lead, named.value, kept.value]) takeValueBack(ctx(), value)
+    expect(values()).toEqual([ANA])
+    expect(held(MEETING, LEAD)).toEqual([])
+    expect([ANA, named.node, kept.node].map(inTrash)).toEqual([false, false, true])
+    expect(blocks()).toEqual(expect.arrayContaining([ANA, named.node, kept.node, row]))
   })
 })
