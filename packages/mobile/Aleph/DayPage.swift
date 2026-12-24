@@ -6,6 +6,9 @@ import SwiftUI
 /// `start` is the day it opens on, or nil for today.
 struct DayPage: View {
     var start: String?
+    /// The workspace whose last day this page keeps (backlog #1887): the Calendar tile's page,
+    /// which opens on that day next time. Today's page and a day opened from a link keep none.
+    var keepsIn: String? = nil
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var day: String?
@@ -41,7 +44,11 @@ struct DayPage: View {
             .presentationDetents([.medium])
         }
         // The next turn of the main loop, once the frame holding the page is committed.
-        .onAppear { DispatchQueue.main.async { LaunchClock.mark("Today drawn") } }
+        .onAppear {
+            keepDay(current)
+            DispatchQueue.main.async { LaunchClock.mark("Today drawn") }
+        }
+        .onChange(of: current) { keepDay(current) }
     }
 
     /// A step slides in from the side it comes from; with Reduce Motion, a cross-fade.
@@ -49,6 +56,10 @@ struct DayPage: View {
         if reduceMotion { return .opacity }
         let edge: Edge = forward ? .trailing : .leading
         return .asymmetric(insertion: .move(edge: edge), removal: .move(edge: forward ? .leading : .trailing))
+    }
+
+    private func keepDay(_ day: String) {
+        if let keepsIn { HomeKept().keep(day: day, in: keepsIn) }
     }
 
     private func go(to target: String) {
@@ -72,7 +83,7 @@ private struct DayContent: View {
     var body: some View {
         let title = DayMath.title(day)
         if let id = graph.snapshot?.days[day] {
-            NodePage(id: id, title: title)
+            NodePage(id: id, title: title, tipsLine: day == dayString(.now))
         } else {
             let dated = graph.derived.dated.groups(on: day)
             let drawn = graph.snapshot.flatMap { DrawnTemplate.plan(day: day, in: $0) }
@@ -81,8 +92,9 @@ private struct DayContent: View {
                     Text(title).font(Face.title(.title2)).foregroundStyle(Ink.ink)
                         .accessibilityAddTraits(.isHeader)
                         .padding(.bottom, 16)
+                    if day == dayString(.now) { TipsLineView() }
                     if graph.pending(on: day).isEmpty && dated.isEmpty && drawn == nil {
-                        Text(DayMath.emptyLine(day)).foregroundStyle(Ink.faint)
+                        Text(DayMath.emptyLine(day)).foregroundStyle(Ink.muted)
                     }
                     if let drawn {
                         DrawnDayRows(plan: drawn)
@@ -97,7 +109,6 @@ private struct DayContent: View {
                 .outlineType()
             }
             .titleOnceScrolled(title)
-            .bottomBar()
         }
     }
 }

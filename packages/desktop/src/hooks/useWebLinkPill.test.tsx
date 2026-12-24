@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useRef } from 'react'
 import { DataVersionProvider } from '../contexts/DataVersion.js'
-import { KeepPagePanel, WebLinkOverlays } from '../components/WebLinkPillSlots.js'
+import { KeepPagePanel, WebLinkOverlays, webLinkOverlaysOpen } from '../components/WebLinkPillSlots.js'
 import { useWebLinkPill } from './useWebLinkPill.js'
 
 const { jumpToBlock, keptPagesOf } = vi.hoisted(() => ({
@@ -30,22 +30,22 @@ vi.mock('../contexts/NavigationContext.js', async (importOriginal) => ({
 }))
 
 interface Options {
-  fileChips?: boolean
   inPlace?: { shownPage: string | null; toggle: (pageId: string) => void; open: (pageId: string) => void }
   readOnly?: boolean
 }
 
-const seen = { pressed: false }
+const seen = { pressed: false, open: [] as boolean[] }
 
-function Harness({ fileChips = false, inPlace, readOnly = false }: Options) {
+function Harness({ inPlace, readOnly = false }: Options) {
   const ref = useRef<HTMLDivElement>(null)
   const pills = useWebLinkPill({
     divRef: ref,
     blockId: 'b1',
     readOnly,
-    otherChips: fileChips ? { onRemove: () => {}, onActivate: () => {} } : undefined,
+    otherChips: { onRemove: () => {}, onActivate: () => {} },
     inPlace,
   })
+  seen.open.push(webLinkOverlaysOpen(pills))
   return (
     <DataVersionProvider>
       <div
@@ -63,7 +63,7 @@ function Harness({ fileChips = false, inPlace, readOnly = false }: Options) {
         }}
       />
       <KeepPagePanel pill={pills} />
-      <WebLinkOverlays pill={pills} />
+      {webLinkOverlaysOpen(pills) && <WebLinkOverlays pill={pills} />}
     </DataVersionProvider>
   )
 }
@@ -100,6 +100,7 @@ const settle = () => act(() => new Promise<void>((done) => setTimeout(done, 0)))
 
 beforeEach(() => {
   seen.pressed = false
+  seen.open = []
   keptPagesOf.mockReset()
   keptPagesOf.mockResolvedValue([])
   jumpToBlock.mockClear()
@@ -110,6 +111,16 @@ afterEach(() => {
 })
 
 describe('useWebLinkPill', () => {
+  it('a row at rest mounts no overlay, and a press opens the toolbar (#1868)', async () => {
+    const { pill } = mount()
+    // Every row of a page renders this way: the overlays' component is mounted by none of them.
+    expect(seen.open.every((open) => !open)).toBe(true)
+    fireEvent.mouseDown(pill, { button: 0, detail: 1 })
+    await settle()
+    expect(seen.open.at(-1)).toBe(true)
+    expect(toolbar()).not.toBeNull()
+  })
+
   it('a plain press selects the pill, returns true and shows the toolbar', async () => {
     const { pill } = mount()
     fireEvent.mouseDown(pill, { button: 0, detail: 1 })
@@ -175,19 +186,16 @@ describe('useWebLinkPill', () => {
     expect(jumpToBlock).not.toHaveBeenCalled()
   })
 
-  it('ArrowLeft beside a file chip selects it where the row has file chips, and nothing where it has none', () => {
-    for (const fileChips of [true, false]) {
-      const { editor, chip, before, unmount } = mount({ fileChips })
-      editor.focus()
-      const range = document.createRange()
-      range.setStart(before, 0)
-      range.collapse(true)
-      window.getSelection()?.removeAllRanges()
-      window.getSelection()?.addRange(range)
-      fireEvent.keyDown(editor, { key: 'ArrowLeft' })
-      expect(chip.dataset['selected'] === 'true').toBe(fileChips)
-      unmount()
-    }
+  it('ArrowLeft beside a file chip selects it, in a row and in a title alike (#1794)', () => {
+    const { editor, chip, before } = mount()
+    editor.focus()
+    const range = document.createRange()
+    range.setStart(before, 0)
+    range.collapse(true)
+    window.getSelection()?.removeAllRanges()
+    window.getSelection()?.addRange(range)
+    fireEvent.keyDown(editor, { key: 'ArrowLeft' })
+    expect(chip.dataset['selected']).toBe('true')
   })
 
   it('a press on the pill of a read-only editor is left to the editor', async () => {

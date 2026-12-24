@@ -8,11 +8,14 @@ import { fieldChipKeyDown } from '../../lib/formula-field-edit.js'
 import { fieldChipOpenKeyDown } from '../../lib/formula-field-open.js'
 import { morphOrigin } from '../../lib/hoist-morph.js'
 import { useBlock } from '../../hooks/useBlock.js'
+import { useWritingMode } from '../../contexts/WritingModeContext.js'
 import { useBlockDecoration } from '../../hooks/useBlockDecoration.js'
 import { useDataVersion } from '../../contexts/DataVersion.js'
+import { useHistoryInView } from '../../contexts/HistoryContext.js'
 import { useAutoLinkClick } from '../../hooks/useAutoLinkClick.js'
-import { useWebLinkPill } from '../../hooks/useWebLinkPill.js'
-import { KeepPagePanel, WebLinkOverlays } from '../WebLinkPillSlots.js'
+import { useTitleChips } from '../../hooks/useTitleChips.js'
+import { KeepPagePanel, WebLinkOverlays, webLinkOverlaysOpen } from '../WebLinkPillSlots.js'
+import { soleWebLink } from '../WebEmbed.js'
 import { useLinkClickHoist } from '../../hooks/useLinkClickHoist.js'
 import { useNavigationContext } from '../../contexts/NavigationContext.js'
 import { useIsTagBlock } from '../../hooks/useTagColors.js'
@@ -105,6 +108,7 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
   })
 
   const { tags, addTag, removeTag } = useTags(blockId)
+  const writing = useWritingMode().on
   const { navigateToTag } = useNavigationContext()
   // A tag that leaves a required field empty sends the caret to the field in
   // the Properties under the title (Stage 6). A search node has none.
@@ -200,10 +204,11 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
   // Cmd+click on a web link in the title opens it in the browser, as it does
   // in a row (`useAutoLinkClick`).
   const handleAutoLinkClick = useAutoLinkClick()
-  // A plain press on a web link selects it and shows its toolbar, as in a row
-  // (`useWebLinkPill`, backlog #75). A title has no file chips and no place under
-  // it for a page shown in place.
-  const webPill = useWebLinkPill({ divRef: ref, blockId, readOnly: isCode })
+  // A plain press on a web link or a file's chip selects it, as in a row
+  // (`useTitleChips`, backlog #75 and #1794). A title has no place under it for
+  // a page or an image, so an image opens large over the window.
+  const chips = useTitleChips({ divRef: ref, blockId, readOnly: isCode })
+  const webPill = chips.pill
 
   const {
     parentId,
@@ -214,6 +219,7 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
     setWrapper,
     menuPos,
     menuPill,
+    linkItems,
     tagInputOpen,
     setTagInputOpen,
     closeMenu,
@@ -234,6 +240,8 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
     forwardedRef,
     takesTask: decoration.task,
     onDeleted,
+    webPill,
+    soleLink: isCode ? null : soleWebLink(block?.content ?? ''),
     taskCmdEnterRef,
     taskPrefixRef,
   })
@@ -249,7 +257,9 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
     taskCount: taskCountShown,
   })
   // Where the page's icon and cover are the user's to add and change.
-  const coverable = hasMenu && !isCode && takesIcon && decoration.editors
+  // A past version in view takes no change to its icon or cover (#1904).
+  const inPast = useHistoryInView()
+  const coverable = hasMenu && !isCode && takesIcon && decoration.editors && !inPast
   // Where the row offers Duplicate and Unwrap: not on a
   // Library entry, a tag, a definition or a calendar label.
   const copyable =
@@ -316,8 +326,8 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
           .filter(Boolean)
           .join(' ')}
       >
-        {taskState !== null && <TaskCheckbox state={taskState} onToggle={taskActions.click} />}
-        {takesIcon && <TitleIcon blockId={blockId} editable={hasMenu && !isCode && decoration.editors} />}
+        {taskState !== null && <TaskCheckbox blockId={blockId} state={taskState} onToggle={taskActions.click} />}
+        {takesIcon && <TitleIcon blockId={blockId} editable={coverable} />}
         {fileTitle !== null ? (
           // A file node's page: the file's name as its title
           // (docs/plans/clones-pills-links.md). Its own element, carrying no
@@ -348,7 +358,7 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
               spellCheck={spellcheck && !isCode}
               onKeyDown={(e) => {
                 // A formula in the title takes its keys first (FX5 2.21).
-                // A selected web link's pill takes its keys first, as in a row.
+                // A selected chip takes its keys first, as in a row.
                 if (webPill.handleChipKeyDown(e)) return
                 if (!fieldChipOpenKeyDown(e.currentTarget, e) && !onInlineFormulaKeyDown(e) && !fieldChipKeyDown(e.currentTarget, e)) handleKeyDown(e)
               }}
@@ -372,9 +382,10 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
                 }
                 handleAutoLinkClick(e)
                 if (e.defaultPrevented) return
-                if (webPill.press(e)) return
+                if (chips.press(e)) return
                 void handleMouseDown(e)
               }}
+              onDoubleClick={chips.doublePress}
               onCopy={webPill.handleChipClipboard}
               onCut={webPill.handleChipClipboard}
               onPaste={(e) => {
@@ -420,6 +431,7 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
           />
         )}
       </BlockTitleText>
+      {chips.image !== null && <AttachmentLightbox path={chips.image.path} label={chips.image.label} hostId={blockId} onClose={chips.closeImage} />}
       {clipPdf !== null && (
         <AttachmentLightbox
           path={clipPdf.path}
@@ -515,20 +527,22 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
         // A tag's settings, under its title as under its row, its text formula under Text.
         <TitleTagSettingsRows blockId={blockId} ancestorIds={ancestorIds} onHoist={onHoist} />
       )}
-      {(tags.length > 0 || tagInputOpen) && (
+      {((tags.length > 0 && !writing) || tagInputOpen) && (
         <div className="hoist-title-tags">
-          {tags.map((tag) => (
-            <TagChip
-              key={tag}
-              tag={tag}
-              onOpen={() => {
-                navigateToTag(tag)
-              }}
-              onRemove={() => {
-                void removeTag(tag)
-              }}
-            />
-          ))}
+          {/* Writing mode leaves the page's own tags out, and the box a # opens stays (docs/plans/writing-mode.md). */}
+          {!writing &&
+            tags.map((tag) => (
+              <TagChip
+                key={tag}
+                tag={tag}
+                onOpen={() => {
+                  navigateToTag(tag)
+                }}
+                onRemove={() => {
+                  void removeTag(tag)
+                }}
+              />
+            ))}
           {tagInputOpen && (
             <BlockTagInput
               onApply={(tag) => {
@@ -589,13 +603,14 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
           }
           onUnwrap={onUnwrap}
           pill={menuPill}
+          linkItems={linkItems}
           editorRef={ref}
           // A day's name is its date.
           namesFixed={role.role === 'calendar'}
         />
       )}
       {tagDeleteDialog}
-      <WebLinkOverlays pill={webPill} />
+      {webLinkOverlaysOpen(webPill) && <WebLinkOverlays pill={webPill} />}
     </motion.div>
   )
 })

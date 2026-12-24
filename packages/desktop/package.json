@@ -57,6 +57,7 @@
   "devDependencies": {
     "@aleph/embeddings": "workspace:*",
     "@aleph/export": "workspace:*",
+    "@aleph/identity": "workspace:*",
     "@aleph/org": "workspace:*",
     "@aleph/shared": "workspace:*",
     "@automerge/automerge": "3.5.0",

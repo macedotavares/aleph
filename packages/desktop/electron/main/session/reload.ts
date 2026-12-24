@@ -13,6 +13,7 @@ import { openDatabase } from '../db/index.js'
 import { loadBroadcast, loadFiles } from '../org-sync/load-files.js'
 import { reloadByFiles, reloadByFilesLong, type FilesPlan, type FilesReload, type FilesReloaded } from '../org-sync/reload-files.js'
 import { textsInPart } from '../org-sync/reload-parts.js'
+import { aboveTheMonths } from '../org-sync/repeated-dates.js'
 import type { Reloaded } from '../org-sync/reload-types.js'
 import { renderFolder, renderWorkspace } from '../org-sync/sync.js'
 import { renderFiles } from '../org-sync/file-scope.js'
@@ -128,33 +129,36 @@ export function installReload(s: SessionOpen): void {
     // The devices' files first: a writer that another computer's file
     // says has lost the role finds out before it reads a file (EA13b, §6).
     s.role.tick()
-    // Another computer writes the files: what it named is recorded as
-    // written, and an edit made outside Aleph left to it.
+    /** Whether the file at `path` says by its written mark that an Aleph wrote it, here or on another computer (#1845). */
+    const markedByAleph = (path: string) => changed.get(path)?.mark.valid === true
+    // Another computer writes the files: what it named, or what its mark
+    // says an Aleph wrote, is recorded as written, and an edit made outside
+    // Aleph left to it.
     if (!s.role.writing) {
       s.takeNamed(
         changed,
-        (path, blob) => s.role.named(path, blob),
+        (path, blob) => s.role.named(path, blob) || markedByAleph(path),
         (hash) => s.role.namedTrash(hash),
       )
       return 'unchanged'
     }
-    // A file the last writer named that arrived after this computer took
-    // the role is its write, and so is one named by a computer that wrote
-    // the files alongside this one, cut off from it: recorded, and written
-    // again from the index, which takes its edits by its log.
+    // A file whose mark says an Aleph wrote it is that Aleph's write,
+    // whatever arrived before or after it (#1845); so is a file the last
+    // writer named that arrived after this computer took the role, and one
+    // named by a computer that wrote the files alongside this one, cut off
+    // from it: recorded, and written again from the index, which takes its
+    // edits by its log.
     const writers = [...(s.predecessor === null ? [] : [s.predecessor]), ...s.role.alongside()]
-    if (writers.length > 0) {
-      const late = s.takeNamed(
-        changed,
-        (path, blob) => writers.some((t) => namedIn(t, path, blob)),
-        (hash) => writers.some((t) => t.trash === hash),
-      )
-      if (late.length > 0) {
-        for (const path of late) changed.delete(path)
-        s.writer.touch(late)
-        s.requestOrgSync()
-        if (changed.size === 0) return 'unchanged'
-      }
+    const late = s.takeNamed(
+      changed,
+      (path, blob) => markedByAleph(path) || writers.some((t) => namedIn(t, path, blob)),
+      (hash) => writers.some((t) => t.trash === hash),
+    )
+    if (late.length > 0) {
+      for (const path of late) changed.delete(path)
+      s.writer.touch(late)
+      s.requestOrgSync()
+      if (changed.size === 0) return 'unchanged'
     }
     // Gone, or between a sync service's delete and its write.
     if (changed.has('home.org') && changed.get('home.org') === null) return 'missing'
@@ -172,6 +176,12 @@ export function installReload(s: SessionOpen): void {
     // A rename's holders not all written: the files keep its old name there (EA15b part 2c).
     const holdersBehind = s.writer.labelsBehind()
     const records = readOrgFileRecords(s.db)
+    // A mark that no longer names its file's text: an edit made outside Aleph, read by heading against Aleph's
+    // copy, which is the version it started from only where the index records the mark's (#1845).
+    for (const [path, file] of changed) {
+      if (file === null || file.mark.valid || file.mark.base === null || file.mark.base === records.get(path)?.blob) continue
+      console.log(`[org] ${path} was edited outside Aleph from a version this computer doesn't hold; read against its own copy`)
+    }
     // What Aleph holds unsaved, the merge's `ours`: each file the reload
     // reads, rendered alone from the index (EA12b), which the reload rolls
     // back to before each read; the save after it still hears the writes.
@@ -297,6 +307,8 @@ export function installReload(s: SessionOpen): void {
       const kept = [...changed].filter(([, file]) => file !== null).map(([path]) => path)
       s.writer.prime(kept, (path) => (s.last.isRendered(path) ? (baseRead.get(path) ?? s.last.read(path)) : null))
       for (const path of kept) s.foundOutside.add(path)
+      const above = aboveTheMonths(kept)
+      if (above.length > 0) s.writer.touch(above, false)
       s.keepFound(changed)
       // Named as taken in, for the computers that don't write the files to record (EA13b).
       s.role.wrote(new Map([...changed].map(([path, file]) => [path, file === null ? null : file.record.blob])))

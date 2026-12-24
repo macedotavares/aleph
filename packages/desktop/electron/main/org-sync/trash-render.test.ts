@@ -378,11 +378,12 @@ describe('the trash file’s records', () => {
   it('an entry deleted everywhere writes what the delete changed after its places, loads back to the same record, and renders the same text', () => {
     withIndex((ctx, again) => {
       addTag(ctx, FIRST, 'book')
+      // Its text ends at its last character (#1739), and so does the record of it.
       const mention = createBlock(ctx, `read [[id:${FIRST}][First]] soon  `, null, HOME, 'zz').block.id
-      dissolveLibraryNode(ctx, FIRST, true)
+      dissolveLibraryNode(ctx, FIRST)
       const { trash, loaded, trashBack } = roundTrip(ctx, again)
       const places = trash.lastIndexOf(':TRASHED_FROM')
-      expect(trash.indexOf(`:TRASHED_MENTION: [[id:${mention}]] read [[id:${FIRST}][First]] soon  \n`)).toBeGreaterThan(places)
+      expect(trash.indexOf(`:TRASHED_MENTION: [[id:${mention}]] read [[id:${FIRST}][First]] soon\n`)).toBeGreaterThan(places)
       expect(recordsOf(loaded, FIRST)).toEqual(recordsOf(ctx.db, FIRST))
       expect(trashBack).toBe(trash)
     })

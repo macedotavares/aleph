@@ -12,19 +12,19 @@ import { keptPagesOf } from '../lib/ipc.js'
 import { ringRowBell } from '../lib/row-bell.js'
 import { useChipSelection } from './useChipSelection.js'
 
-/** What a row adds to a web link's pill: its file chips and its kept page in place. */
+/** What a surface adds to a web link's pill: its file chips, and in a row its kept page in place. */
 interface WebLinkPillArgs {
   divRef: RefObject<HTMLElement | null>
   blockId: string
   readOnly: boolean
-  /** The row's file chips, which share the one selection with the web links. */
-  otherChips?: { onRemove: (chip: HTMLElement) => void; onActivate: (chip: HTMLElement) => void } | undefined
+  /** The surface's file chips, which share the one selection with the web links. */
+  otherChips: { onRemove: (chip: HTMLElement) => void; onActivate: (chip: HTMLElement) => void }
   /** The kept page shown under the row: the toolbar's Show page, and Alt+press. */
   inPlace?: { shownPage: string | null; toggle: (pageId: string) => void; open: (pageId: string) => void } | undefined
 }
 
-/** Backspace on a selected web link: the pill leaves the editor, which saves as typing does. */
-function removeWebPill(el: HTMLElement | null, chip: HTMLElement): void {
+/** Backspace on a selected chip: it leaves the editor, which saves as typing does. */
+export function removeChip(el: HTMLElement | null, chip: HTMLElement): void {
   if (!el?.contains(chip)) return
   removeAtomFromEditor(chip)
   ensureTrailingTextNode(el)
@@ -97,8 +97,8 @@ export function useWebLinkPill({ divRef, blockId, readOnly, otherChips, inPlace 
   const { handleChipKeyDown, handleChipClipboard, selectChip, clearChipSelection } = useChipSelection({
     divRef,
     onRemove: (chip) => {
-      if (isWebPill(chip)) removeWebPill(divRef.current, chip)
-      else latest.current.otherChips?.onRemove(chip)
+      if (isWebPill(chip)) removeChip(divRef.current, chip)
+      else latest.current.otherChips.onRemove(chip)
     },
     onActivate: (chip) => {
       activateRef.current(chip)
@@ -108,15 +108,13 @@ export function useWebLinkPill({ divRef, blockId, readOnly, otherChips, inPlace 
     onSelect: () => {
       setLinkPill(null)
     },
-    // Without file chips (a title) only web links select.
-    isChip: otherChips === undefined ? isWebPill : undefined,
   })
-  // Enter on a web link's pill opens Edit link; any other chip is the row's.
+  // Enter on a web link's pill opens Edit link; any other chip is the surface's.
   activateRef.current = (chip) => {
     if (isWebPill(chip)) {
       clearChipSelection()
       setWebLabelAnchor(chip)
-    } else latest.current.otherChips?.onActivate(chip)
+    } else latest.current.otherChips.onActivate(chip)
   }
   const press = useCallback(
     (e: ReactMouseEvent<HTMLElement>): boolean =>

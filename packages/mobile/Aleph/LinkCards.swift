@@ -140,7 +140,7 @@ struct LinkCardView: View {
             }
             Text(LinkCards.site(of: href, page: page))
                 .font(Face.text(.footnote))
-                .foregroundStyle(Ink.faint)
+                .foregroundStyle(Ink.muted)
                 .lineLimit(1)
         }
         .multilineTextAlignment(.leading)

@@ -34,8 +34,8 @@ directories:
 
 files:
   - out/**/*
+  - '!out/licenses/**'
   - package.json
-  - licenses/**/*
   # The main process requires loro-crdt, which resolves to its nodejs build;
   # its builds for browsers and bundlers (about 16 MB) never load. The
   # Mac's and Linux's lists below repeat this line.
@@ -46,6 +46,14 @@ files:
 extraResources:
   - from: build/models
     to: models
+  # The licences, as plain files anyone can open beside app.asar
+  # (Contents/Resources/licenses on a Mac, resources/licenses elsewhere): the
+  # texts kept by hand, and the notices of every third-party package the
+  # build includes, which the build writes (scripts/third-party-notices.ts).
+  - from: licenses
+    to: licenses
+  - from: out/licenses/third-party-notices.txt
+    to: licenses/third-party-notices.txt
   # The Map's built-in world, fetched and built by scripts/map-world.ts before
   # the build (docs/plans/map-section.md, The drawing).
   - from: build/map/world.db
@@ -101,8 +109,8 @@ mac:
   # specs with it (2026-11-24: 1,407 files, 12.6 MB more in app.asar).
   files:
     - out/**/*
+    - '!out/licenses/**'
     - package.json
-    - licenses/**/*
     - '!**/node_modules/loro-crdt/{bundler,browser,web,base64}/**'
     - '!**/node_modules/onnxruntime-node/bin/napi-v6/linux/**'
     - '!**/node_modules/onnxruntime-node/bin/napi-v6/win32/**'
@@ -183,8 +191,8 @@ linux:
   # of the 0.1.77 deb's 1 GB installed.
   files:
     - out/**/*
+    - '!out/licenses/**'
     - package.json
-    - licenses/**/*
     - '!**/node_modules/loro-crdt/{bundler,browser,web,base64}/**'
     - '!**/node_modules/onnxruntime-node/bin/napi-v6/darwin/**'
     - '!**/node_modules/onnxruntime-node/bin/napi-v6/win32/**'

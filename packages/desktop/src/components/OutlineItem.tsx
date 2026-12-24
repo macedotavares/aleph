@@ -11,10 +11,12 @@ import { ReadOnlyRows } from '../contexts/OutlinerContext.js'
 import { ListFilterContext } from '../contexts/ListFilterContext.js'
 import { DrawnRowsProvider } from '../hooks/useDrawnTemplate.js'
 import { LaidOutChildren, NoLayouts, openFromCard } from './LaidOutChildren.js'
-import { RowLead } from './outline-item/RowLead.js'
+import { TaskCheckbox } from './TaskCheckbox.js'
+import { nodeIconMark } from './NodeIcon.js'
+import { useNodeIcon } from '../contexts/NodeIconsContext.js'
 import { BlockTitleText } from './BlockTitleText.js'
 import { PillWidget } from './PillWidget.js'
-import { WebLinkOverlays } from './WebLinkPillSlots.js'
+import { WebLinkOverlays, webLinkOverlaysOpen } from './WebLinkPillSlots.js'
 import { untitledLabel } from '../lib/render-links.js'
 import { CodeBlockTools } from './CodeBlockTools.js'
 import { CLONE_WARNING_HOLD_MS } from '../lib/motion.js'
@@ -36,6 +38,7 @@ import { SearchSetupPanel } from './SearchSetupPanel.js'
 import { GroupHead } from './GroupHead.js'
 import { ChildEntries } from './outline-item/ChildEntries.js'
 import { memo } from 'react'
+import { useWritingMode } from '../contexts/WritingModeContext.js'
 import { AttachmentLightbox } from './AttachmentLightbox.js'
 import { samePlaces } from '../lib/keep-rows.js'
 import { useRowShape } from './outline-item/useRowShape'
@@ -75,6 +78,8 @@ function OutlineItemRow(props: OutlineItemProps) {
   const pointer = useRowPointer(props, { shape, structure, enter, gestures, editor, content })
   const menu = useRowMenu(props, shape, structure, gestures, content)
   const childRows = useRowChildren(props, shape, structure, OutlineItem)
+  // The node's icon, read by id: the row renders again when its own icon changes, and for no other.
+  const nodeIcon = useNodeIcon(props.item.block.id)
   const {
     atKeyRow,
     atLibraryTop,
@@ -146,6 +151,8 @@ function OutlineItemRow(props: OutlineItemProps) {
   } = structure
 
   const { handleDuplicate } = enter
+  // Writing mode leaves a row's fields and references out (docs/plans/writing-mode.md); its tags stay.
+  const writing = useWritingMode().on
 
   const { handleShiftTab, handleTab, listingOnly, onDeleteRow, onEnterRow, onMoveDownRow, onMoveUpRow, onPillShiftEnter, rowContextRef, tagDeleteDialog } =
     gestures
@@ -289,6 +296,7 @@ function OutlineItemRow(props: OutlineItemProps) {
           text={item.block.content}
           calendar
           placeFixed={decoration.placeFixed === true}
+          frame={decoration.frame === true}
           onRowContextMenu={handleRowContextMenu}
           layoutId={decoration.motion ? `row:${rowKey}` : undefined}
           bullet={
@@ -449,6 +457,7 @@ function OutlineItemRow(props: OutlineItemProps) {
         dndDisabled={!decoration.draggable}
         notTreePosition={!decoration.structural}
         placeFixed={decoration.placeFixed === true}
+        frame={decoration.frame === true}
         task={taskState}
         text={item.block.content}
         // A day heading (VZ2) is the day, in the main render for its slots.
@@ -504,7 +513,9 @@ function OutlineItemRow(props: OutlineItemProps) {
         }
         content={
           <>
-            <RowLead blockId={item.block.id} taskState={taskState} onToggle={taskActions.click} />
+            {/* A task's box (O8) and the node's icon (docs/plans/page-icons-and-covers.md), each mounted only when the row has one. */}
+            {taskState !== null && <TaskCheckbox blockId={item.block.id} state={taskState} onToggle={taskActions.click} />}
+            {nodeIconMark(nodeIcon, 'node-icon--row')}
             <BlockTitleText
               morphKey={decoration.motion ? `row:${rowKey}` : null}
               {...content.cellProps}
@@ -804,7 +815,7 @@ function OutlineItemRow(props: OutlineItemProps) {
                   onClose={() => closePortal(rowKey)}
                 />
               )}
-              {hasProperties && !collapsed && (
+              {hasProperties && !collapsed && !writing && (
                 <BlockPropertiesSection
                   blockId={item.block.id}
                   placementId={item.placement?.id}
@@ -812,7 +823,7 @@ function OutlineItemRow(props: OutlineItemProps) {
                   ancestorIds={[...ancestorIds, item.block.id]}
                 />
               )}
-              {!isSearchKind && (referencesOpen || (!collapsed && decoration.belowSlots.includes('references'))) && (
+              {!writing && !isSearchKind && (referencesOpen || (!collapsed && decoration.belowSlots.includes('references'))) && (
                 // What points at the row's node, by name, under its Properties; the badge counts it, so the open panel shows it.
                 <InverseRelationsSection
                   blockId={item.block.id}
@@ -820,7 +831,7 @@ function OutlineItemRow(props: OutlineItemProps) {
                   onNavigateAbsolute={(targetId, fullPath) => navigateToBlock(targetId, fullPath, seenPathFrom(fullPath), 'reference')}
                 />
               )}
-              {referencesOpen && (
+              {referencesOpen && !writing && (
                 <ReferencesSection
                   blockId={item.block.id}
                   currentParentId={parentBlockId || null}
@@ -828,7 +839,7 @@ function OutlineItemRow(props: OutlineItemProps) {
                   onNavigateAbsolute={(targetId, fullPath) => navigateToBlock(targetId, fullPath, seenPathFrom(fullPath), 'reference')}
                 />
               )}
-              {hasInheritedFields && !collapsed && (
+              {hasInheritedFields && !collapsed && !writing && (
                 // The fields the tag inherits (T7), before its own.
                 <InheritedFieldRows fields={inheritedFields} ancestorIds={[...ancestorIds, item.block.id]} onHoist={onHoist} />
               )}
@@ -875,7 +886,7 @@ function OutlineItemRow(props: OutlineItemProps) {
           onClose={() => setLightbox(null)}
         />
       )}
-      <WebLinkOverlays pill={webPill} preview={{ of: previewSwitchOf, switchOf: switchPreviewOf }} />
+      {webLinkOverlaysOpen(webPill) && <WebLinkOverlays pill={webPill} preview={{ of: previewSwitchOf, switchOf: switchPreviewOf }} />}
       <BlockMenu
         {...menuBase}
         movablePlacement={movablePlacement}

@@ -50,6 +50,7 @@ import { renderFolder } from './sync.js'
 import { deferredLabels, deferredLabelsFrom } from '../services/labels.js'
 import { clearBehind, recordWrittenNames, writtenName } from '../services/labels-behind.js'
 import { statement } from '../db/statements.js'
+import { ownFieldsBelowArm, rowsBelowArm } from '../services/node-places.js'
 import { quoteIdent } from '../db/sql.js'
 import { installTextByNames, uninstallTextByNames } from './built-text-names.js'
 
@@ -97,6 +98,8 @@ const WATCHED: ReadonlyArray<readonly [table: string, ids: (row: 'new' | 'old') 
     r => [
       [`(SELECT block_id FROM main.block_properties WHERE id = ${r}.property_id)`, CHANGES],
       [`${r}.ref_block_id`, CHANGES],
+      // A node with no row of its own stands in its fields: they are its places, and its heading's (#1930).
+      [`(SELECT ${r}.ref_block_id WHERE NOT EXISTS (SELECT 1 FROM main.placements WHERE block_id = ${r}.ref_block_id AND parent_id IS NOT NULL))`, MOVED],
     ],
   ],
   ['block_links', r => [[`${r}.target`, LINKED]]],
@@ -798,10 +801,10 @@ export class OrgWriter {
    * The next render takes `paths` too, and the trash file whole: the files a
    * computer held back while another wrote them (EA13b,
    * docs/plans/ea13-devices-in-sync.md, §6), written once it holds the role.
+   * Without `trash`, the files alone.
    */
-  touch(paths: Iterable<string>): void {
-    this.forced ??= { paths: new Set(), trash: true }
-    for (const path of paths) this.forced.paths.add(path)
+  touch(paths: Iterable<string>, trash = true): void {
+    this.forced = { paths: new Set([...(this.forced?.paths ?? []), ...paths]), trash: trash || this.forced?.trash === true }
   }
 
   /**
@@ -1311,12 +1314,12 @@ export function touchedFiles(db: Database, recorded: Recorded, keysBefore: Map<s
     }
   }
 
-  // What lies under a block whose places changed: its reach may have
-  // changed, and one placed elsewhere too may have its home there now.
+  // What lies under a block whose places changed, a value with no row of its own under its holders (#1930):
+  // its reach may have changed, and one placed elsewhere too may have its home there now.
   const unreached = new Set([...recorded.moved, ...recorded.trashed])
   if (unreached.size > 0) {
-    for (const r of statement(db, 'WITH RECURSIVE under(id) AS (SELECT p.block_id FROM placements p WHERE p.parent_id IN (SELECT value FROM json_each(?)) ' +
-          'UNION SELECT p.block_id FROM placements p JOIN under ON p.parent_id = under.id) ' +
+    for (const r of statement(db, `WITH RECURSIVE seed(id) AS (SELECT value FROM json_each(?)), under(id) AS (${rowsBelowArm('seed')} UNION ${ownFieldsBelowArm('seed')} ` +
+          `UNION ${rowsBelowArm('under')} UNION ${ownFieldsBelowArm('under')}) ` +
           'SELECT id, (SELECT COUNT(*) FROM placements q WHERE q.block_id = under.id AND q.parent_id IS NOT NULL) AS places FROM under')
       .all(json(unreached)) as Array<{ id: string; places: number }>) {
       unreached.add(r.id)

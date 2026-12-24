@@ -6,6 +6,7 @@ import { emojiDataPlugin } from './scripts/emoji-data.js'
 import { packagedCspPlugin } from './scripts/packaged-csp.js'
 import { appPageStylesheetGuard } from './scripts/app-page-stylesheet.js'
 import { pageOwnBuild } from './scripts/page-own-build.js'
+import { thirdPartyNotices } from './scripts/third-party-notices.js'
 
 // Aleph's version, read once a build (the repo's root package.json, git's
 // count of commits and the commit): the main process's About panel and
@@ -28,7 +29,12 @@ export default defineConfig({
     // they ship TypeScript source with no build step, so externalizing them
     // makes Electron try to import `packages/org/src/parse.js` at runtime and
     // fail to load the app entirely.
-    plugins: [externalizeDepsPlugin({ exclude: ['@aleph/export', '@aleph/org', '@aleph/shared', '@aleph/embeddings'] })],
+    // Every build lists the packages it includes, for the licence notices the
+    // packaged app carries (scripts/third-party-notices.ts).
+    plugins: [
+      externalizeDepsPlugin({ exclude: ['@aleph/export', '@aleph/identity', '@aleph/org', '@aleph/shared', '@aleph/embeddings'] }),
+      thirdPartyNotices('main'),
+    ],
     define: VERSION,
     build: {
       // The semantic index's worker is a second entry: a utility process
@@ -54,7 +60,7 @@ export default defineConfig({
   },
 
   preload: {
-    plugins: [externalizeDepsPlugin({ exclude: ['@aleph/org', '@aleph/shared'] })],
+    plugins: [externalizeDepsPlugin({ exclude: ['@aleph/org', '@aleph/shared'] }), thirdPartyNotices('preload')],
     build: {
       lib: {
         entry: 'electron/preload/index.ts',
@@ -82,7 +88,14 @@ export default defineConfig({
     // system's stylesheets with the app's page, which then linked them first
     // and lost its cascade's order (backlog #1865). The guard fails a build
     // whose app page links any stylesheet but its own.
-    plugins: [react(), emojiDataPlugin(), packagedCspPlugin(), appPageStylesheetGuard(), pageOwnBuild('window-gone.html', () => [packagedCspPlugin()])],
+    plugins: [
+      react(),
+      emojiDataPlugin(),
+      packagedCspPlugin(),
+      appPageStylesheetGuard(),
+      thirdPartyNotices('renderer'),
+      pageOwnBuild('window-gone.html', () => [packagedCspPlugin(), thirdPartyNotices('window-gone')]),
+    ],
     define: VERSION,
     build: {
       // The app's page alone: every module it imports, and nothing another page does.
