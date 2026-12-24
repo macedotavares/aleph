@@ -23,6 +23,12 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const hooks = path.join(root, '.claude/hooks')
 const NO_OVERRIDE = { ALEPH_GATES_OVERRIDE: '' }
 
+/** The state folder every hook run without one of its own writes into (the edited-files lists), removed when the file's tests end. */
+const defaultState = mkdtempSync(path.join(tmpdir(), 'aleph-hooks-state-'))
+afterAll(() => {
+  rmSync(defaultState, { recursive: true, force: true })
+})
+
 function hook(
   script: string,
   input: unknown,
@@ -32,7 +38,7 @@ function hook(
     cwd: opts.cwd ?? root,
     input: opts.raw ?? JSON.stringify(input),
     encoding: 'utf8',
-    env: { ...process.env, ...NO_OVERRIDE, ...opts.env },
+    env: { ...process.env, ALEPH_STOP_STATE_DIR: defaultState, ...NO_OVERRIDE, ...opts.env },
   })
   return { status: r.status ?? -1, stdout: r.stdout, stderr: r.stderr }
 }
