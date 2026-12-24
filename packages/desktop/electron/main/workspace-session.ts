@@ -678,6 +678,7 @@ export function createWorkspaceSession(
         lists: s.lists,
         holders: s.holders,
         unlinked: s.unlinked,
+        related: s.related,
         days: s.days,
         filters: s.filters,
         formulas: s.formulas,

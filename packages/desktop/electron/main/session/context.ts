@@ -22,6 +22,7 @@ import { SearchKeeper } from '../services/search-kept.js'
 import { ListKeeper } from '../services/list-kept.js'
 import { HolderKeeper } from '../services/holders-kept.js'
 import { UnlinkedKeeper } from '../services/unlinked-kept.js'
+import type { RelatedFrames } from '../services/related-frame.js'
 import { DaysKeeper } from '../services/days-kept.js'
 import { ListFilters } from '../services/list-filter.js'
 import type { FormulaKeeper } from '../services/formula-kept.js'
@@ -271,6 +272,7 @@ export interface SessionOpen {
   lists: ListKeeper
   holders: HolderKeeper
   unlinked: UnlinkedKeeper
+  related: RelatedFrames
   days: DaysKeeper
   filters: ListFilters
   formulas: FormulaKeeper
