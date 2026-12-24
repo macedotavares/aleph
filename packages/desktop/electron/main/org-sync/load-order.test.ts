@@ -28,9 +28,6 @@ import { renderFolder, renderWorkspace } from './sync.js'
 import { renderTrash } from './trash-render.js'
 import { throughFolder } from './test-support.js'
 
-/** The steps after which a load reads otherwise than the index holds, as saved-files-load.test.ts skips them. */
-const LOAD_READS_OTHERWISE = new Set(['a row of one link', 'two values'])
-
 const ZONE = hostTimeZone()
 
 let dir: string
@@ -91,10 +88,8 @@ describe('the order a load reads the blocks in, read from the index', () => {
 
   for (const [name, run] of SCENARIOS) {
     it(`is the order a load makes their rows in, after ${name}`, () => {
-      let loading = true
+      // Every step, the two that saved-files-load.test.ts skips included: the order holds after them too (#1992).
       run(ctx, (label) => {
-        if (LOAD_READS_OTHERWISE.has(label)) loading = false
-        if (!loading) return
         const { loaded, sorted } = orders(db)
         expect(sorted, label).toEqual(loaded)
       })

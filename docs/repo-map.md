@@ -30,7 +30,7 @@ Showing 50 of 872, most imported first.
 - `contentToPlainText` (function) packages/shared/src/row-text.ts, 28 files
 - `nowDate` (function) packages/shared/src/clock.ts, 28 files
 - `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 27 files
-- `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 26 files
+- `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 27 files
 - `displayTagName` (function) packages/shared/src/tag-name.ts, 26 files
 - `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 25 files
 - `KeptFormula` (type) packages/shared/src/types/formula.ts, 25 files
@@ -133,7 +133,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1892, most imported first.
+Showing 60 of 1894, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 161 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 148 files
