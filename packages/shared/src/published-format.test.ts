@@ -369,7 +369,9 @@ describe('profileNameProblems', () => {
     type: 'name is not a string',
     length: 'name is not 1 to 64 characters',
     nfc: "name is not in Unicode's NFC form, which the app writes",
+    surrogate: 'name holds half of a surrogate pair, which is not well-formed text',
     hidden: 'name holds a control or format character, or a line or paragraph separator',
+    joiner: 'name holds a zero-width joiner or non-joiner that is not between two visible characters',
     edge: 'name starts or ends with white space',
     twice: 'name holds two white-space characters in a row',
     at: 'name holds an @, which would make it look like a handle',
@@ -385,6 +387,11 @@ describe('profileNameProblems', () => {
     // 64 code points that are 128 UTF-16 units: the count is in code points, as a person sees them.
     ['64 emoji', '🌊'.repeat(64)],
     ['a name with one no-break space between words', 'Ana\u00a0Lima'],
+    // A zero-width joiner between two emoji, after a variation selector too, and a non-joiner inside a Persian word.
+    ['a name with a joined emoji', 'Ana \u{1F469}\u200d\u{1F4BB}'],
+    ['a name with a joined flag', 'Ana \u{1F3F3}\ufe0f\u200d\u{1F308}'],
+    ['a Persian word with a zero-width non-joiner', '\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645'],
+    ['a joiner between two letters', 'Ana\u200dLima'],
   ])('passes %s', (_name, name) => {
     expect(profileNameProblems(name)).toEqual([])
   })
@@ -412,7 +419,6 @@ describe('profileNameProblems', () => {
     ['a direction override (U+202E)', 'Ana\u202eLima'],
     ['a right-to-left mark (U+200F)', 'Ana\u200fLima'],
     ['a zero-width space (U+200B)', 'Ana\u200bLima'],
-    ['a zero-width joiner (U+200D)', 'Ana\u200dLima'],
     ['a byte-order mark (U+FEFF)', 'Ana\ufeffLima'],
     ['a soft hyphen (U+00AD)', 'Ana\u00adLima'],
     ['a line break', 'Ana\nLima'],
@@ -423,6 +429,36 @@ describe('profileNameProblems', () => {
     ['a paragraph separator (U+2029)', 'Ana\u2029Lima'],
   ])('refuses %s, which a reader could not see', (_name, name) => {
     expect(profileNameProblems(name)).toEqual([RULE.hidden])
+  })
+
+  it.each([
+    ['a joiner at the start', '\u200dAna'],
+    ['a non-joiner at the start', '\u200cAna'],
+    ['a joiner at the end', 'Ana\u200d'],
+    ['a non-joiner at the end', 'Ana\u200c'],
+    ['a name that is one joiner', '\u200d'],
+    ['two joiners in a row', 'Ana\u200d\u200dLima'],
+    ['a joiner and a non-joiner in a row', 'Ana\u200c\u200dLima'],
+    ['a joiner after a space', 'Ana \u200dLima'],
+    ['a joiner before a space', 'Ana\u200d Lima'],
+    ['a non-joiner beside a no-break space', 'Ana\u200c\u00a0Lima'],
+  ])('refuses %s', (_name, name) => {
+    expect(profileNameProblems(name)).toEqual([RULE.joiner])
+  })
+
+  it.each([
+    ['a zero-width space', 'Ana\u200b\u200dLima'],
+    ['a line separator', 'Ana\u200d\u2028Lima'],
+  ])('refuses a joiner beside %s, for both', (_name, name) => {
+    expect(profileNameProblems(name)).toEqual([RULE.hidden, RULE.joiner])
+  })
+
+  it.each([
+    ['a high surrogate with no low one', 'Ana \ud83c'],
+    ['a low surrogate with no high one', '\udf0a Ana'],
+    ['the two halves the wrong way round', 'Ana \udf0a\ud83c'],
+  ])('refuses %s', (_name, name) => {
+    expect(profileNameProblems(name)).toEqual([RULE.surrogate])
   })
 
   it.each([
@@ -447,8 +483,24 @@ describe('profileNameProblems', () => {
     expect(profileNameProblems(name)).toEqual([RULE.at])
   })
 
+  it.each([
+    ['the fullwidth @ (U+FF20)', 'Ana\uff20aleph.example'],
+    ['the small @ (U+FE6B)', '\ufe6bana'],
+  ])('refuses %s, which looks like an @', (_name, name) => {
+    expect(profileNameProblems(name)).toEqual([RULE.at])
+  })
+
   it('gives a sentence for every rule a name breaks', () => {
-    expect(profileNameProblems(` Jose\u0301  @${'a'.repeat(60)}\u200b`)).toEqual([RULE.length, RULE.nfc, RULE.hidden, RULE.edge, RULE.twice, RULE.at])
+    expect(profileNameProblems(` Jose\u0301  @${'a'.repeat(60)}\ud800\u200b\u200d`)).toEqual([
+      RULE.length,
+      RULE.nfc,
+      RULE.surrogate,
+      RULE.hidden,
+      RULE.joiner,
+      RULE.edge,
+      RULE.twice,
+      RULE.at,
+    ])
   })
 })
 

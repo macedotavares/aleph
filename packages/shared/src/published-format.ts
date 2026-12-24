@@ -17,8 +17,17 @@ const SIGNATURE = /^[0-9a-f]{128}$/
 const WORD = /^[a-z][a-z0-9-]{0,31}$/
 const ROOM = /^[A-Za-z0-9-]{1,80}$/
 const TIMES = ['created_at', 'updated_at', 'published_at'] as const
-/** Unicode's control and format characters (among them the direction marks and overrides, the zero-width characters and the byte-order mark), and its line and paragraph separators. */
-const HIDDEN = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u
+/**
+ * Unicode's control and format characters (among them the direction marks and overrides, the
+ * zero-width space and the byte-order mark), and its line and paragraph separators. The two
+ * joiners (U+200C and U+200D) are format characters that emoji and some scripts need, so
+ * `LOOSE_JOINER` judges them by what stands on either side.
+ */
+const HIDDEN = /(?![\u200C\u200D])[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u
+/** A joiner with no visible character on one of its sides: at an end of the name, or beside white space, a control or format character, a separator or another joiner. */
+const LOOSE_JOINER = /(?<=^|[\p{White_Space}\p{Cc}\p{Cf}\p{Zl}\p{Zp}])[\u200C\u200D]|[\u200C\u200D](?=$|[\p{White_Space}\p{Cc}\p{Cf}\p{Zl}\p{Zp}])/u
+/** A UTF-16 surrogate with no partner: under the `u` flag a paired one is read as the character it makes. */
+const LONE_SURROGATE = /\p{Cs}/u
 /** White space by Unicode's own list, at a name's start or end. */
 const WHITE_AT_EDGE = /^\p{White_Space}|\p{White_Space}$/u
 const WHITE_TWICE = /\p{White_Space}{2}/u
@@ -146,10 +155,13 @@ function nameProblems(name: unknown, at: string, out: string[]): void {
   for (const _point of name) chars++
   if (chars < 1 || chars > PROFILE_NAME_CHARS) out.push(`${at} is not 1 to ${PROFILE_NAME_CHARS} characters`)
   if (name.normalize('NFC') !== name) out.push(`${at} is not in Unicode's NFC form, which the app writes`)
+  if (LONE_SURROGATE.test(name)) out.push(`${at} holds half of a surrogate pair, which is not well-formed text`)
   if (HIDDEN.test(name)) out.push(`${at} holds a control or format character, or a line or paragraph separator`)
+  if (LOOSE_JOINER.test(name)) out.push(`${at} holds a zero-width joiner or non-joiner that is not between two visible characters`)
   if (WHITE_AT_EDGE.test(name)) out.push(`${at} starts or ends with white space`)
   if (WHITE_TWICE.test(name)) out.push(`${at} holds two white-space characters in a row`)
-  if (name.includes('@')) out.push(`${at} holds an @, which would make it look like a handle`)
+  // NFKC turns the fullwidth and small forms of @ into the plain one, so those are refused with it.
+  if (name.normalize('NFKC').includes('@')) out.push(`${at} holds an @, which would make it look like a handle`)
 }
 
 /** What is wrong with `name` as the name on a profile card; empty when every reader shows it. */
