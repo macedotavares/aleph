@@ -239,12 +239,15 @@ export function useRowEnter(props: OutlineItemProps, fromShape: ReturnType<typeo
               newItem = await localDataService.createBlock(tail, null, item.block.id, generateKeyBetween(null, firstChildPos))
             } else {
               // No visible children — create as sibling after this block.
+              // The window may hold this row without its next sibling: the main
+              // process then picks the key between the two (backlog #1945).
               const nextSibling = siblings[selfIndex + 1]
               newItem = await localDataService.createBlock(
                 tail,
                 null,
                 parentBlockId,
                 generateKeyBetween(placement.position, nextSibling?.placement.position ?? null),
+                nextSibling === undefined ? { after: placement.position } : undefined,
               )
             }
             await carryTask(newItem.block.id)

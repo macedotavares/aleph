@@ -105,13 +105,17 @@ export interface LocalDataService {
   existingBlocks(ids: string[]): Promise<string[]>
   /** Link the first of the target's names the row holds, as written. */
   linkUnlinkedMention(sourceBlockId: string, targetBlockId: string): Promise<Block>
-  /** `origin`: where a row a paste makes came from (docs/plans/mcp-and-api.md, F6). */
+  /**
+   * `origin`: where a row a paste makes came from (docs/plans/mcp-and-api.md, F6).
+   * `after`: the position of the row it goes after, when the window doesn't hold that row's
+   * next sibling: the main process then picks the key between the two (backlog #1945).
+   */
   createBlock(
     content: string,
     blockType: string | null,
     parentId: string | null,
     position: string,
-    opts?: { origin?: string },
+    opts?: { origin?: string; after?: string },
   ): Promise<BlockWithPlacement>
   /** A row's text written (`UpdateBlockOpts`). */
   updateBlock(id: string, content: string, blockType: string | null, opts?: UpdateBlockOpts): Promise<Block>
@@ -553,7 +557,7 @@ class ElectronLocalDataService implements LocalDataService {
   linkUnlinkedMention(sourceBlockId: string, targetBlockId: string) {
     return ipc.linkUnlinkedMention(sourceBlockId, targetBlockId)
   }
-  createBlock(content: string, blockType: string | null, parentId: string | null, position: string, opts?: { origin?: string }) {
+  createBlock(content: string, blockType: string | null, parentId: string | null, position: string, opts?: { origin?: string; after?: string }) {
     return ipc.createBlock(content, blockType, parentId, position, opts)
   }
   createLinkTarget(content: string) { return ipc.createLinkTarget(content) }

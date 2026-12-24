@@ -42,3 +42,21 @@ export function positionBeforeFirst(db: Database, parentId: string): string {
     return indexToKey(0)
   }
 }
+
+/**
+ * A key right after the sibling at `after` under `parentId`, before the next one the
+ * index holds: the window's own key for the row can tie with a sibling its list
+ * doesn't hold (backlog #1945). After the last row when none follows.
+ */
+export function positionAfter(db: Database, parentId: string, after: string): string {
+  const next = statement(db, 'SELECT MIN(position) FROM placements WHERE parent_id = ? AND position > ?', { pluck: true }).get(
+    parentId,
+    after,
+  ) as string | null
+  try {
+    return generateKeyBetween(after, next)
+  } catch {
+    // why: a key fractional-indexing refuses to parse; the row goes last.
+    return positionAfterLast(db, parentId)
+  }
+}
