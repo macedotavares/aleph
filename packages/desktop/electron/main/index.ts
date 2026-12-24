@@ -465,7 +465,7 @@ function bootstrap(): void {
     startRebuild,
     tellWindowsLeftOut,
     startSnapshots,
-    file => void shell.trashItem(file).catch((err: unknown) => { console.error('[org] a sync copy could not go to the Trash:', err) }),
+    file => shell.trashItem(file),
     startPlaces,
     jobs,
     // The opening state's progress and its landing reach every window (part 8a).

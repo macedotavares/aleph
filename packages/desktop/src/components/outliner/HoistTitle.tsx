@@ -12,7 +12,7 @@ import { useBlockDecoration } from '../../hooks/useBlockDecoration.js'
 import { useDataVersion } from '../../contexts/DataVersion.js'
 import { useAutoLinkClick } from '../../hooks/useAutoLinkClick.js'
 import { useWebLinkPill } from '../../hooks/useWebLinkPill.js'
-import { KeepPagePanel, WebLinkOverlays } from '../WebLinkPillSlots.js'
+import { KeepPagePanel, WebLinkOverlays, webLinkOverlaysOpen } from '../WebLinkPillSlots.js'
 import { useLinkClickHoist } from '../../hooks/useLinkClickHoist.js'
 import { useNavigationContext } from '../../contexts/NavigationContext.js'
 import { useIsTagBlock } from '../../hooks/useTagColors.js'
@@ -595,7 +595,7 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
         />
       )}
       {tagDeleteDialog}
-      <WebLinkOverlays pill={webPill} />
+      {webLinkOverlaysOpen(webPill) && <WebLinkOverlays pill={webPill} />}
     </motion.div>
   )
 })

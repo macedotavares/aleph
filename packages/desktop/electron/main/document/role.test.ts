@@ -401,7 +401,7 @@ describe('two computers over one folder', () => {
     expect(a.log.at(-1)).toBe('left')
     // It keeps that file named, and the writer reads its tenure as one beside its own.
     expect(b.role.alongside().map((t) => t.files)).toEqual([{ 'calendar/2026-11.org': 'blob-cut-off' }])
-    expect(b.role.namedBlob('blob-cut-off')).toBe(true)
+    expect(b.role.namedBy('blob-cut-off')).toMatchObject({ own: false })
   })
 
   it('gives the role up at its close, to the computer left open', () => {

@@ -158,8 +158,14 @@ export function createWorkspaceSession(
   onLeftOut: LeftOutListener = () => false,
   /** The snapshot's thread; without it the main process builds the snapshot (tests). */
   startSnapshots?: StartSnapshots,
-  /** Takes away a sync service's copy of a version the logs hold (EA13b): the app puts it in the system's Trash. */
-  removeCopy: (file: string) => void = file => { rmSync(file, { force: true }) },
+  /**
+   * Takes away a sync service's copy of a version the logs hold (EA13b): the app puts it in the system's Trash.
+   * It settles once the copy is gone, and fails when the Trash refuses it (a volume with no Trash).
+   */
+  removeCopy: (file: string) => Promise<void> = file => {
+    rmSync(file, { force: true })
+    return Promise.resolve()
+  },
   /** The Graph's places' thread; without it the main process makes their texts (tests). */
   startPlaces?: StartPlaces,
   /**

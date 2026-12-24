@@ -23,11 +23,11 @@
 // as the base of a merge with an edit Aleph holds unsaved and as what the
 // index held of that file, so no open reads the folder to have it.
 
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { closeSync, copyFileSync, existsSync, fstatSync, mkdirSync, openSync, readSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs'
 import { isUtf8 } from 'node:buffer'
 import { mkdir, open } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import { CALENDAR_DIR, HOME_FILE, LIBRARY_DIR } from '@aleph/org'
+import { CALENDAR_DIR, HOME_FILE, LIBRARY_DIR, splitWrittenMark, splitWrittenMarkBytes, writtenMarkLine } from '@aleph/org'
 import { CLOUD_ONLY_CODE, ONLINE_ONLY_CODE, present, now as clockNow } from '@aleph/shared'
 import { blobId, blobOfBytes, type OrgFileRecord } from './org-file-state.js'
 import { askCloudForFile, downloadByReading, isOnlineOnly } from './platform.js'
@@ -321,10 +321,24 @@ export function stampsOf(dir: string, paths: Iterable<string>): Map<string, OrgF
   return out
 }
 
-/** The texts of `paths`, read from the folder. */
+/**
+ * What a file's written mark says (backlog #1845, docs/plans/sync-order.md):
+ * the blob id it names, the version the file was written as (null with no
+ * mark), and whether that is the blob of the text without it, which makes
+ * the file a write of Aleph's, on this computer or another.
+ */
+export interface FileMark {
+  base: string | null
+  valid: boolean
+}
+
+/** The mark of a file whose text without it has the blob id `blob`. */
+const markOf = (mark: string | null, blob: string): FileMark => ({ base: mark, valid: mark === blob })
+
+/** The texts of `paths`, read from the folder, each without its written mark. */
 export function readOrgTexts(dir: string, paths: Iterable<string>): Map<string, string> {
   const out = new Map<string, string>()
-  for (const path of paths) out.set(path, readFileSync(join(dir, path), 'utf8'))
+  for (const path of paths) out.set(path, splitWrittenMark(readFileSync(join(dir, path), 'utf8')).body)
   return out
 }
 
@@ -343,6 +357,10 @@ export function readOrgTexts(dir: string, paths: Iterable<string>): Map<string, 
  * Only a missing file is gone (#1345): a place or a file the listing
  * couldn't read, or a file whose read fails otherwise, is left out of the
  * result and named in `unread` with its error's code.
+ *
+ * A file's written mark is taken off as it is read (#1845): its text, its
+ * blob and its bytes are those of the rest, so a file that only gained a
+ * mark is no change. `marks` takes what each changed file's mark says.
  */
 export function changedFiles(
   dir: string,
@@ -353,6 +371,7 @@ export function changedFiles(
   blobs?: Map<string, string>,
   found?: Map<string, Uint8Array>,
   unread?: Map<string, string>,
+  marks?: Map<string, FileMark>,
 ): Map<string, string | null> {
   const changed = new Map<string, string | null>()
   for (const [key, code] of listing.unread) if ((PLACES as readonly string[]).includes(key) || only(key)) unread?.set(key, code)
@@ -360,9 +379,9 @@ export function changedFiles(
     if (!only(path)) continue
     const r = records.get(path)
     if (r?.size === stamp.size && r.mtimeMs === stamp.mtimeMs) continue
-    let bytes: Buffer
+    let read: Buffer
     try {
-      bytes = readFileSync(join(dir, path))
+      read = readFileSync(join(dir, path))
     } catch (err) {
       // why: gone between the listing and the read is a removal; any other failure is the file unread, kept out of the result so its rows stay.
       const code = (err as NodeJS.ErrnoException).code ?? 'unknown'
@@ -370,12 +389,13 @@ export function changedFiles(
       else if (r !== undefined) changed.set(path, null)
       continue
     }
+    const { body: bytes, mark } = splitWrittenMarkBytes(read)
     let blob = blobOfBytes(bytes)
     if (blob === r?.blob) {
       same?.(path, { blob, size: stamp.size, mtimeMs: stamp.mtimeMs })
       continue
     }
-    const text = bytes.toString('utf8')
+    const text = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('utf8')
     const whole = isUtf8(bytes)
     if (!whole) blob = blobId(text)
     if (blob === r?.blob) {
@@ -384,6 +404,7 @@ export function changedFiles(
     }
     changed.set(path, text)
     blobs?.set(path, blob)
+    marks?.set(path, markOf(mark, blob))
     if (whole) found?.set(path, bytes)
   }
   for (const path of records.keys()) if (!listing.files.has(path) && !isUnread(listing.unread, path)) changed.set(path, null)
@@ -502,17 +523,25 @@ export function unstage(staged: StagedTexts): void {
  * renamed over it, or for a null the file removed; several behind the list
  * an open finishes. Returns what each written file holds, as the index
  * records it, named by `blobs`.
+ *
+ * With `mark`, a session's save (backlog #1845, docs/plans/sync-order.md):
+ * each staged file whose last line ends, or that is empty, gains the
+ * written mark naming its blob before anything lands, so the file says by
+ * itself that Aleph wrote it. Its record keeps the blob of the text without
+ * it, and the file's own size and time.
  */
 export function landOrgFiles(
   dir: string,
   staging: string,
   changes: ReadonlyMap<string, string | null>,
   blobs: ReadonlyMap<string, string>,
+  mark = false,
 ): { wrote: Map<string, OrgFileRecord>; gone: string[] } {
   const wrote = new Map<string, OrgFileRecord>()
   const gone: string[] = []
   if (changes.size === 0) return { wrote, gone }
   if (!existsSync(dir)) throw new Error(`Aleph can’t find the workspace folder at ${dir}.`)
+  if (mark) for (const [path, from] of changes) if (from !== null) markStaged(from, present(blobs.get(path)))
   const steps: Step[] = [...changes].map(([path, from]) => (from === null ? { remove: path } : { from, to: path }))
   // Several land as one: the list first, which an open finishes.
   const several = steps.length > 1
@@ -524,6 +553,22 @@ export function landOrgFiles(
     else wrote.set(path, stamped(dir, path, present(blobs.get(path))))
   }
   return { wrote, gone }
+}
+
+/** The written mark naming `blob` appended to the staged file `file`, when its last line ends or it is empty: its last byte read, and the line written, through one handle. */
+function markStaged(file: string, blob: string): void {
+  const fd = openSync(file, 'a+')
+  try {
+    const size = fstatSync(fd).size
+    if (size > 0) {
+      const last = new Uint8Array(1)
+      readSync(fd, last, 0, 1, size - 1)
+      if (last[0] !== 0x0a) return
+    }
+    writeSync(fd, writtenMarkLine(blob))
+  } finally {
+    closeSync(fd)
+  }
 }
 
 /** What the file at `path` holds once `text` is written there, as the index records it. */
@@ -727,12 +772,12 @@ export class LastWritten {
     return existsSync(join(this.root, path))
   }
 
-  /** A copy of the folder's file at `path`, as it stands: one Aleph wrote, unchanged since. Unmarked. */
+  /** A copy of the folder's file at `path`, as it stands, without its written mark: one Aleph wrote, unchanged since. Unmarked. */
   copyFrom(dir: string, path: string): void {
     this.unmark([path])
     const at = join(this.root, path)
     mkdirSync(dirname(at), { recursive: true })
-    copyFileSync(join(dir, path), at)
+    writeFileSync(at, splitWrittenMarkBytes(readFileSync(join(dir, path))).body)
   }
 
   /** Keep `files` alone: every other copy goes, and every mark. */
