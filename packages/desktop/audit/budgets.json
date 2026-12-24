@@ -19,7 +19,7 @@
         "calls": 77,
         "trips": 74,
         "statements": 140056,
-        "files": 67,
+        "files": 68,
         "bytes": 8389427,
         "renders": 988
       },
@@ -53,7 +53,7 @@
         "trips": 16,
         "statements": 1357,
         "files": 3,
-        "bytes": 20877,
+        "bytes": 22832,
         "renders": 556
       },
       "grown": {
@@ -77,7 +77,7 @@
         "trips": 19,
         "statements": 879,
         "files": 2,
-        "bytes": 1814,
+        "bytes": 2869,
         "renders": 818
       },
       "grown": {
@@ -100,7 +100,7 @@
         "trips": 12,
         "statements": 1245,
         "files": 2,
-        "bytes": 21121,
+        "bytes": 23142,
         "renders": 1280
       },
       "grown": {
@@ -344,7 +344,7 @@
         "statements": 0,
         "files": 0,
         "bytes": 0,
-        "renders": 227
+        "renders": 314
       }
     },
     "the calendar picker": {
