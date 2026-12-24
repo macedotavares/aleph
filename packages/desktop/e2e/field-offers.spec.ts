@@ -2,6 +2,7 @@
 // #1784, docs/plans/fill-from-links.md): a mark on the property's chip and
 // on its empty row. A click fills it when there is one way to, or opens a
 // picker of the nodes; one undo step each, and the caret stays in the text.
+// A value's list puts the nodes first while nothing is typed.
 //
 // The mark is set beside text, so it is measured from pixels in both themes
 // (docs/testing.md): its ink's centre within 0.75 px of the chip's capitals
@@ -38,9 +39,9 @@ const ORGANIZER = id(14)
 
 const people = (n: number) => heading(4, 'People', id(n), ':KIND: search\n:QUERY: {"filter":{"kind":"tag","op":"has-any","tags":["person"]}}\n')
 
-// The people stand in the file in another order than the text's, and two
-// come before both by name, so a list that starts with the text's order
-// was put so, whichever way a search orders its results.
+// The text names Vera, then Otto. The file holds Otto, Ada, Bea, Vera: in
+// its order, in the reverse and by name, a list starts elsewhere, so a list
+// that starts with Vera and Otto was put so.
 const SOURCE =
   heading(1, 'Root', '00000000-0000-0000-0000-000000000001') +
   heading(2, 'Home', '00000000-0000-0000-0000-000000000008') +
@@ -48,10 +49,10 @@ const SOURCE =
   heading(3, `Review with [[id:${VERA}][Vera]] and [[id:${OTTO}][Otto]]`, REVIEW) +
   heading(3, 'Meridian  :project:', MERIDIAN) +
   heading(3, 'Polaris  :project:', POLARIS) +
-  heading(3, 'Vera  :person:', VERA) +
   heading(3, 'Otto  :person:', OTTO) +
   heading(3, 'Ada  :person:', ADA) +
   heading(3, 'Bea  :person:', BEA) +
+  heading(3, 'Vera  :person:', VERA) +
   heading(2, 'Tags', '00000000-0000-0000-0000-000000000004') +
   heading(3, 'meeting', id(20)) +
   heading(4, 'Fields', id(21), ':KIND: fields\n') +
@@ -271,6 +272,33 @@ test('a value typed takes the mark away, and clearing it brings the mark back', 
     await page.keyboard.press('Backspace')
     await expect.poll(() => valuesOf(ws, ROW)).toBe('')
     await expect(rowMark).toBeVisible()
+  } finally {
+    await ws.close()
+  }
+})
+
+test('by keyboard, a value’s list starts with the linked nodes, and the next value’s with those left', async () => {
+  const ws = await launchWith(SOURCE)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Notebook')
+    await addTag(page, editorOf(page, /^Preparing the/u), 'meet', 'meeting')
+    await expect(markOf(page, 'Fill Attendees')).toBeVisible()
+    await openFieldFromTray(page, 'Attendees')
+    await page.keyboard.press('Enter')
+    await expect(listRows(page)).toHaveCount(4)
+    await expect(listRows(page).nth(0)).toHaveText('Vera')
+    await expect(listRows(page).nth(1)).toHaveText('Otto')
+    await page.keyboard.press('ArrowDown')
+    await expect(page.locator('.mention-autocomplete-item--selected')).toHaveText('Otto')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => valuesOf(ws, ROW)).toBe(`:attendees: ${link(OTTO, 'Otto')}\n`)
+
+    await page.keyboard.press('Enter')
+    await expect(listRows(page).first()).toHaveText('Vera')
+    // Typing filters as before.
+    await page.keyboard.type('Be')
+    await expect(listRows(page)).toHaveText(['Bea'])
   } finally {
     await ws.close()
   }

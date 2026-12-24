@@ -35,6 +35,8 @@ interface PropertyFieldProps extends Pick<PropertyValueOutlineItemProps, PassedT
   repeatable?: boolean | undefined
   /** At the empty row's end: the mark of the nodes the node's text links that it accepts (backlog #1784). */
   offerMark?: ReactNode
+  /** Those nodes still linked that it doesn't hold: first in a value's list while nothing is typed. */
+  offered?: readonly string[] | undefined
 }
 
 /** A note's first non-blank line, or nothing. */
@@ -146,6 +148,7 @@ function ValuesField({
   focusAddRowOnMount = false,
   repeatable = false,
   offerMark,
+  offered,
 }: PropertyFieldProps) {
   const { bump } = useDataVersion()
   const ctx = useOutlinerContext()
@@ -306,6 +309,7 @@ function ValuesField({
           repeatable={repeatable}
           openPickerOnMount={isDate && v.refBlockId === pickFor}
           pickerSeed={pickSeed}
+          offered={offered}
         />
       ))}
       {isEmpty && (

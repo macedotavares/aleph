@@ -30,6 +30,7 @@ import { fieldFocusKey, fieldSettingsCollapseKey, propertiesCollapseKey } from '
 import { Icon } from './Icon.js'
 import { FieldOfferMark } from './FieldOfferMark.js'
 import { useFieldOffers } from '../hooks/useFieldOffers.js'
+import { offeredLeft } from '../lib/offered-first.js'
 
 export interface BlockPropertiesSectionProps {
   blockId: string
@@ -317,6 +318,7 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
                       onToName={defBlock ? () => { toName(p) } : undefined}
                       focusAddRowOnMount={chipOpened === p.id}
                       offerMark={markFor(p, 'row')}
+                      offered={offeredLeft(fieldOffers.offers.get(p.propertyId ?? ''), fieldOffers.linked, p.values.map(v => v.refBlockId))}
                       repeatable={p.propertyType === 'date' && canTick}
                     />
                   </div>
