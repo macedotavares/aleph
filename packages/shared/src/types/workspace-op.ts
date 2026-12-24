@@ -58,9 +58,8 @@ export type WorkspaceOp =
   | { op: 'bring-back'; id: string }
   /**
    * A row whose whole text is one link, made a place of the node it links
-   * to, as its blur makes it, where a load would make it one; left a row
-   * holding the link otherwise (the redo of an edit that made it one,
-   * backlog #1914).
+   * to as its blur makes it, and left a row holding the link where the blur
+   * leaves it one (the redo of an edit that made it one, backlog #1914).
    */
   | { op: 'clone'; id: string }
   /** A new property: a field in a tag's Fields, or with no tag one a node takes by name (set_property, backlog #3). */

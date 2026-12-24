@@ -793,9 +793,9 @@ function editNode(ctx: Ctx, app: string, x: Args): ToolAnswer {
   if (redo.length === 0) throw AppError.invalidInput('text or note is needed.')
   const label = `${app}: edited ${labelOf(ctx, id)}`
   // A text of one link to a node in another place puts a place of that
-  // node where the edited node stood, as the blur does, wherever a load
-  // would (backlog #1914). Its undo takes the place away and brings the
-  // edited node back, and its redo makes the place again.
+  // node where the edited node stood, as the blur does (backlog #1914).
+  // Its undo takes the place away and brings the edited node back, and its
+  // redo makes the place again.
   const as: Ctx = { ...ctx, actor: app }
   const { done, placed } = ctx.db.transaction(() => {
     const named = new Map<string, string>()
