@@ -16,6 +16,7 @@
 // and emacs-roundtrip in org-sync. org-writer.test.ts's check of every file
 // holds the saves to the same full render, and none of the render itself.
 
+import { randomUUID } from 'node:crypto'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -36,8 +37,6 @@ import { addTag } from './services/tag-edits.js'
 import { createBlock, updateBlock } from './services/block-edits.js'
 import { addPropertyValue } from './services/block-properties.js'
 import { hideBlockField } from './services/value-removal.js'
-import { createPlacement } from './services/placement-edits.js'
-import { deleteRendering } from './services/delete-rendering.js'
 import { fieldRowId } from './services/tag-fields.js'
 import { deferredLabelsFrom, settleLabels } from './services/labels.js'
 import type { Ctx } from './services/context.js'
@@ -327,9 +326,13 @@ describe('what the job answers', () => {
       const hinge = createBlock(ws.ctx, 'Hinge', null, null, '').block.id
       addPropertyValue(ws.ctx, field, 'Hinge', hinge)
       const screw = createBlock(ws.ctx, 'Screw', null, hinge, 'a0').block.id
-      createPlacement(ws.ctx, shelf, lid, 'a0')
+      // One computer refuses this place (#1981); a merge of two computers' steps, each allowed on its own, can still leave it.
+      ws.ctx.db
+        .prepare('INSERT INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES (?, ?, ?, ?, ?, 0)')
+        .run(randomUUID(), shelf, lid, 'a0', Date.now())
       ws.check('a row placed again under a value its own row holds, beside another value with a row under it')
-      deleteRendering(ws.ctx, placementOf(ws.ctx.db, shelf, HOME))
+      // And the other computer's removal of its first place lands through a take, where no delete's rule runs.
+      ws.ctx.db.prepare('DELETE FROM placements WHERE id = ?').run(placementOf(ws.ctx.db, shelf, HOME))
       ws.check('its first place taken away')
       expect(unwrittenBlocks(ws.ctx.db)).toEqual(expect.arrayContaining([shelf, box, lid, hinge, screw]))
     }))
