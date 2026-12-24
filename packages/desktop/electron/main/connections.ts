@@ -39,6 +39,7 @@ import {
   type Written,
 } from './services/claude-desktop.js'
 import { present } from '@aleph/shared'
+import { now } from '@aleph/shared/clock'
 
 /** The socket the MCP's command speaks to, and the tools and the guide it gives while Aleph is closed. */
 export const SOCKET_FILE = 'connections.sock'
@@ -156,7 +157,7 @@ export class Connections {
   private claudeWrote(written: Written): ConnectionsState {
     if (written.ok && written.key !== null) {
       this.remember(written.key)
-      this.claudeWrittenAt = Date.now()
+      this.claudeWrittenAt = now()
     }
     return this.stateWith(written.ok || written.problem === 'not-json' || written.problem === 'not-settings' ? null : written.problem)
   }
@@ -269,7 +270,7 @@ export class Connections {
       if (!this.allowed(msg.token)) return JSON.stringify({ id, error: "The token isn't Aleph's: copy it again from Settings › Connections." })
       const app = typeof msg.app === 'string' && msg.app.trim() !== '' ? msg.app.trim() : 'An app'
       // Claude asks for the guide and the tools as it starts: a call of any kind says it reached Aleph.
-      this.heard.set(app, Date.now())
+      this.heard.set(app, now())
       if (msg.method === 'list') return JSON.stringify({ id, result: TOOLS })
       if (msg.method === 'guide') return JSON.stringify({ id, result: GUIDE })
       const answer = await this.call(app, typeof msg.tool === 'string' ? msg.tool : '', (msg.args ?? {}) as Record<string, unknown>)

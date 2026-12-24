@@ -2,7 +2,7 @@ import { historyScope } from './history-scope.js'
 import { DEFAULT_WORKSPACE_SETTINGS, FEATURES_DEFAULT, MAP_SETTINGS_DEFAULT, type AddedPlace, type Features, type MapKept, type MapSettings, type WorkspaceSettings, type WorldPlace, present } from '@aleph/shared'
 import type { LongWriteProgress, OriginChange } from '@aleph/shared'
 import { bridgeOrNone } from './bridge-or-none.js'
-import type { ConnectionStep, ConnectionsState, KeepEstimate, KeepParts, KeepProgress, KeptPage, KeptPageRef, OwnTagRole, WorkspaceOp } from '@aleph/shared'
+import type { ConnectionStep, KeepEstimate, KeepParts, KeepProgress, KeptPage, KeptPageRef, OwnTagRole, WorkspaceOp } from '@aleph/shared'
 import type { ChangeSet, ChildPlace, ChildrenWindowRead, MadeUnder, ConvertedToClone, EntriesWindowRead, ListWindow, ClearedTemplateMark, RemovedValue, RemovedRow, ReboundValue, RebindText, MoveFill, OutlineEdit, OutlineEditAnswer, Clipping, InverseRelation, MapPin, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, DayRows } from '@aleph/shared'
 import type {
   BlockView,
@@ -659,19 +659,6 @@ export function keptPagesOf(url: string): Promise<KeptPageRef[]> {
 
 export function onKeepPageProgress(callback: (progress: KeepProgress) => void): () => void {
   return typeof bridgeOrNone()?.onKeepPageProgress === 'function' ? window.aleph.onKeepPageProgress(callback) : () => {}
-}
-
-/** Settings › Connections, this Mac's (docs/plans/mcp-and-api.md); null outside the app. */
-export async function getConnections(): Promise<ConnectionsState | null> {
-  return typeof bridgeOrNone()?.getConnections === 'function' ? window.aleph.getConnections() : null
-}
-
-export async function setConnections(patch: { mcp?: boolean; api?: boolean }): Promise<ConnectionsState | null> {
-  return typeof bridgeOrNone()?.setConnections === 'function' ? window.aleph.setConnections(patch) : null
-}
-
-export async function newConnectionToken(): Promise<ConnectionsState | null> {
-  return typeof bridgeOrNone()?.newConnectionToken === 'function' ? window.aleph.newConnectionToken() : null
 }
 
 /** A connection's write, for the window's undo. */

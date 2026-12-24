@@ -804,6 +804,13 @@ export function registerIpc(deps: IpcDeps): void {
   handleFromApp('aleph:get_connections', () => deps.connections?.state() ?? null)
   handleFromApp('aleph:set_connections', (_e, patch: { mcp?: boolean; api?: boolean }) => deps.connections?.set(patch) ?? null)
   handleFromApp('aleph:new_connection_token', () => deps.connections?.newToken() ?? null)
+  // Claude Desktop's settings file (docs/plans/claude-desktop-setup.md): Set up, Remove, and Show in Finder when it can't be read.
+  handleFromApp('aleph:set_up_claude_desktop', () => deps.connections?.setUpClaudeDesktop() ?? null)
+  handleFromApp('aleph:remove_from_claude_desktop', () => deps.connections?.removeFromClaudeDesktop() ?? null)
+  handleFromApp('aleph:show_claude_desktop_file', () => {
+    const file = deps.connections?.claudeDesktopFile() ?? null
+    if (file !== null) shell.showItemInFolder(file)
+  })
   handleFromApp('aleph:set_keymap', (event, keymap: unknown) => {
     const clean = splitKeymap(readKeymap(keymap)).global
     deps.preferences?.set({ keymap: clean })

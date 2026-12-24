@@ -12,7 +12,7 @@ import { MapPieces, pieceOf, type FetchWeb } from './map/map-pieces.js'
 import { openFreeMapBase } from './map/openfreemap.js'
 import { startTileCuts } from './map/tile-cuts.js'
 import { clockOffsetArg, MAP_SCHEME } from '@aleph/shared'
-import { IS_MAC, QUITS_WITH_LAST_WINDOW, WINDOW_MATERIAL, windowControls } from './platform.js'
+import { IS_MAC, QUITS_WITH_LAST_WINDOW, WINDOW_MATERIAL, claudeDesktopFolder, windowControls } from './platform.js'
 import { app, BrowserWindow, ipcMain, nativeTheme, net, protocol, screen, session as electronSession, shell } from 'electron'
 import { WORKSPACE_LEFT_OUT_CHANNEL, WORKSPACE_RELOADED_CHANNEL, WORKSPACE_UNREAD_CHANNEL } from './ipc/graph-changed.js'
 import { existsSync, writeFileSync } from 'node:fs'
@@ -406,8 +406,12 @@ function bootstrap(): void {
     windows: () => BrowserWindow.getAllWindows(),
     exePath: app.getPath('exe'),
     scriptPath: app.isPackaged ? path.join(process.resourcesPath, 'aleph-mcp.cjs') : path.join(app.getAppPath(), 'resources', 'aleph-mcp.cjs'),
+    claudeDesktopFolder: claudeDesktopFolder(),
+    appName: app.getName(),
   })
   void connections.apply()
+  // Aleph's own entry in Claude Desktop's settings, rewritten when the app or its token moved (docs/plans/claude-desktop-setup.md).
+  connections.mendClaudeDesktop()
   // Where nodes are made, on this Mac (docs/plans/where-made.md).
   places = new Places(preferences)
   // The map's pieces (docs/plans/map-section.md): the built-in world ships in
