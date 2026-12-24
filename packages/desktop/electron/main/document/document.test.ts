@@ -25,7 +25,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { DAYS_BLOCK_ID, bucketOf, hostTimeZone, present } from '@aleph/shared'
+import { DAYS_BLOCK_ID, LIBRARY_BLOCK_ID, bucketOf, hostTimeZone, present } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { renderWorkspace } from '../org-sync/sync.js'
@@ -148,6 +148,28 @@ function phaseSource(holders: number, line: (n: number) => string): string {
     rows +
     `** Properties\n${drawer('00000000-0000-0000-0000-000000000005')}` +
     `*** stage\n${drawer(STAGE, ':TYPE: free\n')}`
+  )
+}
+
+// Backlog #92: a value's node placed under a row by a line typed outside Aleph.
+const PLACED_FILM = 'd0c92000-0000-4000-a000-000000000001'
+const PLACED_VALUE = 'd0c92000-0000-4000-a000-000000000002'
+const PLACED_LIST = 'd0c92000-0000-4000-a000-000000000003'
+const PLACED_SUMMARY = 'd0c92000-0000-4000-a000-000000000004'
+
+function valuePlacedSource(): string {
+  const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: [2026-01-05 Mon 10:00]\n:END:\n`
+  return (
+    `* Root\n${drawer('00000000-0000-0000-0000-000000000001')}` +
+    `** Home\n${drawer('00000000-0000-0000-0000-000000000008')}` +
+    `*** A film\n${drawer(PLACED_FILM)}` +
+    '**** Properties\n:PROPERTIES:\n:KIND: properties\n:END:\n' +
+    `***** [[id:${PLACED_SUMMARY}][summary]]\n` +
+    `****** A slow first act\n${drawer(PLACED_VALUE)}` +
+    `*** A list\n${drawer(PLACED_LIST)}` +
+    `**** [[id:${PLACED_VALUE}]]\n` +
+    `** Properties\n${drawer('00000000-0000-0000-0000-000000000005')}` +
+    `*** summary\n${drawer(PLACED_SUMMARY)}`
   )
 }
 
@@ -643,5 +665,14 @@ describe("the reader's calendar", () => {
       })
       expect(documentState(doc.store).blocks[day], 'the link holds the day again').toBeDefined()
     })
+  })
+
+  it('a value’s node placed under a row by a line typed outside Aleph: holds what the index holds, and what a seed of the saved files holds (backlog #92)', async () => {
+    await withDocument(({ ctx, doc }) => {
+      expect(ctx.db.prepare('SELECT parent_id FROM placements WHERE block_id = ? ORDER BY parent_id').pluck().all(PLACED_VALUE)).toEqual([LIBRARY_BLOCK_ID, PLACED_LIST])
+      const state = documentState(doc.store)
+      expect(differences(state, indexState(ctx.db))).toEqual([])
+      expect(differences(seedOfSaved(ctx.db), state)).toEqual([])
+    }, valuePlacedSource())
   })
 })
