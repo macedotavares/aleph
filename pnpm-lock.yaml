@@ -104,6 +104,9 @@ importers:
 
   packages/api:
     dependencies:
+      '@aleph/identity':
+        specifier: workspace:*
+        version: link:../identity
       '@trpc/server':
         specifier: ^11
         version: 11.12.0(typescript@5.9.3)
