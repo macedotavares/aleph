@@ -12,15 +12,15 @@
 // update a bucket once the day is over. A log or a pack is a run of records,
 // each a bucket's number and its bytes' length (32 bits each, little-endian)
 // and the bytes; a reader stops at a record cut short, which the next append
-// completes. A log starts with `ALG1` and its flags, or since #1391 with `ALG2`,
+// takes away before it writes (#1921). A log starts with `ALG1` and its flags, or since #1391 with `ALG2`,
 // its flags and its lineage's seed (64 bits, little-endian): a document takes
 // only its own lineage's logs.
 
-import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmSync, statSync, truncateSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { CLOUD_ONLY_CODE, ONLINE_ONLY_CODE, wallTime } from '@aleph/shared'
 import { readText } from '../workspace-files.js'
-import { askAway, cloudPlaceholder, onlineOnlyFile } from '../workspace-folder.js'
+import { askAway, cloudPlaceholder, mustHoldHome, onlineOnlyFile } from '../workspace-folder.js'
 import { lineageOf, olderLineage, type Lineage } from './lineage.js'
 import type { Tenure } from './role.js'
 
@@ -153,6 +153,9 @@ export interface LogFile {
 }
 
 export class DocumentFolder {
+  /** This device's log as its last append left it, whole to its end; null when the next append looks for a record cut short. */
+  private whole: { path: string; size: number } | null = null
+
   constructor(
     readonly folder: string,
     readonly device: string,
@@ -242,6 +245,7 @@ export class DocumentFolder {
     } catch {
       // why: the read only skips a write that changes nothing; a file not written yet, or one that won't read, is written below, and that write throws on its own failure.
     }
+    mustHoldHome(this.folder)
     mkdirSync(this.deviceDir, { recursive: true })
     const staged = `${path}.writing`
     writeFileSync(staged, text)
@@ -259,13 +263,42 @@ export class DocumentFolder {
     return { day, path, size: st?.size ?? 0, mtime: Math.floor(st?.mtimeMs ?? 0) }
   }
 
-  /** The records appended to the log of the day `at` falls on; a new log names `seed`, its lineage's (#1391). */
+  /**
+   * The records appended to the log of the day `at` falls on; a new log names
+   * `seed`, its lineage's (#1391). It throws unless every byte is in the log,
+   * and takes away what landed of them (#1921): a record after one cut short
+   * would read as the rest of it. Refused, as every write here, where the
+   * folder no longer holds `home.org` (#1694).
+   */
   append(records: readonly DocumentRecord[], at: number, zone: string, seed: string | null): void {
     if (records.length === 0) return
-    const { path } = this.logFile(at, zone)
+    mustHoldHome(this.folder)
+    const { path, size } = this.logFile(at, zone)
     mkdirSync(join(path, '..'), { recursive: true })
-    const head = existsSync(path) ? Buffer.alloc(0) : logHeader(0, seed)
-    appendFileSync(path, Buffer.concat([head, encodeRecords(records)]))
+    const end = this.whole?.path === path && this.whole.size === size ? size : this.wholeEnd(path, size)
+    if (end < size) truncateSync(path, end)
+    const bytes = Buffer.concat([end === 0 ? logHeader(0, seed) : Buffer.alloc(0), encodeRecords(records)])
+    this.whole = null
+    try {
+      appendFileSync(path, bytes)
+    } catch (err) {
+      try {
+        if (existsSync(path)) truncateSync(path, end)
+      } catch (cut) {
+        // why: the next append looks for the record cut short and takes it away, and a reader stops before it meanwhile.
+        console.error('[document] a log cut short could not be put back as it was:', cut)
+      }
+      throw err
+    }
+    this.whole = { path, size: end + bytes.length }
+  }
+
+  /** Where the last whole record of this device's log ends, of its `size` bytes: 0 for a log with none, or one cut short in its header. One whose header won't read throws: nothing after it would be read. */
+  private wholeEnd(path: string, size: number): number {
+    if (size === 0) return 0
+    const { end } = this.readLogFrom(path, 0)
+    if (end === 0 && size >= 16) throw new Error(`the log ${path} does not start as a log does`)
+    return end
   }
 
   /** A device's logs, this one's by default, oldest first. */
@@ -330,6 +363,7 @@ export class DocumentFolder {
 
   /** A day's log written again, folded: one update a bucket, under the lineage `seed` names. */
   writeFolded(path: string, records: readonly DocumentRecord[], seed: string | null): void {
+    mustHoldHome(this.folder)
     const staged = `${path}.folding`
     writeFileSync(staged, Buffer.concat([logHeader(FOLDED, seed), encodeRecords(records)]))
     renameSync(staged, path)
@@ -466,6 +500,7 @@ export class DocumentFolder {
 
   /** A base being written: its packs go into a folder of their own until its manifest completes it. */
   beginBase(version: string): void {
+    mustHoldHome(this.folder)
     const dir = join(this.documentDir, `${version}.partial`)
     rmSync(dir, { recursive: true, force: true })
     mkdirSync(dir, { recursive: true })
@@ -490,6 +525,7 @@ export class DocumentFolder {
    * sync service keeps online only is kept too (#1392).
    */
   finishBase(manifest: BaseManifest): void {
+    mustHoldHome(this.folder)
     const partial = join(this.documentDir, `${manifest.version}.partial`)
     writeFileSync(join(partial, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`)
     renameSync(partial, join(this.documentDir, manifest.version))

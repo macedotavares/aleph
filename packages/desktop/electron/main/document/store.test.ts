@@ -71,4 +71,39 @@ describe('the bucket store (EA13)', () => {
     expect(store.doc(0).getMap('blocks').get('x')).toBe('other 7')
     expect(present(store.snapshot(0)).pending).toBeUndefined()
   })
+
+  it('forgets the updates waiting for the log only once the log took them, and those alone (#1921)', () => {
+    const update = (n: number) => new Uint8Array([n])
+    const took: number[][] = []
+    const take = (meanwhile: () => void = () => {}) => {
+      store.handOutbox((records) => {
+        meanwhile()
+        took.push(records.map(([, bytes]) => present(bytes[0])))
+      })
+    }
+    store.keep(0, update(1))
+    store.keep(1, update(2))
+    expect(() => {
+      take(() => {
+        throw new Error('no space left')
+      })
+    }).toThrow('no space left')
+    expect(store.owesLog(), 'a log that failed leaves them').toBe(true)
+
+    // One made while the log is written waits for the next.
+    take(() => {
+      store.keep(0, update(3))
+    })
+    expect(took).toEqual([[1, 2]])
+    expect(store.owesLog()).toBe(true)
+
+    // And what a rejoin put in the outbox while the log was written (#1378).
+    take(() => {
+      store.replaceOutbox([[5, update(4)]])
+    })
+    take()
+    take()
+    expect(took).toEqual([[1, 2], [3], [4]])
+    expect(store.owesLog()).toBe(false)
+  })
 })

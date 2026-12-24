@@ -20,7 +20,7 @@ import { localDataService, rawLocalDataService } from '../../services/local-data
 import { chromeInset } from '../../lib/chrome.js'
 import { fieldAddressOf } from '../../lib/property-keys.js'
 import { edgeScrollDelta, outlineScroller } from '../../lib/edge-scroll.js'
-import { focusedRowKey, pageRows, rangeKeys, ringsFixed, topMostSelected, widenedSelection } from '../../lib/selection-rows.js'
+import { focusedRowKey, focusRowAtEnd, landingEditor, pageRows, rangeKeys, ringsFixed, ringsFrame, topMostSelected, widenedSelection } from '../../lib/selection-rows.js'
 import { ROW_FOCUSABLE, RowsModel, listsCalendar, type KnownRow, type VisibleRow } from '../../lib/visible-rows.js'
 import { contentToPlainText, parseSoleLink } from '../../lib/render-links.js'
 import { editAtKey } from '../../services/outline-edit.js'
@@ -216,11 +216,11 @@ export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement
         blurActive()
         if (!anchor) {
           anchorRef.current = key
-          setSelectedIds(new Set([key]))
+          setSelectedIds(new Set([key]), 'dismissed', 'mouse')
           return
         }
         anchorRef.current = anchor
-        setSelectedIds(new Set(rangeKeys(rows, anchor, key)))
+        setSelectedIds(new Set(rangeKeys(rows, anchor, key)), 'dismissed', 'mouse')
         return
       }
 
@@ -287,7 +287,7 @@ export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement
         const r = row.el.getBoundingClientRect()
         if (r.right >= x && r.left <= right && r.bottom >= top && r.top <= bottom) hits.add(row.key)
       }
-      setSelectedIds(hits)
+      setSelectedIds(hits, 'dismissed', 'mouse')
     }
 
     // Near the top or bottom edge the view scrolls, and the marquee keeps
@@ -380,7 +380,7 @@ export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement
               anchorRef.current = toggle
             }
           }
-          setSelectedIds(next)
+          setSelectedIds(next, 'dismissed', 'mouse')
         }
         return
       }
@@ -440,7 +440,7 @@ export function useSelectionActions(
   // lands there. Null for a shell that isn't a page (the graph's preview).
   pageId: string | null = null,
 ): React.ReactNode {
-  const { selectedIds, setSelectedIds, clear, anchorRef, actionsRef } = useSelectionContext()
+  const { selectedIds, setSelectedIds, clear, anchorRef, viaKeyboardRef, actionsRef } = useSelectionContext()
   const rowsClipboard = useRowsClipboard()
   const rowsClipboardRef = useRef(rowsClipboard)
   rowsClipboardRef.current = rowsClipboard
@@ -469,7 +469,7 @@ export function useSelectionActions(
   useEffect(() => {
     async function deleteSelected() {
       const keys = selectedIdsRef.current
-      if (keys.size === 0) return
+      if (keys.size === 0 || ringsFrame(model, keys)) return
       // Resolve each selected row-key to the action it implies:
       // - value rows  → removePropertyValue (trashing the underlying orphan
       //   leaves the value visible on next reload)
@@ -492,8 +492,7 @@ export function useSelectionActions(
         if (row.libraryEntry) libraryRows.push(row)
         else renderings.push(row)
       })
-      // `everywhere`: the Library rows' way, Delete everywhere or Keep it where it is.
-      const run = async (everywhere: boolean) => {
+      const run = async () => {
         // Wrap in blur-suppression so handleBlur on momentarily-blurred editors
         // doesn't auto-trash empty blocks or convert sole-link blocks to clones
         // (which would multiply placements per action). One history batch so
@@ -530,14 +529,14 @@ export function useSelectionActions(
             }
             // Every row in one call, one transaction and one save.
             await recordDeleteRenderings(deleting)
-            for (const row of libraryRows) await recordDissolveLibraryNode(present(row.blockId), everywhere)
+            for (const row of libraryRows) await recordDissolveLibraryNode(present(row.blockId))
           }, null)
           bump()
           clear('acted')
         })
       }
       if (libraryRows.length === 0) {
-        await run(true)
+        await run()
         return
       }
       await requestDissolveRef.current(
@@ -941,6 +940,15 @@ export function useSelectionActions(
         e.preventDefault()
         e.stopPropagation()
         extendSelection(e.key === 'ArrowUp' ? -1 : 1)
+      } else if (!viaKeyboardRef.current && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+        // After a mouse selection, ↑ lands in its top row and ↓ in its
+        // bottom row; a drag's origin editor may still hold focus (#1767).
+        const target = landingEditor(model, selectedIdsRef.current, e.key)
+        if (!target) return
+        e.preventDefault()
+        e.stopPropagation()
+        clear('dismissed')
+        focusRowAtEnd(target)
       } else if (e.key === 'Tab') {
         e.preventDefault()
         e.stopPropagation()
@@ -965,7 +973,7 @@ export function useSelectionActions(
       window.removeEventListener('keydown', handleKeyDown, true)
       actionsRef.current = null
     }
-  }, [containerRef, model, clear, bump, actionsRef, setSelectedIds, anchorRef])
+  }, [containerRef, model, clear, bump, actionsRef, setSelectedIds, anchorRef, viaKeyboardRef])
 
   // Rows on the clipboard (docs/plans/rows-on-the-clipboard.md): a copy, a
   // cut and a paste with rows selected, a paste with nothing focused, and
@@ -982,10 +990,10 @@ export function useSelectionActions(
           if (forCut) return null
           continue
         }
-        // A References entry or a search result stands for its node. A cut
-        // moves tree rows only: a Library entry's delete dissolves the node.
+        // A References entry or a search result stands for its node. A cut moves tree rows only: a
+        // Library entry's delete dissolves the node, and a year or a month holds its days (#1871).
         const listed = (row.notTreePosition && !row.placeFixed) || row.inReferences
-        if (forCut && (listed || row.libraryEntry)) return null
+        if (forCut && (listed || row.libraryEntry || row.frame)) return null
         out.push(listed ? { placementId: row.placementId, blockId, listed: true } : { placementId: row.placementId, blockId })
       }
       return out
@@ -1659,24 +1667,6 @@ interface RememberedRow {
 /** The keyboard stops in order: each row's focusables and the stops between (`lib/visible-rows.ts`). */
 function rowFocusables(model: RowsModel): HTMLElement[] {
   return model.focusables()
-}
-
-function focusRowAtEnd(target: HTMLElement): void {
-  if (target.isContentEditable) {
-    target.focus()
-    const sel = window.getSelection()
-    if (sel) {
-      const range = document.createRange()
-      range.selectNodeContents(target)
-      range.collapse(false)
-      sel.removeAllRanges()
-      sel.addRange(range)
-    }
-  } else {
-    // Pill widgets read the slot to land in on focus (see OutlinerContext).
-    target.dataset.enterSlot = 'right'
-    target.focus()
-  }
 }
 
 function focusIsLost(): boolean {

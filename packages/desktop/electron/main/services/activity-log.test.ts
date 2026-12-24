@@ -35,7 +35,7 @@ function setup(start = 1_000_000_000_000, recordActivity = true) {
   dirs.push(dir)
   const db = openActivityDb(dir)
   let t = start
-  let prefs: Preferences = { recordActivity, keymap: {}, connections: { mcp: false, api: false, token: null }, places: { on: false, precision: 'neighbourhood' }, map: { detail: 'unasked', world: 'unasked' }, features: { graph: true, map: true }, updates: { auto: true } }
+  let prefs: Preferences = { recordActivity, keymap: {}, connections: { mcp: false, api: false, token: null, claudeDesktopEntry: null }, places: { on: false, precision: 'neighbourhood' }, map: { detail: 'unasked', world: 'unasked' }, features: { graph: true, map: true }, updates: { auto: true } }
   const preferences: PreferenceStore = { get: () => prefs, set: p => { prefs = { ...prefs, ...p } } }
   const index = new Database(':memory:')
   index.exec('CREATE TABLE placements (id TEXT PRIMARY KEY, block_id TEXT NOT NULL, parent_id TEXT)')
@@ -306,5 +306,114 @@ describe('the log of an earlier build', () => {
     expect(db.prepare('SELECT at, kind, block FROM activity_events').all()).toEqual([{ at: 1, kind: 'view', block: 'a' }])
     const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").pluck().all()
     expect(tables).toEqual(['activity_events'])
+  })
+})
+
+// What the weekly review reads of the log: each page's days and its time on them.
+describe('visits', () => {
+  const HOUR = 60 * 60 * 1000
+  const MIN = 60 * 1000
+  const ZONE = 'UTC'
+  // 2026-09-14, a Monday, at noon.
+  const NOON = Date.UTC(2026, 8, 14, 12)
+  const FROM = Date.UTC(2026, 8, 14)
+  const TO = Date.UTC(2026, 8, 21)
+
+  function on(log: ReturnType<ReturnType<typeof setup>['open']>, s: ReturnType<typeof setup>, block: string, section?: string) {
+    log.report({ kind: 'view', at: s.now(), via: 'link', block, ...(section === undefined ? {} : { section }) })
+  }
+
+  it('adds up the stretches of one day, each to the next view', () => {
+    const s = setup(NOON)
+    const log = s.open()
+    on(log, s, 'a')
+    s.tick(MIN)
+    on(log, s, 'b')
+    s.tick(2 * MIN)
+    on(log, s, 'a')
+    s.tick(3 * MIN)
+    on(log, s, 'c')
+    expect(log.visits(FROM, TO, ZONE)).toEqual([
+      { page: 'a', days: [{ day: '2026-09-14', ms: 4 * MIN }] },
+      { page: 'b', days: [{ day: '2026-09-14', ms: 2 * MIN }] },
+    ])
+  })
+
+  it('counts each day a page was open, and the one still on screen up to now', () => {
+    const s = setup(NOON)
+    const log = s.open()
+    on(log, s, 'a')
+    s.tick(5000)
+    on(log, s, 'b')
+    s.tick(24 * HOUR)
+    log.windowFocus(false)
+    on(log, s, 'a')
+    s.tick(HOUR)
+    log.windowFocus(true)
+    s.tick(MIN)
+    expect(log.visits(FROM, TO, ZONE).find((p) => p.page === 'a')?.days).toEqual([
+      { day: '2026-09-14', ms: 5000 },
+      { day: '2026-09-15', ms: MIN },
+    ])
+  })
+
+  it('leaves out idle time, a locked screen and a window without focus', () => {
+    const s = setup(NOON)
+    const log = s.open()
+    on(log, s, 'a')
+    // Idle from the first minute to the eleventh.
+    s.tick(2 * MIN)
+    log.idleSample(60)
+    s.tick(10 * MIN)
+    log.idleSample(0)
+    s.tick(MIN)
+    log.system('lock')
+    s.tick(HOUR)
+    log.system('unlock')
+    s.tick(MIN)
+    log.windowFocus(false)
+    s.tick(HOUR)
+    log.windowFocus(true)
+    s.tick(MIN)
+    on(log, s, 'graph', 'graph')
+    s.tick(HOUR)
+    // One minute before the idle stretch, then 1 + 1 + 1 after it.
+    expect(log.visits(FROM, TO, ZONE)).toEqual([{ page: 'a', days: [{ day: '2026-09-14', ms: 4 * MIN }] }])
+  })
+
+  it('cuts a stretch over midnight in the zone asked for', () => {
+    // 23:30 in Lisbon, an hour ahead of UTC in September.
+    const s = setup(Date.UTC(2026, 8, 14, 22, 30))
+    const log = s.open()
+    on(log, s, 'a')
+    s.tick(HOUR)
+    log.pageGone({ window: 'main', reason: 'crashed', exitCode: 1, answer: 'reload' })
+    expect(log.visits(FROM, TO, 'Europe/Lisbon')).toEqual([
+      { page: 'a', days: [{ day: '2026-09-14', ms: 30 * MIN }, { day: '2026-09-15', ms: 30 * MIN }] },
+    ])
+    // A page opened before the week counts only its time inside it.
+    expect(log.visits(Date.UTC(2026, 8, 14, 23), TO, 'Europe/Lisbon')).toEqual([{ page: 'a', days: [{ day: '2026-09-15', ms: 30 * MIN }] }])
+  })
+
+  it('knows no page while recording was off, and none after a launch that found no close', () => {
+    const s = setup(NOON)
+    const log = s.open()
+    on(log, s, 'a')
+    s.tick(MIN)
+    log.setRecording(false)
+    s.tick(HOUR)
+    log.setRecording(true)
+    s.tick(HOUR)
+    on(log, s, 'b')
+    s.tick(MIN)
+    log.system('unlock')
+    s.tick(5 * HOUR)
+    // A second launch, with no close before it.
+    const again = s.open()
+    s.tick(HOUR)
+    expect(again.visits(FROM, TO, ZONE)).toEqual([
+      { page: 'a', days: [{ day: '2026-09-14', ms: MIN }] },
+      { page: 'b', days: [{ day: '2026-09-14', ms: MIN }] },
+    ])
   })
 })

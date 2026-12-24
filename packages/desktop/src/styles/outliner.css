@@ -2354,6 +2354,67 @@ code.inline-code {
   color: transparent;
 }
 
+/* The weekly review (docs/plans/weekly-review.md): the week's title with the
+   arrows to the week before and after, then three lists, each name the node's
+   own row under its tag, indented as a view's group labels are. */
+.week-review-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-5);
+  margin-bottom: var(--space-5);
+}
+
+.week-review-arrows {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.week-review-heading {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-4);
+  margin: var(--space-7) 0 0;
+  font-size: var(--type-heading-size);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text-strong);
+}
+
+.week-review-count {
+  font-size: var(--type-caption-size);
+  font-weight: var(--weight-regular);
+  color: var(--ink-muted);
+}
+
+.week-review-none,
+.week-review-capped {
+  padding-left: 24px;
+}
+
+.week-review-capped {
+  font-size: var(--type-caption-size);
+  color: var(--ink-muted);
+}
+
+.week-review-days {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-5);
+  margin-top: var(--space-4);
+  padding-left: 24px;
+  font-size: var(--type-caption-size);
+  color: var(--ink-muted);
+}
+
+.references-entry-note {
+  margin-left: var(--space-4);
+  align-self: center;
+  white-space: nowrap;
+  font-size: var(--type-caption-size);
+  color: var(--ink-muted);
+}
+
 /* The Trash (TV1, docs/plans/trash-view.md): a section title and Empty
    trash on one line, then each trashed block as a references entry: a line
    with its path, when it went and its two actions, then the row read-only,
@@ -3193,11 +3254,15 @@ span.file-chip-thumb {
   -webkit-user-drag: none;
 }
 
-.attachment-lightbox-image.is-animating {
-  transition:
-    width var(--motion-base) var(--ease-out),
-    height var(--motion-base) var(--ease-out),
-    transform var(--motion-base) var(--ease-out);
+/* A zoom step changes the picture's scale, which lands at once under reduced
+   motion (motion rule 7, backlog #1953). */
+@media (prefers-reduced-motion: no-preference) {
+  .attachment-lightbox-image.is-animating {
+    transition:
+      width var(--motion-base) var(--ease-out),
+      height var(--motion-base) var(--ease-out),
+      transform var(--motion-base) var(--ease-out);
+  }
 }
 
 .attachment-lightbox-image.is-zoom-in {
@@ -3795,11 +3860,16 @@ span.file-chip-thumb {
   text-wrap: balance;
 }
 
-/* A path is one box: it takes a line of its own before it breaks, and breaks
-   only when it is longer than the column. */
-.workspace-setup-sub code {
+/* A path is one box, with the mark that follows it: it takes a line of its
+   own before it breaks, and breaks only when it is longer than the column. */
+.workspace-setup-path {
   display: inline-block;
   max-width: 100%;
+}
+
+.workspace-setup-sub code {
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
   font-family: var(--font-code);
   font-size: var(--type-caption-size);
   background: var(--surface-hover);
@@ -4149,8 +4219,11 @@ span.file-chip-thumb {
   padding: 8px 8px 2px;
 }
 
-.global-search-group-note {
-  padding: 0 10px 6px;
+/* That search by meaning is still getting ready, under everything else in the
+   box: it comes and goes on its own, and the results never move for it. */
+.global-search-status {
+  padding: 8px 16px;
+  border-top: 1px solid var(--rule);
   font-size: var(--type-caption-size);
   color: var(--ink-muted);
 }
@@ -4783,7 +4856,8 @@ span.file-chip-thumb {
   /* Sits above .main-titlebar so its right edge "pushes" the button row
      during the open/close animation rather than letting it ride on top. */
   z-index: 22;
-  transition: transform var(--motion-travel) var(--ease-spring);
+  /* The opacity is writing mode's: the chrome comes back over `base`. */
+  transition: transform var(--motion-travel) var(--ease-spring), opacity var(--motion-base) var(--ease-out);
 }
 
 /* The veil, on a layer of its own beneath the sidebar's content (D116). A
@@ -4890,7 +4964,7 @@ span.file-chip-thumb {
   background: transparent;
   user-select: none;
   -webkit-user-select: none;
-  transition: left var(--motion-travel) var(--ease-spring);
+  transition: left var(--motion-travel) var(--ease-spring), opacity var(--motion-base) var(--ease-out);
   /* New stacking context so ::before's z-index: -1 stays inside this box. */
   isolation: isolate;
 }
@@ -5236,8 +5310,14 @@ span.file-chip-thumb {
 }
 
 .sidebar-lists .sidebar-section-body {
+  /* A row's focus ring stands 4px outside it, and the mask cuts at this box's
+     edges: the box reaches 4px over the head's foot and 4px past its last row,
+     and the rows stay where they were (#1883). */
+  --ring-room: 4px;
+  margin-block: calc(-1 * var(--ring-room));
+  padding-block: var(--ring-room);
   view-timeline: --sidebar-rows block;
-  view-timeline-inset: var(--sidebar-head-height) 0;
+  view-timeline-inset: calc(var(--sidebar-head-height) - var(--ring-room)) 0;
   /* The fade grows with the cut, so rows at rest under their head draw whole. */
   mask-image: linear-gradient(to bottom, transparent var(--rows-cut), #000 calc(var(--rows-cut) + min(var(--rows-cut), var(--space-6))));
   animation: sidebar-rows-cut linear both;
@@ -5328,6 +5408,19 @@ span.file-chip-thumb {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* The name's box reaches back over the node's icon, so the focus ring goes
+   round both, and a press on the icon opens the node as one on its name does.
+   The room is the icon's box and its gap (`.node-icon--row`). */
+.sidebar-outline .node-icon--row + .block-title-cell .sidebar-row-name {
+  --name-lead-room: calc(var(--doc-heading-size, var(--type-body-size)) * 1.25 + 4px);
+  margin-left: calc(-1 * var(--name-lead-room));
+  padding-left: var(--name-lead-room);
+}
+
+.sidebar-outline .node-icon--row {
+  pointer-events: none;
 }
 
 .sidebar-row-name:hover {
@@ -5872,7 +5965,8 @@ span.file-chip-thumb {
    affordance in the app (search-panel clause adders, property-tray
    re-adders, etc.). One look across surfaces; consumers just nest
    text/icons. See DashedAddButton.tsx. */
-.dashed-add-button {
+.dashed-add-button,
+.dashed-add-button-pair {
   background: transparent;
   border: 1px dashed var(--color-border-strong);
   color: var(--color-text-muted);
@@ -5885,7 +5979,8 @@ span.file-chip-thumb {
   line-height: var(--type-caption-leading);
 }
 
-.dashed-add-button:hover:not(:disabled) {
+.dashed-add-button:hover:not(:disabled),
+.dashed-add-button-pair:has(> .dashed-add-button:hover:not(:disabled)) {
   border-color: var(--color-accent-border-focus);
   color: var(--color-accent);
   background: var(--color-accent-bg-faint);
@@ -5894,6 +5989,48 @@ span.file-chip-thumb {
 .dashed-add-button:disabled {
   opacity: 0.5;
   cursor: default;
+}
+
+/* A chip with a control at its right end (an empty property's mark, backlog
+   #1784): one outline holding two buttons, since a button can't hold
+   another. The chip's own button keeps its left padding and lights the
+   whole outline on hover; the control is a small round button 1px inside
+   the outline's end, its glyph at the chip's icon size, with a hover of
+   its own. The outline is as tall as a chip alone. */
+.dashed-add-button-pair {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 1px 0 0;
+  cursor: default;
+}
+
+.dashed-add-button-pair > .dashed-add-button,
+.dashed-add-button-pair > .dashed-add-button:hover:not(:disabled) {
+  padding: 2px 2px 2px 10px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+}
+
+.field-offer-mark--chip {
+  font-size: var(--icon-xs);
+}
+
+/* At the end of an empty value's row, a glyph on a line of text. The row
+   keeps the width before it, so its hover wash ends where the mark starts. */
+.field-offer-mark--row {
+  font-size: var(--icon-sm);
+}
+
+.outline-item-add-ends {
+  display: flex;
+  align-items: center;
+}
+
+.outline-item-add-ends > .outline-item-add-row {
+  flex: 1;
+  min-width: 0;
 }
 
 .property-table-row {
@@ -6599,12 +6736,13 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
      `position: fixed` plus left/top. `z-index` records which layer this
      popup belongs to; the inline style wins over it and over the floor. */
   z-index: 1000;
-  /* One size, whatever the list holds (#1619): the popover shrank and grew
-     with its results as you typed, and moved the field with it. It is held
-     to the room the window has (`float` reads the cap and lowers it). */
+  /* As tall as its rows, up to 320 px (#1938), and no shorter once it has
+     been taller (#1619): the popover shrank and grew with its results as you
+     typed, and moved the field with it. `PickerPopover` holds the tallest
+     height as the surface's `min-height`. The cap is held to the room the
+     window has (`float` reads it and lowers it). */
   width: 380px;
   max-width: calc(100vw - 2 * var(--space-6));
-  height: 320px;
   max-height: 320px;
   padding: var(--space-4);
   /* The field stands above the list and only the list scrolls, as a menu's
@@ -6612,6 +6750,13 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+}
+
+.picker-popover.is-loading {
+  /* Not seen until its first list is in, so it opens at the height its rows
+     give it and its pop (the design system's, D29) plays at that height. */
+  animation: none;
+  opacity: 0;
 }
 
 .picker-body {
@@ -8031,6 +8176,8 @@ button.day-heading-label:hover {
   background: var(--color-bg);
   border-left: 1px solid var(--color-border-soft);
   z-index: 19;
+  /* Writing mode's: the pane comes back over `base`. */
+  transition: opacity var(--motion-base) var(--ease-out);
 }
 
 .side-pane-bar {
@@ -8188,6 +8335,14 @@ button.day-heading-label:hover {
    types into a field kept out of sight. */
 .settings-workspace-name {
   width: 180px;
+}
+
+/* The line under the name's row when a rename left the folder as it was
+   (#1694): the row's own text in a block of its own. It appears in place,
+   with no motion, as the page's other notice lines do. */
+.workspace-rename-notice {
+  display: block;
+  margin-top: var(--space-2);
 }
 
 /* The emoji's remove button sits inside its box, at its right, as a search

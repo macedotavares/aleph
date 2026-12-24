@@ -2,7 +2,7 @@
 // each holder's field names the heading it lists under on the page of the
 // node it names, as `sectionsByField` answers on the Mac, a node placed
 // twice or more outside the Library and Favorites lists its places'
-// parents, the oldest place first (a done task its list hides is named in
+// parents, the oldest parent first (a done task its list hides is named in
 // that list's `hiddenRows`, backlog #1819), and a place carries its
 // coordinates.
 
@@ -62,7 +62,7 @@ const SOURCE =
   h(3, 'A loose row', LOOSE, `:loose: ${garden}\n`) +
   h(3, 'Seed list', SEEDS) +
   h(3, 'Bed B', BED_B) +
-  h(3, 'Bed C', BED_C) +
+  h(3, 'Bed C', BED_C).replace(STAMP, '[2026-09-29 Tue 12:00]') +
   `*** [[id:${COMPOST}][Compost bin]]\n` +
   h(3, 'Picnic spot', PICNIC, ':GEO: 38.7486,-9.1452\n:RADIUS: 200\n') +
   h(3, 'Errands', ERRANDS, ':FILTER: hide-done\n') +
@@ -101,7 +101,8 @@ function workspace(): { db: Database; ctx: Ctx } {
   const opened = openWorkspaceIndex(join(root, 'index'), folder, { load, loadVersion: 'b', zone: hostTimeZone() })
   if (!opened.ok) throw opened.error
   const ctx: Ctx = { db: opened.db, requestOrgSync: () => {} }
-  // Bed C's place is made first and dated later, so the order is by age and never by when the row went in.
+  // Bed C is the older bed, and its place the later one: the order is by the parents' age, which a load reads back
+  // (backlog #1816), and never by when a place was made.
   const later = Date.now() + 2 * 86_400_000
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(later)
@@ -135,11 +136,11 @@ describe('a page’s relations, on the phone (backlog #1801)', () => {
     }
   })
 
-  it('lists a node’s places by age, leaving out Favorites, and none for a node in the Library and one place', () => {
+  it('lists a node’s places by their parents’ age, leaving out Favorites, and none for a node in the Library and one place', () => {
     const { db, ctx } = workspace()
     try {
       const s = snapshotOf(ctx)
-      expect(present(s.nodes[SEEDS]).places).toEqual([HOME_BLOCK_ID, BED_B, BED_C])
+      expect(present(s.nodes[SEEDS]).places).toEqual([BED_C, HOME_BLOCK_ID, BED_B])
       expect(present(s.nodes[COMPOST]).places).toBeUndefined()
       expect(present(s.nodes[GARDEN]).places).toBeUndefined()
       expect(snapshotProblems(s)).toEqual([])
@@ -157,7 +158,7 @@ describe('a page’s relations, on the phone (backlog #1801)', () => {
       expect(present(s.nodes[ERRANDS]).hiddenRows).toEqual([LETTER, WATER])
       // One place: the hidden rows say it, so no key says it again (backlog #1819).
       expect(present(s.nodes[LETTER]).places).toBeUndefined()
-      // Two places, one hidden: both, as any node with two (a fresh load stamps them with one time).
+      // Two places, one hidden: both, as any node with two (their parents were made at one time).
       expect([...(present(s.nodes[WATER]).places ?? [])].sort()).toEqual([ERRANDS, WEEK].sort())
       expect(snapshotProblems(s)).toEqual([])
     } finally {

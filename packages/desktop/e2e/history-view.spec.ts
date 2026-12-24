@@ -126,6 +126,49 @@ test('a page as it was, read-only, and Restore inside it', async () => {
 // A row left is a version (the answer, 2026-10-18): two rows edited one
 // after the other are two versions, there as soon as History opens, with no
 // quit and no thirty seconds of quiet.
+test('Tab from a row reaches the bar, and Shift+Tab goes back to the row', async () => {
+  const ws = await launchWith(SOURCE)
+  try {
+    let page = ws.page
+    await openProject(page)
+    const budget = () => page.locator(`.app-main .outline-item-row[data-row-block-id="${BUDGET}"] .block-editor-input`)
+    for (const typed of [' one', ' two']) {
+      await budget().click()
+      await page.keyboard.press('ControlOrMeta+ArrowRight')
+      await page.keyboard.type(typed)
+      await page.waitForTimeout(1_500)
+      page = await ws.relaunch()
+      await expect(page.locator('.hoist-title')).toContainText('Project')
+    }
+    await page.locator('.hoist-title').click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'History' }).click()
+    await expect(rowWithText(page, 'Budget one two')).toHaveClass(/is-history-changed/)
+    const older = page.locator('.history-bar .btn', { hasText: 'Older' })
+    const newer = page.locator('.history-bar .btn', { hasText: 'Newer' })
+
+    await budget().click()
+    await expect(budget()).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(older).toBeFocused()
+    await page.keyboard.press('Shift+Tab')
+    await expect(budget()).toBeFocused()
+
+    // The bar works from the keyboard: Older shows the version before, and Tab goes on along it.
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Enter')
+    await expect(rowWithText(page, 'Budget one two')).toHaveCount(0)
+    await expect(rowWithText(page, 'Budget one')).toBeVisible()
+    await expect(newer).toBeEnabled()
+    await budget().click()
+    await page.keyboard.press('Tab')
+    await expect(page.locator('.history-bar button:focus')).toHaveCount(1)
+    // Nothing moved: Tab indented no row.
+    expect(org(ws)).toMatch(/^\*{4} Budget one two$/mu)
+  } finally {
+    await ws.close()
+  }
+})
+
 test('each row left is a version of its own, there when History opens', async () => {
   const ws = await launchWith(SOURCE)
   try {

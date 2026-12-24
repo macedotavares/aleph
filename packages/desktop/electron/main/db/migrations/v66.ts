@@ -1,8 +1,9 @@
 import type { Database } from 'better-sqlite3'
 
-// A list's numbers (docs/plans/numbered-rows.md): its rows show their place
-// in it, worked out in the window. Written to the list's drawer as
-// `:NUMBERED: t`.
+// The weekly review's Finished list reads a repeating task by the last time it
+// was done (docs/plans/weekly-review.md): a repeating task sets its box again,
+// so `closed_at` is empty and `last_repeat` is what says when.
+
 export function v66(db: Database): void {
-  db.exec('ALTER TABLE block_views ADD COLUMN numbered INTEGER NOT NULL DEFAULT 0')
+  db.exec('CREATE INDEX idx_blocks_last_repeat ON blocks(last_repeat) WHERE last_repeat IS NOT NULL')
 }

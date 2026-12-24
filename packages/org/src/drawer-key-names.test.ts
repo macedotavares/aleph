@@ -64,6 +64,7 @@ const ALEPH_KEYS = [
   'NOTER_DOCUMENT',
   'TRASHED',
   'TRASHED_FROM',
+  'VALUE_LABEL',
 ]
 
 const ORG_KEYS = [

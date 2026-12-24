@@ -223,6 +223,8 @@ export class WorkspaceDocument {
   private parked = false
   /** A take the jobs process imported, landing in the index in steps. */
   private takeApply: Landing | null = null
+  /** Whether the outbox may hold what a log refused, before this open or since: the next poll writes it (#1921). */
+  private logOwed = true
   /** Whether the log said once that this document, joined before lineages, writes no base. */
   private lineageless = false
 
@@ -499,7 +501,6 @@ export class WorkspaceDocument {
     console.log(`[document] ${what}: ${applied.blocks.length} blocks, ${applied.lists} lists and ${applied.settings} settings written${unheld}`)
   }
 
-
   /** Every record, list and settings row read again: the index may hold what the document doesn't. */
   readWhole(): void {
     this.triggers.everything()
@@ -755,13 +756,13 @@ export class WorkspaceDocument {
   }
 
   private writeLog(): void {
-    if (this.store.meta('apartLogs') === '1') this.retireOwnLogs()
-    const records = this.store.takeOutbox()
-    if (records.length === 0) return
     try {
-      this.folder.append(records, this.now(), this.opts.zone, this.lineage()?.seed ?? null)
+      if (this.store.meta('apartLogs') === '1') this.retireOwnLogs()
+      this.store.handOutbox(records => { this.folder.append(records, this.now(), this.opts.zone, this.lineage()?.seed ?? null) })
+      this.logOwed = false
     } catch (err) {
-      // Kept in the buckets: the base will hold them.
+      // Kept in the outbox: the next save or poll tries again (#1921).
+      this.logOwed = true
       console.error('[document] the log could not be written:', err)
     }
   }
@@ -769,15 +770,14 @@ export class WorkspaceDocument {
   // --- another device's writes ---------------------------------------------------
 
   /**
-   * Another device's updates that the folder holds and this one hasn't
-   * taken (§5): each log read from where the last take stopped, a log
-   * folded since read whole (what it repeats imports as nothing), imported
-   * into the buckets, and what they changed written into the index. What
-   * this device wrote is in the document first, so the index takes the
-   * merge. Null when nothing new came.
+   * Another device's updates that the folder holds and this one hasn't taken (§5): each log read from where the last
+   * take stopped, a log folded since read whole (what it repeats imports as nothing), imported into the buckets, and
+   * what they changed written into the index. What this device wrote is in the document first, so the index takes the
+   * merge. Null when nothing new came. First, this device's own log takes what it refused before (#1921).
    */
   take(): Applied | null {
     if (this.closed || this.seeding !== null || !this.db.open) return null
+    if (this.logOwed) this.writeLog()
     const byBucket = new Map<number, Array<{ device: string; bytes: Uint8Array }>>()
     const heard: Array<[device: string, log: LogFile, h: Heard]> = []
     for (const read of unheardLogs(this.folder, this.store)) {
@@ -1004,13 +1004,13 @@ export class WorkspaceDocument {
 
   /** A rejoin landed (#1378): the old log retired, the lineage named, and said. */
   private rejoined(version: string, names: number): void {
-    this.retireOwnLogs()
+    if (this.store.meta('apartLogs') === '1') this.retireOwnLogs()
     this.writeFacts()
     this.joined = 'rejoined'
     console.warn(`[document] joined the workspace's document again from base ${version}: ${String(names)} names written`)
   }
 
-  /** This device's log from before a rejoin retired (`DocumentFolder.retireLogs`); a stop before the end has `writeLog` run it again. */
+  /** This device's log from before a rejoin retired (`DocumentFolder.retireLogs`), once: what a close mid-landing logged after it stays (#1921). */
   private retireOwnLogs(): void {
     this.folder.retireLogs(this.now(), this.opts.zone, this.lineage()?.seed ?? null)
     this.store.setMeta('apartLogs', null)

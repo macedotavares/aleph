@@ -351,11 +351,11 @@ const HANDLERS: Handlers = {
   },
   dissolveLibraryNode: async (svc, cmd, dir, rebase) => {
     if (dir === 'undo') await svc.undissolveLibraryNode(cmd.receipt)
-    else cmd.receipt = await svc.dissolveLibraryNode(cmd.receipt.blockId, cmd.receipt.everywhere !== undefined)
-    // The rows it rewrote show the text they take, open in an editor too,
-    // so leaving one writes nothing back over it (01a1fc2e-e39b).
+    else cmd.receipt = await svc.dissolveLibraryNode(cmd.receipt.blockId)
+    // The mentions it rewrote show the text they take, open in an editor
+    // too, so leaving one writes nothing back over it (01a1fc2e-e39b).
     mirrorBlockTexts(
-      [...cmd.receipt.standIns, ...cmd.receipt.mentions].map((r) => ({ id: r.blockId, content: dir === 'undo' ? r.before : r.after })),
+      cmd.receipt.mentions.map((r) => ({ id: r.blockId, content: dir === 'undo' ? r.before : r.after })),
       rebase,
     )
   },
@@ -471,9 +471,11 @@ const HANDLERS: Handlers = {
     // before, when nothing else held it) comes back as the value takes it.
     if (dir === 'undo') {
       if (cmd.oldRefBlockId !== null) {
-        // A value the pick listed in the Trash comes back with the text it held at the pick.
+        // A value the pick listed in the Trash comes back with the text it held at the pick. The value takes
+        // back the node it held as it stands: a typed link's typing, in the same step, goes back after (#1928).
         const back = await svc.rebindPropertyValueRef(cmd.valueId, cmd.oldRefBlockId, cmd.oldLabel, (cmd.trashedOld ?? null) !== null, {
           back: cmd.replacedOld ?? null,
+          exact: true,
         })
         cmd.trashedNew = back.trashed
       }

@@ -1,4 +1,5 @@
 import type { AppView, Section } from '../contexts/NavigationContext.js'
+import { isIsoDate } from '@aleph/shared'
 import type { HelperTool } from '../contexts/HelperPaneContext.js'
 import type { SideTabId, SideViewId } from './side-tabs.js'
 
@@ -53,6 +54,11 @@ function isText(v: unknown): v is string {
   return typeof v === 'string' && v !== ''
 }
 
+/** The weekly review's view for a kept week, or null. */
+function readReview(week: unknown): AppView | null {
+  return week === null || isIsoDate(week) ? { type: 'review', week } : null
+}
+
 /** A view as the navigation holds one, or null. */
 export function readView(v: unknown): AppView | null {
   if (!isRecord(v)) return null
@@ -63,6 +69,7 @@ export function readView(v: unknown): AppView | null {
     if (focus !== undefined && !isText(focus)) return null
     return focus === undefined ? { type: 'section', section: section as Section } : { type: 'section', section: section as Section, focusBlockId: focus }
   }
+  if (v['type'] === 'review') return readReview(v['week'])
   if (v['type'] === 'block') {
     const { rootId, blockId, hoistStack, pathFrom } = v
     if (!isText(rootId) || !isText(blockId) || !Array.isArray(hoistStack) || !hoistStack.every(isText)) return null
@@ -154,4 +161,26 @@ export function readKeptSide(workspace: string): KeptSide | null {
 /** Keeps the side pane's tabs; none, and the pane opens closed. */
 export function keepSide(workspace: string, kept: KeptSide | null): void {
   store(sideKey(workspace), kept ?? { tabs: [] })
+}
+
+/**
+ * What `storage` kept under `from` now under `to`, once: a key `to` already
+ * holds is newer and stays, and `from` is gone either way (#1694, a
+ * workspace's folder renamed). Storage out of reach moves nothing.
+ */
+export function moveStoredKey(storage: Storage, from: string, to: string): void {
+  try {
+    const kept = storage.getItem(from)
+    if (kept === null) return
+    if (storage.getItem(to) === null) storage.setItem(to, kept)
+    storage.removeItem(from)
+  } catch {
+    // why: out of reach: the window opens as it does with nothing kept for the new path.
+  }
+}
+
+/** The window's tabs and the side pane's, kept for the workspace at `from`, move to the workspace's folder at `to` (#1694). */
+export function moveKeptTabs(from: string, to: string): void {
+  moveStoredKey(keptIn(), tabsKey(from), tabsKey(to))
+  moveStoredKey(keptIn(), sideKey(from), sideKey(to))
 }

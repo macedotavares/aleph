@@ -91,6 +91,7 @@ import * as trash from '../services/trash.js'
 import * as valueRemoval from '../services/value-removal.js'
 import * as selectionFields from '../services/selection-fields.js'
 import * as trashView from '../services/trash-view.js'
+import * as weekReviews from '../services/week-review.js'
 import * as tagContainers from '../services/tag-containers.js'
 import * as tagColors from '../services/tag-colors.js'
 import * as nodeLooks from '../services/node-looks.js'
@@ -124,6 +125,7 @@ import * as sidebar from '../services/sidebar.js'
 import * as views from '../services/views.js'
 import * as viewFields from '../services/view-fields.js'
 import * as fieldMentions from '../services/field-mentions.js'
+import * as fieldOffers from '../services/field-offers.js'
 import * as fieldDefaults from '../services/field-defaults.js'
 import * as fieldFromParent from '../services/field-from-parent.js'
 import * as quickCapture from '../services/quick-capture.js'
@@ -156,7 +158,13 @@ const UNCHECKED: Record<string, Handler> = {
   // child tags of the block it is made under (tag-children.ts).
   create_block: (c, x) => {
     const origin = a<string | undefined>(x, 'origin')
-    const made = blockEdits.createBlock(c, a(x, 'content'), a(x, 'blockType'), a(x, 'parentId'), a(x, 'position'), origin !== undefined ? { origin } : {})
+    const after = a<string | undefined>(x, 'after')
+    const before = a<string | undefined>(x, 'before')
+    const made = blockEdits.createBlock(c, a(x, 'content'), a(x, 'blockType'), a(x, 'parentId'), a(x, 'position'), {
+      ...(origin !== undefined ? { origin } : {}),
+      ...(after !== undefined ? { after } : {}),
+      ...(before !== undefined ? { before } : {}),
+    })
     const took = tagChildren.applyChildTags(c, a<string | null>(x, 'parentId'), made.block.id)
     return took.length === 0 ? made : { ...made, tags: [...(made.tags ?? []), ...took] }
   },
@@ -425,7 +433,7 @@ const UNCHECKED: Record<string, Handler> = {
   // The Library files itself (O7): deletes and link targets go through it.
   delete_rendering: (c, x) => deleteRendering(c, a(x, 'placementId')),
   delete_renderings: (c, x) => deleteRenderings(c, a(x, 'placementIds')),
-  dissolve_library_node: (c, x) => libraryDissolve.dissolveLibraryNode(c, a(x, 'blockId'), a<boolean | undefined>(x, 'everywhere') === true),
+  dissolve_library_node: (c, x) => libraryDissolve.dissolveLibraryNode(c, a(x, 'blockId')),
   undissolve_library_node: (c, x) => {
     libraryDissolve.undissolveLibraryNode(c, a(x, 'receipt'))
   },
@@ -558,6 +566,8 @@ const UNCHECKED: Record<string, Handler> = {
 
   // --- a mention into a field value (FD1, docs/plans/fields.md) --------------
   fields_taking_node: (c, x) => fieldMentions.fieldsTakingNode(c, a(x, 'holderId'), a(x, 'nodeId')),
+  // An empty property filled from the links in its node's text (backlog #1784).
+  field_offers: (c, x) => fieldOffers.fieldOffers(c, a(x, 'blockId')),
 
   // --- quick capture (W2, docs/plans/tabs-and-windows.md) --------------------
   file_capture: (c, x) => quickCapture.fileCapture(c, a<CaptureDraft>(x, 'draft')),
@@ -567,6 +577,10 @@ const UNCHECKED: Record<string, Handler> = {
   get_record_activity: (c) => c.activity?.isRecording() ?? false,
   set_record_activity: (c, x) => c.activity?.setRecording(a<boolean>(x, 'on')),
   list_recent_nodes: (c, x) => sidebar.recentNodes(c, a<number>(x, 'limit')),
+
+  // --- the weekly review (docs/plans/weekly-review.md) ----------------------
+  week_review: (c, x) => weekReviews.weekReview(c, a(x, 'week')),
+  week_review_group: (c, x) => weekReviews.weekReviewGroup(c, a(x, 'week'), a(x, 'list'), a(x, 'tag')),
 
   // --- a node's history (H2, docs/plans/history.md) ---------------------------
   // Always the live workspace's, history open or not (`ipc/index.ts`).

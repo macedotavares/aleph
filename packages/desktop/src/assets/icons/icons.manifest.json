@@ -71,6 +71,11 @@
         "regular"
       ]
     },
+    "calendar_checkmark": {
+      "16": [
+        "regular"
+      ]
+    },
     "calendar_ltr": {
       "16": [
         "regular",
@@ -319,6 +324,14 @@
       "16": [
         "regular",
         "filled"
+      ]
+    },
+    "mention": {
+      "12": [
+        "regular"
+      ],
+      "16": [
+        "regular"
       ]
     },
     "molecule": {

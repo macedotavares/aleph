@@ -93,6 +93,13 @@ export interface OrgBlock {
    * (#1830). Absent when it named none.
    */
   bareValueIds?: string[]
+  /**
+   * `:VALUE_LABEL:`, on a value's heading in a Properties outline: the
+   * holder's value shows the node under a label of its own, which the
+   * heading's text, the node's, can't hold (backlog #1862). Unescaped.
+   * Absent when the value shows the node's name.
+   */
+  valueLabel?: string
   /** `:TYPE:`, property definitions only. */
   propType: string | null
   /** `:MULTI:`. Strict equality with the literal "true". */
@@ -455,6 +462,9 @@ export const RESERVED_KEYS: readonly string[] = [
   'TRASHED_MENTION',
   'TRASHED_VALUE',
   'TRASHED_FIELD',
+  // A value's own label, on the node its holder writes in full in its
+  // Properties outline, whose heading holds the node's text (backlog #1862).
+  'VALUE_LABEL',
 ]
 
 /**

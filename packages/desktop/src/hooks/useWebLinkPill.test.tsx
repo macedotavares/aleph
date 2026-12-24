@@ -30,20 +30,19 @@ vi.mock('../contexts/NavigationContext.js', async (importOriginal) => ({
 }))
 
 interface Options {
-  fileChips?: boolean
   inPlace?: { shownPage: string | null; toggle: (pageId: string) => void; open: (pageId: string) => void }
   readOnly?: boolean
 }
 
 const seen = { pressed: false, open: [] as boolean[] }
 
-function Harness({ fileChips = false, inPlace, readOnly = false }: Options) {
+function Harness({ inPlace, readOnly = false }: Options) {
   const ref = useRef<HTMLDivElement>(null)
   const pills = useWebLinkPill({
     divRef: ref,
     blockId: 'b1',
     readOnly,
-    otherChips: fileChips ? { onRemove: () => {}, onActivate: () => {} } : undefined,
+    otherChips: { onRemove: () => {}, onActivate: () => {} },
     inPlace,
   })
   seen.open.push(webLinkOverlaysOpen(pills))
@@ -187,19 +186,16 @@ describe('useWebLinkPill', () => {
     expect(jumpToBlock).not.toHaveBeenCalled()
   })
 
-  it('ArrowLeft beside a file chip selects it where the row has file chips, and nothing where it has none', () => {
-    for (const fileChips of [true, false]) {
-      const { editor, chip, before, unmount } = mount({ fileChips })
-      editor.focus()
-      const range = document.createRange()
-      range.setStart(before, 0)
-      range.collapse(true)
-      window.getSelection()?.removeAllRanges()
-      window.getSelection()?.addRange(range)
-      fireEvent.keyDown(editor, { key: 'ArrowLeft' })
-      expect(chip.dataset['selected'] === 'true').toBe(fileChips)
-      unmount()
-    }
+  it('ArrowLeft beside a file chip selects it, in a row and in a title alike (#1794)', () => {
+    const { editor, chip, before } = mount()
+    editor.focus()
+    const range = document.createRange()
+    range.setStart(before, 0)
+    range.collapse(true)
+    window.getSelection()?.removeAllRanges()
+    window.getSelection()?.addRange(range)
+    fireEvent.keyDown(editor, { key: 'ArrowLeft' })
+    expect(chip.dataset['selected']).toBe('true')
   })
 
   it('a press on the pill of a read-only editor is left to the editor', async () => {
