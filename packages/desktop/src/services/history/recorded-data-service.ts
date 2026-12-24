@@ -402,7 +402,7 @@ export class RecordedLocalDataService implements LocalDataService {
     blockType: string | null,
     parentId: string | null,
     position: string,
-    opts?: { origin?: string },
+    opts?: { origin?: string; after?: string; before?: string },
   ): Promise<BlockWithPlacement> {
     const result = await this.raw.createBlock(content, blockType, parentId, position, opts)
     push({
@@ -410,7 +410,8 @@ export class RecordedLocalDataService implements LocalDataService {
       blockId: result.block.id,
       placementId: result.placement.id,
       parentId,
-      position,
+      // The key the main process chose, when it did (`after`, `before`).
+      position: opts?.after !== undefined || opts?.before !== undefined ? result.placement.position : position,
       content,
       blockType,
     }, result.block.id)
@@ -746,6 +747,7 @@ export class RecordedLocalDataService implements LocalDataService {
   getBlockView(blockId: string): Promise<BlockView | null> { return this.raw.getBlockView(blockId) }
   viewFieldIds(blockId: string): Promise<string[]> { return this.raw.viewFieldIds(blockId) }
   fieldsTakingNode(holderId: string, nodeId: string) { return this.raw.fieldsTakingNode(holderId, nodeId) }
+  fieldOffers(blockId: string) { return this.raw.fieldOffers(blockId) }
   // Quick capture's row is the window's own: it comes and goes with the
   // window, and no undo there takes it away under the caret (W2).
   fileCapture(draft: CaptureDraft) { return this.raw.fileCapture(draft) }

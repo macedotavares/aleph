@@ -120,6 +120,21 @@ export const EDITS: Record<string, Edit> = {
     lines.splice(h.end, 0, ...text)
     return `add after ${h.title}${withId ? ' with an id' : ''}`
   },
+  dayTwice(lines, pick, n) {
+    // A day typed again after its month's days, holding a row, and at every other seed a note and a tag of its own (backlog #1635).
+    const hs = headings(lines)
+    const month = pick(below(lines, CALENDAR).filter((h) => h.level === 4 && /^\d{4}-\d{2} /u.test(h.title)))
+    const day = pick(hs.filter((h) => h.at > month.at && h.at < month.end && h.level === 5 && /^\d{4}-\d{2}-\d{2} /u.test(h.title)))
+    const own = n % 2 === 0
+    lines.splice(
+      month.end,
+      0,
+      headingLine(day, day.title, own ? ['twice'] : []),
+      ...(own ? [`Typed again ${n}`] : []),
+      `****** Row ${n} of the day typed twice`,
+    )
+    return `type ${day.title} again`
+  },
   addChild(lines, pick, n) {
     const h = pick(rows(lines).filter((h) => h.id !== null))
     let at = h.at + 1

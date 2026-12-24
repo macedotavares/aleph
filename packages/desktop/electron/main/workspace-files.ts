@@ -58,7 +58,7 @@ import { auditScope } from './audit.js'
 import { dirname, join } from 'node:path'
 import { hashText } from './org-file-state.js'
 import { quoteIdent } from './db/sql.js'
-import { askAway, cloudPlaceholder, onlineOnlyFile, stampsOf } from './workspace-folder.js'
+import { askAway, cloudPlaceholder, mustHoldHome, onlineOnlyFile, stampsOf } from './workspace-folder.js'
 import {
   SETTINGS_DIR,
   readSettingsFileJson,
@@ -290,8 +290,9 @@ export function readCopy<R>(folder: string, copy: Copy<R>, now: number): Found<R
   return parsed(copy, readText(folder, copy.name), now)
 }
 
-/** `text` as the file `name` in `.aleph/`, through a temporary file renamed over it. */
+/** `text` as the file `name` in `.aleph/`, through a temporary file renamed over it; refused where `folder` no longer holds `home.org` (#1694). */
 export function writeCopyText(folder: string, name: string, text: string): void {
+  mustHoldHome(folder)
   const path = join(folder, SETTINGS_DIR, name)
   mkdirSync(dirname(path), { recursive: true })
   const tmp = `${path}.${process.pid}.tmp`
