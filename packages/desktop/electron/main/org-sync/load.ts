@@ -410,14 +410,14 @@ export function definitionIds(definitions: readonly DefinitionHeading[]): Map<Or
 
 /** Write each definition: its block, its place under the anchor, and its row. */
 export function writeDefinitions(db: Database, definitions: readonly DefinitionHeading[], now: number, scope: TreeScope = EVERYTHING): void {
-  const insertBlock = db.prepare(
+  const insertBlock = statement(
+    db,
     'INSERT INTO blocks (id, content, type, note, role, icon, cover, created_at, updated_at) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?) ' +
       'ON CONFLICT(id) DO UPDATE SET content = excluded.content, note = excluded.note, role = excluded.role, icon = excluded.icon, cover = excluded.cover, updated_at = excluded.updated_at',
   )
-  const insertPlacement = db.prepare(
-    'INSERT OR IGNORE INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
-  )
-  const insertDef = db.prepare(
+  const insertPlacement = statement(db, 'INSERT OR IGNORE INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)')
+  const insertDef = statement(
+    db,
     'INSERT OR REPLACE INTO property_definitions ' +
       '(id, type, multi, values_mode, suggest_saved, default_value, set_by, inverse_name, part_of, from_parent, date_show, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
   )
@@ -522,9 +522,7 @@ export function readBindings(blocks: readonly OrgBlock[], trashed: ReadonlySet<s
 
 /** Write the bindings, of the tags `only` names when given (a reload's). */
 export function writeBindings(db: Database, read: TagBindings, now: number, only?: ReadonlySet<string>): void {
-  const insertTagProp = db.prepare(
-    'INSERT OR IGNORE INTO tag_properties (tag, property_id, position, created_at) VALUES (?, ?, ?, ?)',
-  )
+  const insertTagProp = statement(db, 'INSERT OR IGNORE INTO tag_properties (tag, property_id, position, created_at) VALUES (?, ?, ?, ?)')
   for (const b of read.bindings) {
     if (only === undefined || only.has(b.tag)) insertTagProp.run(b.tag, b.propertyId, b.position, now)
   }
@@ -532,17 +530,14 @@ export function writeBindings(db: Database, read: TagBindings, now: number, only
   // Applied after the walk: the rows have to exist before they can be
   // flagged, and a `:REQUIRED:` entry naming a binding the tag does not hold
   // is simply dropped by the WHERE clause. An entry is a field's drawer key.
-  const defs = db
-    .prepare(
-      'SELECT pd.id AS id, b.content AS name FROM property_definitions pd CROSS JOIN blocks b ON b.id = pd.id ' +
-        'WHERE pd.id NOT IN (SELECT block_id FROM trash)',
-    )
-    .all() as Array<{ id: string; name: string }>
+  const defs = statement(
+    db,
+    'SELECT pd.id AS id, b.content AS name FROM property_definitions pd CROSS JOIN blocks b ON b.id = pd.id ' +
+      'WHERE pd.id NOT IN (SELECT block_id FROM trash)',
+  ).all() as Array<{ id: string; name: string }>
   const defIds = new Set(defs.map(d => d.id))
   const slugToIds = buildPropertySlugIndex(defs)
-  const setRequired = db.prepare(
-    'UPDATE tag_properties SET required = 1 WHERE tag = ? AND property_id = ?',
-  )
+  const setRequired = statement(db, 'UPDATE tag_properties SET required = 1 WHERE tag = ? AND property_id = ?')
   for (const [tag, entry] of read.required) {
     if (only !== undefined && !only.has(tag)) continue
     const id = resolveDrawerKey(entry, defIds, slugToIds)
@@ -808,8 +803,9 @@ const ANCHOR_SET: ReadonlySet<string> = new Set(ANCHOR_IDS)
  * rows of the definitions the pass owns.
  */
 export function writeTagFieldSettings(db: Database, definitions: readonly DefinitionHeading[], scope: TreeScope = EVERYTHING): void {
-  const drop = db.prepare('DELETE FROM tag_field_settings WHERE property_id = ?')
-  const put = db.prepare(
+  const drop = statement(db, 'DELETE FROM tag_field_settings WHERE property_id = ?')
+  const put = statement(
+    db,
     'INSERT INTO tag_field_settings (property_id, tag, inverse_name, part_of, position) VALUES (?, ?, ?, ?, ?) ' +
       'ON CONFLICT (property_id, tag) DO UPDATE SET inverse_name = coalesce(excluded.inverse_name, inverse_name), part_of = coalesce(excluded.part_of, part_of)',
   )
@@ -821,7 +817,7 @@ export function writeTagFieldSettings(db: Database, definitions: readonly Defini
     for (const { tag, partOf } of heading.propPartOfFor) put.run(id, tag, null, partOf ? 1 : 0, position++)
   }
   // A field gone: a reload runs with the foreign keys off, which cascade nothing.
-  db.prepare('DELETE FROM tag_field_settings WHERE property_id NOT IN (SELECT id FROM property_definitions)').run()
+  statement(db, 'DELETE FROM tag_field_settings WHERE property_id NOT IN (SELECT id FROM property_definitions)').run()
 }
 
 function writeTree(db: Database, steps: readonly TreeStep[], now: number, lookups: TreeLookups, scope: TreeScope = EVERYTHING): void {
@@ -842,7 +838,8 @@ export function* writeTreeSteps(
   lookups: TreeLookups,
   scope: TreeScope = EVERYTHING,
 ): Generator<TreeStep, void, void> {
-  const insertBlock = db.prepare(
+  const insertBlock = statement(
+    db,
     'INSERT INTO blocks (id, content, type, kind, template_tag, template_source_id, note, task_state, closed_at, planning, last_repeat, code_header, clip_place, clip_document, aliases, origin, changed_by, made_at, geo, radius, place_quiet, role, icon, cover, created_at, updated_at) ' +
       'VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ' +
       'ON CONFLICT(id) DO UPDATE SET ' +
@@ -853,41 +850,35 @@ export function* writeTreeSteps(
       'origin = excluded.origin, changed_by = excluded.changed_by, made_at = excluded.made_at, geo = excluded.geo, radius = excluded.radius, ' +
       'place_quiet = excluded.place_quiet, role = excluded.role, icon = excluded.icon, cover = excluded.cover, updated_at = excluded.updated_at',
   )
-  const anchorCreated = db.prepare('SELECT created_at FROM blocks WHERE id = ?').pluck()
-  const insertSearchQuery = db.prepare(
-    'INSERT OR REPLACE INTO block_search_queries (block_id, query_json, updated_at) VALUES (?, ?, ?)',
-  )
-  const insertTag = db.prepare(
-    'INSERT OR REPLACE INTO block_tags (block_id, tag, created_at) VALUES (?, ?, ?)',
-  )
-  const insertPlacement = db.prepare(
-    'INSERT OR REPLACE INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
-  )
-  const insertClonePlacement = db.prepare(
+  const anchorCreated = statement(db, 'SELECT created_at FROM blocks WHERE id = ?', { pluck: true })
+  const insertSearchQuery = statement(db, 'INSERT OR REPLACE INTO block_search_queries (block_id, query_json, updated_at) VALUES (?, ?, ?)')
+  const insertTag = statement(db, 'INSERT OR REPLACE INTO block_tags (block_id, tag, created_at) VALUES (?, ?, ?)')
+  const insertPlacement = statement(db, 'INSERT OR REPLACE INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)')
+  const insertClonePlacement = statement(
+    db,
     'INSERT OR REPLACE INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES (?, ?, ?, ?, ?, ?)',
   )
-  const insertTagColor = db.prepare('INSERT OR REPLACE INTO tag_colors (tag_id, color) VALUES (?, ?)')
-  const insertTagClippings = db.prepare('INSERT OR IGNORE INTO tag_clippings (tag_id) VALUES (?)')
-  const insertTagTextFormula = db.prepare('INSERT OR IGNORE INTO tag_text_formulas (tag_id) VALUES (?)')
-  const insertProp = db.prepare(
+  const insertTagColor = statement(db, 'INSERT OR REPLACE INTO tag_colors (tag_id, color) VALUES (?, ?)')
+  const insertTagClippings = statement(db, 'INSERT OR IGNORE INTO tag_clippings (tag_id) VALUES (?)')
+  const insertTagTextFormula = statement(db, 'INSERT OR IGNORE INTO tag_text_formulas (tag_id) VALUES (?)')
+  const insertProp = statement(
+    db,
     'INSERT OR IGNORE INTO block_properties (id, block_id, key, value, source, property_id, created_at, updated_at) ' +
       'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
   )
-  const findField = db.prepare('SELECT id FROM block_properties WHERE block_id = ? AND property_id = ?')
-  const findLoose = db.prepare('SELECT id FROM block_properties WHERE block_id = ? AND key = ? AND property_id IS NULL')
-  const insertHidden = db.prepare(
-    'INSERT OR IGNORE INTO block_hidden_fields (block_id, property_id, created_at) VALUES (?, ?, ?)',
-  )
+  const findField = statement(db, 'SELECT id FROM block_properties WHERE block_id = ? AND property_id = ?')
+  const findLoose = statement(db, 'SELECT id FROM block_properties WHERE block_id = ? AND key = ? AND property_id IS NULL')
+  const insertHidden = statement(db, 'INSERT OR IGNORE INTO block_hidden_fields (block_id, property_id, created_at) VALUES (?, ?, ?)')
   // A Template row taken out of a block, named only while the row is in the
   // index (docs/plans/template-rows-you-delete.md).
-  const insertDeclined = db.prepare(
+  const insertDeclined = statement(
+    db,
     'INSERT OR IGNORE INTO block_template_declines (block_id, source_id, created_at) ' +
       'SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM blocks WHERE id = ?)',
   )
-  const insertValueBlock = db.prepare(
-    'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)',
-  )
-  const insertValue = db.prepare(
+  const insertValueBlock = statement(db, 'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)')
+  const insertValue = statement(
+    db,
     'INSERT OR IGNORE INTO block_property_values (id, property_id, value, ref_block_id, position, created_at, updated_at) ' +
       'VALUES (?, ?, ?, ?, ?, ?, ?)',
   )
@@ -1061,42 +1052,40 @@ export function* writeTreeSteps(
  * tag's schema, by position would mean a reorder does.
  */
 export function ensureTagContainers(db: Database, now: number, among?: readonly string[]): void {
-  const tagBlocks = db
-    .prepare(
-      'SELECT p.block_id AS id, b.content AS name FROM placements p ' +
-        'JOIN blocks b ON b.id = p.block_id ' +
-        'WHERE p.parent_id = @tags AND b.content != \'\' ' +
-        `AND b.id NOT IN (SELECT block_id FROM trash)${amongIds(among, 'p.block_id')} ORDER BY p.position ASC`,
-    )
-    .all({ tags: TAGS_BLOCK_ID, ...amongParam(among) }) as Array<{ id: string; name: string }>
+  const tagBlocks = statement(
+    db,
+    'SELECT p.block_id AS id, b.content AS name FROM placements p ' +
+      'JOIN blocks b ON b.id = p.block_id ' +
+      'WHERE p.parent_id = @tags AND b.content != \'\' ' +
+      `AND b.id NOT IN (SELECT block_id FROM trash)${amongIds(among, 'p.block_id')} ORDER BY p.position ASC`,
+  ).all({ tags: TAGS_BLOCK_ID, ...amongParam(among) }) as Array<{ id: string; name: string }>
   if (tagBlocks.length === 0) return
 
-  const findContainer = db.prepare(
+  const findContainer = statement(
+    db,
     'SELECT b.id AS id FROM placements p JOIN blocks b ON b.id = p.block_id ' +
       'WHERE p.parent_id = ? AND b.kind = ? AND b.id NOT IN (SELECT block_id FROM trash) ' +
       'ORDER BY p.position ASC LIMIT 1',
   )
-  const insertContainer = db.prepare(
-    'INSERT INTO blocks (id, content, type, kind, created_at, updated_at) VALUES (?, ?, NULL, ?, ?, ?)',
-  )
-  const insertPlacement = db.prepare(
+  const insertContainer = statement(db, 'INSERT INTO blocks (id, content, type, kind, created_at, updated_at) VALUES (?, ?, NULL, ?, ?, ?)')
+  const insertPlacement = statement(
+    db,
     'INSERT OR IGNORE INTO placements (id, block_id, parent_id, position, created_at, is_reference) ' +
       'VALUES (?, ?, ?, ?, ?, ?)',
   )
   // Loose = a plain, live block. A search node on a tag page is not
   // template content: the copy seeded onto tagged blocks keeps its text and
   // loses its query, so each tagged block got a dead "(Untitled Search)".
-  const looseChildren = db.prepare(
+  const looseChildren = statement(
+    db,
     'SELECT p.id AS placement_id FROM placements p JOIN blocks b ON b.id = p.block_id ' +
       'WHERE p.parent_id = ? AND b.kind IS NULL ' +
       'AND b.id NOT IN (SELECT block_id FROM trash) ORDER BY p.position ASC',
   )
-  const lastChildKey = db.prepare('SELECT MAX(position) FROM placements WHERE parent_id = ?').pluck()
-  const countChildren = db.prepare('SELECT COUNT(*) FROM placements WHERE parent_id = ?').pluck()
-  const reparent = db.prepare('UPDATE placements SET parent_id = ?, position = ? WHERE id = ?')
-  const bindingsFor = db.prepare(
-    'SELECT property_id FROM tag_properties WHERE tag = ? ORDER BY position ASC',
-  )
+  const lastChildKey = statement(db, 'SELECT MAX(position) FROM placements WHERE parent_id = ?', { pluck: true })
+  const countChildren = statement(db, 'SELECT COUNT(*) FROM placements WHERE parent_id = ?', { pluck: true })
+  const reparent = statement(db, 'UPDATE placements SET parent_id = ?, position = ? WHERE id = ?')
+  const bindingsFor = statement(db, 'SELECT property_id FROM tag_properties WHERE tag = ? ORDER BY position ASC')
 
   for (const tag of tagBlocks) {
     const bindings = (bindingsFor.all(tag.name) as Array<{ property_id: string }>).map(
@@ -1275,14 +1264,16 @@ const amongParam = (among: readonly string[] | undefined): { among?: string } =>
 
 /** Pass 2: a template mark with no source is a leftover. */
 export function clearOrphanTemplateMarks(db: Database, among?: readonly string[]): void {
-  db.prepare(
+  statement(
+    db,
     `UPDATE blocks SET template_tag = NULL WHERE template_tag IS NOT NULL AND template_source_id IS NULL${amongIds(among, 'id')}`,
   ).run(amongParam(among))
 }
 
 /** Pass 3: an empty template copy nothing was built on goes to the trash. */
 export function trashTemplateGhosts(db: Database, now: number, among?: readonly string[]): void {
-  db.prepare(
+  statement(
+    db,
     'INSERT OR REPLACE INTO trash (block_id, trashed_at) ' +
       'SELECT b.id, @now FROM blocks b ' +
       "WHERE b.template_tag IS NOT NULL AND b.content = '' AND b.note = '' AND b.task_state IS NULL " +
@@ -1298,7 +1289,8 @@ export function trashTemplateGhosts(db: Database, now: number, among?: readonly 
 
 /** Pass 10: a block twice under one parent keeps its earliest place; `among` names parents. */
 export function collapseDuplicatePlacements(db: Database, among?: readonly string[]): void {
-  db.prepare(
+  statement(
+    db,
     'DELETE FROM placements WHERE id IN (' +
       `SELECT id FROM placements WHERE true${amongIds(among, 'parent_id')} AND rowid NOT IN (` +
       `SELECT MIN(rowid) FROM placements WHERE true${amongIds(among, 'parent_id')} GROUP BY block_id, parent_id))`,

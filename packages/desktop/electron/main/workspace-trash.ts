@@ -119,8 +119,8 @@ export function unwrittenBeside(db: Database, leftOut: readonly string[], trash:
 function unwrittenAmong(db: Database, asked: readonly string[], carries: Carried, trash: RenderedTrash): string[] {
   if (asked.length === 0) return []
   const json = JSON.stringify(asked)
-  const live = new Set(db.prepare('SELECT id FROM blocks WHERE id IN (SELECT value FROM json_each(?))').pluck().all(json) as string[])
-  const trashed = new Set(db.prepare('SELECT block_id FROM trash WHERE block_id IN (SELECT value FROM json_each(?))').pluck().all(json) as string[])
+  const live = new Set(statement(db, 'SELECT id FROM blocks WHERE id IN (SELECT value FROM json_each(?))', { pluck: true }).all(json) as string[])
+  const trashed = new Set(statement(db, 'SELECT block_id FROM trash WHERE block_id IN (SELECT value FROM json_each(?))', { pluck: true }).all(json) as string[])
   const holds = holdsRows(db)
   return asked.filter(id => {
     if (trash.held.has(id)) return false
@@ -145,7 +145,7 @@ export function unwrittenAfter(
   if (out.asked === null) return { all: unwrittenBeside(db, leftOut(db, out.carries), trash) }
   // What the files left out before, which a block placed again brings back;
   // and what lies under a block the files no longer carry, which goes with it.
-  const asked = new Set([...out.asked, ...(db.prepare('SELECT block_id FROM org_unwritten').pluck().all() as string[])])
+  const asked = new Set([...out.asked, ...(statement(db, 'SELECT block_id FROM org_unwritten', { pluck: true }).all() as string[])])
   const gone = out.moved.filter(id => !out.carries.has(id))
   if (gone.length > 0) {
     for (const id of statement(db, 'WITH RECURSIVE under(id) AS (SELECT block_id FROM placements WHERE parent_id IN (SELECT value FROM json_each(?)) ' +
@@ -221,15 +221,14 @@ export class TrashFile {
     if (ids.some(id => last.reads.has(id))) return true
     // Into the trash, or a definition or tag, whose names and keys it writes.
     return (
-      this.db
-        .prepare(
-          'WITH t(id) AS (SELECT value FROM json_each(?)) ' +
-            'SELECT EXISTS (SELECT 1 FROM trash WHERE block_id IN (SELECT id FROM t)) ' +
-            'OR EXISTS (SELECT 1 FROM property_definitions WHERE id IN (SELECT id FROM t)) ' +
-            'OR EXISTS (SELECT 1 FROM placements WHERE parent_id = ? AND block_id IN (SELECT id FROM t))',
-        )
-        .pluck()
-        .get(JSON.stringify(ids), TAGS_BLOCK_ID) === 1
+      statement(
+        this.db,
+        'WITH t(id) AS (SELECT value FROM json_each(?)) ' +
+          'SELECT EXISTS (SELECT 1 FROM trash WHERE block_id IN (SELECT id FROM t)) ' +
+          'OR EXISTS (SELECT 1 FROM property_definitions WHERE id IN (SELECT id FROM t)) ' +
+          'OR EXISTS (SELECT 1 FROM placements WHERE parent_id = ? AND block_id IN (SELECT id FROM t))',
+        { pluck: true },
+      ).get(JSON.stringify(ids), TAGS_BLOCK_ID) === 1
     )
   }
 }

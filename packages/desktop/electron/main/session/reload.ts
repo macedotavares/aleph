@@ -32,6 +32,7 @@ import { recordFile } from '../workspace-files.js'
 import { TRASH_FILE, readTrashFile, trashFileStands, trashRecord, trashToLoad } from '../workspace-trash.js'
 import { renderTrash, type Carried } from '../org-sync/trash-render.js'
 import { type SessionOpen, type ReloadResult, Stale, conflictNote, recordedBlobs, type Found } from './context.js'
+import { statement } from '../db/statements.js'
 
 /**
  * A reload's places for the toast (your answer of 2026-11-13): each the row
@@ -40,9 +41,9 @@ import { type SessionOpen, type ReloadResult, Stale, conflictNote, recordedBlobs
  */
 function reloadPlaces(db: Database, found: ReadonlyArray<{ id: string; rows: number }>): ReloadPlace[] {
   const ctx: Ctx = { db, requestOrgSync: () => {} }
-  const live = found.filter((p) => db.prepare('SELECT 1 FROM blocks WHERE id = ? AND id NOT IN (SELECT block_id FROM trash)').get(p.id) !== undefined)
-  const parentOf = db.prepare('SELECT parent_id FROM placements WHERE block_id = ? ORDER BY created_at ASC, rowid ASC LIMIT 1').pluck()
-  const contentOf = db.prepare('SELECT content FROM blocks WHERE id = ?').pluck()
+  const live = found.filter((p) => statement(db, 'SELECT 1 FROM blocks WHERE id = ? AND id NOT IN (SELECT block_id FROM trash)').get(p.id) !== undefined)
+  const parentOf = statement(db, 'SELECT parent_id FROM placements WHERE block_id = ? ORDER BY created_at ASC, rowid ASC LIMIT 1', { pluck: true })
+  const contentOf = statement(db, 'SELECT content FROM blocks WHERE id = ?', { pluck: true })
   const parents = live.map((p) => (parentOf.get(p.id) as string | null | undefined) ?? null)
   const paths = buildAncestorPaths(ctx, parents)
   return live

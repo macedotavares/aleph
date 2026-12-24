@@ -81,6 +81,7 @@ export function reloadByHeading(db: Database, before: WorkspaceTexts, after: Wor
  * a cascade would take its places and its rows with it.
  */
 export function runPlan(db: Database, plan: ReloadPlan): Reloaded {
+  // SQLite expires every prepared statement when this flag changes, so the reload's cached ones compile again at their next step (#1980).
   db.pragma('foreign_keys = OFF')
   try {
     return db.transaction(() => runSteps(plan.steps))()
@@ -473,14 +474,14 @@ export function* planReloadSteps(
   const steps = (function* (): Generator<number, Reloaded, void> {
     // How each drawer key reads now, before a definition changes.
     const fieldsBefore = readFieldLookups(db)
-    const preambleNow = db.prepare('SELECT text FROM org_preamble WHERE id = 1').pluck().get() as string | undefined
+    const preambleNow = statement(db, 'SELECT text FROM org_preamble WHERE id = 1', { pluck: true }).get() as string | undefined
     if (readsPreamble && (preambleNow ?? '') !== preamble) {
-      db.prepare('DELETE FROM org_preamble').run()
-      if (preamble !== '') db.prepare('INSERT INTO org_preamble (id, text) VALUES (1, ?)').run(preamble)
+      statement(db, 'DELETE FROM org_preamble').run()
+      if (preamble !== '') statement(db, 'INSERT INTO org_preamble (id, text) VALUES (1, ?)').run(preamble)
     }
 
     // The trash's entries, as the trash file and the org file give them.
-    const unseed = db.prepare('DELETE FROM trash WHERE block_id = ?')
+    const unseed = statement(db, 'DELETE FROM trash WHERE block_id = ?')
     for (const id of b.trashed.keys()) if (!a.trashed.has(id)) unseed.run(id)
     const seed = trashSeed(db, a, true)
     for (const [id, at] of [...a.trashed].reverse()) if (entryChanged(id, at)) seed(id, at)
@@ -494,16 +495,18 @@ export function* planReloadSteps(
       )
 
     // Each heading read anew loses the rows it had; one gone, its block too.
-    const valuesOf = db
-      .prepare('SELECT v.ref_block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE bp.block_id = ?')
-      .pluck()
-    const unplaced = db.prepare('SELECT NOT EXISTS (SELECT 1 FROM placements WHERE block_id = ?)').pluck()
-    const dropValues = db.prepare('DELETE FROM block_property_values WHERE property_id IN (SELECT id FROM block_properties WHERE block_id = ?)')
-    const dropFields = db.prepare('DELETE FROM block_properties WHERE block_id = ?')
-    const dropBlock = db.prepare('DELETE FROM blocks WHERE id = ?')
+    const valuesOf = statement(
+      db,
+      'SELECT v.ref_block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE bp.block_id = ?',
+      { pluck: true },
+    )
+    const unplaced = statement(db, 'SELECT NOT EXISTS (SELECT 1 FROM placements WHERE block_id = ?)', { pluck: true })
+    const dropValues = statement(db, 'DELETE FROM block_property_values WHERE property_id IN (SELECT id FROM block_properties WHERE block_id = ?)')
+    const dropFields = statement(db, 'DELETE FROM block_properties WHERE block_id = ?')
+    const dropBlock = statement(db, 'DELETE FROM blocks WHERE id = ?')
     // The Library's view is the folder's settings', which no file reads anew (EA12c).
     const drops = OWN_TABLES.map(([table, column]) =>
-      db.prepare(`DELETE FROM ${table} WHERE ${column} = ?${table === 'block_views' ? ` AND ${column} <> '${LIBRARY_BLOCK_ID}'` : ''}`),
+      statement(db, `DELETE FROM ${table} WHERE ${column} = ?${table === 'block_views' ? ` AND ${column} <> '${LIBRARY_BLOCK_ID}'` : ''}`),
     )
     // A heading in a file the read leaves out is a heading too: a value's,
     // written under a holder there (FD5).
@@ -517,19 +520,19 @@ export function* planReloadSteps(
       (reads?.parts !== undefined && reads.parts.has(reads.where.headingFile(id) ?? ''))
     const dropped = new Set<string>()
     // What a heading read anew named before: the passes look at those too.
-    const linksOf = db.prepare("SELECT target FROM block_links WHERE source_kind = 'block' AND source_id = ?").pluck()
-    const tagsOf = db.prepare('SELECT tag FROM block_tags WHERE block_id = ?').pluck()
+    const linksOf = statement(db, "SELECT target FROM block_links WHERE source_kind = 'block' AND source_id = ?", { pluck: true })
+    const tagsOf = statement(db, 'SELECT tag FROM block_tags WHERE block_id = ?', { pluck: true })
     const namedBefore = new Set<string>()
     // The text of each value's node dropped below, which has no heading to
     // read it from again: its values' labels are stored empty since E22, so
     // the stub made again takes its name from here (F7, EA15b part 2d). And
     // the name of each heading gone, as a value's line writes it.
     const nameBefore = new Map<string, string>()
-    const contentOf = db.prepare('SELECT content FROM blocks WHERE id = ?').pluck()
+    const contentOf = statement(db, 'SELECT content FROM blocks WHERE id = ?', { pluck: true })
     // The name each heading read anew had, as a value shows it: a heading
     // is deleted and inserted, so the trigger that lists a renamed node
     // never fires for it (F6, EA15b part 2d).
-    const nameOf = db.prepare('SELECT content, kind FROM blocks WHERE id = ?')
+    const nameOf = statement(db, 'SELECT content, kind FROM blocks WHERE id = ?')
     const wasNamed = new Map<string, string>()
     const carriedBefore = new Set<string>()
     const dropOwn = (id: string) => {
@@ -581,7 +584,7 @@ export function* planReloadSteps(
     // that read alike (`listWrites`, planned before any write), a few a step.
     const kept = new Map<string, string>()
     const keys = new Map<string, Map<number, string>>()
-    const dropPlace = db.prepare('DELETE FROM placements WHERE id = ?')
+    const dropPlace = statement(db, 'DELETE FROM placements WHERE id = ?')
     for (const list of listWrites) {
       let left = 0
       for (const r of list.middle) {
@@ -607,7 +610,7 @@ export function* planReloadSteps(
     writeDefinitions(db, a.definitions, now, scope)
     for (const id of own) if (a.defs.has(id)) unitsDone++
     if (tags.size > 0) {
-      const dropTag = db.prepare('DELETE FROM tag_properties WHERE tag = ?')
+      const dropTag = statement(db, 'DELETE FROM tag_properties WHERE tag = ?')
       for (const tag of tags) dropTag.run(tag)
       writeBindings(db, a.bindings, now, tags)
     }
@@ -747,7 +750,7 @@ function seedInFileOrder(db: Database, seeded: ReadonlyArray<readonly [string, n
   }
   const tied = [...minutes].map(([stamp, at]) => ({ at, ids: [...stamps].filter(([, s]) => s === stamp).map(([id]) => id) })).filter((m) => m.ids.length > 1)
   if (tied.length === 0) return
-  const rowids = new Map(db.prepare('SELECT block_id, rowid FROM trash WHERE root_id IS NULL').raw().all() as Array<[string, number]>)
+  const rowids = new Map(statement(db, 'SELECT block_id, rowid FROM trash WHERE root_id IS NULL', { raw: true }).all() as Array<[string, number]>)
   for (const { at, ids: all } of tied) {
     // Those the index holds as entries: one the org file holds is no entry.
     const ids = all.filter((id) => rowids.has(id))

@@ -123,6 +123,56 @@ describe('live reload', () => {
     expect(readOrgFileState(ctxOf(s).db)?.dirty).toBe(false)
   })
 
+  // A reload takes its statements from `db/statements.ts`, so it calls `prepare` for each once per open index
+  // (backlog #1980). SQLite still compiles them again after `runPlan`'s `foreign_keys` pragma, which this count
+  // does not see. The rows carry a tag and a value, and one is a task, so the load's repair passes have something
+  // to run over.
+  it('prepares none of a reload’s statements again at the next one', async () => {
+    writeFolderText(folder, `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** A project
+${drawer(NOTE)}**** TODO The first milestone  :work:
+:PROPERTIES:
+:ID: ${OTHER}
+:CREATED: [2026-10-05 Mon 09:00]
+:status: Draft
+:END:
+** Tags
+${drawer('00000000-0000-0000-0000-000000000004')}*** work
+${drawer('cc000000-0000-4000-a000-000000000001')}`)
+    const s = await started()
+    // A tagged row is filed in the Library: its heading is in a file of the month, not in home.org.
+    const month = present(
+      readdirSync(join(folder, 'library'))
+        .map((name) => join(folder, 'library', name))
+        .find((path) => readFileSync(path, 'utf8').includes(`:ID: ${OTHER}\n`)),
+    )
+    const editRow = (from: string, to: string) => {
+      writeFileSync(month, readFileSync(month, 'utf8').replace(from, to))
+    }
+    const db = ctxOf(s).db
+    const prepare = db.prepare.bind(db)
+    let prepared: string[] = []
+    ;(db as { prepare: unknown }).prepare = (sql: string) => {
+      prepared.push(sql)
+      return prepare(sql)
+    }
+    try {
+      editRow('The first milestone', 'The first milestone, moved')
+      await until(() => heard.length === 1)
+      const first = new Set(prepared)
+      prepared = []
+      editRow('The first milestone, moved', 'The first milestone, moved again')
+      await until(() => heard.length === 2)
+      // A statement the first reload never ran (the trash file's, read only once it has been rendered) is new here.
+      expect(prepared.filter((sql) => first.has(sql))).toEqual([])
+      expect(first.size).toBeGreaterThan(50)
+    } finally {
+      ;(db as { prepare: unknown }).prepare = prepare
+    }
+    expect(contentOf(s, OTHER)).toBe('The first milestone, moved again')
+  })
+
   it('reloads nothing for Aleph’s own saves', async () => {
     const s = await started()
     updateBlock(ctxOf(s), NOTE, 'Typed in Aleph', null)
