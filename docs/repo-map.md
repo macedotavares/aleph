@@ -9,9 +9,9 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 855, most imported first.
+Showing 50 of 861, most imported first.
 
-- `present` (function) packages/shared/src/present.ts, 267 files
+- `present` (function) packages/shared/src/present.ts, 268 files
 - `now` (function) packages/shared/src/clock.ts, 118 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 104 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 90 files
@@ -19,7 +19,7 @@ Showing 50 of 855, most imported first.
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 49 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 43 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 42 files
-- `CODE_KIND` (const) packages/shared/src/types/block.ts, 36 files
+- `CODE_KIND` (const) packages/shared/src/types/block.ts, 37 files
 - `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 34 files
 - `Block` (interface) packages/shared/src/types/block.ts, 33 files
 - `newBlockId` (function) packages/shared/src/block-id.ts, 33 files
@@ -133,10 +133,10 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1834, most imported first.
+Showing 60 of 1841, most imported first.
 
-- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 158 files
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 144 files
+- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 159 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 146 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 56 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files
 - `SessionOpen` (interface) packages/desktop/electron/main/session/context.ts, 17 files
@@ -198,7 +198,7 @@ Showing 60 of 1834, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2013, most imported first.
+Showing 60 of 2018, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 150 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 57 files
@@ -241,6 +241,7 @@ Showing 60 of 2013, most imported first.
 - `GraphRun` (type) packages/desktop/src/components/graph-view/run.ts, 10 files
 - `GraphShape` (interface) packages/desktop/src/lib/held-graph.ts, 10 files
 - `MOTION` (const) packages/desktop/src/lib/motion.ts, 10 files
+- `PROPERTY_DEFINITIONS_TOPIC` (const) packages/desktop/src/services/data-version-bridge.ts, 10 files
 - `PickerItem` (interface) packages/desktop/src/components/picker/PickerPopover.tsx, 10 files
 - `PickerPopover` (function) packages/desktop/src/components/picker/PickerPopover.tsx, 10 files
 - `RowsModel` (class) packages/desktop/src/lib/visible-rows.ts, 10 files
@@ -250,7 +251,6 @@ Showing 60 of 2013, most imported first.
 - `useWorkspaceSetting` (function) packages/desktop/src/lib/workspace-settings.ts, 10 files
 - `AppView` (type) packages/desktop/src/contexts/NavigationContext.tsx, 9 files
 - `ExpansionDepthBoundary` (function) packages/desktop/src/contexts/ExpansionDepthContext.tsx, 9 files
-- `PROPERTY_DEFINITIONS_TOPIC` (const) packages/desktop/src/services/data-version-bridge.ts, 9 files
 - `SETTINGS` (const) packages/desktop/src/lib/settings-catalog.ts, 9 files
 - `TagChip` (function) packages/desktop/src/components/TagChip.tsx, 9 files
 - `TagName` (function) packages/desktop/src/components/TagName.tsx, 9 files

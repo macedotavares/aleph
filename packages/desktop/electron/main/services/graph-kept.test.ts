@@ -41,8 +41,9 @@ import { addTagProperty } from './tag-schema.js'
 import { addPropertyValue, getBlockProperties, removePropertyValue } from './block-properties.js'
 import { createPropertyDefinition, updatePropertyDefinition } from './property-definitions.js'
 import type { Ctx } from './context.js'
-import { dayLabel, projectGraph, writeGraphPositions, tagNodeId } from './graph.js'
+import { dayLabel, pairKey, projectGraph, writeGraphPositions, tagNodeId, type Joins } from './graph.js'
 import { buildGraph, clearGraphPositions, getGraphMembership, graphNames, graphOwed, graphSlots, keepGraph, openGraph, settleGraph, takeGraphDelta } from './graph-kept.js'
+import { graphLines } from './graph-lines.js'
 import { saveGraphPlaces } from './graph-place-saves.js'
 import { createPlacement } from './placement-edits.js'
 import { deleteForGood } from './trash-view.js'
@@ -181,6 +182,25 @@ function saveLayout(ctx: Ctx, slots: readonly number[], at: (slot: number) => [n
 }
 const shapeOf = (s: Shape) => ({ nodes: sorted(s.nodes), edges: [...s.edges].sort() })
 
+/**
+ * What each link line the index keeps is, by the rule that settles one block
+ * (`graphLines`), and by the one that reads them all (`projectGraph`): the
+ * same fields and links, and something on every line.
+ */
+function checkLines(ctx: Ctx, label: string): void {
+  const joins: Joins = new Map()
+  projectGraph(ctx.db, joins)
+  const said = (by: ReadonlyArray<string | null>) => (by.length === 0 ? 'nothing' : by.map(f => f ?? 'a link').sort().join(', '))
+  const edges = ctx.db
+    .prepare(`SELECT e.slot, s.id, t.id FROM graph_edges e JOIN graph_nodes s ON s.slot = e.source JOIN graph_nodes t ON t.slot = e.target WHERE e.kind = ${GRAPH_EDGE_LINK} ORDER BY e.slot`)
+    .raw()
+    .all() as Array<[number, string, string]>
+  const { lines } = graphLines(ctx, edges.map(([slot]) => slot))
+  const asked = edges.map(([, s, t], i) => `${s} ${t}: ${said([...(lines[i]?.fields.map(f => f.id) ?? []), ...(lines[i]?.linked === true ? [null] : [])])}`)
+  expect(asked, `${label}: the lines`).toEqual(edges.map(([, s, t]) => `${s} ${t}: ${said([...(joins.get(pairKey(s, t)) ?? [])])}`))
+  expect(asked.filter(line => line.endsWith('nothing')), `${label}: a line of nothing`).toEqual([])
+}
+
 function session() {
   const writer = new OrgWriter(db)
   writer.install()
@@ -260,6 +280,7 @@ function session() {
     ) {
       reached.drawnAsRow = true
     }
+    checkLines(ctx, label)
     const copy = held(window)
     expect(sorted(copy.nodes), `${label}: the window's nodes`).toEqual(sorted(stored.nodes))
     expect(sorted(copy.edges), `${label}: the window's edges`).toEqual(sorted(stored.edges))

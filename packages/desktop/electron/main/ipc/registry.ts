@@ -19,6 +19,7 @@ import {
   type CaptureDraft,
   type ClearedTemplateMark,
   type FormulaSlotShape,
+  type GraphLineFilter,
   type GraphPlaces,
   type HiddenBlockField,
   type KeepTrailRequest,
@@ -84,6 +85,7 @@ import * as nodeSources from '../services/node-sources.js'
 import * as fieldFormula from '../services/field-formula.js'
 import * as graphFind from '../services/graph-find.js'
 import * as graphKept from '../services/graph-kept.js'
+import * as graphLines from '../services/graph-lines.js'
 import { saveGraphPlaces } from '../services/graph-place-saves.js'
 import { changeSeq, everythingSeq } from './graph-changed.js'
 import * as assetWidths from '../services/asset-widths.js'
@@ -510,6 +512,8 @@ const UNCHECKED: Record<string, Handler> = {
   // --- graph ----------------------------------------------------------------
   open_graph: (c) => graphKept.openGraph(c, changeSeq()),
   graph_names: (c, x) => graphKept.graphNames(c, a<number[]>(x, 'slots')),
+  graph_lines: (c, x) => graphLines.graphLines(c, a<number[]>(x, 'slots')),
+  graph_lines_whole: (c, x) => graphLines.graphLinesWhole(c, a<GraphLineFilter>(x, 'filter')),
   graph_slots: (c, x) => graphKept.graphSlots(c, a<string[]>(x, 'ids')),
   find_graph_nodes: (c, x) => graphFind.findGraphNodes(c, a(x, 'query')),
   get_graph_membership: (c, x) => graphKept.getGraphMembership(c, a(x, 'ids')),

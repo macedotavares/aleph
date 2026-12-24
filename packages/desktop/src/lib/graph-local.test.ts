@@ -32,6 +32,7 @@ function shapeFrom(n: number, edges: Edge[]): GraphShape {
     source,
     target,
     edgeKind: Uint8Array.from(edges, e => e[2]),
+    edgeSlots: Int32Array.from(edges, (_, e) => e),
     firstNeighbour,
     neighbours,
     tags: [],
