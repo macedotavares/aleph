@@ -31,7 +31,10 @@ export default defineConfig({
     // fail to load the app entirely.
     // Every build lists the packages it includes, for the licence notices the
     // packaged app carries (scripts/third-party-notices.ts).
-    plugins: [externalizeDepsPlugin({ exclude: ['@aleph/export', '@aleph/org', '@aleph/shared', '@aleph/embeddings'] }), thirdPartyNotices('main')],
+    plugins: [
+      externalizeDepsPlugin({ exclude: ['@aleph/export', '@aleph/identity', '@aleph/org', '@aleph/shared', '@aleph/embeddings'] }),
+      thirdPartyNotices('main'),
+    ],
     define: VERSION,
     build: {
       // The semantic index's worker is a second entry: a utility process
