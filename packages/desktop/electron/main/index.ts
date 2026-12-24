@@ -23,6 +23,8 @@ import { buildAppMenu } from './menu.js'
 import { buildStamp } from './org-file-state.js'
 import { locateGit } from './history/git.js'
 import { resolveWorkspace, statusForDir } from './workspace.js'
+import { loadConfig } from './config.js'
+import { FOLDER_GRACE_MS, answeredWithin, folderAnswer } from './folder-answer.js'
 import { renameOpenWorkspace } from './workspace-rename.js'
 import { writeStartupError } from './startup-log.js'
 import { startUpdates } from './update-ipc.js'
@@ -524,7 +526,7 @@ function bootstrap(): void {
     assetHold: () => current.assetHold(),
     takeLeftOut: () => current.takeLeftOut(),
     takeUnread: () => current.takeUnread(),
-    getWorkspaceDir: () => current.getStatus().dir,
+    getWorkspaceDir: () => current.getFolder(),
     getOrgPath: () => current.getOrgPath(),
     switchWorkspace: (dir: string) => {
       reopenWorkspace((s) => {
@@ -584,7 +586,7 @@ try {
   writeStartupError(app.getPath('userData'), detail)
 }
 
-void app.whenReady().then(() => {
+void app.whenReady().then(async () => {
   if (!isFirstInstance) return
   // The packaged app answers aleph:// links (./url-scheme.ts).
   registerUrlScheme()
@@ -595,7 +597,7 @@ void app.whenReady().then(() => {
   // aleph-asset://thumb/assets/NAME → a card's picture, small: its copy in
   // the app's cache, or the picture itself when small (./services/card-thumbs.ts).
   protocol.handle('aleph-asset', async (req) => {
-    const dir = session?.getStatus().dir ?? null
+    const dir = session?.getFolder() ?? null
     if (dir === null) return new Response(null, { status: 404 })
     const url = new URL(req.url)
     const relPath = decodeURIComponent(url.pathname).replace(/^\//, '')
@@ -679,8 +681,17 @@ void app.whenReady().then(() => {
   // can be asked about before the window shows (P2). The first launch after
   // P1 hands the index every workspace shared to the configured one
   // (./workspace-index.ts).
+  // A folder that holds its first read keeps the window waiting no longer
+  // than `FOLDER_GRACE_MS`: it shows, and the workspace opens in it once the
+  // folder answers (#34).
+  const resolve = () => resolveWorkspace(app.getPath('userData'), refusedChannelsData(app.getName(), app.getPath('appData')))
+  const folder = loadConfig(app.getPath('userData'))?.workspaceDir ?? null
+  const answer = folder === null ? Promise.resolve() : folderAnswer(folder)
+  endWhileReading(answer)
+  const held = !(await answeredWithin(answer, FOLDER_GRACE_MS))
   try {
-    session?.open(resolveWorkspace(app.getPath('userData'), refusedChannelsData(app.getName(), app.getPath('appData'))))
+    if (held && folder !== null) session?.openOnceAnswered(folder, answer, resolve)
+    else session?.open(resolve())
   } catch (err) {
     const detail = err instanceof Error ? (err.stack ?? err.message) : String(err)
     console.error('[bootstrap] the workspace failed to open:', detail)
@@ -743,6 +754,19 @@ app.on('before-quit', (event) => {
       })
     })
 })
+
+/**
+ * A quit while the folder still holds its first read (#34): Node waits for
+ * the read before the process ends, so the app stayed running, with no
+ * window. Past `before-quit` all is saved and closed, and it ends here.
+ */
+function endWhileReading(read: Promise<void>): void {
+  const end = () => {
+    process.kill(process.pid, 'SIGKILL')
+  }
+  app.on('quit', end)
+  void read.then(() => app.off('quit', end))
+}
 
 app.on('window-all-closed', () => {
   if (QUITS_WITH_LAST_WINDOW) app.quit()
