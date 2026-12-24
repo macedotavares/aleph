@@ -71,11 +71,17 @@ const DAY_OVERSCAN_PX = 1000
  */
 const DAY_KEEP_PX = 2000
 
+/** The least a day stands at: its heading and its + row, with no rows. */
+const DAY_LEAST_PX = 84
+
 /**
  * Days past each edge of the mounted ones whose rows, fields and References
- * are read before they mount (`useDayPreload`).
+ * are read before they mount (`useDayPreload`): as many as could mount over
+ * the overscan's distance, were they all without rows. At four, one step of
+ * a scroll through small days mounted a fifth no read had asked for, at its
+ * name alone (backlog #1972).
  */
-const DAY_READ_AHEAD = 4
+const DAY_READ_AHEAD = Math.ceil(DAY_OVERSCAN_PX / DAY_LEAST_PX)
 
 /** Today (Cmd+Shift+1, the palette) asked while the list shows. */
 export const CALENDAR_TODAY_EVENT = 'aleph:calendar-today'
