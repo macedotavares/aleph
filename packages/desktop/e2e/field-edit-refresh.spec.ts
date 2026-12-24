@@ -1,0 +1,167 @@
+// A keystroke in a property's value refreshes only what reads it (backlog #1910,
+// docs/plans/field-edit-refresh.md). The keystroke writes the holder's Date
+// edited (#1664). Before the fix the write named the holder as a changed block,
+// so every reader of that block read again: the page under it rendered again,
+// Recent and Unlinked mentions read again, every kept search holding it ran
+// again. Now the change set names the time apart (`edited`, `editedLists`),
+// and a list whose view reads the time still moves its row.
+//
+// Test A: a list sorted by Date edited moves the row of a node whose Pages
+// value is typed in the side pane, and the bullet's title says the new edited
+// date. Test B: the same keystroke on the node's own page renders fewer rows
+// than the page has children, and makes no `get_block` call for the node and no
+// `list_recent_nodes` call.
+//
+// Test B at HEAD before the fix (2026-12-24, a scratch build of 15e828521):
+// OutlineItemRow rendered 7 times (the bound is fewer than the 5 child rows),
+// `get_block` was called 13 to 25 times with the node's id across four runs,
+// and `list_recent_nodes` twice. Test A passes at HEAD, because the regression
+// makes the list read again; it holds the fix from losing that.
+
+import { expect, test } from '@playwright/test'
+import type { Page } from 'playwright'
+import { gotoSection, invokedCalls, launchOn, tapInvokes, type Workspace } from './workspace.js'
+import { lineEndKey } from './line-keys.js'
+import { madeAt } from '../test-support/org-headings.js'
+import type { AuditRenderer } from '@aleph/shared'
+
+// The app's clock starts on a day of this spec's own (docs/plans/app-clock.md).
+const NOW = '2026-03-18T10:00:00'
+const launch = launchOn(NOW)
+
+const MADE = '[2026-03-01 Sun 09:00]'
+const id = (n: number) => `fe000000-0000-4000-a000-0000000000${String(n).padStart(2, '0')}`
+const LIST = id(1)
+const ALPHA = id(2)
+const BETA = id(3)
+const GAMMA = id(4)
+const PAGES = id(10)
+const BOOK = id(11)
+
+/** A block whose drawer says it was last edited at `edited`. */
+const at = (edited: string) => madeAt(MADE, edited)
+const plain = madeAt(MADE)
+const CHILDREN = 5
+
+const SOURCE =
+  plain.heading(1, 'Root', '00000000-0000-0000-0000-000000000001') +
+  plain.heading(2, 'Home', '00000000-0000-0000-0000-000000000008') +
+  plain.heading(3, 'Reading list', LIST, ':SORT: edited desc\n') +
+  at('[2026-03-17 Tue 09:00]').heading(4, 'Alpha', ALPHA) +
+  at('[2026-03-16 Mon 09:00]').heading(4, 'Beta', BETA) +
+  at('[2026-03-10 Tue 09:00]').heading(4, 'Gamma  :book:', GAMMA, ':pages: 12\n') +
+  Array.from({ length: CHILDREN }, (_, i) => at('[2026-03-10 Tue 09:00]').heading(5, `Gamma note ${i + 1}`, id(20 + i))).join('') +
+  plain.heading(2, 'Tags', '00000000-0000-0000-0000-000000000004') +
+  plain.heading(3, 'book', BOOK) +
+  plain.heading(4, 'Fields', id(12), ':KIND: fields\n') +
+  `***** [[ref:${PAGES}][Pages]]\n` +
+  plain.heading(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
+  plain.heading(3, 'Pages', PAGES, ':TYPE: number\n:MULTI: false\n')
+
+declare global {
+  interface Window {
+    /** The window's counters (`ALEPH_AUDIT=1`, src/lib/audit.ts). */
+    __alephAudit?: { quietFor: () => number; reset: () => void; take: () => AuditRenderer }
+  }
+}
+
+const main = (page: Page) => page.locator('.app-main:not(.app-main--side)')
+const side = (page: Page) => page.locator('.side-pane')
+const bulletOf = (page: Page, block: string) => main(page).locator(`.outline-item-row[data-row-block-id="${block}"] .outline-item-toggle`).first()
+
+/** The list's rows shown: a node with rows under it starts folded, and a press on its bullet unfolds it. */
+async function unfoldList(page: Page): Promise<void> {
+  await main(page).locator(`.outline-item-row[data-row-block-id="${LIST}"] .outline-item-bullet[data-collapsed]`).first().click()
+}
+
+/** The three list rows' blocks in the order the main pane shows them. */
+const listOrder = (page: Page): Promise<string[]> =>
+  main(page).evaluate(
+    (root, ids) => {
+      const seen = [...root.querySelectorAll('.outline-item-row[data-row-block-id]')].map((el) => el.getAttribute('data-row-block-id') ?? '')
+      return seen.filter((block) => ids.includes(block))
+    },
+    [ALPHA, BETA, GAMMA],
+  )
+
+/** The caret at the end of Pages's value in `scope`, then one digit typed. */
+async function typeDigitInPages(page: Page, scope: ReturnType<typeof main>): Promise<void> {
+  const value = scope.locator(`.property-field-values[data-field-property-id="${PAGES}"] .block-editor-input`).first()
+  await expect(value).toHaveText('12')
+  await value.click()
+  await page.keyboard.press(lineEndKey)
+  await page.keyboard.type('4')
+}
+
+test('a list sorted by Date edited moves the row of a node whose value is typed, and its bullet says the new date', async () => {
+  const ws = await launch(SOURCE)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Notebook')
+    await unfoldList(page)
+    await expect.poll(() => listOrder(page)).toEqual([ALPHA, BETA, GAMMA])
+    await expect(bulletOf(page, GAMMA)).toHaveAttribute('title', /Edited 10 Mar, 09:00/u)
+
+    await main(page).locator(`.outline-item-row[data-row-block-id="${GAMMA}"]`).first().click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'Open to the side' }).click()
+    await side(page).waitFor()
+    await typeDigitInPages(page, side(page))
+    await expect(side(page).locator(`.property-field-values[data-field-property-id="${PAGES}"] .block-editor-input`).first()).toHaveText('124')
+
+    // Gamma is the newest edit now, so the list shows it first.
+    await expect.poll(() => listOrder(page)).toEqual([GAMMA, ALPHA, BETA])
+    await expect(bulletOf(page, GAMMA)).toHaveAttribute('title', /Edited 18 Mar, \d\d:\d\d/u)
+    // The rows it did not touch keep their times.
+    await expect(bulletOf(page, ALPHA)).toHaveAttribute('title', /Edited 17 Mar, 09:00/u)
+  } finally {
+    await ws.close()
+  }
+})
+
+/** What a keystroke in Gamma's own page drew and asked for, as the window and the main process counted it. */
+async function typedOnGammasPage(ws: Workspace): Promise<{ renders: AuditRenderer; calls: Array<{ channel: string; args: unknown }> }> {
+  const { app, page } = ws
+  await gotoSection(page, 'Notebook')
+  // The node opens as a page from Cmd+F: its fields, then its rows.
+  await page.keyboard.press('ControlOrMeta+f')
+  await page.locator('.global-search-input').fill('Gamma')
+  await page.locator('.global-search-item', { hasText: 'Gamma' }).filter({ hasNotText: 'Gamma note' }).first().click()
+  await expect(page.locator('.hoist-title')).toHaveText(['Gamma'])
+  const value = main(page).locator(`.property-field-values[data-field-property-id="${PAGES}"] .block-editor-input`).first()
+  await expect(value).toHaveText('12')
+  await expect(main(page).locator('.outline-item-row[data-row-block-id^="fe000000-0000-4000-a000-00000000002"]')).toHaveCount(CHILDREN)
+  await tapInvokes(app, 'fieldEditCalls', { record: ['get_block', 'list_recent_nodes', 'execute_search_query'] })
+  await value.click()
+  await page.keyboard.press(lineEndKey)
+  // Let the page settle before counting: the click and its focus draw too.
+  await page.waitForFunction(() => (window.__alephAudit?.quietFor() ?? 0) > 500)
+  await page.evaluate(() => {
+    window.__alephAudit?.reset()
+  })
+  await page.keyboard.type('4')
+  await expect(value).toHaveText('124')
+  // The save lands in the file, then its change set reaches the window.
+  await page.waitForFunction(() => (window.__alephAudit?.quietFor() ?? 0) > 1500)
+  const renders = await page.evaluate(() => window.__alephAudit?.take() ?? null)
+  if (renders === null) throw new Error('the window is not counting: ALEPH_AUDIT=1 did not reach the launch')
+  const calls = await invokedCalls(app, 'fieldEditCalls')
+  return { renders, calls }
+}
+
+test("a keystroke in a value doesn't render the page's other rows again or read the node again", async () => {
+  const ws = await launch(SOURCE, { env: { ALEPH_AUDIT: '1' } })
+  try {
+    const { renders, calls } = await typedOnGammasPage(ws)
+    const rowRenders = renders.commits.byComponent['OutlineItemRow'] ?? 0
+    const reads = calls.filter((call) => call.channel === 'get_block' && JSON.stringify(call.args).includes(GAMMA))
+    const recent = calls.filter((call) => call.channel === 'list_recent_nodes')
+    const summary = `OutlineItemRow renders ${rowRenders}, get_block calls for the node ${reads.length}, list_recent_nodes calls ${recent.length}, all calls ${calls.map((c) => c.channel).join(',')}`
+    console.log(summary)
+    // The page's rows are the five children; a row for each drawing again would be CHILDREN or more.
+    expect(rowRenders, summary).toBeLessThan(CHILDREN)
+    expect(reads, summary).toHaveLength(0)
+    expect(recent, summary).toHaveLength(0)
+  } finally {
+    await ws.close()
+  }
+})
