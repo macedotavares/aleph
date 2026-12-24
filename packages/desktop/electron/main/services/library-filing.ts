@@ -42,7 +42,7 @@ import { isCalendarBlock } from './calendar-blocks.js'
 import { isSchemaBlock } from './schema-blocks.js'
 import { positionAfterLast } from './positions.js'
 import { statement } from '../db/statements.js'
-import { belowAlone, everyFieldBelowArm, fieldCount, FIELD_HOLDERS_SQL, hasRowSql, inFieldSql } from './node-places.js'
+import { belowAlone, everyFieldBelowArm, fieldCount, FIELD_HOLDERS_SQL, hasRowSql, homeless, inFieldSql } from './node-places.js'
 import { notCode } from './code-blocks.js'
 import { soleFilePath } from './asset-links.js'
 
@@ -706,7 +706,12 @@ function reconcileOne(db: Database, blockId: string, live: Liveness): void {
   // orphan. A node with no placement at all that something links to (a
   // stand-in included) is filed: that is how a link target the loader
   // rebuilt gets written. A value with no row of its own is no such node:
-  // its field is its place, and its holder writes it (#1930).
+  // its field is its place, and its holder writes it (#1930), unless every
+  // holder stands inside its own subtree, which leaves it no home (#1993).
+  if (!filed && homeless(db, blockId)) {
+    addLibraryPlacement(db, blockId)
+    return
+  }
   if (!filed && linkedFromContent(db, blockId, live)) {
     const placed = db.prepare('SELECT COUNT(*) FROM placements WHERE block_id = ?').pluck().get(blockId) as number
     if (placed === 0 && fieldsHolding(db, blockId, live, 1) === 0) addLibraryPlacement(db, blockId)

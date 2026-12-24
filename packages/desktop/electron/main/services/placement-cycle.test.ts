@@ -10,8 +10,14 @@
 // node standing only under its own subtree trashes it, where the next open
 // would drop it with its rows. A value still names its node wherever its
 // holder stands.
+//
+// A value with no row of its own lives under its home, the holder whose id
+// sorts first outside its own subtree (backlog #1993): a row under it that
+// holds it is passed over, and with no holder outside left the Library files
+// it. The path and the files both take that home (#1994).
 
 import { describe, expect, it } from 'vitest'
+import { present } from '@aleph/shared'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -27,6 +33,11 @@ import { convertToClone } from './clones.js'
 import { copyRows } from './rows-clipboard.js'
 import { pasteRows } from './paste-rows.js'
 import { applyOp } from './workspace-ops.js'
+import { addPropertyValue } from './block-properties.js'
+import { removeValue } from './value-removal.js'
+import { fieldRowId } from './tag-fields.js'
+import { firstLiveFieldHolder } from './node-places.js'
+import { renderWorkspace } from '../org-sync/sync.js'
 
 const STAMP = '[2026-10-05 Mon 12:00]'
 const HOME = '00000000-0000-0000-0000-000000000008'
@@ -175,6 +186,81 @@ describe('a row under a value its own subtree holds (backlog #1981)', () => {
       expect(ctx.db.prepare('SELECT parent_id FROM placements WHERE block_id = ?').pluck().all(BRIEF)).toEqual(['00000000-0000-0000-0000-000000000002'])
       expect(placementOf(ctx, PROJECT, BRIEF)).toBeDefined()
       expect([BRIEF, PROJECT].map((id) => inTrash(ctx, id))).toEqual([false, false])
+    })
+  })
+})
+
+describe('a value its own subtree holds (backlog #1993), and its home (#1994)', () => {
+  const LIBRARY = '00000000-0000-0000-0000-000000000002'
+  /** A second project, whose id sorts after the step's. */
+  const OTHER = 'fd000000-0000-4000-a000-000000000009'
+  /** Home › Project, whose `brief` holds a node with no row of its own, a step under it; another project beside it. */
+  const UNDER_VALUE =
+    h(1, 'Root', '00000000-0000-0000-0000-000000000001') +
+    h(2, 'Home', HOME) +
+    h(3, 'Project', PROJECT) +
+    outline(4) +
+    field(5) +
+    h(6, 'A short brief', BRIEF) +
+    h(7, 'A step', STEP) +
+    h(3, 'Another project', OTHER) +
+    anchors
+  const briefOf = (holder: string) => ({ id: fieldRowId(holder, BRIEF_FIELD), blockId: holder, propertyId: BRIEF_FIELD })
+  /** The value naming `node` in `holder`'s field. */
+  const valueOn = (ctx: Ctx, holder: string, node = BRIEF) =>
+    ctx.db
+      .prepare('SELECT v.id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE bp.block_id = ? AND v.ref_block_id = ?')
+      .pluck()
+      .get(holder, node) as string
+  const placesOf = (ctx: Ctx, id: string) => ctx.db.prepare('SELECT parent_id FROM placements WHERE block_id = ?').pluck().all(id)
+  /** Which of `holders` the written files hold `id`'s heading under: the nearest holder's heading before it, its one heading. */
+  const writtenUnder = (ctx: Ctx, id: string, holders: readonly string[]): string | undefined => {
+    const text = renderWorkspace(ctx.db).text
+    const at = text.indexOf(`:ID: ${id}\n`)
+    expect(at, 'the heading is written').toBeGreaterThan(0)
+    expect(text.indexOf(`:ID: ${id}\n`, at + 1), 'once').toBe(-1)
+    return holders.map((holder) => [holder, text.lastIndexOf(`:ID: ${holder}\n`, at)] as const).sort((a, b) => b[1] - a[1])[0]?.[0]
+  }
+
+  it('a row under the value given the value, then the first holder cleared: the value has no home, and the Library files it', () => {
+    withCtx(UNDER_VALUE, ctx => {
+      addPropertyValue(ctx, briefOf(STEP), 'A short brief', BRIEF)
+      expect(loadsAsSaved(ctx.db)).toEqual([])
+      removeValue(ctx, valueOn(ctx, PROJECT), true)
+      // The step holds it from inside its subtree alone: before, the path passed to the step, and a load dropped both.
+      expect(placesOf(ctx, BRIEF)).toEqual([LIBRARY])
+      expect(placementOf(ctx, STEP, BRIEF)).toBeDefined()
+      expect([BRIEF, STEP].map((id) => inTrash(ctx, id))).toEqual([false, false])
+      expect(loadsAsSaved(ctx.db)).toEqual([])
+    })
+  })
+
+  it('a holder inside the subtree whose id sorts first is passed over: the home is the first outside it', () => {
+    withCtx(UNDER_VALUE, ctx => {
+      addPropertyValue(ctx, briefOf(STEP), 'A short brief', BRIEF)
+      addPropertyValue(ctx, briefOf(OTHER), 'A short brief', BRIEF)
+      removeValue(ctx, valueOn(ctx, PROJECT), true)
+      // The step's id sorts first, and its value is the older: before, the path and the files both took it, and a
+      // load dropped the step and the brief's rows.
+      expect(firstLiveFieldHolder(ctx.db, BRIEF)).toBe(OTHER)
+      expect(writtenUnder(ctx, BRIEF, [STEP, OTHER])).toBe(OTHER)
+      expect(placesOf(ctx, BRIEF)).toEqual([])
+      expect(loadsAsSaved(ctx.db)).toEqual([])
+      // The last holder outside cleared: the Library files it.
+      removeValue(ctx, valueOn(ctx, OTHER), true)
+      expect(placesOf(ctx, BRIEF)).toEqual([LIBRARY])
+      expect(loadsAsSaved(ctx.db)).toEqual([])
+    })
+  })
+
+  it('a value two holders hold is written under the holder its path runs through (#1994)', () => {
+    withCtx(UNDER_VALUE, ctx => {
+      // The other project's value is made first, the project's id sorts first: before, the path took the other.
+      const made = present(addPropertyValue(ctx, briefOf(OTHER), 'Kettle', null).refBlockId)
+      addPropertyValue(ctx, briefOf(PROJECT), 'Kettle', made)
+      expect(firstLiveFieldHolder(ctx.db, made)).toBe(PROJECT)
+      expect(writtenUnder(ctx, made, [PROJECT, OTHER])).toBe(PROJECT)
+      expect(loadsAsSaved(ctx.db)).toEqual([])
     })
   })
 })

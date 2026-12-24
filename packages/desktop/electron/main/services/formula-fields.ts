@@ -52,6 +52,7 @@ import {
 } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import type { Ctx } from './context.js'
+import { firstLiveFieldHolder } from './node-places.js'
 import { fieldSetBy } from './property-definitions.js'
 import type { Cell } from './formula-cells.js'
 import { liveCell, readRowsNow, readRowsOfMany, type FormulaRead } from './formula-world.js'
@@ -359,14 +360,16 @@ const HOLDERS_OF_VALUE =
 /**
  * THIS for a block read as a formula reads from it (2.8; FX5 2.13 for a row
  * holding formulas in its text): the block itself while it has a place; a
- * value, placed nowhere, its first live holder, and itself with none. With
+ * value, placed nowhere, its home (`firstLiveFieldHolder`), and itself with none. With
  * it, whether it has a place and, for a value, its holders' cell keys.
  */
 export function firstHolderOf(db: Database, id: string): { placed: boolean; holders: string[]; self: string } {
   const [has, held] = statement(db, HOLDERS_OF_VALUE, { raw: true }).get({ id }) as [number | null, string]
   const pairs = (JSON.parse(held) as Array<[string | null, string | null]>).filter((p): p is [string, string] => p[0] !== null && p[1] !== null)
   const placed = has === 1
-  return { placed, holders: placed ? [] : pairs.map(([holder, def]) => formulaCellKey(holder, def)), self: placed ? id : (pairs[0]?.[0] ?? id) }
+  // A value two nodes hold reads from its home, where its path runs (#1993).
+  const home = placed ? id : new Set(pairs.map(([holder]) => holder)).size > 1 ? firstLiveFieldHolder(db, id) : (pairs[0]?.[0] ?? null)
+  return { placed, holders: placed ? [] : pairs.map(([holder, def]) => formulaCellKey(holder, def)), self: home ?? id }
 }
 
 /** The keeper's properties: definitions, nodes' slots, cells and who read them. */
