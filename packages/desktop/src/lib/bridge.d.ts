@@ -5,6 +5,7 @@
 
 import type {
   AddedPlace,
+  WorkspaceRenameResult,
   AssetStorageStats,
   CaptureDraft,
   CaptureKeyStatus,
@@ -114,6 +115,7 @@ declare global {
       workspaceSettingsSync?(): WorkspaceSettings
       getWorkspaceSettings(): Promise<WorkspaceSettings>
       setWorkspaceSettings(patch: Partial<WorkspaceSettings>): Promise<WorkspaceSettings>
+      renameWorkspace?(name: string | null): Promise<WorkspaceRenameResult>
       onWorkspaceSettingsChanged(callback: (settings: WorkspaceSettings) => void): () => void
       getKeymap(): Promise<Keymap>
       setKeymap(keymap: Keymap): Promise<void>

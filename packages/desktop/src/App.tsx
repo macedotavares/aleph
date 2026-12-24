@@ -1255,14 +1255,14 @@ export default function App() {
   // (#1380).
   return (
     <>
-      {workspaceStatus?.status === 'ready' && <AppShell workspacePath={workspaceStatus.dir ?? workspaceStatus.path} />}
+      {workspaceStatus?.status === 'ready' && <AppShell workspacePath={workspaceStatus.dir ?? workspaceStatus.path} movedFrom={workspaceStatus.movedFrom ?? null} />}
       <StartupScreens status={workspaceStatus} />
     </>
   )
 }
 
-function AppShell({ workspacePath }: { workspacePath: string | null }) {
-  const kept = useKeptTabs(workspacePath)
+function AppShell({ workspacePath, movedFrom }: { workspacePath: string | null; movedFrom: string | null }) {
+  const kept = useKeptTabs(workspacePath, movedFrom)
   const [sidebarOpen, setSidebarOpen] = useState(true)
   // The Settings pane, opened by Cmd+, (the platform's own shortcut) and
   // from the gear at the sidebar's foot. It floats over the live app with no scrim: what

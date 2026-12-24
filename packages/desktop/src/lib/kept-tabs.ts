@@ -155,3 +155,25 @@ export function readKeptSide(workspace: string): KeptSide | null {
 export function keepSide(workspace: string, kept: KeptSide | null): void {
   store(sideKey(workspace), kept ?? { tabs: [] })
 }
+
+/**
+ * What `storage` kept under `from` now under `to`, once: a key `to` already
+ * holds is newer and stays, and `from` is gone either way (#1694, a
+ * workspace's folder renamed). Storage out of reach moves nothing.
+ */
+export function moveStoredKey(storage: Storage, from: string, to: string): void {
+  try {
+    const kept = storage.getItem(from)
+    if (kept === null) return
+    if (storage.getItem(to) === null) storage.setItem(to, kept)
+    storage.removeItem(from)
+  } catch {
+    // why: out of reach: the window opens as it does with nothing kept for the new path.
+  }
+}
+
+/** The window's tabs and the side pane's, kept for the workspace at `from`, move to the workspace's folder at `to` (#1694). */
+export function moveKeptTabs(from: string, to: string): void {
+  moveStoredKey(keptIn(), tabsKey(from), tabsKey(to))
+  moveStoredKey(keptIn(), sideKey(from), sideKey(to))
+}
