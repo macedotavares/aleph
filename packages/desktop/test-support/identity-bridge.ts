@@ -31,6 +31,8 @@ const CALLS = [
   'identityCancelAsk',
   'identityApprove',
   'identityRemove',
+  'identityRejoin',
+  'identityForgetKey',
 ] as const
 
 /** Stands the fake bridge up as `window.aleph`. */
@@ -70,6 +72,7 @@ export const THIS_DESKTOP: IdentityDevice = {
   thisDevice: true,
   removedAt: null,
   earlier: false,
+  holdsKey: true,
 }
 
 export const BEA_LAPTOP: IdentityDevice = {
@@ -80,6 +83,7 @@ export const BEA_LAPTOP: IdentityDevice = {
   thisDevice: false,
   removedAt: null,
   earlier: false,
+  holdsKey: false,
 }
 
 export const NONE_VIEW: Extract<IdentityView, { status: 'none' }> = {

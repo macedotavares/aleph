@@ -6,10 +6,12 @@ import {
   cancelAsking,
   confirmSheet,
   createIdentity,
+  forgetIdentityKey,
   identitySheetWords,
   identityView,
   recoverIdentity,
   refreshIdentity,
+  rejoinIdentity,
   removeDevice,
   sheetChallenge,
   subscribeIdentity,
@@ -37,6 +39,8 @@ export const identityCalls = {
   cancelAsk: cancelAsking,
   approve: approveDevice,
   remove: removeDevice,
+  rejoin: rejoinIdentity,
+  forgetKey: forgetIdentityKey,
 }
 
 /** The identity view, kept current. */

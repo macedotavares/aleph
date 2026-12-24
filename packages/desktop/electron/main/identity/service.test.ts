@@ -440,7 +440,7 @@ describe('the view in each state', () => {
     const state = readState(a.dir)
     const device = state === null || state === UNREADABLE ? null : state.device
     expect(view.devices).toEqual([
-      { device, name: 'Ana’s desktop', platform: 'mac', approvedAt: '2026-12-23T10:00:00Z', thisDevice: true, removedAt: null, earlier: false },
+      { device, name: 'Ana’s desktop', platform: 'mac', approvedAt: '2026-12-23T10:00:00Z', thisDevice: true, removedAt: null, earlier: false, holdsKey: true },
     ])
   })
 
@@ -520,8 +520,9 @@ describe('the view in each state', () => {
     ])
     expect(recovered.devices[0]?.device).not.toBe(before.device)
     expect(recovered.devices[1]?.device).toBe(before.device)
-    // Holders are counted as before: the earlier key's holder statement still counts.
-    expect(recovered.holders).toBe(2)
+    // The earlier key holds the key, and counts no longer: it may be gone for good, so this computer is told it holds the key alone.
+    expect(recovered.devices[1]?.holdsKey).toBe(true)
+    expect(recovered.holders).toBe(1)
 
     expect(await reset.remove(before.device)).toEqual({ ok: true })
     const removed = viewIn(await reset.state(), 'ready').devices.find((row) => row.device === before.device)

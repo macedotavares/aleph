@@ -29,12 +29,15 @@ async function noneView(ctx: Context, keyStore: KeyStoreKind): Promise<IdentityV
 /**
  * The person's computers: this one first, then by when each was approved. A
  * removed one carries when. A key this computer's data held before a recovery
- * is marked `earlier` until it is removed.
+ * is marked `earlier` until it is removed. A computer holds the key when a
+ * known holder statement names it and it has no removal; this computer's row
+ * also needs the key file here (`readLocal`).
  */
 function devicesOf(ctx: Context, local: Identity): IdentityDevice[] {
   const { state, known } = local
   const removedAt = new Map(known.removals.map((removal) => [removal.subject, removal.issued_at]))
   const earlier = new Set(state.earlier)
+  const holders = new Set(known.holders.map((holder) => holder.subject))
   const records = known.devices.some((record) => record.statement.subject === state.device)
     ? known.devices
     : [{ v: 1 as const, statement: state.statement, name: ctx.deviceName, platform: ctx.platform, seal: null }, ...known.devices]
@@ -47,6 +50,8 @@ function devicesOf(ctx: Context, local: Identity): IdentityDevice[] {
       thisDevice: record.statement.subject === state.device,
       removedAt: removedAt.get(record.statement.subject) ?? null,
       earlier: earlier.has(record.statement.subject) && !removedAt.has(record.statement.subject),
+      holdsKey:
+        !removedAt.has(record.statement.subject) && (record.statement.subject === state.device ? local.holdsKey : holders.has(record.statement.subject)),
     }))
     .sort((a, b) => Number(b.thisDevice) - Number(a.thisDevice) || a.approvedAt.localeCompare(b.approvedAt) || a.device.localeCompare(b.device))
 }
@@ -54,10 +59,14 @@ function devicesOf(ctx: Context, local: Identity): IdentityDevice[] {
 /**
  * The computers that hold the key: each with a holder statement and no
  * removal. Every computer of the identity merges the same statements from
- * the folder, so each counts the same.
+ * the folder, so each counts the same, with one exception: a recovered
+ * computer leaves out its earlier keys, which the others don't know as such.
+ * A reset key store or damaged data loses that key for good, and counting it
+ * would hide the note that this computer alone holds the key.
  */
 function holdersOf(local: Identity): number {
-  return new Set(local.known.holders.map((holder) => holder.subject).filter((device) => !isRemoved(local.known, device))).size
+  const earlier = new Set(local.state.earlier)
+  return new Set(local.known.holders.map((holder) => holder.subject).filter((device) => !isRemoved(local.known, device) && !earlier.has(device))).size
 }
 
 function identityView(ctx: Context, local: Identity, keyStore: KeyStoreKind): IdentityView {

@@ -21,7 +21,7 @@ import { ask, cancelAsk } from './asking.js'
 import { dropPending, refuse, type Context, type IdentityOptions } from './context.js'
 import { closeScans } from './folder-scan.js'
 import { approve, remove } from './holding.js'
-import { challenge, confirmSheet, create, recover, sheet } from './own-key.js'
+import { challenge, confirmSheet, create, forgetKey, recover, rejoin, sheet } from './own-key.js'
 import { removalsFor } from './removals.js'
 import { tick } from './tick.js'
 import { viewOf } from './view.js'
@@ -135,6 +135,16 @@ export class IdentityService {
   /** `identity:remove`. */
   remove(device: PublicKeyHex): Promise<IdentityResult> {
     return this.#refused(() => remove(this.#ctx, device))
+  }
+
+  /** `identity:rejoin`: a removed computer that holds the key vouches for a new device key of its own. */
+  rejoin(): Promise<IdentityResult> {
+    return this.#refused(() => rejoin(this.#ctx))
+  }
+
+  /** `identity:forget-key`: a removed computer that holds the key deletes its copy of it. */
+  forgetKey(): Promise<IdentityResult> {
+    return this.#refused(() => forgetKey(this.#ctx))
   }
 
   /**

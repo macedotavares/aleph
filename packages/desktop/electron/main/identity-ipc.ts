@@ -1,6 +1,7 @@
 // The identity channels and their start (docs/plans/n1-identity.md, 4.5, D19
 // and D22): the window reads the view, sets up, recovers, asks for approval,
-// approves and removes, and is told when the view changes. Routing only: the
+// approves and removes, brings a removed computer that holds the key back or
+// forgets the key there, and is told when the view changes. Routing only: the
 // logic is `identity/service.ts`'s.
 //
 // The channels are registered here with `handleFromApp`, outside the registry
@@ -129,6 +130,8 @@ function register(): void {
   route<IdentityResult>('identity:cancel-ask', UNAVAILABLE, (s) => s.cancelAsk())
   route<IdentityResult<{ name: string }>>('identity:approve', UNAVAILABLE, (s, [words]) => s.approve(listOf(words)))
   route<IdentityResult>('identity:remove', UNAVAILABLE, (s, [device]) => s.remove(String(device)))
+  route<IdentityResult>('identity:rejoin', UNAVAILABLE, (s) => s.rejoin())
+  route<IdentityResult>('identity:forget-key', UNAVAILABLE, (s) => s.forgetKey())
 }
 
 /** Makes the service on the store `keystore.json` records, or the one a set-up would choose. Null when it can't be made. */

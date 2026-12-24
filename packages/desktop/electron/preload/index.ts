@@ -386,6 +386,8 @@ const api = {
   identityCancelAsk: (): Promise<unknown> => ipcRenderer.invoke('identity:cancel-ask'),
   identityApprove: (words: string[]): Promise<unknown> => ipcRenderer.invoke('identity:approve', words),
   identityRemove: (device: string): Promise<unknown> => ipcRenderer.invoke('identity:remove', device),
+  identityRejoin: (): Promise<unknown> => ipcRenderer.invoke('identity:rejoin'),
+  identityForgetKey: (): Promise<unknown> => ipcRenderer.invoke('identity:forget-key'),
   onIdentityChanged(callback: () => void): () => void {
     const listener = () => { callback() }
     ipcRenderer.on('identity:changed', listener)

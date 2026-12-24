@@ -190,18 +190,20 @@ async function makeAsk(ctx: Context, carrier: FolderCarrier, device: Secret): Pr
 
 /**
  * Asks for approval of this computer. It needs an open workspace, and no
- * identity here other than a removed one, which is forgotten, the person's
- * key with it: the computer asks with a new device key. Keys that can't be
- * read are left for the recovery sheet, since a file that won't open now may
- * open once the key store answers. A request still alive is kept as it is,
- * and written again.
+ * identity here other than a removed one that doesn't hold the key, whose
+ * state is forgotten: the computer asks with a new device key. It never
+ * deletes the person's key (docs/plans/n1-review2-fixes.md, R18): a removed
+ * computer that holds it is refused, and its page offers to use it again or
+ * to forget the key first. Keys that can't be read are left for the recovery
+ * sheet, since a file that won't open now may open once the key store
+ * answers. A request still alive is kept as it is, and written again.
  */
 export async function ask(ctx: Context): Promise<IdentityResult> {
   const carrier = ctx.carrier()
   if (carrier === null) return refuse('no-workspace')
   const local = await localNow(ctx)
   if (local.kind === 'unreadable') return refuse('key-store')
-  if (local.kind === 'identity' && !isRemoved(local.known, local.state.device)) return refuse('exists')
+  if (local.kind === 'identity' && (local.holdsKey || !isRemoved(local.known, local.state.device))) return refuse('exists')
   const store = await storeForNew(ctx.store, null)
   if (isRefusal(store)) return store
   const pending = await pendingOf(ctx)
@@ -210,10 +212,7 @@ export async function ask(ctx: Context): Promise<IdentityResult> {
     return { ok: true }
   }
   await forgetRequest(ctx)
-  if (local.kind === 'identity') {
-    removeState(ctx.dir)
-    removeSealed(ctx.dir, 'person')
-  }
+  if (local.kind === 'identity') removeState(ctx.dir)
   const device = freeKey(carrier, ctx.clock())
   try {
     return await makeAsk(ctx, carrier, device)

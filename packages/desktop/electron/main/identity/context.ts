@@ -3,11 +3,18 @@
 // calls, a refusal's shape, this computer's identity as its app data holds it,
 // and the one way a sealed seed is used, opened for one operation and wiped
 // after it.
+//
+// This computer holds the person's key when `person.sealed` is there and the
+// holder statements it knows include one for its own device
+// (docs/plans/n1-review2-fixes.md, R16). Every use of that key goes through
+// `withPersonKey`, which checks that the sealed seed makes the person
+// `state.json` names, so a `person.sealed` left by a set-up that stopped
+// part-way, or put there, never signs.
 
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import type { DevicePlatform, DeviceRequest, IdentityFailure, PublicKeyHex } from '@aleph/shared'
-import { verifyStatement, type Secret } from '@aleph/identity'
+import { publicKeyOf, verifyStatement, type Secret } from '@aleph/identity'
 import type { FolderCarrier } from './folder-carrier.js'
 import { passphraseStore, type KeyStore } from './key-store.js'
 import { holderOf, removalOf, recordOf } from './documents.js'
@@ -88,6 +95,27 @@ export async function withSealed<T>(ctx: Context, name: SealedName, use: (bytes:
 }
 
 /**
+ * Opens `person.sealed`, checks that its seed makes `person`, runs `task`
+ * with it and wipes it, whatever `task` does. A seed of anyone else answers
+ * `key-store`, and `task` doesn't run.
+ */
+export async function withPersonKey<T>(
+  ctx: Context,
+  person: PublicKeyHex,
+  task: (seed: Uint8Array) => T | Promise<T>,
+): Promise<{ ok: true; value: T } | Refusal> {
+  const opened = await openSealed(ctx.dir, 'person', ctx.store)
+  if (!opened.ok) return refuse(openFailure(opened.reason))
+  try {
+    return await opened.secret.use(
+      async (seed): Promise<{ ok: true; value: T } | Refusal> => (publicKeyOf(seed) === person ? { ok: true, value: await task(seed) } : refuse('key-store')),
+    )
+  } finally {
+    opened.secret.wipe()
+  }
+}
+
+/**
  * The store a new identity or a new request seals its seeds with. The system
  * store when it answers. A passphrase given makes a new passphrase store with
  * it, so a forgotten passphrase never stands between the person and their
@@ -118,8 +146,10 @@ function trustedKnown(known: KnownSet, person: PublicKeyHex): KnownSet {
 /**
  * This computer's identity: none without `state.json`, unreadable when
  * `state.json` or `keystore.json` can't be read or the statement in
- * `state.json` doesn't verify as this computer's, else the state and the
- * known records and removals that verify.
+ * `state.json` doesn't verify as this computer's, else the state, the known
+ * records, removals and holder statements that verify, and whether this
+ * computer holds the key: `person.sealed` is there and a known holder
+ * statement names this computer's device (R16).
  */
 export function readLocal(dir: string): Local {
   const state = readState(dir)
@@ -129,7 +159,9 @@ export function readLocal(dir: string): Local {
   if (keystore === null || keystore === UNREADABLE) return { kind: 'unreadable' }
   const { statement } = state
   if (!verifyStatement(statement) || statement.subject !== state.device || statement.issuer !== state.person) return { kind: 'unreadable' }
-  return { kind: 'identity', state, known: trustedKnown(readKnown(dir), state.person), holdsKey: existsSync(join(dir, 'person.sealed')) }
+  const known = trustedKnown(readKnown(dir), state.person)
+  const holdsKey = existsSync(join(dir, 'person.sealed')) && known.holders.some((holder) => holder.subject === state.device)
+  return { kind: 'identity', state, known, holdsKey }
 }
 
 /**

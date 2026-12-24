@@ -164,6 +164,8 @@ declare global {
       identityCancelAsk(): Promise<IdentityResult>
       identityApprove(words: string[]): Promise<IdentityResult<{ name: string }>>
       identityRemove(device: string): Promise<IdentityResult>
+      identityRejoin(): Promise<IdentityResult>
+      identityForgetKey(): Promise<IdentityResult>
       onIdentityChanged(callback: () => void): () => void
       setPreviewSite(site: string, answer: boolean | null): Promise<WorkspaceSettings | null>
       linkPreview(url: string): Promise<LinkPreview | null>

@@ -19,7 +19,7 @@
 
 import { APPROVAL_TRIES, REQUEST_WORD_COUNT, type DeviceRecord, type DeviceRequest, type IdentityResult, type PublicKeyHex } from '@aleph/shared'
 import { codeKey, isListWord, makeDeviceStatement, makeRemoval, proofHolds, sealOf, Secret } from '@aleph/identity'
-import { isRefusal, isRemoved, readLocal, refuse, withSealed, type Context, type Local, type Refusal } from './context.js'
+import { isRefusal, isRemoved, readLocal, refuse, withPersonKey, type Context, type Local, type Refusal } from './context.js'
 import { writeKnown } from './store.js'
 
 type Identity = Extract<Local, { kind: 'identity' }>
@@ -39,7 +39,7 @@ function holding(ctx: Context): Identity | Refusal {
 
 /** Signs the statement of `device` and writes its record, sealed under the code key `key`, to `known.json` and the folder, and its approval beside it. */
 async function approveWith(ctx: Context, local: Identity, request: DeviceRequest, key: Secret): Promise<IdentityResult<{ name: string }>> {
-  const signed = await withSealed(ctx, 'person', (seed) => makeDeviceStatement(seed, request.device, ctx.clock()))
+  const signed = await withPersonKey(ctx, local.state.person, (seed) => makeDeviceStatement(seed, request.device, ctx.clock()))
   if (!signed.ok) return signed
   const statement = signed.value
   const record: DeviceRecord = { v: 1, statement, name: request.name, platform: request.platform, seal: key.use((code) => sealOf(statement, code)) }
@@ -99,7 +99,7 @@ export async function remove(ctx: Context, device: PublicKeyHex): Promise<Identi
   const known = local.known.devices.some((record) => record.statement.subject === device)
   if (!known || device === local.state.device) return refuse('unknown-device')
   if (isRemoved(local.known, device)) return { ok: true }
-  const made = await withSealed(ctx, 'person', (seed) => makeRemoval(seed, device, ctx.clock()))
+  const made = await withPersonKey(ctx, local.state.person, (seed) => makeRemoval(seed, device, ctx.clock()))
   if (!made.ok) return made
   writeKnown(ctx.dir, { ...local.known, removals: [...local.known.removals, made.value] })
   ctx.carrier()?.writeRemoval(made.value)

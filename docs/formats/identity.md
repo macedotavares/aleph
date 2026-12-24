@@ -313,6 +313,20 @@ holder statements it has seen. A person key made or typed on one computer stays
 there. Another computer gets a statement from an approval and never the key,
 unless its person types the recovery sheet into it.
 
+A computer counts as holding the person key when its app data holds the sealed key
+and the holder statements it knows include one for its own device. Before each use
+it checks that the key it opened makes the person its state names, and it signs
+nothing when the two differ. A sealed key left by a set-up that never finished is
+therefore never used.
+
+A removal can't take the person key back from a computer that holds it. It makes
+what that computer signs with its device key refused, and no more. A removed
+computer that still holds the key can do two things, each at its person's word. It
+can vouch for a new device key of its own with the key it holds, which makes it one
+of the person's computers again. It can delete its copy of the person key, after
+which it is a removed computer like any other and asks for approval again. Asking
+for approval never deletes a key.
+
 When the recovery sheet brings an identity back to a computer whose keys can't
 be read (a reset key store, a damaged sealed file, or another computer's data
 copied over), the computer keeps the records, removals and holder statements its
@@ -321,7 +335,9 @@ data knew of that identity, and remembers the device key its data held in
 can't tell this computer's own earlier key from the key of the computer its data
 was copied from, which may still be in use, so nothing removes that key by
 itself: the Identity page marks its row until it is removed, and its Remove asks
-first. The desktop picks the key
+first. On that computer the earlier key no longer counts among the computers that
+hold the person key, since a reset store or damaged data loses it for good, so the
+page says when this computer alone holds it. The desktop picks the key
 store once the app is ready, because the operating system's store reports itself
 unavailable before then.
 

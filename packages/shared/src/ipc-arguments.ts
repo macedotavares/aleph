@@ -144,6 +144,8 @@ const APP_CHANNELS: Record<string, Check> = {
   'identity:cancel-ask': noArguments,
   'identity:approve': ([words]) => identityWords(words, 'The words'),
   'identity:remove': ([device]) => identityDevice(device),
+  'identity:rejoin': noArguments,
+  'identity:forget-key': noArguments,
 }
 
 /** Why a call to an app-level channel is refused, or null: its arguments as the bridge sends them. */

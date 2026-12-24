@@ -23,11 +23,16 @@ export function keyInFours(key: string): string {
  */
 const EARLIER_KEY = 'This computer’s key before its recovery, or the computer its data was copied from'
 
-/** The line under a device's name: this computer or its earlier key first, its system, when it was approved, and the start of its key. */
+/**
+ * The line under a device's name: this computer or its earlier key first,
+ * then whether it holds the key, its system, when it was approved, and the
+ * start of its key.
+ */
 export function deviceLine(device: IdentityDevice, now: number): string {
   const parts = [PLATFORM_NAMES[device.platform], `Approved ${dayName(new Date(device.approvedAt), new Date(now))}`, `Key ${device.device.slice(0, 8)}`]
   const lead = device.thisDevice ? ['This computer'] : device.earlier ? [EARLIER_KEY] : []
-  return [...lead, ...parts].join(' · ')
+  const holds = device.holdsKey ? ['Holds your key'] : []
+  return [...lead, ...holds, ...parts].join(' · ')
 }
 
 /** "4 tries left", "1 try left". */

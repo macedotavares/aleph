@@ -32,6 +32,12 @@ import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
 // can write a request, so nothing a request holds reaches the page before
 // those words prove it.
 //
+// Each device's line says whether it holds the key, and Remove says what it
+// can't do to such a computer: Aleph can't take the key back from it
+// (docs/plans/n1-review2-fixes.md, DF2 to DF4). A removed computer that still
+// holds the key offers "Forget my key here…" and "Use this computer again"
+// in place of "Ask again", since it can't tell whether its person removed it.
+//
 // On a computer whose key is locked by a passphrase, every action opens the
 // passphrase's dialog first, then runs. Motion (4.6): the dialogs arrive and
 // leave through ConfirmDialog's own, and an approval's toast through the
@@ -44,6 +50,7 @@ type Dialog =
   | { kind: 'recover'; keep: boolean }
   | { kind: 'approve' }
   | { kind: 'remove'; device: IdentityDevice }
+  | { kind: 'forget' }
   | { kind: 'anew' }
   | { kind: 'passphrase'; mode: PassphraseMode; then: () => void }
 
@@ -62,6 +69,26 @@ const REMOVE_DEVICE = 'It can no longer publish or share as you, and what it sig
 const REMOVE_EARLIER =
   'This is the key this computer used before its recovery, or the key of the computer its data was copied from. A computer still using it will stop publishing and sharing as you, and what it signs is refused. To bring that computer back later, approve it again.'
 
+/** What removing a computer that holds the key does, and what it can't. */
+const removeHolder = (name: string): string =>
+  `${name} holds your key. Once removed, what it signs with its own key is refused, but Aleph can’t take your key back from it. If you still have that computer, open Aleph on it and choose Forget my key here. If someone else has it and can get into it, they can still act as you.`
+/** What removing an earlier key that holds the key does. */
+const REMOVE_EARLIER_HOLDER =
+  'This is the key this computer used before its recovery, or the key of the computer its data was copied from. A computer still using it will stop publishing and sharing as you, and what it signs is refused. If that computer holds your key, Aleph can’t take the key back from it. To bring that computer back later, approve it again.'
+
+/** The Remove dialog's body for `device`: by whether it is an earlier key, and whether it holds the key. */
+function removeBody(device: IdentityDevice): string {
+  if (device.earlier) return device.holdsKey ? REMOVE_EARLIER_HOLDER : REMOVE_EARLIER
+  return device.holdsKey ? removeHolder(device.name) : REMOVE_DEVICE
+}
+
+/** The removed page's note when the key is still on this computer. */
+const REMOVED_WITH_KEY =
+  'Another computer that holds your key removed this one, so what this computer signs no longer counts. Your key is still here. If you removed it yourself, you can forget your key here. If you didn’t, someone else has your key, and Aleph can’t take it back from them.'
+/** What forgetting the key on this computer does. */
+const FORGET_BODY =
+  'Aleph deletes its copy of your key from this computer. Your recovery sheet and the other computers that hold your key keep theirs. To use this computer again afterwards, ask for approval from one of them, or type your recovery sheet.'
+
 /** Whether a passphrase locks the key in this run: every action unlocks it first. */
 function isLocked(view: IdentityView): boolean {
   return view.available && 'locked' in view && view.keyStore === 'passphrase' && view.locked
@@ -70,6 +97,14 @@ function isLocked(view: IdentityView): boolean {
 const failed = (result: IdentityResult): void => {
   if (!result.ok) showToast(failureLine(result.reason), [], { failed: true })
 }
+
+/** What a call's result shows: `done` in a toast when it worked, else the refusal's line. */
+const toastOr =
+  (done: string) =>
+  (result: IdentityResult): void => {
+    if (result.ok) showToast(done)
+    else failed(result)
+  }
 
 /** The page's actions: each runs after the passphrase's dialog where the key is locked, one at a time. */
 function useIdentityActions(view: IdentityView) {
@@ -157,6 +192,14 @@ function useIdentityActions(view: IdentityView) {
         setDialog({ kind: 'remove', device })
       }),
     retry: () => void identityCalls.refresh(),
+    askForget: () => {
+      setDialog({ kind: 'forget' })
+    },
+    forgetKey: () => {
+      close()
+      void run(identityCalls.forgetKey, toastOr('Forgot your key on this computer'))
+    },
+    rejoin: guard(() => void run(identityCalls.rejoin, toastOr('This computer is one of your devices again'))),
   }
 }
 type Actions = ReturnType<typeof useIdentityActions>
@@ -176,12 +219,23 @@ function IdentityDialog({ dialog, actions }: { dialog: Dialog; actions: Actions 
       return (
         <ConfirmDialog
           title={`Remove ${dialog.device.name}?`}
-          body={<p>{dialog.device.earlier ? REMOVE_EARLIER : REMOVE_DEVICE}</p>}
+          body={<p>{removeBody(dialog.device)}</p>}
           confirmLabel="Remove"
           destructive
           onConfirm={() => {
             actions.remove(dialog.device)
           }}
+          onCancel={actions.close}
+        />
+      )
+    case 'forget':
+      return (
+        <ConfirmDialog
+          title="Forget your key on this computer?"
+          body={<p>{FORGET_BODY}</p>}
+          confirmLabel="Forget key"
+          destructive
+          onConfirm={actions.forgetKey}
           onCancel={actions.close}
         />
       )
@@ -386,6 +440,24 @@ function NotePage({ label, note, button, onPress, busy }: { label: string; note:
   )
 }
 
+/** Removed, with the key still here: forget it, or give this computer a new device key with it. Neither button is the default. */
+function RemovedWithKeyPage({ actions }: { actions: Actions }) {
+  return (
+    <SettingsPage>
+      <SettingsGroup>
+        <SettingsRow label="This computer" description={REMOVED_WITH_KEY}>
+          <Button disabled={actions.busy} onClick={actions.askForget}>
+            Forget my key here…
+          </Button>
+          <Button disabled={actions.busy} onClick={actions.rejoin}>
+            Use this computer again
+          </Button>
+        </SettingsRow>
+      </SettingsGroup>
+    </SettingsPage>
+  )
+}
+
 function IdentityPage({ view, actions }: { view: Exclude<IdentityView, { available: false }>; actions: Actions }) {
   switch (view.status) {
     case 'none':
@@ -393,6 +465,7 @@ function IdentityPage({ view, actions }: { view: Exclude<IdentityView, { availab
     case 'ready':
       return <ReadyPage view={view} actions={actions} />
     case 'removed':
+      if (view.holdsKey) return <RemovedWithKeyPage actions={actions} />
       return (
         <NotePage
           label="This computer"

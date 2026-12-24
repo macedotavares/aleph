@@ -89,6 +89,8 @@ export interface IdentityDevice {
    * can't be told apart. False once the key is removed.
    */
   earlier: boolean
+  /** This computer has said, with the person's key, that it holds that key, and it has not been removed. This computer's own row also needs the key file here. */
+  holdsKey: boolean
 }
 /** The request this new computer made, with the words it shows. */
 export interface OutgoingRequest {
@@ -97,7 +99,7 @@ export interface OutgoingRequest {
   expiresAt: string
   expired: boolean
 }
-/** What the Identity page shows. `canShare` is true when the status is `ready` and the sheet is confirmed. `holders` counts the computers with a holder statement and no removal, the same on every computer of the identity once each has read the folder. `locked` is true when a passphrase store is recorded and not unlocked in this run. `folderIdentity` is the identity the open workspace's folder holds and the computer it was made on; both fields are null when more than one person's records are there, or the folder was too large to read whole, since a planted record can't be told from the real one. */
+/** What the Identity page shows. `canShare` is true when the status is `ready` and the sheet is confirmed. `holders` counts the computers with a holder statement and no removal, the same on every computer of the identity once each has read the folder, except that a recovered computer leaves out its `earlier` keys. `locked` is true when a passphrase store is recorded and not unlocked in this run. `folderIdentity` is the identity the open workspace's folder holds and the computer it was made on; both fields are null when more than one person's records are there, or the folder was too large to read whole, since a planted record can't be told from the real one. */
 export type IdentityView =
   | { available: false }
   | {

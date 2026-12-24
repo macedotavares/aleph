@@ -75,3 +75,7 @@ export const cancelAsking = (): Promise<IdentityResult> => thenRefresh(ipc.ident
 /** Approves the computer that shows `words`, its request's word first. The result names the computer. */
 export const approveDevice = (words: string[]): Promise<IdentityResult<{ name: string }>> => thenRefresh(ipc.identityApprove(words))
 export const removeDevice = (device: string): Promise<IdentityResult> => thenRefresh(ipc.identityRemove(device))
+/** A removed computer that holds the key gives itself a new device key, vouched for by that key. */
+export const rejoinIdentity = (): Promise<IdentityResult> => thenRefresh(ipc.identityRejoin())
+/** A removed computer that holds the key deletes its copy of it. */
+export const forgetIdentityKey = (): Promise<IdentityResult> => thenRefresh(ipc.identityForgetKey())

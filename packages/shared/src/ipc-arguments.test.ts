@@ -120,7 +120,15 @@ describe('the identity channels', () => {
   const DEVICE = 'ab'.repeat(32)
 
   it('the calls with no arguments take none', () => {
-    for (const channel of ['identity:state', 'identity:sheet', 'identity:challenge', 'identity:ask', 'identity:cancel-ask']) {
+    for (const channel of [
+      'identity:state',
+      'identity:sheet',
+      'identity:challenge',
+      'identity:ask',
+      'identity:cancel-ask',
+      'identity:rejoin',
+      'identity:forget-key',
+    ]) {
       expect(refused(channel)).toBeNull()
       expect(refused(channel, 'x')).not.toBeNull()
     }
