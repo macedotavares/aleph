@@ -58,4 +58,51 @@ describe('a row made after a row, where the window holds no next sibling', () =>
       expect(plain.placement.position).toBe('a0V')
     })
   })
+
+  it('a run of rows made one after the other, each `after` the last, lands in order between the row and its next sibling', () => {
+    withIndex(SOURCE, (ctx) => {
+      const rows = getChildren(ctx, HOME)
+      let from = rows[2]?.placement.position ?? ''
+      const made: string[] = []
+      for (const text of ['one', 'two', 'three']) {
+        // The window's key for a paste line: it ties with the next row's own key.
+        const b = createBlock(ctx, text, null, HOME, generateKeyBetween(from, null), { after: from })
+        made.push(b.block.id)
+        from = b.placement.position
+      }
+      const after = getChildren(ctx, HOME)
+      expect(new Set(after.map((r) => r.placement.position)).size).toBe(15)
+      expect(after.slice(3, 6).map((r) => r.block.id)).toEqual(made)
+      expect(after[2]?.block.id).toBe(rows[2]?.block.id)
+      expect(after[6]?.block.id).toBe(rows[3]?.block.id)
+    })
+  })
+})
+
+describe('a row made before a row, where the window holds no previous sibling', () => {
+  it('takes a key between the previous sibling and the row, tying with none', () => {
+    withIndex(SOURCE, (ctx) => {
+      const rows = getChildren(ctx, HOME)
+      const at = rows[6]
+      if (at === undefined) throw new Error('no seventh row')
+      // The window's slow path with no previous sibling in its list: a key before the row alone.
+      const guess = generateKeyBetween(null, at.placement.position)
+      const made = createBlock(ctx, 'new', null, HOME, guess, { before: at.placement.position })
+      const after = getChildren(ctx, HOME)
+      expect(new Set(after.map((r) => r.placement.position)).size).toBe(13)
+      expect(after.map((r) => r.block.id).indexOf(made.block.id)).toBe(6)
+      expect(after[5]?.block.id).toBe(rows[5]?.block.id)
+      expect(after[7]?.block.id).toBe(at.block.id)
+    })
+  })
+
+  it('goes first when the row is the first', () => {
+    withIndex(SOURCE, (ctx) => {
+      const first = getChildren(ctx, HOME)[0]
+      if (first === undefined) throw new Error('no first row')
+      const made = createBlock(ctx, 'head', null, HOME, 'zz', { before: first.placement.position })
+      expect(made.placement.position < first.placement.position).toBe(true)
+      expect(getChildren(ctx, HOME)[0]?.block.id).toBe(made.block.id)
+    })
+  })
 })

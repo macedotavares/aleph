@@ -48,7 +48,7 @@ export function positionBeforeFirst(db: Database, parentId: string): string {
  * index holds: the window's own key for the row can tie with a sibling its list
  * doesn't hold (backlog #1945). After the last row when none follows.
  */
-export function positionAfter(db: Database, parentId: string, after: string): string {
+function positionAfter(db: Database, parentId: string, after: string): string {
   const next = statement(db, 'SELECT MIN(position) FROM placements WHERE parent_id = ? AND position > ?', { pluck: true }).get(
     parentId,
     after,
@@ -59,4 +59,33 @@ export function positionAfter(db: Database, parentId: string, after: string): st
     // why: a key fractional-indexing refuses to parse; the row goes last.
     return positionAfterLast(db, parentId)
   }
+}
+
+/**
+ * A key right before the sibling at `before` under `parentId`, after the previous one the
+ * index holds: the mirror of `positionAfter` (backlog #1945). Before the first row when none precedes.
+ */
+function positionBefore(db: Database, parentId: string, before: string): string {
+  const prev = statement(db, 'SELECT MAX(position) FROM placements WHERE parent_id = ? AND position < ?', { pluck: true }).get(
+    parentId,
+    before,
+  ) as string | null
+  try {
+    return generateKeyBetween(prev, before)
+  } catch {
+    // why: a key fractional-indexing refuses to parse; the row goes first.
+    return positionBeforeFirst(db, parentId)
+  }
+}
+
+/**
+ * The position a new row takes: the one asked for, or, when the caller names the row it goes
+ * after (`after`) or before (`before`) because its window holds no neighbour on that side, the key
+ * between that row and the real neighbour (backlog #1945).
+ */
+export function neighbourPosition(db: Database, parentId: string | null, requested: string, named: { after?: string; before?: string }): string {
+  if (parentId === null) return requested
+  if (named.after !== undefined) return positionAfter(db, parentId, named.after)
+  if (named.before !== undefined) return positionBefore(db, parentId, named.before)
+  return requested
 }

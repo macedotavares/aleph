@@ -806,7 +806,7 @@ export async function createBlock(
   blockType: string | null,
   parentId: string | null,
   position: string,
-  opts: { origin?: string; after?: string } = {},
+  opts: { origin?: string; after?: string; before?: string } = {},
 ): Promise<BlockWithPlacement> {
   return invoke<BlockWithPlacement>('create_block', {
     content,
@@ -815,6 +815,7 @@ export async function createBlock(
     position,
     ...(opts.origin !== undefined ? { origin: opts.origin } : {}),
     ...(opts.after !== undefined ? { after: opts.after } : {}),
+    ...(opts.before !== undefined ? { before: opts.before } : {}),
   })
 }
 
