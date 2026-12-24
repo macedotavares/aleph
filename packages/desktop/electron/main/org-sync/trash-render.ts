@@ -15,7 +15,7 @@
 // (`graftTrash`, `@aleph/org`).
 
 import type { Database } from 'better-sqlite3'
-import { dateOfId, dayBlockId, labelOf, monthBlockId, yearBlockId } from '@aleph/shared'
+import { dateOfId, dayBlockId, labelOf, monthBlockId, yearBlockId, yearOfId } from '@aleph/shared'
 import {
   TAGS_BLOCK_ID,
   flattenOrgLabel,
@@ -131,6 +131,12 @@ export interface RenderedTrash {
   trashed: Set<string>
   /** Every block the text reads: a write to one renders it again. */
   reads: Set<string>
+  /**
+   * Each year, month and day whose carry the text read, and what it read. A
+   * link, a tag or a row elsewhere can write one, or leave it out, with no
+   * write to it: the trash file renders again when one moves (backlog #1944).
+   */
+  dates: Map<string, boolean>
   /** Each entry and its text, newest first: an open joins another Mac's file by them. */
   entries: Array<{ id: string; at: number; text: string }>
 }
@@ -143,8 +149,15 @@ export interface Carried {
 /** The trash file for the index, beside an org file that carries `mainWritten`. */
 export function renderTrash(db: Database, mainWritten: Carried): RenderedTrash {
   const shown = trashShown(db)
-  if (shown.length === 0) return { text: '', held: new Set(), trashed: new Set(), reads: new Set(), entries: [] }
+  if (shown.length === 0) return { text: '', held: new Set(), trashed: new Set(), reads: new Set(), dates: new Map(), entries: [] }
   const zone = readIndexZone(db)
+  const dates = new Map<string, boolean>()
+  /** Whether the org file carries `id`, a date's answer kept (`RenderedTrash.dates`). */
+  const carried = (id: string): boolean => {
+    const has = mainWritten.has(id)
+    if (dateOfId(id) !== null || yearOfId(id) !== null) dates.set(id, has)
+    return has
+  }
 
   const childrenOf = db.prepare('SELECT block_id, is_reference FROM placements WHERE parent_id = ? ORDER BY position ASC, rowid ASC')
   // The values a block holds that have no place of their own: each its
@@ -191,7 +204,7 @@ export function renderTrash(db: Database, mainWritten: Carried): RenderedTrash {
     }
     for (const c of childrenOf.all(blockId) as Array<{ block_id: string; is_reference: number | null }>) {
       const byReference = c.is_reference === 1 && hasOwnPlace.get(c.block_id) !== undefined
-      if (mainWritten.has(c.block_id) || full.has(c.block_id) || path.has(c.block_id) || isSchema(c.block_id) || byReference) {
+      if (carried(c.block_id) || full.has(c.block_id) || path.has(c.block_id) || isSchema(c.block_id) || byReference) {
         links.add(c.block_id)
         node.children.push({ blockId: c.block_id, parentId: blockId, asLink: true, as: 'block', marks: [], children: [] })
       } else {
@@ -260,7 +273,7 @@ export function renderTrash(db: Database, mainWritten: Carried): RenderedTrash {
         rowid: number
       }>
       for (const r of rows) {
-        if (mainWritten.has(r.id) || trashedAt.has(r.id)) return r.id
+        if (carried(r.id) || trashedAt.has(r.id)) return r.id
         // A row the files leave out, read past: an empty day written once
         // a row lands in it names another row before, so a write under it
         // renders the trash again.
@@ -325,6 +338,7 @@ export function renderTrash(db: Database, mainWritten: Carried): RenderedTrash {
     held: new Set([...full, ...dated]),
     trashed: new Set(trashedAt.keys()),
     reads,
+    dates,
     entries,
   }
 }
