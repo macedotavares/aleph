@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, dropEdit, generateKeyBetween, readDayHeading, present, now } from '@aleph/shared'
 import { editAtKey } from '../../services/outline-edit.js'
 import { wrapperFor } from '../../lib/clone-wrapper.js'
+import { markTouched } from '../../lib/undo-mark.js'
 import { localDataService } from '../../services/local-data-service.js'
 import { moveIntoSortedList } from '../../lib/sort-off.js'
 import { useDropClones } from '../../hooks/useDropClones.js'
@@ -107,6 +108,22 @@ function hostToOpen(target: DropTarget, hostPlacementId: string | null): string 
 /** The block a drop focuses: the first dragged, unless it landed in a collapsed row where it is not drawn. */
 function focusAfterDrop(state: DragState, target: DropTarget): string | null {
   return target.intoCollapsed === true ? null : (state.draggedBlockIds[0] ?? null)
+}
+
+/**
+ * A drop into a folded row shows where it went: the folded row takes
+ * undo's wash once (design-system D44, U4 item F), a frame after the
+ * drop's commit, as an undo marks what it changed. Undefined for any other
+ * drop. A clone made a wrapper keeps its placement, so the id holds.
+ */
+function foldedWash(target: DropTarget): (() => void) | undefined {
+  const placementId = target.intoCollapsed === true ? target.newParentPlacementId : null
+  if (placementId === null) return undefined
+  return () => {
+    requestAnimationFrame(() => {
+      markTouched({ blocks: [], placements: [placementId] })
+    })
+  }
 }
 
 /** A field's own row, drawn under its Values setting (`PropertySettingsRows`, `lib/definition-rows.ts`). */
@@ -632,7 +649,7 @@ export function useOutlinerDnD({
       // its list mounts in the commit, and the rest is the change set's.
       const opens = hostToOpen(target, newParentPlacementId)
       if (opens) collapseRef.current.ensureExpanded(opens)
-      bump([`children:${newParentId}`])
+      bump([`children:${newParentId}`], foldedWash(target))
       const focus = focusAfterDrop(state, target)
       if (focus) outlinerCtx.forcePendingFocus(focus)
     }
@@ -710,6 +727,7 @@ export function useOutlinerDnD({
         // The host opens in the drop's commit, its rows with it.
         const opens = hostToOpen(target, target.newParentPlacementId)
         if (opens) collapseRef.current.ensureExpanded(opens)
+        foldedWash(target)?.()
         return
       }
       // Cycle gate: only relevant when the target is a placement-tree drop
@@ -791,7 +809,7 @@ export function useOutlinerDnD({
         placementIds = [placementId]
         startParentBlockIds = [parentBlockId]
         ghostLabel = rowLabel(row)
-        if (!sel.has(rowKey)) clearSelection()
+        if (!sel.has(rowKey)) clearSelection('acted')
       }
 
       // A selection holding a year, a month or a day takes no drag (#1334).
