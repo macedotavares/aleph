@@ -23,6 +23,7 @@ import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs'
 import type { Locator, Page } from 'playwright'
 import { randomWords } from '@aleph/identity'
 import { DAY_NAMES, MONTH_NAMES, RECOVERY_WORD_COUNT, REQUEST_WORD_COUNT, present } from '@aleph/shared'
+import { identityOn } from '../electron/main/identity/gate.js'
 import { inkIn, textInk, type Ink } from './ink.js'
 import { launchPeer, launchWith, ONE_PROPERTY_ONE_TAG, type Peer, type Workspace } from './workspace.js'
 
@@ -248,14 +249,18 @@ function expectWithin(what: string, theme: string, dy: number): void {
 }
 
 test.describe('settings identity', () => {
-  test('1. without ALEPH_IDENTITY, Settings has no Identity entry', async () => {
+  // The Server channel has identity whatever the environment says, and the
+  // other two have it only with ALEPH_IDENTITY=1 (D19), so the build's own
+  // name decides what the rail shows.
+  test('1. without ALEPH_IDENTITY, Settings has an Identity entry only where the channel turns it on', async () => {
     const ws = await launchWith(ONE_PROPERTY_ONE_TAG, { env: { ALEPH_IDENTITY: '' } })
     try {
+      const appName = await ws.app.evaluate(({ app }) => app.getName())
       await ws.page.keyboard.press('ControlOrMeta+,')
       await expect(ws.page.locator('.settings-pane')).toBeVisible()
       const rail = ws.page.locator('.settings-pane-nav .sidebar-item')
       await expect(rail.filter({ hasText: 'Appearance' })).toHaveCount(1)
-      await expect(rail.filter({ hasText: 'Identity' })).toHaveCount(0)
+      await expect(rail.filter({ hasText: 'Identity' })).toHaveCount(identityOn(appName, {}) ? 1 : 0)
     } finally {
       await ws.close()
     }
