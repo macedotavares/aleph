@@ -686,12 +686,12 @@ describe('the upkeep a merge needs, on the computer that writes the files (EA13b
   })
 })
 
-// More walks, longer: `DEVICES_SEEDS=5 DEVICES_STEPS=2000`; `DEVICES_LOAD=1` loads
-// the writer's files at each round of the walk apart and of the join's walk.
+// More walks, longer: `DEVICES_SEEDS=5 DEVICES_STEPS=2000`. Each round of the walk apart and of the join's
+// walk loads the writer's files and holds the load to its index (#1939); `DEVICES_LOAD=0` leaves it out.
 const SEEDS = Number(process.env['DEVICES_SEEDS'] ?? 1)
 const STEPS = Number(process.env['DEVICES_STEPS'] ?? 300)
 /** Whether the walk loads the writer's saved files at each round and holds the load to its index. */
-const LOAD_EACH_ROUND = process.env['DEVICES_LOAD'] === '1'
+const LOAD_EACH_ROUND = process.env['DEVICES_LOAD'] !== '0'
 /** Steps between the second device's takes. */
 const EVERY = 3
 /** Steps each device writes apart before they take each other's. */
@@ -753,8 +753,7 @@ describe('another device (EA13b)', () => {
         takeEachOther(both)
         const label = `round ${round}`
         roundHolds(a, b, label)
-        // The files the writer saves load back as its index (EA13d's probe),
-        // by hand with `DEVICES_LOAD=1` until the kinds it finds are closed.
+        // The files the writer saves load back as its index (EA13d's probe).
         expect(LOAD_EACH_ROUND ? loadsAsSaved(a.ctx.db) : [], `${label}, a load of a's files`).toEqual([])
       }
     }, [true, false])
@@ -984,8 +983,8 @@ describe('a computer new to the workspace (EA13c, §8)', () => {
           d.doc.saved()
         }
         exchange([a, b])
-        // The writer's files load back as its index at each round too, where a merge can leave what the join no longer
-        // shows (#1940), by hand with `DEVICES_LOAD=1` until the kinds it finds are closed.
+        // The writer's files load back as its index at each round too, where a merge can leave what the join no
+        // longer shows (#1940, #1939).
         expect(LOAD_EACH_ROUND ? loadsAsSaved(a.ctx.db) : [], `round ${round}, a load of the writer's files`).toEqual([])
       }
       // A month on, the writer writes the base again, then saves the files:

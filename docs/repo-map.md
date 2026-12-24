@@ -19,7 +19,7 @@ Showing 50 of 872, most imported first.
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 51 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 44 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 43 files
-- `CODE_KIND` (const) packages/shared/src/types/block.ts, 38 files
+- `CODE_KIND` (const) packages/shared/src/types/block.ts, 39 files
 - `Block` (interface) packages/shared/src/types/block.ts, 35 files
 - `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 35 files
 - `newBlockId` (function) packages/shared/src/block-id.ts, 34 files
@@ -84,6 +84,7 @@ Showing 40 of 124, most imported first.
 - `PropertyDef` (interface) packages/org/src/serialize-types.ts, 4 files
 - `buildPropertySlugIndex` (function) packages/org/src/slugify.ts, 4 files
 - `createdOfId` (function) packages/org/src/timestamp.ts, 4 files
+- `extractInlineLinks` (function) packages/org/src/property-values.ts, 4 files
 - `normalizeNote` (function) packages/org/src/note.ts, 4 files
 - `plainOrgBlock` (function) packages/org/src/types.ts, 4 files
 - `ANCHOR_FILE` (const) packages/org/src/folder.ts, 3 files
@@ -91,7 +92,6 @@ Showing 40 of 124, most imported first.
 - `PROPERTIES_KIND` (const) packages/org/src/types.ts, 3 files
 - `drawerId` (function) packages/org/src/drawer-id.ts, 3 files
 - `escapeOrgLabel` (const) packages/org/src/links.ts, 3 files
-- `extractInlineLinks` (function) packages/org/src/property-values.ts, 3 files
 - `formatOrgTimestamp` (function) packages/org/src/timestamp.ts, 3 files
 - `headingLevel` (function) packages/org/src/drawer-id.ts, 3 files
 - `labelAsText` (function) packages/org/src/links.ts, 3 files
