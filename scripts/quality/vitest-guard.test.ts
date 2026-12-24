@@ -1,8 +1,10 @@
-// The unit-test guard's line (packages/desktop/scripts/vitest-guarded.sh,
-// macedotavares/aleph-backlog#1895): the runs that wait are served in the
-// order they came, a waiter that died leaves no ticket in the way, and a second
-// run takes slot 2 only when memory allows, while the full suite runs alone.
-// Each case copies the script into a temporary folder beside a fake vitest that
+// The unit-test guard (packages/desktop/scripts/vitest-guarded.sh): the runs
+// that wait are served in the order they came, a waiter that died leaves no
+// ticket in the way, a second run takes slot 2 only when memory allows, and the
+// full suite runs alone (macedotavares/aleph-backlog#1895). The full suite goes
+// a shard at a time, each on the workers the Mac has to spare as it starts,
+// with the line served between shards (macedotavares/aleph-backlog#1965). Each
+// case copies the script into a temporary folder beside a fake vitest that
 // holds its slot until the test releases it, and points the script at a lock
 // root in that folder, so the Mac's own lock is never read or written.
 
@@ -16,13 +18,25 @@ import { afterEach, describe, expect, it } from 'vitest'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const SCRIPT = path.join(root, 'packages/desktop/scripts/vitest-guarded.sh')
 
-// The run's name is its last argument. It writes when it starts and when it
-// ends, and waits for its release file in between.
+// Asked to list, it prints the files the test gave it, as vitest does. Run, it
+// takes its last argument for its name, writes what it was given and when it
+// starts and ends, and waits for its release file, whose number is its exit
+// status. A file the test calls \`heavy.test.ts\` holds 200 MB on two workers.
+// A run a failed case left behind ends once its folder is gone.
 const FAKE_VITEST = `#!/bin/bash
+if [ "$1" = list ]; then sed 's/^/[main] /' "$GUARD_FILES"; exit; fi
 for name; do :; done
+workers=""
+files=()
+for arg; do
+  case "$arg" in run) ;; --maxWorkers=*) workers=\${arg#*=} ;; --*) ;; *) files+=("$arg") ;; esac
+done
+echo "workers $workers \${files[*]}" >> "$GUARD_TRACE"
 echo "start $name" >> "$GUARD_TRACE"
-until [ -e "$GUARD_RELEASE/$name" ]; do sleep 0.05; done
+if [ "$name" = heavy.test.ts ] && [ "$workers" = 2 ]; then perl -e 'my $held = "a" x 200_000_000; sleep 30'; fi
+until [ -e "$GUARD_RELEASE/$name" ]; do [ -d "$GUARD_RELEASE" ] || exit; sleep 0.05; done
 echo "end $name" >> "$GUARD_TRACE"
+exit $(($(cat "$GUARD_RELEASE/$name")))
 `
 
 // Long enough for a waiter to try a dozen times at the test's pace of 50 ms.
@@ -58,41 +72,61 @@ function bench() {
   const runs = new Map<string, ChildProcess>()
   const free = (percent: number): void => writeFileSync(path.join(dir, 'free'), `${String(percent)}\n`)
   free(10)
+  const load = (average: number): void => writeFileSync(path.join(dir, 'load'), `${String(average)}\n`)
+  load(0)
+  const extra: Record<string, string> = {}
+  const lines = (word: string): string[] =>
+    existsSync(trace)
+      ? readFileSync(trace, 'utf8')
+          .split('\n')
+          .filter((l) => l.startsWith(`${word} `))
+          .map((l) => l.slice(word.length + 1))
+      : []
 
   return {
     lock,
     free,
-    start(name: string, ...flags: string[]): ChildProcess {
-      const child = spawn('bash', [path.join(app, 'scripts/vitest-guarded.sh'), ...flags, name], {
+    load,
+    /** The files the full suite lists, a shard each, with any other setting of the script. */
+    suite(files: string[], settings: Record<string, string> = {}): void {
+      writeFileSync(path.join(dir, 'files'), files.map((f) => `${f}\n`).join(''))
+      Object.assign(extra, { ALEPH_GUARD_SHARD_FILES: '1', ...settings })
+    },
+    /** Runs the guard with these arguments, under a name the test knows it by. */
+    run(name: string, ...args: string[]): ChildProcess {
+      const child = spawn('bash', [path.join(app, 'scripts/vitest-guarded.sh'), ...args], {
         env: {
           ...process.env,
           ALEPH_GUARD_LOCK: lock,
           ALEPH_GUARD_FREE_FILE: path.join(dir, 'free'),
+          ALEPH_GUARD_LOAD_FILE: path.join(dir, 'load'),
           ALEPH_GUARD_POLL: '0.05',
           TMPDIR: path.join(dir, 'tmp'),
           GUARD_TRACE: trace,
           GUARD_RELEASE: path.join(dir, 'release'),
+          GUARD_FILES: path.join(dir, 'files'),
+          ...extra,
         },
         stdio: 'ignore',
       })
       runs.set(name, child)
       return child
     },
-    release: (name: string): void => writeFileSync(path.join(dir, 'release', name), ''),
-    started: (): string[] =>
-      existsSync(trace)
-        ? readFileSync(trace, 'utf8')
-            .split('\n')
-            .filter((l) => l.startsWith('start '))
-            .map((l) => l.slice('start '.length))
-        : [],
+    start(name: string, ...flags: string[]): ChildProcess {
+      return this.run(name, ...flags, name)
+    },
+    release: (name: string, status = 0): void => writeFileSync(path.join(dir, 'release', name), String(status)),
+    started: (): string[] => lines('start'),
+    /** Each vitest run's workers and the files it was given. */
+    workers: (): string[] => lines('workers'),
     tickets: (): string[] => (existsSync(queue) ? readdirSync(queue).sort() : []),
     holder: (slot: 1 | 2): number | undefined => {
       const file = path.join(slot === 1 ? lock : `${lock}.2`, 'pid')
       return existsSync(file) ? Number(readFileSync(file, 'utf8').trim()) : undefined
     },
     async close(): Promise<void> {
-      for (const name of runs.keys()) writeFileSync(path.join(dir, 'release', name), '')
+      const files = existsSync(path.join(dir, 'files')) ? readFileSync(path.join(dir, 'files'), 'utf8').split('\n').filter(Boolean) : []
+      for (const name of [...runs.keys(), ...files]) writeFileSync(path.join(dir, 'release', name), '')
       await Promise.race([Promise.all([...runs.values()].map(exited)), pause(5_000)])
       for (const child of runs.values()) if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
       rmSync(dir, { recursive: true, force: true })
@@ -205,5 +239,86 @@ describe('the unit-test guard', () => {
     expect(g.holder(1)).toBe(after.pid)
     g.release('after')
     expect(await Promise.all([two, full, after].map(exited))).toEqual([0, 0, 0])
+  }, 30_000)
+
+  it('runs the full suite a shard at a time, on two workers when the Mac has them to spare, and serves the line between shards', async () => {
+    const g = setUp()
+    g.suite(['a.test.ts', 'b.test.ts', 'c.test.ts'])
+    g.free(60)
+    g.load(1000)
+    const full = g.run('full', '--full', '--testTimeout=60000')
+    await until('the first shard to start', () => g.started().length === 1)
+    expect(g.holder(1)).toBe(full.pid)
+    expect(existsSync(path.join(g.lock, 'full'))).toBe(true)
+
+    // A run that comes during a shard goes before the next one, and the next one waits for it.
+    const other = g.start('other')
+    await until("the other run's ticket", () => g.tickets().length === 1)
+    g.load(0)
+    g.release('a.test.ts')
+    await until('the other run to start', () => g.started().length === 2)
+    expect(g.started()).toEqual(['a.test.ts', 'other'])
+    expect(g.holder(1)).toBe(other.pid)
+    await until("the full run's new ticket", () => g.tickets().length === 1)
+    await pause(A_DOZEN_TRIES)
+    expect(g.started()).toEqual(['a.test.ts', 'other'])
+    expect(existsSync(`${g.lock}.2`)).toBe(false)
+
+    g.release('other')
+    await until('the second shard to start', () => g.started().length === 3)
+    expect(g.holder(1)).toBe(full.pid)
+
+    // Memory short of the line: the last shard goes on one worker.
+    g.free(39)
+    g.release('b.test.ts')
+    await until('the third shard to start', () => g.started().length === 4)
+    g.release('c.test.ts')
+    expect(await Promise.all([full, other].map(exited))).toEqual([0, 0])
+    expect(g.workers()).toEqual(['1 a.test.ts', '2 other', '2 b.test.ts', '1 c.test.ts'])
+    expect(g.tickets()).toEqual([])
+    expect(existsSync(g.lock)).toBe(false)
+  }, 30_000)
+
+  it("runs the shards after one that failed, and ends with that one's exit status", async () => {
+    const g = setUp()
+    g.suite(['a.test.ts', 'b.test.ts', 'c.test.ts', 'd.test.ts', 'e.test.ts'], { ALEPH_GUARD_SHARD_FILES: '2' })
+    g.release('d.test.ts')
+    g.release('e.test.ts', 1)
+    g.release('c.test.ts')
+    // Three shards, the files dealt in turn: a and d, b and e, c.
+    const full = g.run('full', '--full')
+    expect(await exited(full)).toBe(1)
+    expect(g.workers()).toEqual(['1 a.test.ts d.test.ts', '1 b.test.ts e.test.ts', '1 c.test.ts'])
+  }, 30_000)
+
+  it('stops the full suite when a shard is ended by a signal', async () => {
+    const g = setUp()
+    g.suite(['a.test.ts', 'b.test.ts'])
+    g.release('a.test.ts', 143)
+    const full = g.run('full', '--full')
+    expect(await exited(full)).toBe(143)
+    expect(g.started()).toEqual(['a.test.ts'])
+    expect(existsSync(g.lock)).toBe(false)
+  }, 30_000)
+
+  it('runs a shard again on one worker when the watchdog stops it on two', async () => {
+    const g = setUp()
+    g.suite(['heavy.test.ts', 'light.test.ts'], { ALEPH_GUARD_LIMIT_KB: '100000' })
+    g.free(60)
+    g.release('heavy.test.ts')
+    g.release('light.test.ts')
+    const full = g.run('full', '--full')
+    expect(await exited(full)).toBe(0)
+    expect(g.workers()).toEqual(['2 heavy.test.ts', '1 heavy.test.ts', '2 light.test.ts'])
+  }, 30_000)
+
+  it('keeps a full suite whose report must cover every file in one run on one worker', async () => {
+    const g = setUp()
+    g.suite(['a.test.ts', 'b.test.ts'])
+    g.free(60)
+    g.release('--coverage')
+    const full = g.run('full', '--full', '--coverage')
+    expect(await exited(full)).toBe(0)
+    expect(g.workers()).toEqual(['1 '])
   }, 30_000)
 })
