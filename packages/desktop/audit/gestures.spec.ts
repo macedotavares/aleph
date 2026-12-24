@@ -17,6 +17,7 @@ import { present } from '@aleph/shared'
 import { gotoSection } from '../e2e/workspace.js'
 import { invokeIn, openSession, saveRun, type Session } from './harness.js'
 import { pageSteps, type StepFilter } from './page-steps.js'
+import { endEdit, takeAwayMade, undoOne } from './take-back.js'
 import { findTargets } from './targets.js'
 
 const label = process.env['AUDIT_LABEL'] ?? 'run'
@@ -253,11 +254,15 @@ test('the gestures', async () => {
     }
     await step('drag a row', () => dragLastRow(0))
     // Option held at the drop (backlog #142): the node placed again under the row above, its row left.
+    // Undone after, unmeasured: the day's last row would be that second place, and the paste below
+    // would land under it, in the Library file of the node above (backlog #1911).
+    const beforeClone = ONLY === null || ONLY.has('Option-drag a row') ? s.text() : null
     await step('Option-drag a row', async () => {
       await s.page.keyboard.down('Alt')
       await dragLastRow(40)
       await s.page.keyboard.up('Alt')
     })
+    if (beforeClone !== null) await undoOne(s, beforeClone, "Option-drag's second place")
     await step('delete a row', () => s.page.keyboard.press('Meta+Shift+Backspace'), { prepare: () => clickRow(s.page, -1) })
     await step('restore it', async () => {
       await s.page.locator('.trash-entry').first().getByRole('button', { name: 'Restore' }).click()
@@ -283,7 +288,12 @@ test('the gestures', async () => {
         await s.page.keyboard.press('Meta+ArrowRight')
       },
     })
-    // A large write of your own: its saves and the document's log after it (E25).
+    // The rename's edit ended, unmeasured: its catch-up landed in the paste below (backlog #1911).
+    if (ONLY === null || ONLY.has('type a word in a node many values name')) await endEdit(s)
+    // A large write of your own: its saves and the document's log after it (E25). Its rows and
+    // FX2's stay on the day for FX2's steps, then go (`takeAwayMade`, backlog #1911).
+    const fx2 = ['paste a thousand rows', 'type = on an empty line', 'type a formula', 'leave a formula', 'a number a formula reads, typed', 'a formula over a thousand rows', 'a number a formula over a thousand rows reads, typed', 'type a name and = on an empty line']
+    const beforePaste = ONLY === null || fx2.some(name => ONLY.has(name)) ? s.text() : null
     await step('paste a thousand rows', async () => {
       const rows = Array.from({ length: 1000 }, (_, i) => `pasted row ${i + 1}`).join('\n')
       await s.app.evaluate(({ clipboard }, text) => clipboard.writeText(text), rows)
@@ -386,10 +396,12 @@ test('the gestures', async () => {
       }
       await s.quiet()
     }
+    if (beforePaste !== null) await takeAwayMade(s, beforePaste, "The thousand rows pasted and FX2's rows")
 
     // Picking and pointing (FX3, docs/plans/fx3-picking-and-pointing.md,
-    // step 9), on the day, below FX2's last formula so its ABOVE reads none
-    // of these rows: a list of three numbers, then a formula that picks it
+    // step 9), on the day, which FX2's rows have left (a formula still on
+    // screen is clicked first, so its ABOVE would read none of these rows):
+    // a list of three numbers, then a formula that picks it
     // and points at one of them. The pointer rests on the row until its frame
     // shows, as a hand passes over a row before pressing it; the one
     // `formula_fits` its arrival asks is pointing's own work, so it is
@@ -564,7 +576,7 @@ test('the gestures', async () => {
         // The day first, so the sum is worked out and kept before the number it reads changes.
         await s.page.keyboard.press('Escape')
         await openUrl(s, `aleph://id/${t.day.id}`)
-        // The sum is the day's last row, below FX2's two thousand pasted rows in a whole run.
+        // The sum is the day's last row, scrolled to on a long day.
         const sum = s.page.locator(`.app-main .outline-item-row[data-row-block-id="${fx().sum}"] .formula-rest`).first()
         await pause(s.page, 1500)
         await atEnd(sum, 'the sum over the tag')
