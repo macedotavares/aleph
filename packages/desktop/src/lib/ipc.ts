@@ -1,5 +1,5 @@
 import { historyScope } from './history-scope.js'
-import { DEFAULT_WORKSPACE_SETTINGS, FEATURES_DEFAULT, MAP_SETTINGS_DEFAULT, type AddedPlace, type Features, type MapKept, type MapSettings, type WorkspaceSettings, type WorldPlace, present } from '@aleph/shared'
+import { DEFAULT_WORKSPACE_SETTINGS, FEATURES_DEFAULT, MAP_SETTINGS_DEFAULT, type AddedPlace, type Features, type MapKept, type MapSettings, type WorkspaceRenameResult, type WorkspaceSettings, type WorldPlace, present } from '@aleph/shared'
 import type { LongWriteProgress, OriginChange } from '@aleph/shared'
 import { bridgeOrNone } from './bridge-or-none.js'
 import type { ConnectionStep, KeepEstimate, KeepParts, KeepProgress, KeptPage, KeptPageRef, OwnTagRole, WorkspaceOp } from '@aleph/shared'
@@ -707,6 +707,12 @@ export async function getWorkspaceSettings(): Promise<WorkspaceSettings | null> 
 export async function setWorkspaceSettings(patch: Partial<WorkspaceSettings>): Promise<WorkspaceSettings | null> {
   if (typeof bridgeOrNone()?.setWorkspaceSettings !== 'function') return null
   return window.aleph.setWorkspaceSettings(patch)
+}
+
+/** The workspace renamed `name`, its folder with it where it can (#1694); null with no bridge. */
+export async function renameWorkspace(name: string | null): Promise<WorkspaceRenameResult | null> {
+  if (typeof bridgeOrNone()?.renameWorkspace !== 'function') return null
+  return (await window.aleph.renameWorkspace?.(name)) ?? null
 }
 
 /** A change to them in any window. Returns the unsubscribe; a no-op with no bridge. */
