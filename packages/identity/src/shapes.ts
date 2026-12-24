@@ -1,25 +1,27 @@
-import { SIGNING_PREFIX, type PublicKeyHex } from '@aleph/shared'
+import { GRANT_PURPOSE, SIGNING_PREFIX, type PublicKeyHex } from '@aleph/shared'
 import { canonicalJson } from './canonical-json.js'
 import { verifyBytes } from './keys.js'
 
 // What every document of the format shares: the bytes a signature covers, the time stamps,
 // and the shape checks a reader runs on a document that arrived from a file anyone can write.
 
-/** The purposes of the format's own documents: the person's statements, the request, and the two HMACs. */
+/** The purposes of what no device's signature is: the person's statements, the publishing grant, the request, and the two HMACs. */
 export const PURPOSES = {
   device: 'device',
   removal: 'device-removal',
   holder: 'device-holder',
+  grant: GRANT_PURPOSE,
   request: 'device-request',
   proof: 'device-request-proof',
   seal: 'device-approval-seal',
 } as const
 
 /**
- * The purposes reserved for the format's own documents. Each has its own maker and its own
- * check, so a device's signature of anything else never uses one: `signAs` refuses them and
- * `checkSigned` answers `bad-signature` for them. Otherwise a device could sign a body shaped
- * like a statement, and a reader that took the check's answer as the person's word would be fooled.
+ * The purposes reserved for those. Each has its own maker and its own check, so a device never
+ * signs under one: `signAs` refuses them and `checkSigned` answers `bad-signature` for them.
+ * Otherwise a device could sign a body shaped like a statement, and a reader that took the
+ * check's answer as the person's word would be fooled. A block's purpose and a change's are not
+ * reserved, because a device is what signs those, with `signAs`, and `checkSigned` reads them.
  */
 export const RESERVED_PURPOSES: ReadonlySet<string> = new Set<string>(Object.values(PURPOSES))
 

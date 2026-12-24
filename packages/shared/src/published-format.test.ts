@@ -330,3 +330,35 @@ describe('signedChangeProblems', () => {
     expect(problems(signer({ statement: null }))).toEqual(['signer.statement'])
   })
 })
+
+describe('a value that refers to itself', () => {
+  it('gives publishedBlockProblems one problem naming where it was met, and returns', () => {
+    const mood: Json = {}
+    mood['again'] = mood
+    expect(publishedBlockProblems(block({ mood }))).toEqual(['mood.again refers to itself'])
+  })
+
+  it('gives signedBlockProblems one problem for a list that leads back to the body', () => {
+    const body = block()
+    body['extra'] = [body]
+    expect(signedBlockProblems(signedBlock({ block: body }))).toEqual(['block.extra[0] refers to itself'])
+  })
+
+  it('gives signedChangeProblems one problem, however many ways lead back', () => {
+    const body = change()
+    body['first'] = body
+    body['second'] = body
+    expect(signedChangeProblems(signedChange({ change: body }))).toEqual([expect.stringMatching(/^change\.(first|second) refers to itself$/)])
+  })
+
+  it('passes a value that two branches share, which leads back to nothing', () => {
+    const shared = { days: [1, 2] }
+    const value = { type: 'free', raw: 'a', weight: shared }
+    const properties = [
+      { name: 'one', values: [value, value] },
+      { name: 'two', values: [value] },
+    ]
+    expect(publishedBlockProblems(block({ properties, one: shared, two: shared, three: [shared, shared] }))).toEqual([])
+    expect(signedChangeProblems(signedChange({ change: change({ one: shared, two: shared }) }))).toEqual([])
+  })
+})

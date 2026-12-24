@@ -73,8 +73,8 @@ export function verifyStatement(statement: unknown): boolean {
 
 /**
  * A device's signature of `body` for `purpose`, which `checkSigned` checks against its proof.
- * Throws for a purpose of the format's own documents (`RESERVED_PURPOSES`): a device never
- * signs under one, and each of those documents has its own maker.
+ * Throws for a reserved purpose of the format (`RESERVED_PURPOSES`): a device never signs
+ * under one, and each of those documents has its own maker.
  */
 export function signAs(purpose: string, body: unknown, deviceSeed: Uint8Array): SignatureHex {
   // A purpose that is not a string is refused by `signingBytes`, after this lookup by identity.
@@ -99,7 +99,7 @@ function removes(value: unknown, issuer: PublicKeyHex, device: PublicKeyHex): bo
  * and the first that fails gives the reason:
  * 1. `signer.statement` is a statement signed by its `issuer`, of purpose `device` (`bad-statement`);
  * 2. the statement's `subject` is `signer.device` (`wrong-device`);
- * 3. `signed.purpose` is not one of the format's own (`RESERVED_PURPOSES`), and `sig` verifies
+ * 3. `signed.purpose` is not a reserved one (`RESERVED_PURPOSES`), and `sig` verifies
  *    under `signer.device` for `signed.purpose` and `signed.body` (`bad-signature`);
  * 4. no removal in `removals` of purpose `device-removal`, by that issuer, of that device, has a
  *    signature that verifies (`removed`).
@@ -119,7 +119,7 @@ export function checkSigned(signed: DeviceSigned, removals: readonly DeviceRemov
   if (statement?.purpose !== PURPOSES.device) return { ok: false, reason: 'bad-statement' }
   const device = isRecord(proof) ? proof.device : undefined
   if (!isPublicKey(device) || statement.subject !== device) return { ok: false, reason: 'wrong-device' }
-  // No device signature is valid under a purpose of the format's own documents, so none is checked.
+  // No device signature is valid under a reserved purpose, so none is checked.
   // The type comes first: a set's lookup compares by identity, so a list holding a reserved purpose would pass it.
   if (typeof purpose !== 'string' || RESERVED_PURPOSES.has(purpose) || !verifiesUnder(device, purpose, body, sig)) {
     return { ok: false, reason: 'bad-signature' }

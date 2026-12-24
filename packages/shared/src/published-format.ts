@@ -34,13 +34,28 @@ function membersOf(value: unknown, at: string): Array<[unknown, string]> {
  * Every number inside `value`, however deep, is an integer from 0 to 2^53 - 1,
  * so no two implementations can write one differently. It walks with a list of
  * its own, so that a value nested thousands deep does not overflow the stack.
+ * A value built in memory can also hold itself, which no JSON text can: the
+ * walk would never end, so it stops with one problem at the first member that
+ * leads back to an object it is still inside of. The same object met on two
+ * separate branches leads back to nothing and passes.
  */
 function numberProblems(value: Obj, at: string, out: string[]): void {
-  const left: Array<[unknown, string]> = [[value, at]]
+  const inside = new Set<unknown>()
+  // A null path closes its object: it is popped once all that the object holds has been walked.
+  const left: Array<[unknown, string | null]> = [[value, at]]
   for (let next = left.pop(); next !== undefined; next = left.pop()) {
     const [x, where] = next
-    if (typeof x !== 'number') for (const member of membersOf(x, where)) left.push(member)
-    else if (!Number.isSafeInteger(x) || x < 0) out.push(`${where} is not an integer from 0 to ${Number.MAX_SAFE_INTEGER}`)
+    if (where === null) inside.delete(x)
+    else if (typeof x === 'number') {
+      if (!Number.isSafeInteger(x) || x < 0) out.push(`${where} is not an integer from 0 to ${Number.MAX_SAFE_INTEGER}`)
+    } else if (inside.has(x)) {
+      out.push(`${where} refers to itself`)
+      return
+    } else if (typeof x === 'object' && x !== null) {
+      inside.add(x)
+      left.push([x, null])
+      for (const member of membersOf(x, where)) left.push(member)
+    }
   }
 }
 
