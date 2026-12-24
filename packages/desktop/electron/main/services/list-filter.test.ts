@@ -108,6 +108,38 @@ describe('a filtered list', () => {
   })
 })
 
+describe('a filtered list under a clause on the edited time', () => {
+  it('takes a row whose edited time alone moved, in and out of the list (backlog #1910)', async () => {
+    const filters = new ListFilters()
+    const ctx: Ctx = { db, requestOrgSync: () => {}, filters }
+    const writer = new OrgWriter(db)
+    writer.install()
+    const changes = new ChangeSets(db)
+    changes.install()
+    const setTime = (at: number) => { db.prepare('UPDATE blocks SET updated_at = ? WHERE id = ?').run(at, DETAIL) }
+    // Every row but this one was edited just now, so only it is before 2010.
+    setTime(1000)
+    filterOn(ctx, HOME, { kind: 'time', field: 'edited', op: 'before', date: '2010-01-01' })
+    changes.drain()
+    const shown = () => present(filters.get(HOME)).shown.has(placementOf(DETAIL))
+    expect(present(await filters.ready(ctx, HOME)).shown.has(placementOf(DETAIL))).toBe(true)
+    // Its time moves to now: the change set names it in `edited` alone, and the filter lets it go.
+    setTime(Date.now())
+    const out = present(changes.drain())
+    expect(out.edited?.map(([id]) => id)).toEqual([DETAIL])
+    expect(out.blocks).not.toContain(DETAIL)
+    filters.take(ctx, out)
+    expect(shown()).toBe(false)
+    expect(out.lists).toContain(HOME)
+    // And back: it joins the list again.
+    setTime(1000)
+    const back = present(changes.drain())
+    filters.take(ctx, back)
+    expect(shown()).toBe(true)
+    expect(back.lists).toContain(HOME)
+  })
+})
+
 // The Library's filter (docs/plans/library-filter.md, `library-filter.ts`):
 // the Library's own nodes its query matches, their rows whole.
 const LIBRARY = LIBRARY_BLOCK_ID
