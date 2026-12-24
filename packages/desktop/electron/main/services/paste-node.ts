@@ -65,12 +65,6 @@ export interface Run {
   ids?: CopyOp['made']
   /** The values being copied, row's own nodes, down to the one in hand: one a row of its own copy names again is shared, not copied for ever. */
   copying?: Set<string>
-  /**
-   * A copy that keeps its source's times and other names: the copies Keep it
-   * where it is leaves at a Library node's other places
-   * (docs/plans/keep-plain-copies.md). A paste's copy is made now.
-   */
-  keepRecord?: boolean
 }
 
 export function blockExists(db: Database, id: string): boolean {
@@ -201,14 +195,13 @@ function placeNamed(ctx: Ctx, sole: { uuid: string }, at: Landing, run: Run, cop
 
 /** The block's own row, with the times, names and origin a load gives it. */
 function insertBlockRow(db: Database, block: FragmentNode['block'], blockId: string, kept: boolean, run: Run): void {
-  const keep = kept || run.keepRecord === true
-  const createdAt = keep ? (block.createdAt ?? run.now) : run.now
-  const updatedAt = keep ? (block.updatedAt ?? createdAt) : run.now
+  const createdAt = kept ? (block.createdAt ?? run.now) : run.now
+  const updatedAt = kept ? (block.updatedAt ?? createdAt) : run.now
   const isCode = block.kind === 'code'
   const content = isCode ? block.content : settleLinks(db, block.content, blockId)
   // A template mark names its source; one that names nothing here is dropped.
   const source = block.templateSourceId !== null && blockExists(db, block.templateSourceId) ? block.templateSourceId : null
-  const aliases = keep ? namesColumn(normalizeNames(block.aliases, blockLabel(content, block.kind))) : null
+  const aliases = kept ? namesColumn(normalizeNames(block.aliases, blockLabel(content, block.kind))) : null
 
   statement(
     db,
