@@ -6,6 +6,7 @@ import { mirrorBlockTexts } from './dom-writes.js'
 import { flushTextEdit, rebaseTextEdit } from './text-edit-coalesce.js'
 import { bridgeBump } from '../data-version-bridge.js'
 import { markTouched } from '../../lib/undo-mark.js'
+import { boxesMade } from '../../lib/box-made.js'
 import { announceStaysInLibrary } from '../../lib/stays-in-library.js'
 
 /**
@@ -60,8 +61,11 @@ export async function recordSetTaskState(
   blockId: string,
   before: TaskState | null,
   after: TaskState | null,
+  madeByHand = false,
 ): Promise<void> {
   if (before === after) return
+  // A box a selection's Cmd+Enter makes fades in as it mounts (U4 item C, lib/box-made.ts).
+  if (madeByHand && before === null && after !== null) boxesMade([blockId])
   const { fields, repeat } = await svc().setTaskState(blockId, after)
   historyStore.run({ kind: 'setTaskState', blockId, before, after, fields, repeat }, blockId)
   // A repeating task stays to do, its dates moved on (DT3): the row takes

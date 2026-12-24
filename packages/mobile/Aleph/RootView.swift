@@ -4,6 +4,9 @@ import UniformTypeIdentifiers
 /// Where the app is: the list at the root, then the pages pushed over it.
 enum Route: Hashable {
     case today
+    /// The Calendar tile: a day's page, on the day last shown there.
+    case calendar
+    case properties
     case node(String)
     case diagnostics
     case search
@@ -25,7 +28,10 @@ final class Navigator {
         // `-AlephRoute <id>` opens on a node's page, and `-AlephChooseFolder YES`
         // with the folder's picker up, to check them by screenshot.
         // `-AlephRoute root` opens on the list itself, its footer in view.
-        if let id = UserDefaults.standard.string(forKey: "AlephRoute") { path = id == "root" ? [] : [.node(id)] }
+        // `-AlephRoute calendar` and `properties` open those two pages.
+        if let id = UserDefaults.standard.string(forKey: "AlephRoute") {
+            path = switch id { case "root": []; case "calendar": [.calendar]; case "properties": [.properties]; default: [.node(id)] }
+        }
         if let day = UserDefaults.standard.string(forKey: "AlephDay") { path = [.day(day)] }
         if UserDefaults.standard.bool(forKey: "AlephChooseFolder") { path = []; choosingFolder = true }
         // `-AlephSearch <words>` opens on Search with those words, to check it by screenshot.
@@ -134,6 +140,8 @@ struct RootView: View {
                     .navigationDestination(for: Route.self) { route in
                         switch route {
                         case .today: DayPage()
+                        case .calendar: CalendarTilePage()
+                        case .properties: PropertiesPage()
                         case .node(let id):
                             // A day opened from the Calendar is a day's page, with its controls.
                             if let day = graph.derived.dayOf[id] { DayPage(start: day) } else { NodePage(id: id) }
@@ -155,22 +163,27 @@ struct RootView: View {
     }
 }
 
-/// The list at the root, the desktop's sidebar: Today, Calendar, Notebook,
-/// Library, Tags, then the pins.
+/// The list at the root, the desktop's sidebar: the Calendar and Notebook tiles, the pins,
+/// then Library, Tags and Properties folded away until opened (backlog #1887). Today is the
+/// Calendar page's own button.
 struct SidebarView: View {
     @Environment(Graph.self) private var graph
     @Environment(WorkspaceFolder.self) private var folder
     @Environment(Navigator.self) private var nav
+    @State private var foldOpen = HomeKept().foldOpen
+
+    private var foldBinding: Binding<Bool> {
+        Binding(get: { foldOpen }, set: { foldOpen = $0; HomeKept().foldOpen = $0 })
+    }
 
     var body: some View {
         if let s = graph.snapshot {
             List {
                 Section {
-                    NavigationLink(value: Route.today) { Label("Today", systemImage: "sun.max") }
-                    NavigationLink(value: Route.node(s.roots.calendar)) { Label("Calendar", systemImage: "calendar") }
-                    NavigationLink(value: Route.node(s.roots.home)) { Label("Notebook", systemImage: "book.closed") }
-                    NavigationLink(value: Route.node(s.roots.library)) { Label("Library", systemImage: "books.vertical") }
-                    NavigationLink(value: Route.node(s.roots.tags)) { Label("Tags", systemImage: "tag") }
+                    HomeTiles(tiles: [
+                        ("Calendar", "calendar", .calendar),
+                        ("Notebook", "book.closed", .node(s.roots.home)),
+                    ])
                 }
                 if !s.roots.pinned.isEmpty {
                     Section("Pinned") {
@@ -184,12 +197,20 @@ struct SidebarView: View {
                     }
                 }
                 Section {
-                    NavigationLink(value: Route.diagnostics) { Label("Diagnostics", systemImage: "stethoscope") }
+                    DisclosureGroup("More", isExpanded: foldBinding) {
+                        NavigationLink(value: Route.node(s.roots.library)) { Label { Text("Library") } icon: { Image(systemName: "books.vertical").foregroundStyle(Ink.accent) } }
+                        NavigationLink(value: Route.node(s.roots.tags)) { Label { Text("Tags") } icon: { Image(systemName: "tag").foregroundStyle(Ink.accent) } }
+                        NavigationLink(value: Route.properties) { Label { Text("Properties") } icon: { Image(systemName: "list.bullet.rectangle").foregroundStyle(Ink.accent) } }
+                    }
+                }
+                Section {
+                    NavigationLink(value: Route.diagnostics) { Label { Text("Diagnostics") } icon: { Image(systemName: "stethoscope").foregroundStyle(Ink.accent) } }
                 } footer: {
                     footer(s)
                 }
             }
             .navigationTitle(folder.url?.lastPathComponent ?? "Aleph")
+            .background(SerifBarTitle())
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Workspace Folder", systemImage: "folder") { nav.choosingFolder = true }
@@ -245,5 +266,55 @@ private struct BottomBar: ViewModifier {
 extension View {
     func bottomBar() -> some View {
         modifier(BottomBar())
+    }
+}
+
+/// The workspace's name stays in the titles' serif when it shrinks into the bar on scrolling
+/// (backlog #1881): the small style is the app-wide Geist, so the first screen gives its own
+/// navigation item an appearance with the serif. A node's page, Search and Capture keep Geist.
+struct SerifBarTitle: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> Carrier { Carrier() }
+    func updateUIViewController(_ controller: Carrier, context: Context) {}
+
+    final class Carrier: UIViewController {
+        override func didMove(toParent parent: UIViewController?) {
+            super.didMove(toParent: parent)
+            apply()
+        }
+
+        override func viewWillAppear(_ animated: Bool) {
+            super.viewWillAppear(animated)
+            apply()
+        }
+
+        override func traitCollectionDidChange(_ previous: UITraitCollection?) {
+            super.traitCollectionDidChange(previous)
+            apply()
+        }
+
+        private func apply() {
+            guard let item = parent?.navigationItem else { return }
+            let large = UINavigationBarAppearance()
+            large.configureWithTransparentBackground()
+            let small = UINavigationBarAppearance()
+            small.configureWithDefaultBackground()
+            for appearance in [large, small] {
+                appearance.largeTitleTextAttributes = [.font: Face.uiTitle(.largeTitle)]
+                appearance.titleTextAttributes = [.font: Face.uiTitle(.headline)]
+            }
+            item.standardAppearance = small
+            item.scrollEdgeAppearance = large
+        }
+    }
+}
+
+/// What the Calendar tile opens: a day's page on the day last shown there, or today the first
+/// time, keeping each day it shows for this workspace.
+struct CalendarTilePage: View {
+    @Environment(WorkspaceFolder.self) private var folder
+
+    var body: some View {
+        let workspace = folder.url?.path ?? ""
+        DayPage(start: HomeKept().day(in: workspace), keepsIn: workspace)
     }
 }
