@@ -12,7 +12,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 Showing 50 of 857, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 267 files
-- `now` (function) packages/shared/src/clock.ts, 120 files
+- `now` (function) packages/shared/src/clock.ts, 121 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 104 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 90 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 84 files
@@ -69,11 +69,11 @@ Showing 40 of 121, most imported first.
 - `flattenOrgLabel` (function) packages/org/src/links.ts, 19 files
 - `OrgBlock` (interface) packages/org/src/types.ts, 10 files
 - `namedByLayout` (function) packages/org/src/folder.ts, 10 files
+- `HOME_FILE` (const) packages/org/src/folder.ts, 9 files
 - `indexToKey` (function) packages/org/src/position.ts, 9 files
 - `joinFolder` (function) packages/org/src/folder.ts, 9 files
 - `ANCHOR_IDS` (const) packages/org/src/types.ts, 8 files
 - `parsePlacementLine` (function) packages/org/src/links.ts, 8 files
-- `HOME_FILE` (const) packages/org/src/folder.ts, 7 files
 - `parse` (function) packages/org/src/parse.ts, 6 files
 - `FragmentNode` (interface) packages/org/src/fragment.ts, 5 files
 - `LIBRARY_DIR` (const) packages/org/src/folder.ts, 5 files
@@ -133,7 +133,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1855, most imported first.
+Showing 60 of 1865, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 158 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 144 files
@@ -152,6 +152,7 @@ Showing 60 of 1855, most imported first.
 - `blockLabel` (function) packages/desktop/electron/main/services/code-blocks.ts, 11 files
 - `readIndexZone` (function) packages/desktop/electron/main/org-file-state.ts, 11 files
 - `BucketStore` (class) packages/desktop/electron/main/document/store.ts, 10 files
+- `DocumentFolder` (class) packages/desktop/electron/main/document/folder.ts, 10 files
 - `Loro` (type) packages/desktop/electron/main/document/loro.ts, 10 files
 - `createBlock` (function) packages/desktop/electron/main/services/block-edits.ts, 10 files
 - `fieldRowId` (function) packages/desktop/electron/main/services/tag-fields.ts, 10 files
@@ -161,7 +162,6 @@ Showing 60 of 1855, most imported first.
 - `reconcileLibraryFiling` (function) packages/desktop/electron/main/services/library-filing.ts, 10 files
 - `settleTrashHeld` (function) packages/desktop/electron/main/services/trash-held.ts, 10 files
 - `DB_FILENAME` (const) packages/desktop/electron/main/db/index.ts, 9 files
-- `DocumentFolder` (class) packages/desktop/electron/main/document/folder.ts, 9 files
 - `PreferenceStore` (interface) packages/desktop/electron/main/preferences.ts, 9 files
 - `RowHash` (type) packages/desktop/electron/main/services/formula-columns.ts, 9 files
 - `WriteSteps` (interface) packages/desktop/electron/main/services/context.ts, 9 files

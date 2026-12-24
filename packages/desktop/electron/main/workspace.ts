@@ -23,17 +23,12 @@ import { firstRunOrg } from './first-run.js'
 import { canonicalPath, describeRecents, forgetRecent, pushRecent } from './recents.js'
 import { AppError } from './services/context.js'
 import { STARTUP_ERROR_LOG } from './startup-log.js'
-import { cloudPlaceholder } from './workspace-folder.js'
+import { holdsHome } from './workspace-folder.js'
 import { pruneWorkspaceIndexes } from './workspace-index.js'
+import { findMoved, goneFrom, movePointers } from './workspace-moved.js'
 import { homeTimeZone, seedWorkspaceSettings } from './workspace-settings.js'
 
 export type { WorkspaceStatus } from '@aleph/shared'
-
-/** Whether `dir` is a workspace folder: one holding `home.org`. iCloud's placeholder of it counts, a file iCloud keeps online only (#1363). */
-function holdsHome(dir: string): boolean {
-  const isFile = (name: string) => statSync(join(dir, name), { throwIfNoEntry: false })?.isFile() === true
-  return isFile(HOME_FILE) || isFile(cloudPlaceholder(HOME_FILE))
-}
 
 /**
  * The status opening `dir` as a workspace would get: `ready` with its
@@ -66,8 +61,10 @@ function refusedWorkspace(dir: string, refused: readonly string[]): boolean {
  * folder that has been moved or is on an unmounted volume should say so,
  * rather than silently sending the user through first-run setup and risking
  * a new empty workspace over the top of their notes. A configured folder
- * another channel lists, in a channel that refuses those (`refused`), opens
- * as if none were configured: the Welcome screen.
+ * renamed or moved beside itself is looked for there first, and opens where
+ * it is found (#1694, `./workspace-moved.ts`). A configured folder another
+ * channel lists, in a channel that refuses those (`refused`), opens as if
+ * none were configured: the Welcome screen.
  */
 export function resolveWorkspace(appDataDir: string, refused: readonly string[] = []): WorkspaceStatus {
   const cfg = loadConfig(appDataDir)
@@ -75,12 +72,21 @@ export function resolveWorkspace(appDataDir: string, refused: readonly string[] 
     console.warn(`[workspace] ${cfg.workspaceDir} is another channel's workspace, so this channel leaves it closed`)
     return { path: null, dir: null, status: 'not_configured' }
   }
-  if (cfg !== null) {
-    const status = statusForDir(cfg.workspaceDir)
-    if (status.status === 'ready') recordWorkspace(appDataDir, cfg.workspaceDir)
+  if (cfg === null) return { path: null, dir: null, status: 'not_configured' }
+  const status = statusForDir(cfg.workspaceDir)
+  if (status.status === 'ready') recordWorkspace(appDataDir, cfg.workspaceDir)
+  if (status.status !== 'missing') return status
+  const gone = goneFrom(appDataDir, cfg.workspaceDir)
+  const to = findMoved(gone)
+  if (to === null) return status
+  console.warn(`[workspace] ${cfg.workspaceDir} is gone, and the workspace's folder is at ${to}: it opens there`)
+  try {
+    movePointers(appDataDir, gone, to)
+  } catch (err) {
+    console.error(`[workspace] the workspace's pointers could not move to ${to}, so the window says it can't find the workspace:`, err)
     return status
   }
-  return { path: null, dir: null, status: 'not_configured' }
+  return statusForDir(to)
 }
 
 /**

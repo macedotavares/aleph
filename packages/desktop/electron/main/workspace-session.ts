@@ -25,7 +25,7 @@
 import type { Database } from 'better-sqlite3'
 import { appendFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { namedByLayout } from '@aleph/org'
+import { HOME_FILE, namedByLayout } from '@aleph/org'
 import { hostTimeZone, settingsEqual, type AssetCleanupHold, type OpeningProgress, type UnreadFile, type WorkspaceStatus, present, now, nowDate } from '@aleph/shared'
 import { loadBroadcast, loadFiles } from './org-sync/load-files.js'
 import { type BehindEntry } from './services/labels-behind.js'
@@ -48,7 +48,9 @@ import type { StartRebuild } from './rebuild-behind.js'
 import type { RunningJob, WorkspaceJobs } from './workspace-jobs.js'
 import { LOAD_STAMP } from './org-sync/load-version.js'
 import { createUnreadNotices, type UnreadListener } from './unread-notice.js'
-import { LastWritten, lastWrittenDir, listOrgFiles, orgWriteStaging } from './workspace-folder.js'
+import { LastWritten, holdsHome, lastWrittenDir, listOrgFiles, orgWriteStaging } from './workspace-folder.js'
+import { GONE_LOOK_MS, findMoved, movePointers, type GoneFolder } from './workspace-moved.js'
+import { canonicalPath } from './recents.js'
 import type { SaveBytes } from './save-bytes.js'
 import { workspaceIndexDir, workspaceKey } from './workspace-index.js'
 import { settleAllLabels } from './services/labels.js'
@@ -173,6 +175,8 @@ export function createWorkspaceSession(
   startSaveBytes?: () => SaveBytes,
   /** Hears the files the session couldn't read; the app tells the windows. */
   onUnread: UnreadListener = () => false,
+  /** Hears the workspace followed to its folder renamed or moved beside itself (#1694); the app starts the windows over on it. */
+  onMoved: (status: WorkspaceStatus) => void = () => {},
 ): WorkspaceSession {
   let status: WorkspaceStatus = { path: null, dir: null, status: 'not_configured' }
   let current: OpenWorkspace | null = null
@@ -331,6 +335,52 @@ export function createWorkspaceSession(
     return true
   }
 
+  /**
+   * Whether the open workspace's folder still holds `home.org` at its path,
+   * asked at each poll (#1694, `./workspace-moved.ts`). Gone, it is looked for
+   * beside itself at each poll and followed to the one folder there that
+   * holds it; after `GONE_LOOK_MS` with none, or with two, the window says
+   * Aleph can't find it.
+   */
+  function folderWatch(folder: string, dir: string): () => boolean {
+    const gone: GoneFolder = { from: folder, stood: canonicalPath(folder), index: dir }
+    let since: number | null = null
+    return () => {
+      if (holdsHome(folder)) {
+        since = null
+        return true
+      }
+      since ??= now()
+      const to = findMoved(gone)
+      if (to !== null) follow(gone, to)
+      else if (now() - since >= GONE_LOOK_MS) lose(folder)
+      return false
+    }
+  }
+
+  /** The workspace followed to `to`, where its folder stands now (#1694): closed, its pointers moved, opened there, and the windows start over on it. */
+  function follow(gone: GoneFolder, to: string): void {
+    console.warn(`[workspace] ${gone.from} is gone, and the workspace's folder is at ${to}: it opens there`)
+    close()
+    try {
+      movePointers(appDataDir, gone, to)
+    } catch (err) {
+      console.error(`[workspace] the workspace's pointers could not move to ${to}:`, err)
+      lose(gone.from)
+      return
+    }
+    open({ path: join(to, HOME_FILE), dir: to, status: 'ready' })
+    onMoved(statusNow())
+  }
+
+  /** The workspace's folder gone, with no one folder beside it holding it (#1694): closed, and the window says Aleph can't find it. */
+  function lose(folder: string): void {
+    console.warn(`[workspace] ${folder} is gone, and no one folder beside it holds the workspace`)
+    close()
+    status = { path: null, dir: folder, status: 'missing' }
+    onStatus(statusNow())
+  }
+
   function open(next: WorkspaceStatus, request: OpenRequest = {}): void {
     // A rebuild reads the files: a rename's holders reach them first, whole (EA15b part 2c).
     if (request.rebuild === true && current !== null) {
@@ -462,6 +512,7 @@ export function createWorkspaceSession(
       startSaveBytes,
       noticeLeftOut,
       noticeUnread: unreadNotices.note,
+      folderHere: folderWatch(folder, dir),
       get current() {
         return current
       },

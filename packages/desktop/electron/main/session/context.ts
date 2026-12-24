@@ -225,6 +225,8 @@ export interface SessionOpen {
   readonly noticeLeftOut: (paths: Iterable<string>) => void
   /** Tells the windows the files the session couldn't read, each once a session (#1362). */
   readonly noticeUnread: (found: ReadonlyMap<string, string>) => void
+  /** Whether the folder still holds `home.org` at its path; gone, it is looked for beside itself, and followed or said to be gone (#1694). */
+  readonly folderHere: () => boolean
   // What `open` has in hand before its parts.
   readonly folder: string
   readonly dir: string
