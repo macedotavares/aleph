@@ -8,7 +8,8 @@
 // (opening-card.spec.ts).
 
 import { expect, test } from '@playwright/test'
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, openSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join, parse } from 'node:path'
 import { _electron as electron, type ElectronApplication, type Page } from 'playwright'
@@ -296,5 +297,77 @@ test('with reduced motion, the opening wait still fades out, quickly', async () 
     await expect(page.locator('.startup-layer')).toHaveCount(0)
   } finally {
     await close(launched)
+  }
+})
+
+/**
+ * A workspace whose folder doesn't answer: its settings, the first file an
+ * open reads, are a pipe nothing writes to, so opening them waits, as macOS
+ * holds the first read of the Documents folder behind its question. `answer`
+ * puts a file in their place and lets the held read go.
+ */
+function heldWorkspace(root: string): { dir: string; answer: () => void } {
+  const dir = workspaceIn(root)
+  const settings = join(dir, '.aleph', 'settings.json')
+  mkdirSync(join(dir, '.aleph'), { recursive: true })
+  execFileSync('mkfifo', [settings])
+  return {
+    dir,
+    answer: () => {
+      const pipe = join(root, 'pipe')
+      renameSync(settings, pipe)
+      writeFileSync(settings, '{}')
+      // Opened to read and write, it waits for no reader, and the one held on it goes on. It closes with the test's process.
+      openSync(pipe, 'r+')
+    },
+  }
+}
+
+// Filed from a relaunch whose window never showed (backlog #34): the first
+// read of the folder waited on macOS's question, and held the window, its
+// first paint and Quit with it.
+test('a folder that doesn’t answer holds neither the window nor Quit, and the workspace opens once it does', async () => {
+  let held: ReturnType<typeof heldWorkspace> | undefined
+  const launched = await launch((root) => {
+    held = heldWorkspace(root)
+    return { workspaceDir: held.dir, recentWorkspaces: [held.dir] }
+  })
+  const { page } = launched
+  try {
+    await expect(page.locator('.workspace-setup-title')).toHaveText('Opening Notes…', { timeout: 15_000 })
+    held?.answer()
+    await page.locator('.sidebar-item-label', { hasText: 'Notebook' }).first().click({ timeout: 15_000 })
+    await expect(page.locator('.block-editor-input', { hasText: 'A row to open to' })).toBeVisible({ timeout: 15_000 })
+  } finally {
+    await close(launched)
+  }
+})
+
+test('Quit while the folder doesn’t answer ends the app', async () => {
+  const launched = await launch((root) => {
+    const { dir } = heldWorkspace(root)
+    return { workspaceDir: dir, recentWorkspaces: [dir] }
+  })
+  const { app, page, root } = launched
+  const main = app.process()
+  try {
+    await expect(page.locator('.workspace-setup-title')).toHaveText('Opening Notes…', { timeout: 15_000 })
+    const ended = new Promise((resolve) => main.once('exit', resolve))
+    await app
+      .evaluate(({ app: a }) => {
+        a.quit()
+      })
+      .catch(() => undefined)
+    await Promise.race([
+      ended,
+      new Promise((_, reject) =>
+        setTimeout(() => {
+          reject(new Error('the app is still running 10 s after Quit'))
+        }, 10_000),
+      ),
+    ])
+  } finally {
+    main.kill('SIGKILL')
+    rmSync(root, { recursive: true, force: true })
   }
 })
