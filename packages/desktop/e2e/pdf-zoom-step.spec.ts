@@ -54,9 +54,14 @@ interface Frame {
   scrollTop: number
   /** An id for page 1's canvas, which changes when pdf.js swaps it. */
   canvas: number
-  /** That canvas's drawing width (its attribute) and its layout width. */
+  /** That canvas's drawing width (its attribute). */
   canvasPx: number
-  canvasCss: number
+  /**
+   * Page 1's width as pdf.js lays it out, which is the width it draws for: the
+   * app's border-box sizing keeps the page's transparent border inside it, so
+   * the paper, and the canvas shown on it, are 18 px narrower.
+   */
+  drawnFor: number
 }
 
 interface Read {
@@ -167,13 +172,13 @@ async function startFrames(page: Page, gesture: 'click' | 'keydown' | 'wheel', a
       window.zoomFrames = new Promise((resolve) => {
         const frames: Read['frames'] = []
         let pressAt = Infinity
-        window.addEventListener(
-          gesture,
-          () => {
-            pressAt = performance.now()
-          },
-          { capture: true, once: true },
-        )
+        // A modifier going down on its own is not the gesture.
+        const note = (e: Event) => {
+          if (e instanceof KeyboardEvent && (e.key === 'Meta' || e.key === 'Control')) return
+          pressAt = performance.now()
+          window.removeEventListener(gesture, note, true)
+        }
+        window.addEventListener(gesture, note, true)
         const start = performance.now()
         const probe = document.createElement('div')
         probe.style.cssText = 'position:fixed;left:-50px;top:0;width:1px;height:1px;pointer-events:none'
@@ -184,7 +189,8 @@ async function startFrames(page: Page, gesture: 'click' | 'keydown' | 'wheel', a
           const viewer = document.querySelector<HTMLElement>(sel.viewer)
           const pane = document.querySelector<HTMLElement>(sel.pane)
           const canvas = document.querySelector<HTMLCanvasElement>(`${sel.page1} canvas`)
-          if (el && viewer && pane && canvas) {
+          const one = document.querySelector<HTMLElement>(sel.page1)
+          if (el && viewer && pane && canvas && one) {
             const b = paper(el)
             frames.push({
               at: now,
@@ -198,7 +204,7 @@ async function startFrames(page: Page, gesture: 'click' | 'keydown' | 'wheel', a
               scrollTop: pane.scrollTop,
               canvas: idOf(canvas),
               canvasPx: canvas.width,
-              canvasCss: canvas.offsetWidth,
+              drawnFor: one.offsetWidth,
             })
           }
           if (now - start > ms) {
@@ -361,11 +367,16 @@ test('a second step during the first starts from where the pages are', async () 
     const { page } = ws
     await scrollToPageTwo(page)
     const at = await paneCentre(page)
-    await startFrames(page, 'click', at)
-    const zoomIn = page.getByRole('button', { name: 'Zoom in' })
-    await zoomIn.click()
-    await page.waitForTimeout(60)
-    await zoomIn.click()
+    await startFrames(page, 'click', at, 900)
+    // Both clicks are made in the page, the second timed from the end of the first's task, so it lands while the first tween runs whatever the Mac's load.
+    await page.evaluate(() => {
+      const zoomIn = document.querySelector<HTMLElement>('.zoom-controls-btn[aria-label="Zoom in"]')
+      if (!zoomIn) throw new Error('no Zoom in button')
+      zoomIn.click()
+      setTimeout(() => {
+        zoomIn.click()
+      }, 60)
+    })
     const s = split(await readFrames(page))
     const whole = s.rest.page.height - s.before.page.height
     expect(whole, s.detail).toBeGreaterThan(20)
@@ -375,6 +386,12 @@ test('a second step during the first starts from where the pages are', async () 
         0.45 * whole,
       )
     }
+    // The second step began while the first tween ran: no frame without one between them.
+    const started = s.after.findIndex((f) => f.anims.length > 0)
+    const second = s.after.findIndex((f) => percent(f) === percent(s.rest))
+    expect(started, s.detail).toBeGreaterThanOrEqual(0)
+    expect(second, `the second step did not overlap the first: ${s.detail}`).toBeGreaterThan(started)
+    for (const f of s.after.slice(started, second)) expect(f.anims, `the first tween had ended at ${Math.round(f.t)} ms: ${s.detail}`).toHaveLength(1)
     // Both steps were made: the percentage is the second's.
     expect(percent(s.rest), s.detail).toBeGreaterThan(percent(s.before) * 1.15)
     expectHeld(s.after, at, s.detail)
@@ -457,13 +474,16 @@ test('pdf.js draws the page once for a step, and it ends sharp', async () => {
     test.info().annotations.push({ type: 'soft time', description: `${Math.round(swapped.t)} ms from the click to the swap of page 1's canvas` })
     expect(swapped.t, s.detail).toBeLessThan(1500)
     const dpr = await page.evaluate(() => window.devicePixelRatio)
-    expect(Math.abs(s.rest.canvasPx - s.rest.canvasCss * dpr), `canvas ${s.rest.canvasPx} px for ${s.rest.canvasCss} css px at ${dpr}x`).toBeLessThanOrEqual(2)
-    // The frames of the tween, from the first after the click.
-    const gaps = s.after.slice(1).map((f, i) => f.t - present(s.after[i]).t)
-    const running = s.after.filter((f) => f.anims.length > 0)
-    const last = present(running[running.length - 1])
-    const tweenGaps = gaps.slice(0, s.after.indexOf(last))
-    test.info().annotations.push({ type: 'frame gaps', description: `${tweenGaps.map(Math.round).join(', ')} ms between the frames of the tween` })
+    for (const [when, f] of [
+      ['before', s.before],
+      ['after', s.rest],
+    ] as const) {
+      expect(Math.abs(f.canvasPx - f.drawnFor * dpr), `${when}: canvas ${f.canvasPx} px for ${f.drawnFor} css px at ${dpr}x`).toBeLessThanOrEqual(2)
+    }
+    // The gaps between the frames of the tween, from the first after the click; none without a tween.
+    const lastRunning = s.after.reduce((found, f, i) => (f.anims.length > 0 ? i : found), 0)
+    const gaps = s.after.slice(1, lastRunning + 1).map((f, i) => f.t - present(s.after[i]).t)
+    test.info().annotations.push({ type: 'frame gaps', description: `${gaps.map(Math.round).join(', ')} ms between the frames of the tween` })
   } finally {
     await ws.close()
   }
