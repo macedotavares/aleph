@@ -28,6 +28,7 @@ import { openDatabase } from '../../electron/main/db/index.js'
 import { present } from '@aleph/shared'
 import { loadWorkspace } from '../../electron/main/org-sync/load.js'
 import { syncTagTemplate } from '../../electron/main/services/tag-blocks.js'
+import { splitWrittenMark } from '@aleph/org'
 import type { Database } from 'better-sqlite3'
 import type * as Loro from 'loro-crdt'
 import { AUTOMERGE, automerge, buildAutomerge, loadHandle, readAll as readAllAutomerge, writeOnce, type AutomergeName } from './automerge.js'
@@ -77,14 +78,19 @@ const time = <T>(f: () => T): [T, number] => {
   return [out, performance.now() - start]
 }
 
+/** An org file of the workspace as Aleph reads it: its written mark taken off. */
+function readWorkspaceFile(file: string): string {
+  return splitWrittenMark(readFileSync(file, 'utf8')).body
+}
+
 /** The workspace's org file into an index at `out` (`index.db`). */
 function index(): void {
   const folder = resolve(need('workspace'))
   const out = resolve(need('out'))
   const org = present(readdirSync(folder).find(f => f.endsWith('.org')))
-  const text = readFileSync(join(folder, org), 'utf8')
+  const text = readWorkspaceFile(join(folder, org))
   const trashPath = join(folder, '.aleph', 'trash.org')
-  const trash = existsSync(trashPath) ? readFileSync(trashPath, 'utf8') : ''
+  const trash = existsSync(trashPath) ? readWorkspaceFile(trashPath) : ''
   mkdirSync(out, { recursive: true })
   const db = openDatabase(out)
   const [, ms] = time(() =>
