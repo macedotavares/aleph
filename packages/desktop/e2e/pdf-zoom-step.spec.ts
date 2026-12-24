@@ -445,14 +445,15 @@ test('a second step during the first starts from where the pages are', async () 
     const at = await paneCentre(page)
     await startFrames(page, 'click', at, 900)
     await noteClicks(page)
-    // Both clicks are made in the page, the second timed from the end of the first's task, so it lands while the first tween runs whatever the Mac's load.
-    await page.evaluate(() => {
+    // Both clicks are made in the page, the second timed from the first tween's start, so it lands while that tween runs whatever the Mac's load.
+    await page.evaluate(async () => {
       const zoomIn = document.querySelector<HTMLElement>('.zoom-controls-btn[aria-label="Zoom in"]')
       if (!zoomIn) throw new Error('no Zoom in button')
       zoomIn.click()
+      await document.querySelector('.pdf-viewer-pane .pdfViewer')?.getAnimations()[0]?.ready
       setTimeout(() => {
         zoomIn.click()
-      }, 60)
+      }, 30)
     })
     const s = split(await readFrames(page))
     const clicks = await page.evaluate(() => window.zoomClicks ?? [])
@@ -502,6 +503,91 @@ test('a second step during the first starts from where the pages are', async () 
     const { x, y, fx, fy } = second.middle
     const followed = s.after.slice(next).map((f) => ({ ...f, anchor: { x: f.page.left + fx * f.page.width, y: f.page.top + fy * f.page.height } }))
     expectHeld(followed, { x, y }, detail)
+  } finally {
+    await ws.close()
+  }
+})
+
+/** What three clicks in one task, on Zoom in, found and made. */
+interface Burst {
+  /** Page 1's paper height after each click. */
+  heights: number[]
+  /** When each tween was made. */
+  made: number[]
+  /** The first tween: the scale it starts at, the paper's height it ends at, and, once it has one, its start time. */
+  first: { scale: number; height: number; startTime: number }
+}
+
+test('a step before the first tween has started waits for it, and the steps meanwhile are made as one', async () => {
+  const ws = await openViewer(false)
+  try {
+    const { page } = ws
+    await scrollToPageTwo(page)
+    const at = await paneCentre(page)
+    await startFrames(page, 'click', at, 900)
+    await noteClicks(page)
+    const burst = await page.evaluate(async (sel): Promise<Burst> => {
+      const zoomIn = document.querySelector<HTMLElement>('.zoom-controls-btn[aria-label="Zoom in"]')
+      const viewer = document.querySelector<HTMLElement>(sel.viewer)
+      const one = document.querySelector<HTMLElement>(sel.page1)
+      if (!zoomIn || !viewer || !one) throw new Error('no button or page')
+      const made: number[] = []
+      const animate = viewer.animate.bind(viewer)
+      viewer.animate = (frames, options) => {
+        made.push(performance.now())
+        return animate(frames, options)
+      }
+      const heights: number[] = []
+      zoomIn.click()
+      heights.push(one.clientHeight)
+      const anim = viewer.getAnimations()[0]
+      const effect = anim?.effect
+      if (!anim || !(effect instanceof KeyframeEffect)) throw new Error('no tween')
+      const scale = Number(/scale\(([^)]+)\)/.exec(String(effect.getKeyframes()[0]?.['transform']))?.[1])
+      const el = viewer.querySelector<HTMLElement>(`:scope > .page[data-page-number="${String(window.zoomAnchor?.pageNumber)}"]`)
+      if (!el) throw new Error('no page')
+      const height = parseFloat(getComputedStyle(el).height)
+      // Its start time, read once it has one, before anything can end it; none for a tween a click ended at once.
+      const started = anim.ready.then(
+        () => Number(anim.startTime),
+        () => -1,
+      )
+      zoomIn.click()
+      heights.push(one.clientHeight)
+      zoomIn.click()
+      heights.push(one.clientHeight)
+      return { heights, made, first: { scale, height, startTime: await started } }
+    }, SELECTORS)
+    const s = split(await readFrames(page))
+    const clicks = await page.evaluate(() => window.zoomClicks ?? [])
+    const detail = `burst ${JSON.stringify(burst)} clicks ${JSON.stringify(clicks)} frames ${s.detail}`
+    // The second and third clicks changed nothing until the first tween had started.
+    expect(burst.heights[1], detail).toBe(burst.heights[0])
+    expect(burst.heights[2], detail).toBe(burst.heights[0])
+    expect(burst.made, `the two steps were not made as one: ${detail}`).toHaveLength(2)
+    // Three steps were made in all.
+    expect(percent(s.rest), detail).toBeGreaterThan(percent(s.before) * 1.3)
+    // The pages only grow, and are never behind the first tween.
+    for (let i = 1; i < s.after.length; i++) {
+      const step = present(s.after[i]).page.height - present(s.after[i - 1]).page.height
+      expect(step, `the page went back at ${Math.round(present(s.after[i]).t)} ms: ${detail}`).toBeGreaterThanOrEqual(-0.5)
+    }
+    for (const f of s.after.filter((f) => f.timeline > burst.first.startTime)) {
+      expect(f.page.height, `behind the first tween at ${Math.round(f.t)} ms: ${detail}`).toBeGreaterThanOrEqual(
+        heightAt(burst.first, f.timeline - burst.first.startTime) - 1,
+      )
+    }
+    // From the moment the held steps are made, the point under the latest click's middle holds.
+    const { x, y } = present(clicks[2]).middle
+    const after = s.after.filter((f) => f.at > present(burst.made[1]))
+    const origin = present(after[0]).page
+    const fx = (x - origin.left) / origin.width
+    const fy = (y - origin.top) / origin.height
+    expectHeld(
+      after.map((f) => ({ ...f, anchor: { x: f.page.left + fx * f.page.width, y: f.page.top + fy * f.page.height } })),
+      { x, y },
+      detail,
+    )
   } finally {
     await ws.close()
   }
