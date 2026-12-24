@@ -42,7 +42,7 @@ import { isCalendarBlock } from './calendar-blocks.js'
 import { isSchemaBlock } from './schema-blocks.js'
 import { positionAfterLast } from './positions.js'
 import { statement } from '../db/statements.js'
-import { belowAlone, everyFieldBelowArm, fieldCount, FIELD_HOLDERS_SQL, hasRowSql, homeless, inFieldSql } from './node-places.js'
+import { belowAlone, everyFieldBelowArm, fieldCount, FIELD_HOLDERS_SQL, hasRowSql, homeless, inFieldSql, ownFieldsBelowArm, rowsBelowArm } from './node-places.js'
 import { notCode } from './code-blocks.js'
 import { soleFilePath } from './asset-links.js'
 
@@ -762,7 +762,9 @@ export function reconcileSubtree(ctx: Ctx, rootId: string): void {
  * holder stands inside the value's subtree. The rows, and of what stands
  * below them, each node whose filing a place's liveness can change: one in
  * two places or more (the Library's counted), one a field holds, a row that
- * stands in for a node, and every node a value below names. A row in one
+ * stands in for a node, and every node a value below names. The walk goes
+ * down through a value with no row of its own to the rows under it, as the
+ * other walks below do (`ownFieldsBelowArm`, backlog #2011). A row in one
  * place that no field holds keeps its filing: a walk of 25,000 rows asked
  * each one's liveness. One statement for every root.
  */
@@ -770,7 +772,7 @@ export function reconcileBelow(ctx: Ctx, rootIds: readonly string[]): void {
   const ids = statement(
     ctx.db,
     `WITH RECURSIVE below(id) AS (SELECT value FROM json_each(?)
-       UNION SELECT p.block_id FROM placements p JOIN below ON p.parent_id = below.id)
+       UNION ${rowsBelowArm('below')} UNION ${ownFieldsBelowArm('below')})
      SELECT id FROM below WHERE id IN (SELECT value FROM json_each(?))
         OR (SELECT COUNT(*) FROM placements WHERE block_id = below.id) > 1
         OR EXISTS (SELECT 1 FROM block_property_values WHERE ref_block_id = below.id)

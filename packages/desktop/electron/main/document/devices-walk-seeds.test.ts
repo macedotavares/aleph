@@ -129,28 +129,25 @@ describe('the walk apart: seeds that fail a load of the files (#55)', () => {
   // out of the Library. `reconcileBelow` (services/library-filing.ts) walks
   // down placements from the trashed row and takes the nodes the values
   // below name, but stops there: the rows under those nodes keep their
-  // Library mark in the index.
-  it.fails(
-    'takes a row out of the Library once its place under a value node goes to the Trash (seed 16)',
-    async () => {
-      await withDevices(
-        (a) => {
-          const deleted = row(a, 'A row to delete', HOME)
-          const holder = row(a, 'A film', deleted)
-          const node = valueNode(a, holder, 'A director')
-          const clone = row(a, 'A row in two places', row(a, 'Another row', HOME))
-          createPlacement(a.ctx, clone, node, positionAfterLast(a.ctx.db, node))
-          settled(a)
-          trashBlock(a.ctx, deleted)
-          settled(a)
-          const filed = a.ctx.db.prepare('SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ?').get(clone, LIBRARY_BLOCK_ID) !== undefined
-          expect({ load: loadsAsSaved(a.ctx.db), filed }).toEqual({ load: [], filed: false })
-        },
-        [true, false],
-      )
-    },
-    60_000,
-  )
+  // Library mark in the index. Fixed by #2011: the walk goes down through
+  // value nodes, as the other walks below do.
+  it('takes a row out of the Library once its place under a value node goes to the Trash (seed 16)', async () => {
+    await withDevices(
+      (a) => {
+        const deleted = row(a, 'A row to delete', HOME)
+        const holder = row(a, 'A film', deleted)
+        const node = valueNode(a, holder, 'A director')
+        const clone = row(a, 'A row in two places', row(a, 'Another row', HOME))
+        createPlacement(a.ctx, clone, node, positionAfterLast(a.ctx.db, node))
+        settled(a)
+        trashBlock(a.ctx, deleted)
+        settled(a)
+        const filed = a.ctx.db.prepare('SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ?').get(clone, LIBRARY_BLOCK_ID) !== undefined
+        expect({ load: loadsAsSaved(a.ctx.db), filed }).toEqual({ load: [], filed: false })
+      },
+      [true, false],
+    )
+  }, 60_000)
 
   // Seed 20. The other computer gives a value node a file link and a
   // clipping, and adds a second value to the holder's field, so the holder's
