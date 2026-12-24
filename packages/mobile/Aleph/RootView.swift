@@ -190,6 +190,7 @@ struct SidebarView: View {
                 }
             }
             .navigationTitle(folder.url?.lastPathComponent ?? "Aleph")
+            .background(SerifBarTitle())
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Workspace Folder", systemImage: "folder") { nav.choosingFolder = true }
@@ -245,5 +246,44 @@ private struct BottomBar: ViewModifier {
 extension View {
     func bottomBar() -> some View {
         modifier(BottomBar())
+    }
+}
+
+/// The workspace's name stays in the titles' serif when it shrinks into the bar on scrolling
+/// (backlog #1881): the small style is the app-wide Geist, so the first screen gives its own
+/// navigation item an appearance with the serif. A node's page, Search and Capture keep Geist.
+struct SerifBarTitle: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> Carrier { Carrier() }
+    func updateUIViewController(_ controller: Carrier, context: Context) {}
+
+    final class Carrier: UIViewController {
+        override func didMove(toParent parent: UIViewController?) {
+            super.didMove(toParent: parent)
+            apply()
+        }
+
+        override func viewWillAppear(_ animated: Bool) {
+            super.viewWillAppear(animated)
+            apply()
+        }
+
+        override func traitCollectionDidChange(_ previous: UITraitCollection?) {
+            super.traitCollectionDidChange(previous)
+            apply()
+        }
+
+        private func apply() {
+            guard let item = parent?.navigationItem else { return }
+            let large = UINavigationBarAppearance()
+            large.configureWithTransparentBackground()
+            let small = UINavigationBarAppearance()
+            small.configureWithDefaultBackground()
+            for appearance in [large, small] {
+                appearance.largeTitleTextAttributes = [.font: Face.uiTitle(.largeTitle)]
+                appearance.titleTextAttributes = [.font: Face.uiTitle(.headline)]
+            }
+            item.standardAppearance = small
+            item.scrollEdgeAppearance = large
+        }
     }
 }
