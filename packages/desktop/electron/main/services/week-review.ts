@@ -101,14 +101,19 @@ const NAMED_SQL = `WITH RECURSIVE ${TEMPLATE_ROWS}, ${SET_UP_ROWS}
    ORDER BY b.created_at, b.id
    LIMIT ${WEEK_NAMED_CAP}`
 
-/** How many the week made, day by day: `@d1` to `@d6` are the midnights inside it. */
+/**
+ * How many the week made, day by day, and how many of each day's it names,
+ * all of them counted: `@d1` to `@d6` are the midnights inside the week.
+ */
 const BY_DAY_SQL = `WITH RECURSIVE ${TEMPLATE_ROWS}, ${SET_UP_ROWS}
-  SELECT CASE WHEN b.created_at < @d1 THEN 0 WHEN b.created_at < @d2 THEN 1 WHEN b.created_at < @d3 THEN 2
-              WHEN b.created_at < @d4 THEN 3 WHEN b.created_at < @d5 THEN 4 WHEN b.created_at < @d6 THEN 5 ELSE 6 END AS day,
-         COUNT(*) AS n
-    FROM blocks b INDEXED BY idx_blocks_created_at
-   WHERE ${MADE}
-   GROUP BY day`
+  SELECT day, COUNT(*) AS n, SUM(named) AS named FROM (
+    SELECT CASE WHEN b.created_at < @d1 THEN 0 WHEN b.created_at < @d2 THEN 1 WHEN b.created_at < @d3 THEN 2
+                WHEN b.created_at < @d4 THEN 3 WHEN b.created_at < @d5 THEN 4 WHEN b.created_at < @d6 THEN 5 ELSE 6 END AS day,
+           ${NAMED} AS named
+      FROM blocks b INDEXED BY idx_blocks_created_at
+     WHERE ${MADE})
+   GROUP BY day
+   ORDER BY day`
 
 /**
  * The tasks done between `@from` and `@to`, and not undone since: by when
@@ -201,26 +206,16 @@ function groupsOf(ctx: Ctx, listed: readonly Listed[]): WeekTagGroup[] {
 }
 
 function madeIn(ctx: Ctx, w: Week): WeekReview['made'] {
-  const named = namedIn(ctx, w)
-  const { midnights } = w
-  const counts = new Map(
-    (
-      statement(ctx.db, BY_DAY_SQL).all({ ...span(w), ...Object.fromEntries([1, 2, 3, 4, 5, 6].map((i) => [`d${i}`, midnights[i]])) }) as Array<{
-        day: number
-        n: number
-      }>
-    ).map((r) => [r.day, r.n]),
-  )
+  const inside = Object.fromEntries([1, 2, 3, 4, 5, 6].map((i) => [`d${i}`, w.midnights[i]]))
+  const counted = statement(ctx.db, BY_DAY_SQL).all({ ...span(w), ...inside }) as Array<{ day: number; n: number; named: number }>
   // What Made names is left out of its day's count of rows.
-  for (const { at } of named) {
-    const day = midnights.filter((m) => m <= at).length - 1
-    counts.set(day, (counts.get(day) ?? 0) - 1)
+  const days = counted.filter((d) => d.n > d.named).map((d) => ({ date: addIsoDays(w.week, d.day), count: d.n - d.named }))
+  return {
+    nodes: counted.reduce((sum, d) => sum + d.named, 0),
+    rows: days.reduce((sum, d) => sum + d.count, 0),
+    groups: groupsOf(ctx, namedIn(ctx, w)),
+    days,
   }
-  const days = [...counts]
-    .filter(([, count]) => count > 0)
-    .sort(([a], [b]) => a - b)
-    .map(([day, count]) => ({ date: addIsoDays(w.week, day), count }))
-  return { nodes: named.length, rows: days.reduce((sum, d) => sum + d.count, 0), groups: groupsOf(ctx, named), days }
 }
 
 /**

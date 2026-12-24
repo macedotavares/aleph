@@ -236,7 +236,7 @@ describe('Made', () => {
     expect(made()).toMatchObject({ nodes: 1, rows: 2 })
   })
 
-  it('counts an import of 100,000 and names the first 500', () => {
+  it('counts an import of 100,000 nodes and names the first 500', () => {
     // Made in one go, as an import makes them: 100,000 in the Library and 1,000 plain rows.
     const series = (n: number) => `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ${n})`
     const add = (prefix: string, n: number, parent: string) => {
@@ -251,9 +251,9 @@ describe('Made', () => {
       add('r', 1000, HOME_BLOCK_ID)
     })()
     const list = made()
-    expect(list.nodes).toBe(500)
+    expect(list.nodes).toBe(100_000)
     expect(list.groups).toEqual([expect.objectContaining({ tag: null, total: 500 })])
-    expect(list.rows).toBe(1000 + 100_000 - 500)
+    expect(list.rows).toBe(1000)
   }, 60_000)
 })
 

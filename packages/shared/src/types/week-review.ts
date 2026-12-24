@@ -43,7 +43,7 @@ export interface WeekReview {
   thisWeek: string
   finished: { total: number; groups: WeekTagGroup[] }
   made: {
-    /** The nodes named. */
+    /** The nodes named, all of them counted: `groups` holds the first `WEEK_NAMED_CAP` of them. */
     nodes: number
     /** The rows counted by day. */
     rows: number
