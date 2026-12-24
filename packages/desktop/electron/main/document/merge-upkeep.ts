@@ -27,9 +27,10 @@
 // - The Library's filing (O7), a rule over a row's tags and places: one
 //   device took a clone's second place away, unfiling it, as the other gave
 //   it a third; the merge left it in two places and out of the Library.
-// - A language belongs to a code block (C3), as a kind change keeps it: a
-//   row made code in python on one device as the other made it a formula
-//   kept the formula and the language, which the files can't write (#1848).
+// - A language and lines belong to a code block (C3), as a kind change
+//   keeps them: a row made code in python, on lines, on one device as the
+//   other made it a formula kept the formula with the language and the
+//   lines, which the files can't write (#1848, #1874).
 //
 // What a follow-up only adds where something is missing finds the rest done
 // by the gesture itself. The load's other passes stay out: they mend what an
@@ -44,7 +45,7 @@ import { statement } from '../db/statements.js'
 import { ensureTagContainers } from '../org-sync/load.js'
 import { syncTagTemplate } from '../services/tag-blocks.js'
 import type { Ctx } from '../services/context.js'
-import { settleCodeHeaders } from '../services/code-blocks.js'
+import { settleNotCode } from '../services/code-blocks.js'
 import { blocksAtOrBelow, lineageOf } from '../services/tag-lineage.js'
 import { joinTag } from '../services/tag-join.js'
 import { reconcileTaskFieldsAtLoad } from '../services/tag-tasks.js'
@@ -132,9 +133,9 @@ export function* settleMergeSteps(ctx: Ctx, now: number, touched: MergeTouched):
   const bound = [...new Set(touched.bound)]
   if (blocks.length + made.length + tagged.length + filled.length + placed.length + extended.length + trashed.length + bound.length === 0) return
 
-  // A language on a code block alone, first: the Templates below copy a row with its language.
+  // A language and lines on a code block alone, first: the Templates below copy a row with its text.
   yield* inSteps(blocks, (part) => {
-    settleCodeHeaders(db, part)
+    settleNotCode(db, part)
   })
 
   const parentOf = statement(db, 'SELECT parent_id FROM placements WHERE block_id = ? ORDER BY rowid LIMIT 1', { pluck: true })

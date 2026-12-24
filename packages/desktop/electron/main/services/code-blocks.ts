@@ -47,17 +47,36 @@ export function setCodeHeader(ctx: Ctx, blockId: string, header: string | null):
 }
 
 /**
- * Among `ids`, a language kept by a block that is no code block goes, as a
- * kind change takes it (`setBlockKind`). A merge can join one computer's kind
- * to another's language: a row made code in python on one as the other made
- * it a formula. The files write a language for a code block alone, so the
- * computer that writes them saved the formula without it, and a computer
- * joining from those files read it otherwise than the others (backlog #1848).
+ * Code as the text of a block that is no code block, which it becomes as it
+ * leaves one: a heading's text, one line with no spaces at its ends, which
+ * the files write and a load reads back (a quote's passage is one line too).
  */
-export function settleCodeHeaders(db: Ctx['db'], ids: readonly string[]): void {
+export function codeAsLine(code: string): string {
+  return code.replaceAll('\n', ' ').replace(/^\s+|\s+$/gu, '')
+}
+
+/**
+ * Among `ids`, a block that is no code block keeps nothing only a code block
+ * holds, as a kind change leaves it (`setBlockKind`): no language, and its
+ * text on one line (`codeAsLine`). A merge keeps each field's latest write,
+ * so it can join one computer's kind to the other's code: a row made code in
+ * python, on lines, on one as the other made it a formula. The files write a
+ * language for a code block alone and any other block's text on one line, so
+ * the computer that writes them saved the formula otherwise than its index
+ * held it, and a computer joining from those files read it otherwise than
+ * the others (backlog #1848, #1874).
+ */
+export function settleNotCode(db: Ctx['db'], ids: readonly string[]): void {
   if (ids.length === 0) return
+  const among = JSON.stringify(ids)
   statement(
     db,
     `UPDATE blocks SET code_header = NULL WHERE id IN (SELECT value FROM json_each(?)) AND code_header IS NOT NULL AND kind IS NOT '${CODE_KIND}'`,
-  ).run(JSON.stringify(ids))
+  ).run(among)
+  const lined = statement(
+    db,
+    `SELECT id, content FROM blocks WHERE id IN (SELECT value FROM json_each(?)) AND kind IS NOT '${CODE_KIND}' AND instr(content, char(10)) > 0`,
+  ).all(among) as Array<{ id: string; content: string }>
+  const write = statement(db, 'UPDATE blocks SET content = ? WHERE id = ?')
+  for (const { id, content } of lined) write.run(codeAsLine(content), id)
 }
