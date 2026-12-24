@@ -42,7 +42,7 @@ import { isCalendarBlock } from './calendar-blocks.js'
 import { isSchemaBlock } from './schema-blocks.js'
 import { positionAfterLast } from './positions.js'
 import { statement } from '../db/statements.js'
-import { everyFieldBelowArm, fieldCount, FIELD_HOLDERS_SQL, hasRowSql, inFieldSql } from './node-places.js'
+import { belowAlone, everyFieldBelowArm, fieldCount, FIELD_HOLDERS_SQL, hasRowSql, inFieldSql } from './node-places.js'
 import { notCode } from './code-blocks.js'
 import { soleFilePath } from './asset-links.js'
 
@@ -939,7 +939,11 @@ export function fileUnplacedRows(db: Database, blockIds: readonly string[]): voi
  * stays, named by its address (`keptByItsAddress`), and a place, named by
  * the rows made there (`madeThere`). A node left
  * without text goes whatever mentions it: an empty link target would only
- * be clutter.
+ * be clutter. A place under a block that stands below the node alone holds
+ * it in a ring no file writes, and the next open would drop it with its rows:
+ * it doesn't count, so the node's last place outside its own subtree is its
+ * last place (backlog #1981, `belowAlone`). A value names the node wherever
+ * its holder stands, and keeps it, filed in the Library.
  */
 export function deleteDecision(
   db: Database,
@@ -954,7 +958,8 @@ export function deleteDecision(
   }
   if (p.parent_id === FAVORITES_BLOCK_ID) return { blockId: p.block_id, parentId: p.parent_id, outcome: 'detach' }
   const live = livenessOf(db)
-  const remaining = placesOutsideLibrary(db, p.block_id, live, placementId)
+  const holding: Liveness = { has: (id) => live.has(id) && !belowAlone(db, id, p.block_id) }
+  const remaining = placesOutsideLibrary(db, p.block_id, holding, placementId)
   const values = fieldCount(db, p.block_id)
   const content = statement(db, 'SELECT content FROM blocks WHERE id = ?', { pluck: true }).get(p.block_id) as string
   const mentioned = content.trim() !== '' && mentionedFromOutside(db, p.block_id, live)

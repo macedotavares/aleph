@@ -16,6 +16,7 @@ import { assertNotIntoLibrary, reconcileLibraryFiling, libraryPositionAt } from 
 import { assertCanPlaceUnderProperties, assertCanEnterProperties, leaveProperties, ensureDefinitionRow } from './properties-anchor.js'
 import { noteCopyMoved } from './template-declines.js'
 import { isHeldInTrash, settleHeldNode } from './trash-held.js'
+import { standsBelow } from './node-places.js'
 
 // --- placement CRUD --------------------------------------------------------
 
@@ -111,19 +112,13 @@ export function removePlacement(ctx: Ctx, placementId: string): void {
 /**
  * Is `parentId` the block itself, or somewhere below it? Walks up from the
  * parent through every placement, since a cloned block has more than one
- * way to the root and any of them can lead back to `blockId`.
+ * way to the root and any of them can lead back to `blockId`, and from a
+ * node with no row of its own through the fields that hold it: a row placed
+ * under a value its own subtree holds closes a ring through that field
+ * (backlog #1981, `standsBelow`).
  */
 export function isInsideItself(db: Ctx['db'], blockId: string, parentId: string): boolean {
-  const parentsOf = db.prepare('SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL').pluck()
-  const seen = new Set<string>()
-  const frontier = [parentId]
-  for (let current = frontier.pop(); current !== undefined; current = frontier.pop()) {
-    if (current === blockId) return true
-    if (seen.has(current)) continue
-    seen.add(current)
-    for (const next of parentsOf.all(current) as string[]) frontier.push(next)
-  }
-  return false
+  return standsBelow(db, parentId, blockId)
 }
 
 interface PlacedAt {

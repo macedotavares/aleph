@@ -18,7 +18,7 @@
 // is a further condition. `id` is a SQL expression.
 
 import type { Database } from 'better-sqlite3'
-import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID } from '@aleph/shared'
+import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 
 const and = (extra: string): string => (extra === '' ? '' : ` AND ${extra}`)
@@ -112,6 +112,53 @@ export function ownBelow(db: Database, root: string): string[] {
      ) SELECT id FROM sub`,
     { pluck: true },
   ).all(root) as string[]
+}
+
+/** Up one step from the node bound: its rows' parents, and the holders of a node with no row of its own. */
+const UP_SQL = `WITH here(id) AS (SELECT ?) ${rowsAboveArm('here')} UNION ${fieldAboveArm('here')}`
+
+/** `UP_SQL` as the files are written: through no pin, which is a link line, and through no block in the Trash. */
+const WRITTEN_UP_SQL =
+  `WITH here(id) AS (SELECT ?) ${rowsAboveArm('here', `p.parent_id != '${FAVORITES_BLOCK_ID}' AND p.parent_id NOT IN (SELECT block_id FROM trash)`)} ` +
+  `UNION ${fieldAboveArm('here', 'bp.block_id NOT IN (SELECT block_id FROM trash)')}`
+
+/** The blocks a walk up from `from` meets by `sql`, each once and `from` first, climbing past none that `stop` names. */
+function* climb(db: Database, sql: string, from: string, stop: (id: string) => boolean): Generator<string> {
+  const up = statement(db, sql, { pluck: true })
+  const seen = new Set<string>()
+  const frontier = [from]
+  for (let current = frontier.pop(); current !== undefined; current = frontier.pop()) {
+    if (seen.has(current)) continue
+    seen.add(current)
+    yield current
+    if (!stop(current)) for (const next of up.all(current) as string[]) frontier.push(next)
+  }
+}
+
+/**
+ * Whether `id` is `top` or stands below it: a walk up through every row,
+ * since a clone has more than one way to Root and any of them can lead to
+ * `top`, and from a node with no row of its own through the fields that
+ * hold it, as every walk up passes (backlog #1981).
+ */
+export function standsBelow(db: Database, id: string, top: string): boolean {
+  for (const met of climb(db, UP_SQL, id, () => false)) if (met === top) return true
+  return false
+}
+
+/**
+ * Whether `id` stands below `top` alone: every way the files write from it
+ * up to Root passes through `top`. A place under such a block holds `top`
+ * in a ring no file writes, and the next open drops it with its rows
+ * (backlog #1981). False for a block not below `top` at all.
+ */
+export function belowAlone(db: Database, id: string, top: string): boolean {
+  let met = false
+  for (const at of climb(db, WRITTEN_UP_SQL, id, (block) => block === top)) {
+    if (at === ROOT_BLOCK_ID) return false
+    if (at === top) met = true
+  }
+  return met
 }
 
 /**
