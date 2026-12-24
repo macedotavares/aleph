@@ -98,9 +98,20 @@ const readMarks = (page: Page) => page.evaluate(() => window.foldMarkFrames)
 
 const packingRow = (page: Page) => page.locator(`.outline-item-row[data-row-block-id="${PACKING_LIST}"]`)
 
-/** Drops Ferry times into Packing list, folded, and returns the frames of the 1,200 ms after the release and the row's rest colour. */
-async function dropIntoFolded(page: Page): Promise<{ frames: MarkFrame[]; rest: string }> {
+/**
+ * Drops Ferry times into Packing list, folded, and returns the frames of the
+ * 1,200 ms after the release and the row's rest colour. With no caret, Packing
+ * list's rows are unread, so the drop goes through the main process
+ * (`movePlacements`). With the caret settled in Tide tables, the read ahead
+ * holds the closed row above it, and the drop goes at the key (`dropAtKey`).
+ */
+async function dropIntoFolded(page: Page, { caretBelow = false } = {}): Promise<{ frames: MarkFrame[]; rest: string }> {
   await gotoSection(page, 'Notebook')
+  if (caretBelow) {
+    await rowWithText(page, 'Tide tables').locator('[contenteditable]').first().click()
+    // The read ahead waits 60 ms for the caret to settle, then reads.
+    await page.waitForTimeout(500)
+  }
   await expect(bulletOf(page, 'Packing list')).toHaveAttribute('data-collapsed', /.*/)
   const rest = await packingRow(page).evaluate((e) => getComputedStyle(e).backgroundColor)
   await dragToNestLine(page)
@@ -195,6 +206,22 @@ test('under reduced motion the folded row keeps the whole wash', async () => {
     const marked = markedFrames(frames)
     expect(marked.length, 'no frame marked').toBeGreaterThan(0)
     expect(present(marked.at(-1)).t - present(marked[0]).t).toBeGreaterThanOrEqual(500)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a drop at the key into a folded row, the caret settled below it, marks the folded row alone', async () => {
+  const ws = await launchWith(SOURCE)
+  const { page } = ws
+  try {
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    const { frames, rest } = await dropIntoFolded(page, { caretBelow: true })
+    const marked = markedFrames(frames)
+    expect(marked.length, 'no frame marked').toBeGreaterThan(0)
+    expect(present(marked[0]).t).toBeLessThan(400)
+    expect(marked.some((f) => f.t < 400 && f.bg !== rest)).toBe(true)
+    await expect(bulletOf(page, 'Packing list')).toHaveAttribute('data-collapsed', /.*/)
   } finally {
     await ws.close()
   }
