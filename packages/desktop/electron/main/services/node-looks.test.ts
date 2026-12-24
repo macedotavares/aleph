@@ -20,7 +20,8 @@ import { createPropertyDefinition } from './property-definitions.js'
 import { getOrCreateTagBlock } from './tag-blocks.js'
 import { relinkAsset } from './asset-links.js'
 import { assetStorageStats } from './assets.js'
-import { getCoverPosition, setCoverPosition, setNodeCover, setNodeIcon, takesLook } from './node-looks.js'
+import { getCoverPosition, listNodeIcons, setCoverPosition, setNodeCover, setNodeIcon, takesLook } from './node-looks.js'
+import { partialIndexes, planOf, wholeScans } from '../db/whole-scans.js'
 import { counted } from '../../../test-support/counted.js'
 
 const STAMP = '[2026-12-16 Wed 09:00]'
@@ -165,6 +166,31 @@ describe("setting a node's icon and cover", () => {
       expect(takesLook(db, PDF)).toBe(true)
       setNodeIcon(ctx, PDF, '📄')
       expect(shown(ctx, PDF)).toEqual({ icon: '📄' })
+    })
+  })
+})
+
+describe('the nodes with an icon', () => {
+  // Every window reads them at its first paint and at each change of a look
+  // (`list_node_icons`): a read of `blocks` whole at every launch, for the
+  // few rows that have one, before migration v65's index (#1868).
+  it('are listed from the index of the rows with one, reading no large table whole', () => {
+    withCtx((ctx, db) => {
+      setNodeIcon(ctx, PLAIN, '👋🏽')
+      const { result, sources } = counted(db, () => listNodeIcons(db))
+      expect(result).toEqual(
+        expect.arrayContaining([
+          { id: PAGE, icon: '🧭' },
+          { id: PLAIN, icon: '👋🏽' },
+        ]),
+      )
+      expect(result).toHaveLength(2)
+      const list = sources.filter((sql) => sql.includes('icon IS NOT NULL'))
+      expect(list).toHaveLength(1)
+      const sql = list[0] ?? ''
+      const plan = planOf(db, sql, [])
+      expect(plan.join('\n')).toContain('idx_blocks_icon')
+      expect(wholeScans(sql, plan, partialIndexes(db))).toEqual([])
     })
   })
 })
