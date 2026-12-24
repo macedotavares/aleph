@@ -44,6 +44,8 @@ describe('the walk apart: seeds that fail a load of the files (#55)', () => {
   // document/applier.ts), and the delete takes the trashed row's place with
   // it. A trashed row with no place is in no file: the index keeps it in
   // the Trash, and a load of the files has neither the row nor its entry.
+  // Backlog #2008, parked for a plan: the devices document records a line
+  // value's block id, so the computer that takes the line keeps the block.
   it.fails(
     'keeps a row in the Trash from under a value the other computer writes as its own line (seed 2)',
     async () => {
