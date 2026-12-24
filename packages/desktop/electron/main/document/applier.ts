@@ -45,10 +45,11 @@ import { settleTrashHeld } from '../services/trash-held.js'
 import { numberTagFieldSettings } from '../services/tag-field-settings.js'
 import { applyLibraryView } from '../services/views.js'
 import { settingsFromIndex } from '../workspace-settings.js'
-import { listIn, recordIn, rowsIn, same } from './doc-read.js'
+import { listIn, recordIn, rowsIn, same, sameEntries, sameRecord } from './doc-read.js'
 import type { Loro } from './loro.js'
 import { NOT_KEPT, OWN, SETTINGS, SETTINGS_BY_TABLE, ownerOf, type BlockRecord, type DocumentReader, type SettingsRow, type SettingsTable } from './reader.js'
 import type { BucketStore, Projection } from './store.js'
+import { noteStranded } from './stranded.js'
 import { TakenBuiltRows } from './taken-built-rows.js'
 import { recordHash } from './translator.js'
 
@@ -136,6 +137,11 @@ const LINK = /\[\[id:([^\][]+)\]\]/gu
 export class DocumentSide {
   constructor(private readonly store: BucketStore) {}
 
+  /** `gone` is about to leave the index `db`: what stands under it is written down first (`stranded.ts`). */
+  dropping(db: Database, gone: readonly string[]): void {
+    noteStranded(db, this.store, gone)
+  }
+
   /** `id`'s bucket, the least used going past the cache's size: a whole read keeps no more loaded than a write. */
   private doc(id: string): Loro.LoroDoc {
     const doc = this.store.doc(bucketOf(id, this.store.n))
@@ -164,17 +170,6 @@ export class DocumentSide {
   settings(table: SettingsTable, owner: string): SettingsRow[] {
     return rowsIn(this.doc(owner), table, owner)
   }
-}
-
-/** Whether two records read the same. */
-function sameRecord(a: BlockRecord | null, b: BlockRecord | null): boolean {
-  if (a === null || b === null) return a === b
-  return same(a.own, b.own) && same(a.tags, b.tags) && same(Object.fromEntries(a.fields), Object.fromEntries(b.fields))
-}
-
-/** A list's entries as the index keeps them: the block and its reference mark. */
-function sameEntries(a: readonly DocumentEntry[], b: readonly DocumentEntry[]): boolean {
-  return a.length === b.length && a.every((e, i) => e.b === present(b[i]).b && (e.r ?? 0) === (present(b[i]).r ?? 0))
 }
 
 const minute = (ms: number) => Math.floor(ms / 60_000) * 60_000
@@ -346,7 +341,9 @@ export class Applier {
     reader.begin()
     const gone = unkept.filter(id => reader.block(id) !== null && reader.calendarDepth(id) === null)
     for (const ref of valueTargets(db, gone)) named.add(ref)
-    // A row standing under a block gone loses that place with it: the merge's upkeep files one left with none (#1875).
+    // A row standing under a block gone loses that place with it: one left with none goes to the Trash as the take ends
+    // (`stranded.ts`, #1956), and the filing of one with another place follows (#1875).
+    this.side.dropping(db, gone)
     const under = statement(db, 'SELECT block_id FROM placements WHERE parent_id = ?', { pluck: true })
     for (const id of gone) for (const child of under.all(id) as string[]) placed.add(child)
     for (const id of gone) this.drop(id)

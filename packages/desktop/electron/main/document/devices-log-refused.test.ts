@@ -6,12 +6,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { copyFileSync, existsSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
-import { hostTimeZone, present } from '@aleph/shared'
+import { present } from '@aleph/shared'
 import { updateBlock } from '../services/block-edits.js'
-import { WorkspaceDocument } from './document.js'
 import { DOCUMENT_DB } from './store.js'
 import { differences, documentState, indexState } from './test-support.js'
-import { exchange, same, settled, withDevices, type Device } from '../../../test-support/devices.js'
+import { exchange, reopened, same, settled, withDevices, type Device } from '../../../test-support/devices.js'
 import { PERSON, PROJECT, STEP } from '../../../test-support/writer-workspace.js'
 
 /** The disk: how many of an append's bytes land before it fails (null: all, and it works), and whether a file can be cut back. */
@@ -52,23 +51,6 @@ function refused(d: Device, id: string, text: string, room = 0): void {
   disk.room = room
   settled(d)
   disk.room = null
-}
-
-/** `d` closed, `between` run, and opened again on the same index and app data. */
-function reopened(d: Device, between: () => void = () => {}): void {
-  const folder = d.doc.folder.folder
-  d.doc.close()
-  between()
-  d.doc = new WorkspaceDocument(d.ctx.db, {
-    dir: present(d.dir),
-    folder,
-    zone: hostTimeZone(),
-    later: () => {},
-    now: () => d.clock.now,
-    writes: () => d.role.writes,
-  })
-  d.doc.open()
-  d.doc.settle()
 }
 
 /** Each computer's document reads as its own index, and both alike, with nothing left to write. */
