@@ -258,5 +258,5 @@ Showing 60 of 2065, most imported first.
 - `assetUrl` (function) packages/desktop/src/lib/render-links.ts, 9 files
 - `editAtKey` (function) packages/desktop/src/services/outline-edit.ts, 9 files
 - `linkTargetsOf` (function) packages/desktop/src/contexts/DataVersion.tsx, 9 files
-- `setCursorAtEnd` (function) packages/desktop/src/lib/editor-dom.ts, 9 files
 - `tagTintVar` (function) packages/desktop/src/lib/tag-tint.ts, 9 files
+- `typeHeldKeysInto` (function) packages/desktop/src/lib/held-keys.ts, 9 files
