@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 857, most imported first.
+Showing 50 of 858, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 267 files
 - `now` (function) packages/shared/src/clock.ts, 118 files
@@ -133,7 +133,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1838, most imported first.
+Showing 60 of 1839, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 158 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 144 files
@@ -198,7 +198,7 @@ Showing 60 of 1838, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2021, most imported first.
+Showing 60 of 2026, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 150 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 57 files
@@ -208,7 +208,7 @@ Showing 60 of 2021, most imported first.
 - `useOutlinerContext` (function) packages/desktop/src/contexts/OutlinerContext.tsx, 44 files
 - `useTopicVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 34 files
 - `useNavigationContext` (function) packages/desktop/src/contexts/NavigationContext.tsx, 30 files
-- `useShownCheck` (const) packages/desktop/src/lib/shown-check.ts, 28 files
+- `useShownCheck` (const) packages/desktop/src/lib/shown-check.ts, 29 files
 - `useBlock` (function) packages/desktop/src/hooks/useBlock.ts, 22 files
 - `serializeEditorDOM` (function) packages/desktop/src/lib/editor-dom.ts, 20 files
 - `RANK` (const) packages/desktop/src/lib/visible-rows.ts, 19 files

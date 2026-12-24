@@ -230,6 +230,20 @@ describe('a kept list follows', () => {
       expect(present(present(r.holders.keptOf(TODO))[0]).holder).toBe(WRITE)
     })
 
+    it(`a holder whose edited time alone moved comes first in its list${when}`, async () => {
+      // Backlog #1910: the write names the holder in `edited` and not in `blocks`; the order still follows the time.
+      const r = await after(late, TODO, (ctx) => {
+        const row = createBlock(ctx, 'Another task', null, HOME, positionAfterLast(db, HOME)).block.id
+        addPropertyValue(ctx, { id: fieldRowId(row, STATUS), blockId: row, propertyId: STATUS }, 'Todo', TODO)
+      })
+      const first = present(present(r.kept)[0]).holder
+      expect(first).not.toBe(WRITE)
+      db.prepare('UPDATE blocks SET updated_at = ? WHERE id = ?').run(Date.now() + 60_000, WRITE)
+      r.step()
+      expect(r.holders.keptOf(TODO)).toEqual(readHolders(r.whole, TODO))
+      expect(present(present(r.holders.keptOf(TODO))[0]).holder).toBe(WRITE)
+    })
+
     it(`a holder trashed leaves its list, and comes back restored${when}`, async () => {
       const r = await after(late, TODO, (ctx) => { trashBlock(ctx, WRITE) })
       expect(r.kept).not.toBeNull()
