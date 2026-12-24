@@ -8,11 +8,14 @@
 // around it as the caret moves into it, and a page of 20 rows is the measure
 // Enter is held to. An Enter right after the row takes a tag stays at the key
 // after the caret has settled in more rows than a tag change reads again
-// (`REREAD`, 16, in src/lib/child-tags.ts).
+// (`REREAD`, 16, in src/lib/child-tags.ts). On the page of 1,200 rows, Enter
+// in row 100 with the view scrolled to the page's end makes the row right
+// under row 100, on screen and in the files (backlog #1886): the window keeps
+// the rows around the caret's row however far the view goes.
 
 import { expect, test, type Page } from '@playwright/test'
 import { present } from '@aleph/shared'
-import { gotoSection, invokedCalls, launchWith, tapInvokes, type Workspace } from './workspace.js'
+import { gotoSection, invokedCalls, launchWith, tapInvokes, workspaceText, type Workspace } from './workspace.js'
 import { drawer } from '../test-support/org-headings.js'
 
 const rowId = (i: number) => `a8600000-0000-4000-a000-${String(i).padStart(12, '0')}`
@@ -119,6 +122,30 @@ async function reach(page: Page, text: string, n: number): Promise<void> {
         return false
       },
       { timeout: 20_000 },
+    )
+    .toBe(true)
+}
+
+/** `text`'s row mounted in view: the page scrolled to its top until its first row shows, then down 400 px at a time. */
+async function reachDown(page: Page, text: string): Promise<void> {
+  await expect
+    .poll(async () => {
+      await main(page).evaluate((el) => {
+        el.scrollTo({ top: 0 })
+      })
+      return lineOf(await page.evaluate(readPage), 'Row 1')
+    })
+    .toBeGreaterThanOrEqual(0)
+  await expect
+    .poll(
+      async () => {
+        if (lineOf(await page.evaluate(readPage), text) >= 0) return true
+        await main(page).evaluate((el) => {
+          el.scrollBy({ top: 400 })
+        })
+        return false
+      },
+      { timeout: 20_000, intervals: [150] },
     )
     .toBe(true)
 }
@@ -247,3 +274,42 @@ for (const n of [400, 1_200]) {
     })
   })
 }
+
+test('Enter at the end of row 100, the view scrolled to the page’s end, makes the row right under row 100, on screen and in the files (1,200 rows)', async () => {
+  const n = 1_200
+  await withLongPage(n, async (page, ws) => {
+    await reachDown(page, 'Row 100')
+    await caretSettledAtEnd(page, 'Row 100')
+    // The view goes to the page's end, the caret left in row 100.
+    await expect
+      .poll(
+        async () => {
+          await main(page).evaluate((el) => {
+            el.scrollTo({ top: el.scrollHeight })
+          })
+          return editor(page, `Row ${n}`).isVisible()
+        },
+        { timeout: 20_000 },
+      )
+      .toBe(true)
+    await page.waitForTimeout(800)
+    await expect(editor(page, 'Row 100')).toBeFocused()
+    await tapInvokes(ws.app, 'calls', { record: ['apply_outline_edit', ...SLOW_WAYS] })
+    await page.keyboard.press('Enter')
+    await page.waitForTimeout(800)
+    const made = present(await page.evaluate(() => document.activeElement?.closest<HTMLElement>('.outline-item-row')?.dataset.rowBlockId ?? null))
+    // On screen: the view back at the caret, the empty row between rows 100 and 101.
+    await expect
+      .poll(async () => near(await page.evaluate(readPage), 'Row 100').map(shown))
+      .toEqual(['Row 98', 'Row 99', 'Row 100', '[caret]', 'Row 101', 'Row 102'])
+    // In the files: the row's heading right after row 100's.
+    const idsNear = () => {
+      const ids = [...workspaceText(ws.dir).matchAll(/:ID: +(\S+)/g)].map((m) => m[1])
+      const at = ids.indexOf(rowId(100))
+      return ids.slice(at - 1, at + 3)
+    }
+    await expect.poll(idsNear, { timeout: 10_000 }).toEqual([rowId(99), rowId(100), made, rowId(101)])
+    // At the key: the window holds the rows around the caret's row.
+    expect(await channels(ws)).toEqual(['apply_outline_edit'])
+  })
+})

@@ -214,6 +214,8 @@ export function useRowEnter(props: OutlineItemProps, fromShape: ReturnType<typeo
                 null,
                 parentBlockId,
                 generateKeyBetween(prevSibling?.placement.position ?? null, placement.position),
+                // The window may hold this row without its previous sibling (backlog #1945).
+                prevSibling === undefined ? { before: placement.position } : undefined,
               )
               await carryTask(created.block.id)
               // A selection from the start was cut out: the row keeps its tail.
@@ -239,12 +241,15 @@ export function useRowEnter(props: OutlineItemProps, fromShape: ReturnType<typeo
               newItem = await localDataService.createBlock(tail, null, item.block.id, generateKeyBetween(null, firstChildPos))
             } else {
               // No visible children — create as sibling after this block.
+              // The window may hold this row without its next sibling: the main
+              // process then picks the key between the two (backlog #1945).
               const nextSibling = siblings[selfIndex + 1]
               newItem = await localDataService.createBlock(
                 tail,
                 null,
                 parentBlockId,
                 generateKeyBetween(placement.position, nextSibling?.placement.position ?? null),
+                nextSibling === undefined ? { after: placement.position } : undefined,
               )
             }
             await carryTask(newItem.block.id)
@@ -426,9 +431,14 @@ export function useRowEnter(props: OutlineItemProps, fromShape: ReturnType<typeo
             let lastNewItemId: string | null = null
             for (const [i, lineContent] of siblingContents.entries()) {
               const pos = generateKeyBetween(lowerBound, upperBound)
-              const created = await localDataService.createBlock(lineContent, null, parentBlockId, pos, marks.made[i] === true ? { origin: 'pasted' } : {})
+              // No next sibling in the window: the main process picks each key between the
+              // row made before and the real next sibling (backlog #1945).
+              const created = await localDataService.createBlock(lineContent, null, parentBlockId, pos, {
+                ...(marks.made[i] === true ? { origin: 'pasted' } : {}),
+                ...(nextSibling === undefined ? { after: lowerBound } : {}),
+              })
               lastNewItemId = created.block.id
-              lowerBound = pos
+              lowerBound = created.placement.position
             }
 
             if (lastNewItemId) ctx.requestFocus(lastNewItemId)

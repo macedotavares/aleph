@@ -105,7 +105,10 @@ export function TrashView() {
     const named = entries.flatMap((e) => (e.from === null ? [] : [e.from.rowId, ...(e.from.fieldId === null ? [] : [e.from.fieldId])]));
     return [...new Set([...linkTargetsOf(entries.map((e) => e.entry)), ...named])].sort();
   }, [entries]);
-  useShowBlocks(TRASH_TOPIC, entries.map((e) => e.entry.block.id), [], links);
+  // The rows on each entry's path are named too: an edit or an undo that
+  // changes one's text reads the window again (#1949).
+  const shown = useMemo(() => [...new Set(entries.flatMap((e) => [e.entry.block.id, ...pathOf(e).map((a) => a.blockId)]))], [entries]);
+  useShowBlocks(TRASH_TOPIC, shown, [], links);
 
   // A Restore that put back links a Delete everywhere made plain says how
   // many (docs/plans/restore-puts-links-back.md).

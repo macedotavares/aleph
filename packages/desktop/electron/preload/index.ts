@@ -211,6 +211,19 @@ const api = {
     return () => ipcRenderer.removeListener('aleph:paste-as-clones', listener)
   },
 
+  /** Hear the View menu's Writing Mode. Returns the unsubscribe. */
+  onWritingMode(callback: () => void): () => void {
+    const listener = () => { callback() }
+    ipcRenderer.on('aleph:writing-mode', listener)
+    return () => ipcRenderer.removeListener('aleph:writing-mode', listener)
+  },
+
+  /** Tell the main process whether this window is in writing mode, for the menu's tick. */
+  writingModeState: (on: boolean): void => { ipcRenderer.send('aleph:writing-mode-state', on) },
+
+  /** Show or hide the window's three buttons (the Mac's): writing mode hides them until the pointer reaches the top edge. */
+  windowButtons: (visible: boolean): void => { ipcRenderer.send('aleph:window-buttons', visible) },
+
   /**
    * Run the window's own paste, as the Edit menu's Paste does: the renderer
    * gets a paste event with the clipboard's flavours. Paste as Clones marks

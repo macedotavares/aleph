@@ -1007,11 +1007,14 @@ export interface ReboundValue {
  * what the cell held when it was entered, which the value it replaces goes to
  * the Trash's list with, when it is not empty and nothing else holds the
  * value. `back`, on an undo or redo that brings a node out of the Trash: the
- * text it held before a pick listed it (`ReboundValue.replaced`).
+ * text it held before a pick listed it (`ReboundValue.replaced`). `exact`, on
+ * an undo: the value takes back the node it held as it stands, even while its
+ * text is one link, which the step's typing then takes back (backlog #1928).
  */
 export interface RebindText {
   entered?: string | null
   back?: string | null
+  exact?: boolean
 }
 
 export interface PropertyValue {

@@ -32,6 +32,7 @@ import { getCursorOffset, insertContentAtCursor } from '../lib/editor-dom.js'
 import { propertyValueRow } from '../lib/decoration.js'
 import { typeMismatchLabel } from '../lib/value-mismatch.js'
 import { offeredFirst } from '../lib/offered-first.js'
+import { enteredOn, rebindTypedLink, type EnteredCell } from '../lib/typed-link-rebind.js'
 import type { RowContext, RowGestures } from '../lib/row-gestures.js'
 import {
   addOptionAndPick,
@@ -88,9 +89,6 @@ import { useCollapseContext } from '../contexts/CollapseContext.js'
 // a pick rebinds the value onto a fresh draft, which remounts the row, so
 // this outlives the row that started it. Read when the edit ends.
 const replacing = new Map<string, ValueRef>()
-
-/** What the cell held when it was entered, while it holds that node: a pick or a typed link lists the node in the Trash with it. */
-const enteredOn = (e: { blockId: string; content: string } | null, blockId: string): string | null => (e?.blockId === blockId ? e.content : null)
 
 /** The focus keeper's turn to bring the caret back is 60 ms; a cell it has not reached by now is not getting it. */
 const LEAVE_AFTER_MS = 250
@@ -214,7 +212,7 @@ function PropertyValueRow({
   // What the cell held when it was entered, with the node it held: a pick
   // that replaces that node lists it in the Trash with this text, the
   // letters typed to find the pick left out (2026-11-20).
-  const entered = useRef<{ blockId: string; content: string } | null>(null)
+  const entered = useRef<EnteredCell | null>(null)
   // A value that is its node's only place is the node (exact-clones.md,
   // decision 8): the cell's editor was entered holding its name, and no draft
   // stands over a pick. Typing renames it, and leaving keeps it, as in a
@@ -377,8 +375,8 @@ function PropertyValueRow({
   }, [selfIndex, siblingValues, propertyId, onReorderValues])
 
   // Blur policy. The tree auto-trashes an empty block and converts a sole link into a clone; a field
-  // removes the empty VALUE and rebinds the sole link, the same two intentions against a property. The
-  // rebind is a pick's: one step, the node it leaves in the Trash as entered, with its rows, its label following it back (#70).
+  // removes the empty VALUE and rebinds the sole link, the same two intentions against a property. The rebind is a
+  // pick's, the node it leaves in the Trash as entered, with its rows (#70), and one step with the typing (#1928).
   const handleBlur = useCallback(async (content: string, row: RowContext) => {
     setIsFocused(false)
     if (isProcessing.current) return
@@ -417,7 +415,7 @@ function PropertyValueRow({
     const soleLink = parseSoleLink(content)
     if (soleLink && soleLink.id !== blockId) {
       try {
-        await recordRebindPropertyValueRef(value.id, blockId, '', soleLink.id, soleLink.label, enteredOn(entered.current, blockId))
+        await rebindTypedLink(value.id, blockId, soleLink, entered.current)
         bump()
       } catch {
         // why: target may be missing or trashed — leave the value as-is.

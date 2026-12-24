@@ -16,6 +16,12 @@ describe('renameNotice', () => {
     expect(renameNotice({ folder: 'kept', why: 'unnamable' }, null, 'Notes')).toContain('nothing in the name')
   })
 
+  it('says the folder kept its name because a save failed', () => {
+    expect(renameNotice({ folder: 'kept', why: 'unsaved' }, 'Studio', 'Notes')).toBe(
+      'The name is set. The folder is still called “Notes”, because a save failed. Press Enter in this field to try again.',
+    )
+  })
+
   it('gives a system refusal in Aleph’s words, and an unknown code as it is', () => {
     expect(renameNotice({ folder: 'kept', why: 'failed', detail: 'EPERM' }, 'Studio', 'Notes')).toContain('doesn’t allow Aleph')
     expect(renameNotice({ folder: 'kept', why: 'failed', detail: 'EBUSY' }, 'Studio', 'Notes')).toContain('another app is using it')

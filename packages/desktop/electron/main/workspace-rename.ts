@@ -11,8 +11,9 @@
 //      when the name leaves nothing for a folder, the folder has that name
 //      already, another folder holds it, the parent can't be written, or the
 //      folder is a volume's root or a link.
-//   2. Set the name, save and close the session. The settings file in the
-//      folder carries the name out with it.
+//   2. Set the name, save, and close the session. The settings file in the
+//      folder carries the name out with it. A save that fails stops the
+//      rename here, the session still open: the folder keeps its name.
 //   3. Write `moving: { from, to }` in `config.json`.
 //   4. Rename the folder, then the index's folder, then the config's paths,
 //      which end `moving`. A failure of the folder's rename opens the old path
@@ -44,7 +45,9 @@ interface RenameDeps {
   dir: string
   /** Sets the workspace's name in its settings, the session open. */
   setName: (name: string | null) => void
-  /** Saves and closes the session. */
+  /** Saves the session, and says whether the save succeeded. */
+  save: () => boolean
+  /** Closes the session. */
   close: () => void
   /** Opens the workspace `status` names in the session. */
   open: (status: WorkspaceStatus) => void
@@ -115,6 +118,8 @@ function renameWorkspaceFolder(deps: RenameDeps, name: string | null): Workspace
   }
 
   deps.setName(name)
+  // why: a last save that failed leaves an edit only the open session holds; the folder stays, so nothing is stranded.
+  if (!deps.save()) return { folder: 'kept', why: 'unsaved' }
   deps.close()
   deps.afterStep?.('closed')
   const gone: GoneFolder = { from: dir, stood: canonicalPath(dir), index: workspaceIndexPath(appDataDir, dir) }
@@ -206,6 +211,7 @@ export function renameOpenWorkspace(
       setName: (next) => {
         updateWorkspaceSettings(dir, () => ({ name: next }))
       },
+      save: () => session.flushChecked(),
       close: () => {
         session.close()
       },

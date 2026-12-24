@@ -105,6 +105,8 @@ export interface WorkspaceSession {
   open(status: WorkspaceStatus, request?: OpenRequest): void
   /** Write the file now if the index has changed since the last write. */
   flush(): void
+  /** The final save, as `flush` makes it, and whether it succeeded: false when it failed. */
+  flushChecked(): boolean
   /** Flush, then close the index and let the file go. */
   close(): void
   /**
@@ -748,8 +750,8 @@ export function createWorkspaceSession(
     sendEverything()
   }
 
-  function finalSave(): void {
-    if (current === null) return
+  function finalSave(): boolean {
+    if (current === null) return true
     try {
       // A large write of your own in slices ends first, holding the process
       // (EA15b part 3): a quit, a switch and a close write it whole.
@@ -758,8 +760,10 @@ export function createWorkspaceSession(
       // (docs/plans/other-names.md).
       settleAllLabels(current.ctx)
       current.flush()
+      return true
     } catch (err) {
       console.error('[org] final sync failed:', err)
+      return false
     }
   }
 
@@ -768,6 +772,11 @@ export function createWorkspaceSession(
     finalSave()
     // The phone's snapshot, after the final save.
     current.snapshots.flush()
+  }
+
+  /** The final save alone, for a caller that must know it landed before it moves the folder. */
+  function flushChecked(): boolean {
+    return finalSave()
   }
 
   async function quit(ms: number): Promise<void> {
@@ -852,6 +861,7 @@ export function createWorkspaceSession(
     getOrgPath: () => current?.homePath ?? '',
     open,
     flush,
+    flushChecked,
     close,
     quit,
     reportWindowMiss: (text: string) => {

@@ -16,6 +16,7 @@ import type { Locator, Page } from 'playwright'
 import { present } from '@aleph/shared'
 import { gotoSection, launchWith, openFieldFromTray, type Workspace, workspaceText } from './workspace.js'
 import { lineEndKey } from './line-keys.js'
+import { PICKER_PADDING, pickerFit } from './picker-geometry.js'
 import { inkIn, textInk, type Ink } from './ink.js'
 import { valueLinks } from '../test-support/org-text.js'
 import { heading } from '../test-support/org-headings.js'
@@ -234,6 +235,10 @@ test('two properties over one tag open the picker, and its first row takes both'
     await expect(pickerRows(page)).toHaveText(['Both: Vera and Otto', 'Vera', 'Otto'])
     await expect(attendees).toHaveAttribute('aria-expanded', 'true')
     await expect(attendees).toHaveClass(/btn--pressed/u)
+    // Three rows: the popover is as tall as they are (#1938).
+    const fit = await pickerFit(page)
+    expect(fit.below, 'the last row ends within the popover padding of its bottom edge').toBeLessThanOrEqual(PICKER_PADDING + 1)
+    expect(fit.popover.height).toBeLessThan(300)
     await shot(page, page.locator('.picker-popover'), 'picker')
     await pickerRows(page).first().click()
     await expect.poll(() => valuesOf(ws, REVIEW)).toBe(`:attendees: ${link(VERA, 'Vera')}\n:attendees: ${link(OTTO, 'Otto')}\n`)

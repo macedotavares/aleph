@@ -1,0 +1,33 @@
+/* Writing mode (docs/plans/writing-mode.md, part 1): the window shows its node
+   alone. `AppShell` sets `data-writing-mode` on `.app-layout`, and the layout
+   also takes `app-layout--sidebar-hidden`, which moves the page's column to the
+   middle on the page's own spring. The sidebar, the titlebar and the side pane
+   stay mounted, so they keep their state and come back in a frame: they fade
+   out over `quick` and in over `base` (the base rules carry the `base`), and
+   they are `inert` while hidden, so Tab and the pointer reach nothing there.
+   The selectors lead with `.app-layout[data-writing-mode]`, which outweighs
+   every rule they undo whatever the order of the sheets. */
+
+.app-layout[data-writing-mode] .sidebar,
+.app-layout[data-writing-mode] .main-titlebar,
+.app-layout[data-writing-mode] .side-pane {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.app-layout[data-writing-mode] .sidebar {
+  transition: transform var(--motion-travel) var(--ease-spring), opacity var(--motion-quick) var(--ease-out);
+}
+
+.app-layout[data-writing-mode] .main-titlebar {
+  transition: left var(--motion-travel) var(--ease-spring), opacity var(--motion-quick) var(--ease-out);
+}
+
+.app-layout[data-writing-mode] .side-pane {
+  transition: opacity var(--motion-quick) var(--ease-out);
+}
+
+/* The page takes the pane's room too. */
+.app-layout[data-writing-mode]:has(.side-pane) .app-main:not(.app-main--side) {
+  margin-right: 0;
+}

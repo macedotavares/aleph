@@ -36,7 +36,7 @@ import { canMergeAway, mergeJoinsFormula } from '../../services/merge-guard.js'
 import { useDeleteRendering } from '../../hooks/useDeleteRendering.js'
 import type { RowContext } from '../../lib/row-gestures.js'
 import { typeHeldKeysInto } from '../../lib/held-keys.js'
-import { useOutlinerContext } from '../../contexts/OutlinerContext.js'
+import { focusRowEdge, useOutlinerContext } from '../../contexts/OutlinerContext.js'
 import type { OutlineItemProps } from './row-shared'
 import type { useRowShape } from './useRowShape'
 import type { useRowStructure } from './useRowStructure'
@@ -216,18 +216,28 @@ export function useRowGestures(
     }
     isProcessing.current = true
     try {
-      const prevInfo = ctx.getPrevEditorInfo(item.block.id)
+      // The caret goes to the stop above, as ↑ finds it, at its end: the
+      // row above's text, a pill row's right slot, or the title (#1941).
+      const above = ctx.peekPrev()
+      const landAbove = () => {
+        if (above) focusRowEdge(above, 'right')
+      }
       // Clones and blocks with children survive a blank backspace — the row
-      // stays put and only the cursor hops to the previous editable block.
+      // stays put and only the cursor hops to the stop above.
       // Auto-deleting these would silently destroy meaningful structure
       // (other clone placements, descendant subtrees). Uses the live
       // rendering count so a clone whose other instances were just
       // deleted (references panel, marquee, …) is recognized as a
       // singleton on the very next backspace.
       // A note is content too: a row holding one is kept. So is a done task
-      // its view hides, which its count leaves out.
-      const holdsHidden = !hasChildren && item.block.view?.hideDone === true && (await localDataService.childPlaces(item.block.id)).length > 0
-      if (liveRenderingCount === 1 && !hasChildren && !holdsHidden && noteRef.current === '') {
+      // its view hides, which its count leaves out: the one case the main
+      // process is asked about, and only once nothing else keeps the row.
+      const goes =
+        liveRenderingCount === 1 &&
+        !hasChildren &&
+        noteRef.current === '' &&
+        !(item.block.view?.hideDone === true && (await localDataService.childPlaces(item.block.id)).length > 0)
+      if (goes) {
         // At the key, from what the window shows (P4): the row to the trash.
         // A wrapper it leaves empty becomes a clone of its node, read ahead
         // (`unwrapAhead`), in the same step.
@@ -236,25 +246,20 @@ export function useRowGestures(
         const made = atKeyRow && !isLibraryEntry && (!emptiesWrapper || unwrap !== undefined) ? removeEdit({ ...item, placement }, unwrap) : null
         // Its text is gone: an undo brings it back empty, as the list may still hold what it held.
         if (made !== null && editAtKey({ label: 'backspace-trash', ...made, primaryBlockId: item.block.id, texts: new Map([[item.block.id, '']]) })) {
-          // The caret goes to the end of the row above in the key's commit,
-          // as a merge's does, while this row's blur finds the gesture still
-          // processing and leaves the row be (backlog #1927).
-          if (prevInfo) {
-            prevInfo.el.focus()
-            setCursorAtEnd(prevInfo.el)
-          }
+          // The caret goes up in the key's commit, as a merge's does, while
+          // this row's blur finds the gesture still processing and leaves
+          // the row be (backlog #1927).
+          landAbove()
           return
         }
         await historyStore.batch('backspace-trash', () => deleteEmptyRow(placement.position), item.block.id)
         bump()
+        // The main process's way: the caret goes in the frame after.
+        requestAnimationFrame(landAbove)
+        return
       }
-      // The main process's way, or a row kept: the caret goes in the frame after.
-      if (prevInfo) {
-        requestAnimationFrame(() => {
-          prevInfo.el.focus()
-          setCursorAtEnd(prevInfo.el)
-        })
-      }
+      // A row kept: the caret goes up at the key too (#1941).
+      landAbove()
     } finally {
       isProcessing.current = false
     }
