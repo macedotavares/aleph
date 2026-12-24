@@ -124,6 +124,7 @@ import * as sidebar from '../services/sidebar.js'
 import * as views from '../services/views.js'
 import * as viewFields from '../services/view-fields.js'
 import * as fieldMentions from '../services/field-mentions.js'
+import * as fieldOffers from '../services/field-offers.js'
 import * as fieldDefaults from '../services/field-defaults.js'
 import * as fieldFromParent from '../services/field-from-parent.js'
 import * as quickCapture from '../services/quick-capture.js'
@@ -558,6 +559,8 @@ const UNCHECKED: Record<string, Handler> = {
 
   // --- a mention into a field value (FD1, docs/plans/fields.md) --------------
   fields_taking_node: (c, x) => fieldMentions.fieldsTakingNode(c, a(x, 'holderId'), a(x, 'nodeId')),
+  // An empty property filled from the links in its node's text (backlog #1784).
+  field_offers: (c, x) => fieldOffers.fieldOffers(c, a(x, 'blockId')),
 
   // --- quick capture (W2, docs/plans/tabs-and-windows.md) --------------------
   file_capture: (c, x) => quickCapture.fileCapture(c, a<CaptureDraft>(x, 'draft')),
