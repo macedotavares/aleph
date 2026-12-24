@@ -19,7 +19,9 @@ import { present } from '@aleph/shared'
  * A parent folder of its own for a workspace whose name is typed in Settings: the name renames the folder
  * (#1694), which the harness's default place, holding the app's data, can't stand.
  */
-const renamableParent = () => mkdtempSync(join(tmpdir(), 'aleph-e2e-parent-'))
+function renamableParent(): string {
+  return mkdtempSync(join(tmpdir(), 'aleph-e2e-parent-'))
+}
 
 /** The window after a rename of the folder (#1694): Settings closed by the reload, and the app painted again. */
 async function windowStartedOver(page: Page): Promise<void> {
