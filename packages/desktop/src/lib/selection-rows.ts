@@ -40,6 +40,18 @@ export function ringsFixed(rows: RowsModel, keys: ReadonlySet<string>): boolean 
   return true
 }
 
+/**
+ * A selection holding a year or a month of the Calendar takes no Delete and
+ * no cut: each holds its days, and the main process refuses it too (#1871).
+ * The bell rings on the first such row on screen. True when it refused.
+ */
+export function ringsFrame(rows: RowsModel, keys: ReadonlySet<string>): boolean {
+  const frame = rows.known().filter((r) => keys.has(r.key) && r.frame)
+  if (frame.length === 0) return false
+  ringRowBell(frame.find((r) => r.el !== null)?.el)
+  return true
+}
+
 /** `topMostSelected` over rows already read from the model. */
 function topMostOf<R extends KnownRow>(rows: readonly R[], keys: ReadonlySet<string>): R[] {
   return rows.filter((row) => {

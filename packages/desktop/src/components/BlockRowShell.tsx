@@ -85,6 +85,8 @@ interface BlockRowShellProps {
   notTreePosition?: boolean
   /** A tree position it can't leave: a year, a month or a day (`RowFacts.placeFixed`). */
   placeFixed?: boolean | undefined
+  /** A year or a month, which no delete takes (`RowFacts.frame`, #1871). */
+  frame?: boolean | undefined
 
   // The row's placement is the block's Library entry (O7), wherever the row
   // renders it (a search result can show a node by that entry). Stamped so
@@ -188,6 +190,7 @@ export function BlockRowShell({
   holds = false,
   notTreePosition = false,
   placeFixed = false,
+  frame = false,
   libraryEntry = false,
   atKey = false,
   propertyValueId,
@@ -280,6 +283,7 @@ export function BlockRowShell({
       hidden,
       calendar,
       placeFixed,
+      frame,
       stayOpen,
       foldable,
       foldShows,
@@ -287,7 +291,7 @@ export function BlockRowShell({
       task,
       content: text,
     })
-  }, [rows, rowId, parentRow, rowKey, blockId, placementId, collapseKey, parentBlockId, propertyValueId, propertyId, libraryEntry, notTreePosition, hidden, calendar, placeFixed, stayOpen, foldable, foldShows, holds, task, text])
+  }, [rows, rowId, parentRow, rowKey, blockId, placementId, collapseKey, parentBlockId, propertyValueId, propertyId, libraryEntry, notTreePosition, hidden, calendar, placeFixed, frame, stayOpen, foldable, foldShows, holds, task, text])
   useLayoutEffect(() => () => { rows.removeEntry(rowId) }, [rows, rowId])
 
   // A node's history in view (H2): what the version added, changed or

@@ -156,7 +156,8 @@ export function useRowMenu(
   // `move to…` needs a placement to move: a property value has none, and
   // protected blocks stay where they are.
   const movablePlacement = decoration.structural && item.placement && !PROTECTED_IDS.has(item.block.id) ? item.placement : null
-  const canDelete = !PROTECTED_IDS.has(item.block.id) && rowGestures?.canDelete !== false
+  // A year or a month holds its days, and no delete takes it (#1871).
+  const canDelete = !PROTECTED_IDS.has(item.block.id) && decoration.frame !== true && rowGestures?.canDelete !== false
   // A pin in the sidebar is the node's place under Pinned: Unpin takes it
   // away, and Delete, which would remove that same place, is left out
   // (your answer, 2026-11-16). Its rows and Recent's keep it.
