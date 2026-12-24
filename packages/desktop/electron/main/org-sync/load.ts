@@ -16,9 +16,7 @@ import { statement } from '../db/statements.js'
 import { recordIndexZone } from '../org-file-state.js'
 import {
   extractInlineLinks,
-  graftTrash,
   indexToKey,
-  parse,
   parsePreamble,
   parsePlacementLine,
   resolveDrawerKey,
@@ -40,6 +38,7 @@ import { dropSchemaBlocksFromLibrary } from '../services/schema-blocks.js'
 import { dropCalendarBlocksFromLibrary, sortCalendar } from '../services/calendar-blocks.js'
 import { settleCalendarTags } from '../services/calendar-tags.js'
 import { convertDayClonesToLinks, convertSoleLinkWrappers } from './clone-repairs.js'
+import { readHeadings } from './repeated-dates.js'
 import { settleDateValues } from './date-stamps.js'
 import { reconcileAllLibraryFiling, sortLibrary } from '../services/library-filing.js'
 import { settleTrashHeld, trashSeed } from '../services/trash-held.js'
@@ -141,10 +140,10 @@ export function loadWorkspace(db: Database, content: string, opts: LoadOptions =
 function loadIntoSqlite(db: Database, content: string, opts: LoadOptions = {}): void {
   const now = opts.now ?? clockNow()
   const zone = opts.zone ?? hostTimeZone()
-  const grafted = opts.trash === undefined ? null : graftTrash(parse(content, zone), parse(opts.trash, zone))
-  const blocks = grafted?.blocks ?? parse(content, zone)
+  const grafted = readHeadings(content, opts.trash, zone, now)
+  const blocks = grafted.blocks
   // The trash file's blocks, which keep their place in the trash.
-  const held = new Set(grafted?.trashed.keys() ?? [])
+  const held = new Set(grafted.trashed.keys())
 
   // Foreign keys are off for the whole load: property values and
   // tag_properties reference rows that are inserted later.
@@ -193,7 +192,7 @@ function loadIntoSqlite(db: Database, content: string, opts: LoadOptions = {}): 
     // The trash is the trash file's, seeded first, so every pass below sees
     // its blocks trashed. Oldest first: two that went in the same minute,
     // which the file can't tell apart, list in the file's order.
-    if (grafted !== null) {
+    if (opts.trash !== undefined) {
       db.prepare('DELETE FROM trash').run()
       const seed = trashSeed(db, grafted)
       for (const [id, at] of [...grafted.trashed].reverse()) seed(id, at)
@@ -288,7 +287,7 @@ function loadIntoSqlite(db: Database, content: string, opts: LoadOptions = {}): 
       pendingBuilt,
     })
     writeTagFieldSettings(db, definitions)
-    if (grafted !== null) keepEntryOrder(db, grafted.places) // A node in the Trash, its places in its entry's order (#1841).
+    if (opts.trash !== undefined) keepEntryOrder(db, grafted.places) // A node in the Trash, its places in its entry's order (#1841).
     // A label a rename's catch-up left behind in a holder's file follows its
     // node (EA15b part 2d), before the passes read the values.
     const stale = opts.behind === undefined ? [] : followBehind(db, opts.behind, now)

@@ -11,18 +11,18 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 Showing 50 of 896, most imported first.
 
-- `present` (function) packages/shared/src/present.ts, 267 files
+- `present` (function) packages/shared/src/present.ts, 268 files
 - `now` (function) packages/shared/src/clock.ts, 124 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 106 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 91 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 85 files
-- `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 51 files
+- `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 53 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 44 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 43 files
 - `CODE_KIND` (const) packages/shared/src/types/block.ts, 38 files
 - `Block` (interface) packages/shared/src/types/block.ts, 35 files
 - `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 35 files
-- `newBlockId` (function) packages/shared/src/block-id.ts, 34 files
+- `newBlockId` (function) packages/shared/src/block-id.ts, 35 files
 - `PrimitiveType` (type) packages/shared/src/types/block.ts, 32 files
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 30 files
 - `FormulaValue` (type) packages/shared/src/types/formula.ts, 28 files
@@ -64,11 +64,11 @@ Showing 50 of 896, most imported first.
 
 ## packages/org
 
-Showing 40 of 124, most imported first.
+Showing 40 of 125, most imported first.
 
 - `flattenOrgLabel` (function) packages/org/src/links.ts, 20 files
 - `HOME_FILE` (const) packages/org/src/folder.ts, 11 files
-- `OrgBlock` (interface) packages/org/src/types.ts, 10 files
+- `OrgBlock` (interface) packages/org/src/types.ts, 11 files
 - `namedByLayout` (function) packages/org/src/folder.ts, 10 files
 - `indexToKey` (function) packages/org/src/position.ts, 9 files
 - `joinFolder` (function) packages/org/src/folder.ts, 9 files
@@ -77,18 +77,19 @@ Showing 40 of 124, most imported first.
 - `parse` (function) packages/org/src/parse.ts, 6 files
 - `LIBRARY_DIR` (const) packages/org/src/folder.ts, 5 files
 - `SerializeData` (interface) packages/org/src/serialize-types.ts, 5 files
+- `normalizeNote` (function) packages/org/src/note.ts, 5 files
 - `parseSolePlacementHeading` (function) packages/org/src/links.ts, 5 files
 - `yearFile` (function) packages/org/src/folder.ts, 5 files
+- `ANCHOR_FILE` (const) packages/org/src/folder.ts, 4 files
 - `FragmentNode` (interface) packages/org/src/fragment.ts, 4 files
+- `PROPERTIES_KIND` (const) packages/org/src/types.ts, 4 files
 - `PartRead` (interface) packages/org/src/part.ts, 4 files
 - `PropertyDef` (interface) packages/org/src/serialize-types.ts, 4 files
 - `buildPropertySlugIndex` (function) packages/org/src/slugify.ts, 4 files
 - `createdOfId` (function) packages/org/src/timestamp.ts, 4 files
-- `normalizeNote` (function) packages/org/src/note.ts, 4 files
 - `plainOrgBlock` (function) packages/org/src/types.ts, 4 files
-- `ANCHOR_FILE` (const) packages/org/src/folder.ts, 3 files
 - `CALENDAR_DIR` (const) packages/org/src/folder.ts, 3 files
-- `PROPERTIES_KIND` (const) packages/org/src/types.ts, 3 files
+- `VALUE_HEADING_KIND` (const) packages/org/src/types.ts, 3 files
 - `drawerId` (function) packages/org/src/drawer-id.ts, 3 files
 - `escapeOrgLabel` (const) packages/org/src/links.ts, 3 files
 - `extractInlineLinks` (function) packages/org/src/property-values.ts, 3 files
@@ -105,7 +106,6 @@ Showing 40 of 124, most imported first.
 - `readValueFrom` (function) packages/org/src/trash.ts, 3 files
 - `resolveDrawerKey` (function) packages/org/src/slugify.ts, 3 files
 - `scanSections` (function) packages/org/src/sections.ts, 3 files
-- `splitText` (function) packages/org/src/folder.ts, 3 files
 
 ## packages/api
 
@@ -133,7 +133,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1971, most imported first.
+Showing 60 of 1978, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 161 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 146 files

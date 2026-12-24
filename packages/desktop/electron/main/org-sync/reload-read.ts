@@ -9,6 +9,7 @@ import { definitionIds, readBindings, readDefinitions, readTree, type Definition
 import { fieldOfKey, type FieldLookups } from '../services/drawer-fields.js'
 import type { WorkspaceTexts, Entry, Read } from './reload-types.js'
 import { inNamedOrder } from './place-order.js'
+import { joinRepeatedDates } from './repeated-dates.js'
 
 /**
  * What a load reads in `texts`, their times in `zone`, in pieces (EA15b
@@ -18,7 +19,7 @@ import { inNamedOrder } from './place-order.js'
  */
 export function* readSteps(texts: WorkspaceTexts, now: number, zone: string): Generator<void, Read, void> {
   const parsed = yield* parseInChunks(texts.text, zone)
-  const grafted = graftTrash(parsed, parse(texts.trash, zone))
+  const { grafted } = joinRepeatedDates(graftTrash(parsed, parse(texts.trash, zone)), now)
   yield
   const blocks = grafted.blocks
   const definitions = readDefinitions(blocks, now)

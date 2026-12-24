@@ -19,7 +19,7 @@
         "calls": 77,
         "trips": 74,
         "statements": 140056,
-        "files": 67,
+        "files": 68,
         "bytes": 8389427,
         "renders": 988
       },
@@ -53,7 +53,7 @@
         "trips": 16,
         "statements": 1357,
         "files": 3,
-        "bytes": 20877,
+        "bytes": 22832,
         "renders": 556
       },
       "grown": {
@@ -77,7 +77,7 @@
         "trips": 19,
         "statements": 879,
         "files": 2,
-        "bytes": 1814,
+        "bytes": 2869,
         "renders": 818
       },
       "grown": {
@@ -100,7 +100,7 @@
         "trips": 12,
         "statements": 1245,
         "files": 2,
-        "bytes": 21121,
+        "bytes": 23142,
         "renders": 1280
       },
       "grown": {
@@ -241,7 +241,7 @@
     "Notebook": {
       "ceiling": {
         "calls": 60,
-        "trips": 54,
+        "trips": 17,
         "statements": 463,
         "files": 0,
         "bytes": 0,
@@ -261,8 +261,8 @@
     "a page": {
       "ceiling": {
         "calls": 107,
-        "trips": 97,
-        "statements": 504,
+        "trips": 13,
+        "statements": 452,
         "files": 0,
         "bytes": 0,
         "renders": 2621
@@ -284,7 +284,7 @@
     "Tags": {
       "ceiling": {
         "calls": 124,
-        "trips": 120,
+        "trips": 5,
         "statements": 1202,
         "files": 0,
         "bytes": 0,
@@ -294,20 +294,17 @@
     "a tag": {
       "ceiling": {
         "calls": 64,
-        "trips": 50,
-        "statements": 1742,
+        "trips": 30,
+        "statements": 1518,
         "files": 0,
         "bytes": 0,
         "renders": 2968
-      },
-      "grown": {
-        "statements": 1862
       }
     },
     "Properties": {
       "ceiling": {
         "calls": 53,
-        "trips": 49,
+        "trips": 5,
         "statements": 316,
         "files": 0,
         "bytes": 0,
@@ -317,8 +314,8 @@
     "the Library": {
       "ceiling": {
         "calls": 34,
-        "trips": 28,
-        "statements": 1494,
+        "trips": 5,
+        "statements": 1487,
         "files": 0,
         "bytes": 0,
         "renders": 1478
@@ -330,7 +327,7 @@
     "the Trash": {
       "ceiling": {
         "calls": 17,
-        "trips": 17,
+        "trips": 5,
         "statements": 213,
         "files": 0,
         "bytes": 0,
@@ -344,7 +341,7 @@
         "statements": 0,
         "files": 0,
         "bytes": 0,
-        "renders": 227
+        "renders": 314
       }
     },
     "the calendar picker": {
@@ -417,6 +414,26 @@
         "renders": 1682
       }
     },
+    "Cmd+End": {
+      "ceiling": {
+        "calls": 7,
+        "trips": 6,
+        "statements": 56,
+        "files": 0,
+        "bytes": 0,
+        "renders": 238
+      }
+    },
+    "Cmd+Home": {
+      "ceiling": {
+        "calls": 4,
+        "trips": 4,
+        "statements": 7,
+        "files": 0,
+        "bytes": 0,
+        "renders": 232
+      }
+    },
     "Collapse all": {
       "ceiling": {
         "calls": 5,
@@ -425,6 +442,16 @@
         "files": 0,
         "bytes": 0,
         "renders": 451
+      }
+    },
+    "Collapse all but this branch": {
+      "ceiling": {
+        "calls": 5,
+        "trips": 5,
+        "statements": 90,
+        "files": 0,
+        "bytes": 0,
+        "renders": 2249
       }
     },
     "Enter, a new row": {
@@ -585,7 +612,7 @@
         "statements": 623,
         "files": 2,
         "bytes": 20284,
-        "renders": 852
+        "renders": 669
       },
       "grown": {
         "statements": 655
@@ -605,13 +632,10 @@
       "ceiling": {
         "calls": 10,
         "trips": 10,
-        "statements": 850,
+        "statements": 789,
         "files": 2,
         "bytes": 20297,
-        "renders": 599
-      },
-      "grown": {
-        "statements": 925
+        "renders": 443
       }
     },
     "a picker, typing, after": {
@@ -774,6 +798,29 @@
         "renders": 0
       }
     },
+    "Option-drag a row": {
+      "ceiling": {
+        "calls": 21,
+        "trips": 17,
+        "statements": 1183,
+        "files": 3,
+        "bytes": 22015,
+        "renders": 1054
+      },
+      "grown": {
+        "statements": 1223
+      }
+    },
+    "Option-drag a row, after": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 0,
+        "statements": 0,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    },
     "delete a row": {
       "ceiling": {
         "calls": 28,
@@ -904,9 +951,9 @@
       "ceiling": {
         "calls": 21,
         "trips": 16,
-        "statements": 941,
-        "files": 3,
-        "bytes": 160816,
+        "statements": 567,
+        "files": 2,
+        "bytes": 149109,
         "renders": 945
       }
     },
@@ -924,10 +971,10 @@
       "ceiling": {
         "calls": 9,
         "trips": 9,
-        "statements": 828,
-        "files": 3,
-        "bytes": 160831,
-        "renders": 469
+        "statements": 437,
+        "files": 2,
+        "bytes": 149114,
+        "renders": 242
       }
     },
     "type a formula, after": {
@@ -1076,15 +1123,9 @@
         "calls": 0,
         "trips": 1,
         "statements": 3,
-        "files": 1,
-        "bytes": 1247519,
+        "files": 0,
+        "bytes": 0,
         "renders": 0
-      },
-      "grown": {
-        "bytes": 2758561
-      },
-      "grows": {
-        "bytes": "History's month bundle (`.aleph/history/<month>.bundle`), written every 30 minutes from the open (HISTORY_BUNDLE_MS, `session/services.ts`), lands in this wait in both runs: the catalogue reaches its 30th minute here, after FX3's steps (on 2026-12-09 it landed in the tag delete's wait). It is no work of the pick's. The bundle holds the month's versions, about twice as many bytes in the grown copy (1.25 and 2.76 MB)."
       }
     },
     "point at a row in a formula": {
@@ -1355,6 +1396,84 @@
         "renders": 0
       }
     },
+    "Put under a new row": {
+      "ceiling": {
+        "calls": 18,
+        "trips": 15,
+        "statements": 939,
+        "files": 2,
+        "bytes": 1135573,
+        "renders": 1526
+      },
+      "grown": {
+        "bytes": 3392741
+      },
+      "grows": {
+        "bytes": ""
+      }
+    },
+    "Put under a new row, after": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 0,
+        "statements": 3,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    },
+    "Unwrap": {
+      "ceiling": {
+        "calls": 17,
+        "trips": 15,
+        "statements": 971,
+        "files": 2,
+        "bytes": 1135303,
+        "renders": 1481
+      },
+      "grown": {
+        "bytes": 3392481
+      },
+      "grows": {
+        "bytes": ""
+      }
+    },
+    "Unwrap, after": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 0,
+        "statements": 3,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    },
+    "Remove link": {
+      "ceiling": {
+        "calls": 8,
+        "trips": 8,
+        "statements": 465,
+        "files": 2,
+        "bytes": 1135730,
+        "renders": 776
+      },
+      "grown": {
+        "bytes": 3392898
+      },
+      "grows": {
+        "bytes": ""
+      }
+    },
+    "Remove link, after": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 0,
+        "statements": 3,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    },
     "Tick done on a selection": {
       "ceiling": {
         "calls": 16,
@@ -1564,7 +1683,8 @@
       "grows": {
         "files": "E84's follow-up: the smaller copy's open places no new node into the files (its layout is kept in the index), while the grown copy lays the whole graph out and keeps every place in the 64 places files (EA14).",
         "bytes": "E84's follow-up: the smaller copy's open places no new node into the files (its layout is kept in the index), while the grown copy lays the whole graph out and keeps every place in the 64 places files (EA14).",
-        "renders": "The Graph shows every node and keeps each one's place in the 64 places files: three times the nodes in the grown copy (EA14)."
+        "renders": "The Graph shows every node and keeps each one's place in the 64 places files: three times the nodes in the grown copy (EA14).",
+        "statements": "The grown copy lays the whole graph out and writes its places into the 64 places files, as files and bytes say: the copy of the layout records each file it writes (64 statements) and reads those records back (67), and the watch reads back what it wrote (39). The smaller copy writes no places file (E84's follow-up)."
       }
     },
     "drag a node in the Graph": {
