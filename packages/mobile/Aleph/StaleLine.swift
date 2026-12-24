@@ -14,7 +14,7 @@ private struct StaleLine: ViewModifier {
                 if let snapshot = graph.snapshot, let stale = graph.staleness(at: context.date) {
                     Text(ReadWords.line(stale, written: snapshot.written, now: context.date))
                         .font(Face.text(.caption))
-                        .foregroundStyle(Ink.faint)
+                        .foregroundStyle(Ink.muted)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 20)
                         .padding(.vertical, 6)

@@ -7,6 +7,8 @@ struct NodePage: View {
     let id: String
     /// The title a day's page takes, in place of the node's.
     var title: String?
+    /// Whether the phone's own line about the tips stands under the title (backlog #1824): Today's page.
+    var tipsLine = false
 
     @Environment(Graph.self) private var graph
     @Environment(Navigator.self) private var nav
@@ -79,6 +81,7 @@ struct NodePage: View {
                 }
                 header(node, in: s)
                     .padding(.bottom, 16)
+                if tipsLine { TipsLineView() }
                 if node.layout == "document" {
                     ForEach(document) { row in
                         if let child = s.nodes[row.node].map({ row.drawn ? DrawnTemplate.asCopy($0) : $0 }) {
@@ -117,6 +120,7 @@ struct NodePage: View {
             .padding(.horizontal, Self.margin)
             .padding(.bottom, 40)
             .outlineType()
+            .environment(\.propertiesPage, id)
         }
         .defaultScrollAnchor(Self.startsAtFootForScreenshots ? .bottom : .top)
         #if ALEPH_PROBE
@@ -184,7 +188,7 @@ struct NodePage: View {
             }
             let lines = FieldTable.lines(of: node, in: s)
             if !lines.isEmpty {
-                FieldsView(lines: lines).padding(.top, 4)
+                FieldsView(node: node, lines: lines, place: PropertiesFold.page(id), onPage: true).padding(.top, 4)
             }
             // Its list's view chip, between its fields and its rows, as the Mac's (backlog #1778, #1803).
             if let chip = ListInView.chip(of: id, in: s) {
@@ -299,7 +303,7 @@ nonisolated enum PageLines {
 
     /// "Also", then each name with a middle dot between, the word faint and the names muted.
     static func also(_ names: [String]) -> Text {
-        var line = Text("Also").foregroundStyle(Ink.faint)
+        var line = Text("Also").foregroundStyle(Ink.muted)
         for (i, name) in names.enumerated() {
             line = line + Text(i == 0 ? "  " : "  ·  ").foregroundStyle(Ink.faint) + Text(name).foregroundStyle(Ink.muted)
         }

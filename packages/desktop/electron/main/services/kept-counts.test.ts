@@ -29,6 +29,7 @@ import type { Ctx } from './context.js'
 import { settleCounts } from './kept-counts.js'
 import { batchPlaceCounts, linkOnlyRow } from './clone-rule.js'
 import { counted, flatBetween } from '../../../test-support/counted.js'
+import { partialIndexes, planOf, wholeScans } from '../db/whole-scans.js'
 import { ESTADO, HOLDERS, LOOSE, NAMED, holder, namedSource } from '../../../test-support/named-node.js'
 import { fieldRowId } from './tag-fields.js'
 import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, present } from '@aleph/shared'
@@ -258,6 +259,25 @@ describe('the kept counts', () => {
     setTagExtends(ctx, NOTE_TAG, [])
     deleteTag(ctx, 'thought')
     expect(differences('deleted')).toBe('')
+  })
+
+  // The tag on the most rows deleted, or its delete undone, settles the
+  // counts of its lineage alone (E95): its tags are found by id, never by a
+  // read of `blocks` whole (#1868).
+  it('settle a tag trashed in a lineage reading no large table whole', () => {
+    const ctx = session()
+    addTag(ctx, STEP, 'note')
+    setTagExtends(ctx, NOTE_TAG, ['task'])
+    settleCounts(db)
+    trashBlock(ctx, TASK)
+    const { sources } = counted(db, () => {
+      settleCounts(db)
+    })
+    expect(sources.some((sql) => sql.includes('WITH RECURSIVE joined'))).toBe(true)
+    const partial = partialIndexes(db)
+    const whole = sources.flatMap((sql) => wholeScans(sql, planOf(db, sql, [...sql.matchAll(/\?/g)].map(() => '[]')), partial))
+    expect(whole).toEqual([])
+    expect(differences('the tag trashed')).toBe('')
   })
 
   // A rename on a tag's row reaches its block as it is typed (`updateBlock`),
