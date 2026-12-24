@@ -13,6 +13,7 @@ import { Icon } from '../Icon.js'
 import { PageViewButton } from '../PageViewButton.js'
 import { usePageViewOptions } from '../../contexts/PageViewOptions.js'
 import { TodayMarker } from '../TodayMarker.js'
+import { WeekReviewButton } from '../WeekReviewButton.js'
 
 /** The date a day's page is for, from its heading; null off a day. */
 function useDayDate(dayId: string | null): Date | null {
@@ -207,6 +208,8 @@ export function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateTo
           >
             <Icon name="calendar_ltr" size={16} />
           </Button>
+          {/* The week of the day shown; a past version's Calendar has none. */}
+          {!inPast && <WeekReviewButton day={() => (currentDate === null ? null : isoOf(currentDate))} />}
         </div>
       )}
       {pickerAnchor && (

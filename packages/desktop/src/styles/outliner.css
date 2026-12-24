@@ -2354,6 +2354,67 @@ code.inline-code {
   color: transparent;
 }
 
+/* The weekly review (docs/plans/weekly-review.md): the week's title with the
+   arrows to the week before and after, then three lists, each name the node's
+   own row under its tag, indented as a view's group labels are. */
+.week-review-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-5);
+  margin-bottom: var(--space-5);
+}
+
+.week-review-arrows {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.week-review-heading {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-4);
+  margin: var(--space-7) 0 0;
+  font-size: var(--type-heading-size);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text-strong);
+}
+
+.week-review-count {
+  font-size: var(--type-caption-size);
+  font-weight: var(--weight-regular);
+  color: var(--ink-muted);
+}
+
+.week-review-none,
+.week-review-capped {
+  padding-left: 24px;
+}
+
+.week-review-capped {
+  font-size: var(--type-caption-size);
+  color: var(--ink-muted);
+}
+
+.week-review-days {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-5);
+  margin-top: var(--space-4);
+  padding-left: 24px;
+  font-size: var(--type-caption-size);
+  color: var(--ink-muted);
+}
+
+.references-entry-note {
+  margin-left: var(--space-4);
+  align-self: center;
+  white-space: nowrap;
+  font-size: var(--type-caption-size);
+  color: var(--ink-muted);
+}
+
 /* The Trash (TV1, docs/plans/trash-view.md): a section title and Empty
    trash on one line, then each trashed block as a references entry: a line
    with its path, when it went and its two actions, then the row read-only,

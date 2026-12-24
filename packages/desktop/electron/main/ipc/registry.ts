@@ -91,6 +91,7 @@ import * as trash from '../services/trash.js'
 import * as valueRemoval from '../services/value-removal.js'
 import * as selectionFields from '../services/selection-fields.js'
 import * as trashView from '../services/trash-view.js'
+import * as weekReviews from '../services/week-review.js'
 import * as tagContainers from '../services/tag-containers.js'
 import * as tagColors from '../services/tag-colors.js'
 import * as nodeLooks from '../services/node-looks.js'
@@ -576,6 +577,10 @@ const UNCHECKED: Record<string, Handler> = {
   get_record_activity: (c) => c.activity?.isRecording() ?? false,
   set_record_activity: (c, x) => c.activity?.setRecording(a<boolean>(x, 'on')),
   list_recent_nodes: (c, x) => sidebar.recentNodes(c, a<number>(x, 'limit')),
+
+  // --- the weekly review (docs/plans/weekly-review.md) ----------------------
+  week_review: (c, x) => weekReviews.weekReview(c, a(x, 'week')),
+  week_review_group: (c, x) => weekReviews.weekReviewGroup(c, a(x, 'week'), a(x, 'list'), a(x, 'tag')),
 
   // --- a node's history (H2, docs/plans/history.md) ---------------------------
   // Always the live workspace's, history open or not (`ipc/index.ts`).
