@@ -30,7 +30,10 @@
 // - A language and lines belong to a code block (C3), as a kind change
 //   keeps them: a row made code in python, on lines, on one device as the
 //   other made it a formula kept the formula with the language and the
-//   lines, which the files can't write (#1848, #1874).
+//   lines, which the files can't write (#1848, #1874). The labels that follow
+//   the row's name follow the line its text goes on, as they follow a kind
+//   change (`relabelSince`, #1923): the take relabelled from the code's first
+//   line, which a mention then kept as a label of its own.
 //
 // What a follow-up only adds where something is missing finds the rest done
 // by the gesture itself. The load's other passes stay out: they mend what an
@@ -46,6 +49,7 @@ import { ensureTagContainers } from '../org-sync/load.js'
 import { syncTagTemplate } from '../services/tag-blocks.js'
 import type { Ctx } from '../services/context.js'
 import { settleNotCode } from '../services/code-blocks.js'
+import { relabelSince } from '../services/labels.js'
 import { blocksAtOrBelow, lineageOf } from '../services/tag-lineage.js'
 import { joinTag } from '../services/tag-join.js'
 import { reconcileTaskFieldsAtLoad } from '../services/tag-tasks.js'
@@ -133,9 +137,11 @@ export function* settleMergeSteps(ctx: Ctx, now: number, touched: MergeTouched):
   const bound = [...new Set(touched.bound)]
   if (blocks.length + made.length + tagged.length + filled.length + placed.length + extended.length + trashed.length + bound.length === 0) return
 
-  // A language and lines on a code block alone, first: the Templates below copy a row with its text.
+  // A language and lines on a code block alone, first: the Templates below
+  // copy a row with its text. The labels that follow a row's name follow the
+  // line its text goes on, as a kind change makes them follow (#1923).
   yield* inSteps(blocks, (part) => {
-    settleNotCode(db, part)
+    for (const was of settleNotCode(db, part)) relabelSince(db, was.id, was, now)
   })
 
   const parentOf = statement(db, 'SELECT parent_id FROM placements WHERE block_id = ? ORDER BY rowid LIMIT 1', { pluck: true })
