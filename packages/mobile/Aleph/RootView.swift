@@ -198,13 +198,13 @@ struct SidebarView: View {
                 }
                 Section {
                     DisclosureGroup("More", isExpanded: foldBinding) {
-                        NavigationLink(value: Route.node(s.roots.library)) { Label("Library", systemImage: "books.vertical") }
-                        NavigationLink(value: Route.node(s.roots.tags)) { Label("Tags", systemImage: "tag") }
-                        NavigationLink(value: Route.properties) { Label("Properties", systemImage: "list.bullet.rectangle") }
+                        NavigationLink(value: Route.node(s.roots.library)) { Label { Text("Library") } icon: { Image(systemName: "books.vertical").foregroundStyle(Ink.accent) } }
+                        NavigationLink(value: Route.node(s.roots.tags)) { Label { Text("Tags") } icon: { Image(systemName: "tag").foregroundStyle(Ink.accent) } }
+                        NavigationLink(value: Route.properties) { Label { Text("Properties") } icon: { Image(systemName: "list.bullet.rectangle").foregroundStyle(Ink.accent) } }
                     }
                 }
                 Section {
-                    NavigationLink(value: Route.diagnostics) { Label("Diagnostics", systemImage: "stethoscope") }
+                    NavigationLink(value: Route.diagnostics) { Label { Text("Diagnostics") } icon: { Image(systemName: "stethoscope").foregroundStyle(Ink.accent) } }
                 } footer: {
                     footer(s)
                 }
