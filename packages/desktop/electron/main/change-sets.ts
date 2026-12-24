@@ -592,7 +592,7 @@ function nameWhatChanged(db: Database, raw: RawChanges): ChangeSetBody {
  * time: it sorts by it, or groups by, shows or pictures a field the edited
  * time sets (#1910). The search keeper asks it of a search node's own view.
  */
-const VIEW_READS_EDITED =
+export const VIEW_READS_EDITED =
   "(v.sort_by = 'edited' OR EXISTS (SELECT 1 FROM property_definitions d WHERE d.set_by = 'edited' AND " +
   '(d.id = v.group_property_id OR d.id = v.card_picture_property_id OR d.id IN (SELECT value FROM json_each(v.show_fields)))))'
 
