@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 883, most imported first.
+Showing 50 of 884, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 268 files
 - `now` (function) packages/shared/src/clock.ts, 123 files
@@ -133,7 +133,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1900, most imported first.
+Showing 60 of 1902, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 162 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 147 files
