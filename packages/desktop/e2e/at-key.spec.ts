@@ -40,32 +40,41 @@ function readOutline(): string[] {
 }
 
 /**
- * Runs in the page: the open outline as `readOutline` reads it, the row
- * whose editor holds the caret marked with where the caret stands in its
- * text, ` [caret 3 of 7]`.
+ * Runs in the page: the page's outline as `readOutline` reads it, the row whose editor holds the caret
+ * marked with where the caret stands in its text, ` [caret 3 of 7]`, and a pill that has focus marked
+ * with its slot, ` [pill caretRight]`. The hoisted title holding the caret comes first, `title Bravo [caret 5 of 5]`.
  */
 function readCaret(): string[] {
   const lines: string[] = []
   const sel = window.getSelection()
-  for (const row of document.querySelectorAll<HTMLElement>('.outline-item-row[data-placement-id]')) {
+  const caretIn = (el: Element, text: string): string => {
+    if (el !== document.activeElement || sel === null || sel.rangeCount === 0 || sel.focusNode === null) return ''
+    const before = document.createRange()
+    before.selectNodeContents(el)
+    before.setEnd(sel.focusNode, sel.focusOffset)
+    return ` [caret ${String(before.toString().replace(/\u200B/g, '').length)} of ${String(text.length)}]`
+  }
+  const active = document.activeElement
+  if (active instanceof HTMLElement && active.dataset.titleRow !== undefined) {
+    const text = active.textContent.replace(/\u200B/g, '')
+    lines.push(`title ${text}${caretIn(active, text)}`)
+  }
+  for (const row of document.querySelectorAll<HTMLElement>('.app-main .outline-item-row[data-placement-id]')) {
     if (getComputedStyle(row).visibility === 'hidden') continue
     let depth = 0
     for (let el = row.parentElement; el; el = el.parentElement) if (el.classList.contains('outline-item-children')) depth++
-    const editor = row.querySelector('.block-editor-input, .pill-widget')
+    const editor = row.querySelector<HTMLElement>('.block-editor-input, .pill-widget')
     const box = row.querySelector('.task-checkbox')
     const mark = box === null ? '' : box.classList.contains('is-done') ? '[done] ' : '[todo] '
     const text = (editor?.textContent ?? '').replace(/\u200B/g, '')
-    let caret = ''
-    if (editor !== null && editor === document.activeElement && sel !== null && sel.rangeCount > 0 && sel.focusNode !== null) {
-      const before = document.createRange()
-      before.selectNodeContents(editor)
-      before.setEnd(sel.focusNode, sel.focusOffset)
-      caret = ` [caret ${String(before.toString().replace(/\u200B/g, '').length)} of ${String(text.length)}]`
-    }
+    const caret = editor === null ? '' : !editor.classList.contains('pill-widget') ? caretIn(editor, text) : editor === active ? ` [pill ${editor.dataset.slot ?? ''}]` : ''
     lines.push('  '.repeat(depth) + mark + text + caret)
   }
   return lines
 }
+
+/** A line `readCaret` marks as holding the caret or the focus. */
+const focusMark = (line: string) => line.includes('[caret') || line.includes('[pill')
 
 /**
  * The outline in the first frame after `key`, read from a capture listener
@@ -115,6 +124,14 @@ async function caretAtEnd(page: Page, text: string) {
   })
   // The caret settles: what the row's next gesture needs is read ahead.
   await page.waitForTimeout(250)
+}
+
+/** Backspace on the row reading `text`, emptied key by key from its end: the outline as `readCaret` reads it, in the first frame and after. */
+async function backspaceEmptied(page: Page, text: string) {
+  await caretAtEnd(page, text)
+  for (const key of Array.from(text, () => 'Backspace')) await page.keyboard.press(key)
+  await page.waitForTimeout(400)
+  return firstFrameAndAfter(page, 'Backspace', readCaret)
 }
 
 async function withHome(fn: (page: Page, ws: Workspace) => Promise<void>) {
@@ -221,6 +238,25 @@ test.describe('a row gesture at its key', () => {
       // The caret at the end of the row above, in the same frame (#1927).
       expect(gone.first.filter((l) => l.includes('[caret'))).toEqual(['Charlie [caret 7 of 7]'])
       expect(gone.after).toEqual(gone.first)
+    })
+  })
+
+  test('Backspace on the first row under the title, or on an empty row it keeps, lands the caret above in the same frame', async () => {
+    await withHome(async (page) => {
+      // Under a hoisted node, the title takes the caret at its end (#1941).
+      await caretAtEnd(page, 'Bravo')
+      await page.keyboard.press('ControlOrMeta+.')
+      await expect(page.locator('.hoist-title')).toHaveText(['Bravo'])
+      const gone = await backspaceEmptied(page, 'b1')
+      expect(gone.first.filter((l) => l.trim() === '')).toEqual([])
+      expect(gone.first.filter(focusMark)).toEqual(['title Bravo [caret 5 of 5]'])
+      expect(gone.after).toEqual(gone.first)
+      // Back on Home, a row with rows stays, and the caret leaves it at the key.
+      await page.keyboard.press('ControlOrMeta+Shift+.')
+      const kept = await backspaceEmptied(page, 'Bravo')
+      expect(kept.first.filter((l) => l.trim() === '')).toEqual([''])
+      expect(kept.first.filter(focusMark)).toEqual(['Alpha [caret 5 of 5]'])
+      expect(kept.after).toEqual(kept.first)
     })
   })
 
@@ -908,30 +944,56 @@ test.describe('a configuration row at its key', () => {
 // refusal on one was silent. Pinned has two places in Home, so each row is
 // its pill (decision 9), and Tab on the first has no row to go under.
 const PINNED = 'pn000000-0000-4000-a000-000000000001'
-const PILLS = `* Root
+/** Home with `row` between two places of Pinned: the first is the clone pill, drawn with no editor. */
+const pillsAround = (row: string) => `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** [[id:${PINNED}][Pinned]]
-${drawer('pn000000-0000-4000-a000-000000000011')}*** Alpha
+${drawer('pn000000-0000-4000-a000-000000000011')}*** ${row}
 *** [[id:${PINNED}][Pinned]]
 ${drawer('pn000000-0000-4000-a000-000000000012')}** Library
 ${drawer('00000000-0000-0000-0000-000000000002')}*** Pinned
 ${drawer(PINNED)}`
 
+async function withPills(row: string, fn: (page: Page, ws: Workspace) => Promise<void>) {
+  const ws = await launchWith(pillsAround(row))
+  try {
+    await gotoSection(ws.page, 'Notebook')
+    await expect(pillOf(ws.page, 'Pinned')).toBeVisible()
+    await fn(ws.page, ws)
+  } finally {
+    await ws.close()
+  }
+}
+
 test.describe('a pill row at its key', () => {
   test('Tab on a pill first in its list rings in the key frame, with no call made', async () => {
-    const ws = await launchWith(PILLS)
-    try {
-      await gotoSection(ws.page, 'Notebook')
-      await expect(pillOf(ws.page, 'Pinned')).toBeVisible()
-      await pillOf(ws.page, 'Pinned').focus()
-      await ws.page.waitForTimeout(250)
-      const before = await ws.page.evaluate(readOutline)
-      const { bell, calls } = await bellAtKey(ws.page, ws, 'Tab')
+    await withPills('Alpha', async (page, ws) => {
+      await pillOf(page, 'Pinned').focus()
+      await page.waitForTimeout(250)
+      const before = await page.evaluate(readOutline)
+      const { bell, calls } = await bellAtKey(page, ws, 'Tab')
       expect(bell).toBe(true)
       expect(calls).toEqual([])
-      expect(await ws.page.evaluate(readOutline)).toEqual(before)
-    } finally {
-      await ws.close()
-    }
+      expect(await page.evaluate(readOutline)).toEqual(before)
+    })
+  })
+
+  // Backspace on an emptied row under a pill gives the pill its focus at its right slot in the
+  // key's frame, the row gone or kept: it waited for the focus keeper, or a kept row kept it (#1941).
+  test('Backspace on an emptied row under a pill takes the row, the pill at its right slot in the same frame', async () => {
+    await withPills('Alpha', async (page) => {
+      const gone = await backspaceEmptied(page, 'Alpha')
+      expect(gone.first.filter(focusMark)).toEqual(['Pinned [pill caretRight]'])
+      expect(gone.after).toEqual(gone.first)
+    })
+  })
+
+  test('Backspace on an emptied row with a note under a pill keeps it, the pill at its right slot in the same frame', async () => {
+    await withPills('Alpha\na note under it', async (page) => {
+      const kept = await backspaceEmptied(page, 'Alpha')
+      expect(kept.first.filter((l) => l.trim() === '')).toEqual([''])
+      expect(kept.first.filter(focusMark)).toEqual(['Pinned [pill caretRight]'])
+      expect(kept.after).toEqual(kept.first)
+    })
   })
 })
