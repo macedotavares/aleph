@@ -9,20 +9,20 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 857, most imported first.
+Showing 50 of 861, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 267 files
-- `now` (function) packages/shared/src/clock.ts, 121 files
-- `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 104 files
+- `now` (function) packages/shared/src/clock.ts, 122 files
+- `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 105 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 90 files
-- `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 84 files
+- `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 85 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 49 files
-- `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 43 files
+- `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 44 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 42 files
 - `CODE_KIND` (const) packages/shared/src/types/block.ts, 36 files
+- `Block` (interface) packages/shared/src/types/block.ts, 35 files
 - `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 34 files
-- `Block` (interface) packages/shared/src/types/block.ts, 33 files
-- `newBlockId` (function) packages/shared/src/block-id.ts, 33 files
+- `newBlockId` (function) packages/shared/src/block-id.ts, 34 files
 - `PrimitiveType` (type) packages/shared/src/types/block.ts, 32 files
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 30 files
 - `FormulaValue` (type) packages/shared/src/types/formula.ts, 28 files
@@ -198,7 +198,7 @@ Showing 60 of 1865, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2024, most imported first.
+Showing 60 of 2025, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 150 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 58 files
@@ -215,10 +215,10 @@ Showing 60 of 2024, most imported first.
 - `ringRowBell` (function) packages/desktop/src/lib/row-bell.ts, 19 files
 - `isModKey` (function) packages/desktop/src/lib/keys.ts, 17 files
 - `showToast` (function) packages/desktop/src/lib/toast.ts, 17 files
+- `useCollapseContext` (function) packages/desktop/src/contexts/CollapseContext.tsx, 17 files
 - `OutlineItem` (const) packages/desktop/src/components/OutlineItem.tsx, 16 files
 - `TextInput` (const) packages/desktop/src/components/buttons/TextInput.tsx, 16 files
 - `rawLocalDataService` (const) packages/desktop/src/services/local-data-service.ts, 16 files
-- `useCollapseContext` (function) packages/desktop/src/contexts/CollapseContext.tsx, 16 files
 - `EmptyState` (function) packages/desktop/src/components/EmptyState.tsx, 15 files
 - `setCursorAt` (function) packages/desktop/src/lib/editor-dom.ts, 15 files
 - `CollapsibleBody` (function) packages/desktop/src/components/CollapsibleBody.tsx, 14 files
@@ -255,8 +255,8 @@ Showing 60 of 2024, most imported first.
 - `TagChip` (function) packages/desktop/src/components/TagChip.tsx, 9 files
 - `TagName` (function) packages/desktop/src/components/TagName.tsx, 9 files
 - `assetUrl` (function) packages/desktop/src/lib/render-links.ts, 9 files
+- `editAtKey` (function) packages/desktop/src/services/outline-edit.ts, 9 files
 - `linkTargetsOf` (function) packages/desktop/src/contexts/DataVersion.tsx, 9 files
 - `setCursorAtEnd` (function) packages/desktop/src/lib/editor-dom.ts, 9 files
 - `tagTintVar` (function) packages/desktop/src/lib/tag-tint.ts, 9 files
 - `typeHeldKeysInto` (function) packages/desktop/src/lib/held-keys.ts, 9 files
-- `useDismiss` (function) packages/desktop/src/hooks/useDismiss.ts, 9 files
