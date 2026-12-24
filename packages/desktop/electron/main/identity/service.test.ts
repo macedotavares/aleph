@@ -1,6 +1,4 @@
-import { createHash } from 'node:crypto'
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { chmodSync, cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CLOCK_SKEW_MS, REQUEST_LIFE_MS, type DeviceRecord, type DeviceRequest, type PublicKeyHex } from '@aleph/shared'
@@ -19,17 +17,29 @@ import {
 } from '@aleph/identity'
 import { SYNC_GRACE_MS } from './asking'
 import { folderCarrier } from './folder-carrier'
-import { chooseStore } from './key-store'
-import { readKeystore, readKnown, readState, UNREADABLE } from './store'
-import type { IdentityService } from './service'
-import { FakeSafeStorage, serviceOn, signedBy, testComputer, viewIn, type ComputerOptions, type TestComputer } from './test-support'
+import { readKnown, readState, UNREADABLE } from './store'
+import {
+  approveNew,
+  asks,
+  filesIn,
+  identityFolder,
+  incoming,
+  otherThan,
+  personOf,
+  plant,
+  restart,
+  seedOfText,
+  setUp,
+  sharedWorld,
+  signedBy,
+  viewIn,
+} from './test-support'
 
 // Each test stands two or three computers of one person on temp folders: an
 // app data folder each, and one folder for the workspace they share, which a
 // sync service would keep the same on each. The service's clock is the test's.
 
 // Fixed test values: hashes of fixed texts, never a real key.
-const seedOfText = (text: string): Uint8Array => new Uint8Array(createHash('sha256').update(text).digest())
 const OTHER_PERSON = seedOfText('aleph test person 2')
 const PLANTED_DEVICE = seedOfText('aleph test planted device')
 const PASSPHRASE = 'ana-test-passphrase'
@@ -40,87 +50,12 @@ let now = T0
 const clock = (): number => now
 
 const roots: string[] = []
+const world = (): ReturnType<typeof sharedWorld> => sharedWorld(roots, clock)
 afterEach(() => {
   vi.restoreAllMocks()
   now = T0
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
 })
-
-/** A workspace folder shared by the computers made with `computer`. */
-function world(): { ws: string; computer: (name: string, more?: Partial<ComputerOptions>) => TestComputer; options: (name: string) => ComputerOptions } {
-  const root = mkdtempSync(join(tmpdir(), 'aleph-identity-service-'))
-  roots.push(root)
-  const ws = join(root, 'workspace')
-  mkdirSync(ws)
-  const options = (name: string): ComputerOptions => ({ root, name, workspace: () => ws, clock })
-  return { ws, options, computer: (name, more = {}) => testComputer({ ...options(name), ...more }) }
-}
-
-const identityFolder = (ws: string, ...parts: string[]): string => join(ws, '.aleph', 'identity', ...parts)
-const filesIn = (dir: string): string[] => (existsSync(dir) ? readdirSync(dir) : [])
-
-/** Sets up an identity on `computer`, confirms its sheet unless asked not to, and ticks. Answers the sheet's words. */
-async function setUp(computer: TestComputer, confirm = true): Promise<string[]> {
-  const made = await computer.service.create(null)
-  if (!made.ok) throw new Error(`set-up refused: ${made.reason}`)
-  if (confirm) {
-    const asked = await computer.service.challenge()
-    if (!asked.ok) throw new Error(`challenge refused: ${asked.reason}`)
-    const confirmed = await computer.service.confirmSheet(asked.ask.map((place) => made.words[place - 1] ?? ''))
-    if (!confirmed.ok) throw new Error(`confirm refused: ${confirmed.reason}`)
-  }
-  await computer.service.tick()
-  return made.words
-}
-
-/** `computer` asks; answers the words it shows. */
-async function asks(computer: TestComputer): Promise<string[]> {
-  const asked = await computer.service.ask()
-  if (!asked.ok) throw new Error(`ask refused: ${asked.reason}`)
-  const request = viewIn(await computer.service.view(), 'none').request
-  if (request === null) throw new Error('no request shows')
-  return request.words
-}
-
-/** The one request `holder` sees. */
-async function incoming(holder: TestComputer): Promise<PublicKeyHex> {
-  const requests = viewIn(await holder.service.state(), 'ready').requests
-  if (requests.length !== 1 || requests[0] === undefined) throw new Error(`${requests.length} requests show`)
-  return requests[0].device
-}
-
-/** `holder` approves `asker`, and both tick. Answers the asker's device key. */
-async function approveNew(holder: TestComputer, asker: TestComputer): Promise<PublicKeyHex> {
-  const words = await asks(asker)
-  const device = await incoming(holder)
-  const approved = await holder.service.approve(device, words)
-  if (!approved.ok) throw new Error(`approve refused: ${approved.reason}`)
-  await asker.service.tick()
-  await holder.service.tick()
-  return device
-}
-
-/** The next start of the app on `computer`'s app data: a new service on the store `keystore.json` records. */
-async function restart(computer: TestComputer, options: ComputerOptions): Promise<IdentityService> {
-  const recorded = readKeystore(computer.dir)
-  const store = await chooseStore({ recorded: recorded === UNREADABLE ? null : recorded, safeStorage: new FakeSafeStorage(), platform: 'darwin', env: {} })
-  return serviceOn(computer.dir, store, options)
-}
-
-function personOf(computer: TestComputer): PublicKeyHex {
-  const state = readState(computer.dir)
-  if (state === null || state === UNREADABLE) throw new Error('no identity')
-  return state.person
-}
-
-/** Writes `value` into the workspace's identity folder, as anyone who can write to the folder could. */
-function plant(ws: string, path: string[], value: unknown): void {
-  const file = identityFolder(ws, ...path)
-  mkdirSync(join(file, '..'), { recursive: true })
-  writeFileSync(file, JSON.stringify(value))
-}
-
-const otherThan = (words: readonly string[]): string[] => words.map((word, index) => (index === 0 ? (word === 'zoo' ? 'abandon' : 'zoo') : word))
 
 describe('device approval', () => {
   it('A sets up and confirms, B asks, A approves with B’s words, and each lists both while B holds no person key', async () => {
