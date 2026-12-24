@@ -5,6 +5,7 @@ import { EventBus, PDFFindController, PDFLinkService, PDFViewer as PdfJsViewer }
 import '../assets/pdfjs/pdf-viewer-vendor.css'
 import { formatNoterPage, passageText, type Clipping, type NoterPlace, present } from '@aleph/shared'
 import { useEscapeLayer } from '../hooks/useEscapeLayer.js'
+import { usePdfRail } from '../hooks/usePdfRail.js'
 import { usePdfZoom } from '../hooks/usePdfZoom.js'
 import { useOverlayLeave } from '../hooks/useOverlayLeave.js'
 import { effectiveKeys, eventMatches } from '../lib/keymap.js'
@@ -46,9 +47,6 @@ const PINCH_STEP = 24
 /** The Clip button's height, and its gap from the selection. */
 const CLIP_BUTTON_HEIGHT = 28
 const CLIP_BUTTON_GAP = 8
-
-/** Whether the rail shows, remembered while the app runs. */
-let railShown = false
 
 /** pdf.js's find states (`FindState`). */
 const FIND_NOT_FOUND = 1
@@ -209,15 +207,15 @@ function ClipButton({ selected, clipped, letGo, onClip }: { selected: Selected; 
   )
 }
 
-/** One thumbnail in the rail, drawn once it scrolls into view. */
-function Thumb({ url, page, current, onClick }: { url: string; page: number; current: boolean; onClick: () => void }) {
+/** One thumbnail in the rail, drawn once it scrolls into view and the rail is not moving (`drawing`). */
+function Thumb({ url, page, current, drawing, onClick }: { url: string; page: number; current: boolean; drawing: boolean; onClick: () => void }) {
   const ref = useRef<HTMLButtonElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const drawn = useRef(false)
   useEffect(() => {
     const el = ref.current
     const canvas = canvasRef.current
-    if (!el || !canvas) return
+    if (!el || !canvas || !drawing) return
     const observer = new IntersectionObserver(entries => {
       if (drawn.current || !entries.some(e => e.isIntersecting)) return
       drawn.current = true
@@ -226,7 +224,7 @@ function Thumb({ url, page, current, onClick }: { url: string; page: number; cur
     })
     observer.observe(el)
     return () => { observer.disconnect() }
-  }, [url, page])
+  }, [url, page, drawing])
   useEffect(() => {
     if (current) ref.current?.scrollIntoView({ block: 'nearest' })
   }, [current])
@@ -258,7 +256,6 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, spac
   const [currentPage, setCurrentPage] = useState(place?.page ?? 1)
   const [pageInput, setPageInput] = useState(String(place?.page ?? 1))
   const [scale, setScale] = useState<number | null>(null)
-  const [rail, setRail] = useState(railShown)
   const [query, setQuery] = useState('')
   const [matches, setMatches] = useState<{ current: number; total: number } | null>(null)
   const [findState, setFindState] = useState<number | null>(null)
@@ -281,13 +278,21 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, spac
   const pulse = useRef<string | null>(passage ?? null)
   // A zoom step eases the pages round the pane's middle, or round `at`.
   const zoom = usePdfZoom(containerRef)
+  // The thumbnails rail slides on the row spring, and the pages re-fit with it.
+  const railRef = useRef<HTMLDivElement>(null)
+  const getViewer = useCallback(() => viewerRef.current, [])
+  const rail = usePdfRail({ paneRef: containerRef, railRef, viewer: getViewer, fitsWidth, beforeTravel: zoom.land })
+  const landRail = rail.land
+  const railMoving = rail.moving
   const zoomStep = useCallback(
     (change: (viewer: PdfJsViewer) => void, at?: { x: number; y: number }) => {
+      // A rail on the move lands first.
+      landRail()
       const viewer = viewerRef.current
       const pane = containerRef.current
       if (viewer && pane) zoom.step(() => { change(viewer) }, at ?? paneCentre(pane))
     },
-    [zoom],
+    [zoom, landRail],
   )
 
   // The marks to draw: the clippings, and the passage the viewer opened on
@@ -483,6 +488,8 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, spac
     const observer = new ResizeObserver(() => {
       if (container.clientWidth === width) return
       width = container.clientWidth
+      // The rail's move re-fits the pages when it lands.
+      if (railMoving.current) return
       // A running step lands first: the window's resize follows with no tween.
       zoom.land()
       const viewer = viewerRef.current
@@ -490,7 +497,7 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, spac
     })
     observer.observe(container)
     return () => { observer.disconnect() }
-  }, [zoom])
+  }, [zoom, railMoving])
 
   // Pinch (Ctrl+wheel) steps the zoom; a passive listener could not stop the page's own zoom.
   useEffect(() => {
@@ -640,13 +647,10 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, spac
           <Button
             variant="ghost"
             className="pdf-viewer-btn"
-            pressed={rail}
+            pressed={rail.shown}
             title="Thumbnails"
             aria-label="Thumbnails"
-            onClick={() => {
-              railShown = !rail
-              setRail(!rail)
-            }}
+            onClick={rail.toggle}
           >
             <Icon name="document_multiple" size={16} />
           </Button>
@@ -726,14 +730,14 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, spac
           />
         </div>
         <div className="pdf-viewer-body">
-          {rail && (
-            <div className="pdf-viewer-rail" role="list" aria-label="Pages">
+          {rail.mounted && (
+            <div ref={railRef} className="pdf-viewer-rail" role="list" aria-label="Pages">
               {Array.from({ length: pageCount }, (_, i) => (
-                <Thumb key={i + 1} url={url} page={i + 1} current={i + 1 === currentPage} onClick={() => { goToPage(i + 1) }} />
+                <Thumb key={i + 1} url={url} page={i + 1} current={i + 1 === currentPage} drawing={rail.drawing} onClick={() => { goToPage(i + 1) }} />
               ))}
             </div>
           )}
-          <div ref={containerRef} className={rail ? 'pdf-viewer-pane has-rail' : 'pdf-viewer-pane'} tabIndex={-1}>
+          <div ref={containerRef} className={rail.shown ? 'pdf-viewer-pane has-rail' : 'pdf-viewer-pane'} tabIndex={-1}>
             <div className="pdfViewer" />
           </div>
           {missing && (

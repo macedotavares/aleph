@@ -99,8 +99,12 @@
   background: var(--surface-sunken);
 }
 
+/* The rail slides in from the sheet's left edge and back out on the row
+   spring, pushing the pane's edge (hooks/usePdfRail.ts writes every frame;
+   nothing animates here). It stands over the pane, whose edge it pushes. */
 .pdf-viewer-rail {
   position: absolute;
+  z-index: 1;
   top: 0;
   bottom: 0;
   left: 0;

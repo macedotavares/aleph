@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { flipAt, flipBox, flipFrom, flipTransform, type Box } from './pdf-motion.js'
+import { flipAt, flipBox, flipFrom, flipTransform, railFrame, type Box, type RailPlan } from './pdf-motion.js'
 
 // The zoom step's transform (Step 25b): it maps the page's new box onto its
 // old one from `.pdfViewer`'s top-left corner, and the point the step is round
@@ -65,5 +65,74 @@ describe('flipFrom', () => {
       expect(p.x).toBeCloseTo(at.x, 9)
       expect(p.y).toBeCloseTo(at.y, 9)
     }
+  })
+})
+
+// The rail's move (Step 25c): the pane's edge travels 180 px, the rail slides
+// with it, and at the fit the pages scale round the paper's left edge and the
+// view's top, so the paper keeps its gap from the pane's edge.
+
+/** The scale and translation a `translate(x, y) scale(s)` transform holds. */
+function parse(transform: string | null) {
+  const m = /^translate\((.+)px, (.+)px\) scale\((.+)\)$/.exec(transform ?? '')
+  if (m === null) throw new Error(`not a transform: ${String(transform)}`)
+  return { x: Number(m[1]), y: Number(m[2]), s: Number(m[3]) }
+}
+
+describe('railFrame', () => {
+  // At the fit the paper is 1051 px wide, 20 px in from the pane's edge, the view 300 px down `.pdfViewer`.
+  const opening: RailPlan = { from: 0, to: 180, opening: true, fits: true, ox: 20, oy: 300, scale: 1 - 180 / 1051 }
+  const closing: RailPlan = { from: 180, to: 0, opening: false, fits: true, ox: 20, oy: 300, scale: 1 + 180 / 871 }
+
+  it('opening, starts with the rail out of sight and the pages as they were', () => {
+    const f = railFrame(opening, 0)
+    expect(f.e).toBe(0)
+    expect(f.railTranslate).toBe(-100)
+    expect(parse(f.transform)).toEqual({ x: 0, y: 0, s: 1 })
+  })
+
+  it('opening, halfway: the rail half in, the paper the fit for the pane then, its left edge and the view held', () => {
+    const f = railFrame(opening, 90)
+    expect(f.e).toBe(0.5)
+    expect(f.railTranslate).toBe(-50)
+    const t = parse(f.transform)
+    // The paper is the pane's width less its gaps: 1051 less half the rail.
+    expect(1051 * t.s).toBeCloseTo(1051 - 90, 9)
+    // The paper's left edge (20) and the view's top (300) are drawn where they are.
+    expect(t.x + t.s * 20).toBeCloseTo(20, 9)
+    expect(t.y + t.s * 300).toBeCloseTo(300, 9)
+  })
+
+  it("opening, ends with the rail in and the paper the rail's width narrower", () => {
+    const f = railFrame(opening, 180)
+    expect(f.e).toBe(1)
+    expect(f.railTranslate).toBe(0)
+    expect(1051 * parse(f.transform).s).toBeCloseTo(871, 9)
+  })
+
+  it("closing, slides the rail out and the paper grows back the rail's width", () => {
+    expect(railFrame(closing, 180).railTranslate).toBe(0)
+    expect(parse(railFrame(closing, 180).transform).s).toBe(1)
+    const half = railFrame(closing, 90)
+    expect(half.e).toBe(0.5)
+    expect(half.railTranslate).toBe(-50)
+    expect(871 * parse(half.transform).s).toBeCloseTo(961, 9)
+    const end = railFrame(closing, 0)
+    expect(end.railTranslate).toBe(-100)
+    expect(871 * parse(end.transform).s).toBeCloseTo(1051, 9)
+  })
+
+  it('with a stepped zoom, moves the rail and leaves the pages alone', () => {
+    const stepped: RailPlan = { ...opening, fits: false, scale: 1 }
+    for (const [left, translate] of [
+      [0, -100],
+      [90, -50],
+      [180, 0],
+    ] as const) {
+      const f = railFrame(stepped, left)
+      expect(f.railTranslate).toBe(translate)
+      expect(f.transform).toBeNull()
+    }
+    expect(railFrame({ ...closing, fits: false }, 90)).toEqual({ e: 0.5, railTranslate: -50, transform: null })
   })
 })

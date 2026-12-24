@@ -198,7 +198,7 @@ Showing 60 of 1888, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2091, most imported first.
+Showing 60 of 2094, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 154 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 59 files
@@ -235,6 +235,7 @@ Showing 60 of 2091, most imported first.
 - `setEditorContent` (function) packages/desktop/src/lib/editor-dom.ts, 12 files
 - `PickerItem` (interface) packages/desktop/src/components/picker/PickerPopover.tsx, 11 files
 - `PickerPopover` (function) packages/desktop/src/components/picker/PickerPopover.tsx, 11 files
+- `SPRING` (const) packages/desktop/src/lib/motion.ts, 11 files
 - `Switch` (function) packages/desktop/src/components/buttons/Switch.tsx, 11 files
 - `bridgeBump` (function) packages/desktop/src/services/data-version-bridge.ts, 11 files
 - `historyScope` (function) packages/desktop/src/lib/history-scope.ts, 11 files
@@ -245,7 +246,6 @@ Showing 60 of 2091, most imported first.
 - `GraphShape` (interface) packages/desktop/src/lib/held-graph.ts, 10 files
 - `MOTION` (const) packages/desktop/src/lib/motion.ts, 10 files
 - `RowsModel` (class) packages/desktop/src/lib/visible-rows.ts, 10 files
-- `SPRING` (const) packages/desktop/src/lib/motion.ts, 10 files
 - `useChildren` (function) packages/desktop/src/hooks/useChildren.ts, 10 files
 - `useHoldReveal` (function) packages/desktop/src/contexts/RevealGate.tsx, 10 files
 - `useOverlayLeave` (function) packages/desktop/src/hooks/useOverlayLeave.ts, 10 files
