@@ -43,7 +43,7 @@ import { DEFAULT_WORKSPACE_SETTINGS,
   type TagBackItem,
   type PreviewSettings,
   type RenamedAsset,
-  type WorkspaceSettings, IMAGE_EXTENSIONS, present } from '@aleph/shared'
+  type WorkspaceSettings, type WorkspaceRenameResult, IMAGE_EXTENSIONS, present } from '@aleph/shared'
 import { forgetLinkPreview, linkPreview } from '../link-preview.js'
 import { forgetKeptLinkPreview, keepLinkPictureBytes, keepLinkPreview, linkPictureWanted } from '../link-previews-kept.js'
 import { asWindow, changeSeq, currentWindow, sendChangeSet } from './graph-changed.js'
@@ -102,6 +102,8 @@ export interface IpcDeps {
   getOrgPath: () => string
   /** Open another workspace folder in place of the current one. */
   switchWorkspace: (dir: string) => void
+  /** Rename the open workspace, and its folder with it (#1694, `workspace-rename.ts`). */
+  renameWorkspace: (name: string | null) => WorkspaceRenameResult
   /** This Mac's preferences: Record activity, and the global actions' keys (K2). */
   preferences?: PreferenceStore
   /** File › New Window's, for the palette (W1). */
@@ -456,6 +458,15 @@ export function registerIpc(deps: IpcDeps): void {
       return next
     }),
   )
+  // Renaming the workspace renames its folder (#1694): in the session's line, after a large write ends.
+  handleFromApp('aleph:rename_workspace', (_e, name: string | null) =>
+    inTurn(() => {
+      const result = deps.renameWorkspace(typeof name === 'string' ? name : null)
+      const dir = openDir()
+      if (dir !== null) tellWindows(readWorkspaceSettings(dir))
+      return result
+    }),
+  )
   handleFromApp('aleph:forget_recent_workspace', (_e, path: string) =>
     { forgetRecentWorkspace(deps.appDataDir, path) },
   )
@@ -804,6 +815,13 @@ export function registerIpc(deps: IpcDeps): void {
   handleFromApp('aleph:get_connections', () => deps.connections?.state() ?? null)
   handleFromApp('aleph:set_connections', (_e, patch: { mcp?: boolean; api?: boolean }) => deps.connections?.set(patch) ?? null)
   handleFromApp('aleph:new_connection_token', () => deps.connections?.newToken() ?? null)
+  // Claude Desktop's settings file (docs/plans/claude-desktop-setup.md): Set up, Remove, and Show in Finder when it can't be read.
+  handleFromApp('aleph:set_up_claude_desktop', () => deps.connections?.setUpClaudeDesktop() ?? null)
+  handleFromApp('aleph:remove_from_claude_desktop', () => deps.connections?.removeFromClaudeDesktop() ?? null)
+  handleFromApp('aleph:show_claude_desktop_file', () => {
+    const file = deps.connections?.claudeDesktopFile() ?? null
+    if (file !== null) shell.showItemInFolder(file)
+  })
   handleFromApp('aleph:set_keymap', (event, keymap: unknown) => {
     const clean = splitKeymap(readKeymap(keymap)).global
     deps.preferences?.set({ keymap: clean })

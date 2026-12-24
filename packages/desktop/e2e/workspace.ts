@@ -79,6 +79,9 @@ const BACKGROUND_ENV = {
   ALEPH_SAVE_POOL_BYTES: '0',
   // The update service stays off: no check reaches the releases repository from a test.
   ALEPH_UPDATES: '0',
+  // Claude Desktop's own settings stay out of reach (docs/plans/claude-desktop-setup.md): the app looks
+  // for them in a folder that doesn't exist, unless a spec names a stand-in of its own.
+  ALEPH_CLAUDE_DESKTOP_DIR: join(tmpdir(), 'aleph-e2e-no-claude-desktop'),
 } as Record<string, string>
 
 /** The app's clock pinned at `now` (`ALEPH_NOW`), or the real clock with none. */

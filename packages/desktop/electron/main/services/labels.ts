@@ -163,6 +163,18 @@ export function relabelRename(db: Database, id: string, from: NamedText, to: Nam
 }
 
 /**
+ * The labels that follow the block's name, from the name `from` gave it (a
+ * text and a kind it had) to the one its row gives it now (`relabelRename`):
+ * the rule a kind change follows its labels by (`followKindLabels`), and the
+ * merge's upkeep after it puts a text on one line (`merge-upkeep.ts`,
+ * backlog #1923). What changed, or null.
+ */
+export function relabelSince(db: Database, id: string, from: NamedText, now: number): RelabelReceipt | null {
+  const to = statement(db, 'SELECT content, kind FROM blocks WHERE id = ?').get(id) as NamedText | undefined
+  return to === undefined ? null : relabelRename(db, id, from, to, now)
+}
+
+/**
  * Put back what a rename's relabel changed, as it was: a text or a label
  * changed since is left as it is now.
  */

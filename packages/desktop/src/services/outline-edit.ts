@@ -8,7 +8,7 @@ import { contentKind, isLongWriteCancelled, restoredOwnLists, textOpLabels, with
 import type { EditLanding } from '../contexts/DataVersion.js'
 import { bridgeEditRows, bridgeLandEdit, bridgeSettleEdit } from './data-version-bridge.js'
 import { historyStore } from './history/history-store.js'
-import type { Command } from './history/types.js'
+import type { Command, ReplayExtras } from './history/types.js'
 import { rawLocalDataService } from './local-data-service.js'
 import { ringRowBell } from '../lib/row-bell.js'
 import { drawnAhead, drawnCommand } from './drawn-edits.js'
@@ -40,6 +40,8 @@ export interface AtKey extends EditLanding {
    * where its list may lag the typing just saved: what an undo brings back.
    */
   texts?: ReadonlyMap<string, string>
+  /** The lists under a row the gesture takes away, by key, as the window shows them: what an undo shows again with it. */
+  under?: ReadonlyMap<string, readonly BlockWithPlacement[]>
 }
 
 /**
@@ -68,6 +70,8 @@ export function editAtKey(made: AtKey): boolean {
         : { ...row, block: { ...row.block, content, type: contentKind(content, row.block.kind ?? null) } }
     }
     step.rows = new Map([...(made.rows ?? []), ...[...(taken ?? [])].filter(([id]) => trashed.has(id)).map(([id, row]) => [id, asTyped(row)] as const)])
+    // And the rows under a row it took away, which come back with it (#1958).
+    if (made.under !== undefined) step.under = made.under
   }
   // A text written is the baseline the typing after it is measured from.
   for (const op of edit.ops) if (op.kind === 'text') historyStore.rebaseText(op.blockId, op.content)
@@ -94,18 +98,22 @@ export function editAtKey(made: AtKey): boolean {
  * False when the window can't land them: the history store replays the step
  * the main process's way. `refused`: the main process refused them, and the
  * lists read again show where the rows are. `answered`: what it answered,
- * which a redo learns its labels from (backlog #1837).
+ * which a redo learns its labels from (backlog #1837). `under`: the lists
+ * under a row an undo brings back, as the step kept them (#1958).
  */
 export function replayAtKey(
   ops: OutlineOp[],
   rows: ReadonlyMap<string, BlockWithPlacement>,
   primaryBlockId: string | null,
   refused: () => void,
-  answered: (answer: OutlineEditAnswer) => void = () => {},
+  { answered = () => {}, under }: ReplayExtras = {},
 ): boolean {
   // A redo of rows made at the key (a Duplicate's copy and its rows): the
   // undo unmounted the copy's own list, so its rows land in an empty one.
-  const seq = bridgeLandEdit(ops, restoredOwnLists(ops, rows), { made: rows })
+  const lists = restoredOwnLists(ops, rows)
+  // An undo of a row taken away with its rows: they mount with it, in its commit.
+  for (const [key, list] of under ?? []) lists.set(key, [...list])
+  const seq = bridgeLandEdit(ops, lists, { made: rows, ...(under !== undefined ? { keep: [...under.keys()] } : {}) })
   if (seq === null) return false
   send({ ops }, seq, primaryBlockId, answered, refused)
   return true

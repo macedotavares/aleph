@@ -5,6 +5,7 @@ import { EventBus, PDFFindController, PDFLinkService, PDFViewer as PdfJsViewer }
 import '../assets/pdfjs/pdf-viewer-vendor.css'
 import { formatNoterPage, passageText, type Clipping, type NoterPlace, present } from '@aleph/shared'
 import { useEscapeLayer } from '../hooks/useEscapeLayer.js'
+import { usePdfZoom } from '../hooks/usePdfZoom.js'
 import { useOverlayLeave } from '../hooks/useOverlayLeave.js'
 import { effectiveKeys, eventMatches } from '../lib/keymap.js'
 import { isQuickLookSpace } from '../lib/quick-look.js'
@@ -12,6 +13,7 @@ import { popFrom } from '../lib/overlay-motion.js'
 import { TextInput } from './buttons/TextInput.js'
 import { drawPage, loadPdf } from '../lib/pdf.js'
 import { findPassage } from '../lib/pdf-passage.js'
+import { paneCentre } from '../lib/pdf-motion.js'
 import { assetUrl } from '../lib/render-links.js'
 import { bridgeBump } from '../services/data-version-bridge.js'
 import { localDataService } from '../services/local-data-service.js'
@@ -277,6 +279,16 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, spac
   clippingsRef.current = clippings
   // The passage the viewer opened on, pulsed once its page draws.
   const pulse = useRef<string | null>(passage ?? null)
+  // A zoom step eases the pages round the pane's middle, or round `at`.
+  const zoom = usePdfZoom(containerRef)
+  const zoomStep = useCallback(
+    (change: (viewer: PdfJsViewer) => void, at?: { x: number; y: number }) => {
+      const viewer = viewerRef.current
+      const pane = containerRef.current
+      if (viewer && pane) zoom.step(() => { change(viewer) }, at ?? paneCentre(pane))
+    },
+    [zoom],
+  )
 
   // The marks to draw: the clippings, and the passage the viewer opened on
   // when it is none of them (a quote made by hand, say).
@@ -471,12 +483,14 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, spac
     const observer = new ResizeObserver(() => {
       if (container.clientWidth === width) return
       width = container.clientWidth
+      // A running step lands first: the window's resize follows with no tween.
+      zoom.land()
       const viewer = viewerRef.current
       if (viewer && fitsWidth.current && viewer.pdfDocument) viewer.currentScaleValue = PAGE_WIDTH
     })
     observer.observe(container)
     return () => { observer.disconnect() }
-  }, [])
+  }, [zoom])
 
   // Pinch (Ctrl+wheel) steps the zoom; a passive listener could not stop the page's own zoom.
   useEffect(() => {
@@ -487,19 +501,19 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, spac
       if (!e.ctrlKey) return
       e.preventDefault()
       acc += e.deltaY
-      const viewer = viewerRef.current
-      if (!viewer) return
+      // A notch holds the point under the pointer.
+      const at = { x: e.clientX, y: e.clientY }
       if (acc <= -PINCH_STEP) {
-        viewer.increaseScale({ steps: 1 })
+        zoomStep(viewer => { viewer.increaseScale({ steps: 1 }) }, at)
         acc = 0
       } else if (acc >= PINCH_STEP) {
-        viewer.decreaseScale({ steps: 1 })
+        zoomStep(viewer => { viewer.decreaseScale({ steps: 1 }) }, at)
         acc = 0
       }
     }
     container.addEventListener('wheel', onWheel, { passive: false })
     return () => { container.removeEventListener('wheel', onWheel) }
-  }, [])
+  }, [zoomStep])
 
   const dispatchFind = useCallback((type: '' | 'again', findPrevious = false) => {
     busRef.current?.dispatch('find', {
@@ -557,21 +571,21 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, spac
         if (e.key === '=' || e.key === '+') {
           e.stopPropagation()
           e.preventDefault()
-          viewer.increaseScale()
+          zoomStep(v => { v.increaseScale() })
         } else if (e.key === '-') {
           e.stopPropagation()
           e.preventDefault()
-          viewer.decreaseScale()
+          zoomStep(v => { v.decreaseScale() })
         } else if (e.key === '0') {
           e.stopPropagation()
           e.preventDefault()
-          viewer.currentScaleValue = PAGE_WIDTH
+          zoomStep(v => { v.currentScaleValue = PAGE_WIDTH })
         }
       }
     }
     window.addEventListener('keydown', onKey, true)
     return () => { window.removeEventListener('keydown', onKey, true) }
-  }, [onClose, clearFind, spaceCloses])
+  }, [onClose, clearFind, spaceCloses, zoomStep])
 
   const clip = useCallback(async () => {
     if (selected === null) return
@@ -705,11 +719,9 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, spac
           </div>
           <ZoomControls
             scale={scale}
-            onZoomOut={() => viewerRef.current?.decreaseScale()}
-            onZoomIn={() => viewerRef.current?.increaseScale()}
-            onFit={() => {
-              if (viewerRef.current) viewerRef.current.currentScaleValue = PAGE_WIDTH
-            }}
+            onZoomOut={() => { zoomStep(v => { v.decreaseScale() }) }}
+            onZoomIn={() => { zoomStep(v => { v.increaseScale() }) }}
+            onFit={() => { zoomStep(v => { v.currentScaleValue = PAGE_WIDTH }) }}
             fitTitle="Fit the width"
           />
         </div>

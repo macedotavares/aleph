@@ -687,7 +687,7 @@ describe('the upkeep a merge needs, on the computer that writes the files (EA13b
 })
 
 // More walks, longer: `DEVICES_SEEDS=5 DEVICES_STEPS=2000`; `DEVICES_LOAD=1` loads
-// the writer's files at each round of the walk apart.
+// the writer's files at each round of the walk apart and of the join's walk.
 const SEEDS = Number(process.env['DEVICES_SEEDS'] ?? 1)
 const STEPS = Number(process.env['DEVICES_STEPS'] ?? 300)
 /** Whether the walk loads the writer's saved files at each round and holds the load to its index. */
@@ -984,6 +984,9 @@ describe('a computer new to the workspace (EA13c, §8)', () => {
           d.doc.saved()
         }
         exchange([a, b])
+        // The writer's files load back as its index at each round too, where a merge can leave what the join no longer
+        // shows (#1940), by hand with `DEVICES_LOAD=1` until the kinds it finds are closed.
+        expect(LOAD_EACH_ROUND ? loadsAsSaved(a.ctx.db) : [], `round ${round}, a load of the writer's files`).toEqual([])
       }
       // A month on, the writer writes the base again, then saves the files:
       // it names them with that base.
@@ -1053,6 +1056,8 @@ describe('a computer new to the workspace (EA13c, §8)', () => {
           expect(differences(indexState(d.ctx.db), indexState(a.ctx.db))).toEqual([])
           expect(differences(documentState(d.doc.store), documentState(a.doc.store))).toEqual([])
         }
+        // The writer's index reads as a load of its own files: a row the merges left where the files can't write it shows here (#1875).
+        expect(loadsAsSaved(a.ctx.db), "a load of the writer's files").toEqual([])
       } finally {
         doc.close()
         db.close()

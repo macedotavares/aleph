@@ -75,7 +75,7 @@ export function childTagsUnder(ctx: Ctx, parentId: string): string[] {
       'JOIN blocks child ON child.id = c.child_id ' +
       "WHERE bt.block_id = ? AND child.content != '' " +
       'AND tb.id NOT IN (SELECT block_id FROM trash) AND child.id NOT IN (SELECT block_id FROM trash) ' +
-      'ORDER BY bt.created_at, child.content',
+      'ORDER BY bt.tag, child.content',
     { pluck: true },
   ).all(TAGS_BLOCK_ID, parentId) as string[]
 }
