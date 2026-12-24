@@ -56,11 +56,11 @@ Showing 50 of 872, most imported first.
 - `calendarLabel` (function) packages/shared/src/calendar-names.ts, 14 files
 - `GraphSnapshot` (interface) packages/shared/src/types/snapshot.ts, 13 files
 - `QUOTE_KIND` (const) packages/shared/src/types/block.ts, 13 files
-- `FieldAddress` (interface) packages/shared/src/types/block.ts, 12 files
 - `ListWindow` (interface) packages/shared/src/types/list-window.ts, 12 files
 - `WorkspaceStatus` (interface) packages/shared/src/types/workspace.ts, 12 files
 - `hostTimeZone` (function) packages/shared/src/time-zone.ts, 12 files
 - `rankByWords` (function) packages/shared/src/search-words.ts, 12 files
+- `CalendarDay` (interface) packages/shared/src/types/calendar-day.ts, 11 files
 
 ## packages/org
 
@@ -198,7 +198,7 @@ Showing 60 of 1901, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2080, most imported first.
+Showing 60 of 2079, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 154 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 59 files
@@ -218,8 +218,8 @@ Showing 60 of 2080, most imported first.
 - `useCollapseContext` (function) packages/desktop/src/contexts/CollapseContext.tsx, 17 files
 - `OutlineItem` (const) packages/desktop/src/components/OutlineItem.tsx, 16 files
 - `TextInput` (const) packages/desktop/src/components/buttons/TextInput.tsx, 16 files
-- `rawLocalDataService` (const) packages/desktop/src/services/local-data-service.ts, 16 files
 - `EmptyState` (function) packages/desktop/src/components/EmptyState.tsx, 15 files
+- `rawLocalDataService` (const) packages/desktop/src/services/local-data-service.ts, 15 files
 - `setCursorAt` (function) packages/desktop/src/lib/editor-dom.ts, 15 files
 - `useTopicVersions` (function) packages/desktop/src/contexts/DataVersion.tsx, 15 files
 - `CollapsibleBody` (function) packages/desktop/src/components/CollapsibleBody.tsx, 14 files
