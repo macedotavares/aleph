@@ -104,27 +104,24 @@ describe('the walk apart: seeds that fail a load of the files (#55)', () => {
   // through placements alone: it stops at the node, which has none, and
   // counts the row as an entry of its own. The trash file writes its heading
   // twice (the file's rule 3), and a load reads the second as a new block in
-  // the Library.
-  it.fails(
-    'writes a trashed row under a value node once in the trash file, when the holder goes too (seed 14)',
-    async () => {
-      await withDevices(
-        (a) => {
-          const holder = row(a, 'A film', HOME)
-          const node = valueNode(a, holder, 'A director')
-          const under = row(a, 'A row under the director', node)
-          settled(a)
-          trashBlock(a.ctx, under)
-          settled(a)
-          trashBlock(a.ctx, holder)
-          settled(a)
-          expect(loadsAsSaved(a.ctx.db)).toEqual([])
-        },
-        [true, false],
-      )
-    },
-    60_000,
-  )
+  // the Library. Fixed by #2010: the walk up passes through the node to its
+  // holders, as a path does.
+  it('writes a trashed row under a value node once in the trash file, when the holder goes too (seed 14)', async () => {
+    await withDevices(
+      (a) => {
+        const holder = row(a, 'A film', HOME)
+        const node = valueNode(a, holder, 'A director')
+        const under = row(a, 'A row under the director', node)
+        settled(a)
+        trashBlock(a.ctx, under)
+        settled(a)
+        trashBlock(a.ctx, holder)
+        settled(a)
+        expect(loadsAsSaved(a.ctx.db)).toEqual([])
+      },
+      [true, false],
+    )
+  }, 60_000)
 
   // Seed 16. A row stands in two places, one under a value node, so the
   // Library files it. The value's holder goes to the Trash with the row

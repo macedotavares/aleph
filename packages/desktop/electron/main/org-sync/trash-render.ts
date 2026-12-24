@@ -30,7 +30,7 @@ import {
   type TrashPlace,
 } from '@aleph/org'
 import { SerializeModel } from './serialize-data.js'
-import { CANONICAL_ORDER } from '../services/node-places.js'
+import { CANONICAL_ORDER, fieldAboveArm, rowsAboveArm } from '../services/node-places.js'
 import { readIndexZone } from '../org-file-state.js'
 import { statement } from '../db/statements.js'
 
@@ -68,6 +68,9 @@ export function trashShown(db: Database): ShownTrash[] {
  * live one has its own place in the outline, so it is an entry of its own;
  * a definition or tag is one wherever it sat, as only under Properties or
  * Tags does a load read one as such, and restoring it restores it alone.
+ * The walk up passes through a value with no row of its own to the nodes
+ * whose fields hold it, as a path does (`fieldAboveArm`): a trashed holder
+ * writes the value in its entry with the rows under it (backlog #2010).
  */
 export function trashEntries(db: Database, shown: readonly ShownTrash[], live: (ids: string[]) => ReadonlySet<string>): ShownTrash[] {
   if (shown.length <= 1) return [...shown]
@@ -79,18 +82,26 @@ export function trashEntries(db: Database, shown: readonly ShownTrash[], live: (
   )
   const isSchema = new Set(schema.all(JSON.stringify(shown.map(s => s.id)), TAGS_BLOCK_ID) as string[])
   const ids = shown.map(s => s.id)
-  // Every block above the shown ones, and each one's parents.
+  // Every block above the shown ones, and each one's parents: its rows'
+  // parents, and the holders of a value with no row of its own.
   const above = statement(
     db,
     `WITH RECURSIVE up(id) AS (
          SELECT value FROM json_each(?)
-         UNION SELECT p.parent_id FROM placements p JOIN up ON p.block_id = up.id WHERE p.parent_id IS NOT NULL
+         UNION ${rowsAboveArm('up')}
+         UNION ${fieldAboveArm('up', 'bp.block_id != up.id')}
        ) SELECT id FROM up`,
     { pluck: true },
   ).all(JSON.stringify(ids)) as string[]
   const parents = new Map<string, string[]>()
-  for (const r of statement(db, 'SELECT block_id, parent_id FROM placements WHERE block_id IN (SELECT value FROM json_each(?)) AND parent_id IS NOT NULL')
-    .all(JSON.stringify(above)) as Array<{ block_id: string; parent_id: string }>) {
+  for (const r of statement(
+    db,
+    `WITH here(id) AS (SELECT value FROM json_each(?))
+       SELECT here.id AS block_id, p.parent_id FROM here CROSS JOIN placements p ON p.block_id = here.id WHERE p.parent_id IS NOT NULL
+       UNION SELECT here.id, bp.block_id FROM here CROSS JOIN block_property_values v ON v.ref_block_id = here.id
+         CROSS JOIN block_properties bp ON bp.id = v.property_id
+         WHERE bp.block_id != here.id AND NOT EXISTS (SELECT 1 FROM placements o WHERE o.block_id = here.id)`,
+  ).all(JSON.stringify(above)) as Array<{ block_id: string; parent_id: string }>) {
     parents.set(r.block_id, [...(parents.get(r.block_id) ?? []), r.parent_id])
   }
   const isShown = new Set(ids)
