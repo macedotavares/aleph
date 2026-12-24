@@ -192,6 +192,13 @@ private func at(_ s: String) -> Date { ISO8601DateFormatter().date(from: s)! }
     #expect(line(.failed(.newer(version: 2)), "2026-12-22T18:02:00Z") == "This is the workspace as of yesterday at 18:02. Update Aleph on this iPhone to see the Mac’s later changes.")
     #expect(line(.stopped(limit: 400_000), "2026-12-18T18:02:00Z") == "This is the workspace as of Friday, 18 December at 18:02, before it grew past 400,000 nodes, the most this iPhone reads.")
     #expect(line(.old, "2025-12-19T08:30:00Z") == "This is the workspace as of Friday, 19 December 2025 at 08:30, when Aleph on the Mac saved it.")
+    func short(_ stale: Staleness, _ written: String) -> String {
+        ReadWords.shortLine(stale, written: at(written), now: now, locale: british, timeZone: lisbon)
+    }
+    #expect(short(.failed(.undecodable("x")), "2026-12-23T09:12:00Z") == "As of 09:12. Aleph couldn’t read later changes.")
+    #expect(short(.failed(.newer(version: 2)), "2026-12-22T18:02:00Z") == "As of yesterday at 18:02. Update Aleph to see later changes.")
+    #expect(short(.stopped(limit: 400_000), "2026-12-18T18:02:00Z") == "As of Friday, 18 December at 18:02, before it grew too large.")
+    #expect(short(.old, "2025-12-19T08:30:00Z") == "As of Friday, 19 December 2025 at 08:30.")
 }
 
 @Test func aCopyIsStaleAfterADayOrAFailedReadOrAStop() throws {

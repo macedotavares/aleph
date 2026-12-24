@@ -6,7 +6,11 @@ import CoreText
 // (`packages/desktop/src/styles/tokens.css`), as hex from its oklch tokens.
 
 extension Color {
-    nonisolated init(light: UInt32, dark: UInt32, lightOpacity: Double = 1, darkOpacity: Double = 1) {
+    /// A colour that follows the theme, and the system's Increase Contrast
+    /// (Settings › Accessibility › Display & Text Size): `lightMore` and
+    /// `darkMore` replace the two while it is on, and stay the same colour when
+    /// they are not given.
+    nonisolated init(light: UInt32, dark: UInt32, lightOpacity: Double = 1, darkOpacity: Double = 1, lightMore: UInt32? = nil, darkMore: UInt32? = nil) {
         func ui(_ hex: UInt32, _ alpha: Double) -> UIColor {
             UIColor(
                 red: CGFloat((hex >> 16) & 0xff) / 255,
@@ -17,15 +21,41 @@ extension Color {
         }
         let l = ui(light, lightOpacity)
         let d = ui(dark, darkOpacity)
-        self.init(uiColor: UIColor { $0.userInterfaceStyle == .dark ? d : l })
+        let lm = ui(lightMore ?? light, lightOpacity)
+        let dm = ui(darkMore ?? dark, darkOpacity)
+        self.init(uiColor: UIColor {
+            let more = $0.accessibilityContrast == .high
+            return $0.userInterfaceStyle == .dark ? (more ? dm : d) : (more ? lm : l)
+        })
     }
 }
 
+/// An ink's four sRGB values, `0xrrggbb`: light and dark, and each as Increase
+/// Contrast draws it. The table the tests read, so the floors are held on the
+/// numbers the screen shows.
+nonisolated struct InkHex: Sendable {
+    let light: UInt32
+    let dark: UInt32
+    let lightMore: UInt32
+    let darkMore: UInt32
+
+    var color: Color { Color(light: light, dark: dark, lightMore: lightMore, darkMore: darkMore) }
+}
+
 nonisolated enum Ink {
-    static let ink = Color(light: 0x15161e, dark: 0xe8e9f2)
-    static let muted = Color(light: 0x56576a, dark: 0x9ea0b4)
-    static let faint = Color(light: 0x8b8da2, dark: 0x6b6d80)
-    static let ghost = Color(light: 0xb4b6c6, dark: 0x4f5061)
+    // The four inks of the desktop's ladder (`tokens.css`). `ink` and `muted` are text: `muted`
+    // holds 4.5:1 on every ground the phone draws, 5.4 at the least, and is the ink of any text
+    // that must be read. `faint` and `ghost` are decoration, in the glyphs, the strokes and the
+    // lines that carry no words, under 4.5:1 by design (backlog #1807). Increase Contrast moves
+    // each: the ink to 12:1, the muted ink to 7:1, the faint ink to 4.5:1, the ghost ink to 3:1.
+    static let inkHex = InkHex(light: 0x15161e, dark: 0xe8e9f2, lightMore: 0x0b0c12, darkMore: 0xeeeff8)
+    static let mutedHex = InkHex(light: 0x56576a, dark: 0x9ea0b4, lightMore: 0x494a5d, darkMore: 0xb6b8cc)
+    static let faintHex = InkHex(light: 0x8b8da2, dark: 0x6b6d80, lightMore: 0x65677b, darkMore: 0x9093a7)
+    static let ghostHex = InkHex(light: 0xb4b6c6, dark: 0x4f5061, lightMore: 0x828392, darkMore: 0x747587)
+    static let ink = inkHex.color
+    static let muted = mutedHex.color
+    static let faint = faintHex.color
+    static let ghost = ghostHex.color
     static let surfaceActive = Color(light: 0xe7e8f2, dark: 0x2b2c37)
     /// A hairline between two parts of a list: the desktop's `--rule`.
     static let rule = Color(light: 0xe4e5ee, dark: 0x2a2b35)
@@ -55,7 +85,7 @@ nonisolated struct TagPaint: Sendable {
 
 nonisolated enum TagColors {
     /// By the colour's name (`TAG_COLOR_NAMES`): text, ground and bullet, each light then dark.
-    private static let table: [String: (UInt32, UInt32, UInt32, UInt32, UInt32, UInt32)] = [
+    static let table: [String: (UInt32, UInt32, UInt32, UInt32, UInt32, UInt32)] = [
         "neutral": (0x525369, 0x9496ae, 0xececef, 0x2a2b34, 0xb3b5ce, 0x4e4f65),
         "purple": (0x6929c4, 0x8a3ffc, 0xeeebfb, 0x28243e, 0xc493ff, 0x6500cb),
         "cyan": (0x1192e8, 0x33b1ff, 0xebf5fe, 0x222e3d, 0x51bfff, 0x00569d),
@@ -70,15 +100,44 @@ nonisolated enum TagColors {
         "aqua": (0x009d9a, 0x08bdba, 0xebf5f5, 0x223035, 0x53cdc9, 0x006564),
     ]
 
-    /// A tag with no colour takes the accent.
+    /// The name on a chip, light then dark, then as Increase Contrast draws them: the
+    /// swatch's hue at the lightness that holds 4.5:1 on the chip's ground and on every ground
+    /// the desktop's wash sits on, 7:1 under Increase Contrast (backlog #1807). The swatch
+    /// above stays for the bullet, the halo and a link's line, which are not text.
+    static let inks: [String: (UInt32, UInt32, UInt32, UInt32)] = [
+        "neutral": (0x525369, 0xa1a3bb, 0x3b3c51, 0xc9cbe4),
+        "purple": (0x6929c4, 0xc182ff, 0x5500aa, 0xecb0ff),
+        "cyan": (0x005eb0, 0x33b1ff, 0x003e8e, 0x68deff),
+        "teal": (0x005d5d, 0x4bada8, 0x004546, 0x74d5cf),
+        "magenta": (0x9f1853, 0xff7eb6, 0x7e0039, 0xffbaf2),
+        "red": (0xbe0026, 0xff797c, 0x8a0000, 0xffb9b7),
+        "maroon": (0x570408, 0xe4847e, 0x570408, 0xffb2ab),
+        "green": (0x006b24, 0x6fdc8c, 0x004b00, 0x7eeb9a),
+        "blue": (0x002d9c, 0x5fa5ff, 0x002d9c, 0x8ad3ff),
+        "pink": (0xb5135d, 0xff6aa7, 0x870039, 0xffabe5),
+        "yellow": (0x805500, 0xd2a106, 0x613800, 0xfbc94b),
+        "aqua": (0x006967, 0x08bdba, 0x004a49, 0x51e4e0),
+    ]
+
+    /// A colour of your own draws its name at these lightnesses, its hue and chroma kept.
+    static let ownInkL = (light: 0.39, dark: 0.81, lightMore: 0.30, darkMore: 0.96)
+
+    /// A tag with no colour takes the accent, a step lighter in the dark theme for its name.
+    static let accentInk = InkHex(light: 0x3c4ac4, dark: 0x9da7ff, lightMore: 0x2b31ab, darkMore: 0xbbc7ff)
     private static let accent = TagPaint(
-        text: Ink.accent,
+        text: accentInk.color,
         ground: Color(light: 0x3c4ac4, dark: 0x8b94f5, lightOpacity: 0.1, darkOpacity: 0.14),
         bullet: Color(light: 0x3c4ac4, dark: 0x8b94f5, lightOpacity: 0.45, darkOpacity: 0.55)
     )
 
-    private static let paints: [String: TagPaint] = table.mapValues { t in
-        TagPaint(text: Color(light: t.0, dark: t.1), ground: Color(light: t.2, dark: t.3), bullet: Color(light: t.4, dark: t.5))
+    private static let paints: [String: TagPaint] = table.reduce(into: [:]) { out, entry in
+        let t = entry.value
+        let i = inks[entry.key] ?? (t.0, t.1, t.0, t.1)
+        out[entry.key] = TagPaint(
+            text: Color(light: i.0, dark: i.1, lightMore: i.2, darkMore: i.3),
+            ground: Color(light: t.2, dark: t.3),
+            bullet: Color(light: t.4, dark: t.5)
+        )
     }
 
     /// A tag's paint by its colour: one of the twelve, one of your own
@@ -195,7 +254,10 @@ nonisolated enum TagColors {
     /// ghost ink's lightness.
     private static func paint(of tint: (light: OKLCH, dark: OKLCH)) -> TagPaint {
         TagPaint(
-            text: Color(light: tint.light.hex, dark: tint.dark.hex),
+            text: Color(
+                light: OKLCH(l: ownInkL.light, c: tint.light.c, h: tint.light.h).hex, dark: OKLCH(l: ownInkL.dark, c: tint.dark.c, h: tint.dark.h).hex,
+                lightMore: OKLCH(l: ownInkL.lightMore, c: tint.light.c, h: tint.light.h).hex, darkMore: OKLCH(l: ownInkL.darkMore, c: tint.dark.c, h: tint.dark.h).hex
+            ),
             ground: Color(light: OKLCH.washed(tint.light, 0.10, on: surfaceLight).hex, dark: OKLCH.washed(tint.dark, 0.14, on: surfaceDark).hex),
             bullet: Color(light: bulletOf(tint.light, ghost: ghostLight).hex, dark: bulletOf(tint.dark, ghost: ghostDark).hex)
         )
@@ -206,8 +268,8 @@ nonisolated enum TagColors {
     }
 
     // The desktop's default surface and ghost ink lightness (`tokens.css`).
-    private static let surfaceLight = OKLCH(l: 1, c: 0, h: 282)
-    private static let surfaceDark = OKLCH(l: 0.2285, c: 0.0136, h: 282)
+    static let surfaceLight = OKLCH(l: 1, c: 0, h: 282)
+    static let surfaceDark = OKLCH(l: 0.2285, c: 0.0136, h: 282)
     private static let ghostLight = 0.7797
     private static let ghostDark = 0.436
 }

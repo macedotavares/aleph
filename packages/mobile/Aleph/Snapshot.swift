@@ -107,6 +107,10 @@ nonisolated struct Field: Decodable, Sendable {
     var dateShow: String? = nil
     /// What Aleph fills a Date field in with, from the node's own times: `created`, `edited` or `done` (backlog #1774).
     var setBy: String? = nil
+    /// The name as the Mac's Properties table draws it, title-cased (backlog #1899). Missing in a snapshot from before it, which reads as `name`.
+    var label: String? = nil
+    /// The name the Properties table shows: the Mac's `label`, else the stored name.
+    var shownName: String { label ?? name }
 }
 
 /// A live block the outline reaches, or a field's value.

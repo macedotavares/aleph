@@ -26,13 +26,16 @@ export interface PlacedRow {
   parentId: string
 }
 
+/** How a selection ended: let go by the person, or by an action on its rows. */
+type SelectionEnd = 'dismissed' | 'acted'
+
 // IDs in this context are per-row keys (placementId or `value:<valueId>`),
 // not raw block IDs — a clone block has the same blockId at multiple rows
 // but each row carries a distinct row-key.
 interface SelectionContextValue {
   selectedIds: Set<string>
-  setSelectedIds: (ids: Set<string>) => void
-  clear: () => void
+  setSelectedIds: (ids: Set<string>, end?: SelectionEnd) => void
+  clear: (end: SelectionEnd) => void
   isSelected: (rowKey: string) => boolean
   /**
    * The row Shift+click measures a range from: the last Cmd+clicked row, or
@@ -40,6 +43,12 @@ interface SelectionContextValue {
    */
   anchorRef: React.MutableRefObject<string | null>
   actionsRef: React.MutableRefObject<SelectionActions | null>
+  /**
+   * How the selection last changed: let go by the person (Escape, a press
+   * elsewhere, a narrowing), or by an action on its rows. The rows' toolbar
+   * reads it as it goes (design-system D148, U4 item B).
+   */
+  endRef: React.MutableRefObject<SelectionEnd>
 }
 
 const SelectionContext = createContext<SelectionContextValue>({
@@ -49,6 +58,7 @@ const SelectionContext = createContext<SelectionContextValue>({
   isSelected: () => false,
   anchorRef: { current: null },
   actionsRef: { current: null },
+  endRef: { current: 'dismissed' },
 })
 
 export function useSelectionContext() {
@@ -62,8 +72,10 @@ export function SelectionProvider({ children }: { children: ReactNode }) {
   const [selectedIds, setSelectedIdsState] = useState<Set<string>>(() => new Set())
   const anchorRef = useRef<string | null>(null)
   const actionsRef = useRef<SelectionActions | null>(null)
+  const endRef = useRef<SelectionEnd>('dismissed')
 
-  const setSelectedIds = useCallback((ids: Set<string>) => {
+  const setSelectedIds = useCallback((ids: Set<string>, end: SelectionEnd = 'dismissed') => {
+    endRef.current = end
     setSelectedIdsState((prev) => {
       // Bail out when the new set is identical to the previous one — avoids
       // re-rendering every row on every mousemove during marquee drag.
@@ -78,7 +90,8 @@ export function SelectionProvider({ children }: { children: ReactNode }) {
     })
   }, [])
 
-  const clear = useCallback(() => {
+  const clear = useCallback((end: SelectionEnd) => {
+    endRef.current = end
     anchorRef.current = null
     setSelectedIdsState((prev) => (prev.size === 0 ? prev : new Set()))
   }, [])
@@ -86,7 +99,7 @@ export function SelectionProvider({ children }: { children: ReactNode }) {
   const isSelected = useCallback((rowKey: string) => selectedIds.has(rowKey), [selectedIds])
 
   const value = useMemo(
-    () => ({ selectedIds, setSelectedIds, clear, isSelected, anchorRef, actionsRef }),
+    () => ({ selectedIds, setSelectedIds, clear, isSelected, anchorRef, actionsRef, endRef }),
     [selectedIds, setSelectedIds, clear, isSelected],
   )
 
