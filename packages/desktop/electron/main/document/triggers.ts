@@ -23,11 +23,16 @@
 //   tagName  a tag's bindings, by the tag's name
 //   tagIdentity a tag's name that may name another tag block now: its carriers and bindings
 //   s:<table> a settings table's rows, by the block they belong to
+//
+// Beside them, the list feed (`index-lists.ts`, #1978) records each block
+// whose place in a long list the translator keeps a copy of changed, in a
+// table of its own that the drains leave alone.
 
 import type { Database } from 'better-sqlite3'
 import { DAYS_BLOCK_ID, TAGS_BLOCK_ID } from '@aleph/shared'
 import { ensureRelabelMark, NOT_RELABELLING } from '../db/relabel.js'
 import { statement } from '../db/statements.js'
+import { installListFeed, uninstallListFeed } from './index-lists.js'
 
 const TABLE = 'temp.document_change'
 const EVENTS = ['insert', 'update', 'delete'] as const
@@ -247,6 +252,8 @@ export class DocumentTriggers {
         )
       }
     }
+    // The blocks whose place in a long list changed, which the translator's copy of the list takes (#1978).
+    installListFeed(db)
   }
 
   /** Stop recording; what wasn't drained goes. */
@@ -254,6 +261,7 @@ export class DocumentTriggers {
     if (!this.db.open) return
     for (const watch of WATCHED) for (const event of EVENTS) this.db.exec(`DROP TRIGGER IF EXISTS temp.${triggerName(watch.table, event)}`)
     this.db.exec(`DROP TABLE IF EXISTS ${TABLE}`)
+    uninstallListFeed(this.db)
   }
 
   /** Whether anything was recorded since the last drain. */

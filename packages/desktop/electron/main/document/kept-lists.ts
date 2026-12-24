@@ -8,14 +8,17 @@
 // while the bucket still stands at that version: an import from another
 // computer, a seed, a rejoin or any write here that went around the
 // translator moves the version, and the list is read from the bucket again.
+// The translator keeps only a list that holds each block once, with the copy
+// of the index's list it wrote it from, so its next write under it walks only
+// the stretch the index changed (#1978, `stretchOf`).
 
 import type { DocumentEntry } from '@aleph/shared'
 import type { Loro } from './loro.js'
 
-/** A list this long or longer is kept: below it, a read costs under a millisecond. */
-const KEPT_FROM = 500
+/** A list this long or longer is kept: below it, a read costs under a millisecond. The index's copies too (`index-lists.ts`). */
+export const KEPT_FROM = 500
 /** How many lists are kept at once, the most recently written first. */
-const KEPT_LISTS = 8
+export const KEPT_LISTS = 8
 
 /** A version as one string: frontiers hold a few peers at most. */
 function versionKey(frontiers: readonly Loro.OpId[]): string {
@@ -25,24 +28,30 @@ function versionKey(frontiers: readonly Loro.OpId[]): string {
     .join(',')
 }
 
-export class KeptLists {
-  private readonly kept = new Map<string, { entries: readonly DocumentEntry[]; version: string }>()
-  private pending = new Map<string, { entries: readonly DocumentEntry[]; doc: Loro.LoroDoc }>()
+/** A list as the translator wrote it, and the copy of the index's list it was written from, which holds the same blocks entry by entry; null for none. */
+export interface KeptList {
+  entries: readonly DocumentEntry[]
+  basis: readonly DocumentEntry[] | null
+}
 
-  /** The entries of `parent`'s list, when its bucket stood at `version` (read before this pass wrote to it) as the translator left it. */
-  read(parent: string, version: readonly Loro.OpId[]): readonly DocumentEntry[] | null {
+export class KeptLists {
+  private readonly kept = new Map<string, KeptList & { version: string }>()
+  private pending = new Map<string, KeptList & { doc: Loro.LoroDoc }>()
+
+  /** `parent`'s list, when its bucket stood at `version` (read before this pass wrote to it) as the translator left it. */
+  read(parent: string, version: readonly Loro.OpId[]): KeptList | null {
     const k = this.kept.get(parent)
     if (k === undefined) return null
-    if (k.version === versionKey(version)) return k.entries
+    if (k.version === versionKey(version)) return k
     this.kept.delete(parent)
     return null
   }
 
-  /** `parent`'s list as this pass wrote it into `doc`, kept once the pass commits. Null, or a short list, keeps nothing. */
-  wrote(parent: string, doc: Loro.LoroDoc, entries: readonly DocumentEntry[] | null): void {
+  /** `parent`'s list as this pass wrote it into `doc` from `basis`, kept once the pass commits. Null, or a short list, keeps nothing. */
+  wrote(parent: string, doc: Loro.LoroDoc, entries: readonly DocumentEntry[] | null, basis: readonly DocumentEntry[] | null = null): void {
     this.kept.delete(parent)
     if (entries === null || entries.length < KEPT_FROM) this.pending.delete(parent)
-    else this.pending.set(parent, { entries, doc })
+    else this.pending.set(parent, { entries, basis, doc })
   }
 
   /** A pass begins: what an earlier one left unsettled (it threw before its commit) is forgotten. */
@@ -52,9 +61,9 @@ export class KeptLists {
 
   /** The pass committed: each list it wrote is kept with its bucket's version now. */
   settle(): void {
-    for (const [parent, { entries, doc }] of this.pending) {
+    for (const [parent, { entries, basis, doc }] of this.pending) {
       this.kept.delete(parent)
-      this.kept.set(parent, { entries, version: versionKey(doc.oplogFrontiers()) })
+      this.kept.set(parent, { entries, basis, version: versionKey(doc.oplogFrontiers()) })
     }
     this.pending.clear()
     for (const parent of this.kept.keys()) {

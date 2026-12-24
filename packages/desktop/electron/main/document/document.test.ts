@@ -334,7 +334,7 @@ describe('the document (EA13a)', () => {
     )
   }, 120_000)
 
-  it('writes a long list it wrote last without reading it from its bucket, and reads it again once something else moves the bucket (#1955)', async () => {
+  it('writes a long list it wrote last without reading it from its bucket or the index, and reads the bucket again once something else moves it (#1955, #1978)', async () => {
     const { createBlock } = await import('../services/block-edits.js')
     const { removePlacement } = await import('../services/placement-edits.js')
     const TASKS = 'd0c00000-0000-4000-a000-000000000102'
@@ -349,34 +349,41 @@ describe('the document (EA13a)', () => {
           if (this.length >= 500) longReads++
           return original.call(this) as unknown[]
         })
+        // And the index's whole reads of Tasks, which its copy kept by change spares (#1978).
+        const list = vi.spyOn(DocumentReader.prototype, 'list')
+        const indexReads = () => list.mock.calls.filter(([parent]) => parent === TASKS).length
         try {
-          const step = (name: string, reads: number, write: () => void) => {
+          const step = (name: string, reads: number, whole: number, write: () => void) => {
             longReads = 0
+            list.mockClear()
             write()
             doc.settle()
             expect(longReads, name).toBe(reads)
+            expect(indexReads(), name).toBe(whole)
             expect(differences(documentState(doc.store), indexState(db)), name).toEqual([])
           }
-          step('a row made under the third: read once, then kept', 1, () => createBlock(ctx, 'A new row', null, TASKS, 'zz', { after: positionOf(2) }))
-          step('a row made under the sixth', 0, () => createBlock(ctx, 'Another row', null, TASKS, 'zz', { after: positionOf(5) }))
-          step('a word typed in a row', 0, () => updateBlock(ctx, holderId(7), 'Task 7, renamed', null, { labels: 'later' }))
-          step('a row taken out', 0, () => {
+          step('a row made under the third: read once, then kept', 1, 1, () => createBlock(ctx, 'A new row', null, TASKS, 'zz', { after: positionOf(2) }))
+          step('a row made under the sixth', 0, 0, () => createBlock(ctx, 'Another row', null, TASKS, 'zz', { after: positionOf(5) }))
+          step('a word typed in a row', 0, 0, () => updateBlock(ctx, holderId(7), 'Task 7, renamed', null, { labels: 'later' }))
+          step('a row taken out', 0, 0, () => {
             removePlacement(ctx, db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(holderId(9), TASKS) as string)
           })
           // Another computer's import stands for any write around the translator: here, its last entry taken out of the bucket.
           const b = bucketOf(TASKS, doc.store.n)
           const bucket = doc.store.doc(b)
           const from = bucket.oplogVersion()
-          const list = bucket.getMap('lists').get(TASKS) as InstanceType<typeof loro.LoroMovableList>
-          list.delete(list.length - 1, 1)
-          list.free()
+          const tasks = bucket.getMap('lists').get(TASKS) as InstanceType<typeof loro.LoroMovableList>
+          tasks.delete(tasks.length - 1, 1)
+          tasks.free()
           bucket.commit()
           doc.store.keep(b, bucket.export({ mode: 'update', from }))
           from.free()
-          step('a row made after the bucket moved: read again, the entry put back', 1, () => createBlock(ctx, 'A third row', null, TASKS, 'zz', { after: positionOf(3) }))
-          step('a row made once more', 0, () => createBlock(ctx, 'A fourth row', null, TASKS, 'zz', { after: positionOf(4) }))
+          // The index didn't move: its copy stands.
+          step('a row made after the bucket moved: read again, the entry put back', 1, 0, () => createBlock(ctx, 'A third row', null, TASKS, 'zz', { after: positionOf(3) }))
+          step('a row made once more', 0, 0, () => createBlock(ctx, 'A fourth row', null, TASKS, 'zz', { after: positionOf(4) }))
         } finally {
           toArray.mockRestore()
+          list.mockRestore()
         }
       },
       phaseSource(600, () => ''),
