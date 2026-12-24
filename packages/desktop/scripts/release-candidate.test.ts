@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { MARKER, readCandidate, writeCandidate, type Candidate, type Checked } from './release-candidate'
+import { MARKER, readCandidate, remoteTagRefusal, writeCandidate, type Candidate, type Checked } from './release-candidate'
 
 const BUILT = 'a'.repeat(40)
 const OTHER = 'b'.repeat(40)
@@ -74,5 +74,28 @@ describe('the release candidate', () => {
   it('is refused when a file is missing', () => {
     rmSync(join(dir, 'sources', 'SOURCES.md'))
     expect(refusal(readCandidate(dir, '1.2.3', git()))).toContain('sources/SOURCES.md is missing')
+  })
+})
+
+describe('the tag on GitHub', () => {
+  it('carries the candidate when it names the commit that was built', () => {
+    expect(remoteTagRefusal(`${BUILT}\trefs/tags/v1.2.3\n`, 'v1.2.3', BUILT)).toBeNull()
+  })
+
+  it('carries the candidate when an annotated tag names that commit on its ^{} line', () => {
+    const listed = `${OTHER}\trefs/tags/v1.2.3\n${BUILT}\trefs/tags/v1.2.3^{}\n`
+    expect(remoteTagRefusal(listed, 'v1.2.3', BUILT)).toBeNull()
+  })
+
+  it('is refused when GitHub has no such tag', () => {
+    expect(remoteTagRefusal('', 'v1.2.3', BUILT)).toContain('isn’t on GitHub')
+  })
+
+  it('is refused when it names another commit', () => {
+    expect(remoteTagRefusal(`${OTHER}\trefs/tags/v1.2.3\n`, 'v1.2.3', BUILT)).toContain('on GitHub is on bbbbbbbbbb')
+  })
+
+  it('reads only its own tag', () => {
+    expect(remoteTagRefusal(`${BUILT}\trefs/tags/v1.2.30\n`, 'v1.2.3', BUILT)).toContain('isn’t on GitHub')
   })
 })

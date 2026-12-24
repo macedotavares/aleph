@@ -16,7 +16,7 @@ import { existsSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { readCandidate, writeCandidate } from './release-candidate'
+import { readCandidate, remoteTagRefusal, writeCandidate } from './release-candidate'
 import { outsidePulls, releaseNotes, type PullRequest } from './release-notes'
 import { fetchSources } from './release-sources'
 
@@ -113,8 +113,16 @@ function publish(): void {
     console.error(`  missing: ${repo}`)
     process.exit(1)
   }
-  const { notes: text, files } = checked.candidate
-  run('gh', ['release', 'create', tag, '--repo', REPO, '--title', `Aleph ${version}`, '--notes', text, ...files])
+  const { notes: text, files, commit } = checked.candidate
+  // The tag goes to GitHub only now, at the author's word. A tag already there
+  // on another commit makes the push fail, and it is never moved by force.
+  run('git', ['push', 'origin', `refs/tags/${tag}`], process.env, ROOT)
+  const tagRefusal = remoteTagRefusal(tryOut('git', ['ls-remote', '--tags', 'origin', tag]) ?? '', tag, commit)
+  if (tagRefusal !== null) {
+    console.error(tagRefusal)
+    process.exit(1)
+  }
+  run('gh', ['release', 'create', tag, '--verify-tag', '--repo', REPO, '--title', `Aleph ${version}`, '--notes', text, ...files])
   console.log(`Published https://github.com/${REPO}/releases/tag/${tag}`)
 }
 

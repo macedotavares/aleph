@@ -73,3 +73,22 @@ export function readCandidate(dir: string, version: string, commitOf: (rev: stri
   }
   return { ok: true, candidate: { ...marker, files: marker.files.map((f) => join(dir, f.path)) } }
 }
+
+/**
+ * Why the tag on GitHub can't carry the candidate, or null when it names the
+ * candidate's commit. `listed` is what `git ls-remote --tags origin <tag>`
+ * prints: an annotated tag names its commit on the line that ends in `^{}`.
+ * Without this check, `gh release create` would make a missing tag at the
+ * default branch's head, which may not be the commit that was tested.
+ */
+export function remoteTagRefusal(listed: string, tag: string, commit: string): string | null {
+  const refs = listed
+    .split('\n')
+    .map((line) => line.trim().split(/\s+/))
+    .filter((parts) => parts.length === 2)
+  const at = (ref: string): string | undefined => refs.find(([, name]) => name === ref)?.[0]
+  const remote = at(`refs/tags/${tag}^{}`) ?? at(`refs/tags/${tag}`)
+  if (remote === undefined) return `${tag} isn’t on GitHub. Nothing is published.`
+  if (remote !== commit) return `${tag} on GitHub is on ${short(remote)}, and the candidate was built from ${short(commit)}. Nothing is published.`
+  return null
+}
