@@ -1,4 +1,15 @@
-import type { DeviceHolder, DeviceRemoval, DeviceStatement, PublicKeyHex, SignatureHex, SignerCheck, SignerProof, Statement } from '@aleph/shared'
+import {
+  GRANT_PURPOSE,
+  type DeviceHolder,
+  type DeviceRemoval,
+  type DeviceStatement,
+  type PublicKeyHex,
+  type PublishGrant,
+  type SignatureHex,
+  type SignerCheck,
+  type SignerProof,
+  type Statement,
+} from '@aleph/shared'
 import { publicKeyOf, signBytes } from './keys.js'
 import { bodyOf, isPlainRecord, isPublicKey, isRecord, PURPOSES, RESERVED_PURPOSES, signingBytes, stampOf, timeOf, verifiesUnder } from './shapes.js'
 
@@ -24,6 +35,17 @@ export function makeDeviceStatement(personSeed: Uint8Array, device: PublicKeyHex
 /** The person's removal of `device`, signed with the person's seed. It is permanent for that device key. */
 export function makeRemoval(personSeed: Uint8Array, device: PublicKeyHex, at: number): DeviceRemoval {
   return makeStatement(PURPOSES.removal, personSeed, device, at)
+}
+
+/**
+ * The statement in which the key a block is published under (`authorSeed`'s) lets `person`
+ * publish under it, signed at time `at` (ms). It names no node, so it covers everything
+ * published under that key. N2 makes no removal of a grant: phase 4 adds one.
+ */
+export function makePublishGrant(authorSeed: Uint8Array, person: PublicKeyHex, at: number): PublishGrant {
+  // The shared maker's message names a device, which a grant's subject is not.
+  if (!isPublicKey(person)) throw new Error('A person key is 64 lowercase hex characters.')
+  return makeStatement(GRANT_PURPOSE, authorSeed, person, at)
 }
 
 /**
