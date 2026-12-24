@@ -88,6 +88,7 @@ import { createFieldFormula, readFormulaValues } from '../lib/formula-ipc.js'
 import { getTagTextBy, setRowBuilding, setTagTextBy } from '../lib/tag-text-ipc.js'
 import { onWorkspaceUnread } from '../lib/workspace-unread.js'
 import type { UpdateBlockOpts } from '../lib/ipc.js'
+import { labelsWaitAgain } from '../lib/labels-waiting.js'
 import { showTextInEditors } from '../lib/show-outside-text.js'
 import { announceTagAdded } from './tag-added-signal.js'
 
@@ -440,6 +441,7 @@ export interface LocalDataService {
   canTick(blockId: string): Promise<boolean>
   /** With `trashNode`, the user's removal: the node it named to the Trash when it lived only there and held something. */
   removePropertyValue(valueId: string, trashNode?: boolean): Promise<RemovedValue>
+  takeValuesBack(valueIds: readonly string[]): Promise<void>
   /** The undo of a removal that put the value's node in the Trash. */
   restoreRemovedValue(field: FieldAddress, value: string, refBlockId: string | null, trashed: string): Promise<PropertyValue>
   /** × on a field: its values go, and a tag field is hidden on this block. */
@@ -756,6 +758,7 @@ class ElectronLocalDataService implements LocalDataService {
     return ipc.canTick(blockId)
   }
   removePropertyValue(valueId: string, trashNode?: boolean) { return ipc.removePropertyValue(valueId, trashNode) }
+  takeValuesBack(valueIds: readonly string[]) { return trashIpc.takeValuesBack(valueIds) }
   restoreRemovedValue(field: FieldAddress, value: string, refBlockId: string | null, trashed: string) { return ipc.restoreRemovedValue(field, value, refBlockId, trashed) }
   hideBlockField(blockId: string, propertyId: string | null, key: string | null = null) { return ipc.hideBlockField(blockId, propertyId, key) }
   unhideBlockField(receipt: HiddenBlockField) { return ipc.unhideBlockField(receipt) }
@@ -811,7 +814,11 @@ class ElectronLocalDataService implements LocalDataService {
   settleLabels(id: string) { return ipc.settleLabels(id) }
   keepDeviceText(id: string, text: string) { return ipc.keepDeviceText(id, text) }
   takeRelabelReceipt(id: string) { return ipc.takeRelabelReceipt(id) }
-  restoreLabels(receipt: RelabelReceipt) { return ipc.restoreLabels(receipt) }
+  async restoreLabels(receipt: RelabelReceipt) {
+    await ipc.restoreLabels(receipt)
+    // The labels its write took from a typing wait again, for the next edit's end (backlog #1854).
+    if (receipt.typedFrom !== undefined) labelsWaitAgain(receipt.blockId)
+  }
   mayHaveOtherNames(id: string) { return ipc.mayHaveOtherNames(id) }
   setOtherNames(id: string, names: string[], renamed: Array<{ from: string; to: string }>) {
     return ipc.setOtherNames(id, names, renamed)

@@ -75,6 +75,18 @@ export function takeValueBack(ctx: Ctx, valueId: string): void {
 }
 
 /**
+ * The window's undo of the values a write made on its own, in one go: a tag's
+ * defaults, or a field's default filled in on its carriers. One gone already
+ * is passed over, and the rest go.
+ */
+export function takeValuesBack(ctx: Ctx, valueIds: readonly string[]): void {
+  ctx.db.transaction(() => {
+    const stands = statement(ctx.db, 'SELECT 1 FROM block_property_values WHERE id = ?')
+    for (const id of valueIds) if (stands.get(id) !== undefined) takeValueBack(ctx, id)
+  })()
+}
+
+/**
  * The rule a removed value's node goes by, once the value is gone: to the
  * Trash when nothing else holds it and it holds something, filed in the
  * Library as it goes, its trash row naming the row and field it left. True
