@@ -156,7 +156,7 @@ test('a path that fits on a line takes a line of its own, unbroken', async () =>
     await expect(page.locator('.workspace-setup-title')).toHaveText('Can’t find the workspace', { timeout: 30_000 })
     // As tall as the same box holding one letter: one line.
     const heights = await page.evaluate(() => {
-      const code = document.querySelector<HTMLElement>('.workspace-setup-sub code')
+      const code = document.querySelector<HTMLElement>('.workspace-setup-path')
       const sentence = code?.parentElement
       if (code === null || sentence == null) throw new Error('no path')
       const one = code.cloneNode() as HTMLElement
@@ -181,6 +181,51 @@ test('a path that fits on a line takes a line of its own, unbroken', async () =>
     expect(Math.abs(heights.path - heights.line)).toBeLessThanOrEqual(0.5)
   } finally {
     await close(launched)
+  }
+})
+
+test('a path longer than the column breaks between its words and keeps its full stop on its last line (#1756)', async () => {
+  // Lengths a character apart, so one of them fills its last line whatever the font.
+  for (const extra of [0, 1, 2, 3, 4, 5]) {
+    const launched = await launch((root) => {
+      const gone = join(parse(root).root, basename(root), 'a folder of a fair length', 'another folder', `the last one${'n'.repeat(extra)}`, 'Notebook')
+      return { workspaceDir: gone, recentWorkspaces: [gone] }
+    })
+    const { page } = launched
+    try {
+      await expect(page.locator('.workspace-setup-title')).toHaveText('Can’t find the workspace', { timeout: 30_000 })
+      const read = await page.evaluate(() => {
+        const code = document.querySelector('.workspace-setup-path code')
+        const stop = code?.nextSibling
+        if (code == null || stop == null) throw new Error('no path')
+        // The path's lines, from where each of its characters stands.
+        const lines: Array<{ bottom: number; text: string }> = []
+        const rectOf = (node: Node, i: number) => {
+          const range = document.createRange()
+          range.setStart(node, i)
+          range.setEnd(node, i + 1)
+          return range.getBoundingClientRect()
+        }
+        const walker = document.createTreeWalker(code, NodeFilter.SHOW_TEXT)
+        for (let n = walker.nextNode(); n !== null; n = walker.nextNode()) {
+          const text = n.textContent ?? ''
+          for (let i = 0; i < text.length; i++) {
+            const { bottom } = rectOf(n, i)
+            const last = lines.at(-1)
+            if (last !== undefined && Math.abs(last.bottom - bottom) < 4) last.text += text.charAt(i)
+            else lines.push({ bottom, text: text.charAt(i) })
+          }
+        }
+        const mark = rectOf(stop, 0)
+        return { lines: lines.map((l) => l.text), mark: stop.textContent, gap: Math.abs(mark.bottom - (lines.at(-1)?.bottom ?? 0)) }
+      })
+      expect(read.lines.length, "the test's path is longer than a line").toBeGreaterThan(1)
+      for (const line of read.lines.slice(0, -1)) expect(line).toMatch(/[\\/ ]$/)
+      expect(read.mark).toBe('.')
+      expect(read.gap, 'the full stop stands on the last line').toBeLessThan(4)
+    } finally {
+      await close(launched)
+    }
   }
 })
 
