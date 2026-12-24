@@ -384,7 +384,7 @@ nonisolated enum RowText {
             a.underlineStyle = Text.LineStyle(pattern: .solid, color: paint.edge)
         case .trashed:
             // The hairline stays under it, as on the desktop; a tap opens nothing.
-            a.foregroundColor = Ink.faint
+            a.foregroundColor = Ink.muted
             a.strikethroughStyle = Text.LineStyle(pattern: .solid, color: Ink.faint)
             a.underlineStyle = Text.LineStyle(pattern: .solid, color: Ink.accentEdge)
         }

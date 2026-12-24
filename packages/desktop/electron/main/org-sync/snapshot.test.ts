@@ -10,7 +10,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { present, type BlockWithPlacement, type GraphSnapshot, type SnapshotNode, FILE_FORMULA_OPTIONS, formulaStoredText, hostTimeZone, LIBRARY_RESTING_VIEW, snapshotProblems } from '@aleph/shared'
+import { formatPropertyName, present, type BlockWithPlacement, type GraphSnapshot, type SnapshotNode, FILE_FORMULA_OPTIONS, formulaStoredText, hostTimeZone, LIBRARY_RESTING_VIEW, snapshotProblems } from '@aleph/shared'
 import { blobId, folderHash, markIndexDirty, readOrgFileState } from '../org-file-state.js'
 import { listWholeFolder, readOrgTexts } from '../workspace-folder.js'
 import { openWorkspaceIndex } from '../open-workspace.js'
@@ -297,10 +297,12 @@ describe('the snapshot is the one a fresh load of the file builds', () => {
       expect(n[withAna.block.id]).toMatchObject({ title: 'Ana and Rui', runs: [{ t: 'link', s: 'Ana', id: PERSON }, { t: 'text', s: ' and Rui' }] })
       expect(present(n[PERSON]).fields).toEqual([{ field: 'key:nickname', values: [expect.any(String)] }])
       expect(live.fields).toMatchObject({
-        [STATUS]: { name: 'status', type: 'free', multi: false },
-        [rating.id]: { name: 'rating', type: 'number', multi: false },
-        'key:nickname': { name: 'nickname', type: 'free', multi: true },
+        [STATUS]: { name: 'status', label: 'Status', type: 'free', multi: false },
+        [rating.id]: { name: 'rating', label: 'Rating', type: 'number', multi: false },
+        'key:nickname': { name: 'nickname', label: 'Nickname', type: 'free', multi: true },
       })
+      // The phone's table reads `label`: the one rule the Mac's table draws a name by, on every field (backlog #1899).
+      for (const def of Object.values(live.fields)) expect(def.label).toBe(formatPropertyName(def.name))
       expect(live.tags['task']).toEqual({ id: TASK, color: 'teal', fields: [STATUS, rating.id, company.id].map(field => ({ field })) })
       // A tag in a colour of your own, which the phone draws (2026-11-16).
       expect(live.tags['idea']).toEqual({ id: IDEA, color: '#3a7bd5' })

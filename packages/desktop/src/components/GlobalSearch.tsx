@@ -5,6 +5,7 @@ import { useSearchAll } from '../hooks/useSearchAll.js'
 import { TextInput } from './buttons/TextInput.js'
 import { useSemanticStatus } from '../hooks/useSemanticSearch.js'
 import { gettingReadyLine } from '../lib/meaning-status.js'
+import { useEscapeLayer } from '../hooks/useEscapeLayer.js'
 import { useOverlayLeave } from '../hooks/useOverlayLeave.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { useSidePane } from '../contexts/SidePaneContext.js'
@@ -98,6 +99,9 @@ export function GlobalSearch({ onClose, insertTarget = null, initialQuery = '', 
     [insertTarget, onClose],
   )
 
+  // Escape goes to the topmost overlay alone, through the stack.
+  useEscapeLayer(() => { leave(true) })
+
   useEffect(() => {
     setSelectedIndex(0)
   }, [query])
@@ -164,11 +168,6 @@ export function GlobalSearch({ onClose, insertTarget = null, initialQuery = '', 
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLInputElement>) => {
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        leave(true)
-        return
-      }
       // In an empty field, or on a search ↑ brought back, the arrows step
       // through the recent searches: ↑ an older one, ↓ a newer one, and
       // past the newest the field empties. Once you type, they move
@@ -205,7 +204,7 @@ export function GlobalSearch({ onClose, insertTarget = null, initialQuery = '', 
         return
       }
     },
-    [results, selectedIndex, openResult, insertResult, leave, recalled, query],
+    [results, selectedIndex, openResult, insertResult, recalled, query],
   )
 
   const row = (r: BlockWithPlacement, i: number) => {

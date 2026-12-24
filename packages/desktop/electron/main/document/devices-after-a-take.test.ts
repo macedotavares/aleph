@@ -39,9 +39,14 @@ function apartFromItsFiles(device: Device): string {
   }
 }
 
-/** The lines of the taker's difference that the writer's own difference lacks. */
-const takeOnly = (taker: string, writer: string): string => {
-  const known = new Set(writer.split('\n'))
+/**
+ * The lines of the taker's difference that the writer's own difference lacks. The writer's difference is read only
+ * when the taker has one: a taker apart from nothing has no line to take off, and the writer's load (a render, a
+ * fresh index, a load) is half of a crossing's cost (#1935).
+ */
+const takeOnly = (taker: string, writer: () => string): string => {
+  if (taker === '') return ''
+  const known = new Set(writer().split('\n'))
   return taker
     .split('\n')
     .filter((line) => !known.has(line))
@@ -66,21 +71,27 @@ describe('a device after it takes another’s log holds what a load of its files
     ] as const) {
       const title = `after ${name}, written on ${from} and taken on ${to}`
       const test = bug === undefined ? it : it.fails
-      test(bug === undefined ? title : `${title} (known: ${bug})`, async () => {
-        await withDevices((a, b) => {
-          const by = { a, b }
-          let crossed = 0
-          run(by[from].ctx, (label) => {
-            crossed++
-            by[from].clock.now += 60_000
-            settled(by[from])
-            exchange([a, b])
-            const apart = takeOnly(apartFromItsFiles(by[to]), apartFromItsFiles(by[from]))
-            if (apart !== '') expect.fail(`after ${label}, the taker holds what a load of its files does not:\n${apart}`)
+      test(
+        bug === undefined ? title : `${title} (known: ${bug})`,
+        async () => {
+          await withDevices((a, b) => {
+            const by = { a, b }
+            let crossed = 0
+            run(by[from].ctx, (label) => {
+              crossed++
+              by[from].clock.now += 60_000
+              settled(by[from])
+              exchange([a, b])
+              const apart = takeOnly(apartFromItsFiles(by[to]), () => apartFromItsFiles(by[from]))
+              if (apart !== '') expect.fail(`after ${label}, the taker holds what a load of its files does not:\n${apart}`)
+            })
+            expect(crossed).toBeGreaterThan(0)
           })
-          expect(crossed).toBeGreaterThan(0)
-        })
-      })
+          // Its own timeout (#1935): a case loads the taker's files into a fresh index at every crossing its scenario
+          // makes, so the long scenarios take 2.5 to 4 s at a load of 10 to 15, and 8 s when another run holds the Mac too.
+        },
+        60_000,
+      )
     }
   }
 })
