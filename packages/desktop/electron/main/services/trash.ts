@@ -20,6 +20,7 @@ import { isTagContainerOnTag } from './tag-routing.js'
 import { joinRestoredContainer, joinTag } from './tag-join.js'
 import { blocksAtOrBelow } from './tag-lineage.js'
 import { isCalendarTag, settleCalendarTags } from './calendar-tags.js'
+import { assertFrameStays } from './calendar-blocks.js'
 import { settleTrashHeld } from './trash-held.js'
 import { takeAwayEmpty } from './take-away.js'
 import { bringBackEmptied } from './taken-rows.js'
@@ -37,6 +38,8 @@ export function trashBlock(ctx: Ctx, blockId: string): void {
   // A block gone for good has nothing to trash: a redo reaching a tag a
   // restore joined into another (`joinRestoredTag`).
   if (statement(ctx.db, 'SELECT 1 FROM blocks WHERE id = ?').get(blockId) === undefined) return
+  // An anchor, a year or a month never goes to the Trash (#1871).
+  assertFrameStays(ctx.db, blockId)
   // An empty row never reaches the Trash: gone for good, and its undo makes
   // it again (your rule of 2026-12-01).
   if (takeAwayEmpty(ctx, blockId)) return

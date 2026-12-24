@@ -9,7 +9,7 @@ import { AppError, toPlacement, type Ctx } from './context.js'
 import { requireRow, rawGet } from './sql-rows.js'
 import { resolveTagForTemplateBlock, syncTagTemplate } from './tag-blocks.js'
 import { fieldsParentOfPlacement, reconcileTagFields } from './typed-field-rows.js'
-import { assertNotIntoCalendar, assertCalendarStays } from './calendar-blocks.js'
+import { assertAnchorStays, assertFramePlaceStays, assertNotIntoCalendar, assertCalendarStays } from './calendar-blocks.js'
 import { routeUnderTag, isTagBlock, isTagContainerOnTag } from './tag-routing.js'
 import { positionAfterLast } from './positions.js'
 import { assertNotIntoLibrary, reconcileLibraryFiling, libraryPositionAt } from './library-filing.js'
@@ -89,6 +89,8 @@ export function removePlacement(ctx: Ctx, placementId: string): void {
     | { block_id: string; parent_id: string | null }
     | undefined
   if (row === undefined) throw AppError.notFound(placementId)
+  // An anchor, a year or a month keeps its place (#1871), before any write.
+  assertFramePlaceStays(ctx.db, row.parent_id, row.block_id)
   // A Library entry is the rule's to add and remove; the rule would put it
   // straight back. Deleting a Library row is `dissolveLibraryNode`.
   if (row.parent_id === LIBRARY_BLOCK_ID) {
@@ -249,6 +251,7 @@ export function movePlacement(
     | { block_id: string; parent_id: string | null }
     | undefined
   if (before === undefined) throw AppError.notFound(placementId)
+  assertAnchorStays(before.block_id) // an anchor stays where it is (#1871)
   assertCalendarStays(ctx.db, before.parent_id, before.block_id) // a year, a month or a day stays at its date (#1308), before any write
   assertTagRowsStay(ctx, before, requestedParentId)
   const { newParentId, newPosition } = moveTarget(ctx, before, { requestedParentId, requestedPosition, restoringLibrary })
