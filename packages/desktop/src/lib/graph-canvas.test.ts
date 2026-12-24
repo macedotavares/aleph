@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { MOST_LABELS, paintOverlay, type PaintTools } from './graph-canvas.js'
-import { NODE_VEIL } from './graph-gl.js'
+import { NODE_VEIL, SEARCH_EDGE_ALPHA } from './graph-gl.js'
 import { LABEL_ASCENT_EM, LABEL_GAP_EM, nodeScreenScale } from './graph-labels.js'
 import { ColorChannels, type GraphPaints } from './graph-paints.js'
 import { createScene, paintId, type GraphScene } from './graph-scene.js'
@@ -296,6 +296,39 @@ describe('what a line says', () => {
     expect(mark.room).toBe(false)
     expect(ops(r, 'strokeText')).toEqual([])
     expect(triangle(r)).toHaveLength(3)
+  })
+
+  it('at rest says it from the zoom that shows labels, in their muted ink, under the veil, and in a search dims with its line', () => {
+    const at = (k: number, change: (s: GraphScene) => void = () => undefined) => {
+      const s = pair(0)
+      s.raisedEdges.clear()
+      change(s)
+      const r = new Recorder()
+      paint(r, s, { k, x: 0, y: 0 })
+      return r
+    }
+    expect(ops(at(0.6), 'strokeText')).toEqual([])
+    const shown = at(1, (s) => { s.dim = 0.5 })
+    const name = present(ops(shown, 'fillText').find(c => c.args[0] === 'company'))
+    expect(name.args.slice(3, 5)).toEqual(['rgba(100, 100, 100, 1)', 1])
+    expect(shown.calls.indexOf(name)).toBeLessThan(shown.calls.findIndex(c => c.op === 'fillRect'))
+    const searching = at(1, (s) => { s.matches = new Set([1]) })
+    expect(ops(searching, 'fillText').find(c => c.args[0] === 'company')?.args[4]).toBe(SEARCH_EDGE_ALPHA)
+  })
+
+  it('covers no node’s label: the name waits for room', () => {
+    const s = pair(0)
+    s.count = 2
+    // The value's label, moved over the line's middle.
+    s.x[1] = 330
+    s.labelZoom.set([0, 0])
+    s.width.set([20, 500])
+    const r = new Recorder()
+    paint(r, s, { k: 1, x: 0, y: 0 })
+    const clear = present(s.lineMarks.get(0)).room
+    s.y.set([60, 80])
+    paint(new Recorder(), s, { k: 1, x: 0, y: 0 })
+    expect([clear, present(s.lineMarks.get(0)).room]).toEqual([true, false])
   })
 
   it('says nothing of a line hidden, or one not read', () => {

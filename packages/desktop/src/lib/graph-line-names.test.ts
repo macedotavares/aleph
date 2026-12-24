@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { present } from '@aleph/shared'
 import { bentControl } from './graph-gl.js'
-import { hasRoom, headSpot, levelBox, nameSpot, placeNames, type ScreenLine, type TurnedBox } from './graph-line-names.js'
+import { hasRoom, headSpot, levelBox, nameSpot, nearLines, placeNames, type ScreenLine, type TurnedBox } from './graph-line-names.js'
 
 /** A point of the curve a line is drawn as. */
 function onCurve(xa: number, ya: number, xb: number, yb: number, t: number): [number, number] {
@@ -93,5 +93,22 @@ describe('placeNames', () => {
   it('writes so many and no more', () => {
     const names = Array.from({ length: 10 }, (_, i) => name(0, i * 40))
     expect([...placeNames(names, [], 4)]).toEqual([1, 1, 1, 1, 0, 0, 0, 0, 0, 0])
+  })
+})
+
+describe('nearLines', () => {
+  // Nodes on a level line: 0 at 0, 1 at 100, 2 at 1,000, 3 at 1,010, 4 at -900.
+  const places = { x: [0, 100, 1000, 1010, -900], y: [0, 0, 0, 0, 0], source: [0, 0, 2, 4, 2], target: [1, 2, 3, 2, 0] }
+  const box = { x0: -50, y0: -300, x1: 150, y1: 300, shortest: 20 }
+
+  it('takes a line whose value or whose middle stands in the box, long enough to say something', () => {
+    // 0 ends in it; 1 only leaves from it; 2 is short and elsewhere; 3 passes through, its middle in it; 4 ends in it.
+    expect(nearLines(places, box, () => true)).toEqual([0, 3, 4])
+    expect(nearLines(places, { ...box, shortest: 200 }, () => true)).toEqual([3, 4])
+  })
+
+  it('leaves out a hidden line, and past the cap keeps the longest', () => {
+    expect(nearLines(places, box, (e) => e !== 3)).toEqual([0, 4])
+    expect(nearLines(places, box, () => true, 2)).toEqual([3, 4])
   })
 })

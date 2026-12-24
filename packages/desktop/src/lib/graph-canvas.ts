@@ -161,6 +161,10 @@ export function paintOverlay(
     shown.sort((a, b) => Number(scene.rank[a]) - Number(scene.rank[b]))
     shown.length = MOST_LABELS
   }
+  // What the lines on screen say, zoomed in, under the labels and the veil.
+  const marks = layOutLineMarks(scene, camera, view)
+  marks?.paint(ctx, false, paints, channels)
+  ctx.textAlign = 'center'
   for (const i of shown) label(i, isMarked(i) ? paints.accent : paints.inkMuted, nodeAlpha(i) * labelAlphaOf(i))
 
   // 2. The node veil.
@@ -198,7 +202,7 @@ export function paintOverlay(
     }
     ctx.setLineDash(NO_DASH)
     screenSpace()
-    layOutLineMarks(scene, camera, view)?.paint(ctx, true, paints, channels)
+    marks?.paint(ctx, true, paints, channels)
   }
   if (scene.raisedNodes.size > 0) {
     ctx.textAlign = 'center'

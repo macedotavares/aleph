@@ -2,11 +2,13 @@ import { GRAPH_EDGE_LINK } from '@aleph/shared'
 import { LABEL_REF_PX } from '../../lib/graph-labels.js'
 import { lineName } from '../../lib/graph-lines.js'
 import type { LineMark } from '../../lib/graph-scene.js'
+import { nearLinesOf } from './near-lines.js'
 import type { GraphRun } from './run.js'
 
 /**
  * What the Graph's lines say (docs/plans/graph-line-names.md): the fields of
- * the lines lifted are read by edge slot (`lib/graph-lines.ts`), and each
+ * the lines lifted, and of those on screen from the zoom that shows node
+ * labels, are read by edge slot (`lib/graph-lines.ts`), and each
  * becomes a mark on the scene, an arrowhead and a name, which
  * `lib/graph-line-paint.ts` draws. A line not read yet draws alone. Here too
  * are their fades: a head's from when its line is read, a name's as it finds
@@ -40,9 +42,11 @@ export function installLineMarks(run: GraphRun): () => void {
     return { own, ownWidth: measured(own), other, otherWidth: measured(other), room: false, head: was?.head ?? 0, name: was?.name ?? 0 }
   }
 
+  const near = nearLinesOf(run)
+
   /** The lines to mark on this frame, by index. */
   function wanted(): Set<number> {
-    const out = new Set<number>()
+    const out = new Set(near.lines())
     for (const e of scene.raisedEdges.keys()) if (shape.edgeKind[e] === GRAPH_EDGE_LINK) out.add(e)
     return out
   }
@@ -50,6 +54,7 @@ export function installLineMarks(run: GraphRun): () => void {
   // The marks a frame draws, settled before it paints: those of the lines
   // wanted, and the reads of the ones not held.
   run.settleMarks = () => {
+    if (near.find()) stale = true
     if (!stale) return
     stale = false
     const now = wanted()

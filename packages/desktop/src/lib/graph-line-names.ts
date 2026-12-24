@@ -104,6 +104,50 @@ export function headSpot({ xa, ya, ra, xb, yb, rb }: ScreenLine, size: number): 
 const reachX = (b: TurnedBox): number => Math.abs(b.ux) * b.hw + Math.abs(b.uy) * b.hh
 const reachY = (b: TurnedBox): number => Math.abs(b.uy) * b.hw + Math.abs(b.ux) * b.hh
 
+/** The edges a screen's marks are read for at most, the longest first: a name asks for a long line, and the cap of names is a fifth of it. */
+const NEAR_MOST = 2_000
+
+/** A box of the world, and the shortest line in it worth reading. */
+export interface NearLines {
+  x0: number
+  y0: number
+  x1: number
+  y1: number
+  shortest: number
+}
+
+/** The scene's lines as `nearLines` reads them. */
+interface LinePlaces {
+  source: ArrayLike<number>
+  target: ArrayLike<number>
+  x: ArrayLike<number>
+  y: ArrayLike<number>
+}
+
+/** The lines, of those `can` keeps, whose name or arrowhead can stand in `box`: the longest, `most` at most. */
+export function nearLines(places: LinePlaces, box: NearLines, can: (e: number) => boolean, most = NEAR_MOST): number[] {
+  const { source, target, x, y } = places
+  const found: Array<{ e: number; length: number }> = []
+  const holds = (px: number, py: number): boolean => px >= box.x0 && px <= box.x1 && py >= box.y0 && py <= box.y1
+  for (let e = 0; e < source.length; e++) {
+    const a = Number(source[e])
+    const b = Number(target[e])
+    const spot = { xa: Number(x[a]), ya: Number(y[a]), xb: Number(x[b]), yb: Number(y[b]) }
+    const length = Math.hypot(spot.xb - spot.xa, spot.yb - spot.ya)
+    if (length < box.shortest || !can(e)) continue
+    if (holds(spot.xb, spot.yb)) found.push({ e, length })
+    else {
+      const [cx, cy] = bentControl(spot.xa, spot.ya, spot.xb, spot.yb)
+      if (holds(((spot.xa + spot.xb) / 2 + cx) / 2, ((spot.ya + spot.yb) / 2 + cy) / 2)) found.push({ e, length })
+    }
+  }
+  if (found.length > most) {
+    found.sort((p, q) => q.length - p.length || p.e - q.e)
+    found.length = most
+  }
+  return found.map(({ e }) => e)
+}
+
 /** Whether two boxes overlap: no side of either keeps them apart. */
 function overlap(a: TurnedBox, b: TurnedBox): boolean {
   const dx = b.x - a.x

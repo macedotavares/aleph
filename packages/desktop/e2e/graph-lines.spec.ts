@@ -53,8 +53,6 @@ test('a hovered node’s field lines carry their names, read from the end hovere
     await gotoSection(page, 'Graph')
     await waitForGraph(page)
     await waitForSettled(page)
-    expect((await line(page, MOVE, ACME)).says).toBeNull()
-
     await pointAt(page, MOVE)
     await zoomTo(page, 2)
     await pointAt(page, MOVE)
@@ -70,9 +68,38 @@ test('a hovered node’s field lines carry their names, read from the end hovere
     // A link in the text says nothing.
     await pointAt(page, VERA)
     await named(page, MOVE, VERA).toBe('lead')
-    const linked = await line(page, PAINT, VERA)
-    expect(linked.lit).toBe(true)
-    expect(linked.says).toBeNull()
+    await expect.poll(async () => (await line(page, PAINT, VERA)).lit).toBe(true)
+    expect((await line(page, PAINT, VERA)).says).toBeNull()
+  } finally {
+    await ws.close()
+  }
+})
+
+test('zoomed in, the lines on screen say their field with nothing hovered; zoomed out they are plain', async () => {
+  const ws = await launchWith(ORG)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Graph')
+    await waitForGraph(page)
+    await waitForSettled(page)
+    await pointAt(page, ACME)
+    await zoomTo(page, 2)
+    await page.mouse.move(2, 2)
+    // Read by the field's own name, whichever end the camera came in at.
+    await named(page, PAINT, ACME).toBe('company')
+    await named(page, MOVE, ACME).toBe('company, client')
+    expect((await line(page, PAINT, ACME)).lit).toBe(false)
+    // A link in the text stays a plain line.
+    expect((await line(page, PAINT, VERA)).says).toBeNull()
+
+    const box = await page.locator('canvas.graph-canvas').boundingBox()
+    if (!box) throw new Error('the graph has no canvas')
+    await page.mouse.move(box.x + box.width / 3, box.y + box.height * 0.8)
+    await page.keyboard.down('Control')
+    for (let i = 0; i < 60 && (await graphScene(page)).camera.k > 0.4; i++) await page.mouse.wheel(0, 50)
+    await page.keyboard.up('Control')
+    await page.mouse.move(2, 2)
+    await expect.poll(async () => (await graphScene(page)).edges.filter((e) => e.says !== null).length).toBe(0)
   } finally {
     await ws.close()
   }

@@ -1,8 +1,9 @@
 // The arrowheads and the names of the Graph's lines, drawn on the canvas
 // above the GPU's layer (docs/plans/graph-line-names.md): for each line whose
 // fields are read (`scene.lineMarks`), a head at the value's rim and its name
-// on a halo of the canvas’s colour, both in the line’s lit colour, the name in
-// its ink, by the line’s own fade, above the veils.
+// on a halo of the canvas’s colour. A lifted line's take its lit colour, the
+// name its ink, by the line’s own fade, above the veils; the others, zoomed
+// in, show as the node labels do, in their muted ink, under the veil.
 
 import { edgeAlpha, RING_WIDTH } from './graph-gl.js'
 import { LABEL_GAP_EM, LABEL_LINE_EM, labelOpacity } from './graph-labels.js'
@@ -45,10 +46,11 @@ function rimOf({ scene, m }: Frame, i: number): number {
 /** The marked lines that show, the lifted first, then the longest. */
 function markedLines(frame: Frame): MarkedLine[] {
   const { scene, camera, view } = frame
+  const rest = labelOpacity(camera.k, 0, scene.fadeZoom)
   const out: Array<MarkedLine & { length: number }> = []
   for (const [e, mark] of scene.lineMarks) {
     const state = scene.raisedEdges.get(e)
-    const alpha = state?.t ?? 0
+    const alpha = Math.max(rest, state?.t ?? 0)
     if (scene.edgeHidden[e] !== 0 || alpha === 0) continue
     const a = Number(scene.source[e])
     const b = Number(scene.target[e])
@@ -183,10 +185,10 @@ function paintName(ctx: CanvasRenderingContext2D, { scene, view, m }: Frame, lin
 }
 
 /** What a line says on this frame, for a probe: its words while they have room, and its head's opacity; null for a line that says nothing. */
-export function lineSays(scene: GraphScene, e: number): { name: string | null; opacity: number; head: number } | null {
+export function lineSays(scene: GraphScene, camera: GraphCamera, e: number): { name: string | null; opacity: number; head: number } | null {
   const mark = scene.lineMarks.get(e)
   if (mark === undefined || scene.edgeHidden[e] !== 0) return null
-  const shown = scene.raisedEdges.get(e)?.t ?? 0
+  const shown = Math.max(labelOpacity(camera.k, 0, scene.fadeZoom), scene.raisedEdges.get(e)?.t ?? 0)
   if (shown === 0) return null
   return { name: mark.room ? wordsOf(scene, e, mark).words : null, opacity: shown * mark.name, head: shown * mark.head }
 }

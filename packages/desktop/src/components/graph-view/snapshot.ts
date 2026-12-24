@@ -88,7 +88,7 @@ export function installSnapshot(run: GraphRun): () => void {
         kind: scene.dashed[e] !== 0 ? ('supertag' as const) : ('link' as const),
         hidden: scene.edgeHidden[e] !== 0,
         lit: scene.raisedEdges.get(e)?.lit ?? false,
-        says: lineSays(scene, e),
+        says: lineSays(scene, run.camera, e),
         stroke: paintOf(scene, Number(scene.stroke[e])),
         stops:
           scene.stroke[e] === NO_PAINT
