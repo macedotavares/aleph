@@ -190,25 +190,30 @@ describe('the walk apart: seeds that fail a load of the files (#55)', () => {
   // files makes the node again as a stub named by the link's label, filed in
   // the Library, as `stubLinksToGone` (org-sync/links-to-gone.ts) does for a
   // merge and for Delete for good, so the index lacks the stub the load has.
-  it.fails(
-    'makes a stub for a link to a node gone for good when a code block turns back to text (seed 37)',
-    async () => {
-      await withDevices(
-        (a) => {
-          const gone = row(a, 'A row to lose', HOME)
-          const code = row(a, 'A row', HOME)
-          trashBlock(a.ctx, gone)
-          deleteForGood(a.ctx, [gone])
-          setBlockKind(a.ctx, code, 'code')
-          updateBlock(a.ctx, code, `line 1\n  * star\n[[id:${gone}][x]]\n`, null)
-          settled(a)
-          setBlockKind(a.ctx, code, null)
-          settled(a)
-          expect(loadsAsSaved(a.ctx.db)).toEqual([])
-        },
-        [true, false],
-      )
-    },
-    60_000,
-  )
+  // Fixed by #2013: `setBlockKind` makes the stub. Its undo turns the block
+  // back to code, and the stub stays in the Library, as a load of the files
+  // the change wrote keeps it.
+  it('makes a stub for a link to a node gone for good when a code block turns back to text, which its undo leaves (seed 37)', async () => {
+    await withDevices(
+      (a) => {
+        const gone = row(a, 'A row to lose', HOME)
+        const code = row(a, 'A row', HOME)
+        trashBlock(a.ctx, gone)
+        deleteForGood(a.ctx, [gone])
+        setBlockKind(a.ctx, code, 'code')
+        updateBlock(a.ctx, code, `line 1\n  * star\n[[id:${gone}][x]]\n`, null)
+        settled(a)
+        setBlockKind(a.ctx, code, null)
+        settled(a)
+        expect(loadsAsSaved(a.ctx.db)).toEqual([])
+        expect(a.ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(gone)).toBe('x')
+        // The outline's undo of the change (apply-command.ts, `setBlockKind`).
+        setBlockKind(a.ctx, code, 'code')
+        settled(a)
+        expect(loadsAsSaved(a.ctx.db)).toEqual([])
+        expect(a.ctx.db.prepare('SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ?').get(gone, LIBRARY_BLOCK_ID)).toBeDefined()
+      },
+      [true, false],
+    )
+  }, 60_000)
 })
