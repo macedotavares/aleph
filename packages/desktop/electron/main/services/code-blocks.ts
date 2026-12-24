@@ -8,6 +8,7 @@
 
 import { CODE_KIND, labelOf, now as clockNow } from '@aleph/shared'
 import { flattenOrgLabel } from '@aleph/org'
+import { statement } from '../db/statements.js'
 import { AppError, type Ctx } from './context.js'
 
 /** A SQL condition on `alias.kind`: the block is not a code block. */
@@ -43,4 +44,20 @@ export function setCodeHeader(ctx: Ctx, blockId: string, header: string | null):
       'AND id NOT IN (SELECT block_id FROM trash)',
   ).run(next, now, blockId, row.code_header, blockId)
   ctx.requestOrgSync()
+}
+
+/**
+ * Among `ids`, a language kept by a block that is no code block goes, as a
+ * kind change takes it (`setBlockKind`). A merge can join one computer's kind
+ * to another's language: a row made code in python on one as the other made
+ * it a formula. The files write a language for a code block alone, so the
+ * computer that writes them saved the formula without it, and a computer
+ * joining from those files read it otherwise than the others (backlog #1848).
+ */
+export function settleCodeHeaders(db: Ctx['db'], ids: readonly string[]): void {
+  if (ids.length === 0) return
+  statement(
+    db,
+    `UPDATE blocks SET code_header = NULL WHERE id IN (SELECT value FROM json_each(?)) AND code_header IS NOT NULL AND kind IS NOT '${CODE_KIND}'`,
+  ).run(JSON.stringify(ids))
 }
