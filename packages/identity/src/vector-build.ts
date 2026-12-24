@@ -360,12 +360,14 @@ function profileVectors(): ProfileVector[] {
   ]
 }
 
-/** The cases of the name's rules on the joiners, the look-alikes of @, broken text and what shows as nothing. */
+/** The cases of the name's rules on the joiners, the look-alikes of @, broken text, what shows as nothing and tag characters. */
 function nameVectors(): ProfileVector[] {
   const card = cardOf('ana', 'Ana Lima')
   const joined = cardOf('ana', '\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645 \u{1F469}\u200d\u{1F4BB}')
   const surrogate = { ...desktopCard(card), profile: { ...card, name: 'Ana \ud800' } }
   const heart = cardOf('ana', 'Ana \u2764\ufe0f')
+  // The black flag, the tag characters for `gbwls` and the cancel tag.
+  const wales = cardOf('ana', 'Ana \u{1F3F4}\u{E0067}\u{E0062}\u{E0077}\u{E006C}\u{E0073}\u{E007F}')
   return [
     passed('name-joiner-between', 'A joiner and a non-joiner, each between two visible characters.', desktopCard(joined), answerOf(joined, 'ana', 'ana')),
     refused('name-joiner-at-end', 'A joiner at the end of the name.', cardAsItStands({ ...card, name: 'Ana\u200d' }), 'malformed'),
@@ -379,6 +381,13 @@ function nameVectors(): ProfileVector[] {
     },
     refused('name-blank', 'A name of two Hangul fillers, which shows as nothing.', cardAsItStands({ ...card, name: '\u3164\u3164' }), 'malformed'),
     passed('name-emoji-selector', 'A red heart: a variation selector directly after a visible character.', desktopCard(heart), answerOf(heart, 'ana', 'ana')),
+    passed('name-flag-wales', 'The flag of Wales: a black flag, its tag characters and the cancel tag.', desktopCard(wales), answerOf(wales, 'ana', 'ana')),
+    refused(
+      'name-stray-tag',
+      'A tag character with no black flag before it, which shows as nothing.',
+      cardAsItStands({ ...card, name: 'Ana\u{E0067}' }),
+      'malformed',
+    ),
   ]
 }
 

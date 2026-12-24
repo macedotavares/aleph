@@ -14,7 +14,7 @@ const FIXTURE = resolve(import.meta.dirname, '../../shared/fixtures/signed-block
  * The characters a reader of the file could not see, the newline apart: a string holds its
  * newlines as `\n`, so a raw one only ends a line of the file.
  */
-const UNSEEN = /(?!\n)[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800]/gu
+const UNSEEN = /(?!\n)(?:[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800\u{1D159}]|\u{16FE4})/gu
 /** One UTF-16 unit as JSON escapes it. */
 const unitEscape = (unit: number): string => `\\u${unit.toString(16).padStart(4, '0')}`
 /**
@@ -65,11 +65,11 @@ describe('the committed vectors', () => {
     expect(vectorProblems(committed)).toEqual([])
   })
 
-  it('hold 5 canonical, 38 block, 6 change and 15 profile cases, each with a name of its own', () => {
+  it('hold 5 canonical, 38 block, 6 change and 17 profile cases, each with a name of its own', () => {
     const groups = [committed.canonical, committed.blocks, committed.changes, committed.profiles]
-    expect(groups.map((group) => group.length)).toEqual([5, 38, 6, 15])
+    expect(groups.map((group) => group.length)).toEqual([5, 38, 6, 17])
     const names = groups.flat().map((vector) => vector.name)
-    expect(new Set(names).size).toBe(64)
+    expect(new Set(names).size).toBe(66)
   })
 
   it('refuse a block for every reason, and a change and a card for each they can', () => {
@@ -119,15 +119,19 @@ describe('the committed vectors', () => {
       ...committed.blocks.filter((v) => v.name === 'unknown-version' || v.name.startsWith('malformed-')).map((v) => ['block', v] as const),
       ...committed.changes.filter((v) => v.name === 'change-malformed').map((v) => ['change', v] as const),
       ...committed.profiles
-        .filter((v) => ['card-direction-override', 'card-at', 'card-unknown-version', 'name-joiner-at-end', 'name-fullwidth-at', 'name-blank'].includes(v.name))
+        .filter((v) =>
+          ['card-direction-override', 'card-at', 'card-unknown-version', 'name-joiner-at-end', 'name-fullwidth-at', 'name-blank', 'name-stray-tag'].includes(
+            v.name,
+          ),
+        )
         .map((v) => ['profile', v] as const),
     ].filter(([, vector]) => vector.signed !== undefined)
     for (const [purpose, vector] of shaped) {
       const signed = vector.signed as Signed
       expect(verifyBytes(signed.signer.device, signingBytes(purpose, signed[purpose]), signed.sig), vector.name).toBe(true)
     }
-    // Cases 29 to 37, the change and six cards. The two with a lone surrogate are texts, since nothing can sign them.
-    expect(shaped).toHaveLength(16)
+    // Cases 29 to 37, the change and seven cards. The two with a lone surrogate are texts, since nothing can sign them.
+    expect(shaped).toHaveLength(17)
   })
 
   it('name no member a key, a secret or a token, and hold no party’s seed', () => {

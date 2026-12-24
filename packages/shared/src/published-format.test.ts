@@ -363,6 +363,9 @@ describe('a value that refers to itself', () => {
   })
 })
 
+/** A flag as an emoji tag sequence: the black flag, a tag character for each letter or digit of `code`, and the cancel tag. */
+const flag = (code: string): string => `\u{1F3F4}${Array.from(code, (c) => String.fromCodePoint(0xe0000 + c.charCodeAt(0))).join('')}\u{E007F}`
+
 describe('profileNameProblems', () => {
   // Each sentence the name's rules give, so a test can say which rule refused a name, and that no other did.
   const RULE = {
@@ -397,6 +400,14 @@ describe('profileNameProblems', () => {
     ['a red heart, which is a heart and a variation selector', '\u2764\ufe0f'],
     ['a name with a red heart', 'Ana \u2764\ufe0f'],
     ['an ideograph with a supplementary variation selector', '\u845b\u{E0100}'],
+    // The three flags that are written with tag characters, alone and inside a name.
+    ['the flag of England', flag('gbeng')],
+    ['the flag of Scotland', flag('gbsct')],
+    ['the flag of Wales', flag('gbwls')],
+    ['a name with the flag of England', `Ana ${flag('gbeng')} Lima`],
+    ['a name with the flag of Scotland', `Ana ${flag('gbsct')}`],
+    ['a name with the flag of Wales', `${flag('gbwls')} Ana`],
+    ['a flag whose tags hold digits', flag('fr75')],
   ])('passes %s', (_name, name) => {
     expect(profileNameProblems(name)).toEqual([])
   })
@@ -432,6 +443,12 @@ describe('profileNameProblems', () => {
     ['a delete (U+007F)', 'Ana\u007fLima'],
     ['a line separator (U+2028)', 'Ana\u2028Lima'],
     ['a paragraph separator (U+2029)', 'Ana\u2029Lima'],
+    ['a tag character with no black flag before it', 'Ana\u{E0067}'],
+    ['a flag with no cancel tag', `Ana ${flag('gbwls').replace('\u{E007F}', '')}`],
+    ['a cancel tag alone', 'Ana\u{E007F}'],
+    ['a black flag and a cancel tag with no tag between them', `Ana ${flag('')}`],
+    ['a tag sequence after another character than the black flag', flag('gbwls').replace('\u{1F3F4}', 'A')],
+    ['a tag for a capital letter (U+E0041)', flag('A')],
   ])('refuses %s, which a reader could not see', (_name, name) => {
     expect(profileNameProblems(name)).toEqual([RULE.hidden])
   })
@@ -472,6 +489,11 @@ describe('profileNameProblems', () => {
     ['two variation selectors in a row', 'Ana \u2764\ufe0f\ufe0f'],
     ['a variation selector after a space', 'Ana \ufe0fLima'],
     ['a variation selector after a joiner', 'Ana\u200d\ufe0fLima'],
+    ['a variation selector after a flag\u2019s cancel tag', `${flag('gbwls')}\ufe0f`],
+    ['only a Khitan filler (U+16FE4)', '\u{16FE4}'],
+    ['a Khitan filler inside a name', 'Ana\u{16FE4}Lima'],
+    ['only a musical null notehead (U+1D159)', '\u{1D159}'],
+    ['a musical null notehead inside a name', 'Ana \u{1D159} Lima'],
   ])('refuses %s, which shows as nothing', (_name, name) => {
     expect(profileNameProblems(name)).toEqual([RULE.blank])
   })

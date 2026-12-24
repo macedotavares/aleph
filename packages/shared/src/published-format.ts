@@ -28,17 +28,27 @@ const HIDDEN = /(?![\u200C\u200D])[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u
 const LOOSE_JOINER = /(?<=^|[\p{White_Space}\p{Cc}\p{Cf}\p{Zl}\p{Zp}])[\u200C\u200D]|[\u200C\u200D](?=$|[\p{White_Space}\p{Cc}\p{Cf}\p{Zl}\p{Zp}])/u
 /**
  * A character that shows as nothing: one Unicode calls default ignorable (the Hangul fillers and
- * the combining grapheme joiner among them), or the blank braille pattern. A name made of them
- * would be blank on screen. `HIDDEN` refuses the control and format ones, and `LOOSE_SELECTOR`
- * judges the variation selectors by what stands before them.
+ * the combining grapheme joiner among them), or one of three it doesn't call so: the blank braille
+ * pattern, the Khitan small script filler (U+16FE4) and the musical null notehead (U+1D159). A
+ * name made of them would be blank on screen. `HIDDEN` refuses the control and format ones, and
+ * `LOOSE_SELECTOR` judges the variation selectors by what stands before them. The Khitan filler
+ * stands outside the class because it is a combining mark.
  */
-const BLANK = /(?![\p{Cc}\p{Cf}\p{Zl}\p{Zp}\u{FE00}-\u{FE0F}\u{E0100}-\u{E01EF}])[\p{Default_Ignorable_Code_Point}\u2800]/u
+const BLANK = /(?![\p{Cc}\p{Cf}\p{Zl}\p{Zp}\u{FE00}-\u{FE0F}\u{E0100}-\u{E01EF}])(?:[\p{Default_Ignorable_Code_Point}\u2800\u{1D159}]|\u{16FE4})/u
+/**
+ * A flag written as an emoji tag sequence, as the flags of England, Scotland and Wales are: the
+ * black flag, one or more tag characters for digits and small letters, and the cancel tag. The
+ * tag characters are format characters, so `HIDDEN` reads a name with each such sequence cut
+ * back to its black flag, and refuses a tag character anywhere else.
+ */
+const FLAG_TAGS = /\u{1F3F4}[\u{E0030}-\u{E0039}\u{E0061}-\u{E007A}]+\u{E007F}/gu
 /**
  * A variation selector with no visible character directly before it: at the start of the name, or
- * after white space, a joiner or another selector. An emoji such as a red heart, and some
- * ideographs, need the selector after them. Any other unseen character before one has its own rule.
+ * after white space, a joiner, the cancel tag that ends a flag or another selector. An emoji such
+ * as a red heart, and some ideographs, need the selector after them. Any other unseen character
+ * before one has its own rule.
  */
-const LOOSE_SELECTOR = /(?<=^|\p{White_Space}|\u200C|\u200D|[\u{FE00}-\u{FE0F}\u{E0100}-\u{E01EF}])[\u{FE00}-\u{FE0F}\u{E0100}-\u{E01EF}]/u
+const LOOSE_SELECTOR = /(?<=^|\p{White_Space}|\u200C|\u200D|\u{E007F}|[\u{FE00}-\u{FE0F}\u{E0100}-\u{E01EF}])[\u{FE00}-\u{FE0F}\u{E0100}-\u{E01EF}]/u
 /** A UTF-16 surrogate with no partner: under the `u` flag a paired one is read as the character it makes. */
 const LONE_SURROGATE = /\p{Cs}/u
 /** White space by Unicode's own list, at a name's start or end. */
@@ -169,7 +179,7 @@ function nameProblems(name: unknown, at: string, out: string[]): void {
   if (chars < 1 || chars > PROFILE_NAME_CHARS) out.push(`${at} is not 1 to ${PROFILE_NAME_CHARS} characters`)
   if (name.normalize('NFC') !== name) out.push(`${at} is not in Unicode's NFC form, which the app writes`)
   if (LONE_SURROGATE.test(name)) out.push(`${at} holds half of a surrogate pair, which is not well-formed text`)
-  if (HIDDEN.test(name)) out.push(`${at} holds a control or format character, or a line or paragraph separator`)
+  if (HIDDEN.test(name.replace(FLAG_TAGS, '\u{1F3F4}'))) out.push(`${at} holds a control or format character, or a line or paragraph separator`)
   if (LOOSE_JOINER.test(name)) out.push(`${at} holds a zero-width joiner or non-joiner that is not between two visible characters`)
   if (BLANK.test(name) || LOOSE_SELECTOR.test(name)) out.push(`${at} holds a character that shows as nothing`)
   if (WHITE_AT_EDGE.test(name)) out.push(`${at} starts or ends with white space`)

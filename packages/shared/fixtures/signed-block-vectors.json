@@ -2165,6 +2165,62 @@
       "signer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
       "fingerprint": "58d93409efb36ad891f512bed2e7f2a5e856f2096f837e20295bd37440cafbc0",
       "canonical_hex": "7b22617574686f72223a2230616538636366323338346635623331393263323766306362346136653831313961656530666432636562383535376436623532343063306638616339303133222c226973737565645f6174223a22323032362d31322d32335431303a31353a30305a222c226e616d65223a22416e6120e29da4efb88f222c2276223a317d"
+    },
+    {
+      "name": "name-flag-wales",
+      "says": "The flag of Wales: a black flag, its tag characters and the cancel tag.",
+      "signed": {
+        "profile": {
+          "v": 1,
+          "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "name": "Ana 🏴\udb40\udc67\udb40\udc62\udb40\udc77\udb40\udc6c\udb40\udc73\udb40\udc7f",
+          "issued_at": "2026-12-23T10:15:00Z"
+        },
+        "sig": "10b39bf36796815f72cba739976f24ee87d7d4aae5d971b8f0a2398e97dc2cefd01e7ab04ff62f3ed35ea31e57f0a80a1c50693bc977482958cd09581ba68203",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "ok",
+      "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+      "signer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+      "fingerprint": "e03ca40191f8156007f6cc466e8f3bf0b20657c6fd3abf89c59021f71f22903a",
+      "canonical_hex": "7b22617574686f72223a2230616538636366323338346635623331393263323766306362346136653831313961656530666432636562383535376436623532343063306638616339303133222c226973737565645f6174223a22323032362d31322d32335431303a31353a30305a222c226e616d65223a22416e6120f09f8fb4f3a081a7f3a081a2f3a081b7f3a081acf3a081b3f3a081bf222c2276223a317d"
+    },
+    {
+      "name": "name-stray-tag",
+      "says": "A tag character with no black flag before it, which shows as nothing.",
+      "signed": {
+        "profile": {
+          "v": 1,
+          "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "name": "Ana\udb40\udc67",
+          "issued_at": "2026-12-23T10:15:00Z"
+        },
+        "sig": "422bc248dce93397700f7520fe1f52121d43596254bbf353458d89e54a47a80d43c95995d24147ce145094b000c5f97c6ae8c22b700e146ec1efcd3e18ba100f",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "malformed"
     }
   ]
 }
