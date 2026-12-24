@@ -12,7 +12,7 @@ import { fieldsParentOfPlacement, reconcileTagFields } from './typed-field-rows.
 import { assertAnchorStays, assertFramePlaceStays, assertNotIntoCalendar, assertCalendarStays } from './calendar-blocks.js'
 import { routeUnderTag, isTagBlock, isTagContainerOnTag } from './tag-routing.js'
 import { positionAfterLast } from './positions.js'
-import { assertNotIntoLibrary, reconcileLibraryFiling, libraryPositionAt } from './library-filing.js'
+import { assertNotIntoLibrary, reconcileBelow, reconcileLibraryFiling, libraryPositionAt } from './library-filing.js'
 import { assertCanPlaceUnderProperties, assertCanEnterProperties, leaveProperties, ensureDefinitionRow } from './properties-anchor.js'
 import { noteCopyMoved } from './template-declines.js'
 import { isHeldInTrash, settleHeldNode } from './trash-held.js'
@@ -151,6 +151,16 @@ function assertTagRowsStay(ctx: Ctx, before: PlacedAt, requestedParentId: string
   }
 }
 
+/**
+ * Out of the Library (to Home), or under a parent that is gone: where the
+ * node sits changed, so does whether it is filed; and under a new parent,
+ * what stands under it may have changed whether it is live (#2001).
+ */
+function refileMoved(ctx: Ctx, before: PlacedAt, newParentId: string | null): void {
+  if (before.parent_id === newParentId) reconcileLibraryFiling(ctx, before.block_id)
+  else reconcileBelow(ctx, [before.block_id])
+}
+
 /** Where a move lands, once the tag and the Library have had their say; refused when it would cut a block off. */
 function moveTarget(
   ctx: Ctx,
@@ -266,9 +276,7 @@ export function movePlacement(
     throw AppError.notFound(placementId)
   }
   if (entering) ensureDefinitionRow(ctx.db, before.block_id, clockNow())
-  // Out of the Library (to Home), or under a parent that is gone: where the
-  // node sits changed, so does whether it is filed.
-  if (!restoringLibrary) reconcileLibraryFiling(ctx, before.block_id)
+  if (!restoringLibrary) refileMoved(ctx, before, newParentId)
   const toFields = fieldsParentOfPlacement(ctx, placementId)
   if (fromFields !== null) reconcileTagFields(ctx, fromFields)
   if (toFields !== null && toFields !== fromFields) reconcileTagFields(ctx, toFields)

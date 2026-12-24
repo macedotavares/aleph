@@ -751,24 +751,35 @@ function standInTarget(db: Database, blockId: string): string | null {
   return parseOrgLink(content.trim())?.uuid ?? null
 }
 
-/**
- * After a block went into the trash or came back: everything under it
- * changed whether it is live, so every node below with a place of its own
- * elsewhere, and every node a row below stands in for, is looked at again.
- */
+/** After a block went into the trash or came back: `reconcileBelow` from it. */
 export function reconcileSubtree(ctx: Ctx, rootId: string): void {
-  const { db } = ctx
-  const childrenOf = statement(db, 'SELECT block_id FROM placements WHERE parent_id = ?', { pluck: true })
-  const below = new Set<string>()
-  const frontier = [rootId]
-  while (frontier.length > 0) {
-    const id = present(frontier.pop())
-    if (below.has(id)) continue
-    below.add(id)
-    for (const child of childrenOf.all(id) as string[]) frontier.push(child)
-  }
-  // And every node a value below names: its holder came or went.
-  reconcileLibraryFilingOf(ctx, [...below, ...valueTargets(db, [...below])])
+  reconcileBelow(ctx, [rootId])
+}
+
+/**
+ * After rows went into the trash, came back or moved (#2001): what stands
+ * under them may have changed whether it is live, or whether a value's
+ * holder stands inside the value's subtree. The rows, and of what stands
+ * below them, each node whose filing a place's liveness can change: one in
+ * two places or more (the Library's counted), one a field holds, a row that
+ * stands in for a node, and every node a value below names. A row in one
+ * place that no field holds keeps its filing: a walk of 25,000 rows asked
+ * each one's liveness. One statement for every root.
+ */
+export function reconcileBelow(ctx: Ctx, rootIds: readonly string[]): void {
+  const ids = statement(
+    ctx.db,
+    `WITH RECURSIVE below(id) AS (SELECT value FROM json_each(?)
+       UNION SELECT p.block_id FROM placements p JOIN below ON p.parent_id = below.id)
+     SELECT id FROM below WHERE id IN (SELECT value FROM json_each(?))
+        OR (SELECT COUNT(*) FROM placements WHERE block_id = below.id) > 1
+        OR EXISTS (SELECT 1 FROM block_property_values WHERE ref_block_id = below.id)
+        OR EXISTS (SELECT 1 FROM blocks WHERE id = below.id AND ltrim(content, char(32, 9, 10, 13)) LIKE '[[%')
+     UNION SELECT v.ref_block_id FROM below JOIN block_properties bp ON bp.block_id = below.id
+       JOIN block_property_values v ON v.property_id = bp.id WHERE v.ref_block_id IS NOT NULL`,
+    PLUCK,
+  ).all(JSON.stringify(rootIds), JSON.stringify(rootIds)) as string[]
+  reconcileLibraryFilingOf(ctx, ids)
 }
 
 /**

@@ -64,7 +64,7 @@ import { relabelSince } from '../services/labels.js'
 import { blocksAtOrBelow, lineageOf } from '../services/tag-lineage.js'
 import { joinTag } from '../services/tag-join.js'
 import { reconcileTaskFieldsAtLoad } from '../services/tag-tasks.js'
-import { fileUnplacedRows, reconcileLibraryFilingOf, reconcileSubtree } from '../services/library-filing.js'
+import { fileUnplacedRows, reconcileBelow, reconcileLibraryFilingOf } from '../services/library-filing.js'
 import { cascadeTrashTemplateCopies } from '../services/trash.js'
 import { settleTrashHeld } from '../services/trash-held.js'
 
@@ -301,8 +301,18 @@ export function* settleMergeSteps(ctx: Ctx, now: number, touched: MergeTouched):
     reconcileLibraryFilingOf(ctx, part)
     yield
   }
-  for (const part of inParts(trashed, STEP_IDS / 4)) {
-    for (const id of part) reconcileSubtree(ctx, id)
+  // What stands under a row the take put in the trash, took out or moved
+  // (#2001): walked once from the rows none of the others holds, so a
+  // pasted tree is walked from its top alone.
+  const moved = new Set([...placed, ...trashed])
+  const tops: string[] = []
+  const parentsOf = statement(db, 'SELECT parent_id FROM placements WHERE block_id = ?', { pluck: true })
+  for (const part of inParts([...moved], READ_IDS)) {
+    for (const id of part) if (!(parentsOf.all(id) as Array<string | null>).some((p) => p !== null && moved.has(p))) tops.push(id)
+    yield
+  }
+  for (const part of inParts(tops, STEP_IDS / 4)) {
+    reconcileBelow(ctx, part)
     yield
   }
 }
