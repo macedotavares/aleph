@@ -471,9 +471,11 @@ const HANDLERS: Handlers = {
     // before, when nothing else held it) comes back as the value takes it.
     if (dir === 'undo') {
       if (cmd.oldRefBlockId !== null) {
-        // A value the pick listed in the Trash comes back with the text it held at the pick.
+        // A value the pick listed in the Trash comes back with the text it held at the pick. The value takes
+        // back the node it held as it stands: a typed link's typing, in the same step, goes back after (#1928).
         const back = await svc.rebindPropertyValueRef(cmd.valueId, cmd.oldRefBlockId, cmd.oldLabel, (cmd.trashedOld ?? null) !== null, {
           back: cmd.replacedOld ?? null,
+          exact: true,
         })
         cmd.trashedNew = back.trashed
       }

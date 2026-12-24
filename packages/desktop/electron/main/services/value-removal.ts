@@ -178,6 +178,11 @@ export function bringBackRemovedNode(ctx: Ctx, trashed: string): void {
  * Trash with the text it held at the pick (the text it was entered with,
  * when it held a typed link), its Library entry gone again
  * (unless a Restore since brought it back, which keeps it).
+ *
+ * With `exact`, on an undo, the value takes back its node as it stands. A
+ * link typed over the value is one step with its typing, whose undo takes
+ * the text back after the rebind's: bound by the link the node still held,
+ * the value went to the link's node, and nothing held its own (backlog #1928).
  */
 export function rebindValue(
   ctx: Ctx,
@@ -185,7 +190,7 @@ export function rebindValue(
   newRefBlockId: string,
   label: string,
   fromTrash: boolean,
-  { entered = null, back = null }: RebindText = {},
+  { entered = null, back = null, exact = false }: RebindText = {},
 ): ReboundValue {
   return ctx.db.transaction((): ReboundValue => {
     const { db } = ctx
@@ -197,13 +202,13 @@ export function rebindValue(
         if (!elsewhere) statement(db, 'DELETE FROM placements WHERE block_id = ? AND parent_id = ?').run(newRefBlockId, LIBRARY_BLOCK_ID)
         setText(ctx, newRefBlockId, back)
       }
-      return { ...rebindPropertyValueRef(ctx, valueId, newRefBlockId, label, false), replaced: null }
+      return { ...rebindPropertyValueRef(ctx, valueId, newRefBlockId, label, { exact }), replaced: null }
     }
 
     const old = statement(db, 'SELECT ref_block_id FROM block_property_values WHERE id = ?', PLUCK).get(valueId) as string | null | undefined
     // The value's row stays: its row and field are the same after the rebind.
     const from = valueFromOf(db, valueId)
-    const rebound = rebindPropertyValueRef(ctx, valueId, newRefBlockId, label, fromTrash)
+    const rebound = rebindPropertyValueRef(ctx, valueId, newRefBlockId, label, { fromTrash, exact })
     if (old === null || old === undefined) return { ...rebound, replaced: null }
     const text = entered === null || entered.replace(/[\u200B\uFEFF]/gu, '').trim() === '' ? null : entered
     const replaced = trashReplacedNode(ctx, old, from, rebound.trashed === old, text)

@@ -615,8 +615,13 @@ const LAST_PATHS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check: C
       updateBlock(ctx, director, `[[id:${PROJECT}][Project]]`, null)
       check('the value’s text written over with a link')
       // A text that is one link binds the value to its node, here with no text handed over: the old node goes to the Trash with its row.
-      rebindValue(ctx, value, PROJECT, 'Project', false)
+      const left = rebindValue(ctx, value, PROJECT, 'Project', false)
       check('the value bound to the link’s node, as leaving the cell binds it')
+      // The cell's one step, the typing and the rebind, undone as it replays backwards (backlog #1928): the value
+      // bound back to its node exactly, the node holding the link still, then the typing taken back.
+      rebindValue(ctx, value, director, '', left.trashed !== null, { back: left.replaced ?? null, exact: true })
+      updateBlock(ctx, director, 'A director', null)
+      check('undone: the value back on its node, as it was before the typing')
     },
   ],
   [
@@ -632,8 +637,11 @@ const LAST_PATHS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check: C
       // As leaving the cell does (`PropertyValueOutlineItem`'s blur), the text it held when entered handed over, as a pick hands it.
       const left = rebindValue(ctx, value, PROJECT, 'Project', false, { entered: 'A director' })
       check('the cell left: the old value in the Trash as it was entered, its row under it')
-      rebindValue(ctx, value, director, '', true, { back: left.replaced ?? null })
+      // Undone and done again as the cell's one step replays, the typing in it (backlog #1928).
+      rebindValue(ctx, value, director, '', true, { back: left.replaced ?? null, exact: true })
+      updateBlock(ctx, director, 'A director', null)
       check('undone: the old value back in its field')
+      updateBlock(ctx, director, `[[id:${PROJECT}][Project]]`, null)
       rebindValue(ctx, value, PROJECT, 'Project', false, { entered: 'A director' })
       check('done again')
       restoreFromTrash(ctx, director)

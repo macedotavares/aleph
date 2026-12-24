@@ -213,6 +213,31 @@ class HistoryStore {
     if (top.commands.length === 0) this.past.pop()
   }
 
+  /**
+   * Fold into the step on top the typing in `blockId` just beneath it: its
+   * runs back to the one that began on `from`, the text the block held when
+   * its editor was entered, or every run of it on top when there is no text.
+   * For a step that ends an edit the typing was part of: a link typed over a
+   * value binds the value to the link's node when the cell is left, and one
+   * undo puts the value back as the cell was entered (backlog #1928). The
+   * typing goes first, as it ran, so an undo takes the step back before it.
+   * Another step beneath, another block's typing or a stale run ends the walk.
+   */
+  joinTyping(blockId: string, from: string | null): void {
+    if (this.active || this.busy || this.future.length > 0) return
+    const top = this.past[this.past.length - 1]
+    let at = this.past.length - 1
+    while (at > 0) {
+      const below = present(this.past[at - 1])
+      if (below.label !== 'typing' || below.primaryBlockId !== blockId || below.stale === true) break
+      at--
+      if (from !== null && below.commands.some((c) => c.kind === 'updateBlock' && c.blockId === blockId && c.before === from)) break
+    }
+    if (top === undefined || at === this.past.length - 1) return
+    const typing = this.past.splice(at, this.past.length - 1 - at)
+    top.commands = [...typing.flatMap((b) => b.commands), ...top.commands]
+  }
+
   hasRedo(): boolean {
     return this.future.length > 0
   }

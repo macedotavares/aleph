@@ -421,6 +421,32 @@ test.describe('mentions and pills', () => {
     })
   })
 
+  // A link typed into a new value, then the cell left (backlog #1928): the
+  // cell was entered empty, so it hands over no text, and one Cmd+Z takes the
+  // link back with its typing, the value on its own node again, empty. Before,
+  // the undo bound the value to the link's node again, and nothing held its own.
+  test('Cmd+Z takes back a link typed into a new value in one step', async () => {
+    const ws = await launchWith(VALUE_EDITING)
+    const { page } = ws
+    try {
+      await openDraft(page)
+      await addValueTo(page, 'status')
+      await page.keyboard.type('@Anchor')
+      await page.waitForTimeout(900)
+      await expect(page.locator('.mention-autocomplete').first()).toContainText('Anchor target')
+      await page.keyboard.press('ArrowDown')
+      await page.keyboard.press('Enter')
+      await page.locator('.hoist-title, .section-title').first().click()
+      await expect.poll(() => propertyTexts(workspaceText(ws.dir), 'status').join('\n')).toContain('Anchor target')
+      await page.keyboard.press('ControlOrMeta+z')
+      await expect(valuesOf(page, 'status')).toHaveCount(1)
+      await expect(valuesOf(page, 'status').first()).toHaveText('')
+      await expect.poll(() => propertyTexts(workspaceText(ws.dir), 'status').join('\n')).not.toContain('Anchor target')
+    } finally {
+      await ws.close()
+    }
+  })
+
   test('the row carries a bullet and a context menu like any block row', async () => {
     await withDraft(async (page) => {
       await typeAValue(page, 'shipped')
