@@ -32,9 +32,7 @@ export function positionAfterLast(db: Database, parentId: string): string {
 
 /** A key before every sibling under `parentId`. */
 export function positionBeforeFirst(db: Database, parentId: string): string {
-  const first = db
-    .prepare('SELECT MIN(position) FROM placements WHERE parent_id = ?')
-    .pluck()
+  const first = statement(db, 'SELECT MIN(position) FROM placements WHERE parent_id = ?', { pluck: true })
     .get(parentId) as string | null
   try {
     return generateKeyBetween(null, first)

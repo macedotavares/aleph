@@ -413,7 +413,7 @@ export class Translator {
 
     // What the index holds now, by id.
     const blocks = new Set(get('block'))
-    const holder = this.db.prepare('SELECT block_id FROM block_properties WHERE id = ?').pluck()
+    const holder = statement(this.db, 'SELECT block_id FROM block_properties WHERE id = ?', { pluck: true })
     for (const row of get('value')) {
       const h = holder.get(row) as string | undefined
       if (h !== undefined) blocks.add(h)
