@@ -203,12 +203,17 @@ export function useRowStructure(props: OutlineItemProps, fromShape: ReturnType<t
   // so their hold still goes out.
   const filterAbove = useListFilter()
   const filterHere = item.block.view?.where != null && !isSearchKind ? item.block.id : filterAbove === LIBRARY_BLOCK_ID ? null : filterAbove
+  // The list reads under the list above it that filters, or under its own:
+  // the main process applies the list's own filter where it has one, so a
+  // filter set or cleared changes no read, and its rows land with the view
+  // (U4, drift 5).
+  const readUnder = filterAbove === null || filterAbove === LIBRARY_BLOCK_ID ? item.block.id : filterAbove
   const {
     items: storedChildren,
     loading: childrenLoading,
     held: childrenHeld,
     want: wantChildren,
-  } = useChildren(item.block.id, readsChildren, filterHere !== null ? { within: filterHere } : undefined)
+  } = useChildren(item.block.id, readsChildren, { within: readUnder })
   // A long list open here shows its first rows, and a press for the next
   // (EA10, docs/plans/ea10-long-lists-by-window.md, §5): the rows it holds
   // are the list's first, and these many more follow.
