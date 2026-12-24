@@ -64,6 +64,22 @@ const SOURCE =
   plain.heading(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
   plain.heading(3, 'Pages', PAGES, ':TYPE: number\n:MULTI: false\n')
 
+// Test C's workspace: a search for #book pinned in the sidebar, which lists
+// the newest edit first: Delta, then Gamma, until Gamma's value is typed.
+const SHELF = id(5)
+const DELTA = id(6)
+const ROOT = plain.heading(1, 'Root', '00000000-0000-0000-0000-000000000001')
+const HOME = plain.heading(2, 'Home', '00000000-0000-0000-0000-000000000008')
+const PINNED_SOURCE = SOURCE.replace(
+  ROOT + HOME,
+  ROOT +
+    plain.heading(2, 'Favorites', '00000000-0000-0000-0000-000000000006') +
+    `*** [[id:${SHELF}][Books lately]]\n` +
+    HOME +
+    plain.heading(3, 'Books lately', SHELF, ':KIND: search\n:QUERY: {"filter":{"kind":"tag","op":"has-any","tags":["book"]}}\n') +
+    at('[2026-03-15 Sun 09:00]').heading(3, 'Delta  :book:', DELTA),
+)
+
 declare global {
   interface Window {
     /** The window's counters (`ALEPH_AUDIT=1`, src/lib/audit.ts). */
@@ -124,8 +140,11 @@ test('a list sorted by Date edited moves the row of a node whose value is typed,
   }
 })
 
-/** What a keystroke in Gamma's own page drew and asked for, as the window and the main process counted it. */
-async function typedOnGammasPage(ws: Workspace): Promise<{ renders: AuditRenderer; calls: Array<{ channel: string; args: unknown }> }> {
+/** What a keystroke in Gamma's own page drew and asked for, as the window and the main process counted it; `ready` runs once the page shows. */
+async function typedOnGammasPage(
+  ws: Workspace,
+  ready: () => Promise<void> = async () => {},
+): Promise<{ renders: AuditRenderer; calls: Array<{ channel: string; args: unknown }> }> {
   const { app, page } = ws
   await gotoSection(page, 'Notebook')
   // The node opens as a page from Cmd+F: its fields, then its rows.
@@ -136,6 +155,7 @@ async function typedOnGammasPage(ws: Workspace): Promise<{ renders: AuditRendere
   const value = main(page).locator(`.property-field-values[data-field-property-id="${PAGES}"] .block-editor-input`).first()
   await expect(value).toHaveText('12')
   await expect(main(page).locator('.outline-item-row[data-row-block-id^="fe000000-0000-4000-a000-00000000002"]')).toHaveCount(CHILDREN)
+  await ready()
   await tapInvokes(app, 'fieldEditCalls', { record: ['get_block', 'list_recent_nodes', 'execute_search_query'] })
   await value.click()
   await page.keyboard.press(lineEndKey)
@@ -171,6 +191,41 @@ test("a keystroke in a value doesn't render the page's other rows again or read 
     expect(rowRenders, summary).toBeLessThanOrEqual(CHILDREN)
     expect(reads, summary).toHaveLength(0)
     expect(recent.length, summary).toBeLessThanOrEqual(1)
+  } finally {
+    await ws.close()
+  }
+})
+
+/** The pinned search's results in the order the sidebar shows them. */
+const shelfOrder = (page: Page): Promise<string[]> =>
+  page
+    .locator('.sidebar-pin', { has: page.locator(`.outline-item-row[data-row-block-id="${SHELF}"]`) })
+    .evaluate(
+      (root, ids) =>
+        [...root.querySelectorAll('.outline-item-row[data-row-block-id]')]
+          .map((el) => el.getAttribute('data-row-block-id') ?? '')
+          .filter((block) => ids.includes(block)),
+      [DELTA, GAMMA],
+    )
+
+test("a pinned search the keystroke reorders lets the sidebar's rows travel, and the page's rows don't draw again", async () => {
+  const ws = await launch(PINNED_SOURCE, { env: { ALEPH_AUDIT: '1', ALEPH_VERIFY_CHANGES: '0' } })
+  try {
+    const { page } = ws
+    let sidebarRows = 0
+    const { renders } = await typedOnGammasPage(ws, async () => {
+      await page.locator(`.sidebar-pin .outline-item-row[data-row-block-id="${SHELF}"] .outline-item-bullet`).first().click()
+      await expect.poll(() => shelfOrder(page)).toEqual([DELTA, GAMMA])
+      sidebarRows = await page.locator('.sidebar .outline-item-row').count()
+    })
+    // Gamma is the newest edit now, so the search lists it first: its rows travel in the sidebar.
+    await expect.poll(() => shelfOrder(page)).toEqual([GAMMA, DELTA])
+    // The travel reaches the sidebar's rows alone: before #1910's render fix every row of the window heard it.
+    const heard = (renders.notified['row-travel'] ?? 0) + (renders.notified['row-travel:'] ?? 0)
+    const summary = `travel heard by ${heard} rows, sidebar rows ${sidebarRows}, rendered ${JSON.stringify(renders.commits.byComponent)}`
+    console.log(summary)
+    expect(heard, summary).toBeGreaterThan(0)
+    expect(heard, summary).toBeLessThanOrEqual(sidebarRows)
   } finally {
     await ws.close()
   }
