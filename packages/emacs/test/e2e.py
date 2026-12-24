@@ -149,6 +149,7 @@ try:
              f'(and (equal buffer-file-name "{ws}/assets/boat.png") (> (buffer-size) 0) (= 2 (length (window-list))))')
         step('and q comes back', lambda: type_('q'), f'(and (string-search "First day note" {SEEN}) t)')
         step('a day in the Calendar opens on a click', lambda: (ev('(aleph-calendar)'), press(*at('5 January'))), f'(and (string-search "First day note" {SEEN}) t)')
+        step('and the line Aleph ends a file it saved with is no row’s note there', lambda: None, f'(let ((s {SEEN})) (and (string-search "boat.png" s) (not (string-search "Written by Aleph" s)) (equal "•" (save-excursion (goto-char (point-min)) (search-forward "boat.png") (beginning-of-line) (skip-chars-forward "*") (seq-some (lambda (o) (overlay-get o (quote display))) (overlays-at (1- (point))))))))')
         for key, name in (('s-1', 'calendar'), ('s-2', 'notebook'), ('s-5', 'library'), ('s-6', 'tags'), ('s-7', 'properties'), ('s-8', 'trash'), ('s-!', 'today')):
             check(f'{key} is {name}', ev(f'(eq (key-binding (kbd "{key}")) (quote aleph-{name}))'), 't')
     if PART in ('all', 'saves'):

@@ -128,10 +128,10 @@ describe('the fields Aleph fills in, on the phone (backlog #1774)', () => {
     const { db, ctx } = workspace()
     try {
       const s = snapshotOf(ctx)
-      expect(s.fields[MADE]).toEqual({ name: 'made', type: 'date', multi: false, dateShow: 'both', setBy: 'created' })
+      expect(s.fields[MADE]).toEqual({ name: 'made', label: 'Made', type: 'date', multi: false, dateShow: 'both', setBy: 'created' })
       expect(s.fields[FINISHED]?.setBy).toBe('done')
       expect(s.fields[TOUCHED]?.setBy).toBe('edited')
-      expect(s.fields[STAGE]).toEqual({ name: 'stage', type: 'free', multi: false })
+      expect(s.fields[STAGE]).toEqual({ name: 'stage', label: 'Stage', type: 'free', multi: false })
       // What the phone works the values out from: the node's own times, and the roof's tick.
       expect(present(s.nodes[ROOF]).closedAt).toBeTypeOf('number')
       expect(present(s.nodes[FENCE]).closedAt).toBeUndefined()

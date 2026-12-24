@@ -4,6 +4,7 @@ import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, dropEdit, generat
 import { editAtKey } from '../../services/outline-edit.js'
 import { wrapperFor } from '../../lib/clone-wrapper.js'
 import { markTouched } from '../../lib/undo-mark.js'
+import { forgetDropOrigins, recordDropOrigins } from '../../lib/drop-origin.js'
 import { localDataService } from '../../services/local-data-service.js'
 import { moveIntoSortedList } from '../../lib/sort-off.js'
 import { useDropClones } from '../../hooks/useDropClones.js'
@@ -108,6 +109,11 @@ function hostToOpen(target: DropTarget, hostPlacementId: string | null): string 
 /** The block a drop focuses: the first dragged, unless it landed in a collapsed row where it is not drawn. */
 function focusAfterDrop(state: DragState, target: DropTarget): string | null {
   return target.intoCollapsed === true ? null : (state.draggedBlockIds[0] ?? null)
+}
+
+/** A drop whose rows are drawn where they land: valid, and not into a folded row. */
+function landsInSight(target: DropTarget | null): boolean {
+  return target !== null && !target.invalid && target.intoCollapsed !== true
 }
 
 /**
@@ -550,6 +556,9 @@ export function useOutlinerDnD({
     function endDrag(performMove: boolean, clone = false) {
       const state = stateRef.current
       if (!state) return
+      // Where the dropped rows start their travel, measured now, before
+      // anything moves (lib/drop-origin.ts, U4 item D).
+      if (performMove && !clone && landsInSight(state.target)) recordDropOrigins(present(container), state.placementIds)
       if (state.scrollRaf !== null) {
         cancelAnimationFrame(state.scrollRaf)
         state.scrollRaf = null
@@ -572,7 +581,7 @@ export function useOutlinerDnD({
       // to turn the sort off first (V1, docs/plans/views.md). Rows dragged
       // in from elsewhere land in their sorted place.
       const within = state.startParentBlockIds.every((p) => p === target.newParentId)
-      if (within && !(await moveIntoSortedList(target.newParentId))) return
+      if (within && !(await moveIntoSortedList(target.newParentId))) { forgetDropOrigins(); return }
       // The typing before the drag is its own step, undone after the drop's,
       // as Enter's and Tab's are (`settleTextEdit`): left open, the next
       // undo closed it on top of the drop and took it back first.
@@ -730,11 +739,17 @@ export function useOutlinerDnD({
         foldedWash(target)?.()
         return
       }
+      // A drop through the main process lands after awaits, its rows drawn
+      // at their old places meanwhile: stood on the ghost only then, a row
+      // jumped there from its old place. It travels from its old place, as
+      // before, until every drop lands in the frame of its release
+      // (macedotavares/aleph-backlog#1924 lifts this).
+      forgetDropOrigins()
       // Cycle gate: only relevant when the target is a placement-tree drop
       // and the source carries blocks that could become their own ancestors.
       if (target.kind === 'placement' && state.draggedBlockIds.length > 0) {
         const cycle = await wouldCreateCycle(state.draggedBlockIds, target.newParentId)
-        if (cycle) return
+        if (cycle) { forgetDropOrigins(); return }
       }
       await outlinerCtx.runWithBlurSuppressed(async () => {
         await performPlacementToPlacement(state, target)
@@ -809,7 +824,7 @@ export function useOutlinerDnD({
         placementIds = [placementId]
         startParentBlockIds = [parentBlockId]
         ghostLabel = rowLabel(row)
-        if (!sel.has(rowKey)) clearSelection()
+        if (!sel.has(rowKey)) clearSelection('acted')
       }
 
       // A selection holding a year, a month or a day takes no drag (#1334).

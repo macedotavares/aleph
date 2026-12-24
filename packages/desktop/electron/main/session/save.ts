@@ -48,6 +48,9 @@ const SAVE_JOB_BYTES = 64 * 1024 * 1024
  */
 const HISTORY_MAX_WAIT_MS = 10 * 60_000
 
+/** How many of this session's last landed blobs it knows as its own versions (#1845): a sync copy comes from a write within the offline spell. */
+const OWN_BLOBS = 256
+
 export function installSave(s: SessionOpen): void {
   const { startSaveBytes } = s
 
@@ -97,8 +100,15 @@ export function installSave(s: SessionOpen): void {
     // holds until they follow it: a stop between leaves them unmarked (EA15b).
     s.last.unmark(changes.keys())
     const placed = (of: Map<string, string>) => new Map([...changes].map(([path, text]) => [path, text === null ? null : present(of.get(path))]))
-    const { wrote, gone } = landOrgFiles(s.folder, s.staging, placed(staged.files), blobs)
+    // Marked as Aleph's write where a document records how the computers' edits combine (#1845).
+    const { wrote, gone } = landOrgFiles(s.folder, s.staging, placed(staged.files), blobs, s.document !== null)
     recordOrgFiles(s.db, wrote, gone, unwritten, s.indexLoad, clockNow(), clean)
+    // This computer's own versions, the last few hundred: a sync copy of one goes, whoever writes the files (#1845).
+    for (const { blob } of wrote.values()) {
+      s.ownBlobs.delete(blob)
+      s.ownBlobs.add(blob)
+      if (s.ownBlobs.size > OWN_BLOBS) s.ownBlobs.delete(present(s.ownBlobs.values().next().value))
+    }
     // A renamed node whose every holder the files now hold leaves the list (EA15b part 2c).
     s.writer.landed(labels)
     // And the note, after the files that caught it up (EA15b part 2d).
@@ -601,6 +611,8 @@ export function installSave(s: SessionOpen): void {
         s.writer.landed(labels)
         s.syncLabelsNote()
         s.document?.rendered()
+        // A reload's operations, which found the files as the index renders them, still reach the log (#1845).
+        if (s.document?.pending() === true) s.document.saved()
         s.role.wrote(new Map(), trashRecord(s.db)?.sha256 ?? null)
         s.captures.written()
         const waits = s.versionWaits()

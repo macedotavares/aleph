@@ -10,7 +10,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
-import { joinFolder, namedByLayout, splitText } from '@aleph/org'
+import { joinFolder, namedByLayout, splitText, splitWrittenMark } from '@aleph/org'
 import { hostTimeZone, present } from '@aleph/shared'
 import { _electron as electron, type ElectronApplication, type Page } from 'playwright'
 import { quitApp } from '../test-support/quit-app.js'
@@ -716,7 +716,7 @@ export function writeWorkspaceText(dir: string, text: string): void {
   }
 }
 
-/** The org files of the workspace folder `dir`, by their paths in it. */
+/** The org files of the workspace folder `dir`, by their paths in it, each without its written mark (#1845). */
 export function workspaceFiles(dir: string): Map<string, string> {
   const out = new Map<string, string>()
   for (const place of ['', 'calendar', 'library']) {
@@ -728,7 +728,7 @@ export function workspaceFiles(dir: string): Map<string, string> {
     }
     for (const name of names) {
       const path = place === '' ? name : `${place}/${name}`
-      if (namedByLayout(path)) out.set(path, readFileSync(join(dir, path), 'utf8'))
+      if (namedByLayout(path)) out.set(path, splitWrittenMark(readFileSync(join(dir, path), 'utf8')).body)
     }
   }
   return out

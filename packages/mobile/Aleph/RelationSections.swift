@@ -88,7 +88,7 @@ private struct SectionHeading: View {
             .font(Face.text(.caption, weight: .semibold))
             .textCase(.uppercase)
             .tracking(0.5)
-            .foregroundStyle(Ink.faint)
+            .foregroundStyle(Ink.muted)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, 32)
             .padding(.bottom, 4)
@@ -140,11 +140,11 @@ struct FoldHeader: View {
                     .accessibilityHidden(true)
                 Text(verbatim: title)
                     .font(Face.text(.caption, weight: .semibold))
-                    .foregroundStyle(Ink.faint)
+                    .foregroundStyle(Ink.muted)
                 if let count {
                     Text(verbatim: "  (\(count))")
                         .font(Face.text(.caption))
-                        .foregroundStyle(Ink.ghost)
+                        .foregroundStyle(Ink.muted)
                 }
             }
             .padding(.vertical, tight ? 6 : 11)

@@ -747,7 +747,7 @@ zero-width spaces are the file's: one alone is an escape, a pair is one."
 (defun aleph--decorate ()
   "Hide the drawers and draw the bullets.
 A dot has nothing under it, a ring is a search, an arrow says what is folded."
-  (let* ((file buffer-file-name) (rows (and file (aleph--rows aleph-root))) (index (and file (aleph--index rows))))
+  (let* ((file buffer-file-name) (rows (and file (aleph--rows aleph-root))) (index (and file (aleph--index rows))) (mark nil))
     (save-excursion
       (save-restriction
         (widen)
@@ -759,6 +759,13 @@ A dot has nothing under it, a ring is a search, an arrow says what is folded."
         (when (re-search-forward "^#\\+title: *" nil t)
           (let ((o (make-overlay (line-beginning-position) (point))))
             (overlay-put o 'aleph t) (overlay-put o 'display "")))
+        ;; The line Aleph ends a file it saved with (#1845) is its record of
+        ;; that save, no note of the last row: hidden, as the drawers are.
+        (goto-char (point-max))
+        (when (and (re-search-backward "^# Written by Aleph: [0-9a-f]\\{40\\}$" nil t)
+                   (save-excursion (forward-line 1) (eobp)))
+          (setq mark (point))
+          (aleph--hide (max (point-min) (1- (point))) (line-end-position)))
         (goto-char (point-min))
         (while (re-search-forward "^\\(\\*+\\) \\(?:\\(?:TODO\\|DONE\\) \\)?" nil t)
           (let* ((title (point)) (eol (line-end-position)) (star (1- (match-end 1)))
@@ -796,7 +803,7 @@ A dot has nothing under it, a ring is a search, an arrow says what is folded."
             (overlay-put o 'keymap aleph-bullet-map)
             (overlay-put o 'pointer 'hand)
             (cond (search (overlay-put o 'display "○"))
-                  ((not (or kids (save-excursion (goto-char body) (skip-chars-forward " \t\n") (< (point) next))))
+                  ((not (or kids (save-excursion (goto-char body) (skip-chars-forward " \t\n") (< (point) (min next (or mark next))))))
                    (overlay-put o 'display "•"))
                   (t (overlay-put o 'aleph-arrow t)))
             (goto-char eol)))
