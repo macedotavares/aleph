@@ -206,7 +206,9 @@ test('the row under a value opens under the holder, then the value', async () =>
 // #70, the answer of 2026-12-23): leaving the cell sends the old value to the
 // Trash with its row, as a pick does, listed as the cell held it when it was
 // entered, and Cmd+Z puts it back in its field. Before, the old value was
-// held by nothing, the files wrote it nowhere, and Cmd+Z left the link.
+// held by nothing, the files wrote it nowhere, and Cmd+Z left the link. The
+// typing and the rebind are one step (backlog #1928): before, a second Cmd+Z
+// took back the typing alone, after the value was back already.
 const FILM = id(20)
 const DIRECTOR = id(21)
 const MET = id(22)
@@ -229,7 +231,7 @@ const trashFile = (ws: Workspace) => {
   }
 }
 
-test('a value whose rows are all deleted goes to the Trash with them when a link typed over it leaves the cell, and Cmd+Z puts it back', async () => {
+test('a value whose rows are all deleted goes to the Trash with them when a link typed over it leaves the cell, and one Cmd+Z puts it back', async () => {
   const ws = await launchWith(ONE_ROW)
   try {
     const { page } = ws
@@ -273,6 +275,11 @@ test('a value whose rows are all deleted goes to the Trash with them when a link
     await expect(entries).toHaveCount(1)
     await expect(title).toHaveText('met at the festival')
     await expect.poll(() => valueLinks(org(ws), FILM)).toMatch(new RegExp(`^:resumo: \\[\\[id:${DIRECTOR}\\]`, 'u'))
+
+    // The typing went with it, so the next Cmd+Z takes back the step before, the row's delete.
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect(entries).toHaveCount(0)
+    await expect.poll(() => valueLinks(org(ws), FILM)).toBe(`:resumo: [[id:${DIRECTOR}][Ines Varga]]\n`)
   } finally {
     await ws.close()
   }

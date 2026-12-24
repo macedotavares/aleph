@@ -81,7 +81,7 @@ describe('a value bound to another node', () => {
     const picked = typedIn(OTHER, 'https://morphineband.com/shop')
     rebindPropertyValueRef(ctx(), own.value, picked.node, 'https://morphineband.com/shop')
     // The picked node is the other page's value too, so the undo trashes nothing.
-    expect(rebindPropertyValueRef(ctx(), own.value, own.node, 'https://morphineband.com', true)).toEqual({ trashed: null })
+    expect(rebindPropertyValueRef(ctx(), own.value, own.node, 'https://morphineband.com', { fromTrash: true })).toEqual({ trashed: null })
     expect(inTrash(own.node)).toBe(false)
     expect(refOf(own.value)).toBe(own.node)
     expect(inTrash(picked.node)).toBe(false)
@@ -245,5 +245,57 @@ describe('a value whose rows are all in the Trash, written over by a typed link'
     restoreFromTrash(ctx(), row)
     expect(inTrash(row)).toBe(false)
     expect(entries()).toEqual([])
+  })
+})
+
+// A link typed over a value and the cell left, then undone (backlog #1928):
+// the cell's one step holds the typing and the rebind, and its undo binds the
+// value back to its node exactly, then takes the typing back. Before, the undo
+// bound the value to whatever the node's text linked to: while the node still
+// held the link (no text handed over, or a node something else holds), the
+// value went back to the link's node, and nothing held its own.
+describe('a link typed over a value, undone as the cell’s step undoes it', () => {
+  const LINK = `[[id:${OTHER}][Morphine, the album]]`
+  const entries = () => present(readTrashWindows(ctx(), [[0, 100]])[0]).rows.map((e) => e.ids[0])
+  const contentOf = (blockId: string) => db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(blockId)
+
+  /** The value typed from `before` into the link, the cell left handing over `entered`, and the step undone as its commands replay backwards. */
+  function typedOverAndUndone(before: string, entered: string | null, setUp: (node: string) => void = () => {}) {
+    const own = typedIn(PAGE, before)
+    setUp(own.node)
+    updateBlock(ctx(), own.node, LINK, null)
+    const left = rebindValue(ctx(), own.value, OTHER, 'Morphine, the album', false, { entered })
+    expect(refOf(own.value)).toBe(OTHER)
+    rebindValue(ctx(), own.value, own.node, '', left.trashed !== null, { back: left.replaced ?? null, exact: true })
+    updateBlock(ctx(), own.node, before, null)
+    return own
+  }
+
+  it('puts a value typed into from empty back on its own node, empty', () => {
+    const own = typedOverAndUndone('', '')
+    expect(refOf(own.value)).toBe(own.node)
+    expect(inTrash(own.node)).toBe(false)
+    expect(contentOf(own.node)).toBe('')
+  })
+
+  it('and one whose rows are in the Trash, when the cell hands over no text, its row still an entry of its own', () => {
+    let row = ''
+    const own = typedOverAndUndone('Joaquim', null, (node) => {
+      row = createBlock(ctx(), 'met at the festival', null, node, 'a0').block.id
+      trashBlock(ctx(), row)
+    })
+    expect(refOf(own.value)).toBe(own.node)
+    expect(inTrash(own.node)).toBe(false)
+    expect(contentOf(own.node)).toBe('Joaquim')
+    expect(entries()).toEqual([row])
+  })
+
+  it('and one a row elsewhere links to, which the rebind left where it was', () => {
+    const own = typedOverAndUndone('Joaquim', 'Joaquim', (node) => {
+      createBlock(ctx(), `seen with [[id:${node}][Joaquim]]`, null, PAGE, 'a0')
+    })
+    expect(refOf(own.value)).toBe(own.node)
+    expect(inTrash(own.node)).toBe(false)
+    expect(contentOf(own.node)).toBe('Joaquim')
   })
 })
