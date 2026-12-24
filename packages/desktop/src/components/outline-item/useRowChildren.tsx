@@ -205,7 +205,7 @@ function TagSlotAddRow({ slotKind, parentBlockId, collapseKey, blockId, addTagSl
   // arrows passing by: a tag keeps its two, its row and its Fields.
   return (
     <AddBlockRow
-      label="Add field"
+      label="Add property"
       onAdd={add}
       onType={(char) => {
         void typeHeldKeysInto((editor) => editor.dataset.blockId !== undefined && editor.dataset.titleRow === undefined, add, char)

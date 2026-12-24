@@ -301,7 +301,7 @@ const UNCHECKED: Record<string, Handler> = {
   },
   get_missing_required_props: (c, x) => tagSchema.getMissingRequiredProps(c, a(x, 'blockId'), a(x, 'tag')),
   get_block_properties: (c, x) => blockProperties.getBlockProperties(c, a(x, 'blockId')),
-  // A field given by hand, before its first value (Add field…, docs/plans/ad-hoc-keys.md).
+  // A field given by hand, before its first value (Add property…, docs/plans/ad-hoc-keys.md).
   get_empty_field: (c, x) => blockProperties.getEmptyField(c, a(x, 'blockId'), a(x, 'propertyId')),
   // The named sections under a block's Properties (inverse relations).
   get_inverse_relations: (c, x) => entriesWindow.readInverseRelationsKept(c, a(x, 'blockId'), a(x, 'limit'), (x as { withMade?: boolean }).withMade === true),

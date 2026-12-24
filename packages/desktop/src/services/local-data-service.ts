@@ -410,7 +410,7 @@ export interface LocalDataService {
   reorderTagProperties(tag: string, orderedPropertyIds: string[]): Promise<void>
   getMissingRequiredProps(blockId: string, tag: string): Promise<MissingRequiredProp[]>
   getBlockProperties(blockId: string): Promise<BlockProperty[]>
-  /** A field given to a node by hand, before its first value (Add field…). */
+  /** A field given to a node by hand, before its first value (Add property…). */
   getEmptyField(blockId: string, propertyId: string): Promise<BlockProperty | null>
   getPlacementCount(blockId: string): Promise<number>
   getRenderingCount(blockId: string): Promise<number>
