@@ -1,6 +1,6 @@
 // What every part of the row shares: its props and the small helpers and constants beside the component.
 // Split out of OutlineItem.tsx (code health, CH3 step 4): the code is moved as it was.
-import { ANCHOR_BLOCK_IDS, listKey, type KeyEdit } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, FORMULA_KIND, listKey, type KeyEdit } from '@aleph/shared'
 import type { BlockWithPlacement } from '@aleph/shared'
 import type { BlockKind, Placement } from '@aleph/shared'
 import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react'
@@ -9,6 +9,8 @@ import type { MenuExtra } from '../BlockContextMenu.js'
 import { catalogAction } from '../../lib/action-catalog.js'
 import { eventMatches } from '../../lib/keymap.js'
 import { readActions } from '../../lib/action-registry.js'
+import { serializeEditorDOM } from '../../lib/editor-dom.js'
+import { keptFormula } from '../../lib/formula-text.js'
 import { type ViewAhead } from '../../contexts/DataVersion.js'
 import { useShownText } from '../../hooks/useShownText.js'
 
@@ -27,6 +29,28 @@ export const PROTECTED_IDS = ANCHOR_BLOCK_IDS
  */
 export function acrossSettings(a: Element | null, b: Element | null): boolean {
   return (a?.closest('.settings-row-children') ?? null) !== (b?.closest('.settings-row-children') ?? null)
+}
+
+/**
+ * The text each row in `under` holds in its editor, by block, as its save
+ * stores it (a formula in its kept form): the rows under the row whose
+ * editor is `rowEl`, which a delete at the key takes away with it. Their
+ * lists can lag the typing just saved, and an undo shows these (#1967). A
+ * row with no editor open under it keeps its list's text.
+ */
+export function typedUnder(rowEl: Element | null, under: ReadonlyMap<string, readonly BlockWithPlacement[]> | undefined): Map<string, string> {
+  const editors = new Map<string, HTMLElement>()
+  for (const el of rowEl?.closest('.outline-item')?.querySelectorAll<HTMLElement>('.block-editor-input[data-block-id]') ?? []) {
+    if (el.isContentEditable && el.dataset.blockId !== undefined) editors.set(el.dataset.blockId, el)
+  }
+  const texts = new Map<string, string>()
+  for (const row of [...(under?.values() ?? [])].flat()) {
+    const el = editors.get(row.block.id)
+    if (el === undefined) continue
+    const typed = serializeEditorDOM(el)
+    texts.set(row.block.id, row.block.kind === FORMULA_KIND ? keptFormula(typed) : typed)
+  }
+  return texts
 }
 
 // The children of a row whose surface shows none, one array for every render.

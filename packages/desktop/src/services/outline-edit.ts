@@ -37,7 +37,8 @@ export interface AtKey extends EditLanding {
   caretBefore?: number
   /**
    * The text each row the gesture takes away holds in its editor, by block,
-   * where its list may lag the typing just saved: what an undo brings back.
+   * the rows `under` it among them, where its list may lag the typing just
+   * saved: what an undo brings back.
    */
   texts?: ReadonlyMap<string, string>
   /** The lists under a row the gesture takes away, by key, as the window shows them: what an undo shows again with it. */
@@ -70,8 +71,9 @@ export function editAtKey(made: AtKey): boolean {
         : { ...row, block: { ...row.block, content, type: contentKind(content, row.block.kind ?? null) } }
     }
     step.rows = new Map([...(made.rows ?? []), ...[...(taken ?? [])].filter(([id]) => trashed.has(id)).map(([id, row]) => [id, asTyped(row)] as const)])
-    // And the rows under a row it took away, which come back with it (#1958).
-    if (made.under !== undefined) step.under = made.under
+    // And the rows under a row it took away, which come back with it
+    // (#1958), each with the text its editor held (#1967).
+    if (made.under !== undefined) step.under = new Map([...made.under].map(([key, list]) => [key, list.map(asTyped)] as const))
   }
   // A text written is the baseline the typing after it is measured from.
   for (const op of edit.ops) if (op.kind === 'text') historyStore.rebaseText(op.blockId, op.content)

@@ -20,8 +20,8 @@ Showing 50 of 872, most imported first.
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 44 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 43 files
 - `CODE_KIND` (const) packages/shared/src/types/block.ts, 40 files
+- `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 36 files
 - `Block` (interface) packages/shared/src/types/block.ts, 35 files
-- `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 35 files
 - `newBlockId` (function) packages/shared/src/block-id.ts, 34 files
 - `PrimitiveType` (type) packages/shared/src/types/block.ts, 32 files
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 30 files
@@ -198,7 +198,7 @@ Showing 60 of 1890, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2079, most imported first.
+Showing 60 of 2080, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 154 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 59 files
@@ -210,7 +210,7 @@ Showing 60 of 2079, most imported first.
 - `useNavigationContext` (function) packages/desktop/src/contexts/NavigationContext.tsx, 33 files
 - `useShownCheck` (const) packages/desktop/src/lib/shown-check.ts, 29 files
 - `useBlock` (function) packages/desktop/src/hooks/useBlock.ts, 23 files
-- `serializeEditorDOM` (function) packages/desktop/src/lib/editor-dom.ts, 20 files
+- `serializeEditorDOM` (function) packages/desktop/src/lib/editor-dom.ts, 21 files
 - `RANK` (const) packages/desktop/src/lib/visible-rows.ts, 19 files
 - `ringRowBell` (function) packages/desktop/src/lib/row-bell.ts, 19 files
 - `isModKey` (function) packages/desktop/src/lib/keys.ts, 17 files
