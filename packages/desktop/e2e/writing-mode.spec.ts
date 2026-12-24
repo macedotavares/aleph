@@ -138,14 +138,19 @@ test('the page keeps its title and rows, loses its path and Properties, and a li
     await expect(page.locator(`${main} .hoist-title`)).toBeVisible()
     await expect(page.locator(`${main} .breadcrumb-bar`)).toBeVisible()
     await expect(page.locator(`${main} .property-table`)).toBeVisible()
+    // The title's buttons under the pointer: View, Add icon and Add cover.
+    const pointerButtons = page.locator(`${main} .hoist-title-wrapper :is(.page-view-button, .page-title-adds)`)
+    await expect(pointerButtons).toHaveCount(2)
     await runAction(page, 'Start writing mode')
     await expect(page.locator(MODE)).toHaveCount(1)
     await expect(page.locator(`${main} .hoist-title`)).toBeVisible()
     await expect(page.locator(`${main} .breadcrumb-bar`)).toHaveCount(0)
     await expect(page.locator(`${main} .property-table`)).toHaveCount(0)
+    await expect(pointerButtons).toHaveCount(0)
     await runAction(page, 'Leave writing mode')
     await expect(page.locator(`${main} .breadcrumb-bar`)).toBeVisible()
     await expect(page.locator(`${main} .property-table`)).toBeVisible()
+    await expect(pointerButtons).toHaveCount(2)
   } finally {
     await ws.close()
   }

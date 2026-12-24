@@ -555,6 +555,40 @@ describe('the written mark', () => {
     expect(heard).toHaveLength(0)
    }, 20_000)
 
+  // Backlog #1635: the date's own file is another one, and the file typed in is written again without the second heading, so no later load meets it.
+  it('a date typed in calendar.org beside its month’s file joins that day, and the file typed in lets go of it', async () => {
+    mkdirSync(join(folder, 'calendar'), { recursive: true })
+    const month = join(folder, 'calendar', '2026-05.org')
+    writeFileSync(month, '* 2026-05-03 Sunday\n** Walked to the pier\n')
+    const s = await started()
+    const calendar = join(folder, 'calendar.org')
+    writeFileSync(
+      calendar,
+      `${existsSync(calendar) ? readFileSync(calendar, 'utf8') : ''}* 2026\n** 2026-05 May\n*** 2026-05-03 Sunday\n**** Lunch at the harbour\n`,
+    )
+    await until(() => readFileSync(month, 'utf8').includes('Lunch at the harbour'))
+    await until(() => !existsSync(calendar) || !readFileSync(calendar, 'utf8').includes('2026-05'))
+    expect(contentsOf(s).filter((c) => c === '2026-05-03 Sunday' || c === '2026')).toHaveLength(2)
+    const text = readFileSync(month, 'utf8')
+    expect(text.match(/^\* 2026-05-03 Sunday$/gmu)).toHaveLength(1)
+    expect(text.indexOf('Walked to the pier')).toBeLessThan(text.indexOf('Lunch at the harbour'))
+    expect(serializeWorkspace(ctxOf(s).db)).toBe(readFolderText(folder))
+  })
+
+  it('a date typed in calendar.org while Aleph is closed joins its day at the next open', async () => {
+    mkdirSync(join(folder, 'calendar'), { recursive: true })
+    const month = join(folder, 'calendar', '2026-05.org')
+    const calendar = join(folder, 'calendar.org')
+    writeFileSync(month, '* 2026-05-03 Sunday\n** Walked to the pier\n')
+    start().close()
+    session = null
+    writeFileSync(calendar, '* 2026\n** 2026-05 May\n*** 2026-05-03 Sunday\n**** Lunch at the harbour\n')
+    const s = start()
+    await until(() => readFileSync(month, 'utf8').includes('Lunch at the harbour') && !existsSync(calendar))
+    expect(contentsOf(s).filter((c) => c === '2026-05-03 Sunday' || c === 'Lunch at the harbour')).toHaveLength(2)
+    expect(serializeWorkspace(ctxOf(s).db)).toBe(readFolderText(folder))
+  })
+
   it('a marked file edited outside is read by heading', async () => {
     const s = await started()
     await saved(s)

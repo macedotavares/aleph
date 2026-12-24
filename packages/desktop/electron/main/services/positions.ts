@@ -10,6 +10,7 @@ import type { Database } from 'better-sqlite3'
 import { indexToKey } from '@aleph/org'
 import { generateKeyBetween } from '@aleph/shared'
 import { statement } from '../db/statements.js'
+import { AppError } from './context.js'
 
 function siblingCount(db: Database, parentId: string): number {
   return statement(db, 'SELECT COUNT(*) FROM placements WHERE parent_id = ?', { pluck: true }).get(parentId) as number
@@ -73,6 +74,20 @@ function positionBefore(db: Database, parentId: string, before: string): string 
   } catch {
     // why: a key fractional-indexing refuses to parse; the row goes first.
     return positionBeforeFirst(db, parentId)
+  }
+}
+
+/**
+ * Refuses a position the key library can't read. A row placed at one breaks the
+ * next key asked for under its parent: a phone's capture filed on that day threw,
+ * and stayed unfiled (backlog #1982).
+ */
+export function assertOrderKey(position: string): void {
+  try {
+    generateKeyBetween(position, null)
+  } catch {
+    // why: the library throws exactly when `position` is not a key it reads; the caller hears that as bad input.
+    throw AppError.invalidInput(`a row's position is not an order key: ${JSON.stringify(position)}`)
   }
 }
 

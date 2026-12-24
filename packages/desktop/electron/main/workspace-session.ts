@@ -96,13 +96,24 @@ const BASE_POLL_MS = 1000
 export type LeftOutListener = (files: string[]) => boolean
 export type { UnreadListener }
 
+/** The opening state's phase while the folder holds its first read (`openOnceAnswered`). */
+const FOLDER_PHASE = 'folder'
+
 export interface WorkspaceSession {
   /** Null while no workspace is open: the setup screen runs without one. */
   getCtx(): Ctx | null
   getStatus(): WorkspaceStatus
+  /** The folder of the workspace open or opening, for what reads it: null while the folder doesn't answer (`openOnceAnswered`). */
+  getFolder(): string | null
   getOrgPath(): string
   /** Open the workspace `status` names, when it is ready, closing any other. */
   open(status: WorkspaceStatus, request?: OpenRequest): void
+  /**
+   * A folder that holds its first read (#34, `./folder-answer.ts`): the
+   * window shows the opening state until `answer`, then `next`'s workspace
+   * opens, unless another was opened meanwhile.
+   */
+  openOnceAnswered(dir: string, answer: Promise<void>, next: () => WorkspaceStatus): void
   /** Write the file now if the index has changed since the last write. */
   flush(): void
   /** The final save, as `flush` makes it, and whether it succeeded: false when it failed. */
@@ -265,6 +276,25 @@ export function createWorkspaceSession(
       onStatus(statusNow())
     })
     return true
+  }
+
+  function openOnceAnswered(folder: string, answer: Promise<void>, next: () => WorkspaceStatus): void {
+    const held: WorkspaceStatus = { path: null, dir: folder, status: 'opening', progress: { phase: FOLDER_PHASE } }
+    status = held
+    void answer.then(() => {
+      if (status !== held) return
+      try {
+        open(next())
+      } catch (err) {
+        const detail = err instanceof Error ? (err.stack ?? err.message) : String(err)
+        console.error('[startup] the workspace failed to open once its folder answered:', detail)
+        writeStartupError(appDataDir, detail)
+        status = { path: null, dir: folder, status: 'unreadable' }
+      }
+      // Its folder found somewhere else, the windows start over on it, as `follow` has them.
+      if (status.movedFrom === undefined) onStatus(statusNow())
+      else onMoved(statusNow())
+    })
   }
 
   /** The lock handed to a continuation, let go when the open did not take it. */
@@ -716,6 +746,7 @@ export function createWorkspaceSession(
       changes: () => s.changes,
       copies: () => s.copies,
       trashHeld: () => s.trashHeld,
+      trashFile: () => s.trashFile,
       document: s.document,
       role: s.role,
       snapshots: s.snapshots,
@@ -813,6 +844,7 @@ export function createWorkspaceSession(
     const changes = current.changes()
     const copies = current.copies()
     const trashHeld = current.trashHeld()
+    const trashFile = current.trashFile()
     const document = current.document
     const role = current.role
     // The settings are the folder's file's again (EA13c).
@@ -844,6 +876,8 @@ export function createWorkspaceSession(
       // document, whose log takes what it holds.
       copies.close()
       document?.close()
+      // The trash file's last render, for the next launch's first save (#1988).
+      trashFile.keep()
       writer.uninstall()
       setChangeSource(null)
       changes.uninstall()
@@ -858,8 +892,10 @@ export function createWorkspaceSession(
   return {
     getCtx: () => current?.ctx ?? null,
     getStatus: statusNow,
+    getFolder: () => (status.progress?.phase === FOLDER_PHASE ? null : status.dir),
     getOrgPath: () => current?.homePath ?? '',
     open,
+    openOnceAnswered,
     flush,
     flushChecked,
     close,
