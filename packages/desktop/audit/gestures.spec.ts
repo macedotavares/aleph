@@ -13,8 +13,9 @@ import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { test } from '@playwright/test'
 import type { Locator, Page } from 'playwright'
-import { present } from '@aleph/shared'
+import { generateNKeysBetween, present } from '@aleph/shared'
 import { gotoSection } from '../e2e/workspace.js'
+import { keyAfterLast } from '../test-support/in-app.js'
 import { invokeIn, openSession, saveRun, type Session } from './harness.js'
 import { pageSteps, type StepFilter } from './page-steps.js'
 import { endEdit, takeAwayMade, undoOne } from './take-back.js'
@@ -491,9 +492,9 @@ test('the gestures', async () => {
       const typed = `=[@[[id:${price}][Audit price]]]*[@[[id:${qty}][Audit qty]]]`
       await call('apply_outline_edit', { edit: { ops: [{ kind: 'text', blockId: formula.block.id, content: typed, before: '=', at: Date.now() }] } })
       for (const propertyId of [price, qty, note, total]) await call('add_tag_property', { tag: t.tag.name, propertyId })
-      const row = async (content: string, position: string) =>
-        (await call<{ block: { id: string } }>('create_block', { content, blockType: null, parentId: t.day.id, position })).block.id
-      const invoice = await row('Audit invoice', 'zzzy')
+      const row = async (content: string) =>
+        (await call<{ block: { id: string } }>('create_block', { content, blockType: null, parentId: t.day.id, position: await keyAfterLast(s.page, t.day.id) })).block.id
+      const invoice = await row('Audit invoice')
       await call('add_tag', { blockId: invoice, tag: t.tag.name })
       const fields = await call<Array<{ id: string; propertyId: string | null }>>('get_block_properties', { blockId: invoice })
       for (const [propertyId, value] of [[price, '12'], [qty, '3']] as const) {
@@ -501,7 +502,7 @@ test('the gestures', async () => {
         if (field === undefined) throw new Error('the row has no such property')
         await call('add_property_value', { field: { id: field.id, blockId: invoice, propertyId }, value, refBlockId: null })
       }
-      const sum = await row('', 'zzzz')
+      const sum = await row('')
       const over = `=SUM([[id:${t.tag.id}][${t.tag.name}]][[[id:${total}][Audit total]]])`
       await call('apply_outline_edit', { edit: { ops: [{ kind: 'text', blockId: sum, content: over, before: '', at: Date.now(), rowKind: { before: null, after: 'formula' } }] } })
       return { invoice, sum, price, qty, note, total }
@@ -617,14 +618,15 @@ test('the gestures', async () => {
     const setUpFx5 = async (): Promise<Fx5> => {
       const make = async (content: string, parentId: string, position: string) =>
         (await call<{ block: { id: string } }>('create_block', { content, blockType: null, parentId, position })).block.id
-      const page = await make('Audit sentences', t.day.id, 'zzzx')
+      const page = await make('Audit sentences', t.day.id, await keyAfterLast(s.page, t.day.id))
       const lines: string[] = []
       const numbers: string[] = []
+      const keys = generateNKeysBetween(null, null, 400)
       for (let i = 0; i < 200; i++) {
         const value = String(10 + i)
-        const number = await make(value, page, `a${String(2 * i).padStart(4, '0')}`)
+        const number = await make(value, page, present(keys[2 * i]))
         numbers.push(number)
-        lines.push(await make(`Audit line ${String(i + 1)} {=[[id:${number}][${value}]]*2}`, page, `a${String(2 * i + 1).padStart(4, '0')}`))
+        lines.push(await make(`Audit line ${String(i + 1)} {=[[id:${number}][${value}]]*2}`, page, present(keys[2 * i + 1])))
       }
       return { page, first: present(lines[0]), number: present(numbers[0]) }
     }
@@ -929,13 +931,14 @@ test('the gestures', async () => {
     // counts, and a note written beside it, which moves a pin's count.
     await step('the Map', () => gotoSection(s.page, 'Map'))
     await step('a note beside the Map', async () => {
-      await s.page.evaluate(async () => {
+      const position = await keyAfterLast(s.page, '00000000-0000-0000-0000-000000000008')
+      await s.page.evaluate(async (at) => {
         const aleph = (window as unknown as { aleph: { invoke: (c: string, a: unknown) => Promise<unknown> } }).aleph
         const pins = (await aleph.invoke('map_pins', {})) as Array<{ id: string; name: string }>
         const place = pins[0]
         if (place === undefined) throw new Error('no places in this workspace')
-        await aleph.invoke('create_block', { content: `Written beside the map, at [[id:${place.id}][${place.name}]]`, blockType: null, parentId: '00000000-0000-0000-0000-000000000008', position: 'zzzz' })
-      })
+        await aleph.invoke('create_block', { content: `Written beside the map, at [[id:${place.id}][${place.name}]]`, blockType: null, parentId: '00000000-0000-0000-0000-000000000008', position: at })
+      }, position)
     })
     await step('the Graph', () => gotoSection(s.page, 'Graph'), { max: 600_000 })
     // A node near the middle of the screen, read from the scene as drawn (`__graphNow`).

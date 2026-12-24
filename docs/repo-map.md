@@ -67,8 +67,8 @@ Showing 50 of 896, most imported first.
 Showing 40 of 125, most imported first.
 
 - `flattenOrgLabel` (function) packages/org/src/links.ts, 20 files
+- `HOME_FILE` (const) packages/org/src/folder.ts, 11 files
 - `OrgBlock` (interface) packages/org/src/types.ts, 11 files
-- `HOME_FILE` (const) packages/org/src/folder.ts, 10 files
 - `namedByLayout` (function) packages/org/src/folder.ts, 10 files
 - `indexToKey` (function) packages/org/src/position.ts, 9 files
 - `joinFolder` (function) packages/org/src/folder.ts, 9 files
@@ -133,11 +133,11 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1974, most imported first.
+Showing 60 of 1979, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 161 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 146 files
-- `AppError` (class) packages/desktop/electron/main/services/context.ts, 57 files
+- `AppError` (class) packages/desktop/electron/main/services/context.ts, 58 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files
 - `SessionOpen` (interface) packages/desktop/electron/main/session/context.ts, 17 files
 - `pluckGet` (function) packages/desktop/electron/main/services/sql-rows.ts, 16 files
