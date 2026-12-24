@@ -2,6 +2,36 @@
 
 _Every release is also on [GitHub](https://github.com/macedotavares/aleph/releases)._
 
+## Aleph 0.1.79 · 24 December 2026
+
+This release is mostly fixes on the Mac, many of them to deleting and restoring nodes, and the Mac now prepares much more of your workspace for the iPhone companion.
+
+[Download Aleph](https://macedotavares.github.io/aleph/download)
+
+### What's better
+
+- **Settings arrives whole.** Switching to another Settings page shows the whole page at once, with no empty frame first.
+- **Tabs open with their title.** A tab opened with Open in new tab shows its page's title from its first moment, and the other tabs slide along smoothly as one opens or closes.
+- **A lighter start on the Notebook.** When Aleph opens on the Notebook, a node that shows in two places is read once, and the first node you unfold unfolds at the same pace as every one after it.
+- **The arrow keys after a selection.** With rows selected, ↑, ↓ and Enter put the cursor back in a row, as they did before the toolbar for selected rows arrived.
+- **Tooltips.** A tooltip's last line never holds a single word on its own.
+
+### What's fixed
+
+- **Trash and Restore:** a deleted node keeps its places in the order they had, and Restore gives a value back the label it showed. A row whose pin you take off goes to the Trash with the row it sits under. After Delete everywhere, a value that named the deleted node reads the same in Aleph and after a reload.
+- **Properties and values:** a value keeps its label when you type its name, change the kind of its row, undo, or reload the workspace. Hiding a property clears the values it made, and undoing a tick on a task leaves nothing behind.
+- **Files:** a name or a link label that contains Org's special characters reads back exactly as you wrote it.
+- **Windows:** a window whose page stops responding draws its page again and never stays blank.
+- **Links:** you can select a web link in a page's title, and Remove link works there.
+- **Graph:** a node with two tags keeps the same colour after the index is rebuilt, and the Graph's card and its Tuning open smoothly.
+- **Lists:** a group heading and a shown property write a date the way its property is set to show it, and a yes/no as Yes or No.
+- **Menus:** a menu that opens under a still pointer keeps its highlight on the top match, and a closed menu leaves nothing behind.
+- **Connections:** an app you connect to Aleph puts the rows it writes into a day in the right place among the day's Template rows, and undoing its property change leaves nothing behind.
+
+### iPhone
+
+There's no download for the iPhone companion yet. If you build it onto your phone from the [repository](https://github.com/macedotavares/aleph), it now shows pictures, PDFs, videos and web link cards under their rows. It also draws Cards lists, coloured code and the fields Aleph fills in, lists a page's relations and unlinked mentions as the Mac does, and opens a heavy workspace ready to search within a second. The Mac prepares all of this for the phone each time it saves.
+
 ## Aleph 0.1.78 · 22 December 2026
 
 This release teaches formulas to read the rest of your outline, and lets a tag write the text of every node that has it.
