@@ -8,6 +8,7 @@
 
 import { timeOf } from './stamp.js'
 import { BLOCK_VERSION, PROFILE_NAME_CHARS } from './types/published.js'
+import { CONTROL, DEFAULT_IGNORABLE, FORMAT, LINE_SEPARATOR, PARAGRAPH_SEPARATOR, UNASSIGNED, WHITE_SPACE } from './unicode-17.js'
 
 const ID = /^[0-9A-Za-z._:-]{1,128}$/
 /** A public key, and a SHA-256 digest: each is 64 lowercase hex characters. */
@@ -17,43 +18,76 @@ const SIGNATURE = /^[0-9a-f]{128}$/
 const WORD = /^[a-z][a-z0-9-]{0,31}$/
 const ROOM = /^[A-Za-z0-9-]{1,80}$/
 const TIMES = ['created_at', 'updated_at', 'published_at'] as const
+
 /**
- * Unicode's control and format characters (among them the direction marks and overrides, the
- * zero-width space and the byte-order mark), and its line and paragraph separators. The two
- * joiners (U+200C and U+200D) are format characters that emoji and some scripts need, so
- * `LOOSE_JOINER` judges them by what stands on either side.
+ * The Unicode version whose character data the name's rules read. It comes from the table in
+ * `unicode-17.ts` and never from the engine, so every reader refuses the same names. NFC is
+ * the one thing still read from the engine, and Unicode's stability policy keeps the NFC form
+ * of assigned characters the same in every later version.
  */
-const HIDDEN = /(?![\u200C\u200D])[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u
+export const NAME_RULES_UNICODE = '17.0'
+
+/** A table's ranges as the body of a character class, for a regular expression with the `u` flag. */
+const classOf = (ranges: string): string =>
+  ranges
+    .trim()
+    .split(/\s+/)
+    .map((range) =>
+      range
+        .split('-')
+        .map((hex) => `\\u{${hex}}`)
+        .join('-'),
+    )
+    .join('')
+
+const WHITE = classOf(WHITE_SPACE)
+/** Control and format characters, and the line and paragraph separators. */
+const NOT_SHOWN = [CONTROL, FORMAT, LINE_SEPARATOR, PARAGRAPH_SEPARATOR].map(classOf).join('')
+const JOINERS = '\\u200C\\u200D'
+const SELECTORS = '\\u{FE00}-\\u{FE0F}\\u{E0100}-\\u{E01EF}'
+
+/**
+ * A control or format character (among them the direction marks and overrides, the zero-width
+ * space and the byte-order mark), or a line or paragraph separator. The two joiners (U+200C and
+ * U+200D) are format characters that emoji and some scripts need, so `LOOSE_JOINER` judges them
+ * by what stands on either side.
+ */
+const HIDDEN = new RegExp(`(?![${JOINERS}])[${NOT_SHOWN}]`, 'u')
 /** A joiner with no visible character on one of its sides: at an end of the name, or beside white space, a control or format character, a separator or another joiner. */
-const LOOSE_JOINER = /(?<=^|[\p{White_Space}\p{Cc}\p{Cf}\p{Zl}\p{Zp}])[\u200C\u200D]|[\u200C\u200D](?=$|[\p{White_Space}\p{Cc}\p{Cf}\p{Zl}\p{Zp}])/u
+const LOOSE_JOINER = new RegExp(`(?<=^|[${WHITE}${NOT_SHOWN}])[${JOINERS}]|[${JOINERS}](?=$|[${WHITE}${NOT_SHOWN}])`, 'u')
 /**
  * A character that shows as nothing: one Unicode calls default ignorable (the Hangul fillers and
  * the combining grapheme joiner among them), or one of three it doesn't call so: the blank braille
- * pattern, the Khitan small script filler (U+16FE4) and the musical null notehead (U+1D159). A
- * name made of them would be blank on screen. `HIDDEN` refuses the control and format ones, and
- * `LOOSE_SELECTOR` judges the variation selectors by what stands before them. The Khitan filler
- * stands outside the class because it is a combining mark.
+ * pattern (U+2800), the Khitan small script filler (U+16FE4) and the musical null notehead
+ * (U+1D159). A name made of them would be blank on screen. `HIDDEN` refuses the control and format
+ * ones, and `LOOSE_SELECTOR` judges the variation selectors by what stands before them.
  */
-const BLANK = /(?![\p{Cc}\p{Cf}\p{Zl}\p{Zp}\u{FE00}-\u{FE0F}\u{E0100}-\u{E01EF}])(?:[\p{Default_Ignorable_Code_Point}\u2800\u{1D159}]|\u{16FE4})/u
+const BLANK = new RegExp(`(?![${NOT_SHOWN}${SELECTORS}])[${classOf(DEFAULT_IGNORABLE)}\\u2800\\u{16FE4}\\u{1D159}]`, 'u')
 /**
- * A flag written as an emoji tag sequence, as the flags of England, Scotland and Wales are: the
- * black flag, one or more tag characters for digits and small letters, and the cancel tag. The
- * tag characters are format characters, so `HIDDEN` reads a name with each such sequence cut
- * back to its black flag, and refuses a tag character anywhere else.
+ * A flag written as an emoji tag sequence: the black flag, the tag characters that spell
+ * `gbeng`, `gbsct` or `gbwls` (England, Scotland and Wales, the three Unicode recommends for
+ * general use) and the cancel tag. Any other sequence shows as a plain black flag on most
+ * platforms, so it would carry text nobody sees. The tag characters are format characters, so
+ * `HIDDEN` reads a name with each of these sequences cut back to its black flag, and refuses a
+ * tag character anywhere else.
  */
-const FLAG_TAGS = /\u{1F3F4}[\u{E0030}-\u{E0039}\u{E0061}-\u{E007A}]+\u{E007F}/gu
+const FLAG_TAGS = /\u{1F3F4}\u{E0067}\u{E0062}(?:\u{E0065}\u{E006E}\u{E0067}|\u{E0073}\u{E0063}\u{E0074}|\u{E0077}\u{E006C}\u{E0073})\u{E007F}/gu
 /**
  * A variation selector with no visible character directly before it: at the start of the name, or
  * after white space, a joiner, the cancel tag that ends a flag or another selector. An emoji such
  * as a red heart, and some ideographs, need the selector after them. Any other unseen character
  * before one has its own rule.
  */
-const LOOSE_SELECTOR = /(?<=^|\p{White_Space}|\u200C|\u200D|\u{E007F}|[\u{FE00}-\u{FE0F}\u{E0100}-\u{E01EF}])[\u{FE00}-\u{FE0F}\u{E0100}-\u{E01EF}]/u
+const LOOSE_SELECTOR = new RegExp(`(?<=^|[${WHITE}${JOINERS}\\u{E007F}${SELECTORS}])[${SELECTORS}]`, 'u')
+/** A code point that Unicode 17.0 assigns no character, which a later version may give one that any rule above would judge. */
+const UNASSIGNED_CHARACTER = new RegExp(`[${classOf(UNASSIGNED)}]`, 'u')
 /** A UTF-16 surrogate with no partner: under the `u` flag a paired one is read as the character it makes. */
-const LONE_SURROGATE = /\p{Cs}/u
+const LONE_SURROGATE = /[\uD800-\uDFFF]/u
 /** White space by Unicode's own list, at a name's start or end. */
-const WHITE_AT_EDGE = /^\p{White_Space}|\p{White_Space}$/u
-const WHITE_TWICE = /\p{White_Space}{2}/u
+const WHITE_AT_EDGE = new RegExp(`^[${WHITE}]|[${WHITE}]$`, 'u')
+const WHITE_TWICE = new RegExp(`[${WHITE}]{2}`, 'u')
+/** The @, and the two characters that look like it: the small one (U+FE6B) and the fullwidth one (U+FF20). */
+const AT_SIGN = /[@\uFE6B\uFF20]/u
 
 type Obj = Record<string, unknown>
 
@@ -179,13 +213,13 @@ function nameProblems(name: unknown, at: string, out: string[]): void {
   if (chars < 1 || chars > PROFILE_NAME_CHARS) out.push(`${at} is not 1 to ${PROFILE_NAME_CHARS} characters`)
   if (name.normalize('NFC') !== name) out.push(`${at} is not in Unicode's NFC form, which the app writes`)
   if (LONE_SURROGATE.test(name)) out.push(`${at} holds half of a surrogate pair, which is not well-formed text`)
+  if (UNASSIGNED_CHARACTER.test(name)) out.push(`${at} holds a character that Unicode ${NAME_RULES_UNICODE} leaves unassigned`)
   if (HIDDEN.test(name.replace(FLAG_TAGS, '\u{1F3F4}'))) out.push(`${at} holds a control or format character, or a line or paragraph separator`)
   if (LOOSE_JOINER.test(name)) out.push(`${at} holds a zero-width joiner or non-joiner that is not between two visible characters`)
   if (BLANK.test(name) || LOOSE_SELECTOR.test(name)) out.push(`${at} holds a character that shows as nothing`)
   if (WHITE_AT_EDGE.test(name)) out.push(`${at} starts or ends with white space`)
   if (WHITE_TWICE.test(name)) out.push(`${at} holds two white-space characters in a row`)
-  // NFKC turns the fullwidth and small forms of @ into the plain one, so those are refused with it.
-  if (name.normalize('NFKC').includes('@')) out.push(`${at} holds an @, which would make it look like a handle`)
+  if (AT_SIGN.test(name)) out.push(`${at} holds an @, which would make it look like a handle`)
 }
 
 /** What is wrong with `name` as the name on a profile card; empty when every reader shows it. */

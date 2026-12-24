@@ -373,6 +373,7 @@ describe('profileNameProblems', () => {
     length: 'name is not 1 to 64 characters',
     nfc: "name is not in Unicode's NFC form, which the app writes",
     surrogate: 'name holds half of a surrogate pair, which is not well-formed text',
+    unassigned: 'name holds a character that Unicode 17.0 leaves unassigned',
     hidden: 'name holds a control or format character, or a line or paragraph separator',
     joiner: 'name holds a zero-width joiner or non-joiner that is not between two visible characters',
     blank: 'name holds a character that shows as nothing',
@@ -407,7 +408,6 @@ describe('profileNameProblems', () => {
     ['a name with the flag of England', `Ana ${flag('gbeng')} Lima`],
     ['a name with the flag of Scotland', `Ana ${flag('gbsct')}`],
     ['a name with the flag of Wales', `${flag('gbwls')} Ana`],
-    ['a flag whose tags hold digits', flag('fr75')],
   ])('passes %s', (_name, name) => {
     expect(profileNameProblems(name)).toEqual([])
   })
@@ -449,6 +449,11 @@ describe('profileNameProblems', () => {
     ['a black flag and a cancel tag with no tag between them', `Ana ${flag('')}`],
     ['a tag sequence after another character than the black flag', flag('gbwls').replace('\u{1F3F4}', 'A')],
     ['a tag for a capital letter (U+E0041)', flag('A')],
+    ['the tags of a flag that is not one of the three', flag('usca')],
+    ['a tag sequence with digits', flag('fr75')],
+    ['one of the three with a tag too many', flag('gbengx')],
+    ['one of the three with a tag missing', flag('gben')],
+    ['a flag of the three beside one that is not', `${flag('gbeng')}${flag('usca')}`],
   ])('refuses %s, which a reader could not see', (_name, name) => {
     expect(profileNameProblems(name)).toEqual([RULE.hidden])
   })
@@ -507,6 +512,17 @@ describe('profileNameProblems', () => {
   })
 
   it.each([
+    ['a code point no version has assigned (U+0378)', 'Ana \u0378'],
+    ['a noncharacter (U+FFFE)', 'Ana\ufffe'],
+    ['a code point after the last character of a block (U+1FAFF)', 'Ana \u{1FAFF}'],
+    // Unicode 18.0 assigns these, so an engine that carries it knows them, and every reader still refuses them.
+    ['an emoji new in Unicode 18.0 (U+1FA8B)', 'Ana \u{1FA8B}'],
+    ['a letter new in Unicode 18.0 (U+0558), alone', '\u0558'],
+  ])('refuses %s, which Unicode 17.0 leaves unassigned', (_name, name) => {
+    expect(profileNameProblems(name)).toEqual([RULE.unassigned])
+  })
+
+  it.each([
     ['a leading space', ' Ana Lima'],
     ['a trailing space', 'Ana Lima '],
     ['a leading no-break space', '\u00a0Ana'],
@@ -536,10 +552,11 @@ describe('profileNameProblems', () => {
   })
 
   it('gives a sentence for every rule a name breaks', () => {
-    expect(profileNameProblems(` Jose\u0301  @${'a'.repeat(60)}\ud800\u200b\u200d`)).toEqual([
+    expect(profileNameProblems(` Jose\u0301  @${'a'.repeat(60)}\ud800\u0378\u200b\u200d`)).toEqual([
       RULE.length,
       RULE.nfc,
       RULE.surrogate,
+      RULE.unassigned,
       RULE.hidden,
       RULE.joiner,
       RULE.edge,
