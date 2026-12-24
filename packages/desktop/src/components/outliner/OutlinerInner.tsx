@@ -75,8 +75,11 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
     listsCalendar,
     orphansOnly,
   })
-  const { handleAppendChild, handleAttachFiles, typeFirstChild, lastPosition } = usePageAdd({
+  const { handleAppendChild, handleAttachFiles, typeFirstChild, lastPosition, readAhead } = usePageAdd({
     hoistedBlockId,
+    hoistedBlock,
+    hoistStack,
+    tagContext,
     partial,
     pageItems,
     heldRef,
@@ -254,11 +257,12 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
                 {...(fieldsPage ? { focusKey: addStopKey } : {})}
                 onAttachFiles={handleAttachFiles}
                 makesRow
+                onNear={readAhead}
               />
             ) : fieldsPage ? (
               <AddBlockRow onAdd={handleAppendChild} onType={typeFirstChild} focusKey={addStopKey} onAttachFiles={handleAttachFiles} makesRow />
             ) : (
-              <AddBlockRow onAdd={handleAppendChild} onAttachFiles={handleAttachFiles} makesRow />
+              <AddBlockRow onAdd={handleAppendChild} onAttachFiles={handleAttachFiles} makesRow onNear={readAhead} />
             ))}
         </DocumentLayoutContext.Provider>
       </ListFilterContext.Provider>
