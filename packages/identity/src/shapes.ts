@@ -1,9 +1,11 @@
-import { GRANT_PURPOSE, SIGNING_PREFIX, type PublicKeyHex } from '@aleph/shared'
+import { createHash } from 'node:crypto'
+import { GRANT_PURPOSE, SIGNING_PREFIX, type DigestHex, type PublicKeyHex } from '@aleph/shared'
 import { canonicalJson } from './canonical-json.js'
 import { verifyBytes } from './keys.js'
 
-// What every document of the format shares: the bytes a signature covers, the time stamps,
-// and the shape checks a reader runs on a document that arrived from a file anyone can write.
+// What every document of the format shares: the bytes a signature covers, the digest, the
+// time stamps, and the shape checks a reader runs on a document that arrived from a file
+// anyone can write.
 
 /** The purposes of what no device's signature is: the person's statements, the publishing grant, the request, and the two HMACs. */
 export const PURPOSES = {
@@ -50,6 +52,11 @@ export function verifiesUnder(key: PublicKeyHex, purpose: string, body: unknown,
     // why: a body with no canonical form arrived from a file, and no signature can cover it.
     return false
   }
+}
+
+/** The SHA-256 of a text's UTF-8 bytes, or of the bytes given, as 64 lowercase hex characters. */
+export function digestOf(data: string | Uint8Array): DigestHex {
+  return createHash('sha256').update(data).digest('hex')
 }
 
 // The time stamp's rule has its one home in `@aleph/shared`, which the published format's

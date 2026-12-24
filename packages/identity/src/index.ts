@@ -1,5 +1,6 @@
 export { codeKey, makeRequest, proofHolds, sealHolds, sealOf, verifyRequest } from './approval.js'
 export { canonicalJson } from './canonical-json.js'
+export { checkSignedChange, signChange } from './change.js'
 export { newSeed, publicKeyOf, SEED_BYTES, signBytes, verifyBytes } from './keys.js'
 export { isListWord, randomWords, requestWordOf, seedOf, wordsOf, type SeedFailure } from './recovery.js'
 export { Secret } from './secret.js'

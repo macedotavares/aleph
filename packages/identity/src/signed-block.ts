@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import {
   BLOCK_PURPOSE,
   BLOCK_VERSION,
@@ -20,7 +19,7 @@ import {
   type TypedValue,
 } from '@aleph/shared'
 import { canonicalJson } from './canonical-json.js'
-import { isRecord, stampOf } from './shapes.js'
+import { digestOf, isRecord, stampOf } from './shapes.js'
 import { checkSigned, signAs, verifyStatement } from './statements.js'
 
 // The published block (docs/formats/signed-block.md): its body, its fingerprint, a
@@ -73,9 +72,6 @@ export function publishedBlock(input: PublishedBlockInput): PublishedBlock {
   if (problems.length > 0) throw new Error(`publishedBlock: ${problems.join('; ')}.`)
   return block
 }
-
-/** The SHA-256 of a canonical JSON text, as 64 lowercase hex characters. */
-const digestOf = (canonical: string): DigestHex => createHash('sha256').update(canonical, 'utf8').digest('hex')
 
 /**
  * A block's fingerprint: the SHA-256 of the UTF-8 bytes of its body's canonical JSON, with no
