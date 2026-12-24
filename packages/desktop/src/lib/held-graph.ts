@@ -184,6 +184,29 @@ export function shapeOf(held: HeldGraph): GraphShape {
   }
 }
 
+/**
+ * The shape without the lines `hides` names by slot, for a walk that goes by
+ * the lines that show. Every node stays, at its index and of its size.
+ */
+export function withoutLines(shape: GraphShape, hides: (slot: number) => boolean): GraphShape {
+  const kept: number[] = []
+  shape.edgeSlots.forEach((slot, e) => {
+    if (!hides(slot)) kept.push(e)
+  })
+  const source = Int32Array.from(kept, (e) => Number(shape.source[e]))
+  const target = Int32Array.from(kept, (e) => Number(shape.target[e]))
+  const { firstNeighbour, neighbours } = adjacency(shape.slots.length, source, target)
+  return {
+    ...shape,
+    source,
+    target,
+    edgeKind: Uint8Array.from(kept, (e) => Number(shape.edgeKind[e])),
+    edgeSlots: Int32Array.from(kept, (e) => Number(shape.edgeSlots[e])),
+    firstNeighbour,
+    neighbours,
+  }
+}
+
 /** The two ends of each edge, from `ends` holding them as source, target, source, target, and so on. */
 export function edgeColumns(ends: readonly number[]): { source: Int32Array; target: Int32Array } {
   const m = ends.length / 2

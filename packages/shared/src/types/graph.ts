@@ -120,10 +120,11 @@ export interface GraphLineFilter {
   links: boolean
 }
 
-/** The lines read whole: each field that draws one with how many, by name, and the edge slots `GraphLineFilter` hides, ascending. */
+/** The lines read whole: each field that draws one with how many, by name, the edge slots `GraphLineFilter` hides, ascending, and which of the filter's fields are gone for good. */
 export interface GraphLinesWhole {
   fields: Array<{ id: string; name: string; count: number }>
   hidden: number[]
+  gone: string[]
 }
 
 /** Edge slots a call of `graph_lines` reads at most. */

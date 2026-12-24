@@ -56,9 +56,9 @@ Showing 50 of 861, most imported first.
 - `GraphSnapshot` (interface) packages/shared/src/types/snapshot.ts, 13 files
 - `QUOTE_KIND` (const) packages/shared/src/types/block.ts, 13 files
 - `hostTimeZone` (function) packages/shared/src/time-zone.ts, 13 files
+- `rankByWords` (function) packages/shared/src/search-words.ts, 13 files
 - `BlockProperty` (interface) packages/shared/src/types/block.ts, 12 files
 - `ListWindow` (interface) packages/shared/src/types/list-window.ts, 12 files
-- `rankByWords` (function) packages/shared/src/search-words.ts, 12 files
 - `CalendarDay` (interface) packages/shared/src/types/calendar-day.ts, 11 files
 - `FieldAddress` (interface) packages/shared/src/types/block.ts, 11 files
 
@@ -198,7 +198,7 @@ Showing 60 of 1843, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2039, most imported first.
+Showing 60 of 2046, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 150 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 57 files
@@ -234,6 +234,8 @@ Showing 60 of 2039, most imported first.
 - `flushTextEdit` (function) packages/desktop/src/services/history/text-edit-coalesce.ts, 12 files
 - `parseSoleLink` (function) packages/desktop/src/lib/render-links.ts, 12 files
 - `setEditorContent` (function) packages/desktop/src/lib/editor-dom.ts, 12 files
+- `PickerItem` (interface) packages/desktop/src/components/picker/PickerPopover.tsx, 11 files
+- `PickerPopover` (function) packages/desktop/src/components/picker/PickerPopover.tsx, 11 files
 - `Switch` (function) packages/desktop/src/components/buttons/Switch.tsx, 11 files
 - `bridgeBump` (function) packages/desktop/src/services/data-version-bridge.ts, 11 files
 - `historyScope` (function) packages/desktop/src/lib/history-scope.ts, 11 files
@@ -242,8 +244,6 @@ Showing 60 of 2039, most imported first.
 - `GraphShape` (interface) packages/desktop/src/lib/held-graph.ts, 10 files
 - `MOTION` (const) packages/desktop/src/lib/motion.ts, 10 files
 - `PROPERTY_DEFINITIONS_TOPIC` (const) packages/desktop/src/services/data-version-bridge.ts, 10 files
-- `PickerItem` (interface) packages/desktop/src/components/picker/PickerPopover.tsx, 10 files
-- `PickerPopover` (function) packages/desktop/src/components/picker/PickerPopover.tsx, 10 files
 - `RowsModel` (class) packages/desktop/src/lib/visible-rows.ts, 10 files
 - `SPRING` (const) packages/desktop/src/lib/motion.ts, 10 files
 - `useChildren` (function) packages/desktop/src/hooks/useChildren.ts, 10 files
@@ -251,6 +251,7 @@ Showing 60 of 2039, most imported first.
 - `useWorkspaceSetting` (function) packages/desktop/src/lib/workspace-settings.ts, 10 files
 - `AppView` (type) packages/desktop/src/contexts/NavigationContext.tsx, 9 files
 - `ExpansionDepthBoundary` (function) packages/desktop/src/contexts/ExpansionDepthContext.tsx, 9 files
+- `GraphScene` (interface) packages/desktop/src/lib/graph-scene.ts, 9 files
 - `SETTINGS` (const) packages/desktop/src/lib/settings-catalog.ts, 9 files
 - `TagChip` (function) packages/desktop/src/components/TagChip.tsx, 9 files
 - `TagName` (function) packages/desktop/src/components/TagName.tsx, 9 files
@@ -259,4 +260,3 @@ Showing 60 of 2039, most imported first.
 - `setCursorAtEnd` (function) packages/desktop/src/lib/editor-dom.ts, 9 files
 - `tagTintVar` (function) packages/desktop/src/lib/tag-tint.ts, 9 files
 - `typeHeldKeysInto` (function) packages/desktop/src/lib/held-keys.ts, 9 files
-- `useDismiss` (function) packages/desktop/src/hooks/useDismiss.ts, 9 files

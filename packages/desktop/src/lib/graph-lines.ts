@@ -9,6 +9,9 @@ import { GRAPH_LINES_MOST, type GraphLine, type GraphLines as LinesAnswer } from
 import { SlotReads } from './slot-reads.js'
 
 export class GraphLines extends SlotReads<GraphLine> {
+  /** Hears the lines a change set may have changed, held or not; null for every line. */
+  private readonly watchers = new Set<(slots: readonly number[] | null) => void>()
+
   constructor(read: (slots: number[]) => Promise<LinesAnswer>, most = 50_000) {
     super((slots) => read(slots).then((answer) => answer.lines), GRAPH_LINES_MOST, most)
   }
@@ -21,6 +24,26 @@ export class GraphLines extends SlotReads<GraphLine> {
   /** The lines leaving the nodes named, by `sourceOf` each line's slot, forgotten. */
   forgetFrom(nodes: ReadonlySet<number>, sourceOf: (slot: number) => number): void {
     this.forget([...new Set(this.known())].filter((slot) => nodes.has(sourceOf(slot))))
+  }
+
+  override forgetAll(): void {
+    super.forgetAll()
+    for (const watcher of this.watchers) watcher(null)
+  }
+
+  /** Whether anything asks which lines change (`onChanged`): finding them reads every line's ends. */
+  get watched(): boolean {
+    return this.watchers.size > 0
+  }
+
+  /** Tells the lines at the slots may be others, or say other fields. */
+  changed(slots: readonly number[]): void {
+    if (slots.length > 0) for (const watcher of this.watchers) watcher(slots)
+  }
+
+  onChanged(watcher: (slots: readonly number[] | null) => void): () => void {
+    this.watchers.add(watcher)
+    return () => this.watchers.delete(watcher)
   }
 }
 

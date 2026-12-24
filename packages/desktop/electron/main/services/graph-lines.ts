@@ -87,6 +87,14 @@ export function graphLines(ctx: Ctx, asked: readonly number[]): GraphLines {
   return { slots, lines }
 }
 
+/** Whether a field is still there, in the trash too: one unticked keeps its untick until it is gone for good. */
+function fieldStands(db: Database, id: string): boolean {
+  const row = id.startsWith(OWN_KEY)
+    ? statement(db, 'SELECT 1 FROM block_properties WHERE property_id IS NULL AND key = ? LIMIT 1').get(id.slice(OWN_KEY.length))
+    : statement(db, 'SELECT 1 FROM blocks WHERE id = ?').get(id)
+  return row !== undefined
+}
+
 /**
  * Every line read at once, for the card: the fields that draw one, by name,
  * and the lines the filter hides. It reads every block, so a window's ask
@@ -114,7 +122,7 @@ export function readLinesWhole(db: Database, filter: GraphLineFilter): GraphLine
   const names = fieldNames(db, counts.keys())
   const fields = [...counts].map(([id, count]) => ({ id, name: names.get(id) ?? '', count }))
   fields.sort((a, b) => a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1))
-  return { fields, hidden }
+  return { fields, hidden, gone: filter.fields.filter((id) => !fieldStands(db, id)) }
 }
 
 /** `readLinesWhole` on the search thread, or here when there is none. */

@@ -203,7 +203,14 @@ class GraphCopy {
     const slots: number[] = []
     for (let i = 0; i < delta.edges.length; i += 4) slots.push(present(delta.edges[i]))
     if (slots.length > 0) this.lines.forget(slots)
-    if (named.length > 0) this.lines.forgetFrom(new Set(named), slot => held.edges[slot * GRAPH_EDGE_WORDS] ?? -1)
+    const ends = new Set(named)
+    if (ends.size > 0) this.lines.forgetFrom(ends, slot => held.edges[slot * GRAPH_EDGE_WORDS] ?? -1)
+    if (!this.lines.watched) return
+    // The card hides lines the window hasn't read: each leaving a node named.
+    if (ends.size > 0) {
+      for (let at = 0; at < held.edges.length; at += GRAPH_EDGE_WORDS) if (ends.has(present(held.edges[at]))) slots.push(at / GRAPH_EDGE_WORDS)
+    }
+    this.lines.changed(slots)
   }
 
   show(): void {

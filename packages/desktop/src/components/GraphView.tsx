@@ -3,6 +3,7 @@ import { useGraphData } from '../hooks/useGraphData.js'
 import type { GraphShape } from '../lib/held-graph.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { useGraphCalls } from '../hooks/useGraphCalls.js'
+import { useGraphLineFilter } from '../hooks/useGraphLineFilter.js'
 import { useGraphFind } from '../hooks/useGraphFind.js'
 import { useGraphPointerCards } from '../hooks/useGraphPointerCards.js'
 import { useGraphSettings, useGraphSettingsApplied } from '../hooks/useGraphSettings.js'
@@ -144,6 +145,10 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
   const localGraph = useLocalGraph({ names, data, sceneLocalRef, localWhyRef, pictureRef, selectionRef, returnToRef })
   const { localOn, localFocus, setLocalFocus, localDepth, localOnRef, focusOn, focusOnSlotRef } = localGraph
   useGraphSettingsApplied({ settings, applySwitchesRef })
+  // The lines the card leaves out: a property unticked, or Show links off.
+  // The scene hides them where it stands, no node moved.
+  const lineFilter = useGraphLineFilter({ lines, showLinks: settings.showLinks, sceneLocalRef, localWhyRef, pictureRef })
+  const { linesRef } = lineFilter
 
   // A whole layout under way, for the badge: how far it has come in percent,
   // once it has run `LAYING_OUT_AFTER_MS`; null otherwise (EA14d, part 4).
@@ -157,7 +162,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     fitToViewportRef.current?.()
   }
 
-  const local = useLocalShape({ data, names, localOn, localFocus, setLocalFocus, localDepth, showTags, showOptions, showUntagged, showDays })
+  const local = useLocalShape({ data, names, localOn, localFocus, setLocalFocus, localDepth, showTags, showOptions, showUntagged, showDays, hidden: lineFilter.hidden })
   // What the scene is built from: the local graph's shape, or the whole graph's.
   const graph: GraphShape | null = local ?? data
 
@@ -211,6 +216,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       applyFocusRef,
       applySearchRef,
       applySwitchesRef,
+      linesRef,
       applyTintsRef,
       applyTuningRef,
       reflowRef,
@@ -273,7 +279,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       uninstallLabels()
       uninstallFrames()
     }
-  }, [graph, seeded, names, lines, openBlock, navigateToTag, showPreview, schedulePreviewHide, moveTooltip, buildTick, setTooltip, tuningRef, visibilityRef, applyTuningRef, reflowRef, localOnRef, focusOnSlotRef, saveInTurns, getBlockTags, graphNames, setLayingOut])
+  }, [graph, seeded, names, lines, openBlock, navigateToTag, showPreview, schedulePreviewHide, moveTooltip, buildTick, linesRef, setTooltip, tuningRef, visibilityRef, applyTuningRef, reflowRef, localOnRef, focusOnSlotRef, saveInTurns, getBlockTags, graphNames, setLayingOut])
 
   // A colour picked while the graph is open tints the scene again, the
   // layout untouched. The build effect tints what it makes itself, so a
@@ -322,6 +328,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       )}
       <GraphControls
         settings={settings}
+        lineFilter={lineFilter}
         localGraph={localGraph}
         local={local}
         searchHidden={searchHidden}

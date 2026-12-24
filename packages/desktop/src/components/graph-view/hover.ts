@@ -19,7 +19,7 @@ interface Tween {
  * the pointer's and Alt's listeners off.
  */
 export function installHover(run: GraphRun): () => void {
-  const { canvas, shape, localView, n, m, scene, isTag, eachNeighbour } = run
+  const { canvas, shape, localView, n, m, scene, isTag, lineOff } = run
   const { names, shownRef, selectionRef, localOnRef, focusOnSlotRef, openBlock, navigateToTag } = run
   const { setTooltip, moveTooltip, showPreview, schedulePreviewHide, getBlockTags } = run
 
@@ -129,9 +129,14 @@ export function installHover(run: GraphRun): () => void {
     if (h !== -1) {
       scene.litNode = h
       nodes.add(h)
-      eachNeighbour(h, (j) => nodes.add(j))
+      // The lines the card leaves out join nothing here.
       for (let e = 0; e < m; e++) {
-        if (scene.source[e] === h || scene.target[e] === h) edges.add(e)
+        const a = Number(scene.source[e])
+        const b = Number(scene.target[e])
+        if ((a !== h && b !== h) || lineOff[e] !== 0) continue
+        edges.add(e)
+        nodes.add(a)
+        nodes.add(b)
       }
     }
     retarget(scene.raisedNodes, nodeTweens, nodes, h !== -1, now)

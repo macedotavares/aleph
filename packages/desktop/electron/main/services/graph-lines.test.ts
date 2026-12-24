@@ -162,6 +162,7 @@ describe('the lines whole', () => {
         { id: STATUS, name: 'status', count: 1 },
       ],
       hidden: [],
+      gone: [],
     })
   })
 
@@ -174,6 +175,11 @@ describe('the lines whole', () => {
     expect(hidden([COMPANY, CLIENT], true)).toEqual([move])
     expect(hidden([], false)).toEqual([note])
     expect(hidden([COMPANY], false)).toEqual([paint, note].sort((a, b) => a - b))
+  })
+
+  it('say which of the filter’s fields are gone for good, one in the trash not among them', () => {
+    trashBlock(ctx, CONTACT)
+    expect(readLinesWhole(db, { fields: [CONTACT, id(99), 'key:nowhere'], links: true }).gone).toEqual([id(99), 'key:nowhere'])
   })
 
   it('read the same on the search thread', async () => {

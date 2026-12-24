@@ -1,7 +1,7 @@
 import { GRAPH_EDGE_LINK } from '@aleph/shared'
 import { LABEL_REF_PX } from '../../lib/graph-labels.js'
 import { lineName } from '../../lib/graph-lines.js'
-import type { LineMark } from '../../lib/graph-scene.js'
+import type { GraphScene, LineMark } from '../../lib/graph-scene.js'
 import { nearLinesOf } from './near-lines.js'
 import type { GraphRun } from './run.js'
 
@@ -16,20 +16,18 @@ import type { GraphRun } from './run.js'
  * lines.
  */
 export function installLineMarks(run: GraphRun): () => void {
-  const { ctx, shape, scene, lines } = run
+  const { shape, scene, lines } = run
 
   // The lines to mark changed, or what one of them says.
   let stale = false
-  function markLines() {
+  /** `again` finds the lines on screen anew: those the card leaves out changed. */
+  function markLines(again = false) {
     stale = true
+    if (again) near.again()
     run.requestFrame()
   }
   run.markLines = markLines
 
-  function measured(words: string): number {
-    ctx.font = `normal ${LABEL_REF_PX}px ${run.paints.family}`
-    return ctx.measureText(words).width
-  }
   // A mark as its line reads now. One already drawn keeps its fades.
   function markOf(e: number, was: LineMark | undefined): LineMark | undefined {
     const line = lines.line(Number(shape.edgeSlots[e]))
@@ -39,7 +37,7 @@ export function installLineMarks(run: GraphRun): () => void {
     if (own === '') return undefined
     const other = lineName(line, true)
     if (was?.own === own && was.other === other) return was
-    return { own, ownWidth: measured(own), other, otherWidth: measured(other), room: false, head: was?.head ?? 0, name: was?.name ?? 0 }
+    return { own, ownWidth: widthOf(run, own), other, otherWidth: widthOf(run, other), room: false, head: was?.head ?? 0, name: was?.name ?? 0 }
   }
 
   const near = nearLinesOf(run)
@@ -88,17 +86,19 @@ export function installLineMarks(run: GraphRun): () => void {
   run.advanceMarks = (now) => {
     const step = run.paints.motionBase > 0 ? Math.min(1, Math.min(FRAME_MS, Math.max(0, now - last)) / run.paints.motionBase) : 1
     last = now
-    let running = false
-    for (const [e, mark] of scene.lineMarks) {
-      const lifting = scene.raisedEdges.get(e)
-      const whole = lifting !== undefined && lifting.t < 0.5
-      const head = whole ? 1 : Math.min(1, mark.head + step)
-      const name = mark.room ? (whole ? 1 : Math.min(1, mark.name + step)) : Math.max(0, mark.name - step)
-      if (head !== mark.head || name !== mark.name) running = true
-      mark.head = head
-      mark.name = name
-    }
-    return running
+    return moveFades(scene, step)
+  }
+
+  // The lines the card leaves out changed: they go or come where they are, no
+  // node moved, and a highlight goes by the lines that show.
+  let applied = run.linesRef.current.hidden
+  run.linesRef.current.apply = () => {
+    if (applied === run.linesRef.current.hidden) return
+    applied = run.linesRef.current.hidden
+    run.applyVisibility()
+    run.layer.visibilityChanged()
+    markLines(true)
+    if (scene.raisedNodes.get(scene.litNode)?.lit === true) run.applyHover(scene.litNode)
   }
 
   run.forgetMarks = () => {
@@ -111,5 +111,28 @@ export function installLineMarks(run: GraphRun): () => void {
 
   return () => {
     offForget()
+    run.linesRef.current.apply = null
   }
+}
+
+/** A name's width at LABEL_REF_PX. */
+function widthOf({ ctx, paints }: GraphRun, words: string): number {
+  ctx.font = `normal ${LABEL_REF_PX}px ${paints.family}`
+  return ctx.measureText(words).width
+}
+
+/** Each mark's fades moved on by `step`, a share of the whole; true while any still runs. */
+function moveFades(scene: GraphScene, step: number): boolean {
+  let running = false
+  for (const [e, mark] of scene.lineMarks) {
+    const lifting = scene.raisedEdges.get(e)
+    const whole = lifting !== undefined && lifting.t < 0.5
+    const up = (t: number) => (whole ? 1 : Math.min(1, t + step))
+    const head = up(mark.head)
+    const name = mark.room ? up(mark.name) : Math.max(0, mark.name - step)
+    if (head !== mark.head || name !== mark.name) running = true
+    mark.head = head
+    mark.name = name
+  }
+  return running
 }

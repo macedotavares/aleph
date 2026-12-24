@@ -4,7 +4,7 @@
 // one hovered; a line a link in the text draws says nothing.
 
 import { expect, test, type Page } from '@playwright/test'
-import { graphNode, graphScene, waitForGraph, waitForSettled, zoomTo, type GraphEdgeSnapshot } from './graph.js'
+import { graphNode, graphScene, waitForGraph, waitForSettled, worldPositions, zoomTo, type GraphEdgeSnapshot } from './graph.js'
 import { gotoSection, launchWith } from './workspace.js'
 import { drawer } from '../test-support/org-headings.js'
 
@@ -38,6 +38,24 @@ const named = (page: Page, source: string, target: string) =>
     const { says } = await line(page, source, target)
     return says === null || says.opacity < 1 ? null : says.name
   })
+
+/** Every node's place once the first layout is over: six reads in a row the same, where `waitForSettled` takes a slow drift for rest. */
+async function atRest(page: Page): Promise<Awaited<ReturnType<typeof worldPositions>>> {
+  let last = ''
+  let same = 0
+  await expect
+    .poll(
+      async () => {
+        const now = JSON.stringify(await worldPositions(page))
+        same = now === last ? same + 1 : 0
+        last = now
+        return same
+      },
+      { timeout: 40_000, intervals: [500] },
+    )
+    .toBeGreaterThanOrEqual(5)
+  return worldPositions(page)
+}
 
 async function pointAt(page: Page, node: string): Promise<void> {
   const box = await page.locator('canvas.graph-canvas').boundingBox()
@@ -100,6 +118,52 @@ test('zoomed in, the lines on screen say their field with nothing hovered; zoome
     await page.keyboard.up('Control')
     await page.mouse.move(2, 2)
     await expect.poll(async () => (await graphScene(page)).edges.filter((e) => e.says !== null).length).toBe(0)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a property unticked and Show links off take their lines, move no node, and stay so after a relaunch', async () => {
+  const ws = await launchWith(ORG)
+  try {
+    let { page } = ws
+    const hidden = (source: string, target: string) => expect.poll(async () => (await line(page, source, target)).hidden)
+    const properties = () => page.locator('.graph-control-row', { hasText: 'Properties' }).locator('.settings-row-value')
+    const links = () => page.locator('.graph-control-row', { hasText: 'Show links' }).locator('.switch')
+    await gotoSection(page, 'Graph')
+    await waitForGraph(page)
+    const before = await atRest(page)
+
+    await expect(properties()).toContainText('All')
+    await properties().click()
+    const items = page.locator('.picker-popover .picker-item')
+    await expect(items).toHaveText([/client\s*1/, /company\s*2/, /lead\s*1/])
+    await expect(page.locator('.picker-popover .picker-item.is-selected')).toHaveCount(3)
+    await items.filter({ hasText: 'company' }).click()
+    // The painting's one property is unticked; the move's line is its client still.
+    await hidden(PAINT, ACME).toBe(true)
+    await hidden(MOVE, ACME).toBe(false)
+    await expect(properties()).toContainText('2 of 3')
+    await page.keyboard.press('Escape')
+    await expect(items).toHaveCount(0)
+
+    await links().click()
+    await hidden(PAINT, VERA).toBe(true)
+    await hidden(MOVE, VERA).toBe(false)
+    expect(await worldPositions(page)).toEqual(before)
+    // A highlight goes by the lines that show: Acme lights the move, not the painting.
+    await pointAt(page, ACME)
+    await expect.poll(async () => (await graphNode(page, MOVE)).lit).toBe(true)
+    expect((await graphNode(page, PAINT)).lit).toBe(false)
+
+    page = await ws.relaunch()
+    await gotoSection(page, 'Graph')
+    await waitForGraph(page)
+    await hidden(PAINT, ACME).toBe(true)
+    await hidden(PAINT, VERA).toBe(true)
+    await hidden(MOVE, ACME).toBe(false)
+    await expect(properties()).toContainText('2 of 3')
+    await expect(links()).toHaveAttribute('aria-checked', 'false')
   } finally {
     await ws.close()
   }

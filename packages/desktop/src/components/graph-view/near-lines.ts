@@ -12,6 +12,8 @@ interface NearLinesOf {
   lines: () => readonly number[]
   /** Finds them for the frame about to paint; true when they are others. */
   find: () => boolean
+  /** The next frame finds them anew: the lines the card leaves out changed. */
+  again: () => void
 }
 
 /**
@@ -53,5 +55,11 @@ export function nearLinesOf(run: GraphRun): NearLinesOf {
     return true
   }
 
-  return { lines: () => near, find }
+  return {
+    lines: () => near,
+    find,
+    again: () => {
+      box = null
+    },
+  }
 }
