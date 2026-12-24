@@ -4,6 +4,7 @@ import { AnnotationMode, type PDFDocumentProxy } from 'pdfjs-dist'
 import { EventBus, PDFFindController, PDFLinkService, PDFViewer as PdfJsViewer } from 'pdfjs-dist/web/pdf_viewer.mjs'
 import '../assets/pdfjs/pdf-viewer-vendor.css'
 import { formatNoterPage, passageText, type Clipping, type NoterPlace, present } from '@aleph/shared'
+import { useEscapeLayer } from '../hooks/useEscapeLayer.js'
 import { effectiveKeys, eventMatches } from '../lib/keymap.js'
 import { isQuickLookSpace } from '../lib/quick-look.js'
 import { TextInput } from './buttons/TextInput.js'
@@ -471,25 +472,24 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, spac
     busRef.current?.dispatch('findbarclose', { source: null })
   }, [])
 
-  // Keys while it is open, captured at the window as the lightbox's Escape is.
+  // Escape goes to the topmost overlay alone, through the stack, so a dialog
+  // or menu opened over the viewer closes first. In the find field with text:
+  // the field clears and the pages take the keys again; the next Escape closes.
+  useEscapeLayer(() => {
+    const find = findInputRef.current
+    if (find !== null && document.activeElement === find && find.value !== '') {
+      clearFind()
+      containerRef.current?.focus()
+      return
+    }
+    onClose()
+  })
+
+  // Keys while it is open, captured at the window.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const viewer = viewerRef.current
       const find = findInputRef.current
-      const inFind = e.target === find
-      if (e.key === 'Escape') {
-        e.stopPropagation()
-        e.preventDefault()
-        // In the find field with text: the field clears and the pages take
-        // the keys again; the next Escape closes.
-        if (inFind && find !== null && find.value !== '') {
-          clearFind()
-          containerRef.current?.focus()
-          return
-        }
-        onClose()
-        return
-      }
       if (spaceCloses === true && isQuickLookSpace(e)) {
         e.stopPropagation()
         e.preventDefault()
