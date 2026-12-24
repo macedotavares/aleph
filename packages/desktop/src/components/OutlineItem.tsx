@@ -14,7 +14,7 @@ import { LaidOutChildren, NoLayouts, openFromCard } from './LaidOutChildren.js'
 import { RowLead } from './outline-item/RowLead.js'
 import { BlockTitleText } from './BlockTitleText.js'
 import { PillWidget } from './PillWidget.js'
-import { WebLinkOverlays } from './WebLinkPillSlots.js'
+import { WebLinkOverlays, webLinkOverlaysOpen } from './WebLinkPillSlots.js'
 import { untitledLabel } from '../lib/render-links.js'
 import { CodeBlockTools } from './CodeBlockTools.js'
 import { CLONE_WARNING_HOLD_MS } from '../lib/motion.js'
@@ -875,7 +875,7 @@ function OutlineItemRow(props: OutlineItemProps) {
           onClose={() => setLightbox(null)}
         />
       )}
-      <WebLinkOverlays pill={webPill} preview={{ of: previewSwitchOf, switchOf: switchPreviewOf }} />
+      {webLinkOverlaysOpen(webPill) && <WebLinkOverlays pill={webPill} preview={{ of: previewSwitchOf, switchOf: switchPreviewOf }} />}
       <BlockMenu
         {...menuBase}
         movablePlacement={movablePlacement}
