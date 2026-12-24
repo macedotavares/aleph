@@ -149,6 +149,8 @@ export interface OpenWorkspace {
   copies: () => WorkspaceCopies
   /** The watch on what the trash holds (EA4), new with each index too. */
   trashHeld: () => TrashHeldWatch
+  /** The trash file beside the index open now (EA4), new with each index too. */
+  trashFile: () => TrashFile
   /** The document your devices keep in step (EA13a); null when it failed to open. */
   document: WorkspaceDocument | null
   /** Which computer writes the files (EA13b). */

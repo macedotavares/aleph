@@ -124,11 +124,9 @@ class IndexWalk {
 
   constructor(protected readonly db: Database) {
     this.zone = readIndexZone(db)
-    this.childrenOf = db
-      .prepare('SELECT block_id FROM placements WHERE parent_id = ? AND block_id NOT IN (SELECT block_id FROM trash) ORDER BY position, rowid')
-      .pluck()
-    this.rowOf = db.prepare('SELECT content FROM blocks WHERE id = ?').pluck()
-    this.firstHolder = db.prepare(firstHolderOf('?')).pluck()
+    this.childrenOf = statement(db, 'SELECT block_id FROM placements WHERE parent_id = ? AND block_id NOT IN (SELECT block_id FROM trash) ORDER BY position, rowid', { pluck: true })
+    this.rowOf = statement(db, 'SELECT content FROM blocks WHERE id = ?', { pluck: true })
+    this.firstHolder = statement(db, firstHolderOf('?'), { pluck: true })
   }
 
   /** Whether the writer puts `id` under `parent` as a placement line: its canonical place is elsewhere. */
@@ -338,7 +336,7 @@ export class IndexFiles extends IndexWalk {
     return this.fileStartedUnder(id, parent) ?? (parent === ROOT_BLOCK_ID ? HOME_FILE : this.headingFile(parent, depth + 1))
   }
 
-  private readonly createdOf = this.db.prepare('SELECT created_at FROM blocks WHERE id = ?').pluck()
+  private readonly createdOf = statement(this.db, 'SELECT created_at FROM blocks WHERE id = ?', { pluck: true })
 }
 
 /**
@@ -811,15 +809,17 @@ class FileScopeWalk extends IndexWalk {
 
   constructor(db: Database) {
     super(db)
-    this.listsOf = db.prepare(
+    this.listsOf = statement(
+      db,
       'SELECT parent_id AS parent, block_id AS child FROM placements WHERE parent_id IN (SELECT value FROM json_each(?)) ' +
         'AND block_id NOT IN (SELECT block_id FROM trash) ORDER BY parent_id, position, rowid',
     )
-    this.valuesOf = db.prepare(
+    this.valuesOf = statement(
+      db,
       'SELECT DISTINCT bp.block_id AS holder, v.ref_block_id AS ref FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id ' +
         'WHERE bp.block_id IN (SELECT value FROM json_each(?)) AND v.ref_block_id IS NOT NULL',
     )
-    this.rowsOf = db.prepare('SELECT id FROM blocks WHERE id IN (SELECT value FROM json_each(?))').pluck()
+    this.rowsOf = statement(db, 'SELECT id FROM blocks WHERE id IN (SELECT value FROM json_each(?))', { pluck: true })
   }
 
   /**
@@ -1068,13 +1068,12 @@ class FileScopeWalk extends IndexWalk {
     // The month's blocks by their time, then each one's Library place: the
     // Library's every page took 114 ms at 100,000 blocks. CROSS JOIN keeps
     // that order, which the planner, with no statistics, doesn't choose.
-    return this.db
-      .prepare(
-        'SELECT p.block_id FROM blocks b CROSS JOIN placements p ON p.block_id = b.id AND p.parent_id = ? ' +
-          'WHERE b.created_at >= ? AND b.created_at < ? AND b.id NOT IN (SELECT block_id FROM trash) ORDER BY p.position, p.rowid',
-      )
-      .pluck()
-      .all(LIBRARY_BLOCK_ID, start, end) as string[]
+    return statement(
+      this.db,
+      'SELECT p.block_id FROM blocks b CROSS JOIN placements p ON p.block_id = b.id AND p.parent_id = ? ' +
+        'WHERE b.created_at >= ? AND b.created_at < ? AND b.id NOT IN (SELECT block_id FROM trash) ORDER BY p.position, p.rowid',
+      { pluck: true },
+    ).all(LIBRARY_BLOCK_ID, start, end) as string[]
   }
 
   /**
