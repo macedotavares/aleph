@@ -21,15 +21,14 @@ const LONG = 'a1955000-0000-4000-b000-000000000001'
 
 /**
  * The page's budget (docs/efficiency-audit.md, EA15: every gesture a quarter of a second or less) is 250 ms for
- * both, which a build with #1955's fix does not meet yet. TEMPORARY bounds, until the costs still owed at this
- * size are fixed: the worst that build took at the 1st and the 50th Enter (1,513 ms from Enter to the next key,
- * a hold of 987 ms, on 2026-12-24), with a quarter's margin. Owed: Related reading the page's whole subtree at
- * each semantic pass that names the page (`services/related.ts`, about 0.8 s a hold, backlog #1976) and the
- * save rendering the whole 100,000-row file (E30, 0.33 to 0.53 s, backlog #1977). The translator's read of the
- * index's whole list (E46, about 0.1 s) is gone since #1978. Once both are fixed, the bounds go back to 250 ms.
+ * both, which the build does not meet yet at the 1st Enter. TEMPORARY bounds, until the one cost still owed at
+ * this size is fixed: the save rendering the whole 100,000-row file (E30, 0.33 to 0.53 s, backlog #1977). With
+ * #1955, #1978 and #1976 (Related's frame kept by change) the 1st Enter took 489 ms from Enter to the next key
+ * with a hold of 388 ms, and the 50th 232 ms with 222 ms (2026-12-24), against 1,513 and 987 ms before; the
+ * bounds give that a margin for a loaded Mac. Once #1977 is fixed, both go back to 250 ms.
  */
-const ANSWER_MS = 1_900
-const HOLD_MS = 1_250
+const ANSWER_MS = 700
+const HOLD_MS = 550
 
 function source(n: number): string {
   const parts = [`* Root\n${drawer('00000000-0000-0000-0000-000000000001')}** Home\n${drawer('00000000-0000-0000-0000-000000000008')}`]
