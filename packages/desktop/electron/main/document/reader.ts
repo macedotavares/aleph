@@ -29,7 +29,7 @@ import { CODE_KIND,
   type DocumentValue, present } from '@aleph/shared'
 import { textLinks } from '../db/links.js'
 import { statement } from '../db/statements.js'
-import { builtLineOf } from '../services/built-rows.js'
+import { builtLineOfColumn, builtLineSql } from '../services/built-rows.js'
 import { blockLabel } from '../services/code-blocks.js'
 import { deferredLabelsFrom } from '../services/labels.js'
 import { stripOrgLinks } from '../services/org-links.js'
@@ -210,7 +210,8 @@ export class DocumentReader {
     const row = statement(
       db,
       'SELECT content, kind, note, task_state, closed_at, planning, code_header, aliases, template_tag, template_source_id, ' +
-        'last_repeat, clip_place, clip_document, origin, changed_by, made_at, geo, radius, place_quiet, role, icon, cover, created_at, updated_at FROM blocks WHERE id = ?',
+        'last_repeat, clip_place, clip_document, origin, changed_by, made_at, geo, radius, place_quiet, role, icon, cover, created_at, updated_at, ' +
+        `${builtLineSql('blocks.id')} AS built_line FROM blocks WHERE id = ?`,
     ).get(id) as BlockRow | undefined
     if (row === undefined) return null
     const own: Record<string, OwnValue> = {}
@@ -252,7 +253,7 @@ export class DocumentReader {
    * computer's own to build (docs/plans/built-text.md, D10).
    */
   private ownText(id: string, row: BlockRow, own: Record<string, OwnValue>): void {
-    const line = builtLineOf(this.db, id)
+    const line = builtLineOfColumn(row['built_line'])
     const text = this.text(line === undefined || line.stopped ? row.content : line.typed, row.kind)
     if (text !== '') own['text'] = text
     if (line === undefined) return

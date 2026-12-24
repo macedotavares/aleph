@@ -5,6 +5,9 @@ import UniformTypeIdentifiers
 /// is none of them: it opens over the page it was asked on (backlog #1889).
 enum Route: Hashable {
     case today
+    /// The Calendar tile: a day's page, on the day last shown there.
+    case calendar
+    case properties
     case node(String)
     case diagnostics
     #if DEBUG
@@ -39,7 +42,10 @@ final class Navigator {
         // `-AlephRoute <id>` opens on a node's page, and `-AlephChooseFolder YES`
         // with the folder's picker up, to check them by screenshot.
         // `-AlephRoute root` opens on the list itself, its footer in view.
-        if let id = UserDefaults.standard.string(forKey: "AlephRoute") { path = id == "root" ? [] : [.node(id)] }
+        // `-AlephRoute calendar` and `properties` open those two pages.
+        if let id = UserDefaults.standard.string(forKey: "AlephRoute") {
+            path = switch id { case "root": []; case "calendar": [.calendar]; case "properties": [.properties]; default: [.node(id)] }
+        }
         if let day = UserDefaults.standard.string(forKey: "AlephDay") { path = [.day(day)] }
         if UserDefaults.standard.bool(forKey: "AlephChooseFolder") { path = []; choosingFolder = true }
         // `-AlephSearch <words>` opens Search over the first page with those words, to check it by
@@ -51,9 +57,10 @@ final class Navigator {
     }
 
     /// Opens a node's page over the one on top. Opened from Search's results, the search counts as a recent
-    /// one, by the Mac's rule: a search counts once one of its results opens.
+    /// one, by the Mac's rule: a search counts once one of its results opens. Outside Search, on that page
+    /// already, nothing: a chip of the page's own tag opens no second copy of it.
     func open(_ id: String) {
-        if searchShown { recent.remember(query) }
+        if searchShown { recent.remember(query) } else if path.last == .node(id) { return }
         path.append(.node(id))
     }
 }
@@ -148,6 +155,8 @@ struct RootView: View {
                     .navigationDestination(for: Route.self) { route in
                         switch route {
                         case .today: DayPage().bottomBar()
+                        case .calendar: CalendarTilePage().bottomBar()
+                        case .properties: PropertiesPage().bottomBar()
                         case .node(let id):
                             // A day opened from the Calendar is a day's page, with its controls.
                             if let day = graph.derived.dayOf[id] { DayPage(start: day).bottomBar() } else { NodePage(id: id).bottomBar() }
@@ -168,22 +177,27 @@ struct RootView: View {
     }
 }
 
-/// The list at the root, the desktop's sidebar: Today, Calendar, Notebook,
-/// Library, Tags, then the pins.
+/// The list at the root, the desktop's sidebar: the Calendar and Notebook tiles, the pins,
+/// then Library, Tags and Properties folded away until opened (backlog #1887). Today is the
+/// Calendar page's own button.
 struct SidebarView: View {
     @Environment(Graph.self) private var graph
     @Environment(WorkspaceFolder.self) private var folder
     @Environment(Navigator.self) private var nav
+    @State private var foldOpen = HomeKept().foldOpen
+
+    private var foldBinding: Binding<Bool> {
+        Binding(get: { foldOpen }, set: { foldOpen = $0; HomeKept().foldOpen = $0 })
+    }
 
     var body: some View {
         if let s = graph.snapshot {
             List {
                 Section {
-                    NavigationLink(value: Route.today) { Label("Today", systemImage: "sun.max") }
-                    NavigationLink(value: Route.node(s.roots.calendar)) { Label("Calendar", systemImage: "calendar") }
-                    NavigationLink(value: Route.node(s.roots.home)) { Label("Notebook", systemImage: "book.closed") }
-                    NavigationLink(value: Route.node(s.roots.library)) { Label("Library", systemImage: "books.vertical") }
-                    NavigationLink(value: Route.node(s.roots.tags)) { Label("Tags", systemImage: "tag") }
+                    HomeTiles(tiles: [
+                        ("Calendar", "calendar", .calendar),
+                        ("Notebook", "book.closed", .node(s.roots.home)),
+                    ])
                 }
                 if !s.roots.pinned.isEmpty {
                     Section("Pinned") {
@@ -197,7 +211,14 @@ struct SidebarView: View {
                     }
                 }
                 Section {
-                    NavigationLink(value: Route.diagnostics) { Label("Diagnostics", systemImage: "stethoscope") }
+                    DisclosureGroup("More", isExpanded: foldBinding) {
+                        NavigationLink(value: Route.node(s.roots.library)) { Label { Text("Library") } icon: { Image(systemName: "books.vertical").foregroundStyle(Ink.accent) } }
+                        NavigationLink(value: Route.node(s.roots.tags)) { Label { Text("Tags") } icon: { Image(systemName: "tag").foregroundStyle(Ink.accent) } }
+                        NavigationLink(value: Route.properties) { Label { Text("Properties") } icon: { Image(systemName: "list.bullet.rectangle").foregroundStyle(Ink.accent) } }
+                    }
+                }
+                Section {
+                    NavigationLink(value: Route.diagnostics) { Label { Text("Diagnostics") } icon: { Image(systemName: "stethoscope").foregroundStyle(Ink.accent) } }
                 } footer: {
                     footer(s)
                 }
@@ -360,5 +381,16 @@ struct SerifBarTitle: UIViewControllerRepresentable {
             item.standardAppearance = small
             item.scrollEdgeAppearance = large
         }
+    }
+}
+
+/// What the Calendar tile opens: a day's page on the day last shown there, or today the first
+/// time, keeping each day it shows for this workspace.
+struct CalendarTilePage: View {
+    @Environment(WorkspaceFolder.self) private var folder
+
+    var body: some View {
+        let workspace = folder.url?.path ?? ""
+        DayPage(start: HomeKept().day(in: workspace), keepsIn: workspace)
     }
 }

@@ -111,7 +111,7 @@ private struct SearchResults: View {
     private func line(_ text: String) -> some View {
         Text(text)
             .font(Face.text(.body))
-            .foregroundStyle(Ink.faint)
+            .foregroundStyle(Ink.muted)
     }
 }
 
@@ -130,7 +130,7 @@ private struct RecentList: View {
                     .font(Face.text(.caption, weight: .semibold))
                     .textCase(.uppercase)
                     .tracking(0.5)
-                    .foregroundStyle(Ink.faint)
+                    .foregroundStyle(Ink.muted)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
                 // Borderless, so a tap on the heading beside it clears nothing.
