@@ -13,6 +13,7 @@
 import { chmodSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { DeviceHolder, DeviceRecord, DeviceRemoval, DeviceStatement, PublicKeyHex, Statement } from '@aleph/shared'
+import { isPublicKey } from '@aleph/identity'
 import { keystoreRecordOf, type KeyStore, type KeystoreRecord, type OpenResult } from './key-store.js'
 
 /** The sealed files: this computer's seed, the person's seed (on a holder alone), and a pending request's words and time. */
@@ -25,6 +26,13 @@ export interface IdentityState {
   device: PublicKeyHex
   statement: DeviceStatement
   sheetConfirmed: boolean
+  /**
+   * The device keys this computer's data held before a recovery replaced them:
+   * the key it used before, or the key of the computer its data was copied
+   * from, which can't be told apart. The page marks their rows, and nothing
+   * removes them by itself.
+   */
+  earlier: PublicKeyHex[]
 }
 
 /** What `known.json` holds: the union of every record, removal and holder statement this computer has seen. */
@@ -148,11 +156,20 @@ function isDeviceRecord(value: unknown): value is DeviceRecord {
 const isRemoval = (value: unknown): value is DeviceRemoval => isStatement(value, 'device-removal')
 const isHolder = (value: unknown): value is DeviceHolder => isStatement(value, 'device-holder')
 
+/** The earlier keys of a state: none when the field is absent, as a state written before any recovery has it, else a list of keys. */
+function earlierOf(value: unknown): PublicKeyHex[] | null {
+  if (value === undefined) return []
+  if (!Array.isArray(value)) return null
+  const keys = value.filter(isPublicKey)
+  return keys.length === value.length ? keys : null
+}
+
 function stateOf(value: unknown): IdentityState | null {
   if (!isObject(value) || value.v !== 1) return null
   const { person, device, statement, sheetConfirmed } = value
   if (typeof person !== 'string' || typeof device !== 'string' || !isStatement(statement, 'device') || typeof sheetConfirmed !== 'boolean') return null
-  return { v: 1, person, device, statement, sheetConfirmed }
+  const earlier = earlierOf(value.earlier)
+  return earlier === null ? null : { v: 1, person, device, statement, sheetConfirmed, earlier }
 }
 
 /** This computer's identity, null when there is none here (no `state.json`), or `UNREADABLE`. */

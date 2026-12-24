@@ -49,6 +49,12 @@ const NONE_NOTE =
 const SHEET_WARNING =
   'Before you share anything, check that you can read your recovery sheet. It is the one way back to your identity if you lose every computer that holds your key, and Aleph can’t recover it for you.'
 
+/** What removing a computer does. */
+const REMOVE_DEVICE = 'It can no longer publish or share as you, and what it signs is refused. To bring it back later, approve it again.'
+/** What removing a key this computer held before its recovery does: the key may still be in use on the computer its data was copied from. */
+const REMOVE_EARLIER =
+  'This is the key this computer used before its recovery, or the key of the computer its data was copied from. A computer still using it will stop publishing and sharing as you, and what it signs is refused. To bring that computer back later, approve it again.'
+
 /** Whether a passphrase locks the key in this run: every action unlocks it first. */
 function isLocked(view: IdentityView): boolean {
   return view.available && 'locked' in view && view.keyStore === 'passphrase' && view.locked
@@ -164,7 +170,7 @@ function IdentityDialog({ dialog, actions }: { dialog: Dialog; actions: Actions 
       return (
         <ConfirmDialog
           title={`Remove ${dialog.device.name}?`}
-          body={<p>It can no longer publish or share as you, and what it signs is refused. To bring it back later, approve it again.</p>}
+          body={<p>{dialog.device.earlier ? REMOVE_EARLIER : REMOVE_DEVICE}</p>}
           confirmLabel="Remove"
           destructive
           onConfirm={() => {

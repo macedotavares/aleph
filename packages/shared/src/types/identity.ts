@@ -81,6 +81,12 @@ export interface IdentityDevice {
   approvedAt: string
   thisDevice: boolean
   removedAt: string | null
+  /**
+   * A key this computer's data held before a recovery replaced it: the key it
+   * used before, or the key of a computer its data was copied from, which
+   * can't be told apart. False once the key is removed.
+   */
+  earlier: boolean
 }
 /** A request waiting for the person's approval on a computer that holds the key. */
 export interface IncomingRequest {

@@ -500,7 +500,9 @@ describe('the view in each state', () => {
     expect(view).toMatchObject({ keyStore: 'system', locked: false, holdsKey: true, holders: 1, sheetConfirmed: false, canShare: false, requests: [] })
     const state = readState(a.dir)
     const device = state === null || state === UNREADABLE ? null : state.device
-    expect(view.devices).toEqual([{ device, name: 'Ana’s desktop', platform: 'mac', approvedAt: '2026-12-23T10:00:00Z', thisDevice: true, removedAt: null }])
+    expect(view.devices).toEqual([
+      { device, name: 'Ana’s desktop', platform: 'mac', approvedAt: '2026-12-23T10:00:00Z', thisDevice: true, removedAt: null, earlier: false },
+    ])
   })
 
   it('ready, no key here: no requests show, though one waits in the folder', async () => {
@@ -558,6 +560,62 @@ describe('the view in each state', () => {
     // Asking would forget a key that may open again: the sheet is the way out.
     expect(await a.service.ask()).toEqual({ ok: false, reason: 'key-store' })
     expect(existsSync(join(a.dir, 'person.sealed'))).toBe(true)
+  })
+
+  it('after a key store reset, the sheet brings the identity back and the earlier key is listed and marked until it is removed', async () => {
+    const { computer, options } = world()
+    const a = computer('Ana’s desktop')
+    const words = await setUp(a)
+    const before = readState(a.dir)
+    if (before === null || before === UNREADABLE) throw new Error('no identity')
+    // A reset key store: a new store can't open what the first one sealed.
+    const reset = await restart(a, options('Ana’s desktop'))
+    expect(await reset.state()).toEqual({ available: true, status: 'unreadable', keyStore: 'system' })
+    expect(await reset.recover(words.join(' '), null)).toEqual({ ok: true })
+
+    const recovered = viewIn(await reset.state(), 'ready')
+    expect(recovered.devices.map((row) => [row.thisDevice, row.earlier])).toEqual([
+      [true, false],
+      [false, true],
+    ])
+    expect(recovered.devices[0]?.device).not.toBe(before.device)
+    expect(recovered.devices[1]?.device).toBe(before.device)
+    // Holders are counted as before: the earlier key's holder statement still counts.
+    expect(recovered.holders).toBe(2)
+
+    expect(await reset.remove(before.device)).toEqual({ ok: true })
+    const removed = viewIn(await reset.state(), 'ready').devices.find((row) => row.device === before.device)
+    expect(removed?.earlier).toBe(false)
+    expect(removed?.removedAt).toBe('2026-12-23T10:00:00Z')
+    expect(viewIn(await reset.state(), 'ready').holders).toBe(1)
+  })
+
+  it('a computer whose data was copied from another marks that computer’s key after its recovery, and the other lists itself unmarked', async () => {
+    const { computer } = world()
+    const a = computer('Ana’s desktop')
+    const words = await setUp(a)
+    const c = computer('Ana’s copied desktop')
+    cpSync(a.dir, c.dir, { recursive: true })
+    expect(await c.service.recover(words.join(' '), null)).toEqual({ ok: true })
+    await c.service.tick()
+    await a.service.tick()
+    const desktop = viewIn(await a.service.state(), 'ready').devices.find((row) => row.thisDevice)
+    expect(viewIn(await c.service.state(), 'ready').devices.find((row) => row.device === desktop?.device)).toMatchObject({ earlier: true })
+    expect(desktop).toMatchObject({ earlier: false })
+    expect(viewIn(await a.service.state(), 'ready').devices.every((row) => !row.earlier)).toBe(true)
+  })
+
+  it('a sheet of another identity marks no earlier key', async () => {
+    const { computer, options } = world()
+    const a = computer('Ana’s desktop')
+    await setUp(a)
+    const other = computer('Bea’s desktop')
+    const otherWords = await setUp(other)
+    const reset = await restart(a, options('Ana’s desktop'))
+    expect(await reset.recover(otherWords.join(' '), null)).toEqual({ ok: true })
+    const state = readState(a.dir)
+    expect(state !== null && state !== UNREADABLE && state.earlier).toEqual([])
+    expect(viewIn(await reset.state(), 'ready').devices.filter((row) => row.earlier)).toEqual([])
   })
 
   it('unavailable while the system store doesn’t answer, and ready again when it does', async () => {

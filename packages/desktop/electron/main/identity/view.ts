@@ -67,10 +67,15 @@ async function noneView(ctx: Context, keyStore: KeyStoreKind): Promise<IdentityV
   }
 }
 
-/** The person's computers: this one first, then by when each was approved. A removed one carries when. */
+/**
+ * The person's computers: this one first, then by when each was approved. A
+ * removed one carries when. A key this computer's data held before a recovery
+ * is marked `earlier` until it is removed.
+ */
 function devicesOf(ctx: Context, local: Identity): IdentityDevice[] {
   const { state, known } = local
   const removedAt = new Map(known.removals.map((removal) => [removal.subject, removal.issued_at]))
+  const earlier = new Set(state.earlier)
   const records = known.devices.some((record) => record.statement.subject === state.device)
     ? known.devices
     : [{ v: 1 as const, statement: state.statement, name: ctx.deviceName, platform: ctx.platform, seal: null }, ...known.devices]
@@ -82,6 +87,7 @@ function devicesOf(ctx: Context, local: Identity): IdentityDevice[] {
       approvedAt: record.statement.issued_at,
       thisDevice: record.statement.subject === state.device,
       removedAt: removedAt.get(record.statement.subject) ?? null,
+      earlier: earlier.has(record.statement.subject) && !removedAt.has(record.statement.subject),
     }))
     .sort((a, b) => Number(b.thisDevice) - Number(a.thisDevice) || a.approvedAt.localeCompare(b.approvedAt) || a.device.localeCompare(b.device))
 }

@@ -248,7 +248,17 @@ operating system's key store or by a passphrase the person typed; the public
 statement that approves this computer; and the union of the records, removals and
 holder statements it has seen. A person key made or typed on one computer stays
 there. Another computer gets a statement from an approval and never the key,
-unless its person types the recovery sheet into it. The desktop picks the key
+unless its person types the recovery sheet into it.
+
+When the recovery sheet brings an identity back to a computer whose keys can't
+be read (a reset key store, a damaged sealed file, or another computer's data
+copied over), the computer keeps the records, removals and holder statements its
+data knew of that identity, and remembers the device key its data held in
+`state.json`'s `earlier` list. A state with no `earlier` field has none. Aleph
+can't tell this computer's own earlier key from the key of the computer its data
+was copied from, which may still be in use, so nothing removes that key by
+itself: the Identity page marks its row until it is removed, and its Remove asks
+first. The desktop picks the key
 store once the app is ready, because the operating system's store reports itself
 unavailable before then.
 

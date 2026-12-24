@@ -24,7 +24,7 @@ import {
 const ANA = 'a'.repeat(64)
 const LAPTOP = 'b'.repeat(64)
 const statement: DeviceStatement = { v: 1, purpose: 'device', issuer: ANA, subject: LAPTOP, issued_at: '2026-12-23T10:15:00Z', sig: 'c'.repeat(128) }
-const state: IdentityState = { v: 1, person: ANA, device: LAPTOP, statement, sheetConfirmed: false }
+const state: IdentityState = { v: 1, person: ANA, device: LAPTOP, statement, sheetConfirmed: false, earlier: [] }
 const record: DeviceRecord = { v: 1, statement, name: 'Ana’s laptop', platform: 'mac', seal: null }
 const removal: DeviceRemoval = { ...statement, purpose: 'device-removal' }
 const holder: DeviceHolder = { ...statement, purpose: 'device-holder' }
@@ -89,6 +89,17 @@ describe('the files in app data', () => {
     expect(readState(dir)).toEqual({ ...state, sheetConfirmed: true })
     writeKnown(dir, { v: 1, devices: [record], removals: [removal], holders: [holder] })
     expect(readKnown(dir)).toEqual({ v: 1, devices: [record], removals: [removal], holders: [holder] })
+  })
+
+  it('reads the earlier keys of a state, none where the field is absent, and a list of anything but keys as unreadable', () => {
+    const dir = appData()
+    writeState(dir, { ...state, earlier: [ANA] })
+    expect(readState(dir)).toEqual({ ...state, earlier: [ANA] })
+    const { earlier: _left, ...withoutEarlier } = state
+    writeFileSync(join(dir, 'state.json'), JSON.stringify(withoutEarlier))
+    expect(readState(dir)).toEqual(state)
+    writeFileSync(join(dir, 'state.json'), JSON.stringify({ ...state, earlier: ['not a key'] }))
+    expect(readState(dir)).toBe(UNREADABLE)
   })
 
   it('a damaged state.json or keystore.json reads as unreadable, never as no identity', () => {

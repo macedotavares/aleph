@@ -69,6 +69,7 @@ export const THIS_DESKTOP: IdentityDevice = {
   approvedAt: '2026-12-20T09:00:00Z',
   thisDevice: true,
   removedAt: null,
+  earlier: false,
 }
 
 export const BEA_LAPTOP: IdentityDevice = {
@@ -78,6 +79,7 @@ export const BEA_LAPTOP: IdentityDevice = {
   approvedAt: '2026-12-21T09:00:00Z',
   thisDevice: false,
   removedAt: null,
+  earlier: false,
 }
 
 export const CAI_REQUEST: IncomingRequest = {

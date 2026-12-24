@@ -153,6 +153,30 @@ export async function localNow(ctx: Context): Promise<Local> {
   return local.kind === 'identity' && !(await deviceOpens(ctx)) ? { kind: 'unreadable' } : local
 }
 
+/** What this computer's data held of an identity before a recovery replaces its keys. */
+export interface HeldBefore {
+  /** The records, removals and holder statements it had seen, each of which verifies. */
+  known: KnownSet
+  /** Its earlier device keys, those of earlier recoveries included, with none removed. */
+  earlier: PublicKeyHex[]
+}
+
+/**
+ * What this computer's data held of `person`'s identity, read before a
+ * recovery writes over it: null when `state.json` holds no identity, can't be
+ * read, is another person's, or its statement doesn't verify. The key store
+ * plays no part, so a reset store or a damaged sealed file still tells the
+ * device key this computer used.
+ */
+export function heldBefore(dir: string, person: PublicKeyHex): HeldBefore | null {
+  const state = readState(dir)
+  if (state === null || state === UNREADABLE || state.person !== person) return null
+  const { statement } = state
+  if (!verifyStatement(statement) || statement.subject !== state.device || statement.issuer !== person) return null
+  const known = trustedKnown(readKnown(dir), person)
+  return { known, earlier: [...new Set([...state.earlier, state.device])].filter((device) => !isRemoved(known, device)) }
+}
+
 /** Whether `known` holds a removal of `device`. Every entry of a trusted set verified. */
 export const isRemoved = (known: KnownSet, device: PublicKeyHex): boolean => known.removals.some((removal) => removal.subject === device)
 

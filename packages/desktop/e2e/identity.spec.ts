@@ -3,8 +3,10 @@
 // sheet and checks three of its words, no file in the workspace's folder and
 // no log line holds the words, a second computer is approved by four words
 // and removed again, a third brings the identity back from the sheet, the
-// passphrase store locks the key across a relaunch, and the marks beside text
-// on the page sit within 0.75px of it in both themes. Identity is on through
+// passphrase store locks the key across a relaunch, the marks beside text
+// on the page sit within 0.75px of it in both themes, and a computer whose keys
+// can't be read brings them back from the sheet and lists its earlier key for
+// what it is. Identity is on through
 // `ALEPH_IDENTITY=1` (`electron/main/identity/gate.ts`); the keys and the
 // words are the app's own, made at run time, so nothing secret is written here.
 //
@@ -12,7 +14,7 @@
 // which is how two computers meet (`.aleph/identity/`, the synced folder).
 
 import { expect, test } from '@playwright/test'
-import { lstatSync, readdirSync, readFileSync } from 'node:fs'
+import { lstatSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs'
 import type { Locator, Page } from 'playwright'
@@ -513,6 +515,35 @@ test.describe('settings identity', () => {
       expect(text, 'the Print button is not on paper').not.toMatch(/\bPrint\b/)
       for (const other of ['Settings', 'Identity', 'Appearance', 'Continue', 'These 24 words', 'Your recovery sheet'])
         expect(text, `the page's own "${other}" is not on paper`).not.toContain(other)
+    } finally {
+      await ws.close()
+    }
+  })
+
+  test('10. a computer whose keys can’t be read comes back from the sheet, and lists its earlier key with a Remove that asks first', async () => {
+    const ws = await launchWith(ONE_PROPERTY_ONE_TAG, { env: ON })
+    try {
+      await openIdentity(ws.page)
+      const words = await setUp(ws.page)
+      // A damaged sealed file stands for a reset key store or another computer's data: either way this key won't open.
+      const page = await ws.relaunch(async () => {
+        writeFileSync(join(ws.dir, 'userdata', 'identity', 'device.sealed'), '{}')
+      })
+      await openIdentity(page)
+      await expect(page.getByText('Aleph can’t read the keys on this computer. Your recovery sheet brings them back.')).toBeVisible()
+      await page.getByRole('button', { name: 'Use a recovery sheet', exact: true }).click()
+      await dialogOf(page).locator('textarea').fill(words.join(' '))
+      await dialogOf(page).getByRole('button', { name: 'Bring back my identity', exact: true }).click()
+      await expect(dialogOf(page)).toHaveCount(0)
+
+      await expect(devicesOf(page)).toHaveCount(2)
+      await expect(devicesOf(page).filter({ hasText: 'This computer’s key before its recovery, or the computer its data was copied from · ' })).toHaveCount(1)
+      await page.getByRole('button', { name: /^Remove / }).click()
+      await expect(dialogOf(page).locator('.confirm-body')).toHaveText(
+        'This is the key this computer used before its recovery, or the key of the computer its data was copied from. A computer still using it will stop publishing and sharing as you, and what it signs is refused. To bring that computer back later, approve it again.',
+      )
+      await dialogOf(page).getByRole('button', { name: 'Remove', exact: true }).click()
+      await expect(devicesOf(page)).toHaveCount(1)
     } finally {
       await ws.close()
     }

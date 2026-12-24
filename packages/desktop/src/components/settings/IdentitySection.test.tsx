@@ -7,6 +7,7 @@ import {
   CAI_REQUEST,
   NONE_VIEW,
   READY_VIEW,
+  THIS_DESKTOP,
   answerNext,
   installIdentityBridge,
   type FakeIdentityBridge,
@@ -131,6 +132,23 @@ describe('Settings › Identity', () => {
     expect(screen.queryByRole('button', { name: /^Remove / })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Keep my key here too' }))
     expect(screen.getByRole('alertdialog').textContent).toContain('Use your recovery sheet')
+  })
+
+  it('names a key this computer held before its recovery for what it is, and its Remove says what removing it does', async () => {
+    const earlier = { ...BEA_LAPTOP, name: 'Ana’s desktop', platform: 'mac' as const, earlier: true }
+    const bridge = await page({ ...READY_VIEW, devices: [THIS_DESKTOP, earlier] })
+    const devices = screen.getByRole('region', { name: 'Your devices' })
+    expect(devices.textContent).toContain('This computer’s key before its recovery, or the computer its data was copied from · Mac')
+    fireEvent.click(within(devices).getByRole('button', { name: 'Remove Ana’s desktop' }))
+    const dialog = screen.getByRole('alertdialog')
+    expect(dialog.textContent).toContain('Remove Ana’s desktop?')
+    expect(dialog.textContent).toContain(
+      'This is the key this computer used before its recovery, or the key of the computer its data was copied from. A computer still using it will stop publishing and sharing as you, and what it signs is refused. To bring that computer back later, approve it again.',
+    )
+    expect(called(bridge)).toEqual([])
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }))
+    await settle()
+    expect(called(bridge)).toEqual(['identityRemove'])
   })
 
   it('on the one computer that holds the key, says so calmly under "You"', async () => {

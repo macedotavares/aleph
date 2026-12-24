@@ -16,10 +16,18 @@ export function keyInFours(key: string): string {
   return (key.slice(0, 16).match(/.{1,4}/g) ?? []).join(' ')
 }
 
-/** The line under a device's name: this computer first, its system, when it was approved, and the start of its key. */
+/**
+ * What a key this computer's data held before its recovery is: Aleph can't
+ * tell its own earlier key from the key of a computer whose data was copied
+ * here, so the line names both.
+ */
+const EARLIER_KEY = 'This computer’s key before its recovery, or the computer its data was copied from'
+
+/** The line under a device's name: this computer or its earlier key first, its system, when it was approved, and the start of its key. */
 export function deviceLine(device: IdentityDevice, now: number): string {
   const parts = [PLATFORM_NAMES[device.platform], `Approved ${dayName(new Date(device.approvedAt), new Date(now))}`, `Key ${device.device.slice(0, 8)}`]
-  return (device.thisDevice ? ['This computer', ...parts] : parts).join(' · ')
+  const lead = device.thisDevice ? ['This computer'] : device.earlier ? [EARLIER_KEY] : []
+  return [...lead, ...parts].join(' · ')
 }
 
 /** "4 tries left", "1 try left". */

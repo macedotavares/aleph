@@ -12,7 +12,20 @@ import { randomInt } from 'node:crypto'
 import { RECOVERY_WORD_COUNT, type DeviceRecord, type IdentityResult } from '@aleph/shared'
 import { makeDeviceStatement, makeHolder, newSeed, publicKeyOf, Secret, seedOf, wordsOf } from '@aleph/identity'
 import { forgetRequest } from './asking.js'
-import { isRefusal, isRemoved, localNow, readLocal, refuse, storeForNew, withSealed, type Context, type Local, type Refusal } from './context.js'
+import {
+  heldBefore,
+  isRefusal,
+  isRemoved,
+  localNow,
+  readLocal,
+  refuse,
+  storeForNew,
+  withSealed,
+  type Context,
+  type HeldBefore,
+  type Local,
+  type Refusal,
+} from './context.js'
 import type { KeyStore } from './key-store.js'
 import { writeKeystore, writeKnown, writeSealed, writeState } from './store.js'
 
@@ -35,6 +48,7 @@ async function writeIdentity(
   store: KeyStore,
   seeds: { person: Uint8Array; device: Uint8Array },
   sheetConfirmed: boolean,
+  before: HeldBefore | null,
 ): Promise<IdentityResult> {
   const keystore = store.record()
   if (keystore === null) return refuse('locked')
@@ -51,8 +65,10 @@ async function writeIdentity(
     const written = await writeSealed(ctx.dir, name, store, bytes)
     if (!written.ok) return refuse(written.reason)
   }
-  writeKnown(ctx.dir, { v: 1, devices: [record], removals: [], holders: [holder] })
-  writeState(ctx.dir, { v: 1, person: statement.issuer, device, statement, sheetConfirmed })
+  // A recovery of the same identity keeps what this computer knew of it: its earlier key's record stays listed, and marked.
+  const known = before?.known ?? { v: 1, devices: [], removals: [], holders: [] }
+  writeKnown(ctx.dir, { v: 1, devices: [record, ...known.devices], removals: known.removals, holders: [holder, ...known.holders] })
+  writeState(ctx.dir, { v: 1, person: statement.issuer, device, statement, sheetConfirmed, earlier: before?.earlier ?? [] })
   ctx.carrier()?.writeHolder(holder)
   ctx.store = store
   ctx.memory.challenge = null
@@ -60,12 +76,18 @@ async function writeIdentity(
   return { ok: true }
 }
 
-/** A new identity from `person`, with a new device key, after forgetting any request this computer made. */
-async function startWith(ctx: Context, store: KeyStore, person: Secret, sheetConfirmed: boolean): Promise<IdentityResult> {
+/**
+ * A new identity from `person`, with a new device key, after forgetting any
+ * request this computer made. A recovery passes what this computer's data held
+ * of the same identity (`heldBefore`), and a set-up passes null.
+ */
+async function startWith(ctx: Context, store: KeyStore, person: Secret, sheetConfirmed: boolean, before: HeldBefore | null): Promise<IdentityResult> {
   await forgetRequest(ctx)
   const device = new Secret(newSeed())
   try {
-    return await person.use((personSeed) => device.use((deviceSeed) => writeIdentity(ctx, store, { person: personSeed, device: deviceSeed }, sheetConfirmed)))
+    return await person.use((personSeed) =>
+      device.use((deviceSeed) => writeIdentity(ctx, store, { person: personSeed, device: deviceSeed }, sheetConfirmed, before)),
+    )
   } finally {
     device.wipe()
   }
@@ -81,7 +103,7 @@ export async function create(ctx: Context, passphrase: string | null): Promise<I
   if (isRefusal(store)) return store
   const person = new Secret(newSeed())
   try {
-    const made = await startWith(ctx, store, person, false)
+    const made = await startWith(ctx, store, person, false, null)
     return made.ok ? { ok: true, words: person.use(wordsOf) } : made
   } finally {
     person.wipe()
@@ -126,7 +148,9 @@ export async function recover(ctx: Context, text: string, passphrase: string | n
     const local = await localNow(ctx)
     if (standing(local)) return await keepKeyHere(ctx, local, person, passphrase)
     const store = await storeForNew(ctx.store, passphrase)
-    return isRefusal(store) ? store : await startWith(ctx, store, person, true)
+    if (isRefusal(store)) return store
+    // The device key the data held is not removed by itself: it may be another computer's, whose data was copied here (Remove asks first).
+    return await startWith(ctx, store, person, true, heldBefore(ctx.dir, person.use(publicKeyOf)))
   } finally {
     person.wipe()
   }
