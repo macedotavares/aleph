@@ -497,15 +497,16 @@ export class SerializeModel {
     this.readChildren(db, null)
 
     this.setGlobals(readGlobals(db))
+    this.setValueHeadings()
 
-    // Canonical placement, from one walk of what the writer reaches.
+    // Canonical placement, from one walk of what the writer reaches: a value written in full under its holder too (#1930).
     const reachable = new Set<string>()
     const stack = [ROOT_BLOCK_ID]
     while (stack.length > 0) {
       const id = present(stack.pop())
       if (reachable.has(id)) continue
       reachable.add(id)
-      for (const child of this.data.children.get(id) ?? []) stack.push(child)
+      for (const child of [...(this.data.children.get(id) ?? []), ...(this.data.valueHeadings.get(id) ?? [])]) stack.push(child)
     }
     for (const id of this.placementsOf.keys()) this.setCanonical(id, reachable)
     for (const id of this.defIds) this.setCanonical(id, reachable)
@@ -513,7 +514,6 @@ export class SerializeModel {
     for (const holder of new Set([...this.propRowsOf.keys(), ...this.hiddenOf.keys(), ...this.viewOf.keys()])) {
       this.setDrawer(holder)
     }
-    this.setValueHeadings()
   }
 
   // --- reads ----------------------------------------------------------------

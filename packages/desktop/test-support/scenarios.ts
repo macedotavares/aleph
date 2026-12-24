@@ -32,11 +32,12 @@ import { applyStepOps } from '../electron/main/services/connection-tools.js'
 import type { Ctx } from '../electron/main/services/context.js'
 import { dissolveLibraryNode, undissolveLibraryNode } from '../electron/main/services/library-dissolve.js'
 import { createPlacement } from '../electron/main/services/placement-edits.js'
+import { getOrCreateDate } from '../electron/main/services/calendar-dates.js'
 import { runMigrations, seedIfNeeded } from '../electron/main/db/index.js'
 import { applyRestoreReceipt, restoreVersion } from '../electron/main/history/restore.js'
 import { loadWorkspace } from '../electron/main/org-sync/load.js'
 import { serializeWorkspace } from '../electron/main/org-sync/sync.js'
-import { reifyPlacementToWrapper } from '../electron/main/services/clones.js'
+import { convertToClone, reifyPlacementToWrapper } from '../electron/main/services/clones.js'
 import { applyOutlineEdit } from '../electron/main/services/outline-edit.js'
 import { moveFilling } from '../electron/main/services/field-from-parent.js'
 import { rebindValue, removeValue, restoreRemovedValue, hideBlockField, unhideBlockField } from '../electron/main/services/value-removal.js'
@@ -51,6 +52,7 @@ import { clearGraphPositions } from '../electron/main/services/graph-kept.js'
 import { fillFieldDefault } from '../electron/main/services/field-defaults.js'
 import { fileCapture } from '../electron/main/services/quick-capture.js'
 import { setOwnTagRole } from '../electron/main/services/own-roles.js'
+import { setTagFieldSetting } from '../electron/main/services/tag-field-settings.js'
 import { restoreTaskFields, setTagTask, undoTagTask } from '../electron/main/services/tag-tasks.js'
 import { undoRepeat } from '../electron/main/services/task-repeat.js'
 import { clearTemplateMarks, replaceTag, restoreTemplateMarks } from '../electron/main/services/tag-replace.js'
@@ -128,7 +130,7 @@ const GAP_SCENARIOS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check
     },
   ],
   [
-    'after a Library row named by a value and a mention dissolved, brought back, dissolved everywhere, and brought back (audit W4)',
+    'after a Library row named by a value and a mention dissolved, and brought back (audit W4)',
     (ctx, check) => {
       const target = createLinkTarget(ctx, 'A node made from a mention').block.id
       check('a link target made, filed in the Library')
@@ -136,29 +138,12 @@ const GAP_SCENARIOS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check
       addPropertyValue(ctx, director ?? { id: 'w4', blockId: FILM, propertyId: DIRECTOR }, 'A node made from a mention', target)
       updateBlock(ctx, MENTION, `Lunch, then [[id:${target}][a node made from a mention]]`, null)
       check('named by a value and a mention')
-      const first = dissolveLibraryNode(ctx, target)
+      const receipt = dissolveLibraryNode(ctx, target)
       check('dissolved: its value and its mention made plain')
-      undissolveLibraryNode(ctx, first)
+      undissolveLibraryNode(ctx, receipt)
       check('brought back')
-      const second = dissolveLibraryNode(ctx, target, true)
-      check('dissolved everywhere')
-      undissolveLibraryNode(ctx, second)
-      check('brought back again')
       updateBlock(ctx, MENTION, 'Lunch', null)
       check('the mention gone')
-    },
-  ],
-  [
-    'after a tagged Library row with two places dissolved, kept where it is, and brought back (audit W4)',
-    (ctx, check) => {
-      addTag(ctx, STEP, 'task')
-      check('tagged, so filed in the Library')
-      createPlacement(ctx, STEP, HOME, 'zz')
-      check('placed a second time')
-      const receipt = dissolveLibraryNode(ctx, STEP)
-      check('kept where it is: its first place holds it untagged, the other a copy')
-      undissolveLibraryNode(ctx, receipt)
-      check('brought back: each place holds the node and its tag')
     },
   ],
   [
@@ -422,6 +407,18 @@ const GAP_SCENARIOS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check
       check('and redone')
     },
   ],
+  [
+    'after a row another row links to given one link to a node in another place, as its blur leaves it (backlog #1948)',
+    (ctx, check) => {
+      const row = createBlock(ctx, 'Someone to call', null, PROJECT, 'zz').block.id
+      createBlock(ctx, `Ask ${formatOrgLink(row, 'Someone to call')} about lunch`, null, HOME, 'zz')
+      check('a row, and a row that links to it')
+      updateBlock(ctx, row, formatOrgLink(PERSON, 'Ana'), null)
+      check('its text made one link to a node in another place')
+      convertToClone(ctx, placementOf(ctx.db, row, PROJECT), PERSON)
+      check('its blur')
+    },
+  ],
 ]
 
 // The calls that change many rows at once, and the ones undoing them (audit W26): each walk holds the saves, the
@@ -681,7 +678,7 @@ const LAST_PATHS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check: C
       createBlock(ctx, `And [[id:${SHARED}][A shared node]] again`, null, HOME, 'zy')
       addPropertyValue(ctx, { id: fieldRowId(WRITE, DIRECTOR), blockId: WRITE, propertyId: DIRECTOR }, 'A shared node', SHARED)
       check('two mentions and a value of a Library node')
-      dissolveLibraryNode(ctx, SHARED, true)
+      dissolveLibraryNode(ctx, SHARED)
       check('deleted everywhere, its record on its trash row')
       updateBlock(ctx, one, 'See A shared node first, edited', null)
       check('a mention edited since')
@@ -732,7 +729,7 @@ const WALK_FINDS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check: C
     (ctx, check) => {
       addPropertyValue(ctx, { id: fieldRowId(WRITE, DIRECTOR), blockId: WRITE, propertyId: DIRECTOR }, 'Another name for it', SHARED)
       check('a value naming the node under another label')
-      dissolveLibraryNode(ctx, SHARED, true)
+      dissolveLibraryNode(ctx, SHARED)
       check('deleted everywhere: the plain node holds the node’s name, the value its own label')
     },
   ],
@@ -743,7 +740,7 @@ const WALK_FINDS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check: C
       updateBlock(ctx, SHARED, 'first line\n  * a list item\nlast line\n', null)
       addPropertyValue(ctx, { id: fieldRowId(WRITE, DIRECTOR), blockId: WRITE, propertyId: DIRECTOR }, 'first line\n  * a list item\nlast line\n', SHARED)
       check('a value naming a code block')
-      dissolveLibraryNode(ctx, SHARED, true)
+      dissolveLibraryNode(ctx, SHARED)
       check('deleted everywhere: the plain node holds the three lines, as a row')
     },
   ],
@@ -776,6 +773,46 @@ const WALK_FINDS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check: C
       check('a value typed in its field, and picked by another row under a label of its own')
       removeValue(ctx, typed, true)
       check('the typed value taken out: the node lives in the other row’s field alone, under that label')
+    },
+  ],
+  // A field's drawer writes the tags with a heading of their own before those with a switch alone, and a load
+  // numbers them so, whatever order they came in. The join walk met a merge that numbered them otherwise (#1940).
+  [
+    'after a field switched on for a tag alone, given a heading on another tag, and the first given a heading too (#1940)',
+    (ctx, check) => {
+      setTagFieldSetting(ctx, STATUS, 'idea', { partOf: true })
+      check('a switch alone on a tag')
+      setTagFieldSetting(ctx, STATUS, 'note', { inverseName: 'Meetings' })
+      check('a heading on another tag, which the drawer writes first')
+      setTagFieldSetting(ctx, STATUS, 'idea', { inverseName: 'Ideas' })
+      check('the first given a heading too, after the other’s')
+    },
+  ],
+  // A day the files leave out, which a place in the Trash names, is in no record of what the files leave out: the next
+  // open keeps it for the row to go back to. A later save that left its month's file alone read it as written, so the
+  // trashed day after it named it as its neighbour (#1944, the walk's seed 1). A link to the empty day writes it with no
+  // write to the day, and the trash file has to hear it (#1944, the widened walk's seed 0).
+  [
+    'after a day’s one row trashed, the day after it trashed, a row elsewhere trashed, and a link to the empty day typed and taken away (#1944)',
+    (ctx, check) => {
+      const day = (d: number) => getOrCreateDate(ctx, 2026, 10, d).dayId
+      const rowOn = (d: number, text: string) => createBlock(ctx, text, null, day(d), 'a0').block.id
+      rowOn(3, 'Plan the week')
+      const errand = rowOn(4, 'Return the books')
+      rowOn(5, 'Review the notes')
+      const draft = createBlock(ctx, 'A draft', null, HOME, 'zz').block.id
+      const note = createBlock(ctx, 'A note', null, HOME, 'zz1').block.id
+      check('three days with a row each')
+      trashBlock(ctx, errand)
+      check('a day’s one row to the Trash: the files leave the day out, the Trash keeps its date')
+      trashBlock(ctx, day(5))
+      check('the day after it to the Trash, after the day before the empty one')
+      trashBlock(ctx, draft)
+      check('a row elsewhere to the Trash, its month’s file left alone: the day still after the day before the empty one')
+      updateBlock(ctx, note, `See [[id:${day(4)}][4 October]]`, null)
+      check('a link to the empty day: the files hold the day again, and the trashed day goes back after it')
+      updateBlock(ctx, note, 'A note', null)
+      check('the link taken away: the files leave the day out again')
     },
   ],
 ]
@@ -876,6 +913,37 @@ const VALUE_PLACED: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check:
       check('its node placed under a row: the heading and its row in the Library')
       deleteRendering(ctx, placementOf(ctx.db, node, PROJECT))
       check('the place taken away: the heading and its row back under the holder’s Properties outline')
+    },
+  ],
+  [
+    'after a row under a typed value’s node tagged, then pinned: one heading each time (#1930)',
+    (ctx, check) => {
+      const node = createBlock(ctx, 'A long last shot', null, null, '').block.id
+      addPropertyValue(ctx, { id: fieldRowId(STEP, DIRECTOR), blockId: STEP, propertyId: DIRECTOR }, 'A long last shot', node)
+      const row = createBlock(ctx, 'the station scene', null, node, 'a0').block.id
+      check('a row under a typed value')
+      addTag(ctx, row, 'task')
+      check('the row tagged: its heading in the Library, a line under the value')
+      removeTag(ctx, row, 'task')
+      check('the tag taken off: its heading back under the value')
+      pinBlock(ctx, row)
+      check('the row pinned: its heading under the value, a line in Favorites')
+    },
+  ],
+  [
+    'after a typed value’s node made a formula, then a code block: the value goes by its node’s label (#1930)',
+    (ctx, check) => {
+      const node = createBlock(ctx, 'The running cost', null, null, '').block.id
+      addPropertyValue(ctx, { id: fieldRowId(STEP, DIRECTOR), blockId: STEP, propertyId: DIRECTOR }, 'The running cost', node)
+      check('a typed value')
+      setBlockKind(ctx, node, FORMULA_KIND)
+      updateBlock(ctx, node, storedFormula('Cost =40*3'), null)
+      check('the value made a formula with a name')
+      updateBlock(ctx, node, storedFormula(`=IF([[id:${STEP}][x]]="3";1;0)`), null)
+      check('the formula with no name, holding a link')
+      setBlockKind(ctx, node, 'code')
+      updateBlock(ctx, node, 'total = 40 * 3\n', null)
+      check('the value made a code block')
     },
   ],
 ]

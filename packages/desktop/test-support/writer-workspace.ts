@@ -21,10 +21,9 @@ import {
   type PasteReceipt,
   type RelabelReceipt,
 } from '@aleph/shared'
-import {
-  getBlock,
-} from '../electron/main/services/block-reads.js'
+import { getBlock } from '../electron/main/services/block-reads.js'
 import { getOrCreateDate } from '../electron/main/services/calendar-dates.js'
+import { cloneAsTheAppDoes } from './walk-clones.js'
 import { placeOnDay } from '../electron/main/services/place-on-day.js'
 import { addTag, deleteTag, removeTag, renameTag } from '../electron/main/services/tag-edits.js'
 import { createBlock, setBlockNote, setTaskState, updateBlock } from '../electron/main/services/block-edits.js'
@@ -813,7 +812,8 @@ export function walkOps(
     () => updateBlock(ctx, pick(live()), `Link to [[id:${pick(live())}][x]] ${at.n}`, null),
     () => createBlock(ctx, `Row ${at.n}`, null, pick([HOME, ...live()]), `n${String(at.n).padStart(5, '0')}`),
     () => movePlacement(ctx, pick(placements()), pick([HOME, ...live()]), `m${String(at.n).padStart(5, '0')}`),
-    () => createPlacement(ctx, pick(live()), pick([HOME, ...live()]), `c${String(at.n).padStart(5, '0')}`),
+    // A year, a month or a day is never cloned, as in the app (backlog #1944, `./walk-clones.ts`).
+    () => { cloneAsTheAppDoes(ctx, pick(live()), pick([HOME, ...live()]), `c${String(at.n).padStart(5, '0')}`) },
     ...(opts.trash === false ? [] : [() => deleteRendering(ctx, pick(placements())), () => restoreBlock(ctx, pick(trashed()))]),
     () => addTag(ctx, pick(live()), pick(['task', 'note', 'idea'])),
     () => removeTag(ctx, pick(live()), pick(['task', 'note', 'idea'])),
@@ -968,7 +968,7 @@ export function walkOps(
               .prepare('SELECT block_id FROM placements WHERE parent_id = ? AND block_id NOT IN (SELECT block_id FROM trash) ORDER BY rowid')
               .pluck()
               .all(LIBRARY_BLOCK_ID) as string[]
-            if (filed.length > 0) dissolveLibraryNode(ctx, pick(filed), true)
+            if (filed.length > 0) dissolveLibraryNode(ctx, pick(filed))
           },
           () => restoreFromTrash(ctx, pick(trashed())),
           () => {

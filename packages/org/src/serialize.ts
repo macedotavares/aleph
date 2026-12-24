@@ -156,10 +156,9 @@ function builtLines(built: BuiltRowKeys, heading: string): string {
 
 /**
  * The hash `:BUILT:` holds: eight hex digits of the heading's FNV-1a (D5),
- * without the spaces it ends in, as Org reads a title. Emacs realigns a
- * heading's tags to its column whenever it touches the heading, and the
- * parser keeps those spaces as the text's, so a hash of them would read
- * realigned tags as an edit and stop building (D6).
+ * without the spaces it ends in, as the line holds it and Org reads a title
+ * (`headingLine`): a formula's text can end in one, and a hash of it would
+ * read the file's own line as an edit and stop building (D6).
  */
 export function headingHash(heading: string): string {
   return (fnv1a32(heading.replace(/\s+$/u, '')) >>> 0).toString(16).padStart(8, '0')

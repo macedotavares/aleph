@@ -111,6 +111,11 @@ try:
         check('a folded row has the closed one', ev(f'(progn (goto-char (point-min)) (search-forward "Parent row") (beginning-of-line) (aleph-toggle) {arrow})'), '"▶"')
         check('and org-cycle, run by any key, moves it too', ev(f'(progn (aleph-unfold-all) (goto-char (point-min)) (search-forward "Parent row") (beginning-of-line) (setq last-command nil) (org-cycle) {arrow})'), '"▶"')
         ev('(aleph-fold-back)')
+        ev(f'(progn (aleph--go (aleph--visit "{ws}/library/2026-01.org")) (org-fold-show-all) (redraw-display))'); pump(0.4)
+        check('a value a field names otherwise shows the field’s name for it, on its line', drawn(), lambda s: any(l.rstrip().endswith('skipper [1]') for l in s) and not any('Nina Holt' in l for l in s))
+        ev('(progn (goto-char (point-min)) (search-forward "Nina Holt") (beginning-of-line))'); type_('\r'); ev('(redraw-display)'); pump(0.4)
+        check('and its own page shows its title', (ev(f'(and (buffer-narrowed-p) (equal {TITLE} "Nina Holt"))'), drawn()), lambda r: r[0] == 't' and any('Nina Holt' in l for l in r[1]) and not any('skipper' in l for l in r[1]))
+        home(); ev('(aleph-fold-back)')
         check('no drawer shows', seen, lambda s: 'PROPERTIES' not in s and ':ID:' not in s and 'Parent row' in s)
         for name, hold in (('a quick click', 0.05), ('a slow click', 0.7)):
             pump(0.6); home(); step(f'{name} on a link in a sentence opens its node', lambda: press(*at('Vera Lin'), hold), f'(and (equal {TITLE} "Vera Lin") (buffer-narrowed-p) (not (region-active-p)))')

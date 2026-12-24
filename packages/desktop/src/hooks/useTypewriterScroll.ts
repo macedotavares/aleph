@@ -25,6 +25,24 @@ import { scrollOutlineTo } from '../lib/outline-scroll.js'
 /** How far down the window the caret's line sits, as a share of its height. */
 export const TYPEWRITER_LINE = 0.45
 
+/** What took the page's hold or gave it back: a key, a wheel, a press. */
+export type HoldSignal = 'key' | 'wheel' | 'pointer'
+
+const holdListeners = new Set<(signal: HoldSignal, event: Event) => void>()
+
+/**
+ * Hear what the hold hears: a key that brings the line back, and the wheel or
+ * a press that lets the page go. The dimming (`useWritingDim`) follows the
+ * same signal, so the two never disagree on when the person is reading.
+ * Returns the way to stop.
+ */
+export function onHoldSignal(fn: (signal: HoldSignal, event: Event) => void): () => void {
+  holdListeners.add(fn)
+  return () => {
+    holdListeners.delete(fn)
+  }
+}
+
 /** Keys that move nothing alone. */
 const MODIFIERS = new Set(['Shift', 'Meta', 'Control', 'Alt', 'CapsLock', 'Fn'])
 
@@ -187,15 +205,17 @@ function holdTheLine(): () => void {
     if (MODIFIERS.has(e.key)) return
     follow = true
     drop()
+    for (const fn of holdListeners) fn('key', e)
   }
   // After the key's handlers: a key that moved no caret (after a scroll by
   // hand, an arrow at the text's end) still brings the line back.
   const onKeyDone = (e: KeyboardEvent) => {
     if (!MODIFIERS.has(e.key)) schedule()
   }
-  const leave = () => {
+  const leave = (e: Event) => {
     follow = false
     drop()
+    for (const fn of holdListeners) fn(e.type === 'wheel' ? 'wheel' : 'pointer', e)
   }
   // The page's column changing size moves the caret's line with no key: a
   // row made or gone, a row window's rows mounting at heights it had only

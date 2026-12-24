@@ -31,6 +31,12 @@
 //   undo takes a paste's rows, while the other made a row under it, and the
 //   merge left the new row in no list, which the files can't write. It goes
 //   in the Library, as a row that outlived its last place does (#1875).
+// - A link names a node (O7): one device took a row away for good while the
+//   other linked it, and the merge left the link naming a block gone. A load
+//   of the files makes it again, a node named by the link's label, filed in
+//   the Library, as Delete for good makes it (`compactUnwritten`), and the
+//   computer that writes the files makes it so as it takes the merge
+//   (`stubLinksToGone`, #1939).
 // - A language and lines belong to a code block (C3), as a kind change
 //   keeps them: a row made code in python, on lines, on one device as the
 //   other made it a formula kept the formula with the language and the
@@ -46,10 +52,10 @@
 // which a pass at each take would undo on the other computer.
 
 import type { Database } from 'better-sqlite3'
-import { TEMPLATE_KIND } from '@aleph/org'
-import { TAGS_BLOCK_ID } from '@aleph/shared'
+import { TEMPLATE_KIND, extractInlineLinks } from '@aleph/org'
+import { CODE_KIND, TAGS_BLOCK_ID } from '@aleph/shared'
 import { statement } from '../db/statements.js'
-import { ensureTagContainers } from '../org-sync/load.js'
+import { ensureTagContainers, makeStub } from '../org-sync/load.js'
 import { syncTagTemplate } from '../services/tag-blocks.js'
 import type { Ctx } from '../services/context.js'
 import { settleNotCode } from '../services/code-blocks.js'
@@ -131,15 +137,18 @@ export function* settleMergeSteps(ctx: Ctx, now: number, touched: MergeTouched):
     extended: [],
     trashed: [],
   }
+  // The blocks it wrote that the index no longer holds: those it dropped.
+  const gone: string[] = []
   for (const key of Object.keys(kept) as Array<keyof typeof kept>) {
     for (const part of inParts([...new Set(touched[key])], READ_IDS)) {
       for (const id of part) if (exists.get(id) !== undefined) kept[key].push(id)
+      else if (key === 'blocks') gone.push(id)
       yield
     }
   }
   const { blocks, made, tagged, filled, placed, extended, trashed } = kept
   const bound = [...new Set(touched.bound)]
-  if (blocks.length + made.length + tagged.length + filled.length + placed.length + extended.length + trashed.length + bound.length === 0) return
+  if (gone.length + blocks.length + made.length + tagged.length + filled.length + placed.length + extended.length + trashed.length + bound.length === 0) return
 
   // A language and lines on a code block alone, first: the Templates below
   // copy a row with its text. The labels that follow a row's name follow the
@@ -274,10 +283,16 @@ export function* settleMergeSteps(ctx: Ctx, now: number, touched: MergeTouched):
     yield
   }
 
+  // A text linking a block the take dropped, or one it wrote linking a block
+  // gone: the block made again as a load makes it.
+  const stubs: string[] = []
+  yield* inSteps(gone, (part) => stubs.push(...stubLinksToGone(db, now, part, 'linked')))
+  yield* inSteps(blocks, (part) => stubs.push(...stubLinksToGone(db, now, part, 'linking')))
+
   // The Library's filing, over the rows whose tags or places the take
   // changed, and what stands under a row in or out of the trash; first a row
   // the take left standing nowhere.
-  const filing = [...new Set([...blocks, ...made, ...placed])]
+  const filing = [...new Set([...blocks, ...made, ...placed, ...stubs])]
   yield* inSteps(filing, (part) => {
     fileUnplacedRows(db, part)
   })
@@ -321,6 +336,48 @@ function strayCopies(db: Database, now: number, made: readonly string[]): number
     n++
   }
   return n
+}
+
+/**
+ * The blocks gone that a text still links (#1939), made again as a load of
+ * the files makes them (its pass 5, `makeStub`): a node named by the label of
+ * the first link to it, filed in the Library. A load reads the links in the
+ * texts of blocks out of the trash, code blocks aside, and takes only a link
+ * with a label, so this does too. `ids` are blocks the take dropped
+ * (`linked`: a text linking one) or wrote (`linking`: a block gone its text
+ * links). One device took a row away for good, as an undo takes a paste's
+ * rows, while the other linked it; on one computer the undo sends a row a
+ * text links to the Trash (`take-away.ts`). The stubs made.
+ */
+function stubLinksToGone(db: Database, now: number, ids: readonly string[], as: 'linked' | 'linking'): string[] {
+  const targets =
+    as === 'linked'
+      ? ids
+      : (statement(
+          db,
+          `SELECT DISTINCT l.target FROM block_links l WHERE l.source_kind = 'block' AND l.kind = 'id' AND l.source_id IN (SELECT value FROM json_each(?))
+             AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.id = l.target)`,
+          { pluck: true },
+        ).all(JSON.stringify(ids)) as string[])
+  const texts = statement(
+    db,
+    `SELECT b.content FROM block_links l JOIN blocks b ON b.id = l.source_id
+      WHERE l.target = ? AND l.kind = 'id' AND l.source_kind = 'block' AND (b.kind IS NULL OR b.kind != ?)
+        AND b.id NOT IN (SELECT block_id FROM trash)
+      ORDER BY b.rowid`,
+    { pluck: true },
+  )
+  const made: string[] = []
+  for (const id of targets) {
+    // The read ends before the stub's write: an open iterator holds the connection.
+    let label: string | undefined
+    for (const text of texts.iterate(id, CODE_KIND) as Iterable<string>) {
+      label = extractInlineLinks(text).find(([target]) => target === id)?.[1]
+      if (label !== undefined) break
+    }
+    if (label !== undefined && makeStub(db, id, label, true, now)) made.push(id)
+  }
+  return made
 }
 
 /**

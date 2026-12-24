@@ -231,16 +231,26 @@ describe('a text edit made at the key and the labels that follow the name', () =
     })
   })
 
-  // `Rate =` is named `Rate` as a formula, whose name is trimmed, and `Rate `
-  // as the plain row Backspace on its `=` leaves.
-  it('the Backspace that unmakes a formula: the undo puts every label back, and the redo moves them again', () => {
-    withIndex(named('Rate', 'Rate '), ctx => {
+  it('a formula unmade with a new text: the undo puts every label back, and the redo moves them again', () => {
+    withIndex(named('Rate', 'Rate base'), ctx => {
       applyOutlineEdit(ctx, { ops: [op('Rate =', 'Rate =', { before: null, after: FORMULA_KIND })] })
-      const { before, after, undone, redone } = undoAndRedo(ctx, op('Rate ', 'Rate =', { before: FORMULA_KIND, after: null }))
-      expect(before).toEqual(state('Rate', 'Rate ', 'Rate '))
-      expect(after).toEqual(state('Rate ', 'Rate ', ''))
+      const { before, after, undone, redone } = undoAndRedo(ctx, op('Rate base', 'Rate =', { before: FORMULA_KIND, after: null }))
+      expect(before).toEqual(state('Rate', 'Rate base', 'Rate base'))
+      expect(after).toEqual(state('Rate base', 'Rate base', ''))
       expect(undone).toEqual(before)
       expect(redone).toEqual(after)
+    })
+  })
+
+  // `Rate =` is named `Rate` as a formula, and so is the plain row Backspace on its `=` leaves:
+  // `Rate ` is stored without the space it ends in (#1739), so no label has a new name to follow.
+  it('the Backspace that unmakes a formula leaves every label as it was', () => {
+    withIndex(named('Rate', 'Rate base'), ctx => {
+      applyOutlineEdit(ctx, { ops: [op('Rate =', 'Rate =', { before: null, after: FORMULA_KIND })] })
+      const { before, after, undone, redone } = undoAndRedo(ctx, op('Rate ', 'Rate =', { before: FORMULA_KIND, after: null }))
+      expect(before).toEqual(state('Rate', 'Rate base', 'Rate base'))
+      expect([after, undone, redone]).toEqual([before, before, before])
+      expect(text(ctx, NODE)).toBe('Rate')
     })
   })
 })
