@@ -785,5 +785,38 @@ const LABEL_MARKUP: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check:
   ],
 ]
 
+/**
+ * A typed value's node, with a row under it, placed under a row and taken
+ * away again (backlog #1879, docs/plans/value-placement-lines.md). The node
+ * lives in its field alone, its heading and its row under its holder's
+ * Properties outline. A place under a row has the Library file it, and its
+ * heading with its row moves there. The place deleted, the heading and its
+ * row come back under the holder's Properties outline.
+ */
+const VALUE_PLACED: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check: Check) => void]> = [
+  [
+    'after a typed value’s node, with a row under it, placed under a row and its place taken away (#1879)',
+    (ctx, check) => {
+      const node = createBlock(ctx, 'A slow first act', null, null, '').block.id
+      addPropertyValue(ctx, { id: fieldRowId(STEP, DIRECTOR), blockId: STEP, propertyId: DIRECTOR }, 'A slow first act', node)
+      createBlock(ctx, 'the kitchen scene', null, node, 'a0')
+      check('a typed value with a row under it, living in its field alone')
+      createPlacement(ctx, node, PROJECT, 'zz')
+      check('its node placed under a row: the heading and its row in the Library')
+      deleteRendering(ctx, placementOf(ctx.db, node, PROJECT))
+      check('the place taken away: the heading and its row back under the holder’s Properties outline')
+    },
+  ],
+]
+
 /** The writer's cases, then the gaps' and the many-row calls'. */
-export const SCENARIOS = [...BASE_SCENARIOS, ...GAP_SCENARIOS, ...MANY_ROWS, ...LAST_PATHS, ...WALK_FINDS, ...KIND_CHANGES, ...LABEL_MARKUP] as const
+export const SCENARIOS = [
+  ...BASE_SCENARIOS,
+  ...GAP_SCENARIOS,
+  ...MANY_ROWS,
+  ...LAST_PATHS,
+  ...WALK_FINDS,
+  ...KIND_CHANGES,
+  ...LABEL_MARKUP,
+  ...VALUE_PLACED,
+] as const
