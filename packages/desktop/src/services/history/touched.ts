@@ -102,7 +102,6 @@ export function touchedBy(commands: readonly Command[]): Touched {
         break
       case 'dissolveLibraryNode':
         blocks.add(c.receipt.blockId)
-        for (const copy of c.receipt.copies) placements.add(copy.placementId)
         break
       case 'pasteRows':
         for (const row of c.receipt.created) {
