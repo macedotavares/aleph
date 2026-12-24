@@ -51,6 +51,7 @@ import { clearGraphPositions } from '../electron/main/services/graph-kept.js'
 import { fillFieldDefault } from '../electron/main/services/field-defaults.js'
 import { fileCapture } from '../electron/main/services/quick-capture.js'
 import { setOwnTagRole } from '../electron/main/services/own-roles.js'
+import { setTagFieldSetting } from '../electron/main/services/tag-field-settings.js'
 import { restoreTaskFields, setTagTask, undoTagTask } from '../electron/main/services/tag-tasks.js'
 import { undoRepeat } from '../electron/main/services/task-repeat.js'
 import { clearTemplateMarks, replaceTag, restoreTemplateMarks } from '../electron/main/services/tag-replace.js'
@@ -776,6 +777,19 @@ const WALK_FINDS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check: C
       check('a value typed in its field, and picked by another row under a label of its own')
       removeValue(ctx, typed, true)
       check('the typed value taken out: the node lives in the other row’s field alone, under that label')
+    },
+  ],
+  // A field's drawer writes the tags with a heading of their own before those with a switch alone, and a load
+  // numbers them so, whatever order they came in. The join walk met a merge that numbered them otherwise (#1940).
+  [
+    'after a field switched on for a tag alone, given a heading on another tag, and the first given a heading too (#1940)',
+    (ctx, check) => {
+      setTagFieldSetting(ctx, STATUS, 'idea', { partOf: true })
+      check('a switch alone on a tag')
+      setTagFieldSetting(ctx, STATUS, 'note', { inverseName: 'Meetings' })
+      check('a heading on another tag, which the drawer writes first')
+      setTagFieldSetting(ctx, STATUS, 'idea', { inverseName: 'Ideas' })
+      check('the first given a heading too, after the other’s')
     },
   ],
 ]

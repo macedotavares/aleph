@@ -42,6 +42,7 @@ import { forgetCalendarTags, isCalendarTag, settleCalendarTags, settleCalendarTa
 import { settleDateValues } from '../org-sync/date-stamps.js'
 import { fieldRowId, fieldsOfGoneDefinitions, settleStoredSources } from '../services/tag-fields.js'
 import { settleTrashHeld } from '../services/trash-held.js'
+import { numberTagFieldSettings } from '../services/tag-field-settings.js'
 import { applyLibraryView } from '../services/views.js'
 import { settingsFromIndex } from '../workspace-settings.js'
 import { listIn, recordIn, rowsIn, same } from './doc-read.js'
@@ -718,6 +719,8 @@ export class Applier {
       const cols = Object.keys(out).filter(c => columns.has(c))
       statement(db, `INSERT OR REPLACE INTO ${table.table} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`).run(...cols.map(c => out[c]))
     }
+    // A field's tags as its drawer orders them: each device numbered its own row first, and the merge holds both (#1940).
+    if (table.table === 'tag_field_settings') numberTagFieldSettings(db, by)
   }
 
   /**

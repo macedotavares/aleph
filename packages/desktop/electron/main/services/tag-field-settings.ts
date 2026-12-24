@@ -93,17 +93,25 @@ export function setTagFieldSetting(ctx: Ctx, propertyId: string, tag: string, pa
         'ON CONFLICT (property_id, tag) DO UPDATE SET inverse_name = excluded.inverse_name, part_of = excluded.part_of',
     ).run(propertyId, tag, inverseName, partOf === null ? null : partOf ? 1 : 0, position)
   }
-  // The order the drawer writes them in, which a load numbers them by: the
-  // tags with a heading of their own (`:INVERSE_FOR:`), then those with a
-  // switch alone (`:PART_OF_FOR:`), each in the order they came.
-  const order = db
-    .prepare('SELECT tag FROM tag_field_settings WHERE property_id = ? ORDER BY inverse_name IS NULL, position')
-    .pluck()
-    .all(propertyId) as string[]
-  const number = db.prepare('UPDATE tag_field_settings SET position = ? WHERE property_id = ? AND tag = ? AND position IS NOT ?')
-  order.forEach((t, i) => number.run(i, propertyId, t, i))
+  numberTagFieldSettings(db, propertyId)
   ctx.requestOrgSync()
   return before
+}
+
+/**
+ * A field's tags numbered in the order its drawer writes them, which a load
+ * numbers them by: the tags with a heading of their own (`:INVERSE_FOR:`),
+ * then those with a switch alone (`:PART_OF_FOR:`), each in the order they
+ * came, and two of one number by the tag's name. The gesture numbers them so,
+ * and so does a take of another device's rows: each device numbered its own
+ * row first, and the merge holds both (#1940).
+ */
+export function numberTagFieldSettings(db: Database, propertyId: string): void {
+  const order = statement(db, 'SELECT tag FROM tag_field_settings WHERE property_id = ? ORDER BY inverse_name IS NULL, position, tag', { pluck: true }).all(
+    propertyId,
+  ) as string[]
+  const number = statement(db, 'UPDATE tag_field_settings SET position = ? WHERE property_id = ? AND tag = ? AND position IS NOT ?')
+  order.forEach((t, i) => number.run(i, propertyId, t, i))
 }
 
 /**
