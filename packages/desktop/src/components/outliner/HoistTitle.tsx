@@ -10,9 +10,11 @@ import { morphOrigin } from '../../lib/hoist-morph.js'
 import { useBlock } from '../../hooks/useBlock.js'
 import { useBlockDecoration } from '../../hooks/useBlockDecoration.js'
 import { useDataVersion } from '../../contexts/DataVersion.js'
+import { useHistoryInView } from '../../contexts/HistoryContext.js'
 import { useAutoLinkClick } from '../../hooks/useAutoLinkClick.js'
 import { useWebLinkPill } from '../../hooks/useWebLinkPill.js'
 import { KeepPagePanel, WebLinkOverlays, webLinkOverlaysOpen } from '../WebLinkPillSlots.js'
+import { soleWebLink } from '../WebEmbed.js'
 import { useLinkClickHoist } from '../../hooks/useLinkClickHoist.js'
 import { useNavigationContext } from '../../contexts/NavigationContext.js'
 import { useIsTagBlock } from '../../hooks/useTagColors.js'
@@ -214,6 +216,7 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
     setWrapper,
     menuPos,
     menuPill,
+    linkItems,
     tagInputOpen,
     setTagInputOpen,
     closeMenu,
@@ -234,6 +237,8 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
     forwardedRef,
     takesTask: decoration.task,
     onDeleted,
+    webPill,
+    soleLink: isCode ? null : soleWebLink(block?.content ?? ''),
     taskCmdEnterRef,
     taskPrefixRef,
   })
@@ -249,7 +254,9 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
     taskCount: taskCountShown,
   })
   // Where the page's icon and cover are the user's to add and change.
-  const coverable = hasMenu && !isCode && takesIcon && decoration.editors
+  // A past version in view takes no change to its icon or cover (#1904).
+  const inPast = useHistoryInView()
+  const coverable = hasMenu && !isCode && takesIcon && decoration.editors && !inPast
   // Where the row offers Duplicate and Unwrap: not on a
   // Library entry, a tag, a definition or a calendar label.
   const copyable =
@@ -317,7 +324,7 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
           .join(' ')}
       >
         {taskState !== null && <TaskCheckbox blockId={blockId} state={taskState} onToggle={taskActions.click} />}
-        {takesIcon && <TitleIcon blockId={blockId} editable={hasMenu && !isCode && decoration.editors} />}
+        {takesIcon && <TitleIcon blockId={blockId} editable={coverable} />}
         {fileTitle !== null ? (
           // A file node's page: the file's name as its title
           // (docs/plans/clones-pills-links.md). Its own element, carrying no
@@ -589,6 +596,7 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
           }
           onUnwrap={onUnwrap}
           pill={menuPill}
+          linkItems={linkItems}
           editorRef={ref}
           // A day's name is its date.
           namesFixed={role.role === 'calendar'}

@@ -198,16 +198,16 @@ Showing 60 of 1921, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2088, most imported first.
+Showing 60 of 2091, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 150 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 58 files
 - `Icon` (function) packages/desktop/src/components/Icon.tsx, 52 files
 - `useDataVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 50 files
 - `historyStore` (const) packages/desktop/src/services/history/history-store.ts, 48 files
-- `useOutlinerContext` (function) packages/desktop/src/contexts/OutlinerContext.tsx, 44 files
-- `useTopicVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 34 files
-- `useNavigationContext` (function) packages/desktop/src/contexts/NavigationContext.tsx, 30 files
+- `useOutlinerContext` (function) packages/desktop/src/contexts/OutlinerContext.tsx, 45 files
+- `useTopicVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 35 files
+- `useNavigationContext` (function) packages/desktop/src/contexts/NavigationContext.tsx, 31 files
 - `useShownCheck` (const) packages/desktop/src/lib/shown-check.ts, 29 files
 - `useBlock` (function) packages/desktop/src/hooks/useBlock.ts, 22 files
 - `serializeEditorDOM` (function) packages/desktop/src/lib/editor-dom.ts, 20 files
@@ -222,13 +222,13 @@ Showing 60 of 2088, most imported first.
 - `EmptyState` (function) packages/desktop/src/components/EmptyState.tsx, 15 files
 - `setCursorAt` (function) packages/desktop/src/lib/editor-dom.ts, 15 files
 - `CollapsibleBody` (function) packages/desktop/src/components/CollapsibleBody.tsx, 14 files
+- `DataVersionContext` (const) packages/desktop/src/contexts/DataVersion.tsx, 14 files
 - `SettingsGroup` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 14 files
 - `SettingsRow` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 14 files
 - `getCursorOffset` (function) packages/desktop/src/lib/editor-dom.ts, 14 files
 - `useShowBlocks` (function) packages/desktop/src/contexts/DataVersion.tsx, 14 files
 - `useTopicVersions` (function) packages/desktop/src/contexts/DataVersion.tsx, 14 files
 - `ConfirmDialog` (function) packages/desktop/src/components/ConfirmDialog.tsx, 13 files
-- `DataVersionContext` (const) packages/desktop/src/contexts/DataVersion.tsx, 13 files
 - `SettingsPage` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 13 files
 - `OutlineItemProps` (interface) packages/desktop/src/components/outline-item/row-shared.tsx, 12 files
 - `flushTextEdit` (function) packages/desktop/src/services/history/text-edit-coalesce.ts, 12 files
