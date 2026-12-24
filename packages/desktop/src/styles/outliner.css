@@ -5233,8 +5233,14 @@ span.file-chip-thumb {
 }
 
 .sidebar-lists .sidebar-section-body {
+  /* A row's focus ring stands 4px outside it, and the mask cuts at this box's
+     edges: the box reaches 4px over the head's foot and 4px past its last row,
+     and the rows stay where they were (#1883). */
+  --ring-room: 4px;
+  margin-block: calc(-1 * var(--ring-room));
+  padding-block: var(--ring-room);
   view-timeline: --sidebar-rows block;
-  view-timeline-inset: var(--sidebar-head-height) 0;
+  view-timeline-inset: calc(var(--sidebar-head-height) - var(--ring-room)) 0;
   /* The fade grows with the cut, so rows at rest under their head draw whole. */
   mask-image: linear-gradient(to bottom, transparent var(--rows-cut), #000 calc(var(--rows-cut) + min(var(--rows-cut), var(--space-6))));
   animation: sidebar-rows-cut linear both;

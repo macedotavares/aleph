@@ -6,7 +6,7 @@
 
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith } from './workspace.js'
-import { elementInk, textInk } from './ink.js'
+import { colourDistance, elementInk, mainColour, textInk } from './ink.js'
 import { madeAt } from '../test-support/org-headings.js'
 
 const STAMP = '[2026-10-18 Sun 10:00]'
@@ -148,6 +148,41 @@ test("the focus ring on a sidebar row goes round the node's icon and its name (#
     if (at === null) throw new Error('no icon')
     await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2)
     await expect(page.locator('.hoist-title')).toHaveText(['Alpha'])
+  } finally {
+    await ws.close()
+  }
+})
+
+test("a list's first and last rows show their whole focus ring, and stand where they did (#1883)", async () => {
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  try {
+    for (const name of ['Bravo', 'Alpha']) await open(page, name)
+    await expect.poll(() => recent(page)).toEqual(['Alpha', 'Bravo'])
+    const list = section(page, 'Recent')
+    const names = list.locator('.sidebar-row-name')
+    // The first row still starts at the head's foot.
+    const head = await list.locator('.sidebar-section-stick').boundingBox()
+    const row = await list.locator('.outline-item-row').first().boundingBox()
+    if (head === null || row === null) throw new Error('no boxes')
+    expect(Math.abs(row.y - (head.y + head.height))).toBeLessThanOrEqual(1)
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((t) => { document.documentElement.setAttribute('data-theme', t) }, theme)
+      for (const name of [names.first(), names.last()]) {
+        await page.keyboard.press('Shift')
+        await name.focus()
+        const b = await name.boundingBox()
+        if (b === null) throw new Error('no name')
+        const mid = b.x + b.width / 2
+        // The ring's coloured band is 2 to 4 px outside the box, on every side alike.
+        const band = async (x: number, y: number, width: number, height: number) => mainColour(page, { x, y, width, height })
+        const side = await band(b.x + b.width + 2.5, b.y + b.height / 2 - 4, 1, 8)
+        const above = await band(mid - 4, b.y - 3.5, 8, 1)
+        const below = await band(mid - 4, b.y + b.height + 2.5, 8, 1)
+        expect(colourDistance(above, side), `${theme}: the top edge, ${String(above)} against ${String(side)}`).toBeLessThan(0.03)
+        expect(colourDistance(below, side), `${theme}: the bottom edge, ${String(below)} against ${String(side)}`).toBeLessThan(0.03)
+      }
+    }
   } finally {
     await ws.close()
   }
