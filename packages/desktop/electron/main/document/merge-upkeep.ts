@@ -27,6 +27,10 @@
 // - The Library's filing (O7), a rule over a row's tags and places: one
 //   device took a clone's second place away, unfiling it, as the other gave
 //   it a third; the merge left it in two places and out of the Library.
+// - A row stands somewhere (O7): one device took a row away for good, as an
+//   undo takes a paste's rows, while the other made a row under it, and the
+//   merge left the new row in no list, which the files can't write. It goes
+//   in the Library, as a row that outlived its last place does (#1875).
 // - A language and lines belong to a code block (C3), as a kind change
 //   keeps them: a row made code in python, on lines, on one device as the
 //   other made it a formula kept the formula with the language and the
@@ -49,7 +53,7 @@ import { settleNotCode } from '../services/code-blocks.js'
 import { blocksAtOrBelow, lineageOf } from '../services/tag-lineage.js'
 import { joinTag } from '../services/tag-join.js'
 import { reconcileTaskFieldsAtLoad } from '../services/tag-tasks.js'
-import { reconcileLibraryFilingOf, reconcileSubtree } from '../services/library-filing.js'
+import { fileUnplacedRows, reconcileLibraryFilingOf, reconcileSubtree } from '../services/library-filing.js'
 import { cascadeTrashTemplateCopies } from '../services/trash.js'
 import { settleTrashHeld } from '../services/trash-held.js'
 
@@ -265,8 +269,13 @@ export function* settleMergeSteps(ctx: Ctx, now: number, touched: MergeTouched):
   }
 
   // The Library's filing, over the rows whose tags or places the take
-  // changed, and what stands under a row in or out of the trash.
-  for (const part of inParts([...new Set([...blocks, ...made, ...placed])], STEP_IDS / 4)) {
+  // changed, and what stands under a row in or out of the trash; first a row
+  // the take left standing nowhere.
+  const filing = [...new Set([...blocks, ...made, ...placed])]
+  yield* inSteps(filing, (part) => {
+    fileUnplacedRows(db, part)
+  })
+  for (const part of inParts(filing, STEP_IDS / 4)) {
     reconcileLibraryFilingOf(ctx, part)
     yield
   }

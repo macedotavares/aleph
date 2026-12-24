@@ -133,7 +133,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1872, most imported first.
+Showing 60 of 1873, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 160 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 145 files
@@ -181,6 +181,7 @@ Showing 60 of 1872, most imported first.
 - `blocksAtOrBelow` (function) packages/desktop/electron/main/services/tag-lineage.ts, 8 files
 - `fieldCountSql` (const) packages/desktop/electron/main/services/node-places.ts, 8 files
 - `getTagContainer` (function) packages/desktop/electron/main/services/tag-blocks.ts, 8 files
+- `inFieldSql` (const) packages/desktop/electron/main/services/node-places.ts, 8 files
 - `liveAmong` (function) packages/desktop/electron/main/services/library-filing.ts, 8 files
 - `openDatabase` (function) packages/desktop/electron/main/db/index.ts, 8 files
 - `reconcileLibraryFilingOf` (function) packages/desktop/electron/main/services/library-filing.ts, 8 files
@@ -192,7 +193,6 @@ Showing 60 of 1872, most imported first.
 - `askAway` (function) packages/desktop/electron/main/workspace-folder.ts, 7 files
 - `completeRows` (function) packages/desktop/electron/main/services/complete-rows.ts, 7 files
 - `getOrCreateDate` (function) packages/desktop/electron/main/services/calendar-dates.ts, 7 files
-- `inFieldSql` (const) packages/desktop/electron/main/services/node-places.ts, 7 files
 - `renderFolder` (function) packages/desktop/electron/main/org-sync/sync.ts, 7 files
 - `takeAwayMade` (function) packages/desktop/electron/main/services/take-away.ts, 7 files
 
