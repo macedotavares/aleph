@@ -81,7 +81,23 @@ async function noDrag(page: Page): Promise<void> {
   await expect(page.locator('.is-drag-source, .outliner-dnd-indicator, .outliner-dnd-drop-on')).toHaveCount(0)
 }
 
-const bell = (row: Locator) => expect(row).toHaveAttribute('data-bell', '')
+/**
+ * Presses `key` and waits for the bell on `row`. The bell lasts 320 ms, so a
+ * stall longer than that between the key and the first look would miss it:
+ * the row is watched from before the key.
+ */
+async function rings(page: Page, row: Locator, key: string): Promise<void> {
+  await row.evaluate((el) => {
+    el.removeAttribute('data-rang')
+    new MutationObserver((_, watch) => {
+      if (!el.hasAttribute('data-bell')) return
+      el.setAttribute('data-rang', '')
+      watch.disconnect()
+    }).observe(el, { attributeFilter: ['data-bell'] })
+  })
+  await page.keyboard.press(key)
+  await expect(row).toHaveAttribute('data-rang', '')
+}
 
 test('on a month’s page a day takes no drag, and a day’s row still moves to another day', async () => {
   const ws = await launch(ORG)
@@ -176,27 +192,23 @@ test('Tab, Cmd+Shift+↓ and a paste on a selected day ring and change nothing; 
     const before = await settled(ws)
 
     // Tab would put the 12th under the 10th.
-    await page.keyboard.press('Tab')
-    await bell(twelfth)
+    await rings(page, twelfth, 'Tab')
     expect(await settled(ws)).toBe(before)
 
     // Cmd+Shift+↑ would put the 12th before the 10th; ↓ on the 10th after the 12th.
-    await page.keyboard.press('ControlOrMeta+Shift+ArrowUp')
-    await bell(twelfth)
+    await rings(page, twelfth, 'ControlOrMeta+Shift+ArrowUp')
     expect(await settled(ws)).toBe(before)
     const tenth = dayRow(page, 10)
     await tenth.locator('.calendar-label').click({ modifiers: ['ControlOrMeta'] })
     await twelfth.locator('.calendar-label').click({ modifiers: ['ControlOrMeta'] })
     await expect(page.locator('.outline-item-row.is-selected')).toHaveCount(1)
     await expect(tenth).toHaveClass(/is-selected/u)
-    await page.keyboard.press('ControlOrMeta+Shift+ArrowDown')
-    await bell(tenth)
+    await rings(page, tenth, 'ControlOrMeta+Shift+ArrowDown')
     expect(await settled(ws)).toBe(before)
 
     // A paste after the selected day would land under the month.
     await ws.app.evaluate(({ clipboard }, t) => clipboard.writeText(t), 'pasted by hand')
-    await page.keyboard.press('ControlOrMeta+v')
-    await bell(tenth)
+    await rings(page, tenth, 'ControlOrMeta+v')
     expect(await settled(ws)).not.toContain('pasted by hand')
 
     // Nothing selected and nothing focused: the end of the month's page.
@@ -241,11 +253,9 @@ test('a month takes no delete: its menu leaves Delete off, and Backspace or a cu
     await month.locator('.calendar-label').click({ modifiers: ['ControlOrMeta'] })
     await expect(month).toHaveClass(/is-selected/u)
     const before = await settled(ws)
-    await page.keyboard.press('Backspace')
-    await bell(month)
+    await rings(page, month, 'Backspace')
     expect(await settled(ws)).toBe(before)
-    await page.keyboard.press('ControlOrMeta+x')
-    await bell(month)
+    await rings(page, month, 'ControlOrMeta+x')
     expect(await settled(ws)).toBe(before)
     await expect(month).toBeVisible()
   } finally {
