@@ -24,6 +24,7 @@ import type { RenderedOrg, Touched } from './org-sync/org-writer.js'
 import { forgetFile, readRecords, readText, recordFile, writeCopyText, type FileRecord, type FoundText } from './workspace-files.js'
 import { present, now as clockNow } from '@aleph/shared'
 import { statement } from './db/statements.js'
+import { ownFieldsBelowArm, rowsBelowArm } from './services/node-places.js'
 
 export const TRASH_FILE = 'trash.org'
 
@@ -144,12 +145,13 @@ export function unwrittenAfter(
 ): Unwritten {
   if (out.asked === null) return { all: unwrittenBeside(db, leftOut(db, out.carries), trash) }
   // What the files left out before, which a block placed again brings back;
-  // and what lies under a block the files no longer carry, which goes with it.
+  // and what lies under a block the files no longer carry, which goes with it:
+  // its rows, and the values that live in its fields alone, which its heading
+  // writes (#1930), each with what lies under it.
   const asked = new Set([...out.asked, ...(db.prepare('SELECT block_id FROM org_unwritten').pluck().all() as string[])])
   const gone = out.moved.filter(id => !out.carries.has(id))
   if (gone.length > 0) {
-    for (const id of statement(db, 'WITH RECURSIVE under(id) AS (SELECT block_id FROM placements WHERE parent_id IN (SELECT value FROM json_each(?)) ' +
-          'UNION SELECT p.block_id FROM placements p JOIN under ON p.parent_id = under.id) SELECT id FROM under', { pluck: true })
+    for (const id of statement(db, `WITH RECURSIVE under(id) AS (SELECT value FROM json_each(?) UNION ${rowsBelowArm('under')} UNION ${ownFieldsBelowArm('under')}) SELECT id FROM under`, { pluck: true })
       .all(JSON.stringify(gone)) as string[]) {
       asked.add(id)
     }
