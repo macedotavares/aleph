@@ -34,6 +34,7 @@ import type { PendingExtends } from '../services/tag-lineage.js'
 import { runSteps } from '../services/write-line.js'
 import { readIndexZone } from '../org-file-state.js'
 import { writeBindings, writeDefinitions, writeTagFieldSettings, writeTreeSteps, type TreeLookups, type TreeScope } from './load.js'
+import { datesHeldElsewhere } from './repeated-dates-reload.js'
 import { readFieldLookups } from '../services/drawer-fields.js'
 import { type WorkspaceTexts, type Reloaded, type ReloadPlan, type ReloadOptions, NeedFiles, beyond, type Read } from './reload-types.js'
 import { readSteps, ownOf, defOf, bindingsByTag, sameFields, keysReadDifferently, spansFiles, rowsBetween, blocksBetween } from './reload-read.js'
@@ -229,6 +230,7 @@ export function* planReloadSteps(
       if (file !== null && reads.parts?.has(file) === true) need.push(file)
       if (++looked % PIECE_IDS === 0) yield
     }
+    need.push(...datesHeldElsewhere(db, reads, a, b, own))
     if (need.length > 0) throw new NeedFiles([...new Set(need)])
   }
 

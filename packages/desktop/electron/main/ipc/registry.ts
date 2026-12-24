@@ -43,6 +43,7 @@ import * as formulaCandidates from '../services/formula-candidates.js'
 import { formulaFieldAnswer, type FormulaFieldOf } from '../services/formula-field-candidates.js'
 import * as tagEdits from '../services/tag-edits.js'
 import * as blockEdits from '../services/block-edits.js'
+import { assertOrderKey } from '../services/positions.js'
 import * as tagSchema from '../services/tag-schema.js'
 import * as tagBlocks from '../services/tag-blocks.js'
 import * as blockProperties from '../services/block-properties.js'
@@ -156,6 +157,8 @@ const UNCHECKED: Record<string, Handler> = {
   // A row you make (Enter, the + row, a line pasted as text) takes the
   // child tags of the block it is made under (tag-children.ts).
   create_block: (c, x) => {
+    // A caller's own position is a key the library reads, or nothing is made (backlog #1982).
+    assertOrderKey(a(x, 'position'))
     const origin = a<string | undefined>(x, 'origin')
     const after = a<string | undefined>(x, 'after')
     const before = a<string | undefined>(x, 'before')
