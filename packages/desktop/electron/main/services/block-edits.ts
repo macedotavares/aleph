@@ -162,7 +162,7 @@ function newBlockResult(
 
 export function createBlock(
   ctx: Ctx,
-  content: string,
+  rawContent: string,
   blockType: string | null,
   requestedParentId: string | null,
   requestedPosition: string,
@@ -180,6 +180,7 @@ export function createBlock(
   given: { id?: string; created?: number; placementId?: string; at?: number; origin?: string; after?: string; before?: string } = {},
 ): BlockWithPlacement {
   const { db } = ctx
+  const content = rawContent.trimEnd()
 
   // The Library files itself: new rows go to the Notebook (./library-filing.ts).
   assertNotIntoLibrary(null, requestedParentId)
@@ -323,10 +324,16 @@ export function updateBlock(
   return block
 }
 
-/** `named` as the index keeps it: a formula row's stored form, a sentence's formulas in theirs, code and a tag's name as they are. */
+/**
+ * `named` as the index keeps it: a formula row's stored form, a sentence's formulas in theirs, a tag's name as it is.
+ * It ends at its last character, as the file's line and a load of it do (#1739): a space typed at the end stays in the
+ * editor until the row is left. Code is kept whole.
+ */
 function storedText(db: Ctx['db'], named: string, kind: string | null, isTagRow: boolean): string {
-  if (kind === FORMULA_KIND) return storedFormulaText(db, named)
-  return kind === CODE_KIND || isTagRow ? named : storedRowText(db, named)
+  if (kind === CODE_KIND) return named
+  const text = named.trimEnd()
+  if (kind === FORMULA_KIND) return storedFormulaText(db, text).trimEnd()
+  return isTagRow ? text : storedRowText(db, text)
 }
 
 /** What one text write changed, as the steps after it read it. */

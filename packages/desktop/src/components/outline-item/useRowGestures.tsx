@@ -182,7 +182,7 @@ export function useRowGestures(
   const deleteEmptyRow = useCallback(
     async (position: string) => {
       if (isLibraryEntry) {
-        if (item.orphan === true) await recordDissolveLibraryNode(item.block.id, true)
+        if (item.orphan === true) await recordDissolveLibraryNode(item.block.id)
         return
       }
       await recordDeleteRendering(rowKey, item.block.id, parentBlockId, position)
@@ -875,7 +875,8 @@ export function useRowGestures(
     // so to the compiler.
     const placement = item.placement
     if (placement === null) return
-    if (PROTECTED_IDS.has(item.block.id)) return
+    // An anchor, a year or a month stays (#1871): its menu leaves Delete off.
+    if (PROTECTED_IDS.has(item.block.id) || decoration.frame === true) return
     if (isProcessing.current) return
     isProcessing.current = true
     try {
@@ -919,6 +920,7 @@ export function useRowGestures(
     divRef,
     liveRenderingCount,
     trashAtKey,
+    decoration.frame,
   ])
 
   // "Remove this rendering". On a tree row that detaches the placement or

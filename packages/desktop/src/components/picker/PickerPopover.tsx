@@ -107,7 +107,7 @@ export function PickerPopover({
     surface.style.minHeight = `${floorRef.current}px`
   }, [items])
 
-  useFocusWhenPlaced(inputRef)
+  const focusSearch = useFocusWhenPlaced(inputRef)
 
   // Keep the keyboard's row in view as it moves through a long list.
   useEffect(() => {
@@ -132,7 +132,12 @@ export function PickerPopover({
   }
 
   return (
-    <PortaledAutocomplete className={items === null ? 'picker-popover is-loading' : 'picker-popover'} anchorEl={anchorEl} surfaceRef={surfaceRef}>
+    <PortaledAutocomplete
+      className={items === null ? 'picker-popover is-loading' : 'picker-popover'}
+      anchorEl={anchorEl}
+      surfaceRef={surfaceRef}
+      onPlaced={focusSearch}
+    >
       <div ref={bodyRef} className="picker-body">
         <TextInput
           ref={inputRef}

@@ -3795,11 +3795,16 @@ span.file-chip-thumb {
   text-wrap: balance;
 }
 
-/* A path is one box: it takes a line of its own before it breaks, and breaks
-   only when it is longer than the column. */
-.workspace-setup-sub code {
+/* A path is one box, with the mark that follows it: it takes a line of its
+   own before it breaks, and breaks only when it is longer than the column. */
+.workspace-setup-path {
   display: inline-block;
   max-width: 100%;
+}
+
+.workspace-setup-sub code {
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
   font-family: var(--font-code);
   font-size: var(--type-caption-size);
   background: var(--surface-hover);
@@ -4149,8 +4154,11 @@ span.file-chip-thumb {
   padding: 8px 8px 2px;
 }
 
-.global-search-group-note {
-  padding: 0 10px 6px;
+/* That search by meaning is still getting ready, under everything else in the
+   box: it comes and goes on its own, and the results never move for it. */
+.global-search-status {
+  padding: 8px 16px;
+  border-top: 1px solid var(--rule);
   font-size: var(--type-caption-size);
   color: var(--ink-muted);
 }
@@ -5237,8 +5245,14 @@ span.file-chip-thumb {
 }
 
 .sidebar-lists .sidebar-section-body {
+  /* A row's focus ring stands 4px outside it, and the mask cuts at this box's
+     edges: the box reaches 4px over the head's foot and 4px past its last row,
+     and the rows stay where they were (#1883). */
+  --ring-room: 4px;
+  margin-block: calc(-1 * var(--ring-room));
+  padding-block: var(--ring-room);
   view-timeline: --sidebar-rows block;
-  view-timeline-inset: var(--sidebar-head-height) 0;
+  view-timeline-inset: calc(var(--sidebar-head-height) - var(--ring-room)) 0;
   /* The fade grows with the cut, so rows at rest under their head draw whole. */
   mask-image: linear-gradient(to bottom, transparent var(--rows-cut), #000 calc(var(--rows-cut) + min(var(--rows-cut), var(--space-6))));
   animation: sidebar-rows-cut linear both;
@@ -5329,6 +5343,19 @@ span.file-chip-thumb {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* The name's box reaches back over the node's icon, so the focus ring goes
+   round both, and a press on the icon opens the node as one on its name does.
+   The room is the icon's box and its gap (`.node-icon--row`). */
+.sidebar-outline .node-icon--row + .block-title-cell .sidebar-row-name {
+  --name-lead-room: calc(var(--doc-heading-size, var(--type-body-size)) * 1.25 + 4px);
+  margin-left: calc(-1 * var(--name-lead-room));
+  padding-left: var(--name-lead-room);
+}
+
+.sidebar-outline .node-icon--row {
+  pointer-events: none;
 }
 
 .sidebar-row-name:hover {

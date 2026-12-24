@@ -320,11 +320,8 @@ export interface LocalDataService {
   restoreBlocks(blockIds: string[]): Promise<void>
   /** A row taken away for good, made again as it was: an undo's. */
   restoreRemovedRow(row: RemovedRow): Promise<void>
-  /**
-   * Delete a top-level Library row: with `everywhere`, Delete everywhere;
-   * otherwise Keep it where it is (2026-12-12, docs/plans/keep-plain-copies.md).
-   */
-  dissolveLibraryNode(blockId: string, everywhere?: boolean): Promise<DissolvedLibraryNode>
+  /** Delete a top-level Library row everywhere (O7, backlog #1585). */
+  dissolveLibraryNode(blockId: string): Promise<DissolvedLibraryNode>
   undissolveLibraryNode(receipt: DissolvedLibraryNode): Promise<void>
   libraryNodeUsage(blockId: string): Promise<LibraryNodeUsage>
   /**
@@ -692,7 +689,7 @@ class ElectronLocalDataService implements LocalDataService {
   trashBlocks(blockIds: string[]) { return ipc.trashBlocks(blockIds) }
   restoreBlocks(blockIds: string[]) { return ipc.restoreBlocks(blockIds) }
   restoreRemovedRow(row: RemovedRow) { return ipc.restoreRemovedRow(row) }
-  dissolveLibraryNode(blockId: string, everywhere?: boolean) { return ipc.dissolveLibraryNode(blockId, everywhere) }
+  dissolveLibraryNode(blockId: string) { return ipc.dissolveLibraryNode(blockId) }
   undissolveLibraryNode(receipt: DissolvedLibraryNode) { return ipc.undissolveLibraryNode(receipt) }
   copyRows(request: CopyRowsRequest) { return ipc.copyRowsSync(request) }
   pasteRows(request: PasteRowsRequest) { return ipc.pasteRows(request) }

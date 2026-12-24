@@ -351,11 +351,11 @@ const HANDLERS: Handlers = {
   },
   dissolveLibraryNode: async (svc, cmd, dir, rebase) => {
     if (dir === 'undo') await svc.undissolveLibraryNode(cmd.receipt)
-    else cmd.receipt = await svc.dissolveLibraryNode(cmd.receipt.blockId, cmd.receipt.everywhere !== undefined)
-    // The rows it rewrote show the text they take, open in an editor too,
-    // so leaving one writes nothing back over it (01a1fc2e-e39b).
+    else cmd.receipt = await svc.dissolveLibraryNode(cmd.receipt.blockId)
+    // The mentions it rewrote show the text they take, open in an editor
+    // too, so leaving one writes nothing back over it (01a1fc2e-e39b).
     mirrorBlockTexts(
-      [...cmd.receipt.standIns, ...cmd.receipt.mentions].map((r) => ({ id: r.blockId, content: dir === 'undo' ? r.before : r.after })),
+      cmd.receipt.mentions.map((r) => ({ id: r.blockId, content: dir === 'undo' ? r.before : r.after })),
       rebase,
     )
   },

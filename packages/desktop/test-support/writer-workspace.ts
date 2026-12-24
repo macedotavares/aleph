@@ -968,7 +968,7 @@ export function walkOps(
               .prepare('SELECT block_id FROM placements WHERE parent_id = ? AND block_id NOT IN (SELECT block_id FROM trash) ORDER BY rowid')
               .pluck()
               .all(LIBRARY_BLOCK_ID) as string[]
-            if (filed.length > 0) dissolveLibraryNode(ctx, pick(filed), true)
+            if (filed.length > 0) dissolveLibraryNode(ctx, pick(filed))
           },
           () => restoreFromTrash(ctx, pick(trashed())),
           () => {

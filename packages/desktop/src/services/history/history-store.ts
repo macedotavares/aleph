@@ -1,7 +1,7 @@
 import type { BlockWithPlacement, OutlineEditAnswer, OutlineOp, RelabelReceipt } from '@aleph/shared'
 import type { LocalDataService } from '../local-data-service.js'
 import type { Batch, Command, ReplayExtras } from './types.js'
-import { displayTagName, isLongWriteCancelled, present, textOpLabels, now as clockNow } from '@aleph/shared'
+import { displayTagName, isLongWriteCancelled, present, textOpLabels, viewChangeTravels, now as clockNow } from '@aleph/shared'
 import { getCursorOffset, setCursorAt } from '../../lib/editor-dom.js'
 import { cssEscape, holdDomWrites, releaseDomWrites, setBlockDomContent, setNoteDomContent } from './dom-writes.js'
 import { contentToVisibleText } from '../../lib/render-links.js'
@@ -16,7 +16,17 @@ const BLOCK_ID = /[0-9a-z]{8}-[0-9a-z]{4}-[0-9a-z]{4}-[0-9a-z]{4}-[0-9a-z]{12}/g
 
 const CAPACITY = 500
 
-type BumpFn = (topics?: string[], afterNotify?: () => void) => void
+type BumpFn = (topics?: string[], afterNotify?: () => void, options?: { travel?: boolean }) => void
+
+/**
+ * Whether a step's replay lets rows travel: a step of view changes alone
+ * travels only where one changed the list's order (`viewChangeTravels`), so
+ * undoing a filter puts the rows back in place, as setting it did (motion
+ * rule 2, D125). Every other step moves rows as its edit did.
+ */
+function stepTravels(commands: readonly Command[]): boolean {
+  return commands.some((c) => c.kind !== 'setBlockView' || viewChangeTravels(c.before, c.after))
+}
 
 class HistoryStore {
   private past: Batch[] = []
@@ -544,7 +554,7 @@ class HistoryStore {
         } finally {
           resolve()
         }
-      })
+      }, { travel: stepTravels(batch.commands) })
     })
   }
 
