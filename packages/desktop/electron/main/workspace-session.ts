@@ -747,6 +747,7 @@ export function createWorkspaceSession(
       changes: () => s.changes,
       copies: () => s.copies,
       trashHeld: () => s.trashHeld,
+      trashFile: () => s.trashFile,
       document: s.document,
       role: s.role,
       snapshots: s.snapshots,
@@ -844,6 +845,7 @@ export function createWorkspaceSession(
     const changes = current.changes()
     const copies = current.copies()
     const trashHeld = current.trashHeld()
+    const trashFile = current.trashFile()
     const document = current.document
     const role = current.role
     // The settings are the folder's file's again (EA13c).
@@ -875,6 +877,8 @@ export function createWorkspaceSession(
       // document, whose log takes what it holds.
       copies.close()
       document?.close()
+      // The trash file's last render, for the next launch's first save (#1988).
+      trashFile.keep()
       writer.uninstall()
       setChangeSource(null)
       changes.uninstall()

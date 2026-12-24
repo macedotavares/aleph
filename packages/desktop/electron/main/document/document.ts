@@ -168,8 +168,8 @@ export function joinWaiting(dir: string, folder: string): boolean {
 
 /** The files the index projects, as the document last saw them: a changed one has it read again. */
 function filesSignature(db: Database): string {
-  const files = db.prepare('SELECT sha256 FROM org_file_state WHERE id = 1').pluck().get() as string | undefined
-  const trash = db.prepare("SELECT sha256 FROM aleph_file_state WHERE name = 'trash.org'").pluck().get() as string | undefined
+  const files = statement(db, 'SELECT sha256 FROM org_file_state WHERE id = 1', { pluck: true }).get() as string | undefined
+  const trash = statement(db, "SELECT sha256 FROM aleph_file_state WHERE name = 'trash.org'", { pluck: true }).get() as string | undefined
   return `${files ?? ''}/${trash ?? ''}`
 }
 

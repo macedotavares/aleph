@@ -34,18 +34,17 @@ export interface PendingChildren {
 export function loadTagChildren(db: Database, pending: PendingChildren[], now: number): void {
   if (pending.length === 0) return
   const resolve = loadTagByName(db, now)
-  const insert = db.prepare('INSERT OR REPLACE INTO tag_children (tag_id, child_id) VALUES (?, ?)')
+  const insert = statement(db, 'INSERT OR REPLACE INTO tag_children (tag_id, child_id) VALUES (?, ?)')
   for (const { tagId, name } of pending) insert.run(tagId, resolve(name))
 }
 
 /** The tag a tag's blocks' new children take, or null. */
 export function getTagChildTag(ctx: Ctx, tagId: string): NamedTag | null {
-  const row = ctx.db
-    .prepare(
-      'SELECT b.id AS tagId, b.content AS name FROM tag_children c JOIN blocks b ON b.id = c.child_id ' +
-        "WHERE c.tag_id = ? AND b.content != '' AND b.id NOT IN (SELECT block_id FROM trash)",
-    )
-    .get(tagId) as NamedTag | undefined
+  const row = statement(
+    ctx.db,
+    'SELECT b.id AS tagId, b.content AS name FROM tag_children c JOIN blocks b ON b.id = c.child_id ' +
+      "WHERE c.tag_id = ? AND b.content != '' AND b.id NOT IN (SELECT block_id FROM trash)",
+  ).get(tagId) as NamedTag | undefined
   return row ?? null
 }
 
