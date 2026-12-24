@@ -87,4 +87,40 @@ export interface ConnectionsState {
   apiUrl: string
   /** The lines to paste into an MCP app's settings. */
   mcpConfig: string
+  /**
+   * Aleph in Claude Desktop's own settings file (docs/plans/claude-desktop-setup.md),
+   * read from the file at each ask. Null where Claude Desktop's settings folder
+   * isn't on this computer, or on a system Aleph doesn't look on yet.
+   */
+  claudeDesktop: ClaudeDesktop | null
+}
+
+/** Where this Aleph stands in Claude Desktop's settings file. */
+export type ClaudeDesktopState =
+  /** The file holds no entry for this Aleph. */
+  | { kind: 'not-set-up' }
+  /** The entry is right, and Claude hasn't called since Aleph opened. */
+  | { kind: 'set-up' }
+  /** The entry is right and was written since Claude last called: Claude has to be quit and opened again. */
+  | { kind: 'waiting' }
+  /** The entry is right, and Claude has called since it was written; `at` is the last call's time, in ms. */
+  | { kind: 'connected'; at: number }
+  /** The entry is this Aleph's, with another app path, socket or token. */
+  | { kind: 'out-of-date' }
+  /** Aleph wrote an entry, and it is gone. */
+  | { kind: 'taken-out' }
+  /**
+   * The file can't be read, so Aleph writes nothing: it isn't JSON, it isn't
+   * settings as Claude writes them (a list where the servers go), or the
+   * system refuses it.
+   */
+  | { kind: 'unreadable'; problem: 'not-json' | 'not-settings' | 'refused' }
+
+export interface ClaudeDesktop {
+  state: ClaudeDesktopState
+  /**
+   * The write this state answers failed, and why: the system refused it, or
+   * the file kept changing while Aleph wrote. Null in every other answer.
+   */
+  failed: 'refused' | 'busy' | null
 }
