@@ -85,7 +85,7 @@ of `id`.
 A time is ISO 8601 in UTC with whole seconds, and it names a date that exists, so
 `2026-02-30T10:00:00Z` is refused and so is a time with milliseconds.
 
-Four rules hold across the whole body.
+Five rules hold across the whole body.
 
 - A field that says nothing is left out. `null` is refused in every field of the
   table above and in `type`, `raw` and `refBlockId`, and so is an empty list in
@@ -94,6 +94,8 @@ Four rules hold across the whole body.
   is an integer from 0 to 2^53 - 1 (9007199254740991). A number is judged by its
   value, so `1.0` in a JSON text reads as `1`. A field's number travels as text,
   such as `"4.5"`.
+- Every string and every member name in the body is well-formed text, with no
+  half of a surrogate pair, because a half has no bytes to sign.
 - A field the reader doesn't know is kept, and the signature is checked over it
   with everything else. This holds inside `properties` and `values` as well.
 - The body has a canonical form, which is described under "What the signature
@@ -411,9 +413,9 @@ grant.
 
 The bytes themselves stay outside the signed body, so megabytes of them never go
 through the canonical JSON. `sig` is the device's signature under the purpose
-`change`, and `signer` is the same proof a block carries. The rules for numbers,
-for unknown fields and for the canonical form are the block's. This is the body
-and the signature of Ana's change to a trip plan's room, signed by her desktop
+`change`, and `signer` is the same proof a block carries. The rules for numbers
+and text, for unknown fields and for the canonical form are the block's. This is
+the body and the signature of Ana's change to a trip plan's room, signed by her desktop
 computer, whose proof is the one in the row above:
 
 ```json
@@ -459,7 +461,7 @@ the same proof and the same optional `grant` as a block.
 | `name`             | optional: a string that follows the rules below | The name. A card with no `name` says that the author shows none, and readers then show the handle alone. |
 | `issued_at`        | `2026-12-23T10:15:00Z`                          | When the card was made.                                                                                  |
 
-The rules for numbers, for unknown fields, for `null` and for the canonical form
+The rules for numbers and text, for unknown fields, for `null` and for the canonical form
 are the block's. This is the body and the signature of Ana's card, signed by her
 desktop computer:
 

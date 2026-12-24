@@ -103,32 +103,46 @@ function membersOf(value: unknown, at: string): Array<[unknown, string]> {
   return Object.entries(value).map(([name, member]) => [member, at === '' ? name : `${at}.${name}`])
 }
 
+/** What is wrong with `value` when it holds no other: a number out of range, or a string that is not well-formed text. */
+function leafProblems(value: unknown, at: string, out: string[]): void {
+  if (typeof value === 'number') {
+    if (!Number.isSafeInteger(value) || value < 0) out.push(`${at} is not an integer from 0 to ${Number.MAX_SAFE_INTEGER}`)
+  } else if (typeof value === 'string' && LONE_SURROGATE.test(value)) out.push(`${at} is not well-formed text`)
+}
+
+function memberNameProblems(value: object, at: string, out: string[]): void {
+  if (isObj(value) && Object.keys(value).some((name) => LONE_SURROGATE.test(name))) {
+    out.push(`${at || 'the block'} holds a member name that is not well-formed text`)
+  }
+}
+
 /**
  * Every number inside `value`, however deep, is an integer from 0 to 2^53 - 1,
- * so no two implementations can write one differently. It walks with a list of
- * its own, so that a value nested thousands deep does not overflow the stack.
+ * so no two implementations can write one differently, and every string and
+ * member name is well-formed UTF-16, so it has bytes to sign: a lone surrogate
+ * has none, and `canonicalJson` refuses it. It walks with a list of its own,
+ * so that a value nested thousands deep does not overflow the stack.
  * A value built in memory can also hold itself, which no JSON text can: the
  * walk would never end, so it stops with one problem at the first member that
  * leads back to an object it is still inside of. The same object met on two
  * separate branches leads back to nothing and passes.
  */
-function numberProblems(value: Obj, at: string, out: string[]): void {
+function deepProblems(value: Obj, at: string, out: string[]): void {
   const inside = new Set<unknown>()
   // A null path closes its object: it is popped once all that the object holds has been walked.
   const left: Array<[unknown, string | null]> = [[value, at]]
   for (let next = left.pop(); next !== undefined; next = left.pop()) {
     const [x, where] = next
     if (where === null) inside.delete(x)
-    else if (typeof x === 'number') {
-      if (!Number.isSafeInteger(x) || x < 0) out.push(`${where} is not an integer from 0 to ${Number.MAX_SAFE_INTEGER}`)
-    } else if (inside.has(x)) {
+    else if (inside.has(x)) {
       out.push(`${where} refers to itself`)
       return
     } else if (typeof x === 'object' && x !== null) {
       inside.add(x)
       left.push([x, null])
+      memberNameProblems(x, where, out)
       for (const member of membersOf(x, where)) left.push(member)
-    }
+    } else leafProblems(x, where, out)
   }
 }
 
@@ -183,7 +197,7 @@ function bodyProblems(block: Obj, prefix: string, out: string[]): void {
   for (const name of TIMES) {
     if (timeOf(block[name]) === null) out.push(`${prefix}${name} is not a time such as 2026-12-23T10:15:00Z`)
   }
-  numberProblems(block, prefix.replace(/\.$/, ''), out)
+  deepProblems(block, prefix.replace(/\.$/, ''), out)
 }
 
 /** What travels beside every signed body: a signature, and the proof of the device that made it. */
@@ -263,7 +277,7 @@ export function signedChangeProblems(value: unknown): string[] {
     if (!matches(change['room'], ROOM)) out.push('change.room is not 1 to 80 letters, digits and hyphens')
     if (!matches(change['author'], HEX_64)) out.push('change.author is not 64 lowercase hex characters')
     if (!matches(change['digest'], HEX_64)) out.push('change.digest is not 64 lowercase hex characters')
-    numberProblems(change, 'change', out)
+    deepProblems(change, 'change', out)
   } else out.push('change is not an object')
   proofProblems(value, out)
   return out
@@ -281,7 +295,7 @@ export function signedProfileProblems(value: unknown): string[] {
     // An absent name says the author shows none; a null one says nothing the format knows.
     if (profile['name'] !== undefined) nameProblems(profile['name'], 'profile.name', out)
     if (timeOf(profile['issued_at']) === null) out.push('profile.issued_at is not a time such as 2026-12-23T10:15:00Z')
-    numberProblems(profile, 'profile', out)
+    deepProblems(profile, 'profile', out)
   } else out.push('profile is not an object')
   proofProblems(value, out)
   if (value['grant'] !== undefined && !isObj(value['grant'])) out.push('grant is not an object')

@@ -366,6 +366,49 @@ describe('a value that refers to itself', () => {
 /** A flag as an emoji tag sequence: the black flag, a tag character for each letter or digit of `code`, and the cancel tag. */
 const flag = (code: string): string => `\u{1F3F4}${Array.from(code, (c) => String.fromCodePoint(0xe0000 + c.charCodeAt(0))).join('')}\u{E007F}`
 
+describe('text that is not well formed', () => {
+  const HIGH = '\ud800'
+  const LOW = '\udc00'
+  const value = (raw: string): Json => ({ properties: [{ name: 'one', values: [{ type: 'free', raw }] }] })
+  const profile = (over: Json): Json => ({ v: 1, author: KEY, issued_at: '2026-12-23T10:15:00Z', ...over })
+  const signedProfile = (over: Json): Json => ({ profile: profile(over), sig: SIG, signer: signer() })
+
+  it.each([
+    ['a lone high surrogate', HIGH],
+    ['a lone low surrogate', LOW],
+  ])('gives one problem for %s in a block, wherever it sits', (_name, half) => {
+    const text = `a${half}b`
+    expect(publishedBlockProblems(block({ content: text }))).toEqual(['content is not well-formed text'])
+    expect(publishedBlockProblems(block(value(text)))).toEqual(['properties[0].values[0].raw is not well-formed text'])
+    expect(publishedBlockProblems(block({ [text]: 1 }))).toEqual(['the block holds a member name that is not well-formed text'])
+    expect(signedBlockProblems(signedBlock({ block: block({ content: text }) }))).toEqual(['block.content is not well-formed text'])
+    expect(signedBlockProblems(signedBlock({ block: block(value(text)) }))).toEqual(['block.properties[0].values[0].raw is not well-formed text'])
+    expect(signedBlockProblems(signedBlock({ block: block({ mood: { [text]: 1 } }) }))).toEqual(['block.mood holds a member name that is not well-formed text'])
+  })
+
+  it.each([
+    ['a lone high surrogate', HIGH],
+    ['a lone low surrogate', LOW],
+  ])('gives one problem for %s in a change and in a card', (_name, half) => {
+    const text = `a${half}b`
+    expect(signedChangeProblems(signedChange({ change: change({ content: text }) }))).toEqual(['change.content is not well-formed text'])
+    expect(signedChangeProblems(signedChange({ change: change(value(text)) }))).toEqual(['change.properties[0].values[0].raw is not well-formed text'])
+    expect(signedChangeProblems(signedChange({ change: change({ [text]: 1 }) }))).toEqual(['change holds a member name that is not well-formed text'])
+    expect(signedProfileProblems(signedProfile({ content: text }))).toEqual(['profile.content is not well-formed text'])
+    expect(signedProfileProblems(signedProfile(value(text)))).toEqual(['profile.properties[0].values[0].raw is not well-formed text'])
+    expect(signedProfileProblems(signedProfile({ [text]: 1 }))).toEqual(['profile holds a member name that is not well-formed text'])
+  })
+
+  it('lets a whole character outside the basic plane through, in a string and in a member name', () => {
+    const wave = '\u{1F30A}'
+    const over = { content: wave, [wave]: wave, ...value(wave) }
+    expect(publishedBlockProblems(block(over))).toEqual([])
+    expect(signedBlockProblems(signedBlock({ block: block(over) }))).toEqual([])
+    expect(signedChangeProblems(signedChange({ change: change(over) }))).toEqual([])
+    expect(signedProfileProblems(signedProfile(over))).toEqual([])
+  })
+})
+
 describe('profileNameProblems', () => {
   // Each sentence the name's rules give, so a test can say which rule refused a name, and that no other did.
   const RULE = {
