@@ -1179,6 +1179,12 @@ export interface RelabelReceipt {
   trails: Array<{ id: string; end: 'from' | 'to'; before: string; after: string }>
   /** The renamed block's other names column, when the rename dropped one. */
   names: { before: string | null; after: string | null } | null
+  /**
+   * The text the labels still read when the write took them from a typing
+   * that had not ended (backlog #1854). Its undo makes them wait again from
+   * this text, and follow the block's text once the edit ends.
+   */
+  typedFrom?: string
 }
 
 /**
