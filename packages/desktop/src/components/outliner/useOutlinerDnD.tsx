@@ -809,7 +809,7 @@ export function useOutlinerDnD({
         placementIds = [placementId]
         startParentBlockIds = [parentBlockId]
         ghostLabel = rowLabel(row)
-        if (!sel.has(rowKey)) clearSelection()
+        if (!sel.has(rowKey)) clearSelection('acted')
       }
 
       // A selection holding a year, a month or a day takes no drag (#1334).
