@@ -12,11 +12,12 @@
 // fly; a quit lands it.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { present, type WorkspaceReload } from '@aleph/shared'
-import { readOrgFileState } from './org-file-state.js'
+import { splitWrittenMark, writtenMarkLine } from '@aleph/org'
+import { blobId, readOrgFileState } from './org-file-state.js'
 import { serializeWorkspace } from './org-sync/sync.js'
 import { readFolderText, writeFolderText } from './org-sync/test-support.js'
 import { updateBlock } from './services/block-edits.js'
@@ -255,7 +256,7 @@ describe('live reload', () => {
     expect(rowsRead(log)).toHaveLength(1)
     expect(rowsRead(log)[0]).toBeLessThan(20)
     // The copy is the file as found, and the writer's render: marked.
-    expect(readFileSync(join(lastWrittenDir(present(ctxOf(s).indexDir)), 'home.org'), 'utf8')).toBe(found)
+    expect(readFileSync(join(lastWrittenDir(present(ctxOf(s).indexDir)), 'home.org'), 'utf8')).toBe(splitWrittenMark(found).body)
     expect(marks(s)).toContain('home.org')
     // A row typed in that file saves by heading.
     updateBlock(ctxOf(s), ROW(9), 'Typed after the reload', null)
@@ -294,7 +295,7 @@ describe('live reload', () => {
     await until(() => heard.length > 0)
     await until(() => /^\* Appended by Claude\n:PROPERTIES:\n:ID: /m.test(readFileSync(org, 'utf8')))
     // The copy is what the save wrote, marked as any save's.
-    expect(readFileSync(join(lastWrittenDir(present(ctxOf(s).indexDir)), 'home.org'), 'utf8')).toBe(readFileSync(org, 'utf8'))
+    expect(readFileSync(join(lastWrittenDir(present(ctxOf(s).indexDir)), 'home.org'), 'utf8')).toBe(splitWrittenMark(readFileSync(org, 'utf8')).body)
     expect(marks(s)).toContain('home.org')
     expect(serializeWorkspace(ctxOf(s).db)).toBe(readFolderText(folder))
   })
@@ -407,4 +408,74 @@ describe('live reload', () => {
     expect(errors.mock.calls.map(c => String(c[0])).filter(m => m.includes('changed outside Aleph'))).toEqual([])
   }, 15_000)
 
+})
+
+// The written mark (backlog #1845, docs/plans/sync-order.md): a file whose mark names its text is an Aleph's write,
+// whose content comes by that computer's log; one whose mark no longer does was edited outside Aleph.
+describe('the written mark', () => {
+  /** A save of a row typed in Aleph, marked. */
+  async function saved(s: WorkspaceSession): Promise<string> {
+    updateBlock(ctxOf(s), NOTE, 'Typed in Aleph', null)
+    await until(() => readFileSync(org, 'utf8').includes('Typed in Aleph'))
+    const { body, mark } = splitWrittenMark(readFileSync(org, 'utf8'))
+    expect(mark).toBe(blobId(body))
+    return body
+  }
+
+  it('a file another Aleph wrote is never read as an edit made outside', async () => {
+    const s = await started()
+    const body = await saved(s)
+    // Another Aleph's write, which lacks a row this computer holds: the row comes by that computer's log, never by the file.
+    const lacking = body.replace(/^\*+ Another note\n:PROPERTIES:\n(?::[^\n]*\n)*?:END:\n/mu, '')
+    expect(lacking).not.toBe(body)
+    writeFileSync(org, lacking + writtenMarkLine(blobId(lacking)))
+    const end = Date.now() + 3000
+    while (Date.now() < end) {
+      expect(contentOf(s, OTHER)).toBe('Another note')
+      await sleep(100)
+    }
+    // Written again from the index.
+    await until(() => readFileSync(org, 'utf8').includes('Another note'), 5000)
+    expect(contentOf(s, OTHER)).toBe('Another note')
+    expect(heard).toHaveLength(0)
+  })
+
+  it('a file another Aleph wrote, taken in by the computer that writes the files, is named in its device file', async () => {
+    // Another computer running beside this one, which writes nothing: this one keeps its own device file. Its id
+    // sorts last, so it is never due the role before this one.
+    const devices = join(folder, '.aleph', 'devices')
+    const other = 'ffffffff-ffff-4fff-bfff-ffffffffffff'
+    mkdirSync(join(devices, other), { recursive: true })
+    writeFileSync(join(devices, other, 'device.json'), JSON.stringify({ name: 'Another computer', kind: 'desktop', seen: Date.now(), used: 0, writes: null }))
+    const s = await started()
+    await until(() => s.writesFiles(), 5000)
+    const named = () => {
+      const mine = readdirSync(devices).find(d => d !== other)
+      if (mine === undefined || !existsSync(join(devices, mine, 'device.json'))) return undefined
+      return (JSON.parse(readFileSync(join(devices, mine, 'device.json'), 'utf8')) as { writes?: { files?: Record<string, string | null> } }).writes?.files?.['home.org']
+    }
+    const body = await saved(s)
+    await until(() => named() === blobId(body), 5000)
+    // The other computer's write of the same edit arrives before this one's save: the file holds what the index
+    // renders, so the save after the take writes nothing, and the take alone names it (#1845).
+    const again = body.replace('Typed in Aleph', 'Typed again')
+    expect(again).not.toBe(body)
+    updateBlock(ctxOf(s), NOTE, 'Typed again', null)
+    writeFileSync(org, again + writtenMarkLine(blobId(again)))
+    await until(() => named() === blobId(again), 5000).catch(() => undefined)
+    expect(named()).toBe(blobId(again))
+    expect(readFileSync(org, 'utf8')).toBe(again + writtenMarkLine(blobId(again)))
+    expect(heard).toHaveLength(0)
+   }, 20_000)
+
+  it('a marked file edited outside is read by heading', async () => {
+    const s = await started()
+    await saved(s)
+    // Emacs keeps the mark's line, which no longer names the text.
+    editOutside('Another note', 'Edited in another editor')
+    expect(splitWrittenMark(readFileSync(org, 'utf8')).mark).not.toBeNull()
+    await until(() => heard.length > 0)
+    expect(heard[0]).toMatchObject({ changed: [OTHER] })
+    expect(contentOf(s, OTHER)).toBe('Edited in another editor')
+  })
 })

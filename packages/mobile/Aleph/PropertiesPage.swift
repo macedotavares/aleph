@@ -30,7 +30,6 @@ struct PropertiesPage: View {
             }
             .navigationTitle("Properties")
             .navigationBarTitleDisplayMode(.inline)
-            .bottomBar()
         }
     }
 }

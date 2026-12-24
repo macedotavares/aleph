@@ -5,7 +5,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, render, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { present, type BlockWithPlacement } from '@aleph/shared'
+import { present, type BlockWithPlacement, type ChildrenWindowRead, type ListWindow } from '@aleph/shared'
 import { DataVersionProvider, OWN_PAUSE_MS, childrenTopic, useDataVersion, useVersionReader, type PrimeOptions } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
 import { mockedMethod } from '../../test-support/mocked-method.js'
@@ -344,5 +344,34 @@ describe('useChildren and the one-commit bump', () => {
     view.rerender(wrap(true))
     await waitFor(() => { expect(seen.at(-1)).toBe('x,y') })
     expect(seen).not.toContain('before the edit')
+  })
+
+  // U4, drift 5: every list on screen names itself in its read. One shown
+  // twice, once under a filtered list, is read under that list at a landing,
+  // as it was while its other copy named no list.
+  it('lands a list shown twice under the filtered list above one of its copies, whichever mounted last', async () => {
+    const named: Array<string | undefined> = []
+    const fetchWindows = async (reads: ChildrenWindowRead[]): Promise<ListWindow[]> =>
+      reads.map((read) => {
+        if (read.parentId === 'a') named.push(read.within)
+        const rows = listOf(read.parentId)
+        return { length: rows.length, start: 0, rows }
+      })
+    const seen: string[] = []
+    let bump: (t?: string[]) => void = () => {}
+    function Probe() {
+      const under = useChildren('a', true, { within: 'page' })
+      const own = useChildren('a', true, { within: 'a' })
+      bump = useDataVersion().bump
+      seen.push(`${ids(under.items)}|${ids(own.items)}`)
+      return null
+    }
+    render(<DataVersionProvider fetchWindows={fetchWindows}><Probe /></DataVersionProvider>)
+    await waitFor(() => { expect(seen.at(-1)).toBe('x,y|x,y') })
+    named.length = 0
+    await act(async () => { bump(['children:a']) })
+    await waitFor(() => { expect(named.length).toBeGreaterThan(0) })
+    // However many windows the landing reads, each names the filtered list.
+    expect([...new Set(named)]).toEqual(['page'])
   })
 })
