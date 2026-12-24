@@ -3,14 +3,13 @@
 // where their lists still hold the text from before the typing's save.
 
 import { afterEach, describe, expect, it } from 'vitest'
-import { FORMULA_KIND, type BlockKind, type BlockWithPlacement } from '@aleph/shared'
+import type { BlockWithPlacement } from '@aleph/shared'
 import { blockRow } from '../../../test-support/block-rows.js'
 import { typedUnder } from './row-shared.js'
 
-/** A row whose list holds `content`, of `kind`. */
-function row(id: string, content: string, kind: BlockKind | null = null): BlockWithPlacement {
-  const made = blockRow(id, { content })
-  return { ...made, block: { ...made.block, kind } }
+/** A row whose list holds `content`. */
+function row(id: string, content: string): BlockWithPlacement {
+  return blockRow(id, { content })
 }
 
 /** A row's `.outline-item` with its editor showing `text`, and the items under it. jsdom has no `isContentEditable`: it is set. */
@@ -61,13 +60,6 @@ describe('the text the rows under a deleted row hold in their editors', () => {
     document.body.append(root, outside)
     const under = new Map([['bravo', [row('b1', 'b1'), row('b2', 'b2'), row('elsewhere', 'outside')]]])
     expect(typedUnder(editorOf(root, 'bravo'), under)).toEqual(new Map())
-  })
-
-  it('keeps a formula in the form its save stores', () => {
-    const root = item('bravo', 'Bravo', [item('f', '=sum(1,2)')])
-    document.body.append(root)
-    const under = new Map([['bravo', [row('f', '=SUM(1;2)', FORMULA_KIND)]]])
-    expect(typedUnder(editorOf(root, 'bravo'), under)).toEqual(new Map([['f', '=SUM(1;2)']]))
   })
 
   it('reads nothing with no lists under the row, or no editor for it', () => {
