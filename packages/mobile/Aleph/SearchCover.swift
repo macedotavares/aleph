@@ -38,19 +38,44 @@ struct SearchCover: View {
 /// its row with what it found marked, its tags and path under it. They cover
 /// the page Search was opened on, which stays under them; a tap opens a
 /// result's page over both, and Back returns here with the words and the
-/// scroll kept.
+/// scroll kept. With nothing typed, the recent searches stand in their place.
 private struct SearchResults: View {
     @Binding var query: String
 
     @Environment(Graph.self) private var graph
+    @Environment(Navigator.self) private var nav
 
     /// The results' column, which sets how much a result's four lines hold.
     @State private var width: CGFloat = 0
 
     var body: some View {
         let typed = query.trimmingCharacters(in: .whitespaces)
+        Group {
+            if graph.search.isReady, typed.isEmpty, !nav.recent.list.isEmpty {
+                RecentList(query: $query)
+            } else {
+                found(typed)
+            }
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .scrollDismissesKeyboard(.immediately)
+        // The page's own ground, so the page under it is hidden whole.
+        .background(Color(uiColor: .systemBackground), ignoresSafeAreaEdges: .all)
+        #if DEBUG
+        .task(id: query) {
+            let clock = ContinuousClock()
+            var result = SearchFound(results: [], total: 0)
+            let took = clock.measure { result = graph.search.search(query) }
+            let ms = Double(took.components.seconds) * 1000 + Double(took.components.attoseconds) / 1e15
+            log(String(format: "search \"%@\": %d of %d, %.2f ms", query, result.results.count, result.total, ms))
+        }
+        #endif
+    }
+
+    /// The results of the words typed, or the line that stands for them.
+    private func found(_ typed: String) -> some View {
         let found = graph.search.search(query)
-        ScrollView {
+        return ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 if !graph.search.isReady {
                     line(SearchCover.gettingReady(graph.searchProgress, typed: typed))
@@ -81,24 +106,68 @@ private struct SearchResults: View {
             .padding(.bottom, 40)
             .outlineType()
         }
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-        .scrollDismissesKeyboard(.immediately)
-        // The page's own ground, so the page under it is hidden whole.
-        .background(Color(uiColor: .systemBackground), ignoresSafeAreaEdges: .all)
-        #if DEBUG
-        .task(id: query) {
-            let clock = ContinuousClock()
-            var result = SearchFound(results: [], total: 0)
-            let took = clock.measure { result = graph.search.search(query) }
-            let ms = Double(took.components.seconds) * 1000 + Double(took.components.attoseconds) / 1e15
-            log(String(format: "search \"%@\": %d of %d, %.2f ms", query, result.results.count, result.total, ms))
-        }
-        #endif
     }
 
     private func line(_ text: String) -> some View {
         Text(text)
             .font(Face.text(.body))
             .foregroundStyle(Ink.faint)
+    }
+}
+
+/// With nothing typed, the searches whose results were opened, newest first
+/// (backlog #1890): a tap runs one again, a swipe takes one away, and Clear at
+/// the list's head takes them all.
+private struct RecentList: View {
+    @Binding var query: String
+
+    @Environment(Navigator.self) private var nav
+
+    var body: some View {
+        List {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Recent searches")
+                    .font(Face.text(.caption, weight: .semibold))
+                    .textCase(.uppercase)
+                    .tracking(0.5)
+                    .foregroundStyle(Ink.faint)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                // Borderless, so a tap on the heading beside it clears nothing.
+                Button("Clear") { nav.recent.clear() }
+                    .buttonStyle(.borderless)
+                    .font(Face.text(.subheadline))
+                    .foregroundStyle(Ink.accent)
+                    .contentShape(TapArea())
+                    .accessibilityLabel("Clear recent searches")
+            }
+            .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 4, trailing: 20))
+            .listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
+            ForEach(nav.recent.list, id: \.self) { words in
+                Button { query = words } label: {
+                    // The clock stands on the first line, and a search that wraps keeps its column at every size.
+                    HStack(alignment: .firstTextBaseline, spacing: 12) {
+                        Image(systemName: "clock.arrow.circlepath")
+                            .foregroundStyle(Ink.faint)
+                            .accessibilityHidden(true)
+                        Text(words).foregroundStyle(Ink.ink)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .font(Face.text(.body))
+                .lineLimit(2)
+                .accessibilityHint("Searches for these words again.")
+                .swipeActions {
+                    Button("Remove", role: .destructive) { nav.recent.forget(words) }
+                }
+                .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
+            }
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
     }
 }

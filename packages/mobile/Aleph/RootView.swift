@@ -22,6 +22,10 @@ final class Navigator {
     /// The words last typed in Search, on any page: a page's field starts from them, so Search
     /// opened on a result's page returns to the words you had. Closing a search empties them.
     var query = ""
+    /// The page on top shows Search's results, so a page opened now is one of them.
+    var searchShown = false
+    /// The workspace's recent searches (backlog #1890).
+    let recent: RecentSearches
     #if DEBUG
     /// The first page's search opens as it appears (`-AlephSearch`, for screenshots).
     var searchesOnOpen = false
@@ -29,7 +33,8 @@ final class Navigator {
     var searchAsk: SearchAsk?
     #endif
 
-    init() {
+    init(recent: RecentSearches = RecentSearches()) {
+        self.recent = recent
         #if DEBUG
         // `-AlephRoute <id>` opens on a node's page, and `-AlephChooseFolder YES`
         // with the folder's picker up, to check them by screenshot.
@@ -45,7 +50,10 @@ final class Navigator {
         #endif
     }
 
+    /// Opens a node's page over the one on top. Opened from Search's results, the search counts as a recent
+    /// one, by the Mac's rule: a search counts once one of its results opens.
     func open(_ id: String) {
+        if searchShown { recent.remember(query) }
         path.append(.node(id))
     }
 }
@@ -83,6 +91,7 @@ struct RootView: View {
             .task(id: folder.url) {
                 if let url = folder.url { await graph.open(url) }
             }
+            .onChange(of: folder.url, initial: true) { nav.recent.show(folder.url) }
             .onChange(of: phase) {
                 if phase == .active { graph.foreground() }
             }
@@ -237,7 +246,9 @@ struct SidebarView: View {
 /// them, at its scroll, until Search closes. Each page holds its own search and
 /// its words, so a result's page opens with the usual push and Back finds the
 /// results still up as they were left. A page whose search isn't up shows the
-/// words last typed on any page, so Search opened there returns to them.
+/// words last typed on any page, so Search opened there returns to them. The
+/// page on top tells the navigator whether its results are up, so a page opened
+/// from them counts their search as a recent one (backlog #1890).
 private struct BottomBar: ViewModifier {
     @Environment(Navigator.self) private var nav
     @State private var searching = false
@@ -264,9 +275,11 @@ private struct BottomBar: ViewModifier {
                 // Closing empties the last words, as the system empties the field. The page's own words are
                 // emptied at its next open: words put in the field while it closes kept it up (2026-12-24).
                 if searching { seed() } else { nav.query = "" }
+                if onTop { nav.searchShown = searching }
             }
             .onAppear {
                 onTop = true
+                nav.searchShown = searching
                 // Back on a page whose results are up, their words are the last; any other page takes the last.
                 if searching { nav.query = words } else { seed() }
                 #if DEBUG
