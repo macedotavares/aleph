@@ -241,13 +241,13 @@ export function ViewOptions({
               ))}
               {fields.some((f) => !shown.includes(f.id)) && (
                 <Select
-                  aria-label="Show a field"
+                  aria-label="Show a property"
                   value={NONE}
                   onChange={(e) => {
                     if (e.target.value !== NONE) void save({ ...view, showFields: [...shown, e.target.value] })
                   }}
                 >
-                  <option value={NONE}>{shown.length === 0 ? 'Nothing' : 'Add a field'}</option>
+                  <option value={NONE}>{shown.length === 0 ? 'Nothing' : 'Add a property'}</option>
                   {fields
                     .filter((f) => !shown.includes(f.id))
                     .map((f) => (
