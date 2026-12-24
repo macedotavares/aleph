@@ -1000,7 +1000,7 @@ export function DataVersionProvider({
     // Rows travel where an edit moves them: a list it names, or one its
     // writes changed. A list read again for a row's text or counts moves
     // none, and every row re-renders on the travel topic.
-    const travel = caller.travel && (caller.lists.length > 0 || landing.lists.some((key) => changes.lists.has(key)))
+    const travel = caller.travel && (caller.lists.length > 0 || landing.lists.some((key) => namesList(changes, key)))
     const toNotify = [...new Set([...listTopics, ...(travel ? [ROW_TRAVEL_TOPIC] : []), ...landing.topics])]
     fetchAndNotify(keys, toNotify, afterNotify, { global: false, travel, still: caller.still, swapped: caller.swapped, seqs: changes.seqs }, rows)
   }, [clearPauses, notify, fetchAndNotify, onScreen])
