@@ -181,7 +181,7 @@ export function useRowGestures(
   const deleteEmptyRow = useCallback(
     async (position: string) => {
       if (isLibraryEntry) {
-        if (item.orphan === true) await recordDissolveLibraryNode(item.block.id, true)
+        if (item.orphan === true) await recordDissolveLibraryNode(item.block.id)
         return
       }
       await recordDeleteRendering(rowKey, item.block.id, parentBlockId, position)

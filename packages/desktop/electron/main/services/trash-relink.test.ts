@@ -73,7 +73,7 @@ function deleted(ctx: Ctx) {
   const see = createBlock(ctx, `see [[id:${ALPHA}][Alpha]] here`, null, HOME, 'z0').block.id
   const ask = createBlock(ctx, `ask [[id:${ALPHA}][Alpha]] later`, null, HOME, 'z1').block.id
   const before = withoutPropertyDrawers(serializeWorkspace(ctx.db))
-  const receipt = dissolveLibraryNode(ctx, ALPHA, true)
+  const receipt = dissolveLibraryNode(ctx, ALPHA)
   const plain = present(receipt.values[0]).plainId
   return { see, ask, before, plain }
 }
@@ -239,8 +239,8 @@ describe('Restore from the Trash, after a Delete everywhere', () => {
   it('two nodes deleted everywhere from one row: the later one first relinks both, the earlier one first finds the row changed', () => {
     const both = (ctx: Ctx) => {
       const row = createBlock(ctx, `[[id:${ALPHA}][Alpha]] and [[id:${BETA}][Beta]]`, null, HOME, 'z0').block.id
-      dissolveLibraryNode(ctx, ALPHA, true)
-      dissolveLibraryNode(ctx, BETA, true)
+      dissolveLibraryNode(ctx, ALPHA)
+      dissolveLibraryNode(ctx, BETA)
       return row
     }
     withCtx((ctx) => {
@@ -340,7 +340,7 @@ describe('Restore from the Trash of links whose labels form markup', () => {
     withCtx((ctx) => {
       const see = createBlock(ctx, `see ${formatOrgLink(ALPHA, 'a *starred* word')} here`, null, HOME, 'z0').block.id
       before = withoutPropertyDrawers(serializeWorkspace(ctx.db))
-      const plain = present(dissolveLibraryNode(ctx, ALPHA, true).values[0]).plainId
+      const plain = present(dissolveLibraryNode(ctx, ALPHA).values[0]).plainId
       expect(linkPieces(contentOf(ctx, see))).toEqual([{ kind: 'text', text: 'see a *starred* word here', em: [] }])
       expect(linkPieces(contentOf(ctx, plain))).toEqual([{ kind: 'text', text: 'C++ vs +C+', em: [] }])
       text = serializeWorkspace(ctx.db)
