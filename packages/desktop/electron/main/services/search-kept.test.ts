@@ -323,9 +323,12 @@ describe('a search node\'s kept results', () => {
       // And after every step before the last. The check reads through promises, which the case's own steps
       // cannot wait for, so the case runs again on a fresh index for each step, stopped after it, and compared
       // there: a step that leaves the kept results wrong fails, though a later step repairs them. A new session
-      // starts from the image of the first one's set-up, so each run costs its writes and its check.
+      // starts from the image of the first one's set-up, so each run costs its writes and its check. Its searches
+      // are asked before the writes, as the first run's are: a session asked nothing keeps nothing, and its check
+      // would compare two fresh runs of each query (#1947).
       for (let stopAt = 1; stopAt < steps.length; stopAt++) {
         const again = session()
+        await again.check('asked')
         const seen: string[] = []
         try {
           run(again.ctx, label => {
