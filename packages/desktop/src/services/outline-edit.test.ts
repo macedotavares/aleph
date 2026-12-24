@@ -237,6 +237,20 @@ describe('an undo or a redo replayed at the key', () => {
     expect([...lists]).toEqual([['a', [row('a1')]]])
     expect(options.keep).toEqual(['a'])
   })
+
+  // Backlog #1967: a row under it typed into just before, whose list still
+  // holds the text from before, comes back with the text its editor held.
+  it('lands the undo of a row taken away with its rows with the text typed since in each row under it', async () => {
+    const under = new Map([['a', [row('a1', 'stale'), row('a2')]]])
+    bridge.editRows.mockReturnValue(new Map([['p-a', row('a')]]))
+    const trash: OutlineOp = { kind: 'trash', blockId: 'a', placementId: 'p-a', parentId: 'parent' }
+    editAtKey({ label: 'delete-block', edit: { ops: [trash] }, primaryBlockId: 'a', under, texts: new Map([['a1', 'typed']]) })
+    await flush()
+    bridge.landEdit.mockClear()
+    await historyStore.undo()
+    const lists = bridge.landEdit.mock.calls[0]?.[1] as Map<string, BlockWithPlacement[]>
+    expect(lists.get('a')?.map((r) => r.block.content)).toEqual(['typed', 'a2'])
+  })
 })
 
 // Backlog #1837: a text written at the key relabels in the main process, and
