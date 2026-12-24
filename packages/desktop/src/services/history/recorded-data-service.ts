@@ -402,7 +402,7 @@ export class RecordedLocalDataService implements LocalDataService {
     blockType: string | null,
     parentId: string | null,
     position: string,
-    opts?: { origin?: string },
+    opts?: { origin?: string; after?: string; before?: string },
   ): Promise<BlockWithPlacement> {
     const result = await this.raw.createBlock(content, blockType, parentId, position, opts)
     push({
@@ -410,7 +410,8 @@ export class RecordedLocalDataService implements LocalDataService {
       blockId: result.block.id,
       placementId: result.placement.id,
       parentId,
-      position,
+      // The key the main process chose, when it did (`after`, `before`).
+      position: opts?.after !== undefined || opts?.before !== undefined ? result.placement.position : position,
       content,
       blockType,
     }, result.block.id)

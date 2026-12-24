@@ -28,7 +28,7 @@ import { isCalendarBlock, assertNotIntoCalendar } from './calendar-blocks.js'
 import { repeatTask } from './task-repeat.js'
 import { assertNotIntoLibrary, reconcileLibraryFiling } from './library-filing.js'
 import { assertDefinitionNameFree, assertNameFreeOnHolders, ensureDefinitionRow } from './properties-anchor.js'
-import { positionAfterLast } from './positions.js'
+import { neighbourPosition, positionAfterLast } from './positions.js'
 import { routeUnderTag } from './tag-routing.js'
 import { ensureTagColors } from './tag-colors.js'
 import { writeBox, applyBoxToFields, syncBoxesFromValueBlock } from './tag-tasks.js'
@@ -172,8 +172,12 @@ export function createBlock(
    * the window made at the key (P4) brings its placement's id too, and its
    * time, `at`, which the block takes as made and as edited, and the
    * placement as made. `origin`: where a row a paste made came from (F6).
+   * `after`: the position of the row this one goes after, when the caller
+   * doesn't hold that row's next sibling: the key is then chosen here, between
+   * the two (backlog #1945), and `requestedPosition` is not used. `before`: the
+   * same for the row this one goes before, between its previous sibling and it.
    */
-  given: { id?: string; created?: number; placementId?: string; at?: number; origin?: string } = {},
+  given: { id?: string; created?: number; placementId?: string; at?: number; origin?: string; after?: string; before?: string } = {},
 ): BlockWithPlacement {
   const { db } = ctx
 
@@ -188,7 +192,7 @@ export function createBlock(
   // ./tag-containers.ts): no row is typed on a tag.
   const routedParent = routeUnderTag(ctx, requestedParentId, { id: null, kind: null })
   const parentId = routedParent
-  const position = routedParent === requestedParentId ? requestedPosition : positionAfterLast(db, routedParent ?? '')
+  const position = routedParent !== requestedParentId ? positionAfterLast(db, routedParent ?? '') : neighbourPosition(db, parentId, requestedPosition, given)
 
   // A row created under Properties IS a definition (see
   // ./properties-anchor.ts). Checked before anything is written.
