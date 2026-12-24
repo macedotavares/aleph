@@ -235,11 +235,20 @@ export function useRowGestures(
         const unwrap = emptiesWrapper && parentPlacementId !== null ? unwrapAhead(parentPlacementId) : undefined
         const made = atKeyRow && !isLibraryEntry && (!emptiesWrapper || unwrap !== undefined) ? removeEdit({ ...item, placement }, unwrap) : null
         // Its text is gone: an undo brings it back empty, as the list may still hold what it held.
-        if (made === null || !editAtKey({ label: 'backspace-trash', ...made, primaryBlockId: item.block.id, texts: new Map([[item.block.id, '']]) })) {
-          await historyStore.batch('backspace-trash', () => deleteEmptyRow(placement.position), item.block.id)
-          bump()
+        if (made !== null && editAtKey({ label: 'backspace-trash', ...made, primaryBlockId: item.block.id, texts: new Map([[item.block.id, '']]) })) {
+          // The caret goes to the end of the row above in the key's commit,
+          // as a merge's does, while this row's blur finds the gesture still
+          // processing and leaves the row be (backlog #1927).
+          if (prevInfo) {
+            prevInfo.el.focus()
+            setCursorAtEnd(prevInfo.el)
+          }
+          return
         }
+        await historyStore.batch('backspace-trash', () => deleteEmptyRow(placement.position), item.block.id)
+        bump()
       }
+      // The main process's way, or a row kept: the caret goes in the frame after.
       if (prevInfo) {
         requestAnimationFrame(() => {
           prevInfo.el.focus()

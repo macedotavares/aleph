@@ -40,6 +40,34 @@ function readOutline(): string[] {
 }
 
 /**
+ * Runs in the page: the open outline as `readOutline` reads it, the row
+ * whose editor holds the caret marked with where the caret stands in its
+ * text, ` [caret 3 of 7]`.
+ */
+function readCaret(): string[] {
+  const lines: string[] = []
+  const sel = window.getSelection()
+  for (const row of document.querySelectorAll<HTMLElement>('.outline-item-row[data-placement-id]')) {
+    if (getComputedStyle(row).visibility === 'hidden') continue
+    let depth = 0
+    for (let el = row.parentElement; el; el = el.parentElement) if (el.classList.contains('outline-item-children')) depth++
+    const editor = row.querySelector('.block-editor-input, .pill-widget')
+    const box = row.querySelector('.task-checkbox')
+    const mark = box === null ? '' : box.classList.contains('is-done') ? '[done] ' : '[todo] '
+    const text = (editor?.textContent ?? '').replace(/\u200B/g, '')
+    let caret = ''
+    if (editor !== null && editor === document.activeElement && sel !== null && sel.rangeCount > 0 && sel.focusNode !== null) {
+      const before = document.createRange()
+      before.selectNodeContents(editor)
+      before.setEnd(sel.focusNode, sel.focusOffset)
+      caret = ` [caret ${String(before.toString().replace(/\u200B/g, '').length)} of ${String(text.length)}]`
+    }
+    lines.push('  '.repeat(depth) + mark + text + caret)
+  }
+  return lines
+}
+
+/**
  * The outline in the first frame after `key`, read from a capture listener
  * that waits for the frame, then the outline once the answer has landed.
  * `read` reads it (`readOutline`, or `readTagged` with each row's tags).
@@ -188,8 +216,10 @@ test.describe('a row gesture at its key', () => {
       await caretAtEnd(page, 'Charlie')
       await page.keyboard.press('Enter')
       await page.waitForTimeout(400)
-      const gone = await firstFrameAndAfter(page, 'Backspace')
-      expect(gone.first.filter((l) => l.trim() === '')).toEqual([])
+      const gone = await firstFrameAndAfter(page, 'Backspace', readCaret)
+      expect(gone.first.filter((l) => l.replace(/ \[caret \d+ of \d+\]$/, '').trim() === '')).toEqual([])
+      // The caret at the end of the row above, in the same frame (#1927).
+      expect(gone.first.filter((l) => l.includes('[caret'))).toEqual(['Charlie [caret 7 of 7]'])
       expect(gone.after).toEqual(gone.first)
     })
   })
