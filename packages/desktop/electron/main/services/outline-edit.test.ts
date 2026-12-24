@@ -495,13 +495,12 @@ const FILLED_AT_LEAST = 1
 describe('a gesture made at the key', () => {
   it('lands in the window as the main process holds it, over the random walk', async () => {
     const ctx = ctxOf()
-    // 0x9ab4 since 2026-12-01, when an empty row's delete went for good
-    // (docs/plans/empty-rows-skip-the-trash.md) and 0x9ab3 fell short of a
-    // link-alone count; 0x9ab3 since 2026-11-20 (P4, `towardTags`); 0x9aa6
-    // to 0x9ab2 fell short of the fills or the view-ordered moves once a link
-    // alone landed at the key (`towardLink`); 900 steps and `towardUnwrap`
-    // since 2026-11-19 (docs/plans/exact-clones.md, revised).
-    const random = seeded(0x9ab4)
+    // 0x9ab5 since 2026-12-24, when the walk's steps picked values that live in their field alone (#1930) and 0x9ab4
+    // fell short of the view-ordered moves and the fills; 0x9ab4 since 2026-12-01, when an empty row's delete went for
+    // good (docs/plans/empty-rows-skip-the-trash.md) and 0x9ab3 fell short of a link-alone count; 0x9ab3 since
+    // 2026-11-20 (P4, `towardTags`); 0x9aa6 to 0x9ab2 fell short of the fills or the view-ordered moves once a link
+    // alone landed at the key (`towardLink`); 900 steps and `towardUnwrap` since 2026-11-19 (docs/plans/exact-clones.md, revised).
+    const random = seeded(0x9ab5)
     // Per-tag field settings and formula rows (FX2) change nothing a gesture reads: left out, the walk keeps its tuned path.
     const { ops, at, pick } = walkOps(ctx, random, { tagSettings: false, formulas: false, restores: false })
     // A row a gesture puts under a new parent fills its status from the row
