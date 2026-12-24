@@ -17,6 +17,8 @@ import type {
   FormulaItems,
   FormulaPreview,
   FormulaValue,
+  GraphLineFilter,
+  GraphLinesWhole,
   HistoryWriter,
   KeptFormula,
   LongWriteKind,
@@ -85,6 +87,12 @@ export interface Ctx {
    * reads them whole.
    */
   days?: { list(db: Database): Promise<CalendarDay[]> }
+  /**
+   * The Graph's lines read whole on the search thread, null when it can't
+   * (`graph-lines.ts`); absent in tests and in a past version, where the
+   * asker reads them itself.
+   */
+  graphLines?: (filter: GraphLineFilter) => Promise<GraphLinesWhole | null>
   /**
    * The open workspace's filtered lists, the rows each shows kept as the
    * writes come (`list-filter.ts`, docs/plans/view-filter.md); absent in

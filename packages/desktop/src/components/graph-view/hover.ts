@@ -19,7 +19,7 @@ interface Tween {
  * the pointer's and Alt's listeners off.
  */
 export function installHover(run: GraphRun): () => void {
-  const { canvas, shape, localView, n, m, scene, isTag, eachNeighbour } = run
+  const { canvas, shape, localView, n, m, scene, isTag, lineOff } = run
   const { names, shownRef, selectionRef, localOnRef, focusOnSlotRef, openBlock, navigateToTag } = run
   const { setTooltip, moveTooltip, showPreview, schedulePreviewHide, getBlockTags } = run
 
@@ -127,10 +127,16 @@ export function installHover(run: GraphRun): () => void {
     const nodes = new Set<number>()
     const edges = new Set<number>()
     if (h !== -1) {
+      scene.litNode = h
       nodes.add(h)
-      eachNeighbour(h, (j) => nodes.add(j))
+      // The lines the card leaves out join nothing here.
       for (let e = 0; e < m; e++) {
-        if (scene.source[e] === h || scene.target[e] === h) edges.add(e)
+        const a = Number(scene.source[e])
+        const b = Number(scene.target[e])
+        if ((a !== h && b !== h) || lineOff[e] !== 0) continue
+        edges.add(e)
+        nodes.add(a)
+        nodes.add(b)
       }
     }
     retarget(scene.raisedNodes, nodeTweens, nodes, h !== -1, now)
@@ -140,7 +146,7 @@ export function installHover(run: GraphRun): () => void {
       dimTarget = target
       dimTween = { from: scene.dim, to: target, start: now, duration: target === 1 ? run.paints.motionBase : run.paints.motionSlow }
     }
-    run.requestFrame()
+    run.markLines()
   }
   run.applyHover = applyHover
   // Moves every fade on; true while any still runs. Once the veils are
@@ -176,7 +182,11 @@ export function installHover(run: GraphRun): () => void {
     advance(scene.raisedEdges, edgeTweens)
     if (dimTween === null && scene.dim === 0) {
       for (const [i, state] of scene.raisedNodes) if (!state.lit) scene.raisedNodes.delete(i)
-      for (const [e, state] of scene.raisedEdges) if (!state.lit) scene.raisedEdges.delete(e)
+      if (scene.raisedEdges.size > 0) {
+        for (const [e, state] of scene.raisedEdges) if (!state.lit) scene.raisedEdges.delete(e)
+        // What they said goes with them.
+        run.markLines()
+      }
     }
     return running
   }

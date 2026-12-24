@@ -34,6 +34,7 @@ function shapeOfSorts(): GraphShape {
     source,
     target,
     edgeKind: new Uint8Array(0),
+    edgeSlots: new Int32Array(0),
     firstNeighbour,
     neighbours,
     tags: ['recipe', 'status'],
