@@ -13,6 +13,7 @@ import { openDatabase } from '../db/index.js'
 import { loadBroadcast, loadFiles } from '../org-sync/load-files.js'
 import { reloadByFiles, reloadByFilesLong, type FilesPlan, type FilesReload, type FilesReloaded } from '../org-sync/reload-files.js'
 import { textsInPart } from '../org-sync/reload-parts.js'
+import { aboveTheMonths } from '../org-sync/repeated-dates.js'
 import type { Reloaded } from '../org-sync/reload-types.js'
 import { renderFolder, renderWorkspace } from '../org-sync/sync.js'
 import { renderFiles } from '../org-sync/file-scope.js'
@@ -32,6 +33,7 @@ import { recordFile } from '../workspace-files.js'
 import { TRASH_FILE, readTrashFile, trashFileStands, trashRecord, trashToLoad } from '../workspace-trash.js'
 import { renderTrash, type Carried } from '../org-sync/trash-render.js'
 import { type SessionOpen, type ReloadResult, Stale, conflictNote, recordedBlobs, type Found } from './context.js'
+import { statement } from '../db/statements.js'
 
 /**
  * A reload's places for the toast (your answer of 2026-11-13): each the row
@@ -40,9 +42,9 @@ import { type SessionOpen, type ReloadResult, Stale, conflictNote, recordedBlobs
  */
 function reloadPlaces(db: Database, found: ReadonlyArray<{ id: string; rows: number }>): ReloadPlace[] {
   const ctx: Ctx = { db, requestOrgSync: () => {} }
-  const live = found.filter((p) => db.prepare('SELECT 1 FROM blocks WHERE id = ? AND id NOT IN (SELECT block_id FROM trash)').get(p.id) !== undefined)
-  const parentOf = db.prepare('SELECT parent_id FROM placements WHERE block_id = ? ORDER BY created_at ASC, rowid ASC LIMIT 1').pluck()
-  const contentOf = db.prepare('SELECT content FROM blocks WHERE id = ?').pluck()
+  const live = found.filter((p) => statement(db, 'SELECT 1 FROM blocks WHERE id = ? AND id NOT IN (SELECT block_id FROM trash)').get(p.id) !== undefined)
+  const parentOf = statement(db, 'SELECT parent_id FROM placements WHERE block_id = ? ORDER BY created_at ASC, rowid ASC LIMIT 1', { pluck: true })
+  const contentOf = statement(db, 'SELECT content FROM blocks WHERE id = ?', { pluck: true })
   const parents = live.map((p) => (parentOf.get(p.id) as string | null | undefined) ?? null)
   const paths = buildAncestorPaths(ctx, parents)
   return live
@@ -306,6 +308,8 @@ export function installReload(s: SessionOpen): void {
       const kept = [...changed].filter(([, file]) => file !== null).map(([path]) => path)
       s.writer.prime(kept, (path) => (s.last.isRendered(path) ? (baseRead.get(path) ?? s.last.read(path)) : null))
       for (const path of kept) s.foundOutside.add(path)
+      const above = aboveTheMonths(kept)
+      if (above.length > 0) s.writer.touch(above, false)
       s.keepFound(changed)
       // Named as taken in, for the computers that don't write the files to record (EA13b).
       s.role.wrote(new Map([...changed].map(([path, file]) => [path, file === null ? null : file.record.blob])))

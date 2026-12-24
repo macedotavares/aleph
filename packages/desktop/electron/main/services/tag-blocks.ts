@@ -61,10 +61,16 @@ export function findOrCreateTagBlock(ctx: Ctx, tag: string, now: number): string
     return existing
   }
   const blockId = newBlockId(now)
-  db.prepare('INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)').run(blockId, tag, now, now)
+  statement(db, 'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)').run(blockId, tag, now, now)
   const placementId = randomUUID()
   const pos = positionAfterLast(db, TAGS_BLOCK_ID)
-  db.prepare('INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)').run(placementId, blockId, TAGS_BLOCK_ID, pos, now)
+  statement(db, 'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)').run(
+    placementId,
+    blockId,
+    TAGS_BLOCK_ID,
+    pos,
+    now,
+  )
   // A tag takes its colour when it comes to exist (docs/plans/tag-colours.md),
   // and its Fields, shown from the start, empty until a field is added.
   ensureTagColors(db)
@@ -213,7 +219,7 @@ export function ensureTagContainer(ctx: Ctx, tagBlockId: string, kind: string, n
   if (existing !== null) return existing
   const { db } = ctx
   const id = newBlockId(now)
-  db.prepare('INSERT INTO blocks (id, content, type, kind, created_at, updated_at) VALUES (?, ?, NULL, ?, ?, ?)').run(
+  statement(db, 'INSERT INTO blocks (id, content, type, kind, created_at, updated_at) VALUES (?, ?, NULL, ?, ?, ?)').run(
     id,
     kind === FIELDS_KIND ? 'Fields' : 'Template',
     kind,
@@ -223,7 +229,13 @@ export function ensureTagContainer(ctx: Ctx, tagBlockId: string, kind: string, n
   // Fields sorts before Template, which is the reading order of a tag page:
   // what the tag records, then what it seeds.
   const position = kind === FIELDS_KIND ? positionBeforeFirst(db, tagBlockId) : positionAfterLast(db, tagBlockId)
-  db.prepare('INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)').run(randomUUID(), id, tagBlockId, position, now)
+  statement(db, 'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)').run(
+    randomUUID(),
+    id,
+    tagBlockId,
+    position,
+    now,
+  )
   return id
 }
 

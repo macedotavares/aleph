@@ -8,6 +8,7 @@ import { dateOfId, present, yearOfId } from '@aleph/shared'
 import { EmptyDates } from './empty-dates.js'
 import { IndexFiles } from './file-scope.js'
 import { idsIn, type OrgText } from './text-parts.js'
+import { statement } from '../db/statements.js'
 
 /** A rendered file that answers whether it carries a block, with no scan of its text: its cut, or a month held with its pages (`HeldFile`). */
 export interface Carrier {
@@ -57,7 +58,7 @@ export class FilesCarry {
     // year whose file says nothing while a month of it stands (EA12c).
     if (id === DAYS_BLOCK_ID || id === LIBRARY_BLOCK_ID) return true
     if (yearOfId(id) !== null && !this.inOwnFile(id)) {
-      const months = this.db.prepare('SELECT block_id FROM placements WHERE parent_id = ?').pluck().all(id) as string[]
+      const months = statement(this.db, 'SELECT block_id FROM placements WHERE parent_id = ?', { pluck: true }).all(id) as string[]
       return months.some((month) => this.has(month))
     }
     return this.inOwnFile(id)
@@ -68,7 +69,7 @@ export class FilesCarry {
     const path = this.where.headingFile(id)
     if (path === null) return false
     if (!this.rendered.has(path)) {
-      this.left ??= new Set(this.db.prepare('SELECT block_id FROM org_unwritten').pluck().all() as string[])
+      this.left ??= new Set(statement(this.db, 'SELECT block_id FROM org_unwritten', { pluck: true }).all() as string[])
       return !this.left.has(id) && !this.prunedDate(id, path)
     }
     const cut = this.cuts.get(path)

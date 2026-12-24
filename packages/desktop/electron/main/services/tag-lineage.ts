@@ -170,9 +170,7 @@ export function tagsAtOrBelow(db: Database, tag: string): string[] {
 export function blocksAtOrBelow(db: Database, tag: string): string[] {
   const tags = tagsAtOrBelow(db, tag)
   const holders = tags.map(() => '?').join(', ')
-  return db
-    .prepare(`SELECT DISTINCT block_id FROM block_tags WHERE tag IN (${holders}) AND implied = 0`)
-    .pluck()
+  return statement(db, `SELECT DISTINCT block_id FROM block_tags WHERE tag IN (${holders}) AND implied = 0`, { pluck: true })
     .all(...tags) as string[]
 }
 
@@ -366,12 +364,11 @@ export interface PendingExtends {
  * tags the passes before it made. A tag in the trash is no tag's parent or child: the writer leaves it out (EA4).
  */
 export function loadTagByName(db: Database, now: number): (name: string) => string {
-  const tags = db
-    .prepare("SELECT b.id AS id, b.content AS name FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ? AND b.content != '' AND b.id NOT IN (SELECT block_id FROM trash)")
+  const tags = statement(db, "SELECT b.id AS id, b.content AS name FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ? AND b.content != '' AND b.id NOT IN (SELECT block_id FROM trash)")
     .all(TAGS_BLOCK_ID) as Array<{ id: string; name: string }>
   const tagIdByName = new Map(tags.map(r => [r.name, r.id]))
-  const insertBlock = db.prepare('INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)')
-  const insertPlacement = db.prepare('INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)')
+  const insertBlock = statement(db, 'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)')
+  const insertPlacement = statement(db, 'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)')
   return (name: string): string => {
     const found = tagIdByName.get(name)
     if (found !== undefined) return found
@@ -401,7 +398,7 @@ export function loadTagExtends(db: Database, pending: PendingExtends[], now: num
   const up = new Map<string, string[]>()
   const reaches = (from: string, to: string): boolean =>
     walk(from, t => up.get(t) ?? []).some(m => m.id === to)
-  const insert = db.prepare('INSERT OR IGNORE INTO tag_extends (tag_id, parent_id, position) VALUES (?, ?, ?)')
+  const insert = statement(db, 'INSERT OR IGNORE INTO tag_extends (tag_id, parent_id, position) VALUES (?, ?, ?)')
   for (const { tagId, names } of pending) {
     const kept: string[] = []
     for (const name of names) {

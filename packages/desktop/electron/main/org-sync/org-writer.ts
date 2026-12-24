@@ -801,10 +801,10 @@ export class OrgWriter {
    * The next render takes `paths` too, and the trash file whole: the files a
    * computer held back while another wrote them (EA13b,
    * docs/plans/ea13-devices-in-sync.md, §6), written once it holds the role.
+   * Without `trash`, the files alone.
    */
-  touch(paths: Iterable<string>): void {
-    this.forced ??= { paths: new Set(), trash: true }
-    for (const path of paths) this.forced.paths.add(path)
+  touch(paths: Iterable<string>, trash = true): void {
+    this.forced = { paths: new Set([...(this.forced?.paths ?? []), ...paths]), trash: trash || this.forced?.trash === true }
   }
 
   /**
@@ -899,7 +899,7 @@ export class OrgWriter {
     if (
       this.coldReason === null &&
       recorded.changed.length > FULL_RENDER_FLOOR &&
-      recorded.changed.length > (db.prepare('SELECT COUNT(*) FROM blocks').pluck().get() as number) * FULL_RENDER_SHARE
+      recorded.changed.length > (statement(db, 'SELECT COUNT(*) FROM blocks', { pluck: true }).get() as number) * FULL_RENDER_SHARE
     ) {
       this.coldReason = `${recorded.changed.length} blocks changed`
     }
@@ -1148,15 +1148,15 @@ export class OrgWriter {
   /** Read what the triggers recorded, and leave it. */
   private peek(): Recorded {
     const db = this.db
-    const ids = (table: string) => db.prepare(`SELECT id FROM ${quoteIdent(table)}`).pluck().all() as string[]
+    const ids = (table: string) => statement(db, `SELECT id FROM ${quoteIdent(table)}`, { pluck: true }).all() as string[]
     return {
       changed: ids(CHANGES),
       parents: ids(PARENTS),
-      globals: db.prepare(`SELECT EXISTS (SELECT 1 FROM ${GLOBALS})`).pluck().get() === 1,
+      globals: statement(db, `SELECT EXISTS (SELECT 1 FROM ${GLOBALS})`, { pluck: true }).get() === 1,
       moved: ids(MOVED),
       trashed: ids(TRASHED),
       linked: ids(LINKED),
-      redated: db.prepare(`SELECT id, was FROM ${REDATED}`).all() as Array<{ id: string; was: number }>,
+      redated: statement(db, `SELECT id, was FROM ${REDATED}`).all() as Array<{ id: string; was: number }>,
     }
   }
 
@@ -1392,7 +1392,7 @@ export function touchedFiles(db: Database, recorded: Recorded, keysBefore: Map<s
   }
   // A page that left the Library, or whose time moved, leaves its month.
   if (lists.has(LIBRARY_BLOCK_ID)) {
-    const created = db.prepare('SELECT id, created_at FROM blocks WHERE id IN (SELECT value FROM json_each(?))').all(json(recorded.changed)) as Array<{
+    const created = statement(db, 'SELECT id, created_at FROM blocks WHERE id IN (SELECT value FROM json_each(?))').all(json(recorded.changed)) as Array<{
       id: string
       created_at: number
     }>
@@ -1401,8 +1401,8 @@ export function touchedFiles(db: Database, recorded: Recorded, keysBefore: Map<s
   for (const r of recorded.redated) paths.add(libraryFile(r.was, readIndexZone(db)))
   // A date that moved leaves the file it started, and a year its months'.
   if (recorded.moved.length > 0) {
-    const text = db.prepare('SELECT content FROM blocks WHERE id = ?').pluck()
-    const children = db.prepare('SELECT block_id FROM placements WHERE parent_id = ?').pluck()
+    const text = statement(db, 'SELECT content FROM blocks WHERE id = ?', { pluck: true })
+    const children = statement(db, 'SELECT block_id FROM placements WHERE parent_id = ?', { pluck: true })
     for (const id of recorded.moved) {
       const content = (text.get(id) as string | undefined) ?? ''
       const month = readMonthHeading(content)

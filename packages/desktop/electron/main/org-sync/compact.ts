@@ -106,15 +106,14 @@ export function needsRebuild(db: Database, ids: readonly string[]): boolean {
 export function namesTrashedSchema(db: Database): boolean {
   const trashed = 'IN (SELECT block_id FROM trash)'
   return (
-    db
-      .prepare(
-        `SELECT EXISTS (SELECT 1 FROM tag_properties WHERE property_id ${trashed}) ` +
-          `OR EXISTS (SELECT 1 FROM tag_extends WHERE parent_id ${trashed}) ` +
-          `OR EXISTS (SELECT 1 FROM tag_children WHERE child_id ${trashed}) ` +
-          `OR EXISTS (SELECT 1 FROM tag_tasks WHERE field_id ${trashed} OR done_id ${trashed} OR todo_id ${trashed})`,
-      )
-      .pluck()
-      .get() === 1
+    statement(
+      db,
+      `SELECT EXISTS (SELECT 1 FROM tag_properties WHERE property_id ${trashed}) ` +
+        `OR EXISTS (SELECT 1 FROM tag_extends WHERE parent_id ${trashed}) ` +
+        `OR EXISTS (SELECT 1 FROM tag_children WHERE child_id ${trashed}) ` +
+        `OR EXISTS (SELECT 1 FROM tag_tasks WHERE field_id ${trashed} OR done_id ${trashed} OR todo_id ${trashed})`,
+      { pluck: true },
+    ).get() === 1
   )
 }
 

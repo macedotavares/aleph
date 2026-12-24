@@ -123,6 +123,56 @@ describe('live reload', () => {
     expect(readOrgFileState(ctxOf(s).db)?.dirty).toBe(false)
   })
 
+  // A reload takes its statements from `db/statements.ts`, so it calls `prepare` for each once per open index
+  // (backlog #1980). SQLite still compiles them again after `runPlan`'s `foreign_keys` pragma, which this count
+  // does not see. The rows carry a tag and a value, and one is a task, so the load's repair passes have something
+  // to run over.
+  it('prepares none of a reload’s statements again at the next one', async () => {
+    writeFolderText(folder, `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** A project
+${drawer(NOTE)}**** TODO The first milestone  :work:
+:PROPERTIES:
+:ID: ${OTHER}
+:CREATED: [2026-10-05 Mon 09:00]
+:status: Draft
+:END:
+** Tags
+${drawer('00000000-0000-0000-0000-000000000004')}*** work
+${drawer('cc000000-0000-4000-a000-000000000001')}`)
+    const s = await started()
+    // A tagged row is filed in the Library: its heading is in a file of the month, not in home.org.
+    const month = present(
+      readdirSync(join(folder, 'library'))
+        .map((name) => join(folder, 'library', name))
+        .find((path) => readFileSync(path, 'utf8').includes(`:ID: ${OTHER}\n`)),
+    )
+    const editRow = (from: string, to: string) => {
+      writeFileSync(month, readFileSync(month, 'utf8').replace(from, to))
+    }
+    const db = ctxOf(s).db
+    const prepare = db.prepare.bind(db)
+    let prepared: string[] = []
+    ;(db as { prepare: unknown }).prepare = (sql: string) => {
+      prepared.push(sql)
+      return prepare(sql)
+    }
+    try {
+      editRow('The first milestone', 'The first milestone, moved')
+      await until(() => heard.length === 1)
+      const first = new Set(prepared)
+      prepared = []
+      editRow('The first milestone, moved', 'The first milestone, moved again')
+      await until(() => heard.length === 2)
+      // A statement the first reload never ran (the trash file's, read only once it has been rendered) is new here.
+      expect(prepared.filter((sql) => first.has(sql))).toEqual([])
+      expect(first.size).toBeGreaterThan(50)
+    } finally {
+      ;(db as { prepare: unknown }).prepare = prepare
+    }
+    expect(contentOf(s, OTHER)).toBe('The first milestone, moved again')
+  })
+
   it('reloads nothing for Aleph’s own saves', async () => {
     const s = await started()
     updateBlock(ctxOf(s), NOTE, 'Typed in Aleph', null)
@@ -504,6 +554,40 @@ describe('the written mark', () => {
     expect(readFileSync(org, 'utf8')).toBe(again + writtenMarkLine(blobId(again)))
     expect(heard).toHaveLength(0)
    }, 20_000)
+
+  // Backlog #1635: the date's own file is another one, and the file typed in is written again without the second heading, so no later load meets it.
+  it('a date typed in calendar.org beside its month’s file joins that day, and the file typed in lets go of it', async () => {
+    mkdirSync(join(folder, 'calendar'), { recursive: true })
+    const month = join(folder, 'calendar', '2026-05.org')
+    writeFileSync(month, '* 2026-05-03 Sunday\n** Walked to the pier\n')
+    const s = await started()
+    const calendar = join(folder, 'calendar.org')
+    writeFileSync(
+      calendar,
+      `${existsSync(calendar) ? readFileSync(calendar, 'utf8') : ''}* 2026\n** 2026-05 May\n*** 2026-05-03 Sunday\n**** Lunch at the harbour\n`,
+    )
+    await until(() => readFileSync(month, 'utf8').includes('Lunch at the harbour'))
+    await until(() => !existsSync(calendar) || !readFileSync(calendar, 'utf8').includes('2026-05'))
+    expect(contentsOf(s).filter((c) => c === '2026-05-03 Sunday' || c === '2026')).toHaveLength(2)
+    const text = readFileSync(month, 'utf8')
+    expect(text.match(/^\* 2026-05-03 Sunday$/gmu)).toHaveLength(1)
+    expect(text.indexOf('Walked to the pier')).toBeLessThan(text.indexOf('Lunch at the harbour'))
+    expect(serializeWorkspace(ctxOf(s).db)).toBe(readFolderText(folder))
+  })
+
+  it('a date typed in calendar.org while Aleph is closed joins its day at the next open', async () => {
+    mkdirSync(join(folder, 'calendar'), { recursive: true })
+    const month = join(folder, 'calendar', '2026-05.org')
+    const calendar = join(folder, 'calendar.org')
+    writeFileSync(month, '* 2026-05-03 Sunday\n** Walked to the pier\n')
+    start().close()
+    session = null
+    writeFileSync(calendar, '* 2026\n** 2026-05 May\n*** 2026-05-03 Sunday\n**** Lunch at the harbour\n')
+    const s = start()
+    await until(() => readFileSync(month, 'utf8').includes('Lunch at the harbour') && !existsSync(calendar))
+    expect(contentsOf(s).filter((c) => c === '2026-05-03 Sunday' || c === 'Lunch at the harbour')).toHaveLength(2)
+    expect(serializeWorkspace(ctxOf(s).db)).toBe(readFolderText(folder))
+  })
 
   it('a marked file edited outside is read by heading', async () => {
     const s = await started()

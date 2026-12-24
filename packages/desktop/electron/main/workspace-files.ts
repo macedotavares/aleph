@@ -67,6 +67,7 @@ import {
   settingsRows,
   type SettingRow,
 } from './workspace-settings.js'
+import { statement } from './db/statements.js'
 
 /** How long after the last change to positions or widths their files wait. */
 const LAYOUT_DEBOUNCE_MS = 1000
@@ -310,7 +311,7 @@ export function writeCopyText(folder: string, name: string, text: string): void 
 /** What `db` last wrote or read of each file, by name. */
 export function readRecords(db: Database): Map<string, FileRecord> {
   try {
-    const rows = db.prepare('SELECT name, sha256, written_at FROM aleph_file_state').all() as Array<{
+    const rows = statement(db, 'SELECT name, sha256, written_at FROM aleph_file_state').all() as Array<{
       name: string
       sha256: string
       written_at: number
@@ -325,7 +326,8 @@ export function readRecords(db: Database): Map<string, FileRecord> {
 
 /** Record `sha256` as what this Mac last wrote or read of `name`. */
 export function recordFile(db: Database, name: string, sha256: string, now: number): void {
-  db.prepare(
+  statement(
+    db,
     'INSERT INTO aleph_file_state (name, sha256, written_at) VALUES (?, ?, ?) ' +
       'ON CONFLICT(name) DO UPDATE SET sha256 = excluded.sha256, written_at = excluded.written_at',
   ).run(name, sha256, now)
@@ -333,7 +335,7 @@ export function recordFile(db: Database, name: string, sha256: string, now: numb
 
 /** Forget what this Mac knew of `name`: its next write replaces it. */
 export function forgetFile(db: Database, name: string): void {
-  db.prepare('DELETE FROM aleph_file_state WHERE name = ?').run(name)
+  statement(db, 'DELETE FROM aleph_file_state WHERE name = ?').run(name)
 }
 
 // --- the open's rules ---------------------------------------------------------------

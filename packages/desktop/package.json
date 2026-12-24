@@ -45,6 +45,7 @@
   "dependencies": {
     "@aleph/embeddings": "workspace:*",
     "@aleph/export": "workspace:*",
+    "@aleph/identity": "workspace:*",
     "@aleph/org": "workspace:*",
     "@aleph/shared": "workspace:*",
     "@cosmos.gl/graph": "3.5.1",
