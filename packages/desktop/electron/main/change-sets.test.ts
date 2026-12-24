@@ -558,6 +558,8 @@ describe("a reload by file's change sets, and a reload's in slices, held to what
     const heard: ChangeSetBody = {
       ...(bodies.some((b) => b.all === true) ? { all: true as const } : {}),
       blocks: all((b) => b.blocks),
+      edited: all((b) => b.edited ?? []),
+      editedLists: all((b) => b.editedLists ?? []),
       lists: all((b) => b.lists),
       places: all((b) => b.places),
       tags: all((b) => b.tags),

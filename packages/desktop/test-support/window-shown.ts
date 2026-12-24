@@ -27,8 +27,11 @@ interface Shown {
   live: Set<string>
   /** Each live parent's rows, in order. */
   lists: Map<string, string[]>
-  /** Each row by its placement: the block's, its tags, its counts and marks, its view place. */
-  rows: Map<string, { parent: string; id: string; block: string; tags: string; facts: string; view: string }>
+  /**
+   * Each row by its placement: the block's but its edited time, the time, its tags, its counts and marks, its view
+   * place. The time is held apart: a write that moves it alone names the block in `edited` (#1910).
+   */
+  rows: Map<string, { parent: string; id: string; block: string; edited: number; tags: string; facts: string; view: string }>
   /** Each block's parents. */
   parents: Map<string, Set<string>>
   fields: Map<string, string>
@@ -61,13 +64,15 @@ interface Entries {
 }
 
 const ids = (entries: ReadonlyArray<{ placement: { id: string } }>) => entries.map((e) => e.placement.id)
+/** A block as a row shows it, its edited time left out: the time is checked apart (#1910). */
+const untimed = (block: { updatedAt: number }) => JSON.stringify({ ...block, updatedAt: null })
 const blocksOf = (entries: ReadonlyArray<{ block: { id: string } }>) => entries.map((e) => e.block.id)
 /** Each entry's row as it shows, by its place and block (EA6: an entry is a row its list brought). */
 const entryRows = (entries: readonly BlockWithPlacement[]) =>
   new Map(
     entries.map((e) => [
       `${e.placement.id} ${e.block.id}`,
-      JSON.stringify([e.block, e.tags ?? [], e.placementCount, e.propValueRefCount, e.referenceCount, e.isClone ?? null, e.facts ?? null]),
+      JSON.stringify([untimed(e.block), e.tags ?? [], e.placementCount, e.propValueRefCount, e.referenceCount, e.isClone ?? null, e.facts ?? null]),
     ]),
   )
 
@@ -90,7 +95,8 @@ export function shown(ctx: Ctx): Shown {
       rows.set(c.placement.id, {
         parent,
         id: c.block.id,
-        block: JSON.stringify(c.block),
+        block: untimed(c.block),
+        edited: c.block.updatedAt,
         tags: JSON.stringify(c.tags ?? []),
         facts: JSON.stringify([c.placementCount, c.propValueRefCount, c.referenceCount, c.isClone ?? null, c.orphan ?? null, c.facts ?? null]),
         view: JSON.stringify(c.view ?? null),
@@ -194,7 +200,7 @@ function trashShown(ctx: Ctx): Shown['trash'] {
   return {
     shown: JSON.stringify(entries.map((e) => [e.ids, e.trashedAt, e.entry.placement.id])),
     rows: new Map(
-      entries.map((e) => [e.entry.block.id, { block: JSON.stringify(e.entry.block), facts: JSON.stringify([e.entry.placementCount, e.entry.referenceCount]) }]),
+      entries.map((e) => [e.entry.block.id, { block: untimed(e.entry.block), facts: JSON.stringify([e.entry.placementCount, e.entry.referenceCount]) }]),
     ),
   }
 }
@@ -209,6 +215,9 @@ export function unnamed(before: Shown, after: Shown, changes: ChangeSetBody | nu
   if (changes?.all === true) return []
   const c = changes ?? { blocks: [], lists: [], places: [], tags: [], tagNames: [], fields: [], refs: [], queries: [], results: [], related: [], globals: [] }
   const has = (xs: ReadonlyArray<string | null>, id: string | null) => xs.includes(id)
+  // A block whose edited time alone moved, and the lists whose view reads the time (#1910).
+  const edited = new Set((c.edited ?? []).map(([id]) => id))
+  const editedLists = c.editedLists ?? []
   const global = (g: ChangeSet['globals'][number]) => c.globals.includes(g)
   // A row's counts and marks are read again for a block named in any of these.
   // A tag block's count is its carriers': a tag whose carriers changed names
@@ -232,7 +241,8 @@ export function unnamed(before: Shown, after: Shown, changes: ChangeSetBody | nu
   // An entry shows its block by one of its places, which the block's row
   // brings, and a tag's page keeps its entries newest first: a list of
   // entries changed with an entry's places or its row is named so.
-  const entryMoved = (was: Entries, is: Entries) => [...was.blocks, ...is.blocks].some((id) => has(c.places, id) || has(c.blocks, id))
+  // An entry whose edited time alone moved may move in a list kept newest first: its list is read again (#1910).
+  const entryMoved = (was: Entries, is: Entries) => [...was.blocks, ...is.blocks].some((id) => has(c.places, id) || has(c.blocks, id) || edited.has(id))
   const out: string[] = []
   // An entry is a row its list brought (EA6): its block, tags, counts and
   // facts change only where a kind that lands a row names its block.
@@ -248,7 +258,7 @@ export function unnamed(before: Shown, after: Shown, changes: ChangeSetBody | nu
   for (const parent of both) {
     const was = before.lists.get(parent) ?? []
     const is = after.lists.get(parent) ?? []
-    if (JSON.stringify(was) !== JSON.stringify(is) && !has(c.lists, parent)) out.push(`the rows under ${parent}`)
+    if (JSON.stringify(was) !== JSON.stringify(is) && !has(c.lists, parent) && !has(editedLists, parent)) out.push(`the rows under ${parent}`)
   }
   const rowsOf = (parent: string) => [before, after].flatMap((s) => (s.lists.get(parent) ?? []).map((placement) => present(s.rows.get(placement)).id))
   for (const [placement, is] of after.rows) {
@@ -256,11 +266,17 @@ export function unnamed(before: Shown, after: Shown, changes: ChangeSetBody | nu
     if (was?.parent !== is.parent || !before.live.has(is.parent)) continue
     const block = is.id
     if (was.block !== is.block && !has(c.blocks, block)) out.push(`the row of ${block}: ${was.block} → ${is.block}`)
+    if (was.edited !== is.edited && !has(c.blocks, block) && !edited.has(block)) out.push(`the edited time of ${block}: ${was.edited} → ${is.edited}`)
     if (was.tags !== is.tags && !has(c.tags, block)) out.push(`the tags of ${block}`)
     if (was.facts !== is.facts && !facts(block) && !linksNamed(was.facts, is.facts)) out.push(`the counts and marks of ${block}: ${was.facts} → ${is.facts}`)
     // A list whose view sorts, filters or groups is read whole when one of
     // its rows changes, since the row may move in it.
-    if (was.view !== is.view && !has(c.lists, is.parent) && !rowsOf(is.parent).some((id) => has(c.blocks, id) || has(c.fields, id) || has(c.tags, id))) {
+    if (
+      was.view !== is.view &&
+      !has(c.lists, is.parent) &&
+      !has(editedLists, is.parent) &&
+      !rowsOf(is.parent).some((id) => has(c.blocks, id) || has(c.fields, id) || has(c.tags, id))
+    ) {
       out.push(`the view place of ${block} under ${is.parent}`)
     }
   }
