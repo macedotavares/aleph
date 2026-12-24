@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { flipFrom, flipTransform, type Box } from './pdf-motion.js'
+import { flipAt, flipBox, flipFrom, flipTransform, type Box } from './pdf-motion.js'
 
 // The zoom step's transform (Step 25b): it maps the page's new box onto its
 // old one from `.pdfViewer`'s top-left corner, and the point the step is round
@@ -36,6 +36,16 @@ describe('flipFrom', () => {
   it('is the identity when the boxes match', () => {
     const box: Box = { left: 12, top: 34, width: 500, height: 700 }
     expect(flipFrom(box, box, origin)).toEqual({ s: 1, x: 0, y: 0 })
+  })
+
+  it('gives the picture a tween shows part of the way, box and all', () => {
+    const before: Box = { left: 60, top: 140, width: 300, height: 400 }
+    const after: Box = { left: 80, top: 180, width: 600, height: 800 }
+    const f = flipFrom(before, after, origin)
+    // At its start the old box, at its end the new one, halfway their middle.
+    expect(flipBox(flipAt(f, 0), after, origin)).toEqual(before)
+    expect(flipBox(flipAt(f, 1), after, origin)).toEqual(after)
+    expect(flipBox(flipAt(f, 0.5), after, origin)).toEqual({ left: 70, top: 160, width: 450, height: 600 })
   })
 
   it('writes the transform as CSS', () => {

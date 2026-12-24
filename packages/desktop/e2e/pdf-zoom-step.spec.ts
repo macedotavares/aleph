@@ -462,21 +462,31 @@ test('a second step during the first starts from where the pages are', async () 
     const tween = present(second.tween)
     expect(tween.currentTime, `the second click did not come during the first tween: ${detail}`).toBeGreaterThan(0)
     expect(tween.currentTime, `the second click did not come during the first tween: ${detail}`).toBeLessThan(BASE_MS)
-    // The pages start the second step where the first tween had reached.
+    // Both tweens are read on one clock. At the click the first had the pages at
+    // `from`; the second leaves from there at that same time, so every frame
+    // after it is the second curve at the frame's own time, and none is behind
+    // where the first would have been.
     const from = heightAt(tween, tween.currentTime)
+    const t0 = tween.startTime + tween.currentTime
+    const rest = s.rest.page.height
     const next = s.after.findIndex((f) => f.at > second.at)
     expect(next, detail).toBeGreaterThanOrEqual(0)
+    for (const f of s.after.slice(next)) {
+      const due = from + (rest - from) * easeOut(Math.min(1, Math.max(0, (f.timeline - t0) / BASE_MS)))
+      expect(
+        Math.abs(f.page.height - due),
+        `at ${Math.round(f.t)} ms the page is ${round(f.page.height)}, the second step is due at ${round(due)}: ${detail}`,
+      ).toBeLessThanOrEqual(1)
+      expect(f.page.height, `behind the first tween at ${Math.round(f.t)} ms: ${detail}`).toBeGreaterThanOrEqual(
+        heightAt(tween, f.timeline - tween.startTime) - 1,
+      )
+    }
     const first = present(s.after[next])
-    expect(
-      Math.abs(first.page.height - from),
-      `the second step started at ${round(first.page.height)}, the first tween had reached ${round(from)}: ${detail}`,
-    ).toBeLessThanOrEqual(1)
     test.info().annotations.push({
       type: 'second step',
-      description: `first tween at ${round(tween.currentTime)} ms (${round(from)} px) at the click; first frame after it ${Math.round(first.at - second.at)} ms later, drawn at ${round(first.page.height)} px; the first tween would have reached ${round(heightAt(tween, first.timeline - tween.startTime))} px by that frame`,
+      description: `first tween ${round(tween.currentTime)} ms in (${round(from)} px) at the click; first frame after it ${round(first.timeline - t0)} ms on the clock later, drawn at ${round(first.page.height)} px; the first tween would have been at ${round(heightAt(tween, first.timeline - tween.startTime))} px`,
     })
     // And move on toward the second step's size, never going back.
-    const rest = s.rest.page.height
     for (let i = 1; i < s.after.length; i++) {
       const step = present(s.after[i]).page.height - present(s.after[i - 1]).page.height
       expect(step, `the page went back at ${Math.round(present(s.after[i]).t)} ms: ${detail}`).toBeGreaterThanOrEqual(-0.5)

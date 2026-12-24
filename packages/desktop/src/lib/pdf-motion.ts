@@ -46,16 +46,19 @@ export function paperBox(page: HTMLElement): Box {
   return { left: r.left + page.clientLeft * k, top: r.top + page.clientTop * k, width: page.clientWidth * k, height: page.clientHeight * k }
 }
 
-/** The page whose paper ends below `at` (the last page when none does), and where `at` falls in it. */
-export function pagePointAt(pane: HTMLElement, at: Point): PagePoint | null {
+/**
+ * The page whose paper ends below `at` (the last page when none does), and
+ * where `at` falls in it. `drawn` says where a page's paper is on screen.
+ */
+export function pagePointAt(pane: HTMLElement, at: Point, drawn: (page: HTMLElement) => Box = paperBox): PagePoint | null {
   const pages = [...pane.querySelectorAll<HTMLElement>('.pdfViewer > .page')]
   const page =
     pages.find((p) => {
-      const box = paperBox(p)
+      const box = drawn(p)
       return box.top + box.height > at.y
     }) ?? pages[pages.length - 1]
   if (page === undefined) return null
-  const box = paperBox(page)
+  const box = drawn(page)
   if (box.width === 0 || box.height === 0) return null
   return { page, fx: (at.x - box.left) / box.width, fy: (at.y - box.top) / box.height }
 }
@@ -92,6 +95,21 @@ export function holdExtent(pane: HTMLElement): () => void {
 export function flipFrom(before: Box, after: Box, origin: Point): Flip {
   const s = before.width / after.width
   return { s, x: before.left - origin.x - s * (after.left - origin.x), y: before.top - origin.y - s * (after.top - origin.y) }
+}
+
+/** `flip` eased `progress` of the way to none: what its tween shows then. */
+export function flipAt(flip: Flip, progress: number): Flip {
+  return { s: flip.s + (1 - flip.s) * progress, x: flip.x * (1 - progress), y: flip.y * (1 - progress) }
+}
+
+/** Where `flip`, set on an element whose top-left corner is `origin`, draws `box`. */
+export function flipBox(flip: Flip, box: Box, origin: Point): Box {
+  return {
+    left: origin.x + flip.x + flip.s * (box.left - origin.x),
+    top: origin.y + flip.y + flip.s * (box.top - origin.y),
+    width: box.width * flip.s,
+    height: box.height * flip.s,
+  }
 }
 
 /** `flip` as a CSS transform. */
