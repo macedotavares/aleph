@@ -316,7 +316,7 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
           .filter(Boolean)
           .join(' ')}
       >
-        {taskState !== null && <TaskCheckbox state={taskState} onToggle={taskActions.click} />}
+        {taskState !== null && <TaskCheckbox blockId={blockId} state={taskState} onToggle={taskActions.click} />}
         {takesIcon && <TitleIcon blockId={blockId} editable={hasMenu && !isCode && decoration.editors} />}
         {fileTitle !== null ? (
           // A file node's page: the file's name as its title

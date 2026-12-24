@@ -509,7 +509,7 @@ function OutlineItemRow(props: OutlineItemProps) {
         content={
           <>
             {/* A task's box (O8) and the node's icon (docs/plans/page-icons-and-covers.md), each mounted only when the row has one. */}
-            {taskState !== null && <TaskCheckbox state={taskState} onToggle={taskActions.click} />}
+            {taskState !== null && <TaskCheckbox blockId={item.block.id} state={taskState} onToggle={taskActions.click} />}
             {nodeIconMark(nodeIcon, 'node-icon--row')}
             <BlockTitleText
               morphKey={decoration.motion ? `row:${rowKey}` : null}
