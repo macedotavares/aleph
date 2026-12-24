@@ -16,6 +16,7 @@ import { assertNotIntoLibrary, reconcileLibraryFiling, libraryPositionAt } from 
 import { assertCanPlaceUnderProperties, assertCanEnterProperties, leaveProperties, ensureDefinitionRow } from './properties-anchor.js'
 import { noteCopyMoved } from './template-declines.js'
 import { isHeldInTrash, settleHeldNode } from './trash-held.js'
+import { statement } from '../db/statements.js'
 
 // --- placement CRUD --------------------------------------------------------
 
@@ -114,7 +115,7 @@ export function removePlacement(ctx: Ctx, placementId: string): void {
  * way to the root and any of them can lead back to `blockId`.
  */
 export function isInsideItself(db: Ctx['db'], blockId: string, parentId: string): boolean {
-  const parentsOf = db.prepare('SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL').pluck()
+  const parentsOf = statement(db, 'SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL', { pluck: true })
   const seen = new Set<string>()
   const frontier = [parentId]
   for (let current = frontier.pop(); current !== undefined; current = frontier.pop()) {

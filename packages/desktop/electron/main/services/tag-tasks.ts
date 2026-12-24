@@ -193,7 +193,7 @@ function fieldIsDone(db: Database, blockId: string, m: Mapping): boolean {
 
 /** A value block nothing else uses: no placement, no children, one value row. */
 function isPrivate(db: Database, blockId: string): boolean {
-  const n = (sql: string) => db.prepare(sql).pluck().get(blockId) as number
+  const n = (sql: string) => statement(db, sql, { pluck: true }).get(blockId) as number
   return (
     n('SELECT COUNT(*) FROM placements WHERE block_id = ?') === 0 &&
     n('SELECT COUNT(*) FROM placements WHERE parent_id = ?') === 0 &&
@@ -243,17 +243,18 @@ function trashValuesOff(db: Database, rowId: string, now: number): void {
 
 function insertValue(db: Database, rowId: string, cell: { value: string; refBlockId: string | null; position: number }, now: number): void {
   const { value, refBlockId, position } = cell
-  db.prepare(
+  statement(
+    db,
     'INSERT INTO block_property_values (id, property_id, value, ref_block_id, position, created_at, updated_at) ' +
       'VALUES (?, ?, ?, ?, ?, ?, ?)',
   ).run(randomUUID(), rowId, value, refBlockId, position, now, now)
-  db.prepare('UPDATE block_properties SET value = ?, updated_at = ? WHERE id = ?').run(value, now, rowId)
+  statement(db, 'UPDATE block_properties SET value = ?, updated_at = ? WHERE id = ?').run(value, now, rowId)
 }
 
 /** A private value block holding `content`, as a value cell makes one. */
 function newValueBlock(db: Database, content: string, now: number): string {
   const id = newBlockId(now)
-  db.prepare('INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)').run(id, content, now, now)
+  statement(db, 'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)').run(id, content, now, now)
   return id
 }
 
@@ -266,8 +267,8 @@ function setField(db: Database, blockId: string, m: Mapping, done: boolean, now:
     const values = valuesOf(db, rowId)
     const only = values.length === 1 ? present(values[0]) : null
     if (only !== null && only.ref_block_id !== null && isPrivate(db, only.ref_block_id)) {
-      db.prepare('UPDATE blocks SET content = ?, updated_at = ? WHERE id = ?').run(text, now, only.ref_block_id)
-      db.prepare('UPDATE block_property_values SET value = ?, updated_at = ? WHERE id = ?').run(text, now, only.id)
+      statement(db, 'UPDATE blocks SET content = ?, updated_at = ? WHERE id = ?').run(text, now, only.ref_block_id)
+      statement(db, 'UPDATE block_property_values SET value = ?, updated_at = ? WHERE id = ?').run(text, now, only.id)
     } else {
       trashValuesOff(db, rowId, now)
       insertValue(db, rowId, { value: text, refBlockId: newValueBlock(db, text, now), position: 0 }, now)
@@ -277,7 +278,7 @@ function setField(db: Database, blockId: string, m: Mapping, done: boolean, now:
     trashValuesOff(db, rowId, now)
     insertValue(db, rowId, { value: target.label, refBlockId: target.id, position: 0 }, now)
   }
-  db.prepare('UPDATE blocks SET updated_at = ? WHERE id = ?').run(now, blockId)
+  statement(db, 'UPDATE blocks SET updated_at = ? WHERE id = ?').run(now, blockId)
 }
 
 function fieldHolds(db: Database, blockId: string, m: Mapping, optionId: string): boolean {
@@ -470,15 +471,14 @@ export function anyTagTask(db: Database): boolean {
  * file's keywords being the truth (your answer, 2026-10-13).
  */
 export function reconcileTaskFieldsAtLoad(db: Database, now: number, among?: readonly string[]): void {
-  if (db.prepare('SELECT 1 FROM tag_tasks LIMIT 1').get() === undefined) return
+  if (statement(db, 'SELECT 1 FROM tag_tasks LIMIT 1').get() === undefined) return
   // A reload's (EA11): the blocks it touched.
-  const tasks = db
-    .prepare(
-      'SELECT DISTINCT b.id FROM blocks b JOIN block_tags bt ON bt.block_id = b.id WHERE b.task_state IS NOT NULL' +
-        (among === undefined ? '' : ' AND b.id IN (SELECT value FROM json_each(?))'),
-    )
-    .pluck()
-    .all(...(among === undefined ? [] : [JSON.stringify(among)])) as string[]
+  const tasks = statement(
+    db,
+    'SELECT DISTINCT b.id FROM blocks b JOIN block_tags bt ON bt.block_id = b.id WHERE b.task_state IS NOT NULL' +
+      (among === undefined ? '' : ' AND b.id IN (SELECT value FROM json_each(?))'),
+    { pluck: true },
+  ).all(...(among === undefined ? [] : [JSON.stringify(among)])) as string[]
   const made = tasks.filter(id => blockTaskRule(db, id).makesTask)
   reconcileBoxes(db, new Map(made.map(id => [id, true])), now)
 }
@@ -616,9 +616,7 @@ export const STEP_ROWS = 20
 
 /** Each tag's task setting, as the tree read it (pass 1b). */
 export function writeTagTasks(db: Database, pending: ReadonlyArray<{ tagId: string; task: OrgTagTask }>): void {
-  const insert = db.prepare(
-    'INSERT OR REPLACE INTO tag_tasks (tag_id, mode, field_id, done_id, todo_id) VALUES (?, ?, ?, ?, ?)',
-  )
+  const insert = statement(db, 'INSERT OR REPLACE INTO tag_tasks (tag_id, mode, field_id, done_id, todo_id) VALUES (?, ?, ?, ?, ?)')
   const idOf = (raw: string | null) => (raw === null ? null : (parseOrgLink(raw.trim())?.uuid ?? null))
   for (const { tagId, task } of pending) {
     if (task.mode !== 'on' && task.mode !== 'off') continue

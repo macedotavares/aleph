@@ -1,9 +1,9 @@
 #!/bin/bash
-# Runs vitest under the memory guard (docs/testing.md): a 2 GB heap per
-# process, two workers, and a watchdog that stops the run once its own
-# processes pass the line, 2.5 GB, or 3.5 GB for the full suite. It watches
-# only the processes it started, so another session's run is never counted
-# or killed.
+# Runs vitest under the guard (docs/testing.md): a 2 GB heap per process, two
+# workers, and a watchdog that stops the run once its own processes pass the
+# line, 2.5 GB, or 3.5 GB for the full suite, or once it makes no progress. It
+# watches only the processes it started, so another session's run is never
+# counted or killed.
 #
 #   pnpm test:guarded <test files…>   the files a change touches
 #   pnpm test:guarded --full          the whole suite, a shard at a time: once a stage
@@ -39,6 +39,14 @@
 #   reporter, a file name), the full suite is one run on one worker, so that
 #   its report covers the whole suite.
 #
+# A run that hangs would hold its slot until someone stopped it
+# (macedotavares/aleph-backlog#1997), so the watchdog also reads the run's
+# progress, every minute: the CPU time of its processes and the size of its
+# log. When the log hasn't grown and the CPU time hasn't moved by a second for
+# ALEPH_VITEST_STALL_MIN minutes (5 unless set), the run is stopped, its files
+# are named, and it ends with status 124. A full run counts such a shard as a
+# failed one and goes on to the next.
+#
 # Each worktree runs its own branch's copy of this script. An older copy
 # knows only slot 1 and doesn't queue, so it can go ahead of the line. Every
 # worktree gets the fair queue as it merges main.
@@ -52,7 +60,8 @@
 # ALEPH_GUARD_LOAD_FILE name files whose numbers are used as the free
 # percentage and the load in place of the Mac's, ALEPH_GUARD_POLL sets the
 # seconds between tries in place of 5, ALEPH_GUARD_SHARD_FILES the files in a
-# shard in place of 50, and ALEPH_GUARD_LIMIT_KB lowers the watchdog's line.
+# shard in place of 50, ALEPH_GUARD_LIMIT_KB lowers the watchdog's line, and
+# ALEPH_VITEST_STALL_SECONDS gives the time without progress in seconds.
 
 cd "$(dirname "$0")/.." || exit 2
 LIMIT_KB=2600000
@@ -86,6 +95,14 @@ POLL="${ALEPH_GUARD_POLL:-5}"
 # needs.
 SPARE_FREE=40
 SHARD_FILES="${ALEPH_GUARD_SHARD_FILES:-50}"
+# The seconds without progress that stop a run, and the seconds between two
+# readings of it: a minute, or a fifth of a limit under five minutes.
+STALL_MIN=${ALEPH_VITEST_STALL_MIN:-5}
+case "$STALL_MIN" in '' | *[!0-9]* | 0*) STALL_MIN=5 ;; esac
+STALL_SECONDS=${ALEPH_VITEST_STALL_SECONDS:-$((STALL_MIN * 60))}
+STALL_EVERY=$((STALL_SECONDS / 5))
+if [ "$STALL_EVERY" -gt 60 ]; then STALL_EVERY=60; fi
+if [ "$STALL_EVERY" -lt 1 ]; then STALL_EVERY=1; fi
 
 # Nanoseconds since 1970, 19 digits until the year 2286, so the tickets'
 # names sort by arrival. A `date` with no %N falls back to microseconds.
@@ -219,19 +236,63 @@ tree() {
     }'
 }
 
+# The CPU time, in hundredths of a second, of the processes $1 lists with
+# commas. macOS prints it as minutes:seconds.hundredths, Linux as
+# [days-]hours:minutes:seconds. The C locale keeps the decimal point a point.
+cpu_time() {
+  LC_ALL=C ps -o time= -p "$1" 2>/dev/null | awk '
+    {
+      days = 0
+      if (split($1, d, "-") == 2) { days = d[1]; $1 = d[2] }
+      n = split($1, part, ":")
+      s = 0
+      for (i = 1; i <= n; i++) s = s * 60 + part[i]
+      total += days * 86400 + s
+    }
+    END { printf "%d\n", total * 100 }'
+}
+
+# The files among a vitest run's arguments, as one line.
+held_files() {
+  local arg files=""
+  for arg; do
+    case "$arg" in -*) ;; *) files="$files $arg" ;; esac
+  done
+  echo "${files:- the full suite}"
+}
+
+# Stops a hung run's processes, by pid. One that doesn't heed the first signal
+# is killed five seconds later: the wait for it would keep the slot.
+stop_hung() {
+  local i pid alive
+  kill "$@" 2>/dev/null
+  for ((i = 0; i < 50; i++)); do
+    alive=""
+    for pid; do
+      if kill -0 "$pid" 2>/dev/null; then alive=1; fi
+    done
+    [ -n "$alive" ] || return
+    sleep 0.1
+  done
+  kill -9 "$@" 2>/dev/null
+}
+
 export NODE_OPTIONS=--max-old-space-size=2048
 LOG="${TMPDIR:-/tmp}/aleph-vitest-$$.log"
 : > "$LOG"
 
 # One vitest run on $1 workers, under the watchdog, its output added to the
-# log from line FROM on. Sets CODE, and STOPPED when the watchdog stopped it.
+# log from line FROM on. Sets CODE, STOPPED when the run passed the memory line
+# and was stopped, and STALLED when it was stopped for making no progress.
 run_vitest() {
-  local workers=$1 pids rss
+  local workers=$1 pids rss cpu size moved last_cpu=0 last_size=0 quiet=0 next limit
   shift
   FROM=$(($(wc -l < "$LOG")))
   node_modules/.bin/vitest run --maxWorkers=$workers "$@" >> "$LOG" 2>&1 &
   RUN=$!
   STOPPED=""
+  STALLED=""
+  next=$((SECONDS + STALL_EVERY))
   while kill -0 $RUN 2>/dev/null; do
     pids=$(tree $RUN)
     rss=$(ps -o rss= -p "$(echo $pids | tr ' ' ',')" 2>/dev/null | awk '{ s += $1 } END { print s + 0 }')
@@ -240,10 +301,37 @@ run_vitest() {
       kill $pids 2>/dev/null
       break
     fi
+    # Readings in a row are counted, not the clock, so a Mac that slept in the
+    # middle of a run doesn't come back to a stopped one.
+    if [ "$SECONDS" -ge "$next" ]; then
+      next=$((SECONDS + STALL_EVERY))
+      cpu=$(cpu_time "$(echo $pids | tr ' ' ',')")
+      size=$(($(wc -c < "$LOG")))
+      # A change either way counts, since a worker that ends takes its time out
+      # of the sum. An idle vitest's timers use hundredths of a second a minute,
+      # so less than a second of change is no progress.
+      moved=$((cpu - last_cpu))
+      if [ "$size" -ne "$last_size" ] || [ "${moved#-}" -ge 100 ]; then
+        last_cpu=$cpu
+        last_size=$size
+        quiet=0
+      else
+        quiet=$((quiet + 1))
+      fi
+      if [ $((quiet * STALL_EVERY)) -ge "$STALL_SECONDS" ]; then
+        limit="$STALL_SECONDS s"
+        if [ $((STALL_SECONDS % 60)) -eq 0 ]; then limit="$((STALL_SECONDS / 60)) min"; fi
+        STALLED="WATCHDOG: the run made no progress for $limit and was stopped; it held:$(held_files "$@")"
+        stop_hung $pids
+        break
+      fi
+    fi
     sleep 1
   done
   wait $RUN
   CODE=$?
+  # 124 is how `timeout` ends. A signal's status would end a full run.
+  if [ -n "$STALLED" ]; then CODE=124; fi
 }
 
 # The last vitest run's failures and counts.
@@ -276,8 +364,8 @@ choose_workers() {
   if [ "${FREE:-0}" -ge "$SPARE_FREE" ] 2>/dev/null && [ "${LOAD:-$cores}" -lt $((cores - 2)) ] 2>/dev/null; then WORKERS=2; fi
 }
 
-# Sets CODE to the first failed shard's, or to 137 when the watchdog stopped a
-# shard on one worker.
+# Sets CODE to the first failed shard's (124 for one that made no progress), or
+# to 137 when the watchdog stopped a shard on one worker for its memory.
 run_shards() {
   local listed listing files count shards k f shard failed="" result=0
   listed=$(node_modules/.bin/vitest list --filesOnly 2>&1)
@@ -315,6 +403,7 @@ run_shards() {
       result=137
       break
     fi
+    if [ -n "$STALLED" ]; then say "$STALLED"; fi
     if [ "$CODE" -ne 0 ]; then
       failed="$failed $k"
       if [ "$result" -eq 0 ]; then result=$CODE; fi
@@ -338,6 +427,7 @@ else
   run_vitest $WORKERS "$@"
   summary
   [ -n "$STOPPED" ] && echo "$STOPPED" && CODE=137
+  if [ -n "$STALLED" ]; then say "$STALLED"; fi
 fi
 # A clean run leaves nothing behind; a failed one keeps its log to read.
 if [ "$CODE" -eq 0 ]; then rm -f "$LOG"; else echo "log: $LOG"; fi

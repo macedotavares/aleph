@@ -25,6 +25,7 @@
 import type { Database } from 'better-sqlite3'
 import { CODE_KIND, present } from '@aleph/shared'
 import { labelAsText, parseSolePlacementHeading, walkLink } from '@aleph/org'
+import { statement } from '../db/statements.js'
 
 const enc = new TextEncoder()
 const dec = new TextDecoder()
@@ -60,20 +61,21 @@ export function soleLinkTarget(content: string | null | undefined): string | nul
  */
 export function resolveCanonicalTarget(db: Database, id: string): string {
   // A code block's code is no link (C3): it is never a wrapper, whatever it holds.
-  const liveContent = db
-    .prepare<[string], string>(
-      `SELECT CASE WHEN kind = '${CODE_KIND}' THEN '' ELSE content END FROM blocks ` +
-        'WHERE id = ? AND id NOT IN (SELECT block_id FROM trash)',
-    )
-    .pluck()
+  const read = statement(
+    db,
+    `SELECT CASE WHEN kind = '${CODE_KIND}' THEN '' ELSE content END FROM blocks ` +
+      'WHERE id = ? AND id NOT IN (SELECT block_id FROM trash)',
+    { pluck: true },
+  )
+  const liveContent = (blockId: string) => read.get(blockId) as string | undefined
 
   const seen = new Set<string>([id])
   let current = id
   for (;;) {
-    const next = soleLinkTarget(liveContent.get(current))
+    const next = soleLinkTarget(liveContent(current))
     if (next === null) return current
     if (seen.has(next)) return id
-    if (liveContent.get(next) === undefined) return current
+    if (liveContent(next) === undefined) return current
     seen.add(next)
     current = next
   }

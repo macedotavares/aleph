@@ -38,12 +38,20 @@ const BUILT: { words: string; tests: string[] }[] = [
     words: 'identity recovery',
     tests: ['packages/identity/src/recovery.test.ts', `${main}/identity/service.test.ts`, `${main}/identity/service-recovery.test.ts`],
   },
+  {
+    words: 'block signing and verification',
+    tests: [
+      'packages/identity/src/signed-block.test.ts',
+      'packages/identity/src/signed-block-vectors.test.ts',
+      `${main}/identity/signed-block-vectors.test.ts`,
+      'packages/api/src/services/signed-block-vectors.test.ts',
+    ],
+  },
 ]
 
 /** A path not built yet: the words CLAUDE.md uses, and the file name that would show its first code. */
 const NOT_BUILT: { words: string; sign: RegExp }[] = [
   { words: 'publishing and unpublishing', sign: /publish/i },
-  { words: 'block signing and verification', sign: /signature|signing|ed25519/i },
   { words: 'handle resolution', sign: /handle/i },
 ]
 
