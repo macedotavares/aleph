@@ -36,7 +36,7 @@ import { runMigrations, seedIfNeeded } from '../electron/main/db/index.js'
 import { applyRestoreReceipt, restoreVersion } from '../electron/main/history/restore.js'
 import { loadWorkspace } from '../electron/main/org-sync/load.js'
 import { serializeWorkspace } from '../electron/main/org-sync/sync.js'
-import { reifyPlacementToWrapper } from '../electron/main/services/clones.js'
+import { convertToClone, reifyPlacementToWrapper } from '../electron/main/services/clones.js'
 import { applyOutlineEdit } from '../electron/main/services/outline-edit.js'
 import { moveFilling } from '../electron/main/services/field-from-parent.js'
 import { rebindValue, removeValue, restoreRemovedValue, hideBlockField, unhideBlockField } from '../electron/main/services/value-removal.js'
@@ -421,6 +421,18 @@ const GAP_SCENARIOS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check
       check('undone: the place taken away, and the row back')
       applyStepOps(ctx, redo, 'Notes app')
       check('and redone')
+    },
+  ],
+  [
+    'after a row another row links to given one link to a node in another place, as its blur leaves it (backlog #1948)',
+    (ctx, check) => {
+      const row = createBlock(ctx, 'Someone to call', null, PROJECT, 'zz').block.id
+      createBlock(ctx, `Ask ${formatOrgLink(row, 'Someone to call')} about lunch`, null, HOME, 'zz')
+      check('a row, and a row that links to it')
+      updateBlock(ctx, row, formatOrgLink(PERSON, 'Ana'), null)
+      check('its text made one link to a node in another place')
+      convertToClone(ctx, placementOf(ctx.db, row, PROJECT), PERSON)
+      check('its blur')
     },
   ],
 ]
