@@ -21,14 +21,18 @@ import { checkSigned, signAs } from './statements.js'
 /**
  * A device's signature of one change to `room` by `author`, with the device's proof. The body
  * holds the SHA-256 of `bytes` and none of the bytes. Throws an `Error` that lists the shape
- * check's problems when the result has any. Whether the seed is the proof's device, and the
- * proof's person is `author`, is for `checkSignedChange` to say.
+ * check's problems when the result has any. The result is then checked as a reader would
+ * check it, with no removals, and the function throws when the check refuses it, so a seed
+ * that doesn't match its proof, or an `author` who isn't the proof's person, is caught on
+ * the author's side, as `signBlock` catches it for a block.
  */
 export function signChange(input: { room: string; author: PublicKeyHex; bytes: Uint8Array }, deviceSeed: Uint8Array, signer: SignerProof): SignedChange {
   const change: ChangeBody = { v: BLOCK_VERSION, room: input.room, author: input.author, digest: digestOf(input.bytes) }
   const signed: SignedChange = { change, sig: signAs(CHANGE_PURPOSE, change, deviceSeed), signer }
   const problems = signedChangeProblems(signed)
   if (problems.length > 0) throw new Error(`signChange: ${problems.join('; ')}.`)
+  const check = checkSignedChange(signed, input.bytes, { removals: [] })
+  if (!check.ok) throw new Error(`signChange: a reader would refuse the signed change (${check.reason}).`)
   return signed
 }
 

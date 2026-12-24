@@ -55,6 +55,18 @@ describe('signChange', () => {
     expect(() => signChange({ room: 'trip/plan', author: ANA, bytes: update }, anaDesktop, anaDesktopProof)).toThrow('signChange: change.room is not')
     expect(() => signChange({ room: ROOM, author: ANA.toUpperCase(), bytes: update }, anaDesktop, anaDesktopProof)).toThrow('signChange: change.author is not')
   })
+
+  it('throws when the seed isn’t the proof’s device, since a reader would answer bad-signature', () => {
+    expect(() => signChange({ room: ROOM, author: ANA, bytes: update }, anaLaptop, anaDesktopProof)).toThrow(
+      'signChange: a reader would refuse the signed change (bad-signature).',
+    )
+  })
+
+  it('throws when the author isn’t the proof’s person, since a reader would answer wrong-author', () => {
+    expect(() => signChange({ room: ROOM, author: CAI, bytes: update }, anaDesktop, anaDesktopProof)).toThrow(
+      'signChange: a reader would refuse the signed change (wrong-author).',
+    )
+  })
 })
 
 describe('checkSignedChange', () => {
@@ -148,8 +160,8 @@ describe('checkSignedChange', () => {
     expect(checkSignedChange({ ...signed, signer: caiVouches }, update, NONE)).toEqual({ ok: false, reason: 'wrong-author' })
     // The author is read before the bytes.
     expect(checkSignedChange({ ...signed, signer: caiVouches }, otherUpdate, NONE)).toEqual({ ok: false, reason: 'wrong-author' })
-    // And a device can't sign under another person's name.
-    const forCai = signChange({ room: ROOM, author: CAI, bytes: update }, anaDesktop, anaDesktopProof)
+    // And a device can't sign under another person's name. `signChange` refuses to make one, so it is signed as it stands.
+    const forCai = signedAsItStands({ ...signed.change, author: CAI })
     expect(checkSignedChange(forCai, update, NONE)).toEqual({ ok: false, reason: 'wrong-author' })
   })
 
