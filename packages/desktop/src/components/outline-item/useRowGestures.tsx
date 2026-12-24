@@ -848,7 +848,8 @@ export function useRowGestures(
     // so to the compiler.
     const placement = item.placement
     if (placement === null) return
-    if (PROTECTED_IDS.has(item.block.id)) return
+    // An anchor, a year or a month stays (#1871): its menu leaves Delete off.
+    if (PROTECTED_IDS.has(item.block.id) || decoration.frame === true) return
     if (isProcessing.current) return
     isProcessing.current = true
     try {
@@ -873,7 +874,19 @@ export function useRowGestures(
     } finally {
       isProcessing.current = false
     }
-  }, [item.block.id, item.block.content, rowKey, item.placement, parentBlockId, parentPlacementId, grandparentBlockId, ctx, deleteRendering, isProcessing])
+  }, [
+    item.block.id,
+    item.block.content,
+    rowKey,
+    item.placement,
+    parentBlockId,
+    parentPlacementId,
+    grandparentBlockId,
+    ctx,
+    deleteRendering,
+    isProcessing,
+    decoration.frame,
+  ])
 
   // "Remove this rendering". On a tree row that detaches the placement or
   // trashes the block; a value row removes the VALUE and leaves the block it

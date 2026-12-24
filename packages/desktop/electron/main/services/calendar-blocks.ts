@@ -16,7 +16,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
-import { calendarIso, calendarOrder, generateKeyBetween, readDayHeading, type CalendarDay, type CalendarYear, present } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, ANCHOR_LABELS, calendarIso, calendarOrder, generateKeyBetween, readDayHeading, type CalendarDay, type CalendarYear, present } from '@aleph/shared'
 import { DAYS_BLOCK_ID, LIBRARY_BLOCK_ID } from '@aleph/org'
 import { statement } from '../db/statements.js'
 import { AppError, type Ctx } from './context.js'
@@ -153,6 +153,43 @@ export function assertCalendarStays(db: Database, parentId: string | null, block
   const content = statement(db, 'SELECT content FROM blocks WHERE id = ?', { pluck: true }).get(blockId) as string | undefined
   if (content !== undefined && calendarOrder(level, content) !== null) {
     throw AppError.invalidInput('A year, a month or a day stays at its date in the Calendar. The rows inside a day can move.')
+  }
+}
+
+/**
+ * Refuse taking away a piece of the workspace's frame (#1871): an anchor (the
+ * Calendar, Home, the Library and the rest), or a year or a month of the
+ * Calendar. `assertFramePlaceStays` asks it of one place, before a delete or a
+ * detach of that place writes anything; `assertFrameStays` of every place of a
+ * block, before it goes to the Trash. A year or a month holds its days, so one
+ * call would empty a whole year into the Trash, and an anchor holds a section
+ * of the workspace. The window offers no such delete (the rows' and the
+ * titles' menus leave it off, and a selection holding one rings); a
+ * connection reaches the services directly, so the rule is held here. A day
+ * goes with its rows, as a page does, and a row written at a calendar level
+ * by hand, whose heading names no date there, goes as any row does.
+ */
+export function assertFramePlaceStays(db: Database, parentId: string | null, blockId: string): void {
+  assertAnchorStays(blockId)
+  const level = levelUnder(db, parentId)
+  if (level !== 1 && level !== 2) return
+  const content = statement(db, 'SELECT content FROM blocks WHERE id = ?', { pluck: true }).get(blockId) as string | undefined
+  if (content !== undefined && calendarOrder(level, content) !== null) {
+    throw AppError.invalidInput('A year or a month of the Calendar holds its days and can’t be deleted. A day, and the rows inside it, can.')
+  }
+}
+
+/** `assertFramePlaceStays` for every place of `blockId`: asked before it goes to the Trash. */
+export function assertFrameStays(db: Database, blockId: string): void {
+  assertAnchorStays(blockId)
+  const parents = statement(db, 'SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL', { pluck: true }).all(blockId) as string[]
+  for (const parentId of parents) assertFramePlaceStays(db, parentId, blockId)
+}
+
+/** Refuse a delete or a move of an anchor: each is a section of every workspace, at its place for good. */
+export function assertAnchorStays(blockId: string): void {
+  if (ANCHOR_BLOCK_IDS.has(blockId)) {
+    throw AppError.invalidInput(`${ANCHOR_LABELS[blockId] ?? 'This section'} is part of every workspace and stays where it is.`)
   }
 }
 
