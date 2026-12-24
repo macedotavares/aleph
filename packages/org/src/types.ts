@@ -176,6 +176,8 @@ export interface OrgBlock {
    * (docs/plans/page-icons-and-covers.md). Absent for the cover, cropped.
    */
   viewPicture: string | null
+  /** `:NUMBERED:`, the rows under the list show their numbers (docs/plans/numbered-rows.md). */
+  viewNumbered: string | null
   /**
    * `:ICON:`, the emoji drawn before the node's name, and `:COVER:`, the
    * picture across its page's top as written, a file link into `assets/`
@@ -342,6 +344,7 @@ export function plainOrgBlock(content: string, level: number, task: OrgBlock['ta
     viewShow: null,
     viewLayout: null,
     viewPicture: null,
+    viewNumbered: null,
     icon: null,
     cover: null,
     templateTag: null,
@@ -417,6 +420,7 @@ export const RESERVED_KEYS: readonly string[] = [
   'SHOW',
   'LAYOUT',
   'CARD_PICTURE',
+  'NUMBERED',
   // A node's look (docs/plans/page-icons-and-covers.md).
   'ICON',
   'COVER',

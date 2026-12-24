@@ -31,7 +31,7 @@ import { LibraryFilterRow, useLibraryFilter } from './LibraryFilter.js'
 import { SearchSetupPanel } from './SearchSetupPanel.js'
 import type { QuerySource } from '../lib/search-draft.js'
 import { Button } from './buttons/Button.js'
-import { layoutShown } from '../lib/layout-shown.js'
+import { layoutShown, numbersShown } from '../lib/layout-shown.js'
 
 // "View…" (V1, docs/plans/views.md): how the list under a block shows.
 // Sort by its text, its times or a field, either way; group by a field;
@@ -56,7 +56,7 @@ import { layoutShown } from '../lib/layout-shown.js'
 // (docs/plans/library-filter.md).
 //
 // Its layout (your answer of 2026-11-20): one line of settings, Sort, Group,
-// Show, Completed, Paths and Layout (docs/plans/document-view.md), each a label and its control at one distance,
+// Show, Completed, Paths, Layout and Numbers (docs/plans/document-view.md), each a label and its control at one distance,
 // wrapping where its container is narrow; Filter's label on a line of its own
 // with its editor open under it, from the left edge; Clear at the foot's
 // right. `ViewOptions` holds every row; two containers carry it: `ViewPanel`
@@ -296,6 +296,7 @@ export function ViewOptions({
             />
           </div>
         )}
+        <NumbersRow blockId={blockId} view={view} save={save} />
         {/* Where each card's picture comes from (docs/plans/page-icons-and-covers.md, part 4), under Cards alone:
           the cover, a field holding an image on one of the rows, or none; Fit beside it shows each picture whole. */}
         {cards && (
@@ -348,6 +349,33 @@ export function ViewOptions({
         </div>
       )}
     </div>
+  )
+}
+
+/**
+ * Each row's number (docs/plans/numbered-rows.md): the outline's and a
+ * document's; tabs and cards show none and keep the setting, and the
+ * Library, which files itself, takes none.
+ */
+function NumbersRow({ blockId, view, save }: { blockId: string; view: BlockView; save: (next: BlockView) => Promise<void> }) {
+  const { crossFade } = useNavigationContext()
+  const layout = viewLayout(view)
+  if (blockId === LIBRARY_BLOCK_ID || (layout !== 'outline' && layout !== 'document')) return null
+  return (
+    <label className="view-panel-field">
+      <span className="view-panel-label">Numbers</span>
+      <Switch
+        checked={view.numbered === true}
+        // The list cross-fades as it gains or loses them (D45).
+        onChange={(on) => {
+          crossFade(async () => {
+            await save({ ...view, numbered: on })
+            await numbersShown(blockId, on)
+          })
+        }}
+        label="Number the nodes"
+      />
+    </label>
   )
 }
 

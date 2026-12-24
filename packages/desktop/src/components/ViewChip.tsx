@@ -33,6 +33,14 @@ const LAYOUT_SAID: Record<ViewLayout, { part: string; said: string } | null> = {
   cards: { part: 'Cards', said: 'Each child shows as a card in a grid.' },
 }
 
+/** The chip's words for a numbered list: tabs and cards show no number (docs/plans/numbered-rows.md). */
+function sayNumbers(view: BlockView, parts: string[], said: string[]): void {
+  const layout = viewLayout(view)
+  if (view.numbered !== true || (layout !== 'outline' && layout !== 'document')) return
+  parts.push('Numbered')
+  said.push('Each node shows its number.')
+}
+
 export function ViewChip({
   blockId,
   view: own,
@@ -87,6 +95,7 @@ export function ViewChip({
     parts.push('Done hidden')
     said.push('Done tasks are hidden.')
   }
+  sayNumbers(view, parts, said)
   if (view.where != null) {
     parts.push(counts === null ? 'Filtered' : `Filtered: ${counts.matched.toLocaleString('en')} of ${counts.total.toLocaleString('en')}`)
     said.push(isLibrary ? libraryFilterSentence(counts, orphansOnly) : filterSentence(counts))

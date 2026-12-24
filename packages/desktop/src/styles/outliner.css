@@ -908,7 +908,7 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
    docs/design-system.md, "Note text". */
 .block-note {
   field-sizing: content;
-  --note-inset: var(--text-inset, 24px);
+  --note-inset: calc(var(--text-inset, 24px) + var(--row-number-width, 0px));
   flex: 0 0 calc(100% - var(--note-inset));
   margin: 0 0 var(--space-1) var(--note-inset);
   box-sizing: border-box;
@@ -2995,7 +2995,7 @@ span.file-chip-thumb {
   /* The row is a wrapping flex line (bullet, content, extras); the figures
      take a full line below the text, indented to it, the way the note
      does. */
-  --note-inset: var(--text-inset, 24px);
+  --note-inset: calc(var(--text-inset, 24px) + var(--row-number-width, 0px));
   flex: 0 0 calc(100% - var(--note-inset));
   min-width: 0;
   margin-left: var(--note-inset);
@@ -7658,9 +7658,9 @@ button.day-heading-label:hover {
    which ran it past a narrower column (a field's value in the properties
    table), where the card's `max-width: 100%` now takes it in. */
 .web-embed {
-  flex: 0 0 calc(100% - var(--text-inset, 24px));
+  flex: 0 0 calc(100% - var(--text-inset, 24px) - var(--row-number-width, 0px));
   min-width: 0;
-  margin-left: var(--text-inset, 24px);
+  margin-left: calc(var(--text-inset, 24px) + var(--row-number-width, 0px));
   padding: var(--space-2) 0;
 }
 
@@ -9040,4 +9040,27 @@ button.day-heading-label:hover {
   pointer-events: none;
   user-select: none;
   animation: none;
+}
+
+/* A numbered list's number (docs/plans/numbered-rows.md): between the bullet
+   and the text, in the text's size on the first line, its column as wide as
+   the list's widest, so every row's text keeps one left edge. It is no part of
+   the text: never selected or copied with it. In a document's heading it takes
+   the heading's size. */
+.row-number {
+  flex: none;
+  align-self: flex-start;
+  box-sizing: content-box;
+  padding: var(--row-text-pad) 6px 0 0;
+  font-size: var(--doc-heading-size, var(--type-body-size));
+  line-height: var(--doc-heading-line, var(--type-body-leading));
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--ink-muted);
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.outline-item-row.is-code-block > .row-number {
+  padding-top: var(--code-pad-y);
 }

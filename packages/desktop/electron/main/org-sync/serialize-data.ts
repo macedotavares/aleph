@@ -234,6 +234,7 @@ interface ViewFact {
   /** The layout as `:LAYOUT:` writes it (null for the outline), and where a card's picture comes from (none for the cover, cropped). */
   layout: string | null
   cardPicture?: CardPicture
+  numbered: boolean
 }
 
 /** The definitions a view names. */
@@ -629,7 +630,7 @@ export class SerializeModel {
     // a rename moves them as it moves a value's.
     for (const r of statement(
       db,
-      'SELECT block_id, sort_by, sort_property_id, sort_desc, group_property_id, hide_done, show_fields, show_path, where_query, layout, card_picture, card_picture_property_id FROM block_views ' +
+      'SELECT block_id, sort_by, sort_property_id, sort_desc, group_property_id, hide_done, show_fields, show_path, where_query, layout, card_picture, card_picture_property_id, numbered FROM block_views ' +
         `WHERE 1${where('block_id')}`,
     ).all() as ViewRow[]) {
       const fact: ViewFact = {
@@ -643,6 +644,7 @@ export class SerializeModel {
         where: r.where_query,
         layout: r.layout,
         ...storedCardPicture(r.card_picture, r.card_picture_property_id),
+        numbered: r.numbered === 1,
       }
       this.viewOf.set(r.block_id, fact)
     }
