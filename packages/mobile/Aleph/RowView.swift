@@ -363,7 +363,7 @@ struct RowContent: View {
                 tags: showTags ? node.tags : nil, count: counted ? graph.derived.taskCounts[id] : nil, details: details
             ))
             .accessibilityActions {
-                ForEach(Spoken.links(of: node), id: \.self) { link in
+                ForEach(Spoken.links(of: node, tags: showTags ? graph.snapshot?.tags ?? [:] : [:]), id: \.self) { link in
                     Button(link.name) { openURL(link.url) }
                 }
             }
