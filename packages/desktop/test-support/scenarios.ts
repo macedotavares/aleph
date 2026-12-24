@@ -648,11 +648,12 @@ const LAST_PATHS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check: C
 /**
  * What the load walk found once the Trash's Restore joined it (2026-12-23,
  * docs/plans/restore-puts-links-back.md): after each case's last step the
- * index held what a load of the files it saved doesn't build. All three are
+ * index held what a load of the files it saved doesn't build. All four are
  * fixed and pass everywhere: Delete everywhere's plain node keeps a value's
- * own label (backlog #1809) and a code block's lines (#1810), and a pin taken
+ * own label (backlog #1809) and a code block's lines (#1810), a pin taken
  * off a row whose one place is under a deleted row leaves it in the Trash
- * with that row (#1811).
+ * with that row (#1811), and a node living in one field alone keeps the own
+ * label its holder's value shows it under (#1862, the long walk's seed 15).
  */
 const WALK_FINDS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check: Check) => void]> = [
   [
@@ -690,6 +691,20 @@ const WALK_FINDS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check: C
       check('the step deleted, the row kept by its pin')
       deleteRendering(ctx, placementOf(ctx.db, row, FAVORITES_BLOCK_ID))
       check('its pin taken away: its one place is under the deleted step')
+    },
+  ],
+  // A node with no place of its own is written in full under its first holder, whose value's own label its heading
+  // can't hold: the drawer keeps it as `:VALUE_LABEL:` (#1862).
+  [
+    'after a value typed in its field, picked by another row under a label of its own, and taken out of the first (#1862)',
+    (ctx, check) => {
+      const field = (holder: string) => ({ id: fieldRowId(holder, DIRECTOR), blockId: holder, propertyId: DIRECTOR })
+      const kettle = createBlock(ctx, 'Kettle', null, null, '').block.id
+      const typed = addPropertyValue(ctx, field(STEP), 'Kettle', kettle).id
+      addPropertyValue(ctx, field(DETAIL), 'The old kettle', kettle)
+      check('a value typed in its field, and picked by another row under a label of its own')
+      removeValue(ctx, typed, true)
+      check('the typed value taken out: the node lives in the other row’s field alone, under that label')
     },
   ],
 ]

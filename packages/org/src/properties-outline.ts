@@ -15,7 +15,8 @@
 // by `:PROPERTY:` in older files), else its title as a drawer key. A value heading with an id, or
 // with rows under it, is also the value's node: it is read as a value heading
 // of FD5 (`:KIND: value`, under the holder), which carries the node's id,
-// times, note and rows; its line in the drawer links to it. A bare value line
+// times, note and rows; its line in the drawer links to it, labelled with
+// its `:VALUE_LABEL:` when the value has a label of its own. A bare value line
 // or a value heading with no id and nothing under it is its text alone.
 // The Properties node and the property headings are no blocks: a heading
 // with an `:ID:` is a row, whatever its drawer says.
@@ -90,8 +91,10 @@ function foldValue(holder: OrgBlock, key: string, x: OrgBlock, rows: OrgBlock[],
   // The title whole, as a drawer line held the value: a file or web
   // link's address, and a mention beside words, stay in the value's
   // text, which its label alone would lose. Escaped as the writer
-  // escapes a label, so one ending in `]` reads back whole.
-  holder.properties.push([key, `[[id:${id}][${escapeOrgLabel(x.content)}]]`])
+  // escapes a label, so one ending in `]` reads back whole. A value that
+  // shows the node under a label of its own keeps it on the node's drawer
+  // (`:VALUE_LABEL:`, backlog #1862).
+  holder.properties.push([key, `[[id:${id}][${escapeOrgLabel(x.valueLabel ?? x.content)}]]`])
   const shift = x.level - (holder.level + 1)
   // The node's own kind is kept beside the marker: a formula value stays a formula through a load.
   const value: OrgBlock = { ...x, id, kind: VALUE_HEADING_KIND, valueKind: x.kind === VALUE_HEADING_KIND ? null : x.kind, level: holder.level + 1 }
