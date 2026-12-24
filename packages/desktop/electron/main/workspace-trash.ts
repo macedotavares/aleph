@@ -22,7 +22,7 @@ import { hashText, holdsRows, isAnchor, leftOut, type Unwritten } from './org-fi
 import { renderTrash, type Carried, type RenderedTrash } from './org-sync/trash-render.js'
 import type { RenderedOrg, Touched } from './org-sync/org-writer.js'
 import { forgetFile, readRecords, readText, recordFile, writeCopyText, type FileRecord, type FoundText } from './workspace-files.js'
-import { present } from '@aleph/shared'
+import { present, now as clockNow } from '@aleph/shared'
 import { statement } from './db/statements.js'
 
 export const TRASH_FILE = 'trash.org'
@@ -74,7 +74,7 @@ export function joinTrash(text: string, own: RenderedTrash, since: number): stri
  * since this Mac's record, or since an open read it (`read`, its hash then:
  * the open loaded that file). True once it is in step.
  */
-export function writeTrashFile(db: Database, folder: string, trash: RenderedTrash, now: number = Date.now(), read?: string): boolean {
+export function writeTrashFile(db: Database, folder: string, trash: RenderedTrash, now: number = clockNow(), read?: string): boolean {
   const record = trashRecord(db)
   const hash = hashText(trash.text)
   if (record?.sha256 === hash) return true
@@ -201,7 +201,7 @@ export class TrashFile {
   }
 
   /** Write `trash` when its text moved off the file this Mac left; refused when another writer changed the file. */
-  write(trash: RenderedTrash, now: number = Date.now()): void {
+  write(trash: RenderedTrash, now: number = clockNow()): void {
     try {
       if (writeTrashFile(this.db, this.folder, trash, now)) {
         this.refused = false

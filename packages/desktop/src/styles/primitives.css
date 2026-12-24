@@ -325,7 +325,7 @@
 .input--floating:focus,
 .input--floating:focus-within {
   background-color: var(--overlay-glass);
-  background-image: linear-gradient(var(--field-fill-focus), var(--field-fill-focus));
+  background-image: linear-gradient(var(--field-fill-focus-floating), var(--field-fill-focus-floating));
 }
 
 /* No box: its container is the field (Cmd+F's bar, a tag typed in a row).
@@ -967,8 +967,8 @@
 
 /* Reference counts sit in a column at the right of the measure, which makes
    them scannable down the page. They stay quiet until the row is under the
-   cursor, so the column reads as texture. The brightening is instant, like
-   the row's highlight (design-system.md, rule 3). Open, it wears the pressed
+   cursor, so the column reads as texture. The brightening fades over `quick`
+   with the bullet (design-system.md, rule 2). Open, it wears the pressed
    look (D146). */
 .outline-item-row .block-reference-count {
   opacity: 0.55;
@@ -1704,9 +1704,10 @@
   font-size: var(--type-caption-size);
   color: var(--ink-ghost);
   cursor: pointer;
-  /* The row's hover darkens the word, so its colour switches instantly
-     (rule 3); the wash of pointing at the word itself fades. */
-  transition: background var(--motion-quick) var(--ease-out);
+  /* The row's hover darkens the word and pointing at the word itself washes
+     it: both fade over `quick` (rule 2). */
+  transition: background var(--motion-quick) var(--ease-out),
+              color var(--motion-quick) var(--ease-out);
 }
 
 .outline-item-row:hover .binding-required-word,

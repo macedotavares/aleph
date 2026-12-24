@@ -1,4 +1,4 @@
-import { LIBRARY_BLOCK_ID, present, PROPERTIES_BLOCK_ID, type BlockWithPlacement, type DeletedTag, type DissolvedLibraryNode, type OutlineOp, type PasteReceipt, type ReplacedTag } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, present, PROPERTIES_BLOCK_ID, type BlockWithPlacement, type DeletedTag, type DissolvedLibraryNode, type OutlineOp, type PasteReceipt, type ReplacedTag, type TrashValueFrom } from '@aleph/shared'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { historyStore } from './history-store.js'
 import { recordDeleteTag, recordDissolveLibraryNode, recordReplaceTag, setRawForRecord } from './record.js'
@@ -10,7 +10,11 @@ import type { Command } from './types.js'
 const answers = (method: string, args: unknown[], calls: Recorder['calls']): unknown => {
   // Some methods need a non-undefined return shape.
   if (method === 'addPropertyValue') return { id: 'pv-new' }
+  // An outline edit answers each op: a text whose labels changed nothing, null.
+  if (method === 'applyOutlineEdit') return { receipts: (args[0] as { ops: OutlineOp[] }).ops.map(() => null) }
   if (method === 'dissolveLibraryNode') return { ...EMPTY_RECEIPT, copies: [{ copyId: 'fresh' }] }
+  // A Restore again from the Trash takes the row and field afresh.
+  if (method === 'restoreFromTrash') return { joinedInto: null, relinked: null, from: { ...FROM, holderId: 'row-again' } }
   // A paste put back places its clones again under fresh placements.
   if (method === 'redoPasteRows') return { ...PASTE_RECEIPT, placed: [{ ...present(PASTE_RECEIPT.placed[0]), placementId: 'fresh' }] }
   // A placement made again comes back under a new id, as the main
@@ -23,6 +27,8 @@ const answers = (method: string, args: unknown[], calls: Recorder['calls']): unk
 }
 
 const EMPTY_RECEIPT: DissolvedLibraryNode = { blockId: 'n1', copies: [], standIns: [], mentions: [], values: [] }
+
+const FROM: TrashValueFrom = { holderId: 'row', fieldId: 'field', key: null }
 
 const PASTE_RECEIPT: PasteReceipt = {
   created: [{ blockId: 'copy', placementId: 'p-copy' }],
@@ -57,6 +63,49 @@ describe('historyStore', () => {
     ])
     // Never as a plain text write, which would take the kind for the text's type.
     expect(recorder.calls.filter((c) => c.method === 'updateBlock')).toEqual([])
+  })
+
+  // Backlog #1730: a change of kind moves the labels that follow the name, as a
+  // rename does. Its undo writes with the labels kept and puts back what the
+  // step holds; its redo relabels and learns them again.
+  describe('the labels a change of kind moved', () => {
+    const receipt = { blockId: 'f', content: 'Rate =1+2', texts: [], values: [{ id: 'v', before: 'Rate', after: '' }], trails: [], names: null }
+    const calls = (...methods: string[]) => recorder.calls.filter((c) => methods.includes(c.method))
+
+    it('with the text: put back from the step, and learned again from its redo’s answer', async () => {
+      // The edit's answer carries what the redo's labels changed (backlog #1837).
+      const learned = { ...receipt, values: [{ id: 'v', before: 'Rent', after: '' }] }
+      recorder = recordingService((method, args, c) => (method === 'applyOutlineEdit' ? { receipts: [learned] } : answers(method, args, c)))
+      historyStore.setRawService(recorder.service)
+      const step = present(historyStore.recordStep('make-formula', [{ kind: 'updateBlock', blockId: 'f', before: 'Rate =1+2', after: 'Rate =1+2', beforeKind: null, afterKind: 'formula', labels: [receipt] }], 'f'))
+      await historyStore.undo()
+      const op = { kind: 'text', blockId: 'f', content: 'Rate =1+2', before: 'Rate =1+2', at: expect.any(Number) as number }
+      expect(calls('applyOutlineEdit', 'restoreLabels', 'takeRelabelReceipt')).toEqual([
+        { method: 'applyOutlineEdit', args: [{ ops: [{ ...op, rowKind: { before: 'formula', after: null }, keepLabels: true }] }] },
+        { method: 'restoreLabels', args: [receipt] },
+      ])
+      recorder.calls.length = 0
+      await historyStore.redo()
+      expect(calls('applyOutlineEdit', 'restoreLabels', 'takeRelabelReceipt')).toEqual([
+        { method: 'applyOutlineEdit', args: [{ ops: [{ ...op, rowKind: { before: null, after: 'formula' } }] }] },
+      ])
+      expect(step.commands[0]).toMatchObject({ labels: [learned] })
+    })
+
+    it('alone: put back from the step, and learned again by its redo', async () => {
+      historyStore.run({ kind: 'setBlockKind', blockId: 'f', before: null, after: 'formula', labels: [receipt] })
+      await historyStore.undo()
+      expect(calls('setBlockKind', 'restoreLabels', 'takeRelabelReceipt')).toEqual([
+        { method: 'setBlockKind', args: ['f', null, { keepLabels: true }] },
+        { method: 'restoreLabels', args: [receipt] },
+      ])
+      recorder.calls.length = 0
+      await historyStore.redo()
+      expect(calls('setBlockKind', 'restoreLabels', 'takeRelabelReceipt')).toEqual([
+        { method: 'setBlockKind', args: ['f', 'formula'] },
+        { method: 'takeRelabelReceipt', args: ['f'] },
+      ])
+    })
   })
 
   describe('a placement made again keeps its id', () => {
@@ -471,6 +520,23 @@ describe('historyStore', () => {
         args: [{ ...EMPTY_RECEIPT, copies: [{ copyId: 'fresh' }] }],
       })
     })
+  })
+
+  // docs/plans/restore-puts-links-back.md
+  it('undo of a Restore that carried a value’s row and field calls unrestoreFromTrash with them; redo takes the fresh ones', async () => {
+    historyStore.run({ kind: 'restoreFromTrash', blockId: 'v1', from: FROM })
+    await historyStore.undo()
+    expect(recorder.calls.at(-1)).toEqual({ method: 'unrestoreFromTrash', args: [{ blockId: 'v1', relinked: null, from: FROM }] })
+    await historyStore.redo()
+    expect(recorder.calls.at(-1)).toEqual({ method: 'restoreFromTrash', args: ['v1'] })
+    await historyStore.undo()
+    expect(recorder.calls.at(-1)).toEqual({ method: 'unrestoreFromTrash', args: [{ blockId: 'v1', relinked: null, from: { ...FROM, holderId: 'row-again' } }] })
+  })
+
+  it('undo of a Restore with nothing kept trashes the block again, as before', async () => {
+    historyStore.run({ kind: 'restoreFromTrash', blockId: 'v1' })
+    await historyStore.undo()
+    expect(recorder.calls.at(-1)).toEqual({ method: 'trashBlock', args: ['v1'] })
   })
 
   describe('batches', () => {

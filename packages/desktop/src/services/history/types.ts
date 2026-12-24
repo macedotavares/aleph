@@ -1,4 +1,4 @@
-import type { ConnectionStep, OriginChange, OwnTagRole, TagTextBy } from '@aleph/shared'
+import type { ConnectionStep, OriginChange, OwnTagRole, RelinkedFromTrash, TagTextBy, TrashValueFrom } from '@aleph/shared'
 import type { BlockWithPlacement, PasteReceipt, RelabelReceipt, AddedTag, ClearedTemplateMark, FieldAddress, SetTagTaskResult, TaskBoxChange, TaskFieldSnapshot, RepeatReceipt, BlockKind, BoundFieldRow, DissolvedLibraryNode, TaskState, PromotedAdhocKey, NodeNames, PropertyDefinitionPatch, TagFieldSettingPatch, SearchQuery, BlockView, RestoreReceipt, HiddenBlockField, DateRepeatChange, RemovedRow, SetFieldReceipt, SetFieldRequest } from '@aleph/shared'
 
 // One user-facing mutation, with enough state to forward-apply and inverse-apply
@@ -57,7 +57,9 @@ export type Command =
   // An empty row the caret left, gone for good (it held nothing for the
   // Trash to keep): undo makes it again as it was; redo takes it again.
   // A block brought back from the Trash view (TV1): undo puts it back in the trash.
-  | { kind: 'restoreFromTrash'; blockId: string }
+  // With what it put back, its undo takes the links out again and keeps the
+  // row and field a value's entry left (docs/plans/restore-puts-links-back.md).
+  | { kind: 'restoreFromTrash'; blockId: string; relinked?: RelinkedFromTrash; from?: TrashValueFrom }
   | {
       kind: 'createPlacement'
       placementId: string
@@ -206,6 +208,9 @@ export type Command =
       after: BlockKind | null
       // A code block's header as it was (C3): leaving code clears it.
       beforeHeader?: string
+      // What the change's labels changed (backlog #1730), as `updateBlock`'s:
+      // undo puts back these; absent, it relabels backwards.
+      labels?: RelabelReceipt[]
     }
   // A code block's header (C3): its language, then what else it keeps.
   | { kind: 'setCodeHeader'; blockId: string; before: string | null; after: string | null }

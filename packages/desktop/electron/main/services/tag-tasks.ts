@@ -15,7 +15,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
-import { newBlockId, present } from '@aleph/shared'
+import { newBlockId, present, now as clockNow } from '@aleph/shared'
 import { OPTIONS_KIND, TAGS_BLOCK_ID, parseOrgLink, type OrgTagTask } from '@aleph/org'
 import {
   ANCHOR_BLOCK_IDS,
@@ -28,7 +28,7 @@ import {
   type TaskFieldSnapshot,
   type TaskState,
 } from '@aleph/shared'
-import { AppError, nowMs, type Ctx, type WriteSteps } from './context.js'
+import { AppError, type Ctx, type WriteSteps } from './context.js'
 import { statement } from '../db/statements.js'
 import { fieldCount } from './node-places.js'
 import { runSteps } from './write-line.js'
@@ -36,6 +36,7 @@ import { isCalendarBlock } from './calendar-blocks.js'
 import { isSchemaBlock } from './schema-blocks.js'
 import { blocksAtOrBelow, effectiveFieldIds, lineageOf, liveTagIdOf } from './tag-lineage.js'
 import { ensureFieldRow, fieldRowId } from './tag-fields.js'
+import { deleteTaken } from './taken-rows.js'
 
 // ---------------------------------------------------------------------------
 // Settings
@@ -220,14 +221,24 @@ function fieldRowFor(db: Database, blockId: string, defId: string, now: number):
   return ensureFieldRow(db, { id: fieldRowId(blockId, defId), blockId, propertyId: defId }, now)
 }
 
-/** Take a field's values off, trashing the value blocks only they used. */
-function clearValues(db: Database, rowId: string, now: number): void {
+/**
+ * Take a field's values off, and its row's own value with them: a row left
+ * with none read the value it last took (backlog #1852). Returns the value
+ * blocks only they used, each once, for the caller to settle.
+ */
+function clearValues(db: Database, rowId: string, now: number): string[] {
+  const left = new Set<string>()
   for (const v of valuesOf(db, rowId)) {
     statement(db, 'DELETE FROM block_property_values WHERE id = ?').run(v.id)
-    if (v.ref_block_id !== null && isPrivate(db, v.ref_block_id)) {
-      statement(db, 'INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?, ?)').run(v.ref_block_id, now)
-    }
+    if (v.ref_block_id !== null && isPrivate(db, v.ref_block_id)) left.add(v.ref_block_id)
   }
+  statement(db, "UPDATE block_properties SET value = '', updated_at = ? WHERE id = ?").run(now, rowId)
+  return [...left]
+}
+
+/** A tick's or a load's values taken off: the value blocks only they used go to the trash, as they have since T9. */
+function trashValuesOff(db: Database, rowId: string, now: number): void {
+  for (const id of clearValues(db, rowId, now)) statement(db, 'INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?, ?)').run(id, now)
 }
 
 function insertValue(db: Database, rowId: string, cell: { value: string; refBlockId: string | null; position: number }, now: number): void {
@@ -258,12 +269,12 @@ function setField(db: Database, blockId: string, m: Mapping, done: boolean, now:
       db.prepare('UPDATE blocks SET content = ?, updated_at = ? WHERE id = ?').run(text, now, only.ref_block_id)
       db.prepare('UPDATE block_property_values SET value = ?, updated_at = ? WHERE id = ?').run(text, now, only.id)
     } else {
-      clearValues(db, rowId, now)
+      trashValuesOff(db, rowId, now)
       insertValue(db, rowId, { value: text, refBlockId: newValueBlock(db, text, now), position: 0 }, now)
     }
   } else {
     const target = done ? present(m.done) : present(m.todo)
-    clearValues(db, rowId, now)
+    trashValuesOff(db, rowId, now)
     insertValue(db, rowId, { value: target.label, refBlockId: target.id, position: 0 }, now)
   }
   db.prepare('UPDATE blocks SET updated_at = ? WHERE id = ?').run(now, blockId)
@@ -276,10 +287,17 @@ function fieldHolds(db: Database, blockId: string, m: Mapping, optionId: string)
   return values.length === 1 && present(values[0]).ref_block_id === optionId
 }
 
-/** Put a field back as a snapshot found it: the undo of a tick or an untick. */
+/**
+ * Put a field back as a snapshot found it: the undo of a tick or an untick.
+ * A value block the tick made goes for good with its rows, as an undo takes
+ * what its step made (`take-away.ts`; backlog #1852): before, it went to the
+ * trash with no place, which the Trash never listed and a load dropped.
+ */
 function restoreFieldSnapshot(db: Database, snap: TaskFieldSnapshot, now: number): void {
   const rowId = fieldRowFor(db, snap.blockId, snap.propertyId, now)
-  clearValues(db, rowId, now)
+  const kept = new Set(snap.values.map((v) => v.refBlockId))
+  const made = clearValues(db, rowId, now).filter((id) => !kept.has(id))
+  if (made.length > 0) deleteTaken(db, made)
   snap.values.forEach((v, i) => {
     if (v.refBlockId !== null) {
       statement(db, 'DELETE FROM trash WHERE block_id = ?').run(v.refBlockId)
@@ -515,7 +533,7 @@ function pinned(db: Database, setting: TagTaskSetting): TagTaskSetting {
  */
 export function setTagTask(ctx: Ctx, tagId: string, requested: TagTaskSetting | null): SetTagTaskResult {
   const { db } = ctx
-  const now = nowMs()
+  const now = clockNow()
   const tag = liveTagName(db, tagId)
   if (requested !== null && requested.mode !== 'on' && requested.mode !== 'off') {
     throw AppError.invalidInput(`unknown task mode: ${String(requested.mode)}`)
@@ -546,7 +564,7 @@ export function setTagTask(ctx: Ctx, tagId: string, requested: TagTaskSetting | 
 /** Put fields back as snapshots found them: the undo of a tick (O8, T9). */
 export function restoreTaskFields(ctx: Ctx, snapshots: TaskFieldSnapshot[]): void {
   const { db } = ctx
-  const now = nowMs()
+  const now = clockNow()
   db.transaction(() => {
     for (const snap of snapshots) restoreFieldSnapshot(db, snap, now)
   })()
@@ -570,7 +588,7 @@ export function undoTagTask(ctx: Ctx, tagId: string | null, receipt: SetTagTaskR
 export function undoTagTaskSteps(ctx: Ctx, tagId: string | null, receipt: SetTagTaskResult): WriteSteps<void> {
   const { db } = ctx
   function* steps(): Generator<number, void, void> {
-    const now = nowMs()
+    const now = clockNow()
     if (tagId !== null) {
       if (receipt.before === null) db.prepare('DELETE FROM tag_tasks WHERE tag_id = ?').run(tagId)
       else {

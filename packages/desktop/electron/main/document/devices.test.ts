@@ -36,7 +36,8 @@ import { addTag, deleteTag, renameTag } from '../services/tag-edits.js'
 import { createBlock, setBlockNote, setTaskState, updateBlock } from '../services/block-edits.js'
 import { addTagProperty } from '../services/tag-schema.js'
 import { ensureTagContainer } from '../services/tag-blocks.js'
-import { addPropertyValue, getBlockProperties, hideBlockField } from '../services/block-properties.js'
+import { addPropertyValue, getBlockProperties } from '../services/block-properties.js'
+import { hideBlockField } from '../services/value-removal.js'
 import { createPropertyDefinition, updatePropertyDefinition } from '../services/property-definitions.js'
 import { getOrCreateDate } from '../services/calendar-dates.js'
 import type { Ctx } from '../services/context.js'
@@ -955,7 +956,15 @@ describe('a computer new to the workspace (EA13c, §8)', () => {
     ['named with an older base', 'whole'],
   ] as const
   const cases = CASES.flatMap(([files, joined]) => Array.from({ length: SEEDS }, (_, seed) => [files, joined, seed] as const))
+  afterEach(() => {
+    vi.useRealTimers()
+  })
   it.each(cases)("joins the document from the base and the logs, and reads as the others once it takes their writes: files %s, read %s (seed %i)", async (files, joined, seed) => {
+    // The app's clock pinned and still, so every write shares one millisecond.
+    // The walk read the real clock until #1848: this is the minute the run that
+    // failed then stamped its rows with. No moment tried changed its outcome.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(Date.UTC(2026, 11, 21, 9, 49))
     await withDevices(async (a, b) => {
       // A while of writes on both, each taking the other's, as before the new one comes.
       const walks = [walkOps(a.ctx, seeded(0x1a1 + seed), { calendar: false }), walkOps(b.ctx, seeded(0x1b1 + seed), { calendar: false })]

@@ -17,10 +17,11 @@ import {
   type BlockWithPlacement,
   type ContentKind,
   type Block,
+  now as clockNow,
 } from '@aleph/shared'
 import { normalizeNote, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, FIELDS_KIND } from '@aleph/org'
 import { takeDeferredLabels, deferLabels, keepRelabelReceipt, relabelRename } from './labels.js'
-import { AppError, builtSql, nowMs, withBuilt, type Ctx } from './context.js'
+import { AppError, builtSql, withBuilt, type Ctx } from './context.js'
 import { canonicalizeContentLinks, soleLinkTarget } from './canonical.js'
 import { isSchemaBlock } from './schema-blocks.js'
 import { isCalendarBlock, assertNotIntoCalendar } from './calendar-blocks.js'
@@ -56,7 +57,7 @@ export function setBlockNote(
   if (placed === 0 && normalized !== '') {
     throw AppError.invalidInput('a block with no place in the outline cannot hold a note')
   }
-  db.prepare('UPDATE blocks SET note = ?, updated_at = ? WHERE id = ?').run(normalized, at ?? nowMs(), id)
+  db.prepare('UPDATE blocks SET note = ?, updated_at = ? WHERE id = ?').run(normalized, at ?? clockNow(), id)
   ctx.requestOrgSync()
   return normalized
 }
@@ -94,7 +95,7 @@ export function setTaskState(
   if (row === undefined) throw AppError.notFound(id)
   const parents = db.prepare('SELECT DISTINCT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL').pluck().all(id) as string[]
   if (state !== null) assertCanBeTask(ctx, id, row.kind, parents.length)
-  const now = at ?? nowMs()
+  const now = at ?? clockNow()
   const before = (db.prepare('SELECT task_state FROM blocks WHERE id = ?').pluck().get(id) as TaskState | null) ?? null
   // A tick on a repeating task moves its dates on and leaves it to do, as
   // Emacs does (docs/plans/datetime.md, DT3): the box and its fields stay.
@@ -194,7 +195,7 @@ export function createBlock(
   const underProperties = parentId === PROPERTIES_BLOCK_ID
   if (underProperties) assertDefinitionNameFree(db, content, null)
 
-  const now = given.at ?? nowMs()
+  const now = given.at ?? clockNow()
   const createdAt = given.created ?? now
   const blockId = given.id ?? newBlockId(createdAt)
   const placementId = given.placementId ?? randomUUID()
@@ -250,11 +251,13 @@ export function updateBlock(
    * `at`: the time the window wrote it, a text written at the key (P4).
    * `origin`: the block's origin the write sets, exactly, in place of the
    * mark your edit leaves: a paste that fills an empty row, and its undo (F6).
+   * `kindBefore`: the kind the row had before a change of kind this text goes
+   * with (a formula made or unmade, FX2), which its labels follow from (#1730).
    */
-  { labels = 'now', at, origin }: { labels?: 'now' | 'later' | 'keep'; at?: number; origin?: string | null } = {},
+  { labels = 'now', at, origin, kindBefore }: { labels?: 'now' | 'later' | 'keep'; at?: number; origin?: string | null; kindBefore?: string | null } = {},
 ): Block {
   const { db } = ctx
-  const now = at ?? nowMs()
+  const now = at ?? clockNow()
 
   // A year's, a month's or a day's heading is its date: the calendar names
   // it, and the folder of org files writes each year and month in a file
@@ -303,7 +306,8 @@ export function updateBlock(
 
   writeText(ctx, { id, content, blockType, now, origin, changed: priorContent !== content })
 
-  const written: Written = { id, content, priorContent, priorKind, now, isTagRow: isTagRow > 0, isCode }
+  const labelsKind = kindBefore === undefined ? priorKind : kindBefore
+  const written: Written = { id, content, priorContent, priorKind, labelsKind, now, isTagRow: isTagRow > 0, isCode }
   followTemplates(ctx, written)
 
   const block = readBlockRow(db, id)
@@ -327,6 +331,8 @@ interface Written {
   content: string
   priorContent: string | null | undefined
   priorKind: string | null
+  /** The kind the labels read the name under before the write: `priorKind`, or the one a kind change with the text left. */
+  labelsKind: string | null
   now: number
   isTagRow: boolean
   isCode: boolean
@@ -383,16 +389,17 @@ function followTemplates(ctx: Ctx, w: Written): void {
 /** The labels, definition keys, Library filing and boxes that follow a text write. */
 function followText(ctx: Ctx, w: Written, labels: 'now' | 'later' | 'keep'): void {
   const { db } = ctx
-  const { id, content, priorContent, priorKind, now, isCode } = w
+  const { id, content, priorContent, priorKind, labelsKind, now, isCode } = w
   // The labels that follow the block's main name, on mentions and on values
   // (./labels.ts). A typing save defers them to the edit's end; any other
-  // write relabels from the text they still read; a swap of names
-  // (./other-names.ts) relabels nothing.
+  // write relabels from the text they still read, under the kind it had; a
+  // swap of names (./other-names.ts) relabels nothing.
   // What the relabel changed is kept for the step that records this write
   // (`takeRelabelReceipt`); `keep` is undo's, which puts labels back itself.
   const labelsFrom = takeDeferredLabels(db, id) ?? priorContent ?? ''
   if (labels === 'later') deferLabels(db, id, labelsFrom)
-  keepRelabelReceipt(db, id, labels === 'now' ? relabelRename(db, id, labelsFrom, content, priorKind, now) : undefined)
+  const relabel = () => relabelRename(db, id, { content: labelsFrom, kind: labelsKind }, { content, kind: priorKind }, now)
+  keepRelabelReceipt(db, id, labels === 'now' ? relabel() : undefined)
 
   // If this block is a property definition, update block_properties.key
   // for all properties referencing this definition.

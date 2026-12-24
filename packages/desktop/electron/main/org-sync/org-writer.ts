@@ -47,7 +47,7 @@ import { STEP_COSTS, fileCost, landNow, primesFirst, tooLargeForAStep, type Step
 import { readIndexZone, readOrgFileRecords } from '../org-file-state.js'
 import { definitionKeys } from './serialize-data.js'
 import { renderFolder } from './sync.js'
-import { deferredLabelsFrom } from '../services/labels.js'
+import { deferredLabels, deferredLabelsFrom } from '../services/labels.js'
 import { clearBehind, recordWrittenNames, writtenName } from '../services/labels-behind.js'
 import { statement } from '../db/statements.js'
 import { quoteIdent } from '../db/sql.js'
@@ -280,6 +280,8 @@ export interface SaveAsk {
   keys: Array<[string, string]> | null
   /** Files the save takes whatever the writes reached. */
   forced: string[]
+  /** Each block a typing defers the labels of, with the text they still read: the job's render defers them too (#1789). */
+  deferred: Array<[string, string]>
 }
 
 /**
@@ -912,7 +914,7 @@ export class OrgWriter {
         this.relabel = relabel
         this.named = named
         this.unsaved = unsaved
-        this.giveBack({ recorded, keys: null, forced: [] })
+        this.giveBack({ recorded, keys: null, forced: [], deferred: [] })
         return null
       }
       this.keys = reached.keys
@@ -1106,6 +1108,7 @@ export class OrgWriter {
       recorded: forced?.trash === true ? { ...recorded, globals: true } : recorded,
       keys: this.keys === null ? null : [...this.keys],
       forced: [...(forced?.paths ?? [])],
+      deferred: deferredLabels(this.db),
     }
   }
 

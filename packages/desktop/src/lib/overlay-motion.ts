@@ -77,9 +77,11 @@ export function leaveAsCopy(el: HTMLElement): void {
       removed = true
       copy.remove()
     }
+    // Only the leave's own clock counts. A scrolling list's edge fade
+    // (`overlay-scroll-fade`, D87) runs on its scroll, which a copy never moves, so it never ends.
     const leaving = copy
       .getAnimations({ subtree: true })
-      .filter((a) => a.effect?.getComputedTiming().endTime !== Infinity)
+      .filter((a) => a.timeline === document.timeline && a.effect?.getComputedTiming().endTime !== Infinity)
     if (leaving.length === 0) {
       remove()
       return

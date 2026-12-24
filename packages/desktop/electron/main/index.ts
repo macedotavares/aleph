@@ -4,12 +4,14 @@
 // open its index caught up with its org file, with the debounced writer
 // behind it (./workspace-session.ts), register IPC, and open the window.
 
+// The app's clock, set before any module below reads the time (./clock-start.ts).
+import './clock-start.js'
 import { Connections } from './connections.js'
 import { Places } from './places.js'
 import { MapPieces, pieceOf, type FetchWeb } from './map/map-pieces.js'
 import { openFreeMapBase } from './map/openfreemap.js'
 import { startTileCuts } from './map/tile-cuts.js'
-import { MAP_SCHEME } from '@aleph/shared'
+import { clockOffsetArg, MAP_SCHEME } from '@aleph/shared'
 import { IS_MAC, QUITS_WITH_LAST_WINDOW, WINDOW_MATERIAL, windowControls } from './platform.js'
 import { app, BrowserWindow, ipcMain, nativeTheme, net, protocol, screen, session as electronSession, shell } from 'electron'
 import { WORKSPACE_LEFT_OUT_CHANNEL, WORKSPACE_RELOADED_CHANNEL, WORKSPACE_UNREAD_CHANNEL } from './ipc/graph-changed.js'
@@ -56,6 +58,7 @@ import { SNAPSHOT_QUIT_WAIT_MS } from './org-sync/snapshot.js'
 import { installAudit } from './audit.js'
 import { setAppPage } from './app-page.js'
 import { guardWindows } from './window-guard.js'
+import { watchPageEnds } from './page-ends.js'
 import { appName, readBundleMeta, refusedChannelsData } from './channel.js'
 
 // The efficiency audit's counters, before anything they count runs
@@ -80,10 +83,25 @@ if (typeof __ALEPH_VERSION__ !== 'undefined') {
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const RENDERER_DEV_URL = process.env['ELECTRON_RENDERER_URL']
 const RENDERER_FILE = path.join(__dirname, '../renderer/index.html')
+/** The plain page a window stops on when its page process keeps ending (./page-ends.ts). */
+const STOPPED_FILE = path.join(__dirname, '../renderer/window-gone.html')
 
 // Every window stays on Aleph's page, and every channel answers it alone (S1, ./app-page.ts).
 setAppPage(RENDERER_DEV_URL ?? pathToFileURL(RENDERER_FILE).href)
 guardWindows()
+
+let session: WorkspaceSession | null = null
+
+// A window whose page process ends loads its page again, and stops on a plain
+// page when it ends three times in a minute (backlog #1822, ./page-ends.ts).
+watchPageEnds({
+  log: () => session?.getCtx()?.activity ?? null,
+  stoppedPage: (hash) => {
+    const page = RENDERER_DEV_URL === undefined ? pathToFileURL(STOPPED_FILE) : new URL('window-gone.html', RENDERER_DEV_URL)
+    page.hash = hash
+    return page.href
+  },
+})
 
 // The renderer shows a workspace's attachments over `aleph-asset:` URLs
 // (A1, docs/plans/attachments.md): the dev build loads over HTTP, so
@@ -100,7 +118,6 @@ protocol.registerSchemesAsPrivileged([
   { scheme: MAP_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
 ])
 
-let session: WorkspaceSession | null = null
 /** The app's preferences, read once at bootstrap. */
 let appPreferences: PreferenceStore | null = null
 /** The connections you turn on (docs/plans/mcp-and-api.md). */
@@ -287,6 +304,8 @@ const WEB_PREFERENCES = {
   nodeIntegration: false,
   sandbox: true,
   backgroundThrottling: !BACKGROUND,
+  // The app clock's offset, which the preload hands the window (./clock-start.ts).
+  additionalArguments: [clockOffsetArg()],
 }
 
 /** The renderer, at `hash` when given: `capture` is the quick-capture window (W2), `window` a second window (W1). */
@@ -423,7 +442,7 @@ function bootstrap(): void {
   const startRebuild: StartRebuild = job => jobs.run({ kind: 'rebuild', ...job })
   // And the phone's snapshot (EA12b).
   const startSnapshots: StartSnapshots = (indexPath, folder, db) =>
-    startSnapshotThread({ workerPath: path.join(__dirname, 'snapshot-worker.js'), indexPath, folder, db })
+    startSnapshotThread({ workerPath: path.join(__dirname, 'snapshot-worker.js'), indexPath, folder, db, appDataDir })
   // And the Graph's places' texts (EA14d, part 5).
   const startPlaces: StartPlaces = (indexPath, db) => placesThread({ workerPath: path.join(__dirname, 'places-worker.js'), indexPath, db })
   const current = createWorkspaceSession(

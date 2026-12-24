@@ -10,15 +10,34 @@
 // (`trashShown`, `trash-render.ts`), so the node is filed in the Library as
 // it goes: the Trash shows it, and Restore brings it back to the Library,
 // where nothing naming it marks it an orphan. The undo takes that entry away
-// again, so the node is the value's alone, as it was.
+// again, so the node is the value's alone, as it was. The Trash names the
+// row and the field the node left, from `trash.value_from`, which the trash
+// file keeps as `:TRASHED_FIELD:` (docs/plans/restore-puts-links-back.md).
+//
+// A field hidden by its × takes all its values at once, and each by the same
+// rule (backlog #1840): before, its plain delete left such a node with no
+// place, and a load of the saved files dropped it.
 
-import { LIBRARY_BLOCK_ID, type FieldAddress, type PropertyValue, type RebindText, type ReboundValue, type RemovedValue } from '@aleph/shared'
+import {
+  LIBRARY_BLOCK_ID,
+  now as clockNow,
+  type FieldAddress,
+  type HiddenBlockField,
+  type PropertyValue,
+  type RebindText,
+  type ReboundValue,
+  type RemovedValue,
+  type TrashValueFrom,
+} from '@aleph/shared'
+import { valueFromColumn } from '@aleph/org'
+import type { Database } from 'better-sqlite3'
 import type { Ctx } from './context.js'
 import { statement } from '../db/statements.js'
 import { inFieldSql } from './node-places.js'
 import { updateBlock } from './block-edits.js'
-import { addPropertyValue, rebindPropertyValueRef, removePropertyValue } from './block-properties.js'
-import { fileInLibrary } from './library-filing.js'
+import { addPropertyValue, putFieldRowsBack, rebindPropertyValueRef, removePropertyValue } from './block-properties.js'
+import { fileInLibrary, reconcileLibraryFilingOf } from './library-filing.js'
+import { isBoundOn } from './tag-fields.js'
 import { restoreBlock, trashBlock } from './trash.js'
 
 const PLUCK = { pluck: true }
@@ -29,12 +48,85 @@ const PLUCK = { pluck: true }
  */
 export function removeValue(ctx: Ctx, valueId: string, trashNode: boolean): RemovedValue {
   const node = statement(ctx.db, 'SELECT ref_block_id FROM block_property_values WHERE id = ?', PLUCK).get(valueId) as string | null | undefined
+  const from = valueFromOf(ctx.db, valueId)
   removePropertyValue(ctx, valueId)
   if (!trashNode || node === null || node === undefined) return { trashed: null }
-  if (!livesNowhere(ctx, node) || !holdsAnything(ctx, node)) return { trashed: null }
+  return { trashed: trashLeftNode(ctx, node, from) ? node : null }
+}
+
+/**
+ * The rule a removed value's node goes by, once the value is gone: to the
+ * Trash when nothing else holds it and it holds something, filed in the
+ * Library as it goes, its trash row naming the row and field it left. True
+ * when it went.
+ */
+function trashLeftNode(ctx: Ctx, node: string, from: TrashValueFrom | null): boolean {
+  if (!livesNowhere(ctx, node) || !holdsAnything(ctx, node)) return false
   fileInLibrary(ctx.db, node)
   trashBlock(ctx, node)
-  return { trashed: node }
+  if (from !== null) keepValueFrom(ctx.db, node, from)
+  return true
+}
+
+/**
+ * × on a field of this block. Its values and its row go, and each node a
+ * value named goes by the rule of a value the user removes (`removeValue`):
+ * one the field alone held goes to the Trash when it holds something. A
+ * field a tag of the block binds is then hidden on this block
+ * (`block_hidden_fields`, the block's `:HIDDEN:` line), whichever tag binds
+ * it, until "+ field" in the tray shows it again; the tag's other blocks
+ * keep it. The mark stays while no tag binds the field, so a tag taken off
+ * and put back keeps it hidden. A field no tag binds just goes.
+ */
+export function hideBlockField(ctx: Ctx, blockId: string, propertyId: string | null, key: string | null = null): HiddenBlockField {
+  const { db } = ctx
+  const now = clockNow()
+  const receipt: HiddenBlockField = { blockId, propertyId, key, row: null, values: [], hidden: false, trashed: [] }
+  db.transaction(() => {
+    // A key no property defines is found by its name: it has no property id to find it by.
+    const row = (
+      propertyId === null
+        ? db.prepare('SELECT * FROM block_properties WHERE block_id = ? AND property_id IS NULL AND key = ?').get(blockId, key)
+        : db.prepare('SELECT * FROM block_properties WHERE block_id = ? AND property_id = ?').get(blockId, propertyId)
+    ) as Record<string, unknown> | undefined
+    if (row !== undefined) {
+      receipt.row = row
+      receipt.values = db.prepare('SELECT * FROM block_property_values WHERE property_id = ? ORDER BY position').all(row['id']) as Array<
+        Record<string, unknown>
+      >
+      const first = receipt.values[0]
+      const from = first === undefined ? null : valueFromOf(db, first['id'] as string)
+      db.prepare('DELETE FROM block_property_values WHERE property_id = ?').run(row['id'])
+      db.prepare('DELETE FROM block_properties WHERE id = ?').run(row['id'])
+      // The nodes its values named have one place fewer, and one the field alone held goes as a removed value's does.
+      const named = [...new Set(receipt.values.flatMap((v) => (v['ref_block_id'] === null ? [] : [v['ref_block_id'] as string])))]
+      reconcileLibraryFilingOf(ctx, named)
+      receipt.trashed = named.filter((node) => trashLeftNode(ctx, node, from))
+    }
+    if (propertyId !== null && isBoundOn(db, blockId, propertyId)) {
+      receipt.hidden =
+        db.prepare('INSERT OR IGNORE INTO block_hidden_fields (block_id, property_id, created_at) VALUES (?, ?, ?)').run(blockId, propertyId, now).changes > 0
+    }
+  })()
+  ctx.requestOrgSync()
+  return receipt
+}
+
+/**
+ * Undo of `hideBlockField`, in one step: the nodes it put in the Trash come
+ * back out of it as a removed value's undo brings its node back, the field's
+ * rows come back as they were, and it shows again.
+ */
+export function unhideBlockField(ctx: Ctx, receipt: HiddenBlockField): void {
+  const { db } = ctx
+  db.transaction(() => {
+    if (receipt.hidden && receipt.propertyId !== null) {
+      db.prepare('DELETE FROM block_hidden_fields WHERE block_id = ? AND property_id = ?').run(receipt.blockId, receipt.propertyId)
+    }
+    for (const node of receipt.trashed) bringBackRemovedNode(ctx, node)
+    if (receipt.row !== null) putFieldRowsBack(ctx, receipt.row, receipt.values)
+  })()
+  ctx.requestOrgSync()
 }
 
 /**
@@ -99,6 +191,8 @@ export function rebindValue(
     }
 
     const old = statement(db, 'SELECT ref_block_id FROM block_property_values WHERE id = ?', PLUCK).get(valueId) as string | null | undefined
+    // The value's row stays: its row and field are the same after the rebind.
+    const from = valueFromOf(db, valueId)
     const rebound = rebindPropertyValueRef(ctx, valueId, newRefBlockId, label, fromTrash)
     if (entered === null || entered.replace(/[\u200B\uFEFF]/gu, '').trim() === '' || old === null || old === undefined) {
       return { ...rebound, replaced: null }
@@ -111,8 +205,29 @@ export function rebindValue(
     setText(ctx, old, entered)
     fileInLibrary(db, old)
     trashBlock(ctx, old)
+    if (from !== null) keepValueFrom(db, old, from)
     return { trashed: old, replaced }
   })()
+}
+
+/**
+ * The row and the field a value's node left, kept on its trash row for the
+ * Trash to name. One helper builds the column, so a session's and a load's
+ * match byte for byte. Called by the two removals and by the undo of the
+ * Trash's Restore (`trash-relink.ts`).
+ */
+export function keepValueFrom(db: Database, nodeId: string, from: TrashValueFrom): void {
+  statement(db, 'UPDATE trash SET value_from = ? WHERE block_id = ? AND root_id IS NULL').run(valueFromColumn(from), nodeId)
+}
+
+/** The row and the field that hold the value `valueId`; null when it is gone. */
+function valueFromOf(db: Database, valueId: string): TrashValueFrom | null {
+  const row = statement(
+    db,
+    'SELECT bp.block_id AS holder, bp.property_id AS field, bp.key AS key FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE v.id = ?',
+  ).get(valueId) as { holder: string; field: string | null; key: string } | undefined
+  if (row === undefined) return null
+  return { holderId: row.holder, fieldId: row.field, key: row.field === null ? row.key : null }
 }
 
 /** The node's text set, its kind kept. */

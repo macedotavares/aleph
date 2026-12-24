@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { present, type FilterNode } from '@aleph/shared'
+import { FILE_FORMULA_OPTIONS, formatOrgLink, formulaStoredText, linkPieces, present, type FilterNode } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
@@ -188,6 +188,79 @@ describe('Keep it where it is', () => {
       for (const copy of receipt.copies) expect(isTrashed(ctx, copy.copyId)).toBe(true)
       expect(serializeWorkspace(ctx.db)).toBe(before)
     })
+  })
+})
+
+describe('Delete everywhere’s plain node for a value', () => {
+  const valueOf = (ctx: Ctx) =>
+    ctx.db
+      .prepare('SELECT v.value, v.ref_block_id AS ref FROM block_property_values v JOIN block_properties p ON p.id = v.property_id WHERE p.block_id = ?')
+      .get(MEETING) as {
+      value: string
+      ref: string
+    }
+
+  it('holds the label of its own the value showed, which the value follows, and undo puts the label back (#1809)', async () => {
+    const source = SOURCE.replace(`:client: [[id:${ALPHA}][Alpha]]`, `:client: [[id:${ALPHA}][Our first client]]`)
+    await withCtx((ctx) => {
+      const before = serializeWorkspace(ctx.db)
+      expect(valueOf(ctx).value).toBe('Our first client')
+      const receipt = dissolveLibraryNode(ctx, ALPHA, true)
+      const value = valueOf(ctx)
+      expect(contentOf(ctx, value.ref)).toBe('Our first client')
+      expect(value.value).toBe('')
+      expect(fields(ctx, MEETING)).toEqual([['client', ['Our first client']]])
+      undissolveLibraryNode(ctx, receipt)
+      expect(valueOf(ctx)).toEqual({ value: 'Our first client', ref: ALPHA })
+      expect(serializeWorkspace(ctx.db)).toBe(before)
+    }, source)
+  })
+
+  it('holds a code block’s label, its first line, when the value follows the node (#1810)', async () => {
+    await withCtx((ctx) => {
+      ctx.db.prepare("UPDATE blocks SET kind = 'code', content = ? WHERE id = ?").run('first line\n  * an item\nlast line\n', ALPHA)
+      expect(valueOf(ctx).value).toBe('')
+      const before = serializeWorkspace(ctx.db)
+      const receipt = dissolveLibraryNode(ctx, ALPHA, true)
+      const value = valueOf(ctx)
+      expect(contentOf(ctx, value.ref)).toBe('first line')
+      expect(value.value).toBe('')
+      undissolveLibraryNode(ctx, receipt)
+      expect(valueOf(ctx)).toEqual({ value: '', ref: ALPHA })
+      expect(serializeWorkspace(ctx.db)).toBe(before)
+    })
+  })
+
+  // Backlog #1850: a label whose characters form Org's markup becomes text
+  // that reads as the label did, its markers as written.
+  it('leaves a mention and a label of the value’s own whose characters form markup reading as the label did', async () => {
+    const source = SOURCE.replace(`:client: [[id:${ALPHA}][Alpha]]`, `:client: ${formatOrgLink(ALPHA, 'C++ vs +C+')}`).replace(
+      `*** see [[id:${ALPHA}][Alpha]] here`,
+      `*** see ${formatOrgLink(ALPHA, 'a *starred* word')} here`,
+    )
+    await withCtx((ctx) => {
+      const before = serializeWorkspace(ctx.db)
+      const see = idByText(ctx, 'see')
+      const receipt = dissolveLibraryNode(ctx, ALPHA, true)
+      expect(linkPieces(contentOf(ctx, see))).toEqual([{ kind: 'text', text: 'see a *starred* word here', em: [] }])
+      expect(linkPieces(contentOf(ctx, valueOf(ctx).ref))).toEqual([{ kind: 'text', text: 'C++ vs +C+', em: [] }])
+      undissolveLibraryNode(ctx, receipt)
+      expect(serializeWorkspace(ctx.db)).toBe(before)
+    }, source)
+  })
+
+  it('holds a formula’s name and a code block’s first line as written, when the value follows the node (#1850)', async () => {
+    const nodes = [
+      ['formula', formulaStoredText('+C+ =1', FILE_FORMULA_OPTIONS), '+C+'],
+      ['code', '*ptr* = x\nmore\n', '*ptr* = x'],
+    ] as const
+    for (const [kind, content, shown] of nodes) {
+      await withCtx((ctx) => {
+        ctx.db.prepare('UPDATE blocks SET kind = ?, content = ? WHERE id = ?').run(kind, content, ALPHA)
+        dissolveLibraryNode(ctx, ALPHA, true)
+        expect(linkPieces(contentOf(ctx, valueOf(ctx).ref)), kind).toEqual([{ kind: 'text', text: shown, em: [] }])
+      })
+    }
   })
 })
 

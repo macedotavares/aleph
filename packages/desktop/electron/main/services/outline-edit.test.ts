@@ -607,7 +607,7 @@ describe('a gesture made at the key', () => {
     // since 2026-11-19 (docs/plans/exact-clones.md, revised).
     const random = seeded(0x9ab4)
     // Per-tag field settings and formula rows (FX2) change nothing a gesture reads: left out, the walk keeps its tuned path.
-    const { ops, at, pick } = walkOps(ctx, random, { tagSettings: false, formulas: false })
+    const { ops, at, pick } = walkOps(ctx, random, { tagSettings: false, formulas: false, restores: false })
     // A row a gesture puts under a new parent fills its status from the row
     // above (docs/plans/field-from-parent.md): the window sends the move with
     // its token, and the row's disc lands with the change set.
@@ -1671,7 +1671,7 @@ describe('a configuration row at the key', () => {
     // 0xc0f1 fell short of the tag-split count. (0xc10c too, and found a difference after a refused move until backlog
     // #155: a row of a tag's second Template moved into the first.)
     const random = seeded(0xc112)
-    const { ops, at, pick } = walkOps(ctx, random)
+    const { ops, at, pick } = walkOps(ctx, random, { restores: false })
     const kindOf = (id: string | null) => (id === null ? null : ((db.prepare('SELECT kind FROM blocks WHERE id = ?').pluck().get(id) as string | null | undefined) ?? null))
     // A container has one place: the row above it in every list that shows it.
     const parentOf = (id: string) => (db.prepare('SELECT parent_id FROM placements WHERE block_id = ? ORDER BY rowid LIMIT 1').pluck().get(id) as string | null | undefined) ?? null

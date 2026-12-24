@@ -22,10 +22,10 @@
 // its own, which a reload in one go drives to its end inside one
 // (`reloadByHeading`), and the session's write line a slice a tick when
 // they are many (`reloadByFilesLong`, `services/write-line.ts`).
-import type { Database, Statement } from 'better-sqlite3'
+import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
 import { ANCHOR_IDS, HOME_FILE, LIBRARY_BLOCK_ID, TAGS_BLOCK_ID, indexToKey, parsePreamble } from '@aleph/org'
-import { addToSet, generateNKeysBetween, present } from '@aleph/shared'
+import { addToSet, generateNKeysBetween, present, now as clockNow } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import type { PendingChildren } from '../services/tag-children.js'
 import { behindNote, followBehind, listBehind, writtenName } from '../services/labels-behind.js'
@@ -39,6 +39,8 @@ import { type WorkspaceTexts, type Reloaded, type ReloadPlan, type ReloadOptions
 import { readSteps, ownOf, defOf, bindingsByTag, sameFields, keysReadDifferently, spansFiles, rowsBetween, blocksBetween } from './reload-read.js'
 import { settleSteps } from './reload-settle.js'
 import { trashedStamps } from './reload-trash.js'
+import { recordsDiffer, trashSeed } from '../services/trash-held.js'
+import { putPlacesInOrder } from './place-order.js'
 
 /** The rows a heading owns, besides its block and its places. */
 const OWN_TABLES: ReadonlyArray<[table: string, column: string]> = [
@@ -150,7 +152,7 @@ export function* planReloadSteps(
   after: WorkspaceTexts,
   opts: ReloadOptions = {},
 ): Generator<void, Reloaded | ReloadPlan, void> {
-  const now = opts.now ?? Date.now()
+  const now = opts.now ?? clockNow()
   /** The files the texts hold, when they are some of the folder's. */
   const reads = opts.scope
   // The same texts: nothing to read. A rebuild behind the window whose
@@ -261,7 +263,9 @@ export function* planReloadSteps(
     }
   }
 
-  const trashChanged = [...a.trashed].some(([id, at]) => b.trashed.get(id) !== at) || [...b.trashed.keys()].some((id) => !a.trashed.has(id))
+  // An entry's time, or its records (docs/plans/restore-puts-links-back.md), read differently.
+  const entryChanged = (id: string, at: number) => b.trashed.get(id) !== at || recordsDiffer(a, b, id)
+  const trashChanged = [...a.trashed].some(([id, at]) => entryChanged(id, at)) || [...b.trashed.keys()].some((id) => !a.trashed.has(id))
   // The preamble is home.org's top: a read without it leaves the index's.
   const readsPreamble = reads === undefined || reads.files.has(HOME_FILE)
   const preamble = parsePreamble(after.text)
@@ -478,13 +482,13 @@ export function* planReloadSteps(
     // The trash's entries, as the trash file and the org file give them.
     const unseed = db.prepare('DELETE FROM trash WHERE block_id = ?')
     for (const id of b.trashed.keys()) if (!a.trashed.has(id)) unseed.run(id)
-    const seed = db.prepare('INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?, ?)')
-    for (const [id, at] of [...a.trashed].reverse()) if (b.trashed.get(id) !== at) seed.run(id, at)
+    const seed = trashSeed(db, a, true)
+    for (const [id, at] of [...a.trashed].reverse()) if (entryChanged(id, at)) seed(id, at)
     // Two in one minute, in the file's order, once the file gained or moved one (#105).
     if (trashChanged)
       seedInFileOrder(
         db,
-        [...a.trashed].filter(([id, at]) => b.trashed.get(id) !== at),
+        [...a.trashed].filter(([id, at]) => entryChanged(id, at)),
         opts.scope?.trash ?? after.trash,
         seed,
       )
@@ -648,30 +652,21 @@ export function* planReloadSteps(
     followBehind(db, behindNote(db), now, own)
 
     // The places of a block in several, in the file's order.
-    if (reorder.size > 0) {
-      const of = db.prepare('SELECT * FROM placements WHERE block_id = ? ORDER BY rowid')
-      const drop = db.prepare('DELETE FROM placements WHERE id = ?')
-      let looked = 0
-      for (const id of reorder) {
-        if (looked > 0 && looked % LIST_STEP === 0) yield done()
-        looked++
-        const rows = of.all(id) as Array<Record<string, unknown> & { parent_id: string }>
-        const order = present(a.placesOf.get(id)).split('\n')
-        const rank = (r: { parent_id: string }) => {
-          const i = order.indexOf(r.parent_id)
-          return i === -1 ? order.length : i
-        }
-        const sorted = rows
+    let looked = 0
+    for (const id of reorder) {
+      if (looked > 0 && looked % LIST_STEP === 0) yield done()
+      looked++
+      const order = present(a.placesOf.get(id)).split('\n')
+      const rank = (r: { parent_id: string | null }) => {
+        const i = order.indexOf(r.parent_id ?? '')
+        return i === -1 ? order.length : i
+      }
+      putPlacesInOrder(db, id, (rows) =>
+        rows
           .map((r, i) => ({ r, i }))
           .sort((x, y) => rank(x.r) - rank(y.r) || x.i - y.i)
-          .map((e) => e.r)
-        if (sorted.every((r, i) => r === rows[i])) continue
-        for (const r of rows) drop.run(r['id'])
-        for (const r of sorted) {
-          const cols = Object.keys(r)
-          statement(db, `INSERT INTO placements (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`).run(...cols.map((c) => r[c]))
-        }
-      }
+          .map((e) => e.r),
+      )
     }
 
     const written = Math.floor(size * WRITES_SHARE)
@@ -742,7 +737,7 @@ function placesOf(a: Read, b: Read, own: ReadonlySet<string>, went: ReadonlySet<
  * text, where a read in part holds only some of a minute's entries. A
  * minute out of order is seeded again, oldest first.
  */
-function seedInFileOrder(db: Database, seeded: ReadonlyArray<readonly [string, number]>, trash: string, seed: Statement): void {
+function seedInFileOrder(db: Database, seeded: ReadonlyArray<readonly [string, number]>, trash: string, seed: (id: string, at: number) => void): void {
   if (seeded.length === 0) return
   const stamps = trashedStamps(trash)
   const minutes = new Map<string, number>()
@@ -757,6 +752,6 @@ function seedInFileOrder(db: Database, seeded: ReadonlyArray<readonly [string, n
     // Those the index holds as entries: one the org file holds is no entry.
     const ids = all.filter((id) => rowids.has(id))
     if (ids.every((id, i) => i === 0 || present(rowids.get(id)) < present(rowids.get(present(ids[i - 1]))))) continue
-    for (const id of [...ids].reverse()) seed.run(id, at)
+    for (const id of [...ids].reverse()) seed(id, at)
   }
 }

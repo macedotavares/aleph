@@ -16,7 +16,7 @@ import { getBlock } from './block-reads.js'
 import { addTag, removeTag } from './tag-edits.js'
 import { createBlock, updateBlock } from './block-edits.js'
 import { createLinkTarget } from './mention-links.js'
-import { generateKeyBetween, present } from '@aleph/shared'
+import { FAVORITES_BLOCK_ID, generateKeyBetween, present } from '@aleph/shared'
 import type { Ctx } from './context.js'
 import { deleteRendering, deleteRenderings } from './delete-rendering.js'
 import { dissolveLibraryNode, libraryNodeUsage, undissolveLibraryNode } from './library-dissolve.js'
@@ -31,7 +31,7 @@ import {
   sortLibrary,
 } from './library-filing.js'
 import { createPlacement, movePlacement, removePlacement } from './placement-edits.js'
-import { pinBlock } from './favorites.js'
+import { pinBlock, unpinBlock } from './favorites.js'
 import { getChildren } from './child-rows.js'
 import { restoreBlock, restoreBlocks, trashBlock, trashBlocks } from './trash.js'
 import { withoutPropertyDrawers } from '../org-sync/test-support.js'
@@ -458,6 +458,52 @@ describe('deleteRendering', () => {
     })
   })
 
+  // A pin is no place: taken off a row whose other place is under a deleted
+  // row, it leaves the row in the Trash with that row, and a row under it
+  // placed elsewhere too leaves the Library, as a load of the files reads
+  // them; put back, as an undo puts it, both come back (backlog #1811).
+  describe('a pin taken off a row under a deleted row', () => {
+    const pinnedUnderDeleted = (ctx: Ctx) => {
+      const alpha = idOf(ctx, 'Alpha')
+      const kept = createBlock(ctx, 'A row its pin keeps', null, alpha, 'a0').block.id
+      pinBlock(ctx, kept)
+      const below = createBlock(ctx, 'A row under it', null, kept, 'a0').block.id
+      createPlacement(ctx, below, idOf(ctx, 'Beta'), 'a0')
+      expect(inLibrary(ctx, below)).toBe(true)
+      trashBlock(ctx, alpha)
+      expect(isTrashed(ctx, kept)).toBe(false)
+      return { alpha, kept, below }
+    }
+    const heldUnder = (ctx: Ctx, blockId: string) => ctx.db.prepare('SELECT root_id FROM trash WHERE block_id = ?').pluck().get(blockId)
+
+    it('leaves the row in the Trash with its deleted parent, and the row under it out of the Library', () => {
+      withCtx(ctx => {
+        const { alpha, kept, below } = pinnedUnderDeleted(ctx)
+        const pin = ctx.db.prepare('SELECT id, position FROM placements WHERE block_id = ? AND parent_id = ?').get(kept, FAVORITES_BLOCK_ID) as {
+          id: string
+          position: string
+        }
+        expect(deleteRendering(ctx, pin.id)).toEqual({ kind: 'detached', isReference: false, unpinned: null })
+        expect(heldUnder(ctx, kept)).toBe(alpha)
+        expect(inLibrary(ctx, below)).toBe(false)
+        expect(isTrashed(ctx, below)).toBe(false)
+        // The undo puts the pin back under its id.
+        createPlacement(ctx, kept, FAVORITES_BLOCK_ID, pin.position, { isReference: false, placementId: pin.id })
+        expect(isTrashed(ctx, kept)).toBe(false)
+        expect(inLibrary(ctx, below)).toBe(true)
+      })
+    })
+
+    it('does the same when the row is unpinned', () => {
+      withCtx(ctx => {
+        const { alpha, kept, below } = pinnedUnderDeleted(ctx)
+        unpinBlock(ctx, kept)
+        expect(heldUnder(ctx, kept)).toBe(alpha)
+        expect(inLibrary(ctx, below)).toBe(false)
+      })
+    })
+  })
+
   it('refuses a Library row: that is a dissolve', () => {
     withCtx(ctx => {
       expect(() => deleteRendering(ctx, placementUnder(ctx, LONELY, LIBRARY))).toThrow(/dissolve/)
@@ -574,6 +620,37 @@ describe('deleting a Library row', () => {
       undissolveLibraryNode(ctx, receipt)
       expect(isTrashed(ctx, alpha)).toBe(false)
       expect(serializeWorkspace(ctx.db)).toBe(before)
+    })
+  })
+
+  // What it changed is kept for the Trash's Restore (docs/plans/restore-puts-links-back.md).
+  const unlinkedOf = (ctx: Ctx, id: string) =>
+    ctx.db.prepare('SELECT unlinked FROM trash WHERE block_id = ? AND root_id IS NULL').pluck().get(id) as string | null | undefined
+
+  it('Delete everywhere keeps what it changed on the node’s trash row; Keep plain copies keeps nothing', () => {
+    withCtx(ctx => {
+      const { alpha, mention } = setUp(ctx)
+      const receipt = dissolveLibraryNode(ctx, alpha, true)
+      const task = idOf(ctx, 'Task')
+      const plainId = present(receipt.values[0]).plainId
+      expect(unlinkedOf(ctx, alpha)).toBe(
+        JSON.stringify({ mentions: [{ blockId: mention, before: `see [[id:${alpha}][Alpha]] here` }], values: [{ holderId: task, plainId }] }),
+      )
+    })
+    withCtx(ctx => {
+      dissolveLibraryNode(ctx, LONELY)
+      expect(isTrashed(ctx, LONELY)).toBe(true)
+      expect(unlinkedOf(ctx, LONELY)).toBeNull()
+    })
+  })
+
+  it('undo of Delete everywhere leaves no record', () => {
+    withCtx(ctx => {
+      const { alpha } = setUp(ctx)
+      const receipt = dissolveLibraryNode(ctx, alpha, true)
+      undissolveLibraryNode(ctx, receipt)
+      expect(unlinkedOf(ctx, alpha)).toBeUndefined()
+      expect(ctx.db.prepare('SELECT COUNT(*) FROM trash WHERE unlinked IS NOT NULL').pluck().get()).toBe(0)
     })
   })
 

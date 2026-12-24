@@ -1,4 +1,4 @@
-import type { ChildrenWindowRead, ClearedTemplateMark, EntriesWindowRead, KeepTrailRequest, MoveFill, OutlineEdit, OwnTagRole, RebindText, RemovedRow, ReplaceTrailPathRequest, WorkspaceReload, LongWriteProgress, WorkspaceOp, UnreadFile } from '@aleph/shared'
+import type { TrashRestoreUndo, ChildrenWindowRead, ClearedTemplateMark, EntriesWindowRead, KeepTrailRequest, MoveFill, OutlineEdit, OwnTagRole, RebindText, RemovedRow, ReplaceTrailPathRequest, WorkspaceReload, LongWriteProgress, WorkspaceOp, UnreadFile } from '@aleph/shared'
 import type {
   HiddenBlockField,
   RestoreReceipt,
@@ -143,11 +143,23 @@ export class RecordedLocalDataService implements LocalDataService {
   onLongWrite(callback: (progress: LongWriteProgress) => void) { return this.raw.onLongWrite(callback) }
   // A cancel writes nothing it keeps: the write it stops leaves no step (EA15d part 4).
   cancelLongWrite(id: number) { return this.raw.cancelLongWrite(id) }
-  /** Restore from the Trash view (TV1): one undo step, none for a tag that joined a live tag of its name and is gone. */
+  /**
+   * Restore from the Trash view (TV1): one undo step, none for a tag that
+   * joined a live tag of its name and is gone. The links it put back, and
+   * the row and field a value's entry left, go in the step, so its undo
+   * takes them out again (docs/plans/restore-puts-links-back.md).
+   */
   async restoreFromTrash(blockId: string) {
-    const restored = await this.raw.restoreBlock(blockId)
-    if (restored.joinedInto === null) historyStore.run({ kind: 'restoreFromTrash', blockId }, blockId)
+    // The typing so far is a step of its own, before the Restore's.
+    flushTextEdit()
+    const restored = await this.raw.restoreFromTrash(blockId)
+    const { relinked, from } = restored
+    // The rows it relinked show their links, open in an editor too.
+    if (relinked !== null) mirrorBlockTexts(relinked.mentions.map((m) => ({ id: m.blockId, content: m.linked })), (id, content) => { historyStore.rebaseText(id, content) })
+    if (restored.joinedInto === null) historyStore.run({ kind: 'restoreFromTrash', blockId, ...(relinked ? { relinked } : {}), ...(from ? { from } : {}) }, blockId)
+    return restored
   }
+  unrestoreFromTrash(undo: TrashRestoreUndo) { return this.raw.unrestoreFromTrash(undo) }
   // Gone for good: no undo step, as the view asks first.
   deleteForGood(ids: string[]) { return this.raw.deleteForGood(ids) }
   emptyTrash() { return this.raw.emptyTrash() }
@@ -667,9 +679,11 @@ export class RecordedLocalDataService implements LocalDataService {
       beforeHeader = prev.codeHeader ?? null
     } catch { /* why: a block that can't be read has no before; the raw call below raises the real error. */ }
     await this.raw.setBlockKind(blockId, kind)
+    // What its labels changed, for undo to put back (backlog #1730).
+    const receipt = await this.raw.takeRelabelReceipt(blockId)
     // A code block's header goes with its kind (C3), so undo brings it back.
     push(
-      { kind: 'setBlockKind', blockId, before, after: kind, ...(beforeHeader !== null ? { beforeHeader } : {}) },
+      { kind: 'setBlockKind', blockId, before, after: kind, labels: receipt ? [receipt] : [], ...(beforeHeader !== null ? { beforeHeader } : {}) },
       blockId,
     )
   }

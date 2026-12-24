@@ -99,14 +99,32 @@ nonisolated enum TagColors {
     static func bullet(_ values: [String?]) -> Color {
         let tints = values.compactMap { $0.flatMap(tint) }
         guard tints.count > 1 else { return paint(values.first { $0.flatMap(tint) != nil } ?? nil).bullet }
+        let mixed = blend(tints)
+        return Color(light: bulletOf(mixed.light, ghost: ghostLight).hex, dark: bulletOf(mixed.dark, ghost: ghostDark).hex)
+    }
+
+    /// The mix of several tints, an equal share each (`blendTagTints`): nested oklch mixes,
+    /// the k-th taking 1/k. One tint comes back as it is. `tints` is not empty.
+    static func blend(_ tints: [(light: OKLCH, dark: OKLCH)]) -> (light: OKLCH, dark: OKLCH) {
         var light = tints[0].light
         var dark = tints[0].dark
-        for k in 2...tints.count {
+        for k in stride(from: 2, through: tints.count, by: 1) {
             let share = Double(k - 1) / Double(k)
             light = OKLCH.mix(light, share, tints[k - 1].light)
             dark = OKLCH.mix(dark, share, tints[k - 1].dark)
         }
-        return Color(light: bulletOf(light, ghost: ghostLight).hex, dark: bulletOf(dark, ghost: ghostDark).hex)
+        return (light, dark)
+    }
+
+    /// A link's ink and line for a tint, as the desktop derives them (`.inline-link` in
+    /// `outliner.css`): the ink is the tint over the row's ink, 22 % ink in the light theme and
+    /// 26 % in the dark (`--tint-press`), and the line the tint at 32 % and 42 % (`--tint-soft`)
+    /// over the surface, both mixed in oklab.
+    static func link(_ tint: (light: OKLCH, dark: OKLCH)) -> (ink: Color, edge: Color) {
+        (
+            Color(light: OKLCH.washed(tint.light, 0.78, on: OKLCH(hex: 0x15161e)).hex, dark: OKLCH.washed(tint.dark, 0.74, on: OKLCH(hex: 0xe8e9f2)).hex),
+            Color(light: OKLCH.washed(tint.light, 0.32, on: surfaceLight).hex, dark: OKLCH.washed(tint.dark, 0.42, on: surfaceDark).hex)
+        )
     }
 
     /// One stop of the halo's ring: where it stands round the circle, 0 at 12
@@ -326,19 +344,59 @@ nonisolated enum Face {
         .custom(name("GeistMono", weight), size: size(of: style), relativeTo: style)
     }
 
+    /// The Mac's modifier keys in code (backlog #1821): Geist Mono has no ⌃ ⌘ ⌥,
+    /// and the system's stand-ins draw them at about two thirds of a letter's
+    /// height, so they come from the desktop's subset of JetBrains Mono, 'Aleph
+    /// Keys' (`Fonts/AlephKeys.ttf`, made by `scripts/keys-font.py`), which
+    /// draws them near a capital's height. ⇧ is Geist Mono's own, as on the Mac.
+    static let keysName = "AlephKeys-Regular"
+    static let keyCharacters: Set<Character> = ["\u{2303}", "\u{2318}", "\u{2325}"]
+
+    static func keys(_ style: Font.TextStyle) -> Font {
+        .custom(keysName, size: size(of: style), relativeTo: style)
+    }
+
+    /// `code` with each modifier key Geist Mono lacks set in the keys' face, at `style`'s size.
+    static func keyed(_ code: AttributedString, _ style: Font.TextStyle) -> AttributedString {
+        var out = code
+        var i = out.characters.startIndex
+        while i < out.characters.endIndex {
+            let next = out.characters.index(after: i)
+            if keyCharacters.contains(out.characters[i]) { out[i..<next].font = keys(style) }
+            i = next
+        }
+        return out
+    }
+
     /// The tag icon, the desktop's, as one glyph at U+E000 one em of the
     /// text it stands in, its gap to the name inside its advance
     /// (`Fonts/AlephTag.ttf`, made by `scripts/tag-glyph-font.py`).
     static let tagGlyph = "\u{E000}"
 
-    static func tagIcon(_ style: Font.TextStyle) -> Font {
-        .custom("AlephTag-Regular", size: size(of: style), relativeTo: style)
+    /// The tag icon's font at `scale` of `style`'s size, scaled with it.
+    static func tagIcon(_ style: Font.TextStyle, scale: CGFloat = 1) -> Font {
+        .custom("AlephTag-Regular", size: size(of: style) * scale, relativeTo: style)
     }
 
-    /// The UIKit font for a navigation bar's titles.
+    /// The UIKit font for a navigation bar's titles: Geist at the style's default size, scaled
+    /// with the text size the person sets, live (backlog #1806).
     static func uiText(_ style: UIFont.TextStyle, weight: Font.Weight) -> UIFont {
-        UIFont(name: name("Geist", weight), size: UIFont.preferredFont(forTextStyle: style).pointSize)
-            ?? .preferredFont(forTextStyle: style)
+        let base = barPointSize(style, category: .large)
+        guard let font = UIFont(name: name("Geist", weight), size: base) else { return .preferredFont(forTextStyle: style) }
+        return UIFontMetrics(forTextStyle: style).scaledFont(for: font)
+    }
+
+    /// The bar's title in the titles' face (backlog #1881): Aleph Title at the style's default size
+    /// times 29/26, as `title` is, scaled with the text size the person sets, live.
+    static func uiTitle(_ style: UIFont.TextStyle) -> UIFont {
+        let base = barPointSize(style, category: .large) * 29 / 26
+        guard let font = UIFont(name: "AlephTitle-SemiBold", size: base) else { return .preferredFont(forTextStyle: style) }
+        return UIFontMetrics(forTextStyle: style).scaledFont(for: font)
+    }
+
+    /// A bar title's size in points at a text size.
+    static func barPointSize(_ style: UIFont.TextStyle, category: UIContentSizeCategory) -> CGFloat {
+        UIFont.preferredFont(forTextStyle: style, compatibleWith: UITraitCollection(preferredContentSizeCategory: category)).pointSize
     }
 
     private static func name(_ family: String, _ weight: Font.Weight) -> String {
@@ -350,8 +408,9 @@ nonisolated enum Face {
         }
     }
 
-    private static func size(of style: Font.TextStyle) -> CGFloat {
-        let ui: UIFont.TextStyle = switch style {
+    /// UIKit's text style for a SwiftUI one.
+    static func uiStyle(_ style: Font.TextStyle) -> UIFont.TextStyle {
+        switch style {
         case .largeTitle: .largeTitle
         case .title: .title1
         case .title2: .title2
@@ -364,7 +423,10 @@ nonisolated enum Face {
         case .caption2: .caption2
         default: .body
         }
+    }
+
+    private static func size(of style: Font.TextStyle) -> CGFloat {
         // The size at the default Dynamic Type, which `relativeTo` scales.
-        return UIFont.preferredFont(forTextStyle: ui, compatibleWith: UITraitCollection(preferredContentSizeCategory: .large)).pointSize
+        UIFont.preferredFont(forTextStyle: uiStyle(style), compatibleWith: UITraitCollection(preferredContentSizeCategory: .large)).pointSize
     }
 }

@@ -13,14 +13,15 @@
 // the filled values. It holds what the file holds, as a load would read it
 // back: what the last save left out (an empty day, the rows under a trashed
 // block) stays out, and so do the Trash, graph positions, widths, activity,
-// and a view's settings beyond the order it gives. Times go to the minute,
+// and a list's view, but for its order and what `snapshot-view.ts` carries. Times go to the minute,
 // as the file keeps them.
 //
 // Every search node's results follow the build, off the save path: each
 // query takes a turn of the event loop of its own, and a clause by meaning
 // asks the vectors the Mac already holds. So does each filtered list's
 // filter (docs/plans/view-filter.md), the rows it shows under each node,
-// from the session's keeper (`services/list-filter.ts`).
+// from the session's keeper (`services/list-filter.ts`), and each Cards
+// list's cards after them (`snapshot-cards.ts`).
 //
 // When (your answer, 2026-10-20): 10 s after the last save, at most 60 s
 // after the first save it hasn't taken, after a reload from the file, at
@@ -60,11 +61,15 @@ import { CODE_KIND,
   type SnapshotFilter,
   type SnapshotList,
   type SnapshotNode, type SnapshotRun, type SnapshotStopped,
-  type TagColorValue, type BlockView, present, typedPieces } from '@aleph/shared'
+  type TagColorValue, type BlockView, present, typedPieces, now as clockNow } from '@aleph/shared'
 import { placementKey, type SerializeData } from '@aleph/org'
 import { loadSerializeData } from './serialize-data.js'
 import { snapshotDate, snapshotField } from './snapshot-dates.js'
 import { withFieldTables } from './snapshot-fields.js'
+import { withRelations } from './snapshot-relations.js'
+import { withTemplates } from './snapshot-template.js'
+import { formulaNodesOf, withFormulas, withLists } from './snapshot-formulas.js'
+import { snapshotView } from './snapshot-view.js'
 import type { SnapshotBuilds, SnapshotBuilt, SnapshotWorked } from './snapshot-builds.js'
 import { readOrgFileState, unwrittenBlocks } from '../org-file-state.js'
 import { writeCopyText } from '../workspace-files.js'
@@ -80,10 +85,13 @@ import { batchPlaceCounts, cloneRule } from '../services/clone-rule.js'
 import { batchLinkOnlyTargets } from '../services/complete-rows.js'
 import { executeSearchQuery } from '../services/search.js'
 import { getSearchQuery } from '../services/search-queries.js'
+import { formulaLinks } from '../services/formula-snapshot-reads.js'
 import { getBlockView, placeInView } from '../services/views.js'
 import { ComputedReads, computedFieldsOf, withComputed, type ComputedValues } from './snapshot-computed.js'
 import { inlineNodesOf, inlineValues, inlineValuesNow, withInline, type InlineRead, type InlineValues } from './snapshot-inline.js'
 import { snapshotCode } from './snapshot-code.js'
+import { withSearchLines } from './snapshot-search.js'
+import { cardListsOf, cardsNow, cardsOf, withCards, type CardsWorked } from './snapshot-cards.js'
 import { withWeb, type SnapshotWeb } from './snapshot-web.js'
 
 /** How long after the last save the snapshot waits for quiet. */
@@ -144,8 +152,11 @@ function runOf(p: LinkPiece): SnapshotRun {
     case 'file':
       return { t: 'file', s: p.label, path: p.path, ...em }
     // A formula in a sentence as its plain text, its value filled at the write (FX5 2.17, `snapshot-inline.ts`).
-    case 'formula':
-      return { t: 'text', s: inlineFormulaText(p.body), formula: {}, ...em }
+    case 'formula': {
+      // With the nodes it links to, which list its row under Mentioned in (backlog #1838).
+      const links = formulaLinks(p.body)
+      return { t: 'text', s: inlineFormulaText(p.body), formula: links.length > 0 ? { links } : {}, ...em }
+    }
   }
 }
 
@@ -303,8 +314,12 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
     if (!readViews.has(id)) readViews.set(id, getBlockView(db, id))
     return readViews.get(id) ?? null
   }
-  const rowsOf = (parent: string): NonNullable<SnapshotNode['rows']> => {
-    let ids = (data.children.get(parent) ?? []).filter(id => reached.has(id))
+  // A list's rows as its view shows them, and those it hides (done tasks under
+  // Done hidden), in the file's order: the list's structure, which a day's
+  // Template rows are matched against (backlog #1586).
+  const rowsOf = (parent: string): { rows: NonNullable<SnapshotNode['rows']>; hidden: string[] } => {
+    const all = (data.children.get(parent) ?? []).filter(id => reached.has(id))
+    let ids = all
     const view = viewOf(parent)
     if (view !== null && ids.length > 0) {
       ids = placeInView(ctx, view, ids.map(id => viewRow(data, id, parent)))
@@ -312,7 +327,8 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
         .sort((a, b) => (a.row.view?.rank ?? a.index) - (b.row.view?.rank ?? b.index))
         .map(e => e.row.block.id)
     }
-    return ids.map(id => {
+    const shown = new Set(ids)
+    const rows = ids.map(id => {
       const ref = data.referencePlacements.has(placementKey(id, parent))
       const c = counts.get(id)
       const target = linkOnly.get(id)
@@ -320,6 +336,7 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
       const clone = cloneRule(parent, ref, c) || cloneRule(parent, false, t)
       return { id, ...(clone ? { clone: true as const } : {}) }
     })
+    return { rows, hidden: all.filter(id => !shown.has(id)) }
   }
 
   const fields = new Map(data.propDefs.map(def => [def.id, snapshotField(def, typeOf(def.type))] as const))
@@ -342,7 +359,7 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
     const node: SnapshotNode = { title: text.title, created: toMinute(created), updated: toMinute(updated ?? created) }
     if (text.runs !== undefined) node.runs = text.runs
     if (kind !== undefined) node.kind = kind
-    Object.assign(node, snapshotDate(kind, content), snapshotCode(kind, data.codeHeaders.get(id)))
+    Object.assign(node, snapshotDate(kind, content), snapshotCode(kind, data.codeHeaders.get(id), content))
     const note = data.notes.get(id)
     if (note !== undefined && note !== '') node.note = note
     const task = data.taskStates.get(id)
@@ -369,15 +386,17 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
         if (f.field.startsWith('key:') && !fields.has(f.field)) fields.set(f.field, { name: f.field.slice(4), type: 'free', multi: true })
       }
     }
-    const rows = rowsOf(id)
+    const { rows, hidden } = rowsOf(id)
     if (rows.length > 0) node.rows = rows
-    const layout = viewOf(id)?.layout
-    if (layout !== undefined && layout !== 'outline') node.layout = layout
+    if (hidden.length > 0) node.hiddenRows = hidden
+    Object.assign(node, snapshotView(id, viewOf(id), fields))
     if (orphans.has(id)) node.orphan = true
     const madeAt = madeAtOf.get(id)
     if (madeAt !== undefined && reached.has(madeAt)) node.madeAt = madeAt
     nodes[id] = node
   }
+
+  withSearchLines(db, nodes)
 
   const days = new Map<string, string>()
   for (const d of listCalendarDays(db)) {
@@ -399,9 +418,9 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
     })
   }
 
-  return withFieldTables(db, data.propDefs, {
+  return withTemplates(db, data, withRelations(db, withFieldTables(db, data.propDefs, {
     version: 1,
-    writtenAt: Date.now(),
+    writtenAt: clockNow(),
     orgSha256: record.sha256,
     resultsSha256: '',
     roots: {
@@ -416,7 +435,7 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
     tags: Object.fromEntries(tags),
     fields: Object.fromEntries(fields),
     nodes,
-  })
+  })))
 }
 
 // --- the search results -------------------------------------------------------------
@@ -464,11 +483,6 @@ export async function searchResults(
 /** The search nodes a snapshot holds, which `searchResults` runs. */
 export function searchNodesOf(snapshot: GraphSnapshot): string[] {
   return Object.entries(snapshot.nodes).flatMap(([id, node]) => (node.kind === 'search' ? [id] : []))
-}
-
-/** The formula nodes a snapshot holds, whose results the formulas' keeper answers (FX2, 2.10). */
-export function formulaNodesOf(snapshot: GraphSnapshot): string[] {
-  return Object.entries(snapshot.nodes).flatMap(([id, node]) => (node.kind === FORMULA_KIND ? [id] : []))
 }
 
 /**
@@ -541,43 +555,6 @@ export function withResults(
   return snapshot
 }
 
-/** `snapshot` with each formula node `formulas` names holding its result, as the keeper holds it (FX2, 2.10). */
-export function withFormulas(snapshot: GraphSnapshot, formulas: ReadonlyMap<string, SnapshotFormula>): GraphSnapshot {
-  for (const [id, formula] of formulas) {
-    const node = Object.hasOwn(snapshot.nodes, id) ? snapshot.nodes[id] : undefined
-    if (node?.kind === FORMULA_KIND) node.formula = { ...formula }
-  }
-  return snapshot
-}
-
-/**
- * `snapshot` with each formula node `lists` names carrying its list's first
- * items (FX6, docs/plans/fx6-nodes-and-lists.md D30): the nodes the snapshot
- * holds as its `results`, the plain values as its formula's `items`, and
- * how many items it leaves out as its formula's `more`. Only a formula
- * holding a value takes one, so call it after `withFormulas`.
- */
-export function withLists(snapshot: GraphSnapshot, lists: ReadonlyMap<string, SnapshotList>): GraphSnapshot {
-  for (const [id, list] of lists) {
-    const node = Object.hasOwn(snapshot.nodes, id) ? snapshot.nodes[id] : undefined
-    if (node?.kind !== FORMULA_KIND || node.formula?.value === undefined) continue
-    const more = list.more + listOnto(snapshot, node, node.formula, list)
-    if (more > 0) node.formula.more = more
-  }
-  return snapshot
-}
-
-/** One formula's list set on its node; the count of its nodes the snapshot doesn't hold. */
-function listOnto(snapshot: GraphSnapshot, node: SnapshotNode, formula: SnapshotFormula, list: SnapshotList): number {
-  if (list.of === 'values') {
-    if (list.items.length > 0) formula.items = [...list.items]
-    return 0
-  }
-  const held = list.ids.filter((item) => Object.hasOwn(snapshot.nodes, item))
-  if (held.length > 0) node.results = held
-  return list.ids.length - held.length
-}
-
 // --- the file -----------------------------------------------------------------------
 
 function isGraphSnapshot(raw: unknown): raw is GraphSnapshot {
@@ -636,7 +613,7 @@ async function readSnapshotShas(folder: string): Promise<{ orgSha256: string; re
 }
 
 /** `snapshot` as the file `.aleph/snapshot.json`, through a temporary file renamed over it; the marker of a stop goes. */
-export function writeSnapshot(folder: string, snapshot: GraphSnapshot, now: number = Date.now()): void {
+export function writeSnapshot(folder: string, snapshot: GraphSnapshot, now: number = clockNow()): void {
   snapshot.writtenAt = now
   writeCopyText(folder, SNAPSHOT_FILE, `${JSON.stringify(snapshot)}\n`)
   rmSync(join(folder, SETTINGS_DIR, SNAPSHOT_STOPPED_FILE), { force: true })
@@ -660,7 +637,7 @@ export function snapshotStopped(db: Database, limit: number = snapshotLimit()): 
  * the limit rewrites no synced file at each save. `snapshot.json` stays as
  * it was.
  */
-export function writeSnapshotStopped(folder: string, stopped: { blocks: number; limit: number }, now: number = Date.now()): void {
+export function writeSnapshotStopped(folder: string, stopped: { blocks: number; limit: number }, now: number = clockNow()): void {
   const path = join(folder, SETTINGS_DIR, SNAPSHOT_STOPPED_FILE)
   try {
     const found = JSON.parse(readFileSync(path, 'utf8')) as Partial<SnapshotStopped>
@@ -711,6 +688,8 @@ interface SnapshotRan {
   computed: ComputedValues
   inline: InlineValues
   lists: ReadonlyMap<string, SnapshotList>
+  /** Each Cards list's cards, worked out after the searches (backlog #1773). */
+  cards: CardsWorked
 }
 
 /**
@@ -787,12 +766,12 @@ export class SnapshotWriter {
     this.saved()
   }
 
-  /** The named formulas' results from the session's keeper, with the properties' values, the sentences' formulas and the formulas' lists worked out. */
-  private workedOf(formulaNodes: readonly string[], computed: ComputedValues, inline: InlineValues, lists: ReadonlyMap<string, SnapshotList>): SnapshotWorked {
-    return { formulas: this.session.formulas?.(formulaNodes) ?? new Map(), inline, computed, lists }
+  /** The named formulas' results from the session's keeper, with the properties' values, the sentences' formulas, the formulas' lists and the cards worked out. */
+  private workedOf(formulaNodes: readonly string[], ran: Omit<SnapshotRan, 'results' | 'filters'>): SnapshotWorked {
+    return { formulas: this.session.formulas?.(formulaNodes) ?? new Map(), inline: ran.inline, computed: ran.computed, lists: ran.lists, cards: ran.cards }
   }
 
-  /** A run's searches, filters, properties' values, sentences' formulas and formulas' lists, each in its turn; null when it was stopped. */
+  /** A run's searches, filters, properties' values, sentences' formulas, formulas' lists and cards, each in its turn; null when it was stopped. */
   private async ranOf(ctx: Ctx, snapshot: SnapshotBuilt, stop: () => boolean, kept: SnapshotKept | null): Promise<SnapshotRan | null> {
     const results = await searchResults(ctx, snapshot.searchNodes, stop, kept)
     const filters = results === null ? null : await filterResults(ctx, snapshot.filteredLists, stop)
@@ -800,20 +779,23 @@ export class SnapshotWriter {
     const inline = computed === null ? null : await inlineValues(ctx, snapshot.inlineNodes, this.session.inline, stop)
     // The formulas' lists; none without a keeper.
     const lists = inline === null ? null : await (this.session.lists?.(ctx, snapshot.formulaNodes, stop) ?? NO_LISTS)
-    return results === null || filters === null || computed === null || inline === null || lists === null ? null : { results, filters, computed, inline, lists }
+    // The cards after the searches: a search node's are its results.
+    const cards = results === null || lists === null ? null : await cardsOf(ctx, snapshot.cardLists, results, stop)
+    return results === null || filters === null || computed === null || inline === null || lists === null || cards === null ? null : { results, filters, computed, inline, lists, cards }
   }
 
-  /** What a run works out, read with no time to wait: the properties' values as the keeper's columns hold them, the sentences and the long lists for a quarter second at most. */
-  private readNow(ctx: Ctx, snapshot: SnapshotBuilt): Pick<SnapshotRan, 'computed' | 'inline' | 'lists'> {
+  /** What a run works out, read with no time to wait: the properties' values as the keeper's columns hold them, and the sentences, the long lists and the cards (by the last run's results) for a quarter second at most each. */
+  private readNow(ctx: Ctx, snapshot: SnapshotBuilt): Omit<SnapshotRan, 'results' | 'filters'> {
     return {
       computed: this.computed.valuesNow(ctx, snapshot.computedFields),
       inline: inlineValuesNow(ctx, snapshot.inlineNodes, this.session.inline),
       lists: this.session.listsNow?.(ctx, snapshot.formulaNodes) ?? NO_LISTS,
+      cards: cardsNow(ctx, snapshot.cardLists, this.results ?? new Map()),
     }
   }
 
   /** A save landed, or a reload: the snapshot follows within its quiet, and its wait. */
-  saved(now: number = Date.now()): void {
+  saved(now: number = clockNow()): void {
     if (this.closed) return
     this.first ??= now
     this.last = now
@@ -870,9 +852,11 @@ export class SnapshotWriter {
       const fields = computedFieldsOf(ctx.db, snapshot)
       const formulaNodes = formulaNodesOf(snapshot)
       const lists = this.session.listsNow?.(ctx, formulaNodes) ?? NO_LISTS
-      const worked = this.workedOf(formulaNodes, this.computed.valuesNow(ctx, fields), inlineValuesNow(ctx, inlineNodesOf(snapshot), this.session.inline), lists)
+      const cards = cardsNow(ctx, cardListsOf(snapshot), this.results ?? new Map())
+      const worked = this.workedOf(formulaNodes, { computed: this.computed.valuesNow(ctx, fields), inline: inlineValuesNow(ctx, inlineNodesOf(snapshot), this.session.inline), lists, cards })
       const listed = withResults(snapshot, this.results ?? new Map(), this.resultsSha, filters, new Set(filteredListsOf(ctx.db, snapshot)))
-      writeSnapshot(this.session.folder, withWeb(withComputed(withInline(withLists(withFormulas(listed, worked.formulas), lists), worked.inline), fields, worked.computed), this.session.web()))
+      const formulas = withComputed(withInline(withLists(withFormulas(listed, worked.formulas), lists), worked.inline), fields, worked.computed)
+      writeSnapshot(this.session.folder, withWeb(withCards(formulas, cards), this.session.web()))
     } catch (err) {
       console.error('[snapshot] the last snapshot could not be written:', err)
     }
@@ -916,9 +900,9 @@ export class SnapshotWriter {
         this.resultsSha = snapshot.orgSha256
       }
       this.keptResults()
-      // Late: the properties' values as the keeper's columns hold them now, and the sentences read for a quarter second at most.
-      const { computed, inline, lists } = run ?? this.readNow(ctx, snapshot)
-      await builds.write(this.results ?? new Map(), this.resultsSha, this.session.web(), this.filters ?? new Map(), this.workedOf(snapshot.formulaNodes, computed, inline, lists))
+      // Late: the properties' values as the keeper's columns hold them now, and the sentences and the cards read for a quarter second at most.
+      const worked = run ?? this.readNow(ctx, snapshot)
+      await builds.write(this.results ?? new Map(), this.resultsSha, this.session.web(), this.filters ?? new Map(), this.workedOf(snapshot.formulaNodes, worked))
     } catch (err) {
       console.error('[snapshot] the last snapshot could not be written:', err)
     } finally {
@@ -979,12 +963,12 @@ export class SnapshotWriter {
         putBack()
         return
       }
-      const { results, filters, computed, inline, lists } = ran
+      const { results, filters } = ran
       this.results = results
       this.filters = filters
       this.resultsSha = snapshot.orgSha256
       const written = performance.now()
-      await builds.write(results, snapshot.orgSha256, this.session.web(), filters, this.workedOf(snapshot.formulaNodes, computed, inline, lists))
+      await builds.write(results, snapshot.orgSha256, this.session.web(), filters, this.workedOf(snapshot.formulaNodes, ran))
       console.log(
         `[snapshot] written: built in ${Math.round(built)} ms, ${results.size} searches and ${filters.size} filters in ` +
           `${Math.round(written - searched)} ms, written in ${Math.round(performance.now() - written)} ms`,
@@ -994,7 +978,7 @@ export class SnapshotWriter {
     } finally {
       this.running = false
       // Saves made while it ran start the next.
-      if (!this.closed && this.first !== null) this.arm(Date.now())
+      if (!this.closed && this.first !== null) this.arm(clockNow())
     }
   }
 }

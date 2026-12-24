@@ -22,16 +22,32 @@ nonisolated enum RowText {
     /// (docs/plans/web-link-pill.md).
     /// A search's result passes `marks`, what it found, and `from`, where its
     /// text starts (`MatchLine.cut`), both in UTF-16 offsets of the text.
+    /// `keys` is the face the modifier keys outside code take (`RowFace.keys`).
     static func text(
         of node: SnapshotNode, tags: [String: Tag], icons: [String: UIImage] = [:], isTag: Bool = false, showTags: Bool = true,
-        marks: [Range<Int>] = [], from: Int = 0, linkIcon: (String) -> String? = { _ in nil }
+        marks: [Range<Int>] = [], from: Int = 0, calendarName: String? = nil, linkIcon: (String) -> String? = { _ in nil },
+        linkLook: (String) -> LinkLook.Look = { _ in .accent }, keys: Font? = nil
     ) -> Text {
-        pieces(of: node, tags: tags, isTag: isTag, showTags: showTags, marks: marks, from: from, linkIcon: linkIcon).reduce(Text(verbatim: "")) { out, piece in
+        let pieces = pieces(of: node, tags: tags, isTag: isTag, showTags: showTags, marks: marks, from: from, calendarName: calendarName, linkIcon: linkIcon, linkLook: linkLook)
+        if let whole = joined(pieces, keys: keys) { return Text(whole) }
+        return pieces.reduce(Text(verbatim: "")) { out, piece in
             switch piece {
-            case .text(let a): Text("\(out)\(chipText(a))")
+            case .text(let a): Text("\(out)\(chipText(keys.map { RowFace.keyed(a, $0) } ?? a))")
             case .icon(let href): Text("\(out)\(icon(for: href, icons: icons))")
             }
         }
+    }
+
+    /// The pieces as one attributed string, drawn as their Texts joined would be, when none is a web link's icon, a
+    /// tag chip or inline code, which only a Text can carry (`chipText`); else nil. Texts joined by interpolation are a
+    /// localized key, whose format SwiftUI scans each time it lays the row out (backlog #1818).
+    static func joined(_ pieces: [Piece], keys: Font?) -> AttributedString? {
+        var out = AttributedString()
+        for piece in pieces {
+            guard case .text(let a) = piece, !a.runs[TagChipKey.self, CodeSpanKey.self].contains(where: { $0.0 != nil || $0.1 != nil }) else { return nil }
+            out += keys.map { RowFace.keyed(a, $0) } ?? a
+        }
+        return out
     }
 
     /// What a row's text is drawn from, in order: its text, and a mark
@@ -43,7 +59,8 @@ nonisolated enum RowText {
 
     static func pieces(
         of node: SnapshotNode, tags: [String: Tag], isTag: Bool = false, showTags: Bool = true,
-        marks: [Range<Int>] = [], from: Int = 0, linkIcon: (String) -> String? = { _ in nil }
+        marks: [Range<Int>] = [], from: Int = 0, calendarName: String? = nil, linkIcon: (String) -> String? = { _ in nil },
+        linkLook: (String) -> LinkLook.Look = { _ in .accent }
     ) -> [Piece] {
         let done = node.task == "done"
         func styled(_ run: AttributedString) -> Piece {
@@ -105,6 +122,8 @@ nonisolated enum RowText {
                     add(run.s, attributed(run), icon: href)
                 } else if formulaShown(run) != nil {
                     add(run.s, attributed(run), whole: true)
+                } else if case .link(let target) = run.kind {
+                    add(run.s, attributed(run, look: linkLook(target)))
                 } else if case .file = run.kind {
                     // A file's name, with the room the Mac's chip has on either side where a word
                     // or another name touches it. The spaces are no part of the text a search marks.
@@ -116,10 +135,18 @@ nonisolated enum RowText {
                     if room.before, o > from { out.append(styled(AttributedString(" "))) }
                     add(run.s, attributed(run))
                     if room.after, o > from { out.append(styled(AttributedString(" "))) }
+                } else if case .code = run.kind {
+                    // Its ground is drawn under it, with round corners and room on each side (`CodeGround`).
+                    var a = attributed(run)
+                    a[CodeSpanKey.self] = CodeSpan(index: i)
+                    add(run.s, a)
                 } else {
                     add(run.s, attributed(run))
                 }
             }
+        } else if let calendarName, marks.isEmpty, from == 0 {
+            // A Calendar node's heading as the Mac names it. A search's marks and cut are offsets in the heading, so a result keeps it.
+            add(node.title, AttributedString(calendarName))
         } else {
             add(node.title, AttributedString(node.title))
         }
@@ -165,9 +192,10 @@ nonisolated enum RowText {
     /// The row's text alone, its marks left out.
     static func string(
         of node: SnapshotNode, tags: [String: Tag], isTag: Bool = false, showTags: Bool = true,
-        marks: [Range<Int>] = [], from: Int = 0, linkIcon: (String) -> String? = { _ in nil }
+        marks: [Range<Int>] = [], from: Int = 0, linkIcon: (String) -> String? = { _ in nil },
+        linkLook: (String) -> LinkLook.Look = { _ in .accent }
     ) -> AttributedString {
-        pieces(of: node, tags: tags, isTag: isTag, showTags: showTags, marks: marks, from: from, linkIcon: linkIcon).reduce(into: AttributedString()) { out, piece in
+        pieces(of: node, tags: tags, isTag: isTag, showTags: showTags, marks: marks, from: from, linkIcon: linkIcon, linkLook: linkLook).reduce(into: AttributedString()) { out, piece in
             if case .text(let a) = piece { out += a }
         }
     }
@@ -300,20 +328,18 @@ nonisolated enum RowText {
         return out
     }
 
-    static func attributed(_ run: SnapshotRun) -> AttributedString {
+    static func attributed(_ run: SnapshotRun, look: LinkLook.Look = .accent) -> AttributedString {
         var a: AttributedString
         switch run.kind {
         case .text:
             a = formulaShown(run) ?? AttributedString(run.s)
         case .code:
             a = AttributedString(run.s)
-            // The desktop's 0.92 em.
+            // The desktop's 0.92 em, its modifier keys from the keys' face.
             a.font = Face.code(.callout)
-            a.backgroundColor = Ink.codeGround
+            a = Face.keyed(a, .callout)
         case .link(let id):
-            a = AttributedString(run.s)
-            a.link = url(of: id)
-            a.underlineStyle = Text.LineStyle(pattern: .solid, color: Ink.accentEdge)
+            a = link(run.s, to: id, look: look)
         case .web(let href):
             // Its site's icon goes before it (`icon`), where the ↗ went after.
             a = AttributedString(run.s)
@@ -335,6 +361,28 @@ nonisolated enum RowText {
             }
         }
         if !intent.isEmpty { a.inlinePresentationIntent = intent }
+        return a
+    }
+
+    /// A link to a node as its target's look draws it: in the target's tag colour, its line a wash of it,
+    /// or struck through and faint with no link when the target is gone, as the desktop's `.inline-link`.
+    static func link(_ text: String, to id: String, look: LinkLook.Look) -> AttributedString {
+        var a = AttributedString(text)
+        switch look {
+        case .accent:
+            a.link = url(of: id)
+            a.underlineStyle = Text.LineStyle(pattern: .solid, color: Ink.accentEdge)
+        case .tinted(let light, let dark):
+            let paint = TagColors.link((light, dark))
+            a.link = url(of: id)
+            a.foregroundColor = paint.ink
+            a.underlineStyle = Text.LineStyle(pattern: .solid, color: paint.edge)
+        case .trashed:
+            // The hairline stays under it, as on the desktop; a tap opens nothing.
+            a.foregroundColor = Ink.faint
+            a.strikethroughStyle = Text.LineStyle(pattern: .solid, color: Ink.faint)
+            a.underlineStyle = Text.LineStyle(pattern: .solid, color: Ink.accentEdge)
+        }
         return a
     }
 

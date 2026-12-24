@@ -53,7 +53,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { CLOUD_ONLY_CODE, ONLINE_ONLY_CODE, settingsEqual, type WorkspaceSettings } from '@aleph/shared'
+import { CLOUD_ONLY_CODE, ONLINE_ONLY_CODE, settingsEqual, type WorkspaceSettings, now as clockNow } from '@aleph/shared'
 import { auditScope } from './audit.js'
 import { dirname, join } from 'node:path'
 import { hashText } from './org-file-state.js'
@@ -613,7 +613,7 @@ export class WorkspaceCopies {
   }
 
   /** Image widths', covers' places', the settings' and the Graph's places' files, when they changed; the wait ends. Another computer writing the files, they wait for this one to take the role. */
-  flushLayout(now: number = Date.now()): void {
+  flushLayout(now: number = clockNow()): void {
     if (this.timer !== null) clearTimeout(this.timer)
     this.timer = null
     if (!this.layoutChanged || this.closed || !this.db.open) return
@@ -644,7 +644,7 @@ export class WorkspaceCopies {
    * when its size or time moved since the last check. The index's settings
    * before the check when it changed them; else null.
    */
-  checkSettings(now: number = Date.now()): WorkspaceSettings | null {
+  checkSettings(now: number = clockNow()): WorkspaceSettings | null {
     if (this.closed || !this.db.open || (this.role !== undefined && !this.role.writes())) return null
     try {
       const path = join(SETTINGS_DIR, SETTINGS_COPY.name)

@@ -22,6 +22,7 @@ import {
   type DocumentEntry,
   type DocumentField,
   present,
+  now as clockNow,
 } from '@aleph/shared'
 import { loro, release, type Loro } from './loro.js'
 import { listIn, recordIn, rowsIn, same } from './doc-read.js'
@@ -339,7 +340,7 @@ export class Translator {
     /** Who a move's entry names: this device. */
     private readonly device: string,
     /** When a move's entry says it was made. */
-    private readonly now: () => number = Date.now,
+    private readonly now: () => number = clockNow,
   ) {
     this.mentioning = db
       .prepare(
@@ -439,8 +440,10 @@ export class Translator {
     }
     // What a row links to, where a link decides whether it is written (a
     // day, a value's block): a row trashed, restored or turned into code
-    // links no more, or again.
-    for (const id of [...blocks]) {
+    // links no more, or again. The trash takes a row and gives it back with
+    // its links in the index, so such a row is named by the trash alone
+    // (backlog #1861).
+    for (const id of new Set([...blocks, ...get('s:trash')])) {
       for (const target of this.linked.all(id) as string[]) {
         if (reader.calendarDepth(target) !== null || reader.hasHolders(target)) blocks.add(target)
       }

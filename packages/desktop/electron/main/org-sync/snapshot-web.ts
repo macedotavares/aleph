@@ -5,7 +5,11 @@
 // app data for every workspace (`../site-icons.ts`, `../link-previews-kept.ts`)
 // and read once a snapshot, by the session. A page goes into this
 // snapshot only when one of its rows names its address: a page of another
-// workspace, or of a row since deleted, stays out of the folder.
+// workspace, or of a row since deleted, stays out of the folder. A page
+// carries its picture's path as it was kept (`../link-pictures.ts`, backlog
+// #1788): the build reads no picture file, so a picture this folder misses
+// is named still, and the phone draws that card without it until the Mac
+// shows the card here and writes it.
 
 import type { GraphSnapshot, SnapshotLinkPreview } from '@aleph/shared'
 

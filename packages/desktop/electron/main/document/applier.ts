@@ -27,7 +27,7 @@ import { DAYS_BLOCK_ID,
   generateNKeysBetween,
   labelOf,
   type DocumentEntry,
-  type DocumentValue, present } from '@aleph/shared'
+  type DocumentValue, present, now as clockNow } from '@aleph/shared'
 import { createdOfId } from '@aleph/org'
 import { asRelabel } from '../db/relabel.js'
 import { foreignKeys, type ForeignKey } from '../db/foreign-keys.js'
@@ -279,7 +279,7 @@ export class Applier {
     // document's text, a label of its own included.
     for (const [id, was] of before) {
       const rec = present(written.get(id))
-      relabelRename(db, id, was.content, textOf(id), typeof rec.own['kind'] === 'string' ? rec.own['kind'] : null, now)
+      relabelRename(db, id, was, { content: textOf(id), kind: typeof rec.own['kind'] === 'string' ? rec.own['kind'] : null }, now)
     }
     for (const [id, rec] of written) this.writeRow(id, rec, textOf(id), tagName)
     // A row's field and hidden mark name their definition by a foreign key:
@@ -492,7 +492,7 @@ export class Applier {
         row['created_at'] = had['created_at'] ?? null
         row['updated_at'] ??= had['updated_at'] ?? null
       } else {
-        row['created_at'] = createdOfId(id) ?? Date.now()
+        row['created_at'] = createdOfId(id) ?? clockNow()
       }
     }
     row['updated_at'] ??= present(row['created_at'])
@@ -942,7 +942,7 @@ export class Applier {
     const db = this.db
     const had = statement(db, `SELECT id FROM placements WHERE block_id = ? AND parent_id = '${LIBRARY_BLOCK_ID}'`, { pluck: true }).get(id) as string | undefined
     if (lib && had === undefined) {
-      statement(db, 'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)').run(randomUUID(), id, LIBRARY_BLOCK_ID, libraryPosition(db, id), Date.now())
+      statement(db, 'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)').run(randomUUID(), id, LIBRARY_BLOCK_ID, libraryPosition(db, id), clockNow())
     } else if (!lib && had !== undefined) {
       statement(db, 'DELETE FROM placements WHERE id = ?').run(had)
     }
