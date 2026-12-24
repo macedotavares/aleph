@@ -35,7 +35,7 @@ export class IdentityService {
   #stopped = false
 
   constructor(options: IdentityOptions) {
-    this.#ctx = { ...options, memory: { challenge: null, tries: new Map(), pending: null, deviceOpens: null } }
+    this.#ctx = { ...options, memory: { challenge: null, tries: new Map(), pending: null, ranOut: null, deviceOpens: null } }
   }
 
   /** Runs `job` after every call before it. Once stopped, a call answers `stopped` and does nothing. */
@@ -139,6 +139,7 @@ export class IdentityService {
     this.#stopped = true
     const { memory } = this.#ctx
     dropPending(memory)
+    memory.ranOut = null
     memory.challenge = null
     memory.tries.clear()
   }

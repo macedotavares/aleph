@@ -1,10 +1,19 @@
 // Asking, on a new computer (docs/plans/n1-identity.md, section 4.4 and D16).
 // The computer makes a device key and four random words, seals the words in
-// `request.sealed` and writes the request into the workspace's folder. At each
-// tick it looks for a record of its key under every person folder, and takes
-// one only when its statement verifies and names its key, and its seal holds
-// under the code key of its words: the seal is what shows that the approver
-// typed them, so a record planted by anyone else is never taken.
+// `request.sealed` and writes the request into the workspace's folder, again
+// at each tick while the request is alive, so a write that failed or a file
+// deleted since comes back. At each tick it looks for a record of its key
+// under every person folder, by its path, and takes one only when its
+// statement verifies and names its key, and its seal holds under the code key
+// of its words: the seal is what shows that the approver typed them, so a
+// record planted by anyone else is never taken.
+//
+// The time bound D16 counts on is kept by this computer's own clock. A
+// record's `issued_at` is chosen by whoever signed it, so it bounds nothing:
+// once the request's life, the clock allowance and `SYNC_GRACE_MS` have
+// passed since it asked, the computer stops taking any approval and forgets
+// the words and their code key. Someone who searched the four words' 44 bits
+// from the request's proof has that long, and no longer, to plant a record.
 //
 // The words never reach the folder. They rest sealed in app data, and are
 // opened for one operation each: to make the code key once, and to show them
@@ -17,20 +26,33 @@ import {
   CLOCK_SKEW_MS,
   REQUEST_LIFE_MS,
   type DeviceRecord,
+  type DeviceRequest,
   type IdentityResult,
   type OutgoingRequest,
   type PublicKeyHex,
 } from '@aleph/shared'
 import { codeKey, isPublicKey, makeRequest, newSeed, publicKeyOf, randomWords, sealHolds, Secret, stampOf, timeOf } from '@aleph/identity'
 import { dropPending, isRefusal, isRemoved, localNow, readLocal, refuse, storeForNew, withSealed, type Context, type Pending } from './context.js'
+import { requestOf } from './documents.js'
 import type { FolderCarrier } from './folder-carrier.js'
 import { removeSealed, removeState, writeKeystore, writeKnown, writeSealed, writeState } from './store.js'
 
-/** What `request.sealed` holds: the words, when the request was made, and the device that made it. */
+/**
+ * How long past its life and the clock allowance a waiting computer still
+ * takes an approval: an approval made in the request's last minute can reach
+ * it later through a slow sync service.
+ */
+export const SYNC_GRACE_MS = 10 * 60_000
+
+/** When a waiting computer stops taking an approval of a request made at `at` (ms), by its own clock. */
+const cutOffOf = (at: number): number => at + REQUEST_LIFE_MS + CLOCK_SKEW_MS + SYNC_GRACE_MS
+
+/** What `request.sealed` holds: the words, when the request was made, the device that made it, and the request it wrote. */
 interface Asked {
   words: string[]
   at: number
   device: PublicKeyHex
+  request: DeviceRequest
 }
 
 const isWordList = (value: unknown): value is string[] =>
@@ -45,8 +67,10 @@ function askedOf(bytes: Uint8Array): Asked | null {
     return null
   }
   if (typeof value !== 'object' || value === null) return null
-  const { words, at, device } = value as Record<string, unknown>
-  return isWordList(words) && typeof at === 'number' && isPublicKey(device) ? { words, at, device } : null
+  const { words, at, device, request } = value as Record<string, unknown>
+  if (!isWordList(words) || typeof at !== 'number' || !isPublicKey(device)) return null
+  const written = requestOf(request, device)
+  return written === null ? null : { words, at, device, request: written }
 }
 
 /** The request this computer waits on, opened for one operation, or null when there is none or it won't open now. */
@@ -56,10 +80,14 @@ async function openAsked(ctx: Context): Promise<Asked | null> {
   return opened.ok ? opened.value : null
 }
 
-/** What the page shows of this computer's request, or null with none (or with the store locked). */
+/**
+ * What the page shows of this computer's request, or null with none (or with
+ * the store locked). Once the cut-off dropped it, the page still says that it
+ * ran out, with no words.
+ */
 export async function outgoingOf(ctx: Context): Promise<OutgoingRequest | null> {
   const asked = await openAsked(ctx)
-  if (asked === null) return null
+  if (asked === null) return ctx.memory.ranOut === null ? null : { words: [], expiresAt: ctx.memory.ranOut, expired: true }
   const ends = asked.at + REQUEST_LIFE_MS
   return { words: asked.words, expiresAt: stampOf(ends), expired: ctx.clock() > ends }
 }
@@ -70,6 +98,15 @@ export async function forgetRequest(ctx: Context): Promise<void> {
   if (device !== undefined) ctx.carrier()?.deleteRequest(device)
   removeSealed(ctx.dir, 'request')
   dropPending(ctx.memory)
+  ctx.memory.ranOut = null
+}
+
+/** Ends a request past its cut-off: its file, its sealed words and its code key go, and the page says it ran out. */
+function endRequest(ctx: Context, device: PublicKeyHex, at: number): void {
+  ctx.carrier()?.deleteRequest(device)
+  removeSealed(ctx.dir, 'request')
+  dropPending(ctx.memory)
+  ctx.memory.ranOut = stampOf(at + REQUEST_LIFE_MS)
 }
 
 async function sealAll(ctx: Context, sealed: Array<['device' | 'request', Uint8Array]>): Promise<IdentityResult | null> {
@@ -80,17 +117,24 @@ async function sealAll(ctx: Context, sealed: Array<['device' | 'request', Uint8A
   return null
 }
 
-/** Makes and writes the request of a new device key, and keeps its code key in memory. */
+/**
+ * Makes the request of a new device key, seals it with its words, keeps its
+ * code key in memory and writes it to the folder. A write that fails is
+ * logged, and the next tick writes it again.
+ */
 async function makeAsk(ctx: Context, carrier: FolderCarrier, device: Secret): Promise<IdentityResult> {
   const words = randomWords(APPROVAL_WORD_COUNT)
   const at = ctx.clock()
   const pub = device.use(publicKeyOf)
   const key = new Secret(await codeKey(words, pub))
   const request = key.use((code) => device.use((seed) => makeRequest(seed, code, { name: ctx.deviceName, platform: ctx.platform }, at)))
-  const asked = new TextEncoder().encode(JSON.stringify({ words, at, device: pub } satisfies Asked))
+  const asked = new TextEncoder().encode(JSON.stringify({ words, at, device: pub, request } satisfies Asked))
   try {
     const record = ctx.store.record()
-    if (record === null) return refuse('locked')
+    if (record === null) {
+      key.wipe()
+      return refuse('locked')
+    }
     writeKeystore(ctx.dir, record)
     const refused = await device.use((seed) =>
       sealAll(ctx, [
@@ -98,16 +142,17 @@ async function makeAsk(ctx: Context, carrier: FolderCarrier, device: Secret): Pr
         ['request', asked],
       ]),
     )
-    if (refused !== null) return refused
+    if (refused !== null) {
+      key.wipe()
+      return refused
+    }
     ctx.memory.deviceOpens = true
   } finally {
     asked.fill(0)
   }
-  if (carrier.writeRequest(request) === 'failed') {
-    key.wipe()
-    return refuse('no-workspace')
-  }
-  ctx.memory.pending = { device: pub, at, key }
+  ctx.memory.pending = { device: pub, at, request, key }
+  ctx.memory.ranOut = null
+  carrier.writeRequest(request)
   return { ok: true }
 }
 
@@ -116,7 +161,8 @@ async function makeAsk(ctx: Context, carrier: FolderCarrier, device: Secret): Pr
  * identity here other than a removed one, which is forgotten, the person's
  * key with it: the computer asks with a new device key. Keys that can't be
  * read are left for the recovery sheet, since a file that won't open now may
- * open once the key store answers. A request still alive is kept as it is.
+ * open once the key store answers. A request still alive is kept as it is,
+ * and written again.
  */
 export async function ask(ctx: Context): Promise<IdentityResult> {
   const carrier = ctx.carrier()
@@ -127,7 +173,10 @@ export async function ask(ctx: Context): Promise<IdentityResult> {
   const store = await storeForNew(ctx.store, null)
   if (isRefusal(store)) return store
   const pending = await pendingOf(ctx)
-  if (pending !== null && ctx.clock() <= pending.at + REQUEST_LIFE_MS) return { ok: true }
+  if (pending !== null && ctx.clock() <= pending.at + REQUEST_LIFE_MS) {
+    carrier.writeRequest(pending.request)
+    return { ok: true }
+  }
   await forgetRequest(ctx)
   if (local.kind === 'identity') {
     removeState(ctx.dir)
@@ -148,20 +197,35 @@ export async function cancelAsk(ctx: Context): Promise<IdentityResult> {
   return { ok: true }
 }
 
-/** The request this computer waits on, with its code key made once from the sealed words. Null when there is none, or the store is locked. */
+/**
+ * The request this computer waits on, with its code key made once from the
+ * sealed words. Null when there is none, when the store is locked, and when
+ * its cut-off has passed, which ends it before any code key is made.
+ */
 async function pendingOf(ctx: Context): Promise<Pending | null> {
-  if (ctx.memory.pending !== null) return ctx.memory.pending
+  const pending = ctx.memory.pending
+  if (pending !== null) {
+    if (ctx.clock() <= cutOffOf(pending.at)) return pending
+    endRequest(ctx, pending.device, pending.at)
+    return null
+  }
   const asked = await openAsked(ctx)
   if (asked === null) return null
-  ctx.memory.pending = { device: asked.device, at: asked.at, key: new Secret(await codeKey(asked.words, asked.device)) }
+  if (ctx.clock() > cutOffOf(asked.at)) {
+    endRequest(ctx, asked.device, asked.at)
+    return null
+  }
+  ctx.memory.pending = { device: asked.device, at: asked.at, request: asked.request, key: new Secret(await codeKey(asked.words, asked.device)) }
   return ctx.memory.pending
 }
 
 /**
- * Whether `record` approves the request `pending` waits on: approved while
- * the request was alive, by the approver's clock and with the allowance for
- * clocks that disagree, and sealed under its code key. The record's statement
- * was checked when it was read (it verifies and names this device).
+ * Whether `record` approves the request `pending` waits on: sealed under its
+ * code key, and stamped by the approver within the request's life and the
+ * allowance for clocks that disagree. The stamp is the signer's choice, so it
+ * bounds nothing on its own: the cut-off by this computer's clock does
+ * (`pendingOf`). The record's statement was checked when it was read (it
+ * verifies and names this device).
  */
 function approves(record: DeviceRecord, pending: Pending): boolean {
   const issued = timeOf(record.statement.issued_at)
@@ -180,21 +244,23 @@ function accept(ctx: Context, carrier: FolderCarrier, record: DeviceRecord, pend
 }
 
 /**
- * The tick's half on a computer that waits: deletes its request from the
- * folder once it ran out, and takes an approval when one is there. A request
- * that ran out still takes an approval made while it was alive, which a slow
- * sync can bring late.
+ * The tick's half on a computer that waits. Past the cut-off it ends the
+ * request (`pendingOf`). Before it, it takes an approval when one is there,
+ * and otherwise writes its request again while it is alive, or deletes it
+ * from the folder once it ran out: a request that ran out still takes an
+ * approval made while it was alive, which a slow sync can bring late.
  */
 export async function awaitApproval(ctx: Context): Promise<void> {
-  const carrier = ctx.carrier()
-  if (carrier === null) return
   const pending = await pendingOf(ctx)
   if (pending === null) return
-  if (ctx.clock() > pending.at + REQUEST_LIFE_MS) carrier.deleteRequest(pending.device)
+  const carrier = ctx.carrier()
+  if (carrier === null) return
   for (const record of carrier.recordsOf(pending.device)) {
     if (approves(record, pending)) {
       accept(ctx, carrier, record, pending)
       return
     }
   }
+  if (ctx.clock() <= pending.at + REQUEST_LIFE_MS) carrier.writeRequest(pending.request)
+  else carrier.deleteRequest(pending.device)
 }

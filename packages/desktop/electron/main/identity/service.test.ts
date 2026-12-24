@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto'
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
-import type { DeviceRecord, DeviceRequest, PublicKeyHex } from '@aleph/shared'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { CLOCK_SKEW_MS, REQUEST_LIFE_MS, type DeviceRecord, type DeviceRequest, type PublicKeyHex } from '@aleph/shared'
 import {
   checkSigned,
   codeKey,
@@ -17,6 +17,7 @@ import {
   verifyStatement,
   wordsOf,
 } from '@aleph/identity'
+import { SYNC_GRACE_MS } from './asking'
 import { folderCarrier } from './folder-carrier'
 import { chooseStore } from './key-store'
 import { readKeystore, readKnown, readState, UNREADABLE } from './store'
@@ -40,6 +41,7 @@ const clock = (): number => now
 
 const roots: string[] = []
 afterEach(() => {
+  vi.restoreAllMocks()
   now = T0
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
 })
@@ -582,8 +584,107 @@ describe('the view in each state', () => {
   })
 })
 
+/** The one device whose request is in the folder. */
+function requestingDevice(ws: string): PublicKeyHex {
+  const [file] = filesIn(identityFolder(ws, 'requests'))
+  if (file === undefined) throw new Error('no request in the folder')
+  return file.replace('.json', '')
+}
+
+/** A record of `device` under a person key the attacker made, sealed with `words`, as one who searched the words from the request's proof could. */
+async function forgedApproval(ws: string, device: PublicKeyHex, words: readonly string[], issued: number): Promise<PublicKeyHex> {
+  const statement = makeDeviceStatement(OTHER_PERSON, device, issued)
+  plant(ws, [publicKeyOf(OTHER_PERSON), 'devices', `${device}.json`], {
+    v: 1,
+    statement,
+    name: 'Bea’s desktop',
+    platform: 'mac',
+    seal: sealOf(statement, await codeKey(words, device)),
+  })
+  return publicKeyOf(OTHER_PERSON)
+}
+
 /** A name that sorts before any real key, as `n` in 64 hex digits. */
 const lowKey = (n: number): string => n.toString(16).padStart(64, '0')
+
+describe('the waiting computer’s cut-off', () => {
+  const CUT_OFF = REQUEST_LIFE_MS + CLOCK_SKEW_MS + SYNC_GRACE_MS
+
+  it('takes no approval past its cut-off by its own clock, though the record claims a time inside the request’s life, and drops its words', async () => {
+    const { ws, computer } = world()
+    const b = computer('Ana’s laptop')
+    const words = await asks(b)
+    const device = requestingDevice(ws)
+    const asked = now
+    // Ten days later, the attacker has searched the four words from the request's proof, and backdates its approval.
+    now += 10 * 24 * 3_600_000
+    await forgedApproval(ws, device, words, asked + 60_000)
+    expect(viewIn(await b.service.state(), 'none').request).toEqual({ words: [], expiresAt: '2026-12-23T10:30:00Z', expired: true })
+    expect(readState(b.dir)).toBeNull()
+    expect(existsSync(join(b.dir, 'request.sealed'))).toBe(false)
+    expect(filesIn(identityFolder(ws, 'requests'))).toEqual([])
+    expect(await b.service.ask()).toEqual({ ok: true })
+    expect(viewIn(await b.service.state(), 'none').request).toMatchObject({ expired: false })
+  })
+
+  it('takes no approval past its cut-off after a restart either, when the app was closed as it passed', async () => {
+    const { ws, computer, options } = world()
+    // A passphrase store, since a restarted fake system store can't open what the first one sealed.
+    const b = computer('Ana’s laptop', { passphrase: true })
+    expect(await b.service.unlock(PASSPHRASE)).toEqual({ ok: true })
+    const words = await asks(b)
+    const device = requestingDevice(ws)
+    await forgedApproval(ws, device, words, now + 60_000)
+    now += CUT_OFF + 1000
+    const restarted = await restart(b, options('Ana’s laptop'))
+    expect(await restarted.unlock(PASSPHRASE)).toEqual({ ok: true })
+    expect(viewIn(await restarted.state(), 'none').request).toMatchObject({ words: [], expired: true })
+    expect(readState(b.dir)).toBeNull()
+    expect(existsSync(join(b.dir, 'request.sealed'))).toBe(false)
+  })
+
+  it('still takes an approval made while the request was alive and brought late by a slow sync, until the cut-off', async () => {
+    const { computer } = world()
+    const a = computer('Ana’s desktop')
+    const b = computer('Ana’s laptop')
+    await setUp(a)
+    const words = await asks(b)
+    now += REQUEST_LIFE_MS - 60_000
+    expect(await a.service.approve(await incoming(a), words)).toEqual({ ok: true })
+    now += 60_000 + CLOCK_SKEW_MS + SYNC_GRACE_MS - 1000
+    expect(viewIn(await b.service.state(), 'ready').person).toBe(personOf(a))
+  })
+})
+
+describe('the request in the folder', () => {
+  it('is written again at each tick while it is alive: after a failed first write, after the file is deleted, and when asked again', async () => {
+    const { ws, computer } = world()
+    const b = computer('Ana’s laptop')
+    const requests = identityFolder(ws, 'requests')
+    mkdirSync(requests, { recursive: true })
+    chmodSync(requests, 0o500)
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    try {
+      expect(await b.service.ask()).toEqual({ ok: true })
+      expect(filesIn(requests)).toEqual([])
+    } finally {
+      chmodSync(requests, 0o700)
+    }
+    await b.service.tick()
+    const device = requestingDevice(ws)
+    rmSync(join(requests, `${device}.json`))
+    await b.service.tick()
+    expect(filesIn(requests)).toEqual([`${device}.json`])
+    rmSync(join(requests, `${device}.json`))
+    expect(await b.service.ask()).toEqual({ ok: true })
+    expect(filesIn(requests)).toEqual([`${device}.json`])
+    // Once it ran out, it is deleted and stays deleted.
+    now += REQUEST_LIFE_MS + 1000
+    await b.service.tick()
+    await b.service.tick()
+    expect(filesIn(requests)).toEqual([])
+  })
+})
 
 describe('names planted in the folder', () => {
   it('empty folders named like person keys, listed first, don’t hide the approval from the waiting computer', async () => {

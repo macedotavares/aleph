@@ -6,7 +6,7 @@
 
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import type { DevicePlatform, IdentityFailure, PublicKeyHex } from '@aleph/shared'
+import type { DevicePlatform, DeviceRequest, IdentityFailure, PublicKeyHex } from '@aleph/shared'
 import { verifyStatement, type Secret } from '@aleph/identity'
 import type { FolderCarrier } from './folder-carrier.js'
 import { passphraseStore, type KeyStore } from './key-store.js'
@@ -28,10 +28,11 @@ export interface IdentityOptions {
   platform: DevicePlatform
 }
 
-/** This computer's request, while it waits: its device, when it asked, and the code key of its words. */
+/** This computer's request, while it waits: its device, when it asked, the request it wrote, and the code key of its words. */
 export interface Pending {
   device: PublicKeyHex
   at: number
+  request: DeviceRequest
   key: Secret
 }
 
@@ -42,6 +43,8 @@ export interface Memory {
   /** Tries left, by request (`device` and `requested_at`). */
   tries: Map<string, number>
   pending: Pending | null
+  /** When the request this computer made ran out, once its cut-off dropped it: the page shows that it ran out. */
+  ranOut: string | null
   /** Whether `device.sealed` opened when last tried with this store, or null before a try. */
   deviceOpens: boolean | null
 }

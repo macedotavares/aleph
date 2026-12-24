@@ -228,7 +228,17 @@ page says that the workspace has an identity and names no computer.
 A request is alive for 30 minutes after `requested_at`, with 5 minutes of
 allowance for clocks that disagree. An approver allows 5 wrong codes for one
 request, after which the request is dead and the new computer asks again with new
-words.
+words. While its request is alive, the new computer writes it again at each tick,
+so a write that failed or a file deleted since comes back.
+
+The new computer judges its approval's time by its own clock. A record's
+`issued_at` is chosen by whoever signed it, so it bounds nothing on its own. The
+new computer takes an approval until 45 minutes after it asked: the request's 30
+minutes, the 5 minutes of allowance, and 10 more for a sync service that brings
+an approval late. Then it stops, deletes its request and forgets the words and
+their code key, and its page says that the request ran out. Someone who works out
+the four words from the request's `proof` has those 45 minutes to plant a record,
+and no longer.
 
 ## On each computer
 
