@@ -128,7 +128,7 @@ const GAP_SCENARIOS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check
     },
   ],
   [
-    'after a Library row named by a value and a mention dissolved, brought back, dissolved everywhere, and brought back (audit W4)',
+    'after a Library row named by a value and a mention dissolved, and brought back (audit W4)',
     (ctx, check) => {
       const target = createLinkTarget(ctx, 'A node made from a mention').block.id
       check('a link target made, filed in the Library')
@@ -136,29 +136,12 @@ const GAP_SCENARIOS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check
       addPropertyValue(ctx, director ?? { id: 'w4', blockId: FILM, propertyId: DIRECTOR }, 'A node made from a mention', target)
       updateBlock(ctx, MENTION, `Lunch, then [[id:${target}][a node made from a mention]]`, null)
       check('named by a value and a mention')
-      const first = dissolveLibraryNode(ctx, target)
+      const receipt = dissolveLibraryNode(ctx, target)
       check('dissolved: its value and its mention made plain')
-      undissolveLibraryNode(ctx, first)
+      undissolveLibraryNode(ctx, receipt)
       check('brought back')
-      const second = dissolveLibraryNode(ctx, target, true)
-      check('dissolved everywhere')
-      undissolveLibraryNode(ctx, second)
-      check('brought back again')
       updateBlock(ctx, MENTION, 'Lunch', null)
       check('the mention gone')
-    },
-  ],
-  [
-    'after a tagged Library row with two places dissolved, kept where it is, and brought back (audit W4)',
-    (ctx, check) => {
-      addTag(ctx, STEP, 'task')
-      check('tagged, so filed in the Library')
-      createPlacement(ctx, STEP, HOME, 'zz')
-      check('placed a second time')
-      const receipt = dissolveLibraryNode(ctx, STEP)
-      check('kept where it is: its first place holds it untagged, the other a copy')
-      undissolveLibraryNode(ctx, receipt)
-      check('brought back: each place holds the node and its tag')
     },
   ],
   [
@@ -610,7 +593,7 @@ const LAST_PATHS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check: C
       createBlock(ctx, `And [[id:${SHARED}][A shared node]] again`, null, HOME, 'zy')
       addPropertyValue(ctx, { id: fieldRowId(WRITE, DIRECTOR), blockId: WRITE, propertyId: DIRECTOR }, 'A shared node', SHARED)
       check('two mentions and a value of a Library node')
-      dissolveLibraryNode(ctx, SHARED, true)
+      dissolveLibraryNode(ctx, SHARED)
       check('deleted everywhere, its record on its trash row')
       updateBlock(ctx, one, 'See A shared node first, edited', null)
       check('a mention edited since')
@@ -660,7 +643,7 @@ const WALK_FINDS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check: C
     (ctx, check) => {
       addPropertyValue(ctx, { id: fieldRowId(WRITE, DIRECTOR), blockId: WRITE, propertyId: DIRECTOR }, 'Another name for it', SHARED)
       check('a value naming the node under another label')
-      dissolveLibraryNode(ctx, SHARED, true)
+      dissolveLibraryNode(ctx, SHARED)
       check('deleted everywhere: the plain node holds the node’s name, the value its own label')
     },
   ],
@@ -671,7 +654,7 @@ const WALK_FINDS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check: C
       updateBlock(ctx, SHARED, 'first line\n  * a list item\nlast line\n', null)
       addPropertyValue(ctx, { id: fieldRowId(WRITE, DIRECTOR), blockId: WRITE, propertyId: DIRECTOR }, 'first line\n  * a list item\nlast line\n', SHARED)
       check('a value naming a code block')
-      dissolveLibraryNode(ctx, SHARED, true)
+      dissolveLibraryNode(ctx, SHARED)
       check('deleted everywhere: the plain node holds the three lines, as a row')
     },
   ],
