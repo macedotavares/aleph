@@ -3784,11 +3784,16 @@ span.file-chip-thumb {
   text-wrap: balance;
 }
 
-/* A path is one box: it takes a line of its own before it breaks, and breaks
-   only when it is longer than the column. */
-.workspace-setup-sub code {
+/* A path is one box, with the mark that follows it: it takes a line of its
+   own before it breaks, and breaks only when it is longer than the column. */
+.workspace-setup-path {
   display: inline-block;
   max-width: 100%;
+}
+
+.workspace-setup-sub code {
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
   font-family: var(--font-code);
   font-size: var(--type-caption-size);
   background: var(--surface-hover);
@@ -4138,8 +4143,11 @@ span.file-chip-thumb {
   padding: 8px 8px 2px;
 }
 
-.global-search-group-note {
-  padding: 0 10px 6px;
+/* That search by meaning is still getting ready, under everything else in the
+   box: it comes and goes on its own, and the results never move for it. */
+.global-search-status {
+  padding: 8px 16px;
+  border-top: 1px solid var(--rule);
   font-size: var(--type-caption-size);
   color: var(--ink-faint);
 }
@@ -5317,6 +5325,19 @@ span.file-chip-thumb {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* The name's box reaches back over the node's icon, so the focus ring goes
+   round both, and a press on the icon opens the node as one on its name does.
+   The room is the icon's box and its gap (`.node-icon--row`). */
+.sidebar-outline .node-icon--row + .block-title-cell .sidebar-row-name {
+  --name-lead-room: calc(var(--doc-heading-size, var(--type-body-size)) * 1.25 + 4px);
+  margin-left: calc(-1 * var(--name-lead-room));
+  padding-left: var(--name-lead-room);
+}
+
+.sidebar-outline .node-icon--row {
+  pointer-events: none;
 }
 
 .sidebar-row-name:hover {

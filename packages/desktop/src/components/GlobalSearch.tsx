@@ -38,8 +38,8 @@ const PLAIN: OpenKeys = { metaKey: false, ctrlKey: false, shiftKey: false, altKe
 /**
  * Cmd+F (docs/plans/s3-search-box.md): one list under the box, what the text
  * holds and what the meaning index finds, merged and ranked in the main
- * process (your word, 2026-10-14). While the index fills, a line says how
- * far it has got. A result opens here (Enter, a click), to the side
+ * process (your word, 2026-10-14). While the index fills, a line at the
+ * panel's foot says how far it has got, where it can't move a result. A result opens here (Enter, a click), to the side
  * (Shift+Enter, a Shift+click) or in a new tab (Cmd+Shift+Enter, a
  * Cmd+click), and Cmd+Enter links it into the row being edited; the bottom
  * of the panel lists those keys (your answer, 2026-11-18).
@@ -268,11 +268,6 @@ export function GlobalSearch({ onClose, insertTarget = null, initialQuery = '', 
         </div>
         {typed !== '' && (
           <div className="global-search-results">
-            {filling && (
-              <div className="global-search-group-note">
-                {gettingReadyLine(status)}
-              </div>
-            )}
             {nothing ? <EmptyState size="list" className="global-search-empty">No results</EmptyState> : results.map((r, i) => row(r, i))}
           </div>
         )}
@@ -284,6 +279,7 @@ export function GlobalSearch({ onClose, insertTarget = null, initialQuery = '', 
             {insertTarget !== null && <span><kbd>{formatKeys('Mod+Enter')}</kbd> Insert a link</span>}
           </div>
         )}
+        {typed !== '' && filling && <div className="global-search-status">{gettingReadyLine(status)}</div>}
       </div>
     </div>
   )
