@@ -345,6 +345,9 @@ export class Applier {
     reader.begin()
     const gone = unkept.filter(id => reader.block(id) !== null && reader.calendarDepth(id) === null)
     for (const ref of valueTargets(db, gone)) named.add(ref)
+    // A row standing under a block gone loses that place with it: the merge's upkeep files one left with none (#1875).
+    const under = statement(db, 'SELECT block_id FROM placements WHERE parent_id = ?', { pluck: true })
+    for (const id of gone) for (const child of under.all(id) as string[]) placed.add(child)
     for (const id of gone) this.drop(id)
 
     // The tag each Calendar level gives (../services/calendar-tags.ts): the
