@@ -116,3 +116,29 @@ export function flipBox(flip: Flip, box: Box, origin: Point): Box {
 export function flipTransform(flip: Flip): string {
   return `translate(${flip.x}px, ${flip.y}px) scale(${flip.s})`
 }
+
+/**
+ * The thumbnails rail's move (`hooks/usePdfRail.ts`, Step 25c), planned at the
+ * press: the pane's left edge travels from `from` to `to` px, and at the fit
+ * the pages scale from 1 to `scale` round the point `ox`, `oy` of
+ * `.pdfViewer` (the paper's left edge, the view's top).
+ */
+export interface RailPlan {
+  from: number
+  to: number
+  opening: boolean
+  /** Whether the pages fit the width: they re-fit on the move. */
+  fits: boolean
+  ox: number
+  oy: number
+  scale: number
+}
+
+/** What the move shows when the pane's left edge is at `left`: the progress, the rail's translate in percent, and `.pdfViewer`'s transform (null with a stepped zoom). */
+export function railFrame(plan: RailPlan, left: number): { e: number; railTranslate: number; transform: string | null } {
+  const e = plan.to === plan.from ? 1 : (left - plan.from) / (plan.to - plan.from)
+  const railTranslate = plan.opening ? (e - 1) * 100 : -e * 100
+  if (!plan.fits) return { e, railTranslate, transform: null }
+  const s = 1 + (plan.scale - 1) * e
+  return { e, railTranslate, transform: `translate(${plan.ox * (1 - s)}px, ${plan.oy * (1 - s)}px) scale(${s})` }
+}

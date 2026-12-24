@@ -89,7 +89,8 @@ never skip the commit hooks: a gate in the way gets fixed.
 services and IPC; `electron/preload` is the renderer's one bridge; `src` is React;
 `e2e` the Playwright specs), `org` (the Org parser and serializer, the format
 contract), `api` (the published graph's instance server), `shared` (types, constants,
-utilities), `export` (Markdown and Word writers), `embeddings` (the embedders behind
+utilities), `identity` (keys, device statements and the recovery sheet's words),
+`export` (Markdown and Word writers), `embeddings` (the embedders behind
 the semantic index), `mobile` (the iPhone companion app, Swift), `emacs` (a workspace
 read in Emacs, Elisp). New capabilities are new packages; nothing is bolted onto existing ones.
 
@@ -171,9 +172,9 @@ feature you remove: types, routes, services, hooks, components, migration refere
 
 **Critical paths that must have tests:** block promotion and demotion, version
 creation and pruning, orphan detachment on trash, embed edit propagation,
-publishing and unpublishing, block signing and verification, handle resolution, the
-org files' sync into the index, related blocks' ranking, and every route of the
-instance's API that writes. `scripts/quality/critical-paths.test.ts` names the test
+publishing and unpublishing, block signing and verification, handle resolution,
+device approval and removal, identity recovery, the org files' sync into the index,
+related blocks' ranking, and every route of the instance's API that writes. `scripts/quality/critical-paths.test.ts` names the test
 files of each built path and fails when code for an unbuilt one appears in `packages/api`.
 
 ## Tests and builds
