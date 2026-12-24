@@ -444,12 +444,14 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
           }}
         />
       )}
-      {hasMenu && !isCode && takesView && (
+      {/* Writing mode leaves out the buttons under the pointer, View, Add icon and
+          Add cover, as it leaves the page's tags (docs/plans/writing-mode.md). */}
+      {hasMenu && !isCode && takesView && !writing && (
         // View… one click away (V1 review); a code block's page keeps this
         // corner for its tools.
         <PageViewButton blockId={blockId} view={block?.view} />
       )}
-      {coverable && (
+      {coverable && !writing && (
         // Add icon and Add cover, beside View while the page has neither.
         <div className="page-title-adds">
           <AddIconButton blockId={blockId} />
