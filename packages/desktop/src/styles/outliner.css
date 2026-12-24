@@ -6644,12 +6644,13 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
      `position: fixed` plus left/top. `z-index` records which layer this
      popup belongs to; the inline style wins over it and over the floor. */
   z-index: 1000;
-  /* One size, whatever the list holds (#1619): the popover shrank and grew
-     with its results as you typed, and moved the field with it. It is held
-     to the room the window has (`float` reads the cap and lowers it). */
+  /* As tall as its rows, up to 320 px (#1938), and no shorter once it has
+     been taller (#1619): the popover shrank and grew with its results as you
+     typed, and moved the field with it. `PickerPopover` holds the tallest
+     height as the surface's `min-height`. The cap is held to the room the
+     window has (`float` reads it and lowers it). */
   width: 380px;
   max-width: calc(100vw - 2 * var(--space-6));
-  height: 320px;
   max-height: 320px;
   padding: var(--space-4);
   /* The field stands above the list and only the list scrolls, as a menu's
@@ -6657,6 +6658,13 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+}
+
+.picker-popover.is-loading {
+  /* Not seen until its first list is in, so it opens at the height its rows
+     give it and its pop (the design system's, D29) plays at that height. */
+  animation: none;
+  opacity: 0;
 }
 
 .picker-body {
