@@ -24,7 +24,6 @@ export const PURPOSES = {
 export const RESERVED_PURPOSES: ReadonlySet<string> = new Set<string>(Object.values(PURPOSES))
 
 const PUBLIC_HEX = /^[0-9a-f]{64}$/
-const STAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/
 
 /**
  * The bytes a signature or an HMAC of this format covers: the UTF-8 of `aleph-sig-v1`, a
@@ -51,18 +50,9 @@ export function verifiesUnder(key: PublicKeyHex, purpose: string, body: unknown,
   }
 }
 
-/** A time in milliseconds since the epoch as the format writes it: ISO 8601 in UTC, whole seconds. */
-export function stampOf(at: number): string {
-  return new Date(Math.floor(at / 1000) * 1000).toISOString().replace('.000Z', 'Z')
-}
-
-/** The time a stamp names, in milliseconds, or null when it is not a stamp of the format. */
-export function timeOf(stamp: unknown): number | null {
-  if (typeof stamp !== 'string' || !STAMP.test(stamp)) return null
-  const time = Date.parse(stamp)
-  // The round trip refuses a date that does not exist, such as the 30th of February.
-  return Number.isNaN(time) || stampOf(time) !== stamp ? null : time
-}
+// The time stamp's rule has its one home in `@aleph/shared`, which the published format's
+// shape check reads too; the package's own documents take it from here.
+export { stampOf, timeOf } from '@aleph/shared'
 
 /** Whether a value is an ed25519 public key as the format writes one: 64 lowercase hex characters. */
 export function isPublicKey(value: unknown): value is PublicKeyHex {

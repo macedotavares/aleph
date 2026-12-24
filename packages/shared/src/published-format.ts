@@ -6,6 +6,7 @@
 // field this version does not know is let through, since the signature covers
 // it and a later version may mean something by it.
 
+import { timeOf } from './stamp.js'
 import { BLOCK_VERSION } from './types/published.js'
 
 const ID = /^[0-9A-Za-z._:-]{1,128}$/
@@ -15,21 +16,12 @@ const SIGNATURE = /^[0-9a-f]{128}$/
 /** A block's kind, and a field value's type. */
 const WORD = /^[a-z][a-z0-9-]{0,31}$/
 const ROOM = /^[A-Za-z0-9-]{1,80}$/
-const STAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/
 const TIMES = ['created_at', 'updated_at', 'published_at'] as const
 
 type Obj = Record<string, unknown>
 
 const isObj = (x: unknown): x is Obj => typeof x === 'object' && x !== null && !Array.isArray(x)
 const matches = (x: unknown, rule: RegExp): x is string => typeof x === 'string' && rule.test(x)
-
-/** Whether `x` is a time as the format writes one, on a date that exists. */
-function isStamp(x: unknown): boolean {
-  if (!matches(x, STAMP)) return false
-  const time = new Date(x)
-  // The round trip refuses a date that does not exist, such as the 30th of February.
-  return !Number.isNaN(time.getTime()) && time.toISOString() === x.replace('Z', '.000Z')
-}
 
 /** What `value` holds one level down, each with its path. A hole in a list counts as a member. */
 function membersOf(value: unknown, at: string): Array<[unknown, string]> {
@@ -101,7 +93,7 @@ function bodyProblems(block: Obj, prefix: string, out: string[]): void {
     for (const [i, property] of filledList(block['properties'], at, out).entries()) propertyProblems(property, `${at}[${i}]`, out)
   }
   for (const name of TIMES) {
-    if (!isStamp(block[name])) out.push(`${prefix}${name} is not a time such as 2026-12-23T10:15:00Z`)
+    if (timeOf(block[name]) === null) out.push(`${prefix}${name} is not a time such as 2026-12-23T10:15:00Z`)
   }
   numberProblems(block, prefix.replace(/\.$/, ''), out)
 }
