@@ -143,6 +143,9 @@ declare global {
       getConnections(): Promise<ConnectionsState | null>
       setConnections(patch: { mcp?: boolean; api?: boolean }): Promise<ConnectionsState | null>
       newConnectionToken(): Promise<ConnectionsState | null>
+      setUpClaudeDesktop(): Promise<ConnectionsState | null>
+      removeFromClaudeDesktop(): Promise<ConnectionsState | null>
+      showClaudeDesktopFile(): Promise<void>
       onConnectionStep(callback: (step: ConnectionStep) => void): () => void
       updateState(): Promise<UpdateAnswer>
       checkForUpdates(): Promise<void>
