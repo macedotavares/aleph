@@ -20,7 +20,7 @@ import { localDataService, rawLocalDataService } from '../../services/local-data
 import { chromeInset } from '../../lib/chrome.js'
 import { fieldAddressOf } from '../../lib/property-keys.js'
 import { edgeScrollDelta, outlineScroller } from '../../lib/edge-scroll.js'
-import { focusedRowKey, pageRows, rangeKeys, ringsFixed, topMostSelected, widenedSelection } from '../../lib/selection-rows.js'
+import { focusedRowKey, focusRowAtEnd, landingEditor, pageRows, rangeKeys, ringsFixed, topMostSelected, widenedSelection } from '../../lib/selection-rows.js'
 import { ROW_FOCUSABLE, RowsModel, listsCalendar, type KnownRow, type VisibleRow } from '../../lib/visible-rows.js'
 import { contentToPlainText, parseSoleLink } from '../../lib/render-links.js'
 import { editAtKey } from '../../services/outline-edit.js'
@@ -216,11 +216,11 @@ export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement
         blurActive()
         if (!anchor) {
           anchorRef.current = key
-          setSelectedIds(new Set([key]))
+          setSelectedIds(new Set([key]), 'mouse')
           return
         }
         anchorRef.current = anchor
-        setSelectedIds(new Set(rangeKeys(rows, anchor, key)))
+        setSelectedIds(new Set(rangeKeys(rows, anchor, key)), 'mouse')
         return
       }
 
@@ -287,7 +287,7 @@ export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement
         const r = row.el.getBoundingClientRect()
         if (r.right >= x && r.left <= right && r.bottom >= top && r.top <= bottom) hits.add(row.key)
       }
-      setSelectedIds(hits)
+      setSelectedIds(hits, 'mouse')
     }
 
     // Near the top or bottom edge the view scrolls, and the marquee keeps
@@ -380,7 +380,7 @@ export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement
               anchorRef.current = toggle
             }
           }
-          setSelectedIds(next)
+          setSelectedIds(next, 'mouse')
         }
         return
       }
@@ -440,7 +440,7 @@ export function useSelectionActions(
   // lands there. Null for a shell that isn't a page (the graph's preview).
   pageId: string | null = null,
 ): React.ReactNode {
-  const { selectedIds, setSelectedIds, clear, anchorRef, actionsRef } = useSelectionContext()
+  const { selectedIds, setSelectedIds, clear, anchorRef, viaKeyboardRef, actionsRef } = useSelectionContext()
   const rowsClipboard = useRowsClipboard()
   const rowsClipboardRef = useRef(rowsClipboard)
   rowsClipboardRef.current = rowsClipboard
@@ -941,6 +941,15 @@ export function useSelectionActions(
         e.preventDefault()
         e.stopPropagation()
         extendSelection(e.key === 'ArrowUp' ? -1 : 1)
+      } else if (!viaKeyboardRef.current && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+        // After a mouse selection, ↑ lands in its top row and ↓ in its
+        // bottom row; a drag's origin editor may still hold focus (#1767).
+        const target = landingEditor(model, selectedIdsRef.current, e.key)
+        if (!target) return
+        e.preventDefault()
+        e.stopPropagation()
+        clear()
+        focusRowAtEnd(target)
       } else if (e.key === 'Tab') {
         e.preventDefault()
         e.stopPropagation()
@@ -965,7 +974,7 @@ export function useSelectionActions(
       window.removeEventListener('keydown', handleKeyDown, true)
       actionsRef.current = null
     }
-  }, [containerRef, model, clear, bump, actionsRef, setSelectedIds, anchorRef])
+  }, [containerRef, model, clear, bump, actionsRef, setSelectedIds, anchorRef, viaKeyboardRef])
 
   // Rows on the clipboard (docs/plans/rows-on-the-clipboard.md): a copy, a
   // cut and a paste with rows selected, a paste with nothing focused, and
@@ -1659,24 +1668,6 @@ interface RememberedRow {
 /** The keyboard stops in order: each row's focusables and the stops between (`lib/visible-rows.ts`). */
 function rowFocusables(model: RowsModel): HTMLElement[] {
   return model.focusables()
-}
-
-function focusRowAtEnd(target: HTMLElement): void {
-  if (target.isContentEditable) {
-    target.focus()
-    const sel = window.getSelection()
-    if (sel) {
-      const range = document.createRange()
-      range.selectNodeContents(target)
-      range.collapse(false)
-      sel.removeAllRanges()
-      sel.addRange(range)
-    }
-  } else {
-    // Pill widgets read the slot to land in on focus (see OutlinerContext).
-    target.dataset.enterSlot = 'right'
-    target.focus()
-  }
 }
 
 function focusIsLost(): boolean {
