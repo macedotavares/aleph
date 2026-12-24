@@ -10,7 +10,7 @@ import { NodeIcon } from '../NodeIcon.js'
 export function RowLead({ blockId, taskState, onToggle }: { blockId: string; taskState: TaskState | null; onToggle: () => void }) {
   return (
     <>
-      {taskState !== null && <TaskCheckbox state={taskState} onToggle={onToggle} />}
+      {taskState !== null && <TaskCheckbox blockId={blockId} state={taskState} onToggle={onToggle} />}
       <NodeIcon id={blockId} className="node-icon--row" />
     </>
   )
