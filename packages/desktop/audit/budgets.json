@@ -35,7 +35,10 @@
         "SELECT id FROM blocks ORDER BY id": "The document's first seed reads every block and every list, once a workspace on a computer (EA13; E29).",
         "SELECT DISTINCT ifnull(parent_id, '') AS p FROM placements": "The document's first seed reads every block and every list, once a workspace on a computer (EA13; E29)."
       },
-      "waits": "A launch: the window shows the opening state until the open is done, and EA15d designs what it shows meanwhile. The relaunch's hold is held by its own probe (relaunch.spec.ts, EA15b part 6)."
+      "waits": {
+        "answer": "A launch: the window shows the opening state until the open is done, and EA15d designs what it shows meanwhile. The relaunch's hold is held by its own probe (relaunch.spec.ts, EA15b part 6).",
+        "hold": "A launch: the window shows the opening state until the open is done, and EA15d designs what it shows meanwhile. The relaunch's hold is held by its own probe (relaunch.spec.ts, EA15b part 6)."
+      }
     },
     "open, index built, after": {
       "ceiling": {
@@ -1623,7 +1626,10 @@
       "reads": {
         "SELECT block_id FROM block_tags WHERE tag = ? UNION SELECT id FROM blocks WHERE template_tag": "E82: no index on a Template's tag, so the translator reads blocks whole to find a tag's carriers, 2 ms at 10k and 7 ms at 28k. Comes out with its fix."
       },
-      "waits": "E83: the undo of a tag deleted from many rows shows nothing until its slices land, 572 ms at 10k and 401 ms at 28k. Comes out with its fix, or with EA15d's state for it."
+      "waits": {
+        "answer": "E83: the undo of a tag deleted from many rows shows nothing until its slices land, 572 ms at 10k and 401 ms at 28k. Comes out with its fix, or with EA15d's state for it.",
+        "hold": "E83: the undo of a tag deleted from many rows shows nothing until its slices land, 572 ms at 10k and 401 ms at 28k. Comes out with its fix, or with EA15d's state for it."
+      }
     },
     "undo the tag deleted, after": {
       "ceiling": {
@@ -1736,7 +1742,10 @@
         "bytes": 0,
         "renders": 1022
       },
-      "waits": "A launch: the window shows the opening state until the open is done, and EA15d designs what it shows meanwhile. The relaunch's hold is held by its own probe (relaunch.spec.ts, EA15b part 6)."
+      "waits": {
+        "answer": "A launch: the window shows the opening state until the open is done, and EA15d designs what it shows meanwhile. The relaunch's hold is held by its own probe (relaunch.spec.ts, EA15b part 6).",
+        "hold": "A launch: the window shows the opening state until the open is done, and EA15d designs what it shows meanwhile. The relaunch's hold is held by its own probe (relaunch.spec.ts, EA15b part 6)."
+      }
     },
     "open, index kept, after": {
       "ceiling": {
