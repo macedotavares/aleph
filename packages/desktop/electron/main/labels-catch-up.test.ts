@@ -19,7 +19,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, ROOT_BLOCK_ID } from '@aleph/org'
+import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, ROOT_BLOCK_ID, splitWrittenMark } from '@aleph/org'
 import { hostTimeZone, present } from '@aleph/shared'
 import { writeFolderText, graphOf, graphDiff } from './org-sync/test-support.js'
 import { loadFiles } from './org-sync/load-files.js'
@@ -121,7 +121,7 @@ async function settle(s: WorkspaceSession): Promise<void> {
   await vi.advanceTimersByTimeAsync(1_500)
 }
 
-const read = (path: string) => readFileSync(join(folder(), path), 'utf8')
+const read = (path: string) => splitWrittenMark(readFileSync(join(folder(), path), 'utf8')).body
 /** The labels the holders' lines give the node (docs/plans/fields-as-rows.md). */
 const labelsIn = (text: string) => holderLabels(text, 'fase', NODE)
 const holderFiles = () => [...MONTHS, 'home.org']

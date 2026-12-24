@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { BlockProperty, SavedAsset, SystemVariableId } from '@aleph/shared'
-import { dateValueLabel, formatOrgFileLink, formulaCellKey, formulaOptionsOfNumbers, formulaShown, generateKeyBetween, hasFigure, resolveSystemVariable, nowDate } from '@aleph/shared'
+import { formatPropertyName, dateValueLabel, formatOrgFileLink, formulaCellKey, formulaOptionsOfNumbers, formulaShown, generateKeyBetween, hasFigure, resolveSystemVariable, nowDate } from '@aleph/shared'
 import { useFormulaValue } from '../hooks/useFormulaValue.js'
 import { useWorkspaceSetting } from '../lib/workspace-settings.js'
-import { formatPropertyName } from '../lib/property-display.js'
 import { useBlock } from '../hooks/useBlock.js'
+import { useEditedAt } from '../hooks/useEditedAt.js'
+import { useShownCheck } from '../lib/shown-check.js'
 import { localDataService } from '../services/local-data-service.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { focusRowEdge, rowFocusable, useOutlinerContext } from '../contexts/OutlinerContext.js'
@@ -51,17 +52,19 @@ const noop = () => {}
 
 function SystemFieldValue({ property, variable }: { property: BlockProperty; variable: SystemVariableId }) {
   const { block } = useBlock(property.blockId)
-  const value =
-    block === null
-      ? null
-      : resolveSystemVariable(variable, {
-          createdAt: block.createdAt,
-          updatedAt: block.updatedAt,
-          closedAt: block.closedAt ?? null,
-          now: nowDate(),
-        })
-  // An open task's Task done has no value: the cell stays empty.
-  const label = value === null ? '' : dateValueLabel(value, property.propertyDateShow)
+  // A write that moves only the holder's edited time raises no topic of its row, so Last edited reads the time from the store (#1910).
+  const editedAt = useEditedAt(property.blockId, block?.updatedAt ?? 0)
+  const labelOf = (times: { createdAt: number; updatedAt: number; closedAt?: number | null | undefined }) => {
+    const value = resolveSystemVariable(variable, { createdAt: times.createdAt, updatedAt: times.updatedAt, closedAt: times.closedAt ?? null, now: nowDate() })
+    // An open task's Task done has no value: the cell stays empty.
+    return value === null ? '' : dateValueLabel(value, property.propertyDateShow)
+  }
+  const label = block === null ? '' : labelOf({ createdAt: block.createdAt, updatedAt: editedAt, closedAt: block.closedAt })
+  // The time is left out of the row's own check (`stable()` in shown-check.ts), so the label is checked here.
+  useShownCheck(block === null ? null : `the ${variable} field of ${property.blockId}`, async () => {
+    const fresh = await localDataService.getBlock(property.blockId)
+    return labelOf(fresh)
+  }, label)
   return (
     <div className="property-field-values property-field-system" data-field-property-id={property.propertyId ?? undefined}>
       {/* The row every value is, with a bullet that does nothing: the time

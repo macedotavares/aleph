@@ -11,13 +11,15 @@ import { ReadOnlyRows } from '../contexts/OutlinerContext.js'
 import { ListFilterContext } from '../contexts/ListFilterContext.js'
 import { DrawnRowsProvider } from '../hooks/useDrawnTemplate.js'
 import { LaidOutChildren, NoLayouts, openFromCard } from './LaidOutChildren.js'
-import { RowLead } from './outline-item/RowLead.js'
 import { RowNumber } from './outline-item/RowNumber.js'
 import { NumberedRow } from '../contexts/RowNumberContext.js'
 import { calendarListNumbers } from '../lib/row-number.js'
+import { TaskCheckbox } from './TaskCheckbox.js'
+import { nodeIconMark } from './NodeIcon.js'
+import { useNodeIcon } from '../contexts/NodeIconsContext.js'
 import { BlockTitleText } from './BlockTitleText.js'
 import { PillWidget } from './PillWidget.js'
-import { WebLinkOverlays } from './WebLinkPillSlots.js'
+import { WebLinkOverlays, webLinkOverlaysOpen } from './WebLinkPillSlots.js'
 import { untitledLabel } from '../lib/render-links.js'
 import { CodeBlockTools } from './CodeBlockTools.js'
 import { CLONE_WARNING_HOLD_MS } from '../lib/motion.js'
@@ -78,6 +80,8 @@ function OutlineItemRow(props: OutlineItemProps) {
   const pointer = useRowPointer(props, { shape, structure, enter, gestures, editor, content })
   const menu = useRowMenu(props, shape, structure, gestures, content)
   const childRows = useRowChildren(props, shape, structure, OutlineItem)
+  // The node's icon, read by id: the row renders again when its own icon changes, and for no other.
+  const nodeIcon = useNodeIcon(props.item.block.id)
   const {
     atKeyRow,
     atLibraryTop,
@@ -515,7 +519,9 @@ function OutlineItemRow(props: OutlineItemProps) {
         content={
           <>
             <RowNumber placementId={item.placement?.id} />
-            <RowLead blockId={item.block.id} taskState={taskState} onToggle={taskActions.click} />
+            {/* A task's box (O8) and the node's icon (docs/plans/page-icons-and-covers.md), each mounted only when the row has one. */}
+            {taskState !== null && <TaskCheckbox blockId={item.block.id} state={taskState} onToggle={taskActions.click} />}
+            {nodeIconMark(nodeIcon, 'node-icon--row')}
             <BlockTitleText
               morphKey={decoration.motion ? `row:${rowKey}` : null}
               {...content.cellProps}
@@ -887,7 +893,7 @@ function OutlineItemRow(props: OutlineItemProps) {
           onClose={() => setLightbox(null)}
         />
       )}
-      <WebLinkOverlays pill={webPill} preview={{ of: previewSwitchOf, switchOf: switchPreviewOf }} />
+      {webLinkOverlaysOpen(webPill) && <WebLinkOverlays pill={webPill} preview={{ of: previewSwitchOf, switchOf: switchPreviewOf }} />}
       <BlockMenu
         {...menuBase}
         movablePlacement={movablePlacement}
