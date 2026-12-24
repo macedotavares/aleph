@@ -605,7 +605,11 @@ describe('the upkeep a merge needs, on the computer that writes the files (EA13b
 
 // More walks, longer: `DEVICES_SEEDS=5 DEVICES_STEPS=2000`. Each round of the walk apart and of the join's
 // walk loads the writer's files and holds the load to its index (#1939); `DEVICES_LOAD=0` leaves it out.
+// `DEVICES_SEED=14` walks seed 14 alone, so a failing seed can be traced (#55).
 const SEEDS = Number(process.env['DEVICES_SEEDS'] ?? 1)
+const ONE_SEED = process.env['DEVICES_SEED']
+/** The seeds each walk takes: 0 to `DEVICES_SEEDS` - 1, or `DEVICES_SEED` alone. */
+const SEED_LIST = ONE_SEED === undefined ? Array.from({ length: SEEDS }, (_, i) => i) : [Number(ONE_SEED)]
 const STEPS = Number(process.env['DEVICES_STEPS'] ?? 300)
 /** Whether the walk loads the writer's saved files at each round and holds the load to its index. */
 const LOAD_EACH_ROUND = process.env['DEVICES_LOAD'] !== '0'
@@ -613,7 +617,7 @@ const LOAD_EACH_ROUND = process.env['DEVICES_LOAD'] !== '0'
 const EVERY = 3
 
 describe('another device (EA13b)', () => {
-  it.each(Array.from({ length: SEEDS }, (_, i) => i))("takes another device's writes from its log (seed %i)", async seed => {
+  it.each(SEED_LIST)("takes another device's writes from its log (seed %i)", async seed => {
     await withDevices(async (a, b) => {
       const walk = walkOps(a.ctx, seeded(0xde5 + seed), { calendar: false })
       const { at, pick } = walk
@@ -638,7 +642,7 @@ describe('another device (EA13b)', () => {
     })
   }, 300_000)
 
-  it.each(Array.from({ length: SEEDS }, (_, i) => i))("write apart and take each other's, and read the same (seed %i)", async seed => {
+  it.each(SEED_LIST)("write apart and take each other's, and read the same (seed %i)", async seed => {
     expect(await walkApart(seed, { steps: STEPS, holds: true, load: LOAD_EACH_ROUND })).toBe(Math.ceil(STEPS / APART))
   }, 300_000)
 
@@ -837,7 +841,7 @@ describe('a computer new to the workspace (EA13c, §8)', () => {
     ['apart from what the writer named', 'whole'],
     ['named with an older base', 'whole'],
   ] as const
-  const cases = CASES.flatMap(([files, joined]) => Array.from({ length: SEEDS }, (_, seed) => [files, joined, seed] as const))
+  const cases = CASES.flatMap(([files, joined]) => SEED_LIST.map(seed => [files, joined, seed] as const))
   afterEach(() => {
     vi.useRealTimers()
   })
@@ -1092,7 +1096,7 @@ describe('a large take, imported in the jobs process and applied in ticks (EA15b
     return { steps }
   }
 
-  const cases = Array.from({ length: SEEDS }, (_, seed) => seed)
+  const cases = SEED_LIST
   it.each(cases)('lands a walk of writes as a one-pass take lands them (seed %i)', async seed => {
     await withDevices(async (a, b) => {
       const walk = walkOps(a.ctx, seeded(0x8c1 + seed), { calendar: false })
@@ -1342,7 +1346,7 @@ describe('a take through the record while this device writes (EA15b part 7)', ()
   // (`walkOps`' `trash`).
   // Seed 4 with every run: it meets a row edited on one device as the other
   // takes it away for good with its value's node.
-  const walked = [...new Set([...Array.from({ length: SEEDS }, (_, seed) => seed), 4])].flatMap(seed => [
+  const walked = (ONE_SEED === undefined ? [...new Set([...SEED_LIST, 4])] : SEED_LIST).flatMap(seed => [
     { seed, taker: 'reads the files', writes: [true, false] as const },
     { seed, taker: 'writes the files', writes: [false, true] as const },
   ])
