@@ -20,7 +20,7 @@ import { localDataService, rawLocalDataService } from '../../services/local-data
 import { chromeInset } from '../../lib/chrome.js'
 import { fieldAddressOf } from '../../lib/property-keys.js'
 import { edgeScrollDelta, outlineScroller } from '../../lib/edge-scroll.js'
-import { focusedRowKey, pageRows, rangeKeys, ringsFixed, topMostSelected, widenedSelection } from '../../lib/selection-rows.js'
+import { focusedRowKey, pageRows, rangeKeys, ringsFixed, ringsFrame, topMostSelected, widenedSelection } from '../../lib/selection-rows.js'
 import { ROW_FOCUSABLE, RowsModel, listsCalendar, type KnownRow, type VisibleRow } from '../../lib/visible-rows.js'
 import { contentToPlainText, parseSoleLink } from '../../lib/render-links.js'
 import { editAtKey } from '../../services/outline-edit.js'
@@ -469,7 +469,7 @@ export function useSelectionActions(
   useEffect(() => {
     async function deleteSelected() {
       const keys = selectedIdsRef.current
-      if (keys.size === 0) return
+      if (keys.size === 0 || ringsFrame(model, keys)) return
       // Resolve each selected row-key to the action it implies:
       // - value rows  → removePropertyValue (trashing the underlying orphan
       //   leaves the value visible on next reload)
@@ -492,8 +492,7 @@ export function useSelectionActions(
         if (row.libraryEntry) libraryRows.push(row)
         else renderings.push(row)
       })
-      // `everywhere`: the Library rows' way, Delete everywhere or Keep it where it is.
-      const run = async (everywhere: boolean) => {
+      const run = async () => {
         // Wrap in blur-suppression so handleBlur on momentarily-blurred editors
         // doesn't auto-trash empty blocks or convert sole-link blocks to clones
         // (which would multiply placements per action). One history batch so
@@ -530,14 +529,14 @@ export function useSelectionActions(
             }
             // Every row in one call, one transaction and one save.
             await recordDeleteRenderings(deleting)
-            for (const row of libraryRows) await recordDissolveLibraryNode(present(row.blockId), everywhere)
+            for (const row of libraryRows) await recordDissolveLibraryNode(present(row.blockId))
           }, null)
           bump()
           clear('acted')
         })
       }
       if (libraryRows.length === 0) {
-        await run(true)
+        await run()
         return
       }
       await requestDissolveRef.current(
@@ -982,10 +981,10 @@ export function useSelectionActions(
           if (forCut) return null
           continue
         }
-        // A References entry or a search result stands for its node. A cut
-        // moves tree rows only: a Library entry's delete dissolves the node.
+        // A References entry or a search result stands for its node. A cut moves tree rows only: a
+        // Library entry's delete dissolves the node, and a year or a month holds its days (#1871).
         const listed = (row.notTreePosition && !row.placeFixed) || row.inReferences
-        if (forCut && (listed || row.libraryEntry)) return null
+        if (forCut && (listed || row.libraryEntry || row.frame)) return null
         out.push(listed ? { placementId: row.placementId, blockId, listed: true } : { placementId: row.placementId, blockId })
       }
       return out

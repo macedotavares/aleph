@@ -425,7 +425,7 @@ const UNCHECKED: Record<string, Handler> = {
   // The Library files itself (O7): deletes and link targets go through it.
   delete_rendering: (c, x) => deleteRendering(c, a(x, 'placementId')),
   delete_renderings: (c, x) => deleteRenderings(c, a(x, 'placementIds')),
-  dissolve_library_node: (c, x) => libraryDissolve.dissolveLibraryNode(c, a(x, 'blockId'), a<boolean | undefined>(x, 'everywhere') === true),
+  dissolve_library_node: (c, x) => libraryDissolve.dissolveLibraryNode(c, a(x, 'blockId')),
   undissolve_library_node: (c, x) => {
     libraryDissolve.undissolveLibraryNode(c, a(x, 'receipt'))
   },
