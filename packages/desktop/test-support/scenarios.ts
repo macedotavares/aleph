@@ -892,6 +892,37 @@ const VALUE_PLACED: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check:
       check('the place taken away: the heading and its row back under the holder’s Properties outline')
     },
   ],
+  [
+    'after a row under a typed value’s node tagged, then pinned: one heading each time (#1930)',
+    (ctx, check) => {
+      const node = createBlock(ctx, 'A long last shot', null, null, '').block.id
+      addPropertyValue(ctx, { id: fieldRowId(STEP, DIRECTOR), blockId: STEP, propertyId: DIRECTOR }, 'A long last shot', node)
+      const row = createBlock(ctx, 'the station scene', null, node, 'a0').block.id
+      check('a row under a typed value')
+      addTag(ctx, row, 'task')
+      check('the row tagged: its heading in the Library, a line under the value')
+      removeTag(ctx, row, 'task')
+      check('the tag taken off: its heading back under the value')
+      pinBlock(ctx, row)
+      check('the row pinned: its heading under the value, a line in Favorites')
+    },
+  ],
+  [
+    'after a typed value’s node made a formula, then a code block: the value goes by its node’s label (#1930)',
+    (ctx, check) => {
+      const node = createBlock(ctx, 'The running cost', null, null, '').block.id
+      addPropertyValue(ctx, { id: fieldRowId(STEP, DIRECTOR), blockId: STEP, propertyId: DIRECTOR }, 'The running cost', node)
+      check('a typed value')
+      setBlockKind(ctx, node, FORMULA_KIND)
+      updateBlock(ctx, node, storedFormula('Cost =40*3'), null)
+      check('the value made a formula with a name')
+      updateBlock(ctx, node, storedFormula(`=IF([[id:${STEP}][x]]="3";1;0)`), null)
+      check('the formula with no name, holding a link')
+      setBlockKind(ctx, node, 'code')
+      updateBlock(ctx, node, 'total = 40 * 3\n', null)
+      check('the value made a code block')
+    },
+  ],
 ]
 
 /** The writer's cases, then the gaps' and the many-row calls'. */

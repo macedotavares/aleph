@@ -705,10 +705,11 @@ function reconcileOne(db: Database, blockId: string, live: Liveness): void {
   // No place of its own outside. A filed node stays, as a link target or an
   // orphan. A node with no placement at all that something links to (a
   // stand-in included) is filed: that is how a link target the loader
-  // rebuilt gets written.
+  // rebuilt gets written. A value with no row of its own is no such node:
+  // its field is its place, and its holder writes it (#1930).
   if (!filed && linkedFromContent(db, blockId, live)) {
     const placed = db.prepare('SELECT COUNT(*) FROM placements WHERE block_id = ?').pluck().get(blockId) as number
-    if (placed === 0) addLibraryPlacement(db, blockId)
+    if (placed === 0 && fieldsHolding(db, blockId, live, 1) === 0) addLibraryPlacement(db, blockId)
   }
 }
 

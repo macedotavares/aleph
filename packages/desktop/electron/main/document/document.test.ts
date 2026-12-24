@@ -127,8 +127,6 @@ const SEED_STOPS: ReadonlyArray<[caseStart: string, step: string]> = [
   // A row whose whole text is one link is the file's placement line: it loads as a place of its node.
   ['after rows Aleph takes away for good', 'a row of one link'],
   ['after a trail kept', 'the Keep undone'],
-  // A value's block linked from elsewhere is written as a link, and loads back from that link's label.
-  ['after values, and a value written as its own line', 'the own-line value linked to'],
   // The row typed into a tag's Fields is trashed once the field replaces it, with no place left: the index and the document keep its trash entry, the files leave it out.
   ['after a field bound by a typed row', 'the typed row bound to a new field'],
   // The plain copy a dissolve made of a value stays in the trash, with no place, for a redo: the files leave it out.
