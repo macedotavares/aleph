@@ -25,7 +25,7 @@
     "packages/desktop/src/lib/editor-dom.ts": 1959,
     "packages/desktop/src/lib/graph-gl.ts": 1636,
     "packages/desktop/src/lib/ipc.ts": 1823,
-    "packages/shared/src/outline-edits.ts": 1587,
+    "packages/shared/src/outline-edits.ts": 1570,
     "packages/shared/src/types/block.ts": 1212
   }
 }

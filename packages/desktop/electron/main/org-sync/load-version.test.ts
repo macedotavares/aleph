@@ -191,8 +191,10 @@ import { listWholeFolder, readOrgTexts } from '../workspace-folder.js'
 // filed it in the Library too; the corpus holds no such value.
 // Version 60: 53 and 59 together, as they met on main: a row's text ends at its last character (#1739) and a
 // formula or code block written as a value reads the value's text as its label (#1930), so the digest moves.
+// Version 61 (backlog #1635): a year, a month or a day of the Calendar under two headings loads as one node, where 60
+// loaded each heading as its own. The corpus writes every date once, so its digest stays.
 // Version 62 reads a list's `:NUMBERED: t` (docs/plans/numbered-rows.md), which a load before it took for a
-// property of the person's called NUMBERED and left out; the view's row holds it (61 is backlog #1635's).
+// property of the person's called NUMBERED and left out; the view's row holds it.
 const RECORDED = { version: 62, digest: '0f3d209490e33636' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
