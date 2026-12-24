@@ -7,18 +7,37 @@
 //
 // The semantic index is the one thing left out: it needs the model, and its own tests hold it to a rebuild.
 
-import { describe, expect, it } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { hostTimeZone } from '@aleph/shared'
-import { openDatabase } from '../db/index.js'
+import { DB_FILENAME, openDatabase, openMemoryDatabase } from '../db/index.js'
 import { loadFiles } from '../org-sync/load-files.js'
 import { renderWorkspace } from '../org-sync/sync.js'
 import { renderTrash } from '../org-sync/trash-render.js'
 import { graphDiff, graphOf } from '../org-sync/test-support.js'
 import { SCENARIOS } from '../../../test-support/scenarios.js'
-import { exchange, settled, withDevices, type Device } from '../../../test-support/devices.js'
+import { exchange, saveDevices, settled, withSavedDevices, type Device } from '../../../test-support/devices.js'
+
+// What every case starts from, made once for the file (#1962): a new index, migrated and seeded, which each load a
+// check makes is read into, and the two devices, set up and closed. Each case takes its own copy of the pair and each
+// check its own copy of the index, so none reads what another wrote. Making these anew for every case and check was
+// two thirds of the file's time.
+let emptyIndex: Buffer
+let pair = ''
+
+beforeAll(async () => {
+  const db = openMemoryDatabase()
+  emptyIndex = db.serialize()
+  db.close()
+  pair = mkdtempSync(join(tmpdir(), 'aleph-after-a-take-pair-'))
+  await saveDevices(pair)
+})
+
+afterAll(() => {
+  rmSync(pair, { recursive: true, force: true })
+})
 
 /** What a device's index holds that a load of the files it would save does not, spelled out; empty when they hold alike. */
 function apartFromItsFiles(device: Device): string {
@@ -26,7 +45,8 @@ function apartFromItsFiles(device: Device): string {
   try {
     const { text, written } = renderWorkspace(device.ctx.db)
     const trash = renderTrash(device.ctx.db, written).text
-    const fresh = openDatabase(join(root, 'fresh'))
+    writeFileSync(join(root, DB_FILENAME), emptyIndex)
+    const fresh = openDatabase(root)
     try {
       loadFiles(fresh, text, { zone: hostTimeZone(), trash, now: device.clock.now })
       const againstLoad = graphDiff(graphOf(device.ctx.db), graphOf(fresh))
@@ -74,7 +94,7 @@ describe('a device after it takes another’s log holds what a load of its files
       test(
         bug === undefined ? title : `${title} (known: ${bug})`,
         async () => {
-          await withDevices((a, b) => {
+          await withSavedDevices(pair, (a, b) => {
             const by = { a, b }
             let crossed = 0
             run(by[from].ctx, (label) => {
@@ -88,7 +108,8 @@ describe('a device after it takes another’s log holds what a load of its files
             expect(crossed).toBeGreaterThan(0)
           })
           // Its own timeout (#1935): a case loads the taker's files into a fresh index at every crossing its scenario
-          // makes, so the long scenarios take 2.5 to 4 s at a load of 10 to 15, and 8 s when another run holds the Mac too.
+          // makes, so its time grows with its crossings. The slowest took 2.7 s at a load of 10, and 8.8 s with the load
+          // between 12 and 28, past vitest's 5 s (#1962).
         },
         60_000,
       )
