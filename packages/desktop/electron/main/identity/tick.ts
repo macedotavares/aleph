@@ -8,14 +8,17 @@
 // their paths is written over. All three are sets that only grow, so the
 // merge is a union.
 //
-// What it reads: the person's records by listing their folder, since a new
-// computer's record can't be named beforehand, and each known device's removal
-// and holder statement by its path, so no number of names planted in those
-// folders can hide one. The lookups by path go first, before any listing could
-// spend the pass's budget. The cost is two listings (requests, and the
-// person's devices), two lookups per known device, and a stat of each file
-// this computer knows: the carrier reads a file again only once its stat
-// changes.
+// What it reads, in this order (docs/plans/n1-review2-fixes.md, section
+// 4.2): the removal and the holder statement of this computer and of each
+// device it knows, by their paths, which no number of planted names can hide
+// or delay; then the person's records by a listing that goes on where the
+// last pass stopped, since a computer approved elsewhere can't be named
+// beforehand, with the removal and the holder statement of each device it
+// brings, by their paths; then the person's removals by a listing that goes
+// on in the same way, so a removal is learned even when its device's record
+// never reaches this computer. The cost is two lookups per known device, a
+// stat of each file this computer knows (the carrier reads a file again only
+// once its stat changes), and one pass's turn at each listing.
 
 import type { DeviceHolder, DeviceRemoval, PublicKeyHex } from '@aleph/shared'
 import { awaitApproval } from './asking.js'
@@ -45,16 +48,20 @@ function exchange(ctx: Context, carrier: FolderCarrier, local: Identity): void {
   const { devices, removals, holders } = local.known
   const removal = (device: PublicKeyHex): DeviceRemoval | null => carrier.removal(person, device)
   const holder = (device: PublicKeyHex): DeviceHolder | null => carrier.holder(person, device)
-  // The devices known before this tick first, by path, so no listing can spend the budget before them.
+  // The devices known before this tick, by path.
   const known = new Set([own, ...devices.map((record) => record.statement.subject)])
   const byPath = { removals: lookUp(known, removals, removal), holders: lookUp(known, holders, holder) }
-  // Then the listing, and the same lookups for the devices it brought.
-  const listed = carrier.records(person).filter((record) => !known.has(record.statement.subject))
+  // Then the listing of records, and the same lookups for the devices it brought.
+  const listed = carrier.newRecords(person).filter((record) => !known.has(record.statement.subject))
   const brought = listed.map((record) => record.statement.subject)
+  const foundRemovals = [...byPath.removals, ...lookUp(brought, [], removal)]
+  // Then the listing of removals, each taken whether or not its device is known.
+  const removed = new Set([...removals, ...foundRemovals].map(subjectOf))
+  const listedRemovals = carrier.newRemovals(person).filter((statement) => !removed.has(statement.subject))
   const merged: KnownSet = {
     v: 1,
     devices: [...devices, ...listed],
-    removals: [...removals, ...byPath.removals, ...lookUp(brought, [], removal)],
+    removals: [...removals, ...foundRemovals, ...listedRemovals],
     holders: [...holders, ...byPath.holders, ...lookUp(brought, [], holder)],
   }
   if (merged.devices.length + merged.removals.length + merged.holders.length > devices.length + removals.length + holders.length) writeKnown(ctx.dir, merged)

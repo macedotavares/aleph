@@ -5,6 +5,7 @@ import { format } from 'node:util'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { seedOf } from '@aleph/identity'
 import { chooseStore, type KeyStore } from './key-store'
+import { closeScans, keptScans } from './folder-scan'
 import { openSealed, readKeystore, UNREADABLE } from './store'
 import { FakeSafeStorage, testComputer, viewIn, type TestComputer } from './test-support'
 
@@ -19,6 +20,8 @@ const roots: string[] = []
 
 afterEach(() => {
   vi.restoreAllMocks()
+  closeScans()
+  expect(keptScans()).toBe(0)
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
 })
 

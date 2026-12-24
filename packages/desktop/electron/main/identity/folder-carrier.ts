@@ -14,20 +14,29 @@
 // folder. A file a sync service keeps online only is asked for, at most once a
 // minute, and reads as absent until it is back.
 //
+// Which documents are read how (docs/plans/n1-review2-fixes.md, section 4.2).
+// A document a computer can name (a known device's record, removal and
+// holder statement, a request by its device) is looked up by its path, and a
+// lookup is never refused for a pass's allowance: a computer names only what
+// it knows, which only the person's key can add to. A document nobody can
+// name beforehand (a computer the person approved elsewhere, a removal of a
+// computer this one never heard of) is found by a listing. The person's
+// `devices/` and `removals/`, listed by a computer of the person, resume:
+// the listing keeps its place between passes (`folder-scan.ts`) and never
+// moves past a name it could not examine, so planted names delay a document
+// and can't hide it. The other listings (the root's person folders, a
+// person's records on a computer with no identity, the requests) start over
+// at each pass, and `complete()` says when one stopped short.
+//
 // What a hostile folder can cost is bounded twice. A file's verdict (the
 // document it held, or none) is kept by its path with the stat it was read at,
-// so a file read once costs a stat until it changes. And a carrier is one pass
-// over the folder, with a budget: it examines at most `NAME_BUDGET` names, a
-// name listed or a path looked up, reads at most `READ_BUDGET` files it has no
-// verdict for at their stat, and asks the system or the sync service about at
-// most `ASK_BUDGET` listed files. Past any, a listing stops and a read answers
-// nothing, and `complete()` says so. Files planted to use the budget
-// up cost a stat each at the next pass, so the reads move on through the folder.
-// The few documents a computer needs by name (its own record, a known device's
-// removal and holder statement) are looked up by their path, so no number of
-// planted names can hide them; a listing is left for what can't be named
-// beforehand (requests, and a person's records), and its limit of
-// `DOCUMENT_LIMIT` counts documents that verified, never names.
+// so a file read once costs a stat until it changes. And the listings of a
+// carrier, which is one pass over the folder, share an allowance: they
+// examine at most `NAME_BUDGET` names, read at most `READ_BUDGET` files they
+// have no verdict for at their stat, and ask the system or the sync service
+// about at most `ASK_BUDGET` listed files. Past any, a listing hands its entry
+// back and stops. Files planted to use the allowance up cost a stat each at
+// the next pass, so the reads move on through the folder.
 //
 // A file is written once, with the `wx` flag, and a valid one is never
 // rewritten, so two computers never fight over a file and a sync service has
@@ -38,7 +47,7 @@
 // Nothing is written where a file is away (kept online only). The folder
 // holds public material alone.
 
-import { opendirSync, rmSync, type Dirent } from 'node:fs'
+import { rmSync, type Dirent } from 'node:fs'
 import { join } from 'node:path'
 import {
   CLOUD_ONLY_CODE,
@@ -56,8 +65,9 @@ import { fetchKeptOnline } from '../workspace-folder.js'
 import { SETTINGS_DIR } from '../workspace-settings.js'
 import { aliveAt, holderOf, recordOf, removalOf, requestOf, type FoundRequest } from './documents.js'
 import { fileAt, readFileAt, writeNew, writeOver } from './folder-file.js'
+import { closeScans, openScan } from './folder-scan.js'
 
-/** The most names one pass examines: each name a listing gives, and each path looked up. */
+/** The most names one pass's listings examine. A path looked up by name counts toward nothing. */
 export const NAME_BUDGET = 4096
 /** The most files one pass reads that it has no verdict for at their present stat. */
 export const READ_BUDGET = 64
@@ -65,8 +75,6 @@ export const READ_BUDGET = 64
 export const ASK_BUDGET = 8
 /** How often a file kept online only is asked for again: once a minute at most. */
 const ASK_AGAIN_MS = 60_000
-/** The most documents one listing gives, counting only those that verified. */
-export const DOCUMENT_LIMIT = 200
 /** The most verdicts kept; past it they are dropped together and found again by reading. */
 const VERDICT_LIMIT = 8192
 
@@ -85,23 +93,29 @@ type WriteOutcome = 'written' | 'exists' | 'failed'
 /** One pass over the synced-folder files of one workspace folder. */
 export interface FolderCarrier {
   readonly folder: string
-  /** The folders whose names are keys, in the order the folder lists them. */
-  persons(): PublicKeyHex[]
+  /** The folders whose names are keys, in the order the folder lists them: a listing from the start. */
+  listPersons(): PublicKeyHex[]
   /** The records of `device` that verify, looked up by their path under each person folder: what a waiting computer reads. */
   recordsOf(device: PublicKeyHex): DeviceRecord[]
-  /** The requests that verify, at most `DOCUMENT_LIMIT`, each with whether it is alive at `at` (ms). */
+  /** The requests that verify, each with whether it is alive at `at` (ms): a listing from the start. */
   requests(at: number): FoundRequest[]
-  /** The records under `person` that verify, at most `DOCUMENT_LIMIT`. */
-  records(person: PublicKeyHex): DeviceRecord[]
-  /** The request of `device` when it verifies, with whether it is alive at `at` (ms). */
+  /** The records under `person` that verify: a listing from the start, for a computer with no identity. */
+  listRecords(person: PublicKeyHex): DeviceRecord[]
+  /** The records under `person` this pass examined, going on where the last pass stopped: for a computer of the person. */
+  newRecords(person: PublicKeyHex): DeviceRecord[]
+  /** The removals under `person` this pass examined, going on where the last pass stopped: for a computer of the person. */
+  newRemovals(person: PublicKeyHex): DeviceRemoval[]
+  /** The request of `device` when it verifies, with whether it is alive at `at` (ms). Looked up by its path. */
   request(device: PublicKeyHex, at: number): FoundRequest | null
-  /** The record of `device` under `person` when it verifies. */
+  /** The record of `device` under `person` when it verifies. Looked up by its path. */
   record(person: PublicKeyHex, device: PublicKeyHex): DeviceRecord | null
-  /** The removal of `device` under `person` when it verifies. */
+  /** The removal of `device` under `person` when it verifies. Looked up by its path. */
   removal(person: PublicKeyHex, device: PublicKeyHex): DeviceRemoval | null
-  /** The holder statement of `device` under `person` when it verifies. */
+  /** The holder statement of `device` under `person` when it verifies. Looked up by its path. */
   holder(person: PublicKeyHex, device: PublicKeyHex): DeviceHolder | null
-  /** Whether this pass has read all it was asked to, with no budget spent. */
+  /** The removal of `device` under `person`, for a device a listing brought on a computer with no identity: one name of the allowance, and its read. */
+  listedRemoval(person: PublicKeyHex, device: PublicKeyHex): DeviceRemoval | null
+  /** Whether no listing of this pass stopped short. */
   complete(): boolean
   writeRequest(request: DeviceRequest): WriteOutcome
   /** Writes a record under the person who issued its statement. */
@@ -242,43 +256,53 @@ function examine<T>(path: string, check: Check<T>, budget: Budget | null): Exami
 /** The document `examine` found, or null for none, away and later alike. */
 const documentOf = <T>(examined: Examined<T>): T | null => (examined.is === 'document' ? examined.document : null)
 
-/** The entries of `dir`, as many as the budget allows. A folder that won't list holds none. */
-function entriesIn(dir: string, budget: Budget): Dirent[] {
-  const entries: Dirent[] = []
-  let handle
-  try {
-    handle = opendirSync(dir)
-  } catch {
-    // why: a missing or unreadable folder holds no documents, and the next pass lists it again.
-    return entries
-  }
-  try {
-    // Read one at a time, so a folder of a million names costs no more than the budget.
-    for (let entry = handle.readSync(); entry !== null; entry = handle.readSync()) {
-      if (!spend(budget, 'names')) break
-      entries.push(entry)
-    }
-  } catch {
-    // why: a folder that fails part-way holds what was listed before, and the next pass lists it again.
-  } finally {
-    handle.closeSync()
-  }
-  return entries
+/** Whether the budget has a name left; marks it spent when not. */
+function nameLeft(budget: Budget): boolean {
+  if (budget.names > 0) return true
+  budget.spent = true
+  return false
 }
 
-/** The documents under the folder `dir` (absolute) that pass `check` for their name's key, at most `DOCUMENT_LIMIT`. */
-function documentsIn<T>(dir: string, check: (key: PublicKeyHex) => Check<T>, budget: Budget): T[] {
+/**
+ * Lists the folder `dir` (absolute), handing each entry to `take` while the
+ * pass has names left. An entry `take` can't deal with in this pass (it
+ * answers false) is handed back, and the listing stops there. A listing that
+ * resumes keeps its place for the next pass; one that stopped short of the
+ * folder's end marks the pass short.
+ */
+function listIn(dir: string, resume: boolean, budget: Budget, take: (entry: Dirent) => boolean): void {
+  const scan = openScan(dir, resume)
+  try {
+    while (nameLeft(budget)) {
+      const entry = scan.next()
+      if (entry === null) return
+      budget.names -= 1
+      if (!take(entry)) {
+        scan.back(entry)
+        budget.spent = true
+        return
+      }
+    }
+  } finally {
+    scan.done()
+    if (!scan.ended) budget.spent = true
+  }
+}
+
+/** The documents under the folder `dir` (absolute) that pass `check` for their name's key, among the names this pass examined. */
+function documentsIn<T>(dir: string, check: (key: PublicKeyHex) => Check<T>, budget: Budget, resume: boolean): T[] {
   const found: T[] = []
   const seen = new Set<PublicKeyHex>()
-  for (const entry of entriesIn(dir, budget)) {
+  listIn(dir, resume, budget, (entry) => {
     const key = DOCUMENT_NAME.exec(entry.name)?.[1]
-    if (key === undefined || seen.has(key)) continue
+    if (key === undefined || seen.has(key)) return true
+    const examined = examine(join(dir, `${key}.json`), check(key), budget)
+    // Left for later, the entry is met first by the next pass. A path away is no document in this one.
+    if (examined.is === 'later') return false
     seen.add(key)
-    // A path away or left for later is no document in this pass; a `later` has marked the pass short.
-    const document = documentOf(examine(join(dir, `${key}.json`), check(key), budget))
-    if (document !== null) found.push(document)
-    if (found.length === DOCUMENT_LIMIT) break
-  }
+    if (examined.is === 'document') found.push(examined.document)
+    return true
+  })
   return found
 }
 
@@ -335,41 +359,58 @@ function writeStatement<T extends Statement<string> | DeviceRecord>(
 
 const found = (request: DeviceRequest | null, at: number): FoundRequest | null => (request === null ? null : { request, alive: aliveAt(request, at) })
 
-/** One pass over the workspace folder `folder`, with a budget of its own. */
+/** The workspace folder whose listings are kept between passes: a carrier of another closes them. */
+let scanned: string | null = null
+
+type Of<T> = (found: unknown, person: PublicKeyHex, device: PublicKeyHex) => T | null
+
+/** One pass over the workspace folder `folder`, with a budget of its own for its listings. */
 export function folderCarrier(folder: string): FolderCarrier {
+  if (scanned !== folder) closeScans()
+  scanned = folder
   const root = join(folder, SETTINGS_DIR, IDENTITY)
   const budget: Budget = { names: NAME_BUDGET, reads: READ_BUDGET, asks: ASK_BUDGET, spent: false }
   const place: Place = { root, checked: new Set() }
-  /** The document at a path looked up by name: one name of the budget, and nothing else of it. */
-  const lookUp = <T>(name: string, check: Check<T>): T | null => (spend(budget, 'names') ? documentOf(examine(join(root, name), check, null)) : null)
-  const at = <T>(
-    person: PublicKeyHex,
-    where: Folder,
-    device: PublicKeyHex,
-    of: (found: unknown, person: PublicKeyHex, device: PublicKeyHex) => T | null,
-  ): T | null => (isKey(person) && isKey(device) ? lookUp(personPath(person, where, device), checkIn(of, person)(device)) : null)
-  const persons = (): PublicKeyHex[] =>
-    entriesIn(root, budget)
-      .filter((entry) => entry.isDirectory() && isKey(entry.name))
-      .map((entry) => entry.name)
+  /** The document at a path looked up by name, which spends nothing of the budget. */
+  const lookUp = <T>(name: string, check: Check<T>): T | null => documentOf(examine(join(root, name), check, null))
+  const at = <T>(person: PublicKeyHex, where: Folder, device: PublicKeyHex, of: Of<T>): T | null =>
+    isKey(person) && isKey(device) ? lookUp(personPath(person, where, device), checkIn(of, person)(device)) : null
+  /** The documents under `<person>/<where>/`, from the start or going on where the last pass stopped. */
+  const listed = <T>(person: PublicKeyHex, where: Folder, of: Of<T>, resume: boolean): T[] =>
+    isKey(person) ? documentsIn(join(root, person, where), checkIn(of, person), budget, resume) : []
+  const listPersons = (): PublicKeyHex[] => {
+    const persons: PublicKeyHex[] = []
+    listIn(root, false, budget, (entry) => {
+      if (entry.isDirectory() && isKey(entry.name)) persons.push(entry.name)
+      return true
+    })
+    return persons
+  }
   return {
     folder,
-    persons,
+    listPersons,
     recordsOf: (device) => {
       if (!isKey(device)) return []
       const records: DeviceRecord[] = []
-      for (const person of persons()) {
+      for (const person of listPersons()) {
         const record = at(person, 'devices', device, recordOf)
         if (record !== null) records.push(record)
       }
       return records
     },
-    requests: (time) => documentsIn(join(root, REQUESTS), checkRequest, budget).flatMap((request) => found(request, time) ?? []),
-    records: (person) => (isKey(person) ? documentsIn(join(root, person, 'devices'), checkIn(recordOf, person), budget) : []),
+    requests: (time) => documentsIn(join(root, REQUESTS), checkRequest, budget, false).flatMap((request) => found(request, time) ?? []),
+    listRecords: (person) => listed(person, 'devices', recordOf, false),
+    newRecords: (person) => listed(person, 'devices', recordOf, true),
+    newRemovals: (person) => listed(person, 'removals', removalOf, true),
     request: (device, time) => (isKey(device) ? found(lookUp(requestPath(device), checkRequest(device)), time) : null),
     record: (person, device) => at(person, 'devices', device, recordOf),
     removal: (person, device) => at(person, 'removals', device, removalOf),
     holder: (person, device) => at(person, 'holders', device, holderOf),
+    listedRemoval: (person, device) => {
+      if (!isKey(person) || !isKey(device) || !nameLeft(budget)) return null
+      budget.names -= 1
+      return documentOf(examine(join(root, personPath(person, 'removals', device)), checkIn(removalOf, person)(device), budget))
+    },
     complete: () => !budget.spent,
     writeRequest: (request) => {
       const { device } = request

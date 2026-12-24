@@ -17,6 +17,7 @@ import {
 } from '@aleph/identity'
 import { SYNC_GRACE_MS } from './asking'
 import { folderCarrier } from './folder-carrier'
+import { closeScans, keptScans } from './folder-scan'
 import { readKnown, readState, UNREADABLE } from './store'
 import {
   approveNew,
@@ -53,6 +54,8 @@ const roots: string[] = []
 const world = (): ReturnType<typeof sharedWorld> => sharedWorld(roots, clock)
 afterEach(() => {
   vi.restoreAllMocks()
+  closeScans()
+  expect(keptScans()).toBe(0)
   now = T0
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
 })

@@ -12,14 +12,17 @@
 // The parts: `own-key.ts` (set-up, the sheet, recovery), `asking.ts` (a new
 // computer's request), `holding.ts` (approving and removing), `tick.ts` (the
 // folder), `view.ts` (the page), with `context.ts` holding what they share
-// and `folder-carrier.ts` the folder's files.
+// and `folder-carrier.ts` the folder's files. `removals.ts` gives the
+// removals a check of a signature takes.
 
 import { createHash } from 'node:crypto'
-import type { IdentityResult, IdentityView, PublicKeyHex } from '@aleph/shared'
+import type { DeviceRemoval, IdentityResult, IdentityView, PublicKeyHex, SignerProof } from '@aleph/shared'
 import { ask, cancelAsk } from './asking.js'
 import { dropPending, refuse, type Context, type IdentityOptions } from './context.js'
+import { closeScans } from './folder-scan.js'
 import { approve, remove } from './holding.js'
 import { challenge, confirmSheet, create, recover, sheet } from './own-key.js'
+import { removalsFor } from './removals.js'
 import { tick } from './tick.js'
 import { viewOf } from './view.js'
 
@@ -134,6 +137,15 @@ export class IdentityService {
     return this.#refused(() => remove(this.#ctx, device))
   }
 
+  /**
+   * The removals a check of `signer`'s signature takes: the ones this computer
+   * knows, and the signer's own removal in the open workspace's folder, looked
+   * up by its path now (docs/plans/n1-review2-fixes.md, DF9).
+   */
+  removalsFor(signer: SignerProof): Promise<DeviceRemoval[]> {
+    return this.#run(() => removalsFor(this.#ctx, signer), [])
+  }
+
   /** Stops the service: every later call answers as if identity were off, and what memory holds is dropped. */
   stop(): void {
     this.#stopped = true
@@ -142,5 +154,6 @@ export class IdentityService {
     memory.ranOut = null
     memory.challenge = null
     memory.tries.clear()
+    closeScans()
   }
 }
