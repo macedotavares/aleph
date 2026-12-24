@@ -96,7 +96,7 @@ function summary(ctx: Ctx, propertyId: string, having: readonly string[], seen: 
 export function selectionFacts(ctx: Ctx, blockIds: readonly string[]): SelectionFacts {
   const ids = [...new Set(blockIds)]
   const tags = new Map<string, string[]>()
-  const carried = statement(ctx.db, 'SELECT tag FROM block_tags WHERE block_id = ? ORDER BY created_at, rowid', { pluck: true })
+  const carried = statement(ctx.db, 'SELECT tag FROM block_tags WHERE block_id = ? ORDER BY tag', { pluck: true })
   const fields = new Map<string, { def: Definition; blockIds: string[]; seen: Set<string> }>()
   const defs = new Map<string, Definition | null>()
   const settable = (pid: string): Definition | null => {

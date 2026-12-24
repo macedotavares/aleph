@@ -108,7 +108,7 @@ export function setTagFieldSetting(ctx: Ctx, propertyId: string, tag: string, pa
 
 /**
  * SQL: the tag a holder's field answers to, the first of the holder's tags,
- * in the order it got them (as the Graph lists them), whose `Fields` carry
+ * by name (the order the file writes them), whose `Fields` carry
  * the field, its own or by what it extends. `holder` and `propertyId` are
  * SQL expressions.
  */
@@ -116,7 +116,7 @@ function answeringTagSql(holder: string, propertyId: string): string {
   return (
     `(SELECT bt.tag FROM block_tags bt WHERE bt.block_id = ${holder} AND bt.tag IN ` +
     `(SELECT tag FROM effective_tag_properties WHERE property_id = ${propertyId} UNION SELECT tag FROM tag_properties WHERE property_id = ${propertyId}) ` +
-    'ORDER BY bt.created_at, bt.tag LIMIT 1)'
+    'ORDER BY bt.tag LIMIT 1)'
   )
 }
 
