@@ -872,7 +872,7 @@ export function walkOps(
     () => {
       const id = pick(live())
       setBlockKind(ctx, id, 'code')
-      updateBlock(ctx, id, `line ${at.n}\n  * star\n[[id:${pick(live())}][x]]\n`, null)
+      updateBlock(ctx, id, `line ${at.n}\n  * star\n[[id:${(pick(live()) as string | undefined) ?? id}][x]]\n`, null) // itself when it was the last live row
       if (random() < 0.5) setCodeHeader(ctx, id, pick(['python', 'sh :results output', null]))
     },
     () => {
