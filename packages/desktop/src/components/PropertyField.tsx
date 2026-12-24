@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { BlockProperty, SavedAsset, SystemVariableId } from '@aleph/shared'
 import { dateValueLabel, formatOrgFileLink, formulaCellKey, formulaOptionsOfNumbers, formulaShown, generateKeyBetween, hasFigure, resolveSystemVariable, nowDate } from '@aleph/shared'
 import { useFormulaValue } from '../hooks/useFormulaValue.js'
@@ -33,6 +33,10 @@ interface PropertyFieldProps extends Pick<PropertyValueOutlineItemProps, PassedT
   focusAddRowOnMount?: boolean | undefined
   /** A tick can happen on the holder: its Date values offer a repeat (DT4). */
   repeatable?: boolean | undefined
+  /** At the empty row's end: the mark of the nodes the node's text links that it accepts (backlog #1784). */
+  offerMark?: ReactNode
+  /** Those nodes still linked that it doesn't hold: first in a value's list while nothing is typed. */
+  offered?: readonly string[] | undefined
 }
 
 /** A note's first non-blank line, or nothing. */
@@ -143,6 +147,8 @@ function ValuesField({
   onToName,
   focusAddRowOnMount = false,
   repeatable = false,
+  offerMark,
+  offered,
 }: PropertyFieldProps) {
   const { bump } = useDataVersion()
   const ctx = useOutlinerContext()
@@ -303,6 +309,7 @@ function ValuesField({
           repeatable={repeatable}
           openPickerOnMount={isDate && v.refBlockId === pickFor}
           pickerSeed={pickSeed}
+          offered={offered}
         />
       ))}
       {isEmpty && (
@@ -323,6 +330,7 @@ function ValuesField({
             focusKey={property.propertyId === null ? undefined : fieldFocusKey(property.blockId, placementId, property.propertyId)}
             escapeTo={property.blockId}
             onPrevCell={onToName}
+            end={offerMark}
             placeholder={
               isDate ? (
                 // The empty Date field looks as its trigger will: the words

@@ -31,6 +31,7 @@ import { contentToPlainText, parseSoleLink, reifiedPillContent } from '../lib/re
 import { getCursorOffset, insertContentAtCursor } from '../lib/editor-dom.js'
 import { propertyValueRow } from '../lib/decoration.js'
 import { typeMismatchLabel } from '../lib/value-mismatch.js'
+import { offeredFirst } from '../lib/offered-first.js'
 import type { RowContext, RowGestures } from '../lib/row-gestures.js'
 import {
   addOptionAndPick,
@@ -132,6 +133,8 @@ export interface PropertyValueOutlineItemProps {
   onToName?: (() => void) | undefined
   /** A tick can happen on the holder: a Date value's picker offers a repeat (DT4). */
   repeatable?: boolean | undefined
+  /** The nodes the node's text links that the property is offered and doesn't hold: first in the list while nothing is typed (backlog #1784). */
+  offered?: readonly string[] | undefined
 }
 
 export function PropertyValueOutlineItem(props: PropertyValueOutlineItemProps) {
@@ -144,13 +147,7 @@ export function PropertyValueOutlineItem(props: PropertyValueOutlineItemProps) {
   // table when a value is added or its refBlockId is retargeted (suggestion
   // pick, sole-link → clone). Render an empty placeholder row instead so the
   // cell keeps its height.
-  if (!block) {
-    return (
-      <div className="outline-item" aria-hidden="true">
-        <div className="outline-item-row" />
-      </div>
-    )
-  }
+  if (!block) return <div className="outline-item" aria-hidden="true"><div className="outline-item-row" /></div>
 
   return <PropertyValueRow {...props} block={block} />
 }
@@ -180,6 +177,7 @@ function PropertyValueRow({
   onPicked,
   onToName,
   repeatable = false,
+  offered,
   block,
 }: PropertyValueOutlineItemProps & { block: Block }) {
   const blockId = block.id
@@ -614,16 +612,17 @@ function PropertyValueRow({
     if (!optionsConstrained) return ambientSuggestResults
     // The search has matched them on what was typed already. The options by
     // the search rule's match alone (S5): Enter can pick the first unasked.
-    const options = anyNode
+    // While nothing is typed, the nodes the node's text links come first.
+    const options = offeredFirst(anyNode
       ? choices.filter(b => b.id !== blockId)
-      : rankByWords(choices.filter(b => b.id !== blockId), typedName, b => contentToPlainText(b.content ?? ''), 0).map(r => r.item)
+      : rankByWords(choices.filter(b => b.id !== blockId), typedName, b => contentToPlainText(b.content ?? ''), 0).map(r => r.item), typedName === '' ? (offered ?? []) : [], b => b.id)
     if (!suggestSaved) return options
     // Options first, then saved values not already among them. Picking one of
     // those does NOT append it to Options: a "fixed" property that grows its
     // own option list is the inference trap coming back through the editor.
     const seen = new Set(options.map(b => b.id))
     return [...options, ...ambientSuggestResults.filter(b => !seen.has(b.id))]
-  }, [optionsConstrained, suggestSaved, ambientSuggestResults, choices, anyNode, typedName, blockId])
+  }, [optionsConstrained, suggestSaved, ambientSuggestResults, choices, anyNode, typedName, blockId, offered])
 
   // A field whose values are nodes, whose source asks for a tag, also lists the other nodes
   // whose text starts with the typed name, after its own: "Porto" offers
