@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import type { Block, BlockView, BlockWithPlacement } from '@aleph/shared'
 import { NO_VIEW } from '@aleph/shared'
 import type { HeldList } from './held-list.js'
-import { listNumbers, numberRule, numberText, placesDigits, placesOf, placesOfPart } from './row-number.js'
+import { listNumbers, numberRule, numbersOffered, numberText, placesDigits, placesOf, placesOfPart } from './row-number.js'
 import type { ViewEntry } from './view-rows.js'
 
 function row(id: string, extra: Partial<BlockWithPlacement> = {}): BlockWithPlacement {
@@ -82,5 +82,17 @@ describe("a list's numbers", () => {
     expect(list?.digits).toBe(1)
     expect(list?.places().get('a')).toBe(1)
     expect(listNumbers(null, 'p', entries, null, 0)).toBeNull()
+  })
+})
+
+describe('where numbers are offered', () => {
+  it('is the outline alone, outside a document: View… and the chip say nothing where no row shows one', () => {
+    const laid = (layout: BlockView['layout']): BlockView => ({ ...NO_VIEW, numbered: true, ...(layout === undefined ? {} : { layout }) })
+    expect(numbersOffered(laid(undefined), false)).toBe(true)
+    expect(numbersOffered(laid('document'), false)).toBe(false)
+    expect(numbersOffered(laid('tabs'), false)).toBe(false)
+    expect(numbersOffered(laid('cards'), false)).toBe(false)
+    // A node inside a document, its own view an outline: its rows read as the document's.
+    expect(numbersOffered(laid(undefined), true)).toBe(false)
   })
 })

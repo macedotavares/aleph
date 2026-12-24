@@ -21,6 +21,8 @@ import { useDismiss } from '../hooks/useDismiss.js'
 import { useBlockViewSettings } from '../hooks/useBlockViewSettings.js'
 import { useBlock } from '../hooks/useBlock.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
+import { useDocumentLayout } from '../contexts/DocumentLayoutContext.js'
+import { numbersOffered } from '../lib/row-number.js'
 import { useChildren, WHOLE_LIST } from '../hooks/useChildren.js'
 import { useFieldName } from '../hooks/useFieldName.js'
 import { useCardPictureFields } from '../hooks/useCardPictureFields.js'
@@ -353,14 +355,15 @@ export function ViewOptions({
 }
 
 /**
- * Each row's number (docs/plans/numbered-rows.md): the outline's and a
- * document's; tabs and cards show none and keep the setting, and the
- * Library, which files itself, takes none.
+ * Each row's number (docs/plans/numbered-rows.md), offered where rows show
+ * one: the outline. Tabs and cards show none, a document's headings take
+ * none yet, nor do the rows inside one; each keeps the setting. The Library,
+ * which files itself, takes none.
  */
 function NumbersRow({ blockId, view, save }: { blockId: string; view: BlockView; save: (next: BlockView) => Promise<void> }) {
   const { crossFade } = useNavigationContext()
-  const layout = viewLayout(view)
-  if (blockId === LIBRARY_BLOCK_ID || (layout !== 'outline' && layout !== 'document')) return null
+  const inDocument = useDocumentLayout() !== null
+  if (blockId === LIBRARY_BLOCK_ID || !numbersOffered(view, inDocument)) return null
   return (
     <label className="view-panel-field">
       <span className="view-panel-label">Numbers</span>

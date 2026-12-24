@@ -35,7 +35,7 @@ Showing 50 of 885, most imported first.
 - `KeptFormula` (type) packages/shared/src/types/formula.ts, 25 files
 - `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 25 files
 - `BlockKind` (type) packages/shared/src/types/block.ts, 24 files
-- `BlockView` (interface) packages/shared/src/types/view.ts, 23 files
+- `BlockView` (interface) packages/shared/src/types/view.ts, 24 files
 - `Placement` (interface) packages/shared/src/types/block.ts, 23 files
 - `TEMPLATE_KIND` (const) packages/shared/src/types/block.ts, 23 files
 - `TaskState` (type) packages/shared/src/types/block.ts, 23 files
@@ -198,7 +198,7 @@ Showing 60 of 1901, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2110, most imported first.
+Showing 60 of 2111, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 155 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 61 files

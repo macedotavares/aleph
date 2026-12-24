@@ -1,4 +1,4 @@
-import { viewLayout, type Block, type BlockWithPlacement } from '@aleph/shared'
+import { viewLayout, type Block, type BlockView, type BlockWithPlacement } from '@aleph/shared'
 import { indexed, type HeldList } from './held-list.js'
 import type { ViewEntry } from './view-rows.js'
 
@@ -26,6 +26,15 @@ export function numberRule(block: Pick<Block, 'kind' | 'view'> | null | undefine
   const layout = viewLayout(block?.view)
   if (layout === 'tabs' || layout === 'cards' || inDocument) return null
   return { inherit: block?.kind !== 'search', own: block?.view?.numbered === true }
+}
+
+/**
+ * Whether a node's rows show numbers when its view asks, so View… offers the
+ * switch and the chip says it: in the outline. Tabs and cards show none, and a
+ * document's headings none yet, nor do the rows inside one.
+ */
+export function numbersOffered(view: BlockView, inDocument: boolean): boolean {
+  return !inDocument && viewLayout(view) === 'outline'
 }
 
 /** Each row's place in a list held whole, by its placement: in the order shown, again from 1 under each group's head. */
