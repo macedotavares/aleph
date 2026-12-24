@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 916, most imported first.
+Showing 50 of 924, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 267 files
 - `now` (function) packages/shared/src/clock.ts, 124 files
@@ -41,8 +41,8 @@ Showing 50 of 916, most imported first.
 - `formatOrgLink` (function) packages/shared/src/org-label.ts, 23 files
 - `TEMPLATE_KIND` (const) packages/shared/src/types/block.ts, 22 files
 - `PropertyDefinition` (interface) packages/shared/src/types/block.ts, 21 files
+- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 20 files
 - `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 18 files
-- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 18 files
 - `BlockProperty` (interface) packages/shared/src/types/block.ts, 17 files
 - `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 17 files
 - `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 17 files

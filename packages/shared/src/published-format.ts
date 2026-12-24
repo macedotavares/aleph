@@ -1,5 +1,5 @@
 // The shape of what is published (docs/formats/signed-block.md): a block's
-// body, a signed block and a change's envelope, checked with no key. Each
+// body, a signed block, a change's envelope and a profile card, checked with no key. Each
 // function answers a sentence for every rule a value breaks, naming the
 // field, and an empty list when it is well formed. Whose a signature is, and
 // what a statement or a grant holds, are `@aleph/identity`'s to check. A
@@ -7,7 +7,7 @@
 // it and a later version may mean something by it.
 
 import { timeOf } from './stamp.js'
-import { BLOCK_VERSION } from './types/published.js'
+import { BLOCK_VERSION, PROFILE_NAME_CHARS } from './types/published.js'
 
 const ID = /^[0-9A-Za-z._:-]{1,128}$/
 /** A public key, and a SHA-256 digest: each is 64 lowercase hex characters. */
@@ -17,6 +17,11 @@ const SIGNATURE = /^[0-9a-f]{128}$/
 const WORD = /^[a-z][a-z0-9-]{0,31}$/
 const ROOM = /^[A-Za-z0-9-]{1,80}$/
 const TIMES = ['created_at', 'updated_at', 'published_at'] as const
+/** Unicode's control and format characters (among them the direction marks and overrides, the zero-width characters and the byte-order mark), and its line and paragraph separators. */
+const HIDDEN = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u
+/** White space by Unicode's own list, at a name's start or end. */
+const WHITE_AT_EDGE = /^\p{White_Space}|\p{White_Space}$/u
+const WHITE_TWICE = /\p{White_Space}{2}/u
 
 type Obj = Record<string, unknown>
 
@@ -125,6 +130,35 @@ function proofProblems(value: Obj, out: string[]): void {
   if (!isObj(signer['statement'])) out.push('signer.statement is not an object')
 }
 
+/**
+ * The name's rules (the plan's section 4.10), each with its own sentence, the field named
+ * by `at`. A name is text a person reads beside a handle, so none can hide a character,
+ * look like a handle, or be spelled two ways that look the same.
+ */
+function nameProblems(name: unknown, at: string, out: string[]): void {
+  if (typeof name !== 'string') {
+    out.push(`${at} is not a string`)
+    return
+  }
+  // Counted in code points, as the rule is written, so an emoji outside the basic plane
+  // counts once; a string's iterator walks code points, and its length counts UTF-16 units.
+  let chars = 0
+  for (const _point of name) chars++
+  if (chars < 1 || chars > PROFILE_NAME_CHARS) out.push(`${at} is not 1 to ${PROFILE_NAME_CHARS} characters`)
+  if (name.normalize('NFC') !== name) out.push(`${at} is not in Unicode's NFC form, which the app writes`)
+  if (HIDDEN.test(name)) out.push(`${at} holds a control or format character, or a line or paragraph separator`)
+  if (WHITE_AT_EDGE.test(name)) out.push(`${at} starts or ends with white space`)
+  if (WHITE_TWICE.test(name)) out.push(`${at} holds two white-space characters in a row`)
+  if (name.includes('@')) out.push(`${at} holds an @, which would make it look like a handle`)
+}
+
+/** What is wrong with `name` as the name on a profile card; empty when every reader shows it. */
+export function profileNameProblems(name: unknown): string[] {
+  const out: string[] = []
+  nameProblems(name, 'name', out)
+  return out
+}
+
 /** What is wrong with `value` as a published block's body; empty when it is one. */
 export function publishedBlockProblems(value: unknown): string[] {
   if (!isObj(value)) return ['the block is not an object']
@@ -159,5 +193,24 @@ export function signedChangeProblems(value: unknown): string[] {
     numberProblems(change, 'change', out)
   } else out.push('change is not an object')
   proofProblems(value, out)
+  return out
+}
+
+/** What is wrong with `value` as a signed profile card; empty when its shape is one. No signature is checked. */
+export function signedProfileProblems(value: unknown): string[] {
+  if (!isObj(value)) return ['the signed profile is not an object']
+  const out: string[] = []
+  const profile = value['profile']
+  if (isObj(profile)) {
+    // A card carries the format's one version, as a block does.
+    if (profile['v'] !== BLOCK_VERSION) out.push(`profile.v is not ${BLOCK_VERSION}`)
+    if (!matches(profile['author'], HEX_64)) out.push('profile.author is not 64 lowercase hex characters')
+    // An absent name says the author shows none; a null one says nothing the format knows.
+    if (profile['name'] !== undefined) nameProblems(profile['name'], 'profile.name', out)
+    if (timeOf(profile['issued_at']) === null) out.push('profile.issued_at is not a time such as 2026-12-23T10:15:00Z')
+    numberProblems(profile, 'profile', out)
+  } else out.push('profile is not an object')
+  proofProblems(value, out)
+  if (value['grant'] !== undefined && !isObj(value['grant'])) out.push('grant is not an object')
   return out
 }

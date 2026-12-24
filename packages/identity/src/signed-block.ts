@@ -1,11 +1,9 @@
 import {
   BLOCK_PURPOSE,
   BLOCK_VERSION,
-  GRANT_PURPOSE,
   publishedBlockProblems,
   signedBlockProblems,
   type BlockCheck,
-  type BlockRefusal,
   type DeviceRemoval,
   type DigestHex,
   type PublicKeyHex,
@@ -18,9 +16,10 @@ import {
   type SignerProof,
   type TypedValue,
 } from '@aleph/shared'
+import { checkAuthored, type AuthoredKind } from './acts-for.js'
 import { canonicalJson } from './canonical-json.js'
-import { digestOf, isRecord, stampOf } from './shapes.js'
-import { checkSigned, signAs, verifyStatement } from './statements.js'
+import { digestOf, stampOf } from './shapes.js'
+import { signAs } from './statements.js'
 
 // The published block (docs/formats/signed-block.md): its body, its fingerprint, a
 // device's signature of it, and the one check every app and instance runs on it.
@@ -95,14 +94,7 @@ export function signBlock(block: PublishedBlock, deviceSeed: Uint8Array, signer:
   return signed
 }
 
-/** The grant's answer, beside a block whose signer's person is not its author. */
-function grantRefusal(grant: unknown, author: unknown, person: PublicKeyHex): BlockRefusal | null {
-  if (grant === undefined) return 'no-grant'
-  // `verifyStatement` comes first: it proves the grant's fields are what its issuer signed.
-  if (!verifyStatement(grant) || !isRecord(grant)) return 'bad-grant'
-  if (grant.purpose !== GRANT_PURPOSE || grant.issuer !== author || grant.subject !== person) return 'bad-grant'
-  return null
-}
+const BLOCK: AuthoredKind = { member: 'block', purpose: BLOCK_PURPOSE, problems: signedBlockProblems }
 
 /**
  * Whether `value` is a block its `author` published, and whose device signed it. The checks
@@ -116,29 +108,12 @@ function grantRefusal(grant: unknown, author: unknown, person: PublicKeyHex): Bl
  *    grant beside it is not read;
  * 6. otherwise a grant must be beside it (`no-grant`), and it must be a statement its issuer
  *    signed, of purpose `publish-grant`, issued by `block.author` to that person (`bad-grant`).
- * No date is compared: a removal refuses every signature of its device (N1's D9). On the
- * desktop `known.removals` comes from `IdentityService.removalsFor(signer)`. A reader shows
- * only values of the body it verified. Never throws, because the value arrives from anyone.
+ * Steps 4 to 6 are `checkActsFor`'s, and the six are `checkAuthored`'s, which a profile card's
+ * check runs too. No date is compared: a removal refuses every signature of its device (N1's
+ * D9). On the desktop `known.removals` comes from `IdentityService.removalsFor(signer)`. A
+ * reader shows only values of the body it verified. Never throws, because the value arrives
+ * from anyone.
  */
 export function checkSignedBlock(value: unknown, known: { removals: readonly DeviceRemoval[] }): BlockCheck {
-  if (!isRecord(value) || !isRecord(value.block) || !Number.isInteger(value.block.v)) return { ok: false, reason: 'malformed' }
-  const { block, sig, signer, grant } = value
-  if (block.v !== BLOCK_VERSION) return { ok: false, reason: 'unknown-version' }
-  if (signedBlockProblems(value).length > 0) return { ok: false, reason: 'malformed' }
-  let canonical: string
-  try {
-    canonical = canonicalJson(block)
-  } catch {
-    // why: a body with no canonical form (a lone surrogate, an undefined member, a hole) has no bytes to sign.
-    return { ok: false, reason: 'malformed' }
-  }
-  // The shape check has held `sig` and `signer` to their forms; `checkSigned` reads them as unknown again.
-  const signed = checkSigned({ purpose: BLOCK_PURPOSE, body: block, sig: sig as SignatureHex, signer: signer as SignerProof }, known.removals)
-  if (!signed.ok) return { ok: false, reason: signed.reason }
-  if (signed.person !== block.author) {
-    const refusal = grantRefusal(grant, block.author, signed.person)
-    if (refusal !== null) return { ok: false, reason: refusal }
-  }
-  const { device } = signer as SignerProof
-  return { ok: true, author: block.author as PublicKeyHex, signer: signed.person, device, fingerprint: digestOf(canonical) }
+  return checkAuthored(value, BLOCK, known.removals)
 }

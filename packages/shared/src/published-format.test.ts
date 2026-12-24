@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { publishedBlockProblems, signedBlockProblems, signedChangeProblems } from './published-format.js'
+import { profileNameProblems, publishedBlockProblems, signedBlockProblems, signedChangeProblems, signedProfileProblems } from './published-format.js'
 
 type Json = Record<string, unknown>
 
@@ -360,5 +360,153 @@ describe('a value that refers to itself', () => {
     ]
     expect(publishedBlockProblems(block({ properties, one: shared, two: shared, three: [shared, shared] }))).toEqual([])
     expect(signedChangeProblems(signedChange({ change: change({ one: shared, two: shared }) }))).toEqual([])
+  })
+})
+
+describe('profileNameProblems', () => {
+  // Each sentence the name's rules give, so a test can say which rule refused a name, and that no other did.
+  const RULE = {
+    type: 'name is not a string',
+    length: 'name is not 1 to 64 characters',
+    nfc: "name is not in Unicode's NFC form, which the app writes",
+    hidden: 'name holds a control or format character, or a line or paragraph separator',
+    edge: 'name starts or ends with white space',
+    twice: 'name holds two white-space characters in a row',
+    at: 'name holds an @, which would make it look like a handle',
+  }
+
+  it.each([
+    ['a plain name', 'Ana Lima'],
+    ['a name with an emoji outside the basic plane', 'Ana 🌊'],
+    ['a name in a right-to-left script', 'דנה כהן'],
+    ['a name in Arabic', 'ليلى حداد'],
+    ['one character', 'A'],
+    ['64 letters', 'a'.repeat(64)],
+    // 64 code points that are 128 UTF-16 units: the count is in code points, as a person sees them.
+    ['64 emoji', '🌊'.repeat(64)],
+    ['a name with one no-break space between words', 'Ana\u00a0Lima'],
+  ])('passes %s', (_name, name) => {
+    expect(profileNameProblems(name)).toEqual([])
+  })
+
+  it.each([undefined, null, 7, ['Ana'], { name: 'Ana' }])('refuses %j, which is not a string, with one problem', (name) => {
+    expect(profileNameProblems(name)).toEqual([RULE.type])
+  })
+
+  it('refuses an empty name', () => {
+    expect(profileNameProblems('')).toEqual([RULE.length])
+  })
+
+  it('refuses 65 code points, however few UTF-16 units or bytes they take', () => {
+    expect(profileNameProblems('a'.repeat(65))).toEqual([RULE.length])
+    expect(profileNameProblems('🌊'.repeat(65))).toEqual([RULE.length])
+  })
+
+  it('refuses "José" written in NFD, and passes it written in NFC', () => {
+    const nfd = 'Jose\u0301'
+    expect(profileNameProblems(nfd)).toEqual([RULE.nfc])
+    expect(profileNameProblems(nfd.normalize('NFC'))).toEqual([])
+  })
+
+  it.each([
+    ['a direction override (U+202E)', 'Ana\u202eLima'],
+    ['a right-to-left mark (U+200F)', 'Ana\u200fLima'],
+    ['a zero-width space (U+200B)', 'Ana\u200bLima'],
+    ['a zero-width joiner (U+200D)', 'Ana\u200dLima'],
+    ['a byte-order mark (U+FEFF)', 'Ana\ufeffLima'],
+    ['a soft hyphen (U+00AD)', 'Ana\u00adLima'],
+    ['a line break', 'Ana\nLima'],
+    ['a tab', 'Ana\tLima'],
+    ['a NUL', 'Ana\u0000Lima'],
+    ['a delete (U+007F)', 'Ana\u007fLima'],
+    ['a line separator (U+2028)', 'Ana\u2028Lima'],
+    ['a paragraph separator (U+2029)', 'Ana\u2029Lima'],
+  ])('refuses %s, which a reader could not see', (_name, name) => {
+    expect(profileNameProblems(name)).toEqual([RULE.hidden])
+  })
+
+  it.each([
+    ['a leading space', ' Ana Lima'],
+    ['a trailing space', 'Ana Lima '],
+    ['a leading no-break space', '\u00a0Ana'],
+    ['a trailing ideographic space', 'Ana\u3000'],
+    ['a name that is one space', ' '],
+  ])('refuses %s', (_name, name) => {
+    expect(profileNameProblems(name)).toEqual([RULE.edge])
+  })
+
+  it.each([
+    ['two spaces in a row', 'Ana  Lima'],
+    ['a space and a no-break space in a row', 'Ana \u00a0Lima'],
+    ['two em spaces in a row', 'Ana\u2003\u2003Lima'],
+  ])('refuses %s', (_name, name) => {
+    expect(profileNameProblems(name)).toEqual([RULE.twice])
+  })
+
+  it.each(['ana@aleph.example', '@ana', 'Ana @ home'])('refuses %j, which holds an @', (name) => {
+    expect(profileNameProblems(name)).toEqual([RULE.at])
+  })
+
+  it('gives a sentence for every rule a name breaks', () => {
+    expect(profileNameProblems(` Jose\u0301  @${'a'.repeat(60)}\u200b`)).toEqual([RULE.length, RULE.nfc, RULE.hidden, RULE.edge, RULE.twice, RULE.at])
+  })
+})
+
+describe('signedProfileProblems', () => {
+  const profile = (over: Json = {}): Json => ({ v: 1, author: KEY, name: 'Ana Lima', issued_at: '2026-12-23T10:15:00Z', ...over })
+  const signedProfile = (over: Json = {}): Json => ({ profile: profile(), sig: SIG, signer: signer(), grant: { purpose: 'publish-grant' }, ...over })
+  const profileFields = (over: Json): string[] => fields(signedProfileProblems(signedProfile({ profile: profile(over) })))
+
+  it('passes a well-formed card, with a grant and without one, and with no name', () => {
+    expect(signedProfileProblems(signedProfile())).toEqual([])
+    expect(signedProfileProblems(without(signedProfile(), 'grant'))).toEqual([])
+    expect(signedProfileProblems(signedProfile({ profile: without(profile(), 'name') }))).toEqual([])
+  })
+
+  it.each([null, 'a card', [signedProfile()], 7])('gives one problem for %j, and does not throw', (value) => {
+    expect(signedProfileProblems(value)).toHaveLength(1)
+  })
+
+  it.each([undefined, null, 'Ana Lima', []])('refuses the profile %j', (body) => {
+    expect(fields(signedProfileProblems(signedProfile({ profile: body })))).toEqual(['profile'])
+  })
+
+  it.each([undefined, null, 2, 0, '1'])('refuses a card of v %j', (v) => {
+    expect(profileFields({ v })).toEqual(['profile.v'])
+  })
+
+  it.each([undefined, null, 'A'.repeat(64), 'a'.repeat(63), 'ana'])('refuses the author %j', (author) => {
+    expect(profileFields({ author })).toEqual(['profile.author'])
+  })
+
+  it.each([null, '', 'ana@aleph.example', 'Ana\u202eLima', ' Ana', 'Jose\u0301', 4])('holds the name %j to the name’s rules, and names the field', (name) => {
+    expect(profileFields({ name })).toEqual(['profile.name'])
+  })
+
+  it.each([undefined, null, '2026-12-23', '2026-12-23T10:15:00.000Z', '2026-02-30T10:00:00Z'])('refuses the issued_at %j', (time) => {
+    expect(profileFields({ issued_at: time })).toEqual(['profile.issued_at'])
+  })
+
+  it.each([0.5, -1, Number.MAX_SAFE_INTEGER + 1])('refuses the number %j in a field of a card it does not know', (number) => {
+    expect(profileFields({ mood: number })).toEqual(['profile.mood'])
+  })
+
+  it('lets a field it does not know through', () => {
+    expect(profileFields({ pronouns: 'she/her', order: 2 })).toEqual([])
+  })
+
+  it('holds the sig, the signer and the grant to the rules a block has', () => {
+    const problems = (over: Json) => fields(signedProfileProblems(signedProfile(over)))
+    expect(problems({ sig: 'b'.repeat(127) })).toEqual(['sig'])
+    expect(problems({ signer: undefined })).toEqual(['signer'])
+    expect(problems({ signer: signer({ device: 'a' }) })).toEqual(['signer.device'])
+    expect(problems({ signer: signer({ statement: null }) })).toEqual(['signer.statement'])
+    expect(problems({ grant: null })).toEqual(['grant'])
+  })
+
+  it('gives one problem for a card that refers to itself', () => {
+    const body = profile()
+    body['again'] = body
+    expect(signedProfileProblems(signedProfile({ profile: body }))).toEqual(['profile.again refers to itself'])
   })
 })
