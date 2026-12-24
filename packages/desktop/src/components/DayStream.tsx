@@ -1,4 +1,5 @@
 import { memo, useCallback, useId, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type Ref } from 'react'
+import { flushSync } from 'react-dom'
 import type { VirtualItem } from '@tanstack/react-virtual'
 import { DAYS_BLOCK_ID, MONTH_NAMES, calendarLabel, formatDayLabel, generateKeyBetween, type CalendarDay, present, nowDate } from '@aleph/shared'
 import { listEnd, useChildren } from '../hooks/useChildren.js'
@@ -123,14 +124,15 @@ function scrollPadding(scroller: HTMLElement): number {
 }
 
 /**
- * The line a day lands on: the sticky trail's bottom edge, where the trail
- * reads which day the view is in; the scroller's padding before the trail
- * holds.
+ * The line a day lands on: the sticky trail's bottom edge where it holds,
+ * where the trail reads which day the view is in. Read from the trail's own
+ * place, before it holds too: its mark comes a frame after the scroll that
+ * makes it hold, and a day placed in between landed a row high for that frame
+ * (backlog #36).
  */
 function headingLine(scroller: HTMLElement): number {
   const trail = scroller.querySelector<HTMLElement>('.sticky-trail')
-  if (trail !== null && trail.dataset.stuck === 'true') return trail.getBoundingClientRect().bottom
-  return scroller.getBoundingClientRect().top + scrollPadding(scroller)
+  return trail === null ? scroller.getBoundingClientRect().top + scrollPadding(scroller) : trailLine(trail, scroller).line
 }
 
 /** A heading's line: the day's name, and on today the marker beside it. */
@@ -284,8 +286,7 @@ export function DayStream({ onHoist, onNavigateAbsolute, handle, landingDayId }:
     const w = windowRef.current
     if (s === null || l === null || w === null) return
     const last = l.entries.length - 1
-    const trail = s.querySelector<HTMLElement>('.sticky-trail')
-    const line = trail === null ? scrollPadding(s) : trailLine(trail, s).line - s.getBoundingClientRect().top
+    const line = headingLine(s) - s.getBoundingClientRect().top
     const room = Math.max(0, s.clientHeight - line - w.sizeOf(last - 1) - w.sizeOf(last))
     setEndRoom((prev) => (Math.abs(prev - room) > 0.5 ? room : prev))
   }, [scroller])
@@ -334,19 +335,61 @@ export function DayStream({ onHoist, onNavigateAbsolute, handle, landingDayId }:
   // One movement at a time: a new jump ends the one under way, and so does
   // anything the user does to the view meanwhile (the wheel, a press, a key).
   const motion = useRef(0)
+  // The entry the movement holds, and how far above the line, set at each of
+  // its frames. While it holds one, the window leaves the view to it.
+  const held = useRef<{ run: number; iso: string; offset: number } | null>(null)
+  const holdsView = useCallback(() => held.current?.run === motion.current, [])
   useEffect(() => {
     const s = scroller()
     if (s === null) return
     const stop = () => { motion.current += 1 }
+    // A key pressed in a dialog over the list does nothing to the view: the
+    // Escape that closed Settings left the list between two days.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target === document.body || (e.target instanceof Node && s.contains(e.target))) stop()
+    }
     s.addEventListener('wheel', stop, { passive: true })
     s.addEventListener('pointerdown', stop)
-    window.addEventListener('keydown', stop, true)
+    window.addEventListener('keydown', onKey, true)
     return () => {
       s.removeEventListener('wheel', stop)
       s.removeEventListener('pointerdown', stop)
-      window.removeEventListener('keydown', stop, true)
+      window.removeEventListener('keydown', onKey, true)
     }
   }, [scroller, ready])
+
+  /** Puts the held entry in its place, by its own box when it is mounted, else by the window's sums. */
+  const putHeld = useCallback(() => {
+    const s = scroller()
+    if (s === null || held.current === null || !holdsView()) return
+    // The date's entry looked up at each frame: days arriving ahead of the
+    // week move every index below them.
+    const { iso, offset } = held.current
+    const index = indexOf(iso)
+    if (index === null) return
+    const el = entryOf(index)
+    if (el !== null) {
+      const delta = el.getBoundingClientRect().top - (headingLine(s) - offset)
+      if (Math.abs(delta) > 0.5) s.scrollTop += delta
+      return
+    }
+    // Not mounted yet: the window's sums again. A list opened with no
+    // fade (from the Graph) placed itself before the window could answer,
+    // and stayed at the top of the list (your steps, 2026-10-16).
+    const at = windowRef.current?.offsetOf(index)
+    if (at != null) s.scrollTop = at - (headingLine(s) - s.getBoundingClientRect().top) + offset
+  }, [scroller, holdsView, indexOf, entryOf])
+  // Rows that land after a frame's own placement are laid out in that same
+  // frame: the list's new height puts the entry back before the frame is
+  // painted, where the next frame's placement showed the list a row off for
+  // one (backlog #36).
+  useEffect(() => {
+    const stream = streamRef.current
+    if (stream === null) return
+    const observer = new ResizeObserver(putHeld)
+    observer.observe(stream)
+    return () => { observer.disconnect() }
+  }, [putHeld, ready])
 
   /**
    * Holds the entry `offset` pixels above the line, frame after frame while
@@ -354,44 +397,26 @@ export function DayStream({ onHoist, onNavigateAbsolute, handle, landingDayId }:
    * entries around it, so one placement doesn't land.
    */
   const settle = useCallback((iso: string, offset: number, frames: number, run = motion.current) => {
+    held.current = { run, iso, offset }
+    // As many frames as asked, and as long as they take at 60 a second: at
+    // 120 the same count ended before the days' rows had come.
+    const until = performance.now() + (frames * 1000) / 60
     const step = (left: number) => {
       if (run !== motion.current) return
-      // The date's entry looked up at each frame: days arriving ahead of the
-      // week move every index below them.
-      const index = indexOf(iso)
-      if (index === null) return
-      const el = entryOf(index)
-      const s = scroller()
-      if (el !== null && s !== null) {
-        const delta = el.getBoundingClientRect().top - (headingLine(s) - offset)
-        if (Math.abs(delta) > 0.5) s.scrollTop += delta
-      } else if (s !== null) {
-        // Not mounted yet: the window's sums again. A list opened with no
-        // fade (from the Graph) placed itself before the window could answer,
-        // and stayed at the top of the list (your steps, 2026-10-16).
-        const at = windowRef.current?.offsetOf(index)
-        if (at != null) s.scrollTop = at - scrollPadding(s) + offset
-      }
-      if (left > 0) requestAnimationFrame(() => { step(left - 1) })
+      putHeld()
+      if (left > 0 || performance.now() < until) requestAnimationFrame(() => { step(left - 1) })
+      else held.current = null
     }
     requestAnimationFrame(() => { step(frames) })
-  }, [entryOf, scroller, indexOf])
+  }, [putHeld])
 
   /** An entry's place at once: by its own box when mounted, else by the window's sums. */
   const place = useCallback((iso: string, offset: number) => {
-    const s = scroller()
-    const index = indexOf(iso)
-    if (s === null || index === null) return
-    const run = ++motion.current
-    const el = entryOf(index)
-    if (el !== null) {
-      s.scrollTop += el.getBoundingClientRect().top - (headingLine(s) - offset)
-    } else {
-      const at = windowRef.current?.offsetOf(index)
-      if (at != null) s.scrollTop = at - scrollPadding(s) + offset
-    }
-    settle(iso, offset, 12, run)
-  }, [scroller, entryOf, settle, indexOf])
+    if (scroller() === null || indexOf(iso) === null) return
+    held.current = { run: ++motion.current, iso, offset }
+    putHeld()
+    settle(iso, offset, 12)
+  }, [scroller, putHeld, settle, indexOf])
 
   /**
    * A glide to a mounted entry, aimed again at each frame from the entry's
@@ -414,13 +439,13 @@ export function DayStream({ onHoist, onNavigateAbsolute, handle, landingDayId }:
         return
       }
       const t = Math.min(1, (now - started) / GLIDE_MS)
-      const target = s.scrollTop + el.getBoundingClientRect().top - headingLine(s)
-      s.scrollTop = target - distance * (1 - easeOut(t))
+      held.current = { run, iso, offset: -distance * (1 - easeOut(t)) }
+      putHeld()
       if (t < 1) requestAnimationFrame(frame)
       else settle(iso, 0, 2, run)
     }
     requestAnimationFrame(frame)
-  }, [scroller, entryOf, place, settle, indexOf])
+  }, [scroller, entryOf, place, putHeld, settle, indexOf])
 
   /**
    * To an entry the list shows: a glide when it is mounted; else at once for
@@ -491,10 +516,15 @@ export function DayStream({ onHoist, onNavigateAbsolute, handle, landingDayId }:
     const wanted = land !== null ? { iso: land, offset: 0 } : anchor ?? { iso: today, offset: 0 }
     // A date the list doesn't hold (ahead, past its end) lands on today.
     const at = entryHolding(list, wanted.iso) !== null ? wanted : { iso: today, offset: 0 }
-    // A frame on: the outline's container, which finds the scroller, takes
-    // its ref after the effects of the rows inside it.
-    requestAnimationFrame(() => { place(at.iso, at.offset) })
-  }, [list, days, dateOfDay, landingDayId, lastMove, today, place, refresh, view])
+    // Once the commit is done: the outline's container, which finds the
+    // scroller, takes its ref after the effects of the rows inside it. Not a
+    // frame on, which painted the list at its top first (backlog #36). The
+    // room under the end comes before it, or a short list can't scroll so far.
+    queueMicrotask(() => {
+      flushSync(measureEnd)
+      place(at.iso, at.offset)
+    })
+  }, [list, days, dateOfDay, landingDayId, lastMove, today, place, measureEnd, refresh, view])
 
   /**
    * The date of the day at the trail's line; while a jump is under way, the
@@ -616,6 +646,7 @@ export function DayStream({ onHoist, onNavigateAbsolute, handle, landingDayId }:
         overscanPx={DAY_OVERSCAN_PX}
         keepPx={DAY_KEEP_PX}
         skipOffscreen
+        holdsView={holdsView}
         initialMeasurements={initialMeasurements}
         onShown={onShown}
         handle={windowRef}

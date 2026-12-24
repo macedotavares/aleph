@@ -94,6 +94,12 @@ type RowWindowProps = WindowEntries & {
    * as `keep` wants, and stands at that height while skipped.
    */
   skipOffscreen?: boolean | undefined
+  /**
+   * True while the caller holds the view on an entry's own box, frame after
+   * frame: an entry growing above the view is then the caller's to follow. Both
+   * following it moved the view twice over for a frame (backlog #36).
+   */
+  holdsView?: (() => boolean) | undefined
   /** The first and last entries in flow, as the scroll changes them. */
   onShown?: ((first: number, last: number) => void) | undefined
   handle?: Ref<RowWindowHandle> | undefined
@@ -103,7 +109,7 @@ type RowWindowProps = WindowEntries & {
 const WANTED_FOR_MS = 2000
 
 export function RowWindow(props: RowWindowProps) {
-  const { render, estimate = ROW_ESTIMATE_PX, overscan = OVERSCAN_ROWS, keep = 0, overscanPx, keepPx = 0, initialMeasurements, skipOffscreen = false, onShown, handle } = props
+  const { render, estimate = ROW_ESTIMATE_PX, overscan = OVERSCAN_ROWS, keep = 0, overscanPx, keepPx = 0, initialMeasurements, skipOffscreen = false, holdsView, onShown, handle } = props
   const { containerRef, rows, pins } = useOutlinerContext()
   const listRef = useRef<HTMLDivElement>(null)
   // The list's offset from the scroller's top: the virtualizer's origin.
@@ -189,6 +195,7 @@ export function RowWindow(props: RowWindowProps) {
   // adjustments not yet applied, less its condition on the direction.
   sizeRef.current = (index) => virtualizer.measurementsCache[index]?.size ?? estimateOf(index)
   virtualizer.shouldAdjustScrollPositionOnItemSizeChange = (item, _delta, instance) => {
+    if (holdsView?.() === true) return false
     const own = instance as unknown as { getScrollOffset: () => number; scrollAdjustments: number }
     const offset = own.getScrollOffset() + own.scrollAdjustments
     return instance.itemSizeCache.has(item.key) ? item.end <= offset : item.start < offset
