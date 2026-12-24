@@ -64,7 +64,7 @@ Showing 50 of 896, most imported first.
 
 ## packages/org
 
-Showing 40 of 124, most imported first.
+Showing 40 of 125, most imported first.
 
 - `flattenOrgLabel` (function) packages/org/src/links.ts, 20 files
 - `OrgBlock` (interface) packages/org/src/types.ts, 11 files
@@ -82,13 +82,13 @@ Showing 40 of 124, most imported first.
 - `yearFile` (function) packages/org/src/folder.ts, 5 files
 - `ANCHOR_FILE` (const) packages/org/src/folder.ts, 4 files
 - `FragmentNode` (interface) packages/org/src/fragment.ts, 4 files
+- `PROPERTIES_KIND` (const) packages/org/src/types.ts, 4 files
 - `PartRead` (interface) packages/org/src/part.ts, 4 files
 - `PropertyDef` (interface) packages/org/src/serialize-types.ts, 4 files
 - `buildPropertySlugIndex` (function) packages/org/src/slugify.ts, 4 files
 - `createdOfId` (function) packages/org/src/timestamp.ts, 4 files
 - `plainOrgBlock` (function) packages/org/src/types.ts, 4 files
 - `CALENDAR_DIR` (const) packages/org/src/folder.ts, 3 files
-- `PROPERTIES_KIND` (const) packages/org/src/types.ts, 3 files
 - `VALUE_HEADING_KIND` (const) packages/org/src/types.ts, 3 files
 - `drawerId` (function) packages/org/src/drawer-id.ts, 3 files
 - `escapeOrgLabel` (const) packages/org/src/links.ts, 3 files
