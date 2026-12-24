@@ -482,19 +482,21 @@ none, and it throws on a name that breaks a rule, an empty one included.
 ### The name's rules
 
 Every reader refuses the same names, and a card with a refused name is
-`malformed`. Each example below is written as a JSON string, and where the test
-vectors hold a case for a rule, its name follows.
+`malformed`. The categories and properties named below are those of Unicode 17.0.
+Each example is written as a JSON string, and the last column names the test
+vectors that hold the rule.
 
-| Rule                                                                                                                                                                                                                                                     | A refused name                                    | Vector                         |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- | ------------------------------ |
-| It holds 1 to 64 characters, counted as Unicode code points, so it is at most 256 bytes of UTF-8.                                                                                                                                                        | `""`                                              | none                           |
-| It is in Unicode's NFC form.                                                                                                                                                                                                                             | `"Jose\u0301"` (an `e` and a combining accent)    | none                           |
-| It is well-formed text, with no half of a surrogate pair.                                                                                                                                                                                                | `"Ana \ud800"`                                    | `name-lone-surrogate`          |
-| It holds no control character (`Cc`), no format character (`Cf`) and no line or paragraph separator (`Zl`, `Zp`), apart from the joiners and the flag tags below.                                                                                        | `"Ana\u202eLima"` (a direction override)          | `card-direction-override`      |
-| It holds no character that shows as nothing: none with the property `Default_Ignorable_Code_Point`, and no U+2800 (blank braille), U+16FE4 (Khitan filler) or U+1D159 (musical null notehead), apart from the joiners and the variation selectors below. | `"\u3164\u3164"` (two Hangul fillers)             | `name-blank`                   |
-| It has no white space (`White_Space`) at its start or its end.                                                                                                                                                                                           | `" Ana"`                                          | none                           |
-| It never has two white-space characters in a row.                                                                                                                                                                                                        | `"Ana  Lima"`                                     | none                           |
-| It holds no `@`, and no character whose NFKC form holds one, such as U+FF20 and U+FE6B. A name can then never look like a handle.                                                                                                                        | `"ana@aleph.example"`, `"ana\uff20aleph.example"` | `card-at`, `name-fullwidth-at` |
+| Rule                                                                                                                                                                                                                                                     | A refused name                                    | Vectors                                                                        |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------ |
+| It holds 1 to 64 characters, counted as Unicode code points, so it is at most 256 bytes of UTF-8.                                                                                                                                                        | `""`                                              | `name-empty`, `name-too-long`, and `name-longest` (64 emoji), which passes     |
+| It is in Unicode's NFC form.                                                                                                                                                                                                                             | `"Jose\u0301"` (an `e` and a combining accent)    | `name-nfd`                                                                     |
+| It is well-formed text, with no half of a surrogate pair.                                                                                                                                                                                                | `"Ana \ud800"`                                    | `name-lone-surrogate`                                                          |
+| Every code point in it is assigned: none has the category `Cn` in Unicode 17.0.                                                                                                                                                                          | `"Ana \ud83e\ude8b"` (U+1FA8B, new in 18.0)       | `name-unassigned`                                                              |
+| It holds no control character (`Cc`), no format character (`Cf`) and no line or paragraph separator (`Zl`, `Zp`), apart from the joiners and the flag tags below.                                                                                        | `"Ana\u202eLima"` (a direction override)          | `card-direction-override`, `name-line-break`, `name-line-separator`            |
+| It holds no character that shows as nothing: none with the property `Default_Ignorable_Code_Point`, and no U+2800 (blank braille), U+16FE4 (Khitan filler) or U+1D159 (musical null notehead), apart from the joiners and the variation selectors below. | `"\u3164\u3164"` (two Hangul fillers)             | `name-blank`, `name-blank-braille`, `name-blank-khitan`, `name-blank-notehead` |
+| It has no white space (`White_Space`) at its start or its end.                                                                                                                                                                                           | `" Ana"`                                          | `name-space-at-start`, `name-space-at-end`                                     |
+| It never has two white-space characters in a row.                                                                                                                                                                                                        | `"Ana  Lima"`                                     | `name-two-spaces`                                                              |
+| It holds no `@`, no small @ (U+FE6B) and no fullwidth @ (U+FF20). A name can then never look like a handle.                                                                                                                                              | `"ana@aleph.example"`, `"ana\uff20aleph.example"` | `card-at`, `name-small-at`, `name-fullwidth-at`                                |
 
 Three kinds of invisible character are needed to write some emoji and some
 scripts, so each is allowed in one place and refused everywhere else.
@@ -502,24 +504,42 @@ scripts, so each is allowed in one place and refused everywhere else.
 - **The joiners,** U+200C (zero-width non-joiner) and U+200D (zero-width joiner),
   stand only between two characters that are neither white space nor of `Cc`,
   `Cf`, `Zl` or `Zp`. A joiner is `Cf` itself, so two in a row are refused.
-  `"Ana\u200d"` is refused (`name-joiner-at-end`). A Persian word with a
-  non-joiner and a joined emoji pass (`name-joiner-between`).
+  `"Ana\u200d"` is refused (`name-joiner-at-end`), and so is `"Ana \u200dLima"`
+  (`name-joiner-beside-space`). A Persian word with a non-joiner and a joined
+  emoji pass (`name-joiner-between`).
 - **A flag's tags.** The tag characters U+E0020 to U+E007F are `Cf`. They pass
-  only in the sequence that writes a flag such as that of Wales: U+1F3F4 (black
-  flag), then one or more of U+E0030 to U+E0039 (digits) and U+E0061 to U+E007A
-  (small letters), then U+E007F (cancel tag). A tag with no black flag before it,
-  such as `"Ana\udb40\udc67"`, is refused (`name-stray-tag`), and the flag of
-  Wales passes (`name-flag-wales`). The check doesn't ask whether the letters
-  name a flag that exists.
+  only in the three sequences that write the flags Unicode recommends for general
+  use: U+1F3F4 (black flag), then the tag characters that spell `gbeng`, `gbsct`
+  or `gbwls`, then U+E007F (cancel tag). A tag character is its ASCII letter plus
+  U+E0000, so `g` is U+E0067. The flags of England, Scotland and Wales pass
+  (`name-flag-england`, `name-flag-scotland`, `name-flag-wales`). Any other
+  sequence is refused (`name-other-flag`), because most platforms show it as a
+  plain black flag, so it would carry text nobody sees. A tag with no black flag
+  before it, such as `"Ana\udb40\udc67"`, is refused too (`name-stray-tag`).
 - **A variation selector,** U+FE00 to U+FE0F or U+E0100 to U+E01EF, stands only
   directly after a visible character. It is refused at the start of the name,
   after white space, after a joiner, after a flag's cancel tag and after another
-  variation selector, so `"\ufe0fAna"` is refused. A red heart, which is a heart
-  and a selector, passes (`name-emoji-selector`).
+  variation selector, so `"\ufe0fAna"` is refused (`name-selector-at-start`), and
+  so are two selectors in a row (`name-selector-doubled`). A red heart, which is
+  a heart and a selector, passes (`name-emoji-selector`).
 
-The rules read Unicode's properties and its normalisation forms from the engine
-that runs them. The format doesn't fix a Unicode version yet, so two readers on
-different versions can disagree about a character that only the later one knows.
+#### One Unicode version
+
+A newer version of Unicode assigns more characters, so two readers that asked
+their own engines would give different verdicts on a name that holds one. The
+rules therefore read one version, 17.0, which the reference code holds as a table
+in `packages/shared/src/unicode-17.ts`, written by
+`packages/shared/scripts/unicode-table.ts`. It lists the code points of `Cc`,
+`Cf`, `Zl`, `Zp`, `Cn`, `White_Space` and `Default_Ignorable_Code_Point`. A
+second implementation takes these from that table or from the data files of
+Unicode 17.0, and never from a later version. A character that 17.0 leaves
+unassigned is refused, so nobody can use a newer one in a name until the format
+moves to a newer table, which is a change of the format with its own vectors.
+
+NFC is the one thing the reference code still reads from its engine. Unicode's
+stability policy keeps the NFC form of text made of assigned characters the same
+in every later version, so a reader needs the normalisation data of 17.0 or
+later.
 
 ### Who may sign a card, and which card wins
 
@@ -540,12 +560,13 @@ anyone.
 ## The test vectors
 
 `packages/shared/fixtures/signed-block-vectors.json` holds 5 canonical cases, 38
-block cases, 6 change cases and 17 profile cases, made from fixed seed texts. A
+block cases, 9 change cases and 41 profile cases, made from fixed seed texts. A
 party's seed is the SHA-256 of its `seed_text`, and `public` is the key of that
 seed. Ana (`ana`) has two computers, Bea is a member of a shared node whose key
 is `bookshops`, and Cai was never a member. Statements are dated
 `2026-12-01T09:00:00Z` and removals `2026-12-20T09:00:00Z`. The file writes every
-invisible character as a `\uXXXX` escape, with a surrogate pair above U+FFFF.
+invisible character, every space other than U+0020 and every combining accent
+from U+0300 to U+036F as a `\uXXXX` escape, with a surrogate pair above U+FFFF.
 
 | Member      | What a second implementation does with it                                                                                                                                                                                                                                                                                                    |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

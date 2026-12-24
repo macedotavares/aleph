@@ -68,6 +68,8 @@ const desktop = { seed: seeds[DESKTOP], proof: proofOf('ana', DESKTOP) }
 const laptop = { seed: seeds['ana-laptop'], proof: proofOf('ana', 'ana-laptop') }
 /** The verdict of every case whose signature covers something else than what it travels with. */
 const UNSIGNED = 'bad-signature'
+/** The verdict of every case whose statement is not one its issuer signed for a device. */
+const UNVOUCHED = 'bad-statement'
 
 /** A body signed as it stands, with N1's `signAs`, so that a check refuses it for its shape or its proof alone. */
 function asItStands(member: string, purpose: string, body: object, by = desktop): object {
@@ -183,6 +185,9 @@ function tamperedBlocks({ row, page, signedRow, signedPage }: Base): BlockVector
   ]
 }
 
+/** `signer` with one character of its statement's signature changed. */
+const brokenStatement = (signer: SignerProof): SignerProof => ({ ...signer, statement: { ...signer.statement, sig: broken(signer.statement.sig) } })
+
 /** Block cases 12 to 15: the signer's proof is another's, or isn't a statement. */
 function proofBlocks({ signedRow }: Base): BlockVector[] {
   const { signer } = signedRow
@@ -195,13 +200,8 @@ function proofBlocks({ signedRow }: Base): BlockVector[] {
       'no-grant',
     ),
     refused('wrong-device', 'The proof names another device than its statement does.', withSigner({ device: keys['ana-laptop'] }), 'wrong-device'),
-    refused(
-      'bad-statement',
-      'One character of the statement’s signature changed.',
-      withSigner({ statement: { ...signer.statement, sig: broken(signer.statement.sig) } }),
-      'bad-statement',
-    ),
-    refused('removal-as-statement', 'A removal in the statement’s place.', withSigner({ statement: removalOf('ana', DESKTOP) }), 'bad-statement'),
+    refused('bad-statement', 'One character of the statement’s signature changed.', withSigner(brokenStatement(signer)), UNVOUCHED),
+    refused('removal-as-statement', 'A removal in the statement’s place.', withSigner({ statement: removalOf('ana', DESKTOP) }), UNVOUCHED),
   ]
 }
 
@@ -314,6 +314,14 @@ function changeVectors(): ChangeVector[] {
       'wrong-author',
     ),
     of('change-malformed', 'A room with a slash in it.', asItStands('change', CHANGE_PURPOSE, slashed), 'malformed'),
+    of('change-unknown-version', 'A change of version 2.', asItStands('change', CHANGE_PURPOSE, { ...signed.change, v: BLOCK_VERSION + 1 }), 'unknown-version'),
+    of('change-bad-statement', 'One character of the statement’s signature changed.', { ...signed, signer: brokenStatement(signed.signer) }, UNVOUCHED),
+    of(
+      'change-wrong-device',
+      'The proof names another device than its statement does.',
+      { ...signed, signer: { ...signed.signer, device: keys['ana-laptop'] } },
+      'wrong-device',
+    ),
   ]
 }
 
@@ -471,6 +479,71 @@ function parties(): Record<string, VectorParty> {
   return Object.fromEntries(Object.entries(SEED_TEXTS).map(([name, seed_text]) => [name, { seed_text, public: keys[name as PartyName] }]))
 }
 
+/** A card whose proof, or whose grant, doesn't let its signer speak for its author. */
+function cardProofVectors(): ProfileVector[] {
+  const signed = desktopCard(cardOf('ana', 'Ana Lima'))
+  const shops = cardOf('bookshops', 'Bookshops by the river')
+  const byCai = asItStands('profile', PROFILE_PURPOSE, shops, { seed: seeds['cai-laptop'], proof: proofOf('cai', 'cai-laptop') })
+  return [
+    refused('card-bad-statement', 'One character of the statement’s signature changed.', { ...signed, signer: brokenStatement(signed.signer) }, UNVOUCHED),
+    refused(
+      'card-wrong-device',
+      'The proof names another device than its statement does.',
+      { ...signed, signer: { ...signed.signer, device: keys['ana-laptop'] } },
+      'wrong-device',
+    ),
+    refused('card-no-grant', 'A shared node’s card with no grant, by someone who was never a member.', byCai, 'no-grant'),
+    refused(
+      'card-bad-grant',
+      'The member’s grant beside a card by someone else.',
+      { ...byCai, grant: makePublishGrant(seeds.bookshops, keys.bea, VOUCHED) },
+      'bad-grant',
+    ),
+  ]
+}
+
+/** A flag written as its tag characters: the black flag, a tag for each letter of `code`, and the cancel tag. */
+const flag = (code: string): string => `\u{1F3F4}${Array.from(code, (c) => String.fromCodePoint(0xe0000 + c.charCodeAt(0))).join('')}\u{E007F}`
+
+/** Names that pass at the edge of a rule: the longest one, counted in code points, and the two flags the case above leaves out. */
+function passingNameVectors(): ProfileVector[] {
+  const passing = (name: string, says: string, held: string): ProfileVector => {
+    const card = cardOf('ana', held)
+    return passed(name, says, desktopCard(card), answerOf(card, 'ana', 'ana'))
+  }
+  return [
+    passing('name-longest', '64 emoji: 64 code points, which are 128 UTF-16 units and 256 bytes of UTF-8.', '🌊'.repeat(64)),
+    passing('name-flag-england', 'The flag of England, written with its tag characters.', `Ana ${flag('gbeng')}`),
+    passing('name-flag-scotland', 'The flag of Scotland, written with its tag characters.', `Ana ${flag('gbsct')}`),
+  ]
+}
+
+/** A name for each rule, or part of one, that the cases above leave untested. Each breaks that rule alone. */
+const REFUSED_NAMES: ReadonlyArray<readonly [name: string, says: string, held: string]> = [
+  ['name-empty', 'An empty name.', ''],
+  ['name-too-long', '65 code points.', 'a'.repeat(65)],
+  ['name-nfd', 'An e and a combining accent, which NFC writes as one code point.', 'Jose\u0301'],
+  ['name-space-at-start', 'A no-break space at the start.', '\u00a0Ana'],
+  ['name-space-at-end', 'An ideographic space at the end.', 'Ana\u3000'],
+  ['name-two-spaces', 'A space and a no-break space in a row.', 'Ana \u00a0Lima'],
+  ['name-line-break', 'A line break, which is a control character.', 'Ana\nLima'],
+  ['name-line-separator', 'A line separator.', 'Ana\u2028Lima'],
+  ['name-small-at', 'A small @ (U+FE6B), which looks like an @.', '\ufe6bana'],
+  ['name-joiner-beside-space', 'A joiner beside a space.', 'Ana \u200dLima'],
+  ['name-selector-at-start', 'A variation selector at the start.', '\ufe0fAna'],
+  ['name-selector-doubled', 'Two variation selectors in a row.', 'Ana \u2764\ufe0f\ufe0f'],
+  ['name-blank-braille', 'A blank braille pattern, which shows as nothing.', 'Ana\u2800Lima'],
+  ['name-blank-khitan', 'A Khitan small script filler (U+16FE4), which shows as nothing.', 'Ana\u{16FE4}Lima'],
+  ['name-blank-notehead', 'A musical null notehead (U+1D159), which shows as nothing.', 'Ana\u{1D159}'],
+  ['name-unassigned', 'U+1FA8B, which Unicode 17.0 leaves unassigned and 18.0 assigns: every reader refuses it.', 'Ana \u{1FA8B}'],
+  ['name-other-flag', 'A tag sequence for a region that is none of the three flags.', `Ana ${flag('usca')}`],
+]
+
+function refusedNameVectors(): ProfileVector[] {
+  const card = cardOf('ana', 'Ana Lima')
+  return REFUSED_NAMES.map(([name, says, held]) => refused(name, says, cardAsItStands({ ...card, name: held }), 'malformed'))
+}
+
 /** The whole file, made from the seed texts: the same every time, since ed25519 signs a text one way. */
 export function buildSignedBlockVectors(): SignedBlockVectors {
   const from = base()
@@ -490,6 +563,6 @@ export function buildSignedBlockVectors(): SignedBlockVectors {
       surrogateBlock(from),
     ],
     changes: changeVectors(),
-    profiles: [...profileVectors(), ...nameVectors()],
+    profiles: [...profileVectors(), ...nameVectors(), ...cardProofVectors(), ...passingNameVectors(), ...refusedNameVectors()],
   }
 }
