@@ -52,10 +52,16 @@ export type WorkspaceOp =
   | { op: 'take-away'; id: string }
   /**
    * A row taken away or trashed, back where it was (a redo of `add`, an undo
-   * of `trash`). A node a removed value took to the Trash comes back with no
-   * place, for the value the step gives it next (backlog #1852).
+   * of `trash`, of `clone`). A node a removed value took to the Trash comes
+   * back with no place, for the value the step gives it next (backlog #1852).
    */
   | { op: 'bring-back'; id: string }
+  /**
+   * A row whose whole text is one link, made a place of the node it links
+   * to as its blur makes it, and left a row holding the link where the blur
+   * leaves it one (the redo of an edit that made it one, backlog #1914).
+   */
+  | { op: 'clone'; id: string }
   /** A new property: a field in a tag's Fields, or with no tag one a node takes by name (set_property, backlog #3). */
   | { op: 'define'; tag?: string; field: string; type?: string; multi?: boolean; options?: string[] }
   | { op: 'definition'; field: string; multi?: boolean; partOf?: boolean }

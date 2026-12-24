@@ -14,12 +14,12 @@ Showing 50 of 869, most imported first.
 - `present` (function) packages/shared/src/present.ts, 267 files
 - `now` (function) packages/shared/src/clock.ts, 122 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 105 files
-- `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 90 files
+- `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 91 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 85 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 51 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 44 files
-- `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 42 files
-- `CODE_KIND` (const) packages/shared/src/types/block.ts, 36 files
+- `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 43 files
+- `CODE_KIND` (const) packages/shared/src/types/block.ts, 37 files
 - `Block` (interface) packages/shared/src/types/block.ts, 35 files
 - `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 34 files
 - `newBlockId` (function) packages/shared/src/block-id.ts, 34 files
@@ -133,11 +133,11 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1879, most imported first.
+Showing 60 of 1881, most imported first.
 
-- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 160 files
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 145 files
-- `AppError` (class) packages/desktop/electron/main/services/context.ts, 56 files
+- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 161 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 146 files
+- `AppError` (class) packages/desktop/electron/main/services/context.ts, 57 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files
 - `SessionOpen` (interface) packages/desktop/electron/main/session/context.ts, 17 files
 - `pluckGet` (function) packages/desktop/electron/main/services/sql-rows.ts, 16 files
