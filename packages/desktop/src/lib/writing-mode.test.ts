@@ -24,6 +24,10 @@ describe('pageTakesWritingMode', () => {
     expect(pageTakesWritingMode(block(DAYS_BLOCK_ID), { id: DAYS_BLOCK_ID, kind: null }, here)).toBe(false)
   })
 
+  it('does not take the weekly review', () => {
+    expect(pageTakesWritingMode({ type: 'review', week: null }, null, { pastVersion: false, unread: true })).toBe(false)
+  })
+
   it('waits for the read to go in, and keeps the mode while the next node loads', () => {
     expect(pageTakesWritingMode(block('a'), null, here)).toBe(false)
     expect(pageTakesWritingMode(block('a'), null, { pastVersion: false, unread: true })).toBe(true)

@@ -17,6 +17,8 @@ import type {
   FormulaItems,
   FormulaPreview,
   FormulaValue,
+  GraphLineFilter,
+  GraphLinesWhole,
   HistoryWriter,
   KeptFormula,
   LongWriteKind,
@@ -85,6 +87,12 @@ export interface Ctx {
    * reads them whole.
    */
   days?: { list(db: Database): Promise<CalendarDay[]> }
+  /**
+   * The Graph's lines read whole on the search thread, null when it can't
+   * (`graph-lines.ts`); absent in tests and in a past version, where the
+   * asker reads them itself.
+   */
+  graphLines?: (filter: GraphLineFilter) => Promise<GraphLinesWhole | null>
   /**
    * The open workspace's filtered lists, the rows each shows kept as the
    * writes come (`list-filter.ts`, docs/plans/view-filter.md); absent in
@@ -271,6 +279,8 @@ export interface KeptOrder {
   indexOf(id: string, byBlock: boolean): number
   /** The rows from `start`, `count` of them at most: each one's placement, its group, and whether it heads it. */
   window(start: number, count: number): Array<{ placement: string; group: ViewGroup | null; headed: boolean }>
+  /** Where the group holding the row at `index` starts: what a numbered window counts from. */
+  groupStart(index: number): number
 }
 
 /** The holders of nodes many values name, kept (`holders-kept.ts`). */
@@ -351,8 +361,19 @@ export interface ActivityPort {
    * `beforeId` when given: what Recent reads.
    */
   recentViews(limit: number, beforeId?: number): Array<{ id: number; block: string }>
+  /**
+   * Each page open between `from` and `to`, with the days of `zone` it was
+   * open and for how long, idle time out: what the weekly review reads.
+   */
+  visits(from: number, to: number, zone: string): PageVisits[]
   /** Ends what is open, records the close, and closes the file. */
   close(): void
+}
+
+/** A page's time open, by day (`activity-visits.ts`). */
+export interface PageVisits {
+  page: string
+  days: Array<{ day: string; ms: number }>
 }
 
 /** The workspace's history (`history/workspace-history.ts`). */

@@ -74,7 +74,7 @@ export function useBlockProperties(blockId: string, enabled = true) {
   })
   const current = read?.blockId === blockId ? read.properties : null
   const early = current === null ? primedFor(blockId, version) : null
-  // With the fields given by hand that wait for a value (Add field…).
+  // With the fields given by hand that wait for a value (Add property…).
   const added = useAddedFields(blockId)
   const properties = withAddedFields(current ?? early ?? NONE, added)
 

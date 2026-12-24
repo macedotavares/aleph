@@ -1,4 +1,4 @@
-import { LIBRARY_BLOCK_ID, present, PROPERTIES_BLOCK_ID, type BlockWithPlacement, type DeletedTag, type DissolvedLibraryNode, type OutlineOp, type PasteReceipt, type ReplacedTag, type TrashValueFrom } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, present, PROPERTIES_BLOCK_ID, type AddedTag, type BlockWithPlacement, type DeletedTag, type DissolvedLibraryNode, type OutlineOp, type PasteReceipt, type ReplacedTag, type TrashValueFrom } from '@aleph/shared'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { historyStore } from './history-store.js'
 import { recordDeleteTag, recordDissolveLibraryNode, recordReplaceTag, setRawForRecord } from './record.js'
@@ -50,6 +50,20 @@ describe('historyStore', () => {
     historyStore.clear()
     recorder = recordingService(answers)
     historyStore.setRawService(recorder.service)
+  })
+
+  // Backlog #1857: each value goes with the node made for it, in one call a step.
+  it('undoes the values a tag or a field filled in one call, before the tag goes', async () => {
+    const receipt: AddedTag = { tagBlockCreated: null, seeded: [], defaulted: ['v1', 'v2'] }
+    historyStore.run({ kind: 'addTag', blockId: 'b', tag: 'job', receipt }, 'b')
+    historyStore.run({ kind: 'fillFieldDefault', propertyId: 'f', written: ['v3'] }, 'f')
+    await historyStore.undo()
+    await historyStore.undo()
+    expect(recorder.calls.map((c) => [c.method, c.args[0]])).toEqual([
+      ['takeValuesBack', ['v3']],
+      ['takeValuesBack', ['v1', 'v2']],
+      ['removeTag', 'b'],
+    ])
   })
 
   // FX2: a formula made or unmade the main process's way, its kind and its text one write each way.

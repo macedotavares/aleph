@@ -6,7 +6,7 @@ import { expect } from 'vitest'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { hostTimeZone } from '@aleph/shared'
+import { hostTimeZone, present } from '@aleph/shared'
 import { openDatabase } from '../electron/main/db/index.js'
 import { loadWorkspace } from '../electron/main/org-sync/load.js'
 import { renderWorkspace } from '../electron/main/org-sync/sync.js'
@@ -119,6 +119,23 @@ async function devicesUnder(
       d.ctx.db.close()
     }
   }
+}
+
+/** `d` closed, `between` run, and opened again on the same index and app data. */
+export function reopened(d: Device, between: () => void = () => {}): void {
+  const folder = d.doc.folder.folder
+  d.doc.close()
+  between()
+  d.doc = new WorkspaceDocument(d.ctx.db, {
+    dir: present(d.dir),
+    folder,
+    zone: hostTimeZone(),
+    later: () => {},
+    now: () => d.clock.now,
+    writes: () => d.role.writes,
+  })
+  d.doc.open()
+  d.doc.settle()
 }
 
 /** What `d` wrote reaches its document and its log. */

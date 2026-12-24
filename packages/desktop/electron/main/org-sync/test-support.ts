@@ -223,7 +223,7 @@ export function graphOf(db: Database) {
     .sort()
   // A list's view (V1), as the file names it.
   const views = all<Record<string, unknown>>(
-    'SELECT block_id, sort_by, sort_property_id, sort_desc, group_property_id, hide_done, show_fields, show_path, layout, card_picture, card_picture_property_id FROM block_views ORDER BY 1',
+    'SELECT block_id, sort_by, sort_property_id, sort_desc, group_property_id, hide_done, show_fields, show_path, layout, card_picture, card_picture_property_id, numbered FROM block_views ORDER BY 1',
   )
   const settings = [
     ...all<Record<string, unknown>>('SELECT * FROM tag_colors ORDER BY 1'),

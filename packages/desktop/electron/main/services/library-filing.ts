@@ -909,6 +909,17 @@ export function fileIfUnplaced(db: Database, blockId: string): void {
 }
 
 /**
+ * A node with no place left but a pin is filed, one in the Trash too, whose
+ * heading the Trash's file writes by its places; false for one never filed.
+ * The caller knows it has none, and that no field holds it (`stranded.ts`).
+ */
+export function fileUnderNothing(db: Database, blockId: string): boolean {
+  if (filedApart(db, blockId)) return false
+  addLibraryPlacement(db, blockId)
+  return true
+}
+
+/**
  * The rows among `blockIds` a merge left standing nowhere (backlog #1875): no
  * placement, no field holding them, out of the trash. One computer took a row
  * away for good as the other made a row under it, and the list the new row
