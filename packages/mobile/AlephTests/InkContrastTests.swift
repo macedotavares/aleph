@@ -137,6 +137,7 @@ private enum Mode: CaseIterable {
         "NodePage.swift": 1,         // the dot between a node's other names
         "RelationSections.swift": 1, // a group's chevron
         "RowText.swift": 2,          // a strike's line, on a done task and a trashed link
+        "SearchCover.swift": 1,      // the clock before a recent search
         "Theme.swift": 2,            // the definitions
     ]
     var found: [String: Int] = [:]

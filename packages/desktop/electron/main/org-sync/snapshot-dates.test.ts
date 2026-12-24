@@ -8,9 +8,9 @@ describe('a Date field in the snapshot', () => {
   const def = (dateShow: PropertyDef['dateShow']) => ({ name: 'when', multi: false, dateShow }) as PropertyDef
 
   it('carries its Show setting, and a field of another type none', () => {
-    expect(snapshotField(def('time'), 'date')).toEqual({ name: 'when', type: 'date', multi: false, dateShow: 'time' })
-    expect(snapshotField(def('both'), 'date')).toEqual({ name: 'when', type: 'date', multi: false, dateShow: 'both' })
-    expect(snapshotField(def('day'), 'free')).toEqual({ name: 'when', type: 'free', multi: false })
+    expect(snapshotField(def('time'), 'date')).toEqual({ name: 'when', label: 'When', type: 'date', multi: false, dateShow: 'time' })
+    expect(snapshotField(def('both'), 'date')).toEqual({ name: 'when', label: 'When', type: 'date', multi: false, dateShow: 'both' })
+    expect(snapshotField(def('day'), 'free')).toEqual({ name: 'when', label: 'When', type: 'free', multi: false })
   })
 
   it('gives a value that is one Org stamp its value string, and any other block none', () => {
