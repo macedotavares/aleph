@@ -908,6 +908,17 @@ export function fileIfUnplaced(db: Database, blockId: string): void {
 }
 
 /**
+ * A node with no place left but a pin is filed, one in the Trash too, whose
+ * heading the Trash's file writes by its places; false for one never filed.
+ * The caller knows it has none, and that no field holds it (`stranded.ts`).
+ */
+export function fileUnderNothing(db: Database, blockId: string): boolean {
+  if (filedApart(db, blockId)) return false
+  addLibraryPlacement(db, blockId)
+  return true
+}
+
+/**
  * What deleting one rendering does, decided here once: another place
  * remains, or a property value uses it, or text elsewhere mentions it, or it
  * is a PDF's row a clipping elsewhere names → only this placement goes, and

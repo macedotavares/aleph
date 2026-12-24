@@ -45,9 +45,11 @@ import { besideRejoin, rejoinBase, wasOf, type RejoinWas } from './rejoin.js'
 import type { Lineage } from './lineage.js'
 import { loro, type Loro } from './loro.js'
 import { settleMerge, settleMergeSteps, type MergeTouched } from './merge-upkeep.js'
+import { clearOwed, nothingTouched, owe, readOwed, withOwed } from './owed.js'
 import { DocumentReader } from './reader.js'
 import { Repairs } from './repairs.js'
 import { BucketStore, DOCUMENT_DB, type Heard } from './store.js'
+import { strandedAfter, strandedIds, trashStranded } from './stranded.js'
 import { TAKING_META, importedSpans, unheardLogs, type TakingRecord } from './take-import.js'
 import { keepWaiting, readWaiting, type Waiting } from './waiting.js'
 import { deviceNameOf, idsLeft, idsNamed, unheardDevices, type TakeProgress } from './take-line.js'
@@ -109,14 +111,6 @@ const LOOPS_A_TAKE = 16
 
 /** The folder's upkeep (a past day's log folded, the base due) runs at a save at most this often, and on a new day. */
 const UPKEEP_EVERY_MS = 10 * 60 * 1000
-
-/**
- * The ids a computer that doesn't write the files keeps of what its takes
- * wrote, for the merge's upkeep once it takes the role: the oldest go past
- * it. A writer's own takes settle the same merges, so the list matters only
- * for a writer that gave the role up before taking them.
- */
-const OWED_IDS = 5_000
 
 /** How the session runs the document's work after the call that asked for it. */
 export type Later = (fn: () => void) => void
@@ -790,7 +784,7 @@ export class WorkspaceDocument {
       }
       heard.push([device, read.log, read.heard])
     }
-    if (byBucket.size === 0 && this.waiting.lists.size === 0) {
+    if (byBucket.size === 0 && this.waiting.lists.size === 0 && strandedIds(this.store).length === 0) {
       for (const [device, log, h] of heard) this.store.setHeard(device, log.day, h)
       return null
     }
@@ -815,6 +809,7 @@ export class WorkspaceDocument {
     this.unheld(applied.unheld)
     this.repair(names, applied)
     this.keepLost(lost, applied)
+    this.trashStranded(applied)
     this.upkeep({
       blocks: applied.blocks,
       made: applied.made,
@@ -983,6 +978,7 @@ export class WorkspaceDocument {
     for (const id of t.record.inserted) whole.inserted.add(id)
     yield* this.repairSteps(whole, t.agg, t)
     yield* this.keepLostSteps(t.lost, t.agg)
+    yield* this.strandedSteps(t.agg, t)
     yield* this.upkeepSteps(
       {
         blocks: t.agg.blocks,
@@ -1152,15 +1148,15 @@ export class WorkspaceDocument {
    */
   private upkeep(touched: MergeTouched): void {
     if (this.opts.writes?.() === false) {
-      this.owe(touched)
+      owe(this.store, touched)
       return
     }
-    const owed = this.owed()
+    const owed = readOwed(this.store)
     // The take's own writes first, which the document holds already: a
     // block the take brought and the upkeep removes is then known to it.
     this.flush()
     settleMerge({ db: this.db, requestOrgSync: () => {} }, this.now(), withOwed(touched, owed))
-    if (Object.values(owed).some(ids => ids.length > 0)) this.store.setMeta('owed', null)
+    if (owed !== null) clearOwed(this.store)
   }
 
   /**
@@ -1170,10 +1166,10 @@ export class WorkspaceDocument {
    */
   private *upkeepSteps(touched: MergeTouched, t: Landing): Generator<void, void, void> {
     if (this.opts.writes?.() === false) {
-      this.owe(touched)
+      owe(this.store, touched)
       return
     }
-    const owed = this.owed()
+    const owed = readOwed(this.store)
     // The take's own writes first, which the document holds already: a
     // block the take brought and the upkeep removes is then known to it.
     joinChanges(this.queue, t.echo)
@@ -1181,7 +1177,7 @@ export class WorkspaceDocument {
     yield* this.readLocal()
     const steps = settleMergeSteps({ db: this.db, requestOrgSync: () => {} }, this.now(), withOwed(touched, owed))
     while (this.db.transaction(() => steps.next().done !== true)()) yield
-    if (Object.values(owed).some(ids => ids.length > 0)) this.store.setMeta('owed', null)
+    if (owed !== null) clearOwed(this.store)
   }
 
   /**
@@ -1190,32 +1186,30 @@ export class WorkspaceDocument {
    */
   settleOwed(): boolean {
     if (this.closed || !this.db.open) return false
-    if (!Object.values(this.owed()).some(ids => ids.length > 0)) return false
-    this.upkeep({ blocks: [], made: [], tagged: [], filled: [], placed: [], extended: [], trashed: [], bound: [] })
+    if (readOwed(this.store) === null) return false
+    this.upkeep(nothingTouched())
     return true
   }
 
-  /** What takes made while another computer wrote the files left to settle. */
-  private owed(): Owed {
-    const raw = this.store.meta('owed')
-    const none: Owed = { blocks: [], made: [], tagged: [], filled: [], placed: [], extended: [], trashed: [], bound: [] }
-    return raw === null ? none : { ...none, ...(JSON.parse(raw) as Partial<Owed>) }
+  /** The nodes a delete for good left with no place, into the Trash (`stranded.ts`): written as an edit of this device's. */
+  private trashStranded(applied: Applied): void {
+    const steps = this.strandedSteps(applied, null)
+    while (steps.next().done !== true) {
+      // Each unit, in this task.
+    }
   }
 
-  private owe(touched: MergeTouched): void {
-    const owed = this.owed()
-    const keep = (was: readonly string[], more: Iterable<string>) => [...new Set([...was, ...more])].slice(-OWED_IDS)
-    const next: Owed = {
-      blocks: keep(owed.blocks, touched.blocks),
-      made: keep(owed.made, touched.made),
-      tagged: keep(owed.tagged, touched.tagged),
-      filled: keep(owed.filled, touched.filled),
-      placed: keep(owed.placed, touched.placed),
-      extended: keep(owed.extended, touched.extended),
-      trashed: keep(owed.trashed, touched.trashed),
-      bound: keep(owed.bound, touched.bound),
+  /** `trashStranded` in units. The take's own writes are the document's first, as before the upkeep (`upkeepSteps`). */
+  private *strandedSteps(applied: Applied, t: Landing | null): Generator<void, void, void> {
+    const ids = strandedAfter(this.db, this.store, applied.waiting)
+    if (ids.length === 0) return
+    if (t === null) this.flush()
+    else {
+      joinChanges(this.queue, t.echo)
+      t.echo = new Map()
+      yield* this.readLocal()
     }
-    if (Object.values(next).some(ids => ids.length > 0)) this.store.setMeta('owed', JSON.stringify(next))
+    applied.blocks.push(...(yield* trashStranded(this.db, this.store, ids)))
   }
 
   /**
@@ -1595,23 +1589,6 @@ interface Landing {
   /** The ids a part applies. */
   part: number
   steps: Generator<void, void, void> | null
-}
-
-/** What a computer's takes wrote while another wrote the files (`MergeTouched`), kept in `document.db`. */
-type Owed = { [K in keyof MergeTouched]: string[] }
-
-/** What a take wrote, with what earlier takes left owed after it, for the upkeep. */
-function withOwed(touched: MergeTouched, owed: Owed): MergeTouched {
-  return {
-    blocks: [...touched.blocks, ...owed.blocks],
-    made: [...touched.made, ...owed.made],
-    tagged: [...touched.tagged, ...owed.tagged],
-    filled: [...touched.filled, ...owed.filled],
-    placed: [...touched.placed, ...owed.placed],
-    extended: [...touched.extended, ...owed.extended],
-    trashed: [...touched.trashed, ...owed.trashed],
-    bound: [...touched.bound, ...owed.bound],
-  }
 }
 
 /** A row's text this device set that another device's edit wrote over unseen. */

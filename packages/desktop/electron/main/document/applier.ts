@@ -48,6 +48,7 @@ import { listIn, recordIn, rowsIn, same } from './doc-read.js'
 import type { Loro } from './loro.js'
 import { NOT_KEPT, OWN, SETTINGS, SETTINGS_BY_TABLE, ownerOf, type BlockRecord, type DocumentReader, type SettingsRow, type SettingsTable } from './reader.js'
 import type { BucketStore, Projection } from './store.js'
+import { noteStranded } from './stranded.js'
 import { TakenBuiltRows } from './taken-built-rows.js'
 import { recordHash } from './translator.js'
 
@@ -134,6 +135,11 @@ const LINK = /\[\[id:([^\][]+)\]\]/gu
 /** The document's side: each record, list and settings row as its bucket holds it now. */
 export class DocumentSide {
   constructor(private readonly store: BucketStore) {}
+
+  /** `gone` is about to leave the index `db`: what stands under it is written down first (`stranded.ts`). */
+  dropping(db: Database, gone: readonly string[]): void {
+    noteStranded(db, this.store, gone)
+  }
 
   /** `id`'s bucket, the least used going past the cache's size: a whole read keeps no more loaded than a write. */
   private doc(id: string): Loro.LoroDoc {
@@ -345,6 +351,7 @@ export class Applier {
     reader.begin()
     const gone = unkept.filter(id => reader.block(id) !== null && reader.calendarDepth(id) === null)
     for (const ref of valueTargets(db, gone)) named.add(ref)
+    this.side.dropping(db, gone)
     for (const id of gone) this.drop(id)
 
     // The tag each Calendar level gives (../services/calendar-tags.ts): the
