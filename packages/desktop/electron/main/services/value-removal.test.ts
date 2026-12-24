@@ -91,7 +91,7 @@ const values = () => present(getBlockProperties(ctx(), MEETING).find((p) => p.pr
 describe('a value removed from its field', () => {
   it('takes a node that lived only there and held text to the Trash, which lists it', () => {
     const { node, value } = madeInField('Joaquim')
-    expect(removeValue(ctx(), value, true)).toEqual({ trashed: node })
+    expect(removeValue(ctx(), value, true).trashed).toBe(node)
     expect(inTrash(node)).toBe(true)
     expect(values()).toEqual([ANA])
     expect(trashShown(db).map((t) => t.id)).toContain(node)
@@ -126,23 +126,23 @@ describe('a value removed from its field', () => {
 
   it('leaves an empty node as it did: nothing to keep', () => {
     const { node, value } = madeInField('')
-    expect(removeValue(ctx(), value, true)).toEqual({ trashed: null })
+    expect(removeValue(ctx(), value, true).trashed).toBeNull()
     expect(inTrash(node)).toBe(false)
   })
 
   it('leaves a node that stands somewhere, or that another value names', () => {
     const ana = present(present(getBlockProperties(ctx(), MEETING).find((p) => p.propertyId === WHO)).values.find((v) => v.refBlockId === ANA))
-    expect(removeValue(ctx(), ana.id, true)).toEqual({ trashed: null })
+    expect(removeValue(ctx(), ana.id, true).trashed).toBeNull()
     expect(inTrash(ANA)).toBe(false)
     const { node, value } = madeInField('Joaquim')
     addPropertyValue(ctx(), field(), 'Joaquim', node)
-    expect(removeValue(ctx(), value, true)).toEqual({ trashed: null })
+    expect(removeValue(ctx(), value, true).trashed).toBeNull()
     expect(inTrash(node)).toBe(false)
   })
 
   it('leaves the node alone when the removal is not the user\'s', () => {
     const { node, value } = madeInField('Joaquim')
-    expect(removeValue(ctx(), value, false)).toEqual({ trashed: null })
+    expect(removeValue(ctx(), value, false).trashed).toBeNull()
     expect(inTrash(node)).toBe(false)
   })
 })
@@ -189,6 +189,55 @@ describe('a field hidden by its × (backlog #1840)', () => {
     expect(loadReadsOtherwise()).toEqual([])
     // The redo takes it to the Trash again.
     expect(hideBlockField(ctx(), MEETING, WHO).trashed).toEqual([node])
+  })
+})
+
+// Backlog #2000: the window removed a value its read didn't hold with no rule
+// for the node and no undo step. A node the field alone held, with rows, was
+// left with no place: nothing wrote it, and a load of the files dropped it.
+describe('a value removed, whoever removes it (backlog #2000)', () => {
+  /** A node made in the field, with a row of its own under it. */
+  function holdingARow(): { node: string; value: string; row: string } {
+    const { node, value } = madeInField('Wren')
+    const row = createBlock(ctx(), 'Book the flights', null, node, 'a0').block.id
+    return { node, value, row }
+  }
+  const rowsUnder = (blockId: string) => db.prepare('SELECT block_id FROM placements WHERE parent_id = ?').pluck().all(blockId) as string[]
+
+  it('answers with the value as it stood, as a read of the fields gives it out, for the undo to write back', () => {
+    const { node, value } = madeInField('Joaquim')
+    const address = field()
+    // Stored empty while it follows its node, as the read gives it out.
+    const read = present(present(getBlockProperties(ctx(), MEETING).find((p) => p.propertyId === WHO)).values.find((v) => v.id === value))
+    expect(removeValue(ctx(), value, true).removed).toEqual({ field: address, value: read.value, refBlockId: node })
+  })
+
+  it('removes nothing for a value gone already, and answers that it removed nothing', () => {
+    const { value } = madeInField('Joaquim')
+    removeValue(ctx(), value, true)
+    expect(removeValue(ctx(), value, true)).toEqual({ removed: null, trashed: null })
+    expect(values()).toEqual([ANA])
+  })
+
+  it('takes a node the field alone held, with rows of its own, to the Trash with no rule asked, so a load of the saved files reads as the index', () => {
+    const { node, value, row } = holdingARow()
+    const { trashed } = removeValue(ctx(), value, false)
+    expect(loadReadsOtherwise()).toEqual([])
+    expect(trashed).toBe(node)
+    expect(trashShown(db).map((t) => t.id)).toContain(node)
+    expect(rowsUnder(node)).toEqual([row])
+  })
+
+  it('and the undo brings the value back, and its node out of the Trash with its rows', () => {
+    const { node, value, row } = holdingARow()
+    const { removed, trashed } = removeValue(ctx(), value, false)
+    const was = present(removed)
+    restoreRemovedValue(ctx(), was.field, was.value, was.refBlockId, present(trashed))
+    expect(values()).toEqual([ANA, node])
+    expect(inTrash(node)).toBe(false)
+    expect(places(node)).toEqual([])
+    expect(rowsUnder(node)).toEqual([row])
+    expect(loadReadsOtherwise()).toEqual([])
   })
 })
 
