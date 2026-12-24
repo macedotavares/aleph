@@ -125,9 +125,9 @@ Showing 9 of 9, most imported first.
 
 Showing 5 of 5, most imported first.
 
-- `APP_MODEL` (const) packages/embeddings/src/models.ts, 5 files
+- `APP_MODEL` (const) packages/embeddings/src/models.ts, 6 files
+- `createOnnxEmbedder` (function) packages/embeddings/src/onnx-embedder.ts, 3 files
 - `Embedder` (interface) packages/embeddings/src/embedder.ts, 2 files
-- `createOnnxEmbedder` (function) packages/embeddings/src/onnx-embedder.ts, 2 files
 - `EmbedRole` (type) packages/embeddings/src/embedder.ts, 1 file
 - `ModelSpec` (interface) packages/embeddings/src/models.ts, 1 file
 
@@ -246,6 +246,7 @@ Showing 60 of 2026, most imported first.
 - `RowsModel` (class) packages/desktop/src/lib/visible-rows.ts, 10 files
 - `SPRING` (const) packages/desktop/src/lib/motion.ts, 10 files
 - `useChildren` (function) packages/desktop/src/hooks/useChildren.ts, 10 files
+- `useOverlayLeave` (function) packages/desktop/src/hooks/useOverlayLeave.ts, 10 files
 - `useRowShape` (function) packages/desktop/src/components/outline-item/useRowShape.tsx, 10 files
 - `useWorkspaceSetting` (function) packages/desktop/src/lib/workspace-settings.ts, 10 files
 - `AppView` (type) packages/desktop/src/contexts/NavigationContext.tsx, 9 files
@@ -259,4 +260,3 @@ Showing 60 of 2026, most imported first.
 - `setCursorAtEnd` (function) packages/desktop/src/lib/editor-dom.ts, 9 files
 - `tagTintVar` (function) packages/desktop/src/lib/tag-tint.ts, 9 files
 - `typeHeldKeysInto` (function) packages/desktop/src/lib/held-keys.ts, 9 files
-- `useDismiss` (function) packages/desktop/src/hooks/useDismiss.ts, 9 files
