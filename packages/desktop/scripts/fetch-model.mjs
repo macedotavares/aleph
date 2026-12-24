@@ -3,8 +3,8 @@
 //
 // The files are too large for git, so the build downloads them once per
 // machine and checks each against the SHA-256 written here: the tokenizer
-// from the Hugging Face hub, at a pinned revision, and the ONNX graph from
-// this repository's `models` release. That graph is made from the hub's
+// from the Hugging Face hub, at a pinned revision, and the ONNX graph from a
+// release of macedotavares/aleph-models. That graph is made from the hub's
 // full-precision one by scripts/quantize-model.py, which says why, and
 // which gives the same bytes on every run. They land in build/models/<model id>/
 // (gitignored), which electron-builder copies into the app. A file that is
@@ -23,7 +23,7 @@ import { fileURLToPath } from 'node:url'
 
 const MODEL_ID = 'granite-embedding-97m-multilingual-r2@w8e4'
 const HUB = 'https://huggingface.co/onnx-community/granite-embedding-97m-multilingual-r2-ONNX/resolve/536a9f241cb3f02a9c5995a1e708c784bd274859'
-const RELEASE = 'https://github.com/macedotavares/aleph/releases/download/models'
+const RELEASE = 'https://github.com/macedotavares/aleph-models/releases/download/granite-embedding-97m-multilingual-r2-w8e4'
 const FILES = {
   'onnx/model_w8e4.onnx': {
     url: `${RELEASE}/granite-embedding-97m-multilingual-r2-w8e4.onnx`,
