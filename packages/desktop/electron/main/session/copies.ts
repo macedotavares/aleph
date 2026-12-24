@@ -10,6 +10,7 @@ import { keptSiteIcons } from '../site-icons.js'
 import { keptLinkPreviews } from '../link-previews-kept.js'
 import { WorkspaceCopies } from '../workspace-files.js'
 import { TrashFile } from '../workspace-trash.js'
+import { keptTrashPath } from '../trash-kept.js'
 import { TrashHeldWatch } from '../services/trash-held.js'
 import { snapshotLists, snapshotListsNow } from '../services/formula-snapshot-reads.js'
 import type { FormulaKeeper } from '../services/formula-kept.js'
@@ -46,12 +47,7 @@ export function installCopies(s: SessionOpen): void {
   }
   // And the Graph's places, in 64 files, their texts made on a thread (EA14d, part 5).
   s.placesOf = (on: Database) => (heard: () => void) => new PlacesCopy(on, s.folder, s.placesTexts, heard, s.copiesRole)
-  s.copies = new WorkspaceCopies(s.db, s.folder, s.copiesRole, s.placesOf(s.db))
-  s.copies.install()
-  s.trashFile = new TrashFile(s.db, s.folder)
-  // And the rows the trash holds follow its entries (EA4).
-  s.trashHeld = new TrashHeldWatch(s.db)
-  s.trashHeld.install()
+  installBesideIndex(s)
   // The phone's snapshot of the graph (M2, docs/plans/m2-snapshot-and-captures.md),
   // written into `.aleph/` once the saves settle, and at quit. It reads the
   // index and the writer open now, which a reload replaces, at each call.
@@ -66,4 +62,18 @@ export function installCopies(s: SessionOpen): void {
     // Each formula's result, the sentences' formulas and the formulas' lists, from the keeper.
     ...snapshotFormulaReads(s.formulas),
   })
+}
+
+/**
+ * What lives beside the index open now, new with each index: the folder's
+ * copies (V2), the trash file and the watch on what the trash holds (EA4).
+ */
+export function installBesideIndex(s: SessionOpen): void {
+  s.copies = new WorkspaceCopies(s.db, s.folder, s.copiesRole, s.placesOf(s.db))
+  s.copies.install()
+  // The trash file, from its last render that the last session's close kept, when it is this index's (#1988).
+  s.trashFile = new TrashFile(s.db, s.folder, keptTrashPath(s.dir))
+  // And the rows the trash holds follow its entries (EA4).
+  s.trashHeld = new TrashHeldWatch(s.db)
+  s.trashHeld.install()
 }
