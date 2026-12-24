@@ -1737,7 +1737,8 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
   font-variant-numeric: tabular-nums;
   transition: border-color var(--motion-quick) var(--ease-out),
               background var(--motion-quick) var(--ease-out),
-              color var(--motion-quick) var(--ease-out);
+              color var(--motion-quick) var(--ease-out),
+              opacity var(--motion-quick) var(--ease-out);
   font-weight: var(--weight-medium);
   color: var(--ink-faint);
   background: transparent;
@@ -4584,20 +4585,15 @@ span.file-chip-thumb {
   padding-bottom: var(--row-text-pad);
 }
 
-/* What the row's hover changes switches instantly, like the highlight beside
-   it (design-system.md, rule 3): the + and its label. */
+/* What the row's hover reveals beside the bullet fades over `quick` with the
+   bullet (design-system.md, rule 2): the + and its label. */
 .outline-item-add-row .outline-item-add-toggle {
   color: var(--rule-strong);
+  transition: color var(--motion-quick) var(--ease-out);
 }
 
 .outline-item-add-row:hover .outline-item-add-toggle {
   color: var(--ink-faint);
-}
-
-/* The + is drawn as a bullet, whose colour fades under the pointer (rule 2's
-   bullet exception). Here it follows the row's hover with its label, at once. */
-.outline-item-add-row .outline-item-add-bullet {
-  transition: none;
 }
 
 /* The words beside a labelled + (a tag page's "Add field"). They sit where a
@@ -4608,6 +4604,7 @@ span.file-chip-thumb {
   padding-top: var(--row-text-pad);
   line-height: var(--type-body-leading);
   color: var(--ink-faint);
+  transition: color var(--motion-quick) var(--ease-out);
 }
 
 .outline-item-add-row:hover .outline-item-add-label {
@@ -6191,10 +6188,20 @@ span.file-chip-thumb {
   color: var(--color-text-faint);
   /* Points right when closed and down when open, turning as it opens. */
   transition: transform var(--motion-quick) var(--ease-out);
+  /* The glyph's ink is centred in its box, then it turns about the box's
+     centre. Fluent's 12px chevron draws between x 4.51 and 8.99 (its tips'
+     round caps) and y 2.15 to 9.85: centred up and down (6) but at 6.75
+     across, 0.75 right of the box's centre. Turned about the box's centre,
+     that 0.75 became 0.75 of drop, so the open chevron stood 0.75px lower
+     than the closed one, and 1px below its label's capitals where the
+     closed one stood 0.25px below them (#1839). Shifted 0.75px (1/16 em
+     of the 12px box) left first, its ink is at the box's centre in both
+     states, and its centre is also what the bullets' axis wants. */
+  transform: rotate(0deg) translateX(-0.0625em);
 }
 
 .disclosure-toggle.is-expanded .disclosure-toggle-icon {
-  transform: rotate(90deg);
+  transform: rotate(90deg) translateX(-0.0625em);
 }
 
 @media (prefers-reduced-motion: reduce) {

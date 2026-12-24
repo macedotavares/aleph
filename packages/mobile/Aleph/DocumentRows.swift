@@ -9,17 +9,20 @@ struct DocumentRowView: View {
 
     @Environment(Navigator.self) private var nav
     @Environment(Graph.self) private var graph
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// The first line's height, which a task's box centres on.
     @ScaledMetric(relativeTo: .body) private var line: CGFloat = 22
     @ScaledMetric(relativeTo: .body) private var gap: CGFloat = 6
 
     /// The type of a heading by its depth: the titles' serif for the first two, then Geist semibold.
-    static func headingFont(_ depth: Int) -> Font {
+    static func headingFont(_ depth: Int) -> Font { headingFace(depth).font }
+
+    static func headingFace(_ depth: Int) -> RowFace {
         switch depth {
-        case 1: Face.title(.title3)
-        case 2: Face.title(.headline)
-        case 3: Face.text(.headline, weight: .semibold)
-        default: Face.text(.body, weight: .semibold)
+        case 1: RowFace(family: .title, style: .title3)
+        case 2: RowFace(family: .title, style: .headline)
+        case 3: RowFace(family: .text, style: .headline, weight: .semibold)
+        default: RowFace(family: .text, style: .body, weight: .semibold)
         }
     }
 
@@ -47,7 +50,7 @@ struct DocumentRowView: View {
                 }
                 VStack(alignment: .leading, spacing: 3) {
                     if let depth = row.heading {
-                        speaking(RowContent(id: row.node, node: node, font: Self.headingFont(depth), reference: depth <= 2 ? .title : .geist, counted: !row.drawn, spoken: spoken(details: nil)))
+                        speaking(RowContent(id: row.node, node: node, face: Self.headingFace(depth), counted: !row.drawn, spoken: spoken(details: nil)))
                     } else {
                         speaking(RowContent(id: row.node, node: node, details: resultDetails, counted: !row.drawn, spoken: spoken(details: resultDetails)))
                     }
@@ -59,8 +62,7 @@ struct DocumentRowView: View {
             // A web link's card, where the Mac shows one (backlog #1772).
             LinkCardsView(node: node)
             if let note = node.note, !note.isEmpty {
-                Text(note)
-                    .font(Face.text(.footnote))
+                RowFace(family: .text, style: .footnote).note(AttributedString(note), at: typeSize)
                     .foregroundStyle(Ink.muted)
                     .lineSpacing(2)
                     // Said in the row's label.

@@ -124,6 +124,18 @@ describe('a snapshot checked against its format', () => {
     expect(problemsAfter(() => {})).toEqual([])
   })
 
+  it('takes a search node’s sentence, and names one that is no words or not on a search node (backlog #1826)', () => {
+    const line = (kind: unknown, searchLine: unknown) =>
+      problemsAfter((s) => {
+        node(s, 'page')['kind'] = kind
+        node(s, 'page')['searchLine'] = searchLine
+      })
+    expect(line('search', 'Lists the nodes tagged #idea.')).toEqual([])
+    expect(line('search', '')).toEqual(["nodes.page.searchLine is not a search node's sentence"])
+    expect(line('search', 3)).toEqual(["nodes.page.searchLine is not a search node's sentence"])
+    expect(line(undefined, 'Lists the nodes tagged #idea.')).toEqual(["nodes.page.searchLine is not a search node's sentence"])
+  })
+
   it('takes the cards’ pages by web address, each with a title and a site’s name or neither, and names one that is wrong', () => {
     const cards = (linkPreviews: unknown) => problemsAfter((s) => void (s['linkPreviews'] = linkPreviews))
     expect(cards({ 'https://example.org/a': { title: 'A page' }, 'http://example.org/b': { siteName: 'Example' } })).toEqual([])
@@ -296,6 +308,9 @@ describe('a snapshot checked against its format', () => {
     expect(problemsAfter(runs({ value: 80 }))).toEqual([`${at}.formula.value is not a string`])
     expect(problemsAfter(runs({ error: { token: '#REF!' } }))).toEqual([`${at}.formula.error has no token and words`])
     expect(problemsAfter(runs({ value: '80', error: { token: '#REF!', words: 'x' } }))).toEqual([`${at}.formula has both a value and an error`])
+    // The nodes it links to (backlog #1838).
+    expect(problemsAfter(runs({ value: '80', links: ['home'] }))).toEqual([])
+    expect(problemsAfter(runs({ value: '80', links: 'home' }))).toEqual([`${at}.formula.links is not a list of ids, each once`])
   })
 
   it('takes a formula’s list, of nodes in results or of values in items, and names one that is wrong (FX6)', () => {
@@ -313,6 +328,15 @@ describe('a snapshot checked against its format', () => {
     expect(problemsAfter(listed({ error: { token: '#REF!', words: 'x' }, items: ['5'] }))).toEqual([`${at} has both a list and an error`])
     expect(problemsAfter(listed({ value: '5 and 4', items: ['5', '4'] }, ['home']))).toEqual(['nodes.page lists both results and formula.items'])
     expect(problemsAfter(listed({ value: 'Gone' }, ['gone']))).toEqual(['nodes.page.results[0] names no node: gone'])
+  })
+
+  it('takes the nodes a formula links to, and names a list that is wrong (backlog #1838)', () => {
+    const linking = (links: unknown) => (s: Json) => void Object.assign(node(s, 'page'), { kind: 'formula', formula: { name: 'Yearly', value: '12', links } })
+    expect(problemsAfter(linking(['home']))).toEqual([])
+    const at = 'nodes.page.formula'
+    expect(problemsAfter(linking('home'))).toEqual([`${at}.links is not a list of ids, each once`])
+    expect(problemsAfter(linking([1]))).toEqual([`${at}.links is not a list of ids, each once`])
+    expect(problemsAfter(linking(['home', 'home']))).toEqual([`${at}.links is not a list of ids, each once`])
   })
 
   it('names a filter, and the rows it shows, that are wrong', () => {

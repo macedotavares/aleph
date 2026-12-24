@@ -58,6 +58,7 @@ struct DiagnosticsView: View {
             }
         }
         .navigationTitle("Diagnostics")
+        .navigationBarTitleDisplayMode(.inline)
         .staleLine()
         .refreshable { await graph.refresh(force: true) }
     }

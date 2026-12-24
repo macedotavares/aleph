@@ -373,8 +373,9 @@ nonisolated enum Face {
     /// (`Fonts/AlephTag.ttf`, made by `scripts/tag-glyph-font.py`).
     static let tagGlyph = "\u{E000}"
 
-    static func tagIcon(_ style: Font.TextStyle) -> Font {
-        .custom("AlephTag-Regular", size: size(of: style), relativeTo: style)
+    /// The tag icon's font at `scale` of `style`'s size, scaled with it.
+    static func tagIcon(_ style: Font.TextStyle, scale: CGFloat = 1) -> Font {
+        .custom("AlephTag-Regular", size: size(of: style) * scale, relativeTo: style)
     }
 
     /// The UIKit font for a navigation bar's titles: Geist at the style's default size, scaled
@@ -382,6 +383,14 @@ nonisolated enum Face {
     static func uiText(_ style: UIFont.TextStyle, weight: Font.Weight) -> UIFont {
         let base = barPointSize(style, category: .large)
         guard let font = UIFont(name: name("Geist", weight), size: base) else { return .preferredFont(forTextStyle: style) }
+        return UIFontMetrics(forTextStyle: style).scaledFont(for: font)
+    }
+
+    /// The bar's title in the titles' face (backlog #1881): Aleph Title at the style's default size
+    /// times 29/26, as `title` is, scaled with the text size the person sets, live.
+    static func uiTitle(_ style: UIFont.TextStyle) -> UIFont {
+        let base = barPointSize(style, category: .large) * 29 / 26
+        guard let font = UIFont(name: "AlephTitle-SemiBold", size: base) else { return .preferredFont(forTextStyle: style) }
         return UIFontMetrics(forTextStyle: style).scaledFont(for: font)
     }
 
@@ -399,8 +408,9 @@ nonisolated enum Face {
         }
     }
 
-    private static func size(of style: Font.TextStyle) -> CGFloat {
-        let ui: UIFont.TextStyle = switch style {
+    /// UIKit's text style for a SwiftUI one.
+    static func uiStyle(_ style: Font.TextStyle) -> UIFont.TextStyle {
+        switch style {
         case .largeTitle: .largeTitle
         case .title: .title1
         case .title2: .title2
@@ -413,7 +423,10 @@ nonisolated enum Face {
         case .caption2: .caption2
         default: .body
         }
+    }
+
+    private static func size(of style: Font.TextStyle) -> CGFloat {
         // The size at the default Dynamic Type, which `relativeTo` scales.
-        return UIFont.preferredFont(forTextStyle: ui, compatibleWith: UITraitCollection(preferredContentSizeCategory: .large)).pointSize
+        UIFont.preferredFont(forTextStyle: uiStyle(style), compatibleWith: UITraitCollection(preferredContentSizeCategory: .large)).pointSize
     }
 }

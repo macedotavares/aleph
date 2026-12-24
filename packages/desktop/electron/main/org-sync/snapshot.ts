@@ -85,10 +85,12 @@ import { batchPlaceCounts, cloneRule } from '../services/clone-rule.js'
 import { batchLinkOnlyTargets } from '../services/complete-rows.js'
 import { executeSearchQuery } from '../services/search.js'
 import { getSearchQuery } from '../services/search-queries.js'
+import { formulaLinks } from '../services/formula-snapshot-reads.js'
 import { getBlockView, placeInView } from '../services/views.js'
 import { ComputedReads, computedFieldsOf, withComputed, type ComputedValues } from './snapshot-computed.js'
 import { inlineNodesOf, inlineValues, inlineValuesNow, withInline, type InlineRead, type InlineValues } from './snapshot-inline.js'
 import { snapshotCode } from './snapshot-code.js'
+import { withSearchLines } from './snapshot-search.js'
 import { cardListsOf, cardsNow, cardsOf, withCards, type CardsWorked } from './snapshot-cards.js'
 import { withWeb, type SnapshotWeb } from './snapshot-web.js'
 
@@ -150,8 +152,11 @@ function runOf(p: LinkPiece): SnapshotRun {
     case 'file':
       return { t: 'file', s: p.label, path: p.path, ...em }
     // A formula in a sentence as its plain text, its value filled at the write (FX5 2.17, `snapshot-inline.ts`).
-    case 'formula':
-      return { t: 'text', s: inlineFormulaText(p.body), formula: {}, ...em }
+    case 'formula': {
+      // With the nodes it links to, which list its row under Mentioned in (backlog #1838).
+      const links = formulaLinks(p.body)
+      return { t: 'text', s: inlineFormulaText(p.body), formula: links.length > 0 ? { links } : {}, ...em }
+    }
   }
 }
 
@@ -390,6 +395,8 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
     if (madeAt !== undefined && reached.has(madeAt)) node.madeAt = madeAt
     nodes[id] = node
   }
+
+  withSearchLines(db, nodes)
 
   const days = new Map<string, string>()
   for (const d of listCalendarDays(db)) {

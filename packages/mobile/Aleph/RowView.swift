@@ -33,6 +33,8 @@ struct RowView: View {
 
     @Environment(Graph.self) private var graph
     @Environment(Navigator.self) private var nav
+    /// The page the row is shown on, which its properties' fold is kept under (`PropertiesFold`).
+    @Environment(\.propertiesPage) private var page
     /// The first line's height, which the bullet and the box centre on.
     @ScaledMetric(relativeTo: .body) private var line: CGFloat = 22
     /// Half the space between two rows, above and below each.
@@ -153,16 +155,14 @@ struct RowView: View {
                         let noteBudget = MatchLine.budget(lines: 2, width: textWidth(s), size: noteSize)
                         let noteMarks = SearchWords.matchRanges(note, s.query, s.near)
                         let from = MatchLine.start(note, s.query, noteMarks, line: noteBudget, before: MatchLine.lead(budget: noteBudget))
-                        Text(RowText.marked(note, noteMarks, from: from))
-                            .font(Face.text(.footnote))
+                        RowFace(family: .text, style: .footnote).note(RowText.marked(note, noteMarks, from: from), at: typeSize)
                             .foregroundStyle(Ink.muted)
                             .lineSpacing(2)
                             .lineLimit(2)
                             // Said whole in the row's label.
                             .accessibilityHidden(true)
                     } else {
-                        Text(note)
-                            .font(Face.text(.footnote))
+                        RowFace(family: .text, style: .footnote).note(AttributedString(note), at: typeSize)
                             .foregroundStyle(Ink.muted)
                             .lineSpacing(2)
                             .accessibilityHidden(true)
@@ -171,7 +171,7 @@ struct RowView: View {
                 if isOpen, let s = graph.snapshot {
                     let lines = FieldTable.lines(of: node, in: s)
                     if !lines.isEmpty {
-                        FieldsView(lines: lines)
+                        FieldsView(node: node, lines: lines, place: PropertiesFold.row(row.id, on: page))
                             .padding(.top, 3)
                     }
                     // Its list's view chip, between its fields and its rows, as the Mac's. A drawn row's copy takes no view.
@@ -334,9 +334,8 @@ struct PendingRows: View {
 struct RowContent: View {
     let id: String
     let node: SnapshotNode
-    var font: Font = Face.text(.body)
-    /// The face `font` is, for the chips' ground to centre on its capitals (`TagChipGrounds`).
-    var reference: ChipReference = .geist
+    /// The face its text is set in: its font, the middle its chips centre on, its keys' face.
+    var face: RowFace = .body
     /// A search's matches, and where the text starts (`RowText.text`); a code block takes neither.
     var marks: [Range<Int>] = []
     var from = 0
@@ -353,6 +352,7 @@ struct RowContent: View {
 
     @Environment(Graph.self) private var graph
     @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// Leading near the desktop's line 1.5.
     @ScaledMetric(relativeTo: .body) private var leading: CGFloat = 3
 
@@ -365,7 +365,7 @@ struct RowContent: View {
                 tags: showTags ? node.tags : nil, count: counted ? graph.derived.taskCounts[id] : nil, details: details
             ))
             .accessibilityActions {
-                ForEach(Spoken.links(of: node), id: \.self) { link in
+                ForEach(Spoken.links(of: node, tags: showTags ? graph.snapshot?.tags ?? [:] : [:]), id: \.self) { link in
                     Button(link.name) { openURL(link.url) }
                 }
             }
@@ -384,7 +384,7 @@ struct RowContent: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Ink.codeGround, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
         case "formula" where node.formula != nil:
-            FormulaRest(formula: node.formula!, font: font)
+            FormulaRest(formula: node.formula!, font: face.font)
         case "quote":
             text
                 .padding(.leading, 6)
@@ -397,14 +397,14 @@ struct RowContent: View {
     }
 
     /// The row's task count after its text, in the faint caption face, when its list holds tasks (#1780).
-    private var count: Text {
-        guard counted, let c = graph.derived.taskCounts[id] else { return Text("") }
+    private var count: Text? {
+        guard counted, let c = graph.derived.taskCounts[id] else { return nil }
         return Text(" \(Text(c.label).font(Face.text(.caption)).monospacedDigit().foregroundStyle(Ink.faint))")
     }
 
     /// The values a saved search shows, after an en space, in the footnote face and the muted ink: the Mac's caption at the row's end.
-    private var detailsText: Text {
-        guard let details else { return Text("") }
+    private var detailsText: Text? {
+        guard let details else { return nil }
         return Text("\u{2002}\(Text(details).font(Face.text(.footnote)).monospacedDigit().foregroundStyle(Ink.muted))")
     }
 
@@ -413,158 +413,25 @@ struct RowContent: View {
             of: node, tags: graph.snapshot?.tags ?? [:], icons: graph.siteIcons, isTag: graph.derived.tagOf[id] != nil,
             showTags: showTags, marks: marks, from: from,
             calendarName: graph.derived.calendar[id]?.name, linkIcon: { graph.snapshot?.nodes[$0]?.icon },
-            linkLook: { LinkLook.look(of: $0, in: graph.snapshot, tagOf: graph.derived.tagOf) }
+            linkLook: { LinkLook.look(of: $0, in: graph.snapshot, tagOf: graph.derived.tagOf) },
+            keys: face.keys(at: typeSize)
         )
-        let text = Text("\(words)\(count)\(detailsText)")
-            .font(font)
+        // Joined only when there is something to join: a join is a localized key, scanned at each layout (backlog #1818).
+        let count = self.count, details = detailsText
+        let line = count == nil && details == nil ? words : Text("\(words)\(count ?? Text(verbatim: ""))\(details ?? Text(verbatim: ""))")
+        let text = line
+            .font(face.font)
             .lineLimit(lines)
             .lineSpacing(leading)
             .foregroundStyle(Ink.ink)
             .tint(Ink.accentHover)
             .fixedSize(horizontal: false, vertical: true)
-        // Only a row with chips draws through the renderer that grounds them.
-        if showTags, node.tags?.isEmpty == false {
-            text.textRenderer(TagChipGrounds(reference: reference))
+        // Only a row with chips or inline code draws through the renderer that grounds them.
+        if showTags && node.tags?.isEmpty == false || RowText.holdsCode(node) {
+            text.textRenderer(TagChipGrounds(reference: face.reference))
         } else {
             text
         }
-    }
-}
-
-/// A row's fields, one line each, as the Mac's Properties table lists them
-/// (`FieldTable`): the field's current name, then its values, a value that is
-/// a node a link to it; a time Aleph fills in, in the muted ink; or
-/// "Required" on an empty field a tag requires, as the Mac marks it.
-struct FieldsView: View {
-    let lines: [FieldTable.Line]
-
-    @Environment(Graph.self) private var graph
-    @Environment(\.dynamicTypeSize) private var typeSize
-    /// The names' column, which grows with the text it holds (backlog #1806).
-    private var nameColumn: CGFloat { TypeScale.nameColumn(at: typeSize) }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            ForEach(lines, id: \.field) { line in
-                let name = Text(graph.snapshot?.fields[line.field]?.name ?? line.field).foregroundStyle(Ink.faint)
-                if TypeScale.stacksFieldNames(typeSize) {
-                    // The accessibility sizes: the name above its value, both the line's whole width.
-                    VStack(alignment: .leading, spacing: 0) {
-                        name.fixedSize(horizontal: false, vertical: true)
-                        cell(line)
-                    }
-                    .font(Face.text(.subheadline))
-                } else {
-                    HStack(alignment: alignment(of: line), spacing: 8) {
-                        name
-                            .frame(width: nameColumn, alignment: .leading)
-                            .lineLimit(1)
-                        cell(line)
-                    }
-                    .font(Face.text(.subheadline))
-                }
-            }
-        }
-    }
-
-    private func alignment(of line: FieldTable.Line) -> VerticalAlignment {
-        guard case .values = line.cell, Self.isYesNo(line.field, in: graph.snapshot) else { return .firstTextBaseline }
-        return .center
-    }
-
-    @ViewBuilder private func cell(_ line: FieldTable.Line) -> some View {
-        switch line.cell {
-        case .values(let values):
-            if let ticks = Self.ticks(values, field: line.field, in: graph.snapshot) {
-                // A yes/no value is the task's box, read only: ticked for yes (#1782).
-                HStack(spacing: 6) {
-                    ForEach(Array(ticks.enumerated()), id: \.offset) { _, yes in
-                        TaskBox(done: yes)
-                            .accessibilityElement()
-                            .accessibilityLabel(yes ? "Yes" : "No")
-                    }
-                }
-            } else {
-                Text(Self.values(values, field: line.field, in: graph.snapshot, tagOf: graph.derived.tagOf))
-                    .foregroundStyle(Ink.ink)
-                    .tint(Ink.accentHover)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        case .time(let value):
-            // The node's own time, read only, labelled as the field's Show setting says (`DateLabel`).
-            Text(DateLabel.text(value, show: .init(graph.snapshot?.fields[line.field]?.dateShow)) ?? value)
-                .foregroundStyle(Ink.muted)
-                .fixedSize(horizontal: false, vertical: true)
-        case .required:
-            // The desktop's hint: the caption size, semibold, in the warning ink, its letters spaced 0.04 em.
-            Text("Required")
-                .font(Face.text(.caption, weight: .semibold))
-                .tracking(0.5)
-                .foregroundStyle(Ink.warn)
-                .accessibilityLabel("Required. One of this node’s tags requires this property.")
-        }
-    }
-
-    /// Whether the field is a yes/no one, which the Mac draws as a checkbox.
-    static func isYesNo(_ field: String, in snapshot: GraphSnapshot?) -> Bool {
-        snapshot?.fields[field]?.type == "boolean"
-    }
-
-    /// A yes/no field's values as boxes, ticked for `true` as the Mac reads a value; nil for any other field.
-    static func ticks(_ values: [String], field: String, in snapshot: GraphSnapshot?) -> [Bool]? {
-        guard isYesNo(field, in: snapshot), !values.isEmpty else { return nil }
-        return values.map { (snapshot?.nodes[$0]?.title ?? $0).lowercased() == "true" }
-    }
-
-    /// A field's values as the line draws them, a node's with its icon before it.
-    static func values(_ values: [String], field: String, in snapshot: GraphSnapshot?, tagOf: [String: String]) -> AttributedString {
-        var out = AttributedString()
-        for (i, v) in values.enumerated() {
-            if i > 0 { out += AttributedString(", ") }
-            switch Self.shown(v, field: field, in: snapshot) {
-            case .result(let text):
-                var a = AttributedString(text)
-                a.font = Face.text(.subheadline).monospacedDigit()
-                out += a
-            case .error(let token):
-                var a = AttributedString(token)
-                a.foregroundColor = Ink.danger
-                out += a
-            case .node(let title):
-                // The node's icon before it, as before a link in a sentence; the value, a link in its target's look.
-                if let icon = snapshot?.nodes[v]?.icon, !icon.isEmpty { out += RowText.iconMark(icon) }
-                out += RowText.link(title, to: v, look: LinkLook.look(of: v, in: snapshot, tagOf: tagOf))
-            case .text(let text):
-                out += AttributedString(text)
-            }
-        }
-        return out
-    }
-
-    /// A value as the line draws it.
-    enum Shown: Equatable {
-        /// A value that is a formula: its result, in the figures FormulaRest uses.
-        case result(String)
-        /// A value that is a formula in error: its token, in the danger ink.
-        case error(String)
-        /// A node: its title, a link to it.
-        case node(String)
-        /// Text, a number or a date, as the Mac wrote it; a property set by a formula comes as its value worked out.
-        case text(String)
-    }
-
-    /// How a value draws (docs/plans/fx4-formulas-in-fields.md, 2.16): a value
-    /// node that is a formula as FormulaRest draws its result, a Date value by its
-    /// field's setting, any other node by its title, anything else as its text.
-    static func shown(_ value: String, field: String? = nil, in snapshot: GraphSnapshot?) -> Shown {
-        guard let node = snapshot?.nodes[value] else { return .text(value) }
-        // A Date value reads as its field's Show setting says, in the phone's language (#1674).
-        if let date = node.date, let label = DateLabel.text(date, show: .init(field.flatMap { snapshot?.fields[$0]?.dateShow }), locale: .current) {
-            return .node(label)
-        }
-        guard let formula = node.formula else { return .node(node.title) }
-        if let error = formula.error { return .error(error.token) }
-        return .result(formula.value ?? "")
     }
 }
 

@@ -4,6 +4,8 @@ import react from '@vitejs/plugin-react'
 import { alephVersion } from './scripts/aleph-version.mjs'
 import { emojiDataPlugin } from './scripts/emoji-data.js'
 import { packagedCspPlugin } from './scripts/packaged-csp.js'
+import { appPageStylesheetGuard } from './scripts/app-page-stylesheet.js'
+import { pageOwnBuild } from './scripts/page-own-build.js'
 
 // Aleph's version, read once a build (the repo's root package.json, git's
 // count of commits and the commit): the main process's About panel and
@@ -74,12 +76,17 @@ export default defineConfig({
     // once a build from emojibase's (docs/plans/emoji-panel.md).
     // `packagedCspPlugin` drops `ws:` from the page's policy in a production
     // build; `electron-vite dev` keeps it for the hot reload (S8).
-    plugins: [react(), emojiDataPlugin(), packagedCspPlugin()],
+    // The plain page a window stops on when its page process keeps ending
+    // (electron/main/page-ends.ts) is built on its own, after the app, into
+    // the same folder: as a second entry of this build it shared the design
+    // system's stylesheets with the app's page, which then linked them first
+    // and lost its cascade's order (backlog #1865). The guard fails a build
+    // whose app page links any stylesheet but its own.
+    plugins: [react(), emojiDataPlugin(), packagedCspPlugin(), appPageStylesheetGuard(), pageOwnBuild('window-gone.html', () => [packagedCspPlugin()])],
     define: VERSION,
     build: {
-      // The app's page, and the plain page a window stops on when its page
-      // process keeps ending (electron/main/page-ends.ts).
-      rollupOptions: { input: { index: 'index.html', 'window-gone': 'window-gone.html' } },
+      // The app's page alone: every module it imports, and nothing another page does.
+      rollupOptions: { input: { index: 'index.html' } },
       // Chromium 152 ships with Electron 44, so the old `chrome105` target
       // (chosen for the system WebView) no longer applies.
       target: 'chrome134',
