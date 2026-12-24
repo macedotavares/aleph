@@ -398,6 +398,30 @@ const GAP_SCENARIOS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check
       check('and brought back, as a redo does')
     },
   ],
+  [
+    'after the connection gives a row one link to a node in another place, undone and redone (backlog #1914)',
+    (ctx, check) => {
+      const row = newBlockId()
+      applyStepOps(ctx, [{ op: 'add', parent: PROJECT, text: 'Someone to call', id: row }], 'Notes app')
+      check('a row made by an app')
+      // The step edit_node records: the row made a place of the node it now links to, as its blur makes it.
+      const redo: WorkspaceOp[] = [
+        { op: 'text', id: row, text: formatOrgLink(PERSON, 'Ana') },
+        { op: 'clone', id: row },
+      ]
+      const undo: WorkspaceOp[] = [
+        { op: 'remove', id: PERSON, from: PROJECT },
+        { op: 'bring-back', id: row },
+        { op: 'text', id: row, text: 'Someone to call' },
+      ]
+      applyStepOps(ctx, redo, 'Notes app')
+      check('its text made one link to a node in another place, and the row a place of it')
+      applyStepOps(ctx, undo, null)
+      check('undone: the place taken away, and the row back')
+      applyStepOps(ctx, redo, 'Notes app')
+      check('and redone')
+    },
+  ],
 ]
 
 // The calls that change many rows at once, and the ones undoing them (audit W26): each walk holds the saves, the

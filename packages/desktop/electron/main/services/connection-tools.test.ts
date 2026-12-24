@@ -327,6 +327,47 @@ describe('a connection', () => {
     expect(parents(present(read.made[0]).id)).toEqual([PROJECT])
   })
 
+  // Backlog #1914: a node edit_node gives one link lands as the blur makes it, by the load's rule
+  // (`convertSoleLinkWrappers`), where it stayed a node holding the link until a rebuild.
+  it('makes a node edit_node gives one link to a node in another place a place of that node, undone and redone as one', async () => {
+    const { read } = await call<{ made: Array<{ id: string }> }>('add_nodes', { parent: PROJECT, nodes: [{ text: 'Someone to call' }] })
+    const row = present(read.made[0]).id
+    // The undo's text runs as you, and marks the node edited by you, as the undo of any edit does.
+    const asBefore = (file: string) => withoutEditedTimes(file).replace(/^:ORIGIN: .*\n/gm, '')
+    const files = asBefore(serializeWorkspace(db))
+    const before = blocks()
+    const reference = () => db.prepare('SELECT is_reference FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(PERSON, PROJECT)
+    const { answer } = await call('edit_node', { id: row, text: `[[id:${PERSON}][Ana]]` })
+    // Ana's place, made with @, where the node stood, and no node holding the link.
+    expect(reference()).toBe(1)
+    expect(text(row)).toBeUndefined()
+    expect(blocks()).toBe(before - 1)
+    loadsAlike()
+    for (let round = 0; round < 2; round++) {
+      // Its undo takes the place away and leaves the node as it was, where it was.
+      undo(answer)
+      expect(parents(PERSON)).not.toContain(PROJECT)
+      expect(text(row)).toBe('Someone to call')
+      expect(asBefore(serializeWorkspace(db))).toBe(files)
+      // Its redo makes the place again.
+      redo(answer)
+      expect(reference()).toBe(1)
+      expect(text(row)).toBeUndefined()
+      loadsAlike()
+    }
+  })
+
+  it('keeps a node edit_node gives one link a node holding the link where a load keeps it one: another node links to it', async () => {
+    const { read } = await call<{ made: Array<{ id: string }> }>('add_nodes', { parent: PROJECT, nodes: [{ text: 'Someone to call' }] })
+    const row = present(read.made[0]).id
+    await call('add_nodes', { parent: HOME, nodes: [{ text: `Ask [[id:${row}][Someone to call]] about lunch` }] })
+    await call('edit_node', { id: row, text: `[[id:${PERSON}][Ana]]` })
+    expect(text(row)).toBe(`[[id:${PERSON}][Ana]]`)
+    expect(parents(row)).toEqual([PROJECT])
+    expect(parents(PERSON)).not.toContain(PROJECT)
+    loadsAlike()
+  })
+
   it('lists the tags and the properties, with what each gives', async () => {
     const { read } = await call<{
       tags: Array<{ name: string; properties?: string[]; extends?: string[] }>

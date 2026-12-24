@@ -39,19 +39,18 @@ import { holdersReady } from './holders-kept.js'
 import { dayRef, idFromApp, noProperty, optionsOf, propertyNamed, queryForApp, queryFromApp, tagFromApp } from './connection-query.js'
 import { searchAll } from './global-search.js'
 import { tagCarrierCounts } from './kept-counts.js'
-import { convertToClone } from './clones.js'
 import { getBlockReferences } from './references.js'
 import { bareKeys } from './adhoc-properties.js'
 import { makingDrawnCopies, rowsWithDrawn } from './connection-drawn.js'
 import { fieldWriteStep } from './connection-field-step.js'
 import { buildAncestorPaths, pathParentId } from './ancestor-paths.js'
 import { stripOrgLinks } from './org-links.js'
-import { soleLinkTarget } from './canonical.js'
 import { executeSearchQuery, getPropertyValueCounts } from './search.js'
 import { getSearchQuery } from './search-queries.js'
 import { getTagExtends } from './tag-extends.js'
 import { getTagTask } from './tag-tasks.js'
 import { applyOp, placementOf } from './workspace-ops.js'
+import { placedLine, placeLinkRow } from './link-row-places.js'
 import { computedForApp, formulaOf, formulaValueForApp, inlineFormulasOf, propertyFormulaText, setByFormulaWords } from './connection-formulas.js'
 
 /** A tool as the MCP lists it: its name, its title, what it does, its arguments' schema, and what it touches. */
@@ -597,31 +596,9 @@ export function applyStepOps(ctx: Ctx, ops: WorkspaceOp[], app: string | null): 
   return ctx.db.transaction(() => {
     const named = new Map<string, string>()
     const done = ops.map((op) => applyOp(as, op, named))
-    for (const op of ops) if (op.op === 'add' && op.id !== undefined && !op.parent.startsWith('$')) asPlaceOf(as, op.id, op.parent)
+    for (const op of ops) if (op.op === 'add' && op.id !== undefined && !op.parent.startsWith('$')) placeLinkRow(as, op.id)
     return done
   })()
-}
-
-/**
- * A new node whose whole text is one link, with nothing under it, made a
- * place of the linked node when the clone rule allows it: the node it links
- * to, or null when it stays a node holding the link (a node in no other
- * place, a day, one this parent holds already). The new node goes.
- */
-function asPlaceOf(ctx: Ctx, id: string, parent: string): string | null {
-  const target = soleLinkTarget(contentOf(ctx, id).trim())
-  if (target === null) return null
-  const db = ctx.db
-  if (db.prepare('SELECT 1 FROM placements WHERE parent_id = ? LIMIT 1').get(id) !== undefined) return null
-  if (db.prepare('SELECT 1 FROM placements WHERE parent_id = ? AND block_id = ?').get(parent, target) !== undefined) return null
-  const place = db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(id, parent) as string | undefined
-  if (place === undefined) return null
-  try {
-    return convertToClone(ctx, place, target).block.id
-  } catch (e) {
-    if (e instanceof AppError) return null
-    throw e
-  }
 }
 
 const DEEPEST = 4
@@ -788,8 +765,8 @@ function addNodes(ctx: Ctx, app: string, x: Args): ToolAnswer {
     const out = new Map<string, string>()
     for (const op of ops) {
       if (op.op !== 'add' || op.id === undefined) continue
-      const target = asPlaceOf(as, op.id, op.parent)
-      if (target !== null) out.set(op.id, target)
+      const placed = placeLinkRow(as, op.id)
+      if (placed !== null) out.set(op.id, placed.node)
     }
     return out
   })()
@@ -814,7 +791,22 @@ function editNode(ctx: Ctx, app: string, x: Args): ToolAnswer {
     undo.push({ op: 'note', id, note: block.note ?? '' })
   }
   if (redo.length === 0) throw AppError.invalidInput('text or note is needed.')
-  return write(ctx, app, `edited ${labelOf(ctx, id)}`, { redo, undo })
+  const label = `${app}: edited ${labelOf(ctx, id)}`
+  // A text of one link to a node in another place puts a place of that
+  // node where the edited node stood, as the blur does, wherever a load
+  // would (backlog #1914). Its undo takes the place away and brings the
+  // edited node back, and its redo makes the place again.
+  const as: Ctx = { ...ctx, actor: app }
+  const { done, placed } = ctx.db.transaction(() => {
+    const named = new Map<string, string>()
+    const lines = redo.map((op) => applyOp(as, op, named))
+    return { done: lines, placed: text === undefined ? null : placeLinkRow(as, id) }
+  })()
+  if (placed === null) return { text: done.join('\n'), step: { app, label, undo, redo } }
+  return {
+    text: [...done, placedLine(id, placed)].join('\n'),
+    step: { app, label, undo: [{ op: 'remove', id: placed.node, from: placed.parent }, { op: 'bring-back', id }, ...undo], redo: [...redo, { op: 'clone', id }] },
+  }
 }
 
 function moveNode(ctx: Ctx, app: string, x: Args): ToolAnswer {
