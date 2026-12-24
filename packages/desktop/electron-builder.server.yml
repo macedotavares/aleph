@@ -19,5 +19,8 @@ extraMetadata:
   alephChannel: server
 
 mac:
+  # The server channel's own icon, so the Dock tells it apart from Aleph Dev
+  # (build/icon-dev.icon) and Aleph (build/icon.icon).
+  icon: build/icon-server.icon
   extendInfo:
     CFBundleDisplayName: Aleph Server

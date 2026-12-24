@@ -212,7 +212,11 @@ jobs:
           # electron-builder skips all signing in a pull request's build unless
           # told otherwise; its warning is about certificates, and this job holds none.
           CSC_FOR_PULL_REQUEST: 'true'
-        run: node_modules/.bin/electron-builder --mac --dir -c.mac.notarize=false $(node scripts/aleph-version.mjs --builder)
+        # The app takes the PNG the Linux build uses as its icon. GitHub's
+        # runners carry an older Xcode than the Mac's, and their actool crashes
+        # on build/icon-dev.icon, which Icon Composer in Xcode 27 saved. This
+        # check tests the code, and the icon plays no part in it.
+        run: node_modules/.bin/electron-builder --mac --dir -c.mac.notarize=false -c.mac.icon=build/exports/icon-iOS-Default-1024@1x.png $(node scripts/aleph-version.mjs --builder)
 
       # The packaged-app spec, and each package kept outside the bundle loaded
       # at least once (electron.vite.config.ts leaves package.json's
