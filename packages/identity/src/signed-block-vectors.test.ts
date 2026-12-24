@@ -1,0 +1,213 @@
+import { createHash } from 'node:crypto'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import type { BlockRefusal } from '@aleph/shared'
+import { describe, expect, it } from 'vitest'
+import { verifyBytes } from './keys.js'
+import { signingBytes } from './shapes.js'
+import { buildSignedBlockVectors } from './vector-build.js'
+import { vectorProblems, type SignedBlockVectors } from './vector-check.js'
+
+const FIXTURE = resolve(import.meta.dirname, '../../shared/fixtures/signed-block-vectors.json')
+
+// The one run that writes the file. Every other run holds the committed file to the builder and the runner.
+if (process.env['ALEPH_WRITE_FIXTURES'] === '1') writeFileSync(FIXTURE, `${JSON.stringify(buildSignedBlockVectors(), null, 2)}\n`)
+
+const text = existsSync(FIXTURE) ? readFileSync(FIXTURE, 'utf8') : '{}'
+const committed = JSON.parse(text) as SignedBlockVectors
+
+/** The case of that name in a group of the committed file. */
+function caseOf<T extends { name: string }>(group: T[], name: string): T {
+  const found = group.find((vector) => vector.name === name)
+  if (found === undefined) throw new Error(`The vectors hold no case ${name}.`)
+  return found
+}
+
+/** A copy of the committed file with `edit` made to it. */
+function edited(edit: (copy: SignedBlockVectors) => void): SignedBlockVectors {
+  const copy = structuredClone(committed)
+  edit(copy)
+  return copy
+}
+
+/** A hex text with its last character changed. */
+const broken = (hex: string): string => hex.slice(0, -1) + (hex.endsWith('0') ? '1' : '0')
+
+describe('the committed vectors', () => {
+  it('are what the builder makes', () => {
+    expect(committed).toEqual(buildSignedBlockVectors())
+  })
+
+  it('hold against this code', () => {
+    expect(vectorProblems(committed)).toEqual([])
+  })
+
+  it('hold 5 canonical, 38 block, 6 change and 13 profile cases, each with a name of its own', () => {
+    const groups = [committed.canonical, committed.blocks, committed.changes, committed.profiles]
+    expect(groups.map((group) => group.length)).toEqual([5, 38, 6, 13])
+    const names = groups.flat().map((vector) => vector.name)
+    expect(new Set(names).size).toBe(62)
+  })
+
+  it('refuse a block for every reason, and a change and a card for each they can', () => {
+    // A record, so that a reason added to the type and to no case fails the typecheck or this test.
+    const reasons: Record<BlockRefusal, true> = {
+      malformed: true,
+      'unknown-version': true,
+      'bad-statement': true,
+      'wrong-device': true,
+      'bad-signature': true,
+      removed: true,
+      'no-grant': true,
+      'bad-grant': true,
+    }
+    expect(new Set(committed.blocks.map((vector) => vector.expect))).toEqual(new Set(['ok', ...Object.keys(reasons)]))
+    expect(new Set(committed.changes.map((vector) => vector.expect))).toEqual(
+      new Set(['ok', 'malformed', 'bad-signature', 'removed', 'wrong-author', 'bad-digest']),
+    )
+    expect(new Set(committed.profiles.map((vector) => vector.expect))).toEqual(new Set(['ok', 'malformed', 'unknown-version', 'bad-signature', 'removed']))
+  })
+
+  it('give the reordered page the page’s fingerprint, and the row signed again the row’s with another signature', () => {
+    const block = (name: string) => caseOf(committed.blocks, name)
+    expect(block('page-reordered').fingerprint).toBe(block('page').fingerprint)
+    expect(block('page-reordered').text).toMatch(/^\{ "signer": \{ /)
+    expect(block('signed-again').fingerprint).toBe(block('row').fingerprint)
+    expect((block('signed-again').signed as { sig: string }).sig).not.toBe((block('row').signed as { sig: string }).sig)
+  })
+
+  it('give two cards of one second, the kept one second', () => {
+    const pair = caseOf(committed.profiles, 'cards-same-second')
+    const [first, second] = [pair.signed, pair.other] as Array<{ profile: { issued_at: string; name: string } }>
+    expect(first?.profile.issued_at).toBe(second?.profile.issued_at)
+    expect(first?.profile.name).not.toBe(second?.profile.name)
+    expect(Buffer.from(pair.canonical_hex ?? '', 'hex').toString('utf8')).toContain(`"name":"${String(second?.profile.name)}"`)
+  })
+
+  it('sign each case refused for its shape with a good signature, so that the shape alone refuses it', () => {
+    interface Signed {
+      sig: string
+      signer: { device: string }
+      block?: unknown
+      change?: unknown
+      profile?: unknown
+    }
+    const shaped = [
+      ...committed.blocks.filter((v) => v.name === 'unknown-version' || v.name.startsWith('malformed-')).map((v) => ['block', v] as const),
+      ...committed.changes.filter((v) => v.name === 'change-malformed').map((v) => ['change', v] as const),
+      ...committed.profiles
+        .filter((v) => ['card-direction-override', 'card-at', 'card-unknown-version', 'name-joiner-at-end', 'name-fullwidth-at'].includes(v.name))
+        .map((v) => ['profile', v] as const),
+    ].filter(([, vector]) => vector.signed !== undefined)
+    for (const [purpose, vector] of shaped) {
+      const signed = vector.signed as Signed
+      expect(verifyBytes(signed.signer.device, signingBytes(purpose, signed[purpose]), signed.sig), vector.name).toBe(true)
+    }
+    // Cases 29 to 37, the change and five cards. The two with a lone surrogate are texts, since nothing can sign them.
+    expect(shaped).toHaveLength(15)
+  })
+
+  it('name no member a key, a secret or a token, and hold no party’s seed', () => {
+    expect(text).not.toMatch(/"[^"]*(key|secret|token)[^"]*"\s*:/i)
+    for (const { seed_text: seedText } of Object.values(committed.parties)) {
+      expect(text).not.toContain(createHash('sha256').update(seedText, 'utf8').digest('hex'))
+    }
+    expect(Object.keys(committed.parties)).toHaveLength(8)
+  })
+})
+
+describe('vectorProblems', () => {
+  // Each of the runner's checks, shown to fail: one change to the file, and the one problem it gives.
+  it.each<[string, (copy: SignedBlockVectors) => void, RegExp]>([
+    ['another verdict for the row', (c) => (caseOf(c.blocks, 'row').expect = 'removed'), /^blocks row: expects "removed", and the check answers "ok"$/],
+    [
+      'one character of the page’s fingerprint',
+      (c) => (caseOf(c.blocks, 'page').fingerprint = broken(caseOf(c.blocks, 'page').fingerprint ?? '')),
+      /^blocks page: fingerprint is /,
+    ],
+    ['another author', (c) => (caseOf(c.blocks, 'row').author = c.parties['cai']?.public ?? ''), /^blocks row: author is /],
+    ['another signer', (c) => (caseOf(c.blocks, 'shared-version').signer = c.parties['cai']?.public ?? ''), /^blocks shared-version: signer is /],
+    ['other canonical bytes', (c) => (caseOf(c.blocks, 'code').canonical_hex = '7b7d'), /^blocks code: canonical_hex is /],
+    ['no fingerprint on a case that passes', (c) => delete caseOf(c.blocks, 'row').fingerprint, /^blocks row: fingerprint is undefined/],
+    ['neither a document nor a text', (c) => delete caseOf(c.blocks, 'malformed-id').signed, /^blocks malformed-id: holds neither or both/],
+    ['both a document and a text', (c) => (caseOf(c.blocks, 'malformed-id').text = '{}'), /^blocks malformed-id: holds neither or both/],
+    ['a text no parser reads', (c) => (caseOf(c.blocks, 'malformed-surrogate').text = '{'), /^blocks malformed-surrogate: holds a `text` that is not JSON$/],
+    ['no list of removals', (c) => delete (caseOf(c.blocks, 'removed-device') as { removals?: unknown }).removals, /^blocks removed-device: holds no list/],
+    [
+      'a removal taken away',
+      (c) => (caseOf(c.blocks, 'removed-device').removals = []),
+      /^blocks removed-device: expects "removed", and the check answers "ok"$/,
+    ],
+    [
+      'the change’s bytes changed',
+      (c) => (caseOf(c.changes, 'change').update_hex = '00'),
+      /^changes change: expects "ok", and the check answers "bad-digest"$/,
+    ],
+    ['bytes that are not hex', (c) => (caseOf(c.changes, 'change-other-bytes').update_hex = 'zz'), /^changes change-other-bytes: holds an update_hex/],
+    ['another author of a change', (c) => (caseOf(c.changes, 'change').author = c.parties['bea']?.public ?? ''), /^changes change: author is /],
+    ['another verdict for a card', (c) => (caseOf(c.profiles, 'card-at').expect = 'ok'), /^profiles card-at: expects "ok", and the check answers "malformed"$/],
+    ['a card’s fingerprint', (c) => (caseOf(c.profiles, 'card').fingerprint = '0'.repeat(64)), /^profiles card: fingerprint is /],
+    [
+      'the other card of two as the one kept',
+      (c) => {
+        const pair = caseOf(c.profiles, 'cards-same-second')
+        const dropped = (pair.signed as { profile: object }).profile
+        pair.fingerprint = createHash('sha256')
+          .update(JSON.stringify(Object.fromEntries(Object.entries(dropped).sort())))
+          .digest('hex')
+      },
+      /^profiles cards-same-second: keeps the other card of the two$/,
+    ],
+    ['a party’s public key', (c) => Object.assign(c.parties['ana'] ?? {}, { public: c.parties['bea']?.public }), /^parties ana: public is /],
+    ['other signing bytes', (c) => (c.signing.signing_hex = broken(c.signing.signing_hex)), /^signing: signing_hex is /],
+    ['a signing case that is no block', (c) => (c.signing.case = 'none'), /^signing: names no block case/],
+    [
+      'other bytes for a canonical sample',
+      (c) => Object.assign(caseOf(c.canonical, 'rfc8785-3.2.2'), { expect_hex: '7b7d' }),
+      /^canonical rfc8785-3.2.2: expect_hex is /,
+    ],
+    [
+      'two values in another order',
+      (c) => {
+        const sorting = caseOf(c.canonical, 'rfc8785-3.2.3')
+        if (sorting.check === 'order') sorting.expect_values.reverse()
+      },
+      /^canonical rfc8785-3.2.3: expect_values is /,
+    ],
+    [
+      'another text for a number',
+      (c) => {
+        const sample = caseOf(c.canonical, 'rfc8785-appendix-b')
+        if (sample.check === 'numbers') Object.assign(sample.numbers[0] ?? {}, { text: '1' })
+      },
+      /^canonical rfc8785-appendix-b: 0000000000000000 prints as 0/,
+    ],
+    [
+      'an input refused that has a form',
+      (c) => Object.assign(caseOf(c.canonical, 'lone-surrogate'), { input_text: '"a"' }),
+      /^canonical lone-surrogate: is written as "a"/,
+    ],
+    [
+      'a canonical case of no known check',
+      (c) => Object.assign(caseOf(c.canonical, 'aleph-strings'), { check: 'x' }),
+      /^canonical aleph-strings: asks an unknown check/,
+    ],
+    ['two cards under a refusal', (c) => (caseOf(c.profiles, 'cards-same-second').expect = 'malformed'), /^profiles cards-same-second: holds two cards/],
+    [
+      'a number with no JSON form, which the runner reports and does not throw on',
+      (c) => {
+        const sample = caseOf(c.canonical, 'rfc8785-appendix-b')
+        if (sample.check === 'numbers') Object.assign(sample.numbers[0] ?? {}, { ieee_hex: '7ff0000000000000' })
+      },
+      /^canonical rfc8785-appendix-b: could not be worked out: Error: canonicalJson: a number is not finite\.$/,
+    ],
+    ['a group left empty', (c) => (c.changes = []), /^changes holds no case$/],
+    ['another version of the file', (c) => Object.assign(c, { v: 2 }), /^v is not 1$/],
+  ])('gives one problem for %s', (_name, edit, sentence) => {
+    expect(vectorProblems(edited(edit))).toEqual([expect.stringMatching(sentence)])
+  })
+
+  it.each([null, 'vectors', [], {}])('gives problems for %j, and never an empty list', (value) => {
+    expect(vectorProblems(value).length).toBeGreaterThan(0)
+  })
+})

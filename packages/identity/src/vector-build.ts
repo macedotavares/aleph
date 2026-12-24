@@ -1,0 +1,483 @@
+import { createHash } from 'node:crypto'
+import {
+  BLOCK_PURPOSE,
+  BLOCK_VERSION,
+  CHANGE_PURPOSE,
+  PROFILE_PURPOSE,
+  SIGNING_PREFIX,
+  type ChangeBody,
+  type DeviceRemoval,
+  type ProfileBody,
+  type PublicKeyHex,
+  type PublishedBlock,
+  type SignedBlock,
+  type SignedProfile,
+  type SignerProof,
+} from '@aleph/shared'
+import { canonicalJson } from './canonical-json.js'
+import { signChange } from './change.js'
+import { publicKeyOf } from './keys.js'
+import { makeProfile, signProfile } from './profile.js'
+import { publishedBlock, signBlock } from './signed-block.js'
+import { makeDeviceStatement, makePublishGrant, makeRemoval, signAs } from './statements.js'
+import type { BlockVector, CanonicalVector, ChangeVector, ProfileVector, SignedBlockVectors, VectorAnswer, VectorParty } from './vector-check.js'
+
+// Makes the vectors of the plan's sections 4.9 and 4.10 from fixed texts, for the test that
+// writes and holds packages/shared/fixtures/signed-block-vectors.json. It is exported from no
+// index. Each verdict here is written out as the plan gives it, and each expected value of a
+// passing case comes from the parties and `node:crypto`, never from the check under test.
+// Every name and text is invented.
+
+const SEED_TEXTS = {
+  ana: 'aleph test person 1',
+  'ana-desktop': 'aleph test device 1',
+  'ana-laptop': 'aleph test device 2',
+  bea: 'aleph test person 2',
+  'bea-laptop': 'aleph test device 3',
+  cai: 'aleph test person 3',
+  'cai-laptop': 'aleph test device 4',
+  bookshops: 'aleph test node 1',
+} as const
+type PartyName = keyof typeof SEED_TEXTS
+
+const DESKTOP = 'ana-desktop'
+
+const at = (stamp: string): number => Date.parse(stamp)
+const VOUCHED = at('2026-12-01T09:00:00Z')
+const REMOVED = at('2026-12-20T09:00:00Z')
+const PUBLISHED = at('2026-12-23T10:15:00Z')
+const times = { createdAt: at('2026-12-10T09:00:00Z'), updatedAt: at('2026-12-10T09:30:00Z'), publishedAt: PUBLISHED }
+
+const seedOfText = (text: string): Uint8Array => new Uint8Array(createHash('sha256').update(text, 'utf8').digest())
+const sha256 = (bytes: string): string => createHash('sha256').update(bytes, 'utf8').digest('hex')
+const hexOf = (text: string): string => Buffer.from(text, 'utf8').toString('hex')
+/** A copy of a signature's text with its last character changed. */
+const broken = (hex: string): string => hex.slice(0, -1) + (hex.endsWith('0') ? '1' : '0')
+
+const seeds = Object.fromEntries(Object.entries(SEED_TEXTS).map(([name, text]) => [name, seedOfText(text)])) as Record<PartyName, Uint8Array>
+const keys = Object.fromEntries(Object.entries(seeds).map(([name, seed]) => [name, publicKeyOf(seed)])) as Record<PartyName, PublicKeyHex>
+
+/** The proof that `device` signs as `person`, in a statement signed with `person`'s seed. */
+const proofOf = (person: PartyName, device: PartyName): SignerProof => ({
+  device: keys[device],
+  statement: makeDeviceStatement(seeds[person], keys[device], VOUCHED),
+})
+const removalOf = (person: PartyName, device: PartyName): DeviceRemoval => makeRemoval(seeds[person], keys[device], REMOVED)
+
+const desktop = { seed: seeds[DESKTOP], proof: proofOf('ana', DESKTOP) }
+const laptop = { seed: seeds['ana-laptop'], proof: proofOf('ana', 'ana-laptop') }
+/** The verdict of every case whose signature covers something else than what it travels with. */
+const UNSIGNED = 'bad-signature'
+
+/** A body signed as it stands, with N1's `signAs`, so that a check refuses it for its shape or its proof alone. */
+function asItStands(member: string, purpose: string, body: object, by = desktop): object {
+  return { [member]: body, sig: signAs(purpose, body, by.seed), signer: by.proof }
+}
+const signedBody = (body: object, by = desktop): object => asItStands('block', BLOCK_PURPOSE, body, by)
+
+/** What a case that passes answers about `body`, with the author and the signer the plan names. */
+function answerOf(body: object, author: PartyName, signer: PartyName): VectorAnswer {
+  const canonical = canonicalJson(body)
+  return { author: keys[author], signer: keys[signer], fingerprint: sha256(canonical), canonical_hex: hexOf(canonical) }
+}
+
+/** The documents most cases start from. */
+function base() {
+  const row = publishedBlock({ id: '019b4f2a-7c00-7000-8000-000000000001', author: keys.ana, content: 'Book the ferry', ...times })
+  const page = publishedBlock({
+    id: '019b4f2a-7c00-7000-8000-000000000002',
+    author: keys.ana,
+    content:
+      'Plan the *autumn* walk with [[id:019b4f2a-7c00-7000-8000-000000000009][the harbour list]], ' +
+      'and buy tickets at [[https://example.org/ferries][the ferry office]]',
+    children: ['019b4f2a-7c00-7000-8000-000000000003', '019b4f2a-7c00-7000-8000-000000000004'],
+    properties: [
+      { name: 'Rating', values: [{ type: 'number', raw: '4.5' }] },
+      { name: 'When', values: [{ type: 'date', raw: '2027-01-08T14:00/2027-01-08T15:30' }] },
+      { name: 'Booked', values: [{ type: 'boolean', raw: 'true' }] },
+      { name: 'Meet at', values: [{ type: 'free', raw: 'Harbour office', refBlockId: '019b4f2a-7c00-7000-8000-000000000009' }] },
+    ],
+    ...times,
+  })
+  const code = publishedBlock({
+    id: '019b4f2a-7c00-7000-8000-000000000006',
+    author: keys.ana,
+    content: 'for (const stop of route) {\n\tvisit(stop)\n}',
+    kind: 'code',
+    ...times,
+  })
+  const shelf = publishedBlock({ id: '019b4f2a-7c00-7000-8000-000000000005', author: keys.bookshops, content: 'Second-hand shops by the river', ...times })
+  const grant = makePublishGrant(seeds.bookshops, keys.bea, VOUCHED)
+  const signedRow = signBlock(row, desktop.seed, desktop.proof)
+  const signedPage = signBlock(page, desktop.seed, desktop.proof)
+  const signedShelf = signBlock(shelf, seeds['bea-laptop'], proofOf('bea', 'bea-laptop'), grant)
+  return { row, page, code, shelf, grant, signedRow, signedPage, signedShelf }
+}
+type Base = ReturnType<typeof base>
+
+/** A block or card case that passes, with what it answers. */
+const passed = (name: string, says: string, signed: object, answer: VectorAnswer, removals: DeviceRemoval[] = []) => ({
+  name,
+  says,
+  signed,
+  removals,
+  expect: 'ok' as const,
+  ...answer,
+})
+/** A block or card case that is refused for `expect`. */
+const refused = <Refusal extends string>(name: string, says: string, signed: object, expect: Refusal, removals: DeviceRemoval[] = []) => ({
+  name,
+  says,
+  signed,
+  removals,
+  expect,
+})
+
+/** `value` with the members of every object in the opposite order, which leaves its canonical form alone. */
+function reordered(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(reordered)
+  if (typeof value !== 'object' || value === null) return value
+  return Object.fromEntries(
+    Object.entries(value)
+      .reverse()
+      .map(([name, member]) => [name, reordered(member)]),
+  )
+}
+
+/** Block cases 1 to 6: what passes. */
+function passingBlocks({ row, page, code, signedRow, signedPage }: Base): BlockVector[] {
+  const again = signBlock(row, laptop.seed, laptop.proof)
+  const mood = { ...row, mood: 'calm', source: { list: 'spring', rank: 3 } }
+  return [
+    passed('row', 'A row signed by Ana’s computer.', signedRow, answerOf(row, 'ana', 'ana')),
+    passed('page', 'A node with children, a mention, bold text, a web link and four properties.', signedPage, answerOf(page, 'ana', 'ana')),
+    passed('code', 'A code block of three lines with a tab.', signBlock(code, desktop.seed, desktop.proof), answerOf(code, 'ana', 'ana')),
+    {
+      name: 'page-reordered',
+      says: 'The page as a text with its members in another order and spaces between tokens: the same fingerprint.',
+      // JSON.stringify writes a newline inside a string as an escape, so each newline here stands between two tokens.
+      text: JSON.stringify(reordered(signedPage), null, 1).replaceAll(/\n */g, ' '),
+      removals: [],
+      expect: 'ok',
+      ...answerOf(page, 'ana', 'ana'),
+    },
+    passed('signed-again', 'The row signed by Ana’s laptop: the same fingerprint and another signature.', again, answerOf(row, 'ana', 'ana')),
+    passed('unknown-field', 'Fields a reader does not know are kept and verified.', signedBody(mood), answerOf(mood, 'ana', 'ana')),
+  ]
+}
+
+/** Block cases 7 to 11: the body or its purpose doesn't match the signature. */
+function tamperedBlocks({ row, page, signedRow, signedPage }: Base): BlockVector[] {
+  const changed = (signed: SignedBlock, body: PublishedBlock, over: Partial<PublishedBlock>): object => ({ ...signed, block: { ...body, ...over } })
+  return [
+    refused('tampered-content', 'One character added to the content after signing.', changed(signedRow, row, { content: `${row.content}!` }), UNSIGNED),
+    refused(
+      'tampered-children',
+      'One id added to the children after signing.',
+      changed(signedPage, page, { children: [...(page.children ?? []), '019b4f2a-7c00-7000-8000-000000000008'] }),
+      UNSIGNED,
+    ),
+    refused('tampered-time', 'The publish time moved after signing.', changed(signedRow, row, { published_at: '2026-12-23T10:15:01Z' }), UNSIGNED),
+    refused('tampered-author', 'The author changed to another key after signing.', changed(signedRow, row, { author: keys.cai }), UNSIGNED),
+    refused('wrong-purpose', 'The row signed with the purpose of a change.', { ...signedRow, sig: signAs(CHANGE_PURPOSE, row, desktop.seed) }, UNSIGNED),
+  ]
+}
+
+/** Block cases 12 to 15: the signer's proof is another's, or isn't a statement. */
+function proofBlocks({ signedRow }: Base): BlockVector[] {
+  const { signer } = signedRow
+  const withSigner = (over: object): object => ({ ...signedRow, signer: { ...signer, ...over } })
+  return [
+    refused(
+      'swapped-statement',
+      'A statement in which another person vouches for Ana’s computer, so that a signer who is not the author needs a grant.',
+      withSigner(proofOf('cai', DESKTOP)),
+      'no-grant',
+    ),
+    refused('wrong-device', 'The proof names another device than its statement does.', withSigner({ device: keys['ana-laptop'] }), 'wrong-device'),
+    refused(
+      'bad-statement',
+      'One character of the statement’s signature changed.',
+      withSigner({ statement: { ...signer.statement, sig: broken(signer.statement.sig) } }),
+      'bad-statement',
+    ),
+    refused('removal-as-statement', 'A removal in the statement’s place.', withSigner({ statement: removalOf('ana', DESKTOP) }), 'bad-statement'),
+  ]
+}
+
+/** Block cases 16 to 20: removals, the valid ones and the ones that change nothing. */
+function removalBlocks({ row, signedRow }: Base): BlockVector[] {
+  const byLaptop = (over: Partial<PublishedBlock> = {}): [PublishedBlock, SignedBlock] => {
+    const body = { ...row, id: '019b4f2a-7c00-7000-8000-000000000007', content: 'Water the plants', ...over }
+    return [body, signBlock(body, laptop.seed, laptop.proof)]
+  }
+  const [body, signed] = byLaptop()
+  const [, backdated] = byLaptop({ published_at: '2026-12-15T09:00:00Z' })
+  const removal = removalOf('ana', 'ana-laptop')
+  const ofDesktop = removalOf('ana', DESKTOP)
+  return [
+    refused('removed-device', 'A row signed by Ana’s laptop, which Ana has removed.', signed, 'removed', [removal]),
+    refused('removed-device-backdated', 'The same, dated before the removal: no date counts.', backdated, 'removed', [removal]),
+    passed('removed-device-unknown', 'The same row for a reader who knows of no removal.', signed, answerOf(body, 'ana', 'ana')),
+    passed('removal-by-stranger', 'A removal of Ana’s computer signed by another person.', signedRow, answerOf(row, 'ana', 'ana'), [removalOf('cai', DESKTOP)]),
+    passed('removal-broken', 'Ana’s removal with one character of its signature changed.', signedRow, answerOf(row, 'ana', 'ana'), [
+      { ...ofDesktop, sig: broken(ofDesktop.sig) },
+    ]),
+  ]
+}
+
+/** Block cases 21 to 28: a shared node's version, and the grant that lets a member publish it. */
+function sharedBlocks({ row, shelf, grant, signedRow, signedShelf }: Base): BlockVector[] {
+  const byCai = signedBody(shelf, { seed: seeds['cai-laptop'], proof: proofOf('cai', 'cai-laptop') })
+  const withGrant = (other: object): object => ({ ...byCai, grant: other })
+  return [
+    passed('shared-version', 'A shared node’s version signed by a member who holds its grant.', signedShelf, answerOf(shelf, 'bookshops', 'bea')),
+    refused('never-a-member', 'A shared node’s version with no grant, by someone who was never a member.', byCai, 'no-grant'),
+    refused('grant-of-another', 'The member’s grant beside a version by someone else.', withGrant(grant), 'bad-grant'),
+    refused('grant-by-stranger', 'A grant that a stranger signed for themselves.', withGrant(makePublishGrant(seeds.cai, keys.cai, VOUCHED)), 'bad-grant'),
+    refused(
+      'grant-wrong-purpose',
+      'A device statement from the node’s key in the grant’s place.',
+      withGrant(makeDeviceStatement(seeds.bookshops, keys.cai, VOUCHED)),
+      'bad-grant',
+    ),
+    refused('grant-broken', 'One character of the grant’s signature changed.', { ...signedShelf, grant: { ...grant, sig: broken(grant.sig) } }, 'bad-grant'),
+    refused('member-removed-device', 'The member’s version, whose laptop the member has removed.', signedShelf, 'removed', [removalOf('bea', 'bea-laptop')]),
+    passed(
+      'own-block-with-grant',
+      'A person’s own block with a stray grant beside it, which is not read.',
+      { ...signedRow, grant },
+      answerOf(row, 'ana', 'ana'),
+    ),
+  ]
+}
+
+/** Block cases 29 to 37: a shape the format refuses, each signed as it stands, so that its signature is good. */
+function misshapenBlocks({ row, page }: Base): BlockVector[] {
+  const { author: _author, ...noAuthor } = row
+  const malformed = (name: string, says: string, body: object): BlockVector => refused(name, says, signedBody(body), 'malformed')
+  const child = '019b4f2a-7c00-7000-8000-000000000003'
+  return [
+    refused('unknown-version', 'A body of version 2.', signedBody({ ...row, v: 2 }), 'unknown-version'),
+    malformed('malformed-no-author', 'A body with no author.', noAuthor),
+    malformed('malformed-id', 'An id with a space in it.', { ...row, id: 'two words' }),
+    malformed('malformed-time', 'A time with milliseconds.', { ...row, published_at: '2026-12-23T10:15:00.000Z' }),
+    malformed('malformed-fraction', 'A field the reader does not know holding 0.5.', { ...row, weight: 0.5 }),
+    malformed('malformed-hex-case', 'The author in capitals.', { ...row, author: row.author.toUpperCase() }),
+    malformed('malformed-null', 'A kind of null.', { ...row, kind: null }),
+    malformed('malformed-child-twice', 'One child listed twice.', { ...page, children: [child, child] }),
+    malformed('malformed-empty-list', 'An empty list of children, which is left out instead.', { ...page, children: [] }),
+  ]
+}
+
+/** Block case 38, which cannot be signed, because its text has no canonical form: it is a text beside the row's signature. */
+function surrogateBlock({ row, signedRow }: Base): BlockVector {
+  return {
+    name: 'malformed-surrogate',
+    says: 'Content holding half of a surrogate pair, which has no canonical form.',
+    text: JSON.stringify({ ...signedRow, block: { ...row, content: 'Book the ferry \ud800' } }),
+    removals: [],
+    expect: 'malformed',
+  }
+}
+
+const ROOM = 'trip-plan-0123456789abcdef'
+
+/** The change cases, with 89 fixed bytes, the size of a keystroke's update in the spike. */
+function changeVectors(): ChangeVector[] {
+  const bytes = Uint8Array.from({ length: 89 }, (_, i) => (i * 37 + 11) % 256)
+  const otherBytes = bytes.map((byte, i) => (i === 88 ? (byte + 1) % 256 : byte))
+  const updateHex = Buffer.from(bytes).toString('hex')
+  const signed = signChange({ room: ROOM, author: keys.ana, bytes }, desktop.seed, desktop.proof)
+  const byLaptop = signChange({ room: ROOM, author: keys.ana, bytes }, laptop.seed, laptop.proof)
+  const slashed: ChangeBody = { ...signed.change, room: 'trip-plan/0123456789abcdef' }
+  const of = (name: string, says: string, value: object, expect: ChangeVector['expect'], removals: DeviceRemoval[] = []): ChangeVector => ({
+    name,
+    says,
+    signed: value,
+    update_hex: updateHex,
+    removals,
+    expect,
+  })
+  return [
+    { ...of('change', 'A change to a room by Ana’s computer.', signed, 'ok'), author: keys.ana },
+    {
+      ...of('change-other-bytes', 'The change’s envelope with one byte of its update changed.', signed, 'bad-digest'),
+      update_hex: Buffer.from(otherBytes).toString('hex'),
+    },
+    of('change-room', 'The room changed after signing.', { ...signed, change: { ...signed.change, room: 'trip-plan-fedcba9876543210' } }, UNSIGNED),
+    of('change-removed-device', 'A change by Ana’s laptop, which Ana has removed.', byLaptop, 'removed', [removalOf('ana', 'ana-laptop')]),
+    of(
+      'change-swapped-statement',
+      'A statement in which another person vouches for Ana’s computer.',
+      { ...signed, signer: proofOf('cai', DESKTOP) },
+      'wrong-author',
+    ),
+    of('change-malformed', 'A room with a slash in it.', asItStands('change', CHANGE_PURPOSE, slashed), 'malformed'),
+  ]
+}
+
+const cardOf = (author: PartyName, name: string | undefined, issuedAt = PUBLISHED): ProfileBody =>
+  makeProfile({ author: keys[author], ...(name === undefined ? {} : { name }), issuedAt })
+const desktopCard = (card: ProfileBody): SignedProfile => signProfile(card, desktop.seed, desktop.proof)
+/** A card signed as it stands, so that a name the maker refuses, or a version it can't write, reaches the check. */
+const cardAsItStands = (body: object): object => asItStands('profile', PROFILE_PURPOSE, body)
+
+/** Two cards of one second, the one every reader keeps given second, so that keeping the first fails the case. */
+function sameSecond(): ProfileVector {
+  const [one, other] = [desktopCard(cardOf('ana', 'Ana Lima')), desktopCard(cardOf('ana', 'Ana Lima Silva'))]
+  const oneIsHigher = sha256(canonicalJson(one.profile)) > sha256(canonicalJson(other.profile))
+  const [dropped, kept] = oneIsHigher ? [other, one] : [one, other]
+  return {
+    ...passed('cards-same-second', 'Two cards of one second: the one with the higher fingerprint is kept.', dropped, answerOf(kept.profile, 'ana', 'ana')),
+    other: kept,
+  }
+}
+
+/** The nine profile cases of the plan's section 4.10. */
+function profileVectors(): ProfileVector[] {
+  const card = cardOf('ana', 'Ana Lima')
+  const unnamed = cardOf('ana', undefined)
+  const shops = cardOf('bookshops', 'Bookshops by the river')
+  const signed = desktopCard(card)
+  const grant = makePublishGrant(seeds.bookshops, keys.bea, VOUCHED)
+  const byLaptop = signProfile(card, laptop.seed, laptop.proof)
+  return [
+    passed('card', 'A card with a name.', signed, answerOf(card, 'ana', 'ana')),
+    passed('card-no-name', 'A card with no name, which says the author shows none.', desktopCard(unnamed), answerOf(unnamed, 'ana', 'ana')),
+    passed(
+      'card-shared-node',
+      'A shared node’s card by a member who holds its grant.',
+      signProfile(shops, seeds['bea-laptop'], proofOf('bea', 'bea-laptop'), grant),
+      answerOf(shops, 'bookshops', 'bea'),
+    ),
+    refused('card-removed-device', 'A card by Ana’s laptop, which Ana has removed.', byLaptop, 'removed', [removalOf('ana', 'ana-laptop')]),
+    refused('card-name-tampered', 'A name changed after signing.', { ...signed, profile: { ...card, name: 'Ana Lima Silva' } }, UNSIGNED),
+    refused('card-direction-override', 'A name with a right-to-left override.', cardAsItStands({ ...card, name: 'Ana\u202eLima' }), 'malformed'),
+    refused('card-at', 'A name that looks like a handle.', cardAsItStands({ ...card, name: 'ana@aleph.example' }), 'malformed'),
+    refused('card-unknown-version', 'A card of version 2.', cardAsItStands({ ...card, v: BLOCK_VERSION + 1 }), 'unknown-version'),
+    sameSecond(),
+  ]
+}
+
+/** The cases of the name's rules on the joiners, the look-alikes of @ and broken text. */
+function nameVectors(): ProfileVector[] {
+  const card = cardOf('ana', 'Ana Lima')
+  const joined = cardOf('ana', '\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645 \u{1F469}\u200d\u{1F4BB}')
+  const surrogate = { ...desktopCard(card), profile: { ...card, name: 'Ana \ud800' } }
+  return [
+    passed('name-joiner-between', 'A joiner and a non-joiner, each between two visible characters.', desktopCard(joined), answerOf(joined, 'ana', 'ana')),
+    refused('name-joiner-at-end', 'A joiner at the end of the name.', cardAsItStands({ ...card, name: 'Ana\u200d' }), 'malformed'),
+    refused('name-fullwidth-at', 'A fullwidth @, which looks like an @.', cardAsItStands({ ...card, name: 'ana\uff20aleph.example' }), 'malformed'),
+    {
+      name: 'name-lone-surrogate',
+      says: 'A name holding half of a surrogate pair, beside another card’s signature.',
+      text: JSON.stringify(surrogate),
+      removals: [],
+      expect: 'malformed',
+    },
+  ]
+}
+
+const RFC_PRIMITIVES = String.raw`     {
+       "numbers": [333333333.33333329, 1E30, 4.50,
+                   2e-3, 0.000000000000000000000000001],
+       "string": "\u20ac$\u000F\u000aA'\u0042\u0022\u005c\\\"\/",
+       "literals": [null, true, false]
+     }`
+const RFC_SORTING = String.raw`     {
+       "\u20ac": "Euro Sign",
+       "\r": "Carriage Return",
+       "\ufb33": "Hebrew Letter Dalet With Dagesh",
+       "1": "One",
+       "\ud83d\ude00": "Emoji: Grinning Face",
+       "\u0080": "Control",
+       "\u00f6": "Latin Small Letter O With Diaeresis"
+     }`
+/** RFC 8785's section 3.2.4: the bytes of its section 3.2.2 sample. */
+const RFC_PRIMITIVES_HEX =
+  '7b226c69746572616c73223a5b6e756c6c2c747275652c66616c73655d2c226e756d62657273223a5b3333333333333333332e333333333333332c31652b33302c342e352c302e3030322c31652d32375d2c22737472696e67223a22e282ac245c75303030665c6e4127425c225c5c5c5c5c222f227d'
+/** RFC 8785's Appendix B, the 24 rows that have a JSON form: the double's 8 bytes, and the text it prints as. */
+const RFC_NUMBERS = `
+  0000000000000000 0                          8000000000000000 0
+  0000000000000001 5e-324                     8000000000000001 -5e-324
+  7fefffffffffffff 1.7976931348623157e+308    ffefffffffffffff -1.7976931348623157e+308
+  4340000000000000 9007199254740992           c340000000000000 -9007199254740992
+  4430000000000000 295147905179352830000      44b52d02c7e14af5 9.999999999999997e+22
+  44b52d02c7e14af6 1e+23                      44b52d02c7e14af7 1.0000000000000001e+23
+  444b1ae4d6e2ef4e 999999999999999700000      444b1ae4d6e2ef4f 999999999999999900000
+  444b1ae4d6e2ef50 1e+21                      3eb0c6f7a0b5ed8c 9.999999999999997e-7
+  3eb0c6f7a0b5ed8d 0.000001                   41b3de4355555553 333333333.3333332
+  41b3de4355555554 333333333.33333325         41b3de4355555555 333333333.3333333
+  41b3de4355555556 333333333.3333334          41b3de4355555557 333333333.33333343
+  becbf647612f3696 -0.0000033333333333333333  43143ff3c1cb0959 1424953923781206.2
+`
+/** The string of `aleph-strings` as a JSON text, escaped so that the file shows what it holds. */
+const ALEPH_STRINGS = String.raw`"/<>&\u007f\u2028\b\f\t\u00e9e\u0301\ud83c\udf0a"`
+/** Its canonical text written by hand: the backspace, form feed and tab as their short escapes, every other character as itself. */
+const ALEPH_STRINGS_CANONICAL = '"/<>&\u007f\u2028' + String.raw`\b\f\t` + '\u00e9e\u0301\u{1F30A}"'
+
+function canonicalVectors(): CanonicalVector[] {
+  const words = RFC_NUMBERS.trim().split(/\s+/)
+  const numbers = words.filter((_, i) => i % 2 === 0).map((ieee_hex, i) => ({ ieee_hex, text: words[i * 2 + 1] ?? '' }))
+  return [
+    {
+      name: 'rfc8785-3.2.2',
+      says: 'The sample of RFC 8785, section 3.2.2, and the bytes of its section 3.2.4.',
+      check: 'bytes',
+      input_text: RFC_PRIMITIVES,
+      expect_hex: RFC_PRIMITIVES_HEX,
+    },
+    {
+      name: 'rfc8785-3.2.3',
+      says: 'The sorting sample of RFC 8785, section 3.2.3, by its values in the RFC’s order.',
+      check: 'order',
+      input_text: RFC_SORTING,
+      expect_values: [
+        'Carriage Return',
+        'One',
+        'Control',
+        'Latin Small Letter O With Diaeresis',
+        'Euro Sign',
+        'Emoji: Grinning Face',
+        'Hebrew Letter Dalet With Dagesh',
+      ],
+    },
+    { name: 'rfc8785-appendix-b', says: 'The numbers of RFC 8785’s Appendix B that have a JSON form.', check: 'numbers', numbers },
+    {
+      name: 'aleph-strings',
+      says: 'Characters that JSON writers escape in different ways: RFC 8785 escapes the backspace, form feed and tab, and writes the others as they are.',
+      check: 'bytes',
+      input_text: ALEPH_STRINGS,
+      expect_hex: hexOf(ALEPH_STRINGS_CANONICAL),
+    },
+    { name: 'lone-surrogate', says: 'Half of a surrogate pair is refused.', check: 'refused', input_text: String.raw`"\ud800"` },
+  ]
+}
+
+function parties(): Record<string, VectorParty> {
+  return Object.fromEntries(Object.entries(SEED_TEXTS).map(([name, seed_text]) => [name, { seed_text, public: keys[name as PartyName] }]))
+}
+
+/** The whole file, made from the seed texts: the same every time, since ed25519 signs a text one way. */
+export function buildSignedBlockVectors(): SignedBlockVectors {
+  const from = base()
+  return {
+    v: BLOCK_VERSION,
+    parties: parties(),
+    canonical: canonicalVectors(),
+    // The signing bytes written out by hand: the format's prefix, the purpose and the canonical body, one line each.
+    signing: { case: 'row', signing_hex: hexOf(`${SIGNING_PREFIX}\n${BLOCK_PURPOSE}\n${canonicalJson(from.row)}`) },
+    blocks: [
+      ...passingBlocks(from),
+      ...tamperedBlocks(from),
+      ...proofBlocks(from),
+      ...removalBlocks(from),
+      ...sharedBlocks(from),
+      ...misshapenBlocks(from),
+      surrogateBlock(from),
+    ],
+    changes: changeVectors(),
+    profiles: [...profileVectors(), ...nameVectors()],
+  }
+}
