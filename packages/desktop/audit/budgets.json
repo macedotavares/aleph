@@ -35,7 +35,10 @@
         "SELECT id FROM blocks ORDER BY id": "The document's first seed reads every block and every list, once a workspace on a computer (EA13; E29).",
         "SELECT DISTINCT ifnull(parent_id, '') AS p FROM placements": "The document's first seed reads every block and every list, once a workspace on a computer (EA13; E29)."
       },
-      "waits": "A launch: the window shows the opening state until the open is done, and EA15d designs what it shows meanwhile. The relaunch's hold is held by its own probe (relaunch.spec.ts, EA15b part 6)."
+      "waits": {
+        "answer": "A launch: the window shows the opening state until the open is done, and EA15d designs what it shows meanwhile. The relaunch's hold is held by its own probe (relaunch.spec.ts, EA15b part 6).",
+        "hold": "A launch: the window shows the opening state until the open is done, and EA15d designs what it shows meanwhile. The relaunch's hold is held by its own probe (relaunch.spec.ts, EA15b part 6)."
+      }
     },
     "open, index built, after": {
       "ceiling": {
@@ -217,15 +220,15 @@
     },
     "Repeat the last tag": {
       "ceiling": {
-        "calls": 20,
+        "calls": 25,
         "trips": 14,
-        "statements": 1503,
+        "statements": 1601,
         "files": 3,
         "bytes": 21284,
-        "renders": 661
+        "renders": 899
       },
       "grown": {
-        "statements": 1550
+        "statements": 1649
       }
     },
     "Repeat the last tag, after": {
@@ -441,7 +444,7 @@
         "statements": 8,
         "files": 0,
         "bytes": 0,
-        "renders": 451
+        "renders": 494
       }
     },
     "Collapse all but this branch": {
@@ -650,15 +653,15 @@
     },
     "tag a row": {
       "ceiling": {
-        "calls": 27,
-        "trips": 26,
-        "statements": 1825,
+        "calls": 47,
+        "trips": 31,
+        "statements": 2001,
         "files": 3,
         "bytes": 1147739,
-        "renders": 1745
+        "renders": 1929
       },
       "grown": {
-        "statements": 1869,
+        "statements": 2035,
         "bytes": 3401449
       },
       "grows": {
@@ -704,15 +707,15 @@
     },
     "redo": {
       "ceiling": {
-        "calls": 31,
+        "calls": 47,
         "trips": 25,
-        "statements": 1770,
+        "statements": 1922,
         "files": 3,
         "bytes": 1147537,
-        "renders": 965
+        "renders": 1328
       },
       "grown": {
-        "statements": 1830,
+        "statements": 1972,
         "bytes": 3401247
       },
       "grows": {
@@ -736,7 +739,7 @@
         "statements": 1324,
         "files": 2,
         "bytes": 21791,
-        "renders": 1472
+        "renders": 2077
       },
       "grown": {
         "statements": 1382
@@ -782,7 +785,7 @@
         "statements": 1228,
         "files": 3,
         "bytes": 32394,
-        "renders": 1068
+        "renders": 1450
       },
       "grown": {
         "statements": 1273
@@ -911,10 +914,10 @@
       "ceiling": {
         "calls": 16,
         "trips": 12,
-        "statements": 563,
+        "statements": 677,
         "files": 4,
         "bytes": 31321,
-        "renders": 561
+        "renders": 616
       }
     },
     "type a word in a node many values name, after": {
@@ -1351,7 +1354,7 @@
         "statements": 121,
         "files": 0,
         "bytes": 0,
-        "renders": 118
+        "renders": 146
       }
     },
     "Move to…, typing": {
@@ -1361,7 +1364,7 @@
         "statements": 382,
         "files": 0,
         "bytes": 0,
-        "renders": 111
+        "renders": 141
       },
       "grown": {
         "statements": 421
@@ -1409,7 +1412,7 @@
         "bytes": 3392741
       },
       "grows": {
-        "bytes": ""
+        "bytes": "A save writes its whole file (your answer of 2026-11-14), and the grown copy's Library months hold three times the pages. A file cut finer than a month is your decision on #1989."
       }
     },
     "Put under a new row, after": {
@@ -1435,7 +1438,7 @@
         "bytes": 3392481
       },
       "grows": {
-        "bytes": ""
+        "bytes": "A save writes its whole file (your answer of 2026-11-14), and the grown copy's Library months hold three times the pages. A file cut finer than a month is your decision on #1989."
       }
     },
     "Unwrap, after": {
@@ -1461,7 +1464,7 @@
         "bytes": 3392898
       },
       "grows": {
-        "bytes": ""
+        "bytes": "A save writes its whole file (your answer of 2026-11-14), and the grown copy's Library months hold three times the pages. A file cut finer than a month is your decision on #1989."
       }
     },
     "Remove link, after": {
@@ -1516,6 +1519,9 @@
         "files": 0,
         "bytes": 0,
         "renders": 268
+      },
+      "waits": {
+        "answer": "A live reload starts only after the watch has seen 300 ms of quiet after the file's last event (WATCH_SETTLE_MS, LR1), so another app's save in several writes is read once and whole. With the event's own delay the reload begins 330 to 400 ms after the write, and its answer is that wait plus the hold. The hold stays timed (#1974)."
       }
     },
     "a live reload, after": {
@@ -1607,7 +1613,7 @@
         "calls": 40,
         "trips": 35,
         "statements": 73139,
-        "files": 9,
+        "files": 10,
         "bytes": 3465565,
         "renders": 3280
       },
@@ -1623,7 +1629,10 @@
       "reads": {
         "SELECT block_id FROM block_tags WHERE tag = ? UNION SELECT id FROM blocks WHERE template_tag": "E82: no index on a Template's tag, so the translator reads blocks whole to find a tag's carriers, 2 ms at 10k and 7 ms at 28k. Comes out with its fix."
       },
-      "waits": "E83: the undo of a tag deleted from many rows shows nothing until its slices land, 572 ms at 10k and 401 ms at 28k. Comes out with its fix, or with EA15d's state for it."
+      "waits": {
+        "answer": "E83: the undo of a tag deleted from many rows shows nothing until its slices land, 572 ms at 10k and 401 ms at 28k. Comes out with its fix, or with EA15d's state for it.",
+        "hold": "E83: the undo of a tag deleted from many rows shows nothing until its slices land, 572 ms at 10k and 401 ms at 28k. Comes out with its fix, or with EA15d's state for it."
+      }
     },
     "undo the tag deleted, after": {
       "ceiling": {
@@ -1672,7 +1681,7 @@
         "statements": 77,
         "files": 0,
         "bytes": 0,
-        "renders": 490
+        "renders": 536
       },
       "grown": {
         "statements": 209,
@@ -1729,14 +1738,17 @@
     },
     "open, index kept": {
       "ceiling": {
-        "calls": 69,
+        "calls": 87,
         "trips": 71,
-        "statements": 1197,
+        "statements": 1498,
         "files": 0,
         "bytes": 0,
-        "renders": 1022
+        "renders": 2103
       },
-      "waits": "A launch: the window shows the opening state until the open is done, and EA15d designs what it shows meanwhile. The relaunch's hold is held by its own probe (relaunch.spec.ts, EA15b part 6)."
+      "waits": {
+        "answer": "A launch: the window shows the opening state until the open is done, and EA15d designs what it shows meanwhile. The relaunch's hold is held by its own probe (relaunch.spec.ts, EA15b part 6).",
+        "hold": "A launch: the window shows the opening state until the open is done, and EA15d designs what it shows meanwhile. The relaunch's hold is held by its own probe (relaunch.spec.ts, EA15b part 6)."
+      }
     },
     "open, index kept, after": {
       "ceiling": {
@@ -1752,13 +1764,10 @@
       "ceiling": {
         "calls": 162,
         "trips": 41,
-        "statements": 2761,
+        "statements": 2823,
         "files": 0,
         "bytes": 0,
-        "renders": 3146
-      },
-      "grown": {
-        "statements": 2785
+        "renders": 3419
       }
     }
   }
