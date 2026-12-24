@@ -9,19 +9,19 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 914, most imported first.
+Showing 50 of 916, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 270 files
 - `now` (function) packages/shared/src/clock.ts, 125 files
-- `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 106 files
+- `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 107 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 92 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 86 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 53 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 45 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 44 files
 - `CODE_KIND` (const) packages/shared/src/types/block.ts, 39 files
+- `Block` (interface) packages/shared/src/types/block.ts, 36 files
 - `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 36 files
-- `Block` (interface) packages/shared/src/types/block.ts, 35 files
 - `newBlockId` (function) packages/shared/src/block-id.ts, 34 files
 - `PrimitiveType` (type) packages/shared/src/types/block.ts, 32 files
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 31 files
@@ -35,7 +35,7 @@ Showing 50 of 914, most imported first.
 - `KeptFormula` (type) packages/shared/src/types/formula.ts, 25 files
 - `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 25 files
 - `BlockKind` (type) packages/shared/src/types/block.ts, 24 files
-- `BlockView` (interface) packages/shared/src/types/view.ts, 23 files
+- `BlockView` (interface) packages/shared/src/types/view.ts, 24 files
 - `Placement` (interface) packages/shared/src/types/block.ts, 23 files
 - `TEMPLATE_KIND` (const) packages/shared/src/types/block.ts, 23 files
 - `TaskState` (type) packages/shared/src/types/block.ts, 23 files
@@ -64,7 +64,7 @@ Showing 50 of 914, most imported first.
 
 ## packages/org
 
-Showing 40 of 125, most imported first.
+Showing 40 of 126, most imported first.
 
 - `flattenOrgLabel` (function) packages/org/src/links.ts, 20 files
 - `HOME_FILE` (const) packages/org/src/folder.ts, 10 files
@@ -133,7 +133,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2004, most imported first.
+Showing 60 of 2005, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 163 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 150 files
@@ -198,7 +198,7 @@ Showing 60 of 2004, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2195, most imported first.
+Showing 60 of 2206, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 155 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 63 files

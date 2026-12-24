@@ -19,6 +19,7 @@ import { documentRowClasses, rowDocument } from '../../contexts/DocumentLayoutCo
 import { useNodeTabs } from '../../hooks/useNodeTabs.js'
 import type { ListDress } from '../../contexts/ListLayoutContext.js'
 import { listEnd } from '../../hooks/useChildren.js'
+import { listNumbers, numberRule } from '../../lib/row-number.js'
 
 /** `Row`: the row primitive itself, for the rows a formula's list draws under this one; imported here, it would close a cycle of imports. */
 export function useRowChildren(
@@ -90,9 +91,18 @@ export function useRowChildren(
     ) : null
   // The document's dress (docs/plans/document-view.md), and a card's or the open tab's (docs/plans/page-layouts.md).
   const { itemClass, inDocument, childDocument } = rowDress(item.block, isSearchKind, decoration.dayHeading === true, fromShape, fromStructure.hasChildren)
+  // The numbers of the rows under it (docs/plans/numbered-rows.md): carried on from its own, or its view's.
+  const childNumbers = listNumbers(
+    numberRule(item.block, childDocument !== null),
+    item.placement?.id ?? null,
+    entries,
+    moreChildren > 0 ? childrenHeld : null,
+    fromStructure.drawnHere,
+  )
   return {
     childDocument,
     childListLayout,
+    childNumbers,
     childKeys,
     entries,
     fillChildren,

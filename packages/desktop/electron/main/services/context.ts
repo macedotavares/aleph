@@ -279,6 +279,8 @@ export interface KeptOrder {
   indexOf(id: string, byBlock: boolean): number
   /** The rows from `start`, `count` of them at most: each one's placement, its group, and whether it heads it. */
   window(start: number, count: number): Array<{ placement: string; group: ViewGroup | null; headed: boolean }>
+  /** Where the group holding the row at `index` starts: what a numbered window counts from. */
+  groupStart(index: number): number
 }
 
 /** The holders of nodes many values name, kept (`holders-kept.ts`). */
