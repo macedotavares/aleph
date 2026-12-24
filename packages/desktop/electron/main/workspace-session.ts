@@ -369,7 +369,7 @@ export function createWorkspaceSession(
       lose(gone.from)
       return
     }
-    open({ path: join(to, HOME_FILE), dir: to, status: 'ready' })
+    open({ path: join(to, HOME_FILE), dir: to, status: 'ready', movedFrom: gone.from })
     onMoved(statusNow())
   }
 

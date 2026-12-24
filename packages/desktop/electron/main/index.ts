@@ -23,6 +23,7 @@ import { buildAppMenu } from './menu.js'
 import { buildStamp } from './org-file-state.js'
 import { locateGit } from './history/git.js'
 import { resolveWorkspace, statusForDir } from './workspace.js'
+import { renameOpenWorkspace } from './workspace-rename.js'
 import { writeStartupError } from './startup-log.js'
 import { startUpdates } from './update-ipc.js'
 import { resolveAssetPath } from './services/assets.js'
@@ -507,6 +508,7 @@ function bootstrap(): void {
     getWorkspaceDir: () => current.getStatus().dir,
     getOrgPath: () => current.getOrgPath(),
     switchWorkspace: (dir: string) => { reopenWorkspace(s => { s.open(statusForDir(dir)) }) },
+    renameWorkspace: (name: string | null) => renameOpenWorkspace(current, appDataDir, startWindowsOver, name),
     newWindow: () => { createWindow({ primary: false }) },
     reportWindowMiss: (text: string) => { current.reportWindowMiss(text) },
     connections,

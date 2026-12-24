@@ -290,6 +290,8 @@ const api = {
   getWorkspaceSettings: (): Promise<unknown> => ipcRenderer.invoke('aleph:get_workspace_settings'),
   setWorkspaceSettings: (patch: Record<string, unknown>): Promise<unknown> =>
     ipcRenderer.invoke('aleph:set_workspace_settings', patch),
+  /** Renames the open workspace, and its folder with it (#1694). */
+  renameWorkspace: (name: string | null): Promise<unknown> => ipcRenderer.invoke('aleph:rename_workspace', name),
   /** A change to them in any window. Returns the unsubscribe. */
   onWorkspaceSettingsChanged(callback: (settings: unknown) => void): () => void {
     const listener = (_e: unknown, settings: unknown) => { callback(settings) }

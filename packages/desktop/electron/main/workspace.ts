@@ -24,6 +24,7 @@ import { canonicalPath, describeRecents, forgetRecent, pushRecent } from './rece
 import { AppError } from './services/context.js'
 import { STARTUP_ERROR_LOG } from './startup-log.js'
 import { holdsHome } from './workspace-folder.js'
+import { finishMove } from './workspace-rename.js'
 import { pruneWorkspaceIndexes } from './workspace-index.js'
 import { findMoved, goneFrom, movePointers } from './workspace-moved.js'
 import { homeTimeZone, seedWorkspaceSettings } from './workspace-settings.js'
@@ -73,6 +74,9 @@ export function resolveWorkspace(appDataDir: string, refused: readonly string[] 
     return { path: null, dir: null, status: 'not_configured' }
   }
   if (cfg === null) return { path: null, dir: null, status: 'not_configured' }
+  // A rename of the folder a stop left half done is finished first (#1694, `./workspace-rename.ts`).
+  const finished = finishMove(appDataDir, cfg)
+  if (finished !== null) return finished
   const status = statusForDir(cfg.workspaceDir)
   if (status.status === 'ready') recordWorkspace(appDataDir, cfg.workspaceDir)
   if (status.status !== 'missing') return status
@@ -86,7 +90,7 @@ export function resolveWorkspace(appDataDir: string, refused: readonly string[] 
     console.error(`[workspace] the workspace's pointers could not move to ${to}, so the window says it can't find the workspace:`, err)
     return status
   }
-  return statusForDir(to)
+  return { ...statusForDir(to), movedFrom: cfg.workspaceDir }
 }
 
 /**

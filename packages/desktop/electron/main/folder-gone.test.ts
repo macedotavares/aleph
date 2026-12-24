@@ -232,7 +232,7 @@ describe('a workspace folder gone is looked for beside itself (#1694)', () => {
     saveConfig(app(), { workspaceDir: notes(), recentWorkspaces: [notes(), join(root, 'Elsewhere')] })
     renameSync(notes(), studio())
 
-    expect(resolveWorkspace(app())).toEqual({ path: join(studio(), 'home.org'), dir: studio(), status: 'ready' })
+    expect(resolveWorkspace(app())).toEqual({ path: join(studio(), 'home.org'), dir: studio(), status: 'ready', movedFrom: notes() })
     expect(loadConfig(app())).toEqual({ workspaceDir: studio(), recentWorkspaces: [studio(), join(root, 'Elsewhere')] })
     expect(deviceIdIn(workspaceIndexPath(app(), studio()))).toBe(device)
   })
