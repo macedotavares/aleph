@@ -30,7 +30,8 @@ import {
 } from '../../../test-support/writer-workspace.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
-import { serializeWorkspace } from '../org-sync/sync.js'
+import { renderWorkspace, serializeWorkspace } from '../org-sync/sync.js'
+import { renderTrash } from '../org-sync/trash-render.js'
 import type { Ctx } from './context.js'
 import { createBlock } from './block-edits.js'
 import { updatePropertyDefinition } from './property-definitions.js'
@@ -71,13 +72,14 @@ const withoutEditedTimes = (file: string) => file.replace(/^:UPDATED: .*\n/gm, '
 const undo = (answer: ToolAnswer) => applyStepOps(ctx(), answer.step?.undo ?? [], null)
 const redo = (answer: ToolAnswer) => applyStepOps(ctx(), answer.step?.redo ?? [], 'Claude')
 
-/** The index is what a load of the files it writes builds. */
+/** The index is what a load of the files it writes builds, the trash file among them. */
 const loadsAlike = () => {
-  const written = serializeWorkspace(db)
+  const { text: written, written: reached } = renderWorkspace(db)
+  const trash = renderTrash(db, reached).text
   const againDir = mkdtempSync(join(tmpdir(), 'aleph-connection-tools-again-'))
   const again = openDatabase(againDir)
   try {
-    loadWorkspace(again, written)
+    loadWorkspace(again, written, { trash })
     expect(serializeWorkspace(again)).toBe(written)
   } finally {
     again.close()
@@ -363,19 +365,21 @@ describe('a connection', () => {
     const row = present(read.made[0]).id
     await call('add_nodes', { parent: HOME, nodes: [{ text: `Ask [[id:${row}][Someone to call]] about lunch` }] })
     const { answer } = await call('edit_node', { id: row, text: `[[id:${PERSON}][Ana]]` })
-    // The link to it keeps it: the blur sends it to the Trash, where it goes for good otherwise. No
-    // `loadsAlike` here: a load of these files writes a heading for the trashed node the link names, as it
-    // does after the window's own blur of such a row (found with #1914, left to an item of its own).
+    // The link to it keeps it: the blur sends it to the Trash, where it goes for good otherwise. The trash
+    // file holds it, so a load keeps it there (backlog #1948).
     expect(parents(PERSON)).toContain(PROJECT)
     expect(live(row)).toBe(false)
+    loadsAlike()
     undo(answer)
     expect(parents(PERSON)).not.toContain(PROJECT)
     expect(live(row)).toBe(true)
     expect(text(row)).toBe('Someone to call')
     expect(parents(row)).toEqual([PROJECT])
+    loadsAlike()
     redo(answer)
     expect(parents(PERSON)).toContain(PROJECT)
     expect(live(row)).toBe(false)
+    loadsAlike()
   })
 
   it('binds a property to a tag when add_nodes puts a link to its definition in the tag’s Fields, as the blur does, undone as one', async () => {
