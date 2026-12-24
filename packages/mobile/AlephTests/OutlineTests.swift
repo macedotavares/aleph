@@ -451,3 +451,29 @@ private func tinySnapshot() -> GraphSnapshot {
     NewResults.keep("n", (0...NewResults.most).map(String.init), in: defaults)
     #expect(NewResults.read("n", from: defaults) == nil)
 }
+
+// The Calendar's page opens on this year and this month, so this month's
+// days show at once and today's page is one tap away (backlog #1825). A
+// month or year the Calendar doesn't hold yet stays out, and no other page
+// opens anything.
+@Test func theCalendarOpensOnThisMonthAndItsDays() throws {
+    let calendar = fixture.roots.calendar
+    func at(_ text: String) -> Date { ISO8601DateFormatter().date(from: text + "T12:00:00Z")! }
+    func opening(_ page: String, now: Date) -> Set<String> {
+        CalendarNames.opening(of: page, in: fixture, entries: CalendarNames.entries(in: fixture, now: now), now: now) {
+            Outline.rows(of: page, in: fixture, open: $0)
+        }
+    }
+    let now = at("2026-10-20")
+    let open = opening(calendar, now: now)
+    let rows = Outline.rows(of: calendar, in: fixture, open: open)
+    let names = CalendarNames.entries(in: fixture, now: now)
+    #expect(rows.map { names[$0.node]?.name } == ["2026", "October", "Tuesday, 20 October"])
+    #expect(rows.map(\.depth) == [0, 1, 2])
+    // Another month of the year: the year opens, and its months show.
+    let november = opening(calendar, now: at("2026-11-03"))
+    #expect(Outline.rows(of: calendar, in: fixture, open: november).map { names[$0.node]?.name } == ["2026", "October"])
+    // A year the Calendar doesn't hold, or another page: nothing opens.
+    #expect(opening(calendar, now: at("2027-01-04")).isEmpty)
+    #expect(opening(fixture.roots.home, now: now).isEmpty)
+}

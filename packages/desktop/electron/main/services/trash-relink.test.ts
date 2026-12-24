@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { LIBRARY_BLOCK_ID, present } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, formatOrgLink, linkPieces, present } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
@@ -324,6 +324,45 @@ describe('Restore from the Trash of a value that showed its own label', () => {
       expect(valueRow(ctx)).toEqual({ ref: plain, value: '' })
       expect([present(r.relinked).back, present(r.relinked).total]).toEqual([2, 3])
     }, LABELLED)
+  })
+})
+
+// Backlog #1850: what a Delete everywhere leaves of a label whose characters
+// form Org's markup reads as the label did, and a Restore, in this index or
+// in a fresh one loaded from the files, finds it as it was left.
+describe('Restore from the Trash of links whose labels form markup', () => {
+  const MARKED = SOURCE.replace(`:status: [[id:${ALPHA}][Alpha]]`, `:status: ${formatOrgLink(ALPHA, 'C++ vs +C+')}`)
+
+  it('puts back the mention and the value, here and after a save and a load', () => {
+    let text = ''
+    let trash = ''
+    let before = ''
+    withCtx((ctx) => {
+      const see = createBlock(ctx, `see ${formatOrgLink(ALPHA, 'a *starred* word')} here`, null, HOME, 'z0').block.id
+      before = withoutPropertyDrawers(serializeWorkspace(ctx.db))
+      const plain = present(dissolveLibraryNode(ctx, ALPHA, true).values[0]).plainId
+      expect(linkPieces(contentOf(ctx, see))).toEqual([{ kind: 'text', text: 'see a *starred* word here', em: [] }])
+      expect(linkPieces(contentOf(ctx, plain))).toEqual([{ kind: 'text', text: 'C++ vs +C+', em: [] }])
+      text = serializeWorkspace(ctx.db)
+      trash = renderTrash(ctx.db, new Set()).text
+      const r = restoreFromTrash(ctx, ALPHA)
+      expect([present(r.relinked).back, present(r.relinked).total]).toEqual([2, 2])
+      expect(withoutPropertyDrawers(serializeWorkspace(ctx.db))).toBe(before)
+    }, MARKED)
+    const dir = mkdtempSync(join(tmpdir(), 'aleph-trash-relink-marked-'))
+    try {
+      const db = openDatabase(dir)
+      try {
+        loadWorkspace(db, text, { trash })
+        const r = restoreFromTrash({ db, requestOrgSync: () => {} }, ALPHA)
+        expect([present(r.relinked).back, present(r.relinked).total]).toEqual([2, 2])
+        expect(withoutPropertyDrawers(serializeWorkspace(db))).toBe(before)
+      } finally {
+        db.close()
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })
 

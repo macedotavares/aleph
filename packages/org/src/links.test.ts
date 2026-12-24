@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { formatOrgLink, hostTimeZone } from '@aleph/shared'
+import { contentToPlainText, escapeOrgLabel, formatOrgLink, hostTimeZone, linkPieces } from '@aleph/shared'
 import { unified } from 'unified'
 import uniorgParse from 'uniorg-parse'
-import { flattenOrgLabel, parseOrgLink, parsePlacementLine, parseSolePlacementHeading } from './links.js'
+import { flattenOrgLabel, labelAsText, parseOrgLink, parsePlacementLine, parseSolePlacementHeading } from './links.js'
 import { parse } from './parse.js'
 import { parsePropertyValues } from './property-values.js'
 import { serialize } from './serialize.js'
@@ -204,13 +204,13 @@ describe('a link label whose characters form Org markup', () => {
   /** The emphasis and code Org reads in a heading's link label, through `uniorg-parse`. */
   const MARKUP = new Set(['bold', 'italic', 'underline', 'strike-through', 'code', 'verbatim'])
   interface OrgNode { type: string; children?: readonly unknown[] }
-  const orgReads = (heading: string): string[] => {
+  const orgReads = (heading: string, anywhere = false): string[] => {
     const types: string[] = []
     const walk = (node: OrgNode, inLink: boolean) => {
       if (inLink && MARKUP.has(node.type)) types.push(node.type)
       for (const child of node.children ?? []) walk(child as OrgNode, inLink || node.type === 'link')
     }
-    walk(unified().use(uniorgParse).parse(`* ${heading}\n`), false)
+    walk(unified().use(uniorgParse).parse(`* ${heading}\n`), anywhere)
     return types
   }
 
@@ -246,6 +246,22 @@ describe('a link label whose characters form Org markup', () => {
       if (label.trim() !== label) continue
       expect(parsePlacementLine(formatOrgLink(V, label))?.label, JSON.stringify(label)).toBe(label)
     }
+  })
+
+  // Backlog #1850: a link that turns into its label as a row's text (one
+  // naming its own row, or a node gone or deleted) reads as the label did,
+  // in the window and in Org, its markers as written.
+  it('turns into a row’s text that reads as the label, as plain text in Org', () => {
+    for (const label of [...LABELS, ...PLAIN]) {
+      const heading = `see ${labelAsText(escapeOrgLabel(label))} now`
+      expect(contentToPlainText(heading), label).toBe(`see ${label} now`)
+      const formula = label.includes('{=') ? [{ kind: 'formula', body: '2 *3* 4', em: [] }] : []
+      expect(linkPieces(heading).filter(p => p.kind !== 'text' || p.em.length > 0), label).toEqual(formula)
+      expect(orgReads(heading, true), label).toEqual([])
+    }
+    // Markup typed in Emacs, and a link inside the label, read as the label's words.
+    expect(labelAsText('a *bold* word')).toBe('a bold word')
+    expect(labelAsText(`with [[id:${V}][*Ana*]] today`)).toBe('with Ana today')
   })
 
   it('still reads markup typed in Emacs as its text, with no markers (C2, E1)', () => {

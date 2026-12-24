@@ -5,6 +5,7 @@ import { useOverlayLeave } from '../hooks/useOverlayLeave.js'
 import { Icon } from './Icon.js'
 import { TextInput } from './buttons/TextInput.js'
 import { EmptyState } from './EmptyState.js'
+import { pointerMoved } from '../lib/pointer-moved.js'
 
 /**
  * Cmd+K (K1, docs/plans/command-palette.md): the actions on offer, by name,
@@ -43,7 +44,7 @@ export function CommandPalette({
       // The pointer selects a row by moving over it, as in Cmd+F's box: a
       // row the palette opens under a resting pointer gets a mouseenter,
       // and took the selection from the first row.
-      onMouseMove={() => { setSelected(i) }}
+      onMouseMove={(e) => { if (pointerMoved(e)) setSelected(i) }}
       onMouseDown={(e) => {
         e.preventDefault()
         onClose(a)
