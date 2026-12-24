@@ -1053,6 +1053,8 @@ describe('a computer new to the workspace (EA13c, §8)', () => {
           expect(differences(indexState(d.ctx.db), indexState(a.ctx.db))).toEqual([])
           expect(differences(documentState(d.doc.store), documentState(a.doc.store))).toEqual([])
         }
+        // The writer's index reads as a load of its own files: a row the merges left where the files can't write it shows here (#1875).
+        expect(loadsAsSaved(a.ctx.db), "a load of the writer's files").toEqual([])
       } finally {
         doc.close()
         db.close()

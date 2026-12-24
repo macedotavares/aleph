@@ -22,7 +22,7 @@ struct PagePath: View {
                 line(crumbs, kept: 1, clipped: true)
             }
             .font(Face.text(.footnote))
-            .foregroundStyle(Ink.faint)
+            .foregroundStyle(Ink.muted)
             .accessibilityElement(children: .contain)
         }
     }

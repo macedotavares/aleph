@@ -75,6 +75,18 @@ enum ReadWords {
         }
     }
 
+    /// The same line for the accessibility text sizes, where the full one wraps to six lines and covers the
+    /// page (backlog #1897): the moment, then a few words on why. The full line stays as the spoken label.
+    static func shortLine(_ stale: Staleness, written: Date, now: Date, locale: Locale = .current, timeZone: TimeZone = .current) -> String {
+        let when = when(written, now: now, locale: locale, timeZone: timeZone)
+        switch stale {
+        case .failed(.newer): return "As of \(when). Update Aleph to see later changes."
+        case .failed: return "As of \(when). Aleph couldn’t read later changes."
+        case .stopped: return "As of \(when), before it grew too large."
+        case .old: return "As of \(when)."
+        }
+    }
+
     /// A moment as the line names it: its time today, "yesterday at" its time, or
     /// its day as the Calendar writes it (the year only outside this one) and its
     /// time, on the 24-hour clock the Calendar's times take (`DateLabel`).

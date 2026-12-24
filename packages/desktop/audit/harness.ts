@@ -181,7 +181,14 @@ async function launch(userData: string, log: string[], tag = '', env: Record<str
     executablePath: APP,
     // The mock keychain: an unsigned test build asks the login keychain for Chromium's "Safe Storage" key at every start.
     args: [`--user-data-dir=${userData}`, '--use-mock-keychain'],
-    env: { ...process.env, ALEPH_BACKGROUND: '1', ALEPH_AUDIT: '1', ...env } as Record<string, string>,
+    // A Claude folder that doesn't exist, as every e2e launch gets: an audit never reads the real Claude Desktop settings.
+    env: {
+      ...process.env,
+      ALEPH_BACKGROUND: '1',
+      ALEPH_AUDIT: '1',
+      ALEPH_CLAUDE_DESKTOP_DIR: join(tmpdir(), 'aleph-audit-no-claude-desktop'),
+      ...env,
+    } as Record<string, string>,
     timeout: OPEN_MS,
   })
   const now = () => `${new Date().toISOString().slice(11, 23)}${tag === '' ? '' : ` ${tag}`}`

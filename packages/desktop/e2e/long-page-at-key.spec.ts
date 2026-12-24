@@ -2,7 +2,8 @@
 // docs/plans/enter-at-key-on-long-pages.md). On a page of 400 rows, read
 // whole, and one of 1,200, held in part by window (EA10), Enter, Backspace on
 // an empty row, Tab, Shift+Tab, Cmd+Shift+↑ and the tick show their result in
-// the first frame after the key, the caret in its row, and send
+// the first frame after the key, the caret in its row (Backspace's in the row
+// above, backlog #1927), and send
 // `apply_outline_edit` alone. A row Enter makes at the key reads no rows
 // around it as the caret moves into it, and a page of 20 rows is the measure
 // Enter is held to. An Enter right after the row takes a tag stays at the key
@@ -185,8 +186,9 @@ for (const n of [400, 1_200]) {
       const gone = await firstFrameAndAfter(page, 'Backspace')
       expect(gone.first.some((line) => shown(line) === '' || shown(line) === '[caret]')).toBe(false)
       expect(shown(gone.first[lineOf(gone.first, row(10)) + 1])).toBe(row(9))
-      expect(bare(near(gone.after, row(10)))).toEqual(bare(near(gone.first, row(10))))
-      expect(caretOn(gone.after, row(10))).toBe(true)
+      // The caret is in the row above in the same frame, and stays there (#1927).
+      expect(caretOn(gone.first, row(10))).toBe(true)
+      expect(near(gone.after, row(10))).toEqual(near(gone.first, row(10)))
 
       await reach(page, row(8), n)
       await caretSettledAtEnd(page, row(8))

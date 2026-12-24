@@ -290,6 +290,8 @@ const api = {
   getWorkspaceSettings: (): Promise<unknown> => ipcRenderer.invoke('aleph:get_workspace_settings'),
   setWorkspaceSettings: (patch: Record<string, unknown>): Promise<unknown> =>
     ipcRenderer.invoke('aleph:set_workspace_settings', patch),
+  /** Renames the open workspace, and its folder with it (#1694). */
+  renameWorkspace: (name: string | null): Promise<unknown> => ipcRenderer.invoke('aleph:rename_workspace', name),
   /** A change to them in any window. Returns the unsubscribe. */
   onWorkspaceSettingsChanged(callback: (settings: unknown) => void): () => void {
     const listener = (_e: unknown, settings: unknown) => { callback(settings) }
@@ -351,6 +353,10 @@ const api = {
   getConnections: (): Promise<unknown> => ipcRenderer.invoke('aleph:get_connections'),
   setConnections: (patch: { mcp?: boolean; api?: boolean }): Promise<unknown> => ipcRenderer.invoke('aleph:set_connections', patch),
   newConnectionToken: (): Promise<unknown> => ipcRenderer.invoke('aleph:new_connection_token'),
+  /** Claude Desktop's settings file (docs/plans/claude-desktop-setup.md). */
+  setUpClaudeDesktop: (): Promise<unknown> => ipcRenderer.invoke('aleph:set_up_claude_desktop'),
+  removeFromClaudeDesktop: (): Promise<unknown> => ipcRenderer.invoke('aleph:remove_from_claude_desktop'),
+  showClaudeDesktopFile: (): Promise<unknown> => ipcRenderer.invoke('aleph:show_claude_desktop_file'),
   /** A connection's write, as a step for the window's undo. */
   onConnectionStep(callback: (step: unknown) => void): () => void {
     const listener = (_e: unknown, step: unknown) => { callback(step) }

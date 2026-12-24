@@ -5,6 +5,7 @@
 
 import type {
   AddedPlace,
+  WorkspaceRenameResult,
   AssetStorageStats,
   CaptureDraft,
   CaptureKeyStatus,
@@ -114,6 +115,7 @@ declare global {
       workspaceSettingsSync?(): WorkspaceSettings
       getWorkspaceSettings(): Promise<WorkspaceSettings>
       setWorkspaceSettings(patch: Partial<WorkspaceSettings>): Promise<WorkspaceSettings>
+      renameWorkspace?(name: string | null): Promise<WorkspaceRenameResult>
       onWorkspaceSettingsChanged(callback: (settings: WorkspaceSettings) => void): () => void
       getKeymap(): Promise<Keymap>
       setKeymap(keymap: Keymap): Promise<void>
@@ -143,6 +145,9 @@ declare global {
       getConnections(): Promise<ConnectionsState | null>
       setConnections(patch: { mcp?: boolean; api?: boolean }): Promise<ConnectionsState | null>
       newConnectionToken(): Promise<ConnectionsState | null>
+      setUpClaudeDesktop(): Promise<ConnectionsState | null>
+      removeFromClaudeDesktop(): Promise<ConnectionsState | null>
+      showClaudeDesktopFile(): Promise<void>
       onConnectionStep(callback: (step: ConnectionStep) => void): () => void
       updateState(): Promise<UpdateAnswer>
       checkForUpdates(): Promise<void>

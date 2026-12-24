@@ -21,7 +21,7 @@
 // reader-columns' first two cases (step 12).
 
 import { describe, expect, it, vi } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
@@ -48,6 +48,14 @@ import { DocumentReader } from './reader.js'
 import { loro, wasmBytes } from './loro.js'
 import { addBucket, differences, documentState, indexState, layoutOps, type State } from './test-support.js'
 
+/** The workspace folder in `root`, holding `home.org`: no write lands in one that doesn't (#1694). */
+function workspaceIn(root: string): string {
+  const folder = join(root, 'folder')
+  mkdirSync(folder, { recursive: true })
+  writeFileSync(join(folder, 'home.org'), '')
+  return folder
+}
+
 interface Session {
   ctx: Ctx
   doc: WorkspaceDocument
@@ -65,10 +73,10 @@ async function withDocument(fn: (s: Session) => void | Promise<void>, source = S
   let doc: WorkspaceDocument | null = null
   try {
     loadWorkspace(db, source === SOURCE ? throughFolder(source, zone) : source, { zone })
-    doc = new WorkspaceDocument(db, { dir: join(root, 'index'), folder: join(root, 'folder'), zone, later: () => {}, now: () => clock.now })
+    doc = new WorkspaceDocument(db, { dir: join(root, 'index'), folder: workspaceIn(root), zone, later: () => {}, now: () => clock.now })
     doc.open()
     doc.settle()
-    await fn({ ctx: { db, requestOrgSync: () => {} }, doc, folder: join(root, 'folder'), dir: join(root, 'index'), clock })
+    await fn({ ctx: { db, requestOrgSync: () => {} }, doc, folder: workspaceIn(root), dir: join(root, 'index'), clock })
   } finally {
     doc?.close()
     db.close()
@@ -85,7 +93,7 @@ function seedOfSaved(db: Database): State {
   const fresh = openDatabase(join(root, 'index'))
   try {
     loadWorkspace(fresh, out.text, { zone, trash })
-    const doc = new WorkspaceDocument(fresh, { dir: join(root, 'index'), folder: join(root, 'folder'), zone, later: () => {} })
+    const doc = new WorkspaceDocument(fresh, { dir: join(root, 'index'), folder: workspaceIn(root), zone, later: () => {} })
     doc.open()
     doc.settle()
     const state = documentState(doc.store)
@@ -445,7 +453,7 @@ ${drawer('edd05a71-2e21-4e1b-bea3-fac525627256', ':TYPE: free\n:MULTI: false\n')
         loadWorkspace(db, source, { zone, now })
         expect(db.prepare('SELECT count(*) FROM placements WHERE block_id = ? OR parent_id = ?').pluck().get(VALUE, VALUE)).toBe(0)
         expect(new DocumentReader(db).block(VALUE)?.own['text']).toBe('varejo')
-        const doc = new WorkspaceDocument(db, { dir: join(root, 'index'), folder: join(root, 'folder'), zone, later: () => {}, now: () => now })
+        const doc = new WorkspaceDocument(db, { dir: join(root, 'index'), folder: workspaceIn(root), zone, later: () => {}, now: () => now })
         doc.open()
         doc.settle()
         states.push(documentState(doc.store))
@@ -536,7 +544,7 @@ ${drawer('edd05a71-2e21-4e1b-bea3-fac525627256', ':TYPE: free\n:MULTI: false\n')
       loadWorkspace(db, phaseSource(99, () => ''), { zone })
       doc = new WorkspaceDocument(db, {
         dir: join(root, 'index'),
-        folder: join(root, 'folder'),
+        folder: workspaceIn(root),
         zone,
         later: fn => void ticks.push(fn),
         now: () => Date.UTC(2026, 10, 5, 12),

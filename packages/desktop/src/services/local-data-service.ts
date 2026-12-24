@@ -1,4 +1,4 @@
-import type { RestoredFromTrash, SelectionFacts, SetFieldReceipt, SetFieldRequest, TaggedBlock, TrashRestoreUndo } from '@aleph/shared'
+import type { FieldOffer, RestoredFromTrash, SelectionFacts, SetFieldReceipt, SetFieldRequest, TaggedBlock, TrashRestoreUndo } from '@aleph/shared'
 import type { ChildPlace, ChildrenWindowRead, MadeUnder, ClearedTemplateMark, ConvertedToClone, EntriesWindowRead, RemovedValue, RemovedRow, ReboundValue, RebindText, ListWindow, Clipping, MoveFill, OutlineEdit, OutlineEditAnswer, OwnTagRole, InverseRelation, MapPin, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, LongWriteProgress, DayRows, WorkspaceOp, UnreadFile, KeptFormula } from '@aleph/shared'
 import type {
   CaptureDraft,
@@ -82,6 +82,7 @@ import type {
 import * as ipc from '../lib/ipc.js'
 import * as selectionIpc from '../lib/selection-ipc.js'
 import * as trashIpc from '../lib/trash-ipc.js'
+import { fieldOffers } from '../lib/field-offers-ipc.js'
 import { getCalendarTags, getDrawnTemplate } from '../lib/calendar-ipc.js'
 import { createFieldFormula, readFormulaValues } from '../lib/formula-ipc.js'
 import { getTagTextBy, setRowBuilding, setTagTextBy } from '../lib/tag-text-ipc.js'
@@ -501,6 +502,8 @@ export interface LocalDataService {
   setSearchQuery(blockId: string, query: SearchQuery): Promise<void>
   /** The definitions of a block's fields that accept a node as a value (FD1). */
   fieldsTakingNode(holderId: string, nodeId: string): Promise<string[]>
+  /** The offers of a node's empty properties from the links in its text (backlog #1784). */
+  fieldOffers(blockId: string): Promise<FieldOffer[]>
   /** Quick capture's draft, landed at the end of today (W2, docs/plans/capture-draft.md); null for a blank one. */
   fileCapture(draft: CaptureDraft): Promise<BlockWithPlacement | null>
   /** How the list under a block shows (V1, docs/plans/views.md); null clears it. */
@@ -816,6 +819,7 @@ class ElectronLocalDataService implements LocalDataService {
   getSearchQuery(blockId: string) { return ipc.getSearchQuery(blockId) }
   setSearchQuery(blockId: string, query: SearchQuery) { return ipc.setSearchQuery(blockId, query) }
   fieldsTakingNode(holderId: string, nodeId: string) { return ipc.fieldsTakingNode(holderId, nodeId) }
+  fieldOffers(blockId: string) { return fieldOffers(blockId) }
   fileCapture(draft: CaptureDraft) { return ipc.fileCapture(draft) }
   getBlockView(blockId: string) { return ipc.getBlockView(blockId) }
   viewFieldIds(blockId: string) { return ipc.viewFieldIds(blockId) }

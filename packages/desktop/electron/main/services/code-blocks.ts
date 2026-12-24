@@ -64,10 +64,12 @@ export function codeAsLine(code: string): string {
  * language for a code block alone and any other block's text on one line, so
  * the computer that writes them saved the formula otherwise than its index
  * held it, and a computer joining from those files read it otherwise than
- * the others (backlog #1848, #1874).
+ * the others (backlog #1848, #1874). Returns each block whose text it put
+ * on one line, with the text and the kind it had, which the labels that
+ * follow its name follow from (backlog #1923).
  */
-export function settleNotCode(db: Ctx['db'], ids: readonly string[]): void {
-  if (ids.length === 0) return
+export function settleNotCode(db: Ctx['db'], ids: readonly string[]): Array<{ id: string; content: string; kind: string | null }> {
+  if (ids.length === 0) return []
   const among = JSON.stringify(ids)
   statement(
     db,
@@ -75,8 +77,9 @@ export function settleNotCode(db: Ctx['db'], ids: readonly string[]): void {
   ).run(among)
   const lined = statement(
     db,
-    `SELECT id, content FROM blocks WHERE id IN (SELECT value FROM json_each(?)) AND kind IS NOT '${CODE_KIND}' AND instr(content, char(10)) > 0`,
-  ).all(among) as Array<{ id: string; content: string }>
+    `SELECT id, content, kind FROM blocks WHERE id IN (SELECT value FROM json_each(?)) AND kind IS NOT '${CODE_KIND}' AND instr(content, char(10)) > 0`,
+  ).all(among) as Array<{ id: string; content: string; kind: string | null }>
   const write = statement(db, 'UPDATE blocks SET content = ? WHERE id = ?')
   for (const { id, content } of lined) write.run(codeAsLine(content), id)
+  return lined
 }

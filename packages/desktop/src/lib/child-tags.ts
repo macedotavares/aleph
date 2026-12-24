@@ -2,8 +2,9 @@
 // the child tags of the block's tags (./tag-children.ts in the main
 // process), with the box, fields and Template rows they give, as a row made
 // there reads back (`made_under`), read ahead as the caret settles, beside
-// its rows. Enter, a paste and a Duplicate make their rows there at the key,
-// dressed with it (`madeRow`); before its read, the main process's way.
+// its rows, and as the pointer or the caret comes to a page's + row. Enter, a
+// paste, a Duplicate and the + row make their rows there at the key, dressed
+// with it (`madeRow`); before its read, the main process's way.
 
 import type { MadeUnder } from '@aleph/shared'
 import type { Changes } from './land-changes.js'
@@ -16,8 +17,12 @@ export function madeUnderKnown(blockId: string): MadeUnder | null | undefined {
   return known.get(blockId)
 }
 
-/** Read what a row made under each of `ids` takes, those not read yet. */
-function readMadeUnder(ids: readonly string[]): void {
+/**
+ * Read what a row made under each of `ids` takes, those not read yet: as the
+ * caret settles (`caretSettledIn`), and as the pointer or the caret comes to
+ * a page's + row, for the row it makes (`usePageAdd`, backlog #1885).
+ */
+export function readMadeUnder(ids: readonly string[]): void {
   const asked = [...new Set(ids)].filter((id) => !known.has(id))
   if (asked.length === 0) return
   localDataService.madeUnder(asked).then(
