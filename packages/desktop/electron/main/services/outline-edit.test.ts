@@ -11,6 +11,7 @@
 // window's, row for row, facts included. And an edit whose rows have moved
 // since, or that a write would put elsewhere, is refused whole, with nothing written.
 import { listRowsApart } from '../../../test-support/list-rows.js'
+import { touchedBy, untouched } from '../../../test-support/outline-edit-touched.js'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -203,39 +204,6 @@ function elsewhere(edit: OutlineEdit, before: Map<string, BlockWithPlacement[]>,
     }
   }
   return out
-}
-
-/**
- * A row the edit doesn't touch, as the window holds it to: its counts and
- * clone mark left out, which the Library's filing and the places of the
- * clone rule move elsewhere, with the change set.
- */
-function untouched(row: BlockWithPlacement): unknown {
-  const { isClone: _c, placementCount: _p, referenceCount: _r, orphan: _o, ...rest } = row
-  return rest.facts === undefined ? rest : { ...rest, facts: { ...rest.facts, places: 0 } }
-}
-
-/**
- * An edit's own rows: by placement, the rows it moves, makes, brings back or
- * takes away, a wrapper's and a clone's it makes; by block, the rows whose
- * text, note or box it writes, wherever they show. `moved`: the rows it
- * moves, whose places the Library's filing may change as they go (a
- * stand-in, filed under its new parent), with the change set.
- */
-function touchedBy(edit: OutlineEdit): { placements: Set<string>; blocks: Set<string>; moved: Set<string> } {
-  const placements = new Set<string>()
-  const blocks = new Set<string>()
-  const moved = new Set<string>()
-  for (const op of edit.ops) {
-    if (op.kind === 'copy') {
-      for (const m of op.made) placements.add(m.placementId)
-      continue
-    }
-    if (op.kind === 'text' || op.kind === 'note' || op.kind === 'task') blocks.add(op.blockId)
-    else placements.add(op.kind === 'unwrap' ? op.newPlacementId : op.placementId)
-    if (op.kind === 'move') moved.add(op.placementId)
-  }
-  return { placements, blocks, moved }
 }
 
 /**
@@ -1601,6 +1569,38 @@ describe('a gesture made at the key', () => {
     lands(mergeEdit({ into: onHome(first.block.id), away: onHome(e2.block.id), content: 'first', before: 'first', note: null, awayRows: [], intoRows: [], at: at + 1 }))
     expect(blockRow(e2.block.id)).toBeUndefined()
     expect(inTrash(e2.block.id)).toBeUndefined()
+  })
+
+  // Delete on a row with rows (#1958): each row under it goes to the trash naming it, as the
+  // main process's delete leaves them, and the undo lands the lists under it as the edit read them.
+  it('takes a row away at the key with its rows, and its undo brings them back as the window kept them', () => {
+    const ctx = ctxOf()
+    const last = (parent: string) => generateKeyBetween(getChildren(ctx, parent).at(-1)?.placement.position ?? null, null)
+    const root = createBlock(ctx, 'Errands', null, HOME, last(HOME)).block.id
+    const milk = createBlock(ctx, 'Milk', null, root, last(root)).block.id
+    const bread = createBlock(ctx, 'Bread', null, root, last(root)).block.id
+    const oats = createBlock(ctx, 'Oat milk', null, milk, last(milk)).block.id
+    const before = everyList(ctx)
+    const row = present(before.get(listKey(HOME))?.find((r) => r.block.id === root))
+    // A row under it whose list the window doesn't hold: the main process's.
+    expect(removeEdit(row, undefined, (id) => (id === milk ? undefined : before.get(listKey(id))))).toBeNull()
+    const made = present(removeEdit(row, undefined, (id) => before.get(listKey(id))))
+    expect([...(made.under?.keys() ?? [])]).toEqual([listKey(root), listKey(milk)])
+    const window = landed(before, made)
+    applyOutlineEdit(ctx, made.edit)
+    const leave = elsewhere(made.edit, before, new Set())
+    expect(differences(window, everyList(ctx), leave, touchedBy(made.edit), readLater(made.edit, before, leave))).toEqual([])
+    const trashed = (): Record<string, string | null> => Object.fromEntries(db.prepare('SELECT block_id, root_id FROM trash WHERE block_id IN (?, ?, ?, ?)').raw().all(root, milk, bread, oats) as Array<[string, string | null]>)
+    expect(trashed()).toEqual({ [root]: null, [milk]: root, [bread]: root, [oats]: root })
+    expect(listRowsApart(db, 'taken away with its rows')).toBe('')
+    // Its undo: the row from the rows the step kept, onto lists that no longer hold the ones under it, and those from the edit.
+    const restore: OutlineEdit = { ops: [{ kind: 'restore', blockId: root, placementId: row.placement.id, parentId: HOME, position: row.placement.position }] }
+    const shown = new Map([...window].filter(([key]) => made.under?.has(key) !== true))
+    const back = new Map([...landed(shown, { edit: restore, lists: new Map(), rows: new Map([[row.placement.id, row]]) }), ...(made.under ?? [])].map(([k, v]) => [k, [...v]]))
+    applyOutlineEdit(ctx, restore)
+    expect(trashed()).toEqual({})
+    expect(differences(back, everyList(ctx))).toEqual([])
+    expect(differences(before, everyList(ctx))).toEqual([])
   })
 
   // A group's heading that reads a renamed node (your answer of 2026-11-20):

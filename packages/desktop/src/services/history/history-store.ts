@@ -1,6 +1,6 @@
 import type { BlockWithPlacement, OutlineEditAnswer, OutlineOp, RelabelReceipt } from '@aleph/shared'
 import type { LocalDataService } from '../local-data-service.js'
-import type { Batch, Command } from './types.js'
+import type { Batch, Command, ReplayExtras } from './types.js'
 import { displayTagName, isLongWriteCancelled, present, textOpLabels, now as clockNow } from '@aleph/shared'
 import { getCursorOffset, setCursorAt } from '../../lib/editor-dom.js'
 import { cssEscape, holdDomWrites, releaseDomWrites, setBlockDomContent, setNoteDomContent } from './dom-writes.js'
@@ -62,7 +62,7 @@ class HistoryStore {
         this.past = this.past.filter((b) => b !== batch)
         this.future.push(batch)
       }
-    }, dir === 'redo' ? (answer) => { learnLabels(batch.commands, ops, answer) } : undefined)
+    }, dir === 'redo' ? { answered: (answer) => { learnLabels(batch.commands, ops, answer) } } : { under: batch.under })
     if (!landed) return false
     this.replayCaret = null
     this.coalescerSuspend?.()
@@ -681,13 +681,7 @@ class HistoryStore {
 }
 
 /** How a step made at the key is replayed at the key (`../outline-edit.ts`'s `replayAtKey`). */
-type ReplayAtKey = (
-  ops: OutlineOp[],
-  rows: ReadonlyMap<string, BlockWithPlacement>,
-  primaryBlockId: string | null,
-  refused: () => void,
-  answered?: (answer: OutlineEditAnswer) => void,
-) => boolean
+type ReplayAtKey = (ops: OutlineOp[], rows: ReadonlyMap<string, BlockWithPlacement>, primaryBlockId: string | null, refused: () => void, extras?: ReplayExtras) => boolean
 
 /**
  * What a redo replayed at the key learned of its texts' labels, from the
