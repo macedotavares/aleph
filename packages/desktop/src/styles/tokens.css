@@ -388,6 +388,10 @@
      the surface in light, more ink in dark; the accent edge carries the focus. */
   --field-fill: light-dark(color-mix(in srgb, var(--ink) 5%, transparent), color-mix(in srgb, var(--ink) 8%, transparent));
   --field-fill-focus: light-dark(var(--surface), color-mix(in srgb, var(--ink) 12%, transparent));
+  /* The same on a field that is its own pane of glass (the Map's): the light
+     glass rests lighter than the surface, so its focus goes nearer white and
+     still lifts at every depth. */
+  --field-fill-focus-floating: light-dark(color-mix(in oklab, var(--surface) 40%, white), var(--field-fill-focus));
 
   /* Focus. One ring, everywhere, so keyboard position is never ambiguous. */
   --focus-ring: 0 0 0 2px var(--ground), 0 0 0 4px var(--accent-edge);

@@ -28,12 +28,26 @@ nonisolated enum RowText {
         marks: [Range<Int>] = [], from: Int = 0, calendarName: String? = nil, linkIcon: (String) -> String? = { _ in nil },
         linkLook: (String) -> LinkLook.Look = { _ in .accent }, keys: Font? = nil
     ) -> Text {
-        pieces(of: node, tags: tags, isTag: isTag, showTags: showTags, marks: marks, from: from, calendarName: calendarName, linkIcon: linkIcon, linkLook: linkLook).reduce(Text(verbatim: "")) { out, piece in
+        let pieces = pieces(of: node, tags: tags, isTag: isTag, showTags: showTags, marks: marks, from: from, calendarName: calendarName, linkIcon: linkIcon, linkLook: linkLook)
+        if let whole = joined(pieces, keys: keys) { return Text(whole) }
+        return pieces.reduce(Text(verbatim: "")) { out, piece in
             switch piece {
             case .text(let a): Text("\(out)\(chipText(keys.map { RowFace.keyed(a, $0) } ?? a))")
             case .icon(let href): Text("\(out)\(icon(for: href, icons: icons))")
             }
         }
+    }
+
+    /// The pieces as one attributed string, drawn as their Texts joined would be, when none is a web link's icon, a
+    /// tag chip or inline code, which only a Text can carry (`chipText`); else nil. Texts joined by interpolation are a
+    /// localized key, whose format SwiftUI scans each time it lays the row out (backlog #1818).
+    static func joined(_ pieces: [Piece], keys: Font?) -> AttributedString? {
+        var out = AttributedString()
+        for piece in pieces {
+            guard case .text(let a) = piece, !a.runs[TagChipKey.self, CodeSpanKey.self].contains(where: { $0.0 != nil || $0.1 != nil }) else { return nil }
+            out += keys.map { RowFace.keyed(a, $0) } ?? a
+        }
+        return out
     }
 
     /// What a row's text is drawn from, in order: its text, and a mark

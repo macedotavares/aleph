@@ -395,14 +395,14 @@ struct RowContent: View {
     }
 
     /// The row's task count after its text, in the faint caption face, when its list holds tasks (#1780).
-    private var count: Text {
-        guard counted, let c = graph.derived.taskCounts[id] else { return Text("") }
+    private var count: Text? {
+        guard counted, let c = graph.derived.taskCounts[id] else { return nil }
         return Text(" \(Text(c.label).font(Face.text(.caption)).monospacedDigit().foregroundStyle(Ink.faint))")
     }
 
     /// The values a saved search shows, after an en space, in the footnote face and the muted ink: the Mac's caption at the row's end.
-    private var detailsText: Text {
-        guard let details else { return Text("") }
+    private var detailsText: Text? {
+        guard let details else { return nil }
         return Text("\u{2002}\(Text(details).font(Face.text(.footnote)).monospacedDigit().foregroundStyle(Ink.muted))")
     }
 
@@ -414,7 +414,10 @@ struct RowContent: View {
             linkLook: { LinkLook.look(of: $0, in: graph.snapshot, tagOf: graph.derived.tagOf) },
             keys: face.keys(at: typeSize)
         )
-        let text = Text("\(words)\(count)\(detailsText)")
+        // Joined only when there is something to join: a join is a localized key, scanned at each layout (backlog #1818).
+        let count = self.count, details = detailsText
+        let line = count == nil && details == nil ? words : Text("\(words)\(count ?? Text(verbatim: ""))\(details ?? Text(verbatim: ""))")
+        let text = line
             .font(face.font)
             .lineLimit(lines)
             .lineSpacing(leading)
