@@ -43,6 +43,10 @@ interface Point {
 interface Frame {
   /** Milliseconds from the gesture's event; negative before it. */
   t: number
+  /** `performance.now()` when it was read. */
+  at: number
+  /** The document timeline's time, the frame's own. */
+  timeline: number
   /** The page the point is on, its paper's box as drawn. */
   page: Box
   /** Where that page point is drawn. */
@@ -56,17 +60,22 @@ interface Frame {
   canvas: number
   /** That canvas's drawing width (its attribute). */
   canvasPx: number
-  /**
-   * Page 1's width as pdf.js lays it out, which is the width it draws for: the
-   * app's border-box sizing keeps the page's transparent border inside it, so
-   * the paper, and the canvas shown on it, are 18 px narrower.
-   */
-  drawnFor: number
+  /** Page 1's paper width in CSS px, its transform left out. */
+  paperCss: number
 }
 
 interface Read {
   pressAt: number
-  frames: Array<Omit<Frame, 't'> & { at: number }>
+  frames: Array<Omit<Frame, 't'>>
+}
+
+/** What a click finds, before the viewer handles it. */
+interface Click {
+  at: number
+  /** The tween running on `.pdfViewer`, if one is: its time, the scale it starts at, and the paper's height it ends at. */
+  tween: { currentTime: number; startTime: number; scale: number; height: number } | null
+  /** The pane's middle then, and where it falls in the followed page's paper, as fractions of its box. */
+  middle: Point & { fx: number; fy: number }
 }
 
 declare global {
@@ -75,6 +84,8 @@ declare global {
     zoomAnchor?: { pageNumber: number; fx: number; fy: number }
     /** The frames `startFrames` is reading. */
     zoomFrames?: Promise<Read>
+    /** What each click since `noteClicks` found. */
+    zoomClicks?: Click[]
   }
 }
 
@@ -194,6 +205,7 @@ async function startFrames(page: Page, gesture: 'click' | 'keydown' | 'wheel', a
             const b = paper(el)
             frames.push({
               at: now,
+              timeline: Number(document.timeline.currentTime),
               page: b,
               anchor: { x: b.left + anchor.fx * b.width, y: b.top + anchor.fy * b.height },
               anims: viewer.getAnimations().map((a) => {
@@ -204,7 +216,7 @@ async function startFrames(page: Page, gesture: 'click' | 'keydown' | 'wheel', a
               scrollTop: pane.scrollTop,
               canvas: idOf(canvas),
               canvasPx: canvas.width,
-              drawnFor: one.offsetWidth,
+              paperCss: one.clientWidth,
             })
           }
           if (now - start > ms) {
@@ -230,7 +242,7 @@ async function startFrames(page: Page, gesture: 'click' | 'keydown' | 'wheel', a
 async function readFrames(page: Page): Promise<Frame[]> {
   const read = await page.evaluate(() => window.zoomFrames)
   if (read === undefined) throw new Error('no frames were read')
-  return read.frames.map(({ at, ...rest }) => ({ t: at - read.pressAt, ...rest }))
+  return read.frames.map((f) => ({ t: f.at - read.pressAt, ...f }))
 }
 
 const round = (n: number) => Math.round(n * 10) / 10
@@ -361,6 +373,70 @@ function readBoxAt(page: Page): Promise<Box> {
   })
 }
 
+/**
+ * Notes, at each click from now on and before the viewer handles it, the tween
+ * running on `.pdfViewer`: what it has reached is where the pages are.
+ */
+async function noteClicks(page: Page): Promise<void> {
+  await page.evaluate((sel) => {
+    const clicks: Click[] = []
+    window.zoomClicks = clicks
+    window.addEventListener(
+      'click',
+      () => {
+        const pane = document.querySelector<HTMLElement>(sel.pane)
+        const viewer = document.querySelector<HTMLElement>(sel.viewer)
+        const el = viewer?.querySelector<HTMLElement>(`:scope > .page[data-page-number="${String(window.zoomAnchor?.pageNumber)}"]`)
+        if (!pane || !viewer || !el) throw new Error('no pane or page')
+        const anim = viewer.getAnimations()[0]
+        const effect = anim?.effect
+        const from = effect instanceof KeyframeEffect ? effect.getKeyframes()[0]?.['transform'] : undefined
+        const scale = /scale\(([^)]+)\)/.exec(String(from))?.[1]
+        const r = el.getBoundingClientRect()
+        const k = r.width / el.offsetWidth
+        const p = pane.getBoundingClientRect()
+        const middle = { x: p.left + pane.clientWidth / 2, y: p.top + pane.clientHeight / 2 }
+        clicks.push({
+          at: performance.now(),
+          tween:
+            anim === undefined || scale === undefined
+              ? null
+              : {
+                  currentTime: Number(anim.currentTime),
+                  startTime: Number(anim.startTime),
+                  scale: Number(scale),
+                  height: parseFloat(getComputedStyle(el).height),
+                },
+          middle: {
+            ...middle,
+            fx: (middle.x - r.left - el.clientLeft * k) / (el.clientWidth * k),
+            fy: (middle.y - r.top - el.clientTop * k) / (el.clientHeight * k),
+          },
+        })
+      },
+      { capture: true },
+    )
+  }, SELECTORS)
+}
+
+/** `--ease-out`'s progress at the fraction `x` of its duration. */
+function easeOut(x: number): number {
+  const [x1, y1, x2, y2] = [0.16, 0.84, 0.28, 1]
+  const bezier = (u: number, a: number, b: number) => 3 * (1 - u) ** 2 * u * a + 3 * (1 - u) * u ** 2 * b + u ** 3
+  let low = 0
+  let high = 1
+  for (let i = 0; i < 40; i++) {
+    const mid = (low + high) / 2
+    if (bezier(mid, x1, x2) < x) low = mid
+    else high = mid
+  }
+  return bezier(low, y1, y2)
+}
+
+/** The paper's height `ms` into a tween that starts `scale` times its end `height`. */
+const heightAt = (tween: { scale: number; height: number }, ms: number) =>
+  tween.height * (tween.scale + (1 - tween.scale) * easeOut(Math.min(1, Math.max(0, ms / BASE_MS))))
+
 test('a second step during the first starts from where the pages are', async () => {
   const ws = await openViewer(false)
   try {
@@ -368,6 +444,7 @@ test('a second step during the first starts from where the pages are', async () 
     await scrollToPageTwo(page)
     const at = await paneCentre(page)
     await startFrames(page, 'click', at, 900)
+    await noteClicks(page)
     // Both clicks are made in the page, the second timed from the end of the first's task, so it lands while the first tween runs whatever the Mac's load.
     await page.evaluate(() => {
       const zoomIn = document.querySelector<HTMLElement>('.zoom-controls-btn[aria-label="Zoom in"]')
@@ -378,23 +455,43 @@ test('a second step during the first starts from where the pages are', async () 
       }, 60)
     })
     const s = split(await readFrames(page))
-    const whole = s.rest.page.height - s.before.page.height
-    expect(whole, s.detail).toBeGreaterThan(20)
+    const clicks = await page.evaluate(() => window.zoomClicks ?? [])
+    const detail = `clicks ${JSON.stringify(clicks)} frames ${s.detail}`
+    expect(clicks, detail).toHaveLength(2)
+    const second = present(clicks[1])
+    const tween = present(second.tween)
+    expect(tween.currentTime, `the second click did not come during the first tween: ${detail}`).toBeGreaterThan(0)
+    expect(tween.currentTime, `the second click did not come during the first tween: ${detail}`).toBeLessThan(BASE_MS)
+    // The pages start the second step where the first tween had reached.
+    const from = heightAt(tween, tween.currentTime)
+    const next = s.after.findIndex((f) => f.at > second.at)
+    expect(next, detail).toBeGreaterThanOrEqual(0)
+    const first = present(s.after[next])
+    expect(
+      Math.abs(first.page.height - from),
+      `the second step started at ${round(first.page.height)}, the first tween had reached ${round(from)}: ${detail}`,
+    ).toBeLessThanOrEqual(1)
+    test.info().annotations.push({
+      type: 'second step',
+      description: `first tween at ${round(tween.currentTime)} ms (${round(from)} px) at the click; first frame after it ${Math.round(first.at - second.at)} ms later, drawn at ${round(first.page.height)} px; the first tween would have reached ${round(heightAt(tween, first.timeline - tween.startTime))} px by that frame`,
+    })
+    // And move on toward the second step's size, never going back.
+    const rest = s.rest.page.height
     for (let i = 1; i < s.after.length; i++) {
-      const change = present(s.after[i]).page.height - present(s.after[i - 1]).page.height
-      expect(change, `a frame moved more than 45% of the whole change at ${Math.round(present(s.after[i]).t)} ms: ${s.detail}`).toBeLessThanOrEqual(
-        0.45 * whole,
-      )
+      const step = present(s.after[i]).page.height - present(s.after[i - 1]).page.height
+      expect(step, `the page went back at ${Math.round(present(s.after[i]).t)} ms: ${detail}`).toBeGreaterThanOrEqual(-0.5)
     }
-    // The second step began while the first tween ran: no frame without one between them.
-    const started = s.after.findIndex((f) => f.anims.length > 0)
-    const second = s.after.findIndex((f) => percent(f) === percent(s.rest))
-    expect(started, s.detail).toBeGreaterThanOrEqual(0)
-    expect(second, `the second step did not overlap the first: ${s.detail}`).toBeGreaterThan(started)
-    for (const f of s.after.slice(started, second)) expect(f.anims, `the first tween had ended at ${Math.round(f.t)} ms: ${s.detail}`).toHaveLength(1)
+    const between = s.after.slice(next).filter((f) => from + 2 < f.page.height && f.page.height < rest - 2)
+    expect(between.length, `no tween from there: ${detail}`).toBeGreaterThanOrEqual(3)
     // Both steps were made: the percentage is the second's.
-    expect(percent(s.rest), s.detail).toBeGreaterThan(percent(s.before) * 1.15)
-    expectHeld(s.after, at, s.detail)
+    expect(percent(s.rest), detail).toBeGreaterThan(percent(s.before) * 1.15)
+    // Each step holds the point under the pane's middle as it was at its click:
+    // the first step widens the pages past the pane, whose horizontal scrollbar
+    // then takes some of its height, so the second click finds the middle higher.
+    expectHeld(s.after.slice(0, next), at, detail)
+    const { x, y, fx, fy } = second.middle
+    const followed = s.after.slice(next).map((f) => ({ ...f, anchor: { x: f.page.left + fx * f.page.width, y: f.page.top + fy * f.page.height } }))
+    expectHeld(followed, { x, y }, detail)
   } finally {
     await ws.close()
   }
@@ -478,7 +575,7 @@ test('pdf.js draws the page once for a step, and it ends sharp', async () => {
       ['before', s.before],
       ['after', s.rest],
     ] as const) {
-      expect(Math.abs(f.canvasPx - f.drawnFor * dpr), `${when}: canvas ${f.canvasPx} px for ${f.drawnFor} css px at ${dpr}x`).toBeLessThanOrEqual(2)
+      expect(Math.abs(f.canvasPx - f.paperCss * dpr), `${when}: canvas ${f.canvasPx} px for a paper of ${f.paperCss} css px at ${dpr}x`).toBeLessThanOrEqual(2)
     }
     // The gaps between the frames of the tween, from the first after the click; none without a tween.
     const lastRunning = s.after.reduce((found, f, i) => (f.anims.length > 0 ? i : found), 0)

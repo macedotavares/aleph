@@ -196,6 +196,11 @@
    takes the image's shadow. */
 .pdf-viewer-pane .pdfViewer .page {
   background-color: transparent;
+  /* pdf.js sizes the page's content to the paper and adds its 9px border
+     outside it; the app's `border-box` reset would put the border inside,
+     shrinking the drawing by 18px and the paper's two sides by a different
+     factor at each scale (which a zoom step's one scale can't follow). */
+  box-sizing: content-box;
 }
 
 .pdf-viewer-pane .pdfViewer .page > .canvasWrapper {
