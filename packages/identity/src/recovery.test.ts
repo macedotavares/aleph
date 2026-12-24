@@ -2,20 +2,22 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { newSeed } from './keys.js'
-import { randomWords, seedOf, wordsOf } from './recovery.js'
+import { newSeed, publicKeyOf } from './keys.js'
+import { isListWord, randomWords, requestWordOf, seedOf, wordsOf } from './recovery.js'
 import { RECOVERY_WORDS } from './recovery-words.js'
 
 // The cases are the 256-bit entries of the Trezor python-mnemonic vectors, copied into the
 // fixture from that published file.
 const fixture = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../shared/fixtures/identity-vectors.json'), 'utf8')) as {
   recovery: { cases: Array<{ entropy: string; words: string }> }
+  documents: { request: { word: string; document: { device: string } } }
 }
 // A vector with 24 distinct words, so that swapping two of them changes the sheet.
 const ENTROPY = '68a79eaca2324873eacc50cb9c6eca8cc68ea5d936f98787c60c7ebc74e6ce7c'
 const hex = (text: string): Uint8Array => new Uint8Array(Buffer.from(text, 'hex'))
 const repeated = (byte: number): Uint8Array => new Uint8Array(32).fill(byte)
 // Values of another type where a typed one is expected, as a caller past the types could give them.
+const asText = (value: unknown): string => value as string
 const asBytes = (value: unknown): Uint8Array => value as Uint8Array
 const caseOf = (entropy: string): { entropy: string; words: string } => {
   const found = fixture.recovery.cases.find((c) => c.entropy === entropy)
@@ -144,5 +146,33 @@ describe('randomWords', () => {
     const seen = new Set(randomWords(20000))
     expect(seen.size).toBeGreaterThan(1900)
     expect(randomWords(8).join(' ')).not.toBe(randomWords(8).join(' '))
+  })
+})
+
+describe('requestWordOf', () => {
+  it("reproduces the fixture's word, which is the list word at the first 11 bits of the key's SHA-256", () => {
+    const { word, document } = fixture.documents.request
+    expect(requestWordOf(document.device)).toBe(word)
+    const digest = createHash('sha256').update(Buffer.from(document.device, 'hex')).digest()
+    expect(RECOVERY_WORDS[(digest.readUInt8(0) << 3) | (digest.readUInt8(1) >> 5)]).toBe(word)
+  })
+
+  it('gives a word of the list for 100 random keys', () => {
+    for (let i = 0; i < 100; i++) {
+      const word = requestWordOf(publicKeyOf(newSeed()))
+      expect(RECOVERY_WORDS).toContain(word)
+      expect(isListWord(word)).toBe(true)
+    }
+  })
+})
+
+describe('isListWord', () => {
+  it("accepts the list's words and refuses a slash, a dot, a capital, a prefix or other text", () => {
+    expect(isListWord('abandon')).toBe(true)
+    expect(isListWord('zoo')).toBe(true)
+    for (const text of ['../abandon', 'abandon/x', 'abandon.json', '.', 'Abandon', 'aband', '', ' abandon', 'abandon ']) {
+      expect(isListWord(text)).toBe(false)
+    }
+    expect(isListWord(asText(7))).toBe(false)
   })
 })

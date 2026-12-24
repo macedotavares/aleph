@@ -1,5 +1,5 @@
 import { createHash, randomInt } from 'node:crypto'
-import { RECOVERY_WORD_COUNT } from '@aleph/shared'
+import { RECOVERY_WORD_COUNT, type PublicKeyHex } from '@aleph/shared'
 import { SEED_BYTES } from './keys.js'
 import { RECOVERY_WORDS } from './recovery-words.js'
 
@@ -102,4 +102,21 @@ export function randomWords(count: number): string[] {
   const words: string[] = []
   for (let i = 0; i < count; i++) words.push(wordAt(randomInt(RECOVERY_WORDS.length)))
   return words
+}
+
+/**
+ * The word a computer's request is filed under: the word of the sheet's list at the number
+ * made by the first 11 bits of the SHA-256 of the device's public key (its 32 bytes).
+ */
+export function requestWordOf(device: PublicKeyHex): string {
+  const digest = createHash('sha256').update(Buffer.from(device, 'hex')).digest()
+  const place = (digest.readUInt8(0) << 3) | (digest.readUInt8(1) >> 5)
+  digest.fill(0)
+  return wordAt(place)
+}
+
+/** Whether typed text is exactly a word of the list, so that no path is built from anything else. */
+export function isListWord(word: string): boolean {
+  const typed: unknown = word
+  return typeof typed === 'string' && INDEX_OF.has(typed)
 }
