@@ -20,6 +20,8 @@ import { holdExtent, holdPagePoint, pagePointAt, paperBox, railFrame, type RailP
 const RAIL_WIDTH = 180
 /** pdf.js's scale preset that fits a page to the width. */
 const PAGE_WIDTH = 'page-width'
+/** The move's spring comes to rest this close to its end, in px, so the landing adds nothing to pdf.js's own rounding of the fit. */
+const REST_PX = 0.01
 
 /** Whether the rail shows, remembered while the app runs. */
 let railShown = false
@@ -32,6 +34,8 @@ interface Move {
   /** Whether its first frame was set. */
   started: boolean
   controls: { stop: () => void } | null
+  /** The frame request that starts the spring, until it has run. */
+  frame: number | null
   /** Removes the box that holds the pane's scrollable area. */
   release: (() => void) | null
 }
@@ -65,7 +69,7 @@ function frameAt(pane: HTMLElement, rail: HTMLElement | null, plan: RailPlan, le
  * while the pages are still drawn scaled, every inline style goes, pdf.js
  * re-fits to the final width at the fit, and the point is scrolled back.
  */
-function settle(pane: HTMLElement, rail: HTMLElement | null, move: Move, viewer: PDFViewer | null): void {
+function settle(pane: HTMLElement, rail: HTMLElement | null, move: Move, viewer: PDFViewer | null): number {
   const r = pane.getBoundingClientRect()
   const at = { x: r.left + pane.clientWidth / 2, y: r.top + 1 }
   const point = pagePointAt(pane, at)
@@ -81,6 +85,7 @@ function settle(pane: HTMLElement, rail: HTMLElement | null, move: Move, viewer:
   move.release?.()
   if (move.plan.fits && viewer?.pdfDocument) viewer.currentScaleValue = PAGE_WIDTH
   if (point !== null) holdPagePoint(pane, point, at)
+  return pane.clientWidth
 }
 
 export interface PdfRailOptions {
@@ -103,6 +108,12 @@ export interface PdfRail {
   drawing: boolean
   /** True while a move runs: the pane's resizes are the move's. */
   moving: MutableRefObject<boolean>
+  /**
+   * The pane's width the last landing left, which it re-fit the pages to: a
+   * resize to it is the landing's, and needs no refit. Cleared when a move
+   * starts; the viewer clears it when it sees another width.
+   */
+  landedWidth: MutableRefObject<number | null>
   toggle: () => void
   /** Finish a running move now. */
   land: () => void
@@ -115,15 +126,17 @@ export function usePdfRail({ paneRef, railRef, viewer, fitsWidth, beforeTravel }
   // Raised at each planned move, so its first frame is set before paint.
   const [travel, setTravel] = useState(0)
   const moving = useRef(false)
+  const landedWidth = useRef<number | null>(null)
   const move = useRef<Move | null>(null)
 
   const land = useCallback(() => {
     const current = move.current
     if (current === null) return
     move.current = null
+    if (current.frame !== null) cancelAnimationFrame(current.frame)
     current.controls?.stop()
     const pane = paneRef.current
-    if (pane !== null && current.started) settle(pane, railRef.current, current, viewer())
+    if (pane !== null && current.started) landedWidth.current = settle(pane, railRef.current, current, viewer())
     moving.current = false
     setDrawing(true)
     if (!current.plan.opening) setMounted(false)
@@ -134,6 +147,7 @@ export function usePdfRail({ paneRef, railRef, viewer, fitsWidth, beforeTravel }
     land()
     const target = !shown
     railShown = target
+    landedWidth.current = null
     const pane = paneRef.current
     if (pane === null || prefersReducedMotion()) {
       setShown(target)
@@ -145,7 +159,7 @@ export function usePdfRail({ paneRef, railRef, viewer, fitsWidth, beforeTravel }
     const plan = planOf(pane, pdf, fitsWidth.current && Boolean(pdf?.pdfDocument), target)
     // The refit clears the selection, as it did in this same frame before the move.
     if (plan.fits) window.getSelection()?.removeAllRanges()
-    move.current = { plan, width: pane.clientWidth, started: false, controls: null, release: null }
+    move.current = { plan, width: pane.clientWidth, started: false, controls: null, frame: null, release: null }
     moving.current = true
     setShown(target)
     setMounted(true)
@@ -169,26 +183,36 @@ export function usePdfRail({ paneRef, railRef, viewer, fitsWidth, beforeTravel }
       sheet.style.width = `${current.width}px`
       current.release = holdExtent(pane)
     }
-    current.controls = animate(plan.from, plan.to, {
-      ...SPRING.row,
-      restDelta: 0.1,
-      onUpdate: (left: number) => {
-        if (move.current === current) frameAt(pane, rail, plan, left)
-      },
-      onComplete: () => {
-        if (move.current === current) land()
-      },
+    // The spring's clock starts at the first frame it paints, that frame's time
+    // its zero, so the first frame after a press shows where the move starts.
+    current.frame = requestAnimationFrame((zero) => {
+      current.frame = null
+      if (move.current !== current) return
+      const controls = animate(plan.from, plan.to, {
+        ...SPRING.row,
+        restDelta: REST_PX,
+        onUpdate: (left: number) => {
+          if (move.current === current) frameAt(pane, rail, plan, left)
+        },
+        onComplete: () => {
+          if (move.current === current) land()
+        },
+      })
+      controls.time = Math.max(0, performance.now() - zero) / 1000
+      current.controls = controls
     })
   }, [travel, paneRef, railRef, land])
 
   // Closing the viewer stops the spring; nothing writes to the page after that.
   useEffect(
     () => () => {
-      move.current?.controls?.stop()
+      const current = move.current
       move.current = null
+      if (current?.frame != null) cancelAnimationFrame(current.frame)
+      current?.controls?.stop()
     },
     [],
   )
 
-  return useMemo(() => ({ shown, mounted, drawing, moving, toggle, land }), [shown, mounted, drawing, toggle, land])
+  return useMemo(() => ({ shown, mounted, drawing, moving, landedWidth, toggle, land }), [shown, mounted, drawing, toggle, land])
 }

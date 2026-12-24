@@ -27,6 +27,8 @@ const RAIL_PX = 180
 const MAX_STEP_PX = 72
 /** The fewest painted frames the move takes. */
 const MIN_FRAMES = 6
+/** How far page 1's edges may move at the landing: pdf.js's rounding of the fit (half a pixel), with float noise. */
+const LANDING_PX = 0.51
 
 interface Box {
   left: number
@@ -369,7 +371,12 @@ test('the landing moves page 1 by half a pixel at most and page 2 by two', async
       type: 'landing',
       description: `page 1 moved ${one.toFixed(3)} px, page 2 ${two.toFixed(3)} px, at ${Math.round(next.t)} ms; page 1 ${JSON.stringify([a.p1, next.p1])}, page 2 ${JSON.stringify([a.p2, next.p2])}, the pane's offset ${offsetOf(a).toFixed(3)} then ${offsetOf(next).toFixed(3)}`,
     })
-    expect(one, `page 1 moved at the landing: ${detail}`).toBeLessThanOrEqual(0.5)
+    // pdf.js rounds the fit's width down in CSS (`round(down, …)`), and a
+    // floating-point error can take it one pixel below the old paper less the
+    // rail, so each edge of the centred paper can shift half a CSS pixel (one
+    // device pixel at 2x) at the landing. Predicting that would mean copying
+    // the browser's rounding.
+    expect(one, `page 1 moved at the landing: ${detail}`).toBeLessThanOrEqual(LANDING_PX)
     expect(two, `page 2 moved at the landing: ${detail}`).toBeLessThanOrEqual(2)
   } finally {
     await ws.close()

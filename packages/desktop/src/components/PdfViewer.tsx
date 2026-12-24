@@ -284,6 +284,7 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, spac
   const rail = usePdfRail({ paneRef: containerRef, railRef, viewer: getViewer, fitsWidth, beforeTravel: zoom.land })
   const landRail = rail.land
   const railMoving = rail.moving
+  const railLanded = rail.landedWidth
   const zoomStep = useCallback(
     (change: (viewer: PdfJsViewer) => void, at?: { x: number; y: number }) => {
       // A rail on the move lands first.
@@ -488,8 +489,11 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, spac
     const observer = new ResizeObserver(() => {
       if (container.clientWidth === width) return
       width = container.clientWidth
-      // The rail's move re-fits the pages when it lands.
+      // The rail's move re-fits the pages when it lands, so the resize its
+      // landing made needs no refit (and no landing of a zoom step since).
       if (railMoving.current) return
+      if (railLanded.current === width) return
+      railLanded.current = null
       // A running step lands first: the window's resize follows with no tween.
       zoom.land()
       const viewer = viewerRef.current
@@ -497,7 +501,7 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, spac
     })
     observer.observe(container)
     return () => { observer.disconnect() }
-  }, [zoom, railMoving])
+  }, [zoom, railMoving, railLanded])
 
   // Pinch (Ctrl+wheel) steps the zoom; a passive listener could not stop the page's own zoom.
   useEffect(() => {
