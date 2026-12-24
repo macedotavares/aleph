@@ -180,7 +180,18 @@ import { listWholeFolder, readOrgTexts } from '../workspace-folder.js'
 // Version 51 (backlog #1849): a formula's name is its label as typed, `+C+`, where 50 read Org's markup in it and named
 // it `C`, so a formula's other name equal to its name as typed is its main name and dropped, where 50 kept it. The
 // corpus holds no formula whose name forms markup, so the digest stays.
-const RECORDED = { version: 51, digest: '854af3042d817947' }
+// Version 52 (backlog #1862): a value's node written in full under its holder reads the value's own label from its
+// `:VALUE_LABEL:`, where 51 read that key as a field of the node and the value took the node's name. The corpus holds
+// no such key, so the digest stays.
+// Version 53 (backlog #1739): a row's text ends at its last character, as Org reads a title, where 51 kept the spaces a
+// heading ended in and the ones Emacs puts before its tags. The corpus's row whose text ends in a space.
+// Version 59 (backlog #1930): a formula or a code block written in full as a value reads the value's text as the label
+// its node goes by (`labelOf`), where 52 took the node's whole text, so the corpus's formula value on Invoice 1 reads
+// another text and the digest moves. A value with no row of its own that a row links to stays in its field, where 52
+// filed it in the Library too; the corpus holds no such value.
+// Version 60: 53 and 59 together, as they met on main: a row's text ends at its last character (#1739) and a
+// formula or code block written as a value reads the value's text as its label (#1930), so the digest moves.
+const RECORDED = { version: 60, digest: 'c3d5f2881a83ef40' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 

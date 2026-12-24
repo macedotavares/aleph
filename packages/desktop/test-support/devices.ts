@@ -3,7 +3,7 @@
 // seeded from the same files.
 
 import { expect } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { hostTimeZone } from '@aleph/shared'
@@ -43,6 +43,9 @@ export async function withDevices(
   const root = mkdtempSync(join(tmpdir(), 'aleph-devices-'))
   const zone = hostTimeZone()
   const folder = join(root, 'folder')
+  // A workspace folder holds `home.org`: no write lands in one that doesn't (#1694).
+  mkdirSync(folder)
+  writeFileSync(join(folder, 'home.org'), '')
   const made: Device[] = []
   try {
     const first = openDatabase(join(root, 'source'))

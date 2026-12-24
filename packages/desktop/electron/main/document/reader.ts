@@ -247,6 +247,21 @@ export class DocumentReader {
   }
 
   /**
+   * Each block's edited time as its record keeps it, to the minute, in one
+   * statement by the primary key: what a change of the time alone reads
+   * (#1931). A block the index doesn't hold is left out.
+   */
+  updatedTimes(ids: readonly string[]): Map<string, number> {
+    const out = new Map<string, number>()
+    if (ids.length === 0) return out
+    const rows = statement(this.db, 'SELECT id, updated_at FROM blocks WHERE id IN (SELECT value FROM json_each(?))', { raw: true }).all(
+      JSON.stringify(ids),
+    ) as Array<[string, number]>
+    for (const [id, at] of rows) out.set(id, minute(at))
+    return out
+  }
+
+  /**
    * A block's text, in `own`: a built row's is its typed text, beside its
    * `:TEXT_BY:` (`textBy`: `typed`, or the building tag's id) and, once
    * building stopped, the `:TEXT:` it keeps (`typed`). Its built text is each

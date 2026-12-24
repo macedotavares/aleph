@@ -71,20 +71,6 @@
   },
   {
     "type": "dependency",
-    "from": "packages/desktop/src/components/outline-item/useRowPointer.tsx",
-    "to": "packages/desktop/src/lib/ipc.ts",
-    "unresolvedTo": "../../lib/ipc.js",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "components-not-ipc"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "packages/desktop/src/components/settings/ConnectionsSection.tsx",
     "to": "packages/desktop/src/lib/ipc.ts",
     "unresolvedTo": "../../lib/ipc.js",

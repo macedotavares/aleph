@@ -16,7 +16,7 @@
 // child's blocks are the parent's".
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
@@ -24,7 +24,7 @@ import { now as clockNow, present, type FilterNode, type SearchQuery, type Seman
 import { DAY, DAY_ROW, DETAIL, DIRECTOR, DONE, HOME, MENTION, NOTE_TAG, PERSON, PROJECT, SOURCE, STATUS, STEP, TODO, seeded, walkOps } from '../../../test-support/writer-workspace.js'
 import { SCENARIOS } from '../../../test-support/scenarios.js'
 import { ChangeSets, type ChangeSetBody } from '../change-sets.js'
-import { openDatabase } from '../db/index.js'
+import { DB_FILENAME, openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { OrgWriter } from '../org-sync/org-writer.js'
 import { renameTag } from './tag-edits.js'
@@ -162,35 +162,13 @@ let PART_OF = ''
 const partOfValue = (ctx: Ctx, holder: string, whole: string) =>
   addPropertyValue(ctx, { id: fieldRowId(holder, PART_OF), blockId: holder, propertyId: PART_OF }, 'a part', whole)
 
-/** The index as a session holds it, its search results kept as the change sets come. */
-function session(): {
-  ctx: Ctx
-  nodes: Array<[string, string, SearchQuery]>
-  parts: string[]
-  pass: () => void
-  check: (label: string) => Promise<void>
-  slice: () => void
-} {
-  const writer = new OrgWriter(db)
-  writer.install()
-  writer.render()
-  const trashHeld = new TrashHeldWatch(db)
-  trashHeld.install()
-  const changes = new ChangeSets(db)
-  changes.install()
-  // A move of more than three rows runs a Descendant of whole.
-  const searches = new SearchKeeper({ margin: 2, movedRows: 3 })
-  let pools = passOver(db)
-  const semantic = { pool: async (text: string, limit: number) => (pools.get(text) ?? []).slice(0, limit) } as unknown as NonNullable<Ctx['semantic']>
-  const whole: Ctx = { db, requestOrgSync: () => { trashHeld.settle() }, semantic }
-  const ctx: Ctx = { ...whole, searches }
-  // A semantic pass: the pools as the index stands now, and the nodes whose
-  // texts it names, which the session sends as a change set of their own.
-  const passed = new Set<string>()
-  const pass = () => {
-    pools = passOver(db)
-    for (const node of searches.byMeaning(TEXTS)) passed.add(node)
-  }
+type Nodes = Array<[string, string, SearchQuery]>
+
+/**
+ * The fixture's fields and chain of parts, and a search node for each query with a row of its own to sit in. The
+ * writes go through `ctx`, as a person's would.
+ */
+function setUp(ctx: Ctx): { parts: string[]; nodes: Nodes } {
   PART_OF = createPropertyDefinition(ctx, 'part of', 'node', false).id
   updatePropertyDefinition(ctx, PART_OF, { partOf: true })
   const parts = ['A whole', 'A part', 'A part of a part', 'A last part'].map((text) => createBlock(ctx, text, null, HOME, positionAfterLast(db, HOME)).block.id)
@@ -214,6 +192,69 @@ function session(): {
     setSearchQuery(ctx, id, query)
     return [name, id, query]
   })
+  return { parts, nodes }
+}
+
+/**
+ * What `setUp` made, as the file's first session left it: the index's image (the fixture's rows, the fields, the
+ * chain of parts and the sixty search nodes) with the ids and the pools it chose. Making the nodes takes about two
+ * seconds, and a scenario case starts a session again for each step it writes (below), so the set-up is made once for
+ * the file and every later session starts from the image (#1947). What the keeper, the writer and the change sets
+ * hold in memory starts empty in each session, as it did on an index made afresh.
+ */
+let made: { image: Buffer; pools: Map<string, SemanticHit[]>; partOf: string; parts: string[]; nodes: Nodes } | null = null
+
+/** This case's index in place of the one `beforeEach` opened: the image's. */
+function restoreImage(image: Buffer): void {
+  db.close()
+  rmSync(dir, { recursive: true, force: true })
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, DB_FILENAME), image)
+  db = openDatabase(dir)
+}
+
+/** The index as a session holds it, its search results kept as the change sets come. */
+function session(): {
+  ctx: Ctx
+  nodes: Nodes
+  parts: string[]
+  pass: () => void
+  check: (label: string) => Promise<void>
+  slice: () => void
+} {
+  const kept = made
+  if (kept !== null) restoreImage(kept.image)
+  const writer = new OrgWriter(db)
+  writer.install()
+  // The image was taken after this render, and holds the writes since it.
+  if (kept === null) writer.render()
+  const trashHeld = new TrashHeldWatch(db)
+  trashHeld.install()
+  const changes = new ChangeSets(db)
+  changes.install()
+  // A move of more than three rows runs a Descendant of whole.
+  const searches = new SearchKeeper({ margin: 2, movedRows: 3 })
+  const poolsAtStart = kept?.pools ?? passOver(db)
+  let pools = poolsAtStart
+  const semantic = { pool: async (text: string, limit: number) => (pools.get(text) ?? []).slice(0, limit) } as unknown as NonNullable<Ctx['semantic']>
+  const whole: Ctx = { db, requestOrgSync: () => { trashHeld.settle() }, semantic }
+  const ctx: Ctx = { ...whole, searches }
+  // A semantic pass: the pools as the index stands now, and the nodes whose
+  // texts it names, which the session sends as a change set of their own.
+  const passed = new Set<string>()
+  const pass = () => {
+    pools = passOver(db)
+    for (const node of searches.byMeaning(TEXTS)) passed.add(node)
+  }
+  let parts: string[]
+  let nodes: Nodes
+  if (kept === null) {
+    ;({ parts, nodes } = setUp(ctx))
+    made = { image: db.serialize(), pools: poolsAtStart, partOf: PART_OF, parts, nodes }
+  } else {
+    ;({ parts, nodes } = kept)
+    PART_OF = kept.partOf
+  }
   // What each node read last: a node whose read changes must be read again
   // by the window, where the change set names it (`results`), or names a
   // block it shows or retags a node its rows link to, as a list of entries
@@ -281,14 +322,13 @@ describe('a search node\'s kept results', () => {
       expect(steps.length, 'the case wrote at least one step').toBeGreaterThan(0)
       // And after every step before the last. The check reads through promises, which the case's own steps
       // cannot wait for, so the case runs again on a fresh index for each step, stopped after it, and compared
-      // there: a step that leaves the kept results wrong fails, though a later step repairs them.
+      // there: a step that leaves the kept results wrong fails, though a later step repairs them. A new session
+      // starts from the image of the first one's set-up, so each run costs its writes and its check. Its searches
+      // are asked before the writes, as the first run's are: a session asked nothing keeps nothing, and its check
+      // would compare two fresh runs of each query (#1947).
       for (let stopAt = 1; stopAt < steps.length; stopAt++) {
-        db.close()
-        rmSync(dir, { recursive: true, force: true })
-        dir = mkdtempSync(join(tmpdir(), 'aleph-search-kept-'))
-        db = openDatabase(dir)
-        loadWorkspace(db, SOURCE)
         const again = session()
+        await again.check('asked')
         const seen: string[] = []
         try {
           run(again.ctx, label => {
@@ -300,8 +340,8 @@ describe('a search node\'s kept results', () => {
         }
         await again.check(`after ${seen.join(', ')}`)
       }
-      // Its own timeout (#1935): a case replays on a fresh index, with its sixty search nodes made, once for every step
-      // it writes, so its time grows with its steps. The slowest takes 3 to 7 s at a load of 10 to 15, and 14 s of it when another run holds the Mac too.
+      // Its own timeout (#1935): a case runs again and checks sixty searches for every step it writes, so its time
+      // grows with its steps. The slowest took 1.5 s beside another run, and 13 s with the load at 26 (#1947).
     }, 60_000)
   }
 

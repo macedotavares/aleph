@@ -124,6 +124,7 @@ import * as sidebar from '../services/sidebar.js'
 import * as views from '../services/views.js'
 import * as viewFields from '../services/view-fields.js'
 import * as fieldMentions from '../services/field-mentions.js'
+import * as fieldOffers from '../services/field-offers.js'
 import * as fieldDefaults from '../services/field-defaults.js'
 import * as fieldFromParent from '../services/field-from-parent.js'
 import * as quickCapture from '../services/quick-capture.js'
@@ -156,7 +157,13 @@ const UNCHECKED: Record<string, Handler> = {
   // child tags of the block it is made under (tag-children.ts).
   create_block: (c, x) => {
     const origin = a<string | undefined>(x, 'origin')
-    const made = blockEdits.createBlock(c, a(x, 'content'), a(x, 'blockType'), a(x, 'parentId'), a(x, 'position'), origin !== undefined ? { origin } : {})
+    const after = a<string | undefined>(x, 'after')
+    const before = a<string | undefined>(x, 'before')
+    const made = blockEdits.createBlock(c, a(x, 'content'), a(x, 'blockType'), a(x, 'parentId'), a(x, 'position'), {
+      ...(origin !== undefined ? { origin } : {}),
+      ...(after !== undefined ? { after } : {}),
+      ...(before !== undefined ? { before } : {}),
+    })
     const took = tagChildren.applyChildTags(c, a<string | null>(x, 'parentId'), made.block.id)
     return took.length === 0 ? made : { ...made, tags: [...(made.tags ?? []), ...took] }
   },
@@ -425,7 +432,7 @@ const UNCHECKED: Record<string, Handler> = {
   // The Library files itself (O7): deletes and link targets go through it.
   delete_rendering: (c, x) => deleteRendering(c, a(x, 'placementId')),
   delete_renderings: (c, x) => deleteRenderings(c, a(x, 'placementIds')),
-  dissolve_library_node: (c, x) => libraryDissolve.dissolveLibraryNode(c, a(x, 'blockId'), a<boolean | undefined>(x, 'everywhere') === true),
+  dissolve_library_node: (c, x) => libraryDissolve.dissolveLibraryNode(c, a(x, 'blockId')),
   undissolve_library_node: (c, x) => {
     libraryDissolve.undissolveLibraryNode(c, a(x, 'receipt'))
   },
@@ -558,6 +565,8 @@ const UNCHECKED: Record<string, Handler> = {
 
   // --- a mention into a field value (FD1, docs/plans/fields.md) --------------
   fields_taking_node: (c, x) => fieldMentions.fieldsTakingNode(c, a(x, 'holderId'), a(x, 'nodeId')),
+  // An empty property filled from the links in its node's text (backlog #1784).
+  field_offers: (c, x) => fieldOffers.fieldOffers(c, a(x, 'blockId')),
 
   // --- quick capture (W2, docs/plans/tabs-and-windows.md) --------------------
   file_capture: (c, x) => quickCapture.fileCapture(c, a<CaptureDraft>(x, 'draft')),

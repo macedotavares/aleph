@@ -1,15 +1,19 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { AnnotationMode, type PDFDocumentProxy } from 'pdfjs-dist'
 import { EventBus, PDFFindController, PDFLinkService, PDFViewer as PdfJsViewer } from 'pdfjs-dist/web/pdf_viewer.mjs'
 import '../assets/pdfjs/pdf-viewer-vendor.css'
 import { formatNoterPage, passageText, type Clipping, type NoterPlace, present } from '@aleph/shared'
 import { useEscapeLayer } from '../hooks/useEscapeLayer.js'
+import { usePdfZoom } from '../hooks/usePdfZoom.js'
+import { useOverlayLeave } from '../hooks/useOverlayLeave.js'
 import { effectiveKeys, eventMatches } from '../lib/keymap.js'
 import { isQuickLookSpace } from '../lib/quick-look.js'
+import { popFrom } from '../lib/overlay-motion.js'
 import { TextInput } from './buttons/TextInput.js'
 import { drawPage, loadPdf } from '../lib/pdf.js'
 import { findPassage } from '../lib/pdf-passage.js'
+import { paneCentre } from '../lib/pdf-motion.js'
 import { assetUrl } from '../lib/render-links.js'
 import { bridgeBump } from '../services/data-version-bridge.js'
 import { localDataService } from '../services/local-data-service.js'
@@ -56,6 +60,8 @@ interface Selected {
   /** Where the button pops. */
   x: number
   y: number
+  /** The selection's edge the button stands by: its bottom when the button is below it, its top when above. */
+  edgeY: number
 }
 
 interface PdfViewerProps {
@@ -166,6 +172,43 @@ function paintPage(container: HTMLElement, pageNumber: number, clippings: readon
   return firstCurrent
 }
 
+/**
+ * The Clip button, at the end of its selection. It grows from that point and,
+ * when the selection is let go (`letGo`, set by the viewer), leaves as a menu
+ * does over `quick` (D29); with the viewer it goes at once, `letGo` being
+ * cleared as the button mounts.
+ */
+function ClipButton({ selected, clipped, letGo, onClip }: { selected: Selected; clipped: boolean; letGo: MutableRefObject<boolean>; onClip: () => void }) {
+  const ref = useRef<HTMLButtonElement>(null)
+  useOverlayLeave(ref, () => letGo.current)
+  useLayoutEffect(() => {
+    letGo.current = false
+  }, [letGo])
+  // Its right edge stands at the selection's end (`translate: -100% 0`).
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const { transformOrigin, popDy } = popFrom({ x: selected.x, y: selected.edgeY }, { left: selected.x - el.offsetWidth, top: selected.y, height: el.offsetHeight })
+    el.style.transformOrigin = transformOrigin
+    el.style.setProperty('--pop-dy', popDy)
+  }, [selected.x, selected.y, selected.edgeY])
+  return (
+    <button
+      ref={ref}
+      type="button"
+      className="overlay-surface pdf-clip-button"
+      style={{ left: selected.x, top: selected.y }}
+      title="Clip as a quote under the row"
+      // The selection stays.
+      onMouseDown={(e) => { e.preventDefault() }}
+      onClick={onClip}
+    >
+      <Icon name={clipped ? 'checkmark' : 'text_quote'} size={16} />
+      {clipped ? 'Clipped' : 'Clip'}
+    </button>
+  )
+}
+
 /** One thumbnail in the rail, drawn once it scrolls into view. */
 function Thumb({ url, page, current, onClick }: { url: string; page: number; current: boolean; onClick: () => void }) {
   const ref = useRef<HTMLButtonElement>(null)
@@ -224,6 +267,8 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, spac
   // The file is gone from the assets folder: the pane says so in place of a blank page.
   const [missing, setMissing] = useState(false)
   const pointerDown = useRef(false)
+  // Whether the selection was let go, which the Clip button reads as it leaves.
+  const letGo = useRef(false)
   const backdropPress = useRef(false)
   // Whether the zoom is the fit to the pane's width, which the rail and a
   // resize change; a stepped zoom stays as stepped.
@@ -234,6 +279,16 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, spac
   clippingsRef.current = clippings
   // The passage the viewer opened on, pulsed once its page draws.
   const pulse = useRef<string | null>(passage ?? null)
+  // A zoom step eases the pages round the pane's middle, or round `at`.
+  const zoom = usePdfZoom(containerRef)
+  const zoomStep = useCallback(
+    (change: (viewer: PdfJsViewer) => void, at?: { x: number; y: number }) => {
+      const viewer = viewerRef.current
+      const pane = containerRef.current
+      if (viewer && pane) zoom.step(() => { change(viewer) }, at ?? paneCentre(pane))
+    },
+    [zoom],
+  )
 
   // The marks to draw: the clippings, and the passage the viewer opened on
   // when it is none of them (a quote made by hand, say).
@@ -354,24 +409,29 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, spac
   useEffect(() => {
     const container = containerRef.current
     if (!container) return
+    const dismiss = () => {
+      letGo.current = true
+      setSelected(null)
+    }
     const read = () => {
-      if (pointerDown.current) return
       const sel = window.getSelection()
       if (!sel || sel.isCollapsed || sel.rangeCount === 0) {
-        setSelected(null)
+        dismiss()
         return
       }
       const range = sel.getRangeAt(0)
       if (!container.contains(range.commonAncestorContainer)) {
-        setSelected(null)
+        dismiss()
         return
       }
+      // A selection being drawn pops nothing until the release.
+      if (pointerDown.current) return
       const text = passageText(sel.toString())
       const rects = range.getClientRects()
       const startEl = range.startContainer instanceof Element ? range.startContainer : range.startContainer.parentElement
       const pageEl = startEl?.closest<HTMLElement>('.page') ?? null
       if (text === '' || rects.length === 0 || pageEl === null) {
-        setSelected(null)
+        dismiss()
         return
       }
       const first = present(rects[0])
@@ -388,11 +448,13 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, spac
       const pane = container.getBoundingClientRect()
       const below = last.bottom + CLIP_BUTTON_GAP
       const above = first.top - CLIP_BUTTON_GAP - CLIP_BUTTON_HEIGHT
+      const stoodBelow = below + CLIP_BUTTON_HEIGHT <= pane.bottom - 8
       setSelected({
         text,
         place: { page, top: (first.top - box.top) / box.height, left: null },
         x: Math.min(Math.max(last.right, pane.left + 96), pane.right - 8),
-        y: below + CLIP_BUTTON_HEIGHT <= pane.bottom - 8 ? below : Math.max(above, pane.top + 4),
+        y: stoodBelow ? below : Math.max(above, pane.top + 4),
+        edgeY: stoodBelow ? last.bottom : first.top,
       })
     }
     const down = () => {
@@ -421,12 +483,14 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, spac
     const observer = new ResizeObserver(() => {
       if (container.clientWidth === width) return
       width = container.clientWidth
+      // A running step lands first: the window's resize follows with no tween.
+      zoom.land()
       const viewer = viewerRef.current
       if (viewer && fitsWidth.current && viewer.pdfDocument) viewer.currentScaleValue = PAGE_WIDTH
     })
     observer.observe(container)
     return () => { observer.disconnect() }
-  }, [])
+  }, [zoom])
 
   // Pinch (Ctrl+wheel) steps the zoom; a passive listener could not stop the page's own zoom.
   useEffect(() => {
@@ -437,19 +501,19 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, spac
       if (!e.ctrlKey) return
       e.preventDefault()
       acc += e.deltaY
-      const viewer = viewerRef.current
-      if (!viewer) return
+      // A notch holds the point under the pointer.
+      const at = { x: e.clientX, y: e.clientY }
       if (acc <= -PINCH_STEP) {
-        viewer.increaseScale({ steps: 1 })
+        zoomStep(viewer => { viewer.increaseScale({ steps: 1 }) }, at)
         acc = 0
       } else if (acc >= PINCH_STEP) {
-        viewer.decreaseScale({ steps: 1 })
+        zoomStep(viewer => { viewer.decreaseScale({ steps: 1 }) }, at)
         acc = 0
       }
     }
     container.addEventListener('wheel', onWheel, { passive: false })
     return () => { container.removeEventListener('wheel', onWheel) }
-  }, [])
+  }, [zoomStep])
 
   const dispatchFind = useCallback((type: '' | 'again', findPrevious = false) => {
     busRef.current?.dispatch('find', {
@@ -507,21 +571,21 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, spac
         if (e.key === '=' || e.key === '+') {
           e.stopPropagation()
           e.preventDefault()
-          viewer.increaseScale()
+          zoomStep(v => { v.increaseScale() })
         } else if (e.key === '-') {
           e.stopPropagation()
           e.preventDefault()
-          viewer.decreaseScale()
+          zoomStep(v => { v.decreaseScale() })
         } else if (e.key === '0') {
           e.stopPropagation()
           e.preventDefault()
-          viewer.currentScaleValue = PAGE_WIDTH
+          zoomStep(v => { v.currentScaleValue = PAGE_WIDTH })
         }
       }
     }
     window.addEventListener('keydown', onKey, true)
     return () => { window.removeEventListener('keydown', onKey, true) }
-  }, [onClose, clearFind, spaceCloses])
+  }, [onClose, clearFind, spaceCloses, zoomStep])
 
   const clip = useCallback(async () => {
     if (selected === null) return
@@ -655,11 +719,9 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, spac
           </div>
           <ZoomControls
             scale={scale}
-            onZoomOut={() => viewerRef.current?.decreaseScale()}
-            onZoomIn={() => viewerRef.current?.increaseScale()}
-            onFit={() => {
-              if (viewerRef.current) viewerRef.current.currentScaleValue = PAGE_WIDTH
-            }}
+            onZoomOut={() => { zoomStep(v => { v.decreaseScale() }) }}
+            onZoomIn={() => { zoomStep(v => { v.increaseScale() }) }}
+            onFit={() => { zoomStep(v => { v.currentScaleValue = PAGE_WIDTH }) }}
             fitTitle="Fit the width"
           />
         </div>
@@ -683,18 +745,7 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, spac
         </div>
       </div>
       {selected !== null && (
-        <button
-          type="button"
-          className="overlay-surface pdf-clip-button"
-          style={{ left: selected.x, top: selected.y }}
-          title="Clip as a quote under the row"
-          // The selection stays.
-          onMouseDown={(e) => { e.preventDefault() }}
-          onClick={() => void clip()}
-        >
-          <Icon name={clipped ? 'checkmark' : 'text_quote'} size={16} />
-          {clipped ? 'Clipped' : 'Clip'}
-        </button>
+        <ClipButton selected={selected} clipped={clipped} letGo={letGo} onClip={() => void clip()} />
       )}
       <Button variant="ghost" size="chrome" iconOnly className="attachment-lightbox-close titlebar-btn" aria-label="Close" title="Close" onClick={onClose}>
         <Icon name="dismiss" size={16} />

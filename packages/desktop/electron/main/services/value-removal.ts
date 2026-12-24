@@ -34,6 +34,7 @@ import type { Database } from 'better-sqlite3'
 import type { Ctx } from './context.js'
 import { statement } from '../db/statements.js'
 import { inFieldSql } from './node-places.js'
+import { soleLinkTarget } from './canonical.js'
 import { updateBlock } from './block-edits.js'
 import { addPropertyValue, putFieldRowsBack, rebindPropertyValueRef, removePropertyValue } from './block-properties.js'
 import { fileInLibrary, reconcileLibraryFilingOf } from './library-filing.js'
@@ -176,17 +177,31 @@ export function bringBackRemovedNode(ctx: Ctx, trashed: string): void {
 
 /**
  * Bind a value to another node, as a pick from its cell's list binds it
- * (2026-11-20, your answer on a value a pick replaces). With `entered`, the
- * text the cell held when it was entered, the value's own node goes to the
- * Trash's list as a removed value does: back to that text, filed in the
- * Library as it goes, with its rows and its picture, so the Trash shows it
- * and Restore brings it back. The letters typed to find the pick go with no
- * entry, and so does a cell entered empty: the rebind puts its node in the
- * trash with no place, as before.
+ * (2026-11-20, your answer on a value a pick replaces), and as a link typed
+ * over the value binds it when the cell is left (backlog #70). With
+ * `entered`, the text the cell held when it was entered, the value's own
+ * node goes to the Trash's list as a removed value does: back to that text,
+ * filed in the Library as it goes, with its rows and its picture, so the
+ * Trash shows it and Restore brings it back. The letters typed to find the
+ * pick go with no entry, and so does a cell entered empty: the rebind puts
+ * its node in the trash with no place, as before.
+ *
+ * A node the rebind leaves held by nothing goes to the Trash with the rows
+ * under it whatever the cell hands over, by the rule of a removed value
+ * (`trashLeftNode`), the rows already in the Trash among them. Before, the
+ * rebind counted those rows as the node's and kept it out of the trash, so
+ * nothing held it: the files wrote it nowhere, and a load filed its rows in
+ * the Library (backlog #70, your answer B of 2026-12-23).
  *
  * With `back`, on the undo or redo of such a pick, the node comes out of the
- * Trash with the text it held at the pick, its Library entry gone again
+ * Trash with the text it held at the pick (the text it was entered with,
+ * when it held a typed link), its Library entry gone again
  * (unless a Restore since brought it back, which keeps it).
+ *
+ * With `exact`, on an undo, the value takes back its node as it stands. A
+ * link typed over the value is one step with its typing, whose undo takes
+ * the text back after the rebind's: bound by the link the node still held,
+ * the value went to the link's node, and nothing held its own (backlog #1928).
  */
 export function rebindValue(
   ctx: Ctx,
@@ -194,7 +209,7 @@ export function rebindValue(
   newRefBlockId: string,
   label: string,
   fromTrash: boolean,
-  { entered = null, back = null }: RebindText = {},
+  { entered = null, back = null, exact = false }: RebindText = {},
 ): ReboundValue {
   return ctx.db.transaction((): ReboundValue => {
     const { db } = ctx
@@ -206,27 +221,40 @@ export function rebindValue(
         if (!elsewhere) statement(db, 'DELETE FROM placements WHERE block_id = ? AND parent_id = ?').run(newRefBlockId, LIBRARY_BLOCK_ID)
         setText(ctx, newRefBlockId, back)
       }
-      return { ...rebindPropertyValueRef(ctx, valueId, newRefBlockId, label, false), replaced: null }
+      return { ...rebindPropertyValueRef(ctx, valueId, newRefBlockId, label, { exact }), replaced: null }
     }
 
     const old = statement(db, 'SELECT ref_block_id FROM block_property_values WHERE id = ?', PLUCK).get(valueId) as string | null | undefined
     // The value's row stays: its row and field are the same after the rebind.
     const from = valueFromOf(db, valueId)
-    const rebound = rebindPropertyValueRef(ctx, valueId, newRefBlockId, label, fromTrash)
-    if (entered === null || entered.replace(/[\u200B\uFEFF]/gu, '').trim() === '' || old === null || old === undefined) {
-      return { ...rebound, replaced: null }
-    }
-    // The rebind put the node in the trash with no place when it held no
-    // rows; it goes to the Trash's list in its stead.
-    if (rebound.trashed === old) statement(db, 'DELETE FROM trash WHERE block_id = ? AND root_id IS NULL').run(old)
-    if (!livesNowhere(ctx, old)) return { ...rebound, replaced: null }
-    const replaced = statement(db, 'SELECT content FROM blocks WHERE id = ?', PLUCK).get(old) as string
-    setText(ctx, old, entered)
-    fileInLibrary(db, old)
-    trashBlock(ctx, old)
-    if (from !== null) keepValueFrom(db, old, from)
-    return { trashed: old, replaced }
+    const rebound = rebindPropertyValueRef(ctx, valueId, newRefBlockId, label, { fromTrash, exact })
+    if (old === null || old === undefined) return { ...rebound, replaced: null }
+    const text = entered === null || entered.replace(/[\u200B\uFEFF]/gu, '').trim() === '' ? null : entered
+    const replaced = trashReplacedNode(ctx, old, from, rebound.trashed === old, text)
+    return replaced === null ? { ...rebound, replaced: null } : { trashed: old, replaced }
   })()
+}
+
+/**
+ * The node a rebind replaced, to the Trash's list when nothing holds it: back
+ * to `text`, the text the cell held when it was entered, when there is one,
+ * and with its rows by the rule of a removed value (`trashLeftNode`). A node
+ * the rebind put in the trash with no place (`hidden`) held no rows, and is
+ * listed in its stead only with a text. The text the undo puts back, or null
+ * when the node stays where the rebind left it.
+ */
+function trashReplacedNode(ctx: Ctx, old: string, from: TrashValueFrom | null, hidden: boolean, text: string | null): string | null {
+  const { db } = ctx
+  if (hidden && text === null) return null
+  if (hidden) statement(db, 'DELETE FROM trash WHERE block_id = ? AND root_id IS NULL').run(old)
+  if (!livesNowhere(ctx, old)) return null
+  const content = statement(db, 'SELECT content FROM blocks WHERE id = ?', PLUCK).get(old) as string
+  // A link typed over the value: a value bound back to a node holding one
+  // link takes the link's node (`resolveCanonicalTarget`), so the undo puts
+  // the node back holding the text it was entered with.
+  const replaced = text !== null && soleLinkTarget(content) !== null ? text : content
+  if (text !== null) setText(ctx, old, text)
+  return trashLeftNode(ctx, old, from) ? replaced : null
 }
 
 /**

@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react'
 import type { ConnectionsState } from '@aleph/shared'
-import { getConnections, getPlaces, type PlacesSettings } from '../lib/ipc.js'
+import { getPlaces, type PlacesSettings } from '../lib/ipc.js'
+import { getConnections } from '../lib/connections-ipc.js'
 import type { SettingsSectionId } from '../lib/settings-catalog.js'
 
 /* What a section reads before it can draw its page. A switch to a section

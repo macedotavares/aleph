@@ -382,6 +382,7 @@ export const CHANNELS: Record<string, ChannelUse> = {
   view_field_ids: READ,
   view_picture_field_ids: READ,
   fields_taking_node: READ,
+  field_offers: READ,
   // Quick capture (W2): the draft landing in today is a new row of yours,
   // logged as one is (docs/plans/capture-draft.md). A blank one lands none.
   file_capture: { target: (_x, r) => madeRow(r) },
