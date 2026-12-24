@@ -47,7 +47,7 @@ function setListBySearch(list: Loro.LoroMovableList, target: readonly DocumentEn
   }
 }
 
-type SetList = typeof setList
+type SetList = (list: Loro.LoroMovableList, target: readonly DocumentEntry[], moved: (b: string) => Partial<DocumentEntry> | null) => unknown
 
 /** An entry as the list holds it, and back. */
 const value = (e: DocumentEntry): Loro.Value => ({ ...e })

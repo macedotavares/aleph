@@ -334,6 +334,55 @@ describe('the document (EA13a)', () => {
     )
   }, 120_000)
 
+  it('writes a long list it wrote last without reading it from its bucket, and reads it again once something else moves the bucket (#1955)', async () => {
+    const { createBlock } = await import('../services/block-edits.js')
+    const { removePlacement } = await import('../services/placement-edits.js')
+    const TASKS = 'd0c00000-0000-4000-a000-000000000102'
+    await withDocument(
+      ({ ctx, doc }) => {
+        const { db } = ctx
+        const positionOf = (n: number) => db.prepare('SELECT position FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(holderId(n), TASKS) as string
+        // The reads of a list as long as Tasks, counted as they happen (a list's handle is let go after): what the kept list spares.
+        const original = loro.LoroMovableList.prototype.toArray
+        let longReads = 0
+        const toArray = vi.spyOn(loro.LoroMovableList.prototype, 'toArray').mockImplementation(function (this: InstanceType<typeof loro.LoroMovableList>): unknown[] {
+          if (this.length >= 500) longReads++
+          return original.call(this) as unknown[]
+        })
+        try {
+          const step = (name: string, reads: number, write: () => void) => {
+            longReads = 0
+            write()
+            doc.settle()
+            expect(longReads, name).toBe(reads)
+            expect(differences(documentState(doc.store), indexState(db)), name).toEqual([])
+          }
+          step('a row made under the third: read once, then kept', 1, () => createBlock(ctx, 'A new row', null, TASKS, 'zz', { after: positionOf(2) }))
+          step('a row made under the sixth', 0, () => createBlock(ctx, 'Another row', null, TASKS, 'zz', { after: positionOf(5) }))
+          step('a word typed in a row', 0, () => updateBlock(ctx, holderId(7), 'Task 7, renamed', null, { labels: 'later' }))
+          step('a row taken out', 0, () => {
+            removePlacement(ctx, db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(holderId(9), TASKS) as string)
+          })
+          // Another computer's import stands for any write around the translator: here, its last entry taken out of the bucket.
+          const b = bucketOf(TASKS, doc.store.n)
+          const bucket = doc.store.doc(b)
+          const from = bucket.oplogVersion()
+          const list = bucket.getMap('lists').get(TASKS) as InstanceType<typeof loro.LoroMovableList>
+          list.delete(list.length - 1, 1)
+          list.free()
+          bucket.commit()
+          doc.store.keep(b, bucket.export({ mode: 'update', from }))
+          from.free()
+          step('a row made after the bucket moved: read again, the entry put back', 1, () => createBlock(ctx, 'A third row', null, TASKS, 'zz', { after: positionOf(3) }))
+          step('a row made once more', 0, () => createBlock(ctx, 'A fourth row', null, TASKS, 'zz', { after: positionOf(4) }))
+        } finally {
+          toArray.mockRestore()
+        }
+      },
+      phaseSource(600, () => ''),
+    )
+  }, 120_000)
+
   // The lookup the part replaces: a label of your own reads as following
   // while the node's name, flattened as the files write a label, equals it.
   it('a label of your own that a name equals once flattened follows while it does', async () => {

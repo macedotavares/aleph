@@ -32,6 +32,7 @@ import { mergeList, mergeRecord, mergeRows } from './three-way.js'
 import type { DocumentChanges } from './triggers.js'
 import { statement } from '../db/statements.js'
 import { readWaiting } from './waiting.js'
+import { KeptLists } from './kept-lists.js'
 
 /**
  * A record's hash, as its projection keeps it: the same read from the index
@@ -226,10 +227,19 @@ class SlotCounts {
  * of entries at the slots before its own, where slot 0 holds the entries
  * placed before the walk kept any where it stood, and slot `o + 1` the entry
  * that stood at `o`, with the entries placed after it once it was kept.
+ *
+ * `had` is the list as it stands, when the caller read it already or kept
+ * it (`KeptLists`). The answer is `target` as written, each entry as the
+ * list now holds it: with what `moved` gave it, or the stamps it kept.
  */
-export function setList(list: Loro.LoroMovableList, target: readonly DocumentEntry[], moved: (b: string) => Partial<DocumentEntry> | null): void {
+export function setList(
+  list: Loro.LoroMovableList,
+  target: readonly DocumentEntry[],
+  moved: (b: string) => Partial<DocumentEntry> | null,
+  had: readonly DocumentEntry[] = list.toArray() as unknown as DocumentEntry[],
+): DocumentEntry[] {
   const want = new Set(target.map((e) => e.b))
-  const all = list.toArray() as unknown as DocumentEntry[]
+  const all = had
   for (let i = all.length - 1; i >= 0; i--) if (!want.has(present(all[i]).b)) list.delete(i, 1)
   const cur = all.filter((e) => want.has(e.b))
   // Where each block first stood; a block twice in the list is found at its first, as a search from the start finds it.
@@ -250,6 +260,7 @@ export function setList(list: Loro.LoroMovableList, target: readonly DocumentEnt
   }
   let prev = -1
   let slot = 0
+  const out: DocumentEntry[] = []
   for (const e of target) {
     const o = stood.get(e.b)
     if (o === undefined) {
@@ -257,6 +268,7 @@ export function setList(list: Loro.LoroMovableList, target: readonly DocumentEnt
       list.insert(prev + 1, entry as unknown as Loro.Value)
       counts.add(slot, 1)
       prev++
+      out.push(entry)
       continue
     }
     stood.delete(e.b)
@@ -265,14 +277,16 @@ export function setList(list: Loro.LoroMovableList, target: readonly DocumentEnt
       mark(o, j, e.r)
       prev = j
       slot = o + 1
-      continue
+    } else {
+      // Before the previous entry: moved down to just after it.
+      list.move(j, prev)
+      counts.add(o + 1, -1)
+      counts.add(slot, 1)
+      mark(o, prev, e.r)
     }
-    // Before the previous entry: moved down to just after it.
-    list.move(j, prev)
-    counts.add(o + 1, -1)
-    counts.add(slot, 1)
-    mark(o, prev, e.r)
+    out.push(present(cur[o]))
   }
+  return out
 }
 
 /** The movable list of `parent` in its bucket; made only when it will hold entries. */
@@ -382,7 +396,16 @@ function againstWasRecord(
   return merged.value
 }
 
+/** Where a list is written: its bucket, the bucket's version before this pass, and whether it is the copy from before a take's import. */
+interface ListSlot {
+  doc: Loro.LoroDoc
+  frontiers: Loro.OpId[]
+  before: boolean
+}
+
 export class Translator {
+  /** The long lists as this translator wrote them last (#1955). */
+  private readonly kept = new KeptLists()
   /** The rows whose text holds a mention of a block with a given label. */
   private readonly mentioning: Statement
   /** The trails with an end naming a block with a given label. */
@@ -636,7 +659,7 @@ export class Translator {
       setUpdated(doc, id, at)
       projections.set(id, { hash: recordHash(present(recordIn(doc, id))), names: this.store.projection(id)?.names ?? reader.names(id) })
     }
-    this.writeLists(lists, (parent) => docFor(parent, 'list'))
+    this.writeLists(lists, (parent) => present(touched.get(slotFor(parent, 'list'))))
     for (const [table, owner, rows] of settings) writeSettings(docFor(owner, 'settings', table.table), table, owner, rows)
 
     // The commits, and what each bucket keeps.
@@ -669,6 +692,7 @@ export class Translator {
         t.from.free()
       }
     })
+    this.kept.settle()
     const loaded = this.store.loads - loadsBefore
     this.store.trim()
     return { buckets: changed, loaded }
@@ -682,33 +706,27 @@ export class Translator {
    * place too is from before: it is a clone's now, and loses its stamp, so
    * no merge reads the two as one row moved two ways.
    */
-  private writeLists(lists: ReadonlyMap<string, DocumentEntry[]>, docFor: (id: string) => Loro.LoroDoc): void {
-    const plans: Array<{ parent: string; list: Loro.LoroMovableList; target: DocumentEntry[] }> = []
+  private writeLists(lists: ReadonlyMap<string, DocumentEntry[]>, slotOf: (id: string) => ListSlot): void {
+    this.kept.begin()
     const left = new Map<string, { parent: string; origin: string }>()
-    // The blocks a list waits for, which no import has brought yet: their entries stay (#111).
-    const awaited = readWaiting(this.store).blocks
-    const held = statement(this.db, 'SELECT 1 FROM blocks WHERE id = ?', { pluck: true })
-    const waits = (b: string) => awaited.has(b) && held.get(b) === undefined
-    for (const [parent, index] of lists) {
-      const list = listOf(docFor(parent), parent, index.length > 0)
-      if (list === undefined) continue
-      // A parent the index still holds keeps the entries waiting for their block.
-      const target =
-        awaited.size === 0 || (parent !== DOCUMENT_ROOTS && held.get(parent) === undefined) ? index : withWaiting(listIn(docFor(parent), parent), index, waits)
-      const want = new Set(target.map((e) => e.b))
-      for (const e of list.toArray() as unknown as DocumentEntry[]) if (!want.has(e.b)) left.set(e.b, { parent, origin: entryOrigin(e, parent) })
-      plans.push({ parent, list, target })
-    }
+    const plans = this.listPlans(lists, slotOf, left)
     const stamp = { t: this.now(), p: this.device }
     const moved = new Map<string, { to: string; origin: string }>()
-    for (const { parent, list, target } of plans) {
+    for (const { parent, list, target, had, slot } of plans) {
       try {
-        setList(list, target, (b) => {
-          const from = left.get(b)
-          if (from === undefined) return null
-          moved.set(b, { to: parent, origin: from.origin })
-          return from.origin === from.parent ? { from: from.parent, ...stamp } : { from: from.parent, o: from.origin, ...stamp }
-        })
+        const written = setList(
+          list,
+          target,
+          (b) => {
+            const from = left.get(b)
+            if (from === undefined) return null
+            moved.set(b, { to: parent, origin: from.origin })
+            return from.origin === from.parent ? { from: from.parent, ...stamp } : { from: from.parent, o: from.origin, ...stamp }
+          },
+          had,
+        )
+        // A block twice in the list leaves an entry the answer doesn't hold: such a list is read again.
+        this.kept.wrote(parent, slot.doc, slot.before || list.length !== written.length ? null : written)
       } finally {
         list.free()
       }
@@ -716,18 +734,50 @@ export class Translator {
     for (const [b, { to, origin }] of moved) {
       for (const parent of this.parents.all(b) as string[]) {
         if (parent === to || parent === LIBRARY_BLOCK_ID) continue
-        const list = listOf(docFor(parent), parent, false)
+        const { doc } = slotOf(parent)
+        const list = listOf(doc, parent, false)
         if (list === undefined) continue
         try {
           const entries = list.toArray() as unknown as DocumentEntry[]
           const i = entries.findIndex((e) => e.b === b)
           const e = entries[i]
-          if (e?.from !== undefined && entryOrigin(e, parent) === origin) list.set(i, (e.r === 1 ? { b, r: 1 } : { b }) as unknown as Loro.Value)
+          if (e?.from === undefined || entryOrigin(e, parent) !== origin) continue
+          list.set(i, (e.r === 1 ? { b, r: 1 } : { b }) as unknown as Loro.Value)
+          this.kept.wrote(parent, doc, null)
         } finally {
           list.free()
         }
       }
     }
+  }
+  /**
+   * Each list to write, with its target and the list as it stands: kept from
+   * the translator's last write while its bucket stands where that left it,
+   * read from the bucket otherwise. The entries leaving each list join `left`.
+   */
+  private listPlans(
+    lists: ReadonlyMap<string, DocumentEntry[]>,
+    slotOf: (id: string) => ListSlot,
+    left: Map<string, { parent: string; origin: string }>,
+  ): Array<{ parent: string; list: Loro.LoroMovableList; target: DocumentEntry[]; had: readonly DocumentEntry[]; slot: ListSlot }> {
+    const plans: Array<{ parent: string; list: Loro.LoroMovableList; target: DocumentEntry[]; had: readonly DocumentEntry[]; slot: ListSlot }> = []
+    // The blocks a list waits for, which no import has brought yet: their entries stay (#111).
+    const awaited = readWaiting(this.store).blocks
+    const held = statement(this.db, 'SELECT 1 FROM blocks WHERE id = ?', { pluck: true })
+    const waits = (b: string) => awaited.has(b) && held.get(b) === undefined
+    for (const [parent, index] of lists) {
+      const slot = slotOf(parent)
+      const list = listOf(slot.doc, parent, index.length > 0)
+      if (list === undefined) continue
+      // A parent the index still holds keeps the entries waiting for their block.
+      const target =
+        awaited.size === 0 || (parent !== DOCUMENT_ROOTS && held.get(parent) === undefined) ? index : withWaiting(listIn(slot.doc, parent), index, waits)
+      const want = new Set(target.map((e) => e.b))
+      const had = this.kept.read(parent, slot.frontiers) ?? (list.toArray() as unknown as DocumentEntry[])
+      for (const e of had) if (!want.has(e.b)) left.set(e.b, { parent, origin: entryOrigin(e, parent) })
+      plans.push({ parent, list, target, had, slot })
+    }
+    return plans
   }
 }
 
