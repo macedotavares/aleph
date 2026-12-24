@@ -36,7 +36,7 @@ import { holdFilterRow, listFilterCounts, ListFilters } from './list-filter.js'
 import { readChildrenWindow } from './list-window.js'
 import { fileIfUnplaced, libraryOrphans } from './library-filing.js'
 import { positionAfterLast } from './positions.js'
-import { compileQuery, matchBlocks } from './search.js'
+import { compileQuery, matchBlocks, setBlockKind } from './search.js'
 import { TrashHeldWatch } from './trash-held.js'
 import { getBlockView, setBlockView } from './views.js'
 
@@ -79,6 +79,31 @@ describe('a filtered list', () => {
     expect(present(home.rows[0]).facts?.children).toBe(1)
     // Unfiltered, the same list reads whole.
     expect(readChildrenWindow(ctx, { parentId: HOME, at: { index: 0 }, count: 50 }).rows.length).toBeGreaterThan(1)
+  })
+
+  it("reads a list named on screen under its own filter, else the one above it, and a search node's under none of its own", async () => {
+    const filters = new ListFilters()
+    const ctx: Ctx = { db, requestOrgSync: () => {}, filters }
+    const read = (parentId: string, within?: string) =>
+      readChildrenWindow(ctx, { parentId, at: { index: 0 }, count: 50, ...(within === undefined ? {} : { within }) }).rows.map((r) => r.block.id)
+    const whole = read(STEP)
+    // A list with no filter, named as its own: every row (U4, drift 5).
+    expect(read(STEP, STEP)).toEqual(whole)
+    filterOn(ctx, HOME, { kind: 'text', text: 'step' })
+    filterOn(ctx, STEP, { kind: 'text', text: 'detail' })
+    await filters.ready(ctx, HOME)
+    await filters.ready(ctx, STEP)
+    // Its own filter, named as its own or under Home's.
+    expect(read(STEP, STEP)).toEqual([DETAIL])
+    expect(read(STEP, HOME)).toEqual([DETAIL])
+    // A read that names no list takes no filter: a count, a day's rows.
+    expect(read(STEP)).toEqual(whole)
+    const search = createBlock(ctx, 'Searching', null, HOME, positionAfterLast(db, HOME)).block.id
+    setBlockKind(ctx, search, 'search')
+    createBlock(ctx, 'A row of its own', null, search, positionAfterLast(db, search))
+    filterOn(ctx, search, { kind: 'text', text: 'nothing like it' })
+    await filters.ready(ctx, search)
+    expect(read(search, search)).toHaveLength(1)
   })
 
   it('keeps the row you type in until you leave it', async () => {

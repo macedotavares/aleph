@@ -297,7 +297,9 @@ describe('a search node\'s kept results', () => {
         }
         await again.check(`after ${seen.join(', ')}`)
       }
-    })
+      // Its own timeout (#1935): a case replays on a fresh index, with its sixty search nodes made, once for every step
+      // it writes, so its time grows with its steps. The slowest takes 3 to 7 s at a load of 10 to 15, and 14 s of it when another run holds the Mac too.
+    }, 60_000)
   }
 
   it('reaches a query that needs a node through that node, never through a list the node sits in', async () => {
