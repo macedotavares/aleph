@@ -60,6 +60,13 @@ const withFirms = (firms: number) =>
       Array.from({ length: firms }, (_, i) => h(3, `Firm ${String(i)}  :empresa:`, `fm000000-0000-4000-b000-${String(i).padStart(12, '0')}`)).join(''),
   )
 
+const ROSTER = 'fm000000-0000-4000-a000-000000000017'
+
+/** The workspace with a Nodes field a formula sets, on the same tag as the others. */
+const withRoster = () =>
+  SOURCE.replace(`***** [[ref:${NOTE}][nota]]\n`, `***** [[ref:${NOTE}][nota]]\n***** [[ref:${ROSTER}][equipa]]\n`) +
+  h(3, 'equipa', ROSTER, ':TYPE: free\n:MULTI: true\n:VALUES: nodes\n:SET_BY: formula\n')
+
 async function withWorkspace(fn: (ctx: Ctx) => Promise<void>, source = SOURCE): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-field-mentions-'))
   const db = openDatabase(dir)
@@ -125,4 +132,10 @@ describe('the fields a mention can go into', () => {
       setSearchQuery(ctx, SOURCE_SEARCH, { filter: { kind: 'all', children: [] } })
       expect(await fieldsTakingNode(ctx, ROW, ANA)).toContain(CLIENT)
     }))
+
+  it('leaves out a field a formula sets, as the empty-field offers do', () =>
+    withWorkspace(async (ctx) => {
+      expect(getBlockProperties(ctx, ROW).find((f) => f.propertyId === ROSTER)?.propertySetBy).toBe('formula')
+      expect(await fieldsTakingNode(ctx, ROW, ANA)).not.toContain(ROSTER)
+    }, withRoster()))
 })

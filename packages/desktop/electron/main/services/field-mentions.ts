@@ -12,12 +12,13 @@ import { nodesTaken } from './nodes-taken.js'
  * The definitions of `holderId`'s fields that accept `nodeId` as a value
  * and don't hold it yet: a field whose values are nodes with no source, or
  * whose source finds the node; a field with fixed options, one of them the node.
+ * A field a variable or a formula sets is left out, as the empty-field offers leave it.
  */
 export async function fieldsTakingNode(ctx: Ctx, holderId: string, nodeId: string): Promise<string[]> {
   const out: string[] = []
   for (const field of getBlockProperties(ctx, holderId)) {
     const defId = field.propertyId
-    if (defId === null || field.hidden === true) continue
+    if (defId === null || field.hidden === true || field.propertySetBy !== null) continue
     if (field.values.some((v) => v.refBlockId === nodeId)) continue
     if ((await nodesTaken(ctx, field, [nodeId], 'run'))?.has(nodeId) === true) out.push(defId)
   }
