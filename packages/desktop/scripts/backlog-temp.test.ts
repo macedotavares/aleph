@@ -7,7 +7,9 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { sweepStaging, withIndex } from './backlog.js'
 
-const left = () => readdirSync(tmpdir()).filter((n) => n.startsWith('aleph-backlog-'))
+// The index's folder was `mkdtempSync('aleph-backlog-')`: the prefix and six characters. Other
+// tests make `aleph-backlog-script-*` folders at the same time, so only that exact form counts.
+const left = () => readdirSync(tmpdir()).filter((n) => /^aleph-backlog-[A-Za-z0-9]{6}$/.test(n))
 const made: string[] = []
 afterEach(() => {
   for (const d of made.splice(0)) rmSync(d, { recursive: true, force: true })
