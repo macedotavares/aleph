@@ -19,9 +19,9 @@ Showing 50 of 869, most imported first.
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 51 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 44 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 43 files
-- `CODE_KIND` (const) packages/shared/src/types/block.ts, 37 files
+- `CODE_KIND` (const) packages/shared/src/types/block.ts, 38 files
 - `Block` (interface) packages/shared/src/types/block.ts, 35 files
-- `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 34 files
+- `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 35 files
 - `newBlockId` (function) packages/shared/src/block-id.ts, 34 files
 - `PrimitiveType` (type) packages/shared/src/types/block.ts, 32 files
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 30 files
@@ -51,9 +51,9 @@ Showing 50 of 869, most imported first.
 - `ERRORS` (const) packages/shared/src/formula/values.ts, 15 files
 - `ReferenceEntry` (interface) packages/shared/src/types/block.ts, 15 files
 - `canonicalTagName` (function) packages/shared/src/tag-name.ts, 15 files
+- `labelOf` (function) packages/shared/src/row-text.ts, 15 files
 - `FormulaResult` (type) packages/shared/src/types/formula.ts, 14 files
 - `calendarLabel` (function) packages/shared/src/calendar-names.ts, 14 files
-- `labelOf` (function) packages/shared/src/row-text.ts, 14 files
 - `GraphSnapshot` (interface) packages/shared/src/types/snapshot.ts, 13 files
 - `QUOTE_KIND` (const) packages/shared/src/types/block.ts, 13 files
 - `hostTimeZone` (function) packages/shared/src/time-zone.ts, 13 files
@@ -66,7 +66,7 @@ Showing 50 of 869, most imported first.
 
 Showing 40 of 124, most imported first.
 
-- `flattenOrgLabel` (function) packages/org/src/links.ts, 19 files
+- `flattenOrgLabel` (function) packages/org/src/links.ts, 20 files
 - `HOME_FILE` (const) packages/org/src/folder.ts, 10 files
 - `OrgBlock` (interface) packages/org/src/types.ts, 10 files
 - `namedByLayout` (function) packages/org/src/folder.ts, 10 files

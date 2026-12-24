@@ -183,7 +183,11 @@ import { listWholeFolder, readOrgTexts } from '../workspace-folder.js'
 // Version 52 (backlog #1862): a value's node written in full under its holder reads the value's own label from its
 // `:VALUE_LABEL:`, where 51 read that key as a field of the node and the value took the node's name. The corpus holds
 // no such key, so the digest stays.
-const RECORDED = { version: 52, digest: '854af3042d817947' }
+// Version 59 (backlog #1930): a formula or a code block written in full as a value reads the value's text as the label
+// its node goes by (`labelOf`), where 52 took the node's whole text, so the corpus's formula value on Invoice 1 reads
+// another text and the digest moves. A value with no row of its own that a row links to stays in its field, where 52
+// filed it in the Library too; the corpus holds no such value.
+const RECORDED = { version: 59, digest: 'ddca319c323adf4a' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 

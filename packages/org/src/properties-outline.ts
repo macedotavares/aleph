@@ -21,8 +21,8 @@
 // The Properties node and the property headings are no blocks: a heading
 // with an `:ID:` is a row, whatever its drawer says.
 
-import { newBlockId, present, now } from '@aleph/shared'
-import { escapeOrgLabel, parsePlacementLine } from './links.js'
+import { CODE_KIND, FORMULA_KIND, labelOf, newBlockId, present, now } from '@aleph/shared'
+import { escapeOrgLabel, flattenOrgLabel, parsePlacementLine } from './links.js'
 import { PROPERTIES_KIND, VALUE_HEADING_KIND, type OrgBlock } from './types.js'
 
 /**
@@ -94,7 +94,9 @@ function foldValue(holder: OrgBlock, key: string, x: OrgBlock, rows: OrgBlock[],
   // escapes a label, so one ending in `]` reads back whole. A value that
   // shows the node under a label of its own keeps it on the node's drawer
   // (`:VALUE_LABEL:`, backlog #1862).
-  holder.properties.push([key, `[[id:${id}][${escapeOrgLabel(x.valueLabel ?? x.content)}]]`])
+  // A formula's or a code block's text is no label: the label that follows it is its name (#1930).
+  const label = x.kind === FORMULA_KIND || x.kind === CODE_KIND ? labelOf(x.content, x.kind, flattenOrgLabel) : x.content
+  holder.properties.push([key, `[[id:${id}][${escapeOrgLabel(x.valueLabel ?? label)}]]`])
   const shift = x.level - (holder.level + 1)
   // The node's own kind is kept beside the marker: a formula value stays a formula through a load.
   const value: OrgBlock = { ...x, id, kind: VALUE_HEADING_KIND, valueKind: x.kind === VALUE_HEADING_KIND ? null : x.kind, level: holder.level + 1 }

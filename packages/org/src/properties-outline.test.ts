@@ -252,6 +252,15 @@ describe('a Properties outline, written', () => {
     expect(present(film).properties.map(([, line]) => parsePropertyValues(line))).toEqual([[[file, DUE]], [[mention, RATING]]])
   })
 
+  it('labels a formula or a code value with the label its node goes by, so the value follows the node (#1930)', () => {
+    const code = `${d(LENA, ':KIND: code\n')}#+begin_src python\nprint("hello")\n#+end_src\n`
+    const [film] = parse(
+      `* A film\n${d(FILM)}${props(`*** rent\n**** Rent =800\n${d(DUE, ':KIND: formula\n')}*** rating\n**** =2*3\n${d(RATING, ':KIND: formula\n')}*** script\n****\n${code}`)}`,
+      ZONE,
+    )
+    expect(present(film).properties.map(([, line]) => parsePropertyValues(line))).toEqual([[['Rent', DUE]], [['2*3', RATING]], [['print("hello")', LENA]]])
+  })
+
   it('reads a title with no definition as its key, as written, as a drawer key is read', () => {
     const read = (title: string) =>
       present(parse(`* A cup\n${d(CUP)}${props(`*** ${title}\n**** blue\n`)}`, ZONE)[0]).properties
