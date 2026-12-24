@@ -118,12 +118,11 @@ test('keys given to Add tag before New tab had them are listed by Add tag alone,
     await page.keyboard.press('Escape')
 
     await openShortcuts(page)
-    await expect(page.getByLabel('New tab keys')).toHaveText('None')
-    await page
-      .locator('.settings-row', { has: page.getByLabel('New tab keys') })
-      .getByRole('button', { name: 'Reset' })
-      .click()
-    await expect(page.getByLabel('New tab keys')).toHaveText(cmdT)
+    // Exact: "Open in new tab" is an action too.
+    const newTabKeys = page.getByLabel('New tab keys', { exact: true })
+    await expect(newTabKeys).toHaveText('None')
+    await page.locator('.settings-row', { has: newTabKeys }).getByRole('button', { name: 'Reset' }).click()
+    await expect(newTabKeys).toHaveText(cmdT)
     await expect(page.getByLabel('Add tag keys')).toHaveText('None')
     await expect(page.locator('.shortcut-notice')).toHaveText(`${cmdT} belonged to Add tag, which has no keys now.`)
   } finally {
