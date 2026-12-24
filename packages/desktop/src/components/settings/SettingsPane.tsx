@@ -5,6 +5,7 @@ import type { SettingsSectionId } from '../../lib/settings-catalog.js'
 import { createPortal } from 'react-dom'
 import { useAppearance } from '../../hooks/useAppearance.js'
 import { useOverlayLeave } from '../../hooks/useOverlayLeave.js'
+import { useEscapeLayer } from '../../hooks/useEscapeLayer.js'
 import { Icon } from '../Icon.js'
 import { Button } from '../buttons/Button.js'
 import { AppearanceSection } from './AppearanceSection.js'
@@ -167,18 +168,9 @@ export function SettingsPane({ onClose, at = null }: { onClose: () => void; at?:
   // with them, so Revert outlasts a visit to another section.
   const draft = useAppearance()
 
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.key !== 'Escape') return
-      // A popover the pane opened (the clippings tag's picker) takes its own
-      // Escape first: the pane's listener runs before it, and closed both.
-      if ('popoverOpen' in document.documentElement.dataset) return
-      e.stopPropagation()
-      onClose()
-    }
-    document.addEventListener('keydown', onKey, true)
-    return () => { document.removeEventListener('keydown', onKey, true) }
-  }, [onClose])
+  // Escape closes the topmost overlay alone: a dialog or popover opened over
+  // the pane takes it first (lib/overlay-stack.ts).
+  useEscapeLayer(onClose)
 
   /* The title bar drags the window: the controls' line over the rail and
      the page's name over the page. Position starts from the CSS-centred

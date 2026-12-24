@@ -18,7 +18,7 @@ import {
   type PublicKeyHex,
   type Statement,
 } from '@aleph/shared'
-import { timeOf, verifyRequest, verifyStatement } from '@aleph/identity'
+import { isPublicKey, requestWordOf, timeOf, verifyRequest, verifyStatement } from '@aleph/identity'
 
 /** The longest label a record carries, in Unicode code points, as a request's. */
 const NAME_LIMIT = 64
@@ -91,6 +91,17 @@ export function requestOf(value: unknown, device: PublicKeyHex): DeviceRequest |
   const made = timeOf(value.requested_at)
   // Checked at its own time, the request is alive by definition: what this checks is its shape and signature.
   return made !== null && verifyRequest(value, made) ? value : null
+}
+
+/**
+ * The request filed under `word` that `value` holds, or null: its own device
+ * signed it, and that device's word is `word` (docs/plans/n1-review2-fixes.md,
+ * section 4.4). Any device whose word it is may file there, so the reader who
+ * needs one device's request checks the device it names.
+ */
+export function requestNamed(value: unknown, word: string): DeviceRequest | null {
+  if (!isRequestShape(value) || !isPublicKey(value.device) || requestWordOf(value.device) !== word) return null
+  return requestOf(value, value.device)
 }
 
 /** Whether a request that passed `requestOf` is alive at `at` (ms): made at most 30 minutes before, and at most 5 minutes after. */

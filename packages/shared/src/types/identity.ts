@@ -9,6 +9,8 @@ export const SIGNING_PREFIX = 'aleph-sig-v1'
 export const RECOVERY_WORD_COUNT = 24
 /** The length of the code a person types to approve another computer. */
 export const APPROVAL_WORD_COUNT = 4
+/** The words a new computer shows: one that names its request, then the four that prove it. */
+export const REQUEST_WORD_COUNT = APPROVAL_WORD_COUNT + 1
 /** How long a request for approval stays alive, in milliseconds (30 minutes). */
 export const REQUEST_LIFE_MS = 30 * 60_000
 /** The allowance for two computers whose clocks disagree, in milliseconds (5 minutes). */
@@ -81,23 +83,23 @@ export interface IdentityDevice {
   approvedAt: string
   thisDevice: boolean
   removedAt: string | null
-}
-/** A request waiting for the person's approval on a computer that holds the key. */
-export interface IncomingRequest {
-  device: PublicKeyHex
-  name: string
-  platform: DevicePlatform
-  requestedAt: string
-  expiresAt: string
-  triesLeft: number
+  /**
+   * A key this computer's data held before a recovery replaced it: the key it
+   * used before, or the key of a computer its data was copied from, which
+   * can't be told apart. False once the key is removed.
+   */
+  earlier: boolean
+  /** This computer has said, with the person's key, that it holds that key, and it has not been removed. This computer's own row also needs the key file here. */
+  holdsKey: boolean
 }
 /** The request this new computer made, with the words it shows. */
 export interface OutgoingRequest {
+  /** Five words: the request's word, which names its file in the folder, then the four that prove it. Empty once it ran out. */
   words: string[]
   expiresAt: string
   expired: boolean
 }
-/** What the Identity page shows. `canShare` is true when the status is `ready` and the sheet is confirmed. `holders` counts the computers with a holder statement and no removal, the same on every computer of the identity once each has read the folder. `locked` is true when a passphrase store is recorded and not unlocked in this run. `folderIdentity` is the identity the open workspace's folder holds and the computer it was made on; both fields are null when more than one person's records are there, or the folder was too large to read whole, since a planted record can't be told from the real one. */
+/** What the Identity page shows. `canShare` is true when the status is `ready` and the sheet is confirmed. `holders` counts the computers with a holder statement and no removal, the same on every computer of the identity once each has read the folder, except that a recovered computer leaves out its `earlier` keys. `locked` is true when a passphrase store is recorded and not unlocked in this run. `folderIdentity` is the identity the open workspace's folder holds and the computer it was made on; both fields are null when more than one person's records are there, or the folder was too large to read whole, since a planted record can't be told from the real one. */
 export type IdentityView =
   | { available: false }
   | {
@@ -120,7 +122,6 @@ export type IdentityView =
       sheetConfirmed: boolean
       canShare: boolean
       devices: IdentityDevice[]
-      requests: IncomingRequest[]
     }
   | { available: true; status: 'unreadable' | 'unavailable'; keyStore: KeyStoreKind }
 /** Why an identity operation refused. */
@@ -142,4 +143,14 @@ export type IdentityFailure =
   | 'unknown-device'
   | 'exists'
 /** The answer of every identity channel. A wrong word or passphrase is a result with a reason and never a thrown error. */
-export type IdentityResult<T = object> = ({ ok: true } & T) | { ok: false; reason: IdentityFailure; word?: number; text?: string; triesLeft?: number }
+export type IdentityResult<T = object> =
+  | ({ ok: true } & T)
+  | {
+      ok: false
+      reason: IdentityFailure
+      word?: number
+      text?: string
+      triesLeft?: number
+      /** With `other-identity` from a recovery: the key the typed words make, and the identity they were held against. Both keys are public. */
+      other?: { typed: PublicKeyHex; expected: PublicKeyHex | null; of: 'computer' | 'workspace' }
+    }

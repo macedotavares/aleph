@@ -9,10 +9,10 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 879, most imported first.
+Showing 50 of 880, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 267 files
-- `now` (function) packages/shared/src/clock.ts, 119 files
+- `now` (function) packages/shared/src/clock.ts, 120 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 104 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 90 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 84 files
@@ -35,9 +35,9 @@ Showing 50 of 879, most imported first.
 - `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 25 files
 - `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 24 files
 - `BlockKind` (type) packages/shared/src/types/block.ts, 24 files
-- `TaskState` (type) packages/shared/src/types/block.ts, 24 files
 - `BlockView` (interface) packages/shared/src/types/view.ts, 23 files
 - `Placement` (interface) packages/shared/src/types/block.ts, 23 files
+- `TaskState` (type) packages/shared/src/types/block.ts, 23 files
 - `formatOrgLink` (function) packages/shared/src/org-label.ts, 23 files
 - `TEMPLATE_KIND` (const) packages/shared/src/types/block.ts, 22 files
 - `PropertyDefinition` (interface) packages/shared/src/types/block.ts, 21 files
@@ -48,13 +48,13 @@ Showing 50 of 879, most imported first.
 - `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 16 files
 - `ValuesMode` (type) packages/shared/src/types/block.ts, 16 files
 - `ERRORS` (const) packages/shared/src/formula/values.ts, 15 files
+- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 15 files
 - `ReferenceEntry` (interface) packages/shared/src/types/block.ts, 15 files
 - `canonicalTagName` (function) packages/shared/src/tag-name.ts, 15 files
 - `FormulaResult` (type) packages/shared/src/types/formula.ts, 14 files
 - `calendarLabel` (function) packages/shared/src/calendar-names.ts, 14 files
 - `labelOf` (function) packages/shared/src/row-text.ts, 14 files
 - `GraphSnapshot` (interface) packages/shared/src/types/snapshot.ts, 13 files
-- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 13 files
 - `QUOTE_KIND` (const) packages/shared/src/types/block.ts, 13 files
 - `hostTimeZone` (function) packages/shared/src/time-zone.ts, 13 files
 - `BlockProperty` (interface) packages/shared/src/types/block.ts, 12 files
@@ -133,7 +133,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1898, most imported first.
+Showing 60 of 1915, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 158 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 144 files
@@ -186,6 +186,7 @@ Showing 60 of 1898, most imported first.
 - `runSteps` (function) packages/desktop/electron/main/services/write-line.ts, 8 files
 - `settleCalendarTags` (function) packages/desktop/electron/main/services/calendar-tags.ts, 8 files
 - `CELL_FORMULA` (const) packages/desktop/electron/main/services/formula-cells.ts, 7 files
+- `Context` (interface) packages/desktop/electron/main/identity/context.ts, 7 files
 - `OrgFileRecord` (interface) packages/desktop/electron/main/org-file-state.ts, 7 files
 - `askAway` (function) packages/desktop/electron/main/workspace-folder.ts, 7 files
 - `completeRows` (function) packages/desktop/electron/main/services/complete-rows.ts, 7 files
@@ -194,11 +195,10 @@ Showing 60 of 1898, most imported first.
 - `liveAmong` (function) packages/desktop/electron/main/services/library-filing.ts, 7 files
 - `renderFolder` (function) packages/desktop/electron/main/org-sync/sync.ts, 7 files
 - `soleLinkTarget` (function) packages/desktop/electron/main/services/canonical.ts, 7 files
-- `takeAwayMade` (function) packages/desktop/electron/main/services/take-away.ts, 7 files
 
 ## packages/desktop/src
 
-Showing 60 of 2070, most imported first.
+Showing 60 of 2082, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 150 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 59 files

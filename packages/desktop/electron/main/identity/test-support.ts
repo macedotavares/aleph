@@ -2,15 +2,17 @@
 // a computer of the person's (its app data, its key store and its service)
 // on a folder that stands for the workspace their computers share.
 
-import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto'
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { SafeStorage } from 'electron'
-import type { DevicePlatform, IdentityView } from '@aleph/shared'
+import type { DevicePlatform, IdentityView, PublicKeyHex } from '@aleph/shared'
 import { signAs, type DeviceSigned } from '@aleph/identity'
 import { folderCarrier } from './folder-carrier.js'
-import { passphraseStore, systemStore, type KeyStore } from './key-store.js'
+import { chooseStore, passphraseStore, systemStore, type KeyStore } from './key-store.js'
 import { IdentityService } from './service.js'
-import { openSealed, readState } from './store.js'
+import { openSealed, readKeystore, readState, UNREADABLE } from './store.js'
 
 // A stand-in for Electron's `safeStorage`, typed as the installed `SafeStorage`
 // so its signatures can't drift from Electron's. It seals with a key of its own,
@@ -97,7 +99,7 @@ export function testComputer(options: ComputerOptions): TestComputer {
 }
 
 /** A service on `dir` and `store`, as the app makes one at each start. */
-export function serviceOn(dir: string, store: KeyStore, options: ComputerOptions): IdentityService {
+function serviceOn(dir: string, store: KeyStore, options: ComputerOptions): IdentityService {
   const { workspace, clock, name, platform = 'mac' } = options
   return new IdentityService({
     dir,
@@ -134,3 +136,97 @@ export async function signedBy(computer: { dir: string; store: KeyStore }, purpo
     opened.secret.wipe()
   }
 }
+
+// Helpers the service tests share.
+
+export const seedOfText = (text: string): Uint8Array => new Uint8Array(createHash('sha256').update(text).digest())
+/** A workspace folder shared by the computers made with `computer`; `roots` collects the folders to remove. */
+export function sharedWorld(
+  roots: string[],
+  clock: () => number,
+): { ws: string; computer: (name: string, more?: Partial<ComputerOptions>) => TestComputer; options: (name: string) => ComputerOptions } {
+  const root = mkdtempSync(join(tmpdir(), 'aleph-identity-service-'))
+  roots.push(root)
+  const ws = join(root, 'workspace')
+  mkdirSync(ws)
+  const options = (name: string): ComputerOptions => ({ root, name, workspace: () => ws, clock })
+  return { ws, options, computer: (name, more = {}) => testComputer({ ...options(name), ...more }) }
+}
+
+export const identityFolder = (ws: string, ...parts: string[]): string => join(ws, '.aleph', 'identity', ...parts)
+export const filesIn = (dir: string): string[] => (existsSync(dir) ? readdirSync(dir) : [])
+
+/** Sets up an identity on `computer`, confirms its sheet unless asked not to, and ticks. Answers the sheet's words. */
+export async function setUp(computer: TestComputer, confirm = true): Promise<string[]> {
+  const made = await computer.service.create(null)
+  if (!made.ok) throw new Error(`set-up refused: ${made.reason}`)
+  if (confirm) {
+    const asked = await computer.service.challenge()
+    if (!asked.ok) throw new Error(`challenge refused: ${asked.reason}`)
+    const confirmed = await computer.service.confirmSheet(asked.ask.map((place) => made.words[place - 1] ?? ''))
+    if (!confirmed.ok) throw new Error(`confirm refused: ${confirmed.reason}`)
+  }
+  await computer.service.tick()
+  return made.words
+}
+
+/** `computer` asks; answers the five words it shows, its request's word first. */
+export async function asks(computer: TestComputer): Promise<string[]> {
+  const asked = await computer.service.ask()
+  if (!asked.ok) throw new Error(`ask refused: ${asked.reason}`)
+  const request = viewIn(await computer.service.view(), 'none').request
+  if (request === null) throw new Error('no request shows')
+  return request.words
+}
+
+/** The device key of the request filed in `ws` under the first of `words`, read from the file. */
+export function deviceAsking(ws: string, words: readonly string[]): PublicKeyHex {
+  const file = identityFolder(ws, 'requests', `${words[0] ?? ''}.json`)
+  const { device } = JSON.parse(readFileSync(file, 'utf8')) as { device: PublicKeyHex }
+  return device
+}
+
+/** `holder` approves `asker` with the five words it shows, and both tick. Answers the asker's device key. */
+export async function approveNew(holder: TestComputer, asker: TestComputer): Promise<PublicKeyHex> {
+  const words = await asks(asker)
+  const approved = await holder.service.approve(words)
+  if (!approved.ok) throw new Error(`approve refused: ${approved.reason}`)
+  await asker.service.tick()
+  await holder.service.tick()
+  const state = readState(asker.dir)
+  if (state === null || state === UNREADABLE) throw new Error('the approval was not taken')
+  return state.device
+}
+
+/**
+ * The next start of the app on `computer`'s app data: a new service on the
+ * store `keystore.json` records. The system's store is a new fake, which
+ * can't open what the first sealed (a reset key store), unless a test gives
+ * `safeStorage` to keep the keys.
+ */
+export async function restart(
+  computer: TestComputer,
+  options: ComputerOptions,
+  safeStorage: FakeSafeStorage = new FakeSafeStorage(),
+): Promise<IdentityService> {
+  const recorded = readKeystore(computer.dir)
+  const store = await chooseStore({ recorded: recorded === UNREADABLE ? null : recorded, safeStorage, platform: 'darwin', env: {} })
+  return serviceOn(computer.dir, store, options)
+}
+
+export function personOf(computer: TestComputer): PublicKeyHex {
+  const state = readState(computer.dir)
+  if (state === null || state === UNREADABLE) throw new Error('no identity')
+  return state.person
+}
+
+/** Writes `value` into the workspace's identity folder, as anyone who can write to the folder could. */
+export function plant(ws: string, path: string[], value: unknown): void {
+  const file = identityFolder(ws, ...path)
+  mkdirSync(join(file, '..'), { recursive: true })
+  writeFileSync(file, JSON.stringify(value))
+}
+
+/** `words` with their last word changed: the words of an approval with one secret word wrong, its request's word kept. */
+export const otherThan = (words: readonly string[]): string[] =>
+  words.map((word, index) => (index === words.length - 1 ? (word === 'zoo' ? 'abandon' : 'zoo') : word))

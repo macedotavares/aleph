@@ -61,7 +61,7 @@ import { CODE_KIND,
   type SnapshotFilter,
   type SnapshotList,
   type SnapshotNode, type SnapshotRun, type SnapshotStopped,
-  type TagColorValue, type BlockView, present, typedPieces, now as clockNow } from '@aleph/shared'
+  type TagColorValue, type BlockView, formatPropertyName, present, typedPieces, now as clockNow } from '@aleph/shared'
 import { placementKey, type SerializeData } from '@aleph/org'
 import { loadSerializeData } from './serialize-data.js'
 import { snapshotDate, snapshotField } from './snapshot-dates.js'
@@ -383,7 +383,7 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
     if (held.length > 0) {
       node.fields = held
       for (const f of held) {
-        if (f.field.startsWith('key:') && !fields.has(f.field)) fields.set(f.field, { name: f.field.slice(4), type: 'free', multi: true })
+        if (f.field.startsWith('key:') && !fields.has(f.field)) fields.set(f.field, { name: f.field.slice(4), label: formatPropertyName(f.field.slice(4)), type: 'free', multi: true })
       }
     }
     const { rows, hidden } = rowsOf(id)

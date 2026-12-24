@@ -120,7 +120,15 @@ describe('the identity channels', () => {
   const DEVICE = 'ab'.repeat(32)
 
   it('the calls with no arguments take none', () => {
-    for (const channel of ['identity:state', 'identity:sheet', 'identity:challenge', 'identity:ask', 'identity:cancel-ask']) {
+    for (const channel of [
+      'identity:state',
+      'identity:sheet',
+      'identity:challenge',
+      'identity:ask',
+      'identity:cancel-ask',
+      'identity:rejoin',
+      'identity:forget-key',
+    ]) {
       expect(refused(channel)).toBeNull()
       expect(refused(channel, 'x')).not.toBeNull()
     }
@@ -134,10 +142,12 @@ describe('the identity channels', () => {
     expect(refused('identity:create', 'a passphrase')).toBeNull()
     expect(refused('identity:create', 5)).not.toBeNull()
     expect(refused('identity:create')).not.toBeNull()
-    expect(refused('identity:recover', 'one two three', null)).toBeNull()
-    expect(refused('identity:recover', 'one two three', 'a passphrase')).toBeNull()
-    expect(refused('identity:recover', 3, null)).not.toBeNull()
-    expect(refused('identity:recover', 'one two three', 4)).not.toBeNull()
+    expect(refused('identity:recover', 'one two three', null, false)).toBeNull()
+    expect(refused('identity:recover', 'one two three', 'a passphrase', true)).toBeNull()
+    expect(refused('identity:recover', 3, null, false)).not.toBeNull()
+    expect(refused('identity:recover', 'one two three', 4, false)).not.toBeNull()
+    expect(refused('identity:recover', 'one two three', null)).not.toBeNull()
+    expect(refused('identity:recover', 'one two three', null, 'yes')).not.toBeNull()
   })
 
   it('take lists of words, and a device by its key', () => {
@@ -150,10 +160,11 @@ describe('the identity channels', () => {
         Array.from({ length: 25 }, () => 'a'),
       ),
     ).not.toBeNull()
-    expect(refused('identity:approve', DEVICE, ['a', 'b', 'c', 'd'])).toBeNull()
-    expect(refused('identity:approve', 'not a key', ['a'])).not.toBeNull()
-    expect(refused('identity:approve', DEVICE.toUpperCase(), ['a'])).not.toBeNull()
-    expect(refused('identity:approve', DEVICE, 'a b c d')).not.toBeNull()
+    // An approval takes the five words alone: the first names the request, so no device is sent.
+    expect(refused('identity:approve', ['a', 'b', 'c', 'd', 'e'])).toBeNull()
+    expect(refused('identity:approve', 'a b c d e')).not.toBeNull()
+    expect(refused('identity:approve', ['a', 3])).not.toBeNull()
+    expect(refused('identity:approve', DEVICE)).not.toBeNull()
     expect(refused('identity:remove', DEVICE)).toBeNull()
     expect(refused('identity:remove', 'abc')).not.toBeNull()
   })

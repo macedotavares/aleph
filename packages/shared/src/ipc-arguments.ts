@@ -139,11 +139,16 @@ const APP_CHANNELS: Record<string, Check> = {
   'identity:sheet': noArguments,
   'identity:challenge': noArguments,
   'identity:confirm-sheet': ([answers]) => identityWords(answers, 'The answers'),
-  'identity:recover': ([text, passphrase]) => identityText(text, 'The recovery sheet') ?? identityTextOrNull(passphrase, 'A passphrase'),
+  'identity:recover': ([text, passphrase, other]) =>
+    identityText(text, 'The recovery sheet') ??
+    identityTextOrNull(passphrase, 'A passphrase') ??
+    (typeof other === 'boolean' ? null : 'Whether to use another identity is yes or no'),
   'identity:ask': noArguments,
   'identity:cancel-ask': noArguments,
-  'identity:approve': ([device, words]) => identityDevice(device) ?? identityWords(words, 'The words'),
+  'identity:approve': ([words]) => identityWords(words, 'The words'),
   'identity:remove': ([device]) => identityDevice(device),
+  'identity:rejoin': noArguments,
+  'identity:forget-key': noArguments,
 }
 
 /** Why a call to an app-level channel is refused, or null: its arguments as the bridge sends them. */

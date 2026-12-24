@@ -8,7 +8,7 @@ import * as ipc from '../lib/identity-ipc.js'
 // the first answer the view is `{ available: false }`, so no Identity entry
 // shows for a frame it may not keep.
 //
-// The view can hold the four words of this computer's own request, which the
+// The view can hold the five words of this computer's own request, which the
 // page shows. Nothing else secret is kept here: the sheet's words, a
 // passphrase and an approval's words travel through a call and its result,
 // and are held by the dialog that asked for them alone.
@@ -69,8 +69,14 @@ export const createIdentity = (passphrase: string | null): Promise<IdentityResul
 export const identitySheetWords = (): Promise<IdentityResult<{ words: string[] }>> => ipc.identitySheet()
 export const sheetChallenge = (): Promise<IdentityResult<{ ask: number[] }>> => ipc.identityChallenge()
 export const confirmSheet = (answers: string[]): Promise<IdentityResult> => thenRefresh(ipc.identityConfirmSheet(answers))
-export const recoverIdentity = (text: string, passphrase: string | null): Promise<IdentityResult> => thenRefresh(ipc.identityRecover(text, passphrase))
+export const recoverIdentity = (text: string, passphrase: string | null, other: boolean): Promise<IdentityResult> =>
+  thenRefresh(ipc.identityRecover(text, passphrase, other))
 export const askToJoin = (): Promise<IdentityResult> => thenRefresh(ipc.identityAsk())
 export const cancelAsking = (): Promise<IdentityResult> => thenRefresh(ipc.identityCancelAsk())
-export const approveDevice = (device: string, words: string[]): Promise<IdentityResult> => thenRefresh(ipc.identityApprove(device, words))
+/** Approves the computer that shows `words`, its request's word first. The result names the computer. */
+export const approveDevice = (words: string[]): Promise<IdentityResult<{ name: string }>> => thenRefresh(ipc.identityApprove(words))
 export const removeDevice = (device: string): Promise<IdentityResult> => thenRefresh(ipc.identityRemove(device))
+/** A removed computer that holds the key gives itself a new device key, vouched for by that key. */
+export const rejoinIdentity = (): Promise<IdentityResult> => thenRefresh(ipc.identityRejoin())
+/** A removed computer that holds the key deletes its copy of it. */
+export const forgetIdentityKey = (): Promise<IdentityResult> => thenRefresh(ipc.identityForgetKey())

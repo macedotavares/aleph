@@ -8,8 +8,21 @@ import { KeepPage } from './WebEmbed.js'
 import { LinkToolbar } from './LinkToolbar.js'
 import { LinkLabelEditor } from './LinkLabelEditor.js'
 
-/** The toolbar over the selected pill, and the Edit link panel; mounted only while one shows. */
-function Overlays({
+/**
+ * Whether the toolbar or Edit link shows. A row at rest shows neither, and
+ * its caller mounts `WebLinkOverlays` only while this holds, so a page of rows
+ * renders no overlay component at all (macedotavares/aleph-backlog#1868).
+ */
+export function webLinkOverlaysOpen(pill: WebLinkPill): boolean {
+  return pill.toolbarPill !== null || pill.webLabelAnchor !== null
+}
+
+/**
+ * The toolbar over the selected pill, and the Edit link panel: mounted only
+ * while `webLinkOverlaysOpen`, so the label editor's hook runs only while a
+ * pill is selected or being edited.
+ */
+export function WebLinkOverlays({
   pill,
   preview,
 }: {
@@ -48,21 +61,6 @@ function Overlays({
       )}
     </>
   )
-}
-
-/**
- * The toolbar and Edit link, which a row at rest does not mount: the label
- * editor's hook runs only while a pill is selected or being edited.
- */
-export function WebLinkOverlays({
-  pill,
-  preview,
-}: {
-  pill: WebLinkPill
-  preview?: { of: (href: string) => 'show' | 'remove' | null; switchOf: (href: string) => void } | undefined
-}) {
-  if (pill.toolbarPill === null && pill.webLabelAnchor === null) return null
-  return <Overlays pill={pill} preview={preview} />
 }
 
 /** Keep page's panel; the page it makes shows through its link (docs/plans/keep-page.md). Null while closed. */

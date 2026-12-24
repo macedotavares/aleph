@@ -159,11 +159,13 @@ declare global {
       identitySheet(): Promise<IdentityResult<{ words: string[] }>>
       identityChallenge(): Promise<IdentityResult<{ ask: number[] }>>
       identityConfirmSheet(answers: string[]): Promise<IdentityResult>
-      identityRecover(text: string, passphrase: string | null): Promise<IdentityResult>
+      identityRecover(text: string, passphrase: string | null, other: boolean): Promise<IdentityResult>
       identityAsk(): Promise<IdentityResult>
       identityCancelAsk(): Promise<IdentityResult>
-      identityApprove(device: string, words: string[]): Promise<IdentityResult>
+      identityApprove(words: string[]): Promise<IdentityResult<{ name: string }>>
       identityRemove(device: string): Promise<IdentityResult>
+      identityRejoin(): Promise<IdentityResult>
+      identityForgetKey(): Promise<IdentityResult>
       onIdentityChanged(callback: () => void): () => void
       setPreviewSite(site: string, answer: boolean | null): Promise<WorkspaceSettings | null>
       linkPreview(url: string): Promise<LinkPreview | null>

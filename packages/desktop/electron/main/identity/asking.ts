@@ -1,9 +1,17 @@
 // Asking, on a new computer (docs/plans/n1-identity.md, section 4.4 and D16).
 // The computer makes a device key and four random words, seals the words in
-// `request.sealed` and writes the request into the workspace's folder, again
-// at each tick while the request is alive, so a write that failed or a file
-// deleted since comes back. At each tick it looks for a record of its key
-// under every person folder, by its path, and takes one only when its
+// `request.sealed` and writes the request into the workspace's folder at
+// `requests/<word>.json`, where `<word>` is its device key's word
+// (docs/plans/n1-review2-fixes.md, section 4.4). It shows five words: that
+// word, which its person types first on the computer that approves, so that
+// computer reads this one file, then the four that prove it. It picks a key
+// whose word no live request in the folder uses, trying up to `KEY_TRIES`
+// keys, and writes its request again at each tick while it is alive, over
+// anything else at its path, so a write that failed, a file deleted since or
+// a file planted there gives way. At each tick it looks for the record that
+// approves its key at `approvals/<its key>.json`, the one path it can name
+// (docs/plans/n1-review2-fixes.md, section 4.3), so no number of names
+// planted in the folder can hide it. It takes the record only when its
 // statement verifies and names its key, and its seal holds under the code key
 // of its words: the seal is what shows that the approver typed them, so a
 // record planted by anyone else is never taken.
@@ -14,6 +22,9 @@
 // passed since it asked, the computer stops taking any approval and forgets
 // the words and their code key. Someone who searched the four words' 44 bits
 // from the request's proof has that long, and no longer, to plant a record.
+// A computer with no identity that gives its request up, by Cancel or at the
+// cut-off, deletes the device key it asked with too, so an approval that
+// arrives later vouches for a key no computer holds.
 //
 // The words never reach the folder. They rest sealed in app data, and are
 // opened for one operation each: to make the code key once, and to show them
@@ -31,7 +42,7 @@ import {
   type OutgoingRequest,
   type PublicKeyHex,
 } from '@aleph/shared'
-import { codeKey, isPublicKey, makeRequest, newSeed, publicKeyOf, randomWords, sealHolds, Secret, stampOf, timeOf } from '@aleph/identity'
+import { codeKey, isPublicKey, makeRequest, newSeed, publicKeyOf, randomWords, requestWordOf, sealHolds, Secret, stampOf, timeOf } from '@aleph/identity'
 import { dropPending, isRefusal, isRemoved, localNow, readLocal, refuse, storeForNew, withSealed, type Context, type Pending } from './context.js'
 import { requestOf } from './documents.js'
 import type { FolderCarrier } from './folder-carrier.js'
@@ -44,8 +55,18 @@ import { removeSealed, removeState, writeKeystore, writeKnown, writeSealed, writ
  */
 export const SYNC_GRACE_MS = 10 * 60_000
 
+/**
+ * How long an approval is taken after its request was made, and kept in the
+ * folder after it was issued: the request's life, the clock allowance and the
+ * sync grace, 45 minutes.
+ */
+export const APPROVAL_WINDOW_MS = REQUEST_LIFE_MS + CLOCK_SKEW_MS + SYNC_GRACE_MS
+
+/** The most device keys a new request tries for a word that no live request in the folder uses; the last is used whatever its path holds. */
+const KEY_TRIES = 8
+
 /** When a waiting computer stops taking an approval of a request made at `at` (ms), by its own clock. */
-const cutOffOf = (at: number): number => at + REQUEST_LIFE_MS + CLOCK_SKEW_MS + SYNC_GRACE_MS
+const cutOffOf = (at: number): number => at + APPROVAL_WINDOW_MS
 
 /** What `request.sealed` holds: the words, when the request was made, the device that made it, and the request it wrote. */
 interface Asked {
@@ -82,29 +103,40 @@ async function openAsked(ctx: Context): Promise<Asked | null> {
 
 /**
  * What the page shows of this computer's request, or null with none (or with
- * the store locked). Once the cut-off dropped it, the page still says that it
- * ran out, with no words.
+ * the store locked): five words, the request's own word first. Once the
+ * cut-off dropped it, the page still says that it ran out, with no words.
  */
 export async function outgoingOf(ctx: Context): Promise<OutgoingRequest | null> {
   const asked = await openAsked(ctx)
   if (asked === null) return ctx.memory.ranOut === null ? null : { words: [], expiresAt: ctx.memory.ranOut, expired: true }
   const ends = asked.at + REQUEST_LIFE_MS
-  return { words: asked.words, expiresAt: stampOf(ends), expired: ctx.clock() > ends }
+  return { words: [requestWordOf(asked.device), ...asked.words], expiresAt: stampOf(ends), expired: ctx.clock() > ends }
 }
 
-/** Deletes this computer's request: its file in the folder, its sealed words, and its code key. */
+/** Deletes the folder's request of `device` and the approval of it: the request is over, taken or given up. */
+function clearFolder(carrier: FolderCarrier | null, device: PublicKeyHex): void {
+  carrier?.deleteRequest(device)
+  carrier?.deleteApproval(device)
+}
+
+/** Deletes this computer's request: its file in the folder and the approval of it, its sealed words, and its code key. */
 export async function forgetRequest(ctx: Context): Promise<void> {
   const device = ctx.memory.pending?.device ?? (await openAsked(ctx))?.device
-  if (device !== undefined) ctx.carrier()?.deleteRequest(device)
+  if (device !== undefined) clearFolder(ctx.carrier(), device)
   removeSealed(ctx.dir, 'request')
   dropPending(ctx.memory)
   ctx.memory.ranOut = null
 }
 
-/** Ends a request past its cut-off: its file, its sealed words and its code key go, and the page says it ran out. */
+/**
+ * Ends a request past its cut-off: its file and the approval of it, its
+ * sealed words and its code key go, and the page says it ran out. A computer
+ * with no identity forgets the device key it asked with, as Cancel does.
+ */
 function endRequest(ctx: Context, device: PublicKeyHex, at: number): void {
-  ctx.carrier()?.deleteRequest(device)
+  clearFolder(ctx.carrier(), device)
   removeSealed(ctx.dir, 'request')
+  if (readLocal(ctx.dir).kind === 'none') removeSealed(ctx.dir, 'device')
   dropPending(ctx.memory)
   ctx.memory.ranOut = stampOf(at + REQUEST_LIFE_MS)
 }
@@ -158,18 +190,20 @@ async function makeAsk(ctx: Context, carrier: FolderCarrier, device: Secret): Pr
 
 /**
  * Asks for approval of this computer. It needs an open workspace, and no
- * identity here other than a removed one, which is forgotten, the person's
- * key with it: the computer asks with a new device key. Keys that can't be
- * read are left for the recovery sheet, since a file that won't open now may
- * open once the key store answers. A request still alive is kept as it is,
- * and written again.
+ * identity here other than a removed one that doesn't hold the key, whose
+ * state is forgotten: the computer asks with a new device key. It never
+ * deletes the person's key (docs/plans/n1-review2-fixes.md, R18): a removed
+ * computer that holds it is refused, and its page offers to use it again or
+ * to forget the key first. Keys that can't be read are left for the recovery
+ * sheet, since a file that won't open now may open once the key store
+ * answers. A request still alive is kept as it is, and written again.
  */
 export async function ask(ctx: Context): Promise<IdentityResult> {
   const carrier = ctx.carrier()
   if (carrier === null) return refuse('no-workspace')
   const local = await localNow(ctx)
   if (local.kind === 'unreadable') return refuse('key-store')
-  if (local.kind === 'identity' && !isRemoved(local.known, local.state.device)) return refuse('exists')
+  if (local.kind === 'identity' && (local.holdsKey || !isRemoved(local.known, local.state.device))) return refuse('exists')
   const store = await storeForNew(ctx.store, null)
   if (isRefusal(store)) return store
   const pending = await pendingOf(ctx)
@@ -178,15 +212,27 @@ export async function ask(ctx: Context): Promise<IdentityResult> {
     return { ok: true }
   }
   await forgetRequest(ctx)
-  if (local.kind === 'identity') {
-    removeState(ctx.dir)
-    removeSealed(ctx.dir, 'person')
-  }
-  const device = new Secret(newSeed())
+  if (local.kind === 'identity') removeState(ctx.dir)
+  const device = freeKey(carrier, ctx.clock())
   try {
     return await makeAsk(ctx, carrier, device)
   } finally {
     device.wipe()
+  }
+}
+
+/**
+ * A new device key whose word no request alive at `at` uses in the folder
+ * (R14), so two computers asking in one workspace don't share a path. After
+ * `KEY_TRIES` keys the last is used whatever its path holds: it writes its
+ * request over what is there, at each tick.
+ */
+function freeKey(carrier: FolderCarrier, at: number): Secret {
+  for (let tries = 1; ; tries++) {
+    const seed = newSeed()
+    const there = carrier.requestAt(requestWordOf(publicKeyOf(seed)), at)
+    if (there === null || !there.alive || tries >= KEY_TRIES) return new Secret(seed)
+    seed.fill(0)
   }
 }
 
@@ -237,29 +283,29 @@ function approves(record: DeviceRecord, pending: Pending): boolean {
 function accept(ctx: Context, carrier: FolderCarrier, record: DeviceRecord, pending: Pending): void {
   writeKnown(ctx.dir, { v: 1, devices: [record], removals: [], holders: [] })
   // An approval comes from a computer whose sheet was confirmed (D15), so it counts as confirmed here too.
-  writeState(ctx.dir, { v: 1, person: record.statement.issuer, device: pending.device, statement: record.statement, sheetConfirmed: true })
-  carrier.deleteRequest(pending.device)
+  writeState(ctx.dir, { v: 1, person: record.statement.issuer, device: pending.device, statement: record.statement, sheetConfirmed: true, earlier: [] })
+  clearFolder(carrier, pending.device)
   removeSealed(ctx.dir, 'request')
   dropPending(ctx.memory)
 }
 
 /**
  * The tick's half on a computer that waits. Past the cut-off it ends the
- * request (`pendingOf`). Before it, it takes an approval when one is there,
- * and otherwise writes its request again while it is alive, or deletes it
- * from the folder once it ran out: a request that ran out still takes an
- * approval made while it was alive, which a slow sync can bring late.
+ * request (`pendingOf`). Before it, it takes the approval at its own key's
+ * path when one is there, and otherwise writes its request again while it is
+ * alive, or deletes it from the folder once it ran out: a request that ran
+ * out still takes an approval made while it was alive, which a slow sync can
+ * bring late.
  */
 export async function awaitApproval(ctx: Context): Promise<void> {
   const pending = await pendingOf(ctx)
   if (pending === null) return
   const carrier = ctx.carrier()
   if (carrier === null) return
-  for (const record of carrier.recordsOf(pending.device)) {
-    if (approves(record, pending)) {
-      accept(ctx, carrier, record, pending)
-      return
-    }
+  const record = carrier.approval(pending.device)
+  if (record !== null && approves(record, pending)) {
+    accept(ctx, carrier, record, pending)
+    return
   }
   if (ctx.clock() <= pending.at + REQUEST_LIFE_MS) carrier.writeRequest(pending.request)
   else carrier.deleteRequest(pending.device)

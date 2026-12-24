@@ -5,6 +5,7 @@ import { format } from 'node:util'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { seedOf } from '@aleph/identity'
 import { chooseStore, type KeyStore } from './key-store'
+import { closeScans, keptScans } from './folder-scan'
 import { openSealed, readKeystore, UNREADABLE } from './store'
 import { FakeSafeStorage, testComputer, viewIn, type TestComputer } from './test-support'
 
@@ -12,6 +13,8 @@ import { FakeSafeStorage, testComputer, viewIn, type TestComputer } from './test
 // (docs/plans/n1-identity.md, section 6): the whole life of an identity runs
 // with the console captured, then every file and every captured line is read
 // for the seeds, the sheet's words, the approval words and the passphrase.
+// Of the five words a new computer shows, the first is public (it names the
+// request's file), so the run looked for is the four secret words after it.
 
 const PASSPHRASE = 'ana-test-passphrase'
 const T0 = Date.parse('2026-12-23T10:00:00Z')
@@ -19,6 +22,8 @@ const roots: string[] = []
 
 afterEach(() => {
   vi.restoreAllMocks()
+  closeScans()
+  expect(keptScans()).toBe(0)
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
 })
 
@@ -109,13 +114,13 @@ describe('what leaves the key store', () => {
     // Asking and approving.
     expect(await b.service.ask()).toEqual({ ok: true })
     const request = viewIn(await b.service.view(), 'none').request
-    const device = viewIn(await a.service.state(), 'ready').requests[0]?.device ?? ''
-    expect(await a.service.approve(device, request?.words ?? [])).toEqual({ ok: true })
+    expect(await a.service.approve(request?.words ?? [])).toEqual({ ok: true, name: 'Ana’s laptop' })
     await b.service.tick()
+    const device = viewIn(await b.service.state(), 'ready').devices.find((row) => row.thisDevice)?.device ?? ''
     // Removing, then recovering on a third computer.
     now += 60_000
     expect(await a.service.remove(device)).toEqual({ ok: true })
-    expect(await c.service.recover(made.words.join(' '), PASSPHRASE)).toEqual({ ok: true })
+    expect(await c.service.recover(made.words.join(' '), PASSPHRASE, false)).toEqual({ ok: true })
     for (const computer of [a, b, c]) await computer.service.tick()
 
     const person = seedOf(made.words.join(' '))
@@ -129,11 +134,11 @@ describe('what leaves the key store', () => {
       ],
       runs: [
         ...runsOf(made.words, 4).map((run) => ({ name: 'four neighbouring words of the sheet', run })),
-        { name: 'the approval words', run: runsOf(request?.words ?? [], 4)[0] ?? '' },
+        { name: 'the approval words', run: runsOf(request?.words.slice(1) ?? [], 4)[0] ?? '' },
       ],
       passphrase: PASSPHRASE,
     }
-    expect(request?.words).toHaveLength(4)
+    expect(request?.words).toHaveLength(5)
 
     // The folder holds what the flows wrote: a record of each computer, and the removal.
     const files = filesUnder(root)

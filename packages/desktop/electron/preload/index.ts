@@ -381,11 +381,13 @@ const api = {
   identitySheet: (): Promise<unknown> => ipcRenderer.invoke('identity:sheet'),
   identityChallenge: (): Promise<unknown> => ipcRenderer.invoke('identity:challenge'),
   identityConfirmSheet: (answers: string[]): Promise<unknown> => ipcRenderer.invoke('identity:confirm-sheet', answers),
-  identityRecover: (text: string, passphrase: string | null): Promise<unknown> => ipcRenderer.invoke('identity:recover', text, passphrase),
+  identityRecover: (text: string, passphrase: string | null, other: boolean): Promise<unknown> => ipcRenderer.invoke('identity:recover', text, passphrase, other),
   identityAsk: (): Promise<unknown> => ipcRenderer.invoke('identity:ask'),
   identityCancelAsk: (): Promise<unknown> => ipcRenderer.invoke('identity:cancel-ask'),
-  identityApprove: (device: string, words: string[]): Promise<unknown> => ipcRenderer.invoke('identity:approve', device, words),
+  identityApprove: (words: string[]): Promise<unknown> => ipcRenderer.invoke('identity:approve', words),
   identityRemove: (device: string): Promise<unknown> => ipcRenderer.invoke('identity:remove', device),
+  identityRejoin: (): Promise<unknown> => ipcRenderer.invoke('identity:rejoin'),
+  identityForgetKey: (): Promise<unknown> => ipcRenderer.invoke('identity:forget-key'),
   onIdentityChanged(callback: () => void): () => void {
     const listener = () => { callback() }
     ipcRenderer.on('identity:changed', listener)

@@ -12,14 +12,17 @@
 // The parts: `own-key.ts` (set-up, the sheet, recovery), `asking.ts` (a new
 // computer's request), `holding.ts` (approving and removing), `tick.ts` (the
 // folder), `view.ts` (the page), with `context.ts` holding what they share
-// and `folder-carrier.ts` the folder's files.
+// and `folder-carrier.ts` the folder's files. `removals.ts` gives the
+// removals a check of a signature takes.
 
 import { createHash } from 'node:crypto'
-import type { IdentityResult, IdentityView, PublicKeyHex } from '@aleph/shared'
+import type { DeviceRemoval, IdentityResult, IdentityView, PublicKeyHex, SignerProof } from '@aleph/shared'
 import { ask, cancelAsk } from './asking.js'
 import { dropPending, refuse, type Context, type IdentityOptions } from './context.js'
+import { closeScans } from './folder-scan.js'
 import { approve, remove } from './holding.js'
-import { challenge, confirmSheet, create, recover, sheet } from './own-key.js'
+import { challenge, confirmSheet, create, forgetKey, recover, rejoin, sheet } from './own-key.js'
+import { removalsFor } from './removals.js'
 import { tick } from './tick.js'
 import { viewOf } from './view.js'
 
@@ -67,9 +70,13 @@ export class IdentityService {
     }, false)
   }
 
-  /** `identity:state`: a tick, then the view. */
+  /**
+   * `identity:state`: a tick, then the view. A key store that refused once is
+   * tried again here, each time the page asks, and never by the timer's tick.
+   */
   state(): Promise<IdentityView> {
     return this.#run(async () => {
+      if (this.#ctx.memory.deviceOpens === false) this.#ctx.memory.deviceOpens = null
       await tick(this.#ctx)
       const view = await viewOf(this.#ctx)
       this.#seen = fingerprint(view)
@@ -110,8 +117,8 @@ export class IdentityService {
   }
 
   /** `identity:recover`. */
-  recover(text: string, passphrase: string | null): Promise<IdentityResult> {
-    return this.#refused(() => recover(this.#ctx, text, passphrase))
+  recover(text: string, passphrase: string | null, other: boolean): Promise<IdentityResult> {
+    return this.#refused(() => recover(this.#ctx, text, passphrase, other))
   }
 
   /** `identity:ask`. */
@@ -124,14 +131,33 @@ export class IdentityService {
     return this.#refused(() => cancelAsk(this.#ctx))
   }
 
-  /** `identity:approve`. */
-  approve(device: PublicKeyHex, words: readonly string[]): Promise<IdentityResult> {
-    return this.#refused(() => approve(this.#ctx, device, words))
+  /** `identity:approve`: the five words the new computer shows. Answers the name its request carries. */
+  approve(words: readonly string[]): Promise<IdentityResult<{ name: string }>> {
+    return this.#refused(() => approve(this.#ctx, words))
   }
 
   /** `identity:remove`. */
   remove(device: PublicKeyHex): Promise<IdentityResult> {
     return this.#refused(() => remove(this.#ctx, device))
+  }
+
+  /** `identity:rejoin`: a removed computer that holds the key vouches for a new device key of its own. */
+  rejoin(): Promise<IdentityResult> {
+    return this.#refused(() => rejoin(this.#ctx))
+  }
+
+  /** `identity:forget-key`: a removed computer that holds the key deletes its copy of it. */
+  forgetKey(): Promise<IdentityResult> {
+    return this.#refused(() => forgetKey(this.#ctx))
+  }
+
+  /**
+   * The removals a check of `signer`'s signature takes: the ones this computer
+   * knows, and the signer's own removal in the open workspace's folder, looked
+   * up by its path now (docs/plans/n1-review2-fixes.md, DF9).
+   */
+  removalsFor(signer: SignerProof): Promise<DeviceRemoval[]> {
+    return this.#run(() => removalsFor(this.#ctx, signer), [])
   }
 
   /** Stops the service: every later call answers as if identity were off, and what memory holds is dropped. */
@@ -142,5 +168,6 @@ export class IdentityService {
     memory.ranOut = null
     memory.challenge = null
     memory.tries.clear()
+    closeScans()
   }
 }

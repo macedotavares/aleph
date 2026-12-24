@@ -56,3 +56,38 @@ private func defaults() -> UserDefaults {
     #expect(FieldsView.tag(bringing: "dues", to: node, in: s) == "club")
     #expect(FieldsView.tag(bringing: "own", to: node, in: s) == nil)
 }
+
+// A property's name in the table reads as the Mac draws it (backlog #1899): the snapshot carries the
+// Mac's title-cased `label`, and the table shows it. shared/fixtures/property-display.json holds the
+// Mac's cases; the Mac's tests hold the snapshot to them.
+
+private func sharedFixture(_ path: String) throws -> Data {
+    let root = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    return try Data(contentsOf: root.appending(path: path))
+}
+
+@Test func aFieldShowsTheNameTheMacShowsIt() throws {
+    struct Cases: Decodable { struct Case: Decodable { let key: String; let shown: String }; let names: [Case] }
+    let cases = try JSONDecoder().decode(Cases.self, from: try sharedFixture("shared/fixtures/property-display.json")).names
+    #expect(!cases.isEmpty)
+    // The snapshot's field as the Mac writes it for each key, read back by the phone.
+    for c in cases where !c.key.isEmpty {
+        let json = try JSONSerialization.data(withJSONObject: ["name": c.key, "label": c.shown, "type": "free", "multi": false])
+        #expect(try JSONDecoder().decode(Field.self, from: json).shownName == c.shown)
+    }
+    // A key no tag defines reads title-cased, not as the lower-case key.
+    let adHoc = Field(name: "expected attendance at the kickoff session", type: "free", multi: true, label: "Expected Attendance At The Kickoff Session")
+    #expect(adHoc.shownName == "Expected Attendance At The Kickoff Session")
+}
+
+@Test func aSnapshotFromBeforeLabelsShowsTheStoredName() throws {
+    let json = try JSONSerialization.data(withJSONObject: ["name": "stage", "type": "free", "multi": false])
+    #expect(try JSONDecoder().decode(Field.self, from: json).shownName == "stage")
+}
+
+@Test func everyFieldInTheMacsSnapshotCarriesItsLabel() throws {
+    let snapshot = try JSONDecoder().decode(GraphSnapshot.self, from: try sharedFixture("shared/fixtures/snapshot.json"))
+    #expect(!snapshot.fields.isEmpty)
+    for (id, field) in snapshot.fields { #expect(field.label != nil, "\(id)") }
+    #expect(snapshot.fields["key:nickname"]?.shownName == "Nickname")
+}

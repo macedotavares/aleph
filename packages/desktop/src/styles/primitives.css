@@ -296,7 +296,7 @@
 
 .input::placeholder,
 .input-box-control::placeholder {
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 .input:hover:not(:focus):not(:disabled),
@@ -356,7 +356,7 @@
 }
 
 .input--bare::placeholder {
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 .input--bare:focus-visible {
@@ -383,7 +383,7 @@
 }
 
 .input--inline::placeholder {
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 .input--inline:focus-visible {
@@ -426,7 +426,7 @@
 }
 
 .input--word:focus::placeholder {
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 
@@ -528,7 +528,7 @@
 .block-tag {
   --tag-wash: color-mix(in oklab, var(--tag-tint, var(--accent)) var(--tag-wash-mix), var(--surface));
   background: var(--tag-wash);
-  color: var(--tag-tint, var(--accent));
+  color: var(--tag-ink, var(--tag-ink-default));
 }
 
 /* A tag chip opens its tag from anywhere on it. On hover the remove cross
@@ -610,7 +610,7 @@
   align-items: flex-start;
   gap: var(--space-3);
   padding: var(--space-6) 0;
-  color: var(--ink-faint);
+  color: var(--ink-muted);
   font-size: var(--type-body-size);
   /* Never italic. It was used once for a placeholder here and reads as an
      apology rather than an invitation. */
@@ -794,7 +794,7 @@
 .toast-action-keys {
   font: inherit;
   font-weight: var(--weight-regular);
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 /* A status's action that has left (a large write's `Cancel` past its last
@@ -1256,7 +1256,7 @@
    that treatment is harder to read than what it replaces. */
 .app-menu-label {
   padding: var(--space-2) var(--space-4) var(--space-3);
-  color: var(--ink-faint);
+  color: var(--ink-muted);
   font-size: var(--type-caption-size);
 }
 
@@ -1368,7 +1368,7 @@
 }
 
 .recent-workspace-dir {
-  color: var(--ink-faint);
+  color: var(--ink-muted);
   font-size: var(--type-caption-size);
 }
 
@@ -1590,7 +1590,7 @@
   flex: none;
   border-radius: var(--radius-sm);
   background: var(--tag-wash);
-  color: var(--tag-tint, var(--accent));
+  color: var(--tag-ink, var(--tag-ink-default));
   font-size: var(--type-body-size);
   font-weight: var(--weight-medium);
 }
@@ -1715,7 +1715,7 @@
   border-radius: var(--radius-xs);
   font: inherit;
   font-size: var(--type-caption-size);
-  color: var(--ink-ghost);
+  color: var(--ink-muted);
   cursor: pointer;
   /* The row's hover darkens the word and pointing at the word itself washes
      it: both fade over `quick` (rule 2). */
@@ -1725,7 +1725,7 @@
 
 .outline-item-row:hover .binding-required-word,
 .property-table-row:hover .binding-required-word {
-  color: var(--ink-muted);
+  color: var(--ink);
 }
 
 .binding-required-word:hover {
@@ -2326,7 +2326,7 @@
   margin: 0;
   font-size: var(--type-caption-size);
   line-height: var(--type-caption-leading);
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 .identity-count {
@@ -2345,6 +2345,20 @@
    motion shortens the token and keeps the fade. */
 .identity-step {
   animation: aleph-fade-in var(--motion-base) var(--ease-out);
+}
+
+/* The two keys a recovery that made another identity shows, one to a line, the
+   keys in the code face. */
+.identity-key-lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: var(--space-4) 0;
+  color: var(--ink);
+}
+
+.identity-key-value {
+  font-family: var(--font-code);
 }
 
 /* The recovery sheet: four columns of six, read down each column, a word's
@@ -2387,7 +2401,7 @@
   min-width: 2ch;
   text-align: right;
   font-variant-numeric: tabular-nums;
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 .recovery-sheet-text {
@@ -2403,7 +2417,7 @@
 }
 
 .btn.shortcut-keys.is-none {
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 /* Which action lost its keys, in the page's lead, read as news. */

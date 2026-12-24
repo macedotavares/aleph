@@ -97,14 +97,16 @@ const OTHERS = [
   'identity:cancel-ask',
   'identity:approve',
   'identity:remove',
+  'identity:rejoin',
+  'identity:forget-key',
 ]
 /** Each channel with arguments the guard accepts. */
 const ARGUMENTS: Record<string, unknown[]> = {
   'identity:unlock': ['a passphrase'],
   'identity:create': [null],
   'identity:confirm-sheet': [['abandon']],
-  'identity:recover': ['abandon', null],
-  'identity:approve': [DEVICE, ['abandon']],
+  'identity:recover': ['abandon', null, false],
+  'identity:approve': [['abandon', 'ability', 'able', 'about', 'above']],
   'identity:remove': [DEVICE],
 }
 
@@ -129,7 +131,7 @@ describe('identity off', () => {
     })
   }
 
-  it('registers all eleven channels, so the bridge never rejects a missing one', () => {
+  it('registers all thirteen channels, so the bridge never rejects a missing one', () => {
     rig(RELEASE_NAME).start()
     expect([...registered.keys()].sort()).toEqual(['identity:state', ...OTHERS].sort())
   })
@@ -151,6 +153,9 @@ describe('identity on', () => {
       expect(made.words).toHaveLength(24)
       expect(await call('identity:sheet')).toMatchObject({ ok: true })
       expect(await call('identity:state')).toMatchObject({ available: true, status: 'ready', sheetConfirmed: false, holdsKey: true })
+      // A computer that stands neither rejoins nor forgets its key: both reach the service and are refused there.
+      expect(await call('identity:rejoin')).toEqual({ ok: false, reason: 'not-holder' })
+      expect(await call('identity:forget-key')).toEqual({ ok: false, reason: 'not-holder' })
       expect(readdirSync(join(r.dataDir, 'identity')).sort()).toContain('state.json')
     })
   }

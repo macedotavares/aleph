@@ -4,17 +4,39 @@
 // an approved computer that doesn't hold the key ("Keep my key here too").
 // The key rests where it was made or typed, and nowhere else (Q1, option A).
 //
+// A removal can't take the key back from a computer that holds it
+// (docs/plans/n1-review2-fixes.md, DF4). A removed computer that still holds
+// it can do two things, each at its person's word: vouch for a new device key
+// of its own with the key it holds (`rejoin`), or delete its copy of the key
+// (`forgetKey`). Nothing else deletes or replaces the key: a new identity is
+// made only where there is none (DF5).
+//
 // A seed is held in a `Secret` and wiped once its operation is done. The
 // sheet's words leave the main process in two answers alone: set-up's, once,
 // and the sheet's own channel on a computer that holds the key.
 
 import { randomInt } from 'node:crypto'
-import { RECOVERY_WORD_COUNT, type DeviceRecord, type IdentityResult } from '@aleph/shared'
+import { RECOVERY_WORD_COUNT, type DeviceRecord, type IdentityResult, type PublicKeyHex } from '@aleph/shared'
 import { makeDeviceStatement, makeHolder, newSeed, publicKeyOf, Secret, seedOf, wordsOf } from '@aleph/identity'
 import { forgetRequest } from './asking.js'
-import { isRefusal, isRemoved, localNow, readLocal, refuse, storeForNew, withSealed, type Context, type Local, type Refusal } from './context.js'
+import {
+  heldBefore,
+  isRefusal,
+  isRemoved,
+  localNow,
+  personBefore,
+  readLocal,
+  refuse,
+  storeForNew,
+  withPersonKey,
+  type Context,
+  type HeldBefore,
+  type Local,
+  type Refusal,
+} from './context.js'
+import { folderIdentityOf } from './folder-identity.js'
 import type { KeyStore } from './key-store.js'
-import { writeKeystore, writeKnown, writeSealed, writeState } from './store.js'
+import { removeSealed, writeKeystore, writeKnown, writeSealed, writeState } from './store.js'
 
 /** How many of the sheet's words a check asks for (D15). */
 const ASKED = 3
@@ -35,6 +57,7 @@ async function writeIdentity(
   store: KeyStore,
   seeds: { person: Uint8Array; device: Uint8Array },
   sheetConfirmed: boolean,
+  before: HeldBefore | null,
 ): Promise<IdentityResult> {
   const keystore = store.record()
   if (keystore === null) return refuse('locked')
@@ -51,8 +74,10 @@ async function writeIdentity(
     const written = await writeSealed(ctx.dir, name, store, bytes)
     if (!written.ok) return refuse(written.reason)
   }
-  writeKnown(ctx.dir, { v: 1, devices: [record], removals: [], holders: [holder] })
-  writeState(ctx.dir, { v: 1, person: statement.issuer, device, statement, sheetConfirmed })
+  // A recovery of the same identity keeps what this computer knew of it: its earlier key's record stays listed, and marked.
+  const known = before?.known ?? { v: 1, devices: [], removals: [], holders: [] }
+  writeKnown(ctx.dir, { v: 1, devices: [record, ...known.devices], removals: known.removals, holders: [holder, ...known.holders] })
+  writeState(ctx.dir, { v: 1, person: statement.issuer, device, statement, sheetConfirmed, earlier: before?.earlier ?? [] })
   ctx.carrier()?.writeHolder(holder)
   ctx.store = store
   ctx.memory.challenge = null
@@ -60,12 +85,18 @@ async function writeIdentity(
   return { ok: true }
 }
 
-/** A new identity from `person`, with a new device key, after forgetting any request this computer made. */
-async function startWith(ctx: Context, store: KeyStore, person: Secret, sheetConfirmed: boolean): Promise<IdentityResult> {
+/**
+ * A new identity from `person`, with a new device key, after forgetting any
+ * request this computer made. A recovery passes what this computer's data held
+ * of the same identity (`heldBefore`), and a set-up passes null.
+ */
+async function startWith(ctx: Context, store: KeyStore, person: Secret, sheetConfirmed: boolean, before: HeldBefore | null): Promise<IdentityResult> {
   await forgetRequest(ctx)
   const device = new Secret(newSeed())
   try {
-    return await person.use((personSeed) => device.use((deviceSeed) => writeIdentity(ctx, store, { person: personSeed, device: deviceSeed }, sheetConfirmed)))
+    return await person.use((personSeed) =>
+      device.use((deviceSeed) => writeIdentity(ctx, store, { person: personSeed, device: deviceSeed }, sheetConfirmed, before)),
+    )
   } finally {
     device.wipe()
   }
@@ -74,14 +105,18 @@ async function startWith(ctx: Context, store: KeyStore, person: Secret, sheetCon
 /** Whether this computer has an identity that stands: one that reads and was not removed. */
 const standing = (local: Local): local is Identity => local.kind === 'identity' && !isRemoved(local.known, local.state.device)
 
-/** Sets up a new identity and answers its 24 words, once. Refused where an identity stands. */
+/**
+ * Sets up a new identity and answers its 24 words, once. Refused wherever
+ * this computer has an identity, a removed one or one whose keys can't be
+ * read included (DF5): only the recovery sheet replaces those.
+ */
 export async function create(ctx: Context, passphrase: string | null): Promise<IdentityResult<{ words: string[] }>> {
-  if (standing(await localNow(ctx))) return refuse('exists')
+  if ((await localNow(ctx)).kind !== 'none') return refuse('exists')
   const store = await storeForNew(ctx.store, passphrase)
   if (isRefusal(store)) return store
   const person = new Secret(newSeed())
   try {
-    const made = await startWith(ctx, store, person, false)
+    const made = await startWith(ctx, store, person, false, null)
     return made.ok ? { ok: true, words: person.use(wordsOf) } : made
   } finally {
     person.wipe()
@@ -109,13 +144,34 @@ async function keepKeyHere(ctx: Context, local: Identity, person: Secret, passph
 }
 
 /**
+ * Holds the typed key against what this computer knows before a recovery
+ * writes anything (docs/plans/n1-review2-fixes.md, DF6): the person its
+ * `state.json` names, else the open workspace's folder, where the typed key
+ * should have a record or the folder should hold no identity. One wrong word
+ * in 24 still makes a valid sheet about once in 256 slips. Null when they
+ * agree or there is nothing to hold it against, else the refusal that shows
+ * both keys.
+ */
+function disagreement(ctx: Context, typed: PublicKeyHex): Refusal | null {
+  const before = personBefore(ctx.dir)
+  if (before !== null) return before === typed ? null : refuse('other-identity', { other: { typed, expected: before, of: 'computer' } })
+  const carrier = ctx.carrier()
+  if (carrier === null || carrier.listRecords(typed).length > 0) return null
+  const made = folderIdentityOf(carrier)
+  return made === null ? null : refuse('other-identity', { other: { typed, expected: made.person, of: 'workspace' } })
+}
+
+/**
  * Brings the identity back from the typed sheet. On a computer with no
  * identity, or one that can't be read or was removed, the words make the
  * person's key and a new device key, and the sheet counts as confirmed. On
  * an approved computer without the key, the words must be its person's, and
- * the computer becomes one that holds it.
+ * the computer becomes one that holds it. Elsewhere, words that make another
+ * identity than the computer's or the workspace's write nothing and answer
+ * both keys, until the person sends them again with `other` true, which
+ * starts the typed identity here with nothing kept of the other.
  */
-export async function recover(ctx: Context, text: string, passphrase: string | null): Promise<IdentityResult> {
+export async function recover(ctx: Context, text: string, passphrase: string | null, other: boolean): Promise<IdentityResult> {
   const seed = seedOf(text)
   if (!(seed instanceof Uint8Array)) {
     const { reason, word, text: typed } = seed
@@ -125,8 +181,13 @@ export async function recover(ctx: Context, text: string, passphrase: string | n
   try {
     const local = await localNow(ctx)
     if (standing(local)) return await keepKeyHere(ctx, local, person, passphrase)
+    const typed = person.use(publicKeyOf)
+    const differs = other ? null : disagreement(ctx, typed)
+    if (differs !== null) return differs
     const store = await storeForNew(ctx.store, passphrase)
-    return isRefusal(store) ? store : await startWith(ctx, store, person, true)
+    if (isRefusal(store)) return store
+    // The device key the data held is not removed by itself: it may be another computer's, whose data was copied here (Remove asks first).
+    return await startWith(ctx, store, person, true, heldBefore(ctx.dir, typed))
   } finally {
     person.wipe()
   }
@@ -142,7 +203,7 @@ function holder(ctx: Context): Identity | Refusal {
 export async function sheet(ctx: Context): Promise<IdentityResult<{ words: string[] }>> {
   const local = holder(ctx)
   if (isRefusal(local)) return local
-  const opened = await withSealed(ctx, 'person', wordsOf)
+  const opened = await withPersonKey(ctx, local.state.person, wordsOf)
   return opened.ok ? { ok: true, words: opened.value } : opened
 }
 
@@ -178,10 +239,61 @@ export async function confirmSheet(ctx: Context, answers: readonly string[]): Pr
   const ask = ctx.memory.challenge
   if (ask === null) return refuse('expired')
   if (answers.length !== ask.length) return refuse('word-count')
-  const checked = await withSealed(ctx, 'person', (seed) => firstMismatch(wordsOf(seed), ask, answers))
+  const checked = await withPersonKey(ctx, local.state.person, (seed) => firstMismatch(wordsOf(seed), ask, answers))
   if (!checked.ok) return checked
   if (checked.value !== null) return refuse('wrong-words', { word: checked.value })
   writeState(ctx.dir, { ...local.state, sheetConfirmed: true })
+  ctx.memory.challenge = null
+  return { ok: true }
+}
+
+/** This computer's identity when it was removed and still holds the key, else the refusal. */
+function removedHolder(ctx: Context): Identity | Refusal {
+  const local = readLocal(ctx.dir)
+  return local.kind === 'identity' && isRemoved(local.known, local.state.device) && local.holdsKey ? local : refuse('not-holder')
+}
+
+/**
+ * "Use this computer again": a removed computer that holds the key vouches,
+ * with that key, for a new device key of its own, and becomes one of the
+ * person's computers again. It writes `device.sealed`, then `known.json` with
+ * the new record and holder statement, then `state.json` with the new device,
+ * keeping the rest of the state (`earlier` included). The removed key stays
+ * removed.
+ */
+export async function rejoin(ctx: Context): Promise<IdentityResult> {
+  const local = removedHolder(ctx)
+  if (isRefusal(local)) return local
+  if (ctx.store.locked()) return refuse('locked')
+  const device = new Secret(newSeed())
+  try {
+    const key = device.use(publicKeyOf)
+    const at = ctx.clock()
+    const made = await withPersonKey(ctx, local.state.person, (seed) => ({ statement: makeDeviceStatement(seed, key, at), holder: makeHolder(seed, key, at) }))
+    if (!made.ok) return made
+    const written = await device.use((seed) => writeSealed(ctx.dir, 'device', ctx.store, seed))
+    if (!written.ok) return refuse(written.reason)
+    const { statement, holder } = made.value
+    const record: DeviceRecord = { v: 1, statement, name: ctx.deviceName, platform: ctx.platform, seal: null }
+    writeKnown(ctx.dir, { ...local.known, devices: [record, ...local.known.devices], holders: [holder, ...local.known.holders] })
+    writeState(ctx.dir, { ...local.state, device: key, statement })
+    ctx.carrier()?.writeHolder(holder)
+    ctx.memory.deviceOpens = true
+    return { ok: true }
+  } finally {
+    device.wipe()
+  }
+}
+
+/**
+ * "Forget my key here": a removed computer that holds the key deletes its
+ * copy of it. It is then a removed computer like any other, which asks for
+ * approval again.
+ */
+export function forgetKey(ctx: Context): IdentityResult {
+  const local = removedHolder(ctx)
+  if (isRefusal(local)) return local
+  removeSealed(ctx.dir, 'person')
   ctx.memory.challenge = null
   return { ok: true }
 }

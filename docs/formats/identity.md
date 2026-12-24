@@ -90,8 +90,8 @@ followed by the seed. The public key is the last 32 bytes of the SPKI export,
 whose prefix is `302a300506032b6570032100`. Signing is `crypto.sign(null, bytes, key)`
 and checking is `crypto.verify(null, bytes, key, signature)`.
 
-**The code key** is made from the four words a new computer shows. It is
-PBKDF2-HMAC-SHA256 over the four words in lower case joined by single spaces,
+**The code key** is made from the four secret words a new computer shows after
+its request's word. It is PBKDF2-HMAC-SHA256 over the four words in lower case joined by single spaces,
 with the salt `aleph-approval-v1`, a newline, and the device's public key in
 hexadecimal, at 600,000 rounds, 32 bytes long. Every HMAC is compared in constant
 time. The code key is used for the request's `proof` and the record's `seal`, and
@@ -162,83 +162,146 @@ the workspace:
 
 ```
 .aleph/identity/
-  requests/<device>.json
+  requests/<word>.json
+  approvals/<device>.json
   <person>/devices/<device>.json
   <person>/removals/<device>.json
   <person>/holders/<device>.json
 ```
 
-- `requests/<device>.json` holds a request. Its author deletes it once it is
-  approved, cancelled or expired. No other computer deletes it.
+- `requests/<word>.json` holds a request. `<word>` is the request's word: the
+  word of the recovery sheet's list at the index that the first 11 bits of the
+  SHA-256 of the device's public key give. The new computer shows it before its
+  four secret words, and its person types all five on the computer that
+  approves. The request's author deletes the file once the request is approved,
+  cancelled or expired, and while the request is alive it writes the request
+  back over anything else at that path. No other computer deletes it.
+- `approvals/<device>.json` holds the record that approves `<device>`: a copy of
+  the one under the person's folder, at a path the new computer can work out
+  before it knows who the person is. The computers of the person write it for
+  45 minutes after the approval, while the request stands in the folder. The
+  computer it is addressed to deletes it once it has taken the approval or given
+  up, and a computer of the person deletes it once the 45 minutes have passed.
 - `<person>/devices/<device>.json` holds a record.
 - `<person>/removals/<device>.json` holds a removal statement.
 - `<person>/holders/<device>.json` holds a holder statement. A computer writes its
-  own when the identity is made on it, when it is recovered on it, and when the
-  sheet is typed into an approved computer so that it holds the key too.
+  own when the identity is made on it, when it is recovered on it, when the
+  sheet is typed into an approved computer so that it holds the key too, and
+  when a removed computer that holds the key makes itself a new device key.
 
-`<device>` and `<person>` are public keys in hex. The folder holds public material
-alone: no seed, no word and no passphrase is ever written there.
+`<device>` and `<person>` are public keys in hex, and `<word>` is one of the
+list's 2,048 words. The folder holds public material alone: no seed, no secret
+word and no passphrase is ever written there. A request's word is worked out
+from a public key, so it tells a reader nothing the request doesn't.
 
 A file is written once, and a file that holds a valid document is never
 rewritten, so two computers never contend for one and a sync service has nothing
 to merge. A file that fails the reader's check holds no document: a writer with a
-valid document for that path writes over it, through a staged file renamed into
-place, so a file planted at a path cannot keep a document out. Nothing is written
-over a file that a sync service keeps online only. A reader ignores a file whose
-name disagrees with its content, whose signature fails, or that is larger than
-4,096 bytes (a record is about 600).
+valid document for that path writes over it, so a file planted at a path cannot
+keep a document out. Nothing is written over a file that a sync service keeps
+online only. A reader ignores a file whose name disagrees with its content, whose
+signature fails, or that is larger than 4,096 bytes (a record is about 600).
 
-### How a reader keeps a hostile folder cheap
+### How a file is read and written
 
-Anyone who can write to the folder can fill it with names, so a reader looks a
-document up by its path wherever it knows the path, and lists a folder only for
-what it can't name beforehand:
+Anyone who can write to the folder can put a link, a pipe or a very large file
+where a document belongs, so a reader trusts nothing about a file before it has
+the file open:
 
-- A computer that waits for its approval looks for
-  `<person>/devices/<its own key>.json` under every folder whose name is a key.
-- A computer of the person looks up the removal and the holder statement of each
-  device it knows of, at `<person>/removals/<device>.json` and
-  `<person>/holders/<device>.json`. The devices it knows of are the person's own,
-  since only the person key signs a record.
-- It lists `requests/` and `<person>/devices/`, because a new request or a new
-  computer's record has a name no one knew before. A listing gives at most 200
-  documents, and only documents that passed the check count toward them, so names
-  that hold nothing never hide a document.
+- It takes the stat of the name itself, so a link is seen as a link, and it opens
+  nothing but a plain file of at most 4,096 bytes.
+- It opens the file without following a link and without waiting (`O_NOFOLLOW`
+  and `O_NONBLOCK`, where the system has them), takes the stat again from the open
+  file, and reads at most 4,097 bytes.
+- A file that a sync service keeps online only is never opened. The reader asks
+  the service for it, at most once a minute, and reads the path as holding nothing
+  until the file is back.
+
+A writer never leaves the folder:
+
+- It makes each folder of a path one level at a time, and stops when a level is a
+  link or a file.
+- It checks that the folder it is about to write in is, by its real path, the one
+  under the workspace's `.aleph/identity/`.
+- It creates a file in the mode that fails when anything stands at the name, a
+  link included. To write over a file that holds no document, it creates a staged
+  file with a random name in the same mode and renames it into place.
+
+### What a reader finds, and how soon
+
+Anyone who can write to the folder can fill it with names. So a document that a
+reader needs by a deadline sits at a path the reader can work out, and is read by
+that path, whatever else the folder holds:
+
+- A computer that waits for its approval reads `approvals/<its own key>.json`.
+- A computer that approves reads `requests/<word>.json`, from the first of the
+  five words its person types. It lists no requests, and shows nothing of a
+  request before the words prove it.
+- A computer of the person reads the removal and the holder statement of each
+  device it knows of, at their paths. The devices it knows of are the person's
+  own, since only the person key signs a record.
+- A check of a signature reads the signer's removal at
+  `<issuer>/removals/<device>.json`, beside the removals the computer already
+  knows.
+
+These lookups are never refused for a pass's allowance, because what a computer
+can name is bounded by the person's own devices.
+
+A document that no reader can name beforehand is found by a listing: a computer
+the person approved elsewhere, under `<person>/devices/`, and a removal of a
+computer this one never heard of, under `<person>/removals/`. One pass of a
+listing examines at most 4,096 names, reads at most 64 files it holds no verdict
+for, and asks a sync service about at most 8. The listing then keeps its place,
+and the next pass goes on from there, never past a name it could not examine.
+One cycle through a folder takes its names divided by 4,096, plus its unread
+files divided by 64, in passes, counted from the moment the names stop changing.
+Someone who keeps writing names can hold a listing back for as long as they keep
+writing, and someone who deletes a file keeps it from every reader. Nothing with
+a deadline rests on a listing, and a check of a signature never does.
 
 The desktop keeps each file's verdict, the document it held or none, with the
 file's stat (its inode, size and time), and reads a file again only once its stat
-changes. An unchanged folder then costs one stat per file. One pass over the
-folder (a tick makes at most three: the waiting computer's, the exchange and the
-page's) examines at most 4,096 names, each name listed and each path looked up,
-and reads at most 64 files it holds no verdict for. Past either limit the pass
-stops reading and reports that it is incomplete, and the next pass goes on from
-the verdicts the last one kept. The lookups by path run before any listing, so a
-flood of names cannot use the budget up before them. A folder that holds more
-than 4,096 names is read in part, and someone who plants that many can hide what
-lies past them, as someone who deletes a file can.
+changes. An unchanged folder then costs one stat per file.
 
 On a computer with no identity, the page says which computer made the
 workspace's identity only when one person alone has a record there that stands
-and the folder was read whole. A record is signed by its own person, so anyone
-can plant one under a key of their own and backdate it: when two compete, the
-page says that the workspace has an identity and names no computer.
+and the folder was read whole. Those listings start again at each pass and keep
+no place, because nothing waits on them. A record is signed by its own person, so
+anyone can plant one under a key of their own and backdate it: when two compete,
+or when the folder is too full to read whole in one pass, the page says that the
+workspace has an identity and names no computer.
 
 ### The life of a request
+
+A new computer shows five words. The first is its request's word, which is
+public and names the request's file. The other four are the secret that the
+request's `proof` and the record's `seal` are made from, as above. The new
+computer picks a device key whose word no live request in the folder uses,
+trying up to 8 keys.
 
 A request is alive for 30 minutes after `requested_at`, with 5 minutes of
 allowance for clocks that disagree. An approver allows 5 wrong codes for one
 request, after which the request is dead and the new computer asks again with new
 words. While its request is alive, the new computer writes it again at each tick,
-so a write that failed or a file deleted since comes back.
+over anything else at its path, so a write that failed, a file deleted since, or a
+file planted there gives way to the request.
+
+Someone who can write to the folder can plant a request of their own at another's
+path. The typed words then fail against it, which costs one of the planted
+request's tries and none of the real one's, and the real request is back at the
+new computer's next tick. Someone who plants it again at every tick keeps the
+approval from happening, as someone who deletes the request at every tick does.
 
 The new computer judges its approval's time by its own clock. A record's
 `issued_at` is chosen by whoever signed it, so it bounds nothing on its own. The
 new computer takes an approval until 45 minutes after it asked: the request's 30
 minutes, the 5 minutes of allowance, and 10 more for a sync service that brings
-an approval late. Then it stops, deletes its request and forgets the words and
-their code key, and its page says that the request ran out. Someone who works out
-the four words from the request's `proof` has those 45 minutes to plant a record,
-and no longer.
+an approval late. Then it stops, deletes its request, its approval's file and the
+device key it asked with, forgets the words and their code key, and its page says
+that the request ran out. An approval that arrives after that vouches for a key no
+computer holds, and its record stays in the person's list until the person
+removes it. Someone who works out the four words from the request's `proof` has
+those 45 minutes to plant a record, and no longer.
 
 ## On each computer
 
@@ -248,9 +311,56 @@ operating system's key store or by a passphrase the person typed; the public
 statement that approves this computer; and the union of the records, removals and
 holder statements it has seen. A person key made or typed on one computer stays
 there. Another computer gets a statement from an approval and never the key,
-unless its person types the recovery sheet into it. The desktop picks the key
+unless its person types the recovery sheet into it.
+
+A computer counts as holding the person key when its app data holds the sealed key
+and the holder statements it knows include one for its own device. Before each use
+it checks that the key it opened makes the person its state names, and it signs
+nothing when the two differ. A sealed key left by a set-up that never finished is
+therefore never used.
+
+A removal can't take the person key back from a computer that holds it. It makes
+what that computer signs with its device key refused, and no more. A removed
+computer that still holds the key can do two things, each at its person's word. It
+can vouch for a new device key of its own with the key it holds, which makes it one
+of the person's computers again. It can delete its copy of the person key, after
+which it is a removed computer like any other and asks for approval again. Asking
+for approval never deletes a key.
+
+When the recovery sheet brings an identity back to a computer whose keys can't
+be read (a reset key store, a damaged sealed file, or another computer's data
+copied over), the computer keeps the records, removals and holder statements its
+data knew of that identity, and remembers the device key its data held in
+`state.json`'s `earlier` list. A state with no `earlier` field has none. Aleph
+can't tell this computer's own earlier key from the key of the computer its data
+was copied from, which may still be in use, so nothing removes that key by
+itself: the Identity page marks its row until it is removed, and its Remove asks
+first. On that computer the earlier key no longer counts among the computers that
+hold the person key, since a reset store or damaged data loses it for good, so the
+page says when this computer alone holds it. The desktop picks the key
 store once the app is ready, because the operating system's store reports itself
 unavailable before then.
+
+Before a recovery writes anything, the computer holds the key that the typed words
+make against the person its `state.json` names. When it has no state that reads, it
+holds the key against the open workspace's folder: the typed key should have a
+record there, or the folder should hold no identity. When they disagree it writes
+nothing and shows both keys, because one wrong word still makes a valid sheet about
+once in 256 slips. It goes on only at its person's second word, and then starts as
+the typed identity with nothing kept of the other.
+
+A key store that refused once is asked again each time the Identity page asks for
+the state, and never by the timer.
+
+## What the folder tells its readers
+
+The folder's documents are public material, and whoever can read the workspace
+folder reads them: the person's public key, each computer's name and system, when
+each was approved and removed, and which computers hold the person key. Until
+phase 4 a workspace folder is one person's. A folder shared with other people
+tells each of them all of this about every person who opens it with an identity.
+Which workspace carries a person's devices, and which of these facts it carries,
+is decided with sharing, in phase 4.
 
 ## Not yet
 
