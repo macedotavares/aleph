@@ -42,11 +42,11 @@ Showing 50 of 859, most imported first.
 - `TEMPLATE_KIND` (const) packages/shared/src/types/block.ts, 22 files
 - `PropertyDefinition` (interface) packages/shared/src/types/block.ts, 21 files
 - `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 18 files
+- `BlockProperty` (interface) packages/shared/src/types/block.ts, 17 files
 - `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 17 files
 - `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 17 files
 - `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 17 files
 - `ValuesMode` (type) packages/shared/src/types/block.ts, 16 files
-- `BlockProperty` (interface) packages/shared/src/types/block.ts, 15 files
 - `ERRORS` (const) packages/shared/src/formula/values.ts, 15 files
 - `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 15 files
 - `ReferenceEntry` (interface) packages/shared/src/types/block.ts, 15 files
@@ -57,10 +57,10 @@ Showing 50 of 859, most imported first.
 - `GraphSnapshot` (interface) packages/shared/src/types/snapshot.ts, 13 files
 - `QUOTE_KIND` (const) packages/shared/src/types/block.ts, 13 files
 - `hostTimeZone` (function) packages/shared/src/time-zone.ts, 13 files
+- `FieldAddress` (interface) packages/shared/src/types/block.ts, 12 files
 - `ListWindow` (interface) packages/shared/src/types/list-window.ts, 12 files
 - `rankByWords` (function) packages/shared/src/search-words.ts, 12 files
 - `CalendarDay` (interface) packages/shared/src/types/calendar-day.ts, 11 files
-- `FieldAddress` (interface) packages/shared/src/types/block.ts, 11 files
 
 ## packages/org
 
@@ -198,13 +198,13 @@ Showing 60 of 1839, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2018, most imported first.
+Showing 60 of 2024, most imported first.
 
-- `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 150 files
-- `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 57 files
-- `Icon` (function) packages/desktop/src/components/Icon.tsx, 51 files
-- `useDataVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 50 files
-- `historyStore` (const) packages/desktop/src/services/history/history-store.ts, 48 files
+- `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 152 files
+- `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 58 files
+- `Icon` (function) packages/desktop/src/components/Icon.tsx, 52 files
+- `useDataVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 51 files
+- `historyStore` (const) packages/desktop/src/services/history/history-store.ts, 49 files
 - `useOutlinerContext` (function) packages/desktop/src/contexts/OutlinerContext.tsx, 44 files
 - `useTopicVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 34 files
 - `useNavigationContext` (function) packages/desktop/src/contexts/NavigationContext.tsx, 30 files
@@ -221,10 +221,10 @@ Showing 60 of 2018, most imported first.
 - `useCollapseContext` (function) packages/desktop/src/contexts/CollapseContext.tsx, 16 files
 - `EmptyState` (function) packages/desktop/src/components/EmptyState.tsx, 15 files
 - `setCursorAt` (function) packages/desktop/src/lib/editor-dom.ts, 15 files
+- `useTopicVersions` (function) packages/desktop/src/contexts/DataVersion.tsx, 15 files
 - `CollapsibleBody` (function) packages/desktop/src/components/CollapsibleBody.tsx, 14 files
 - `getCursorOffset` (function) packages/desktop/src/lib/editor-dom.ts, 14 files
 - `useShowBlocks` (function) packages/desktop/src/contexts/DataVersion.tsx, 14 files
-- `useTopicVersions` (function) packages/desktop/src/contexts/DataVersion.tsx, 14 files
 - `DataVersionContext` (const) packages/desktop/src/contexts/DataVersion.tsx, 13 files
 - `SettingsGroup` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 13 files
 - `SettingsRow` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 13 files
@@ -233,6 +233,8 @@ Showing 60 of 2018, most imported first.
 - `flushTextEdit` (function) packages/desktop/src/services/history/text-edit-coalesce.ts, 12 files
 - `parseSoleLink` (function) packages/desktop/src/lib/render-links.ts, 12 files
 - `setEditorContent` (function) packages/desktop/src/lib/editor-dom.ts, 12 files
+- `PickerItem` (interface) packages/desktop/src/components/picker/PickerPopover.tsx, 11 files
+- `PickerPopover` (function) packages/desktop/src/components/picker/PickerPopover.tsx, 11 files
 - `Switch` (function) packages/desktop/src/components/buttons/Switch.tsx, 11 files
 - `bridgeBump` (function) packages/desktop/src/services/data-version-bridge.ts, 11 files
 - `historyScope` (function) packages/desktop/src/lib/history-scope.ts, 11 files
@@ -241,11 +243,10 @@ Showing 60 of 2018, most imported first.
 - `GraphRun` (type) packages/desktop/src/components/graph-view/run.ts, 10 files
 - `GraphShape` (interface) packages/desktop/src/lib/held-graph.ts, 10 files
 - `MOTION` (const) packages/desktop/src/lib/motion.ts, 10 files
-- `PickerItem` (interface) packages/desktop/src/components/picker/PickerPopover.tsx, 10 files
-- `PickerPopover` (function) packages/desktop/src/components/picker/PickerPopover.tsx, 10 files
 - `RowsModel` (class) packages/desktop/src/lib/visible-rows.ts, 10 files
 - `SPRING` (const) packages/desktop/src/lib/motion.ts, 10 files
 - `useChildren` (function) packages/desktop/src/hooks/useChildren.ts, 10 files
+- `useHoldReveal` (function) packages/desktop/src/contexts/RevealGate.tsx, 10 files
 - `useRowShape` (function) packages/desktop/src/components/outline-item/useRowShape.tsx, 10 files
 - `useWorkspaceSetting` (function) packages/desktop/src/lib/workspace-settings.ts, 10 files
 - `AppView` (type) packages/desktop/src/contexts/NavigationContext.tsx, 9 files
@@ -259,4 +260,3 @@ Showing 60 of 2018, most imported first.
 - `setCursorAtEnd` (function) packages/desktop/src/lib/editor-dom.ts, 9 files
 - `tagTintVar` (function) packages/desktop/src/lib/tag-tint.ts, 9 files
 - `typeHeldKeysInto` (function) packages/desktop/src/lib/held-keys.ts, 9 files
-- `useDismiss` (function) packages/desktop/src/hooks/useDismiss.ts, 9 files

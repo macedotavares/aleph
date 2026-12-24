@@ -86,6 +86,11 @@ interface AddBlockRowProps {
    * own, the focus keeper's at the page's end (2026-10-18).
    */
   makesRow?: boolean | undefined
+  /**
+   * A control at the row's right end, beside it: an empty property's mark
+   * (backlog #1784). The row is a button, which can't hold another.
+   */
+  end?: ReactNode
 }
 
 /** A row's own editor, the one a made row puts the caret in: no title. */
@@ -97,7 +102,7 @@ const isRowEditor = (el: HTMLElement) => el.dataset.blockId !== undefined && el.
 // `layout="position"` and `layoutDependency` match BlockRowShell, so when a
 // click inserts a block above it the "+" slides down with the sibling rows,
 // and it stays put when anything else moves it.
-export function AddBlockRow({ onAdd, label, onType, focusOnMount, arrowStop, focusKey, escapeTo, placeholder, onPrevCell, onAttachFiles, stopKey, makesRow = false }: AddBlockRowProps) {
+export function AddBlockRow({ onAdd, label, onType, focusOnMount, arrowStop, focusKey, escapeTo, placeholder, onPrevCell, onAttachFiles, stopKey, makesRow = false, end }: AddBlockRowProps) {
   const ctx = useOutlinerContext()
   const rowRef = useRef<HTMLDivElement>(null)
   // A typable row is a keyboard stop in the visible-rows model, listed by
@@ -194,7 +199,7 @@ export function AddBlockRow({ onAdd, label, onType, focusOnMount, arrowStop, foc
 
   return (
     <motion.div
-      className="outline-item"
+      className={end === undefined ? 'outline-item' : 'outline-item outline-item-add-ends'}
       layout="position"
       layoutDependency={travel}
       transition={SPRING.row}
@@ -252,6 +257,7 @@ export function AddBlockRow({ onAdd, label, onType, focusOnMount, arrowStop, foc
           <span className="outline-item-add-label outline-item-add-placeholder">{placeholder}</span>
         )}
       </div>
+      {end}
 
       {menuAt !== null && onAttachFiles !== undefined && (
         <ContextMenu x={menuAt.x} y={menuAt.y} onClose={() => { setMenuAt(null) }} className="block-context-menu">
