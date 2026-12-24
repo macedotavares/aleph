@@ -20,7 +20,7 @@
 // two can't disagree on a byte.
 
 import { formatInverseFor, formatPartOfFor } from './tag-field-settings.js'
-import { CODE_KIND, present, QUOTE_KIND, dateOfId, fnv1a32, formatCoverLink, formatOrgLink, labelOf, readDayHeading, readMonthHeading, readYearHeading, yearOfId } from '@aleph/shared'
+import { CODE_KIND, calendarOrder, present, QUOTE_KIND, dateOfId, fnv1a32, formatCoverLink, formatOrgLink, labelOf, readDayHeading, readMonthHeading, readYearHeading, yearOfId } from '@aleph/shared'
 import { formatAliases } from './aliases.js'
 import { ANCHOR_FILE, HOME_FILE, isQuietNode, libraryFile, monthFile, ownLinesAsTop, quietTop, yearFile } from './folder.js'
 import { flattenOrgLabel } from './links.js'
@@ -68,6 +68,10 @@ function isEmptyCalendarSubtree(
   data: SerializeData,
   subtrees: SubtreeCache | undefined,
 ): boolean {
+  // Words that name no date at their depth, which only an edit outside Aleph
+  // puts there, are a row (backlog #1970).
+  const content = data.blocks.get(blockId)?.[0] ?? ''
+  if (content.trim() !== '' && calendarOrder(depth, content) === null) return false
   if (data.linkedIds.has(blockId)) return false
   if (data.notes.has(blockId)) return false
   if (data.clonedCanonical.has(blockId)) return false
