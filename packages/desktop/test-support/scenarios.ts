@@ -31,7 +31,7 @@ import { createLinkTarget, linkUnlinkedMention } from '../electron/main/services
 import { applyStepOps } from '../electron/main/services/connection-tools.js'
 import type { Ctx } from '../electron/main/services/context.js'
 import { dissolveLibraryNode, undissolveLibraryNode } from '../electron/main/services/library-dissolve.js'
-import { createPlacement } from '../electron/main/services/placement-edits.js'
+import { createPlacement, movePlacement } from '../electron/main/services/placement-edits.js'
 import { getOrCreateDate } from '../electron/main/services/calendar-dates.js'
 import { runMigrations, seedIfNeeded } from '../electron/main/db/index.js'
 import { applyRestoreReceipt, restoreVersion } from '../electron/main/history/restore.js'
@@ -68,6 +68,7 @@ import { blockLabel } from '../electron/main/services/code-blocks.js'
 import { makeKeptPage } from '../electron/main/services/keep-page.js'
 import { namePlaceHere, setPlaceQuiet, stampMadeAt } from '../electron/main/services/places.js'
 import {
+  DAY,
   DETAIL,
   DIRECTOR,
   DONE,
@@ -773,6 +774,28 @@ const WALK_FINDS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check: C
       check('a value typed in its field, and picked by another row under a label of its own')
       removeValue(ctx, typed, true)
       check('the typed value taken out: the node lives in the other row’s field alone, under that label')
+    },
+  ],
+  // A value with no row of its own lives under the holder whose id sorts first outside its own subtree: a row under
+  // it that holds it is passed over until it moves out, and with no holder outside left the Library files it (#1993, #1994).
+  [
+    'after a value held by a row under it, its first holder cleared, that row moved out, and the last holder outside cleared (#1993)',
+    (ctx, check) => {
+      const field = (holder: string) => ({ id: fieldRowId(holder, DIRECTOR), blockId: holder, propertyId: DIRECTOR })
+      const first = addPropertyValue(ctx, field(STEP), 'Brief', null)
+      const brief = present(first.refBlockId)
+      const inside = createBlock(ctx, 'Part of the brief', null, brief, 'a0')
+      const insideValue = addPropertyValue(ctx, field(inside.block.id), 'Brief', brief).id
+      const detail = addPropertyValue(ctx, field(DETAIL), 'Brief', brief).id
+      check('a value held by its first holder, a row under it and another row')
+      removeValue(ctx, first.id, true)
+      check('its first holder cleared: the row under it is passed over, though its id sorts first')
+      movePlacement(ctx, inside.placement.id, DAY, 'zz')
+      check('that row moved to a day: the value lives under it now')
+      addPropertyValue(ctx, field(createBlock(ctx, 'Another part', null, brief, 'a1').block.id), 'Brief', brief)
+      removeValue(ctx, detail, true)
+      removeValue(ctx, insideValue, true)
+      check('the last holder outside cleared: the Library files it')
     },
   ],
   // A field's drawer writes the tags with a heading of their own before those with a switch alone, and a load

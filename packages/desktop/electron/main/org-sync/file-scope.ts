@@ -37,6 +37,7 @@ import {
 } from '@aleph/org'
 import { readMonthHeading, readYearHeading, zonedInstant, present } from '@aleph/shared'
 import { statement } from '../db/statements.js'
+import { firstLiveFieldHolder, reachingRoot } from '../services/node-places.js'
 import { SerializeModel, globalsChanged, liveDefinitionIds, readGlobals, type FileScope, type Globals } from './serialize-data.js'
 import { readIndexZone } from '../org-file-state.js'
 import { TextParts, type OrgText } from './text-parts.js'
@@ -81,11 +82,6 @@ class Unscoped extends Error {}
 /** A walk with no text to take subtrees from. */
 const HOLDS_NONE = (): boolean => false
 
-/** `setValueHeadings`' holder of the value `id`: its first live holder by id, the value itself aside. */
-const firstHolderOf = (id: string): string =>
-  'SELECT MIN(bp.block_id) FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id JOIN blocks b ON b.id = bp.block_id ' +
-  `WHERE v.ref_block_id = ${id} AND bp.block_id != ${id} AND bp.block_id NOT IN (SELECT block_id FROM trash)`
-
 /**
  * The files at `paths` as a full render writes them, each read and rendered
  * alone: a text, or null for a file the render writes nothing to. Null when
@@ -116,9 +112,10 @@ class IndexWalk {
   protected readonly placesOf = new Map<string, Place[]>()
   protected readonly trashed = new Set<string>()
   protected defs: Set<string> | null = null
+  /** The home of each value this walk asked about (`firstLiveFieldHolder`): a write can move any of them. */
+  protected readonly homes = new Map<string, string | null>()
   private readonly childrenOf: Statement
   protected readonly rowOf: Statement
-  protected readonly firstHolder: Statement
   /** The zone the index read the files' times in, which cuts the Library's months. */
   protected readonly zone: string
 
@@ -126,7 +123,6 @@ class IndexWalk {
     this.zone = readIndexZone(db)
     this.childrenOf = statement(db, 'SELECT block_id FROM placements WHERE parent_id = ? AND block_id NOT IN (SELECT block_id FROM trash) ORDER BY position, rowid', { pluck: true })
     this.rowOf = statement(db, 'SELECT content FROM blocks WHERE id = ?', { pluck: true })
-    this.firstHolder = statement(db, firstHolderOf('?'), { pluck: true })
   }
 
   /** Whether the writer puts `id` under `parent` as a placement line: its canonical place is elsewhere. */
@@ -188,7 +184,7 @@ class IndexWalk {
     return this.trashed.has(id)
   }
 
-  /** The writer's `reachable`: Root, a live block placed under one that is, or a value with no place whose first live holder is (#1930). */
+  /** The writer's `reachable`: Root, a live block placed under one that is, or a value with no place whose home is (#1930, #1993). */
   protected reaches(id: string): boolean {
     if (this.reachable.has(id)) return true
     if (this.unreachable.has(id)) return false
@@ -199,18 +195,17 @@ class IndexWalk {
   private settleReach(ids: readonly string[]): void {
     const open = ids.filter(id => !this.reachable.has(id) && !this.unreachable.has(id))
     if (open.length === 0) return
-    const reached = new Set(
-      statement(
-        this.db,
-        'WITH RECURSIVE up(start, id) AS (SELECT value, value FROM json_each(@open) ' +
-          'UNION SELECT up.start, p.parent_id FROM up JOIN placements p ON p.block_id = up.id ' +
-          'WHERE up.id != @root AND p.parent_id IS NOT NULL AND up.id NOT IN (SELECT block_id FROM trash) ' +
-          `UNION SELECT up.start, (${firstHolderOf('up.id')}) FROM up WHERE up.id != @root AND up.id NOT IN (SELECT block_id FROM trash) ` +
-          'AND NOT EXISTS (SELECT 1 FROM placements q WHERE q.block_id = up.id AND q.parent_id IS NOT NULL)) SELECT DISTINCT start FROM up WHERE id = @root',
-        { pluck: true },
-      ).all({ open: JSON.stringify(open), root: ROOT_BLOCK_ID }) as string[],
-    )
+    const reached = reachingRoot(this.db, open, id => this.home(id))
     for (const id of open) (reached.has(id) ? this.reachable : this.unreachable).add(id)
+  }
+
+  /** The value `id`'s home, asked once a walk: a value its holders write is asked once by each. */
+  protected home(id: string): string | null {
+    const known = this.homes.get(id)
+    if (known !== undefined) return known
+    const home = firstLiveFieldHolder(this.db, id)
+    this.homes.set(id, home)
+    return home
   }
 
   protected definitions(): Set<string> {
@@ -326,11 +321,11 @@ export class IndexFiles extends IndexWalk {
         const file = this.headingFile(p.parent, depth + 1)
         if (file !== null) return file
       }
-      // A value with no place of its own, written in full in its first live
-      // holder's Properties outline (docs/plans/fields-as-rows.md).
+      // A value with no place of its own, written in full in its home's
+      // Properties outline (docs/plans/fields-as-rows.md, #1993).
       if (this.places(id).length > 0) return null
-      const holder = this.firstHolder.get(id, id) as string | null | undefined
-      return holder === null || holder === undefined ? null : this.headingFile(holder, depth + 1)
+      const holder = this.home(id)
+      return holder === null ? null : this.headingFile(holder, depth + 1)
     }
     const parent = this.canonical(id) ?? present(parents[0])
     return this.fileStartedUnder(id, parent) ?? (parent === ROOT_BLOCK_ID ? HOME_FILE : this.headingFile(parent, depth + 1))
@@ -897,6 +892,7 @@ class FileScopeWalk extends IndexWalk {
   ): { requests: FileRequest[]; empty: string[]; scope: FileScope } {
     for (const set of [this.blocks, this.parents, this.visited, this.ahead, this.aheadValues]) set.clear()
     this.valueHeadings.clear()
+    this.homes.clear()
     const requests: FileRequest[] = []
     const empty: string[] = []
     this.held = held
@@ -1151,7 +1147,7 @@ class FileScopeWalk extends IndexWalk {
 
   /**
    * A value `holder` holds, written in full in its Properties outline when it
-   * has no place of its own and `holder` is its first live holder
+   * has no place of its own and `holder` is its home (`firstLiveFieldHolder`)
    * (docs/plans/fields-as-rows.md): its heading, its outline and its rows.
    * The cut keys none of it under `holder` (a property heading stands
    * between), so its list is read whole.
@@ -1159,7 +1155,7 @@ class FileScopeWalk extends IndexWalk {
   private valueHeading(ref: string, holder: string): void {
     if (ref === holder || !this.hasRow(ref) || this.isTrashed(ref)) return
     if (this.places(ref).length > 0) return
-    if (this.firstHolder.get(ref, ref) !== holder) return
+    if (this.home(ref) !== holder) return
     const list = this.valueHeadings.get(holder)
     if (list === undefined) this.valueHeadings.set(holder, [ref])
     else if (!list.includes(ref)) list.push(ref)

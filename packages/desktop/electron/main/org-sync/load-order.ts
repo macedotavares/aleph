@@ -21,6 +21,7 @@ import type { Database, Statement } from 'better-sqlite3'
 import { ANCHOR_FILES, ANCHOR_IDS } from '@aleph/org'
 import { HOME_BLOCK_ID, PROPERTIES_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID } from '@aleph/shared'
 import { IndexFiles } from './file-scope.js'
+import { firstLiveFieldHolder } from '../services/node-places.js'
 
 /** One level of a key: the kind of place first, then where in it, compared in turn. */
 type Step = ReadonlyArray<number | string>
@@ -135,15 +136,15 @@ export class LoadOrder extends IndexFiles {
     return [...above, file === null ? [ROWS, 0, ...at] : [FILES, fileRank(file), ...at]]
   }
 
-  /** A block no place the walk reaches holds: under a value's heading, or a value written in its first live holder's outline. */
+  /** A block no place the walk reaches holds: under a value's heading, or a value written in its home's outline (`firstLiveFieldHolder`). */
   private unreached(id: string, depth: number): Step[] | null {
     for (const p of this.places(id)) {
       const path = this.below(id, p.parent, depth)
       if (path !== null) return path
     }
     if (this.places(id).length > 0) return null
-    const holder = this.firstHolder.get(id, id) as string | null | undefined
-    if (holder === null || holder === undefined) return null
+    const holder = firstLiveFieldHolder(this.db, id)
+    if (holder === null) return null
     const above = this.path(holder, depth + 1)
     const value = this.valueIn.get(holder, id) as [number, number, number, number] | undefined
     if (above === null || value === undefined) return null
