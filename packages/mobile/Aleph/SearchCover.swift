@@ -1,20 +1,49 @@
 import SwiftUI
 
-/// Search (docs/plans/m5-phone-search.md): a field at the foot of the page,
-/// focused as it opens, and the nodes whose text, other names or note hold
-/// the words typed, in Cmd+F's order, each drawn as its row with what it
-/// found marked, its tags and path under it. A tap opens its page; Back
-/// returns here with the words kept.
-struct SearchPage: View {
+/// Search over a page (backlog #1889): while the bottom bar's field is in use,
+/// as the system has it, the results cover the page, fading in and out.
+struct SearchCover: View {
+    /// The design system's `base` and `quick` (docs/design-system.md, Motion).
+    static let base = 0.18, quick = 0.12
+
+    /// The words in the page's field.
+    @Binding var query: String
+
+    @Environment(\.isSearching) private var isSearching
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack {
+            if isSearching {
+                SearchResults(query: $query)
+                    .transition(.opacity)
+            }
+        }
+        // Motion rule 4: the results arrive over `base` and leave over `quick`; Reduce Motion takes `quick` both
+        // ways, a fade alone either way.
+        .animation(.easeOut(duration: isSearching && !reduceMotion ? Self.base : Self.quick), value: isSearching)
+    }
+
+    /// While search's words are built after the workspace opens (backlog #1812): how far it has come, and what
+    /// was typed meanwhile, whose results appear by themselves once it's done.
+    static func gettingReady(_ progress: (done: Int, of: Int)?, typed: String) -> String {
+        guard let progress else { return "Search is getting ready…" }
+        let count = "Search is getting ready: \(progress.done.formatted()) of \(progress.of.formatted()) nodes."
+        return typed.isEmpty ? count : count + " The nodes holding “\(typed)” appear once it’s done."
+    }
+}
+
+/// Search's results (docs/plans/m5-phone-search.md): the nodes whose text,
+/// other names or note hold the words typed, in Cmd+F's order, each drawn as
+/// its row with what it found marked, its tags and path under it. They cover
+/// the page Search was opened on, which stays under them; a tap opens a
+/// result's page over both, and Back returns here with the words and the
+/// scroll kept.
+private struct SearchResults: View {
+    @Binding var query: String
+
     @Environment(Graph.self) private var graph
 
-    #if DEBUG
-    @State private var query = UserDefaults.standard.string(forKey: "AlephSearch") ?? ""
-    #else
-    @State private var query = ""
-    #endif
-    @State private var presented = false
-    @State private var started = false
     /// The results' column, which sets how much a result's four lines hold.
     @State private var width: CGFloat = 0
 
@@ -24,7 +53,7 @@ struct SearchPage: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 if !graph.search.isReady {
-                    line(Self.gettingReady(graph.searchProgress, typed: typed))
+                    line(SearchCover.gettingReady(graph.searchProgress, typed: typed))
                 } else if typed.isEmpty {
                     line("Nodes whose text, other names or note hold the words you type appear here.")
                 } else if found.results.isEmpty {
@@ -53,19 +82,9 @@ struct SearchPage: View {
             .outlineType()
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-        .navigationTitle("Search")
-        .staleLine()
-        .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $query, isPresented: $presented, prompt: "Search nodes…")
-        .autocorrectionDisabled()
-        .textInputAutocapitalization(.never)
         .scrollDismissesKeyboard(.immediately)
-        .onAppear {
-            if !started {
-                started = true
-                presented = true
-            }
-        }
+        // The page's own ground, so the page under it is hidden whole.
+        .background(Color(uiColor: .systemBackground), ignoresSafeAreaEdges: .all)
         #if DEBUG
         .task(id: query) {
             let clock = ContinuousClock()
@@ -75,14 +94,6 @@ struct SearchPage: View {
             log(String(format: "search \"%@\": %d of %d, %.2f ms", query, result.results.count, result.total, ms))
         }
         #endif
-    }
-
-    /// While search's words are built after the workspace opens (backlog #1812): how far it has come, and what
-    /// was typed meanwhile, whose results appear by themselves once it's done.
-    static func gettingReady(_ progress: (done: Int, of: Int)?, typed: String) -> String {
-        guard let progress else { return "Search is getting ready…" }
-        let count = "Search is getting ready: \(progress.done.formatted()) of \(progress.of.formatted()) nodes."
-        return typed.isEmpty ? count : count + " The nodes holding “\(typed)” appear once it’s done."
     }
 
     private func line(_ text: String) -> some View {
