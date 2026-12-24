@@ -12,7 +12,8 @@ const answers = (method: string, args: unknown[], calls: Recorder['calls']): unk
   if (method === 'addPropertyValue') return { id: 'pv-new' }
   // An outline edit answers each op: a text whose labels changed nothing, null.
   if (method === 'applyOutlineEdit') return { receipts: (args[0] as { ops: OutlineOp[] }).ops.map(() => null) }
-  if (method === 'dissolveLibraryNode') return { ...EMPTY_RECEIPT, copies: [{ copyId: 'fresh' }] }
+  // A delete again makes each value's plain node afresh.
+  if (method === 'dissolveLibraryNode') return { ...EMPTY_RECEIPT, values: [{ valueId: 'v1', plainId: 'fresh', label: 'Alpha' }] }
   // A Restore again from the Trash takes the row and field afresh.
   if (method === 'restoreFromTrash') return { joinedInto: null, relinked: null, from: { ...FROM, holderId: 'row-again' } }
   // A paste put back places its clones again under fresh placements.
@@ -513,11 +514,11 @@ describe('historyStore', () => {
       await historyStore.undo()
       expect(recorder.calls.at(-1)).toEqual({ method: 'undissolveLibraryNode', args: [EMPTY_RECEIPT] })
       await historyStore.redo()
-      expect(recorder.calls.at(-1)).toEqual({ method: 'dissolveLibraryNode', args: ['n1', false] })
+      expect(recorder.calls.at(-1)).toEqual({ method: 'dissolveLibraryNode', args: ['n1'] })
       await historyStore.undo()
       expect(recorder.calls.at(-1)).toEqual({
         method: 'undissolveLibraryNode',
-        args: [{ ...EMPTY_RECEIPT, copies: [{ copyId: 'fresh' }] }],
+        args: [{ ...EMPTY_RECEIPT, values: [{ valueId: 'v1', plainId: 'fresh', label: 'Alpha' }] }],
       })
     })
   })

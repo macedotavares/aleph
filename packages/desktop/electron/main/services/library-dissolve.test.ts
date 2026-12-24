@@ -11,7 +11,8 @@ import { join } from 'node:path'
 import { FILE_FORMULA_OPTIONS, formatOrgLink, formulaStoredText, linkPieces } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
-import { serializeWorkspace } from '../org-sync/sync.js'
+import { renderWorkspace, serializeWorkspace } from '../org-sync/sync.js'
+import { renderTrash } from '../org-sync/trash-render.js'
 import type { Ctx } from './context.js'
 import { dissolveLibraryNode, libraryNodeUsage, undissolveLibraryNode } from './library-dissolve.js'
 import { getBlockProperties } from './block-properties.js'
@@ -49,12 +50,12 @@ ${drawer(PROPERTIES)}*** client
 ${drawer(CLIENT, ':TYPE: free\n:MULTI: false\n')}*** status
 ${drawer(STATUS, ':TYPE: free\n:MULTI: false\n')}`
 
-function withCtx<T>(fn: (ctx: Ctx) => T | Promise<T>, source = SOURCE): Promise<T> {
+function withCtx<T>(fn: (ctx: Ctx) => T | Promise<T>, source = SOURCE, trash?: string): Promise<T> {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-library-dissolve-'))
   const db = openDatabase(dir)
   return (async () => {
     try {
-      loadWorkspace(db, source)
+      loadWorkspace(db, source, trash === undefined ? {} : { trash })
       return await fn({ db, requestOrgSync: () => {} })
     } finally {
       db.close()
@@ -74,12 +75,23 @@ describe('deleting a Library row', () => {
     })
   })
 
-  it('writes files a load reads back as they are', async () => {
-    const text = await withCtx((ctx) => {
+  it('writes files a load reads back as they are, the Trash’s file with them', async () => {
+    // The node's own row goes to the Trash with it, and a row still links it:
+    // a load of the folder without the Trash's file would make it a stub.
+    const saved = await withCtx((ctx) => {
       dissolveLibraryNode(ctx, ALPHA)
-      return serializeWorkspace(ctx.db)
+      const out = renderWorkspace(ctx.db)
+      return { text: out.text, trash: renderTrash(ctx.db, out.written).text }
     })
-    expect(await withCtx((ctx) => serializeWorkspace(ctx.db), text)).toBe(text)
+    const again = await withCtx(
+      (ctx) => {
+        const out = renderWorkspace(ctx.db)
+        return { text: out.text, trash: renderTrash(ctx.db, out.written).text }
+      },
+      saved.text,
+      saved.trash,
+    )
+    expect(again).toEqual(saved)
   })
 
   it('undo puts the node, its tags, its Library entry, its places, its mention and its value back', async () => {
