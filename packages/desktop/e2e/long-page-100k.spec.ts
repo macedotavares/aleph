@@ -24,9 +24,9 @@ const LONG = 'a1955000-0000-4000-b000-000000000001'
  * both, which a build with #1955's fix does not meet yet. TEMPORARY bounds, until the costs still owed at this
  * size are fixed: the worst that build took at the 1st and the 50th Enter (1,513 ms from Enter to the next key,
  * a hold of 987 ms, on 2026-12-24), with a quarter's margin. Owed: Related reading the page's whole subtree at
- * each semantic pass that names the page (`services/related.ts`, about 0.8 s a hold), the save rendering the
- * whole 100,000-row file (E30, 0.33 to 0.53 s), and the translator's read of the index's whole list at each
- * write (E46, about 0.1 s). Once they are fixed, both bounds go back to 250 ms.
+ * each semantic pass that names the page (`services/related.ts`, about 0.8 s a hold, backlog #1976) and the
+ * save rendering the whole 100,000-row file (E30, 0.33 to 0.53 s, backlog #1977). The translator's read of the
+ * index's whole list (E46, about 0.1 s) is gone since #1978. Once both are fixed, the bounds go back to 250 ms.
  */
 const ANSWER_MS = 1_900
 const HOLD_MS = 1_250
