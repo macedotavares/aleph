@@ -41,6 +41,8 @@ export function renameNotice(result: WorkspaceRenameResult, folderName: string |
       return `${kept}Aleph can’t rename a link, or the top folder of a disk.`
     case 'unnamable':
       return `${kept}nothing in the name can be part of a folder’s name.`
+    case 'unsaved':
+      return `${kept}a save failed. Press Enter in this field to try again.`
     case 'failed':
       return `${kept}${systemReason(result.detail)}.`
   }

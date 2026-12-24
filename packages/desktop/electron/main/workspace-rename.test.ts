@@ -10,6 +10,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSyn
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { present } from '@aleph/shared'
+import { updateBlock } from './services/block-edits.js'
 import { writeFolderText } from './org-sync/test-support.js'
 import { loadConfig, saveConfig } from './config.js'
 import { deviceIdIn } from './document/device.js'
@@ -22,13 +23,15 @@ import { HISTORY_REPO } from './history/workspace-history.js'
 import { GIT } from '../../test-support/session-waits.js'
 
 // A refused rename of the folder, for the case the system says no: `refuse` names the path whose rename fails.
-const fsHold = vi.hoisted(() => ({ refuse: null as string | null }))
+const fsHold = vi.hoisted(() => ({ refuse: null as string | null, refuseInto: null as string | null }))
 vi.mock('node:fs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs')>()
   return {
     ...actual,
     renameSync: (from: string, to: string) => {
       if (fsHold.refuse !== null && from === fsHold.refuse) throw Object.assign(new Error('operation not permitted'), { code: 'EPERM' })
+      // The last save's landing in the folder, refused: the disk full, or the file locked.
+      if (fsHold.refuseInto !== null && to.startsWith(fsHold.refuseInto)) throw Object.assign(new Error('no space left on device'), { code: 'ENOSPC' })
       actual.renameSync(from, to)
     },
   }
@@ -57,6 +60,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date(2026, 9, 8, 9, 0, 5))
   restarts = 0
   fsHold.refuse = null
+  fsHold.refuseInto = null
 })
 
 afterEach(() => {
@@ -236,6 +240,27 @@ describe('the folder stays, the name is set (#1694)', () => {
     expect(loadConfig(app())).toEqual({ workspaceDir: notes(), recentWorkspaces: [notes()] })
     expect(deviceIdIn(workspaceIndexPath(app(), notes()))).toBe(device)
     expect(readWorkspaceSettings(notes()).name).toBe('Studio')
+  })
+})
+
+describe('a last save that fails stops the rename (#1946)', () => {
+  it('leaves the folder where it is, the name set and the session open, when the last save can’t land', async () => {
+    const s = await start()
+    saveConfig(app(), { workspaceDir: notes(), recentWorkspaces: [notes()] })
+    updateBlock(present(s.getCtx()), NOTE, 'Typed just before the rename', null)
+    fsHold.refuseInto = notes()
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const result = rename(s, 'Studio')
+    error.mockRestore()
+    fsHold.refuseInto = null
+
+    expect(result).toEqual({ folder: 'kept', why: 'unsaved' })
+    expect(folders()).toEqual(['Notes'])
+    expect(readWorkspaceSettings(notes()).name).toBe('Studio')
+    expect(s.getStatus()).toMatchObject({ status: 'ready', dir: notes() })
+    expect(s.getCtx()).not.toBeNull()
+    expect(loadConfig(app())).toEqual({ workspaceDir: notes(), recentWorkspaces: [notes()] })
+    expect(restarts).toBe(0)
   })
 })
 

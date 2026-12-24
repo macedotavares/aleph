@@ -69,6 +69,8 @@ export type WorkspaceRenameWhy =
   | 'unmovable'
   /** Nothing of the name can be a folder's. */
   | 'unnamable'
+  /** The last save before the move failed: nothing moved, so no edit is left behind. */
+  | 'unsaved'
   /** The system refused the move: `detail` holds its reason. */
   | 'failed'
 
