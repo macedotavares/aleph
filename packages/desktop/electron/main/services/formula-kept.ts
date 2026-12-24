@@ -73,6 +73,7 @@ import { ColumnView, sameEverywhere } from './formula-column-view.js'
 import { Readers } from './formula-readers.js'
 import { KeptAncestors } from './formula-ancestors.js'
 import { readAcross, snapshotFormula } from './formula-snapshot-reads.js'
+import { SLICE_MS, Slice } from './formula-slices.js'
 import { WriteHold } from './write-hold.js'
 import type { Ctx, FieldsAcross } from './context.js'
 
@@ -82,8 +83,6 @@ const WHOLE_LIST = 500
 const MOVED_ROWS = 2_000
 /** A whole read past this length goes to the search thread, where there is one. */
 const THREAD_LIST = 5_000
-/** The first build yields to the event loop between formulas once a slice has run this long, ms. */
-const SLICE_MS = 8
 
 /** What a change set names that the keeper reads; `formulaRows` and `formulaDefs` the drain's own (FX4 2.12: the properties). */
 export type FormulaChanges = Pick<ChangeSet, 'results' | 'all'> & FieldChanges & { formulaRows?: readonly string[] }
@@ -770,11 +769,11 @@ export class FormulaKeeper implements KeeperReads {
           resolve()
           return
         }
-        const start = performance.now()
+        const time = new Slice()
         column.out = false
         let stuck = false
         const waiting = this.waitingOn(key)
-        while (column.stale > 0 && !stuck && performance.now() - start <= SLICE_MS) {
+        while (column.stale > 0 && !stuck && time.fits()) {
           const before = column.stale
           this.workRows(ctx, { list, column, d }, column.staleRows(64), waiting)
           worked ||= column.stale < before
