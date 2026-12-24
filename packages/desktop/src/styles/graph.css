@@ -161,7 +161,7 @@
 .graph-tooltip-tag {
   margin-top: 4px;
   font-size: var(--type-caption-size);
-  color: var(--tag-tint, var(--ink-ghost));
+  color: var(--tag-ink, var(--ink-muted));
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -214,7 +214,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--ink-faint);
+  color: var(--ink-muted);
   font-size: var(--type-body-size);
 }
 
@@ -352,7 +352,7 @@
 .graph-local-focus {
   margin-top: -4px;
   font-size: var(--type-caption-size);
-  color: var(--ink-faint);
+  color: var(--ink-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -367,7 +367,7 @@
 .graph-search-hidden {
   margin-top: -4px;
   font-size: var(--type-caption-size);
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 .graph-search-hidden-name {
@@ -437,7 +437,7 @@
 }
 
 .graph-tuning-value {
-  color: var(--ink-faint);
+  color: var(--ink-muted);
   font-variant-numeric: tabular-nums;
 }
 

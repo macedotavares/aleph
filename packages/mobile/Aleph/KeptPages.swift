@@ -47,7 +47,7 @@ struct KeptPageCard: View {
                         }
                         Text(KeptPage.line(site: site))
                             .font(Face.text(.footnote))
-                            .foregroundStyle(Ink.faint)
+                            .foregroundStyle(Ink.muted)
                             .lineLimit(1)
                     }
                 }

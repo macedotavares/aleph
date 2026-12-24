@@ -221,6 +221,64 @@ func aChipSitsOnTheTitlesCapitalsAndDigits(scheme: ColorScheme, words: String) t
     #expect(abs(middle(ground) - middle(ink)) <= 0.75, "\(words): the ground \(middle(ground)) against the ink \(middle(ink))")
 }
 
+// A chip opens its tag's page, by the id the snapshot gives the tag: the name's `_`, a hyphen and
+// an unnamed tag included (backlog #1891). A tag the snapshot doesn't name has no link.
+@Test func aChipLinksToItsTagsPage() {
+    let named: [String: Aleph.Tag] = [
+        "to_read": Aleph.Tag(id: "t3", color: nil, extends: nil),
+        "follow-up": Aleph.Tag(id: "t2", color: "green", extends: nil),
+    ]
+    let chips = RowText.tagChips(["to_read", "follow-up", "unnamed"], tags: named, links: true)
+    let links = chips.runs.compactMap { run in run.link.map { (url: $0, text: String(chips[run.range].characters)) } }
+    #expect(Set(links.map(\.url)) == [RowText.url(of: "t3"), RowText.url(of: "t2")])
+    #expect(links.contains { $0.text.contains("to\u{00A0}read") && $0.url == RowText.url(of: "t3") })
+    #expect(!String(chips.characters).isEmpty)
+    // The unnamed chip's text carries no link, so a tap on it is the row's.
+    #expect(chips.runs.filter { String(chips[$0.range].characters).contains("unnamed") }.allSatisfy { $0.link == nil })
+    // Without `links` (the capture sheet's typed tags) none carries one.
+    #expect(RowText.tagChips(["to_read"], tags: named).runs.allSatisfy { $0.link == nil })
+}
+
+// A row's text and a search result's chip line link their chips; the tag's id is the node a tap opens.
+@Test @MainActor func aRowsChipsLinkAndTheTagsOwnPageStaysPut() {
+    let node = SnapshotNode(
+        title: "Plain", runs: nil, kind: nil, note: nil, task: nil, closedAt: nil, created: 0, updated: 0,
+        tags: ["mono"], aliases: nil, fields: nil, rows: nil, results: nil, orphan: nil
+    )
+    let line = RowText.string(of: node, tags: tags)
+    #expect(line.runs.contains { $0.link == RowText.url(of: "t1") })
+    #expect(RowText.chips(["mono"], of: tags)?.runs.contains { $0.link == RowText.url(of: "t1") } == true)
+    #expect(Spoken.links(of: node, tags: tags).map(\.name) == ["Open tag mono"])
+    #expect(Spoken.links(of: node).isEmpty)
+    // On a tag's own page, a chip of that tag opens nothing; another page opens as ever.
+    let nav = Navigator()
+    nav.path = [.node("t1")]
+    nav.open("t1")
+    #expect(nav.path == [.node("t1")])
+    nav.open("t2")
+    #expect(nav.path == [.node("t1"), .node("t2")])
+}
+
+// A chip draws the same with its link as without, pixel for pixel, in both themes.
+@MainActor
+@Test(arguments: [ColorScheme.light, .dark])
+func aLinkedChipLooksAsItDid(scheme: ColorScheme) throws {
+    Face.register()
+    var row = AttributedString("HOLD")
+    row.font = Face.text(.body)
+    let light = scheme == .light
+    func drawn(_ links: Bool) throws -> Pixels {
+        Pixels(try render(
+            RowText.chipText(row + RowText.tagChips(["mono", "follow-up"], tags: tags, links: links)), scheme: scheme,
+            background: light ? .white : .black, ink: light ? .black : .white
+        ))
+    }
+    let (a, b) = (try drawn(false), try drawn(true))
+    #expect(a.width == b.width && a.height == b.height)
+    let differing = (0..<a.width).reduce(0) { n, x in n + (0..<a.height).filter { b.at(x, $0).far(from: a.at(x, $0), by: 1) }.count }
+    #expect(differing == 0, "\(differing) pixels differ")
+}
+
 /// A rendered image's pixels, to read ink from.
 fileprivate struct Pixels {
     let width: Int
