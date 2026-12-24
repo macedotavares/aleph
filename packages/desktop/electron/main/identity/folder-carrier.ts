@@ -2,6 +2,7 @@
 // (docs/plans/n1-identity.md, D17 and section 4.3). Under `.aleph/identity/`:
 //
 //   requests/<device>.json             a request, deleted by its author alone
+//   approvals/<device>.json            a copy of the record that approves a waiting computer
 //   <person>/devices/<device>.json     a record
 //   <person>/removals/<device>.json    a removal
 //   <person>/holders/<device>.json     a holder statement: that device holds the person's key
@@ -14,11 +15,15 @@
 // folder. A file a sync service keeps online only is asked for, at most once a
 // minute, and reads as absent until it is back.
 //
-// Which documents are read how (docs/plans/n1-review2-fixes.md, section 4.2).
-// A document a computer can name (a known device's record, removal and
-// holder statement, a request by its device) is looked up by its path, and a
-// lookup is never refused for a pass's allowance: a computer names only what
-// it knows, which only the person's key can add to. A document nobody can
+// Which documents are read how (docs/plans/n1-review2-fixes.md, sections 4.2
+// and 4.3). A document a computer can name (a known device's record, removal
+// and holder statement, a request by its device, and the approval a waiting
+// computer reads under its own key) is looked up by its path, and a lookup is
+// never refused for a pass's allowance: a computer names only what it knows,
+// which only the person's key can add to, so no number of planted names can
+// hide or delay it. The approval has a path of its own because the waiting
+// computer knows its key and not yet the person's, so the record's own path
+// under `<person>/` is one it can't name. A document nobody can
 // name beforehand (a computer the person approved elsewhere, a removal of a
 // computer this one never heard of) is found by a listing. The person's
 // `devices/` and `removals/`, listed by a computer of the person, resume:
@@ -43,7 +48,9 @@
 // nothing to merge. A file that fails its check is no document, though: a
 // writer that holds a valid document for its path writes over it, through a
 // staged file renamed into place, so a file planted at a record's path can't
-// keep the record out.
+// keep the record out. A path keyed by a device alone (an approval) can hold
+// a valid document of someone else's, so its writer also asks whether the
+// document there is its own, and writes over one that isn't.
 // Nothing is written where a file is away (kept online only). The folder
 // holds public material alone.
 
@@ -80,6 +87,7 @@ const VERDICT_LIMIT = 8192
 
 const IDENTITY = 'identity'
 const REQUESTS = 'requests'
+const APPROVALS = 'approvals'
 const KEY = /^[0-9a-f]{64}$/
 /** A document's file, or iCloud's placeholder of one kept online only (`.<name>.icloud`). */
 const DOCUMENT_NAME = /^\.?([0-9a-f]{64})\.json(?:\.icloud)?$/
@@ -95,8 +103,8 @@ export interface FolderCarrier {
   readonly folder: string
   /** The folders whose names are keys, in the order the folder lists them: a listing from the start. */
   listPersons(): PublicKeyHex[]
-  /** The records of `device` that verify, looked up by their path under each person folder: what a waiting computer reads. */
-  recordsOf(device: PublicKeyHex): DeviceRecord[]
+  /** The record that approves `device`, by any person, when it verifies: what a waiting computer reads. Looked up by its path. */
+  approval(device: PublicKeyHex): DeviceRecord | null
   /** The requests that verify, each with whether it is alive at `at` (ms): a listing from the start. */
   requests(at: number): FoundRequest[]
   /** The records under `person` that verify: a listing from the start, for a computer with no identity. */
@@ -122,14 +130,19 @@ export interface FolderCarrier {
   writeRecord(record: DeviceRecord): WriteOutcome
   writeRemoval(removal: DeviceRemoval): WriteOutcome
   writeHolder(holder: DeviceHolder): WriteOutcome
+  /** Writes the copy of `record` its device reads by its own key, over a record there of another person's. */
+  writeApproval(record: DeviceRecord): WriteOutcome
   /** Deletes this computer's own request. No computer deletes another's. */
   deleteRequest(device: PublicKeyHex): void
+  /** Deletes the approval of `device`: taken by its computer, or past its window. */
+  deleteApproval(device: PublicKeyHex): void
 }
 
 type Folder = 'devices' | 'removals' | 'holders'
 
 /** A document's path under the identity folder. */
 const requestPath = (device: PublicKeyHex): string => join(REQUESTS, `${device}.json`)
+const approvalPath = (device: PublicKeyHex): string => join(APPROVALS, `${device}.json`)
 const personPath = (person: PublicKeyHex, folder: Folder, device: PublicKeyHex): string => join(person, folder, `${device}.json`)
 
 /** The check of the document at a path: which one is fixed by the folder it is in, so one verdict serves every reader and writer of the path. */
@@ -314,16 +327,23 @@ interface Place {
   checked: Set<string>
 }
 
+/** Whether a valid document at a path is this writer's own: for most paths any valid one is. */
+type Mine<T> = (document: T) => boolean
+const always = (): boolean => true
+
 /**
- * Makes sure the file at `path` under the place's root holds a valid document: leaves a
- * file that passes `check`, writes nothing where the file is away (kept online
- * only), creates the file where nothing stands, and writes `value` over
- * anything else. A writer writes only what this computer knows, so it spends nothing of a pass's
- * budget.
+ * Makes sure the file at `path` under the place's root holds a valid document of
+ * this writer's: leaves a file that passes `check` and `mine`, writes nothing
+ * where the file is away (kept online only), creates the file where nothing
+ * stands, and writes `value` over anything else. The verdict of a path is the
+ * one any reader of it takes (`check`), and `mine` is the writer's second
+ * test. A writer writes only what this computer knows, so it spends nothing
+ * of a pass's budget.
  */
-function writeChecked<T>({ root, checked }: Place, path: string, value: T, check: Check<T>): WriteOutcome {
+function writeChecked<T>({ root, checked }: Place, path: string, value: T, check: Check<T>, mine: Mine<T> = always): WriteOutcome {
   const examined = examine(path, check, null)
-  if (examined.is !== 'none') return 'exists'
+  if (examined.is === 'away' || examined.is === 'later') return 'exists'
+  if (examined.is === 'document' && mine(examined.document)) return 'exists'
   const text = textOf(value)
   if (fileAt(path).kind === 'missing') {
     const made = writeNew(root, path, text, checked)
@@ -337,6 +357,11 @@ const checkRequest =
   (device: PublicKeyHex): Check<DeviceRequest> =>
   (found) =>
     requestOf(found, device)
+/** An approval's path holds a record of its device by any person: the waiting computer can't know which person yet. */
+const checkApproval =
+  (device: PublicKeyHex): Check<DeviceRecord> =>
+  (found) =>
+    recordOf(found, null, device)
 const checkIn =
   <T>(of: (found: unknown, person: PublicKeyHex, device: PublicKeyHex) => T | null, person: PublicKeyHex) =>
   (device: PublicKeyHex): Check<T> =>
@@ -389,15 +414,7 @@ export function folderCarrier(folder: string): FolderCarrier {
   return {
     folder,
     listPersons,
-    recordsOf: (device) => {
-      if (!isKey(device)) return []
-      const records: DeviceRecord[] = []
-      for (const person of listPersons()) {
-        const record = at(person, 'devices', device, recordOf)
-        if (record !== null) records.push(record)
-      }
-      return records
-    },
+    approval: (device) => (isKey(device) ? lookUp(approvalPath(device), checkApproval(device)) : null),
     requests: (time) => documentsIn(join(root, REQUESTS), checkRequest, budget, false).flatMap((request) => found(request, time) ?? []),
     listRecords: (person) => listed(person, 'devices', recordOf, false),
     newRecords: (person) => listed(person, 'devices', recordOf, true),
@@ -419,8 +436,16 @@ export function folderCarrier(folder: string): FolderCarrier {
     writeRecord: (record) => writeStatement(place, 'devices', record.statement, recordOf, record),
     writeRemoval: (removal) => writeStatement(place, 'removals', removal, removalOf, removal),
     writeHolder: (holder) => writeStatement(place, 'holders', holder, holderOf, holder),
+    writeApproval: (record) => {
+      const { issuer, subject } = record.statement
+      if (!isKey(issuer) || !isKey(subject)) return 'failed'
+      return writeChecked(place, join(root, approvalPath(subject)), record, checkApproval(subject), (there) => there.statement.issuer === issuer)
+    },
     deleteRequest: (device) => {
       if (isKey(device)) rmSync(join(root, requestPath(device)), { force: true })
+    },
+    deleteApproval: (device) => {
+      if (isKey(device)) rmSync(join(root, approvalPath(device)), { force: true })
     },
   }
 }

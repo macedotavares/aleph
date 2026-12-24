@@ -31,14 +31,17 @@ function holding(ctx: Context): Identity | Refusal {
   return ctx.store.locked() ? refuse('locked') : local
 }
 
-/** Signs the statement of `device` and writes its record, sealed under the code key `key`, to `known.json` and the folder. */
+/** Signs the statement of `device` and writes its record, sealed under the code key `key`, to `known.json` and the folder, and its approval beside it. */
 async function approveWith(ctx: Context, local: Identity, request: DeviceRequest, key: Secret): Promise<IdentityResult> {
   const signed = await withSealed(ctx, 'person', (seed) => makeDeviceStatement(seed, request.device, ctx.clock()))
   if (!signed.ok) return signed
   const statement = signed.value
   const record: DeviceRecord = { v: 1, statement, name: request.name, platform: request.platform, seal: key.use((code) => sealOf(statement, code)) }
   writeKnown(ctx.dir, { ...local.known, devices: [...local.known.devices, record] })
-  ctx.carrier()?.writeRecord(record)
+  const carrier = ctx.carrier()
+  carrier?.writeRecord(record)
+  // The new computer can't name the record's path under the person: it reads this copy by its own key.
+  carrier?.writeApproval(record)
   ctx.memory.tries.delete(triesKey(request))
   return { ok: true }
 }

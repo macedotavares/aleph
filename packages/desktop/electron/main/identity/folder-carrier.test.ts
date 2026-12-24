@@ -107,7 +107,7 @@ describe('the folder carrier', () => {
     expect(carrier.listPersons()).toEqual([PERSON])
     expect(carrier.requests(T0)).toEqual([{ request, alive: true }])
     expect(carrier.listRecords(PERSON)).toEqual([record])
-    expect(carrier.recordsOf(DEVICE)).toEqual([record])
+    expect(carrier.approval(DEVICE)).toBeNull()
     expect(carrier.request(DEVICE, T0)).toEqual({ request, alive: true })
     expect(carrier.record(PERSON, DEVICE)).toEqual(record)
     expect(carrier.removal(PERSON, DEVICE)).toEqual(removal)
@@ -318,13 +318,30 @@ describe('the folder carrier', () => {
     expect(keptScans()).toBe(0)
   })
 
-  it('finds the record of a device by its path under every person folder', () => {
+  it('finds the approval of a device by its path, whatever the root holds, after the listings used the allowance', () => {
     const ws = workspace()
-    for (let n = 0; n < 16; n++) mkdirSync(at(ws, hexName(n).slice(0, 64)), { recursive: true })
+    for (let n = 0; n < NAME_BUDGET + 10; n++) mkdirSync(at(ws, hexName(n).slice(0, 64)), { recursive: true })
     const carrier = folderCarrier(ws)
-    carrier.writeRecord(record)
-    expect(carrier.recordsOf(DEVICE)).toEqual([record])
-    expect(carrier.recordsOf(ELSEWHERE)).toEqual([])
+    expect(carrier.writeApproval(record)).toBe('written')
+    carrier.listPersons()
+    expect(carrier.complete()).toBe(false)
+    expect([carrier.approval(DEVICE), carrier.approval(ELSEWHERE)]).toEqual([record, null])
+    carrier.deleteApproval(DEVICE)
+    expect(carrier.approval(DEVICE)).toBeNull()
+  })
+
+  it('writes an approval over a record of another person’s at its path, and leaves its own person’s', () => {
+    const ws = workspace()
+    const others: DeviceRecord = { ...record, statement: makeDeviceStatement(OTHER_SEED, DEVICE, T0), name: 'Mallory’s laptop' }
+    plant(ws, ['approvals', `${DEVICE}.json`], JSON.stringify(others))
+    const carrier = folderCarrier(ws)
+    // Any reader takes a record of the device by any person: the waiting computer can't know which yet.
+    expect(carrier.approval(DEVICE)).toEqual(others)
+    expect(carrier.writeApproval(record)).toBe('written')
+    expect(carrier.approval(DEVICE)).toEqual(record)
+    const later: DeviceRecord = { ...record, statement: makeDeviceStatement(PERSON_SEED, DEVICE, T0 + 1000) }
+    expect(carrier.writeApproval(later)).toBe('exists')
+    expect(carrier.approval(DEVICE)).toEqual(record)
   })
 
   it('writes and deletes nothing outside the folder for a key that is not one', () => {
@@ -333,6 +350,8 @@ describe('the folder carrier', () => {
     writeFileSync(outside, 'kept')
     const carrier = folderCarrier(ws)
     carrier.deleteRequest('../../keep')
+    carrier.deleteApproval('../../keep')
+    expect(carrier.writeApproval({ ...record, statement: { ...statement, subject: '../../keep' } })).toBe('failed')
     expect(carrier.writeRequest({ ...request, device: '../../keep' })).toBe('failed')
     expect(carrier.writeRemoval({ ...removal, issuer: '..' })).toBe('failed')
     expect(carrier.writeRecord({ ...record, statement: { ...statement, subject: '../x' } })).toBe('failed')

@@ -1,17 +1,35 @@
-import { readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { PublicKeyHex } from '@aleph/shared'
-import { checkSigned } from '@aleph/identity'
+import type { DeviceRecord, PublicKeyHex } from '@aleph/shared'
+import { checkSigned, makeDeviceStatement, sealOf } from '@aleph/identity'
+import { APPROVAL_WINDOW_MS } from './asking'
 import { NAME_BUDGET } from './folder-carrier'
 import { closeScans, keptScans } from './folder-scan'
 import { readKnown } from './store'
-import { approveNew, asks, filesIn, identityFolder, incoming, personOf, setUp, sharedWorld, signedBy, type TestComputer } from './test-support'
+import {
+  approveNew,
+  asks,
+  filesIn,
+  identityFolder,
+  incoming,
+  personOf,
+  plant,
+  seedOfText,
+  setUp,
+  sharedWorld,
+  signedBy,
+  viewIn,
+  type TestComputer,
+} from './test-support'
 
 // What a computer of the person learns from a folder that someone who can
 // write to it has filled with names (docs/plans/n1-review2-fixes.md, section
 // 4.2): a device approved elsewhere and its removal, found by a listing that
 // goes on where it stopped, and the removal a check needs, found by its path.
+// And what a waiting computer finds (section 4.3): its approval, by the one
+// path it can name, and what it gives up with its request.
 
 const T0 = Date.parse('2026-12-23T10:00:00Z')
 const TICK_MS = 5000
@@ -24,6 +42,10 @@ const FLOOD = 5000
 const KEY_TRIES = 40
 /** A flooded world takes some seconds to make: 5,000 files, and keys made and checked for three or four computers. */
 const FLOODED_MS = 60_000
+/** The most folders planted in the identity folder's root to put the person folder past the first pass's names. */
+const ROOT_FLOOD_LIMIT = 30_000
+/** Whole ticks of two or three computers, run under the Mac's load. */
+const TICKS_MS = 30_000
 
 const roots: string[] = []
 const world = (): ReturnType<typeof sharedWorld> => sharedWorld(roots, clock)
@@ -33,7 +55,8 @@ afterEach(() => {
   expect(keptScans()).toBe(0)
   now = T0
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
-})
+  // A root flooded with up to 30,000 folders takes some seconds to remove.
+}, FLOODED_MS)
 
 /** Plants `FLOOD` empty files in `dir`, named like nothing the folder holds. */
 function flood(dir: string): void {
@@ -93,6 +116,36 @@ async function approveThenRemove(desk: TestComputer, later: TestComputer, words:
   if (!removed.ok) throw new Error(`remove refused: ${removed.reason}`)
   await desk.service.tick()
   return device
+}
+
+/**
+ * Plants `FLOOD` folders in the identity folder's root, then more, a thousand
+ * at a time, until the root lists `person` past the first `NAME_BUDGET` names,
+ * so a listing of the root that starts over at each pass never reaches it.
+ * A file system that keeps it early holds the fix alone.
+ */
+function floodRoot(root: string, person: PublicKeyHex): void {
+  const name = (n: number): string => `x${createHash('sha256').update(String(n)).digest('hex').slice(0, 16)}`
+  for (let n = 0; n < ROOT_FLOOD_LIMIT; n++) {
+    mkdirSync(join(root, name(n)))
+    if (n + 1 >= FLOOD && (n + 1) % 1000 === 0 && readdirSync(root).indexOf(person) >= NAME_BUDGET) return
+  }
+}
+
+const approvalAt = (ws: string, device: PublicKeyHex): string => identityFolder(ws, 'approvals', `${device}.json`)
+const deviceKeyOf = (computer: TestComputer): string => join(computer.dir, 'device.sealed')
+
+/** Ana's desktop, set up, and her laptop, asking and approved on the desktop, not yet ticked. */
+async function approvedNotTaken(): Promise<{ ws: string; desk: TestComputer; laptop: TestComputer; device: PublicKeyHex }> {
+  const { ws, computer } = world()
+  const desk = computer('Ana’s desktop')
+  await setUp(desk)
+  const laptop = computer('Ana’s laptop')
+  const words = await asks(laptop)
+  const device = await incoming(desk)
+  const approved = await desk.service.approve(device, words)
+  if (!approved.ok) throw new Error(`approve refused: ${approved.reason}`)
+  return { ws, desk, laptop, device }
 }
 
 const knowsDevice = (computer: TestComputer, device: PublicKeyHex): boolean =>
@@ -159,4 +212,106 @@ describe('a folder flooded with names', () => {
     }
     expect(await computer('Ana’s laptop').service.removalsFor(signed.signer)).toEqual([])
   })
+})
+
+describe('a waiting computer’s approval', () => {
+  it(
+    'is taken at the next tick, whatever the identity folder’s root holds',
+    async () => {
+      const { ws, desk, laptop } = await approvedNotTaken()
+      floodRoot(identityFolder(ws), personOf(desk))
+      now += TICK_MS
+      await laptop.service.tick()
+      expect(viewIn(await laptop.service.view(), 'ready').status).toBe('ready')
+    },
+    FLOODED_MS,
+  )
+
+  it(
+    'is not taken from a record of another person’s planted at its path, which the approver’s next tick writes over',
+    async () => {
+      const { ws, desk, laptop, device } = await approvedNotTaken()
+      const statement = makeDeviceStatement(seedOfText('aleph test person Bea'), device, now)
+      const planted: DeviceRecord = { v: 1, statement, name: 'Ana’s laptop', platform: 'mac', seal: sealOf(statement, seedOfText('aleph test code key')) }
+      rmSync(approvalAt(ws, device))
+      plant(ws, ['approvals', `${device}.json`], planted)
+      now += TICK_MS
+      await laptop.service.tick()
+      expect(viewIn(await laptop.service.view(), 'none').request).not.toBeNull()
+      await desk.service.tick()
+      await laptop.service.tick()
+      expect(viewIn(await laptop.service.view(), 'ready').status).toBe('ready')
+    },
+    TICKS_MS,
+  )
+
+  it(
+    'is gone from the folder once its computer took it, and stays gone',
+    async () => {
+      const { ws, desk, laptop, device } = await approvedNotTaken()
+      expect(existsSync(approvalAt(ws, device))).toBe(true)
+      for (let tick = 0; tick < 3; tick++) {
+        now += TICK_MS
+        await laptop.service.tick()
+        await desk.service.tick()
+        expect(existsSync(approvalAt(ws, device))).toBe(false)
+      }
+      expect(viewIn(await laptop.service.view(), 'ready').status).toBe('ready')
+    },
+    TICKS_MS,
+  )
+
+  it(
+    'is written again while its request stands, and no longer once the request is gone or its window has passed',
+    async () => {
+      const { ws, desk, laptop, device } = await approvedNotTaken()
+      const request = identityFolder(ws, 'requests', `${device}.json`)
+      rmSync(approvalAt(ws, device))
+      now += TICK_MS
+      await desk.service.tick()
+      expect(existsSync(approvalAt(ws, device))).toBe(true)
+      rmSync(approvalAt(ws, device))
+      rmSync(request)
+      await desk.service.tick()
+      expect(existsSync(approvalAt(ws, device))).toBe(false)
+      // The laptop finds no approval and writes its request again, so the desktop keeps the approval once more.
+      await laptop.service.tick()
+      await desk.service.tick()
+      expect([existsSync(request), existsSync(approvalAt(ws, device))]).toEqual([true, true])
+      now += APPROVAL_WINDOW_MS
+      await desk.service.tick()
+      expect([existsSync(request), existsSync(approvalAt(ws, device))]).toEqual([true, false])
+    },
+    TICKS_MS,
+  )
+})
+
+describe('a request given up', () => {
+  it('takes the device key it asked with at the cut-off', async () => {
+    const { computer } = world()
+    const laptop = computer('Ana’s laptop')
+    await asks(laptop)
+    expect(existsSync(deviceKeyOf(laptop))).toBe(true)
+    now += APPROVAL_WINDOW_MS + TICK_MS
+    await laptop.service.tick()
+    expect(existsSync(deviceKeyOf(laptop))).toBe(false)
+    expect(viewIn(await laptop.service.view(), 'none').request?.expired).toBe(true)
+  })
+
+  it(
+    'takes the approval with it on Cancel, and an approval that a late sync brings back is never taken',
+    async () => {
+      const { ws, laptop, device } = await approvedNotTaken()
+      const approval = readFileSync(approvalAt(ws, device), 'utf8')
+      const cancelled = await laptop.service.cancelAsk()
+      expect(cancelled.ok).toBe(true)
+      expect(existsSync(approvalAt(ws, device))).toBe(false)
+      writeFileSync(approvalAt(ws, device), approval)
+      now += TICK_MS
+      await laptop.service.tick()
+      expect(viewIn(await laptop.service.view(), 'none').request).toBeNull()
+      expect(existsSync(deviceKeyOf(laptop))).toBe(false)
+    },
+    TICKS_MS,
+  )
 })
