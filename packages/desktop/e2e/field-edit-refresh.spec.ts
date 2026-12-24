@@ -11,6 +11,10 @@
 // date. Test B: the same keystroke on the node's own page renders fewer rows
 // than the page has children, and makes no `get_block` call for the node and no
 // `list_recent_nodes` call.
+// Test C: a search pinned in the sidebar, which the keystroke reorders, lets
+// only the sidebar's rows travel. The travel moved every pane's rows before
+// (`contexts/RowTravel.tsx`), which drew the whole page again on the budget
+// gesture "type a digit in a value a property's formula reads".
 //
 // Test B at HEAD before the fix (2026-12-24, a scratch build of 15e828521, the
 // harness's check of what the window shows on): OutlineItemRow rendered 7
@@ -212,17 +216,17 @@ test("a pinned search the keystroke reorders lets the sidebar's rows travel, and
   const ws = await launch(PINNED_SOURCE, { env: { ALEPH_AUDIT: '1', ALEPH_VERIFY_CHANGES: '0' } })
   try {
     const { page } = ws
-    let sidebarRows = 0
     const { renders } = await typedOnGammasPage(ws, async () => {
       await page.locator(`.sidebar-pin .outline-item-row[data-row-block-id="${SHELF}"] .outline-item-bullet`).first().click()
       await expect.poll(() => shelfOrder(page)).toEqual([DELTA, GAMMA])
-      sidebarRows = await page.locator('.sidebar .outline-item-row').count()
     })
     // Gamma is the newest edit now, so the search lists it first: its rows travel in the sidebar.
     await expect.poll(() => shelfOrder(page)).toEqual([GAMMA, DELTA])
-    // The travel reaches the sidebar's rows alone: before #1910's render fix every row of the window heard it.
+    // The travel reaches the sidebar's rows alone (Recent's among them). With the travel moving every pane, as before
+    // this fix, 15 rows heard it where the sidebar held 4.
+    const sidebarRows = await page.locator('.sidebar .outline-item').count()
     const heard = (renders.notified['row-travel'] ?? 0) + (renders.notified['row-travel:'] ?? 0)
-    const summary = `travel heard by ${heard} rows, sidebar rows ${sidebarRows}, rendered ${JSON.stringify(renders.commits.byComponent)}`
+    const summary = `travel heard by ${heard} rows, sidebar rows ${sidebarRows}`
     console.log(summary)
     expect(heard, summary).toBeGreaterThan(0)
     expect(heard, summary).toBeLessThanOrEqual(sidebarRows)
