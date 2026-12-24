@@ -598,6 +598,11 @@
      (your word of 2026-11-13: "300 ms or more"): on `ease-out` most of the
      change landed in its first frame, which read as a snap. */
   --motion-theme: 400ms;
+  /* Writing mode's dimming (docs/plans/writing-mode.md, part 3): the ink every
+     row but the caret's keeps, and the title. Read from pixels in both themes
+     (`writing-mode.spec.ts`): a dimmed row stays further than 0.07 OKLab from
+     the page. */
+  --writing-dim: 0.35;
   --ease-out: cubic-bezier(0.16, 0.84, 0.28, 1);
   --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
 
