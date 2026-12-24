@@ -64,7 +64,7 @@ Showing 50 of 872, most imported first.
 
 ## packages/org
 
-Showing 40 of 124, most imported first.
+Showing 40 of 125, most imported first.
 
 - `flattenOrgLabel` (function) packages/org/src/links.ts, 20 files
 - `HOME_FILE` (const) packages/org/src/folder.ts, 10 files
@@ -80,6 +80,7 @@ Showing 40 of 124, most imported first.
 - `parseSolePlacementHeading` (function) packages/org/src/links.ts, 5 files
 - `yearFile` (function) packages/org/src/folder.ts, 5 files
 - `FragmentNode` (interface) packages/org/src/fragment.ts, 4 files
+- `PROPERTIES_KIND` (const) packages/org/src/types.ts, 4 files
 - `PartRead` (interface) packages/org/src/part.ts, 4 files
 - `PropertyDef` (interface) packages/org/src/serialize-types.ts, 4 files
 - `buildPropertySlugIndex` (function) packages/org/src/slugify.ts, 4 files
@@ -88,7 +89,6 @@ Showing 40 of 124, most imported first.
 - `plainOrgBlock` (function) packages/org/src/types.ts, 4 files
 - `ANCHOR_FILE` (const) packages/org/src/folder.ts, 3 files
 - `CALENDAR_DIR` (const) packages/org/src/folder.ts, 3 files
-- `PROPERTIES_KIND` (const) packages/org/src/types.ts, 3 files
 - `drawerId` (function) packages/org/src/drawer-id.ts, 3 files
 - `escapeOrgLabel` (const) packages/org/src/links.ts, 3 files
 - `extractInlineLinks` (function) packages/org/src/property-values.ts, 3 files

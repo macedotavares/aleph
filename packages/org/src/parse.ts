@@ -41,7 +41,7 @@ import { normalizeNote, unescapeNoteLine } from './note.js'
 import { isSrcEnd, readSrcBegin, readSrcLine } from './src-block.js'
 import { isQuoteBegin, isQuoteEnd, joinQuoteLines } from './quote-block.js'
 import { createdOfId, parseCreatedValue, parseOrgLocalTimestamp } from './timestamp.js'
-import { plainOrgBlock, RESERVED_KEYS, type OrgBlock } from './types.js'
+import { plainOrgBlock, PROPERTIES_KIND, RESERVED_KEYS, type OrgBlock } from './types.js'
 import { foldPropertiesOutlines } from './properties-outline.js'
 import { CODE_KIND, present, QUOTE_KIND, unescapeOrgLabel } from '@aleph/shared'
 import { scanHeadings } from './cut.js'
@@ -490,6 +490,36 @@ function parseLines(content: string, zone: string): OrgBlock[] {
 
   if (hasBlock) push()
   return blocks
+}
+
+/**
+ * Whether one heading's own lines, `text`, read as a Properties node
+ * (`isPropertiesNode`: the marker `:KIND: properties` and no `:ID:`), when
+ * they are the shape Aleph writes one in: the heading line, its drawer
+ * opening on the next line, every line of it a key at column zero, and its
+ * `:END:` the last line. For those lines `parseLines` reads nothing but the
+ * drawer, so its kind and id are the last `:KIND:` and `:ID:` keys there.
+ * Null for any other shape, which only the parser can answer (backlog
+ * #1654). The read in part asks this of every heading holding `:KIND:`
+ * before it parses one (backlog #1974: a Library month holds thousands).
+ */
+export function propertiesHeadingAsWritten(text: string): boolean | null {
+  const lines = rustLines(text)
+  const last = lines.length - 1
+  if (last < 2 || headingStars(trimEnd(present(lines[0]))) === 0) return null
+  if (trimEnd(present(lines[1])) !== ':PROPERTIES:' || trimEnd(present(lines[last])) !== ':END:') return null
+  let kind: string | null = null
+  let id = false
+  for (let i = 2; i < last; i++) {
+    const t = trimEnd(present(lines[i]))
+    if (!t.startsWith(':') || t === ':END:') return null
+    const colon = t.indexOf(':', 1)
+    if (colon === -1) continue
+    const key = t.slice(0, colon + 1)
+    if (key === ':KIND:') kind = emptyToNull(t.slice(colon + 1))
+    else if (key === ':ID:') id = true
+  }
+  return kind === PROPERTIES_KIND && !id
 }
 
 /**
