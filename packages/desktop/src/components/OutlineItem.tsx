@@ -289,6 +289,7 @@ function OutlineItemRow(props: OutlineItemProps) {
           text={item.block.content}
           calendar
           placeFixed={decoration.placeFixed === true}
+          frame={decoration.frame === true}
           onRowContextMenu={handleRowContextMenu}
           layoutId={decoration.motion ? `row:${rowKey}` : undefined}
           bullet={
@@ -449,6 +450,7 @@ function OutlineItemRow(props: OutlineItemProps) {
         dndDisabled={!decoration.draggable}
         notTreePosition={!decoration.structural}
         placeFixed={decoration.placeFixed === true}
+        frame={decoration.frame === true}
         task={taskState}
         text={item.block.content}
         // A day heading (VZ2) is the day, in the main render for its slots.

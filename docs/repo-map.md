@@ -31,9 +31,9 @@ Showing 50 of 855, most imported first.
 - `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 27 files
 - `SearchQuery` (interface) packages/shared/src/types/search.ts, 27 files
 - `displayTagName` (function) packages/shared/src/tag-name.ts, 26 files
+- `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 25 files
 - `KeptFormula` (type) packages/shared/src/types/formula.ts, 25 files
 - `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 25 files
-- `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 24 files
 - `BlockKind` (type) packages/shared/src/types/block.ts, 24 files
 - `TaskState` (type) packages/shared/src/types/block.ts, 24 files
 - `BlockView` (interface) packages/shared/src/types/view.ts, 23 files
@@ -133,7 +133,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1834, most imported first.
+Showing 60 of 1837, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 158 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 144 files
@@ -198,7 +198,7 @@ Showing 60 of 1834, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2013, most imported first.
+Showing 60 of 2014, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 150 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 57 files

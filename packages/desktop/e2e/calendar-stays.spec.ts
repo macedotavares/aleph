@@ -3,7 +3,10 @@
 // selection holding one do nothing and ring the bell. A year's or a month's
 // page takes no row by hand: a paste there rings too. A day stays where rows
 // go, and a day's row still drags to another day. The main process refuses
-// such a move too (`assertCalendarStays`, calendar-stays.test.ts).
+// such a move too (`assertCalendarStays`, calendar-stays.test.ts). A year or
+// a month takes no delete either (#1871): its menu leaves Delete off, and
+// Backspace or a cut on it selected ring and change nothing, while a day's
+// menu still offers Delete.
 
 import { expect, test } from '@playwright/test'
 import { launchOn, workspaceText, type Workspace } from './workspace.js'
@@ -212,6 +215,39 @@ test('Tab, Cmd+Shift+↓ and a paste on a selected day ring and change nothing; 
     const after = await settled(ws)
     expect(after).not.toContain('pasted by hand')
     expect(after).toBe(before)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a month takes no delete: its menu leaves Delete off, and Backspace or a cut on it selected ring and change nothing (#1871)', async () => {
+  const ws = await launch(ORG)
+  const { page } = ws
+  const deleteItem = page.locator('.block-context-menu-item', { hasText: 'Delete block' })
+  try {
+    // A day goes with its rows, as a page does: its menu offers Delete.
+    await openMonth(page)
+    await dayRow(page, 10).locator('.calendar-label').click({ button: 'right' })
+    await expect(deleteItem).toBeEnabled()
+    await page.keyboard.press('Escape')
+
+    await openYear(page)
+    const month = calendarRow(page, new RegExp(present(MONTHS[m - 1])))
+    await month.locator('.calendar-label').click({ button: 'right' })
+    await expect(deleteItem).toBeDisabled()
+    await page.keyboard.press('Escape')
+    await expect(deleteItem).toHaveCount(0)
+
+    await month.locator('.calendar-label').click({ modifiers: ['ControlOrMeta'] })
+    await expect(month).toHaveClass(/is-selected/u)
+    const before = await settled(ws)
+    await page.keyboard.press('Backspace')
+    await bell(month)
+    expect(await settled(ws)).toBe(before)
+    await page.keyboard.press('ControlOrMeta+x')
+    await bell(month)
+    expect(await settled(ws)).toBe(before)
+    await expect(month).toBeVisible()
   } finally {
     await ws.close()
   }

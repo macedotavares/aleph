@@ -20,7 +20,7 @@ import { localDataService, rawLocalDataService } from '../../services/local-data
 import { chromeInset } from '../../lib/chrome.js'
 import { fieldAddressOf } from '../../lib/property-keys.js'
 import { edgeScrollDelta, outlineScroller } from '../../lib/edge-scroll.js'
-import { focusedRowKey, pageRows, rangeKeys, ringsFixed, topMostSelected, widenedSelection } from '../../lib/selection-rows.js'
+import { focusedRowKey, pageRows, rangeKeys, ringsFixed, ringsFrame, topMostSelected, widenedSelection } from '../../lib/selection-rows.js'
 import { ROW_FOCUSABLE, RowsModel, listsCalendar, type KnownRow, type VisibleRow } from '../../lib/visible-rows.js'
 import { contentToPlainText, parseSoleLink } from '../../lib/render-links.js'
 import { editAtKey } from '../../services/outline-edit.js'
@@ -469,7 +469,7 @@ export function useSelectionActions(
   useEffect(() => {
     async function deleteSelected() {
       const keys = selectedIdsRef.current
-      if (keys.size === 0) return
+      if (keys.size === 0 || ringsFrame(model, keys)) return
       // Resolve each selected row-key to the action it implies:
       // - value rows  → removePropertyValue (trashing the underlying orphan
       //   leaves the value visible on next reload)
@@ -982,10 +982,10 @@ export function useSelectionActions(
           if (forCut) return null
           continue
         }
-        // A References entry or a search result stands for its node. A cut
-        // moves tree rows only: a Library entry's delete dissolves the node.
+        // A References entry or a search result stands for its node. A cut moves tree rows only: a
+        // Library entry's delete dissolves the node, and a year or a month holds its days (#1871).
         const listed = (row.notTreePosition && !row.placeFixed) || row.inReferences
-        if (forCut && (listed || row.libraryEntry)) return null
+        if (forCut && (listed || row.libraryEntry || row.frame)) return null
         out.push(listed ? { placementId: row.placementId, blockId, listed: true } : { placementId: row.placementId, blockId })
       }
       return out
