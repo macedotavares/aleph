@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { NAME_RULES_UNICODE, profileNameProblems } from './published-format.js'
-import { CONTROL, DEFAULT_IGNORABLE, FORMAT, LINE_SEPARATOR, PARAGRAPH_SEPARATOR, UNASSIGNED, WHITE_SPACE } from './unicode-17.js'
+import { CONTROL, DEFAULT_IGNORABLE, FORMAT, LINE_SEPARATOR, PARAGRAPH_SEPARATOR, PRIVATE_USE, UNASSIGNED, WHITE_SPACE } from './unicode-17.js'
 
 const LAST = 0x10ffff
 
@@ -26,6 +26,7 @@ const TABLE = [
   { name: 'FORMAT', ranges: FORMAT, engine: /\p{Cf}/u },
   { name: 'LINE_SEPARATOR', ranges: LINE_SEPARATOR, engine: /\p{Zl}/u },
   { name: 'PARAGRAPH_SEPARATOR', ranges: PARAGRAPH_SEPARATOR, engine: /\p{Zp}/u },
+  { name: 'PRIVATE_USE', ranges: PRIVATE_USE, engine: /\p{Co}/u },
   { name: 'UNASSIGNED', ranges: UNASSIGNED, engine: /\p{Cn}/u },
   { name: 'WHITE_SPACE', ranges: WHITE_SPACE, engine: /\p{White_Space}/u },
   { name: 'DEFAULT_IGNORABLE', ranges: DEFAULT_IGNORABLE, engine: /\p{Default_Ignorable_Code_Point}/u },
@@ -71,6 +72,7 @@ function wrongAnswers(codePoint: number): string[] {
   const blank = !notShown && !selector && (inTable('DEFAULT_IGNORABLE', codePoint) || [0x2800, 0x16fe4, 0x1d159].includes(codePoint))
   const asked: Array<[rule: string, name: string, words: string, expected: boolean]> = [
     ['unassigned', `a${c}b`, 'leaves unassigned', inTable('UNASSIGNED', codePoint)],
+    ['private use', `a${c}b`, 'private-use', inTable('PRIVATE_USE', codePoint)],
     ['hidden', `a${c}b`, 'control or format', notShown && !joiner],
     ['blank', `a${c}b`, 'shows as nothing', blank],
     ['edge', c, 'starts or ends with white space', white],

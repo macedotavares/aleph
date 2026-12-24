@@ -374,6 +374,7 @@ describe('profileNameProblems', () => {
     nfc: "name is not in Unicode's NFC form, which the app writes",
     surrogate: 'name holds half of a surrogate pair, which is not well-formed text',
     unassigned: 'name holds a character that Unicode 17.0 leaves unassigned',
+    privateUse: 'name holds a private-use character, which each font draws its own way',
     hidden: 'name holds a control or format character, or a line or paragraph separator',
     joiner: 'name holds a zero-width joiner or non-joiner that is not between two visible characters',
     blank: 'name holds a character that shows as nothing',
@@ -520,6 +521,15 @@ describe('profileNameProblems', () => {
     ['a letter new in Unicode 18.0 (U+0558), alone', '\u0558'],
   ])('refuses %s, which Unicode 17.0 leaves unassigned', (_name, name) => {
     expect(profileNameProblems(name)).toEqual([RULE.unassigned])
+  })
+
+  it.each([
+    ['only the first private-use character (U+E000)', '\ue000'],
+    ['the last one of the basic plane (U+F8FF) inside a name', 'Ana\uf8ffLima'],
+    ['the first one of plane 15 (U+F0000)', 'Ana \u{F0000}'],
+    ['the last one of plane 16 (U+10FFFD)', '\u{10FFFD} Ana'],
+  ])('refuses %s, which each font draws its own way', (_name, name) => {
+    expect(profileNameProblems(name)).toEqual([RULE.privateUse])
   })
 
   it.each([

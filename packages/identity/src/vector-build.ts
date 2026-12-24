@@ -535,6 +535,7 @@ const REFUSED_NAMES: ReadonlyArray<readonly [name: string, says: string, held: s
   ['name-blank-braille', 'A blank braille pattern, which shows as nothing.', 'Ana\u2800Lima'],
   ['name-blank-khitan', 'A Khitan small script filler (U+16FE4), which shows as nothing.', 'Ana\u{16FE4}Lima'],
   ['name-blank-notehead', 'A musical null notehead (U+1D159), which shows as nothing.', 'Ana\u{1D159}'],
+  ['name-private-use', 'A private-use character (U+E000), which each font draws its own way.', 'Ana \ue000'],
   ['name-unassigned', 'U+1FA8B, which Unicode 17.0 leaves unassigned and 18.0 assigns: every reader refuses it.', 'Ana \u{1FA8B}'],
   ['name-other-flag', 'A tag sequence for a region that is none of the three flags.', `Ana ${flag('usca')}`],
 ]

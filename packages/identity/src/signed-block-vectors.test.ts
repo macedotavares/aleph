@@ -16,7 +16,7 @@ const FIXTURE = resolve(import.meta.dirname, '../../shared/fixtures/signed-block
  * The other spaces look like the plain one, and a combining accent looks like the letter that
  * holds it already.
  */
-const UNSEEN = /(?![\n ])(?:[\p{Cc}\p{Cf}\p{Zs}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800\u{1D159}]|[\u{300}-\u{36F}]|\u{16FE4})/gu
+const UNSEEN = /(?![\n ])(?:[\p{Cc}\p{Cf}\p{Co}\p{Zs}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800\u{1D159}]|[\u{300}-\u{36F}]|\u{16FE4})/gu
 /** One UTF-16 unit as JSON escapes it. */
 const unitEscape = (unit: number): string => `\\u${unit.toString(16).padStart(4, '0')}`
 /**
@@ -67,11 +67,11 @@ describe('the committed vectors', () => {
     expect(vectorProblems(committed)).toEqual([])
   })
 
-  it('hold 5 canonical, 38 block, 9 change and 41 profile cases, each with a name of its own', () => {
+  it('hold 5 canonical, 38 block, 9 change and 42 profile cases, each with a name of its own', () => {
     const groups = [committed.canonical, committed.blocks, committed.changes, committed.profiles]
-    expect(groups.map((group) => group.length)).toEqual([5, 38, 9, 41])
+    expect(groups.map((group) => group.length)).toEqual([5, 38, 9, 42])
     const names = groups.flat().map((vector) => vector.name)
-    expect(new Set(names).size).toBe(93)
+    expect(new Set(names).size).toBe(94)
   })
 
   it('refuse a block, a change and a card for every reason each has', () => {
@@ -109,7 +109,7 @@ describe('the committed vectors', () => {
       return [vector.name, profileNameProblems(signed.profile.name).length]
     })
     expect(problems).toEqual(refusedForName.map((vector) => [vector.name, 1]))
-    expect(refusedForName).toHaveLength(24)
+    expect(refusedForName).toHaveLength(25)
   })
 
   it('give the reordered page the page’s fingerprint, and the row signed again the row’s with another signature', () => {
@@ -145,8 +145,8 @@ describe('the committed vectors', () => {
       const signed = vector.signed as Signed
       expect(verifyBytes(signed.signer.device, signingBytes(purpose, signed[purpose]), signed.sig), vector.name).toBe(true)
     }
-    // Block cases 29 to 37, two changes and 24 cards. The two with a lone surrogate are texts, since nothing can sign them.
-    expect(shaped).toHaveLength(35)
+    // Block cases 29 to 37, two changes and 25 cards. The two with a lone surrogate are texts, since nothing can sign them.
+    expect(shaped).toHaveLength(36)
   })
 
   it('name no member a key, a secret or a token, and hold no party’s seed', () => {

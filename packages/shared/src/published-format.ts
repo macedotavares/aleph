@@ -8,7 +8,7 @@
 
 import { timeOf } from './stamp.js'
 import { BLOCK_VERSION, PROFILE_NAME_CHARS } from './types/published.js'
-import { CONTROL, DEFAULT_IGNORABLE, FORMAT, LINE_SEPARATOR, PARAGRAPH_SEPARATOR, UNASSIGNED, WHITE_SPACE } from './unicode-17.js'
+import { CONTROL, DEFAULT_IGNORABLE, FORMAT, LINE_SEPARATOR, PARAGRAPH_SEPARATOR, PRIVATE_USE, UNASSIGNED, WHITE_SPACE } from './unicode-17.js'
 
 const ID = /^[0-9A-Za-z._:-]{1,128}$/
 /** A public key, and a SHA-256 digest: each is 64 lowercase hex characters. */
@@ -81,6 +81,8 @@ const FLAG_TAGS = /\u{1F3F4}\u{E0067}\u{E0062}(?:\u{E0065}\u{E006E}\u{E0067}|\u{
 const LOOSE_SELECTOR = new RegExp(`(?<=^|[${WHITE}${JOINERS}\\u{E007F}${SELECTORS}])[${SELECTORS}]`, 'u')
 /** A code point that Unicode 17.0 assigns no character, which a later version may give one that any rule above would judge. */
 const UNASSIGNED_CHARACTER = new RegExp(`[${classOf(UNASSIGNED)}]`, 'u')
+/** A private-use character: Unicode gives it no meaning, so one font draws a box, another a logo and another nothing. */
+const PRIVATE_USE_CHARACTER = new RegExp(`[${classOf(PRIVATE_USE)}]`, 'u')
 /** A UTF-16 surrogate with no partner: under the `u` flag a paired one is read as the character it makes. */
 const LONE_SURROGATE = /[\uD800-\uDFFF]/u
 /** White space by Unicode's own list, at a name's start or end. */
@@ -214,6 +216,7 @@ function nameProblems(name: unknown, at: string, out: string[]): void {
   if (name.normalize('NFC') !== name) out.push(`${at} is not in Unicode's NFC form, which the app writes`)
   if (LONE_SURROGATE.test(name)) out.push(`${at} holds half of a surrogate pair, which is not well-formed text`)
   if (UNASSIGNED_CHARACTER.test(name)) out.push(`${at} holds a character that Unicode ${NAME_RULES_UNICODE} leaves unassigned`)
+  if (PRIVATE_USE_CHARACTER.test(name)) out.push(`${at} holds a private-use character, which each font draws its own way`)
   if (HIDDEN.test(name.replace(FLAG_TAGS, '\u{1F3F4}'))) out.push(`${at} holds a control or format character, or a line or paragraph separator`)
   if (LOOSE_JOINER.test(name)) out.push(`${at} holds a zero-width joiner or non-joiner that is not between two visible characters`)
   if (BLANK.test(name) || LOOSE_SELECTOR.test(name)) out.push(`${at} holds a character that shows as nothing`)

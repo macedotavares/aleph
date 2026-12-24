@@ -492,6 +492,7 @@ vectors that hold the rule.
 | It is in Unicode's NFC form.                                                                                                                                                                                                                             | `"Jose\u0301"` (an `e` and a combining accent)    | `name-nfd`                                                                     |
 | It is well-formed text, with no half of a surrogate pair.                                                                                                                                                                                                | `"Ana \ud800"`                                    | `name-lone-surrogate`                                                          |
 | Every code point in it is assigned: none has the category `Cn` in Unicode 17.0.                                                                                                                                                                          | `"Ana \ud83e\ude8b"` (U+1FA8B, new in 18.0)       | `name-unassigned`                                                              |
+| It holds no private-use character (`Co`: U+E000 to U+F8FF, U+F0000 to U+FFFFD and U+100000 to U+10FFFD). Each font draws one its own way.                                                                                                                | `"Ana \ue000"`                                    | `name-private-use`                                                             |
 | It holds no control character (`Cc`), no format character (`Cf`) and no line or paragraph separator (`Zl`, `Zp`), apart from the joiners and the flag tags below.                                                                                        | `"Ana\u202eLima"` (a direction override)          | `card-direction-override`, `name-line-break`, `name-line-separator`            |
 | It holds no character that shows as nothing: none with the property `Default_Ignorable_Code_Point`, and no U+2800 (blank braille), U+16FE4 (Khitan filler) or U+1D159 (musical null notehead), apart from the joiners and the variation selectors below. | `"\u3164\u3164"` (two Hangul fillers)             | `name-blank`, `name-blank-braille`, `name-blank-khitan`, `name-blank-notehead` |
 | It has no white space (`White_Space`) at its start or its end.                                                                                                                                                                                           | `" Ana"`                                          | `name-space-at-start`, `name-space-at-end`                                     |
@@ -530,7 +531,7 @@ their own engines would give different verdicts on a name that holds one. The
 rules therefore read one version, 17.0, which the reference code holds as a table
 in `packages/shared/src/unicode-17.ts`, written by
 `packages/shared/scripts/unicode-table.ts`. It lists the code points of `Cc`,
-`Cf`, `Zl`, `Zp`, `Cn`, `White_Space` and `Default_Ignorable_Code_Point`. A
+`Cf`, `Zl`, `Zp`, `Co`, `Cn`, `White_Space` and `Default_Ignorable_Code_Point`. A
 second implementation takes these from that table or from the data files of
 Unicode 17.0, and never from a later version. A character that 17.0 leaves
 unassigned is refused, so nobody can use a newer one in a name until the format
@@ -560,12 +561,12 @@ anyone.
 ## The test vectors
 
 `packages/shared/fixtures/signed-block-vectors.json` holds 5 canonical cases, 38
-block cases, 9 change cases and 41 profile cases, made from fixed seed texts. A
+block cases, 9 change cases and 42 profile cases, made from fixed seed texts. A
 party's seed is the SHA-256 of its `seed_text`, and `public` is the key of that
 seed. Ana (`ana`) has two computers, Bea is a member of a shared node whose key
 is `bookshops`, and Cai was never a member. Statements are dated
 `2026-12-01T09:00:00Z` and removals `2026-12-20T09:00:00Z`. The file writes every
-invisible character, every space other than U+0020 and every combining accent
+invisible character, every private-use character, every space other than U+0020 and every combining accent
 from U+0300 to U+036F as a `\uXXXX` escape, with a surrogate pair above U+FFFF.
 
 | Member      | What a second implementation does with it                                                                                                                                                                                                                                                                                                    |

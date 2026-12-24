@@ -22,6 +22,7 @@ const PROPERTIES: ReadonlyArray<readonly [name: string, what: string, test: RegE
   ['FORMAT', 'Format characters (general category Cf).', /\p{Cf}/u],
   ['LINE_SEPARATOR', 'The line separator (general category Zl).', /\p{Zl}/u],
   ['PARAGRAPH_SEPARATOR', 'The paragraph separator (general category Zp).', /\p{Zp}/u],
+  ['PRIVATE_USE', 'Private-use characters (general category Co).', /\p{Co}/u],
   ['UNASSIGNED', 'Code points Unicode 17.0 assigns no character (general category Cn).', /\p{Cn}/u],
   ['WHITE_SPACE', 'White space (the property White_Space).', /\p{White_Space}/u],
   ['DEFAULT_IGNORABLE', 'Code points that show as nothing (the property Default_Ignorable_Code_Point).', /\p{Default_Ignorable_Code_Point}/u],

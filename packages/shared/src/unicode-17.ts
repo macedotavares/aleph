@@ -25,6 +25,11 @@ export const PARAGRAPH_SEPARATOR = `
 2029
 `
 
+/** Private-use characters (general category Co). */
+export const PRIVATE_USE = `
+E000-F8FF F0000-FFFFD 100000-10FFFD
+`
+
 /** Code points Unicode 17.0 assigns no character (general category Cn). */
 export const UNASSIGNED = `
 378-379 380-383 38B 38D 3A2 530 557-558 58B-58C 590 5C8-5CF 5EB-5EE 5F5-5FF 70E 74B-74C 7B2-7BF 7FB-7FC 82E-82F 83F 85C-85D 85F 86B-86F 892-896 984

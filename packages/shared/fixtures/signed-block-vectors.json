@@ -2896,6 +2896,32 @@
       "expect": "malformed"
     },
     {
+      "name": "name-private-use",
+      "says": "A private-use character (U+E000), which each font draws its own way.",
+      "signed": {
+        "profile": {
+          "v": 1,
+          "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "name": "Ana \ue000",
+          "issued_at": "2026-12-23T10:15:00Z"
+        },
+        "sig": "5df19d2f3bbe29c83da3e7493fff248e97adcf75115aa923b0efe35765a455e90578232fc84a2131f92ea55a982fb08b649349f8e49d0dcd91a6dc41cb40e504",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "malformed"
+    },
+    {
       "name": "name-unassigned",
       "says": "U+1FA8B, which Unicode 17.0 leaves unassigned and 18.0 assigns: every reader refuses it.",
       "signed": {
