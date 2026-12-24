@@ -99,10 +99,16 @@ private struct SectionHeading: View {
 /// A fold's title line: the chevron, which turns down as the fold opens, the group's title and its count in
 /// brackets, as the Mac's disclosure toggle. The chevron stands in the bullet's column, centred on the bullets of
 /// the rows under it, and its middle is the middle of the title's capitals; the count shares the title's baseline.
-private struct FoldHeader: View {
+struct FoldHeader: View {
     let title: String
-    let count: Int
+    /// Nil for a fold that counts nothing, the Properties heading.
+    let count: Int?
     let open: Bool
+    /// The width the chevron's column takes before the title: the text column's start under a page's bullets, the default.
+    /// A smaller one stands the title nearer, for a fold inside a row's text column.
+    var lead: CGFloat? = nil
+    /// A heading that stands over a table, not between rows: less room above and below.
+    var tight = false
     let action: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -130,21 +136,23 @@ private struct FoldHeader: View {
                     // The chevron's middle on the capitals' middle: its baseline is half its height
                     // and half the capitals' height below its top.
                     .alignmentGuide(.firstTextBaseline) { _ in em * 0.31 + capHeight / 2 }
-                    .frame(width: TypeScale.textStart(column: column), alignment: .leading)
+                    .frame(width: lead ?? TypeScale.textStart(column: column), alignment: .leading)
                     .accessibilityHidden(true)
                 Text(verbatim: title)
                     .font(Face.text(.caption, weight: .semibold))
                     .foregroundStyle(Ink.muted)
-                Text(verbatim: "  (\(count))")
-                    .font(Face.text(.caption))
-                    .foregroundStyle(Ink.muted)
+                if let count {
+                    Text(verbatim: "  (\(count))")
+                        .font(Face.text(.caption))
+                        .foregroundStyle(Ink.muted)
+                }
             }
-            .padding(.vertical, 11)
+            .padding(.vertical, tight ? 6 : 11)
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Spoken.fold(title: title, count: count))
+        .accessibilityLabel(count.map { Spoken.fold(title: title, count: $0) } ?? title)
         .accessibilityValue(Spoken.value(task: nil, open: open))
     }
 }

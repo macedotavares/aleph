@@ -120,6 +120,7 @@ struct NodePage: View {
             .padding(.horizontal, Self.margin)
             .padding(.bottom, 40)
             .outlineType()
+            .environment(\.propertiesPage, id)
         }
         .defaultScrollAnchor(Self.startsAtFootForScreenshots ? .bottom : .top)
         #if ALEPH_PROBE
@@ -187,7 +188,7 @@ struct NodePage: View {
             }
             let lines = FieldTable.lines(of: node, in: s)
             if !lines.isEmpty {
-                FieldsView(lines: lines).padding(.top, 4)
+                FieldsView(node: node, lines: lines, place: PropertiesFold.page(id), onPage: true).padding(.top, 4)
             }
             // Its list's view chip, between its fields and its rows, as the Mac's (backlog #1778, #1803).
             if let chip = ListInView.chip(of: id, in: s) {
