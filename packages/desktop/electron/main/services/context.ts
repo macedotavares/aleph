@@ -351,8 +351,19 @@ export interface ActivityPort {
    * `beforeId` when given: what Recent reads.
    */
   recentViews(limit: number, beforeId?: number): Array<{ id: number; block: string }>
+  /**
+   * Each page open between `from` and `to`, with the days of `zone` it was
+   * open and for how long, idle time out: what the weekly review reads.
+   */
+  visits(from: number, to: number, zone: string): PageVisits[]
   /** Ends what is open, records the close, and closes the file. */
   close(): void
+}
+
+/** A page's time open, by day (`activity-visits.ts`). */
+export interface PageVisits {
+  page: string
+  days: Array<{ day: string; ms: number }>
 }
 
 /** The workspace's history (`history/workspace-history.ts`). */

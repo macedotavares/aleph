@@ -26,7 +26,7 @@ import { statement } from '../db/statements.js'
 export type Precision = 'address' | 'neighbourhood' | 'city'
 
 /** A place's radius at its grain, in meters. */
-const GRAIN_RADIUS: Record<Precision | 'country', number> = { address: 50, neighbourhood: 1000, city: 10_000, country: 500_000 }
+export const GRAIN_RADIUS: Record<Precision | 'country', number> = { address: 50, neighbourhood: 1000, city: 10_000, country: 500_000 }
 
 /** Where the device is: degrees, and how far off it may be, in meters. */
 export interface Reading {
