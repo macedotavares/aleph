@@ -68,34 +68,33 @@ describe('the walk apart: seeds that fail a load of the files (#55)', () => {
     60_000,
   )
 
-  // Seed 13. One computer undoes a paste, which takes its rows away for good,
-  // as the other deletes a row of that paste. The merge keeps the other's
-  // trash entry for a block gone on both. The applier writes it into the
-  // index: the trash table has no foreign key, so `holdsTargets`
-  // (document/applier.ts) never refuses an entry naming no block. The index
-  // and the document keep an entry that no file can hold.
-  it.fails(
-    'holds no trash entry for a row the other computer took away for good (seed 13)',
-    async () => {
-      await withDevices(
-        (a, b) => {
-          const { receipt } = pasteRows(a.ctx, { target: { kind: 'end', parentId: HOME }, payload: null, text: '- A pasted row\n  - A row under it' })
-          settled(a)
-          exchange([a, b])
-          const pasted = idOf(b, 'A pasted row')
-          const under = idOf(b, 'A row under it')
-          undoPasteRows(a.ctx, receipt)
-          settled(a)
-          deleteRendering(b.ctx, placementOf(b.ctx.db, under, pasted))
-          settled(b)
-          exchange([a, b])
-          expect(loadsAsSaved(a.ctx.db)).toEqual([])
-        },
-        [true, false],
-      )
-    },
-    60_000,
-  )
+  // Seed 13 (#2009). One computer undoes a paste, which takes its rows away
+  // for good, as the other deletes a row of that paste. The merge keeps the
+  // other's trash entry for a block gone on both. The trash table has no
+  // foreign key, so `holdsTargets` (document/applier.ts) wrote the entry into
+  // the index, and the drop of the block left the deleting computer's entry
+  // in place. The check now holds a trash row to its block as to a declared
+  // key, and a drop takes the block's trash row with it.
+  it('holds no trash entry for a row the other computer took away for good (seed 13)', async () => {
+    await withDevices(
+      (a, b) => {
+        const { receipt } = pasteRows(a.ctx, { target: { kind: 'end', parentId: HOME }, payload: null, text: '- A pasted row\n  - A row under it' })
+        settled(a)
+        exchange([a, b])
+        const pasted = idOf(b, 'A pasted row')
+        const under = idOf(b, 'A row under it')
+        undoPasteRows(a.ctx, receipt)
+        settled(a)
+        deleteRendering(b.ctx, placementOf(b.ctx.db, under, pasted))
+        settled(b)
+        exchange([a, b])
+        // Neither index holds a trash row naming a block it lacks.
+        const stray = (d: Device) => d.ctx.db.prepare('SELECT block_id FROM trash WHERE block_id NOT IN (SELECT id FROM blocks)').pluck().all()
+        expect({ load: loadsAsSaved(a.ctx.db), a: stray(a), b: stray(b) }).toEqual({ load: [], a: [], b: [] })
+      },
+      [true, false],
+    )
+  }, 60_000)
 
   // Seed 14. A row in the Trash stands under a value node, and then the
   // value's holder goes to the Trash. The holder's entry writes its
