@@ -3,10 +3,12 @@
 // ticket in the way, a second run takes slot 2 only when memory allows, and the
 // full suite runs alone (macedotavares/aleph-backlog#1895). The full suite goes
 // a shard at a time, each on the workers the Mac has to spare as it starts,
-// with the line served between shards (macedotavares/aleph-backlog#1965). Each
-// case copies the script into a temporary folder beside a fake vitest that
-// holds its slot until the test releases it, and points the script at a lock
-// root in that folder, so the Mac's own lock is never read or written.
+// with the line served between shards (macedotavares/aleph-backlog#1965). A run
+// that makes no progress is stopped, so that it gives its slot back
+// (macedotavares/aleph-backlog#1997). Each case copies the script into a
+// temporary folder beside a fake vitest that holds its slot until the test
+// releases it, and points the script at a lock root in that folder, so the
+// Mac's own lock is never read or written.
 
 import { spawn, type ChildProcess } from 'node:child_process'
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -22,6 +24,9 @@ const SCRIPT = path.join(root, 'packages/desktop/scripts/vitest-guarded.sh')
 // takes its last argument for its name, writes what it was given and when it
 // starts and ends, and waits for its release file, whose number is its exit
 // status. A file the test calls \`heavy.test.ts\` holds 200 MB on two workers.
+// `stuck.test.ts` hangs: it prints nothing, uses next to no CPU, and neither it
+// nor its child heeds SIGTERM. `chatty.test.ts` prints for 10 s, and
+// `busy.test.ts` works for 10 s and prints nothing.
 // A run a failed case left behind ends once its folder is gone.
 const FAKE_VITEST = `#!/bin/bash
 if [ "$1" = list ]; then sed 's/^/[main] /' "$GUARD_FILES"; exit; fi
@@ -34,6 +39,23 @@ done
 echo "workers $workers \${files[*]}" >> "$GUARD_TRACE"
 echo "start $name" >> "$GUARD_TRACE"
 if [ "$name" = heavy.test.ts ] && [ "$workers" = 2 ]; then perl -e 'my $held = "a" x 200_000_000; sleep 30'; fi
+if [ "$name" = stuck.test.ts ]; then
+  trap '' TERM
+  while [ -d "$GUARD_RELEASE" ] && [ ! -e "$GUARD_RELEASE/$name" ]; do sleep 1; done &
+  echo "pids $$ $!" >> "$GUARD_TRACE"
+  wait
+  exit 1
+fi
+if [ "$name" = chatty.test.ts ]; then
+  for ((i = 0; i < 50; i++)); do echo "working $i"; sleep 0.2; done
+  echo "end $name" >> "$GUARD_TRACE"
+  exit 0
+fi
+if [ "$name" = busy.test.ts ]; then
+  perl -e '$end = time + 10; 1 while time < $end'
+  echo "end $name" >> "$GUARD_TRACE"
+  exit 0
+fi
 until [ -e "$GUARD_RELEASE/$name" ]; do [ -d "$GUARD_RELEASE" ] || exit; sleep 0.05; done
 echo "end $name" >> "$GUARD_TRACE"
 exit $(($(cat "$GUARD_RELEASE/$name")))
@@ -49,6 +71,15 @@ async function until(what: string, check: () => boolean, ms = 10_000): Promise<v
   while (!check()) {
     if (Date.now() > end) throw new Error(`waited ${String(ms)} ms for ${what}`)
     await pause(25)
+  }
+}
+
+const alive = (pid: number): boolean => {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch {
+    return false
   }
 }
 
@@ -87,6 +118,15 @@ function bench() {
     lock,
     free,
     load,
+    /** The seconds without progress after which the guard stops a run. */
+    stallAfter(seconds: number): void {
+      extra.ALEPH_VITEST_STALL_SECONDS = String(seconds)
+    },
+    /** The guard's log of a run, which it keeps when the run fails. */
+    log: (child: ChildProcess): string => readFileSync(path.join(dir, 'tmp', `aleph-vitest-${String(child.pid)}.log`), 'utf8'),
+    /** The stuck stand-in's process and its child. */
+    stuckPids: (): number[] => lines('pids').flatMap((l) => l.split(' ').map(Number)),
+    ended: (): string[] => lines('end'),
     /** The files the full suite lists, a shard each, with any other setting of the script. */
     suite(files: string[], settings: Record<string, string> = {}): void {
       writeFileSync(path.join(dir, 'files'), files.map((f) => `${f}\n`).join(''))
@@ -311,6 +351,46 @@ describe('the unit-test guard', () => {
     expect(await exited(full)).toBe(0)
     expect(g.workers()).toEqual(['2 heavy.test.ts', '1 heavy.test.ts', '2 light.test.ts'])
   }, 30_000)
+
+  it('stops a run that makes no progress, its child too, names the files it held and gives its slot to the next run', async () => {
+    const g = setUp()
+    g.stallAfter(3)
+    const stuck = g.start('stuck.test.ts')
+    await until('the stuck run to start', () => g.stuckPids().length === 2)
+    const next = g.start('next')
+    await until("the next run's ticket", () => g.tickets().length === 1)
+
+    await until('the next run to start', () => g.started().length === 2, 20_000)
+    expect(await exited(stuck)).toBe(124)
+    expect(g.holder(1)).toBe(next.pid)
+    expect(g.stuckPids().filter(alive)).toEqual([])
+    expect(g.log(stuck)).toContain('WATCHDOG: the run made no progress for 3 s and was stopped; it held: stuck.test.ts\n')
+    g.release('next')
+    expect(await exited(next)).toBe(0)
+  }, 30_000)
+
+  it('counts a shard that made no progress as a failed one, and runs the shards after it', async () => {
+    const g = setUp()
+    g.suite(['stuck.test.ts', 'b.test.ts'])
+    g.stallAfter(3)
+    g.free(60)
+    g.release('b.test.ts')
+    const full = g.run('full', '--full')
+    expect(await exited(full)).toBe(124)
+    // A stalled shard on two workers is not run again on one, as one past the memory line is.
+    expect(g.workers()).toEqual(['2 stuck.test.ts', '2 b.test.ts'])
+    expect(g.log(full)).toContain('it held: stuck.test.ts\n')
+    expect(g.log(full)).toContain('full suite: failed in shard(s) 1 of 2\n')
+  }, 30_000)
+
+  it('never stops a run that keeps printing, or one that keeps working in silence', async () => {
+    const g = setUp()
+    g.stallAfter(4)
+    g.free(60)
+    const runs = [g.start('chatty.test.ts'), g.start('busy.test.ts')]
+    expect(await Promise.all(runs.map(exited))).toEqual([0, 0])
+    expect(g.ended().sort()).toEqual(['busy.test.ts', 'chatty.test.ts'])
+  }, 45_000)
 
   it('keeps a full suite whose report must cover every file in one run on one worker', async () => {
     const g = setUp()
