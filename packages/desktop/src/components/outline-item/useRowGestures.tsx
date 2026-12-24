@@ -32,6 +32,7 @@ import { getCursorOffsetWithin, setCursorAt, serializeEditorDOM, setEditorConten
 import { contentToVisibleText, joinContent, parseSoleLink } from '../../lib/render-links.js'
 import { normalizeNote } from '@aleph/org'
 import { hideLeavingRow } from '../../lib/leaving-row.js'
+import { anyDrawn, drawnUnder } from '../../lib/drawn-rows.js'
 import { canMergeAway, mergeJoinsFormula } from '../../services/merge-guard.js'
 import { useDeleteRendering } from '../../hooks/useDeleteRendering.js'
 import type { RowContext } from '../../lib/row-gestures.js'
@@ -201,21 +202,34 @@ export function useRowGestures(
     }
   }, [ctx, divRef, rowKey])
 
+  // A block's rows as the window shows them: its list, where the window
+  // holds it whole, and the rows a day's Template draws under it, which no
+  // list holds and no count counts, so a row over them waits (`removeEdit`).
+  const rowsShown = useCallback(
+    (id: string) => {
+      const drawn = anyDrawn() ? drawnUnder(id).map((e) => e.row) : []
+      return drawn.length === 0 ? heldList(id) : [...(heldList(id) ?? []), ...drawn]
+    },
+    [heldList],
+  )
+
   // The row to the trash at the key, from what the window shows (P4), where
-  // nothing else holds it (`removeEdit`). A wrapper it leaves empty becomes a
-  // clone of its node, read ahead (`unwrapAhead`), in the same step. `text`
-  // is what an undo shows in the row. False where the main process decides.
+  // nothing else holds it or a row under it (`removeEdit`): its rows go with
+  // it where the window shows them all (#1958). A wrapper it leaves empty
+  // becomes a clone of its node, read ahead (`unwrapAhead`), in the same
+  // step. `text` is what an undo shows in the row. False where the main
+  // process decides.
   const trashAtKey = useCallback(
     (label: string, text: string | undefined): boolean => {
       const placement = item.placement
       if (placement === null || !atKeyRow || isLibraryEntry) return false
       const emptiesWrapper = siblings.length === 1 && parentRowIsWrapper()
       const unwrap = emptiesWrapper && parentPlacementId !== null ? unwrapAhead(parentPlacementId) : undefined
-      const made = !emptiesWrapper || unwrap !== undefined ? removeEdit({ ...item, placement }, unwrap) : null
+      const made = !emptiesWrapper || unwrap !== undefined ? removeEdit({ ...item, placement }, unwrap, rowsShown) : null
       const texts = text === undefined ? {} : { texts: new Map([[item.block.id, text]]) }
       return made !== null && editAtKey({ label, ...made, primaryBlockId: item.block.id, ...texts })
     },
-    [item, atKeyRow, isLibraryEntry, siblings, parentRowIsWrapper, parentPlacementId, unwrapAhead],
+    [item, atKeyRow, isLibraryEntry, siblings, parentRowIsWrapper, parentPlacementId, unwrapAhead, rowsShown],
   )
 
   const handleBackspaceEmpty = useCallback(async () => {
@@ -869,11 +883,12 @@ export function useRowGestures(
       // removes an empty row. Focus alone put it at the start, so the next
       // Backspace merged that row into the one before it.
       const landAbove = landingAbove()
-      // A row nothing else holds, with no rows, goes at the key, and the
-      // caret goes up in the key's commit (#1951). An undo shows the text
-      // its editor holds, which its list may lag.
+      // A row nothing else holds goes at the key, with its rows where the
+      // window shows them all (#1958), and the caret goes up in the key's
+      // commit (#1951). An undo shows the text its editor holds, which its
+      // list may lag.
       const editor = divRef.current
-      if (liveRenderingCount === 1 && !hasChildren && trashAtKey('delete-block', editor?.isContentEditable === true ? serializeEditorDOM(editor) : undefined)) {
+      if (liveRenderingCount === 1 && trashAtKey('delete-block', editor?.isContentEditable === true ? serializeEditorDOM(editor) : undefined)) {
         landAbove()
         return
       }
@@ -903,7 +918,6 @@ export function useRowGestures(
     landingAbove,
     divRef,
     liveRenderingCount,
-    hasChildren,
     trashAtKey,
   ])
 

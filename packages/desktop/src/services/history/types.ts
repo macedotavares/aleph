@@ -1,4 +1,4 @@
-import type { ConnectionStep, OriginChange, OwnTagRole, RelinkedFromTrash, TagTextBy, TrashValueFrom } from '@aleph/shared'
+import type { ConnectionStep, OriginChange, OutlineEditAnswer, OwnTagRole, RelinkedFromTrash, TagTextBy, TrashValueFrom } from '@aleph/shared'
 import type { BlockWithPlacement, PasteReceipt, RelabelReceipt, AddedTag, ClearedTemplateMark, FieldAddress, SetTagTaskResult, TaskBoxChange, TaskFieldSnapshot, RepeatReceipt, BlockKind, BoundFieldRow, DissolvedLibraryNode, TaskState, PromotedAdhocKey, NodeNames, PropertyDefinitionPatch, TagFieldSettingPatch, SearchQuery, BlockView, RestoreReceipt, HiddenBlockField, DateRepeatChange, RemovedRow, SetFieldReceipt, SetFieldRequest } from '@aleph/shared'
 
 // One user-facing mutation, with enough state to forward-apply and inverse-apply
@@ -369,4 +369,17 @@ export interface Batch {
    * undo or redo shows again at the key.
    */
   rows?: Map<string, BlockWithPlacement>
+  /**
+   * The lists under a row the step took away at the key, by key, as the
+   * window showed them, which its undo shows again with the row (#1958).
+   */
+  under?: ReadonlyMap<string, readonly BlockWithPlacement[]>
+}
+
+/** What a replay at the key takes besides its ops (`../outline-edit.ts`'s `replayAtKey`). */
+export interface ReplayExtras {
+  /** What the main process answered, which a redo learns its labels from (backlog #1837). */
+  answered?: (answer: OutlineEditAnswer) => void
+  /** The lists under a row an undo brings back, as the step kept them (#1958). */
+  under?: ReadonlyMap<string, readonly BlockWithPlacement[]> | undefined
 }
