@@ -83,7 +83,7 @@ private struct DayContent: View {
                         .padding(.bottom, 16)
                     if day == dayString(.now) { TipsLineView() }
                     if graph.pending(on: day).isEmpty && dated.isEmpty && drawn == nil {
-                        Text(DayMath.emptyLine(day)).foregroundStyle(Ink.faint)
+                        Text(DayMath.emptyLine(day)).foregroundStyle(Ink.muted)
                     }
                     if let drawn {
                         DrawnDayRows(plan: drawn)

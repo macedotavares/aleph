@@ -302,7 +302,7 @@ nonisolated enum PageLines {
 
     /// "Also", then each name with a middle dot between, the word faint and the names muted.
     static func also(_ names: [String]) -> Text {
-        var line = Text("Also").foregroundStyle(Ink.faint)
+        var line = Text("Also").foregroundStyle(Ink.muted)
         for (i, name) in names.enumerated() {
             line = line + Text(i == 0 ? "  " : "  ·  ").foregroundStyle(Ink.faint) + Text(name).foregroundStyle(Ink.muted)
         }

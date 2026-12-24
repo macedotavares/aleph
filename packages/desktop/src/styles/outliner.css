@@ -641,7 +641,7 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
    follows it, faint, its words on hover. */
 .built-error {
   margin-inline-start: var(--space-2);
-  color: var(--ink-faint);
+  color: var(--ink-muted);
   white-space: nowrap;
   user-select: none;
 }
@@ -663,7 +663,7 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
   font-variant-numeric: tabular-nums;
 }
 .formula-rest[data-formula-state='pending'] > .formula-value {
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 .formula-error {
   margin-inline-end: var(--space-2);
@@ -675,7 +675,7 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
 /* While editing: the result faint after the formula (FX2, FX5 2.24). */
 .formula-result {
   margin-inline-start: var(--space-2);
-  color: var(--ink-faint);
+  color: var(--ink-muted);
   font-variant-numeric: tabular-nums;
   user-select: none;
 }
@@ -736,7 +736,7 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
   content: attr(data-formula-value);
   display: inline-block;
   margin-inline-start: var(--space-1);
-  color: var(--ink-faint);
+  color: var(--ink-muted);
   font-variant-numeric: tabular-nums;
 }
 
@@ -752,7 +752,7 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
   cursor: text;
 }
 .inline-formula:not(.is-open):not([data-formula-value]) {
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 .inline-formula[data-formula-value]:not(.is-open) > * {
   display: none;
@@ -767,7 +767,7 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
   text-underline-offset: var(--link-pad, 1px);
 }
 .inline-formula[data-formula-state='pending']:not(.is-open)::after {
-  color: var(--ink-faint);
+  color: var(--ink-muted);
   text-decoration-line: none;
 }
 .inline-formula[data-formula-state='error']:not(.is-open)::after {
@@ -880,7 +880,7 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
 .block-editor-input[data-placeholder]:empty::before,
 .hoist-title[data-placeholder]:empty::before {
   content: attr(data-placeholder);
-  color: var(--ink-faint);
+  color: var(--ink-muted);
   pointer-events: none;
 }
 
@@ -928,7 +928,7 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
 }
 
 .block-note::placeholder {
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 /* Under a row, its space below is padding, and its box reaches 1px into the
@@ -1220,7 +1220,7 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
      bar left by that padding so the first LABEL sits on the title's edge. */
   margin-left: -4px;
   font-size: var(--type-caption-size);
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 .crumb-segment {
@@ -1289,7 +1289,7 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
 .crumbs--compact {
   padding: 0;
   margin-left: 0;
-  color: var(--ink-ghost);
+  color: var(--ink-muted);
 }
 
 .crumbs--compact .crumb-more {
@@ -1299,7 +1299,7 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
 
 .crumbs--compact .crumb {
   padding: 1px 3px;
-  color: var(--ink-faint);
+  color: var(--ink-muted);
   border-radius: 2px;
   max-width: 120px;
   overflow: hidden;
@@ -1392,12 +1392,12 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
    typography but is muted and offers no hover affordance. */
 .crumb--static {
   cursor: default;
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 .crumb--static:hover {
   background: none;
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 /* In a past version, a place the version doesn't hold yet: named as it is
@@ -1422,7 +1422,7 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
   border: 1px solid var(--accent);
   border-radius: var(--radius-md);
   font-size: var(--type-caption-size);
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 /* The date and what made the version stand as one pair inside the buttons'
@@ -1455,7 +1455,7 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
 
 .history-bar-detail,
 .history-bar-note {
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 .history-bar-spacer {
@@ -1475,7 +1475,7 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
 }
 
 .history-menu-detail {
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 /* What the version in view changed (D62): the rows it added or changed rest
@@ -1588,7 +1588,7 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
   outline: none;
 }
 .hoist-title--file .hoist-title-ext {
-  color: var(--ink-faint);
+  color: var(--ink-muted);
   user-select: none;
 }
 .file-node-body {
@@ -1668,7 +1668,7 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
 
 .hoist-title-also-word,
 .hoist-title-also-sep {
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 .hoist-title-also:hover .hoist-title-also-name {
@@ -1739,16 +1739,15 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
               background var(--motion-quick) var(--ease-out),
               color var(--motion-quick) var(--ease-out);
   font-weight: var(--weight-medium);
-  color: var(--ink-faint);
   background: transparent;
-  color: var(--ink-ghost);
+  color: var(--ink-muted);
   user-select: none;
   cursor: pointer;
 }
 .block-reference-count:hover {
   border-color: var(--rule);
   background: var(--surface);
-  color: var(--ink-muted);
+  color: var(--ink);
 }
 /* Open: the inline references panel under this row shows. The pressed
    look every toggle wears (D146), the edge given up as a ghost button's is. */
@@ -2176,7 +2175,7 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
   pointer-events: none;
   flex-shrink: 0;
   /* A word, in the settings rows' muted ink — never a chip. */
-  color: var(--ink-faint);
+  color: var(--ink-muted);
   font-size: var(--type-caption-size);
 }
 
@@ -2185,7 +2184,7 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
    from what can be added (P4), and reads as unavailable. */
 .field-candidate.is-bound {
   cursor: default;
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 .field-candidate.is-bound:hover {
@@ -2258,7 +2257,7 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
 }
 
 .mention-autocomplete-ignore-key {
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 .mention-autocomplete-header .mention-autocomplete-create {
@@ -2316,7 +2315,7 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
 }
 
 .inline-link[data-trashed="true"] {
-  color: var(--color-text-subdued);
+  color: var(--ink-muted);
   text-decoration: line-through;
   text-decoration-color: var(--color-text-subdued);
   cursor: default !important;
@@ -2396,7 +2395,7 @@ code.inline-code {
 .trash-entry-when {
   flex: none;
   margin-left: auto;
-  color: var(--ink-faint);
+  color: var(--ink-muted);
   font-size: var(--type-caption-size);
   white-space: nowrap;
 }
@@ -2460,7 +2459,7 @@ code.inline-code {
 }
 
 .btn.connect-question-to--empty {
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 /* A result's line: its disclosure, then its buttons at the right, Keep and
@@ -2515,7 +2514,7 @@ code.inline-code {
   flex: none;
   font-family: var(--font-ui);
   font-size: var(--type-caption-size);
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 /* The row's actions under a `/` (K1): the @ menu's rows, the key on the right. */
@@ -2661,7 +2660,7 @@ code.inline-code {
   border: 0;
   border-radius: var(--radius-xs);
   background: transparent;
-  color: var(--ink-faint);
+  color: var(--ink-muted);
   font: inherit;
   font-size: var(--type-caption-size);
   cursor: pointer;
@@ -2670,7 +2669,7 @@ code.inline-code {
 .code-block-language:hover,
 .code-block-language[aria-expanded='true'] {
   background: var(--surface-hover);
-  color: var(--ink-muted);
+  color: var(--ink);
 }
 
 /* The copy button is a small ghost `<Button>`; it keeps the faint ink. */
@@ -2684,7 +2683,7 @@ code.inline-code {
 
 .code-block-language-auto {
   margin-left: var(--space-2);
-  color: var(--ink-ghost);
+  color: var(--ink-muted);
 }
 
 
@@ -3935,7 +3934,7 @@ span.file-chip-thumb {
 .workspace-setup-busy {
   margin-top: 16px;
   font-size: var(--type-body-size);
-  color: var(--ink-faint);
+  color: var(--ink-muted);
   text-align: center;
 }
 
@@ -3955,7 +3954,7 @@ span.file-chip-thumb {
   cursor: pointer;
   text-align: left;
   font: inherit;
-  color: var(--ink-faint);
+  color: var(--ink-muted);
   /* Matches the rows below it — it draws the same hover chip in the same
      column, and two radii there read as a mistake. */
   border-radius: var(--radius-md);
@@ -4124,7 +4123,7 @@ span.file-chip-thumb {
 }
 
 .global-search-empty-content {
-  color: var(--color-text-faint);
+  color: var(--ink-muted);
 }
 
 /* Cmd+F's two groups (S3, design-system D35): the label reads as the sidebar's
@@ -4134,7 +4133,7 @@ span.file-chip-thumb {
   font-size: var(--type-caption-size);
   font-weight: var(--weight-semibold);
   letter-spacing: var(--tracking-caps);
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 .global-search-group-label:first-child {
@@ -4152,7 +4151,7 @@ span.file-chip-thumb {
 .global-search-group-note {
   padding: 0 10px 6px;
   font-size: var(--type-caption-size);
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 /* The keys, when a row was being edited as the box opened. */
@@ -4164,7 +4163,7 @@ span.file-chip-thumb {
   padding: 8px 16px;
   border-top: 1px solid var(--rule);
   font-size: var(--type-caption-size);
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 .global-search-footer kbd {
@@ -4214,7 +4213,7 @@ span.file-chip-thumb {
    after the name typed toward, in the faint ink. */
 .suggestion-row-aside {
   margin-left: 8px;
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 .suggestion-row-meta {
@@ -4233,7 +4232,7 @@ span.file-chip-thumb {
 
 .suggestion-row-crumbs {
   font-size: var(--type-caption-size);
-  color: var(--color-text-faint);
+  color: var(--ink-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -4348,7 +4347,7 @@ span.file-chip-thumb {
 
 .outliner-property-key {
   font-size: var(--type-caption-size);
-  color: var(--ink-ghost);
+  color: var(--ink-muted);
   min-width: 72px;
   flex-shrink: 0;
   user-select: none;
@@ -4389,7 +4388,7 @@ span.file-chip-thumb {
   font-size: var(--type-caption-size);
   font-weight: var(--weight-semibold);
   letter-spacing: var(--type-body-tracking);
-  color: var(--ink-faint);
+  color: var(--ink-muted);
   padding: 0 0 8px 48px;
   margin-top: 16px;
 }
@@ -4412,7 +4411,7 @@ span.file-chip-thumb {
   border: none;
   padding: 2px 4px;
   cursor: pointer;
-  color: var(--color-text-faint);
+  color: var(--ink-muted);
   font-size: var(--type-body-size);
   border-radius: var(--radius-sm);
 }
@@ -4502,7 +4501,7 @@ span.file-chip-thumb {
   font-size: var(--type-caption-size);
   font-weight: var(--weight-semibold);
   letter-spacing: var(--type-body-tracking);
-  color: var(--ink-faint);
+  color: var(--ink-muted);
   padding: 8px 0 8px 20px;
   margin: 8px 0;
   border-top: 1px solid var(--color-surface-2);
@@ -4522,7 +4521,7 @@ span.file-chip-thumb {
 
 .tag-property-key {
   font-size: var(--type-caption-size);
-  color: var(--ink-faint);
+  color: var(--ink-muted);
   min-width: 80px;
   flex-shrink: 0;
 }
@@ -4580,7 +4579,7 @@ span.file-chip-thumb {
 
 .property-field-key {
   font-size: var(--type-caption-size);
-  color: var(--ink-ghost);
+  color: var(--ink-muted);
   min-width: 72px;
   user-select: none;
 }
@@ -4619,11 +4618,11 @@ span.file-chip-thumb {
   /* The editor's top padding; the row supplies the bottom one. */
   padding-top: var(--row-text-pad);
   line-height: var(--type-body-leading);
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 .outline-item-add-row:hover .outline-item-add-label {
-  color: var(--ink-muted);
+  color: var(--ink);
 }
 
 /* An empty value cell's help text (its property's note): the label's faint
@@ -5054,7 +5053,7 @@ span.file-chip-thumb {
   font-size: var(--type-caption-size);
   font-weight: var(--weight-semibold);
   letter-spacing: var(--tracking-caps);
-  color: var(--ink-faint);
+  color: var(--ink-muted);
   padding: 8px 10px 6px;
 }
 
@@ -5597,7 +5596,7 @@ span.file-chip-thumb {
 .calendar-date-picker-weekday {
   text-align: center;
   font-size: var(--type-caption-size);
-  color: var(--ink-faint);
+  color: var(--ink-muted);
   line-height: var(--type-caption-leading);
 }
 
@@ -5660,7 +5659,7 @@ span.file-chip-thumb {
 /* A day a past version doesn't hold: greyed out, not picked (D62). */
 .calendar-date-picker-grid .calendar-date-picker-cell.is-absent,
 .calendar-date-picker-grid .calendar-date-picker-cell.is-absent:hover {
-  color: var(--ink-ghost);
+  color: var(--ink-muted);
   background: none;
   cursor: default;
 }
@@ -5703,7 +5702,7 @@ span.file-chip-thumb {
 }
 
 .date-value-picker-guess.is-none {
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 /* A Date value's start and end, under the month grid. */
@@ -5744,7 +5743,7 @@ span.file-chip-thumb {
 
 .date-value-picker-label {
   width: 30px;
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 .date-value-picker-row.is-active .date-value-picker-label,
@@ -5761,7 +5760,7 @@ span.file-chip-thumb {
 .btn.date-value-picker-remove,
 .btn.date-value-picker-add-end,
 .btn.date-value-picker-live {
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 .btn.date-value-picker-add-end,
@@ -6082,7 +6081,7 @@ span.file-chip-thumb {
 }
 
 .date-property-empty {
-  color: var(--color-text-subdued);
+  color: var(--ink-muted);
   user-select: none;
 }
 
@@ -6091,7 +6090,7 @@ span.file-chip-thumb {
   border: none;
   padding: 0 2px;
   cursor: pointer;
-  color: var(--color-text-faint);
+  color: var(--ink-muted);
   font-size: var(--type-body-size);
   line-height: var(--leading-none);
   border-radius: var(--radius-sm);
@@ -6168,7 +6167,7 @@ span.file-chip-thumb {
      used to carry lives here now. */
   text-transform: uppercase;
   letter-spacing: var(--tracking-caps);
-  color: var(--ink-faint);
+  color: var(--ink-muted);
   /* On the rule's edge, with the page title (2026-10-07): a section's title
      sits where titles do, and the disclosure headings under it keep the
      bullet column, 6px in. */
@@ -6230,7 +6229,7 @@ span.file-chip-thumb {
   font-weight: var(--weight-semibold);
   /* Mixed case ("Mentioned in"), so the font's own spacing. */
   letter-spacing: normal;
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 .disclosure-toggle-count {
@@ -6463,7 +6462,7 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
 }
 
 .search-clause-prefix {
-  color: var(--color-text-subdued);
+  color: var(--ink-muted);
   font-size: var(--type-caption-size);
 }
 
@@ -6513,7 +6512,7 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
 .search-clause-missing {
   display: block;
   line-height: var(--control-height);
-  color: var(--ink-faint);
+  color: var(--ink-muted);
   font-size: var(--type-caption-size);
 }
 
@@ -6666,7 +6665,7 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
 }
 
 .picker-item.is-muted {
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 /* An entry with a note on its right: its label, then the count. */
@@ -6691,7 +6690,7 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
 
 /* A count or other note on the right of an entry, in words, never a chip. */
 .picker-item-meta {
-  color: var(--ink-faint);
+  color: var(--ink-muted);
   font-variant-numeric: tabular-nums;
 }
 
@@ -6810,7 +6809,7 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
 
 .other-names-caption {
   flex-shrink: 0;
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 .other-names-row {
@@ -7183,7 +7182,7 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   font-family: var(--font-ui);
   font-size: var(--type-caption-size);
   font-weight: var(--weight-regular, 400);
-  color: var(--ink-faint);
+  color: var(--ink-muted);
   font-variant-numeric: tabular-nums;
   text-decoration: none;
   user-select: none;
@@ -7441,7 +7440,7 @@ button.day-heading-label:hover {
   gap: var(--space-3);
   padding-top: var(--space-7);
   font-size: var(--type-caption-size);
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 .day-stream-end {
@@ -7451,7 +7450,7 @@ button.day-heading-label:hover {
 .day-stream-ahead {
   padding-top: var(--space-7);
   font-size: var(--type-caption-size);
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 .day-stream-ahead + .outline-item.is-day-heading,
@@ -7591,7 +7590,7 @@ button.day-heading-label:hover {
 
 .view-panel-label {
   font-size: var(--type-caption-size);
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 /* Show: the fields shown, each a chip with its ×, then the select that adds one. */
@@ -7660,7 +7659,7 @@ button.day-heading-label:hover {
   font-variant-numeric: tabular-nums;
 }
 .property-field-computed-value[data-formula-state='pending'] {
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 .property-field-computed-value[data-formula-state='error'] {
   color: var(--danger);
@@ -7763,7 +7762,7 @@ button.day-heading-label:hover {
 
 .web-embed-card-site {
   font-size: var(--type-caption-size);
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 .web-embed-card-image {
@@ -8181,7 +8180,7 @@ button.day-heading-label:hover {
    spinner, where the list will be. */
 .related-indexing {
   font-size: var(--type-caption-size);
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 /* Settings › Workspace (docs/plans/workspace-settings.md): the emoji's
@@ -8292,7 +8291,7 @@ button.day-heading-label:hover {
 
 .web-embed-keep-line.is-waiting,
 .web-embed-keep-line.is-waiting .web-embed-keep-part-name {
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 .web-embed-keep-line.is-working .web-embed-keep-state {
@@ -8399,7 +8398,7 @@ button.day-heading-label:hover {
 }
 
 .emoji-panel-tab {
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 .emoji-panel-tab.is-current,
@@ -8481,7 +8480,7 @@ button.day-heading-label:hover {
 }
 
 .emoji-panel-hint {
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 .emoji-panel-tone {
@@ -8664,7 +8663,7 @@ button.day-heading-label:hover {
 }
 
 .row-details-field dt {
-  color: var(--ink-faint);
+  color: var(--ink-muted);
   flex: 0 0 auto;
 }
 
@@ -8794,7 +8793,7 @@ button.day-heading-label:hover {
 .btn.node-tabs-add {
   flex: 0 0 auto;
   gap: var(--space-3);
-  color: var(--ink-faint);
+  color: var(--ink-muted);
   font-size: var(--type-body-size);
 }
 

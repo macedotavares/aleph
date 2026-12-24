@@ -130,7 +130,7 @@ struct RowView: View {
                             if let crumbs = s.crumbs {
                                 Text(SearchIndex.pathLine(crumbs, limit: pathLimit(s, tags: stacked ? [] : shown.tags ?? [])))
                                     .font(Face.text(.footnote))
-                                    .foregroundStyle(Ink.faint)
+                                    .foregroundStyle(Ink.muted)
                                     .lineLimit(1)
                                     .truncationMode(.head)
                             }
@@ -397,7 +397,7 @@ struct RowContent: View {
     /// The row's task count after its text, in the faint caption face, when its list holds tasks (#1780).
     private var count: Text? {
         guard counted, let c = graph.derived.taskCounts[id] else { return nil }
-        return Text(" \(Text(c.label).font(Face.text(.caption)).monospacedDigit().foregroundStyle(Ink.faint))")
+        return Text(" \(Text(c.label).font(Face.text(.caption)).monospacedDigit().foregroundStyle(Ink.muted))")
     }
 
     /// The values a saved search shows, after an en space, in the footnote face and the muted ink: the Mac's caption at the row's end.
@@ -448,7 +448,7 @@ struct FieldsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             ForEach(lines, id: \.field) { line in
-                let name = Text(graph.snapshot?.fields[line.field]?.name ?? line.field).foregroundStyle(Ink.faint)
+                let name = Text(graph.snapshot?.fields[line.field]?.name ?? line.field).foregroundStyle(Ink.muted)
                 if TypeScale.stacksFieldNames(typeSize) {
                     // The accessibility sizes: the name above its value, both the line's whole width.
                     VStack(alignment: .leading, spacing: 0) {

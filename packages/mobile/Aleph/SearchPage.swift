@@ -88,6 +88,6 @@ struct SearchPage: View {
     private func line(_ text: String) -> some View {
         Text(text)
             .font(Face.text(.body))
-            .foregroundStyle(Ink.faint)
+            .foregroundStyle(Ink.muted)
     }
 }
