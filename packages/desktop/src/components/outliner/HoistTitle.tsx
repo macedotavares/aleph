@@ -11,7 +11,7 @@ import { useBlock } from '../../hooks/useBlock.js'
 import { useBlockDecoration } from '../../hooks/useBlockDecoration.js'
 import { useDataVersion } from '../../contexts/DataVersion.js'
 import { useAutoLinkClick } from '../../hooks/useAutoLinkClick.js'
-import { useWebLinkPill } from '../../hooks/useWebLinkPill.js'
+import { useTitleChips } from '../../hooks/useTitleChips.js'
 import { KeepPagePanel, WebLinkOverlays, webLinkOverlaysOpen } from '../WebLinkPillSlots.js'
 import { useLinkClickHoist } from '../../hooks/useLinkClickHoist.js'
 import { useNavigationContext } from '../../contexts/NavigationContext.js'
@@ -200,10 +200,11 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
   // Cmd+click on a web link in the title opens it in the browser, as it does
   // in a row (`useAutoLinkClick`).
   const handleAutoLinkClick = useAutoLinkClick()
-  // A plain press on a web link selects it and shows its toolbar, as in a row
-  // (`useWebLinkPill`, backlog #75). A title has no file chips and no place under
-  // it for a page shown in place.
-  const webPill = useWebLinkPill({ divRef: ref, blockId, readOnly: isCode })
+  // A plain press on a web link or a file's chip selects it, as in a row
+  // (`useTitleChips`, backlog #75 and #1794). A title has no place under it for
+  // a page or an image, so an image opens large over the window.
+  const chips = useTitleChips({ divRef: ref, blockId, readOnly: isCode })
+  const webPill = chips.pill
 
   const {
     parentId,
@@ -348,7 +349,7 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
               spellCheck={spellcheck && !isCode}
               onKeyDown={(e) => {
                 // A formula in the title takes its keys first (FX5 2.21).
-                // A selected web link's pill takes its keys first, as in a row.
+                // A selected chip takes its keys first, as in a row.
                 if (webPill.handleChipKeyDown(e)) return
                 if (!fieldChipOpenKeyDown(e.currentTarget, e) && !onInlineFormulaKeyDown(e) && !fieldChipKeyDown(e.currentTarget, e)) handleKeyDown(e)
               }}
@@ -372,9 +373,10 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
                 }
                 handleAutoLinkClick(e)
                 if (e.defaultPrevented) return
-                if (webPill.press(e)) return
+                if (chips.press(e)) return
                 void handleMouseDown(e)
               }}
+              onDoubleClick={chips.doublePress}
               onCopy={webPill.handleChipClipboard}
               onCut={webPill.handleChipClipboard}
               onPaste={(e) => {
@@ -420,6 +422,7 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
           />
         )}
       </BlockTitleText>
+      {chips.image !== null && <AttachmentLightbox path={chips.image.path} label={chips.image.label} hostId={blockId} onClose={chips.closeImage} />}
       {clipPdf !== null && (
         <AttachmentLightbox
           path={clipPdf.path}
