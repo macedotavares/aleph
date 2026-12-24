@@ -8,7 +8,8 @@ import { snapshotRowLayouts } from '../lib/row-layout-group.js'
 import { historyScope } from '../lib/history-scope.js'
 import { auditBump, auditNotify } from '../lib/audit.js'
 import { answeredUpTo } from '../lib/ipc.js'
-import { landingFor, mergeChanges, relinkedBy, type OnScreen, type ShownEntries } from '../lib/land-changes.js'
+import { landingFor, mergeChanges, namesList, relinkedBy, type OnScreen, type ShownEntries } from '../lib/land-changes.js'
+import { landEdited } from '../lib/edited-times.js'
 import { keepUnchangedRows } from '../lib/keep-rows.js'
 import { forgetMadeUnder } from '../lib/child-tags.js'
 import { parseSoleLink } from '../lib/render-links.js'
@@ -942,31 +943,30 @@ export function DataVersionProvider({
     if (caller.others.length > 0) notify(caller.others)
     const afterNotify = caller.after.length === 0 ? undefined : () => { caller.after.forEach((fn) => { fn() }) }
     const changes = mergeChanges(sets)
-    // What a row made under a block takes goes with a tag's change, or one
-    // to a block its read read (P4).
+    // What a row made under a block takes goes with a tag's change, or one to a block its read read (P4).
     forgetMadeUnder(changes)
-    // A move read ahead goes when a change set names the list it leaves or
-    // the one it goes into, the row, or a row of that list or its own rows.
+    // An edited time that moved alone, to what shows it (#1910); a list whose view reads it counts as named below.
+    landEdited(changes)
+    // A move read ahead goes when a change set names the list it leaves or the one it goes into, the row, or a row of that list or its own rows.
     for (const [key, moves] of viewMoves.current) {
       const stale = moves.some(({ op, rows }) =>
         changes.all ||
-        changes.lists.has(listKey(op.from.parentId)) ||
-        changes.lists.has(listKey(op.to.parentId)) ||
+        namesList(changes, listKey(op.from.parentId)) ||
+        namesList(changes, listKey(op.to.parentId)) ||
         changes.blocks.has(op.blockId) ||
-        rows.some((row) => changes.blocks.has(row.block.id) || changes.lists.has(row.block.id)),
+        rows.some((row) => changes.blocks.has(row.block.id) || namesList(changes, row.block.id)),
       )
       if (stale) viewMoves.current.delete(key)
     }
-    // A wrapper's node read ahead goes when a change set names its list, the
-    // wrapper or the node.
+    // A wrapper's node read ahead goes when a change set names its list, the wrapper or the node.
     for (const [key, ahead] of unwraps.current) {
       const { op } = ahead
-      if (changes.all || changes.lists.has(ahead.parentKey) || changes.lists.has(op.canonicalId) || changes.blocks.has(op.wrapperId) || changes.blocks.has(op.canonicalId) || changes.places.has(op.canonicalId)) {
+      if (changes.all || namesList(changes, ahead.parentKey) || namesList(changes, op.canonicalId) || changes.blocks.has(op.wrapperId) || changes.blocks.has(op.canonicalId) || changes.places.has(op.canonicalId)) {
         unwraps.current.delete(key)
       }
     }
     for (const [key, ahead] of stays.current) {
-      if (changes.all || changes.lists.has(ahead.parentKey) || changes.lists.has(ahead.canonicalId) || changes.blocks.has(ahead.wrapperId) || changes.blocks.has(ahead.canonicalId) || changes.places.has(ahead.canonicalId)) {
+      if (changes.all || namesList(changes, ahead.parentKey) || namesList(changes, ahead.canonicalId) || changes.blocks.has(ahead.wrapperId) || changes.blocks.has(ahead.canonicalId) || changes.places.has(ahead.canonicalId)) {
         stays.current.delete(key)
       }
     }
@@ -974,7 +974,7 @@ export function DataVersionProvider({
     // or one of its rows: the next settle reads it again (P4).
     if (aheads.current.size > 0) {
       for (const [key, ahead] of aheads.current) {
-        if (changes.all || changes.lists.has(key) || ahead.rows.some((row) => changes.blocks.has(row.block.id))) aheads.current.delete(key)
+        if (changes.all || namesList(changes, key) || ahead.rows.some((row) => changes.blocks.has(row.block.id))) aheads.current.delete(key)
       }
     }
     // A list read ahead whose rows link to a node retagged, trashed or
@@ -1000,7 +1000,7 @@ export function DataVersionProvider({
     // Rows travel where an edit moves them: a list it names, or one its
     // writes changed. A list read again for a row's text or counts moves
     // none, and every row re-renders on the travel topic.
-    const travel = caller.travel && (caller.lists.length > 0 || landing.lists.some((key) => changes.lists.has(key)))
+    const travel = caller.travel && (caller.lists.length > 0 || landing.lists.some((key) => namesList(changes, key)))
     const toNotify = [...new Set([...listTopics, ...(travel ? [ROW_TRAVEL_TOPIC] : []), ...landing.topics])]
     fetchAndNotify(keys, toNotify, afterNotify, { global: false, travel, still: caller.still, swapped: caller.swapped, seqs: changes.seqs }, rows)
   }, [clearPauses, notify, fetchAndNotify, onScreen])
