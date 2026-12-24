@@ -13,6 +13,7 @@ import { useDataVersion } from '../../contexts/DataVersion.js'
 import { useAutoLinkClick } from '../../hooks/useAutoLinkClick.js'
 import { useWebLinkPill } from '../../hooks/useWebLinkPill.js'
 import { KeepPagePanel, WebLinkOverlays } from '../WebLinkPillSlots.js'
+import { soleWebLink } from '../WebEmbed.js'
 import { useLinkClickHoist } from '../../hooks/useLinkClickHoist.js'
 import { useNavigationContext } from '../../contexts/NavigationContext.js'
 import { useIsTagBlock } from '../../hooks/useTagColors.js'
@@ -214,6 +215,7 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
     setWrapper,
     menuPos,
     menuPill,
+    linkItems,
     tagInputOpen,
     setTagInputOpen,
     closeMenu,
@@ -234,6 +236,8 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
     forwardedRef,
     takesTask: decoration.task,
     onDeleted,
+    webPill,
+    soleLink: isCode ? null : soleWebLink(block?.content ?? ''),
     taskCmdEnterRef,
     taskPrefixRef,
   })
@@ -589,6 +593,7 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
           }
           onUnwrap={onUnwrap}
           pill={menuPill}
+          linkItems={linkItems}
           editorRef={ref}
           // A day's name is its date.
           namesFixed={role.role === 'calendar'}

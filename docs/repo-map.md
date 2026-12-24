@@ -198,7 +198,7 @@ Showing 60 of 1834, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2015, most imported first.
+Showing 60 of 2016, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 150 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 57 files
@@ -207,7 +207,7 @@ Showing 60 of 2015, most imported first.
 - `historyStore` (const) packages/desktop/src/services/history/history-store.ts, 48 files
 - `useOutlinerContext` (function) packages/desktop/src/contexts/OutlinerContext.tsx, 44 files
 - `useTopicVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 34 files
-- `useNavigationContext` (function) packages/desktop/src/contexts/NavigationContext.tsx, 30 files
+- `useNavigationContext` (function) packages/desktop/src/contexts/NavigationContext.tsx, 31 files
 - `useShownCheck` (const) packages/desktop/src/lib/shown-check.ts, 28 files
 - `useBlock` (function) packages/desktop/src/hooks/useBlock.ts, 22 files
 - `serializeEditorDOM` (function) packages/desktop/src/lib/editor-dom.ts, 20 files
