@@ -1543,15 +1543,15 @@ export function DataVersionProvider({
     if (held === undefined || !mountedLists.current.has(parentKey)) return 'absent'
     if (held.rows.some((row) => row.block.id === blockId)) return 'held'
     const version = getVersion(CHILDREN_PREFIX + parentKey)
+    const landing = stashes.current.get(parentKey) // a row an edit made at the key, landed and not shown yet: the list's next commit shows it, so the focus that follows reads nothing around it (backlog #86)
+    if (landing?.kind === 'bump' && landing.version === version && landing.held.rows.some((row) => row.block.id === blockId)) return 'held'
     const opts = optsOf(parentKey)
     const [window] = await fetchRef.current([
       { parentId: parentOfKey(parentKey), at: { around: blockId, index: 0, block: true }, count: READ_AROUND, ...(opts.orphansOnly === true ? { orphansOnly: true } : {}), ...(opts.within !== undefined ? { within: opts.within } : {}) },
     ])
     if (!window?.rows.some((row) => row.block.id === blockId)) return 'absent'
-    // The list changed meanwhile, or since the window read it (a row an
-    // Enter made, before its change set lands): landed now, the window would
-    // stand for the whole list, and the rows the view holds would go. Its own
-    // landing reads it where it stands.
+    // The list changed meanwhile, or since the window read it (a row an Enter made, before its change set lands):
+    // landed now, the window would stand for the whole list and the view's rows would go. Its own landing reads it where it stands.
     const now = shownRows.current.get(parentKey)
     if (now !== held || getVersion(CHILDREN_PREFIX + parentKey) !== version || window.length !== held.length) return 'moving'
     landLists([parentKey], [withWindows(held, [window])], [CHILDREN_PREFIX + parentKey], undefined, { global: false, travel: false, still: [], swapped: [] }, historyScope())
