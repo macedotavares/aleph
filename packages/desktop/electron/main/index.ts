@@ -151,6 +151,11 @@ function frontWindow(): Electron.BrowserWindow | undefined {
 function reopenWorkspace(open: (s: WorkspaceSession) => void): void {
   if (session === null) return
   open(session)
+  startWindowsOver()
+}
+
+/** Every window starts over on the workspace open now, after the call that asked returns, so its answer still arrives. */
+function startWindowsOver(): void {
   setImmediate(() => {
     for (const win of BrowserWindow.getAllWindows()) win.webContents.reload()
   })
@@ -477,6 +482,8 @@ function bootstrap(): void {
     // The save thread: a large save's bytes, made off this process (EA15b part 2d).
     () => startSaveBytes(path.join(__dirname, 'save-bytes-worker.js')),
     tellWindowsUnread,
+    // The workspace followed its folder, renamed or moved beside itself (#1694): the windows start over on it, as after a switch.
+    startWindowsOver,
   )
   session = current
   startUpdates(preferences)

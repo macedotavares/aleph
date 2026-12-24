@@ -27,7 +27,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameS
 import { isUtf8 } from 'node:buffer'
 import { mkdir, open } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import { CALENDAR_DIR, LIBRARY_DIR } from '@aleph/org'
+import { CALENDAR_DIR, HOME_FILE, LIBRARY_DIR } from '@aleph/org'
 import { CLOUD_ONLY_CODE, ONLINE_ONLY_CODE, present, now as clockNow } from '@aleph/shared'
 import { blobId, blobOfBytes, type OrgFileRecord } from './org-file-state.js'
 import { askCloudForFile, downloadByReading, isOnlineOnly } from './platform.js'
@@ -62,6 +62,24 @@ function cloudPlaceholderOf(name: string): string | null {
 export function cloudPlaceholder(path: string): string {
   const at = path.lastIndexOf('/')
   return `${path.slice(0, at + 1)}.${path.slice(at + 1)}.icloud`
+}
+
+/** Whether `dir` is a workspace folder: one holding `home.org`. iCloud's placeholder of it counts, a file iCloud keeps online only (#1363). */
+export function holdsHome(dir: string): boolean {
+  const isFile = (name: string) => statSync(join(dir, name), { throwIfNoEntry: false })?.isFile() === true
+  return isFile(HOME_FILE) || isFile(cloudPlaceholder(HOME_FILE))
+}
+
+/**
+ * Refuse a write into the workspace folder `dir` that no longer holds
+ * `home.org` (#1694, docs/plans/rename-the-folder.md): no write makes the
+ * folder again once it is renamed or moved away, in the Finder or by a sync
+ * service carrying another computer's rename, and none lands in a folder
+ * that isn't the workspace. It fails as a save does; what it would write
+ * stays in the index, and goes out once the folder is found.
+ */
+export function mustHoldHome(dir: string): void {
+  if (!holdsHome(dir)) throw new Error(`Aleph can’t find the workspace folder at ${dir}.`)
 }
 
 /** Whether `path`, inside the folder, is a file `listOrgFiles` would list: what a watch reads the names of. */
