@@ -55,7 +55,7 @@ import { cellKeyParts, inlineKeyParts, type ChangeSet, type ChangeSetGlobal } fr
 export interface Changes {
   seqs: number[]
   blocks: Set<string>
-  /** Nodes whose edited time alone moved, each with the latest time named (#1910). */
+  /** Nodes whose edited time alone moved, each with the time named last (#1910). */
   edited: Map<string, number>
   /** Lists whose view reads the edited time of such a node of theirs. */
   editedLists: Set<string>
@@ -125,9 +125,10 @@ export function mergeChanges(sets: readonly ChangeSet[]): Changes {
   return c
 }
 
-/** A change set's edited times into `c`, each node keeping the latest named, and the lists whose view reads them (#1910). */
+/** A change set's edited times into `c`, each node keeping the one named last, and the lists whose view reads them (#1910). */
 function mergeEdited(c: Changes, s: ChangeSet): void {
-  for (const [id, at] of s.edited ?? []) if ((c.edited.get(id) ?? -Infinity) < at) c.edited.set(id, at)
+  // The time that arrived last stands, whatever its value: a History restore or a take can carry an older one.
+  for (const [id, at] of s.edited ?? []) c.edited.set(id, at)
   for (const id of s.editedLists ?? []) c.editedLists.add(id)
 }
 

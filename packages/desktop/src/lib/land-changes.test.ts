@@ -297,7 +297,7 @@ describe('the landing of an edited time', () => {
     expect(topics).not.toContain('recent')
   })
 
-  it('merges the times named, each node keeping its latest, and the lists', () => {
+  it('merges the times named, each node keeping the one that arrived last, even an older time, and the lists', () => {
     const merged = mergeChanges([
       changeSet({
         edited: [
@@ -306,10 +306,11 @@ describe('the landing of an edited time', () => {
         ],
         editedLists: ['p'],
       }),
+      // A History restore or a take carrying an older `:UPDATED:` moves a time backwards.
       changeSet({ edited: [['a', 5]], editedLists: ['q'] }),
     ])
     expect([...merged.edited]).toEqual([
-      ['a', 7],
+      ['a', 5],
       ['b', 3],
     ])
     expect([...merged.editedLists]).toEqual(['p', 'q'])

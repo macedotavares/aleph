@@ -946,7 +946,7 @@ export function DataVersionProvider({
     // What a row made under a block takes goes with a tag's change, or one to a block its read read (P4).
     forgetMadeUnder(changes)
     // An edited time that moved alone, to what shows it (#1910); a list whose view reads it counts as named below.
-    landEdited(changes.edited)
+    landEdited(changes)
     // A move read ahead goes when a change set names the list it leaves or the one it goes into, the row, or a row of that list or its own rows.
     for (const [key, moves] of viewMoves.current) {
       const stale = moves.some(({ op, rows }) =>
