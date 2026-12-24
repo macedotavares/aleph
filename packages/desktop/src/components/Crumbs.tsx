@@ -6,7 +6,8 @@ import { pathCrumbs } from '../lib/paths.js'
 import { useShownText } from '../hooks/useShownText.js'
 import { ContextMenu } from './ContextMenu.js'
 import { Icon } from './Icon.js'
-import { NodeIcon } from './NodeIcon.js'
+import { nodeIconMark } from './NodeIcon.js'
+import { useNodeIcon } from '../contexts/NodeIconsContext.js'
 import { SECTION_ICON_BEARING, SectionIcon } from './SectionIcon.js'
 import { anchorSection } from '../lib/sections.js'
 import type { Section } from '../contexts/NavigationContext.js'
@@ -130,11 +131,12 @@ export function CrumbPath({ compact = false, children }: { compact?: boolean; ch
  * draws its node's icon before its name (`node`).
  */
 export function CrumbItem({ label, onClick, section, node, absent = false, named = false }: { label: string; onClick?: () => void; section?: Section | null; node?: string; absent?: boolean; named?: boolean }) {
+  const icon = useNodeIcon(section ? undefined : node)
   const shown = section
     ? named
       ? <><SectionIcon section={section} /><span className="crumb-name">{label}</span></>
       : <><SectionIcon section={section} /><span className="crumb-label-hidden">{label}</span></>
-    : <><NodeIcon id={node} className="node-icon--crumb" />{label.length > 30 ? label.slice(0, 30) + '…' : label}</>
+    : <>{nodeIconMark(icon, 'node-icon--crumb')}{label.length > 30 ? label.slice(0, 30) + '…' : label}</>
   const modifiers = section ? (named ? ' crumb--icon crumb--named' : ' crumb--icon') : ''
   // Where the icon's outline starts in its box, for the path that lines it
   // up with its row's first letter (outliner.css).

@@ -151,7 +151,7 @@ nonisolated enum RowText {
             add(node.title, AttributedString(node.title))
         }
         if showTags, let names = node.tags, !names.isEmpty {
-            out.append(.text(tagChips(names, tags: tags)))
+            out.append(.text(tagChips(names, tags: tags, links: true)))
         }
         return out
     }
@@ -217,7 +217,7 @@ nonisolated enum RowText {
     /// chips' gap before the first left out, so the line starts with a chip. Nil with no tags.
     static func chips(_ names: [String]?, of tags: [String: Tag]) -> AttributedString? {
         guard let names, !names.isEmpty else { return nil }
-        var out = tagChips(names, tags: tags)
+        var out = tagChips(names, tags: tags, links: true)
         out.removeSubrange(out.startIndex..<out.characters.index(out.startIndex, offsetBy: 1))
         return out
     }
@@ -259,7 +259,11 @@ nonisolated enum RowText {
     /// of a font of its own, so a chip stays text and wraps with the row
     /// (your answer of 2026-11-15). Each chip carries `TagChipKey`, and
     /// `TagChipGrounds` draws its ground with round corners (backlog #1777).
-    static func tagChips(_ names: [String], tags: [String: Tag]) -> AttributedString {
+    ///
+    /// With `links`, a chip opens its tag's page, as a link in the text opens its node
+    /// (`url(of:)`), and keeps its look: the ink and ground are set, so the link adds none
+    /// (backlog #1891). A tag the snapshot doesn't name has no page, and its chip leaves a tap to the row.
+    static func tagChips(_ names: [String], tags: [String: Tag], links: Bool = false) -> AttributedString {
         var out = AttributedString()
         var gap = AttributedString(" ")
         gap.font = Face.tagIcon(.footnote)
@@ -274,6 +278,7 @@ nonisolated enum RowText {
             label.font = Face.text(.footnote, weight: .medium)
             var chip = pad + icon + label + pad
             chip.foregroundColor = paint.text
+            if links, let id = tags[name]?.id { chip.link = url(of: id) }
             chip[TagChipKey.self] = TagChip(index: index, ground: paint.ground)
             out += chip
         }
@@ -379,7 +384,7 @@ nonisolated enum RowText {
             a.underlineStyle = Text.LineStyle(pattern: .solid, color: paint.edge)
         case .trashed:
             // The hairline stays under it, as on the desktop; a tap opens nothing.
-            a.foregroundColor = Ink.faint
+            a.foregroundColor = Ink.muted
             a.strikethroughStyle = Text.LineStyle(pattern: .solid, color: Ink.faint)
             a.underlineStyle = Text.LineStyle(pattern: .solid, color: Ink.accentEdge)
         }

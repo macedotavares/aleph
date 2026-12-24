@@ -227,7 +227,7 @@ export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement
       if (isClickableTarget(e.target)) {
         // Buttons / links / pills handle themselves. Drop any prior marquee
         // selection so the click feels clean.
-        clear()
+        clear('dismissed')
         return
       }
       additiveBase = null
@@ -243,7 +243,7 @@ export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement
         // Started on text. Let the browser run text selection inside this
         // editor. We'll promote to marquee in handleMouseMove if the cursor
         // exits the editor.
-        clear()
+        clear('dismissed')
       } else {
         // Started on whitespace. Start the marquee right away.
         // `e.preventDefault()` below blocks the browser's default focus
@@ -387,7 +387,7 @@ export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement
       if (!wasDragging) {
         // Marquee was armed but the user never crossed the threshold — treat
         // as a plain click on whitespace and clear any prior selection.
-        clear()
+        clear('dismissed')
         return
       }
       // A fresh marquee's first row is where Shift+click measures from.
@@ -396,7 +396,7 @@ export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement
     }
 
     function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape') clear()
+      if (e.key === 'Escape') clear('dismissed')
     }
 
     // The caret going back into a row (↑, ↓ or Enter after a keyboard
@@ -406,7 +406,7 @@ export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement
     // selects rows blurs the editor first, so none of them lands here.
     function handleFocusIn(e: FocusEvent) {
       const t = e.target as HTMLElement | null
-      if (t?.matches?.('[contenteditable="true"][data-block-id], [data-pill-widget][data-block-id]')) clear()
+      if (t?.matches?.('[contenteditable="true"][data-block-id], [data-pill-widget][data-block-id]')) clear('dismissed')
     }
 
     // Listen at the document level — drags often start in the empty area to
@@ -533,7 +533,7 @@ export function useSelectionActions(
             for (const row of libraryRows) await recordDissolveLibraryNode(present(row.blockId), everywhere)
           }, null)
           bump()
-          clear()
+          clear('acted')
         })
       }
       if (libraryRows.length === 0) {
@@ -841,7 +841,7 @@ export function useSelectionActions(
         })
         rememberMoveTo(destinationId)
         bump()
-        clear()
+        clear('acted')
       })
     }
 
@@ -892,7 +892,7 @@ export function useSelectionActions(
         return
       }
       anchorRef.current = present(result.rows[0]).placementId
-      setSelectedIds(new Set(result.rows.map((r) => r.placementId)))
+      setSelectedIds(new Set(result.rows.map((r) => r.placementId)), 'acted')
     }
 
     const placedRows = () => structuralRows().flatMap((r) => (r.blockId === null ? [] : [{ placementId: present(r.placementId), blockId: r.blockId, parentId: present(r.parentBlockId) }]))
@@ -1087,7 +1087,7 @@ export function useSelectionActions(
         if (result.refused > 0) ringRowBell(bellRow)
         if (selectAfter) {
           anchorRef.current = present(result.rows[0]).placementId
-          setSelectedIds(new Set(result.rows.map((r) => r.placementId)))
+          setSelectedIds(new Set(result.rows.map((r) => r.placementId)), 'acted')
         } else if (result.lastBlockId !== null) {
           outlinerCtxRef.current.requestFocus(result.lastBlockId)
         }
