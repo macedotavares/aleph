@@ -180,7 +180,9 @@ import { listWholeFolder, readOrgTexts } from '../workspace-folder.js'
 // Version 51 (backlog #1849): a formula's name is its label as typed, `+C+`, where 50 read Org's markup in it and named
 // it `C`, so a formula's other name equal to its name as typed is its main name and dropped, where 50 kept it. The
 // corpus holds no formula whose name forms markup, so the digest stays.
-const RECORDED = { version: 51, digest: '854af3042d817947' }
+// Version 53 (backlog #1739): a row's text ends at its last character, as Org reads a title, where 51 kept the spaces a
+// heading ended in and the ones Emacs puts before its tags. The corpus's row whose text ends in a space.
+const RECORDED = { version: 53, digest: '301ccac86cf3b044' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 

@@ -402,3 +402,41 @@ test('Reposition drags the picture and Save position keeps its place across a re
     await ws.close()
   }
 })
+
+test('a past version shows its cover with no tools, and today’s page has them again', async () => {
+  const ws = await launchWith(ORG)
+  let { page } = ws
+  try {
+    const dawn = join(picturesFolder(), 'dawn.png')
+    writeFileSync(dawn, Buffer.from(await gradient(page, '#f4a259', '#5b8e7d'), 'base64'))
+    await gotoSection(page, 'Notebook')
+    await openPage(page, TRIP, 'Trip plans')
+    await chooserAnswers(ws, [dawn])
+    await main(page).locator('.hoist-title-wrapper').hover()
+    await main(page).locator('.page-add-cover').click()
+    await expect.poll(() => drawerOf(ws, TRIP)).toContain(':COVER: [[file:assets/dawn.png]]')
+    await page.waitForTimeout(1_500)
+    // The quit commits the version.
+    page = await ws.relaunch()
+    await expect(main(page).locator('.hoist-title')).toHaveText(['Trip plans'])
+    await expect(band(page).locator('.page-cover-tools')).toHaveCount(1)
+    await expect(main(page).locator('.page-add-icon')).toHaveCount(1)
+
+    await main(page).locator('.hoist-title').click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'History' }).click()
+    await expect(page.locator('.history-bar')).toBeVisible()
+    // The page is drawn again from the version: once it stands, its cover is there and offers nothing.
+    await page.waitForTimeout(500)
+    await expect(picture(page)).toBeVisible()
+    await expect(band(page).locator('.page-cover-tools')).toHaveCount(0)
+    await expect(main(page).locator('[data-cover-drop]')).toHaveCount(0)
+    await expect(main(page).locator('.page-add-icon')).toHaveCount(0)
+
+    await page.locator('.history-bar .btn', { hasText: 'Close' }).click()
+    await expect(page.locator('.history-bar')).toHaveCount(0)
+    await expect(band(page).locator('.page-cover-tools')).toHaveCount(1)
+    await expect(main(page).locator('.page-add-icon')).toHaveCount(1)
+  } finally {
+    await ws.close()
+  }
+})
