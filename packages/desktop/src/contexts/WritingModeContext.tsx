@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useMemo, useState } from 'react'
 
 // Writing mode (docs/plans/writing-mode.md): whether this window shows its
 // node alone. It is a view state the person sets for as long as the window is
@@ -17,10 +17,29 @@ const WritingModeContext = createContext<WritingMode>(OUT)
 
 export const WritingModeProvider = WritingModeContext.Provider
 
+/** What runs as the window is asked to go in or out, while the page still shows as it was. */
+const beforeChange = new Set<(on: boolean) => void>()
+
+/**
+ * Run `fn` each time the window is asked to go in or out, before anything on
+ * the page changes: the typewriter scroll reads there where the caret's line
+ * stands, to keep it on screen. Returns the way to stop.
+ */
+export function beforeWritingModeChange(fn: (on: boolean) => void): () => void {
+  beforeChange.add(fn)
+  return () => {
+    beforeChange.delete(fn)
+  }
+}
+
 /** The window's state: `AppShell` calls it once and provides the answer. */
 export function useWritingModeState(): WritingMode {
-  const [on, set] = useState(false)
-  return useMemo(() => ({ on, set }), [on])
+  const [on, setOn] = useState(false)
+  const set = useCallback((next: boolean) => {
+    for (const fn of beforeChange) fn(next)
+    setOn(next)
+  }, [])
+  return useMemo(() => ({ on, set }), [on, set])
 }
 
 /** Whether the window is in the mode; out of it where no provider stands (a test, quick capture). */
