@@ -6,12 +6,19 @@
 // the window's height in every painted frame as Enter makes rows and a
 // paragraph wraps, on a short page and on one of 1,200 rows; a click and a
 // scroll by hand move nothing until the next key; the first and last rows
-// reach the line; going out keeps the line where it stands on screen.
+// reach the line; going out keeps the line where it stands on screen. Part 3,
+// dimming: every row but the caret's, and the title, take 35% of their ink in
+// both themes and stay readable; the dimming passes from row to row over `quick`;
+// a scroll by hand, selected rows, a drag and a caret in no row lift it, and a
+// key (or a click into a row) brings it back; a menu open for the row keeps it;
+// Increase Contrast (Playwright's `contrast: 'more'` emulation, which sets
+// `prefers-contrast`) and reduced motion change it.
 
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG, type Workspace } from './workspace.js'
 import { editorWithText } from './rows.js'
+import { colourDistance, mainColour, pixelsIn, type Rgb } from './ink.js'
 import { drawer } from '../test-support/org-headings.js'
 
 const SOURCE = `* Root
@@ -536,6 +543,298 @@ test('under reduced motion the line comes to its height at once, going in and as
     expect(await offNow(page)).toBeLessThanOrEqual(1)
     const enters = await twentyEnters(page)
     expect(enters.off).toBeLessThanOrEqual(1)
+  } finally {
+    await ws.close()
+  }
+})
+
+// ── Dimming (part 3) ─────────────────────────────────────────────────────────
+
+const NODE_ID = 'wm130000-0000-4000-e000-000000000001'
+const NODE_PAGE = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Harbour log
+${drawer(NODE_ID)}${Array.from({ length: ROWS }, (_, i) => `**** Mooring ${i + 1}\n${drawer(rowId(i + 1))}`).join('')}`
+
+/** A node's own page, with its title above its rows, from the Notebook. */
+async function openNode(page: Page): Promise<void> {
+  await gotoSection(page, 'Notebook')
+  await editorWithText(page, 'Harbour log').click()
+  await page.keyboard.press('ControlOrMeta+.')
+  await expect(page.locator(`${PAGE} .hoist-title`)).toBeVisible()
+}
+
+/** The ink a row keeps: its line's computed opacity, from the row holding `text`. */
+async function inkOf(page: Page, text: string): Promise<number> {
+  return editorWithText(page, text).evaluate((el) => {
+    const row = el.closest('.outline-item-row')
+    if (!row) throw new Error('no row')
+    return Number(getComputedStyle(row).opacity)
+  })
+}
+
+async function titleInk(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const title = document.querySelector('.app-main:not(.app-main--side) .hoist-title')?.closest('.hoist-title-wrapper > *')
+    if (!title) throw new Error('no title')
+    return Number(getComputedStyle(title).opacity)
+  })
+}
+
+async function transitionOf(page: Page, text: string): Promise<string> {
+  return editorWithText(page, text).evaluate((el) => {
+    const row = el.closest('.outline-item-row')
+    if (!row) throw new Error('no row')
+    return getComputedStyle(row).transitionDuration
+  })
+}
+
+/** How far a row's drawn text stands from the page under it, in OKLab: the pixel furthest from the ground. */
+async function readable(page: Page, text: string): Promise<number> {
+  const box = await editorWithText(page, text).boundingBox()
+  if (box === null) throw new Error(`no row ${text}`)
+  const area = { x: box.x, y: box.y, width: Math.min(box.width, 160), height: box.height }
+  const ground: Rgb = await mainColour(page, area)
+  const px = await pixelsIn(page, area)
+  let far = 0
+  for (let y = area.y; y < area.y + area.height; y += 0.5) {
+    for (let x = area.x; x < area.x + area.width; x += 0.5) far = Math.max(far, colourDistance(px.at(x, y), ground))
+  }
+  return far
+}
+
+async function setTheme(page: Page, theme: 'light' | 'dark'): Promise<void> {
+  await page.evaluate((t) => {
+    document.documentElement.setAttribute('data-theme', t)
+  }, theme)
+  await page.waitForTimeout(700)
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`every row but the caret's, and the title, keep 35% of their ink and stay readable, ${theme}`, async () => {
+    const ws = await launchWith(NODE_PAGE)
+    const { page } = ws
+    try {
+      await page.emulateMedia({ reducedMotion: 'no-preference' })
+      await openNode(page)
+      await setTheme(page, theme)
+      await clickEnd(page, 'Mooring 6')
+      const full = await readable(page, 'Mooring 6')
+      await runAction(page, 'Start writing mode')
+      await expect(page.locator(MODE)).toHaveCount(1)
+      await expect.poll(() => inkOf(page, 'Mooring 7')).toBeCloseTo(0.35, 2)
+      expect(await inkOf(page, 'Mooring 6')).toBe(1)
+      expect(await inkOf(page, 'Mooring 5')).toBeCloseTo(0.35, 2)
+      expect(await titleInk(page)).toBeCloseTo(0.35, 2)
+      // Dimmed, a row is still further from the page than 0.07 in OKLab (the
+      // memory rule: under that it doesn't read), and a lit one further still.
+      const dim = await readable(page, 'Mooring 7')
+      console.log(`writing-mode dimming ${theme}: lit ${full.toFixed(3)}, dimmed ${dim.toFixed(3)} (OKLab from the ground)`)
+      expect(dim).toBeGreaterThan(0.07)
+      expect(await readable(page, 'Mooring 6')).toBeGreaterThan(dim)
+
+      // A dimmed row is clicked like any other, and the light passes to it.
+      await editorWithText(page, 'Mooring 7').click()
+      await expect.poll(() => inkOf(page, 'Mooring 7')).toBe(1)
+      await expect.poll(() => inkOf(page, 'Mooring 6')).toBeCloseTo(0.35, 2)
+
+      // Going out gives every row its ink back.
+      await runAction(page, 'Leave writing mode')
+      await expect(page.locator(MODE)).toHaveCount(0)
+      await expect.poll(() => inkOf(page, 'Mooring 5')).toBe(1)
+      expect(await titleInk(page)).toBe(1)
+    } finally {
+      await ws.close()
+    }
+  })
+}
+
+test('the dimming passes from one row to the next over quick, and a title with the caret is the one lit', async () => {
+  const ws = await launchWith(NODE_PAGE)
+  const { page } = ws
+  try {
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await openNode(page)
+    await writeFrom(page, 'Mooring 6')
+    await expect.poll(() => inkOf(page, 'Mooring 7')).toBeCloseTo(0.35, 2)
+    await page.keyboard.press('ArrowDown')
+    await expect(editorWithText(page, 'Mooring 7')).toBeFocused()
+    expect(await transitionOf(page, 'Mooring 7')).toBe('0.12s')
+    await expect.poll(() => inkOf(page, 'Mooring 7')).toBe(1)
+    await expect.poll(() => inkOf(page, 'Mooring 6')).toBeCloseTo(0.35, 2)
+    // Only the caret's row is lit.
+    const lit = await page.evaluate(
+      () => [...document.querySelectorAll('.app-main:not(.app-main--side) .outline-item-row')].filter((r) => Number(getComputedStyle(r).opacity) === 1).length,
+    )
+    expect(lit).toBe(1)
+    // The title takes the caret: it is lit and the rows are dimmed.
+    await page.locator(`${PAGE} .hoist-title`).first().click()
+    await expect.poll(() => titleInk(page)).toBe(1)
+    await expect.poll(() => inkOf(page, 'Mooring 7')).toBeCloseTo(0.35, 2)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a scroll by hand lifts the dimming over base, a key brings it back, and a click into a row does not lift it', async () => {
+  const ws = await launchWith(NODE_PAGE)
+  const { page } = ws
+  try {
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await openNode(page)
+    await writeFrom(page, 'Mooring 6')
+    await expect.poll(() => inkOf(page, 'Mooring 5')).toBeCloseTo(0.35, 2)
+    await page.waitForTimeout(400)
+    // A click into another row keeps the dimming.
+    const target = editorWithText(page, 'Mooring 7')
+    const at = await target.boundingBox()
+    if (at === null) throw new Error('no row')
+    await page.mouse.click(at.x + at.width - 2, at.y + at.height / 2)
+    await expect(target).toBeFocused()
+    await expect.poll(() => inkOf(page, 'Mooring 7')).toBe(1)
+    expect(await inkOf(page, 'Mooring 6')).toBeCloseTo(0.35, 2)
+
+    const box = await page.locator(PAGE).boundingBox()
+    if (box === null) throw new Error('no page')
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.wheel(0, 120)
+    await expect.poll(() => inkOf(page, 'Mooring 6')).toBe(1)
+    expect(await transitionOf(page, 'Mooring 6')).toBe('0.18s')
+    await page.keyboard.type('x')
+    await expect.poll(() => inkOf(page, 'Mooring 6')).toBeCloseTo(0.35, 2)
+    expect(await inkOf(page, 'Mooring 7x')).toBe(1)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('selected rows lift the dimming, and Escape from a row lifts it while the mode stays', async () => {
+  const ws = await launchWith(NODE_PAGE)
+  const { page } = ws
+  try {
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await openNode(page)
+    await writeFrom(page, 'Mooring 6')
+    await expect.poll(() => inkOf(page, 'Mooring 9')).toBeCloseTo(0.35, 2)
+    await page.keyboard.press('Shift+ArrowDown')
+    await expect(page.locator(`${PAGE} .outline-item-row.is-selected`).first()).toBeVisible()
+    await expect.poll(() => inkOf(page, 'Mooring 9')).toBe(1)
+    expect(await titleInk(page)).toBe(1)
+    // A click into a row ends the selection and the row takes the light.
+    await editorWithText(page, 'Mooring 5').click()
+    await expect(page.locator(`${PAGE} .outline-item-row.is-selected`)).toHaveCount(0)
+    // A row's own Escape ends the edit: no row has the caret, so nothing is dimmed.
+    await expect.poll(() => inkOf(page, 'Mooring 9')).toBeCloseTo(0.35, 2)
+    await page.keyboard.press('Escape')
+    await expect(editorWithText(page, 'Mooring 5')).not.toBeFocused()
+    await expect.poll(() => inkOf(page, 'Mooring 9')).toBe(1)
+    await expect(page.locator(MODE)).toHaveCount(1)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a drag lifts the dimming and its end brings it back', async () => {
+  const ws = await launchWith(NODE_PAGE)
+  const { page } = ws
+  try {
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await openNode(page)
+    await writeFrom(page, 'Mooring 6')
+    await expect.poll(() => inkOf(page, 'Mooring 9')).toBeCloseTo(0.35, 2)
+    const bullet = page
+      .locator('.outline-item-row', { has: editorWithText(page, 'Mooring 8') })
+      .locator('.outline-item-bullet')
+      .first()
+    const b = await bullet.boundingBox()
+    if (b === null) throw new Error('no bullet')
+    const x = b.x + b.width / 2
+    const y = b.y + b.height / 2
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x, y + 12, { steps: 4 })
+    await page.mouse.move(x, y, { steps: 4 })
+    await expect(page.locator('body.outliner-dnd-active')).toHaveCount(1)
+    await expect.poll(() => inkOf(page, 'Mooring 9')).toBe(1)
+    await expect.poll(() => inkOf(page, 'Mooring 5')).toBe(1)
+    await page.mouse.up()
+    await expect(page.locator('body.outliner-dnd-active')).toHaveCount(0)
+    await page.keyboard.press('ArrowUp')
+    await expect.poll(() => inkOf(page, 'Mooring 9')).toBeCloseTo(0.35, 2)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a menu open for the row leaves the dimming as it is', async () => {
+  const ws = await launchWith(NODE_PAGE)
+  const { page } = ws
+  try {
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await openNode(page)
+    await writeFrom(page, 'Mooring 6')
+    await expect.poll(() => inkOf(page, 'Mooring 9')).toBeCloseTo(0.35, 2)
+    await editorWithText(page, 'Mooring 6').click({ button: 'right' })
+    await expect(page.locator('.block-context-menu')).toBeVisible()
+    await page.waitForTimeout(400)
+    expect(await inkOf(page, 'Mooring 6')).toBe(1)
+    expect(await inkOf(page, 'Mooring 9')).toBeCloseTo(0.35, 2)
+    expect(await titleInk(page)).toBeCloseTo(0.35, 2)
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.block-context-menu')).toHaveCount(0)
+    await page.waitForTimeout(300)
+    expect(await inkOf(page, 'Mooring 9')).toBeCloseTo(0.35, 2)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('with Increase Contrast on nothing is dimmed', async () => {
+  const ws = await launchWith(NODE_PAGE)
+  const { page } = ws
+  try {
+    await page.emulateMedia({ reducedMotion: 'no-preference', contrast: 'more' })
+    expect(await page.evaluate(() => matchMedia('(prefers-contrast: more)').matches)).toBe(true)
+    await openNode(page)
+    await writeFrom(page, 'Mooring 6')
+    await page.waitForTimeout(400)
+    expect(await inkOf(page, 'Mooring 9')).toBe(1)
+    expect(await titleInk(page)).toBe(1)
+    await page.emulateMedia({ contrast: 'no-preference' })
+    await expect.poll(() => inkOf(page, 'Mooring 9')).toBeCloseTo(0.35, 2)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('under reduced motion the dimming changes all at once', async () => {
+  const ws = await launchWith(NODE_PAGE)
+  const { page } = ws
+  try {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await openNode(page)
+    await writeFrom(page, 'Mooring 6')
+    expect(await inkOf(page, 'Mooring 9')).toBeCloseTo(0.35, 2)
+    expect(await transitionOf(page, 'Mooring 9')).toBe('0s')
+    await page.keyboard.press('ArrowDown')
+    await expect(editorWithText(page, 'Mooring 7')).toBeFocused()
+    // The frame after the key already holds the final ink.
+    const frame = await page.evaluate(
+      () =>
+        new Promise<number[]>((resolve) => {
+          requestAnimationFrame(() => {
+            const ink = (t: string) => {
+              const el = [...document.querySelectorAll('.block-editor-input')].find((e) => e.textContent.replace('\u200B', '') === t)
+              const row = el?.closest('.outline-item-row')
+              if (!row) throw new Error(`no row reads ${t}`)
+              return Number(getComputedStyle(row).opacity)
+            }
+            resolve([ink('Mooring 6'), ink('Mooring 7')])
+          })
+        }),
+    )
+    expect(frame[0]).toBeCloseTo(0.35, 2)
+    expect(frame[1]).toBe(1)
   } finally {
     await ws.close()
   }
