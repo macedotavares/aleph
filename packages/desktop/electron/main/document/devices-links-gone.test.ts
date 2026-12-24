@@ -12,10 +12,13 @@
 
 import { describe, expect, it } from 'vitest'
 import { LIBRARY_BLOCK_ID } from '@aleph/shared'
-import { updateBlock } from '../services/block-edits.js'
+import { createBlock, updateBlock } from '../services/block-edits.js'
 import { clipPassage } from '../services/clippings.js'
 import { pasteRows, undoPasteRows } from '../services/paste-rows.js'
-import { PERSON, PROJECT, STEP } from '../../../test-support/writer-workspace.js'
+import { positionAfterLast } from '../services/positions.js'
+import { renderWorkspace } from '../org-sync/sync.js'
+import { nameALoadGives } from '../org-sync/test-support.js'
+import { MENTION, PERSON, PROJECT, STEP } from '../../../test-support/writer-workspace.js'
 import { exchange, loadsAsSaved, same, settled, withDevices, type Device } from '../../../test-support/devices.js'
 
 /** How `b` links the pasted row: a row's text edited, as the walk's link step writes it, and a clipping's passage. */
@@ -60,5 +63,39 @@ describe('a link made on one computer to a row the other takes away for good', (
         )
       }, 120_000)
     }
+  }
+})
+
+// Two links to the row with two labels (#1971): the node takes the label of
+// the first link in the files' order, as a load reads them. A row made after
+// the files were read stands first in them and last in the index's rows, so
+// the order the index made its rows in names it otherwise.
+describe('two links with two labels to a row the other computer takes away for good', () => {
+  for (const writer of ['a', 'b'] as const) {
+    it(`names the node after the link the files hold first, as a load does, ${writer} writing them`, async () => {
+      await withDevices(
+        (a, b) => {
+          const { receipt } = pasteRows(a.ctx, { target: { kind: 'end', parentId: PROJECT }, payload: null, text: '- A pasted row' })
+          settled(a)
+          exchange([a, b])
+          const pasted = a.ctx.db.prepare("SELECT id FROM blocks WHERE content = 'A pasted row'").pluck().get() as string
+          // An older row, later in the files, and a new one, under the project above it.
+          updateBlock(b.ctx, MENTION, `Lunch with [[id:${PERSON}][Ana]] about [[id:${pasted}][a later link]]`, null)
+          createBlock(b.ctx, `See [[id:${pasted}][the first link]]`, null, STEP, positionAfterLast(b.ctx.db, STEP))
+          settled(b)
+          undoPasteRows(a.ctx, receipt)
+          settled(a)
+          exchange([a, b])
+          same(a, b, 'after')
+          for (const d of [a, b]) {
+            expect(node(d, pasted), d === a ? 'a' : 'b').toEqual({ text: 'the first link', places: [LIBRARY_BLOCK_ID], trashed: false })
+            expect(loadsAsSaved(d.ctx.db), d === a ? 'a' : 'b').toEqual([])
+            // The save writes the node's heading, which a load then reads: without it, a load names it so too.
+            expect(nameALoadGives(renderWorkspace(d.ctx.db).text, pasted), d === a ? 'a' : 'b').toBe('the first link')
+          }
+        },
+        writer === 'a' ? [true, false] : [false, true],
+      )
+    }, 120_000)
   }
 })
