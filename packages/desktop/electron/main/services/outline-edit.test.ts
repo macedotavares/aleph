@@ -102,7 +102,7 @@ import { isCalendarBlock } from './calendar-blocks.js'
 import { isSchemaBlock } from './schema-blocks.js'
 import { canonicalizeContentLinks } from './canonical.js'
 import { drifted } from '../../../test-support/walk-drift.js'
-import { DATED, copied, pastedNodes } from '../../../test-support/walk-copies.js'
+import { DATED, copied, copiedValueLists, pastedNodes } from '../../../test-support/walk-copies.js'
 
 let dir: string
 let db: Database
@@ -1214,7 +1214,8 @@ describe('a gesture made at the key', () => {
         db.prepare('SELECT v.ref_block_id FROM block_properties bp JOIN block_property_values v ON v.property_id = bp.id WHERE bp.block_id = ? AND v.ref_block_id IS NOT NULL').pluck().all(id) as string[],
       )
       const leave = new Set([...elsewhere(edit, before, new Set()), ...linked, ...held])
-      const diff = differences(window, everyList(ctx), leave, touchedBy(edit), readLater(edit, before, leave))
+      // A value copied whole has rows the window reads once it is opened (`copiedValueLists`).
+      const diff = differences(window, everyList(ctx), leave, touchedBy(edit), new Set([...readLater(edit, before, leave), ...copiedValueLists(db, held, before)]))
       expect(diff, `step ${step}: ${JSON.stringify(edit)}`).toEqual([])
       expect(tiesMadeBy(edit), `step ${step}`).toEqual([])
     }
