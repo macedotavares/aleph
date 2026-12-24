@@ -3,7 +3,7 @@
 // module's package, the folders the packager copies, each package's licence
 // texts, and the notices file, on a stand-in node_modules laid out as pnpm
 // lays it out.
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -36,7 +36,8 @@ function storePackage(name: string, version: string, manifest: Record<string, un
 }
 
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), 'aleph-notices-'))
+  // Its real path: on a Mac the temp folder sits behind a link (/var is /private/var), and the folders read follow links.
+  root = realpathSync(mkdtempSync(join(tmpdir(), 'aleph-notices-')))
 })
 
 afterEach(() => {
