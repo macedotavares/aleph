@@ -867,7 +867,7 @@ export function useSelectionActions(
           if (next === state) continue
           // A block that can't be a task (an anchor, a calendar day) is
           // refused by the main process and stays as it was.
-          await recordSetTaskState(blockId, state, next).catch(() => { /* why: the main process refuses a state for this block, and it stays as it was. */ })
+          await recordSetTaskState(blockId, state, next, allPlain).catch(() => { /* why: the main process refuses a state for this block, and it stays as it was. */ })
         }
       }, null)
       bump()
