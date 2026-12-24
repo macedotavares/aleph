@@ -160,15 +160,15 @@ export async function recordReplaceTrailPath(request: ReplaceTrailPathRequest): 
  * Delete a top-level Library row (O7): what used it keeps plain text. The
  * receipt makes the undo; redo dissolves again.
  */
-export async function recordDissolveLibraryNode(blockId: string, everywhere: boolean): Promise<void> {
+export async function recordDissolveLibraryNode(blockId: string): Promise<void> {
   // The typing so far is a step of its own, before the delete's.
   flushTextEdit()
-  const receipt = await svc().dissolveLibraryNode(blockId, everywhere)
-  // The rows it rewrote show the text they took, open in an editor too (a
-  // row in the side pane while the Library deletes its node), so typing or
-  // leaving there writes no link back.
+  const receipt = await svc().dissolveLibraryNode(blockId)
+  // The mentions it rewrote show the text they took, open in an editor too
+  // (a row in the side pane while the Library deletes its node), so typing
+  // or leaving there writes no link back.
   mirrorBlockTexts(
-    [...receipt.standIns, ...receipt.mentions].map((r) => ({ id: r.blockId, content: r.after })),
+    receipt.mentions.map((r) => ({ id: r.blockId, content: r.after })),
     (id, content) => { historyStore.rebaseText(id, content) },
   )
   historyStore.run({ kind: 'dissolveLibraryNode', receipt }, blockId)

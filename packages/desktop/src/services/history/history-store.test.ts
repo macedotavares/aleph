@@ -26,7 +26,7 @@ const answers = (method: string, args: unknown[], calls: Recorder['calls']): unk
   return undefined
 }
 
-const EMPTY_RECEIPT: DissolvedLibraryNode = { blockId: 'n1', copies: [], standIns: [], mentions: [], values: [] }
+const EMPTY_RECEIPT: DissolvedLibraryNode = { blockId: 'n1', standIns: [], mentions: [], values: [] }
 
 const FROM: TrashValueFrom = { holderId: 'row', fieldId: 'field', key: null }
 
@@ -640,7 +640,6 @@ describe('historyStore', () => {
     it('shows a dissolve in the editors of the rows it rewrote', async () => {
       const receipt: DissolvedLibraryNode = {
         ...EMPTY_RECEIPT,
-        standIns: [{ blockId: 's1', before: '[[id:n1][Alpha]]', after: 'Alpha' }],
         mentions: [{ blockId: 'm1', before: 'see [[id:n1][Alpha]] here', after: 'see Alpha here' }],
       }
       setRawForRecord(new Proxy({} as LocalDataService, {
@@ -648,13 +647,10 @@ describe('historyStore', () => {
       }))
       const rebased = vi.spyOn(historyStore, 'rebaseText')
       const mention = mountEditor('m1', 'see [[id:n1][Alpha]] here')
-      const standIn = mountEditor('s1', '[[id:n1][Alpha]]')
       try {
-        await recordDissolveLibraryNode('n1', false)
+        await recordDissolveLibraryNode('n1')
         expect(mention.textContent).toBe('see Alpha here')
-        expect(standIn.textContent).toBe('Alpha')
         expect(rebased).toHaveBeenCalledWith('m1', 'see Alpha here')
-        expect(rebased).toHaveBeenCalledWith('s1', 'Alpha')
       } finally {
         rebased.mockRestore()
         cleanupEditors()
@@ -695,26 +691,21 @@ describe('historyStore', () => {
       const linked = 'see [[id:n1][Alpha]] here'
       const receipt: DissolvedLibraryNode = {
         ...EMPTY_RECEIPT,
-        standIns: [{ blockId: 's1', before: '[[id:n1][Alpha]]', after: 'Alpha' }],
         mentions: [{ blockId: 'm1', before: linked, after: 'see Alpha here' }],
       }
       historyStore.setRawService(new Proxy({} as LocalDataService, {
         get: (_, prop) => () => Promise.resolve(String(prop) === 'dissolveLibraryNode' ? receipt : undefined),
       }))
       const mention = mountEditor('m1', 'see Alpha here')
-      const standIn = mountEditor('s1', 'Alpha')
       try {
         historyStore.run({ kind: 'dissolveLibraryNode', receipt })
         await historyStore.undo()
         expect(mention.querySelector<HTMLElement>('span.inline-link')?.dataset.linkId).toBe('n1')
         expect(mention.textContent.replace(/\u200b/g, '')).toBe('see Alpha here')
-        expect(standIn.querySelector<HTMLElement>('span.inline-link')?.dataset.linkId).toBe('n1')
 
         await historyStore.redo()
         expect(mention.querySelector('span.inline-link')).toBeNull()
         expect(mention.textContent).toBe('see Alpha here')
-        expect(standIn.querySelector('span.inline-link')).toBeNull()
-        expect(standIn.textContent).toBe('Alpha')
       } finally {
         cleanupEditors()
       }

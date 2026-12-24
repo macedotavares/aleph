@@ -492,8 +492,7 @@ export function useSelectionActions(
         if (row.libraryEntry) libraryRows.push(row)
         else renderings.push(row)
       })
-      // `everywhere`: the Library rows' way, Delete everywhere or Keep it where it is.
-      const run = async (everywhere: boolean) => {
+      const run = async () => {
         // Wrap in blur-suppression so handleBlur on momentarily-blurred editors
         // doesn't auto-trash empty blocks or convert sole-link blocks to clones
         // (which would multiply placements per action). One history batch so
@@ -530,14 +529,14 @@ export function useSelectionActions(
             }
             // Every row in one call, one transaction and one save.
             await recordDeleteRenderings(deleting)
-            for (const row of libraryRows) await recordDissolveLibraryNode(present(row.blockId), everywhere)
+            for (const row of libraryRows) await recordDissolveLibraryNode(present(row.blockId))
           }, null)
           bump()
           clear()
         })
       }
       if (libraryRows.length === 0) {
-        await run(true)
+        await run()
         return
       }
       await requestDissolveRef.current(

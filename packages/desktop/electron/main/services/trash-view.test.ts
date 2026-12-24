@@ -138,7 +138,7 @@ describe('the Trash view', () => {
   it('shows a tagged row deleted everywhere under the page it stood on, and Restore puts it back there, after a relaunch too', () => {
     let s = start()
     addTag(present(s.getCtx()), NOTE, 'tarefa')
-    dissolveLibraryNode(present(s.getCtx()), NOTE, true)
+    dissolveLibraryNode(present(s.getCtx()), NOTE)
     s.flush()
     s = relaunch()
     const ctx = present(s.getCtx())
@@ -178,7 +178,7 @@ describe('the Trash view', () => {
     addTag(ctx, NOTE, 'tarefa')
     // Its row on Home taken out, a tagged node keeps the Library alone.
     ctx.db.prepare('DELETE FROM placements WHERE block_id = ? AND parent_id = ?').run(NOTE, HOME)
-    dissolveLibraryNode(ctx, NOTE, true)
+    dissolveLibraryNode(ctx, NOTE)
     const entry = present(present(readTrashWindows(ctx, [[0, Number.MAX_SAFE_INTEGER]])[0]).rows.find(e => e.ids[0] === NOTE))
     expect(entry.entry.ancestors.map(a => a.blockId)).toContain(LIBRARY_BLOCK_ID)
   })

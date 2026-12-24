@@ -379,7 +379,7 @@ describe('the trash file’s records', () => {
     withIndex((ctx, again) => {
       addTag(ctx, FIRST, 'book')
       const mention = createBlock(ctx, `read [[id:${FIRST}][First]] soon  `, null, HOME, 'zz').block.id
-      dissolveLibraryNode(ctx, FIRST, true)
+      dissolveLibraryNode(ctx, FIRST)
       const { trash, loaded, trashBack } = roundTrip(ctx, again)
       const places = trash.lastIndexOf(':TRASHED_FROM')
       expect(trash.indexOf(`:TRASHED_MENTION: [[id:${mention}]] read [[id:${FIRST}][First]] soon  \n`)).toBeGreaterThan(places)
