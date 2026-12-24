@@ -52,7 +52,10 @@ test('Cmd+click on a web link in a page you have opened opens it, in a row and i
     const tabCount = await tabs.count()
 
     // A link in one of the page's rows.
-    await page.locator(`${main} .outline-item-row .web-link`).first().click({ modifiers: ['ControlOrMeta'] })
+    await page
+      .locator(`${main} .outline-item-row .web-link`)
+      .first()
+      .click({ modifiers: ['ControlOrMeta'] })
     await expect.poll(opened).toEqual(['https://example.com/a'])
 
     // A link that is the page's own title.
@@ -233,5 +236,55 @@ test('the caret steps over a web link in a page title, Backspace takes it in two
     await saved(bare, '*** https://example.com/bare!')
   } finally {
     await bare.close()
+  }
+})
+
+test('a right-click on a web link in a page title offers the link’s own group first, as in a row', async () => {
+  const ws = await launchWith(SOURCE)
+  const { page } = ws
+  try {
+    const opened = await fakeBrowser(ws)
+    await gotoSection(page, 'Notebook')
+    await hoist(page, PAGE, 'read the kept page now')
+    const link = title(page).locator('.web-link')
+    const items = page.locator('.block-context-menu-item')
+    const open = async (on: Locator, item: string) => {
+      await on.click({ button: 'right' })
+      await items.filter({ hasText: item }).first().click()
+      await expect(items).toHaveCount(0)
+    }
+
+    await link.click({ button: 'right' })
+    await expect(items.first()).toHaveText('Open link')
+    // Its group, less the preview and Show page, which a title has no place for.
+    expect((await items.allInnerTexts()).slice(0, 5).map((t) => t.trim())).toEqual(['Open link', 'Copy address', 'Keep page…', 'Edit link…', 'Remove link'])
+    await items.first().click()
+    await expect.poll(opened).toEqual(['https://example.com/k'])
+
+    // Beside the link, the title's menu holds the node's entries alone.
+    const beside = await textBox(title(page), 'read')
+    await page.mouse.click(beside.mid.x, beside.mid.y, { button: 'right' })
+    await expect(items.first()).toBeVisible()
+    await expect(items.filter({ hasText: 'Open link' })).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await expect(items).toHaveCount(0)
+
+    await open(link, 'Keep page…')
+    await expect(page.locator('.hoist-title-wrapper .web-embed')).toBeVisible()
+    await open(link, 'Edit link…')
+    await expect(page.locator('.link-label-editor')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await open(link, 'Remove link')
+    await saved(ws, 'read the kept page now')
+    await expect(link).toHaveCount(0)
+
+    // A title that is one address alone: a press on the link has the group, with no Remove link.
+    await page.locator(`${main} .breadcrumb-bar .crumb`).first().click()
+    await hoist(page, BARE, 'https://example.com/bare')
+    await title(page).locator('.auto-link, .web-link').click({ button: 'right' })
+    await expect(items.first()).toHaveText('Open link')
+    await expect(items.filter({ hasText: 'Remove link' })).toHaveCount(0)
+  } finally {
+    await ws.close()
   }
 })

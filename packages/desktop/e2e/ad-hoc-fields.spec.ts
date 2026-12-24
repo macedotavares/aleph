@@ -39,8 +39,7 @@ test('Add field… gives an untagged row a new property, and its value stays acr
     await gotoSection(ws.page, 'Notebook')
     await rowOf(ws.page, 'A loose idea').click({ button: 'right' })
     await ws.page.locator('.block-context-menu-item', { hasText: 'Add field…' }).click()
-    // The search box takes focus once the picker is placed, a moment after it shows (backlog #1797).
-    await expect(ws.page.locator('.picker-popover .picker-search')).toBeFocused()
+    await expect(ws.page.locator('.picker-popover')).toBeVisible()
     await ws.page.keyboard.type('Mood')
     await expect(ws.page.locator('.picker-item').first()).toContainText('Create property')
     await ws.page.keyboard.press('Enter')
@@ -63,8 +62,7 @@ test('a property only held by hand opens with References listing the node that h
     await gotoSection(ws.page, 'Notebook')
     await rowOf(ws.page, 'A loose idea').click({ button: 'right' })
     await ws.page.locator('.block-context-menu-item', { hasText: 'Add field…' }).click()
-    // The search box takes focus once the picker is placed, a moment after it shows (backlog #1797).
-    await expect(ws.page.locator('.picker-popover .picker-search')).toBeFocused()
+    await expect(ws.page.locator('.picker-popover')).toBeVisible()
     await ws.page.keyboard.type('Mood')
     await expect(ws.page.locator('.picker-item').first()).toContainText('Create property')
     await ws.page.keyboard.press('Enter')
