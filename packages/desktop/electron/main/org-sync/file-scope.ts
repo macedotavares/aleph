@@ -281,7 +281,7 @@ export class IndexFiles extends IndexWalk {
   }
 
   /** The file `id` starts when placed under `parent`: an anchor's, a Library page's month, a year's, a month's; null for none. */
-  private fileStartedUnder(id: string, parent: string): string | null {
+  protected fileStartedUnder(id: string, parent: string): string | null {
     if (parent === ROOT_BLOCK_ID) return ANCHOR_FILE.get(id) ?? null
     if (parent === LIBRARY_BLOCK_ID) return libraryFile((this.createdOf.get(id) as number | undefined) ?? 0, this.zone)
     if (parent === DAYS_BLOCK_ID) {

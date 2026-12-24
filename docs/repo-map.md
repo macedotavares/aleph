@@ -15,9 +15,9 @@ Showing 50 of 872, most imported first.
 - `now` (function) packages/shared/src/clock.ts, 122 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 106 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 91 files
-- `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 85 files
+- `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 86 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 52 files
-- `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 44 files
+- `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 45 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 43 files
 - `CODE_KIND` (const) packages/shared/src/types/block.ts, 40 files
 - `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 36 files
@@ -30,10 +30,10 @@ Showing 50 of 872, most imported first.
 - `contentToPlainText` (function) packages/shared/src/row-text.ts, 28 files
 - `nowDate` (function) packages/shared/src/clock.ts, 28 files
 - `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 27 files
+- `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 26 files
 - `displayTagName` (function) packages/shared/src/tag-name.ts, 26 files
 - `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 25 files
 - `KeptFormula` (type) packages/shared/src/types/formula.ts, 25 files
-- `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 25 files
 - `BlockKind` (type) packages/shared/src/types/block.ts, 24 files
 - `BlockView` (interface) packages/shared/src/types/view.ts, 23 files
 - `Placement` (interface) packages/shared/src/types/block.ts, 23 files
@@ -42,9 +42,9 @@ Showing 50 of 872, most imported first.
 - `TEMPLATE_KIND` (const) packages/shared/src/types/block.ts, 22 files
 - `PropertyDefinition` (interface) packages/shared/src/types/block.ts, 21 files
 - `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 18 files
+- `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 18 files
 - `BlockProperty` (interface) packages/shared/src/types/block.ts, 17 files
 - `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 17 files
-- `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 17 files
 - `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 17 files
 - `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 16 files
 - `ValuesMode` (type) packages/shared/src/types/block.ts, 16 files
@@ -64,15 +64,15 @@ Showing 50 of 872, most imported first.
 
 ## packages/org
 
-Showing 40 of 124, most imported first.
+Showing 40 of 125, most imported first.
 
 - `flattenOrgLabel` (function) packages/org/src/links.ts, 20 files
 - `HOME_FILE` (const) packages/org/src/folder.ts, 10 files
 - `OrgBlock` (interface) packages/org/src/types.ts, 10 files
 - `namedByLayout` (function) packages/org/src/folder.ts, 10 files
+- `ANCHOR_IDS` (const) packages/org/src/types.ts, 9 files
 - `indexToKey` (function) packages/org/src/position.ts, 9 files
 - `joinFolder` (function) packages/org/src/folder.ts, 9 files
-- `ANCHOR_IDS` (const) packages/org/src/types.ts, 8 files
 - `parsePlacementLine` (function) packages/org/src/links.ts, 8 files
 - `parse` (function) packages/org/src/parse.ts, 6 files
 - `LIBRARY_DIR` (const) packages/org/src/folder.ts, 5 files
@@ -133,10 +133,10 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1890, most imported first.
+Showing 60 of 1892, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 161 files
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 147 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 148 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 57 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files
 - `SessionOpen` (interface) packages/desktop/electron/main/session/context.ts, 17 files
