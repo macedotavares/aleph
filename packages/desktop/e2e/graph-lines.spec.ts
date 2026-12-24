@@ -1,0 +1,79 @@
+// What a line of the Graph says (docs/plans/graph-line-names.md): under the
+// pointer, a node's field lines end in an arrowhead at the value and carry
+// the field's name, the one its value's end gives them when that end is the
+// one hovered; a line a link in the text draws says nothing.
+
+import { expect, test, type Page } from '@playwright/test'
+import { graphNode, graphScene, waitForGraph, waitForSettled, zoomTo, type GraphEdgeSnapshot } from './graph.js'
+import { gotoSection, launchWith } from './workspace.js'
+import { drawer } from '../test-support/org-headings.js'
+
+const id = (n: number) => `ed000000-0000-4000-a000-${String(n).padStart(12, '0')}`
+const [ACME, MOVE, PAINT, VERA] = [1, 2, 3, 4].map(id) as [string, string, string, string]
+const link = (to: string, label: string) => `[[id:${to}][${label}]]`
+
+// The move's company and client are both Acme, and its lead is Vera; the
+// painting's company is Acme too, and its text alone links to Vera.
+const ORG = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Acme  :firm:
+${drawer(ACME)}*** Move offices  :job:
+${drawer(MOVE, `:company: ${link(ACME, 'Acme')}\n:client: ${link(ACME, 'Acme')}\n:lead: ${link(VERA, 'Vera')}\n`)}*** Paint the hall with ${link(VERA, 'Vera')}  :job:
+${drawer(PAINT, `:company: ${link(ACME, 'Acme')}\n`)}*** Vera  :person:
+${drawer(VERA)}** Tags
+${drawer('00000000-0000-0000-0000-000000000004')}** Properties
+${drawer('00000000-0000-0000-0000-000000000005')}*** company
+${drawer(id(11), ':TYPE: free\n:INVERSE: Jobs\n')}*** client
+${drawer(id(12), ':TYPE: free\n')}*** lead
+${drawer(id(13), ':TYPE: free\n')}`
+
+async function line(page: Page, source: string, target: string): Promise<GraphEdgeSnapshot> {
+  const edge = (await graphScene(page)).edges.find((e) => e.source === source && e.target === target)
+  if (!edge) throw new Error(`no line from ${source} to ${target}`)
+  return edge
+}
+/** A line's name on screen once its fade is over, null for a line without one. */
+const named = (page: Page, source: string, target: string) =>
+  expect.poll(async () => {
+    const { says } = await line(page, source, target)
+    return says === null || says.opacity < 1 ? null : says.name
+  })
+
+async function pointAt(page: Page, node: string): Promise<void> {
+  const box = await page.locator('canvas.graph-canvas').boundingBox()
+  if (!box) throw new Error('the graph has no canvas')
+  const { sx, sy } = await graphNode(page, node)
+  await page.mouse.move(box.x + sx, box.y + sy)
+}
+
+test('a hovered node’s field lines carry their names, read from the end hovered', async () => {
+  const ws = await launchWith(ORG)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Graph')
+    await waitForGraph(page)
+    await waitForSettled(page)
+    expect((await line(page, MOVE, ACME)).says).toBeNull()
+
+    await pointAt(page, MOVE)
+    await zoomTo(page, 2)
+    await pointAt(page, MOVE)
+    await named(page, MOVE, ACME).toBe('company, client')
+    await named(page, MOVE, VERA).toBe('lead')
+    expect((await line(page, MOVE, ACME)).says?.head).toBe(1)
+
+    // From the value: the field's name at its other end, and its own where it has none.
+    await pointAt(page, ACME)
+    await named(page, MOVE, ACME).toBe('Jobs, client')
+    await named(page, PAINT, ACME).toBe('Jobs')
+
+    // A link in the text says nothing.
+    await pointAt(page, VERA)
+    await named(page, MOVE, VERA).toBe('lead')
+    const linked = await line(page, PAINT, VERA)
+    expect(linked.lit).toBe(true)
+    expect(linked.says).toBeNull()
+  } finally {
+    await ws.close()
+  }
+})

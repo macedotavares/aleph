@@ -24,6 +24,7 @@ import {
   RING_WIDTH,
   SEARCH_NODE_ALPHA,
 } from './graph-gl.js'
+import { layOutLineMarks } from './graph-line-paint.js'
 import { mixRgba, type ColorChannels, type GraphPaints } from './graph-paints.js'
 import { NO_PAINT, screenMeasures, type GraphCamera, type GraphScene, type GraphViewport } from './graph-scene.js'
 
@@ -197,6 +198,7 @@ export function paintOverlay(
     }
     ctx.setLineDash(NO_DASH)
     screenSpace()
+    layOutLineMarks(scene, camera, view)?.paint(ctx, true, paints, channels)
   }
   if (scene.raisedNodes.size > 0) {
     ctx.textAlign = 'center'

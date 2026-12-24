@@ -22,6 +22,7 @@ import { installFrames } from './graph-view/frames.js'
 import { installFocus } from './graph-view/focus.js'
 import { installHover } from './graph-view/hover.js'
 import { installLabels } from './graph-view/labels.js'
+import { installLineMarks } from './graph-view/line-marks.js'
 import { installLayoutLocal } from './graph-view/layout-local.js'
 import { installLayoutWhole } from './graph-view/layout-whole.js'
 import { installSnapshot } from './graph-view/snapshot.js'
@@ -59,7 +60,7 @@ interface GraphViewProps {
 }
 
 export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps = {}) {
-  const { data, names, loading, error } = useGraphData(shown)
+  const { data, names, lines, loading, error } = useGraphData(shown)
   const shownRef = useRef(shown)
   shownRef.current = shown
   // Bumped when a deferred rebuild is due; the build effect depends on it.
@@ -186,6 +187,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       shape: graph,
       seeded,
       names,
+      lines,
       containerRef,
       canvasRef,
       glCanvasRef,
@@ -233,6 +235,9 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     // Labels measured, names forgotten, and where each label shows (graph-view/labels.ts).
     const uninstallLabels = installLabels(run)
 
+    // What the lines say: their arrowheads and names (graph-view/line-marks.ts).
+    const uninstallLineMarks = installLineMarks(run)
+
     // The drag, saving places, and the pointer's point and node (graph-view/drag.ts).
     const uninstallDrag = installDrag(run)
 
@@ -264,10 +269,11 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       uninstallCamera()
       uninstallHover()
       uninstallDrag()
+      uninstallLineMarks()
       uninstallLabels()
       uninstallFrames()
     }
-  }, [graph, seeded, names, openBlock, navigateToTag, showPreview, schedulePreviewHide, moveTooltip, buildTick, setTooltip, tuningRef, visibilityRef, applyTuningRef, reflowRef, localOnRef, focusOnSlotRef, saveInTurns, getBlockTags, graphNames, setLayingOut])
+  }, [graph, seeded, names, lines, openBlock, navigateToTag, showPreview, schedulePreviewHide, moveTooltip, buildTick, setTooltip, tuningRef, visibilityRef, applyTuningRef, reflowRef, localOnRef, focusOnSlotRef, saveInTurns, getBlockTags, graphNames, setLayingOut])
 
   // A colour picked while the graph is open tints the scene again, the
   // layout untouched. The build effect tints what it makes itself, so a

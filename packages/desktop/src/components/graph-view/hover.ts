@@ -127,6 +127,7 @@ export function installHover(run: GraphRun): () => void {
     const nodes = new Set<number>()
     const edges = new Set<number>()
     if (h !== -1) {
+      scene.litNode = h
       nodes.add(h)
       eachNeighbour(h, (j) => nodes.add(j))
       for (let e = 0; e < m; e++) {
@@ -140,7 +141,7 @@ export function installHover(run: GraphRun): () => void {
       dimTarget = target
       dimTween = { from: scene.dim, to: target, start: now, duration: target === 1 ? run.paints.motionBase : run.paints.motionSlow }
     }
-    run.requestFrame()
+    run.markLines()
   }
   run.applyHover = applyHover
   // Moves every fade on; true while any still runs. Once the veils are
@@ -176,7 +177,11 @@ export function installHover(run: GraphRun): () => void {
     advance(scene.raisedEdges, edgeTweens)
     if (dimTween === null && scene.dim === 0) {
       for (const [i, state] of scene.raisedNodes) if (!state.lit) scene.raisedNodes.delete(i)
-      for (const [e, state] of scene.raisedEdges) if (!state.lit) scene.raisedEdges.delete(e)
+      if (scene.raisedEdges.size > 0) {
+        for (const [e, state] of scene.raisedEdges) if (!state.lit) scene.raisedEdges.delete(e)
+        // What they said goes with them.
+        run.markLines()
+      }
     }
     return running
   }

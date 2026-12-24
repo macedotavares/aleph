@@ -12,6 +12,7 @@ import type { NearPlaces } from '../../lib/graph-hit.js'
 import { GRAPH_ZOOM_MIN, type LabelSite } from '../../lib/graph-labels.js'
 import { GpuLayout } from '../../lib/graph-layout.js'
 import type { LocalShape, LocalWhy } from '../../lib/graph-local.js'
+import type { GraphLines } from '../../lib/graph-lines.js'
 import type { GraphNames } from '../../lib/graph-names.js'
 import { ColorChannels, cubicBezier, resolveGraphPaints, type GraphPaints } from '../../lib/graph-paints.js'
 import { isLocal, nodeRadius, ROOM_MOST } from '../../lib/graph-runs.js'
@@ -68,6 +69,8 @@ export interface RunHandIns {
   readonly shape: GraphShape
   readonly seeded: ReturnType<typeof seedPlaces>
   readonly names: GraphNames
+  /** What each line is, by edge slot (docs/plans/graph-line-names.md). */
+  readonly lines: GraphLines
   readonly containerRef: RefObject<HTMLDivElement>
   readonly canvasRef: RefObject<HTMLCanvasElement>
   readonly glCanvasRef: RefObject<HTMLCanvasElement>
@@ -263,6 +266,11 @@ interface RunSlots {
   placeLabelsAway: () => void
   aroundNode: (i: number) => Region
   zoomOfNode: (i: number) => number
+  // What the lines say.
+  markLines: () => void
+  settleMarks: () => void
+  advanceMarks: (now: number) => boolean
+  forgetMarks: () => void
   // The drag.
   savePlaces: (nodes: readonly number[], as?: SavedAs) => void
   pointOf: (e: { clientX: number; clientY: number }) => [number, number]
@@ -321,6 +329,10 @@ function unsetSlots(): RunSlots {
     placeLabelsAway: unset('placeLabelsAway'),
     aroundNode: unset('aroundNode'),
     zoomOfNode: unset('zoomOfNode'),
+    markLines: unset('markLines'),
+    settleMarks: unset('settleMarks'),
+    advanceMarks: unset('advanceMarks'),
+    forgetMarks: unset('forgetMarks'),
     savePlaces: unset('savePlaces'),
     pointOf: unset('pointOf'),
     hitAt: unset('hitAt'),
