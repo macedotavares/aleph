@@ -372,6 +372,7 @@ describe('profileNameProblems', () => {
     surrogate: 'name holds half of a surrogate pair, which is not well-formed text',
     hidden: 'name holds a control or format character, or a line or paragraph separator',
     joiner: 'name holds a zero-width joiner or non-joiner that is not between two visible characters',
+    blank: 'name holds a character that shows as nothing',
     edge: 'name starts or ends with white space',
     twice: 'name holds two white-space characters in a row',
     at: 'name holds an @, which would make it look like a handle',
@@ -392,6 +393,10 @@ describe('profileNameProblems', () => {
     ['a name with a joined flag', 'Ana \u{1F3F3}\ufe0f\u200d\u{1F308}'],
     ['a Persian word with a zero-width non-joiner', '\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645'],
     ['a joiner between two letters', 'Ana\u200dLima'],
+    // A variation selector directly after what it changes: an emoji, and an ideograph from a Japanese name.
+    ['a red heart, which is a heart and a variation selector', '\u2764\ufe0f'],
+    ['a name with a red heart', 'Ana \u2764\ufe0f'],
+    ['an ideograph with a supplementary variation selector', '\u845b\u{E0100}'],
   ])('passes %s', (_name, name) => {
     expect(profileNameProblems(name)).toEqual([])
   })
@@ -451,6 +456,24 @@ describe('profileNameProblems', () => {
     ['a line separator', 'Ana\u200d\u2028Lima'],
   ])('refuses a joiner beside %s, for both', (_name, name) => {
     expect(profileNameProblems(name)).toEqual([RULE.hidden, RULE.joiner])
+  })
+
+  it.each([
+    ['only a Hangul filler (U+3164)', '\u3164'],
+    ['only a Hangul choseong filler (U+115F)', '\u115f'],
+    ['only a halfwidth Hangul filler (U+FFA0)', '\uffa0'],
+    ['only a blank braille pattern (U+2800)', '\u2800'],
+    ['only a combining grapheme joiner (U+034F)', '\u034f'],
+    ['only a variation selector (U+FE0F)', '\ufe0f'],
+    ['a letter and two Hangul fillers', 'A\u3164\u3164'],
+    ['a blank braille pattern between two words', 'Ana\u2800Lima'],
+    ['a variation selector at the start', '\ufe0fAna'],
+    ['a supplementary variation selector at the start', '\u{E0100}Ana'],
+    ['two variation selectors in a row', 'Ana \u2764\ufe0f\ufe0f'],
+    ['a variation selector after a space', 'Ana \ufe0fLima'],
+    ['a variation selector after a joiner', 'Ana\u200d\ufe0fLima'],
+  ])('refuses %s, which shows as nothing', (_name, name) => {
+    expect(profileNameProblems(name)).toEqual([RULE.blank])
   })
 
   it.each([

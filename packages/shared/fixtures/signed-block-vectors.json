@@ -1900,7 +1900,7 @@
         "profile": {
           "v": 1,
           "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
-          "name": "Ana‮Lima",
+          "name": "Ana\u202eLima",
           "issued_at": "2026-12-23T10:15:00Z"
         },
         "sig": "111c28c75b27ae9796c8f45108cb652cc0889e4306aa9bc89f3cabead39b9d5fe19fe3c9c0535c6ca9f20abf48bd7e48a58c851421bc3a919806bdb64113c10b",
@@ -2028,7 +2028,7 @@
         "profile": {
           "v": 1,
           "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
-          "name": "می‌خواهم 👩‍💻",
+          "name": "می\u200cخواهم 👩\u200d💻",
           "issued_at": "2026-12-23T10:15:00Z"
         },
         "sig": "696b01d81f86104cf131c049623967067fe953627d01850ddf212e8ed8ea05509f9802e45a7328abf3cb65910d935a0c27e2332d80d5bcd2c232e8c39aace10c",
@@ -2058,7 +2058,7 @@
         "profile": {
           "v": 1,
           "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
-          "name": "Ana‍",
+          "name": "Ana\u200d",
           "issued_at": "2026-12-23T10:15:00Z"
         },
         "sig": "73ca0e9ef78131b0ea6a74750e8502344e8a426f89bc2000789a33cd41e9e9a0bfc0925558019c43e87e5e3347583b75f5102954389f37055f19520280a7ef06",
@@ -2109,6 +2109,62 @@
       "text": "{\"profile\":{\"v\":1,\"author\":\"0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013\",\"name\":\"Ana \\ud800\",\"issued_at\":\"2026-12-23T10:15:00Z\"},\"sig\":\"aa63bf98c39243886965a80749fd5da671c976ead6030d90fe465fc8bc9742950b02763a971d0d304a05d4bce68ef349f868a21288ffaaf98e2432c518b42505\",\"signer\":{\"device\":\"a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051\",\"statement\":{\"v\":1,\"purpose\":\"device\",\"issuer\":\"0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013\",\"subject\":\"a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051\",\"issued_at\":\"2026-12-01T09:00:00Z\",\"sig\":\"8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700\"}}}",
       "removals": [],
       "expect": "malformed"
+    },
+    {
+      "name": "name-blank",
+      "says": "A name of two Hangul fillers, which shows as nothing.",
+      "signed": {
+        "profile": {
+          "v": 1,
+          "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "name": "\u3164\u3164",
+          "issued_at": "2026-12-23T10:15:00Z"
+        },
+        "sig": "c30eb8e3dc83fba880c832ce088837890748dcd9cdd8eb60571dccaf3a429f25e7d8d0a1f75376e6ea2844c920bc9108cb2f3d04f57ad7865e1021890ddf2a0d",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "malformed"
+    },
+    {
+      "name": "name-emoji-selector",
+      "says": "A red heart: a variation selector directly after a visible character.",
+      "signed": {
+        "profile": {
+          "v": 1,
+          "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "name": "Ana ❤\ufe0f",
+          "issued_at": "2026-12-23T10:15:00Z"
+        },
+        "sig": "ea162c5d9e25d904b95f6fe342f19ff4c96b18ba9a0466150beffaaba3c354f826d98cb25f403829388d5ee3f0fe2b9fe8799901619033498be7a862fe80740f",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "ok",
+      "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+      "signer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+      "fingerprint": "58d93409efb36ad891f512bed2e7f2a5e856f2096f837e20295bd37440cafbc0",
+      "canonical_hex": "7b22617574686f72223a2230616538636366323338346635623331393263323766306362346136653831313961656530666432636562383535376436623532343063306638616339303133222c226973737565645f6174223a22323032362d31322d32335431303a31353a30305a222c226e616d65223a22416e6120e29da4efb88f222c2276223a317d"
     }
   ]
 }

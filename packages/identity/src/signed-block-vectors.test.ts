@@ -10,8 +10,22 @@ import { vectorProblems, type SignedBlockVectors } from './vector-check.js'
 
 const FIXTURE = resolve(import.meta.dirname, '../../shared/fixtures/signed-block-vectors.json')
 
+/**
+ * The characters a reader of the file could not see, the newline apart: a string holds its
+ * newlines as `\n`, so a raw one only ends a line of the file.
+ */
+const UNSEEN = /(?!\n)[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800]/gu
+/** One UTF-16 unit as JSON escapes it. */
+const unitEscape = (unit: number): string => `\\u${unit.toString(16).padStart(4, '0')}`
+/**
+ * The file's text for `vectors`: indented JSON with every unseen character written as its escape,
+ * two of them for one above U+FFFF, so it parses to the same value and shows all it holds.
+ */
+const fileText = (vectors: SignedBlockVectors): string =>
+  `${JSON.stringify(vectors, null, 2).replace(UNSEEN, (found) => Array.from({ length: found.length }, (_, i) => unitEscape(found.charCodeAt(i))).join(''))}\n`
+
 // The one run that writes the file. Every other run holds the committed file to the builder and the runner.
-if (process.env['ALEPH_WRITE_FIXTURES'] === '1') writeFileSync(FIXTURE, `${JSON.stringify(buildSignedBlockVectors(), null, 2)}\n`)
+if (process.env['ALEPH_WRITE_FIXTURES'] === '1') writeFileSync(FIXTURE, fileText(buildSignedBlockVectors()))
 
 const text = existsSync(FIXTURE) ? readFileSync(FIXTURE, 'utf8') : '{}'
 const committed = JSON.parse(text) as SignedBlockVectors
@@ -38,15 +52,24 @@ describe('the committed vectors', () => {
     expect(committed).toEqual(buildSignedBlockVectors())
   })
 
+  it('hold no character a reader could not see, each one written as an escape', () => {
+    expect(text.match(UNSEEN)).toBeNull()
+    // Above U+FFFF the escape is the surrogate pair, which parses back to the one character.
+    const tagged = JSON.stringify({ name: '\u{E0100}\u007f\u2028' })
+    const written = fileText(JSON.parse(tagged) as SignedBlockVectors)
+    expect(written).toContain('"\\udb40\\udd00\\u007f\\u2028"')
+    expect(JSON.parse(written)).toEqual(JSON.parse(tagged))
+  })
+
   it('hold against this code', () => {
     expect(vectorProblems(committed)).toEqual([])
   })
 
-  it('hold 5 canonical, 38 block, 6 change and 13 profile cases, each with a name of its own', () => {
+  it('hold 5 canonical, 38 block, 6 change and 15 profile cases, each with a name of its own', () => {
     const groups = [committed.canonical, committed.blocks, committed.changes, committed.profiles]
-    expect(groups.map((group) => group.length)).toEqual([5, 38, 6, 13])
+    expect(groups.map((group) => group.length)).toEqual([5, 38, 6, 15])
     const names = groups.flat().map((vector) => vector.name)
-    expect(new Set(names).size).toBe(62)
+    expect(new Set(names).size).toBe(64)
   })
 
   it('refuse a block for every reason, and a change and a card for each they can', () => {
@@ -96,15 +119,15 @@ describe('the committed vectors', () => {
       ...committed.blocks.filter((v) => v.name === 'unknown-version' || v.name.startsWith('malformed-')).map((v) => ['block', v] as const),
       ...committed.changes.filter((v) => v.name === 'change-malformed').map((v) => ['change', v] as const),
       ...committed.profiles
-        .filter((v) => ['card-direction-override', 'card-at', 'card-unknown-version', 'name-joiner-at-end', 'name-fullwidth-at'].includes(v.name))
+        .filter((v) => ['card-direction-override', 'card-at', 'card-unknown-version', 'name-joiner-at-end', 'name-fullwidth-at', 'name-blank'].includes(v.name))
         .map((v) => ['profile', v] as const),
     ].filter(([, vector]) => vector.signed !== undefined)
     for (const [purpose, vector] of shaped) {
       const signed = vector.signed as Signed
       expect(verifyBytes(signed.signer.device, signingBytes(purpose, signed[purpose]), signed.sig), vector.name).toBe(true)
     }
-    // Cases 29 to 37, the change and five cards. The two with a lone surrogate are texts, since nothing can sign them.
-    expect(shaped).toHaveLength(15)
+    // Cases 29 to 37, the change and six cards. The two with a lone surrogate are texts, since nothing can sign them.
+    expect(shaped).toHaveLength(16)
   })
 
   it('name no member a key, a secret or a token, and hold no party’s seed', () => {

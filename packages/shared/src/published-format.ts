@@ -26,6 +26,19 @@ const TIMES = ['created_at', 'updated_at', 'published_at'] as const
 const HIDDEN = /(?![\u200C\u200D])[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u
 /** A joiner with no visible character on one of its sides: at an end of the name, or beside white space, a control or format character, a separator or another joiner. */
 const LOOSE_JOINER = /(?<=^|[\p{White_Space}\p{Cc}\p{Cf}\p{Zl}\p{Zp}])[\u200C\u200D]|[\u200C\u200D](?=$|[\p{White_Space}\p{Cc}\p{Cf}\p{Zl}\p{Zp}])/u
+/**
+ * A character that shows as nothing: one Unicode calls default ignorable (the Hangul fillers and
+ * the combining grapheme joiner among them), or the blank braille pattern. A name made of them
+ * would be blank on screen. `HIDDEN` refuses the control and format ones, and `LOOSE_SELECTOR`
+ * judges the variation selectors by what stands before them.
+ */
+const BLANK = /(?![\p{Cc}\p{Cf}\p{Zl}\p{Zp}\u{FE00}-\u{FE0F}\u{E0100}-\u{E01EF}])[\p{Default_Ignorable_Code_Point}\u2800]/u
+/**
+ * A variation selector with no visible character directly before it: at the start of the name, or
+ * after white space, a joiner or another selector. An emoji such as a red heart, and some
+ * ideographs, need the selector after them. Any other unseen character before one has its own rule.
+ */
+const LOOSE_SELECTOR = /(?<=^|\p{White_Space}|\u200C|\u200D|[\u{FE00}-\u{FE0F}\u{E0100}-\u{E01EF}])[\u{FE00}-\u{FE0F}\u{E0100}-\u{E01EF}]/u
 /** A UTF-16 surrogate with no partner: under the `u` flag a paired one is read as the character it makes. */
 const LONE_SURROGATE = /\p{Cs}/u
 /** White space by Unicode's own list, at a name's start or end. */
@@ -158,6 +171,7 @@ function nameProblems(name: unknown, at: string, out: string[]): void {
   if (LONE_SURROGATE.test(name)) out.push(`${at} holds half of a surrogate pair, which is not well-formed text`)
   if (HIDDEN.test(name)) out.push(`${at} holds a control or format character, or a line or paragraph separator`)
   if (LOOSE_JOINER.test(name)) out.push(`${at} holds a zero-width joiner or non-joiner that is not between two visible characters`)
+  if (BLANK.test(name) || LOOSE_SELECTOR.test(name)) out.push(`${at} holds a character that shows as nothing`)
   if (WHITE_AT_EDGE.test(name)) out.push(`${at} starts or ends with white space`)
   if (WHITE_TWICE.test(name)) out.push(`${at} holds two white-space characters in a row`)
   // NFKC turns the fullwidth and small forms of @ into the plain one, so those are refused with it.

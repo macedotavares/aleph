@@ -360,11 +360,12 @@ function profileVectors(): ProfileVector[] {
   ]
 }
 
-/** The cases of the name's rules on the joiners, the look-alikes of @ and broken text. */
+/** The cases of the name's rules on the joiners, the look-alikes of @, broken text and what shows as nothing. */
 function nameVectors(): ProfileVector[] {
   const card = cardOf('ana', 'Ana Lima')
   const joined = cardOf('ana', '\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645 \u{1F469}\u200d\u{1F4BB}')
   const surrogate = { ...desktopCard(card), profile: { ...card, name: 'Ana \ud800' } }
+  const heart = cardOf('ana', 'Ana \u2764\ufe0f')
   return [
     passed('name-joiner-between', 'A joiner and a non-joiner, each between two visible characters.', desktopCard(joined), answerOf(joined, 'ana', 'ana')),
     refused('name-joiner-at-end', 'A joiner at the end of the name.', cardAsItStands({ ...card, name: 'Ana\u200d' }), 'malformed'),
@@ -376,6 +377,8 @@ function nameVectors(): ProfileVector[] {
       removals: [],
       expect: 'malformed',
     },
+    refused('name-blank', 'A name of two Hangul fillers, which shows as nothing.', cardAsItStands({ ...card, name: '\u3164\u3164' }), 'malformed'),
+    passed('name-emoji-selector', 'A red heart: a variation selector directly after a visible character.', desktopCard(heart), answerOf(heart, 'ana', 'ana')),
   ]
 }
 
