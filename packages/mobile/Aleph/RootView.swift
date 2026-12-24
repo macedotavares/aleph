@@ -41,7 +41,9 @@ final class Navigator {
         #endif
     }
 
+    /// A node's page over the stack; on that page already, nothing: a chip of the page's own tag opens no second copy of it.
     func open(_ id: String) {
+        if path.last == .node(id) { return }
         path.append(.node(id))
     }
 

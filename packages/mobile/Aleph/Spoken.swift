@@ -91,9 +91,10 @@ enum Spoken {
 
     /// The links in a row's text, each target once, in the text's order: a
     /// node's link opens its page, a web link its address.
-    static func links(of node: SnapshotNode) -> [Link] {
+    /// With `tags`, each of the node's tags the snapshot names follows, as the chip that opens it does (backlog #1891).
+    static func links(of node: SnapshotNode, tags: [String: Tag] = [:]) -> [Link] {
         var seen = Set<URL>()
-        return (node.runs ?? []).compactMap { run in
+        let inText: [Link] = (node.runs ?? []).compactMap { run in
             let url: URL? = switch run.kind {
             case .link(let id): RowText.url(of: id)
             case .web(let href): URL(string: href)
@@ -102,6 +103,13 @@ enum Spoken {
             guard let url, seen.insert(url).inserted else { return nil }
             return Link(name: "Open \(run.s)", url: url)
         }
+        let chips: [Link] = (node.tags ?? []).compactMap { name in
+            guard let id = tags[name]?.id else { return nil }
+            let url = RowText.url(of: id)
+            guard seen.insert(url).inserted else { return nil }
+            return Link(name: "Open tag \(name.replacingOccurrences(of: "_", with: " "))", url: url)
+        }
+        return inText + chips
     }
 
     /// A file under a row by its name: the name the row's text gives it, or its file's name, its
