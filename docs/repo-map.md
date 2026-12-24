@@ -16,7 +16,7 @@ Showing 50 of 866, most imported first.
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 105 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 90 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 85 files
-- `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 49 files
+- `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 51 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 44 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 42 files
 - `CODE_KIND` (const) packages/shared/src/types/block.ts, 36 files
@@ -133,7 +133,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1873, most imported first.
+Showing 60 of 1875, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 160 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 145 files
@@ -198,18 +198,18 @@ Showing 60 of 1873, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2040, most imported first.
+Showing 60 of 2052, most imported first.
 
-- `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 152 files
-- `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 59 files
-- `Icon` (function) packages/desktop/src/components/Icon.tsx, 53 files
-- `useDataVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 51 files
+- `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 153 files
+- `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 60 files
+- `Icon` (function) packages/desktop/src/components/Icon.tsx, 54 files
+- `useDataVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 52 files
 - `historyStore` (const) packages/desktop/src/services/history/history-store.ts, 49 files
 - `useOutlinerContext` (function) packages/desktop/src/contexts/OutlinerContext.tsx, 44 files
 - `useTopicVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 34 files
-- `useNavigationContext` (function) packages/desktop/src/contexts/NavigationContext.tsx, 30 files
+- `useNavigationContext` (function) packages/desktop/src/contexts/NavigationContext.tsx, 32 files
 - `useShownCheck` (const) packages/desktop/src/lib/shown-check.ts, 28 files
-- `useBlock` (function) packages/desktop/src/hooks/useBlock.ts, 22 files
+- `useBlock` (function) packages/desktop/src/hooks/useBlock.ts, 23 files
 - `serializeEditorDOM` (function) packages/desktop/src/lib/editor-dom.ts, 20 files
 - `RANK` (const) packages/desktop/src/lib/visible-rows.ts, 19 files
 - `ringRowBell` (function) packages/desktop/src/lib/row-bell.ts, 19 files
@@ -239,6 +239,7 @@ Showing 60 of 2040, most imported first.
 - `bridgeBump` (function) packages/desktop/src/services/data-version-bridge.ts, 11 files
 - `historyScope` (function) packages/desktop/src/lib/history-scope.ts, 11 files
 - `useSelectionContext` (function) packages/desktop/src/contexts/SelectionContext.tsx, 11 files
+- `AppView` (type) packages/desktop/src/contexts/NavigationContext.tsx, 10 files
 - `ContextMenu` (function) packages/desktop/src/components/ContextMenu.tsx, 10 files
 - `GraphRun` (type) packages/desktop/src/components/graph-view/run.ts, 10 files
 - `GraphShape` (interface) packages/desktop/src/lib/held-graph.ts, 10 files
@@ -249,7 +250,6 @@ Showing 60 of 2040, most imported first.
 - `useHoldReveal` (function) packages/desktop/src/contexts/RevealGate.tsx, 10 files
 - `useRowShape` (function) packages/desktop/src/components/outline-item/useRowShape.tsx, 10 files
 - `useWorkspaceSetting` (function) packages/desktop/src/lib/workspace-settings.ts, 10 files
-- `AppView` (type) packages/desktop/src/contexts/NavigationContext.tsx, 9 files
 - `ExpansionDepthBoundary` (function) packages/desktop/src/contexts/ExpansionDepthContext.tsx, 9 files
 - `PROPERTY_DEFINITIONS_TOPIC` (const) packages/desktop/src/services/data-version-bridge.ts, 9 files
 - `SETTINGS` (const) packages/desktop/src/lib/settings-catalog.ts, 9 files

@@ -86,6 +86,9 @@ declare global {
       onSelectAll(callback: () => void): () => void
       onPasteAsClones(callback: () => void): () => void
       triggerPaste(): Promise<void>
+      onWritingMode(callback: () => void): () => void
+      writingModeState(on: boolean): void
+      windowButtons(visible: boolean): void
       getOrgPath(): Promise<string>
       getWorkspaceStatus(): Promise<{ path: string | null; dir: string | null; status: string }>
       skipBaseWait(): Promise<void>

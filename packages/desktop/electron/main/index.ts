@@ -25,6 +25,7 @@ import { locateGit } from './history/git.js'
 import { resolveWorkspace, statusForDir } from './workspace.js'
 import { writeStartupError } from './startup-log.js'
 import { startUpdates } from './update-ipc.js'
+import { startWritingMode } from './writing-mode.js'
 import { resolveAssetPath } from './services/assets.js'
 import { CARD_THUMBS_DIR, cardThumbFile } from './services/card-thumbs.js'
 import { pathToFileURL } from 'node:url'
@@ -491,6 +492,7 @@ function bootstrap(): void {
   )
   session = current
   startUpdates(preferences)
+  startWritingMode()
 
   registerIpc({
     getCtx: () => current.getCtx(),
@@ -628,6 +630,9 @@ void app.whenReady().then(() => {
     },
     exportPage: (kind) => {
       frontWindow()?.webContents.send('aleph:export-page', kind)
+    },
+    writingMode: () => {
+      frontWindow()?.webContents.send('aleph:writing-mode')
     },
     closeTab: () => {
       const win = BrowserWindow.getFocusedWindow()

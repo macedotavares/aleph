@@ -8,6 +8,7 @@ import { fieldChipKeyDown } from '../../lib/formula-field-edit.js'
 import { fieldChipOpenKeyDown } from '../../lib/formula-field-open.js'
 import { morphOrigin } from '../../lib/hoist-morph.js'
 import { useBlock } from '../../hooks/useBlock.js'
+import { useWritingMode } from '../../contexts/WritingModeContext.js'
 import { useBlockDecoration } from '../../hooks/useBlockDecoration.js'
 import { useDataVersion } from '../../contexts/DataVersion.js'
 import { useAutoLinkClick } from '../../hooks/useAutoLinkClick.js'
@@ -105,6 +106,7 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
   })
 
   const { tags, addTag, removeTag } = useTags(blockId)
+  const writing = useWritingMode().on
   const { navigateToTag } = useNavigationContext()
   // A tag that leaves a required field empty sends the caret to the field in
   // the Properties under the title (Stage 6). A search node has none.
@@ -515,20 +517,22 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
         // A tag's settings, under its title as under its row, its text formula under Text.
         <TitleTagSettingsRows blockId={blockId} ancestorIds={ancestorIds} onHoist={onHoist} />
       )}
-      {(tags.length > 0 || tagInputOpen) && (
+      {((tags.length > 0 && !writing) || tagInputOpen) && (
         <div className="hoist-title-tags">
-          {tags.map((tag) => (
-            <TagChip
-              key={tag}
-              tag={tag}
-              onOpen={() => {
-                navigateToTag(tag)
-              }}
-              onRemove={() => {
-                void removeTag(tag)
-              }}
-            />
-          ))}
+          {/* Writing mode leaves the page's own tags out, and the box a # opens stays (docs/plans/writing-mode.md). */}
+          {!writing &&
+            tags.map((tag) => (
+              <TagChip
+                key={tag}
+                tag={tag}
+                onOpen={() => {
+                  navigateToTag(tag)
+                }}
+                onRemove={() => {
+                  void removeTag(tag)
+                }}
+              />
+            ))}
           {tagInputOpen && (
             <BlockTagInput
               onApply={(tag) => {
