@@ -670,9 +670,11 @@ describe("the reader's calendar", () => {
   it('a value’s node placed under a row by a line typed outside Aleph: holds what the index holds, and what a seed of the saved files holds (backlog #92)', async () => {
     await withDocument(({ ctx, doc }) => {
       expect(ctx.db.prepare('SELECT parent_id FROM placements WHERE block_id = ? ORDER BY parent_id').pluck().all(PLACED_VALUE)).toEqual([LIBRARY_BLOCK_ID, PLACED_LIST])
-      const state = documentState(doc.store)
-      expect(differences(state, indexState(ctx.db))).toEqual([])
-      expect(differences(seedOfSaved(ctx.db), state)).toEqual([])
+      expect(differences(documentState(doc.store), indexState(ctx.db))).toEqual([])
     }, valuePlacedSource())
+    // The files Aleph saves next: the anchors a load makes carry their stamps there, as SOURCE's do.
+    await withDocument(({ doc, ctx }) => {
+      expect(differences(seedOfSaved(ctx.db), documentState(doc.store))).toEqual([])
+    }, throughFolder(valuePlacedSource(), hostTimeZone()))
   })
 })
