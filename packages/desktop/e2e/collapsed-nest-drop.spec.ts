@@ -185,7 +185,8 @@ test("the folded row takes undo's wash once when a row is dropped into it, and s
     const first = marked[0]
     const last = marked.at(-1)
     expect(first, `no frame marked: ${JSON.stringify(frames.slice(0, 5))}`).toBeDefined()
-    expect(marked.some((f) => f.t < 400 && f.bg !== rest)).toBe(true)
+    // The wash is in the first marked frame, at full strength: a frame that has already faded would still differ from rest.
+    expect(present(first).bg, 'the first marked frame shows the wash').not.toBe(rest)
     const span = present(last).t - present(first).t
     expect(span).toBeGreaterThanOrEqual(500)
     expect(span).toBeLessThanOrEqual(750)

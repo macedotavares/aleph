@@ -9,7 +9,8 @@ import { sendChangeSet, sendEverything, sendLongWrite } from '../ipc/graph-chang
 import { WriteLine } from '../services/write-line.js'
 import { forgetTagLineage } from '../services/tag-lineage.js'
 import { keptTaking, markTaking, refusedTaking } from '../services/take-away.js'
-import { EncodedText, markIndexDirty } from '../org-file-state.js'
+import { EncodedText, markIndexDirty, readOrgFileRecords } from '../org-file-state.js'
+import { trashRecord } from '../workspace-trash.js'
 import { readAheadIfAny } from '../open-workspace.js'
 import { PhoneCaptures } from '../phone-captures.js'
 import { fetchKeptOnline, keptOnline } from '../workspace-folder.js'
@@ -253,6 +254,8 @@ export function installState(s: SessionOpen): void {
   s.noticeUnread(new Map([...s.opened.unread].filter(([, code]) => !keptOnline(code))))
   /** The files the index holds back: those it couldn't write are written once they read (`releaseHeld`). */
   s.held = new Set(readAheadIfAny(s.opened.db))
+  // Holding the role as it opens, its tenure names each file as the open recorded it (#1845).
+  s.role.opened(new Map([...readOrgFileRecords(s.db)].map(([path, r]) => [path, r.blob])), trashRecord(s.db)?.sha256 ?? null)
 
   s.cancel = () => {
     // A take's import in the jobs process goes with the session's timers;

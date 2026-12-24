@@ -338,10 +338,10 @@ nonisolated private final class Counts: @unchecked Sendable {
 }
 
 @Test func searchSaysItIsGettingReadyAndKeepsWhatWasTyped() {
-    #expect(SearchPage.gettingReady(nil, typed: "") == "Search is getting ready…")
+    #expect(SearchCover.gettingReady(nil, typed: "") == "Search is getting ready…")
     let count = "Search is getting ready: \(16_384.formatted()) of \(358_201.formatted()) nodes."
-    #expect(SearchPage.gettingReady((16_384, 358_201), typed: "") == count)
-    #expect(SearchPage.gettingReady((16_384, 358_201), typed: "kiln") == count + " The nodes holding “kiln” appear once it’s done.")
+    #expect(SearchCover.gettingReady((16_384, 358_201), typed: "") == count)
+    #expect(SearchCover.gettingReady((16_384, 358_201), typed: "kiln") == count + " The nodes holding “kiln” appear once it’s done.")
 }
 
 @Test @MainActor func aReadAfterTheFirstChangesThePageAndItsSearchTogether() async throws {

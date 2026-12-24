@@ -22,7 +22,7 @@ struct PropertiesPage: View {
             let entries = PropertyList.entries(in: s)
             List {
                 if entries.isEmpty {
-                    Text("No properties yet").foregroundStyle(Ink.faint)
+                    Text("No properties yet").foregroundStyle(Ink.muted)
                 }
                 ForEach(entries, id: \.id) { entry in
                     NavigationLink(value: Route.node(entry.id)) { Text(entry.name).lineLimit(1) }
@@ -30,7 +30,6 @@ struct PropertiesPage: View {
             }
             .navigationTitle("Properties")
             .navigationBarTitleDisplayMode(.inline)
-            .bottomBar()
         }
     }
 }

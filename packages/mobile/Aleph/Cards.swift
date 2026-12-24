@@ -260,7 +260,7 @@ struct CardFields: View {
             ForEach(fields, id: \.field) { field in
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(field.name)
-                        .foregroundStyle(Ink.faint)
+                        .foregroundStyle(Ink.muted)
                         .lineLimit(1)
                         .layoutPriority(1)
                     Text(field.text)
