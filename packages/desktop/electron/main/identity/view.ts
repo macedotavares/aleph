@@ -24,19 +24,33 @@ const SHOWN_REQUESTS = 5
 
 const byTime = (a: DeviceRecord, b: DeviceRecord): number => a.statement.issued_at.localeCompare(b.statement.issued_at)
 
-/** The identity the folder already holds: the person whose first computer was set up earliest, and that computer's name. */
-function folderIdentityOf(carrier: FolderCarrier): { person: PublicKeyHex; madeOn: string } | null {
-  let first: DeviceRecord | null = null
+type FolderIdentity = Extract<IdentityView, { status: 'none' }>['folderIdentity']
+
+/** The record of the computer that made `person`'s identity, among its records that verify and were not removed, or null when none stands. */
+function madeOn(carrier: FolderCarrier, person: PublicKeyHex): DeviceRecord | null {
+  const records = carrier.records(person)
+  // A record with no seal is a computer that made the identity or typed its sheet; the first of those made it.
+  const inOrder = [...records.filter((record) => record.seal === null).sort(byTime), ...records.filter((record) => record.seal !== null).sort(byTime)]
+  return inOrder.find((record) => carrier.removal(person, record.statement.subject) === null) ?? null
+}
+
+/**
+ * The identity the folder already holds, and the computer it was made on. A
+ * name is shown only when the whole folder was read and one person alone has
+ * a record there that stands. When two compete, both fields are null: a record
+ * is signed by its own person, so anyone can plant one under a key of their
+ * own and backdate it, and no rule among people can pick the real one.
+ */
+function folderIdentityOf(carrier: FolderCarrier): FolderIdentity {
+  const found: DeviceRecord[] = []
   for (const person of carrier.persons()) {
-    const records = carrier
-      .recordKeys(person)
-      .map((device) => carrier.record(person, device))
-      .filter((record): record is DeviceRecord => record !== null && carrier.removal(person, record.statement.subject) === null)
-    // A record with no seal is a computer that made the identity or typed its sheet; the first of those made it.
-    const made = records.filter((record) => record.seal === null).sort(byTime)[0] ?? records.sort(byTime)[0]
-    if (made !== undefined && (first === null || byTime(made, first) < 0)) first = made
+    const made = madeOn(carrier, person)
+    if (made !== null) found.push(made)
+    if (found.length > 1) break
   }
-  return first === null ? null : { person: first.statement.issuer, madeOn: first.name }
+  const [only] = found
+  if (only === undefined) return carrier.complete() ? null : { person: null, madeOn: null }
+  return found.length === 1 && carrier.complete() ? { person: only.statement.issuer, madeOn: only.name } : { person: null, madeOn: null }
 }
 
 async function noneView(ctx: Context, keyStore: KeyStoreKind): Promise<IdentityView> {
@@ -88,11 +102,10 @@ function incomingOf(ctx: Context, local: Identity): IncomingRequest[] {
   const at = ctx.clock()
   const settled = new Set([...local.known.devices.map((record) => record.statement.subject), ...local.known.removals.map((removal) => removal.subject)])
   const requests: IncomingRequest[] = []
-  for (const device of carrier.requestKeys()) {
-    const found = settled.has(device) ? null : carrier.request(device, at)
-    const made = found === null ? null : timeOf(found.request.requested_at)
-    if (found === null || made === null || !found.alive || triesLeft(ctx, found.request) <= 0) continue
-    const { name, platform, requested_at } = found.request
+  for (const found of carrier.requests(at)) {
+    const { device, name, platform, requested_at } = found.request
+    const made = timeOf(requested_at)
+    if (settled.has(device) || made === null || !found.alive || triesLeft(ctx, found.request) <= 0) continue
     requests.push({ device, name, platform, requestedAt: requested_at, expiresAt: stampOf(made + REQUEST_LIFE_MS), triesLeft: triesLeft(ctx, found.request) })
   }
   return requests.sort((a, b) => b.requestedAt.localeCompare(a.requestedAt)).slice(0, SHOWN_REQUESTS)

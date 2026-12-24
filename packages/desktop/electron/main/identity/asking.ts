@@ -191,9 +191,8 @@ export async function awaitApproval(ctx: Context): Promise<void> {
   const pending = await pendingOf(ctx)
   if (pending === null) return
   if (ctx.clock() > pending.at + REQUEST_LIFE_MS) carrier.deleteRequest(pending.device)
-  for (const person of carrier.persons()) {
-    const record = carrier.record(person, pending.device)
-    if (record !== null && approves(record, pending)) {
+  for (const record of carrier.recordsOf(pending.device)) {
+    if (approves(record, pending)) {
       accept(ctx, carrier, record, pending)
       return
     }

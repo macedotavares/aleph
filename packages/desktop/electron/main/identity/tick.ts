@@ -8,12 +8,16 @@
 // their paths is written over. All three are sets that only grow, so the
 // merge is a union.
 //
-// The cost is four listings (requests, and the person's devices, removals and
-// holders), a read of each file whose name is new here, and a stat of each
-// file this computer knows: the carrier reads a known file again only once
-// its stat changes.
+// What it reads: the person's records by listing their folder, since a new
+// computer's record can't be named beforehand, and each known device's removal
+// and holder statement by its path, so no number of names planted in those
+// folders can hide one. The lookups by path go first, before any listing could
+// spend the pass's budget. The cost is two listings (requests, and the
+// person's devices), two lookups per known device, and a stat of each file
+// this computer knows: the carrier reads a file again only once its stat
+// changes.
 
-import type { PublicKeyHex } from '@aleph/shared'
+import type { DeviceHolder, DeviceRemoval, PublicKeyHex } from '@aleph/shared'
 import { awaitApproval } from './asking.js'
 import { readLocal, type Context, type Local } from './context.js'
 import type { FolderCarrier } from './folder-carrier.js'
@@ -21,13 +25,15 @@ import { writeKnown, type KnownSet } from './store.js'
 
 type Identity = Extract<Local, { kind: 'identity' }>
 
-/** The documents among `keys` that `have` lacks and that verify, read through `read`. */
-function newOnes<T>(keys: readonly PublicKeyHex[], have: readonly T[], subjectOf: (document: T) => PublicKeyHex, read: (key: PublicKeyHex) => T | null): T[] {
+const subjectOf = (statement: { subject: PublicKeyHex }): PublicKeyHex => statement.subject
+
+/** The documents of `devices` that `have` lacks, looked up by path through `read`. */
+function lookUp<T extends { subject: PublicKeyHex }>(devices: Iterable<PublicKeyHex>, have: readonly T[], read: (device: PublicKeyHex) => T | null): T[] {
   const known = new Set(have.map(subjectOf))
   const found: T[] = []
-  for (const key of keys) {
-    if (known.has(key)) continue
-    const document = read(key)
+  for (const device of devices) {
+    if (known.has(device)) continue
+    const document = read(device)
     if (document !== null) found.push(document)
   }
   return found
@@ -35,33 +41,32 @@ function newOnes<T>(keys: readonly PublicKeyHex[], have: readonly T[], subjectOf
 
 /** Merges the folder's records, removals and holder statements of the person into `known.json`, and makes sure the folder holds each one known. */
 function exchange(ctx: Context, carrier: FolderCarrier, local: Identity): void {
-  const { person } = local.state
+  const { person, device: own } = local.state
   const { devices, removals, holders } = local.known
-  const subject = (statement: { subject: PublicKeyHex }): PublicKeyHex => statement.subject
+  const removal = (device: PublicKeyHex): DeviceRemoval | null => carrier.removal(person, device)
+  const holder = (device: PublicKeyHex): DeviceHolder | null => carrier.holder(person, device)
+  // The devices known before this tick first, by path, so no listing can spend the budget before them.
+  const known = new Set([own, ...devices.map((record) => record.statement.subject)])
+  const byPath = { removals: lookUp(known, removals, removal), holders: lookUp(known, holders, holder) }
+  // Then the listing, and the same lookups for the devices it brought.
+  const listed = carrier.records(person).filter((record) => !known.has(record.statement.subject))
+  const brought = listed.map((record) => record.statement.subject)
   const merged: KnownSet = {
     v: 1,
-    devices: [
-      ...devices,
-      ...newOnes(
-        carrier.recordKeys(person),
-        devices,
-        (record) => record.statement.subject,
-        (key) => carrier.record(person, key),
-      ),
-    ],
-    removals: [...removals, ...newOnes(carrier.removalKeys(person), removals, subject, (key) => carrier.removal(person, key))],
-    holders: [...holders, ...newOnes(carrier.holderKeys(person), holders, subject, (key) => carrier.holder(person, key))],
+    devices: [...devices, ...listed],
+    removals: [...removals, ...byPath.removals, ...lookUp(brought, [], removal)],
+    holders: [...holders, ...byPath.holders, ...lookUp(brought, [], holder)],
   }
   if (merged.devices.length + merged.removals.length + merged.holders.length > devices.length + removals.length + holders.length) writeKnown(ctx.dir, merged)
   for (const record of devices) carrier.writeRecord(record)
-  for (const removal of removals) carrier.writeRemoval(removal)
-  for (const holder of holders) carrier.writeHolder(holder)
+  for (const statement of removals) carrier.writeRemoval(statement)
+  for (const statement of holders) carrier.writeHolder(statement)
 }
 
 /** Forgets the tries of requests no longer in the folder. */
 function pruneTries(ctx: Context, carrier: FolderCarrier): void {
   if (ctx.memory.tries.size === 0) return
-  const asking = new Set(carrier.requestKeys())
+  const asking = new Set(carrier.requests(ctx.clock()).map((found) => found.request.device))
   for (const key of ctx.memory.tries.keys()) if (!asking.has(key.split(' ')[0] ?? '')) ctx.memory.tries.delete(key)
 }
 

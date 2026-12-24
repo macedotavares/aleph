@@ -184,10 +184,46 @@ rewritten, so two computers never contend for one and a sync service has nothing
 to merge. A file that fails the reader's check holds no document: a writer with a
 valid document for that path writes over it, through a staged file renamed into
 place, so a file planted at a path cannot keep a document out. Nothing is written
-over a file that a sync service keeps online only. A reader ignores a file whose name disagrees with its content, whose
-signature fails, or that is larger than 4,096 bytes (a record is about 600). It
-reads at most 200 files from a folder and 8 person folders, so a hostile folder
-cannot stall it.
+over a file that a sync service keeps online only. A reader ignores a file whose
+name disagrees with its content, whose signature fails, or that is larger than
+4,096 bytes (a record is about 600).
+
+### How a reader keeps a hostile folder cheap
+
+Anyone who can write to the folder can fill it with names, so a reader looks a
+document up by its path wherever it knows the path, and lists a folder only for
+what it can't name beforehand:
+
+- A computer that waits for its approval looks for
+  `<person>/devices/<its own key>.json` under every folder whose name is a key.
+- A computer of the person looks up the removal and the holder statement of each
+  device it knows of, at `<person>/removals/<device>.json` and
+  `<person>/holders/<device>.json`. The devices it knows of are the person's own,
+  since only the person key signs a record.
+- It lists `requests/` and `<person>/devices/`, because a new request or a new
+  computer's record has a name no one knew before. A listing gives at most 200
+  documents, and only documents that passed the check count toward them, so names
+  that hold nothing never hide a document.
+
+The desktop keeps each file's verdict, the document it held or none, with the
+file's stat (its inode, size and time), and reads a file again only once its stat
+changes. An unchanged folder then costs one stat per file. One pass over the
+folder (a tick makes at most three: the waiting computer's, the exchange and the
+page's) examines at most 4,096 names, each name listed and each path looked up,
+and reads at most 64 files it holds no verdict for. Past either limit the pass
+stops reading and reports that it is incomplete, and the next pass goes on from
+the verdicts the last one kept. The lookups by path run before any listing, so a
+flood of names cannot use the budget up before them. A folder that holds more
+than 4,096 names is read in part, and someone who plants that many can hide what
+lies past them, as someone who deletes a file can.
+
+On a computer with no identity, the page says which computer made the
+workspace's identity only when one person alone has a record there that stands
+and the folder was read whole. A record is signed by its own person, so anyone
+can plant one under a key of their own and backdate it: when two compete, the
+page says that the workspace has an identity and names no computer.
+
+### The life of a request
 
 A request is alive for 30 minutes after `requested_at`, with 5 minutes of
 allowance for clocks that disagree. An approver allows 5 wrong codes for one

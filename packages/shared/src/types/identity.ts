@@ -97,7 +97,7 @@ export interface OutgoingRequest {
   expiresAt: string
   expired: boolean
 }
-/** What the Identity page shows. `canShare` is true when the status is `ready` and the sheet is confirmed. `holders` counts the computers with a holder statement and no removal, the same on every computer of the identity once each has read the folder. `locked` is true when a passphrase store is recorded and not unlocked in this run. */
+/** What the Identity page shows. `canShare` is true when the status is `ready` and the sheet is confirmed. `holders` counts the computers with a holder statement and no removal, the same on every computer of the identity once each has read the folder. `locked` is true when a passphrase store is recorded and not unlocked in this run. `folderIdentity` is the identity the open workspace's folder holds and the computer it was made on; both fields are null when more than one person's records are there, or the folder was too large to read whole, since a planted record can't be told from the real one. */
 export type IdentityView =
   | { available: false }
   | {
@@ -106,7 +106,7 @@ export type IdentityView =
       keyStore: KeyStoreKind
       locked: boolean
       workspaceOpen: boolean
-      folderIdentity: { person: PublicKeyHex; madeOn: string } | null
+      folderIdentity: { person: PublicKeyHex; madeOn: string } | { person: null; madeOn: null } | null
       request: OutgoingRequest | null
     }
   | {

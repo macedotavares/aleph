@@ -581,3 +581,50 @@ describe('the view in each state', () => {
     expect(await a.service.ask()).toEqual({ ok: false, reason: 'unavailable' })
   })
 })
+
+/** A name that sorts before any real key, as `n` in 64 hex digits. */
+const lowKey = (n: number): string => n.toString(16).padStart(64, '0')
+
+describe('names planted in the folder', () => {
+  it('empty folders named like person keys, listed first, don’t hide the approval from the waiting computer', async () => {
+    const { ws, computer } = world()
+    const a = computer('Ana’s desktop')
+    const b = computer('Ana’s laptop')
+    await setUp(a)
+    for (let n = 0; n < 16; n++) mkdirSync(identityFolder(ws, lowKey(n)), { recursive: true })
+    await approveNew(a, b)
+    expect(viewIn(await b.service.state(), 'ready').person).toBe(personOf(a))
+  })
+
+  it('files named like keys in the removals and holders folders don’t hide a later removal or holder statement', async () => {
+    const { ws, computer } = world()
+    const a = computer('Ana’s desktop')
+    const b = computer('Ana’s laptop')
+    const c = computer('Ana’s tablet')
+    const words = await setUp(a)
+    const laptop = await approveNew(a, b)
+    await approveNew(a, c)
+    for (const folder of ['removals', 'holders']) for (let n = 0; n < 210; n++) plant(ws, [personOf(a), folder, `${lowKey(n)}.json`], {})
+    expect(await c.service.recover(words.join(' '), null)).toEqual({ ok: true })
+    expect(await a.service.remove(laptop)).toEqual({ ok: true })
+    for (const each of [a, c, a]) await each.service.tick()
+    const onC = viewIn(await c.service.state(), 'ready')
+    expect(onC.devices.find((row) => row.device === laptop)?.removedAt).toBe('2026-12-23T10:00:00Z')
+    expect(viewIn(await a.service.state(), 'ready').holders).toBe(2)
+  })
+
+  it('a backdated record under another person’s key doesn’t choose the computer the folder’s identity was made on', async () => {
+    const { ws, computer } = world()
+    const a = computer('Ana’s desktop')
+    await setUp(a)
+    const planted = makeDeviceStatement(OTHER_PERSON, publicKeyOf(PLANTED_DEVICE), Date.parse('2020-01-01T00:00:00Z'))
+    plant(ws, [publicKeyOf(OTHER_PERSON), 'devices', `${planted.subject}.json`], {
+      v: 1,
+      statement: planted,
+      name: 'Mallory’s desktop',
+      platform: 'mac',
+      seal: null,
+    })
+    expect(viewIn(await computer('Ana’s laptop').service.state(), 'none').folderIdentity).toEqual({ person: null, madeOn: null })
+  })
+})

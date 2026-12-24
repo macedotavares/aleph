@@ -7,7 +7,17 @@
 // its signature covers every field but `sig`, so the object that verified is
 // the object kept.
 
-import type { DeviceHolder, DevicePlatform, DeviceRecord, DeviceRemoval, DeviceRequest, PublicKeyHex, Statement } from '@aleph/shared'
+import {
+  CLOCK_SKEW_MS,
+  REQUEST_LIFE_MS,
+  type DeviceHolder,
+  type DevicePlatform,
+  type DeviceRecord,
+  type DeviceRemoval,
+  type DeviceRequest,
+  type PublicKeyHex,
+  type Statement,
+} from '@aleph/shared'
 import { timeOf, verifyRequest, verifyStatement } from '@aleph/identity'
 
 /** The longest label a record carries, in Unicode code points, as a request's. */
@@ -72,14 +82,19 @@ export interface FoundRequest {
 
 /**
  * The request of `device` that `value` holds, or null: it names that device,
- * and its device signed it. `alive` says whether it is alive at `at` (ms), so
- * a caller can tell a request that ran out from one that never was. Its proof
- * is checked apart, once the person has typed the words (`proofHolds`).
+ * and its device signed it. Whether it is alive is told apart, by `aliveAt`,
+ * so a request read once serves every later time. Its proof is checked apart,
+ * once the person has typed the words (`proofHolds`).
  */
-export function requestOf(value: unknown, device: PublicKeyHex, at: number): FoundRequest | null {
+export function requestOf(value: unknown, device: PublicKeyHex): DeviceRequest | null {
   if (!isRequestShape(value) || value.device !== device) return null
   const made = timeOf(value.requested_at)
   // Checked at its own time, the request is alive by definition: what this checks is its shape and signature.
-  if (made === null || !verifyRequest(value, made)) return null
-  return { request: value, alive: verifyRequest(value, at) }
+  return made !== null && verifyRequest(value, made) ? value : null
+}
+
+/** Whether a request that passed `requestOf` is alive at `at` (ms): made at most 30 minutes before, and at most 5 minutes after. */
+export function aliveAt(request: DeviceRequest, at: number): boolean {
+  const made = timeOf(request.requested_at)
+  return made !== null && made >= at - REQUEST_LIFE_MS && made <= at + CLOCK_SKEW_MS
 }

@@ -187,6 +187,12 @@ function IdentityDialog({ dialog, actions }: { dialog: Dialog; actions: Actions 
   }
 }
 
+/** What the none page says of the workspace's identity: none, one made on a named computer, or one whose computer can't be told (4.6). */
+function folderNote(made: None['folderIdentity']): string {
+  if (made === null) return 'None on this computer yet.'
+  return made.madeOn === null ? 'This workspace already has an identity.' : `This workspace already has an identity, made on ${made.madeOn}.`
+}
+
 /** No identity on this computer: make one, bring one back, or ask to join the one the workspace has. */
 function NonePage({ view, actions }: { view: None; actions: Actions }) {
   const { request } = view
@@ -235,10 +241,7 @@ function NonePage({ view, actions }: { view: None; actions: Actions }) {
           )
         }
       >
-        <SettingsRow
-          label="Your identity"
-          description={made === null ? 'None on this computer yet.' : `This workspace already has an identity, made on ${made.madeOn}.`}
-        >
+        <SettingsRow label="Your identity" description={folderNote(made)}>
           <Button disabled={actions.busy} onClick={actions.recover(false)}>
             Use a recovery sheet
           </Button>

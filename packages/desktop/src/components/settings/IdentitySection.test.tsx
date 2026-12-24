@@ -53,6 +53,13 @@ describe('Settings › Identity', () => {
     expect(screen.getByRole('alertdialog').textContent).toContain('Your recovery sheet')
   })
 
+  it('where two identities compete in the workspace, names no computer and still offers to ask for approval', async () => {
+    await page({ ...NONE_VIEW, folderIdentity: { person: null, madeOn: null } })
+    expect(screen.getByText('This workspace already has an identity.')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Ask to approve this computer' }).className).toMatch(/btn--primary/)
+    expect(screen.getByRole('button', { name: 'Start a new identity' })).toBeTruthy()
+  })
+
   it('where the workspace has an identity, offers to ask for approval, and asks before starting a new one', async () => {
     const bridge = await page({ ...NONE_VIEW, folderIdentity: { person: READY_VIEW.person, madeOn: 'Ana’s desktop' } })
     expect(screen.getByText('This workspace already has an identity, made on Ana’s desktop.')).toBeTruthy()
