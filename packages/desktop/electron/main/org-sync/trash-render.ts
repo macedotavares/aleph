@@ -129,9 +129,19 @@ export interface RenderedTrash {
   trashed: Set<string>
   /** Every block the text reads: a write to one renders it again. */
   reads: Set<string>
+  /**
+   * Each place the text names, as its parent, the trashed block and the row
+   * before it there (null when none is): a write to the parent's own row
+   * renders it again, and one to its list only when it puts a row between
+   * the two (#1983), since the place's line names that row and no other.
+   */
+  places: TrashPlaceRead[]
   /** Each entry and its text, newest first: an open joins another Mac's file by them. */
   entries: Array<{ id: string; at: number; text: string }>
 }
+
+/** A place the trash file names: its parent, the trashed block there and the row before it, or null. */
+type TrashPlaceRead = readonly [parent: string, block: string, after: string | null]
 
 /** Whether the folder's files carry a block: a full render's `written`, or a save's answer (`FilesCarry`). */
 export interface Carried {
@@ -141,7 +151,7 @@ export interface Carried {
 /** The trash file for the index, beside an org file that carries `mainWritten`. */
 export function renderTrash(db: Database, mainWritten: Carried): RenderedTrash {
   const shown = trashShown(db)
-  if (shown.length === 0) return { text: '', held: new Set(), trashed: new Set(), reads: new Set(), entries: [] }
+  if (shown.length === 0) return { text: '', held: new Set(), trashed: new Set(), reads: new Set(), places: [], entries: [] }
   const zone = readIndexZone(db)
 
   const childrenOf = statement(db, 'SELECT block_id, is_reference FROM placements WHERE parent_id = ? ORDER BY position ASC, rowid ASC')
@@ -225,6 +235,7 @@ export function renderTrash(db: Database, mainWritten: Carried): RenderedTrash {
   // What its going changed (docs/plans/restore-puts-links-back.md): lines after its places.
   const records = new Map(trashRows.map(r => [r.block_id, recordLines(r.unlinked, r.value_from)]))
   const reads = new Set<string>([...full, ...links])
+  const placesRead: TrashPlaceRead[] = []
   // The years, months and days the places name: one the org file leaves out, a load makes again. Named
   // whatever the org file holds, so a save that leaves the trash file as it was still finds them held.
   const dated = new Set<string>()
@@ -286,7 +297,8 @@ export function renderTrash(db: Database, mainWritten: Carried): RenderedTrash {
       // the line back as it reads it.
       const place = i === 0 && p.reference ? { ...p, reference: false } : p
       node.marks.push(`:TRASHED_FROM${i === 0 ? '' : '+'}: ${formatTrashPlace(place, labelById)}`)
-      reads.add(p.parentId)
+      // The parent is read as a place: its label, and its list between the row before and the block.
+      placesRead.push([p.parentId, node.blockId, p.afterId])
       if (p.afterId !== null) reads.add(p.afterId)
       for (const id of calendarChain(p.parentId)) dated.add(id)
     })
@@ -320,6 +332,7 @@ export function renderTrash(db: Database, mainWritten: Carried): RenderedTrash {
     held: new Set([...full, ...dated]),
     trashed: new Set(trashedAt.keys()),
     reads,
+    places: placesRead,
     entries,
   }
 }

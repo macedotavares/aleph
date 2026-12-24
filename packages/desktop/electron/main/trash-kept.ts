@@ -32,8 +32,8 @@ import type { RenderedTrash } from './org-sync/trash-render.js'
 /** The file, in the index's folder in app data: never in the workspace folder, which syncs. */
 const KEPT = 'trash-render.json'
 
-/** The kept file's shape: one of another shape is dropped. */
-const VERSION = 1
+/** The kept file's shape: one of another shape is dropped. 2 since the places it names (#1983). */
+const VERSION = 2
 
 /** Where the session whose index lives in `indexDir` keeps the trash file's last render. */
 export function keptTrashPath(indexDir: string): string {
@@ -58,6 +58,7 @@ interface KeptTrash {
   held: string[]
   trashed: string[]
   reads: string[]
+  places: RenderedTrash['places']
 }
 
 /** The stamp of `db` now, beside the trash file's `record`; null while it holds an edit the files lack, or no record of them. */
@@ -104,7 +105,15 @@ export function keepTrash(db: Database, path: string, trash: RenderedTrash | nul
     rmSync(path, { force: true })
     return
   }
-  const kept: KeptTrash = { v: VERSION, stamp, entries: trash.entries, held: [...trash.held], trashed: [...trash.trashed], reads: [...trash.reads] }
+  const kept: KeptTrash = {
+    v: VERSION,
+    stamp,
+    entries: trash.entries,
+    held: [...trash.held],
+    trashed: [...trash.trashed],
+    reads: [...trash.reads],
+    places: trash.places,
+  }
   mkdirSync(dirname(path), { recursive: true })
   const tmp = `${path}.tmp`
   try {
@@ -142,5 +151,5 @@ export function takeKeptTrash(db: Database, path: string, record: FileRecord | n
   if (kept.v !== VERSION || now === null || !sameStamp(kept.stamp, now)) return null
   const text = kept.entries.map((e) => e.text).join('')
   if (!recorded(now, text)) return null
-  return { text, held: new Set(kept.held), trashed: new Set(kept.trashed), reads: new Set(kept.reads), entries: kept.entries }
+  return { text, held: new Set(kept.held), trashed: new Set(kept.trashed), reads: new Set(kept.reads), places: kept.places, entries: kept.entries }
 }
