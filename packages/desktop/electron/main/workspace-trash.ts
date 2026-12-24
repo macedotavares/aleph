@@ -164,6 +164,17 @@ export function unwrittenAfter(
 }
 
 /**
+ * Whether a year, month or day the trash file's text read is carried
+ * otherwise now (`RenderedTrash.dates`): a link typed to an empty day writes
+ * it with no write to the day, and a trashed day after it then goes back
+ * after it (backlog #1944).
+ */
+function datesMoved(last: RenderedTrash, written: Carried): boolean {
+  for (const [id, was] of last.dates) if (written.has(id) !== was) return true
+  return false
+}
+
+/**
  * The trash file beside a session's index. A save renders it again when the
  * writes since the last touched what it reads, a block in or out of the
  * trash, a definition or a tag, and writes it, before the org file, when its
@@ -180,7 +191,7 @@ export class TrashFile {
 
   /** The trash beside an org file carrying `written`, after writes that touched `touched`. */
   render(written: Carried, touched: Touched): RenderedTrash {
-    if (this.last === null || this.reaches(this.last, touched)) this.last = renderTrash(this.db, written)
+    if (this.last === null || this.reaches(this.last, touched) || datesMoved(this.last, written)) this.last = renderTrash(this.db, written)
     return this.last
   }
 

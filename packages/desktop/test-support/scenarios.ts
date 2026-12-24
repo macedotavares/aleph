@@ -32,6 +32,7 @@ import { applyStepOps } from '../electron/main/services/connection-tools.js'
 import type { Ctx } from '../electron/main/services/context.js'
 import { dissolveLibraryNode, undissolveLibraryNode } from '../electron/main/services/library-dissolve.js'
 import { createPlacement } from '../electron/main/services/placement-edits.js'
+import { getOrCreateDate } from '../electron/main/services/calendar-dates.js'
 import { runMigrations, seedIfNeeded } from '../electron/main/db/index.js'
 import { applyRestoreReceipt, restoreVersion } from '../electron/main/history/restore.js'
 import { loadWorkspace } from '../electron/main/org-sync/load.js'
@@ -790,6 +791,33 @@ const WALK_FINDS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check: C
       check('a heading on another tag, which the drawer writes first')
       setTagFieldSetting(ctx, STATUS, 'idea', { inverseName: 'Ideas' })
       check('the first given a heading too, after the other’s')
+    },
+  ],
+  // A day the files leave out, which a place in the Trash names, is in no record of what the files leave out: the next
+  // open keeps it for the row to go back to. A later save that left its month's file alone read it as written, so the
+  // trashed day after it named it as its neighbour (#1944, the walk's seed 1). A link to the empty day writes it with no
+  // write to the day, and the trash file has to hear it (#1944, the widened walk's seed 0).
+  [
+    'after a day’s one row trashed, the day after it trashed, a row elsewhere trashed, and a link to the empty day typed and taken away (#1944)',
+    (ctx, check) => {
+      const day = (d: number) => getOrCreateDate(ctx, 2026, 10, d).dayId
+      const rowOn = (d: number, text: string) => createBlock(ctx, text, null, day(d), 'a0').block.id
+      rowOn(3, 'Plan the week')
+      const errand = rowOn(4, 'Return the books')
+      rowOn(5, 'Review the notes')
+      const draft = createBlock(ctx, 'A draft', null, HOME, 'zz').block.id
+      const note = createBlock(ctx, 'A note', null, HOME, 'zz1').block.id
+      check('three days with a row each')
+      trashBlock(ctx, errand)
+      check('a day’s one row to the Trash: the files leave the day out, the Trash keeps its date')
+      trashBlock(ctx, day(5))
+      check('the day after it to the Trash, after the day before the empty one')
+      trashBlock(ctx, draft)
+      check('a row elsewhere to the Trash, its month’s file left alone: the day still after the day before the empty one')
+      updateBlock(ctx, note, `See [[id:${day(4)}][4 October]]`, null)
+      check('a link to the empty day: the files hold the day again, and the trashed day goes back after it')
+      updateBlock(ctx, note, 'A note', null)
+      check('the link taken away: the files leave the day out again')
     },
   ],
 ]
