@@ -127,7 +127,7 @@ function register(): void {
   route<IdentityResult>('identity:recover', UNAVAILABLE, (s, [text, passphrase]) => s.recover(String(text), textOrNull(passphrase)))
   route<IdentityResult>('identity:ask', UNAVAILABLE, (s) => s.ask())
   route<IdentityResult>('identity:cancel-ask', UNAVAILABLE, (s) => s.cancelAsk())
-  route<IdentityResult>('identity:approve', UNAVAILABLE, (s, [device, words]) => s.approve(String(device), listOf(words)))
+  route<IdentityResult<{ name: string }>>('identity:approve', UNAVAILABLE, (s, [words]) => s.approve(listOf(words)))
   route<IdentityResult>('identity:remove', UNAVAILABLE, (s, [device]) => s.remove(String(device)))
 }
 

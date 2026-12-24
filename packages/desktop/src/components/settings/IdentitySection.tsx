@@ -1,9 +1,8 @@
 import { useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import type { IdentityDevice, IdentityResult, IdentityView, IncomingRequest } from '@aleph/shared'
-import { APPROVAL_TRIES } from '@aleph/shared'
+import type { IdentityDevice, IdentityResult, IdentityView } from '@aleph/shared'
 import { identityCalls, useIdentity } from '../../hooks/useIdentity.js'
-import { deviceLine, failureLine, keyInFours, requestLine, timeOfDay } from '../../lib/identity-words.js'
+import { deviceLine, failureLine, keyInFours, timeOfDay } from '../../lib/identity-words.js'
 import { MOTION, tween } from '../../lib/motion.js'
 import { showToast } from '../../lib/toast.js'
 import { ConfirmDialog } from '../ConfirmDialog.js'
@@ -26,16 +25,24 @@ import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
 // process from the window's start, so the page draws whole at once and needs
 // no read at the switch (`useSectionSwitch`'s READS).
 //
+// No request of another computer is listed or announced
+// (docs/plans/n1-review2-fixes.md, DF1): a computer that holds the key offers
+// "Approve a computer…" under its devices, and the person types the five
+// words the new computer shows. Anyone who can write to the workspace folder
+// can write a request, so nothing a request holds reaches the page before
+// those words prove it.
+//
 // On a computer whose key is locked by a passphrase, every action opens the
 // passphrase's dialog first, then runs. Motion (4.6): the dialogs arrive and
-// leave through ConfirmDialog's own; a device row arrives at `base` and leaves
+// leave through ConfirmDialog's own, and an approval's toast through the
+// toast's own; a device row arrives at `base` and leaves
 // at `quick`, while the rows present as the page opens stand there at once;
 // the waiting words fade in at `base`; nothing loops.
 
 type Dialog =
   | { kind: 'setup'; start: SetupStart; confirmed: boolean }
   | { kind: 'recover'; keep: boolean }
-  | { kind: 'approve'; request: IncomingRequest }
+  | { kind: 'approve' }
   | { kind: 'remove'; device: IdentityDevice }
   | { kind: 'anew' }
   | { kind: 'passphrase'; mode: PassphraseMode; then: () => void }
@@ -142,10 +149,9 @@ function useIdentityActions(view: IdentityView) {
     },
     checkSheet: guard(showSheet(false)),
     showSheet: guard(showSheet(true)),
-    approve: (request: IncomingRequest) =>
-      guard(() => {
-        setDialog({ kind: 'approve', request })
-      }),
+    approve: guard(() => {
+      setDialog({ kind: 'approve' })
+    }),
     askRemove: (device: IdentityDevice) =>
       guard(() => {
         setDialog({ kind: 'remove', device })
@@ -163,7 +169,7 @@ function IdentityDialog({ dialog, actions }: { dialog: Dialog; actions: Actions 
     case 'recover':
       return <RecoverDialog keep={dialog.keep} onClose={actions.close} />
     case 'approve':
-      return <ApproveDeviceDialog request={dialog.request} onClose={actions.close} />
+      return <ApproveDeviceDialog onClose={actions.close} />
     case 'passphrase':
       return <PassphraseDialog mode={dialog.mode} onUnlocked={dialog.then} onCancel={actions.close} />
     case 'remove':
@@ -204,7 +210,7 @@ function NonePage({ view, actions }: { view: None; actions: Actions }) {
   const { request } = view
   if (request !== null && !request.expired) {
     return (
-      <SettingsPage lead="Waiting for approval. On a computer that holds your key, open Settings › Identity and type these words.">
+      <SettingsPage lead="Waiting for approval. On a computer that holds your key, open Settings › Identity, choose Approve a computer, and type these words.">
         <SettingsGroup>
           <SettingsRow
             label={
@@ -309,12 +315,21 @@ function ListRow({ children }: { children: ReactNode }) {
   )
 }
 
-/** The person's computers, this one first, then the computers asking to join. */
+/** The person's computers, this one first, and on a computer that holds the key and stands, "Approve a computer…" under them. */
 function DevicesGroup({ view, actions }: { view: Ready; actions: Actions }) {
   const now = Date.now()
   const holds = view.holdsKey && view.status === 'ready'
   return (
-    <SettingsGroup title="Your devices">
+    <SettingsGroup
+      title="Your devices"
+      actions={
+        holds ? (
+          <Button disabled={actions.busy} onClick={actions.approve}>
+            Approve a computer…
+          </Button>
+        ) : undefined
+      }
+    >
       <AnimatePresence initial={false}>
         {view.devices
           .filter((device) => device.removedAt === null)
@@ -336,17 +351,6 @@ function DevicesGroup({ view, actions }: { view: Ready; actions: Actions }) {
               </SettingsRow>
             </ListRow>
           ))}
-        {view.requests.map((request) => (
-          <ListRow key={`${request.device}@${request.requestedAt}`}>
-            <SettingsRow label={request.name} description={requestLine(request, APPROVAL_TRIES)}>
-              {holds && (
-                <Button variant="primary" disabled={actions.busy} onClick={actions.approve(request)}>
-                  Approve…
-                </Button>
-              )}
-            </SettingsRow>
-          </ListRow>
-        ))}
       </AnimatePresence>
     </SettingsGroup>
   )

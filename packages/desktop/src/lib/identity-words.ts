@@ -1,9 +1,9 @@
 // The words of the Identity page and its dialogs (docs/plans/n1-identity.md,
-// 4.6), worked out from the identity's view: a key in fours, a device's line,
-// a request's line, and what each refusal says. The page and the dialogs
-// draw them; nothing here holds a secret.
+// 4.6, and docs/plans/n1-review2-fixes.md, 4.9), worked out from the
+// identity's view: a key in fours, a device's line, and what each refusal
+// says. The page and the dialogs draw them; nothing here holds a secret.
 
-import { DAY_NAMES, MONTH_NAMES, type DevicePlatform, type IdentityDevice, type IdentityFailure, type IncomingRequest } from '@aleph/shared'
+import { DAY_NAMES, MONTH_NAMES, type DevicePlatform, type IdentityDevice, type IdentityFailure } from '@aleph/shared'
 import { dayName } from './device-line.js'
 
 // Made once, as lib/device-line.ts's.
@@ -31,18 +31,10 @@ export function deviceLine(device: IdentityDevice, now: number): string {
 }
 
 /** "4 tries left", "1 try left". */
-export const triesLine = (tries: number): string => `${tries} ${tries === 1 ? 'try' : 'tries'} left`
+const triesLine = (tries: number): string => `${tries} ${tries === 1 ? 'try' : 'tries'} left`
 
 /** A time of day as the page writes it, "10:42". */
 export const timeOfDay = (iso: string): string => clock.format(new Date(iso))
-
-/** The line under a request's name: what it asks, its system, until when, tries spent, and the start of its key. */
-export function requestLine(request: IncomingRequest, tries: number): string {
-  const parts = ['Asks to join', PLATFORM_NAMES[request.platform], `Until ${timeOfDay(request.expiresAt)}`]
-  if (request.triesLeft < tries) parts.push(triesLine(request.triesLeft))
-  parts.push(`Key ${request.device.slice(0, 8)}`)
-  return parts.join(' · ')
-}
 
 /** The date line of a printed sheet: "Wednesday, 23 December 2026", the year always, since paper outlives the year. */
 export function printedOn(now: Date): string {
@@ -77,5 +69,23 @@ export function failureLine(reason: IdentityFailure): string {
       return 'At least 10 characters.'
     default:
       return 'Aleph couldn’t do that. Try again.'
+  }
+}
+
+/** The error line of the approve dialog for a refusal: no request at the first word, wrong words with the tries left, ran out, already approved. */
+export function approvalLine(reason: IdentityFailure, triesLeft?: number): string {
+  switch (reason) {
+    case 'unknown-device':
+      return 'No computer is asking with those words. Check the first word, and that the other computer has this workspace open.'
+    case 'wrong-words':
+      return triesLeft !== undefined && triesLeft > 0
+        ? `Those aren’t the words on that computer. ${triesLine(triesLeft)}.`
+        : 'This request ran out. Ask again from the other computer.'
+    case 'expired':
+      return 'This request ran out. Ask again from the other computer.'
+    case 'exists':
+      return 'That computer is already one of your devices.'
+    default:
+      return failureLine(reason)
   }
 }

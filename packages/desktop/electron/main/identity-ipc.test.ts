@@ -104,7 +104,7 @@ const ARGUMENTS: Record<string, unknown[]> = {
   'identity:create': [null],
   'identity:confirm-sheet': [['abandon']],
   'identity:recover': ['abandon', null],
-  'identity:approve': [DEVICE, ['abandon']],
+  'identity:approve': [['abandon', 'ability', 'able', 'about', 'above']],
   'identity:remove': [DEVICE],
 }
 

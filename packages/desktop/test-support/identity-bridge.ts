@@ -4,7 +4,7 @@
 // and keeps every call with its arguments. Invented values only.
 
 import { vi } from 'vitest'
-import type { IdentityDevice, IdentityResult, IdentityView, IncomingRequest } from '@aleph/shared'
+import type { IdentityDevice, IdentityResult, IdentityView } from '@aleph/shared'
 
 interface IdentityCall {
   name: string
@@ -82,15 +82,6 @@ export const BEA_LAPTOP: IdentityDevice = {
   earlier: false,
 }
 
-export const CAI_REQUEST: IncomingRequest = {
-  device: 'ca100000'.repeat(8),
-  name: 'Cai’s tablet',
-  platform: 'windows',
-  requestedAt: '2026-12-23T10:00:00Z',
-  expiresAt: '2026-12-23T10:30:00Z',
-  triesLeft: 5,
-}
-
 export const NONE_VIEW: Extract<IdentityView, { status: 'none' }> = {
   available: true,
   status: 'none',
@@ -112,7 +103,6 @@ export const READY_VIEW: Extract<IdentityView, { status: 'ready' | 'removed' }> 
   sheetConfirmed: true,
   canShare: true,
   devices: [THIS_DESKTOP, BEA_LAPTOP],
-  requests: [],
 }
 
 /** 24 invented words for a sheet on screen. */

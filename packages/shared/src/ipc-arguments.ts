@@ -142,7 +142,7 @@ const APP_CHANNELS: Record<string, Check> = {
   'identity:recover': ([text, passphrase]) => identityText(text, 'The recovery sheet') ?? identityTextOrNull(passphrase, 'A passphrase'),
   'identity:ask': noArguments,
   'identity:cancel-ask': noArguments,
-  'identity:approve': ([device, words]) => identityDevice(device) ?? identityWords(words, 'The words'),
+  'identity:approve': ([words]) => identityWords(words, 'The words'),
   'identity:remove': ([device]) => identityDevice(device),
 }
 

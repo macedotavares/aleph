@@ -127,9 +127,9 @@ export class IdentityService {
     return this.#refused(() => cancelAsk(this.#ctx))
   }
 
-  /** `identity:approve`. */
-  approve(device: PublicKeyHex, words: readonly string[]): Promise<IdentityResult> {
-    return this.#refused(() => approve(this.#ctx, device, words))
+  /** `identity:approve`: the five words the new computer shows. Answers the name its request carries. */
+  approve(words: readonly string[]): Promise<IdentityResult<{ name: string }>> {
+    return this.#refused(() => approve(this.#ctx, words))
   }
 
   /** `identity:remove`. */

@@ -9,6 +9,8 @@ export const SIGNING_PREFIX = 'aleph-sig-v1'
 export const RECOVERY_WORD_COUNT = 24
 /** The length of the code a person types to approve another computer. */
 export const APPROVAL_WORD_COUNT = 4
+/** The words a new computer shows: one that names its request, then the four that prove it. */
+export const REQUEST_WORD_COUNT = APPROVAL_WORD_COUNT + 1
 /** How long a request for approval stays alive, in milliseconds (30 minutes). */
 export const REQUEST_LIFE_MS = 30 * 60_000
 /** The allowance for two computers whose clocks disagree, in milliseconds (5 minutes). */
@@ -88,17 +90,9 @@ export interface IdentityDevice {
    */
   earlier: boolean
 }
-/** A request waiting for the person's approval on a computer that holds the key. */
-export interface IncomingRequest {
-  device: PublicKeyHex
-  name: string
-  platform: DevicePlatform
-  requestedAt: string
-  expiresAt: string
-  triesLeft: number
-}
 /** The request this new computer made, with the words it shows. */
 export interface OutgoingRequest {
+  /** Five words: the request's word, which names its file in the folder, then the four that prove it. Empty once it ran out. */
   words: string[]
   expiresAt: string
   expired: boolean
@@ -126,7 +120,6 @@ export type IdentityView =
       sheetConfirmed: boolean
       canShare: boolean
       devices: IdentityDevice[]
-      requests: IncomingRequest[]
     }
   | { available: true; status: 'unreadable' | 'unavailable'; keyStore: KeyStoreKind }
 /** Why an identity operation refused. */

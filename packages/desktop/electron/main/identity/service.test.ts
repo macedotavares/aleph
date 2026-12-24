@@ -9,6 +9,7 @@ import {
   makeHolder,
   makeRequest,
   publicKeyOf,
+  requestWordOf,
   sealOf,
   signBytes,
   signingBytes,
@@ -22,9 +23,9 @@ import { readKnown, readState, UNREADABLE } from './store'
 import {
   approveNew,
   asks,
+  deviceAsking,
   filesIn,
   identityFolder,
-  incoming,
   otherThan,
   personOf,
   plant,
@@ -76,7 +77,7 @@ describe('device approval', () => {
     for (const view of [onA, onB]) expect(view.devices.map((row) => row.name).sort()).toEqual(['Ana’s desktop', 'Ana’s laptop'])
     expect(onB.person).toBe(onA.person)
     expect(onB.devices[0]).toMatchObject({ device, thisDevice: true, removedAt: null })
-    expect(onA.requests).toEqual([])
+    expect(onA).not.toHaveProperty('requests')
     expect(onB).toMatchObject({ holdsKey: false, holders: 1, sheetConfirmed: true, canShare: true })
     expect(existsSync(join(b.dir, 'person.sealed'))).toBe(false)
     expect(existsSync(join(b.dir, 'request.sealed'))).toBe(false)
@@ -90,24 +91,21 @@ describe('device approval', () => {
     const b = computer('Ana’s laptop')
     await setUp(a)
     const words = await asks(b)
-    const device = await incoming(a)
-    for (let left = 4; left >= 0; left--)
-      expect(await a.service.approve(device, otherThan(words))).toEqual({ ok: false, reason: 'wrong-words', triesLeft: left })
-    expect(await a.service.approve(device, words)).toEqual({ ok: false, reason: 'expired' })
-    expect(viewIn(await a.service.state(), 'ready').requests).toEqual([])
+    for (let left = 4; left >= 0; left--) expect(await a.service.approve(otherThan(words))).toEqual({ ok: false, reason: 'wrong-words', triesLeft: left })
+    expect(await a.service.approve(words)).toEqual({ ok: false, reason: 'expired' })
     await b.service.tick()
     expect(viewIn(await b.service.view(), 'none').request).not.toBeNull()
   })
 
-  it('shows the tries left on the request', async () => {
+  it('takes the five words in any case and with spaces around them, answers the name of the computer approved, and refuses four', async () => {
     const { computer } = world()
     const a = computer('Ana’s desktop')
     const b = computer('Ana’s laptop')
     await setUp(a)
     const words = await asks(b)
-    const device = await incoming(a)
-    await a.service.approve(device, otherThan(words))
-    expect(viewIn(await a.service.state(), 'ready').requests[0]).toMatchObject({ device, name: 'Ana’s laptop', platform: 'mac', triesLeft: 4 })
+    expect(words).toHaveLength(5)
+    expect(await a.service.approve(words.slice(1))).toEqual({ ok: false, reason: 'word-count' })
+    expect(await a.service.approve(words.map((word) => ` ${word.toUpperCase()} `))).toEqual({ ok: true, name: 'Ana’s laptop' })
   })
 
   it('an expired request can’t be approved, and its author deletes it from the folder', async () => {
@@ -116,10 +114,8 @@ describe('device approval', () => {
     const b = computer('Ana’s laptop')
     await setUp(a)
     const words = await asks(b)
-    const device = await incoming(a)
     now += 31 * 60_000
-    expect(await a.service.approve(device, words)).toEqual({ ok: false, reason: 'expired' })
-    expect(viewIn(await a.service.state(), 'ready').requests).toEqual([])
+    expect(await a.service.approve(words)).toEqual({ ok: false, reason: 'expired' })
     expect(viewIn(await b.service.state(), 'none').request).toMatchObject({ words, expired: true })
     expect(filesIn(identityFolder(ws, 'requests'))).toEqual([])
   })
@@ -130,7 +126,7 @@ describe('device approval', () => {
     const b = computer('Ana’s laptop')
     await setUp(a, false)
     const words = await asks(b)
-    expect(await a.service.approve(await incoming(a), words)).toEqual({ ok: false, reason: 'sheet-unconfirmed' })
+    expect(await a.service.approve(words)).toEqual({ ok: false, reason: 'sheet-unconfirmed' })
   })
 
   it('a planted request with a forged proof never passes, whatever words are typed', async () => {
@@ -142,25 +138,25 @@ describe('device approval', () => {
     // A proof that is no HMAC of any words, under a signature that verifies.
     const unsigned = { v: made.v, device, name: made.name, platform: made.platform, requested_at: made.requested_at, proof: 'ab'.repeat(32) }
     const forged: DeviceRequest = { ...unsigned, sig: signBytes(PLANTED_DEVICE, signingBytes('device-request', unsigned)) }
-    plant(ws, ['requests', `${device}.json`], forged)
-    expect(await incoming(a)).toBe(device)
-    expect(await a.service.approve(device, SOME_WORDS)).toEqual({ ok: false, reason: 'wrong-words', triesLeft: 4 })
-    expect(await a.service.approve(device, otherThan(SOME_WORDS))).toEqual({ ok: false, reason: 'wrong-words', triesLeft: 3 })
+    const word = requestWordOf(device)
+    plant(ws, ['requests', `${word}.json`], forged)
+    expect(await a.service.approve([word, ...SOME_WORDS])).toEqual({ ok: false, reason: 'wrong-words', triesLeft: 4 })
+    expect(await a.service.approve(otherThan([word, ...SOME_WORDS]))).toEqual({ ok: false, reason: 'wrong-words', triesLeft: 3 })
     expect(readKnown(a.dir).devices).toHaveLength(1)
   })
 
-  it('a request whose signature fails, or whose file names another device, is never shown or approved', async () => {
+  it('a request whose signature fails, or that is filed under a word other than its device’s, is never approved', async () => {
     const { ws, computer } = world()
     const a = computer('Ana’s desktop')
     await setUp(a)
     const device = publicKeyOf(PLANTED_DEVICE)
     const made = makeRequest(PLANTED_DEVICE, await codeKey(SOME_WORDS, device), { name: 'Bea’s laptop', platform: 'mac' }, now)
-    plant(ws, ['requests', `${device}.json`], { ...made, name: 'Ana’s laptop' })
-    const elsewhere = publicKeyOf(seedOfText('aleph test planted device 2'))
+    const word = requestWordOf(device)
+    plant(ws, ['requests', `${word}.json`], { ...made, name: 'Ana’s laptop' })
+    const elsewhere = word === 'zoo' ? 'abandon' : 'zoo'
     plant(ws, ['requests', `${elsewhere}.json`], made)
-    expect(viewIn(await a.service.state(), 'ready').requests).toEqual([])
-    expect(await a.service.approve(device, SOME_WORDS)).toEqual({ ok: false, reason: 'unknown-device' })
-    expect(await a.service.approve(elsewhere, SOME_WORDS)).toEqual({ ok: false, reason: 'unknown-device' })
+    expect(await a.service.approve([word, ...SOME_WORDS])).toEqual({ ok: false, reason: 'unknown-device' })
+    expect(await a.service.approve([elsewhere, ...SOME_WORDS])).toEqual({ ok: false, reason: 'unknown-device' })
   })
 
   it('a planted approval, signed by another person’s key and so without a valid seal, is never accepted', async () => {
@@ -168,8 +164,7 @@ describe('device approval', () => {
     const a = computer('Ana’s desktop')
     const b = computer('Ana’s laptop')
     await setUp(a)
-    await asks(b)
-    const device = await incoming(a)
+    const device = deviceAsking(ws, await asks(b))
     const other = publicKeyOf(OTHER_PERSON)
     const statement = makeDeviceStatement(OTHER_PERSON, device, now)
     const sealed: DeviceRecord = { v: 1, statement, name: 'Bea’s desktop', platform: 'mac', seal: sealOf(statement, await codeKey(SOME_WORDS, device)) }
@@ -187,9 +182,9 @@ describe('device approval', () => {
     const b = computer('Ana’s laptop')
     await setUp(a)
     const words = await asks(b)
-    const device = await incoming(a)
+    const device = deviceAsking(ws, words)
     plant(ws, [personOf(a), 'devices', `${device}.json`], { v: 1, note: 'not a record' })
-    expect(await a.service.approve(device, words)).toEqual({ ok: true })
+    expect(await a.service.approve(words)).toEqual({ ok: true, name: 'Ana’s laptop' })
     await b.service.tick()
     expect(viewIn(await b.service.state(), 'ready').person).toBe(personOf(a))
   })
@@ -207,14 +202,20 @@ describe('device approval', () => {
     expect(folderCarrier(ws).holder(personOf(a), device)).not.toBeNull()
   })
 
-  it('a removed device is refused approval, and a device approved twice is told so', async () => {
-    const { computer } = world()
+  it('a device approved twice is told so, a removed device is refused approval, and a computer without the key can’t approve', async () => {
+    const { ws, computer } = world()
     const a = computer('Ana’s desktop')
     const b = computer('Ana’s laptop')
     await setUp(a)
-    const device = await approveNew(a, b)
-    expect(await a.service.approve(device, SOME_WORDS)).toEqual({ ok: false, reason: 'exists' })
-    expect(await b.service.approve(device, SOME_WORDS)).toEqual({ ok: false, reason: 'not-holder' })
+    const words = await asks(b)
+    expect(await a.service.approve(words)).toEqual({ ok: true, name: 'Ana’s laptop' })
+    // The laptop hasn't taken its approval yet, so its request is still in the folder.
+    expect(await a.service.approve(words)).toEqual({ ok: false, reason: 'exists' })
+    expect(await a.service.remove(deviceAsking(ws, words))).toEqual({ ok: true })
+    expect(await a.service.approve(words)).toEqual({ ok: false, reason: 'unknown-device' })
+    const c = computer('Ana’s tablet')
+    await approveNew(a, c)
+    expect(await c.service.approve(await asks(computer('Ana’s phone')))).toEqual({ ok: false, reason: 'not-holder' })
   })
 })
 
@@ -235,7 +236,7 @@ describe('device removal', () => {
     expect(await a.service.remove(removed)).toEqual({ ok: true })
     await b.service.tick()
     await c.service.tick()
-    expect(viewIn(await b.service.state(), 'removed')).toMatchObject({ canShare: false, requests: [] })
+    expect(viewIn(await b.service.state(), 'removed')).toMatchObject({ canShare: false })
     // A removed computer can claim any time in what it signs.
     const after = await signedBy(b, 'test-note', { text: 'Bea’s note, after', written: '2020-01-01T00:00:00Z' })
     for (const dir of [a.dir, c.dir]) {
@@ -261,7 +262,7 @@ describe('device removal', () => {
   })
 
   it('a removed computer asks again with a new device key', async () => {
-    const { computer } = world()
+    const { ws, computer } = world()
     const a = computer('Ana’s desktop')
     const b = computer('Ana’s laptop')
     await setUp(a)
@@ -269,11 +270,11 @@ describe('device removal', () => {
     await a.service.remove(removed)
     await b.service.tick()
     const words = await asks(b)
-    expect(words).toHaveLength(4)
+    expect(words).toHaveLength(5)
     expect(readState(b.dir)).toBeNull()
-    const device = await incoming(a)
+    const device = deviceAsking(ws, words)
     expect(device).not.toBe(removed)
-    expect(await a.service.approve(device, words)).toEqual({ ok: true })
+    expect(await a.service.approve(words)).toEqual({ ok: true, name: 'Ana’s laptop' })
     await b.service.tick()
     expect(viewIn(await b.service.state(), 'ready').devices.find((row) => row.thisDevice)?.device).toBe(device)
   })
@@ -435,7 +436,7 @@ describe('the view in each state', () => {
     const a = computer('Ana’s desktop')
     await setUp(a, false)
     const view = viewIn(await a.service.state(), 'ready')
-    expect(view).toMatchObject({ keyStore: 'system', locked: false, holdsKey: true, holders: 1, sheetConfirmed: false, canShare: false, requests: [] })
+    expect(view).toMatchObject({ keyStore: 'system', locked: false, holdsKey: true, holders: 1, sheetConfirmed: false, canShare: false })
     const state = readState(a.dir)
     const device = state === null || state === UNREADABLE ? null : state.device
     expect(view.devices).toEqual([
@@ -443,15 +444,16 @@ describe('the view in each state', () => {
     ])
   })
 
-  it('ready, no key here: no requests show, though one waits in the folder', async () => {
+  it('ready, no key here: it can’t approve the request that waits in the folder, and the holder can', async () => {
     const { computer } = world()
     const a = computer('Ana’s desktop')
     const b = computer('Ana’s laptop')
     await setUp(a)
     await approveNew(a, b)
-    await asks(computer('Ana’s tablet'))
-    expect(viewIn(await b.service.state(), 'ready')).toMatchObject({ holdsKey: false, holders: 1, requests: [] })
-    expect(viewIn(await a.service.state(), 'ready').requests).toHaveLength(1)
+    const words = await asks(computer('Ana’s tablet'))
+    expect(viewIn(await b.service.state(), 'ready')).toMatchObject({ holdsKey: false, holders: 1 })
+    expect(await b.service.approve(words)).toEqual({ ok: false, reason: 'not-holder' })
+    expect(await a.service.approve(words)).toEqual({ ok: true, name: 'Ana’s tablet' })
   })
 
   it('locked, with a passphrase: the devices show, actions wait for the passphrase, and a wrong one is told apart', async () => {
@@ -580,13 +582,6 @@ describe('the view in each state', () => {
   })
 })
 
-/** The one device whose request is in the folder. */
-function requestingDevice(ws: string): PublicKeyHex {
-  const [file] = filesIn(identityFolder(ws, 'requests'))
-  if (file === undefined) throw new Error('no request in the folder')
-  return file.replace('.json', '')
-}
-
 /** A record of `device` under a person key the attacker made, sealed with `words`, as one who searched the words from the request's proof could. */
 async function forgedApproval(ws: string, device: PublicKeyHex, words: readonly string[], issued: number): Promise<PublicKeyHex> {
   const statement = makeDeviceStatement(OTHER_PERSON, device, issued)
@@ -610,11 +605,11 @@ describe('the waiting computer’s cut-off', () => {
     const { ws, computer } = world()
     const b = computer('Ana’s laptop')
     const words = await asks(b)
-    const device = requestingDevice(ws)
+    const device = deviceAsking(ws, words)
     const asked = now
     // Ten days later, the attacker has searched the four words from the request's proof, and backdates its approval.
     now += 10 * 24 * 3_600_000
-    await forgedApproval(ws, device, words, asked + 60_000)
+    await forgedApproval(ws, device, words.slice(1), asked + 60_000)
     expect(viewIn(await b.service.state(), 'none').request).toEqual({ words: [], expiresAt: '2026-12-23T10:30:00Z', expired: true })
     expect(readState(b.dir)).toBeNull()
     expect(existsSync(join(b.dir, 'request.sealed'))).toBe(false)
@@ -629,8 +624,8 @@ describe('the waiting computer’s cut-off', () => {
     const b = computer('Ana’s laptop', { passphrase: true })
     expect(await b.service.unlock(PASSPHRASE)).toEqual({ ok: true })
     const words = await asks(b)
-    const device = requestingDevice(ws)
-    await forgedApproval(ws, device, words, now + 60_000)
+    const device = deviceAsking(ws, words)
+    await forgedApproval(ws, device, words.slice(1), now + 60_000)
     now += CUT_OFF + 1000
     const restarted = await restart(b, options('Ana’s laptop'))
     expect(await restarted.unlock(PASSPHRASE)).toEqual({ ok: true })
@@ -646,7 +641,7 @@ describe('the waiting computer’s cut-off', () => {
     await setUp(a)
     const words = await asks(b)
     now += REQUEST_LIFE_MS - 60_000
-    expect(await a.service.approve(await incoming(a), words)).toEqual({ ok: true })
+    expect(await a.service.approve(words)).toEqual({ ok: true, name: 'Ana’s laptop' })
     now += 60_000 + CLOCK_SKEW_MS + SYNC_GRACE_MS - 1000
     expect(viewIn(await b.service.state(), 'ready').person).toBe(personOf(a))
   })
@@ -667,13 +662,15 @@ describe('the request in the folder', () => {
       chmodSync(requests, 0o700)
     }
     await b.service.tick()
-    const device = requestingDevice(ws)
-    rmSync(join(requests, `${device}.json`))
+    const [word] = viewIn(await b.service.view(), 'none').request?.words ?? []
+    const file = `${word ?? ''}.json`
+    expect(filesIn(requests)).toEqual([file])
+    rmSync(join(requests, file))
     await b.service.tick()
-    expect(filesIn(requests)).toEqual([`${device}.json`])
-    rmSync(join(requests, `${device}.json`))
+    expect(filesIn(requests)).toEqual([file])
+    rmSync(join(requests, file))
     expect(await b.service.ask()).toEqual({ ok: true })
-    expect(filesIn(requests)).toEqual([`${device}.json`])
+    expect(filesIn(requests)).toEqual([file])
     // Once it ran out, it is deleted and stays deleted.
     now += REQUEST_LIFE_MS + 1000
     await b.service.tick()

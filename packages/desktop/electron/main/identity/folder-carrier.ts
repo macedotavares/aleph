@@ -1,7 +1,7 @@
 // The open workspace's synced folder as a carrier of identity documents
 // (docs/plans/n1-identity.md, D17 and section 4.3). Under `.aleph/identity/`:
 //
-//   requests/<device>.json             a request, deleted by its author alone
+//   requests/<word>.json               a request, under its device's word, deleted by its author alone
 //   approvals/<device>.json            a copy of the record that approves a waiting computer
 //   <person>/devices/<device>.json     a record
 //   <person>/removals/<device>.json    a removal
@@ -16,9 +16,10 @@
 // minute, and reads as absent until it is back.
 //
 // Which documents are read how (docs/plans/n1-review2-fixes.md, sections 4.2
-// and 4.3). A document a computer can name (a known device's record, removal
-// and holder statement, a request by its device, and the approval a waiting
-// computer reads under its own key) is looked up by its path, and a lookup is
+// to 4.4). A document a computer can name (a known device's record, removal
+// and holder statement, a request by the word its person typed, and the
+// approval a waiting computer reads under its own key) is looked up by its
+// path, and a lookup is
 // never refused for a pass's allowance: a computer names only what it knows,
 // which only the person's key can add to, so no number of planted names can
 // hide or delay it. The approval has a path of its own because the waiting
@@ -29,9 +30,11 @@
 // `devices/` and `removals/`, listed by a computer of the person, resume:
 // the listing keeps its place between passes (`folder-scan.ts`) and never
 // moves past a name it could not examine, so planted names delay a document
-// and can't hide it. The other listings (the root's person folders, a
-// person's records on a computer with no identity, the requests) start over
-// at each pass, and `complete()` says when one stopped short.
+// and can't hide it. The other listings (the root's person folders, and a
+// person's records on a computer with no identity) start over at each pass,
+// and `complete()` says when one stopped short. No computer lists the
+// requests: a request is read only at the word its person typed, so nothing
+// a stranger writes there reaches the page unproved.
 //
 // What a hostile folder can cost is bounded twice. A file's verdict (the
 // document it held, or none) is kept by its path with the stat it was read at,
@@ -48,9 +51,10 @@
 // nothing to merge. A file that fails its check is no document, though: a
 // writer that holds a valid document for its path writes over it, through a
 // staged file renamed into place, so a file planted at a record's path can't
-// keep the record out. A path keyed by a device alone (an approval) can hold
-// a valid document of someone else's, so its writer also asks whether the
-// document there is its own, and writes over one that isn't.
+// keep the record out. A path keyed by a device alone (an approval) or by a
+// word (a request) can hold a valid document of someone else's, so its writer
+// also asks whether the document there is its own, and writes over one that
+// isn't.
 // Nothing is written where a file is away (kept online only). The folder
 // holds public material alone.
 
@@ -67,10 +71,11 @@ import {
   type PublicKeyHex,
   type Statement,
 } from '@aleph/shared'
+import { isListWord, requestWordOf } from '@aleph/identity'
 import { isOnlineOnly } from '../platform.js'
 import { fetchKeptOnline } from '../workspace-folder.js'
 import { SETTINGS_DIR } from '../workspace-settings.js'
-import { aliveAt, holderOf, recordOf, removalOf, requestOf, type FoundRequest } from './documents.js'
+import { aliveAt, holderOf, recordOf, removalOf, requestNamed, type FoundRequest } from './documents.js'
 import { fileAt, readFileAt, writeNew, writeOver } from './folder-file.js'
 import { closeScans, openScan } from './folder-scan.js'
 
@@ -105,16 +110,18 @@ export interface FolderCarrier {
   listPersons(): PublicKeyHex[]
   /** The record that approves `device`, by any person, when it verifies: what a waiting computer reads. Looked up by its path. */
   approval(device: PublicKeyHex): DeviceRecord | null
-  /** The requests that verify, each with whether it is alive at `at` (ms): a listing from the start. */
-  requests(at: number): FoundRequest[]
   /** The records under `person` that verify: a listing from the start, for a computer with no identity. */
   listRecords(person: PublicKeyHex): DeviceRecord[]
   /** The records under `person` this pass examined, going on where the last pass stopped: for a computer of the person. */
   newRecords(person: PublicKeyHex): DeviceRecord[]
   /** The removals under `person` this pass examined, going on where the last pass stopped: for a computer of the person. */
   newRemovals(person: PublicKeyHex): DeviceRemoval[]
-  /** The request of `device` when it verifies, with whether it is alive at `at` (ms). Looked up by its path. */
-  request(device: PublicKeyHex, at: number): FoundRequest | null
+  /**
+   * The request filed under `word` when it verifies, with whether it is alive
+   * at `at` (ms). Looked up by its path, and only for a word of the list, so no
+   * path is made from other text. Any device whose word it is may be there.
+   */
+  requestAt(word: string, at: number): FoundRequest | null
   /** The record of `device` under `person` when it verifies. Looked up by its path. */
   record(person: PublicKeyHex, device: PublicKeyHex): DeviceRecord | null
   /** The removal of `device` under `person` when it verifies. Looked up by its path. */
@@ -125,6 +132,7 @@ export interface FolderCarrier {
   listedRemoval(person: PublicKeyHex, device: PublicKeyHex): DeviceRemoval | null
   /** Whether no listing of this pass stopped short. */
   complete(): boolean
+  /** Writes a request under its device's word, over a request there of another device's. */
   writeRequest(request: DeviceRequest): WriteOutcome
   /** Writes a record under the person who issued its statement. */
   writeRecord(record: DeviceRecord): WriteOutcome
@@ -132,7 +140,7 @@ export interface FolderCarrier {
   writeHolder(holder: DeviceHolder): WriteOutcome
   /** Writes the copy of `record` its device reads by its own key, over a record there of another person's. */
   writeApproval(record: DeviceRecord): WriteOutcome
-  /** Deletes this computer's own request. No computer deletes another's. */
+  /** Deletes the request of `device`, at its word. A request there of another device's is left: no computer deletes another's. */
   deleteRequest(device: PublicKeyHex): void
   /** Deletes the approval of `device`: taken by its computer, or past its window. */
   deleteApproval(device: PublicKeyHex): void
@@ -141,7 +149,7 @@ export interface FolderCarrier {
 type Folder = 'devices' | 'removals' | 'holders'
 
 /** A document's path under the identity folder. */
-const requestPath = (device: PublicKeyHex): string => join(REQUESTS, `${device}.json`)
+const requestPath = (word: string): string => join(REQUESTS, `${word}.json`)
 const approvalPath = (device: PublicKeyHex): string => join(APPROVALS, `${device}.json`)
 const personPath = (person: PublicKeyHex, folder: Folder, device: PublicKeyHex): string => join(person, folder, `${device}.json`)
 
@@ -353,10 +361,11 @@ function writeChecked<T>({ root, checked }: Place, path: string, value: T, check
   return writeOver(root, path, text, checked)
 }
 
+/** A request's path holds a request of any device whose word is the path's: two computers can draw one word. */
 const checkRequest =
-  (device: PublicKeyHex): Check<DeviceRequest> =>
+  (word: string): Check<DeviceRequest> =>
   (found) =>
-    requestOf(found, device)
+    requestNamed(found, word)
 /** An approval's path holds a record of its device by any person: the waiting computer can't know which person yet. */
 const checkApproval =
   (device: PublicKeyHex): Check<DeviceRecord> =>
@@ -415,11 +424,10 @@ export function folderCarrier(folder: string): FolderCarrier {
     folder,
     listPersons,
     approval: (device) => (isKey(device) ? lookUp(approvalPath(device), checkApproval(device)) : null),
-    requests: (time) => documentsIn(join(root, REQUESTS), checkRequest, budget, false).flatMap((request) => found(request, time) ?? []),
     listRecords: (person) => listed(person, 'devices', recordOf, false),
     newRecords: (person) => listed(person, 'devices', recordOf, true),
     newRemovals: (person) => listed(person, 'removals', removalOf, true),
-    request: (device, time) => (isKey(device) ? found(lookUp(requestPath(device), checkRequest(device)), time) : null),
+    requestAt: (word, time) => (isListWord(word) ? found(lookUp(requestPath(word), checkRequest(word)), time) : null),
     record: (person, device) => at(person, 'devices', device, recordOf),
     removal: (person, device) => at(person, 'removals', device, removalOf),
     holder: (person, device) => at(person, 'holders', device, holderOf),
@@ -431,7 +439,9 @@ export function folderCarrier(folder: string): FolderCarrier {
     complete: () => !budget.spent,
     writeRequest: (request) => {
       const { device } = request
-      return isKey(device) ? writeChecked(place, join(root, requestPath(device)), request, checkRequest(device)) : 'failed'
+      if (!isKey(device)) return 'failed'
+      const word = requestWordOf(device)
+      return writeChecked(place, join(root, requestPath(word)), request, checkRequest(word), (there) => there.device === device)
     },
     writeRecord: (record) => writeStatement(place, 'devices', record.statement, recordOf, record),
     writeRemoval: (removal) => writeStatement(place, 'removals', removal, removalOf, removal),
@@ -442,7 +452,10 @@ export function folderCarrier(folder: string): FolderCarrier {
       return writeChecked(place, join(root, approvalPath(subject)), record, checkApproval(subject), (there) => there.statement.issuer === issuer)
     },
     deleteRequest: (device) => {
-      if (isKey(device)) rmSync(join(root, requestPath(device)), { force: true })
+      if (!isKey(device)) return
+      const word = requestWordOf(device)
+      const there = lookUp(requestPath(word), checkRequest(word))
+      if (there === null || there.device === device) rmSync(join(root, requestPath(word)), { force: true })
     },
     deleteApproval: (device) => {
       if (isKey(device)) rmSync(join(root, approvalPath(device)), { force: true })

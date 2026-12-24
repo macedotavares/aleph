@@ -14,6 +14,6 @@ export const identityConfirmSheet = (answers: string[]): Promise<IdentityResult>
 export const identityRecover = (text: string, passphrase: string | null): Promise<IdentityResult> => window.aleph.identityRecover(text, passphrase)
 export const identityAsk = (): Promise<IdentityResult> => window.aleph.identityAsk()
 export const identityCancelAsk = (): Promise<IdentityResult> => window.aleph.identityCancelAsk()
-export const identityApprove = (device: string, words: string[]): Promise<IdentityResult> => window.aleph.identityApprove(device, words)
+export const identityApprove = (words: string[]): Promise<IdentityResult<{ name: string }>> => window.aleph.identityApprove(words)
 export const identityRemove = (device: string): Promise<IdentityResult> => window.aleph.identityRemove(device)
 export const onIdentityChanged = (callback: () => void): (() => void) => window.aleph.onIdentityChanged(callback)

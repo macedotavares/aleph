@@ -2,18 +2,21 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { DeviceRecord, PublicKeyHex } from '@aleph/shared'
-import { checkSigned, makeDeviceStatement, sealOf } from '@aleph/identity'
+import { CLOCK_SKEW_MS, REQUEST_LIFE_MS, type DeviceRecord, type PublicKeyHex } from '@aleph/shared'
+import { checkSigned, makeDeviceStatement, makeRequest, publicKeyOf, requestWordOf, sealOf } from '@aleph/identity'
 import { APPROVAL_WINDOW_MS } from './asking'
+import type { Context } from './context'
 import { NAME_BUDGET } from './folder-carrier'
 import { closeScans, keptScans } from './folder-scan'
 import { readKnown } from './store'
+import { tick } from './tick'
 import {
   approveNew,
   asks,
+  deviceAsking,
   filesIn,
   identityFolder,
-  incoming,
+  otherThan,
   personOf,
   plant,
   seedOfText,
@@ -29,7 +32,33 @@ import {
 // 4.2): a device approved elsewhere and its removal, found by a listing that
 // goes on where it stopped, and the removal a check needs, found by its path.
 // And what a waiting computer finds (section 4.3): its approval, by the one
-// path it can name, and what it gives up with its request.
+// path it can name, and what it gives up with its request. And what a
+// computer that approves finds (section 4.4): the request at the word its
+// person typed, whatever else `requests/` holds.
+
+// The device seeds a new request is made with, when a test queues them; else the package's own.
+const seeds = vi.hoisted(() => ({ next: [] as Uint8Array[] }))
+vi.mock('@aleph/identity', async (original) => {
+  const real = await original<typeof import('@aleph/identity')>()
+  return { ...real, newSeed: () => seeds.next.shift() ?? real.newSeed() }
+})
+
+// Each path of the folder the service examines and each file it reads.
+const files = vi.hoisted(() => ({ examined: [] as string[], read: [] as string[] }))
+vi.mock('./folder-file.js', async (original) => {
+  const real = await original<typeof import('./folder-file.js')>()
+  return {
+    ...real,
+    fileAt: (path: string) => {
+      files.examined.push(path)
+      return real.fileAt(path)
+    },
+    readFileAt: (path: string) => {
+      files.read.push(path)
+      return real.readFileAt(path)
+    },
+  }
+})
 
 const T0 = Date.parse('2026-12-23T10:00:00Z')
 const TICK_MS = 5000
@@ -46,11 +75,22 @@ const FLOODED_MS = 60_000
 const ROOT_FLOOD_LIMIT = 30_000
 /** Whole ticks of two or three computers, run under the Mac's load. */
 const TICKS_MS = 30_000
+/** The requests planted in `requests/`, each under its own key's word (the review's probe 2). */
+const PLANTED_REQUESTS = 500
+/** The most keys tried for one whose word is a given word: about 2,048 are needed. */
+const WORD_TRIES = 50_000
+/** The code key planted requests are made under: no words are behind it, so no typed words prove one. */
+const PLANTED_CODE = seedOfText('aleph test planted code key')
+/** Four words for an approval that isn't the laptop's. */
+const SOME_WORDS = ['abandon', 'ability', 'able', 'about']
 
 const roots: string[] = []
 const world = (): ReturnType<typeof sharedWorld> => sharedWorld(roots, clock)
 afterEach(() => {
   vi.restoreAllMocks()
+  seeds.next.length = 0
+  files.examined.length = 0
+  files.read.length = 0
   closeScans()
   expect(keptScans()).toBe(0)
   now = T0
@@ -63,13 +103,6 @@ function flood(dir: string): void {
   for (let n = 0; n < FLOOD; n++) writeFileSync(join(dir, `x${String(n).padStart(5, '0')}`), '')
 }
 
-/** The device key of the request `computer` just made: the one file in `requests/` that wasn't there before. */
-function askedWith(ws: string, before: readonly string[]): PublicKeyHex {
-  const added = filesIn(identityFolder(ws, 'requests')).filter((name) => !before.includes(name))
-  if (added.length !== 1 || added[0] === undefined) throw new Error(`${added.length} new requests`)
-  return added[0].replace(/\.json$/, '')
-}
-
 /**
  * `computer` asks with a key whose record the folder `devices` lists past the
  * first `NAME_BUDGET` names, so a listing that starts over at each pass never
@@ -78,9 +111,8 @@ function askedWith(ws: string, before: readonly string[]): PublicKeyHex {
  */
 async function asksListedLate(ws: string, devices: string, computer: TestComputer): Promise<string[]> {
   for (let attempt = 1; ; attempt++) {
-    const before = filesIn(identityFolder(ws, 'requests'))
     const words = await asks(computer)
-    const name = `${askedWith(ws, before)}.json`
+    const name = `${deviceAsking(ws, words)}.json`
     writeFileSync(join(devices, name), '')
     const place = readdirSync(devices).indexOf(name)
     rmSync(join(devices, name))
@@ -106,9 +138,9 @@ async function floodedWorld(): Promise<{ ws: string; computer: (name: string) =>
 }
 
 /** `desk` approves `later` with `words`, both tick, and `desk` removes it and ticks. Answers the later computer's key. */
-async function approveThenRemove(desk: TestComputer, later: TestComputer, words: string[]): Promise<PublicKeyHex> {
-  const device = await incoming(desk)
-  const approved = await desk.service.approve(device, words)
+async function approveThenRemove(ws: string, desk: TestComputer, later: TestComputer, words: string[]): Promise<PublicKeyHex> {
+  const device = deviceAsking(ws, words)
+  const approved = await desk.service.approve(words)
   if (!approved.ok) throw new Error(`approve refused: ${approved.reason}`)
   await later.service.tick()
   await desk.service.tick()
@@ -136,16 +168,44 @@ const approvalAt = (ws: string, device: PublicKeyHex): string => identityFolder(
 const deviceKeyOf = (computer: TestComputer): string => join(computer.dir, 'device.sealed')
 
 /** Ana's desktop, set up, and her laptop, asking and approved on the desktop, not yet ticked. */
-async function approvedNotTaken(): Promise<{ ws: string; desk: TestComputer; laptop: TestComputer; device: PublicKeyHex }> {
+async function approvedNotTaken(): Promise<{ ws: string; desk: TestComputer; laptop: TestComputer; device: PublicKeyHex; words: string[] }> {
   const { ws, computer } = world()
   const desk = computer('Ana’s desktop')
   await setUp(desk)
   const laptop = computer('Ana’s laptop')
   const words = await asks(laptop)
-  const device = await incoming(desk)
-  const approved = await desk.service.approve(device, words)
+  const device = deviceAsking(ws, words)
+  const approved = await desk.service.approve(words)
   if (!approved.ok) throw new Error(`approve refused: ${approved.reason}`)
-  return { ws, desk, laptop, device }
+  return { ws, desk, laptop, device, words }
+}
+
+/** A request signed by `seed`'s own key, as anyone who can write to the folder could make and plant at its word's path. Answers its word. */
+function plantRequest(ws: string, seed: Uint8Array, name: string): string {
+  const request = makeRequest(seed, PLANTED_CODE, { name, platform: 'mac' }, now)
+  const word = requestWordOf(request.device)
+  // A new file, so its stat differs from whatever stood at the path.
+  rmSync(identityFolder(ws, 'requests', `${word}.json`), { force: true })
+  plant(ws, ['requests', `${word}.json`], request)
+  return word
+}
+
+/** A seed made from fixed texts whose device key's word is `word`. */
+function seedWithWord(word: string, label: string): Uint8Array {
+  for (let n = 0; n < WORD_TRIES; n++) {
+    const seed = seedOfText(`aleph test ${label} ${n}`)
+    if (requestWordOf(publicKeyOf(seed)) === word) return seed
+  }
+  throw new Error(`no key of ${WORD_TRIES} has the word ${word}`)
+}
+
+/** Ana's desktop, set up, and her laptop, asking. */
+async function laptopAsking(): Promise<{ ws: string; computer: (name: string) => TestComputer; desk: TestComputer; laptop: TestComputer; words: string[] }> {
+  const { ws, computer } = world()
+  const desk = computer('Ana’s desktop')
+  await setUp(desk)
+  const laptop = computer('Ana’s laptop')
+  return { ws, computer, desk, laptop, words: await asks(laptop) }
 }
 
 const knowsDevice = (computer: TestComputer, device: PublicKeyHex): boolean =>
@@ -158,7 +218,7 @@ describe('a folder flooded with names', () => {
     async () => {
       const { ws, computer, desk, tablet, devices } = await floodedWorld()
       const later = computer('Ana’s later laptop')
-      const device = await approveThenRemove(desk, later, await asksListedLate(ws, devices, later))
+      const device = await approveThenRemove(ws, desk, later, await asksListedLate(ws, devices, later))
       for (let tick = 0; tick < 3; tick++) {
         now += TICK_MS
         await tablet.service.tick()
@@ -171,9 +231,9 @@ describe('a folder flooded with names', () => {
   it(
     'refuses what a removed device signs, on a computer that has not ticked since the removal, through the removal looked up by its path',
     async () => {
-      const { computer, desk, tablet } = await floodedWorld()
+      const { ws, computer, desk, tablet } = await floodedWorld()
       const later = computer('Ana’s later laptop')
-      await approveThenRemove(desk, later, await asks(later))
+      await approveThenRemove(ws, desk, later, await asks(later))
       const signed = await signedBy(later, 'block', { text: 'Signed after its removal' })
       // What the tablet knows lacks the removal: it hasn't looked at the folder since.
       expect(checkSigned(signed, readKnown(tablet.dir).removals)).toEqual({ ok: true, person: personOf(desk) })
@@ -190,7 +250,7 @@ describe('a folder flooded with names', () => {
     await approveNew(desk, tablet)
     await tablet.service.tick()
     const later = computer('Ana’s later laptop')
-    const device = await approveThenRemove(desk, later, await asks(later))
+    const device = await approveThenRemove(ws, desk, later, await asks(later))
     rmSync(identityFolder(ws, personOf(desk), 'devices', `${device}.json`))
     now += TICK_MS
     await tablet.service.tick()
@@ -264,8 +324,8 @@ describe('a waiting computer’s approval', () => {
   it(
     'is written again while its request stands, and no longer once the request is gone or its window has passed',
     async () => {
-      const { ws, desk, laptop, device } = await approvedNotTaken()
-      const request = identityFolder(ws, 'requests', `${device}.json`)
+      const { ws, desk, laptop, device, words } = await approvedNotTaken()
+      const request = identityFolder(ws, 'requests', `${words[0] ?? ''}.json`)
       rmSync(approvalAt(ws, device))
       now += TICK_MS
       await desk.service.tick()
@@ -314,4 +374,100 @@ describe('a request given up', () => {
     },
     TICKS_MS,
   )
+})
+
+describe('the request by its words', () => {
+  it(
+    `approves by the five words whatever ${PLANTED_REQUESTS} requests are planted under other words, and lists none of them`,
+    async () => {
+      const { ws, desk, laptop, words } = await laptopAsking()
+      const taken = new Set([words[0]])
+      for (let n = 0; taken.size <= PLANTED_REQUESTS; n++) {
+        const seed = seedOfText(`aleph test planted request ${n}`)
+        if (taken.has(requestWordOf(publicKeyOf(seed)))) continue
+        taken.add(plantRequest(ws, seed, 'Ana’s laptop'))
+      }
+      expect(filesIn(identityFolder(ws, 'requests'))).toHaveLength(PLANTED_REQUESTS + 1)
+      expect(viewIn(await desk.service.state(), 'ready')).not.toHaveProperty('requests')
+      expect(await desk.service.approve(words)).toEqual({ ok: true, name: 'Ana’s laptop' })
+      now += TICK_MS
+      await laptop.service.tick()
+      expect(viewIn(await laptop.service.view(), 'ready').status).toBe('ready')
+    },
+    TICKS_MS,
+  )
+
+  it(
+    'a request of another device planted at the laptop’s word costs the laptop’s request no try, and gives way at the laptop’s next tick',
+    async () => {
+      const { ws, desk, laptop, words } = await laptopAsking()
+      const laptopKey = deviceAsking(ws, words)
+      const seed = seedWithWord(words[0] ?? '', 'same word')
+      plantRequest(ws, seed, 'Ana’s laptop')
+      expect(deviceAsking(ws, words)).toBe(publicKeyOf(seed))
+      expect(await desk.service.approve(words)).toEqual({ ok: false, reason: 'wrong-words', triesLeft: 4 })
+      now += TICK_MS
+      await laptop.service.tick()
+      expect(deviceAsking(ws, words)).toBe(laptopKey)
+      // The laptop's own request still has its five tries: a wrong answer leaves four.
+      expect(await desk.service.approve(otherThan(words))).toEqual({ ok: false, reason: 'wrong-words', triesLeft: 4 })
+      expect(await desk.service.approve(words)).toEqual({ ok: true, name: 'Ana’s laptop' })
+    },
+    TICKS_MS,
+  )
+
+  it('asks with a key whose word no live request in the folder uses, and leaves the other computer’s request as it was', async () => {
+    const { ws, computer } = world()
+    const tablet = computer('Ana’s tablet')
+    const tabletWords = await asks(tablet)
+    const tabletKey = deviceAsking(ws, tabletWords)
+    const taken = seedWithWord(tabletWords[0] ?? '', 'taken word')
+    const takenKey = publicKeyOf(taken)
+    seeds.next.push(taken)
+    const words = await asks(computer('Ana’s laptop'))
+    expect(seeds.next).toEqual([])
+    expect(words[0]).not.toBe(tabletWords[0])
+    expect(deviceAsking(ws, words)).not.toBe(takenKey)
+    expect(deviceAsking(ws, tabletWords)).toBe(tabletKey)
+    expect(filesIn(identityFolder(ws, 'requests'))).toHaveLength(2)
+  })
+
+  it('reads no file for a first word that is not a word of the list, and only its own file for one that is', async () => {
+    const { ws, desk } = await laptopAsking()
+    plant(ws, ['x.json'], { v: 1 })
+    files.examined.length = 0
+    files.read.length = 0
+    for (const first of ['../../x', '../x', 'abandon/..', 'aband.on', ''])
+      expect(await desk.service.approve([first, ...SOME_WORDS])).toEqual({ ok: false, reason: 'unknown-device' })
+    expect([files.examined, files.read]).toEqual([[], []])
+    // A capital is the person's typing: lower-cased, the word names its file and nothing else.
+    const word = requestWordOf(publicKeyOf(seedOfText('aleph test no request')))
+    expect(await desk.service.approve([word.toUpperCase(), ...SOME_WORDS])).toMatchObject({ ok: false })
+    expect(files.examined.every((path) => path === identityFolder(ws, 'requests', `${word}.json`))).toBe(true)
+  })
+
+  it('forgets the tries of a request 35 minutes after it was made, and lists nothing to do so', async () => {
+    const desk = world().computer('Ana’s desktop')
+    const made = '2026-12-23T10:00:00Z'
+    const kept = `${'ab'.repeat(32)} ${made}`
+    const tries = new Map([
+      [kept, 3],
+      ['a key whose time does not read', 2],
+    ])
+    const ctx: Context = {
+      dir: desk.dir,
+      store: desk.store,
+      carrier: () => null,
+      clock,
+      deviceName: 'Ana’s desktop',
+      platform: 'mac',
+      memory: { challenge: null, tries, pending: null, ranOut: null, deviceOpens: null },
+    }
+    now = Date.parse(made) + REQUEST_LIFE_MS + CLOCK_SKEW_MS
+    await tick(ctx)
+    expect([...tries.keys()]).toEqual([kept])
+    now += 1000
+    await tick(ctx)
+    expect(tries.size).toBe(0)
+  })
 })

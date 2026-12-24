@@ -3,7 +3,7 @@
 // on a folder that stands for the workspace their computers share.
 
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { SafeStorage } from 'electron'
@@ -170,7 +170,7 @@ export async function setUp(computer: TestComputer, confirm = true): Promise<str
   return made.words
 }
 
-/** `computer` asks; answers the words it shows. */
+/** `computer` asks; answers the five words it shows, its request's word first. */
 export async function asks(computer: TestComputer): Promise<string[]> {
   const asked = await computer.service.ask()
   if (!asked.ok) throw new Error(`ask refused: ${asked.reason}`)
@@ -179,22 +179,23 @@ export async function asks(computer: TestComputer): Promise<string[]> {
   return request.words
 }
 
-/** The one request `holder` sees. */
-export async function incoming(holder: TestComputer): Promise<PublicKeyHex> {
-  const requests = viewIn(await holder.service.state(), 'ready').requests
-  if (requests.length !== 1 || requests[0] === undefined) throw new Error(`${requests.length} requests show`)
-  return requests[0].device
+/** The device key of the request filed in `ws` under the first of `words`, read from the file. */
+export function deviceAsking(ws: string, words: readonly string[]): PublicKeyHex {
+  const file = identityFolder(ws, 'requests', `${words[0] ?? ''}.json`)
+  const { device } = JSON.parse(readFileSync(file, 'utf8')) as { device: PublicKeyHex }
+  return device
 }
 
-/** `holder` approves `asker`, and both tick. Answers the asker's device key. */
+/** `holder` approves `asker` with the five words it shows, and both tick. Answers the asker's device key. */
 export async function approveNew(holder: TestComputer, asker: TestComputer): Promise<PublicKeyHex> {
   const words = await asks(asker)
-  const device = await incoming(holder)
-  const approved = await holder.service.approve(device, words)
+  const approved = await holder.service.approve(words)
   if (!approved.ok) throw new Error(`approve refused: ${approved.reason}`)
   await asker.service.tick()
   await holder.service.tick()
-  return device
+  const state = readState(asker.dir)
+  if (state === null || state === UNREADABLE) throw new Error('the approval was not taken')
+  return state.device
 }
 
 /** The next start of the app on `computer`'s app data: a new service on the store `keystore.json` records. */
@@ -217,4 +218,6 @@ export function plant(ws: string, path: string[], value: unknown): void {
   writeFileSync(file, JSON.stringify(value))
 }
 
-export const otherThan = (words: readonly string[]): string[] => words.map((word, index) => (index === 0 ? (word === 'zoo' ? 'abandon' : 'zoo') : word))
+/** `words` with their last word changed: the words of an approval with one secret word wrong, its request's word kept. */
+export const otherThan = (words: readonly string[]): string[] =>
+  words.map((word, index) => (index === words.length - 1 ? (word === 'zoo' ? 'abandon' : 'zoo') : word))

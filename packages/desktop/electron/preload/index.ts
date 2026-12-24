@@ -384,7 +384,7 @@ const api = {
   identityRecover: (text: string, passphrase: string | null): Promise<unknown> => ipcRenderer.invoke('identity:recover', text, passphrase),
   identityAsk: (): Promise<unknown> => ipcRenderer.invoke('identity:ask'),
   identityCancelAsk: (): Promise<unknown> => ipcRenderer.invoke('identity:cancel-ask'),
-  identityApprove: (device: string, words: string[]): Promise<unknown> => ipcRenderer.invoke('identity:approve', device, words),
+  identityApprove: (words: string[]): Promise<unknown> => ipcRenderer.invoke('identity:approve', words),
   identityRemove: (device: string): Promise<unknown> => ipcRenderer.invoke('identity:remove', device),
   onIdentityChanged(callback: () => void): () => void {
     const listener = () => { callback() }

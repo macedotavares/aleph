@@ -18,7 +18,6 @@ const READY: IdentityView = {
   sheetConfirmed: false,
   canShare: false,
   devices: [],
-  requests: [],
 }
 const DEVICE = 'ab'.repeat(32)
 
@@ -153,7 +152,7 @@ describe('a call', () => {
     service.subscribeIdentity(() => {})
     await settle()
     bridge.answer = READY
-    expect(await service.approveDevice(DEVICE, ['abandon', 'ability', 'able', 'about'])).toEqual({ ok: false, reason: 'wrong-words', triesLeft: 4 })
+    expect(await service.approveDevice(['acid', 'abandon', 'ability', 'able', 'about'])).toEqual({ ok: false, reason: 'wrong-words', triesLeft: 4 })
     expect(bridge.calls.slice(-2)).toEqual(['identityApprove', 'identityState'])
     expect(service.identityView()).toEqual(READY)
   })

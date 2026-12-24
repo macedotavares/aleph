@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { DeviceRecord, DeviceRequest } from '@aleph/shared'
-import { makeDeviceStatement, makeHolder, makeRemoval, makeRequest, publicKeyOf } from '@aleph/identity'
+import { makeDeviceStatement, makeHolder, makeRemoval, makeRequest, publicKeyOf, requestWordOf } from '@aleph/identity'
 import { ASK_BUDGET, folderCarrier, NAME_BUDGET, READ_BUDGET } from './folder-carrier'
 import { FILE_LIMIT } from './folder-file'
 import { closeScans, keptScans } from './folder-scan'
@@ -60,6 +60,18 @@ const record: DeviceRecord = { v: 1, statement, name: 'Bea’s laptop', platform
 const removal = makeRemoval(PERSON_SEED, DEVICE, T0)
 const holder = makeHolder(PERSON_SEED, DEVICE, T0)
 const request: DeviceRequest = makeRequest(DEVICE_SEED, CODE, { name: 'Bea’s laptop', platform: 'mac' }, T0)
+/** The word the device's request is filed under, and another word. */
+const WORD = requestWordOf(DEVICE)
+const OTHER_WORD = WORD === 'zoo' ? 'abandon' : 'zoo'
+
+/** A request of another device whose word is the device's own: about 2,048 keys are tried. */
+function sameWordRequest(): DeviceRequest {
+  for (let n = 0; n < 50_000; n++) {
+    const seed = seedOfText(`aleph test same word ${n}`)
+    if (requestWordOf(publicKeyOf(seed)) === WORD) return makeRequest(seed, CODE, { name: 'Mallory’s laptop', platform: 'mac' }, T0)
+  }
+  throw new Error('no key with the word')
+}
 
 const roots: string[] = []
 afterEach(() => {
@@ -105,23 +117,24 @@ describe('the folder carrier', () => {
     expect(readFileSync(at(ws, PERSON, 'devices', `${DEVICE}.json`), 'utf8')).toBe(written)
 
     expect(carrier.listPersons()).toEqual([PERSON])
-    expect(carrier.requests(T0)).toEqual([{ request, alive: true }])
     expect(carrier.listRecords(PERSON)).toEqual([record])
     expect(carrier.approval(DEVICE)).toBeNull()
-    expect(carrier.request(DEVICE, T0)).toEqual({ request, alive: true })
+    expect(readdirSync(at(ws, 'requests'))).toEqual([`${WORD}.json`])
+    expect(carrier.requestAt(WORD, T0)).toEqual({ request, alive: true })
+    expect(carrier.requestAt(OTHER_WORD, T0)).toBeNull()
     expect(carrier.record(PERSON, DEVICE)).toEqual(record)
     expect(carrier.removal(PERSON, DEVICE)).toEqual(removal)
     expect(carrier.holder(PERSON, DEVICE)).toEqual(holder)
     expect(carrier.removal(PERSON, ELSEWHERE)).toBeNull()
     carrier.deleteRequest(DEVICE)
-    expect(carrier.requests(T0)).toEqual([])
+    expect(carrier.requestAt(WORD, T0)).toBeNull()
     expect(carrier.complete()).toBe(true)
   })
 
   it('writes over a file that holds no valid document, staged and renamed, and leaves nothing beside it', () => {
     const ws = workspace()
     const planted: Array<[string[], string]> = [
-      [['requests', `${DEVICE}.json`], '{ "v": 1, '],
+      [['requests', `${WORD}.json`], '{ "v": 1, '],
       [[PERSON, 'devices', `${DEVICE}.json`], JSON.stringify({ ...record, statement: { ...statement, issued_at: '2026-12-23T10:00:01Z' } })],
       [[PERSON, 'removals', `${DEVICE}.json`], JSON.stringify(holder)],
       [[PERSON, 'holders', `${DEVICE}.json`], JSON.stringify(makeHolder(OTHER_SEED, DEVICE, T0))],
@@ -134,13 +147,18 @@ describe('the folder carrier', () => {
       'written',
       'written',
     ])
-    expect([carrier.request(DEVICE, T0)?.request, carrier.record(PERSON, DEVICE), carrier.removal(PERSON, DEVICE), carrier.holder(PERSON, DEVICE)]).toEqual([
+    expect([carrier.requestAt(WORD, T0)?.request, carrier.record(PERSON, DEVICE), carrier.removal(PERSON, DEVICE), carrier.holder(PERSON, DEVICE)]).toEqual([
       request,
       record,
       removal,
       holder,
     ])
-    for (const folder of [['requests'], [PERSON, 'devices'], [PERSON, 'removals'], [PERSON, 'holders']]) {
+    expect(readdirSync(at(ws, 'requests'))).toEqual([`${WORD}.json`])
+    for (const folder of [
+      [PERSON, 'devices'],
+      [PERSON, 'removals'],
+      [PERSON, 'holders'],
+    ]) {
       expect(readdirSync(at(ws, ...folder))).toEqual([`${DEVICE}.json`])
     }
   })
@@ -159,19 +177,19 @@ describe('the folder carrier', () => {
   it('reads a request that ran out as not alive, and an empty folder as holding nothing', () => {
     const ws = workspace()
     const carrier = folderCarrier(ws)
-    expect([carrier.listPersons(), carrier.requests(T0), carrier.request(DEVICE, T0), carrier.record(PERSON, DEVICE)]).toEqual([[], [], null, null])
+    expect([carrier.listPersons(), carrier.requestAt(WORD, T0), carrier.record(PERSON, DEVICE)]).toEqual([[], null, null])
     carrier.writeRequest(request)
-    expect(carrier.request(DEVICE, T0 + 31 * 60_000)).toEqual({ request, alive: false })
+    expect(carrier.requestAt(WORD, T0 + 31 * 60_000)).toEqual({ request, alive: false })
   })
 
   it('ignores a file whose name disagrees with its content', () => {
     const ws = workspace()
-    plant(ws, ['requests', `${ELSEWHERE}.json`], JSON.stringify(request))
+    plant(ws, ['requests', `${OTHER_WORD}.json`], JSON.stringify(request))
     plant(ws, [PERSON, 'devices', `${ELSEWHERE}.json`], JSON.stringify(record))
     plant(ws, [OTHER, 'devices', `${DEVICE}.json`], JSON.stringify(record))
     plant(ws, [OTHER, 'removals', `${DEVICE}.json`], JSON.stringify(removal))
     const carrier = folderCarrier(ws)
-    expect(carrier.request(ELSEWHERE, T0)).toBeNull()
+    expect(carrier.requestAt(OTHER_WORD, T0)).toBeNull()
     expect(carrier.record(PERSON, ELSEWHERE)).toBeNull()
     expect(carrier.record(OTHER, DEVICE)).toBeNull()
     expect(carrier.removal(OTHER, DEVICE)).toBeNull()
@@ -179,12 +197,12 @@ describe('the folder carrier', () => {
 
   it('ignores a document whose signature fails, or a removal offered as a record', () => {
     const ws = workspace()
-    plant(ws, ['requests', `${DEVICE}.json`], JSON.stringify({ ...request, name: 'Mallory’s laptop' }))
+    plant(ws, ['requests', `${WORD}.json`], JSON.stringify({ ...request, name: 'Mallory’s laptop' }))
     plant(ws, [PERSON, 'devices', `${DEVICE}.json`], JSON.stringify({ ...record, statement: { ...statement, issued_at: '2026-12-23T10:00:01Z' } }))
     plant(ws, [PERSON, 'removals', `${DEVICE}.json`], JSON.stringify({ ...removal, sig: statement.sig }))
     plant(ws, [PERSON, 'devices', `${ELSEWHERE}.json`], JSON.stringify({ ...record, statement: makeRemoval(PERSON_SEED, ELSEWHERE, T0) }))
     const carrier = folderCarrier(ws)
-    expect([carrier.request(DEVICE, T0), carrier.record(PERSON, DEVICE), carrier.removal(PERSON, DEVICE), carrier.record(PERSON, ELSEWHERE)]).toEqual([
+    expect([carrier.requestAt(WORD, T0), carrier.record(PERSON, DEVICE), carrier.removal(PERSON, DEVICE), carrier.record(PERSON, ELSEWHERE)]).toEqual([
       null,
       null,
       null,
@@ -205,14 +223,14 @@ describe('the folder carrier', () => {
 
   it('ignores a file that is not JSON, a folder in a file’s place, and a link', () => {
     const ws = workspace()
-    plant(ws, ['requests', `${DEVICE}.json`], '{ "v": 1, ')
+    plant(ws, ['requests', `${WORD}.json`], '{ "v": 1, ')
     mkdirSync(at(ws, PERSON, 'devices', `${DEVICE}.json`), { recursive: true })
     const outside = join(ws, 'removal.json')
     writeFileSync(outside, JSON.stringify(removal))
     mkdirSync(at(ws, PERSON, 'removals'), { recursive: true })
     symlinkSync(outside, at(ws, PERSON, 'removals', `${DEVICE}.json`))
     const carrier = folderCarrier(ws)
-    expect([carrier.request(DEVICE, T0), carrier.record(PERSON, DEVICE), carrier.removal(PERSON, DEVICE)]).toEqual([null, null, null])
+    expect([carrier.requestAt(WORD, T0), carrier.record(PERSON, DEVICE), carrier.removal(PERSON, DEVICE)]).toEqual([null, null, null])
   })
 
   it('lists only names that are keys, and person folders only where a folder’s name is a key', () => {
@@ -230,21 +248,21 @@ describe('the folder carrier', () => {
 
   it(`reads at most ${READ_BUDGET} files a pass that it has not read at their present stat, and reads one again once it changes`, () => {
     const ws = workspace()
-    for (let n = 0; n < READ_BUDGET + 10; n++) plant(ws, ['requests', hexName(n)], '{}')
+    for (let n = 0; n < READ_BUDGET + 10; n++) plant(ws, [PERSON, 'devices', hexName(n)], '{}')
     const first = folderCarrier(ws)
-    expect(first.requests(T0)).toEqual([])
+    expect(first.listRecords(PERSON)).toEqual([])
     expect(first.complete()).toBe(false)
     const second = folderCarrier(ws)
-    second.requests(T0)
+    second.listRecords(PERSON)
     expect(second.complete()).toBe(true)
-    // Unchanged, the junk costs a stat each and no read, so a new request is read at once.
-    plant(ws, ['requests', `${DEVICE}.json`], JSON.stringify(request))
+    // Unchanged, the junk costs a stat each and no read, so a new record is read at once.
+    plant(ws, [PERSON, 'devices', `${DEVICE}.json`], JSON.stringify(record))
     const third = folderCarrier(ws)
-    expect(third.requests(T0)).toEqual([{ request, alive: true }])
+    expect(third.listRecords(PERSON)).toEqual([record])
     expect(third.complete()).toBe(true)
     // A file that changes is read again: here it stops verifying.
-    plant(ws, ['requests', `${DEVICE}.json`], JSON.stringify({ ...request, name: 'Mallory’s laptop' }))
-    expect(folderCarrier(ws).requests(T0)).toEqual([])
+    plant(ws, [PERSON, 'devices', `${DEVICE}.json`], JSON.stringify({ ...record, name: 'x'.repeat(65) }))
+    expect(folderCarrier(ws).listRecords(PERSON)).toEqual([])
   })
 
   it(`examines at most ${NAME_BUDGET} names a pass, says when it stopped short, and still answers a lookup by path`, () => {
@@ -351,6 +369,7 @@ describe('the folder carrier', () => {
     const carrier = folderCarrier(ws)
     carrier.deleteRequest('../../keep')
     carrier.deleteApproval('../../keep')
+    expect(carrier.requestAt('../../keep', T0)).toBeNull()
     expect(carrier.writeApproval({ ...record, statement: { ...statement, subject: '../../keep' } })).toBe('failed')
     expect(carrier.writeRequest({ ...request, device: '../../keep' })).toBe('failed')
     expect(carrier.writeRemoval({ ...removal, issuer: '..' })).toBe('failed')
@@ -358,6 +377,33 @@ describe('the folder carrier', () => {
     expect(carrier.listRecords('..')).toEqual([])
     expect(readFileSync(outside, 'utf8')).toBe('kept')
     expect(existsSync(at(ws))).toBe(false)
+  })
+
+  it('writes a request over another device’s request filed under the same word, and deletes only its own', () => {
+    const ws = workspace()
+    const other = sameWordRequest()
+    const carrier = folderCarrier(ws)
+    expect(carrier.writeRequest(other)).toBe('written')
+    expect(carrier.requestAt(WORD, T0)?.request).toEqual(other)
+    // The device's request takes the path; once there, another write leaves it.
+    expect(carrier.writeRequest(request)).toBe('written')
+    expect(carrier.writeRequest(request)).toBe('exists')
+    expect(carrier.requestAt(WORD, T0)?.request).toEqual(request)
+    // A device's delete leaves another's request at its word.
+    carrier.deleteRequest(other.device)
+    expect(carrier.requestAt(WORD, T0)?.request).toEqual(request)
+    carrier.deleteRequest(DEVICE)
+    expect(readdirSync(at(ws, 'requests'))).toEqual([])
+  })
+
+  it('looks a request up only at a word of the list, and examines no path for other text', () => {
+    const ws = workspace()
+    folderCarrier(ws).writeRequest(request)
+    files.examined.length = 0
+    const carrier = folderCarrier(ws)
+    for (const word of ['../requests/x', WORD.toUpperCase(), `${WORD}.json`, DEVICE, '']) expect(carrier.requestAt(word, T0)).toBeNull()
+    expect(files.examined).toEqual([])
+    expect(carrier.requestAt(WORD, T0)?.request).toEqual(request)
   })
 
   it('answers a write that fails as failed, and logs its code alone', () => {

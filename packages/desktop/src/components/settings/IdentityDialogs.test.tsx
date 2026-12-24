@@ -1,13 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { CAI_REQUEST, NONE_VIEW, READY_VIEW, answerNext, installIdentityBridge } from '../../../test-support/identity-bridge.js'
+import { NONE_VIEW, READY_VIEW, answerNext, installIdentityBridge } from '../../../test-support/identity-bridge.js'
 import { currentToast, dismissToast } from '../../lib/toast.js'
 import { ApproveDeviceDialog } from './ApproveDeviceDialog.js'
 import { RecoverDialog } from './RecoverDialog.js'
 
 // The Identity page's two dialogs that take typed words
 // (docs/plans/n1-identity.md, 4.6): the recovery sheet, with its count and
-// its three errors, and the approval, with its tries.
+// its three errors, and the approval by the five words the new computer shows
+// (docs/plans/n1-review2-fixes.md, 4.4 and 4.9), with its tries.
 
 afterEach(() => {
   cleanup()
@@ -97,42 +98,53 @@ describe('RecoverDialog', () => {
 })
 
 describe('ApproveDeviceDialog', () => {
-  it('approves with the four words, lower-cased, once all four are typed', async () => {
+  it('names no computer, waits for all five words, sends them lower-cased, and names the computer approved in a toast', async () => {
     const bridge = installIdentityBridge(READY_VIEW)
+    answerNext(bridge, 'identityApprove', { ok: true, name: 'Cai’s tablet' })
     const onClose = vi.fn()
-    render(<ApproveDeviceDialog request={CAI_REQUEST} onClose={onClose} />)
-    expect(screen.getByRole('alertdialog').textContent).toContain('Approve Cai’s tablet?')
-    expect(screen.getByRole('alertdialog').textContent).toContain('Type the four words shown on Cai’s tablet. Once approved, it can publish and share as you.')
+    render(<ApproveDeviceDialog onClose={onClose} />)
+    const dialog = screen.getByRole('alertdialog')
+    expect(dialog.textContent).toContain('Approve a computer')
+    expect(dialog.textContent).toContain('Type the five words the other computer shows. Once approved, it can publish and share as you.')
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy()
     const approve = screen.getByRole('button', { name: 'Approve' })
-    fireEvent.change(screen.getByLabelText('Words on the other computer'), { target: { value: 'Acid bike cave' } })
+    const field = screen.getByLabelText('Words on the other computer')
+    fireEvent.change(field, { target: { value: 'Happy acid bike cave' } })
     expect(approve).toHaveProperty('disabled', true)
-    fireEvent.change(screen.getByLabelText('Words on the other computer'), { target: { value: 'Acid bike cave dune' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    await settle()
+    expect(bridge.calls).toEqual([])
+    fireEvent.change(field, { target: { value: 'Happy acid bike cave dune' } })
     fireEvent.click(approve)
     await settle()
-    expect(bridge.calls[0]).toEqual({ name: 'identityApprove', args: [CAI_REQUEST.device, ['acid', 'bike', 'cave', 'dune']] })
+    expect(bridge.calls[0]).toEqual({ name: 'identityApprove', args: [['happy', 'acid', 'bike', 'cave', 'dune']] })
     expect(onClose).toHaveBeenCalledOnce()
+    expect(currentToast()?.text).toBe('Approved Cai’s tablet')
   })
 
-  it('counts down the tries on wrong words, and says when the request ran out', async () => {
+  it('says when no computer asks with the first word, counts down the tries, and says when the request ran out or the computer is already approved', async () => {
     const bridge = installIdentityBridge(READY_VIEW)
-    answerNext(bridge, 'identityApprove', { ok: false, reason: 'wrong-words', triesLeft: 4 })
-    answerNext(bridge, 'identityApprove', { ok: false, reason: 'wrong-words', triesLeft: 1 })
-    answerNext(bridge, 'identityApprove', { ok: false, reason: 'wrong-words', triesLeft: 0 })
-    answerNext(bridge, 'identityApprove', { ok: false, reason: 'sheet-unconfirmed' })
-    render(<ApproveDeviceDialog request={CAI_REQUEST} onClose={() => {}} />)
-    fireEvent.change(screen.getByLabelText('Words on the other computer'), { target: { value: 'acid bike cave dune' } })
+    const lines: Array<[object, string]> = [
+      [
+        { ok: false, reason: 'unknown-device' },
+        'No computer is asking with those words. Check the first word, and that the other computer has this workspace open.',
+      ],
+      [{ ok: false, reason: 'wrong-words', triesLeft: 4 }, 'Those aren’t the words on that computer. 4 tries left.'],
+      [{ ok: false, reason: 'wrong-words', triesLeft: 1 }, 'Those aren’t the words on that computer. 1 try left.'],
+      [{ ok: false, reason: 'wrong-words', triesLeft: 0 }, 'This request ran out. Ask again from the other computer.'],
+      [{ ok: false, reason: 'expired' }, 'This request ran out. Ask again from the other computer.'],
+      [{ ok: false, reason: 'exists' }, 'That computer is already one of your devices.'],
+      [{ ok: false, reason: 'sheet-unconfirmed' }, 'Check your recovery sheet before you approve another computer.'],
+    ]
+    for (const [answer] of lines) answerNext(bridge, 'identityApprove', answer)
+    render(<ApproveDeviceDialog onClose={() => {}} />)
+    fireEvent.change(screen.getByLabelText('Words on the other computer'), { target: { value: 'happy acid bike cave dune' } })
     const approve = screen.getByRole('button', { name: 'Approve' })
-    fireEvent.click(approve)
-    await settle()
-    expect(screen.getByRole('alert').textContent).toBe('Those aren’t the words on that computer. 4 tries left.')
-    fireEvent.click(approve)
-    await settle()
-    expect(screen.getByRole('alert').textContent).toBe('Those aren’t the words on that computer. 1 try left.')
-    fireEvent.click(approve)
-    await settle()
-    expect(screen.getByRole('alert').textContent).toBe('This request ran out. Ask again from the other computer.')
-    fireEvent.click(approve)
-    await settle()
-    expect(screen.getByRole('alert').textContent).toBe('Check your recovery sheet before you approve another computer.')
+    for (const [, line] of lines) {
+      fireEvent.click(approve)
+      await settle()
+      expect(screen.getByRole('alert').textContent).toBe(line)
+    }
+    expect(currentToast()).toBeNull()
   })
 })

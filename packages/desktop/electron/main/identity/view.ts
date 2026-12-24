@@ -1,18 +1,16 @@
 // What the Identity page shows (docs/plans/n1-identity.md, sections 4.1 and
 // 4.6), worked out from app data and the open workspace's folder. Every
-// record, removal and request it lists passed its check (`documents.ts`).
+// record and removal it lists passed its check (`documents.ts`). It shows no
+// request of another computer: a request is read only at the word its person
+// types, when approving (docs/plans/n1-review2-fixes.md, section 4.4), so
+// nothing a stranger writes to the folder reaches the page unproved.
 
-import { REQUEST_LIFE_MS, type IdentityDevice, type IdentityView, type IncomingRequest, type KeyStoreKind } from '@aleph/shared'
-import { stampOf, timeOf } from '@aleph/identity'
+import type { IdentityDevice, IdentityView, KeyStoreKind } from '@aleph/shared'
 import { outgoingOf } from './asking.js'
 import { isRemoved, localNow, type Context, type Local } from './context.js'
 import { folderIdentityOf } from './folder-identity.js'
-import { triesLeft } from './holding.js'
 
 type Identity = Extract<Local, { kind: 'identity' }>
-
-/** The most incoming requests shown at once. */
-const SHOWN_REQUESTS = 5
 
 async function noneView(ctx: Context, keyStore: KeyStoreKind): Promise<IdentityView> {
   const carrier = ctx.carrier()
@@ -62,22 +60,6 @@ function holdersOf(local: Identity): number {
   return new Set(local.known.holders.map((holder) => holder.subject).filter((device) => !isRemoved(local.known, device))).size
 }
 
-/** The requests in the folder this computer could approve: alive, with tries left, from devices neither approved nor removed. */
-function incomingOf(ctx: Context, local: Identity): IncomingRequest[] {
-  const carrier = ctx.carrier()
-  if (carrier === null) return []
-  const at = ctx.clock()
-  const settled = new Set([...local.known.devices.map((record) => record.statement.subject), ...local.known.removals.map((removal) => removal.subject)])
-  const requests: IncomingRequest[] = []
-  for (const found of carrier.requests(at)) {
-    const { device, name, platform, requested_at } = found.request
-    const made = timeOf(requested_at)
-    if (settled.has(device) || made === null || !found.alive || triesLeft(ctx, found.request) <= 0) continue
-    requests.push({ device, name, platform, requestedAt: requested_at, expiresAt: stampOf(made + REQUEST_LIFE_MS), triesLeft: triesLeft(ctx, found.request) })
-  }
-  return requests.sort((a, b) => b.requestedAt.localeCompare(a.requestedAt)).slice(0, SHOWN_REQUESTS)
-}
-
 function identityView(ctx: Context, local: Identity, keyStore: KeyStoreKind): IdentityView {
   const { state, holdsKey } = local
   const removed = isRemoved(local.known, state.device)
@@ -92,7 +74,6 @@ function identityView(ctx: Context, local: Identity, keyStore: KeyStoreKind): Id
     sheetConfirmed: state.sheetConfirmed,
     canShare: !removed && state.sheetConfirmed,
     devices: devicesOf(ctx, local),
-    requests: holdsKey && !removed ? incomingOf(ctx, local) : [],
   }
 }
 

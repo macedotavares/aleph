@@ -4,7 +4,6 @@ import type { IdentityView } from '@aleph/shared'
 import { identityCalls } from '../../hooks/useIdentity.js'
 import {
   BEA_LAPTOP,
-  CAI_REQUEST,
   NONE_VIEW,
   READY_VIEW,
   THIS_DESKTOP,
@@ -76,10 +75,15 @@ describe('Settings › Identity', () => {
     expect(called(bridge)).toEqual(['identityAsk'])
   })
 
-  it('while waiting, shows the four words, when the request ends, and Cancel request', async () => {
-    const bridge = await page({ ...NONE_VIEW, request: { words: ['acid', 'bike', 'cave', 'dune'], expiresAt: '2026-12-23T10:30:00Z', expired: false } })
-    expect(screen.getByText('acid bike cave dune')).toBeTruthy()
-    expect(screen.getByText(/^Waiting for approval\. On a computer that holds your key, open Settings › Identity and type these words\.$/)).toBeTruthy()
+  it('while waiting, shows the five words, where to type them, when the request ends, and Cancel request', async () => {
+    const bridge = await page({
+      ...NONE_VIEW,
+      request: { words: ['happy', 'acid', 'bike', 'cave', 'dune'], expiresAt: '2026-12-23T10:30:00Z', expired: false },
+    })
+    expect(screen.getByText('happy acid bike cave dune')).toBeTruthy()
+    expect(
+      screen.getByText('Waiting for approval. On a computer that holds your key, open Settings › Identity, choose Approve a computer, and type these words.'),
+    ).toBeTruthy()
     expect(screen.getByText(/^The request lasts 30 minutes, until \d\d:\d\d\.$/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Cancel request' }))
     await settle()
@@ -95,16 +99,19 @@ describe('Settings › Identity', () => {
     expect(called(bridge)).toEqual(['identityAsk'])
   })
 
-  it('ready, shows the key in fours, the sheet, this computer first and the requests after', async () => {
-    await page({ ...READY_VIEW, requests: [CAI_REQUEST] })
+  it('ready, shows the key in fours, the sheet, this computer first, and Approve a computer under the devices', async () => {
+    const bridge = await page(READY_VIEW)
     expect(screen.getByRole('region', { name: 'You' }).textContent).toContain('a1b2 c3d4 e5f6 a7b8')
     const devices = screen.getByRole('region', { name: 'Your devices' })
     const text = devices.textContent
     expect(text.indexOf('Ana’s desktop')).toBeLessThan(text.indexOf('Bea’s laptop'))
-    expect(text.indexOf('Bea’s laptop')).toBeLessThan(text.indexOf('Cai’s tablet'))
     expect(text).toContain('This computer · Mac')
     expect(text).toContain('Key bea10000')
-    expect(within(devices).getByRole('button', { name: 'Approve…' })).toBeTruthy()
+    // Two rows, and no row for a request: none is listed.
+    expect(devices.querySelectorAll('.settings-item')).toHaveLength(2)
+    fireEvent.click(within(devices).getByRole('button', { name: 'Approve a computer…' }))
+    expect(screen.getByRole('alertdialog').textContent).toContain('Type the five words the other computer shows.')
+    expect(called(bridge)).toEqual([])
     // This computer's row has no Remove; another's has.
     expect(within(devices).queryByRole('button', { name: 'Remove Ana’s desktop' })).toBeNull()
     expect(within(devices).getByRole('button', { name: 'Remove Bea’s laptop' })).toBeTruthy()
@@ -126,9 +133,9 @@ describe('Settings › Identity', () => {
   })
 
   it('without the key here, offers to keep it here too, and has no Approve or Remove', async () => {
-    await page({ ...READY_VIEW, holdsKey: false, requests: [CAI_REQUEST] })
+    await page({ ...READY_VIEW, holdsKey: false })
     expect(screen.getByText('Your key isn’t on this computer. To approve or remove devices from here, type your recovery sheet.')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Approve…' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Approve/ })).toBeNull()
     expect(screen.queryByRole('button', { name: /^Remove / })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Keep my key here too' }))
     expect(screen.getByRole('alertdialog').textContent).toContain('Use your recovery sheet')
@@ -154,6 +161,17 @@ describe('Settings › Identity', () => {
   it('on the one computer that holds the key, says so calmly under "You"', async () => {
     await page({ ...READY_VIEW, holders: 1 })
     expect(screen.getByText('Your key is on this computer alone. If you lose it, you’ll need your recovery sheet.')).toBeTruthy()
+  })
+
+  it('locked by a passphrase, opens the passphrase dialog before the approve dialog', async () => {
+    const bridge = await page({ ...READY_VIEW, keyStore: 'passphrase', locked: true })
+    fireEvent.click(screen.getByRole('button', { name: 'Approve a computer…' }))
+    expect(screen.getByRole('alertdialog').textContent).toContain('Unlock your key')
+    fireEvent.change(screen.getByLabelText('Passphrase'), { target: { value: 'a long passphrase' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Unlock' }))
+    await settle()
+    expect(screen.getByRole('alertdialog').textContent).toContain('Approve a computer')
+    expect(called(bridge)).toEqual(['identityUnlock'])
   })
 
   it('locked by a passphrase, shows the devices, and an action opens the passphrase dialog first', async () => {
@@ -200,6 +218,7 @@ describe('Settings › Identity', () => {
     const bridge = await page({ ...READY_VIEW, status: 'removed', canShare: false })
     expect(screen.getByText(/^This computer was removed from your devices\./)).toBeTruthy()
     expect(screen.queryByRole('region', { name: 'Your devices' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Approve/ })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Ask again' }))
     await settle()
     expect(called(bridge)).toEqual(['identityAsk'])
@@ -222,7 +241,7 @@ describe('Settings › Identity', () => {
   })
 
   it('has no control that copies anything', async () => {
-    await page({ ...READY_VIEW, sheetConfirmed: false, requests: [CAI_REQUEST] })
+    await page({ ...READY_VIEW, sheetConfirmed: false })
     expect(screen.queryByRole('button', { name: /copy/i })).toBeNull()
   })
 })

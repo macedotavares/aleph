@@ -1,8 +1,14 @@
 // Asking, on a new computer (docs/plans/n1-identity.md, section 4.4 and D16).
 // The computer makes a device key and four random words, seals the words in
-// `request.sealed` and writes the request into the workspace's folder, again
-// at each tick while the request is alive, so a write that failed or a file
-// deleted since comes back. At each tick it looks for the record that
+// `request.sealed` and writes the request into the workspace's folder at
+// `requests/<word>.json`, where `<word>` is its device key's word
+// (docs/plans/n1-review2-fixes.md, section 4.4). It shows five words: that
+// word, which its person types first on the computer that approves, so that
+// computer reads this one file, then the four that prove it. It picks a key
+// whose word no live request in the folder uses, trying up to `KEY_TRIES`
+// keys, and writes its request again at each tick while it is alive, over
+// anything else at its path, so a write that failed, a file deleted since or
+// a file planted there gives way. At each tick it looks for the record that
 // approves its key at `approvals/<its key>.json`, the one path it can name
 // (docs/plans/n1-review2-fixes.md, section 4.3), so no number of names
 // planted in the folder can hide it. It takes the record only when its
@@ -36,7 +42,7 @@ import {
   type OutgoingRequest,
   type PublicKeyHex,
 } from '@aleph/shared'
-import { codeKey, isPublicKey, makeRequest, newSeed, publicKeyOf, randomWords, sealHolds, Secret, stampOf, timeOf } from '@aleph/identity'
+import { codeKey, isPublicKey, makeRequest, newSeed, publicKeyOf, randomWords, requestWordOf, sealHolds, Secret, stampOf, timeOf } from '@aleph/identity'
 import { dropPending, isRefusal, isRemoved, localNow, readLocal, refuse, storeForNew, withSealed, type Context, type Pending } from './context.js'
 import { requestOf } from './documents.js'
 import type { FolderCarrier } from './folder-carrier.js'
@@ -55,6 +61,9 @@ export const SYNC_GRACE_MS = 10 * 60_000
  * sync grace, 45 minutes.
  */
 export const APPROVAL_WINDOW_MS = REQUEST_LIFE_MS + CLOCK_SKEW_MS + SYNC_GRACE_MS
+
+/** The most device keys a new request tries for a word that no live request in the folder uses; the last is used whatever its path holds. */
+const KEY_TRIES = 8
 
 /** When a waiting computer stops taking an approval of a request made at `at` (ms), by its own clock. */
 const cutOffOf = (at: number): number => at + APPROVAL_WINDOW_MS
@@ -94,14 +103,14 @@ async function openAsked(ctx: Context): Promise<Asked | null> {
 
 /**
  * What the page shows of this computer's request, or null with none (or with
- * the store locked). Once the cut-off dropped it, the page still says that it
- * ran out, with no words.
+ * the store locked): five words, the request's own word first. Once the
+ * cut-off dropped it, the page still says that it ran out, with no words.
  */
 export async function outgoingOf(ctx: Context): Promise<OutgoingRequest | null> {
   const asked = await openAsked(ctx)
   if (asked === null) return ctx.memory.ranOut === null ? null : { words: [], expiresAt: ctx.memory.ranOut, expired: true }
   const ends = asked.at + REQUEST_LIFE_MS
-  return { words: asked.words, expiresAt: stampOf(ends), expired: ctx.clock() > ends }
+  return { words: [requestWordOf(asked.device), ...asked.words], expiresAt: stampOf(ends), expired: ctx.clock() > ends }
 }
 
 /** Deletes the folder's request of `device` and the approval of it: the request is over, taken or given up. */
@@ -205,11 +214,26 @@ export async function ask(ctx: Context): Promise<IdentityResult> {
     removeState(ctx.dir)
     removeSealed(ctx.dir, 'person')
   }
-  const device = new Secret(newSeed())
+  const device = freeKey(carrier, ctx.clock())
   try {
     return await makeAsk(ctx, carrier, device)
   } finally {
     device.wipe()
+  }
+}
+
+/**
+ * A new device key whose word no request alive at `at` uses in the folder
+ * (R14), so two computers asking in one workspace don't share a path. After
+ * `KEY_TRIES` keys the last is used whatever its path holds: it writes its
+ * request over what is there, at each tick.
+ */
+function freeKey(carrier: FolderCarrier, at: number): Secret {
+  for (let tries = 1; ; tries++) {
+    const seed = newSeed()
+    const there = carrier.requestAt(requestWordOf(publicKeyOf(seed)), at)
+    if (there === null || !there.alive || tries >= KEY_TRIES) return new Secret(seed)
+    seed.fill(0)
   }
 }
 

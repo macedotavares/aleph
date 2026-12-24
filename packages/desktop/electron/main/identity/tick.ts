@@ -23,14 +23,18 @@
 // The approval a waiting computer reads (docs/plans/n1-review2-fixes.md,
 // section 4.3) is kept in the folder by every computer of the person while
 // it can still be taken: for a known record with a seal issued less than
-// `APPROVAL_WINDOW_MS` ago, while that device's request stands, its copy is
-// written at `approvals/<device>.json`; past the window it is deleted, so a
-// copy a late sync brings back doesn't stay. A computer with an identity
-// deletes the approval of its own key at each tick too. That is one stat a
-// tick for each computer that was ever approved.
+// `APPROVAL_WINDOW_MS` ago, while that device's request stands at its word's
+// path, its copy is written at `approvals/<device>.json`; past the window it
+// is deleted, so a copy a late sync brings back doesn't stay. A computer with
+// an identity deletes the approval of its own key at each tick too. That is
+// one stat a tick for each computer that was ever approved.
+//
+// The tries of each request this computer was asked to approve are forgotten
+// once the request can no longer be alive, by the time in the tries' key: no
+// computer lists the requests (docs/plans/n1-review2-fixes.md, section 4.4).
 
-import type { DeviceHolder, DeviceRecord, DeviceRemoval, PublicKeyHex } from '@aleph/shared'
-import { timeOf } from '@aleph/identity'
+import { CLOCK_SKEW_MS, REQUEST_LIFE_MS, type DeviceHolder, type DeviceRecord, type DeviceRemoval, type PublicKeyHex } from '@aleph/shared'
+import { requestWordOf, timeOf } from '@aleph/identity'
 import { APPROVAL_WINDOW_MS, awaitApproval } from './asking.js'
 import { readLocal, type Context, type Local } from './context.js'
 import type { FolderCarrier } from './folder-carrier.js'
@@ -91,25 +95,31 @@ function keepApprovals(carrier: FolderCarrier, devices: readonly DeviceRecord[],
     if (issued === null) continue
     const device = record.statement.subject
     if (at - issued >= APPROVAL_WINDOW_MS) carrier.deleteApproval(device)
-    else if (carrier.request(device, at) !== null) carrier.writeApproval(record)
+    else if (carrier.requestAt(requestWordOf(device), at)?.request.device === device) carrier.writeApproval(record)
   }
   carrier.deleteApproval(own)
 }
 
-/** Forgets the tries of requests no longer in the folder. */
-function pruneTries(ctx: Context, carrier: FolderCarrier): void {
-  if (ctx.memory.tries.size === 0) return
-  const asking = new Set(carrier.requests(ctx.clock()).map((found) => found.request.device))
-  for (const key of ctx.memory.tries.keys()) if (!asking.has(key.split(' ')[0] ?? '')) ctx.memory.tries.delete(key)
+/**
+ * Forgets the tries of each request made more than its life and the clock
+ * allowance ago (35 minutes), read from the tries' key (`device requested_at`),
+ * and of any key whose time doesn't read.
+ */
+function pruneTries(ctx: Context): void {
+  const at = ctx.clock()
+  for (const key of ctx.memory.tries.keys()) {
+    const made = timeOf(key.split(' ')[1] ?? '')
+    if (made === null || at - made > REQUEST_LIFE_MS + CLOCK_SKEW_MS) ctx.memory.tries.delete(key)
+  }
 }
 
 /** One tick: what the folder holds is taken in, and what this computer knows is written out. */
 export async function tick(ctx: Context): Promise<void> {
+  pruneTries(ctx)
   if (readLocal(ctx.dir).kind === 'none') await awaitApproval(ctx)
   const carrier = ctx.carrier()
   const local = readLocal(ctx.dir)
   if (carrier === null || local.kind !== 'identity') return
   exchange(ctx, carrier, local)
   keepApprovals(carrier, local.known.devices, local.state.device, ctx.clock())
-  pruneTries(ctx, carrier)
 }
