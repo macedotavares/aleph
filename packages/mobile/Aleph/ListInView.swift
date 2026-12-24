@@ -290,7 +290,7 @@ struct ResultPathLine: View {
             Text(lines.last ?? "").lineLimit(1).truncationMode(.head)
         }
         .font(Face.text(.footnote))
-        .foregroundStyle(Ink.faint)
+        .foregroundStyle(Ink.muted)
         .accessibilityLabel(crumbs.joined(separator: ", "))
     }
 }

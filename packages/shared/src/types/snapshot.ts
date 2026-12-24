@@ -62,8 +62,11 @@ export interface GraphSnapshot {
    * Emacs wrote it, is `key:` and the key, typed as text. A Date field also
    * carries `dateShow`, what its cell shows of a value (docs/plans/date-display.md),
    * and `setBy` when Aleph fills it in from the node's own times (backlog #1774).
+   * `label` is the name as the Mac's Properties table draws it (`formatPropertyName`),
+   * which the phone's table shows; `name` stays as stored, for the headings the Mac
+   * draws unchanged (backlog #1899).
    */
-  fields: Record<string, { name: string; type: PrimitiveType; multi: boolean; dateShow?: DateShow; setBy?: SnapshotSetBy }>
+  fields: Record<string, { name: string; label: string; type: PrimitiveType; multi: boolean; dateShow?: DateShow; setBy?: SnapshotSetBy }>
   nodes: Record<string, SnapshotNode>
   /**
    * Each site's icon, by its site as a web link's address names it (its
