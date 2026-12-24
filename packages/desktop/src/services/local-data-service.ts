@@ -438,7 +438,11 @@ export interface LocalDataService {
    */
   setDatePropertyValue(valueId: string, value: string, before: string, repeat?: DateRepeatChange): Promise<void>
   canTick(blockId: string): Promise<boolean>
-  /** With `trashNode`, the user's removal: the node it named to the Trash when it lived only there and held something. */
+  /**
+   * Answered with the value as it stood, none when it was gone already. With
+   * `trashNode`, the user's removal: the node it named to the Trash when it
+   * lived only there and held something; without it, only when it held rows.
+   */
   removePropertyValue(valueId: string, trashNode?: boolean): Promise<RemovedValue>
   /** The undo of a removal that put the value's node in the Trash. */
   restoreRemovedValue(field: FieldAddress, value: string, refBlockId: string | null, trashed: string): Promise<PropertyValue>
