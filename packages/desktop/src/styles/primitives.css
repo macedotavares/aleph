@@ -2325,7 +2325,7 @@
   margin: 0;
   font-size: var(--type-caption-size);
   line-height: var(--type-caption-leading);
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 .identity-count {
@@ -2386,7 +2386,7 @@
   min-width: 2ch;
   text-align: right;
   font-variant-numeric: tabular-nums;
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 .recovery-sheet-text {
