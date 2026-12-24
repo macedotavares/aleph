@@ -8,16 +8,17 @@ import { READ_BUDGET } from './folder-carrier'
 import { testComputer, viewIn } from './test-support'
 
 // What a tick costs over a folder flooded by someone who can write to it:
-// every read of a file goes through `readText`, which this test counts.
+// every read of a file of the identity folder goes through `readFileAt`,
+// which this test counts.
 
 const reads = vi.hoisted(() => ({ count: 0 }))
-vi.mock('../workspace-files.js', async (original) => {
-  const real = await original<typeof import('../workspace-files.js')>()
+vi.mock('./folder-file.js', async (original) => {
+  const real = await original<typeof import('./folder-file.js')>()
   return {
     ...real,
-    readText: (...args: Parameters<typeof real.readText>) => {
+    readFileAt: (...args: Parameters<typeof real.readFileAt>) => {
       reads.count += 1
-      return real.readText(...args)
+      return real.readFileAt(...args)
     },
   }
 })

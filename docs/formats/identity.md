@@ -182,11 +182,35 @@ alone: no seed, no word and no passphrase is ever written there.
 A file is written once, and a file that holds a valid document is never
 rewritten, so two computers never contend for one and a sync service has nothing
 to merge. A file that fails the reader's check holds no document: a writer with a
-valid document for that path writes over it, through a staged file renamed into
-place, so a file planted at a path cannot keep a document out. Nothing is written
-over a file that a sync service keeps online only. A reader ignores a file whose
-name disagrees with its content, whose signature fails, or that is larger than
-4,096 bytes (a record is about 600).
+valid document for that path writes over it, so a file planted at a path cannot
+keep a document out. Nothing is written over a file that a sync service keeps
+online only. A reader ignores a file whose name disagrees with its content, whose
+signature fails, or that is larger than 4,096 bytes (a record is about 600).
+
+### How a file is read and written
+
+Anyone who can write to the folder can put a link, a pipe or a very large file
+where a document belongs, so a reader trusts nothing about a file before it has
+the file open:
+
+- It takes the stat of the name itself, so a link is seen as a link, and it opens
+  nothing but a plain file of at most 4,096 bytes.
+- It opens the file without following a link and without waiting (`O_NOFOLLOW`
+  and `O_NONBLOCK`, where the system has them), takes the stat again from the open
+  file, and reads at most 4,097 bytes.
+- A file that a sync service keeps online only is never opened. The reader asks
+  the service for it, at most once a minute, and reads the path as holding nothing
+  until the file is back.
+
+A writer never leaves the folder:
+
+- It makes each folder of a path one level at a time, and stops when a level is a
+  link or a file.
+- It checks that the folder it is about to write in is, by its real path, the one
+  under the workspace's `.aleph/identity/`.
+- It creates a file in the mode that fails when anything stands at the name, a
+  link included. To write over a file that holds no document, it creates a staged
+  file with a random name in the same mode and renames it into place.
 
 ### How a reader keeps a hostile folder cheap
 

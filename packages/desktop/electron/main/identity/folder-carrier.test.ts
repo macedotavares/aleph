@@ -1,11 +1,29 @@
 import { createHash } from 'node:crypto'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { DeviceRecord, DeviceRequest } from '@aleph/shared'
 import { makeDeviceStatement, makeHolder, makeRemoval, makeRequest, publicKeyOf } from '@aleph/identity'
-import { DOCUMENT_LIMIT, FILE_LIMIT, folderCarrier, NAME_BUDGET, READ_BUDGET } from './folder-carrier'
+import { ASK_BUDGET, DOCUMENT_LIMIT, folderCarrier, NAME_BUDGET, READ_BUDGET } from './folder-carrier'
+import { FILE_LIMIT } from './folder-file'
+
+// What the carrier asks of the system about files kept online only: iCloud is
+// never really asked, and each judgement of a file's flags is counted.
+const system = vi.hoisted(() => ({ asked: [] as string[], judged: 0 }))
+vi.mock('../platform.js', async (original) => {
+  const real = await original<typeof import('../platform.js')>()
+  return {
+    ...real,
+    askCloudForFile: (...files: string[]) => {
+      system.asked.push(...files)
+    },
+    isOnlineOnly: (file: string) => {
+      system.judged += 1
+      return real.isOnlineOnly(file)
+    },
+  }
+})
 
 // Fixed test values: hashes of fixed texts, never a real key.
 const seedOfText = (text: string): Uint8Array => new Uint8Array(createHash('sha256').update(text).digest())
@@ -28,6 +46,8 @@ const request: DeviceRequest = makeRequest(DEVICE_SEED, CODE, { name: 'Bea’s l
 const roots: string[] = []
 afterEach(() => {
   vi.restoreAllMocks()
+  system.asked.length = 0
+  system.judged = 0
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
 })
 
@@ -261,5 +281,63 @@ describe('the folder carrier', () => {
     }
     expect(warn).toHaveBeenCalledTimes(1)
     expect(String(warn.mock.calls[0]?.[0])).not.toContain(DEVICE)
+  })
+
+  it('never writes through a link planted at the staged name a write over a bad file once used', () => {
+    const ws = workspace()
+    const path = at(ws, PERSON, 'removals', `${DEVICE}.json`)
+    plant(ws, [PERSON, 'removals', `${DEVICE}.json`], '{ "not": "a removal" }')
+    // A file outside the identity folder that the user can write to.
+    const target = join(ws, 'kept.txt')
+    writeFileSync(target, 'kept')
+    symlinkSync(target, `${path}.${process.pid}.writing`)
+    const carrier = folderCarrier(ws)
+    expect(carrier.writeRemoval(removal)).toBe('written')
+    expect(readFileSync(target, 'utf8')).toBe('kept')
+    expect(carrier.removal(PERSON, DEVICE)).toEqual(removal)
+  })
+
+  for (const level of ['person', 'devices'] as const) {
+    it(`writes nothing when the ${level} folder is a link to a folder outside the workspace`, () => {
+      const ws = workspace()
+      const outside = mkdtempSync(join(tmpdir(), 'aleph-identity-outside-'))
+      roots.push(outside)
+      const link = level === 'person' ? at(ws, PERSON) : at(ws, PERSON, 'devices')
+      mkdirSync(join(link, '..'), { recursive: true })
+      symlinkSync(outside, link)
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+      expect(folderCarrier(ws).writeRecord(record)).toBe('failed')
+      expect(readdirSync(outside)).toEqual([])
+    })
+  }
+
+  it(`asks for at most ${ASK_BUDGET} planted placeholders a pass, and for one at a known removal’s path in the same pass`, async () => {
+    const ws = workspace()
+    for (let n = 0; n < 1000; n++) plant(ws, [PERSON, 'devices', `.${hexName(n)}.icloud`], '')
+    plant(ws, [PERSON, 'removals', `.${DEVICE}.json.icloud`], '')
+    const carrier = folderCarrier(ws)
+    expect(carrier.records(PERSON)).toEqual([])
+    expect(carrier.removal(PERSON, DEVICE)).toBeNull()
+    // The files asked for in one turn are sent together once it ends.
+    await new Promise((settle) => setTimeout(settle, 0))
+    expect(system.asked.length).toBeLessThanOrEqual(ASK_BUDGET + 1)
+    expect(system.asked).toContain(at(ws, PERSON, 'removals', `${DEVICE}.json`))
+    expect(carrier.complete()).toBe(false)
+    // Asked once, a file is not asked for again within the minute.
+    folderCarrier(ws).removal(PERSON, DEVICE)
+    await new Promise((settle) => setTimeout(settle, 0))
+    expect(system.asked.filter((file) => file.includes('removals'))).toHaveLength(1)
+  })
+
+  it.skipIf(process.platform !== 'darwin')(`asks the system about at most ${ASK_BUDGET} planted sparse files a pass`, () => {
+    const ws = workspace()
+    for (let n = 0; n < 100; n++) {
+      plant(ws, [PERSON, 'devices', hexName(n)], '')
+      truncateSync(at(ws, PERSON, 'devices', hexName(n)), 600)
+    }
+    const carrier = folderCarrier(ws)
+    expect(carrier.records(PERSON)).toEqual([])
+    expect(system.judged).toBeLessThanOrEqual(ASK_BUDGET)
+    expect(carrier.complete()).toBe(false)
   })
 })

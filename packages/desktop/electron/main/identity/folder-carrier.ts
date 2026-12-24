@@ -8,18 +8,20 @@
 //
 // Anyone who can write to the folder can write these files, so a read hands
 // back only a document that passed its check (`documents.ts`): its name agrees
-// with its content and its signature verifies. A file larger than 4,096 bytes,
-// a link or a folder in a file's place is never read. Reads go through
-// `readText`, as the folder's other copies' do, so a file a sync service keeps
-// online only is asked for and reads as absent until it is back.
+// with its content and its signature verifies. Every file is opened, read and
+// written through `folder-file.ts`, which never follows a link, never waits on
+// a file and never reads past 4,096 bytes, and whose writes stay inside the
+// folder. A file a sync service keeps online only is asked for, at most once a
+// minute, and reads as absent until it is back.
 //
 // What a hostile folder can cost is bounded twice. A file's verdict (the
 // document it held, or none) is kept by its path with the stat it was read at,
 // so a file read once costs a stat until it changes. And a carrier is one pass
 // over the folder, with a budget: it examines at most `NAME_BUDGET` names, a
-// name listed or a path looked up, and reads at most `READ_BUDGET` files it
-// has no verdict for at their stat. Past either, a listing stops and a read
-// answers nothing, and `complete()` says so. Files planted to use the budget
+// name listed or a path looked up, reads at most `READ_BUDGET` files it has no
+// verdict for at their stat, and asks the system or the sync service about at
+// most `ASK_BUDGET` listed files. Past any, a listing stops and a read answers
+// nothing, and `complete()` says so. Files planted to use the budget
 // up cost a stat each at the next pass, so the reads move on through the folder.
 // The few documents a computer needs by name (its own record, a known device's
 // removal and holder statement) are looked up by their path, so no number of
@@ -30,24 +32,39 @@
 // A file is written once, with the `wx` flag, and a valid one is never
 // rewritten, so two computers never fight over a file and a sync service has
 // nothing to merge. A file that fails its check is no document, though: a
-// writer that holds a valid document for its path writes over it, staged and
-// renamed, so a file planted at a record's path can't keep the record out.
+// writer that holds a valid document for its path writes over it, through a
+// staged file renamed into place, so a file planted at a record's path can't
+// keep the record out.
 // Nothing is written where a file is away (kept online only). The folder
 // holds public material alone.
 
-import { lstatSync, mkdirSync, opendirSync, renameSync, rmSync, writeFileSync, type Dirent, type Stats } from 'node:fs'
-import { dirname, join } from 'node:path'
-import type { DeviceHolder, DeviceRecord, DeviceRemoval, DeviceRequest, PublicKeyHex, Statement } from '@aleph/shared'
-import { readText } from '../workspace-files.js'
+import { opendirSync, rmSync, type Dirent } from 'node:fs'
+import { join } from 'node:path'
+import {
+  CLOUD_ONLY_CODE,
+  now,
+  ONLINE_ONLY_CODE,
+  type DeviceHolder,
+  type DeviceRecord,
+  type DeviceRemoval,
+  type DeviceRequest,
+  type PublicKeyHex,
+  type Statement,
+} from '@aleph/shared'
+import { isOnlineOnly } from '../platform.js'
+import { fetchKeptOnline } from '../workspace-folder.js'
 import { SETTINGS_DIR } from '../workspace-settings.js'
 import { aliveAt, holderOf, recordOf, removalOf, requestOf, type FoundRequest } from './documents.js'
+import { fileAt, readFileAt, writeNew, writeOver } from './folder-file.js'
 
-/** The largest file a reader opens, in bytes (a record is about 600). */
-export const FILE_LIMIT = 4096
 /** The most names one pass examines: each name a listing gives, and each path looked up. */
 export const NAME_BUDGET = 4096
 /** The most files one pass reads that it has no verdict for at their present stat. */
 export const READ_BUDGET = 64
+/** The most asks one pass makes about listed files: whether a file is kept online only, and asking for one that is. */
+export const ASK_BUDGET = 8
+/** How often a file kept online only is asked for again: once a minute at most. */
+const ASK_AGAIN_MS = 60_000
 /** The most documents one listing gives, counting only those that verified. */
 export const DOCUMENT_LIMIT = 200
 /** The most verdicts kept; past it they are dropped together and found again by reading. */
@@ -97,8 +114,9 @@ export interface FolderCarrier {
 
 type Folder = 'devices' | 'removals' | 'holders'
 
-const requestPath = (device: PublicKeyHex): string => join(IDENTITY, REQUESTS, `${device}.json`)
-const personPath = (person: PublicKeyHex, folder: Folder, device: PublicKeyHex): string => join(IDENTITY, person, folder, `${device}.json`)
+/** A document's path under the identity folder. */
+const requestPath = (device: PublicKeyHex): string => join(REQUESTS, `${device}.json`)
+const personPath = (person: PublicKeyHex, folder: Folder, device: PublicKeyHex): string => join(person, folder, `${device}.json`)
 
 /** The check of the document at a path: which one is fixed by the folder it is in, so one verdict serves every reader and writer of the path. */
 type Check<T> = (found: unknown) => T | null
@@ -107,11 +125,12 @@ type Check<T> = (found: unknown) => T | null
 interface Budget {
   names: number
   reads: number
+  asks: number
   spent: boolean
 }
 
 /** Takes one from `what` in the budget, or answers false, and marks it spent, when none is left. */
-function spend(budget: Budget, what: 'names' | 'reads'): boolean {
+function spend(budget: Budget, what: 'names' | 'reads' | 'asks'): boolean {
   if (budget[what] <= 0) {
     budget.spent = true
     return false
@@ -120,64 +139,108 @@ function spend(budget: Budget, what: 'names' | 'reads'): boolean {
   return true
 }
 
-/** The file's own stat (a link's, never its target's), or null when there is none. */
-function statOf(path: string): Stats | null {
-  try {
-    return lstatSync(path)
-  } catch {
-    // why: an absent file has no stat; one whose stat fails reads as absent, and its read then reports the rest.
-    return null
-  }
-}
+/** Spends one of `what`, or answers true when there is no budget: a lookup by path and a writer spend nothing. */
+const allowed = (budget: Budget | null, what: 'reads' | 'asks'): boolean => budget === null || spend(budget, what)
 
 /**
- * The verdict of each file read, by path: the document it held (null for
- * none) and the stat it was read at (inode, size and time). A file is read
- * again only once its stat changes, and a rename gives it a new inode.
+ * What the carrier knows of each path, by path, at the stamp it was judged
+ * at (inode, size and time): the document it held (null for none), and when
+ * the file is kept online only, its code (`away`) and when it was last asked
+ * for (`askedAt`, in the app's clock). A path is judged again only once its
+ * stamp changes, and a rename gives it a new inode.
  */
-const verdicts = new Map<string, { stamp: string; document: unknown }>()
-const stampOf = (stat: Stats): string => `${stat.ino}:${stat.size}:${stat.mtimeMs}`
+interface Verdict {
+  stamp: string
+  document: unknown
+  away: string | null
+  askedAt: number
+}
+const verdicts = new Map<string, Verdict>()
 
-function remember(path: string, stat: Stats, document: unknown): void {
+function remember(path: string, verdict: Verdict): void {
   if (verdicts.size >= VERDICT_LIMIT) verdicts.clear()
-  verdicts.set(path, { stamp: stampOf(stat), document })
+  verdicts.set(path, verdict)
 }
 
-/** The JSON of the file `name` under `.aleph/`, or undefined when it is absent, away, too large or not JSON. */
-function parsedText(folder: string, name: string): unknown {
-  const found = readText(folder, name)
-  if (found.kind !== 'text' || Buffer.byteLength(found.text) > FILE_LIMIT) return undefined
+/** The files asked for in this turn, by path with their code, sent together once it ends. No path is logged. */
+const asking = new Map<string, string>()
+
+function askFor(path: string, code: string): void {
+  if (asking.size === 0) {
+    queueMicrotask(() => {
+      const files = new Map(asking)
+      asking.clear()
+      fetchKeptOnline(files)
+    })
+  }
+  asking.set(path, code)
+}
+
+/** The JSON of `text`, or undefined when it is not JSON. */
+function parsed(text: string): unknown {
   try {
-    return JSON.parse(found.text) as unknown
+    return JSON.parse(text) as unknown
   } catch {
     // why: a file that is not JSON is ignored, and the parser's message, which quotes it, with it.
     return undefined
   }
 }
 
-/**
- * The document at `name` under `.aleph/` that passes `check`, or null. A file
- * with a verdict at its present stat costs that stat. A link, a folder or a
- * file too large is no document, and is never opened. An absent file is still
- * read through `readText`, which asks for one kept online only.
- */
-function checkedAt<T>(folder: string, name: string, check: Check<T>, budget: Budget | null): T | null {
-  const path = join(folder, SETTINGS_DIR, name)
-  const stat = statOf(path)
-  if (stat !== null) {
-    const known = verdicts.get(path)
-    if (known?.stamp === stampOf(stat)) return known.document as T | null
-    if (!stat.isFile() || stat.size > FILE_LIMIT) {
-      remember(path, stat, null)
-      return null
-    }
-  }
-  if (budget !== null && stat !== null && !spend(budget, 'reads')) return null
-  const document = check(parsedText(folder, name))
-  // The stat taken before the read: a file changed during the read has another one at the next pass, and is read again.
-  if (stat !== null) remember(path, stat, document)
-  return document
+/** What a path held: a document that passed its check, none, a file kept online only, or nothing yet because the pass's budget ran out. */
+type Examined<T> = { is: 'document'; document: T } | { is: 'none' } | { is: 'away' } | { is: 'later' }
+
+const answer = <T>(document: unknown): Examined<T> => (document === null ? { is: 'none' } : { is: 'document', document: document as T })
+
+/** A path kept online only (`code`): asked for when it was not within the minute, which spends one ask. */
+function away<T>(path: string, stamp: string, code: string, known: Verdict | undefined, budget: Budget | null): Examined<T> {
+  const askedAt = known?.stamp === stamp ? known.askedAt : -Infinity
+  const time = now()
+  if (time - askedAt < ASK_AGAIN_MS) return { is: 'away' }
+  if (!allowed(budget, 'asks')) return { is: 'later' }
+  askFor(path, code)
+  remember(path, { stamp, document: null, away: code, askedAt: time })
+  return { is: 'away' }
 }
+
+/**
+ * What the file at `path` holds that passes `check` (docs/plans/n1-review2-fixes.md,
+ * section 4.1). `budget` is null for a lookup by path and for a writer, which
+ * spend nothing.
+ *
+ * 1. Nothing at the path is none. A link, a folder, a FIFO, a device or a file
+ *    over the limit is remembered as no document, and never opened.
+ * 2. A file with a verdict at its stamp, not away, answers from it, unread.
+ * 3. iCloud's placeholder, or a file judged away at its stamp, is away. A file
+ *    whose size takes no blocks, with no verdict at its stamp, spends an ask
+ *    on the system's flag, and is away when the flag says so.
+ * 4. A path away and not asked for within the minute spends an ask and is
+ *    asked for.
+ * 5. Any other file spends a read and is read, parsed and checked, and the
+ *    verdict is remembered under the stamp of the file that was read.
+ */
+function examine<T>(path: string, check: Check<T>, budget: Budget | null): Examined<T> {
+  const at = fileAt(path)
+  if (at.kind === 'missing') return { is: 'none' }
+  const known = verdicts.get(path)
+  if (at.kind === 'other') {
+    remember(path, { stamp: at.stamp, document: null, away: null, askedAt: 0 })
+    return { is: 'none' }
+  }
+  if (at.kind === 'placeholder') return away(path, at.stamp, CLOUD_ONLY_CODE, known, budget)
+  if (known?.stamp === at.stamp) return known.away === null ? answer(known.document) : away(path, at.stamp, known.away, known, budget)
+  if (at.noBlocks) {
+    if (!allowed(budget, 'asks')) return { is: 'later' }
+    if (isOnlineOnly(path)) return away(path, at.stamp, ONLINE_ONLY_CODE, undefined, budget)
+  }
+  if (!allowed(budget, 'reads')) return { is: 'later' }
+  const read = readFileAt(path)
+  const document = read === null ? null : check(parsed(read.text))
+  remember(path, { stamp: read?.stamp ?? at.stamp, document, away: null, askedAt: 0 })
+  return answer(document)
+}
+
+/** The document `examine` found, or null for none, away and later alike. */
+const documentOf = <T>(examined: Examined<T>): T | null => (examined.is === 'document' ? examined.document : null)
 
 /** The entries of `dir`, as many as the budget allows. A folder that won't list holds none. */
 function entriesIn(dir: string, budget: Budget): Dirent[] {
@@ -203,15 +266,16 @@ function entriesIn(dir: string, budget: Budget): Dirent[] {
   return entries
 }
 
-/** The documents under the folder `dir` (relative to `.aleph/`) that pass `check` for their name's key, at most `DOCUMENT_LIMIT`. */
-function documentsIn<T>(folder: string, dir: string, check: (key: PublicKeyHex) => Check<T>, budget: Budget): T[] {
+/** The documents under the folder `dir` (absolute) that pass `check` for their name's key, at most `DOCUMENT_LIMIT`. */
+function documentsIn<T>(dir: string, check: (key: PublicKeyHex) => Check<T>, budget: Budget): T[] {
   const found: T[] = []
   const seen = new Set<PublicKeyHex>()
-  for (const entry of entriesIn(join(folder, SETTINGS_DIR, dir), budget)) {
+  for (const entry of entriesIn(dir, budget)) {
     const key = DOCUMENT_NAME.exec(entry.name)?.[1]
     if (key === undefined || seen.has(key)) continue
     seen.add(key)
-    const document = checkedAt(folder, join(dir, `${key}.json`), check(key), budget)
+    // A path away or left for later is no document in this pass; a `later` has marked the pass short.
+    const document = documentOf(examine(join(dir, `${key}.json`), check(key), budget))
     if (document !== null) found.push(document)
     if (found.length === DOCUMENT_LIMIT) break
   }
@@ -220,50 +284,29 @@ function documentsIn<T>(folder: string, dir: string, check: (key: PublicKeyHex) 
 
 const textOf = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`
 
-function failed(error: unknown): WriteOutcome {
-  // why: the next tick writes again; the code alone is logged, since the document is public but its path names a person.
-  console.warn(`[identity] a file in the workspace's identity folder could not be written (${(error as NodeJS.ErrnoException).code ?? 'unknown'})`)
-  return 'failed'
-}
-
-/** Writes a new file with the `wx` flag, unless one is there or away. */
-function create(folder: string, name: string, path: string, value: unknown): WriteOutcome {
-  // A file kept online only is away, not absent: nothing is written over it.
-  if (readText(folder, name).kind === 'away') return 'exists'
-  try {
-    mkdirSync(dirname(path), { recursive: true })
-    writeFileSync(path, textOf(value), { flag: 'wx' })
-    return 'written'
-  } catch (error) {
-    // why: a file made since the stat is another computer's write, and the next tick checks it; any other failure is logged by its code.
-    return (error as NodeJS.ErrnoException).code === 'EEXIST' ? 'exists' : failed(error)
-  }
-}
-
-/** Writes over a file that holds no valid document, through a staged file renamed into place. */
-function replace(path: string, value: unknown): WriteOutcome {
-  const staged = `${path}.${process.pid}.writing`
-  try {
-    writeFileSync(staged, textOf(value))
-    renameSync(staged, path)
-    return 'written'
-  } catch (error) {
-    // why: the staged file goes, the failure is logged by its code, and the next tick writes again.
-    rmSync(staged, { force: true })
-    return failed(error)
-  }
+/** Where a pass writes: the identity folder (`<workspace>/.aleph/identity`), and the folders its writes have walked. */
+interface Place {
+  root: string
+  checked: Set<string>
 }
 
 /**
- * Makes sure the file `name` under `.aleph/` holds a valid document: writes
- * `value` where there is no file, leaves a file that passes `check`, and
- * writes over one that doesn't. A writer writes only what this computer
- * knows, so its reads are not counted against a pass's budget.
+ * Makes sure the file at `path` under the place's root holds a valid document: leaves a
+ * file that passes `check`, writes nothing where the file is away (kept online
+ * only), creates the file where nothing stands, and writes `value` over
+ * anything else. A writer writes only what this computer knows, so it spends nothing of a pass's
+ * budget.
  */
-function writeChecked<T>(folder: string, name: string, value: T, check: Check<T>): WriteOutcome {
-  const path = join(folder, SETTINGS_DIR, name)
-  if (statOf(path) === null) return create(folder, name, path, value)
-  return checkedAt(folder, name, check, null) === null ? replace(path, value) : 'exists'
+function writeChecked<T>({ root, checked }: Place, path: string, value: T, check: Check<T>): WriteOutcome {
+  const examined = examine(path, check, null)
+  if (examined.is !== 'none') return 'exists'
+  const text = textOf(value)
+  if (fileAt(path).kind === 'missing') {
+    const made = writeNew(root, path, text, checked)
+    if (made !== 'exists') return made
+  }
+  // A file that holds no document, or a name taken since the stat (a link included): written over, staged and renamed.
+  return writeOver(root, path, text, checked)
 }
 
 const checkRequest =
@@ -278,7 +321,7 @@ const checkIn =
 
 /** Writes a statement of the person's under `<person>/<folder>/<device>.json`, held by `of`. */
 function writeStatement<T extends Statement<string> | DeviceRecord>(
-  folder: string,
+  place: Place,
   where: Folder,
   statement: Statement<string>,
   of: (found: unknown, person: PublicKeyHex, device: PublicKeyHex) => T | null,
@@ -287,7 +330,7 @@ function writeStatement<T extends Statement<string> | DeviceRecord>(
   const { issuer, subject } = statement
   // A key that is not hex would make a path outside the folder. What is written was checked before, and this holds it anyway.
   if (!isKey(issuer) || !isKey(subject)) return 'failed'
-  return writeChecked(folder, personPath(issuer, where, subject), value, checkIn(of, issuer)(subject))
+  return writeChecked(place, join(place.root, personPath(issuer, where, subject)), value, checkIn(of, issuer)(subject))
 }
 
 const found = (request: DeviceRequest | null, at: number): FoundRequest | null => (request === null ? null : { request, alive: aliveAt(request, at) })
@@ -295,9 +338,10 @@ const found = (request: DeviceRequest | null, at: number): FoundRequest | null =
 /** One pass over the workspace folder `folder`, with a budget of its own. */
 export function folderCarrier(folder: string): FolderCarrier {
   const root = join(folder, SETTINGS_DIR, IDENTITY)
-  const budget: Budget = { names: NAME_BUDGET, reads: READ_BUDGET, spent: false }
-  /** The document at a path looked up by name: one name of the budget. */
-  const lookUp = <T>(name: string, check: Check<T>): T | null => (spend(budget, 'names') ? checkedAt(folder, name, check, budget) : null)
+  const budget: Budget = { names: NAME_BUDGET, reads: READ_BUDGET, asks: ASK_BUDGET, spent: false }
+  const place: Place = { root, checked: new Set() }
+  /** The document at a path looked up by name: one name of the budget, and nothing else of it. */
+  const lookUp = <T>(name: string, check: Check<T>): T | null => (spend(budget, 'names') ? documentOf(examine(join(root, name), check, null)) : null)
   const at = <T>(
     person: PublicKeyHex,
     where: Folder,
@@ -320,8 +364,8 @@ export function folderCarrier(folder: string): FolderCarrier {
       }
       return records
     },
-    requests: (time) => documentsIn(folder, join(IDENTITY, REQUESTS), checkRequest, budget).flatMap((request) => found(request, time) ?? []),
-    records: (person) => (isKey(person) ? documentsIn(folder, join(IDENTITY, person, 'devices'), checkIn(recordOf, person), budget) : []),
+    requests: (time) => documentsIn(join(root, REQUESTS), checkRequest, budget).flatMap((request) => found(request, time) ?? []),
+    records: (person) => (isKey(person) ? documentsIn(join(root, person, 'devices'), checkIn(recordOf, person), budget) : []),
     request: (device, time) => (isKey(device) ? found(lookUp(requestPath(device), checkRequest(device)), time) : null),
     record: (person, device) => at(person, 'devices', device, recordOf),
     removal: (person, device) => at(person, 'removals', device, removalOf),
@@ -329,13 +373,13 @@ export function folderCarrier(folder: string): FolderCarrier {
     complete: () => !budget.spent,
     writeRequest: (request) => {
       const { device } = request
-      return isKey(device) ? writeChecked(folder, requestPath(device), request, checkRequest(device)) : 'failed'
+      return isKey(device) ? writeChecked(place, join(root, requestPath(device)), request, checkRequest(device)) : 'failed'
     },
-    writeRecord: (record) => writeStatement(folder, 'devices', record.statement, recordOf, record),
-    writeRemoval: (removal) => writeStatement(folder, 'removals', removal, removalOf, removal),
-    writeHolder: (holder) => writeStatement(folder, 'holders', holder, holderOf, holder),
+    writeRecord: (record) => writeStatement(place, 'devices', record.statement, recordOf, record),
+    writeRemoval: (removal) => writeStatement(place, 'removals', removal, removalOf, removal),
+    writeHolder: (holder) => writeStatement(place, 'holders', holder, holderOf, holder),
     deleteRequest: (device) => {
-      if (isKey(device)) rmSync(join(folder, SETTINGS_DIR, requestPath(device)), { force: true })
+      if (isKey(device)) rmSync(join(root, requestPath(device)), { force: true })
     },
   }
 }
