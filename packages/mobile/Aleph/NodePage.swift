@@ -117,14 +117,21 @@ struct NodePage: View {
             .padding(.horizontal, Self.margin)
             .padding(.bottom, 40)
             .outlineType()
+            .environment(\.propertiesPage, id)
         }
         .defaultScrollAnchor(Self.startsAtFootForScreenshots ? .bottom : .top)
+        #if ALEPH_PROBE
+        .background { PageOpenMarker() }
+        #endif
         // The scroll view's width comes from the screen, never from its rows, so measuring it lays nothing out again.
         .onGeometryChange(for: CGFloat.self) { $0.size.width - 2 * Self.margin } action: { width = $0 }
         .picturesFullScreen(pictureShow) { pictureURLs(pagePictures()) }
         .titleOnceScrolled(title ?? RowText.titled(graph.derived.calendar[id]?.name ?? node.title, icon: node.icon))
         .bottomBar()
         .onAppear {
+            #if ALEPH_PROBE
+            PageOpenProbe.appeared()
+            #endif
             openCalendar(in: s, drawing: drawing)
             openAllForScreenshots(in: s, drawing: drawing)
             showPictureForScreenshots { pictureURLs(pagePictures()) }
@@ -178,7 +185,7 @@ struct NodePage: View {
             }
             let lines = FieldTable.lines(of: node, in: s)
             if !lines.isEmpty {
-                FieldsView(lines: lines).padding(.top, 4)
+                FieldsView(node: node, lines: lines, place: PropertiesFold.page(id), onPage: true).padding(.top, 4)
             }
             // Its list's view chip, between its fields and its rows, as the Mac's (backlog #1778, #1803).
             if let chip = ListInView.chip(of: id, in: s) {

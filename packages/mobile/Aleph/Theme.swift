@@ -386,6 +386,14 @@ nonisolated enum Face {
         return UIFontMetrics(forTextStyle: style).scaledFont(for: font)
     }
 
+    /// The bar's title in the titles' face (backlog #1881): Aleph Title at the style's default size
+    /// times 29/26, as `title` is, scaled with the text size the person sets, live.
+    static func uiTitle(_ style: UIFont.TextStyle) -> UIFont {
+        let base = barPointSize(style, category: .large) * 29 / 26
+        guard let font = UIFont(name: "AlephTitle-SemiBold", size: base) else { return .preferredFont(forTextStyle: style) }
+        return UIFontMetrics(forTextStyle: style).scaledFont(for: font)
+    }
+
     /// A bar title's size in points at a text size.
     static func barPointSize(_ style: UIFont.TextStyle, category: UIContentSizeCategory) -> CGFloat {
         UIFont.preferredFont(forTextStyle: style, compatibleWith: UITraitCollection(preferredContentSizeCategory: category)).pointSize

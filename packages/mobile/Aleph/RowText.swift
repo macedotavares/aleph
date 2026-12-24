@@ -28,12 +28,26 @@ nonisolated enum RowText {
         marks: [Range<Int>] = [], from: Int = 0, calendarName: String? = nil, linkIcon: (String) -> String? = { _ in nil },
         linkLook: (String) -> LinkLook.Look = { _ in .accent }, keys: Font? = nil
     ) -> Text {
-        pieces(of: node, tags: tags, isTag: isTag, showTags: showTags, marks: marks, from: from, calendarName: calendarName, linkIcon: linkIcon, linkLook: linkLook).reduce(Text(verbatim: "")) { out, piece in
+        let pieces = pieces(of: node, tags: tags, isTag: isTag, showTags: showTags, marks: marks, from: from, calendarName: calendarName, linkIcon: linkIcon, linkLook: linkLook)
+        if let whole = joined(pieces, keys: keys) { return Text(whole) }
+        return pieces.reduce(Text(verbatim: "")) { out, piece in
             switch piece {
             case .text(let a): Text("\(out)\(chipText(keys.map { RowFace.keyed(a, $0) } ?? a))")
             case .icon(let href): Text("\(out)\(icon(for: href, icons: icons))")
             }
         }
+    }
+
+    /// The pieces as one attributed string, drawn as their Texts joined would be, when none is a web link's icon, a
+    /// tag chip or inline code, which only a Text can carry (`chipText`); else nil. Texts joined by interpolation are a
+    /// localized key, whose format SwiftUI scans each time it lays the row out (backlog #1818).
+    static func joined(_ pieces: [Piece], keys: Font?) -> AttributedString? {
+        var out = AttributedString()
+        for piece in pieces {
+            guard case .text(let a) = piece, !a.runs[TagChipKey.self, CodeSpanKey.self].contains(where: { $0.0 != nil || $0.1 != nil }) else { return nil }
+            out += keys.map { RowFace.keyed(a, $0) } ?? a
+        }
+        return out
     }
 
     /// What a row's text is drawn from, in order: its text, and a mark
@@ -137,7 +151,7 @@ nonisolated enum RowText {
             add(node.title, AttributedString(node.title))
         }
         if showTags, let names = node.tags, !names.isEmpty {
-            out.append(.text(tagChips(names, tags: tags)))
+            out.append(.text(tagChips(names, tags: tags, links: true)))
         }
         return out
     }
@@ -203,7 +217,7 @@ nonisolated enum RowText {
     /// chips' gap before the first left out, so the line starts with a chip. Nil with no tags.
     static func chips(_ names: [String]?, of tags: [String: Tag]) -> AttributedString? {
         guard let names, !names.isEmpty else { return nil }
-        var out = tagChips(names, tags: tags)
+        var out = tagChips(names, tags: tags, links: true)
         out.removeSubrange(out.startIndex..<out.characters.index(out.startIndex, offsetBy: 1))
         return out
     }
@@ -245,7 +259,11 @@ nonisolated enum RowText {
     /// of a font of its own, so a chip stays text and wraps with the row
     /// (your answer of 2026-11-15). Each chip carries `TagChipKey`, and
     /// `TagChipGrounds` draws its ground with round corners (backlog #1777).
-    static func tagChips(_ names: [String], tags: [String: Tag]) -> AttributedString {
+    ///
+    /// With `links`, a chip opens its tag's page, as a link in the text opens its node
+    /// (`url(of:)`), and keeps its look: the ink and ground are set, so the link adds none
+    /// (backlog #1891). A tag the snapshot doesn't name has no page, and its chip leaves a tap to the row.
+    static func tagChips(_ names: [String], tags: [String: Tag], links: Bool = false) -> AttributedString {
         var out = AttributedString()
         var gap = AttributedString(" ")
         gap.font = Face.tagIcon(.footnote)
@@ -260,6 +278,7 @@ nonisolated enum RowText {
             label.font = Face.text(.footnote, weight: .medium)
             var chip = pad + icon + label + pad
             chip.foregroundColor = paint.text
+            if links, let id = tags[name]?.id { chip.link = url(of: id) }
             chip[TagChipKey.self] = TagChip(index: index, ground: paint.ground)
             out += chip
         }
