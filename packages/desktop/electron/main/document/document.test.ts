@@ -609,4 +609,39 @@ describe("the reader's calendar", () => {
       rmSync(dir, { recursive: true, force: true })
     }
   })
+
+  // Backlog #1861: a row that goes to the trash, or comes back, keeps its
+  // links in the index, so no link changes. The day its link alone held is
+  // left out of the files meanwhile, and the document follows.
+  it('leaves out a day a link alone holds while the row that links to it is in the trash, and keeps it once the row is back (#1861)', async () => {
+    const { createBlock } = await import('../services/block-edits.js')
+    const { getOrCreateDate } = await import('../services/calendar-dates.js')
+    const HOME = '00000000-0000-0000-0000-000000000008'
+    await withDocument(({ ctx, doc }) => {
+      const step = (name: string, write: () => void) => {
+        write()
+        doc.changed()
+        doc.settle()
+        expect(differences(documentState(doc.store), indexState(ctx.db)), name).toEqual([])
+      }
+      let day = ''
+      let row = ''
+      step('an empty day made', () => {
+        day = getOrCreateDate(ctx, 2026, 10, 3).dayId
+      })
+      expect(documentState(doc.store).blocks[day], 'an empty day is left out').toBeUndefined()
+      step('a row linking to it', () => {
+        row = createBlock(ctx, `See [[id:${day}][that day]]`, null, HOME, 'zz').block.id
+      })
+      expect(documentState(doc.store).blocks[day], 'the link holds the day').toBeDefined()
+      step('the row trashed', () => {
+        trashBlock(ctx, row)
+      })
+      expect(documentState(doc.store).blocks[day], 'a link from the trash holds nothing').toBeUndefined()
+      step('the row restored', () => {
+        restoreBlock(ctx, row)
+      })
+      expect(documentState(doc.store).blocks[day], 'the link holds the day again').toBeDefined()
+    })
+  })
 })
