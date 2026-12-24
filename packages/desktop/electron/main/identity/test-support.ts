@@ -198,10 +198,19 @@ export async function approveNew(holder: TestComputer, asker: TestComputer): Pro
   return state.device
 }
 
-/** The next start of the app on `computer`'s app data: a new service on the store `keystore.json` records. */
-export async function restart(computer: TestComputer, options: ComputerOptions): Promise<IdentityService> {
+/**
+ * The next start of the app on `computer`'s app data: a new service on the
+ * store `keystore.json` records. The system's store is a new fake, which
+ * can't open what the first sealed (a reset key store), unless a test gives
+ * `safeStorage` to keep the keys.
+ */
+export async function restart(
+  computer: TestComputer,
+  options: ComputerOptions,
+  safeStorage: FakeSafeStorage = new FakeSafeStorage(),
+): Promise<IdentityService> {
   const recorded = readKeystore(computer.dir)
-  const store = await chooseStore({ recorded: recorded === UNREADABLE ? null : recorded, safeStorage: new FakeSafeStorage(), platform: 'darwin', env: {} })
+  const store = await chooseStore({ recorded: recorded === UNREADABLE ? null : recorded, safeStorage, platform: 'darwin', env: {} })
   return serviceOn(computer.dir, store, options)
 }
 

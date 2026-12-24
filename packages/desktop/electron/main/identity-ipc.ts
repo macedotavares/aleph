@@ -125,7 +125,7 @@ function register(): void {
   route<IdentityResult<{ words: string[] }>>('identity:sheet', UNAVAILABLE, (s) => s.sheet())
   route<IdentityResult<{ ask: number[] }>>('identity:challenge', UNAVAILABLE, (s) => s.challenge())
   route<IdentityResult>('identity:confirm-sheet', UNAVAILABLE, (s, [answers]) => s.confirmSheet(listOf(answers)))
-  route<IdentityResult>('identity:recover', UNAVAILABLE, (s, [text, passphrase]) => s.recover(String(text), textOrNull(passphrase)))
+  route<IdentityResult>('identity:recover', UNAVAILABLE, (s, [text, passphrase, other]) => s.recover(String(text), textOrNull(passphrase), other === true))
   route<IdentityResult>('identity:ask', UNAVAILABLE, (s) => s.ask())
   route<IdentityResult>('identity:cancel-ask', UNAVAILABLE, (s) => s.cancelAsk())
   route<IdentityResult<{ name: string }>>('identity:approve', UNAVAILABLE, (s, [words]) => s.approve(listOf(words)))

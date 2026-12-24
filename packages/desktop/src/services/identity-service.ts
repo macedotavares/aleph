@@ -69,7 +69,8 @@ export const createIdentity = (passphrase: string | null): Promise<IdentityResul
 export const identitySheetWords = (): Promise<IdentityResult<{ words: string[] }>> => ipc.identitySheet()
 export const sheetChallenge = (): Promise<IdentityResult<{ ask: number[] }>> => ipc.identityChallenge()
 export const confirmSheet = (answers: string[]): Promise<IdentityResult> => thenRefresh(ipc.identityConfirmSheet(answers))
-export const recoverIdentity = (text: string, passphrase: string | null): Promise<IdentityResult> => thenRefresh(ipc.identityRecover(text, passphrase))
+export const recoverIdentity = (text: string, passphrase: string | null, other: boolean): Promise<IdentityResult> =>
+  thenRefresh(ipc.identityRecover(text, passphrase, other))
 export const askToJoin = (): Promise<IdentityResult> => thenRefresh(ipc.identityAsk())
 export const cancelAsking = (): Promise<IdentityResult> => thenRefresh(ipc.identityCancelAsk())
 /** Approves the computer that shows `words`, its request's word first. The result names the computer. */

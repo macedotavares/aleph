@@ -3,7 +3,7 @@
 // identity's view: a key in fours, a device's line, and what each refusal
 // says. The page and the dialogs draw them; nothing here holds a secret.
 
-import { DAY_NAMES, MONTH_NAMES, type DevicePlatform, type IdentityDevice, type IdentityFailure } from '@aleph/shared'
+import { DAY_NAMES, MONTH_NAMES, type DevicePlatform, type IdentityDevice, type IdentityFailure, type IdentityResult } from '@aleph/shared'
 import { dayName } from './device-line.js'
 
 // Made once, as lib/device-line.ts's.
@@ -94,3 +94,21 @@ export function approvalLine(reason: IdentityFailure, triesLeft?: number): strin
       return failureLine(reason)
   }
 }
+
+/** What a refused recovery held the typed key against: the computer's own identity, or the open workspace's. */
+export type OtherIdentity = NonNullable<Extract<IdentityResult, { ok: false }>['other']>
+
+/** The error line when the typed words belong to another identity than the one they were held against. */
+export const otherIdentityLine = (other: OtherIdentity): string =>
+  `These words belong to a different identity from this ${other.of === 'computer' ? 'computer’s' : 'workspace’s'}. One wrong word can do that, so check each one against the paper.`
+
+/** The two keys the recovery dialog shows, in fours: the typed words', and the other identity's unless the workspace names no single one. */
+export function otherIdentityKeys(other: OtherIdentity): Array<{ label: string; key: string }> {
+  const typed = { label: 'These words', key: keyInFours(other.typed) }
+  if (other.expected === null) return [typed]
+  return [typed, { label: other.of === 'computer' ? 'This computer' : 'This workspace', key: keyInFours(other.expected) }]
+}
+
+/** What going on does, under the two keys. */
+export const OTHER_IDENTITY_NOTE =
+  'If the words are right, you can use this identity here. Aleph then replaces what this computer keeps of the other one, its copy of that identity’s key included.'

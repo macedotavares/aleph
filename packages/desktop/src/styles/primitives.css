@@ -2347,6 +2347,20 @@
   animation: aleph-fade-in var(--motion-base) var(--ease-out);
 }
 
+/* The two keys a recovery that made another identity shows, one to a line, the
+   keys in the code face. */
+.identity-key-lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: var(--space-4) 0;
+  color: var(--ink);
+}
+
+.identity-key-value {
+  font-family: var(--font-code);
+}
+
 /* The recovery sheet: four columns of six, read down each column, a word's
    number before it in the same face and size on the same baseline, so the
    two share their capitals' centre. The words can't be selected (D14). The

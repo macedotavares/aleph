@@ -290,7 +290,7 @@ describe('identity recovery', () => {
 
     const c = computer('Ana’s new desktop')
     const typed = words.map((word, index) => `${index + 1}. ${word.toUpperCase()}`).join('\n')
-    expect(await c.service.recover(typed, null)).toEqual({ ok: true })
+    expect(await c.service.recover(typed, null, false)).toEqual({ ok: true })
     const onC = viewIn(await c.service.state(), 'ready')
     expect(onC).toMatchObject({ person, holdsKey: true, sheetConfirmed: true, canShare: true })
     expect(onC.devices.map((row) => row.name)).toEqual(['Ana’s new desktop', 'Ana’s desktop'])
@@ -307,9 +307,14 @@ describe('identity recovery', () => {
     const { computer } = world()
     const c = computer('Ana’s new desktop')
     const zeros = wordsOf(new Uint8Array(32))
-    expect(await c.service.recover(zeros.slice(1).join(' '), null)).toEqual({ ok: false, reason: 'word-count' })
-    expect(await c.service.recover([...zeros.slice(0, 23), 'abandn'].join(' '), null)).toEqual({ ok: false, reason: 'unknown-word', word: 24, text: 'abandn' })
-    expect(await c.service.recover([...zeros.slice(0, 23), 'abandon'].join(' '), null)).toEqual({ ok: false, reason: 'checksum' })
+    expect(await c.service.recover(zeros.slice(1).join(' '), null, false)).toEqual({ ok: false, reason: 'word-count' })
+    expect(await c.service.recover([...zeros.slice(0, 23), 'abandn'].join(' '), null, false)).toEqual({
+      ok: false,
+      reason: 'unknown-word',
+      word: 24,
+      text: 'abandn',
+    })
+    expect(await c.service.recover([...zeros.slice(0, 23), 'abandon'].join(' '), null, false)).toEqual({ ok: false, reason: 'checksum' })
     expect(readState(c.dir)).toBeNull()
   })
 
@@ -319,11 +324,11 @@ describe('identity recovery', () => {
     const b = computer('Ana’s laptop')
     const words = await setUp(a)
     await approveNew(a, b)
-    expect(await b.service.recover(wordsOf(OTHER_PERSON).join(' '), null)).toEqual({ ok: false, reason: 'other-identity' })
+    expect(await b.service.recover(wordsOf(OTHER_PERSON).join(' '), null, false)).toEqual({ ok: false, reason: 'other-identity' })
     expect(existsSync(join(b.dir, 'person.sealed'))).toBe(false)
-    expect(await b.service.recover(words.join(' '), null)).toEqual({ ok: true })
+    expect(await b.service.recover(words.join(' '), null, false)).toEqual({ ok: true })
     expect(viewIn(await b.service.state(), 'ready')).toMatchObject({ holdsKey: true, holders: 2, person: personOf(a) })
-    expect(await b.service.recover(words.join(' '), null)).toEqual({ ok: false, reason: 'exists' })
+    expect(await b.service.recover(words.join(' '), null, false)).toEqual({ ok: false, reason: 'exists' })
     // A holder now: it approves a third computer.
     const c = computer('Ana’s tablet')
     await approveNew(b, c)
@@ -342,7 +347,7 @@ describe('the holders of the key', () => {
     await approveNew(a, c)
     for (const each of [a, b, c]) expect(viewIn(await each.service.state(), 'ready').holders).toBe(1)
 
-    expect(await b.service.recover(words.join(' '), null)).toEqual({ ok: true })
+    expect(await b.service.recover(words.join(' '), null, false)).toEqual({ ok: true })
     for (const each of [b, a, c]) await each.service.tick()
     for (const each of [a, b, c]) expect(viewIn(await each.service.state(), 'ready').holders).toBe(2)
 
@@ -492,7 +497,7 @@ describe('the view in each state', () => {
     const c = computer('Ana’s copied desktop')
     cpSync(a.dir, c.dir, { recursive: true })
     expect(await c.service.state()).toEqual({ available: true, status: 'unreadable', keyStore: 'system' })
-    expect(await c.service.recover(words.join(' '), null)).toEqual({ ok: true })
+    expect(await c.service.recover(words.join(' '), null, false)).toEqual({ ok: true })
     expect(viewIn(await c.service.state(), 'ready').person).toBe(personOf(a))
 
     writeFileSync(join(a.dir, 'state.json'), '{ "v": 1, "person": ')
@@ -511,7 +516,7 @@ describe('the view in each state', () => {
     // A reset key store: a new store can't open what the first one sealed.
     const reset = await restart(a, options('Ana’s desktop'))
     expect(await reset.state()).toEqual({ available: true, status: 'unreadable', keyStore: 'system' })
-    expect(await reset.recover(words.join(' '), null)).toEqual({ ok: true })
+    expect(await reset.recover(words.join(' '), null, false)).toEqual({ ok: true })
 
     const recovered = viewIn(await reset.state(), 'ready')
     expect(recovered.devices.map((row) => [row.thisDevice, row.earlier])).toEqual([
@@ -537,7 +542,7 @@ describe('the view in each state', () => {
     const words = await setUp(a)
     const c = computer('Ana’s copied desktop')
     cpSync(a.dir, c.dir, { recursive: true })
-    expect(await c.service.recover(words.join(' '), null)).toEqual({ ok: true })
+    expect(await c.service.recover(words.join(' '), null, false)).toEqual({ ok: true })
     await c.service.tick()
     await a.service.tick()
     const desktop = viewIn(await a.service.state(), 'ready').devices.find((row) => row.thisDevice)
@@ -553,7 +558,9 @@ describe('the view in each state', () => {
     const other = computer('Bea’s desktop')
     const otherWords = await setUp(other)
     const reset = await restart(a, options('Ana’s desktop'))
-    expect(await reset.recover(otherWords.join(' '), null)).toEqual({ ok: true })
+    // Held against the computer's own identity, these words stop first; going on starts the typed identity with nothing kept of the other.
+    expect(await reset.recover(otherWords.join(' '), null, false)).toMatchObject({ ok: false, reason: 'other-identity' })
+    expect(await reset.recover(otherWords.join(' '), null, true)).toEqual({ ok: true })
     const state = readState(a.dir)
     expect(state !== null && state !== UNREADABLE && state.earlier).toEqual([])
     expect(viewIn(await reset.state(), 'ready').devices.filter((row) => row.earlier)).toEqual([])
@@ -700,7 +707,7 @@ describe('names planted in the folder', () => {
     const laptop = await approveNew(a, b)
     await approveNew(a, c)
     for (const folder of ['removals', 'holders']) for (let n = 0; n < 210; n++) plant(ws, [personOf(a), folder, `${lowKey(n)}.json`], {})
-    expect(await c.service.recover(words.join(' '), null)).toEqual({ ok: true })
+    expect(await c.service.recover(words.join(' '), null, false)).toEqual({ ok: true })
     expect(await a.service.remove(laptop)).toEqual({ ok: true })
     for (const each of [a, c, a]) await each.service.tick()
     const onC = viewIn(await c.service.state(), 'ready')

@@ -162,7 +162,7 @@ describe('a call', () => {
     await service.unlockIdentity('a passphrase')
     await service.createIdentity(null)
     await service.confirmSheet(['a', 'b', 'c'])
-    await service.recoverIdentity('abandon ability', null)
+    await service.recoverIdentity('abandon ability', null, false)
     await service.askToJoin()
     await service.cancelAsking()
     await service.removeDevice(DEVICE)

@@ -70,9 +70,13 @@ export class IdentityService {
     }, false)
   }
 
-  /** `identity:state`: a tick, then the view. */
+  /**
+   * `identity:state`: a tick, then the view. A key store that refused once is
+   * tried again here, each time the page asks, and never by the timer's tick.
+   */
   state(): Promise<IdentityView> {
     return this.#run(async () => {
+      if (this.#ctx.memory.deviceOpens === false) this.#ctx.memory.deviceOpens = null
       await tick(this.#ctx)
       const view = await viewOf(this.#ctx)
       this.#seen = fingerprint(view)
@@ -113,8 +117,8 @@ export class IdentityService {
   }
 
   /** `identity:recover`. */
-  recover(text: string, passphrase: string | null): Promise<IdentityResult> {
-    return this.#refused(() => recover(this.#ctx, text, passphrase))
+  recover(text: string, passphrase: string | null, other: boolean): Promise<IdentityResult> {
+    return this.#refused(() => recover(this.#ctx, text, passphrase, other))
   }
 
   /** `identity:ask`. */

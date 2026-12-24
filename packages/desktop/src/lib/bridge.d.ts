@@ -159,7 +159,7 @@ declare global {
       identitySheet(): Promise<IdentityResult<{ words: string[] }>>
       identityChallenge(): Promise<IdentityResult<{ ask: number[] }>>
       identityConfirmSheet(answers: string[]): Promise<IdentityResult>
-      identityRecover(text: string, passphrase: string | null): Promise<IdentityResult>
+      identityRecover(text: string, passphrase: string | null, other: boolean): Promise<IdentityResult>
       identityAsk(): Promise<IdentityResult>
       identityCancelAsk(): Promise<IdentityResult>
       identityApprove(words: string[]): Promise<IdentityResult<{ name: string }>>

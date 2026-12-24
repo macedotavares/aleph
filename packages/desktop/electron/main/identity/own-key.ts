@@ -16,7 +16,7 @@
 // and the sheet's own channel on a computer that holds the key.
 
 import { randomInt } from 'node:crypto'
-import { RECOVERY_WORD_COUNT, type DeviceRecord, type IdentityResult } from '@aleph/shared'
+import { RECOVERY_WORD_COUNT, type DeviceRecord, type IdentityResult, type PublicKeyHex } from '@aleph/shared'
 import { makeDeviceStatement, makeHolder, newSeed, publicKeyOf, Secret, seedOf, wordsOf } from '@aleph/identity'
 import { forgetRequest } from './asking.js'
 import {
@@ -24,6 +24,7 @@ import {
   isRefusal,
   isRemoved,
   localNow,
+  personBefore,
   readLocal,
   refuse,
   storeForNew,
@@ -33,6 +34,7 @@ import {
   type Local,
   type Refusal,
 } from './context.js'
+import { folderIdentityOf } from './folder-identity.js'
 import type { KeyStore } from './key-store.js'
 import { removeSealed, writeKeystore, writeKnown, writeSealed, writeState } from './store.js'
 
@@ -142,13 +144,34 @@ async function keepKeyHere(ctx: Context, local: Identity, person: Secret, passph
 }
 
 /**
+ * Holds the typed key against what this computer knows before a recovery
+ * writes anything (docs/plans/n1-review2-fixes.md, DF6): the person its
+ * `state.json` names, else the open workspace's folder, where the typed key
+ * should have a record or the folder should hold no identity. One wrong word
+ * in 24 still makes a valid sheet about once in 256 slips. Null when they
+ * agree or there is nothing to hold it against, else the refusal that shows
+ * both keys.
+ */
+function disagreement(ctx: Context, typed: PublicKeyHex): Refusal | null {
+  const before = personBefore(ctx.dir)
+  if (before !== null) return before === typed ? null : refuse('other-identity', { other: { typed, expected: before, of: 'computer' } })
+  const carrier = ctx.carrier()
+  if (carrier === null || carrier.listRecords(typed).length > 0) return null
+  const made = folderIdentityOf(carrier)
+  return made === null ? null : refuse('other-identity', { other: { typed, expected: made.person, of: 'workspace' } })
+}
+
+/**
  * Brings the identity back from the typed sheet. On a computer with no
  * identity, or one that can't be read or was removed, the words make the
  * person's key and a new device key, and the sheet counts as confirmed. On
  * an approved computer without the key, the words must be its person's, and
- * the computer becomes one that holds it.
+ * the computer becomes one that holds it. Elsewhere, words that make another
+ * identity than the computer's or the workspace's write nothing and answer
+ * both keys, until the person sends them again with `other` true, which
+ * starts the typed identity here with nothing kept of the other.
  */
-export async function recover(ctx: Context, text: string, passphrase: string | null): Promise<IdentityResult> {
+export async function recover(ctx: Context, text: string, passphrase: string | null, other: boolean): Promise<IdentityResult> {
   const seed = seedOf(text)
   if (!(seed instanceof Uint8Array)) {
     const { reason, word, text: typed } = seed
@@ -158,10 +181,13 @@ export async function recover(ctx: Context, text: string, passphrase: string | n
   try {
     const local = await localNow(ctx)
     if (standing(local)) return await keepKeyHere(ctx, local, person, passphrase)
+    const typed = person.use(publicKeyOf)
+    const differs = other ? null : disagreement(ctx, typed)
+    if (differs !== null) return differs
     const store = await storeForNew(ctx.store, passphrase)
     if (isRefusal(store)) return store
     // The device key the data held is not removed by itself: it may be another computer's, whose data was copied here (Remove asks first).
-    return await startWith(ctx, store, person, true, heldBefore(ctx.dir, person.use(publicKeyOf)))
+    return await startWith(ctx, store, person, true, heldBefore(ctx.dir, typed))
   } finally {
     person.wipe()
   }

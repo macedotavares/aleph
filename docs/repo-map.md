@@ -48,10 +48,10 @@ Showing 50 of 880, most imported first.
 - `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 16 files
 - `ValuesMode` (type) packages/shared/src/types/block.ts, 16 files
 - `ERRORS` (const) packages/shared/src/formula/values.ts, 15 files
+- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 15 files
 - `ReferenceEntry` (interface) packages/shared/src/types/block.ts, 15 files
 - `canonicalTagName` (function) packages/shared/src/tag-name.ts, 15 files
 - `FormulaResult` (type) packages/shared/src/types/formula.ts, 14 files
-- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 14 files
 - `calendarLabel` (function) packages/shared/src/calendar-names.ts, 14 files
 - `labelOf` (function) packages/shared/src/row-text.ts, 14 files
 - `GraphSnapshot` (interface) packages/shared/src/types/snapshot.ts, 13 files
@@ -133,7 +133,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1914, most imported first.
+Showing 60 of 1915, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 158 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 144 files
@@ -198,7 +198,7 @@ Showing 60 of 1914, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2078, most imported first.
+Showing 60 of 2082, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 150 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 59 files

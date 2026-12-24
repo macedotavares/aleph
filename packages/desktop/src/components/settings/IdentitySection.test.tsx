@@ -289,11 +289,31 @@ describe('Settings › Identity', () => {
     expect(called(bridge)).toEqual(['identityForgetKey'])
   })
 
-  it('with keys it can’t read, offers the recovery sheet', async () => {
-    await page({ available: true, status: 'unreadable', keyStore: 'system' })
-    expect(screen.getByText('Aleph can’t read the keys on this computer. Your recovery sheet brings them back.')).toBeTruthy()
+  it('with keys it can’t read, offers to try again and to use the recovery sheet, and Try again asks for the state', async () => {
+    const bridge = await page({ available: true, status: 'unreadable', keyStore: 'system' })
+    expect(
+      screen.getByText(
+        'Aleph can’t read the keys on this computer. If the system’s key store was locked or refused Aleph, try again. If it still can’t, your recovery sheet brings them back.',
+      ),
+    ).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Use a recovery sheet' }).className).toMatch(/btn--primary/)
+    expect(screen.getByRole('button', { name: 'Try again' }).className).not.toMatch(/btn--primary/)
+    bridge.view = READY_VIEW
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await settle()
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+    expect(screen.getByText('Checked. Show it again to print a new copy.')).toBeTruthy()
+    bridge.view = { available: true, status: 'unreadable', keyStore: 'system' }
+    await act(async () => {
+      await identityCalls.refresh()
+    })
     fireEvent.click(screen.getByRole('button', { name: 'Use a recovery sheet' }))
     expect(screen.getByRole('alertdialog').textContent).toContain('Use your recovery sheet')
+  })
+
+  it('with no identity and a workspace that holds none, draws no empty actions strip', async () => {
+    await page(NONE_VIEW)
+    expect(document.querySelector('.settings-group-actions')).toBeNull()
   })
 
   it('with the key store not answering, says so and tries again', async () => {

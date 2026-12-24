@@ -67,6 +67,7 @@ export interface Refusal {
   word?: number
   text?: string
   triesLeft?: number
+  other?: { typed: PublicKeyHex; expected: PublicKeyHex | null; of: 'computer' | 'workspace' }
 }
 
 export const refuse = (reason: IdentityFailure, more: Omit<Refusal, 'ok' | 'reason'> = {}): Refusal => ({ ok: false, reason, ...more })
@@ -207,6 +208,16 @@ export function heldBefore(dir: string, person: PublicKeyHex): HeldBefore | null
   if (!verifyStatement(statement) || statement.subject !== state.device || statement.issuer !== person) return null
   const known = trustedKnown(readKnown(dir), person)
   return { known, earlier: [...new Set([...state.earlier, state.device])].filter((device) => !isRemoved(known, device)) }
+}
+
+/**
+ * The person `state.json` names, whenever the file reads as a state, whatever
+ * the key store or the rest of the data does: what a recovery holds the typed
+ * key against. Null with no state, or one that doesn't read.
+ */
+export function personBefore(dir: string): PublicKeyHex | null {
+  const state = readState(dir)
+  return state === null || state === UNREADABLE ? null : state.person
 }
 
 /** Whether `known` holds a removal of `device`. Every entry of a trusted set verified. */

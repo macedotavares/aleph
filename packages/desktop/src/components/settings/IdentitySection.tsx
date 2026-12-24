@@ -300,11 +300,11 @@ function NonePage({ view, actions }: { view: None; actions: Actions }) {
     <SettingsPage lead={NONE_NOTE}>
       <SettingsGroup
         actions={
-          made !== null && (
+          made !== null ? (
             <Button variant="text" disabled={actions.busy} onClick={actions.anew}>
               Start a new identity
             </Button>
-          )
+          ) : undefined
         }
       >
         <SettingsRow label="Your identity" description={folderNote(made)}>
@@ -425,12 +425,31 @@ function ReadyPage({ view, actions }: { view: Ready; actions: Actions }) {
   )
 }
 
-/** A state with one note and one button: removed, the keys unreadable, the key store not answering. */
-function NotePage({ label, note, button, onPress, busy }: { label: string; note: string; button: string; onPress: () => void; busy: boolean }) {
+/** A state with one note and its button, and sometimes another beside it: removed, the keys unreadable, the key store not answering. */
+function NotePage({
+  label,
+  note,
+  button,
+  onPress,
+  busy,
+  also,
+}: {
+  label: string
+  note: string
+  button: string
+  onPress: () => void
+  busy: boolean
+  also?: { button: string; onPress: () => void }
+}) {
   return (
     <SettingsPage>
       <SettingsGroup>
         <SettingsRow label={label} description={note}>
+          {also !== undefined && (
+            <Button disabled={busy} onClick={also.onPress}>
+              {also.button}
+            </Button>
+          )}
           <Button variant="primary" disabled={busy} onClick={onPress}>
             {button}
           </Button>
@@ -479,10 +498,11 @@ function IdentityPage({ view, actions }: { view: Exclude<IdentityView, { availab
       return (
         <NotePage
           label="Your key"
-          note="Aleph can’t read the keys on this computer. Your recovery sheet brings them back."
+          note="Aleph can’t read the keys on this computer. If the system’s key store was locked or refused Aleph, try again. If it still can’t, your recovery sheet brings them back."
           button="Use a recovery sheet"
           onPress={actions.recover(false)}
           busy={actions.busy}
+          also={{ button: 'Try again', onPress: actions.retry }}
         />
       )
     case 'unavailable':

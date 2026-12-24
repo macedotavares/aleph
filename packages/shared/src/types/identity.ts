@@ -143,4 +143,14 @@ export type IdentityFailure =
   | 'unknown-device'
   | 'exists'
 /** The answer of every identity channel. A wrong word or passphrase is a result with a reason and never a thrown error. */
-export type IdentityResult<T = object> = ({ ok: true } & T) | { ok: false; reason: IdentityFailure; word?: number; text?: string; triesLeft?: number }
+export type IdentityResult<T = object> =
+  | ({ ok: true } & T)
+  | {
+      ok: false
+      reason: IdentityFailure
+      word?: number
+      text?: string
+      triesLeft?: number
+      /** With `other-identity` from a recovery: the key the typed words make, and the identity they were held against. Both keys are public. */
+      other?: { typed: PublicKeyHex; expected: PublicKeyHex | null; of: 'computer' | 'workspace' }
+    }

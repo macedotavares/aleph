@@ -11,7 +11,8 @@ export const identityCreate = (passphrase: string | null): Promise<IdentityResul
 export const identitySheet = (): Promise<IdentityResult<{ words: string[] }>> => window.aleph.identitySheet()
 export const identityChallenge = (): Promise<IdentityResult<{ ask: number[] }>> => window.aleph.identityChallenge()
 export const identityConfirmSheet = (answers: string[]): Promise<IdentityResult> => window.aleph.identityConfirmSheet(answers)
-export const identityRecover = (text: string, passphrase: string | null): Promise<IdentityResult> => window.aleph.identityRecover(text, passphrase)
+export const identityRecover = (text: string, passphrase: string | null, other: boolean): Promise<IdentityResult> =>
+  window.aleph.identityRecover(text, passphrase, other)
 export const identityAsk = (): Promise<IdentityResult> => window.aleph.identityAsk()
 export const identityCancelAsk = (): Promise<IdentityResult> => window.aleph.identityCancelAsk()
 export const identityApprove = (words: string[]): Promise<IdentityResult<{ name: string }>> => window.aleph.identityApprove(words)

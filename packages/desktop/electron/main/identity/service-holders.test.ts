@@ -72,7 +72,7 @@ async function removedHolder() {
   const laptop = computer('Ana’s laptop')
   const words = await setUp(desktop)
   const laptopKey = await approveNew(desktop, laptop)
-  expect(await laptop.service.recover(words.join(' '), null)).toEqual({ ok: true })
+  expect(await laptop.service.recover(words.join(' '), null, false)).toEqual({ ok: true })
   for (const each of [laptop, desktop]) await each.service.tick()
   now += 60_000
   expect(await desktop.service.remove(laptopKey)).toEqual({ ok: true })
@@ -161,7 +161,7 @@ describe('who holds the key', () => {
     const laptopKey = await approveNew(desktop, laptop)
     const row = async (on: TestComputer) => viewIn(await on.service.state(), 'ready').devices.find((each) => each.device === laptopKey)
     expect(await row(desktop)).toMatchObject({ holdsKey: false })
-    expect(await laptop.service.recover(words.join(' '), null)).toEqual({ ok: true })
+    expect(await laptop.service.recover(words.join(' '), null, false)).toEqual({ ok: true })
     for (const each of [laptop, desktop]) await each.service.tick()
     for (const each of [desktop, laptop]) expect(await row(each)).toMatchObject({ holdsKey: true })
     expect((await row(desktop))?.removedAt).toBeNull()
@@ -210,7 +210,7 @@ describe('who holds the key', () => {
     const words = await setUp(desktop)
     const earlier = deviceOf(desktop)
     const reset = await restart(desktop, options('Ana’s desktop'))
-    expect(await reset.recover(words.join(' '), null)).toEqual({ ok: true })
+    expect(await reset.recover(words.join(' '), null, false)).toEqual({ ok: true })
     const view = viewIn(await reset.state(), 'ready')
     expect(view.devices.find((row) => row.device === earlier)).toMatchObject({ earlier: true, holdsKey: true })
     // The earlier key may be gone for good, so this computer counts as the one holder: the page shows "Your key is on this computer alone".

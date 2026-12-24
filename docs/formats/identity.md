@@ -341,6 +341,17 @@ page says when this computer alone holds it. The desktop picks the key
 store once the app is ready, because the operating system's store reports itself
 unavailable before then.
 
+Before a recovery writes anything, the computer holds the key that the typed words
+make against the person its `state.json` names. When it has no state that reads, it
+holds the key against the open workspace's folder: the typed key should have a
+record there, or the folder should hold no identity. When they disagree it writes
+nothing and shows both keys, because one wrong word still makes a valid sheet about
+once in 256 slips. It goes on only at its person's second word, and then starts as
+the typed identity with nothing kept of the other.
+
+A key store that refused once is asked again each time the Identity page asks for
+the state, and never by the timer.
+
 ## What the folder tells its readers
 
 The folder's documents are public material, and whoever can read the workspace

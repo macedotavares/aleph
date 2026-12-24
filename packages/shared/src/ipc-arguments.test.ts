@@ -142,10 +142,12 @@ describe('the identity channels', () => {
     expect(refused('identity:create', 'a passphrase')).toBeNull()
     expect(refused('identity:create', 5)).not.toBeNull()
     expect(refused('identity:create')).not.toBeNull()
-    expect(refused('identity:recover', 'one two three', null)).toBeNull()
-    expect(refused('identity:recover', 'one two three', 'a passphrase')).toBeNull()
-    expect(refused('identity:recover', 3, null)).not.toBeNull()
-    expect(refused('identity:recover', 'one two three', 4)).not.toBeNull()
+    expect(refused('identity:recover', 'one two three', null, false)).toBeNull()
+    expect(refused('identity:recover', 'one two three', 'a passphrase', true)).toBeNull()
+    expect(refused('identity:recover', 3, null, false)).not.toBeNull()
+    expect(refused('identity:recover', 'one two three', 4, false)).not.toBeNull()
+    expect(refused('identity:recover', 'one two three', null)).not.toBeNull()
+    expect(refused('identity:recover', 'one two three', null, 'yes')).not.toBeNull()
   })
 
   it('take lists of words, and a device by its key', () => {

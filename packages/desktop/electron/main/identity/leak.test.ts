@@ -120,7 +120,7 @@ describe('what leaves the key store', () => {
     // Removing, then recovering on a third computer.
     now += 60_000
     expect(await a.service.remove(device)).toEqual({ ok: true })
-    expect(await c.service.recover(made.words.join(' '), PASSPHRASE)).toEqual({ ok: true })
+    expect(await c.service.recover(made.words.join(' '), PASSPHRASE, false)).toEqual({ ok: true })
     for (const computer of [a, b, c]) await computer.service.tick()
 
     const person = seedOf(made.words.join(' '))
