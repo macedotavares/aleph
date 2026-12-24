@@ -2,6 +2,7 @@ import { defaultRangeExtractor, useVirtualizer, type Range, type VirtualItem } f
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type Ref } from 'react'
 import { ROW_WANTED_EVENT, useOutlinerContext } from '../../contexts/OutlinerContext.js'
 import { outlineScroller } from '../../lib/edge-scroll.js'
+import { followOutlineScroll } from '../../lib/outline-scroll.js'
 import { OVERSCAN_ROWS, ROW_ESTIMATE_PX, spanByDistance, windowIndexes } from '../../lib/row-window.js'
 import { RowsModel } from '../../lib/visible-rows.js'
 import { present } from '@aleph/shared'
@@ -205,6 +206,20 @@ export function RowWindow(props: RowWindowProps) {
     snapshot: () => virtualizer.takeSnapshot(),
     sizeOf: (index) => virtualizer.measurementsCache[index]?.size ?? estimateOf(index),
   }), [virtualizer, estimateOf])
+
+  // A move made in code (`scrollOutlineTo`, writing mode's typewriter scroll)
+  // joins the adjustments not yet applied, so a correction in the same frame
+  // starts from where the scroller stands and keeps the move. A reveal still
+  // aiming at its row stops: the move is the newer wish. The next scroll
+  // event sets the offset and the range as for any scroll.
+  useEffect(() => {
+    const scroller = getScrollElement()
+    if (scroller === null) return
+    return followOutlineScroll(scroller, (top) => {
+      virtualizer.cancelScroll()
+      virtualizer.scrollAdjustments = top - (virtualizer.scrollOffset ?? top)
+    })
+  }, [getScrollElement, virtualizer])
 
   // The offset, measured as the list mounts and whenever the scroller's
   // content changes height: the title's tags, an opened properties table

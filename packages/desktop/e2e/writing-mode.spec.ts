@@ -2,11 +2,15 @@
 // shows its node alone. The sidebar, the titlebar and the side pane fade out
 // and stay mounted, inert; the page's furniture goes; the same command, the
 // View menu's item and Escape bring it back as it was, and a relaunch opens
-// outside it.
+// outside it. Part 2, typewriter scrolling: the caret's line stays at 45% of
+// the window's height in every painted frame as Enter makes rows and a
+// paragraph wraps, on a short page and on one of 1,200 rows; a click and a
+// scroll by hand move nothing until the next key; the first and last rows
+// reach the line; going out keeps the line where it stands on screen.
 
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
-import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
+import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG, type Workspace } from './workspace.js'
 import { editorWithText } from './rows.js'
 import { drawer } from '../test-support/org-headings.js'
 
@@ -212,6 +216,326 @@ test('the key a person gives it in Settings runs it', async () => {
     await expect(page.locator(MODE)).toHaveCount(1)
     await page.keyboard.press('ControlOrMeta+Shift+J')
     await expect(page.locator(MODE)).toHaveCount(0)
+  } finally {
+    await ws.close()
+  }
+})
+
+// ── Typewriter scrolling (part 2) ────────────────────────────────────────────
+
+const ROWS = 40
+const rowId = (i: number) => `wm130000-0000-4000-b000-${String(i).padStart(12, '0')}`
+const PAGE_OF_ROWS = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}${Array.from({ length: ROWS }, (_, i) => `*** Mooring ${i + 1}\n${drawer(rowId(i + 1))}`).join('')}`
+
+const LONG = 'wm130000-0000-4000-c000-000000000001'
+const longId = (i: number) => `wm130000-0000-4000-d000-${String(i).padStart(12, '0')}`
+function longPage(n: number): string {
+  let out = `* Root\n${drawer('00000000-0000-0000-0000-000000000001')}** Home\n${drawer('00000000-0000-0000-0000-000000000008')}`
+  out += `*** See [[id:${LONG}][The long page]]\n${drawer(longId(0))}*** The long page\n${drawer(LONG)}`
+  for (let i = 1; i <= n; i++) out += `**** Row ${i}\n${drawer(longId(i))}`
+  return out
+}
+
+const PAGE = '.app-main:not(.app-main--side)'
+const PARAGRAPH =
+  'The tide came in over the flats while the boats swung on their chains, and the harbour master walked the quay counting hulls against the list he kept in his coat, '.repeat(
+    3,
+  )
+
+/** One painted frame: where the caret's line stood, and where it ought to. */
+interface LineFrame {
+  /** The caret line's middle, in client pixels; null with no caret in the page. */
+  mid: number | null
+  /** 45% of the window's height. */
+  at: number
+  scroll: number
+}
+
+declare global {
+  interface Window {
+    /** The frames `startLineFrames` has read so far. */
+    lineFrames?: LineFrame[]
+    stopLineFrames?: () => void
+  }
+}
+
+/**
+ * Starts reading every painted frame: a 1 px probe changes width on every
+ * animation frame, and a ResizeObserver made last reads the caret's line once
+ * the frame's layout is done, just before it paints. The line is read as the
+ * app reads it: the character after the caret, else the one before, else the
+ * empty row's own box.
+ */
+async function startLineFrames(page: Page): Promise<void> {
+  await page.evaluate((selector) => {
+    const frames: LineFrame[] = []
+    const side = (node: Node, offset: number, after: boolean): DOMRect | null => {
+      const r = document.createRange()
+      if (node.nodeType === Node.TEXT_NODE) {
+        const length = (node as Text).length
+        if (after ? offset >= length : offset <= 0) return null
+        r.setStart(node, after ? offset : offset - 1)
+        r.setEnd(node, after ? offset + 1 : offset)
+      } else {
+        const child = node.childNodes[after ? offset : offset - 1]
+        if (child === undefined) return null
+        r.selectNode(child)
+      }
+      const rects = [...r.getClientRects()].filter((b) => b.height > 0)
+      return (after ? rects[0] : rects[rects.length - 1]) ?? null
+    }
+    const read = (): LineFrame => {
+      const main = document.querySelector<HTMLElement>(selector)
+      const el = document.activeElement
+      const sel = window.getSelection()
+      const at = window.innerHeight * 0.45
+      const scroll = main?.scrollTop ?? 0
+      if (!(el instanceof HTMLElement) || !el.isContentEditable || main === null || !main.contains(el) || !sel?.focusNode || !el.contains(sel.focusNode))
+        return { mid: null, at, scroll }
+      const box = side(sel.focusNode, sel.focusOffset, true) ?? side(sel.focusNode, sel.focusOffset, false) ?? el.getBoundingClientRect()
+      return { mid: box.top + box.height / 2, at, scroll }
+    }
+    let going = true
+    const probe = document.createElement('div')
+    probe.style.cssText = 'position:fixed;left:-50px;top:0;width:1px;height:1px;pointer-events:none'
+    document.body.appendChild(probe)
+    const ro = new ResizeObserver(() => {
+      if (going) frames.push(read())
+    })
+    ro.observe(probe)
+    const flip = () => {
+      if (!going) return
+      probe.style.width = probe.style.width === '1px' ? '2px' : '1px'
+      requestAnimationFrame(flip)
+    }
+    requestAnimationFrame(flip)
+    window.lineFrames = frames
+    window.stopLineFrames = () => {
+      going = false
+      ro.disconnect()
+      probe.remove()
+    }
+  }, PAGE)
+}
+
+/** The frames read since `startLineFrames`, the reading stopped. */
+async function stopLineFrames(page: Page): Promise<LineFrame[]> {
+  return page.evaluate(() => {
+    window.stopLineFrames?.()
+    return window.lineFrames ?? []
+  })
+}
+
+/** How far the caret's line stood from its height in the frames that had one, at most, and how many frames had one. */
+function worst(frames: LineFrame[]): { off: number; frames: number } {
+  const lined = frames.filter((f) => f.mid !== null)
+  return { off: Math.max(0, ...lined.map((f) => Math.abs((f.mid ?? 0) - f.at))), frames: lined.length }
+}
+
+/** The caret's line now, one frame read. */
+async function lineNow(page: Page): Promise<LineFrame> {
+  await startLineFrames(page)
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+  const frames = await stopLineFrames(page)
+  return frames[frames.length - 1] ?? { mid: null, at: 0, scroll: 0 }
+}
+
+/** How far the caret's line stands from 45% of the window's height, once the page is still. */
+async function offNow(page: Page): Promise<number> {
+  const f = await lineNow(page)
+  return f.mid === null ? Infinity : Math.abs(f.mid - f.at)
+}
+
+/** A click at the end of `text`'s row, where the caret goes. */
+async function clickEnd(page: Page, text: string): Promise<void> {
+  const row = page.locator(`${PAGE} .block-editor-input`, { hasText: new RegExp(`^${text}$`) }).first()
+  const box = await row.boundingBox()
+  if (box === null) throw new Error(`no row ${text}`)
+  await row.click({ position: { x: box.width - 2, y: box.height / 2 } })
+  await expect(row).toBeFocused()
+}
+
+/** In the mode, from the caret at the end of `text`'s row, its line brought to its height. */
+async function writeFrom(page: Page, text: string): Promise<void> {
+  await clickEnd(page, text)
+  await runAction(page, 'Start writing mode')
+  await expect(page.locator(MODE)).toHaveCount(1)
+  await expect.poll(() => offNow(page)).toBeLessThanOrEqual(1)
+}
+
+/** Twenty Enters, each with a word typed after it, every frame read. */
+async function twentyEnters(page: Page): Promise<{ off: number; frames: number }> {
+  await startLineFrames(page)
+  for (let i = 1; i <= 20; i++) {
+    await page.keyboard.press('Enter')
+    await page.keyboard.type(`Line ${i}`, { delay: 15 })
+  }
+  await page.waitForTimeout(150)
+  return worst(await stopLineFrames(page))
+}
+
+/** A long page opened from Home's link. */
+async function openLongPage(ws: Workspace): Promise<void> {
+  await gotoSection(ws.page, 'Notebook')
+  await ws.page.locator('.inline-link', { hasText: 'The long page' }).click()
+  await expect(ws.page.locator(`${PAGE} .hoist-title`)).toHaveText(['The long page'])
+  await expect(ws.page.locator(`${PAGE} .block-editor-input`, { hasText: /^Row 1$/ })).toBeVisible()
+}
+
+/** `text`'s row brought into view: the page scrolled from its top, or from its end, a few rows at a time as their reads land. */
+async function reach(page: Page, text: string, from: 'top' | 'end'): Promise<void> {
+  await page.locator(PAGE).evaluate(
+    async (el, [want, fromEnd]) => {
+      const settle = () => new Promise((resolve) => setTimeout(resolve, 60))
+      const find = () => [...el.querySelectorAll('.block-editor-input')].find((e) => e.textContent === want)
+      el.scrollTo({ top: fromEnd ? el.scrollHeight : 0 })
+      for (let i = 0; i < 600 && find() === undefined; i++) {
+        await settle()
+        if (fromEnd) el.scrollTo({ top: el.scrollHeight })
+        else el.scrollBy({ top: 300 })
+      }
+      find()?.scrollIntoView({ block: 'center' })
+    },
+    [text, from === 'end'] as const,
+  )
+  await expect(page.locator(`${PAGE} .block-editor-input`, { hasText: new RegExp(`^${text}$`) }).first()).toBeVisible()
+}
+
+test('twenty Enters and a wrapped paragraph keep the caret’s line at its height in every painted frame', async () => {
+  const ws = await launchWith(PAGE_OF_ROWS)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Notebook')
+    await writeFrom(page, 'Mooring 4')
+    const enters = await twentyEnters(page)
+    expect(enters.frames).toBeGreaterThan(20)
+    expect(enters.off).toBeLessThanOrEqual(1)
+
+    await startLineFrames(page)
+    await page.keyboard.type(PARAGRAPH, { delay: 4 })
+    await page.waitForTimeout(150)
+    const typed = worst(await stopLineFrames(page))
+    expect(typed.frames).toBeGreaterThan(20)
+    expect(typed.off).toBeLessThanOrEqual(1)
+    // The paragraph wrapped: its row holds several lines.
+    const lines = await page.evaluate(() => {
+      const el = document.activeElement as HTMLElement
+      return Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight))
+    })
+    expect(lines).toBeGreaterThan(3)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a click moves nothing, a scroll by hand stays, and the next key brings the line back', async () => {
+  const ws = await launchWith(PAGE_OF_ROWS)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Notebook')
+    await writeFrom(page, 'Mooring 6')
+    const main = page.locator(PAGE)
+    const scrolled = () => main.evaluate((el) => el.scrollTop)
+
+    // A click on a row above the line: the caret goes there, the page stays.
+    // The column has come to rest first, and the click is the mouse's own, so
+    // Playwright neither waits for a moving row nor scrolls it into view.
+    await page.waitForTimeout(500)
+    const before = await scrolled()
+    const target = page.locator(`${PAGE} .block-editor-input`, { hasText: /^Mooring 2$/ }).first()
+    const at = await target.boundingBox()
+    if (at === null) throw new Error('no row')
+    await page.mouse.click(at.x + at.width - 2, at.y + at.height / 2)
+    await expect(target).toBeFocused()
+    await page.waitForTimeout(300)
+    expect(await scrolled()).toBe(before)
+    expect(await offNow(page)).toBeGreaterThan(20)
+    await page.keyboard.press('ArrowLeft')
+    await expect.poll(() => offNow(page)).toBeLessThanOrEqual(1)
+
+    // A scroll by hand goes where it goes, and the next key comes back.
+    const box = await main.boundingBox()
+    if (box === null) throw new Error('no page')
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    const start = await scrolled()
+    await page.mouse.wheel(0, 150)
+    await expect.poll(scrolled).toBeGreaterThan(start + 100)
+    const away = await scrolled()
+    await page.waitForTimeout(300)
+    expect(await scrolled()).toBe(away)
+    await page.keyboard.type('x')
+    await expect.poll(() => offNow(page)).toBeLessThanOrEqual(1)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('the first row and the last reach the line, and going out keeps it where it stands', async () => {
+  const ws = await launchWith(PAGE_OF_ROWS)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Notebook')
+    await writeFrom(page, 'Mooring 1')
+    for (let i = 1; i < ROWS; i++) await page.keyboard.press('ArrowDown')
+    await expect(page.locator(`${PAGE} .block-editor-input:focus`)).toHaveText(`Mooring ${ROWS}`)
+    await expect.poll(() => offNow(page)).toBeLessThanOrEqual(1)
+
+    // Out: the room above goes and the page's furniture comes back; the line stays on screen where it stood.
+    for (let i = 0; i < ROWS / 2; i++) await page.keyboard.press('ArrowUp')
+    const inMode = await lineNow(page)
+    await runAction(page, 'Leave writing mode')
+    await expect(page.locator(MODE)).toHaveCount(0)
+    await page.waitForTimeout(600)
+    const out = await lineNow(page)
+    expect(out.mid).not.toBeNull()
+    expect(Math.abs((out.mid ?? 0) - (inMode.mid ?? 0))).toBeLessThanOrEqual(1)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('on a page of 1,200 rows, Enters in its middle and at its end keep the line in every painted frame', async () => {
+  test.setTimeout(120_000)
+  const ws = await launchWith(longPage(1_200))
+  const { page } = ws
+  try {
+    await openLongPage(ws)
+    await reach(page, 'Row 600', 'top')
+    await writeFrom(page, 'Row 600')
+    const middle = await twentyEnters(page)
+    expect(middle.frames).toBeGreaterThan(20)
+    expect(middle.off).toBeLessThanOrEqual(1)
+    // The rows made sit right under row 600.
+    await expect(page.locator(`${PAGE} .block-editor-input`, { hasText: /^Line 1$/ })).toBeVisible()
+
+    await runAction(page, 'Leave writing mode')
+    await reach(page, 'Row 1200', 'end')
+    await writeFrom(page, 'Row 1200')
+    const end = await twentyEnters(page)
+    expect(end.frames).toBeGreaterThan(20)
+    expect(end.off).toBeLessThanOrEqual(1)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('under reduced motion the line comes to its height at once, going in and as Enter makes rows', async () => {
+  const ws = await launchWith(PAGE_OF_ROWS)
+  const { page } = ws
+  try {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await gotoSection(page, 'Notebook')
+    await clickEnd(page, 'Mooring 3')
+    await runAction(page, 'Start writing mode')
+    await expect(page.locator(MODE)).toHaveCount(1)
+    // The palette gives the caret back to its row a few frames after it
+    // closes; the first frame read once it is there has the line at its height.
+    await expect(page.locator(`${PAGE} .block-editor-input`, { hasText: /^Mooring 3$/ })).toBeFocused()
+    expect(await offNow(page)).toBeLessThanOrEqual(1)
+    const enters = await twentyEnters(page)
+    expect(enters.off).toBeLessThanOrEqual(1)
   } finally {
     await ws.close()
   }

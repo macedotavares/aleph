@@ -31,3 +31,22 @@
 .app-layout[data-writing-mode]:has(.side-pane) .app-main:not(.app-main--side) {
   margin-right: 0;
 }
+
+/* Typewriter scrolling (part 2, `useTypewriterScroll`): the caret's line sits
+   at 45% of the window's height, so the page has room above its first line
+   and below its last row for either to reach it. The room is in the column's
+   own box, where the row window measures where its rows start (`RowWindow`'s
+   offset follows the column's height). */
+.app-layout[data-writing-mode] .app-main:not(.app-main--side) > .app-main-inner::before,
+.app-layout[data-writing-mode] .app-main:not(.app-main--side) > .app-main-inner::after {
+  content: '';
+  display: block;
+}
+
+.app-layout[data-writing-mode] .app-main:not(.app-main--side) > .app-main-inner::before {
+  height: 45vh;
+}
+
+.app-layout[data-writing-mode] .app-main:not(.app-main--side) > .app-main-inner::after {
+  height: 55vh;
+}

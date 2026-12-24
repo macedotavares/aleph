@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import { createElement, type ReactNode } from 'react'
-import { useChromeInert, useWritingMode, useWritingModeState, WritingModeProvider } from './WritingModeContext.js'
+import { beforeWritingModeChange, useChromeInert, useWritingMode, useWritingModeState, WritingModeProvider } from './WritingModeContext.js'
 
 describe('WritingModeContext', () => {
   it('is out of the mode where no provider stands, and its chrome takes no inert', () => {
@@ -25,5 +25,27 @@ describe('WritingModeContext', () => {
       state.result.current.set(false)
     })
     expect(state.result.current.on).toBe(false)
+  })
+
+  it('runs what waits on a change before the window goes in or out, with the state asked for', () => {
+    const state = renderHook(() => useWritingModeState())
+    const heard: Array<{ asked: boolean; was: boolean }> = []
+    const stop = beforeWritingModeChange((asked) => {
+      heard.push({ asked, was: state.result.current.on })
+    })
+    act(() => {
+      state.result.current.set(true)
+    })
+    act(() => {
+      state.result.current.set(false)
+    })
+    stop()
+    act(() => {
+      state.result.current.set(true)
+    })
+    expect(heard).toEqual([
+      { asked: true, was: false },
+      { asked: false, was: true },
+    ])
   })
 })
