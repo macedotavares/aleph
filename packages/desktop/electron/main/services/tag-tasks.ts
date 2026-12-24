@@ -139,7 +139,7 @@ interface BlockRule {
 }
 
 function blockTaskRule(db: Database, blockId: string): BlockRule {
-  const tags = statement(db, 'SELECT tag FROM block_tags WHERE block_id = ? ORDER BY created_at, rowid', { pluck: true }).all(
+  const tags = statement(db, 'SELECT tag FROM block_tags WHERE block_id = ? ORDER BY tag', { pluck: true }).all(
     blockId,
   ) as string[]
   let makesTask = false

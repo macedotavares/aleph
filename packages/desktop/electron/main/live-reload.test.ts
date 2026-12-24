@@ -408,6 +408,43 @@ describe('live reload', () => {
     expect(errors.mock.calls.map(c => String(c[0])).filter(m => m.includes('changed outside Aleph'))).toEqual([])
   }, 15_000)
 
+  // Backlog #92. A line typed outside Aleph under a row, naming a node that lived in a field alone: the reload
+  // places the node there, the Library files it, and the save after the reload writes its heading once.
+  const VALUE_FILM = 'ac920000-0000-4000-a000-000000000001'
+  const VALUE_TYPED = 'ac920000-0000-4000-a000-000000000002'
+  const VALUE_LIST = 'ac920000-0000-4000-a000-000000000003'
+  const VALUE_SUMMARY = 'ac920000-0000-4000-a000-000000000004'
+  const VALUE_ORG = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** A film
+${drawer(VALUE_FILM)}**** Properties
+:PROPERTIES:
+:KIND: properties
+:END:
+***** [[id:${VALUE_SUMMARY}][summary]]
+****** A slow first act
+${drawer(VALUE_TYPED)}*** A list
+${drawer(VALUE_LIST)}** Properties
+${drawer('00000000-0000-0000-0000-000000000005')}*** summary
+${drawer(VALUE_SUMMARY)}`
+
+  it('a line typed under a row naming a value’s node places the node there, and the save after the reload writes its heading once (backlog #92)', async () => {
+    writeFolderText(folder, VALUE_ORG)
+    const s = await started()
+    const before = readFileSync(org, 'utf8')
+    const end = before.indexOf(':END:\n', before.indexOf(`:ID: ${VALUE_LIST}`)) + ':END:\n'.length
+    writeFileSync(org, `${before.slice(0, end)}** [[id:${VALUE_TYPED}]]\n${before.slice(end)}`)
+    await until(() => heard.length > 0)
+    const places = ctxOf(s).db.prepare('SELECT parent_id FROM placements WHERE block_id = ? ORDER BY parent_id').pluck().all(VALUE_TYPED)
+    expect(places).toEqual(['00000000-0000-0000-0000-000000000002', VALUE_LIST])
+    // The save after the reload has landed once the folder holds what the index renders.
+    await until(() => serializeWorkspace(ctxOf(s).db) === readFolderText(folder))
+    const text = readFolderText(folder)
+    expect(text).not.toContain(`[[id:${VALUE_TYPED}]]`)
+    expect([...text.matchAll(new RegExp(`^:ID: ${VALUE_TYPED}$`, 'gmu'))]).toHaveLength(1)
+    expect(text).toMatch(new RegExp(`^\\*{4} \\[\\[id:${VALUE_TYPED}\\]\\[A slow first act\\]\\]$`, 'mu'))
+    expect(text).toMatch(new RegExp(`^\\*{6} \\[\\[id:${VALUE_TYPED}\\]\\[A slow first act\\]\\]$`, 'mu'))
+  })
 })
 
 // The written mark (backlog #1845, docs/plans/sync-order.md): a file whose mark names its text is an Aleph's write,

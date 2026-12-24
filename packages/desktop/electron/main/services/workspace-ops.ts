@@ -34,6 +34,8 @@ import { addValueBlock } from './value-blocks.js'
 import { bringBack, takeAwayMade } from './take-away.js'
 import { bringBackRemovedNode, removeValue } from './value-removal.js'
 import { noteCopyTakenOut } from './template-declines.js'
+import { bringBackEmptied } from './taken-rows.js'
+import { placedLine, placeLinkRow } from './link-row-places.js'
 
 type Db = Ctx['db']
 
@@ -264,8 +266,11 @@ function applyDefinition(run: OpRun, op: OpOf<'definition'>): string {
  * A row taken away or trashed, back. A node a removed value took to the
  * Trash comes back as that value's undo brings it (`bringBackRemovedNode`):
  * with no Library entry, for the value the step gives it next (backlog #1852).
+ * A row of one link a step made a place of its node (`clone`) comes back
+ * whole, every column as it was, as the blur's undo brings it (backlog #1914).
  */
 function applyBringBack(ctx: Ctx, id: string): string {
+  if (bringBackEmptied(ctx, id, 'swapped')) return `brought back ${id}`
   const removed = ctx.db.prepare('SELECT 1 FROM trash WHERE block_id = ? AND root_id IS NULL AND value_from IS NOT NULL').get(id) !== undefined
   if (removed) bringBackRemovedNode(ctx, id)
   else bringBack(ctx, id)
@@ -324,14 +329,6 @@ export function applyOp(ctx: Ctx, op: WorkspaceOp, named: Map<string, string>, a
       return applyTick(run, op)
     case 'task':
       return applyTask(run, op)
-    case 'take-away': {
-      // What an undo of a row it made does: gone for good, held for a redo.
-      const id = ref(op.id)
-      return `${takeAwayMade(ctx, id)} ${id}`
-    }
-    case 'bring-back':
-      // A row taken away for good is no row until it's back: its id as given.
-      return applyBringBack(ctx, op.id)
     case 'remove':
       return applyRemove(run, op)
     case 'trash': {
@@ -348,6 +345,30 @@ export function applyOp(ctx: Ctx, op: WorkspaceOp, named: Map<string, string>, a
       return applyDefine(run, op)
     case 'definition':
       return applyDefinition(run, op)
+    default:
+      return applyRowStepOp(run, op)
+  }
+}
+
+/**
+ * The ops a step's undo and redo run on a row the step made or changed:
+ * taken away for good, brought back, made a place of the node it links to.
+ */
+function applyRowStepOp(run: OpRun, op: OpOf<'take-away'> | OpOf<'bring-back'> | OpOf<'clone'>): string {
+  const { ctx, ref } = run
+  switch (op.op) {
+    case 'take-away': {
+      // What an undo of a row it made does: gone for good, held for a redo.
+      const id = ref(op.id)
+      return `${takeAwayMade(ctx, id)} ${id}`
+    }
+    case 'bring-back':
+      // A row taken away for good is no row until it's back: its id as given.
+      return applyBringBack(ctx, op.id)
+    case 'clone': {
+      const id = ref(op.id)
+      return placedLine(id, placeLinkRow(ctx, id))
+    }
     default:
       throw new Error(`unknown op: ${JSON.stringify(op)}`)
   }

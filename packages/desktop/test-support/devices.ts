@@ -3,7 +3,7 @@
 // seeded from the same files.
 
 import { expect } from 'vitest'
-import { cpSync, mkdtempSync, rmSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { hostTimeZone } from '@aleph/shared'
@@ -92,6 +92,10 @@ async function devicesUnder(
 ): Promise<void> {
   const zone = hostTimeZone()
   const folder = join(root, 'folder')
+  // A workspace folder holds `home.org`: no write lands in one that doesn't (#1694).
+  // A saved pair's copy already has both.
+  mkdirSync(folder, { recursive: true })
+  if (!existsSync(join(folder, 'home.org'))) writeFileSync(join(folder, 'home.org'), '')
   const made: Device[] = []
   try {
     for (const [i, name] of ['a', 'b'].entries()) {
