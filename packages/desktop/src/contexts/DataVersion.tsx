@@ -67,7 +67,7 @@ type FetchRows = (pairs: Array<[parentId: string, blockId: string]>) => Promise<
 export interface ListOptions {
   orphansOnly?: boolean
   whole?: boolean
-  /** The filtered list the rows show under (docs/plans/view-filter.md). */
+  /** The list the rows show under on screen: its own, or the filtered list above it, which wins where a list shows twice (docs/plans/view-filter.md). */
   within?: string
 }
 
@@ -527,7 +527,7 @@ export function DataVersionProvider({
     for (const o of regs.values()) {
       if (o.whole === true) whole = true
       if (o.orphansOnly === true) orphansOnly = true
-      if (o.within !== undefined) within = o.within
+      if (o.within !== undefined && (within === undefined || o.within !== key)) within = o.within
     }
     return { ...(whole ? { whole } : {}), ...(orphansOnly ? { orphansOnly } : {}), ...(within !== undefined ? { within } : {}) }
   }, [])

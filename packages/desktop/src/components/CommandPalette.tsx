@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { ACTION_GROUPS, formatKeys, matchActions, type PaletteAction } from '../lib/actions.js'
 import { NEAR_LABEL, firstActive } from '../lib/near-rows.js'
+import { useEscapeLayer } from '../hooks/useEscapeLayer.js'
 import { useOverlayLeave } from '../hooks/useOverlayLeave.js'
 import { Icon } from './Icon.js'
 import { TextInput } from './buttons/TextInput.js'
@@ -26,6 +27,8 @@ export function CommandPalette({
   const backdropRef = useRef<HTMLDivElement>(null)
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([])
   useOverlayLeave(backdropRef)
+  // Escape goes to the topmost overlay alone, through the stack.
+  useEscapeLayer(() => { onClose(null) })
 
   const shown = useMemo(() => matchActions(actions, query), [actions, query])
   useEffect(() => {
@@ -91,10 +94,7 @@ export function CommandPalette({
               setSelected(firstActive(matchActions(actions, e.target.value)))
             }}
             onKeyDown={(e) => {
-              if (e.key === 'Escape') {
-                e.preventDefault()
-                onClose(null)
-              } else if (e.key === 'ArrowDown') {
+              if (e.key === 'ArrowDown') {
                 e.preventDefault()
                 setSelected((i) => Math.min(i + 1, shown.length - 1))
               } else if (e.key === 'ArrowUp') {
