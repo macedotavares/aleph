@@ -7,7 +7,7 @@
 
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { launchOn, workspaceText } from './workspace.js'
 import { present } from '@aleph/shared'
 import { drawer, STAMP } from '../test-support/org-headings.js'
@@ -310,6 +310,57 @@ test('↓ walks from a day’s last row into the day below', async () => {
   }
 })
 
+/**
+ * Notes where today's heading is in every frame, as it is painted: an
+ * intersection observer's first answer holds the boxes of the frame being
+ * drawn, where a read between frames meets places no frame shows.
+ */
+async function watchToday(page: Page): Promise<void> {
+  await page.addInitScript((today) => {
+    const tops: number[] = []
+    Object.assign(window, { todayTops: () => tops.splice(0) })
+    const tick = () => {
+      const label = [...document.querySelectorAll('.day-stream .day-heading-label')].find((el) => el.textContent.includes(today))
+      if (label !== undefined) {
+        const seen = new IntersectionObserver((entries) => {
+          seen.disconnect()
+          for (const entry of entries) if (entry.boundingClientRect.height > 0) tops.push(Math.round(entry.boundingClientRect.top))
+        })
+        seen.observe(label)
+      }
+      requestAnimationFrame(tick)
+    }
+    requestAnimationFrame(tick)
+  }, dayName(0))
+}
+/** The places noted since the last read. */
+const todayTops = (page: Page) => page.evaluate<number[]>('todayTops()')
+
+// The list and its window both followed a day growing above the view, and the
+// trail's line was read before the trail held: the days showed up to a few
+// rows off for a frame, and a press in it took the row above (backlog #36).
+test('the list opens with today in its place, and no frame shows it anywhere else', async () => {
+  const ws = await launch(ORG)
+  const { page } = ws
+  try {
+    await watchToday(page)
+    await continuous(page)
+    for (let opening = 0; opening < 6; opening++) {
+      await expect(page.locator('.day-stream .block-editor-input', { hasText: 'today two' })).toBeVisible()
+      await page.waitForTimeout(500)
+      const tops = await todayTops(page)
+      expect(tops.length).toBeGreaterThan(5)
+      expect([...new Set(tops)], `opening ${opening}`).toHaveLength(1)
+      await page.locator('.sidebar-item-label', { hasText: 'Notebook' }).first().click()
+      await expect(page.locator('.day-stream')).toHaveCount(0)
+      await todayTops(page)
+      await page.locator('.sidebar-item-label', { hasText: 'Calendar' }).first().click()
+    }
+  } finally {
+    await ws.close()
+  }
+})
+
 test('a row dragged into another day moves there; between two days it stays', async () => {
   const ws = await launch(ORG)
   const { page } = ws
@@ -320,9 +371,10 @@ test('a row dragged into another day moves there; between two days it stays', as
       page.locator('.outline-item.is-day-heading', { has: page.locator('.day-heading-label', { hasText: dayName(offset) }) }).locator('.block-editor-input')
 
     // At the rows' own depth, after yesterday's row: it moves into yesterday.
+    // The hover waits for the bullet to hold still, and lands on it.
+    await rowOf('today two').locator('.outline-item-bullet').first().hover()
     let bullet = present(await rowOf('today two').locator('.outline-item-bullet').first().boundingBox())
     let target = present(await rowOf('yesterday one').boundingBox())
-    await page.mouse.move(bullet.x + bullet.width / 2, bullet.y + bullet.height / 2)
     await page.mouse.down()
     await page.mouse.move(bullet.x + bullet.width / 2, target.y + target.height - 2, { steps: 10 })
     await expect(page.locator('.outliner-dnd-indicator:not(.is-invalid)')).toHaveCount(1)
