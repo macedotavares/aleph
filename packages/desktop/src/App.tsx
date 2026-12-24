@@ -67,6 +67,7 @@ import { useStaysInLibraryToast } from './hooks/useStaysInLibraryToast.js'
 import { DIGIT_SECTIONS, FOLDED_SECTIONS, SECTION_LABELS, SIDEBAR_SECTIONS, sectionKeys, sectionOn, shownSections } from './lib/sections.js'
 import { features as currentFeatures, useFeatures } from './lib/features.js'
 import { TrashView } from './components/TrashView.js'
+import { WeekReviewPage } from './components/WeekReviewPage.js'
 import { ConnectTool } from './components/ConnectTool.js'
 import { SortOffDialog } from './components/SortOffDialog.js'
 import { TagJoinDialog } from './components/TagJoinDialog.js'
@@ -656,7 +657,7 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
   useWorkspaceReloadToast()
   // A delete that left a node in the Library alone, kept by what names it.
   useStaysInLibraryToast()
-  const { view, navigateToSection, navigateToBlock, navigateBack, navigateForward, jumpToBlock } = useNavigationContext()
+  const { view, navigateToSection, navigateToReview, navigateToBlock, navigateBack, navigateForward, jumpToBlock } = useNavigationContext()
   // Back and Forward give a view back its scroll (`useHistoryScroll`).
   useHistoryScroll(mainEl)
   const { bump } = useDataVersion()
@@ -759,6 +760,7 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
       .map((s) => ({ id: `go.${s}`, name: SECTION_LABELS[s], group: 'Go to' as const, keys: sectionKeys(s, features), run: () => { navigateToSection(s) } })),
     { id: 'go.today', name: 'Today', group: 'Go to', keys: 'Mod+Shift+1', run: goToday },
     { id: 'go.random', name: 'Random node', group: 'Go to', keys: 'Mod+Shift+L', run: goRandom },
+    { id: 'go.review', name: 'Weekly review', group: 'Go to', run: () => { navigateToReview(null) } },
     { id: 'go.back', name: 'Back', group: 'Go to', keys: 'Mod+[', run: navigateBack },
     { id: 'go.forward', name: 'Forward', group: 'Go to', keys: 'Mod+]', run: navigateForward },
     {
@@ -972,6 +974,8 @@ function ViewBody({ view, side = false }: { view: AppView; side?: boolean }) {
         initialPathFrom={view.pathFrom}
       />
     )
+  } else if (view.type === 'review') {
+    body = <WeekReviewPage key={view.week ?? 'this-week'} week={view.week} />
   } else {
     const section = view.section
     if (section === 'calendar') {
@@ -993,13 +997,7 @@ function ViewBody({ view, side = false }: { view: AppView; side?: boolean }) {
     } else if (section === 'home') {
       body = <Outliner key={`root:${HOME_BLOCK_ID}`} rootId={HOME_BLOCK_ID} title={SECTION_LABELS[section]} />
     } else {
-      body = (
-        <Outliner
-          key={`root:${LIBRARY_BLOCK_ID}`}
-          rootId={LIBRARY_BLOCK_ID}
-          title={SECTION_LABELS[section]}
-        />
-      )
+      body = <Outliner key={`root:${LIBRARY_BLOCK_ID}`} rootId={LIBRARY_BLOCK_ID} title={SECTION_LABELS[section]} />
     }
   }
 
