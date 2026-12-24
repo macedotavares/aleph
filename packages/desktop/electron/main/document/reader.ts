@@ -441,9 +441,15 @@ export class DocumentReader {
         ? statement(this.db, 'SELECT block_id, is_reference FROM placements WHERE parent_id IS NULL ORDER BY position, rowid').all()
         : statement(this.db, 'SELECT block_id, is_reference FROM placements WHERE parent_id = ? ORDER BY position, rowid').all(parent)
     ) as Array<{ block_id: string; is_reference: number }>
-    const depth = parent === DAYS_BLOCK_ID ? 0 : this.calendarDepth(parent)
-    if (depth !== null && depth < 3) rows = rows.filter(r => !this.emptyCalendar(r.block_id, depth + 1))
+    const level = this.listLevel(parent)
+    if (level !== null) rows = rows.filter(r => !this.emptyCalendar(r.block_id, level + 1))
     return rows.map(r => (r.is_reference === 1 ? { b: r.block_id, r: 1 } : { b: r.block_id }))
+  }
+
+  /** The level of a list that leaves out what the files leave out (`list`): 0 for the Calendar's, 1 a year's, 2 a month's; null for any other list. */
+  listLevel(parent: string): number | null {
+    const depth = parent === DAYS_BLOCK_ID ? 0 : this.calendarDepth(parent)
+    return depth !== null && depth < 3 ? depth : null
   }
 
   // --- the calendar the files leave out ----------------------------------------------
