@@ -2,7 +2,7 @@
 :root {
   --text: #1c1c1e;
   --muted: #6b6b70;
-  --background: #ffffff;
+  --background: #fafafa;
   --accent: #5a63e0;
   --accent-hover: #c2418c;
   --on-accent: #ffffff;
@@ -113,7 +113,7 @@ main > p:has(> .shot) { max-width: 100%; margin: 1rem 0 3.5rem; }
   :root:not([data-theme='light']) .shot .for-dark { display: block; }
 }
 /* A close-up (a picture titled "crop"): a part of the app at a size you can read, edge to edge, with round corners and
-   no other effect. On the light page a hairline shows the corners, because the app's white is the page's white. A
+   no other effect. On the light page a hairline shows the corners, because the app's white is so near the page's. A
    click opens it large. On a phone it keeps its left part, at a size that can still be read. */
 :root { --panel: linear-gradient(135deg, rgb(88 184 174 / 0.2), rgb(90 128 220 / 0.16) 55%, rgb(122 114 238 / 0.24)); }
 .crop { cursor: zoom-in; }
