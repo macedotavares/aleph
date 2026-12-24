@@ -88,6 +88,9 @@ import { useCollapseContext } from '../contexts/CollapseContext.js'
 // this outlives the row that started it. Read when the edit ends.
 const replacing = new Map<string, ValueRef>()
 
+/** What the cell held when it was entered, while it holds that node: a pick or a typed link lists the node in the Trash with it. */
+const enteredOn = (e: { blockId: string; content: string } | null, blockId: string): string | null => (e?.blockId === blockId ? e.content : null)
+
 /** The focus keeper's turn to bring the caret back is 60 ms; a cell it has not reached by now is not getting it. */
 const LEAVE_AFTER_MS = 250
 
@@ -375,9 +378,9 @@ function PropertyValueRow({
     void onReorderValues(propertyId, ids)
   }, [selfIndex, siblingValues, propertyId, onReorderValues])
 
-  // Blur policy. The tree auto-trashes an empty block and converts a sole
-  // link into a clone; a field removes the empty VALUE and rebinds the sole
-  // link, which is the same two intentions against a property.
+  // Blur policy. The tree auto-trashes an empty block and converts a sole link into a clone; a field
+  // removes the empty VALUE and rebinds the sole link, the same two intentions against a property. The
+  // rebind is a pick's: one step, the node it leaves in the Trash as entered, with its rows, its label following it back (#70).
   const handleBlur = useCallback(async (content: string, row: RowContext) => {
     setIsFocused(false)
     if (isProcessing.current) return
@@ -416,7 +419,7 @@ function PropertyValueRow({
     const soleLink = parseSoleLink(content)
     if (soleLink && soleLink.id !== blockId) {
       try {
-        await localDataService.rebindPropertyValueRef(value.id, soleLink.id, soleLink.label)
+        await recordRebindPropertyValueRef(value.id, blockId, '', soleLink.id, soleLink.label, enteredOn(entered.current, blockId))
         bump()
       } catch {
         // why: target may be missing or trashed — leave the value as-is.
@@ -756,8 +759,7 @@ function PropertyValueRow({
       edited.current = false
       // Only while the cell holds the node it was entered with: typing on a
       // pick made a draft of its own, which goes with no entry.
-      const held = entered.current?.blockId === blockId ? entered.current.content : null
-      await pickValue(value.id, prior, b, held)
+      await pickValue(value.id, prior, b, enteredOn(entered.current, blockId))
       onPicked?.()
       bump()
     } finally {

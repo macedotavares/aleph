@@ -9,14 +9,16 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { LIBRARY_BLOCK_ID, type FieldAddress } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, present, type FieldAddress } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { trashShown } from '../org-sync/trash-render.js'
 import type { Ctx } from './context.js'
 import { createBlock, updateBlock } from './block-edits.js'
 import { addPropertyValue, getBlockProperties, rebindPropertyValueRef } from './block-properties.js'
-import { restoreBlock } from './trash.js'
+import { restoreBlock, trashBlock } from './trash.js'
+import { restoreFromTrash } from './trash-relink.js'
+import { readTrashWindows } from './trash-view.js'
 import { rebindValue } from './value-removal.js'
 
 const STAMP = '[2026-11-18 Wed 09:00]'
@@ -174,5 +176,74 @@ describe('a typed value a pick replaces', () => {
     expect(places(own.node)).toEqual([LIBRARY_BLOCK_ID])
     expect(contentOf(own.node)).toBe('Joaquim')
     expect(refOf(own.value)).toBe(picked.node)
+  })
+})
+
+// A value whose rows are all in the Trash, written over by a typed link and
+// left (backlog #70, your answer B of 2026-12-23): its node goes to the Trash
+// with them, as a pick sends it, listed as the cell held it when it was
+// entered. Before, the rebind counted the rows in the Trash as the node's and
+// kept the node out of the trash, so nothing held it: the files wrote it
+// nowhere, and a load filed its rows in the Library.
+describe('a value whose rows are all in the Trash, written over by a typed link', () => {
+  const LINK = `[[id:${OTHER}][Morphine, the album]]`
+  const entries = () => present(readTrashWindows(ctx(), [[0, 100]])[0]).rows.map((e) => e.ids[0])
+  const places = (blockId: string) => db.prepare('SELECT parent_id FROM placements WHERE block_id = ?').pluck().all(blockId)
+  const contentOf = (blockId: string) => db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(blockId)
+
+  /** "Joaquim" with one row, the row deleted, a link typed over the value and the cell left. */
+  function linkOverTrashedRow(entered: string | null) {
+    const own = typedIn(PAGE, 'Joaquim')
+    const row = createBlock(ctx(), 'met at the festival', null, own.node, 'a0').block.id
+    trashBlock(ctx(), row)
+    updateBlock(ctx(), own.node, LINK, null)
+    const rebound = rebindValue(ctx(), own.value, OTHER, 'Morphine, the album', false, { entered })
+    return { own, row, rebound }
+  }
+
+  it('goes to the Trash with them, listed as the cell held it when it was entered', () => {
+    const { own, row, rebound } = linkOverTrashedRow('Joaquim')
+    // The undo puts back the text it was entered with: a node holding one link is no node a value can take back.
+    expect(rebound).toEqual({ trashed: own.node, replaced: 'Joaquim' })
+    expect(refOf(own.value)).toBe(OTHER)
+    expect(contentOf(own.node)).toBe('Joaquim')
+    expect(places(own.node)).toEqual([LIBRARY_BLOCK_ID])
+    // One entry: the row shows under the value it was deleted from.
+    expect(entries()).toEqual([own.node])
+    expect(places(row)).toEqual([own.node])
+  })
+
+  it('goes there with them when the cell hands over no text, reading as the link it holds', () => {
+    const { own } = linkOverTrashedRow(null)
+    expect(inTrash(own.node)).toBe(true)
+    expect(entries()).toEqual([own.node])
+    expect(contentOf(own.node)).toBe(LINK)
+  })
+
+  it('and its undo puts the value back in its field as it was entered, its row still in the Trash', () => {
+    const { own, row, rebound } = linkOverTrashedRow('Joaquim')
+    rebindValue(ctx(), own.value, own.node, '', true, { back: rebound.replaced ?? null })
+    expect(refOf(own.value)).toBe(own.node)
+    expect(inTrash(own.node)).toBe(false)
+    expect(places(own.node)).toEqual([])
+    expect(contentOf(own.node)).toBe('Joaquim')
+    expect(entries()).toEqual([row])
+    // The redo lists it again.
+    expect(rebindValue(ctx(), own.value, OTHER, 'Morphine, the album', false, { entered: 'Joaquim' })).toEqual({ trashed: own.node, replaced: 'Joaquim' })
+    expect(entries()).toEqual([own.node])
+  })
+
+  it('and Restore brings it back to the Library holding its row, which comes out of the Trash with its own Restore', () => {
+    const { own, row } = linkOverTrashedRow('Joaquim')
+    restoreFromTrash(ctx(), own.node)
+    expect(places(own.node)).toEqual([LIBRARY_BLOCK_ID])
+    expect(contentOf(own.node)).toBe('Joaquim')
+    expect(refOf(own.value)).toBe(OTHER)
+    // The row was deleted on its own before: an entry of its own now, under the value back in the Library.
+    expect(entries()).toEqual([row])
+    expect(places(row)).toEqual([own.node])
+    restoreFromTrash(ctx(), row)
+    expect(inTrash(row)).toBe(false)
+    expect(entries()).toEqual([])
   })
 })

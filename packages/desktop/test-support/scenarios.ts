@@ -601,6 +601,45 @@ const LAST_PATHS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check: C
       check('the other text kept beside the row')
     },
   ],
+  // A value made in its field, as a cell makes one, so its node has one id on every computer: the film's director,
+  // seeded from its own line, has another on each, and a row made under it is the writer's alone (W14).
+  [
+    'after a value with one row, the row deleted, and the value’s text written over with a link (backlog #70)',
+    (ctx, check) => {
+      const director = createBlock(ctx, 'A director', null, null, '').block.id
+      const value = addPropertyValue(ctx, { id: fieldRowId(WRITE, DIRECTOR), blockId: WRITE, propertyId: DIRECTOR }, 'A director', director).id
+      const row = createBlock(ctx, 'a row under the value', null, director, 'a0').block.id
+      check('a row under the value')
+      deleteRendering(ctx, placementOf(ctx.db, row, director))
+      check('its row deleted, in the Trash')
+      updateBlock(ctx, director, `[[id:${PROJECT}][Project]]`, null)
+      check('the value’s text written over with a link')
+      // A text that is one link binds the value to its node, here with no text handed over: the old node goes to the Trash with its row.
+      rebindValue(ctx, value, PROJECT, 'Project', false)
+      check('the value bound to the link’s node, as leaving the cell binds it')
+    },
+  ],
+  [
+    'after a value with one row, the row deleted, a link typed over the value and the cell left, undone, done again and restored (backlog #70)',
+    (ctx, check) => {
+      const director = createBlock(ctx, 'A director', null, null, '').block.id
+      const value = addPropertyValue(ctx, { id: fieldRowId(WRITE, DIRECTOR), blockId: WRITE, propertyId: DIRECTOR }, 'A director', director).id
+      const row = createBlock(ctx, 'a row under the value', null, director, 'a0').block.id
+      check('a row under the value')
+      deleteRendering(ctx, placementOf(ctx.db, row, director))
+      updateBlock(ctx, director, `[[id:${PROJECT}][Project]]`, null)
+      check('its row deleted, the value’s text written over with a link')
+      // As leaving the cell does (`PropertyValueOutlineItem`'s blur), the text it held when entered handed over, as a pick hands it.
+      const left = rebindValue(ctx, value, PROJECT, 'Project', false, { entered: 'A director' })
+      check('the cell left: the old value in the Trash as it was entered, its row under it')
+      rebindValue(ctx, value, director, '', true, { back: left.replaced ?? null })
+      check('undone: the old value back in its field')
+      rebindValue(ctx, value, PROJECT, 'Project', false, { entered: 'A director' })
+      check('done again')
+      restoreFromTrash(ctx, director)
+      check('the old value restored to the Library, its row still in the Trash')
+    },
+  ],
   // The Trash's Restore puts back what a Delete everywhere made plain, and a
   // value's entry keeps its row and field (docs/plans/restore-puts-links-back.md).
   [
