@@ -437,6 +437,7 @@ export interface LocalDataService {
   canTick(blockId: string): Promise<boolean>
   /** With `trashNode`, the user's removal: the node it named to the Trash when it lived only there and held something. */
   removePropertyValue(valueId: string, trashNode?: boolean): Promise<RemovedValue>
+  takeValuesBack(valueIds: readonly string[]): Promise<void>
   /** The undo of a removal that put the value's node in the Trash. */
   restoreRemovedValue(field: FieldAddress, value: string, refBlockId: string | null, trashed: string): Promise<PropertyValue>
   /** × on a field: its values go, and a tag field is hidden on this block. */
@@ -751,6 +752,7 @@ class ElectronLocalDataService implements LocalDataService {
     return ipc.canTick(blockId)
   }
   removePropertyValue(valueId: string, trashNode?: boolean) { return ipc.removePropertyValue(valueId, trashNode) }
+  takeValuesBack(valueIds: readonly string[]) { return trashIpc.takeValuesBack(valueIds) }
   restoreRemovedValue(field: FieldAddress, value: string, refBlockId: string | null, trashed: string) { return ipc.restoreRemovedValue(field, value, refBlockId, trashed) }
   hideBlockField(blockId: string, propertyId: string | null, key: string | null = null) { return ipc.hideBlockField(blockId, propertyId, key) }
   unhideBlockField(receipt: HiddenBlockField) { return ipc.unhideBlockField(receipt) }

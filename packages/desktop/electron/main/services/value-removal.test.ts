@@ -19,7 +19,7 @@ import { differences, indexState } from '../document/test-support.js'
 import type { Ctx } from './context.js'
 import { createBlock, setTaskState } from './block-edits.js'
 import { addPropertyValue, getBlockProperties } from './block-properties.js'
-import { removeValue, restoreRemovedValue, takeValueBack, hideBlockField, unhideBlockField } from './value-removal.js'
+import { removeValue, restoreRemovedValue, takeValueBack, takeValuesBack, hideBlockField, unhideBlockField } from './value-removal.js'
 import { applyStepOps, runTool } from './connection-tools.js'
 import { fieldRowId } from './tag-fields.js'
 import { restoreTaskFields } from './tag-tasks.js'
@@ -319,7 +319,8 @@ describe('the undo of values a tag or a move wrote (backlog #1857)', () => {
     const added = addTag(ctx(), TRAIN, 'trip')
     expect(added.defaulted).toHaveLength(2)
     expect(loadReadsOtherwise()).toEqual([])
-    for (const value of present(added.defaulted)) takeValueBack(ctx(), value)
+    // One removed by hand meanwhile is passed over, and the rest go.
+    takeValuesBack(ctx(), ['gone-already', ...present(added.defaulted)])
     removeTag(ctx(), TRAIN, 'trip')
     expect(blocks()).toEqual(before)
     expect(loadReadsOtherwise()).toEqual([])

@@ -326,6 +326,9 @@ const UNCHECKED: Record<string, Handler> = {
     selectionFields.undoSetFieldOnBlocks(c, a<SetFieldReceipt>(x, 'receipt'))
   },
   remove_property_value: (c, x) => valueRemoval.removeValue(c, a(x, 'valueId'), a<boolean | undefined>(x, 'trashNode') === true),
+  take_values_back: (c, x) => {
+    valueRemoval.takeValuesBack(c, a<string[]>(x, 'valueIds'))
+  },
   restore_removed_value: (c, x) => valueRemoval.restoreRemovedValue(c, a(x, 'field'), a(x, 'value'), a(x, 'refBlockId'), a(x, 'trashed')),
   hide_block_field: (c, x) =>
     valueRemoval.hideBlockField(c, a(x, 'blockId'), a<string | null>(x, 'propertyId'), a<string | null | undefined>(x, 'key') ?? null),
