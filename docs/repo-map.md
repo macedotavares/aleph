@@ -91,6 +91,7 @@ Showing 40 of 121, most imported first.
 - `CALENDAR_DIR` (const) packages/org/src/folder.ts, 3 files
 - `PROPERTIES_KIND` (const) packages/org/src/types.ts, 3 files
 - `drawerId` (function) packages/org/src/drawer-id.ts, 3 files
+- `escapeOrgLabel` (const) packages/org/src/links.ts, 3 files
 - `extractInlineLinks` (function) packages/org/src/property-values.ts, 3 files
 - `formatOrgTimestamp` (function) packages/org/src/timestamp.ts, 3 files
 - `headingLevel` (function) packages/org/src/drawer-id.ts, 3 files
@@ -105,7 +106,6 @@ Showing 40 of 121, most imported first.
 - `resolveDrawerKey` (function) packages/org/src/slugify.ts, 3 files
 - `scanSections` (function) packages/org/src/sections.ts, 3 files
 - `splitText` (function) packages/org/src/folder.ts, 3 files
-- `unlinkedColumn` (function) packages/org/src/trash.ts, 3 files
 
 ## packages/api
 

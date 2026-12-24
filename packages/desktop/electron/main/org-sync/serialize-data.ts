@@ -162,7 +162,8 @@ interface PropRowFact {
   id: string
   key: string
   propertyId: string | null
-  values: Array<[string, string | null]>
+  /** Each value's label as written, its node, and a label of its own (`PropertyValues`, #1862). */
+  values: Array<[string, string | null, string?]>
 }
 
 /** The parts read in full every save: small tables, compared each time. */
@@ -586,14 +587,16 @@ export class SerializeModel {
     // as the document reads it.
     const values = statement(
       db,
-      "SELECT v.property_id, v.value, v.ref_block_id, CASE WHEN v.value = '' THEN vb.content END AS content, vb.kind " +
+      "SELECT v.property_id, v.value, v.ref_block_id, CASE WHEN v.value = '' THEN vb.content END AS content, vb.kind, v.value IS NOT vb.content AS own " +
         'FROM block_property_values v LEFT JOIN blocks vb ON vb.id = v.ref_block_id ' +
         (scoped ? `JOIN block_properties bp ON bp.id = v.property_id WHERE bp.block_id IN (SELECT id FROM ${SCOPE}) ` : '') +
         'ORDER BY v.property_id, v.position ASC, v.rowid ASC',
-    ).all() as Array<{ property_id: string; value: string; ref_block_id: string | null; content: string | null; kind: string | null }>
+    ).all() as Array<{ property_id: string; value: string; ref_block_id: string | null; content: string | null; kind: string | null; own: number }>
     for (const v of values) {
       const content = v.content !== null && v.ref_block_id !== null ? (deferredLabelsFrom(db, v.ref_block_id) ?? v.content) : v.content
-      byRow.get(v.property_id)?.values.push([writtenLabel(v.value, v.ref_block_id, content, v.kind), v.ref_block_id])
+      const label = writtenLabel(v.value, v.ref_block_id, content, v.kind)
+      // A label of its own, which a node written in full keeps on its drawer: not its node's text, as a Date's is.
+      byRow.get(v.property_id)?.values.push(v.value !== '' && v.ref_block_id !== null && v.own === 1 ? [label, v.ref_block_id, v.value] : [label, v.ref_block_id])
     }
     for (const r of rows) this.addPropRow(r.block_id, present(byRow.get(r.id)))
 
@@ -885,10 +888,12 @@ export class SerializeModel {
       // one's name from the definition, one in the trash (which the trash file holds) by the row's key, its name, and a
       // load binds it again (#1366). Any other row is an ad-hoc key, written verbatim as its title, no slug, no check: a
       // link to a definition neither file holds (one deleted for good) would load keyed `prop@<id>` (backlog #1384).
-      const values = r.values.map(([value, refId]): readonly [string, string | null] => {
+      const values = r.values.map(([value, refId, own]): readonly [string, string | null, string?] => {
         const line = refId !== null ? this.ownLine(refId) : null
         if (line !== null) return [line, refId]
-        return refId !== null ? [`[[id:${refId}][${escapeOrgLabel(value)}]]`, refId] : [value, null]
+        if (refId === null) return [value, null]
+        const link = `[[id:${refId}][${escapeOrgLabel(value)}]]`
+        return own !== undefined ? [link, refId, own] : [link, refId]
       })
       if (r.propertyId !== null && (g.propDefNames.has(r.propertyId) || g.trashedDefIds.has(r.propertyId))) properties.push({ property: r.propertyId, name: g.propDefNames.get(r.propertyId) ?? r.key, values })
       else properties.push({ property: null, name: r.key, values })
