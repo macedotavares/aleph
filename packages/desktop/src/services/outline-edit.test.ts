@@ -222,6 +222,21 @@ describe('an undo or a redo replayed at the key', () => {
     expect(refused).toHaveBeenCalledOnce()
     expect(mocks.bell).toHaveBeenCalledOnce()
   })
+
+  // Backlog #1958: a row taken away with its rows comes back with them in the undo's commit.
+  it('lands the undo of a row taken away with its rows with the lists under it, which mount in its commit', async () => {
+    const under = new Map([['a', [row('a1')]]])
+    bridge.editRows.mockReturnValue(new Map([['p-a', row('a')]]))
+    editAtKey({ label: 'delete-block', edit: { ops: [{ kind: 'trash', blockId: 'a', placementId: 'p-a', parentId: 'parent' }] }, primaryBlockId: 'a', under })
+    await flush()
+    bridge.landEdit.mockClear()
+    await historyStore.undo()
+    expect(bridge.landEdit).toHaveBeenCalledOnce()
+    const [ops, lists, options] = bridge.landEdit.mock.calls[0] as [OutlineOp[], Map<string, BlockWithPlacement[]>, { keep?: string[] }]
+    expect(ops).toEqual([{ kind: 'restore', blockId: 'a', placementId: 'p-a', parentId: 'parent', position: 'a0' }])
+    expect([...lists]).toEqual([['a', [row('a1')]]])
+    expect(options.keep).toEqual(['a'])
+  })
 })
 
 // Backlog #1837: a text written at the key relabels in the main process, and

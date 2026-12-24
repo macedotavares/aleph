@@ -3,7 +3,7 @@
 // folder handing it over as you move between them.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mkdtempSync, rmSync, utimesSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DocumentFolder } from './folder.js'
@@ -142,6 +142,9 @@ describe('two computers over one folder', () => {
 
   beforeEach(() => {
     root = mkdtempSync(join(tmpdir(), 'aleph-role-'))
+    // A workspace folder holds `home.org`: no write lands in one that doesn't (#1694).
+    mkdirSync(join(root, 'folder'))
+    writeFileSync(join(root, 'folder', 'home.org'), '')
     clock = { now: T }
   })
   afterEach(() => {
@@ -523,6 +526,8 @@ describe('the devices Settings › Workspace lists (EA13c)', () => {
   let root: string
   beforeEach(() => {
     root = mkdtempSync(join(tmpdir(), 'aleph-devices-list-'))
+    mkdirSync(join(root, 'folder'))
+    writeFileSync(join(root, 'folder', 'home.org'), '')
   })
   afterEach(() => {
     rmSync(root, { recursive: true, force: true })

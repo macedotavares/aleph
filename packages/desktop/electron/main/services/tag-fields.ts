@@ -57,7 +57,7 @@ export function boundFieldTags(db: Database, blockId: string): Map<string, strin
 }
 
 function tagsInOrder(db: Database, blockId: string): string[] {
-  return statement(db, 'SELECT tag FROM block_tags WHERE block_id = ? ORDER BY created_at ASC, rowid ASC', {
+  return statement(db, 'SELECT tag FROM block_tags WHERE block_id = ? ORDER BY tag ASC', {
     pluck: true,
   }).all(blockId) as string[]
 }

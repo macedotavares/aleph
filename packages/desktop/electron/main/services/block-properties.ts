@@ -309,8 +309,16 @@ function ownValueBlock(db: Ctx['db'], content: string, now: number): string {
  * `fromTrash` is a rebind's undo or redo: the target is the node the other
  * direction put in the Trash, brought back first. Without it the undo of a
  * pick asked for a node in the Trash, was refused, and did nothing.
+ *
+ * `exact` is an undo's: the value takes back the node it held, wrapper or not.
  */
-export function rebindPropertyValueRef(ctx: Ctx, valueId: string, newRefBlockId: string, label: string, fromTrash = false): ReboundValue {
+export function rebindPropertyValueRef(
+  ctx: Ctx,
+  valueId: string,
+  newRefBlockId: string,
+  label: string,
+  { fromTrash = false, exact = false }: { fromTrash?: boolean; exact?: boolean } = {},
+): ReboundValue {
   const { db } = ctx
   const now = clockNow()
 
@@ -327,8 +335,10 @@ export function rebindPropertyValueRef(ctx: Ctx, valueId: string, newRefBlockId:
 
   // A value field points at an identity. The suggestion list it is picked
   // from is mention search, which also surfaces wrappers — resolve past them
-  // so the value doesn't bind to a rendering. See ./canonical.ts.
-  const refBlockId = resolveCanonicalTarget(db, newRefBlockId)
+  // so the value doesn't bind to a rendering. See ./canonical.ts. An undo
+  // binds back the node the value held, as it stands: a link typed over the
+  // value is still its text, and the step's typing takes it back after (backlog #1928).
+  const refBlockId = exact ? newRefBlockId : resolveCanonicalTarget(db, newRefBlockId)
 
   // A block private to its value stays unplaced, the way every value block
   // starts. A node with a row elsewhere is filed by the field that holds it,

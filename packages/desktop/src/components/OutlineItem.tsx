@@ -38,6 +38,7 @@ import { SearchSetupPanel } from './SearchSetupPanel.js'
 import { GroupHead } from './GroupHead.js'
 import { ChildEntries } from './outline-item/ChildEntries.js'
 import { memo } from 'react'
+import { useWritingMode } from '../contexts/WritingModeContext.js'
 import { AttachmentLightbox } from './AttachmentLightbox.js'
 import { samePlaces } from '../lib/keep-rows.js'
 import { useRowShape } from './outline-item/useRowShape'
@@ -150,6 +151,8 @@ function OutlineItemRow(props: OutlineItemProps) {
   } = structure
 
   const { handleDuplicate } = enter
+  // Writing mode leaves a row's fields and references out (docs/plans/writing-mode.md); its tags stay.
+  const writing = useWritingMode().on
 
   const { handleShiftTab, handleTab, listingOnly, onDeleteRow, onEnterRow, onMoveDownRow, onMoveUpRow, onPillShiftEnter, rowContextRef, tagDeleteDialog } =
     gestures
@@ -293,6 +296,7 @@ function OutlineItemRow(props: OutlineItemProps) {
           text={item.block.content}
           calendar
           placeFixed={decoration.placeFixed === true}
+          frame={decoration.frame === true}
           onRowContextMenu={handleRowContextMenu}
           layoutId={decoration.motion ? `row:${rowKey}` : undefined}
           bullet={
@@ -453,6 +457,7 @@ function OutlineItemRow(props: OutlineItemProps) {
         dndDisabled={!decoration.draggable}
         notTreePosition={!decoration.structural}
         placeFixed={decoration.placeFixed === true}
+        frame={decoration.frame === true}
         task={taskState}
         text={item.block.content}
         // A day heading (VZ2) is the day, in the main render for its slots.
@@ -810,7 +815,7 @@ function OutlineItemRow(props: OutlineItemProps) {
                   onClose={() => closePortal(rowKey)}
                 />
               )}
-              {hasProperties && !collapsed && (
+              {hasProperties && !collapsed && !writing && (
                 <BlockPropertiesSection
                   blockId={item.block.id}
                   placementId={item.placement?.id}
@@ -818,7 +823,7 @@ function OutlineItemRow(props: OutlineItemProps) {
                   ancestorIds={[...ancestorIds, item.block.id]}
                 />
               )}
-              {!isSearchKind && (referencesOpen || (!collapsed && decoration.belowSlots.includes('references'))) && (
+              {!writing && !isSearchKind && (referencesOpen || (!collapsed && decoration.belowSlots.includes('references'))) && (
                 // What points at the row's node, by name, under its Properties; the badge counts it, so the open panel shows it.
                 <InverseRelationsSection
                   blockId={item.block.id}
@@ -826,7 +831,7 @@ function OutlineItemRow(props: OutlineItemProps) {
                   onNavigateAbsolute={(targetId, fullPath) => navigateToBlock(targetId, fullPath, seenPathFrom(fullPath), 'reference')}
                 />
               )}
-              {referencesOpen && (
+              {referencesOpen && !writing && (
                 <ReferencesSection
                   blockId={item.block.id}
                   currentParentId={parentBlockId || null}
@@ -834,7 +839,7 @@ function OutlineItemRow(props: OutlineItemProps) {
                   onNavigateAbsolute={(targetId, fullPath) => navigateToBlock(targetId, fullPath, seenPathFrom(fullPath), 'reference')}
                 />
               )}
-              {hasInheritedFields && !collapsed && (
+              {hasInheritedFields && !collapsed && !writing && (
                 // The fields the tag inherits (T7), before its own.
                 <InheritedFieldRows fields={inheritedFields} ancestorIds={[...ancestorIds, item.block.id]} onHoist={onHoist} />
               )}

@@ -11,6 +11,14 @@ something about.
 What a package held before CH1 is not listed. Its reasons are in the
 package's own code and in `docs/spec.md`.
 
+Every third-party package the desktop app includes, gathered into a build or
+copied as a folder, has its licence text in the notices file the build writes
+(`packages/desktop/scripts/third-party-notices.ts`, backlog #1872), which the
+packaged app carries as a plain file in its `licenses` folder. A build that
+includes a package with no licence file fails and names it. Its text then goes
+in `packages/desktop/licenses/`, from the package's source repository or the
+notice in its code, and the file is named in `SUPPLIED`.
+
 All the tooling below is a root `devDependency`, version pinned: no package
 ships any of it, and a tool's rules move between releases, so a bump is a
 commit of its own that reads the new findings.

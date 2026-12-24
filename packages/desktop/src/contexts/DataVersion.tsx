@@ -1,6 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useSyncExternalStore } from 'react'
 import { applyOutlineOps, indentOp, isNoView, LIBRARY_BLOCK_ID, LIST_FIRST_WINDOW, listKey, movesDoneOutOfSight, movesInsideItself, outdentOp, rowsMovedBy, type BlockWithPlacement, type ChangeSet, type ChildrenWindowRead, type ListWindow, type MoveOp, type OutlineOp, type UnwrapAhead, type UnwrapOp, present, now as clockNow } from '@aleph/shared'
-import { flushSync } from 'react-dom'
 import { heardSeq, setBumpBridge, whenHeard } from '../services/data-version-bridge.js'
 import { localDataService } from '../services/local-data-service.js'
 import { rowPresence, type RowPresence, type SwappedPlacement } from '../lib/row-presence.js'
@@ -293,15 +292,15 @@ const GLOBAL_TOPIC = '*'
 const CHILDREN_PREFIX = 'children:'
 
 /**
- * Rows travel only in a commit where this topic changed (`useRowTravel`).
- * It changes with the lists a structural bump hands out, in the same
- * notification, so it lands in their commit. A view that loads, a list that
- * arrives late, a filter or a navigation move rows without it, and rows snap
- * to their places (motion rule 2). A collapse doesn't change it either: what
- * collapses shrinks on a tween and pushes the rows below along
- * (`CollapsibleBody`).
+ * Rows travel only in a commit where this topic changed (`useRowTravel`,
+ * `RowTravel.tsx`), or their pane's. It changes with the lists a structural
+ * bump hands out, in the same notification, so it lands in their commit. A
+ * view that loads, a list that arrives late, a filter or a navigation move
+ * rows without it, and rows snap to their places (motion rule 2). A collapse
+ * doesn't change it either: what collapses shrinks on a tween and pushes the
+ * rows below along (`CollapsibleBody`).
  */
-const ROW_TRAVEL_TOPIC = 'row-travel'
+export const ROW_TRAVEL_TOPIC = 'row-travel'
 
 /** Topic key of a children list: the parent's id, or `null` for the roots. */
 function parentOfKey(key: string): string | null {
@@ -1543,15 +1542,15 @@ export function DataVersionProvider({
     if (held === undefined || !mountedLists.current.has(parentKey)) return 'absent'
     if (held.rows.some((row) => row.block.id === blockId)) return 'held'
     const version = getVersion(CHILDREN_PREFIX + parentKey)
+    const landing = stashes.current.get(parentKey) // a row an edit made at the key, landed and not shown yet: the list's next commit shows it, so the focus that follows reads nothing around it (backlog #86)
+    if (landing?.kind === 'bump' && landing.version === version && landing.held.rows.some((row) => row.block.id === blockId)) return 'held'
     const opts = optsOf(parentKey)
     const [window] = await fetchRef.current([
       { parentId: parentOfKey(parentKey), at: { around: blockId, index: 0, block: true }, count: READ_AROUND, ...(opts.orphansOnly === true ? { orphansOnly: true } : {}), ...(opts.within !== undefined ? { within: opts.within } : {}) },
     ])
     if (!window?.rows.some((row) => row.block.id === blockId)) return 'absent'
-    // The list changed meanwhile, or since the window read it (a row an
-    // Enter made, before its change set lands): landed now, the window would
-    // stand for the whole list, and the rows the view holds would go. Its own
-    // landing reads it where it stands.
+    // The list changed meanwhile, or since the window read it (a row an Enter made, before its change set lands):
+    // landed now, the window would stand for the whole list and the view's rows would go. Its own landing reads it where it stands.
     const now = shownRows.current.get(parentKey)
     if (now !== held || getVersion(CHILDREN_PREFIX + parentKey) !== version || window.length !== held.length) return 'moving'
     landLists([parentKey], [withWindows(held, [window])], [CHILDREN_PREFIX + parentKey], undefined, { global: false, travel: false, still: [], swapped: [] }, historyScope())
@@ -1705,36 +1704,6 @@ export function linkTargetsOf(rows: Iterable<{ facts?: { links: Readonly<Record<
   const out = new Set<string>()
   for (const row of rows) for (const id of Object.keys(row.facts?.links ?? {})) out.add(id)
   return [...out].sort()
-}
-
-/**
- * A row's `layoutDependency`. motion measures a row for a layout animation
- * only in a commit where this changes, so rows travel when an edit moves
- * them and nowhere else. Every row reads the same value, so
- * a row that remounts elsewhere in a commit that moved nothing (a navigation,
- * a filter) matches the one that left, and its shared `layoutId` doesn't fly
- * it in from there; in a travel commit the leaving copy still holds the
- * value from before, so Tab's morph does.
- */
-export function useRowTravel(): number {
-  return useTopicVersion(ROW_TRAVEL_TOPIC)
-}
-
-/**
- * For a list an edit changes outside a bump's lists (a Properties table):
- * `land(update)` applies the list's state update and moves the travel topic
- * in one commit, so its rows, and the rows it pushes, travel as a child
- * list's do. A list that loads, rather than one an edit moved, sets its
- * state plainly and snaps (motion rule 2).
- */
-export function useTravelLanding(): (update: () => void) => void {
-  const { bump } = useContext(DataVersionContext)
-  return useCallback((update: () => void) => {
-    flushSync(() => {
-      update()
-      bump([ROW_TRAVEL_TOPIC])
-    })
-  }, [bump])
 }
 
 export function useDataVersion() {

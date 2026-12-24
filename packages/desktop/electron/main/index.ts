@@ -12,7 +12,7 @@ import { MapPieces, pieceOf, type FetchWeb } from './map/map-pieces.js'
 import { openFreeMapBase } from './map/openfreemap.js'
 import { startTileCuts } from './map/tile-cuts.js'
 import { clockOffsetArg, MAP_SCHEME } from '@aleph/shared'
-import { IS_MAC, QUITS_WITH_LAST_WINDOW, WINDOW_MATERIAL, windowControls } from './platform.js'
+import { IS_MAC, QUITS_WITH_LAST_WINDOW, WINDOW_MATERIAL, claudeDesktopFolder, windowControls } from './platform.js'
 import { app, BrowserWindow, ipcMain, nativeTheme, net, protocol, screen, session as electronSession, shell } from 'electron'
 import { WORKSPACE_LEFT_OUT_CHANNEL, WORKSPACE_RELOADED_CHANNEL, WORKSPACE_UNREAD_CHANNEL } from './ipc/graph-changed.js'
 import { existsSync, writeFileSync } from 'node:fs'
@@ -23,8 +23,10 @@ import { buildAppMenu } from './menu.js'
 import { buildStamp } from './org-file-state.js'
 import { locateGit } from './history/git.js'
 import { resolveWorkspace, statusForDir } from './workspace.js'
+import { renameOpenWorkspace } from './workspace-rename.js'
 import { writeStartupError } from './startup-log.js'
 import { startUpdates } from './update-ipc.js'
+import { startWritingMode } from './writing-mode.js'
 import { resolveAssetPath } from './services/assets.js'
 import { CARD_THUMBS_DIR, cardThumbFile } from './services/card-thumbs.js'
 import { pathToFileURL } from 'node:url'
@@ -151,6 +153,11 @@ function frontWindow(): Electron.BrowserWindow | undefined {
 function reopenWorkspace(open: (s: WorkspaceSession) => void): void {
   if (session === null) return
   open(session)
+  startWindowsOver()
+}
+
+/** Every window starts over on the workspace open now, after the call that asked returns, so its answer still arrives. */
+function startWindowsOver(): void {
   setImmediate(() => {
     for (const win of BrowserWindow.getAllWindows()) win.webContents.reload()
   })
@@ -406,8 +413,12 @@ function bootstrap(): void {
     windows: () => BrowserWindow.getAllWindows(),
     exePath: app.getPath('exe'),
     scriptPath: app.isPackaged ? path.join(process.resourcesPath, 'aleph-mcp.cjs') : path.join(app.getAppPath(), 'resources', 'aleph-mcp.cjs'),
+    claudeDesktopFolder: claudeDesktopFolder(),
+    appName: app.getName(),
   })
   void connections.apply()
+  // Aleph's own entry in Claude Desktop's settings, rewritten when the app or its token moved (docs/plans/claude-desktop-setup.md).
+  connections.mendClaudeDesktop()
   // Where nodes are made, on this Mac (docs/plans/where-made.md).
   places = new Places(preferences)
   // The map's pieces (docs/plans/map-section.md): the built-in world ships in
@@ -477,9 +488,12 @@ function bootstrap(): void {
     // The save thread: a large save's bytes, made off this process (EA15b part 2d).
     () => startSaveBytes(path.join(__dirname, 'save-bytes-worker.js')),
     tellWindowsUnread,
+    // The workspace followed its folder, renamed or moved beside itself (#1694): the windows start over on it, as after a switch.
+    startWindowsOver,
   )
   session = current
   startUpdates(preferences)
+  startWritingMode()
 
   registerIpc({
     getCtx: () => current.getCtx(),
@@ -496,6 +510,7 @@ function bootstrap(): void {
     getWorkspaceDir: () => current.getStatus().dir,
     getOrgPath: () => current.getOrgPath(),
     switchWorkspace: (dir: string) => { reopenWorkspace(s => { s.open(statusForDir(dir)) }) },
+    renameWorkspace: (name: string | null) => renameOpenWorkspace(current, appDataDir, startWindowsOver, name),
     newWindow: () => { createWindow({ primary: false }) },
     reportWindowMiss: (text: string) => { current.reportWindowMiss(text) },
     connections,
@@ -617,6 +632,9 @@ void app.whenReady().then(() => {
     },
     exportPage: (kind) => {
       frontWindow()?.webContents.send('aleph:export-page', kind)
+    },
+    writingMode: () => {
+      frontWindow()?.webContents.send('aleph:writing-mode')
     },
     closeTab: () => {
       const win = BrowserWindow.getFocusedWindow()

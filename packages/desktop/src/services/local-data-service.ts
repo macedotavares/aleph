@@ -1,4 +1,4 @@
-import type { RestoredFromTrash, SelectionFacts, SetFieldReceipt, SetFieldRequest, TaggedBlock, TrashRestoreUndo } from '@aleph/shared'
+import type { FieldOffer, RestoredFromTrash, SelectionFacts, SetFieldReceipt, SetFieldRequest, TaggedBlock, TrashRestoreUndo } from '@aleph/shared'
 import type { ChildPlace, ChildrenWindowRead, MadeUnder, ClearedTemplateMark, ConvertedToClone, EntriesWindowRead, RemovedValue, RemovedRow, ReboundValue, RebindText, ListWindow, Clipping, MoveFill, OutlineEdit, OutlineEditAnswer, OwnTagRole, InverseRelation, MapPin, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, LongWriteProgress, DayRows, WorkspaceOp, UnreadFile, KeptFormula } from '@aleph/shared'
 import type {
   CaptureDraft,
@@ -82,6 +82,7 @@ import type {
 import * as ipc from '../lib/ipc.js'
 import * as selectionIpc from '../lib/selection-ipc.js'
 import * as trashIpc from '../lib/trash-ipc.js'
+import { fieldOffers } from '../lib/field-offers-ipc.js'
 import { getCalendarTags, getDrawnTemplate } from '../lib/calendar-ipc.js'
 import { createFieldFormula, readFormulaValues } from '../lib/formula-ipc.js'
 import { getTagTextBy, setRowBuilding, setTagTextBy } from '../lib/tag-text-ipc.js'
@@ -104,13 +105,18 @@ export interface LocalDataService {
   existingBlocks(ids: string[]): Promise<string[]>
   /** Link the first of the target's names the row holds, as written. */
   linkUnlinkedMention(sourceBlockId: string, targetBlockId: string): Promise<Block>
-  /** `origin`: where a row a paste makes came from (docs/plans/mcp-and-api.md, F6). */
+  /**
+   * `origin`: where a row a paste makes came from (docs/plans/mcp-and-api.md, F6).
+   * `after`: the position of the row it goes after, when the window doesn't hold that row's
+   * next sibling: the main process then picks the key between the two (backlog #1945).
+   * `before`: the same for the row it goes before, when the window holds no previous sibling.
+   */
   createBlock(
     content: string,
     blockType: string | null,
     parentId: string | null,
     position: string,
-    opts?: { origin?: string },
+    opts?: { origin?: string; after?: string; before?: string },
   ): Promise<BlockWithPlacement>
   /** A row's text written (`UpdateBlockOpts`). */
   updateBlock(id: string, content: string, blockType: string | null, opts?: UpdateBlockOpts): Promise<Block>
@@ -314,11 +320,8 @@ export interface LocalDataService {
   restoreBlocks(blockIds: string[]): Promise<void>
   /** A row taken away for good, made again as it was: an undo's. */
   restoreRemovedRow(row: RemovedRow): Promise<void>
-  /**
-   * Delete a top-level Library row: with `everywhere`, Delete everywhere;
-   * otherwise Keep it where it is (2026-12-12, docs/plans/keep-plain-copies.md).
-   */
-  dissolveLibraryNode(blockId: string, everywhere?: boolean): Promise<DissolvedLibraryNode>
+  /** Delete a top-level Library row everywhere (O7, backlog #1585). */
+  dissolveLibraryNode(blockId: string): Promise<DissolvedLibraryNode>
   undissolveLibraryNode(receipt: DissolvedLibraryNode): Promise<void>
   libraryNodeUsage(blockId: string): Promise<LibraryNodeUsage>
   /**
@@ -501,6 +504,8 @@ export interface LocalDataService {
   setSearchQuery(blockId: string, query: SearchQuery): Promise<void>
   /** The definitions of a block's fields that accept a node as a value (FD1). */
   fieldsTakingNode(holderId: string, nodeId: string): Promise<string[]>
+  /** The offers of a node's empty properties from the links in its text (backlog #1784). */
+  fieldOffers(blockId: string): Promise<FieldOffer[]>
   /** Quick capture's draft, landed at the end of today (W2, docs/plans/capture-draft.md); null for a blank one. */
   fileCapture(draft: CaptureDraft): Promise<BlockWithPlacement | null>
   /** How the list under a block shows (V1, docs/plans/views.md); null clears it. */
@@ -550,7 +555,7 @@ class ElectronLocalDataService implements LocalDataService {
   linkUnlinkedMention(sourceBlockId: string, targetBlockId: string) {
     return ipc.linkUnlinkedMention(sourceBlockId, targetBlockId)
   }
-  createBlock(content: string, blockType: string | null, parentId: string | null, position: string, opts?: { origin?: string }) {
+  createBlock(content: string, blockType: string | null, parentId: string | null, position: string, opts?: { origin?: string; after?: string; before?: string }) {
     return ipc.createBlock(content, blockType, parentId, position, opts)
   }
   createLinkTarget(content: string) { return ipc.createLinkTarget(content) }
@@ -684,7 +689,7 @@ class ElectronLocalDataService implements LocalDataService {
   trashBlocks(blockIds: string[]) { return ipc.trashBlocks(blockIds) }
   restoreBlocks(blockIds: string[]) { return ipc.restoreBlocks(blockIds) }
   restoreRemovedRow(row: RemovedRow) { return ipc.restoreRemovedRow(row) }
-  dissolveLibraryNode(blockId: string, everywhere?: boolean) { return ipc.dissolveLibraryNode(blockId, everywhere) }
+  dissolveLibraryNode(blockId: string) { return ipc.dissolveLibraryNode(blockId) }
   undissolveLibraryNode(receipt: DissolvedLibraryNode) { return ipc.undissolveLibraryNode(receipt) }
   copyRows(request: CopyRowsRequest) { return ipc.copyRowsSync(request) }
   pasteRows(request: PasteRowsRequest) { return ipc.pasteRows(request) }
@@ -816,6 +821,7 @@ class ElectronLocalDataService implements LocalDataService {
   getSearchQuery(blockId: string) { return ipc.getSearchQuery(blockId) }
   setSearchQuery(blockId: string, query: SearchQuery) { return ipc.setSearchQuery(blockId, query) }
   fieldsTakingNode(holderId: string, nodeId: string) { return ipc.fieldsTakingNode(holderId, nodeId) }
+  fieldOffers(blockId: string) { return fieldOffers(blockId) }
   fileCapture(draft: CaptureDraft) { return ipc.fileCapture(draft) }
   getBlockView(blockId: string) { return ipc.getBlockView(blockId) }
   viewFieldIds(blockId: string) { return ipc.viewFieldIds(blockId) }

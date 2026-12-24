@@ -14,7 +14,7 @@ import { VALUE_IS_FILLED_SQL } from './filled-values.js'
 import { completeRows, tagsCsvSql } from './complete-rows.js'
 import { buildAncestorPaths, pathParentId } from './ancestor-paths.js'
 import { inOrderQuery, matchQuery } from './search-match.js'
-import { notCode } from './code-blocks.js'
+import { codeAsLine, notCode } from './code-blocks.js'
 import { DATE_END_MOMENT_SQL, DATE_FIRST_DAY_SQL, DATE_HOLDERS_ON_DAY_SQL, DATE_LAST_DAY_SQL, DATE_START_MOMENT_SQL, clauseDay } from './date-values.js'
 import { getBlockView, placeInView } from './views.js'
 import { CALENDAR_BLOCK_IDS_SQL, calendarBlockSql } from './calendar-blocks.js'
@@ -1179,16 +1179,16 @@ export function setBlockKind(ctx: Ctx, blockId: string, kind: string | null, { l
 
   const followers = followKindChange(ctx, blockId, current, normalized, now)
 
-  // Code that leaves a code block becomes a heading's text, which is one
-  // line with no spaces at its ends: what the file holds, and what a load
-  // reads back. "Turn into text" sets the first line before it changes the
-  // kind, so undo restores the code whole; this keeps any other path honest.
+  // Code that leaves a code block becomes a heading's text, on one line
+  // (`codeAsLine`): what the file holds, and what a load reads back. "Turn
+  // into text" sets the first line before it changes the kind, so undo
+  // restores the code whole; this keeps any other path honest.
   if (current === CODE_KIND && normalized !== CODE_KIND) {
     const read = ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck()
     const write = ctx.db.prepare('UPDATE blocks SET content = ? WHERE id = ?')
     for (const id of [blockId, ...followers]) {
       const content = read.get(id) as string
-      const line = content.replaceAll('\n', ' ').replace(/^\s+|\s+$/gu, '')
+      const line = codeAsLine(content)
       if (line !== content) write.run(line, id)
     }
   }

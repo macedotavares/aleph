@@ -313,14 +313,6 @@
       "count": 1
     }
   },
-  "packages/desktop/electron/main/change-sets.test.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unsafe-member-access": {
-      "count": 2
-    }
-  },
   "packages/desktop/electron/main/change-sets.ts": {
     "aleph/no-sql-interpolation": {
       "count": 1

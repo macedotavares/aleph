@@ -34,7 +34,11 @@ type SelectionEnd = 'dismissed' | 'acted'
 // but each row carries a distinct row-key.
 interface SelectionContextValue {
   selectedIds: Set<string>
-  setSelectedIds: (ids: Set<string>, end?: SelectionEnd) => void
+  /**
+   * `end` says how the selection last changed (the rows' toolbar reads it);
+   * `by` says who made it, and left out, the maker stays what it was (#1767).
+   */
+  setSelectedIds: (ids: Set<string>, end?: SelectionEnd, by?: 'keyboard' | 'mouse') => void
   clear: (end: SelectionEnd) => void
   isSelected: (rowKey: string) => boolean
   /**
@@ -42,6 +46,13 @@ interface SelectionContextValue {
    * the first row a marquee took. Not state — nothing renders from it.
    */
   anchorRef: React.MutableRefObject<string | null>
+  /**
+   * True while the selection was made from the keyboard (Shift+↑/↓ from a
+   * row's text), false once the mouse made or changed it. A plain ↑ or ↓
+   * ends a keyboard selection on the row it came from, and a mouse
+   * selection on its top or bottom row (backlog #1767). Not state.
+   */
+  viaKeyboardRef: React.MutableRefObject<boolean>
   actionsRef: React.MutableRefObject<SelectionActions | null>
   /**
    * How the selection last changed: let go by the person (Escape, a press
@@ -57,6 +68,7 @@ const SelectionContext = createContext<SelectionContextValue>({
   clear: () => {},
   isSelected: () => false,
   anchorRef: { current: null },
+  viaKeyboardRef: { current: false },
   actionsRef: { current: null },
   endRef: { current: 'dismissed' },
 })
@@ -71,11 +83,13 @@ export function useSelectionContext() {
 export function SelectionProvider({ children }: { children: ReactNode }) {
   const [selectedIds, setSelectedIdsState] = useState<Set<string>>(() => new Set())
   const anchorRef = useRef<string | null>(null)
+  const viaKeyboardRef = useRef(false)
   const actionsRef = useRef<SelectionActions | null>(null)
   const endRef = useRef<SelectionEnd>('dismissed')
 
-  const setSelectedIds = useCallback((ids: Set<string>, end: SelectionEnd = 'dismissed') => {
+  const setSelectedIds = useCallback((ids: Set<string>, end: SelectionEnd = 'dismissed', by?: 'keyboard' | 'mouse') => {
     endRef.current = end
+    if (by !== undefined) viaKeyboardRef.current = by === 'keyboard'
     setSelectedIdsState((prev) => {
       // Bail out when the new set is identical to the previous one — avoids
       // re-rendering every row on every mousemove during marquee drag.
@@ -93,13 +107,14 @@ export function SelectionProvider({ children }: { children: ReactNode }) {
   const clear = useCallback((end: SelectionEnd) => {
     endRef.current = end
     anchorRef.current = null
+    viaKeyboardRef.current = false
     setSelectedIdsState((prev) => (prev.size === 0 ? prev : new Set()))
   }, [])
 
   const isSelected = useCallback((rowKey: string) => selectedIds.has(rowKey), [selectedIds])
 
   const value = useMemo(
-    () => ({ selectedIds, setSelectedIds, clear, isSelected, anchorRef, actionsRef, endRef }),
+    () => ({ selectedIds, setSelectedIds, clear, isSelected, anchorRef, viaKeyboardRef, actionsRef, endRef }),
     [selectedIds, setSelectedIds, clear, isSelected],
   )
 

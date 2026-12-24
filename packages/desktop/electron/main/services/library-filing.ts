@@ -42,7 +42,7 @@ import { isCalendarBlock } from './calendar-blocks.js'
 import { isSchemaBlock } from './schema-blocks.js'
 import { positionAfterLast } from './positions.js'
 import { statement } from '../db/statements.js'
-import { everyFieldBelowArm, fieldCount, FIELD_HOLDERS_SQL } from './node-places.js'
+import { everyFieldBelowArm, fieldCount, FIELD_HOLDERS_SQL, hasRowSql, inFieldSql } from './node-places.js'
 import { notCode } from './code-blocks.js'
 import { soleFilePath } from './asset-links.js'
 
@@ -705,10 +705,11 @@ function reconcileOne(db: Database, blockId: string, live: Liveness): void {
   // No place of its own outside. A filed node stays, as a link target or an
   // orphan. A node with no placement at all that something links to (a
   // stand-in included) is filed: that is how a link target the loader
-  // rebuilt gets written.
+  // rebuilt gets written. A value with no row of its own is no such node:
+  // its field is its place, and its holder writes it (#1930).
   if (!filed && linkedFromContent(db, blockId, live)) {
     const placed = db.prepare('SELECT COUNT(*) FROM placements WHERE block_id = ?').pluck().get(blockId) as number
-    if (placed === 0) addLibraryPlacement(db, blockId)
+    if (placed === 0 && fieldsHolding(db, blockId, live, 1) === 0) addLibraryPlacement(db, blockId)
   }
 }
 
@@ -905,6 +906,27 @@ export function fileIfUnplaced(db: Database, blockId: string): void {
   if (filedApart(db, blockId) || isTrashed(db, blockId)) return
   const placed = db.prepare('SELECT COUNT(*) FROM placements WHERE block_id = ?').pluck().get(blockId) as number
   if (placed === 0) addLibraryPlacement(db, blockId)
+}
+
+/**
+ * The rows among `blockIds` a merge left standing nowhere (backlog #1875): no
+ * placement, no field holding them, out of the trash. One computer took a row
+ * away for good as the other made a row under it, and the list the new row
+ * stood in went with the row it belonged to. Each is filed, as
+ * `fileIfUnplaced` files a node that outlived the delete of its last place,
+ * so the files write it and a load reads it where the index holds it. A node
+ * a field holds lives in that field, and stays as it is.
+ */
+export function fileUnplacedRows(db: Database, blockIds: readonly string[]): void {
+  if (blockIds.length === 0) return
+  const unplaced = statement(
+    db,
+    `SELECT b.id FROM blocks b WHERE b.id IN (SELECT value FROM json_each(?))
+       AND NOT ${hasRowSql('b.id')} AND NOT ${inFieldSql('b.id')} AND b.id NOT IN (SELECT block_id FROM trash)
+     ORDER BY b.rowid`,
+    PLUCK,
+  ).all(JSON.stringify(blockIds)) as string[]
+  for (const id of unplaced) fileIfUnplaced(db, id)
 }
 
 /**

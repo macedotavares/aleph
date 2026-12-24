@@ -43,7 +43,7 @@ import { isQuoteBegin, isQuoteEnd, joinQuoteLines } from './quote-block.js'
 import { createdOfId, parseCreatedValue, parseOrgLocalTimestamp } from './timestamp.js'
 import { plainOrgBlock, RESERVED_KEYS, type OrgBlock } from './types.js'
 import { foldPropertiesOutlines } from './properties-outline.js'
-import { CODE_KIND, present, QUOTE_KIND } from '@aleph/shared'
+import { CODE_KIND, present, QUOTE_KIND, unescapeOrgLabel } from '@aleph/shared'
 import { scanHeadings } from './cut.js'
 
 /**
@@ -249,6 +249,9 @@ const DRAWER_READERS: Readonly<Record<string, (cur: OrgBlock, v: string, zone: s
   ':TRASHED_VALUE+:': (cur, _v, _zone, whole) => { cur.trashedValues.push(afterKeySpace(whole)) },
   // The row and the field a value's node left: ids and a key alone.
   ':TRASHED_FIELD:': (cur, v) => { cur.trashedField = v.trim() },
+  // A value's own label on the node its holder writes in full (backlog
+  // #1862), escaped as a link's label is, and read whole as one.
+  ':VALUE_LABEL:': (cur, _v, _zone, whole) => { cur.valueLabel = unescapeOrgLabel(afterKeySpace(whole)) },
   // The node's other names (docs/plans/other-names.md).
   ':ALIASES:': (cur, v) => { cur.aliases = parseAliases(v) },
   ':TYPE:': (cur, v) => { cur.propType = v.trim() },
