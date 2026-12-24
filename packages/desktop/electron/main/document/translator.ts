@@ -162,47 +162,84 @@ export function withWaiting(cur: readonly DocumentEntry[], target: readonly Docu
 }
 
 /**
+ * How many entries stand at a list's slots, summed over the slots before
+ * one in a logarithmic number of steps (a Fenwick tree). `setList` asks it
+ * where an entry stands now: before, it searched the list from its start
+ * for every entry, which cost a page of 100,000 rows some 30 s of the main
+ * process at each Enter (backlog #1955, E46).
+ */
+class SlotCounts {
+  private readonly tree: Int32Array
+  constructor(size: number) {
+    this.tree = new Int32Array(size + 1)
+  }
+  add(slot: number, by: number): void {
+    for (let i = slot + 1; i < this.tree.length; i += i & -i) this.tree[i] = (this.tree[i] ?? 0) + by
+  }
+  /** The entries standing at the slots before `slot`. */
+  before(slot: number): number {
+    let sum = 0
+    for (let i = slot; i > 0; i -= i & -i) sum += this.tree[i] ?? 0
+    return sum
+  }
+}
+
+/**
  * A movable list set to `target`, in order, by the fewest deletes, inserts
  * and moves. A new entry takes what `moved` gives it: where it came from.
+ *
+ * The walk keeps the entries placed so far at the list's front, each new
+ * one just after the one before it (`prev`), and leaves every entry not yet
+ * placed where it stood, in its order. So an entry's index now is the count
+ * of entries at the slots before its own, where slot 0 holds the entries
+ * placed before the walk kept any where it stood, and slot `o + 1` the entry
+ * that stood at `o`, with the entries placed after it once it was kept.
  */
 export function setList(list: Loro.LoroMovableList, target: readonly DocumentEntry[], moved: (b: string) => Partial<DocumentEntry> | null): void {
   const want = new Set(target.map((e) => e.b))
-  const cur = list.toArray() as unknown as DocumentEntry[]
-  for (let i = cur.length - 1; i >= 0; i--) {
-    if (!want.has(present(cur[i]).b)) {
-      list.delete(i, 1)
-      cur.splice(i, 1)
-    }
-  }
+  const all = list.toArray() as unknown as DocumentEntry[]
+  for (let i = all.length - 1; i >= 0; i--) if (!want.has(present(all[i]).b)) list.delete(i, 1)
+  const cur = all.filter((e) => want.has(e.b))
+  // Where each block first stood; a block twice in the list is found at its first, as a search from the start finds it.
+  const stood = new Map<string, number>()
+  cur.forEach((e, o) => {
+    if (!stood.has(e.b)) stood.set(e.b, o)
+  })
+  const counts = new SlotCounts(cur.length + 1)
+  for (let o = 0; o < cur.length; o++) counts.add(o + 1, 1)
   // A reference's mark set where it changed.
-  const mark = (at: number, r: 1 | undefined) => {
-    if ((present(cur[at]).r ?? 0) === (r ?? 0)) return
-    const entry: DocumentEntry = { ...present(cur[at]) }
+  const mark = (o: number, at: number, r: 1 | undefined) => {
+    if ((present(cur[o]).r ?? 0) === (r ?? 0)) return
+    const entry: DocumentEntry = { ...present(cur[o]) }
     if (r === 1) entry.r = 1
     else delete entry.r
     list.set(at, entry as unknown as Loro.Value)
-    cur[at] = entry
+    cur[o] = entry
   }
   let prev = -1
+  let slot = 0
   for (const e of target) {
-    const j = cur.findIndex((c) => c.b === e.b)
-    if (j === -1) {
+    const o = stood.get(e.b)
+    if (o === undefined) {
       const entry: DocumentEntry = { ...e, ...moved(e.b) }
       list.insert(prev + 1, entry as unknown as Loro.Value)
-      cur.splice(prev + 1, 0, entry)
+      counts.add(slot, 1)
       prev++
       continue
     }
+    stood.delete(e.b)
+    const j = counts.before(o + 1)
     if (j > prev) {
-      mark(j, e.r)
+      mark(o, j, e.r)
       prev = j
+      slot = o + 1
       continue
     }
     // Before the previous entry: moved down to just after it.
     list.move(j, prev)
-    const [moving] = cur.splice(j, 1)
-    cur.splice(prev, 0, present(moving))
-    mark(prev, e.r)
+    counts.add(o + 1, -1)
+    counts.add(slot, 1)
+    mark(o, prev, e.r)
   }
 }
 
