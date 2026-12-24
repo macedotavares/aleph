@@ -185,6 +185,7 @@ Showing 60 of 1834, most imported first.
 - `reconcileLibraryFilingOf` (function) packages/desktop/electron/main/services/library-filing.ts, 8 files
 - `runSteps` (function) packages/desktop/electron/main/services/write-line.ts, 8 files
 - `settleCalendarTags` (function) packages/desktop/electron/main/services/calendar-tags.ts, 8 files
+- `soleLinkTarget` (function) packages/desktop/electron/main/services/canonical.ts, 8 files
 - `CELL_FORMULA` (const) packages/desktop/electron/main/services/formula-cells.ts, 7 files
 - `OrgFileRecord` (interface) packages/desktop/electron/main/org-file-state.ts, 7 files
 - `askAway` (function) packages/desktop/electron/main/workspace-folder.ts, 7 files
@@ -193,7 +194,6 @@ Showing 60 of 1834, most imported first.
 - `inFieldSql` (const) packages/desktop/electron/main/services/node-places.ts, 7 files
 - `liveAmong` (function) packages/desktop/electron/main/services/library-filing.ts, 7 files
 - `renderFolder` (function) packages/desktop/electron/main/org-sync/sync.ts, 7 files
-- `soleLinkTarget` (function) packages/desktop/electron/main/services/canonical.ts, 7 files
 - `takeAwayMade` (function) packages/desktop/electron/main/services/take-away.ts, 7 files
 
 ## packages/desktop/src
