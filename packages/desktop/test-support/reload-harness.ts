@@ -575,6 +575,16 @@ export function compareByFiles(change: (before: WorkspaceTexts) => WorkspaceText
   }
 }
 
+/** `compareByFiles` for an edit made to the files themselves, which one text cut again would put in other files: a date typed in the file above its own. */
+export function compareFilesEdited(changeFiles: (files: Map<string, string>) => void, from: WorkspaceTexts = corpus): string {
+  const made = filesCase((before) => before, from, changeFiles)
+  try {
+    return made.compare(reloadByFiles(made.kept, made.reload, made.opts))
+  } finally {
+    made.close()
+  }
+}
+
 /**
  * `compareByFiles`, the reload in steps (EA15b part 4, step 7): each try's
  * plan run a step at a time in a transaction of its own
@@ -629,7 +639,7 @@ export function filesReload(files: ReadonlyMap<string, string>, afterFiles: Read
 }
 
 /** A reload by file's case: the index to reload, what it reloads from, and the comparison of its result with a fresh load. */
-function filesCase(change: (before: WorkspaceTexts) => WorkspaceTexts, from: WorkspaceTexts) {
+function filesCase(change: (before: WorkspaceTexts) => WorkspaceTexts, from: WorkspaceTexts, changeFiles?: (files: Map<string, string>) => void) {
   const root = mkdtempSync(join(tmpdir(), 'aleph-reload-files-'))
   let kept: Database | null = null
   const close = () => {
@@ -645,7 +655,8 @@ function filesCase(change: (before: WorkspaceTexts) => WorkspaceTexts, from: Wor
     const index = load(before, join(root, 'kept'))
     kept = index
     const edited = change(before)
-    const afterFiles = splitText(edited.text, hostTimeZone(), NOW)
+    const afterFiles = changeFiles === undefined ? splitText(edited.text, hostTimeZone(), NOW) : new Map(files)
+    changeFiles?.(afterFiles)
     const reload = filesReload(files, afterFiles, { before: before.trash, after: edited.trash })
     const all = reload.all
     const opts = {

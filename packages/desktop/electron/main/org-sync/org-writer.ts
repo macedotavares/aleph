@@ -798,9 +798,11 @@ export class OrgWriter {
    * The next render takes `paths` too, and the trash file whole: the files a
    * computer held back while another wrote them (EA13b,
    * docs/plans/ea13-devices-in-sync.md, §6), written once it holds the role.
+   * Without `trash`, the files alone.
    */
-  touch(paths: Iterable<string>): void {
-    this.forced ??= { paths: new Set(), trash: true }
+  touch(paths: Iterable<string>, trash = true): void {
+    this.forced ??= { paths: new Set(), trash }
+    this.forced.trash ||= trash
     for (const path of paths) this.forced.paths.add(path)
   }
 
