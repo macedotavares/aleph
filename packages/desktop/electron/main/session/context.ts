@@ -409,6 +409,9 @@ export interface SessionOpen {
   // `./gone.ts`
   goneBack: (changed: ReadonlyMap<string, Found | null>) => void
   keepGone: (changed: Map<string, Found | null>) => void
+  // `./returning.ts`
+  bringBack: (changed: ReadonlyMap<string, Found | null>, takes: (path: string, blob: string) => boolean) => Map<string, ReadonlySet<string>>
+  bringsBackHere: (path: string, file: Found) => boolean
   // `./reload.ts`
   reloadFiles: (
     final: boolean,

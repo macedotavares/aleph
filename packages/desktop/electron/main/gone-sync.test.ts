@@ -1,14 +1,17 @@
 // A file that goes away and comes back, with two computers and a stand-in sync between them (backlog #2019,
 // docs/plans/returning-files.md): the sync carries a delete across, and puts the file back on both copies. Neither
 // computer reads the absence as a delete, so every row stays in both indexes and both files, whichever computer the
-// file went away on. The one-computer cases are in gone-files.test.ts.
+// file went away on. The one-computer cases are in gone-files.test.ts. An older version of the month put back on the
+// computer that doesn't write the files brings back a row trashed since, on both (part two), whether the writer reads
+// it or that computer takes the role first; the one-computer cases of part two are in returning-files.test.ts.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { asWindow } from './ipc/graph-changed.js'
 import { writeFolderText } from './org-sync/test-support.js'
 import { updateBlock } from './services/block-edits.js'
+import { trashBlock } from './services/trash.js'
 import { LIBRARY_BLOCK_ID, present } from '@aleph/shared'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
 import { FolderSync } from '../../test-support/folder-sync.js'
@@ -105,5 +108,66 @@ describe('a month’s file that goes away and comes back, on two computers', () 
       for (const i of [0, 1] as const) for (const row of Object.values(ROWS)) expect(monthIn(i), `copy ${String(i)}'s month`).toContain(row)
       expect(monthIn(0)).toBe(before)
     }, 90_000)
+  }
+})
+
+describe('an older month put back on the computer that doesn’t write the files', () => {
+  let sync: FolderSync | null = null
+  afterEach(() => sync?.stop())
+  const PLUMBER = 'aa000000-0000-4000-a000-000000000008'
+
+  for (const takes of [false, true] as const) {
+    it(`brings back a row trashed since, on both computers${takes ? ', when that computer takes the role before the other reads it' : ''}`, async () => {
+      const dirs = [join(root, 'copy-a'), join(root, 'copy-b')] as const
+      for (const d of dirs) mkdirSync(d, { recursive: true })
+      writeFolderText(dirs[0], ORG)
+      sync = new FolderSync(dirs, 0, root)
+      sync.step()
+      const at = async (app: string, dir: string) => {
+        const s = createWorkspaceSession(join(root, `app-${app}`), 'build-1')
+        s.open({ path: join(dir, 'home.org'), dir, status: 'ready' })
+        open.push(s)
+        await watchArmed(dir)
+        return s
+      }
+      const monthIn = (i: 0 | 1) => (existsSync(join(dirs[i], MONTH)) ? readFileSync(join(dirs[i], MONTH), 'utf8') : '')
+      const trashed = (s: WorkspaceSession) => ctxOf(s).db.prepare('SELECT count(*) FROM trash WHERE block_id = ?').pluck().get(PLUMBER) === 1
+      const a = await at('a', dirs[0])
+      sync.start()
+      const b = await at('b', dirs[1])
+      typeOn(a, PAGE, 'A page of October, kept')
+      await until(() => a.writesFiles() && !b.writesFiles())
+      await until(() => monthIn(0).includes('A page of October, kept') && monthIn(1).includes('A page of October, kept'))
+      await until(() => ctxOf(b).db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(PAGE) === 'A page of October, kept')
+      await sleep(1500)
+      const older = monthIn(1)
+
+      // The row trashed on the computer that writes the files: gone from both months, and in both Trashes.
+      asWindow(1, () => {
+        trashBlock(ctxOf(a), PLUMBER)
+      })
+      await until(() => !monthIn(0).includes('Call the plumber') && !monthIn(1).includes('Call the plumber') && trashed(a) && trashed(b))
+      await sleep(1500)
+
+      if (takes) {
+        // Put back while the sync holds the month, and the computer it was put back on takes the role.
+        sync.held = (path) => path === 'library/2026-10.org'
+        writeFileSync(join(dirs[1], MONTH), older)
+        typeOn(b, NOTE, 'Typed on the second')
+        await until(() => b.writesFiles() && !a.writesFiles())
+        await until(() => live(b, PLUMBER), 10_000).catch(() => undefined)
+        sync.held = () => false
+      } else {
+        writeFileSync(join(dirs[1], MONTH), older)
+      }
+      await until(() => live(a, PLUMBER) && live(b, PLUMBER), 20_000).catch(() => undefined)
+      await until(() => monthIn(0).includes('Call the plumber') && monthIn(0) === monthIn(1), 15_000).catch(() => undefined)
+      expect(live(a, PLUMBER), 'the row on the first').toBe(true)
+      expect(live(b, PLUMBER), 'the row on the second').toBe(true)
+      expect(pageLive(a) && pageLive(b)).toBe(true)
+      for (const i of [0, 1] as const) {
+        expect(monthIn(i).split(`:ID: ${PLUMBER}\n`).length - 1, `the row once in copy ${String(i)}'s month`).toBe(1)
+      }
+    }, 120_000)
   }
 })
