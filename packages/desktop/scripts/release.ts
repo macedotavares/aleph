@@ -12,11 +12,13 @@
 // appears whole, where the update service looks. Run from packages/desktop:
 //
 //   pnpm release --check     what is missing, changing nothing
-//   pnpm release             builds the candidate into a hidden draft, publishes nothing (--dry-run is the same)
+//   pnpm release             builds the candidate into a hidden draft on GitHub, publishes nothing
 //   pnpm release --publish   publishes the draft the author tested, builds nothing
 //
 // A release is made when the author says so, from a clean tree at a commit
 // tagged `v<version>` (the root package.json's version) that is on GitHub's main.
+// Any other option is refused: since the first step acts on GitHub, a mistyped
+// or retired option never falls through to it.
 
 import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync, rmSync } from 'node:fs'
@@ -42,6 +44,7 @@ const WORKFLOW = 'installers.yml'
 const args = new Set(process.argv.slice(2))
 const checkOnly = args.has('--check')
 const publishing = args.has('--publish')
+const unknownOptions = [...args].filter((a) => a !== '--check' && a !== '--publish')
 
 const out = (cmd: string, argv: string[], cwd = ROOT): string => execFileSync(cmd, argv, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
 const tryOut = (cmd: string, argv: string[], cwd = ROOT): string | null => {
@@ -335,6 +338,10 @@ async function buildMac(id: string, key: NotaryKey): Promise<{ app: string; file
 
 async function main(): Promise<void> {
   console.log(`Release ${tag}`)
+  if (unknownOptions.length > 0) {
+    console.error(`pnpm release doesn’t take ${unknownOptions.join(', ')}. It takes --check, --publish or no option.`)
+    process.exit(1)
+  }
   if (publishing) {
     if (args.size > 1) {
       console.error('--publish takes no other option.')
