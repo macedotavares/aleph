@@ -126,6 +126,8 @@ export function installReload(s: SessionOpen): void {
     // Each changed file's blob id and bytes come from its one read: its
     // record, its copy, the role's file and History take them (EA15b part 4, E49).
     const changed = away === undefined ? s.foundHere(listing) : s.foundAway(away.files, listing)
+    // A file found gone that the folder holds again, changed or not (#2019).
+    s.goneBack(changed)
     if (changed.size === 0) return 'unchanged'
     // The devices' files first: a writer that another computer's file
     // says has lost the role finds out before it reads a file (EA13b, §6).
@@ -161,8 +163,9 @@ export function installReload(s: SessionOpen): void {
       s.requestOrgSync()
       if (changed.size === 0) return 'unchanged'
     }
-    // Gone, or between a sync service's delete and its write.
-    if (changed.has('home.org') && changed.get('home.org') === null) return 'missing'
+    // A file gone from the folder keeps its rows: absence carries no edit, and the writer writes it again once its wait is out (#2019).
+    s.keepGone(changed)
+    if (changed.size === 0) return 'unchanged'
     if (!final && [...changed.values()].some((file) => file !== null && !file.ended)) return 'wait'
     const start = performance.now()
     const pending = s.dirty || s.timer !== null
@@ -603,6 +606,8 @@ export function installReload(s: SessionOpen): void {
       try {
         const found = readTrashFile(s.folder)
         const files = readOrgTexts(s.folder, [...listWholeFolder(s.folder).keys()].filter(namedByLayout))
+        // A file gone from the folder keeps its rows (#2019): Aleph's copy stands for it.
+        for (const [path, text] of s.last.readAll(s.gone.keys())) files.set(path, text)
         loadFiles(fresh, joinFolder(files).text, { zone: readIndexZone(s.db), trash: found.kind === 'text' ? found.text : '' })
         const ours = renderWorkspace(s.db)
         const theirs = renderWorkspace(fresh)
@@ -653,8 +658,7 @@ export function installReload(s: SessionOpen): void {
       )
       return
     }
-    if (result === 'unchanged' || result === 'missing') {
-      // A file that is gone gets Aleph's version: nothing outside to keep.
+    if (result === 'unchanged') {
       if (s.dirty && !s.stopped) s.save('aleph', wait)
       return
     }
