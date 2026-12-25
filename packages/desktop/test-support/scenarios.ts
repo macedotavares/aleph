@@ -17,6 +17,7 @@ import {
   present,
   textToContent,
   type BlockKind,
+  type NamedHere,
   type WorkspaceOp,
 } from '@aleph/shared'
 import { addTag, addTagToBlocks, removeTag, putTagBackOnBlocks, removeTagFromBlocks } from '../electron/main/services/tag-edits.js'
@@ -92,14 +93,21 @@ import {
 
 const STUDIO = { lat: 41.15, lon: -8.61, accuracy: 0 }
 
+/** The id of the place a naming made. */
+function named(answer: NamedHere): string {
+  if (answer.kind !== 'made') throw new Error(`no place was made: ${answer.kind}`)
+  return answer.id
+}
+
 /** The cases no walk held, each named for its audit finding. */
 const GAP_SCENARIOS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check: Check) => void]> = [
   [
     'after a place named, made quiet, and a row stamped with where it was made (audit W7, W9)',
     (ctx, check) => {
-      const studio = namePlaceHere(ctx, 'Studio', STUDIO, 100, null)
+      const studio = named(namePlaceHere(ctx, { name: 'Studio' }, STUDIO, 100, null))
       check('a place named')
-      const room = namePlaceHere(ctx, 'Back room', STUDIO, 20, studio)
+      // Outside the studio's reach, or naming would ask which place is meant.
+      const room = named(namePlaceHere(ctx, { name: 'Back room' }, { ...STUDIO, lat: STUDIO.lat + 0.01 }, 20, studio))
       check('a place named within it')
       setPlaceQuiet(ctx, studio, true)
       check('quiet')

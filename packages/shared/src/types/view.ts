@@ -241,6 +241,15 @@ export interface ViewGroup {
   nodeId: string | null
 }
 
+export interface HeadingPlace {
+  /**
+   * In a numbered document read by window, how many headings stand before this
+   * row, in its group where the list groups (docs/plans/numbered-rows.md).
+   * Beside `ViewPlace`, which a list in your order gives no row.
+   */
+  headingAt?: number
+}
+
 /** Where a row shows in its list's view: its place, and its group. */
 export interface ViewPlace {
   rank: number

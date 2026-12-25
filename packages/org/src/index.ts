@@ -23,6 +23,7 @@ export {
 } from './folder.js'
 export { CutSet, CutTrace, HeadingCut, fileTopNode, restar, scanHeadings, type CutSource, type Headings } from './cut.js'
 export { readInPart, type PartOptions, type PartRead } from './part.js'
+export { homeIdsNotIn, withReturning } from './returning.js'
 export { WRITTEN_MARK_PREFIX, splitWrittenMark, splitWrittenMarkBytes, writtenMarkLine, type WrittenSplit } from './written-mark.js'
 export {
   formatTrashField,

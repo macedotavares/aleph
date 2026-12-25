@@ -280,7 +280,7 @@ function OutlineItemRow(props: OutlineItemProps) {
   // a day as "Friday, 8 May", a year or a month as its content.
   if (isCalendarBlock) {
     const displayLabel = decoration.contentLabel ?? item.block.content
-    const calendarNumbers = calendarListNumbers(item, children, structure)
+    const calendarNumbers = calendarListNumbers(item, children, structure, childDocument)
     return (
       <>
         <BlockRowShell

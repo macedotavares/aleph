@@ -46,6 +46,7 @@ import {
   settleTrails,
 } from './org-sync/compact.js'
 import { renderFolder } from './org-sync/sync.js'
+import { returningRows } from './org-sync/returning.js'
 import { labelsBehind } from './org-sync/org-writer.js'
 import { readLabelsNote } from './labels-note.js'
 import type { BehindEntry } from './services/labels-behind.js'
@@ -471,12 +472,14 @@ function catchUpKept(run: OpenRun, kept: Database): OpenedWorkspace | null {
     )
   }
   // A file held back that changed outside Aleph: the index holds an edit the files lack, and the file wins through a rebuild.
-  const heldChanged = !run.hold && changed.size > 0 && readAheadIfAny(kept).some(path => changed.has(path))
+  const heldChanged = !run.hold && changed.size > 0 && readAheadIfAny(kept).some(path => changed.has(path) && changed.get(path) !== null)
   const k: KeptRun = { kept, state, records, changed, marks, heldChanged, trashLeft: false, matches: false, path: 'kept', serves: false, version: opts.loadVersion }
   adoptNamed(run, k)
+  // A recorded file the folder lacks keeps its rows (#2019): the session waits for it, and writes it again.
+  const away = leaveAway(k)
   // What Aleph last wrote to each file, kept beside the index: a file
   // still as Aleph wrote it gives its copy when the copy is missing.
-  for (const path of records.keys()) if (!changed.has(path) && !copies.has(path) && !isUnread(unread, path)) copies.copyFrom(folder, path)
+  for (const path of records.keys()) if (!changed.has(path) && !away.has(path) && !copies.has(path) && !isUnread(unread, path)) copies.copyFrom(folder, path)
   // The history has Aleph's last write before anything after it, unless
   // a rename's holders were left behind in it (a quit or a crash
   // mid-catch-up): the session's catch-up ends in that version (EA15b part 2c).
@@ -490,6 +493,16 @@ function catchUpKept(run: OpenRun, kept: Database): OpenedWorkspace | null {
   const now = k.state
   if (now === null || !k.matches) return null
   return standKept(run, k, now)
+}
+
+/** The recorded files `k.changed` holds as gone, once a writer's named removals are taken: left out of what the open reads, their rows kept. */
+function leaveAway(k: KeptRun): Set<string> {
+  const away = new Set([...k.changed].filter(([, text]) => text === null).map(([path]) => path))
+  for (const path of away) {
+    k.changed.delete(path)
+    console.log(`[startup] ${path} is gone from the folder: its rows stay as the index holds them`)
+  }
+  return away
 }
 
 /**
@@ -517,11 +530,23 @@ function adoptFiles(run: OpenRun, k: KeptRun, named: Named): void {
       if (named.leave) changed.delete(path)
       continue
     }
+    // A version Aleph wrote that holds rows the index no longer holds live is left to the session, whose Restore and reload by heading bring them back (#2019).
+    if (text !== null && bringsBack(k.kept, text, run.copies.read(path))) {
+      changed.delete(path)
+      console.log(`[startup] ${path} holds rows the index no longer holds; the session brings them back`)
+      continue
+    }
     if (by === 'mark' && text !== null) marked.set(path, text)
     adoptOne(run, k, path, text, taken)
   }
   if (taken.found.size > 0 || taken.gone.length > 0) recordFound(kept, taken.found, taken.gone)
   holdBackMarked(kept, marked)
+}
+
+/** Whether `text` holds rows the index holds in no live place, against Aleph's copy of the file (`returningRows`). */
+function bringsBack(kept: Database, text: string, copy: string | null): boolean {
+  const rows = returningRows(kept, text, copy)
+  return rows.restore.length > 0 || rows.graft.size > 0
 }
 
 /** The files an open adopts, recorded together. */
@@ -745,7 +770,7 @@ function rebuildFromFiles(run: OpenRun): OpenedWorkspace {
 
   let db: Database
   try {
-    db = rebuildInto(dir, opts.content ?? joinFolder(found).text, (d, c) => { opts.load(d, c, trash, behind) }, { ...local, ...seedCopies(local, settled(run), run.copyRules) })
+    db = rebuildInto(dir, opts.content ?? joinFolder(withAway(run, found, local.orgFiles)).text, (d, c) => { opts.load(d, c, trash, behind) }, { ...local, ...seedCopies(local, settled(run), run.copyRules) })
   } catch (error) {
     // why: the error goes back in the result, and every caller logs it or throws it; the org files are untouched, so the next open builds again.
     return { ok: false, error }
@@ -756,6 +781,21 @@ function rebuildFromFiles(run: OpenRun): OpenedWorkspace {
   // the layout it carried (EA14d, part 5).
   takePlaces(db, placeFiles(run), run.copyRules, local.records, run.now())
   return done(run, db, 'rebuilt', undefined, heldBack)
+}
+
+/**
+ * The files a rebuild loads: those the folder holds, and Aleph's copy of each
+ * recorded file it lacks and could read (#2019, decision 11). The open's write
+ * then puts such a file back, since `found` stays the folder's texts.
+ */
+function withAway(run: OpenRun, found: ReadonlyMap<string, string>, recorded: readonly string[]): Map<string, string> {
+  const loaded = new Map(found)
+  for (const path of recorded) {
+    if (!namedByLayout(path) || found.has(path) || isUnread(run.unread, path)) continue
+    const text = run.copies.read(path)
+    if (text !== null) loaded.set(path, text)
+  }
+  return loaded
 }
 
 /** The records as the blobs the folder holds, for `writeWorkspaceFiles` to compare. */
