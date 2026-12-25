@@ -12,7 +12,7 @@ import { MapPieces, pieceOf, type FetchWeb } from './map/map-pieces.js'
 import { openFreeMapBase } from './map/openfreemap.js'
 import { startTileCuts } from './map/tile-cuts.js'
 import { clockOffsetArg, MAP_SCHEME } from '@aleph/shared'
-import { IS_MAC, QUITS_WITH_LAST_WINDOW, WINDOW_MATERIAL, claudeDesktopFolder, computerName, windowControls } from './platform.js'
+import { IS_MAC, QUITS_WITH_LAST_WINDOW, WINDOW_MATERIAL, bundledGit, claudeDesktopFolder, computerName, windowControls } from './platform.js'
 import { app, BrowserWindow, ipcMain, nativeTheme, net, protocol, safeStorage, screen, session as electronSession, shell } from 'electron'
 import { WORKSPACE_LEFT_OUT_CHANNEL, WORKSPACE_RELOADED_CHANNEL, WORKSPACE_UNREAD_CHANNEL } from './ipc/graph-changed.js'
 import { existsSync, writeFileSync } from 'node:fs'
@@ -403,9 +403,8 @@ function bootstrap(): void {
   }
   // The git the history runs on ships in the app (extraResources); `pnpm
   // dev` reads dugite's download (docs/plans/history.md, "The git").
-  const gitPath = locateGit([
-    app.isPackaged ? path.join(process.resourcesPath, 'git', 'bin', 'git') : path.join(app.getAppPath(), 'node_modules', 'dugite', 'git', 'bin', 'git'),
-  ])
+  // Windows' copy is MinGit's git.exe.
+  const gitPath = locateGit([bundledGit(process.platform, { packaged: app.isPackaged, resourcesPath: process.resourcesPath, appPath: app.getAppPath() })])
   if (gitPath === null) console.warn('[history] no git in the app; no history is kept')
   // One store for the app's preferences, shared by the session and the IPC.
   const preferences = preferenceStore(appDataDir)

@@ -1,14 +1,15 @@
 // The git Aleph ships, and how it runs (H1, docs/plans/history.md, "The git").
 //
 // One executable, from the build GitHub Desktop ships (dugite's download):
-// the packaged app carries it in Resources/git/bin/git, `pnpm dev` and the
-// tests read it from node_modules. It runs with an environment of Aleph's
+// the packaged app carries it in Resources/git/bin/git, or
+// resources\git\bin\git.exe on Windows, `pnpm dev` and the tests read it
+// from node_modules. It runs with an environment of Aleph's
 // own, so nothing in the user's git config (a signing key, hooks, an
 // editor) reaches the history, and it never asks for anything.
 
 import { execFile, spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { dirname } from 'node:path'
+import { dirname, join } from 'node:path'
 import { auditGit } from '../audit.js'
 
 export interface Git {
@@ -38,14 +39,21 @@ export function locateGit(candidates: readonly string[]): string | null {
   return null
 }
 
-function gitEnvironment(binary: string, gitDir: string, date?: number): NodeJS.ProcessEnv {
+/**
+ * The environment every git process gets. On Windows `PATH` is joined with
+ * `;` and names only git's folder and System32, `SystemRoot` is set (Windows'
+ * socket library needs it), and the empty global config is `NUL`.
+ */
+export function gitEnvironment(binary: string, gitDir: string, date?: number, platform: NodeJS.Platform = process.platform): NodeJS.ProcessEnv {
+  const windows = platform === 'win32'
+  const systemRoot = process.env['SystemRoot'] ?? 'C:\\Windows'
   const env: NodeJS.ProcessEnv = {
     GIT_DIR: gitDir,
     // Commands git runs itself (a repack runs pack-objects) are this binary.
     GIT_EXEC_PATH: dirname(binary),
-    PATH: `${dirname(binary)}:/usr/bin:/bin`,
+    PATH: windows ? [dirname(binary), join(systemRoot, 'System32')].join(';') : `${dirname(binary)}:/usr/bin:/bin`,
     GIT_CONFIG_NOSYSTEM: '1',
-    GIT_CONFIG_GLOBAL: '/dev/null',
+    GIT_CONFIG_GLOBAL: windows ? 'NUL' : '/dev/null',
     GIT_TERMINAL_PROMPT: '0',
     GIT_AUTHOR_NAME: 'Aleph',
     GIT_AUTHOR_EMAIL: 'history@aleph.local',
@@ -53,6 +61,7 @@ function gitEnvironment(binary: string, gitDir: string, date?: number): NodeJS.P
     GIT_COMMITTER_EMAIL: 'history@aleph.local',
     LC_ALL: 'C',
   }
+  if (windows) env['SystemRoot'] = systemRoot
   if (date !== undefined) {
     const stamp = `@${Math.floor(date / 1000)} +0000`
     env['GIT_AUTHOR_DATE'] = stamp
@@ -63,6 +72,13 @@ function gitEnvironment(binary: string, gitDir: string, date?: number): NodeJS.P
 
 export function createGit(binary: string, gitDir: string): Git {
   const running = new Set<ReturnType<typeof execFile>>()
+  // What both held runs pass: no console window on Windows.
+  const held = (input: string | undefined, date?: number) => ({
+    env: gitEnvironment(binary, gitDir, date),
+    input: input ?? '',
+    maxBuffer: maxOutput(),
+    windowsHide: true,
+  })
   return {
     run(args, input, date) {
       const start = performance.now()
@@ -70,7 +86,7 @@ export function createGit(binary: string, gitDir: string): Git {
         const child = execFile(
           binary,
           [...args],
-          { env: gitEnvironment(binary, gitDir, date), maxBuffer: maxOutput(), encoding: 'utf8' },
+          { env: gitEnvironment(binary, gitDir, date), maxBuffer: maxOutput(), encoding: 'utf8', windowsHide: true },
           (err, stdout, stderr) => {
             running.delete(child)
             auditGit(args, performance.now() - start, (input?.length ?? 0) + stdout.length)
@@ -85,12 +101,7 @@ export function createGit(binary: string, gitDir: string): Git {
     },
     runSync(args, input, date) {
       const start = performance.now()
-      const out = spawnSync(binary, [...args], {
-        env: gitEnvironment(binary, gitDir, date),
-        input: input ?? '',
-        maxBuffer: maxOutput(),
-        encoding: 'utf8',
-      })
+      const out = spawnSync(binary, [...args], { ...held(input, date), encoding: 'utf8' })
       auditGit(args, performance.now() - start, (input?.length ?? 0) + (out.stdout?.length ?? 0))
       if (out.error) throw out.error
       if (out.status !== 0) throw new Error(`git ${String(args[0])}: ${out.stderr.trim()}`)
@@ -98,11 +109,7 @@ export function createGit(binary: string, gitDir: string): Git {
     },
     runSyncBytes(args, input) {
       const start = performance.now()
-      const out = spawnSync(binary, [...args], {
-        env: gitEnvironment(binary, gitDir),
-        input: input ?? '',
-        maxBuffer: maxOutput(),
-      })
+      const out = spawnSync(binary, [...args], held(input))
       auditGit(args, performance.now() - start, (input?.length ?? 0) + (out.stdout?.length ?? 0))
       if (out.error) throw out.error
       if (out.status !== 0) throw new Error(`git ${String(args[0])}: ${out.stderr.toString('utf8').trim()}`)

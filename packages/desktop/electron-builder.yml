@@ -62,11 +62,6 @@ extraResources:
   # by the app's own binary as Node.
   - from: resources/aleph-mcp.cjs
     to: aleph-mcp.cjs
-  # The git each workspace's history runs on (docs/plans/history.md, "The
-  # git"): the one executable from dugite's download, a dev dependency. The
-  # rest of the download (Git LFS, the credential manager) Aleph never runs.
-  - from: node_modules/dugite/git/bin/git
-    to: git/bin/git
 
 # better-sqlite3 and onnxruntime-node are native modules: unpacked from the
 # asar so their binaries can be dlopen'd. better-sqlite3 is rebuilt against
@@ -150,6 +145,13 @@ mac:
     NSLocationUsageDescription: Aleph records where each note was made, when you turn it on in Settings › Places.
     NSLocationWhenInUseUsageDescription: Aleph records where each note was made, when you turn it on in Settings › Places.
   hardenedRuntime: false
+  # The git each workspace's history runs on (docs/plans/history.md, "The
+  # git"): the one executable from dugite's download, a dev dependency. The
+  # rest of the download (Git LFS, the credential manager) Aleph never runs.
+  # electron-builder adds a platform's list to the top-level one.
+  extraResources:
+    - from: node_modules/dugite/git/bin/git
+      to: git/bin/git
 
 # The disk image keeps one name in every release, so
 # https://github.com/macedotavares/aleph/releases/latest/download/Aleph.dmg
@@ -161,6 +163,20 @@ dmg:
 win:
   target: nsis
   icon: build/exports/icon-iOS-Default-1024@1x.png
+  # The git each workspace's history runs on (docs/plans/history.md, "The git"):
+  # MinGit's git.exe from dugite's download and the five libraries it loads, in
+  # resources/git/bin. The rest of MinGit (bash, Perl, OpenSSH, the credential
+  # manager) Aleph never runs. Their licences go beside them; the source of the
+  # copyleft ones goes with each release (scripts/release-sources.ts).
+  extraResources:
+    - from: node_modules/dugite/git/mingw64/bin
+      to: git/bin
+      filter: [git.exe, libiconv-2.dll, libintl-8.dll, libpcre2-8-0.dll, libwinpthread-1.dll, zlib1.dll]
+    - from: node_modules/dugite/git/mingw64/share/licenses
+      to: git/licenses
+      filter: [libiconv/**, gettext-runtime/**, pcre2/**, zlib/**, libwinpthread/**]
+    - from: node_modules/dugite/git/LICENSE.txt
+      to: git/licenses/git/LICENSE.txt
 
 linux:
   target: [AppImage, deb]
@@ -202,6 +218,13 @@ linux:
     - '!**/node_modules/better-sqlite3/prebuilds/!(linux-${arch}.node)'
     - '!**/node_modules/better-sqlite3/{deps,src}/**'
     - '!**/node_modules/better-sqlite3/binding.gyp'
+  # The git each workspace's history runs on (docs/plans/history.md, "The
+  # git"): the one executable from dugite's download, a dev dependency. The
+  # rest of the download (Git LFS, the credential manager) Aleph never runs.
+  # electron-builder adds a platform's list to the top-level one.
+  extraResources:
+    - from: node_modules/dugite/git/bin/git
+      to: git/bin/git
 
 deb:
   packageName: aleph

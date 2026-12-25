@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { locateGit } from './git.js'
+import { gitEnvironment, locateGit } from './git.js'
 
 let root: string
 beforeEach(() => {
@@ -30,5 +30,22 @@ describe('finding git', () => {
   it('finds none where no place holds one, and for no places', () => {
     expect(locateGit([join(root, 'nowhere'), join(root, 'nor-here')])).toBeNull()
     expect(locateGit([])).toBeNull()
+  })
+})
+
+describe('git’s environment', () => {
+  it('on the Mac names the system’s folders and an empty global config, as before', () => {
+    const env = gitEnvironment('/x/bin/git', '/w/.git', undefined, 'darwin')
+    expect(env['PATH']).toBe('/x/bin:/usr/bin:/bin')
+    expect(env['GIT_CONFIG_GLOBAL']).toBe('/dev/null')
+    expect(env['SystemRoot']).toBeUndefined()
+  })
+
+  it('on Windows joins PATH with semicolons, names System32 and SystemRoot, and reads no global config', () => {
+    const env = gitEnvironment('/x/bin/git', '/w/.git', undefined, 'win32')
+    expect(env['PATH']?.startsWith('/x/bin;')).toBe(true)
+    expect(env['PATH']?.endsWith('System32')).toBe(true)
+    expect(env['SystemRoot']).toBeTruthy()
+    expect(env['GIT_CONFIG_GLOBAL']).toBe('NUL')
   })
 })
