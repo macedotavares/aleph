@@ -33,7 +33,7 @@ import type { Database } from 'better-sqlite3'
 import { existsSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { HOME_FILE, joinFolder, namedByLayout } from '@aleph/org'
-import { CLOUD_ONLY_CODE, ONLINE_ONLY_CODE, present, now as clockNow } from '@aleph/shared'
+import { ONLINE_ONLY_CODE, placeholderByCode, present, now as clockNow } from '@aleph/shared'
 import { DB_FILENAME, INDEX_VERSION, IndexVersionMismatch, openDatabase, removeIndex } from './db/index.js'
 import { BASELINE_VERSION } from './db/schema.js'
 import { DocumentTriggers } from './document/triggers.js'
@@ -431,8 +431,8 @@ function listFolder(folder: string, staging: string): Listed {
   // A folder that won't list is no workspace this open can read.
   const rootCode = listing.unread.get('')
   if (rootCode !== undefined) return { ok: false, error: unreadError(folder, '', rootCode) }
-  // A workspace folder holds its home.org, or iCloud's placeholder of it (#1363): without it nothing is loaded, or written.
-  if (!listing.files.has(HOME_FILE) && listing.unread.get(HOME_FILE) !== CLOUD_ONLY_CODE) return { ok: false, error: new Error(`${folder} holds no ${HOME_FILE}`) }
+  // A workspace folder holds its home.org, or a sync service's placeholder of it (#1363, #1942): without it nothing is loaded, or written.
+  if (!listing.files.has(HOME_FILE) && placeholderByCode(listing.unread.get(HOME_FILE)) === null) return { ok: false, error: new Error(`${folder} holds no ${HOME_FILE}`) }
   return { ok: true, listing }
 }
 
