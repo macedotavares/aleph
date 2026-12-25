@@ -19,6 +19,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { bundledGit } from '../electron/main/platform'
+import { checkGit } from './check-bundled-git'
 import { platformFiles, updateFileVersion } from './release-draft'
 import { fetchWindowsSources } from './release-sources'
 
@@ -114,11 +115,10 @@ async function main(): Promise<void> {
   build(platform)
   const unpacked = join(DESKTOP, OUT, platform === 'win32' ? 'win-unpacked' : arch === 'arm64' ? 'linux-arm64-unpacked' : 'linux-unpacked')
   if (platform === 'linux') run('pnpm', ['exec', 'tsx', 'scripts/check-linux-package.ts', unpacked, arch])
+  const git = bundledGit(platform, { packaged: true, resourcesPath: join(unpacked, 'resources'), appPath: '' })
+  checkGit(git)
   const files = names.map((name) => join(DESKTOP, OUT, name))
-  if (platform === 'win32') {
-    const git = bundledGit('win32', { packaged: true, resourcesPath: join(unpacked, 'resources'), appPath: '' })
-    files.push(...(await fetchWindowsSources(join(DESKTOP, OUT, 'sources'), git)))
-  }
+  if (platform === 'win32') files.push(...(await fetchWindowsSources(join(DESKTOP, OUT, 'sources'), git)))
   checkFiles(names, version)
 
   if (upload) run('gh', ['release', 'upload', tag, ...files, '--clobber', '--repo', REPO])
