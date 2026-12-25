@@ -27,6 +27,7 @@ import { escapeOrgLabel, flattenOrgLabel } from './links.js'
 import { noteBodyLines } from './note.js'
 import { srcBlockLines } from './src-block.js'
 import { quoteBlockLines } from './quote-block.js'
+import { numberedLines } from './numbered-line.js'
 import { headingLine } from './heading-line.js'
 import { formatOrgTimestamp } from './timestamp.js'
 import {
@@ -294,6 +295,7 @@ export function renderBlock(blockId: string, data: SerializeData, drawer = true,
     if (view.layout != null) out.push(`:LAYOUT: ${view.layout}\n`)
     // A card's picture (docs/plans/page-icons-and-covers.md); the cover, cropped, writes nothing.
     if (view.picture != null) out.push(`:CARD_PICTURE: ${view.picture}\n`)
+    out.push(...numberedLines(view))
   }
   if (templateTag !== undefined && templateTag !== '') {
     out.push(`:TEMPLATE_TAG: ${templateTag}\n`)

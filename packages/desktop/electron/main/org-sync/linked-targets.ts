@@ -1,5 +1,6 @@
-// The blocks a block's text and a saved search name, which the writer keeps
-// as links: moved out of serialize-data.ts as they were.
+// The blocks a row's text or a saved search names, which the writer collects
+// to keep each named block's `:ID:` in the files. Moved out of
+// `serialize-data.ts`, which reads everything else the writer needs.
 
 /**
  * Collect every `[[id:…` target in `content`.

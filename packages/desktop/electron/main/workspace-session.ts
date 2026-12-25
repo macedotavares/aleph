@@ -710,6 +710,7 @@ export function createWorkspaceSession(
         unlinked: s.unlinked,
         related: s.related,
         days: s.days,
+        ...(s.searchRuns === null ? {} : { graphLines: filter => s.searchRuns?.graphLines(filter) ?? Promise.resolve(null) }),
         filters: s.filters,
         formulas: s.formulas,
         workspace: workspaceKey(folder),

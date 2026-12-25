@@ -342,7 +342,8 @@
   color: var(--ink-muted);
 }
 
-/* A row whose control is not its label's: the depth's segmented control. */
+/* A row whose control is not its label's: the depth's segmented control, the
+   value that opens the picker of properties. */
 .graph-control-row--still {
   cursor: default;
 }

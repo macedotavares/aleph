@@ -1,4 +1,4 @@
-// The fields given to a node by hand that hold no value yet (Add field…,
+// The fields given to a node by hand that hold no value yet (Add property…,
 // docs/plans/ad-hoc-keys.md, backlog #3).
 //
 // Nothing is stored for such a field: its first value makes its row in the
@@ -45,14 +45,14 @@ export async function addFieldToNode(blockId: string, propertyId: string): Promi
   return field
 }
 
-/** What Add field… lists for `blockId`: every property, and the ids it already shows. */
+/** What Add property… lists for `blockId`: every property, and the ids it already shows. */
 export async function loadAddableFields(blockId: string): Promise<{ defs: PropertyDefinition[]; exclude: Set<string> }> {
   const [defs, held] = await Promise.all([localDataService.getPropertyDefinitions(), localDataService.getBlockProperties(blockId)])
   const exclude = new Set([...held, ...addedFieldsOf(blockId)].flatMap((p) => (p.propertyId === null ? [] : [p.propertyId])))
   return { defs, exclude }
 }
 
-/** Add field…'s Create: a Text property of `name` holding several values; resolves to its id. */
+/** Add property…'s Create: a Text property of `name` holding several values; resolves to its id. */
 export async function createFieldProperty(name: string): Promise<string> {
   return (await localDataService.createPropertyDefinition(name, 'free', true)).id
 }
@@ -96,7 +96,7 @@ export function withAddedFields(read: BlockProperty[], extra: readonly BlockProp
 }
 
 /**
- * Add field…'s pick: the field joins the node, the rendering the menu or the
+ * Add property…'s pick: the field joins the node, the rendering the menu or the
  * table opened on opens onto its Properties, and the caret goes to the field's
  * + row, where typing starts its value, as a tag's required field asks.
  */

@@ -44,6 +44,7 @@ import { updateBlock } from './block-edits.js'
 import { addPropertyValue, putFieldRowsBack, rebindPropertyValueRef, removePropertyValue } from './block-properties.js'
 import { fileInLibrary, reconcileLibraryFilingOf } from './library-filing.js'
 import { isBoundOn } from './tag-fields.js'
+import { deleteTaken } from './taken-rows.js'
 import { restoreBlock, trashBlock } from './trash.js'
 
 const PLUCK = { pluck: true }
@@ -64,6 +65,36 @@ export function removeValue(ctx: Ctx, valueId: string, trashNode: boolean): Remo
   const node = removed.refBlockId
   if (node === null || !(trashNode || holdsRows(ctx.db, node))) return { removed, trashed: null }
   return { removed, trashed: trashLeftNode(ctx, node, from) ? node : null }
+}
+
+/**
+ * The undo of a value a write made on its own: a tag's default, a field
+ * filled from the row above (backlog #1857). The value goes, and the node made
+ * for it goes for good, as an undo leaves nothing in the Trash
+ * (`take-away.ts`), and is not held for a redo, which writes the value again
+ * with a node of its own. Before, the node was left with no place, which a load of
+ * the files drops. A node that stands somewhere, or that something else names,
+ * stays; one that holds rows by now goes to the Trash, so none is lost.
+ */
+export function takeValueBack(ctx: Ctx, valueId: string): void {
+  const node = statement(ctx.db, 'SELECT ref_block_id FROM block_property_values WHERE id = ?', PLUCK).get(valueId) as string | null | undefined
+  const from = valueFromOf(ctx.db, valueId)
+  removePropertyValue(ctx, valueId)
+  if (node === null || node === undefined || !livesNowhere(ctx, node)) return
+  if (statement(ctx.db, 'SELECT 1 FROM placements WHERE parent_id = ? LIMIT 1').get(node) === undefined) deleteTaken(ctx.db, [node])
+  else trashLeftNode(ctx, node, from)
+}
+
+/**
+ * The window's undo of the values a write made on its own, in one go: a tag's
+ * defaults, or a field's default filled in on its carriers. One gone already
+ * is passed over, and the rest go.
+ */
+export function takeValuesBack(ctx: Ctx, valueIds: readonly string[]): void {
+  ctx.db.transaction(() => {
+    const stands = statement(ctx.db, 'SELECT 1 FROM block_property_values WHERE id = ?')
+    for (const id of valueIds) if (stands.get(id) !== undefined) takeValueBack(ctx, id)
+  })()
 }
 
 /**

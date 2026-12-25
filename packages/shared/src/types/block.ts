@@ -1136,28 +1136,6 @@ export interface UnlinkedMentions {
 }
 
 /**
- * What a rename's relabel changed (docs/plans/clones-pills-links.md, item 7),
- * so undo puts back exactly that: the labels that followed the name, and the
- * other name the new main name took. Recomputing the relabel backwards would
- * also take a label the user wrote as the new name, and leave the other name
- * dropped.
- */
-export interface RelabelReceipt {
-  /** The renamed block. */
-  blockId: string
-  /** Its text the labels followed to: the step this receipt belongs to. */
-  content: string
-  /** Other blocks whose text a mention's label changed in: before and after. */
-  texts: Array<{ id: string; before: string; after: string }>
-  /** Property values whose label changed: before and after. */
-  values: Array<{ id: string; before: string; after: string }>
-  /** Trails whose question's end (`:FROM:` or `:TO:`) changed its label: before and after. */
-  trails: Array<{ id: string; end: 'from' | 'to'; before: string; after: string }>
-  /** The renamed block's other names column, when the rename dropped one. */
-  names: { before: string | null; after: string | null } | null
-}
-
-/**
  * A row of the Trash view (TV1, docs/plans/trash-view.md): a trashed block
  * as References lists one, with where it was, when it went, and the
  * trashed blocks it stands for (exact duplicates from the same place, newest

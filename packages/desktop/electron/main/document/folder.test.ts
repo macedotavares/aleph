@@ -2,7 +2,7 @@
 // manifest names is there at the size the manifest gives it; a base whose packs are still arriving reads as none.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, truncateSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, truncateSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { CLOUD_ONLY_CODE, ONLINE_ONLY_CODE } from '@aleph/shared'
@@ -234,6 +234,47 @@ describe('device files and logs a sync service keeps online only (#1392)', () =>
     expect(size).toBeGreaterThan(0)
     expect(folder.logs()).toEqual([{ day, path, size, mtime, away: ONLINE_ONLY_CODE }])
     expect(downloadReads(path)).toBe(0)
+  })
+})
+
+describe('a log whose last append was cut short (#1921)', () => {
+  const zone = 'UTC'
+  const today = Date.UTC(2026, 10, 5, 12)
+  const first: [number, Uint8Array] = [3, new Uint8Array([9, 8])]
+  const second: [number, Uint8Array] = [4, new Uint8Array([7])]
+  /** The folder as the app opened again finds it, with nothing of its last append in mind. */
+  const again = () => new DocumentFolder(root, 'device-a')
+
+  it.each([
+    ['in a record’s bytes', [5, 0, 0, 0, 9, 0, 0, 0, 1, 2]],
+    ['in a record’s head', [5, 0, 0]],
+  ])('takes away a record cut short %s, and writes after the last whole one', (_where, part) => {
+    folder.append([first], today, zone, '123')
+    const { path, size } = folder.logFile(today, zone)
+    appendFileSync(path, Buffer.from(part))
+    // Read as it stands: up to the last whole record, where the next read goes on.
+    expect(folder.readLogFrom(path, 0)).toMatchObject({ records: [first], end: size })
+    again().append([second], today, zone, '123')
+    expect(folder.readLogFrom(path, 0)).toEqual({ folded: false, seed: '123', records: [first, second], end: folder.logFile(today, zone).size })
+    expect(folder.readLogFrom(path, size).records).toEqual([second])
+  })
+
+  it.each([0, 5, 12])('begins the log again when its first bytes were cut short after %i', (kept) => {
+    folder.append([first], today, zone, '123')
+    const { path } = folder.logFile(today, zone)
+    truncateSync(path, kept)
+    again().append([second], today, zone, '123')
+    expect(folder.readLog(path)).toEqual({ folded: false, seed: '123', records: [second] })
+  })
+
+  it('refuses a log that does not start as a log does, and leaves it as it is', () => {
+    folder.append([first], today, zone, '123')
+    const { path } = folder.logFile(today, zone)
+    writeFileSync(path, 'a file of another kind, longer than a header')
+    expect(() => {
+      again().append([second], today, zone, '123')
+    }).toThrow('does not start as a log does')
+    expect(readFileSync(path, 'utf8')).toBe('a file of another kind, longer than a header')
   })
 })
 

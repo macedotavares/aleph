@@ -29,8 +29,10 @@
 //   it a third; the merge left it in two places and out of the Library.
 // - A row stands somewhere (O7): one device took a row away for good, as an
 //   undo takes a paste's rows, while the other made a row under it, and the
-//   merge left the new row in no list, which the files can't write. It goes
-//   in the Library, as a row that outlived its last place does (#1875).
+//   merge left the new row in no list, which the files can't write. The take
+//   puts it in the Trash before this (`stranded.ts`, the user's answer of
+//   2026-12-24, #1956); one it has no word of goes in the Library, as a row
+//   that outlived its last place does (#1875).
 // - A link names a node (O7): one device took a row away for good while the
 //   other linked it, and the merge left the link naming a block gone. A load
 //   of the files makes it again, a node named by the link's label, filed in

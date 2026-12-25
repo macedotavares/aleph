@@ -1,6 +1,7 @@
 import { tokenMs } from '../../lib/css-tokens.js'
 import { paintOverlay } from '../../lib/graph-canvas.js'
 import { LABEL_GAP_EM, LABEL_LINE_EM, labelOpacity, wrapLabel } from '../../lib/graph-labels.js'
+import { lineSays } from '../../lib/graph-line-paint.js'
 import { NO_PAINT, paintOf, screenMeasures } from '../../lib/graph-scene.js'
 import type { GraphSnapshot } from '../../lib/graph-snapshot.js'
 import { tagName } from '../../lib/graph-switches.js'
@@ -87,6 +88,7 @@ export function installSnapshot(run: GraphRun): () => void {
         kind: scene.dashed[e] !== 0 ? ('supertag' as const) : ('link' as const),
         hidden: scene.edgeHidden[e] !== 0,
         lit: scene.raisedEdges.get(e)?.lit ?? false,
+        says: lineSays(scene, run.camera, e),
         stroke: paintOf(scene, Number(scene.stroke[e])),
         stops:
           scene.stroke[e] === NO_PAINT

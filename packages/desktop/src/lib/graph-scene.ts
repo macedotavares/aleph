@@ -26,6 +26,20 @@ export interface RaisedState {
   t: number
 }
 
+/** What a line says once its fields are read (docs/plans/graph-line-names.md). */
+export interface LineMark {
+  /** The fields' names, from the block that holds them, and from the value, each as wide as it is at LABEL_REF_PX. */
+  own: string
+  ownWidth: number
+  other: string
+  otherWidth: number
+  /** Whether the last frame found room for the name. */
+  room: boolean
+  /** The fades, 0 to 1: the arrowhead's since its line was read, the name's as it finds room and loses it. */
+  head: number
+  name: number
+}
+
 export interface GraphScene {
   // Nodes.
   count: number
@@ -86,6 +100,10 @@ export interface GraphScene {
   /** What the highlight raised above the veils, by index. */
   raisedNodes: Map<number, RaisedState>
   raisedEdges: Map<number, RaisedState>
+  /** The node whose highlight rose last, -1 before any: a line lifted from its value's end reads from there. */
+  litNode: number
+  /** What the lines lifted, and those on screen zoomed in, say: by index, each once its fields are read. */
+  lineMarks: Map<number, LineMark>
   /** The node under the pointer, or -1: a hovered tag ring thickens. */
   hoveredNode: number
   /** "Show in graph"'s node for a few seconds, the local graph's focus while it shows; -1 for none. Its ring and label in the accent. */
@@ -129,6 +147,8 @@ export function createScene(count: number, edgeCount: number, fadeZoom: number):
     dim: 0,
     raisedNodes: new Map(),
     raisedEdges: new Map(),
+    litNode: -1,
+    lineMarks: new Map(),
     hoveredNode: -1,
     focusedNode: -1,
     matches: null,
