@@ -44,6 +44,7 @@ import { writtenLabel } from '../services/value-labels.js'
 import { quoteIdent } from '../db/sql.js'
 import { bump, bumpPair } from './count-maps.js'
 import { readBuiltRowKeys } from '../services/built-rows.js'
+import { firstLiveFieldHolder } from '../services/node-places.js'
 
 /** A web link in Org's form, `[[https://…]` or `[[http://…]`, which a value's label alone would lose. */
 const WEB_LINK_IN = /\[\[https?:\/\//
@@ -494,7 +495,7 @@ export class SerializeModel {
     this.readChildren(db, null)
 
     this.setGlobals(readGlobals(db))
-    this.setValueHeadings()
+    this.setValueHeadings(db)
 
     // Canonical placement, from one walk of what the writer reaches: a value written in full under its holder too (#1930).
     const reachable = new Set<string>()
@@ -919,18 +920,18 @@ export class SerializeModel {
 
   /**
    * The values each holder writes in full (docs/plans/fields-as-rows.md,
-   * decisions 2 and 8): a value block with no place of its own is its
-   * heading in the Properties outline of its first live holder (by id), its
-   * rows under it; every other holder writes its line. Worked out whole, at
-   * a full read.
+   * decisions 2 and 8): a value block with no place of its own is its heading
+   * in its home's Properties outline (`firstLiveFieldHolder`, #1993, #1994),
+   * its rows under it; every other holder writes its line. Worked out whole.
    */
-  private setValueHeadings(): void {
+  private setValueHeadings(db: Database): void {
     const next = new Map<string, string[]>()
     for (const [ref, holders] of this.refHolders) {
       if (!this.rows.has(ref)) continue
       if ((this.placementsOf.get(ref)?.length ?? 0) > 0) continue
-      const holder = [...holders.keys()].filter(h => this.rows.has(h) && h !== ref).sort()[0]
-      if (holder === undefined) continue
+      const live = [...holders.keys()].filter(h => this.rows.has(h) && h !== ref)
+      const holder = live.length > 1 ? firstLiveFieldHolder(db, ref) : (live[0] ?? null)
+      if (holder === null) continue
       const list = next.get(holder)
       if (list) list.push(ref)
       else next.set(holder, [ref])

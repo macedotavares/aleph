@@ -591,6 +591,12 @@ export function installSave(s: SessionOpen): void {
         // reads otherwise are held back for when it takes the role, and its
         // log takes the edit, which the writer writes into them.
         recordAhead(s.db, changes.keys(), unwritten, clean)
+        // What each was rendered to: the writer's file that arrives with it holds the edit (`takeNamed`, #1454).
+        for (const [path, text] of changes) {
+          const blob = text === null ? null : blobs.get(path)
+          if (blob === undefined) s.heldRenders.delete(path)
+          else s.heldRenders.set(path, blob)
+        }
         // Their copies are what the folder holds, and no render of the index (EA15b).
         s.last.unmark(changes.keys())
         if (clean) s.cutAtSave = false

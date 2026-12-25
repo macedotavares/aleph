@@ -297,23 +297,26 @@ export async function recordSetTagTask(tagId: string, setting: TagTaskSetting | 
   bridgeBump()
 }
 
-export async function recordRemovePropertyValue(
-  valueId: string,
-  field: FieldAddress,
-  value: string,
-  refBlockId: string | null,
-): Promise<void> {
-  // The node it named goes to the Trash with it when it lived only in the
-  // field and held something (2026-11-14); the undo brings both back.
-  const { trashed } = await svc().removePropertyValue(valueId, true)
+/**
+ * Remove a field's value as one undo step: the one path every removal in the
+ * window takes (backlog #2000). The main process answers with the value as it
+ * held it, so the undo writes back what the index held, whatever the window
+ * had read of it. The node it named goes to the Trash with it when it lived
+ * only in the field and held something (2026-11-14); the undo brings both
+ * back. A value gone already is removed by nothing and records no step: false.
+ */
+export async function recordRemovePropertyValue(valueId: string): Promise<boolean> {
+  const { removed, trashed } = await svc().removePropertyValue(valueId, true)
+  if (removed === null) return false
   historyStore.run({
     kind: 'removePropertyValue',
     valueId,
-    field,
-    value,
-    refBlockId,
+    field: removed.field,
+    value: removed.value,
+    refBlockId: removed.refBlockId,
     trashed,
   })
+  return true
 }
 
 export async function recordReorderPropertyValues(

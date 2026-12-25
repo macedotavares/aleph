@@ -17,6 +17,7 @@ import { WorkspaceDocument } from '../electron/main/document/document.js'
 import { differences, documentState, indexState } from '../electron/main/document/test-support.js'
 import { SOURCE } from './writer-workspace.js'
 import { listRowsApart } from './list-rows.js'
+import { actAs } from './seeded-sources.js'
 
 export interface Device {
   ctx: Ctx
@@ -100,6 +101,8 @@ async function devicesUnder(
   try {
     for (const [i, name] of ['a', 'b'].entries()) {
       const dir = join(root, name)
+      // In a seeded walk, its device id and its peer come from its own stream.
+      actAs(name)
       const db = openDatabase(dir)
       if (text !== null) loadWorkspace(db, text, { zone })
       const clock = { now: Date.UTC(2026, 10, 5, 12) }
