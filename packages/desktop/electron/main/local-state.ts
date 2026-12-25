@@ -15,6 +15,7 @@ import { settleCalendarTags } from './services/calendar-tags.js'
 import { keepLayout, layoutById } from './services/graph-kept.js'
 import { readRecords, recordFile, type LocalCopies } from './workspace-files.js'
 import { placeholders, quoteIdent } from './db/sql.js'
+import type { Dropped } from './document/triggers.js'
 
 /** What a load can't rebuild: the graph's node positions and image rows'
  *  resized widths (A2), with the record of the folder's files (V2, EA4);
@@ -36,10 +37,14 @@ export interface LocalState extends LocalCopies {
   layout?: Array<[id: string, x: number, y: number]>
   /** The files it held back (EA13b, `org_files_ahead`); none from an index made before them. */
   ahead?: string[]
+  /** The org files it recorded (`org_files`): a rebuild reads Aleph's copy of one the folder lacks (#2019). None from an index without the record. */
+  orgFiles: readonly string[]
+  /** The blocks its last save found the files leave out (`org_unwritten`), which its next open would drop (#2016). */
+  unwritten?: readonly string[]
 }
 
 /** No old index, or one that can't be read: the folder's copies alone. */
-export const NO_LOCAL_STATE: LocalState = { positions: [], assetWidths: [], coverPositions: [], settings: [], records: new Map(), placements: [] }
+export const NO_LOCAL_STATE: LocalState = { positions: [], assetWidths: [], coverPositions: [], settings: [], records: new Map(), placements: [], orgFiles: [] }
 
 export function readLocalState(db: Database): LocalState | null {
   try {
@@ -52,6 +57,8 @@ export function readLocalState(db: Database): LocalState | null {
       placements: db.prepare('SELECT id, block_id, parent_id FROM placements').all() as LocalState['placements'],
       layout: readLayoutIfAny(db),
       ahead: readAheadIfAny(db),
+      orgFiles: readOrgFilesIfAny(db),
+      unwritten: readUnwrittenIfAny(db),
     }
   } catch (err) {
     console.error('[startup] the old index could not be read; its graph positions and widths come from the folder alone:', err)
@@ -81,6 +88,45 @@ function readSettingsIfAny(db: Database): LocalState['settings'] {
 export function readAheadIfAny(db: Database): string[] {
   const has = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'org_files_ahead'").pluck().get() !== undefined
   return has ? (db.prepare('SELECT path FROM org_files_ahead').pluck().all() as string[]) : []
+}
+
+/** The org files an index recorded, when it is one that records them (#2019). */
+function readOrgFilesIfAny(db: Database): string[] {
+  const has = db.prepare("SELECT 1 FROM pragma_table_info('org_files') WHERE name = 'path'").pluck().get() !== undefined
+  return has ? (db.prepare('SELECT path FROM org_files').pluck().all() as string[]) : []
+}
+
+/** The blocks an index's last save found the files leave out, when it is one that records them (P1). */
+function readUnwrittenIfAny(db: Database): string[] {
+  const has = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'org_unwritten'").pluck().get() !== undefined
+  return has ? (db.prepare('SELECT block_id FROM org_unwritten').pluck().all() as string[]) : []
+}
+
+/**
+ * What the index `db`, built again, holds none of among the blocks the index
+ * before it left out of the files (`was.unwritten`), with the lists they
+ * stood in there (`was.placements`): what its next open would have dropped,
+ * which the shared record then drops too (#2016). Before, the record kept
+ * them, in no file, no trash and no index.
+ */
+export function droppedBy(db: Database, was: Pick<LocalState, 'unwritten' | 'placements'>): Dropped {
+  const unwritten = was.unwritten ?? []
+  if (unwritten.length === 0) return { blocks: [], lists: [] }
+  const held = new Set(db.prepare('SELECT id FROM blocks WHERE id IN (SELECT value FROM json_each(?))').pluck().all(JSON.stringify(unwritten)) as string[])
+  const blocks = unwritten.filter((id) => !held.has(id))
+  const gone = new Set(blocks)
+  const lists = [...new Set(was.placements.flatMap((p) => (gone.has(p.block_id) && p.parent_id !== null ? [p.parent_id] : [])))]
+  return { blocks, lists }
+}
+
+/** The blocks the index's last save found the files leave out, and their placements: what `droppedBy` reads of an index about to be let go. */
+export function unwrittenPlaced(db: Database): Pick<LocalState, 'unwritten' | 'placements'> {
+  return {
+    unwritten: readUnwrittenIfAny(db),
+    placements: db
+      .prepare('SELECT id, block_id, parent_id FROM placements WHERE block_id IN (SELECT block_id FROM org_unwritten)')
+      .all() as LocalState['placements'],
+  }
 }
 
 /** The local state of an index at another version, opened read-only as it is. */

@@ -31,8 +31,11 @@ export function layoutShown(listId: string, layout: ViewLayout): Promise<void> {
 /** As `layoutShown`, for the list's numbers turned on or off (docs/plans/numbered-rows.md). */
 export function numbersShown(listId: string, on: boolean): Promise<void> {
   return rowsShown(() => {
-    const row = listRow(listId)
-    return row === null || (row.querySelector(':scope > .row-number') !== null) === on
+    const rows = [...document.querySelectorAll(`.app-main .outline-item-row[data-parent-block-id="${CSS.escape(listId)}"]`)]
+    const numbered = rows.some((row) => row.querySelector(':scope > .row-number') !== null)
+    // A document's paragraphs take none: with no heading among the rows, there is nothing to wait for.
+    const none = rows.every((row) => row.closest('.outline-item')?.classList.contains('doc-paragraph') === true)
+    return on ? numbered || none : !numbered
   })
 }
 

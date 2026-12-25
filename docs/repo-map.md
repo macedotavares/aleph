@@ -9,41 +9,42 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 972, most imported first.
+Showing 50 of 1065, most imported first.
 
-- `present` (function) packages/shared/src/present.ts, 279 files
-- `now` (function) packages/shared/src/clock.ts, 126 files
-- `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 107 files
-- `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 93 files
-- `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 86 files
-- `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 56 files
-- `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 47 files
-- `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 44 files
-- `CODE_KIND` (const) packages/shared/src/types/block.ts, 41 files
+- `present` (function) packages/shared/src/present.ts, 284 files
+- `now` (function) packages/shared/src/clock.ts, 128 files
+- `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 108 files
+- `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 95 files
+- `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 87 files
+- `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 57 files
+- `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 48 files
+- `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 45 files
+- `CODE_KIND` (const) packages/shared/src/types/block.ts, 42 files
+- `Block` (interface) packages/shared/src/types/block.ts, 38 files
 - `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 37 files
-- `Block` (interface) packages/shared/src/types/block.ts, 36 files
 - `newBlockId` (function) packages/shared/src/block-id.ts, 35 files
-- `PrimitiveType` (type) packages/shared/src/types/block.ts, 32 files
+- `PrimitiveType` (type) packages/shared/src/types/block.ts, 33 files
+- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 32 files
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 31 files
+- `contentToPlainText` (function) packages/shared/src/row-text.ts, 30 files
 - `nowDate` (function) packages/shared/src/clock.ts, 30 files
-- `contentToPlainText` (function) packages/shared/src/row-text.ts, 29 files
 - `FormulaValue` (type) packages/shared/src/types/formula.ts, 28 files
 - `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 28 files
 - `SearchQuery` (interface) packages/shared/src/types/search.ts, 28 files
 - `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 27 files
 - `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 26 files
 - `displayTagName` (function) packages/shared/src/tag-name.ts, 26 files
+- `BlockView` (interface) packages/shared/src/types/view.ts, 25 files
 - `KeptFormula` (type) packages/shared/src/types/formula.ts, 25 files
 - `BlockKind` (type) packages/shared/src/types/block.ts, 24 files
-- `BlockView` (interface) packages/shared/src/types/view.ts, 24 files
 - `Placement` (interface) packages/shared/src/types/block.ts, 23 files
 - `TEMPLATE_KIND` (const) packages/shared/src/types/block.ts, 23 files
 - `TaskState` (type) packages/shared/src/types/block.ts, 23 files
 - `formatOrgLink` (function) packages/shared/src/org-label.ts, 23 files
-- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 22 files
 - `PropertyDefinition` (interface) packages/shared/src/types/block.ts, 21 files
+- `DeviceRemoval` (type) packages/shared/src/types/identity.ts, 20 files
+- `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 20 files
 - `ReferenceEntry` (interface) packages/shared/src/types/block.ts, 20 files
-- `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 19 files
 - `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 18 files
 - `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 18 files
 - `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 18 files
@@ -51,20 +52,19 @@ Showing 50 of 972, most imported first.
 - `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 17 files
 - `ValuesMode` (type) packages/shared/src/types/block.ts, 16 files
 - `ERRORS` (const) packages/shared/src/formula/values.ts, 15 files
+- `SignerProof` (interface) packages/shared/src/types/identity.ts, 15 files
 - `canonicalTagName` (function) packages/shared/src/tag-name.ts, 15 files
 - `labelOf` (function) packages/shared/src/row-text.ts, 15 files
 - `FormulaResult` (type) packages/shared/src/types/formula.ts, 14 files
+- `QUOTE_KIND` (const) packages/shared/src/types/block.ts, 14 files
 - `calendarLabel` (function) packages/shared/src/calendar-names.ts, 14 files
-- `DeviceRemoval` (type) packages/shared/src/types/identity.ts, 13 files
 - `GraphSnapshot` (interface) packages/shared/src/types/snapshot.ts, 13 files
-- `QUOTE_KIND` (const) packages/shared/src/types/block.ts, 13 files
 - `rankByWords` (function) packages/shared/src/search-words.ts, 13 files
-- `ListWindow` (interface) packages/shared/src/types/list-window.ts, 12 files
-- `WorkspaceStatus` (interface) packages/shared/src/types/workspace.ts, 12 files
+- `FieldAddress` (interface) packages/shared/src/types/block.ts, 12 files
 
 ## packages/org
 
-Showing 40 of 136, most imported first.
+Showing 40 of 140, most imported first.
 
 - `flattenOrgLabel` (function) packages/org/src/links.ts, 20 files
 - `HOME_FILE` (const) packages/org/src/folder.ts, 11 files
@@ -109,17 +109,23 @@ Showing 40 of 136, most imported first.
 
 ## packages/api
 
-Showing 9 of 9, most imported first.
+Showing 15 of 64, most imported first.
 
-- `router` (const) packages/api/src/trpc.ts, 2 files
-- `ApiRequest` (type) packages/api/src/trpc.ts, 1 file
-- `ApiResponse` (type) packages/api/src/trpc.ts, 1 file
-- `appRouter` (const) packages/api/src/routers/_app.ts, 1 file
-- `blocksRouter` (const) packages/api/src/routers/blocks.ts, 1 file
-- `blocksService` (const) packages/api/src/services/blocks.ts, 1 file
-- `config` (const) packages/api/src/config.ts, 1 file
-- `createContext` (function) packages/api/src/trpc.ts, 1 file
-- `publicProcedure` (const) packages/api/src/trpc.ts, 1 file
+- `accept` (const) packages/api/src/services/result.ts, 9 files
+- `ServiceResult` (type) packages/api/src/services/result.ts, 8 files
+- `RouteRequest` (interface) packages/api/src/routers/types.ts, 5 files
+- `Services` (interface) packages/api/src/routers/types.ts, 5 files
+- `Store` (type) packages/api/src/db/store.ts, 5 files
+- `documentIn` (const) packages/api/src/services/documents.ts, 5 files
+- `refuse` (const) packages/api/src/services/result.ts, 5 files
+- `InstanceSettings` (interface) packages/api/src/services/settings.ts, 4 files
+- `Signers` (type) packages/api/src/services/signers.ts, 4 files
+- `Html` (class) packages/api/src/pages/html.ts, 3 files
+- `InstanceConfig` (interface) packages/api/src/config.ts, 3 files
+- `aheadOfClock` (const) packages/api/src/services/documents.ts, 3 files
+- `bytesOf` (const) packages/api/src/services/documents.ts, 3 files
+- `html` (function) packages/api/src/pages/html.ts, 3 files
+- `makeBlockTree` (function) packages/api/src/services/block-tree.ts, 3 files
 
 ## packages/embeddings
 
@@ -133,13 +139,13 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2061, most imported first.
+Showing 60 of 2079, most imported first.
 
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 165 files
-- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 163 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 167 files
+- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 164 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 59 files
+- `SessionOpen` (interface) packages/desktop/electron/main/session/context.ts, 19 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files
-- `SessionOpen` (interface) packages/desktop/electron/main/session/context.ts, 17 files
 - `pluckGet` (function) packages/desktop/electron/main/services/sql-rows.ts, 16 files
 - `positionAfterLast` (function) packages/desktop/electron/main/services/positions.ts, 16 files
 - `stripOrgLinks` (function) packages/desktop/electron/main/services/org-links.ts, 15 files
@@ -154,11 +160,11 @@ Showing 60 of 2061, most imported first.
 - `KeptList` (class) packages/desktop/electron/main/services/formula-columns.ts, 11 files
 - `Loro` (type) packages/desktop/electron/main/document/loro.ts, 11 files
 - `blockLabel` (function) packages/desktop/electron/main/services/code-blocks.ts, 11 files
+- `getBlockView` (function) packages/desktop/electron/main/services/views.ts, 11 files
+- `readNames` (function) packages/desktop/electron/main/services/names.ts, 11 files
 - `createBlock` (function) packages/desktop/electron/main/services/block-edits.ts, 10 files
 - `fieldRowId` (function) packages/desktop/electron/main/services/tag-fields.ts, 10 files
-- `getBlockView` (function) packages/desktop/electron/main/services/views.ts, 10 files
 - `getSearchQuery` (function) packages/desktop/electron/main/services/search-queries.ts, 10 files
-- `readNames` (function) packages/desktop/electron/main/services/names.ts, 10 files
 - `reconcileLibraryFiling` (function) packages/desktop/electron/main/services/library-filing.ts, 10 files
 - `settleTrashHeld` (function) packages/desktop/electron/main/services/trash-held.ts, 10 files
 - `trashBlock` (function) packages/desktop/electron/main/services/trash.ts, 10 files
@@ -198,60 +204,60 @@ Showing 60 of 2061, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2206, most imported first.
+Showing 60 of 2226, most imported first.
 
-- `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 155 files
-- `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 63 files
-- `Icon` (function) packages/desktop/src/components/Icon.tsx, 57 files
+- `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 158 files
+- `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 64 files
+- `Icon` (function) packages/desktop/src/components/Icon.tsx, 58 files
+- `historyStore` (const) packages/desktop/src/services/history/history-store.ts, 53 files
 - `useDataVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 53 files
-- `historyStore` (const) packages/desktop/src/services/history/history-store.ts, 50 files
 - `useOutlinerContext` (function) packages/desktop/src/contexts/OutlinerContext.tsx, 45 files
-- `useNavigationContext` (function) packages/desktop/src/contexts/NavigationContext.tsx, 36 files
-- `useTopicVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 36 files
+- `useNavigationContext` (function) packages/desktop/src/contexts/NavigationContext.tsx, 37 files
+- `useTopicVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 35 files
 - `useShownCheck` (const) packages/desktop/src/lib/shown-check.ts, 29 files
-- `useBlock` (function) packages/desktop/src/hooks/useBlock.ts, 23 files
+- `useBlock` (function) packages/desktop/src/hooks/useBlock.ts, 26 files
 - `serializeEditorDOM` (function) packages/desktop/src/lib/editor-dom.ts, 21 files
+- `showToast` (function) packages/desktop/src/lib/toast.ts, 21 files
 - `RANK` (const) packages/desktop/src/lib/visible-rows.ts, 20 files
-- `showToast` (function) packages/desktop/src/lib/toast.ts, 20 files
 - `ringRowBell` (function) packages/desktop/src/lib/row-bell.ts, 19 files
 - `TextInput` (const) packages/desktop/src/components/buttons/TextInput.tsx, 17 files
 - `isModKey` (function) packages/desktop/src/lib/keys.ts, 17 files
 - `useCollapseContext` (function) packages/desktop/src/contexts/CollapseContext.tsx, 17 files
 - `EmptyState` (function) packages/desktop/src/components/EmptyState.tsx, 16 files
 - `OutlineItem` (const) packages/desktop/src/components/OutlineItem.tsx, 16 files
+- `SettingsRow` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 16 files
+- `useTopicVersions` (function) packages/desktop/src/contexts/DataVersion.tsx, 16 files
 - `CollapsibleBody` (function) packages/desktop/src/components/CollapsibleBody.tsx, 15 files
-- `SettingsRow` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 15 files
+- `SettingsGroup` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 15 files
 - `rawLocalDataService` (const) packages/desktop/src/services/local-data-service.ts, 15 files
 - `setCursorAt` (function) packages/desktop/src/lib/editor-dom.ts, 15 files
-- `useTopicVersions` (function) packages/desktop/src/contexts/DataVersion.tsx, 15 files
 - `DataVersionContext` (const) packages/desktop/src/contexts/DataVersion.tsx, 14 files
-- `SettingsGroup` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 14 files
+- `flushTextEdit` (function) packages/desktop/src/services/history/text-edit-coalesce.ts, 14 files
 - `getCursorOffset` (function) packages/desktop/src/lib/editor-dom.ts, 14 files
 - `useShowBlocks` (function) packages/desktop/src/contexts/DataVersion.tsx, 14 files
 - `ConfirmDialog` (function) packages/desktop/src/components/ConfirmDialog.tsx, 13 files
 - `SettingsPage` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 13 files
+- `AppView` (type) packages/desktop/src/contexts/NavigationContext.tsx, 12 files
 - `GraphRun` (type) packages/desktop/src/components/graph-view/run.ts, 12 files
 - `OutlineItemProps` (interface) packages/desktop/src/components/outline-item/row-shared.tsx, 12 files
 - `PickerItem` (interface) packages/desktop/src/components/picker/PickerPopover.tsx, 12 files
 - `PickerPopover` (function) packages/desktop/src/components/picker/PickerPopover.tsx, 12 files
-- `flushTextEdit` (function) packages/desktop/src/services/history/text-edit-coalesce.ts, 12 files
+- `Switch` (function) packages/desktop/src/components/buttons/Switch.tsx, 12 files
 - `parseSoleLink` (function) packages/desktop/src/lib/render-links.ts, 12 files
 - `setEditorContent` (function) packages/desktop/src/lib/editor-dom.ts, 12 files
 - `MOTION` (const) packages/desktop/src/lib/motion.ts, 11 files
 - `SPRING` (const) packages/desktop/src/lib/motion.ts, 11 files
-- `Switch` (function) packages/desktop/src/components/buttons/Switch.tsx, 11 files
 - `bridgeBump` (function) packages/desktop/src/services/data-version-bridge.ts, 11 files
 - `historyScope` (function) packages/desktop/src/lib/history-scope.ts, 11 files
+- `invoke` (function) packages/desktop/src/lib/ipc.ts, 11 files
 - `useHoldReveal` (function) packages/desktop/src/contexts/RevealGate.tsx, 11 files
 - `useSelectionContext` (function) packages/desktop/src/contexts/SelectionContext.tsx, 11 files
-- `AppView` (type) packages/desktop/src/contexts/NavigationContext.tsx, 10 files
 - `ContextMenu` (function) packages/desktop/src/components/ContextMenu.tsx, 10 files
 - `ExpansionDepthBoundary` (function) packages/desktop/src/contexts/ExpansionDepthContext.tsx, 10 files
 - `GraphShape` (interface) packages/desktop/src/lib/held-graph.ts, 10 files
 - `PROPERTY_DEFINITIONS_TOPIC` (const) packages/desktop/src/services/data-version-bridge.ts, 10 files
 - `RowsModel` (class) packages/desktop/src/lib/visible-rows.ts, 10 files
 - `SETTINGS` (const) packages/desktop/src/lib/settings-catalog.ts, 10 files
-- `invoke` (function) packages/desktop/src/lib/ipc.ts, 10 files
 - `useChildren` (function) packages/desktop/src/hooks/useChildren.ts, 10 files
 - `useOverlayLeave` (function) packages/desktop/src/hooks/useOverlayLeave.ts, 10 files
 - `useRowShape` (function) packages/desktop/src/components/outline-item/useRowShape.tsx, 10 files

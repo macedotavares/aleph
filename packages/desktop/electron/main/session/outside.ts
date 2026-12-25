@@ -159,7 +159,7 @@ export function installOutside(s: SessionOpen): void {
     }
     const unread = new Map<string, string>()
     const listing = withOnlineOnly(s.folder, { files: stampsOf(s.folder, readable), unread: new Map() }, () => records, namedByLayout)
-    const met = changedFiles(
+    const changed = changedFiles(
       s.folder,
       records,
       namedByLayout,
@@ -170,7 +170,9 @@ export function installOutside(s: SessionOpen): void {
       undefined,
       undefined,
       unread,
-    ).size
+    )
+    // A file gone from the folder is no change outside Aleph: its rows stay, and the save writes it (#2019).
+    const met = [...changed.values()].filter((text) => text !== null).length
     s.noteUnread(unread, new Set(readable))
     return met
   }

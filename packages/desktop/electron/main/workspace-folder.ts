@@ -58,6 +58,15 @@ function cloudPlaceholderOf(name: string): string | null {
   return held !== undefined && orgName(held) ? held : null
 }
 
+/**
+ * Whether a Nextcloud or ownCloud client's placeholder of the folder's `path`
+ * stands beside it, `<name>.nextcloud` or `<name>.owncloud`: the file is kept
+ * online only, and nothing is written in its place (#2019).
+ */
+export function placeholderBeside(dir: string, path: string): boolean {
+  return ['.nextcloud', '.owncloud'].some((end) => existsSync(join(dir, `${path}${end}`)))
+}
+
 /** Where iCloud's placeholder of the folder's `path` lies, inside the folder. */
 export function cloudPlaceholder(path: string): string {
   const at = path.lastIndexOf('/')

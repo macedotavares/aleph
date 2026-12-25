@@ -5,6 +5,8 @@
 
 import type {
   AddedPlace,
+  NameChoice,
+  NamedHere,
   WorkspaceRenameResult,
   AssetStorageStats,
   CaptureDraft,
@@ -128,7 +130,7 @@ declare global {
       getPlaces(): Promise<PlacesSettings | null>
       setPlaces(patch: Partial<PlacesSettings>): Promise<PlacesSettings | null>
       placeReading(reading: { lat: number; lon: number; accuracy: number }): Promise<void>
-      namePlaceHere(name: string): Promise<string>
+      namePlaceHere(name: string, choice?: NameChoice): Promise<NamedHere>
       openLocationSettings(): Promise<boolean>
       getMapSettings(): Promise<MapSettings>
       setMapSettings(patch: Partial<MapSettings>): Promise<MapSettings>

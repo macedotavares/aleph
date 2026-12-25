@@ -324,7 +324,7 @@ const api = {
   getPlaces: (): Promise<unknown> => ipcRenderer.invoke('aleph:get_places'),
   setPlaces: (patch: unknown): Promise<unknown> => ipcRenderer.invoke('aleph:set_places', patch),
   placeReading: (reading: unknown): Promise<void> => ipcRenderer.invoke('aleph:place_reading', reading),
-  namePlaceHere: (name: string): Promise<string> => ipcRenderer.invoke('aleph:name_place_here', name),
+  namePlaceHere: (name: string, choice?: unknown): Promise<unknown> => ipcRenderer.invoke('aleph:name_place_here', name, choice),
   openLocationSettings: (): Promise<boolean> => ipcRenderer.invoke('aleph:open_location_settings'),
   /** The Map (docs/plans/map-section.md): this Mac's switch for the web's detail, and what it keeps. */
   getMapSettings: (): Promise<unknown> => ipcRenderer.invoke('aleph:get_map_settings'),

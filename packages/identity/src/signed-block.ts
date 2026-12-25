@@ -16,7 +16,7 @@ import {
   type SignerProof,
   type TypedValue,
 } from '@aleph/shared'
-import { checkAuthored, type AuthoredKind } from './acts-for.js'
+import { checkActsFor, checkAuthored, type AuthoredKind } from './acts-for.js'
 import { canonicalJson } from './canonical-json.js'
 import { digestOf, stampOf } from './shapes.js'
 import { signAs } from './statements.js'
@@ -94,7 +94,7 @@ export function signBlock(block: PublishedBlock, deviceSeed: Uint8Array, signer:
   return signed
 }
 
-const BLOCK: AuthoredKind = { member: 'block', purpose: BLOCK_PURPOSE, problems: signedBlockProblems }
+const BLOCK: AuthoredKind = { member: 'block', purpose: BLOCK_PURPOSE, problems: signedBlockProblems, maySign: checkActsFor }
 
 /**
  * Whether `value` is a block its `author` published, and whose device signed it. The checks

@@ -26,6 +26,8 @@ export interface SideTabInfo {
   title: string
   /** The page it shows, none for a section. */
   page: string | null
+  /** The view itself, for what a drag of rows onto the tab finds (lib/drop-page.ts). */
+  view: AppView
   canGoBack: boolean
   canGoForward: boolean
 }
@@ -125,7 +127,7 @@ export function focusInSidePane(): boolean {
 }
 
 function sameInfo(a: SideTabInfo | undefined, b: SideTabInfo): boolean {
-  return a?.title === b.title && a.page === b.page && a.canGoBack === b.canGoBack && a.canGoForward === b.canGoForward
+  return a?.title === b.title && a.page === b.page && a.view === b.view && a.canGoBack === b.canGoBack && a.canGoForward === b.canGoForward
 }
 
 /**
