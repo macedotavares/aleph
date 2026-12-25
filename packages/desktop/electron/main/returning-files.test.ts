@@ -228,4 +228,24 @@ describe('a version of a file Aleph wrote that comes back', () => {
     expect(contentOf(s, MILK)).toBe('Buy oat milk and bread')
     await until(() => read(month).includes('Buy oat milk and bread') && markHolds(read(month)), 5000)
   }, 40_000)
+
+  it('an older month put back while Aleph was closed is left to the session at the open, which brings its rows back', async () => {
+    const first = await started()
+    const before = await written(first)
+    asWindow(1, () => {
+      trashBlock(ctxOf(first), PLUMBER)
+      updateBlock(ctxOf(first), MILK, 'Buy oat milk and bread', null)
+    })
+    await saved((t) => t.includes('Buy oat milk and bread') && !t.includes('Call the plumber'))
+    first.close()
+    session = null
+
+    writeFileSync(month, before)
+    const s = await started()
+    await until(() => live(s, PLUMBER), 10_000)
+    expect(live(s, BOILER) && live(s, TUESDAY)).toBe(true)
+    expect(contentOf(s, MILK)).toBe('Buy oat milk and bread')
+    const text = await saved((t) => t.includes('Call the plumber') && t.includes('Buy oat milk and bread'))
+    for (const id of [PAGE, MILK, PLUMBER, BOILER, TUESDAY, BOOKS]) expect(idsIn(text, id), id).toBe(1)
+  }, 40_000)
 })

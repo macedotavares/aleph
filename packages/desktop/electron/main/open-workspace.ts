@@ -46,6 +46,7 @@ import {
   settleTrails,
 } from './org-sync/compact.js'
 import { renderFolder } from './org-sync/sync.js'
+import { returningRows } from './org-sync/returning.js'
 import { labelsBehind } from './org-sync/org-writer.js'
 import { readLabelsNote } from './labels-note.js'
 import type { BehindEntry } from './services/labels-behind.js'
@@ -529,11 +530,23 @@ function adoptFiles(run: OpenRun, k: KeptRun, named: Named): void {
       if (named.leave) changed.delete(path)
       continue
     }
+    // A version Aleph wrote that holds rows the index no longer holds live is left to the session, whose Restore and reload by heading bring them back (#2019).
+    if (text !== null && bringsBack(k.kept, text, run.copies.read(path))) {
+      changed.delete(path)
+      console.log(`[startup] ${path} holds rows the index no longer holds; the session brings them back`)
+      continue
+    }
     if (by === 'mark' && text !== null) marked.set(path, text)
     adoptOne(run, k, path, text, taken)
   }
   if (taken.found.size > 0 || taken.gone.length > 0) recordFound(kept, taken.found, taken.gone)
   holdBackMarked(kept, marked)
+}
+
+/** Whether `text` holds rows the index holds in no live place, against Aleph's copy of the file (`returningRows`). */
+function bringsBack(kept: Database, text: string, copy: string | null): boolean {
+  const rows = returningRows(kept, text, copy)
+  return rows.restore.length > 0 || rows.graft.size > 0
 }
 
 /** The files an open adopts, recorded together. */
