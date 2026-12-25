@@ -1,7 +1,8 @@
 # Windows and Linux builds (the groundwork for ports, your answers of
 # 2026-11-14): run by hand, before a phase ships and whenever you or Claude
 # ask, never on push. Each builds the desktop unpacked for its platform and
-# keeps it as an artifact, so a Mac-only call fails here first. Nothing here
+# keeps it as an artifact, so a Mac-only call fails here first, and a bundle
+# whose git doesn't run fails here too (backlog #2042). Nothing here
 # signs or publishes. The Mac's own build stays `pnpm package` on the Mac.
 #
 # Run: Actions › Ports › Run workflow (or `gh workflow run ports.yml`; add
@@ -69,6 +70,14 @@ jobs:
           arch=$([ "$RUNNER_ARCH" = ARM64 ] && echo arm64 || echo x64)
           dir=release/linux-unpacked; [ "$arch" = arm64 ] && dir=release/linux-arm64-unpacked
           pnpm exec tsx scripts/check-linux-package.ts "$dir" "$arch"
+      - name: The bundled git commits and reads back what it wrote
+        shell: bash
+        run: |
+          dir=release/win-unpacked
+          if [ "$RUNNER_OS" = Linux ]; then
+            dir=release/linux-unpacked; [ "$RUNNER_ARCH" = ARM64 ] && dir=release/linux-arm64-unpacked
+          fi
+          pnpm exec tsx scripts/check-bundled-git.ts "$dir/resources"
       - uses: actions/upload-artifact@v4
         with:
           name: aleph-${{ runner.os }}-${{ runner.arch }}
