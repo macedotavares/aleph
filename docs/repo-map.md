@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 1067, most imported first.
+Showing 50 of 1069, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 284 files
 - `now` (function) packages/shared/src/clock.ts, 127 files
@@ -23,8 +23,8 @@ Showing 50 of 1067, most imported first.
 - `Block` (interface) packages/shared/src/types/block.ts, 38 files
 - `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 37 files
 - `newBlockId` (function) packages/shared/src/block-id.ts, 35 files
+- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 34 files
 - `PrimitiveType` (type) packages/shared/src/types/block.ts, 33 files
-- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 33 files
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 31 files
 - `contentToPlainText` (function) packages/shared/src/row-text.ts, 30 files
 - `nowDate` (function) packages/shared/src/clock.ts, 30 files
@@ -139,9 +139,9 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2072, most imported first.
+Showing 60 of 2075, most imported first.
 
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 168 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 169 files
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 165 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 60 files
 - `SessionOpen` (interface) packages/desktop/electron/main/session/context.ts, 19 files

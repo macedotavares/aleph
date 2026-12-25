@@ -125,6 +125,13 @@
     ]
   },
   {
+    "folder": "packages/desktop/electron/main/published",
+    "forbids": [
+      "packages/desktop/electron/main/ipc",
+      "packages/desktop/electron/main/session"
+    ]
+  },
+  {
     "folder": "packages/desktop/electron/main/semantic",
     "forbids": [
       "packages/desktop/electron/main/ipc",
