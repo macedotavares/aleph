@@ -1653,6 +1653,36 @@
       },
       "removals": [],
       "expect": "malformed"
+    },
+    {
+      "name": "malformed-statement-fraction",
+      "says": "A signer’s statement holding 0.5 in a member no reader knows, which the statement’s issuer signed.",
+      "signed": {
+        "block": {
+          "v": 1,
+          "id": "019b4f2a-7c00-7000-8000-000000000001",
+          "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "content": "Book the ferry",
+          "created_at": "2026-12-10T09:00:00Z",
+          "updated_at": "2026-12-10T09:30:00Z",
+          "published_at": "2026-12-23T10:15:00Z"
+        },
+        "sig": "c12b9d1f5fbe60629b599725837bbae6a7a934057d8386b14214b435cc4bc5b2fa911fedbd740e53bcf19a9b3b15d23464b2d89ddbcb88e9be73de2d1a18f101",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "weight": 0.5,
+            "sig": "1ddc7a505cf2caaade5babf91e56da500060022c4caaff79e8a41354fb21b7ff19c03c05d534870c04de329b236da2cc36447d77a835b2e53a06dec34bd4ef00"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "malformed"
     }
   ],
   "changes": [

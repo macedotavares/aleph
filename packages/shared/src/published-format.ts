@@ -203,7 +203,7 @@ export function signedBlockProblems(value: unknown): string[] {
   proofProblems(value, out)
   if (value['grant'] !== undefined) grantProblems(value['grant'], out)
   outerProtoProblems(value, 'block', out, 'the signed block')
-  return out
+  return [...new Set(out)]
 }
 
 /** What is wrong with `value` as a change's signed envelope; empty when its shape is one. No signature is checked. */
@@ -221,7 +221,7 @@ export function signedChangeProblems(value: unknown): string[] {
   } else out.push('change is not an object')
   proofProblems(value, out)
   outerProtoProblems(value, 'change', out, 'the signed change')
-  return out
+  return [...new Set(out)]
 }
 
 /** What is wrong with `value` as a signed profile card; empty when its shape is one. No signature is checked. */
@@ -241,5 +241,5 @@ export function signedProfileProblems(value: unknown): string[] {
   proofProblems(value, out)
   if (value['grant'] !== undefined) grantProblems(value['grant'], out)
   outerProtoProblems(value, 'profile', out, 'the signed profile')
-  return out
+  return [...new Set(out)]
 }

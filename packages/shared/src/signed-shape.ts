@@ -135,14 +135,29 @@ export function proofProblems(value: Obj, out: string[]): void {
     return
   }
   if (!matches(signer['device'], HEX_64)) out.push('signer.device is not 64 lowercase hex characters')
-  if (!isObj(signer['statement'])) out.push('signer.statement is not an object')
+  const statement = signer['statement']
+  // A document's own walk may read the statement again, so each check says a sentence once.
+  if (isObj(statement)) statementShapeProblems(statement, 'signer.statement', out)
+  else out.push('signer.statement is not an object')
+}
+
+/**
+ * A statement, wherever it arrives: by itself, or as a signer's proof inside a document. Its
+ * fields are a statement's, and the whole of it is walked, so it has a canonical form and
+ * holds nothing a reader would lose. An instance keeps a signer's statement and serves it by
+ * itself, so a document's is held to what a lone one is. `at` is the statement's path,
+ * empty when it is the value itself.
+ */
+export function statementShapeProblems(statement: Obj, at: string, out: string[]): void {
+  statementFieldProblems(statement, at === '' ? '' : `${at}.`, out)
+  deepProblems(statement, at, out, 'the statement')
 }
 
 /**
  * The fields of a statement, as `@aleph/identity` writes them, each named after `prefix`.
  * Its purpose is only held to be text, because which purpose a reader needs is its own to judge.
  */
-export function statementFieldProblems(statement: Obj, prefix: string, out: string[]): void {
+function statementFieldProblems(statement: Obj, prefix: string, out: string[]): void {
   if (statement['v'] !== 1) out.push(`${prefix}v is not 1`)
   if (typeof statement['purpose'] !== 'string') out.push(`${prefix}purpose is not a string`)
   if (!matches(statement['issuer'], HEX_64)) out.push(`${prefix}issuer is not 64 lowercase hex characters`)

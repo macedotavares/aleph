@@ -109,8 +109,8 @@ const statementFields = <P extends string>(purpose: z.ZodType<P>) => ({
 })
 
 export const statement = describes<Statement<string>>()(z.looseObject(statementFields(z.string())))
-export const deviceStatement = describes<DeviceStatement>()(z.looseObject(statementFields(z.literal('device'))))
-// A removal never sits inside a signed document, so its component holds the shape check.
+// A device statement and a removal each hold the shape check, as they arrived, wherever they sit.
+export const deviceStatement = describes<DeviceStatement>()(asArrived(statementProblems, z.looseObject(statementFields(z.literal('device')))))
 export const deviceRemoval = describes<DeviceRemoval>()(asArrived(statementProblems, z.looseObject(statementFields(z.literal('device-removal')))))
 // Any text, so that the schema agrees with the judge on a grant of another purpose that travels
 // beside the author's own document, which nobody reads. The cast is what the type test reads.
@@ -289,7 +289,7 @@ export const devicesAnswer = describes<DevicesAnswer>()(
   z.looseObject({
     person: publicKey,
     // Here a statement arrives by itself. Inside a signer's proof it is judged with the document it signs for.
-    statements: z.array(asArrived(statementProblems, deviceStatement)),
+    statements: z.array(deviceStatement),
     removals: z.array(deviceRemoval),
   }),
 )

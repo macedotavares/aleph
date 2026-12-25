@@ -7,7 +7,8 @@ const KEY = 'a'.repeat(64)
 const SIG = 'b'.repeat(128)
 const AT = '2026-12-23T10:15:00Z'
 
-const signer = (over: Json = {}): Json => ({ device: KEY, statement: { v: 1, purpose: 'device' }, ...over })
+const vouching = (over: Json = {}): Json => ({ v: 1, purpose: 'device', issuer: KEY, subject: KEY, issued_at: AT, sig: SIG, ...over })
+const signer = (over: Json = {}): Json => ({ device: KEY, statement: vouching(), ...over })
 const tombstone = (over: Json = {}): Json => ({ v: 1, id: 'reading-list', author: KEY, unpublished_at: AT, ...over })
 const claim = (over: Json = {}): Json => ({ v: 1, name: 'ana', domain: 'aleph.example', author: KEY, claimed_at: AT, ...over })
 const release = (over: Json = {}): Json => ({ v: 1, domain: 'aleph.example', author: KEY, released_at: AT, moved_to: 'other.example', ...over })
@@ -87,10 +88,14 @@ describe.each([
     expect(fields(of.check(of.signed({ signer: signer({ statement: null }) })))).toEqual(['signer.statement'])
   })
 
+  it.each(['v', 'purpose', 'issuer', 'subject', 'issued_at', 'sig'])('refuses a signer’s statement whose %s is not a statement’s', (field) => {
+    expect(fields(of.check(of.signed({ signer: signer({ statement: vouching({ [field]: null }) }) })))).toEqual([`signer.statement.${field}`])
+  })
+
   it.each([1.5, -1, Number.MAX_SAFE_INTEGER + 1, Number.NaN, Number.POSITIVE_INFINITY])('refuses the number %d wherever it sits', (number) => {
     expect(bodyFields(of, { later: [number] })).toEqual([`${of.member}.later[0]`])
     expect(fields(of.check(of.signed({ later: { number } })))).toEqual(['later.number'])
-    expect(fields(of.check(of.signed({ signer: signer({ statement: { v: number } }) })))).toEqual(['signer.statement.v'])
+    expect(fields(of.check(of.signed({ signer: signer({ statement: vouching({ weight: number }) }) })))).toEqual(['signer.statement.weight'])
   })
 
   it.each([

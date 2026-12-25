@@ -32,7 +32,8 @@ function block(over: Json = {}): Json {
   }
 }
 
-const signer = (over: Json = {}): Json => ({ device: KEY, statement: { purpose: 'device' }, ...over })
+const statement = (over: Json = {}): Json => ({ v: 1, purpose: 'device', issuer: KEY, subject: KEY, issued_at: '2026-12-01T09:00:00Z', sig: SIG, ...over })
+const signer = (over: Json = {}): Json => ({ device: KEY, statement: statement(), ...over })
 const grant = (over: Json = {}): Json => ({ v: 1, purpose: 'publish-grant', issuer: KEY, subject: KEY, issued_at: '2026-12-01T09:00:00Z', sig: SIG, ...over })
 const signedBlock = (over: Json = {}): Json => ({ block: block(), sig: SIG, signer: signer(), grant: grant(), ...over })
 const change = (over: Json = {}): Json => ({ v: 1, room: 'trip-plan-0123', author: KEY, digest: 'c'.repeat(64), ...over })
@@ -286,9 +287,9 @@ describe('signedBlockProblems', () => {
     expect(fields(signedProfileProblems(card))).toEqual([`grant.${name}`])
   })
 
-  it('leaves the inside of a statement, and a grant’s purpose, to the identity package', () => {
-    const inside = { v: 0.5, purpose: null }
-    expect(signedBlockProblems(signedBlock({ signer: signer({ statement: inside }), grant: grant({ purpose: 'device' }) }))).toEqual([])
+  it('leaves which purpose a statement and a grant are of to the identity package', () => {
+    const removal = statement({ purpose: 'device-removal' })
+    expect(signedBlockProblems(signedBlock({ signer: signer({ statement: removal }), grant: grant({ purpose: 'device' }) }))).toEqual([])
   })
 
   it('lets a member it does not know through beside the body', () => {
@@ -737,7 +738,7 @@ describe('a member named __proto__', () => {
   const places: Array<[string, (value: Json) => Json]> = [
     ['outer', (value) => ({ ...value, ...held })],
     ['signer', (value) => ({ ...value, signer: { ...(value['signer'] as Json), ...held } })],
-    ['signer.statement', (value) => ({ ...value, signer: signer({ statement: { ...held } }) })],
+    ['signer.statement', (value) => ({ ...value, signer: signer({ statement: statement(held) }) })],
     ['grant', (value) => ({ ...value, grant: { ...((value['grant'] ?? {}) as Json), ...held } })],
   ]
   const card = { profile: { v: 1, author: KEY, issued_at: '2026-12-23T10:15:00Z' }, sig: SIG, signer: signer() }
@@ -754,5 +755,26 @@ describe('a member named __proto__', () => {
 
   it.each(places)('is refused at %s of a change, which reads no grant', (place, holding) => {
     expect(signedChangeProblems(holding(signedChange()))).toEqual(says(place === 'outer' ? 'the signed change' : place))
+  })
+})
+
+describe('a signer’s statement', () => {
+  const card = { profile: { v: 1, author: KEY, issued_at: '2026-12-23T10:15:00Z' }, sig: SIG, signer: signer() }
+  const documents: Array<[string, (value: unknown) => string[], Json]> = [
+    ['block', signedBlockProblems, signedBlock()],
+    ['card', signedProfileProblems, card],
+    ['change', signedChangeProblems, signedChange()],
+  ]
+  const half = '\ud800'
+
+  it.each(documents)('has a statement’s shape in a signed %s', (_name, check, value) => {
+    const holding = (over: Json) => check({ ...value, signer: signer({ statement: statement(over) }) })
+    for (const field of ['v', 'purpose', 'issuer', 'subject', 'issued_at', 'sig']) {
+      expect(fields(holding({ [field]: null }))).toEqual([`signer.statement.${field}`])
+    }
+    expect(fields(holding({ later: [{ weight: 0.5 }] }))).toEqual(['signer.statement.later[0].weight'])
+    expect(holding({ later: half })).toEqual(['signer.statement.later is not well-formed text'])
+    expect(holding({ [half]: 1 })).toEqual(['signer.statement holds a member name that is not well-formed text'])
+    expect(holding({ later: { days: [0, 7], none: null } })).toEqual([])
   })
 })

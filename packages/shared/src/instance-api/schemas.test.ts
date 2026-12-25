@@ -92,6 +92,7 @@ describe('the schemas', () => {
     const held = JSON.parse('{ "__proto__": 1 }') as object
     for (const extra of [held, { later: 0.5 }]) {
       expect(schemas.deviceRemoval.safeParse({ ...removal, ...extra }).success).toBe(false)
+      expect(schemas.deviceStatement.safeParse({ ...made, purpose: 'device', ...extra }).success).toBe(false)
       expect(devices([{ ...made, purpose: 'device', ...extra }], [])).toBe(false)
       expect(devices([], [{ ...removal, ...extra }])).toBe(false)
     }

@@ -14,7 +14,9 @@ import {
 } from '@aleph/shared'
 import { canonicalJson } from './canonical-json.js'
 import { signChange } from './change.js'
+import { signBytes } from './keys.js'
 import { makeProfile, signProfile } from './profile.js'
+import { signingBytes } from './shapes.js'
 import { publishedBlock, signBlock } from './signed-block.js'
 import { makeDeviceStatement, makePublishGrant, signAs } from './statements.js'
 import type { BlockVector, CanonicalVector, ChangeVector, ProfileVector, SignedBlockVectors } from './vector-check.js'
@@ -242,7 +244,17 @@ function unsignedGrant(): object {
   return unsigned
 }
 
-/** Block cases 39 to 41: the shapes of N3, listed last so that no earlier case moves. */
+/**
+ * Ana's desktop's proof with a statement that holds a fraction in a member no reader knows,
+ * signed by Ana as it stands, so that only the shape of a statement refuses it.
+ */
+function fractionProof(): SignerProof {
+  const { sig: _sig, ...body } = desktop.proof.statement
+  const held = { ...body, weight: 0.5 }
+  return { ...desktop.proof, statement: { ...held, sig: signBytes(seeds.ana, signingBytes('device', held)) } }
+}
+
+/** Block cases 39 to 42: the shapes of N3, listed last so that no earlier case moves. */
 function laterShapeBlocks({ row, signedRow }: Base): BlockVector[] {
   // An object literal would set the prototype, so the member is parsed, as it arrives.
   const held = JSON.parse('{ "__proto__": 1 }') as object
@@ -255,6 +267,12 @@ function laterShapeBlocks({ row, signedRow }: Base): BlockVector[] {
     ),
     refused('malformed-proto', 'A body with a member named __proto__, which a reader could lose.', signedBody({ ...row, ...held }), 'malformed'),
     refused('malformed-id-dots', 'An id of two dots, which a URL reads as a step in its path.', signedBody({ ...row, id: '..' }), 'malformed'),
+    refused(
+      'malformed-statement-fraction',
+      'A signer’s statement holding 0.5 in a member no reader knows, which the statement’s issuer signed.',
+      { ...signedRow, signer: fractionProof() },
+      'malformed',
+    ),
   ]
 }
 

@@ -28,12 +28,15 @@ A signed block is a JSON object with these members.
 | `signer` | `{ device, statement }`: the device's public key (64 lowercase hex characters) and the statement in which a person's key vouches for that device. |
 | `grant`  | Optional. The statement in which the key the block is published under lets the signer's person publish under it.                                  |
 
-`signer` is an object, `signer.statement` is an object, and a `grant` that is
-present has a grant's shape, even beside a block whose grant nobody reads: `v` is
+`signer` is an object, `signer.statement` has a statement's shape, and a `grant`
+that is present has one too, even beside a block whose grant nobody reads: `v` is
 `1`, `purpose` is a string, `issuer` and `subject` are 64 lowercase hex
 characters, `issued_at` is a time and `sig` is 128 lowercase hex characters. A
 `grant` of `null`, of a string or with one of these missing or misshapen makes
-the whole value `malformed`. Which purpose lets a person publish is checked where
+the whole value `malformed`, and so does such a `signer.statement`. Every number
+in `signer.statement`, inside a member the reader doesn't know too, is an integer
+from 0 to 2^53 - 1, and every string and member name in it is well-formed text,
+because a carrier keeps a statement and serves it by itself. Which purpose lets a person publish is checked where
 the grant is read (`bad-grant`). No signature covers a
 member of the outer object other than `block`. A reader accepts one it doesn't
 know and takes nothing from it.
@@ -343,9 +346,8 @@ The steps run in this order, and the first that fails gives the answer.
    above), and the body has a canonical form. Otherwise `malformed`.
 4. The signature is checked against its proof, as
    [identity.md](identity.md) describes, with the purpose `block`:
-   - `signer.statement` is a well-formed statement (a `v` of `1`, two keys, a
-     time and a signature) that verifies under its own `issuer`, and its purpose is
-     `device`. Otherwise `bad-statement`.
+   - `signer.statement`, whose shape step 3 has checked, verifies under its own
+     `issuer`, and its purpose is `device`. Otherwise `bad-statement`.
    - `statement.subject` equals `signer.device`. Otherwise `wrong-device`.
    - `sig` verifies under `signer.device` over the signing bytes. Otherwise
      `bad-signature`.
