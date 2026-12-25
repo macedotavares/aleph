@@ -6,17 +6,17 @@
     "packages/desktop/e2e/attachments.spec.ts": 1066,
     "packages/desktop/e2e/undo-gestures.spec.ts": 1490,
     "packages/desktop/electron/main/document/devices.test.ts": 1490,
-    "packages/desktop/electron/main/document/document.ts": 1632,
-    "packages/desktop/electron/main/history/workspace-history.ts": 1243,
-    "packages/desktop/electron/main/org-sync/file-scope.ts": 1171,
+    "packages/desktop/electron/main/document/document.ts": 1609,
+    "packages/desktop/electron/main/history/workspace-history.ts": 1221,
+    "packages/desktop/electron/main/org-sync/file-scope.ts": 1099,
     "packages/desktop/electron/main/org-sync/load.ts": 1426,
     "packages/desktop/electron/main/org-sync/org-writer.test.ts": 1478,
     "packages/desktop/electron/main/org-sync/org-writer.ts": 1439,
-    "packages/desktop/electron/main/org-sync/serialize-data.ts": 1249,
-    "packages/desktop/electron/main/services/graph-kept.ts": 1156,
+    "packages/desktop/electron/main/org-sync/serialize-data.ts": 1213,
+    "packages/desktop/electron/main/services/graph-kept.ts": 1055,
     "packages/desktop/electron/main/services/outline-edit.test.ts": 1851,
     "packages/desktop/electron/main/services/search.ts": 1587,
-    "packages/desktop/src/App.tsx": 1446,
+    "packages/desktop/src/App.tsx": 1444,
     "packages/desktop/src/components/PropertyValueOutlineItem.tsx": 1140,
     "packages/desktop/src/components/SearchClauseRow.tsx": 1188,
     "packages/desktop/src/components/outliner/canvasHooks.ts": 1858,
@@ -26,6 +26,6 @@
     "packages/desktop/src/lib/graph-gl.ts": 1636,
     "packages/desktop/src/lib/ipc.ts": 1818,
     "packages/shared/src/outline-edits.ts": 1570,
-    "packages/shared/src/types/block.ts": 1182
+    "packages/shared/src/types/block.ts": 1160
   }
 }
