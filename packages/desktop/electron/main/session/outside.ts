@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { namedByLayout, splitWrittenMarkBytes } from '@aleph/org'
 import { partStands } from '../org-sync/reload-parts.js'
 import { isFoundCopy, type FoundFile } from '../found-job.js'
-import { blobId, blobOfBytes, readOrgFileRecords, recordFound, takeAhead, type OrgFileRecord } from '../org-file-state.js'
+import { blobId, blobOfBytes, readAheadRender, readOrgFileRecords, recordFound, takeAhead, type OrgFileRecord } from '../org-file-state.js'
 import {
   changedFiles,
   fetchKeptOnline,
@@ -179,17 +179,18 @@ export function installOutside(s: SessionOpen): void {
    * The files held back on a computer that doesn't write the files, taken now that the writer's file holds what this
    * computer's save rendered (#1454): the folder holds the edit, and the next save, which reads the file's record, finds
    * nothing to hold. Before, the mark stayed until this computer took the role, when a take's log arrived ahead of the
-   * writer's file. One held since the folder couldn't read it (`held`) waits for that read.
+   * writer's file. The render is stored with the mark, so a relaunch keeps it (#2007). One held since the folder
+   * couldn't read it, or at an open, has no render, and waits for that read or for the role.
    */
   const caughtUp = (taken: ReadonlyMap<string, Found | null>): void => {
     const caught: string[] = []
     for (const [path, file] of taken) {
-      const rendered = s.heldRenders.get(path)
-      if (rendered === undefined || s.held.has(path)) continue
+      const rendered = readAheadRender(s.db, path)
+      if (rendered === undefined) continue
       // A file the writer wrote before it took this computer's edit keeps the mark: a later one may hold it.
       if (rendered !== (file === null ? null : file.record.blob)) continue
       caught.push(path)
-      s.heldRenders.delete(path)
+      s.held.delete(path)
     }
     if (caught.length > 0) takeAhead(s.db, caught)
   }
