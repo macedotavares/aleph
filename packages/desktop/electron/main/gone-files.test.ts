@@ -191,4 +191,18 @@ describe('a file gone from the folder', () => {
     await sleep(4000)
     expect(existsSync(month)).toBe(false)
   }, 30_000)
+
+  it('a month’s file gone while Aleph was closed keeps its rows at the next open, and is back once the wait is out', async () => {
+    const first = await started()
+    await written(first)
+    first.close()
+    session = null
+    rmSync(month)
+    vi.stubEnv('ALEPH_GONE_MS', '1500')
+    const s = await started()
+    expect(pageLive(s)).toBe(true)
+    await until(() => existsSync(month), 12_000)
+    await until(() => holdsRows(readFileSync(month, 'utf8')) && markHolds(readFileSync(month, 'utf8')), 5000)
+    expect(pageLive(s)).toBe(true)
+  }, 40_000)
 })
