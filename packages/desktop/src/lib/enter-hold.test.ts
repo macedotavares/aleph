@@ -6,6 +6,7 @@
 // is refused.
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { present } from '@aleph/shared'
 import { holdEnterTyping } from './enter-hold.js'
 
 /** A contenteditable row editor, as jsdom has no `isContentEditable` of its own. */
@@ -159,6 +160,47 @@ describe('holdEnterTyping', () => {
     expect(typeIn(again, 'k')).toBe(true)
     hold.release()
     expect(into).toEqual([{ text: 'ok', at: again }])
+  })
+
+  it('presses an Enter held among the letters in the new row, and types what follows in the row it makes (backlog #1991)', async () => {
+    const { into, left, hold } = beginRecording()
+    const enterOnLeft = vi.fn()
+    left.addEventListener('keydown', enterOnLeft)
+    typeIn(left, 'a')
+    expect(press('Enter')).toBe(true)
+    typeIn(left, 'b')
+    // The row being left never sees the second Enter.
+    expect(enterOnLeft).not.toHaveBeenCalled()
+    const made = editor('made')
+    let next: ReturnType<typeof holdEnterTyping> | null = null
+    made.addEventListener('keydown', () => {
+      next = holdEnterTyping(made)
+    })
+    hold.landIn('made')
+    made.focus()
+    await tick()
+    expect(into).toEqual([{ text: 'a', at: made }])
+    const third = editor('third')
+    present(next as ReturnType<typeof holdEnterTyping> | null).landIn('third')
+    third.focus()
+    await tick()
+    expect(into).toEqual([
+      { text: 'a', at: made },
+      { text: 'b', at: third },
+    ])
+  })
+
+  it('types on in the row when a held Enter makes none, and leaves an Enter with a modifier alone', () => {
+    const { into, left, hold } = beginRecording()
+    typeIn(left, 'a')
+    expect(press('Enter', { shiftKey: true })).toBe(false)
+    press('Enter')
+    typeIn(left, 'b')
+    hold.release()
+    expect(into).toEqual([
+      { text: 'a', at: left },
+      { text: 'b', at: left },
+    ])
   })
 
   it('leaves typing in another row with an editor of its own to that row', () => {

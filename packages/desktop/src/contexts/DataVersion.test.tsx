@@ -361,6 +361,28 @@ describe('an edit made at the key', () => {
     expect(seen.filter((s) => s !== 'x|y')).toEqual([])
   })
 
+  it('keeps an edit made while a list already read waits for the lists under its new rows (backlog #1966)', async () => {
+    const gate: { open: (() => void) | null } = { open: null }
+    const fetchLists = vi.fn(async (parentIds: Array<string | null>) => {
+      const read = parentIds.map((p) => lists[p ?? 'null'] ?? [])
+      if (parentIds.includes('z')) await new Promise<void>((resolve) => { gate.open = resolve })
+      return read
+    })
+    const { seen, api } = mountEdits(fetchLists)
+    await waitFor(() => { expect(seen.at(-1)).toBe('x,y|') })
+    // A row the window has not shown yet: its list is read after the one it is in...
+    lists = { a: placed('a', ['x', 'y', 'z']), b: [], z: [] }
+    act(() => { present(api.ctx).bump(['children:a', 'children:b']) })
+    await waitFor(() => { expect(gate.open).not.toBeNull() })
+    // ...and an edit lands, and is confirmed, before that second answer.
+    act(() => { present(api.ctx).settleEdit(present(present(api.ctx).landEdit([moveY])), true) })
+    expect(seen.at(-1)).toBe('x|y')
+    seen.length = 0
+    await act(async () => { gate.open?.() })
+    await waitFor(() => { expect(seen.at(-1)).toBe('x,z|y') })
+    expect(seen.filter((s) => s !== 'x,z|y' && s !== 'x|y')).toEqual([])
+  })
+
   it('puts the row back when the main process refuses it', async () => {
     const { seen, api } = mountEdits()
     await waitFor(() => { expect(seen.at(-1)).toBe('x,y|') })

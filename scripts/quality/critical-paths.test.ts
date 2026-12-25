@@ -22,7 +22,10 @@ const BUILT: { words: string; tests: string[] }[] = [
     words: "org files' sync into the index",
     tests: [`${main}/org-sync/kept-index.test.ts`, `${main}/org-sync/org-writer.test.ts`, `${main}/org-sync/clone-repairs.test.ts`],
   },
-  { words: "related blocks' ranking", tests: [`${main}/services/related.test.ts`, `${main}/semantic/related-vector.test.ts`] },
+  {
+    words: "related blocks' ranking",
+    tests: [`${main}/services/related.test.ts`, `${main}/services/related-frame.test.ts`, `${main}/semantic/related-vector.test.ts`],
+  },
   {
     words: 'device approval and removal',
     tests: [

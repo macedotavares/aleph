@@ -533,6 +533,50 @@ test('on a page of 1,200 rows, Enters in its middle and at its end keep the line
   }
 })
 
+/** From now on each of the window's list reads runs in its turn, and its answer comes `ms` after. */
+async function answerListsLate(ws: Workspace, ms: number): Promise<void> {
+  await ws.app.evaluate(({ ipcMain }, ms) => {
+    const handlers: unknown = Reflect.get(ipcMain, '_invokeHandlers')
+    for (const name of ['aleph:invoke', 'aleph:invoke_many']) {
+      const real: unknown = handlers instanceof Map ? handlers.get(name) : undefined
+      if (typeof real !== 'function') throw new Error(`no handler for ${name}`)
+      ipcMain.removeHandler(name)
+      ipcMain.handle(name, async (...call: unknown[]) => {
+        const out: unknown = await Reflect.apply(real, undefined, call)
+        if (JSON.stringify(call.slice(1)).includes('read_children_windows')) await new Promise((resolve) => setTimeout(resolve, ms))
+        return out
+      })
+    }
+  }, ms)
+}
+
+// A list read back, and the lists under rows it brought the window had not
+// shown, land together. An Enter made between the two reads was not in the
+// first: the landing took its row away, the caret fell to the page, and the
+// focus keeper put it in a row further down (backlog #1966).
+test('with the lists’ answers late, each line typed after an Enter in a long page’s middle stays in its own row', async () => {
+  test.setTimeout(90_000)
+  const ws = await launchWith(longPage(1_200))
+  const { page } = ws
+  try {
+    await openLongPage(ws)
+    await reach(page, 'Row 600', 'top')
+    await writeFrom(page, 'Row 600')
+    await answerListsLate(ws, 150)
+    for (let i = 1; i <= 12; i++) {
+      await page.keyboard.press('Enter')
+      await page.keyboard.type(`Line ${i}`, { delay: 15 })
+    }
+    await expect(page.locator(`${PAGE} .block-editor-input:focus`)).toHaveText('Line 12')
+    await page.waitForTimeout(500)
+    const texts = await page.locator(`${PAGE} .block-editor-input`).allTextContents()
+    const from = texts.indexOf('Line 1')
+    expect(texts.slice(from, from + 13)).toEqual([...Array.from({ length: 12 }, (_, i) => `Line ${i + 1}`), 'Row 601'])
+  } finally {
+    await ws.close()
+  }
+})
+
 test('under reduced motion the line comes to its height at once, going in and as Enter makes rows', async () => {
   const ws = await launchWith(PAGE_OF_ROWS)
   const { page } = ws
