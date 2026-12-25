@@ -9,9 +9,9 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 955, most imported first.
+Showing 50 of 958, most imported first.
 
-- `present` (function) packages/shared/src/present.ts, 276 files
+- `present` (function) packages/shared/src/present.ts, 277 files
 - `now` (function) packages/shared/src/clock.ts, 125 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 107 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 93 files
@@ -26,10 +26,10 @@ Showing 50 of 955, most imported first.
 - `PrimitiveType` (type) packages/shared/src/types/block.ts, 32 files
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 31 files
 - `nowDate` (function) packages/shared/src/clock.ts, 30 files
+- `contentToPlainText` (function) packages/shared/src/row-text.ts, 29 files
 - `FormulaValue` (type) packages/shared/src/types/formula.ts, 28 files
 - `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 28 files
 - `SearchQuery` (interface) packages/shared/src/types/search.ts, 28 files
-- `contentToPlainText` (function) packages/shared/src/row-text.ts, 28 files
 - `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 27 files
 - `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 26 files
 - `displayTagName` (function) packages/shared/src/tag-name.ts, 26 files
