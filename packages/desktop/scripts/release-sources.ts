@@ -62,7 +62,7 @@ async function downloadParts(list: readonly Part[], outDir: string): Promise<str
 }
 
 const OPENING =
-  "Aleph is free software under GPL-3.0-or-later. Two parts of the app are other people's programs under licences that ask for their source. Each is attached to this release, unchanged from its upstream."
+  "Aleph is free software under GPL-3.0-or-later. Some parts of the app are other people's programs under licences that ask for their source. Each is attached to this release, unchanged from its upstream."
 
 /** The parts and where each one's source is, read from what the build holds. */
 async function parts(): Promise<Part[]> {
