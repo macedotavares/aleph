@@ -113,17 +113,17 @@ Showing 15 of 44, most imported first.
 
 - `accept` (const) packages/api/src/services/result.ts, 9 files
 - `ServiceResult` (type) packages/api/src/services/result.ts, 8 files
-- `refuse` (const) packages/api/src/services/result.ts, 6 files
 - `RouteRequest` (interface) packages/api/src/routers/types.ts, 5 files
 - `Services` (interface) packages/api/src/routers/types.ts, 5 files
 - `Store` (type) packages/api/src/db/store.ts, 5 files
+- `refuse` (const) packages/api/src/services/result.ts, 5 files
 - `Signers` (type) packages/api/src/services/signers.ts, 4 files
 - `documentIn` (const) packages/api/src/services/documents.ts, 4 files
 - `InstanceConfig` (interface) packages/api/src/config.ts, 3 files
 - `InstanceSettings` (interface) packages/api/src/services/settings.ts, 3 files
 - `aheadOfClock` (const) packages/api/src/services/documents.ts, 3 files
+- `bytesOf` (const) packages/api/src/services/documents.ts, 3 files
 - `storable` (function) packages/api/src/services/documents.ts, 3 files
-- `bytesOf` (const) packages/api/src/services/documents.ts, 2 files
 - `inTransaction` (function) packages/api/src/db/transaction.ts, 2 files
 - `makeBlockTree` (function) packages/api/src/services/block-tree.ts, 2 files
 

@@ -5,7 +5,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { INSTANCE_ROUTES, type RouteName, type RouteSpec } from '@aleph/shared/instance-api'
 import type { Handlers } from '../routers/index.js'
-import { accept, refuse, type ServiceResult } from '../services/result.js'
+import { accept, type ServiceResult } from '../services/result.js'
 import { readJsonBody } from './body.js'
 import { sendBytes, sendError, sendHtml, sendJson, sendPreflight, type PageAnswer } from './respond.js'
 
@@ -61,12 +61,9 @@ function allowed(routes: readonly Matched[]): string {
   return [...new Set([...methods, 'OPTIONS'])].join(', ')
 }
 
-/** The body of a request that writes, held to the route's shape unless it is signed, which `@aleph/identity` judges. */
-async function bodyOf(request: IncomingMessage, route: RouteSpec, limit: number): Promise<ServiceResult<unknown>> {
-  if (route.method === 'GET') return accept(undefined)
-  const body = await readJsonBody(request, limit)
-  if (body.ok && route.signed !== true && route.body !== undefined && !route.body.safeParse(body.value).success) return refuse('malformed')
-  return body
+/** The body of a request that writes. Every route that takes one is signed, so `@aleph/identity` judges it (D25). */
+function bodyOf(request: IncomingMessage, route: RouteSpec, limit: number): Promise<ServiceResult<unknown>> {
+  return route.method === 'GET' ? Promise.resolve(accept(undefined)) : readJsonBody(request, limit)
 }
 
 /** Holds a request to its route and calls its handler. */

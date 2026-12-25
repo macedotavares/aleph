@@ -22,7 +22,7 @@ import type {
   WriteBlocksAnswer,
 } from '@aleph/shared'
 import type { Store } from '../db/store.js'
-import { aheadOfClock, documentIn, storable } from './documents.js'
+import { aheadOfClock, bytesOf, documentIn, storable } from './documents.js'
 import { currentOf, releaseOf } from './handles.js'
 import { quotaOf } from './quota.js'
 import { accept, refuse, type ServiceResult } from './result.js'
@@ -219,6 +219,15 @@ function applyItem(store: Store, item: Judged, receivedAt: string, answer: Write
   return null
 }
 
+/** The size of the published block `item` asks to take away, or nothing when it takes none away. */
+function takenAway(store: Store, item: Judged): number | undefined {
+  if (item.list !== 'unpublish') return undefined
+  const held = store.blockAt(item.author, item.id)
+  return held?.state === 'published' ? held.document.byteLength : undefined
+}
+
+const addTo = (sums: Map<PublicKeyHex, number>, key: PublicKeyHex, bytes: number) => sums.set(key, (sums.get(key) ?? 0) + bytes)
+
 /** Phase two, inside one transaction, which a refusal undoes. */
 function applyWrite(services: Services, judged: readonly Judged[], at: number): ServiceResult<WriteBlocksAnswer> {
   const { store, signers, settings } = services
@@ -232,12 +241,19 @@ function applyWrite(services: Services, judged: readonly Judged[], at: number): 
     settings.limits,
     judged.flatMap((item) => [item.author, item.proof.statement.issuer]),
   )
+  // Taking a block away is never refused for quota, so what it adds counts against no one: the
+  // request where it is larger than the block, and the statement of a computer first seen with it.
+  const exempt = new Map<PublicKeyHex, number>()
   for (const item of judged) {
+    const block = takenAway(store, item)
     const code = applyItem(store, item, receivedAt, answer)
     if (code !== null) return refuse(code, { item: item.where })
-    signers.noteDevice(item.proof, at)
+    const noted = signers.noteDevice(item.proof, at)
+    if (block === undefined) continue
+    addTo(exempt, item.author, Math.max(0, item.document.byteLength - block))
+    if (noted) addTo(exempt, item.proof.statement.issuer, bytesOf(item.proof.statement).byteLength)
   }
-  return overQuota() ? refuse('over-quota') : accept(answer)
+  return overQuota(exempt) ? refuse('over-quota') : accept(answer)
 }
 
 async function writeBlocks(services: Services, body: unknown, at: number): Promise<ServiceResult<WriteBlocksAnswer>> {

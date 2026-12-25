@@ -895,7 +895,7 @@
             }
           },
           "403": {
-            "description": "Refused, with one of these codes: `bad-statement`, `wrong-device`, `bad-signature`, `removed`, `wrong-author`, `over-quota`.",
+            "description": "Refused, with one of these codes: `bad-statement`, `wrong-device`, `bad-signature`, `removed`, `wrong-author`.",
             "content": {
               "application/json": {
                 "schema": {

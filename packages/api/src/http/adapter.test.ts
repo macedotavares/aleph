@@ -3,7 +3,7 @@
 
 import { createServer, request as send, type IncomingMessage, type RequestOptions, type Server } from 'node:http'
 import type { AddressInfo, Socket } from 'node:net'
-import { INSTANCE_ROUTES } from '@aleph/shared/instance-api'
+import { INSTANCE_ROUTES, type RouteSpec } from '@aleph/shared/instance-api'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { Handlers } from '../routers/index.js'
 import { startTestInstance } from '../test-support/instance.js'
@@ -144,6 +144,12 @@ describe('the body of a request that writes', () => {
     await vi.waitFor(() => {
       expect(instance.lines).toEqual([expect.stringMatching(/^PUT claimHandle \d+ \d+ ms$/)])
     })
+  })
+
+  it('is signed on every route that takes one, since the adapter holds no body to its route’s schema', () => {
+    const unsigned = Object.entries<RouteSpec>(INSTANCE_ROUTES).filter(([, route]) => route.method !== 'GET' && route.signed !== true)
+    // The first route with an unsigned body adds that check to the adapter, with its test.
+    expect(unsigned.map(([name]) => name)).toEqual([])
   })
 
   it('is judged by the document’s own check when the route is signed, not by its schema', async () => {

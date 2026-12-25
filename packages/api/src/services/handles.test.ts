@@ -454,13 +454,15 @@ describe('the operator’s limits', () => {
     expect(store.nameRow('bookshops')).toBeUndefined()
   })
 
-  it('refuses a release that would take its author over the quota, and deletes nothing', () => {
-    const needed = heldAfter(claimAna)
-    ;({ store, signers, names } = narrowed({ bytes_per_author: needed }))
+  it('takes a release over a limit lowered below what an author with only names holds', () => {
     claim()
-    expect(leave()).toEqual(refused('over-quota'))
-    expect(store.nameRow('ana')?.state).toBe('current')
-    expect(store.authorRow(ana.key)?.release).toBeNull()
+    ;({ store, signers, names } = instance({ limits: settings({}, { bytes_per_author: 1 }).limits }, store))
+    const before = store.authorRow(ana.key)?.bytes ?? 0
+    // From a computer the instance has not seen, whose statement is kept with the release.
+    expect(leave(anaLaptop)).toEqual({ ok: true, value: { result: 'released', blocks_removed: 0 } })
+    expect(store.nameRow('ana')?.state).toBe('released')
+    // Both are counted on her row, so the next change is judged against what she holds.
+    expect(store.authorRow(ana.key)?.bytes).toBeGreaterThan(before)
   })
 
   it('counts the card', () => {

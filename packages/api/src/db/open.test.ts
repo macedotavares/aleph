@@ -36,6 +36,16 @@ describe('openDatabase', () => {
     expect(existsSync(path.join(below, 'instance.sqlite'))).toBe(false)
   })
 
+  it('makes the folder it is given, and none where it refuses one', () => {
+    const made = path.join(root, 'new', 'data')
+    openDatabase(path.join(made, 'instance.sqlite')).close()
+    expect(existsSync(made)).toBe(true)
+    for (const folder of [path.join(workspace, 'new'), path.join(root, 'linked', 'new')]) {
+      expect(() => openDatabase(path.join(folder, 'instance.sqlite'))).toThrow('is therefore a workspace')
+      expect(existsSync(folder)).toBe(false)
+    }
+  })
+
   it('opens a database in a folder beside a workspace, in write-ahead mode', () => {
     const db = openDatabase(path.join(data, 'instance.sqlite'))
     expect(db.prepare('PRAGMA journal_mode').get()?.['journal_mode']).toBe('wal')

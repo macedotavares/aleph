@@ -1,7 +1,6 @@
 // The instance's entry: it checks the Node it runs on, reads its configuration, starts, and
 // closes when it is told to stop.
 
-import { mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { now } from '@aleph/shared'
 import { readConfig } from './config.js'
@@ -19,7 +18,6 @@ if (problems.length > 0) giveUp(problems.join('\n'))
 
 try {
   const config = readConfig(process.env)
-  mkdirSync(config.dataDir, { recursive: true })
   const instance = await startInstance({ config, databasePath: path.join(config.dataDir, 'instance.db'), clock: now, log: console.info })
   console.info(`The instance for ${config.settings.domain} is listening at ${instance.origin}`)
   for (const signal of ['SIGTERM', 'SIGINT']) process.once(signal, () => void instance.close())

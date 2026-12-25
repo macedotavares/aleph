@@ -164,7 +164,6 @@ export const INSTANCE_ROUTES = {
       'address-mismatch',
       'wrong-domain',
       'ahead-of-clock',
-      'over-quota',
       'stale',
     ],
   },

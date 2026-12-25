@@ -2,7 +2,7 @@
 // a name or an author answers. A name is what a reader trusts to find a key, so a name a key
 // once held here never passes to another, and a claim or a release that was overtaken by a
 // later one is refused, however often it is sent again. Both are held to the instance's
-// limits on a document's size and on an author's bytes.
+// limit on a document's size, and a claim to its limit on an author's bytes.
 
 import { canonicalJson, checkSignedHandleClaim, checkSignedHandleRelease, stampOf } from '@aleph/identity'
 import {
@@ -103,7 +103,7 @@ function claimName(services: Services, name: string, body: unknown, at: number):
 }
 
 /** What a release that passed its own checks does, inside one transaction. Removals are kept. */
-function applyRelease({ store, signers, settings }: Services, signed: SignedHandleRelease, at: number): ServiceResult<ReleaseAnswer> {
+function applyRelease({ store, signers }: Services, signed: SignedHandleRelease, at: number): ServiceResult<ReleaseAnswer> {
   const { author, released_at: releasedAt } = signed.release
   const current = currentOf(store, author)
   if (current === undefined) {
@@ -114,13 +114,13 @@ function applyRelease({ store, signers, settings }: Services, signed: SignedHand
     return again ? accept({ result: 'unchanged', blocks_removed: 0 }) : refuse('not-found')
   }
   if (releasedAt <= current.claimedAt) return refuse('stale')
-  const overQuota = quotaOf(store, settings.limits, [author])
   const removed = store.deleteBlocksOf(author)
   store.deleteProfile(author)
   store.setAllNamesReleased(author)
   store.setAuthorRelease(author, bytesOf(signed), releasedAt)
   signers.noteDevice(signed.signer, at)
-  if (overQuota()) return refuse('over-quota')
+  // Leaving is never refused for quota. What stays held is still counted on the author's row.
+  store.countHeld(author)
   return accept({ result: 'released', blocks_removed: removed })
 }
 

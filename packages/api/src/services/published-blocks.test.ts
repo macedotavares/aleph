@@ -473,6 +473,18 @@ describe('a limit lowered below what an author holds', () => {
     expect(store.authorRow(ana.key)?.bytes).toBeLessThan(held)
   })
 
+  it('takes a request to unpublish from a computer new here, though it and the statement are larger than the block', async () => {
+    await lowered({ bytes_per_author: 1 })
+    const before = store.countHeld(ana.key).bytes
+    const request = tombstoneOf('row', { at: day(14), by: anaLaptop })
+    expect(bytesOf(request).byteLength + bytesOf(anaLaptop.proof.statement).byteLength).toBeGreaterThan(bytesOf(version).byteLength)
+    // A request at an address she doesn't hold takes nothing away, and neither does one sent beside a new block.
+    expect(await unpublish(tombstoneOf('never', { at: day(14), by: anaLaptop }))).toEqual(refused('over-quota'))
+    expect(await write({ publish: [blockOf('new')], unpublish: [request] })).toEqual(refused('over-quota'))
+    expect(await unpublish(request)).toEqual(unpublished('unpublished'))
+    expect(store.authorRow(ana.key)?.bytes).toBeGreaterThan(before)
+  })
+
   it('takes a new version at an address she uses, and refuses a new address', async () => {
     await lowered({ blocks_per_author: 1 })
     expect(await publish(blockOf('new'))).toEqual(refused('over-quota'))
