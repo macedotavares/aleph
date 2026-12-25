@@ -3,7 +3,7 @@
 // (docs/plans/split-placements.md, seam 10).
 
 import { randomUUID } from 'node:crypto'
-import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, type Placement, now as clockNow } from '@aleph/shared'
+import { FAVORITES_BLOCK_ID, LAST_POSITION, LIBRARY_BLOCK_ID, type Placement, now as clockNow } from '@aleph/shared'
 import { PROPERTIES_BLOCK_ID, FIELDS_KIND, TEMPLATE_KIND } from '@aleph/org'
 import { AppError, toPlacement, type Ctx } from './context.js'
 import { requireRow, rawGet } from './sql-rows.js'
@@ -36,7 +36,8 @@ export function createPlacement(
 ): Placement {
   // Placed directly on a tag, a plain block goes into its Template (C2).
   const parentId = routeUnderTag(ctx, requestedParentId, blockShape(ctx, blockId))
-  const position = parentId === requestedParentId ? requestedPosition : positionAfterLast(ctx.db, parentId ?? '')
+  const atEnd = requestedPosition === LAST_POSITION || parentId !== requestedParentId
+  const position = atEnd ? positionAfterLast(ctx.db, parentId ?? '') : requestedPosition
   if (parentId === PROPERTIES_BLOCK_ID) assertCanPlaceUnderProperties(ctx.db, blockId)
   assertNotIntoLibrary(null, parentId)
   assertNotIntoCalendar(ctx.db, parentId)
@@ -185,7 +186,7 @@ function moveTarget(
   const newPosition =
     newParentId === LIBRARY_BLOCK_ID
       ? libraryPositionAt(ctx.db, before.block_id, requestedPosition)
-      : newParentId === requestedParentId
+      : newParentId === requestedParentId && requestedPosition !== LAST_POSITION
         ? requestedPosition
         : positionAfterLast(ctx.db, newParentId ?? '')
   return { newParentId, newPosition }

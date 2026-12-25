@@ -59,7 +59,7 @@ import { mirrorBlockTexts } from './dom-writes.js'
 import { flushTextEdit, rebaseTextEdit } from './text-edit-coalesce.js'
 import type { Command } from './types.js'
 import { bridgeBump } from '../data-version-bridge.js'
-import { FAVORITES_BLOCK_ID } from '@aleph/shared'
+import { FAVORITES_BLOCK_ID, LAST_POSITION } from '@aleph/shared'
 
 /**
  * Decorates a raw LocalDataService and pushes typed history commands for each
@@ -491,7 +491,7 @@ export class RecordedLocalDataService implements LocalDataService {
       placementId: result.id,
       blockId,
       parentId,
-      position,
+      position: position === LAST_POSITION ? result.position : position,
       ...(isReference !== undefined ? { isReference } : {}),
     }
     push(cmd, blockId)
