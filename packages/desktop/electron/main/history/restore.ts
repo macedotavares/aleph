@@ -142,7 +142,7 @@ function applySnapshot(db: Database, blocks: readonly string[], parents: readonl
 function ownSignature(db: Database, id: string): string | null {
   const block = db
     .prepare(
-      `SELECT content, type, kind, template_tag, template_source_id, note, task_state, closed_at, planning, last_repeat, code_header, aliases, icon, cover
+      `SELECT content, type, kind, template_tag, template_source_id, note, task_state, closed_at, planning, last_repeat, code_header, aliases, icon, cover, published
        FROM blocks WHERE id = ?`,
     )
     .get(id)

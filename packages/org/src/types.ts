@@ -193,6 +193,13 @@ export interface OrgBlock {
    */
   icon: string | null
   cover: string | null
+  /**
+   * `:PUBLISHED:`, the instance the node is published on, as written
+   * (docs/plans/n4-publish.md, 4.3): a domain by N3's rule, such as
+   * `aleph.so` or `localhost:3001`. Read on any heading; a value that is no
+   * domain is kept as written and draws no mark.
+   */
+  published: string | null
   /** `:TEMPLATE_TAG:`. */
   templateTag: string | null
   /** `:TEMPLATE_SOURCE:`. */
@@ -354,6 +361,7 @@ export function plainOrgBlock(content: string, level: number, task: OrgBlock['ta
     viewNumbered: null,
     icon: null,
     cover: null,
+    published: null,
     templateTag: null,
     templateSourceId: null,
     color: null,
@@ -393,6 +401,8 @@ export const RESERVED_KEYS: readonly string[] = [
   'ALIASES',
   'ORIGIN',
   'CHANGED_BY',
+  // The instance a node is published on (docs/plans/n4-publish.md, 4.3).
+  'PUBLISHED',
   'MADE_AT',
   'GEO',
   'RADIUS',

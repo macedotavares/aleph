@@ -31,6 +31,7 @@ import { getBlockReferences, getInverseRelations } from './references.js'
 import { getChildren, getChildrenOf } from './child-rows.js'
 import { isListedClonePlacement } from './complete-rows.js'
 import { stampMadeAt } from './places.js'
+import { publishedDomain, setPublished } from './published-mark.js'
 import { linkTags, listCounts, ROW_FACTS_CAP } from './row-facts.js'
 import { addTag } from './tag-edits.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
@@ -122,13 +123,15 @@ function fillsAsTagged(propertyId: string): boolean {
   return def?.set_by === null && (def.from_parent === 1 || (def.default_value !== null && def.default_value !== ''))
 }
 
-/** Where the block came from, who changed it (F6), and the place it was made in, by its own row. */
-function originRead(id: string): { origin?: string; changedBy?: string; madeAt?: string } {
-  const row = db.prepare('SELECT origin, changed_by, made_at FROM blocks WHERE id = ?').get(id) as { origin: string | null; changed_by: string | null; made_at: string | null }
+/** Where the block came from, who changed it (F6), the place it was made in, and the instance it is published on, by its own row. */
+function originRead(id: string): { origin?: string; changedBy?: string; madeAt?: string; published?: string } {
+  const row = db.prepare('SELECT origin, changed_by, made_at, published FROM blocks WHERE id = ?').get(id) as { origin: string | null; changed_by: string | null; made_at: string | null; published: string | null }
+  const published = publishedDomain(row.published)
   return {
     ...(row.origin ? { origin: row.origin } : {}),
     ...(row.changed_by ? { changedBy: row.changed_by } : {}),
     ...(row.made_at ? { madeAt: row.made_at } : {}),
+    ...(published !== null ? { published } : {}),
   }
 }
 
@@ -170,7 +173,8 @@ function wrongEntries(ctx: Ctx): string[] {
     for (const e of entries) {
       const id = e.block.id
       // A node's look is read with the node alone: a row draws its icon from the window's one map of icons (docs/plans/page-icons-and-covers.md).
-      const { view: _view, icon: _icon, cover: _cover, ...block } = getBlock(ctx, id)
+      // Its published mark too: a row draws it from its facts (docs/plans/n4-publish.md, 4.3).
+      const { view: _view, icon: _icon, cover: _cover, published: _published, ...block } = getBlock(ctx, id)
       const { templateTag: _tag, view: _own, ...carried } = e.block
       const want = {
         block,
@@ -272,6 +276,23 @@ describe("a row's facts are the reads they replace", () => {
     expect(present(getChildrenOf(ctx, [PROJECT])[0]).find(r => r.block.id === STEP)?.facts?.madeAt).toBe(place)
     const wrong = [...wrongFacts(ctx), ...wrongEntries(ctx)]
     expect(wrong).toEqual([])
+  })
+
+  // The mark sits on the node published and on none under it (docs/plans/n4-publish.md, D7 and D21).
+  it('after a node is published: its row carries the domain, the rows under it and beside it none', () => {
+    const ctx = ctxOf()
+    setPublished(ctx, PROJECT, 'aleph.so')
+    const facts = (parent: string, id: string) => present(getChildrenOf(ctx, [parent])[0]).find(r => r.block.id === id)?.facts
+    expect(facts(HOME, PROJECT)?.published).toBe('aleph.so')
+    expect(facts(PROJECT, STEP)).toBeDefined()
+    expect(facts(PROJECT, STEP)?.published).toBeUndefined()
+    expect(facts(HOME, WRITE)?.published).toBeUndefined()
+    expect([...wrongFacts(ctx), ...wrongEntries(ctx)]).toEqual([])
+    // A drawer whose value is no domain keeps its text in the index and gives no fact.
+    db.prepare('UPDATE blocks SET published = ? WHERE id = ?').run('our own server, someday', PROJECT)
+    expect(facts(HOME, PROJECT)).toBeDefined()
+    expect(facts(HOME, PROJECT)?.published).toBeUndefined()
+    expect([...wrongFacts(ctx), ...wrongEntries(ctx)]).toEqual([])
   })
 })
 

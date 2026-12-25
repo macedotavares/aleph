@@ -9,13 +9,13 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 1066, most imported first.
+Showing 50 of 1067, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 284 files
 - `now` (function) packages/shared/src/clock.ts, 127 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 108 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 95 files
-- `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 87 files
+- `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 88 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 57 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 48 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 45 files
@@ -31,8 +31,8 @@ Showing 50 of 1066, most imported first.
 - `FormulaValue` (type) packages/shared/src/types/formula.ts, 28 files
 - `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 28 files
 - `SearchQuery` (interface) packages/shared/src/types/search.ts, 28 files
+- `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 27 files
 - `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 27 files
-- `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 26 files
 - `displayTagName` (function) packages/shared/src/tag-name.ts, 26 files
 - `BlockView` (interface) packages/shared/src/types/view.ts, 25 files
 - `KeptFormula` (type) packages/shared/src/types/formula.ts, 25 files
@@ -139,11 +139,11 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2070, most imported first.
+Showing 60 of 2072, most imported first.
 
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 167 files
-- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 164 files
-- `AppError` (class) packages/desktop/electron/main/services/context.ts, 59 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 168 files
+- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 165 files
+- `AppError` (class) packages/desktop/electron/main/services/context.ts, 60 files
 - `SessionOpen` (interface) packages/desktop/electron/main/session/context.ts, 19 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files
 - `pluckGet` (function) packages/desktop/electron/main/services/sql-rows.ts, 16 files

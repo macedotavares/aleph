@@ -149,21 +149,21 @@ export interface Block {
   // it). Absent on a quote block made by hand, and on every other block.
   // Carried by `getBlock` and `getChildren`, like the note.
   clipPlace?: string
-  // The PDF a clipping came from (MD2b): `:NOTER_DOCUMENT:` as written, the
-  // path the row's link holds (`assets/paper.pdf`). Kept on any block that
-  // carries the key (an org-noter root heading has one). Absent otherwise.
-  // Carried by `getBlock` and `getChildren`, like the note.
+  // The PDF a clipping came from (MD2b): `:NOTER_DOCUMENT:` as written, the path the row's link holds (`assets/paper.pdf`).
+  // Kept on any block that carries the key (an org-noter root heading has one). Absent otherwise. Carried by `getBlock`
+  // and `getChildren`, like the note.
   clipDocument?: string
-  // The node's other names (docs/plans/other-names.md), in order: plain text,
-  // none empty, none equal to its content. A mention labelled with one keeps
-  // it through a rename of the content. Written as `:ALIASES:`. Absent when
-  // there are none. Carried by `getBlock` alone.
+  // The node's other names (docs/plans/other-names.md), in order: plain text, none empty, none equal to its content. A
+  // mention labelled with one keeps it through a rename of the content. Written as `:ALIASES:`. Absent when there are
+  // none. Carried by `getBlock` alone.
   aliases?: string[]
-  // Its icon, the emoji drawn before its name, and its page's cover
-  // (docs/plans/page-icons-and-covers.md): `:ICON:` and `:COVER:`. Absent
-  // when it has none. Carried by `getBlock` and `getChildren`, like the note.
+  // Its icon, the emoji drawn before its name, and its page's cover (docs/plans/page-icons-and-covers.md): `:ICON:` and
+  // `:COVER:`. Absent when it has none. Carried by `getBlock` and `getChildren`, like the note.
   icon?: string
   cover?: NodeCover
+  // The instance the node is published on, its domain (docs/plans/n4-publish.md, 4.3): `:PUBLISHED:`, on the node the
+  // person published and on none under it. Absent otherwise, and when the drawer's value is no domain. By `getBlock` alone.
+  published?: string
   // How the list under it shows (V1, docs/plans/views.md): sorted,
   // filtered, grouped. Absent when it shows your order, every row.
   view?: BlockView

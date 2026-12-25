@@ -178,7 +178,7 @@ type TextKey =
   | 'origin' | 'changedBy' | 'madeAt' | 'geo' | 'radius' | 'role' | 'queryJson' | 'trailFrom' | 'trailTo'
   | 'viewSort' | 'viewGroup' | 'viewFilter' | 'viewWhere' | 'viewShow' | 'viewLayout' | 'viewPicture' | 'templateTag' | 'templateSourceId'
   | 'viewNumbered'
-  | 'propertyOf' | 'color' | 'icon' | 'cover' | 'builtHash' | 'textBy'
+  | 'propertyOf' | 'color' | 'icon' | 'cover' | 'published' | 'builtHash' | 'textBy'
 
 /**
  * The drawer keys whose value is a string, or null when empty, written as it
@@ -195,6 +195,8 @@ const TEXT_KEYS: Readonly<Record<string, TextKey>> = {
   ':NOTER_DOCUMENT:': 'clipDocument',
   ':ORIGIN:': 'origin',
   ':CHANGED_BY:': 'changedBy',
+  // The instance a node is published on, as written (docs/plans/n4-publish.md, 4.3).
+  ':PUBLISHED:': 'published',
   ':MADE_AT:': 'madeAt',
   ':GEO:': 'geo',
   ':RADIUS:': 'radius',

@@ -105,6 +105,7 @@ interface RowRecord {
   role: string | null
   icon: string | null
   cover: string | null
+  published: string | null
 }
 
 /** A placement under a parent, in insertion order (rowid). */
@@ -486,7 +487,7 @@ export class SerializeModel {
 
     for (const r of statement(
       db,
-      'SELECT id, content, created_at, updated_at, kind, template_tag, template_source_id, note, task_state, closed_at, planning, last_repeat, code_header, clip_place, clip_document, aliases, origin, changed_by, made_at, geo, radius, place_quiet, role, icon, cover FROM blocks ' +
+      'SELECT id, content, created_at, updated_at, kind, template_tag, template_source_id, note, task_state, closed_at, planning, last_repeat, code_header, clip_place, clip_document, aliases, origin, changed_by, made_at, geo, radius, place_quiet, role, icon, cover, published FROM blocks ' +
         `WHERE ${this.withTrashed ? '1' : 'id NOT IN (SELECT block_id FROM trash)'}${where('id')}`,
     ).all() as RowRecord[]) {
       this.addRow(r)
@@ -674,17 +675,16 @@ export class SerializeModel {
     if (r.kind === QUOTE_KIND && r.clip_place !== null && r.clip_place !== '') d.clipPlaces.set(r.id, r.clip_place)
     if (r.clip_document !== null && r.clip_document !== '') d.clipDocuments.set(r.id, r.clip_document)
     // Where it came from (docs/plans/mcp-and-api.md).
-    if ((r.origin !== null && r.origin !== '') || (r.changed_by !== null && r.changed_by !== '')) {
-      d.origins.set(r.id, { origin: r.origin || null, changedBy: r.changed_by || null })
-    }
+    if ((r.origin !== null && r.origin !== '') || (r.changed_by !== null && r.changed_by !== '')) d.origins.set(r.id, { origin: r.origin || null, changedBy: r.changed_by || null })
     // Where it was made, and a place's own lines (docs/plans/where-made.md).
     if ((r.made_at !== null && r.made_at !== '') || (r.geo !== null && r.geo !== '') || r.radius !== null || r.place_quiet === 1) {
       d.places.set(r.id, { madeAt: r.made_at || null, geo: r.geo || null, radius: r.radius, quiet: r.place_quiet === 1 })
     }
     // What Aleph uses a tag or a field for (CLAUDE.md, rule 12).
     if (r.role !== null && r.role !== '') present(d.roles).set(r.id, r.role)
-    // Its icon and its cover (docs/plans/page-icons-and-covers.md).
+    // Its icon and its cover (docs/plans/page-icons-and-covers.md), and the instance it is published on (docs/plans/n4-publish.md, 4.3).
     if (r.icon !== null || r.cover !== null) present(d.looks).set(r.id, { icon: r.icon, cover: r.cover })
+    if (r.published !== null && r.published !== '') present(d.published).set(r.id, r.published)
     if (r.note !== '') d.notes.set(r.id, r.note)
     if (r.task_state === 'todo' || r.task_state === 'done') d.taskStates.set(r.id, r.task_state)
     if (r.task_state === 'done' && r.closed_at !== null) d.closedAt.set(r.id, r.closed_at)

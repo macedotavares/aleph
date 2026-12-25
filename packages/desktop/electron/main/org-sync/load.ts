@@ -411,8 +411,8 @@ export function definitionIds(definitions: readonly DefinitionHeading[]): Map<Or
 export function writeDefinitions(db: Database, definitions: readonly DefinitionHeading[], now: number, scope: TreeScope = EVERYTHING): void {
   const insertBlock = statement(
     db,
-    'INSERT INTO blocks (id, content, type, note, role, icon, cover, created_at, updated_at) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?) ' +
-      'ON CONFLICT(id) DO UPDATE SET content = excluded.content, note = excluded.note, role = excluded.role, icon = excluded.icon, cover = excluded.cover, updated_at = excluded.updated_at',
+    'INSERT INTO blocks (id, content, type, note, role, icon, cover, published, created_at, updated_at) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?) ' +
+      'ON CONFLICT(id) DO UPDATE SET content = excluded.content, note = excluded.note, role = excluded.role, icon = excluded.icon, cover = excluded.cover, published = excluded.published, updated_at = excluded.updated_at',
   )
   const insertPlacement = statement(db, 'INSERT OR IGNORE INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)')
   const insertDef = statement(
@@ -425,8 +425,8 @@ export function writeDefinitions(db: Database, definitions: readonly DefinitionH
     const own = scope.own(defId)
     const createdAt = block.createdAt ?? now
     const updatedAt = block.updatedAt ?? createdAt
-    // What Aleph uses it for (CLAUDE.md, rule 12), and a look written by hand, kept for the file alone.
-    if (own) insertBlock.run(defId, block.content, block.note, block.role, parseNodeIcon(block.icon), parseCoverLink(block.cover), createdAt, updatedAt)
+    // What Aleph uses it for (CLAUDE.md, rule 12), and a look and a published mark written by hand, kept for the file alone.
+    if (own) insertBlock.run(defId, block.content, block.note, block.role, parseNodeIcon(block.icon), parseCoverLink(block.cover), block.published, createdAt, updatedAt)
     const position = scope.place(PROPERTIES_BLOCK_ID, slot)
     if (position !== null) insertPlacement.run(scope.placementId(defId, PROPERTIES_BLOCK_ID), defId, PROPERTIES_BLOCK_ID, position, now)
     if (!own) continue
@@ -839,15 +839,15 @@ export function* writeTreeSteps(
 ): Generator<TreeStep, void, void> {
   const insertBlock = statement(
     db,
-    'INSERT INTO blocks (id, content, type, kind, template_tag, template_source_id, note, task_state, closed_at, planning, last_repeat, code_header, clip_place, clip_document, aliases, origin, changed_by, made_at, geo, radius, place_quiet, role, icon, cover, created_at, updated_at) ' +
-      'VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ' +
+    'INSERT INTO blocks (id, content, type, kind, template_tag, template_source_id, note, task_state, closed_at, planning, last_repeat, code_header, clip_place, clip_document, aliases, origin, changed_by, made_at, geo, radius, place_quiet, role, icon, cover, published, created_at, updated_at) ' +
+      'VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ' +
       'ON CONFLICT(id) DO UPDATE SET ' +
       'content = excluded.content, type = excluded.type, kind = excluded.kind, ' +
       'template_tag = excluded.template_tag, template_source_id = excluded.template_source_id, ' +
       'note = excluded.note, task_state = excluded.task_state, closed_at = excluded.closed_at, ' +
       'planning = excluded.planning, last_repeat = excluded.last_repeat, code_header = excluded.code_header, clip_place = excluded.clip_place, clip_document = excluded.clip_document, aliases = excluded.aliases, ' +
       'origin = excluded.origin, changed_by = excluded.changed_by, made_at = excluded.made_at, geo = excluded.geo, radius = excluded.radius, ' +
-      'place_quiet = excluded.place_quiet, role = excluded.role, icon = excluded.icon, cover = excluded.cover, updated_at = excluded.updated_at',
+      'place_quiet = excluded.place_quiet, role = excluded.role, icon = excluded.icon, cover = excluded.cover, published = excluded.published, updated_at = excluded.updated_at',
   )
   const anchorCreated = statement(db, 'SELECT created_at FROM blocks WHERE id = ?', { pluck: true })
   const insertSearchQuery = statement(db, 'INSERT OR REPLACE INTO block_search_queries (block_id, query_json, updated_at) VALUES (?, ?, ?)')
@@ -938,8 +938,8 @@ export function* writeTreeSteps(
         block.geo,
         block.radius === null || !Number.isFinite(Number(block.radius)) ? null : Math.round(Number(block.radius)),
         block.quiet ? 1 : null,
-        // What Aleph uses it for (CLAUDE.md, rule 12), as written; its icon and cover (docs/plans/page-icons-and-covers.md).
-        block.role, parseNodeIcon(block.icon), parseCoverLink(block.cover),
+        // What Aleph uses it for (rule 12) and its instance (docs/plans/n4-publish.md), as written; its icon and cover (docs/plans/page-icons-and-covers.md).
+        block.role, parseNodeIcon(block.icon), parseCoverLink(block.cover), block.published,
         blockCreatedAt,
         blockUpdatedAt,
       )
