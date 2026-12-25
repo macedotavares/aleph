@@ -566,6 +566,9 @@ const urlSchemeHost: UrlSchemeHost = {
   },
 }
 if (isFirstInstance) listenForUrls(urlSchemeHost)
+// Windows and Linux pass a link that launched the app in its own arguments; the window takes it once it asks.
+const launchUrl = isFirstInstance ? urlInArgv(process.argv) : null
+if (launchUrl !== null) openUrl(launchUrl, urlSchemeHost)
 
 app.on('second-instance', (_event, argv) => {
   // Windows and Linux pass a link as the second launch's argument.
