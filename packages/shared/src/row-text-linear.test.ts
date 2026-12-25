@@ -70,6 +70,8 @@ const NESTINGS: ReadonlyArray<readonly [string, (levels: number) => string]> = [
   ['links in labels', nested('[[id:a][', ']]')],
   ['formulas in labels', nested('[[id:a][{=1+', '}]]')],
   ['formulas never closed in labels', nested('[[id:a][{=', ']]')],
+  // Each body is copied to take its escapes out, and holds the levels below.
+  ['formulas with escapes in labels', nested('[[id:a][{=\u200b', '}]]')],
 ]
 
 // Ten times the levels and ten times the text: reading each label again from

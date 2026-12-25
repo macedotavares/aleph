@@ -6,7 +6,6 @@
 
 import { describe, expect, it } from 'vitest'
 import { DEEP } from './row-text-golden.js'
-import { COPIES_MOST } from './row-levels.js'
 import { contentPieces, contentToPlainText, linkPieces, typedPieces } from './row-text.js'
 
 describe('nesting of any depth reads (#2023)', () => {
@@ -51,14 +50,15 @@ describe('nesting of any depth reads (#2023)', () => {
     expect(typedPieces(run)).toEqual([{ kind: 'text', text: run, em: [] }])
   })
 
-  // Past `COPIES_MOST` formula bodies, one in another, a body is read where it
-  // lies. Its escapes still leave the text, but a link an escape hid is not
-  // made of what they leave.
-  it('takes escapes out of formula bodies to a depth, so their copies cost no more than that', () => {
+  // A body's escapes are taken out on a copy of it, read as the text they
+  // leave, so a link an escape hid is made. The copies together stay within
+  // `COPY_LENGTHS` lengths of the text: past that a body is read where it
+  // lies, its escapes still leave the text, and a link one hid is not made.
+  it('copies formula bodies to take their escapes out, up to eight lengths of the text in all', () => {
     const hidden = '[\u200b[id:b][y]\u200b]'
     const nest = (levels: number) => '[[id:a][{=\u200b'.repeat(levels) + hidden + '}]]'.repeat(levels)
     const around = (levels: number, inside: string) => `${'{='.repeat(levels)}${inside}${'}'.repeat(levels)}`
-    expect(contentToPlainText(nest(COPIES_MOST))).toBe(around(COPIES_MOST, 'y'))
-    expect(contentToPlainText(nest(COPIES_MOST + 1))).toBe(around(COPIES_MOST + 1, '[[id:b][y]]'))
+    expect(contentToPlainText(nest(8))).toBe(around(8, 'y'))
+    expect(contentToPlainText(nest(1000))).toBe(around(1000, '[[id:b][y]]'))
   })
 })

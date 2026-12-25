@@ -15,25 +15,29 @@ import { present } from './present'
 import { LinkScan } from './text-scan.js'
 
 /**
- * How many formula bodies, one inside another, are copied to take their
- * escapes out. Each copy costs the body's length, so with no end to them
- * bodies nested in bodies would cost their number times the text. The readers
- * before #2023 ran out of stack below this depth, so every text they read is
- * read as it was.
+ * How long the copies of formula bodies made to take their escapes out may
+ * be, all of them together, in lengths of the text they come from. Each copy
+ * costs the body's length, and a body can hold a link whose label holds a
+ * formula of its own, so bodies nested in bodies, copied each time, would cost
+ * their depth times the text. Eight lengths hold every text a person writes,
+ * since each copy is shorter than the text and few nest even twice.
  */
-export const COPIES_MOST = 1000
+const COPY_LENGTHS = 8
 
 /** A text being read, with what its levels look ahead to, each found once. */
 export class Source {
   readonly scan: LinkScan
   private walks: ((end: number) => (from: number) => number) | null = null
 
-  /** `copies` counts the formula bodies this text was copied out of, one inside another. */
+  /** How much may still be copied, shared by the text and every copy made from it. */
+  readonly copiable: { left: number }
+
   constructor(
     readonly text: string,
-    readonly copies = 0,
+    copiable?: { left: number },
   ) {
     this.scan = new LinkScan(text)
+    this.copiable = copiable ?? { left: COPY_LENGTHS * text.length }
   }
 
   /** The formulas of the stretch from `from` to `to`, `[start, end)` each, as `inlineFormulaSpans` finds them. */
@@ -200,10 +204,11 @@ function levelSteps({ source, from, to }: Level): Step[] {
 function bodySteps(body: Level): Step[] {
   let { source, from, to } = body
   const escape = source.scan.next(ZWSP, from)
-  if (escape >= 0 && escape < to && source.copies < COPIES_MOST) {
+  if (escape >= 0 && escape < to && source.copiable.left >= to - from) {
     // Taking an escape out can make a link of what was none, so the body is read as the text it leaves.
-    // Past `COPIES_MOST` it is read where it lies: the escapes still go from its text, and make no link.
-    source = new Source(withoutEscapes(source.text.slice(from, to)), source.copies + 1)
+    // Once `COPY_LENGTHS` is spent it is read where it lies: the escapes still go from its text, and make no link.
+    source.copiable.left -= to - from
+    source = new Source(withoutEscapes(source.text.slice(from, to)), source.copiable)
     from = 0
     to = source.text.length
   }
