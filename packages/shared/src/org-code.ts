@@ -165,23 +165,27 @@ export function readInline(s: string, from = 0, to = s.length): Array<Extract<In
  * space between `{` and `=`). A marker that closes is one after a non-space
  * and before a closing character; a zero-width space before it is a space,
  * so it can't. That space can make the marker before it close (`b~~[`), so
- * the check runs again until the span ends where it should.
+ * the walk goes back to it.
  */
 export function escapeCodeBody(body: string, mark: OrgCodeMark): string {
-  let b = body.replaceAll('[[', `[${ZWSP}[`).replaceAll('{=', `{${ZWSP}=`)
-  for (let guard = b.length; guard > 0; guard--) {
-    const s = mark + b + mark
-    let early = -1
-    for (let j = 2; j < s.length - 1; j++) {
-      if (s[j] === mark && !isSpace(s[j - 1]) && isPost(s[j + 1])) {
-        early = j
-        break
-      }
-    }
-    if (early < 0) break
-    b = b.slice(0, early - 1) + ZWSP + b.slice(early - 1)
+  const b = body.replaceAll('[[', `[${ZWSP}[`).replaceAll('{=', `{${ZWSP}=`)
+  // Whether the marker at `i` closes the code: a non-space before it, and a closing character or a space after it.
+  const spaced = new Set<number>()
+  const closes = (i: number) => !spaced.has(i) && b[i] === mark && !isSpace(b[i - 1]) && (spaced.has(i + 1) || isPost(b[i + 1] ?? mark))
+  // The first of the body has no marker before it but the code's own, so no space helps it.
+  for (let i = 1; i < b.length; i++) {
+    if (!closes(i)) continue
+    spaced.add(i)
+    // The marker before this one may close now: read it again.
+    i = Math.max(0, i - 2)
   }
-  return b
+  let out = ''
+  let at = 0
+  for (const place of [...spaced].sort((x, y) => x - y)) {
+    out += b.slice(at, place) + ZWSP
+    at = place
+  }
+  return out + b.slice(at)
 }
 
 /** `text` with its backtick pairs as code: the editor's rule for what is typed. */
