@@ -10,9 +10,11 @@ the statements, the removals and the signing rule that this format builds on.
 The first implementation is `packages/identity`, which this document calls the
 reference code. The types are in
 `packages/shared/src/types/published.ts`, and the checks that need no key are in
-`packages/shared/src/published-format.ts`. Nothing in Aleph publishes, stores or
-displays a published block yet, so the rules here about those three are for code
-that isn't written.
+`packages/shared/src/published-format.ts`. An instance stores a published block,
+serves it as JSON at its address and draws it as a page
+([instance-api.md](instance-api.md)). Nothing in Aleph's apps publishes one yet,
+so the rules here about what a publisher chooses to send are for code that isn't
+written.
 
 Every example here is invented and comes from the test vectors, so its keys,
 signatures and fingerprints are real.
@@ -142,8 +144,8 @@ Text is signed as the workspace holds it, and nothing normalises it.
 ### Text and links
 
 `content` is Org's inline syntax, with emphasis, inline code and links. The
-publishing step that decides which links stay isn't written, and neither is the
-screen that draws a published block. These are the rules they have to follow.
+publishing step that decides which links stay isn't written. The instance's page
+draws a published block. These are the rules that both follow.
 
 - A link to a block that the same author has published stays
   `[[id:<id>][label]]`.
@@ -266,20 +268,27 @@ a page's fingerprint stays the same while the text of one of its rows changes.
 Every signed document is a JSON body, a purpose, and a signature over the bytes
 of the signing rule.
 
-| Document         | Purpose          | Signed with                        | Says                                               |
-| ---------------- | ---------------- | ---------------------------------- | -------------------------------------------------- |
-| Device statement | `device`         | a person's key                     | This device signs as this person.                  |
-| Device removal   | `device-removal` | a person's key                     | This device no longer does.                        |
-| Publishing grant | `publish-grant`  | the key a block is published under | This person publishes under this key.              |
-| Block            | `block`          | a device's key                     | This is the block, at this version.                |
-| Change           | `change`         | a device's key                     | These bytes are this person's change to this room. |
-| Profile card     | `profile`        | a device's key                     | This is the name the author shows.                 |
+| Document          | Purpose          | Signed with                        | Says                                               |
+| ----------------- | ---------------- | ---------------------------------- | -------------------------------------------------- |
+| Device statement  | `device`         | a person's key                     | This device signs as this person.                  |
+| Device removal    | `device-removal` | a person's key                     | This device no longer does.                        |
+| Publishing grant  | `publish-grant`  | the key a block is published under | This person publishes under this key.              |
+| Block             | `block`          | a device's key                     | This is the block, at this version.                |
+| Change            | `change`         | a device's key                     | These bytes are this person's change to this room. |
+| Profile card      | `profile`        | a device's key                     | This is the name the author shows.                 |
+| Unpublish request | `unpublish`      | a device's key                     | This address holds nothing from this time on.      |
+| Name claim        | `handle`         | a device's key                     | This key goes by this name on this instance.       |
+| Leaving           | `handle-release` | a device's key                     | This key has left this instance.                   |
+
+The last three are read by an instance, and [instance-api.md](instance-api.md)
+describes them.
 
 A device never signs under `device`, `device-removal`, `device-holder`,
 `publish-grant`, `device-request`, `device-request-proof` or
 `device-approval-seal`. A reader refuses a device's signature under any of them,
 even when the signature verifies. A device signs blocks, changes and profile
-cards under `block`, `change` and `profile`.
+cards under `block`, `change` and `profile`, and an instance's three documents
+under `unpublish`, `handle` and `handle-release`.
 
 A check walks one chain: the `author` key, then the grant when there is one, then
 the person's key, then the device statement, then the device's key, then the
@@ -376,14 +385,15 @@ reader that has heard of no removal accepts the same block.
 
 The check takes the removals as an argument, and gathering them is the caller's
 duty. For each signature the caller asks every carrier it can reach for the
-removal of that signer, looked up by key (the statement's `issuer` and the proof's
-`device`), and adds what it finds to the removals it already knows. A list
-gathered by listing alone is never enough, because someone who can write to a
-folder can hold a listing back with planted names, and can't hold back a lookup
-by path. On the desktop `IdentityService.removalsFor(signer)` does this with the
-workspace's identity folder. The reference code answers `removed` when it is given
-something that isn't a list of removals, because that can't show that no removal
-is known.
+removal of that signer, looked up by key (the statement's `issuer` and the
+proof's `device`), and adds what it finds to the removals it already knows. A
+list gathered by listing alone is never enough, because someone who can write to
+a folder can hold a listing back with planted names, and can't hold back a
+lookup by path. An instance answers a signer's removal at `GET
+/v1/people/{person}/removals/{device}`. On the desktop
+`IdentityService.removalsFor(signer)` does this with the workspace's identity
+folder. The reference code answers `removed` when it is given something that
+isn't a list of removals, because that can't show that no removal is known.
 
 A reader shows only values that it took from the body it verified. Two JSON
 parsers can read one malformed text differently, for example when a key is
@@ -402,7 +412,8 @@ its proof or a missing grant is caught before the block leaves the computer.
 verify the fields they don't know. A change that an old reader would misread
 raises `v`, and a reader refuses a `v` it doesn't know. An instance or a cache
 has to keep a signed block whole, as it received it, because a field it dropped
-would break the signature for everyone it serves.
+would break the signature for everyone it serves. An instance keeps every member,
+as the canonical form of the whole value it verified.
 
 ### Of a block
 
@@ -410,8 +421,9 @@ Two signed blocks with the same `author` and `id` are two versions of one block.
 The one with the later `published_at` is the newer. Equal times and equal
 fingerprints are one version signed twice, and the later arrival replaces the
 signer's proof. Equal times and different fingerprints are a conflict, and the
-holder keeps the one it had. The code that holds published blocks isn't written,
-so nothing applies this rule yet.
+holder keeps the one it had. An instance applies this rule, and a request to
+unpublish takes part in it ([instance-api.md](instance-api.md), What a write goes
+through). It replaces a proof only when another computer signed the same version.
 
 ## A change's envelope
 
@@ -573,11 +585,12 @@ would refuse it.
 Of two valid cards for one author, the one with the later `issued_at` wins. When
 two cards share a second and differ, the one whose fingerprint is higher wins,
 comparing the hex strings. Every reader then picks the same card without asking
-anyone.
+anyone. An instance keeps an author's latest card by this order and serves it
+signed.
 
 ## The test vectors
 
-`packages/shared/fixtures/signed-block-vectors.json` holds 5 canonical cases, 40
+`packages/shared/fixtures/signed-block-vectors.json` holds 5 canonical cases, 42
 block cases, 9 change cases and 44 profile cases, made from fixed seed texts. A
 party's seed is the SHA-256 of its `seed_text`, and `public` is the key of that
 seed. Ana (`ana`) has two computers, Bea is a member of a shared node whose key
@@ -599,12 +612,15 @@ produce the same ones.
 
 ## Not yet
 
-- **The instance (N3).** It stores each signed block whole, checks blocks and
-  changes with the removals it knows, applies the rule for two versions, and
-  refuses a `published_at` far ahead of its clock. Handles, the request that
-  unpublishes, the framing of a change's envelope and bytes, the largest block it
-  accepts and the files a block's `content` names are its work too. It decides
-  where a person's latest card is kept and served.
+- **The instance (N3)** is built ([instance-api.md](instance-api.md)). It stores
+  each signed block whole, checks it with the removals it knows, applies the rule
+  for two versions, refuses a `published_at` far ahead of its clock, keeps each
+  author's latest card, takes names and requests to unpublish, and limits the
+  size of a block. It does not take a change yet.
+- **The relay (phase 4's first slice).** It carries a shared node's changes and
+  frames a change's envelope with its bytes.
+- **Files (a stage after N4).** The files a block's `content` names are uploaded
+  and served by nothing yet.
 - **Publishing and unpublishing (N4).** It turns a row of the workspace into a
   body, decides which rows and links go public, and adds the field where a person
   types their name. When a computer is removed, the computer you're on signs again
