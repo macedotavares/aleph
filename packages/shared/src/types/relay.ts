@@ -1,0 +1,116 @@
+import type { DeviceStatement, PublicKeyHex, SignatureHex, SignerProof } from './identity.js'
+import type { ChangeRefusal, SignedChange } from './published.js'
+import type { JoinRequest, RoomControl, RoomOpen } from './shared-node.js'
+
+// What a member's Aleph and a relay say to each other (docs/plans/shared-node.md,
+// D35 to D40): JSON messages over one WebSocket, which carries every room the
+// device follows. Bytes travel as base64. The relay stores numbered, sealed
+// records and the room's control documents, passes presence on, and decides
+// nothing about what is true: every member checks every record again (D29).
+// The shape of each message is checked by `relay-format.ts`.
+
+/** The purpose a device signs its hello to a relay under. */
+export const RELAY_HELLO_PURPOSE = 'relay-hello'
+
+/** What a relay holds each room and each owner to, as its operator sets them. Sizes are in bytes. */
+export interface RelayLimits {
+  /** The sealed bytes of one record (1 MiB unless set). */
+  record: number
+  /** The sealed bytes of one checkpoint (16 MiB). */
+  checkpoint: number
+  /** All one room holds: its checkpoint, the records after it, its control documents and its wraps (64 MiB). */
+  room: number
+  /** The members of one room (64). */
+  members: number
+  /** The requests to join one room that wait for an answer (16). */
+  knocks: number
+  /** One request to join (4 KiB). */
+  knock: number
+  /** The rooms one owner opens on the relay (100). */
+  rooms: number
+}
+
+/**
+ * The body a device signs to say hello: the relay's challenge, and the
+ * address the device reached the relay at, so the signature opens no other
+ * relay.
+ */
+export interface RelayHelloBody {
+  v: 1
+  /** The challenge, as the relay sent it. */
+  challenge: string
+  relay: string
+}
+/** A device's hello, with the proof that a person vouches for it. */
+export interface RelayHello {
+  hello: RelayHelloBody
+  sig: SignatureHex // purpose 'relay-hello'
+  signer: SignerProof
+}
+
+/** Why a relay refused: the change check's own reasons under their names, then the relay's. */
+export type RelayErrorCode =
+  | ChangeRefusal
+  /** A message before the hello was accepted. */
+  | 'no-hello'
+  /** A hello whose challenge, address or signature fails. */
+  | 'bad-hello'
+  | 'unknown-room'
+  | 'room-exists'
+  /** The device may not open a room here, or isn't a member's. */
+  | 'not-allowed'
+  /** A record from a member who can view. */
+  | 'not-editor'
+  /** A control document whose signature or grant fails. */
+  | 'bad-document'
+  /** A record sealed under an epoch older than the room's. */
+  | 'stale-epoch'
+  /** A second request to join from one person. */
+  | 'knocked'
+  | 'record-too-large'
+  | 'checkpoint-too-large'
+  | 'knock-too-large'
+  | 'room-full'
+  | 'too-many-members'
+  | 'too-many-knocks'
+  | 'too-many-rooms'
+  | 'internal'
+
+/**
+ * What a member's Aleph sends. `id` is the sender's own number for a request,
+ * which the relay's `ack` or `error` answers with.
+ */
+export type RelayClientMessage =
+  | { type: 'hello'; hello: RelayHello }
+  /** Opens a room with its first document, which the node's key signed. */
+  | { type: 'open'; id: number; room: PublicKeyHex; control: RoomOpen }
+  /** Follows a room from the last control document and the last record this device holds, 0 for none. */
+  | { type: 'follow'; room: PublicKeyHex; control: number; record: number }
+  | { type: 'put-control'; id: number; room: PublicKeyHex; control: RoomControl }
+  /**
+   * A record: an envelope (D20) and its sealed bytes. A checkpoint says the
+   * number of the last record it `covers`, and the relay drops those (D28).
+   */
+  | { type: 'put-record'; id: number; room: PublicKeyHex; envelope: SignedChange; bytes: string; covers?: number }
+  /** Presence, sealed under the room's content key for `epoch`, which the relay passes on and never keeps (D18). */
+  | { type: 'presence'; room: PublicKeyHex; epoch: number; bytes: string }
+  /** A request to join, which a device that isn't a member's may send once. */
+  | { type: 'knock'; id: number; room: PublicKeyHex; request: JoinRequest }
+
+/** What a relay sends. Records and control documents carry the number the relay gave them in their room. */
+export type RelayServerMessage =
+  /** The first message of a connection: 32 random bytes as 64 lowercase hex characters, which the hello signs. */
+  | { type: 'challenge'; challenge: string }
+  | { type: 'welcome'; person: PublicKeyHex; device: PublicKeyHex; limits: RelayLimits }
+  /** A control document, with the number of the room's last record when it was stored (D27). */
+  | { type: 'control'; room: PublicKeyHex; n: number; records: number; control: RoomControl }
+  | { type: 'record'; room: PublicKeyHex; n: number; envelope: SignedChange; bytes: string; covers?: number }
+  | { type: 'ack'; id: number; room: PublicKeyHex; n: number }
+  /** Presence from another device of the room, named by the relay from that device's hello. */
+  | { type: 'presence'; room: PublicKeyHex; device: PublicKeyHex; epoch: number; bytes: string }
+  /** A waiting request to join, sent to the owner's devices. */
+  | { type: 'knock'; room: PublicKeyHex; n: number; request: JoinRequest }
+  /** Members' devices that hold no wrap of `epoch`'s key, each by the statement its person signed (D26). */
+  | { type: 'needs-wrap'; room: PublicKeyHex; epoch: number; devices: DeviceStatement[] }
+  /** A refusal. `message` is one English sentence for a developer; an app shows its own words, chosen by `code`. */
+  | { type: 'error'; code: RelayErrorCode; message: string; id?: number; room?: PublicKeyHex }

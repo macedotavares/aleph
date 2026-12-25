@@ -1,0 +1,218 @@
+import type { PublicKeyHex, SignatureHex, SignerProof, Statement } from './identity.js'
+import type { TagColorName } from './tag-color.js'
+
+// A shared node (docs/plans/shared-node.md): a node and everything under it,
+// in the outlines of the people it is shared with, merged by one Loro
+// document that a relay carries in sealed records. A node's **key** is a key
+// pair of its own, made when it is first shared; its public half is the
+// **room**'s name (D22). The **owner** is the person who shared it, and only
+// the owner's Aleph holds the node's key, so only the owner invites and
+// removes (D23). The room's documents below are what the relay numbers and
+// every member checks (D24 to D29).
+
+/** The purpose of the room's first document, which the node's key signs. */
+export const ROOM_OPEN_PURPOSE = 'room-open'
+/** The purpose of the statement in which the node's key makes a person a member. */
+export const MEMBER_GRANT_PURPOSE = 'member-grant'
+/** The purpose of the statement in which the node's key takes a membership back. */
+export const MEMBER_REMOVAL_PURPOSE = 'member-removal'
+/** The purpose a member's device signs under to leave a room. */
+export const MEMBER_LEAVE_PURPOSE = 'member-leave'
+/** The purpose of the statement in which the node's key starts a new content key. */
+export const EPOCH_PURPOSE = 'epoch'
+/** The purpose a device signs a wrap of the content key under. */
+export const WRAP_PURPOSE = 'wrap'
+/** The purpose a device signs a request to join under. */
+export const JOIN_REQUEST_PURPOSE = 'join-request'
+
+/** What a member may do: change the node (`edit`), or follow it and read it (`view`). */
+export type MemberRole = 'edit' | 'view'
+
+/**
+ * The first document in a room. The node's key (`issuer`, the room's name)
+ * signs it, so a room proves itself. It names the node's block and its owner,
+ * who is a member with `edit` from it on. The content key's first epoch is 0.
+ */
+export interface RoomOpen extends Statement<'room-open'> {
+  /** The shared node's block id. */
+  node: string
+}
+
+/** The node's key (`issuer`) makes the person `subject` a member who may `role`. */
+export interface MemberGrant extends Statement<'member-grant'> {
+  role: MemberRole
+}
+
+/**
+ * The node's key (`issuer`) takes the membership of the person `subject` back.
+ * Of a grant and a removal for one person, the later `issued_at` holds, and a
+ * tie goes to the removal (D24).
+ */
+export type MemberRemoval = Statement<'member-removal'>
+
+/**
+ * The node's key starts epoch `epoch`, with a new content key that its owner's
+ * Aleph wraps for everyone who remains (D27). A record sealed under an older
+ * epoch that the relay numbers after this document is refused by every member.
+ */
+export interface EpochDoc {
+  v: 1
+  purpose: 'epoch'
+  /** The node's key: the room's name. */
+  issuer: PublicKeyHex
+  /** From 1: the room's open is epoch 0. */
+  epoch: number
+  issued_at: string // '2026-12-23T10:15:00Z'
+  sig: SignatureHex // by the node's key
+}
+
+/** The body a member's device signs to leave `room` on its person's behalf. */
+export interface MemberLeaveBody {
+  v: 1
+  room: PublicKeyHex
+  person: PublicKeyHex
+  left_at: string // '2026-12-23T10:15:00Z'
+}
+/** A member's leave as it travels: it ends the membership as a removal does (D24). */
+export interface MemberLeave {
+  leave: MemberLeaveBody
+  sig: SignatureHex // by a device of leave.person, purpose 'member-leave'
+  signer: SignerProof
+}
+
+/**
+ * The body of a wrap: the content key of `epoch`, sealed for one key (D25).
+ * `box` is a sealed box, as base64: a one-time X25519 key, HKDF and
+ * AES-256-GCM, opened by the X25519 key that `to`'s ed25519 key converts to.
+ */
+export interface KeyWrapBody {
+  v: 1
+  room: PublicKeyHex
+  to: PublicKeyHex
+  kind: 'person' | 'device'
+  epoch: number
+  box: string
+}
+/** A wrap as it travels, signed by the device that made it: the owner's, or any member's that holds the key (D26). */
+export interface KeyWrap {
+  wrap: KeyWrapBody
+  sig: SignatureHex // purpose 'wrap'
+  signer: SignerProof
+}
+
+/**
+ * The body of a request to join by an invitation (D32). `proof` is an
+ * HMAC-SHA256 made with the invitation's secret, as 64 lowercase hex
+ * characters, so only someone who holds the link can make it. `card` is the
+ * person's signed profile card, sealed under a key derived from that secret,
+ * as base64, so the relay never reads a name (D30).
+ */
+export interface JoinRequestBody {
+  v: 1
+  room: PublicKeyHex
+  invite: string
+  person: PublicKeyHex
+  proof: string
+  card: string
+  requested_at: string // '2026-12-23T10:15:00Z'
+}
+/** A request to join as it travels, signed by a device of the person asking. The relay keeps it as a knock. */
+export interface JoinRequest {
+  request: JoinRequestBody
+  sig: SignatureHex // by a device of request.person, purpose 'join-request'
+  signer: SignerProof
+}
+
+/** The documents a room's control log holds, which the relay numbers and every member checks. A request to join travels apart, as a knock. */
+export type RoomControl = RoomOpen | MemberGrant | MemberRemoval | MemberLeave | EpochDoc | KeyWrap
+
+/** A member as a room's control documents leave them. */
+export interface RosterMember {
+  person: PublicKeyHex
+  role: MemberRole
+  /** When the grant that stands was issued; the room's open for the owner. */
+  since: string
+}
+/** Who a room's members are, read from its control documents (D24): the owner first. */
+export interface Roster {
+  room: PublicKeyHex
+  /** The shared node's block id. */
+  node: string
+  owner: PublicKeyHex
+  /** The epoch the latest epoch document started, 0 for none. */
+  epoch: number
+  members: RosterMember[]
+}
+
+/**
+ * `.aleph/shared/<the node's block id>.json` (D9): what a load can't rebuild
+ * and isn't secret. `node` is the node's key, the public half.
+ */
+export interface SharedNodeManifest {
+  v: 1
+  node: PublicKeyHex
+  /** The relay's address, `wss://…`, or `ws://…` on this computer or the local network (D40). */
+  relay: string
+  opened_at: string // '2026-12-23T10:15:00Z'
+}
+
+/** An invitation by link (D32), which works once and for seven days (D33). `node` is the node's key. */
+export interface InviteLink {
+  relay: string
+  node: PublicKeyHex
+  /** The invitation's id, 32 lowercase hex characters. */
+  invite: string
+  /** The invitation's secret, 64 lowercase hex characters. It is sent as a key is sent. */
+  secret: string
+}
+
+/** A member as a window shows them: beside a caret, and in the initials on the node's bullet. */
+export interface SharedMember {
+  person: PublicKeyHex
+  /** The name on the member's card, as they wrote it. */
+  name: string
+  initials: string
+  colour: TagColorName
+  /** One of the member's devices has the node open now. */
+  here: boolean
+  /** The member is the person using this Aleph. */
+  you: boolean
+  role: MemberRole
+}
+
+/** Whether this computer's changes to a node have reached the relay, and how many wait when they haven't. */
+export type SharedSendState = { state: 'sent' } | { state: 'waiting'; count: number }
+
+/**
+ * What changes a shared block takes: `text`, changes to its text alone (SN1,
+ * D41); `none`, no change at all (a member who can view).
+ */
+export type SharedLock = 'text' | 'none'
+
+/** What a window shows of one shared node. */
+export interface SharedNodeView {
+  /** The shared node's block id. */
+  node: string
+  role: MemberRole
+  owner: boolean
+  lock: SharedLock
+  send: SharedSendState
+  members: SharedMember[]
+}
+
+/**
+ * Where a member's caret is in a shared node, as its presence holds it
+ * (D18): the row, and two of Loro's cursors, encoded. `anchor` is where a
+ * selection started and `head` where it ends; for a caret the two are one.
+ */
+export interface PresenceEntry {
+  row: string
+  anchor: Uint8Array
+  head: Uint8Array
+}
+
+/** What a window is handed when it opens a shared node: the node's block id, and the document to start its copy from. */
+export interface SharedNodeOpen {
+  node: string
+  snapshot: Uint8Array
+}

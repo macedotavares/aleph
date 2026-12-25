@@ -53,12 +53,22 @@ export type BlockCheck =
   | { ok: true; author: PublicKeyHex; signer: PublicKeyHex; device: PublicKeyHex; fingerprint: DigestHex }
   | { ok: false; reason: BlockRefusal }
 
-/** The body a change's signature covers: whose it is, for which room, and the digest of its bytes. */
+/**
+ * The body a change's signature covers: whose it is, for which room, and the digest of its bytes.
+ * A shared node's record adds three fields (docs/plans/shared-node.md, D20), which a reader
+ * that doesn't know them keeps and verifies with the rest, so the version stays 1.
+ */
 export interface ChangeBody {
   v: 1
   room: string
   author: PublicKeyHex
   digest: DigestHex
+  /** The epoch of the content key the bytes are sealed under. */
+  epoch?: number
+  /** `update`, the author's own operations, or `checkpoint`, a snapshot of the whole document. */
+  kind?: 'update' | 'checkpoint'
+  /** The Loro peer whose operations an update holds, as a decimal string: a peer id is 64 bits. */
+  peer?: string
 }
 /** A change's envelope as it travels, beside its bytes. */
 export interface SignedChange {

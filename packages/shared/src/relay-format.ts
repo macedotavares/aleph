@@ -1,0 +1,289 @@
+// The shape of what a member's Aleph and a relay say to each other
+// (`types/relay.ts`, docs/plans/shared-node.md): every message and the room's
+// documents inside it, checked with no key, by hand as `published-format.ts`
+// checks a block, so the package's main entry imports no Zod. Each function
+// answers a sentence for every rule a value breaks, naming the field, and an
+// empty list when it is well formed. Whose a signature is, and whether a grant
+// stands, are `@aleph/identity`'s to check, and the relay's and every
+// member's to ask. A field this version does not know is let through, since a
+// signature covers it and a later version may mean something by it. The walk
+// over numbers and text covers the whole message, so one that passes has a
+// canonical form.
+
+import { signedChangeProblems } from './published-format.js'
+import { isRelayUrl } from './shared-node-link.js'
+import { deepProblems, HEX_64, ID, isObj, matches, proofProblems, SIGNATURE, statementShapeProblems, WORD, type Obj } from './signed-shape.js'
+import { timeOf } from './stamp.js'
+
+/** Standard base64 with its padding, as bytes travel (and as Swift's `JSONEncoder` writes `Data`). */
+const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/
+/** A Loro peer id: a 64-bit number, in decimal. */
+const PEER = /^(?:0|[1-9][0-9]{0,19})$/
+const PEER_MAX = 2n ** 64n - 1n
+const INVITE_ID = /^[0-9a-f]{32}$/
+
+type Out = string[]
+/** What one message, or one document's body, is held to, its fields named after `at`. */
+type Rules = (value: Obj, at: string, out: Out) => void
+
+const field = (at: string, name: string): string => (at === '' ? name : `${at}.${name}`)
+
+function key(value: unknown, at: string, out: Out): void {
+  if (!matches(value, HEX_64)) out.push(`${at} is not 64 lowercase hex characters`)
+}
+function count(value: unknown, at: string, out: Out): void {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) out.push(`${at} is not an integer from 0 to ${Number.MAX_SAFE_INTEGER}`)
+}
+function bytes(value: unknown, at: string, out: Out): void {
+  if (typeof value !== 'string' || !BASE64.test(value)) out.push(`${at} is not base64 with its padding`)
+}
+function time(value: unknown, at: string, out: Out): void {
+  if (timeOf(value) === null) out.push(`${at} is not a time such as 2026-12-23T10:15:00Z`)
+}
+function oneOf(value: unknown, at: string, allowed: readonly string[], out: Out): void {
+  if (typeof value !== 'string' || !allowed.includes(value)) out.push(`${at} is not one of ${allowed.join(', ')}`)
+}
+function versionOne(value: Obj, at: string, out: Out): void {
+  if (value['v'] !== 1) out.push(`${field(at, 'v')} is not 1`)
+}
+/** A document of a room names that room. */
+function sameRoom(value: unknown, room: unknown, at: string, out: Out): void {
+  if (matches(value, HEX_64) && matches(room, HEX_64) && value !== room) out.push(`${at} names another room than the message's`)
+}
+
+/** A document the node's key signs: a statement's fields, the purpose's own, and its issuer the message's room. */
+const KEY_SIGNED: Readonly<Record<string, Rules>> = {
+  'room-open': (doc, at, out) => {
+    key(doc['subject'], field(at, 'subject'), out)
+    if (!matches(doc['node'], ID)) out.push(`${field(at, 'node')} is not a block's id`)
+  },
+  'member-grant': (doc, at, out) => {
+    key(doc['subject'], field(at, 'subject'), out)
+    oneOf(doc['role'], field(at, 'role'), ['edit', 'view'], out)
+  },
+  'member-removal': (doc, at, out) => {
+    key(doc['subject'], field(at, 'subject'), out)
+  },
+  epoch: (doc, at, out) => {
+    count(doc['epoch'], field(at, 'epoch'), out)
+    if (doc['epoch'] === 0) out.push(`${field(at, 'epoch')} is 0, which the room's open starts`)
+  },
+}
+
+function keySignedProblems(doc: Obj, at: string, room: unknown, out: Out): void {
+  const rules = typeof doc['purpose'] === 'string' ? KEY_SIGNED[doc['purpose']] : undefined
+  if (rules === undefined) {
+    out.push(`${field(at, 'purpose')} is not one of ${Object.keys(KEY_SIGNED).join(', ')}`)
+    return
+  }
+  versionOne(doc, at, out)
+  key(doc['issuer'], field(at, 'issuer'), out)
+  sameRoom(doc['issuer'], room, field(at, 'issuer'), out)
+  time(doc['issued_at'], field(at, 'issued_at'), out)
+  if (!matches(doc['sig'], SIGNATURE)) out.push(`${field(at, 'sig')} is not 128 lowercase hex characters`)
+  rules(doc, at, out)
+}
+
+/** Where a document a device signs keeps its body, and what the body is held to. */
+interface DeviceSigned {
+  member: string
+  rules: Rules
+}
+
+/** A document a device signs: `{ <member>: body, sig, signer }`, its body held to its rules and, given one, to the message's room. */
+function deviceSignedProblems(doc: unknown, at: string, room: unknown, { member, rules }: DeviceSigned, out: Out): void {
+  if (!isObj(doc)) {
+    out.push(`${at} is not an object`)
+    return
+  }
+  const body = doc[member]
+  const where = field(at, member)
+  if (isObj(body)) {
+    versionOne(body, where, out)
+    if (room !== undefined) {
+      key(body['room'], field(where, 'room'), out)
+      sameRoom(body['room'], room, field(where, 'room'), out)
+    }
+    rules(body, where, out)
+  } else out.push(`${where} is not an object`)
+  proofProblems(doc, out, at)
+}
+
+const LEAVE: DeviceSigned = {
+  member: 'leave',
+  rules: (body, at, out) => {
+    key(body['person'], field(at, 'person'), out)
+    time(body['left_at'], field(at, 'left_at'), out)
+  },
+}
+const WRAP: DeviceSigned = {
+  member: 'wrap',
+  rules: (body, at, out) => {
+    key(body['to'], field(at, 'to'), out)
+    oneOf(body['kind'], field(at, 'kind'), ['person', 'device'], out)
+    count(body['epoch'], field(at, 'epoch'), out)
+    bytes(body['box'], field(at, 'box'), out)
+  },
+}
+const JOIN: DeviceSigned = {
+  member: 'request',
+  rules: (body, at, out) => {
+    if (!matches(body['invite'], INVITE_ID)) out.push(`${field(at, 'invite')} is not 32 lowercase hex characters`)
+    key(body['person'], field(at, 'person'), out)
+    key(body['proof'], field(at, 'proof'), out)
+    bytes(body['card'], field(at, 'card'), out)
+    time(body['requested_at'], field(at, 'requested_at'), out)
+  },
+}
+const HELLO: DeviceSigned = {
+  member: 'hello',
+  rules: (body, at, out) => {
+    key(body['challenge'], field(at, 'challenge'), out)
+    if (typeof body['relay'] !== 'string' || !isRelayUrl(body['relay'])) out.push(`${field(at, 'relay')} is not a relay's address the app connects to`)
+  },
+}
+
+/** One of a room's control documents (`RoomControl`), told apart by its body's member or its purpose. */
+function controlProblems(doc: unknown, at: string, room: unknown, out: Out): void {
+  if (!isObj(doc)) out.push(`${at} is not an object`)
+  else if (doc['leave'] !== undefined) deviceSignedProblems(doc, at, room, LEAVE, out)
+  else if (doc['wrap'] !== undefined) deviceSignedProblems(doc, at, room, WRAP, out)
+  else keySignedProblems(doc, at, room, out)
+}
+
+/** A record's envelope: N2's change envelope, with the three fields a record needs, for the message's room. */
+function envelopeProblems(message: Obj, out: Out): void {
+  const envelope = message['envelope']
+  if (!isObj(envelope)) {
+    out.push('envelope is not an object')
+    return
+  }
+  // The envelope's own sentences name its fields from itself; a whole-document one is said by the message's walk.
+  for (const problem of signedChangeProblems(envelope)) if (!problem.startsWith('the ')) out.push(`envelope.${problem}`)
+  const change = envelope['change']
+  if (!isObj(change)) return
+  sameRoom(change['room'], message['room'], 'envelope.change.room', out)
+  count(change['epoch'], 'envelope.change.epoch', out)
+  oneOf(change['kind'], 'envelope.change.kind', ['update', 'checkpoint'], out)
+  if (!matches(change['peer'], PEER) || BigInt(change['peer']) > PEER_MAX) out.push('envelope.change.peer is not a 64-bit number in decimal')
+  const checkpoint = change['kind'] === 'checkpoint'
+  if (checkpoint) count(message['covers'], 'covers', out)
+  else if (message['covers'] !== undefined) out.push('covers is given for a record that is no checkpoint')
+}
+
+function recordProblems(message: Obj, out: Out): void {
+  envelopeProblems(message, out)
+  bytes(message['bytes'], 'bytes', out)
+}
+
+const LIMITS = ['record', 'checkpoint', 'room', 'members', 'knocks', 'knock', 'rooms'] as const
+
+/** The rules of each message a member's Aleph sends, by its type. */
+const CLIENT: Readonly<Record<string, Rules>> = {
+  hello: (m, _at, out) => {
+    deviceSignedProblems(m['hello'], 'hello', undefined, HELLO, out)
+  },
+  open: (m, _at, out) => {
+    count(m['id'], 'id', out)
+    if (isObj(m['control']) && m['control']['purpose'] !== 'room-open') out.push('control is not a room-open document')
+    controlProblems(m['control'], 'control', m['room'], out)
+  },
+  follow: (m, _at, out) => {
+    count(m['control'], 'control', out)
+    count(m['record'], 'record', out)
+  },
+  'put-control': (m, _at, out) => {
+    count(m['id'], 'id', out)
+    controlProblems(m['control'], 'control', m['room'], out)
+  },
+  'put-record': (m, _at, out) => {
+    count(m['id'], 'id', out)
+    recordProblems(m, out)
+  },
+  presence: (m, _at, out) => {
+    count(m['epoch'], 'epoch', out)
+    bytes(m['bytes'], 'bytes', out)
+  },
+  knock: (m, _at, out) => {
+    count(m['id'], 'id', out)
+    deviceSignedProblems(m['request'], 'request', m['room'], JOIN, out)
+  },
+}
+
+/** The rules of each message a relay sends, by its type. */
+const SERVER: Readonly<Record<string, Rules>> = {
+  challenge: (m, _at, out) => {
+    key(m['challenge'], 'challenge', out)
+  },
+  welcome: (m, _at, out) => {
+    key(m['person'], 'person', out)
+    key(m['device'], 'device', out)
+    const limits = m['limits']
+    if (isObj(limits)) for (const name of LIMITS) count(limits[name], `limits.${name}`, out)
+    else out.push('limits is not an object')
+  },
+  control: (m, _at, out) => {
+    count(m['n'], 'n', out)
+    count(m['records'], 'records', out)
+    controlProblems(m['control'], 'control', m['room'], out)
+  },
+  record: (m, _at, out) => {
+    count(m['n'], 'n', out)
+    recordProblems(m, out)
+  },
+  ack: (m, _at, out) => {
+    count(m['id'], 'id', out)
+    count(m['n'], 'n', out)
+  },
+  presence: (m, _at, out) => {
+    key(m['device'], 'device', out)
+    count(m['epoch'], 'epoch', out)
+    bytes(m['bytes'], 'bytes', out)
+  },
+  knock: (m, _at, out) => {
+    count(m['n'], 'n', out)
+    deviceSignedProblems(m['request'], 'request', m['room'], JOIN, out)
+  },
+  'needs-wrap': (m, _at, out) => {
+    count(m['epoch'], 'epoch', out)
+    const devices = m['devices']
+    if (!Array.isArray(devices)) out.push('devices is not a list')
+    else {
+      for (const [i, statement] of (devices as unknown[]).entries()) {
+        if (isObj(statement)) statementShapeProblems(statement, `devices[${i}]`, out)
+        else out.push(`devices[${i}] is not an object`)
+      }
+    }
+  },
+  error: (m, _at, out) => {
+    if (!matches(m['code'], WORD)) out.push('code is not a lowercase word of at most 32 characters')
+    if (typeof m['message'] !== 'string') out.push('message is not a string')
+    if (m['id'] !== undefined) count(m['id'], 'id', out)
+  },
+}
+
+/** The messages that name no room, every other one names its room. */
+const ROOMLESS = new Set(['hello', 'challenge', 'welcome'])
+
+function messageProblems(value: unknown, rules: Readonly<Record<string, Rules>>): string[] {
+  if (!isObj(value)) return ['the message is not an object']
+  const type = value['type']
+  const own = typeof type === 'string' ? rules[type] : undefined
+  if (type === undefined || own === undefined) return [`type is not one of ${Object.keys(rules).join(', ')}`]
+  const out: Out = []
+  // An error names a room only when it is about one.
+  if (!ROOMLESS.has(type as string) && !(type === 'error' && value['room'] === undefined)) key(value['room'], 'room', out)
+  own(value, '', out)
+  deepProblems(value, '', out, 'the message')
+  return [...new Set(out)]
+}
+
+/** What is wrong with `value` as a message a member's Aleph sends to a relay; empty when its shape is one. No signature is checked. */
+export function relayClientMessageProblems(value: unknown): string[] {
+  return messageProblems(value, CLIENT)
+}
+
+/** What is wrong with `value` as a message a relay sends; empty when its shape is one. No signature is checked. */
+export function relayServerMessageProblems(value: unknown): string[] {
+  return messageProblems(value, SERVER)
+}
