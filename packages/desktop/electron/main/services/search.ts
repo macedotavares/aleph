@@ -19,6 +19,7 @@ import { DATE_END_MOMENT_SQL, DATE_FIRST_DAY_SQL, DATE_HOLDERS_ON_DAY_SQL, DATE_
 import { getBlockView, placeInView } from './views.js'
 import { CALENDAR_BLOCK_IDS_SQL, calendarBlockSql } from './calendar-blocks.js'
 import { countUpTo, planning } from './candidates.js'
+import { madeAtSql } from './made-at-search.js'
 import { settleCounts, tagCarrierCounts } from './kept-counts.js'
 import { liveAmong } from './library-filing.js'
 import { VALUE_BLOCKS_MENTIONING_SQL, fieldAboveArm, fieldCountSql, ownFieldsBelowArm, rowsAboveArm, rowsBelowArm } from './node-places.js'
@@ -573,11 +574,8 @@ function relationSql(relation: SearchRelation, target: string, params: string[],
     }
     case 'part-of':
       return rows ? partOfRowSql(target, params, depth) : partOfSql(target, params, depth)
-    case 'made-at': {
-      // Made at the place, or at any place part of it (docs/plans/where-made.md).
-      params.push(target)
-      return `(b.made_at = ? OR ${partOfSql(target, params, depth).replace(/^b\.id IN/, 'b.made_at IN')})`
-    }
+    case 'made-at':
+      return madeAtSql(target, params, depth)
   }
 }
 

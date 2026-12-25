@@ -295,6 +295,7 @@ export const CHANNELS: Record<string, ChannelUse> = {
   map_pins: READ,
   get_place_chains: READ,
   get_named_places: READ,
+  get_place_removal: READ,
   set_place_quiet: on('id', (x) => ({ quiet: x['quiet'] })),
   apply_connection_ops: { target: (x) => ({ block: str(x['id']), detail: { app: x['app'] ?? null, tool: x['tool'] ?? (x['app'] === null ? 'undo' : 'redo') } }) },
   get_list_counts: READ,
