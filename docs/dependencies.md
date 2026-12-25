@@ -49,3 +49,15 @@ commit of its own that reads the new findings.
 | `typescript` | ^5.4.0 | export, dev | The type check of `@aleph/export` (`pnpm typecheck`), the range every package of the repo holds; already in the lockfile, no new package. | none |
 | `electron-updater` | 6.8.11 | `packages/desktop`, runtime | The update service (`electron/main/updates.ts`, `docs/plans/test-releases.md`): reads the releases repository's `latest-mac.yml`, downloads the zip and hands it to macOS's updater. It is the library electron-builder's own publish step writes its metadata for. The build never needs it to run: a dev build and the e2e runs leave it off. | none |
 | `highlight.js` | ^11 | shared, prod | Colours code blocks and guesses the language of one whose header names none (`@aleph/shared/code-detect`), for the Mac renderer and the phone snapshot writer alike. Moved from the desktop package, which no longer lists it; the lockfile gains no new package. | none |
+
+## The phone's Swift packages
+
+What the phone app takes through SwiftPM. A name here is in plain text, since
+`pnpm check:dependencies` reads a row whose first cell is in backticks as an npm
+package. `scripts/quality/loro-versions.test.ts` holds Loro's version to the
+desktop's and its revision to the one below, so a bump of either is one commit
+that changes both.
+
+| Package | Version | Where | Reason | Binary |
+| --- | --- | --- | --- | --- |
+| loro-swift (github.com/loro-dev/loro-swift) | 1.17.1, revision e0fb7775 | `packages/mobile/Engine` | Loro for Swift, by Loro's own authors: the same Rust core as the desktop's `loro-crdt` 1.17.1, so the phone reads and writes the document the Macs share. The first Swift dependency of the phone app. MIT; its manifest declares no plugin and no build tool. Its README calls the bindings experimental. | A prebuilt library (`loroFFI.xcframework.zip` from the package's GitHub release, 130 MB, 52 MB the static library for iOS), checksum `f2d172602cf43e0667d57067d5c8a93650ee0bc91139cce6aced8f469352daaf`, pinned by the package's manifest at this revision. |
