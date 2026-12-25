@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, truncateSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { CLOUD_ONLY_CODE, ONLINE_ONLY_CODE } from '@aleph/shared'
+import { CLOUD_ONLY_CODE, NEXTCLOUD_ONLY_CODE, ONLINE_ONLY_CODE } from '@aleph/shared'
 import { askCloudForFile, downloadByReading, isOnlineOnly } from '../platform.js'
 import { download, evict, placeholderOf } from '../../../test-support/icloud-placeholders.js'
 import { downloadReads, forgetDataless, isMadeDataless, makeDataless, materialize } from '../../../test-support/dataless-files.js'
@@ -21,6 +21,11 @@ vi.mock('../platform.js', async (original) => ({
 }))
 
 const PACKS = 64
+/** The services whose placeholder the cases run under: iCloud, which Aleph asks, and Nextcloud, which it can't (#1942). */
+const PLACEHOLDER_SERVICES = [
+  ['iCloud', CLOUD_ONLY_CODE],
+  ['Nextcloud', NEXTCLOUD_ONLY_CODE],
+] as const
 
 let root: string
 let folder: DocumentFolder
@@ -152,18 +157,19 @@ describe('finishBase', () => {
 })
 
 describe('a base a sync service keeps online only (#1392)', () => {
-  it('a base whose packs iCloud keeps as placeholders reads as arriving, counting the packs downloaded, and is asked for', async () => {
-    const manifest = writeBase('20261101T000000Z-aaaaaaaa')
-    const two = [packPath(manifest.version, 3), packPath(manifest.version, 40)]
-    for (const p of two) evict(p)
-    expect(folder.baseState()).toEqual({ kind: 'arriving', here: PACKS - 2, total: PACKS })
-    folder.askForBases(null)
-    await aTurn()
-    expect(askCloudForFile).toHaveBeenCalledTimes(1)
-    expect(askCloudForFile).toHaveBeenCalledWith(...two)
-    for (const p of two) download(p)
-    expect(folder.baseState()).toEqual({ kind: 'whole', manifest })
-  })
+  for (const [service] of PLACEHOLDER_SERVICES) {
+    it(`a base whose packs ${service} keeps as placeholders reads as arriving, counting the packs downloaded, and ${service === 'iCloud' ? 'is asked for' : 'is asked of no one (#1942)'}`, async () => {
+      const manifest = writeBase('20261101T000000Z-aaaaaaaa')
+      const two = [packPath(manifest.version, 3), packPath(manifest.version, 40)]
+      for (const p of two) evict(p, service)
+      expect(folder.baseState()).toEqual({ kind: 'arriving', here: PACKS - 2, total: PACKS })
+      folder.askForBases(null)
+      await aTurn()
+      expect(vi.mocked(askCloudForFile).mock.calls).toEqual(service === 'iCloud' ? [two] : [])
+      for (const p of two) download(p)
+      expect(folder.baseState()).toEqual({ kind: 'whole', manifest })
+    })
+  }
 
   it('a dataless pack reads as arriving, is asked for by a read of its own, and nothing here reads it', async () => {
     const manifest = writeBase('20261101T000000Z-aaaaaaaa')
@@ -178,13 +184,15 @@ describe('a base a sync service keeps online only (#1392)', () => {
     expect(folder.baseState()).toEqual({ kind: 'whole', manifest })
   })
 
-  it('the writer counts its base kept online only as its own, and a newer base keeps an older lineage’s kept one', () => {
-    const older = writeBase('20261101T000000Z-aaaaaaaa', '11', 1000)
-    for (let p = 0; p < PACKS; p++) evict(packPath(older.version, p))
-    expect(folder.latestBase({ seed: '11', at: 1000 })).toEqual(older)
-    writeBase('20261102T000000Z-bbbbbbbb', '22', 2000)
-    expect(existsSync(join(documentDir(), older.version)), 'the older lineage’s base, kept online only').toBe(true)
-  })
+  for (const [service] of PLACEHOLDER_SERVICES) {
+    it(`the writer counts its base ${service} keeps online only as its own, and a newer base keeps an older lineage’s kept one`, () => {
+      const older = writeBase('20261101T000000Z-aaaaaaaa', '11', 1000)
+      for (let p = 0; p < PACKS; p++) evict(packPath(older.version, p), service)
+      expect(folder.latestBase({ seed: '11', at: 1000 })).toEqual(older)
+      writeBase('20261102T000000Z-bbbbbbbb', '22', 2000)
+      expect(existsSync(join(documentDir(), older.version)), 'the older lineage’s base, kept online only').toBe(true)
+    })
+  }
 
   it('a manifest iCloud keeps online only is asked for, and the base reads as arriving with no total', async () => {
     const manifest = writeBase('20261101T000000Z-aaaaaaaa')
@@ -200,31 +208,34 @@ describe('device files and logs a sync service keeps online only (#1392)', () =>
   const zone = 'UTC'
   const today = Date.UTC(2026, 10, 5, 12)
 
-  it('a device file kept online only reads as none, is asked for, and is never written over', async () => {
-    const other = new DocumentFolder(root, 'device-b')
-    other.writeDevice({ name: 'Another Mac', kind: 'desktop' })
-    const theirs = join(root, '.aleph', 'devices', 'device-b', 'device.json')
-    evict(theirs)
-    expect(folder.readDevice('device-b')).toBeNull()
-    await aTurn()
-    expect(askCloudForFile).toHaveBeenCalledWith(theirs)
-    folder.writeDevice({ name: 'Mac', kind: 'desktop' })
-    const mine = join(root, '.aleph', 'devices', 'device-a', 'device.json')
-    evict(mine)
-    folder.writeDevice({ name: 'Mac', kind: 'desktop', seed: '42', seededAt: 7 })
-    expect(existsSync(mine), 'a device file written beside its placeholder').toBe(false)
-    expect(existsSync(placeholderOf(mine))).toBe(true)
-  })
+  for (const [service, code] of PLACEHOLDER_SERVICES) {
+    it(`a device file ${service} keeps online only reads as none, still counts as facts, ${service === 'iCloud' ? 'is asked for' : 'is asked of no one'}, and is never written over`, async () => {
+      const other = new DocumentFolder(root, 'device-b')
+      other.writeDevice({ name: 'Another Mac', kind: 'desktop' })
+      const theirs = join(root, '.aleph', 'devices', 'device-b', 'device.json')
+      evict(theirs, service)
+      expect(folder.readDevice('device-b')).toBeNull()
+      expect(folder.hasFacts('device-b'), 'a device file kept online only is there, unread').toBe(true)
+      await aTurn()
+      expect(vi.mocked(askCloudForFile).mock.calls.flat().includes(theirs)).toBe(service === 'iCloud')
+      folder.writeDevice({ name: 'Mac', kind: 'desktop' })
+      const mine = join(root, '.aleph', 'devices', 'device-a', 'device.json')
+      evict(mine, service)
+      folder.writeDevice({ name: 'Mac', kind: 'desktop', seed: '42', seededAt: 7 })
+      expect(existsSync(mine), 'a device file written beside its placeholder').toBe(false)
+      expect(existsSync(placeholderOf(mine, service))).toBe(true)
+    })
 
-  it('a log iCloud keeps as a placeholder is listed away at size 0, and removing it removes the placeholder', () => {
-    folder.append([[3, new Uint8Array([1])]], today, zone, '7')
-    const { path, day } = folder.logFile(today, zone)
-    evict(path)
-    expect(folder.logs()).toEqual([{ day, path, size: 0, mtime: 0, away: CLOUD_ONLY_CODE }])
-    folder.removeLog(path)
-    expect(existsSync(placeholderOf(path))).toBe(false)
-    expect(folder.logs()).toEqual([])
-  })
+    it(`a log ${service} keeps as a placeholder is listed away with ${code} at size 0, and removing it removes the placeholder`, () => {
+      folder.append([[3, new Uint8Array([1])]], today, zone, '7')
+      const { path, day } = folder.logFile(today, zone)
+      evict(path, service)
+      expect(folder.logs()).toEqual([{ day, path, size: 0, mtime: 0, away: code }])
+      folder.removeLog(path)
+      expect(existsSync(placeholderOf(path, service))).toBe(false)
+      expect(folder.logs()).toEqual([])
+    })
+  }
 
   it('a dataless log is listed away at its size and time, and nothing reads it', () => {
     folder.append([[3, new Uint8Array([1])]], today, zone, '7')

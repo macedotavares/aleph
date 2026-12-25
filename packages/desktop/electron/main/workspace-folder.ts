@@ -61,12 +61,6 @@ function placeholderOfOrg(entry: string): { name: string; code: string } | null 
   return held !== null && orgName(held.name) ? held : null
 }
 
-/** Where iCloud's placeholder of the folder's `path` lies, inside the folder. The readers of the workspace's own files still ask it, until they take `placeholderAt` (step 4 of docs/plans/sync-placeholders.md). */
-export function cloudPlaceholder(path: string): string {
-  const at = path.lastIndexOf('/')
-  return `${path.slice(0, at + 1)}.${path.slice(at + 1)}.icloud`
-}
-
 /**
  * Every path where a sync service's placeholder of `path` could stand, one
  * for each service of `SYNC_PLACEHOLDERS`, in the table's order (#1942).
