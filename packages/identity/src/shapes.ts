@@ -23,7 +23,8 @@ export const PURPOSES = {
  * signs under one: `signAs` refuses them and `checkSigned` answers `bad-signature` for them.
  * Otherwise a device could sign a body shaped like a statement, and a reader that took the
  * check's answer as the person's word would be fooled. A block's purpose and a change's are not
- * reserved, because a device is what signs those, with `signAs`, and `checkSigned` reads them.
+ * reserved, and neither are the instance's three (`unpublish`, `handle`, `handle-release`),
+ * because a device is what signs those, with `signAs`, and `checkSigned` reads them.
  */
 export const RESERVED_PURPOSES: ReadonlySet<string> = new Set<string>(Object.values(PURPOSES))
 
