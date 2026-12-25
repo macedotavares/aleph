@@ -52,3 +52,4 @@ commit of its own that reads the new findings.
 | `zod` | 4.6.7 | shared, prod | The schema language of the instance's API (N3's plan, D2): one schema gives the validation, the public document and the client's types. Already in the lockfile, with no dependency of its own. | none |
 | `ajv` | 8.20.0 | api, dev | A second JSON Schema validator, independent of Zod, with which the contract test checks the instance's real answers against the committed document. Already in the lockfile. | none |
 | `parse5` | 7.3.0 | api, dev | A real HTML parser, with which the page's tests check that text a stranger wrote adds no element or attribute. Already in the lockfile. | none |
+| `esbuild` | 0.28.2 | api, dev | Bundles the instance into the one file its container runs (N3's plan, D28). The version the lockfile already holds for the desktop's tooling. | postinstall: `node install.js` checks the binary of the platform's optional package |
