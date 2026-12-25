@@ -113,7 +113,7 @@ pnpm depcruise       # depcruise packages --ignore-known
   a component imports no data service (`src/services`) and no `lib/ipc.ts`, a
   hook imports no component, the renderer data service imports no component
   and no hook, and the main process's services import nothing from the IPC
-  registry. **Rule 2, the server:** a tRPC router never imports the database
+  registry. **Rule 2, the server:** a router never imports the database
   folder, a service never imports a router. **Rule 3 and the package
   direction `shared <- org <- desktop and api`:** shared imports no package, org
   imports shared alone, embeddings imports no app package, the server and the
