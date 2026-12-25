@@ -8,7 +8,7 @@
 // tests hold the fix of #1378.
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { hostTimeZone, present } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
@@ -102,9 +102,9 @@ function apartComputer(a: Device, writes = false): { c: Apart['c']; putBack: () 
  * The first computer writes and saves; the new one loads those files with no base there, seeds a minute later, and
  * each writes once (the first PERSON, the new one STEP) and the two exchange. Then `check`.
  */
-async function seededApart(check: (x: Apart) => void): Promise<void> {
+async function seededApart(check: (x: Apart) => void | Promise<void>): Promise<void> {
   await withDevices(
-    (a) => {
+    async (a) => {
       const { c, putBack, close } = apartComputer(a)
       try {
         c.doc.open()
@@ -118,7 +118,7 @@ async function seededApart(check: (x: Apart) => void): Promise<void> {
         updateBlock(c.ctx, STEP, SECOND, null, { at: c.clock.now })
         settled(c)
         exchange([a, c])
-        check({ a, c, putBack })
+        await check({ a, c, putBack })
       } finally {
         close()
       }
@@ -157,7 +157,7 @@ function rejoinThroughRecord(c: Apart['c'], version: string, between?: () => voi
 /** What Settings › Storage lists as unused on `d`, writing the files, and what Clean up moves there. */
 async function cleanUp(d: Device): Promise<{ held: string | null; unused: string[]; moved: string[] }> {
   const folder = d.doc.folder.folder
-  const held = assetHold({ writing: true, apart: false }, d.doc)
+  const held = assetHold({ writing: true, apart: false }, d.doc, d.clock.now)
   const unused = assetStorageStats(folder, d.ctx.db, held).unused.map((u) => u.name)
   const moved: string[] = []
   const trash = (file: string) => {
@@ -206,6 +206,68 @@ describe('Clean up beside a computer that is apart (#1952)', () => {
     },
     120_000,
   )
+})
+
+describe('Clean up once a computer that was apart has joined (#1952)', () => {
+  it('waits until what it wrote while apart is heard, whichever of its files sync brings first', async () => {
+    await seededApart(async ({ a, c, putBack }) => {
+      const { folder } = c.doc
+      const facts = join(folder.deviceDir, 'device.json')
+      addPicture(c)
+      exchange([a])
+      const apartFacts = readFileSync(facts)
+      const waits = async (why: string) => {
+        exchange([a])
+        expect(a.doc.inStep(), 'it hears every log that is here').toBe(true)
+        expect(await cleanUp(a), why).toEqual({ held: 'other-apart', unused: [], moved: [] })
+      }
+      expect(
+        runRejoinImport({ kind: 'take', dir: c.dir, folder: folder.folder, deviceId: c.doc.identity.id, waiting: [], rejoin: putBack() }, () => {}).imported,
+      ).toBe(true)
+      expect(c.doc.beginTakeApply()).toBe(true)
+      while (!c.doc.takeStep(1, 0).done) {
+        // A part a step.
+      }
+      expect(folder.readDevice(c.doc.identity.id), 'landed, its log still to take the edits').toMatchObject({ seed: a.doc.lineage()?.seed, rejoined: null })
+      const log = present(folder.logs().at(-1)).path
+      const emptied = readFileSync(log)
+      await waits('landed, and its log not written')
+      settled(c)
+      const joinedFacts = readFileSync(facts)
+      const joinedLog = readFileSync(log)
+      expect(folder.readDevice(c.doc.identity.id)?.rejoined).toEqual({ day: present(folder.logs().at(-1)).day, end: joinedLog.length })
+      writeFileSync(log, emptied)
+      await waits('its facts here, its log still to come')
+      writeFileSync(facts, apartFacts)
+      writeFileSync(log, joinedLog)
+      await waits('its log here, its facts still to come')
+      writeFileSync(facts, joinedFacts)
+      expect(await cleanUp(a), 'both here: the picture is used').toEqual({ held: null, unused: [], moved: [] })
+      // A write after it leaves the mark as it was.
+      updateBlock(c.ctx, STEP, 'Written after the join', null, { at: c.clock.now })
+      settled(c)
+      expect(readFileSync(facts)).toEqual(joinedFacts)
+    })
+  }, 120_000)
+
+  it('waits for nothing from one that wrote nothing while apart', async () => {
+    await withDevices(
+      async (a) => {
+        const { c, putBack, close } = apartComputer(a)
+        try {
+          c.doc.open()
+          c.doc.settle()
+          rejoinThroughRecord(c, putBack())
+          exchange([a, c])
+          expect(c.doc.folder.readDevice(c.doc.identity.id)).not.toHaveProperty('rejoined')
+          expect((await cleanUp(a)).held).toBeNull()
+        } finally {
+          close()
+        }
+      },
+      [true, false],
+    )
+  }, 120_000)
 })
 
 /** The app closed in the middle of a rejoin's landing, its log taking what the rejoin made again, and opened again: the landing begins from its start. */
