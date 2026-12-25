@@ -335,12 +335,16 @@ function fromKept(ctx: Ctx, parentId: string, view: BlockView, kept: KeptOrder, 
     return row === undefined ? [] : [{ row, s }]
   })
   const extras = viewExtras(ctx, view, rows.map(({ row }) => row))
+  // A numbered list counts each group from 1 (docs/plans/numbered-rows.md).
+  let groupStart = view.numbered === true && view.groupPropertyId !== null ? kept.groupStart(start) : null
   rows.forEach(({ row, s }, i) => {
+    if (groupStart !== null && s.headed) groupStart = start + i
     row.view = {
       rank: start + i,
       group: s.group,
       sorted: view.sort !== null,
       ...(s.headed ? { headed: true as const } : {}),
+      ...(groupStart === null ? {} : { groupAt: start + i - groupStart }),
       ...extras?.(row.block.id),
     }
   })

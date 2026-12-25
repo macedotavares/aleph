@@ -41,34 +41,32 @@ describe('the walk apart: seeds that fail a load of the files (#55)', () => {
   // writes the node's text with a link, so the value is written as its own
   // line. The computer that takes it makes the value a new block with a new
   // id and deletes the old one (`Applier.writeFields` and `indexValue`,
-  // document/applier.ts), and the delete takes the trashed row's place with
-  // it. A trashed row with no place is in no file: the index keeps it in
-  // the Trash, and a load of the files has neither the row nor its entry.
-  // Backlog #2008, parked for a plan: the devices document records a line
-  // value's block id, so the computer that takes the line keeps the block.
-  it.fails(
-    'keeps a row in the Trash from under a value the other computer writes as its own line (seed 2)',
-    async () => {
-      await withDevices(
-        (a, b) => {
-          const holder = row(a, 'A film', HOME)
-          const node = valueNode(a, holder, 'A director')
-          const under = row(a, 'A row under the director', node)
-          settled(a)
-          exchange([a, b])
-          trashBlock(a.ctx, under)
-          settled(a)
-          exchange([a, b])
-          updateBlock(b.ctx, node, `Directed by [[id:${holder}][the film]]`, null)
-          settled(b)
-          exchange([a, b])
-          expect(loadsAsSaved(a.ctx.db)).toEqual([])
-        },
-        [true, false],
-      )
-    },
-    60_000,
-  )
+  // document/applier.ts). The delete used to take the trashed row's place
+  // with it, so the index kept a row in the Trash that no file held. Since
+  // the cloud branch joined main (2026-12-25), the row keeps its entry in the
+  // Trash on both computers, with its place in the Library, and a load of the
+  // files matches the index. The new block stays: backlog #2008, parked for
+  // a plan, has the devices document record a line value's block id.
+  it('keeps a row in the Trash from under a value the other computer writes as its own line (seed 2)', async () => {
+    await withDevices(
+      (a, b) => {
+        const holder = row(a, 'A film', HOME)
+        const node = valueNode(a, holder, 'A director')
+        const under = row(a, 'A row under the director', node)
+        settled(a)
+        exchange([a, b])
+        trashBlock(a.ctx, under)
+        settled(a)
+        exchange([a, b])
+        updateBlock(b.ctx, node, `Directed by [[id:${holder}][the film]]`, null)
+        settled(b)
+        exchange([a, b])
+        const inTrash = (d: Device) => d.ctx.db.prepare('SELECT count(*) FROM trash WHERE block_id = ?').pluck().get(under)
+        expect({ load: loadsAsSaved(a.ctx.db), a: inTrash(a), b: inTrash(b) }).toEqual({ load: [], a: 1, b: 1 })
+      },
+      [true, false],
+    )
+  }, 60_000)
 
   // Seed 13 (#2009). One computer undoes a paste, which takes its rows away
   // for good, as the other deletes a row of that paste. The merge keeps the

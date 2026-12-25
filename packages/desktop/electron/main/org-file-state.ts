@@ -53,7 +53,10 @@ export function hashText(text: string): string {
 
 /** A text's blob id, as `git hash-object` names it in the repo's SHA-1: History's trees name a file by it. */
 export function blobId(text: string): string {
-  return createHash('sha1').update(`blob ${Buffer.byteLength(text, 'utf8')}\0`).update(text, 'utf8').digest('hex')
+  return createHash('sha1')
+    .update(`blob ${Buffer.byteLength(text, 'utf8')}\0`)
+    .update(text, 'utf8')
+    .digest('hex')
 }
 
 /** The blob id of a file's bytes as they lie: `blobId` of the text they hold, where they are UTF-8, with no text made (EA15b part 4, E49). */
@@ -140,8 +143,9 @@ export function folderHash(records: ReadonlyMap<string, { blob: string }>): stri
 }
 
 export function readOrgFileState(db: Database): OrgFileState | null {
-  const row = statement(db, 'SELECT sha256, size, written_at, dirty, build FROM org_file_state WHERE id = 1')
-    .get() as { sha256: string; size: number; written_at: number; dirty: number; build: string } | undefined
+  const row = statement(db, 'SELECT sha256, size, written_at, dirty, build FROM org_file_state WHERE id = 1').get() as
+    | { sha256: string; size: number; written_at: number; dirty: number; build: string }
+    | undefined
   if (row === undefined) return null
   return { sha256: row.sha256, size: row.size, writtenAt: row.written_at, dirty: row.dirty !== 0, loadVersion: row.build }
 }
@@ -168,7 +172,7 @@ export function readOrgFileRecords(db: Database): Map<string, OrgFileRecord> {
     size: number
     mtime_ms: number
   }>
-  return new Map(rows.map(r => [r.path, { blob: r.blob, size: r.size, mtimeMs: r.mtime_ms }]))
+  return new Map(rows.map((r) => [r.path, { blob: r.blob, size: r.size, mtimeMs: r.mtime_ms }]))
 }
 
 /**
@@ -255,12 +259,28 @@ export function recordFound(db: Database, found: ReadonlyMap<string, OrgFileReco
  * otherwise than their records kept to write once it holds the role, what
  * they leave out recorded, and the index as saved, since its log holds the
  * edit; still marked when a write landed after the render (`clean`, as
- * `recordOrgFiles` takes it).
+ * `recordOrgFiles` takes it). With each file's render (`renders`, the blob
+ * it was rendered to, null for one the render leaves out): the writer's
+ * file that arrives holding it takes the mark (`readAheadRender`, #2007). A
+ * path it doesn't name keeps no render.
  */
-export function recordAhead(db: Database, paths: Iterable<string>, unwritten: Unwritten, clean = true): void {
+export function recordAhead(
+  db: Database,
+  paths: Iterable<string>,
+  unwritten: Unwritten,
+  clean = true,
+  renders: ReadonlyMap<string, string | null> = new Map(),
+): void {
   db.transaction(() => {
-    const insert = statement(db, 'INSERT OR IGNORE INTO org_files_ahead (path) VALUES (?)')
-    for (const path of paths) insert.run(path)
+    const upsert = statement(
+      db,
+      `INSERT INTO org_files_ahead (path, rendered, rendered_blob) VALUES (?, ?, ?)
+       ON CONFLICT(path) DO UPDATE SET rendered = excluded.rendered, rendered_blob = excluded.rendered_blob`,
+    )
+    for (const path of paths) {
+      const blob = renders.get(path)
+      upsert.run(path, blob === undefined ? 0 : 1, blob ?? null)
+    }
     if (clean) statement(db, 'UPDATE org_file_state SET dirty = 0 WHERE id = 1').run()
     recordUnwritten(db, unwritten)
   })()
@@ -280,10 +300,28 @@ export function holdsBack(db: Database): boolean {
 export function holdBack(db: Database, paths: Iterable<string>): string[] {
   return db.transaction(() => {
     const insert = db.prepare('INSERT OR IGNORE INTO org_files_ahead (path) VALUES (?)')
+    // One held already keeps no render: it waits for the folder's read (#2007).
+    const forget = db.prepare('UPDATE org_files_ahead SET rendered = 0, rendered_blob = NULL WHERE path = ?')
     const held: string[] = []
-    for (const path of paths) if (insert.run(path).changes > 0) held.push(path)
+    for (const path of paths) {
+      if (insert.run(path).changes > 0) held.push(path)
+      else forget.run(path)
+    }
     return held
   })()
+}
+
+/**
+ * What a computer that doesn't write the files rendered of a file it held
+ * back (#2007): the blob, null for a file the render leaves out, undefined
+ * for a file not held back or one whose render isn't known (held since the
+ * folder couldn't read it, or held at an open).
+ */
+export function readAheadRender(db: Database, path: string): string | null | undefined {
+  const row = statement(db, 'SELECT rendered, rendered_blob AS blob FROM org_files_ahead WHERE path = ?').get(path) as
+    | { rendered: number; blob: string | null }
+    | undefined
+  return row === undefined || row.rendered === 0 ? undefined : row.blob
 }
 
 /** The files held back, taken: the writer renders them at its next save. With `only`, those of them alone. */
@@ -327,7 +365,7 @@ export function unwrittenBlocks(db: Database): string[] {
  */
 export function leftOut(db: Database, written: { has(id: string): boolean }): string[] {
   const ids = db.prepare('SELECT id FROM blocks').pluck().all() as string[]
-  const candidates = ids.filter(id => !written.has(id) && !ANCHORS.has(id))
+  const candidates = ids.filter((id) => !written.has(id) && !ANCHORS.has(id))
   if (candidates.length === 0) return []
   const holds = holdsRows(db)
   return candidates.filter(holds)
@@ -366,7 +404,7 @@ export function holdsRows(db: Database): (id: string) => boolean {
       'OR EXISTS (SELECT 1 FROM tag_children WHERE tag_id = @id OR child_id = @id)',
     { pluck: true },
   )
-  return id => holds.get({ id }) === 1
+  return (id) => holds.get({ id }) === 1
 }
 
 let stamp: string | null = null
@@ -380,7 +418,10 @@ let stamp: string | null = null
 export function buildStamp(): string {
   if (stamp === null) {
     try {
-      stamp = createHash('sha256').update(readFileSync(fileURLToPath(import.meta.url))).digest('hex').slice(0, 16)
+      stamp = createHash('sha256')
+        .update(readFileSync(fileURLToPath(import.meta.url)))
+        .digest('hex')
+        .slice(0, 16)
     } catch {
       // why: the stamp only names the build in History's versions; a bundle that can't be read is named 'unknown', and nothing is written from it.
       stamp = 'unknown'

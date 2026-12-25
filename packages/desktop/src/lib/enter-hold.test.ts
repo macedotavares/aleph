@@ -41,8 +41,8 @@ const tick = () =>
 
 /** A focused row being left, its Enter held, and the stand-in for the insertion jsdom's `execCommand` lacks. */
 function begin() {
-  const insert = vi.fn()
-  document.execCommand = insert
+  const insert = vi.fn<(command: string, ui: boolean, text: string) => boolean>(() => true)
+  document.execCommand = (command, ui = false, text = '') => insert(command, ui, text)
   const left = editor('left')
   left.focus()
   return { insert, left, hold: holdEnterTyping(left) }
@@ -52,7 +52,9 @@ function begin() {
 function beginRecording() {
   const into: Array<{ text: string; at: Element | null }> = []
   document.execCommand = (_: string, __: boolean, text: string) => {
-    into.push({ text, at: document.activeElement })
+    const last = into.at(-1)
+    if (last?.at === document.activeElement) last.text += text
+    else into.push({ text, at: document.activeElement })
     return true
   }
   const left = editor('left')
@@ -74,7 +76,17 @@ describe('holdEnterTyping', () => {
     hold.landIn('made')
     made.focus()
     await tick()
-    expect(insert).toHaveBeenCalledWith('insertText', false, 'ab')
+    expect(insert.mock.calls.map(([, , text]) => text).join('')).toBe('ab')
+  })
+
+  it('types what was held a character at a time, as the keys were pressed (backlog #1753)', async () => {
+    const { insert, left, hold } = begin()
+    for (const char of '=sum') typeIn(left, char)
+    const made = editor('made')
+    hold.landIn('made')
+    made.focus()
+    await tick()
+    expect(insert.mock.calls.map(([, , text]) => text)).toEqual(['=', 's', 'u', 'm'])
   })
 
   it('holds a letter typed once focus fell to the page, and the keeper behind it never sees it', async () => {
@@ -101,7 +113,7 @@ describe('holdEnterTyping', () => {
     hold.landIn('made')
     made.focus()
     await tick()
-    expect(insert).toHaveBeenCalledWith('insertText', false, 'ma d')
+    expect(insert.mock.calls.map(([, , text]) => text).join('')).toBe('ma d')
     // The hold is over: a letter on the page is the keeper's again.
     made.blur()
     expect(press('x')).toBe(false)
@@ -145,7 +157,7 @@ describe('holdEnterTyping', () => {
     hold.landIn('made')
     made.focus()
     await tick()
-    expect(insert).toHaveBeenCalledWith('insertText', false, 'map')
+    expect(insert.mock.calls.map(([, , text]) => text).join('')).toBe('map')
     // The hold is over: typing in the row is its own again.
     expect(typeIn(again, 'x')).toBe(false)
   })
@@ -197,10 +209,7 @@ describe('holdEnterTyping', () => {
     press('Enter')
     typeIn(left, 'b')
     hold.release()
-    expect(into).toEqual([
-      { text: 'a', at: left },
-      { text: 'b', at: left },
-    ])
+    expect(into).toEqual([{ text: 'ab', at: left }])
   })
 
   it('leaves typing in another row with an editor of its own to that row', () => {

@@ -84,14 +84,15 @@ function apartComputer(a: Device, writes = false): { c: Apart['c']; putBack: () 
   // Its seed is later than the first computer's: its document is the newer.
   const clock = { now: a.clock.now + 60_000 }
   const doc = new WorkspaceDocument(db, { dir, folder: a.doc.folder.folder, zone, later: () => {}, now: () => clock.now, writes: () => writes })
+  const c = { ctx: { db, requestOrgSync: () => {} }, doc, clock, role: { writes }, dir }
   return {
-    c: { ctx: { db, requestOrgSync: () => {} }, doc, clock, role: { writes }, dir },
+    c,
     putBack: () => {
       cpSync(aside, documentDir, { recursive: true })
       return version
     },
     close: () => {
-      doc.close()
+      c.doc.close()
       db.close()
     },
   }
@@ -206,6 +207,15 @@ describe('Clean up beside a computer that is apart (#1952)', () => {
     120_000,
   )
 })
+
+/** The app closed in the middle of a rejoin's landing, its log taking what the rejoin made again, and opened again: the landing begins from its start. */
+function closedMidLanding(c: Apart['c']): void {
+  const { folder } = c.doc.folder
+  c.doc.close()
+  c.doc = new WorkspaceDocument(c.ctx.db, { dir: c.dir, folder, zone: hostTimeZone(), later: () => {}, now: () => c.clock.now, writes: () => false })
+  c.doc.open()
+  if (!c.doc.beginTakeApply()) throw new Error('no rejoin was left to land')
+}
 
 describe('a computer new to the workspace that finds no base, seeding apart from the others', () => {
   it('seeds apart from the first computer, from the files it loaded, and each keeps its own write', async () => {
@@ -366,6 +376,48 @@ describe('a computer new to the workspace that finds no base, seeding apart from
       expect(content(a, STEP)).toBe(SECOND)
     })
   }, 120_000)
+
+  it.each([
+    ['before the rejoin', false],
+    ['as the app closed in the middle of the landing', true],
+  ])(
+    "sends an edit whose log couldn't be written %s (#1921)",
+    async (_when, atClose) => {
+      await seededApart(({ a, c, putBack }) => {
+        const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+        const refuse = vi.spyOn(c.doc.folder, 'append').mockImplementation(() => {
+          throw new Error('ENOSPC: no space left on device')
+        })
+        updateBlock(c.ctx, PROJECT, 'Changed while the log could not be written', null, { at: c.clock.now + 60_000 })
+        settled(c)
+        expect(c.doc.store.owesLog()).toBe(true)
+        const version = putBack()
+        const job = { kind: 'take' as const, dir: c.dir, folder: c.doc.folder.folder, deviceId: c.doc.identity.id, waiting: [], rejoin: version }
+        expect(runRejoinImport(job, () => {}).imported).toBe(true)
+        expect(c.doc.beginTakeApply()).toBe(true)
+        c.doc.takeStep(1, 0)
+        if (atClose) {
+          refuse.mockRestore()
+          closedMidLanding(c)
+        }
+        for (let i = 0; i < 100_000 && !c.doc.takeStep(1, 0).done; i++) {
+          // A part a step.
+        }
+        settled(c)
+        refuse.mockRestore()
+        settled(c)
+        exchange([a, c])
+        for (const d of [a, c]) {
+          expect(content(d, PROJECT)).toBe('Changed while the log could not be written')
+          expect(content(d, STEP)).toBe(SECOND)
+          expect(content(d, PERSON)).toBe(FIRST)
+        }
+        expect(differences(indexState(c.ctx.db), indexState(a.ctx.db)), 'the two indexes').toEqual([])
+        errors.mockRestore()
+      })
+    },
+    120_000,
+  )
 
   it("a computer back with an older lineage no base holds joins the base written while it was away: each one's edits stand, and what it had saved makes no copy (#1435)", async () => {
     await withDevices(

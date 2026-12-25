@@ -48,8 +48,9 @@ function replay(text: string, into: HTMLElement): void {
   const at = text.indexOf(ENTER)
   const line = at === -1 ? text : text.slice(0, at)
   // `insertText` goes through the editor's own input path, so the text
-  // autosaves and undoes like any typing.
-  if (line !== '') document.execCommand('insertText', false, line)
+  // autosaves and undoes like any typing. A character at a time, as typed:
+  // `=` makes a formula only as an input of its own (backlog #1753).
+  for (const char of line) document.execCommand('insertText', false, char)
   if (at === -1) return
   into.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }))
   const rest = text.slice(at + 1)

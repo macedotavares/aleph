@@ -686,7 +686,6 @@ async function columned(blocks: number): Promise<Columned> {
 
 /** The backlog items of the lines that miss, each line held by a test of its own that fails until its item ships. */
 const OPEN = {
-  slices: 'macedotavares/aleph-backlog#1710',
   referrer: 'macedotavares/aleph-backlog#1711',
   reads: 'macedotavares/aleph-backlog#1712',
 }
@@ -762,7 +761,7 @@ describe.skipIf(!process.env['ALEPH_PERF'])('formulas reading the graph, and lis
       expect.soft(m?.rowLongThread, 'the thread’s read of the long tree').toBeLessThan(200)
     })
 
-    it(`no slice of @day’s column runs past 8 ms ${at} (open: ${OPEN.slices})`, () => {
+    it(`no slice of @day’s column runs past 8 ms ${at}`, () => {
       expect(graphs.get(blocks)?.days.longest).toBeLessThanOrEqual(8)
     })
 
@@ -845,7 +844,7 @@ describe.skipIf(!process.env['ALEPH_PERF'])('formulas reading the graph, and lis
       expect.soft(m.quiet.runs, 'a keystroke in a row that links nothing').toBeLessThanOrEqual(1)
     }, 900_000)
 
-    it(`no slice of the column runs past 8 ms ${at} (open: ${OPEN.slices})`, () => {
+    it(`no slice of the column runs past 8 ms ${at}`, () => {
       expect(columns.get(blocks)?.built.longest).toBeLessThanOrEqual(8)
     })
   }
