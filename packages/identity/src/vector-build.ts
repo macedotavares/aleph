@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import {
   BLOCK_PURPOSE,
   BLOCK_VERSION,
@@ -8,7 +7,6 @@ import {
   type ChangeBody,
   type DeviceRemoval,
   type ProfileBody,
-  type PublicKeyHex,
   type PublishedBlock,
   type SignedBlock,
   type SignedProfile,
@@ -16,72 +14,49 @@ import {
 } from '@aleph/shared'
 import { canonicalJson } from './canonical-json.js'
 import { signChange } from './change.js'
-import { publicKeyOf } from './keys.js'
+import { signBytes } from './keys.js'
 import { makeProfile, signProfile } from './profile.js'
+import { signingBytes } from './shapes.js'
 import { publishedBlock, signBlock } from './signed-block.js'
-import { makeDeviceStatement, makePublishGrant, makeRemoval, signAs } from './statements.js'
-import type { BlockVector, CanonicalVector, ChangeVector, ProfileVector, SignedBlockVectors, VectorAnswer, VectorParty } from './vector-check.js'
+import { makeDeviceStatement, makePublishGrant, signAs } from './statements.js'
+import type { BlockVector, CanonicalVector, ChangeVector, ProfileVector, SignedBlockVectors } from './vector-check.js'
+import {
+  answerOf,
+  asItStands,
+  at,
+  broken,
+  desktop,
+  DESKTOP,
+  hexOf,
+  keys,
+  laptop,
+  parties,
+  passed,
+  proofOf,
+  refused,
+  removalOf,
+  seeds,
+  sha256,
+  VOUCHED,
+  type PartyName,
+} from './vector-parties.js'
 
 // Makes the vectors of the plan's sections 4.9 and 4.10 from fixed texts, for the test that
 // writes and holds packages/shared/fixtures/signed-block-vectors.json. It is exported from no
 // index. Each verdict here is written out as the plan gives it, and each expected value of a
 // passing case comes from the parties and `node:crypto`, never from the check under test.
-// Every name and text is invented.
+// Every name and text is invented. The parties and the helpers its cases are made with are
+// `vector-parties.ts`'s, which the instance's vectors share.
 
-const SEED_TEXTS = {
-  ana: 'aleph test person 1',
-  'ana-desktop': 'aleph test device 1',
-  'ana-laptop': 'aleph test device 2',
-  bea: 'aleph test person 2',
-  'bea-laptop': 'aleph test device 3',
-  cai: 'aleph test person 3',
-  'cai-laptop': 'aleph test device 4',
-  bookshops: 'aleph test node 1',
-} as const
-type PartyName = keyof typeof SEED_TEXTS
-
-const DESKTOP = 'ana-desktop'
-
-const at = (stamp: string): number => Date.parse(stamp)
-const VOUCHED = at('2026-12-01T09:00:00Z')
-const REMOVED = at('2026-12-20T09:00:00Z')
 const PUBLISHED = at('2026-12-23T10:15:00Z')
 const times = { createdAt: at('2026-12-10T09:00:00Z'), updatedAt: at('2026-12-10T09:30:00Z'), publishedAt: PUBLISHED }
 
-const seedOfText = (text: string): Uint8Array => new Uint8Array(createHash('sha256').update(text, 'utf8').digest())
-const sha256 = (bytes: string): string => createHash('sha256').update(bytes, 'utf8').digest('hex')
-const hexOf = (text: string): string => Buffer.from(text, 'utf8').toString('hex')
-/** A copy of a signature's text with its last character changed. */
-const broken = (hex: string): string => hex.slice(0, -1) + (hex.endsWith('0') ? '1' : '0')
-
-const seeds = Object.fromEntries(Object.entries(SEED_TEXTS).map(([name, text]) => [name, seedOfText(text)])) as Record<PartyName, Uint8Array>
-const keys = Object.fromEntries(Object.entries(seeds).map(([name, seed]) => [name, publicKeyOf(seed)])) as Record<PartyName, PublicKeyHex>
-
-/** The proof that `device` signs as `person`, in a statement signed with `person`'s seed. */
-const proofOf = (person: PartyName, device: PartyName): SignerProof => ({
-  device: keys[device],
-  statement: makeDeviceStatement(seeds[person], keys[device], VOUCHED),
-})
-const removalOf = (person: PartyName, device: PartyName): DeviceRemoval => makeRemoval(seeds[person], keys[device], REMOVED)
-
-const desktop = { seed: seeds[DESKTOP], proof: proofOf('ana', DESKTOP) }
-const laptop = { seed: seeds['ana-laptop'], proof: proofOf('ana', 'ana-laptop') }
 /** The verdict of every case whose signature covers something else than what it travels with. */
 const UNSIGNED = 'bad-signature'
 /** The verdict of every case whose statement is not one its issuer signed for a device. */
 const UNVOUCHED = 'bad-statement'
 
-/** A body signed as it stands, with N1's `signAs`, so that a check refuses it for its shape or its proof alone. */
-function asItStands(member: string, purpose: string, body: object, by = desktop): object {
-  return { [member]: body, sig: signAs(purpose, body, by.seed), signer: by.proof }
-}
 const signedBody = (body: object, by = desktop): object => asItStands('block', BLOCK_PURPOSE, body, by)
-
-/** What a case that passes answers about `body`, with the author and the signer the plan names. */
-function answerOf(body: object, author: PartyName, signer: PartyName): VectorAnswer {
-  const canonical = canonicalJson(body)
-  return { author: keys[author], signer: keys[signer], fingerprint: sha256(canonical), canonical_hex: hexOf(canonical) }
-}
 
 /** The documents most cases start from. */
 function base() {
@@ -116,24 +91,6 @@ function base() {
   return { row, page, code, shelf, grant, signedRow, signedPage, signedShelf }
 }
 type Base = ReturnType<typeof base>
-
-/** A block or card case that passes, with what it answers. */
-const passed = (name: string, says: string, signed: object, answer: VectorAnswer, removals: DeviceRemoval[] = []) => ({
-  name,
-  says,
-  signed,
-  removals,
-  expect: 'ok' as const,
-  ...answer,
-})
-/** A block or card case that is refused for `expect`. */
-const refused = <Refusal extends string>(name: string, says: string, signed: object, expect: Refusal, removals: DeviceRemoval[] = []) => ({
-  name,
-  says,
-  signed,
-  removals,
-  expect,
-})
 
 /** `value` with the members of every object in the opposite order, which leaves its canonical form alone. */
 function reordered(value: unknown): unknown {
@@ -279,6 +236,44 @@ function surrogateBlock({ row, signedRow }: Base): BlockVector {
     removals: [],
     expect: 'malformed',
   }
+}
+
+/** A grant beside a person's own document, which nobody reads, with no signature: its shape is not a grant's. */
+function unsignedGrant(): object {
+  const { sig: _sig, ...unsigned } = makePublishGrant(seeds.bookshops, keys.bea, VOUCHED)
+  return unsigned
+}
+
+/**
+ * Ana's desktop's proof with a statement that holds a fraction in a member no reader knows,
+ * signed by Ana as it stands, so that only the shape of a statement refuses it.
+ */
+function fractionProof(): SignerProof {
+  const { sig: _sig, ...body } = desktop.proof.statement
+  const held = { ...body, weight: 0.5 }
+  return { ...desktop.proof, statement: { ...held, sig: signBytes(seeds.ana, signingBytes('device', held)) } }
+}
+
+/** Block cases 39 to 42: the shapes of N3, listed last so that no earlier case moves. */
+function laterShapeBlocks({ row, signedRow }: Base): BlockVector[] {
+  // An object literal would set the prototype, so the member is parsed, as it arrives.
+  const held = JSON.parse('{ "__proto__": 1 }') as object
+  return [
+    refused(
+      'malformed-grant',
+      'A person’s own block with a stray grant beside it that has no signature.',
+      { ...signedRow, grant: unsignedGrant() },
+      'malformed',
+    ),
+    refused('malformed-proto', 'A body with a member named __proto__, which a reader could lose.', signedBody({ ...row, ...held }), 'malformed'),
+    refused('malformed-id-dots', 'An id of two dots, which a URL reads as a step in its path.', signedBody({ ...row, id: '..' }), 'malformed'),
+    refused(
+      'malformed-statement-fraction',
+      'A signer’s statement holding 0.5 in a member no reader knows, which the statement’s issuer signed.',
+      { ...signedRow, signer: fractionProof() },
+      'malformed',
+    ),
+  ]
 }
 
 const ROOM = 'trip-plan-0123456789abcdef'
@@ -475,10 +470,6 @@ function canonicalVectors(): CanonicalVector[] {
   ]
 }
 
-function parties(): Record<string, VectorParty> {
-  return Object.fromEntries(Object.entries(SEED_TEXTS).map(([name, seed_text]) => [name, { seed_text, public: keys[name as PartyName] }]))
-}
-
 /** A card whose proof, or whose grant, doesn't let its signer speak for its author. */
 function cardProofVectors(): ProfileVector[] {
   const signed = desktopCard(cardOf('ana', 'Ana Lima'))
@@ -545,6 +536,30 @@ function refusedNameVectors(): ProfileVector[] {
   return REFUSED_NAMES.map(([name, says, held]) => refused(name, says, cardAsItStands({ ...card, name: held }), 'malformed'))
 }
 
+/** The card with the same stray grant as block case 39. */
+function malformedGrantCard(): ProfileVector {
+  const signed = desktopCard(cardOf('ana', 'Ana Lima'))
+  return refused(
+    'card-malformed-grant',
+    'A person’s own card with a stray grant beside it that has no signature.',
+    { ...signed, grant: unsignedGrant() },
+    'malformed',
+  )
+}
+
+/** A card whose statement holds a member named __proto__, outside the body its signature covers. */
+function protoStatementCard(): ProfileVector {
+  const signed = desktopCard(cardOf('ana', 'Ana Lima'))
+  // An object literal would set the prototype, so the member is parsed, as it arrives.
+  const held = JSON.parse('{ "__proto__": 1 }') as object
+  return refused(
+    'card-proto-in-statement',
+    'A card whose device statement holds a member named __proto__, which a reader could lose.',
+    { ...signed, signer: { ...signed.signer, statement: { ...signed.signer.statement, ...held } } },
+    'malformed',
+  )
+}
+
 /** The whole file, made from the seed texts: the same every time, since ed25519 signs a text one way. */
 export function buildSignedBlockVectors(): SignedBlockVectors {
   const from = base()
@@ -562,8 +577,17 @@ export function buildSignedBlockVectors(): SignedBlockVectors {
       ...sharedBlocks(from),
       ...misshapenBlocks(from),
       surrogateBlock(from),
+      ...laterShapeBlocks(from),
     ],
     changes: changeVectors(),
-    profiles: [...profileVectors(), ...nameVectors(), ...cardProofVectors(), ...passingNameVectors(), ...refusedNameVectors()],
+    profiles: [
+      ...profileVectors(),
+      ...nameVectors(),
+      ...cardProofVectors(),
+      ...passingNameVectors(),
+      ...refusedNameVectors(),
+      malformedGrantCard(),
+      protoStatementCard(),
+    ],
   }
 }

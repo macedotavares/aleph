@@ -371,8 +371,9 @@ is decided with sharing, in phase 4.
 
 - The published block, the publishing grant, a change's envelope and the profile
   card are written down in [signed-block.md](signed-block.md), and they use the
-  rules above. Nothing in Aleph publishes yet.
-- N3 adds the instance: it receives the same documents as a further carrier, and
-  refuses a signature of a removed device by calling the same check.
+  rules above. An instance stores what is published and receives removals as a
+  further carrier, and it refuses a signature of a removed device by calling the
+  same check ([instance-api.md](instance-api.md)). Nothing in Aleph's apps
+  publishes yet.
 - The phone holds no key. It reads and writes the documents above through the
   folder and signs nothing until phase 4.

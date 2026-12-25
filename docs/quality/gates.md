@@ -69,8 +69,13 @@ pnpm knip
   specs, the audit harness, scripts and test helpers are entries; the
   `electron-vite`, `vitest` and `playwright` plugins read the main process,
   the preload, the renderer and the tests from their own configs), the
-  shared package (`soffice` is the formula oracle's binary). The lint
-  fixtures are ignored: they hold unused exports on purpose.
+  shared package (`soffice` is the formula oracle's binary). The phone
+  engine's `entry.ts` and its `ports/*.ts` are desktop entries too
+  (backlog #2033): only esbuild reaches them, from a path string in
+  `scripts/phone-engine.ts` and through the aliases that put a port in place
+  of `fs`, `better-sqlite3` and the other Node modules in the phone's bundle,
+  so knip sees no import of them. The lint fixtures are ignored: they hold
+  unused exports on purpose.
 - `graphology-layout-forceatlas2` is ignored in the desktop workspace: the
   Graph audit's harness (`audit/graph`) has its own `package.json` and its
   own install, and a worker of it imports the package.
@@ -113,7 +118,7 @@ pnpm depcruise       # depcruise packages --ignore-known
   a component imports no data service (`src/services`) and no `lib/ipc.ts`, a
   hook imports no component, the renderer data service imports no component
   and no hook, and the main process's services import nothing from the IPC
-  registry. **Rule 2, the server:** a tRPC router never imports the database
+  registry. **Rule 2, the server:** a router never imports the database
   folder, a service never imports a router. **Rule 3 and the package
   direction `shared <- org <- desktop and api`:** shared imports no package, org
   imports shared alone, embeddings imports no app package, the server and the

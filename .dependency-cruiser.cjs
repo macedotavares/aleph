@@ -85,7 +85,7 @@ module.exports = {
     {
       name: 'routers-not-db',
       severity: 'error',
-      comment: 'Rule 2: a tRPC router routes. It calls service functions and never the database.',
+      comment: 'Rule 2: a router routes. Its handlers call service functions and never the database.',
       from: { path: '^packages/api/src/routers/', ...shipped },
       to: { path: '^packages/api/src/db/' },
     },
@@ -129,7 +129,7 @@ module.exports = {
     {
       name: 'desktop-not-api',
       severity: 'error',
-      comment: 'Two layers: the client reaches the server through tRPC, never by import.',
+      comment: 'Two layers: the client reaches the server through its HTTP API, never by import.',
       from: { path: pkg('desktop'), ...shipped },
       to: { path: [pkg('api')] },
     },
