@@ -24,6 +24,7 @@ import {
   RING_WIDTH,
   SEARCH_NODE_ALPHA,
 } from './graph-gl.js'
+import { layOutLineMarks } from './graph-line-paint.js'
 import { mixRgba, type ColorChannels, type GraphPaints } from './graph-paints.js'
 import { NO_PAINT, screenMeasures, type GraphCamera, type GraphScene, type GraphViewport } from './graph-scene.js'
 
@@ -160,6 +161,10 @@ export function paintOverlay(
     shown.sort((a, b) => Number(scene.rank[a]) - Number(scene.rank[b]))
     shown.length = MOST_LABELS
   }
+  // What the lines on screen say, zoomed in, under the labels and the veil.
+  const marks = layOutLineMarks(scene, camera, view)
+  marks?.paint(ctx, false, paints, channels)
+  ctx.textAlign = 'center'
   for (const i of shown) label(i, isMarked(i) ? paints.accent : paints.inkMuted, nodeAlpha(i) * labelAlphaOf(i))
 
   // 2. The node veil.
@@ -197,6 +202,7 @@ export function paintOverlay(
     }
     ctx.setLineDash(NO_DASH)
     screenSpace()
+    marks?.paint(ctx, true, paints, channels)
   }
   if (scene.raisedNodes.size > 0) {
     ctx.textAlign = 'center'

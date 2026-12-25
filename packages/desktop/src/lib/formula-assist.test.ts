@@ -807,6 +807,21 @@ describe('nodes, lists and a property’s name (FX6)', () => {
     expect(fieldsAsked).toHaveLength(before)
   })
 
+  it('lists the properties of what a name LET binds stands for: every one and no @ for a list, a node’s own with it (#1709)', async () => {
+    type('=LET(r; REFS(THIS); SUM(r[Pr')
+    expect(fieldsAsked[0]).toMatchObject({ of: 'all', own: false, query: 'Pr' })
+    fieldsAsked[0]?.answer.resolve([{ id: PRICE, name: 'Price', type: 'number' }])
+    await settle()
+    expect(assist.key('Enter', false)).toBe(true)
+    expect(serializeEditorDOM(el)).toBe(`=LET(r; REFS(THIS); SUM(r[${formatOrgLink(PRICE, 'Price')}]`)
+    type('=LET(n; PARENT; n[Pr')
+    expect(fieldsAsked[1]).toMatchObject({ of: 'parent', own: true, query: 'Pr' })
+    fieldsAsked[1]?.answer.resolve([{ id: PRICE, name: 'Price', type: 'number' }])
+    await settle()
+    expect(assist.key('Enter', false)).toBe(true)
+    expect(serializeEditorDOM(el)).toBe(`=LET(n; PARENT; n[@${formatOrgLink(PRICE, 'Price')}]`)
+  })
+
   it('tells the empty list of every property from a node’s, and opens none for [@ where a name goes or for a word typed there', async () => {
     type('=REFS(THIS;[')
     fieldsAsked[0]?.answer.resolve([])

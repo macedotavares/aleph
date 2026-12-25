@@ -177,6 +177,7 @@ type TextKey =
   | 'propValuesMode' | 'propSetBy' | 'propDefault' | 'propInverse' | 'kind' | 'clipPlace' | 'clipDocument'
   | 'origin' | 'changedBy' | 'madeAt' | 'geo' | 'radius' | 'role' | 'queryJson' | 'trailFrom' | 'trailTo'
   | 'viewSort' | 'viewGroup' | 'viewFilter' | 'viewWhere' | 'viewShow' | 'viewLayout' | 'viewPicture' | 'templateTag' | 'templateSourceId'
+  | 'viewNumbered'
   | 'propertyOf' | 'color' | 'icon' | 'cover' | 'builtHash' | 'textBy'
 
 /**
@@ -210,6 +211,8 @@ const TEXT_KEYS: Readonly<Record<string, TextKey>> = {
   ':LAYOUT:': 'viewLayout',
   // Where a card's picture comes from (docs/plans/page-icons-and-covers.md).
   ':CARD_PICTURE:': 'viewPicture',
+  // The rows under the list show their numbers (docs/plans/numbered-rows.md).
+  ':NUMBERED:': 'viewNumbered',
   // A node's icon and cover (docs/plans/page-icons-and-covers.md).
   ':ICON:': 'icon',
   ':COVER:': 'cover',

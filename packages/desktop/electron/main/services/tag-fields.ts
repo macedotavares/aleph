@@ -101,7 +101,7 @@ export function ensureFieldRow(db: Database, field: FieldAddress, now: number): 
   // A node holds one live field of a name: a loose field or a live field's row of the name refuses it. A field
   // in the Trash holds no name, so its row stays beside the new one (backlog #1374).
   if (statement(db, LIVE_NAME_ON_NODE).get(field.blockId, name) !== undefined) {
-    throw AppError.invalidInput(`Another field on this block is called "${name}".`)
+    throw AppError.invalidInput(`Another property on this node is called "${name}".`)
   }
   const source = isBoundOn(db, field.blockId, field.propertyId) ? 'tag' : 'adhoc'
   statement(

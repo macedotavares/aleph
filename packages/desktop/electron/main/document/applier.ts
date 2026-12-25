@@ -49,6 +49,7 @@ import { listIn, recordIn, rowsIn, same, sameEntries, sameRecord } from './doc-r
 import type { Loro } from './loro.js'
 import { NOT_KEPT, OWN, SETTINGS, SETTINGS_BY_TABLE, ownerOf, type BlockRecord, type DocumentReader, type SettingsRow, type SettingsTable } from './reader.js'
 import type { BucketStore, Projection } from './store.js'
+import { noteStranded } from './stranded.js'
 import { TakenBuiltRows } from './taken-built-rows.js'
 import { recordHash } from './translator.js'
 
@@ -135,6 +136,11 @@ const LINK = /\[\[id:([^\][]+)\]\]/gu
 /** The document's side: each record, list and settings row as its bucket holds it now. */
 export class DocumentSide {
   constructor(private readonly store: BucketStore) {}
+
+  /** `gone` is about to leave the index `db`: what stands under it is written down first (`stranded.ts`). */
+  dropping(db: Database, gone: readonly string[]): void {
+    noteStranded(db, this.store, gone)
+  }
 
   /** `id`'s bucket, the least used going past the cache's size: a whole read keeps no more loaded than a write. */
   private doc(id: string): Loro.LoroDoc {
@@ -337,7 +343,9 @@ export class Applier {
     reader.begin()
     const gone = unkept.filter(id => reader.block(id) !== null && reader.calendarDepth(id) === null)
     for (const ref of valueTargets(db, gone)) named.add(ref)
-    // A row standing under a block gone loses that place with it: the merge's upkeep files one left with none (#1875).
+    // A row standing under a block gone loses that place with it: one left with none goes to the Trash as the take ends
+    // (`stranded.ts`, #1956), and the filing of one with another place follows (#1875).
+    this.side.dropping(db, gone)
     const under = statement(db, 'SELECT block_id FROM placements WHERE parent_id = ?', { pluck: true })
     for (const id of gone) for (const child of under.all(id) as string[]) placed.add(child)
     for (const id of gone) this.drop(id)

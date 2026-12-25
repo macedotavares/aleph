@@ -8,11 +8,12 @@ import { HOME_BLOCK_ID,
   TAGS_BLOCK_ID,
   type ActivityReport,
   type ActivityVia, dateOfId, present,
-  now } from '@aleph/shared'
+  now, nowDate, weekStartOf } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { readCalendarContinuous } from '../hooks/useCalendarView.js'
 import { closeWindow } from '../lib/ipc.js'
 import { historyScope } from '../lib/history-scope.js'
+import { isoOf } from '../lib/day-stream.js'
 import { reportActivity } from '../services/activity.js'
 import { splitRowSpan } from '../hooks/useRowFocusLog.js'
 import { MOTION } from '../lib/motion.js'
@@ -23,6 +24,12 @@ export type Section = 'home' | 'calendar' | 'library' | 'tags' | 'properties' | 
 
 export type AppView =
   | { type: 'section'; section: Section; focusBlockId?: string }
+  /**
+   * The weekly review (docs/plans/weekly-review.md): the week that starts on
+   * `week`, a Monday's date, or this week for null, which moves on with the
+   * days.
+   */
+  | { type: 'review'; week: string | null }
   | {
       type: 'block'
       rootId: string
@@ -59,6 +66,8 @@ interface NavigationContextValue {
   activeSection: Section | null
   navigateToSection: (section: Section, opts?: { resetToRoot?: boolean }) => void
   navigateToGraphFocused: (blockId: string) => void
+  /** Opens the weekly review on the week of `week`, this week for null. */
+  navigateToReview: (week: string | null) => void
   /** Opens the answer to "connect X to Y" as a page (TQ1). */
   navigateToTag: (tag: string) => void
   /**
@@ -147,6 +156,7 @@ function sectionForRoot(rootId: string): Section {
  * (docs/plans/library-out-of-paths.md, §1).
  */
 function sectionOf(view: AppView): Section | null {
+  if (view.type === 'review') return null
   if (view.type === 'section') return view.section
   if ((view.rootId === LIBRARY_BLOCK_ID || view.rootId === FAVORITES_BLOCK_ID) && view.pathFrom > 0) return null
   return sectionForRoot(view.rootId)
@@ -155,6 +165,8 @@ function sectionOf(view: AppView): Section | null {
 /** The page's node, for the activity log: the hoisted block, a section's anchor, the graph's focus. */
 function viewReport(view: AppView, via: ActivityVia): ActivityReport {
   const at = now()
+  // The review is no page: the log counts no time on it.
+  if (view.type === 'review') return { kind: 'view', at, via, block: null }
   if (view.type === 'block') {
     return { kind: 'view', at, via, block: view.blockId, stack: view.hoistStack, pathFrom: view.pathFrom }
   }
@@ -234,6 +246,7 @@ type StartViewTransition = (update: () => Promise<void>) => { finished: Promise<
 
 function isSameView(a: AppView, b: AppView): boolean {
   if (a.type !== b.type) return false
+  if (a.type === 'review' && b.type === 'review') return a.week === b.week
   if (a.type === 'section' && b.type === 'section') {
     if (a.section !== b.section) return false
     // Two graph views with different focus targets are distinct so the
@@ -554,6 +567,12 @@ export function NavigationProvider({
 
   const navigateToGraphFocused = useCallback((blockId: string) => {
     pushView({ type: 'section', section: 'graph', focusBlockId: blockId }, 'graph')
+  }, [pushView])
+
+  // Another week cross-fades as another section does.
+  const navigateToReview = useCallback((week: string | null) => {
+    const thisWeek = weekStartOf(isoOf(nowDate()))
+    pushView({ type: 'review', week: week === null || weekStartOf(week) >= thisWeek ? null : weekStartOf(week) }, 'section', { fade: true })
   }, [pushView])
 
   // A tag page IS the tag block, hoisted in the ordinary outliner
@@ -892,6 +911,7 @@ export function NavigationProvider({
     activeSection,
     navigateToSection,
     navigateToGraphFocused,
+    navigateToReview,
     navigateToTag,
     navigateToBlock,
     jumpToBlock,
@@ -912,7 +932,7 @@ export function NavigationProvider({
     hasClosedTab,
   }), [
     view, lastMove, activeSection, navigateToSection,
-    navigateToGraphFocused, navigateToTag, navigateToBlock, jumpToBlock, navigateBack, navigateForward,
+    navigateToGraphFocused, navigateToReview, navigateToTag, navigateToBlock, jumpToBlock, navigateBack, navigateForward,
     canGoBack, canGoForward, crossFade, tabSummaries, activeTabId, aheadTabId, openInNewTab, switchTab,
     closeTab, cycleTab, reorderTabs, reopenTab, hasClosedTab,
   ])

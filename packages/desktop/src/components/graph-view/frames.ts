@@ -187,11 +187,13 @@ export function installFrames(run: GraphRun): () => void {
     const view = fitCanvas()
     // The far view's links catching up ask for the next frame too.
     const catchingUp = layer.draw(run.camera, view, run.paints, now)
+    run.settleMarks()
     paintOverlay(ctx, scene, run.camera, view, { paints: run.paints, channels })
+    const marking = run.advanceMarks(now)
     auditFrame()
     // A frame the layout painted moves the badge: none is asked for it alone.
     if (run.layoutBegan !== 0 || run.shownPercent !== null) run.showProgress(now)
-    const more = fading || catchingUp || laying || run.framing
+    const more = fading || marking || catchingUp || laying || run.framing
     // The frame behind the bars (lib/backdrop-mirror.ts): copied as the
     // scene comes to rest, and on each frame a view's fade draws, in the
     // task that drew the GPU's canvas, which keeps its picture till then.
@@ -214,6 +216,7 @@ export function installFrames(run: GraphRun): () => void {
     void document.fonts.ready.then(() => {
       if (!run.alive) return
       run.forgetMeasures()
+      run.forgetMarks()
       run.placeLabels()
     })
   }

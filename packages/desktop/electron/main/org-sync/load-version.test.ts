@@ -197,7 +197,10 @@ import { listWholeFolder, readOrgTexts } from '../workspace-folder.js'
 // subtree holds, loads as a row holding the link, where 60 made it a placement of the node: the check a mention made a
 // clone meets climbs through the field of a node with no row of its own (`standsBelow`). The corpus holds no such row,
 // so the digest stays.
-const RECORDED = { version: 63, digest: 'c3d5f2881a83ef40' }
+// Version 64 reads a list's `:NUMBERED: t` (docs/plans/numbered-rows.md), which a load before it took for a
+// property of the person's called NUMBERED and left out; the view's row holds it. It was built as 62 on the cloud's
+// branch, and main had taken 63 by the time it merged, so 62 was never a load's version.
+const RECORDED = { version: 64, digest: '0f3d209490e33636' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 
