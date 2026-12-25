@@ -17,6 +17,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "oracle": "tsx scripts/formula-oracle.ts",
+    "row-text-golden": "tsx scripts/row-text-golden.ts",
     "unicode-table": "tsx scripts/unicode-table.ts"
   },
   "dependencies": {

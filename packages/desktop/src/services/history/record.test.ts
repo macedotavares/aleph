@@ -276,9 +276,10 @@ describe('a setting changed', () => {
 })
 
 describe('a field’s values', () => {
-  it('a value removed records the node it named and whether it went to the Trash', async () => {
-    method('removePropertyValue', { trashed: true })
-    await recordRemovePropertyValue('v', { id: 'f', blockId: 'a', propertyId: 'p' }, 'text', 'node')
+  // Backlog #2000: the value as the main process held it, whatever the window had read of it.
+  it('a value removed records the value the main process answers with, and the node it put in the Trash', async () => {
+    method('removePropertyValue', { removed: { field: { id: 'f', blockId: 'a', propertyId: 'p' }, value: 'text', refBlockId: 'node' }, trashed: 'node' })
+    expect(await recordRemovePropertyValue('v')).toBe(true)
     expect(raw['removePropertyValue']).toHaveBeenCalledWith('v', true)
     expect(ran[0]?.[0]).toEqual({
       kind: 'removePropertyValue',
@@ -286,8 +287,14 @@ describe('a field’s values', () => {
       field: { id: 'f', blockId: 'a', propertyId: 'p' },
       value: 'text',
       refBlockId: 'node',
-      trashed: true,
+      trashed: 'node',
     })
+  })
+
+  it('a value gone already records nothing', async () => {
+    method('removePropertyValue', { removed: null, trashed: null })
+    expect(await recordRemovePropertyValue('v')).toBe(false)
+    expect(ran).toEqual([])
   })
 
   it('values reordered records the order before and after', async () => {

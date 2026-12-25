@@ -441,6 +441,15 @@ under this rule the gates session commits it alone. The rule changes no
 mechanism: a write to a protected file still needs the override, so the gates
 session runs with it.
 
+A new test step or job in a pull-request workflow that already runs
+contributors' code is the gates session's to decide, as long as the workflow
+keeps its trigger, its permissions and its secrets (the user's word,
+2026-12-25). Such a step gives a contributor's code no reach that the
+workflow's other steps don't already give it. A new workflow, and a change to
+a trigger, a permission or a secret, still go to the user. The unit
+workflow's `instance-image` job (N3, 4e7f5ba02) was the last of these steps to
+go to the user, and his yes of the same day drew this line.
+
 **`PostToolUse`: what remains.** After an edit to a TypeScript file under
 `packages/`, ESLint (the frozen violations stay silent) and the Prettier check
 run on that file, and the file's length is held against its ceiling. A clean

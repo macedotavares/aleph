@@ -17,6 +17,7 @@
 
 import { inlineFormulaSpans, linkEndAt } from '../link-spans.js'
 import { isPost, isPre, isSpace, ZWSP, ZWSP_RE } from '../org-code.js'
+import { LinkScan } from '../text-scan.js'
 import type { FormulaOptions } from '../types/formula.js'
 import { canonicalFormula, displayFormula } from './canonical.js'
 import { withoutEscapes } from './stored.js'
@@ -25,9 +26,10 @@ import { withoutEscapes } from './stored.js'
 function mapBody(body: string, text: (stretch: string) => string, link: (written: string) => string): string {
   let out = ''
   let at = 0
+  const scan = new LinkScan(body)
   let i = body.indexOf('[[')
   while (i >= 0) {
-    const end = linkEndAt(body, i)
+    const end = linkEndAt(body, i, scan)
     if (end === null) {
       i = body.indexOf('[[', i + 1)
       continue
@@ -193,9 +195,10 @@ function spansOf(s: string, atoms: Spans, aleph: boolean): Span[] {
 /** The id, file and web links of `s`, each `[start, end)`. */
 function linksOf(s: string): Array<[number, number]> {
   const links: Array<[number, number]> = []
+  const scan = new LinkScan(s)
   let i = s.indexOf('[[')
   while (i >= 0) {
-    const end = linkEndAt(s, i)
+    const end = linkEndAt(s, i, scan)
     if (end !== null) links.push([i, end])
     i = s.indexOf('[[', end ?? i + 1)
   }

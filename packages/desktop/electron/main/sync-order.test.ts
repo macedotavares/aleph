@@ -227,3 +227,103 @@ describe('a computer that opens before the device file naming what it finds', ()
     }, 120_000)
   }
 })
+
+describe('a log that arrives before the file its writer saved with it (#1454)', () => {
+  let sync: FolderSync | null = null
+  afterEach(() => sync?.stop())
+
+  it('holds the file back on the computer that reads it until the writer’s file arrives, then holds nothing back', async () => {
+    const dirs = [join(root, 'copy-a'), join(root, 'copy-b')] as const
+    for (const d of dirs) mkdirSync(d, { recursive: true })
+    writeFolderText(dirs[0], ORG)
+    sync = new FolderSync(dirs, 0, root)
+    sync.step()
+    const at = async (name: string, dir: string) => {
+      const s = createWorkspaceSession(join(root, `app-${name}`), 'build-1')
+      s.open({ path: join(dir, 'home.org'), dir, status: 'ready' })
+      open.push(s)
+      await watchArmed(dir)
+      return s
+    }
+    const homeIn = (i: 0 | 1) => readFileSync(join(dirs[i], 'home.org'), 'utf8')
+    const a = await at('a', dirs[0])
+    sync.step()
+    sync.start()
+    const b = await at('b', dirs[1])
+    typeOn(a, NOTE, 'Typed on the first')
+    await until(() => a.writesFiles() && !b.writesFiles())
+    await until(() => homeIn(1).includes('Typed on the first') && has(b, 'Typed on the first'))
+    const ahead = () => ctxOf(b).db.prepare('SELECT path FROM org_files_ahead ORDER BY path').pluck().all() as string[]
+    const recorded = () => ctxOf(b).db.prepare("SELECT blob FROM org_files WHERE path = 'home.org'").pluck().get() as string | undefined
+    await until(() => recorded() === blobId(splitWrittenMark(homeIn(1)).body))
+    expect(ahead()).toEqual([])
+
+    // The first types again, and the service brings its log and device file before its home.org: the second
+    // takes the edit, and its save finds its render apart from the file it last recorded, so it holds the file back.
+    sync.held = (path) => path === 'home.org'
+    typeOn(a, OTHER, 'Typed again on the first')
+    await until(() => homeIn(0).includes('Typed again on the first') && has(b, 'Typed again on the first'))
+    await until(() => ahead().includes('home.org'))
+    expect(homeIn(1)).not.toContain('Typed again on the first')
+
+    // The writer's file arrives, the text the second renders: once the second records it, nothing is held back.
+    sync.held = () => false
+    await until(() => homeIn(1) === homeIn(0))
+    await until(() => recorded() === blobId(splitWrittenMark(homeIn(1)).body))
+    expect(ahead()).toEqual([])
+    expect(b.writesFiles()).toBe(false)
+  }, 60_000)
+})
+
+describe('a file held back on the computer that reads it, across a relaunch (#2007)', () => {
+  let sync: FolderSync | null = null
+  afterEach(() => sync?.stop())
+
+  it('holds nothing back once the writer’s file arrives holding the render its save made before it quit', async () => {
+    const dirs = [join(root, 'copy-a'), join(root, 'copy-b')] as const
+    for (const d of dirs) mkdirSync(d, { recursive: true })
+    writeFolderText(dirs[0], ORG)
+    sync = new FolderSync(dirs, 0, root)
+    sync.step()
+    const at = async (name: string, dir: string) => {
+      const s = createWorkspaceSession(join(root, `app-${name}`), 'build-1')
+      s.open({ path: join(dir, 'home.org'), dir, status: 'ready' })
+      open.push(s)
+      await watchArmed(dir)
+      return s
+    }
+    const homeIn = (i: 0 | 1) => readFileSync(join(dirs[i], 'home.org'), 'utf8')
+    const a = await at('a', dirs[0])
+    sync.step()
+    sync.start()
+    let b = await at('b', dirs[1])
+    typeOn(a, NOTE, 'Typed on the first')
+    await until(() => a.writesFiles() && !b.writesFiles())
+    await until(() => homeIn(1).includes('Typed on the first') && has(b, 'Typed on the first'))
+    const ahead = () => ctxOf(b).db.prepare('SELECT path FROM org_files_ahead ORDER BY path').pluck().all() as string[]
+    const recorded = () => ctxOf(b).db.prepare("SELECT blob FROM org_files WHERE path = 'home.org'").pluck().get() as string | undefined
+    await until(() => recorded() === blobId(splitWrittenMark(homeIn(1)).body))
+
+    // The first types again, and its log crosses ahead of its home.org: the second holds the file back.
+    sync.held = (path) => path === 'home.org'
+    typeOn(a, OTHER, 'Typed again on the first')
+    await until(() => homeIn(0).includes('Typed again on the first') && has(b, 'Typed again on the first'))
+    await until(() => ahead().includes('home.org'))
+
+    // The second quits and opens again, the file still held back, and still away.
+    open.splice(open.indexOf(b), 1)
+    b.close()
+    b = await at('b', dirs[1])
+    await until(() => has(b, 'Typed again on the first'))
+    expect(ahead()).toEqual(['home.org'])
+    expect(homeIn(1)).not.toContain('Typed again on the first')
+
+    // The writer's file arrives, holding what the second's save rendered before it quit: the mark goes.
+    sync.held = () => false
+    await until(() => homeIn(1) === homeIn(0))
+    await until(() => recorded() === blobId(splitWrittenMark(homeIn(1)).body))
+    await until(() => ahead().length === 0, 5000).catch(() => undefined)
+    expect(ahead()).toEqual([])
+    expect(b.writesFiles()).toBe(false)
+  }, 90_000)
+})

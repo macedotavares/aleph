@@ -82,7 +82,7 @@ const VIEWS: Array<BlockView | null> = [
   { sort: { by: 'created', propertyId: null, desc: true }, groupPropertyId: null, hideDone: false, showFields: null, showPath: false },
   { sort: { by: 'edited', propertyId: null, desc: false }, groupPropertyId: null, hideDone: true, showFields: null, showPath: false },
   { sort: null, groupPropertyId: null, hideDone: true, showFields: null, showPath: false },
-  { sort: { by: 'field', propertyId: STATUS, desc: false }, groupPropertyId: DIRECTOR, hideDone: false, showFields: null, showPath: false },
+  { sort: { by: 'field', propertyId: STATUS, desc: false }, groupPropertyId: DIRECTOR, hideDone: false, showFields: null, showPath: false, numbered: true },
   { sort: null, groupPropertyId: null, hideDone: false, showFields: [STATUS], showPath: false },
 ]
 

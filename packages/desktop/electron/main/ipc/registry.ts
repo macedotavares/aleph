@@ -19,6 +19,7 @@ import {
   type CaptureDraft,
   type ClearedTemplateMark,
   type FormulaSlotShape,
+  type GraphLineFilter,
   type GraphPlaces,
   type HiddenBlockField,
   type KeepTrailRequest,
@@ -85,6 +86,7 @@ import * as nodeSources from '../services/node-sources.js'
 import * as fieldFormula from '../services/field-formula.js'
 import * as graphFind from '../services/graph-find.js'
 import * as graphKept from '../services/graph-kept.js'
+import * as graphLines from '../services/graph-lines.js'
 import { saveGraphPlaces } from '../services/graph-place-saves.js'
 import { changeSeq, everythingSeq } from './graph-changed.js'
 import * as assetWidths from '../services/asset-widths.js'
@@ -92,6 +94,7 @@ import * as trash from '../services/trash.js'
 import * as valueRemoval from '../services/value-removal.js'
 import * as selectionFields from '../services/selection-fields.js'
 import * as trashView from '../services/trash-view.js'
+import * as weekReviews from '../services/week-review.js'
 import * as tagContainers from '../services/tag-containers.js'
 import * as tagColors from '../services/tag-colors.js'
 import * as nodeLooks from '../services/node-looks.js'
@@ -303,7 +306,7 @@ const UNCHECKED: Record<string, Handler> = {
   },
   get_missing_required_props: (c, x) => tagSchema.getMissingRequiredProps(c, a(x, 'blockId'), a(x, 'tag')),
   get_block_properties: (c, x) => blockProperties.getBlockProperties(c, a(x, 'blockId')),
-  // A field given by hand, before its first value (Add field…, docs/plans/ad-hoc-keys.md).
+  // A field given by hand, before its first value (Add property…, docs/plans/ad-hoc-keys.md).
   get_empty_field: (c, x) => blockProperties.getEmptyField(c, a(x, 'blockId'), a(x, 'propertyId')),
   // The named sections under a block's Properties (inverse relations).
   get_inverse_relations: (c, x) => entriesWindow.readInverseRelationsKept(c, a(x, 'blockId'), a(x, 'limit'), (x as { withMade?: boolean }).withMade === true),
@@ -336,6 +339,9 @@ const UNCHECKED: Record<string, Handler> = {
     selectionFields.undoSetFieldOnBlocks(c, a<SetFieldReceipt>(x, 'receipt'))
   },
   remove_property_value: (c, x) => valueRemoval.removeValue(c, a(x, 'valueId'), a<boolean | undefined>(x, 'trashNode') === true),
+  take_values_back: (c, x) => {
+    valueRemoval.takeValuesBack(c, a<string[]>(x, 'valueIds'))
+  },
   restore_removed_value: (c, x) => valueRemoval.restoreRemovedValue(c, a(x, 'field'), a(x, 'value'), a(x, 'refBlockId'), a(x, 'trashed')),
   hide_block_field: (c, x) =>
     valueRemoval.hideBlockField(c, a(x, 'blockId'), a<string | null>(x, 'propertyId'), a<string | null | undefined>(x, 'key') ?? null),
@@ -520,6 +526,8 @@ const UNCHECKED: Record<string, Handler> = {
   // --- graph ----------------------------------------------------------------
   open_graph: (c) => graphKept.openGraph(c, changeSeq()),
   graph_names: (c, x) => graphKept.graphNames(c, a<number[]>(x, 'slots')),
+  graph_lines: (c, x) => graphLines.graphLines(c, a<number[]>(x, 'slots')),
+  graph_lines_whole: (c, x) => graphLines.graphLinesWhole(c, a<GraphLineFilter>(x, 'filter')),
   graph_slots: (c, x) => graphKept.graphSlots(c, a<string[]>(x, 'ids')),
   find_graph_nodes: (c, x) => graphFind.findGraphNodes(c, a(x, 'query')),
   get_graph_membership: (c, x) => graphKept.getGraphMembership(c, a(x, 'ids')),
@@ -579,6 +587,10 @@ const UNCHECKED: Record<string, Handler> = {
   get_record_activity: (c) => c.activity?.isRecording() ?? false,
   set_record_activity: (c, x) => c.activity?.setRecording(a<boolean>(x, 'on')),
   list_recent_nodes: (c, x) => sidebar.recentNodes(c, a<number>(x, 'limit')),
+
+  // --- the weekly review (docs/plans/weekly-review.md) ----------------------
+  week_review: (c, x) => weekReviews.weekReview(c, a(x, 'week')),
+  week_review_group: (c, x) => weekReviews.weekReviewGroup(c, a(x, 'week'), a(x, 'list'), a(x, 'tag')),
 
   // --- a node's history (H2, docs/plans/history.md) ---------------------------
   // Always the live workspace's, history open or not (`ipc/index.ts`).

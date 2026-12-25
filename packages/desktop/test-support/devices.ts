@@ -6,7 +6,7 @@ import { expect } from 'vitest'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { hostTimeZone } from '@aleph/shared'
+import { hostTimeZone, present } from '@aleph/shared'
 import { openDatabase } from '../electron/main/db/index.js'
 import { loadWorkspace } from '../electron/main/org-sync/load.js'
 import { renderWorkspace } from '../electron/main/org-sync/sync.js'
@@ -17,6 +17,7 @@ import { WorkspaceDocument } from '../electron/main/document/document.js'
 import { differences, documentState, indexState } from '../electron/main/document/test-support.js'
 import { SOURCE } from './writer-workspace.js'
 import { listRowsApart } from './list-rows.js'
+import { actAs } from './seeded-sources.js'
 
 export interface Device {
   ctx: Ctx
@@ -100,6 +101,8 @@ async function devicesUnder(
   try {
     for (const [i, name] of ['a', 'b'].entries()) {
       const dir = join(root, name)
+      // In a seeded walk, its device id and its peer come from its own stream.
+      actAs(name)
       const db = openDatabase(dir)
       if (text !== null) loadWorkspace(db, text, { zone })
       const clock = { now: Date.UTC(2026, 10, 5, 12) }
@@ -119,6 +122,23 @@ async function devicesUnder(
       d.ctx.db.close()
     }
   }
+}
+
+/** `d` closed, `between` run, and opened again on the same index and app data. */
+export function reopened(d: Device, between: () => void = () => {}): void {
+  const folder = d.doc.folder.folder
+  d.doc.close()
+  between()
+  d.doc = new WorkspaceDocument(d.ctx.db, {
+    dir: present(d.dir),
+    folder,
+    zone: hostTimeZone(),
+    later: () => {},
+    now: () => d.clock.now,
+    writes: () => d.role.writes,
+  })
+  d.doc.open()
+  d.doc.settle()
 }
 
 /** What `d` wrote reaches its document and its log. */

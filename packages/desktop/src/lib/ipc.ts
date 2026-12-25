@@ -1479,7 +1479,7 @@ export async function getMissingRequiredProps(
 }
 
 export const getBlockProperties = (blockId: string) => invoke<BlockProperty[]>('get_block_properties', { blockId })
-/** A field given to a node by hand, before its first value (Add field…, docs/plans/ad-hoc-keys.md). */
+/** A field given to a node by hand, before its first value (Add property…, docs/plans/ad-hoc-keys.md). */
 export const getEmptyField = (blockId: string, propertyId: string) => invoke<BlockProperty | null>('get_empty_field', { blockId, propertyId })
 
 export async function addPropertyValue(
@@ -1512,9 +1512,10 @@ export async function rebindPropertyValueRef(
 }
 
 /**
- * Remove a value. With `trashNode` (the user's removal), the node it named
- * goes to the Trash with it when it lived only in the field and held
- * something; the answer names it.
+ * Remove a value, answered with the value as it stood (none when it was gone
+ * already). With `trashNode` (the user's removal), the node it named goes to
+ * the Trash with it when it lived only in the field and held something;
+ * without it, only when it held rows. The answer names it.
  */
 export async function removePropertyValue(valueId: string, trashNode = false): Promise<RemovedValue> {
   return invoke<RemovedValue>('remove_property_value', { valueId, trashNode })
@@ -1617,7 +1618,7 @@ export async function searchFieldCandidates(tag: string, query: string): Promise
   return invoke<FieldCandidates>('search_field_candidates', { tag, query })
 }
 
-/** `+ Add field` / `+ Add template content`: an empty row in the container. */
+/** `+ Add property` / `+ Add template content`: an empty row in the container. */
 export async function addTagSlotRow(tagBlockId: string, kind: TagContainerKind): Promise<AddedTagSlotRow> {
   return invoke<AddedTagSlotRow>('add_tag_slot_row', { tagBlockId, kind })
 }

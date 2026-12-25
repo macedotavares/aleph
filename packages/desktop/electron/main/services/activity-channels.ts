@@ -243,6 +243,7 @@ export const CHANNELS: Record<string, ChannelUse> = {
   set_date_property_value: about(x => ({ value: x['valueId'] })),
   can_tick: READ,
   remove_property_value: about(x => ({ value: x['valueId'] })),
+  take_values_back: about(x => ({ values: x['valueIds'] })),
   restore_removed_value: RECEIPT,
   hide_block_field: on('blockId', x => ({ property: x['propertyId'] })),
   show_block_field: on('blockId', x => ({ property: x['propertyId'] })),
@@ -359,6 +360,8 @@ export const CHANNELS: Record<string, ChannelUse> = {
   // --- graph: positions are the graph's layout, kept as collapse is ---------
   open_graph: READ,
   graph_names: READ,
+  graph_lines: READ,
+  graph_lines_whole: READ,
   graph_slots: READ,
   find_graph_nodes: READ,
   get_graph_membership: READ,
@@ -397,6 +400,8 @@ export const CHANNELS: Record<string, ChannelUse> = {
   get_record_activity: READ,
   set_record_activity: UPKEEP,
   list_recent_nodes: READ,
+  week_review: READ,
+  week_review_group: READ,
   // A node's history (H2): opening a version reads; a Restore is an action.
   history_versions: READ,
   history_open: READ,

@@ -427,12 +427,6 @@
     "@typescript-eslint/no-dynamic-delete": {
       "count": 1
     },
-    "@typescript-eslint/no-unsafe-assignment": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unsafe-return": {
-      "count": 1
-    },
     "aleph/no-sql-interpolation": {
       "count": 2
     },
@@ -2137,9 +2131,6 @@
     "@typescript-eslint/prefer-nullish-coalescing": {
       "count": 1
     },
-    "@typescript-eslint/prefer-optional-chain": {
-      "count": 1
-    },
     "complexity": {
       "count": 5
     },
@@ -2342,9 +2333,6 @@
   },
   "packages/desktop/src/hooks/useBlockProperties.ts": {
     "max-lines-per-function": {
-      "count": 1
-    },
-    "react-hooks/exhaustive-deps": {
       "count": 1
     }
   },
@@ -2766,11 +2754,6 @@
   },
   "packages/desktop/src/lib/preview-sites.ts": {
     "@typescript-eslint/no-dynamic-delete": {
-      "count": 1
-    }
-  },
-  "packages/desktop/src/lib/property-keys.ts": {
-    "@typescript-eslint/prefer-nullish-coalescing": {
       "count": 1
     }
   },
