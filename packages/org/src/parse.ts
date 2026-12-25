@@ -57,9 +57,9 @@ function rustLines(content: string): string[] {
   return parts.map(l => (l.endsWith('\r') ? l.slice(0, -1) : l))
 }
 
-/** Rust's `trim_end()` — Unicode whitespace. */
+/** Rust's `trim_end()` — Unicode whitespace. A `\s+$` pattern is tried from each space of a long run, which costs its square (#2024). */
 function trimEnd(s: string): string {
-  return s.replace(/\s+$/u, '')
+  return s.trimEnd()
 }
 
 /** Rust's `trim_start()`. */

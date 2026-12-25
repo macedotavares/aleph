@@ -20,6 +20,7 @@
 // read a stretch of a text as if it stood alone, which is how a label is read
 // where it lies (`row-levels.ts`, #2023).
 
+import { ZWSP_RE } from './org-code.js'
 import { webLinkBounds } from './org-web-link.js'
 import { present } from './present'
 import { LinkScan } from './text-scan.js'
@@ -222,6 +223,29 @@ export function formulaWalks(content: string, scan: LinkScan): (end: number) => 
 export function linkEndWithin(content: string, i: number, end: number, scan: LinkScan): number | null {
   const past = content[i] === '[' && content[i + 1] === '[' ? linkEndAt(content, i, scan) : null
   return past !== null && past <= end ? past : null
+}
+
+/**
+ * A formula's body, the stretch of `content` from `from` to `to`, in order: its
+ * text with no zero-width space (FX5 2.8), and `[start, end)` of each link in
+ * it, which its reader reads as a level of its own.
+ */
+export function formulaBodyParts(content: string, from: number, to: number, scan: LinkScan): Array<string | [number, number]> {
+  const stretch = (a: number, b: number) => content.slice(a, b).replace(ZWSP_RE, '')
+  const parts: Array<string | [number, number]> = []
+  let at = from
+  for (let i = scan.next('[[', from); i >= 0 && i < to; ) {
+    const end = linkEndWithin(content, i, to, scan)
+    if (end === null) {
+      i = scan.next('[[', i + 1)
+      continue
+    }
+    parts.push(stretch(at, i), [i, end])
+    at = end
+    i = scan.next('[[', end)
+  }
+  parts.push(stretch(at, to))
+  return parts
 }
 
 /**
