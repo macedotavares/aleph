@@ -75,21 +75,23 @@ const opensLabel = (content: string, j: number): boolean => content.startsWith('
 /**
  * `closingOfLabel(content, from)` for every `from` of one text, read once from
  * its end, so that asking at every link of a long text reads it once (#2022).
+ * `opens` says which links inside a label it counts, for a reader with a rule
+ * of its own (`@aleph/org`'s id links, #2024).
  */
-export function labelClosers(content: string): (from: number) => number {
+export function labelClosers(content: string, opens: (content: string, j: number) => boolean = opensLabel): (from: number) => number {
   let closes: Int32Array | null = null
   return (from) => {
-    closes ??= readClosers(content)
+    closes ??= readClosers(content, opens)
     return closes[from] ?? -1
   }
 }
 
 /** At each place, what `closingOfLabel` gives from it: a link inside is stepped over to where it closes. */
-function readClosers(content: string): Int32Array {
+function readClosers(content: string, opens: (content: string, j: number) => boolean): Int32Array {
   const closes = new Int32Array(content.length + 1).fill(-1)
   const at = (j: number): number => closes[j] ?? -1
   for (let j = content.length - 1; j >= 0; j--) {
-    if (opensLabel(content, j)) {
+    if (opens(content, j)) {
       const inner = at(j + 5)
       closes[j] = inner < 0 ? -1 : at(inner + 2)
     } else closes[j] = content[j] === ']' && content[j + 1] === ']' ? j : at(j + 1)
