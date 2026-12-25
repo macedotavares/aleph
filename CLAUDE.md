@@ -141,9 +141,9 @@ Non-negotiable, even for speed or convenience.
 4. **No hardcoded environment values** in the published layer: URLs, ports, keys and
    secrets come from environment variables through one config module, each in
    `.env.example` with a description. `.env` is never committed.
-5. **A published block is signed.** It carries `author_pubkey`, an ed25519
-   `signature` over its canonical JSON, `created_at` and `updated_at`, and the
-   instance verifies the signature before storing it.
+5. **A published block is signed.** It carries its `author`'s key, the device's key, the
+   statement that vouches for the device and the device's `sig` over its canonical JSON
+   (`docs/formats/signed-block.md`); the instance checks them all before storing it.
 6. **Migrations are forward-only**, at the end of `db/migrations/index.ts` after the
    baseline (`db/schema.ts`). Never edit one or change the database by hand.
 7. **Rendering is decoupled from querying.** A new view type is a new renderer.
