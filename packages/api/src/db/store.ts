@@ -165,6 +165,39 @@ function deviceStatements(db: DatabaseSync) {
   }
 }
 
+/** The author's card as it is kept: the latest one, which the service chooses. */
+interface ProfileRow {
+  author: PublicKeyHex
+  issuedAt: string
+  fingerprint: DigestHex
+  signer: PublicKeyHex
+  device: PublicKeyHex
+  document: Uint8Array
+  receivedAt: string
+}
+
+function profileStatements(db: DatabaseSync) {
+  const read = db.prepare(
+    'SELECT author, issued_at AS issuedAt, fingerprint, signer, device, document, received_at AS receivedAt FROM profiles WHERE author = ?',
+  )
+  const put = db.prepare(
+    `INSERT INTO profiles (author, issued_at, fingerprint, signer, device, document, received_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT (author) DO UPDATE SET issued_at = excluded.issued_at, fingerprint = excluded.fingerprint, signer = excluded.signer,
+       device = excluded.device, document = excluded.document, received_at = excluded.received_at`,
+  )
+  const remove = db.prepare('DELETE FROM profiles WHERE author = ?')
+  return {
+    profileOf: (author: string) => read.get(author) as ProfileRow | undefined,
+    /** Stores an author's card over the one they had. */
+    putProfile(row: ProfileRow): void {
+      put.run(row.author, row.issuedAt, row.fingerprint, row.signer, row.device, row.document, row.receivedAt)
+    },
+    deleteProfile(author: string): void {
+      remove.run(author)
+    },
+  }
+}
+
 /** The store over an open database (`open.ts`). */
 export function makeStore(db: DatabaseSync) {
   return {
@@ -172,6 +205,7 @@ export function makeStore(db: DatabaseSync) {
     ...nameStatements(db),
     ...blockStatements(db),
     ...deviceStatements(db),
+    ...profileStatements(db),
     /** Runs `run` as one write: kept when its answer's `ok` is true, undone when it is false or `run` throws. */
     transaction<T>(run: () => { ok: boolean } & T): T {
       return inTransaction(db, run, (result) => result.ok)
@@ -181,3 +215,5 @@ export function makeStore(db: DatabaseSync) {
     },
   }
 }
+
+export type Store = ReturnType<typeof makeStore>

@@ -197,6 +197,31 @@ describe('the store’s devices and removals', () => {
   })
 })
 
+describe('the store’s cards', () => {
+  const card = (over: Partial<Parameters<typeof store.putProfile>[0]> = {}) => ({
+    author: ANA,
+    issuedAt: AT,
+    fingerprint: 'e'.repeat(64),
+    signer: ANA,
+    device: LAPTOP,
+    document: bytes('card'),
+    receivedAt: LATER,
+    ...over,
+  })
+
+  it('keep one for each author, the last one stored, until it is deleted', () => {
+    expect(store.profileOf(ANA)).toBeUndefined()
+    store.putProfile(card())
+    store.putProfile(card({ author: BEA }))
+    const later = card({ issuedAt: LATER, device: PHONE, document: bytes('later') })
+    store.putProfile(later)
+    expect(store.profileOf(ANA)).toEqual(later)
+    store.deleteProfile(ANA)
+    expect(store.profileOf(ANA)).toBeUndefined()
+    expect(store.profileOf(BEA)).toEqual(card({ author: BEA }))
+  })
+})
+
 describe('the store’s transactions', () => {
   it('keep what a run wrote when its answer is ok', () => {
     const answer = store.transaction(() => {

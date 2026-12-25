@@ -47,13 +47,11 @@ const BUILT: { words: string; tests: string[] }[] = [
       'packages/api/src/services/signed-block-vectors.test.ts',
     ],
   },
+  { words: 'handle resolution', tests: ['packages/api/src/services/handles.test.ts'] },
 ]
 
 /** A path not built yet: the words CLAUDE.md uses, and the file name that would show its first code. */
-const NOT_BUILT: { words: string; sign: RegExp }[] = [
-  { words: 'publishing and unpublishing', sign: /publish/i },
-  { words: 'handle resolution', sign: /handle/i },
-]
+const NOT_BUILT: { words: string; sign: RegExp }[] = [{ words: 'publishing and unpublishing', sign: /publish/i }]
 
 const sourceFiles = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? sourceFiles(path.join(dir, e.name)) : [path.join(dir, e.name)]))

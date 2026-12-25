@@ -28,6 +28,12 @@
     ]
   },
   {
+    "folder": "packages/api/src/test-support",
+    "forbids": [
+      "packages/desktop"
+    ]
+  },
+  {
     "folder": "packages/desktop/electron/main",
     "forbids": [
       "packages/api",

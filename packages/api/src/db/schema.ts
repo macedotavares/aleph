@@ -56,4 +56,14 @@ CREATE TABLE removals (
   received_at TEXT NOT NULL,
   PRIMARY KEY (person, device)
 ) STRICT;
+
+CREATE TABLE profiles (
+  author      TEXT PRIMARY KEY REFERENCES authors(author),
+  issued_at   TEXT NOT NULL,
+  fingerprint TEXT NOT NULL,
+  signer      TEXT NOT NULL,
+  device      TEXT NOT NULL,
+  document    BLOB NOT NULL,
+  received_at TEXT NOT NULL
+) STRICT;
 `

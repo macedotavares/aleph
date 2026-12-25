@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 1014, most imported first.
+Showing 50 of 1015, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 268 files
 - `now` (function) packages/shared/src/clock.ts, 124 files
@@ -26,6 +26,7 @@ Showing 50 of 1014, most imported first.
 - `PrimitiveType` (type) packages/shared/src/types/block.ts, 33 files
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 30 files
 - `FormulaValue` (type) packages/shared/src/types/formula.ts, 28 files
+- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 28 files
 - `SearchQuery` (interface) packages/shared/src/types/search.ts, 28 files
 - `contentToPlainText` (function) packages/shared/src/row-text.ts, 28 files
 - `nowDate` (function) packages/shared/src/clock.ts, 28 files
@@ -33,7 +34,6 @@ Showing 50 of 1014, most imported first.
 - `displayTagName` (function) packages/shared/src/tag-name.ts, 26 files
 - `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 25 files
 - `KeptFormula` (type) packages/shared/src/types/formula.ts, 25 files
-- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 25 files
 - `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 25 files
 - `BlockKind` (type) packages/shared/src/types/block.ts, 24 files
 - `BlockView` (interface) packages/shared/src/types/view.ts, 23 files
@@ -42,8 +42,8 @@ Showing 50 of 1014, most imported first.
 - `formatOrgLink` (function) packages/shared/src/org-label.ts, 23 files
 - `TEMPLATE_KIND` (const) packages/shared/src/types/block.ts, 22 files
 - `PropertyDefinition` (interface) packages/shared/src/types/block.ts, 21 files
+- `DeviceRemoval` (type) packages/shared/src/types/identity.ts, 19 files
 - `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 18 files
-- `DeviceRemoval` (type) packages/shared/src/types/identity.ts, 18 files
 - `BlockProperty` (interface) packages/shared/src/types/block.ts, 17 files
 - `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 17 files
 - `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 17 files
@@ -55,10 +55,10 @@ Showing 50 of 1014, most imported first.
 - `canonicalTagName` (function) packages/shared/src/tag-name.ts, 15 files
 - `labelOf` (function) packages/shared/src/row-text.ts, 15 files
 - `FormulaResult` (type) packages/shared/src/types/formula.ts, 14 files
+- `SignerProof` (interface) packages/shared/src/types/identity.ts, 14 files
 - `calendarLabel` (function) packages/shared/src/calendar-names.ts, 14 files
 - `GraphSnapshot` (interface) packages/shared/src/types/snapshot.ts, 13 files
 - `QUOTE_KIND` (const) packages/shared/src/types/block.ts, 13 files
-- `SignerProof` (interface) packages/shared/src/types/identity.ts, 13 files
 - `FieldAddress` (interface) packages/shared/src/types/block.ts, 12 files
 - `ListWindow` (interface) packages/shared/src/types/list-window.ts, 12 files
 
@@ -109,21 +109,23 @@ Showing 40 of 125, most imported first.
 
 ## packages/api
 
-Showing 13 of 13, most imported first.
+Showing 15 of 22, most imported first.
 
+- `ServiceResult` (type) packages/api/src/services/result.ts, 2 files
+- `Store` (type) packages/api/src/db/store.ts, 2 files
+- `accept` (const) packages/api/src/services/result.ts, 2 files
+- `aheadOfClock` (const) packages/api/src/services/documents.ts, 2 files
+- `bytesOf` (const) packages/api/src/services/documents.ts, 2 files
+- `documentIn` (const) packages/api/src/services/documents.ts, 2 files
 - `inTransaction` (function) packages/api/src/db/transaction.ts, 2 files
+- `refuse` (const) packages/api/src/services/result.ts, 2 files
 - `router` (const) packages/api/src/trpc.ts, 2 files
 - `ApiRequest` (type) packages/api/src/trpc.ts, 1 file
 - `ApiResponse` (type) packages/api/src/trpc.ts, 1 file
 - `BASELINE_SCHEMA` (const) packages/api/src/db/schema.ts, 1 file
 - `BASELINE_VERSION` (const) packages/api/src/db/schema.ts, 1 file
-- `appRouter` (const) packages/api/src/routers/_app.ts, 1 file
-- `blocksRouter` (const) packages/api/src/routers/blocks.ts, 1 file
-- `blocksService` (const) packages/api/src/services/blocks.ts, 1 file
-- `config` (const) packages/api/src/config.ts, 1 file
-- `createContext` (function) packages/api/src/trpc.ts, 1 file
-- `publicProcedure` (const) packages/api/src/trpc.ts, 1 file
-- `runMigrations` (function) packages/api/src/db/migrations/index.ts, 1 file
+- `InstanceSettings` (interface) packages/api/src/services/settings.ts, 1 file
+- `Signers` (type) packages/api/src/services/signers.ts, 1 file
 
 ## packages/embeddings
 

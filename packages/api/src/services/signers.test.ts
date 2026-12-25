@@ -1,0 +1,105 @@
+import { canonicalJson, makeDeviceStatement } from '@aleph/identity'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { openDatabase } from '../db/open.js'
+import { makeStore } from '../db/store.js'
+import { ana, anaDesktop, anaLaptop, bea, beaLaptop, removalOf, VOUCHED } from '../test-support/parties.js'
+import { makeSigners } from './signers.js'
+
+const AT = Date.parse('2026-12-24T12:00:00Z')
+const MINUTE = 60_000
+
+let store = makeStore(openDatabase(':memory:'))
+let signers = makeSigners(store)
+
+beforeEach(() => {
+  store = makeStore(openDatabase(':memory:'))
+  signers = makeSigners(store)
+  // Ana is known as an author, and Bea by a computer that signed something kept here.
+  store.addAuthor(ana.key, '2026-12-23T10:00:00Z')
+  signers.noteDevice(beaLaptop.proof, AT)
+})
+
+const refused = (code: string) => ({ ok: false, error: { code } })
+const stored = { ok: true, value: { result: 'stored' } }
+const laptop = { person: ana.key, device: anaLaptop.key }
+const removal = removalOf(anaLaptop, AT - 60 * MINUTE)
+
+describe('storing a removal', () => {
+  it('stores a known person’s removal once, and keeps the first', () => {
+    expect(signers.storeRemoval(laptop, removal, AT)).toEqual(stored)
+    expect(signers.storeRemoval(laptop, removal, AT)).toEqual({ ok: true, value: { result: 'unchanged' } })
+    expect(signers.storeRemoval(laptop, removalOf(anaLaptop, AT), AT)).toEqual({ ok: true, value: { result: 'unchanged' } })
+    expect(signers.removalsFor({ signer: anaLaptop.proof })).toEqual([removal])
+  })
+
+  it('takes one for a person known only by a computer that signed here', () => {
+    expect(signers.storeRemoval({ person: bea.key, device: beaLaptop.key }, removalOf(beaLaptop, AT), AT)).toEqual(stored)
+  })
+
+  it('refuses one for a person nobody has seen', () => {
+    store = makeStore(openDatabase(':memory:'))
+    signers = makeSigners(store)
+    expect(signers.storeRemoval(laptop, removal, AT)).toEqual(refused('not-registered'))
+    expect(store.removalAt(ana.key, anaLaptop.key)).toBeUndefined()
+  })
+
+  it.each([
+    ['another device', { person: ana.key, device: anaDesktop.key }],
+    ['another person', { person: bea.key, device: anaLaptop.key }],
+  ])('refuses one whose path names %s', (_what, path) => {
+    expect(signers.storeRemoval(path, removal, AT)).toEqual(refused('address-mismatch'))
+  })
+
+  it('refuses a statement of another purpose, and a removal whose signature fails', () => {
+    const vouching = makeDeviceStatement(ana.seed, anaLaptop.key, VOUCHED)
+    expect(signers.storeRemoval(laptop, vouching, AT)).toEqual(refused('bad-statement'))
+    expect(signers.storeRemoval(laptop, { ...removal, issued_at: '2026-12-02T09:00:00Z' }, AT)).toEqual(refused('bad-statement'))
+    expect(store.removalAt(ana.key, anaLaptop.key)).toBeUndefined()
+  })
+
+  it.each([null, 'a removal', {}])('refuses %j, which has no statement’s shape', (body) => {
+    expect(signers.storeRemoval(laptop, body, AT)).toEqual(refused('malformed'))
+  })
+
+  it('refuses one that a reader would lose part of, though its signature holds', () => {
+    const held = JSON.parse('{ "__proto__": 1 }') as object
+    expect(signers.storeRemoval(laptop, { ...removal, ...held }, AT)).toEqual(refused('malformed'))
+  })
+
+  it('refuses one dated more than five minutes ahead, and takes one five minutes ahead', () => {
+    expect(signers.storeRemoval(laptop, removalOf(anaLaptop, AT + 6 * MINUTE), AT)).toEqual(refused('ahead-of-clock'))
+    expect(signers.storeRemoval(laptop, removalOf(anaLaptop, AT + 5 * MINUTE), AT)).toEqual(stored)
+  })
+})
+
+describe('reading what the instance holds of a person', () => {
+  it('lists the statements seen and the removals held', () => {
+    signers.noteDevice(anaDesktop.proof, AT)
+    signers.noteDevice(anaLaptop.proof, AT + 1000)
+    signers.storeRemoval(laptop, removal, AT)
+    expect(signers.devicesOf(ana.key)).toEqual({
+      ok: true,
+      value: { person: ana.key, statements: [anaDesktop.proof.statement, anaLaptop.proof.statement], removals: [removal] },
+    })
+  })
+
+  it('answers empty lists for someone it never saw', () => {
+    expect(signers.devicesOf(anaLaptop.key)).toEqual({ ok: true, value: { person: anaLaptop.key, statements: [], removals: [] } })
+  })
+
+  it('reads a stored removal back byte for byte, by the signer’s key', () => {
+    signers.storeRemoval(laptop, removal, AT)
+    expect(signers.removalOf(laptop)).toEqual({ ok: true, value: new TextEncoder().encode(canonicalJson(removal)) })
+    expect(signers.removalOf({ person: ana.key, device: anaDesktop.key })).toEqual(refused('not-found'))
+    expect(signers.removalOf({ person: bea.key, device: anaLaptop.key })).toEqual(refused('not-found'))
+  })
+
+  it('says which computers were removed, and whose removals a document is checked with', () => {
+    signers.storeRemoval(laptop, removal, AT)
+    expect(signers.isRemoved(ana.key, anaLaptop.key)).toBe(true)
+    expect(signers.isRemoved(ana.key, anaDesktop.key)).toBe(false)
+    expect(signers.removalsFor({ signer: anaDesktop.proof })).toEqual([removal])
+    expect(signers.removalsFor({ signer: beaLaptop.proof })).toEqual([])
+    for (const value of [null, 'text', {}, { signer: null }, { signer: { statement: { issuer: 7 } } }]) expect(signers.removalsFor(value)).toEqual([])
+  })
+})

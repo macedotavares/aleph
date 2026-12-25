@@ -12,12 +12,12 @@ const tablesOf = (db: DatabaseSync) =>
     .map((row) => row['name'])
 
 describe('the instance’s migrations', () => {
-  it('give a new database the five tables, at the version of this build', () => {
+  it('give a new database the six tables, at the version of this build', () => {
     const db = new DatabaseSync(':memory:')
     runMigrations(db)
     expect(DATABASE_VERSION).toBe(BASELINE_VERSION + MIGRATIONS.length)
     expect(versionOf(db)).toBe(DATABASE_VERSION)
-    expect(tablesOf(db)).toEqual(['authors', 'blocks', 'devices', 'handles', 'removals'])
+    expect(tablesOf(db)).toEqual(['authors', 'blocks', 'devices', 'handles', 'profiles', 'removals'])
   })
 
   it('change nothing when they run again', () => {
