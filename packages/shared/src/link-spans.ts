@@ -13,24 +13,29 @@
 // it and a link's on the formulas after it: the scanner the reader, the
 // writer and the keeper share. `blankLinkSpans` blanks a formula whole, so
 // no name is offered as a mention from inside one.
+//
+// A reader that fails at one place of a text answers for the places after it
+// from what it has read once (`text-scan.ts`, `formulaCloses`), so a long run
+// of openers that never close costs its length (#2022).
 
-import { closingOfLabel } from './org-label.js'
-import { readWebLinkAt } from './org-web-link.js'
+import { webLinkBounds } from './org-web-link.js'
 import { present } from './present'
+import { LinkScan } from './text-scan.js'
 
 /** Where a bare address starts: a scheme or `www.`, with no letter or digit before it. */
 const BARE = /(?:https?:\/\/|www\.)/iy
 /** Punctuation that ends a sentence after an address, left out of it. */
-const TRAILING = /[.,;:!?)\]}'"]+$/u
+const TRAILING = /[.,;:!?)\]}'"]/u
 const WORD_CHAR = /[\p{L}\p{N}]/u
 
 /** `[start, end)` of each span of `content` that holds an address or a link, in order. */
 export function linkSpans(content: string): Array<[number, number]> {
   const spans: Array<[number, number]> = []
+  const scan = new LinkScan(content)
   let i = 0
   while (i < content.length) {
     if (content.startsWith('[[', i)) {
-      const end = linkEndAt(content, i)
+      const end = linkEndAt(content, i, scan)
       if (end !== null) {
         spans.push([i, end])
         i = end
@@ -56,21 +61,23 @@ function bareEnd(content: string, i: number): number | null {
   if (!BARE.test(content) || (i !== 0 && WORD_CHAR.test(present(content[i - 1])))) return null
   let end = i
   while (end < content.length && !/[\s<>]/u.test(present(content[end]))) end++
-  return i + content.slice(i, end).replace(TRAILING, '').length
+  // Back from the end a character at a time: a `+$` pattern is tried at each place of a long run of punctuation (#2022).
+  while (end > i && TRAILING.test(present(content[end - 1]))) end--
+  return end
 }
 
-/** The end of the id, file or web link starting at `i`, or null when none starts there. */
-export function linkEndAt(content: string, i: number): number | null {
-  const web = readWebLinkAt(content, i)
+/** The end of the id, file or web link starting at `i`, or null when none starts there. A caller asking at many places of one text hands in one `LinkScan` of it. */
+export function linkEndAt(content: string, i: number, scan: LinkScan = new LinkScan(content)): number | null {
+  const web = webLinkBounds(content, i, scan)
   if (web !== null) return web.end
   const head = content.startsWith('[[id:', i) ? 5 : content.startsWith('[[file:', i) ? 7 : 0
   if (head === 0) return null
-  const mid = content.indexOf(']', i + head)
+  const mid = scan.bracket(i + head)
   if (mid < 0) return null
   if (content[mid + 1] === ']') return mid + 2 // a link with no label
   if (content[mid + 1] !== '[') return null
   // The label may hold links of its own: the closing `]]` is the outer one's.
-  const close = closingOfLabel(content, mid + 2)
+  const close = scan.labelClose(mid + 2)
   return close < 0 ? null : close + 2
 }
 
@@ -85,11 +92,44 @@ function stringEnd(content: string, i: number): number {
   }
 }
 
+/** `stringEnd` for every `"` of one text, read once from its end. */
+function stringEnds(content: string): (i: number) => number {
+  // At each place, past the first quote from there that is not doubled.
+  const past = new Int32Array(content.length + 2).fill(-1)
+  const at = (j: number): number => past[j] ?? -1
+  for (let j = content.length - 1; j >= 0; j--) {
+    if (content[j] !== '"') past[j] = at(j + 1)
+    else past[j] = content[j + 1] === '"' ? at(j + 2) : j + 1
+  }
+  return (i) => at(i + 1)
+}
+
 /** Past the link or the string that starts at `j`: -1 for a string that never closes, null when neither starts there. */
-function pastAtom(content: string, j: number): number | null {
+function pastAtom(content: string, j: number, scan: LinkScan, pastString: (i: number) => number): number | null {
   const c = content[j]
-  if (c === '[' && content[j + 1] === '[') return linkEndAt(content, j)
-  return c === '"' ? stringEnd(content, j) : null
+  if (c === '[' && content[j + 1] === '[') return linkEndAt(content, j, scan)
+  return c === '"' ? pastString(j) : null
+}
+
+/** The `}` the formula walk from `from` ends at: the first at brace depth 0 outside a link and outside a string; -1 when none. */
+function formulaCloseAt(content: string, from: number, scan: LinkScan): number {
+  const pastString = (i: number) => stringEnd(content, i)
+  let depth = 0
+  let j = from
+  while (j < content.length) {
+    const past = pastAtom(content, j, scan, pastString)
+    if (past === -1) return -1
+    if (past !== null) {
+      j = past
+      continue
+    }
+    const c = content[j]
+    if (c === '}' && depth === 0) return j
+    if (c === '{') depth++
+    else if (c === '}') depth--
+    j++
+  }
+  return -1
 }
 
 /**
@@ -100,22 +140,30 @@ function pastAtom(content: string, j: number): number | null {
  */
 export function readInlineFormulaAt(content: string, i: number): { end: number; body: string } | null {
   if (content[i] !== '{' || content[i + 1] !== '=') return null
-  let depth = 0
-  let j = i + 2
-  while (j < content.length) {
-    const past = pastAtom(content, j)
-    if (past === -1) return null
-    if (past !== null) {
-      j = past
-      continue
-    }
+  const close = formulaCloseAt(content, i + 2, new LinkScan(content))
+  return close < 0 ? null : { end: close + 1, body: content.slice(i + 2, close) }
+}
+
+/**
+ * For every place of `content`, what `formulaCloseAt` gives from it, read once
+ * from the end, so asking at each `{=` of a long text walks it once (#2022).
+ */
+function formulaCloses(content: string, scan: LinkScan): (j: number) => number {
+  const closes = new Int32Array(content.length + 1).fill(-1)
+  const at = (j: number): number => closes[j] ?? -1
+  const pastString = stringEnds(content)
+  for (let j = content.length - 1; j >= 0; j--) {
+    const past = pastAtom(content, j, scan, pastString)
     const c = content[j]
-    if (c === '}' && depth === 0) return { end: j + 1, body: content.slice(i + 2, j) }
-    if (c === '{') depth++
-    else if (c === '}') depth--
-    j++
+    if (past !== null) closes[j] = past < 0 ? -1 : at(past)
+    else if (c === '}') closes[j] = j
+    else if (c === '{') {
+      // A brace inside: the walk goes on past the one that closes it.
+      const inner = at(j + 1)
+      closes[j] = inner < 0 ? -1 : at(inner + 1)
+    } else closes[j] = at(j + 1)
   }
-  return null
+  return at
 }
 
 /**
@@ -126,11 +174,21 @@ export function readInlineFormulaAt(content: string, i: number): { end: number; 
 export function inlineFormulaSpans(content: string): Array<[number, number]> {
   if (!content.includes('{=')) return []
   const spans: Array<[number, number]> = []
+  const scan = new LinkScan(content)
+  // A formula that closes is stepped over, so its walk is read once. After one that never closes, every place's answer is kept.
+  let kept: ((from: number) => number) | null = null
+  const closeFrom = (from: number): number => {
+    if (kept !== null) return kept(from)
+    const close = formulaCloseAt(content, from, scan)
+    if (close < 0) kept = formulaCloses(content, scan)
+    return close
+  }
   let i = 0
   while (i < content.length) {
     const c = content[i]
-    const linkEnd = c === '[' && content[i + 1] === '[' ? linkEndAt(content, i) : null
-    const end = linkEnd ?? (c === '{' ? (readInlineFormulaAt(content, i)?.end ?? null) : null)
+    const linkEnd = c === '[' && content[i + 1] === '[' ? linkEndAt(content, i, scan) : null
+    const close = linkEnd === null && c === '{' && content[i + 1] === '=' ? closeFrom(i + 2) : -1
+    const end = linkEnd ?? (close < 0 ? null : close + 1)
     if (end === null) {
       i++
       continue

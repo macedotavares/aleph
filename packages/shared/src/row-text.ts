@@ -18,12 +18,13 @@ import { withoutEscapes } from './formula/stored.js'
 import { inlineFormulaSpans, linkEndAt } from './link-spans.js'
 import { ZWSP_RE, type Emphasis, type InlinePiece, type OrgCodeMark } from './org-code.js'
 import { readStyled, writeInline, type InlineSegment } from './org-inline.js'
-import { closingOfLabel, unescapeOrgLabel } from './org-label.js'
+import { unescapeOrgLabel } from './org-label.js'
 import { readWebLinkAt } from './org-web-link.js'
 import { CODE_KIND, FORMULA_KIND } from './types/block.js'
 import type { FormulaOptions } from './types/formula.js'
 import { UNTITLED_SEARCH_LABEL } from './types/search.js'
 import { present } from './present'
+import { LinkScan } from './text-scan.js'
 
 interface LinkToken {
   type: 'link'
@@ -99,6 +100,7 @@ function tokenize(content: string, { formulas = true }: RowTextOptions = {}): To
   const segments: InlineSegment[] = []
   const links: LinkLike[] = []
   const formulaEnds = formulas && content.includes('{=') ? new Map(inlineFormulaSpans(content)) : null
+  const scan = new LinkScan(content)
   let i = 0
   let textStart = 0
   const pushText = (from: number, to: number) => {
@@ -106,7 +108,7 @@ function tokenize(content: string, { formulas = true }: RowTextOptions = {}): To
   }
 
   while (i < content.length) {
-    const atom = atomAt(content, i, formulaEnds)
+    const atom = atomAt(content, i, formulaEnds, scan)
     if (atom === null) {
       i++
       continue
@@ -127,38 +129,44 @@ function tokenize(content: string, { formulas = true }: RowTextOptions = {}): To
 }
 
 /** What starts at `i` and is kept whole: a formula in a sentence, a web link, an id or file link; null when none does. */
-function atomAt(content: string, i: number, formulaEnds: ReadonlyMap<number, number> | null): { end: number; link: LinkLike } | null {
+function atomAt(content: string, i: number, formulaEnds: ReadonlyMap<number, number> | null, scan: LinkScan): { end: number; link: LinkLike } | null {
   const formulaEnd = formulaEnds?.get(i)
   if (formulaEnd !== undefined) {
     const raw = content.slice(i, formulaEnd)
     return { end: formulaEnd, link: { type: 'formula', body: withoutEscapes(raw.slice(2, -1)), raw } }
   }
-  const web = content.startsWith('[[http', i) ? readWebLinkAt(content, i) : null
+  const web = content.startsWith('[[http', i) ? readWebLinkAt(content, i, scan) : null
   if (web !== null) {
     const raw = content.slice(i, web.end)
     return { end: web.end, link: { type: 'web', href: web.href, label: web.label ?? web.href, raw } }
   }
-  return idOrFileLinkAt(content, i)
+  const found = idOrFileLinkAt(content, i, scan)
+  if (found === null) return null
+  // The label is read here, not in `idOrFileLinkAt`: its links are read by recursion, and each frame on the way brings the stack's end nearer.
+  const { isId, target, raw } = found
+  const label = unescapeOrgLabel(flattenLabel(content.slice(found.labelStart, found.labelEnd)))
+  return { end: i + raw.length, link: isId ? { type: 'link', id: target, label, raw } : { type: 'file', path: target, label, raw } }
 }
 
-/** The id or file link that starts at `i`, with its label; null when none does, or its label never closes. */
-function idOrFileLinkAt(content: string, i: number): { end: number; link: LinkLike } | null {
+/** The id or file link that starts at `i`: its address, where its label lies and the link as written; null when none does, or its label never closes. */
+function idOrFileLinkAt(
+  content: string,
+  i: number,
+  scan: LinkScan,
+): { isId: boolean; target: string; labelStart: number; labelEnd: number; raw: string } | null {
   const isId = content.startsWith('[[id:', i)
   if (!isId && !content.startsWith('[[file:', i)) return null
   const headLen = isId ? 5 : 7
   // Find end of the target — the first single `]` after the scheme.
   // Neither a UUID nor an assets path contains `]`, so this is unambiguous.
-  const idEnd = content.indexOf(']', i + headLen)
+  const idEnd = scan.bracket(i + headLen)
   if (idEnd < 0 || content[idEnd + 1] !== '[') return null
   // Walk the label, counting nested links, so the closing `]]` taken is
   // the outer link's. Unbalanced, the text from `i` is plain text.
   const labelStart = idEnd + 2
-  const j = closingOfLabel(content, labelStart)
+  const j = scan.labelClose(labelStart)
   if (j < 0) return null
-  const target = content.slice(i + headLen, idEnd)
-  const label = unescapeOrgLabel(flattenLabel(content.slice(labelStart, j)))
-  const raw = content.slice(i, j + 2)
-  return { end: j + 2, link: isId ? { type: 'link', id: target, label, raw } : { type: 'file', path: target, label, raw } }
+  return { isId, target: content.slice(i + headLen, idEnd), labelStart, labelEnd: j, raw: content.slice(i, j + 2) }
 }
 
 function flattenLabel(content: string): string {
@@ -224,9 +232,10 @@ export type TypedPiece = Extract<LinkPiece, { kind: 'text' | 'link' | 'file' | '
  */
 export function typedPieces(text: string): TypedPiece[] {
   const out: TypedPiece[] = []
+  const scan = new LinkScan(text)
   let at = 0
   for (let i = text.indexOf('[['); i >= 0; ) {
-    const end = linkEndAt(text, i)
+    const end = linkEndAt(text, i, scan)
     const [link, ...more] = end === null ? [] : linkPieces(text.slice(i, end), { formulas: false })
     if (end === null || link === undefined || link.kind === 'text' || link.kind === 'code' || link.kind === 'formula' || more.length > 0) {
       i = text.indexOf('[[', i + 1)

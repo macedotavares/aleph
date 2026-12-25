@@ -69,6 +69,34 @@ function opensAt(s: string, i: number): boolean {
   return false
 }
 
+/** Whether a link with a label of its own, which a label may hold, starts at `j`. */
+const opensLabel = (content: string, j: number): boolean => content.startsWith('[[id:', j) || content.startsWith('[[file:', j)
+
+/**
+ * `closingOfLabel(content, from)` for every `from` of one text, read once from
+ * its end, so that asking at every link of a long text reads it once (#2022).
+ */
+export function labelClosers(content: string): (from: number) => number {
+  let closes: Int32Array | null = null
+  return (from) => {
+    closes ??= readClosers(content)
+    return closes[from] ?? -1
+  }
+}
+
+/** At each place, what `closingOfLabel` gives from it: a link inside is stepped over to where it closes. */
+function readClosers(content: string): Int32Array {
+  const closes = new Int32Array(content.length + 1).fill(-1)
+  const at = (j: number): number => closes[j] ?? -1
+  for (let j = content.length - 1; j >= 0; j--) {
+    if (opensLabel(content, j)) {
+      const inner = at(j + 5)
+      closes[j] = inner < 0 ? -1 : at(inner + 2)
+    } else closes[j] = content[j] === ']' && content[j + 1] === ']' ? j : at(j + 1)
+  }
+  return closes
+}
+
 /**
  * Where the label that starts at `from` ends: the index of the `]]` that closes its
  * link, counting the links inside the label so the outer one's is taken. -1 when
@@ -78,7 +106,7 @@ export function closingOfLabel(content: string, from: number): number {
   let depth = 1
   let j = from
   while (j < content.length) {
-    if (content.startsWith('[[id:', j) || content.startsWith('[[file:', j)) {
+    if (opensLabel(content, j)) {
       depth++
       j += 5
     } else if (content[j] === ']' && content[j + 1] === ']') {

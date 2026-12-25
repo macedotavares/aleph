@@ -22,23 +22,16 @@
 // in a sentence, `{=…}`, is an atom too (FX5,
 // docs/plans/fx5-formulas-in-a-sentence.md), and the writer ends with the
 // escapes that make Emacs read it as text (`formula/inline.ts`).
+//
+// Where each marker may close is listed once a reading (`closersIn`), so a
+// long run of openers that never close costs its length (#2022).
 
-import {
-  ZWSP,
-  ZWSP_RE,
-  backtickPieces,
-  escapeCodeBody,
-  isPost,
-  isPre,
-  isSpace,
-  type Emphasis,
-  type InlinePiece,
-  type OrgCodeMark,
-} from './org-code.js'
+import { ZWSP, ZWSP_RE, backtickPieces, escapeCodeBody, isPost, isPre, isSpace, type Emphasis, type InlinePiece, type OrgCodeMark } from './org-code.js'
 import { escapeInlineFormulas, storedInlineBody } from './formula/inline.js'
 import { withoutEscapes } from './formula/stored.js'
 import { inlineFormulaSpans, readInlineFormulaAt } from './link-spans.js'
 import { present } from './present'
+import { firstFrom } from './text-scan.js'
 import type { FormulaOptions } from './types/formula.js'
 
 /**
@@ -54,7 +47,7 @@ const BY_MARK: Record<string, Emphasis> = { '*': 'bold', '/': 'italic', _: 'unde
 /** `em` in the writer's order, each style once. */
 export function sortEmphasis(em: Iterable<Emphasis> | undefined): Emphasis[] {
   const set = new Set(em ?? [])
-  return EMPHASES.filter(e => set.has(e))
+  return EMPHASES.filter((e) => set.has(e))
 }
 
 /** A key that two equal sets of styles share. */
@@ -84,18 +77,66 @@ interface Span {
   mark: string
 }
 
+/** The atom of `atoms`, in their order in the text, that covers `j`. */
+function atomOver(atoms: readonly Atom[], starts: readonly number[], j: number): Atom | undefined {
+  const atom = atoms[firstFrom(starts, j + 1) - 1]
+  return atom !== undefined && j < atom.end ? atom : undefined
+}
+
+/**
+ * Where a span's marker may close in `s` from `from` to `to`, by Org's rule:
+ * `mark` after a non-space and before what may follow a span.
+ */
+function closersIn(s: string, from: number, to: number, mark: string): number[] {
+  const places: number[] = []
+  for (let j = s.indexOf(mark, from); j >= 0 && j < to; j = s.indexOf(mark, j + 1)) {
+    if (!isSpace(s[j - 1]) && isPost(s[j + mark.length])) places.push(j)
+  }
+  return places
+}
+
+/** Where a marker closes: the first place from `at` with its closing marker inside `end`, or at `end` itself when that is an emphasis's `edge`; -1 when none. */
+type CloserOf = (mark: string, at: number, end: number, edge: boolean) => number
+
+/**
+ * The closers of one reading of `s`, each marker's listed at its first opener.
+ * Emphasis and highlight step over `atoms`; code, which ends before the next
+ * one, takes every place.
+ */
+function closersOf(s: string, atoms: readonly Atom[], starts: readonly number[], from: number, to: number): CloserOf {
+  const lists = new Map<string, number[]>()
+  const covered = (mark: string, j: number) => mark !== '~' && mark !== '=' && atomOver(atoms, starts, j) !== undefined
+  const list = (mark: string): number[] => {
+    let places = lists.get(mark)
+    if (places === undefined) {
+      places = closersIn(s, from, to, mark).filter((j) => !covered(mark, j))
+      lists.set(mark, places)
+    }
+    return places
+  }
+  return (mark, at, end, edge) => {
+    const places = list(mark)
+    const found = places[firstFrom(places, at)]
+    if (found !== undefined && found + mark.length <= end) return found
+    // An emphasis's contents end as a line does, whatever follows them.
+    const last = end - mark.length
+    return edge && last >= at && s.startsWith(mark, last) && !isSpace(s[last - 1]) && !covered(mark, last) ? last : -1
+  }
+}
+
 /** Read `s` from `from` to `to`, with `atoms` kept whole. */
 function scan(s: string, atoms: readonly Atom[], from = 0, to = s.length): { pieces: StyledPiece[]; spans: Span[] } {
-  const atomAt = new Map(atoms.map(a => [a.start, a]))
-  const atomOver = (j: number) => atoms.find(a => j >= a.start && j < a.end)
-  const nextAtom = (i: number) => atoms.find(a => a.start >= i)?.start ?? Infinity
+  const atomAt = new Map(atoms.map((a) => [a.start, a]))
+  // The atoms come in the text's order, so their starts are sorted.
+  const starts = atoms.map((a) => a.start)
+  const nextAtom = (i: number) => starts[firstFrom(starts, i)] ?? Infinity
+  const closerOf = closersOf(s, atoms, starts, from, to)
   const pieces: StyledPiece[] = []
   const spans: Span[] = []
 
   const parse = (a: number, b: number, em: Emphasis[], nested: boolean) => {
     // An emphasis's contents start and end as a line does.
     const preAt = (i: number) => (nested && i === a) || isPre(s[i - 1])
-    const postAt = (j: number) => (nested && j === b) || isPost(s[j])
     let text = ''
     const flush = () => {
       const t = text.replace(ZWSP_RE, '')
@@ -110,39 +151,20 @@ function scan(s: string, atoms: readonly Atom[], from = 0, to = s.length): { pie
         return { start: i, end: j + 1, mark: c }
       }
       if (!preAt(i) || i + 1 >= limit || isSpace(s[i + 1])) return null
-      for (let j = i + 2; j < limit; j++) {
-        if (s[j] !== c || isSpace(s[j - 1])) continue
-        if (postAt(j + 1)) return { start: i, end: j + 1, mark: c }
-      }
-      return null
+      const j = closerOf(c, i + 2, limit, nested && limit === b)
+      return j < 0 ? null : { start: i, end: j + 1, mark: c }
     }
     // Highlight, `==…==`: Org's rule with a two-character marker.
     const highlightAt = (i: number): Span | null => {
       if (s[i + 1] !== '=' || !preAt(i) || i + 2 >= b || isSpace(s[i + 2])) return null
-      for (let j = i + 3; j + 1 < b; j++) {
-        const over = atomOver(j)
-        if (over !== undefined) {
-          j = over.end - 1
-          continue
-        }
-        if (s[j] !== '=' || s[j + 1] !== '=' || isSpace(s[j - 1])) continue
-        if (postAt(j + 2)) return { start: i, end: j + 2, mark: '==' }
-      }
-      return null
+      const j = closerOf('==', i + 3, b, nested)
+      return j < 0 ? null : { start: i, end: j + 2, mark: '==' }
     }
     const emAt = (i: number): Span | null => {
       const c = s.charAt(i)
       if (!preAt(i) || i + 1 >= b || isSpace(s[i + 1])) return null
-      for (let j = i + 2; j < b; j++) {
-        const over = atomOver(j)
-        if (over !== undefined) {
-          j = over.end - 1
-          continue
-        }
-        if (s[j] !== c || isSpace(s[j - 1])) continue
-        if (postAt(j + 1)) return { start: i, end: j + 1, mark: c }
-      }
-      return null
+      const j = closerOf(c, i + 2, b, nested)
+      return j < 0 ? null : { start: i, end: j + 1, mark: c }
     }
 
     let i = a
@@ -215,7 +237,7 @@ export function readStyled(segments: readonly InlineSegment[]): StyledPiece[] {
     if (seg.kind === 'atom') atoms.push({ start: s.length, end: s.length + seg.text.length, index })
     s += seg.text
   })
-  const settled = settleHighlight(scan(s, atoms).pieces, p => p.kind === 'atom')
+  const settled = settleHighlight(scan(s, atoms).pieces, (p) => p.kind === 'atom')
   // Spaces the highlight came back to read as one with their neighbours.
   return joinNeighbours(settled)
 }
@@ -224,7 +246,7 @@ export function readStyled(segments: readonly InlineSegment[]): StyledPiece[] {
 function settleOne(p: { em?: readonly Emphasis[] }, join: boolean, linkOutside: boolean): void {
   const em = p.em ?? []
   if (join && !em.includes('highlight')) p.em = sortEmphasis([...em, 'highlight'])
-  else if (!join && linkOutside && em.includes('highlight')) p.em = em.filter(e => e !== 'highlight')
+  else if (!join && linkOutside && em.includes('highlight')) p.em = em.filter((e) => e !== 'highlight')
 }
 
 /**
@@ -237,7 +259,7 @@ function settleOne(p: { em?: readonly Emphasis[] }, join: boolean, linkOutside: 
  * so what the editor shows is what the file reads back.
  */
 export function settleHighlight<T extends { kind: string; em?: readonly Emphasis[] }>(pieces: readonly T[], isLink: (p: T) => boolean): T[] {
-  const out = pieces.map(p => ({ ...p }))
+  const out = pieces.map((p) => ({ ...p }))
   const blank = (p: T) => p.kind === 'text' && (p as unknown as { text: string }).text.replace(ZWSP_RE, '').trim() === ''
   const gap = (p: T | undefined) => p !== undefined && (isLink(p) || blank(p))
   const lit = (p: T | undefined) => p?.em?.includes('highlight') === true
@@ -268,7 +290,7 @@ export function settleHighlight<T extends { kind: string; em?: readonly Emphasis
  */
 export function plainInline(s: string, from = 0, to = s.length): string {
   return scan(s, [], from, to)
-    .pieces.map(p => (p.kind === 'atom' ? '' : p.text))
+    .pieces.map((p) => (p.kind === 'atom' ? '' : p.text))
     .join('')
 }
 
@@ -306,7 +328,7 @@ export function codeStyles(text: string, mark: OrgCodeMark, em: Iterable<Emphasi
       b = b.slice(0, at.i) + ZWSP + b.slice(at.i)
     }
     if (dropped === null) return styles
-    styles = styles.filter(e => e !== dropped)
+    styles = styles.filter((e) => e !== dropped)
   }
 }
 
@@ -439,16 +461,16 @@ export function writeInline(pieces: readonly InlinePiece[]): string {
   }
 
   for (const u of units) {
-    const below = stack.findIndex(x => !u.em.has(x.e))
+    const below = stack.findIndex((x) => !u.em.has(x.e))
     if (below >= 0) while (stack.length > below) close()
-    const opening = EMPHASES.filter(e => u.em.has(e) && !stack.some(x => x.e === e))
+    const opening = EMPHASES.filter((e) => u.em.has(e) && !stack.some((x) => x.e === e))
     // A style opened again after a close can't start on a space: it goes
     // before the markers, with the styles still open.
     if (opening.length > 0 && blank(u)) {
       room((u as { ch: string }).ch)
       out += (u as { ch: string }).ch
       last = 'other'
-      u.em = new Set(stack.map(x => x.e))
+      u.em = new Set(stack.map((x) => x.e))
       continue
     }
     for (const e of opening) open(e)
@@ -488,10 +510,10 @@ export function writeInline(pieces: readonly InlinePiece[]): string {
   }
   for (let guard = out.length + 1; guard > 0; guard--) {
     const found = scan(out, raws).spans
-    const meant = (sp: Span) => intended.some(m => m.start === sp.start && m.end === sp.end && m.mark === sp.mark)
-    const wrong = found.find(sp => !meant(sp))
+    const meant = (sp: Span) => intended.some((m) => m.start === sp.start && m.end === sp.end && m.mark === sp.mark)
+    const wrong = found.find((sp) => !meant(sp))
     if (wrong === undefined) break
-    const early = intended.find(m => m.start === wrong.start && m.mark === wrong.mark && wrong.end < m.end)
+    const early = intended.find((m) => m.start === wrong.start && m.mark === wrong.mark && wrong.end < m.end)
     insert(early !== undefined ? wrong.end - wrong.mark.length : wrong.start + 1)
   }
   if (!out.includes('{=')) return out

@@ -1,0 +1,57 @@
+// A row's text is read in time in proportion to its length (#2022): each shape
+// here once sent a reader over the rest of the text again from every place,
+// so eight times the text took sixty-four times as long. Held by the ratio of
+// the two times, which a slow or loaded machine leaves as it is.
+
+import { describe, expect, it } from 'vitest'
+import { linkSpans } from './link-spans.js'
+import { present } from './present.js'
+import { linkPieces, typedPieces } from './row-text.js'
+
+const SHORT = 32 * 1024
+const LONG = 8 * SHORT
+/** Time in proportion to the length gives 8, its square 64. */
+const MOST = 20
+
+const repeated = (unit: string) => (length: number) => unit.repeat(Math.ceil(length / unit.length))
+
+/** A name for the shape, the text of it at a length, and the reader that was slow on it. */
+const SHAPES: ReadonlyArray<readonly [string, (length: number) => string, (text: string) => unknown]> = [
+  ['a highlight never closed', repeated(' ==a'), linkPieces],
+  ['a bold never closed', repeated(' *a'), linkPieces],
+  ['code never closed', repeated(' ~a'), linkPieces],
+  ['verbatim never closed', repeated(' =a'), linkPieces],
+  ['a formula never closed', repeated('{='), linkPieces],
+  ['a formula holding a string never closed', repeated('{="'), linkPieces],
+  ["an id link's label never closed", repeated('[[id:a]['), linkPieces],
+  ["a file link's label never closed", repeated('[[file:a]['), linkPieces],
+  ["a link's address never closed", repeated('[[id:'), linkPieces],
+  ["a web link's label never closed", repeated('[[http://a]['), linkPieces],
+  ["a web link's label holding a line break", (length) => `${repeated('[[http://a][')(length)}\n]]`, linkPieces],
+  ['backslashes in a web address', (length) => `[[http://${'\\'.repeat(length)}a]`, linkPieces],
+  ['punctuation after a bare address', (length) => `http://${'.'.repeat(length)}a`, linkSpans],
+  ['links, then code never closed', repeated('[[id:a][b]] ~a '), linkPieces],
+  ['links, then a bold never closed', repeated('[[id:a][b]] *a '), linkPieces],
+  ['a formula in a label, holding addresses never closed', (length) => `[[id:a][{=${repeated('[[id:')(length)}}]]`, linkPieces],
+  ['a text read as typed', repeated('[[id:a]['), typedPieces],
+  ['the link spans of a label never closed', repeated('[[id:a]['), linkSpans],
+]
+
+/** The middle of five readings' times, after one that warms the reader up. */
+function timed(read: (text: string) => unknown, text: string): number {
+  read(text)
+  const times = Array.from({ length: 5 }, () => {
+    const start = performance.now()
+    read(text)
+    return performance.now() - start
+  }).sort((a, b) => a - b)
+  return present(times[2])
+}
+
+describe("reading a row's text takes time in proportion to its length (#2022)", () => {
+  it.each(SHAPES)('%s', (_name, make, read) => {
+    const short = timed(read, make(SHORT))
+    const long = timed(read, make(LONG))
+    expect(long / short).toBeLessThan(MOST)
+  })
+})
