@@ -1,6 +1,14 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { profileNameProblems, publishedBlockProblems, signedBlockProblems, signedChangeProblems, signedProfileProblems } from './published-format.js'
+import { dayBlockId, newBlockId } from './block-id.js'
+import {
+  isPublishedId,
+  profileNameProblems,
+  publishedBlockProblems,
+  signedBlockProblems,
+  signedChangeProblems,
+  signedProfileProblems,
+} from './published-format.js'
 
 type Json = Record<string, unknown>
 
@@ -776,5 +784,15 @@ describe('a signer’s statement', () => {
     expect(holding({ later: half })).toEqual(['signer.statement.later is not well-formed text'])
     expect(holding({ [half]: 1 })).toEqual(['signer.statement holds a member name that is not well-formed text'])
     expect(holding({ later: { days: [0, 7], none: null } })).toEqual([])
+  })
+})
+
+describe('isPublishedId', () => {
+  it.each([newBlockId(), dayBlockId(2026, 12, 25), 'a.b:c-1'])('takes %s', (id) => {
+    expect(isPublishedId(id)).toBe(true)
+  })
+
+  it.each(['.', '..', '', 'a'.repeat(129), 'a b', null, 7])('refuses %j', (id) => {
+    expect(isPublishedId(id)).toBe(false)
   })
 })

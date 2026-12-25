@@ -121,6 +121,8 @@ export type IdentityView =
       holders: number
       sheetConfirmed: boolean
       canShare: boolean
+      /** The display name on the person's latest card. Absent when no card gives one. */
+      name?: string
       devices: IdentityDevice[]
     }
   | { available: true; status: 'unreadable' | 'unavailable'; keyStore: KeyStoreKind }

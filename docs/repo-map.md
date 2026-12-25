@@ -24,7 +24,7 @@ Showing 50 of 1065, most imported first.
 - `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 37 files
 - `newBlockId` (function) packages/shared/src/block-id.ts, 35 files
 - `PrimitiveType` (type) packages/shared/src/types/block.ts, 33 files
-- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 32 files
+- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 33 files
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 31 files
 - `contentToPlainText` (function) packages/shared/src/row-text.ts, 30 files
 - `nowDate` (function) packages/shared/src/clock.ts, 30 files

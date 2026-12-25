@@ -64,6 +64,12 @@ export interface RowFacts {
    */
   madeAt?: string
   /**
+   * The instance's domain, on a node the person published and on none under it
+   * (docs/plans/n4-publish.md, D7 and D21): its row draws the mark in its first
+   * frame. Present only then.
+   */
+  published?: string
+  /**
    * A formula row's value as the main process keeps it, or pending (FX2,
    * docs/plans/fx2-formula-rows.md 2.4): its cell reads nothing as it
    * mounts. Present on formula rows only, where a keeper runs.

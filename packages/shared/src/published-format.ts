@@ -35,6 +35,14 @@ const TIMES = ['created_at', 'updated_at', 'published_at'] as const
  */
 export const NAME_RULES_UNICODE = '17.0'
 
+/**
+ * Whether a block with this `:ID:` can be published (N2's D24): the ids the format's own
+ * shape check accepts, so that the desktop refuses a node before it signs anything.
+ */
+export function isPublishedId(id: unknown): id is string {
+  return matches(id, ID)
+}
+
 /** A table's ranges as the body of a character class, for a regular expression with the `u` flag. */
 const classOf = (ranges: string): string =>
   ranges
