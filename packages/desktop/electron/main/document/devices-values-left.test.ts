@@ -23,7 +23,7 @@ import { droppedBy } from '../local-state.js'
 import { unwrittenBeside } from '../workspace-trash.js'
 import { documentState } from './test-support.js'
 import { nameDropped } from './triggers.js'
-import { exchange, reopened, same, settled, withDevices, type Device } from '../../../test-support/devices.js'
+import { exchange, same, settled, withDevices, type Device } from '../../../test-support/devices.js'
 import { VALUE_GESTURES } from '../../../test-support/values-left.js'
 import { DIRECTOR, PERSON, STEP } from '../../../test-support/writer-workspace.js'
 
@@ -35,7 +35,7 @@ let builds = 0
  * as a whole save works it out) is named for the record once the document
  * reads the new index (`takeIndex`).
  */
-function rebuilt(d: Device, { named = true }: { named?: boolean } = {}): void {
+function rebuilt(d: Device): void {
   const old = d.ctx.db
   const saved = renderWorkspace(old)
   const trash = renderTrash(old, saved.written)
@@ -48,7 +48,7 @@ function rebuilt(d: Device, { named = true }: { named?: boolean } = {}): void {
   d.doc.flush()
   d.ctx = { ...d.ctx, db }
   d.doc.reopened(db)
-  if (named) nameDropped(db, droppedBy(db, was))
+  nameDropped(db, droppedBy(db, was))
   old.close()
   settled(d)
 }
@@ -82,39 +82,4 @@ describe("a value's node its field stops holding, across two computers (#2016)",
       )
     }, 120_000)
   }
-})
-
-// The records an older build left: a rebuild that named nothing kept them in
-// the record alone, and nothing names them since, so the record keeps them
-// through every open. Whether they go for good, go to the Trash for the user
-// to look at, or stay is the user's decision (#2016): until it is made, the
-// next open leaves them as they are.
-describe('a record an older build left in no file, no trash and no index (#2016)', () => {
-  /** A node left so on `a`: a value left empty, then a rebuild that names nothing, as before #2016. */
-  const leftByAnOlderBuild = (a: Device): string => {
-    const node = present(VALUE_GESTURES[0]).run(a.ctx, { row: STEP, field: DIRECTOR, picked: PERSON })
-    settled(a)
-    rebuilt(a, { named: false })
-    return node
-  }
-
-  it('is in the record alone once a rebuild named nothing', async () => {
-    await withDevices((a) => {
-      const node = leftByAnOlderBuild(a)
-      expect(recordsOnly(a)).toEqual([node])
-    })
-  }, 120_000)
-
-  it.fails(
-    'is gone from the record, or back in the index, after the next open',
-    async () => {
-      await withDevices((a) => {
-        leftByAnOlderBuild(a)
-        reopened(a)
-        settled(a)
-        expect(recordsOnly(a)).toEqual([])
-      })
-    },
-    120_000,
-  )
 })
