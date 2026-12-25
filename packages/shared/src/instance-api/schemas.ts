@@ -216,6 +216,7 @@ export const instanceLimits = describes<InstanceLimits>()(
     bytes_per_author: count,
     names_per_author: count,
     items_per_write: count,
+    removals_per_person: count,
   }),
 )
 export const instanceInfo = describes<InstanceInfo>()(

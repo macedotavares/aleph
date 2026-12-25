@@ -118,11 +118,11 @@ Showing 15 of 27, most imported first.
 - `refuse` (const) packages/api/src/services/result.ts, 4 files
 - `Signers` (type) packages/api/src/services/signers.ts, 3 files
 - `aheadOfClock` (const) packages/api/src/services/documents.ts, 3 files
-- `overQuota` (function) packages/api/src/services/quota.ts, 3 files
 - `storable` (function) packages/api/src/services/documents.ts, 3 files
 - `InstanceSettings` (interface) packages/api/src/services/settings.ts, 2 files
 - `bytesOf` (const) packages/api/src/services/documents.ts, 2 files
 - `inTransaction` (function) packages/api/src/db/transaction.ts, 2 files
+- `quotaOf` (function) packages/api/src/services/quota.ts, 2 files
 - `router` (const) packages/api/src/trpc.ts, 2 files
 - `ApiRequest` (type) packages/api/src/trpc.ts, 1 file
 - `ApiResponse` (type) packages/api/src/trpc.ts, 1 file

@@ -66,7 +66,6 @@ function authorStatements(db: DatabaseSync) {
        + (SELECT coalesce(sum(length(document)), 0) FROM profiles WHERE author = ?1)
        + (SELECT coalesce(sum(length(document)), 0) FROM handles WHERE author = ?1)
        + coalesce((SELECT length(release) FROM authors WHERE author = ?1), 0)
-       + (SELECT coalesce(sum(length(removal)), 0) FROM removals WHERE person = ?1)
        + (SELECT coalesce(sum(length(statement)), 0) FROM devices WHERE person = ?1) AS bytes`,
   )
   const setCounts = db.prepare('UPDATE authors SET blocks = ?, bytes = ? WHERE author = ?')
@@ -78,7 +77,7 @@ function authorStatements(db: DatabaseSync) {
     },
     /**
      * Works out again what is stored for a key: the addresses it uses, and the bytes of its
-     * blocks, card, claims, release, removals and device statements. Writes both on the
+     * blocks, card, claims, release and device statements. Writes both on the
      * author's row, when the key has one, and answers them.
      */
     countHeld(key: string): { blocks: number; bytes: number } {

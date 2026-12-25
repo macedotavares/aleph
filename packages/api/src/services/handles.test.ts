@@ -464,12 +464,19 @@ describe('the operator’s limits', () => {
   })
 
   it('counts the card', () => {
-    const needed = heldAfter(claimAna)
+    // Room for Ana's name and a second one, and not for a card beside them.
+    const needed = heldAfter((of) => {
+      claimAna(of)
+      of.names.claim('ana-two', claimOf({ name: 'ana-two', at: day(11) }), AT)
+    })
     ;({ store, signers, names } = narrowed({ bytes_per_author: needed }))
     claim()
     storeCard()
+    // The write that stores a card counts it on the author's row.
+    store.countHeld(ana.key)
     // A later claim of the same name takes no more room than the one it replaces.
-    expect(claim({ at: day(11) })).toEqual(refused('over-quota'))
+    expect(claim({ at: day(11) })).toEqual(claimed('unchanged'))
+    expect(claim({ name: 'ana-two', at: day(12) })).toEqual(refused('over-quota'))
   })
 
   it('refuses a claim or a release over the largest document, after the document’s check', () => {

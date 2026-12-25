@@ -24,7 +24,7 @@ import type {
 import type { Store } from '../db/store.js'
 import { aheadOfClock, documentIn, storable } from './documents.js'
 import { currentOf, releaseOf } from './handles.js'
-import { overQuota } from './quota.js'
+import { quotaOf } from './quota.js'
 import { accept, refuse, type ServiceResult } from './result.js'
 import type { InstanceSettings } from './settings.js'
 import type { Signers } from './signers.js'
@@ -226,17 +226,18 @@ function applyWrite(services: Services, judged: readonly Judged[], at: number): 
   if (refusal !== null) return refusal
   const answer: WriteBlocksAnswer = { published: [], unpublished: [] }
   const receivedAt = stampOf(at)
-  const noted: PublicKeyHex[] = []
+  // Each author, and each person whose device statement the write may note.
+  const overQuota = quotaOf(
+    store,
+    settings.limits,
+    judged.flatMap((item) => [item.author, item.proof.statement.issuer]),
+  )
   for (const item of judged) {
     const code = applyItem(store, item, receivedAt, answer)
     if (code !== null) return refuse(code, { item: item.where })
-    if (signers.noteDevice(item.proof, at)) noted.push(item.proof.statement.issuer)
+    signers.noteDevice(item.proof, at)
   }
-  const authors = [...new Set(judged.map((item) => item.author))]
-  // `overQuota` writes each author's counts again, which the addresses are then read from.
-  if (overQuota(store, settings.limits, [...authors, ...noted])) return refuse('over-quota')
-  if (authors.some((author) => (store.authorRow(author)?.blocks ?? 0) > settings.limits.blocks_per_author)) return refuse('over-quota')
-  return accept(answer)
+  return overQuota() ? refuse('over-quota') : accept(answer)
 }
 
 async function writeBlocks(services: Services, body: unknown, at: number): Promise<ServiceResult<WriteBlocksAnswer>> {

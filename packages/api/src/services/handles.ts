@@ -20,7 +20,7 @@ import {
 } from '@aleph/shared'
 import type { Store } from '../db/store.js'
 import { aheadOfClock, bytesOf, documentIn, storable } from './documents.js'
-import { overQuota } from './quota.js'
+import { quotaOf } from './quota.js'
 import { accept, refuse, type ServiceResult } from './result.js'
 import type { InstanceSettings } from './settings.js'
 import type { Signers } from './signers.js'
@@ -78,12 +78,13 @@ function applyClaim(services: Services, signed: SignedHandleClaim, at: number): 
   if (settings.reservedNames.includes(name)) return refuse('name-reserved')
   const held = store.nameRow(name)
   if (held !== undefined && held.author !== author) return refuse('name-taken')
+  const overQuota = quotaOf(store, settings.limits, [author, signed.signer.statement.issuer])
   const unwelcome = admit(services, signed.claim, at)
   if (unwelcome !== null) return refuse(unwelcome)
   const result = takeName(services, signed, at)
   if (result === 'stale' || result === 'too-many-names') return refuse(result)
-  const keys = signers.noteDevice(signed.signer, at) ? [author, signed.signer.statement.issuer] : [author]
-  if (overQuota(store, settings.limits, keys)) return refuse('over-quota')
+  signers.noteDevice(signed.signer, at)
+  if (overQuota()) return refuse('over-quota')
   return accept({ result, name, author })
 }
 
@@ -113,12 +114,13 @@ function applyRelease({ store, signers, settings }: Services, signed: SignedHand
     return again ? accept({ result: 'unchanged', blocks_removed: 0 }) : refuse('not-found')
   }
   if (releasedAt <= current.claimedAt) return refuse('stale')
+  const overQuota = quotaOf(store, settings.limits, [author])
   const removed = store.deleteBlocksOf(author)
   store.deleteProfile(author)
   store.setAllNamesReleased(author)
   store.setAuthorRelease(author, bytesOf(signed), releasedAt)
   signers.noteDevice(signed.signer, at)
-  if (overQuota(store, settings.limits, [author])) return refuse('over-quota')
+  if (overQuota()) return refuse('over-quota')
   return accept({ result: 'released', blocks_removed: removed })
 }
 

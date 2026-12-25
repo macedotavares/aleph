@@ -451,6 +451,41 @@ describe('the limits of a write', () => {
   })
 })
 
+describe('a limit lowered below what an author holds', () => {
+  const shelf = blockOf('shelf', { content: 'A shelf of poetry, travel writing and field guides, bought over many years'.repeat(8) })
+
+  /** Ana holds two blocks and a card, and the operator then lowers her limits to `limits`. */
+  async function lowered(limits: Partial<InstanceLimits>): Promise<void> {
+    await write({ publish: [version, shelf], profile: cardOf('Ana Lima') })
+    ;({ store, signers, names, blocks } = newInstance(limits, store))
+  }
+
+  it('takes a request to unpublish, and refuses what adds bytes', async () => {
+    await lowered({ bytes_per_author: 1 })
+    const held = store.countHeld(ana.key).bytes
+    expect(await publish(blockOf('new'))).toEqual(refused('over-quota'))
+    expect(await publish(blockOf('row', { at: day(14), content: 'A list of bookshops, and of the two cafés beside them' }))).toEqual(refused('over-quota'))
+    expect(heldAt('row')).toEqual(bytesOf(version))
+    expect(store.authorRow(ana.key)?.bytes).toBe(held)
+    // What leaves her bytes where they were, or lower, is taken.
+    expect(await publish(version)).toEqual(published('unchanged'))
+    expect(await unpublish(tombstoneOf('shelf', { at: day(14) }))).toEqual(unpublished('unpublished'))
+    expect(store.authorRow(ana.key)?.bytes).toBeLessThan(held)
+  })
+
+  it('takes a new version at an address she uses, and refuses a new address', async () => {
+    await lowered({ blocks_per_author: 1 })
+    expect(await publish(blockOf('new'))).toEqual(refused('over-quota'))
+    expect(await publish(later)).toEqual(published('stored'))
+    expect(await unpublish(tombstoneOf('shelf', { at: day(14) }))).toEqual(unpublished('unpublished'))
+  })
+
+  it('lets her leave, judged once her blocks and card are deleted', async () => {
+    await lowered({ bytes_per_author: 1, blocks_per_author: 1 })
+    expect(names.leave(ana.key, release(day(20)), AT)).toEqual({ ok: true, value: { result: 'released', blocks_removed: 2 } })
+  })
+})
+
 describe('the card', () => {
   const first = cardOf('Ana Lima', { at: day(12) })
   const shown = () => {

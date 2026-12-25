@@ -1,7 +1,7 @@
 // The instance's clock, domain and settings as the service tests give them: the defaults the
 // plan lists, which a test narrows to reach one limit. Every name is invented.
 
-import { MAX_ITEMS_PER_WRITE, MAX_NAMES_PER_AUTHOR, type InstanceLimits } from '@aleph/shared'
+import { MAX_ITEMS_PER_WRITE, MAX_NAMES_PER_AUTHOR, MAX_REMOVALS_PER_PERSON, type InstanceLimits } from '@aleph/shared'
 import type { InstanceSettings } from '../services/settings.js'
 import { ana, bea, bookshops } from './parties.js'
 
@@ -21,6 +21,7 @@ export const LIMITS: InstanceLimits = {
   bytes_per_author: 536_870_912,
   names_per_author: MAX_NAMES_PER_AUTHOR,
   items_per_write: MAX_ITEMS_PER_WRITE,
+  removals_per_person: MAX_REMOVALS_PER_PERSON,
 }
 
 /** An instance that gives names to Ana, Bea and the shared node, with `limits` over the defaults. */

@@ -17,6 +17,8 @@ export const RELEASE_PURPOSE = 'handle-release'
 export const MAX_NAMES_PER_AUTHOR = 5
 /** The most blocks and requests to unpublish that one write carries. */
 export const MAX_ITEMS_PER_WRITE = 1000
+/** The most removals of devices one person holds on an instance. */
+export const MAX_REMOVALS_PER_PERSON = 100
 
 /** The body a request to unpublish signs: from `unpublished_at` on, this address holds nothing. */
 export interface TombstoneBody {
@@ -122,6 +124,7 @@ export interface InstanceLimits {
   bytes_per_author: number
   names_per_author: number
   items_per_write: number
+  removals_per_person: number
 }
 /** What `/v1/instance` answers: the protocol, the instance's domain, who may take a name, its limits and where its source is. */
 export interface InstanceInfo {

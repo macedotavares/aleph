@@ -1,6 +1,7 @@
 // The devices that have signed what the instance keeps, and the removals it holds (the N3
-// plan's section 4.8). A removal is permanent, so no function takes one back. A statement and
-// a removal count toward the quota of their person (`quota.ts`).
+// plan's section 4.8). A removal is permanent, so no function takes one back. A statement
+// counts toward the bytes of its person (`quota.ts`), and a person's removals are held to
+// their own number.
 
 import { stampOf, verifyStatement } from '@aleph/identity'
 import {
@@ -16,7 +17,6 @@ import {
 } from '@aleph/shared'
 import type { Store } from '../db/store.js'
 import { aheadOfClock, bytesOf, documentIn, storable } from './documents.js'
-import { overQuota } from './quota.js'
 import { accept, refuse, type ServiceResult } from './result.js'
 
 /** A person's device, as a removal's address names it. */
@@ -36,8 +36,8 @@ function issuerOf(value: unknown): string | undefined {
  * (`malformed`), a removal that its issuer signed (`bad-statement`), its size (`too-large`),
  * the path's person and device (`address-mismatch`), the clock (`ahead-of-clock`), and a
  * person the instance knows (`not-registered`), so that a stranger can't fill the table. The
- * first removal of a device stays, and a later one answers `unchanged`. A new one that would
- * take its person over the quota answers `over-quota`.
+ * first removal of a device stays, and a later one answers `unchanged`. A new one past the
+ * number of removals a person may hold here answers `over-quota`.
  */
 function storeRemoval(store: Store, limits: InstanceLimits, path: DeviceAddress, body: unknown, at: number): ServiceResult<RemovalAnswer> {
   if (statementProblems(body).length > 0) return refuse('malformed')
@@ -50,7 +50,7 @@ function storeRemoval(store: Store, limits: InstanceLimits, path: DeviceAddress,
   if (!store.personKnown(path.person)) return refuse('not-registered')
   return store.transaction(() => {
     const stored = store.putRemoval(path.person, path.device, kept.value, stampOf(at))
-    if (stored && overQuota(store, limits, [path.person])) return refuse('over-quota')
+    if (stored && store.removalsOf(path.person).length > limits.removals_per_person) return refuse('over-quota')
     return accept<RemovalAnswer>({ result: stored ? 'stored' : 'unchanged' })
   })
 }
@@ -65,7 +65,7 @@ export function makeSigners(store: Store, limits: InstanceLimits) {
     isRemoved: (person: PublicKeyHex, device: PublicKeyHex): boolean => store.removalAt(person, device) !== undefined,
     /**
      * Keeps the statement of a document the instance accepted, when it is the first of that
-     * device, and answers whether it was. A caller then asks `overQuota` for its person.
+     * device, and answers whether it was. A caller holds its person to the quota (`quotaOf`).
      */
     noteDevice: (proof: SignerProof, at: number): boolean => store.putDevice(proof.statement.issuer, proof.device, bytesOf(proof.statement), stampOf(at)),
     storeRemoval: (path: DeviceAddress, body: unknown, at: number) => storeRemoval(store, limits, path, body, at),

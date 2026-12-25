@@ -1,4 +1,4 @@
-import { canonicalJson, makeDeviceStatement } from '@aleph/identity'
+import { canonicalJson, makeDeviceStatement, makeRemoval } from '@aleph/identity'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { openDatabase } from '../db/open.js'
 import { makeStore } from '../db/store.js'
@@ -74,25 +74,34 @@ describe('storing a removal', () => {
 describe('the limits a removal is held to', () => {
   const size = bytesOf(removal).byteLength
 
-  it('refuses one that would take its person over the quota, and stores nothing', () => {
+  /** A removal of Ana's device number `n`, each of another device. */
+  const removeNumber = (n: number) => {
+    const device = n.toString(16).padStart(64, '0')
+    return signers.storeRemoval({ person: ana.key, device }, makeRemoval(ana.seed, device, AT), AT)
+  }
+
+  it('takes a removal when its person’s bytes are full, and counts none of them', () => {
     const held = store.countHeld(ana.key).bytes
-    signers = makeSigners(store, { ...LIMITS, bytes_per_author: held + size - 1 })
-    expect(signers.storeRemoval(laptop, removal, AT)).toEqual(refused('over-quota'))
-    expect(store.removalAt(ana.key, anaLaptop.key)).toBeUndefined()
-    signers = makeSigners(store, { ...LIMITS, bytes_per_author: held + size })
-    expect(signers.storeRemoval(laptop, removal, AT)).toEqual(stored)
-    expect(store.authorRow(ana.key)?.bytes).toBe(held + size)
-  })
-
-  it('holds a person with no name here to the same quota', () => {
-    signers = makeSigners(store, { ...LIMITS, bytes_per_author: store.countHeld(bea.key).bytes })
-    expect(signers.storeRemoval({ person: bea.key, device: beaLaptop.key }, removalOf(beaLaptop, AT), AT)).toEqual(refused('over-quota'))
-    expect(store.removalAt(bea.key, beaLaptop.key)).toBeUndefined()
-  })
-
-  it('answers a removal it already holds as `unchanged`, over the quota or not', () => {
-    signers.storeRemoval(laptop, removal, AT)
     signers = makeSigners(store, { ...LIMITS, bytes_per_author: 1 })
+    expect(signers.storeRemoval(laptop, removal, AT)).toEqual(stored)
+    expect(store.countHeld(ana.key).bytes).toBe(held)
+  })
+
+  it('refuses the removal past the number one person may hold, and answers one it holds as `unchanged`', () => {
+    for (let n = 1; n <= 100; n++) expect(removeNumber(n)).toEqual(stored)
+    expect(removeNumber(101)).toEqual(refused('over-quota'))
+    expect(store.removalsOf(ana.key)).toHaveLength(100)
+    expect(removeNumber(100)).toEqual({ ok: true, value: { result: 'unchanged' } })
+  })
+
+  it('holds a person with no name here to the same number, each person on their own', () => {
+    signers = makeSigners(store, { ...LIMITS, removals_per_person: 1 })
+    expect(signers.storeRemoval(laptop, removal, AT)).toEqual(stored)
+    expect(signers.storeRemoval({ person: bea.key, device: beaLaptop.key }, removalOf(beaLaptop, AT), AT)).toEqual(stored)
+    expect(signers.storeRemoval({ person: bea.key, device: anaLaptop.key }, makeRemoval(bea.seed, anaLaptop.key, AT), AT)).toEqual(refused('over-quota'))
+    expect(store.removalsOf(bea.key)).toHaveLength(1)
+    // What is already held stays held under a number the operator lowered.
+    signers = makeSigners(store, { ...LIMITS, removals_per_person: 0 })
     expect(signers.storeRemoval(laptop, removal, AT)).toEqual({ ok: true, value: { result: 'unchanged' } })
   })
 

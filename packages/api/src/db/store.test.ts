@@ -63,7 +63,7 @@ describe('the store’s authors', () => {
     expect(store.authorRow(ANA)).toMatchObject({ blocks: 0, bytes: 0 })
   })
 
-  it('count everything stored for a key: its blocks, card, claims, release, removals and statements', () => {
+  it('count everything stored for a key but its removals: its blocks, card, claims, release and statements', () => {
     store.putBlock(block('one'))
     store.putProfile({ author: ANA, issuedAt: AT, fingerprint: 'e'.repeat(64), signer: ANA, device: LAPTOP, document: bytes('card'), receivedAt: LATER })
     store.putName(name('ana'))
@@ -75,10 +75,10 @@ describe('the store’s authors', () => {
     store.putName(name('bea', { author: BEA }))
     store.putRemoval(BEA, PHONE, bytes('other'), AT)
     store.putDevice(BEA, LAPTOP, bytes('other'), AT)
-    const held = ['one', 'card', 'ana', 'old', 'release', 'removal', 'statement'].reduce((sum, of) => sum + bytes(of).length, 0)
+    const held = ['one', 'card', 'ana', 'old', 'release', 'statement'].reduce((sum, of) => sum + bytes(of).length, 0)
     expect(store.countHeld(ANA)).toEqual({ blocks: 1, bytes: held })
     expect(store.authorRow(ANA)).toMatchObject({ blocks: 1, bytes: held })
-    // A key with no author row has its removals and statements counted all the same.
+    // A key with no author row has its statements counted all the same.
     expect(store.countHeld(PHONE)).toEqual({ blocks: 0, bytes: 0 })
     store.putDevice(PHONE, LAPTOP, bytes('member'), AT)
     expect(store.countHeld(PHONE)).toEqual({ blocks: 0, bytes: bytes('member').length })
