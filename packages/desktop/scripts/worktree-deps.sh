@@ -22,6 +22,10 @@ if [ "$W" = "$M" ]; then
   exit 0
 fi
 
+# The loop over packages/* below reads from the worktree's root, wherever the
+# script was run from (backlog #2015).
+cd "$W"
+
 # The names a package.json declares, in dependencies and devDependencies.
 declared() {
   node -e 'const p = require(process.argv[1]);
