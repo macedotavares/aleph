@@ -64,7 +64,7 @@ Showing 50 of 955, most imported first.
 
 ## packages/org
 
-Showing 40 of 137, most imported first.
+Showing 40 of 138, most imported first.
 
 - `flattenOrgLabel` (function) packages/org/src/links.ts, 20 files
 - `HOME_FILE` (const) packages/org/src/folder.ts, 11 files
@@ -135,7 +135,7 @@ Showing 5 of 5, most imported first.
 
 Showing 60 of 2050, most imported first.
 
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 165 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 166 files
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 163 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 59 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files
