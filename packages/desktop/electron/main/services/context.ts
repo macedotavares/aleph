@@ -34,6 +34,7 @@ import type {
   WorkspaceDevices,
 } from '@aleph/shared'
 import { readNames } from './names.js'
+import type { RelatedFrame } from './related-frame.js'
 
 /**
  * What every service function needs: the database, and a way to tell the
@@ -81,6 +82,12 @@ export interface Ctx {
    * read reads them whole.
    */
   unlinked?: UnlinkedPort
+  /**
+   * The open workspace's long pages, what Related reads of each one's
+   * subtree kept as the writes come (`related-frame.ts`, backlog #1976);
+   * absent in tests and in a past version, where Related reads it whole.
+   */
+  related?: RelatedPort
   /**
    * The open workspace's Calendar days, kept in date order as the writes come
    * (`days-kept.ts`, E110); absent in tests and in a past version, where a read
@@ -309,6 +316,11 @@ export interface HolderEntry {
 export interface UnlinkedPort {
   ready(ctx: Ctx, pageId: string): Promise<boolean>
   placesOf(pageId: string): readonly string[] | null
+}
+
+/** The long pages' frames for Related, kept by change (`related-frame.ts`). */
+interface RelatedPort {
+  read(db: Database, page: string, depth: number): RelatedFrame
 }
 
 /** The filtered lists, the rows each shows kept (`list-filter.ts`). */

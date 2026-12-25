@@ -218,8 +218,10 @@ function session() {
   const reopened = { n: 0 }
   /** Whether an edge reached a day (a link, a Date value), a value lived only in its field, an option drew, and a value's link drew from its row. */
   const reached = { day: false, folded: false, option: false, drawnAsRow: false, laidOut: false, leftLaidOut: false }
-  // The nodes with a layout place at the last check: one let go keeps it as its own.
+  // The nodes with a layout place at the last check: one let go keeps it as its own. A large write of three that
+  // saved places too may have moved a node's layout place before letting it go, in the same step (#1930).
   let laid = new Map<string, string>()
+  const placesSaved = { now: false }
   // A slice of a large write (EA15b part 3): what a session does after it,
   // as after a call, before the write commits.
   const slice = () => {
@@ -259,7 +261,7 @@ function session() {
     )
     if (db.prepare('SELECT EXISTS (SELECT 1 FROM graph_layout)').pluck().get() === 1) reached.laidOut = true
     for (const [id, place] of laid) {
-      if (now.has(id) || db.prepare('SELECT 1 FROM graph_nodes WHERE id = ?').pluck().get(id) !== undefined) continue
+      if (placesSaved.now || now.has(id) || db.prepare('SELECT 1 FROM graph_nodes WHERE id = ?').pluck().get(id) !== undefined) continue
       const own = db.prepare('SELECT x, y FROM graph_node_positions WHERE node_id = ?').raw().get(id) as [number, number] | undefined
       if (own === undefined) continue
       reached.leftLaidOut = true
@@ -285,7 +287,7 @@ function session() {
     expect(sorted(copy.nodes), `${label}: the window's nodes`).toEqual(sorted(stored.nodes))
     expect(sorted(copy.edges), `${label}: the window's edges`).toEqual(sorted(stored.edges))
   }
-  return { ctx, check, slice, reopened, reached }
+  return { ctx, check, slice, reopened, reached, placesSaved }
 }
 
 describe('the kept graph', () => {
@@ -347,8 +349,11 @@ describe('the kept graph', () => {
 
   const STEPS = Number(process.env['ALEPH_WALK_STEPS'] ?? 300)
   it(`follows a random walk of ${STEPS} steps`, async () => {
-    const { ctx, check, slice, reopened, reached } = session()
+    const { ctx, check, slice, reopened, reached, placesSaved } = session()
     const random = seeded(Number(process.env['ALEPH_WALK_SEED'] ?? 0xea14))
+    // The steps that save places, whose layout a node let go in the same step may have taken.
+    const saving = new Set<() => void>()
+    const saves = (f: () => void) => (saving.add(f), f)
     const { ops, at, pick, live } = walkOps(ctx, random)
     // A Date field on every task, its values on days the walk makes.
     const WHEN = createPropertyDefinition(ctx, 'when', 'date', false).id
@@ -391,30 +396,30 @@ describe('the kept graph', () => {
       // A node's place saved, or every place cleared.
       // Saved twice before a settle, as a drag's save and the layout's at
       // its end: each an upsert, whose conflict clause the log's give way to.
-      () => {
+      saves(() => {
         const ids = nodes()
         if (ids.length === 0) return
         const id = pick(ids)
         writeGraphPositions(ctx, [[id, at.n, -at.n]])
         if (random() < 0.5) writeGraphPositions(ctx, [[id, at.n + 1, -at.n]])
-      },
-      () => {
+      }),
+      saves(() => {
         if (random() < 0.1) clearGraphPositions(ctx)
-      },
+      }),
       // A run of the whole graph's places (EA14d, part 5): every node, or
       // some, as a run that held the rest; a drag's own places dropped.
-      () => {
+      saves(() => {
         const slots = db.prepare('SELECT slot FROM graph_nodes ORDER BY slot').pluck().all() as number[]
         const some = random() < 0.5 ? slots : slots.filter(() => random() < 0.5)
         saveLayout(ctx, some, s => [at.n * 3 + s, s - at.n])
-      },
+      }),
       // A drop's settle (E84): some nodes moved, a few of them placed by hand,
       // the rest each its own place where it holds one, else its layout's.
-      () => {
+      saves(() => {
         const slots = (db.prepare('SELECT slot FROM graph_nodes ORDER BY slot').pluck().all() as number[]).filter(() => random() < 0.5)
         const hand = slots.filter(() => random() < 0.2)
         saveGraphPlaces(ctx, { seq: 0, slots, x: slots.map(s => at.n * 5 + s), y: slots.map(s => s - at.n * 2), hand }, 0)
-      },
+      }),
       // A block gone for good.
       () => {
         const ids = trashed()
@@ -466,8 +471,10 @@ describe('the kept graph', () => {
     for (at.n = 0; at.n < STEPS; at.n++) {
       if (at.n % 100 === 0) await new Promise(resolve => setImmediate(resolve))
       let op = -1
+      placesSaved.now = false
       const write = () => {
         op = Math.floor(random() * ops.length)
+        if (saving.has(present(ops[op]))) placesSaved.now = true
         try {
           present(ops[op])()
         } catch (err) {

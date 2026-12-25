@@ -943,11 +943,20 @@ export interface FieldAddress {
 }
 
 /**
- * What removing a field's value did besides (2026-11-14): the node it named,
- * gone to the Trash with it, when that node lived only in the field and held
- * something (text, a note, rows, an image); null otherwise.
+ * What removing a field's value did (2026-11-14).
  */
 export interface RemovedValue {
+  /**
+   * The value as it stood, for the undo to write back: the window's read of
+   * it can lag behind the main process (backlog #2000). Null when the value
+   * was gone already, and nothing was removed.
+   */
+  removed: { field: FieldAddress; value: string; refBlockId: string | null } | null
+  /**
+   * The node it named, gone to the Trash with it, when that node lived only
+   * in the field and held something (text, a note, rows, an image); null
+   * otherwise.
+   */
   trashed: string | null
 }
 

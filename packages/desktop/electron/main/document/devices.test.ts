@@ -74,6 +74,7 @@ import { WorkspaceDocument } from './document.js'
 import { runTakeImport } from './take-import.js'
 import { differences, documentState, indexState, layoutOps, type State } from './test-support.js'
 import { exchange, loadsAsSaved, same, settled, withDevices, type Device } from '../../../test-support/devices.js'
+import { APART, cycles, roundHolds, takeEachOther, walkApart } from '../../../test-support/walk-apart.js'
 
 /** `id` moved from under `from` to the end of `to` on `d`, a minute after its last write. */
 function move(d: Device, id: string, from: string, to: string): void {
@@ -85,90 +86,6 @@ function move(d: Device, id: string, from: string, to: string): void {
 /** The parents `id` stands under outside the Library, in id order. */
 const parentsOf = (d: Device, id: string): string[] =>
   d.ctx.db.prepare('SELECT parent_id FROM placements WHERE block_id = ? AND parent_id != ? ORDER BY parent_id').pluck().all(id, LIBRARY_BLOCK_ID) as string[]
-
-/** The same parents in the order they were placed: what a seeded pick chooses from, since ids order by random bits. */
-const parentsMade = (d: Device, id: string): string[] =>
-  d.ctx.db.prepare('SELECT parent_id FROM placements WHERE block_id = ? AND parent_id != ? ORDER BY rowid').pluck().all(id, LIBRARY_BLOCK_ID) as string[]
-
-/** The blocks that stand under themselves: none reaches a root, and the files would never end. */
-function cycles(db: Ctx['db']): string[] {
-  return db
-    .prepare(
-      `WITH RECURSIVE up(start, id) AS (
-         SELECT block_id, parent_id FROM placements WHERE parent_id IS NOT NULL
-         UNION SELECT up.start, p.parent_id FROM up JOIN placements p ON p.block_id = up.id WHERE p.parent_id IS NOT NULL)
-       SELECT DISTINCT start FROM up WHERE start = id ORDER BY start`,
-    )
-    .pluck()
-    .all() as string[]
-}
-
-/** Each takes the other's, and what that writes back, until neither writes (four passes at most). */
-function takeEachOther(both: readonly Device[]): void {
-  for (let pass = 0; pass < 4; pass++) {
-    let wrote = false
-    for (const d of both) {
-      d.doc.take()
-      d.doc.settle()
-      d.doc.saved()
-    }
-    for (const d of both) if (d.doc.take() !== null) wrote = true
-    for (const d of both) d.doc.settle()
-    if (!wrote) break
-  }
-}
-
-/** After a round: each document reads as its own index, the two documents and the two indexes read alike, and no row stands under itself. */
-function roundHolds(a: Device, b: Device, label: string): void {
-  for (const d of [a, b]) expect(differences(documentState(d.doc.store), indexState(d.ctx.db)), `${label}, ${d === a ? 'a' : 'b'}'s own`).toEqual([])
-  expect(differences(documentState(b.doc.store), documentState(a.doc.store)), label).toEqual([])
-  expect(differences(indexState(b.ctx.db), indexState(a.ctx.db)), label).toEqual([])
-  expect(cycles(a.ctx.db), label).toEqual([])
-}
-
-/**
- * A crossing made on purpose from a state both devices share: one row moved
- * two ways, the same row moved under one parent on both, one row's text
- * edited on both, or two rows each put under the other. A move the app would
- * refuse (a row under its own) is refused here too.
- */
-function crossing(a: Device, b: Device, live: () => string[], random: () => number): void {
-  const pick = <T>(xs: readonly T[]): T | undefined => xs[Math.floor(random() * xs.length)]
-  const tryMove = (d: Device, id: string, from: string, to: string) => {
-    d.clock.now += Math.floor(random() * 3) * 60_000
-    try {
-      movePlacement(d.ctx, placementOf(d.ctx.db, id, from), to, positionAfterLast(d.ctx.db, to))
-    } catch {
-      // Refused.
-    }
-    settled(d)
-  }
-  const rows = live()
-  const x = pick(rows)
-  const from = x === undefined ? undefined : pick(parentsMade(a, x))
-  if (x === undefined || from === undefined) return
-  const kind = random()
-  if (kind < 0.3) {
-    tryMove(a, x, from, present(pick([HOME_BLOCK_ID, ...rows])))
-    tryMove(b, x, from, present(pick([HOME_BLOCK_ID, ...rows])))
-  } else if (kind < 0.45) {
-    const to = present(pick([HOME_BLOCK_ID, ...rows]))
-    tryMove(a, x, from, to)
-    tryMove(b, x, from, to)
-  } else if (kind < 0.7) {
-    for (const d of [a, b]) {
-      updateBlock(d.ctx, x, `Crossed on ${d === a ? 'a' : 'b'} ${Math.floor(random() * 1000)}`, null)
-      settled(d)
-    }
-  } else {
-    const y = present(pick(rows))
-    const yFrom = pick(parentsMade(a, y))
-    if (y === x || yFrom === undefined) return
-    tryMove(a, x, from, y)
-    tryMove(b, y, yFrom, x)
-  }
-}
-
 
 describe('the crossings (EA13b, §5)', () => {
   it('a row moved two ways keeps the later move', async () => {
@@ -686,19 +603,21 @@ describe('the upkeep a merge needs, on the computer that writes the files (EA13b
   })
 })
 
-// More walks, longer: `DEVICES_SEEDS=5 DEVICES_STEPS=2000`; `DEVICES_LOAD=1` loads
-// the writer's files at each round of the walk apart and of the join's walk.
+// More walks, longer: `DEVICES_SEEDS=5 DEVICES_STEPS=2000`. Each round of the walk apart and of the join's
+// walk loads the writer's files and holds the load to its index (#1939); `DEVICES_LOAD=0` leaves it out.
+// `DEVICES_SEED=14` walks seed 14 alone, so a failing seed can be traced (#55).
 const SEEDS = Number(process.env['DEVICES_SEEDS'] ?? 1)
+const ONE_SEED = process.env['DEVICES_SEED']
+/** The seeds each walk takes: 0 to `DEVICES_SEEDS` - 1, or `DEVICES_SEED` alone. */
+const SEED_LIST = ONE_SEED === undefined ? Array.from({ length: SEEDS }, (_, i) => i) : [Number(ONE_SEED)]
 const STEPS = Number(process.env['DEVICES_STEPS'] ?? 300)
 /** Whether the walk loads the writer's saved files at each round and holds the load to its index. */
-const LOAD_EACH_ROUND = process.env['DEVICES_LOAD'] === '1'
+const LOAD_EACH_ROUND = process.env['DEVICES_LOAD'] !== '0'
 /** Steps between the second device's takes. */
 const EVERY = 3
-/** Steps each device writes apart before they take each other's. */
-const APART = 5
 
 describe('another device (EA13b)', () => {
-  it.each(Array.from({ length: SEEDS }, (_, i) => i))("takes another device's writes from its log (seed %i)", async seed => {
+  it.each(SEED_LIST)("takes another device's writes from its log (seed %i)", async seed => {
     await withDevices(async (a, b) => {
       const walk = walkOps(a.ctx, seeded(0xde5 + seed), { calendar: false })
       const { at, pick } = walk
@@ -723,41 +642,8 @@ describe('another device (EA13b)', () => {
     })
   }, 300_000)
 
-  it.each(Array.from({ length: SEEDS }, (_, i) => i))("write apart and take each other's, and read the same (seed %i)", async seed => {
-    await withDevices(async (a, b) => {
-      const walks = [walkOps(a.ctx, seeded(0xa5a + seed), { calendar: false }), walkOps(b.ctx, seeded(0xb5b + seed), { calendar: false })]
-      for (const [i, d] of [a, b].entries()) present(walks[i]).ops.push(...layoutOps(d.ctx, present(walks[i])))
-      const crossings = seeded(0xc55 + seed)
-      const both = [a, b]
-      for (let round = 0; round * APART < STEPS; round++) {
-        await new Promise(resolve => setImmediate(resolve))
-        // Every other round, a crossing from the state they share.
-        if (round % 2 === 0) crossing(a, b, present(walks[0]).live, crossings)
-        // Each writes apart.
-        for (const [i, d] of both.entries()) {
-          const { ops, at, pick } = present(walks[i])
-          for (let k = 0; k < APART; k++, at.n++) {
-            try {
-              pick(ops)()
-            } catch {
-              // Refused.
-            }
-            d.doc.changed()
-            d.doc.settle()
-          }
-          // Each holds its own document: what a take wrote under the translator reads as the index does.
-          expect(differences(documentState(d.doc.store), indexState(d.ctx.db)), `round ${round}, ${d === a ? 'a' : 'b'}'s own`).toEqual([])
-          d.doc.saved()
-        }
-        // Then each takes the other's, and what that writes back, until neither writes.
-        takeEachOther(both)
-        const label = `round ${round}`
-        roundHolds(a, b, label)
-        // The files the writer saves load back as its index (EA13d's probe),
-        // by hand with `DEVICES_LOAD=1` until the kinds it finds are closed.
-        expect(LOAD_EACH_ROUND ? loadsAsSaved(a.ctx.db) : [], `${label}, a load of a's files`).toEqual([])
-      }
-    }, [true, false])
+  it.each(SEED_LIST)("write apart and take each other's, and read the same (seed %i)", async seed => {
+    expect(await walkApart(seed, { steps: STEPS, holds: true, load: LOAD_EACH_ROUND })).toBe(Math.ceil(STEPS / APART))
   }, 300_000)
 
   // A field's value is its node's heading in its holder's Properties outline,
@@ -955,7 +841,7 @@ describe('a computer new to the workspace (EA13c, §8)', () => {
     ['apart from what the writer named', 'whole'],
     ['named with an older base', 'whole'],
   ] as const
-  const cases = CASES.flatMap(([files, joined]) => Array.from({ length: SEEDS }, (_, seed) => [files, joined, seed] as const))
+  const cases = CASES.flatMap(([files, joined]) => SEED_LIST.map(seed => [files, joined, seed] as const))
   afterEach(() => {
     vi.useRealTimers()
   })
@@ -984,8 +870,8 @@ describe('a computer new to the workspace (EA13c, §8)', () => {
           d.doc.saved()
         }
         exchange([a, b])
-        // The writer's files load back as its index at each round too, where a merge can leave what the join no longer
-        // shows (#1940), by hand with `DEVICES_LOAD=1` until the kinds it finds are closed.
+        // The writer's files load back as its index at each round too, where a merge can leave what the join no
+        // longer shows (#1940, #1939).
         expect(LOAD_EACH_ROUND ? loadsAsSaved(a.ctx.db) : [], `round ${round}, a load of the writer's files`).toEqual([])
       }
       // A month on, the writer writes the base again, then saves the files:
@@ -1210,7 +1096,7 @@ describe('a large take, imported in the jobs process and applied in ticks (EA15b
     return { steps }
   }
 
-  const cases = Array.from({ length: SEEDS }, (_, seed) => seed)
+  const cases = SEED_LIST
   it.each(cases)('lands a walk of writes as a one-pass take lands them (seed %i)', async seed => {
     await withDevices(async (a, b) => {
       const walk = walkOps(a.ctx, seeded(0x8c1 + seed), { calendar: false })
@@ -1460,7 +1346,7 @@ describe('a take through the record while this device writes (EA15b part 7)', ()
   // (`walkOps`' `trash`).
   // Seed 4 with every run: it meets a row edited on one device as the other
   // takes it away for good with its value's node.
-  const walked = [...new Set([...Array.from({ length: SEEDS }, (_, seed) => seed), 4])].flatMap(seed => [
+  const walked = (ONE_SEED === undefined ? [...new Set([...SEED_LIST, 4])] : SEED_LIST).flatMap(seed => [
     { seed, taker: 'reads the files', writes: [true, false] as const },
     { seed, taker: 'writes the files', writes: [false, true] as const },
   ])

@@ -20,7 +20,8 @@ import { loadWorkspace } from './org-sync/load.js'
 import { renderWorkspace } from './org-sync/sync.js'
 import { renderTrash } from './org-sync/trash-render.js'
 import { trashBlock, trashBlocks } from './services/trash.js'
-import { updateBlock } from './services/block-edits.js'
+import { createBlock, updateBlock } from './services/block-edits.js'
+import { getOrCreateDate } from './services/calendar-dates.js'
 import { readTrashWindows } from './services/trash-view.js'
 import { readRecords } from './workspace-files.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
@@ -374,6 +375,30 @@ describe('in a session', () => {
       })
       expect(walks(sources)).toBeGreaterThanOrEqual(ROWS)
       expect(readFileSync(trashIn(), 'utf8')).toBe(whole(ctx.db))
+    })
+
+    it('a date the kept render read, written again after a relaunch by a link to it, renders the trash again (#1944)', async () => {
+      mkdirSync(ws(), { recursive: true })
+      writeFolderText(ws(), ORG)
+      const s = start()
+      const ctx = present(s.getCtx())
+      const day = (d: number) => getOrCreateDate(ctx, 2026, 10, d).dayId
+      createBlock(ctx, 'Plan the week', null, day(3), 'a0')
+      const errand = createBlock(ctx, 'Return the books', null, day(4), 'a0').block.id
+      createBlock(ctx, 'Review the notes', null, day(5), 'a0')
+      // The day's one row to the Trash leaves the day out of the files; the day after it, trashed, names its neighbour.
+      trashBlock(ctx, errand)
+      const empty = day(4)
+      trashBlock(ctx, day(5))
+      s.flush()
+      s.close()
+      session = null
+      const again = start()
+      const next = present(again.getCtx())
+      // A link to the empty day writes it again with no write to the day: the kept render's dates must hear it.
+      updateBlock(next, A, `See [[id:${empty}][4 October]]`, null)
+      await until(() => readFolderText(ws()).includes('4 October'))
+      expect(readFileSync(trashIn(), 'utf8')).toBe(whole(next.db))
     })
 
     it('drops a kept render whose index moved since the close, as a crash leaves it', async () => {

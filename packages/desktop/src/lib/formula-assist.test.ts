@@ -326,6 +326,22 @@ describe('what a pick puts in', () => {
     expect(getCursorOffset(el)).toBe(5)
   })
 
+  it('takes the list for the word under the caret when the key comes before the caret move is heard (backlog #1995)', () => {
+    type('=SUM')
+    expect(keys()).toEqual(['f:SUM', 'f:SUMIF'])
+    // The arrow has moved the caret, and `selectionchange` has not arrived.
+    setCursorAt(el, '=SU'.length)
+    expect(assist.key('Enter', false)).toBe(true)
+    expect(serializeEditorDOM(el)).toBe('=SUBSTITUTE(')
+  })
+
+  it('leaves Enter to the row when the caret has left the word before the list heard of it', () => {
+    type('=1+SUM')
+    setCursorAt(el, '=1+'.length - 1)
+    expect(assist.key('Enter', false)).toBe(false)
+    expect(serializeEditorDOM(el)).toBe('=1+SUM')
+  })
+
   it('puts a word in, in capitals', () => {
     type('=SUM(abo')
     assist.key('Enter', false)

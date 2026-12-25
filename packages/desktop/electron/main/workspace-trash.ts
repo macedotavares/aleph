@@ -24,6 +24,7 @@ import type { RenderedOrg, Touched } from './org-sync/org-writer.js'
 import { forgetFile, readRecords, readText, recordFile, writeCopyText, type FileRecord, type FoundText } from './workspace-files.js'
 import { present, now as clockNow } from '@aleph/shared'
 import { statement } from './db/statements.js'
+import { ownFieldsBelowArm, rowsBelowArm } from './services/node-places.js'
 import { keepTrash, takeKeptTrash } from './trash-kept.js'
 
 export const TRASH_FILE = 'trash.org'
@@ -145,12 +146,13 @@ export function unwrittenAfter(
 ): Unwritten {
   if (out.asked === null) return { all: unwrittenBeside(db, leftOut(db, out.carries), trash) }
   // What the files left out before, which a block placed again brings back;
-  // and what lies under a block the files no longer carry, which goes with it.
+  // and what lies under a block the files no longer carry, which goes with it:
+  // its rows, and the values that live in its fields alone, which its heading
+  // writes (#1930), each with what lies under it.
   const asked = new Set([...out.asked, ...(statement(db, 'SELECT block_id FROM org_unwritten', { pluck: true }).all() as string[])])
   const gone = out.moved.filter(id => !out.carries.has(id))
   if (gone.length > 0) {
-    for (const id of statement(db, 'WITH RECURSIVE under(id) AS (SELECT block_id FROM placements WHERE parent_id IN (SELECT value FROM json_each(?)) ' +
-          'UNION SELECT p.block_id FROM placements p JOIN under ON p.parent_id = under.id) SELECT id FROM under', { pluck: true })
+    for (const id of statement(db, `WITH RECURSIVE under(id) AS (SELECT value FROM json_each(?) UNION ${rowsBelowArm('under')} UNION ${ownFieldsBelowArm('under')}) SELECT id FROM under`, { pluck: true })
       .all(JSON.stringify(gone)) as string[]) {
       asked.add(id)
     }
@@ -162,6 +164,17 @@ export function unwrittenAfter(
   }
   const ids = [...asked]
   return { asked: ids, left: unwrittenAmong(db, ids, out.carries, trash) }
+}
+
+/**
+ * Whether a year, month or day the trash file's text read is carried
+ * otherwise now (`RenderedTrash.dates`): a link typed to an empty day writes
+ * it with no write to the day, and a trashed day after it then goes back
+ * after it (backlog #1944).
+ */
+function datesMoved(last: RenderedTrash, written: Carried): boolean {
+  for (const [id, was] of last.dates) if (written.has(id) !== was) return true
+  return false
 }
 
 /**
@@ -197,7 +210,7 @@ export class TrashFile {
 
   /** The trash beside an org file carrying `written`, after writes that touched `touched`. */
   render(written: Carried, touched: Touched): RenderedTrash {
-    if (this.last === null || this.reaches(this.last, touched)) this.last = renderTrash(this.db, written)
+    if (this.last === null || this.reaches(this.last, touched) || datesMoved(this.last, written)) this.last = renderTrash(this.db, written)
     return this.last
   }
 

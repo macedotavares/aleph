@@ -37,6 +37,13 @@ export interface BumpOptions {
 }
 type BumpFn = (topics?: string[], afterNotify?: () => void, options?: BumpOptions) => void
 
+/** Lists read together, and the last edit made at the key they hold (`editSeq`). */
+interface ReadBatch {
+  keys: readonly string[]
+  lists: HeldList[]
+  upTo: number
+}
+
 export interface PrimeOptions {
   arrive?: boolean
   /**
@@ -706,20 +713,18 @@ export function DataVersionProvider({
    * first time: a row an undo brings back, or a merge moves, mounts its own
    * list in the same commit, and would otherwise fetch it a frame late.
    */
-  const fetchWithNewRows = useCallback(async (first: string[]) => {
-    const keys = [...first]
-    const lists = await fetchGuarded(first)
+  const fetchWithNewRows = useCallback(async (first: string[]): Promise<ReadBatch[]> => {
+    let batch = await fetchGuarded(first)
+    const batches: ReadBatch[] = [{ keys: first, lists: batch, upTo: editSeq.current }]
     const known = new Set([...first, ...mountedLists.current.keys()])
-    let batch = lists
     for (let depth = 0; depth < NEW_ROW_DEPTH; depth++) {
       const fresh = [...new Set(batch.flatMap((held) => held.rows).map((row) => row.block.id))].filter((id) => !known.has(id))
       if (fresh.length === 0) break
       fresh.forEach((id) => known.add(id))
       batch = await fetchGuarded(fresh)
-      keys.push(...fresh)
-      lists.push(...batch)
+      batches.push({ keys: fresh, lists: batch, upTo: editSeq.current })
     }
-    return { keys, lists }
+    return batches
   }, [fetchGuarded])
 
   /**
@@ -729,10 +734,10 @@ export function DataVersionProvider({
    * them, as a whole read gives it. A list one of whose rows is no longer
    * under it is read whole.
    */
-  const readRows = useCallback(async (reads: Array<[string, string[]]>) => {
+  const readRows = useCallback(async (reads: Array<[string, string[]]>): Promise<ReadBatch[]> => {
     const keys: string[] = []
     const lists: HeldList[] = []
-    if (reads.length === 0) return { keys, lists }
+    if (reads.length === 0) return []
     const pairs = reads.flatMap(([key, ids]) => ids.map((id): [string, string] => [key, id]))
     const sentAt = editSeq.current
     const fresh = await fetchRowsRef.current(pairs)
@@ -760,11 +765,12 @@ export function DataVersionProvider({
         }),
       })
     }
+    const batches: ReadBatch[] = [{ keys, lists, upTo: editSeq.current }]
     if (whole.length > 0) {
-      keys.push(...whole)
-      lists.push(...(await fetchGuarded(whole)))
+      const wholes = await fetchGuarded(whole)
+      batches.push({ keys: whole, lists: wholes, upTo: editSeq.current })
     }
-    return { keys, lists }
+    return batches
   }, [fetchGuarded])
 
   /**
@@ -851,9 +857,23 @@ export function DataVersionProvider({
     for (const key of reading) refreshing.current.set(key, (refreshing.current.get(key) ?? 0) + 1)
     // The version of a node's history the lists are read from (`Stash.scope`).
     const scopeAt = historyScope()
-    Promise.all([keys.length === 0 ? { keys: [], lists: [] } : fetchWithNewRows(keys), readRows(rows)]).then(
-      ([whole, alone]) => ({ keys: [...whole.keys, ...alone.keys], lists: [...whole.lists, ...alone.lists] }),
-    ).then(
+    // A list read waits here for the reads that follow it, the lists under
+    // its rows: an edit made at the key meanwhile is kept, and applied to it
+    // as it lands. Landed as read, it took away the row an Enter had just
+    // made, and the caret with it (backlog #1966).
+    const waiting = ++readCount.current
+    listReads.current.set(waiting, editSeq.current)
+    const landed = () => {
+      listReads.current.delete(waiting)
+      sweepEdits()
+    }
+    Promise.all([keys.length === 0 ? [] : fetchWithNewRows(keys), readRows(rows)]).then((read) => {
+      const batches = read.flat()
+      return {
+        keys: batches.flatMap((b) => b.keys),
+        lists: batches.flatMap((b) => reapply(b.keys, b.lists, b.upTo)),
+      }
+    }).finally(landed).then(
       ({ keys: fetched, lists }) => {
         settle()
         // A list read back as it shows lands nothing: an edit the window
@@ -886,7 +906,7 @@ export function DataVersionProvider({
         shownCheck.landed(landing.seqs)
       },
     )
-  }, [notify, fetchWithNewRows, readRows, landLists])
+  }, [notify, fetchWithNewRows, readRows, landLists, reapply, sweepEdits])
 
   /** What the window shows, as the map reads it (`lib/land-changes.ts`). */
   const onScreen = useCallback((): OnScreen => {

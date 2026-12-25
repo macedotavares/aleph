@@ -176,6 +176,25 @@ export function installOutside(s: SessionOpen): void {
   }
 
   /**
+   * The files held back on a computer that doesn't write the files, taken now that the writer's file holds what this
+   * computer's save rendered (#1454): the folder holds the edit, and the next save, which reads the file's record, finds
+   * nothing to hold. Before, the mark stayed until this computer took the role, when a take's log arrived ahead of the
+   * writer's file. One held since the folder couldn't read it (`held`) waits for that read.
+   */
+  const caughtUp = (taken: ReadonlyMap<string, Found | null>): void => {
+    const caught: string[] = []
+    for (const [path, file] of taken) {
+      const rendered = s.heldRenders.get(path)
+      if (rendered === undefined || s.held.has(path)) continue
+      // A file the writer wrote before it took this computer's edit keeps the mark: a later one may hold it.
+      if (rendered !== (file === null ? null : file.record.blob)) continue
+      caught.push(path)
+      s.heldRenders.delete(path)
+    }
+    if (caught.length > 0) takeAhead(s.db, caught)
+  }
+
+  /**
    * The files of `changed` a writer named (EA13b, §6), and the trash file,
    * recorded as written: the base an edit made outside Aleph is read
    * against. Their content arrives by that writer's log. On the computer
@@ -183,7 +202,9 @@ export function installOutside(s: SessionOpen): void {
    * heading and a save name theirs: the save after a take that finds the
    * file as its index renders it writes nothing and names nothing, and a
    * tenure naming a version the folder no longer holds keeps the next
-   * writer waiting for it (#1845). The paths taken.
+   * writer waiting for it (#1845). On a computer that doesn't write the
+   * files, one it held back whose render the file holds is held back no
+   * more (`caughtUp`, #1454). The paths taken.
    */
   s.takeNamed = (
     changed: ReadonlyMap<string, Found | null>,
@@ -202,6 +223,7 @@ export function installOutside(s: SessionOpen): void {
     if (taken.size > 0) {
       recordFound(s.db, found, gone)
       s.keepFound(taken)
+      if (!s.role.writing) caughtUp(taken)
     }
     const trash = readTrashFile(s.folder)
     let trashTaken: string | undefined
