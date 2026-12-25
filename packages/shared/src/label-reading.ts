@@ -4,9 +4,18 @@
 // list, so no depth of links runs the engine's stack out. Each place of the
 // text is read at one level, and what a level looks ahead to is found once
 // (`LinkScan`), so reading takes time in proportion to the text's length.
-// `flattenOrgLabel` (`links.ts`) is what reads through here.
+// `flattenOrgLabel` and `labelAsText` read through here. They moved from
+// `@aleph/org`, which still exports them, so that the rule that turns a link
+// into text (`withoutLinksTo`, `row-text.ts`) lives beside the other readers
+// of a row's text, where publishing reads it (docs/plans/n4-publish.md, step 6).
 
-import { formulaBodyParts, formulaWalks, labelClosers, LinkScan, present, readStyled, readWebLinkAt, webLinkBounds, type InlineSegment } from '@aleph/shared'
+import { codeTitle } from './code-block.js'
+import { formulaBodyParts, formulaWalks } from './link-spans.js'
+import { escapeOrgLabel, labelClosers } from './org-label.js'
+import { readStyled, type InlineSegment } from './org-inline.js'
+import { readWebLinkAt, webLinkBounds } from './org-web-link.js'
+import { present } from './present'
+import { LinkScan } from './text-scan.js'
 
 /** A stretch of the text that reads as a text of its own. */
 interface Level {
@@ -137,6 +146,35 @@ class Label {
  * its text, and code and emphasis with no markers. A half of a surrogate pair
  * standing alone reads as U+FFFD, as it does once the file is written.
  */
-export function labelText(label: string): string {
+function labelText(label: string): string {
   return new Label(label.replace(/\p{Surrogate}/gu, '\ufffd')).read()
+}
+
+/**
+ * Collapse every `[[id:UUID][LABEL]]` — every `[[file:PATH][LABEL]]`
+ * attachment link, and every web link — recursively, to its plain-text
+ * label (a web link with no label to its address). Nested links are
+ * flattened so the org file emits a single clean label. Inline code and
+ * emphasis read as their text, with no markers (C2, E1), found around the
+ * links, kept whole, as the editor finds them.
+ *
+ * Content with a line break is a code block's (C3): it goes by its first
+ * line with text, as written, since code holds no links.
+ */
+export function flattenOrgLabel(s: string): string {
+  if (s.includes('\n')) return codeTitle(s)
+  // Inner labels come out whole: a caller that writes the result as a label
+  // escapes it again. (The text pieces have dropped every zero-width space,
+  // a label's escapes with them.)
+  return labelText(s)
+}
+
+/**
+ * A link's label, as written between `][` and `]]`, as the text of a row
+ * the link turns into (backlog #1850): the label's words (`flattenOrgLabel`),
+ * written with the label's own escape, so a reader of the row reads them as
+ * the label read, and no marker in them opens Org's emphasis or code.
+ */
+export function labelAsText(label: string): string {
+  return escapeOrgLabel(flattenOrgLabel(label))
 }

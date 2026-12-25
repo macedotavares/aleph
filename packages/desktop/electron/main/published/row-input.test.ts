@@ -1,0 +1,62 @@
+// One block as it goes public (docs/plans/n4-publish.md, 4.4 and step 6), on
+// Ana's reading list: a code block's text whole, the row's five further parts
+// when set and none when empty, the tags as their chips show them, and what
+// became text named for the dialog.
+
+import { describe, expect, it } from 'vitest'
+import { publishedBlock } from '@aleph/identity'
+import { BEA, BOOKS, CARD, EARLIER, ILSE, LIST, NOTES, READING_LIST, withWorkspace } from '../../../test-support/reading-list.js'
+import type { Ctx } from '../services/context.js'
+import { rowInput, type RowKnown } from './row-input.js'
+
+const ANA = 'a1'.repeat(32)
+/** The reading list's own blocks and the node the instance holds are public; nothing else is. */
+const inList = new Set<string>([LIST, ...BOOKS, ...NOTES, EARLIER])
+const known: RowKnown = { author: ANA, isPublic: (id) => inList.has(id), children: [], publishedAt: Date.UTC(2026, 11, 25, 9) }
+
+const bodyOf = (ctx: Ctx, id: string) => publishedBlock(rowInput(ctx, id, known).input)
+const contentOf = (ctx: Ctx, id: string) => ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id) as string
+
+describe('one block’s input', () => {
+  it('keeps a code block’s text whole, a link inside it included', async () => {
+    await withWorkspace(READING_LIST, (ctx) => {
+      const code = NOTES[2] ?? ''
+      expect(contentOf(ctx, code)).toContain(`[[id:${CARD}][Library card]]`)
+      const { input, labels } = rowInput(ctx, code, known)
+      expect(input.content).toBe(contentOf(ctx, code))
+      expect(labels).toEqual([])
+    })
+  })
+
+  it('carries each of the five parts when set, the tags by the names their chips show', async () => {
+    await withWorkspace(READING_LIST, (ctx) => {
+      const book = bodyOf(ctx, BOOKS[0] ?? '')
+      expect(book.note).toBe('Bea lent me this')
+      expect(book.task).toBe('done')
+      expect(book.tags).toEqual(['book', 'science fiction'])
+      expect(book.icon).toBe('🌒')
+      expect(bodyOf(ctx, NOTES[2] ?? '').code_header).toBe('python :results output')
+      expect(bodyOf(ctx, BOOKS[1] ?? '').task).toBe('todo')
+    })
+  })
+
+  it('leaves each of the five parts out when empty', async () => {
+    await withWorkspace(READING_LIST, (ctx) => {
+      const note = bodyOf(ctx, NOTES[8] ?? '')
+      for (const part of ['note', 'task', 'tags', 'icon', 'code_header']) expect(note, part).not.toHaveProperty(part)
+    })
+  })
+
+  it('names what became text for the dialog: a mention’s label and a value’s, and nothing that stayed a link', async () => {
+    await withWorkspace(READING_LIST, (ctx) => {
+      expect(rowInput(ctx, NOTES[0] ?? '', known).labels).toEqual(['Bea'])
+      expect(rowInput(ctx, NOTES[1] ?? '', known).labels).toEqual([])
+      // The Author value names a node in the Library; the Rating value names its own block, which stands nowhere.
+      const book = rowInput(ctx, BOOKS[0] ?? '', known)
+      expect(book.labels).toEqual(['Ilse Marrow'])
+      expect(book.input.properties?.find((p) => p.name === 'Rating')?.values).toEqual([{ type: 'number', raw: '5', refBlockId: null }])
+      expect(JSON.stringify(book.input)).not.toContain(ILSE)
+      expect(JSON.stringify(rowInput(ctx, NOTES[0] ?? '', known).input)).not.toContain(BEA)
+    })
+  })
+})

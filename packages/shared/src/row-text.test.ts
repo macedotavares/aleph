@@ -4,7 +4,18 @@ import { inlineFormulaSamples } from './formula/inline-samples.js'
 import { formulaStoredText } from './formula/stored.js'
 import { ZWSP } from './org-code.js'
 import { writeInline } from './org-inline.js'
-import { blockTitleText, contentPieces, contentToPlainText, labelOf, linkPieces, shownPlainText, storedInlineText, typedPieces } from './row-text.js'
+import { formatOrgLink } from './org-label.js'
+import {
+  blockTitleText,
+  contentPieces,
+  contentToPlainText,
+  labelOf,
+  linkPieces,
+  shownPlainText,
+  storedInlineText,
+  typedPieces,
+  withoutLinksTo,
+} from './row-text.js'
 
 // A row's text as every surface reads it (E1), the phone's snapshot among
 // them (M2): the desktop reads it once, and the phone draws the pieces.
@@ -200,5 +211,53 @@ describe('a row’s text, stored (FX5 2.10)', () => {
       }
     }
     expect(formulas).toBeGreaterThan(150)
+  })
+})
+
+// The rule publishing and Delete everywhere share (docs/plans/n4-publish.md,
+// step 6): a link to a node that stays private becomes its label as text, and
+// no id of that node is left in the text.
+describe('a row’s text, without its links to private nodes', () => {
+  const BEA = 'fd000000-0000-4000-a000-000000000006'
+  const BOOK = 'fd000000-0000-4000-a000-000000000007'
+  const isBea = (id: string) => id === BEA
+
+  it('turns a link to a private node into its label and keeps the others, asking once a link, in order, with its label’s words', () => {
+    const asked: Array<[string, string]> = []
+    const text = `Lent by [[id:${BEA}][Bea]] with [[id:${BOOK}][*The Dispossessed*]] and [[id:${BEA}][her copy]]`
+    const out = withoutLinksTo(text, (id, label) => {
+      asked.push([id, label])
+      return isBea(id)
+    })
+    expect(out).toBe(`Lent by Bea with [[id:${BOOK}][*The Dispossessed*]] and her copy`)
+    expect(asked).toEqual([
+      [BEA, 'Bea'],
+      [BOOK, 'The Dispossessed'],
+      [BEA, 'her copy'],
+    ])
+  })
+
+  it('leaves a label whose characters form markup reading as the label did', () => {
+    const out = withoutLinksTo(`see ${formatOrgLink(BEA, 'a *starred* word')} here`, isBea)
+    expect(linkPieces(out)).toEqual([{ kind: 'text', text: 'see a *starred* word here', em: [] }])
+    expect(out).not.toContain(BEA)
+  })
+
+  it('finds a link inside inline code, a formula in a sentence and the label of a link that stays', () => {
+    expect(withoutLinksTo(`~[[id:${BEA}][Bea]]~ owes {=[[id:${BEA}][Rent]]*12}`, isBea)).toBe('~Bea~ owes {=Rent*12}')
+    const kept = withoutLinksTo(`[[id:${BOOK}][with [[id:${BEA}][Bea]] again]]`, isBea)
+    expect(kept).not.toContain(BEA)
+    expect(linkPieces(kept)).toEqual([{ kind: 'link', id: BOOK, label: 'with Bea again', em: [] }])
+  })
+
+  it('turns a private link whose label holds another link into its label’s words, with neither id', () => {
+    expect(withoutLinksTo(`[[id:${BEA}][Lunch with [[id:${BOOK}][Ana]]]] today`, isBea)).toBe('Lunch with Ana today')
+  })
+
+  it('leaves the same text when no link names a private node, and keeps what no reader reads as a link', () => {
+    const plain = `Read [[id:${BOOK}][it]] twice`
+    expect(withoutLinksTo(plain, isBea)).toBe(plain)
+    expect(withoutLinksTo('no links at all', isBea)).toBe('no links at all')
+    expect(withoutLinksTo(`[[id:${BEA}]] and [[id:${BEA}][never closed`, isBea)).toBe(`[[id:${BEA}]] and [[id:${BEA}][never closed`)
   })
 })

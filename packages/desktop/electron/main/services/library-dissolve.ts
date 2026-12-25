@@ -15,9 +15,9 @@
 // it made plain is also kept on the node's trash row, which the Trash's
 // Restore reads (`trash-relink.ts`).
 
-import { newBlockId, now as clockNow } from '@aleph/shared'
+import { newBlockId, now as clockNow, withoutLinksTo } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
-import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, labelAsText, unlinkedColumn } from '@aleph/org'
+import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, unlinkedColumn } from '@aleph/org'
 import type { DissolvedLibraryNode, LibraryNodeUsage, TrashUnlinked } from '@aleph/shared'
 import { AppError, type Ctx } from './context.js'
 import { statement } from '../db/statements.js'
@@ -51,20 +51,9 @@ function mentioning(db: Database, blockId: string, skip: Set<string>): string[] 
   return sources.filter(id => live.has(id))
 }
 
-/** `content` with every link to `blockId` replaced by its label, as text that reads as the label did (`labelAsText`). */
+/** `content` with every link to `blockId` replaced by its label, as text that reads as the label did (`withoutLinksTo`). */
 export function unlink(content: string, blockId: string): string {
-  const open = `[[id:${blockId}][`
-  let out = ''
-  let rest = content
-  for (;;) {
-    const at = rest.indexOf(open)
-    if (at === -1) return out + rest
-    const labelStart = at + open.length
-    const end = rest.indexOf(']]', labelStart)
-    if (end === -1) return out + rest
-    out += rest.slice(0, at) + labelAsText(rest.slice(labelStart, end))
-    rest = rest.slice(end + 2)
-  }
+  return withoutLinksTo(content, (id) => id === blockId)
 }
 
 /** What deleting the Library row would touch, for the warning. */

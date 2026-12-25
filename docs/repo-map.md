@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 1069, most imported first.
+Showing 50 of 1074, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 284 files
 - `now` (function) packages/shared/src/clock.ts, 127 files
@@ -19,11 +19,11 @@ Showing 50 of 1069, most imported first.
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 57 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 48 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 45 files
-- `CODE_KIND` (const) packages/shared/src/types/block.ts, 42 files
+- `CODE_KIND` (const) packages/shared/src/types/block.ts, 43 files
 - `Block` (interface) packages/shared/src/types/block.ts, 38 files
 - `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 37 files
+- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 36 files
 - `newBlockId` (function) packages/shared/src/block-id.ts, 35 files
-- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 34 files
 - `PrimitiveType` (type) packages/shared/src/types/block.ts, 33 files
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 31 files
 - `contentToPlainText` (function) packages/shared/src/row-text.ts, 30 files
@@ -33,7 +33,7 @@ Showing 50 of 1069, most imported first.
 - `SearchQuery` (interface) packages/shared/src/types/search.ts, 28 files
 - `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 27 files
 - `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 27 files
-- `displayTagName` (function) packages/shared/src/tag-name.ts, 26 files
+- `displayTagName` (function) packages/shared/src/tag-name.ts, 27 files
 - `BlockView` (interface) packages/shared/src/types/view.ts, 25 files
 - `KeptFormula` (type) packages/shared/src/types/formula.ts, 25 files
 - `BlockKind` (type) packages/shared/src/types/block.ts, 24 files
@@ -46,9 +46,9 @@ Showing 50 of 1069, most imported first.
 - `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 20 files
 - `ReferenceEntry` (interface) packages/shared/src/types/block.ts, 20 files
 - `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 18 files
+- `BlockProperty` (interface) packages/shared/src/types/block.ts, 18 files
 - `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 18 files
 - `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 18 files
-- `BlockProperty` (interface) packages/shared/src/types/block.ts, 17 files
 - `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 17 files
 - `ValuesMode` (type) packages/shared/src/types/block.ts, 16 files
 - `ERRORS` (const) packages/shared/src/formula/values.ts, 15 files
@@ -64,9 +64,9 @@ Showing 50 of 1069, most imported first.
 
 ## packages/org
 
-Showing 40 of 140, most imported first.
+Showing 40 of 139, most imported first.
 
-- `flattenOrgLabel` (function) packages/org/src/links.ts, 20 files
+- `flattenOrgLabel` (const) packages/org/src/links.ts, 20 files
 - `HOME_FILE` (const) packages/org/src/folder.ts, 11 files
 - `OrgBlock` (interface) packages/org/src/types.ts, 11 files
 - `ANCHOR_IDS` (const) packages/org/src/types.ts, 10 files
@@ -98,7 +98,6 @@ Showing 40 of 140, most imported first.
 - `escapeOrgLabel` (const) packages/org/src/links.ts, 3 files
 - `formatOrgTimestamp` (function) packages/org/src/timestamp.ts, 3 files
 - `headingLevel` (function) packages/org/src/drawer-id.ts, 3 files
-- `labelAsText` (function) packages/org/src/links.ts, 3 files
 - `libraryFile` (function) packages/org/src/folder.ts, 3 files
 - `monthFile` (function) packages/org/src/folder.ts, 3 files
 - `parseFragment` (function) packages/org/src/fragment.ts, 3 files
@@ -106,6 +105,7 @@ Showing 40 of 140, most imported first.
 - `parsePreamble` (function) packages/org/src/parse.ts, 3 files
 - `parsePropertyValues` (function) packages/org/src/property-values.ts, 3 files
 - `placementKey` (function) packages/org/src/serialize-types.ts, 3 files
+- `readValueFrom` (function) packages/org/src/trash.ts, 3 files
 
 ## packages/api
 
@@ -139,11 +139,11 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2075, most imported first.
+Showing 60 of 2077, most imported first.
 
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 169 files
-- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 165 files
-- `AppError` (class) packages/desktop/electron/main/services/context.ts, 60 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 171 files
+- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 167 files
+- `AppError` (class) packages/desktop/electron/main/services/context.ts, 61 files
 - `SessionOpen` (interface) packages/desktop/electron/main/session/context.ts, 19 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files
 - `pluckGet` (function) packages/desktop/electron/main/services/sql-rows.ts, 16 files
