@@ -18,7 +18,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { parse } from '@aleph/org'
-import { hashText, holdsRows, isAnchor, leftOut, type Unwritten } from './org-file-state.js'
+import { dropsAtOpen, hashText, isAnchor, leftOut, type Unwritten } from './org-file-state.js'
 import { renderTrash, type Carried, type RenderedTrash } from './org-sync/trash-render.js'
 import type { RenderedOrg, Touched } from './org-sync/org-writer.js'
 import { forgetFile, readRecords, readText, recordFile, writeCopyText, type FileRecord, type FoundText } from './workspace-files.js'
@@ -101,7 +101,7 @@ export function writeTrashFile(db: Database, folder: string, trash: RenderedTras
 
 /**
  * The blocks the next open drops (`org_unwritten`): those the org file
- * leaves out that hold rows (`leftOut`) and the trash file doesn't hold, and
+ * leaves out that hold rows or that nothing names (`leftOut`) and the trash file doesn't hold, and
  * every block in the trash the trash file leaves out, with its trash row.
  */
 export function unwrittenBeside(db: Database, leftOut: readonly string[], trash: RenderedTrash): string[] {
@@ -115,7 +115,7 @@ export function unwrittenBeside(db: Database, leftOut: readonly string[], trash:
 /**
  * `unwrittenBeside`'s answer for the blocks in `asked` alone, the ones a
  * save's writes may have moved in or out of the files (EA12b): each block
- * the index holds that the files leave out, holding rows, and the trash file
+ * the index holds that the files leave out, holding rows or named by nothing, and the trash file
  * doesn't hold, and each trash row the trash file leaves out.
  */
 function unwrittenAmong(db: Database, asked: readonly string[], carries: Carried, trash: RenderedTrash): string[] {
@@ -123,12 +123,12 @@ function unwrittenAmong(db: Database, asked: readonly string[], carries: Carried
   const json = JSON.stringify(asked)
   const live = new Set(statement(db, 'SELECT id FROM blocks WHERE id IN (SELECT value FROM json_each(?))', { pluck: true }).all(json) as string[])
   const trashed = new Set(statement(db, 'SELECT block_id FROM trash WHERE block_id IN (SELECT value FROM json_each(?))', { pluck: true }).all(json) as string[])
-  const holds = holdsRows(db)
+  const drops = dropsAtOpen(db)
   return asked.filter(id => {
     if (trash.held.has(id)) return false
     // A trash row the trash file leaves out, a block of its own or not.
     if (trashed.has(id)) return true
-    return live.has(id) && !isAnchor(id) && !carries.has(id) && holds(id)
+    return live.has(id) && !isAnchor(id) && !carries.has(id) && drops(id)
   })
 }
 

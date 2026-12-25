@@ -22,6 +22,7 @@ import type { Ctx } from '../services/context.js'
 import { notifyGraphChanged, sendEverything } from '../ipc/graph-changed.js'
 import { LONG_ROWS } from '../services/write-line.js'
 import { namedIn } from '../document/role.js'
+import { nameDropped } from '../document/triggers.js'
 import { applyLibraryView } from '../services/views.js'
 import { settingsFromIndex } from '../workspace-settings.js'
 import { openWorkspaceIndex } from '../open-workspace.js'
@@ -444,6 +445,11 @@ export function installReload(s: SessionOpen): void {
         return 'failed'
       }
       s.takeIndex(opened.db)
+      // What the rebuild left out of what the old index left out of the files goes from the record too (#2016).
+      if (opened.dropped !== undefined && s.document !== null) {
+        nameDropped(s.db, opened.dropped)
+        s.document.changed()
+      }
       applyLibraryView(opened.db, settingsFromIndex(opened.db).library, clockNow())
       // What the load wrote back, as the files now hold it, named for the others (EA13b).
       const rebuilt = readOrgFileRecords(s.db)

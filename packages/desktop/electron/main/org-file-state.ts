@@ -358,17 +358,36 @@ export function unwrittenBlocks(db: Database): string[] {
 }
 
 /**
- * Every block the text leaves out that holds anything: a placement, either
- * end of one, a tag, a property, a query, a definition or a tag's settings.
- * A row with none of those is a stub, the shape a load gives a block the file
- * only links to, and needs nothing done.
+ * Every block the text leaves out that the next open drops (`dropsAtOpen`):
+ * one that holds anything, a placement, either end of one, a tag, a property,
+ * a query, a definition or a tag's settings, and a stub nothing names.
  */
 export function leftOut(db: Database, written: { has(id: string): boolean }): string[] {
   const ids = db.prepare('SELECT id FROM blocks').pluck().all() as string[]
   const candidates = ids.filter((id) => !written.has(id) && !ANCHORS.has(id))
   if (candidates.length === 0) return []
+  return candidates.filter(dropsAtOpen(db))
+}
+
+/**
+ * Whether a block the text leaves out goes at the next open, as a load of
+ * the files would leave it out: it holds rows (`holdsRows`), or it is a stub
+ * nothing names. A stub a value or a link names is the shape a load gives a
+ * block the file only links to, and needs nothing done. One nothing names is
+ * a node a field held and no longer does (a value left empty, a removal an
+ * undo made, a node made for a pick to land on), which a load never makes.
+ * The index keeps it for the session's undo. Until #2016 the next open kept
+ * it too, so it stood in the index and in the shared record, in no file,
+ * until a rebuild left it in the record alone.
+ */
+export function dropsAtOpen(db: Database): (id: string) => boolean {
   const holds = holdsRows(db)
-  return candidates.filter(holds)
+  const named = statement(
+    db,
+    "SELECT EXISTS (SELECT 1 FROM block_property_values WHERE ref_block_id = @id) OR EXISTS (SELECT 1 FROM block_links WHERE target = @id AND kind = 'id')",
+    { pluck: true },
+  )
+  return (id) => holds(id) || named.get({ id }) !== 1
 }
 
 const ANCHORS = new Set<string>(ANCHOR_IDS)
@@ -380,10 +399,10 @@ export function isAnchor(id: string): boolean {
 
 /**
  * Whether a block holds anything a load would build from the file. A block
- * the text leaves out holds nothing only when it is a stub, the shape a load
- * gives a block the file only links to.
+ * the text leaves out that holds nothing is a stub (`dropsAtOpen` says which
+ * stubs go at the next open).
  */
-export function holdsRows(db: Database): (id: string) => boolean {
+function holdsRows(db: Database): (id: string) => boolean {
   const holds = statement(
     db,
     'SELECT EXISTS (SELECT 1 FROM placements WHERE block_id = @id OR parent_id = @id) ' +

@@ -36,7 +36,7 @@ import { HOME_FILE, joinFolder, namedByLayout } from '@aleph/org'
 import { CLOUD_ONLY_CODE, ONLINE_ONLY_CODE, present, now as clockNow } from '@aleph/shared'
 import { DB_FILENAME, INDEX_VERSION, IndexVersionMismatch, openDatabase, removeIndex } from './db/index.js'
 import { BASELINE_VERSION } from './db/schema.js'
-import { DocumentTriggers } from './document/triggers.js'
+import { DocumentTriggers, type Dropped } from './document/triggers.js'
 import {
   compactUnwritten,
   namesTrashedSchema,
@@ -53,7 +53,7 @@ import type { BehindEntry } from './services/labels-behind.js'
 import { renderTrash, trashShown } from './org-sync/trash-render.js'
 import { settleOwedFields } from './services/tag-fields.js'
 import { settleTrashHeld } from './services/trash-held.js'
-import { NO_LOCAL_STATE, buildIndex, readAheadIfAny, readLocalState, readStaleLocalState, replaceIndex, type LocalState } from './local-state.js'
+import { NO_LOCAL_STATE, buildIndex, droppedBy, readAheadIfAny, readLocalState, readStaleLocalState, replaceIndex, type LocalState } from './local-state.js'
 import { readPlaceFiles, takePlaces } from './graph-places.js'
 import {
   blobId,
@@ -144,6 +144,11 @@ export type OpenedWorkspace =
        * its document holds.
        */
       heldBack?: boolean
+      /**
+       * What a rebuild built the index without that the index before it left
+       * out of the files (#2016): the session names it for the shared record.
+       */
+      dropped?: Dropped
       /**
        * What the open couldn't read (#1345, docs/plans/unread-files.md): a
        * place or a file, with the error's code. Its rows stay as the index
@@ -400,7 +405,7 @@ export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOption
 }
 
 /** The open's result: the index and how it was reached. */
-function done(run: OpenRun, db: Database, path: LaunchPath, builtBy?: string, heldBack?: boolean): OpenedWorkspace {
+function done(run: OpenRun, db: Database, path: LaunchPath, builtBy?: string, { heldBack, dropped }: { heldBack?: boolean; dropped?: Dropped } = {}): OpenedWorkspace {
   return {
     ok: true,
     db,
@@ -409,6 +414,7 @@ function done(run: OpenRun, db: Database, path: LaunchPath, builtBy?: string, he
     ...(builtBy === undefined ? {} : { builtBy }),
     leftOut: run.left,
     ...(heldBack === true ? { heldBack } : {}),
+    ...(dropped === undefined || dropped.blocks.length === 0 ? {} : { dropped }),
     unread: run.unread,
   }
 }
@@ -780,7 +786,7 @@ function rebuildFromFiles(run: OpenRun): OpenedWorkspace {
   // The places' groups that changed since the old index knew them, taken over
   // the layout it carried (EA14d, part 5).
   takePlaces(db, placeFiles(run), run.copyRules, local.records, run.now())
-  return done(run, db, 'rebuilt', undefined, heldBack)
+  return done(run, db, 'rebuilt', undefined, { heldBack, dropped: droppedBy(db, local) })
 }
 
 /**

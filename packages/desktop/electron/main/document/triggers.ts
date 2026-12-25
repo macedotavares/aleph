@@ -235,6 +235,33 @@ export function joinChanges(into: DocumentChanges, more: DocumentChanges): void 
   }
 }
 
+/**
+ * What a rebuild built the index without of what the index before it left
+ * out of the files (`org_unwritten`), with the lists it stood in: the next
+ * open would have dropped it, and the record goes with the index (#2016).
+ */
+export interface Dropped {
+  blocks: readonly string[]
+  lists: readonly string[]
+}
+
+/**
+ * `dropped` named on `db`'s connection as a write names what it changes, for
+ * the translator to read again: a rebuild builds a fresh index, which no
+ * trigger watched, so the record kept what it left out. Each block's record
+ * and trash row, its own list and the lists it stood in go once the index
+ * holds none of them. A connection with no triggers installed names nothing.
+ */
+export function nameDropped(db: Database, dropped: Dropped): void {
+  if (dropped.blocks.length === 0 && dropped.lists.length === 0) return
+  if (db.prepare(`SELECT 1 FROM temp.sqlite_master WHERE type = 'table' AND name = 'document_change'`).get() === undefined) return
+  const name = db.prepare(`INSERT OR IGNORE INTO ${TABLE} (kind, id) VALUES (?, ?)`)
+  db.transaction(() => {
+    for (const id of dropped.blocks) for (const kind of ['block', 's:trash', 'list']) name.run(kind, id)
+    for (const parent of dropped.lists) name.run('list', parent)
+  })()
+}
+
 /** The document's record of what the session's writes change. */
 export class DocumentTriggers {
   constructor(private readonly db: Database) {}

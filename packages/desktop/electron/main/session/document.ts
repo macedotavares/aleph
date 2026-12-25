@@ -2,7 +2,7 @@
 // Split out of workspace-session.ts (code health, CH3 step 4): the code is moved as it was,
 // its shared names read from the open's context (`./context.ts`).
 import { WorkspaceDocument } from '../document/document.js'
-import { DocumentTriggers } from '../document/triggers.js'
+import { DocumentTriggers, nameDropped } from '../document/triggers.js'
 import { type SessionOpen } from './context.js'
 
 export function installDocument(s: SessionOpen): void {
@@ -25,6 +25,9 @@ export function installDocument(s: SessionOpen): void {
         (s.anotherWrites || s.opened.heldBack === true || s.builtByJob?.heldBack === true),
       whole: s.opened.path === 'recovered',
     })
+    // What a rebuild built the index without, of what the old one left out of the files (#2016): the record drops it too.
+    const dropped = s.opened.dropped ?? s.builtByJob?.dropped
+    if (dropped !== undefined) nameDropped(s.db, dropped)
     // What the open wrote into the index before the session (#114, `openWorkspaceIndex`): read now.
     s.document.changed()
   } catch (err) {
