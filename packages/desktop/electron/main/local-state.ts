@@ -36,10 +36,12 @@ export interface LocalState extends LocalCopies {
   layout?: Array<[id: string, x: number, y: number]>
   /** The files it held back (EA13b, `org_files_ahead`); none from an index made before them. */
   ahead?: string[]
+  /** The org files it recorded (`org_files`): a rebuild reads Aleph's copy of one the folder lacks (#2019). None from an index without the record. */
+  orgFiles: readonly string[]
 }
 
 /** No old index, or one that can't be read: the folder's copies alone. */
-export const NO_LOCAL_STATE: LocalState = { positions: [], assetWidths: [], coverPositions: [], settings: [], records: new Map(), placements: [] }
+export const NO_LOCAL_STATE: LocalState = { positions: [], assetWidths: [], coverPositions: [], settings: [], records: new Map(), placements: [], orgFiles: [] }
 
 export function readLocalState(db: Database): LocalState | null {
   try {
@@ -52,6 +54,7 @@ export function readLocalState(db: Database): LocalState | null {
       placements: db.prepare('SELECT id, block_id, parent_id FROM placements').all() as LocalState['placements'],
       layout: readLayoutIfAny(db),
       ahead: readAheadIfAny(db),
+      orgFiles: readOrgFilesIfAny(db),
     }
   } catch (err) {
     console.error('[startup] the old index could not be read; its graph positions and widths come from the folder alone:', err)
@@ -81,6 +84,12 @@ function readSettingsIfAny(db: Database): LocalState['settings'] {
 export function readAheadIfAny(db: Database): string[] {
   const has = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'org_files_ahead'").pluck().get() !== undefined
   return has ? (db.prepare('SELECT path FROM org_files_ahead').pluck().all() as string[]) : []
+}
+
+/** The org files an index recorded, when it is one that records them (#2019). */
+function readOrgFilesIfAny(db: Database): string[] {
+  const has = db.prepare("SELECT 1 FROM pragma_table_info('org_files') WHERE name = 'path'").pluck().get() !== undefined
+  return has ? (db.prepare('SELECT path FROM org_files').pluck().all() as string[]) : []
 }
 
 /** The local state of an index at another version, opened read-only as it is. */

@@ -10,7 +10,7 @@ import { dirname, join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { DB_FILENAME, INDEX_VERSION, openDatabase } from './db/index.js'
 import { formatOrgTimestamp } from '@aleph/org'
-import { DEFAULT_WORKSPACE_SETTINGS, hostTimeZone, present } from '@aleph/shared'
+import { DEFAULT_WORKSPACE_SETTINGS, LIBRARY_BLOCK_ID, hostTimeZone, present } from '@aleph/shared'
 import { loadWorkspace } from './org-sync/load.js'
 import { blobId, markIndexDirty, readOrgFileRecords, readOrgFileState, recordIndexZone } from './org-file-state.js'
 import { keptIndexZone, openWorkspaceIndex, writeWorkspaceFiles, type OpenOptions } from './open-workspace.js'
@@ -444,6 +444,29 @@ describe('opening a workspace', () => {
       expect(opts.loads()).toBe(1)
       expect(contentOf(db, NOTE)).toBe('Typed a second before the crash')
       expect(readOrgFileState(db)?.loadVersion).toBe('load:2')
+      db.close()
+    })
+  })
+
+  // A rebuild runs at every load-version raise: its rows stay, and the open's write puts the file back (#2019, decision 11).
+  it('a rebuild reads Aleph’s copy of a recorded file the folder lacks, and writes it back', () => {
+    withDirs((dir, org) => {
+      const PAGE = 'b6000000-0000-4000-a000-000000000006'
+      const ROW = 'b7000000-0000-4000-a000-000000000007'
+      const at = (id: string, created: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: [${created}]\n:END:\n`
+      writeFolderText(
+        dirname(org),
+        `${ORG}** Library\n${at(LIBRARY_BLOCK_ID, '2026-09-29 Tue 09:00')}*** A page of October\n${at(PAGE, '2026-10-05 Mon 09:00')}**** Buy oat milk\n${at(ROW, '2026-10-05 Mon 09:00')}`,
+      )
+      const month = join(dirname(org), 'library', '2026-10.org')
+      expect(readFileSync(month, 'utf8')).toContain('Buy oat milk')
+      open(dir, org, options()).db.close()
+      rmSync(month)
+      const { db, path } = open(dir, org, options({ rebuild: true }))
+      expect(path).toBe('rebuilt')
+      expect(contentOf(db, PAGE)).toBe('A page of October')
+      expect(contentOf(db, ROW)).toBe('Buy oat milk')
+      expect(existsSync(month) && readFileSync(month, 'utf8').includes('Buy oat milk')).toBe(true)
       db.close()
     })
   })

@@ -71,6 +71,8 @@ import { installBuilds } from './session/builds.js'
 import { installVersions } from './session/versions.js'
 import { installCheck } from './session/check.js'
 import { installOutside } from './session/outside.js'
+import { installGone } from './session/gone.js'
+import { installReturning } from './session/returning.js'
 import { installReload } from './session/reload.js'
 import { installSwap } from './session/swap.js'
 import { installDevices } from './session/devices.js'
@@ -657,6 +659,8 @@ export function createWorkspaceSession(
     installVersions(s)
     installCheck(s)
     installOutside(s)
+    installGone(s)
+    installReturning(s)
     installReload(s)
     installSwap(s)
     installDevices(s)
