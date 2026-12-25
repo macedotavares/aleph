@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 1065, most imported first.
+Showing 50 of 1068, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 284 files
 - `now` (function) packages/shared/src/clock.ts, 127 files
@@ -22,7 +22,7 @@ Showing 50 of 1065, most imported first.
 - `CODE_KIND` (const) packages/shared/src/types/block.ts, 42 files
 - `Block` (interface) packages/shared/src/types/block.ts, 38 files
 - `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 37 files
-- `newBlockId` (function) packages/shared/src/block-id.ts, 35 files
+- `newBlockId` (function) packages/shared/src/block-id.ts, 36 files
 - `PrimitiveType` (type) packages/shared/src/types/block.ts, 33 files
 - `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 32 files
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 31 files
@@ -139,7 +139,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2070, most imported first.
+Showing 60 of 2087, most imported first.
 
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 167 files
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 164 files
@@ -154,9 +154,9 @@ Showing 60 of 2070, most imported first.
 - `auditScope` (function) packages/desktop/electron/main/audit.ts, 13 files
 - `quoteIdent` (function) packages/desktop/electron/main/db/sql.ts, 13 files
 - `BucketStore` (class) packages/desktop/electron/main/document/store.ts, 12 files
+- `DocumentFolder` (class) packages/desktop/electron/main/document/folder.ts, 12 files
 - `readIndexZone` (function) packages/desktop/electron/main/org-file-state.ts, 12 files
 - `Cell` (type) packages/desktop/electron/main/services/formula-cells.ts, 11 files
-- `DocumentFolder` (class) packages/desktop/electron/main/document/folder.ts, 11 files
 - `KeptList` (class) packages/desktop/electron/main/services/formula-columns.ts, 11 files
 - `Loro` (type) packages/desktop/electron/main/document/loro.ts, 11 files
 - `blockLabel` (function) packages/desktop/electron/main/services/code-blocks.ts, 11 files
@@ -190,6 +190,7 @@ Showing 60 of 2070, most imported first.
 - `fieldCountSql` (const) packages/desktop/electron/main/services/node-places.ts, 8 files
 - `getTagContainer` (function) packages/desktop/electron/main/services/tag-blocks.ts, 8 files
 - `inFieldSql` (const) packages/desktop/electron/main/services/node-places.ts, 8 files
+- `openDatabase` (function) packages/desktop/electron/main/db/index.ts, 8 files
 - `runSteps` (function) packages/desktop/electron/main/services/write-line.ts, 8 files
 - `settleCalendarTags` (function) packages/desktop/electron/main/services/calendar-tags.ts, 8 files
 - `soleLinkTarget` (function) packages/desktop/electron/main/services/canonical.ts, 8 files
@@ -200,7 +201,6 @@ Showing 60 of 2070, most imported first.
 - `completeRows` (function) packages/desktop/electron/main/services/complete-rows.ts, 7 files
 - `extractInlineLinkTargets` (function) packages/desktop/electron/main/services/graph-links.ts, 7 files
 - `getOrCreateDate` (function) packages/desktop/electron/main/services/calendar-dates.ts, 7 files
-- `openDatabase` (function) packages/desktop/electron/main/db/index.ts, 7 files
 
 ## packages/desktop/src
 

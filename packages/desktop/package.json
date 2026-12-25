@@ -40,7 +40,8 @@
     "mcp-eval": "tsx scripts/mcp-eval.ts",
     "fetch-model": "node scripts/fetch-model.mjs",
     "map:world": "tsx scripts/map-world.ts",
-    "map:styles": "tsx scripts/map-styles.ts"
+    "map:styles": "tsx scripts/map-styles.ts",
+    "phone:engine": "tsx scripts/phone-engine.ts"
   },
   "dependencies": {
     "@huggingface/tokenizers": "0.2.0",
@@ -96,6 +97,7 @@
     "electron-builder": "26.15.3",
     "electron-vite": "5.0.0",
     "emojibase-data": "18.0.0",
+    "esbuild": "0.28.2",
     "frimousse": "0.4.0",
     "jsdom": "^25.0.0",
     "maplibre-gl": "6.16.0",

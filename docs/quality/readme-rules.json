@@ -125,6 +125,21 @@
     ]
   },
   {
+    "folder": "packages/desktop/electron/main/phone-engine",
+    "forbids": [
+      "packages/desktop/electron/main/ipc",
+      "packages/desktop/electron/main/session"
+    ]
+  },
+  {
+    "folder": "packages/desktop/electron/main/phone-engine/ports",
+    "forbids": [
+      "packages/desktop/electron/main/db",
+      "packages/desktop/electron/main/document",
+      "packages/desktop/electron/main/services"
+    ]
+  },
+  {
     "folder": "packages/desktop/electron/main/semantic",
     "forbids": [
       "packages/desktop/electron/main/ipc",
