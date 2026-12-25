@@ -126,6 +126,9 @@ export type TitleRead =
 
 export type FormulaBinaryOp = '+' | '-' | '*' | '/' | '^' | '&' | '=' | '<>' | '<' | '>' | '<=' | '>='
 
+/** A comparison operator of the formula language, as a criterion, the evaluator and a column's `compare` read it. */
+export type ComparisonOp = '=' | '<>' | '<' | '>' | '<=' | '>='
+
 /** A link to a block: its id, and its label as the text holds it, unescaped. */
 export interface FormulaLink {
   readonly id: string
@@ -295,6 +298,8 @@ export interface FormulaColumn {
   at(i: number): FormulaValue
   /** What SUM, AVERAGE, COUNT, COUNTA, MIN and MAX read of it with no item a row; null when an item is anything but a number, text or empty. */
   numbers(): FormulaNumbers | null
+  /** Whether each item compares so with `value`, 1 or 0, with no item made; null when an item needs its own reading (backlog #1713). */
+  compare?(op: ComparisonOp, value: FormulaValue): Uint8Array | null
 }
 
 /** A column's numbers, its empty items left out and its text items counted alone. */
