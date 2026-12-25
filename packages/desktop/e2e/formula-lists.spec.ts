@@ -19,7 +19,7 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from 'playwright'
 import { join } from 'node:path'
-import { gotoSection, launchWith, workspaceText, type Workspace } from './workspace.js'
+import { gotoSection, launchWith, tapInvokes, workspaceText, type Workspace } from './workspace.js'
 import { colourDistance, elementInk, mainColour, pixelsIn, textInk, type Ink, type Rgb } from './ink.js'
 import { drawer } from '../test-support/org-headings.js'
 import { present } from '@aleph/shared'
@@ -393,6 +393,20 @@ async function closeEditor(page: Page) {
     await page.waitForTimeout(150)
   }
 }
+
+// With what the page gives a new row not read yet, Enter's row comes a round
+// trip after the key, and what is typed meanwhile is held (backlog #1753).
+test('= typed at once after an Enter whose row is still on its way makes a formula', async () => {
+  await withLists(async (page, ws) => {
+    await tapInvokes(ws.app, 'late', { delay: { channels: ['made_under', 'create_block'], ms: 400 } })
+    await caretAtEnd(page, row(page, LAST).locator('.block-editor-input'))
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('=siblings')
+    // The construction held: the caret was still in the row being left.
+    expect((await caretAt(page))?.block).toBe(LAST)
+    await expect.poll(() => headings(ws.dir)).toContain('*** =SIBLINGS')
+  })
+})
 
 test('a row whose value becomes a list as its editor closes opens once; folded by hand, it stays folded', async () => {
   await withLists(async (page, ws) => {
