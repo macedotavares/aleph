@@ -34,7 +34,7 @@ import { TRASH_FILE, readTrashFile, trashFileStands, trashRecord, trashToLoad } 
 import { renderTrash, type Carried } from '../org-sync/trash-render.js'
 import { type SessionOpen, type ReloadResult, Stale, conflictNote, recordedBlobs, type Found } from './context.js'
 import { statement } from '../db/statements.js'
-import { withBack } from './returning.js'
+import { rowsBackNote, withBack } from './returning.js'
 
 /**
  * A reload's places for the toast (your answer of 2026-11-13): each the row
@@ -369,7 +369,7 @@ export function installReload(s: SessionOpen): void {
         `[org] reloaded ${changed.size} ${changed.size === 1 ? 'file' : 'files'} by heading in ${Math.round(performance.now() - start)} ms` +
           ` (${byHeading.read} of ${records.size} files read, ${byHeading.whole} whole, in ${byHeading.tries} ${byHeading.tries === 1 ? 'try' : 'tries'}, ${byHeading.headings} headings and ${byHeading.lists} lists written, ${byHeading.outside} headings changed outside` +
           `${unsaved ? `, merged with an unsaved edit, ${byHeading.conflicts} conflicts` : ''}` +
-          (back.size > 0 ? `, ${[...back.values()].reduce((n, ids) => n + ids.size, 0)} rows back from a version Aleph wrote` : '') +
+          rowsBackNote(back) +
           `${away === undefined ? '' : `, read in the jobs process in ${Math.round(away.ms)} ms`}` +
           `${sliced ? ', in slices' : ''})`,
       )

@@ -27,11 +27,11 @@ export function installReturning(s: SessionOpen): void {
       if (rows.restore.length > 0) {
         restoreBlocks(s.current?.ctx ?? { db: s.db, requestOrgSync: s.requestOrgSync }, rows.restore)
         notifyGraphChanged()
-        console.log(`[org] ${path} came back as a version Aleph wrote: ${rows.restore.length} rows it holds come back from the Trash`)
+        console.log(`[org] ${path} came back as a version Aleph wrote: ${rowsCount(rows.restore.length)} back from the Trash`)
       }
       if (rows.graft.size > 0) {
         back.set(path, rows.graft)
-        console.log(`[org] ${path} came back as a version Aleph wrote: ${rows.graft.size} rows it holds that Aleph no longer held come back`)
+        console.log(`[org] ${path} came back as a version Aleph wrote: ${rowsCount(rows.graft.size)} back that Aleph no longer held`)
       }
     }
     return back
@@ -68,4 +68,13 @@ export function withBack(
     out.set(path, withReturning(own.get(path) ?? '', present(out.get(path)), ids, live))
   }
   return out
+}
+
+/** `n` rows, in words: "1 row", "3 rows". */
+const rowsCount = (n: number): string => `${n} ${n === 1 ? 'row' : 'rows'}`
+
+/** The reload's log fragment for the rows the versions in `back` bring back, or nothing when they bring none. */
+export function rowsBackNote(back: ReadonlyMap<string, ReadonlySet<string>>): string {
+  const n = [...back.values()].reduce((sum, ids) => sum + ids.size, 0)
+  return n === 0 ? '' : `, ${rowsCount(n)} back from a version Aleph wrote`
 }
