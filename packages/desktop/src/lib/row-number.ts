@@ -1,4 +1,4 @@
-import { viewLayout, type Block, type BlockView, type BlockWithPlacement } from '@aleph/shared'
+import { numberRule, viewLayout, type Block, type BlockView, type BlockWithPlacement, type NumberRule } from '@aleph/shared'
 import { indexed, type HeldList } from './held-list.js'
 import type { ViewEntry } from './view-rows.js'
 
@@ -8,44 +8,68 @@ import type { ViewEntry } from './view-rows.js'
 // a number. The functions are pure; `RowNumberContext` hands a row's number
 // to the list under it.
 
-/** How a list's rows are numbered. */
-export interface NumberRule {
-  /** Under a numbered row, they carry on from its number. */
-  inherit: boolean
-  /** The list's own view numbers it: from 1 where nothing is carried on. */
-  own: boolean
-}
-
-/**
- * The rule of the list under `block`, or null for a list that shows no
- * number: one laid out as tabs or cards, or a document's (its headings are
- * counted apart). A search node's results are numbered by its own view
- * alone, and start at 1: they stand nowhere under the rows above.
- */
-export function numberRule(block: Pick<Block, 'kind' | 'view'> | null | undefined, inDocument: boolean): NumberRule | null {
-  const layout = viewLayout(block?.view)
-  if (layout === 'tabs' || layout === 'cards' || inDocument) return null
-  return { inherit: block?.kind !== 'search', own: block?.view?.numbered === true }
-}
-
 /**
  * Whether a node's rows show numbers when its view asks, so View… offers the
- * switch and the chip says it: in the outline. Tabs and cards show none, and a
- * document's headings none yet, nor do the rows inside one.
+ * switch and the chip says it: in the outline and in a document. Tabs and
+ * cards show none, nor do a search's results read as a document.
  */
-export function numbersOffered(view: BlockView, inDocument: boolean): boolean {
-  return !inDocument && viewLayout(view) === 'outline'
+export function numbersOffered(view: BlockView, isSearch: boolean): boolean {
+  const layout = viewLayout(view)
+  return layout === 'outline' || (layout === 'document' && !isSearch)
 }
 
-/** Each row's place in a list held whole, by its placement: in the order shown, again from 1 under each group's head. */
-export function placesOf(entries: readonly ViewEntry[]): Map<string, number> {
+/** A document's heading: a row with rows under it. */
+const isHeading = (row: BlockWithPlacement): boolean => (row.facts?.children ?? 0) > 0
+
+/**
+ * Each row's place in a list held whole, by its placement: in the order shown,
+ * again from 1 under each group's head. With `headings`, a document's, the
+ * headings alone have one, counted among themselves.
+ */
+export function placesOf(entries: readonly ViewEntry[], headings = false): Map<string, number> {
   const places = new Map<string, number>()
   let at = 0
   for (const entry of entries) {
     if (entry.kind === 'group') at = 0
-    else places.set(entry.item.placement.id, ++at)
+    else if (!headings || isHeading(entry.item)) places.set(entry.item.placement.id, ++at)
   }
   return places
+}
+
+/**
+ * A long numbered document's headings, by placement: the drawn rows' first,
+ * then each held run's, counted on from the headings before it, which the
+ * window's read brings (`headingAt`). Within a run the rows are counted as
+ * they stand now, so a row made or a heading gained in it counts at once.
+ */
+function headingPlacesOfPart(held: HeldList, entries: readonly ViewEntry[]): Map<string, number> {
+  const inHeld = new Set(held.rows.map((row) => row.placement.id))
+  const places = new Map<string, number>()
+  let drawn = 0
+  for (const entry of entries) {
+    if (entry.kind === 'row' && !inHeld.has(entry.item.placement.id) && isHeading(entry.item)) places.set(entry.item.placement.id, ++drawn)
+  }
+  let first = 0
+  for (const [start, count] of held.runs) {
+    const run = held.rows.slice(first, first + count)
+    first += count
+    let above = drawn + (start === 0 ? 0 : headingsBeforeRun(run))
+    for (const row of run) {
+      if (row.view?.headed === true) above = 0
+      if (isHeading(row)) places.set(row.placement.id, ++above)
+    }
+  }
+  return places
+}
+
+/** The headings before a run's first row: from the first of its rows that says, less the headings it has held above it since. */
+function headingsBeforeRun(run: readonly BlockWithPlacement[]): number {
+  let since = 0
+  for (const row of run) {
+    if (row.headingAt !== undefined) return Math.max(0, row.headingAt - since)
+    if (isHeading(row)) since++
+  }
+  return 0
 }
 
 /**
@@ -109,10 +133,11 @@ export function listNumbers(
 ): ListNumbers | null {
   if (rule === null) return null
   let places: Map<string, number> | null = null
+  const part = rule.headings ? headingPlacesOfPart : placesOfPart
   return {
     rule,
     under,
-    places: () => (places ??= held === null ? placesOf(entries) : placesOfPart(held, entries, ahead)),
+    places: () => (places ??= held === null ? placesOf(entries, rule.headings) : part(held, entries, ahead)),
     digits: placesDigits(entries, held, ahead),
   }
 }
@@ -127,6 +152,7 @@ export function calendarListNumbers(
   item: { block: Pick<Block, 'kind' | 'view'>; placement: { id: string } | null },
   children: readonly BlockWithPlacement[],
   { moreChildren, childrenHeld, drawnHere }: { moreChildren: number; childrenHeld: HeldList; drawnHere: number },
+  document: { search: boolean } | null,
 ): ListNumbers | null {
-  return listNumbers(numberRule(item.block, false), item.placement?.id ?? null, plainEntries(children), moreChildren > 0 ? childrenHeld : null, drawnHere)
+  return listNumbers(numberRule(item.block, document), item.placement?.id ?? null, plainEntries(children), moreChildren > 0 ? childrenHeld : null, drawnHere)
 }
