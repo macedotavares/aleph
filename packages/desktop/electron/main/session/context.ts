@@ -342,12 +342,6 @@ export interface SessionOpen {
   unread: Map<string, UnreadEntry>
   /** The files a save held back since they couldn't be read: written once they read (`releaseHeld`). */
   held: Set<string>
-  /**
-   * The blob each file held back on a computer that doesn't write the files was last rendered to, null for one its
-   * render leaves out: once the writer's file arrives with that blob, the folder holds the edit, and the file is held
-   * back no more (`takeNamed`, #1454).
-   */
-  heldRenders: Map<string, string | null>
   /** The last blobs this session's saves landed, oldest first (`OWN_BLOBS`): a sync copy of one is this computer's own version (#1845). */
   ownBlobs: Set<string>
   // `./save.ts`
