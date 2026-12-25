@@ -18,6 +18,7 @@ import { readOrgFileState } from './org-file-state.js'
 import { updateBlock } from './services/block-edits.js'
 import { getChildren } from './services/child-rows.js'
 import { workspaceKey } from './workspace-index.js'
+import { PhoneCaptures } from './phone-captures.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
 import { sleep, waitUntil as until, watchArmed } from '../../test-support/session-waits.js'
 
@@ -273,16 +274,19 @@ describe('the phone’s captures', () => {
     expect(orgText()).not.toContain('2026-10-18')
   })
 
-  it('finds the folder the phone makes after the open, at the next poll', async () => {
+  it('finds the folder the phone makes after the open as soon as a capture lands in it (#2027)', async () => {
     rmSync(captures(), { recursive: true })
+    const polls = vi.spyOn(PhoneCaptures.prototype, 'poll')
     const s = await started()
-    // After the open's own pass, which found no folder.
-    await sleep(500)
+    // A second after one of the session's polls, once the read of the folder it asked for has
+    // run, so the next poll is four seconds away and only the workspace's watch can find the new
+    // folder sooner. Before then no capture path exists, so each call counted here is a poll's.
+    const seen = polls.mock.calls.length
+    await until(() => polls.mock.calls.length > seen, 8000)
+    await sleep(1000)
     mkdirSync(captures())
     const path = put(`${FIRST}.json`, capture(FIRST, '2026-10-18', 'In a folder made later', SUNDAY))
-    await sleep(1000)
-    expect(existsSync(path)).toBe(true)
-    await until(() => !existsSync(path), 8000)
+    await until(() => !existsSync(path), 1500)
     expect(contentOf(s, FIRST)).toBe('In a folder made later')
   }, 15_000)
 })

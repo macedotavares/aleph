@@ -108,7 +108,7 @@ export class PhoneCaptures {
     this.soon()
   }
 
-  /** The session's poll: the folder is read, and watched once it exists. */
+  /** The session's poll, and its watch on the workspace when a capture's path changes: the folder is read, and watched once it exists. */
   poll(): void {
     if (this.stopped) return
     this.watchFolder()

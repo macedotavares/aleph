@@ -6,6 +6,7 @@ import { watch } from 'node:fs'
 import { auditScope } from '../audit.js'
 import { join } from 'node:path'
 import { namedByLayout } from '@aleph/org'
+import { PHONE_CAPTURES_DIR } from '@aleph/shared'
 import { NEVER_IN_PART } from '../org-sync/reload-parts.js'
 import { readOrgFileRecords } from '../org-file-state.js'
 import { lastWrittenDir, listedByFolder, type FolderListing } from '../workspace-folder.js'
@@ -14,6 +15,9 @@ import { type SessionOpen, WATCH_WAITS, type ReloadResult, WATCH_SETTLE_MS } fro
 
 /** A path in the folder that is a device's: its file or its log (EA13, `document/folder.ts`). */
 const DEVICE_PATH = /^\.aleph[\\/]devices[\\/]/u
+
+/** A path in the folder that is in the phone's captures' folder (M2, `phone-captures.ts`). */
+const CAPTURE_PATH = new RegExp(`^${PHONE_CAPTURES_DIR}[\\\\/]`, 'u')
 
 /**
  * How often the file's size and time are read besides the watch: macOS can
@@ -37,6 +41,12 @@ export function installWatch(s: SessionOpen): void {
         // as they land rather than at the poll (EA13b).
         if (file !== null && DEVICE_PATH.test(file)) {
           s.devicesSoon()
+          return
+        }
+        // A phone's capture: the intake files it now, and watches its folder from here on, so a
+        // folder the phone makes after the open waits for no poll (#2027).
+        if (file !== null && CAPTURE_PATH.test(file)) {
+          s.captures.poll()
           return
         }
         // A file the layout doesn't name is read for its name alone: the
