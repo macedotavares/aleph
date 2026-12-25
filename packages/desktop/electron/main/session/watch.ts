@@ -46,7 +46,7 @@ export function installWatch(s: SessionOpen): void {
         // A phone's capture: the intake files it now, and watches its folder from here on, so a
         // folder the phone makes after the open waits for no poll (#2027).
         if (file !== null && CAPTURE_PATH.test(file)) {
-          s.captures.poll()
+          s.captures.heard(file.slice(PHONE_CAPTURES_DIR.length + 1))
           return
         }
         // A file the layout doesn't name is read for its name alone: the

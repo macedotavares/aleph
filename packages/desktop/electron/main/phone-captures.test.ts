@@ -1,11 +1,11 @@
 // The phone's captures (M2, docs/plans/m2-snapshot-and-captures.md): a file
 // put in `captures/` is filed at the end of its day, the day made in date
-// order if needed, and the file goes only once the org file holds it. A file
-// still being written waits; one that never parses stays, and so does one
-// the filing refuses, until it changes; a hidden or a temporary one is never
-// read; a capture filed twice lands once; and a capture, an edit Aleph holds
-// unsaved and an edit made outside Aleph all survive together. The windows
-// hear it as a write another window made.
+// order if needed, and the file goes only once the org file holds it. A lone
+// capture lands at once. A file still being written waits; one that never
+// parses stays, and so does one the filing refuses, until it changes; a
+// hidden or a temporary one is never read; a capture filed twice lands once;
+// and a capture, an edit Aleph holds unsaved and an edit made outside Aleph
+// all survive together. The windows hear it as a write another window made.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -143,6 +143,14 @@ describe('the phone’s captures', () => {
         lists: expect.arrayContaining([idOf(s, '2026-10-20 Tuesday')]),
       }),
     })
+  })
+
+  it('files a lone capture as soon as it lands, with no wait for the folder to go quiet (#2027)', async () => {
+    const s = await started()
+    put(`${FIRST}.json`, capture(FIRST, '2026-10-18', 'Landed at once', SUNDAY))
+    // The quiet a burst waits for is 300 ms, and the window's budget for an answer is 250 ms.
+    await until(() => contentOf(s, FIRST) !== undefined, 250, 5)
+    expect(contentOf(s, FIRST)).toBe('Landed at once')
   })
 
   it('deletes a file only once the save that carries its capture is written', async () => {
