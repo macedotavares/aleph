@@ -10,6 +10,17 @@ import { blankLinkSpans, inlineFormulaSpans, linkSpans } from './link-spans.js'
 import { plainInline, readStyled, type InlineSegment } from './org-inline.js'
 import { contentPieces, contentToPlainText, linkPieces, storedInlineText, typedPieces } from './row-text.js'
 
+/**
+ * Texts nested deeper than the readers before #2023 could follow, which ran
+ * out of stack on each. `row-text-deep.test.ts` says what each reads as.
+ */
+export const DEEP = {
+  links: '[[id:a]['.repeat(5000) + 'x' + ']]'.repeat(5000),
+  formulas: '[[id:a][{='.repeat(2000) + 'x' + '}]]'.repeat(2000),
+  /** 32 KiB of each marker a span can nest with; `=` holds highlight's `==` too. */
+  runs: ['*', '/', '_', '+', '='].map((mark) => mark.repeat(32 * 1024)),
+}
+
 /** A piece as its values in order, its styles one string. */
 const compact = (piece: object): unknown[] => Object.entries(piece).map(([key, value]) => (key === 'em' ? (value as string[]).join(' ') : (value as unknown)))
 

@@ -15,8 +15,10 @@
 // no name is offered as a mention from inside one.
 //
 // A reader that fails at one place of a text answers for the places after it
-// from what it has read once (`text-scan.ts`, `formulaCloses`), so a long run
-// of openers that never close costs its length (#2022).
+// from what it has read once (`text-scan.ts`, `formulaWalks`), so a long run
+// of openers that never close costs its length (#2022). The formula walk can
+// read a stretch of a text as if it stood alone, which is how a label is read
+// where it lies (`row-levels.ts`, #2023).
 
 import { webLinkBounds } from './org-web-link.js'
 import { present } from './present'
@@ -82,10 +84,10 @@ export function linkEndAt(content: string, i: number, scan: LinkScan = new LinkS
 }
 
 /** Past the string that opens at `i`, a `"` (a `""` inside it is a quote); -1 when it never closes. */
-function stringEnd(content: string, i: number): number {
+function stringEnd(content: string, i: number, scan: LinkScan): number {
   let j = i + 1
   for (;;) {
-    const quote = content.indexOf('"', j)
+    const quote = scan.next('"', j)
     if (quote < 0) return -1
     if (content[quote + 1] !== '"') return quote + 1
     j = quote + 2
@@ -104,20 +106,24 @@ function stringEnds(content: string): (i: number) => number {
   return (i) => at(i + 1)
 }
 
-/** Past the link or the string that starts at `j`: -1 for a string that never closes, null when neither starts there. */
-function pastAtom(content: string, j: number, scan: LinkScan, pastString: (i: number) => number): number | null {
+/**
+ * Past the link or the string that starts at `j`, read in the text up to
+ * `end`: -1 for a string that never closes, null when neither starts there. A
+ * link that runs past `end` is none, and a string that does ends the walk.
+ */
+function pastAtom(content: string, j: number, end: number, scan: LinkScan, pastString: (i: number) => number): number | null {
   const c = content[j]
-  if (c === '[' && content[j + 1] === '[') return linkEndAt(content, j, scan)
-  return c === '"' ? pastString(j) : null
+  if (c === '"') return pastString(j)
+  return linkEndWithin(content, j, end, scan)
 }
 
-/** The `}` the formula walk from `from` ends at: the first at brace depth 0 outside a link and outside a string; -1 when none. */
-function formulaCloseAt(content: string, from: number, scan: LinkScan): number {
-  const pastString = (i: number) => stringEnd(content, i)
+/** The `}` the formula walk from `from` ends at: the first before `end` at brace depth 0 outside a link and outside a string; -1 when none. */
+function formulaCloseAt(content: string, from: number, end: number, scan: LinkScan): number {
+  const pastString = (i: number) => stringEnd(content, i, scan)
   let depth = 0
   let j = from
-  while (j < content.length) {
-    const past = pastAtom(content, j, scan, pastString)
+  while (j < end) {
+    const past = pastAtom(content, j, end, scan, pastString)
     if (past === -1) return -1
     if (past !== null) {
       j = past
@@ -140,54 +146,103 @@ function formulaCloseAt(content: string, from: number, scan: LinkScan): number {
  */
 export function readInlineFormulaAt(content: string, i: number): { end: number; body: string } | null {
   if (content[i] !== '{' || content[i + 1] !== '=') return null
-  const close = formulaCloseAt(content, i + 2, new LinkScan(content))
+  const close = formulaCloseAt(content, i + 2, content.length, new LinkScan(content))
   return close < 0 ? null : { end: close + 1, body: content.slice(i + 2, close) }
 }
 
-/**
- * For every place of `content`, what `formulaCloseAt` gives from it, read once
- * from the end, so asking at each `{=` of a long text walks it once (#2022).
- */
-function formulaCloses(content: string, scan: LinkScan): (j: number) => number {
-  const closes = new Int32Array(content.length + 1).fill(-1)
-  const at = (j: number): number => closes[j] ?? -1
-  const pastString = stringEnds(content)
-  for (let j = content.length - 1; j >= 0; j--) {
-    const past = pastAtom(content, j, scan, pastString)
-    const c = content[j]
-    if (past !== null) closes[j] = past < 0 ? -1 : at(past)
-    else if (c === '}') closes[j] = j
-    else if (c === '{') {
-      // A brace inside: the walk goes on past the one that closes it.
-      const inner = at(j + 1)
-      closes[j] = inner < 0 ? -1 : at(inner + 1)
-    } else closes[j] = at(j + 1)
+/** The formula walk from `from`, as `formulaCloseAt` makes it, for one text up to `end`. */
+interface Walk {
+  content: string
+  end: number
+  scan: LinkScan
+  pastString: (i: number) => number
+  /** What the walk from each place gave, so that no place is walked twice. */
+  closed: Map<number, number>
+}
+
+/** What the walk from `j` gives, when what it rests on is known; else the place to walk from first. */
+function stepFrom({ content, end, scan, pastString, closed }: Walk, j: number): { close: number } | { first: number } {
+  const known = (k: number): number | undefined => (k < 0 || k >= end ? -1 : closed.get(k))
+  const from = (k: number) => {
+    const close = known(k)
+    return close === undefined ? { first: k } : { close }
   }
-  return at
+  const past = pastAtom(content, j, end, scan, pastString)
+  if (past !== null) return from(past)
+  const c = content[j]
+  if (c === '}') return { close: j }
+  if (c !== '{') return from(j + 1)
+  // A brace inside: the walk goes on past the one that closes it.
+  const inner = known(j + 1)
+  if (inner === undefined) return { first: j + 1 }
+  return from(inner < 0 ? -1 : inner + 1)
+}
+
+/** `formulaCloseAt` from `at`, keeping what each place on the way gives; the places that wait on one ahead are on a list. */
+function keptClose(walk: Walk, at: number): number {
+  if (at >= walk.end) return -1
+  const waiting = [at]
+  for (let j = waiting[waiting.length - 1]; j !== undefined; j = waiting[waiting.length - 1]) {
+    if (walk.closed.has(j)) {
+      waiting.pop()
+      continue
+    }
+    const step = stepFrom(walk, j)
+    if ('first' in step) waiting.push(step.first)
+    else walk.closed.set(j, step.close)
+  }
+  return walk.closed.get(at) ?? -1
 }
 
 /**
- * `[start, end)` of each formula in a sentence `content` holds, in order
- * (FX5 2.3). The leftmost wins: a link that starts first keeps a `{=` in its
- * label as label text, and a formula that starts first holds its links.
+ * The formula walks of one text. Each answers for the text up to `end`, read
+ * as if it stood alone, to a reader that asks at many places of it. A walk
+ * that closes is stepped over by its reader, so it is read once. After one
+ * that doesn't, what each place gives is kept, so asking at each `{=` of a
+ * long text walks it once (#2022).
  */
-export function inlineFormulaSpans(content: string): Array<[number, number]> {
-  if (!content.includes('{=')) return []
-  const spans: Array<[number, number]> = []
-  const scan = new LinkScan(content)
-  // A formula that closes is stepped over, so its walk is read once. After one that never closes, every place's answer is kept.
-  let kept: ((from: number) => number) | null = null
-  const closeFrom = (from: number): number => {
-    if (kept !== null) return kept(from)
-    const close = formulaCloseAt(content, from, scan)
-    if (close < 0) kept = formulaCloses(content, scan)
-    return close
+export function formulaWalks(content: string, scan: LinkScan): (end: number) => (from: number) => number {
+  let strings: ((i: number) => number) | null = null
+  return (end) => {
+    let kept: Walk | null = null
+    return (from) => {
+      if (kept === null) {
+        const close = formulaCloseAt(content, from, end, scan)
+        if (close >= 0) return close
+        strings ??= stringEnds(content)
+        kept = { content, end, scan, pastString: strings, closed: new Map() }
+        return -1
+      }
+      return keptClose(kept, from)
+    }
   }
-  let i = 0
-  while (i < content.length) {
-    const c = content[i]
-    const linkEnd = c === '[' && content[i + 1] === '[' ? linkEndAt(content, i, scan) : null
-    const close = linkEnd === null && c === '{' && content[i + 1] === '=' ? closeFrom(i + 2) : -1
+}
+
+/** Where the link that starts at `i` ends, in the text up to `end`: null when none does, or it runs past `end`. */
+export function linkEndWithin(content: string, i: number, end: number, scan: LinkScan): number | null {
+  const past = content[i] === '[' && content[i + 1] === '[' ? linkEndAt(content, i, scan) : null
+  return past !== null && past <= end ? past : null
+}
+
+/**
+ * `[start, end)` of each formula in the stretch of `content` from `from` to
+ * `to`, read as if it stood alone, with `walks` the walks of `content`. The
+ * leftmost wins: a link that starts first keeps a `{=` in its label as label
+ * text, and a formula that starts first holds its links.
+ */
+export function formulaSpansIn(
+  content: string,
+  from: number,
+  to: number,
+  scan: LinkScan,
+  walks: (end: number) => (from: number) => number,
+): Array<[number, number]> {
+  const closeFrom = walks(to)
+  const spans: Array<[number, number]> = []
+  let i = from
+  while (i < to) {
+    const linkEnd = linkEndWithin(content, i, to, scan)
+    const close = linkEnd === null && content[i] === '{' && content[i + 1] === '=' ? closeFrom(i + 2) : -1
     const end = linkEnd ?? (close < 0 ? null : close + 1)
     if (end === null) {
       i++
@@ -197,6 +252,13 @@ export function inlineFormulaSpans(content: string): Array<[number, number]> {
     i = end
   }
   return spans
+}
+
+/** `[start, end)` of each formula in a sentence `content` holds, in order (FX5 2.3, `formulaSpansIn`). */
+export function inlineFormulaSpans(content: string): Array<[number, number]> {
+  if (!content.includes('{=')) return []
+  const scan = new LinkScan(content)
+  return formulaSpansIn(content, 0, content.length, scan, formulaWalks(content, scan))
 }
 
 /** `content` with every span of `linkSpans`, and every formula in a sentence, made spaces, so no word of it reads from inside one. */

@@ -53,7 +53,7 @@ export class LinkScan {
   }
 
   /** `text.indexOf(needle, from)`. */
-  private next(needle: string, from: number): number {
+  next(needle: string, from: number): number {
     if (this.asksTheText()) return this.counted(from, this.text.indexOf(needle, from))
     let places = this.places.get(needle)
     if (places === undefined) {

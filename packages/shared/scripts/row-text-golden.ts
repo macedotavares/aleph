@@ -8,7 +8,7 @@
 import { writeFileSync } from 'node:fs'
 import { seededBelow } from '../src/formula/inline-samples.js'
 import { present } from '../src/present.js'
-import { readingOf, styledReadingOf } from '../src/row-text-golden.js'
+import { DEEP, readingOf, styledReadingOf } from '../src/row-text-golden.js'
 
 const ZWSP = '\u200b'
 
@@ -219,7 +219,8 @@ function styled(): Array<Array<string | [string]>> {
 }
 
 const lines = <T>(cases: readonly T[], read: (c: T) => unknown): string => cases.map((c) => JSON.stringify([c, read(c)])).join(',\n')
-const all = texts()
+// The deep ones go first, so adding one changes no line already held.
+const all = [DEEP.links, DEEP.formulas, ...DEEP.runs, ...texts()]
 const lists = styled()
 writeFileSync(
   new URL('../fixtures/row-text-golden.json', import.meta.url),
