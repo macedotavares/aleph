@@ -548,7 +548,7 @@ takes one back.
 From then on the instance refuses anything new that computer signs. A block it
 already holds under that computer's signature is **withheld**: `readBlock`
 answers `withheld` with the removal, the tree leaves it out, the list marks it,
-and its page says so. The same body signed again by another of the person's
+and its page says it can't be shown at the moment. The same body signed again by another of the person's
 computers arrives as `resigned` and is served again. Whether a block is withheld
 is worked out at each read, so a removal rewrites no block. A card is withheld by
 the same rule, and an answer that would hold it leaves it out until a later card,
@@ -659,7 +659,7 @@ Every state but the first asks search engines to leave the page out. A successfu
 page may be cached and has to be checked again each time, and no other answer is
 kept. Every answer carries `access-control-allow-origin: *`, so a page on another
 site can read it, and an `OPTIONS` request answers 204. A page whose tree was cut
-at 500 nodes says so.
+at 500 nodes says "This page shows the first 500 nodes." in its footer.
 
 Every piece of text a stranger wrote is escaped. A web link becomes a link only
 when its scheme is `http` or `https`, and any other shows as written. A link to a
