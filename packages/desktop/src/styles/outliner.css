@@ -2359,10 +2359,17 @@ code.inline-code {
    own row under its tag, indented as a view's group labels are. */
 .week-review-header {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-5);
   margin-bottom: var(--space-5);
+}
+
+/* 32px: a chrome button's height, centred on the title's line, where the
+   title's capitals and figures have their middle. Centred on the header, the
+   8px under the title set the arrows 4px low (read from the pixels). */
+.week-review-arrows {
+  margin-top: calc((var(--type-title-size) * var(--type-title-leading) - 32px) / 2);
 }
 
 .week-review-arrows {
@@ -2386,7 +2393,8 @@ code.inline-code {
   color: var(--ink-muted);
 }
 
-.week-review-none,
+/* Two classes: the empty state's list size sets its padding after this file. */
+.empty-state.week-review-none,
 .week-review-capped {
   padding-left: 24px;
 }

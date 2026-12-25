@@ -3,6 +3,7 @@
 // Calendar, a week back and Back again, kept through a relaunch.
 
 import { expect, test, type Page } from '@playwright/test'
+import { centreBelow, elementInk, textInk } from './ink.js'
 import { gotoSection, launchOn } from './workspace.js'
 import { madeAt } from '../test-support/org-headings.js'
 
@@ -101,6 +102,68 @@ test('the Calendar’s button opens the week of the day shown', async () => {
     await expect(page.locator('.app-main .section-title')).toHaveText('Tuesday, 15 September')
     await page.locator('.app-main').getByRole('button', { name: 'Weekly review' }).click()
     await expect(title(page)).toHaveText('This week')
+  } finally {
+    await ws.close()
+  }
+})
+
+test('the date picker’s weeks start on Monday, as the review’s do', async () => {
+  const ws = await launch(WEEK)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Calendar')
+    await page.locator('.app-main').getByRole('button', { name: 'Pick a date' }).click()
+    const picker = page.locator('.calendar-date-picker')
+    await expect(picker.locator('.calendar-date-picker-weekday')).toHaveText(['M', 'T', 'W', 'T', 'F', 'S', 'S'])
+    // 1 September 2026 is a Tuesday: one blank before it, and Monday the 7th starts the next line.
+    const cells = picker.locator('.calendar-date-picker-grid > .calendar-date-picker-cell')
+    await expect(cells.nth(1)).toHaveText('1')
+    await expect(cells.nth(7)).toHaveText('7')
+  } finally {
+    await ws.close()
+  }
+})
+
+test('the arrows stand on the title’s line, the one that is off draws no box, and an empty list’s line is indented as the rows’ labels are', async () => {
+  const ws = await launch(WEEK)
+  const { page } = ws
+  try {
+    await openReview(page)
+    const root = page.locator('.app-main .week-review')
+    const after = page.getByRole('button', { name: 'Week after' })
+    await expect(after).toBeDisabled()
+    await expect(after).toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)')
+    await expect(after).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+
+    const onTheLine = async (capital: string) => {
+      for (const theme of ['light', 'dark']) {
+        await page.evaluate((t) => {
+          document.documentElement.setAttribute('data-theme', t)
+        }, theme)
+        const cap = await textInk(page, title(page), capital)
+        for (const name of ['Week before', 'Week after']) {
+          const arrow = await elementInk(page, root.getByRole('button', { name }).locator('svg'), 0)
+          expect(Math.abs(centreBelow(arrow, cap)), `${theme}: ${name}`).toBeLessThanOrEqual(0.75)
+        }
+      }
+    }
+    await onTheLine('T')
+    for (let i = 0; i < 2; i++) await page.getByRole('button', { name: 'Week before' }).click()
+    await expect(title(page)).toHaveText('Week of 31 August')
+    await onTheLine('W')
+
+    // The line's first letter starts where a group's label does, 24px in.
+    const left = async (selector: string) =>
+      root
+        .locator(selector)
+        .first()
+        .evaluate((el) => {
+          const range = document.createRange()
+          range.selectNodeContents(el)
+          return range.getBoundingClientRect().x
+        })
+    const heading = await left('.week-review-heading')
+    expect((await left('.week-review-none')) - heading).toBeCloseTo(24, 0)
   } finally {
     await ws.close()
   }

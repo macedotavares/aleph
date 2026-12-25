@@ -5,6 +5,7 @@
 
 import { expect, test, type Page } from '@playwright/test'
 import { graphNode, graphScene, waitForGraph, waitForSettled, worldPositions, zoomTo, type GraphEdgeSnapshot } from './graph.js'
+import { textInk } from './ink.js'
 import { gotoSection, launchWith } from './workspace.js'
 import { drawer } from '../test-support/org-headings.js'
 
@@ -164,6 +165,29 @@ test('a property unticked and Show links off take their lines, move no node, and
     await hidden(MOVE, ACME).toBe(false)
     await expect(properties()).toContainText('2 of 3')
     await expect(links()).toHaveAttribute('aria-checked', 'false')
+  } finally {
+    await ws.close()
+  }
+})
+
+test('the card’s Properties value reads on its label’s line, at its size, in both themes', async () => {
+  const ws = await launchWith(ORG)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Graph')
+    await waitForGraph(page)
+    const row = page.locator('.graph-control-row', { hasText: 'Properties' })
+    const label = row.locator('.graph-control-label')
+    const value = row.locator('.settings-row-value')
+    await expect(value).toHaveCSS('font-size', await label.evaluate((el) => getComputedStyle(el).fontSize))
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((t) => {
+        document.documentElement.setAttribute('data-theme', t)
+      }, theme)
+      // Two capitals, so both stand on their baseline.
+      const [a, b] = [await textInk(page, label, 'P'), await textInk(page, value, 'A')]
+      expect(Math.abs(b.bottom - a.bottom), theme).toBeLessThanOrEqual(0.75)
+    }
   } finally {
     await ws.close()
   }
