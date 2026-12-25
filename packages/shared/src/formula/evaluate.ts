@@ -106,7 +106,6 @@ class Evaluation {
   readonly values = new Set<string>()
   readonly rows = new Set<string>()
   above = false
-  readonly fields = new Set<string>()
   readonly fieldsAcross = new Set<string>()
   clock = false
   /** The names in scope where the evaluation stands, the innermost first. */
@@ -485,7 +484,6 @@ class Evaluation {
   }
 
   private ownField(owner: string, field: string): Scalar {
-    this.fields.add(`${owner} ${field}`)
     return scalar(this.world.field(owner, field), false)
   }
 
@@ -499,7 +497,6 @@ class Evaluation {
   private ownValues(owner: string, field: string): Arg {
     const column = isBuiltInField(field) ? null : (this.world.across?.(valuesKey(owner, field), null) ?? null)
     if (column === null || column.length < 2) return this.ownField(owner, field)
-    this.fields.add(`${owner} ${field}`)
     return columnList(column, null)
   }
 
@@ -645,7 +642,6 @@ export function evaluateFormula(parsed: ParsedFormula, world: FormulaWorld, opti
       values: ev.values,
       rows: ev.rows,
       above: ev.above,
-      fields: ev.fields,
       fieldsAcross: ev.fieldsAcross,
       clock: ev.clock,
     },

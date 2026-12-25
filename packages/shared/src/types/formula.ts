@@ -317,8 +317,6 @@ export interface FormulaReads {
   readonly rows: ReadonlySet<string>
   /** The rows above the formula's node, with their values. */
   readonly above: boolean
-  /** A node's own field: `node + ' ' + field`. */
-  readonly fields: ReadonlySet<string>
   /** Fields read on every row of the lists read (`rows`, `above`). */
   readonly fieldsAcross: ReadonlySet<string>
   /** Whether it read the clock (`TODAY`): it runs again when the day changes. */

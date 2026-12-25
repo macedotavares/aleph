@@ -486,12 +486,10 @@ describe('DAYOF (D16, D17)', () => {
     for (const across of [false, true]) {
       const spec = across ? { ...meetings, across: true as const } : meetings
       const one = run(`=DAYOF(${L('review')}) - DAYOF(THIS)`, spec).reads
-      expect([...one.fields].sort()).toEqual(['f @day', 'review @day'])
       expect(one.rows.size + one.fieldsAcross.size + one.values.size).toBe(0)
       const many = run(`=MAX(DAYOF(REFS(${RUI})))`, spec).reads
       expect([...many.rows]).toEqual(['refs:rui'])
       expect([...many.fieldsAcross]).toEqual(['@day'])
-      expect(many.fields.size).toBe(0)
     }
   })
 })
