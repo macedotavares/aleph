@@ -64,7 +64,7 @@ Showing 50 of 935, most imported first.
 
 ## packages/org
 
-Showing 40 of 132, most imported first.
+Showing 40 of 135, most imported first.
 
 - `flattenOrgLabel` (function) packages/org/src/links.ts, 20 files
 - `HOME_FILE` (const) packages/org/src/folder.ts, 11 files
@@ -90,6 +90,9 @@ Showing 40 of 132, most imported first.
 - `createdOfId` (function) packages/org/src/timestamp.ts, 4 files
 - `extractInlineLinks` (function) packages/org/src/property-values.ts, 4 files
 - `plainOrgBlock` (function) packages/org/src/types.ts, 4 files
+- `HeadingCut` (class) packages/org/src/cut.ts, 3 files
+- `HeldRows` (type) packages/org/src/serialize-types.ts, 3 files
+- `HeldRun` (interface) packages/org/src/serialize-types.ts, 3 files
 - `VALUE_HEADING_KIND` (const) packages/org/src/types.ts, 3 files
 - `drawerId` (function) packages/org/src/drawer-id.ts, 3 files
 - `escapeOrgLabel` (const) packages/org/src/links.ts, 3 files
@@ -103,9 +106,6 @@ Showing 40 of 132, most imported first.
 - `parsePreamble` (function) packages/org/src/parse.ts, 3 files
 - `parsePropertyValues` (function) packages/org/src/property-values.ts, 3 files
 - `placementKey` (function) packages/org/src/serialize-types.ts, 3 files
-- `readValueFrom` (function) packages/org/src/trash.ts, 3 files
-- `resolveDrawerKey` (function) packages/org/src/slugify.ts, 3 files
-- `scanSections` (function) packages/org/src/sections.ts, 3 files
 
 ## packages/api
 
@@ -133,10 +133,10 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2010, most imported first.
+Showing 60 of 2012, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 161 files
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 160 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 161 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 58 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files
 - `SessionOpen` (interface) packages/desktop/electron/main/session/context.ts, 17 files

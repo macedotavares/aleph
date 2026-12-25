@@ -33,12 +33,14 @@ import {
   CutTrace,
   HeadingCut,
   type FileRequest,
+  type RowPlan,
 } from '@aleph/org'
 import { readMonthHeading, readYearHeading, zonedInstant, present } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { SerializeModel, globalsChanged, readGlobals, type FileScope, type Globals } from './serialize-data.js'
 import { TextParts, type OrgText } from './text-parts.js'
 import { IndexWalk } from './index-walk.js'
+import { RowPlans, type RowsView } from './row-plans.js'
 
 export type { OrgText } from './text-parts.js'
 
@@ -46,6 +48,11 @@ const ANCHORS = new Set<string>(ANCHOR_IDS)
 const YEAR_FILE = /^calendar\/(\d{4})\.org$/u
 const MONTH_FILE = /^calendar\/(\d{4})-(\d{2})\.org$/u
 const LIBRARY_FILE = /^library\/(-?\d+)-(\d{2})\.org$/u
+
+/** The level of a file's headings from which rows are ordinary (#1977): above it, a date's file holds its years, months and days. */
+function minRowLevel(path: string): number {
+  return MONTH_FILE.test(path) ? 1 : YEAR_FILE.test(path) ? 2 : path === ANCHOR_FILE.get(DAYS_BLOCK_ID) ? 3 : 0
+}
 
 /**
  * Whether a catch-up step renders the file at `path` by its pages (E107,
@@ -415,7 +422,8 @@ export class HeldFile {
       if (this.globals !== null) for (const id of globalsChanged(this.globals, globals)) cut.drop(id)
       else if (READS_GLOBALS.has(this.path)) cut.dropAll()
     }
-    const { requests, scope } = this.walker.walk([this.path], cut === null ? undefined : (id, parent) => cut.holds(id, parent))
+    const rows = cut === null ? undefined : { cut, changed: changes.blocks, minLevel: minRowLevel(this.path) }
+    const { requests, scope } = this.walker.walk([this.path], cut === null ? undefined : (id, parent) => cut.holds(id, parent), undefined, rows)
     this.globals = globals
     this.read = { rows: scope.blocks.size, lists: scope.parents.size }
     if (requests.length === 0) {
@@ -424,8 +432,9 @@ export class HeldFile {
     }
     const model = SerializeModel.loadFiles(this.db, scope, globals)
     const trace = new CutTrace()
-    const text =
-      serializeFiles(model.data, requests, cut === null ? undefined : new Map([[this.path, cut]]), new Map([[this.path, trace]])).get(this.path) ?? null
+    // The cut, and each parent's rows as the walk planned them from it.
+    const cache = cut === null ? undefined : { get: (b: string, p: string, l: number) => cut.get(b, p, l), holds: (b: string, p: string) => cut.holds(b, p), rows: (id: string) => scope.rows?.get(id) }
+    const text = serializeFiles(model.data, requests, cache === undefined ? undefined : new Map([[this.path, cache]]), new Map([[this.path, trace]])).get(this.path) ?? null
     const request = present(requests[0])
     // The new text cut from what the render wrote and the cut it took from.
     this.cut = text === null ? null : HeadingCut.after(text, request.kind === 'library' ? LIBRARY_BLOCK_ID : request.nodeId, cut, trace)
@@ -674,6 +683,10 @@ class FileScopeWalk extends IndexWalk {
    * outside a walk by heading.
    */
   private held: (id: string, parent: string) => boolean = HOLDS_NONE
+  /** The rows of the parents a walk by runs renders again, planned from the text (#1977); null outside one. */
+  private plans: RowPlans | null = null
+  /** Whether Home's file holds a row Root holds beside its anchors: Home's list is then not the text's alone. */
+  private strays = false
 
   constructor(db: Database) {
     super(db)
@@ -703,24 +716,40 @@ class FileScopeWalk extends IndexWalk {
     const batch = [...new Set([...deep, ...this.aheadValues])].filter(fresh)
     this.ahead.clear()
     this.aheadValues.clear()
+    // A list planned from the text is read from no statement (#1977).
+    const plans = new Map<string, RowPlan>()
+    for (const b of deep) {
+      const plan = this.planOf(b)
+      if (plan !== null) plans.set(b, plan)
+    }
     const json = JSON.stringify(batch)
     for (const b of batch) {
-      this.lists.set(b, [])
+      this.lists.set(b, plans.get(b)?.list ?? [])
       this.valuesHeld.set(b, [])
     }
-    for (const r of this.listsOf.all(json) as Array<{ parent: string; child: string }>) present(this.lists.get(r.parent)).push(r.child)
+    const unplanned = plans.size === 0 ? json : JSON.stringify(batch.filter(b => !plans.has(b)))
+    for (const r of this.listsOf.all(unplanned) as Array<{ parent: string; child: string }>) present(this.lists.get(r.parent)).push(r.child)
     for (const r of this.valuesOf.all(json) as Array<{ holder: string; ref: string }>) present(this.valuesHeld.get(r.holder)).push(r.ref)
     for (const b of this.rowsOf.all(json) as string[]) this.rows.add(b)
-    // The next level, each block with its places: a child written as a
-    // placement line is read no further, and a value only as far as
-    // `valueHeading` asks. A live block under a block that reaches Root
-    // reaches it, as `list` says.
-    for (const b of deep) if (this.reachable.has(b)) for (const kid of present(this.lists.get(b))) this.reachable.add(kid)
-    const values = batch.slice(deep.length)
-    this.readPlaces([...deep.flatMap(b => present(this.lists.get(b)).filter(kid => !this.held(kid, b))), ...values])
+    this.readNextLevel(deep, batch.slice(deep.length), plans)
+  }
+
+  /**
+   * The next level after `deep`, each block with its places: a child written
+   * as a placement line is read no further, and a value (`values`) only as
+   * far as `valueHeading` asks. A live block under a block that reaches Root
+   * reaches it, as `list` says. A block's rows are those the text doesn't
+   * hold: a plan's open rows, or its list less the held.
+   */
+  private readNextLevel(deep: readonly string[], values: readonly string[], plans: ReadonlyMap<string, RowPlan>): void {
+    const fresh = (b: string) => !this.lists.has(b)
+    const open = new Map<string, string[]>()
+    for (const b of deep) open.set(b, plans.get(b)?.open ?? present(this.lists.get(b)).filter(kid => !this.held(kid, b)))
+    for (const b of deep) if (this.reachable.has(b)) for (const kid of present(open.get(b))) this.reachable.add(kid)
+    this.readPlaces([...deep.flatMap(b => present(open.get(b))), ...values])
     for (const b of deep) {
       if (!this.filesUnder.has(b)) {
-        for (const kid of present(this.lists.get(b))) if (fresh(kid) && !this.held(kid, b) && !this.elsewhere(kid, b)) this.ahead.add(kid)
+        for (const kid of present(open.get(b))) if (fresh(kid) && !this.elsewhere(kid, b)) this.ahead.add(kid)
       }
       for (const ref of present(this.valuesHeld.get(b))) if (fresh(ref)) this.aheadValues.add(ref)
     }
@@ -762,6 +791,7 @@ class FileScopeWalk extends IndexWalk {
     paths: readonly string[],
     held: (id: string, parent: string) => boolean = HOLDS_NONE,
     pages?: readonly string[],
+    rows?: RowsView,
   ): { requests: FileRequest[]; empty: string[]; scope: FileScope } {
     for (const set of [this.blocks, this.parents, this.visited, this.ahead, this.aheadValues]) set.clear()
     this.valueHeadings.clear()
@@ -769,6 +799,9 @@ class FileScopeWalk extends IndexWalk {
     const requests: FileRequest[] = []
     const empty: string[] = []
     this.held = held
+    this.strays = false
+    this.plans = rows === undefined ? null : new RowPlans(this.db, rows)
+    const plans = this.plans
     try {
       for (const path of paths) {
         const request = this.request(path, pages)
@@ -777,6 +810,8 @@ class FileScopeWalk extends IndexWalk {
       }
     } finally {
       this.held = HOLDS_NONE
+      // The walk's tail reads lists whole: nothing is planned there.
+      this.plans = null
     }
     // The values the files' drawers write: `ownLine` reads their rows.
     for (const holder of [...this.parents]) {
@@ -791,7 +826,7 @@ class FileScopeWalk extends IndexWalk {
     return {
       requests,
       empty,
-      scope: { blocks: this.blocks, parents: this.parents, reachable: this.reachable, valueHeadings: this.valueHeadings },
+      scope: { blocks: this.blocks, parents: this.parents, reachable: this.reachable, valueHeadings: this.valueHeadings, ...(plans === null ? {} : { rows: plans.rows(), lists: plans.lists() }) },
     }
   }
 
@@ -835,7 +870,10 @@ class FileScopeWalk extends IndexWalk {
         for (const child of roots) {
           const anchorPath = ANCHOR_FILE.get(child)
           if (anchorPath !== undefined && !seen.has(anchorPath)) seen.add(anchorPath)
-          else this.child(child, ROOT_BLOCK_ID)
+          else {
+            this.strays = true
+            this.child(child, ROOT_BLOCK_ID)
+          }
         }
       }
       const visit: Visit =
@@ -969,6 +1007,17 @@ class FileScopeWalk extends IndexWalk {
       for (const ref of this.values(id)) this.valueHeading(ref, id)
     }
     if (visit === 'library') return
+    const plan = visit === 'row' || visit === 'children' ? this.planOf(id) : null
+    if (plan !== null) {
+      // A tag or a definition comes here unread: the walk's tail asks its values.
+      if (!this.lists.has(id)) this.readAhead(id)
+      this.lists.set(id, plan.list)
+      this.parents.add(id)
+      this.readPlaces(plan.open)
+      for (const kid of plan.open) this.blocks.add(kid)
+      for (const kid of plan.open) this.child(kid, id)
+      return
+    }
     const kids = this.list(id)
     if (visit === 'tags') {
       for (const tag of kids) if (!this.held(tag, id) && this.content(tag) !== '') this.visit(tag, 'children')
@@ -1005,6 +1054,12 @@ class FileScopeWalk extends IndexWalk {
       this.child(child, id)
     }
     if (new Set(dated).size !== dated.length) throw new Unscoped()
+  }
+
+  /** `id`'s rows planned from the text (`RowPlans`); null where its list is read from the index (D3 of the plan). */
+  private planOf(id: string): RowPlan | null {
+    if (this.plans === null || this.filesUnder.has(id) || id === TAGS_BLOCK_ID || id === PROPERTIES_BLOCK_ID || (id === HOME_BLOCK_ID && this.strays)) return null
+    return this.plans.of(id)
   }
 
   /** A child the walk writes under `parent`: in full, or as a placement line, or whole from the text that holds it. */

@@ -33,6 +33,7 @@ import {
   type PropertyDef,
   type PropertyValues,
   type SerializeData,
+  type HeldRows,
 } from '@aleph/org'
 import { statement } from '../db/statements.js'
 import { readIndexZone } from '../org-file-state.js'
@@ -154,6 +155,10 @@ export interface FileScope {
   reachable: ReadonlySet<string>
   /** The values that keep children written under each holder (FD5), as a full read places them. */
   valueHeadings: ReadonlyMap<string, readonly string[]>
+  /** The rows of each parent a save planned from its text (#1977), as the serializer writes them. */
+  rows?: ReadonlyMap<string, HeldRows>
+  /** Each planned parent's whole list, in order: read from no statement. */
+  lists?: ReadonlyMap<string, string[]>
 }
 
 /** The live definitions the writer declares, by id: what a scope of the Properties file walks (`./file-scope.ts`). */
@@ -306,7 +311,9 @@ export class SerializeModel {
     const model = new SerializeModel()
     model.setGlobals(globals)
     fillScope(db, SCOPE, scope.blocks)
-    fillScope(db, SCOPE_PARENTS, scope.parents)
+    const planned = scope.lists
+    const parents = planned === undefined ? new Set(scope.parents) : new Set([...scope.parents].filter(id => !planned.has(id)))
+    fillScope(db, SCOPE_PARENTS, parents)
     for (const id of statement(db, `SELECT id FROM blocks WHERE id IN (SELECT id FROM ${SCOPE})`, { pluck: true }).all() as string[]) {
       model.ids.add(id)
     }
@@ -314,7 +321,8 @@ export class SerializeModel {
       model.trashed.add(id)
     }
     model.readBlocks(db, true)
-    model.readChildren(db, new Set(scope.parents))
+    model.readChildren(db, parents)
+    for (const [parent, list] of planned ?? []) if (list.length > 0) model.data.children.set(parent, list)
     for (const id of model.placementsOf.keys()) model.setCanonical(id, scope.reachable)
     for (const id of model.defIds) model.setCanonical(id, scope.reachable)
 

@@ -44,6 +44,7 @@ import {
   type BuiltRowKeys,
   type PropertyDef,
   type PropertyValues,
+  type HeldRun,
   type SerializeData,
   type SubtreeCache,
   type TrashNode,
@@ -588,6 +589,12 @@ function pushHeld(out: string[], w: Walk, blockId: string, parentId: string, lev
   out.push(text)
 }
 
+/** A run of sibling subtrees taken whole into `out` (#1977), told to the trace when it follows `out`. */
+function pushRun(out: string[], w: Walk, run: HeldRun, level: number): void {
+  if (out === w.traced) present(w.trace).run(out.length, run, level)
+  out.push(run.text(level))
+}
+
 function writeBlock(blockId: string, level: number, out: string[], parentId: string, calendarDepth: number | null, w: Walk): void {
   // A subtree the last save wrote, which no write since reached, goes in
   // whole: what it holds says whether it is an empty date, or a placement
@@ -712,6 +719,16 @@ function writeChildren(blockId: string, level: number, out: string[], calendarDe
   if (blockId === DAYS_BLOCK_ID) childDepth = 1
   else if (calendarDepth !== null && calendarDepth < 3) childDepth = calendarDepth + 1
   else childDepth = null
+
+  // A list a save planned from its text (#1977): runs taken whole, and the rows to write.
+  const rows = childDepth === null ? subtrees?.rows?.(blockId) : undefined
+  if (rows !== undefined) {
+    for (const row of rows) {
+      if (typeof row === 'string') writeBlock(row, level + 1, out, blockId, null, w)
+      else pushRun(out, w, row, level + 1)
+    }
+    return
+  }
 
   // Cut into files (EA12): the Library's pages each into its month's file,
   // and the Calendar's years and months each into a file of its own.
