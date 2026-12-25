@@ -6,6 +6,22 @@
     ]
   },
   {
+    "folder": "packages/api/src/db",
+    "forbids": [
+      "packages/api/src/routers",
+      "packages/api/src/services",
+      "packages/desktop"
+    ]
+  },
+  {
+    "folder": "packages/api/src/db/migrations",
+    "forbids": [
+      "packages/api/src/routers",
+      "packages/api/src/services",
+      "packages/desktop"
+    ]
+  },
+  {
     "folder": "packages/api/src/services",
     "forbids": [
       "packages/api/src/routers"

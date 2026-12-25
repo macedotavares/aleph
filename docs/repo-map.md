@@ -33,9 +33,9 @@ Showing 50 of 1014, most imported first.
 - `displayTagName` (function) packages/shared/src/tag-name.ts, 26 files
 - `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 25 files
 - `KeptFormula` (type) packages/shared/src/types/formula.ts, 25 files
+- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 25 files
 - `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 25 files
 - `BlockKind` (type) packages/shared/src/types/block.ts, 24 files
-- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 24 files
 - `BlockView` (interface) packages/shared/src/types/view.ts, 23 files
 - `Placement` (interface) packages/shared/src/types/block.ts, 23 files
 - `TaskState` (type) packages/shared/src/types/block.ts, 23 files
@@ -109,17 +109,21 @@ Showing 40 of 125, most imported first.
 
 ## packages/api
 
-Showing 9 of 9, most imported first.
+Showing 13 of 13, most imported first.
 
+- `inTransaction` (function) packages/api/src/db/transaction.ts, 2 files
 - `router` (const) packages/api/src/trpc.ts, 2 files
 - `ApiRequest` (type) packages/api/src/trpc.ts, 1 file
 - `ApiResponse` (type) packages/api/src/trpc.ts, 1 file
+- `BASELINE_SCHEMA` (const) packages/api/src/db/schema.ts, 1 file
+- `BASELINE_VERSION` (const) packages/api/src/db/schema.ts, 1 file
 - `appRouter` (const) packages/api/src/routers/_app.ts, 1 file
 - `blocksRouter` (const) packages/api/src/routers/blocks.ts, 1 file
 - `blocksService` (const) packages/api/src/services/blocks.ts, 1 file
 - `config` (const) packages/api/src/config.ts, 1 file
 - `createContext` (function) packages/api/src/trpc.ts, 1 file
 - `publicProcedure` (const) packages/api/src/trpc.ts, 1 file
+- `runMigrations` (function) packages/api/src/db/migrations/index.ts, 1 file
 
 ## packages/embeddings
 

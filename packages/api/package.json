@@ -4,6 +4,9 @@
   "private": true,
   "license": "AGPL-3.0-or-later",
   "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build": "tsc --noEmit",
@@ -14,12 +17,13 @@
   },
   "dependencies": {
     "@aleph/identity": "workspace:*",
+    "@aleph/shared": "workspace:*",
     "@trpc/server": "^11",
     "express": "^4.19.0"
   },
   "devDependencies": {
     "@types/express": "^4.17.0",
-    "@types/node": "^20",
+    "@types/node": "24.9.2",
     "tsx": "^4.11.0",
     "typescript": "^5.4.0",
     "vitest": "^4.1.12"
