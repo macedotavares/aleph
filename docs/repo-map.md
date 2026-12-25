@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 943, most imported first.
+Showing 50 of 957, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 268 files
 - `now` (function) packages/shared/src/clock.ts, 124 files
@@ -35,9 +35,9 @@ Showing 50 of 943, most imported first.
 - `KeptFormula` (type) packages/shared/src/types/formula.ts, 25 files
 - `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 25 files
 - `BlockKind` (type) packages/shared/src/types/block.ts, 24 files
+- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 24 files
 - `BlockView` (interface) packages/shared/src/types/view.ts, 23 files
 - `Placement` (interface) packages/shared/src/types/block.ts, 23 files
-- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 23 files
 - `TaskState` (type) packages/shared/src/types/block.ts, 23 files
 - `formatOrgLink` (function) packages/shared/src/org-label.ts, 23 files
 - `TEMPLATE_KIND` (const) packages/shared/src/types/block.ts, 22 files
@@ -45,6 +45,7 @@ Showing 50 of 943, most imported first.
 - `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 18 files
 - `BlockProperty` (interface) packages/shared/src/types/block.ts, 17 files
 - `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 17 files
+- `DeviceRemoval` (type) packages/shared/src/types/identity.ts, 17 files
 - `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 17 files
 - `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 17 files
 - `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 17 files
@@ -53,14 +54,13 @@ Showing 50 of 943, most imported first.
 - `ReferenceEntry` (interface) packages/shared/src/types/block.ts, 15 files
 - `canonicalTagName` (function) packages/shared/src/tag-name.ts, 15 files
 - `labelOf` (function) packages/shared/src/row-text.ts, 15 files
-- `DeviceRemoval` (type) packages/shared/src/types/identity.ts, 14 files
 - `FormulaResult` (type) packages/shared/src/types/formula.ts, 14 files
 - `calendarLabel` (function) packages/shared/src/calendar-names.ts, 14 files
 - `GraphSnapshot` (interface) packages/shared/src/types/snapshot.ts, 13 files
 - `QUOTE_KIND` (const) packages/shared/src/types/block.ts, 13 files
 - `FieldAddress` (interface) packages/shared/src/types/block.ts, 12 files
 - `ListWindow` (interface) packages/shared/src/types/list-window.ts, 12 files
-- `WorkspaceStatus` (interface) packages/shared/src/types/workspace.ts, 12 files
+- `SignerProof` (interface) packages/shared/src/types/identity.ts, 12 files
 
 ## packages/org
 
