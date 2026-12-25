@@ -1,7 +1,7 @@
 import type { BuiltText, StoppedBuild } from './built-text.js'
 import type { OwnTagRole } from './own-roles.js'
 import type { SystemVariableId } from '../system-variables.js'
-import type { BlockView, ViewPlace } from './view.js'
+import type { BlockView, HeadingPlace, ViewPlace } from './view.js'
 import type { SearchQuery } from './search.js'
 import type { RowFacts } from './row-facts.js'
 import type { AncestorEntry } from './ancestor.js'
@@ -217,7 +217,7 @@ export interface Placement {
   isReference?: boolean
 }
 
-export interface BlockWithPlacement {
+export interface BlockWithPlacement extends HeadingPlace {
   block: Block
   placement: Placement
   placementCount: number  // outline placements only

@@ -21,7 +21,6 @@ import { useDismiss } from '../hooks/useDismiss.js'
 import { useBlockViewSettings } from '../hooks/useBlockViewSettings.js'
 import { useBlock } from '../hooks/useBlock.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
-import { useDocumentLayout } from '../contexts/DocumentLayoutContext.js'
 import { numbersOffered } from '../lib/row-number.js'
 import { useChildren, WHOLE_LIST } from '../hooks/useChildren.js'
 import { useFieldName } from '../hooks/useFieldName.js'
@@ -298,7 +297,7 @@ export function ViewOptions({
             />
           </div>
         )}
-        <NumbersRow blockId={blockId} view={view} save={save} />
+        <NumbersRow blockId={blockId} view={view} save={save} isSearch={isSearch} />
         {/* Where each card's picture comes from (docs/plans/page-icons-and-covers.md, part 4), under Cards alone:
           the cover, a field holding an image on one of the rows, or none; Fit beside it shows each picture whole. */}
         {cards && (
@@ -356,14 +355,12 @@ export function ViewOptions({
 
 /**
  * Each row's number (docs/plans/numbered-rows.md), offered where rows show
- * one: the outline. Tabs and cards show none, a document's headings take
- * none yet, nor do the rows inside one; each keeps the setting. The Library,
- * which files itself, takes none.
+ * one: the outline, and a document, on its headings. Tabs and cards show
+ * none and keep the setting. The Library, which files itself, takes none.
  */
-function NumbersRow({ blockId, view, save }: { blockId: string; view: BlockView; save: (next: BlockView) => Promise<void> }) {
+function NumbersRow({ blockId, view, save, isSearch }: { blockId: string; view: BlockView; save: (next: BlockView) => Promise<void>; isSearch: boolean }) {
   const { crossFade } = useNavigationContext()
-  const inDocument = useDocumentLayout() !== null
-  if (blockId === LIBRARY_BLOCK_ID || !numbersOffered(view, inDocument)) return null
+  if (blockId === LIBRARY_BLOCK_ID || !numbersOffered(view, isSearch)) return null
   return (
     <label className="view-panel-field">
       <span className="view-panel-label">Numbers</span>

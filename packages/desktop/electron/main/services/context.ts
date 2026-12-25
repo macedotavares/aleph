@@ -288,6 +288,8 @@ export interface KeptOrder {
   window(start: number, count: number): Array<{ placement: string; group: ViewGroup | null; headed: boolean }>
   /** Where the group holding the row at `index` starts: what a numbered window counts from. */
   groupStart(index: number): number
+  /** The blocks of the rows from `start` to `end`, in the order kept. */
+  blocks(start: number, end: number): string[]
 }
 
 /** The holders of nodes many values name, kept (`holders-kept.ts`). */
