@@ -52,12 +52,17 @@ link_aleph() {
 # from the first node_modules of the main checkout that has it, root first,
 # with the commands it brings; fails when none has it. pnpm's commands are
 # shell scripts that find their package beside their own .bin folder, so a
-# link to one runs the package linked here.
+# link to one runs the package linked here. When <node_modules>/.bin is
+# itself a link into the main checkout, the commands are left out: a link
+# made through it would land in the main checkout's own .bin.
 link_found() {
   for from in "$M/node_modules" "$M"/packages/*/node_modules; do
     [ -e "$from/$2" ] || continue
+    # A scope's folder linked into the main checkout takes no new link.
+    [ -L "$(dirname "$1/$2")" ] && return 1
     mkdir -p "$(dirname "$1/$2")"
     ln -s "$from/$2" "$1/$2"
+    [ -L "$1/.bin" ] && return 0
     for bin in "$from"/.bin/*; do
       [ -e "$bin" ] && [ ! -e "$1/.bin/${bin##*/}" ] || continue
       grep -qF "\$basedir/../$2/" "$bin" && ln -s "$bin" "$1/.bin/${bin##*/}"
@@ -86,9 +91,17 @@ for d in . packages/*; do
       [ -L "$p" ] || continue
       link_aleph "$dst" "@aleph/${p##*/}" || true
     done
+    # What the worktree's package.json declares and the main checkout's
+    # node_modules lacks: a dependency added on the worktree's branch, found
+    # wherever the main checkout has it (2026-12-25: the phone's engine
+    # bundle needs esbuild in packages/desktop, which only packages/api had).
     for name in $names; do
-      case $name in @aleph/*) link_aleph "$dst" "$name" || true ;; esac
+      case $name in
+        @aleph/*) link_aleph "$dst" "$name" || true ;;
+        *) [ -e "$dst/$name" ] || link_found "$dst" "$name" || missing="$missing $name" ;;
+      esac
     done
+    [ -z "$missing" ] || echo "$d: not found in the main checkout:$missing (run pnpm install there)"
   else
     mkdir "$dst/.bin"
     for name in $names; do
