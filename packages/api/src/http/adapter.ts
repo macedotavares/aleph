@@ -37,7 +37,7 @@ function paramsOf(segments: readonly string[], asked: readonly string[]): Record
   return Object.fromEntries(segments.flatMap((segment, at) => (isName(segment) ? [[segment.slice(1, -1), decoded(asked[at] ?? '')] as const] : [])))
 }
 
-function decoded(segment: string): string {
+export function decoded(segment: string): string {
   try {
     return decodeURIComponent(segment)
   } catch {

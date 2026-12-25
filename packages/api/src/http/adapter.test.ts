@@ -96,8 +96,11 @@ describe('matching a request to its route', () => {
     expect(await refusal(call(`/v1/authors/${ana.key}/blocks?limit=9999&other=1`))).toEqual([404, 'not-found'])
   })
 
-  it('answers a browser’s paths `not-found` while there are no pages', async () => {
-    for (const path of ['/@ana/node', '/assets/page.css']) expect(await refusal(call(path))).toEqual([404, 'not-found'])
+  it('gives a browser’s paths to the pages, and answers `not-found` where there is none', async () => {
+    const page = await call('/@ana/node')
+    expect([page.status, page.headers.get('content-type')]).toEqual([404, 'text/html; charset=utf-8'])
+    expect((await call('/assets/page.css')).status).toBe(200)
+    for (const path of ['/@ana', '/@ana/node/more', '/@ana/']) expect(await refusal(call(path))).toEqual([404, 'not-found'])
   })
 })
 

@@ -45,8 +45,10 @@ export function sendError(response: ServerResponse, error: Omit<InstanceError, '
   sendText(response, ERROR_STATUS[error.code], JSON.stringify({ error: { ...error, message: ERROR_MESSAGES[error.code] } }))
 }
 
+/** A page, or its stylesheet. As with JSON, only a successful answer may be kept, so that a rename or an unpublish is seen at once. */
 export function sendHtml(response: ServerResponse, page: PageAnswer): void {
-  send(response, page.status, { 'content-type': 'text/html; charset=utf-8', ...page.headers }, page.body)
+  const kept = page.status === 200 ? 'no-cache' : 'no-store'
+  send(response, page.status, { 'content-type': 'text/html; charset=utf-8', 'cache-control': kept, ...page.headers }, page.body)
 }
 
 /** The answer to a browser that asks before it sends a request from another site. */

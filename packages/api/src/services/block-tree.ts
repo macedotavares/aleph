@@ -54,6 +54,11 @@ function gather(store: Store, signers: Signers, root: { author: PublicKeyHex; id
 
 export function makeBlockTree(store: Store, signers: Signers) {
   return {
+    /** Those of `ids` that are published under `author` and can be served, for the links of a page. */
+    publishedAmong(author: PublicKeyHex, ids: readonly string[]): Set<string> {
+      const served = store.blocksIn(author, ids).filter((row) => row.state === 'published' && !signers.isRemoved(row.signer, row.device))
+      return new Set(served.map((row) => row.id))
+    },
     /** The block at an address with those under it, at most `limit` documents. The block itself is refused as a read refuses it. */
     tree(author: PublicKeyHex, id: string, limit = DEFAULT_LIMIT): ServiceResult<Tree> {
       const root = servableBlock(store, author, id)

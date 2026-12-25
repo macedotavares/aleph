@@ -51,3 +51,4 @@ commit of its own that reads the new findings.
 | `highlight.js` | ^11 | shared, prod | Colours code blocks and guesses the language of one whose header names none (`@aleph/shared/code-detect`), for the Mac renderer and the phone snapshot writer alike. Moved from the desktop package, which no longer lists it; the lockfile gains no new package. | none |
 | `zod` | 4.6.7 | shared, prod | The schema language of the instance's API (N3's plan, D2): one schema gives the validation, the public document and the client's types. Already in the lockfile, with no dependency of its own. | none |
 | `ajv` | 8.20.0 | api, dev | A second JSON Schema validator, independent of Zod, with which the contract test checks the instance's real answers against the committed document. Already in the lockfile. | none |
+| `parse5` | 7.3.0 | api, dev | A real HTML parser, with which the page's tests check that text a stranger wrote adds no element or attribute. Already in the lockfile. | none |

@@ -19,16 +19,16 @@ Showing 50 of 1020, most imported first.
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 53 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 44 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 43 files
-- `CODE_KIND` (const) packages/shared/src/types/block.ts, 38 files
+- `CODE_KIND` (const) packages/shared/src/types/block.ts, 39 files
 - `Block` (interface) packages/shared/src/types/block.ts, 35 files
 - `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 35 files
 - `newBlockId` (function) packages/shared/src/block-id.ts, 35 files
 - `PrimitiveType` (type) packages/shared/src/types/block.ts, 33 files
 - `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 32 files
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 30 files
+- `contentToPlainText` (function) packages/shared/src/row-text.ts, 29 files
 - `FormulaValue` (type) packages/shared/src/types/formula.ts, 28 files
 - `SearchQuery` (interface) packages/shared/src/types/search.ts, 28 files
-- `contentToPlainText` (function) packages/shared/src/row-text.ts, 28 files
 - `nowDate` (function) packages/shared/src/clock.ts, 28 files
 - `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 27 files
 - `displayTagName` (function) packages/shared/src/tag-name.ts, 26 files
@@ -56,9 +56,9 @@ Showing 50 of 1020, most imported first.
 - `canonicalTagName` (function) packages/shared/src/tag-name.ts, 15 files
 - `labelOf` (function) packages/shared/src/row-text.ts, 15 files
 - `FormulaResult` (type) packages/shared/src/types/formula.ts, 14 files
+- `QUOTE_KIND` (const) packages/shared/src/types/block.ts, 14 files
 - `calendarLabel` (function) packages/shared/src/calendar-names.ts, 14 files
 - `GraphSnapshot` (interface) packages/shared/src/types/snapshot.ts, 13 files
-- `QUOTE_KIND` (const) packages/shared/src/types/block.ts, 13 files
 - `FieldAddress` (interface) packages/shared/src/types/block.ts, 12 files
 - `ListWindow` (interface) packages/shared/src/types/list-window.ts, 12 files
 
@@ -109,23 +109,23 @@ Showing 40 of 125, most imported first.
 
 ## packages/api
 
-Showing 15 of 44, most imported first.
+Showing 15 of 64, most imported first.
 
 - `accept` (const) packages/api/src/services/result.ts, 9 files
 - `ServiceResult` (type) packages/api/src/services/result.ts, 8 files
 - `RouteRequest` (interface) packages/api/src/routers/types.ts, 5 files
 - `Services` (interface) packages/api/src/routers/types.ts, 5 files
 - `Store` (type) packages/api/src/db/store.ts, 5 files
+- `documentIn` (const) packages/api/src/services/documents.ts, 5 files
 - `refuse` (const) packages/api/src/services/result.ts, 5 files
+- `InstanceSettings` (interface) packages/api/src/services/settings.ts, 4 files
 - `Signers` (type) packages/api/src/services/signers.ts, 4 files
-- `documentIn` (const) packages/api/src/services/documents.ts, 4 files
+- `Html` (class) packages/api/src/pages/html.ts, 3 files
 - `InstanceConfig` (interface) packages/api/src/config.ts, 3 files
-- `InstanceSettings` (interface) packages/api/src/services/settings.ts, 3 files
 - `aheadOfClock` (const) packages/api/src/services/documents.ts, 3 files
 - `bytesOf` (const) packages/api/src/services/documents.ts, 3 files
-- `storable` (function) packages/api/src/services/documents.ts, 3 files
-- `inTransaction` (function) packages/api/src/db/transaction.ts, 2 files
-- `makeBlockTree` (function) packages/api/src/services/block-tree.ts, 2 files
+- `html` (function) packages/api/src/pages/html.ts, 3 files
+- `makeBlockTree` (function) packages/api/src/services/block-tree.ts, 3 files
 
 ## packages/embeddings
 

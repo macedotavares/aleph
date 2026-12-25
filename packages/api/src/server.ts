@@ -6,6 +6,7 @@ import type { InstanceConfig } from './config.js'
 import { openDatabase } from './db/open.js'
 import { makeStore } from './db/store.js'
 import { makeRequestHandler } from './http/adapter.js'
+import { makePages } from './pages/block-page.js'
 import { makeHandlers } from './routers/index.js'
 import { makeBlockTree } from './services/block-tree.js'
 import { makeHandles } from './services/handles.js'
@@ -52,8 +53,8 @@ export async function startInstance({ config, databasePath, clock, log }: Option
     tree: makeBlockTree(store, signers),
     clock,
   }
-  // There are no pages yet, so a browser's paths answer `not-found`.
-  const server = createServer(makeRequestHandler(makeHandlers(services, config), () => null, { requestBytes: settings.limits.request_bytes, log }))
+  const pages = makePages(services, settings)
+  const server = createServer(makeRequestHandler(makeHandlers(services, config), pages.answer, { requestBytes: settings.limits.request_bytes, log }))
   server.requestTimeout = REQUEST_TIMEOUT_MS
   try {
     await listen(server, config.port, config.host)

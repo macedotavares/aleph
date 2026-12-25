@@ -29,6 +29,14 @@
     ]
   },
   {
+    "folder": "packages/api/src/pages",
+    "forbids": [
+      "packages/api/src/db",
+      "packages/api/src/routers",
+      "packages/desktop"
+    ]
+  },
+  {
     "folder": "packages/api/src/routers",
     "forbids": [
       "packages/api/src/db"
