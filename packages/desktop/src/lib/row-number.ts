@@ -114,7 +114,7 @@ export function numberText(under: string | null, place: number): string {
   return under === null ? String(place) : `${under}.${place}`
 }
 
-/** A list's numbers, as its rows are drawn (`NumberedRow`). */
+/** A list's numbers, as its rows are drawn (`useListNumbers`). */
 export interface ListNumbers {
   rule: NumberRule
   /** The placement of the row the list is under; null for a page's own list, which carries nothing on. */
