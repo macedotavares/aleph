@@ -194,6 +194,12 @@ export interface SnapshotNode {
    */
   results?: string[]
   /**
+   * On a search node of a page the phone's engine builds, a query with a
+   * clause by meaning, which the phone can't run: `results` is left out
+   * (docs/plans/m6-phone-peer.md). The snapshot the Mac writes never has it.
+   */
+  byMeaning?: true
+  /**
    * On a search node, what its search looks for, as one sentence of plain
    * words the Mac makes from its conditions (`searchLine`, backlog #1826):
    * "Lists the nodes tagged #idea." The phone shows it under the title.

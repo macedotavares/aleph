@@ -1,0 +1,219 @@
+{
+  "PhoneCall": "open",
+  "PhoneOpen": {
+    "folder": "/workspace",
+    "data": "/data",
+    "zone": "Europe/Lisbon",
+    "device": {
+      "id": null,
+      "name": "iPhone"
+    }
+  },
+  "PhonePhase": "ready",
+  "PhoneState": {
+    "version": 1,
+    "phase": "reading",
+    "blocks": 4000,
+    "heardAt": 1700000000000,
+    "waiting": {
+      "here": 41,
+      "of": 64
+    },
+    "reading": {
+      "done": 4000,
+      "of": 12000
+    },
+    "failure": "The folder could not be read.",
+    "more": true
+  },
+  "PhoneStep": {
+    "state": {
+      "version": 1,
+      "phase": "ready",
+      "blocks": 12000,
+      "heardAt": null,
+      "more": false
+    },
+    "changed": [
+      "gravel"
+    ],
+    "whole": false
+  },
+  "PhoneFrame": {
+    "roots": {
+      "home": "home",
+      "library": "library",
+      "calendar": "calendar",
+      "tags": "tags",
+      "pinned": [
+        "garden"
+      ]
+    },
+    "days": {
+      "2026-10-20": "day"
+    },
+    "tags": {
+      "plant": {
+        "id": "plant"
+      }
+    },
+    "fields": {
+      "colour": {
+        "name": "colour",
+        "label": "Colour",
+        "type": "free",
+        "multi": false
+      }
+    },
+    "calendarTags": {
+      "day": "plant"
+    }
+  },
+  "PhonePageAsk": {
+    "id": "garden",
+    "open": [
+      "gravel"
+    ]
+  },
+  "PageSnapshot": {
+    "version": 1,
+    "writtenAt": 1700000000000,
+    "orgSha256": "",
+    "resultsSha256": "",
+    "roots": {
+      "home": "home",
+      "library": "library",
+      "calendar": "calendar",
+      "tags": "tags",
+      "pinned": [
+        "garden"
+      ]
+    },
+    "days": {
+      "2026-10-20": "day"
+    },
+    "tags": {
+      "plant": {
+        "id": "plant"
+      }
+    },
+    "fields": {
+      "colour": {
+        "name": "colour",
+        "label": "Colour",
+        "type": "free",
+        "multi": false
+      }
+    },
+    "calendarTags": {
+      "day": "plant"
+    },
+    "nodes": {
+      "garden": {
+        "title": "Garden",
+        "created": 1700000000000,
+        "updated": 1700000000000,
+        "rows": [
+          {
+            "id": "gravel"
+          },
+          {
+            "id": "pond"
+          }
+        ]
+      },
+      "gravel": {
+        "title": "Order gravel for the pond path",
+        "note": "Ask about the pale kind",
+        "created": 1700000000000,
+        "updated": 1700000000000,
+        "task": "todo"
+      },
+      "pond": {
+        "title": "What visitors said about the pond",
+        "created": 1700000000000,
+        "updated": 1700000000000,
+        "kind": "search",
+        "byMeaning": true
+      }
+    }
+  },
+  "PhoneNodesAsk": {
+    "ids": [
+      "gravel",
+      "pond"
+    ]
+  },
+  "PhoneSearchAsk": {
+    "text": "gravel",
+    "limit": 50
+  },
+  "PhoneSearchHit": {
+    "id": "gravel",
+    "path": [
+      "home",
+      "garden"
+    ],
+    "marks": [
+      [
+        6,
+        6
+      ]
+    ],
+    "noteMarks": [
+      [
+        0,
+        3
+      ]
+    ]
+  },
+  "PhoneSearchFound": {
+    "hits": [
+      {
+        "id": "gravel",
+        "path": [
+          "home",
+          "garden"
+        ],
+        "marks": [
+          [
+            6,
+            6
+          ]
+        ],
+        "noteMarks": [
+          [
+            0,
+            3
+          ]
+        ]
+      }
+    ],
+    "nodes": {
+      "home": {
+        "title": "Home",
+        "created": 1700000000000,
+        "updated": 1700000000000
+      },
+      "garden": {
+        "title": "Garden",
+        "created": 1700000000000,
+        "updated": 1700000000000
+      },
+      "gravel": {
+        "title": "Order gravel for the pond path",
+        "note": "Ask about the pale kind",
+        "created": 1700000000000,
+        "updated": 1700000000000,
+        "task": "todo"
+      }
+    }
+  },
+  "PhoneCaptured": {
+    "id": "gravel",
+    "changed": [
+      "gravel",
+      "day"
+    ]
+  }
+}

@@ -54,9 +54,9 @@ Showing 50 of 980, most imported first.
 - `canonicalTagName` (function) packages/shared/src/tag-name.ts, 15 files
 - `labelOf` (function) packages/shared/src/row-text.ts, 15 files
 - `FormulaResult` (type) packages/shared/src/types/formula.ts, 14 files
+- `GraphSnapshot` (interface) packages/shared/src/types/snapshot.ts, 14 files
 - `calendarLabel` (function) packages/shared/src/calendar-names.ts, 14 files
 - `DeviceRemoval` (type) packages/shared/src/types/identity.ts, 13 files
-- `GraphSnapshot` (interface) packages/shared/src/types/snapshot.ts, 13 files
 - `QUOTE_KIND` (const) packages/shared/src/types/block.ts, 13 files
 - `rankByWords` (function) packages/shared/src/search-words.ts, 13 files
 - `FieldAddress` (interface) packages/shared/src/types/block.ts, 12 files
