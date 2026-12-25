@@ -92,6 +92,8 @@ private final class Marker {}
             const insert = __sqlite.prepare(db, 'INSERT INTO people (name, score) VALUES (?, ?)')
             const first = __sqlite.run(insert, ['Alma Reyes', 1.5])
             const second = __sqlite.run(insert, ['Bruno Lind', null])
+            // A run that changes no row counts none, as better-sqlite3's does, though SQLite still holds the insert's count.
+            const unchanged = [__sqlite.run(__sqlite.prepare(db, 'SELECT 1'), []), __sqlite.run(__sqlite.prepare(db, 'CREATE TABLE later (x)'), [])]
             const byName = __sqlite.prepare(db, 'SELECT id, name, score FROM people WHERE name = @name')
             const names = __sqlite.prepare(db, 'SELECT name FROM people ORDER BY id')
             __sqlite.exec(db, 'BEGIN')
@@ -102,7 +104,7 @@ private final class Marker {}
             const stepped = []
             while (__sqlite.step(names)) stepped.push(__sqlite.row(names, 0))
             const answer = {
-              first, second,
+              first, second, unchanged,
               bruno: __sqlite.get(byName, { name: 'Bruno Lind' }, 0),
               nobody: __sqlite.get(byName, { name: 'Nobody Here' }, 0) === undefined,
               plucked: __sqlite.all(names, [], 1),
@@ -122,6 +124,7 @@ private final class Marker {}
             """))
         #expect(answer["first"] as? [String: Int] == ["changes": 1, "lastInsertRowid": 1])
         #expect(answer["second"] as? [String: Int] == ["changes": 1, "lastInsertRowid": 2])
+        #expect(answer["unchanged"] as? [[String: Int]] == [["changes": 0, "lastInsertRowid": 2], ["changes": 0, "lastInsertRowid": 2]])
         let bruno = try #require(answer["bruno"] as? [String: Any])
         #expect(bruno["id"] as? Int == 2)
         #expect(bruno["name"] as? String == "Bruno Lind")
@@ -366,6 +369,7 @@ private final class Marker {}
         let host = try await sandbox.start()
         let answer = try object(await host.evaluate("""
             const F = \(literal(sandbox.folder.path)), D = \(literal(sandbox.data.path))
+            const roots = __fs.roots()
             const M = F + '/.aleph/devices/phone-1/log/2026-12'
             const caught = (f) => { try { f(); return null } catch (e) { return e } }
             const out = {}
@@ -399,6 +403,12 @@ private final class Marker {}
             out.isFolder = caught(() => __fs.remove(F + '/.aleph', false)).code
             out.crossRoots = caught(() => __fs.rename(F + '/home.org', D + '/home.org')).code
             out.notADirectory = caught(() => __fs.list(F + '/home.org')).code
+            out.roots = [roots.folder, roots.data, String(roots !== __fs.roots())]
+            // A new file by the data folder's other name (/private/var/… for /var/…): Foundation keeps the
+            // /private of a path that doesn't exist yet, and the port still finds its root.
+            const twin = D.startsWith('/private/') ? D.slice('/private'.length) : '/private' + D
+            __fs.write(twin + '/by-its-other-name.txt', 'here')
+            out.twin = __fs.readText(D + '/by-its-other-name.txt')
             JSON.stringify(out)
             """))
         #expect(answer["home"] as? String == "* An invented heading\n")
@@ -422,6 +432,8 @@ private final class Marker {}
         #expect(answer["isFolder"] as? String == "EISDIR")
         #expect(answer["crossRoots"] as? String == "EXDEV")
         #expect(answer["notADirectory"] as? String == "ENOTDIR")
+        #expect(answer["roots"] as? [String] == [sandbox.folder.standardizedFileURL.path, sandbox.data.standardizedFileURL.path, "true"])
+        #expect(answer["twin"] as? String == "here")
 
         // What JavaScript wrote is on disk, and what it removed is gone.
         let device = sandbox.folder.appending(path: ".aleph/devices/phone-1/device.json")
@@ -463,6 +475,53 @@ private final class Marker {}
         await host.close()
         #expect(lines.all.map(\.text) == ["a line from the engine", "another line"])
         #expect(lines.all.map(\.level) == [.warn, .log])
+    }
+
+    /// SHA-1 and SHA-256 against FIPS 180's vectors (the empty message, "abc", and the 448-bit one), on a
+    /// Uint8Array, a view into a larger buffer and an ArrayBuffer, with the errors the interface names.
+    @Test func theHostPortDigestsBytesWithSHA1AndSHA256() async throws {
+        let sandbox = try Sandbox()
+        defer { sandbox.remove() }
+        let host = try await sandbox.start()
+        let answer = try object(await host.evaluate("""
+            const bytes = (text) => new Uint8Array(Array.from(text, (c) => c.charCodeAt(0)))
+            const hex = (b) => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('')
+            const long = 'abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq'
+            const framed = bytes('xx' + long + 'yy').subarray(2, 2 + long.length)
+            const caught = (f) => { try { f(); return null } catch (e) { return e.name + ': ' + e.message } }
+            const out = {}
+            for (const algorithm of ['sha1', 'sha256']) {
+              out[algorithm] = [
+                hex(__host.digest(algorithm, new Uint8Array(0))),
+                hex(__host.digest(algorithm, bytes('abc'))),
+                hex(__host.digest(algorithm, bytes(long))),
+                hex(__host.digest(algorithm, framed)),
+                hex(__host.digest(algorithm, bytes('abc').buffer)),
+              ]
+            }
+            out.isBytes = __host.digest('sha1', bytes('abc')) instanceof Uint8Array
+            out.md5 = caught(() => __host.digest('md5', bytes('abc')))
+            out.text = caught(() => __host.digest('sha1', 'abc'))
+            JSON.stringify(out)
+            """))
+        #expect(answer["sha1"] as? [String] == [
+            "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+            "a9993e364706816aba3e25717850c26c9cd0d89d",
+            "84983e441c3bd26ebaae4aa1f95129e5e54670f1",
+            "84983e441c3bd26ebaae4aa1f95129e5e54670f1",
+            "a9993e364706816aba3e25717850c26c9cd0d89d",
+        ])
+        #expect(answer["sha256"] as? [String] == [
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+            "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1",
+            "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1",
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+        ])
+        #expect(answer["isBytes"] as? Bool == true)
+        #expect(answer["md5"] as? String == "RangeError: digest's algorithm must be sha1 or sha256")
+        #expect(answer["text"] as? String == "TypeError: digest's data must be bytes")
+        await host.close()
     }
 
     /// The bridge's cost: a crossing into Swift and back, and a statement read through `get`, beside the same read

@@ -10,6 +10,11 @@
 // JavaScript is called back while `run` is still inside SQLite. What that
 // function throws is kept and thrown again, the same value, once the statement
 // returns, as better-sqlite3 does.
+//
+// The interface is declared once, in TypeScript, in
+// packages/desktop/electron/main/phone-engine/ports/host-interface.ts
+// (`SqlitePort`): a change here is made there too, and in the Node reference
+// host the tests run on (packages/desktop/test-support/phone-host.ts).
 import Foundation
 import JavaScriptCore
 import SQLite3
@@ -98,7 +103,8 @@ final class SQLitePort: Port {
             ("row", { [unowned self] a in try row(a) }),
             // reset(stmt) → nothing.
             ("reset", { [unowned self] a in try reset(a) }),
-            // run(stmt, values) → { changes, lastInsertRowid }, after binding `values` and stepping to the end.
+            // run(stmt, values) → { changes, lastInsertRowid }, after binding `values` and stepping to the end;
+            // changes is 0 for a statement that changed no row, as better-sqlite3 counts them.
             ("run", { [unowned self] a in try run(a) }),
             // get(stmt, values, shape) → the first row, or undefined.
             ("get", { [unowned self] a in try get(a) }),
@@ -298,13 +304,17 @@ final class SQLitePort: Port {
         try idle(statement)
         try bind(statement, a[1])
         dropPending()
+        let database = statement.connection.handle
+        // sqlite3_changes keeps the count of the last INSERT, UPDATE or DELETE, so a statement that is
+        // none of those would read an earlier one's; the total moves only when this one changed rows.
+        let before = sqlite3_total_changes64(database)
         try running(statement) {
             defer { sqlite3_reset(statement.handle) }
             while try stepOnce(statement) {}
         }
-        let database = statement.connection.handle
+        let changed = sqlite3_total_changes64(database) == before ? 0 : sqlite3_changes64(database)
         let result = bridge.object()
-        bridge.set(result, key: changesKey, bridge.value(Double(sqlite3_changes(database))))
+        bridge.set(result, key: changesKey, bridge.value(Double(changed)))
         bridge.set(result, key: rowidKey, bridge.integer(sqlite3_last_insert_rowid(database)))
         return result
     }
@@ -613,7 +623,9 @@ private let sqliteCodeNames: [Int32: String] = [
     12: "SQLITE_NOTFOUND", 13: "SQLITE_FULL", 14: "SQLITE_CANTOPEN", 15: "SQLITE_PROTOCOL", 16: "SQLITE_EMPTY",
     17: "SQLITE_SCHEMA", 18: "SQLITE_TOOBIG", 19: "SQLITE_CONSTRAINT", 20: "SQLITE_MISMATCH", 21: "SQLITE_MISUSE",
     22: "SQLITE_NOLFS", 23: "SQLITE_AUTH", 24: "SQLITE_FORMAT", 25: "SQLITE_RANGE", 26: "SQLITE_NOTADB",
-    27: "SQLITE_NOTICE", 28: "SQLITE_WARNING",
+    27: "SQLITE_NOTICE", 28: "SQLITE_WARNING", 100: "SQLITE_ROW",
+    // Apple's SQLite is built with SQLITE_OMIT_AUTORESET: a step past a statement's end fails with this.
+    101: "SQLITE_DONE",
     // The extended codes the engine can meet; any other reads as its primary name and its number.
     261: "SQLITE_BUSY_RECOVERY", 517: "SQLITE_BUSY_SNAPSHOT", 262: "SQLITE_LOCKED_SHAREDCACHE",
     264: "SQLITE_READONLY_RECOVERY", 520: "SQLITE_READONLY_CANTLOCK", 776: "SQLITE_READONLY_ROLLBACK",

@@ -3,7 +3,13 @@
 // with an 8 MB stack, and every JavaScriptCore call happens on that thread.
 // Swift reaches it through `call`, which is asynchronous, so SwiftUI never waits
 // on the engine. The bundle sees the ports as the globals `__sqlite`, `__fs`
-// and `__host`; `__loro` joins them in M6a's step 5.
+// and `__host`, whose calls are declared once, in TypeScript, in
+// packages/desktop/electron/main/phone-engine/ports/host-interface.ts;
+// `__loro` joins them in M6a's step 5.
+//
+// The host drains JavaScript's promise jobs when each call returns, and runs
+// no timer: the bundle's own `turn()` (ports/globals.ts) runs what
+// `setImmediate` and a due `setTimeout` put off, after each call.
 import Foundation
 import JavaScriptCore
 

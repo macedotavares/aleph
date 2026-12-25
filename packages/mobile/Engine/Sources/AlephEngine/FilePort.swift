@@ -12,6 +12,11 @@
 // Meeting one asks iOS to download it, at most once a minute a file. Reading it
 // never waits for the download, which would hold the engine's thread meanwhile
 // (TN3150).
+//
+// The interface is declared once, in TypeScript, in
+// packages/desktop/electron/main/phone-engine/ports/host-interface.ts
+// (`FilePort`): a change here is made there too, and in the Node reference
+// host the tests run on (packages/desktop/test-support/phone-host.ts).
 import Foundation
 import JavaScriptCore
 
@@ -33,6 +38,8 @@ final class FilePort: Port {
     }
 
     private unowned let bridge: Bridge
+    /// The two roots as the host was given them, for `roots()`.
+    private let given: (folder: String, data: String)
     /// Each root as given and with its links resolved, so `/var/…` and `/private/var/…` both reach it.
     private let folders: [String]
     private let datas: [String]
@@ -44,8 +51,18 @@ final class FilePort: Port {
         self.bridge = bridge
         func forms(_ path: String) -> [String] {
             let url = URL(fileURLWithPath: path)
-            return Array(Set([url.standardizedFileURL.path, url.resolvingSymlinksInPath().path]))
+            var all: Set<String> = [url.standardizedFileURL.path, url.resolvingSymlinksInPath().path]
+            // The system's own form, links resolved, as realpath(3) gives it: Foundation drops a leading
+            // /private from a path that exists and keeps it on one that doesn't, so a new file's path
+            // under /private/var or /private/tmp only matches this form.
+            if let real = realpath(path, nil) {
+                all.insert(String(cString: real))
+                free(real)
+            }
+            for form in Array(all) { if let twin = privateTwin(form) { all.insert(twin) } }
+            return Array(all)
         }
+        given = (folder, data)
         folders = forms(folder)
         datas = forms(data)
         keys = (bridge.key("name"), bridge.key("kind"), bridge.key("size"), bridge.key("mtimeMs"), bridge.key("blocks"))
@@ -53,6 +70,8 @@ final class FilePort: Port {
 
     func functions() -> [(String, HostBody)] {
         [
+            // roots() → { folder, data }: the workspace folder and the data folder, as the host was given them.
+            ("roots", { [unowned self] _ in roots() }),
             // read(path, offset?, length?) → a Uint8Array of the file's bytes, or of `length` bytes from `offset`.
             ("read", { [unowned self] a in try read(a) }),
             // readText(path) → the file's text, read as UTF-8.
@@ -79,6 +98,13 @@ final class FilePort: Port {
     func close() {}
 
     // MARK: The calls
+
+    private func roots() -> JSValueRef {
+        let value = bridge.object()
+        bridge.set(value, "folder", bridge.value(given.folder))
+        bridge.set(value, "data", bridge.value(given.data))
+        return value
+    }
 
     private func read(_ a: Arguments) throws -> JSValueRef {
         let (path, root) = try place(a[0], syscall: "open")
@@ -452,6 +478,16 @@ final class FilePort: Port {
         }
         return EIO
     }
+}
+
+/// The other name of a path under the folders Apple's systems keep in /private: `/var/…` for
+/// `/private/var/…` and back, the same for `/tmp` and `/etc`; nil for any other path.
+private func privateTwin(_ path: String) -> String? {
+    if path.hasPrefix("/private/") {
+        let rest = String(path.dropFirst("/private".count))
+        return ["/var/", "/tmp/", "/etc/"].contains { rest.hasPrefix($0) } ? rest : nil
+    }
+    return ["/var/", "/tmp/", "/etc/"].contains { path.hasPrefix($0) } ? "/private" + path : nil
 }
 
 /// `stat(2)`, which the struct of the same name hides inside the port.
