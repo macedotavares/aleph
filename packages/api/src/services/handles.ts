@@ -31,7 +31,8 @@ interface Services {
   settings: InstanceSettings
 }
 
-const currentOf = (store: Store, author: PublicKeyHex) => store.namesOf(author).find((row) => row.state === 'current')
+/** The name the author goes by today. An author with none has left the instance, or never claimed one. */
+export const currentOf = (store: Store, author: PublicKeyHex) => store.namesOf(author).find((row) => row.state === 'current')
 
 /** Makes `signed` the current name of its author, over the row the name had. */
 function putCurrent(store: Store, signed: SignedHandleClaim, at: number): void {
@@ -143,7 +144,7 @@ function cardOf({ store, signers }: Services, author: PublicKeyHex): { profile?:
 }
 
 /** The request by which the author left, as the member of an answer it goes in. */
-function releaseOf(store: Store, author: PublicKeyHex): { release?: SignedHandleRelease } {
+export function releaseOf(store: Store, author: PublicKeyHex): { release?: SignedHandleRelease } {
   const release = store.authorRow(author)?.release
   return release === undefined || release === null ? {} : { release: documentIn(release) as SignedHandleRelease }
 }
