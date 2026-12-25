@@ -1,8 +1,10 @@
 // The files of the app data's `identity/` folder (docs/plans/n1-identity.md,
 // section 4.3): `keystore.json`, the three sealed files, `state.json` and
-// `known.json`. The folder is the owner's alone (0700) and so is each file
-// (0600). Each file is written whole to a staged file and renamed into place, as
-// `document/device.ts` does, so a write cut short leaves the file it replaces.
+// `known.json`, and the reads and writes `profile.ts` makes of the display
+// name's card, `profile.json` (docs/plans/n4-publish.md, D10). The folder is
+// the owner's alone (0700) and so is each file (0600). Each file is written
+// whole to a staged file and renamed into place, as `document/device.ts` does,
+// so a write cut short leaves the file it replaces.
 //
 // A new identity writes `keystore.json`, `device.sealed`, `person.sealed` and
 // `known.json`, then `state.json` last: `state.json` is what says an identity
@@ -75,7 +77,7 @@ function writeStaged(dir: string, name: string, text: string): void {
 }
 
 /** The parsed JSON of `name`, null when there is no such file, or `UNREADABLE` when it is there and is not JSON. */
-function readJson(dir: string, name: string): unknown {
+export function readJson(dir: string, name: string): unknown {
   let text: string
   try {
     text = readFileSync(join(dir, name), 'utf8')
@@ -93,6 +95,11 @@ function readJson(dir: string, name: string): unknown {
 }
 
 const asJson = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`
+
+/** Writes `value` as JSON to `name`, staged and renamed into place, readable by the owner alone. */
+export function writeJson(dir: string, name: string, value: unknown): void {
+  writeStaged(dir, name, asJson(value))
+}
 
 /** The recorded key store, null before set-up, or `UNREADABLE`. */
 export function readKeystore(dir: string): KeystoreRecord | null | typeof UNREADABLE {

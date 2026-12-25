@@ -169,12 +169,24 @@ describe('the identity channels', () => {
     expect(refused('identity:remove', 'abc')).not.toBeNull()
   })
 
+  it('take a display name as text of at most 256 characters, or null for none', () => {
+    expect(refused('identity:set-name', 'Ana Lima')).toBeNull()
+    expect(refused('identity:set-name', null)).toBeNull()
+    // The service holds a name to N2's rules: the channel checks its type and length alone.
+    expect(refused('identity:set-name', 'ana@example')).toBeNull()
+    expect(refused('identity:set-name', 'a'.repeat(256))).toBeNull()
+    expect(refused('identity:set-name', 'a'.repeat(257))).not.toBeNull()
+    expect(refused('identity:set-name', 7)).not.toBeNull()
+    expect(refused('identity:set-name')).not.toBeNull()
+  })
+
   it('a refusal never quotes what was typed', () => {
     const typed = 'my secret passphrase'
     expect(refused('identity:unlock', 7)).not.toContain(typed)
     expect(refused('identity:remove', typed)).not.toContain(typed)
     expect(refused('identity:confirm-sheet', [typed, 3])).not.toContain(typed)
     expect(refused('identity:recover', typed.repeat(2000), null)).not.toContain(typed)
+    expect(refused('identity:set-name', typed.repeat(20))).not.toContain(typed)
   })
 })
 

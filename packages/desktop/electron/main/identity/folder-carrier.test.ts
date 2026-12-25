@@ -3,8 +3,8 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { DeviceRecord, DeviceRequest } from '@aleph/shared'
-import { makeDeviceStatement, makeHolder, makeRemoval, makeRequest, publicKeyOf, requestWordOf } from '@aleph/identity'
+import type { DeviceRecord, DeviceRequest, PublicKeyHex, SignedProfile } from '@aleph/shared'
+import { makeDeviceStatement, makeHolder, makeProfile, makeRemoval, makeRequest, publicKeyOf, requestWordOf, signProfile } from '@aleph/identity'
 import { ASK_BUDGET, folderCarrier, NAME_BUDGET, READ_BUDGET } from './folder-carrier'
 import { FILE_LIMIT } from './folder-file'
 import { closeScans, keptScans } from './folder-scan'
@@ -52,7 +52,8 @@ const CODE = seedOfText('aleph test code key')
 const PERSON = publicKeyOf(PERSON_SEED)
 const OTHER = publicKeyOf(OTHER_SEED)
 const DEVICE = publicKeyOf(DEVICE_SEED)
-const ELSEWHERE = publicKeyOf(seedOfText('aleph test device 2'))
+const ELSEWHERE_SEED = seedOfText('aleph test device 2')
+const ELSEWHERE = publicKeyOf(ELSEWHERE_SEED)
 const T0 = Date.parse('2026-12-23T10:00:00Z')
 
 const statement = makeDeviceStatement(PERSON_SEED, DEVICE, T0)
@@ -476,5 +477,62 @@ describe('the folder carrier', () => {
     expect(carrier.listRecords(PERSON)).toEqual([])
     expect(system.judged).toBeLessThanOrEqual(ASK_BUDGET)
     expect(carrier.complete()).toBe(false)
+  })
+})
+
+describe('the display name’s card in the folder', () => {
+  /** A card of `author`'s, signed by `deviceSeed`'s device under the statement `person` made of it. */
+  function cardOf(author: PublicKeyHex, personSeed: Uint8Array, deviceSeed: Uint8Array, name: string, issuedAt: number): SignedProfile {
+    const device = publicKeyOf(deviceSeed)
+    return signProfile(makeProfile({ author, name, issuedAt }), deviceSeed, { device, statement: makeDeviceStatement(personSeed, device, T0) })
+  }
+  const first = cardOf(PERSON, PERSON_SEED, DEVICE_SEED, 'Bea Costa', T0)
+  const later = cardOf(PERSON, PERSON_SEED, DEVICE_SEED, 'Bea C.', T0 + 60_000)
+
+  it('writes a card under its author and reads it back, writes a later card over an earlier one, and never the reverse', () => {
+    const ws = workspace()
+    expect(folderCarrier(ws).profile(PERSON, [])).toBeNull()
+    expect(folderCarrier(ws).writeProfile(first, [])).toBe('written')
+    expect(folderCarrier(ws).profile(PERSON, [])).toEqual(first)
+    expect(folderCarrier(ws).writeProfile(first, [])).toBe('exists')
+    expect(folderCarrier(ws).writeProfile(later, [])).toBe('written')
+    expect(folderCarrier(ws).profile(PERSON, [])).toEqual(later)
+    expect(folderCarrier(ws).writeProfile(first, [])).toBe('exists')
+    expect(folderCarrier(ws).profile(PERSON, [])).toEqual(later)
+    // Written over through a staged file renamed into place, which leaves nothing beside it.
+    expect(readdirSync(at(ws, PERSON))).toEqual(['profile.json'])
+  })
+
+  it(`reads no card that is another person’s, whose signature fails, or that is over ${FILE_LIMIT} bytes, and writes over each`, () => {
+    const ws = workspace()
+    const others = cardOf(OTHER, OTHER_SEED, ELSEWHERE_SEED, 'Mallory', T0 + 120_000)
+    const text = JSON.stringify(first)
+    for (const planted of [
+      JSON.stringify(others),
+      JSON.stringify({ ...later, profile: { ...later.profile, name: 'Mallory' } }),
+      text + ' '.repeat(FILE_LIMIT),
+    ]) {
+      plant(ws, [PERSON, 'profile.json'], planted)
+      expect(folderCarrier(ws).profile(PERSON, [])).toBeNull()
+      expect(folderCarrier(ws).writeProfile(first, [])).toBe('written')
+      expect(folderCarrier(ws).profile(PERSON, [])).toEqual(first)
+    }
+  })
+
+  it('reads no card whose signer the removals name, and writes an earlier card over it', () => {
+    const ws = workspace()
+    const fromElsewhere = cardOf(PERSON, PERSON_SEED, ELSEWHERE_SEED, 'Bea Costa', T0)
+    expect(folderCarrier(ws).writeProfile(later, [])).toBe('written')
+    expect(folderCarrier(ws).profile(PERSON, [removal])).toBeNull()
+    expect(folderCarrier(ws).writeProfile(fromElsewhere, [])).toBe('exists')
+    expect(folderCarrier(ws).writeProfile(fromElsewhere, [removal])).toBe('written')
+    expect(folderCarrier(ws).profile(PERSON, [removal])).toEqual(fromElsewhere)
+  })
+
+  it('reads and writes nothing outside the folder for an author that is not a key', () => {
+    const ws = workspace()
+    expect(folderCarrier(ws).profile('..', [])).toBeNull()
+    expect(folderCarrier(ws).writeProfile({ ...first, profile: { ...first.profile, author: '..' } }, [])).toBe('failed')
+    expect(existsSync(at(ws))).toBe(false)
   })
 })

@@ -86,6 +86,8 @@ type Check = (args: readonly unknown[]) => string | null
 const IDENTITY_TEXT_LIMIT = 20_000
 const IDENTITY_WORDS_LIMIT = 24
 const IDENTITY_WORD_LIMIT = 256
+/** The longest display name the channel carries, in UTF-16 units: N2's rules then allow 64 characters of it. */
+const IDENTITY_NAME_LIMIT = 256
 
 const identityText = (value: unknown, what: string): string | null =>
   isText(value) && value.length <= IDENTITY_TEXT_LIMIT ? null : `${what} must be text of a sensible length`
@@ -95,6 +97,10 @@ function identityWords(value: unknown, what: string): string | null {
   if (!Array.isArray(value) || value.length > IDENTITY_WORDS_LIMIT) return `${what} must be a short list of words`
   return value.every((word) => isText(word) && word.length <= IDENTITY_WORD_LIMIT) ? null : `${what} must be a short list of words`
 }
+
+/** A display name as `identity:set-name` takes it: text of at most 256 characters, or null to show none. The service holds it to N2's rules. */
+const identityName = (value: unknown): string | null =>
+  value === null || (isText(value) && value.length <= IDENTITY_NAME_LIMIT) ? null : 'A name must be text of a sensible length, or none'
 
 /** A device's key as the identity channels take it: 64 lowercase hexadecimal characters. */
 const identityDevice = (value: unknown): string | null => (isText(value) && /^[0-9a-f]{64}$/.test(value) ? null : 'A device is named by its key')
@@ -149,6 +155,7 @@ const APP_CHANNELS: Record<string, Check> = {
   'identity:remove': ([device]) => identityDevice(device),
   'identity:rejoin': noArguments,
   'identity:forget-key': noArguments,
+  'identity:set-name': ([name]) => identityName(name),
 }
 
 /** Why a call to an app-level channel is refused, or null: its arguments as the bridge sends them. */

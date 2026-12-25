@@ -3,12 +3,15 @@
 // record and removal it lists passed its check (`documents.ts`). It shows no
 // request of another computer: a request is read only at the word its person
 // types, when approving (docs/plans/n1-review2-fixes.md, section 4.4), so
-// nothing a stranger writes to the folder reaches the page unproved.
+// nothing a stranger writes to the folder reaches the page unproved. The
+// display name is the one on the card in app data (`profile.ts`), which the
+// tick keeps the later of the person's cards, believed only when it verifies.
 
 import type { IdentityDevice, IdentityView, KeyStoreKind } from '@aleph/shared'
 import { outgoingOf } from './asking.js'
 import { isRemoved, localNow, type Context, type Local } from './context.js'
 import { folderIdentityOf } from './folder-identity.js'
+import { readCard } from './profile.js'
 
 type Identity = Extract<Local, { kind: 'identity' }>
 
@@ -72,6 +75,7 @@ function holdersOf(local: Identity): number {
 function identityView(ctx: Context, local: Identity, keyStore: KeyStoreKind): IdentityView {
   const { state, holdsKey } = local
   const removed = isRemoved(local.known, state.device)
+  const name = readCard(ctx.dir, state.person, local.known.removals)?.profile.name
   return {
     available: true,
     status: removed ? 'removed' : 'ready',
@@ -82,6 +86,7 @@ function identityView(ctx: Context, local: Identity, keyStore: KeyStoreKind): Id
     holders: holdersOf(local),
     sheetConfirmed: state.sheetConfirmed,
     canShare: !removed && state.sheetConfirmed,
+    ...(name === undefined ? {} : { name }),
     devices: devicesOf(ctx, local),
   }
 }

@@ -7,10 +7,13 @@ import {
   codeKey,
   makeDeviceStatement,
   makeHolder,
+  makeRemoval,
   makeRequest,
   publicKeyOf,
   requestWordOf,
   sealOf,
+  SEED_BYTES,
+  seedOf,
   signBytes,
   signingBytes,
   verifyStatement,
@@ -728,5 +731,100 @@ describe('names planted in the folder', () => {
       seal: null,
     })
     expect(viewIn(await computer('Ana’s laptop').service.state(), 'none').folderIdentity).toEqual({ person: null, madeOn: null })
+  })
+})
+
+describe('the device key, for publishing', () => {
+  it('hands a seed whose public key is the state’s device, with the state’s statement as the proof, and answers what `use` gave', async () => {
+    const { computer } = world()
+    const a = computer('Ana’s desktop')
+    await setUp(a)
+    const state = readState(a.dir)
+    if (state === null || state === UNREADABLE) throw new Error('no identity')
+    const used = await a.service.withDeviceKey((seed, signer) => ({ key: publicKeyOf(seed), signer }))
+    expect(used).toEqual({ ok: true, value: { key: state.device, signer: { device: state.device, statement: state.statement } } })
+  })
+
+  it('refuses with no identity, with a locked store, and on a removed computer, as soon as its removal is in the folder', async () => {
+    const { computer, options } = world()
+    const use = vi.fn(() => 'signed')
+    expect(await computer('Ana’s spare').service.withDeviceKey(use)).toEqual({ ok: false, reason: 'no-identity' })
+
+    const locked = computer('Ana’s locked desktop', { passphrase: true })
+    expect((await locked.service.create(PASSPHRASE)).ok).toBe(true)
+    const restarted = await restart(locked, options('Ana’s locked desktop'))
+    expect(await restarted.withDeviceKey(use)).toEqual({ ok: false, reason: 'locked' })
+    expect(await restarted.unlock(PASSPHRASE)).toEqual({ ok: true })
+    expect(await restarted.withDeviceKey(use)).toEqual({ ok: true, value: 'signed' })
+
+    const a = computer('Ana’s desktop')
+    const b = computer('Ana’s laptop')
+    await setUp(a)
+    const laptop = await approveNew(a, b)
+    expect(await a.service.remove(laptop)).toEqual({ ok: true })
+    // The laptop hasn't ticked: the removal at its own path in the folder is enough.
+    expect(await b.service.withDeviceKey(use)).toEqual({ ok: false, reason: 'removed' })
+    await b.service.tick()
+    expect(await b.service.withDeviceKey(use)).toEqual({ ok: false, reason: 'removed' })
+    expect(use).toHaveBeenCalledTimes(1)
+  })
+
+  it('wipes the seed’s bytes once `use` settles, and once `use` throws', async () => {
+    const { computer } = world()
+    const a = computer('Ana’s desktop')
+    await setUp(a)
+    const isZero = (bytes: Uint8Array | undefined): boolean => bytes?.length === SEED_BYTES && bytes.every((byte) => byte === 0)
+    // The array `use` was handed is kept by reference, never copied, so its bytes after the call are the seed's own.
+    const handed: Uint8Array[] = []
+    const settled = await a.service.withDeviceKey(async (seed) => {
+      handed.push(seed)
+      await new Promise((resolve) => setTimeout(resolve, 5))
+      return isZero(seed)
+    })
+    expect(settled).toEqual({ ok: true, value: false })
+    expect(isZero(handed[0])).toBe(true)
+
+    await expect(
+      a.service.withDeviceKey((seed) => {
+        handed.push(seed)
+        throw new Error('the signing failed')
+      }),
+    ).rejects.toThrow('the signing failed')
+    expect(isZero(handed[1])).toBe(true)
+
+    await expect(
+      a.service.withDeviceKey(async (seed) => {
+        handed.push(seed)
+        await new Promise((resolve) => setTimeout(resolve, 5))
+        throw new Error('the instance went away')
+      }),
+    ).rejects.toThrow('the instance went away')
+    expect(isZero(handed[2])).toBe(true)
+    // The service's line goes on after a throw.
+    expect(await a.service.withDeviceKey(() => 'next')).toEqual({ ok: true, value: 'next' })
+  })
+})
+
+describe('the removals an instance holds', () => {
+  it('keeps a removal that verifies as the person’s, drops one signed by another person, and counts what it learned', async () => {
+    const { computer } = world()
+    const a = computer('Ana’s desktop')
+    const b = computer('Ana’s laptop')
+    const words = await setUp(a)
+    const laptop = await approveNew(a, b)
+    const person = seedOf(words.join(' '))
+    if (!(person instanceof Uint8Array)) throw new Error('the sheet made no seed')
+    now += 60_000
+    const removal = makeRemoval(person, laptop, now)
+    const foreign = makeRemoval(OTHER_PERSON, laptop, now)
+    expect(await a.service.learnRemovals([foreign])).toBe(0)
+    expect(readKnown(a.dir).removals).toEqual([])
+    expect(await a.service.learnRemovals([foreign, removal, removal])).toBe(1)
+    expect(readKnown(a.dir).removals).toEqual([removal])
+    expect(await a.service.learnRemovals([removal])).toBe(0)
+    expect(viewIn(await a.service.state(), 'ready').devices.find((row) => row.device === laptop)?.removedAt).toBe('2026-12-23T10:01:00Z')
+    // The laptop learns its own removal the same way, and stops signing.
+    expect(await b.service.learnRemovals([removal])).toBe(1)
+    expect(await b.service.withDeviceKey(() => 'signed')).toEqual({ ok: false, reason: 'removed' })
   })
 })

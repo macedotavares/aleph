@@ -6,6 +6,7 @@
 //   <person>/devices/<device>.json     a record
 //   <person>/removals/<device>.json    a removal
 //   <person>/holders/<device>.json     a holder statement: that device holds the person's key
+//   <person>/profile.json              the person's display name's card (docs/plans/n4-publish.md, section 4.8)
 //
 // Anyone who can write to the folder can write these files, so a read hands
 // back only a document that passed its check (`documents.ts`): its name agrees
@@ -55,6 +56,11 @@
 // word (a request) can hold a valid document of someone else's, so its writer
 // also asks whether the document there is its own, and writes over one that
 // isn't.
+// The display name's card is the one file a later document replaces: its
+// writer writes over a card that is earlier than its own, or that the
+// removals it knows refuse, and leaves one that is the same or later, so
+// every computer settles on the card `laterProfile` picks and none of them
+// writes back and forth.
 // Nothing is written where a file is away (kept online only). The folder
 // holds public material alone.
 
@@ -69,13 +75,14 @@ import {
   type DeviceRemoval,
   type DeviceRequest,
   type PublicKeyHex,
+  type SignedProfile,
   type Statement,
 } from '@aleph/shared'
-import { isListWord, requestWordOf } from '@aleph/identity'
+import { isListWord, laterProfile, requestWordOf } from '@aleph/identity'
 import { isOnlineOnly } from '../platform.js'
 import { fetchKeptOnline } from '../workspace-folder.js'
 import { SETTINGS_DIR } from '../workspace-settings.js'
-import { aliveAt, holderOf, recordOf, removalOf, requestNamed, type FoundRequest } from './documents.js'
+import { aliveAt, holderOf, profileOf, recordOf, removalOf, requestNamed, type FoundRequest } from './documents.js'
 import { fileAt, readFileAt, writeNew, writeOver } from './folder-file.js'
 import { closeScans, openScan } from './folder-scan.js'
 
@@ -93,6 +100,7 @@ const VERDICT_LIMIT = 8192
 const IDENTITY = 'identity'
 const REQUESTS = 'requests'
 const APPROVALS = 'approvals'
+const PROFILE = 'profile.json'
 const KEY = /^[0-9a-f]{64}$/
 /** A document's file, or iCloud's placeholder of one kept online only (`.<name>.icloud`). */
 const DOCUMENT_NAME = /^\.?([0-9a-f]{64})\.json(?:\.icloud)?$/
@@ -128,6 +136,11 @@ export interface FolderCarrier {
   removal(person: PublicKeyHex, device: PublicKeyHex): DeviceRemoval | null
   /** The holder statement of `device` under `person` when it verifies. Looked up by its path. */
   holder(person: PublicKeyHex, device: PublicKeyHex): DeviceHolder | null
+  /**
+   * The display name's card of `person`, when it verifies and `removals` don't
+   * refuse its signer. Looked up by its path, and read under `FILE_LIMIT`.
+   */
+  profile(person: PublicKeyHex, removals: readonly DeviceRemoval[]): SignedProfile | null
   /** The removal of `device` under `person`, for a device a listing brought on a computer with no identity: one name of the allowance, and its read. */
   listedRemoval(person: PublicKeyHex, device: PublicKeyHex): DeviceRemoval | null
   /** Whether no listing of this pass stopped short. */
@@ -138,6 +151,11 @@ export interface FolderCarrier {
   writeRecord(record: DeviceRecord): WriteOutcome
   writeRemoval(removal: DeviceRemoval): WriteOutcome
   writeHolder(holder: DeviceHolder): WriteOutcome
+  /**
+   * Writes `card` under its author, over a card there that is earlier or that
+   * `removals` refuse. A card there that is the same or later is left.
+   */
+  writeProfile(card: SignedProfile, removals: readonly DeviceRemoval[]): WriteOutcome
   /** Writes the copy of `record` its device reads by its own key, over a record there of another person's. */
   writeApproval(record: DeviceRecord): WriteOutcome
   /** Deletes the request of `device`, at its word. A request there of another device's is left: no computer deletes another's. */
@@ -371,6 +389,14 @@ const checkApproval =
   (device: PublicKeyHex): Check<DeviceRecord> =>
   (found) =>
     recordOf(found, null, device)
+/**
+ * A card's path holds a card of its person that verifies. The removals are
+ * each reader's own, so they are asked apart: one verdict serves every reader.
+ */
+const checkProfile =
+  (person: PublicKeyHex): Check<SignedProfile> =>
+  (found) =>
+    profileOf(found, person, [])
 const checkIn =
   <T>(of: (found: unknown, person: PublicKeyHex, device: PublicKeyHex) => T | null, person: PublicKeyHex) =>
   (device: PublicKeyHex): Check<T> =>
@@ -431,6 +457,10 @@ export function folderCarrier(folder: string): FolderCarrier {
     record: (person, device) => at(person, 'devices', device, recordOf),
     removal: (person, device) => at(person, 'removals', device, removalOf),
     holder: (person, device) => at(person, 'holders', device, holderOf),
+    profile: (person, removals) => {
+      const card = isKey(person) ? lookUp(join(person, PROFILE), checkProfile(person)) : null
+      return card === null || removals.length === 0 ? card : profileOf(card, person, removals)
+    },
     listedRemoval: (person, device) => {
       if (!isKey(person) || !isKey(device) || !nameLeft(budget)) return null
       budget.names -= 1
@@ -446,6 +476,13 @@ export function folderCarrier(folder: string): FolderCarrier {
     writeRecord: (record) => writeStatement(place, 'devices', record.statement, recordOf, record),
     writeRemoval: (removal) => writeStatement(place, 'removals', removal, removalOf, removal),
     writeHolder: (holder) => writeStatement(place, 'holders', holder, holderOf, holder),
+    writeProfile: (card, removals) => {
+      const { author } = card.profile
+      if (!isKey(author)) return 'failed'
+      const standing = (there: SignedProfile): boolean =>
+        laterProfile(there, card) === there && (removals.length === 0 || profileOf(there, author, removals) !== null)
+      return writeChecked(place, join(root, author, PROFILE), card, checkProfile(author), standing)
+    },
     writeApproval: (record) => {
       const { issuer, subject } = record.statement
       if (!isKey(issuer) || !isKey(subject)) return 'failed'

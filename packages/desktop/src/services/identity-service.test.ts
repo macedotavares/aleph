@@ -51,6 +51,7 @@ function installBridge(): Bridge {
     identityCancelAsk: note('identityCancelAsk', () => ({ ok: true })),
     identityApprove: note('identityApprove', () => ({ ok: false, reason: 'wrong-words', triesLeft: 4 })),
     identityRemove: note('identityRemove', () => ({ ok: true })),
+    identitySetName: note('identitySetName', () => ({ ok: true })),
     onIdentityChanged: (callback: () => void) => {
       bridge.changed.push(callback)
       return () => {}
@@ -157,7 +158,7 @@ describe('a call', () => {
     expect(service.identityView()).toEqual(READY)
   })
 
-  it('reaches every channel: unlock, create, confirm, recover, ask, cancel, remove', async () => {
+  it('reaches every channel: unlock, create, confirm, recover, ask, cancel, remove, the display name', async () => {
     const service = await load()
     await service.unlockIdentity('a passphrase')
     await service.createIdentity(null)
@@ -166,8 +167,18 @@ describe('a call', () => {
     await service.askToJoin()
     await service.cancelAsking()
     await service.removeDevice(DEVICE)
+    await service.setDisplayName('Ana Lima')
     const calls = bridge.calls.filter((call) => call !== 'identityState')
-    expect(calls).toEqual(['identityUnlock', 'identityCreate', 'identityConfirmSheet', 'identityRecover', 'identityAsk', 'identityCancelAsk', 'identityRemove'])
+    expect(calls).toEqual([
+      'identityUnlock',
+      'identityCreate',
+      'identityConfirmSheet',
+      'identityRecover',
+      'identityAsk',
+      'identityCancelAsk',
+      'identityRemove',
+      'identitySetName',
+    ])
   })
 
   it('hands the sheet’s words to the caller and keeps none of them', async () => {

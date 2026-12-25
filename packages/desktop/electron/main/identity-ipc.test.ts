@@ -99,6 +99,7 @@ const OTHERS = [
   'identity:remove',
   'identity:rejoin',
   'identity:forget-key',
+  'identity:set-name',
 ]
 /** Each channel with arguments the guard accepts. */
 const ARGUMENTS: Record<string, unknown[]> = {
@@ -108,6 +109,7 @@ const ARGUMENTS: Record<string, unknown[]> = {
   'identity:recover': ['abandon', null, false],
   'identity:approve': [['abandon', 'ability', 'able', 'about', 'above']],
   'identity:remove': [DEVICE],
+  'identity:set-name': ['Ana Lima'],
 }
 
 describe('identity off', () => {
@@ -131,7 +133,7 @@ describe('identity off', () => {
     })
   }
 
-  it('registers all thirteen channels, so the bridge never rejects a missing one', () => {
+  it('registers all fourteen channels, so the bridge never rejects a missing one', () => {
     rig(RELEASE_NAME).start()
     expect([...registered.keys()].sort()).toEqual(['identity:state', ...OTHERS].sort())
   })
@@ -156,6 +158,8 @@ describe('identity on', () => {
       // A computer that stands neither rejoins nor forgets its key: both reach the service and are refused there.
       expect(await call('identity:rejoin')).toEqual({ ok: false, reason: 'not-holder' })
       expect(await call('identity:forget-key')).toEqual({ ok: false, reason: 'not-holder' })
+      expect(await call('identity:set-name', 'Ana Lima')).toEqual({ ok: true })
+      expect(await call('identity:state')).toMatchObject({ status: 'ready', name: 'Ana Lima' })
       expect(readdirSync(join(r.dataDir, 'identity')).sort()).toContain('state.json')
     })
   }

@@ -1,8 +1,9 @@
 // The identity channels and their start (docs/plans/n1-identity.md, 4.5, D19
 // and D22): the window reads the view, sets up, recovers, asks for approval,
 // approves and removes, brings a removed computer that holds the key back or
-// forgets the key there, and is told when the view changes. Routing only: the
-// logic is `identity/service.ts`'s.
+// forgets the key there, sets the display name (docs/plans/n4-publish.md,
+// section 4.11), and is told when the view changes. Routing only: the logic is
+// `identity/service.ts`'s.
 //
 // The channels are registered here with `handleFromApp`, outside the registry
 // (D22): `ipc/failure.ts` writes a summary of a registry call's arguments to
@@ -132,6 +133,7 @@ function register(): void {
   route<IdentityResult>('identity:remove', UNAVAILABLE, (s, [device]) => s.remove(String(device)))
   route<IdentityResult>('identity:rejoin', UNAVAILABLE, (s) => s.rejoin())
   route<IdentityResult>('identity:forget-key', UNAVAILABLE, (s) => s.forgetKey())
+  route<IdentityResult>('identity:set-name', UNAVAILABLE, (s, [name]) => s.setName(textOrNull(name)))
 }
 
 /** Makes the service on the store `keystore.json` records, or the one a set-up would choose. Null when it can't be made. */

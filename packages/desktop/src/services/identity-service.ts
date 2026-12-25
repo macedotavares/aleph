@@ -80,3 +80,5 @@ export const removeDevice = (device: string): Promise<IdentityResult> => thenRef
 export const rejoinIdentity = (): Promise<IdentityResult> => thenRefresh(ipc.identityRejoin())
 /** A removed computer that holds the key deletes its copy of it. */
 export const forgetIdentityKey = (): Promise<IdentityResult> => thenRefresh(ipc.identityForgetKey())
+/** Signs a new card of the display name (docs/plans/n4-publish.md, section 4.8), or one with no name for null. A name N2's rules refuse answers `bad-name`. */
+export const setDisplayName = (name: string | null): Promise<IdentityResult> => thenRefresh(ipc.identitySetName(name))

@@ -33,6 +33,7 @@ const CALLS = [
   'identityRemove',
   'identityRejoin',
   'identityForgetKey',
+  'identitySetName',
 ] as const
 
 /** Stands the fake bridge up as `window.aleph`. */

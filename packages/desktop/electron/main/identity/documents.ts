@@ -2,7 +2,8 @@
 // (docs/plans/n1-identity.md, section 4.3). Every document of the synced
 // folder arrives from a file that anyone with access to the folder can write,
 // and `known.json` is checked for its shape alone when it is read, so each
-// record, removal, holder statement and request goes through one of these on its way in, and
+// record, removal, holder statement, request and display name's card
+// (docs/plans/n4-publish.md, section 4.8) goes through one of these on its way in, and
 // again where it is used. A document that fails is ignored, never repaired:
 // its signature covers every field but `sig`, so the object that verified is
 // the object kept.
@@ -16,9 +17,10 @@ import {
   type DeviceRemoval,
   type DeviceRequest,
   type PublicKeyHex,
+  type SignedProfile,
   type Statement,
 } from '@aleph/shared'
-import { isPublicKey, requestWordOf, timeOf, verifyRequest, verifyStatement } from '@aleph/identity'
+import { checkSignedProfile, isPublicKey, requestWordOf, timeOf, verifyRequest, verifyStatement } from '@aleph/identity'
 
 /** The longest label a record carries, in Unicode code points, as a request's. */
 const NAME_LIMIT = 64
@@ -59,6 +61,18 @@ export function holderOf(value: unknown, person: PublicKeyHex, device: PublicKey
 /** The removal of `device` by `person` that `value` holds, or null. */
 export function removalOf(value: unknown, person: PublicKeyHex, device: PublicKeyHex): DeviceRemoval | null {
   return isStatementOf(value, 'device-removal', person, device) ? value : null
+}
+
+/**
+ * The display name's card of `person` that `value` holds, or null: a card
+ * whose author is `person` and that N2's `checkSignedProfile` accepts with
+ * `removals`, so a card signed by a removed device, or by another person's
+ * device without the person's grant, is none.
+ */
+export function profileOf(value: unknown, person: PublicKeyHex, removals: readonly DeviceRemoval[]): SignedProfile | null {
+  const checked = checkSignedProfile(value, { removals })
+  // The check held the value to a card's shape, so its `profile` is read as one.
+  return checked.ok && checked.author === person ? (value as SignedProfile) : null
 }
 
 function isRequestShape(value: unknown): value is DeviceRequest {

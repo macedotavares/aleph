@@ -176,6 +176,8 @@ declare global {
       identityRemove(device: string): Promise<IdentityResult>
       identityRejoin(): Promise<IdentityResult>
       identityForgetKey(): Promise<IdentityResult>
+      /** The display name's card (docs/plans/n4-publish.md, section 4.8): a name, or null for none. */
+      identitySetName(name: string | null): Promise<IdentityResult>
       onIdentityChanged(callback: () => void): () => void
       setPreviewSite(site: string, answer: boolean | null): Promise<WorkspaceSettings | null>
       linkPreview(url: string): Promise<LinkPreview | null>
