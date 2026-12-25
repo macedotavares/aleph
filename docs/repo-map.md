@@ -64,7 +64,7 @@ Showing 50 of 935, most imported first.
 
 ## packages/org
 
-Showing 40 of 126, most imported first.
+Showing 40 of 130, most imported first.
 
 - `flattenOrgLabel` (function) packages/org/src/links.ts, 20 files
 - `HOME_FILE` (const) packages/org/src/folder.ts, 11 files
@@ -74,10 +74,10 @@ Showing 40 of 126, most imported first.
 - `indexToKey` (function) packages/org/src/position.ts, 9 files
 - `joinFolder` (function) packages/org/src/folder.ts, 9 files
 - `parsePlacementLine` (function) packages/org/src/links.ts, 8 files
+- `SerializeData` (interface) packages/org/src/serialize-types.ts, 6 files
 - `parse` (function) packages/org/src/parse.ts, 6 files
 - `ANCHOR_FILE` (const) packages/org/src/folder.ts, 5 files
 - `LIBRARY_DIR` (const) packages/org/src/folder.ts, 5 files
-- `SerializeData` (interface) packages/org/src/serialize-types.ts, 5 files
 - `normalizeNote` (function) packages/org/src/note.ts, 5 files
 - `parseSolePlacementHeading` (function) packages/org/src/links.ts, 5 files
 - `yearFile` (function) packages/org/src/folder.ts, 5 files
