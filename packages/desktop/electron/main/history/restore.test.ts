@@ -181,6 +181,34 @@ ${drawer(SCENE)}** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}*** summary
 ${drawer(SUMMARY, ':TYPE: free\n')}`
 
+describe('Restore and the published mark', () => {
+  const marked = (ctx: Ctx, id: string) => ctx.db.prepare('SELECT published FROM blocks WHERE id = ?').pluck().get(id) as string | null
+  it('leaves a node’s mark as it is now, since History takes nothing back from the instance', () => {
+    const version = index(VERSION)
+    const live = index(VERSION.replace(`**** Kickoff\n${drawer(KICKOFF)}`, `**** Kickoff, renamed\n${drawer(KICKOFF, ':PUBLISHED: aleph.so\n')}`))
+    restoreVersion(live, version.db, PAGE)
+    expect(text(live, KICKOFF)).toBe('Kickoff')
+    expect(marked(live, KICKOFF)).toBe('aleph.so')
+    // Published back then and taken down since: the restore brings no mark back.
+    const before = index(VERSION.replace(`**** Kickoff\n${drawer(KICKOFF)}`, `**** Kickoff\n${drawer(KICKOFF, ':PUBLISHED: aleph.so\n')}`))
+    const now = index(VERSION.replace('**** Kickoff\n', '**** Kickoff, renamed\n'))
+    restoreVersion(now, before.db, PAGE)
+    expect(text(now, KICKOFF)).toBe('Kickoff')
+    expect(marked(now, KICKOFF)).toBeNull()
+  })
+
+  it('gives a copy under a new id no mark, and the node elsewhere keeps its own', () => {
+    const published = VERSION.replace(`**** Notes from the call\n${drawer(SHARED)}`, `**** Notes from the call\n${drawer(SHARED, ':PUBLISHED: aleph.so\n')}`)
+    const version = index(published)
+    const live = index(published.replace('**** Notes from the call\n', '**** Notes, edited from Elsewhere\n'))
+    restoreVersion(live, version.db, PAGE)
+    const copy = present(children(live, PAGE).at(-1))
+    expect(text(live, copy)).toBe('Notes from the call')
+    expect(marked(live, copy)).toBeNull()
+    expect(marked(live, SHARED)).toBe('aleph.so')
+  })
+})
+
 describe('Restore, a value that lives in the page’s field', () => {
   it('is what the fixture says: a node with no row, held by the film’s field', () => {
     const live = index(FILMED)
