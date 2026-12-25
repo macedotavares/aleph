@@ -240,7 +240,7 @@ function escapeHtml(text: string): string {
  * its address. Each web link stands in the text as a placeholder while the
  * rest is read, so emphasis around one reads as it does in the file.
  */
-function textHtml(content: string): string {
+export function textHtml(content: string): string {
   const links: Array<{ href: string; label: string }> = []
   let text = ''
   let at = 0
