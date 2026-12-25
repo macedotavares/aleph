@@ -55,19 +55,41 @@ export const isPre = (c: string | undefined): boolean => c === undefined || isSp
 /** Org's rule: a character a closing marker may precede (the end counts). */
 export const isPost = (c: string | undefined): boolean => c === undefined || isSpace(c) || POST.has(c)
 
+/** Whether Org's rule lets a span open at `s[i]`, ending before `to`. */
+const opensAt = (s: string, i: number, to: number): boolean => isPre(s[i - 1]) && i + 1 < to && !isSpace(s[i + 1])
+
+/** The first place from `at`, before `to`, where `mark` closes by Org's rule; `to` when none. */
+function closingFrom(s: string, mark: string, at: number, to: number): number {
+  let j = at
+  while (j < to && (s[j] !== mark || isSpace(s[j - 1]) || !isPost(s[j + 1]))) j++
+  return j
+}
+
 /**
  * The span Org's rule opens at `s[i]`, its marker `s[i]`, closing before
  * `to`; null when none opens there. The rule is one for every marker, code's
  * and emphasis's alike.
  */
 export function orgSpanAt(s: string, i: number, to: number): CodeSpan | null {
+  if (!opensAt(s, i, to)) return null
   const mark = s[i] as OrgCodeMark
-  if (!isPre(s[i - 1]) || i + 1 >= to || isSpace(s[i + 1])) return null
-  for (let j = i + 2; j < to; j++) {
-    if (s[j] !== mark || isSpace(s[j - 1])) continue
-    if (isPost(s[j + 1])) return { start: i, end: j + 1, mark }
+  const j = closingFrom(s, mark, i + 2, to)
+  return j < to ? { start: i, end: j + 1, mark } : null
+}
+
+/**
+ * `orgSpanAt` for code's markers, asked at places from left to right in one
+ * stretch. Where each marker last closed is kept, so a run of openers that
+ * never close reads the stretch once (#2024).
+ */
+function codeSpansAt(s: string, to: number): (i: number, mark: OrgCodeMark) => CodeSpan | null {
+  const closes: Record<OrgCodeMark, number> = { '~': -1, '=': -1 }
+  return (i, mark) => {
+    if (!opensAt(s, i, to)) return null
+    if (closes[mark] < i + 2) closes[mark] = closingFrom(s, mark, i + 2, to)
+    const j = closes[mark]
+    return j < to ? { start: i, end: j + 1, mark } : null
   }
-  return null
 }
 
 function backtickSpanAt(s: string, i: number, to: number): CodeSpan | null {
@@ -80,10 +102,11 @@ function backtickSpanAt(s: string, i: number, to: number): CodeSpan | null {
 /** The code spans in `s` between `from` and `to`, left to right. */
 export function findCodeSpans(s: string, from = 0, to = s.length): CodeSpan[] {
   const spans: CodeSpan[] = []
+  const codeAt = codeSpansAt(s, to)
   let i = from
   while (i < to) {
     const c = s[i]
-    const span = c === '`' ? backtickSpanAt(s, i, to) : c === '~' || c === '=' ? orgSpanAt(s, i, to) : null
+    const span = c === '`' ? backtickSpanAt(s, i, to) : c === '~' || c === '=' ? codeAt(i, c) : null
     if (span) {
       spans.push(span)
       i = span.end
