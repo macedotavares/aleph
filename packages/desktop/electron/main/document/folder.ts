@@ -28,6 +28,8 @@ const ALEPH_DIR = '.aleph'
 
 /** A log's first bytes, then its flags: whether it is folded. */
 const LOG_MAGIC = Buffer.from('ALG1', 'ascii')
+/** A named log's first bytes, before its records. */
+export const NAMED_HEAD = 16
 /** A log that names its lineage (#1391): then its flags, then its seed's peer in 64 bits. */
 const NAMED_MAGIC = Buffer.from('ALG2', 'ascii')
 const FOLDED = 1
@@ -53,6 +55,9 @@ function readHeader(buf: Buffer): { folded: boolean; seed: string | null; start:
 
 /** Buckets a pack holds: 4,096 buckets in 64 packs. */
 export const PACK_BUCKETS = 64
+
+/** How long a computer's own logs stay once a base holds them, for a computer that is away. */
+export const LOGS_KEPT_MS = 90 * 24 * 3600 * 1000
 
 export type DocumentRecord = [bucket: number, bytes: Uint8Array]
 
@@ -86,6 +91,19 @@ function decodeRecordsTo(buf: Buffer, at = 0): { records: DocumentRecord[]; end:
   return { records, end: at }
 }
 
+/** A log of a computer that joined again, by its day, and its end once it held what the computer wrote while apart (#1952). */
+export interface Rejoined {
+  day: string
+  end: number
+}
+
+/** `x` as a mark of a join, null for one still to come; nothing for any other value. */
+export function rejoinedIn(x: unknown): { rejoined?: Rejoined | null } {
+  if (x === null) return { rejoined: null }
+  const { day, end } = (typeof x === 'object' ? x : {}) as Partial<Rejoined>
+  return typeof day === 'string' && typeof end === 'number' ? { rejoined: { day, end } } : {}
+}
+
 /** A device's facts in the folder. */
 export interface DeviceFile {
   name: string
@@ -100,6 +118,18 @@ export interface DeviceFile {
   seededAt?: number
   /** The version of the base its document holds, wrote, joined or joined again (#1435); absent while it holds none. */
   base?: string
+  /** How far its log holds what it wrote apart, once it joined again (#1952); null until the log does. */
+  rejoined?: Rejoined | null
+}
+
+/** What the role keeps in a computer's facts, for the document to write its own beside: its lineage, its base and its mark left out. */
+export function roleFacts(file: DeviceFile | null): Partial<DeviceFile> {
+  const facts: Partial<DeviceFile> = { ...file }
+  delete facts.seed
+  delete facts.seededAt
+  delete facts.base
+  delete facts.rejoined
+  return facts
 }
 
 /** The base's manifest. */
@@ -208,6 +238,7 @@ export class DocumentFolder {
         ...(typeof read.seed === 'string' ? { seed: read.seed } : {}),
         ...(typeof read.seededAt === 'number' ? { seededAt: read.seededAt } : {}),
         ...(typeof read.base === 'string' ? { base: read.base } : {}),
+        ...rejoinedIn(read.rejoined),
       }
     } catch (err) {
       // why: a file that won't parse is printed, since its tenure goes unheard.
