@@ -133,6 +133,7 @@ function WeekHeader({ review }: { review: WeekReview | null }) {
       <div className="week-review-arrows">
         <Button
           variant="ghost"
+          size="chrome"
           iconOnly
           aria-label="Week before"
           title="Week before"
@@ -145,6 +146,7 @@ function WeekHeader({ review }: { review: WeekReview | null }) {
         </Button>
         <Button
           variant="ghost"
+          size="chrome"
           iconOnly
           aria-label="Week after"
           title="Week after"
