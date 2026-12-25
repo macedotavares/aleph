@@ -10,9 +10,9 @@
 
 import { join } from 'node:path'
 import { MAKES_ROWS, lookupCentre, lookupPlace, type Places, type PlacesSettings } from '../places.js'
-import { addWorldPlace, namePlaceHere, placeFor } from '../services/places.js'
+import { addWorldPlace, nameWhereYouStand } from '../services/places.js'
 import { searchWorld } from '../map/world-search.js'
-import type { AssetCleanupHold, UnreadFile, WorldPlace } from '@aleph/shared'
+import type { AssetCleanupHold, NameChoice, UnreadFile, WorldPlace } from '@aleph/shared'
 import { keepGraph } from '../services/graph-kept.js'
 import type { ArticleBlock, KeepParts, KeepProgress, KeptPage, KeptPageRef } from '@aleph/shared'
 import { ARCHIVES, capturePicture, estimateKeep, foldCopy, readArticle } from '../keep-page.js'
@@ -748,16 +748,12 @@ export function registerIpc(deps: IpcDeps): void {
     await shell.openExternal(LOCATION_SETTINGS_URL)
     return true
   })
-  handleFromApp('aleph:name_place_here', (_e, name: string) =>
+  handleFromApp('aleph:name_place_here', (_e, name: string, choice?: NameChoice) =>
     inTurn(async () => {
       const ctx = deps.getCtx()
       const reading = deps.places?.current() ?? null
       if (ctx === null || reading === null) throw AppError.invalidInput('Aleph doesn’t know where this computer is yet.')
-      const around = await placeFor(ctx, reading, 'neighbourhood', lookupPlace, lookupCentre).catch(() => {
-        // why: no neighbourhood (offline, or the lookup refused) names the place without one.
-        return null
-      })
-      return inLine(ctx, () => namePlaceHere(ctx, name, reading, 150, around))
+      return nameWhereYouStand(ctx, { name, choice }, reading, { lookup: lookupPlace, centre: lookupCentre })
     }),
   )
   // The Map (docs/plans/map-section.md): whether it draws detail from the
