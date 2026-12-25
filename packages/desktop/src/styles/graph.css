@@ -348,6 +348,12 @@
   cursor: default;
 }
 
+/* The value that opens the picker of properties reads as its row's label
+   does: the card's caption size, on the label's line. */
+.graph-control-row .settings-row-value {
+  font-size: var(--type-caption-size);
+}
+
 /* The local graph's focus, named under its switch (EA14e), or the hint
    while none is picked. One line, cut with an ellipsis. */
 .graph-local-focus {

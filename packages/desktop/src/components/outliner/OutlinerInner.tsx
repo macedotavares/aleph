@@ -1,6 +1,6 @@
 import React, { Fragment, memo, useContext, useMemo } from 'react'
 import { LayoutGroupContext } from 'motion/react'
-import { FIELDS_KIND, type BlockWithPlacement, present } from '@aleph/shared'
+import { FIELDS_KIND, type BlockWithPlacement, numberRule, present } from '@aleph/shared'
 import { ListFilterContext } from '../../contexts/ListFilterContext.js'
 import { DocumentLayoutContext, rowDocument, type DocumentLayout } from '../../contexts/DocumentLayoutContext.js'
 import { ListLayoutContext, type ListLayout } from '../../contexts/ListLayoutContext.js'
@@ -26,7 +26,7 @@ import { useOrphansOnly } from '../LibraryFilter.js'
 import { OutlineItem } from '../OutlineItem.js'
 import { RowWindow } from './RowWindow.js'
 import { NumberedRow } from '../../contexts/RowNumberContext.js'
-import { listNumbers, numberRule, plainEntries } from '../../lib/row-number.js'
+import { listNumbers, plainEntries } from '../../lib/row-number.js'
 import { useWritingMode } from '../../contexts/WritingModeContext.js'
 import type { OnHoist } from './types.js'
 
@@ -122,7 +122,7 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
   const pageDocument = hoistedBlock == null ? null : rowDocument(hoistedBlock, isSearchKind, null)
   // Its rows' numbers (docs/plans/numbered-rows.md), a long day's drawn rows counted first.
   const pageNumbers = listNumbers(
-    numberRule(hoistedBlock, pageDocument !== null),
+    numberRule(hoistedBlock, pageDocument),
     null,
     [...plainEntries(drawnAbove), ...entries],
     partial && !tabbed ? held : null,

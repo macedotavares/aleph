@@ -23,7 +23,7 @@
 // docs/plans/fx5-formulas-in-a-sentence.md), and the writer ends with the
 // escapes that make Emacs read it as text (`formula/inline.ts`).
 //
-// Where each marker may close is listed once a reading (`closersIn`), so a
+// Where each marker may close is listed once a reading (`closersOf`), so a
 // long run of openers that never close costs its length (#2022). The spans
 // inside spans are read from a stack of their own, so no depth of them runs
 // the engine's out (#2023).

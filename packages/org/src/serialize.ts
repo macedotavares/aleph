@@ -167,7 +167,7 @@ function builtLines(built: BuiltRowKeys, heading: string): string {
  * read the file's own line as an edit and stop building (D6).
  */
 export function headingHash(heading: string): string {
-  return (fnv1a32(heading.replace(/\s+$/u, '')) >>> 0).toString(16).padStart(8, '0')
+  return (fnv1a32(heading.trimEnd()) >>> 0).toString(16).padStart(8, '0')
 }
 
 /**

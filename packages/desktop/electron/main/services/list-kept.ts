@@ -415,6 +415,7 @@ export class ListKeeper implements ListsPort {
           return { placement: entry.placement, group, headed: group !== null && prev?.key?.group?.key !== group.key }
         })
       },
+      blocks: (start, end) => list.entries.slice(start, end).map((entry) => entry.block),
       groupStart: (index) => {
         const at = list.entries[index]
         if (at === undefined) return index

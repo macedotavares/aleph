@@ -12,7 +12,7 @@ import {
   type SignedProfile,
   type SignerProof,
 } from '@aleph/shared'
-import { checkAuthored, type AuthoredKind } from './acts-for.js'
+import { checkActsFor, checkAuthored, type AuthoredKind } from './acts-for.js'
 import { canonicalJson } from './canonical-json.js'
 import { digestOf, isPublicKey, stampOf, timeOf } from './shapes.js'
 import { signAs } from './statements.js'
@@ -49,7 +49,7 @@ export function signProfile(profile: ProfileBody, deviceSeed: Uint8Array, signer
   return signed
 }
 
-const PROFILE: AuthoredKind = { member: 'profile', purpose: PROFILE_PURPOSE, problems: signedProfileProblems }
+const PROFILE: AuthoredKind = { member: 'profile', purpose: PROFILE_PURPOSE, problems: signedProfileProblems, maySign: checkActsFor }
 
 /**
  * Whether `value` is a card for its `author`, signed by a device that may speak for that key.

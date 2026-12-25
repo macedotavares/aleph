@@ -403,6 +403,7 @@ const UNCHECKED: Record<string, Handler> = {
   get_made_in: (c, x) => places.madeIn(c, a(x, 'id')),
   get_place_chains: (c, x) => places.placeChains(c, a<string[]>(x, 'ids')),
   get_named_places: (c) => places.namedPlaces(c),
+  get_place_removal: (c, x) => places.placeRemoval(c, a(x, 'id')),
   // The Map's pins (docs/plans/map-section.md, part 2): all, or those a change set named.
   map_pins: (c, x) => placePins.readPins(c, (x as { ids?: string[] } | undefined)?.ids),
   set_place_quiet: (c, x) => {

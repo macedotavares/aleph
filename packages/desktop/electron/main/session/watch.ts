@@ -116,9 +116,9 @@ export function installWatch(s: SessionOpen): void {
             }
           }
           const result = s.reloadFiles(waited >= WATCH_WAITS, listing, false)
-          // A write still in progress outside, or a file between a delete and its write: read again shortly.
+          // A write still in progress outside: read again shortly.
           const after = (did: ReloadResult | null) => {
-            if (did === 'wait' || (did === 'missing' && waited < WATCH_WAITS)) s.watchSoon(waited + 1)
+            if (did === 'wait') s.watchSoon(waited + 1)
           }
           // Many headings land in slices (EA15b part 4, step 7): what follows waits for the last.
           if (result instanceof Promise)
@@ -232,7 +232,7 @@ export function installWatch(s: SessionOpen): void {
             s.dropFound(label)
             // Given up at a quit, a switch or a rebuild: whoever took it over goes on from there.
             if (did === null) return
-            if (did === 'wait' || (did === 'missing' && waited < WATCH_WAITS)) s.watchSoon(waited + 1)
+            if (did === 'wait') s.watchSoon(waited + 1)
             s.afterReading(mine.again)
           }
           let result: ReloadResult | Promise<ReloadResult | null>

@@ -7,8 +7,8 @@
 
 import { codeTitle } from './code-block.js'
 import { withoutEscapes } from './formula/stored.js'
-import { formulaSpansIn, formulaWalks, linkEndWithin } from './link-spans.js'
-import { ZWSP, ZWSP_RE } from './org-code.js'
+import { formulaBodyParts, formulaSpansIn, formulaWalks } from './link-spans.js'
+import { ZWSP } from './org-code.js'
 import { styledStretch, type StyledPiece } from './org-inline.js'
 import { readWebLinkAt, webLinkBounds } from './org-web-link.js'
 import { present } from './present'
@@ -212,22 +212,9 @@ function bodySteps(body: Level): Step[] {
     from = 0
     to = source.text.length
   }
-  const { text, scan } = source
-  const stretch = (a: number, b: number) => text.slice(a, b).replace(ZWSP_RE, '')
-  const steps: Step[] = []
-  let at = from
-  for (let i = scan.next('[[', from); i >= 0 && i < to; ) {
-    const end = linkEndWithin(text, i, to, scan)
-    if (end === null) {
-      i = scan.next('[[', i + 1)
-      continue
-    }
-    steps.push(stretch(at, i), { kind: 'level', source, from: i, to: end })
-    at = end
-    i = scan.next('[[', end)
-  }
-  steps.push(stretch(at, to))
-  return steps
+  return formulaBodyParts(source.text, from, to, source.scan).map((part) =>
+    typeof part === 'string' ? part : { kind: 'level', source, from: part[0], to: part[1] },
+  )
 }
 
 /** The level as plain text: a link by its label, a formula in a sentence as its text. */

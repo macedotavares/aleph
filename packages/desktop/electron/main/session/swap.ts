@@ -13,6 +13,8 @@ import { OrgWriter } from '../org-sync/org-writer.js'
 import { sendEverything, setChangeSource } from '../ipc/graph-changed.js'
 import { ChangeSets } from '../change-sets.js'
 import { carryLocalState, replaceIndex } from '../open-workspace.js'
+import { droppedBy, unwrittenPlaced } from '../local-state.js'
+import { nameDropped } from '../document/triggers.js'
 import { LOAD_STAMP } from '../org-sync/load-version.js'
 import { holdsBack, readIndexZone, readOrgFileRecords } from '../org-file-state.js'
 import { ORG_FLUSH_DEBOUNCE_MS, type SessionOpen } from './context.js'
@@ -185,16 +187,7 @@ export function installSwap(s: SessionOpen): void {
     }
     // Built from what the folder's files hold: without the role, or with
     // files held back, they lack edits the document holds (EA13b).
-    const intoIndex = !s.role.writing || holdsBack(s.db)
-    s.releaseIndex()
-    replaceIndex(s.dir, name)
-    try {
-      s.takeIndex(openDatabase(s.dir), intoIndex)
-    } catch (err) {
-      console.error('[org] the index failed to open after the swap; nothing more is written this session:', err)
-      s.stopped = true
-      return
-    }
+    if (!swapIn(s, name, !s.role.writing || holdsBack(s.db))) return
     s.indexLoad = LOAD_STAMP
     // What the new load's passes changed reaches the files, and the record
     // names this load from here.
@@ -214,6 +207,31 @@ export function installSwap(s: SessionOpen): void {
     sendEverything()
     s.snapshots.saved()
   }
+}
+
+/**
+ * The index built behind the window takes the kept one's place: built from
+ * what the folder's files hold, it lacks, without the role or with files held
+ * back, edits the document holds (`intoIndex`, EA13b). What the files leave
+ * out, which the next open would have dropped, goes from the record too
+ * (#2016). False when the built index would not open.
+ */
+function swapIn(s: SessionOpen, name: string, intoIndex: boolean): boolean {
+  const was = unwrittenPlaced(s.db)
+  s.releaseIndex()
+  replaceIndex(s.dir, name)
+  try {
+    s.takeIndex(openDatabase(s.dir), intoIndex)
+  } catch (err) {
+    console.error('[org] the index failed to open after the swap; nothing more is written this session:', err)
+    s.stopped = true
+    return false
+  }
+  if (s.document !== null) {
+    nameDropped(s.db, droppedBy(s.db, was))
+    s.document.changed()
+  }
+  return true
 }
 
 /**
