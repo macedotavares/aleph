@@ -1558,6 +1558,72 @@
       "text": "{\"block\":{\"v\":1,\"id\":\"019b4f2a-7c00-7000-8000-000000000001\",\"author\":\"0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013\",\"content\":\"Book the ferry \\ud800\",\"created_at\":\"2026-12-10T09:00:00Z\",\"updated_at\":\"2026-12-10T09:30:00Z\",\"published_at\":\"2026-12-23T10:15:00Z\"},\"sig\":\"c12b9d1f5fbe60629b599725837bbae6a7a934057d8386b14214b435cc4bc5b2fa911fedbd740e53bcf19a9b3b15d23464b2d89ddbcb88e9be73de2d1a18f101\",\"signer\":{\"device\":\"a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051\",\"statement\":{\"v\":1,\"purpose\":\"device\",\"issuer\":\"0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013\",\"subject\":\"a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051\",\"issued_at\":\"2026-12-01T09:00:00Z\",\"sig\":\"8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700\"}}}",
       "removals": [],
       "expect": "malformed"
+    },
+    {
+      "name": "malformed-grant",
+      "says": "A person’s own block with a stray grant beside it that has no signature.",
+      "signed": {
+        "block": {
+          "v": 1,
+          "id": "019b4f2a-7c00-7000-8000-000000000001",
+          "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "content": "Book the ferry",
+          "created_at": "2026-12-10T09:00:00Z",
+          "updated_at": "2026-12-10T09:30:00Z",
+          "published_at": "2026-12-23T10:15:00Z"
+        },
+        "sig": "c12b9d1f5fbe60629b599725837bbae6a7a934057d8386b14214b435cc4bc5b2fa911fedbd740e53bcf19a9b3b15d23464b2d89ddbcb88e9be73de2d1a18f101",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        },
+        "grant": {
+          "v": 1,
+          "purpose": "publish-grant",
+          "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "subject": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "issued_at": "2026-12-01T09:00:00Z"
+        }
+      },
+      "removals": [],
+      "expect": "malformed"
+    },
+    {
+      "name": "malformed-proto",
+      "says": "A body with a member named __proto__, which a reader could lose.",
+      "signed": {
+        "block": {
+          "v": 1,
+          "id": "019b4f2a-7c00-7000-8000-000000000001",
+          "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "content": "Book the ferry",
+          "created_at": "2026-12-10T09:00:00Z",
+          "updated_at": "2026-12-10T09:30:00Z",
+          "published_at": "2026-12-23T10:15:00Z",
+          "__proto__": 1
+        },
+        "sig": "2fb0ba080ad88ad8e61ad610e400d641508d46268912b8e20e811542a6d6867353bd02d1c7a781edc8b73b90c2a18a9c918f095a8197ceaa8a3b0b139fe32c06",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "malformed"
     }
   ],
   "changes": [
@@ -2968,6 +3034,39 @@
             "issued_at": "2026-12-01T09:00:00Z",
             "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
           }
+        }
+      },
+      "removals": [],
+      "expect": "malformed"
+    },
+    {
+      "name": "card-malformed-grant",
+      "says": "A person’s own card with a stray grant beside it that has no signature.",
+      "signed": {
+        "profile": {
+          "v": 1,
+          "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "name": "Ana Lima",
+          "issued_at": "2026-12-23T10:15:00Z"
+        },
+        "sig": "aa63bf98c39243886965a80749fd5da671c976ead6030d90fe465fc8bc9742950b02763a971d0d304a05d4bce68ef349f868a21288ffaaf98e2432c518b42505",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        },
+        "grant": {
+          "v": 1,
+          "purpose": "publish-grant",
+          "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "subject": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "issued_at": "2026-12-01T09:00:00Z"
         }
       },
       "removals": [],

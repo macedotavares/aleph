@@ -1,9 +1,10 @@
 // The schema of everything the instance's API says, from which `openapi.ts` makes the public
 // document (docs/formats/instance-api.json) and the client takes its types. Each schema is
-// declared against the interface it describes, so the compiler refuses one that drifts.
+// declared against the interface it describes, and `schemas.test.ts` holds what it reads
+// equal to that interface, optional members included.
 // Every object keeps the fields it doesn't know, as a reader of the format does. A rule
 // JSON Schema can't state (a real date, no id twice, integers only, the name's rules) is
-// added with `superRefine`, which calls the shape check, so the shape check stays the judge.
+// added by calling the shape check, so the shape check stays the judge.
 // A signed document is accepted by `@aleph/identity` alone; these describe it.
 
 import { z } from 'zod'
@@ -52,6 +53,18 @@ import {
 } from '../types/published.js'
 import { ERROR_STATUS } from './errors.js'
 
+/** What a schema reads, kept beside its declared type for the type test alone. */
+export type Reads<S> = S extends { readonly '~reads'?: infer R } ? R : never
+
+/**
+ * Declares a schema as `T`'s. The declared type alone would hide a schema that leaves out an
+ * optional member, which is still assignable to `T`.
+ */
+const describes =
+  <T>() =>
+  <S extends z.ZodType<T>>(schema: S): z.ZodType<T> & { readonly '~reads'?: z.output<S> } =>
+    schema
+
 /** A public key or a SHA-256 digest, as the format writes both. */
 export const publicKey = z.string().regex(HEX_64)
 /** A block's id. */
@@ -74,6 +87,16 @@ const heldTo =
     for (const message of problems(value)) context.addIssue({ code: 'custom', message })
   }
 
+/**
+ * `schema`, with the shape check run on the value as it arrived. The parse drops a member
+ * named `__proto__`, so a check of its answer would never see one.
+ */
+const asArrived = <S extends z.ZodType>(problems: (value: unknown) => string[], schema: S) =>
+  z.preprocess((value, context) => {
+    heldTo(problems)(value, context)
+    return value
+  }, schema)
+
 // N1's and N2's wire types.
 
 const statementFields = <P extends string>(purpose: z.ZodType<P>) => ({
@@ -85,70 +108,79 @@ const statementFields = <P extends string>(purpose: z.ZodType<P>) => ({
   sig: signature,
 })
 
-export const statement: z.ZodType<Statement<string>> = z.looseObject(statementFields(z.string()))
-export const deviceStatement: z.ZodType<DeviceStatement> = z.looseObject(statementFields(z.literal('device')))
-export const deviceRemoval: z.ZodType<DeviceRemoval> = z.looseObject(statementFields(z.literal('device-removal')))
-export const publishGrant: z.ZodType<PublishGrant> = z.looseObject(statementFields(z.literal(GRANT_PURPOSE)))
-export const signerProof: z.ZodType<SignerProof> = z.looseObject({ device: publicKey, statement: deviceStatement })
+export const statement = describes<Statement<string>>()(z.looseObject(statementFields(z.string())))
+export const deviceStatement = describes<DeviceStatement>()(z.looseObject(statementFields(z.literal('device'))))
+export const deviceRemoval = describes<DeviceRemoval>()(z.looseObject(statementFields(z.literal('device-removal'))))
+export const publishGrant = describes<PublishGrant>()(z.looseObject(statementFields(z.literal(GRANT_PURPOSE))))
+export const signerProof = describes<SignerProof>()(z.looseObject({ device: publicKey, statement: deviceStatement }))
 
-export const publishedValue: z.ZodType<PublishedValue> = z.looseObject({
-  // Any lowercase word passes, because a reader treats a type it doesn't know as text
-  // (docs/formats/signed-block.md, Values). The TypeScript type names today's four.
-  type: word as z.ZodType<PrimitiveType>,
-  raw: z.string(),
-  refBlockId: blockId.exactOptional(),
-})
-export const publishedProperty: z.ZodType<PublishedProperty> = z.looseObject({
-  name: z.string().min(1),
-  values: z.array(publishedValue).min(1),
-})
-export const publishedBlock: z.ZodType<PublishedBlock> = z.looseObject({
-  v: version,
-  id: blockId,
-  author: publicKey,
-  content: z.string(),
-  kind: word.exactOptional(),
-  children: z.array(blockId).min(1).exactOptional(),
-  properties: z.array(publishedProperty).min(1).exactOptional(),
-  created_at: time,
-  updated_at: time,
-  published_at: time,
-})
-export const signedBlock: z.ZodType<SignedBlock> = z
-  .looseObject({ block: publishedBlock, sig: signature, signer: signerProof, grant: publishGrant.exactOptional() })
-  .superRefine(heldTo(signedBlockProblems))
+export const publishedValue = describes<PublishedValue>()(
+  z.looseObject({
+    // Any lowercase word passes, because a reader treats a type it doesn't know as text
+    // (docs/formats/signed-block.md, Values). The TypeScript type names today's four, so the
+    // cast is what the type test reads here.
+    type: word as z.ZodType<PrimitiveType>,
+    raw: z.string(),
+    refBlockId: blockId.exactOptional(),
+  }),
+)
+export const publishedProperty = describes<PublishedProperty>()(
+  z.looseObject({
+    name: z.string().min(1),
+    values: z.array(publishedValue).min(1),
+  }),
+)
+export const publishedBlock = describes<PublishedBlock>()(
+  z.looseObject({
+    v: version,
+    id: blockId,
+    author: publicKey,
+    content: z.string(),
+    kind: word.exactOptional(),
+    children: z.array(blockId).min(1).exactOptional(),
+    properties: z.array(publishedProperty).min(1).exactOptional(),
+    created_at: time,
+    updated_at: time,
+    published_at: time,
+  }),
+)
+export const signedBlock = describes<SignedBlock>()(
+  asArrived(signedBlockProblems, z.looseObject({ block: publishedBlock, sig: signature, signer: signerProof, grant: publishGrant.exactOptional() })),
+)
 
-export const profileBody: z.ZodType<ProfileBody> = z
-  .looseObject({ v: version, author: publicKey, name: z.string().exactOptional(), issued_at: time })
-  .superRefine((card, context) => {
+export const profileBody = describes<ProfileBody>()(
+  z.looseObject({ v: version, author: publicKey, name: z.string().exactOptional(), issued_at: time }).superRefine((card, context) => {
     if (card.name !== undefined) heldTo(profileNameProblems)(card.name, context)
-  })
-export const signedProfile: z.ZodType<SignedProfile> = z
-  .looseObject({ profile: profileBody, sig: signature, signer: signerProof, grant: publishGrant.exactOptional() })
-  .superRefine(heldTo(signedProfileProblems))
+  }),
+)
+export const signedProfile = describes<SignedProfile>()(
+  asArrived(signedProfileProblems, z.looseObject({ profile: profileBody, sig: signature, signer: signerProof, grant: publishGrant.exactOptional() })),
+)
 
 // The instance's three signed documents.
 
-export const tombstoneBody: z.ZodType<TombstoneBody> = z.looseObject({ v: version, id: blockId, author: publicKey, unpublished_at: time })
-export const signedTombstone: z.ZodType<SignedTombstone> = z
-  .looseObject({ tombstone: tombstoneBody, sig: signature, signer: signerProof, grant: publishGrant.exactOptional() })
-  .superRefine(heldTo(tombstoneProblems))
+export const tombstoneBody = describes<TombstoneBody>()(z.looseObject({ v: version, id: blockId, author: publicKey, unpublished_at: time }))
+export const signedTombstone = describes<SignedTombstone>()(
+  asArrived(tombstoneProblems, z.looseObject({ tombstone: tombstoneBody, sig: signature, signer: signerProof, grant: publishGrant.exactOptional() })),
+)
 
-export const handleClaimBody: z.ZodType<HandleClaimBody> = z.looseObject({ v: version, name: handleName, domain, author: publicKey, claimed_at: time })
-export const signedHandleClaim: z.ZodType<SignedHandleClaim> = z
-  .looseObject({ claim: handleClaimBody, sig: signature, signer: signerProof, grant: publishGrant.exactOptional() })
-  .superRefine(heldTo(handleClaimProblems))
+export const handleClaimBody = describes<HandleClaimBody>()(z.looseObject({ v: version, name: handleName, domain, author: publicKey, claimed_at: time }))
+export const signedHandleClaim = describes<SignedHandleClaim>()(
+  asArrived(handleClaimProblems, z.looseObject({ claim: handleClaimBody, sig: signature, signer: signerProof, grant: publishGrant.exactOptional() })),
+)
 
-export const handleReleaseBody: z.ZodType<HandleReleaseBody> = z.looseObject({
-  v: version,
-  domain,
-  author: publicKey,
-  released_at: time,
-  moved_to: domain.exactOptional(),
-})
-export const signedHandleRelease: z.ZodType<SignedHandleRelease> = z
-  .looseObject({ release: handleReleaseBody, sig: signature, signer: signerProof })
-  .superRefine(heldTo(handleReleaseProblems))
+export const handleReleaseBody = describes<HandleReleaseBody>()(
+  z.looseObject({
+    v: version,
+    domain,
+    author: publicKey,
+    released_at: time,
+    moved_to: domain.exactOptional(),
+  }),
+)
+export const signedHandleRelease = describes<SignedHandleRelease>()(
+  asArrived(handleReleaseProblems, z.looseObject({ release: handleReleaseBody, sig: signature, signer: signerProof })),
+)
 
 // What the instance answers, and what it is sent.
 
@@ -156,88 +188,108 @@ export const signedHandleRelease: z.ZodType<SignedHandleRelease> = z
 const errorCode = z.enum(Object.keys(ERROR_STATUS) as InstanceErrorCode[])
 const item = z.union([z.looseObject({ list: z.enum(['publish', 'unpublish']), index: count }), z.looseObject({ list: z.literal('profile') })])
 
-export const instanceError: z.ZodType<InstanceError> = z.looseObject({
-  code: errorCode,
-  message: z.string(),
-  item: item.exactOptional(),
-  removal: deviceRemoval.exactOptional(),
-  tombstone: signedTombstone.exactOptional(),
-  release: signedHandleRelease.exactOptional(),
-})
-export const errorAnswer: z.ZodType<ErrorAnswer> = z.looseObject({ error: instanceError })
+export const instanceError = describes<InstanceError>()(
+  z.looseObject({
+    code: errorCode,
+    message: z.string(),
+    item: item.exactOptional(),
+    removal: deviceRemoval.exactOptional(),
+    tombstone: signedTombstone.exactOptional(),
+    release: signedHandleRelease.exactOptional(),
+  }),
+)
+export const errorAnswer = describes<ErrorAnswer>()(z.looseObject({ error: instanceError }))
 
 export const healthAnswer = z.looseObject({ ok: z.literal(true) })
 /** The public document itself, which has no interface of its own. */
 export const apiDocumentAnswer = z.looseObject({})
 
-export const instanceLimits: z.ZodType<InstanceLimits> = z.looseObject({
-  block_bytes: count,
-  request_bytes: count,
-  blocks_per_author: count,
-  bytes_per_author: count,
-  names_per_author: count,
-  items_per_write: count,
-})
-export const instanceInfo: z.ZodType<InstanceInfo> = z.looseObject({
-  protocol: z.literal(INSTANCE_PROTOCOL),
-  domain,
-  registration: z.enum(['open', 'listed']),
-  limits: instanceLimits,
-  source: z.string(),
-})
+export const instanceLimits = describes<InstanceLimits>()(
+  z.looseObject({
+    block_bytes: count,
+    request_bytes: count,
+    blocks_per_author: count,
+    bytes_per_author: count,
+    names_per_author: count,
+    items_per_write: count,
+  }),
+)
+export const instanceInfo = describes<InstanceInfo>()(
+  z.looseObject({
+    protocol: z.literal(INSTANCE_PROTOCOL),
+    domain,
+    registration: z.enum(['open', 'listed']),
+    limits: instanceLimits,
+    source: z.string(),
+  }),
+)
 
-export const writeBlocksBody: z.ZodType<WriteBlocksBody> = z.looseObject({
-  publish: z.array(signedBlock).max(MAX_ITEMS_PER_WRITE).exactOptional(),
-  unpublish: z.array(signedTombstone).max(MAX_ITEMS_PER_WRITE).exactOptional(),
-  profile: signedProfile.exactOptional(),
-})
-export const writeBlocksAnswer: z.ZodType<WriteBlocksAnswer> = z.looseObject({
-  published: z.array(z.enum(['stored', 'resigned', 'unchanged'])),
-  unpublished: z.array(z.enum(['unpublished', 'unchanged'])),
-  profile: z.enum(['stored', 'resigned', 'unchanged']).exactOptional(),
-})
+export const writeBlocksBody = describes<WriteBlocksBody>()(
+  z.looseObject({
+    publish: z.array(signedBlock).max(MAX_ITEMS_PER_WRITE).exactOptional(),
+    unpublish: z.array(signedTombstone).max(MAX_ITEMS_PER_WRITE).exactOptional(),
+    profile: signedProfile.exactOptional(),
+  }),
+)
+export const writeBlocksAnswer = describes<WriteBlocksAnswer>()(
+  z.looseObject({
+    published: z.array(z.enum(['stored', 'resigned', 'unchanged'])),
+    unpublished: z.array(z.enum(['unpublished', 'unchanged'])),
+    profile: z.enum(['stored', 'resigned', 'unchanged']).exactOptional(),
+  }),
+)
 
-export const blockSummary: z.ZodType<BlockSummary> = z.looseObject({
-  id: blockId,
-  fingerprint: digest,
-  published_at: time,
-  signer: publicKey,
-  device: publicKey,
-  withheld: z.literal(true).exactOptional(),
-})
-export const blockListAnswer: z.ZodType<BlockListAnswer> = z.looseObject({ blocks: z.array(blockSummary), more: blockId.exactOptional() })
-export const treeAnswer: z.ZodType<TreeAnswer> = z.looseObject({ blocks: z.array(signedBlock), truncated: z.boolean() })
+export const blockSummary = describes<BlockSummary>()(
+  z.looseObject({
+    id: blockId,
+    fingerprint: digest,
+    published_at: time,
+    signer: publicKey,
+    device: publicKey,
+    withheld: z.literal(true).exactOptional(),
+  }),
+)
+export const blockListAnswer = describes<BlockListAnswer>()(z.looseObject({ blocks: z.array(blockSummary), more: blockId.exactOptional() }))
+export const treeAnswer = describes<TreeAnswer>()(z.looseObject({ blocks: z.array(signedBlock), truncated: z.boolean() }))
 
-export const claimAnswer: z.ZodType<ClaimAnswer> = z.looseObject({
-  result: z.enum(['claimed', 'renamed', 'unchanged']),
-  name: handleName,
-  author: publicKey,
-})
-export const handleAnswer: z.ZodType<HandleAnswer> = z.looseObject({
-  name: handleName,
-  domain,
-  author: publicKey,
-  current: handleName,
-  claim: signedHandleClaim,
-  profile: signedProfile.exactOptional(),
-})
-export const authorAnswer: z.ZodType<AuthorAnswer> = z.looseObject({
-  author: publicKey,
-  blocks: count,
-  name: handleName.exactOptional(),
-  former_names: z.array(handleName).exactOptional(),
-  claim: signedHandleClaim.exactOptional(),
-  release: signedHandleRelease.exactOptional(),
-  profile: signedProfile.exactOptional(),
-})
-export const releaseAnswer: z.ZodType<ReleaseAnswer> = z.looseObject({ result: z.enum(['released', 'unchanged']), blocks_removed: count })
-export const devicesAnswer: z.ZodType<DevicesAnswer> = z.looseObject({
-  person: publicKey,
-  statements: z.array(deviceStatement),
-  removals: z.array(deviceRemoval),
-})
-export const removalAnswer: z.ZodType<RemovalAnswer> = z.looseObject({ result: z.enum(['stored', 'unchanged']) })
-export const wellKnownAnswer: z.ZodType<WellKnownAnswer> = z.looseObject({ names: z.record(handleName, publicKey) })
+export const claimAnswer = describes<ClaimAnswer>()(
+  z.looseObject({
+    result: z.enum(['claimed', 'renamed', 'unchanged']),
+    name: handleName,
+    author: publicKey,
+  }),
+)
+export const handleAnswer = describes<HandleAnswer>()(
+  z.looseObject({
+    name: handleName,
+    domain,
+    author: publicKey,
+    current: handleName,
+    claim: signedHandleClaim,
+    profile: signedProfile.exactOptional(),
+  }),
+)
+export const authorAnswer = describes<AuthorAnswer>()(
+  z.looseObject({
+    author: publicKey,
+    blocks: count,
+    name: handleName.exactOptional(),
+    former_names: z.array(handleName).exactOptional(),
+    claim: signedHandleClaim.exactOptional(),
+    release: signedHandleRelease.exactOptional(),
+    profile: signedProfile.exactOptional(),
+  }),
+)
+export const releaseAnswer = describes<ReleaseAnswer>()(z.looseObject({ result: z.enum(['released', 'unchanged']), blocks_removed: count }))
+export const devicesAnswer = describes<DevicesAnswer>()(
+  z.looseObject({
+    person: publicKey,
+    statements: z.array(deviceStatement),
+    removals: z.array(deviceRemoval),
+  }),
+)
+export const removalAnswer = describes<RemovalAnswer>()(z.looseObject({ result: z.enum(['stored', 'unchanged']) }))
+export const wellKnownAnswer = describes<WellKnownAnswer>()(z.looseObject({ names: z.record(handleName, publicKey) }))
 
 /** The schemas the public document names, each with its component's id and description. */
 export const apiSchemas = z.registry<{ id: string; description: string }>()

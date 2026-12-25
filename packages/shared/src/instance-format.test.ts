@@ -26,7 +26,7 @@ const document = (member: string, check: Document['check'], body: Document['body
   signed: (over = {}) => ({ [member]: body(), sig: SIG, signer: signer(), ...beside, ...over }),
 })
 
-const GRANT = { grant: { v: 1, purpose: 'publish-grant' } }
+const GRANT = { grant: { v: 1, purpose: 'publish-grant', issuer: KEY, subject: KEY, issued_at: AT, sig: SIG } }
 const TOMBSTONE = document('tombstone', tombstoneProblems, tombstone, GRANT)
 const CLAIM = document('claim', handleClaimProblems, claim, GRANT)
 const RELEASE = document('release', handleReleaseProblems, release, {})
@@ -101,6 +101,14 @@ describe.each([
     expect(of.check(of.signed({ [of.member]: of.body({ [half]: 1 }) }))).toEqual([`${of.member} holds a member name that is not well-formed text`])
     expect(of.check(of.signed({ later: half }))).toEqual(['later is not well-formed text'])
     expect(of.check(of.signed({ [half]: 1 }))).toEqual([expect.stringMatching(/^the signed .+ holds a member name that is not well-formed text$/)])
+  })
+
+  it('refuses a member named __proto__, wherever it sits', () => {
+    // An object literal would set the prototype, so the member is parsed, as it arrives.
+    const held = JSON.parse('{ "__proto__": 1 }') as Json
+    const says = ' holds a member named __proto__, which a reader would lose'
+    expect(of.check(of.signed({ [of.member]: of.body({ later: held }) }))).toEqual([`${of.member}.later${says}`])
+    expect(of.check(of.signed({ later: [held] }))).toEqual([`later[0]${says}`])
   })
 
   it('gives one problem for a body that refers to itself', () => {
@@ -184,5 +192,19 @@ describe('DOMAIN', () => {
 
   it.each(['Aleph.example', 'aleph.example/x', 'https://aleph.example', '', 'aleph.example\n'])('refuses %j', (domain) => {
     expect(DOMAIN.test(domain)).toBe(false)
+  })
+})
+
+describe.each([
+  ['a request to unpublish', TOMBSTONE],
+  ['a claim of a name', CLAIM],
+])('the grant beside %s', (_name, of) => {
+  it('is held to a publishing grant’s shape', () => {
+    expect(fields(of.check(of.signed({ grant: { v: 1, purpose: 'publish-grant' } })))).toEqual([
+      'grant.issuer',
+      'grant.subject',
+      'grant.issued_at',
+      'grant.sig',
+    ])
   })
 })

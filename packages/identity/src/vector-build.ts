@@ -236,6 +236,27 @@ function surrogateBlock({ row, signedRow }: Base): BlockVector {
   }
 }
 
+/** A grant beside a person's own document, which nobody reads, with no signature: its shape is not a grant's. */
+function unsignedGrant(): object {
+  const { sig: _sig, ...unsigned } = makePublishGrant(seeds.bookshops, keys.bea, VOUCHED)
+  return unsigned
+}
+
+/** Block cases 39 and 40: the shapes of N3, listed last so that no earlier case moves. */
+function laterShapeBlocks({ row, signedRow }: Base): BlockVector[] {
+  // An object literal would set the prototype, so the member is parsed, as it arrives.
+  const held = JSON.parse('{ "__proto__": 1 }') as object
+  return [
+    refused(
+      'malformed-grant',
+      'A person’s own block with a stray grant beside it that has no signature.',
+      { ...signedRow, grant: unsignedGrant() },
+      'malformed',
+    ),
+    refused('malformed-proto', 'A body with a member named __proto__, which a reader could lose.', signedBody({ ...row, ...held }), 'malformed'),
+  ]
+}
+
 const ROOM = 'trip-plan-0123456789abcdef'
 
 /** The change cases, with 89 fixed bytes, the size of a keystroke's update in the spike. */
@@ -496,6 +517,17 @@ function refusedNameVectors(): ProfileVector[] {
   return REFUSED_NAMES.map(([name, says, held]) => refused(name, says, cardAsItStands({ ...card, name: held }), 'malformed'))
 }
 
+/** The card with the same stray grant as block case 39. */
+function malformedGrantCard(): ProfileVector {
+  const signed = desktopCard(cardOf('ana', 'Ana Lima'))
+  return refused(
+    'card-malformed-grant',
+    'A person’s own card with a stray grant beside it that has no signature.',
+    { ...signed, grant: unsignedGrant() },
+    'malformed',
+  )
+}
+
 /** The whole file, made from the seed texts: the same every time, since ed25519 signs a text one way. */
 export function buildSignedBlockVectors(): SignedBlockVectors {
   const from = base()
@@ -513,8 +545,9 @@ export function buildSignedBlockVectors(): SignedBlockVectors {
       ...sharedBlocks(from),
       ...misshapenBlocks(from),
       surrogateBlock(from),
+      ...laterShapeBlocks(from),
     ],
     changes: changeVectors(),
-    profiles: [...profileVectors(), ...nameVectors(), ...cardProofVectors(), ...passingNameVectors(), ...refusedNameVectors()],
+    profiles: [...profileVectors(), ...nameVectors(), ...cardProofVectors(), ...passingNameVectors(), ...refusedNameVectors(), malformedGrantCard()],
   }
 }

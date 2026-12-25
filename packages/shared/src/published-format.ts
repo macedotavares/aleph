@@ -6,7 +6,7 @@
 // field this version does not know is let through, since the signature covers
 // it and a later version may mean something by it.
 
-import { deepProblems, HEX_64, ID, isObj, LONE_SURROGATE, matches, proofProblems, WORD, type Obj } from './signed-shape.js'
+import { deepProblems, grantProblems, HEX_64, ID, isObj, LONE_SURROGATE, matches, proofProblems, WORD, type Obj } from './signed-shape.js'
 import { timeOf } from './stamp.js'
 import { BLOCK_VERSION, PROFILE_NAME_CHARS } from './types/published.js'
 import { CONTROL, DEFAULT_IGNORABLE, FORMAT, LINE_SEPARATOR, PARAGRAPH_SEPARATOR, PRIVATE_USE, UNASSIGNED, WHITE_SPACE } from './unicode-17.js'
@@ -188,7 +188,7 @@ export function signedBlockProblems(value: unknown): string[] {
   if (isObj(block)) bodyProblems(block, 'block.', out)
   else out.push('block is not an object')
   proofProblems(value, out)
-  if (value['grant'] !== undefined && !isObj(value['grant'])) out.push('grant is not an object')
+  if (value['grant'] !== undefined) grantProblems(value['grant'], out)
   return out
 }
 
@@ -224,6 +224,6 @@ export function signedProfileProblems(value: unknown): string[] {
     deepProblems(profile, 'profile', out)
   } else out.push('profile is not an object')
   proofProblems(value, out)
-  if (value['grant'] !== undefined && !isObj(value['grant'])) out.push('grant is not an object')
+  if (value['grant'] !== undefined) grantProblems(value['grant'], out)
   return out
 }

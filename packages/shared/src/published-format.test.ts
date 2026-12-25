@@ -33,7 +33,8 @@ function block(over: Json = {}): Json {
 }
 
 const signer = (over: Json = {}): Json => ({ device: KEY, statement: { purpose: 'device' }, ...over })
-const signedBlock = (over: Json = {}): Json => ({ block: block(), sig: SIG, signer: signer(), grant: { purpose: 'publish-grant' }, ...over })
+const grant = (over: Json = {}): Json => ({ v: 1, purpose: 'publish-grant', issuer: KEY, subject: KEY, issued_at: '2026-12-01T09:00:00Z', sig: SIG, ...over })
+const signedBlock = (over: Json = {}): Json => ({ block: block(), sig: SIG, signer: signer(), grant: grant(), ...over })
 const change = (over: Json = {}): Json => ({ v: 1, room: 'trip-plan-0123', author: KEY, digest: 'c'.repeat(64), ...over })
 const signedChange = (over: Json = {}): Json => ({ change: change(), sig: SIG, signer: signer(), ...over })
 
@@ -271,9 +272,23 @@ describe('signedBlockProblems', () => {
     expect(fields(signedBlockProblems(signedBlock({ grant })))).toEqual(['grant'])
   })
 
-  it('leaves the inside of a statement and of a grant to the identity package', () => {
+  it.each<[string, unknown]>([
+    ['v', 2],
+    ['purpose', null],
+    ['issuer', 'ana'],
+    ['subject', undefined],
+    ['issued_at', '2026-02-30T10:00:00Z'],
+    ['sig', 'b'.repeat(127)],
+  ])('refuses a grant whose %s is %j, in a block and in a card', (name, value) => {
+    const misshapen = grant({ [name]: value })
+    const card = { profile: { v: 1, author: KEY, issued_at: '2026-12-23T10:15:00Z' }, sig: SIG, signer: signer(), grant: misshapen }
+    expect(fields(signedBlockProblems(signedBlock({ grant: misshapen })))).toEqual([`grant.${name}`])
+    expect(fields(signedProfileProblems(card))).toEqual([`grant.${name}`])
+  })
+
+  it('leaves the inside of a statement, and a grant’s purpose, to the identity package', () => {
     const inside = { v: 0.5, purpose: null }
-    expect(signedBlockProblems(signedBlock({ signer: signer({ statement: inside }), grant: inside }))).toEqual([])
+    expect(signedBlockProblems(signedBlock({ signer: signer({ statement: inside }), grant: grant({ purpose: 'device' }) }))).toEqual([])
   })
 
   it('lets a member it does not know through beside the body', () => {
@@ -630,7 +645,7 @@ describe('profileNameProblems', () => {
 
 describe('signedProfileProblems', () => {
   const profile = (over: Json = {}): Json => ({ v: 1, author: KEY, name: 'Ana Lima', issued_at: '2026-12-23T10:15:00Z', ...over })
-  const signedProfile = (over: Json = {}): Json => ({ profile: profile(), sig: SIG, signer: signer(), grant: { purpose: 'publish-grant' }, ...over })
+  const signedProfile = (over: Json = {}): Json => ({ profile: profile(), sig: SIG, signer: signer(), grant: grant(), ...over })
   const profileFields = (over: Json): string[] => fields(signedProfileProblems(signedProfile({ profile: profile(over) })))
 
   it('passes a well-formed card, with a grant and without one, and with no name', () => {
@@ -684,5 +699,22 @@ describe('signedProfileProblems', () => {
     const body = profile()
     body['again'] = body
     expect(signedProfileProblems(signedProfile({ profile: body }))).toEqual(['profile.again refers to itself'])
+  })
+})
+
+describe('a member named __proto__', () => {
+  // An object literal would set the prototype, so the member is parsed, as it arrives.
+  const held = JSON.parse('{ "__proto__": 1 }') as Json
+  const says = (at: string): string[] => [`${at} holds a member named __proto__, which a reader would lose`]
+
+  it('is refused in a block’s body, at any depth', () => {
+    expect(publishedBlockProblems(block(held))).toEqual(says('the block'))
+    expect(signedBlockProblems(signedBlock({ block: block({ mood: [{ inner: held }] }) }))).toEqual(says('block.mood[0].inner'))
+  })
+
+  it('is refused in a change’s body and in a card’s', () => {
+    expect(signedChangeProblems(signedChange({ change: change({ mood: held }) }))).toEqual(says('change.mood'))
+    const card = { profile: { v: 1, author: KEY, issued_at: '2026-12-23T10:15:00Z', mood: held }, sig: SIG, signer: signer() }
+    expect(signedProfileProblems(card)).toEqual(says('profile.mood'))
   })
 })

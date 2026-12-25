@@ -1,8 +1,13 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, expectTypeOf, it } from 'vitest'
 import type { z } from 'zod'
-import { signedBlock, signedHandleClaim, signedHandleRelease, signedProfile, signedTombstone } from './schemas.js'
+import type { DeviceRemoval, DeviceStatement, SignerProof, Statement } from '../types/identity.js'
+import type * as instance from '../types/instance.js'
+import type { ProfileBody, PublishedBlock, PublishedProperty, PublishedValue, PublishGrant, SignedBlock, SignedProfile } from '../types/published.js'
+import { openApiDocument } from './openapi.js'
+import * as schemas from './schemas.js'
+import { signedBlock, signedHandleClaim, signedHandleRelease, signedProfile, signedTombstone, type Reads } from './schemas.js'
 
 // The schema of each signed document is held to `@aleph/identity`'s judge over the vectors:
 // what the judge accepts fits the schema, and what it calls malformed or of an unknown version
@@ -68,5 +73,76 @@ describe('the schemas', () => {
 
   it('stay out of the main entry of the package', () => {
     expect(readFileSync(path.resolve(here, '../index.ts'), 'utf8')).not.toContain('instance-api')
+  })
+})
+
+/**
+ * A type without the index signature by which a loose object keeps the fields it doesn't know.
+ * The interface goes through it too, which writes an intersection such as `PublishedValue` as
+ * the one object `toEqualTypeOf` can compare.
+ */
+type Known<T> = T extends readonly unknown[]
+  ? { [I in keyof T]: Known<T[I]> }
+  : T extends object
+    ? { [K in keyof T as string extends K ? (unknown extends T[K] ? never : K) : K]: Known<T[K]> }
+    : T
+type Read<S> = Known<Reads<S>>
+type S = typeof schemas
+
+// Checked by `pnpm typecheck`: vitest runs these lines without reading a type.
+/** The type lines of N1’s and N2’s wire types. */
+function wireTypes(): void {
+  expectTypeOf<Read<S['statement']>>().toEqualTypeOf<Known<Statement<string>>>()
+  expectTypeOf<Read<S['deviceStatement']>>().toEqualTypeOf<Known<DeviceStatement>>()
+  expectTypeOf<Read<S['deviceRemoval']>>().toEqualTypeOf<Known<DeviceRemoval>>()
+  expectTypeOf<Read<S['publishGrant']>>().toEqualTypeOf<Known<PublishGrant>>()
+  expectTypeOf<Read<S['signerProof']>>().toEqualTypeOf<Known<SignerProof>>()
+  // `type` is cast to `PrimitiveType` in the schema, which passes any lowercase word.
+  expectTypeOf<Read<S['publishedValue']>>().toEqualTypeOf<Known<PublishedValue>>()
+  expectTypeOf<Read<S['publishedProperty']>>().toEqualTypeOf<Known<PublishedProperty>>()
+  expectTypeOf<Read<S['publishedBlock']>>().toEqualTypeOf<Known<PublishedBlock>>()
+  expectTypeOf<Read<S['signedBlock']>>().toEqualTypeOf<Known<SignedBlock>>()
+  expectTypeOf<Read<S['profileBody']>>().toEqualTypeOf<Known<ProfileBody>>()
+  expectTypeOf<Read<S['signedProfile']>>().toEqualTypeOf<Known<SignedProfile>>()
+}
+
+/** The type lines of the instance’s documents. */
+function instanceDocuments(): void {
+  expectTypeOf<Read<S['tombstoneBody']>>().toEqualTypeOf<Known<instance.TombstoneBody>>()
+  expectTypeOf<Read<S['signedTombstone']>>().toEqualTypeOf<Known<instance.SignedTombstone>>()
+  expectTypeOf<Read<S['handleClaimBody']>>().toEqualTypeOf<Known<instance.HandleClaimBody>>()
+  expectTypeOf<Read<S['signedHandleClaim']>>().toEqualTypeOf<Known<instance.SignedHandleClaim>>()
+  expectTypeOf<Read<S['handleReleaseBody']>>().toEqualTypeOf<Known<instance.HandleReleaseBody>>()
+  expectTypeOf<Read<S['signedHandleRelease']>>().toEqualTypeOf<Known<instance.SignedHandleRelease>>()
+}
+
+/** The type lines of what an instance answers and is sent. */
+function answers(): void {
+  expectTypeOf<Read<S['instanceError']>>().toEqualTypeOf<Known<instance.InstanceError>>()
+  expectTypeOf<Read<S['errorAnswer']>>().toEqualTypeOf<Known<instance.ErrorAnswer>>()
+  expectTypeOf<Read<S['instanceLimits']>>().toEqualTypeOf<Known<instance.InstanceLimits>>()
+  expectTypeOf<Read<S['instanceInfo']>>().toEqualTypeOf<Known<instance.InstanceInfo>>()
+  expectTypeOf<Read<S['writeBlocksBody']>>().toEqualTypeOf<Known<instance.WriteBlocksBody>>()
+  expectTypeOf<Read<S['writeBlocksAnswer']>>().toEqualTypeOf<Known<instance.WriteBlocksAnswer>>()
+  expectTypeOf<Read<S['blockSummary']>>().toEqualTypeOf<Known<instance.BlockSummary>>()
+  expectTypeOf<Read<S['blockListAnswer']>>().toEqualTypeOf<Known<instance.BlockListAnswer>>()
+  expectTypeOf<Read<S['treeAnswer']>>().toEqualTypeOf<Known<instance.TreeAnswer>>()
+  expectTypeOf<Read<S['claimAnswer']>>().toEqualTypeOf<Known<instance.ClaimAnswer>>()
+  expectTypeOf<Read<S['handleAnswer']>>().toEqualTypeOf<Known<instance.HandleAnswer>>()
+  expectTypeOf<Read<S['authorAnswer']>>().toEqualTypeOf<Known<instance.AuthorAnswer>>()
+  expectTypeOf<Read<S['releaseAnswer']>>().toEqualTypeOf<Known<instance.ReleaseAnswer>>()
+  expectTypeOf<Read<S['devicesAnswer']>>().toEqualTypeOf<Known<instance.DevicesAnswer>>()
+  expectTypeOf<Read<S['removalAnswer']>>().toEqualTypeOf<Known<instance.RemovalAnswer>>()
+  expectTypeOf<Read<S['wellKnownAnswer']>>().toEqualTypeOf<Known<instance.WellKnownAnswer>>()
+}
+
+describe('the types of the schemas', () => {
+  it('are held for every component, optional members included', () => {
+    wireTypes()
+    instanceDocuments()
+    answers()
+    // 33 lines above, and `healthAnswer` and `apiDocumentAnswer`, which no interface describes.
+    const { components } = openApiDocument() as { components: { schemas: object } }
+    expect(Object.keys(components.schemas)).toHaveLength(35)
   })
 })

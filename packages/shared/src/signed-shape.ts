@@ -4,6 +4,8 @@
 // and the instance's schema (`instance-api/schemas.ts`) read these, and the
 // package's main entry exports none of them.
 
+import { timeOf } from './stamp.js'
+
 export const ID = /^[0-9A-Za-z._:-]{1,128}$/
 /** A public key, and a SHA-256 digest: each is 64 lowercase hex characters. */
 export const HEX_64 = /^[0-9a-f]{64}$/
@@ -33,16 +35,19 @@ function leafProblems(value: unknown, at: string, out: string[]): void {
 }
 
 function memberNameProblems(value: object, at: string, out: string[]): void {
-  if (isObj(value) && Object.keys(value).some((name) => LONE_SURROGATE.test(name))) {
-    out.push(`${at} holds a member name that is not well-formed text`)
-  }
+  if (!isObj(value)) return
+  const names = Object.keys(value)
+  if (names.some((name) => LONE_SURROGATE.test(name))) out.push(`${at} holds a member name that is not well-formed text`)
+  // `JSON.parse` makes `__proto__` a member like any other, and a reader that copies the object, the schema among them, loses it.
+  if (names.includes('__proto__')) out.push(`${at} holds a member named __proto__, which a reader would lose`)
 }
 
 /**
  * Every number inside `value`, however deep, is an integer from 0 to 2^53 - 1,
  * so no two implementations can write one differently, and every string and
  * member name is well-formed UTF-16, so it has bytes to sign: a lone surrogate
- * has none, and `canonicalJson` refuses it. It walks with a list of its own,
+ * has none, and `canonicalJson` refuses it. No member is named `__proto__`,
+ * because a reader could lose it and the signature covers it. It walks with a list of its own,
  * so that a value nested thousands deep does not overflow the stack.
  * A value built in memory can also hold itself, which no JSON text can: the
  * walk would never end, so it stops with one problem at the first member that
@@ -80,4 +85,22 @@ export function proofProblems(value: Obj, out: string[]): void {
   }
   if (!matches(signer['device'], HEX_64)) out.push('signer.device is not 64 lowercase hex characters')
   if (!isObj(signer['statement'])) out.push('signer.statement is not an object')
+}
+
+/**
+ * A grant beside a body has the shape `makePublishGrant` writes, even where nobody reads it.
+ * Its purpose is only held to be text: which purpose lets a person publish is the check of
+ * `@aleph/identity`, which answers `bad-grant` for any other.
+ */
+export function grantProblems(grant: unknown, out: string[]): void {
+  if (!isObj(grant)) {
+    out.push('grant is not an object')
+    return
+  }
+  if (grant['v'] !== 1) out.push('grant.v is not 1')
+  if (typeof grant['purpose'] !== 'string') out.push('grant.purpose is not a string')
+  if (!matches(grant['issuer'], HEX_64)) out.push('grant.issuer is not 64 lowercase hex characters')
+  if (!matches(grant['subject'], HEX_64)) out.push('grant.subject is not 64 lowercase hex characters')
+  if (timeOf(grant['issued_at']) === null) out.push('grant.issued_at is not a time such as 2026-12-23T10:15:00Z')
+  if (!matches(grant['sig'], SIGNATURE)) out.push('grant.sig is not 128 lowercase hex characters')
 }

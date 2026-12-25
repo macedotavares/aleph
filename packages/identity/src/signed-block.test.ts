@@ -302,7 +302,7 @@ describe('checkSignedBlock, steps 5 and 6: the author and the grant', () => {
   })
 
   it('ignores a stray grant beside a person’s own block, even one that would be refused', () => {
-    for (const grant of [makePublishGrant(bookshops, ANA, VOUCHED), makePublishGrant(cai, CAI, VOUCHED), { ...beaGrant, sig: broken(beaGrant.sig) }, {}]) {
+    for (const grant of [makePublishGrant(bookshops, ANA, VOUCHED), makePublishGrant(cai, CAI, VOUCHED), { ...beaGrant, sig: broken(beaGrant.sig) }]) {
       expect(checkSignedBlock({ ...signedRow, grant }, NONE)).toMatchObject({ ok: true, author: ANA, signer: ANA })
     }
   })
@@ -311,6 +311,10 @@ describe('checkSignedBlock, steps 5 and 6: the author and the grant', () => {
 describe('signBlock and makePublishGrant', () => {
   it('signBlock throws when the seed isn’t the proof’s device', () => {
     expect(() => signBlock(row, anaLaptop, anaDesktopProof)).toThrow('signBlock: a reader would refuse the signed block (bad-signature).')
+  })
+
+  it('answers malformed for a stray grant that hasn’t a grant’s shape', () => {
+    expect(checkSignedBlock({ ...signedRow, grant: {} }, NONE)).toEqual({ ok: false, reason: 'malformed' })
   })
 
   it('signBlock throws for another key’s block without a grant, and holds a grant only when one is given', () => {

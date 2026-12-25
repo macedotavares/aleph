@@ -67,11 +67,11 @@ describe('the committed vectors', () => {
     expect(vectorProblems(committed)).toEqual([])
   })
 
-  it('hold 5 canonical, 38 block, 9 change and 42 profile cases, each with a name of its own', () => {
+  it('hold 5 canonical, 40 block, 9 change and 43 profile cases, each with a name of its own', () => {
     const groups = [committed.canonical, committed.blocks, committed.changes, committed.profiles]
-    expect(groups.map((group) => group.length)).toEqual([5, 38, 9, 42])
+    expect(groups.map((group) => group.length)).toEqual([5, 40, 9, 43])
     const names = groups.flat().map((vector) => vector.name)
-    expect(new Set(names).size).toBe(94)
+    expect(new Set(names).size).toBe(97)
   })
 
   it('refuse a block, a change and a card for every reason each has', () => {
@@ -103,7 +103,7 @@ describe('the committed vectors', () => {
   })
 
   it('break one rule of the name in each card refused for its name, so that a reader without that rule passes it', () => {
-    const refusedForName = committed.profiles.filter((vector) => vector.expect === 'malformed')
+    const refusedForName = committed.profiles.filter((vector) => vector.expect === 'malformed' && vector.name !== 'card-malformed-grant')
     const problems = refusedForName.map((vector) => {
       const signed = (vector.signed ?? JSON.parse(vector.text ?? '')) as SignedProfile
       return [vector.name, profileNameProblems(signed.profile.name).length]
@@ -145,8 +145,8 @@ describe('the committed vectors', () => {
       const signed = vector.signed as Signed
       expect(verifyBytes(signed.signer.device, signingBytes(purpose, signed[purpose]), signed.sig), vector.name).toBe(true)
     }
-    // Block cases 29 to 37, two changes and 25 cards. The two with a lone surrogate are texts, since nothing can sign them.
-    expect(shaped).toHaveLength(36)
+    // Block cases 29 to 37, 39 and 40, two changes and 26 cards. The two with a lone surrogate are texts, since nothing can sign them.
+    expect(shaped).toHaveLength(39)
   })
 
   it('name no member a key, a secret or a token, and hold no party’s seed', () => {

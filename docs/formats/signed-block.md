@@ -29,8 +29,12 @@ A signed block is a JSON object with these members.
 | `grant`  | Optional. The statement in which the key the block is published under lets the signer's person publish under it.                                  |
 
 `signer` is an object, `signer.statement` is an object, and a `grant` that is
-present is an object, even beside a block whose grant nobody reads. A `grant`
-of `null` or of a string makes the whole value `malformed`. No signature covers a
+present has a grant's shape, even beside a block whose grant nobody reads: `v` is
+`1`, `purpose` is a string, `issuer` and `subject` are 64 lowercase hex
+characters, `issued_at` is a time and `sig` is 128 lowercase hex characters. A
+`grant` of `null`, of a string or with one of these missing or misshapen makes
+the whole value `malformed`. Which purpose lets a person publish is checked where
+the grant is read (`bad-grant`). No signature covers a
 member of the outer object other than `block`. A reader accepts one it doesn't
 know and takes nothing from it.
 
@@ -85,7 +89,7 @@ of `id`.
 A time is ISO 8601 in UTC with whole seconds, and it names a date that exists, so
 `2026-02-30T10:00:00Z` is refused and so is a time with milliseconds.
 
-Five rules hold across the whole body.
+Six rules hold across the whole body.
 
 - A field that says nothing is left out. `null` is refused in every field of the
   table above and in `type`, `raw` and `refBlockId`, and so is an empty list in
@@ -96,6 +100,9 @@ Five rules hold across the whole body.
   such as `"4.5"`.
 - Every string and every member name in the body is well-formed text, with no
   half of a surrogate pair, because a half has no bytes to sign.
+- No member is named `__proto__`, at any depth of the body. A JSON parser reads
+  it as a member like any other, and code that copies the object can lose it,
+  signature and all.
 - A field the reader doesn't know is kept, and the signature is checked over it
   with everything else. This holds inside `properties` and `values` as well.
 - The body has a canonical form, which is described under "What the signature
@@ -562,8 +569,8 @@ anyone.
 
 ## The test vectors
 
-`packages/shared/fixtures/signed-block-vectors.json` holds 5 canonical cases, 38
-block cases, 9 change cases and 42 profile cases, made from fixed seed texts. A
+`packages/shared/fixtures/signed-block-vectors.json` holds 5 canonical cases, 40
+block cases, 9 change cases and 43 profile cases, made from fixed seed texts. A
 party's seed is the SHA-256 of its `seed_text`, and `public` is the key of that
 seed. Ana (`ana`) has two computers, Bea is a member of a shared node whose key
 is `bookshops`, and Cai was never a member. Statements are dated

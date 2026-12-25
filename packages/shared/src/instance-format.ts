@@ -7,7 +7,7 @@
 // by it. The walk over numbers and text covers the whole value, so a document that
 // passes has a canonical form as it travels, which is how an instance stores it.
 
-import { deepProblems, HEX_64, ID, isObj, matches, proofProblems, type Obj } from './signed-shape.js'
+import { deepProblems, grantProblems, HEX_64, ID, isObj, matches, proofProblems, type Obj } from './signed-shape.js'
 import { timeOf } from './stamp.js'
 import { BLOCK_VERSION } from './types/published.js'
 
@@ -35,7 +35,7 @@ function documentProblems(value: unknown, shape: DocumentShape, bodyRules: (body
     bodyRules(body, out)
   } else out.push(`${member} is not an object`)
   proofProblems(value, out)
-  if (grant && value['grant'] !== undefined && !isObj(value['grant'])) out.push('grant is not an object')
+  if (grant && value['grant'] !== undefined) grantProblems(value['grant'], out)
   deepProblems(value, '', out, `the ${what}`)
   return out
 }
