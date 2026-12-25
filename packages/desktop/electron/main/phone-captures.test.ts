@@ -8,7 +8,7 @@
 // all survive together. The windows hear it as a write another window made.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { readFolderText, writeFolderText } from './org-sync/test-support.js'
@@ -293,7 +293,11 @@ describe('the phone’s captures', () => {
     await until(() => polls.mock.calls.length > seen, 8000)
     await sleep(1000)
     mkdirSync(captures())
-    const path = put(`${FIRST}.json`, capture(FIRST, '2026-10-18', 'In a folder made later', SUNDAY))
+    // As the phone writes it: a hidden temporary file, then one rename, so the folder's own watch,
+    // made when the temporary file is heard, may start too late to hear the rename.
+    const path = join(captures(), `${FIRST}.json`)
+    writeFileSync(`${join(captures(), `.${FIRST}.json`)}.tmp`, capture(FIRST, '2026-10-18', 'In a folder made later', SUNDAY))
+    renameSync(`${join(captures(), `.${FIRST}.json`)}.tmp`, path)
     await until(() => !existsSync(path), 1500)
     expect(contentOf(s, FIRST)).toBe('In a folder made later')
   }, 15_000)

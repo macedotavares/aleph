@@ -127,14 +127,16 @@ export class PhoneCaptures {
 
   /**
    * The session's watch on the workspace saw `name` change in the folder
-   * (#2027): the folder is watched from now on, and a capture is read, unless
-   * the folder's own watch was there to hear it.
+   * (#2027): the folder is watched from now on, and a capture is read. The
+   * folder's own watch may hear it too, or may have started too late to (the
+   * phone's rename comes a moment after the temporary file that started it):
+   * a second call while the first's pass runs makes one more pass after the
+   * quiet, which finds nothing new.
    */
   heard(name: string): void {
     if (this.stopped) return
-    const watched = this.watcher !== null
     this.watchFolder()
-    if (!watched && isCaptureName(name)) this.soon(true)
+    if (isCaptureName(name)) this.soon(true)
   }
 
   /** The org file was written: the captures the index holds are in it, and their files go. */
