@@ -111,7 +111,10 @@ const statementFields = <P extends string>(purpose: z.ZodType<P>) => ({
 export const statement = describes<Statement<string>>()(z.looseObject(statementFields(z.string())))
 export const deviceStatement = describes<DeviceStatement>()(z.looseObject(statementFields(z.literal('device'))))
 export const deviceRemoval = describes<DeviceRemoval>()(z.looseObject(statementFields(z.literal('device-removal'))))
-export const publishGrant = describes<PublishGrant>()(z.looseObject(statementFields(z.literal(GRANT_PURPOSE))))
+// Any text, so that the schema agrees with the judge on a grant of another purpose that travels
+// beside the author's own document, which nobody reads. The cast is what the type test reads.
+const grantPurpose = z.string() as z.ZodType<typeof GRANT_PURPOSE>
+export const publishGrant = describes<PublishGrant>()(z.looseObject(statementFields(grantPurpose)))
 export const signerProof = describes<SignerProof>()(z.looseObject({ device: publicKey, statement: deviceStatement }))
 
 export const publishedValue = describes<PublishedValue>()(
@@ -292,7 +295,11 @@ export const removalAnswer = describes<RemovalAnswer>()(z.looseObject({ result: 
 export const wellKnownAnswer = describes<WellKnownAnswer>()(z.looseObject({ names: z.record(handleName, publicKey) }))
 
 /** The schemas the public document names, each with its component's id and description. */
-export const apiSchemas = z.registry<{ id: string; description: string }>()
+export const apiSchemas = z.registry<{ id?: string; description: string }>()
+// A member with no id of its own takes its description and stays inside its component.
+apiSchemas.add(grantPurpose, {
+  description: `Must be \`${GRANT_PURPOSE}\`. It is judged where the grant is read, which answers \`bad-grant\` for any other.`,
+})
 
 /** The rules of a signed document that JSON Schema can't state, told to whoever reads the document alone. */
 const BEYOND =

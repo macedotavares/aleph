@@ -34,29 +34,35 @@ function leafProblems(value: unknown, at: string, out: string[]): void {
   } else if (typeof value === 'string' && LONE_SURROGATE.test(value)) out.push(`${at} is not well-formed text`)
 }
 
+/**
+ * `JSON.parse` makes `__proto__` a member like any other, and a reader that copies the
+ * object, the schema among them, loses it.
+ */
+function protoNameProblems(value: object, at: string, out: string[]): void {
+  if (Object.keys(value).includes('__proto__')) out.push(`${at} holds a member named __proto__, which a reader would lose`)
+}
+
 function memberNameProblems(value: object, at: string, out: string[]): void {
   if (!isObj(value)) return
-  const names = Object.keys(value)
-  if (names.some((name) => LONE_SURROGATE.test(name))) out.push(`${at} holds a member name that is not well-formed text`)
-  // `JSON.parse` makes `__proto__` a member like any other, and a reader that copies the object, the schema among them, loses it.
-  if (names.includes('__proto__')) out.push(`${at} holds a member named __proto__, which a reader would lose`)
+  if (Object.keys(value).some((name) => LONE_SURROGATE.test(name))) out.push(`${at} holds a member name that is not well-formed text`)
+  protoNameProblems(value, at, out)
+}
+
+/** What a walk says of each object and list it enters, and of each value that holds no other. */
+interface Visit {
+  object: (value: object, at: string) => void
+  leaf?: (value: unknown, at: string) => void
 }
 
 /**
- * Every number inside `value`, however deep, is an integer from 0 to 2^53 - 1,
- * so no two implementations can write one differently, and every string and
- * member name is well-formed UTF-16, so it has bytes to sign: a lone surrogate
- * has none, and `canonicalJson` refuses it. No member is named `__proto__`,
- * because a reader could lose it and the signature covers it. It walks with a list of its own,
+ * Walks `value`, at the path `at`, and all it holds. It walks with a list of its own,
  * so that a value nested thousands deep does not overflow the stack.
  * A value built in memory can also hold itself, which no JSON text can: the
  * walk would never end, so it stops with one problem at the first member that
  * leads back to an object it is still inside of. The same object met on two
  * separate branches leads back to nothing and passes.
- * `at` is the path of `value`, empty for the document itself, and `whole` is what
- * a sentence calls that document when the problem is one of its own member names.
  */
-export function deepProblems(value: Obj, at: string, out: string[], whole = 'the block'): void {
+function walk(value: unknown, at: string, out: string[], visit: Visit): void {
   const inside = new Set<unknown>()
   // A null path closes its object: it is popped once all that the object holds has been walked.
   const left: Array<[unknown, string | null]> = [[value, at]]
@@ -69,9 +75,46 @@ export function deepProblems(value: Obj, at: string, out: string[], whole = 'the
     } else if (typeof x === 'object' && x !== null) {
       inside.add(x)
       left.push([x, null])
-      memberNameProblems(x, where || whole, out)
+      visit.object(x, where)
       for (const member of membersOf(x, where)) left.push(member)
-    } else leafProblems(x, where, out)
+    } else visit.leaf?.(x, where)
+  }
+}
+
+/**
+ * Every number inside `value`, however deep, is an integer from 0 to 2^53 - 1,
+ * so no two implementations can write one differently, and every string and
+ * member name is well-formed UTF-16, so it has bytes to sign: a lone surrogate
+ * has none, and `canonicalJson` refuses it. No member is named `__proto__`,
+ * because a reader could lose it and the signature covers it.
+ * `at` is the path of `value`, empty for the document itself, and `whole` is what
+ * a sentence calls that document when the problem is one of its own member names.
+ */
+export function deepProblems(value: Obj, at: string, out: string[], whole = 'the block'): void {
+  walk(value, at, out, {
+    object: (x, where) => {
+      memberNameProblems(x, where || whole, out)
+    },
+    leaf: (x, where) => {
+      leafProblems(x, where, out)
+    },
+  })
+}
+
+/**
+ * No member is named `__proto__` in a signed value outside its body either, since a reader
+ * that copies the value loses it wherever it sits. `body` is the member `deepProblems`
+ * walks, and `whole` is what a sentence calls the value itself.
+ */
+export function outerProtoProblems(value: Obj, body: string, out: string[], whole: string): void {
+  protoNameProblems(value, whole, out)
+  for (const [name, member] of Object.entries(value)) {
+    if (name === body) continue
+    walk(member, name, out, {
+      object: (x, where) => {
+        protoNameProblems(x, where, out)
+      },
+    })
   }
 }
 

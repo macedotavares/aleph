@@ -71,6 +71,16 @@ describe('the schemas', () => {
     expect(Object.values(GROUPS).flat().length).toBeGreaterThan(100)
   })
 
+  it('take a grant of another purpose, which the judge refuses only where it reads the grant', () => {
+    const blocks = GROUPS['blocks'] ?? []
+    const read = blocks.find((vector) => vector.name === 'grant-wrong-purpose')
+    expect(read?.expect).toBe('bad-grant')
+    expect(signedBlock.safeParse(read?.signed).success).toBe(true)
+    const stray = blocks.find((vector) => vector.name === 'own-block-with-grant')?.signed as { grant: object }
+    expect(signedBlock.safeParse({ ...stray, grant: { ...stray.grant, purpose: 'device' } }).success).toBe(true)
+    expect(signedBlock.safeParse({ ...stray, grant: { ...stray.grant, purpose: 1 } }).success).toBe(false)
+  })
+
   it('stay out of the main entry of the package', () => {
     expect(readFileSync(path.resolve(here, '../index.ts'), 'utf8')).not.toContain('instance-api')
   })

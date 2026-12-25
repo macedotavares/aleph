@@ -528,6 +528,19 @@ function malformedGrantCard(): ProfileVector {
   )
 }
 
+/** A card whose statement holds a member named __proto__, outside the body its signature covers. */
+function protoStatementCard(): ProfileVector {
+  const signed = desktopCard(cardOf('ana', 'Ana Lima'))
+  // An object literal would set the prototype, so the member is parsed, as it arrives.
+  const held = JSON.parse('{ "__proto__": 1 }') as object
+  return refused(
+    'card-proto-in-statement',
+    'A card whose device statement holds a member named __proto__, which a reader could lose.',
+    { ...signed, signer: { ...signed.signer, statement: { ...signed.signer.statement, ...held } } },
+    'malformed',
+  )
+}
+
 /** The whole file, made from the seed texts: the same every time, since ed25519 signs a text one way. */
 export function buildSignedBlockVectors(): SignedBlockVectors {
   const from = base()
@@ -548,6 +561,14 @@ export function buildSignedBlockVectors(): SignedBlockVectors {
       ...laterShapeBlocks(from),
     ],
     changes: changeVectors(),
-    profiles: [...profileVectors(), ...nameVectors(), ...cardProofVectors(), ...passingNameVectors(), ...refusedNameVectors(), malformedGrantCard()],
+    profiles: [
+      ...profileVectors(),
+      ...nameVectors(),
+      ...cardProofVectors(),
+      ...passingNameVectors(),
+      ...refusedNameVectors(),
+      malformedGrantCard(),
+      protoStatementCard(),
+    ],
   }
 }

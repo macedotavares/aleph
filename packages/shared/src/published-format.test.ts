@@ -717,4 +717,27 @@ describe('a member named __proto__', () => {
     const card = { profile: { v: 1, author: KEY, issued_at: '2026-12-23T10:15:00Z', mood: held }, sig: SIG, signer: signer() }
     expect(signedProfileProblems(card)).toEqual(says('profile.mood'))
   })
+
+  // Each place a member of a signed value can sit outside its body.
+  const places: Array<[string, (value: Json) => Json]> = [
+    ['outer', (value) => ({ ...value, ...held })],
+    ['signer', (value) => ({ ...value, signer: { ...(value['signer'] as Json), ...held } })],
+    ['signer.statement', (value) => ({ ...value, signer: signer({ statement: { ...held } }) })],
+    ['grant', (value) => ({ ...value, grant: { ...((value['grant'] ?? {}) as Json), ...held } })],
+  ]
+  const card = { profile: { v: 1, author: KEY, issued_at: '2026-12-23T10:15:00Z' }, sig: SIG, signer: signer() }
+
+  it.each(places)('is refused at %s of a signed block', (place, holding) => {
+    const value = holding(signedBlock({ grant: grant() }))
+    expect(signedBlockProblems(value)).toEqual(says(place === 'outer' ? 'the signed block' : place))
+  })
+
+  it.each(places)('is refused at %s of a card', (place, holding) => {
+    const value = holding({ ...card, grant: grant() })
+    expect(signedProfileProblems(value)).toEqual(says(place === 'outer' ? 'the signed profile' : place))
+  })
+
+  it.each(places)('is refused at %s of a change, which reads no grant', (place, holding) => {
+    expect(signedChangeProblems(holding(signedChange()))).toEqual(says(place === 'outer' ? 'the signed change' : place))
+  })
 })

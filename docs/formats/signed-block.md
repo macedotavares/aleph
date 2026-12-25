@@ -100,8 +100,9 @@ Six rules hold across the whole body.
   such as `"4.5"`.
 - Every string and every member name in the body is well-formed text, with no
   half of a surrogate pair, because a half has no bytes to sign.
-- No member is named `__proto__`, at any depth of the body. A JSON parser reads
-  it as a member like any other, and code that copies the object can lose it,
+- No member is named `__proto__`, anywhere in the value: the body, `signer`, its
+  `statement`, `grant` and the outer object, at any depth. A JSON parser reads it
+  as a member like any other, and code that copies the object can lose it,
   signature and all.
 - A field the reader doesn't know is kept, and the signature is checked over it
   with everything else. This holds inside `properties` and `values` as well.
@@ -570,7 +571,7 @@ anyone.
 ## The test vectors
 
 `packages/shared/fixtures/signed-block-vectors.json` holds 5 canonical cases, 40
-block cases, 9 change cases and 43 profile cases, made from fixed seed texts. A
+block cases, 9 change cases and 44 profile cases, made from fixed seed texts. A
 party's seed is the SHA-256 of its `seed_text`, and `public` is the key of that
 seed. Ana (`ana`) has two computers, Bea is a member of a shared node whose key
 is `bookshops`, and Cai was never a member. Statements are dated

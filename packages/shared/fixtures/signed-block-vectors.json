@@ -3071,6 +3071,33 @@
       },
       "removals": [],
       "expect": "malformed"
+    },
+    {
+      "name": "card-proto-in-statement",
+      "says": "A card whose device statement holds a member named __proto__, which a reader could lose.",
+      "signed": {
+        "profile": {
+          "v": 1,
+          "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "name": "Ana Lima",
+          "issued_at": "2026-12-23T10:15:00Z"
+        },
+        "sig": "aa63bf98c39243886965a80749fd5da671c976ead6030d90fe465fc8bc9742950b02763a971d0d304a05d4bce68ef349f868a21288ffaaf98e2432c518b42505",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700",
+            "__proto__": 1
+          }
+        }
+      },
+      "removals": [],
+      "expect": "malformed"
     }
   ]
 }

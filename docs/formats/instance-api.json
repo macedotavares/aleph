@@ -1851,7 +1851,7 @@
           },
           "purpose": {
             "type": "string",
-            "const": "publish-grant"
+            "description": "Must be `publish-grant`. It is judged where the grant is read, which answers `bad-grant` for any other."
           },
           "issuer": {
             "type": "string",
@@ -2006,6 +2006,7 @@
         "description": "The body a block's signature and fingerprint cover, every field of it, unknown ones included. Beyond this schema, every number in it is an integer from 0 to 2^53 - 1, every string is well-formed text and every time names a date that exists. No child is listed twice."
       },
       "SignedBlock": {
+        "description": "A block as it travels: the body, a device signature, the proof of that device and, for another key, the grant. See docs/formats/signed-block.md.",
         "type": "object",
         "properties": {
           "block": {
@@ -2027,8 +2028,7 @@
           "sig",
           "signer"
         ],
-        "additionalProperties": {},
-        "description": "A block as it travels: the body, a device signature, the proof of that device and, for another key, the grant. See docs/formats/signed-block.md."
+        "additionalProperties": {}
       },
       "ProfileBody": {
         "type": "object",
@@ -2058,6 +2058,7 @@
         "description": "The body of a profile card: the name people read beside the author's handle. The name's rules are in docs/formats/signed-block.md, The name's rules."
       },
       "SignedProfile": {
+        "description": "A profile card as it travels, with the same proof a block carries. Beyond this schema, every number in it is an integer from 0 to 2^53 - 1, every string is well-formed text and every time names a date that exists.",
         "type": "object",
         "properties": {
           "profile": {
@@ -2079,8 +2080,7 @@
           "sig",
           "signer"
         ],
-        "additionalProperties": {},
-        "description": "A profile card as it travels, with the same proof a block carries. Beyond this schema, every number in it is an integer from 0 to 2^53 - 1, every string is well-formed text and every time names a date that exists."
+        "additionalProperties": {}
       },
       "TombstoneBody": {
         "type": "object",
@@ -2112,6 +2112,7 @@
         "description": "The body of a request to unpublish: from unpublished_at on, this address holds nothing."
       },
       "SignedTombstone": {
+        "description": "A request to unpublish as it travels, with the same proof a block carries. Beyond this schema, every number in it is an integer from 0 to 2^53 - 1, every string is well-formed text and every time names a date that exists.",
         "type": "object",
         "properties": {
           "tombstone": {
@@ -2133,8 +2134,7 @@
           "sig",
           "signer"
         ],
-        "additionalProperties": {},
-        "description": "A request to unpublish as it travels, with the same proof a block carries. Beyond this schema, every number in it is an integer from 0 to 2^53 - 1, every string is well-formed text and every time names a date that exists."
+        "additionalProperties": {}
       },
       "HandleClaimBody": {
         "type": "object",
@@ -2171,6 +2171,7 @@
         "description": "The body of a claim of a name: author goes by name on the instance at domain."
       },
       "SignedHandleClaim": {
+        "description": "A claim of a name as it travels, with the same proof a block carries. Beyond this schema, every number in it is an integer from 0 to 2^53 - 1, every string is well-formed text and every time names a date that exists.",
         "type": "object",
         "properties": {
           "claim": {
@@ -2192,8 +2193,7 @@
           "sig",
           "signer"
         ],
-        "additionalProperties": {},
-        "description": "A claim of a name as it travels, with the same proof a block carries. Beyond this schema, every number in it is an integer from 0 to 2^53 - 1, every string is well-formed text and every time names a date that exists."
+        "additionalProperties": {}
       },
       "HandleReleaseBody": {
         "type": "object",
@@ -2229,6 +2229,7 @@
         "description": "The body of a request to leave: author has left the instance at domain, and moved_to says where it went."
       },
       "SignedHandleRelease": {
+        "description": "A request to leave as it travels. Only a device of the author's own key may sign it. Beyond this schema, every number in it is an integer from 0 to 2^53 - 1, every string is well-formed text and every time names a date that exists.",
         "type": "object",
         "properties": {
           "release": {
@@ -2247,8 +2248,7 @@
           "sig",
           "signer"
         ],
-        "additionalProperties": {},
-        "description": "A request to leave as it travels. Only a device of the author's own key may sign it. Beyond this schema, every number in it is an integer from 0 to 2^53 - 1, every string is well-formed text and every time names a date that exists."
+        "additionalProperties": {}
       },
       "InstanceError": {
         "type": "object",
