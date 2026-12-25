@@ -252,8 +252,10 @@ export async function pageSteps({ s, t, step, call, only: ONLY, openUrl, pause }
   rmSync(exportDir, { recursive: true, force: true })
   await s.page.keyboard.press('Escape')
   if (shelves !== null) {
+    // Out of the trash too, with every row under them (backlog #1973).
     await call('trash_blocks', { blockIds: [shelves.shelf, shelves.long] })
+    await call('delete_for_good', { ids: [shelves.shelf, shelves.long] })
     await s.quiet()
-    console.log('the layouts and the long page in the trash')
+    console.log('the layouts and the long page deleted')
   }
 }
