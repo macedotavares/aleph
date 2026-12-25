@@ -44,6 +44,7 @@ import { RowEvaluating, chainKey, type GraphNow, type KeeperReads } from './form
 import { ANCESTOR_LEVELS, readAncestorsOf, type AncestorRead } from './formula-world.js'
 import { BINDING_TAGS, variableValue, type DefState, type FieldChanges, type KeptF, type Reads } from './formula-fields.js'
 import type { Ctx } from './context.js'
+import { whileFits, type Fits } from './formula-slices.js'
 
 /** A computed property's column across a list: its key on the keeper's stack and among the values read. */
 export function columnKey(list: string, def: string): string {
@@ -298,6 +299,8 @@ export interface RowWork {
   readonly options: FormulaOptions
   /** The keeper's hash of a row's id: a list a row reads for itself is hashed as the kept ones are. */
   readonly hash: RowHash
+  /** Asked before each row by a slice's work (`formula-slices.ts`): the rows after its no stay stale. */
+  readonly fits?: Fits | undefined
 }
 
 /** A column's reads as its rows add to them: sets the column owns, grown in place. */
@@ -552,7 +555,7 @@ export class ColumnWork {
             },
           }
     if (reads !== null) this.graphs.set(key, reads)
-    for (let k = 0; k < rows.length; k++) {
+    for (const k of whileFits(rows.length, work.fits)) {
       const i = rows[k] ?? 0
       const holder = holders[k]
       if (holder === null || holder === undefined || !holder.has || formula === null) {
