@@ -1,5 +1,5 @@
 import type { BlockWithPlacement, DeletedRendering, DeletedTag, FieldAddress, PromotedAdhocKey, ReplacedTag, ReplaceTrailPathRequest, ReplacedTrailPath, TagTaskSetting, TaskState } from '@aleph/shared'
-import { FAVORITES_BLOCK_ID, present } from '@aleph/shared'
+import { FAVORITES_BLOCK_ID, LAST_POSITION, present } from '@aleph/shared'
 import type { LocalDataService } from '../local-data-service.js'
 import { historyStore } from './history-store.js'
 import { mirrorBlockTexts } from './dom-writes.js'
@@ -41,14 +41,15 @@ export async function recordMovePlacement(
   // to fill from the row above (docs/plans/field-from-parent.md); the token
   // names that fill, which the undo takes away.
   const fill = newParentId !== oldParentId ? crypto.randomUUID() : undefined
-  await svc().movePlacement(placementId, newParentId, newPos, false, false, fill === undefined ? {} : { fill })
+  const placed = await svc().movePlacement(placementId, newParentId, newPos, false, false, fill === undefined ? {} : { fill })
   historyStore.run({
     kind: 'movePlacement',
     placementId,
     oldParentId,
     oldPos,
     newParentId,
-    newPos,
+    // Asked for the end, the redo takes the key the main process chose.
+    newPos: newPos === LAST_POSITION ? placed.position : newPos,
     ...(fill !== undefined ? { fill } : {}),
   })
 }

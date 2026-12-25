@@ -27,6 +27,7 @@ import { newWindow, onCloseTab, onNewTab, onOpenBlock, openCapture, onOpenSettin
 import { TabBar, TabStrip } from './components/TabBar.js'
 import { UpdateButton } from './components/UpdateButton.js'
 import { useViewTitle } from './hooks/useViewTitle.js'
+import { sideTabNode, sideTabTitle, useSideTabDropPage } from './hooks/useSideTabStrip.js'
 import { markPasteAsClones, runSelectAll } from './lib/edit-menu.js'
 import {
   NavigationProvider,
@@ -1027,8 +1028,6 @@ function SidePane() {
 }
 
 /** A tab's name in the strip (a view's from its report, a tool's from its kind), and the page whose icon goes before it. */
-const sideTabTitle = (tab: { id: string; title: string }): string => tab.title
-const sideTabNode = (tab: { page: string | null }) => tab.page
 
 /**
  * The pane's bar (D75, D106, D135): with one tab, as it was: a page's or a
@@ -1040,7 +1039,7 @@ function SidePaneBar() {
   const { tabs, activeId, back, forward, closeTab, switchTab, reorderTabs } = useSidePane()
   const infos = useSidePaneInfo()
   const stripTabs = useMemo(
-    () => tabs.map((t) => (t.kind === 'tool' ? { id: t.id, title: TOOL_NAMES[t.tool.kind], page: null } : { id: t.id, title: infos[t.id]?.title ?? '', page: infos[t.id]?.page ?? null })),
+    () => tabs.map((t) => (t.kind === 'tool' ? { id: t.id, title: TOOL_NAMES[t.tool.kind], page: null, view: null } : { id: t.id, title: infos[t.id]?.title ?? '', page: infos[t.id]?.page ?? null, view: infos[t.id]?.view ?? null })),
     [tabs, infos],
   )
   const only = tabs.length === 1 ? present(tabs[0]) : null
@@ -1074,6 +1073,7 @@ function SidePaneBar() {
           tabs={stripTabs}
           activeId={activeId}
           useTitle={sideTabTitle}
+          useDropPage={useSideTabDropPage}
           nodeOf={sideTabNode}
           onSwitch={(id) => { switchTab(id as SideTabId) }}
           onClose={(id) => { closeTab(id as SideTabId) }}
@@ -1146,8 +1146,8 @@ function SideView({ id }: { id: SideViewId }) {
   useEffect(() => () => { register(id, null) }, [register, id])
   const page = view.type === 'block' ? view.blockId : null
   useLayoutEffect(() => {
-    report(id, { title, page, canGoBack, canGoForward })
-  }, [report, id, title, page, canGoBack, canGoForward])
+    report(id, { title, page, view, canGoBack, canGoForward })
+  }, [report, id, title, page, view, canGoBack, canGoForward])
   useLayoutEffect(() => () => { report(id, null) }, [report, id])
   return (
     <main className="app-main app-main--side" ref={scroller}>

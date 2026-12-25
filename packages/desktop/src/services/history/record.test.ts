@@ -5,7 +5,7 @@
 // and `batch` are spies that keep what they were given.
 
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance, type Mock } from 'vitest'
-import { FAVORITES_BLOCK_ID, present, type DeletedTag, type ReplacedTag } from '@aleph/shared'
+import { FAVORITES_BLOCK_ID, LAST_POSITION, present, type DeletedTag, type ReplacedTag } from '@aleph/shared'
 import type { LocalDataService } from '../local-data-service.js'
 import { historyStore } from './history-store.js'
 import {
@@ -418,5 +418,13 @@ describe('an ad-hoc key turned into a property', () => {
     await recordAddToTagFields('idea', { propertyId: 'p' })
     expect(raw['promoteAdhocKey']).toBeUndefined()
     expect(ran[0]?.[0]).toEqual({ kind: 'addTagProperty', tag: 'idea', propertyId: 'p' })
+  })
+})
+
+describe('a move to a list’s end', () => {
+  it('keeps the key the main process chose, which a redo takes', async () => {
+    method('movePlacement', { id: 'p', position: 'a7' })
+    await recordMovePlacement('p', 'from', 'a0', 'to', LAST_POSITION)
+    expect(ran[0]?.[0]).toMatchObject({ kind: 'movePlacement', oldPos: 'a0', newParentId: 'to', newPos: 'a7' })
   })
 })

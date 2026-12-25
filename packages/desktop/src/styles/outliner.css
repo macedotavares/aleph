@@ -7978,7 +7978,11 @@ button.day-heading-label:hover {
   color: var(--ink-muted);
   flex: 0 1 auto;
   /* Its fill and ink as it turns active or comes under the pointer (motion rule 6). */
-  transition: background-color var(--motion-quick) var(--ease-out), color var(--motion-quick) var(--ease-out);
+  /* The edge a drag of rows lights (`[data-drop-over]`), drawn inside the tab. */
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+  transition: background-color var(--motion-quick) var(--ease-out), color var(--motion-quick) var(--ease-out),
+    outline-color var(--motion-quick) var(--ease-out);
 }
 
 .titlebar-tab:hover {
@@ -9229,4 +9233,13 @@ button.day-heading-label:hover {
 
 .outline-item-row.is-code-block > .row-number {
   padding-top: var(--code-pad-y);
+}
+
+/* A tab a drag of rows is over, where letting go moves them into its page
+   (docs/plans/drag-to-a-tab.md): the drop-inside box's fill and edge
+   (`.outliner-dnd-drop-on`), on the tab itself, over `quick` as its fill
+   turns. */
+.titlebar-tab[data-drop-over] {
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface-hover));
+  outline-color: var(--color-accent);
 }
