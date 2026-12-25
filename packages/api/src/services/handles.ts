@@ -1,11 +1,11 @@
 // Names (the N3 plan's section 4.7): claiming one, renaming, leaving the instance, and what
 // a name or an author answers. A name is what a reader trusts to find a key, so a name a key
 // once held here never passes to another, and a claim or a release that was overtaken by a
-// later one is refused, however often it is sent again.
+// later one is refused, however often it is sent again. Both are held to the instance's
+// limits on a document's size and on an author's bytes.
 
-import { checkSignedHandleClaim, checkSignedHandleRelease, stampOf } from '@aleph/identity'
+import { canonicalJson, checkSignedHandleClaim, checkSignedHandleRelease, stampOf } from '@aleph/identity'
 import {
-  MAX_NAMES_PER_AUTHOR,
   type AuthorAnswer,
   type ClaimAnswer,
   type HandleAnswer,
@@ -19,7 +19,8 @@ import {
   type WellKnownAnswer,
 } from '@aleph/shared'
 import type { Store } from '../db/store.js'
-import { aheadOfClock, bytesOf, documentIn } from './documents.js'
+import { aheadOfClock, bytesOf, documentIn, storable } from './documents.js'
+import { overQuota } from './quota.js'
 import { accept, refuse, type ServiceResult } from './result.js'
 import type { InstanceSettings } from './settings.js'
 import type { Signers } from './signers.js'
@@ -54,7 +55,7 @@ function admit({ store, settings }: Services, { author, claimed_at: claimedAt }:
 }
 
 /** Gives the author the claim's name, or keeps the latest claim of the name they have. */
-function takeName(store: Store, signed: SignedHandleClaim, at: number): ClaimAnswer['result'] | 'stale' | 'too-many-names' {
+function takeName({ store, settings }: Services, signed: SignedHandleClaim, at: number): ClaimAnswer['result'] | 'stale' | 'too-many-names' {
   const { name, author, claimed_at: claimedAt } = signed.claim
   const current = currentOf(store, author)
   if (current?.name === name) {
@@ -63,7 +64,7 @@ function takeName(store: Store, signed: SignedHandleClaim, at: number): ClaimAns
   }
   if (current !== undefined && claimedAt <= current.claimedAt) return 'stale'
   // A name the author once had is theirs already, so going back to it adds none.
-  if (store.nameRow(name) === undefined && store.namesOf(author).length >= MAX_NAMES_PER_AUTHOR) return 'too-many-names'
+  if (store.nameRow(name) === undefined && store.namesOf(author).length >= settings.limits.names_per_author) return 'too-many-names'
   if (current !== undefined) store.setNameState(current.name, 'former')
   putCurrent(store, signed, at)
   return current === undefined ? 'claimed' : 'renamed'
@@ -78,9 +79,10 @@ function applyClaim(services: Services, signed: SignedHandleClaim, at: number): 
   if (held !== undefined && held.author !== author) return refuse('name-taken')
   const unwelcome = admit(services, signed.claim, at)
   if (unwelcome !== null) return refuse(unwelcome)
-  const result = takeName(store, signed, at)
+  const result = takeName(services, signed, at)
   if (result === 'stale' || result === 'too-many-names') return refuse(result)
-  signers.noteDevice(signed.signer, at)
+  const keys = signers.noteDevice(signed.signer, at) ? [author, signed.signer.statement.issuer] : [author]
+  if (overQuota(store, settings.limits, keys)) return refuse('over-quota')
   return accept({ result, name, author })
 }
 
@@ -90,6 +92,8 @@ function claimName(services: Services, name: string, body: unknown, at: number):
   const checked = checkSignedHandleClaim(body, { removals: signers.removalsFor(body) })
   if (!checked.ok) return refuse(checked.reason)
   const signed = body as SignedHandleClaim
+  const kept = storable(signed, settings.limits.block_bytes)
+  if (!kept.ok) return kept
   if (signed.claim.name !== name) return refuse('address-mismatch')
   if (signed.claim.domain !== settings.domain) return refuse('wrong-domain')
   if (aheadOfClock(signed.claim.claimed_at, at)) return refuse('ahead-of-clock')
@@ -97,22 +101,23 @@ function claimName(services: Services, name: string, body: unknown, at: number):
 }
 
 /** What a release that passed its own checks does, inside one transaction. Removals are kept. */
-function applyRelease({ store, signers }: Services, signed: SignedHandleRelease, at: number): ServiceResult<ReleaseAnswer> {
+function applyRelease({ store, signers, settings }: Services, signed: SignedHandleRelease, at: number): ServiceResult<ReleaseAnswer> {
   const { author, released_at: releasedAt } = signed.release
-  const document = bytesOf(signed)
   const current = currentOf(store, author)
   if (current === undefined) {
+    // The same request, whichever of the author's computers signed it this time: the stored one is kept.
     const stored = store.authorRow(author)?.release
-    const again = stored !== undefined && stored !== null && Buffer.compare(stored, document) === 0
+    const again =
+      stored !== undefined && stored !== null && canonicalJson((documentIn(stored) as SignedHandleRelease).release) === canonicalJson(signed.release)
     return again ? accept({ result: 'unchanged', blocks_removed: 0 }) : refuse('not-found')
   }
   if (releasedAt <= current.claimedAt) return refuse('stale')
   const removed = store.deleteBlocksOf(author)
   store.deleteProfile(author)
   store.setAllNamesReleased(author)
-  store.setAuthorRelease(author, document, releasedAt)
-  store.setAuthorCounts(author)
+  store.setAuthorRelease(author, bytesOf(signed), releasedAt)
   signers.noteDevice(signed.signer, at)
+  if (overQuota(store, settings.limits, [author])) return refuse('over-quota')
   return accept({ result: 'released', blocks_removed: removed })
 }
 
@@ -122,6 +127,8 @@ function leaveInstance(services: Services, author: PublicKeyHex, body: unknown, 
   const checked = checkSignedHandleRelease(body, { removals: signers.removalsFor(body) })
   if (!checked.ok) return refuse(checked.reason)
   const signed = body as SignedHandleRelease
+  const kept = storable(signed, settings.limits.block_bytes)
+  if (!kept.ok) return kept
   if (signed.release.author !== author) return refuse('address-mismatch')
   if (signed.release.domain !== settings.domain) return refuse('wrong-domain')
   if (aheadOfClock(signed.release.released_at, at)) return refuse('ahead-of-clock')

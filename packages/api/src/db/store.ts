@@ -59,18 +59,32 @@ const rowsOf = (statement: StatementSync, ...values: SQLInputValue[]): unknown =
 function authorStatements(db: DatabaseSync) {
   const read = db.prepare('SELECT author, blocks, bytes, not_before AS notBefore, release, registered_at AS registeredAt FROM authors WHERE author = ?')
   const add = db.prepare('INSERT INTO authors (author, registered_at) VALUES (?, ?)')
+  // Everything stored for one key, table by table, a key without an author's row among them.
   const count = db.prepare(
-    'UPDATE authors SET (blocks, bytes) = (SELECT count(*), coalesce(sum(blocks.bytes), 0) FROM blocks WHERE blocks.author = authors.author) WHERE author = ?',
+    `SELECT (SELECT count(*) FROM blocks WHERE author = ?1) AS blocks,
+       (SELECT coalesce(sum(bytes), 0) FROM blocks WHERE author = ?1)
+       + (SELECT coalesce(sum(length(document)), 0) FROM profiles WHERE author = ?1)
+       + (SELECT coalesce(sum(length(document)), 0) FROM handles WHERE author = ?1)
+       + coalesce((SELECT length(release) FROM authors WHERE author = ?1), 0)
+       + (SELECT coalesce(sum(length(removal)), 0) FROM removals WHERE person = ?1)
+       + (SELECT coalesce(sum(length(statement)), 0) FROM devices WHERE person = ?1) AS bytes`,
   )
+  const setCounts = db.prepare('UPDATE authors SET blocks = ?, bytes = ? WHERE author = ?')
   const leave = db.prepare('UPDATE authors SET release = ?, not_before = ? WHERE author = ?')
   return {
     authorRow: (author: string) => read.get(author) as AuthorRow | undefined,
     addAuthor(author: string, at: string): void {
       add.run(author, at)
     },
-    /** Works the author's `blocks` and `bytes` out again from the blocks the author has. */
-    setAuthorCounts(author: string): void {
-      count.run(author)
+    /**
+     * Works out again what is stored for a key: the addresses it uses, and the bytes of its
+     * blocks, card, claims, release, removals and device statements. Writes both on the
+     * author's row, when the key has one, and answers them.
+     */
+    countHeld(key: string): { blocks: number; bytes: number } {
+      const held = count.get(key) as { blocks: number; bytes: number }
+      setCounts.run(held.blocks, held.bytes, key)
+      return held
     },
     /** Stores the request by which the author left, and lets nothing signed at or before it back in. */
     setAuthorRelease(author: string, document: Uint8Array, releasedAt: string): void {
@@ -151,10 +165,8 @@ function deviceStatements(db: DatabaseSync) {
   const readRemoval = db.prepare('SELECT removal AS document FROM removals WHERE person = ? AND device = ?')
   const documents = (rows: unknown) => (rows as Array<{ document: Uint8Array }>).map((row) => row.document)
   return {
-    /** Keeps the first statement seen for a person's device. */
-    putDevice(person: string, device: string, statement: Uint8Array, at: string): void {
-      add.run(person, device, statement, at)
-    },
+    /** Keeps the first statement seen for a person's device. Answers whether this one was stored. */
+    putDevice: (person: string, device: string, statement: Uint8Array, at: string) => Number(add.run(person, device, statement, at).changes) > 0,
     devicesOf: (person: string) => documents(rowsOf(readAll, person)),
     /** Whether the person is an author here, or one of their devices has signed something kept here. */
     personKnown: (person: string) => known.get(person, person) !== undefined,

@@ -55,12 +55,33 @@ describe('the store’s authors', () => {
     store.putBlock(block('one'))
     store.putBlock(block('two', { state: 'unpublished', fingerprint: null }))
     store.putBlock(block('three', { author: BEA }))
-    store.setAuthorCounts(ANA)
+    expect(store.countHeld(ANA)).toEqual({ blocks: 2, bytes: bytes('one').length + bytes('two').length })
     expect(store.authorRow(ANA)).toMatchObject({ blocks: 2, bytes: bytes('one').length + bytes('two').length })
     expect(store.authorRow(BEA)).toMatchObject({ blocks: 0, bytes: 0 })
     store.deleteBlocksOf(ANA)
-    store.setAuthorCounts(ANA)
+    store.countHeld(ANA)
     expect(store.authorRow(ANA)).toMatchObject({ blocks: 0, bytes: 0 })
+  })
+
+  it('count everything stored for a key: its blocks, card, claims, release, removals and statements', () => {
+    store.putBlock(block('one'))
+    store.putProfile({ author: ANA, issuedAt: AT, fingerprint: 'e'.repeat(64), signer: ANA, device: LAPTOP, document: bytes('card'), receivedAt: LATER })
+    store.putName(name('ana'))
+    store.putName(name('old', { state: 'former' }))
+    store.setAuthorRelease(ANA, bytes('release'), LATER)
+    store.putRemoval(ANA, PHONE, bytes('removal'), AT)
+    store.putDevice(ANA, LAPTOP, bytes('statement'), AT)
+    // What another key holds, and what is kept under another person, is left out.
+    store.putName(name('bea', { author: BEA }))
+    store.putRemoval(BEA, PHONE, bytes('other'), AT)
+    store.putDevice(BEA, LAPTOP, bytes('other'), AT)
+    const held = ['one', 'card', 'ana', 'old', 'release', 'removal', 'statement'].reduce((sum, of) => sum + bytes(of).length, 0)
+    expect(store.countHeld(ANA)).toEqual({ blocks: 1, bytes: held })
+    expect(store.authorRow(ANA)).toMatchObject({ blocks: 1, bytes: held })
+    // A key with no author row has its removals and statements counted all the same.
+    expect(store.countHeld(PHONE)).toEqual({ blocks: 0, bytes: 0 })
+    store.putDevice(PHONE, LAPTOP, bytes('member'), AT)
+    expect(store.countHeld(PHONE)).toEqual({ blocks: 0, bytes: bytes('member').length })
   })
 
   it('keep the request by which one left, and its time', () => {
@@ -172,8 +193,8 @@ describe('the store’s blocks', () => {
 
 describe('the store’s devices and removals', () => {
   it('keep the first statement of a device', () => {
-    store.putDevice(ANA, LAPTOP, bytes('first'), AT)
-    store.putDevice(ANA, LAPTOP, bytes('second'), LATER)
+    expect(store.putDevice(ANA, LAPTOP, bytes('first'), AT)).toBe(true)
+    expect(store.putDevice(ANA, LAPTOP, bytes('second'), LATER)).toBe(false)
     store.putDevice(ANA, PHONE, bytes('phone'), LATER)
     expect(store.devicesOf(ANA)).toEqual([bytes('first'), bytes('phone')])
     expect(store.devicesOf(BEA)).toEqual([])

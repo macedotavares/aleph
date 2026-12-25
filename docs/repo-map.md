@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 1015, most imported first.
+Showing 50 of 1014, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 268 files
 - `now` (function) packages/shared/src/clock.ts, 124 files
@@ -25,8 +25,8 @@ Showing 50 of 1015, most imported first.
 - `newBlockId` (function) packages/shared/src/block-id.ts, 35 files
 - `PrimitiveType` (type) packages/shared/src/types/block.ts, 33 files
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 30 files
+- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 29 files
 - `FormulaValue` (type) packages/shared/src/types/formula.ts, 28 files
-- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 28 files
 - `SearchQuery` (interface) packages/shared/src/types/search.ts, 28 files
 - `contentToPlainText` (function) packages/shared/src/row-text.ts, 28 files
 - `nowDate` (function) packages/shared/src/clock.ts, 28 files
@@ -109,23 +109,23 @@ Showing 40 of 125, most imported first.
 
 ## packages/api
 
-Showing 15 of 22, most imported first.
+Showing 15 of 24, most imported first.
 
-- `ServiceResult` (type) packages/api/src/services/result.ts, 2 files
-- `Store` (type) packages/api/src/db/store.ts, 2 files
-- `accept` (const) packages/api/src/services/result.ts, 2 files
+- `ServiceResult` (type) packages/api/src/services/result.ts, 3 files
+- `Store` (type) packages/api/src/db/store.ts, 3 files
+- `accept` (const) packages/api/src/services/result.ts, 3 files
+- `refuse` (const) packages/api/src/services/result.ts, 3 files
 - `aheadOfClock` (const) packages/api/src/services/documents.ts, 2 files
 - `bytesOf` (const) packages/api/src/services/documents.ts, 2 files
 - `documentIn` (const) packages/api/src/services/documents.ts, 2 files
 - `inTransaction` (function) packages/api/src/db/transaction.ts, 2 files
-- `refuse` (const) packages/api/src/services/result.ts, 2 files
+- `overQuota` (function) packages/api/src/services/quota.ts, 2 files
 - `router` (const) packages/api/src/trpc.ts, 2 files
+- `storable` (function) packages/api/src/services/documents.ts, 2 files
 - `ApiRequest` (type) packages/api/src/trpc.ts, 1 file
 - `ApiResponse` (type) packages/api/src/trpc.ts, 1 file
 - `BASELINE_SCHEMA` (const) packages/api/src/db/schema.ts, 1 file
 - `BASELINE_VERSION` (const) packages/api/src/db/schema.ts, 1 file
-- `InstanceSettings` (interface) packages/api/src/services/settings.ts, 1 file
-- `Signers` (type) packages/api/src/services/signers.ts, 1 file
 
 ## packages/embeddings
 

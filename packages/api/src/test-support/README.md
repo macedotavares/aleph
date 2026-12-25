@@ -1,5 +1,5 @@
 # test-support/
 
-Purpose: What the instance's tests share: the invented people and computers of the vector files, with their seeds.
-Exports: the parties, `VOUCHED`, `beasGrant`, `removalOf`.
+Purpose: What the instance's tests share: the invented people of the vector files, and the instance's settings.
+Exports: the parties, `VOUCHED`, `beasGrant`, `removalOf`, `settings`, `LIMITS`, `AT`, `day`, `stamp`.
 Must not import: `packages/desktop`.

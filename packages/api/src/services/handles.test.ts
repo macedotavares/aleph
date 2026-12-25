@@ -21,29 +21,14 @@ import {
   type Device,
   type Party,
 } from '../test-support/parties.js'
+import { AT, day, DOMAIN, MINUTE, settings, stamp } from '../test-support/instance.js'
 import { bytesOf } from './documents.js'
 import { makeHandles } from './handles.js'
 import type { InstanceSettings } from './settings.js'
 import { makeSigners } from './signers.js'
 
-const DOMAIN = 'aleph.example'
-const AT = Date.parse('2026-12-24T12:00:00Z')
-const MINUTE = 60_000
-/** A time on a day of December 2026, before `AT`. */
-const day = (of: number): number => Date.parse(`2026-12-${String(of).padStart(2, '0')}T10:00:00Z`)
-const stamp = (of: number): string => `2026-12-${String(of).padStart(2, '0')}T10:00:00Z`
-
-const settings = (over: Partial<InstanceSettings> = {}): InstanceSettings => ({
-  domain: DOMAIN,
-  registration: 'listed',
-  registrationKeys: [ana.key, bea.key, bookshops.key],
-  reservedNames: ['admin', 'support'],
-  limits: { block_bytes: 1, request_bytes: 1, blocks_per_author: 1, bytes_per_author: 1, names_per_author: 5, items_per_write: 1 },
-  ...over,
-})
-
 function instance(over: Partial<InstanceSettings> = {}, store = makeStore(openDatabase(':memory:'))) {
-  const signers = makeSigners(store)
+  const signers = makeSigners(store, settings(over).limits)
   return { store, signers, names: makeHandles(store, signers, settings(over)) }
 }
 
@@ -111,7 +96,7 @@ const storeBlock = (author: Party, id: string) => {
     document: bytesOf({ id }),
     receivedAt: stamp(10),
   })
-  store.setAuthorCounts(author.key)
+  store.countHeld(author.key)
 }
 
 describe('claiming a name', () => {
@@ -310,7 +295,9 @@ describe('leaving', () => {
     }
     expect(anaNow()).toEqual({ author: ana.key, blocks: 0, release })
     // The floor is the release's time, and removals stay.
-    expect(store.authorRow(ana.key)).toMatchObject({ notBefore: stamp(20), blocks: 0, bytes: 0 })
+    expect(store.authorRow(ana.key)).toMatchObject({ notBefore: stamp(20), blocks: 0 })
+    // What is left is counted: the claims of both names, the release, the statement and the removal.
+    expect(store.authorRow(ana.key)?.bytes).toBe(store.countHeld(ana.key).bytes)
     expect(signers.isRemoved(ana.key, anaLaptop.key)).toBe(true)
     expect(store.blockAt(bea.key, 'three')).toBeDefined()
     expect(names.wellKnown('bea')).toEqual(known('bea', bea))
@@ -322,6 +309,12 @@ describe('leaving', () => {
     const answer = signers.devicesOf(ana.key)
     expect(answer.ok && answer.value.statements).toHaveLength(2)
     expect(answer).toMatchObject({ value: { statements: expect.arrayContaining([anaDesktop.proof.statement, anaLaptop.proof.statement]) as unknown } })
+  })
+
+  it('answers the same release as `unchanged` when another of the author’s computers signed it, and keeps the first', () => {
+    leave()
+    expect(leave(anaLaptop)).toEqual({ ok: true, value: { result: 'unchanged', blocks_removed: 0 } })
+    expect(anaNow().release).toEqual(releaseBy())
   })
 
   it('answers the same release sent again as `unchanged`, and another one as nothing to leave', () => {
@@ -397,6 +390,99 @@ describe('coming back after leaving', () => {
     claim({ at: day(21) })
     expect(leave()).toEqual(refused('stale'))
     expect(names.wellKnown('ana')).toEqual(known('ana'))
+  })
+})
+
+describe('the operator’s limits', () => {
+  /** The bytes the instance holds of Ana once `run` has made them, on an instance of its own. */
+  function heldAfter(run: (of: ReturnType<typeof instance>) => void, key = ana.key): number {
+    const other = instance()
+    run(other)
+    return other.store.countHeld(key).bytes
+  }
+  const narrowed = (limits: Parameters<typeof settings>[1]) => instance({ limits: settings({}, limits).limits })
+  const claimAna = (of: ReturnType<typeof instance>) => of.names.claim('ana', claimOf(), AT)
+
+  it('holds one author to the number of names the settings give', () => {
+    ;({ store, signers, names } = narrowed({ names_per_author: 2 }))
+    claim()
+    expect(claim({ name: 'ana-two', at: day(11) })).toEqual(claimed('renamed', 'ana-two'))
+    expect(claim({ name: 'ana-three', at: day(12) })).toEqual(refused('too-many-names'))
+  })
+
+  it('refuses a claim that would take its author over the quota, and stores nothing of it', () => {
+    const needed = heldAfter(claimAna)
+    ;({ store, signers, names } = narrowed({ bytes_per_author: needed - 1 }))
+    expect(claim()).toEqual(refused('over-quota'))
+    expect(store.nameRow('ana')).toBeUndefined()
+    expect(store.authorRow(ana.key)).toBeUndefined()
+    expect(store.devicesOf(ana.key)).toEqual([])
+    ;({ store, signers, names } = narrowed({ bytes_per_author: needed }))
+    expect(claim()).toEqual(claimed('claimed'))
+    expect(store.authorRow(ana.key)?.bytes).toBe(needed)
+  })
+
+  it('refuses the statement of a second computer that would take its person over the quota', () => {
+    const needed = heldAfter(claimAna)
+    ;({ store, signers, names } = narrowed({ bytes_per_author: needed }))
+    claim()
+    expect(claim({ by: anaLaptop })).toEqual(refused('over-quota'))
+    expect(store.devicesOf(ana.key)).toHaveLength(1)
+    expect(claim()).toEqual(claimed('unchanged'))
+  })
+
+  it('counts the statement noted for a member toward the member', () => {
+    const bookshopsClaim = claimOf({ name: 'bookshops', author: bookshops, by: beaLaptop, grant: beasGrant })
+    const claimBookshops = (of: ReturnType<typeof instance>) => of.names.claim('bookshops', bookshopsClaim, AT)
+    const needed = heldAfter(claimBookshops, bookshops.key)
+    ;({ store, signers, names } = narrowed({ bytes_per_author: needed }))
+    // Bea's own quota is taken up by what she already holds here.
+    store.addAuthor(bea.key, stamp(10))
+    store.putBlock({
+      author: bea.key,
+      id: 'big',
+      state: 'published',
+      signedAt: stamp(10),
+      fingerprint: 'e'.repeat(64),
+      signer: bea.key,
+      device: beaLaptop.key,
+      document: new Uint8Array(needed),
+      receivedAt: stamp(10),
+    })
+    expect(names.claim('bookshops', bookshopsClaim, AT)).toEqual(refused('over-quota'))
+    expect(store.devicesOf(bea.key)).toEqual([])
+    expect(store.nameRow('bookshops')).toBeUndefined()
+  })
+
+  it('refuses a release that would take its author over the quota, and deletes nothing', () => {
+    const needed = heldAfter(claimAna)
+    ;({ store, signers, names } = narrowed({ bytes_per_author: needed }))
+    claim()
+    expect(leave()).toEqual(refused('over-quota'))
+    expect(store.nameRow('ana')?.state).toBe('current')
+    expect(store.authorRow(ana.key)?.release).toBeNull()
+  })
+
+  it('counts the card', () => {
+    const needed = heldAfter(claimAna)
+    ;({ store, signers, names } = narrowed({ bytes_per_author: needed }))
+    claim()
+    storeCard()
+    // A later claim of the same name takes no more room than the one it replaces.
+    expect(claim({ at: day(11) })).toEqual(refused('over-quota'))
+  })
+
+  it('refuses a claim or a release over the largest document, after the document’s check', () => {
+    const claimBytes = bytesOf(claimOf()).byteLength
+    ;({ store, signers, names } = narrowed({ block_bytes: claimBytes - 1 }))
+    expect(claim()).toEqual(refused('too-large'))
+    // The check comes first, and the size before the address.
+    expect(names.claim('ana', { ...claimOf(), sig: 'a'.repeat(128) }, AT)).toEqual(refused('bad-signature'))
+    expect(names.claim('other', claimOf(), AT)).toEqual(refused('too-large'))
+    ;({ store, signers, names } = narrowed({ block_bytes: claimBytes }))
+    expect(claim()).toEqual(claimed('claimed'))
+    ;({ store, signers, names } = narrowed({ block_bytes: bytesOf(releaseBy()).byteLength - 1 }))
+    expect(names.leave(ana.key, releaseBy(), AT)).toEqual(refused('too-large'))
   })
 })
 

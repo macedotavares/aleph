@@ -521,7 +521,7 @@
             }
           },
           "403": {
-            "description": "Refused, with one of these codes: `bad-statement`, `wrong-device`, `bad-signature`, `removed`, `no-grant`, `bad-grant`, `registration-closed`, `name-reserved`, `too-many-names`.",
+            "description": "Refused, with one of these codes: `bad-statement`, `wrong-device`, `bad-signature`, `removed`, `no-grant`, `bad-grant`, `over-quota`, `registration-closed`, `name-reserved`, `too-many-names`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -895,7 +895,7 @@
             }
           },
           "403": {
-            "description": "Refused, with one of these codes: `bad-statement`, `wrong-device`, `bad-signature`, `removed`, `wrong-author`.",
+            "description": "Refused, with one of these codes: `bad-statement`, `wrong-device`, `bad-signature`, `removed`, `wrong-author`, `over-quota`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1641,7 +1641,7 @@
             }
           },
           "403": {
-            "description": "Refused, with one of these codes: `bad-statement`, `not-registered`.",
+            "description": "Refused, with one of these codes: `bad-statement`, `not-registered`, `over-quota`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1753,18 +1753,12 @@
             "pattern": "^[0-9a-f]{128}$"
           }
         },
-        "required": [
-          "v",
-          "purpose",
-          "issuer",
-          "subject",
-          "issued_at",
-          "sig"
-        ],
+        "required": ["v", "purpose", "issuer", "subject", "issued_at", "sig"],
         "additionalProperties": {},
         "description": "A claim by a person's key about another key, signed by the person's key."
       },
       "DeviceStatement": {
+        "description": "The person approves a device.",
         "type": "object",
         "properties": {
           "v": {
@@ -1792,16 +1786,8 @@
             "pattern": "^[0-9a-f]{128}$"
           }
         },
-        "required": [
-          "v",
-          "purpose",
-          "issuer",
-          "subject",
-          "issued_at",
-          "sig"
-        ],
-        "additionalProperties": {},
-        "description": "The person approves a device."
+        "required": ["v", "purpose", "issuer", "subject", "issued_at", "sig"],
+        "additionalProperties": {}
       },
       "DeviceRemoval": {
         "description": "The person removes a device. It is permanent for that device key.",
@@ -1832,14 +1818,7 @@
             "pattern": "^[0-9a-f]{128}$"
           }
         },
-        "required": [
-          "v",
-          "purpose",
-          "issuer",
-          "subject",
-          "issued_at",
-          "sig"
-        ],
+        "required": ["v", "purpose", "issuer", "subject", "issued_at", "sig"],
         "additionalProperties": {}
       },
       "PublishGrant": {
@@ -1870,14 +1849,7 @@
             "pattern": "^[0-9a-f]{128}$"
           }
         },
-        "required": [
-          "v",
-          "purpose",
-          "issuer",
-          "subject",
-          "issued_at",
-          "sig"
-        ],
+        "required": ["v", "purpose", "issuer", "subject", "issued_at", "sig"],
         "additionalProperties": {},
         "description": "The statement by which the key a block is published under lets a person publish under it."
       },
@@ -1892,10 +1864,7 @@
             "$ref": "#/components/schemas/DeviceStatement"
           }
         },
-        "required": [
-          "device",
-          "statement"
-        ],
+        "required": ["device", "statement"],
         "additionalProperties": {},
         "description": "What a signer attaches to what it signed: its key and the person's statement about that key."
       },
@@ -1914,10 +1883,7 @@
             "pattern": "^(?!\\.{1,2}$)[0-9A-Za-z._:-]{1,128}$"
           }
         },
-        "required": [
-          "type",
-          "raw"
-        ],
+        "required": ["type", "raw"],
         "additionalProperties": {},
         "description": "One value of a published field."
       },
@@ -1936,10 +1902,7 @@
             }
           }
         },
-        "required": [
-          "name",
-          "values"
-        ],
+        "required": ["name", "values"],
         "additionalProperties": {},
         "description": "One field of a published block that holds values, by the name its author sees."
       },
@@ -1993,15 +1956,7 @@
             "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
           }
         },
-        "required": [
-          "v",
-          "id",
-          "author",
-          "content",
-          "created_at",
-          "updated_at",
-          "published_at"
-        ],
+        "required": ["v", "id", "author", "content", "created_at", "updated_at", "published_at"],
         "additionalProperties": {},
         "description": "The body a block's signature and fingerprint cover, every field of it, unknown ones included. Beyond this schema, every number in it is an integer from 0 to 2^53 - 1, every string is well-formed text and every time names a date that exists. No child is listed twice."
       },
@@ -2023,11 +1978,7 @@
             "$ref": "#/components/schemas/PublishGrant"
           }
         },
-        "required": [
-          "block",
-          "sig",
-          "signer"
-        ],
+        "required": ["block", "sig", "signer"],
         "additionalProperties": {}
       },
       "ProfileBody": {
@@ -2049,11 +2000,7 @@
             "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
           }
         },
-        "required": [
-          "v",
-          "author",
-          "issued_at"
-        ],
+        "required": ["v", "author", "issued_at"],
         "additionalProperties": {},
         "description": "The body of a profile card: the name people read beside the author's handle. The name's rules are in docs/formats/signed-block.md, The name's rules."
       },
@@ -2075,11 +2022,7 @@
             "$ref": "#/components/schemas/PublishGrant"
           }
         },
-        "required": [
-          "profile",
-          "sig",
-          "signer"
-        ],
+        "required": ["profile", "sig", "signer"],
         "additionalProperties": {}
       },
       "TombstoneBody": {
@@ -2102,12 +2045,7 @@
             "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
           }
         },
-        "required": [
-          "v",
-          "id",
-          "author",
-          "unpublished_at"
-        ],
+        "required": ["v", "id", "author", "unpublished_at"],
         "additionalProperties": {},
         "description": "The body of a request to unpublish: from unpublished_at on, this address holds nothing."
       },
@@ -2129,11 +2067,7 @@
             "$ref": "#/components/schemas/PublishGrant"
           }
         },
-        "required": [
-          "tombstone",
-          "sig",
-          "signer"
-        ],
+        "required": ["tombstone", "sig", "signer"],
         "additionalProperties": {}
       },
       "HandleClaimBody": {
@@ -2160,13 +2094,7 @@
             "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
           }
         },
-        "required": [
-          "v",
-          "name",
-          "domain",
-          "author",
-          "claimed_at"
-        ],
+        "required": ["v", "name", "domain", "author", "claimed_at"],
         "additionalProperties": {},
         "description": "The body of a claim of a name: author goes by name on the instance at domain."
       },
@@ -2188,11 +2116,7 @@
             "$ref": "#/components/schemas/PublishGrant"
           }
         },
-        "required": [
-          "claim",
-          "sig",
-          "signer"
-        ],
+        "required": ["claim", "sig", "signer"],
         "additionalProperties": {}
       },
       "HandleReleaseBody": {
@@ -2219,12 +2143,7 @@
             "pattern": "^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?(?::[0-9]{1,5})?$"
           }
         },
-        "required": [
-          "v",
-          "domain",
-          "author",
-          "released_at"
-        ],
+        "required": ["v", "domain", "author", "released_at"],
         "additionalProperties": {},
         "description": "The body of a request to leave: author has left the instance at domain, and moved_to says where it went."
       },
@@ -2243,11 +2162,7 @@
             "$ref": "#/components/schemas/SignerProof"
           }
         },
-        "required": [
-          "release",
-          "sig",
-          "signer"
-        ],
+        "required": ["release", "sig", "signer"],
         "additionalProperties": {}
       },
       "InstanceError": {
@@ -2297,10 +2212,7 @@
                 "properties": {
                   "list": {
                     "type": "string",
-                    "enum": [
-                      "publish",
-                      "unpublish"
-                    ]
+                    "enum": ["publish", "unpublish"]
                   },
                   "index": {
                     "type": "integer",
@@ -2308,10 +2220,7 @@
                     "maximum": 9007199254740991
                   }
                 },
-                "required": [
-                  "list",
-                  "index"
-                ],
+                "required": ["list", "index"],
                 "additionalProperties": {}
               },
               {
@@ -2322,9 +2231,7 @@
                     "const": "profile"
                   }
                 },
-                "required": [
-                  "list"
-                ],
+                "required": ["list"],
                 "additionalProperties": {}
               }
             ]
@@ -2339,10 +2246,7 @@
             "$ref": "#/components/schemas/SignedHandleRelease"
           }
         },
-        "required": [
-          "code",
-          "message"
-        ],
+        "required": ["code", "message"],
         "additionalProperties": {},
         "description": "What an instance says when it refuses, with the document that lets a reader verify why."
       },
@@ -2353,9 +2257,7 @@
             "$ref": "#/components/schemas/InstanceError"
           }
         },
-        "required": [
-          "error"
-        ],
+        "required": ["error"],
         "additionalProperties": {},
         "description": "The body of every answer that isn't a success."
       },
@@ -2367,9 +2269,7 @@
             "const": true
           }
         },
-        "required": [
-          "ok"
-        ],
+        "required": ["ok"],
         "additionalProperties": {},
         "description": "The instance is running."
       },
@@ -2413,14 +2313,7 @@
             "maximum": 9007199254740991
           }
         },
-        "required": [
-          "block_bytes",
-          "request_bytes",
-          "blocks_per_author",
-          "bytes_per_author",
-          "names_per_author",
-          "items_per_write"
-        ],
+        "required": ["block_bytes", "request_bytes", "blocks_per_author", "bytes_per_author", "names_per_author", "items_per_write"],
         "additionalProperties": {},
         "description": "The limits an instance holds its callers to, which its operator sets."
       },
@@ -2437,10 +2330,7 @@
           },
           "registration": {
             "type": "string",
-            "enum": [
-              "open",
-              "listed"
-            ]
+            "enum": ["open", "listed"]
           },
           "limits": {
             "$ref": "#/components/schemas/InstanceLimits"
@@ -2449,13 +2339,7 @@
             "type": "string"
           }
         },
-        "required": [
-          "protocol",
-          "domain",
-          "registration",
-          "limits",
-          "source"
-        ],
+        "required": ["protocol", "domain", "registration", "limits", "source"],
         "additionalProperties": {},
         "description": "The instance's protocol, its domain, who may take a name, its limits and where its source is."
       },
@@ -2490,36 +2374,22 @@
             "type": "array",
             "items": {
               "type": "string",
-              "enum": [
-                "stored",
-                "resigned",
-                "unchanged"
-              ]
+              "enum": ["stored", "resigned", "unchanged"]
             }
           },
           "unpublished": {
             "type": "array",
             "items": {
               "type": "string",
-              "enum": [
-                "unpublished",
-                "unchanged"
-              ]
+              "enum": ["unpublished", "unchanged"]
             }
           },
           "profile": {
             "type": "string",
-            "enum": [
-              "stored",
-              "resigned",
-              "unchanged"
-            ]
+            "enum": ["stored", "resigned", "unchanged"]
           }
         },
-        "required": [
-          "published",
-          "unpublished"
-        ],
+        "required": ["published", "unpublished"],
         "additionalProperties": {},
         "description": "One result for each item of a write, in the request's order."
       },
@@ -2551,13 +2421,7 @@
             "const": true
           }
         },
-        "required": [
-          "id",
-          "fingerprint",
-          "published_at",
-          "signer",
-          "device"
-        ],
+        "required": ["id", "fingerprint", "published_at", "signer", "device"],
         "additionalProperties": {},
         "description": "One published block in an author's list, without its body."
       },
@@ -2575,9 +2439,7 @@
             "pattern": "^(?!\\.{1,2}$)[0-9A-Za-z._:-]{1,128}$"
           }
         },
-        "required": [
-          "blocks"
-        ],
+        "required": ["blocks"],
         "additionalProperties": {},
         "description": "A page of an author's blocks, in the order of their ids. more is the last id when there are more."
       },
@@ -2594,10 +2456,7 @@
             "type": "boolean"
           }
         },
-        "required": [
-          "blocks",
-          "truncated"
-        ],
+        "required": ["blocks", "truncated"],
         "additionalProperties": {},
         "description": "A block and the published blocks under it. truncated says that the limit cut the answer short."
       },
@@ -2606,11 +2465,7 @@
         "properties": {
           "result": {
             "type": "string",
-            "enum": [
-              "claimed",
-              "renamed",
-              "unchanged"
-            ]
+            "enum": ["claimed", "renamed", "unchanged"]
           },
           "name": {
             "type": "string",
@@ -2621,11 +2476,7 @@
             "pattern": "^[0-9a-f]{64}$"
           }
         },
-        "required": [
-          "result",
-          "name",
-          "author"
-        ],
+        "required": ["result", "name", "author"],
         "additionalProperties": {},
         "description": "The answer of a claim of a name."
       },
@@ -2655,13 +2506,7 @@
             "$ref": "#/components/schemas/SignedProfile"
           }
         },
-        "required": [
-          "name",
-          "domain",
-          "author",
-          "current",
-          "claim"
-        ],
+        "required": ["name", "domain", "author", "current", "claim"],
         "additionalProperties": {},
         "description": "Who a name resolves to. current is the author's name today, which differs from name when name is a former one."
       },
@@ -2698,10 +2543,7 @@
             "$ref": "#/components/schemas/SignedProfile"
           }
         },
-        "required": [
-          "author",
-          "blocks"
-        ],
+        "required": ["author", "blocks"],
         "additionalProperties": {},
         "description": "What an instance holds about one author."
       },
@@ -2710,10 +2552,7 @@
         "properties": {
           "result": {
             "type": "string",
-            "enum": [
-              "released",
-              "unchanged"
-            ]
+            "enum": ["released", "unchanged"]
           },
           "blocks_removed": {
             "type": "integer",
@@ -2721,10 +2560,7 @@
             "maximum": 9007199254740991
           }
         },
-        "required": [
-          "result",
-          "blocks_removed"
-        ],
+        "required": ["result", "blocks_removed"],
         "additionalProperties": {},
         "description": "The answer of a request to leave."
       },
@@ -2748,11 +2584,7 @@
             }
           }
         },
-        "required": [
-          "person",
-          "statements",
-          "removals"
-        ],
+        "required": ["person", "statements", "removals"],
         "additionalProperties": {},
         "description": "The device statements an instance has seen for a person, and the removals it holds."
       },
@@ -2761,15 +2593,10 @@
         "properties": {
           "result": {
             "type": "string",
-            "enum": [
-              "stored",
-              "unchanged"
-            ]
+            "enum": ["stored", "unchanged"]
           }
         },
-        "required": [
-          "result"
-        ],
+        "required": ["result"],
         "additionalProperties": {},
         "description": "The answer of an uploaded removal."
       },
@@ -2788,9 +2615,7 @@
             }
           }
         },
-        "required": [
-          "names"
-        ],
+        "required": ["names"],
         "additionalProperties": {},
         "description": "The key of the name asked for, or no name."
       }

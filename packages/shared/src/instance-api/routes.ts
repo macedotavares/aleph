@@ -121,6 +121,7 @@ export const INSTANCE_ROUTES = {
       'address-mismatch',
       'wrong-domain',
       'ahead-of-clock',
+      'over-quota',
       'registration-closed',
       'name-reserved',
       'name-taken',
@@ -163,6 +164,7 @@ export const INSTANCE_ROUTES = {
       'address-mismatch',
       'wrong-domain',
       'ahead-of-clock',
+      'over-quota',
       'stale',
     ],
   },
@@ -216,7 +218,7 @@ export const INSTANCE_ROUTES = {
     body: deviceRemoval,
     signed: true,
     ok: { status: 200, answer: removalAnswer },
-    errors: ['bad-statement', 'address-mismatch', 'ahead-of-clock', 'not-registered'],
+    errors: ['bad-statement', 'address-mismatch', 'ahead-of-clock', 'not-registered', 'over-quota'],
   },
 } as const satisfies Record<string, RouteSpec>
 

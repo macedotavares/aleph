@@ -2,18 +2,17 @@ import { canonicalJson, makeDeviceStatement } from '@aleph/identity'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { openDatabase } from '../db/open.js'
 import { makeStore } from '../db/store.js'
+import { AT, LIMITS, MINUTE } from '../test-support/instance.js'
 import { ana, anaDesktop, anaLaptop, bea, beaLaptop, removalOf, VOUCHED } from '../test-support/parties.js'
+import { bytesOf } from './documents.js'
 import { makeSigners } from './signers.js'
 
-const AT = Date.parse('2026-12-24T12:00:00Z')
-const MINUTE = 60_000
-
 let store = makeStore(openDatabase(':memory:'))
-let signers = makeSigners(store)
+let signers = makeSigners(store, LIMITS)
 
 beforeEach(() => {
   store = makeStore(openDatabase(':memory:'))
-  signers = makeSigners(store)
+  signers = makeSigners(store, LIMITS)
   // Ana is known as an author, and Bea by a computer that signed something kept here.
   store.addAuthor(ana.key, '2026-12-23T10:00:00Z')
   signers.noteDevice(beaLaptop.proof, AT)
@@ -38,7 +37,7 @@ describe('storing a removal', () => {
 
   it('refuses one for a person nobody has seen', () => {
     store = makeStore(openDatabase(':memory:'))
-    signers = makeSigners(store)
+    signers = makeSigners(store, LIMITS)
     expect(signers.storeRemoval(laptop, removal, AT)).toEqual(refused('not-registered'))
     expect(store.removalAt(ana.key, anaLaptop.key)).toBeUndefined()
   })
@@ -69,6 +68,39 @@ describe('storing a removal', () => {
   it('refuses one dated more than five minutes ahead, and takes one five minutes ahead', () => {
     expect(signers.storeRemoval(laptop, removalOf(anaLaptop, AT + 6 * MINUTE), AT)).toEqual(refused('ahead-of-clock'))
     expect(signers.storeRemoval(laptop, removalOf(anaLaptop, AT + 5 * MINUTE), AT)).toEqual(stored)
+  })
+})
+
+describe('the limits a removal is held to', () => {
+  const size = bytesOf(removal).byteLength
+
+  it('refuses one that would take its person over the quota, and stores nothing', () => {
+    const held = store.countHeld(ana.key).bytes
+    signers = makeSigners(store, { ...LIMITS, bytes_per_author: held + size - 1 })
+    expect(signers.storeRemoval(laptop, removal, AT)).toEqual(refused('over-quota'))
+    expect(store.removalAt(ana.key, anaLaptop.key)).toBeUndefined()
+    signers = makeSigners(store, { ...LIMITS, bytes_per_author: held + size })
+    expect(signers.storeRemoval(laptop, removal, AT)).toEqual(stored)
+    expect(store.authorRow(ana.key)?.bytes).toBe(held + size)
+  })
+
+  it('holds a person with no name here to the same quota', () => {
+    signers = makeSigners(store, { ...LIMITS, bytes_per_author: store.countHeld(bea.key).bytes })
+    expect(signers.storeRemoval({ person: bea.key, device: beaLaptop.key }, removalOf(beaLaptop, AT), AT)).toEqual(refused('over-quota'))
+    expect(store.removalAt(bea.key, beaLaptop.key)).toBeUndefined()
+  })
+
+  it('answers a removal it already holds as `unchanged`, over the quota or not', () => {
+    signers.storeRemoval(laptop, removal, AT)
+    signers = makeSigners(store, { ...LIMITS, bytes_per_author: 1 })
+    expect(signers.storeRemoval(laptop, removal, AT)).toEqual({ ok: true, value: { result: 'unchanged' } })
+  })
+
+  it('refuses one over the largest document', () => {
+    signers = makeSigners(store, { ...LIMITS, block_bytes: size - 1 })
+    expect(signers.storeRemoval(laptop, removal, AT)).toEqual(refused('too-large'))
+    signers = makeSigners(store, { ...LIMITS, block_bytes: size })
+    expect(signers.storeRemoval(laptop, removal, AT)).toEqual(stored)
   })
 })
 
