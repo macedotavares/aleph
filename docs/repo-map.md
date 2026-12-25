@@ -133,7 +133,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2007, most imported first.
+Showing 60 of 2009, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 161 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 159 files
@@ -148,12 +148,12 @@ Showing 60 of 2007, most imported first.
 - `isCalendarBlock` (function) packages/desktop/electron/main/services/calendar-blocks.ts, 13 files
 - `quoteIdent` (function) packages/desktop/electron/main/db/sql.ts, 13 files
 - `Cell` (type) packages/desktop/electron/main/services/formula-cells.ts, 11 files
+- `DocumentFolder` (class) packages/desktop/electron/main/document/folder.ts, 11 files
 - `KeptList` (class) packages/desktop/electron/main/services/formula-columns.ts, 11 files
 - `Loro` (type) packages/desktop/electron/main/document/loro.ts, 11 files
 - `blockLabel` (function) packages/desktop/electron/main/services/code-blocks.ts, 11 files
 - `readIndexZone` (function) packages/desktop/electron/main/org-file-state.ts, 11 files
 - `BucketStore` (class) packages/desktop/electron/main/document/store.ts, 10 files
-- `DocumentFolder` (class) packages/desktop/electron/main/document/folder.ts, 10 files
 - `createBlock` (function) packages/desktop/electron/main/services/block-edits.ts, 10 files
 - `fieldRowId` (function) packages/desktop/electron/main/services/tag-fields.ts, 10 files
 - `getBlockView` (function) packages/desktop/electron/main/services/views.ts, 10 files

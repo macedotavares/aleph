@@ -8,7 +8,7 @@
 // tests hold the fix of #1378.
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cpSync, rmSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { hostTimeZone, present } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
@@ -23,6 +23,8 @@ import { oldestLineage } from './lineage.js'
 import { loro } from './loro.js'
 import { runRejoinImport } from './rejoin.js'
 import { decideRole } from './role.js'
+import { assetHold } from '../session/asset-hold.js'
+import { assetStorageStats, trashUnusedAssets } from '../services/assets.js'
 import { differences, indexState } from './test-support.js'
 import { exchange, settled, withDevices, type Device } from '../../../test-support/devices.js'
 import { PERSON, PROJECT, STEP } from '../../../test-support/writer-workspace.js'
@@ -150,6 +152,60 @@ function rejoinThroughRecord(c: Apart['c'], version: string, between?: () => voi
   }
   settled(c)
 }
+
+/** What Settings › Storage lists as unused on `d`, writing the files, and what Clean up moves there. */
+async function cleanUp(d: Device): Promise<{ held: string | null; unused: string[]; moved: string[] }> {
+  const folder = d.doc.folder.folder
+  const held = assetHold({ writing: true, apart: false }, d.doc)
+  const unused = assetStorageStats(folder, d.ctx.db, held).unused.map((u) => u.name)
+  const moved: string[] = []
+  const trash = (file: string) => {
+    moved.push(file)
+    return Promise.resolve()
+  }
+  await trashUnusedAssets(folder, d.ctx.db, trash, ['plan.png'], held)
+  return { held, unused, moved }
+}
+
+/** A picture added on `d`: its file in the folder, and the node that names it. */
+function addPicture(d: Device): void {
+  const assets = join(d.doc.folder.folder, 'assets')
+  mkdirSync(assets, { recursive: true })
+  writeFileSync(join(assets, 'plan.png'), Buffer.alloc(40))
+  createBlock(d.ctx, '[[file:assets/plan.png][plan.png]]', null, PROJECT, positionAfterLast(d.ctx.db, PROJECT))
+  settled(d)
+}
+
+describe('Clean up beside a computer that is apart (#1952)', () => {
+  it.each(['the newer', 'the older'] as const)(
+    'lists and moves nothing the other names, with the other %s',
+    async (which) => {
+      await withDevices(
+        async (a) => {
+          const { c, putBack, close } = apartComputer(a)
+          try {
+            c.doc.open()
+            c.doc.settle()
+            const [writer, other] = which === 'the newer' ? [a, c] : [c, a]
+            addPicture(other)
+            exchange([a, c])
+            expect(writer.doc.inStep(), 'it has nothing of the other to hear').toBe(true)
+            expect(await cleanUp(writer)).toEqual({ held: 'other-apart', unused: [], moved: [] })
+            // Joined, its edits heard: the picture is used, and nothing holds Clean up.
+            rejoinThroughRecord(c, putBack())
+            exchange([a, c])
+            expect(existsSync(join(a.doc.folder.folder, 'assets', 'plan.png'))).toBe(true)
+            expect(await cleanUp(writer)).toEqual({ held: null, unused: [], moved: [] })
+          } finally {
+            close()
+          }
+        },
+        [true, false],
+      )
+    },
+    120_000,
+  )
+})
 
 describe('a computer new to the workspace that finds no base, seeding apart from the others', () => {
   it('seeds apart from the first computer, from the files it loaded, and each keeps its own write', async () => {
