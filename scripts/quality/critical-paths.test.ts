@@ -48,15 +48,22 @@ const BUILT: { words: string; tests: string[] }[] = [
       'packages/identity/src/signed-block-vectors.test.ts',
       `${main}/identity/signed-block-vectors.test.ts`,
       'packages/api/src/services/signed-block-vectors.test.ts',
+      'packages/api/src/vectors-routes.test.ts',
     ],
   },
+  {
+    words: 'handle resolution',
+    tests: ['packages/api/src/services/handles.test.ts', 'packages/api/src/contract.test.ts', 'packages/api/src/vectors-routes.test.ts'],
+  },
+  {
+    words: 'publishing and unpublishing',
+    tests: ['packages/api/src/services/published-blocks.test.ts', 'packages/api/src/contract.test.ts', 'packages/api/src/vectors-routes.test.ts'],
+  },
+  { words: "every route of the instance's api that writes", tests: ['packages/api/src/contract.test.ts', 'packages/api/src/vectors-routes.test.ts'] },
 ]
 
 /** A path not built yet: the words CLAUDE.md uses, and the file name that would show its first code. */
-const NOT_BUILT: { words: string; sign: RegExp }[] = [
-  { words: 'publishing and unpublishing', sign: /publish/i },
-  { words: 'handle resolution', sign: /handle/i },
-]
+const NOT_BUILT: { words: string; sign: RegExp }[] = []
 
 const sourceFiles = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? sourceFiles(path.join(dir, e.name)) : [path.join(dir, e.name)]))
