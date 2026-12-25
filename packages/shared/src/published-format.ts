@@ -6,14 +6,11 @@
 // field this version does not know is let through, since the signature covers
 // it and a later version may mean something by it.
 
+import { deepProblems, HEX_64, ID, isObj, LONE_SURROGATE, matches, proofProblems, type Obj } from './signed-shape.js'
 import { timeOf } from './stamp.js'
 import { BLOCK_VERSION, PROFILE_NAME_CHARS } from './types/published.js'
 import { CONTROL, DEFAULT_IGNORABLE, FORMAT, LINE_SEPARATOR, PARAGRAPH_SEPARATOR, PRIVATE_USE, UNASSIGNED, WHITE_SPACE } from './unicode-17.js'
 
-const ID = /^[0-9A-Za-z._:-]{1,128}$/
-/** A public key, and a SHA-256 digest: each is 64 lowercase hex characters. */
-const HEX_64 = /^[0-9a-f]{64}$/
-const SIGNATURE = /^[0-9a-f]{128}$/
 /** A block's kind, and a field value's type. */
 const WORD = /^[a-z][a-z0-9-]{0,31}$/
 const ROOM = /^[A-Za-z0-9-]{1,80}$/
@@ -83,68 +80,11 @@ const LOOSE_SELECTOR = new RegExp(`(?<=^|[${WHITE}${JOINERS}\\u{E007F}${SELECTOR
 const UNASSIGNED_CHARACTER = new RegExp(`[${classOf(UNASSIGNED)}]`, 'u')
 /** A private-use character: Unicode gives it no meaning, so one font draws a box, another a logo and another nothing. */
 const PRIVATE_USE_CHARACTER = new RegExp(`[${classOf(PRIVATE_USE)}]`, 'u')
-/** A UTF-16 surrogate with no partner: under the `u` flag a paired one is read as the character it makes. */
-const LONE_SURROGATE = /[\uD800-\uDFFF]/u
 /** White space by Unicode's own list, at a name's start or end. */
 const WHITE_AT_EDGE = new RegExp(`^[${WHITE}]|[${WHITE}]$`, 'u')
 const WHITE_TWICE = new RegExp(`[${WHITE}]{2}`, 'u')
 /** The @, and the two characters that look like it: the small one (U+FE6B) and the fullwidth one (U+FF20). */
 const AT_SIGN = /[@\uFE6B\uFF20]/u
-
-type Obj = Record<string, unknown>
-
-const isObj = (x: unknown): x is Obj => typeof x === 'object' && x !== null && !Array.isArray(x)
-const matches = (x: unknown, rule: RegExp): x is string => typeof x === 'string' && rule.test(x)
-
-/** What `value` holds one level down, each with its path. A hole in a list counts as a member. */
-function membersOf(value: unknown, at: string): Array<[unknown, string]> {
-  if (Array.isArray(value)) return Array.from(value.entries(), ([i, item]): [unknown, string] => [item, `${at}[${i}]`])
-  if (!isObj(value)) return []
-  return Object.entries(value).map(([name, member]) => [member, at === '' ? name : `${at}.${name}`])
-}
-
-/** What is wrong with `value` when it holds no other: a number out of range, or a string that is not well-formed text. */
-function leafProblems(value: unknown, at: string, out: string[]): void {
-  if (typeof value === 'number') {
-    if (!Number.isSafeInteger(value) || value < 0) out.push(`${at} is not an integer from 0 to ${Number.MAX_SAFE_INTEGER}`)
-  } else if (typeof value === 'string' && LONE_SURROGATE.test(value)) out.push(`${at} is not well-formed text`)
-}
-
-function memberNameProblems(value: object, at: string, out: string[]): void {
-  if (isObj(value) && Object.keys(value).some((name) => LONE_SURROGATE.test(name))) {
-    out.push(`${at || 'the block'} holds a member name that is not well-formed text`)
-  }
-}
-
-/**
- * Every number inside `value`, however deep, is an integer from 0 to 2^53 - 1,
- * so no two implementations can write one differently, and every string and
- * member name is well-formed UTF-16, so it has bytes to sign: a lone surrogate
- * has none, and `canonicalJson` refuses it. It walks with a list of its own,
- * so that a value nested thousands deep does not overflow the stack.
- * A value built in memory can also hold itself, which no JSON text can: the
- * walk would never end, so it stops with one problem at the first member that
- * leads back to an object it is still inside of. The same object met on two
- * separate branches leads back to nothing and passes.
- */
-function deepProblems(value: Obj, at: string, out: string[]): void {
-  const inside = new Set<unknown>()
-  // A null path closes its object: it is popped once all that the object holds has been walked.
-  const left: Array<[unknown, string | null]> = [[value, at]]
-  for (let next = left.pop(); next !== undefined; next = left.pop()) {
-    const [x, where] = next
-    if (where === null) inside.delete(x)
-    else if (inside.has(x)) {
-      out.push(`${where} refers to itself`)
-      return
-    } else if (typeof x === 'object' && x !== null) {
-      inside.add(x)
-      left.push([x, null])
-      memberNameProblems(x, where, out)
-      for (const member of membersOf(x, where)) left.push(member)
-    } else leafProblems(x, where, out)
-  }
-}
 
 /** The list at `at` when it is one that holds something, else its problem and no items. */
 function filledList(value: unknown, at: string, out: string[]): unknown[] {
@@ -198,18 +138,6 @@ function bodyProblems(block: Obj, prefix: string, out: string[]): void {
     if (timeOf(block[name]) === null) out.push(`${prefix}${name} is not a time such as 2026-12-23T10:15:00Z`)
   }
   deepProblems(block, prefix.replace(/\.$/, ''), out)
-}
-
-/** What travels beside every signed body: a signature, and the proof of the device that made it. */
-function proofProblems(value: Obj, out: string[]): void {
-  if (!matches(value['sig'], SIGNATURE)) out.push('sig is not 128 lowercase hex characters')
-  const signer = value['signer']
-  if (!isObj(signer)) {
-    out.push('signer is not an object')
-    return
-  }
-  if (!matches(signer['device'], HEX_64)) out.push('signer.device is not 64 lowercase hex characters')
-  if (!isObj(signer['statement'])) out.push('signer.statement is not an object')
 }
 
 /**

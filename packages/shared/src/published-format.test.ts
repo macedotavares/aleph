@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { profileNameProblems, publishedBlockProblems, signedBlockProblems, signedChangeProblems, signedProfileProblems } from './published-format.js'
 
@@ -406,6 +407,14 @@ describe('text that is not well formed', () => {
     expect(signedBlockProblems(signedBlock({ block: block(over) }))).toEqual([])
     expect(signedChangeProblems(signedChange({ change: change(over) }))).toEqual([])
     expect(signedProfileProblems(signedProfile(over))).toEqual([])
+  })
+
+  it('refuses the vectors’ case of a surrogate with no partner', () => {
+    const vectors = JSON.parse(readFileSync(new URL('../fixtures/signed-block-vectors.json', import.meta.url), 'utf8')) as {
+      blocks: Array<{ name: string; text?: string }>
+    }
+    const text = vectors.blocks.find((found) => found.name === 'malformed-surrogate')?.text
+    expect(signedBlockProblems(JSON.parse(text ?? 'null'))).toEqual(['block.content is not well-formed text'])
   })
 })
 

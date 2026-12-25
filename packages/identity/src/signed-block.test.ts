@@ -188,9 +188,9 @@ describe('checkSignedBlock, step 3: the shape and the canonical form', () => {
     expect(checkSignedBlock({ ...signedRow, signer: { device: signedRow.signer.device } }, NONE)).toEqual({ ok: false, reason: 'malformed' })
   })
 
-  it('answers malformed for a body the shape check lets through and that has no canonical form', () => {
-    // A lone surrogate and an undefined member both pass the shape check; without the canonical
-    // form there are no bytes, and the signature check would answer bad-signature.
+  it('answers malformed for a body that has no canonical form', () => {
+    // The shape check refuses a lone surrogate and lets an undefined member through; without the
+    // canonical form there are no bytes, and the signature check would answer bad-signature.
     expect(checkSignedBlock({ ...signedRow, block: { ...row, content: 'Book the \ud800 ferry' } }, NONE)).toEqual({ ok: false, reason: 'malformed' })
     expect(checkSignedBlock({ ...signedRow, block: { ...row, mood: undefined } }, NONE)).toEqual({ ok: false, reason: 'malformed' })
   })
