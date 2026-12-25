@@ -15,7 +15,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "oracle": "tsx scripts/formula-oracle.ts"
+    "oracle": "tsx scripts/formula-oracle.ts",
+    "unicode-table": "tsx scripts/unicode-table.ts"
   },
   "dependencies": {
     "fractional-indexing": "^3.2.0",

@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 916, most imported first.
+Showing 50 of 955, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 271 files
 - `now` (function) packages/shared/src/clock.ts, 125 files
@@ -40,6 +40,7 @@ Showing 50 of 916, most imported first.
 - `TEMPLATE_KIND` (const) packages/shared/src/types/block.ts, 23 files
 - `TaskState` (type) packages/shared/src/types/block.ts, 23 files
 - `formatOrgLink` (function) packages/shared/src/org-label.ts, 23 files
+- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 22 files
 - `PropertyDefinition` (interface) packages/shared/src/types/block.ts, 21 files
 - `ReferenceEntry` (interface) packages/shared/src/types/block.ts, 20 files
 - `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 18 files
@@ -50,17 +51,16 @@ Showing 50 of 916, most imported first.
 - `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 17 files
 - `ValuesMode` (type) packages/shared/src/types/block.ts, 16 files
 - `ERRORS` (const) packages/shared/src/formula/values.ts, 15 files
-- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 15 files
 - `canonicalTagName` (function) packages/shared/src/tag-name.ts, 15 files
 - `labelOf` (function) packages/shared/src/row-text.ts, 15 files
 - `FormulaResult` (type) packages/shared/src/types/formula.ts, 14 files
 - `calendarLabel` (function) packages/shared/src/calendar-names.ts, 14 files
+- `DeviceRemoval` (type) packages/shared/src/types/identity.ts, 13 files
 - `GraphSnapshot` (interface) packages/shared/src/types/snapshot.ts, 13 files
 - `QUOTE_KIND` (const) packages/shared/src/types/block.ts, 13 files
 - `rankByWords` (function) packages/shared/src/search-words.ts, 13 files
 - `FieldAddress` (interface) packages/shared/src/types/block.ts, 12 files
 - `ListWindow` (interface) packages/shared/src/types/list-window.ts, 12 files
-- `WorkspaceStatus` (interface) packages/shared/src/types/workspace.ts, 12 files
 
 ## packages/org
 
