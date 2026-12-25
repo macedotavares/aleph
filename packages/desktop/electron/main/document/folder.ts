@@ -216,6 +216,12 @@ export class DocumentFolder {
     }
   }
 
+  /** Whether a device's facts are there, read or not: on disk, or kept online only (#1952). */
+  hasFacts(device: string): boolean {
+    const path = join(this.dirOf(device), 'device.json')
+    return existsSync(path) || existsSync(cloudPlaceholder(path))
+  }
+
   /** When a device last wrote its file, in ms; null where it wrote none. */
   deviceWrittenAt(device: string): number | null {
     try {
