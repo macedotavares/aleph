@@ -1,12 +1,15 @@
 // What the shape check of every signed document shares: the forms of a key, a
-// signature and an id, the walk over every value of a document, and the check of
-// the proof beside a body. `published-format.ts` and `instance-format.ts` read
-// these, and the package's main entry exports none of them.
+// signature, an id and a word, the walk over every value of a document, and the
+// check of the proof beside a body. `published-format.ts`, `instance-format.ts`
+// and the instance's schema (`instance-api/schemas.ts`) read these, and the
+// package's main entry exports none of them.
 
 export const ID = /^[0-9A-Za-z._:-]{1,128}$/
 /** A public key, and a SHA-256 digest: each is 64 lowercase hex characters. */
 export const HEX_64 = /^[0-9a-f]{64}$/
-const SIGNATURE = /^[0-9a-f]{128}$/
+export const SIGNATURE = /^[0-9a-f]{128}$/
+/** A block's kind, and a field value's type: a lowercase word of at most 32 characters. */
+export const WORD = /^[a-z][a-z0-9-]{0,31}$/
 /** A UTF-16 surrogate with no partner: under the `u` flag a paired one is read as the character it makes. */
 export const LONE_SURROGATE = /[\uD800-\uDFFF]/u
 

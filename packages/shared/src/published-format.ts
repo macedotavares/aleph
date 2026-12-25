@@ -6,13 +6,11 @@
 // field this version does not know is let through, since the signature covers
 // it and a later version may mean something by it.
 
-import { deepProblems, HEX_64, ID, isObj, LONE_SURROGATE, matches, proofProblems, type Obj } from './signed-shape.js'
+import { deepProblems, HEX_64, ID, isObj, LONE_SURROGATE, matches, proofProblems, WORD, type Obj } from './signed-shape.js'
 import { timeOf } from './stamp.js'
 import { BLOCK_VERSION, PROFILE_NAME_CHARS } from './types/published.js'
 import { CONTROL, DEFAULT_IGNORABLE, FORMAT, LINE_SEPARATOR, PARAGRAPH_SEPARATOR, PRIVATE_USE, UNASSIGNED, WHITE_SPACE } from './unicode-17.js'
 
-/** A block's kind, and a field value's type. */
-const WORD = /^[a-z][a-z0-9-]{0,31}$/
 const ROOM = /^[A-Za-z0-9-]{1,80}$/
 const TIMES = ['created_at', 'updated_at', 'published_at'] as const
 

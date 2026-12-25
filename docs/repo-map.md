@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 957, most imported first.
+Showing 50 of 1008, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 268 files
 - `now` (function) packages/shared/src/clock.ts, 124 files
@@ -23,7 +23,7 @@ Showing 50 of 957, most imported first.
 - `Block` (interface) packages/shared/src/types/block.ts, 35 files
 - `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 35 files
 - `newBlockId` (function) packages/shared/src/block-id.ts, 35 files
-- `PrimitiveType` (type) packages/shared/src/types/block.ts, 32 files
+- `PrimitiveType` (type) packages/shared/src/types/block.ts, 33 files
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 30 files
 - `FormulaValue` (type) packages/shared/src/types/formula.ts, 28 files
 - `SearchQuery` (interface) packages/shared/src/types/search.ts, 28 files
@@ -43,9 +43,9 @@ Showing 50 of 957, most imported first.
 - `TEMPLATE_KIND` (const) packages/shared/src/types/block.ts, 22 files
 - `PropertyDefinition` (interface) packages/shared/src/types/block.ts, 21 files
 - `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 18 files
+- `DeviceRemoval` (type) packages/shared/src/types/identity.ts, 18 files
 - `BlockProperty` (interface) packages/shared/src/types/block.ts, 17 files
 - `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 17 files
-- `DeviceRemoval` (type) packages/shared/src/types/identity.ts, 17 files
 - `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 17 files
 - `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 17 files
 - `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 17 files
@@ -58,9 +58,9 @@ Showing 50 of 957, most imported first.
 - `calendarLabel` (function) packages/shared/src/calendar-names.ts, 14 files
 - `GraphSnapshot` (interface) packages/shared/src/types/snapshot.ts, 13 files
 - `QUOTE_KIND` (const) packages/shared/src/types/block.ts, 13 files
+- `SignerProof` (interface) packages/shared/src/types/identity.ts, 13 files
 - `FieldAddress` (interface) packages/shared/src/types/block.ts, 12 files
 - `ListWindow` (interface) packages/shared/src/types/list-window.ts, 12 files
-- `SignerProof` (interface) packages/shared/src/types/identity.ts, 12 files
 
 ## packages/org
 
