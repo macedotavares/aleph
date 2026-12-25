@@ -1683,6 +1683,468 @@
       },
       "removals": [],
       "expect": "malformed"
+    },
+    {
+      "name": "parts",
+      "says": "A code block with a note, a ticked task box, two tags, an icon and a header.",
+      "signed": {
+        "block": {
+          "v": 1,
+          "id": "019b4f2a-7c00-7000-8000-000000000006",
+          "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "content": "for (const stop of route) {\n\tvisit(stop)\n}",
+          "kind": "code",
+          "note": "Runs before the ferry leaves",
+          "task": "done",
+          "tags": [
+            "ferry",
+            "script"
+          ],
+          "icon": "🧭",
+          "code_header": "js :tangle route.js",
+          "created_at": "2026-12-10T09:00:00Z",
+          "updated_at": "2026-12-10T09:30:00Z",
+          "published_at": "2026-12-23T10:15:00Z"
+        },
+        "sig": "bd2095e95bcda7abd67cb97ef0ff9bf5875da25a875d018031ddd71c76a93bd6f2eea3248742d39fe2c304fdaba6290b8661525c389a050ad2ddbebb57a9710f",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "ok",
+      "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+      "signer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+      "fingerprint": "998963b8f94ebeb8ebb54f85f95740715b8806c7dbca0ab9beb9c7a681a9676c",
+      "canonical_hex": "7b22617574686f72223a2230616538636366323338346635623331393263323766306362346136653831313961656530666432636562383535376436623532343063306638616339303133222c22636f64655f686561646572223a226a73203a74616e676c6520726f7574652e6a73222c22636f6e74656e74223a22666f722028636f6e73742073746f70206f6620726f75746529207b5c6e5c7476697369742873746f70295c6e7d222c22637265617465645f6174223a22323032362d31322d31305430393a30303a30305a222c2269636f6e223a22f09fa7ad222c226964223a2230313962346632612d376330302d373030302d383030302d303030303030303030303036222c226b696e64223a22636f6465222c226e6f7465223a2252756e73206265666f726520746865206665727279206c6561766573222c227075626c69736865645f6174223a22323032362d31322d32335431303a31353a30305a222c2274616773223a5b226665727279222c22736372697074225d2c227461736b223a22646f6e65222c22757064617465645f6174223a22323032362d31322d31305430393a33303a30305a222c2276223a317d"
+    },
+    {
+      "name": "parts-longest",
+      "says": "A tag of 128 emoji, an icon of 32 and a header of 200, each at its longest: a length counts code points, and each of these emoji is two UTF-16 units.",
+      "signed": {
+        "block": {
+          "v": 1,
+          "id": "019b4f2a-7c00-7000-8000-000000000006",
+          "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "content": "for (const stop of route) {\n\tvisit(stop)\n}",
+          "kind": "code",
+          "tags": [
+            "🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊"
+          ],
+          "icon": "🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭",
+          "code_header": "🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢",
+          "created_at": "2026-12-10T09:00:00Z",
+          "updated_at": "2026-12-10T09:30:00Z",
+          "published_at": "2026-12-23T10:15:00Z"
+        },
+        "sig": "1b8fd63ff850dc3931480932109db58febaf14fe262a53acba76b65caa6f8e8c82330b2556c447f1b65e3232cad853533fb292846eab9e5d0b1ca4abdf05b20b",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "ok",
+      "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+      "signer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+      "fingerprint": "3577d86152cde110aef1b4bf57e5bc191691d9bc4c4bb44b97e02fafdbb5ad83",
+      "canonical_hex": "7b22617574686f72223a2230616538636366323338346635623331393263323766306362346136653831313961656530666432636562383535376436623532343063306638616339303133222c22636f64655f686561646572223a22f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2f09f9aa2222c22636f6e74656e74223a22666f722028636f6e73742073746f70206f6620726f75746529207b5c6e5c7476697369742873746f70295c6e7d222c22637265617465645f6174223a22323032362d31322d31305430393a30303a30305a222c2269636f6e223a22f09fa7adf09fa7adf09fa7adf09fa7adf09fa7adf09fa7adf09fa7adf09fa7adf09fa7adf09fa7adf09fa7adf09fa7adf09fa7adf09fa7adf09fa7adf09fa7adf09fa7adf09fa7adf09fa7adf09fa7adf09fa7adf09fa7adf09fa7adf09fa7adf09fa7adf09fa7adf09fa7adf09fa7adf09fa7adf09fa7adf09fa7adf09fa7ad222c226964223a2230313962346632612d376330302d373030302d383030302d303030303030303030303036222c226b696e64223a22636f6465222c227075626c69736865645f6174223a22323032362d31322d32335431303a31353a30305a222c2274616773223a5b22f09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8af09f8c8a225d2c22757064617465645f6174223a22323032362d31322d31305430393a33303a30305a222c2276223a317d"
+    },
+    {
+      "name": "malformed-note-empty",
+      "says": "An empty note, which is left out instead.",
+      "signed": {
+        "block": {
+          "v": 1,
+          "id": "019b4f2a-7c00-7000-8000-000000000006",
+          "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "content": "for (const stop of route) {\n\tvisit(stop)\n}",
+          "kind": "code",
+          "note": "",
+          "task": "done",
+          "tags": [
+            "ferry",
+            "script"
+          ],
+          "icon": "🧭",
+          "code_header": "js :tangle route.js",
+          "created_at": "2026-12-10T09:00:00Z",
+          "updated_at": "2026-12-10T09:30:00Z",
+          "published_at": "2026-12-23T10:15:00Z"
+        },
+        "sig": "013b710978cdbe8f7c4a35eb7de2d2e095dd2b09c9c4300fe7d9ed5be01ece87a36543bb3ad0115a37325ca30916cc785a45f4e8fa68a248f7ecc49985eee90d",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "malformed"
+    },
+    {
+      "name": "malformed-note-long",
+      "says": "A note of 4,001 characters.",
+      "signed": {
+        "block": {
+          "v": 1,
+          "id": "019b4f2a-7c00-7000-8000-000000000006",
+          "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "content": "for (const stop of route) {\n\tvisit(stop)\n}",
+          "kind": "code",
+          "note": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "task": "done",
+          "tags": [
+            "ferry",
+            "script"
+          ],
+          "icon": "🧭",
+          "code_header": "js :tangle route.js",
+          "created_at": "2026-12-10T09:00:00Z",
+          "updated_at": "2026-12-10T09:30:00Z",
+          "published_at": "2026-12-23T10:15:00Z"
+        },
+        "sig": "6e8ac8e01e5fd746c3c29f85a9b53f96e4708197914b7e422f1c0549dbb11afeb95535d2d72bbfb382ca796af95a48862c1390642a44390a8abd4f4e89f5ae00",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "malformed"
+    },
+    {
+      "name": "malformed-note-line-break",
+      "says": "A note with a line break.",
+      "signed": {
+        "block": {
+          "v": 1,
+          "id": "019b4f2a-7c00-7000-8000-000000000006",
+          "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "content": "for (const stop of route) {\n\tvisit(stop)\n}",
+          "kind": "code",
+          "note": "Runs before\nthe ferry leaves",
+          "task": "done",
+          "tags": [
+            "ferry",
+            "script"
+          ],
+          "icon": "🧭",
+          "code_header": "js :tangle route.js",
+          "created_at": "2026-12-10T09:00:00Z",
+          "updated_at": "2026-12-10T09:30:00Z",
+          "published_at": "2026-12-23T10:15:00Z"
+        },
+        "sig": "b115132df20eea8c242c5e14dd5149b5135ece0624b86f9463f79074ade1469020e4c9cc33c8147bd9f176f2dedcd1b6c6e880a508aaf8db52982d406ded680a",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "malformed"
+    },
+    {
+      "name": "malformed-task",
+      "says": "A task of maybe, which is neither todo nor done.",
+      "signed": {
+        "block": {
+          "v": 1,
+          "id": "019b4f2a-7c00-7000-8000-000000000006",
+          "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "content": "for (const stop of route) {\n\tvisit(stop)\n}",
+          "kind": "code",
+          "note": "Runs before the ferry leaves",
+          "task": "maybe",
+          "tags": [
+            "ferry",
+            "script"
+          ],
+          "icon": "🧭",
+          "code_header": "js :tangle route.js",
+          "created_at": "2026-12-10T09:00:00Z",
+          "updated_at": "2026-12-10T09:30:00Z",
+          "published_at": "2026-12-23T10:15:00Z"
+        },
+        "sig": "51aea130492f2feeea77f0d54632bc5ae6faffd9dcc9bc1273e7dda1ca28598af51dcfffb38dcbc843dbf5ef0ca6cc0dcefe40af932d0640d321f4fa35f4c001",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "malformed"
+    },
+    {
+      "name": "malformed-tag-long",
+      "says": "A tag of 129 characters.",
+      "signed": {
+        "block": {
+          "v": 1,
+          "id": "019b4f2a-7c00-7000-8000-000000000006",
+          "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "content": "for (const stop of route) {\n\tvisit(stop)\n}",
+          "kind": "code",
+          "note": "Runs before the ferry leaves",
+          "task": "done",
+          "tags": [
+            "ferry",
+            "ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt"
+          ],
+          "icon": "🧭",
+          "code_header": "js :tangle route.js",
+          "created_at": "2026-12-10T09:00:00Z",
+          "updated_at": "2026-12-10T09:30:00Z",
+          "published_at": "2026-12-23T10:15:00Z"
+        },
+        "sig": "b8c2aa0218e7390803cb3171d9cffb176b4ba6e587e4e0a8a37a654c3bf2b2365e08f5fb1e7968e6e9939b6a8f37ed39667cb7b18392aefde5df2e4795ac0409",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "malformed"
+    },
+    {
+      "name": "malformed-tag-twice",
+      "says": "One tag listed twice.",
+      "signed": {
+        "block": {
+          "v": 1,
+          "id": "019b4f2a-7c00-7000-8000-000000000006",
+          "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "content": "for (const stop of route) {\n\tvisit(stop)\n}",
+          "kind": "code",
+          "note": "Runs before the ferry leaves",
+          "task": "done",
+          "tags": [
+            "ferry",
+            "script",
+            "ferry"
+          ],
+          "icon": "🧭",
+          "code_header": "js :tangle route.js",
+          "created_at": "2026-12-10T09:00:00Z",
+          "updated_at": "2026-12-10T09:30:00Z",
+          "published_at": "2026-12-23T10:15:00Z"
+        },
+        "sig": "bf025a144ade3d58c93615a030c2fccdf6e381e1c5c2aa955c4f226403edf1290bd39cf801309df968cec6c203da10bd64c108abebcdb47183e913473bd33109",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "malformed"
+    },
+    {
+      "name": "malformed-icon-long",
+      "says": "An icon of 33 emoji.",
+      "signed": {
+        "block": {
+          "v": 1,
+          "id": "019b4f2a-7c00-7000-8000-000000000006",
+          "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "content": "for (const stop of route) {\n\tvisit(stop)\n}",
+          "kind": "code",
+          "note": "Runs before the ferry leaves",
+          "task": "done",
+          "tags": [
+            "ferry",
+            "script"
+          ],
+          "icon": "🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭",
+          "code_header": "js :tangle route.js",
+          "created_at": "2026-12-10T09:00:00Z",
+          "updated_at": "2026-12-10T09:30:00Z",
+          "published_at": "2026-12-23T10:15:00Z"
+        },
+        "sig": "5a72baee53a8ad2c96fdc3fc282e56078fa16c90f489f6caf3995fd76e821492b2d44f57099be4d1070731fad15a9f417a2de6e73facec4cd9caa175cdb02f00",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "malformed"
+    },
+    {
+      "name": "malformed-icon-space",
+      "says": "An icon with a no-break space between two emoji, which is white space.",
+      "signed": {
+        "block": {
+          "v": 1,
+          "id": "019b4f2a-7c00-7000-8000-000000000006",
+          "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "content": "for (const stop of route) {\n\tvisit(stop)\n}",
+          "kind": "code",
+          "note": "Runs before the ferry leaves",
+          "task": "done",
+          "tags": [
+            "ferry",
+            "script"
+          ],
+          "icon": "🧭\u00a0🗺",
+          "code_header": "js :tangle route.js",
+          "created_at": "2026-12-10T09:00:00Z",
+          "updated_at": "2026-12-10T09:30:00Z",
+          "published_at": "2026-12-23T10:15:00Z"
+        },
+        "sig": "05b17bb96a72807a9ed5a37b472aa1811bd8e8195ddaa79a59914e3c374126fbca34e5175d9bc604900748c267297241d97e2b4f2a407ce0346bd3c67d371906",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "malformed"
+    },
+    {
+      "name": "malformed-header-long",
+      "says": "A code header of 201 characters.",
+      "signed": {
+        "block": {
+          "v": 1,
+          "id": "019b4f2a-7c00-7000-8000-000000000006",
+          "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "content": "for (const stop of route) {\n\tvisit(stop)\n}",
+          "kind": "code",
+          "note": "Runs before the ferry leaves",
+          "task": "done",
+          "tags": [
+            "ferry",
+            "script"
+          ],
+          "icon": "🧭",
+          "code_header": "hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh",
+          "created_at": "2026-12-10T09:00:00Z",
+          "updated_at": "2026-12-10T09:30:00Z",
+          "published_at": "2026-12-23T10:15:00Z"
+        },
+        "sig": "a987a6d2ade2ede4056bf9ef0b2a1351be81e21664b0f27c95f8c8a5d31238883881faaac4beb88d81d8e0f312dd602d638f1fe916278688d00342cd4bbf8903",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "malformed"
+    },
+    {
+      "name": "malformed-header-line-break",
+      "says": "A code header with a line separator (U+2028), which is a line break.",
+      "signed": {
+        "block": {
+          "v": 1,
+          "id": "019b4f2a-7c00-7000-8000-000000000006",
+          "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "content": "for (const stop of route) {\n\tvisit(stop)\n}",
+          "kind": "code",
+          "note": "Runs before the ferry leaves",
+          "task": "done",
+          "tags": [
+            "ferry",
+            "script"
+          ],
+          "icon": "🧭",
+          "code_header": "js\u2028:tangle route.js",
+          "created_at": "2026-12-10T09:00:00Z",
+          "updated_at": "2026-12-10T09:30:00Z",
+          "published_at": "2026-12-23T10:15:00Z"
+        },
+        "sig": "db1038af91ac8b80c87aed38e6af16448bb1e476cb7c6072e26a5e84bd072c4da95809efd2fb55430861ac2521e706d24f7719ddd6ec25d5cc877ef1479a3d01",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "malformed"
     }
   ],
   "changes": [

@@ -33,12 +33,20 @@ function block(over: Json = {}): Json {
         ],
       },
     ],
+    note: 'Lent by a friend',
+    task: 'done',
+    tags: ['book', 'travel'],
+    icon: '📘',
+    code_header: 'js :tangle shelf.js',
     created_at: '2026-12-10T09:00:00Z',
     updated_at: '2026-12-10T09:30:00Z',
     published_at: '2026-12-23T10:15:00Z',
     ...over,
   }
 }
+
+/** The fields a body may leave out. */
+const OPTIONAL = ['kind', 'children', 'properties', 'note', 'task', 'tags', 'icon', 'code_header']
 
 const statement = (over: Json = {}): Json => ({ v: 1, purpose: 'device', issuer: KEY, subject: KEY, issued_at: '2026-12-01T09:00:00Z', sig: SIG, ...over })
 const signer = (over: Json = {}): Json => ({ device: KEY, statement: statement(), ...over })
@@ -63,7 +71,7 @@ describe('publishedBlockProblems', () => {
   })
 
   it('passes a block with none of the optional fields', () => {
-    expect(publishedBlockProblems(without(without(without(block(), 'kind'), 'children'), 'properties'))).toEqual([])
+    expect(publishedBlockProblems(OPTIONAL.reduce(without, block()))).toEqual([])
   })
 
   it.each([null, 'a block', [block()], 7])('gives one problem for %j, and does not throw', (value) => {
@@ -210,7 +218,7 @@ describe('publishedBlockProblems', () => {
     })
   })
 
-  it.each(['v', 'id', 'author', 'content', 'kind', 'children', 'properties', 'created_at', 'updated_at', 'published_at'])('refuses a %s of null', (name) => {
+  it.each(['v', 'id', 'author', 'content', ...OPTIONAL, 'created_at', 'updated_at', 'published_at'])('refuses a %s of null', (name) => {
     expect(blockFields({ [name]: null })).toContain(name)
   })
 
@@ -239,6 +247,105 @@ describe('publishedBlockProblems', () => {
   it('lets a field it does not know through, in the body, a property and a value', () => {
     const properties = [{ name: 'rating', note: 'new', values: [{ type: 'free', raw: 'a', weight: 2 }] }]
     expect(publishedBlockProblems(block({ mood: 'calm', extra: { nested: [true, null, 'a'] }, properties }))).toEqual([])
+  })
+})
+
+describe('publishedBlockProblems, the row’s five further parts', () => {
+  /** The sentences for a block with `over` in place of its parts. */
+  const sentences = (over: Json): string[] => publishedBlockProblems(block(over))
+  const LINE_BREAKS = ['\n', '\v', '\f', '\r', '\u0085', '\u2028', '\u2029']
+
+  it('passes a block with all five', () => {
+    expect(sentences({})).toEqual([])
+  })
+
+  it('refuses a note with a line break, naming the rule', () => {
+    expect(sentences({ note: 'Lent by\na friend' })).toEqual(['note holds a line break'])
+  })
+
+  it.each(LINE_BREAKS)('refuses %j in a note and in a code header, as a line break', (character) => {
+    expect(sentences({ note: `Lent${character}by a friend`, code_header: `js${character}:tangle shelf.js` })).toEqual([
+      'note holds a line break',
+      'code_header holds a line break',
+    ])
+  })
+
+  it('refuses a task of maybe, naming the rule', () => {
+    expect(sentences({ task: 'maybe' })).toEqual(['task is not todo or done'])
+  })
+
+  it.each(['todo', 'done'])('passes a task of %j', (task) => {
+    expect(sentences({ task })).toEqual([])
+  })
+
+  it.each(['Done', '', 1, true])('refuses a task of %j', (task) => {
+    expect(sentences({ task })).toEqual(['task is not todo or done'])
+  })
+
+  it('refuses a tag listed twice, naming the rule', () => {
+    expect(sentences({ tags: ['book', 'travel', 'book'] })).toEqual(['tags[2] is a tag listed twice'])
+  })
+
+  it('refuses an icon with a space, naming the rule', () => {
+    expect(sentences({ icon: '📘 📗' })).toEqual(['icon holds white space'])
+  })
+
+  it.each(['\u00a0', '\t', '\u3000', '\n'])('refuses an icon holding %j, which is white space', (space) => {
+    expect(sentences({ icon: `📘${space}📗` })).toEqual(['icon holds white space'])
+  })
+
+  it('passes an icon of an emoji sequence with a joiner and a variation selector', () => {
+    expect(sentences({ icon: '\u{1F3F3}\uFE0F\u200D\u{1F308}' })).toEqual([])
+  })
+
+  it('refuses a code header of 201 characters, naming the rule', () => {
+    expect(sentences({ code_header: 'h'.repeat(201) })).toEqual(['code_header is not 1 to 200 characters'])
+  })
+
+  it.each<[string, number]>([
+    ['note', 4000],
+    ['icon', 32],
+    ['code_header', 200],
+  ])('passes a %s of %i characters, and refuses one more or an empty one', (name, most) => {
+    expect(sentences({ [name]: 'a'.repeat(most) })).toEqual([])
+    expect(sentences({ [name]: 'a'.repeat(most + 1) })).toEqual([`${name} is not 1 to ${most} characters`])
+    expect(sentences({ [name]: '' })).toEqual([`${name} is not 1 to ${most} characters`])
+  })
+
+  it('passes a tag of 128 characters, and refuses one more or an empty one', () => {
+    expect(sentences({ tags: ['t'.repeat(128)] })).toEqual([])
+    expect(sentences({ tags: ['book', 't'.repeat(129)] })).toEqual(['tags[1] is not 1 to 128 characters'])
+    expect(sentences({ tags: [''] })).toEqual(['tags[0] is not 1 to 128 characters'])
+  })
+
+  it('counts a length in code points, so an emoji outside the basic plane counts once', () => {
+    const wave = '🌊'
+    expect(sentences({ note: wave.repeat(4000), tags: [wave.repeat(128)], icon: wave.repeat(32), code_header: wave.repeat(200) })).toEqual([])
+    expect(sentences({ note: wave.repeat(4001), tags: [wave.repeat(129)], icon: wave.repeat(33), code_header: wave.repeat(201) })).toEqual([
+      'note is not 1 to 4000 characters',
+      'tags[0] is not 1 to 128 characters',
+      'icon is not 1 to 32 characters',
+      'code_header is not 1 to 200 characters',
+    ])
+  })
+
+  it.each([
+    ['note', 4],
+    ['icon', ['📘']],
+    ['code_header', { language: 'js' }],
+  ])('refuses a %s of %j, which is not a string', (name, value) => {
+    expect(sentences({ [name]: value })).toEqual([`${name} is not a string`])
+  })
+
+  it('refuses tags that are not a list, an empty list and a tag that is not a string', () => {
+    expect(sentences({ tags: 'book' })).toEqual(['tags is not a list'])
+    expect(sentences({ tags: [] })).toEqual(['tags is an empty list, which is left out instead'])
+    expect(sentences({ tags: ['book', 7] })).toEqual(['tags[1] is not a string'])
+  })
+
+  it('names each part inside a signed block', () => {
+    const body = block({ note: 'a\nb', task: 'maybe', tags: ['x', 'x'], icon: 'a b', code_header: '' })
+    expect(fields(signedBlockProblems(signedBlock({ block: body })))).toEqual(['block.note', 'block.task', 'block.tags[1]', 'block.icon', 'block.code_header'])
   })
 })
 

@@ -681,7 +681,7 @@ The cases hold every reason of the three checks.
 A second implementation runs each case's check with its `removals`, compares the
 verdict with `expect`, and for a case that passes compares `author`, `signer`,
 `fingerprint`, `canonical_hex` and `signing_hex`. It checks the signatures in the
-file, and it doesn't have to make the same ones. The 42 block cases and the 44
+file, and it doesn't have to make the same ones. The 54 block cases and the 44
 card cases of `signed-block-vectors.json` hold the other two documents, and
 [signed-block.md](signed-block.md) says how to use them. The routes are
 described by [instance-api.json](instance-api.json), and the reference tests send

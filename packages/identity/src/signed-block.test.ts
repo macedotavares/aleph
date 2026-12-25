@@ -110,6 +110,58 @@ describe('publishedBlock', () => {
   })
 })
 
+describe('publishedBlock, the row’s five further parts', () => {
+  const book = { id: '019b4f2a-7c00-7000-8000-00000000000a', author: ANA, content: 'The harbour guide', ...times }
+  const parts = { note: 'Lent by a friend', task: 'done', tags: ['book', 'travel'], icon: '📘', codeHeader: 'js :tangle shelf.js' } as const
+
+  it('writes all five, and the body signs and passes the check', () => {
+    const block = publishedBlock({ ...book, ...parts })
+    expect(block).toMatchObject({ note: 'Lent by a friend', task: 'done', tags: ['book', 'travel'], icon: '📘', code_header: 'js :tangle shelf.js' })
+    expect(checkSignedBlock(signBlock(block, anaDesktop, anaDesktopProof), NONE)).toEqual({
+      ok: true,
+      author: ANA,
+      signer: ANA,
+      device: publicKeyOf(anaDesktop),
+      fingerprint: fingerprintOf(block),
+    })
+  })
+
+  it.each<[string, object]>([
+    ['note', { note: null }],
+    ['note', { note: '' }],
+    ['task', { task: null }],
+    ['tags', { tags: [] }],
+    ['icon', { icon: null }],
+    ['icon', { icon: '' }],
+    ['code_header', { codeHeader: null }],
+    ['code_header', { codeHeader: '' }],
+  ])('leaves out %s when it is empty: %j', (name, empty) => {
+    const block = publishedBlock({ ...book, ...parts, ...empty })
+    // The seven fields every body has, and the four other parts.
+    expect(name in block).toBe(false)
+    expect(Object.keys(block)).toHaveLength(11)
+  })
+
+  it.each<[object, string]>([
+    [{ note: 'Lent by\na friend' }, 'note holds a line break'],
+    [{ task: 'maybe' }, 'task is not todo or done'],
+    [{ tags: ['book', 'travel', 'book'] }, 'tags[2] is a tag listed twice'],
+    [{ icon: '📘 📗' }, 'icon holds white space'],
+    [{ codeHeader: 'h'.repeat(201) }, 'code_header is not 1 to 200 characters'],
+  ])('throws for %j, with the sentence that names the rule', (over, sentence) => {
+    expect(() => publishedBlock({ ...book, ...parts, ...over })).toThrow(`publishedBlock: ${sentence}.`)
+  })
+
+  it('makes a body with none of the five, or with each empty, of the bytes it had before they joined the format', () => {
+    // The canonical text written out by hand, as `fingerprintOf`'s test writes it.
+    const canonical =
+      `{"author":"${ANA}","content":"Book the ferry","created_at":"2026-12-10T09:00:00Z","id":"019b4f2a-7c00-7000-8000-000000000001",` +
+      `"published_at":"2026-12-23T10:15:00Z","updated_at":"2026-12-10T09:30:00Z","v":1}`
+    const empty = publishedBlock({ id: row.id, author: ANA, content: row.content, note: '', task: null, tags: [], icon: null, codeHeader: '', ...times })
+    expect([fingerprintOf(row), fingerprintOf(empty)]).toEqual([sha256(canonical), sha256(canonical)])
+  })
+})
+
 describe('fingerprintOf', () => {
   it('is the SHA-256 of the body’s canonical JSON, whatever order its fields were given in', () => {
     const reordered = JSON.parse(

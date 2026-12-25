@@ -35,6 +35,11 @@ interface PublishedBlockInput {
   kind?: string | null
   children?: readonly string[]
   properties?: ReadonlyArray<{ name: string; values: readonly ValueInput[] }>
+  note?: string | null
+  task?: 'todo' | 'done' | null
+  tags?: readonly string[]
+  icon?: string | null
+  codeHeader?: string | null
   createdAt: number
   updatedAt: number
   publishedAt: number
@@ -44,12 +49,27 @@ function publishedValue({ type, raw, refBlockId }: ValueInput): PublishedValue {
   return typeof refBlockId === 'string' && refBlockId !== '' ? { type, raw, refBlockId } : { type, raw }
 }
 
+/** The row's five further parts (Q1 of docs/plans/n4-publish.md). */
+type BlockParts = Pick<PublishedBlock, 'note' | 'task' | 'tags' | 'icon' | 'code_header'>
+
+/** The row's further parts that say something: a null part, an empty text and an empty list of tags are left out. */
+function partsOf({ note, task, tags, icon, codeHeader }: PublishedBlockInput): BlockParts {
+  const parts: BlockParts = {}
+  if (note != null && note !== '') parts.note = note
+  if (task != null) parts.task = task
+  if (tags !== undefined && tags.length > 0) parts.tags = [...tags]
+  if (icon != null && icon !== '') parts.icon = icon
+  if (codeHeader != null && codeHeader !== '') parts.code_header = codeHeader
+  return parts
+}
+
 /**
  * A block's body as every app writes it, so that two apps publishing the same row make the
  * same bytes and one version has one fingerprint. A field that says nothing is left out:
- * an empty or null `kind`, an empty `children`, a property with no values, and `properties`
- * when none is left. Each time is cut down to the whole second. Throws an `Error` that lists
- * the shape check's problems when the result has any.
+ * an empty or null `kind`, an empty `children`, a property with no values, `properties`
+ * when none is left, and a null or empty `note`, `task`, `tags`, `icon` or `codeHeader`.
+ * Each time is cut down to the whole second. Throws an `Error` that lists the shape check's
+ * problems when the result has any.
  */
 export function publishedBlock(input: PublishedBlockInput): PublishedBlock {
   const properties: PublishedProperty[] = (input.properties ?? [])
@@ -63,6 +83,7 @@ export function publishedBlock(input: PublishedBlockInput): PublishedBlock {
     ...(input.kind == null || input.kind === '' ? {} : { kind: input.kind }),
     ...(input.children === undefined || input.children.length === 0 ? {} : { children: [...input.children] }),
     ...(properties.length === 0 ? {} : { properties }),
+    ...partsOf(input),
     created_at: stampOf(input.createdAt),
     updated_at: stampOf(input.updatedAt),
     published_at: stampOf(input.publishedAt),

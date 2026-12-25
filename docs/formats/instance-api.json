@@ -1943,6 +1943,30 @@
               "$ref": "#/components/schemas/PublishedProperty"
             }
           },
+          "note": {
+            "type": "string",
+            "minLength": 1
+          },
+          "task": {
+            "type": "string",
+            "enum": ["todo", "done"]
+          },
+          "tags": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "icon": {
+            "type": "string",
+            "minLength": 1
+          },
+          "code_header": {
+            "type": "string",
+            "minLength": 1
+          },
           "created_at": {
             "type": "string",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
@@ -1958,7 +1982,7 @@
         },
         "required": ["v", "id", "author", "content", "created_at", "updated_at", "published_at"],
         "additionalProperties": {},
-        "description": "The body a block's signature and fingerprint cover, every field of it, unknown ones included. Beyond this schema, every number in it is an integer from 0 to 2^53 - 1, every string is well-formed text and every time names a date that exists. No child is listed twice."
+        "description": "The body a block's signature and fingerprint cover, every field of it, unknown ones included. Beyond this schema, every number in it is an integer from 0 to 2^53 - 1, every string is well-formed text and every time names a date that exists. No child or tag is listed twice. A note holds at most 4,000 characters, a tag 128, an icon 32 and a code header 200, each counted in Unicode code points. A note and a code header hold no line break, and an icon holds no white space."
       },
       "SignedBlock": {
         "description": "A block as it travels: the body, a device signature, the proof of that device and, for another key, the grant. See docs/formats/signed-block.md.",

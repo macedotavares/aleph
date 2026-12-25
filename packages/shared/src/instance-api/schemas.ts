@@ -9,7 +9,7 @@
 
 import { z } from 'zod'
 import { DOMAIN, HANDLE_NAME, handleClaimProblems, handleReleaseProblems, statementProblems, tombstoneProblems } from '../instance-format.js'
-import { profileNameProblems, signedBlockProblems, signedProfileProblems } from '../published-format.js'
+import { BLOCK_PART_CHARS, profileNameProblems, signedBlockProblems, signedProfileProblems } from '../published-format.js'
 import { HEX_64, ID, SIGNATURE, WORD } from '../signed-shape.js'
 import { STAMP } from '../stamp.js'
 import type { PrimitiveType } from '../types/block.js'
@@ -143,6 +143,15 @@ export const publishedBlock = describes<PublishedBlock>()(
     kind: word.exactOptional(),
     children: z.array(blockId).min(1).exactOptional(),
     properties: z.array(publishedProperty).min(1).exactOptional(),
+    // The most a part holds is counted in code points, and `.max` counts UTF-16 units, so the
+    // most is left to the shape check, which `signedBlock` runs, and told in BEYOND_PARTS. With
+    // `.max`, an answer holding a tag of 128 emoji, which every reader accepts, would be refused
+    // here: the vector `parts-longest` holds this.
+    note: z.string().min(1).exactOptional(),
+    task: z.enum(['todo', 'done']).exactOptional(),
+    tags: z.array(z.string().min(1)).min(1).exactOptional(),
+    icon: z.string().min(1).exactOptional(),
+    code_header: z.string().min(1).exactOptional(),
     created_at: time,
     updated_at: time,
     published_at: time,
@@ -307,6 +316,11 @@ apiSchemas.add(grantPurpose, {
 /** The rules of a signed document that JSON Schema can't state, told to whoever reads the document alone. */
 const BEYOND =
   'Beyond this schema, every number in it is an integer from 0 to 2^53 - 1, every string is well-formed text and every time names a date that exists.'
+/** The rules of a block's further parts that this schema leaves to the shape check. */
+const BEYOND_PARTS =
+  `A note holds at most ${BLOCK_PART_CHARS.note.toLocaleString('en')} characters, a tag ${BLOCK_PART_CHARS.tags}, ` +
+  `an icon ${BLOCK_PART_CHARS.icon} and a code header ${BLOCK_PART_CHARS.code_header}, each counted in Unicode code points. ` +
+  'A note and a code header hold no line break, and an icon holds no white space.'
 
 const COMPONENTS: ReadonlyArray<[z.ZodType, string, string]> = [
   [statement, 'Statement', "A claim by a person's key about another key, signed by the person's key."],
@@ -319,7 +333,7 @@ const COMPONENTS: ReadonlyArray<[z.ZodType, string, string]> = [
   [
     publishedBlock,
     'PublishedBlock',
-    `The body a block's signature and fingerprint cover, every field of it, unknown ones included. ${BEYOND} No child is listed twice.`,
+    `The body a block's signature and fingerprint cover, every field of it, unknown ones included. ${BEYOND} No child or tag is listed twice. ${BEYOND_PARTS}`,
   ],
   [
     signedBlock,

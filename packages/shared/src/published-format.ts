@@ -28,6 +28,17 @@ const ROOM = /^[A-Za-z0-9-]{1,80}$/
 const TIMES = ['created_at', 'updated_at', 'published_at'] as const
 
 /**
+ * The most characters each of a row's further parts holds (Q1 of docs/plans/n4-publish.md), each
+ * tag for `tags`. They are counted in code points, as a name's are, so an emoji outside the basic
+ * plane counts once in every language. Each part holds one character at least.
+ */
+export const BLOCK_PART_CHARS = { note: 4000, tags: 128, icon: 32, code_header: 200 } as const
+/** The task box's two states. */
+const TASKS: readonly unknown[] = ['todo', 'done']
+/** A line break: line feed, vertical tab, form feed, carriage return, next line, and the line and paragraph separators. */
+const LINE_BREAK = /[\n\v\f\r\u0085\u2028\u2029]/
+
+/**
  * The Unicode version whose character data the name's rules read. It comes from the table in
  * `unicode-17.ts` and never from the engine, so every reader refuses the same names. NFC is
  * the one thing still read from the engine, and Unicode's stability policy keeps the NFC form
@@ -102,6 +113,8 @@ const PRIVATE_USE_CHARACTER = new RegExp(`[${classOf(PRIVATE_USE)}]`, 'u')
 /** White space by Unicode's own list, at a name's start or end. */
 const WHITE_AT_EDGE = new RegExp(`^[${WHITE}]|[${WHITE}]$`, 'u')
 const WHITE_TWICE = new RegExp(`[${WHITE}]{2}`, 'u')
+/** White space by Unicode's own list, anywhere. */
+const WHITE_ANYWHERE = new RegExp(`[${WHITE}]`, 'u')
 /** The @, and the two characters that look like it: the small one (U+FE6B) and the fullwidth one (U+FF20). */
 const AT_SIGN = /[@\uFE6B\uFF20]/u
 
@@ -113,13 +126,65 @@ function filledList(value: unknown, at: string, out: string[]): unknown[] {
   return []
 }
 
-function childrenProblems(children: unknown, at: string, out: string[]): void {
+/**
+ * The list at `at`, each member judged by `member`, which answers whether the member is well
+ * formed, and no well-formed member listed twice. `what` names one member in that sentence.
+ */
+function onceEachProblems(list: unknown, at: string, what: string, member: (value: unknown, at: string) => boolean, out: string[]): void {
   const seen = new Set<unknown>()
-  for (const [i, id] of filledList(children, at, out).entries()) {
-    if (!matches(id, ID)) out.push(idSentence(id, `${at}[${i}]`, 'is not an id'))
-    else if (seen.has(id)) out.push(`${at}[${i}] is a child listed twice`)
-    seen.add(id)
+  for (const [i, value] of filledList(list, at, out).entries()) {
+    if (member(value, `${at}[${i}]`) && seen.has(value)) out.push(`${at}[${i}] is ${what} listed twice`)
+    seen.add(value)
   }
+}
+
+function childrenProblems(children: unknown, at: string, out: string[]): void {
+  const isId = (id: unknown, where: string): boolean => {
+    if (matches(id, ID)) return true
+    out.push(idSentence(id, where, 'is not an id'))
+    return false
+  }
+  onceEachProblems(children, at, 'a child', isId, out)
+}
+
+/** How many characters `text` holds, counted in code points: a string's iterator walks code points, and its length counts UTF-16 units. */
+function codePoints(text: string): number {
+  let chars = 0
+  for (const _point of text) chars++
+  return chars
+}
+
+/** The text at `at` when it is a string, with a problem when it holds fewer than 1 or more than `most` characters; else its problem and null. */
+function textOf(value: unknown, at: string, most: number, out: string[]): string | null {
+  if (typeof value !== 'string') {
+    out.push(`${at} is not a string`)
+    return null
+  }
+  const chars = codePoints(value)
+  if (chars < 1 || chars > most) out.push(`${at} is not 1 to ${most} characters`)
+  return value
+}
+
+/** A text part that holds one line: `note` and `code_header`. */
+function lineProblems(value: unknown, at: string, most: number, out: string[]): void {
+  const text = textOf(value, at, most, out)
+  if (text !== null && LINE_BREAK.test(text)) out.push(`${at} holds a line break`)
+}
+
+/** The row's five further parts, each optional, as `bodyProblems` names its fields. */
+function partProblems(block: Obj, prefix: string, out: string[]): void {
+  const { note, task, tags, icon, code_header: header } = block
+  if (note !== undefined) lineProblems(note, `${prefix}note`, BLOCK_PART_CHARS.note, out)
+  if (task !== undefined && !TASKS.includes(task)) out.push(`${prefix}task is not todo or done`)
+  if (tags !== undefined) {
+    const isTag = (tag: unknown, where: string): boolean => textOf(tag, where, BLOCK_PART_CHARS.tags, out) !== null
+    onceEachProblems(tags, `${prefix}tags`, 'a tag', isTag, out)
+  }
+  if (icon !== undefined) {
+    const text = textOf(icon, `${prefix}icon`, BLOCK_PART_CHARS.icon, out)
+    if (text !== null && WHITE_ANYWHERE.test(text)) out.push(`${prefix}icon holds white space`)
+  }
+  if (header !== undefined) lineProblems(header, `${prefix}code_header`, BLOCK_PART_CHARS.code_header, out)
 }
 
 function valueProblems(value: unknown, at: string, out: string[]): void {
@@ -153,6 +218,7 @@ function bodyProblems(block: Obj, prefix: string, out: string[]): void {
     const at = `${prefix}properties`
     for (const [i, property] of filledList(block['properties'], at, out).entries()) propertyProblems(property, `${at}[${i}]`, out)
   }
+  partProblems(block, prefix, out)
   for (const name of TIMES) {
     if (timeOf(block[name]) === null) out.push(`${prefix}${name} is not a time such as 2026-12-23T10:15:00Z`)
   }
@@ -169,10 +235,8 @@ function nameProblems(name: unknown, at: string, out: string[]): void {
     out.push(`${at} is not a string`)
     return
   }
-  // Counted in code points, as the rule is written, so an emoji outside the basic plane
-  // counts once; a string's iterator walks code points, and its length counts UTF-16 units.
-  let chars = 0
-  for (const _point of name) chars++
+  // Counted in code points, as the rule is written, so an emoji outside the basic plane counts once.
+  const chars = codePoints(name)
   if (chars < 1 || chars > PROFILE_NAME_CHARS) out.push(`${at} is not 1 to ${PROFILE_NAME_CHARS} characters`)
   if (name.normalize('NFC') !== name) out.push(`${at} is not in Unicode's NFC form, which the app writes`)
   if (LONE_SURROGATE.test(name)) out.push(`${at} holds half of a surrogate pair, which is not well-formed text`)
