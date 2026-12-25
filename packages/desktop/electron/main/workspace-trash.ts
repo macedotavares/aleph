@@ -17,7 +17,7 @@
 // the next open or reload joins it.
 
 import type { Database } from 'better-sqlite3'
-import { TAGS_BLOCK_ID, parse } from '@aleph/org'
+import { parse } from '@aleph/org'
 import { hashText, holdsRows, isAnchor, leftOut, type Unwritten } from './org-file-state.js'
 import { renderTrash, type Carried, type RenderedTrash } from './org-sync/trash-render.js'
 import type { RenderedOrg, Touched } from './org-sync/org-writer.js'
@@ -180,7 +180,7 @@ function datesMoved(last: RenderedTrash, written: Carried): boolean {
 /**
  * The trash file beside a session's index. A save renders it again when the
  * writes since the last touched what it reads, a block in or out of the
- * trash, a definition or a tag, and writes it, before the org file, when its
+ * trash or a definition, and writes it, before the org file, when its
  * text changed. With `kept`, the last render outlives the launch
  * (`trash-kept.ts`, #1988): the session's close keeps it there, and the
  * next session's first save starts from it, when the index is still the one
@@ -249,16 +249,52 @@ export class TrashFile {
     const ids = [...touched.blocks, ...touched.parents]
     if (ids.length === 0) return false
     if (ids.some(id => last.reads.has(id))) return true
-    // Into the trash, or a definition or tag, whose names and keys it writes.
+    if (last.places.length > 0 && this.movesAPlace(last.places, touched)) return true
+    // Into the trash, or a definition, since a field's key comes from every
+    // definition's name. A tag touched is not enough (#1983): a trashed row
+    // writes its tags by name, and a rename rewrites those rows, which the
+    // render reads; a trashed tag and the tags it names are read too. Before,
+    // every save that touched a tag rendered the whole trash.
     return (
       statement(
         this.db,
         'WITH t(id) AS (SELECT value FROM json_each(?)) ' +
           'SELECT EXISTS (SELECT 1 FROM trash WHERE block_id IN (SELECT id FROM t)) ' +
-          'OR EXISTS (SELECT 1 FROM property_definitions WHERE id IN (SELECT id FROM t)) ' +
-          'OR EXISTS (SELECT 1 FROM placements WHERE parent_id = ? AND block_id IN (SELECT id FROM t))',
+          'OR EXISTS (SELECT 1 FROM property_definitions WHERE id IN (SELECT id FROM t))',
         { pluck: true },
-      ).get(JSON.stringify(ids), TAGS_BLOCK_ID) === 1
+      ).get(JSON.stringify(ids)) === 1
+    )
+  }
+
+  /**
+   * Whether the writes reach a place the trash names: its parent's own row,
+   * whose label the line writes, or a row put in the parent's list between
+   * the place and the row named before it (#1983). Any other change to the
+   * list leaves the line as it was: a row the file leaves out that the
+   * render read past is in `reads`, and so is the row named. Before, the
+   * parent was read whole, so a tag put on any row, which files the row in
+   * the Library, rendered the whole trash once a trashed tagged row had a
+   * place there: 2,400 statements with 400 rows in the trash.
+   */
+  private movesAPlace(places: RenderedTrash['places'], touched: Touched): boolean {
+    const parents = new Set(places.map(p => p[0]))
+    if (touched.blocks.some(id => parents.has(id))) return true
+    const lists = new Set(touched.parents.filter(id => parents.has(id)))
+    if (lists.size === 0 || touched.blocks.length === 0) return false
+    const around = places.filter(p => lists.has(p[0]))
+    return (
+      statement(
+        this.db,
+        'WITH t(id) AS (SELECT value FROM json_each(@touched)), ' +
+          "p(parent, block, after) AS (SELECT value ->> '$[0]', value ->> '$[1]', value ->> '$[2]' FROM json_each(@places)) " +
+          'SELECT EXISTS (SELECT 1 FROM p ' +
+          'JOIN placements here ON here.parent_id = p.parent AND here.block_id = p.block ' +
+          'JOIN placements put ON put.parent_id = p.parent AND put.block_id IN (SELECT id FROM t) ' +
+          'LEFT JOIN placements prior ON prior.parent_id = p.parent AND prior.block_id = p.after ' +
+          'WHERE (put.position, put.rowid) < (here.position, here.rowid) ' +
+          'AND (p.after IS NULL OR (put.position, put.rowid) > (prior.position, prior.rowid)))',
+        { pluck: true },
+      ).get({ touched: JSON.stringify(touched.blocks), places: JSON.stringify(around) }) === 1
     )
   }
 }
