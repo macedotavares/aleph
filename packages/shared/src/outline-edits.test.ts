@@ -33,6 +33,7 @@ import type { MadeUnder, OutlineOp } from './types/outline-edit.js'
 import { FIELDS_KIND, TEMPLATE_KIND } from './types/block.js'
 import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID } from './constants/index.js'
 import { present } from './present.js'
+import { copiedRow } from './outline-copy.js'
 
 // A gesture's move under a new parent carries a token, which names the
 // fill from the row above it makes (docs/plans/field-from-parent.md).
@@ -820,3 +821,13 @@ describe('a drop at the key and the Library', () => {
   })
 })
 
+describe('a copy of a published node', () => {
+  it('takes no mark, since its new id was never published, as the main process reads it back', () => {
+    const source = row('page', 'home', 'a1', { facts: { ...facts(0), published: 'aleph.so' } })
+    const marked = { ...source, block: { ...source.block, published: 'aleph.so' } }
+    const copy = copiedRow(marked, marked.block.content, { made: { blockId: 'copy', placementId: 'p-copy' }, parentId: 'home', position: 'a2', at: 9 })
+    expect(copy.block.published).toBeUndefined()
+    expect(copy.facts?.published).toBeUndefined()
+    expect(copy.block.id).toBe('copy')
+  })
+})

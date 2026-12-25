@@ -20,6 +20,7 @@ import type { Ctx } from './context.js'
 import { getBlock } from './block-reads.js'
 import { trashBlock } from './trash.js'
 import { publishable, publishedDomain, publishedRoots, setPublished } from './published-mark.js'
+import { duplicateRows } from './paste-rows.js'
 
 const STAMP = '[2026-12-25 Fri 09:00]'
 const PAGE = 'ab000000-0000-4000-a000-000000000001'
@@ -196,6 +197,20 @@ describe('the published mark on a second computer', () => {
       b.doc.take()
       b.doc.settle()
       expect(column(b.ctx.db, PROJECT)).toBeNull()
+    })
+  })
+})
+
+describe('a copy of a published node', () => {
+  it('carries no mark: a Duplicate makes a node with an id the instance never held', () => {
+    withCtx(SOURCE, (ctx, db) => {
+      setPublished(ctx, STEP, 'aleph.so')
+      const placementId = db.prepare('SELECT id FROM placements WHERE block_id = ?').pluck().get(STEP) as string
+      const copy = duplicateRows(ctx, { rows: [{ placementId, blockId: STEP }] }).rows[0]?.blockId ?? ''
+      expect(copy).not.toBe('')
+      expect(column(db, copy)).toBeNull()
+      expect(drawerOf(serializeWorkspace(db), copy)).not.toContain(':PUBLISHED:')
+      expect(column(db, STEP)).toBe('aleph.so')
     })
   })
 })
