@@ -69,8 +69,13 @@ pnpm knip
   specs, the audit harness, scripts and test helpers are entries; the
   `electron-vite`, `vitest` and `playwright` plugins read the main process,
   the preload, the renderer and the tests from their own configs), the
-  shared package (`soffice` is the formula oracle's binary). The lint
-  fixtures are ignored: they hold unused exports on purpose.
+  shared package (`soffice` is the formula oracle's binary). The phone
+  engine's `entry.ts` and its `ports/*.ts` are desktop entries too
+  (backlog #2033): only esbuild reaches them, from a path string in
+  `scripts/phone-engine.ts` and through the aliases that put a port in place
+  of `fs`, `better-sqlite3` and the other Node modules in the phone's bundle,
+  so knip sees no import of them. The lint fixtures are ignored: they hold
+  unused exports on purpose.
 - `graphology-layout-forceatlas2` is ignored in the desktop workspace: the
   Graph audit's harness (`audit/graph`) has its own `package.json` and its
   own install, and a worker of it imports the package.
