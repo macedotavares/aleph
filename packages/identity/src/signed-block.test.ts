@@ -188,9 +188,9 @@ describe('checkSignedBlock, step 3: the shape and the canonical form', () => {
     expect(checkSignedBlock({ ...signedRow, signer: { device: signedRow.signer.device } }, NONE)).toEqual({ ok: false, reason: 'malformed' })
   })
 
-  it('answers malformed for a body the shape check lets through and that has no canonical form', () => {
-    // A lone surrogate and an undefined member both pass the shape check; without the canonical
-    // form there are no bytes, and the signature check would answer bad-signature.
+  it('answers malformed for a body that has no canonical form', () => {
+    // The shape check refuses a lone surrogate and lets an undefined member through; without the
+    // canonical form there are no bytes, and the signature check would answer bad-signature.
     expect(checkSignedBlock({ ...signedRow, block: { ...row, content: 'Book the \ud800 ferry' } }, NONE)).toEqual({ ok: false, reason: 'malformed' })
     expect(checkSignedBlock({ ...signedRow, block: { ...row, mood: undefined } }, NONE)).toEqual({ ok: false, reason: 'malformed' })
   })
@@ -302,7 +302,7 @@ describe('checkSignedBlock, steps 5 and 6: the author and the grant', () => {
   })
 
   it('ignores a stray grant beside a person’s own block, even one that would be refused', () => {
-    for (const grant of [makePublishGrant(bookshops, ANA, VOUCHED), makePublishGrant(cai, CAI, VOUCHED), { ...beaGrant, sig: broken(beaGrant.sig) }, {}]) {
+    for (const grant of [makePublishGrant(bookshops, ANA, VOUCHED), makePublishGrant(cai, CAI, VOUCHED), { ...beaGrant, sig: broken(beaGrant.sig) }]) {
       expect(checkSignedBlock({ ...signedRow, grant }, NONE)).toMatchObject({ ok: true, author: ANA, signer: ANA })
     }
   })
@@ -311,6 +311,10 @@ describe('checkSignedBlock, steps 5 and 6: the author and the grant', () => {
 describe('signBlock and makePublishGrant', () => {
   it('signBlock throws when the seed isn’t the proof’s device', () => {
     expect(() => signBlock(row, anaLaptop, anaDesktopProof)).toThrow('signBlock: a reader would refuse the signed block (bad-signature).')
+  })
+
+  it('answers malformed for a stray grant that hasn’t a grant’s shape', () => {
+    expect(checkSignedBlock({ ...signedRow, grant: {} }, NONE)).toEqual({ ok: false, reason: 'malformed' })
   })
 
   it('signBlock throws for another key’s block without a grant, and holds a grant only when one is given', () => {

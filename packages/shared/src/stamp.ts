@@ -3,7 +3,8 @@
 // home, so that `@aleph/identity`'s statements and the published format's shape
 // check can never disagree on what a time is.
 
-const STAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/
+/** The form of a stamp. `timeOf` also holds it to a date that exists. */
+export const STAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/
 
 /** A time in milliseconds since the epoch as the format writes it: ISO 8601 in UTC, cut down to the whole second. */
 export function stampOf(at: number): string {

@@ -240,7 +240,7 @@ describe('checkSignedProfile', () => {
     })
   })
 
-  it('answers malformed for a body the shape check lets through and that has no canonical form', () => {
+  it('answers malformed for a body that has no canonical form', () => {
     // Without a canonical form there are no bytes, and the signature check would answer bad-signature.
     for (const mood of ['\ud800', undefined]) {
       expect(checkSignedProfile({ ...signedCard, profile: { ...card, mood } }, NONE)).toEqual({ ok: false, reason: 'malformed' })

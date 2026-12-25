@@ -67,11 +67,11 @@ describe('the committed vectors', () => {
     expect(vectorProblems(committed)).toEqual([])
   })
 
-  it('hold 5 canonical, 38 block, 9 change and 42 profile cases, each with a name of its own', () => {
+  it('hold 5 canonical, 42 block, 9 change and 44 profile cases, each with a name of its own', () => {
     const groups = [committed.canonical, committed.blocks, committed.changes, committed.profiles]
-    expect(groups.map((group) => group.length)).toEqual([5, 38, 9, 42])
+    expect(groups.map((group) => group.length)).toEqual([5, 42, 9, 44])
     const names = groups.flat().map((vector) => vector.name)
-    expect(new Set(names).size).toBe(94)
+    expect(new Set(names).size).toBe(100)
   })
 
   it('refuse a block, a change and a card for every reason each has', () => {
@@ -103,7 +103,8 @@ describe('the committed vectors', () => {
   })
 
   it('break one rule of the name in each card refused for its name, so that a reader without that rule passes it', () => {
-    const refusedForName = committed.profiles.filter((vector) => vector.expect === 'malformed')
+    const otherShapes = ['card-malformed-grant', 'card-proto-in-statement']
+    const refusedForName = committed.profiles.filter((vector) => vector.expect === 'malformed' && !otherShapes.includes(vector.name))
     const problems = refusedForName.map((vector) => {
       const signed = (vector.signed ?? JSON.parse(vector.text ?? '')) as SignedProfile
       return [vector.name, profileNameProblems(signed.profile.name).length]
@@ -145,8 +146,8 @@ describe('the committed vectors', () => {
       const signed = vector.signed as Signed
       expect(verifyBytes(signed.signer.device, signingBytes(purpose, signed[purpose]), signed.sig), vector.name).toBe(true)
     }
-    // Block cases 29 to 37, two changes and 25 cards. The two with a lone surrogate are texts, since nothing can sign them.
-    expect(shaped).toHaveLength(36)
+    // Block cases 29 to 37, 39 to 42, two changes and 27 cards. The two with a lone surrogate are texts, since nothing can sign them.
+    expect(shaped).toHaveLength(42)
   })
 
   it('name no member a key, a secret or a token, and hold no party’s seed', () => {

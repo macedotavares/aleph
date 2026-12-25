@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { PublicKeyHex, SignerProof } from '@aleph/shared'
 import { describe, expect, it } from 'vitest'
-import { checkActsFor } from './acts-for.js'
+import { checkActsFor, checkOwnKey } from './acts-for.js'
 import { publicKeyOf } from './keys.js'
 import { makeDeviceStatement, makePublishGrant, makeRemoval, signAs } from './statements.js'
 
@@ -105,6 +105,34 @@ describe('checkActsFor', () => {
   it('answers bad-statement for an input that is not an object, and never throws', () => {
     for (const value of [null, undefined, 'input', 7, [byAna]] as unknown[]) {
       expect(checkActsFor(value as Parameters<typeof checkActsFor>[0], []), String(value)).toEqual({ ok: false, reason: 'bad-statement' })
+    }
+  })
+})
+
+describe('checkOwnKey', () => {
+  it('passes a device of the author’s own person, naming the person and the device', () => {
+    expect(checkOwnKey(byAna, [])).toEqual({ ok: true, signer: ANA, device: publicKeyOf(anaDesktop) })
+  })
+
+  it.each([
+    ['no grant', undefined],
+    ['a valid grant from the author', beaGrant],
+    ['a broken grant', { ...beaGrant, sig: broken(beaGrant.sig) }],
+  ])('answers wrong-author for a device of another person, with %s beside it', (_name, grant) => {
+    expect(checkOwnKey(input(BOOKSHOPS, bea, beaLaptop, grant), [])).toEqual({ ok: false, reason: 'wrong-author' })
+  })
+
+  it('gives each of checkSigned’s four reasons back under its own name', () => {
+    const statement = { ...byAna.signer.statement, sig: broken(byAna.signer.statement.sig) }
+    expect(checkOwnKey({ ...byAna, signer: { ...byAna.signer, statement } }, [])).toEqual({ ok: false, reason: 'bad-statement' })
+    expect(checkOwnKey({ ...byAna, signer: { ...byAna.signer, device: publicKeyOf(anaLaptop) } }, [])).toEqual({ ok: false, reason: 'wrong-device' })
+    expect(checkOwnKey({ ...byAna, sig: broken(byAna.sig) }, [])).toEqual({ ok: false, reason: 'bad-signature' })
+    expect(checkOwnKey(byAna, [makeRemoval(ana, publicKeyOf(anaDesktop), REMOVED)])).toEqual({ ok: false, reason: 'removed' })
+  })
+
+  it('answers bad-statement for an input that is not an object, and never throws', () => {
+    for (const value of [null, undefined, 'input', 7, [byAna]] as unknown[]) {
+      expect(checkOwnKey(value as Parameters<typeof checkOwnKey>[0], []), String(value)).toEqual({ ok: false, reason: 'bad-statement' })
     }
   })
 })

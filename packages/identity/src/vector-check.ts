@@ -46,8 +46,8 @@ export interface VectorAnswer {
   canonical_hex?: string
 }
 
-/** One case of a signed block or of a profile card: the document as a value or as its JSON text, what the reader knows, and the verdict. */
-interface SignedVector<Refusal> extends VectorAnswer {
+/** One case of a signed document (a block, a profile card, or one of the instance's three): the document as a value or as its JSON text, what the reader knows, and the verdict. */
+export interface SignedVector<Refusal> extends VectorAnswer {
   name: string
   says: string
   signed?: object
@@ -102,7 +102,7 @@ const fingerprintOfBody = (body: unknown): DigestHex => digestOf(canonicalJson(b
 const verdictOf = (answer: { ok: boolean; reason?: string }): string => (answer.ok ? 'ok' : String(answer.reason))
 
 /** `what` when the code's answer isn't the one the case holds. */
-function differs(what: string, held: unknown, worked: string): string | null {
+export function differs(what: string, held: unknown, worked: string): string | null {
   return held === worked ? null : `${what} is ${JSON.stringify(held)}, and the code works out ${JSON.stringify(worked)}`
 }
 
@@ -167,8 +167,8 @@ function answerProblem(vector: Obj, answer: Extract<Answer, { ok: true }>, body:
   )
 }
 
-/** One case of a block or of a card: the verdict of `check`, then, when it passes, what it answers about the body under `member`. */
-function signedProblem(vector: Obj, member: string, check: (value: unknown, known: Known) => Answer): string | null {
+/** One case of a signed document: the verdict of `check`, then, when it passes, what it answers about the body under `member`. */
+export function signedProblem(vector: Obj, member: string, check: (value: unknown, known: Known) => Answer): string | null {
   const held = documentOf(vector)
   if ('problem' in held) return held.problem
   if (!Array.isArray(vector.removals)) return 'holds no list of removals'
@@ -209,6 +209,7 @@ function changeProblem(vector: Obj): string | null {
   return answer.ok ? differs('author', vector.author, answer.author) : null
 }
 
+/** A party whose public key is not the one its seed text gives. */
 function partyProblem(party: unknown): string | null {
   if (!isRecord(party) || typeof party.seed_text !== 'string') return 'holds no seed_text'
   const seed = new Uint8Array(Buffer.from(digestOf(party.seed_text), 'hex'))
@@ -236,13 +237,19 @@ function found(problem: () => string | null): string | null {
 }
 
 /** A sentence for each case of `group` that `problem` finds wrong, or one for a group that is not a list of cases. */
-function groupProblems(group: string, cases: unknown, problem: (vector: Obj) => string | null): string[] {
+export function groupProblems(group: string, cases: unknown, problem: (vector: Obj) => string | null): string[] {
   if (!Array.isArray(cases) || cases.length === 0) return [`${group} holds no case`]
   return (cases as unknown[]).flatMap((vector, i) => {
     if (!isRecord(vector)) return [`${group}[${i}] is not a case`]
     const wrong = found(() => problem(vector))
     return wrong === null ? [] : [`${group} ${String(vector.name)}: ${wrong}`]
   })
+}
+
+/** What is wrong with the two members every file of vectors starts with: its version, and each party's key. */
+export function headProblems(v: unknown, parties: unknown): string[] {
+  const named = isRecord(parties) ? Object.entries(parties).map(([name, party]) => ({ name, party })) : undefined
+  return [...(v === 1 ? [] : ['v is not 1']), ...groupProblems('parties', named, ({ party }) => partyProblem(party))]
 }
 
 /**
@@ -256,10 +263,7 @@ export function vectorProblems(vectors: unknown): string[] {
   const { v, parties, canonical, signing, blocks, changes, profiles } = vectors
   const signingWrong = found(() => signingProblem(signing, blocks))
   return [
-    ...(v === 1 ? [] : ['v is not 1']),
-    ...groupProblems('parties', isRecord(parties) ? Object.entries(parties).map(([name, party]) => ({ name, party })) : undefined, ({ party }) =>
-      partyProblem(party),
-    ),
+    ...headProblems(v, parties),
     ...groupProblems('canonical', canonical, canonicalProblem),
     ...(signingWrong === null ? [] : [`signing: ${signingWrong}`]),
     ...groupProblems('blocks', blocks, (vector) => signedProblem(vector, 'block', checkSignedBlock)),
