@@ -1,10 +1,12 @@
 // What every reader of a link's label gives, held as a fixture (#2024,
-// `fixtures/label-golden.json`): `flattenOrgLabel`, the readers of a sole link
-// and `parse` on headings. The fixture was written before the readers were
-// made linear, so this holds that they give what they gave. The texts are
-// invented, from a fixed seed; `vitest run -u` writes the file afresh, which
-// is for a deliberate change to what a reader gives.
+// `test-support/label-golden.json`, a line a text): `flattenOrgLabel`, the
+// readers of a sole link and `parse` on headings. The fixture was written
+// before the readers were made linear, so this holds that they give what they
+// gave. The texts are invented, from a fixed seed. `LABEL_GOLDEN=write` writes
+// the file afresh, which is for a deliberate change to what a reader gives.
+// It is not in `fixtures/`, which git ignores here.
 
+import { readFileSync, writeFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { flattenOrgLabel, labelAsText, parseOrgLink, parsePlacementLine, parseSolePlacementHeading } from './links.js'
 import { parse } from './parse.js'
@@ -125,9 +127,17 @@ const readingOf = (text: string): unknown[] => [
 ]
 
 describe("what a label's readers give (#2024)", () => {
-  it('reads 4,000 texts and more as they were held', async () => {
-    const all = texts()
-    expect(all.length).toBeGreaterThan(4000)
-    await expect(`${all.map((t) => JSON.stringify([t, readingOf(t)])).join('\n')}\n`).toMatchFileSnapshot('../fixtures/label-golden.jsonl')
+  it('reads 4,000 texts and more as they were held', () => {
+    const file = new URL('../test-support/label-golden.json', import.meta.url)
+    const lines = texts().map((t) => JSON.stringify([t, readingOf(t)]))
+    expect(lines.length).toBeGreaterThan(4000)
+    if (process.env['LABEL_GOLDEN'] === 'write') writeFileSync(file, `[\n${lines.join(',\n')}\n]\n`)
+    // One entry a line, between the brackets' lines.
+    const held = readFileSync(file, 'utf8')
+      .split('\n')
+      .slice(1, -2)
+      .map((line) => line.replace(/,$/u, ''))
+    expect(held).toHaveLength(lines.length)
+    expect(lines.filter((line, k) => line !== held[k])).toEqual([])
   })
 })
