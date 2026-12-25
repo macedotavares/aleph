@@ -1,63 +1,26 @@
 // `node:fs` on the phone (M6, docs/plans/m6-phone-peer.md, step 4): the
 // synchronous calls the engine's files make, and the few promised ones, over
-// the host's file port. The port works on two roots, the workspace folder and
-// the phone's data folder, and coordinates each call in the workspace folder
-// with iCloud; a file iCloud hasn't brought is listed as `.<name>.icloud`,
-// which `document/folder.ts` reads as away. A failure throws as Node's do,
-// with Node's `code`, which the engine's files test. File descriptors live
-// here: a read at an offset and an append are the port's own calls.
+// the host's file port (`__fs`, `host-interface.ts`). The port works on two
+// roots, the workspace folder and the phone's data folder, and coordinates
+// each call in the workspace folder with iCloud; a file iCloud hasn't
+// brought is listed as `.<name>.icloud`, which `document/folder.ts` reads as
+// away. A failure throws the host's error, which carries Node's `code`,
+// `errno`, `syscall` and `path`, the fields the engine's files test. File
+// descriptors live here: a read at an offset is the port's own call, and a
+// file opened to write or append takes its writes at its end.
 
-import { hostBytes, hostGlobal } from './host.js'
+import { hostGlobal } from './host.js'
+import type { FileKind, FileStat } from './host-interface.js'
 import { Buffer } from './node-buffer.js'
 
-/** The file port's calls this file makes (`FilePort.swift`, step 3). A call that fails throws an Error whose `code` is Node's: ENOENT, EEXIST, ENOTDIR, EISDIR, ENOTEMPTY, EACCES, EXDEV, or EIO for any other. */
-interface FilePort {
-  /** What is at `path`, or null when nothing is. */
-  stat(path: string): { size: number; mtimeMs: number; directory: boolean } | null
-  /** The file's bytes: all of them, or `length` of them from `offset`. */
-  read(path: string, offset?: number, length?: number): ArrayBuffer
-  /** The file made or replaced with `bytes`. */
-  write(path: string, bytes: ArrayBuffer): void
-  /** `bytes` added at the file's end; the file made when missing. */
-  append(path: string, bytes: ArrayBuffer): void
-  /** A folder's entries, each with whether it is a folder. */
-  list(path: string): Array<{ name: string; directory: boolean }>
-  /** `from` moved to `to`, replacing a file there. */
-  rename(from: string, to: string): void
-  /** A file, or a folder with all it holds. */
-  remove(path: string): void
-  /** A folder, with any folders missing above it. */
-  mkdir(path: string): void
-}
-
-const port = (): FilePort => hostGlobal('__fs') as FilePort
+const files = () => hostGlobal('__fs')
 
 type Data = string | Uint8Array
 type Options = string | { encoding?: string | null; flag?: string } | null | undefined
 
-const MESSAGES: Record<string, string> = {
-  ENOENT: 'no such file or directory',
-  EEXIST: 'file already exists',
-  ENOTDIR: 'not a directory',
-  EISDIR: 'illegal operation on a directory',
-  ENOTEMPTY: 'directory not empty',
-  EBADF: 'bad file descriptor',
-}
-
-/** An error as Node's file calls throw one. */
-function fsError(code: string, syscall: string, path: string): Error {
-  return Object.assign(new Error(`${code}: ${MESSAGES[code] ?? 'i/o error'}, ${syscall} '${path}'`), { code, syscall, path })
-}
-
-/** A port call, its failure thrown as Node's with a `code` (the port's, or one its message starts with, or EIO). */
-function through<T>(syscall: string, path: string, run: () => T): T {
-  try {
-    return run()
-  } catch (err) {
-    const given = (err as { code?: unknown }).code
-    const code = typeof given === 'string' ? given : (/^E[A-Z]+\b/.exec(err instanceof Error ? err.message : '')?.[0] ?? 'EIO')
-    throw fsError(code, syscall, path)
-  }
+/** The error Node throws for a path with nothing at it, where the port answers null or false. */
+function missing(syscall: string, path: string): Error {
+  return Object.assign(new Error(`ENOENT: no such file or directory, ${syscall} '${path}'`), { errno: -2, code: 'ENOENT', syscall, path })
 }
 
 function encodingOf(options: Options): string | null {
@@ -65,33 +28,43 @@ function encodingOf(options: Options): string | null {
   return options?.encoding ?? null
 }
 
-function bytesOf(data: Data, options?: Options): Uint8Array {
-  return typeof data === 'string' ? Buffer.from(data, encodingOf(options) ?? 'utf8') : data
+const isUtf8Name = (encoding: string): boolean => encoding === 'utf8' || encoding === 'utf-8'
+
+/** What the port writes for `data`: text in UTF-8 as it is, text in another encoding as its bytes. */
+function written(data: Data, options?: Options): Data {
+  if (typeof data !== 'string') return data
+  const encoding = encodingOf(options) ?? 'utf8'
+  return isUtf8Name(encoding.toLowerCase()) ? data : Buffer.from(data, encoding)
 }
 
+/** A Buffer over the port's bytes, with no copy. */
+const bufferOf = (bytes: Uint8Array): InstanceType<typeof Buffer> => Buffer.from(bytes.buffer as ArrayBuffer, bytes.byteOffset, bytes.byteLength)
+
 class Stats {
+  readonly size: number
+  readonly mtimeMs: number
   readonly mtime: Date
   readonly blocks: number
+  private readonly kind: FileKind
 
-  constructor(
-    readonly size: number,
-    readonly mtimeMs: number,
-    private readonly directory: boolean,
-  ) {
-    this.mtime = new Date(mtimeMs)
-    this.blocks = Math.ceil(size / 512)
+  constructor(st: FileStat) {
+    this.size = st.size
+    this.mtimeMs = st.mtimeMs
+    this.mtime = new Date(st.mtimeMs)
+    this.blocks = st.blocks
+    this.kind = st.kind
   }
 
   isFile(): boolean {
-    return !this.directory
+    return this.kind === 'file'
   }
 
   isDirectory(): boolean {
-    return this.directory
+    return this.kind === 'folder'
   }
 
   isSymbolicLink(): boolean {
-    return false
+    return this.kind === 'link'
   }
 }
 
@@ -99,135 +72,113 @@ class Dirent {
   constructor(
     readonly name: string,
     readonly parentPath: string,
-    private readonly directory: boolean,
+    private readonly kind: FileKind,
   ) {}
 
   isFile(): boolean {
-    return !this.directory
+    return this.kind === 'file'
   }
 
   isDirectory(): boolean {
-    return this.directory
+    return this.kind === 'folder'
   }
 
   isSymbolicLink(): boolean {
-    return false
+    return this.kind === 'link'
   }
-}
-
-function found(path: string): { size: number; mtimeMs: number; directory: boolean } | null {
-  return through('stat', path, () => port().stat(path))
 }
 
 export function existsSync(path: string): boolean {
   try {
-    return found(path) !== null
+    return files().stat(path) !== null
   } catch {
     // why: Node's existsSync answers false for any path it can't stat.
     return false
   }
 }
 
-function statsOf(st: { size: number; mtimeMs: number; directory: boolean } | null, syscall: string, path: string): Stats {
-  if (st === null) throw fsError('ENOENT', syscall, path)
-  return new Stats(st.size, st.mtimeMs, st.directory)
-}
-
 export function statSync(path: string, options?: { throwIfNoEntry?: boolean }): Stats | undefined {
-  const st = found(path)
-  return st === null && options?.throwIfNoEntry === false ? undefined : statsOf(st, 'stat', path)
+  const st = files().stat(path)
+  if (st !== null) return new Stats(st)
+  if (options?.throwIfNoEntry === false) return undefined
+  throw missing('stat', path)
 }
 
 export function readFileSync(path: string, options?: Options): InstanceType<typeof Buffer> | string {
-  const bytes = Buffer.from(through('open', path, () => port().read(path)))
   const encoding = encodingOf(options)
+  if (encoding !== null && isUtf8Name(encoding.toLowerCase())) return files().readText(path)
+  const bytes = bufferOf(files().read(path))
   return encoding === null ? bytes : bytes.toString(encoding)
 }
 
 export function writeFileSync(path: string, data: Data, options?: Options): void {
-  const bytes = hostBytes(bytesOf(data, options))
-  through('open', path, () => {
-    port().write(path, bytes)
-  })
+  const flag = typeof options === 'object' && options !== null ? options.flag : undefined
+  if (flag?.startsWith('a') === true) files().append(path, written(data, options))
+  else files().write(path, written(data, options))
 }
 
 export function appendFileSync(path: string, data: Data, options?: Options): void {
-  const bytes = hostBytes(bytesOf(data, options))
-  through('open', path, () => {
-    port().append(path, bytes)
-  })
+  files().append(path, written(data, options))
 }
 
+/** With `recursive`, Node answers the first folder it made; this answers `path` when the call made it, and undefined when it was there. */
 export function mkdirSync(path: string, options?: { recursive?: boolean }): string | undefined {
-  const st = found(path)
-  if (options?.recursive === true) {
-    if (st?.directory === true) return undefined
-  } else {
-    if (st !== null) throw fsError('EEXIST', 'mkdir', path)
-    const parent = path.slice(0, Math.max(1, path.lastIndexOf('/')))
-    if (found(parent)?.directory !== true) throw fsError('ENOENT', 'mkdir', path)
-  }
-  through('mkdir', path, () => {
-    port().mkdir(path)
-  })
-  return path
+  const recursive = options?.recursive === true
+  if (recursive && files().stat(path)?.kind === 'folder') return undefined
+  files().makeFolder(path, recursive)
+  return recursive ? path : undefined
 }
 
 export function rmSync(path: string, options?: { force?: boolean; recursive?: boolean }): void {
-  const st = found(path)
-  if (st === null) {
-    if (options?.force === true) return
-    throw fsError('ENOENT', 'rm', path)
-  }
-  if (st.directory && options?.recursive !== true) throw fsError('EISDIR', 'rm', path)
-  through('rm', path, () => {
-    port().remove(path)
-  })
+  // Node finds what is there with lstat first, and names it when nothing is.
+  if (!files().remove(path, options?.recursive === true) && options?.force !== true) throw missing('lstat', path)
 }
 
 export function renameSync(from: string, to: string): void {
-  through('rename', from, () => {
-    port().rename(from, to)
-  })
+  files().rename(from, to)
 }
 
 export function readdirSync(path: string, options?: { withFileTypes?: boolean }): string[] | Dirent[] {
-  const entries = through('scandir', path, () => port().list(path))
-  return options?.withFileTypes === true ? entries.map((e) => new Dirent(e.name, path, e.directory)) : entries.map((e) => e.name)
+  const entries = files().list(path)
+  return options?.withFileTypes === true ? entries.map((e) => new Dirent(e.name, path, e.kind)) : entries.map((e) => e.name)
 }
 
 export function truncateSync(path: string, length = 0): void {
-  const kept = through('open', path, () => port().read(path, 0, length))
-  through('open', path, () => {
-    port().write(path, kept)
-  })
+  files().truncate(path, length)
 }
 
 export function copyFileSync(from: string, to: string): void {
-  const bytes = through('copyfile', from, () => port().read(from))
-  through('copyfile', to, () => {
-    port().write(to, bytes)
-  })
+  files().write(to, files().read(from))
 }
 
-// --- descriptors: a path and how it was opened ------------------------------
+// --- descriptors: a path, how it was opened, and where a read goes next ------
 
-const descriptors = new Map<number, { path: string; flags: string }>()
+interface Descriptor {
+  path: string
+  flags: string
+  position: number
+}
+
+const descriptors = new Map<number, Descriptor>()
 let nextFd = 3
 
-function descriptor(fd: number, syscall: string): { path: string; flags: string } {
+function descriptor(fd: number, syscall: string): Descriptor {
   const d = descriptors.get(fd)
-  if (d === undefined) throw fsError('EBADF', syscall, String(fd))
+  if (d === undefined) throw Object.assign(new Error(`EBADF: bad file descriptor, ${syscall}`), { errno: -9, code: 'EBADF', syscall })
   return d
 }
 
+/** Opens `path`: 'r' and 'r+' need the file, 'w' empties or makes it, 'a' makes it when missing; 'x' refuses one that is there. */
 export function openSync(path: string, flags = 'r'): number {
+  const port = files()
+  if (flags.includes('x') && port.stat(path) !== null)
+    throw Object.assign(new Error(`EEXIST: file already exists, open '${path}'`), { errno: -17, code: 'EEXIST', syscall: 'open', path })
   if (flags.startsWith('r')) {
-    if (found(path) === null) throw fsError('ENOENT', 'open', path)
-  } else if (flags.startsWith('w')) writeFileSync(path, new Uint8Array(0))
-  else appendFileSync(path, new Uint8Array(0))
+    if (port.stat(path) === null) throw missing('open', path)
+  } else if (flags.startsWith('w')) port.write(path, '')
+  else port.append(path, '')
   const fd = nextFd++
-  descriptors.set(fd, { path, flags })
+  descriptors.set(fd, { path, flags, position: 0 })
   return fd
 }
 
@@ -238,22 +189,26 @@ export function closeSync(fd: number): void {
 
 export function fstatSync(fd: number): Stats {
   const { path } = descriptor(fd, 'fstat')
-  return statsOf(found(path), 'fstat', path)
+  const st = files().stat(path)
+  if (st === null) throw missing('fstat', path)
+  return new Stats(st)
 }
 
-/** `length` bytes from the file at `position` into `buffer` at `offset`: how many were read. */
-export function readSync(fd: number, buffer: Uint8Array, offset: number, length: number, position: number | null): number {
-  const { path } = descriptor(fd, 'read')
-  const bytes = new Uint8Array(through('read', path, () => port().read(path, position ?? 0, length)))
-  buffer.set(bytes.subarray(0, Math.min(length, buffer.length - offset)), offset)
+/** `length` bytes from the file into `buffer` at `offset`, read at `position`, or where the last read ended when it is null: how many were read. */
+export function readSync(fd: number, buffer: Uint8Array, offset: number, length: number, position: number | bigint | null = null): number {
+  const d = descriptor(fd, 'read')
+  const at = position === null || position === -1 ? d.position : Number(position)
+  const bytes = files().read(d.path, at, Math.min(length, buffer.length - offset))
+  buffer.set(bytes, offset)
+  if (position === null || position === -1) d.position += bytes.length
   return bytes.length
 }
 
-/** `data` at the file's end, as a file opened to append or to write takes it from the start: how many bytes were written. */
+/** `data` at the file's end, as a file opened to append, or to write from its start, takes it: how many bytes were written. */
 export function writeSync(fd: number, data: Data): number {
   const { path } = descriptor(fd, 'write')
-  const bytes = bytesOf(data)
-  appendFileSync(path, bytes)
+  const bytes = typeof data === 'string' ? Buffer.from(data) : data
+  files().append(path, bytes)
   return bytes.length
 }
 
@@ -264,12 +219,13 @@ class FileHandle {
   constructor(readonly fd: number) {}
 
   write(bytes: Uint8Array, offset = 0, length = bytes.length - offset): Promise<{ bytesWritten: number }> {
-    return Promise.resolve({ bytesWritten: writeSync(this.fd, bytes.subarray(offset, offset + length)) })
+    return promised(() => ({ bytesWritten: writeSync(this.fd, bytes.subarray(offset, offset + length)) }))
   }
 
   close(): Promise<void> {
-    closeSync(this.fd)
-    return Promise.resolve()
+    return promised(() => {
+      closeSync(this.fd)
+    })
   }
 }
 

@@ -10,21 +10,12 @@
 // is due runs before the call answers.
 
 import { hostGlobal } from './host.js'
+import type { LogLevel } from './host-interface.js'
 import { Buffer } from './node-buffer.js'
 import { randomUUID } from './node-crypto.js'
 import { decodeUtf8, encodeUtf8 } from './utf8.js'
 
-/** The host port's calls this file makes (`HostPort.swift`, step 3). */
-interface HostPort {
-  /** A monotonic clock in ms, with fractions. */
-  monotonic(): number
-  /** `n` random bytes from the system's generator. */
-  random(n: number): ArrayBuffer
-  /** One line of the phone's log, at its level. */
-  log(level: 'log' | 'info' | 'warn' | 'error', line: string): void
-}
-
-const host = (): HostPort => hostGlobal('__host') as HostPort
+const host = () => hostGlobal('__host')
 
 class PhoneTextEncoder {
   readonly encoding = 'utf-8'
@@ -81,8 +72,7 @@ function cloned(value: unknown, seen: Map<object, unknown>): unknown {
 }
 
 function getRandomValues<T extends ArrayBufferView>(array: T): T {
-  const bytes = new Uint8Array(host().random(array.byteLength))
-  new Uint8Array(array.buffer, array.byteOffset, array.byteLength).set(bytes)
+  new Uint8Array(array.buffer, array.byteOffset, array.byteLength).set(host().random(array.byteLength))
   return array
 }
 
@@ -179,19 +169,11 @@ lacking('setTimeout', setTimeout)
 lacking('clearTimeout', clearTimeout)
 
 // JavaScriptCore has a console that writes nowhere a phone can read: inside the host, the log is the host's.
-if (Reflect.get(globalThis, '__host') !== undefined)
-  Reflect.set(globalThis, 'console', {
-    log: (...args: unknown[]) => {
-      host().log('log', line(args))
-    },
-    info: (...args: unknown[]) => {
-      host().log('info', line(args))
-    },
-    warn: (...args: unknown[]) => {
-      host().log('warn', line(args))
-    },
-    error: (...args: unknown[]) => {
-      host().log('error', line(args))
-    },
-    debug: () => {},
-  })
+if (Reflect.get(globalThis, '__host') !== undefined) {
+  const logAt =
+    (level: LogLevel) =>
+    (...args: unknown[]) => {
+      host().log(line(args), level)
+    }
+  Reflect.set(globalThis, 'console', { log: logAt('log'), info: logAt('info'), warn: logAt('warn'), error: logAt('error'), debug: logAt('debug') })
+}

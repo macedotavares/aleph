@@ -3,9 +3,10 @@
 // no Electron, no file of the Mac's windows, IPC or session, and no Node
 // built-in without a port in `ports/`. And it runs where JavaScriptCore runs
 // it, in a context with none of Node's globals, against the host's three
-// globals as `test-support/phone-host.ts` gives them: it answers `state`, and
-// opens an index through the ports that Node's own libraries read as the one
-// they open themselves.
+// globals as the reference host (`test-support/phone-host.ts`) gives them,
+// its values made in that context: it answers `state`, and opens an index
+// through the ports that Node's own libraries read as the one they open
+// themselves.
 
 import Database from 'better-sqlite3'
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
@@ -14,7 +15,7 @@ import { join } from 'node:path'
 import vm from 'node:vm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { PORTS_DIR, buildPhoneEngine, leftOutside, type PhoneEngine } from '../../../scripts/phone-engine.js'
-import { phoneHost, type PhoneHost } from '../../../test-support/phone-host.js'
+import { phoneHost, type PhoneHost, type Realm } from '../../../test-support/phone-host.js'
 import { openDatabase } from '../db/index.js'
 import * as asyncHooks from './ports/node-async-hooks.js'
 import * as buffer from './ports/node-buffer.js'
@@ -105,8 +106,9 @@ describe('in a context with none of Node’s globals', () => {
   let ctx: vm.Context
 
   beforeAll(() => {
-    host = phoneHost({ folder: join(tmp, 'folder'), data: join(tmp, 'data') })
-    ctx = vm.createContext({ __sqlite: host.__sqlite, __fs: host.__fs, __host: host.__host })
+    ctx = vm.createContext({})
+    host = phoneHost({ folder: join(tmp, 'folder'), data: join(tmp, 'data') }, vm.runInContext('globalThis', ctx) as Realm)
+    Object.assign(ctx, { __sqlite: host.__sqlite, __fs: host.__fs, __host: host.__host })
     // Bare as JavaScriptCore's: the language's own objects and nothing of Node.
     expect(vm.runInContext('[typeof Buffer, typeof process, typeof TextEncoder, typeof setImmediate, typeof require, typeof performance]', ctx)).toEqual(
       Array(6).fill('undefined'),

@@ -55,10 +55,10 @@ export interface PhoneEngine {
   metafile: Metafile
 }
 
-/** The bundle, built in memory. */
-export async function buildPhoneEngine(): Promise<PhoneEngine> {
+/** The bundle, built in memory; from `entry`, a script of the engine's or a probe's, with the same ports. */
+export async function buildPhoneEngine(entry: string = ENTRY): Promise<PhoneEngine> {
   const result = await build({
-    entryPoints: [ENTRY],
+    entryPoints: [entry],
     bundle: true,
     write: false,
     format: 'iife',

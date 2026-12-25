@@ -1,7 +1,8 @@
 // The phone's ports against the libraries they stand in for (M6,
 // docs/plans/m6-phone-peer.md, step 4): each one, given the same input as
-// Node's own module or better-sqlite3, gives the same answer. The SQLite and
-// file ports run against the host as `test-support/phone-host.ts` gives it.
+// Node's own module or better-sqlite3, gives the same answer. The ports that
+// call the host run against the reference host, `test-support/phone-host.ts`,
+// which answers as the Swift host does (`ports/host-interface.ts`).
 
 import Sqlite from 'better-sqlite3'
 import * as nodeCrypto from 'node:crypto'
@@ -11,6 +12,7 @@ import * as nodePath from 'node:path'
 import * as nodeUrl from 'node:url'
 import { isUtf8 as nodeIsUtf8 } from 'node:buffer'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import type { HostGlobals } from './ports/host-interface.js'
 import { phoneHost } from '../../../test-support/phone-host.js'
 import PhoneDatabase from './ports/sqlite.js'
 import { AsyncLocalStorage } from './ports/node-async-hooks.js'
@@ -40,6 +42,25 @@ function madeBytes(seed: number, n: number): Uint8Array {
   }
   return out
 }
+
+const root = nodeFs.mkdtempSync(nodePath.join(tmpdir(), 'aleph-phone-ports-'))
+const folder = nodePath.join(root, 'folder')
+const data = nodePath.join(root, 'data')
+const g = globalThis as Partial<HostGlobals>
+
+beforeAll(() => {
+  const host = phoneHost({ folder, data })
+  g.__sqlite = host.__sqlite
+  g.__fs = host.__fs
+  g.__host = host.__host
+})
+
+afterAll(() => {
+  delete g.__sqlite
+  delete g.__fs
+  delete g.__host
+  nodeFs.rmSync(root, { recursive: true, force: true })
+})
 
 const TEXTS = ['', 'plain', 'café au lait', 'ünïcödé ✓ 漢字', 'a 🦊 fox and 👩‍👩‍👧', 'lone \ud800 high', 'lone \udc00 low', 'x'.repeat(10_000) + '🌱']
 
@@ -111,7 +132,7 @@ describe('Buffer', () => {
 })
 
 describe('crypto', () => {
-  it('hashes with SHA-1 and SHA-256 as Node does, fed whole or in parts', () => {
+  it('hashes with SHA-1 and SHA-256 through the host as Node does, fed whole or in parts', () => {
     for (const algorithm of ['sha1', 'sha256']) {
       for (const n of [0, 1, 55, 56, 63, 64, 65, 119, 120, 128, 1000, 4097]) {
         const bytes = madeBytes(n + 7, n)
@@ -137,6 +158,21 @@ describe('crypto', () => {
     expect(mine.subarray(0, 16).toString('hex')).toBe(nodeCrypto.createHash('sha1').update('a/b').digest().subarray(0, 16).toString('hex'))
     const subtle = new Uint8Array(await webcrypto.subtle.digest('SHA-1', new TextEncoder().encode('a/b')))
     expect(Buffer.from(subtle).toString('hex')).toBe(nodeCrypto.createHash('sha1').update('a/b').digest('hex'))
+  })
+
+  it('refuses a hash read twice, an algorithm the host lacks, and data that is not bytes', () => {
+    const once = createHash('sha256').update('a')
+    once.digest()
+    expect(() => once.digest()).toThrow(expect.objectContaining({ code: 'ERR_CRYPTO_HASH_FINALIZED' }))
+    expect(() => once.update('b')).toThrow('Digest already called')
+    expect(() => createHash('md5')).toThrow("not on the phone: crypto.createHash('md5')")
+    const host = g.__host
+    expect(() => host?.digest('md5' as 'sha1', new Uint8Array(1))).toThrow(new RangeError("digest's algorithm must be sha1 or sha256"))
+    // Text where bytes go, as JavaScript can call it and the type can't.
+    expect(() => {
+      Reflect.apply(host?.digest ?? (() => undefined), host, ['sha1', 'text'])
+    }).toThrow(new TypeError("digest's data must be bytes"))
+    expect([...(host?.digest('sha1', new Uint8Array([97, 98, 99]).buffer) ?? [])]).toEqual([...nodeCrypto.createHash('sha1').update('abc').digest()])
   })
 
   it('makes version 4 UUIDs', () => {
@@ -175,23 +211,6 @@ describe('async_hooks', () => {
 })
 
 describe('against the host', () => {
-  const root = nodeFs.mkdtempSync(nodePath.join(tmpdir(), 'aleph-phone-ports-'))
-  const folder = nodePath.join(root, 'folder')
-  const data = nodePath.join(root, 'data')
-  const g = globalThis as Record<string, unknown>
-
-  beforeAll(() => {
-    const host = phoneHost({ folder, data })
-    g['__sqlite'] = host.__sqlite
-    g['__fs'] = host.__fs
-  })
-
-  afterAll(() => {
-    delete g['__sqlite']
-    delete g['__fs']
-    nodeFs.rmSync(root, { recursive: true, force: true })
-  })
-
   /** What the script asks of a database: better-sqlite3's and the port's both give it. */
   interface ScriptStatement {
     run(...params: unknown[]): unknown
@@ -269,6 +288,39 @@ describe('against the host', () => {
       seen.push((err as Error).message, db.inTransaction)
     }
     seen.push(db.pragma('user_version', { simple: true }), db.pragma('foreign_keys = ON'), (db.pragma('table_info(log)') as unknown[]).length)
+    // A run that changes nothing counts no changes, whatever ran before it.
+    seen.push(db.prepare('CREATE TABLE later (x)').run(), db.prepare('SELECT 1').run())
+    // An iteration under way holds its statement, and its connection's writes; a read of another statement runs.
+    const reading = db.prepare('SELECT id FROM rows ORDER BY id').pluck()
+    const rows = reading.iterate()[Symbol.iterator]()
+    seen.push(rows.next().value)
+    for (const write of [() => insert.run('gus', null, 0), () => db.exec('DELETE FROM log'), () => reading.get()])
+      try {
+        write()
+      } catch (err) {
+        seen.push((err as Error).message)
+      }
+    seen.push(db.prepare('SELECT count(*) FROM rows').pluck().get(), rows.next().value)
+    rows.return?.()
+    seen.push((insert.run('gus', null, 0) as { changes: number }).changes)
+    // A call's arguments become the values as better-sqlite3's binder reads them, with its errors.
+    const binds = db.prepare('SELECT @a AS a, ? AS b')
+    for (const args of [
+      [{ a: 1 }, 2],
+      [2, { a: 1 }],
+      [[2], { a: 'x', z: 0 }],
+      [{ a: 1 }],
+      [2],
+      [{ a: 1 }, 2, 3],
+      [{ a: 1 }, { a: 2 }, 3],
+      [new Date(0), 2],
+      [{}, 2],
+    ])
+      try {
+        seen.push(binds.get(...args))
+      } catch (err) {
+        seen.push([(err as Error).name, (err as Error).message])
+      }
     seen.push(db.prepare('SELECT what FROM log').pluck().all(), calls.length > 0)
     return seen
   }
@@ -303,8 +355,18 @@ describe('against the host', () => {
     const fd = fs.openSync(log, 'r')
     const head = PhoneBuffer.alloc(16)
     expect(fs.readSync(fd, head, 0, 16, 0)).toBe(8)
-    fs.closeSync(fd)
     expect(head.subarray(0, 4).toString('ascii')).toBe('ALG1')
+    // With no position, each read goes on from where the last one ended.
+    const parts = [PhoneBuffer.alloc(3), PhoneBuffer.alloc(3), PhoneBuffer.alloc(3)]
+    expect(parts.map((part) => fs.readSync(fd, part, 0, 3, null))).toEqual([3, 3, 2])
+    expect(PhoneBuffer.concat(parts).subarray(0, 8).equals(nodeFs.readFileSync(log))).toBe(true)
+    fs.closeSync(fd)
+    const none = nodePath.join(base, 'none')
+    expect(() => fs.readFileSync(none, 'utf8')).toThrow(
+      expect.objectContaining({ code: 'ENOENT', errno: -2, syscall: 'open', path: none, message: `ENOENT: no such file or directory, open '${none}'` }),
+    )
+    nodeFs.writeFileSync(nodePath.join(base, 'text.org'), Buffer.from([0x2a, 0x20, 0xc3, 0xa9, 0xff, 0x0a]))
+    expect(fs.readFileSync(nodePath.join(base, 'text.org'), 'utf8')).toBe(nodeFs.readFileSync(nodePath.join(base, 'text.org'), 'utf8'))
     fs.truncateSync(log, 4)
     expect(nodeFs.readFileSync(log, 'utf8')).toBe('ALG1')
     nodeFs.writeFileSync(nodePath.join(base, '2026-01', '.03.loro.icloud'), '')

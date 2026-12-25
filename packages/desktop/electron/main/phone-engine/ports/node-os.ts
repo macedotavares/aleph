@@ -5,14 +5,8 @@
 
 import { hostGlobal, notOnThePhone } from './host.js'
 
-/** The file port's call this file makes (`FilePort.swift`, step 3). */
-interface FileRoots {
-  /** The port's two roots: the workspace folder and the phone's data folder. */
-  roots(): { folder: string; data: string }
-}
-
 export function homedir(): string {
-  return (hostGlobal('__fs') as FileRoots).roots().data
+  return hostGlobal('__fs').roots().data
 }
 
 export function hostname(): never {
