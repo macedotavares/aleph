@@ -1,13 +1,13 @@
 // The shape of the instance's three signed documents (`types/instance.ts`): a
-// request to unpublish, a claim of a name and a request to leave, checked with no
-// key. Each function answers a sentence for every rule a value breaks, naming the
+// request to unpublish, a claim of a name and a request to leave, and of a
+// statement that arrives by itself, checked with no key. Each function answers a sentence for every rule a value breaks, naming the
 // field, and an empty list when it is well formed. Whose a signature is, and what
 // a statement or a grant holds, are `@aleph/identity`'s to check. A field this
 // version does not know is let through, since a later version may mean something
 // by it. The walk over numbers and text covers the whole value, so a document that
 // passes has a canonical form as it travels, which is how an instance stores it.
 
-import { deepProblems, grantProblems, HEX_64, ID, isObj, matches, proofProblems, type Obj } from './signed-shape.js'
+import { deepProblems, grantProblems, HEX_64, ID, idSentence, isObj, matches, proofProblems, statementFieldProblems, type Obj } from './signed-shape.js'
 import { timeOf } from './stamp.js'
 import { BLOCK_VERSION } from './types/published.js'
 
@@ -52,10 +52,24 @@ function domainProblems(value: unknown, at: string, out: string[]): void {
   if (!matches(value, DOMAIN)) out.push(`${at} is not a domain such as aleph.example`)
 }
 
+/**
+ * What is wrong with `value` as a statement that arrives by itself, such as a device statement
+ * or a removal; empty when its shape is one. No signature is checked, and its purpose is only
+ * held to be text. The whole value is walked, so a statement that passes has a canonical form
+ * as it travels and holds nothing a reader would lose.
+ */
+export function statementProblems(value: unknown): string[] {
+  if (!isObj(value)) return ['the statement is not an object']
+  const out: string[] = []
+  statementFieldProblems(value, '', out)
+  deepProblems(value, '', out, 'the statement')
+  return out
+}
+
 /** What is wrong with `value` as a signed request to unpublish; empty when its shape is one. No signature is checked. */
 export function tombstoneProblems(value: unknown): string[] {
   return documentProblems(value, { member: 'tombstone', what: 'signed request to unpublish', grant: true }, (body, out) => {
-    if (!matches(body['id'], ID)) out.push('tombstone.id is not 1 to 128 characters from 0-9 A-Z a-z . _ : -')
+    if (!matches(body['id'], ID)) out.push(idSentence(body['id'], 'tombstone.id', 'is not 1 to 128 characters from 0-9 A-Z a-z . _ : -'))
     authorProblems(body, 'tombstone', out)
     timeProblems(body, 'tombstone', 'unpublished_at', out)
   })

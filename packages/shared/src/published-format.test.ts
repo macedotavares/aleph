@@ -702,6 +702,21 @@ describe('signedProfileProblems', () => {
   })
 })
 
+describe('the ids . and ..', () => {
+  const says = (at: string, id: string): string[] => [`${at} is "${id}", which a URL reads as a step in its path`]
+
+  it.each(['.', '..'])('%j is no block’s id, child or refBlockId', (id) => {
+    expect(publishedBlockProblems(block({ id }))).toEqual(says('id', id))
+    expect(publishedBlockProblems(block({ children: [id] }))).toEqual(says('children[0]', id))
+    const properties = [{ name: 'Where', values: [{ type: 'node', raw: 'Harbour', refBlockId: id }] }]
+    expect(signedBlockProblems(signedBlock({ block: block({ properties }) }))).toEqual(says('block.properties[0].values[0].refBlockId', id))
+  })
+
+  it.each(['...', '.a', 'a.', 'a..b', '-', ':'])('%j is still an id', (id) => {
+    expect(publishedBlockProblems(block({ id, children: [`${id}x`] }))).toEqual([])
+  })
+})
+
 describe('a member named __proto__', () => {
   // An object literal would set the prototype, so the member is parsed, as it arrives.
   const held = JSON.parse('{ "__proto__": 1 }') as Json

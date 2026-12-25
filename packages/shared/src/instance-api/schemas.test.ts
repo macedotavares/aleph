@@ -81,6 +81,27 @@ describe('the schemas', () => {
     expect(signedBlock.safeParse({ ...stray, grant: { ...stray.grant, purpose: 1 } }).success).toBe(false)
   })
 
+  it('hold a statement that arrives by itself to a statement’s shape, as it arrived', () => {
+    const key = 'a'.repeat(64)
+    const made = { v: 1, issuer: key, subject: key, issued_at: '2026-12-23T10:15:00Z', sig: 'b'.repeat(128) }
+    const removal = { ...made, purpose: 'device-removal' }
+    const devices = (statements: object[], removals: object[]) => schemas.devicesAnswer.safeParse({ person: key, statements, removals }).success
+    expect(devices([{ ...made, purpose: 'device' }], [removal])).toBe(true)
+    expect(schemas.deviceRemoval.safeParse(removal).success).toBe(true)
+    // An object literal would set the prototype, so the member is parsed, as it arrives.
+    const held = JSON.parse('{ "__proto__": 1 }') as object
+    for (const extra of [held, { later: 0.5 }]) {
+      expect(schemas.deviceRemoval.safeParse({ ...removal, ...extra }).success).toBe(false)
+      expect(devices([{ ...made, purpose: 'device', ...extra }], [])).toBe(false)
+      expect(devices([], [{ ...removal, ...extra }])).toBe(false)
+    }
+  })
+
+  it('take neither . nor .. as an id, in a path or in a body', () => {
+    expect(['.', '..'].filter((id) => schemas.blockId.safeParse(id).success)).toEqual([])
+    expect(schemas.blockId.safeParse('...').success).toBe(true)
+  })
+
   it('stay out of the main entry of the package', () => {
     expect(readFileSync(path.resolve(here, '../index.ts'), 'utf8')).not.toContain('instance-api')
   })

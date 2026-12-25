@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DOMAIN, HANDLE_NAME, handleClaimProblems, handleReleaseProblems, tombstoneProblems } from './instance-format.js'
+import { DOMAIN, HANDLE_NAME, handleClaimProblems, handleReleaseProblems, statementProblems, tombstoneProblems } from './instance-format.js'
 
 type Json = Record<string, unknown>
 
@@ -115,6 +115,53 @@ describe.each([
     const body = of.body()
     body['again'] = body
     expect(of.check(of.signed({ [of.member]: body }))).toEqual([`${of.member}.again refers to itself`])
+  })
+})
+
+describe('statementProblems, a statement that arrives by itself', () => {
+  const statement = (over: Json = {}): Json => ({ v: 1, purpose: 'device', issuer: KEY, subject: KEY, issued_at: AT, sig: SIG, ...over })
+
+  it.each(['device', 'device-removal'])('passes a statement of purpose %s, and a field it does not know', (purpose) => {
+    expect(statementProblems(statement({ purpose, later: { days: [0, 7], none: null } }))).toEqual([])
+  })
+
+  it.each([null, 'a statement', [{}], 7, undefined])('gives one problem for %j, and does not throw', (value) => {
+    expect(statementProblems(value)).toEqual(['the statement is not an object'])
+  })
+
+  it.each([
+    ['v', 2],
+    ['purpose', 7],
+    ['issuer', 'A'.repeat(64)],
+    ['subject', 'a'.repeat(63)],
+    ['issued_at', '2026-02-30T10:15:00Z'],
+    ['sig', 'b'.repeat(127)],
+  ])('refuses %s %j, and its absence', (field, value) => {
+    expect(fields(statementProblems(statement({ [field]: value })))).toContain(field)
+    expect(fields(statementProblems(without(statement(), field)))).toEqual([field])
+  })
+
+  it('refuses a number that is not whole, wherever it sits', () => {
+    expect(fields(statementProblems(statement({ later: [{ weight: 0.5 }] })))).toEqual(['later[0].weight'])
+  })
+
+  it('refuses text that is not well formed, in a string or a member name', () => {
+    expect(statementProblems(statement({ later: '\ud800' }))).toEqual(['later is not well-formed text'])
+    expect(statementProblems(statement({ '\udc00': 1 }))).toEqual(['the statement holds a member name that is not well-formed text'])
+  })
+
+  it('refuses a member named __proto__, wherever it sits', () => {
+    // An object literal would set the prototype, so the member is parsed, as it arrives.
+    const held = JSON.parse('{ "__proto__": 1 }') as Json
+    const says = ' holds a member named __proto__, which a reader would lose'
+    expect(statementProblems({ ...statement(), ...held })).toEqual([`the statement${says}`])
+    expect(statementProblems(statement({ later: held }))).toEqual([`later${says}`])
+  })
+})
+
+describe('the id of a request to unpublish', () => {
+  it.each(['.', '..'])('is never %j', (id) => {
+    expect(tombstoneProblems(TOMBSTONE.signed({ tombstone: tombstone({ id }) }))).toEqual([`tombstone.id is "${id}", which a URL reads as a step in its path`])
   })
 })
 

@@ -1624,6 +1624,35 @@
       },
       "removals": [],
       "expect": "malformed"
+    },
+    {
+      "name": "malformed-id-dots",
+      "says": "An id of two dots, which a URL reads as a step in its path.",
+      "signed": {
+        "block": {
+          "v": 1,
+          "id": "..",
+          "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "content": "Book the ferry",
+          "created_at": "2026-12-10T09:00:00Z",
+          "updated_at": "2026-12-10T09:30:00Z",
+          "published_at": "2026-12-23T10:15:00Z"
+        },
+        "sig": "0cb06814fc8f0bf26821d0c60ac90c701c3d13ddaf82e581b06696be6f601b1415b5784b0a18996170a73a51f8cb294039957b6527b54e23944132da62deac02",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "malformed"
     }
   ],
   "changes": [

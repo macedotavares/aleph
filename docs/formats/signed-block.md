@@ -71,7 +71,7 @@ This is a row, "Book the ferry", that Ana signed on her desktop computer:
 | Field                      | Type and encoding                                                                | Holds                                                                                         |
 | -------------------------- | -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | `v`                        | the integer `1`                                                                  | The format's version.                                                                         |
-| `id`                       | 1 to 128 characters from `0-9 A-Z a-z . _ : -`                                   | The block's `:ID:`. With `author` it makes the block's address, `author:id`.                  |
+| `id`                       | 1 to 128 characters from `0-9 A-Z a-z . _ : -`, but not `.` or `..`              | The block's `:ID:`. With `author` it makes the block's address, `author:id`.                  |
 | `author`                   | 64 lowercase hex characters                                                      | The public key the block is published under: a person's key, or the key of a shared node.     |
 | `content`                  | a string, which may be empty                                                     | The row's text, in the inline syntax of the org file.                                         |
 | `kind`                     | optional: a lowercase letter, then up to 31 lowercase letters, digits or hyphens | The block's `:KIND:` when it has one, such as `code` or `quote`.                              |
@@ -85,6 +85,11 @@ as its author sees it, and `values` is a list of at least one
 `{ type, raw, refBlockId }`. `type` follows the rule of `kind`, `raw` is a
 string, and `refBlockId`, which only a value that is a node has, follows the rule
 of `id`.
+
+No id is `.` or `..`, in `id`, in `children` or in `refBlockId`. An instance
+serves a block at an address that ends in its id, and a URL reads either one,
+percent-encoded too, as a step in the path, so the request would reach another
+address.
 
 A time is ISO 8601 in UTC with whole seconds, and it names a date that exists, so
 `2026-02-30T10:00:00Z` is refused and so is a time with milliseconds.

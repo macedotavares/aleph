@@ -6,7 +6,11 @@
 
 import { timeOf } from './stamp.js'
 
-export const ID = /^[0-9A-Za-z._:-]{1,128}$/
+/**
+ * A block's id. `.` and `..` are left out, because a URL reads either one, percent-encoded
+ * too, as a step in its path, so a request for that block would reach another address.
+ */
+export const ID = /^(?!\.{1,2}$)[0-9A-Za-z._:-]{1,128}$/
 /** A public key, and a SHA-256 digest: each is 64 lowercase hex characters. */
 export const HEX_64 = /^[0-9a-f]{64}$/
 export const SIGNATURE = /^[0-9a-f]{128}$/
@@ -19,6 +23,10 @@ export type Obj = Record<string, unknown>
 
 export const isObj = (x: unknown): x is Obj => typeof x === 'object' && x !== null && !Array.isArray(x)
 export const matches = (x: unknown, rule: RegExp): x is string => typeof x === 'string' && rule.test(x)
+
+/** The sentence for `id`, named `at`, when `ID` refuses it. `unlike` is what is said of anything but `.` and `..`. */
+export const idSentence = (id: unknown, at: string, unlike: string): string =>
+  id === '.' || id === '..' ? `${at} is "${id}", which a URL reads as a step in its path` : `${at} ${unlike}`
 
 /** What `value` holds one level down, each with its path. A hole in a list counts as a member. */
 function membersOf(value: unknown, at: string): Array<[unknown, string]> {
@@ -131,19 +139,23 @@ export function proofProblems(value: Obj, out: string[]): void {
 }
 
 /**
+ * The fields of a statement, as `@aleph/identity` writes them, each named after `prefix`.
+ * Its purpose is only held to be text, because which purpose a reader needs is its own to judge.
+ */
+export function statementFieldProblems(statement: Obj, prefix: string, out: string[]): void {
+  if (statement['v'] !== 1) out.push(`${prefix}v is not 1`)
+  if (typeof statement['purpose'] !== 'string') out.push(`${prefix}purpose is not a string`)
+  if (!matches(statement['issuer'], HEX_64)) out.push(`${prefix}issuer is not 64 lowercase hex characters`)
+  if (!matches(statement['subject'], HEX_64)) out.push(`${prefix}subject is not 64 lowercase hex characters`)
+  if (timeOf(statement['issued_at']) === null) out.push(`${prefix}issued_at is not a time such as 2026-12-23T10:15:00Z`)
+  if (!matches(statement['sig'], SIGNATURE)) out.push(`${prefix}sig is not 128 lowercase hex characters`)
+}
+
+/**
  * A grant beside a body has the shape `makePublishGrant` writes, even where nobody reads it.
- * Its purpose is only held to be text: which purpose lets a person publish is the check of
- * `@aleph/identity`, which answers `bad-grant` for any other.
+ * The check of `@aleph/identity` answers `bad-grant` for a grant of another purpose.
  */
 export function grantProblems(grant: unknown, out: string[]): void {
-  if (!isObj(grant)) {
-    out.push('grant is not an object')
-    return
-  }
-  if (grant['v'] !== 1) out.push('grant.v is not 1')
-  if (typeof grant['purpose'] !== 'string') out.push('grant.purpose is not a string')
-  if (!matches(grant['issuer'], HEX_64)) out.push('grant.issuer is not 64 lowercase hex characters')
-  if (!matches(grant['subject'], HEX_64)) out.push('grant.subject is not 64 lowercase hex characters')
-  if (timeOf(grant['issued_at']) === null) out.push('grant.issued_at is not a time such as 2026-12-23T10:15:00Z')
-  if (!matches(grant['sig'], SIGNATURE)) out.push('grant.sig is not 128 lowercase hex characters')
+  if (isObj(grant)) statementFieldProblems(grant, 'grant.', out)
+  else out.push('grant is not an object')
 }

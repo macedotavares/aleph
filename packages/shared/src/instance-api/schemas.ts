@@ -8,7 +8,7 @@
 // A signed document is accepted by `@aleph/identity` alone; these describe it.
 
 import { z } from 'zod'
-import { DOMAIN, HANDLE_NAME, handleClaimProblems, handleReleaseProblems, tombstoneProblems } from '../instance-format.js'
+import { DOMAIN, HANDLE_NAME, handleClaimProblems, handleReleaseProblems, statementProblems, tombstoneProblems } from '../instance-format.js'
 import { profileNameProblems, signedBlockProblems, signedProfileProblems } from '../published-format.js'
 import { HEX_64, ID, SIGNATURE, WORD } from '../signed-shape.js'
 import { STAMP } from '../stamp.js'
@@ -110,7 +110,8 @@ const statementFields = <P extends string>(purpose: z.ZodType<P>) => ({
 
 export const statement = describes<Statement<string>>()(z.looseObject(statementFields(z.string())))
 export const deviceStatement = describes<DeviceStatement>()(z.looseObject(statementFields(z.literal('device'))))
-export const deviceRemoval = describes<DeviceRemoval>()(z.looseObject(statementFields(z.literal('device-removal'))))
+// A removal never sits inside a signed document, so its component holds the shape check.
+export const deviceRemoval = describes<DeviceRemoval>()(asArrived(statementProblems, z.looseObject(statementFields(z.literal('device-removal')))))
 // Any text, so that the schema agrees with the judge on a grant of another purpose that travels
 // beside the author's own document, which nobody reads. The cast is what the type test reads.
 const grantPurpose = z.string() as z.ZodType<typeof GRANT_PURPOSE>
@@ -287,7 +288,8 @@ export const releaseAnswer = describes<ReleaseAnswer>()(z.looseObject({ result: 
 export const devicesAnswer = describes<DevicesAnswer>()(
   z.looseObject({
     person: publicKey,
-    statements: z.array(deviceStatement),
+    // Here a statement arrives by itself. Inside a signer's proof it is judged with the document it signs for.
+    statements: z.array(asArrived(statementProblems, deviceStatement)),
     removals: z.array(deviceRemoval),
   }),
 )

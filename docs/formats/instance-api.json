@@ -732,7 +732,7 @@
             "required": false,
             "schema": {
               "type": "string",
-              "pattern": "^[0-9A-Za-z._:-]{1,128}$"
+              "pattern": "^(?!\\.{1,2}$)[0-9A-Za-z._:-]{1,128}$"
             }
           },
           {
@@ -1135,7 +1135,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "pattern": "^[0-9A-Za-z._:-]{1,128}$"
+              "pattern": "^(?!\\.{1,2}$)[0-9A-Za-z._:-]{1,128}$"
             }
           }
         ],
@@ -1263,7 +1263,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "pattern": "^[0-9A-Za-z._:-]{1,128}$"
+              "pattern": "^(?!\\.{1,2}$)[0-9A-Za-z._:-]{1,128}$"
             }
           },
           {
@@ -1804,6 +1804,7 @@
         "description": "The person approves a device."
       },
       "DeviceRemoval": {
+        "description": "The person removes a device. It is permanent for that device key.",
         "type": "object",
         "properties": {
           "v": {
@@ -1839,8 +1840,7 @@
           "issued_at",
           "sig"
         ],
-        "additionalProperties": {},
-        "description": "The person removes a device. It is permanent for that device key."
+        "additionalProperties": {}
       },
       "PublishGrant": {
         "type": "object",
@@ -1911,7 +1911,7 @@
           },
           "refBlockId": {
             "type": "string",
-            "pattern": "^[0-9A-Za-z._:-]{1,128}$"
+            "pattern": "^(?!\\.{1,2}$)[0-9A-Za-z._:-]{1,128}$"
           }
         },
         "required": [
@@ -1952,7 +1952,7 @@
           },
           "id": {
             "type": "string",
-            "pattern": "^[0-9A-Za-z._:-]{1,128}$"
+            "pattern": "^(?!\\.{1,2}$)[0-9A-Za-z._:-]{1,128}$"
           },
           "author": {
             "type": "string",
@@ -1970,7 +1970,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "pattern": "^[0-9A-Za-z._:-]{1,128}$"
+              "pattern": "^(?!\\.{1,2}$)[0-9A-Za-z._:-]{1,128}$"
             }
           },
           "properties": {
@@ -2091,7 +2091,7 @@
           },
           "id": {
             "type": "string",
-            "pattern": "^[0-9A-Za-z._:-]{1,128}$"
+            "pattern": "^(?!\\.{1,2}$)[0-9A-Za-z._:-]{1,128}$"
           },
           "author": {
             "type": "string",
@@ -2528,7 +2528,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "pattern": "^[0-9A-Za-z._:-]{1,128}$"
+            "pattern": "^(?!\\.{1,2}$)[0-9A-Za-z._:-]{1,128}$"
           },
           "fingerprint": {
             "type": "string",
@@ -2572,7 +2572,7 @@
           },
           "more": {
             "type": "string",
-            "pattern": "^[0-9A-Za-z._:-]{1,128}$"
+            "pattern": "^(?!\\.{1,2}$)[0-9A-Za-z._:-]{1,128}$"
           }
         },
         "required": [

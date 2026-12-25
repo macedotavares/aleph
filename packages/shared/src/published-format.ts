@@ -6,7 +6,20 @@
 // field this version does not know is let through, since the signature covers
 // it and a later version may mean something by it.
 
-import { deepProblems, grantProblems, HEX_64, ID, isObj, LONE_SURROGATE, matches, outerProtoProblems, proofProblems, WORD, type Obj } from './signed-shape.js'
+import {
+  deepProblems,
+  grantProblems,
+  HEX_64,
+  ID,
+  idSentence,
+  isObj,
+  LONE_SURROGATE,
+  matches,
+  outerProtoProblems,
+  proofProblems,
+  WORD,
+  type Obj,
+} from './signed-shape.js'
 import { timeOf } from './stamp.js'
 import { BLOCK_VERSION, PROFILE_NAME_CHARS } from './types/published.js'
 import { CONTROL, DEFAULT_IGNORABLE, FORMAT, LINE_SEPARATOR, PARAGRAPH_SEPARATOR, PRIVATE_USE, UNASSIGNED, WHITE_SPACE } from './unicode-17.js'
@@ -95,7 +108,7 @@ function filledList(value: unknown, at: string, out: string[]): unknown[] {
 function childrenProblems(children: unknown, at: string, out: string[]): void {
   const seen = new Set<unknown>()
   for (const [i, id] of filledList(children, at, out).entries()) {
-    if (!matches(id, ID)) out.push(`${at}[${i}] is not an id`)
+    if (!matches(id, ID)) out.push(idSentence(id, `${at}[${i}]`, 'is not an id'))
     else if (seen.has(id)) out.push(`${at}[${i}] is a child listed twice`)
     seen.add(id)
   }
@@ -108,7 +121,7 @@ function valueProblems(value: unknown, at: string, out: string[]): void {
   }
   if (!matches(value['type'], WORD)) out.push(`${at}.type is not a lowercase word of at most 32 characters`)
   if (typeof value['raw'] !== 'string') out.push(`${at}.raw is not a string`)
-  if (value['refBlockId'] !== undefined && !matches(value['refBlockId'], ID)) out.push(`${at}.refBlockId is not an id`)
+  if (value['refBlockId'] !== undefined && !matches(value['refBlockId'], ID)) out.push(idSentence(value['refBlockId'], `${at}.refBlockId`, 'is not an id'))
 }
 
 function propertyProblems(property: unknown, at: string, out: string[]): void {
@@ -123,7 +136,7 @@ function propertyProblems(property: unknown, at: string, out: string[]): void {
 /** A block's body, its fields named after `prefix` (empty, or `block.` inside a signed block). */
 function bodyProblems(block: Obj, prefix: string, out: string[]): void {
   if (block['v'] !== BLOCK_VERSION) out.push(`${prefix}v is not ${BLOCK_VERSION}`)
-  if (!matches(block['id'], ID)) out.push(`${prefix}id is not 1 to 128 characters from 0-9 A-Z a-z . _ : -`)
+  if (!matches(block['id'], ID)) out.push(idSentence(block['id'], `${prefix}id`, 'is not 1 to 128 characters from 0-9 A-Z a-z . _ : -'))
   if (!matches(block['author'], HEX_64)) out.push(`${prefix}author is not 64 lowercase hex characters`)
   if (typeof block['content'] !== 'string') out.push(`${prefix}content is not a string`)
   if (block['kind'] !== undefined && !matches(block['kind'], WORD)) out.push(`${prefix}kind is not a lowercase word of at most 32 characters`)

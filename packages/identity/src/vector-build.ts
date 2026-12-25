@@ -242,7 +242,7 @@ function unsignedGrant(): object {
   return unsigned
 }
 
-/** Block cases 39 and 40: the shapes of N3, listed last so that no earlier case moves. */
+/** Block cases 39 to 41: the shapes of N3, listed last so that no earlier case moves. */
 function laterShapeBlocks({ row, signedRow }: Base): BlockVector[] {
   // An object literal would set the prototype, so the member is parsed, as it arrives.
   const held = JSON.parse('{ "__proto__": 1 }') as object
@@ -254,6 +254,7 @@ function laterShapeBlocks({ row, signedRow }: Base): BlockVector[] {
       'malformed',
     ),
     refused('malformed-proto', 'A body with a member named __proto__, which a reader could lose.', signedBody({ ...row, ...held }), 'malformed'),
+    refused('malformed-id-dots', 'An id of two dots, which a URL reads as a step in its path.', signedBody({ ...row, id: '..' }), 'malformed'),
   ]
 }
 
