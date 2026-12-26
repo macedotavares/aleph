@@ -69,10 +69,10 @@ Showing 40 of 140, most imported first.
 - `flattenOrgLabel` (function) packages/org/src/links.ts, 20 files
 - `HOME_FILE` (const) packages/org/src/folder.ts, 11 files
 - `OrgBlock` (interface) packages/org/src/types.ts, 11 files
+- `namedByLayout` (function) packages/org/src/folder.ts, 11 files
 - `ANCHOR_IDS` (const) packages/org/src/types.ts, 10 files
-- `namedByLayout` (function) packages/org/src/folder.ts, 10 files
+- `joinFolder` (function) packages/org/src/folder.ts, 10 files
 - `indexToKey` (function) packages/org/src/position.ts, 9 files
-- `joinFolder` (function) packages/org/src/folder.ts, 9 files
 - `parsePlacementLine` (function) packages/org/src/links.ts, 8 files
 - `SerializeData` (interface) packages/org/src/serialize-types.ts, 6 files
 - `parse` (function) packages/org/src/parse.ts, 6 files
@@ -90,6 +90,7 @@ Showing 40 of 140, most imported first.
 - `createdOfId` (function) packages/org/src/timestamp.ts, 4 files
 - `extractInlineLinks` (function) packages/org/src/property-values.ts, 4 files
 - `plainOrgBlock` (function) packages/org/src/types.ts, 4 files
+- `scanSections` (function) packages/org/src/sections.ts, 4 files
 - `HeadingCut` (class) packages/org/src/cut.ts, 3 files
 - `HeldRows` (type) packages/org/src/serialize-types.ts, 3 files
 - `HeldRun` (interface) packages/org/src/serialize-types.ts, 3 files
@@ -105,7 +106,6 @@ Showing 40 of 140, most imported first.
 - `parseOrgLink` (function) packages/org/src/links.ts, 3 files
 - `parsePreamble` (function) packages/org/src/parse.ts, 3 files
 - `parsePropertyValues` (function) packages/org/src/property-values.ts, 3 files
-- `placementKey` (function) packages/org/src/serialize-types.ts, 3 files
 
 ## packages/api
 
@@ -139,7 +139,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2079, most imported first.
+Showing 60 of 2082, most imported first.
 
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 167 files
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 164 files

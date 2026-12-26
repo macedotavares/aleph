@@ -422,6 +422,14 @@ refused whatever the variable says, and a person who needs either runs the git
 command in their own terminal. A raise of a number the ratchet holds is a
 commit that starts with `ratchet:`, made after the user said so.
 
+**Reaching the gates session.** A session the hooks refuse hands the change to
+the gates session, with the diff and the reason. The gates session keeps a
+`working` note open on the board while it runs, which gives the name it runs
+under (Gates, since 2026-12-26), and `SendMessage` reaches it by that name.
+The refusal of a protected file and of a `ratchet:` commit both say so
+(`gate-lib.mjs`), so a refused session finds it without asking the user. When
+no gates session is running, the refused session tells the user, who starts one.
+
 **What reaches the user** (the user's word, 2026-12-23). The user's approval is
 needed only for a change that weakens a protection. The gates session decides
 every other change to a protected file itself, whoever asks for it: it reads

@@ -89,7 +89,7 @@ describe('the settings file', () => {
 })
 
 describe('PreToolUse', () => {
-  it('denies an edit to each protected file, with a reason that names the file and the way through', () => {
+  it('denies an edit to each protected file, with a reason that names the file and the gates session to hand it to', () => {
     for (const rel of PROTECTED_FILES.filter((f: string) => !f.startsWith('.claude/'))) {
       const r = hook('pre-tool-use.mjs', edit(path.join(root, rel)))
       expect(r.status, rel).toBe(0)
@@ -98,6 +98,8 @@ describe('PreToolUse', () => {
       expect(d?.permissionDecision, rel).toBe('deny')
       expect(d?.permissionDecisionReason).toContain(rel)
       expect(d?.permissionDecisionReason).toContain('ALEPH_GATES_OVERRIDE')
+      expect(d?.permissionDecisionReason).toContain('hand the change to the gates session')
+      expect(d?.permissionDecisionReason).toContain('SendMessage reaches it')
     }
   }, 60_000)
 
@@ -191,6 +193,16 @@ describe('PreToolUse', () => {
       expect(r.status).toBe(0)
       expect(r.stdout).toBe('')
     })
+
+    it.each(['git commit -m "ratchet: allow more"', "git commit -F - <<'EOF'\nratchet: the limit\n\nbody\nEOF"])(
+      'sends a ratchet: commit to the gates session: %s',
+      (command) => {
+        const reason = decision(hook('pre-tool-use.mjs', bash(command)).stdout)?.permissionDecisionReason
+        expect(reason).toContain('only the gates session makes one')
+        expect(reason).toContain('SendMessage reaches it')
+        expect(reason).toContain('ALEPH_GATES_OVERRIDE=<reason> claude')
+      },
+    )
 
     it('never lets the commit hooks be skipped, override or not, and lets the rest through under the override', () => {
       const env = { ALEPH_GATES_OVERRIDE: 'reason' }
