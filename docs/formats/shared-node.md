@@ -109,9 +109,9 @@ The node's key signed this grant, which makes Bea a member who can edit:
 }
 ```
 
-A device never signs under `room-open`, `member-grant`, `member-removal` or `epoch`, and
-a reader refuses a device's signature under any of them, as it refuses one under the
-person's purposes. A device signs `member-leave`, `wrap`, `join-request` and
+A device never signs under `room-open`, `member-grant`, `member-removal`, `epoch` or
+`join-answer` (the answer to a request to join, below), and a reader refuses a device's
+signature under any of them, as it refuses one under the person's purposes. A device signs `member-leave`, `wrap`, `join-request` and
 `relay-hello`. The HMAC of a request to join is made for `join-request-proof`, which is
 reserved too.
 
@@ -273,6 +273,32 @@ The owner's Aleph checks a request against the invitation it made, in this order
 Whether the invitation was used already, or is older than seven days (D33), is the
 owner's to know from what it kept of the invitation.
 
+### The answer to a request its invitation can't take
+
+When a request passes these checks for an invitation that answered someone else, was
+cancelled, or is older than seven days, the owner's Aleph turns it away with a statement
+of the node's key, `{ v, purpose, subject, invite, answer, card?, issuer, issued_at, sig }`,
+signed as the control log's statements are, for the purpose `join-answer`:
+
+- `subject` is the person who asked, and `invite` the invitation the request named;
+- `answer` is `used` (it answered someone else's request, or was cancelled) or `ended`
+  (its seven days passed);
+- `card`, when the owner has one, is the owner's signed profile card as the UTF-8 of its
+  canonical JSON, in a box for the device that signed the request (the box of a wrap,
+  above), in standard base64. Only that device reads the name, and the relay reads none.
+
+It travels apart from the control log, in the relay's `turn-away` and `turned-away`
+messages, and is never a control document: a reader refuses one in the log. A reader
+checks the shape (`malformed`), that `issuer` is the room's key (`wrong-room`), and the
+signature under it (`bad-signature`), then opens the card with the device's seed and
+reads it only when it passes the card's check. Since the node's key signs it, a relay
+can't make one up: a relay that drops it only leaves the request waiting.
+
+The owner's Aleph keeps an invitation's secret for fourteen days from its making (its own
+seven, then the seven a request made on its last day waits), so it checks the proof of
+every request it answers, and a person who doesn't hold the link never gets an answer or
+the owner's card.
+
 ## The hello
 
 A relay opens each connection with a challenge, 32 random bytes as 64 lowercase hex
@@ -292,15 +318,16 @@ SHA-256 of its `seed_text`. Every other secret a case needs is the SHA-256 of a 
 invitations' secrets. The boxes and seals were made with fixed nonces and one-time keys,
 which the file doesn't hold.
 
-| Member        | What a second implementation does with it                                                                                                                                                                                  |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `conversions` | For each party, compares the conversion of its public key with `x25519_public`, and the X25519 secret of its seed with `x25519_scalar`.                                                                                    |
-| `documents`   | Runs the check of a control document on `doc`, for `room`, with `removals`, and compares the verdict and, for a case that passes, `purpose` and `person`.                                                                  |
-| `rosters`     | Works out the roster of `controls` for `room`, with `removals`, and compares it with `expect`, null for none.                                                                                                              |
-| `wraps`       | Opens `wrap` with the seed of the party `opener`, and compares the bytes with the SHA-256 of `expect_text`, or expects nothing to open where it is null.                                                                   |
-| `joins`       | Runs the request's check on `request` against `invitation`, whose secret is the SHA-256 of `invitation_text`, and compares the verdict and, for a case that passes, `person` and `card_name`.                              |
-| `records`     | Runs the record's check on `signed` with the bytes of `sealed_hex`, against `roster` with `removals`, then opens it with the SHA-256 of `content_text`, and compares the verdict and, for a case that passes, `bytes_hex`. |
-| `hellos`      | Runs the hello's check on `hello` for `challenge` and `relay`, with `removals`, and compares the verdict and, for a case that passes, `person`.                                                                            |
+| Member        | What a second implementation does with it                                                                                                                                                                                                       |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `conversions` | For each party, compares the conversion of its public key with `x25519_public`, and the X25519 secret of its seed with `x25519_scalar`.                                                                                                         |
+| `documents`   | Runs the check of a control document on `doc`, for `room`, with `removals`, and compares the verdict and, for a case that passes, `purpose` and `person`.                                                                                       |
+| `rosters`     | Works out the roster of `controls` for `room`, with `removals`, and compares it with `expect`, null for none.                                                                                                                                   |
+| `wraps`       | Opens `wrap` with the seed of the party `opener`, and compares the bytes with the SHA-256 of `expect_text`, or expects nothing to open where it is null.                                                                                        |
+| `joins`       | Runs the request's check on `request` against `invitation`, whose secret is the SHA-256 of `invitation_text`, and compares the verdict and, for a case that passes, `person` and `card_name`.                                                   |
+| `answers`     | Runs the answer's check on `answer` for `room`, compares the verdict and, for a case that passes, `person` and `reason`, then opens its card with the seed of the party `opener` and compares the name with `card_name`, null where none opens. |
+| `records`     | Runs the record's check on `signed` with the bytes of `sealed_hex`, against `roster` with `removals`, then opens it with the SHA-256 of `content_text`, and compares the verdict and, for a case that passes, `bytes_hex`.                      |
+| `hellos`      | Runs the hello's check on `hello` for `challenge` and `relay`, with `removals`, and compares the verdict and, for a case that passes, `person`.                                                                                                 |
 
 A second implementation checks the signatures and opens the boxes in the file. It
 doesn't have to produce the same ones.

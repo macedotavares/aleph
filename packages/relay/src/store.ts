@@ -195,6 +195,36 @@ function knockStatements(db: DatabaseSync) {
   }
 }
 
+/** An owner's answer to a person's request, as stored: the invitation the request named, and the answer's bytes as checked. */
+interface StoredAnswer {
+  invite: string
+  answer: Uint8Array
+  received_at: string
+}
+
+function answerStatements(db: DatabaseSync) {
+  const read = db.prepare('SELECT invite, answer, received_at FROM answers WHERE room = ? AND person = ?')
+  const put = db.prepare('INSERT OR REPLACE INTO answers (room, person, invite, answer, received_at) VALUES (?, ?, ?, ?, ?)')
+  const expire = db.prepare('DELETE FROM answers WHERE room = ? AND received_at < ?')
+  const drop = db.prepare('DELETE FROM answers WHERE room = ? AND person = ?')
+  return {
+    /** The owner's answer to `person`'s request in `room`, when one is kept. */
+    answerFor: (room: string, person: string) => read.get(room, person) as StoredAnswer | undefined,
+    /** Keeps the owner's answer to `person`'s request, in place of any answer before it. */
+    putAnswer(room: string, person: string, invite: string, answer: Uint8Array, at: string): void {
+      put.run(room, person, invite, answer, at)
+    },
+    /** Drops the room's answers kept since before `before`, past an invitation's life (D33). */
+    expireAnswers(room: string, before: string): void {
+      expire.run(room, before)
+    },
+    /** Drops `person`'s answer: their newer request names another invitation. */
+    dropAnswer(room: string, person: string): void {
+      drop.run(room, person)
+    },
+  }
+}
+
 /** Opens the relay's store at `file`, or `:memory:` for a test, refusing a folder inside a workspace and a file another relay holds. */
 export function openRelayStore(file: string) {
   if (file !== ':memory:') {
@@ -209,6 +239,7 @@ export function openRelayStore(file: string) {
     ...controlStatements(db),
     ...recordStatements(db),
     ...knockStatements(db),
+    ...answerStatements(db),
     /** Runs `run` as one write, whole or not at all: committed when it returns, rolled back when it throws. */
     transaction<T>(run: () => T): T {
       db.exec('BEGIN IMMEDIATE')

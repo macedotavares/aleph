@@ -17,7 +17,21 @@ import {
   danLaptop,
   tripPlan,
 } from './test-support/parties.js'
-import { AT, connect, EPOCH_KEY, grantOf, knockOf, nextId, NODE, openOf, recordOf, startTestRelay, type Client, type TestRelay } from './test-support/relay.js'
+import {
+  AT,
+  connect,
+  EPOCH_KEY,
+  grantOf,
+  knockOf,
+  nextId,
+  NODE,
+  openOf,
+  recordOf,
+  startTestRelay,
+  turnAwayOf,
+  type Client,
+  type TestRelay,
+} from './test-support/relay.js'
 
 const room = tripPlan.key
 let relay: TestRelay
@@ -261,6 +275,67 @@ describe('presence, knocks and wraps', () => {
     expect(await bea.ask(knockOf(beaLaptop, 'Bea Sousa'))).toMatchObject({ type: 'error', code: 'too-many-knocks' })
     relay.setClock(AT + 8 * 24 * 60 * 60_000)
     expect(await bea.ask(knockOf(beaLaptop, 'Bea Sousa'))).toMatchObject({ type: 'ack' })
+  })
+
+  it('passes the owner’s turn-away to the person who asked, now and whenever they follow or knock again', async () => {
+    const ana = await start()
+    await openRoom(ana)
+    ana.send({ type: 'follow', room, control: 1, record: 0 })
+    const cai = await device(caiLaptop)
+    expect(await cai.ask(knockOf(caiLaptop, 'Cai Rocha'))).toMatchObject({ type: 'ack', n: 1 })
+    await ana.next('knock')
+    const turn = turnAwayOf(caiLaptop)
+    expect(await ana.ask(turn)).toMatchObject({ type: 'ack', n: 1 })
+    const answer = (turn as { answer: unknown }).answer
+    expect(await cai.next('turned-away')).toEqual({ type: 'turned-away', room, answer })
+    expect(relay.store.knocks(room)).toEqual([])
+    // Cai's Aleph was away when Ana's answered: a follow is refused, and the answer comes with the refusal.
+    const later = await device(caiLaptop)
+    later.send({ type: 'follow', room, control: 0, record: 0 })
+    expect(await later.next('error')).toMatchObject({ code: 'not-allowed' })
+    expect(await later.next('turned-away')).toMatchObject({ answer })
+    // The same request again is answered by the relay alone, with Ana's devices gone, and kept for nobody.
+    ana.close()
+    expect(await later.ask(knockOf(caiLaptop, 'Cai Rocha'))).toMatchObject({ type: 'ack', n: 0 })
+    expect(await later.next('turned-away')).toMatchObject({ answer })
+    expect(relay.store.knocks(room)).toEqual([])
+    // A request with a fresh invitation drops the answer and waits for the owner.
+    expect(await later.ask(knockOf(caiLaptop, 'Cai Rocha', room, 'ef'.repeat(16)))).toMatchObject({ type: 'ack', n: 2 })
+    expect(relay.store.answerFor(room, caiLaptop.person)).toBeUndefined()
+    expect((await later.drain()).filter((m) => m.type === 'turned-away')).toEqual([])
+  })
+
+  it('takes a turn-away only from the owner’s devices, signed by the room’s key, for a request that waits with its invitation', async () => {
+    const ana = await start()
+    await openRoom(ana, 'edit')
+    const bea = await device(beaLaptop)
+    const cai = await device(caiLaptop)
+    expect(await ana.ask(turnAwayOf(caiLaptop))).toMatchObject({ type: 'error', code: 'no-knock' })
+    expect(await cai.ask(knockOf(caiLaptop, 'Cai Rocha'))).toMatchObject({ type: 'ack' })
+    expect(await bea.ask(turnAwayOf(caiLaptop))).toMatchObject({ type: 'error', code: 'not-allowed' })
+    expect(await ana.ask(turnAwayOf(caiLaptop, 'ab'.repeat(16), caiPerson))).toMatchObject({ type: 'error', code: 'malformed' })
+    const turn = turnAwayOf(caiLaptop) as { answer: Record<string, unknown> } & Parameters<Client['ask']>[0]
+    expect(await ana.ask({ ...turn, answer: { ...turn.answer, answer: 'ended' } } as Parameters<Client['ask']>[0])).toMatchObject({
+      type: 'error',
+      code: 'bad-document',
+    })
+    expect(await ana.ask(turnAwayOf(caiLaptop, 'ef'.repeat(16)))).toMatchObject({ type: 'error', code: 'no-knock' })
+    expect(relay.store.knocks(room)).toHaveLength(1)
+    expect((await cai.drain()).filter((m) => m.type === 'turned-away')).toEqual([])
+  })
+
+  it('lets an answer lapse after seven days', async () => {
+    const ana = await start()
+    await openRoom(ana)
+    const cai = await device(caiLaptop)
+    expect(await cai.ask(knockOf(caiLaptop, 'Cai Rocha'))).toMatchObject({ type: 'ack' })
+    expect(await ana.ask(turnAwayOf(caiLaptop))).toMatchObject({ type: 'ack' })
+    await cai.next('turned-away')
+    relay.setClock(AT + 8 * 24 * 60 * 60_000)
+    cai.send({ type: 'follow', room, control: 0, record: 0 })
+    expect(await cai.next('error')).toMatchObject({ code: 'not-allowed' })
+    expect(await cai.ask(knockOf(caiLaptop, 'Cai Rocha'))).toMatchObject({ type: 'ack', n: 2 })
+    expect((await cai.drain()).filter((m) => m.type === 'turned-away')).toEqual([])
   })
 
   it('tells the room which members’ devices lack a wrap of its key, until one is put', async () => {

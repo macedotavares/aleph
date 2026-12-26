@@ -25,6 +25,8 @@ export const EPOCH_PURPOSE = 'epoch'
 export const WRAP_PURPOSE = 'wrap'
 /** The purpose a device signs a request to join under. */
 export const JOIN_REQUEST_PURPOSE = 'join-request'
+/** The purpose of the statement in which the node's key turns away a request its invitation can't take. */
+export const JOIN_ANSWER_PURPOSE = 'join-answer'
 
 /** What a member may do: change the node (`edit`), or follow it and read it (`view`). */
 export type MemberRole = 'edit' | 'view'
@@ -123,6 +125,33 @@ export interface JoinRequest {
   sig: SignatureHex // by a device of request.person, purpose 'join-request'
   signer: SignerProof
 }
+
+/**
+ * Why an invitation can't take a request: it answered someone else's or was
+ * cancelled (`used`), or its seven days passed before the request (`ended`).
+ */
+export type JoinAnswerReason = 'used' | 'ended'
+
+/**
+ * The owner's answer to a request its invitation can't take. The node's key
+ * (`issuer`) signs it, so neither the relay nor anyone else can make one;
+ * `subject` is the person who asked, and `invite` the invitation the request
+ * named. `card` is the owner's signed profile card, sealed for the device
+ * that asked (a sealed box, as base64, as a wrap's is), so the joiner learns
+ * who to ask for a new link and the relay never reads a name (D30). It is
+ * absent when the owner has no card. It travels apart from the control log:
+ * the relay keeps it in place of the knock it answers, for the asker alone.
+ */
+export interface JoinAnswer extends Statement<'join-answer'> {
+  invite: string
+  answer: JoinAnswerReason
+  card?: string
+}
+
+/** Why a join answer was refused: its shape, another room than the one asked about, or its signature. */
+export type JoinAnswerRefusal = 'malformed' | 'wrong-room' | 'bad-signature'
+/** The answer of a join answer's check: the person it answers, the invitation and why. */
+export type JoinAnswerCheck = { ok: true; person: PublicKeyHex; invite: string; answer: JoinAnswerReason } | { ok: false; reason: JoinAnswerRefusal }
 
 /** The documents a room's control log holds, which the relay numbers and every member checks. A request to join travels apart, as a knock. */
 export type RoomControl = RoomOpen | MemberGrant | MemberRemoval | MemberLeave | EpochDoc | KeyWrap
@@ -352,13 +381,17 @@ export interface SharedJoin {
   relay: string
   requested_at: string // '2026-12-23T10:15:00Z'
   /**
-   * `waiting` until the owner's Aleph answers, `ended` once seven days have
-   * passed with no answer (D33). `used`: the invitation answered someone
-   * else. Nothing sets `used` yet, since the owner's Aleph never answers a
-   * request its invitation can't take.
+   * `waiting` until the owner's Aleph answers. `used`: the owner's Aleph
+   * answered that the invitation was used by someone else or cancelled.
+   * `ended`: it answered that the invitation's seven days had passed, or
+   * seven days passed with no answer (D33).
    */
   state: 'waiting' | 'used' | 'ended'
-  /** The inviter's name, when this computer knows it. Nothing sets it yet: an invitation's link holds none. */
+  /**
+   * The inviter's name, from the card the owner's answer carries (`JoinAnswer`).
+   * Absent while the request waits: the link names nobody, so a leaked link
+   * shows no name to whoever reads it.
+   */
   inviter?: string
 }
 

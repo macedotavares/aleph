@@ -6,7 +6,21 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { BASELINE_SCHEMA, BASELINE_VERSION } from '../schema.js'
 
-const MIGRATIONS: ReadonlyArray<(db: DatabaseSync) => void> = []
+const MIGRATIONS: ReadonlyArray<(db: DatabaseSync) => void> = [
+  // 2: the owner's answer to a request its invitation can't take, kept in the knock's place for the person who asked.
+  (db) => {
+    db.exec(`
+CREATE TABLE answers (
+  room        TEXT NOT NULL REFERENCES rooms(room),
+  person      TEXT NOT NULL,
+  invite      TEXT NOT NULL,
+  answer      BLOB NOT NULL,
+  received_at TEXT NOT NULL,
+  PRIMARY KEY (room, person)
+) STRICT;
+`)
+  },
+]
 
 /** The version `relay.db` has once every change has run. */
 export const RELAY_DB_VERSION = BASELINE_VERSION + MIGRATIONS.length

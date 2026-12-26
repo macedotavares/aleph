@@ -1,6 +1,6 @@
 import type { DeviceStatement, PublicKeyHex, SignatureHex, SignerProof } from './identity.js'
 import type { ChangeRefusal, SignedChange } from './published.js'
-import type { JoinRequest, RoomControl, RoomOpen } from './shared-node.js'
+import type { JoinAnswer, JoinRequest, RoomControl, RoomOpen } from './shared-node.js'
 
 // What a member's Aleph and a relay say to each other (docs/plans/shared-node.md,
 // D35 to D40): JSON messages over one WebSocket, which carries every room the
@@ -81,6 +81,8 @@ export type RelayErrorCode =
   | 'too-many-members'
   | 'too-many-knocks'
   | 'too-many-rooms'
+  /** A turn-away for a person with no request waiting in the room. */
+  | 'no-knock'
   | 'internal'
 
 /**
@@ -103,6 +105,8 @@ export type RelayClientMessage =
   | { type: 'presence'; room: PublicKeyHex; epoch: number; bytes: string }
   /** A request to join, which a device that isn't a member's may send once. */
   | { type: 'knock'; id: number; room: PublicKeyHex; request: JoinRequest }
+  /** The owner's answer to a knock its invitation can't take, which the relay keeps in the knock's place for the person who asked. */
+  | { type: 'turn-away'; id: number; room: PublicKeyHex; answer: JoinAnswer }
 
 /** What a relay sends. Records and control documents carry the number the relay gave them in their room. */
 export type RelayServerMessage =
@@ -117,6 +121,8 @@ export type RelayServerMessage =
   | { type: 'presence'; room: PublicKeyHex; device: PublicKeyHex; epoch: number; bytes: string }
   /** A waiting request to join, sent to the owner's devices. */
   | { type: 'knock'; room: PublicKeyHex; n: number; request: JoinRequest }
+  /** The owner's answer to this person's request, sent to their devices when it arrives and when they knock or follow again. */
+  | { type: 'turned-away'; room: PublicKeyHex; answer: JoinAnswer }
   /** Members' devices that hold no wrap of `epoch`'s key, each by the statement its person signed (D26). */
   | { type: 'needs-wrap'; room: PublicKeyHex; epoch: number; devices: DeviceStatement[] }
   /** A refusal. `message` is one English sentence for a developer; an app shows its own words, chosen by `code`. */

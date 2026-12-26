@@ -11,6 +11,7 @@
 // message is a reason's name and never what a key or a document held.
 
 import {
+  joinAnswerCard,
   makeJoinRequest,
   makeProfile,
   makeRelayHello,
@@ -23,7 +24,7 @@ import {
   type RecordInput,
   type WrapInput,
 } from '@aleph/identity'
-import type { DeviceRemoval, JoinRequest, KeyWrap, PublicKeyHex, RelayHello, SignedChange, SignedProfile, SignerProof } from '@aleph/shared'
+import type { DeviceRemoval, JoinAnswer, JoinRequest, KeyWrap, PublicKeyHex, RelayHello, SignedChange, SignedProfile, SignerProof } from '@aleph/shared'
 import { isRemoved, localNow, withPersonKey, withSealed, type Context } from './context.js'
 import { removalsFor } from './removals.js'
 import { readProfile, writeProfile } from './store.js'
@@ -58,6 +59,8 @@ export interface Actor {
   hello(input: { challenge: string; relay: string }): Promise<RelayHello>
   /** A request to join by an invitation, with the person's card sealed for the owner (D32). */
   joinRequest(input: { link: Invitation; card: SignedProfile; at: number }): Promise<JoinRequest>
+  /** The owner's card an answer to this device's request carries, opened with this device's key; null when it holds none that opens and checks. */
+  answerCard(answer: JoinAnswer): Promise<SignedProfile | null>
   /** The person's profile card, null before they gave a name. */
   card(): SignedProfile | null
   /** Signs a card with `name` and keeps it as the person's. Throws for a name the card's rules refuse. */
@@ -118,6 +121,7 @@ export async function actorOf(ctx: Context): Promise<Actor | null> {
     wrap: (input) => withDevice((seed) => makeWrap(input, seed, proof)),
     hello: (input) => withDevice((seed) => makeRelayHello(input, seed, proof)),
     joinRequest: (input) => withDevice((seed) => makeJoinRequest(input, seed, proof)),
+    answerCard: (answer) => withDevice((seed) => joinAnswerCard(answer, seed)),
     card: () => cardOf(ctx, person),
     async setName(name) {
       const profile = makeProfile({ author: person, name: name.trim(), issuedAt: ctx.clock() })

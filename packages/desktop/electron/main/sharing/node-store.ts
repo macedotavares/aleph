@@ -23,7 +23,7 @@
 
 import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
-import type { JoinRequest, MemberRole, PublicKeyHex, RoomControl } from '@aleph/shared'
+import type { JoinAnswerReason, JoinRequest, MemberRole, PublicKeyHex, RoomControl } from '@aleph/shared'
 import type { Actor } from '../identity/actor.js'
 import { ensureFolder, writeStaged } from '../identity/store.js'
 
@@ -44,7 +44,7 @@ export interface HeardControl {
   control: RoomControl
 }
 
-/** An invitation the owner made (D32, D33). Its secret is in `keys.sealed` until it is used or cancelled. */
+/** An invitation the owner made (D32, D33). It and its secret, in `keys.sealed`, are kept for fourteen days from its making (`node-duties.ts`). */
 export interface KeptInvitation {
   id: string
   made_at: string
@@ -97,6 +97,10 @@ export interface KeptJoin {
   room: PublicKeyHex
   requested_at: string
   request: JoinRequest
+  /** The owner's answer, once it turned the request away. */
+  answer?: JoinAnswerReason
+  /** The name on the owner's card that answer carried. */
+  inviter?: string
 }
 
 /** A node's secrets, as memory holds them. */

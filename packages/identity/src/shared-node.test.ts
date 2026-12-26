@@ -7,9 +7,12 @@ import { newEpochKey } from './sealed-change.js'
 import { signingBytes } from './shapes.js'
 import {
   checkControl,
+  checkJoinAnswer,
   checkJoinRequest,
   checkRelayHello,
+  joinAnswerCard,
   makeEpoch,
+  makeJoinAnswer,
   makeJoinRequest,
   makeMemberGrant,
   makeMemberLeave,
@@ -262,6 +265,39 @@ describe('makeJoinRequest and checkJoinRequest', () => {
 
   it.each([null, 'knock', {}, { request: {} }])('answers malformed for %j, and never throws', (value) => {
     expect(checkJoinRequest(value, link, NONE)).toEqual({ ok: false, reason: 'malformed' })
+  })
+})
+
+describe('makeJoinAnswer, checkJoinAnswer and joinAnswerCard', () => {
+  const card = signProfile(makeProfile({ author: keys.ana, name: 'Ana Lima', issuedAt: T('09:00') }), anaDesktop.seed, anaDesktop.proof)
+  const toCai = { person: keys.cai, device: keys['cai-laptop'], invite: '0f1e2d3c4b5a69788796a5b4c3d2e1f0', at: T('11:00') }
+  const used = makeJoinAnswer(node, { ...toCai, answer: 'used', card })
+
+  it('passes under the room, naming the person, the invitation and the reason', () => {
+    expect(checkJoinAnswer(used, ROOM)).toEqual({ ok: true, person: keys.cai, invite: toCai.invite, answer: 'used' })
+    expect(used).toMatchObject({ purpose: 'join-answer', issuer: ROOM, subject: keys.cai })
+  })
+
+  it('carries the owner’s card for the device that asked alone, and no name the relay could read', () => {
+    expect(JSON.stringify(used)).not.toContain('Ana Lima')
+    expect(joinAnswerCard(used, caiLaptop.seed)?.profile.name).toBe('Ana Lima')
+    expect(joinAnswerCard(used, beaLaptop.seed)).toBeNull()
+    expect(joinAnswerCard(makeJoinAnswer(node, { ...toCai, answer: 'ended', card: null }), caiLaptop.seed)).toBeNull()
+  })
+
+  it('answers wrong-room for another room, and bad-signature for an answer changed after signing or signed by a device', () => {
+    expect(checkJoinAnswer(used, keys.cai)).toEqual({ ok: false, reason: 'wrong-room' })
+    expect(checkJoinAnswer({ ...used, answer: 'ended' }, ROOM)).toEqual({ ok: false, reason: 'bad-signature' })
+    const { sig: _sig, ...body } = used
+    expect(checkJoinAnswer({ ...body, sig: signBytes(anaDesktop.seed, signingBytes('join-answer', body)) }, ROOM)).toEqual({
+      ok: false,
+      reason: 'bad-signature',
+    })
+    expect(() => signAs('join-answer', body, anaDesktop.seed)).toThrow('A device never signs under the format\'s own purpose "join-answer".')
+  })
+
+  it('is never taken as a control document', () => {
+    expect(checkControl(used, ROOM, NONE)).toEqual({ ok: false, reason: 'malformed' })
   })
 })
 

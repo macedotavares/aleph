@@ -2,16 +2,17 @@
 // follow it, who may put a control document or a record, and what a stranger may send. The
 // relay checks who may write with `@aleph/identity` and never decides what is true: every
 // member checks every record again (D29). Each rule answers what it stored, or a refusal
-// with its code and one sentence for a developer. What a write makes due (a knock that has
-// waited past an invitation's life, a knock a grant answers, the records a checkpoint covers)
-// goes in that write's transaction, so no timer owns work.
+// with its code and one sentence for a developer. What a write makes due (a knock or an answer
+// kept past an invitation's life, a knock a grant or an answer settles, the records a
+// checkpoint covers) goes in that write's transaction, so no timer owns work.
 
-import { canonicalJson, checkControl, checkRecord, checkSigned, rosterOf } from '@aleph/identity'
+import { canonicalJson, checkControl, checkJoinAnswer, checkRecord, checkSigned, rosterOf } from '@aleph/identity'
 import {
   JOIN_REQUEST_PURPOSE,
   stampOf,
   type ControlPurpose,
   type DeviceRemoval,
+  type JoinAnswer,
   type JoinRequest,
   type PublicKeyHex,
   type RecordRefusal,
@@ -57,6 +58,8 @@ const KNOCK_LIFE_MS = 7 * 24 * 60 * 60 * 1000
 
 /** The code of most refusals of who may do what. */
 const NOT_ALLOWED = 'not-allowed'
+/** The code of a document whose signature or grant fails. */
+const BAD_DOCUMENT = 'bad-document'
 
 const refuse = (code: RelayErrorCode, message: string): Refusal => ({ ok: false, code, message })
 const bytesOf = (value: unknown): Uint8Array => new TextEncoder().encode(canonicalJson(value))
@@ -98,7 +101,7 @@ const isMember = (roster: Roster | null, person: PublicKeyHex): boolean => roste
  */
 export function openRoom(ctx: RoomContext, caller: Caller, room: PublicKeyHex, doc: unknown): Ruled<{ n: number }> {
   const check = checkControl(doc, room, { removals: [] })
-  if (!check.ok || check.purpose !== 'room-open') return refuse('bad-document', 'The room’s first document must be an open its key signed.')
+  if (!check.ok || check.purpose !== 'room-open') return refuse(BAD_DOCUMENT, 'The room’s first document must be an open its key signed.')
   const owner = (doc as { subject: PublicKeyHex; node: string }).subject
   if (owner !== caller.person) return refuse(NOT_ALLOWED, 'A room is opened by a device of the person it names as its owner.')
   const { config, instance, store } = ctx
@@ -126,7 +129,7 @@ export function mayFollow(ctx: RoomContext, caller: Caller, room: PublicKeyHex):
 
 /** Who may put a control document that passed its check: the owner for what the room's key signs, a member for their own leave or wrap. */
 function mayPutControl(caller: Caller, row: RoomRow, roster: Roster | null, check: { purpose: ControlPurpose; person: PublicKeyHex | null }): Refusal | null {
-  if (check.purpose === 'room-open') return refuse('bad-document', 'A room is opened once.')
+  if (check.purpose === 'room-open') return refuse(BAD_DOCUMENT, 'A room is opened once.')
   if (check.person === null) return caller.person === row.owner ? null : refuse(NOT_ALLOWED, 'Only the owner’s devices put what the room’s key signs.')
   if (check.person !== caller.person) return refuse(NOT_ALLOWED, 'A device puts only the leaves and wraps its own person signed.')
   return isMember(roster, check.person) ? null : refuse(NOT_ALLOWED, 'Only a member leaves a room or wraps its key.')
@@ -152,7 +155,7 @@ export function putControl(ctx: RoomContext, caller: Caller, room: PublicKeyHex,
   if (!check.ok)
     return check.reason === 'malformed' || check.reason === 'wrong-room'
       ? refuse('malformed', 'The document is no control document of this room.')
-      : refuse('bad-document', `The document's check refused it (${check.reason}).`)
+      : refuse(BAD_DOCUMENT, `The document's check refused it (${check.reason}).`)
   const roster = rosterNow(ctx, row)
   const refused = mayPutControl(caller, row, roster, check)
   if (refused !== null) return refused
@@ -225,15 +228,25 @@ export function putRecord(ctx: RoomContext, caller: Caller, put: PutRecord): Rul
   return { ok: true, n }
 }
 
+/** The owner's answer kept for `person` in `room`, while it is younger than an invitation's life. */
+export function answerFor(ctx: RoomContext, room: PublicKeyHex, person: PublicKeyHex): { invite: string; answer: JoinAnswer } | undefined {
+  const held = ctx.store.answerFor(room, person)
+  if (held === undefined || held.received_at < stampOf(ctx.clock() - KNOCK_LIFE_MS)) return undefined
+  return { invite: held.invite, answer: parse(held.answer) as JoinAnswer }
+}
+
 /**
  * Keeps a request to join `room` (D32) for its owner's devices: at most the knock's limit in
  * bytes, signed by a device of the caller's person under `join-request`, and at most the
  * room's limit waiting. A person has one knock waiting: a new one replaces theirs, so a
  * request made with a fresh invitation, after one cancelled or expired, reaches the owner at
  * once, and the owner's devices hear only the newest. Its proof and card are the owner's to
- * check. A knock that has waited past an invitation's seven days lapses in the write of the next.
+ * check. A request that names the invitation the owner has turned this person away from
+ * already is answered with that answer and not kept, so it needs no owner's device running;
+ * one that names another invitation drops the answer. A knock or an answer kept past an
+ * invitation's seven days lapses in the write of the next.
  */
-export function knock(ctx: RoomContext, caller: Caller, room: PublicKeyHex, request: JoinRequest): Ruled<{ n: number }> {
+export function knock(ctx: RoomContext, caller: Caller, room: PublicKeyHex, request: JoinRequest): Ruled<{ n: number; answer?: JoinAnswer }> {
   const found = roomOf(ctx, room)
   if (!found.ok) return found
   const { limits } = ctx.config
@@ -241,15 +254,52 @@ export function knock(ctx: RoomContext, caller: Caller, room: PublicKeyHex, requ
   if (bytes.length > limits.knock) return refuse('knock-too-large', `A request to join holds at most ${limits.knock} bytes here.`)
   const proof: SignerProof = request.signer
   const signed = checkSigned({ purpose: JOIN_REQUEST_PURPOSE, body: request.request, sig: request.sig, signer: proof }, removalsFor(ctx, [caller.person]))
-  if (!signed.ok || signed.person !== request.request.person) return refuse('bad-document', 'The request’s signature or its person fails.')
+  if (!signed.ok || signed.person !== request.request.person) return refuse(BAD_DOCUMENT, 'The request’s signature or its person fails.')
   if (signed.person !== caller.person || proof.device !== caller.device) return refuse(NOT_ALLOWED, 'A device sends only the requests it signed.')
   const { store } = ctx
   const now = ctx.clock()
-  return store.transaction((): Ruled<{ n: number }> => {
+  return store.transaction((): Ruled<{ n: number; answer?: JoinAnswer }> => {
     store.expireKnocks(room, stampOf(now - KNOCK_LIFE_MS))
+    store.expireAnswers(room, stampOf(now - KNOCK_LIFE_MS))
+    const answered = answerFor(ctx, room, caller.person)
+    if (answered?.invite === request.request.invite) return { ok: true, n: 0, answer: answered.answer }
+    store.dropAnswer(room, caller.person)
     store.dropKnock(room, caller.person)
     if (store.knocks(room).length >= limits.knocks) return refuse('too-many-knocks', `At most ${limits.knocks} requests to join wait for a room here.`)
     return { ok: true, n: store.putKnock(room, caller.person, bytes, stampOf(now)) }
+  })
+}
+
+/**
+ * Keeps the owner's answer to a request to join `room` that its invitation can't take, in the
+ * place of the person's knock: put by a device of the room's owner, signed by the room's key
+ * (`checkJoinAnswer`), at most the knock's limit in bytes, and answering the knock that waits
+ * from its person with the invitation it names. The answer is kept for that person alone, who
+ * hears it now and whenever they knock with that invitation or follow the room again.
+ */
+export function turnAway(ctx: RoomContext, caller: Caller, room: PublicKeyHex, answer: JoinAnswer): Ruled<{ n: number; person: PublicKeyHex }> {
+  const found = roomOf(ctx, room)
+  if (!found.ok) return found
+  if (caller.person !== found.row.owner) return refuse(NOT_ALLOWED, 'Only the owner’s devices answer a request to join.')
+  const check = checkJoinAnswer(answer, room)
+  if (!check.ok)
+    return check.reason === 'bad-signature'
+      ? refuse(BAD_DOCUMENT, 'The answer’s signature fails.')
+      : refuse('malformed', 'The answer is no answer of this room.')
+  const bytes = bytesOf(answer)
+  const { limits } = ctx.config
+  if (bytes.length > limits.knock) return refuse('knock-too-large', `An answer holds at most ${limits.knock} bytes here.`)
+  const { store } = ctx
+  const now = ctx.clock()
+  return store.transaction((): Ruled<{ n: number; person: PublicKeyHex }> => {
+    store.expireKnocks(room, stampOf(now - KNOCK_LIFE_MS))
+    store.expireAnswers(room, stampOf(now - KNOCK_LIFE_MS))
+    const waiting = store.knocks(room).find((held) => held.person === check.person)
+    const named = waiting === undefined ? undefined : (parse(waiting.request) as JoinRequest).request.invite
+    if (waiting === undefined || named !== check.invite) return refuse('no-knock', 'No request from that person waits with that invitation.')
+    store.dropKnock(room, check.person)
+    store.putAnswer(room, check.person, check.invite, bytes, stampOf(now))
+    return { ok: true, n: waiting.n, person: check.person }
   })
 }
 

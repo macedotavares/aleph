@@ -1,11 +1,11 @@
 import { createHash, createPrivateKey, createPublicKey } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import type { ControlRefusal, HelloRefusal, JoinRefusal, RecordRefusal } from '@aleph/shared'
+import type { ControlRefusal, HelloRefusal, JoinAnswerRefusal, JoinRefusal, RecordRefusal } from '@aleph/shared'
 import { describe, expect, it } from 'vitest'
 import { boxKeyOf, boxSeedOf } from './box.js'
 import { openChange } from './sealed-change.js'
-import { checkControl, checkJoinRequest, checkRelayHello, openKeyWrap, rosterOf } from './shared-node.js'
+import { checkControl, checkJoinAnswer, checkJoinRequest, checkRelayHello, joinAnswerCard, openKeyWrap, rosterOf } from './shared-node.js'
 import { buildSharedNodeVectors, type SharedNodeVectors } from './shared-node-vector-build.js'
 
 const FIXTURE = resolve(import.meta.dirname, '../../shared/fixtures/shared-node-vectors.json')
@@ -37,9 +37,9 @@ describe('the committed shared-node vectors', () => {
     expect(committed).toEqual(buildSharedNodeVectors())
   })
 
-  it('hold 8 conversion, 15 document, 11 roster, 5 wrap, 9 join, 12 record and 5 hello cases, each with a name of its own', () => {
-    const groups = [committed.documents, committed.rosters, committed.wraps, committed.joins, committed.records, committed.hellos]
-    expect([committed.conversions.length, ...groups.map((group) => group.length)]).toEqual([8, 15, 11, 5, 9, 12, 5])
+  it('hold 8 conversion, 15 document, 11 roster, 5 wrap, 9 join, 6 answer, 12 record and 5 hello cases, each with a name of its own', () => {
+    const groups = [committed.documents, committed.rosters, committed.wraps, committed.joins, committed.answers, committed.records, committed.hellos]
+    expect([committed.conversions.length, ...groups.map((group) => group.length)]).toEqual([8, 15, 11, 5, 9, 6, 12, 5])
     const names = groups.flat().map((vector) => vector.name)
     expect(new Set(names).size).toBe(names.length)
   })
@@ -80,10 +80,12 @@ describe('the committed shared-node vectors', () => {
       'bad-seal': true,
     }
     const hello: Partial<Record<HelloRefusal, true>> = { malformed: true, 'bad-hello': true, removed: true }
+    const answer: Record<JoinAnswerRefusal, true> = { malformed: true, 'wrong-room': true, 'bad-signature': true }
     const reasons = (group: Array<{ expect: unknown }>): string[] => [...new Set(group.map((vector) => String(vector.expect)))].sort()
     expect(reasons(committed.documents)).toEqual([...Object.keys(control), 'ok'].sort())
     // A join's bad-statement and wrong-device are N1's checks, shared with the documents' cases above.
     expect(reasons(committed.joins)).toEqual([...Object.keys(join).filter((reason) => reason !== 'bad-statement' && reason !== 'wrong-device'), 'ok'].sort())
+    expect(reasons(committed.answers)).toEqual([...Object.keys(answer), 'ok'].sort())
     expect(reasons(committed.records)).toEqual([...Object.keys(record), 'ok'].sort())
     expect(reasons(committed.hellos)).toEqual([...Object.keys(hello), 'ok'].sort())
   })
@@ -125,6 +127,16 @@ describe('each case, against this code', () => {
     const named = answer.ok ? { person: answer.person, name: answer.card.profile.name } : {}
     expect({ verdict: verdict(answer), ...named }).toEqual(
       vector.expect === 'ok' ? { verdict: 'ok', person: vector.person, name: vector.card_name } : { verdict: vector.expect },
+    )
+  })
+
+  it.each(committed.answers.map((vector) => [vector.name, vector] as const))('checks the answer %s', (_name, vector) => {
+    const answer = checkJoinAnswer(vector.answer, vector.room)
+    const named = answer.ok
+      ? { person: answer.person, reason: answer.answer, card_name: joinAnswerCard(vector.answer, seedOf(vector.opener))?.profile.name ?? null }
+      : {}
+    expect({ verdict: verdict(answer), ...named }).toEqual(
+      vector.expect === 'ok' ? { verdict: 'ok', person: vector.person, reason: vector.reason, card_name: vector.card_name } : { verdict: vector.expect },
     )
   })
 

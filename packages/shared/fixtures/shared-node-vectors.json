@@ -1422,6 +1422,124 @@
       "expect": "bad-card"
     }
   ],
+  "answers": [
+    {
+      "name": "answer-used",
+      "says": "Ana’s node tells Cai the invitation was used, with Ana’s card for Cai’s laptop.",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "answer": {
+        "v": 1,
+        "purpose": "join-answer",
+        "subject": "a30af0934b9e3264080ba42e1225819df295d8281e5d391b1089b0f6792e7d4a",
+        "invite": "0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+        "answer": "used",
+        "card": "M5qRYdZJ66rmVeCK0ODHg8o7THoM5lxrBLWc521oiTNCkZeU8DXItdSS3vMjUl8JomN0GDTCftsFcPt6zce/Y7gwAp0qke/13gq2BClx1fTrefcW2OT7Kqs3x6WK6wesLqdFxhHHAVw0fWUzdiZYOZN6wyEgky8XjdGPZk1EhDVvJ8cgoQ5gFKRyGQ0humu+zPi8/ILCHzzjiazjxsMIyfHckxFfBBvZettNB5xy7Wb8daWvmteWLR7VEc71jT7SZC/lyWa1xFjt/mMiu4EJWRz94LSEK4ezVsjvvNmPry/hlV2xQJVN3R2r2sjbnQkSEpgJc7m8P/Ok+m2b5kYxDp8jIOuMLrljfMfmujbNKfcOvpPz5tPOCPgt73mxPCB4Ep2HWv4+S1a/VdVzQA6jS9/f1t2GtIdtEgiz5h1wY1iUOEr439Dk5XTGlrBE3GeHgxwdZbeVF7Hj5nZr3/gwsrwm/mq+5k5xraWCGkroQGwb10cJg/Rj6itgpET0rXNMP59ba9zNSVgjBFFXK+g65v8PwIT99FXoN+FrCkrvJbjcBUAL9ToUHWxb0GPSuLjTZUo9rzBDdN+AB9t4xAl2FxjvsOnovHkKaLMTiNnJJaQB1LBStsID6cQFiAn/panIxw10P8N+O7380MSPgUw4KFY/6p9wV3p0aWoi6zHKAeelXYXM79VTSHTziRXPr3SvG3W+lrDbtxGC05X+MnfLhKf+ziQB5vTgIOuE91x8g4HR/rpr0MRsXVRFr7n9iSqRXuZKMR5FEraNC+2AC7j/QwIoBj6hqOODz2BjWxpAiyRN0vtPzYA3x3EoNLIexZ8kP5huc0pjee3WCirDOY4wSF/2r2Keymglv6yv9WaNbDdccoxoL8xbCQqIW1IY+qMwNDV3viYdPG6qq5oSZa5sxCC7XpZjvG7XZOMljJ/c2wlB1oxnAwraDi2OOr7OU6zSpu9MKcEjd6eEr8vtcN4+bqLJeBtjpuReW5siIDRvhIUWJ5aioVGHznflrdEuzwdbVWFGMMnrBdBXwDnLd9fX1f9yZpaqHzlIgg2V9A==",
+        "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "issued_at": "2026-12-23T10:05:00Z",
+        "sig": "a23e5fd20e795cb7cf027978e93e9d575e7e8f9e44bcd74248899ed4677a267c117f3a927a092edc856c8583cccb3f8a1823b1b758b568da77535e5e765e0f0c"
+      },
+      "opener": "cai-laptop",
+      "expect": "ok",
+      "person": "a30af0934b9e3264080ba42e1225819df295d8281e5d391b1089b0f6792e7d4a",
+      "reason": "used",
+      "card_name": "Ana Lima"
+    },
+    {
+      "name": "answer-ended",
+      "says": "Ana’s node tells Cai the invitation ended, with no card.",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "answer": {
+        "v": 1,
+        "purpose": "join-answer",
+        "subject": "a30af0934b9e3264080ba42e1225819df295d8281e5d391b1089b0f6792e7d4a",
+        "invite": "0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+        "answer": "ended",
+        "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "issued_at": "2026-12-23T10:05:00Z",
+        "sig": "60eb934a9568ba4003955c5047861ccf1e2167d41929438d9971cab7a17fd0aafc517f766d405b1e66c2a7b105df93e23b4b0d367b406112b2c241e00de27601"
+      },
+      "opener": "cai-laptop",
+      "expect": "ok",
+      "person": "a30af0934b9e3264080ba42e1225819df295d8281e5d391b1089b0f6792e7d4a",
+      "reason": "ended",
+      "card_name": null
+    },
+    {
+      "name": "answer-other-device",
+      "says": "The answer to Cai, opened with Bea’s laptop’s key.",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "answer": {
+        "v": 1,
+        "purpose": "join-answer",
+        "subject": "a30af0934b9e3264080ba42e1225819df295d8281e5d391b1089b0f6792e7d4a",
+        "invite": "0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+        "answer": "used",
+        "card": "M5qRYdZJ66rmVeCK0ODHg8o7THoM5lxrBLWc521oiTNCkZeU8DXItdSS3vMjUl8JomN0GDTCftsFcPt6zce/Y7gwAp0qke/13gq2BClx1fTrefcW2OT7Kqs3x6WK6wesLqdFxhHHAVw0fWUzdiZYOZN6wyEgky8XjdGPZk1EhDVvJ8cgoQ5gFKRyGQ0humu+zPi8/ILCHzzjiazjxsMIyfHckxFfBBvZettNB5xy7Wb8daWvmteWLR7VEc71jT7SZC/lyWa1xFjt/mMiu4EJWRz94LSEK4ezVsjvvNmPry/hlV2xQJVN3R2r2sjbnQkSEpgJc7m8P/Ok+m2b5kYxDp8jIOuMLrljfMfmujbNKfcOvpPz5tPOCPgt73mxPCB4Ep2HWv4+S1a/VdVzQA6jS9/f1t2GtIdtEgiz5h1wY1iUOEr439Dk5XTGlrBE3GeHgxwdZbeVF7Hj5nZr3/gwsrwm/mq+5k5xraWCGkroQGwb10cJg/Rj6itgpET0rXNMP59ba9zNSVgjBFFXK+g65v8PwIT99FXoN+FrCkrvJbjcBUAL9ToUHWxb0GPSuLjTZUo9rzBDdN+AB9t4xAl2FxjvsOnovHkKaLMTiNnJJaQB1LBStsID6cQFiAn/panIxw10P8N+O7380MSPgUw4KFY/6p9wV3p0aWoi6zHKAeelXYXM79VTSHTziRXPr3SvG3W+lrDbtxGC05X+MnfLhKf+ziQB5vTgIOuE91x8g4HR/rpr0MRsXVRFr7n9iSqRXuZKMR5FEraNC+2AC7j/QwIoBj6hqOODz2BjWxpAiyRN0vtPzYA3x3EoNLIexZ8kP5huc0pjee3WCirDOY4wSF/2r2Keymglv6yv9WaNbDdccoxoL8xbCQqIW1IY+qMwNDV3viYdPG6qq5oSZa5sxCC7XpZjvG7XZOMljJ/c2wlB1oxnAwraDi2OOr7OU6zSpu9MKcEjd6eEr8vtcN4+bqLJeBtjpuReW5siIDRvhIUWJ5aioVGHznflrdEuzwdbVWFGMMnrBdBXwDnLd9fX1f9yZpaqHzlIgg2V9A==",
+        "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "issued_at": "2026-12-23T10:05:00Z",
+        "sig": "a23e5fd20e795cb7cf027978e93e9d575e7e8f9e44bcd74248899ed4677a267c117f3a927a092edc856c8583cccb3f8a1823b1b758b568da77535e5e765e0f0c"
+      },
+      "opener": "bea-laptop",
+      "expect": "ok",
+      "person": "a30af0934b9e3264080ba42e1225819df295d8281e5d391b1089b0f6792e7d4a",
+      "reason": "used",
+      "card_name": null
+    },
+    {
+      "name": "answer-malformed",
+      "says": "An answer whose reason is no reason.",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "answer": {
+        "v": 1,
+        "purpose": "join-answer",
+        "subject": "a30af0934b9e3264080ba42e1225819df295d8281e5d391b1089b0f6792e7d4a",
+        "invite": "0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+        "answer": "maybe",
+        "card": "M5qRYdZJ66rmVeCK0ODHg8o7THoM5lxrBLWc521oiTNCkZeU8DXItdSS3vMjUl8JomN0GDTCftsFcPt6zce/Y7gwAp0qke/13gq2BClx1fTrefcW2OT7Kqs3x6WK6wesLqdFxhHHAVw0fWUzdiZYOZN6wyEgky8XjdGPZk1EhDVvJ8cgoQ5gFKRyGQ0humu+zPi8/ILCHzzjiazjxsMIyfHckxFfBBvZettNB5xy7Wb8daWvmteWLR7VEc71jT7SZC/lyWa1xFjt/mMiu4EJWRz94LSEK4ezVsjvvNmPry/hlV2xQJVN3R2r2sjbnQkSEpgJc7m8P/Ok+m2b5kYxDp8jIOuMLrljfMfmujbNKfcOvpPz5tPOCPgt73mxPCB4Ep2HWv4+S1a/VdVzQA6jS9/f1t2GtIdtEgiz5h1wY1iUOEr439Dk5XTGlrBE3GeHgxwdZbeVF7Hj5nZr3/gwsrwm/mq+5k5xraWCGkroQGwb10cJg/Rj6itgpET0rXNMP59ba9zNSVgjBFFXK+g65v8PwIT99FXoN+FrCkrvJbjcBUAL9ToUHWxb0GPSuLjTZUo9rzBDdN+AB9t4xAl2FxjvsOnovHkKaLMTiNnJJaQB1LBStsID6cQFiAn/panIxw10P8N+O7380MSPgUw4KFY/6p9wV3p0aWoi6zHKAeelXYXM79VTSHTziRXPr3SvG3W+lrDbtxGC05X+MnfLhKf+ziQB5vTgIOuE91x8g4HR/rpr0MRsXVRFr7n9iSqRXuZKMR5FEraNC+2AC7j/QwIoBj6hqOODz2BjWxpAiyRN0vtPzYA3x3EoNLIexZ8kP5huc0pjee3WCirDOY4wSF/2r2Keymglv6yv9WaNbDdccoxoL8xbCQqIW1IY+qMwNDV3viYdPG6qq5oSZa5sxCC7XpZjvG7XZOMljJ/c2wlB1oxnAwraDi2OOr7OU6zSpu9MKcEjd6eEr8vtcN4+bqLJeBtjpuReW5siIDRvhIUWJ5aioVGHznflrdEuzwdbVWFGMMnrBdBXwDnLd9fX1f9yZpaqHzlIgg2V9A==",
+        "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "issued_at": "2026-12-23T10:05:00Z",
+        "sig": "a23e5fd20e795cb7cf027978e93e9d575e7e8f9e44bcd74248899ed4677a267c117f3a927a092edc856c8583cccb3f8a1823b1b758b568da77535e5e765e0f0c"
+      },
+      "opener": "cai-laptop",
+      "expect": "malformed"
+    },
+    {
+      "name": "answer-other-room",
+      "says": "The answer to Cai, checked against Cai’s own key as a room.",
+      "room": "a30af0934b9e3264080ba42e1225819df295d8281e5d391b1089b0f6792e7d4a",
+      "answer": {
+        "v": 1,
+        "purpose": "join-answer",
+        "subject": "a30af0934b9e3264080ba42e1225819df295d8281e5d391b1089b0f6792e7d4a",
+        "invite": "0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+        "answer": "used",
+        "card": "M5qRYdZJ66rmVeCK0ODHg8o7THoM5lxrBLWc521oiTNCkZeU8DXItdSS3vMjUl8JomN0GDTCftsFcPt6zce/Y7gwAp0qke/13gq2BClx1fTrefcW2OT7Kqs3x6WK6wesLqdFxhHHAVw0fWUzdiZYOZN6wyEgky8XjdGPZk1EhDVvJ8cgoQ5gFKRyGQ0humu+zPi8/ILCHzzjiazjxsMIyfHckxFfBBvZettNB5xy7Wb8daWvmteWLR7VEc71jT7SZC/lyWa1xFjt/mMiu4EJWRz94LSEK4ezVsjvvNmPry/hlV2xQJVN3R2r2sjbnQkSEpgJc7m8P/Ok+m2b5kYxDp8jIOuMLrljfMfmujbNKfcOvpPz5tPOCPgt73mxPCB4Ep2HWv4+S1a/VdVzQA6jS9/f1t2GtIdtEgiz5h1wY1iUOEr439Dk5XTGlrBE3GeHgxwdZbeVF7Hj5nZr3/gwsrwm/mq+5k5xraWCGkroQGwb10cJg/Rj6itgpET0rXNMP59ba9zNSVgjBFFXK+g65v8PwIT99FXoN+FrCkrvJbjcBUAL9ToUHWxb0GPSuLjTZUo9rzBDdN+AB9t4xAl2FxjvsOnovHkKaLMTiNnJJaQB1LBStsID6cQFiAn/panIxw10P8N+O7380MSPgUw4KFY/6p9wV3p0aWoi6zHKAeelXYXM79VTSHTziRXPr3SvG3W+lrDbtxGC05X+MnfLhKf+ziQB5vTgIOuE91x8g4HR/rpr0MRsXVRFr7n9iSqRXuZKMR5FEraNC+2AC7j/QwIoBj6hqOODz2BjWxpAiyRN0vtPzYA3x3EoNLIexZ8kP5huc0pjee3WCirDOY4wSF/2r2Keymglv6yv9WaNbDdccoxoL8xbCQqIW1IY+qMwNDV3viYdPG6qq5oSZa5sxCC7XpZjvG7XZOMljJ/c2wlB1oxnAwraDi2OOr7OU6zSpu9MKcEjd6eEr8vtcN4+bqLJeBtjpuReW5siIDRvhIUWJ5aioVGHznflrdEuzwdbVWFGMMnrBdBXwDnLd9fX1f9yZpaqHzlIgg2V9A==",
+        "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "issued_at": "2026-12-23T10:05:00Z",
+        "sig": "a23e5fd20e795cb7cf027978e93e9d575e7e8f9e44bcd74248899ed4677a267c117f3a927a092edc856c8583cccb3f8a1823b1b758b568da77535e5e765e0f0c"
+      },
+      "opener": "cai-laptop",
+      "expect": "wrong-room"
+    },
+    {
+      "name": "answer-tampered",
+      "says": "The answer to Cai, turned to Bea after signing.",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "answer": {
+        "v": 1,
+        "purpose": "join-answer",
+        "subject": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+        "invite": "0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+        "answer": "used",
+        "card": "M5qRYdZJ66rmVeCK0ODHg8o7THoM5lxrBLWc521oiTNCkZeU8DXItdSS3vMjUl8JomN0GDTCftsFcPt6zce/Y7gwAp0qke/13gq2BClx1fTrefcW2OT7Kqs3x6WK6wesLqdFxhHHAVw0fWUzdiZYOZN6wyEgky8XjdGPZk1EhDVvJ8cgoQ5gFKRyGQ0humu+zPi8/ILCHzzjiazjxsMIyfHckxFfBBvZettNB5xy7Wb8daWvmteWLR7VEc71jT7SZC/lyWa1xFjt/mMiu4EJWRz94LSEK4ezVsjvvNmPry/hlV2xQJVN3R2r2sjbnQkSEpgJc7m8P/Ok+m2b5kYxDp8jIOuMLrljfMfmujbNKfcOvpPz5tPOCPgt73mxPCB4Ep2HWv4+S1a/VdVzQA6jS9/f1t2GtIdtEgiz5h1wY1iUOEr439Dk5XTGlrBE3GeHgxwdZbeVF7Hj5nZr3/gwsrwm/mq+5k5xraWCGkroQGwb10cJg/Rj6itgpET0rXNMP59ba9zNSVgjBFFXK+g65v8PwIT99FXoN+FrCkrvJbjcBUAL9ToUHWxb0GPSuLjTZUo9rzBDdN+AB9t4xAl2FxjvsOnovHkKaLMTiNnJJaQB1LBStsID6cQFiAn/panIxw10P8N+O7380MSPgUw4KFY/6p9wV3p0aWoi6zHKAeelXYXM79VTSHTziRXPr3SvG3W+lrDbtxGC05X+MnfLhKf+ziQB5vTgIOuE91x8g4HR/rpr0MRsXVRFr7n9iSqRXuZKMR5FEraNC+2AC7j/QwIoBj6hqOODz2BjWxpAiyRN0vtPzYA3x3EoNLIexZ8kP5huc0pjee3WCirDOY4wSF/2r2Keymglv6yv9WaNbDdccoxoL8xbCQqIW1IY+qMwNDV3viYdPG6qq5oSZa5sxCC7XpZjvG7XZOMljJ/c2wlB1oxnAwraDi2OOr7OU6zSpu9MKcEjd6eEr8vtcN4+bqLJeBtjpuReW5siIDRvhIUWJ5aioVGHznflrdEuzwdbVWFGMMnrBdBXwDnLd9fX1f9yZpaqHzlIgg2V9A==",
+        "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "issued_at": "2026-12-23T10:05:00Z",
+        "sig": "a23e5fd20e795cb7cf027978e93e9d575e7e8f9e44bcd74248899ed4677a267c117f3a927a092edc856c8583cccb3f8a1823b1b758b568da77535e5e765e0f0c"
+      },
+      "opener": "cai-laptop",
+      "expect": "bad-signature"
+    }
+  ],
   "records": [
     {
       "name": "record",

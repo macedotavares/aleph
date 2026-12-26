@@ -165,6 +165,8 @@ export class SharingService {
       nodes: new Map(),
       joins: new Joins({
         indexDir,
+        person: actor.person,
+        answerCard: (answer) => actor.answerCard(answer),
         clock: this.clock,
         wait: this.wait,
         client: (relay) => this.client(relay),
@@ -492,7 +494,7 @@ export class SharingService {
   async cancelInvite(nodeId: string, id: string): Promise<SharingResult> {
     const owned = await this.owned(nodeId)
     if (!owned.ok) return owned
-    const done = await owned.node.run(() => cancelInvitation(owned.node, id))
+    const done = await owned.node.run(() => Promise.resolve(cancelInvitation(owned.node, id)))
     if (done === true) this.deps.emit({ kind: 'changed' })
     return done === true ? { ok: true } : { ok: false, reason: 'not-found' }
   }

@@ -70,10 +70,23 @@ const KEY_SIGNED: Readonly<Record<string, Rules>> = {
   },
 }
 
-function keySignedProblems(doc: Obj, at: string, room: unknown, out: Out): void {
-  const rules = typeof doc['purpose'] === 'string' ? KEY_SIGNED[doc['purpose']] : undefined
+/**
+ * The node's answer to a request its invitation can't take (`JoinAnswer`). It is held apart
+ * from `KEY_SIGNED`, so no relay or member ever takes one as a control document.
+ */
+const ANSWER: Readonly<Record<string, Rules>> = {
+  'join-answer': (doc, at, out) => {
+    key(doc['subject'], field(at, 'subject'), out)
+    if (!matches(doc['invite'], INVITE_ID)) out.push(`${field(at, 'invite')} is not 32 lowercase hex characters`)
+    oneOf(doc['answer'], field(at, 'answer'), ['used', 'ended'], out)
+    if (doc['card'] !== undefined) bytes(doc['card'], field(at, 'card'), out)
+  },
+}
+
+function keySignedProblems(doc: Obj, at: string, room: unknown, out: Out, table: Readonly<Record<string, Rules>> = KEY_SIGNED): void {
+  const rules = typeof doc['purpose'] === 'string' ? table[doc['purpose']] : undefined
   if (rules === undefined) {
-    out.push(`${field(at, 'purpose')} is not one of ${Object.keys(KEY_SIGNED).join(', ')}`)
+    out.push(`${field(at, 'purpose')} is not one of ${Object.keys(table).join(', ')}`)
     return
   }
   versionOne(doc, at, out)
@@ -151,6 +164,12 @@ function controlProblems(doc: unknown, at: string, room: unknown, out: Out): voi
   else keySignedProblems(doc, at, room, out)
 }
 
+/** A join answer, which the node's key signs, for the message's room. */
+function answerProblems(doc: unknown, room: unknown, out: Out): void {
+  if (isObj(doc)) keySignedProblems(doc, 'answer', room, out, ANSWER)
+  else out.push('answer is not an object')
+}
+
 /** A record's envelope: N2's change envelope, with the three fields a record needs, for the message's room. */
 function envelopeProblems(message: Obj, out: Out): void {
   const envelope = message['envelope']
@@ -208,6 +227,10 @@ const CLIENT: Readonly<Record<string, Rules>> = {
     count(m['id'], 'id', out)
     deviceSignedProblems(m['request'], 'request', m['room'], JOIN, out)
   },
+  'turn-away': (m, _at, out) => {
+    count(m['id'], 'id', out)
+    answerProblems(m['answer'], m['room'], out)
+  },
 }
 
 /** The rules of each message a relay sends, by its type. */
@@ -243,6 +266,9 @@ const SERVER: Readonly<Record<string, Rules>> = {
   knock: (m, _at, out) => {
     count(m['n'], 'n', out)
     deviceSignedProblems(m['request'], 'request', m['room'], JOIN, out)
+  },
+  'turned-away': (m, _at, out) => {
+    answerProblems(m['answer'], m['room'], out)
   },
   'needs-wrap': (m, _at, out) => {
     count(m['epoch'], 'epoch', out)

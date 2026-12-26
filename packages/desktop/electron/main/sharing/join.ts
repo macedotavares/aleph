@@ -26,10 +26,16 @@
 // has no Cancel: a join rolled back would only start again.
 //
 // A request the owner hasn't answered after seven days reads `ended` (D33).
+// One whose invitation was used, cancelled or ended is turned away by the
+// owner's Aleph: an answer the node's key signs, which the relay keeps for
+// this person and hands over whenever this computer asks again. It reads
+// `used` or `ended`, with the name on the owner's card it carries, and the
+// asking stops.
 
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import type { JoinRequest, PublicKeyHex, RoomOpen, SharedJoin } from '@aleph/shared'
+import { checkJoinAnswer } from '@aleph/identity'
+import type { JoinAnswer, JoinRequest, PublicKeyHex, RoomOpen, SharedJoin, SignedProfile } from '@aleph/shared'
 import type { Ctx, WriteLinePort, WriteSteps } from '../services/context.js'
 import { asSharing } from '../services/shared-guard.js'
 import { controlOf } from './envelope.js'
@@ -44,6 +50,10 @@ const stamp = (ms: number): string => `${new Date(ms).toISOString().slice(0, 19)
 
 export interface JoinsHost {
   indexDir: string
+  /** The person this computer acts for, whom an owner's answer must name. */
+  person: PublicKeyHex
+  /** The owner's card an answer carries, opened with this device's key; null for none. */
+  answerCard: (answer: JoinAnswer) => Promise<SignedProfile | null>
   clock: () => number
   wait: Wait
   client: (relay: string) => RelayClient
@@ -72,7 +82,18 @@ export class Joins {
 
   /** The requests as the Join window lists them. */
   list(): SharedJoin[] {
-    return this.kept.map((kept) => ({ room: kept.room, relay: kept.relay, requested_at: kept.requested_at, state: this.ended(kept) ? 'ended' : 'waiting' }))
+    return this.kept.map((kept) => ({
+      room: kept.room,
+      relay: kept.relay,
+      requested_at: kept.requested_at,
+      state: kept.answer ?? (this.ended(kept) ? 'ended' : 'waiting'),
+      ...(kept.inviter === undefined ? {} : { inviter: kept.inviter }),
+    }))
+  }
+
+  /** Whether `kept` still waits for its owner: not turned away, and younger than seven days. */
+  private waits(kept: KeptJoin): boolean {
+    return kept.answer === undefined && !this.ended(kept)
   }
 
   /** Whether a request for `room` waits. */
@@ -82,7 +103,7 @@ export class Joins {
 
   /** Asks again for each request that still waits: at a launch, and when a workspace opens. */
   start(): void {
-    for (const kept of this.kept) if (!this.ended(kept) && !this.host.follows(kept.room)) this.ask(kept, FIRST_WAIT_MS)
+    for (const kept of this.kept) if (this.waits(kept) && !this.host.follows(kept.room)) this.ask(kept, FIRST_WAIT_MS)
   }
 
   /** A new request, kept and sent. One for the same room replaces the one before it. */
@@ -121,7 +142,7 @@ export class Joins {
       kept.room,
       this.host.wait(delay, () => {
         this.asking.delete(kept.room)
-        if (this.has(kept.room) && !this.host.follows(kept.room) && !this.ended(kept)) this.ask(kept, Math.min(delay * 2, LONGEST_WAIT_MS))
+        if (this.kept.includes(kept) && !this.host.follows(kept.room) && this.waits(kept)) this.ask(kept, Math.min(delay * 2, LONGEST_WAIT_MS))
       }),
     )
   }
@@ -132,6 +153,10 @@ export class Joins {
    * anything else, and for an open that doesn't hold.
    */
   hear(event: RelayEvent): LiveNode | null {
+    if (event.type === 'turned-away') {
+      void this.turnedAway(event.room, event.answer)
+      return null
+    }
     const kept = event.type === 'control' ? this.kept.find((held) => held.room === event.room) : undefined
     if (event.type !== 'control' || kept === undefined) return null
     const check = controlOf(event.control, kept.room, [])
@@ -173,6 +198,32 @@ export class Joins {
     this.asking.get(kept.room)?.()
     this.asking.delete(kept.room)
     return this.host.adopt(dir, state)
+  }
+
+  /**
+   * The owner's answer to the request for `room`. It arrives through the relay, so it counts only
+   * when the node's key signed it, for this person and the invitation this computer asked with.
+   */
+  private async turnedAway(room: PublicKeyHex, answer: JoinAnswer): Promise<void> {
+    const kept = this.kept.find((held) => held.room === room)
+    if (kept === undefined || kept.answer !== undefined) return
+    const check = checkJoinAnswer(answer, room)
+    if (!check.ok || check.person !== this.host.person || check.invite !== kept.request.request.invite) {
+      this.host.note('join', check.ok ? 'answer-not-ours' : check.reason)
+      return
+    }
+    const card = await this.host.answerCard(answer).catch((): null => {
+      // why: a key store that can't open the card now; the answer stands, and the request reads without the inviter's name.
+      return null
+    })
+    // The request may have been dismissed or replaced while the card was opened.
+    if (this.stopped || !this.kept.includes(kept)) return
+    kept.answer = check.answer
+    if (card?.profile.name !== undefined) kept.inviter = card.profile.name
+    writeJoins(this.host.indexDir, this.kept)
+    this.asking.get(room)?.()
+    this.asking.delete(room)
+    this.host.changed()
   }
 
   stop(): void {

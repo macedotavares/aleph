@@ -15,6 +15,7 @@ import {
   type RelayServerMessage,
 } from '@aleph/shared'
 import {
+  answerFor,
   controlsAfter,
   knock,
   knocksOf,
@@ -25,6 +26,7 @@ import {
   recordOut,
   removalsFor,
   rosterNow,
+  turnAway,
   type Caller,
   type Refusal,
   type RoomContext,
@@ -139,6 +141,9 @@ function makeHandlers(hub: Hub) {
       const allowed = mayFollow(ctx, caller, m.room)
       if (!allowed.ok) {
         fail(session, allowed, { room: m.room })
+        // A person the owner turned away hears why, however long after the answer they ask again.
+        const answered = allowed.code === 'not-allowed' ? answerFor(ctx, m.room, caller.person) : undefined
+        if (answered !== undefined) hub.deliver(session.line, { type: 'turned-away', room: m.room, answer: answered.answer })
         return
       }
       catchUp(hub, session, m)
@@ -176,9 +181,19 @@ function makeHandlers(hub: Hub) {
     knock(session, caller, m) {
       const kept = knock(ctx, caller, m.room, m.request)
       if (!answer(session, m, kept)) return
+      if (kept.answer !== undefined) {
+        hub.deliver(session.line, { type: 'turned-away', room: m.room, answer: kept.answer })
+        return
+      }
       const owner = ctx.store.room(m.room)?.owner
       const out: RelayServerMessage = { type: 'knock', room: m.room, n: kept.n, request: m.request }
       for (const other of followers(hub, m.room, session, (s) => s.caller()?.person === owner)) hub.deliver(other.line, out)
+    },
+    'turn-away'(session, caller, m) {
+      const put = turnAway(ctx, caller, m.room, m.answer)
+      if (!answer(session, m, put)) return
+      const out: RelayServerMessage = { type: 'turned-away', room: m.room, answer: m.answer }
+      for (const other of hub.sessions()) if (other.caller()?.person === put.person) hub.deliver(other.line, out)
     },
   }
   return handlers

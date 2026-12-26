@@ -5,6 +5,8 @@ import {
   type DeviceRemoval,
   type JoinRefusal,
   type HelloRefusal,
+  type JoinAnswerReason,
+  type JoinAnswerRefusal,
   type PublicKeyHex,
   type RecordRefusal,
   type Roster,
@@ -19,6 +21,7 @@ import { signingBytes } from './shapes.js'
 import {
   joinProofOf,
   makeEpoch,
+  makeJoinAnswerWith,
   makeJoinRequestWith,
   makeMemberGrant,
   makeMemberLeave,
@@ -123,6 +126,22 @@ interface JoinVector {
   person?: PublicKeyHex
   card_name?: string
 }
+/**
+ * The node's answer to a request its invitation can't take, checked against `room`. A case that
+ * passes names the person it answers and its reason, and the name on the card it carries as the
+ * party `opener` opens it: null where it holds none, or none that opens with that key.
+ */
+interface AnswerVector {
+  name: string
+  says: string
+  room: PublicKeyHex
+  answer: object
+  opener: string
+  expect: 'ok' | JoinAnswerRefusal
+  person?: PublicKeyHex
+  reason?: JoinAnswerReason
+  card_name?: string | null
+}
 /** A record with its sealed bytes, checked against `roster` and opened with the content key whose text is `content_text`. */
 interface RecordVector {
   name: string
@@ -156,6 +175,7 @@ export interface SharedNodeVectors {
   rosters: RosterVector[]
   wraps: WrapVector[]
   joins: JoinVector[]
+  answers: AnswerVector[]
   records: RecordVector[]
   hellos: HelloVector[]
 }
@@ -399,6 +419,34 @@ function joinVectors(): JoinVector[] {
   ]
 }
 
+function answerVectors(): AnswerVector[] {
+  const card = signProfile(makeProfile({ author: keys.ana, name: 'Ana Lima', issuedAt: OPENED }), anaDesktop.seed, anaDesktop.proof)
+  const toCai = { person: keys.cai, device: keys['cai-laptop'], invite: INVITE, at: GRANTED }
+  const used = makeJoinAnswerWith(seeds.bookshops, { ...toCai, answer: 'used', card }, { oneTime: oneTimeOf('answer'), nonce: nonceOf('answer') })
+  const ended = makeJoinAnswerWith(seeds.bookshops, { ...toCai, answer: 'ended', card: null }, { oneTime: oneTimeOf('ended'), nonce: nonceOf('ended') })
+  const vector = (name: string, says: string, answer: object, expect: 'ok' | JoinAnswerRefusal, over: Partial<AnswerVector> = {}): AnswerVector => ({
+    name,
+    says,
+    room: ROOM,
+    answer,
+    opener: 'cai-laptop',
+    expect,
+    ...over,
+  })
+  const answered = { person: keys.cai, reason: 'used' as const }
+  return [
+    vector('answer-used', 'Ana’s node tells Cai the invitation was used, with Ana’s card for Cai’s laptop.', used, 'ok', {
+      ...answered,
+      card_name: 'Ana Lima',
+    }),
+    vector('answer-ended', 'Ana’s node tells Cai the invitation ended, with no card.', ended, 'ok', { person: keys.cai, reason: 'ended', card_name: null }),
+    vector('answer-other-device', 'The answer to Cai, opened with Bea’s laptop’s key.', used, 'ok', { ...answered, opener: BEA_LAPTOP, card_name: null }),
+    vector('answer-malformed', 'An answer whose reason is no reason.', { ...used, answer: 'maybe' }, 'malformed'),
+    vector('answer-other-room', 'The answer to Cai, checked against Cai’s own key as a room.', used, 'wrong-room', { room: keys.cai }),
+    vector('answer-tampered', 'The answer to Cai, turned to Bea after signing.', { ...used, subject: keys.bea }, 'bad-signature'),
+  ]
+}
+
 function recordVectors(): RecordVector[] {
   const epoch0 = bytesOfText(TEXTS.epoch0)
   const input = { room: ROOM, author: keys.ana, epoch: 0, kind: 'update' as const, peer: PEER, bytes: UPDATE }
@@ -483,6 +531,7 @@ export function buildSharedNodeVectors(): SharedNodeVectors {
     rosters: rosterVectors(),
     wraps: wrapVectors(),
     joins: joinVectors(),
+    answers: answerVectors(),
     records: recordVectors(),
     hellos: helloVectors(),
   }

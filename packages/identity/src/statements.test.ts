@@ -46,11 +46,12 @@ const RESERVED = [
   'device-request',
   'device-request-proof',
   'device-approval-seal',
-  // A shared node's: the four documents its key signs, and the HMAC of a request to join.
+  // A shared node's: the five documents its key signs, and the HMAC of a request to join.
   'room-open',
   'member-grant',
   'member-removal',
   'epoch',
+  'join-answer',
   'join-request-proof',
 ]
 const REMOVED = '2026-12-23T11:00:00Z'

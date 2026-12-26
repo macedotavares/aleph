@@ -1,6 +1,7 @@
 import { createHmac, hkdfSync, randomBytes, timingSafeEqual } from 'node:crypto'
 import {
   EPOCH_PURPOSE,
+  JOIN_ANSWER_PURPOSE,
   JOIN_REQUEST_PURPOSE,
   MEMBER_GRANT_PURPOSE,
   MEMBER_LEAVE_PURPOSE,
@@ -15,6 +16,9 @@ import {
   type EpochDoc,
   type HelloCheck,
   type InviteLink,
+  type JoinAnswer,
+  type JoinAnswerCheck,
+  type JoinAnswerReason,
   type JoinCheck,
   type JoinRequest,
   type JoinRequestBody,
@@ -377,6 +381,86 @@ export function checkJoinRequest(value: unknown, link: Invitation, known: Known)
   const card = cardOf(request.card, keys.card, signed.person, known)
   if (card === null) return { ok: false, reason: 'bad-card' }
   return { ok: true, person: signed.person, device: (value.signer as SignerProof).device, card }
+}
+
+// The owner's answer to a request its invitation can't take.
+
+/** What a join answer says: to whom (the person, and the device that asked, for whom the card is sealed), about which invitation, and why. */
+export interface JoinAnswerInput {
+  person: PublicKeyHex
+  device: PublicKeyHex
+  invite: string
+  answer: JoinAnswerReason
+  /** The owner's own card, or null when the owner has none. */
+  card: SignedProfile | null
+  at: number
+}
+
+/** `makeJoinAnswer` with the card's box made already. */
+function joinAnswerDocument(nodeSeed: Uint8Array, input: JoinAnswerInput, box: Uint8Array | null): JoinAnswer {
+  const fields = {
+    purpose: JOIN_ANSWER_PURPOSE as typeof JOIN_ANSWER_PURPOSE,
+    subject: input.person,
+    invite: input.invite,
+    answer: input.answer,
+    ...(box === null ? {} : { card: Buffer.from(box).toString('base64') }),
+  }
+  const doc: JoinAnswer = signedByNode(nodeSeed, fields, input.at)
+  const check = checkJoinAnswer(doc, doc.issuer)
+  if (!check.ok) throw new Error(`makeJoinAnswer: a reader would refuse the answer (${check.reason}).`)
+  return doc
+}
+
+const cardBytes = (card: SignedProfile): Uint8Array => new TextEncoder().encode(canonicalJson(card))
+
+/** `makeJoinAnswer` with the box's one-time secret and nonce given, for the vectors. Exported from no index. */
+export function makeJoinAnswerWith(nodeSeed: Uint8Array, input: JoinAnswerInput, fixed: { oneTime: Uint8Array; nonce: Uint8Array }): JoinAnswer {
+  const box = input.card === null ? null : wrapWith(input.device, cardBytes(input.card), fixed.oneTime, fixed.nonce)
+  return joinAnswerDocument(nodeSeed, input, box)
+}
+
+/**
+ * The owner's answer to a request to join that its invitation can't take, signed by the node's
+ * key: the invitation answered someone else or was cancelled (`used`), or its seven days had
+ * passed (`ended`). The owner's card rides in it as its canonical JSON in a sealed box for the
+ * device that asked, as a wrap holds a key (D25), so only that device reads the name.
+ */
+export function makeJoinAnswer(nodeSeed: Uint8Array, input: JoinAnswerInput): JoinAnswer {
+  return joinAnswerDocument(nodeSeed, input, input.card === null ? null : wrapFor(input.device, cardBytes(input.card)))
+}
+
+/**
+ * Whether `value` is the node's answer to a request to join `room`, and whom it answers. The
+ * checks run in this order, and the first that fails gives the answer: its shape, as the relay's
+ * format writes one (`malformed`); its issuer is `room` (`wrong-room`); the signature of every
+ * field but `sig` verifies under `room` for `join-answer` (`bad-signature`). Never throws.
+ */
+export function checkJoinAnswer(value: unknown, room: PublicKeyHex): JoinAnswerCheck {
+  if (!isRecord(value)) return { ok: false, reason: 'malformed' }
+  const own = isPublicKey(value.issuer) ? value.issuer : room
+  if (relayClientMessageProblems({ type: 'turn-away', id: 0, room: own, answer: value }).length > 0) return { ok: false, reason: 'malformed' }
+  if (value.issuer !== room) return { ok: false, reason: 'wrong-room' }
+  if (!verifiesUnder(room, JOIN_ANSWER_PURPOSE, bodyOf(value, 'sig'), value.sig)) return { ok: false, reason: 'bad-signature' }
+  return { ok: true, person: value.subject as PublicKeyHex, invite: value.invite as string, answer: value.answer as JoinAnswerReason }
+}
+
+/**
+ * The owner's card a join answer carries, opened with the seed of the device it was sealed for,
+ * when it passes `checkSignedProfile`; null for an answer with none, a box for another key, or a
+ * card that doesn't check. Checks not the answer's signature: `checkJoinAnswer` does. Never throws.
+ */
+export function joinAnswerCard(answer: unknown, deviceSeed: Uint8Array): SignedProfile | null {
+  if (!isRecord(answer) || typeof answer.card !== 'string') return null
+  const bytes = openWrap(deviceSeed, new Uint8Array(Buffer.from(answer.card, 'base64')))
+  if (bytes === null) return null
+  let card: unknown
+  try {
+    card = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
+  } catch {
+    // why: bytes that are no JSON text hold no card, and the answer arrives through the relay.
+    return null
+  }
+  return checkSignedProfile(card, { removals: [] }).ok ? (card as SignedProfile) : null
 }
 
 // A device's hello to a relay.

@@ -9,7 +9,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { makeJoinRequest, makeProfile, makeRelayHello, makeWrap, openKeyWrap, sealChange, signProfile } from '@aleph/identity'
+import { joinAnswerCard, makeJoinRequest, makeProfile, makeRelayHello, makeWrap, openKeyWrap, sealChange, signProfile } from '@aleph/identity'
 import { joinFolder, sharedFile, splitText } from '@aleph/org'
 import { HOME_BLOCK_ID, ROOT_BLOCK_ID, SHARED_BLOCKS, SHARED_TEXT, SHARED_TEXT_STYLES, hostTimeZone, type SignedProfile } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
@@ -82,6 +82,7 @@ export function testActor(person: Key, device: Device, name: string | null, opti
     wrap: (input) => Promise.resolve(makeWrap(input, device.seed, device.proof)),
     hello: (input) => Promise.resolve(makeRelayHello(input, device.seed, device.proof)),
     joinRequest: (input) => Promise.resolve(makeJoinRequest(input, device.seed, device.proof)),
+    answerCard: (answer) => Promise.resolve(joinAnswerCard(answer, device.seed)),
     card: () => card,
     setName(as) {
       card = sign(as)

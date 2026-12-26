@@ -31,9 +31,12 @@ export { Secret } from './secret.js'
 export { isPublicKey, signingBytes, stampOf, timeOf } from './shapes.js'
 export {
   checkControl,
+  checkJoinAnswer,
   checkJoinRequest,
   checkRelayHello,
+  joinAnswerCard,
   makeEpoch,
+  makeJoinAnswer,
   makeJoinRequest,
   makeMemberGrant,
   makeMemberLeave,
@@ -45,6 +48,7 @@ export {
   roleOf,
   rosterOf,
   type Invitation,
+  type JoinAnswerInput,
   type WrapInput,
 } from './shared-node.js'
 export { checkSignedBlock, fingerprintOf, publishedBlock, signBlock } from './signed-block.js'

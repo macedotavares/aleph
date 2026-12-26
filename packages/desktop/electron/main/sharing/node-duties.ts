@@ -7,7 +7,13 @@
 //                       content key wrapped for their person key and for the
 //                       device that asked, and their card joins `members`.
 //                       An invitation answers one request, within seven days
-//                       of its making.
+//                       of its making. A request whose proof holds for an
+//                       invitation that was used, cancelled or ended is
+//                       turned away: a join answer the node's key signs, with
+//                       the owner's card sealed for the device that asked, so
+//                       the joiner's window says so and names who to ask. A
+//                       request naming an invitation this computer didn't
+//                       make is left to the owner's computer that made it.
 //   a missing wrap      any member's device that holds the epoch's key wraps
 //                       it for a member's device the relay says lacks one.
 //   presence            another member's caret and selection, sealed as a
@@ -21,8 +27,16 @@
 // relay names a device, and a card names a person.
 
 import { randomBytes } from 'node:crypto'
-import { checkJoinRequest, checkSignedProfile, makeMemberGrant, roleOf, verifyStatement } from '@aleph/identity'
-import { formatInviteLink, type DeviceStatement, type PublicKeyHex, type RoomControl, type SharedInvitation } from '@aleph/shared'
+import { checkJoinRequest, checkSignedProfile, makeJoinAnswer, makeMemberGrant, roleOf, verifyStatement } from '@aleph/identity'
+import {
+  formatInviteLink,
+  type DeviceStatement,
+  type JoinAnswerReason,
+  type JoinCheck,
+  type PublicKeyHex,
+  type RoomControl,
+  type SharedInvitation,
+} from '@aleph/shared'
 import { headedFrame, openPresence, readHeadedFrame, sealPresence } from './envelope.js'
 import type { LiveNode } from './node.js'
 import { writeNodeKeys, type KeptInvitation } from './node-store.js'
@@ -30,6 +44,13 @@ import type { RelayEvent } from './relay-client.js'
 
 /** How long an invitation works (D33). */
 export const INVITATION_MS = 7 * 24 * 60 * 60 * 1000
+
+/**
+ * How long an invitation and its secret are kept from its making: its own seven days, then the
+ * seven days a request made on its last day waits, so every request still waiting has its proof
+ * checked before it is answered, and only someone who holds the link learns the owner's name.
+ */
+const KEPT_MS = 2 * INVITATION_MS
 
 const stamp = (ms: number): string => `${new Date(ms).toISOString().slice(0, 19)}Z`
 
@@ -54,9 +75,19 @@ async function keepKeys(node: LiveNode): Promise<boolean> {
   return kept
 }
 
+/** Drops the invitations made longer ago than `KEPT_MS`, with their secrets. */
+function dropOldInvitations(node: LiveNode, now: number): void {
+  const { state, keys } = node
+  const old = new Set(state.invitations.filter((kept) => now > Date.parse(kept.made_at) + KEPT_MS).map((kept) => kept.id))
+  if (old.size === 0) return
+  for (const id of old) keys.invitations.delete(id)
+  state.invitations = state.invitations.filter((kept) => !old.has(kept.id))
+}
+
 /** A new invitation by link, from the owner's computer (D32): its link is the answer, and is kept nowhere. Null when the key store can't keep its secret. */
 export async function makeInvitation(node: LiveNode): Promise<{ link: string; invitation: SharedInvitation } | null> {
   const { state, keys, host } = node
+  dropOldInvitations(node, host.clock())
   const kept: KeptInvitation = { id: randomBytes(16).toString('hex'), made_at: stamp(host.clock()) }
   const secret = randomBytes(32).toString('hex')
   keys.invitations.set(kept.id, secret)
@@ -69,14 +100,12 @@ export async function makeInvitation(node: LiveNode): Promise<{ link: string; in
   return { link: formatInviteLink({ relay: state.relay, node: state.room, invite: kept.id, secret }), invitation: shownInvitation(kept) }
 }
 
-/** An invitation cancelled: its secret is dropped, and a request that names it is never answered. */
-export async function cancelInvitation(node: LiveNode, id: string): Promise<boolean> {
+/** An invitation cancelled: a request that names it is turned away, as one that names a used invitation is. */
+export function cancelInvitation(node: LiveNode, id: string): boolean {
   const kept = node.state.invitations.find((held) => held.id === id)
-  if (kept === undefined || kept.used_by !== undefined) return false
+  if (kept === undefined || kept.used_by !== undefined || kept.cancelled === true) return false
   kept.cancelled = true
-  node.keys.invitations.delete(id)
   node.save()
-  await keepKeys(node)
   return true
 }
 
@@ -92,19 +121,60 @@ function wrapped(node: LiveNode): Set<string> {
   return out
 }
 
-/** A request to join, answered when this computer holds the node's key and the request holds for an invitation that still works. */
+/** Why `kept` can't take a request from `person` at `now`: null when it can, `theirs` when it answered this person already. */
+function refusalOf(kept: KeptInvitation, person: PublicKeyHex, now: number): JoinAnswerReason | 'theirs' | null {
+  if (kept.used_by !== undefined) return kept.used_by === person ? 'theirs' : 'used'
+  if (kept.cancelled === true) return 'used'
+  return now > Date.parse(kept.made_at) + INVITATION_MS ? 'ended' : null
+}
+
+type Asked = Extract<JoinCheck, { ok: true }>
+
+/**
+ * A request its invitation can't take, turned away (D33): the node's key signs why, and the
+ * owner's card rides sealed for the device that asked. The relay keeps the answer in the
+ * knock's place for that person alone. An answer the relay doesn't take now is made again at
+ * the next follow, when the relay hands this computer the knock again.
+ */
+function turnAway(node: LiveNode, kept: KeptInvitation, asked: Asked, answer: JoinAnswerReason): void {
+  const { state, keys, host } = node
+  if (keys.node === null) return
+  const doc = makeJoinAnswer(keys.node, { person: asked.person, device: asked.device, invite: kept.id, answer, card: host.actor.card(), at: host.clock() })
+  void host
+    .client(state.relay)
+    .request({ type: 'turn-away', room: state.room, answer: doc })
+    .then((said) => {
+      if (!said.ok && said.code !== 'closed') host.note('join', said.code)
+    })
+}
+
+/**
+ * A request to join, answered when this computer holds the node's key and made the invitation
+ * the request names: with the grant when the invitation still works, turned away when it was
+ * used, cancelled or ended. Either way only once the request's proof holds.
+ */
 async function answerKnock(node: LiveNode, request: unknown): Promise<void> {
-  const { state, keys, host, document } = node
-  const writing = node.writing()
+  const { state, keys, host } = node
   const named = (request as { request?: { invite?: unknown } } | null)?.request?.invite
-  const invitation = openInvitations(node, host.clock()).find((kept) => kept.id === named)
-  const secret = invitation === undefined ? undefined : keys.invitations.get(invitation.id)
-  if (keys.node === null || writing === null || invitation === undefined || secret === undefined) return
-  const check = checkJoinRequest(request, { node: state.room, invite: invitation.id, secret }, { removals: host.removals() })
+  const kept = state.invitations.find((held) => held.id === named)
+  const secret = kept === undefined ? undefined : keys.invitations.get(kept.id)
+  if (keys.node === null || kept === undefined || secret === undefined) return
+  const check = checkJoinRequest(request, { node: state.room, invite: kept.id, secret }, { removals: host.removals() })
   if (!check.ok) {
     host.note('join', check.reason)
     return
   }
+  const refusal = refusalOf(kept, check.person, host.clock())
+  if (refusal === 'theirs') return
+  if (refusal !== null) turnAway(node, kept, check, refusal)
+  else await admit(node, kept, check)
+}
+
+/** A request for an invitation that still works, answered with the person's grant and the content key wrapped for them (D32). */
+async function admit(node: LiveNode, invitation: KeptInvitation, check: Asked): Promise<void> {
+  const { state, keys, host, document } = node
+  const writing = node.writing()
+  if (keys.node === null || writing === null) return
   // The card rides sealed in the request: it is the person's own only when their device signed it.
   const card = checkSignedProfile(check.card, { removals: host.removals() })
   if (!card.ok || check.card.profile.author !== check.person) {
@@ -114,10 +184,8 @@ async function answerKnock(node: LiveNode, request: unknown): Promise<void> {
   const wrap = { room: state.room, epoch: writing.epoch, epochKey: writing.key }
   const forPerson = await host.actor.wrap({ ...wrap, to: check.person, kind: 'person' })
   const forDevice = await host.actor.wrap({ ...wrap, to: check.device, kind: 'device' })
-  // An invitation answers one request (D33): it is spent before its grant leaves.
+  // An invitation answers one request (D33): it is spent in the write that queues its grant.
   invitation.used_by = check.person
-  keys.invitations.delete(invitation.id)
-  if (!(await keepKeys(node))) return
   state.pending.push(makeMemberGrant(keys.node, { person: check.person, role: 'edit', at: host.clock() }), forPerson, forDevice)
   document.setMember(check.card)
   document.save()

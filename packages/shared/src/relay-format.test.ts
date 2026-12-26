@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { relayClientMessageProblems, relayServerMessageProblems } from './relay-format.js'
 import type { RelayClientMessage, RelayServerMessage } from './types/relay.js'
-import type { EpochDoc, JoinRequest, KeyWrap, MemberGrant, MemberLeave, MemberRemoval, RoomOpen } from './types/shared-node.js'
+import type { EpochDoc, JoinAnswer, JoinRequest, KeyWrap, MemberGrant, MemberLeave, MemberRemoval, RoomOpen } from './types/shared-node.js'
 import type { DeviceStatement } from './types/identity.js'
 import type { SignedChange } from './types/published.js'
 
@@ -26,6 +26,17 @@ const REQUEST: JoinRequest = {
   request: { v: 1, room: ROOM, invite: 'c1'.repeat(16), person: BEA, proof: 'c2'.repeat(32), card: BYTES, requested_at: AT },
   sig: SIG,
   signer: SIGNER,
+}
+const ANSWER: JoinAnswer = {
+  v: 1,
+  purpose: 'join-answer',
+  issuer: ROOM,
+  subject: BEA,
+  invite: 'c1'.repeat(16),
+  answer: 'used',
+  card: BYTES,
+  issued_at: AT,
+  sig: SIG,
 }
 const UPDATE: SignedChange = {
   change: { v: 1, room: ROOM, author: BEA, digest: 'd1'.repeat(32), epoch: 0, kind: 'update', peer: '12345678901234567890' },
@@ -59,6 +70,7 @@ const C = {
   checkpoint: { type: 'put-record', id: 8, room: ROOM, envelope: CHECKPOINT, bytes: BYTES, covers: 41 },
   presence: { type: 'presence', room: ROOM, epoch: 0, bytes: BYTES },
   knock: { type: 'knock', id: 9, room: ROOM, request: REQUEST },
+  turnAway: { type: 'turn-away', id: 10, room: ROOM, answer: ANSWER },
 } satisfies Record<string, RelayClientMessage>
 
 const CLIENT: Array<[string, RelayClientMessage]> = [
@@ -74,6 +86,7 @@ const CLIENT: Array<[string, RelayClientMessage]> = [
   ['put-record with a checkpoint', C.checkpoint],
   ['presence', C.presence],
   ['knock', C.knock],
+  ['turn-away', C.turnAway],
 ]
 
 const S = {
@@ -91,6 +104,7 @@ const S = {
   presence: { type: 'presence', room: ROOM, device: BEA_LAPTOP, epoch: 0, bytes: BYTES },
   knock: { type: 'knock', room: ROOM, n: 1, request: REQUEST },
   needsWrap: { type: 'needs-wrap', room: ROOM, epoch: 0, devices: [STATEMENT] },
+  turnedAway: { type: 'turned-away', room: ROOM, answer: { ...ANSWER, answer: 'ended' } },
   roomError: { type: 'error', code: 'not-editor', message: 'Bea can view this room.', id: 7, room: ROOM },
   error: { type: 'error', code: 'no-hello', message: 'Say hello first.' },
 } satisfies Record<string, RelayServerMessage>
@@ -105,6 +119,7 @@ const SERVER: Array<[string, RelayServerMessage]> = [
   ['presence', S.presence],
   ['knock', S.knock],
   ['needs-wrap', S.needsWrap],
+  ['turned-away', S.turnedAway],
   ['error about a room', S.roomError],
   ['error about the connection', S.error],
 ]
@@ -116,6 +131,15 @@ describe('the shape of a relay message', () => {
 
   it.each(SERVER)('passes a relay’s %s', (_name, message) => {
     expect(relayServerMessageProblems(message)).toEqual([])
+  })
+
+  it('never takes a join answer for a control document, nor a control document for an answer', () => {
+    expect(relayClientMessageProblems({ type: 'put-control', id: 2, room: ROOM, control: ANSWER })).toEqual([
+      'control.purpose is not one of room-open, member-grant, member-removal, epoch',
+    ])
+    expect(relayClientMessageProblems({ type: 'turn-away', id: 2, room: ROOM, answer: GRANT })).toEqual(['answer.purpose is not one of join-answer'])
+    expect(relayClientMessageProblems(changed(C.turnAway, 'answer.answer', 'maybe'))).toEqual(['answer.answer is not one of used, ended'])
+    expect(relayClientMessageProblems(changed(C.turnAway, 'answer.issuer', BEA))).toEqual(["answer.issuer names another room than the message's"])
   })
 
   it('lets a field it does not know through, at every level', () => {

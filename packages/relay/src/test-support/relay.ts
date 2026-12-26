@@ -4,7 +4,7 @@
 
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { makeJoinRequest, makeMemberGrant, makeProfile, makeRelayHello, makeRoomOpen, sealChange, signProfile } from '@aleph/identity'
+import { makeJoinAnswer, makeJoinRequest, makeMemberGrant, makeProfile, makeRelayHello, makeRoomOpen, sealChange, signProfile } from '@aleph/identity'
 import type { MemberRole, PublicKeyHex, RelayClientMessage, RelayServerMessage } from '@aleph/shared'
 import { relayConfigOf } from '../config.js'
 import type { RelayInstance } from '../rooms.js'
@@ -173,4 +173,10 @@ export function knockOf(device: Device, name: string, room: PublicKeyHex = tripP
   const card = signProfile(makeProfile({ author: device.person, name, issuedAt: AT }), device.seed, device.proof)
   const link = { node: room, invite, secret: 'cd'.repeat(32) }
   return { type: 'knock', id: nextId(), room, request: makeJoinRequest({ link, card, at: AT }, device.seed, device.proof) }
+}
+
+/** The node's answer turning away `device`'s request by `invite` (`used`, with no card), as a turn-away message. */
+export function turnAwayOf(device: Device, invite = 'ab'.repeat(16), node: Key = tripPlan): RelayClientMessage {
+  const answer = makeJoinAnswer(node.seed, { person: device.person, device: device.key, invite, answer: 'used', card: null, at: AT })
+  return { type: 'turn-away', id: nextId(), room: tripPlan.key, answer }
 }
