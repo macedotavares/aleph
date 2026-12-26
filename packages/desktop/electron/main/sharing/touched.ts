@@ -7,7 +7,8 @@
 //
 // Temporary triggers of this connection's own, beside the writer's, the
 // change sets' and the document's (`../document/triggers.ts`): an update of a
-// shared block's text records the block in `temp.shared_touched`, unless the
+// shared block's text, or an insert of a shared block as a reload's heading
+// read anew makes, records the block in `temp.shared_touched`, unless the
 // pass mark is set, which the projection sets around its own writes. The
 // trigger then calls a function of this connection, which does no work of
 // its own: its hearer arms a timer, so the merge runs after the call that
@@ -22,6 +23,8 @@ const TOUCHED = 'shared_touched'
 const PASS = 'sharing_pass'
 const HEARD = 'aleph_shared_touched'
 const TRIGGER = 'shared_text_touched'
+/** A reload from the file deletes a heading's block and inserts it again (`org-sync/reload-plan.ts`): the insert is the write. */
+const INSERTED = 'shared_text_inserted'
 
 export class Touched {
   private installed = false
@@ -40,11 +43,13 @@ export class Touched {
       this.heard()
       return null
     })
+    const record = `BEGIN INSERT OR IGNORE INTO temp.${TOUCHED} (id) VALUES (new.id); SELECT ${HEARD}(); END`
+    const another = `NOT EXISTS (SELECT 1 FROM temp.${PASS}) AND EXISTS (SELECT 1 FROM main.shared_blocks WHERE block_id = new.id)`
     this.db.exec(
-      `CREATE TEMP TRIGGER IF NOT EXISTS ${TRIGGER} AFTER UPDATE OF content ON main.blocks ` +
-        `WHEN old.content IS NOT new.content AND NOT EXISTS (SELECT 1 FROM temp.${PASS}) AND EXISTS (SELECT 1 FROM main.shared_blocks WHERE block_id = new.id) ` +
-        `BEGIN INSERT OR IGNORE INTO temp.${TOUCHED} (id) VALUES (new.id); SELECT ${HEARD}(); END`,
+      `CREATE TEMP TRIGGER IF NOT EXISTS ${TRIGGER} AFTER UPDATE OF content ON main.blocks WHEN old.content IS NOT new.content AND ${another} ${record}`,
     )
+    // The projection then finds the text as it was written, or merges what differs.
+    this.db.exec(`CREATE TEMP TRIGGER IF NOT EXISTS ${INSERTED} AFTER INSERT ON main.blocks WHEN ${another} ${record}`)
     this.installed = true
   }
 
@@ -71,6 +76,7 @@ export class Touched {
     if (!this.installed) return
     this.installed = false
     this.db.exec(`DROP TRIGGER IF EXISTS temp.${TRIGGER}`)
+    this.db.exec(`DROP TRIGGER IF EXISTS temp.${INSERTED}`)
     this.db.exec(`DROP TABLE IF EXISTS temp.${TOUCHED}`)
     this.db.exec(`DROP TABLE IF EXISTS temp.${PASS}`)
   }
