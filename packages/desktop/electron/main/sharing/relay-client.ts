@@ -23,7 +23,7 @@
 //                  line dialled at once and counts as something waiting.
 //   the wake       told that the computer woke or has a network again
 //                  (`line-watch.ts`), the line is dialled at once.
-//   the parts      no frame holds more than 1 MiB, either way: a longer
+//   the parts      no frame holds more than 256 KiB, either way: a longer
 //                  message goes as parts and is put together before it is
 //                  read (`relayFrames`). What was held of one goes with the
 //                  line, and the follow asks for it again.

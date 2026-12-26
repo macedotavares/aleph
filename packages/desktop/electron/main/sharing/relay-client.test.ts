@@ -772,8 +772,8 @@ const bigCheckpoint = (covers = 0): RelayRequest => asRequest(recordOf(anaDeskto
 const BIG_SEALED = 5 * 1024 * 1024 + 28
 
 describe('a long message on a slow line', () => {
-  // A frame of 1 MiB takes about 8 s at 1 Mbit/s; at 20 s each, the line pings while the parts arrive.
-  it.each([8000, 20_000])(
+  // A frame of 256 KiB takes about 2 s at 1 Mbit/s; at 20 s each, the line pings while the parts arrive.
+  it.each([2000, 20_000])(
     'sends a 5 MiB checkpoint in parts, one each %i ms, past the request’s 30 s, on one line',
     async (ms) => {
       relay = await startTestRelay()
@@ -788,7 +788,8 @@ describe('a long message on a slow line', () => {
       expect(answers).toEqual([{ ok: true, n: 1 }])
       expect(ana.time.now() - from).toBeGreaterThan(REQUEST_LIMIT_MS)
       expect(ana.link.dials).toBe(1)
-      expect(ana.link.parts).toBeGreaterThan(5)
+      // 7 MiB of base64 in frames of 256 KiB.
+      expect(ana.link.parts).toBeGreaterThan(25)
       expect(ana.link.largest).toBeLessThanOrEqual(RELAY_FRAME_BYTES)
     },
     20_000,
@@ -812,7 +813,7 @@ describe('a long message on a slow line', () => {
     return bea
   }
 
-  it.each([8000, 20_000])(
+  it.each([2000, 20_000])(
     'takes a 5 MiB checkpoint whole from parts, one each %i ms, while the heartbeat keeps the line',
     async (ms) => {
       const bea = await aCheckpointForBea()
@@ -829,7 +830,7 @@ describe('a long message on a slow line', () => {
 
   it('throws away a checkpoint cut off midway, and asks for it again', async () => {
     const bea = await aCheckpointForBea()
-    await bea.link.carry(bea.time, 8000, () => bea.link.carried === 3)
+    await bea.link.carry(bea.time, 2000, () => bea.link.carried === 3)
     expect(bea.link.parts).toBeGreaterThan(3)
     expect(bea.records()).toEqual([])
     bea.client.drop()

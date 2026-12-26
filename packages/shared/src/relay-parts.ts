@@ -1,13 +1,14 @@
 // The frames of the line to a relay (docs/formats/shared-node.md, The line to a
-// relay). Neither end sends a frame of more than 1 MiB, so a `ping` or a `pong`
-// never waits behind more than that: a longer message goes as parts, and the
-// other end puts them back together before it reads them. Parts wrap the
-// message's text, so nothing sealed or signed changes.
+// relay). Neither end sends a frame of more than 256 KiB: a longer message
+// goes as parts, and the other end puts them back together before it reads
+// them. So a `ping` or a `pong` never waits behind more than one, and a line
+// of about 85 kbit/s or more brings a frame within the heartbeat's 25 s. Parts
+// wrap the message's text, so nothing sealed or signed changes.
 
 import type { RelayPart } from './types/relay.js'
 
 /** The most bytes of UTF-8 one frame holds. */
-export const RELAY_FRAME_BYTES = 1_048_576
+export const RELAY_FRAME_BYTES = 262_144
 /** The frame's bytes that a part's own fields take, with numbers far past any a message needs. */
 const FIELDS = '{"type":"part","n":999999,"of":999999,"data":}'.length
 /** What a message's text may add to its largest sealed bytes: base64's third, and the envelope around them. */

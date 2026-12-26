@@ -37,9 +37,9 @@ async function start(env: Record<string, string> = {}): Promise<Client> {
   return ana
 }
 
-/** A checkpoint of 2 MiB, which goes as three parts. */
+/** A checkpoint of 512 KiB, which goes as three parts. */
 const checkpoint = (): [RelayClientMessage, RelayClientMessage, RelayClientMessage] =>
-  relayFrames(JSON.stringify(recordOf(anaDesktop, new Uint8Array(2 * 1024 * 1024).fill(1), 0))).map((frame) => JSON.parse(frame) as RelayClientMessage) as [
+  relayFrames(JSON.stringify(recordOf(anaDesktop, new Uint8Array(512 * 1024).fill(1), 0))).map((frame) => JSON.parse(frame) as RelayClientMessage) as [
     RelayClientMessage,
     RelayClientMessage,
     RelayClientMessage,
@@ -59,7 +59,7 @@ describe('a relay’s line', () => {
     for (const part of parts) ana.send(part)
     for (let n = 0; n < 3; n++) expect(await ana.next('part-ack')).toEqual({ type: 'part-ack', n })
     expect(await ana.next('ack')).toMatchObject({ n: 1 })
-    expect(relay.store.checkpoint(room)?.sealed.length).toBe(2 * 1024 * 1024 + 28)
+    expect(relay.store.checkpoint(room)?.sealed.length).toBe(512 * 1024 + 28)
     // Nothing is held once it is whole.
     expect(holds.filter((hold) => !hold.cancelled)).toEqual([])
   })
@@ -80,7 +80,7 @@ describe('a relay’s line', () => {
     expect(await ana.next('ack')).toMatchObject({ n: 1 })
   })
 
-  it('takes no frame over 1 MiB, and no message in parts longer than its checkpoints', async () => {
+  it('takes no frame over 256 KiB, and no message in parts longer than its checkpoints', async () => {
     const ana = await start({ ALEPH_RELAY_MAX_CHECKPOINT_BYTES: '1000' })
     ana.send({ type: 'part', n: 0, of: 2, data: 'a'.repeat(100_000) })
     expect(await ana.closed).toBe(1009)

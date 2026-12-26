@@ -317,8 +317,8 @@ their shape. This section says what both ends do with the frames that carry them
 
 ### The parts of a long message
 
-No frame holds more than 1,048,576 bytes, either way. A message whose text is longer
-goes as parts, each a frame of its own:
+No frame holds more than 262,144 bytes (256 KiB), either way. A message whose text is
+longer goes as parts, each a frame of its own:
 
 ```json
 { "type": "part", "n": 0, "of": 3, "data": "{\"type\":\"record\",\"room\":\"47f1" }
@@ -340,7 +340,7 @@ record's envelope and sealed bytes are the same however they travel.
   acknowledged, and the device sends the whole message again.
 - A device that receives a part out of turn drops the line. Its next `follow` asks for
   the record again.
-- The relay closes the connection (code 1009) on a frame over 1 MiB, and on a message
+- The relay closes the connection (code 1009) on a frame over 256 KiB, and on a message
   in parts longer than four thirds of its checkpoint limit plus 64 KiB.
 
 ### The heartbeat
@@ -348,7 +348,8 @@ record's envelope and sealed bytes are the same however they travel.
 A device sends `{ "type": "ping" }` when it has received no frame for 15 seconds on a
 line the relay welcomed, and the relay answers `{ "type": "pong" }` at once. A device
 that receives no frame of any kind in the 10 seconds after its `ping` gives the line up
-and connects again. Parts keep a `pong` from waiting behind more than 1 MiB.
+and connects again. Parts keep a `pong` from waiting behind more than 256 KiB, and a
+line of about 85 kbit/s or more brings a frame within those 25 seconds.
 
 ## The test vectors
 

@@ -8,7 +8,7 @@ import type { JoinAnswer, JoinRequest, RoomControl, RoomOpen } from './shared-no
 // records and the room's control documents, passes presence on, and decides
 // nothing about what is true: every member checks every record again (D29).
 // The shape of each message is checked by `relay-format.ts`. No frame holds
-// more than 1 MiB: a longer message goes as parts (`relay-parts.ts`).
+// more than 256 KiB: a longer message goes as parts (`relay-parts.ts`).
 
 /** The purpose a device signs its hello to a relay under. */
 export const RELAY_HELLO_PURPOSE = 'relay-hello'
