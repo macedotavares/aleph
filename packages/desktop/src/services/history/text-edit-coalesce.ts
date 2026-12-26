@@ -1,6 +1,7 @@
 import type { BlockKind, RelabelReceipt } from '@aleph/shared'
 import { historyStore } from './history-store.js'
 import type { Command } from './types.js'
+import { endSharedTextStep, sharedTextNode } from './shared-text-step.js'
 import { now as clockNow } from '@aleph/shared/clock'
 
 interface ActiveRun {
@@ -63,7 +64,11 @@ function commit() {
   active = null
   lastCommittedAfter.set(run.blockId, run.after)
   const commands = [...run.attached]
-  if (!untracked.has(run.blockId) && (run.before !== run.after || run.beforeKind !== run.afterKind)) {
+  // A shared row's typing is its copy's step (D17): the copy ends it, and no text step is written.
+  const shared = sharedTextNode(run.blockId)
+  const step = shared === null ? null : endSharedTextStep(run.blockId, shared)
+  if (step !== null) commands.push(step)
+  else if (shared === null && !untracked.has(run.blockId) && (run.before !== run.after || run.beforeKind !== run.afterKind)) {
     commands.push({
       kind: 'updateBlock',
       blockId: run.blockId,

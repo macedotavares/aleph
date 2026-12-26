@@ -831,6 +831,7 @@ function replayedText(cmd: Command, dir: 'undo' | 'redo'): { blockId: string; fr
     const [from, to] = dir === 'undo' ? [cmd.after, cmd.before] : [cmd.before, cmd.after]
     return { blockId: cmd.blockId, from: displayTagName(from), to: displayTagName(to) }
   }
+  if (cmd.kind === 'sharedText') return cmd.shown === undefined ? null : { blockId: cmd.blockId, ...cmd.shown }
   if (cmd.kind === 'linkUnlinkedMention') {
     return dir === 'undo'
       ? { blockId: cmd.blockId, from: cmd.afterContent, to: cmd.beforeContent }
@@ -866,6 +867,7 @@ function primaryBlockIdForCommand(cmd: Command): string | null {
     case 'renameAsset':
       return cmd.blocks[0] ?? null
     case 'updateBlock':
+    case 'sharedText':
     case 'createBlock':
     case 'trashBlock':
     case 'restoreFromTrash':

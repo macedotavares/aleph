@@ -3,6 +3,7 @@ import type { Command } from './types.js'
 import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, displayTagName, present, textOpLabels, type TextOp, now } from '@aleph/shared'
 import { mirrorBlockTexts, setBlockDomContent, setNoteDomContent } from './dom-writes.js'
 import { setNodeCover as writeNodeCover, setNodeIcon as writeNodeIcon } from '../../lib/looks-ipc.js'
+import { applySharedText } from './shared-text-step.js'
 
 type Dir = 'undo' | 'redo'
 type Rebase = (blockId: string, content: string) => void
@@ -101,6 +102,11 @@ const HANDLERS: Handlers = {
     // Mirror the change to any rendered editor for the same block so
     // contenteditable doesn't repaint the stale text on the next React tick.
     setBlockDomContent(cmd.blockId, target)
+  },
+  // Typing in a shared row: its copy undoes it, and its editors draw the text (D17).
+  sharedText: (_svc, cmd, dir) => {
+    applySharedText(cmd, dir)
+    return Promise.resolve()
   },
   createBlock: async (svc, cmd, dir) => {
     // A row an undo takes away is gone for good, and Redo makes it again

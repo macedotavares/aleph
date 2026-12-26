@@ -19,6 +19,7 @@ export function touchedBy(commands: readonly Command[]): Touched {
   for (const c of commands) {
     switch (c.kind) {
       case 'updateBlock':
+      case 'sharedText':
       case 'createBlock':
       case 'trashBlock':
       case 'addTag':

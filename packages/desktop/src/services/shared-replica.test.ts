@@ -1,0 +1,224 @@
+import { ATOM_CHAR, type SharedRowText } from '@aleph/shared'
+import { describe, expect, it, vi } from 'vitest'
+import { sharedHub, type HubWindow } from '../../test-support/shared-copies.js'
+import type { SharedBinder, SharedRow } from './shared-replica.js'
+
+// The window's copies of a shared node (docs/plans/shared-node.md, D13 to
+// D18), two windows on one node through a stand-in for the main process.
+// Examples are invented: Ana's trip plan, shared with Bea.
+
+const CALL = 'row-call'
+const PACK = 'row-pack'
+const LIST = '33333333-3333-4333-8333-333333333333'
+const ROWS = [
+  { id: CALL, content: 'Call the harbour office' },
+  { id: PACK, content: `Pack [[id:${LIST}][Camping list]] and maps` },
+]
+
+/** The row `id` of a window's copy, once it opened. */
+async function opened(w: HubWindow, id = CALL): Promise<SharedRow> {
+  for (let i = 0; i < 300; i++) {
+    const row = w.replica.row(id)
+    if (row !== null) return row
+    await new Promise((r) => setTimeout(r, 5))
+  }
+  throw new Error(`no shared row ${id}`)
+}
+
+const plain = (text: string): SharedRowText => ({ text, spans: [] })
+const quiet = (): SharedBinder => ({ flush: vi.fn(), beforeRemote: vi.fn(), afterRemote: vi.fn(), released: vi.fn() })
+
+describe('the window copy of a shared node', () => {
+  it('loads Loro where a shown row is shared, and reads its text with its marks', async () => {
+    const hub = sharedHub(ROWS)
+    const row = await opened(hub.window(), PACK)
+    expect(row.read()).toEqual({ text: `Pack ${ATOM_CHAR} and maps`, spans: [{ kind: 'pill', at: 5, id: LIST }] })
+    expect(row.node).toBe('node-trip')
+  })
+
+  it('asks once which nodes are shared, and loads no Loro and opens nothing where none is', async () => {
+    const hub = sharedHub(ROWS)
+    const w = hub.nothingShared()
+    expect(w.replica.row(CALL)).toBeNull()
+    expect(w.replica.row(PACK)).toBeNull()
+    await new Promise((r) => setTimeout(r, 20))
+    expect(w.replica.row(CALL)).toBeNull()
+    expect(w.asked).toEqual({ nodes: 1, open: 0, load: 0, ancestors: 0 })
+  })
+
+  it('asks the index once where a row stands, and opens no copy for a row outside every shared node', async () => {
+    const hub = sharedHub(ROWS)
+    const w = hub.window()
+    for (let i = 0; i < 5; i++) {
+      expect(w.replica.row('row-private')).toBeNull()
+      await new Promise((r) => setTimeout(r, 5))
+    }
+    expect(w.asked).toEqual({ nodes: 1, open: 0, load: 0, ancestors: 1 })
+  })
+
+  it('sends one update for a write, and none for a write that changes nothing', async () => {
+    const hub = sharedHub(ROWS)
+    const w = hub.window()
+    const row = await opened(w)
+    row.write(plain('Call the harbour office'), 0)
+    expect(w.sent).toHaveLength(0)
+    row.write(plain('Call the old harbour office'), 13)
+    expect(w.sent).toHaveLength(1)
+    expect(hub.mainText(CALL)).toBe('Call the old harbour office')
+  })
+
+  it('writes marks with the text, and the other window reads them', async () => {
+    const hub = sharedHub(ROWS)
+    const a = await opened(hub.window())
+    const b = await opened(hub.window())
+    a.write({ text: 'Call the harbour office', spans: [{ kind: 'bold', start: 9, end: 16 }] }, null)
+    await hub.settle()
+    expect(b.read().spans).toEqual([{ kind: 'bold', start: 9, end: 16 }])
+  })
+
+  it('keeps bold over the words when the other window types inside them meanwhile', async () => {
+    const hub = sharedHub(ROWS)
+    const a = await opened(hub.window())
+    const b = await opened(hub.window())
+    // Ana makes "harbour" bold while Bea, not yet hearing it, types inside the word.
+    a.write({ text: 'Call the harbour office', spans: [{ kind: 'bold', start: 9, end: 16 }] }, null)
+    b.write(plain('Call the harxbour office'), 13)
+    await hub.settle()
+    const bold = [{ kind: 'bold', start: 9, end: 17 }]
+    expect(a.read()).toEqual({ text: 'Call the harxbour office', spans: bold })
+    expect(b.read()).toEqual({ text: 'Call the harxbour office', spans: bold })
+  })
+
+  it('tells a bound editor which rows a change from elsewhere touched', async () => {
+    const hub = sharedHub(ROWS)
+    const a = await opened(hub.window())
+    const wb = hub.window()
+    const b = await opened(wb)
+    const other = await opened(wb, PACK)
+    const binder = quiet()
+    const otherBinder = quiet()
+    b.bind(binder)
+    other.bind(otherBinder)
+    a.write(plain('Call the harbour office soon'), 28)
+    await hub.settle()
+    expect(binder.flush).toHaveBeenCalledTimes(1)
+    expect(binder.beforeRemote).toHaveBeenCalledTimes(1)
+    expect(binder.afterRemote).toHaveBeenCalledWith(true)
+    expect(otherBinder.afterRemote).toHaveBeenCalledWith(false)
+  })
+
+  it('keeps a caret and a selection by the characters beside them (D15)', async () => {
+    const hub = sharedHub(ROWS)
+    const a = await opened(hub.window())
+    const b = await opened(hub.window())
+    const at = (text: string, caret: number) => {
+      a.write(plain(text), caret)
+    }
+    // "Call the harbour office": a caret at 5, before "the".
+    const zero = b.anchor(0, 0)
+    const caret = b.anchor(5, 5)
+    const word = b.anchor(9, 16)
+    at('Xx Call the harbour office', 3)
+    await hub.settle()
+    expect(b.resolve(caret)).toEqual([8, 8])
+    expect(b.resolve(zero)).toEqual([0, 0])
+    expect(b.resolve(word)).toEqual([12, 19])
+    const atCaret = b.anchor(8, 8)
+    const selection = b.anchor(12, 19)
+    // Typed exactly at the caret, then at each end of the selection: the caret stays, the selection keeps its word.
+    at('Xx Call yy the harbour office', 11)
+    at('Xx Call yy the zzharbour office', 17)
+    at('Xx Call yy the zzharbourww office', 26)
+    await hub.settle()
+    expect(b.read().text).toBe('Xx Call yy the zzharbourww office')
+    expect(b.resolve(atCaret)).toEqual([8, 8])
+    const [s, e] = b.resolve(selection)
+    expect(b.read().text.slice(s, e)).toBe('harbour')
+  })
+
+  it('lands what a hold kept back beside the letters it was typed beside, after text from elsewhere (D16)', async () => {
+    const hub = sharedHub(ROWS)
+    const a = await opened(hub.window())
+    const b = await opened(hub.window())
+    // Bea composes an accent at the end of the row while Ana types at its start.
+    const hold = b.hold(23, 23)
+    a.write(plain('Now Call the harbour office'), 4)
+    await hub.settle()
+    expect(b.read().text).toBe('Now Call the harbour office')
+    const caret = hold.land(plain('Call the harbour officeé'), 24)
+    expect(caret).toBe(28)
+    await hub.settle()
+    expect(b.read().text).toBe('Now Call the harbour officeé')
+    expect(a.read().text).toBe('Now Call the harbour officeé')
+  })
+
+  it('lands a mention picked in a held row as one piece, with its mark', async () => {
+    const hub = sharedHub(ROWS)
+    const a = await opened(hub.window())
+    const b = await opened(hub.window())
+    const hold = b.hold(23, 23)
+    a.write(plain('Do: Call the harbour office'), 4)
+    await hub.settle()
+    hold.land({ text: `Call the harbour office ${ATOM_CHAR}`, spans: [{ kind: 'pill', at: 24, id: LIST }] }, 25)
+    await hub.settle()
+    const both = { text: `Do: Call the harbour office ${ATOM_CHAR}`, spans: [{ kind: 'pill', at: 28, id: LIST }] }
+    expect(b.read()).toEqual(both)
+    expect(a.read()).toEqual(both)
+  })
+
+  it('undoes this window’s own words after both typed, and keeps the other’s (D17)', async () => {
+    const hub = sharedHub(ROWS)
+    const wa = hub.window()
+    const a = await opened(wa)
+    const b = await opened(hub.window())
+    a.write(plain('Call the harbour office on Friday'), 33)
+    await hub.settle()
+    b.write(plain('Call the harbour office on Friday soon'), 38)
+    await hub.settle()
+    expect(wa.replica.undo('node-trip')).toBe(true)
+    await hub.settle()
+    expect(a.read().text).toBe('Call the harbour office soon')
+    expect(b.read().text).toBe('Call the harbour office soon')
+    expect(wa.replica.redo('node-trip')).toBe(true)
+    await hub.settle()
+    expect(b.read().text).toBe('Call the harbour office on Friday soon')
+  })
+
+  it('resolves the other window’s caret to its offset, and keeps it by its character (D18)', async () => {
+    const hub = sharedHub(ROWS)
+    const a = await opened(hub.window({ person: 'ana', device: 'ana-mac' }))
+    const b = await opened(hub.window({ person: 'bea', device: 'bea-mac' }))
+    b.setCaret(9, 9)
+    await hub.settle()
+    expect(a.carets()).toEqual([{ person: 'bea', device: 'bea-mac', start: 9, end: 9 }])
+    expect(b.carets()).toEqual([])
+    // Ana types before Bea's caret: it moves with its letter.
+    a.write(plain('So Call the harbour office'), 3)
+    expect(a.carets()).toEqual([{ person: 'bea', device: 'bea-mac', start: 12, end: 12 }])
+    b.setCaret(12, 19)
+    await new Promise((r) => setTimeout(r, 60))
+    await hub.settle()
+    expect(a.carets()).toEqual([{ person: 'bea', device: 'bea-mac', start: 12, end: 19 }])
+    b.clearCaret()
+    await hub.settle()
+    expect(a.carets()).toEqual([])
+  })
+
+  it('names the history the rows bound editors show, and ends a step only where it changed something', async () => {
+    const hub = sharedHub(ROWS)
+    const w = hub.window()
+    const row = await opened(w)
+    const { sharedTextNode, endSharedTextStep } = await import('./history/shared-text-step.js')
+    // Not bound yet, the row's editor saves as a private row's does.
+    expect(sharedTextNode(CALL)).toBeNull()
+    const unbind = row.bind(quiet())
+    expect(sharedTextNode(CALL)).toBe('node-trip')
+    expect(sharedTextNode('row-private')).toBeNull()
+    expect(endSharedTextStep(CALL, 'node-trip')).toBeNull()
+    row.write(plain('Call the harbour office now'), 27)
+    expect(endSharedTextStep(CALL, 'node-trip')).toEqual({ kind: 'sharedText', blockId: CALL, node: 'node-trip' })
+    expect(endSharedTextStep(CALL, 'node-trip')).toBeNull()
+    unbind()
+    expect(sharedTextNode(CALL)).toBeNull()
+  })
+})
