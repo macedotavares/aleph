@@ -336,6 +336,12 @@ export interface FormulaReads {
  */
 export type KeptFormula = { readonly value: FormulaResult } | { readonly pending: true }
 
+/** A formula as a link to it reads it on hover (`read_link_formula`): its text as the index keeps it, and its value. */
+export interface LinkedFormula {
+  readonly content: string
+  readonly kept: KeptFormula
+}
+
 /**
  * A node whose text holds a formula in its sentence, as a surface naming it
  * reads it (backlog #1641, `read_sentences`): its text as the index keeps it,

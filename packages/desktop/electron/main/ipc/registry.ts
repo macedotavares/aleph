@@ -40,6 +40,7 @@ import * as blockReads from '../services/block-reads.js'
 import * as calendarDates from '../services/calendar-dates.js'
 import * as tips from '../services/tips.js'
 import * as formulaKept from '../services/formula-kept.js'
+import * as formulaLink from '../services/formula-link.js'
 import * as formulaCandidates from '../services/formula-candidates.js'
 import { formulaFieldAnswer, type FormulaFieldOf } from '../services/formula-field-candidates.js'
 import * as tagEdits from '../services/tag-edits.js'
@@ -222,6 +223,8 @@ const UNCHECKED: Record<string, Handler> = {
   list_calendar_days: (c) => calendarBlocks.calendarDays(c),
   // Each id's value as a link to it yields it, a formula's kept (FX2).
   read_formula_values: (c, x) => formulaKept.readFormulaValues(c, a<string[]>(x, 'ids')),
+  // The formula a link names, asked as the pointer rests on the link (#1493).
+  read_link_formula: (c, x) => formulaLink.readLinkFormula(c, a(x, 'id')),
   // A page of a list formula's items: its nodes' ids, or its plain values (FX6).
   read_formula_items: (c, x) => formulaKept.readFormulaItems(c, a(x, 'id'), a<number>(x, 'from'), a<number>(x, 'count')),
   // The nodes a label names whose text holds a formula, with its values (#1641).

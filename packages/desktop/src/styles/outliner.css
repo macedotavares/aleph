@@ -659,6 +659,23 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
   position: relative;
   top: -0.07em;
 }
+/* A page title sets the same parts at twice the row's size, its gaps a step up
+   to match: at the row's, the name and its = read as one word. Its serif sets =
+   on the capitals' middle already: raised there too, it stood 1.75 px high
+   (e2e/formula-rows.spec.ts). */
+.hoist-title-run > .formula-rest > .formula-name {
+  margin-inline-end: var(--space-5);
+}
+.hoist-title-run > .formula-rest > .formula-name:has(+ .formula-sign) {
+  margin-inline-end: var(--space-4);
+}
+.hoist-title-run > .formula-rest > .formula-sign {
+  margin-inline-end: var(--space-5);
+  top: 0;
+}
+.hoist-title-run > .formula-rest > .formula-error {
+  margin-inline-end: var(--space-4);
+}
 .formula-value {
   font-variant-numeric: tabular-nums;
 }
@@ -1545,29 +1562,32 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
    with no box of its own, so the title stands in the morph as it always
    has. A built title's run is one block of lines, beside a task's box or an
    icon, its title inline, so its parts and its text wrap together; the run
-   keeps the 12px under the title the title's margin keeps elsewhere. */
+   keeps the 12px under the title the title's margin keeps elsewhere. A
+   formula's title is such a run too: its name and value at rest, and the
+   faint result after the formula while it is edited (FX2, #1493). */
 .hoist-title-run {
   display: contents;
 }
-.hoist-title-morph.is-built > .hoist-title-run {
+.hoist-title-morph:is(.is-built, .is-formula) > .hoist-title-run {
   display: block;
   min-width: 0;
   padding-bottom: 12px;
 }
-.hoist-title-morph.is-built > .hoist-title-run > :is(.hoist-title, .hoist-title-rest) {
+.hoist-title-morph:is(.is-built, .is-formula) > .hoist-title-run > :is(.hoist-title, .hoist-title-rest) {
   display: inline;
   margin: 0;
 }
-/* A built row's page at rest: its built text in the title's place, the
-   title's editor kept beside it, out of sight and focusable, holding the
-   typed text, as a row's is (`.is-built-rest`). */
+/* A built row's page at rest, and a formula's: the built text, or the name
+   and value, in the title's place, the title's editor kept beside it, out of
+   sight and focusable, holding the typed text, as a row's is
+   (`.is-built-rest`, `.is-formula-rest`). */
 .hoist-title-rest {
   cursor: text;
 }
-.hoist-title-morph.is-built-rest {
+.hoist-title-morph:is(.is-built-rest, .is-formula-rest) {
   position: relative;
 }
-.hoist-title-morph.is-built-rest > .hoist-title-run > .hoist-title {
+.hoist-title-morph:is(.is-built-rest, .is-formula-rest) > .hoist-title-run > .hoist-title {
   position: absolute;
   inset-block-start: 0;
   inset-inline-start: 0;
