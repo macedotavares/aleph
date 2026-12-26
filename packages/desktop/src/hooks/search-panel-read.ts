@@ -10,6 +10,7 @@ import { PROPERTY_DEFINITIONS_TOPIC } from '../services/data-version-bridge.js'
 import { localDataService } from '../services/local-data-service.js'
 import { historyScope } from '../lib/history-scope.js'
 import { queryToDraft } from '../lib/search-draft.js'
+import { useHoldReveal } from '../contexts/RevealGate.js'
 
 /** A panel's query and fields, as one read. */
 export interface SearchInputs {
@@ -110,5 +111,7 @@ export function useClauseNodeRow(target: string): BlockWithPlacement | null | un
       cancelled = true
     }
   }, [target])
+  // A switch of view, and a row opening around the panel, wait for it.
+  useHoldReveal(target !== '' && !isThisNode(target) && row === undefined)
   return row
 }

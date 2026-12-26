@@ -66,10 +66,11 @@ export function useSearchQuery(blockId: string) {
     }
   }, [blockId, version])
 
-  // Asked for another node, the query a read ahead primed, in this render.
+  // Asked for another node, the query a read ahead primed, in this render;
+  // without one it is unread, and never the node before's.
   if (state.id !== blockId && blockId) {
     const query = primedQuery(blockId, version)
-    if (query !== null) return { query, loading: false }
+    return { query, loading: query === null }
   }
   return { query: state.query, loading: state.loading }
 }

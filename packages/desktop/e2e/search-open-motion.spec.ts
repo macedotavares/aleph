@@ -1,19 +1,21 @@
 // A search node opens whole (design-system motion rules 2 and 3, D125;
-// backlog #1943): from the first frame its page shows, its setup panel and
-// every result stand at their final places and stay, and the panel already
+// backlog #1943, #2077): from the first frame its page shows, its setup panel
+// and every result stand at their final places and stay, and the panel already
 // holds its clauses at their height. Until 2026-12-26 the panel was drawn
 // empty and read its query a frame later, so it grew (12 px with one Text
 // clause) and the results stepped down with it. A page could also lose its
 // results for a frame after showing them, its block taken for the page
-// before's (`useBlock`). Read in light, dark and reduced motion, by the ways
-// that read a page before it opens: the node's bullet, a pin in the sidebar
-// and a new tab. Back and a tab switch read nothing ahead and aren't held
-// here. Each frame is read after layout, just before paint.
+// before's (`useBlock`). Read in light, dark and reduced motion. The node's
+// bullet, a pin in the sidebar and a new tab read a page before it opens; a
+// tab switch, Back and Forward read nothing ahead, and hold their picture of
+// the old view until the new page has read (`useHoldReveal`), as a new tab
+// does whose panel was read too late. Each frame is
+// read after layout, just before paint.
 
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { present } from '@aleph/shared'
-import { gotoSection, launchWith } from './workspace.js'
+import { gotoSection, launchWith, tapInvokes } from './workspace.js'
 import { madeAt } from '../test-support/org-headings.js'
 
 const { drawer } = madeAt('[2026-11-01 Sun 09:00]')
@@ -58,10 +60,9 @@ interface Search {
   blockId: string
   results: string[]
 }
-const SEARCHES: Search[] = [
-  { title: 'Stripes', blockId: STRIPES, results: ZEBRAS },
-  { title: 'Kinds', blockId: KINDS, results: ANIMALS },
-]
+const stripes: Search = { title: 'Stripes', blockId: STRIPES, results: ZEBRAS }
+const kinds: Search = { title: 'Kinds', blockId: KINDS, results: ANIMALS }
+const SEARCHES = [stripes, kinds]
 
 /** Where an element is laid out, and how far a transform draws it from there. */
 interface Box {
@@ -107,6 +108,7 @@ async function startFrames(page: Page, search: Search, ms: number): Promise<void
         const ro = new ResizeObserver(() => {
           const now = performance.now()
           const shown = document.querySelector(`.app-main:not(.app-main--side) [data-page-id="${pageId}"]`)
+          // A frame of the page with neither is one too: it isn't whole.
           if (shown !== null) {
             const panel = shown.querySelector('.search-setup-panel')
             const results: Frame['results'] = {}
@@ -114,7 +116,7 @@ async function startFrames(page: Page, search: Search, ms: number): Promise<void
               const rowId = row.dataset['rowBlockId'] ?? ''
               if (ids.includes(rowId) && row.closest('.search-setup-panel') === null) results[rowId] = box(row)
             }
-            if (panel !== null || Object.keys(results).length > 0) frames.push({ t: now - start, panel: panel === null ? null : box(panel), results })
+            frames.push({ t: now - start, panel: panel === null ? null : box(panel), results })
           }
           if (now - start > ms) {
             ro.disconnect()
@@ -224,3 +226,101 @@ for (const mode of MODES) {
     }
   })
 }
+
+/**
+ * A return reads its page anew only once what the last visit read ahead or
+ * ran has been let go (2 s), so each return below waits past it.
+ */
+const LET_GO_MS = 2500
+
+const tab = (page: Page, title: string) => page.locator('.titlebar-tab', { has: page.locator('.titlebar-tab-title', { hasText: new RegExp(`^${title}$`) }) })
+
+/** Shows the tab titled `title`, and waits until a return to another reads anew. */
+async function leaveFor(page: Page, title: string) {
+  await tab(page, title).click()
+  await expect(tab(page, title)).toHaveClass(/is-active/)
+  await page.waitForTimeout(LET_GO_MS)
+}
+
+async function openTab(page: Page, search: Search) {
+  await pageRow(page, search.blockId).locator('.block-editor-input').click({ button: 'right' })
+  await page.locator('.block-context-menu-item', { hasText: 'Open in new tab' }).click()
+  await expect(tab(page, search.title)).toHaveClass(/is-active/)
+}
+
+for (const mode of MODES) {
+  test(`a search node's page is whole from its first frame on a tab switch, ${mode.name}`, async () => {
+    const ws = await launchWith(SOURCE)
+    const { page } = ws
+    try {
+      await page.emulateMedia(mode.media)
+      await notebook(page)
+      for (const search of SEARCHES) {
+        await openTab(page, search)
+        await leaveFor(page, 'Notebook')
+      }
+      for (const search of SEARCHES) {
+        await opensWhole(page, search, 'its tab', () => tab(page, search.title).click())
+        await leaveFor(page, 'Notebook')
+      }
+      // From one search node's tab straight to another's, by the keys: each
+      // new tab opened beside the Notebook, so they stand Kinds then Stripes.
+      await leaveFor(page, stripes.title)
+      await opensWhole(page, kinds, "the tab before, from another search's", () => page.keyboard.press('Control+Shift+Tab'))
+      await page.waitForTimeout(LET_GO_MS)
+      await opensWhole(page, stripes, "the next tab, from another search's", () => page.keyboard.press('Control+Tab'))
+    } finally {
+      await ws.close()
+    }
+  })
+
+  test(`a search node's page is whole from its first frame on Back and Forward, ${mode.name}`, async () => {
+    const ws = await launchWith(SOURCE)
+    const { page } = ws
+    try {
+      await page.emulateMedia(mode.media)
+      for (const search of SEARCHES) {
+        await notebook(page)
+        await bullet(page, search.blockId).dblclick()
+        await page.waitForTimeout(400)
+        await page.locator('.app-main:not(.app-main--side) .breadcrumb-bar .crumb').first().click()
+        await page.waitForTimeout(LET_GO_MS)
+        await opensWhole(page, search, 'Back', () => page.keyboard.press('ControlOrMeta+['))
+        await page.keyboard.press('ControlOrMeta+[')
+        await page.waitForTimeout(LET_GO_MS)
+        await opensWhole(page, search, 'Forward', () => page.keyboard.press('ControlOrMeta+]'))
+      }
+      // From one search node's page to another's and back.
+      await pin(page, stripes.title).click()
+      await page.waitForTimeout(400)
+      await pin(page, kinds.title).click()
+      await page.waitForTimeout(LET_GO_MS)
+      await opensWhole(page, stripes, "Back, from another search's page", () => page.keyboard.press('ControlOrMeta+['))
+      await page.waitForTimeout(LET_GO_MS)
+      await opensWhole(page, kinds, "Forward, from another search's page", () => page.keyboard.press('ControlOrMeta+]'))
+    } finally {
+      await ws.close()
+    }
+  })
+}
+
+/**
+ * A panel read later than the page waits for it (100 ms). The new tab's title
+ * reads the page's node too, and its answer lets go of the copy read ahead, so
+ * the page was switched to before it had its node: no panel, or an empty one
+ * that grew, for 1 run in 48 of the case above on a loaded Mac (backlog
+ * #2077). The switch now waits for the node and the panel.
+ */
+test("a new tab's page is whole when its panel is read past the page's wait", async () => {
+  const ws = await launchWith(SOURCE)
+  const { page } = ws
+  try {
+    await notebook(page)
+    await tapInvokes(ws.app, 'late', { delay: { channels: ['get_property_definitions', 'get_bare_keys'], ms: 200 } })
+    await pageRow(page, kinds.blockId).locator('.block-editor-input').click({ button: 'right' })
+    const inNewTab = page.locator('.block-context-menu-item', { hasText: 'Open in new tab' })
+    await opensWhole(page, kinds, 'a new tab, its panel read late', () => inNewTab.click())
+  } finally {
+    await ws.close()
+  }
+})
