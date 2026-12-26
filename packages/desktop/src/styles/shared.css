@@ -169,10 +169,15 @@
 }
 
 /* A mention of a node this workspace doesn't hold (D4): grey, reading
-   "private node", with no click and no line that fills on hover. */
-.inline-link[data-private] {
+   "private node", with no click and no line that fills on hover. The
+   index holds no such node, so the pills' check marks it trashed too
+   (`useAutoRenamePills`): the second selector outranks the trashed
+   pill's line through it, since the node is there, only not here. */
+.inline-link[data-private],
+.inline-link[data-private][data-trashed='true'] {
   color: var(--ink-muted);
   border-bottom-color: var(--ink-ghost);
+  text-decoration: none;
   cursor: default !important;
 }
 .inline-link[data-private]:hover {
