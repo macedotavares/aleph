@@ -204,7 +204,7 @@ Showing 60 of 2230, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2362, most imported first.
+Showing 60 of 2364, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 161 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 66 files
@@ -219,10 +219,10 @@ Showing 60 of 2362, most imported first.
 - `showToast` (function) packages/desktop/src/lib/toast.ts, 24 files
 - `serializeEditorDOM` (function) packages/desktop/src/lib/editor-dom.ts, 22 files
 - `RANK` (const) packages/desktop/src/lib/visible-rows.ts, 20 files
+- `ringRowBell` (function) packages/desktop/src/lib/row-bell.ts, 20 files
 - `TextInput` (const) packages/desktop/src/components/buttons/TextInput.tsx, 19 files
-- `ringRowBell` (function) packages/desktop/src/lib/row-bell.ts, 19 files
+- `isModKey` (function) packages/desktop/src/lib/keys.ts, 18 files
 - `SettingsRow` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 17 files
-- `isModKey` (function) packages/desktop/src/lib/keys.ts, 17 files
 - `useCollapseContext` (function) packages/desktop/src/contexts/CollapseContext.tsx, 17 files
 - `EmptyState` (function) packages/desktop/src/components/EmptyState.tsx, 16 files
 - `OutlineItem` (const) packages/desktop/src/components/OutlineItem.tsx, 16 files

@@ -30,16 +30,25 @@ hubLabel(LIST, 'Camping list')
 interface Window {
   el(id: string): HTMLDivElement
   bound(id: string): boolean
+  othersIn(id: string): boolean
   replica: SharedReplica
   sent: Uint8Array[]
   menu: { open: boolean }
   unmount(): void
 }
 
-function Row(props: { id: string; content: string; replica: SharedReplica; menu: { open: boolean }; bounds: Map<string, () => boolean> }) {
+function Row(props: {
+  id: string
+  content: string
+  replica: SharedReplica
+  menu: { open: boolean }
+  bounds: Map<string, () => boolean>
+  others: Map<string, () => boolean>
+}) {
   const ref = useRef<HTMLDivElement | null>(null)
   const shared = useSharedText(ref, props.id, () => props.menu.open, props.replica)
   props.bounds.set(props.id, shared.bound)
+  props.others.set(props.id, shared.othersIn)
   // The row's text as the index holds it, drawn before the hook's effect runs, as the first paint draws it.
   const mount = (node: HTMLDivElement | null) => {
     ref.current = node
@@ -53,10 +62,11 @@ async function window(hub: SharedHub, contents = ROWS, who?: { person: string; d
   const { replica, sent } = hub.window(who)
   const menu = { open: false }
   const bounds = new Map<string, () => boolean>()
+  const others = new Map<string, () => boolean>()
   const { container, unmount } = render(
     <>
       {contents.map((row) => (
-        <Row key={row.id} id={row.id} content={row.content} replica={replica} menu={menu} bounds={bounds} />
+        <Row key={row.id} id={row.id} content={row.content} replica={replica} menu={menu} bounds={bounds} others={others} />
       ))}
     </>,
   )
@@ -67,7 +77,7 @@ async function window(hub: SharedHub, contents = ROWS, who?: { person: string; d
     if (found === null) throw new Error(`no row ${id}`)
     return found
   }
-  return { el, bound: (id) => bounds.get(id)?.() ?? false, replica, sent, menu, unmount }
+  return { el, bound: (id) => bounds.get(id)?.() ?? false, othersIn: (id) => others.get(id)?.() ?? false, replica, sent, menu, unmount }
 }
 
 /** Two windows on one shared node. */
@@ -115,7 +125,7 @@ describe('useSharedText', () => {
     const hub = sharedHub(ROWS)
     const { replica } = hub.nothingShared()
     const bounds = new Map<string, () => boolean>()
-    render(<Row id={FERRY} content="Book the ferry" replica={replica} menu={{ open: false }} bounds={bounds} />)
+    render(<Row id={FERRY} content="Book the ferry" replica={replica} menu={{ open: false }} bounds={bounds} others={new Map()} />)
     await new Promise((r) => setTimeout(r, 30))
     expect(bounds.get(FERRY)?.()).toBe(false)
     expect(document.querySelector('[data-shared]')).toBeNull()
@@ -180,6 +190,19 @@ describe('useSharedText', () => {
       expect(pills[0]?.textContent).toBe('Camping list')
       expect(serializeEditorDOM(w.el(PACK))).toBe(`Pack the [[id:${LIST}][Camping list]], and maps`)
     }
+  })
+
+  it('draws a mention from the other window with its label once the index gives it, and a node it doesn’t hold as a private node', async () => {
+    const { hub, a, b } = await two()
+    const tent = '44444444-4444-4444-8444-444444444444'
+    const garden = '55555555-5555-4555-8555-555555555555'
+    hubLabel(tent, 'Tent repairs')
+    // Bea mentions a node both windows' index holds, and one only hers does: Ana's window asks its index for each label.
+    setEditorContent(b.el(FERRY), `Book the ferry, [[id:${tent}][Tent repairs]] and [[id:${garden}][Garden jobs]]`)
+    await hub.settle()
+    await hub.settle()
+    const pills = Array.from(a.el(FERRY).querySelectorAll('.inline-link'), (pill) => pill.textContent)
+    expect(pills).toEqual(['Tent repairs', 'private node'])
   })
 
   it('counts a pill as one character of the shared text, at the end of a row too', async () => {
@@ -330,5 +353,24 @@ describe('useSharedText', () => {
     call.blur()
     await hub.settle()
     expect(a.replica.row(CALL)?.carets()).toEqual([])
+  })
+
+  it('says while another member’s caret is in the row, so leaving it keeps a space they typed at its end', async () => {
+    const hub = sharedHub(ROWS)
+    const a = await window(hub, ROWS, { person: 'ana', device: 'ana-mac' })
+    const b = await window(hub, ROWS, { person: 'bea', device: 'bea-mac' })
+    expect(a.othersIn(FERRY)).toBe(false)
+    const ferry = b.el(FERRY)
+    ferry.focus()
+    selectOffsets(ferry, 14, 14)
+    document.dispatchEvent(new Event('selectionchange'))
+    await hub.settle()
+    expect(a.othersIn(FERRY)).toBe(true)
+    expect(a.othersIn(CALL)).toBe(false)
+    // Her own caret is no one else's.
+    expect(b.othersIn(FERRY)).toBe(false)
+    ferry.blur()
+    await hub.settle()
+    expect(a.othersIn(FERRY)).toBe(false)
   })
 })

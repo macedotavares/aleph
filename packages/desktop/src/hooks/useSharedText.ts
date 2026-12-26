@@ -4,6 +4,9 @@ import { breakTextEdit, restartTextEdit } from '../services/history/index.js'
 import { sharedTextNode } from '../services/history/shared-text-step.js'
 import { windowReplica, type SharedAnchor, type SharedBinder, type SharedHold, type SharedReplica, type SharedRow } from '../services/shared-replica.js'
 import { serializeEditorDOM, setEditorContent } from '../lib/editor-dom.js'
+import { ringRowBell } from '../lib/row-bell.js'
+import { showSharedLock } from '../lib/shared-lock.js'
+import { isModKey } from '../lib/keys.js'
 import { selectShared, sharedSelection } from '../lib/shared-offsets.js'
 
 /** How often a menu's hold looks again at whether the menu closed, in milliseconds. */
@@ -29,14 +32,16 @@ const LABEL_WAITING = '…'
  *
  * `bound()` is true while the editor's text is the copy's: a write of the
  * row's text from the index is then no news to it (`useOutsideText`'s
- * busy). `replica` is the window's copies; tests give their own.
+ * busy). `othersIn()` is true while another member's caret is in the row:
+ * leaving it then keeps a space typed at its end, which they may be typing
+ * beside. `replica` is the window's copies; tests give their own.
  */
 export function useSharedText(
   ref: React.RefObject<HTMLElement | null>,
   blockId: string,
   menuOpen: () => boolean,
   replica: SharedReplica = windowReplica(),
-): { bound: () => boolean } {
+): { bound: () => boolean; othersIn: () => boolean } {
   const menu = useRef(menuOpen)
   menu.current = menuOpen
   const binding = useRef<EditorBinding | null>(null)
@@ -58,7 +63,8 @@ export function useSharedText(
   )
 
   const bound = useRef(() => binding.current?.bound() ?? false)
-  return { bound: bound.current }
+  const othersIn = useRef(() => binding.current?.othersIn() ?? false)
+  return { bound: bound.current, othersIn: othersIn.current }
 }
 
 /**
@@ -70,6 +76,19 @@ export function useSharedText(
  */
 export function savesThroughCopy(blockId: string): boolean {
   return sharedTextNode(blockId) !== null
+}
+
+/**
+ * Enter or Shift+Enter in a row of a shared node, which takes changes to its
+ * text alone for now (docs/plans/shared-node.md, D41): the bell and the one
+ * toast, before a split cuts the row's text, which the copy would send while
+ * the main process refuses the new row. True when it was refused.
+ */
+export function refusesSharedEnter(e: { altKey: boolean; metaKey: boolean; ctrlKey: boolean }, blockId: string, el: HTMLElement): boolean {
+  if (isModKey(e) || e.altKey || sharedTextNode(blockId) === null) return false
+  ringRowBell(el)
+  showSharedLock()
+  return true
 }
 
 /** The bound editors, by their element, for the window's one `selectionchange` hearer. */
@@ -124,6 +143,10 @@ class EditorBinding implements SharedBinder {
 
   bound(): boolean {
     return this.row !== null
+  }
+
+  othersIn(): boolean {
+    return (this.row?.carets().length ?? 0) > 0
   }
 
   // --- what the copy asks ---------------------------------------------------------
@@ -292,10 +315,10 @@ class EditorBinding implements SharedBinder {
 
   // --- drawing ----------------------------------------------------------------------
 
-  /** A mention's label: as this editor draws it, else as the index gives it (D4). */
+  /** A mention's label: as this editor draws it, else as the index gives it (D4). A pill drawn while its label was asked is asked again. */
   private readonly labelOf = (id: string): string | null => {
     const drawn = Array.from(this.el.querySelectorAll<HTMLElement>('[data-link-id]')).find((pill) => pill.dataset['linkId'] === id)
-    if (drawn !== undefined) return drawn.textContent
+    if (drawn !== undefined && drawn.textContent !== LABEL_WAITING) return drawn.textContent
     const label = this.replica.label(id)
     return label === undefined ? LABEL_WAITING : label
   }
