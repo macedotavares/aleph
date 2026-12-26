@@ -56,6 +56,43 @@
       (kill-buffer)))
   (should (equal (aleph--value-label (make-aleph-row :props '(("VALUE_LABEL" . "a\u200b\u200bb")))) "a\u200bb")))
 
+;; A node shared with other people is the top of a file of its own, shared/<id>.org.
+(defconst at-shared "019b5a10-0000-7000-8000-00000000a001")
+(ert-deftest a-shared-node-is-a-node ()
+  (let* ((rows (aleph--rows (at-root))) (row (gethash at-shared (aleph--index rows))))
+    (should (equal (aleph--label row) "Trip plan"))
+    (should (aleph--listable-p row))
+    (should (equal (aleph--place row) "Shared"))
+    ;; Its place on a day is a link line, and that names it.
+    (should (equal (mapcar #'aleph-row-title (aleph--referring at-shared rows)) '("2026-01-05 Monday")))
+    ;; A link in one of its rows is that row's.
+    (should (member "Pack for Otto Berg" (mapcar #'aleph--label (aleph--referring "aa000000-0000-4000-a000-000000000011" rows))))))
+(ert-deftest a-search-finds-a-shared-node ()
+  (should (equal (at-find '(:kind "relation" :relation "links-to" :target "aa000000-0000-4000-a000-000000000011")) '("Pack for Otto Berg")))
+  (should (member "Trip plan" (at-find '(:kind "not" :child (:kind "task" :state "any")))))
+  (should-not (member "Notebook" (at-find '(:kind "not" :child (:kind "task" :state "any"))))))
+(ert-deftest a-copy-of-a-shared-file-is-no-node ()
+  "Aleph reads a file in shared/ only when an id names it."
+  (should-not (seq-find (lambda (r) (string-search "an old copy" (aleph-row-title r))) (aleph--rows (at-root)))))
+(ert-deftest a-shared-file-with-no-drawer-is-the-node-its-name-says ()
+  (let* ((id "019b5a10-0000-7000-8000-00000000a002") (file (expand-file-name (concat "shared/" id ".org") (at-root))))
+    (unwind-protect
+        (progn (write-region "#+title: Camping list\n* Tent\n" nil file nil 'silent)
+               (should (equal (aleph--label (gethash id (aleph--index (aleph--rows (at-root))))) "Camping list")))
+      (delete-file file))))
+(ert-deftest a-workspace-in-a-folder-named-shared-shares-nothing ()
+  (let ((row (make-aleph-row :id "x" :level 0 :title "Notebook" :file "/notes/shared/home.org")))
+    (should-not (aleph--listable-p row)) (should (equal (aleph--place row) "Notebook"))))
+(ert-deftest find-offers-a-shared-node ()
+  "By its title, and its rows by the node they are in."
+  (let ((aleph-root (at-root)) offered)
+    (cl-letf (((symbol-function 'completing-read) (lambda (_ table &rest _) (setq offered (all-completions "" table)) (car offered)))
+              ((symbol-function 'aleph-open-id) #'ignore))
+      (aleph-find))
+    (let ((offered (mapcar #'substring-no-properties offered)))
+      (should (member "Trip plan   Shared" offered))
+      (should (member "Book the ferry   Trip plan" offered)))))
+
 (ert-deftest an-id-holds-its-time ()
   (should (equal (format-time-string "%F %T" (aleph--id-time "01a288e8-3bec-73cb-9874-fa742e5263c5") t) "2026-12-18 11:27:30"))
   (should-not (aleph--id-time "aa000000-0000-4000-a000-000000000010")))
