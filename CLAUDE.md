@@ -102,8 +102,8 @@ Loro document beside it records how edits from the user's computers combine and 
 nothing the files and their `.aleph/` copies can't. The SQLite index and everything
 else is derived: a load of the files must rebuild it. Anything the user makes must
 reach the files; until the computer that writes them lands an edit, it lives in that
-computer's log. A shared node (phase 4) will be the one exception: its own document
-is its record, and each member's files hold a projection. The stores and how they
+computer's log. A shared node is the one exception: its own document is its
+record, and each member's files hold a projection. The stores and how they
 agree: `docs/engine.md`, Where the truth lives.
 
 - **What a load can't rebuild** (graph positions, image widths, settings) is kept
