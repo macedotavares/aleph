@@ -187,6 +187,7 @@ Showing 60 of 2084, most imported first.
 - `BehindEntry` (interface) packages/desktop/electron/main/services/labels-behind.ts, 8 files
 - `addPropertyValue` (function) packages/desktop/electron/main/services/block-properties.ts, 8 files
 - `addTag` (function) packages/desktop/electron/main/services/tag-edits.ts, 8 files
+- `askAway` (function) packages/desktop/electron/main/workspace-folder.ts, 8 files
 - `blocksAtOrBelow` (function) packages/desktop/electron/main/services/tag-lineage.ts, 8 files
 - `fieldCountSql` (const) packages/desktop/electron/main/services/node-places.ts, 8 files
 - `getTagContainer` (function) packages/desktop/electron/main/services/tag-blocks.ts, 8 files
@@ -196,7 +197,6 @@ Showing 60 of 2084, most imported first.
 - `CELL_FORMULA` (const) packages/desktop/electron/main/services/formula-cells.ts, 7 files
 - `Context` (interface) packages/desktop/electron/main/identity/context.ts, 7 files
 - `OrgFileRecord` (interface) packages/desktop/electron/main/org-file-state.ts, 7 files
-- `askAway` (function) packages/desktop/electron/main/workspace-folder.ts, 7 files
 - `completeRows` (function) packages/desktop/electron/main/services/complete-rows.ts, 7 files
 - `extractInlineLinkTargets` (function) packages/desktop/electron/main/services/graph-links.ts, 7 files
 - `getOrCreateDate` (function) packages/desktop/electron/main/services/calendar-dates.ts, 7 files
