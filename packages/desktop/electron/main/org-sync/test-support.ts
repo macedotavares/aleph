@@ -28,12 +28,14 @@ import { SnapshotWriter } from './snapshot.js'
 import { snapshotsHere } from './snapshot-builds.js'
 import { renderTrash } from './trash-render.js'
 import { settleBuilds, stepBuilds } from '../services/built-settle.js'
+import { throughFolder } from '../../../test-support/through-folder.js'
 import { pickCanonicalPlacement } from '../services/ancestor-paths.js'
 import { getBlockReferences, getInverseRelations } from '../services/references.js'
 import { readTaggedWindow } from '../services/tagged-window.js'
 import { getUnlinkedMentions } from '../services/unlinked-mentions.js'
 
 export { withoutPropertyDrawers } from '../../../test-support/org-text.js'
+export { throughFolder }
 
 /** `text`, one text in the writer's shape, written into `folder` as its files (EA12a), its months in `zone`. */
 export function writeFolderText(folder: string, text: string, zone = hostTimeZone()): void {
@@ -41,15 +43,6 @@ export function writeFolderText(folder: string, text: string, zone = hostTimeZon
     mkdirSync(dirname(join(folder, path)), { recursive: true })
     writeFileSync(join(folder, path), file, 'utf8')
   }
-}
-
-/**
- * `text` as a load reads it once it is a folder (EA12a): cut into the files
- * and joined again, Root's anchors in their files' order and Root made from
- * Home's creation; its months in `zone`.
- */
-export function throughFolder(text: string, zone = hostTimeZone()): string {
-  return joinFolder(splitText(text, zone)).text
 }
 
 /** The load version's corpus (`corpus/workspace/`, EA12a), as the one text a load of it reads. */
