@@ -1,7 +1,7 @@
 // A page's relations on the phone (backlog #1801, ./snapshot-relations.ts):
 // each holder's field names the heading it lists under on the page of the
 // node it names, as `sectionsByField` answers on the Mac, a node placed
-// twice or more outside the Library and Favorites lists its places'
+// twice or more outside the Library, Favorites and Shared lists its places'
 // parents, the oldest parent first (a done task its list hides is named in
 // that list's `hiddenRows`, backlog #1819), and a place carries its
 // coordinates.
@@ -15,6 +15,7 @@ import { HOME_BLOCK_ID, hostTimeZone, present, snapshotProblems, type GraphSnaps
 import { openWorkspaceIndex } from '../open-workspace.js'
 import type { Ctx } from '../services/context.js'
 import { pinBlock } from '../services/favorites.js'
+import { moveHomeToShared } from '../services/shared-home.js'
 import { createPlacement } from '../services/placement-edits.js'
 import { loadWorkspace } from './load.js'
 import { loadSerializeData } from './serialize-data.js'
@@ -144,6 +145,17 @@ describe('a page’s relations, on the phone (backlog #1801)', () => {
       expect(present(s.nodes[COMPOST]).places).toBeUndefined()
       expect(present(s.nodes[GARDEN]).places).toBeUndefined()
       expect(snapshotProblems(s)).toEqual([])
+    } finally {
+      db.close()
+    }
+  })
+
+  it('leaves out a shared node’s home under Shared, as the Library’s, so a node with one place in the outline lists none', () => {
+    const { db, ctx } = workspace()
+    try {
+      moveHomeToShared(ctx, GARDEN)
+      const s = snapshotOf(ctx)
+      expect(present(s.nodes[GARDEN]).places).toBeUndefined()
     } finally {
       db.close()
     }

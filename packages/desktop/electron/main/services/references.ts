@@ -31,6 +31,7 @@ import { buildAncestorPaths, pathParentId, pickCanonicalPlacement } from './ance
 import { notCode } from './code-blocks.js'
 import { madeHereCount, madeHerePlacements } from './place-pins.js'
 import { fieldCountSql } from './node-places.js'
+import { SHARED_BLOCK_ID } from '@aleph/org'
 
 // --- query plumbing --------------------------------------------------------
 //
@@ -304,8 +305,10 @@ export function getBlockReferences(
           // are a sidebar affordance — never surface them as a clone.
           .filter((pid) => pid !== FAVORITES_BLOCK_ID)
           // Nor the Library entry, which filing makes
-          // (docs/plans/library-home-clones.md, D3).
-          .filter((pid) => pid !== LIBRARY_BLOCK_ID)
+          // (docs/plans/library-home-clones.md, D3), nor a shared node's home
+          // under Shared, which sharing or joining makes (docs/plans/shared-node.md,
+          // D8): each is the node's home, and its other places are link lines.
+          .filter((pid) => pid !== LIBRARY_BLOCK_ID && pid !== SHARED_BLOCK_ID)
           // Nor, for a property, the Properties anchor or a tag's Fields, Options
           // or Template: "Used by tags" lists those.
           .filter((pid) => pid === null || !fieldsParents.has(pid))
