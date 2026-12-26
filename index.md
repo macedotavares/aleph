@@ -2,13 +2,13 @@
 
 Aleph is a free and open-source outliner that keeps your notes as plain files in a local folder.
 
-[Download for Mac](https://macedotavares.github.io/aleph/download) [See the features](https://macedotavares.github.io/aleph/features)
+[Download for Mac](https://alephweb.org/download) [See the features](https://alephweb.org/features)
 
-In beta. [What that means](https://macedotavares.github.io/aleph/download#what-beta-means)
+In beta. [What that means](https://alephweb.org/download#what-beta-means)
 
-![The Notebook as an outline: a search node showing the books being read, a book with a quote under it, a project with its properties and tasks, a code snippet, and a trip budget added up by formulas](https://macedotavares.github.io/aleph/screenshots/home-light.png)
+![The Notebook as an outline: a search node showing the books being read, a book with a quote under it, a project with its properties and tasks, a code snippet, and a trip budget added up by formulas](https://alephweb.org/screenshots/home-light.png)
 
-![A project open as a page, with its properties, five tasks and a node of decisions](https://macedotavares.github.io/aleph/screenshots/crop-outline-light.png)
+![A project open as a page, with its properties, five tasks and a node of decisions](https://alephweb.org/screenshots/crop-outline-light.png)
 
 ## An outline that connects your notes
 
@@ -36,28 +36,28 @@ Links work in both directions. A meeting note that links to a person also appear
 
 This task belongs to a project, and it's also on the list of follow-ups from a call. Aleph keeps one task in two places, so ticking it in either place ticks it in both.
 
-[Recording: A task shown under its project and in a day's follow-ups: ticked on the left, it's ticked on the right as well, and unticked on the right, it's unticked on the left](https://macedotavares.github.io/aleph/clips/clone-light.mp4)
+[Recording: A task shown under its project and in a day's follow-ups: ticked on the left, it's ticked on the right as well, and unticked on the right, it's unticked on the left](https://alephweb.org/clips/clone-light.mp4)
 
 ## The same notes, seen another way
 
 The graph draws your notes as dots and the links between them as lines, so you can see which notes hold a subject together and which ones nothing links to yet.
 
-![The graph: notes, people, places and the links between them](https://macedotavares.github.io/aleph/screenshots/crop-graph-light.png)
+![The graph: notes, people, places and the links between them](https://alephweb.org/screenshots/crop-graph-light.png)
 
-![A search node called Books waiting, with its conditions and the three books that match](https://macedotavares.github.io/aleph/screenshots/crop-search-light.png)
+![A search node called Books waiting, with its conditions and the three books that match](https://alephweb.org/screenshots/crop-search-light.png)
 
 ### Searches that stay current
 Save a search as a node, and its results change along with your notes.
 
-![Trails between a book and a project, with the nodes along each path](https://macedotavares.github.io/aleph/screenshots/crop-trails-light.png)
+![Trails between a book and a project, with the nodes along each path](https://alephweb.org/screenshots/crop-trails-light.png)
 
 ### Trails between two notes
 Aleph finds the paths that connect any two nodes, and says how each step is related to the next.
 
-[See all the features](https://macedotavares.github.io/aleph/features)
+[See all the features](https://alephweb.org/features)
 
 ## Get Aleph for your Mac
 
 Aleph is free, and there's no account to create. Your notes go into a folder you choose.
 
-[Download for Mac](https://macedotavares.github.io/aleph/download) [Read the FAQ](https://macedotavares.github.io/aleph/faq)
+[Download for Mac](https://alephweb.org/download) [Read the FAQ](https://alephweb.org/faq)

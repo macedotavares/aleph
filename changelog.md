@@ -6,7 +6,7 @@ _Every release is also on [GitHub](https://github.com/macedotavares/aleph/releas
 
 This release adds a writing mode, a weekly review and a one-click setup for Claude Desktop, and it makes Aleph much faster on very long pages.
 
-[Download Aleph](https://macedotavares.github.io/aleph/download)
+[Download Aleph](https://alephweb.org/download)
 
 ### What's new
 
@@ -60,7 +60,7 @@ There's still no download for the iPhone companion. If you build it onto your ph
 
 This release is mostly fixes on the Mac, many of them to deleting and restoring nodes, and the Mac now prepares much more of your workspace for the iPhone companion.
 
-[Download Aleph](https://macedotavares.github.io/aleph/download)
+[Download Aleph](https://alephweb.org/download)
 
 ### What's better
 
@@ -90,7 +90,7 @@ There's no download for the iPhone companion yet. If you build it onto your phon
 
 This release teaches formulas to read the rest of your outline, and lets a tag write the text of every node that has it.
 
-[Download Aleph](https://macedotavares.github.io/aleph/download)
+[Download Aleph](https://alephweb.org/download)
 
 ### What's new
 
@@ -126,7 +126,7 @@ The Linux builds are about half the size, the `.deb` installs the system librari
 
 This is the first version of Aleph that anyone can download. It's an early release, and version 1.0 comes after it. Aleph is a free and open-source outliner that keeps your notes as plain files in a folder on your computer.
 
-[Download Aleph](https://macedotavares.github.io/aleph/download)
+[Download Aleph](https://alephweb.org/download)
 
 ### What's new
 
@@ -138,7 +138,7 @@ This is the first version of Aleph that anyone can download. It's an early relea
 - **A signed download that updates itself.** Aleph is signed and has been checked by Apple (notarized), so macOS opens it without a warning. It downloads new versions by itself and installs each one the next time you quit and reopen Aleph.
 - **Private.** Aleph has no accounts, and I run no server that sees your notes.
 
-Everything else Aleph does is described on the [Features page](https://macedotavares.github.io/aleph/features).
+Everything else Aleph does is described on the [Features page](https://alephweb.org/features).
 
 ### Not here yet
 

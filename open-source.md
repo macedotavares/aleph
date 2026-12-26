@@ -8,7 +8,7 @@
 
 I'm looking for people to test Aleph, suggest ideas and write code.
 
-**Test it.** Install Aleph from the [download page](https://macedotavares.github.io/aleph/download) and use it on your real notes for a while. When something breaks or confuses you, [open an issue](https://github.com/macedotavares/aleph/issues) on GitHub. Say what you did, what you expected to happen and what happened, and include your system and Aleph's version.
+**Test it.** Install Aleph from the [download page](https://alephweb.org/download) and use it on your real notes for a while. When something breaks or confuses you, [open an issue](https://github.com/macedotavares/aleph/issues) on GitHub. Say what you did, what you expected to happen and what happened, and include your system and Aleph's version.
 
 **Suggest an idea.** Open an issue in the same place and describe what you'd like Aleph to do.
 

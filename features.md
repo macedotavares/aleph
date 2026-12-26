@@ -5,19 +5,19 @@
 ### Outliner
 Everything you write in Aleph is a node, whether it's one line or a whole book, and nodes nest inside each other as deep as you need. Any node can open as a page of its own, so a line on today's page can grow into a whole project without being moved.
 
-![A project open as a page, with its properties, five tasks and a node of decisions](https://macedotavares.github.io/aleph/screenshots/crop-outline-light.png)
+![A project open as a page, with its properties, five tasks and a node of decisions](https://alephweb.org/screenshots/crop-outline-light.png)
 
-![A book page with its Author, Status, Rating and Finished properties](https://macedotavares.github.io/aleph/screenshots/crop-tags-light.png)
+![A book page with its Author, Status, Rating and Finished properties](https://alephweb.org/screenshots/crop-tags-light.png)
 
 ### Tags and properties
 A tag says what a node is. It can bring its own properties, so every book you tag has an author, a status and a rating to fill in. A tag can also hold a template, and its content is added to each node you tag.
 
-![Thursday 17 December in the Calendar, with morning notes and a call](https://macedotavares.github.io/aleph/screenshots/crop-day-light.png)
+![Thursday 17 December in the Calendar, with morning notes and a call](https://alephweb.org/screenshots/crop-day-light.png)
 
 ### Calendar
 Every day has a page of its own, where you can write before you know where a note belongs. The notes of a call can stay on the day it happened and also sit under their project, because one node can have several places.
 
-![A trip budget whose formulas add up the nodes under it](https://macedotavares.github.io/aleph/screenshots/crop-formulas-light.png)
+![A trip budget whose formulas add up the nodes under it](https://alephweb.org/screenshots/crop-formulas-light.png)
 
 ### Formulas
 You can write a formula in any node, with the syntax you know from Excel. In this trip budget, the total adds up the costs above it.
@@ -27,43 +27,43 @@ You can write a formula in any node, with the syntax you know from Excel. In thi
 ### Graph
 The graph draws your notes as dots and the links between them as lines. The colours come from your tags, so people, places and books are easy to tell apart.
 
-![The graph: notes, people, places and the links between them](https://macedotavares.github.io/aleph/screenshots/crop-graph-light.png)
+![The graph: notes, people, places and the links between them](https://alephweb.org/screenshots/crop-graph-light.png)
 
 ### Search
 Cmd+F searches your whole workspace as you type, and it allows for typos. It can also look for notes that are close in meaning to what you typed, and it does that on your own computer.
 
-[Recording: Global search in Aleph: the word catalogue is typed with a mistake, the Quiet Rooms catalogue is found, and Enter opens it](https://macedotavares.github.io/aleph/clips/search-light.mp4)
+[Recording: Global search in Aleph: the word catalogue is typed with a mistake, the Quiet Rooms catalogue is found, and Enter opens it](https://alephweb.org/clips/search-light.mp4)
 
-![A search node with its conditions and its live results](https://macedotavares.github.io/aleph/screenshots/crop-search-light.png)
+![A search node with its conditions and its live results](https://alephweb.org/screenshots/crop-search-light.png)
 
 ### Search nodes
 A search node keeps a question and its answers together, such as the books you haven't read yet. You choose the conditions once, and the results change along with your notes.
 
-![Trails between a book and a project, with the nodes along each path](https://macedotavares.github.io/aleph/screenshots/crop-trails-light.png)
+![Trails between a book and a project, with the nodes along each path](https://alephweb.org/screenshots/crop-trails-light.png)
 
 ### Trails
 Pick a starting node and a destination, and Aleph lists the paths that connect them. Each step says how one node is related to the next, for example by a mention or by a similar meaning.
 
-![The Map zoomed in on Bristol, with pins where notes were made](https://macedotavares.github.io/aleph/screenshots/crop-map-light.png)
+![The Map zoomed in on Bristol, with pins where notes were made](https://alephweb.org/screenshots/crop-map-light.png)
 
 ### Map
 The map shows where your notes were taken, and groups the ones that sit close together. You can search it for a place, and zoom in to see what else is around. Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.
 
 ## Read and look back
 
-![A PDF open in Aleph, with a sentence selected and a button to clip it](https://macedotavares.github.io/aleph/screenshots/crop-pdf-light.png)
+![A PDF open in Aleph, with a sentence selected and a button to clip it](https://alephweb.org/screenshots/crop-pdf-light.png)
 
 ### PDF clippings
 You can read PDFs inside Aleph. A passage you clip becomes a note of its own, with an arrow that takes you back to its page. Aleph marks each clipping on the page whenever you open the PDF there.
 
-![An earlier version of a node, with buttons to step through versions and restore one](https://macedotavares.github.io/aleph/screenshots/crop-history-light.png)
+![An earlier version of a node, with buttons to step through versions and restore one](https://alephweb.org/screenshots/crop-history-light.png)
 
 ### History
 Aleph keeps the past versions of your notes. You can open any node's page as it was, step back through its versions, and restore the one you want.
 
 ## Make it yours
 
-![A page with a cover, an emoji icon and a warm accent colour](https://macedotavares.github.io/aleph/screenshots/crop-customisation-light.png)
+![A page with a cover, an emoji icon and a warm accent colour](https://alephweb.org/screenshots/crop-customisation-light.png)
 
 ### Customisation
 Aleph has a light and a dark theme, and you can change the accent colour and the tint of the window. Any page can have a cover and an emoji.
@@ -71,7 +71,7 @@ Aleph has a light and a dark theme, and you can change the accent colour and the
 ### Pinned, recents, tabs and side pane
 Pin the nodes you return to, and they stay in the sidebar above the ones you opened last. Tabs and a side pane let you keep several pages open at once.
 
-![Pinned nodes, recents, three tabs and a side pane open at once](https://macedotavares.github.io/aleph/screenshots/feature-pinned-recents-tabs-sidepane-light.png)
+![Pinned nodes, recents, three tabs and a side pane open at once](https://alephweb.org/screenshots/feature-pinned-recents-tabs-sidepane-light.png)
 
 ## Beyond the app
 
@@ -79,7 +79,7 @@ Pin the nodes you return to, and they stay in the sidebar above the ones you ope
 Your notes are Org files, so Emacs opens them without any help from Aleph. For people who use Emacs, I also made [a free package](https://github.com/macedotavares/aleph/tree/main/packages/emacs) that lays the workspace out the way Aleph does, with the sidebar, the calendar's days and your search nodes, and lets you follow links from note to note. You can keep reading and editing your workspace with it even if you stop using Aleph. The laid-out view is read-only, so you can't damage a file by accident. To edit a file, press `C-x C-q` to see it as it's written, and press the same keys to go back. If you still use Aleph, it picks up your edits.
 
 ### Phone
-I'm also making an iPhone companion for quick captures and edits. It's coming soon, and the [roadmap](https://macedotavares.github.io/aleph/roadmap) says what it can do so far.
+I'm also making an iPhone companion for quick captures and edits. It's coming soon, and the [roadmap](https://alephweb.org/roadmap) says what it can do so far.
 
 ## More features
 
@@ -125,4 +125,4 @@ I'm also making an iPhone companion for quick captures and edits. It's coming so
 
 Aleph is free, and there's no account to create. Your notes go into a folder you choose.
 
-[Download for Mac](https://macedotavares.github.io/aleph/download) [See the roadmap](https://macedotavares.github.io/aleph/roadmap)
+[Download for Mac](https://alephweb.org/download) [See the roadmap](https://alephweb.org/roadmap)

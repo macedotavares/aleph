@@ -20,7 +20,7 @@ I can only vouch for macOS; it’s the one I’ve been running for months. Build
 ## How is it different from other note apps?
 Aleph’s biggest strength is combining the best parts of several other apps, without their downsides.
 
-It’s a friendly outliner like [Workflowy](https://workflowy.com), local-first and text-based like [Obsidian](https://obsidian.md), and has a very special tagging system like [Tana](https://outliner.tana.inc/). Then there’s [some more magic](https://macedotavares.github.io/aleph/features) sprinkled on top, like map and graph views, Trails, Excel-style formulas, etc.
+It’s a friendly outliner like [Workflowy](https://workflowy.com), local-first and text-based like [Obsidian](https://obsidian.md), and has a very special tagging system like [Tana](https://outliner.tana.inc/). Then there’s [some more magic](https://alephweb.org/features) sprinkled on top, like map and graph views, Trails, Excel-style formulas, etc.
 
 Also, it’s [free](#is-it-free).
 
@@ -28,4 +28,4 @@ Also, it’s [free](#is-it-free).
 _El Aleph_ is a 1945 short story by Jorge Luis Borges. In it, a man is shown a small sphere that contains the whole universe, including itself and the man looking at it. The story has one of the most beautiful passages that I know (which happens to be a list).
 
 ## Still have a question?
-[Get in touch](https://macedotavares.github.io/aleph/about#get-in-touch).
+[Get in touch](https://alephweb.org/about#get-in-touch).

@@ -20,7 +20,7 @@ Aleph works, and I use it every day, but it isn't finished. I make it on my own,
 - **Keep a backup of your notes.** They're plain text files in a folder, so copying the folder is enough, and you can read them without Aleph.
 - **Tell me what breaks.** [Open an issue](https://github.com/macedotavares/aleph/issues) on GitHub.
 
-Beta ends with version 1.0. The [roadmap](https://macedotavares.github.io/aleph/roadmap) says what's left before then.
+Beta ends with version 1.0. The [roadmap](https://alephweb.org/roadmap) says what's left before then.
 
 ## Windows and Linux
 
@@ -37,7 +37,7 @@ There's no download for the iPhone companion yet. For now, the only way to get i
 
 ## Updates
 
-On the Mac, Aleph checks for new versions in the background, downloads them, and installs each one the next time you quit and reopen Aleph. You can turn automatic updates off and choose when to download. See [what changed in each release](https://macedotavares.github.io/aleph/changelog).
+On the Mac, Aleph checks for new versions in the background, downloads them, and installs each one the next time you quit and reopen Aleph. You can turn automatic updates off and choose when to download. See [what changed in each release](https://alephweb.org/changelog).
 
 ## Your notes are safe if you uninstall
 

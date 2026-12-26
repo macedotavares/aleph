@@ -10,7 +10,7 @@ I liked the thinking behind them almost as much as actually using them. That’s
 
 I’ve dreamed of building my own for a long time. Decades, actually. I wanted to take what I loved in each of the existing apps, add my own ideas, and build the Perfect™ knowledge management system.
 
-That’s what Aleph is becoming *for me* now. Sharing it with others is just a natural step: someone may appreciate it as much as I do; and [feedback](https://macedotavares.github.io/aleph/open-source) from other users will help make it better.
+That’s what Aleph is becoming *for me* now. Sharing it with others is just a natural step: someone may appreciate it as much as I do; and [feedback](https://alephweb.org/open-source) from other users will help make it better.
 
 ## How I’m building it
 I couldn’t code an app to save my life. I did write a few nifty automations in Python, Bash and JavaScript over the years, but something like Aleph was beyond my capabilities. Until Claude Code came along, that is.
@@ -35,7 +35,7 @@ As of 20 December 2026, the loop had produced these numbers. I counted them from
 - **1,405 backlog items filed**, with 543 bugs fixed, 417 improvements and 115 features shipped.
 - **Checks on every commit.** Before a change is accepted, automatic checks look for code that breaks the project's rules, code that nothing uses, code copied from elsewhere, and parts that depend on each other the wrong way. A ratchet refuses any commit that makes one of those counts worse, and speed is measured on workspaces of 100,000 nodes and more.
 
-None of this proves the code is good. I’m just taking Claude’s word for it. It does show, however, that the code is planned, tested, and used: **I run Aleph on my own notes every day**, and the code is [public](https://macedotavares.github.io/aleph/open-source), so you can read it, judge, and **improve it**.
+None of this proves the code is good. I’m just taking Claude’s word for it. It does show, however, that the code is planned, tested, and used: **I run Aleph on my own notes every day**, and the code is [public](https://alephweb.org/open-source), so you can read it, judge, and **improve it**.
 
 ## Get in touch
 
