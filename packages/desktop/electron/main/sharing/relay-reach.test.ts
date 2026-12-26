@@ -8,7 +8,7 @@ import { ana, anaDesktop } from '../../../../relay/src/test-support/parties.js'
 import { AT, startTestRelay, type TestRelay } from '../../../../relay/src/test-support/relay.js'
 import { sharedNodeOf } from '../services/shared-guard.js'
 import { keptNodes } from './node-store.js'
-import { TRIP, TRIP_WORKSPACE, member, removeRoots, testActor, until, type Member } from './test-support.js'
+import { FERRY, TRIP, TRIP_WORKSPACE, member, removeRoots, testActor, until, type Member } from './test-support.js'
 
 const roots: string[] = []
 let relay: TestRelay
@@ -67,6 +67,41 @@ describe('a relay out of reach', () => {
     expect(relay.store.roomsOf(ana.key)).toBe(0)
     expect(await a.service.share(TRIP)).toEqual({ ok: true })
     expect(sharedNodeOf(a.db, TRIP)).toBe(TRIP)
+  })
+
+  it('dials at once at the system’s wake, and asks it about the network while a change waits', async () => {
+    let wake: () => void = () => {}
+    let asked = 0
+    const made = member({
+      actor: testActor(ana, anaDesktop, 'Ana Lima'),
+      relay: relay.address,
+      text: TRIP_WORKSPACE,
+      clock: () => AT,
+      roots,
+      system: {
+        onWake: (then) => {
+          wake = then
+        },
+        online: () => {
+          asked += 1
+          return true
+        },
+      },
+    })
+    members.push(made)
+    expect(await made.service.share(TRIP)).toEqual({ ok: true })
+    await until('the relay holds the room', async () => (await made.service.nodes())[0]?.opened === true)
+    const dials = made.dials()
+    wake()
+    expect(made.dials()).toBe(dials + 1)
+    await until('the line is up again', async () => (await made.service.nodes())[0]?.online === true)
+    expect(asked).toBe(0)
+
+    made.offline()
+    await until('the line is down', async () => (await made.service.nodes())[0]?.online === false)
+    const window = made.window(TRIP)
+    window.type(FERRY, 0, 'Today: ')
+    await until('the system is asked about its network', () => asked > 0)
   })
 
   it('closes the line once no window asks and nothing else uses it', async () => {

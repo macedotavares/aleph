@@ -1,15 +1,29 @@
 // This computer's line to a relay (docs/plans/shared-node.md, step 6):
 // the hello, a follow for each room, the outbox sent again after a line that
-// dropped, and the wait that doubles from 1 s to 30 s. The first half runs
-// against step 4's relay in this process, over a real socket; the second
-// half drives a socket of the test's own, to drop the line at chosen moments.
+// dropped, the wait between dials (to 30 s, or 5 s while a request waits) and
+// the wake that dials at once. The first half runs against step 4's relay in
+// this process, over a real socket; the second half drives a socket of the
+// test's own, to drop the line at chosen moments.
 
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { makeRelayHello } from '@aleph/identity'
 import { present, type RelayClientMessage, type RelayLimits, type RelayServerMessage } from '@aleph/shared'
 import { anaDesktop, beaLaptop, tripPlan, type Device } from '../../../../relay/src/test-support/parties.js'
 import { grantOf, openOf, recordOf, startTestRelay, type TestRelay } from '../../../../relay/src/test-support/relay.js'
-import { FIRST_WAIT_MS, LONGEST_WAIT_MS, relayClient, type RelayClient, type RelayEvent, type RelayRequest, type RelaySocket } from './relay-client.js'
+import {
+  FIRST_WAIT_MS,
+  LONGEST_WAIT_MS,
+  WAITING_WAIT_MS,
+  relayClient,
+  type RelayAnswer,
+  type RelayClient,
+  type RelayEvent,
+  type RelayRequest,
+  type RelaySocket,
+} from './relay-client.js'
 import { until } from './test-support.js'
 
 const ROOM = tripPlan.key
@@ -23,11 +37,13 @@ const asRequest = (message: RelayClientMessage): RelayRequest => {
 
 let relay: TestRelay | null = null
 const clients: RelayClient[] = []
+const folders: string[] = []
 
 afterEach(async () => {
   for (const client of clients.splice(0)) client.stop()
   await relay?.close()
   relay = null
+  for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true })
 })
 
 /** A client of `device` on the test's relay, with what it heard. */
@@ -110,6 +126,60 @@ describe('a line to step 4’s relay', () => {
     expect(bea.heard.filter((event) => event.type === 'control')).toHaveLength(2)
     expect(bea.ups).toHaveLength(2)
   })
+
+  it('has a change that waited through a relay’s 40 s away acknowledged within 5 s of its return', async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'aleph-relay-client-'))
+    folders.push(folder)
+    const file = join(folder, 'relay.db')
+    relay = await startTestRelay({ file })
+    const { port, address } = relay
+    // The line's time: its one wait at a time, passed by the test.
+    const time: { now: number; next: { at: number; then: () => void } | null } = { now: 0, next: null }
+    const passWait = (): void => {
+      const due = present(time.next)
+      time.next = null
+      time.now = due.at
+      due.then()
+    }
+    const client = relayClient({
+      url: address,
+      hello: (challenge) => Promise.resolve(makeRelayHello({ challenge, relay: address }, anaDesktop.seed, anaDesktop.proof)),
+      on: () => undefined,
+      // Every wait at the top of its range: the latest a dial can come.
+      random: () => 1,
+      wait: (ms, then) => {
+        const due = { at: time.now + ms, then }
+        time.next = due
+        return () => {
+          if (time.next === due) time.next = null
+        }
+      },
+    })
+    clients.push(client)
+    client.start()
+    expect(await client.request({ type: 'open', room: ROOM, control: openOf() })).toEqual({ ok: true, n: 1 })
+
+    await relay.close()
+    relay = null
+    await until('the line hears the relay went', () => time.next !== null)
+    const answers: RelayAnswer[] = []
+    void client.request(aRecord()).then((answer) => answers.push(answer))
+    // Each wait passes and the dial after it is refused, until the one that reaches past 40 s.
+    for (;;) {
+      await until('the line waits to dial again', () => time.next !== null)
+      if (present(time.next).at > 40_000) break
+      passWait()
+    }
+    time.now = 40_000
+    relay = await startTestRelay({ file, port })
+    const answered = (): boolean => answers.length > 0
+    while (!answered()) {
+      await until('the change is answered, or the line waits again', () => answered() || time.next !== null)
+      if (!answered()) passWait()
+    }
+    expect(answers).toEqual([{ ok: true, n: 1 }])
+    expect(time.now - 40_000).toBeLessThanOrEqual(WAITING_WAIT_MS)
+  })
 })
 
 /** A socket the test drives: what the client sent, and the relay's side by hand. */
@@ -141,12 +211,13 @@ class FakeSocket implements RelaySocket {
   }
 }
 
-/** A client over sockets the test drives, with the waits it asked for. */
-function driven(hello: 'signs' | 'cannot' = 'signs') {
+/** A client over sockets the test drives, with the waits it asked for: each at the top of its range unless `random` says otherwise. */
+function driven(hello: 'signs' | 'cannot' = 'signs', random: (() => number) | 'the line’s own' = () => 1) {
   const sockets: FakeSocket[] = []
   const waits: Array<{ ms: number; then: () => void; cancelled: boolean }> = []
   const heard: RelayEvent[] = []
   let downs = 0
+  let strandings = 0
   const client = relayClient({
     url: 'ws://localhost:1/v1/relay',
     hello: (challenge) =>
@@ -155,6 +226,10 @@ function driven(hello: 'signs' | 'cannot' = 'signs') {
     down: () => {
       downs += 1
     },
+    stranded: () => {
+      strandings += 1
+    },
+    ...(random === 'the line’s own' ? {} : { random }),
     dial: () => {
       const socket = new FakeSocket()
       sockets.push(socket)
@@ -170,20 +245,27 @@ function driven(hello: 'signs' | 'cannot' = 'signs') {
   })
   clients.push(client)
   const last = (): FakeSocket => present(sockets.at(-1))
-  return { client, sockets, waits, heard, last, downs: () => downs }
+  /** Refuses the dial that stands and passes the wait after it, `times` over; the waits asked for. */
+  const refuse = (times: number): number[] => {
+    const asked: number[] = []
+    for (let tries = 0; tries < times; tries++) {
+      last().onclose?.({})
+      const wait = present(waits.at(-1))
+      asked.push(wait.ms)
+      wait.then()
+    }
+    return asked
+  }
+  return { client, sockets, waits, heard, last, refuse, downs: () => downs, strandings: () => strandings }
 }
 
+const aRecord = (): RelayRequest => asRequest(recordOf(anaDesktop, new Uint8Array([1])))
+
 describe('a line that drops', () => {
-  it('is dialled again after a wait that doubles from 1 s to 30 s, and starts over at 1 s after a welcome', async () => {
+  it('is dialled again after a wait that doubles from 1 s to 30 s with nothing waiting, and starts over at 1 s after a welcome', async () => {
     const line = driven()
     line.client.start()
-    const asked: number[] = []
-    for (let tries = 0; tries < 7; tries++) {
-      line.last().onclose?.({})
-      const wait = line.waits.at(-1)
-      asked.push(wait?.ms ?? 0)
-      wait?.then()
-    }
+    const asked = line.refuse(7)
     expect(asked).toEqual([1000, 2000, 4000, 8000, 16_000, 30_000, 30_000])
     expect(asked[0]).toBe(FIRST_WAIT_MS)
     expect(asked.at(-1)).toBe(LONGEST_WAIT_MS)
@@ -193,6 +275,110 @@ describe('a line that drops', () => {
     line.last().onclose?.({})
     expect(line.waits.at(-1)?.ms).toBe(FIRST_WAIT_MS)
     expect(line.downs()).toBe(1)
+    expect(line.strandings()).toBe(0)
+  })
+
+  it('waits no longer than 5 s while a request waits, each wait between half of that and all of it', () => {
+    const top = driven()
+    void top.client.request(aRecord())
+    top.client.start()
+    expect(top.refuse(6)).toEqual([1000, 2000, 4000, 5000, 5000, 5000])
+    expect(WAITING_WAIT_MS).toBe(5000)
+
+    const bottom = driven('signs', () => 0)
+    void bottom.client.request(aRecord())
+    bottom.client.start()
+    expect(bottom.refuse(6)).toEqual([500, 1000, 2000, 2500, 2500, 2500])
+    expect(bottom.client.stranded).toBe(true)
+    expect(bottom.strandings()).toBeGreaterThan(0)
+
+    // The line's own draw stays in the range, and two waits of one length differ.
+    const own = driven('signs', 'the line’s own')
+    void own.client.request(aRecord())
+    own.client.start()
+    const capped = own.refuse(40).slice(3)
+    expect(Math.min(...capped)).toBeGreaterThanOrEqual(WAITING_WAIT_MS / 2)
+    expect(Math.max(...capped)).toBeLessThanOrEqual(WAITING_WAIT_MS)
+    expect(new Set(capped).size).toBeGreaterThan(1)
+  })
+
+  it('cuts a longer wait to 5 s when a request is made, once', () => {
+    const line = driven()
+    line.client.start()
+    line.refuse(5)
+    line.last().onclose?.({})
+    const long = present(line.waits.at(-1))
+    expect(long.ms).toBe(LONGEST_WAIT_MS)
+    expect(line.client.stranded).toBe(false)
+    void line.client.request(aRecord())
+    expect(long.cancelled).toBe(true)
+    const cut = present(line.waits.at(-1))
+    expect(cut.ms).toBe(WAITING_WAIT_MS)
+    expect(line.strandings()).toBe(1)
+    // A second request leaves the cut wait as it is, so requests can't keep putting the dial off.
+    void line.client.request(aRecord())
+    expect(line.waits.at(-1)).toBe(cut)
+    expect(cut.cancelled).toBe(false)
+    const dials = line.sockets.length
+    cut.then()
+    expect(line.sockets).toHaveLength(dials + 1)
+  })
+
+  it('leaves a wait of 5 s or less as it is when a request is made', () => {
+    const line = driven()
+    line.client.start()
+    line.refuse(2)
+    line.last().onclose?.({})
+    const short = present(line.waits.at(-1))
+    void line.client.request(aRecord())
+    expect(line.waits.at(-1)).toBe(short)
+    expect(short.cancelled).toBe(false)
+  })
+
+  it('dials at once when woken during a wait, and its waits start over at 1 s', () => {
+    const line = driven()
+    line.client.start()
+    line.refuse(5)
+    line.last().onclose?.({})
+    const long = present(line.waits.at(-1))
+    const dials = line.sockets.length
+    line.client.wake()
+    expect(long.cancelled).toBe(true)
+    expect(line.sockets).toHaveLength(dials + 1)
+    expect(line.refuse(2)).toEqual([1000, 2000])
+  })
+
+  it('gives up a dial or a line that stands when woken, and sends again what had no answer', async () => {
+    const line = driven()
+    line.client.follow(ROOM, () => ({ control: 0, record: 0 }))
+    line.client.start()
+    // A dial in flight gives way to a new one.
+    const hung = line.last()
+    line.client.wake()
+    expect(hung.closed).toBe(true)
+    expect(line.sockets).toHaveLength(2)
+    expect(line.downs()).toBe(0)
+    await line.last().welcome()
+    void line.client.request(aRecord())
+    // A line that was up may have died while the computer slept.
+    const slept = line.last()
+    line.client.wake()
+    expect(slept.closed).toBe(true)
+    expect(line.client.online).toBe(false)
+    expect(line.downs()).toBe(1)
+    expect(line.waits).toEqual([])
+    await line.last().welcome()
+    expect(line.last().sent.map((message) => message.type)).toEqual(['hello', 'follow', 'put-record'])
+  })
+
+  it('does not dial on a wake before it is started or once it is stopped', () => {
+    const line = driven()
+    line.client.wake()
+    expect(line.sockets).toHaveLength(0)
+    line.client.start()
+    line.client.stop()
+    line.client.wake()
+    expect(line.sockets).toHaveLength(1)
   })
 
   it('sends nothing before the welcome, then each follow and the whole outbox in the order made', async () => {

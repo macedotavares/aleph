@@ -32,13 +32,15 @@ export interface TestRelay {
   close: (keepStore?: boolean) => Promise<void>
 }
 
-/** A relay over `file` (a database in memory unless given), opening rooms for anyone unless `env` says otherwise. */
-export async function startTestRelay(options: { file?: string; env?: Record<string, string>; instance?: RelayInstance } = {}): Promise<TestRelay> {
+/** A relay over `file` (a database in memory unless given), on `port` (any free one unless given), opening rooms for anyone unless `env` says otherwise. */
+export async function startTestRelay(
+  options: { file?: string; port?: number; env?: Record<string, string>; instance?: RelayInstance } = {},
+): Promise<TestRelay> {
   const server: Server = createServer((_request, response) => {
     response.writeHead(404).end()
   })
   await new Promise<void>((done) => {
-    server.listen(0, '127.0.0.1', done)
+    server.listen(options.port ?? 0, '127.0.0.1', done)
   })
   const { port } = server.address() as AddressInfo
   const origin = `http://localhost:${port}`

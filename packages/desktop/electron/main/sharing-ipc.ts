@@ -30,6 +30,7 @@ import { handleFromApp } from './ipc/guard.js'
 import type { Actor } from './identity/actor.js'
 import type { Ctx } from './services/context.js'
 import { sharingOn } from './sharing/gate.js'
+import type { SystemSignals } from './sharing/line-watch.js'
 import { SharingService, type SharingEvent } from './sharing/service.js'
 import { withNames } from './sharing-names.js'
 import type { WorkspaceJobs } from './workspace-jobs.js'
@@ -77,6 +78,8 @@ export interface SharingStart {
   announce: () => void
   /** The jobs process's host, which builds the document of a node of many rows; null before it starts. */
   jobs: () => WorkspaceJobs | null
+  /** What the system says of this computer's line out (`system-signals.ts`). Absent in a test that needs none. */
+  system?: SystemSignals
   windows: () => readonly WindowLike[]
 }
 
@@ -226,6 +229,7 @@ export function startSharing(options: SharingStart): void {
       asNoWindow: options.asNoWindow,
       announce: options.announce,
       jobs: options.jobs,
+      ...(options.system === undefined ? {} : { system: options.system }),
       emit: (event) => {
         tell(options.windows, event)
       },

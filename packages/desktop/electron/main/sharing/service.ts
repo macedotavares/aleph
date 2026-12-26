@@ -33,6 +33,7 @@ import type { Ctx } from '../services/context.js'
 import type { WorkspaceJobs } from '../workspace-jobs.js'
 import { sharedNodeOf } from '../services/shared-guard.js'
 import { Joins, landJoin } from './join.js'
+import { LineWatch, type SystemSignals } from './line-watch.js'
 import { cancelInvitation, duty, makeInvitation, openInvitations, sendPresence, shownInvitation } from './node-duties.js'
 import { pump, recordBytes } from './node-send.js'
 import { BIG_NODE_ROWS, documentPath, keptNodes, nodeDir, readNodeKeys, readNodeState, removeNodeFiles, type NodeKeys, type NodeState } from './node-store.js'
@@ -71,6 +72,8 @@ export interface SharingDeps {
   clock?: () => number
   dial?: Dial
   wait?: Wait
+  /** What the system says of this computer's line out; absent in a test that needs none. */
+  system?: SystemSignals
   /** Where a note goes: the console's warning, unless a test takes it. */
   log?: (line: string) => void
 }
@@ -120,10 +123,12 @@ export class SharingService {
   private readonly sharing = new Set<string>()
   private readonly clock: () => number
   private readonly wait: Wait
+  private readonly lines: LineWatch | null
 
   constructor(private readonly deps: SharingDeps) {
     this.clock = deps.clock ?? Date.now
     this.wait = deps.wait ?? timer
+    this.lines = deps.system === undefined ? null : new LineWatch(deps.system, () => [...this.clients.values()].map((held) => held.client), this.wait)
   }
 
   private note(what: string, code: string): void {
@@ -376,6 +381,9 @@ export class SharingService {
         },
         down: () => {
           this.deps.emit({ kind: 'changed' })
+        },
+        stranded: () => {
+          this.lines?.stranded()
         },
       }),
     }
@@ -722,6 +730,7 @@ export class SharingService {
     if (this.stopped) return
     await this.settling
     this.stopped = true
+    this.lines?.stop()
     const ctx = this.deps.getCtx()
     await this.detach(ctx !== null && this.attached !== null && ctx.db === this.attached.db)
   }

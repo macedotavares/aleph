@@ -30,6 +30,7 @@ import { writeStartupError } from './startup-log.js'
 import { startUpdates } from './update-ipc.js'
 import { identityActor, startIdentity, stopIdentity } from './identity-ipc.js'
 import { settleSharing, startSharing, stopSharing } from './sharing-ipc.js'
+import { systemSignals } from './system-signals.js'
 import { sharingOn } from './sharing/gate.js'
 import { startWritingMode } from './writing-mode.js'
 import { assetFileFor } from './services/asset-arrival.js'
@@ -541,6 +542,7 @@ function bootstrap(): void {
     asNoWindow: (fn) => asWindow(-1, fn),
     announce: notifyGraphChanged,
     jobs: () => workspaceJobs,
+    system: systemSignals,
     windows: () => BrowserWindow.getAllWindows(),
   })
   startWritingMode()

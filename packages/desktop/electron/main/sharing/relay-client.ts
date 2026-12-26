@@ -12,8 +12,15 @@
 //                  the next welcome: a record sent twice is taken twice and
 //                  reads the same (Loro's updates apply once).
 //   the wait       a line that drops is dialled again after a wait that
-//                  doubles from 1 s to 30 s, and starts over at 1 s once a
-//                  relay welcomes this device.
+//                  doubles from 1 s, and starts over at 1 s once a relay
+//                  welcomes this device. It grows to 30 s with an empty
+//                  outbox and to 5 s while a request waits there, so what a
+//                  person did reaches a relay that came back within 5 s. A
+//                  request made during a longer wait cuts it to 5 s. Each
+//                  wait is drawn between half of that and all of it, so many
+//                  computers don't dial one relay in the same second.
+//   the wake       told that the computer woke or has a network again
+//                  (`line-watch.ts`), the line is dialled at once.
 //
 // What the relay says is data from outside: a message that isn't the
 // protocol's shape is dropped. Nothing here writes a log: a request to join
@@ -65,11 +72,17 @@ export interface RelayClientOptions {
   up?: (limits: RelayLimits) => void
   /** The line dropped. */
   down?: () => void
+  /** The line is down with a request waiting. */
+  stranded?: () => void
   dial?: Dial
   wait?: Wait
+  /** Draws a wait's place in its range, from 0 to 1, for a test to set. */
+  random?: () => number
 }
 
 export const FIRST_WAIT_MS = 1000
+/** The longest wait while a request has no answer. */
+export const WAITING_WAIT_MS = 5000
 export const LONGEST_WAIT_MS = 30_000
 
 /** A socket of the runtime's own (`WebSocket`, in Electron's main process and in Node), as the line drives one. */
@@ -111,6 +124,8 @@ export class RelayClient {
   private stopped = false
   private delay = FIRST_WAIT_MS
   private cancelWait: (() => void) | null = null
+  /** How long the wait that runs was set for. */
+  private waitMs = 0
   private nextId = 1
   /** Each followed room, with the numbers to follow it from. */
   private readonly rooms = new Map<PublicKeyHex, () => { control: number; record: number }>()
@@ -118,15 +133,22 @@ export class RelayClient {
   private readonly outbox = new Map<number, Waiting>()
   private readonly dial: Dial
   private readonly wait: Wait
+  private readonly random: () => number
 
   constructor(private readonly options: RelayClientOptions) {
     this.dial = options.dial ?? webSocket
     this.wait = options.wait ?? timer
+    this.random = options.random ?? Math.random
   }
 
   /** Whether the relay welcomed this device on the line that stands. */
   get online(): boolean {
     return this.welcomed
+  }
+
+  /** Whether the line is down with a request that has no answer. */
+  get stranded(): boolean {
+    return !this.welcomed && this.outbox.size > 0
   }
 
   /** Dials the relay, and keeps dialling until `stop`. */
@@ -160,15 +182,37 @@ export class RelayClient {
 
   private retry(): void {
     if (this.stopped || this.cancelWait !== null) return
-    const delay = this.delay
+    const delay = Math.min(this.delay, this.outbox.size > 0 ? WAITING_WAIT_MS : LONGEST_WAIT_MS)
     this.delay = Math.min(this.delay * 2, LONGEST_WAIT_MS)
-    this.cancelWait = this.wait(delay, () => {
+    this.dialAfter(delay)
+    if (this.stranded) this.options.stranded?.()
+  }
+
+  /** Dials after a wait drawn between half of `most` and all of it. */
+  private dialAfter(most: number): void {
+    this.waitMs = Math.round((most * (1 + this.random())) / 2)
+    this.cancelWait = this.wait(this.waitMs, () => {
       this.connect()
     })
   }
 
+  /** A request was made with the line down: a wait longer than one with a request waiting is cut to that. */
+  private hurry(): void {
+    if (this.cancelWait !== null && this.waitMs > WAITING_WAIT_MS) {
+      this.cancelWait()
+      this.dialAfter(WAITING_WAIT_MS)
+    }
+    this.options.stranded?.()
+  }
+
   private dropped(socket: RelaySocket): void {
     if (this.socket !== socket) return
+    this.letGo(socket)
+    this.retry()
+  }
+
+  /** Closes the line's socket and hears no more of it. `down` is told when the line was up. */
+  private letGo(socket: RelaySocket): void {
     this.socket = null
     const was = this.welcomed
     this.welcomed = false
@@ -179,7 +223,6 @@ export class RelayClient {
       // why: a socket that already closed has nothing left to close.
     }
     if (was) this.options.down?.()
-    this.retry()
   }
 
   private heard(data: unknown): void {
@@ -259,12 +302,28 @@ export class RelayClient {
     return new Promise((settle) => {
       this.outbox.set(id, { message: full, settle })
       if (this.welcomed) this.write(full)
+      else this.hurry()
     })
   }
 
   /** Sends presence, which is never stored and never sent again (D18): dropped when the line is down. */
   presence(room: PublicKeyHex, epoch: number, bytes: string): void {
     if (this.welcomed) this.write({ type: 'presence', room, epoch, bytes })
+  }
+
+  /**
+   * Dials at once, on the system's word that this computer woke or has a
+   * network again. A wait is cut, and a dial or a line that stands, which may
+   * have died unheard meanwhile, gives way to a new one. The waits start over
+   * at 1 s, since a network just back may refuse the first try.
+   */
+  wake(): void {
+    // A line never started, or stopped, has neither a socket nor a wait.
+    if (this.socket === null && this.cancelWait === null) return
+    this.cancelWait?.()
+    this.delay = FIRST_WAIT_MS
+    if (this.socket !== null) this.letGo(this.socket)
+    this.connect()
   }
 
   /** Closes the line for good. Every request still waiting answers `closed`. */

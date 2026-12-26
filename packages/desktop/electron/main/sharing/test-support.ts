@@ -23,6 +23,7 @@ import { loadWorkspace } from '../org-sync/load.js'
 import { renderFolder } from '../org-sync/sync.js'
 import type { Ctx, WriteLinePort } from '../services/context.js'
 import type { WorkspaceJobs } from '../workspace-jobs.js'
+import type { SystemSignals } from './line-watch.js'
 import { webSocket, type Dial, type RelaySocket, type Wait } from './relay-client.js'
 import { SharingService, type SharingEvent } from './service.js'
 
@@ -146,6 +147,8 @@ export interface MemberOptions {
   workspace?: TestWorkspace
   /** This computer as the identity gives it at each call, in place of `actor`: null while its key is locked, a new one once its sheet is confirmed. */
   actorNow?: () => Actor | null
+  /** What the system says of this computer's line out. */
+  system?: SystemSignals
 }
 
 /** A workspace of a test: its folder, its folder in app data and its index, under one temporary root. */
@@ -206,6 +209,7 @@ export function member(options: MemberOptions): Member {
     clock: options.clock,
     dial,
     wait: quickWait,
+    ...(options.system === undefined ? {} : { system: options.system }),
     ...(big === undefined ? {} : { jobs: () => big.jobs, bigFrom: big.from }),
     ...(options.toConsole === true ? {} : { log: (line: string) => notes.push(line) }),
   })

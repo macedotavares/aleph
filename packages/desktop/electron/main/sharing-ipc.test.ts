@@ -268,6 +268,14 @@ describe('sharing on', () => {
     expect(await call('sharing:profile', 7)).toMatchObject({ relay: 'wss://relay.example' })
   })
 
+  it('hands the service what the system says of the line out', async () => {
+    relay = await startTestRelay()
+    const r = rig(DEV_NAME, { ALEPH_IDENTITY: '1', [RELAY_URL_VARIABLE]: relay.address })
+    const onWake = vi.fn()
+    r.start({ system: { onWake, online: () => true } })
+    expect(onWake).toHaveBeenCalledOnce()
+  })
+
   it('names each member from the card in the node’s document', async () => {
     await on()
     expect(await call('sharing:share', 7, TRIP)).toEqual({ ok: true })
