@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useHistory } from '../contexts/HistoryContext.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
+import { pageHasSelection } from '../contexts/SelectionContext.js'
 import { useWritingMode } from '../contexts/WritingModeContext.js'
 import { useProvideActions } from '../lib/action-registry.js'
 import { pageTakesWritingMode } from '../lib/writing-mode.js'
@@ -84,16 +85,25 @@ export function useWritingModeCommand(): void {
   }, [on])
 
   // Escape with no row in the edit. Escape in a row ends the edit, as everywhere
-  // (the row calls preventDefault), so from the text it takes two presses.
+  // (the row calls preventDefault), so from the text it takes two presses. With
+  // rows selected it takes two as well: the outline's own listener lets them go
+  // at the first. Whether there were any is read on the way down, since that
+  // listener can run before this one or after it.
   useEffect(() => {
     if (!on) return
+    let hadSelection = false
+    const onKeyDown = () => {
+      hadSelection = pageHasSelection()
+    }
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.isComposing || e.defaultPrevented || inTextPlace(document.activeElement)) return
+      if (e.key !== 'Escape' || hadSelection || e.isComposing || e.defaultPrevented || inTextPlace(document.activeElement)) return
       e.preventDefault()
       set(false)
     }
+    window.addEventListener('keydown', onKeyDown, true)
     window.addEventListener('keydown', onKey)
     return () => {
+      window.removeEventListener('keydown', onKeyDown, true)
       window.removeEventListener('keydown', onKey)
     }
   }, [on, set])

@@ -170,6 +170,8 @@ export function installRole(s: SessionOpen): void {
     left: () => {
       handing = null
       s.predecessor = null
+      // A rename's catch-up starts again in the next tenure: the other computer may write its holders meanwhile (#2062).
+      s.writer.tenureEnded()
       // An edit made while the files were sealed goes by this computer's log.
       if (s.dirty) s.armSave(ORG_FLUSH_DEBOUNCE_MS)
     },

@@ -16,7 +16,7 @@ import { carryLocalState, replaceIndex } from '../open-workspace.js'
 import { droppedBy, heldBy, idsIn } from '../local-state.js'
 import type { Dropped } from '../document/triggers.js'
 import { LOAD_STAMP } from '../org-sync/load-version.js'
-import { holdsBack, readIndexZone, readOrgFileRecords, readOrgFileState } from '../org-file-state.js'
+import { holdsBack, readIndexZone, readOrgFileRecords, readOrgFileState, recordOrgFiles } from '../org-file-state.js'
 import { ORG_FLUSH_DEBOUNCE_MS, type SessionOpen } from './context.js'
 import { installBesideIndex } from './copies.js'
 import { nameRebuilt } from './document.js'
@@ -238,13 +238,21 @@ function swapIn(s: SessionOpen, name: string, intoIndex: boolean, dropped: Dropp
  * The save after the swap, which lands at once and so asks the folder
  * nothing: a file changed outside Aleph since the swap's last read of the
  * folder, as long ago as its catch-up took, is read in by heading first, and
- * the merge saved (LR1, backlog #89).
+ * the merge saved (LR1, backlog #89). The record names the load first,
+ * marked until a save lands, since this one may not: a computer that doesn't
+ * write the files records none (#2063), and a write can fail (#2069). A
+ * failure is logged and the swap goes on; the edit waits for the next save.
  */
 function saveAfterSwap(s: SessionOpen): void {
-  if (s.role.writing && s.outsideAmong([...readOrgFileRecords(s.db).keys()]) > 0) {
-    s.dirty = true
-    s.saveOrMerge()
-  } else {
-    s.save()
+  recordOrgFiles(s.db, new Map(), [], { asked: [], left: [] }, s.indexLoad, undefined, false)
+  try {
+    if (s.role.writing && s.outsideAmong([...readOrgFileRecords(s.db).keys()]) > 0) {
+      s.dirty = true
+      s.saveOrMerge()
+    } else {
+      s.save()
+    }
+  } catch (err) {
+    console.error('[org] the save after the swap failed; its edits are the next save’s:', err)
   }
 }
