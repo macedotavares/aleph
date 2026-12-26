@@ -6,16 +6,27 @@
 //
 // 300 ms after the last change of any origin (a window's, another member's,
 // a merged outside edit), each changed row whose index text differs from the
-// document's is written as a typed edit is, with `updateBlock`, inside the
-// write line's turn and as no window. The write runs with the guard lifted
+// document's is written as a typed edit is, with `updateBlock`, in a turn of
+// the write line and as no window. The write runs with the guard lifted
 // (`asSharing`) and with the pass mark set (`touched.ts`), so the triggers
-// that watch for other paths' writes record none of it.
+// that watch for other paths' writes record none of it. A pass writes for
+// `PASS_MS` and leaves the rest for the next turn: a member's change of
+// thousands of rows held the main process 0.9 ms a row in one turn.
 //
 // At each row's write the document's point then and a hash of the text the
-// index took are kept beside the document (`setWritten`). They are what D42
-// reads: an edit made by another path is merged by forking the document at
-// that point, and an index text whose hash differs from the one kept is an
-// edit made while Aleph was closed.
+// index took are kept beside the document (`setWritten`), once the index
+// holds the pass. They are what D42 reads: an edit made by another path is
+// merged by forking the document at that point, and an index text whose hash
+// differs from the one kept is an edit made while Aleph was closed.
+//
+// A pass that leaves no row waiting keeps the document's point too
+// (`SETTLED`): up to there, the index was given every text the document
+// holds. A start asks the document only for the rows whose text it changed
+// since that point, which is none after a stop that wrote its last pass, and
+// looks for what the index holds differently, a hash a row, in slices of
+// `CHECK_MS`. Before, every start read every row's text from the document
+// and recorded it again: 720 ms at 10,000 rows, the main process held
+// throughout.
 
 import { createHash } from 'node:crypto'
 import type { Database } from 'better-sqlite3'
@@ -26,19 +37,49 @@ import { blockLabel } from '../services/code-blocks.js'
 import type { Ctx } from '../services/context.js'
 import { asSharing } from '../services/shared-guard.js'
 import type { Wait } from './relay-client.js'
-import type { SharedDocument } from './shared-document.js'
+import type { DocumentPoint, SharedDocument } from './shared-document.js'
 
 /** How long after the last change the rows are written. */
 export const PROJECTION_WAIT_MS = 300
 
+/** How long a pass writes rows before the write line's other callers get their turn, ms. */
+const PASS_MS = 20
+
+/** How long a check of a node's rows runs before the event loop turns, ms, and the rows it reads from the index at a time. */
+const CHECK_MS = 8
+const CHECK_ROWS = 256
+
+/** Where the document keeps its point at the last pass that left no row waiting. */
+const SETTLED = 'settled'
+
+/** The event loop's next task: where a check, a run of passes or a join's records let everything else in. */
+export const nextTask = (): Promise<void> =>
+  new Promise((resolve) => {
+    setImmediate(resolve)
+  })
+
 const hashOf = (text: string): string => createHash('sha256').update(text, 'utf8').digest('hex')
 
-/** Records that the index holds `texts` for these rows at the document's point now: what a build and a join leave for D42 to read. */
-export function recordWritten(document: SharedDocument, texts: ReadonlyMap<string, string>): void {
+/**
+ * Records that the index holds `texts` for these rows at the document's point
+ * now: what a build and a join leave for D42 to read. With `settled`, they are
+ * every row the index holds of the node, and the point is kept as a pass that
+ * left none waiting keeps it.
+ */
+export function recordWritten(document: SharedDocument, texts: Iterable<readonly [string, string]>, settled = true): void {
   const at = document.point()
   document.transaction(() => {
     for (const [id, content] of texts) document.setWritten(id, hashOf(content), at)
+    if (settled) document.setMeta(SETTLED, JSON.stringify(at))
   })
+}
+
+/** Keeps a document just built from `rows`, and records each row's text as the index holds it: what a build leaves, here or in the jobs process. */
+export function keepBuilt(document: SharedDocument, rows: ReadonlyArray<{ id: string; content: string | null }>): void {
+  document.save()
+  const texts = new Map<string, string>()
+  for (const row of rows) if (row.content !== null) texts.set(row.id, row.content)
+  recordWritten(document, texts)
 }
 
 /** A block's label as this index reads it, for a mention's text: the words a member without the block reads in its place (D4). */
@@ -53,6 +94,8 @@ export function labelsOf(db: Database): LabelOf {
 export interface ProjectionHost {
   /** The open workspace's context: the index it names may change at a reload. */
   ctx: () => Ctx
+  /** The shared node's block id. */
+  node: string
   document: SharedDocument
   /** Runs `fn` with the pass mark set (`Touched.passing`), on the connection the index is open on now. */
   passing: <T>(fn: () => T) => T
@@ -72,6 +115,14 @@ export class Projection {
   private readonly changed = new Set<string>()
   private cancel: (() => void) | null = null
   private stopped = false
+  /**
+   * Whether this run still owes the node's rows a check against the index
+   * (`reconcile(null)`), or let a row go at a write that failed: until then
+   * no pass says the index was given every text.
+   */
+  private unchecked = true
+  /** How many times a row was let go unwritten: a check that one happened during doesn't say the index holds every text. */
+  private losses = 0
 
   constructor(private readonly host: ProjectionHost) {}
 
@@ -83,6 +134,16 @@ export class Projection {
       any = true
     }
     if (any) this.soon()
+  }
+
+  /**
+   * The index holds every row as the document does, and each is recorded so
+   * (`recordWritten`): a build's or a join's rows, made a moment ago. No check
+   * is owed, and the rows that waited are let go.
+   */
+  trust(): void {
+    this.changed.clear()
+    this.unchecked = false
   }
 
   private soon(): void {
@@ -101,82 +162,210 @@ export class Projection {
     return this.changed.size > 0
   }
 
-  /** Writes each changed row now, in the write line's turn. Resolves once they are written. */
+  /** Writes the changed rows now, a pass a turn of the write line. Resolves once they are written. */
   async flush(): Promise<void> {
     this.cancel?.()
     this.cancel = null
-    if (this.changed.size === 0) return
     const { asNoWindow } = this.host
-    const ctx = this.host.ctx()
-    const write = (): number => asNoWindow(() => this.write())
-    const wrote = ctx.line === undefined ? write() : await ctx.line.turn(write)
+    let wrote = 0
+    while (this.changed.size > 0) {
+      const ctx = this.host.ctx()
+      const write = (): number => asNoWindow(() => this.write())
+      wrote += ctx.line === undefined ? write() : await ctx.line.turn(write)
+      if (this.changed.size > 0) await nextTask()
+    }
     if (wrote > 0) this.host.announce()
   }
 
-  /** The pass itself: each changed row's text read from the document as it stands and written where the index differs. How many rows were written. */
+  /**
+   * One pass: for `PASS_MS`, each changed row's text read from the document
+   * as it stands and written where the index differs, in one transaction of
+   * the index; then what the index took recorded beside the document. A row
+   * whose write is refused is let go and noted. How many rows were written.
+   */
   private write(): number {
     const { document, passing } = this.host
     const ctx = this.host.ctx()
-    const ids = [...this.changed].sort()
-    this.changed.clear()
-    if (ids.length === 0) return 0
     const labelOf = labelsOf(ctx.db)
     const stored = statement(ctx.db, 'SELECT content, type FROM blocks WHERE id = ?')
     const shared = statement(ctx.db, 'SELECT 1 FROM shared_blocks WHERE block_id = ?')
     const at = document.point()
+    const began = performance.now()
+    const took: Array<[id: string, hash: string]> = []
     let wrote = 0
-    asSharing(ctx.db, () => {
-      passing(() => {
-        for (const id of ids) {
-          const content = document.rowContent(id, labelOf)
-          const row = stored.get(id) as { content: string; type: string | null } | undefined
-          // A row this index doesn't hold as the node's (structure is SN2's) has nowhere to take the text.
-          if (content === null || row === undefined || shared.get(id) === undefined) continue
-          let now = row.content
-          if (row.content !== content) {
-            now = updateBlock(ctx, id, content, row.type, { labels: 'keep' }).content
-            wrote++
-          }
-          document.setWritten(id, hashOf(now), at)
+    let refused = 0
+    /** The document's text of a row written where the index differs: the text the index holds then, or null for a row with nowhere to take it. */
+    const row = (id: string): string | null => {
+      const content = document.rowContent(id, labelOf)
+      const held = stored.get(id) as { content: string; type: string | null } | undefined
+      // A row this index doesn't hold as the node's (structure is SN2's) has nowhere to take the text.
+      if (content === null || held === undefined || shared.get(id) === undefined) return null
+      if (held.content === content) return content
+      const now = ctx.db.transaction(() => updateBlock(ctx, id, content, held.type, { labels: 'keep' }).content)()
+      wrote++
+      return now
+    }
+    const pass = (): void => {
+      for (const id of this.changed) {
+        this.changed.delete(id)
+        try {
+          const now = row(id)
+          if (now !== null) took.push([id, hashOf(now)])
+        } catch {
+          // why: one row's refused write is no reason to hold the others back; it is counted, and the next check finds it.
+          refused++
         }
+        if (performance.now() - began >= PASS_MS) break
+      }
+    }
+    try {
+      asSharing(ctx.db, () => {
+        passing(() => {
+          ctx.db.transaction(pass)()
+        })
       })
+    } catch (error) {
+      // The index took nothing of this pass, and its rows were let go.
+      this.lost()
+      throw error
+    }
+    if (refused > 0) this.lost()
+    const settled = this.changed.size === 0 && !this.unchecked
+    document.transaction(() => {
+      for (const [id, hash] of took) document.setWritten(id, hash, at)
+      if (settled) document.setMeta(SETTLED, JSON.stringify(at))
     })
+    if (refused > 0) this.host.failed()
     return wrote
+  }
+
+  /** A row was let go unwritten: no pass of this run says the index was given every text, and the next start checks each. */
+  private lost(): void {
+    this.losses++
+    this.unchecked = true
+    this.host.document.setMeta(SETTLED, null)
+  }
+
+  /**
+   * The rows whose text the document changed since the last pass that left
+   * no row waiting. Null when no point is kept, or the document doesn't hold
+   * it: every row is then compared.
+   */
+  private moved(): Set<string> | null {
+    const { document } = this.host
+    const kept = document.meta(SETTLED)
+    const ids = kept === null ? null : document.changedSince(JSON.parse(kept) as DocumentPoint)
+    return ids === null ? null : new Set(ids)
+  }
+
+  /** The node's rows as the index holds them, each with its text, read `CHECK_ROWS` at a time in id order. */
+  private *held(): Generator<Array<[id: string, content: string]>, void, void> {
+    const page = statement(
+      this.host.ctx().db,
+      `SELECT s.block_id, b.content FROM shared_blocks s JOIN blocks b ON b.id = s.block_id
+       WHERE s.node_id = ? AND s.block_id > ? ORDER BY s.block_id LIMIT ?`,
+      { raw: true },
+    )
+    let after = ''
+    for (;;) {
+      const rows = page.all(this.host.node, after, CHECK_ROWS) as Array<[string, string]>
+      if (rows.length === 0) return
+      yield rows
+      for (const [id] of rows) after = id
+    }
+  }
+
+  /** The rows `ids` as the index holds them, `CHECK_ROWS` at a time. */
+  private *named(ids: readonly string[]): Generator<Array<[id: string, content: string]>, void, void> {
+    const stored = statement(this.host.ctx().db, 'SELECT content FROM blocks WHERE id = ?', { pluck: true })
+    for (let from = 0; from < ids.length; from += CHECK_ROWS) {
+      const rows: Array<[string, string]> = []
+      for (const id of ids.slice(from, from + CHECK_ROWS)) {
+        const content = stored.get(id) as string | undefined
+        if (content !== undefined) rows.push([id, content])
+      }
+      yield rows
+    }
   }
 
   /**
    * Merges into the document the rows another path wrote (D42): `ids`, the
-   * rows the triggers recorded, or every row with text when `ids` is null, at
-   * a start and after a reload, where a row counts as written by another path
-   * when the index's text is not the one this projection last wrote. A row
-   * the projection never wrote is written from the document. Runs in the
-   * caller's turn of the write line.
+   * rows the triggers recorded, or every row the index holds of the node when
+   * `ids` is null, at a start and after a reload, where a row counts as
+   * written by another path when the index's text is not the one this
+   * projection last wrote. A row the projection never wrote is written from
+   * the document, and so is one whose text the document changed since its
+   * last settled pass (`moved`). It runs in slices of `CHECK_MS`, the event loop turning between
+   * them, on the node's own line: nothing reaches the document meanwhile.
    */
-  reconcile(ids: readonly string[] | null): void {
+  async reconcile(ids: readonly string[] | null): Promise<void> {
+    const whole = ids === null
+    if (whole) this.unchecked = true
+    // Up to its last settled pass the document gave the index every text: its side is read only for the rows it changed since.
+    const moved = whole ? this.moved() : new Set<string>()
+    const { losses } = this
+    const labelOf = labelsOf(this.host.ctx().db)
+    let began = performance.now()
+    for (const rows of whole ? this.held() : this.named(ids)) {
+      this.page(rows, labelOf, moved)
+      if (performance.now() - began < CHECK_MS) continue
+      await nextTask()
+      if (this.stopped) return
+      began = performance.now()
+    }
+    // A row let go unwritten while the check ran leaves it owed.
+    if (whole && this.losses === losses) this.checked()
+    if (this.changed.size > 0) this.soon()
+  }
+
+  /** Some rows of a check, and what merging them gave the document handed on to be sent and shown. */
+  private page(rows: ReadonlyArray<[id: string, content: string]>, labelOf: LabelOf, moved: ReadonlySet<string> | null): void {
     const { document } = this.host
-    const stored = statement(this.host.ctx().db, 'SELECT content FROM blocks WHERE id = ?', { pluck: true })
     const peers = new Set<string>()
     const before = document.version()
-    for (const id of ids ?? document.rows()) {
-      const content = stored.get(id) as string | undefined
-      const written = document.written(id)
-      if (content === undefined) continue
-      if (written === null) {
-        this.changed.add(id)
-        continue
-      }
-      if (written.hash === hashOf(content)) {
-        // The index holds what was written: the document may have moved on since, while Aleph was closed.
-        if (ids === null) this.changed.add(id)
-        continue
-      }
-      const peer = document.setTextFrom(id, content, written.at)
+    for (const [id, content] of rows) {
+      const peer = this.check({ id, content }, labelOf, moved === null || moved.has(id))
       if (peer !== null) peers.add(peer)
-      // The merged text is the document's now: its write records the new point, and changes the index only where another member's words joined it.
-      this.changed.add(id)
     }
     if (peers.size > 0) this.host.merged([...peers], document.updatesSince(before))
-    if (this.changed.size > 0) this.soon()
+  }
+
+  /** The run's check of the node's rows ended: where nothing differs, the point is kept as a pass that left no row waiting keeps it. */
+  private checked(): void {
+    const { document } = this.host
+    this.unchecked = false
+    if (this.changed.size === 0) document.setMeta(SETTLED, JSON.stringify(document.point()))
+  }
+
+  /**
+   * One row of a check, as the index holds it. The Loro peer that merged it
+   * into the document when another path wrote it, or null. With `moved`, the
+   * document may have changed the row's text since the index was given it: a
+   * row the index holds as written is compared with the document's text too.
+   */
+  private check({ id, content }: { id: string; content: string }, labelOf: LabelOf, moved: boolean): string | null {
+    const { document } = this.host
+    const written = document.written(id)
+    if (written === null) {
+      if (document.has(id)) this.changed.add(id)
+      return null
+    }
+    if (written.hash === hashOf(content)) {
+      // The index holds what was written: the document may have moved on since, before a stop that wrote no pass.
+      if (moved && document.rowContent(id, labelOf) !== content) this.changed.add(id)
+      return null
+    }
+    // Its next pass records the row as the index holds it now.
+    this.changed.add(id)
+    // The index holds the document's own text, taken at a pass a stop cut before its record: nothing of another path's to merge.
+    const now = document.rowContent(id, labelOf)
+    if (now === content) return null
+    // A row the document still holds as the index was given it has no member's words to keep apart from the edit: it is
+    // written where the document stands. The fork a merge at the row's last write needs is of the whole document, 240 to
+    // 740 ms at 10,000 rows, and is left to a row both an outside edit and a member changed between two passes.
+    const untouched = now !== null && hashOf(now) === written.hash
+    // The merged text is the document's now: its write changes the index only where another member's words joined it.
+    return document.setTextFrom(id, content, untouched ? null : written.at)
   }
 
   /** The last pass, then no more. */

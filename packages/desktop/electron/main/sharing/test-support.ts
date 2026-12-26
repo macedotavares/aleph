@@ -21,7 +21,8 @@ import { systemStore } from '../identity/key-store.js'
 import { FakeSafeStorage } from '../identity/test-support.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { renderFolder } from '../org-sync/sync.js'
-import type { Ctx } from '../services/context.js'
+import type { Ctx, WriteLinePort } from '../services/context.js'
+import type { WorkspaceJobs } from '../workspace-jobs.js'
 import { webSocket, type Dial, type RelaySocket, type Wait } from './relay-client.js'
 import { SharingService, type SharingEvent } from './service.js'
 
@@ -34,7 +35,7 @@ export const MAPS = '019b5a10-0000-7000-8000-00000000b004'
 export const NOTES = '019b5a10-0000-7000-8000-00000000b005'
 
 /** A heading with its drawer, as the writer writes one. */
-const heading = (level: number, title: string, id: string): string =>
+export const heading = (level: number, title: string, id: string): string =>
   `${'*'.repeat(level)} ${title}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n:END:\n`
 
 /** A trip plan under Home with three rows, and a row of the member's own beside it. */
@@ -138,6 +139,10 @@ export interface MemberOptions {
   writes?: () => boolean
   /** The service's notes go to the console, as they do in the app, for a test that captures it. */
   toConsole?: boolean
+  /** The workspace's write line and a jobs host, with which a share of `from` rows or more runs as a large write in the jobs process. */
+  big?: { line: WriteLinePort; jobs: WorkspaceJobs; from: number }
+  /** A workspace that is open already, in place of one loaded from `text`: the same computer, started again. */
+  workspace?: TestWorkspace
 }
 
 /** A workspace of a test: its folder, its folder in app data and its index, under one temporary root. */
@@ -166,7 +171,9 @@ export function testWorkspace(text: string, roots: string[]): TestWorkspace {
 
 /** A member's computer over a workspace loaded from `text`. Its folders go when the test removes `roots`. */
 export function member(options: MemberOptions): Member {
-  const { root, folder, indexDir, db, ctx } = testWorkspace(options.text, options.roots)
+  const { root, folder, indexDir, db, ctx } = options.workspace ?? testWorkspace(options.text, options.roots)
+  const { big } = options
+  if (big !== undefined) ctx.line = big.line
   const events: SharingEvent[] = []
   const notes: string[] = []
   const windows: TestWindow[] = []
@@ -196,6 +203,7 @@ export function member(options: MemberOptions): Member {
     clock: options.clock,
     dial,
     wait: quickWait,
+    ...(big === undefined ? {} : { jobs: () => big.jobs, bigFrom: big.from }),
     ...(options.toConsole === true ? {} : { log: (line: string) => notes.push(line) }),
   })
   return {

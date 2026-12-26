@@ -34,12 +34,21 @@
 // refused one does, its end telling `cancelled`. A slice already running
 // ends first. Once the last slice ran, the commit and the save take no
 // cancel; nor does a reload from outside, whose files changed already.
+//
+// A write whose middle is work done off this process (a shared node's
+// document, built in the jobs process: docs/plans/shared-node.md, step 6)
+// yields a wait (`WriteWait`): its slice ends there, the transaction stays
+// open and the line held, and its next step runs once the work settled. The
+// work tells how far it has got through the line's own report. A cancel
+// during the wait rolls the write back at once, and so does `finish`, which
+// can't run the work to its end in its task: the write ends `cancelled`, and
+// its caller stops the work.
 
 import type { Database } from 'better-sqlite3'
 import { LONG_WRITE_CANCELLED, LONG_WRITE_PROGRESS_MS, type LongWriteKind, type LongWriteOutcome, type LongWriteProgress, present } from '@aleph/shared'
 import { WAL_AUTOCHECKPOINT } from '../db/index.js'
 import { holdUnit } from '../db/transaction-units.js'
-import type { Ctx, WriteLinePort, WriteSteps } from './context.js'
+import type { Ctx, WriteLinePort, WriteSteps, WriteWait } from './context.js'
 
 /** The line held for a reload's turns (`WriteLine.reserve`). */
 export interface HeldLine {
@@ -51,10 +60,13 @@ export interface HeldLine {
   release(): void
 }
 
-/** Drives a write's steps to their end, in this task: the call in one go. */
-export function runSteps<T>(steps: Generator<number, T, void>): T {
+/** Drives a write's steps to their end, in this task: the call in one go. A write that waits for work elsewhere (`WriteWait`) has no one go, and throws. */
+export function runSteps<T>(steps: Generator<number | WriteWait, T, void>): T {
   let r = steps.next()
-  while (r.done !== true) r = steps.next()
+  while (r.done !== true) {
+    if (typeof r.value !== 'number') throw new Error('A write that waits for work elsewhere runs through the write line alone.')
+    r = steps.next()
+  }
   return r.value
 }
 
@@ -114,8 +126,12 @@ interface Running {
   cancel(id: number): boolean
 }
 
-/** Whether a write of this kind can be cancelled: a reload from outside can't, since its files changed already. */
-const cancellableKind = (kind: LongWriteKind): boolean => kind !== 'outside'
+/**
+ * Whether a write of this kind can be cancelled: a reload from outside can't,
+ * since its files changed already, and a joined node's rows can't, since they
+ * land when their owner lets this person in and would only land again.
+ */
+const cancellableKind = (kind: LongWriteKind): boolean => kind !== 'outside' && kind !== 'join'
 
 /** One a session: the line every call waits in, and the runner of a large write. */
 export class WriteLine implements WriteLinePort {
@@ -325,6 +341,8 @@ export class WriteLine implements WriteLinePort {
     let told = begun
     /** A cancel was asked for: the next slice rolls the write back. */
     let cancelAsked = false
+    /** The work the write waits for (`WriteWait`), while it does: no step runs until it settles. */
+    let waitingFor: WriteWait | null = null
     /** Whether a cancel can still roll it back: a write of your own, its last slice not yet run. */
     const cancellable = (): boolean => cancellableKind(steps.kind) && ended === null
     /**
@@ -350,6 +368,8 @@ export class WriteLine implements WriteLinePort {
       cancel: (asked) => {
         if (asked !== id || !cancellable()) return false
         cancelAsked = true
+        // A write that waits has no slice coming to read the flag: one runs now.
+        if (waitingFor !== null && run.scheduled === null) run.scheduled = { immediate: setImmediate(() => { run.tick(false) }) }
         return true
       },
     }
@@ -375,6 +395,7 @@ export class WriteLine implements WriteLinePort {
     /** Rolls everything back, refused by `err`: a step threw, the commit failed, or a cancel was asked for. */
     const fail = (err: unknown, outcome: 'failed' | 'cancelled' = 'failed'): void => {
       const rolling = performance.now()
+      waitingFor = null
       letGo()
       try {
         if (db.inTransaction) db.exec('ROLLBACK')
@@ -422,6 +443,55 @@ export class WriteLine implements WriteLinePort {
       fail(new Error(LONG_WRITE_CANCELLED), 'cancelled')
       return true
     }
+    /** The write waits for work elsewhere, which `finish` can't run to its end in its task: it rolls back, as at a cancel. */
+    const stoppedWaiting = (): void => {
+      fail(new Error(LONG_WRITE_CANCELLED), 'cancelled')
+    }
+    /** Whether the write waits for work elsewhere: no slice runs, and with `rest` it rolls back. */
+    const stillWaiting = (rest: boolean): boolean => {
+      if (waitingFor === null) return false
+      if (rest) stoppedWaiting()
+      return true
+    }
+    /** The steps run until `share` ms have passed since `start`, they end, or one waits: where they stopped. */
+    const drive = (start: number, share: number): IteratorResult<number | WriteWait, T> => {
+      let r = steps.steps.next()
+      while (r.done !== true && typeof r.value === 'number' && performance.now() - start < share) {
+        done = r.value
+        r = steps.steps.next()
+      }
+      if (r.done !== true && typeof r.value === 'number') done = r.value
+      return r
+    }
+    /**
+     * A step yielded work it waits for: its count is told as the work tells
+     * it, and the next slice runs once the work settled, however it did. With
+     * `rest` there is no waiting, and the write rolls back.
+     */
+    const waitFor = (wait: WriteWait, rest: boolean): void => {
+      if (rest) {
+        stoppedWaiting()
+        return
+      }
+      waitingFor = wait
+      wait.told?.((n) => {
+        if (waitingFor !== wait) return
+        done = n
+        report(false)
+      })
+      const resume = (): void => {
+        if (waitingFor !== wait) return
+        waitingFor = null
+        if (this.running === run) run.tick(false)
+      }
+      void wait.settled.then(resume, resume)
+    }
+    /** After a slice that left steps to run: its count told, then the wait its last step asked for, or `next`, the slice after it. */
+    const goOn = (stoppedAt: number | WriteWait, rest: boolean, next: () => void): void => {
+      report(false)
+      if (typeof stoppedAt !== 'number') waitFor(stoppedAt, rest)
+      else if (!rest) next()
+    }
     /**
      * The steps ended: a cancel the last slice took rolls the write back
      * (null); otherwise their answer, its count at its total, with no cancel
@@ -446,22 +516,15 @@ export class WriteLine implements WriteLinePort {
         run.scheduled = this.pauseMs > 0 ? { timeout: setTimeout(() => { run.tick(false) }, this.pauseMs) } : { immediate: setImmediate(() => { run.tick(false) }) }
       }
       if (ended === null) {
-        if (cancelledNow()) return
+        // A cancel first; a write that waits runs no slice, and is reached here by `finish` alone.
+        if (cancelledNow() || stillWaiting(rest)) return
         const start = performance.now()
         // Steps for what the slice has left once its change set is paid for,
         // and a little at least.
         const share = rest ? Infinity : Math.max(Math.min(STEPS_LEAST_MS, this.sliceMs), this.sliceMs - lastChanged)
-        let r: IteratorResult<number, T>
+        let r: IteratorResult<number | WriteWait, T>
         try {
-          r = asCaller(() => {
-            let r = steps.steps.next()
-            while (r.done !== true && performance.now() - start < share) {
-              done = r.value
-              r = steps.steps.next()
-            }
-            return r
-          })
-          if (r.done !== true) done = r.value
+          r = asCaller(() => drive(start, share))
           // What the slice wrote is asked to be saved, and told to the windows, as a call's writes are.
           const at = performance.now()
           asCaller(() => { hooks.changed() })
@@ -472,9 +535,8 @@ export class WriteLine implements WriteLinePort {
         }
         sliceRan(start)
         if (r.done !== true) {
-          report(false)
-          if (rest) return
-          next(); return
+          goOn(r.value, rest, next)
+          return
         }
         ended = stepsEnded(r.value)
         if (ended === null) return

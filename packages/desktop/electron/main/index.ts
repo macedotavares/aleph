@@ -538,6 +538,7 @@ function bootstrap(): void {
     // No window of the app's (a window's id is never negative): each window reads again what it shows, and the write moves no role.
     asNoWindow: (fn) => asWindow(-1, fn),
     announce: notifyGraphChanged,
+    jobs: () => workspaceJobs,
     windows: () => BrowserWindow.getAllWindows(),
   })
   startWritingMode()

@@ -96,6 +96,7 @@ function rig(appName: string, env: Record<string, string>, actor: Actor | null =
         writesFiles: () => true,
         asNoWindow: (fn) => fn(),
         announce: () => undefined,
+        jobs: () => null,
         windows: () => windows,
         ...more,
       })

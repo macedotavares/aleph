@@ -8,7 +8,7 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { joinFolder, splitText } from '@aleph/org'
 import { ana, anaDesktop } from '../../../../relay/src/test-support/parties.js'
 import { withIndex } from '../../../test-support/with-index.js'
@@ -27,6 +27,7 @@ const roots: string[] = []
 const documents: SharedDocument[] = []
 
 afterEach(() => {
+  vi.restoreAllMocks()
   for (const document of documents.splice(0)) document.close()
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
 })
@@ -89,6 +90,7 @@ function shared(ctx: Ctx): Setup {
   }
   const projection = new Projection({
     ctx: () => lined,
+    node: TRIP,
     document,
     passing: (fn) => touched.passing(fn),
     asNoWindow: (fn) => {
@@ -225,7 +227,7 @@ describe('an edit another path made (D42)', () => {
       s.projection.mark(s.takeOther())
       // Meanwhile another path writes the row from the text the index held.
       updateBlock(s.ctx, FERRY, 'Reserve the ferry', null, { labels: 'keep' })
-      s.projection.reconcile(s.touched.drain())
+      await s.projection.reconcile(s.touched.drain())
       expect(s.document.rowContent(FERRY, labelsOf(s.ctx.db))).toBe('Reserve the ferry at dawn')
       // The merge is this computer's own operations, handed on to be sent and shown.
       expect(s.merged).toHaveLength(1)
@@ -248,7 +250,7 @@ describe('an edit another path made (D42)', () => {
       s.touched.passing(() => asSharing(s.ctx.db, () => updateBlock(s.ctx, PACK, 'Pack every map', null, { labels: 'keep' })))
       s.other.setTextFrom(MAPS, 'The old harbour map', null)
       s.takeOther()
-      s.projection.reconcile(null)
+      await s.projection.reconcile(null)
       await s.projection.flush()
       // The edited row holds both changes; the row nobody edited here takes the document's text.
       expect(s.text(PACK)).toBe('Pack every map and the tent')
@@ -258,12 +260,190 @@ describe('an edit another path made (D42)', () => {
     })
   })
 
+  // docs/plans/shared-node.md, step 6: the fork is of the whole document, 240 to 740 ms at 10,000 rows.
+  it('is written where the document stands, with no fork of it, when the row is as the index was given it', async () => {
+    await run(async (s) => {
+      // Another member's words in another row moved the document past the point this row was written at.
+      s.other.setTextFrom(MAPS, 'The old harbour map', null)
+      s.projection.mark(s.takeOther())
+      await s.projection.flush()
+      const merges = vi.spyOn(s.document, 'setTextFrom')
+      updateBlock(s.ctx, FERRY, 'Reserve the ferry', null, { labels: 'keep' })
+      await s.projection.reconcile(s.touched.drain())
+      expect(merges.mock.calls).toEqual([[FERRY, 'Reserve the ferry', null]])
+      expect(s.document.rowContent(FERRY, labelsOf(s.ctx.db))).toBe('Reserve the ferry')
+      expect(s.document.rowContent(MAPS, labelsOf(s.ctx.db))).toBe('The old harbour map')
+      // A row a member changed since its write is merged at that write, as before.
+      s.other.setTextFrom(PACK, 'Pack the maps and the tent', null)
+      s.projection.mark(s.takeOther())
+      updateBlock(s.ctx, PACK, 'Pack every map', null, { labels: 'keep' })
+      await s.projection.reconcile(s.touched.drain())
+      expect(merges.mock.calls.at(-1)?.[2]).not.toBeNull()
+      expect(s.document.rowContent(PACK, labelsOf(s.ctx.db))).toBe('Pack every map and the tent')
+    })
+  })
+
   it('that changed nothing makes no operation', async () => {
     await run(async (s) => {
-      s.projection.reconcile([FERRY])
+      await s.projection.reconcile([FERRY])
       expect(s.merged).toEqual([])
       await s.projection.flush()
       expect(s.text(FERRY)).toBe('Book the ferry')
+    })
+  })
+})
+
+// docs/plans/shared-node.md, step 6: a start wrote every row again, 720 ms at 10,000 rows.
+describe('the point of the last pass that left no row waiting', () => {
+  /** Whether the document changed no row's text since the point kept beside it, up to which the index was given every text. */
+  const settled = (s: Setup): boolean => {
+    const kept = s.document.meta('settled')
+    return kept !== null && s.document.changedSince(JSON.parse(kept) as ReturnType<SharedDocument['point']>)?.length === 0
+  }
+
+  it('lets a start read the index alone: no text of the document, and an edit made while closed still merged', async () => {
+    await run(async (s) => {
+      // The build kept the point: the index held every text the document was built from.
+      expect(settled(s)).toBe(true)
+      const reads = vi.spyOn(s.document, 'rowContent')
+      const before = s.document.version()
+      await s.projection.reconcile(null)
+      expect(reads).not.toHaveBeenCalled()
+      expect(s.merged).toEqual([])
+      expect(s.projection.waiting).toBe(false)
+      expect(s.document.gainedSince(before)).toBe(false)
+      expect(settled(s)).toBe(true)
+      // The file was edited while Aleph was closed: the one row whose text is not the one last written is read and merged.
+      s.touched.passing(() => asSharing(s.ctx.db, () => updateBlock(s.ctx, PACK, 'Pack every map', null, { labels: 'keep' })))
+      await s.projection.reconcile(null)
+      expect(new Set(reads.mock.calls.map(([id]) => id))).toEqual(new Set([PACK]))
+      expect(s.merged).toHaveLength(1)
+      expect(s.document.rowContent(PACK, labelsOf(s.ctx.db))).toBe('Pack every map')
+      await s.projection.flush()
+      expect(s.text(PACK)).toBe('Pack every map')
+      expect(settled(s)).toBe(true)
+    })
+  })
+
+  it('is behind a document that took words no pass wrote, and the start then reads the document for those rows alone', async () => {
+    await run(async (s) => {
+      // A record was saved and the app stopped before its pass. A member's card came too, which is no row's text.
+      s.other.setTextFrom(MAPS, 'The old harbour map', null)
+      s.takeOther()
+      expect(settled(s)).toBe(false)
+      const reads = vi.spyOn(s.document, 'rowContent')
+      await s.projection.reconcile(null)
+      expect(reads.mock.calls.map(([id]) => id)).toEqual([MAPS])
+      vi.restoreAllMocks()
+      expect(s.projection.waiting).toBe(true)
+      expect(settled(s)).toBe(false)
+      await s.projection.flush()
+      expect(s.text(MAPS)).toBe('The old harbour map')
+      // The pass left no row waiting, in a run whose check is done.
+      expect(settled(s)).toBe(true)
+      expect(s.merged).toEqual([])
+    })
+  })
+
+  it('lost, or of another document, leaves the start to compare every row', async () => {
+    await run(async (s) => {
+      s.other.setTextFrom(MAPS, 'The old harbour map', null)
+      s.takeOther()
+      for (const kept of [null, JSON.stringify([{ peer: '99', counter: 4 }])]) {
+        s.document.setMeta('settled', kept)
+        const reads = vi.spyOn(s.document, 'rowContent')
+        await s.projection.reconcile(null)
+        expect(new Set(reads.mock.calls.map(([id]) => id)).size).toBeGreaterThan(3)
+        vi.restoreAllMocks()
+        expect(s.projection.waiting).toBe(true)
+      }
+      await s.projection.flush()
+      expect(s.text(MAPS)).toBe('The old harbour map')
+      expect(settled(s)).toBe(true)
+    })
+  })
+
+  it('is not kept by a pass before the run’s check, and moves with each pass after it', async () => {
+    await run(async (s) => {
+      s.other.setTextFrom(FERRY, 'Book the ferry at dawn', null)
+      s.projection.mark(s.takeOther())
+      await s.projection.flush()
+      expect(s.text(FERRY)).toBe('Book the ferry at dawn')
+      // The rows were not checked yet in this run: an edit made while closed may still wait in the index.
+      expect(settled(s)).toBe(false)
+      await s.projection.reconcile(null)
+      expect(settled(s)).toBe(true)
+      s.other.setTextFrom(PACK, 'Pack the maps and the tent', null)
+      s.projection.mark(s.takeOther())
+      expect(settled(s)).toBe(false)
+      await s.projection.flush()
+      expect(settled(s)).toBe(true)
+    })
+  })
+
+  it('is kept at once for rows made a moment ago, which wait for no check', async () => {
+    await run(async (s) => {
+      s.projection.trust()
+      s.other.setTextFrom(PACK, 'Pack the maps and the tent', null)
+      s.projection.mark(s.takeOther())
+      await s.projection.flush()
+      expect(s.text(PACK)).toBe('Pack the maps and the tent')
+      expect(settled(s)).toBe(true)
+    })
+  })
+
+  it('is forgotten when a row’s write is refused: the other rows are written, the pass is noted, and the next start compares every row', async () => {
+    await run(async (s) => {
+      await s.projection.reconcile(null)
+      s.ctx.db.exec(`CREATE TEMP TRIGGER refuse_one BEFORE UPDATE OF content ON blocks WHEN NEW.id = '${PACK}' BEGIN SELECT RAISE(ABORT, 'refused'); END`)
+      s.other.setTextFrom(PACK, 'Pack the maps and the tent', null)
+      s.other.setTextFrom(FERRY, 'Book the ferry at dawn', null)
+      s.projection.mark(s.takeOther())
+      await s.projection.flush()
+      expect(s.text(FERRY)).toBe('Book the ferry at dawn')
+      expect(s.text(PACK)).toBe('Pack the maps')
+      expect(s.ran).toContain('failed')
+      expect(s.document.meta('settled')).toBeNull()
+      expect(s.projection.waiting).toBe(false)
+      // The next start's check finds the row, and writes it once nothing refuses it.
+      s.ctx.db.exec('DROP TRIGGER temp.refuse_one')
+      await s.projection.reconcile(null)
+      await s.projection.flush()
+      expect(s.text(PACK)).toBe('Pack the maps and the tent')
+      expect(settled(s)).toBe(true)
+    })
+  })
+})
+
+describe('a pass of many rows', () => {
+  it('writes for 20 ms, leaves the rest to the next turn of the write line, and tells the windows once', async () => {
+    await run(async (s) => {
+      s.projection.trust()
+      for (const [id, text] of [
+        [FERRY, 'Book the ferry at dawn'],
+        [PACK, 'Pack the maps and the tent'],
+        [MAPS, 'The old harbour map'],
+      ] as const)
+        s.other.setTextFrom(id, text, null)
+      s.projection.mark(s.takeOther())
+      // A clock on which every row takes longer than a pass has.
+      let now = 0
+      vi.spyOn(performance, 'now').mockImplementation(() => (now += 25))
+      const kept = s.document.meta('settled')
+      const turns: Array<string | null> = []
+      const turn = s.ctx.line?.turn.bind(s.ctx.line)
+      if (s.ctx.line === undefined || turn === undefined) throw new Error('the test has no write line')
+      s.ctx.line.turn = (go) => {
+        // What the point was before each pass: only the last one moves it.
+        turns.push(s.document.meta('settled'))
+        return turn(go)
+      }
+      await s.projection.flush()
+      vi.restoreAllMocks()
+      expect(turns).toEqual([kept, kept, kept])
+      expect(s.ran.filter((what) => what === 'announce')).toHaveLength(1)
+      expect([s.text(FERRY), s.text(PACK), s.text(MAPS)]).toEqual(['Book the ferry at dawn', 'Pack the maps and the tent', 'The old harbour map'])
+      expect(s.document.meta('settled')).toBe(JSON.stringify(s.document.point()))
     })
   })
 })

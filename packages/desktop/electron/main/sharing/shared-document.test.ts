@@ -191,6 +191,102 @@ describe('an update that is taken', () => {
   })
 })
 
+describe('a snapshot taken by a document that holds nothing', () => {
+  // docs/plans/shared-node.md, step 6: a member who joins takes the node's first checkpoint whole.
+  it('becomes the document with no row told, under this copy’s own peer, and takes what comes after as any other does', () => {
+    const owner = seeded(1n)
+    const root = mkdtempSync(join(tmpdir(), 'aleph-shared-document-'))
+    roots.push(root)
+    const joined = openSharedDocument(join(root, 'doc.db'), 2n)
+    expect(joined.size()).toBe(0)
+    expect(joined.take(owner.snapshot())).toEqual([])
+    expect(joined.size()).toBe(owner.size())
+    expect(joined.changedSince(owner.point())).toEqual([])
+    expect(joined.rowContent(rowId(1), labelOf)).toBe(owner.rowContent(rowId(1), labelOf))
+    expect(joined.children(NODE)).toEqual(owner.children(NODE))
+    // The owner's next words name their row, as an update to any document does.
+    const before = owner.version()
+    owner.setTextFrom(rowId(0), 'Book the ferry at dawn', null)
+    expect(joined.take(owner.updatesSince(before))).toEqual([rowId(0)])
+    // This copy's own words are its own peer's operations.
+    expect(joined.peer).toBe('2')
+    const mine = joined.version()
+    expect(joined.setTextFrom(rowId(3), 'Our own words', null)).toBe('2')
+    expect(peersIn(joined.updatesSince(mine))).toEqual(['2'])
+    // The store holds it: the same document after a close.
+    const point = joined.point()
+    joined.close()
+    const again = openSharedDocument(join(root, 'doc.db'), 2n)
+    open.push(again)
+    expect(again.changedSince(point)).toEqual([])
+    expect(again.rowContent(rowId(0), labelOf)).toBe('Book the ferry at dawn')
+    expect(again.rowContent(rowId(3), labelOf)).toBe('Our own words')
+  })
+
+  // A checkpoint covers no record typed while it was cut: such a record has a lower number and reaches a joiner first.
+  it('takes with it the records that came before it and waited for it, in memory or kept by a save, and names their rows', () => {
+    const owner = seeded(1n)
+    const snapshot = owner.snapshot()
+    const before = owner.version()
+    owner.setTextFrom(rowId(0), 'Book the ferry at dawn', null)
+    const first = owner.updatesSince(before)
+    const then = owner.version()
+    owner.setTextFrom(rowId(3), 'Typed while it was cut', null)
+    const second = owner.updatesSince(then)
+    const joined = newDocument(2n)
+    expect(joined.take(first)).toEqual([])
+    joined.save()
+    expect(joined.take(second)).toEqual([])
+    expect(joined.size()).toBe(0)
+    expect(joined.take(snapshot)).toEqual([rowId(0), rowId(3)].sort())
+    expect(joined.rowContent(rowId(0), labelOf)).toBe('Book the ferry at dawn')
+    expect(joined.rowContent(rowId(3), labelOf)).toBe('Typed while it was cut')
+    expect(joined.changedSince(owner.point())).toEqual([])
+  })
+
+  it('is merged by a document that holds rows already, which names the rows it changed', () => {
+    const owner = seeded(1n)
+    const other = copyOf(owner, 2n)
+    owner.setTextFrom(rowId(0), 'Book the ferry at dawn', null)
+    expect(other.take(owner.snapshot())).toEqual([rowId(0)])
+    expect(other.rowContent(rowId(0), labelOf)).toBe('Book the ferry at dawn')
+  })
+
+  it('leaves an empty document empty when its bytes are no snapshot', () => {
+    const empty = newDocument(2n)
+    expect(() => empty.take(new Uint8Array([1, 2, 3]))).toThrow(/./)
+    expect(empty.size()).toBe(0)
+    // An update is imported as before: its rows are told.
+    const owner = seeded(1n)
+    expect(empty.take(owner.updatesSince(newDocument(3n).version()))).not.toEqual([])
+    expect(empty.size()).toBe(owner.size())
+  })
+})
+
+describe('the rows a document changed since a point', () => {
+  it('are none where it stands still or took a member’s card, the rows whose text changed after it, and unknown for another document’s point', () => {
+    const document = seeded(1n)
+    const other = copyOf(document, 2n)
+    const at = document.point()
+    expect(document.changedSince(at)).toEqual([])
+    // A point kept as text beside the document, as the projection keeps its own.
+    const text = JSON.stringify(at)
+    const kept = JSON.parse(text) as typeof at
+    expect(document.changedSince(kept)).toEqual([])
+    const before = document.version()
+    other.setMember(card('bea'))
+    document.take(other.updatesSince(before))
+    expect(document.changedSince(kept)).toEqual([])
+    document.setTextFrom(rowId(3), 'Our own words', null)
+    other.setTextFrom(rowId(0), 'Book the ferry at dawn', null)
+    document.take(other.updatesSince(before))
+    expect(document.changedSince(kept)).toEqual([rowId(0), rowId(3)].sort())
+    expect(document.changedSince(document.point())).toEqual([])
+    expect(document.changedSince([{ peer: '99', counter: 4 }])).toBeNull()
+    expect(newDocument(3n).changedSince(kept)).toBeNull()
+  })
+})
+
 describe('one device’s operations (D7)', () => {
   it('leave as updates that name one Loro peer each, and rebuild the document elsewhere', () => {
     const document = seeded(1n)
