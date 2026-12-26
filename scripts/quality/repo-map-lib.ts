@@ -25,8 +25,11 @@ export interface Ranked {
 export const AREAS: ReadonlyArray<{ prefix: string; top: number }> = [
   { prefix: 'packages/shared', top: 50 },
   { prefix: 'packages/org', top: 40 },
+  { prefix: 'packages/identity', top: 25 },
   { prefix: 'packages/api', top: 15 },
+  { prefix: 'packages/relay', top: 15 },
   { prefix: 'packages/embeddings', top: 15 },
+  { prefix: 'packages/export', top: 10 },
   { prefix: 'packages/desktop/electron/main', top: 60 },
   { prefix: 'packages/desktop/src', top: 60 },
 ]

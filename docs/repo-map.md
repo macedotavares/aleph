@@ -107,6 +107,36 @@ Showing 40 of 146, most imported first.
 - `monthFile` (function) packages/org/src/folder.ts, 3 files
 - `parseFragment` (function) packages/org/src/fragment.ts, 3 files
 
+## packages/identity
+
+Showing 25 of 127, most imported first.
+
+- `canonicalJson` (function) packages/identity/src/canonical-json.ts, 12 files
+- `isPublicKey` (function) packages/identity/src/shapes.ts, 11 files
+- `publicKeyOf` (function) packages/identity/src/keys.ts, 11 files
+- `isRecord` (function) packages/identity/src/shapes.ts, 8 files
+- `signAs` (function) packages/identity/src/statements.ts, 8 files
+- `signingBytes` (function) packages/identity/src/shapes.ts, 8 files
+- `Secret` (class) packages/identity/src/secret.ts, 5 files
+- `checkSignedProfile` (function) packages/identity/src/profile.ts, 5 files
+- `digestOf` (function) packages/identity/src/shapes.ts, 5 files
+- `signBytes` (function) packages/identity/src/keys.ts, 5 files
+- `verifyStatement` (function) packages/identity/src/statements.ts, 5 files
+- `checkSigned` (function) packages/identity/src/statements.ts, 4 files
+- `makeDeviceStatement` (function) packages/identity/src/statements.ts, 4 files
+- `requestWordOf` (function) packages/identity/src/recovery.ts, 4 files
+- `roleOf` (function) packages/identity/src/shared-node.ts, 4 files
+- `AuthoredKind` (interface) packages/identity/src/acts-for.ts, 3 files
+- `PURPOSES` (const) packages/identity/src/shapes.ts, 3 files
+- `PartyName` (type) packages/identity/src/vector-parties.ts, 3 files
+- `VectorParty` (interface) packages/identity/src/vector-check.ts, 3 files
+- `at` (const) packages/identity/src/vector-parties.ts, 3 files
+- `bodyOf` (function) packages/identity/src/shapes.ts, 3 files
+- `broken` (const) packages/identity/src/vector-parties.ts, 3 files
+- `checkActsFor` (function) packages/identity/src/acts-for.ts, 3 files
+- `checkAuthored` (function) packages/identity/src/acts-for.ts, 3 files
+- `keys` (const) packages/identity/src/vector-parties.ts, 3 files
+
 ## packages/api
 
 Showing 15 of 64, most imported first.
@@ -127,6 +157,26 @@ Showing 15 of 64, most imported first.
 - `html` (function) packages/api/src/pages/html.ts, 3 files
 - `makeBlockTree` (function) packages/api/src/services/block-tree.ts, 3 files
 
+## packages/relay
+
+Showing 15 of 33, most imported first.
+
+- `RelayConfig` (interface) packages/relay/src/config.ts, 2 files
+- `RelayStore` (type) packages/relay/src/store.ts, 2 files
+- `RoomContext` (interface) packages/relay/src/rooms.ts, 2 files
+- `BASELINE_SCHEMA` (const) packages/relay/src/db/schema.ts, 1 file
+- `BASELINE_VERSION` (const) packages/relay/src/db/schema.ts, 1 file
+- `Caller` (interface) packages/relay/src/rooms.ts, 1 file
+- `Hub` (interface) packages/relay/src/session.ts, 1 file
+- `Line` (interface) packages/relay/src/session.ts, 1 file
+- `Refusal` (interface) packages/relay/src/rooms.ts, 1 file
+- `RelayInstance` (interface) packages/relay/src/rooms.ts, 1 file
+- `RoomRow` (interface) packages/relay/src/store.ts, 1 file
+- `Ruled` (type) packages/relay/src/rooms.ts, 1 file
+- `Session` (interface) packages/relay/src/session.ts, 1 file
+- `StoredRecord` (interface) packages/relay/src/store.ts, 1 file
+- `answerFor` (function) packages/relay/src/rooms.ts, 1 file
+
 ## packages/embeddings
 
 Showing 5 of 5, most imported first.
@@ -136,6 +186,21 @@ Showing 5 of 5, most imported first.
 - `Embedder` (interface) packages/embeddings/src/embedder.ts, 2 files
 - `EmbedRole` (type) packages/embeddings/src/embedder.ts, 1 file
 - `ModelSpec` (interface) packages/embeddings/src/models.ts, 1 file
+
+## packages/export
+
+Showing 10 of 10, most imported first.
+
+- `DocBlock` (type) packages/export/src/types.ts, 3 files
+- `ExportDocument` (interface) packages/export/src/types.ts, 3 files
+- `InlineRun` (interface) packages/export/src/types.ts, 3 files
+- `ExportNode` (interface) packages/export/src/types.ts, 2 files
+- `ExportRow` (interface) packages/export/src/types.ts, 2 files
+- `RunMark` (type) packages/export/src/types.ts, 2 files
+- `Numbered` (interface) packages/export/src/types.ts, 1 file
+- `readDocument` (function) packages/export/src/read.ts, 1 file
+- `toDocx` (function) packages/export/src/word.ts, 1 file
+- `toMarkdown` (function) packages/export/src/markdown.ts, 1 file
 
 ## packages/desktop/electron/main
 

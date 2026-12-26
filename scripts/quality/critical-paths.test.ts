@@ -64,6 +64,19 @@ const BUILT: { words: string; tests: string[] }[] = [
     words: 'every write of the relay',
     tests: ['packages/relay/src/relay.test.ts', 'packages/relay/src/limits.test.ts', 'packages/relay/src/store.test.ts'],
   },
+  {
+    words: "a shared node's changes",
+    tests: [
+      'packages/identity/src/sealed-change.test.ts',
+      'packages/identity/src/shared-node.test.ts',
+      'packages/identity/src/box.test.ts',
+      `${main}/sharing/envelope.test.ts`,
+      `${main}/sharing/leak.test.ts`,
+      `${main}/sharing/two-members.test.ts`,
+      `${main}/sharing/projection.test.ts`,
+      `${main}/services/shared-guard.test.ts`,
+    ],
+  },
 ]
 
 /** A path not built yet: the words CLAUDE.md uses, and the file name that would show its first code. */
