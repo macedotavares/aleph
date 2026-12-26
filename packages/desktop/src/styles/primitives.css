@@ -1012,6 +1012,7 @@
 
 .outline-item-row:hover > .btn.published-mark,
 .hoist-title-wrapper:hover .btn.published-mark,
+.section-title-wrapper:hover > .btn.published-mark,
 .btn.published-mark:hover,
 .btn.published-mark:focus-visible,
 .btn.published-mark.is-changed {
@@ -1305,6 +1306,33 @@
 .hoist-title-morph:has(> .quote-page-mark--title) > .published-mark {
   vertical-align: middle;
   margin: 0 0 0 var(--space-2);
+}
+
+/* A day's heading in the continuous Calendar is the day's row: the mark
+   stands at its end as on any row, centred on the heading's line from the
+   heading's own metrics, then lowered to its figures' middle, as today's
+   marker beside the name is. */
+.outline-item-row.is-day-heading > .published-mark {
+  margin-top: calc(var(--type-day-heading-size) * (var(--type-heading-leading) / 2 + var(--font-title-figures-drop)) - 10px);
+}
+
+/* A year's, a month's or a day's own page: the mark follows the title's
+   text on its first line, after today's marker when the day is today, as on
+   a hoisted page's title, and from the same metrics, since the two titles
+   share their face, size and line. The line flows as one row while the mark
+   is there; today's keeps its own gap to its marker. */
+.section-title-wrapper:has(> .published-mark) {
+  display: flex;
+  align-items: flex-start;
+}
+
+.section-title-wrapper:not(.is-today):has(> .published-mark) {
+  column-gap: var(--space-3);
+}
+
+.section-title-wrapper > .published-mark {
+  flex: none;
+  margin-top: calc(var(--type-title-size) * (var(--type-title-leading) / 2 + var(--font-title-figures-drop)) - 10px);
 }
 
 /* ──────────────────────────────────────────────────────────────────────────

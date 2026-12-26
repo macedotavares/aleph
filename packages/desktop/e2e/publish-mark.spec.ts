@@ -6,7 +6,10 @@
 // from the pixels in both themes. A press opens the dialog on the node. It
 // arrives by a fade over `base` and leaves by one over `quick`, which reduced
 // motion keeps at `quick`. A second computer on the folder draws it from the
-// file while the instance doesn't answer. The instance is the test's own
+// file while the instance doesn't answer. A published day carries it wherever
+// the day itself is drawn: its page's title, its heading in the continuous
+// Calendar and its row in its month, each centred on its line's digits, and
+// on none of its rows. The instance is the test's own
 // (`test-support/scratch-instance.ts`), started once, emptied before each
 // test and stopped by its pid at the end. Every name and title is invented.
 
@@ -31,6 +34,7 @@ import {
   toastOf,
   typeAtEnd,
 } from './publishing.js'
+import { CALENDAR_NOW, MONTHS, continuous, dated, dayName, madeDay, pad } from './calendar-days.js'
 import { editorOf, rowOf } from './rows.js'
 import { gotoSection, launchPeer, launchWith, workspaceText, type Workspace } from './workspace.js'
 
@@ -75,6 +79,47 @@ const marked = (domain: string): string =>
   `*** Shared shelf\n${drawer(SHELF, `:PUBLISHED: ${domain}\n`)}` +
   `*** Elsewhere\n${drawer(ELSEWHERE)}` +
   `**** [[id:${SHELF}][Shared shelf]]\n`
+
+const CALENDAR = '00000000-0000-0000-0000-000000000003'
+/** Today on the app's clock, the 18th, published, with today's marker beside its name. */
+const TODAY = id(7)
+/** The 17th, published, with no marker. */
+const DAY_BEFORE = id(8)
+/** The 16th, not published. */
+const UNMARKED_DAY = id(9)
+/** A row on each of the three days. */
+const ON_TODAY = id(10)
+const ON_DAY_BEFORE = id(11)
+const ON_UNMARKED_DAY = id(12)
+/** The days' month, published too, so its own page's title carries the mark. */
+const MONTH = id(13)
+
+/** A day's datetree heading, `offset` days from the app's today. */
+const dayHeading = (offset: number): string => {
+  const t = dated(offset)
+  return `***** ${t.y}-${pad(t.m)}-${pad(t.d)} ${t.weekday}\n`
+}
+
+/** Three days of one month in the Calendar, two of them and the month published. */
+const publishedDays = (domain: string): string => {
+  const t = dated(0)
+  return (
+    `* Root\n${drawer(ROOT)}` +
+    `** Home\n${drawer(HOME)}` +
+    `** Calendar\n${drawer(CALENDAR)}` +
+    `*** ${t.y}\n` +
+    `**** ${t.y}-${pad(t.m)} ${present(MONTHS[t.m - 1])}\n${drawer(MONTH, `:PUBLISHED: ${domain}\n`)}` +
+    `${dayHeading(-2)}${drawer(UNMARKED_DAY)}` +
+    `****** Mended the gate\n${drawer(ON_UNMARKED_DAY)}` +
+    `${dayHeading(-1)}${drawer(DAY_BEFORE, `:PUBLISHED: ${domain}\n`)}` +
+    `****** A walk by the canal\n${drawer(ON_DAY_BEFORE)}` +
+    `${dayHeading(0)}${drawer(TODAY, `:PUBLISHED: ${domain}\n`)}` +
+    `****** Seed potatoes in\n${drawer(ON_TODAY)}`
+  )
+}
+
+/** The day's number as its name shows it, the digits its mark is read against. */
+const dayDigits = (offset: number): string => String(dated(offset).d)
 
 const main = (page: Page): Locator => page.locator('.app-main:not(.app-main--side)')
 /** The mark on `of`'s first row in the main pane. */
@@ -341,6 +386,104 @@ test.describe('the published mark', () => {
       } finally {
         await peer.close()
       }
+    } finally {
+      await ws.close()
+    }
+  })
+
+  test('5. a published day draws it on its page’s title, its heading in the continuous Calendar and its row in its month, centred in both themes, and on none of its rows', async () => {
+    const ws = await launchWith(publishedDays(instance.domain), { env: envFor(instance), now: CALENDAR_NOW })
+    const { page } = ws
+    const title = main(page).locator('.section-title')
+    const onTitle = main(page).locator('.section-title-wrapper > .published-mark')
+    const step = (name: string) => main(page).locator('.calendar-nav').getByRole('button', { name, exact: true }).click()
+    try {
+      // Today's page, its marker and then the mark after its name; no row on it has one.
+      await expect(title).toHaveText(dayName(0))
+      await expect(main(page).locator(`.outline-item-row[data-row-block-id="${ON_TODAY}"]`)).toBeVisible()
+      await expect(main(page).locator('.section-title-wrapper > .today-marker')).toBeVisible()
+      await expect(onTitle).toBeVisible()
+      await expect(onTitle).not.toHaveClass(/is-arriving/)
+      await expect(onTitle).toHaveAttribute('aria-label', 'Published')
+      await expect(main(page).locator('.outline-item-row .published-mark')).toHaveCount(0)
+      await page.mouse.move(2, 2)
+      for (const theme of THEMES) {
+        await setTheme(page, theme)
+        await holdCentred(page, 'on today’s page', theme, onTitle, title, dayDigits(0))
+      }
+      await setTheme(page, 'light')
+
+      // The day before, published, with no marker; the day before that, not published, shows none.
+      await step('Previous day')
+      await expect(title).toHaveText(dayName(-1))
+      await expect(onTitle).toBeVisible()
+      await page.mouse.move(2, 2)
+      for (const theme of THEMES) {
+        await setTheme(page, theme)
+        await holdCentred(page, 'on a day’s page', theme, onTitle, title, dayDigits(-1))
+      }
+      await setTheme(page, 'light')
+      await step('Previous day')
+      await expect(title).toHaveText(dayName(-2))
+      await expect(main(page).locator(`.outline-item-row[data-row-block-id="${ON_UNMARKED_DAY}"]`)).toBeVisible()
+      await expect(onTitle).toHaveCount(0)
+      // Back on a published day, its mark stands at once, as on any page that opens: no fade.
+      await step('Next day')
+      await expect(title).toHaveText(dayName(-1))
+      await expect(onTitle).toBeVisible()
+      await expect(onTitle).not.toHaveClass(/is-arriving/)
+
+      // The month's page: its own title's mark, and each published day's row, at the row's end.
+      const month = `${present(MONTHS[dated(0).m - 1])} ${String(dated(0).y)}`
+      await main(page)
+        .locator('.breadcrumb-bar .crumb', { hasText: present(MONTHS[dated(0).m - 1]) })
+        .first()
+        .click()
+      await expect(title).toHaveText(month)
+      await expect(onTitle).toBeVisible()
+      const dayRow = (of: string) => main(page).locator(`.outline-item-row[data-row-block-id="${of}"]`)
+      await expect(dayRow(DAY_BEFORE).locator('> .published-mark')).toBeVisible()
+      await expect(dayRow(TODAY).locator('> .published-mark')).toBeVisible()
+      await expect(dayRow(UNMARKED_DAY)).toBeVisible()
+      await expect(dayRow(UNMARKED_DAY).locator('.published-mark')).toHaveCount(0)
+      await expect(main(page).locator('.outline-item-row .published-mark')).toHaveCount(2)
+      await page.mouse.move(2, 2)
+      for (const theme of THEMES) {
+        await setTheme(page, theme)
+        await holdCentred(page, 'on a month’s page', theme, onTitle, title, String(dated(0).y))
+        await holdCentred(
+          page,
+          'on a day’s row in its month',
+          theme,
+          dayRow(DAY_BEFORE).locator('> .published-mark'),
+          dayRow(DAY_BEFORE).locator('.calendar-label'),
+          dayDigits(-1),
+        )
+      }
+      await setTheme(page, 'light')
+
+      // The continuous Calendar, from today's page: each published day's heading, and none of the rows under it.
+      await step('Today')
+      await expect(title).toHaveText(dayName(0))
+      await continuous(page)
+      const headingMark = (offset: number) => madeDay(page, offset).locator('> .outline-item-row > .published-mark')
+      const headingLabel = (offset: number) => madeDay(page, offset).locator('.day-heading-label').first()
+      await expect(madeDay(page, 0).locator('.today-marker')).toBeVisible()
+      await expect(headingMark(0)).toBeVisible()
+      await expect(headingMark(0)).not.toHaveClass(/is-arriving/)
+      await expect(headingMark(-1)).toBeVisible()
+      await expect(madeDay(page, -2).locator('.published-mark')).toHaveCount(0)
+      for (const row of [ON_TODAY, ON_DAY_BEFORE]) {
+        await expect(main(page).locator(`.outline-item-row[data-row-block-id="${row}"]`)).toBeVisible()
+        await expect(main(page).locator(`.outline-item-row[data-row-block-id="${row}"] .published-mark`)).toHaveCount(0)
+      }
+      await page.mouse.move(2, 2)
+      for (const theme of THEMES) {
+        await setTheme(page, theme)
+        await holdCentred(page, 'on today’s heading', theme, headingMark(0), headingLabel(0), dayDigits(0))
+        await holdCentred(page, 'on a day’s heading', theme, headingMark(-1), headingLabel(-1), dayDigits(-1))
+      }
+      await setTheme(page, 'light')
     } finally {
       await ws.close()
     }

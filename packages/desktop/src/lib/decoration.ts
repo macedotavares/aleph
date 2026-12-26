@@ -157,8 +157,9 @@ export interface Decoration {
    * Whether the row shows the published mark, the globe on a node you
    * published (docs/plans/n4-publish.md, D21), drawn when the node's facts
    * name the instance it is published on. On wherever the reference count
-   * is: off for a field's name, a group's head, a day's heading in the
-   * continuous calendar, an unwritten row and the sidebar's rows.
+   * is, off for a field's name, a group's head, an unwritten row and the
+   * sidebar's rows. A day's heading in the continuous calendar has no count
+   * and keeps the mark, since the heading is the day itself.
    */
   published: boolean
   /**
