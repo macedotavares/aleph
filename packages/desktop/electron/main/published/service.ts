@@ -36,8 +36,9 @@ import { Accounts } from './accounts.js'
 import { defaultInstance, domainOf } from './config.js'
 import { addressOf, publishPlan, unpublishPlan } from './dialog.js'
 import { publishedList } from './list.js'
+import { resign, resignPlan, type Resigner } from './resign.js'
 import { send, unpublish, type Call, type Sender } from './send.js'
-import { readRoot } from './store.js'
+import { readRoot, readRoots } from './store.js'
 import { folderOf, PublishedWorkspace } from './workspace.js'
 
 /** The least time between two tellings of the view while a call reports its progress. */
@@ -49,7 +50,7 @@ export interface PublishedOptions {
   dir: string
   /** The open workspace, or null with none open. */
   getCtx: () => Ctx | null
-  identity: Pick<IdentityService, 'withDeviceKey' | 'view' | 'knownRemovals' | 'learnRemovals'>
+  identity: Pick<IdentityService, 'withDeviceKey' | 'view' | 'knownRemovals' | 'learnRemovals' | 'remove' | 'setName'>
   fetch: typeof fetch
   env: Readonly<Record<string, string | undefined>>
   /** The app's clock, in Unix milliseconds. */
@@ -262,14 +263,28 @@ export class PublishedService {
     return publishedList(at.db, { stateOf: (root) => at.keeper.stateOf(root), accountOn }, offset, limit)
   }
 
-  /** `published:resign-plan`: signing again arrives with the plan's step 15, and until then nothing can be read for it. */
-  resignPlan(_device: PublicKeyHex): Promise<PublishingResult<ResignPlan>> {
-    return this.inTurn(() => Promise.resolve(no('unavailable')))
+  /** `published:resign-plan` (4.9): a reconcile, then what `device` published on every instance the person uses, sorted against the notes. */
+  async resignPlan(device: PublicKeyHex): Promise<PublishingResult<ResignPlan>> {
+    const ground = this.ground()
+    if (!ground.ok) return ground
+    const { at, person } = ground.value
+    await at.keeper.reconcile()
+    return this.inWorkspace(at, () => resignPlan(this.resigner(at, person), device))
   }
 
-  /** `published:resign`: as `resignPlan`, and alone, as a publish is. */
-  resign(_device: PublicKeyHex, _choice: ResignChoice, _anyway: boolean): Promise<PublishingResult<ResignOutcome>> {
-    return this.alone(() => Promise.resolve(no('unavailable')))
+  /**
+   * `published:resign` (4.9): alone, as a publish is, after the reconcile that
+   * comes before every write, what `device` published signed again or done as
+   * `choice` says, then its removal. A reconcile after reads what the
+   * instances now hold, so each published node is read again against it.
+   */
+  resign(device: PublicKeyHex, choice: ResignChoice, anyway: boolean): Promise<PublishingResult<ResignOutcome>> {
+    return this.alone(async (at, person, call) => {
+      await at.keeper.reconcile()
+      const done = await this.inWorkspace(at, () => resign(this.resigner(at, person), device, choice, { anyway, call }))
+      if (done.ok) await at.keeper.reconcile()
+      return done
+    })
   }
 
   /** Stops the service and retires its workspace. Answers once the cache is closed. */
@@ -369,6 +384,23 @@ export class PublishedService {
       removed: (device) => removed.has(device),
       card: () => this.card(),
       ...(windowId === undefined ? {} : { asWindow: <T>(write: () => T): T => this.o.asWindow(windowId, write) }),
+    }
+  }
+
+  /** What signing again on `at`'s workspace works with: every instance the person uses, the ones this computer has used and the ones its published nodes name. */
+  private resigner(at: PublishedWorkspace, person: PublicKeyHex): Resigner {
+    const named = readRoots(at.db)
+      .filter((root) => root.author === person)
+      .map((root) => root.domain)
+    return {
+      db: at.db,
+      getCtx: at.getCtx,
+      identity: this.o.identity,
+      clientFor: (domain) => this.accounts.clientFor(domain),
+      author: person,
+      domains: [...new Set([...this.accounts.domains(), ...named])],
+      card: () => this.card(),
+      clock: this.o.clock,
     }
   }
 

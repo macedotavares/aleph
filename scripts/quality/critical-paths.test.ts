@@ -47,6 +47,7 @@ const BUILT: { words: string; tests: string[] }[] = [
       'packages/identity/src/signed-block.test.ts',
       'packages/identity/src/signed-block-vectors.test.ts',
       `${main}/identity/signed-block-vectors.test.ts`,
+      `${main}/published/resign.test.ts`,
       'packages/api/src/services/signed-block-vectors.test.ts',
       'packages/api/src/vectors-routes.test.ts',
     ],
