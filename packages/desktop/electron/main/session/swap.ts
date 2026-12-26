@@ -16,7 +16,7 @@ import { carryLocalState, replaceIndex } from '../open-workspace.js'
 import { droppedBy, heldBy, idsIn } from '../local-state.js'
 import type { Dropped } from '../document/triggers.js'
 import { LOAD_STAMP } from '../org-sync/load-version.js'
-import { holdsBack, readIndexZone, readOrgFileRecords, readOrgFileState } from '../org-file-state.js'
+import { holdsBack, readIndexZone, readOrgFileRecords, readOrgFileState, recordOrgFiles } from '../org-file-state.js'
 import { ORG_FLUSH_DEBOUNCE_MS, type SessionOpen } from './context.js'
 import { installBesideIndex } from './copies.js'
 import { nameRebuilt } from './document.js'
@@ -245,6 +245,10 @@ function saveAfterSwap(s: SessionOpen): void {
     s.dirty = true
     s.saveOrMerge()
   } else {
+    // A computer that doesn't write the files records none at its save, so
+    // the record names the load here, or the next open builds again (#2063);
+    // marked until that save lands.
+    if (!s.role.writing) recordOrgFiles(s.db, new Map(), [], { asked: [], left: [] }, s.indexLoad, undefined, false)
     s.save()
   }
 }
