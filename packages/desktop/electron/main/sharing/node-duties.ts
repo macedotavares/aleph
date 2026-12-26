@@ -187,9 +187,12 @@ async function admit(node: LiveNode, invitation: KeptInvitation, check: Asked): 
   // An invitation answers one request (D33): it is spent in the write that queues its grant.
   invitation.used_by = check.person
   state.pending.push(makeMemberGrant(keys.node, { person: check.person, role: 'edit', at: host.clock() }), forPerson, forDevice)
+  const before = document.version()
   document.setMember(check.card)
   document.save()
   node.save()
+  // The card is this computer's own operation, and the member's later edits stand on it: a window without it would hold them back.
+  node.show(document.updatesSince(before), null)
   host.emit({ kind: 'changed' })
   host.pump(node)
 }

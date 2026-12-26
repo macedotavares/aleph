@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { joinAnswerCard, makeJoinRequest, makeProfile, makeRelayHello, makeWrap, openKeyWrap, sealChange, signProfile } from '@aleph/identity'
 import { joinFolder, sharedFile, splitText } from '@aleph/org'
-import { HOME_BLOCK_ID, ROOT_BLOCK_ID, SHARED_BLOCKS, SHARED_TEXT, SHARED_TEXT_STYLES, hostTimeZone, type SignedProfile } from '@aleph/shared'
+import { HOME_BLOCK_ID, ROOT_BLOCK_ID, SHARED_BLOCKS, SHARED_MEMBERS, SHARED_TEXT, SHARED_TEXT_STYLES, hostTimeZone, type SignedProfile } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
 import type { Device, Key } from '../../../../relay/src/test-support/parties.js'
 import { openDatabase } from '../db/index.js'
@@ -312,6 +312,11 @@ export class TestWindow {
 
   take(update: Uint8Array): void {
     this.doc.import(update)
+  }
+
+  /** The people whose cards this window's copy holds. */
+  members(): string[] {
+    return Object.keys(this.doc.getMap(SHARED_MEMBERS).toJSON() as Record<string, unknown>)
   }
 
   /** The whole document as this window holds it, its keys in order, for a comparison. */

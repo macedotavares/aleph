@@ -125,6 +125,29 @@ describe('two members of one shared node', () => {
     expect(b.notes).toEqual([])
   }, 60_000)
 
+  it('a window the owner opened before Bea joined shows her card and her words', async () => {
+    const a = join('ana', TRIP_WORKSPACE)
+    const b = join('bea', EMPTY_WORKSPACE)
+    expect(await a.service.share(TRIP)).toEqual({ ok: true })
+    await until('the relay holds the room', async () => (await a.service.nodes())[0]?.opened === true)
+    // Ana's window shows the node from the moment it is shared, as the Share window leaves it on screen.
+    const wa = a.window(TRIP)
+    const invited = await a.service.invite(TRIP)
+    if (!invited.ok) throw new Error(`the invitation was refused: ${invited.reason}`)
+    expect(await b.service.join(invited.link)).toEqual({ ok: true })
+    await until('Bea’s index holds the node', () => b.text(MAPS) !== undefined)
+    // Ana's computer wrote Bea's card into the document when it let her in: her window holds it too.
+    await until('Ana’s window holds Bea’s card', () => wa.members().includes(bea.key))
+    const wb = b.window(TRIP)
+    wb.type(PACK, 13, ' and the tent')
+    await until('Ana’s index holds Bea’s words', () => a.text(PACK) === 'Pack the maps and the tent')
+    // Her words stand on the card's operation: a window without it would hold them back.
+    await until('Ana’s window holds Bea’s words', () => wa.text(PACK) === 'Pack the maps and the tent')
+    expect(plain(wa)).toBe(plain(wb))
+    expect(a.notes).toEqual([])
+    expect(b.notes).toEqual([])
+  }, 60_000)
+
   it('shows a window the words that waited for another record, once that record comes', async () => {
     const a = join('ana', TRIP_WORKSPACE)
     const b = join('bea', EMPTY_WORKSPACE)
