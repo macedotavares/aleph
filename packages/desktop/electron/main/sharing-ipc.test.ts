@@ -1,0 +1,265 @@
+import { format } from 'node:util'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { parseInviteLink, present, type SharedNodeDetails, type SharedNodeUpdate, type SharingResult } from '@aleph/shared'
+
+// The sharing channels (docs/plans/shared-node.md, step 6) over a real
+// service, a workspace in temp and step 4's relay in this process: never the
+// real key store, the app's data or a relay elsewhere.
+
+const registered = vi.hoisted(() => new Map<string, (event: unknown, ...args: unknown[]) => unknown>())
+vi.mock('electron', () => ({
+  ipcMain: { handle: (channel: string, fn: (event: unknown, ...args: unknown[]) => unknown) => registered.set(channel, fn), on: () => {} },
+}))
+
+import loro from 'loro-crdt'
+import { ana, anaDesktop } from '../../../relay/src/test-support/parties.js'
+import { startTestRelay, type TestRelay } from '../../../relay/src/test-support/relay.js'
+import { setAppPage } from './app-page'
+import { DEV_NAME, RELEASE_NAME } from './channel'
+import type { Actor } from './identity/actor'
+import { RELAY_URL_VARIABLE, SHARING_CHANGED_CHANNEL, SHARING_UPDATE_CHANNEL, settleSharing, startSharing, stopSharing, type SharingStart } from './sharing-ipc'
+import { FERRY, TRIP, TRIP_WORKSPACE, removeRoots, testActor, testWorkspace, until, type TestWorkspace } from './sharing/test-support'
+
+const PAGE = 'file:///Applications/Aleph.app/Contents/Resources/app.asar/out/renderer/index.html'
+const roots: string[] = []
+let relay: TestRelay | null = null
+let workspace: TestWorkspace | null = null
+let lines: string[] = []
+
+beforeEach(() => {
+  setAppPage(PAGE)
+  registered.clear()
+  lines = []
+  for (const method of ['log', 'info', 'warn', 'error', 'debug'] as const) {
+    vi.spyOn(console, method).mockImplementation((...args: unknown[]) => {
+      lines.push(format(...args))
+    })
+  }
+})
+
+afterEach(async () => {
+  await stopSharing()
+  workspace?.db.close()
+  workspace = null
+  await relay?.close()
+  relay = null
+  vi.restoreAllMocks()
+  removeRoots(roots)
+})
+
+/** A call from the app's own page, in the window `id`. */
+const call = (channel: string, id: number, ...args: unknown[]): unknown =>
+  present(registered.get(channel))(
+    { senderFrame: { url: PAGE, parent: null }, sender: { id, once: (_event: string, listener: () => void) => closers.set(id, listener) } },
+    ...args,
+  )
+/** What each window's closing runs. */
+const closers = new Map<number, () => void>()
+
+interface Rig {
+  /** What each window was sent, by its id. */
+  sent: Map<number, Array<[string, ...unknown[]]>>
+  asked: { actor: number }
+  start: (more?: Partial<SharingStart>) => void
+}
+
+/** Two windows over one workspace and one actor; `start` makes the app's call. */
+function rig(appName: string, env: Record<string, string>, actor: Actor | null = testActor(ana, anaDesktop, 'Ana Lima')): Rig {
+  const held = testWorkspace(TRIP_WORKSPACE, roots)
+  workspace = held
+  const sent = new Map<number, Array<[string, ...unknown[]]>>([
+    [7, []],
+    [8, []],
+  ])
+  const asked = { actor: 0 }
+  const windows = [...sent.keys()].map((id) => ({
+    webContents: {
+      id,
+      send: (channel: string, ...args: unknown[]) => {
+        sent.get(id)?.push([channel, ...args])
+      },
+    },
+  }))
+  return {
+    sent,
+    asked,
+    start: (more = {}) => {
+      startSharing({
+        appName,
+        env,
+        actor: () => {
+          asked.actor += 1
+          return Promise.resolve(actor)
+        },
+        getCtx: () => held.ctx,
+        workspaceFolder: () => held.folder,
+        writesFiles: () => true,
+        asNoWindow: (fn) => fn(),
+        announce: () => undefined,
+        windows: () => windows,
+        ...more,
+      })
+    },
+  }
+}
+
+const CHANNELS: Record<string, { args: unknown[]; off: unknown }> = {
+  'sharing:profile': { args: [], off: { ready: false, name: null, relay: null } },
+  'sharing:set-name': { args: ['Ana Lima'], off: { ok: false, reason: 'off' } },
+  'sharing:nodes': { args: [], off: [] },
+  'sharing:share': { args: [TRIP], off: { ok: false, reason: 'off' } },
+  'sharing:invite': { args: [TRIP], off: { ok: false, reason: 'off' } },
+  'sharing:cancel-invite': { args: [TRIP, 'ab'.repeat(16)], off: { ok: false, reason: 'off' } },
+  'sharing:join': { args: ['aleph://join?x=1'], off: { ok: false, reason: 'off' } },
+  'sharing:joins': { args: [], off: [] },
+  'sharing:dismiss-join': { args: ['ab'.repeat(32)], off: null },
+  'sharing:open': { args: [TRIP], off: null },
+  'sharing:close': { args: [TRIP], off: null },
+  'sharing:update': { args: [TRIP, new Uint8Array([1])], off: null },
+  'sharing:presence': { args: [TRIP, new Uint8Array([1])], off: null },
+}
+
+describe('sharing off', () => {
+  it.each([
+    ['the release channel', RELEASE_NAME, { ALEPH_IDENTITY: '1' }],
+    ['the dev channel without its switch', DEV_NAME, {}],
+  ])('%s: every channel answers its fixed answer, and nothing is made', async (_what, appName, env) => {
+    const r = rig(appName, env)
+    r.start()
+    expect([...registered.keys()].sort()).toEqual(Object.keys(CHANNELS).sort())
+    for (const [channel, { args, off }] of Object.entries(CHANNELS)) expect(await call(channel, 7, ...args)).toEqual(off)
+    settleSharing()
+    expect(r.asked.actor).toBe(0)
+    expect([...r.sent.values()].flat()).toEqual([])
+    expect(lines).toEqual([])
+  })
+})
+
+describe('sharing on', () => {
+  const on = async (): Promise<{ r: Rig; address: string }> => {
+    relay = await startTestRelay()
+    const r = rig(DEV_NAME, { ALEPH_IDENTITY: '1', [RELAY_URL_VARIABLE]: relay.address })
+    r.start()
+    return { r, address: relay.address }
+  }
+
+  it('a window shares a node, invites to it, opens it, and its edit reaches the other window alone', async () => {
+    const { r, address } = await on()
+    expect(await call('sharing:profile', 7)).toEqual({ ready: true, name: 'Ana Lima', relay: address })
+    expect(await call('sharing:share', 7, TRIP)).toEqual({ ok: true })
+    await until('the relay holds the room', async () => ((await call('sharing:nodes', 7)) as SharedNodeDetails[])[0]?.opened === true)
+    expect(await call('sharing:share', 7, TRIP)).toEqual({ ok: false, reason: 'already-shared' })
+    expect([...r.sent.values()].every((events) => events.some(([channel]) => channel === SHARING_CHANGED_CHANNEL))).toBe(true)
+
+    const invited = (await call('sharing:invite', 7, TRIP)) as SharingResult<{ link: string; invitation: { id: string } }>
+    if (!invited.ok) throw new Error('the invitation was refused')
+    expect(parseInviteLink(invited.link)?.relay).toBe(address)
+    expect(((await call('sharing:nodes', 8)) as SharedNodeDetails[])[0]?.invitations.map((one) => one.id)).toEqual([invited.invitation.id])
+    expect(await call('sharing:cancel-invite', 7, TRIP, invited.invitation.id)).toEqual({ ok: true })
+
+    // Two windows open the node; one types.
+    const first = (await call('sharing:open', 7, TRIP)) as { snapshot: Uint8Array; role: string }
+    const second = (await call('sharing:open', 8, TRIP)) as { snapshot: Uint8Array; role: string }
+    expect(first.role).toBe('edit')
+    expect(second.snapshot.length).toBeGreaterThan(0)
+    const doc = loro.LoroDoc.fromSnapshot(first.snapshot)
+    const edits: Uint8Array[] = []
+    doc.subscribeLocalUpdates((bytes) => edits.push(bytes))
+    const text = (doc.getMap('blocks').get(FERRY) as loro.LoroMap).get('text') as loro.LoroText
+    text.insert(0, 'Today: ')
+    doc.commit()
+    expect(await call('sharing:update', 7, TRIP, edits[0])).toBeNull()
+    const updates = (id: number): SharedNodeUpdate[] =>
+      (r.sent.get(id) ?? []).filter(([channel]) => channel === SHARING_UPDATE_CHANNEL).map(([, update]) => update as SharedNodeUpdate)
+    await until('the other window hears the edit', () => updates(8).length === 1)
+    expect(updates(8)[0]?.node).toBe(TRIP)
+    expect(updates(8)[0]?.update).toEqual(edits[0])
+    expect(updates(7)).toEqual([])
+    await until(
+      'the index holds the words',
+      () => workspace?.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(FERRY) === 'Today: Book the ferry',
+    )
+
+    // A window that closed its copy, or went, hears no more.
+    expect(await call('sharing:close', 8, TRIP)).toBeNull()
+    text.insert(0, 'Note: ')
+    doc.commit()
+    await call('sharing:update', 7, TRIP, edits[1])
+    await until(
+      'the index holds the words',
+      () => workspace?.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(FERRY) === 'Note: Today: Book the ferry',
+    )
+    expect(updates(8)).toHaveLength(1)
+    expect(closers.has(7)).toBe(true)
+    closers.get(7)?.()
+
+    // No line of the console holds the link or its secret.
+    const secret = parseInviteLink(invited.link)?.secret ?? ''
+    expect(secret).toHaveLength(64)
+    expect(lines.filter((line) => line.includes(secret) || line.includes('aleph://join'))).toEqual([])
+  }, 30_000)
+
+  it('a link that isn’t one is refused with a reason, and reaches no log', async () => {
+    await on()
+    const link = `aleph://join?r=nowhere&s=${'ef'.repeat(32)}`
+    expect(await call('sharing:join', 7, link)).toEqual({ ok: false, reason: 'bad-link' })
+    expect(lines.filter((line) => line.includes('efef') || line.includes('aleph://'))).toEqual([])
+  })
+
+  it('a call that fails answers that it failed and logs the error’s name alone', async () => {
+    relay = await startTestRelay()
+    const r = rig(DEV_NAME, { ALEPH_IDENTITY: '1', [RELAY_URL_VARIABLE]: relay.address })
+    const link = `aleph://join?s=${'ef'.repeat(32)}`
+    r.start({
+      getCtx: () => {
+        throw new TypeError(`could not read ${link}`)
+      },
+    })
+    expect(await call('sharing:join', 7, link)).toEqual({ ok: false, reason: 'failed' })
+    expect(await call('sharing:nodes', 7)).toEqual([])
+    expect(lines.some((line) => line.includes('[sharing] sharing:join failed (TypeError)'))).toBe(true)
+    expect(lines.filter((line) => line.includes('efef') || line.includes('aleph://'))).toEqual([])
+  })
+
+  it('an identity that can’t be asked answers as none, and its error reaches no log', async () => {
+    relay = await startTestRelay()
+    const r = rig(DEV_NAME, { ALEPH_IDENTITY: '1', [RELAY_URL_VARIABLE]: relay.address })
+    const link = `aleph://join?s=${'ef'.repeat(32)}`
+    r.start({ actor: () => Promise.reject(new TypeError(`could not read ${link}`)) })
+    expect(await call('sharing:join', 7, link)).toMatchObject({ ok: false })
+    expect(await call('sharing:share', 7, TRIP)).toMatchObject({ ok: false })
+    expect(lines.filter((line) => line.includes('efef') || line.includes('aleph://'))).toEqual([])
+  })
+
+  it('answers no identity until this computer can sign, and asks again at each call', async () => {
+    relay = await startTestRelay()
+    const r = rig(DEV_NAME, { ALEPH_IDENTITY: '1', [RELAY_URL_VARIABLE]: relay.address }, null)
+    r.start()
+    expect(await call('sharing:share', 7, TRIP)).toEqual({ ok: false, reason: 'no-identity' })
+    expect(await call('sharing:profile', 7)).toEqual({ ready: false, name: null, relay: relay.address })
+    expect(r.asked.actor).toBeGreaterThan(1)
+  })
+
+  it('names no relay when the environment’s address is one the app wouldn’t connect to', async () => {
+    const r = rig(DEV_NAME, { ALEPH_IDENTITY: '1', [RELAY_URL_VARIABLE]: 'ws://relay.example/v1/relay' })
+    r.start()
+    expect(await call('sharing:profile', 7)).toEqual({ ready: true, name: 'Ana Lima', relay: null })
+    expect(await call('sharing:share', 7, TRIP)).toEqual({ ok: false, reason: 'no-relay' })
+  })
+
+  it('refuses a call from outside the app’s page, and arguments out of their form, quoting neither', async () => {
+    await on()
+    const share = present(registered.get('sharing:join'))
+    expect(() => share({ senderFrame: { url: 'https://elsewhere.example/', parent: null }, sender: { id: 7 } }, 'aleph://join?x=1')).toThrow(/Aleph's own page/)
+    expect(() => call('sharing:share', 7, '../../home.org')).toThrow(/named by its id/)
+    expect(() => call('sharing:update', 7, TRIP, 'not bytes')).toThrow(/as its bytes/)
+    expect(() => call('sharing:join', 7, 7)).toThrow(/must be text/)
+  })
+
+  it('answers as off once it is stopped', async () => {
+    await on()
+    expect(await call('sharing:share', 7, TRIP)).toEqual({ ok: true })
+    await stopSharing()
+    for (const [channel, { args, off }] of Object.entries(CHANNELS)) expect(await call(channel, 7, ...args)).toEqual(off)
+  }, 30_000)
+})

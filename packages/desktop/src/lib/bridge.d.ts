@@ -29,9 +29,17 @@ import type {
   LongWriteProgress,
   MapKept,
   MapSettings,
+  MemberRole,
   RecentWorkspace,
   RenamedAsset,
   SavedAsset,
+  SharedInvitation,
+  SharedJoin,
+  SharedNodeDetails,
+  SharedNodePresence,
+  SharedNodeUpdate,
+  SharingProfile,
+  SharingResult,
   ThemePreference,
   TrashedAssets,
   UnreadFile,
@@ -177,6 +185,26 @@ declare global {
       identityRejoin(): Promise<IdentityResult>
       identityForgetKey(): Promise<IdentityResult>
       onIdentityChanged(callback: () => void): () => void
+      /** The sharing service (docs/plans/shared-node.md, step 6). A link is a secret: nothing that takes or answers one is logged. */
+      sharingProfile(): Promise<SharingProfile>
+      sharingSetName(name: string): Promise<SharingResult>
+      sharingNodes(): Promise<SharedNodeDetails[]>
+      sharingShare(nodeId: string): Promise<SharingResult>
+      sharingInvite(nodeId: string): Promise<SharingResult<{ link: string; invitation: SharedInvitation }>>
+      sharingCancelInvite(nodeId: string, invitation: string): Promise<SharingResult>
+      sharingJoin(link: string): Promise<SharingResult>
+      sharingJoins(): Promise<SharedJoin[]>
+      sharingDismissJoin(room: string): Promise<null>
+      /** The node's document to start this window's copy from, and what this person may do; null for a node this computer holds no document of. */
+      sharingOpen(nodeId: string): Promise<{ snapshot: Uint8Array; role: MemberRole } | null>
+      sharingClose(nodeId: string): Promise<null>
+      /** This window's own edit of the node's document, as Loro exports it. */
+      sharingUpdate(nodeId: string, bytes: Uint8Array): Promise<null>
+      sharingPresence(nodeId: string, bytes: Uint8Array): Promise<null>
+      onSharingUpdate(callback: (update: SharedNodeUpdate) => void): () => void
+      onSharingPresence(callback: (presence: SharedNodePresence) => void): () => void
+      onSharingChanged(callback: () => void): () => void
+      onJoinLink(callback: (link: string) => void): () => void
       setPreviewSite(site: string, answer: boolean | null): Promise<WorkspaceSettings | null>
       linkPreview(url: string): Promise<LinkPreview | null>
       forgetLinkPreview?(url: string): Promise<unknown>

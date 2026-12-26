@@ -1,0 +1,579 @@
+// The sharing service (docs/plans/shared-node.md, step 6): what a window
+// calls to share a node, invite to it, join one, and edit one with other
+// people, and what keeps this computer's copy of each shared node in step
+// with its relay while the workspace is open.
+//
+// The service follows the open workspace: a shared node's files are kept
+// under that workspace's folder in app data, so its nodes go live when the
+// workspace opens and stop when it closes (`settle`). It follows the
+// identity too: with no identity that can sign, nothing is live and every
+// call answers why.
+//
+// No key, secret or link leaves this folder but through `invite`'s answer,
+// which is the link the person copies (D31). What this file notes on the
+// console is a step's name and a reason's name, never a text, a key or a
+// link.
+
+import { roleOf } from '@aleph/identity'
+import {
+  isRelayUrl,
+  parseInviteLink,
+  type MemberRole,
+  type PublicKeyHex,
+  type RelayLimits,
+  type SharedInvitation,
+  type SharedJoin,
+  type SharedNodeDetails,
+  type SharingProfile,
+  type SharingResult,
+} from '@aleph/shared'
+import type { Database } from 'better-sqlite3'
+import type { Actor } from '../identity/actor.js'
+import type { Ctx } from '../services/context.js'
+import { sharedNodeOf } from '../services/shared-guard.js'
+import { Joins, landJoin } from './join.js'
+import { cancelInvitation, duty, makeInvitation, openInvitations, sendPresence, shownInvitation } from './node-duties.js'
+import { pump } from './node-send.js'
+import { documentPath, keptNodes, nodeDir, readNodeKeys, readNodeState, removeNodeFiles, type NodeKeys, type NodeState } from './node-store.js'
+import { LiveNode, type NodeHost, type SharingEvent } from './node.js'
+import { relayClient, type Dial, type RelayClient, type RelayEvent, type Wait } from './relay-client.js'
+import { holdsBlock, isSharedNode } from './rows.js'
+import { seedFromIndex, shareNode } from './share.js'
+import { openSharedDocument, peersIn } from './shared-document.js'
+import { watchTouched, type Touched } from './touched.js'
+
+export type { SharingEvent } from './node.js'
+
+export interface SharingDeps {
+  /** Sharing is on in this run (`gate.ts`). */
+  on: boolean
+  /** The identity service's actor: this computer as it signs, null when it can't. */
+  actor: () => Promise<Actor | null>
+  /** The open workspace's context, null with none open. */
+  getCtx: () => Ctx | null
+  /** The open workspace's folder. */
+  folder: () => string | null
+  /** Whether this computer writes the folder's files now (D11). */
+  writesFiles: () => boolean
+  /** The relay new nodes are shared through, null with none set (D40). */
+  relayUrl: () => string | null
+  /** `asWindow(NO_WINDOW, fn)`, handed in because this folder imports nothing of `ipc`. */
+  asNoWindow: <T>(fn: () => T) => T
+  /** Tells the windows the index changed. */
+  announce: () => void
+  /** Sends an event to the windows. */
+  emit: (event: SharingEvent) => void
+  clock?: () => number
+  dial?: Dial
+  wait?: Wait
+  /** Where a note goes: the console's warning, unless a test takes it. */
+  log?: (line: string) => void
+}
+
+/** How long the removals this computer knows are read once for. */
+const REMOVALS_MS = 10_000
+
+const timer: Wait = (ms, then) => {
+  const handle = setTimeout(then, ms)
+  return () => {
+    clearTimeout(handle)
+  }
+}
+
+/** The open workspace, as the service holds on to it. */
+interface Attached {
+  indexDir: string
+  db: Database
+  actor: Actor
+  touched: Touched
+  nodes: Map<string, LiveNode>
+  joins: Joins
+}
+
+const off = <T>(reason: 'off' | 'no-identity' | 'no-workspace'): SharingResult<T> => ({ ok: false, reason })
+
+export class SharingService {
+  private attached: Attached | null = null
+  private readonly clients = new Map<string, { client: RelayClient; limits: RelayLimits | null }>()
+  private settling: Promise<void> = Promise.resolve()
+  private removals: { at: number; known: ReturnType<Actor['removalsFor']> } | null = null
+  private cancelTouched: (() => void) | null = null
+  private stopped = false
+  private readonly clock: () => number
+  private readonly wait: Wait
+
+  constructor(private readonly deps: SharingDeps) {
+    this.clock = deps.clock ?? Date.now
+    this.wait = deps.wait ?? timer
+  }
+
+  private note(what: string, code: string): void {
+    const line = `[sharing] ${what}: ${code}`
+    if (this.deps.log !== undefined) this.deps.log(line)
+    else console.warn(line)
+  }
+
+  // --- the workspace ---------------------------------------------------------------
+
+  /**
+   * Brings the service in line with the workspace and the identity as they
+   * are now: called at the start, when a workspace opens, closes or is read
+   * again, and before every call that reads the nodes. One runs at a time.
+   */
+  settle(): Promise<void> {
+    const run = this.settling.then(() => this.settleNow())
+    this.settling = run.catch((error: unknown) => {
+      this.note('settle', error instanceof Error ? error.name : 'failed')
+    })
+    return this.settling
+  }
+
+  private async settleNow(): Promise<void> {
+    if (!this.deps.on || this.stopped) return
+    const ctx = this.deps.getCtx()
+    const actor = await this.deps.actor()
+    const held = this.attached
+    const same =
+      held !== null &&
+      ctx !== null &&
+      actor !== null &&
+      ctx.indexDir === held.indexDir &&
+      actor.device === held.actor.device &&
+      actor.person === held.actor.person
+    if (held !== null && !same) await this.detach(ctx !== null && ctx.db === held.db)
+    if (ctx === null || actor === null || ctx.indexDir === undefined || this.deps.folder() === null) return
+    if (this.attached === null) await this.attach(ctx, ctx.indexDir, actor)
+    else if (this.attached.db !== ctx.db) this.rebind(this.attached, ctx)
+    for (const node of this.attached?.nodes.values() ?? []) node.settleManifest()
+  }
+
+  private async attach(ctx: Ctx, indexDir: string, actor: Actor): Promise<void> {
+    const attached: Attached = {
+      indexDir,
+      db: ctx.db,
+      actor,
+      touched: watchTouched(ctx.db, () => {
+        this.touchedSoon()
+      }),
+      nodes: new Map(),
+      joins: new Joins({
+        indexDir,
+        clock: this.clock,
+        wait: this.wait,
+        client: (relay) => this.client(relay),
+        follows: (room) => this.nodeOfRoom(room) !== null,
+        adopt: (dir, state) => this.goLive(dir, state, { node: null, epochs: new Map(), invitations: new Map() }),
+        note: (what, code) => {
+          this.note(what, code)
+        },
+        changed: () => {
+          this.deps.emit({ kind: 'changed' })
+        },
+      }),
+    }
+    this.attached = attached
+    for (const id of keptNodes(indexDir)) await this.openKept(ctx, attached, id)
+    attached.joins.start()
+  }
+
+  /** A node this computer keeps files for, made live. One a stop left half shared is finished or removed first (`share.ts`). */
+  private async openKept(ctx: Ctx, attached: Attached, id: string): Promise<void> {
+    const dir = nodeDir(attached.indexDir, id)
+    const state = readNodeState(dir)
+    const keys = state === null ? null : await readNodeKeys(dir, attached.actor)
+    if (state === null || keys === null) {
+      this.note('open', state === null ? 'no-state' : 'no-keys')
+      return
+    }
+    if (state.stage === 'sharing' && !isSharedNode(ctx.db, id)) {
+      removeNodeFiles(dir)
+      return
+    }
+    const node = this.goLive(dir, state, keys)
+    if (node === null || state.stage !== 'sharing') return
+    const card = attached.actor.card()
+    if (node.document.rows().length === 0 && card !== null) seedFromIndex(ctx, node.document, id, card)
+    state.stage = 'open'
+    node.settleIndex()
+    node.save()
+  }
+
+  /** A node's document opened and the node started. Null when its document doesn't open. */
+  private goLive(dir: string, state: NodeState, keys: NodeKeys): LiveNode | null {
+    const attached = this.attached
+    if (attached === null) return null
+    let node: LiveNode
+    try {
+      node = new LiveNode(dir, state, keys, openSharedDocument(documentPath(dir)), this.hostOf(attached))
+    } catch (error) {
+      // why: a document that doesn't open leaves the node as it is on disk; the note names the error's kind alone, since its text may hold a path.
+      this.note('open', error instanceof Error ? error.name : 'failed')
+      return null
+    }
+    attached.nodes.set(state.node, node)
+    if (state.stage !== 'joining') this.watch(attached, node)
+    node.start()
+    return node
+  }
+
+  /** The triggers that watch for other paths' writes, installed with the first node whose rows the index holds, and that node's rows checked once. */
+  private watch(attached: Attached, node: LiveNode): void {
+    attached.touched.install()
+    node.settleRole()
+    node.settleIndex()
+    void node.enqueue(() => {
+      node.projection.reconcile(null)
+    })
+  }
+
+  private hostOf(attached: Attached): NodeHost {
+    const ctx = (): Ctx => {
+      const now = this.deps.getCtx()
+      if (now?.indexDir !== attached.indexDir) throw new Error('The workspace of this shared node is closed.')
+      return now
+    }
+    return {
+      actor: attached.actor,
+      clock: this.clock,
+      wait: this.wait,
+      ctx,
+      folder: () => this.deps.folder() ?? '',
+      writesFiles: this.deps.writesFiles,
+      asNoWindow: this.deps.asNoWindow,
+      announce: this.deps.announce,
+      touched: () => attached.touched,
+      client: (relay) => this.client(relay),
+      limits: (relay) => this.clients.get(relay)?.limits ?? null,
+      emit: this.deps.emit,
+      removals: () => this.knownRemovals(attached.actor),
+      note: (what, code) => {
+        this.note(what, code)
+      },
+      pump,
+      duty,
+      land: (node) => this.land(attached, node, ctx()),
+    }
+  }
+
+  private knownRemovals(actor: Actor): ReturnType<Actor['removalsFor']> {
+    const now = this.clock()
+    if (this.removals === null || now - this.removals.at > REMOVALS_MS || now < this.removals.at)
+      this.removals = { at: now, known: actor.removalsFor(actor.proof) }
+    return this.removals.known
+  }
+
+  private async land(attached: Attached, node: LiveNode, ctx: Ctx): Promise<void> {
+    if (!(await landJoin(node, ctx, this.deps.asNoWindow))) return
+    this.watch(attached, node)
+    attached.joins.remove(node.state.room)
+    this.deps.announce()
+    this.deps.emit({ kind: 'changed' })
+  }
+
+  /** The index was opened again under the same workspace (a reload, a swap): the triggers go on the new connection, and every row is checked. */
+  private rebind(attached: Attached, ctx: Ctx): void {
+    attached.db = ctx.db
+    attached.touched = watchTouched(ctx.db, () => {
+      this.touchedSoon()
+    })
+    for (const node of attached.nodes.values()) if (node.state.stage === 'open') this.watch(attached, node)
+  }
+
+  /** The workspace's nodes stopped. `index`: its index is still open, so the rows that wait are written first. */
+  private async detach(index: boolean): Promise<void> {
+    const attached = this.attached
+    if (attached === null) return
+    this.attached = null
+    this.cancelTouched?.()
+    this.cancelTouched = null
+    attached.joins.stop()
+    for (const node of attached.nodes.values()) await node.stop(index)
+    if (index) attached.touched.uninstall()
+    for (const { client } of this.clients.values()) client.stop()
+    this.clients.clear()
+  }
+
+  // --- the relay -------------------------------------------------------------------
+
+  private client(relay: string): RelayClient {
+    const had = this.clients.get(relay)
+    if (had !== undefined) return had.client
+    const held: { client: RelayClient; limits: RelayLimits | null } = {
+      limits: null,
+      client: relayClient({
+        url: relay,
+        ...(this.deps.dial === undefined ? {} : { dial: this.deps.dial }),
+        wait: this.wait,
+        hello: async (challenge) => (await this.attached?.actor.hello({ challenge, relay })) ?? null,
+        on: (event) => {
+          this.route(event)
+        },
+        up: (limits) => {
+          held.limits = limits
+          for (const node of this.attached?.nodes.values() ?? []) if (node.state.relay === relay) pump(node)
+          this.deps.emit({ kind: 'changed' })
+        },
+        down: () => {
+          this.deps.emit({ kind: 'changed' })
+        },
+      }),
+    }
+    this.clients.set(relay, held)
+    return held.client
+  }
+
+  private nodeOfRoom(room: string | undefined): LiveNode | null {
+    for (const node of this.attached?.nodes.values() ?? []) if (node.state.room === room) return node
+    return null
+  }
+
+  private route(event: RelayEvent): void {
+    const node = this.nodeOfRoom(event.room) ?? this.attached?.joins.hear(event) ?? null
+    node?.hear(event)
+  }
+
+  // --- other paths' writes (D42) ---------------------------------------------------
+
+  private touchedSoon(): void {
+    if (this.cancelTouched !== null) return
+    this.cancelTouched = this.wait(0, () => {
+      this.cancelTouched = null
+      this.mergeTouched()
+    })
+  }
+
+  /** The rows another path wrote since the last look, each merged into its node's document. */
+  private mergeTouched(): void {
+    const attached = this.attached
+    if (attached === null) return
+    const byNode = new Map<LiveNode, string[]>()
+    for (const id of attached.touched.drain()) {
+      const node = attached.nodes.get(sharedNodeOf(attached.db, id) ?? '')
+      if (node !== undefined) byNode.set(node, [...(byNode.get(node) ?? []), id])
+    }
+    for (const [node, ids] of byNode)
+      void node.enqueue(() => {
+        node.projection.reconcile(ids)
+      })
+  }
+
+  // --- what a window calls ---------------------------------------------------------
+
+  /** Why no call can work now, or the open workspace and this computer's actor. */
+  private async ready(): Promise<{ ok: true; attached: Attached; ctx: Ctx } | { ok: false; reason: 'off' | 'no-identity' | 'no-workspace' }> {
+    if (!this.deps.on || this.stopped) return { ok: false, reason: 'off' }
+    await this.settle()
+    const ctx = this.deps.getCtx()
+    if (this.attached === null || ctx === null) return { ok: false, reason: ctx === null ? 'no-workspace' : 'no-identity' }
+    return { ok: true, attached: this.attached, ctx }
+  }
+
+  /** This person and this run, for the Share and Join windows. */
+  async profile(): Promise<SharingProfile> {
+    const actor = this.deps.on ? await this.deps.actor() : null
+    return { ready: actor !== null, name: actor?.card()?.profile.name ?? null, relay: this.deps.relayUrl() }
+  }
+
+  /** Signs and keeps the person's profile card with `name`, as others see it. */
+  async setName(name: string): Promise<SharingResult> {
+    const actor = this.deps.on ? await this.deps.actor() : null
+    if (actor === null) return off(this.deps.on ? 'no-identity' : 'off')
+    try {
+      await actor.setName(name)
+    } catch {
+      // why: a name the card's rules refuse, or a key store that can't sign now; the window says the name wasn't kept.
+      return { ok: false, reason: 'failed' }
+    }
+    this.deps.emit({ kind: 'changed' })
+    return { ok: true }
+  }
+
+  /** Shares the node `nodeId`: this person becomes its owner (D23). */
+  async share(nodeId: string): Promise<SharingResult> {
+    const ready = await this.ready()
+    if (!ready.ok) return ready
+    const { attached, ctx } = ready
+    const { actor } = attached
+    const relay = this.deps.relayUrl()
+    const card = actor.card()
+    if (!actor.sheetConfirmed) return { ok: false, reason: 'sheet-unconfirmed' }
+    if (card?.profile.name === undefined) return { ok: false, reason: 'no-name' }
+    if (relay === null || !isRelayUrl(relay)) return { ok: false, reason: 'no-relay' }
+    if (!holdsBlock(ctx.db, nodeId)) return { ok: false, reason: 'not-found' }
+    if (sharedNodeOf(ctx.db, nodeId) !== null) return { ok: false, reason: 'already-shared' }
+    let dir: string
+    try {
+      dir = nodeDir(attached.indexDir, nodeId)
+    } catch {
+      // why: an id that names no file is a node the index refuses to share too.
+      return { ok: false, reason: 'not-shareable' }
+    }
+    const made = await shareNode({ actor, ctx, dir, nodeId, relay, card, at: this.clock(), asNoWindow: this.deps.asNoWindow })
+    if (!made.ok) return made
+    made.shared.document.close()
+    if (this.goLive(dir, made.shared.state, made.shared.keys) === null) return { ok: false, reason: 'failed' }
+    this.deps.announce()
+    this.deps.emit({ kind: 'changed' })
+    return { ok: true }
+  }
+
+  private async owned(nodeId: string): Promise<SharingResult<{ node: LiveNode }>> {
+    const ready = await this.ready()
+    if (!ready.ok) return ready
+    const node = ready.attached.nodes.get(nodeId)
+    if (node?.state.stage !== 'open') return { ok: false, reason: 'not-shared' }
+    if (node.keys.node === null) return { ok: false, reason: 'not-owner' }
+    return { ok: true, node }
+  }
+
+  /** A new invitation to `nodeId` by link (D32). The link is in the answer and nowhere else. */
+  async invite(nodeId: string): Promise<SharingResult<{ link: string; invitation: SharedInvitation }>> {
+    const owned = await this.owned(nodeId)
+    if (!owned.ok) return owned
+    // A link names a room: it works once the relay holds the room's open.
+    if (!owned.node.state.opened) return { ok: false, reason: 'no-relay' }
+    const made = await owned.node.run(() => makeInvitation(owned.node))
+    if (made === null) return { ok: false, reason: 'failed' }
+    this.deps.emit({ kind: 'changed' })
+    return { ok: true, ...made }
+  }
+
+  /** Cancels an invitation nobody used. */
+  async cancelInvite(nodeId: string, id: string): Promise<SharingResult> {
+    const owned = await this.owned(nodeId)
+    if (!owned.ok) return owned
+    const done = await owned.node.run(() => cancelInvitation(owned.node, id))
+    if (done === true) this.deps.emit({ kind: 'changed' })
+    return done === true ? { ok: true } : { ok: false, reason: 'not-found' }
+  }
+
+  /** Asks to join the node an invitation's link names (D32). The link is used for the request and kept nowhere. */
+  async join(link: string): Promise<SharingResult> {
+    const ready = await this.ready()
+    if (!ready.ok) return ready
+    const { attached } = ready
+    const parsed = parseInviteLink(link.trim())
+    if (parsed === null) return { ok: false, reason: 'bad-link' }
+    const card = attached.actor.card()
+    if (card?.profile.name === undefined) return { ok: false, reason: 'no-name' }
+    if (this.nodeOfRoom(parsed.node) !== null) return { ok: false, reason: 'already-member' }
+    try {
+      const request = await attached.actor.joinRequest({ link: { node: parsed.node, invite: parsed.invite, secret: parsed.secret }, card, at: this.clock() })
+      attached.joins.add(parsed.relay, request)
+    } catch {
+      // why: a key store that can't sign now; the error's text is dropped, since a request is made from the link's secret.
+      return { ok: false, reason: 'failed' }
+    }
+    return { ok: true }
+  }
+
+  /** The requests to join that wait for their owners. */
+  async joins(): Promise<SharedJoin[]> {
+    const ready = await this.ready()
+    return ready.ok ? ready.attached.joins.list() : []
+  }
+
+  /** Takes a request to join off the list. */
+  async dismissJoin(room: PublicKeyHex): Promise<void> {
+    const ready = await this.ready()
+    if (ready.ok) ready.attached.joins.remove(room)
+  }
+
+  private details(node: LiveNode, you: PublicKeyHex): SharedNodeDetails {
+    const { state } = node
+    const roster = node.roster()
+    const role: MemberRole = roster === null ? state.role : (roleOf(roster, you) ?? 'view')
+    return {
+      node: state.node,
+      relay: state.relay,
+      online: this.clients.get(state.relay)?.client.online ?? false,
+      opened: state.opened,
+      owner: state.owner,
+      role,
+      members: roster === null ? [{ person: state.owner, role: 'edit' }] : roster.members.map((member) => ({ person: member.person, role: member.role })),
+      you,
+      invitations: node.keys.node === null ? [] : openInvitations(node, this.clock()).map(shownInvitation),
+    }
+  }
+
+  /** The shared nodes this computer holds a document of, for the Share window and the rows' bullets. */
+  async nodes(): Promise<SharedNodeDetails[]> {
+    const ready = await this.ready()
+    if (!ready.ok) return []
+    const { attached } = ready
+    return [...attached.nodes.values()].filter((node) => node.state.stage === 'open').map((node) => this.details(node, attached.actor.person))
+  }
+
+  private liveNode(nodeId: string): LiveNode | null {
+    const node = this.attached?.nodes.get(nodeId)
+    return node?.state.stage !== 'open' || node.closed ? null : node
+  }
+
+  /** A window opens the node: the document to start its copy from, and what this person may do. Null for a node this computer holds no document of. */
+  open(nodeId: string, windowId: number): { snapshot: Uint8Array; role: MemberRole } | null {
+    const node = this.liveNode(nodeId)
+    if (node === null) return null
+    node.windows.add(windowId)
+    return { snapshot: node.document.snapshot(), role: node.state.role }
+  }
+
+  /** A window stopped showing `nodeId`, or every node when none is named: it closed, or it reloaded. */
+  release(windowId: number, nodeId?: string): void {
+    for (const node of this.attached?.nodes.values() ?? []) if (nodeId === undefined || node.id === nodeId) node.windows.delete(windowId)
+  }
+
+  /**
+   * A window's edit of the node's document. The update must hold the
+   * operations of Loro peers that are this computer's own or new: a peer
+   * another device's record named is refused, since a record carries one
+   * device's operations (D7, D29).
+   */
+  update(nodeId: string, windowId: number, bytes: Uint8Array): void {
+    const node = this.liveNode(nodeId)
+    if (node === null) return
+    void node.enqueue(() => {
+      const { state, document } = node
+      const peers = peersIn(bytes)
+      const device = node.host.actor.device
+      if (state.role !== 'edit' || peers === null || peers.some((peer) => (state.peers[peer] ?? device) !== device)) {
+        this.note('update', 'refused')
+        return
+      }
+      const fresh = peers.filter((peer) => state.own[peer] === undefined)
+      for (const peer of fresh) node.own(peer)
+      // A new peer is named in the state before its operations are kept: a stop between the two leaves nothing unsent.
+      if (fresh.length > 0) node.save()
+      const ids = document.take(bytes)
+      document.save()
+      node.projection.mark(ids)
+      node.show(bytes, windowId)
+      pump(node)
+    })
+  }
+
+  /** A window's caret and selection in the node, for the other members (D18). */
+  presence(nodeId: string, bytes: Uint8Array): void {
+    const node = this.liveNode(nodeId)
+    if (node !== null) sendPresence(node, bytes)
+  }
+
+  /** Everything queued in every node has run: for a test, and before a quit. */
+  async idle(): Promise<void> {
+    await this.settling
+    for (const node of this.attached?.nodes.values() ?? []) await node.idle()
+  }
+
+  /** The live node of `nodeId`, for a test to read. */
+  peek(nodeId: string): LiveNode | null {
+    return this.attached?.nodes.get(nodeId) ?? null
+  }
+
+  /** Stops the service: the rows that wait are written, every document and state is saved, and every line closes. */
+  async stop(): Promise<void> {
+    if (this.stopped) return
+    await this.settling
+    this.stopped = true
+    const ctx = this.deps.getCtx()
+    await this.detach(ctx !== null && this.attached !== null && ctx.db === this.attached.db)
+  }
+}

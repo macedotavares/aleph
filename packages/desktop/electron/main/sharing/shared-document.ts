@@ -1,0 +1,435 @@
+// A shared node's document on this computer (docs/plans/shared-node.md,
+// D1, D2, D7, D42): one Loro document in the shape of one bucket of the
+// workspace's document (`@aleph/shared`'s `shared-document.ts`), kept in a
+// store of one bucket in app data.
+//
+//   blocks    each row's record, a map: `created` and `updated` to the minute,
+//             `kind` where the row has one, and `text`, a Loro text whose
+//             formatting is marks (D3). A row whose stored text doesn't come
+//             back exactly from the shared form has no `text`, and is never
+//             written from the document.
+//   lists     each row's child list, a movable list of entries, in order. An
+//             entry marked `r` names a row whose heading the node's file
+//             doesn't write: its record is not here.
+//   members   each member's signed profile card, by their person key (D30).
+//
+// What reaches the document reaches the store at `save`, which the service
+// calls before it writes down any number it heard: the store is never behind
+// what the numbers say it holds. Every container's handle is let go as soon
+// as it is read, as the workspace's document does (`../document/loro.ts`).
+
+import {
+  fromSharedText,
+  markChanges,
+  SHARED_BLOCKS,
+  SHARED_LISTS,
+  SHARED_MEMBERS,
+  SHARED_TEXT,
+  SHARED_TEXT_STYLES,
+  sharedRowOfDelta,
+  toSharedText,
+  type BlockKind,
+  type DocumentEntry,
+  type LabelOf,
+  type PublicKeyHex,
+  type SharedDeltaPiece,
+  type SharedRowText,
+  type SignedProfile,
+} from '@aleph/shared'
+import { newPeer } from '../document/device.js'
+import { loro, release, type Loro } from '../document/loro.js'
+import { BucketStore } from '../document/store.js'
+
+/** The one bucket the store holds. */
+const BUCKET = 0
+
+/** A point of the document's history, as Loro names one. */
+export type DocumentPoint = Loro.OpId[]
+
+/** A row as it is seeded: its text as the index stores it, or null for a row that doesn't come back exactly from the shared form. */
+export interface SeedRow {
+  id: string
+  created: number
+  updated: number
+  kind: string | null
+  content: string | null
+  children: DocumentEntry[]
+}
+
+/** A run of one peer's operations, as a record carries it (D7): the bytes, and the counter it ends before. */
+export interface OwnSpan {
+  bytes: Uint8Array
+  end: number
+}
+
+const sameConfig = (doc: Loro.LoroDoc): Loro.LoroDoc => {
+  doc.configTextStyle(SHARED_TEXT_STYLES)
+  doc.setRecordTimestamp(true)
+  return doc
+}
+
+/** The Loro peers whose operations `bytes` holds, read by taking them into an empty document; null for bytes that are no update. */
+export function peersIn(bytes: Uint8Array): string[] | null {
+  const probe = new loro.LoroDoc()
+  try {
+    const status = probe.import(bytes)
+    return [...new Set([...status.success.keys(), ...(status.pending?.keys() ?? [])])].map(String)
+  } catch {
+    // why: bytes Loro can't read are no update, which the caller refuses.
+    return null
+  } finally {
+    probe.free()
+  }
+}
+
+/** A JSON text as the plain value a Loro map keeps. */
+const valueOf = (json: string): Loro.Value => JSON.parse(json) as Loro.Value
+
+/** Fills the empty Loro text `text` to read as `target`, as a build does for each row: no diff, and no reading back of what was just written. */
+function fillText(text: Loro.LoroText, target: SharedRowText): void {
+  if (target.text !== '') text.insert(0, target.text)
+  for (const mark of markChanges({ text: target.text, spans: [] }, target).set) text.mark({ start: mark.start, end: mark.end }, mark.key, mark.value)
+}
+
+/** Sets the Loro text `text` to read as `target`: its characters by Loro's own diff, then the marks that differ. */
+function writeText(text: Loro.LoroText, target: SharedRowText): void {
+  if (text.toString() !== target.text) text.update(target.text)
+  const { set, clear } = markChanges(sharedRowOfDelta(text.toDelta()), target)
+  for (const mark of clear) text.unmark({ start: mark.start, end: mark.end }, mark.key)
+  for (const mark of set) text.mark({ start: mark.start, end: mark.end }, mark.key, mark.value)
+}
+
+export class SharedDocument {
+  private readonly store: BucketStore
+  private readonly doc: Loro.LoroDoc
+  private readonly unsubscribe: () => void
+  /** The rows whose text an import changed, read from its events, which Loro delivers as the import runs. */
+  private readonly changed = new Set<string>()
+  /** The version the store holds. */
+  private saved: Loro.VersionVector
+  /** An import since the last save left operations waiting for ones they build on. */
+  private waiting = false
+
+  constructor(path: string, peer: bigint = newPeer()) {
+    this.store = new BucketStore(path, peer, 1)
+    this.doc = sameConfig(this.store.doc(BUCKET))
+    this.saved = this.doc.oplogVersion()
+    this.unsubscribe = this.doc.subscribe((batch) => {
+      for (const event of batch.events) {
+        const [top, id, key] = event.path
+        if (top === SHARED_BLOCKS && typeof id === 'string' && key === SHARED_TEXT) this.changed.add(id)
+      }
+    })
+  }
+
+  /** This document's own Loro peer, as a record names one. */
+  get peer(): string {
+    return String(this.store.peer)
+  }
+
+  private record<T>(id: string, read: (record: Loro.LoroMap) => T): T | null {
+    const blocks = this.doc.getMap(SHARED_BLOCKS)
+    const record: unknown = blocks.get(id)
+    try {
+      return record instanceof loro.LoroMap ? read(record as Loro.LoroMap) : null
+    } finally {
+      release(record)
+      blocks.free()
+    }
+  }
+
+  private text<T>(id: string, read: (text: Loro.LoroText, kind: BlockKind | null) => T): T | null {
+    return this.record(id, (record) => {
+      const text: unknown = record.get(SHARED_TEXT)
+      const kind = record.get('kind')
+      try {
+        return text instanceof loro.LoroText ? read(text, typeof kind === 'string' ? (kind as BlockKind) : null) : null
+      } finally {
+        release(text)
+      }
+    })
+  }
+
+  /** Whether the document holds a record of the row `id`. */
+  has(id: string): boolean {
+    return this.record(id, () => true) === true
+  }
+
+  /** The rows the document holds a record of, in id order. */
+  rows(): string[] {
+    const blocks = this.doc.getMap(SHARED_BLOCKS)
+    try {
+      return (blocks.keys() as string[]).sort()
+    } finally {
+      blocks.free()
+    }
+  }
+
+  /** What a row's record says beside its text: when it was made and edited, and its kind. */
+  facts(id: string): { created: number; updated: number; kind: string | null } | null {
+    return this.record(id, (record) => {
+      const [created, updated, kind] = [record.get('created'), record.get('updated'), record.get('kind')]
+      return {
+        created: typeof created === 'number' ? created : 0,
+        updated: typeof updated === 'number' ? updated : 0,
+        kind: typeof kind === 'string' ? kind : null,
+      }
+    })
+  }
+
+  /** A row's child list, in order: empty for a row with none. */
+  children(id: string): DocumentEntry[] {
+    const lists = this.doc.getMap(SHARED_LISTS)
+    const list: unknown = lists.get(id)
+    try {
+      return list instanceof loro.LoroMovableList ? (list.toJSON() as DocumentEntry[]) : []
+    } finally {
+      release(list)
+      lists.free()
+    }
+  }
+
+  /** A row's text as the index stores it, a mention labelled by `labelOf`; null for a row the document holds no text of. */
+  rowContent(id: string, labelOf: LabelOf): string | null {
+    return this.text(id, (text, kind) => fromSharedText(sharedRowOfDelta(text.toDelta() as SharedDeltaPiece[]), labelOf, kind))
+  }
+
+  /**
+   * Writes the rows a node is shared with, once, as this computer's own
+   * operations (D6): each row's record and child list, and the owner's card.
+   */
+  seed(rows: readonly SeedRow[], owner: SignedProfile): void {
+    const blocks = this.doc.getMap(SHARED_BLOCKS)
+    const lists = this.doc.getMap(SHARED_LISTS)
+    try {
+      for (const row of rows) {
+        const record = blocks.ensureMergeableMap(row.id)
+        record.set('created', row.created)
+        record.set('updated', row.updated)
+        if (row.kind !== null) record.set('kind', row.kind)
+        if (row.content !== null) {
+          const text = record.ensureMergeableText(SHARED_TEXT)
+          const target = toSharedText(row.content, row.kind as BlockKind | null)
+          if (text.length === 0) fillText(text, target)
+          else writeText(text, target)
+          text.free()
+        }
+        record.free()
+        if (row.children.length === 0) continue
+        const list = lists.ensureMergeableMovableList(row.id)
+        for (const entry of row.children) list.push(entry)
+        list.free()
+      }
+    } finally {
+      blocks.free()
+      lists.free()
+    }
+    this.setMember(owner)
+  }
+
+  /** Each member's card as the document holds it, by person key. A card's signature is its reader's to check. */
+  members(): Map<PublicKeyHex, SignedProfile> {
+    const map = this.doc.getMap(SHARED_MEMBERS)
+    try {
+      return new Map(Object.entries(map.toJSON() as Record<string, SignedProfile>))
+    } finally {
+      map.free()
+    }
+  }
+
+  /** Writes a member's card under their key, as this computer's own operation. */
+  setMember(card: SignedProfile): void {
+    const map = this.doc.getMap(SHARED_MEMBERS)
+    try {
+      map.set(card.profile.author, valueOf(JSON.stringify(card)))
+    } finally {
+      map.free()
+    }
+    this.doc.commit()
+  }
+
+  /**
+   * Another copy's operations taken into the document: a window's, another
+   * member's, or a checkpoint's. The rows whose text they changed. Throws for
+   * bytes Loro can't read.
+   */
+  take(update: Uint8Array): string[] {
+    this.doc.commit()
+    this.changed.clear()
+    const status = this.doc.import(update)
+    if (status.pending instanceof Map) this.waiting = true
+    const ids = [...this.changed].sort()
+    this.changed.clear()
+    return ids
+  }
+
+  /** The document's version now, for `updatesSince`. */
+  version(): Loro.VersionVector {
+    this.doc.commit()
+    return this.doc.oplogVersion()
+  }
+
+  /** Everything the document gained since `version`, as one update for a window's copy. */
+  updatesSince(version: Loro.VersionVector): Uint8Array {
+    this.doc.commit()
+    return this.doc.export({ mode: 'update', from: version })
+  }
+
+  /** Whether the document gained anything since `version`. */
+  gainedSince(version: Loro.VersionVector): boolean {
+    this.doc.commit()
+    return version.compare(this.doc.oplogVersion()) !== 0
+  }
+
+  /** The counter each Loro peer's operations end before, by peer. */
+  counters(): Map<string, number> {
+    this.doc.commit()
+    return this.doc.oplogVersion().toJSON()
+  }
+
+  /** The document's version now, as a point a later `setTextFrom` forks at. */
+  point(): DocumentPoint {
+    this.doc.commit()
+    return this.doc.frontiers()
+  }
+
+  /** The counter `peer`'s operations in the document end before: 0 for a peer it holds nothing of. */
+  counterOf(peer: string): number {
+    this.doc.commit()
+    return (this.doc.oplogVersion().toJSON() as Map<string, number>).get(peer) ?? 0
+  }
+
+  /**
+   * `peer`'s operations from the counter `from` on, as one update of at most
+   * `max` bytes where they can be cut so (D7); null when there are none. An
+   * export of one peer's span names that peer alone, which every member
+   * checks (D29).
+   */
+  ownSince(peer: string, from: number, max: number, upTo?: number): OwnSpan | null {
+    const end = upTo ?? this.counterOf(peer)
+    if (end <= from) return null
+    let length = end - from
+    for (;;) {
+      const bytes = this.doc.export({ mode: 'updates-in-range', spans: [{ id: { peer: peer as Loro.PeerID, counter: from }, len: length }] })
+      if (bytes.length <= max || length === 1) return { bytes, end: from + length }
+      length = Math.ceil(length / 2)
+    }
+  }
+
+  /** The whole document, for a window to start its copy from, and for a checkpoint (D28). */
+  snapshot(): Uint8Array {
+    this.doc.commit()
+    return this.doc.export({ mode: 'snapshot' })
+  }
+
+  /**
+   * A row's text written by another path than a bound editor (an edit in
+   * Emacs, a connection), merged as this computer's edit (D42): the document
+   * is forked at `at`, the point of the row's last write into the index, the
+   * new text is applied there with Loro's own diff, and the fork is merged
+   * back, so words another member added since stay. With `at` null, or the
+   * document still at that point, the text is applied where the document
+   * stands. The Loro peer that made the operations, or null when the row has
+   * no text here or already reads so.
+   */
+  setTextFrom(id: string, content: string, at: DocumentPoint | null): string | null {
+    this.doc.commit()
+    const before = this.doc.oplogVersion()
+    const here = at === null || this.doc.cmpWithFrontiers(at) === 0
+    const base = here ? this.doc : this.forkAt(at)
+    if (base === null) return this.setTextFrom(id, content, null)
+    try {
+      const wrote = this.writeRow(base, id, content)
+      if (wrote !== true) return null
+      base.commit()
+      if (base !== this.doc) this.doc.import(base.export({ mode: 'update', from: before }))
+      return base.peerIdStr
+    } finally {
+      if (base !== this.doc) base.free()
+    }
+  }
+
+  /** A copy of the document as it stood at `at`, with a peer of its own; null when the document no longer reaches that point. */
+  private forkAt(at: DocumentPoint): Loro.LoroDoc | null {
+    try {
+      const fork = sameConfig(this.doc.forkAt(at))
+      fork.setPeerId(newPeer())
+      return fork
+    } catch {
+      // why: a point the document doesn't hold (a store written anew) can't be forked at; the text is applied where the document stands.
+      return null
+    }
+  }
+
+  /** Sets the row's text in `doc` to `content`: true when it changed, false when it read so already, null for a row with no text there. */
+  private writeRow(doc: Loro.LoroDoc, id: string, content: string): boolean | null {
+    const blocks = doc.getMap(SHARED_BLOCKS)
+    const record: unknown = blocks.get(id)
+    const text: unknown = record instanceof loro.LoroMap ? record.get(SHARED_TEXT) : undefined
+    try {
+      if (!(record instanceof loro.LoroMap) || !(text instanceof loro.LoroText)) return null
+      const kind: unknown = record.get('kind')
+      const target = toSharedText(content, typeof kind === 'string' ? (kind as BlockKind) : null)
+      const was = JSON.stringify(sharedRowOfDelta(text.toDelta()))
+      if (was === JSON.stringify(target)) return false
+      writeText(text, target)
+      return true
+    } finally {
+      release(text)
+      release(record)
+      blocks.free()
+    }
+  }
+
+  /** What the document gained since the last save written to its store, in one transaction of it. */
+  save(): void {
+    this.doc.commit()
+    const update = this.doc.export({ mode: 'update', from: this.saved })
+    const pending = this.waiting ? this.doc.exportPendingUpdates() : undefined
+    const now = this.doc.oplogVersion()
+    const gained = this.saved.compare(now) !== 0
+    if (!gained && pending === undefined) return
+    this.store.transaction(() => {
+      if (gained) this.store.keepTaken(BUCKET, [update])
+      if (pending !== undefined) this.store.keepTaken(BUCKET, [pending])
+    })
+    this.saved = now
+    this.waiting = false
+  }
+
+  /** A fact of the node kept with its document, in the same store. */
+  meta(key: string): string | null {
+    return this.store.meta(key)
+  }
+
+  setMeta(key: string, value: string | null): void {
+    this.store.setMeta(key, value)
+  }
+
+  /** The point and the text of a row's last write into the index, as the projection recorded them. */
+  written(id: string): { hash: string; at: DocumentPoint } | null {
+    const kept = this.store.projection(id)
+    return kept === undefined ? null : { hash: kept.hash, at: JSON.parse(kept.names) as DocumentPoint }
+  }
+
+  /** Records a row's write into the index: a hash of the text written, and the document's point then. */
+  setWritten(id: string, hash: string, at: DocumentPoint): void {
+    this.store.project(id, { hash, names: JSON.stringify(at) })
+  }
+
+  /** `fn` in one transaction of the document's store. */
+  transaction<T>(fn: () => T): T {
+    return this.store.transaction(fn)
+  }
+
+  close(): void {
+    this.save()
+    this.unsubscribe()
+    this.store.close()
+  }
+}
+
+/** Opens the shared document kept at `path`, empty when the store is new. */
+export function openSharedDocument(path: string, peer?: bigint): SharedDocument {
+  return new SharedDocument(path, peer)
+}

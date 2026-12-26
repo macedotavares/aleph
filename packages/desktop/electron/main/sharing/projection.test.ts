@@ -1,0 +1,269 @@
+// A shared node's text written from its document into the index, and the
+// way back for an edit another path made (docs/plans/shared-node.md,
+// D14, D42): the write waits 300 ms after the last change, runs in the write
+// line's turn as no window, leaves the triggers silent, and records the
+// document's point at each row's write, which the merge of an outside edit
+// forks at.
+
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import { joinFolder, splitText } from '@aleph/org'
+import { ana, anaDesktop } from '../../../../relay/src/test-support/parties.js'
+import { withIndex } from '../../../test-support/with-index.js'
+import { updateBlock } from '../services/block-edits.js'
+import type { Ctx } from '../services/context.js'
+import { asSharing } from '../services/shared-guard.js'
+import { moveHomeToShared } from '../services/shared-home.js'
+import { PROJECTION_WAIT_MS, Projection, labelsOf } from './projection.js'
+import { seedFromIndex } from './share.js'
+import { openSharedDocument, type SharedDocument } from './shared-document.js'
+import { FERRY, MAPS, NOTES, PACK, TRIP, TRIP_WORKSPACE, ZONE, testActor } from './test-support.js'
+import { watchTouched, type Touched } from './touched.js'
+
+const TEXT = joinFolder(splitText(TRIP_WORKSPACE, ZONE)).text
+const roots: string[] = []
+const documents: SharedDocument[] = []
+
+afterEach(() => {
+  for (const document of documents.splice(0)) document.close()
+  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
+})
+
+function documentAt(peer: bigint): SharedDocument {
+  const root = mkdtempSync(join(tmpdir(), 'aleph-projection-'))
+  roots.push(root)
+  const document = openSharedDocument(join(root, 'doc.db'), peer)
+  documents.push(document)
+  return document
+}
+
+interface Setup {
+  ctx: Ctx
+  document: SharedDocument
+  projection: Projection
+  touched: Touched
+  /** The waits the projection asked for, each to fire by hand. */
+  waits: Array<{ ms: number; then: () => void; cancelled: boolean }>
+  /** What ran, in order: the line's turn, the run as no window, the announcement. */
+  ran: string[]
+  merged: Array<{ peers: string[]; update: Uint8Array }>
+  heard: { count: number }
+  text: (id: string) => string
+  /** Another member's copy of the document, which types and hands its words over. */
+  other: SharedDocument
+  /** Brings the other member's words into this document, as a record's bytes arrive. */
+  takeOther: () => string[]
+}
+
+/** The trip plan shared in a fresh index, its document built from it, and a projection over both. */
+function shared(ctx: Ctx): Setup {
+  const card = testActor(ana, anaDesktop, 'Ana Lima').card()
+  if (card === null) throw new Error('the test actor has no card')
+  const document = documentAt(1n)
+  asSharing(ctx.db, () => {
+    moveHomeToShared(ctx, TRIP)
+    seedFromIndex(ctx, document, TRIP, card)
+  })
+  const waits: Setup['waits'] = []
+  const ran: string[] = []
+  const merged: Setup['merged'] = []
+  const heard = { count: 0 }
+  const touched = watchTouched(ctx.db, () => {
+    heard.count += 1
+  })
+  touched.install()
+  const lined: Ctx = {
+    ...ctx,
+    line: {
+      turn: (go) => {
+        ran.push('turn')
+        return go()
+      },
+      long: () => Promise.reject(new Error('no long write here')),
+      busy: false,
+      cancel: () => false,
+      finish: () => undefined,
+    },
+  }
+  const projection = new Projection({
+    ctx: () => lined,
+    document,
+    passing: (fn) => touched.passing(fn),
+    asNoWindow: (fn) => {
+      ran.push('no window')
+      return fn()
+    },
+    announce: () => ran.push('announce'),
+    merged: (peers, update) => merged.push({ peers, update }),
+    failed: () => ran.push('failed'),
+    wait: (ms, then) => {
+      const wait = { ms, then, cancelled: false }
+      waits.push(wait)
+      return () => {
+        wait.cancelled = true
+      }
+    },
+  })
+  const other = documentAt(2n)
+  other.take(document.snapshot())
+  let seen = document.version()
+  return {
+    ctx: lined,
+    document,
+    projection,
+    touched,
+    waits,
+    ran,
+    merged,
+    heard,
+    text: (id) => ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id) as string,
+    other,
+    takeOther() {
+      const ids = document.take(other.updatesSince(seen))
+      seen = document.version()
+      return ids
+    },
+  }
+}
+
+const run = <T>(fn: (setup: Setup) => T): T => withIndex(TEXT, (ctx) => fn(shared(ctx)))
+
+describe('the write from the document into the index', () => {
+  it('waits 300 ms after the last change, and starts the wait over at each one', async () => {
+    await run(async (s) => {
+      s.other.setTextFrom(FERRY, 'Book the ferry at dawn', null)
+      s.projection.mark(s.takeOther())
+      expect(s.waits.map((wait) => wait.ms)).toEqual([PROJECTION_WAIT_MS])
+      expect(PROJECTION_WAIT_MS).toBe(300)
+      s.other.setTextFrom(PACK, 'Pack the maps and the tent', null)
+      s.projection.mark(s.takeOther())
+      expect(s.waits.map((wait) => wait.cancelled)).toEqual([true, false])
+      // Nothing is written until the wait ends.
+      expect(s.text(FERRY)).toBe('Book the ferry')
+      expect(s.projection.waiting).toBe(true)
+      s.waits[1]?.then()
+      await s.projection.flush()
+      expect(s.text(FERRY)).toBe('Book the ferry at dawn')
+      expect(s.text(PACK)).toBe('Pack the maps and the tent')
+      expect(s.projection.waiting).toBe(false)
+    })
+  })
+
+  it('runs in the write line’s turn, as no window, and tells the windows once', async () => {
+    await run(async (s) => {
+      s.other.setTextFrom(FERRY, 'Book the *ferry* at dawn', null)
+      s.projection.mark(s.takeOther())
+      await s.projection.flush()
+      expect(s.ran).toEqual(['turn', 'no window', 'announce'])
+      expect(s.text(FERRY)).toBe('Book the *ferry* at dawn')
+      // A pass that finds the index as the document reads writes nothing and announces nothing.
+      s.projection.mark([FERRY])
+      await s.projection.flush()
+      expect(s.ran).toEqual(['turn', 'no window', 'announce', 'turn', 'no window'])
+    })
+  })
+
+  it('leaves the triggers silent for its own writes, which record another path’s', async () => {
+    await run(async (s) => {
+      s.other.setTextFrom(FERRY, 'Book the ferry at dawn', null)
+      s.projection.mark(s.takeOther())
+      await s.projection.flush()
+      expect(s.touched.drain()).toEqual([])
+      expect(s.heard.count).toBe(0)
+      // Another path writes a shared row's text, and a row of the member's own.
+      updateBlock(s.ctx, PACK, 'Pack the maps tonight', null, { labels: 'keep' })
+      updateBlock(s.ctx, NOTES, 'Notes for the trip', null, { labels: 'keep' })
+      expect(s.heard.count).toBe(1)
+      expect(s.touched.drain()).toEqual([PACK])
+      expect(s.touched.drain()).toEqual([])
+    })
+  })
+
+  it('records the document’s point and the text written at each row’s write', async () => {
+    await run(async (s) => {
+      // The build recorded each row as the index held it.
+      const built = s.document.written(FERRY)
+      expect(built?.at).toEqual(s.document.point())
+      s.other.setTextFrom(FERRY, 'Book the ferry at dawn', null)
+      s.projection.mark(s.takeOther())
+      await s.projection.flush()
+      const written = s.document.written(FERRY)
+      expect(written?.at).toEqual(s.document.point())
+      expect(written?.hash).not.toBe(built?.hash)
+      // A row the pass didn't touch keeps the point of its last write.
+      expect(s.document.written(MAPS)).toEqual({ hash: s.document.written(MAPS)?.hash, at: built?.at })
+    })
+  })
+
+  it('writes a mention with the label this index gives its node', async () => {
+    await run(async (s) => {
+      s.other.setTextFrom(FERRY, `Book the ferry, see [[id:${NOTES}][an old name]]`, null)
+      s.projection.mark(s.takeOther())
+      await s.projection.flush()
+      expect(labelsOf(s.ctx.db)(NOTES)).toBe('Notes')
+      expect(s.text(FERRY)).toBe(`Book the ferry, see [[id:${NOTES}][Notes]]`)
+    })
+  })
+
+  it('writes no row the index doesn’t hold as the node’s', async () => {
+    await run(async (s) => {
+      s.projection.mark([NOTES, '019b5a10-0000-7000-8000-00000000ffff'])
+      await s.projection.flush()
+      expect(s.text(NOTES)).toBe('Notes')
+      expect(s.document.written(NOTES)).toBeNull()
+    })
+  })
+})
+
+describe('an edit another path made (D42)', () => {
+  it('is merged at the point of the row’s last write, keeping the words another member added since', async () => {
+    await run(async (s) => {
+      // Another member's words reach the document, and the index hasn't taken them yet.
+      s.other.setTextFrom(FERRY, 'Book the ferry at dawn', null)
+      s.projection.mark(s.takeOther())
+      // Meanwhile another path writes the row from the text the index held.
+      updateBlock(s.ctx, FERRY, 'Reserve the ferry', null, { labels: 'keep' })
+      s.projection.reconcile(s.touched.drain())
+      expect(s.document.rowContent(FERRY, labelsOf(s.ctx.db))).toBe('Reserve the ferry at dawn')
+      // The merge is this computer's own operations, handed on to be sent and shown.
+      expect(s.merged).toHaveLength(1)
+      expect(s.merged[0]?.peers).toHaveLength(1)
+      s.other.take(s.merged[0]?.update ?? new Uint8Array())
+      expect(s.other.rowContent(FERRY, labelsOf(s.ctx.db))).toBe('Reserve the ferry at dawn')
+      // The index then takes the merged text, and that write is recorded.
+      await s.projection.flush()
+      expect(s.text(FERRY)).toBe('Reserve the ferry at dawn')
+      expect(s.document.written(FERRY)?.at).toEqual(s.document.point())
+      expect(s.touched.drain()).toEqual([])
+    })
+  })
+
+  it('made while Aleph was closed is found at the start by its text, and merged the same way', async () => {
+    await run(async (s) => {
+      // The document moved on while the app was closed, and the file was edited: the index holds the edit.
+      s.other.setTextFrom(PACK, 'Pack the maps and the tent', null)
+      s.takeOther()
+      s.touched.passing(() => asSharing(s.ctx.db, () => updateBlock(s.ctx, PACK, 'Pack every map', null, { labels: 'keep' })))
+      s.other.setTextFrom(MAPS, 'The old harbour map', null)
+      s.takeOther()
+      s.projection.reconcile(null)
+      await s.projection.flush()
+      // The edited row holds both changes; the row nobody edited here takes the document's text.
+      expect(s.text(PACK)).toBe('Pack every map and the tent')
+      expect(s.text(MAPS)).toBe('The old harbour map')
+      expect(s.text(FERRY)).toBe('Book the ferry')
+      expect(s.merged).toHaveLength(1)
+    })
+  })
+
+  it('that changed nothing makes no operation', async () => {
+    await run(async (s) => {
+      s.projection.reconcile([FERRY])
+      expect(s.merged).toEqual([])
+      await s.projection.flush()
+      expect(s.text(FERRY)).toBe('Book the ferry')
+    })
+  })
+})

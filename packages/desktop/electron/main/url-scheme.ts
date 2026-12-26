@@ -9,19 +9,34 @@
 // (`aleph:take_open_url`, which the renderer calls once on mount), so a
 // link that launched the app, or came before the window could hear it, is
 // not lost. Nothing is written: the window opens the node as a link would.
+//
+// aleph://join?… is an invitation to a shared node (shared-node-link.ts;
+// docs/plans/shared-node.md, D32). It goes to the front window too, which
+// offers to join, and it is a secret: nothing here logs a link. Where sharing
+// is off the link is dropped.
 
 import { app, type BrowserWindow } from 'electron'
 import { isReleaseName } from './channel.js'
-import { parseBlockUrl, URL_SCHEME } from '@aleph/shared'
+import { parseBlockUrl, parseInviteLink, URL_SCHEME } from '@aleph/shared'
 
 let pending: string | null = null
 
-export interface UrlSchemeHost {
-  /** The window to open the node in, when there is one. */
-  frontWindow: () => BrowserWindow | undefined
-  /** Brings the window to the user, where the app shows windows at all. */
-  reveal: (win: BrowserWindow) => void
+/** What a link needs of a window: whether it can hear yet, and a way to be sent the link. */
+interface UrlWindow {
+  webContents: { isLoading: () => boolean; send: (channel: string, ...args: unknown[]) => void }
 }
+
+export interface UrlSchemeHost<W extends UrlWindow = BrowserWindow> {
+  /** The window to open the node in, when there is one. */
+  frontWindow: () => W | undefined
+  /** Brings the window to the user, where the app shows windows at all. */
+  reveal: (win: W) => void
+  /** Whether this run takes invitations to shared nodes (`sharing/gate.ts`). */
+  joins: () => boolean
+}
+
+/** The channel an invitation link reaches the front window on. */
+const JOIN_LINK_CHANNEL = 'sharing:join-link'
 
 /** Hears the OS's links from now on; call before the app is ready. */
 export function listenForUrls(host: UrlSchemeHost): void {
@@ -41,16 +56,17 @@ export function registerUrlScheme(): void {
 }
 
 /** A link from the OS: given to the front window, or kept until one can take it. */
-export function openUrl(url: string, host: UrlSchemeHost): void {
+export function openUrl<W extends UrlWindow>(url: string, host: UrlSchemeHost<W>): void {
   const blockId = parseBlockUrl(url)
-  if (blockId === null) return
+  if (blockId === null && !(host.joins() && parseInviteLink(url) !== null)) return
   const win = host.frontWindow()
   if (win === undefined || win.webContents.isLoading()) {
     pending = url
     return
   }
   host.reveal(win)
-  win.webContents.send('aleph:open-block', blockId)
+  if (blockId !== null) win.webContents.send('aleph:open-block', blockId)
+  else win.webContents.send(JOIN_LINK_CHANNEL, url)
 }
 
 /** The link kept for a window, once. */

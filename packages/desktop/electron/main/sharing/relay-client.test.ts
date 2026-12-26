@@ -1,0 +1,263 @@
+// This computer's line to a relay (docs/plans/shared-node.md, step 6):
+// the hello, a follow for each room, the outbox sent again after a line that
+// dropped, and the wait that doubles from 1 s to 30 s. The first half runs
+// against step 4's relay in this process, over a real socket; the second
+// half drives a socket of the test's own, to drop the line at chosen moments.
+
+import { afterEach, describe, expect, it } from 'vitest'
+import { makeRelayHello } from '@aleph/identity'
+import { present, type RelayClientMessage, type RelayLimits, type RelayServerMessage } from '@aleph/shared'
+import { anaDesktop, beaLaptop, tripPlan, type Device } from '../../../../relay/src/test-support/parties.js'
+import { grantOf, openOf, recordOf, startTestRelay, type TestRelay } from '../../../../relay/src/test-support/relay.js'
+import { FIRST_WAIT_MS, LONGEST_WAIT_MS, relayClient, type RelayClient, type RelayEvent, type RelayRequest, type RelaySocket } from './relay-client.js'
+import { until } from './test-support.js'
+
+const ROOM = tripPlan.key
+const LIMITS: RelayLimits = { record: 1, checkpoint: 1, room: 1, members: 1, knocks: 1, knock: 1, rooms: 1 }
+
+/** A request as the client takes one: a relay test's message without its number. */
+const asRequest = (message: RelayClientMessage): RelayRequest => {
+  const { id: _id, ...rest } = message as RelayClientMessage & { id: number }
+  return rest as RelayRequest
+}
+
+let relay: TestRelay | null = null
+const clients: RelayClient[] = []
+
+afterEach(async () => {
+  for (const client of clients.splice(0)) client.stop()
+  await relay?.close()
+  relay = null
+})
+
+/** A client of `device` on the test's relay, with what it heard. */
+function clientOf(address: string, device: Device): { client: RelayClient; heard: RelayEvent[]; ups: RelayLimits[] } {
+  const heard: RelayEvent[] = []
+  const ups: RelayLimits[] = []
+  const client = relayClient({
+    url: address,
+    hello: (challenge) => Promise.resolve(makeRelayHello({ challenge, relay: address }, device.seed, device.proof)),
+    on: (event) => heard.push(event),
+    up: (limits) => ups.push(limits),
+    wait: (ms, then) => {
+      const handle = setTimeout(then, Math.ceil(ms / 50))
+      return () => {
+        clearTimeout(handle)
+      }
+    },
+  })
+  clients.push(client)
+  return { client, heard, ups }
+}
+
+describe('a line to step 4’s relay', () => {
+  it('says hello as its device, opens a room, and hears what another member sends there', async () => {
+    relay = await startTestRelay()
+    const ana = clientOf(relay.address, anaDesktop)
+    const bea = clientOf(relay.address, beaLaptop)
+    // A request made before the line is up waits for the welcome.
+    const opened = ana.client.request({ type: 'open', room: ROOM, control: openOf() })
+    ana.client.start()
+    bea.client.start()
+    expect(await opened).toEqual({ ok: true, n: 1 })
+    expect(ana.client.online).toBe(true)
+    expect(ana.ups[0]?.record).toBeGreaterThan(0)
+    expect(await ana.client.request({ type: 'put-control', room: ROOM, control: grantOf(beaLaptop.person, 'edit') })).toEqual({ ok: true, n: 2 })
+
+    // Bea follows from nothing: the room's two documents come, then Ana's record as she sends it.
+    bea.client.follow(ROOM, () => ({ control: 0, record: 0 }))
+    await until('Bea hears the room’s documents', () => bea.heard.filter((event) => event.type === 'control').length === 2)
+    const sent = await ana.client.request(asRequest(recordOf(anaDesktop, new Uint8Array([1, 2, 3]))))
+    expect(sent).toEqual({ ok: true, n: 1 })
+    await until('Bea hears the record', () => bea.heard.some((event) => event.type === 'record' && event.n === 1))
+    // The relay never sends a device its own record back.
+    expect(ana.heard.filter((event) => event.type === 'record')).toEqual([])
+  })
+
+  it('answers a refused request with the relay’s code, and a follow that isn’t allowed as an event', async () => {
+    relay = await startTestRelay()
+    const ana = clientOf(relay.address, anaDesktop)
+    const bea = clientOf(relay.address, beaLaptop)
+    ana.client.start()
+    bea.client.start()
+    expect(await ana.client.request({ type: 'open', room: ROOM, control: openOf() })).toEqual({ ok: true, n: 1 })
+    expect(await ana.client.request({ type: 'open', room: ROOM, control: openOf() })).toEqual({ ok: false, code: 'room-exists' })
+    bea.client.follow(ROOM, () => ({ control: 0, record: 0 }))
+    await until('Bea hears she may not follow', () => bea.heard.some((event) => event.type === 'error' && event.code === 'not-allowed' && event.room === ROOM))
+  })
+
+  it('follows each room again after the line drops, from the numbers held then, and sends again what had no answer', async () => {
+    relay = await startTestRelay()
+    const ana = clientOf(relay.address, anaDesktop)
+    const bea = clientOf(relay.address, beaLaptop)
+    ana.client.start()
+    bea.client.start()
+    await ana.client.request({ type: 'open', room: ROOM, control: openOf() })
+    await ana.client.request({ type: 'put-control', room: ROOM, control: grantOf(beaLaptop.person, 'edit') })
+    const from = { control: 0, record: 0 }
+    bea.client.follow(ROOM, () => from)
+    await until('Bea hears the room’s documents', () => bea.heard.filter((event) => event.type === 'control').length === 2)
+    from.control = 2
+
+    // Bea's line drops. Ana sends a record meanwhile, and Bea makes a request of her own while she is away.
+    bea.client.drop()
+    expect(bea.client.online).toBe(false)
+    await ana.client.request(asRequest(recordOf(anaDesktop, new Uint8Array([1]))))
+    const waiting = bea.client.request(asRequest(recordOf(beaLaptop, new Uint8Array([2]))))
+    expect(await waiting).toEqual({ ok: true, n: 2 })
+    await until('Bea hears the record she missed', () => bea.heard.some((event) => event.type === 'record' && event.n === 1))
+    // The documents she held already are not sent again.
+    expect(bea.heard.filter((event) => event.type === 'control')).toHaveLength(2)
+    expect(bea.ups).toHaveLength(2)
+  })
+})
+
+/** A socket the test drives: what the client sent, and the relay's side by hand. */
+class FakeSocket implements RelaySocket {
+  onopen: RelaySocket['onopen'] = null
+  onmessage: RelaySocket['onmessage'] = null
+  onclose: RelaySocket['onclose'] = null
+  onerror: RelaySocket['onerror'] = null
+  readonly sent: RelayClientMessage[] = []
+  closed = false
+
+  send(text: string): void {
+    this.sent.push(JSON.parse(text) as RelayClientMessage)
+  }
+
+  close(): void {
+    this.closed = true
+  }
+
+  say(message: RelayServerMessage | string): void {
+    this.onmessage?.({ data: typeof message === 'string' ? message : JSON.stringify(message) })
+  }
+
+  /** The relay's challenge and, once the client said hello, its welcome. */
+  async welcome(): Promise<void> {
+    this.say({ type: 'challenge', challenge: 'ab'.repeat(32) })
+    await until('the client says hello', () => this.sent.some((message) => message.type === 'hello'))
+    this.say({ type: 'welcome', person: anaDesktop.person, device: anaDesktop.key, limits: LIMITS })
+  }
+}
+
+/** A client over sockets the test drives, with the waits it asked for. */
+function driven(hello: 'signs' | 'cannot' = 'signs') {
+  const sockets: FakeSocket[] = []
+  const waits: Array<{ ms: number; then: () => void; cancelled: boolean }> = []
+  const heard: RelayEvent[] = []
+  let downs = 0
+  const client = relayClient({
+    url: 'ws://localhost:1/v1/relay',
+    hello: (challenge) =>
+      Promise.resolve(hello === 'signs' ? makeRelayHello({ challenge, relay: 'ws://localhost:1/v1/relay' }, anaDesktop.seed, anaDesktop.proof) : null),
+    on: (event) => heard.push(event),
+    down: () => {
+      downs += 1
+    },
+    dial: () => {
+      const socket = new FakeSocket()
+      sockets.push(socket)
+      return socket
+    },
+    wait: (ms, then) => {
+      const wait = { ms, then, cancelled: false }
+      waits.push(wait)
+      return () => {
+        wait.cancelled = true
+      }
+    },
+  })
+  clients.push(client)
+  const last = (): FakeSocket => present(sockets.at(-1))
+  return { client, sockets, waits, heard, last, downs: () => downs }
+}
+
+describe('a line that drops', () => {
+  it('is dialled again after a wait that doubles from 1 s to 30 s, and starts over at 1 s after a welcome', async () => {
+    const line = driven()
+    line.client.start()
+    const asked: number[] = []
+    for (let tries = 0; tries < 7; tries++) {
+      line.last().onclose?.({})
+      const wait = line.waits.at(-1)
+      asked.push(wait?.ms ?? 0)
+      wait?.then()
+    }
+    expect(asked).toEqual([1000, 2000, 4000, 8000, 16_000, 30_000, 30_000])
+    expect(asked[0]).toBe(FIRST_WAIT_MS)
+    expect(asked.at(-1)).toBe(LONGEST_WAIT_MS)
+    expect(line.sockets).toHaveLength(8)
+    await line.last().welcome()
+    expect(line.client.online).toBe(true)
+    line.last().onclose?.({})
+    expect(line.waits.at(-1)?.ms).toBe(FIRST_WAIT_MS)
+    expect(line.downs()).toBe(1)
+  })
+
+  it('sends nothing before the welcome, then each follow and the whole outbox in the order made', async () => {
+    const line = driven()
+    line.client.follow(ROOM, () => ({ control: 3, record: 7 }))
+    const first = line.client.request({ type: 'put-control', room: ROOM, control: grantOf(beaLaptop.person, 'edit') })
+    const second = line.client.request(asRequest(recordOf(anaDesktop, new Uint8Array([1]))))
+    line.client.start()
+    line.last().say({ type: 'challenge', challenge: 'ab'.repeat(32) })
+    await until('the client says hello', () => line.last().sent.length === 1)
+    expect(line.last().sent.map((message) => message.type)).toEqual(['hello'])
+    line.last().say({ type: 'welcome', person: anaDesktop.person, device: anaDesktop.key, limits: LIMITS })
+    expect(line.last().sent.map((message) => message.type)).toEqual(['hello', 'follow', 'put-control', 'put-record'])
+    expect(line.last().sent[1]).toEqual({ type: 'follow', room: ROOM, control: 3, record: 7 })
+
+    // The first request is answered; the line drops before the second is.
+    line.last().say({ type: 'ack', id: 1, room: ROOM, n: 4 })
+    expect(await first).toEqual({ ok: true, n: 4 })
+    line.last().onclose?.({})
+    line.waits.at(-1)?.then()
+    await line.last().welcome()
+    // The second is sent again, with the number it had, and the first is not.
+    expect(line.last().sent.map((message) => message.type)).toEqual(['hello', 'follow', 'put-record'])
+    expect((line.last().sent[2] as { id: number }).id).toBe(2)
+    line.last().say({ type: 'error', code: 'not-editor', message: 'no', id: 2, room: ROOM })
+    expect(await second).toEqual({ ok: false, code: 'not-editor' })
+  })
+
+  it('drops a frame that is no message of the protocol, and hands on one that is', async () => {
+    const line = driven()
+    line.client.start()
+    await line.last().welcome()
+    line.last().say('not json')
+    line.last().say(JSON.stringify({ type: 'record', room: ROOM }))
+    line.last().say(JSON.stringify({ type: 'nothing the protocol names' }))
+    expect(line.heard).toEqual([])
+    line.last().say({ type: 'error', code: 'not-allowed', message: 'no', room: ROOM })
+    expect(line.heard).toEqual([{ type: 'error', code: 'not-allowed', message: 'no', room: ROOM }])
+    // Presence is sent while the line is up and dropped while it is down.
+    line.client.presence(ROOM, 0, 'AAAA')
+    expect(line.last().sent.at(-1)).toEqual({ type: 'presence', room: ROOM, epoch: 0, bytes: 'AAAA' })
+    line.last().onclose?.({})
+    const before = line.last().sent.length
+    line.client.presence(ROOM, 0, 'AAAA')
+    expect(line.last().sent).toHaveLength(before)
+  })
+
+  it('drops the line when this computer can’t sign the hello, and dials again after the wait', async () => {
+    const line = driven('cannot')
+    line.client.start()
+    line.last().say({ type: 'challenge', challenge: 'ab'.repeat(32) })
+    await until('the line is dropped', () => line.last().closed)
+    expect(line.client.online).toBe(false)
+    expect(line.waits.at(-1)?.ms).toBe(FIRST_WAIT_MS)
+  })
+
+  it('answers every waiting request `closed` once it is stopped, and dials no more', async () => {
+    const line = driven()
+    line.client.start()
+    const waiting = line.client.request(asRequest(recordOf(anaDesktop, new Uint8Array([1]))))
+    line.client.stop()
+    expect(await waiting).toEqual({ ok: false, code: 'closed' })
+    expect(await line.client.request(asRequest(recordOf(anaDesktop, new Uint8Array([1]))))).toEqual({ ok: false, code: 'closed' })
+    expect(line.last().closed).toBe(true)
+    line.client.start()
+    expect(line.sockets).toHaveLength(1)
+  })
+})

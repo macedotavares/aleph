@@ -81,7 +81,7 @@ import {
   type CopyRules,
   type FoundText,
 } from './workspace-files.js'
-import { settleSharedNodes } from './shared-nodes.js'
+import { settleSharedNodes } from './sharing/manifest.js'
 import {
   TRASH_FILE,
   readTrashFile,
@@ -715,7 +715,7 @@ function settleInPlace(run: OpenRun, k: KeptRun, unwritten: string[]): void {
   reconcileKept(kept, settled(run), run.copyRules)
   settleCopies(kept, folder, settled(run), run.now(), run.copyRules)
   takePlaces(kept, placeFiles(run), run.copyRules, readRecords(kept), run.now())
-  // The shared nodes the index holds, each with what its manifest names (./shared-nodes.ts).
+  // The shared nodes the index holds, each with what its manifest names (./sharing/manifest.ts).
   settleSharedNodes(kept, folder)
 }
 

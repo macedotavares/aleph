@@ -1,0 +1,360 @@
+// What the sharing service's tests share: people and computers with fixed
+// keys, a workspace in a temporary folder with its index, a window's copy of
+// a shared node's document, and a relay in the test's process.
+//
+// The keys are the parties of `packages/shared/fixtures/shared-node-vectors.json`,
+// as the relay's tests use them: each seed is the SHA-256 of a text the file
+// gives, so no seed is written here. Every name and every row is invented.
+
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { makeJoinRequest, makeProfile, makeRelayHello, makeWrap, openKeyWrap, sealChange, signProfile } from '@aleph/identity'
+import { joinFolder, sharedFile, splitText } from '@aleph/org'
+import { HOME_BLOCK_ID, ROOT_BLOCK_ID, SHARED_BLOCKS, SHARED_TEXT, SHARED_TEXT_STYLES, hostTimeZone, type SignedProfile } from '@aleph/shared'
+import type { Database } from 'better-sqlite3'
+import type { Device, Key } from '../../../../relay/src/test-support/parties.js'
+import { openDatabase } from '../db/index.js'
+import { loro, type Loro } from '../document/loro.js'
+import type { Actor } from '../identity/actor.js'
+import { systemStore } from '../identity/key-store.js'
+import { FakeSafeStorage } from '../identity/test-support.js'
+import { loadWorkspace } from '../org-sync/load.js'
+import { renderFolder } from '../org-sync/sync.js'
+import type { Ctx } from '../services/context.js'
+import { webSocket, type Dial, type RelaySocket, type Wait } from './relay-client.js'
+import { SharingService, type SharingEvent } from './service.js'
+
+export const ZONE = hostTimeZone()
+const STAMP = '[2026-09-30 Wed 12:00]'
+export const TRIP = '019b5a10-0000-7000-8000-00000000b001'
+export const FERRY = '019b5a10-0000-7000-8000-00000000b002'
+export const PACK = '019b5a10-0000-7000-8000-00000000b003'
+export const MAPS = '019b5a10-0000-7000-8000-00000000b004'
+export const NOTES = '019b5a10-0000-7000-8000-00000000b005'
+
+/** A heading with its drawer, as the writer writes one. */
+const heading = (level: number, title: string, id: string): string =>
+  `${'*'.repeat(level)} ${title}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n:END:\n`
+
+/** A trip plan under Home with three rows, and a row of the member's own beside it. */
+export const TRIP_WORKSPACE =
+  heading(1, 'Root', ROOT_BLOCK_ID) +
+  heading(2, 'Home', HOME_BLOCK_ID) +
+  heading(3, 'Trip plan', TRIP) +
+  heading(4, 'Book the ferry', FERRY) +
+  heading(4, 'Pack the maps', PACK) +
+  heading(5, 'The harbour map', MAPS) +
+  heading(3, 'Notes', NOTES)
+
+/** A workspace with nothing but Home: a member's before they join. */
+export const EMPTY_WORKSPACE = heading(1, 'Root', ROOT_BLOCK_ID) + heading(2, 'Home', HOME_BLOCK_ID)
+
+/**
+ * A computer that acts for its person with fixed keys: what the identity
+ * service's actor answers, with the seeds held by the test. Its key store is
+ * the identity's own over a fake of Electron's.
+ */
+export function testActor(person: Key, device: Device, name: string | null, options: { sheetConfirmed?: boolean } = {}): Actor {
+  const store = systemStore(new FakeSafeStorage(), { api: 'async', platform: 'darwin' })
+  const sign = (as: string): SignedProfile =>
+    signProfile(makeProfile({ author: person.key, name: as, issuedAt: Date.parse('2026-12-20T09:00:00Z') }), device.seed, device.proof)
+  let card = name === null ? null : sign(name)
+  return {
+    person: person.key,
+    device: device.key,
+    proof: device.proof,
+    sheetConfirmed: options.sheetConfirmed ?? true,
+    sealChange: (input, epochKey) => Promise.resolve(sealChange(input, epochKey, device.seed, device.proof)),
+    openWrap: (wrap) => Promise.resolve(openKeyWrap(wrap, wrap.wrap.kind === 'device' ? device.seed : person.seed)),
+    async seal(bytes) {
+      const sealed = await store.seal(bytes)
+      return sealed.ok ? sealed.sealed : null
+    },
+    async unseal(sealed) {
+      const opened = await store.open(sealed)
+      if (!opened.ok) return null
+      const bytes = opened.secret.use((held) => new Uint8Array(held))
+      opened.secret.wipe()
+      return bytes
+    },
+    wrap: (input) => Promise.resolve(makeWrap(input, device.seed, device.proof)),
+    hello: (input) => Promise.resolve(makeRelayHello(input, device.seed, device.proof)),
+    joinRequest: (input) => Promise.resolve(makeJoinRequest(input, device.seed, device.proof)),
+    card: () => card,
+    setName(as) {
+      card = sign(as)
+      return Promise.resolve(card)
+    },
+    removalsFor: () => [],
+  }
+}
+
+/** A wait a fiftieth as long as the one asked for: the service's 300 ms and 30 s pass in a test's time. */
+const quickWait: Wait = (ms, then) => {
+  const handle = setTimeout(then, Math.ceil(ms / 50))
+  return () => {
+    clearTimeout(handle)
+  }
+}
+
+/** A member's computer in a test: its workspace, its index, its service, and what the service told its windows. */
+export interface Member {
+  actor: Actor
+  ctx: Ctx
+  db: Database
+  /** The workspace's folder. */
+  folder: string
+  /** The temporary folder that holds everything of this computer: the workspace and its app data. */
+  root: string
+  /** The workspace's folder in app data, where a shared node's own files are kept. */
+  indexDir: string
+  service: SharingService
+  events: SharingEvent[]
+  /** What the service noted: a step's name and a reason's name. */
+  notes: string[]
+  /** Cuts the line to the relay, and keeps it cut until `online`. */
+  offline(): void
+  online(): void
+  /** How many sockets this computer opened. */
+  dials(): number
+  /** Writes the index's files into the workspace's folder, as a save does. */
+  saveFiles(): void
+  /** The text of the shared node's file, as a save of this index writes it. */
+  sharedFile(nodeId: string): string
+  /** The index's text of a row. */
+  text(id: string): string | undefined
+  /** A window that shows the node. */
+  window(nodeId: string): TestWindow
+  close(): Promise<void>
+}
+
+export interface MemberOptions {
+  actor: Actor
+  relay: string | null
+  text: string
+  clock: () => number
+  roots: string[]
+  writes?: () => boolean
+  /** The service's notes go to the console, as they do in the app, for a test that captures it. */
+  toConsole?: boolean
+}
+
+/** A workspace of a test: its folder, its folder in app data and its index, under one temporary root. */
+export interface TestWorkspace {
+  root: string
+  folder: string
+  indexDir: string
+  db: Database
+  ctx: Ctx
+}
+
+/** A workspace loaded from `text`. Its folders go when the test removes `roots`; the test closes `db`. */
+export function testWorkspace(text: string, roots: string[]): TestWorkspace {
+  const root = mkdtempSync(join(tmpdir(), 'aleph-sharing-'))
+  roots.push(root)
+  const folder = join(root, 'workspace')
+  const indexDir = join(root, 'app', 'workspaces', 'test')
+  mkdirSync(folder, { recursive: true })
+  mkdirSync(indexDir, { recursive: true })
+  // The folder holds `home.org`, which is what makes it a workspace: a manifest is written into no other.
+  writeFileSync(join(folder, 'home.org'), '')
+  const db = openDatabase(indexDir)
+  loadWorkspace(db, joinFolder(splitText(text, ZONE)).text, { zone: ZONE })
+  return { root, folder, indexDir, db, ctx: { db, requestOrgSync: () => undefined, indexDir, folder, workspace: 'test' } }
+}
+
+/** A member's computer over a workspace loaded from `text`. Its folders go when the test removes `roots`. */
+export function member(options: MemberOptions): Member {
+  const { root, folder, indexDir, db, ctx } = testWorkspace(options.text, options.roots)
+  const events: SharingEvent[] = []
+  const notes: string[] = []
+  const windows: TestWindow[] = []
+  let cut = false
+  let dialled = 0
+  const sockets = new Set<RelaySocket>()
+  const dial: Dial = (url) => {
+    if (cut) throw new Error('offline')
+    dialled += 1
+    const socket = webSocket(url)
+    sockets.add(socket)
+    return socket
+  }
+  const service = new SharingService({
+    on: true,
+    actor: () => Promise.resolve(options.actor),
+    getCtx: () => ctx,
+    folder: () => folder,
+    writesFiles: options.writes ?? (() => true),
+    relayUrl: () => options.relay,
+    asNoWindow: (fn) => fn(),
+    announce: () => undefined,
+    emit(event) {
+      events.push(event)
+      if (event.kind === 'update') for (const window of windows) if (event.to.includes(window.id) && event.node === window.node) window.take(event.update)
+    },
+    clock: options.clock,
+    dial,
+    wait: quickWait,
+    ...(options.toConsole === true ? {} : { log: (line: string) => notes.push(line) }),
+  })
+  return {
+    actor: options.actor,
+    ctx,
+    db,
+    folder,
+    root,
+    indexDir,
+    service,
+    events,
+    notes,
+    offline() {
+      cut = true
+      for (const socket of sockets) socket.close()
+      sockets.clear()
+    },
+    online() {
+      cut = false
+    },
+    dials: () => dialled,
+    saveFiles() {
+      for (const [path, text] of renderFolder(db).files) {
+        mkdirSync(dirname(join(folder, path)), { recursive: true })
+        writeFileSync(join(folder, path), text)
+      }
+    },
+    sharedFile: (nodeId) => renderFolder(db).files.get(sharedFile(nodeId)) ?? '',
+    text: (id) => db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id) as string | undefined,
+    window(nodeId) {
+      const window = new TestWindow(service, nodeId, windows.length + 1)
+      windows.push(window)
+      return window
+    },
+    async close() {
+      await service.stop()
+      for (const window of windows) window.close()
+      db.close()
+    },
+  }
+}
+
+/** A window's copy of a shared node's document, as step 7's hook will hold one: its own Loro peer, its own edits sent as it makes them. */
+export class TestWindow {
+  readonly doc: Loro.LoroDoc
+  private readonly unsubscribe: () => void
+
+  constructor(
+    private readonly service: SharingService,
+    readonly node: string,
+    readonly id: number,
+  ) {
+    const opened = service.open(node, id)
+    if (opened === null) throw new Error('the service holds no document of this node')
+    this.doc = loro.LoroDoc.fromSnapshot(opened.snapshot)
+    this.doc.configTextStyle(SHARED_TEXT_STYLES)
+    this.unsubscribe = this.doc.subscribeLocalUpdates((bytes) => {
+      service.update(node, id, bytes)
+    })
+  }
+
+  private row<T>(id: string, read: (text: Loro.LoroText) => T): T {
+    const blocks = this.doc.getMap(SHARED_BLOCKS)
+    const record = blocks.get(id) as Loro.LoroMap | undefined
+    const text = record?.get(SHARED_TEXT) as Loro.LoroText | undefined
+    if (text === undefined) throw new Error(`the document holds no text of ${id}`)
+    return read(text)
+  }
+
+  /** The row's characters, as the window's copy holds them. */
+  text(id: string): string {
+    return this.row(id, (text) => text.toString())
+  }
+
+  /** Types `words` into the row at `at`, and sends the edit. */
+  type(id: string, at: number, words: string): void {
+    this.row(id, (text) => {
+      text.insert(Math.min(at, text.length), words)
+    })
+    this.doc.commit()
+  }
+
+  /** Deletes `length` characters of the row from `at`, and sends the edit. */
+  erase(id: string, at: number, length: number): void {
+    this.row(id, (text) => {
+      const from = Math.min(at, text.length)
+      text.delete(from, Math.min(length, text.length - from))
+    })
+    this.doc.commit()
+  }
+
+  /** Gives the row's characters from `start` to `end` the mark `key`, and sends the edit. */
+  mark(id: string, start: number, end: number, key: 'bold' | 'italic' | 'underline' | 'strike'): void {
+    this.row(id, (text) => {
+      const to = Math.min(end, text.length)
+      if (start < to) text.mark({ start, end: to }, key, true)
+    })
+    this.doc.commit()
+  }
+
+  /** Makes the row's characters from `start` to `end` bold, and sends the edit. */
+  bold(id: string, start: number, end: number): void {
+    this.mark(id, start, end, 'bold')
+  }
+
+  take(update: Uint8Array): void {
+    this.doc.import(update)
+  }
+
+  /** The whole document as this window holds it, its keys in order, for a comparison. */
+  plain(): string {
+    return canon(this.doc.toJSON())
+  }
+
+  close(): void {
+    this.unsubscribe()
+    this.doc.free()
+  }
+}
+
+/** `value` as text, every object's keys in order, so two copies that hold the same compare equal. */
+function canon(value: unknown): string {
+  const ordered = (held: unknown): unknown =>
+    Array.isArray(held)
+      ? held.map(ordered)
+      : typeof held === 'object' && held !== null
+        ? Object.fromEntries(
+            Object.entries(held)
+              .sort(([a], [b]) => (a < b ? -1 : 1))
+              .map(([key, inner]) => [key, ordered(inner)]),
+          )
+        : held
+  return JSON.stringify(ordered(value))
+}
+
+/** A node's document on a member's computer: each row's record, text with its marks and list, and the members' cards. */
+export function documentOf(one: Member, nodeId: string): string {
+  const document = one.service.peek(nodeId)?.document
+  if (document === undefined) throw new Error('the member holds no document of the node')
+  const rows = document
+    .rows()
+    .sort()
+    .map((id) => ({ id, facts: document.facts(id), text: document.rowContent(id, () => 'a node'), children: document.children(id) }))
+  const members = [...document.members()].sort(([a], [b]) => (a < b ? -1 : 1))
+  return canon({ rows, members })
+}
+
+/** Waits until `holds` answers true, asking every few milliseconds; fails with `what` after `ms`. */
+export async function until(what: string, holds: () => boolean | Promise<boolean>, ms = 8000): Promise<void> {
+  // The wait is measured on the process's own clock: a test may pin `Date`.
+  const end = performance.now() + ms
+  for (;;) {
+    if (await holds()) return
+    if (performance.now() > end) throw new Error(`timed out waiting until ${what}`)
+    await new Promise((done) => setTimeout(done, 5))
+  }
+}
+
+/** The temporary folders a test made, removed. */
+export function removeRoots(roots: string[]): void {
+  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
+}

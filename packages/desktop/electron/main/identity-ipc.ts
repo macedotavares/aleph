@@ -19,6 +19,7 @@
 import { join } from 'node:path'
 import { now, type DevicePlatform, type IdentityResult, type IdentityView } from '@aleph/shared'
 import { handleFromApp } from './ipc/guard.js'
+import type { Actor } from './identity/actor.js'
 import { identityOn } from './identity/gate.js'
 import { folderCarrier } from './identity/folder-carrier.js'
 import { chooseStore, type SafeStorageCalls } from './identity/key-store.js'
@@ -205,6 +206,24 @@ export function startIdentity(options: IdentityStart): void {
     })
   }
   register()
+}
+
+/**
+ * This computer as it signs, for the sharing service (docs/plans/shared-node.md,
+ * step 6): null with identity off or stopped, with no identity, on a removed
+ * computer and with a locked key store. What it answers holds no seed.
+ */
+export async function identityActor(): Promise<Actor | null> {
+  const current = running
+  if (current === null) return null
+  try {
+    const service = await current.service
+    return service === null ? null : await service.actor()
+  } catch (error) {
+    // why: with no actor the sharing service answers as it does with no identity; the error's name is logged and its message is not.
+    logFailure('the actor', error)
+    return null
+  }
 }
 
 /** Stops the timer and the service. Every later call answers as if identity were off. */
