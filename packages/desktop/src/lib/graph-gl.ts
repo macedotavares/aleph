@@ -44,6 +44,7 @@ import {
   type LinkFade,
   type LodSample,
 } from './graph-lod.js'
+import { edgeDrawn, FADE_SLOTS, nodeDrawn } from './graph-fades.js'
 import type { ColorChannels, GraphPaints, Rgba } from './graph-paints.js'
 import { edgeOrder, type EdgeGroup } from './graph-edge-order.js'
 import { NO_PAINT, screenMeasures, type GraphCamera, type GraphScene, type GraphViewport } from './graph-scene.js'
@@ -209,12 +210,12 @@ function edgeStrip(): Float32Array {
 const HIDDEN = 1
 const RAISED = 2
 const MATCH = 4
-const ENTER = 8 // shown by a switch a moment ago, fading in at `uEnter` (scene.entering)
+const FADE_BITS = 3 // from this bit, the slot of the fade a switch put it in, 0 for none (`scene.fades`, `uFades`)
 // An edge's: the kept picture keeps a raised edge, which the canvas above
 // draws again over the veil, so a hover doesn't draw the picture again.
 const EDGE_HIDDEN = 1
 const EDGE_RAISED = 2
-const EDGE_ENTER = 4
+const EDGE_FADE_BITS = 2
 
 const COMMON = `#version 300 es
 precision highp float;
@@ -230,6 +231,8 @@ vec4 clipOf(vec2 device) {
   return vec4(c.x, -c.y, 0.0, 1.0);
 }
 const vec4 AWAY = vec4(2.0, 2.0, 2.0, 1.0);
+uniform float uFades[${FADE_SLOTS}];
+float fadeOf(uint slot) { return slot == 0u ? 1.0 : uFades[slot]; }
 `
 
 const EDGE_VS = `${COMMON}
@@ -243,7 +246,6 @@ uniform float uWidth;
 uniform float uSearching;
 uniform uint uSkipMask;
 uniform vec2 uFade;
-uniform float uEnter;
 out vec4 vColA;
 out vec4 vColB;
 out float vAlong;
@@ -258,12 +260,13 @@ void main() {
   vec2 b = deviceOf(placeOf(aEnds.y));
   vec2 d = b - a;
   float len = length(d);
+  float fade = fadeOf(aSkip >> ${EDGE_FADE_BITS}u);
+  if (fade <= 0.0) { gl_Position = AWAY; return; }
   // Long on screen past the budget: fading from uFade.x, gone at uFade.y.
-  float fade = 1.0;
   if (uFade.y > 0.0) {
     if (len >= uFade.y) { gl_Position = AWAY; return; }
     float t = clamp((len - uFade.x) / max(uFade.y - uFade.x, 1e-3), 0.0, 1.0);
-    fade = 1.0 - t * t * (3.0 - 2.0 * t);
+    fade *= 1.0 - t * t * (3.0 - 2.0 * t);
   }
   vec2 dir = len > 1e-4 ? d / len : vec2(1.0, 0.0);
   vec2 nrm = vec2(-dir.y, dir.x);
@@ -290,7 +293,7 @@ void main() {
   vLen = curve;
   vDashed = aDashed;
   vFade = fade;
-  vAlpha = (uSearching > 0.5 ? ${f(SEARCH_EDGE_ALPHA)} : aDashed != 0u ? ${f(DASHED_ALPHA)} : 1.0) * fade * ((aSkip & ${EDGE_ENTER}u) != 0u ? uEnter : 1.0);
+  vAlpha = (uSearching > 0.5 ? ${f(SEARCH_EDGE_ALPHA)} : aDashed != 0u ? ${f(DASHED_ALPHA)} : 1.0) * fade;
 }`
 
 const EDGE_FS = `#version 300 es
@@ -346,7 +349,6 @@ uniform int uFocused;
 uniform float uSearching;
 uniform float uS;
 uniform vec4 uAccent;
-uniform float uEnter;
 out vec2 vOff;
 out float vR;
 out float vW;
@@ -403,7 +405,7 @@ void main() {
   vW = w;
   vReach = reach;
   vCol = col;
-  vAlpha = (searching && !match ? ${f(SEARCH_NODE_ALPHA)} : 1.0) * ((flags & ${ENTER}u) != 0u ? uEnter : 1.0);
+  vAlpha = (searching && !match ? ${f(SEARCH_NODE_ALPHA)} : 1.0) * fadeOf(flags >> ${FADE_BITS}u);
   vRing = uMode == 0 ? 0 : 1;
   vPoint = uPoints;
 }`
@@ -848,14 +850,10 @@ export class GraphLayer {
     this.paintsDue = true
   }
 
-  /** What the switches show changed. */
-  visibilityChanged(): void {
+  /** What the switches show changed; `landed`, a fade of theirs ended, and the kept picture, drawn as they end, stands. */
+  visibilityChanged(landed = false): void {
     this.flagsDue = true
-  }
-
-  /** What a switch showed has faded further in (`scene.entering`): the kept picture is drawn again. */
-  enterChanged(): void {
-    this.version++
+    if (!landed) this.version++
   }
 
   /** How many times the places the drawing reads have changed, for probes: the frames on which the nodes moved. */
@@ -930,19 +928,17 @@ export class GraphLayer {
   private writeAllFlags(): void {
     const { scene } = this
     const nodeFlags = this.nodeFlags
-    for (let i = 0; i < scene.count; i++) nodeFlags[i] = scene.hidden[i] !== 0 ? HIDDEN : 0
+    for (let i = 0; i < scene.count; i++) nodeFlags[i] = (nodeDrawn(scene, i) ? 0 : HIDDEN) | (Number(scene.fades.node[i]) << FADE_BITS)
     const matches = scene.matches
     if (matches) for (const i of matches) nodeFlags[i] = Number(nodeFlags[i]) | MATCH
     for (const i of scene.raisedNodes.keys()) nodeFlags[i] = Number(nodeFlags[i]) | RAISED
-    for (let e = 0; e < scene.edgeCount; e++) this.edgeSkip[Number(this.slotOfEdge[e])] = scene.edgeHidden[e] !== 0 ? EDGE_HIDDEN : 0
+    for (let e = 0; e < scene.edgeCount; e++) this.edgeSkip[Number(this.slotOfEdge[e])] = (edgeDrawn(scene, e) ? 0 : EDGE_HIDDEN) | (Number(scene.fades.edge[e]) << EDGE_FADE_BITS)
     for (const e of scene.raisedEdges.keys()) this.edgeSkip[Number(this.slotOfEdge[e])] = Number(this.edgeSkip[Number(this.slotOfEdge[e])]) | EDGE_RAISED
-    for (const i of scene.entering?.nodes ?? []) nodeFlags[i] = Number(nodeFlags[i]) | ENTER
-    for (const e of scene.entering?.edges ?? []) this.edgeSkip[Number(this.slotOfEdge[e])] = Number(this.edgeSkip[Number(this.slotOfEdge[e])]) | EDGE_ENTER
     this.flaggedNodes = new Set(scene.raisedNodes.keys())
     this.flaggedEdges = new Set(scene.raisedEdges.keys())
+    if (matches !== this.matches) this.version++
     this.matches = matches
     this.uploadFlags()
-    this.version++
   }
 
   private uploadFlags(): void {
@@ -1064,7 +1060,7 @@ export class GraphLayer {
       fade = linkFade(load, linkBudget.px)
       const steps = edgeSteps(this.groups, searching)
       this.timed('links', fade.fill, () => {
-        this.edgeUniforms(camera, view, m.s, searching, fade, EDGE_HIDDEN | EDGE_RAISED)
+        this.edgeUniforms(camera, view, m.s, searching, fade, EDGE_HIDDEN | EDGE_RAISED, scene.fades.opacity)
         this.runSteps(steps, { step: 0, done: 0 }, Infinity, null)
       })
     } else {
@@ -1091,7 +1087,7 @@ export class GraphLayer {
     this.cameraUniforms(np, camera, view)
     gl.uniform1f(uniform(gl, np, 'uS'), m.s)
     gl.uniform1f(uniform(gl, np, 'uSearching'), searching ? 1 : 0)
-    gl.uniform1f(uniform(gl, np, 'uEnter'), this.scene.entering?.t ?? 1)
+    gl.uniform1fv(uniform(gl, np, 'uFades'), scene.fades.opacity)
     gl.uniform1i(uniform(gl, np, 'uHovered'), scene.hoveredNode)
     gl.uniform1i(uniform(gl, np, 'uFocused'), scene.focusedNode)
     gl.uniform1f(uniform(gl, np, 'uPointMost'), pointMost)
@@ -1159,7 +1155,7 @@ export class GraphLayer {
     gl.uniform1f(uniform(gl, p, 'uDpr'), view.dpr)
   }
 
-  private edgeUniforms(camera: GraphCamera, view: GraphViewport, s: number, searching: boolean, fade: LinkFade, skip: number): void {
+  private edgeUniforms(camera: GraphCamera, view: GraphViewport, s: number, searching: boolean, fade: LinkFade, skip: number, fades: Float32Array): void {
     const gl = this.gl
     const ep = this.edgeProgram
     gl.useProgram(ep.program)
@@ -1170,7 +1166,7 @@ export class GraphLayer {
     gl.uniform1f(uniform(gl, ep, 'uCoverOnly'), 0)
     gl.uniform1ui(uniform(gl, ep, 'uSkipMask'), skip)
     gl.uniform2f(uniform(gl, ep, 'uFade'), fade.start, fade.end)
-    gl.uniform1f(uniform(gl, ep, 'uEnter'), this.scene.entering?.t ?? 1)
+    gl.uniform1fv(uniform(gl, ep, 'uFades'), fades)
   }
 
   /**
@@ -1271,7 +1267,8 @@ export class GraphLayer {
       const at = { step: drawing.step, done: drawing.done }
       const share = drawing.fade.fill * (drawing.perFrame / Math.max(1, this.order.length))
       this.timed('links', share, () => {
-        this.edgeUniforms(drawing.picture.camera, view, s, searching, drawing.fade, EDGE_HIDDEN)
+        // Drawn as a switch's fades end: the pictures' cross-fade is its links' fade.
+        this.edgeUniforms(drawing.picture.camera, view, s, searching, drawing.fade, EDGE_HIDDEN, this.scene.fades.ends)
         this.runSteps(drawing.steps, at, drawing.perFrame, drawing.picture.frame)
       })
       drawing.step = at.step

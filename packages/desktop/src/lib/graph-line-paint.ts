@@ -5,6 +5,7 @@
 // name its ink, by the line’s own fade, above the veils; the others, zoomed
 // in, show as the node labels do, in their muted ink, under the veil.
 
+import { edgeDrawn, edgeFade } from './graph-fades.js'
 import { edgeAlpha, RING_WIDTH } from './graph-gl.js'
 import { LABEL_GAP_EM, LABEL_LINE_EM, labelOpacity } from './graph-labels.js'
 import { hasRoom, headSpot, levelBox, nameSpot, placeNames, type ScreenLine, type TurnedBox } from './graph-line-names.js'
@@ -50,8 +51,9 @@ function markedLines(frame: Frame): MarkedLine[] {
   const out: Array<MarkedLine & { length: number }> = []
   for (const [e, mark] of scene.lineMarks) {
     const state = scene.raisedEdges.get(e)
-    const alpha = Math.max(rest, state?.t ?? 0)
-    if (scene.edgeHidden[e] !== 0 || alpha === 0) continue
+    // On its way in or out with its line.
+    const alpha = Math.max(rest, state?.t ?? 0) * edgeFade(scene, e)
+    if (!edgeDrawn(scene, e) || alpha === 0) continue
     const a = Number(scene.source[e])
     const b = Number(scene.target[e])
     const xa = Number(scene.x[a]) * camera.k + camera.x
