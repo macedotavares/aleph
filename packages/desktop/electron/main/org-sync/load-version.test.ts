@@ -203,7 +203,10 @@ import { listWholeFolder, readOrgTexts } from '../workspace-folder.js'
 // Version 65 (backlog #1961): the node a load writes in a done task's empty Boolean field takes an id worked out from the
 // task and the field, and its task's time, where 64 gave it a random id and the load's time. The corpus holds no such
 // task, so the digest stays.
-const RECORDED = { version: 65, digest: '0f3d209490e33636' }
+// The digest moves without a raise with migration v69 (backlog #1292): `several` on `block_properties`, the mark of a
+// property holding two values or more, filled by the migration at the upgrade and kept by its triggers, which stay on
+// at a load, so a kept index holds what a load builds.
+const RECORDED = { version: 65, digest: '7d71a76e2e46832a' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 
