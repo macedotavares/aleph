@@ -1,4 +1,5 @@
 import { GRAPH_EDGE_LINK } from '@aleph/shared'
+import { edgeDrawn } from '../../lib/graph-fades.js'
 import { LABEL_REF_PX } from '../../lib/graph-labels.js'
 import { lineName } from '../../lib/graph-lines.js'
 import type { GraphScene, LineMark } from '../../lib/graph-scene.js'
@@ -46,6 +47,8 @@ export function installLineMarks(run: GraphRun): () => void {
   function wanted(): Set<number> {
     const out = new Set(near.lines())
     for (const e of scene.raisedEdges.keys()) if (shape.edgeKind[e] === GRAPH_EDGE_LINK) out.add(e)
+    // A line on its way out says what it said until it's gone.
+    for (const e of scene.lineMarks.keys()) if (scene.edgeHidden[e] !== 0 && edgeDrawn(scene, e)) out.add(e)
     return out
   }
 
@@ -89,14 +92,12 @@ export function installLineMarks(run: GraphRun): () => void {
     return moveFades(scene, step)
   }
 
-  // The lines the card leaves out changed: they go or come where they are, no
-  // node moved, and a highlight goes by the lines that show.
+  // The lines the card leaves out changed: they fade where they are, no node moved, and a highlight goes by the lines that show.
   let applied = run.linesRef.current.hidden
   run.linesRef.current.apply = () => {
     if (applied === run.linesRef.current.hidden) return
     applied = run.linesRef.current.hidden
-    run.applyVisibility()
-    run.layer.visibilityChanged()
+    run.showSwitched()
     markLines(true)
     if (scene.raisedNodes.get(scene.litNode)?.lit === true) run.applyHover(scene.litNode)
   }

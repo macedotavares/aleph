@@ -25,7 +25,7 @@ import { InheritedFieldRows } from '../InheritedFieldRows.js'
 import { useOrphansOnly } from '../LibraryFilter.js'
 import { OutlineItem } from '../OutlineItem.js'
 import { RowWindow } from './RowWindow.js'
-import { NumberedRow } from '../../contexts/RowNumberContext.js'
+import { numbered, useListNumbers } from '../../contexts/RowNumberContext.js'
 import { listNumbers, plainEntries } from '../../lib/row-number.js'
 import { useWritingMode } from '../../contexts/WritingModeContext.js'
 import type { OnHoist } from './types.js'
@@ -114,9 +114,6 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
   // a field's pick sends the caret there (2026-11-13). With rows above it,
   // it is no stop for the arrows passing by.
   const fieldsPage = hoistedBlock?.kind === FIELDS_KIND
-
-  // After every hook: a list still loading shows nothing yet.
-  if (loading && items.length === 0) return null
   // The page laid out as a document (docs/plans/document-view.md): its rows
   // take the document's dress, each still its own row.
   const pageDocument = hoistedBlock == null ? null : rowDocument(hoistedBlock, isSearchKind, null)
@@ -128,6 +125,10 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
     partial && !tabbed ? held : null,
     drawnAbove.length,
   )
+  const { counts: pageCounts, of: numberOf } = useListNumbers(pageNumbers)
+
+  // After every hook: a list still loading shows nothing yet.
+  if (loading && items.length === 0) return null
   const renderRow = (
     row: BlockWithPlacement,
     index: number,
@@ -148,15 +149,12 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
         {...(drawn !== undefined ? { drawnSiblings: drawn } : {})}
         ancestorIds={[...hoistStack, hoistedBlockId]}
         onHoist={onHoist}
+        numbered={pageCounts}
       />
     )
     // A result shows its block where the block stands, which the rows
     // under another result can show too.
-    return (
-      <NumberedRow list={pageNumbers} placementId={row.placement.id}>
-        {isSearchKind ? <ResultLayout resultKey={row.block.id}>{shown}</ResultLayout> : shown}
-      </NumberedRow>
-    )
+    return numbered(numberOf(row.placement.id), isSearchKind ? <ResultLayout resultKey={row.block.id}>{shown}</ResultLayout> : shown)
   }
   // A held row of a long list, by its index: its run as its siblings, in your
   // order, where its gestures find the rows beside it; the run's rows held

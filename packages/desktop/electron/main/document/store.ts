@@ -76,6 +76,11 @@ export class BucketStore {
   private readonly cache = new Map<number, Loro.LoroDoc>()
   /** The last row of the outbox this session's log took: a row's number is never given twice. */
   private handed = 0
+  /**
+   * The `meta` values read or written so far, null for a key with none: a save asks for them thirty times and more
+   * (#1984). Null while the store is lent (`lend`), when every read goes to the table.
+   */
+  private known: Map<string, string | null> | null = new Map()
   /** Loads since the store opened, for the tests and the measure. */
   loads = 0
 
@@ -175,9 +180,14 @@ export class BucketStore {
     })
   }
 
-  /** `fn` in one transaction of the store. */
+  /** `fn` in one transaction of the store. One that throws takes its `meta` writes back, so what was known of them goes. */
   transaction<T>(fn: () => T): T {
-    return this.db.transaction(fn)()
+    try {
+      return this.db.transaction(fn)()
+    } catch (err) {
+      this.known?.clear()
+      throw err
+    }
   }
 
   /** The least recently used buckets go, down to the cache's size. */
@@ -353,13 +363,33 @@ export class BucketStore {
       .all({ from, to }) as number[]
   }
 
+  /** Another connection may write the store from now (a large take's import, EA15b part 8c): every `meta` read goes to the table until `takeBack`. */
+  lend(): void {
+    this.known = null
+  }
+
+  /** The other connection is done: `meta` is read from the table once more, and known from then. */
+  takeBack(): void {
+    this.known = new Map()
+  }
+
+  /** Whether another connection may be writing the store. */
+  get lent(): boolean {
+    return this.known === null
+  }
+
   meta(key: string): string | null {
-    return (statement(this.db, 'SELECT value FROM meta WHERE key = ?', { pluck: true }).get(key) as string | undefined) ?? null
+    const known = this.known?.get(key)
+    if (known !== undefined) return known
+    const value = (statement(this.db, 'SELECT value FROM meta WHERE key = ?', { pluck: true }).get(key) as string | undefined) ?? null
+    this.known?.set(key, value)
+    return value
   }
 
   setMeta(key: string, value: string | null): void {
     if (value === null) statement(this.db, 'DELETE FROM meta WHERE key = ?').run(key)
     else statement(this.db, 'INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)').run(key, value)
+    this.known?.set(key, value)
   }
 
   /** The document's lineage (`lineage.ts`): its seed's peer and when the seed began. */

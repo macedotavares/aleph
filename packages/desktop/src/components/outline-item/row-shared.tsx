@@ -119,6 +119,10 @@ export interface OutlineItemProps {
   // doesn't see two simultaneously-mounted shared layoutIds and visually
   // teleport the original row into the listing.
   disableMorph?: boolean | undefined
+  // Whether the list that draws the row numbers its rows (docs/plans/numbered-rows.md):
+  // only then does the row mount its `RowNumber`, so a list without numbers costs
+  // nothing for them (#2028).
+  numbered?: boolean | undefined
   // Extra content appended at the end of the row's `below` slot. Used by
   // the portal view to show an "add a child" affordance even when the row
   // would otherwise have nothing under it. Forces `below` to render.

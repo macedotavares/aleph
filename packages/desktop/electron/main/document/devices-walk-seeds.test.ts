@@ -215,4 +215,37 @@ describe('the walk apart: seeds that fail a load of the files (#55)', () => {
       [true, false],
     )
   }, 60_000)
+
+  // Seed 2, round 57 (#2074). One computer links a row with a label of its
+  // own while the other takes that row away for good. The merge's upkeep
+  // makes the row again as a node named by the label (`stubLinksToGone`,
+  // org-sync/links-to-gone.ts), so the index now reads the link as following
+  // its node. The shared record keeps the label as the row's own: the take
+  // deleted the row's projection when it dropped it (`Applier.project`), and
+  // the translator's loop over blocks whose names changed skips a block with
+  // no projection, so the linking row is never read again.
+  it.fails(
+    "reads a row's link again once its node is made again under the link's label (seed 2)",
+    async () => {
+      await withDevices(
+        (a, b) => {
+          const { receipt } = pasteRows(b.ctx, { target: { kind: 'end', parentId: HOME }, payload: null, text: '- A pasted row' })
+          settled(b)
+          exchange([a, b])
+          const pasted = idOf(a, 'A pasted row')
+          const linking = row(a, 'A row', HOME)
+          updateBlock(a.ctx, linking, `[[id:${pasted}][x]] under`, null)
+          settled(a)
+          undoPasteRows(b.ctx, receipt)
+          settled(b)
+          exchange([a, b])
+          // The pasted row is made again on a, named by the link's label.
+          expect(a.ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(pasted)).toBe('x')
+          expect(differences(documentState(a.doc.store), indexState(a.ctx.db))).toEqual([])
+        },
+        [true, false],
+      )
+    },
+    60_000,
+  )
 })

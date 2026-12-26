@@ -4,6 +4,7 @@
 // GraphView fills it and keeps it current; `paintGraph` (graph-canvas.ts)
 // draws it, and `nodeAt` (graph-hit.ts) reads it for the pointer.
 
+import { noFades, type GraphFades } from './graph-fades.js'
 import { LABEL_REF_PX, labelScreenPx, nodeScreenScale } from './graph-labels.js'
 
 export interface GraphCamera {
@@ -50,7 +51,7 @@ export interface GraphScene {
   r: Float64Array
   /** 1 for a tag node (a ring), 0 for a block (a disc). */
   tag: Uint8Array
-  /** Hidden by a switch: not drawn, not hit. */
+  /** Hidden by a switch: not hit, and not drawn once its fade out is over (`fades`). */
   hidden: Uint8Array
   /** The label's lines, wrapped at LABEL_REF_PX. */
   lines: string[][]
@@ -110,6 +111,8 @@ export interface GraphScene {
   focusedNode: number
   /** The search's matches, or null while not searching. */
   matches: Set<number> | null
+  /** What a switch just showed, fading in, and what it hid, drawn while it fades out (lib/graph-fades.ts). */
+  fades: GraphFades
   /** The tuning panel's values. */
   fadeZoom: number
   nodeSize: number
@@ -145,6 +148,7 @@ export function createScene(count: number, edgeCount: number, fadeZoom: number):
     stopAHi: new Uint16Array(edgeCount),
     stopBHi: new Uint16Array(edgeCount),
     dim: 0,
+    fades: noFades(count, edgeCount),
     raisedNodes: new Map(),
     raisedEdges: new Map(),
     litNode: -1,

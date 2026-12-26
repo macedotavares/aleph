@@ -236,9 +236,8 @@ export function joinChanges(into: DocumentChanges, more: DocumentChanges): void 
 }
 
 /**
- * What a rebuild built the index without of what the index before it left
- * out of the files (`org_unwritten`), with the lists it stood in: the next
- * open would have dropped it, and the record goes with the index (#2016).
+ * What a rebuild built the index without, of what the index before it held,
+ * with the lists it stood in: the record goes with the index (#2016, #2031).
  */
 export interface Dropped {
   blocks: readonly string[]
@@ -248,9 +247,11 @@ export interface Dropped {
 /**
  * `dropped` named on `db`'s connection as a write names what it changes, for
  * the translator to read again: a rebuild builds a fresh index, which no
- * trigger watched, so the record kept what it left out. Each block's record
- * and trash row, its own list and the lists it stood in go once the index
- * holds none of them. A connection with no triggers installed names nothing.
+ * trigger watched, so the record kept what the rebuild built the index
+ * without, of what the index before it held (#2016, #2031). Each block's
+ * record and trash row, its own list and the lists it stood in go once the
+ * index holds none of them. A connection with no triggers installed names
+ * nothing.
  */
 export function nameDropped(db: Database, dropped: Dropped): void {
   if (dropped.blocks.length === 0 && dropped.lists.length === 0) return

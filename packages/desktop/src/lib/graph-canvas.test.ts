@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { advanceSwitched, startFades } from './graph-fades.js'
 import { MOST_LABELS, paintOverlay, type PaintTools } from './graph-canvas.js'
 import { NODE_VEIL, SEARCH_EDGE_ALPHA } from './graph-gl.js'
 import { LABEL_ASCENT_EM, LABEL_GAP_EM, nodeScreenScale } from './graph-labels.js'
@@ -105,6 +106,29 @@ const paint = (r: Recorder, s: GraphScene, camera = CAMERA) =>
   paintOverlay(r as unknown as CanvasRenderingContext2D, s, camera, VIEW, tools())
 
 describe('paintOverlay', () => {
+  it('draws the label, the raised node and the raised edge a switch hid at their fade, until it ends', () => {
+    const s = scene()
+    s.raisedNodes.set(1, { lit: true, t: 1 })
+    s.raisedEdges.set(0, { lit: true, t: 1 })
+    const was = s.hidden.slice()
+    const wasEdge = s.edgeHidden.slice()
+    s.hidden.set([1, 1, 0, 0])
+    s.edgeHidden[0] = 1
+    startFades(s, was, wasEdge, { arrive: 180, leave: 120 })
+    s.labelZoom.fill(Infinity)
+    advanceSwitched(s.fades, 0, t => t)
+    advanceSwitched(s.fades, 60, t => t)
+    const mid = new Recorder()
+    paint(mid, s)
+    expect(ops(mid, 'fillText').map(c => [c.args[0], c.args[4]])).toEqual([['Zero', 0.5], ['One', 0.5], ['more', 0.5]])
+    expect(ops(mid, 'fill').map(c => c.args[1])).toEqual([0.5])
+    expect(ops(mid, 'stroke').map(c => c.args[2])).toEqual([0.5])
+    advanceSwitched(s.fades, 120, t => t)
+    const gone = new Recorder()
+    paint(gone, s)
+    expect(['fillText', 'fill', 'stroke'].flatMap(op => ops(gone, op))).toEqual([])
+  })
+
   it('leaves the edges and the nodes at rest to the GPU', () => {
     const r = new Recorder()
     paint(r, scene())

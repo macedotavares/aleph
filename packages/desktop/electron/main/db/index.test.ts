@@ -49,6 +49,18 @@ describe('the index schema', () => {
       expect(() => openDatabase(dir)).toThrow(IndexVersionMismatch)
     })
   })
+
+  // SQLite checks the whole schema again at a DROP COLUMN or a RENAME COLUMN, and that check can't resolve an aliased
+  // UPDATE in a trigger ("no such column: k.tag_id", backlog #2059). Any table's column change would then fail.
+  it('lets a later migration drop and rename a column, whatever table it touches', () => {
+    withDir((dir) => {
+      const db = openDatabase(dir)
+      db.exec('CREATE TABLE scratch_columns (kept TEXT, renamed TEXT, dropped TEXT)')
+      expect(() => db.exec('ALTER TABLE scratch_columns DROP COLUMN dropped')).not.toThrow()
+      expect(() => db.exec('ALTER TABLE scratch_columns RENAME COLUMN renamed TO named')).not.toThrow()
+      db.close()
+    })
+  })
 })
 
 // A node holds one field row per definition (backlog #1374): v51 takes the index's uniqueness from a row's name to its

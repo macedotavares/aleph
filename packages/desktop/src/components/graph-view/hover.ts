@@ -1,3 +1,4 @@
+import { advanceSwitched, startFades } from '../../lib/graph-fades.js'
 import type { RaisedState } from '../../lib/graph-scene.js'
 import { tagName } from '../../lib/graph-switches.js'
 import type { GraphRun } from './run.js'
@@ -149,10 +150,33 @@ export function installHover(run: GraphRun): () => void {
     run.markLines()
   }
   run.applyHover = applyHover
+  // What a switch shows fades in over `base`, and what it hides fades out over
+  // `quick` (motion rule 4, lib/graph-fades.ts): its nodes, their edges and
+  // their labels, from where they stand. Under reduced motion `base` is
+  // `quick` too (rule 7). What leaves is drawn and nothing else: hidden, it
+  // takes no pointer and no force, and makes no room.
+  function showSwitched() {
+    const wasHidden = scene.hidden.slice()
+    const wasEdgeHidden = scene.edgeHidden.slice()
+    run.applyVisibility()
+    run.layer.visibilityChanged()
+    startFades(scene, wasHidden, wasEdgeHidden, { arrive: run.paints.motionBase, leave: run.paints.motionQuick })
+    run.requestFrame()
+  }
+  run.showSwitched = showSwitched
+  function moveSwitched(now: number): boolean {
+    const { running, landed } = advanceSwitched(scene.fades, now, run.ease)
+    if (landed) {
+      run.layer.visibilityChanged(true)
+      // What the lines that left said goes with them.
+      run.markLines()
+    }
+    return running
+  }
   // Moves every fade on; true while any still runs. Once the veils are
   // gone, what rose and went out goes back under them.
   function advanceFades(now: number): boolean {
-    let running = false
+    let running = moveSwitched(now)
     if (dimTween !== null) {
       if (now - dimTween.start >= dimTween.duration) {
         scene.dim = dimTween.to

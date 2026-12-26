@@ -12,6 +12,7 @@ import type { BlockProperty, PropertyDefinition } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { useCollapseContext } from '../contexts/CollapseContext.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
+import { useEndWritingMode } from '../contexts/WritingModeContext.js'
 import { fieldFocusKey, propertiesCollapseKey } from '../lib/property-keys.js'
 import type { PromptRendering } from './useRequiredFieldPrompt.js'
 
@@ -99,17 +100,21 @@ export function withAddedFields(read: BlockProperty[], extra: readonly BlockProp
  * Add property…'s pick: the field joins the node, the rendering the menu or the
  * table opened on opens onto its Properties, and the caret goes to the field's
  * + row, where typing starts its value, as a tag's required field asks.
+ * Writing mode draws no fields, so the pick ends it as the field appears
+ * (backlog #2071): the field was asked for, and has to show.
  */
 export function useAddFieldTo(): (blockId: string, propertyId: string, rendering: PromptRendering) => Promise<void> {
   const { ensureExpanded } = useCollapseContext()
   const { requestFocus } = useOutlinerContext()
+  const endWriting = useEndWritingMode()
   return useCallback(
     async (blockId, propertyId, rendering) => {
       if ((await addFieldToNode(blockId, propertyId)) === null) return
+      endWriting()
       if (rendering.collapseKey !== null) ensureExpanded(rendering.collapseKey)
       ensureExpanded(propertiesCollapseKey(blockId, rendering.placementId))
       requestFocus(fieldFocusKey(blockId, rendering.placementId, propertyId))
     },
-    [ensureExpanded, requestFocus],
+    [endWriting, ensureExpanded, requestFocus],
   )
 }

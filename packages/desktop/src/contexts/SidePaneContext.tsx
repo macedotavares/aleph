@@ -3,6 +3,7 @@ import { localDataService } from '../services/local-data-service.js'
 import { NO_TABS, dropTab, orderTabs, putTab, showTab, type SideTab, type SideTabId, type SideTabs, type SideViewId } from '../lib/side-tabs.js'
 import type { HelperTool } from './HelperPaneContext.js'
 import { blockView, heldBlocks, jumpPlace, settledView, useNavigationContext, type AppView } from './NavigationContext.js'
+import { useEndWritingMode } from './WritingModeContext.js'
 import { keepSide, readKeptSide, type KeptSide } from '../lib/kept-tabs.js'
 
 // The split's side pane (W3, docs/plans/tabs-and-windows.md; a tab per
@@ -162,6 +163,9 @@ export function SidePaneProvider({ children, keepAs = null }: { children: React.
     shown.current.set(id, view)
     keep()
   }, [keep])
+  // What is opened in the pane has to show, so opening it ends writing mode,
+  // which fades the pane out (backlog #1979).
+  const endWriting = useEndWritingMode()
   const handles = useRef(new Map<SideViewId, SidePaneHandle>())
   const opens = useRef(0)
   // The pane as the last launch left it, once its nodes are checked: a page
@@ -207,20 +211,24 @@ export function SidePaneProvider({ children, keepAs = null }: { children: React.
   const openIn = useCallback(async (id: SideViewId, blockId: string, opts?: { fresh?: boolean }) => {
     const handle = handles.current.get(id)
     if (handle !== undefined && stateRef.current.tabs.some((t) => t.id === id)) {
+      endWriting()
       commit(showTab(stateRef.current, id))
       await handle.jumpToBlock(blockId, opts)
       return
     }
     const view = await viewOf(blockId)
-    if (view !== null) commit(putTab(stateRef.current, { kind: 'view', id, key: ++opens.current, view }))
-  }, [commit, viewOf])
+    if (view === null) return
+    endWriting()
+    commit(putTab(stateRef.current, { kind: 'view', id, key: ++opens.current, view }))
+  }, [commit, viewOf, endWriting])
 
   const openToSide = useCallback((blockId: string) => openIn('page', blockId), [openIn])
   const openFromMap = useCallback((blockId: string) => openIn('map', blockId, { fresh: true }), [openIn])
 
   const showTool = useCallback((tool: HelperTool) => {
+    endWriting()
     commit(putTab(stateRef.current, { kind: 'tool', id: tool.kind, key: ++opens.current, tool }))
-  }, [commit])
+  }, [commit, endWriting])
 
   const switchTab = useCallback((id: SideTabId) => { commit(showTab(stateRef.current, id)) }, [commit])
 

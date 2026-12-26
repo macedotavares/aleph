@@ -343,9 +343,6 @@
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
     },
-    "@typescript-eslint/prefer-optional-chain": {
-      "count": 1
-    },
     "aleph/no-prepare-in-loop": {
       "count": 1
     },

@@ -85,6 +85,8 @@ interface NavigationContextValue {
    * pane's Map tab does when a pin replaces its location (side-pane-tabs).
    */
   jumpToBlock: (blockId: string, via: JumpVia, opts?: { fresh?: boolean }) => Promise<boolean>
+  /** The jump's first half: where it goes, read now, and pushed when the caller says (History's switch). */
+  readJump: (blockId: string) => Promise<((via: JumpVia, opts?: { fresh?: boolean }) => void) | null>
   navigateBack: () => void
   navigateForward: () => void
   canGoBack: boolean
@@ -610,21 +612,31 @@ export function NavigationProvider({
     if (next !== null) pushView(next, via)
   }, [pushView])
 
-  const jumpToBlock = useCallback(async (blockId: string, via: JumpVia, opts?: { fresh?: boolean }): Promise<boolean> => {
+  // Where a jump goes, read in the scope set as it is asked, and pushed when
+  // told: History pushes it in the commit that switches the version.
+  const readJump = useCallback(async (blockId: string): Promise<((via: JumpVia, opts?: { fresh?: boolean }) => void) | null> => {
     let place: { stack: string[]; pathFrom: number }
     try {
       place = jumpPlace(await localDataService.getBlockBreadcrumbs(blockId))
     } catch {
-      return false // why: in the trash, or gone: nowhere to open it.
+      return null // why: in the trash, or gone: nowhere to open it.
     }
+    // A section's own anchor opens the section.
+    const next = blockView(blockId, place.stack, place.stack.length === 0 ? 0 : place.pathFrom)
+    return (via, opts) => {
+      if (next !== null) pushView(next, via, opts?.fresh === true ? { fresh: true } : undefined)
+    }
+  }, [pushView])
+
+  const jumpToBlock = useCallback(async (blockId: string, via: JumpVia, opts?: { fresh?: boolean }): Promise<boolean> => {
+    const push = await readJump(blockId)
+    if (push === null) return false
     // The page's children and properties, read before it opens, so its
     // outline and Properties section land together, as on a hoist.
     await prefetchPage(blockId)
-    // A section's own anchor opens the section.
-    const next = blockView(blockId, place.stack, place.stack.length === 0 ? 0 : place.pathFrom)
-    if (next !== null) pushView(next, via, opts?.fresh === true ? { fresh: true } : undefined)
+    push(via, opts)
     return true
-  }, [pushView, prefetchPage])
+  }, [readJump, prefetchPage])
 
   // The stacks as of the last render, to choose whether a step fades.
   const backRef = useRef(back)
@@ -837,13 +849,14 @@ export function NavigationProvider({
     })
   }, [])
 
-  // A node an edit outside Aleph deleted (the backlog, 2026-10-23): once a
-  // reload lands, every view on it, on screen or kept by a tab, a section or
+  // A node an edit outside Aleph deleted (the backlog, 2026-10-23), or one
+  // deleted for good from anywhere (#2049): once a reload or the delete's
+  // change set lands, every view on it, on screen or kept by a tab, a section or
   // the way back and forward, moves up its path to the nearest place still
   // there (`settledView`). The page on screen fades to it, as a section
   // switch does. A version in History is left to History, whose close reads
   // everything again.
-  const settleTabs = useCallback(() => {
+  const settleTabs = useCallback((named: ReadonlySet<string> | null = null) => {
     if (historyScope() !== null) return
     const blockIds = (all: TabState[]) => [
       ...new Set(
@@ -853,7 +866,8 @@ export function NavigationProvider({
       ),
     ]
     const ids = blockIds(withActive())
-    if (ids.length === 0) return
+    // A change set that names none of them took none of them.
+    if (ids.length === 0 || (named !== null && !ids.some(id => named.has(id)))) return
     void heldBlocks(ids).then(held => {
       if (ids.every(id => held.has(id)) || historyScope() !== null) return
       const settle = (v: AppView) => settledView(v, held)
@@ -877,7 +891,8 @@ export function NavigationProvider({
       })
     }, () => {})
   }, [withActive, crossFade])
-  useEffect(() => localDataService.onWorkspaceReloaded(settleTabs), [settleTabs])
+  useEffect(() => localDataService.onWorkspaceReloaded(() => { settleTabs() }), [settleTabs])
+  useEffect(() => localDataService.onTrashChange(settleTabs), [settleTabs])
   // The tabs kept at the last launch may show a node deleted since, on
   // another computer or in an edit outside Aleph: they settle as a reload's do.
   const settledAtStart = useRef(kept === null)
@@ -915,6 +930,7 @@ export function NavigationProvider({
     navigateToTag,
     navigateToBlock,
     jumpToBlock,
+    readJump,
     navigateBack,
     navigateForward,
     canGoBack,
@@ -932,7 +948,7 @@ export function NavigationProvider({
     hasClosedTab,
   }), [
     view, lastMove, activeSection, navigateToSection,
-    navigateToGraphFocused, navigateToReview, navigateToTag, navigateToBlock, jumpToBlock, navigateBack, navigateForward,
+    navigateToGraphFocused, navigateToReview, navigateToTag, navigateToBlock, jumpToBlock, readJump, navigateBack, navigateForward,
     canGoBack, canGoForward, crossFade, tabSummaries, activeTabId, aheadTabId, openInNewTab, switchTab,
     closeTab, cycleTab, reorderTabs, reopenTab, hasClosedTab,
   ])

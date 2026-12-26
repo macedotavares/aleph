@@ -873,7 +873,6 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
       {searchOpen && <GlobalSearch onClose={() => { setSearchOpen(false) }} insertTarget={insertTarget} initialQuery={searchSeed} inNewTab={searchInNewTab} />}
       <SelectionToolbar />
       <TooltipLayer />
-      <ToastLayer />
       <LongWriteGate />
     </>
   )
@@ -1433,6 +1432,7 @@ function AppShell({ workspacePath, movedFrom }: { workspacePath: string | null; 
         </main>
         <SidePaneSlot />
       </div>
+      <ToastLayer />{/* above MainContent's `key`: a switch of version keeps a toast as it is */}
       </FileNodesProvider>
       </LooksProvider>
       </PropertyDefinitionsProvider>
