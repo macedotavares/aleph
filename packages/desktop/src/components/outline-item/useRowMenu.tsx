@@ -185,6 +185,8 @@ export function useRowMenu(
       ctx.requestFocus(made.block.id)
     },
   })
+  // The node's mark (docs/plans/n4-publish.md, D21): its list's facts bring it, or its own read where it has none, null until that read lands.
+  const publishedFact = item.facts !== undefined ? item.facts.published : liveBlock === null ? null : liveBlock.published
   // What every menu this row opens shares, whichever branch renders it.
   const menuBase = {
     at: menuPos,
@@ -223,8 +225,7 @@ export function useRowMenu(
     canDelete,
     onDelete: onDeleteRow,
     buildStopped: item.block.buildStopped,
-    // The node's mark (docs/plans/n4-publish.md, D21): its list's facts bring it, or its own read where it has none.
-    published: item.facts !== undefined ? item.facts.published : liveBlock?.published,
+    published: publishedFact ?? undefined,
     onWrap,
     onUnwrap,
     deleteLabel: rowGestures?.deleteLabel,
@@ -275,6 +276,7 @@ export function useRowMenu(
     menuMultiTagIds,
     movablePlacement,
     previewSwitchOf,
+    publishedFact,
     switchPreviewOf,
   }
 }

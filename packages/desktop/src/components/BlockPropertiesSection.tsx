@@ -267,6 +267,7 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
                           ...listingRow({ editors: true }),
                           notes: false,
                           referenceCount: false,
+                          published: false,
                           ...fieldTint(p.fromTag),
                         }}
                         asClonePill

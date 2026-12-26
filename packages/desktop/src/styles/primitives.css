@@ -993,6 +993,48 @@
   opacity: 1;
 }
 
+/* The published mark (docs/plans/n4-publish.md, 4.12): the globe on a node
+   you published, a small ghost button in the secondary ink at the reference
+   count's rest opacity, full under the pointer. The filled globe in the
+   accent, at full strength, says the notes changed since it was published;
+   between the two looks its colour and opacity tween over `quick` (motion
+   rule 5). On a row already shown it arrives over `base` and leaves over
+   `quick`, each a fade (rule 4), which reduced motion keeps at `quick`
+   through the tokens; a row that mounts with it shows it at once. */
+.btn.published-mark {
+  opacity: 0.55;
+  transition:
+    opacity var(--motion-quick) var(--ease-out),
+    color var(--motion-quick) var(--ease-out),
+    background var(--motion-quick) var(--ease-out),
+    transform var(--motion-quick) var(--ease-out);
+}
+
+.outline-item-row:hover > .btn.published-mark,
+.hoist-title-wrapper:hover .btn.published-mark,
+.btn.published-mark:hover,
+.btn.published-mark:focus-visible,
+.btn.published-mark.is-changed {
+  opacity: 1;
+}
+
+.btn.published-mark.is-changed {
+  color: var(--accent);
+}
+
+.btn.published-mark.is-changed:hover:not(:disabled) {
+  color: var(--accent-hover);
+}
+
+.btn.published-mark.is-arriving {
+  animation: aleph-fade-in var(--motion-base) var(--ease-out);
+}
+
+.btn.published-mark.is-leaving {
+  animation: aleph-fade-out var(--motion-quick) var(--ease-out) forwards;
+  pointer-events: none;
+}
+
 /* The tooltip (design-system D26): every `title` in the app, through
    `TooltipLayer`, and the graph's node tooltip. Inverted, small, above every
    overlay, and never in the pointer's way. It fades in; it closes at once,
@@ -1230,6 +1272,39 @@
   margin-top: 0;
   margin-left: 0;
   min-width: var(--ref-count-width);
+}
+
+/* The published mark in the row's flow, after its tags and its details: the
+   text's cell takes the free room, so the mark stands at the row's right
+   edge, beside the reference count's column. Its 20px box is centred on the
+   row's first text line from the value the count and the tag pills use, and
+   the globe is centred in the box, so their middles meet the line's. */
+.outline-item-row > .published-mark {
+  flex: none;
+  align-self: flex-start;
+  margin: calc(var(--row-first-line-center) - 10px) 0 0 var(--space-1);
+}
+
+/* On a page, the mark follows the title's text on its first line, centred
+   on that line from the title's own metrics, then lowered to the middle of
+   its figures, which in the title's face sits `--font-title-figures-drop`
+   below the line's (about 0.9px at 29px; measured 0.75px high without it).
+   The title and the mark share the line's width, so a long title wraps
+   before the mark. A clipping's title flows inline before its arrow, and
+   the mark follows the arrow as the arrow follows the passage. */
+.hoist-title-morph:has(> .published-mark):not(:has(> .quote-page-mark--title)) {
+  display: inline-flex;
+  align-items: flex-start;
+}
+
+.hoist-title-morph > .published-mark {
+  flex: none;
+  margin: calc(var(--type-title-size) * (var(--type-title-leading) / 2 + var(--font-title-figures-drop)) - 10px) 0 0 var(--space-3);
+}
+
+.hoist-title-morph:has(> .quote-page-mark--title) > .published-mark {
+  vertical-align: middle;
+  margin: 0 0 0 var(--space-2);
 }
 
 /* ──────────────────────────────────────────────────────────────────────────

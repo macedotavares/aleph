@@ -12,6 +12,7 @@ import { ListFilterContext } from '../contexts/ListFilterContext.js'
 import { DrawnRowsProvider } from '../hooks/useDrawnTemplate.js'
 import { LaidOutChildren, NoLayouts, openFromCard } from './LaidOutChildren.js'
 import { RowNumber } from './outline-item/RowNumber.js'
+import { PublishedMark, usePublishedPresence } from './outline-item/PublishedMark.js'
 import { NumberedRow } from '../contexts/RowNumberContext.js'
 import { calendarListNumbers } from '../lib/row-number.js'
 import { TaskCheckbox } from './TaskCheckbox.js'
@@ -256,6 +257,9 @@ function OutlineItemRow(props: OutlineItemProps) {
   } = pointer
 
   const { handleRowContextMenu, hoistFromBullet, menuBase, menuBatch, menuMultiTagIds, movablePlacement, previewSwitchOf, switchPreviewOf } = menu
+  // The globe on a node you published (docs/plans/n4-publish.md, D21), held through its leaving fade.
+  const mark = usePublishedPresence(decoration.published ? menu.publishedFact : undefined)
+  const publishedMark = mark !== null && <PublishedMark blockId={item.block.id} {...mark} />
 
   const {
     childDocument,
@@ -330,6 +334,7 @@ function OutlineItemRow(props: OutlineItemProps) {
             </>
           }
           note={noteSlot}
+          rowExtras={publishedMark}
           collapsed={collapsed}
           below={
             hasChildren ? (
@@ -761,6 +766,7 @@ function OutlineItemRow(props: OutlineItemProps) {
               <BlockReferenceBadge placementId={item.placement.id} blockId={item.block.id} referenceCount={badgeCount} />
             )}
             {(shownTags.length === 0 || inlineTags) && detailsSlot}
+            {publishedMark}
             {nameTaken !== null && (
               // The name is kept in the editor, unsaved, so the user can
               // change it; this says why it did not stick.
