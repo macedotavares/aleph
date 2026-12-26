@@ -618,3 +618,21 @@ describe('a value line with no label naming an id no block has, typed while Alep
     expect(compareByFiles(another, typedBare(corpus))).toBe('')
   })
 })
+
+// A bare link line typed over a task-mapped field's value: the corpus's task Write the thing, DONE, whose status value names Done,
+// the option its tag's task setting maps to done. A load keeps the line as text (`keepBareValueAsText`), then gives the field the
+// keyword's word (`reconcileTaskFieldsAtLoad`, Q7), so the value names Done again; a reload in place builds the same.
+describe('a value line with no label naming no node, typed over a DONE task’s status while Aleph runs', () => {
+  const NOBODY = '7a5c0000-0000-4000-a000-000000000099'
+  const WRITE_THE_THING = 'fd000000-0000-4000-a000-000000000006'
+  /** Write the thing's status value, naming Done, typed over as a bare link to NOBODY. */
+  const typedBare = atHeading(WRITE_THE_THING, (lines, h) => {
+    const at = lines.findIndex((l, i) => i > h.at && i < h.end && /^\*+ \[\[id:fc000000-0000-4000-a000-000000000003\]\[Done\]\]$/u.test(l))
+    if (at < 0) throw new Error('Write the thing holds no status value naming Done')
+    lines[at] = present(lines[at]).replace(/\[\[id:[^\]]*\]\[Done\]\]/u, `[[id:${NOBODY}]]`)
+  })
+
+  it('the reload builds what a load builds', () => {
+    expect(compareByFiles(typedBare)).toBe('')
+  })
+})
