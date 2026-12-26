@@ -793,7 +793,9 @@ const StreamDay = memo(function StreamDay({ day, today, onHoist, onNavigateAbsol
   const ancestorIds = useMemo(() => [DAYS_BLOCK_ID, day.yearId, day.monthId], [day.yearId, day.monthId])
   const name = dayName(day.iso, item?.block.content ?? null)
   // A click on the day's name brings its heading under the trail: a day is
-  // shown in the list, wherever it is reached from.
+  // shown in the list, wherever it is reached from. The heading is the day
+  // itself, so it keeps the globe of a day you published at its end
+  // (docs/plans/n4-publish.md, 4.12), where its rows keep theirs.
   const overrides = useMemo(() => ({
     dayHeading: true,
     structural: false,
@@ -802,7 +804,6 @@ const StreamDay = memo(function StreamDay({ day, today, onHoist, onNavigateAbsol
     mentions: false,
     task: false,
     referenceCount: false,
-    published: false,
     contentCell: (
       <DayHeadingLine today={today}>
         <button type="button" className="day-heading-label" onClick={() => { onOpen(day.iso) }}>
