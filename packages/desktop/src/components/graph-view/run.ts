@@ -294,7 +294,7 @@ interface RunSlots {
   handleNodeClick: (i: number) => void
   applyHover: (h: number) => void
   advanceFades: (now: number) => boolean
-  enterShown: (wasHidden: Uint8Array, wasEdgeHidden: Uint8Array) => void
+  showSwitched: () => void
   showTooltip: (i: number) => void
   setHovered: (i: number) => void
   // The camera.
@@ -356,7 +356,7 @@ function unsetSlots(): RunSlots {
     handleNodeClick: unset('handleNodeClick'),
     applyHover: unset('applyHover'),
     advanceFades: unset('advanceFades'),
-    enterShown: unset('enterShown'),
+    showSwitched: unset('showSwitched'),
     showTooltip: unset('showTooltip'),
     setHovered: unset('setHovered'),
     settleZoomFloor: unset('settleZoomFloor'),

@@ -1,3 +1,4 @@
+import { advanceSwitched, startFades } from '../../lib/graph-fades.js'
 import type { RaisedState } from '../../lib/graph-scene.js'
 import { tagName } from '../../lib/graph-switches.js'
 import type { GraphRun } from './run.js'
@@ -149,40 +150,33 @@ export function installHover(run: GraphRun): () => void {
     run.markLines()
   }
   run.applyHover = applyHover
-  // What a switch shows fades in over `base` (motion rule 4): its nodes,
-  // their edges and their labels, from where they stand, as the layout's
-  // glide carries them on. Under reduced motion `base` is `quick` (rule 7).
-  // Shown again while fading in, a node starts from nothing.
-  let enterTween: Tween | null = null
-  function enterShown(wasHidden: Uint8Array, wasEdgeHidden: Uint8Array) {
-    const nodes = new Set<number>()
-    for (let i = 0; i < n; i++) if (wasHidden[i] !== 0 && scene.hidden[i] === 0) nodes.add(i)
-    const edges = new Set<number>()
-    for (let e = 0; e < m; e++) if (wasEdgeHidden[e] !== 0 && scene.edgeHidden[e] === 0) edges.add(e)
-    if (nodes.size === 0 && edges.size === 0) return
-    scene.entering = { nodes, edges, t: 0 }
-    enterTween = { from: 0, to: 1, start: performance.now(), duration: run.paints.motionBase }
+  // What a switch shows fades in over `base`, and what it hides fades out over
+  // `quick` (motion rule 4, lib/graph-fades.ts): its nodes, their edges and
+  // their labels, from where they stand. Under reduced motion `base` is
+  // `quick` too (rule 7). What leaves is drawn and nothing else: hidden, it
+  // takes no pointer and no force, and makes no room.
+  function showSwitched() {
+    const wasHidden = scene.hidden.slice()
+    const wasEdgeHidden = scene.edgeHidden.slice()
+    run.applyVisibility()
     run.layer.visibilityChanged()
+    startFades(scene, wasHidden, wasEdgeHidden, { arrive: run.paints.motionBase, leave: run.paints.motionQuick })
     run.requestFrame()
   }
-  run.enterShown = enterShown
-  function advanceEnter(now: number): boolean {
-    const entering = scene.entering
-    if (enterTween === null || entering === null) return false
-    if (now - enterTween.start >= enterTween.duration) {
-      scene.entering = null
-      enterTween = null
-      run.layer.visibilityChanged()
-      return false
+  run.showSwitched = showSwitched
+  function moveSwitched(now: number): boolean {
+    const { running, landed } = advanceSwitched(scene.fades, now, run.ease)
+    if (landed) {
+      run.layer.visibilityChanged(true)
+      // What the lines that left said goes with them.
+      run.markLines()
     }
-    entering.t = tweenValue(enterTween, now)
-    run.layer.enterChanged()
-    return true
+    return running
   }
   // Moves every fade on; true while any still runs. Once the veils are
   // gone, what rose and went out goes back under them.
   function advanceFades(now: number): boolean {
-    let running = advanceEnter(now)
+    let running = moveSwitched(now)
     if (dimTween !== null) {
       if (now - dimTween.start >= dimTween.duration) {
         scene.dim = dimTween.to
