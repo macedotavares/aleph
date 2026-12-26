@@ -14,7 +14,10 @@ import { openDatabase } from './db/index.js'
 import { readOrgFileRecords, readOrgFileState } from './org-file-state.js'
 import { loadFiles } from './org-sync/load-files.js'
 import { LOAD_STAMP } from './org-sync/load-version.js'
-import { watchArmed } from '../../test-support/session-waits.js'
+import { loadWorkspace } from './org-sync/load.js'
+import { WorkspaceDocument } from './document/document.js'
+import { documentState } from './document/test-support.js'
+import { waitUntil, watchArmed } from '../../test-support/session-waits.js'
 import { graphDiff, graphOf, readFolderText, writeFolderText } from './org-sync/test-support.js'
 import { rebuildHere, type RebuildBehind, type RebuildJob } from './rebuild-behind.js'
 import { createBlock, updateBlock } from './services/block-edits.js'
@@ -175,6 +178,54 @@ describe('the rebuild behind the window', () => {
     expect(files.filter(path => statSync(join(folder, path)).mtimeMs > day.getTime() + 1000)).toEqual([])
     expect([...readOrgFileRecords(present(s.getCtx()).db).keys()].sort()).toEqual([...files].sort())
   })
+})
+
+describe('a row taken from another computer just before the swap (#2031)', () => {
+  it('keeps its record while the open index holds an edit the files lack', async () => {
+    builtByAnotherLoad()
+    const build = heldBuild()
+    const s = createWorkspaceSession(join(root, 'app'), 'build-2', undefined, undefined, undefined, null, undefined, build.start)
+    session = s
+    s.open(status())
+    const ctx = () => present(s.getCtx())
+    await watchArmed(folder)
+    // The other computer: its own index over the same folder, which leaves the files to the first.
+    const dir = join(root, 'other')
+    const db = openDatabase(dir)
+    loadWorkspace(db, readFolderText(folder), { zone: hostTimeZone() })
+    const other = new WorkspaceDocument(db, { dir, folder, zone: hostTimeZone(), later: () => {}, writes: () => false })
+    const otherWrote = () => {
+      other.changed()
+      other.settle()
+      other.saved()
+    }
+    try {
+      // It joins the first's document, once that is seeded.
+      await waitUntil(() => other.folder.latestBase() !== null)
+      other.open()
+      other.settle()
+      other.store.takeOutbox()
+      // Another app is half way through a line: no save lands over it, so the index stays ahead of the files.
+      writeFileSync(home, `${readFileSync(home, 'utf8')}*** Half a li`)
+      const row = createBlock({ db, requestOrgSync: () => {} }, 'Buy oat milk', null, HOME, positionAfterLast(db, HOME)).block.id
+      otherWrote()
+      const content = () => ctx().db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(row)
+      await waitUntil(() => content() === 'Buy oat milk')
+      expect(readOrgFileState(ctx().db)?.dirty).toBe(true)
+      build.go()
+      // The swapped index has no record of the files yet: the half line still holds the save back.
+      await waitUntil(() => readOrgFileState(ctx().db)?.loadVersion !== 'load:0')
+      s.close()
+      session = null
+      other.take()
+      otherWrote()
+      expect(documentState(other.store).blocks[row], "the row's record").toBeDefined()
+      expect(db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(row)).toBe('Buy oat milk')
+    } finally {
+      other.close()
+      db.close()
+    }
+  }, 60_000)
 })
 
 describe('a file edited outside Aleph during the swap (#89)', () => {
