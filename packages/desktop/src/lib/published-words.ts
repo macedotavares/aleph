@@ -7,7 +7,7 @@
 import type { InstanceLimits, PublishFailure } from '@aleph/shared'
 import { dayName } from './device-line.js'
 import { digits } from './status-words.js'
-import { formatBytes } from './storage-words.js'
+import { formatBytes } from './byte-size.js'
 
 export const MENU = {
   publish: 'Publish…',
