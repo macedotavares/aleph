@@ -1,12 +1,21 @@
 // What a session gives the workspace's document as it makes it
 // (`WorkspaceDocument`, document.ts). A computer gives the first seven. A
-// phone (M6, docs/plans/m6-phone-peer.md) gives the last two as well: its
-// kind and the identity its host keeps.
+// phone (M6, docs/plans/m6-phone-peer.md) gives the last three as well: its
+// kind, the identity its host keeps, and the size of the parts its first
+// read lands in.
 
 import type { DeviceIdentity } from './device.js'
 
 /** How the session runs the document's work after the call that asked for it. */
 export type Later = (fn: () => void) => void
+
+/** A read of the document into the index, landing in parts (`read-in-parts.ts`). */
+export interface ReadParts {
+  /** The records, lists or settings rows a part takes from the read. */
+  size: number
+  /** Called after each part: how much of the read the index holds, of how much. */
+  progress: (done: number, of: number) => void
+}
 
 export interface DocumentOptions {
   /** The workspace's index folder in app data. */
@@ -27,4 +36,6 @@ export interface DocumentOptions {
   kind?: 'desktop' | 'phone'
   /** The device's id and name, when its host keeps them; absent, they are read from `dir`, and made at its first open. */
   identity?: DeviceIdentity
+  /** With it, a read of the document into the index lands in parts, each a transaction; absent, in one. */
+  parts?: ReadParts
 }
