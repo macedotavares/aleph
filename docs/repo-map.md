@@ -158,17 +158,18 @@ Showing 60 of 2114, most imported first.
 - `Loro` (type) packages/desktop/electron/main/document/loro.ts, 12 files
 - `readIndexZone` (function) packages/desktop/electron/main/org-file-state.ts, 12 files
 - `Cell` (type) packages/desktop/electron/main/services/formula-cells.ts, 11 files
+- `DB_FILENAME` (const) packages/desktop/electron/main/db/index.ts, 11 files
 - `KeptList` (class) packages/desktop/electron/main/services/formula-columns.ts, 11 files
 - `blockLabel` (function) packages/desktop/electron/main/services/code-blocks.ts, 11 files
 - `getBlockView` (function) packages/desktop/electron/main/services/views.ts, 11 files
 - `readNames` (function) packages/desktop/electron/main/services/names.ts, 11 files
 - `settleTrashHeld` (function) packages/desktop/electron/main/services/trash-held.ts, 11 files
-- `DB_FILENAME` (const) packages/desktop/electron/main/db/index.ts, 10 files
 - `createBlock` (function) packages/desktop/electron/main/services/block-edits.ts, 10 files
 - `fieldRowId` (function) packages/desktop/electron/main/services/tag-fields.ts, 10 files
 - `getSearchQuery` (function) packages/desktop/electron/main/services/search-queries.ts, 10 files
 - `reconcileLibraryFiling` (function) packages/desktop/electron/main/services/library-filing.ts, 10 files
 - `trashBlock` (function) packages/desktop/electron/main/services/trash.ts, 10 files
+- `updateBlock` (function) packages/desktop/electron/main/services/block-edits.ts, 10 files
 - `PreferenceStore` (interface) packages/desktop/electron/main/preferences.ts, 9 files
 - `RowHash` (type) packages/desktop/electron/main/services/formula-columns.ts, 9 files
 - `WriteSteps` (interface) packages/desktop/electron/main/services/context.ts, 9 files
@@ -182,7 +183,6 @@ Showing 60 of 2114, most imported first.
 - `notCode` (function) packages/desktop/electron/main/services/code-blocks.ts, 9 files
 - `restTriggers` (function) packages/desktop/electron/main/db/triggers.ts, 9 files
 - `syncTagTemplate` (function) packages/desktop/electron/main/services/tag-blocks.ts, 9 files
-- `updateBlock` (function) packages/desktop/electron/main/services/block-edits.ts, 9 files
 - `BehindEntry` (interface) packages/desktop/electron/main/services/labels-behind.ts, 8 files
 - `BlockRecord` (interface) packages/desktop/electron/main/document/reader.ts, 8 files
 - `addPropertyValue` (function) packages/desktop/electron/main/services/block-properties.ts, 8 files
