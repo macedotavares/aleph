@@ -1,0 +1,462 @@
+// The publishing service (docs/plans/n4-publish.md, step 10): one method per
+// channel of section 4.11, and the view the window shows. It belongs to the
+// app, and asks for the open workspace at each call, so it follows whichever
+// is open (`workspace.ts`). The work is the other files' of this folder.
+//
+// The calls that reach an instance run one at a time, in the order they came,
+// as the identity service's do, and the keeper's reconcile takes its turn
+// among them. A second publish, unpublish or signing again while one runs
+// answers `busy`. The view, the list and a cancel wait for nothing, since the
+// window reads them while a publish runs. A refusal is an answer with a
+// reason, never a thrown error.
+
+import {
+  type ChangeSet,
+  type InstanceLook,
+  type PublicKeyHex,
+  type PublishAccount,
+  type PublishedList,
+  type PublishedView,
+  type PublishFailure,
+  type PublishingResult,
+  type PublishPlan,
+  type PublishProgress,
+  type ResignChoice,
+  type ResignOutcome,
+  type ResignPlan,
+  type UnpublishPlan,
+} from '@aleph/shared'
+import { readLocal } from '../identity/context.js'
+import { readCard } from '../identity/profile.js'
+import type { IdentityService } from '../identity/service.js'
+import { AppError, type Ctx } from '../services/context.js'
+import { markOf, setPublished } from '../services/published-mark.js'
+import { inLine } from '../services/write-line.js'
+import { Accounts } from './accounts.js'
+import { defaultInstance, domainOf } from './config.js'
+import { addressOf, publishPlan, unpublishPlan } from './dialog.js'
+import { publishedList } from './list.js'
+import { send, unpublish, type Call, type Sender } from './send.js'
+import { readRoot } from './store.js'
+import { folderOf, PublishedWorkspace } from './workspace.js'
+
+/** The least time between two tellings of the view while a call reports its progress. */
+const PROGRESS_EVERY_MS = 250
+
+/** What the service is made with. */
+export interface PublishedOptions {
+  /** The app data's `identity/` folder. */
+  dir: string
+  /** The open workspace, or null with none open. */
+  getCtx: () => Ctx | null
+  identity: Pick<IdentityService, 'withDeviceKey' | 'view' | 'knownRemovals' | 'learnRemovals'>
+  fetch: typeof fetch
+  env: Readonly<Record<string, string | undefined>>
+  /** The app's clock, in Unix milliseconds. */
+  clock: () => number
+  /** `onChangeSet` and `asWindow` of `ipc/graph-changed.ts`, passed in, since this folder imports nothing from `ipc`. */
+  onChangeSet: (listener: (set: ChangeSet | null) => void) => () => void
+  asWindow: <T>(webContentsId: number, write: () => T) => T
+}
+
+/** A call's ground: the open workspace and the person publishing from it. */
+interface Ground {
+  at: PublishedWorkspace
+  person: PublicKeyHex
+}
+
+const OK: PublishingResult = { ok: true, value: null }
+const NO_WORKSPACE: PublishFailure = 'no-workspace'
+const NO_IDENTITY: PublishFailure = 'no-identity'
+const no = (reason: PublishFailure, domain?: string): { ok: false; reason: PublishFailure; domain?: string } => ({
+  ok: false,
+  reason,
+  ...(domain === undefined ? {} : { domain }),
+})
+
+export class PublishedService {
+  private readonly accounts: Accounts
+  private workspace: PublishedWorkspace | null = null
+  private queue: Promise<unknown> = Promise.resolve()
+  /** The publish, unpublish or signing again that runs, as its way to stop it. */
+  private running: AbortController | null = null
+  private progress: PublishProgress | null = null
+  private readonly listeners = new Set<() => void>()
+  private toldAt = -Infinity
+  private toldLater: NodeJS.Timeout | null = null
+  private readonly closing = new Set<Promise<void>>()
+  private readonly unsubscribe: () => void
+  private stopped = false
+
+  constructor(private readonly o: PublishedOptions) {
+    this.accounts = new Accounts(o.dir, o.fetch)
+    // Subscribed before any keeper is, so another workspace's writes retire this one's keeper before it hears them.
+    this.unsubscribe = o.onChangeSet(() => {
+      this.follow()
+    })
+    this.openLater()
+  }
+
+  /** Hears each time the view changes. */
+  onChanged(listener: () => void): void {
+    this.listeners.add(listener)
+  }
+
+  /** `published:state`. */
+  state(): PublishedView {
+    const at = this.open()
+    const local = readLocal(this.o.dir)
+    const person = local.kind === 'identity' ? local.state.person : null
+    return {
+      on: true,
+      defaultInstance: defaultInstance(this.o.env),
+      accounts: person === null ? [] : this.accounts.all(person),
+      name: local.kind === 'identity' ? (readCard(this.o.dir, local.state.person, local.known.removals)?.profile.name ?? null) : null,
+      changed: at?.keeper.changed() ?? [],
+      left: at?.keeper.left().length ?? 0,
+      progress: this.progress,
+    }
+  }
+
+  /** `published:look`: what the typed address answers, and the handle the person holds there. */
+  look(typed: string): Promise<PublishingResult<InstanceLook>> {
+    return this.inTurn(async () => {
+      const domain = domainOf(typed)
+      if (domain === null) return no('bad-address')
+      const person = this.person()
+      if (person === null) return no(NO_IDENTITY, domain)
+      const seen = await this.accounts.look(domain, person)
+      this.tell()
+      return seen
+    })
+  }
+
+  /** `published:claim`. */
+  claim(domain: string, handle: string): Promise<PublishingResult<PublishAccount>> {
+    return this.inTurn(async () => {
+      const refused = await this.mayShare()
+      const person = this.person()
+      if (refused !== null || person === null) return no(refused ?? NO_IDENTITY, domain)
+      const claimed = await this.accounts.claim(domain, handle, { identity: this.o.identity, person, at: this.o.clock() })
+      if (claimed.ok) this.tell()
+      return claimed
+    })
+  }
+
+  /** `published:plan`: a reconcile, then what a publish of `root` would send. */
+  async plan(root: string): Promise<PublishingResult<PublishPlan>> {
+    const ground = this.ground()
+    if (!ground.ok) return ground
+    const { at, person } = ground.value
+    const reconciled = await at.keeper.reconcile()
+    if (!reconciled.ok && (reconciled.reason === 'no-account' || reconciled.reason === 'released')) {
+      if (reconciled.domain !== undefined) this.accounts.forget(reconciled.domain)
+      return reconciled
+    }
+    return this.inWorkspace(at, async () => {
+      const domain = this.domainFor(at, root)
+      // An instance that doesn't answer leaves no account to show, and the plan says so by `reachable`.
+      const account = await this.accounts.ensure(domain, person)
+      const watch = at.keeper.watch()
+      try {
+        const sender = await this.senderOn(at, person, domain)
+        return await publishPlan({ ...sender, touched: watch.touched }, root, {
+          account: account.ok ? account.value : null,
+          reachable: reconciled.ok,
+          kept: at.keeper.stateOf(root),
+        })
+      } finally {
+        watch.stop()
+      }
+    })
+  }
+
+  /** `published:send`: Publish and Publish changes, as the window `windowId` asked. */
+  send(root: string, windowId: number): Promise<PublishingResult<{ address: string; sent: number; removed: number }>> {
+    return this.alone(async (at, person, call) => {
+      const refused = await this.mayShare()
+      if (refused !== null) return no(refused)
+      await at.keeper.reconcile()
+      return this.inWorkspace(at, async () => {
+        const domain = this.domainFor(at, root)
+        const account = await this.accounts.ensure(domain, person)
+        if (!account.ok) return account
+        const watch = at.keeper.watch()
+        try {
+          const sender = await this.senderOn(at, person, domain, windowId)
+          const sent = await send({ ...sender, touched: watch.touched }, root, call)
+          if (!sent.ok) return sent
+          at.keeper.landed(root)
+          const { fresh, changed, resigned, gone } = sent.value
+          return { ok: true, value: { address: addressOf(domain, account.value.handle, root), sent: fresh + changed + resigned, removed: gone } }
+        } finally {
+          watch.stop()
+        }
+      })
+    })
+  }
+
+  /** `published:unpublish-plan`. */
+  unpublishPlan(root: string): Promise<PublishingResult<UnpublishPlan>> {
+    return this.inTurn(async () => {
+      const ground = this.ground()
+      if (!ground.ok) return ground
+      const { at, person } = ground.value
+      return unpublishPlan(await this.senderOn(at, person, this.domainFor(at, root)), root)
+    })
+  }
+
+  /** `published:unpublish`, as the window `windowId` asked. */
+  unpublish(root: string, windowId: number): Promise<PublishingResult<{ removed: number }>> {
+    return this.alone(async (at, person, call) => {
+      await at.keeper.reconcile()
+      return this.inWorkspace(at, async () => {
+        const sender = await this.senderOn(at, person, this.domainFor(at, root), windowId)
+        const down = await unpublish(sender, root, call)
+        if (!down.ok) return down
+        at.keeper.landed(root)
+        return { ok: true, value: { removed: down.value.unpublished } }
+      })
+    })
+  }
+
+  /** `published:keep`: the mark written again on a node that lost it and is still public (D14). */
+  keep(root: string, windowId: number): Promise<PublishingResult> {
+    return this.inTurn(async () => {
+      const at = this.open()
+      const open = at?.getCtx() ?? null
+      if (at === null || open === null) return no(NO_WORKSPACE)
+      const row = readRoot(at.db, root)
+      return inLine(open, (): PublishingResult => {
+        const ctx = at.getCtx()
+        if (ctx === null) return no(NO_WORKSPACE)
+        const mark = markOf(ctx.db, root)
+        if (row === null || mark === null || mark.trashed || mark.domain !== null) return no('not-published')
+        try {
+          this.o.asWindow(windowId, () => {
+            setPublished(ctx, root, row.domain)
+          })
+        } catch (error) {
+          // why: a node that can't carry the mark is the refusal itself.
+          if (error instanceof AppError) return no('not-publishable')
+          throw error
+        }
+        at.keeper.landed(root)
+        return OK
+      })
+    })
+  }
+
+  /** `published:cancel`: the call that runs stops before its next write. */
+  cancel(): PublishingResult {
+    this.running?.abort()
+    return OK
+  }
+
+  /** `published:list`. */
+  list(offset: number, limit: number): PublishedList {
+    const at = this.open()
+    if (at === null) return { entries: [], total: 0 }
+    const person = this.person()
+    const accountOn = (domain: string): PublishAccount | null => (person === null ? null : this.accounts.on(domain, person))
+    return publishedList(at.db, { stateOf: (root) => at.keeper.stateOf(root), accountOn }, offset, limit)
+  }
+
+  /** `published:resign-plan`: signing again arrives with the plan's step 15, and until then nothing can be read for it. */
+  resignPlan(_device: PublicKeyHex): Promise<PublishingResult<ResignPlan>> {
+    return this.inTurn(() => Promise.resolve(no('unavailable')))
+  }
+
+  /** `published:resign`: as `resignPlan`, and alone, as a publish is. */
+  resign(_device: PublicKeyHex, _choice: ResignChoice, _anyway: boolean): Promise<PublishingResult<ResignOutcome>> {
+    return this.alone(() => Promise.resolve(no('unavailable')))
+  }
+
+  /** Stops the service and retires its workspace. Answers once the cache is closed. */
+  async stop(): Promise<void> {
+    if (!this.stopped) {
+      this.stopped = true
+      this.unsubscribe()
+      this.running?.abort()
+      this.retire()
+      if (this.toldLater !== null) clearTimeout(this.toldLater)
+      this.listeners.clear()
+    }
+    await Promise.allSettled(this.closing)
+  }
+
+  /** Runs `job` after every call before it. */
+  private inTurn<T>(job: () => Promise<T>): Promise<T> {
+    const next = this.queue.then(job)
+    this.queue = next.catch(() => {
+      // why: the caller of this call gets its failure; the queue only waits for it to end.
+    })
+    return next
+  }
+
+  /** `job` at its turn, unless another workspace opened meanwhile, whose cache may be closed by then. */
+  private inWorkspace<T>(at: PublishedWorkspace, job: () => Promise<PublishingResult<T>>): Promise<PublishingResult<T>> {
+    return this.inTurn(async () => (at.retired.signal.aborted ? no(NO_WORKSPACE) : job()))
+  }
+
+  /**
+   * A publish, unpublish or signing again: one at a time, and `busy` for a
+   * second while one runs. `job` takes its own turn in the queue, after the
+   * reconcile that comes before every write (4.6).
+   */
+  private async alone<T>(job: (at: PublishedWorkspace, person: PublicKeyHex, call: Call) => Promise<PublishingResult<T>>): Promise<PublishingResult<T>> {
+    if (this.running !== null) return no('busy')
+    const running = new AbortController()
+    this.running = running
+    try {
+      const ground = this.ground()
+      if (!ground.ok) return ground
+      const { at, person } = ground.value
+      const call: Call = {
+        signal: AbortSignal.any([running.signal, at.retired.signal]),
+        progress: (progress) => {
+          this.progress = progress
+          this.tell()
+        },
+      }
+      return await job(at, person, call)
+    } finally {
+      this.running = null
+      this.progress = null
+      this.tell()
+    }
+  }
+
+  /** Why the person may put nothing public yet (D15), or null. */
+  private async mayShare(): Promise<PublishFailure | null> {
+    const view = await this.o.identity.view()
+    if (!view.available || !('status' in view) || view.status === 'none') return NO_IDENTITY
+    if (view.status === 'removed') return 'removed-here'
+    if (view.status !== 'ready') return NO_IDENTITY
+    if (view.locked) return 'locked'
+    return view.sheetConfirmed ? null : 'sheet-unconfirmed'
+  }
+
+  private person(): PublicKeyHex | null {
+    const local = readLocal(this.o.dir)
+    return local.kind === 'identity' ? local.state.person : null
+  }
+
+  private ground(): PublishingResult<Ground> {
+    const at = this.open()
+    if (at === null) return no(NO_WORKSPACE)
+    const person = this.person()
+    return person === null ? no(NO_IDENTITY) : { ok: true, value: { at, person } }
+  }
+
+  /** The instance a call on `root` goes to: the one its mark names, else the one it was published to, else the first this computer uses. */
+  private domainFor(at: PublishedWorkspace, root: string): string {
+    const ctx = at.getCtx()
+    const marked = ctx === null ? null : (markOf(ctx.db, root)?.domain ?? null)
+    return marked ?? readRoot(at.db, root)?.domain ?? this.accounts.domains()[0] ?? defaultInstance(this.o.env)
+  }
+
+  /** What a call on the instance of `domain` works with, writing the notes as the window `windowId`. */
+  private async senderOn(at: PublishedWorkspace, person: PublicKeyHex, domain: string, windowId?: number): Promise<Sender> {
+    const removed = new Set((await this.o.identity.knownRemovals()).map((removal) => removal.subject))
+    return {
+      db: at.db,
+      getCtx: at.getCtx,
+      identity: this.o.identity,
+      client: this.accounts.clientFor(domain),
+      author: person,
+      clock: this.o.clock,
+      removed: (device) => removed.has(device),
+      card: () => this.card(),
+      ...(windowId === undefined ? {} : { asWindow: <T>(write: () => T): T => this.o.asWindow(windowId, write) }),
+    }
+  }
+
+  private card(): ReturnType<typeof readCard> {
+    const local = readLocal(this.o.dir)
+    return local.kind === 'identity' ? readCard(this.o.dir, local.state.person, local.known.removals) : null
+  }
+
+  /** The workspace's cache and keeper, made at the first ask after it opened. Null with none open. */
+  private open(): PublishedWorkspace | null {
+    const ctx = this.o.getCtx()
+    const folder = ctx === null ? null : folderOf(ctx)
+    if (this.workspace !== null && this.workspace.folder === folder) return this.workspace
+    this.retire()
+    if (folder === null || this.stopped) return null
+    const opened = new PublishedWorkspace(folder, this.o.getCtx, {
+      onChangeSet: this.o.onChangeSet,
+      person: () => this.person(),
+      domains: () => this.accounts.domains(),
+      clientFor: (domain) => this.accounts.clientFor(domain),
+      identity: this.o.identity,
+      card: () => this.card(),
+      told: () => {
+        this.tell()
+      },
+      clock: this.o.clock,
+      inTurn: (job) => this.inTurn(job),
+    })
+    this.workspace = opened
+    void this.start(opened)
+    return opened
+  }
+
+  /** At an open: the keeper's reads, then the handles the person holds, which the view shows. */
+  private async start(opened: PublishedWorkspace): Promise<void> {
+    try {
+      await opened.keeper.opened()
+      const person = this.person()
+      if (person === null || opened.retired.signal.aborted) return
+      for (const domain of this.accounts.domains()) await this.accounts.ensure(domain, person)
+      this.tell()
+    } catch (error) {
+      // why: a failed open is read again at the next call; the error's name is logged alone.
+      console.error(`[publish] the open failed (${error instanceof Error ? error.name : 'unknown'})`)
+    }
+  }
+
+  /** At each change set: another workspace's keeper is retired at once, and the open one's made once every listener has heard. */
+  private follow(): void {
+    const ctx = this.o.getCtx()
+    if (this.workspace !== null && (ctx === null || folderOf(ctx) !== this.workspace.folder)) this.retire()
+    if (this.workspace === null) this.openLater()
+  }
+
+  private openLater(): void {
+    queueMicrotask(() => {
+      try {
+        if (!this.stopped) this.open()
+      } catch (error) {
+        // why: a cache that didn't open is tried again at the next call.
+        console.error(`[publish] the cache did not open (${error instanceof Error ? error.name : 'unknown'})`)
+      }
+    })
+  }
+
+  private retire(): void {
+    const retired = this.workspace
+    if (retired === null) return
+    this.workspace = null
+    const closed = retired.retire(this.queue)
+    this.closing.add(closed)
+    void closed.finally(() => this.closing.delete(closed))
+  }
+
+  /** Tells the view changed: at once, or while a call reports its progress at most four times a second. */
+  private tell(): void {
+    if (this.stopped) return
+    const wait = this.progress === null ? 0 : this.toldAt + PROGRESS_EVERY_MS - performance.now()
+    if (wait > 0) {
+      this.toldLater ??= setTimeout(() => {
+        this.toldLater = null
+        this.tell()
+      }, wait)
+      return
+    }
+    if (this.toldLater !== null) clearTimeout(this.toldLater)
+    this.toldLater = null
+    this.toldAt = performance.now()
+    for (const listener of this.listeners) listener()
+  }
+}

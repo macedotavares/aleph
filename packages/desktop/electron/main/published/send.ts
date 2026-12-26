@@ -437,7 +437,7 @@ export async function send(on: Sender, root: string, call: Call = {}): Promise<P
 }
 
 /** The blocks that went public with `root`: the cache's, or, for a node this computer hasn't read since another published it, its walk now, so no row of it stays public. */
-async function membersOf(on: Sender, root: string): Promise<string[]> {
+export async function membersOf(on: Sender, root: string): Promise<string[]> {
   if (readRoot(on.db, root) !== null) return readMembers(on.db, root)
   const read = await readNode(on.getCtx, root, { author: on.author, isPublished: never, publishedAt: on.clock(), touched: never })
   return read.ok ? read.value.members : [root]

@@ -28,7 +28,8 @@ import { FOLDER_GRACE_MS, answeredWithin, folderAnswer } from './folder-answer.j
 import { renameOpenWorkspace } from './workspace-rename.js'
 import { writeStartupError } from './startup-log.js'
 import { startUpdates } from './update-ipc.js'
-import { startIdentity, stopIdentity } from './identity-ipc.js'
+import { identityService, startIdentity, stopIdentity } from './identity-ipc.js'
+import { startPublished, stopPublished } from './published-ipc.js'
 import { startWritingMode } from './writing-mode.js'
 import { resolveAssetPath } from './services/assets.js'
 import { CARD_THUMBS_DIR, cardThumbFile } from './services/card-thumbs.js'
@@ -512,6 +513,17 @@ function bootstrap(): void {
     },
     computerName,
   })
+  // Publishing (docs/plans/n4-publish.md): on exactly where identity is (D16).
+  startPublished({
+    dataDir: appDataDir,
+    appName: app.getName(),
+    env: process.env,
+    // Asked of `net` at each request, which needs the app ready.
+    fetch: (input, init) => net.fetch(input instanceof URL ? input.href : input, init),
+    getCtx: () => current.getCtx(),
+    identity: identityService(),
+    windows: () => BrowserWindow.getAllWindows(),
+  })
   startWritingMode()
 
   registerIpc({
@@ -723,6 +735,7 @@ let quitHeld = false
 let quitReady = false
 app.on('before-quit', (event) => {
   if (quitReady) {
+    stopPublished()
     stopIdentity()
     connections?.stop()
     session?.close()

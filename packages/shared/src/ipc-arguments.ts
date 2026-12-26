@@ -11,6 +11,9 @@
 // attachment's path is `assets/…` under the workspace, a web address is
 // http or https, a past version's id is a full git commit id.
 
+import { DOMAIN, HANDLE_NAME } from './instance-format.js'
+import { isPublishedId } from './published-format.js'
+
 /** The workspace folder holding attachments (`ASSETS_DIR` in the desktop's `services/assets.ts`). */
 const ASSETS_DIR = 'assets'
 
@@ -107,6 +110,26 @@ const identityDevice = (value: unknown): string | null => (isText(value) && /^[0
 
 const noArguments = (args: readonly unknown[]): string | null => (args.length === 0 ? null : 'This call takes no arguments')
 
+// The publishing channels (docs/plans/n4-publish.md, 4.11). An address as
+// typed is checked for its size alone: the service drops its scheme and path,
+// and answers `bad-address` when no domain is left.
+const PUBLISHED_ADDRESS_LIMIT = 2_048
+/** The most rows of the list of published nodes one call reads. */
+const PUBLISHED_LIST_LIMIT = 1_000
+
+const publishedId = (value: unknown): string | null => (isPublishedId(value) ? null : 'A node is named by its id')
+const publishedAddress = (value: unknown): string | null =>
+  isText(value) && value.length <= PUBLISHED_ADDRESS_LIMIT ? null : 'An instance’s address must be text of a sensible length'
+const publishedDomainName = (value: unknown): string | null => (isText(value) && DOMAIN.test(value) ? null : 'An instance is named by its domain')
+const publishedHandle = (value: unknown): string | null => (isText(value) && HANDLE_NAME.test(value) ? null : 'That is not a handle')
+const isCount = (value: unknown, least: number, most: number): boolean => Number.isInteger(value) && (value as number) >= least && (value as number) <= most
+
+function resignChoice(value: unknown): string | null {
+  const { changed, elsewhere } = (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>
+  const known = (changed === 'publish-mine' || changed === 'unpublish') && (elsewhere === 'leave' || elsewhere === 'unpublish')
+  return known ? null : 'What to do with the nodes that differ is a choice of two'
+}
+
 /** The app-level channels, their arguments in the order the bridge sends them. */
 const APP_CHANNELS: Record<string, Check> = {
   'aleph:open_workspace_dir': ([dir]) => absolutePath(dir, 'A workspace'),
@@ -156,6 +179,20 @@ const APP_CHANNELS: Record<string, Check> = {
   'identity:rejoin': noArguments,
   'identity:forget-key': noArguments,
   'identity:set-name': ([name]) => identityName(name),
+  'published:state': noArguments,
+  'published:look': ([address]) => publishedAddress(address),
+  'published:claim': ([domain, handle]) => publishedDomainName(domain) ?? publishedHandle(handle),
+  'published:plan': ([id]) => publishedId(id),
+  'published:send': ([id]) => publishedId(id),
+  'published:unpublish-plan': ([id]) => publishedId(id),
+  'published:unpublish': ([id]) => publishedId(id),
+  'published:keep': ([id]) => publishedId(id),
+  'published:cancel': noArguments,
+  'published:list': ([offset, limit]) =>
+    isCount(offset, 0, Number.MAX_SAFE_INTEGER) && isCount(limit, 1, PUBLISHED_LIST_LIMIT) ? null : 'A page of the list is where it starts and how many rows',
+  'published:resign-plan': ([device]) => identityDevice(device),
+  'published:resign': ([device, choice, anyway]) =>
+    identityDevice(device) ?? resignChoice(choice) ?? (typeof anyway === 'boolean' ? null : 'Whether to go on is yes or no'),
 }
 
 /** Why a call to an app-level channel is refused, or null: its arguments as the bridge sends them. */

@@ -19,6 +19,16 @@ import type {
   Features,
   IdentityResult,
   IdentityView,
+  InstanceLook,
+  PublishAccount,
+  PublishedList,
+  PublishedView,
+  PublishingResult,
+  PublishPlan,
+  ResignChoice,
+  ResignOutcome,
+  ResignPlan,
+  UnpublishPlan,
   KeepEstimate,
   KeepParts,
   KeepProgress,
@@ -179,6 +189,22 @@ declare global {
       /** The display name's card (docs/plans/n4-publish.md, section 4.8): a name, or null for none. */
       identitySetName(name: string | null): Promise<IdentityResult>
       onIdentityChanged(callback: () => void): () => void
+      /** The publishing service (docs/plans/n4-publish.md, 4.11; `lib/published-ipc.ts` wraps these). */
+      publishedState(): Promise<PublishedView>
+      publishedLook(address: string): Promise<PublishingResult<InstanceLook>>
+      publishedClaim(domain: string, handle: string): Promise<PublishingResult<PublishAccount>>
+      publishedPlan(id: string): Promise<PublishingResult<PublishPlan>>
+      publishedSend(id: string): Promise<PublishingResult<{ address: string; sent: number; removed: number }>>
+      publishedUnpublishPlan(id: string): Promise<PublishingResult<UnpublishPlan>>
+      publishedUnpublish(id: string): Promise<PublishingResult<{ removed: number }>>
+      publishedKeep(id: string): Promise<PublishingResult>
+      publishedCancel(): Promise<PublishingResult>
+      /** With publishing off, the refusal `off` in the list's place. */
+      publishedList(offset: number, limit: number): Promise<PublishedList | PublishingResult<never>>
+      publishedResignPlan(device: string): Promise<PublishingResult<ResignPlan>>
+      publishedResign(device: string, choice: ResignChoice, anyway: boolean): Promise<PublishingResult<ResignOutcome>>
+      onPublishedChanged(callback: () => void): () => void
+      onPublishedLeft(callback: (left: { root: string; title: string }) => void): () => void
       setPreviewSite(site: string, answer: boolean | null): Promise<WorkspaceSettings | null>
       linkPreview(url: string): Promise<LinkPreview | null>
       forgetLinkPreview?(url: string): Promise<unknown>

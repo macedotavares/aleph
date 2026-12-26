@@ -415,6 +415,37 @@ const api = {
   },
 
   /**
+   * The publishing service (docs/plans/n4-publish.md, 4.11). Its channels stay
+   * outside the registry as identity's do; `published:changed` carries nothing.
+   */
+  publishedState: (): Promise<unknown> => ipcRenderer.invoke('published:state'),
+  publishedLook: (address: string): Promise<unknown> => ipcRenderer.invoke('published:look', address),
+  publishedClaim: (domain: string, handle: string): Promise<unknown> => ipcRenderer.invoke('published:claim', domain, handle),
+  publishedPlan: (id: string): Promise<unknown> => ipcRenderer.invoke('published:plan', id),
+  publishedSend: (id: string): Promise<unknown> => ipcRenderer.invoke('published:send', id),
+  publishedUnpublishPlan: (id: string): Promise<unknown> => ipcRenderer.invoke('published:unpublish-plan', id),
+  publishedUnpublish: (id: string): Promise<unknown> => ipcRenderer.invoke('published:unpublish', id),
+  publishedKeep: (id: string): Promise<unknown> => ipcRenderer.invoke('published:keep', id),
+  publishedCancel: (): Promise<unknown> => ipcRenderer.invoke('published:cancel'),
+  publishedList: (offset: number, limit: number): Promise<unknown> => ipcRenderer.invoke('published:list', offset, limit),
+  publishedResignPlan: (device: string): Promise<unknown> => ipcRenderer.invoke('published:resign-plan', device),
+  publishedResign: (device: string, choice: unknown, anyway: boolean): Promise<unknown> => ipcRenderer.invoke('published:resign', device, choice, anyway),
+  onPublishedChanged(callback: () => void): () => void {
+    const listener = () => {
+      callback()
+    }
+    ipcRenderer.on('published:changed', listener)
+    return () => ipcRenderer.removeListener('published:changed', listener)
+  },
+  onPublishedLeft(callback: (left: unknown) => void): () => void {
+    const listener = (_event: unknown, left: unknown) => {
+      callback(left)
+    }
+    ipcRenderer.on('published:left', listener)
+    return () => ipcRenderer.removeListener('published:left', listener)
+  },
+
+  /**
    * Web embeds (MD3): a site's answer and whether to ask about a link, kept
    * in the workspace's settings, each answering with them; a link's preview.
    */

@@ -9,18 +9,18 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 1078, most imported first.
+Showing 50 of 1087, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 284 files
-- `now` (function) packages/shared/src/clock.ts, 128 files
+- `now` (function) packages/shared/src/clock.ts, 129 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 108 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 95 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 88 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 57 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 48 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 45 files
+- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 44 files
 - `CODE_KIND` (const) packages/shared/src/types/block.ts, 43 files
-- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 42 files
 - `Block` (interface) packages/shared/src/types/block.ts, 38 files
 - `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 37 files
 - `newBlockId` (function) packages/shared/src/block-id.ts, 35 files
@@ -45,9 +45,9 @@ Showing 50 of 1078, most imported first.
 - `PropertyDefinition` (interface) packages/shared/src/types/block.ts, 21 files
 - `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 20 files
 - `ReferenceEntry` (interface) packages/shared/src/types/block.ts, 20 files
+- `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 19 files
 - `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 18 files
 - `BlockProperty` (interface) packages/shared/src/types/block.ts, 18 files
-- `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 18 files
 - `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 18 files
 - `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 18 files
 - `SignerProof` (interface) packages/shared/src/types/identity.ts, 17 files
@@ -58,9 +58,9 @@ Showing 50 of 1078, most imported first.
 - `FormulaResult` (type) packages/shared/src/types/formula.ts, 14 files
 - `QUOTE_KIND` (const) packages/shared/src/types/block.ts, 14 files
 - `calendarLabel` (function) packages/shared/src/calendar-names.ts, 14 files
+- `timeOf` (function) packages/shared/src/stamp.ts, 14 files
 - `GraphSnapshot` (interface) packages/shared/src/types/snapshot.ts, 13 files
 - `SignedProfile` (interface) packages/shared/src/types/published.ts, 13 files
-- `rankByWords` (function) packages/shared/src/search-words.ts, 13 files
 
 ## packages/org
 
@@ -139,11 +139,11 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2132, most imported first.
+Showing 60 of 2160, most imported first.
 
+- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 172 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 171 files
-- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 169 files
-- `AppError` (class) packages/desktop/electron/main/services/context.ts, 62 files
+- `AppError` (class) packages/desktop/electron/main/services/context.ts, 63 files
 - `SessionOpen` (interface) packages/desktop/electron/main/session/context.ts, 19 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files
 - `pluckGet` (function) packages/desktop/electron/main/services/sql-rows.ts, 16 files
@@ -177,6 +177,7 @@ Showing 60 of 2132, most imported first.
 - `effectiveFieldIds` (function) packages/desktop/electron/main/services/tag-lineage.ts, 9 files
 - `fieldCount` (function) packages/desktop/electron/main/services/node-places.ts, 9 files
 - `firstLiveFieldHolder` (function) packages/desktop/electron/main/services/node-places.ts, 9 files
+- `inLine` (function) packages/desktop/electron/main/services/write-line.ts, 9 files
 - `lineageOf` (function) packages/desktop/electron/main/services/tag-lineage.ts, 9 files
 - `liveAmong` (function) packages/desktop/electron/main/services/library-filing.ts, 9 files
 - `notCode` (function) packages/desktop/electron/main/services/code-blocks.ts, 9 files
@@ -191,7 +192,6 @@ Showing 60 of 2132, most imported first.
 - `fieldCountSql` (const) packages/desktop/electron/main/services/node-places.ts, 8 files
 - `getTagContainer` (function) packages/desktop/electron/main/services/tag-blocks.ts, 8 files
 - `inFieldSql` (const) packages/desktop/electron/main/services/node-places.ts, 8 files
-- `inLine` (function) packages/desktop/electron/main/services/write-line.ts, 8 files
 - `runSteps` (function) packages/desktop/electron/main/services/write-line.ts, 8 files
 - `settleCalendarTags` (function) packages/desktop/electron/main/services/calendar-tags.ts, 8 files
 - `soleLinkTarget` (function) packages/desktop/electron/main/services/canonical.ts, 8 files

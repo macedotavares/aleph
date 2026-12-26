@@ -92,6 +92,12 @@ export interface KeeperOptions {
   identity: KeeperIdentity
   /** The display name's latest card, which reconcile uploads where the instance holds an earlier one or none. */
   card?: () => SignedProfile | null
+  /**
+   * Runs a reconcile at its turn among the publishing calls: a reconcile
+   * settles the journal, so one that came during a publish would take back
+   * what the publish had just sent. At once by default.
+   */
+  inTurn?: <T>(job: () => Promise<T>) => Promise<T>
   /** Told each time a node's state changes, so the windows ask `published:state` again. */
   told?: () => void
   /** The app's clock, in Unix milliseconds. */
@@ -285,7 +291,8 @@ export class Keeper {
    * Answers the first failure, or ok.
    */
   reconcile(): Promise<PublishingResult> {
-    this.reconciling ??= this.reconcileAll().finally(() => {
+    const inTurn = this.o.inTurn ?? (<T>(job: () => Promise<T>): Promise<T> => job())
+    this.reconciling ??= inTurn(async () => (this.stopped ? DONE : this.reconcileAll())).finally(() => {
       this.reconciling = null
     })
     return this.reconciling

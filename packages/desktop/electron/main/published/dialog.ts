@@ -1,0 +1,92 @@
+// What the two dialogs show before anything changes on the instance
+// (docs/plans/n4-publish.md, 4.2 and 4.12): a publish's counts, mentions and
+// address, and an unpublish's, with the nodes another published node keeps
+// public. Both read the notes and the cache, and send nothing.
+
+import { timeOf } from '@aleph/identity'
+import type { LeftState, PublishAccount, PublishingResult, PublishPlan, RootState, UnpublishPlan } from '@aleph/shared'
+import { markOf } from '../services/published-mark.js'
+import { originOf } from './config.js'
+import { compare } from './diff.js'
+import { readNode } from './plan.js'
+import { membersOf, titleOfText, type Sender } from './send.js'
+import { readMembers, readReceipts, readRoot, rootsHolding } from './store.js'
+
+/** The mentions the dialog names, and how long each label may be. */
+const MENTIONS = 3
+const LABEL_LENGTH = 24
+
+/** A published node's address for readers. */
+export const addressOf = (domain: string, handle: string, id: string): string => `${originOf(domain)}/@${handle}/${id}`
+
+/** What the call knows of the node that the cache and the notes don't say. */
+export interface Known {
+  account: PublishAccount | null
+  /** Whether the instance answered the reconcile that came before. */
+  reachable: boolean
+  /** The node's state as the keeper holds it, or null for one that isn't published. */
+  kept: RootState | LeftState | null
+}
+
+/** The state the dialog opens in: `new` for a node that isn't a published node itself, and with no instance to ask, what the cache last knew. */
+function stateOf(published: boolean, differs: boolean, known: Known): PublishPlan['state'] {
+  if (!published) return 'new'
+  if (known.reachable) return differs ? 'changed' : 'in-step'
+  return known.kept === 'changed' ? 'changed' : 'unknown'
+}
+
+/** What a publish of node `root` would send, read and compared with what the cache holds of the instance. */
+export async function publishPlan(on: Sender, root: string, known: Known): Promise<PublishingResult<PublishPlan>> {
+  const { domain } = on.client
+  const receipts = readReceipts(on.db, { domain, author: on.author })
+  const isPublished = (id: string): boolean => receipts.get(id)?.withheld === false
+  const read = await readNode(on.getCtx, root, { author: on.author, isPublished, publishedAt: on.clock(), touched: on.touched ?? (() => false) })
+  if (!read.ok) return { ...read, domain }
+  const { bodies, members, mentions } = read.value
+  const heldElsewhere = (id: string): boolean => rootsHolding(on.db, id).some((other) => other !== root)
+  const { counts } = compare(bodies, receipts, readMembers(on.db, root), heldElsewhere, on.removed ?? (() => false))
+  const row = readRoot(on.db, root)
+  const within = rootsHolding(on.db, root).find((other) => other !== root)
+  const { account } = known
+  return {
+    ok: true,
+    value: {
+      root,
+      title: titleOfText(bodies[0]?.content ?? ''),
+      state: stateOf(row !== null, counts.fresh + counts.changed + counts.resign + counts.gone > 0, known),
+      account,
+      address: account === null ? null : addressOf(account.domain, account.handle, root),
+      nodes: members.length,
+      fresh: counts.fresh,
+      changed: counts.changed,
+      gone: counts.gone,
+      mentions: { count: mentions.length, labels: mentions.slice(0, MENTIONS).map((label) => Array.from(label).slice(0, LABEL_LENGTH).join('')) },
+      within: within === undefined ? null : { root: within, title: readRoot(on.db, within)?.title ?? '' },
+      publishedAt: timeOf(row?.publishedAt ?? undefined),
+      reachable: known.reachable,
+    },
+  }
+}
+
+/** What an unpublish of node `root` would take down, and what another published node keeps public. */
+export async function unpublishPlan(on: Sender, root: string): Promise<PublishingResult<UnpublishPlan>> {
+  const { domain } = on.client
+  const row = readRoot(on.db, root)
+  if (row === null && !readReceipts(on.db, { domain, author: on.author }).has(root)) return { ok: false, reason: 'not-published', domain }
+  const kept = readMembers(on.db, root)
+  const members = kept.length > 0 ? kept : await membersOf(on, root)
+  let keeping = 0
+  let keeper: string | undefined
+  for (const id of members) {
+    const other = rootsHolding(on.db, id).find((holder) => holder !== root)
+    if (other === undefined) continue
+    keeping += 1
+    keeper ??= other
+  }
+  const ctx = on.getCtx()
+  const title = row?.title ?? titleOfText((ctx === null ? null : markOf(ctx.db, root))?.content ?? '')
+  return {
+    ok: true,
+    value: { root, title, nodes: members.length, kept: keeping, keptBy: keeper === undefined ? null : (readRoot(on.db, keeper)?.title ?? '') },
+  }
+}

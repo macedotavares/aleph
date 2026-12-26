@@ -828,3 +828,21 @@ describe('the removals an instance holds', () => {
     expect(await b.service.withDeviceKey(() => 'signed')).toEqual({ ok: false, reason: 'removed' })
   })
 })
+
+describe('the removals a computer knows', () => {
+  it('are none with no identity, and each removal once one is made or taken from the folder', async () => {
+    const { computer } = world()
+    const a = computer('Ana’s desktop')
+    const b = computer('Ana’s laptop')
+    const c = computer('Ana’s tablet')
+    expect(await a.service.knownRemovals()).toEqual([])
+    await setUp(a)
+    const removed = await approveNew(a, b)
+    await approveNew(a, c)
+    expect(await a.service.knownRemovals()).toEqual([])
+    await a.service.remove(removed)
+    expect((await a.service.knownRemovals()).map((removal) => removal.subject)).toEqual([removed])
+    await c.service.tick()
+    expect((await c.service.knownRemovals()).map((removal) => removal.subject)).toEqual([removed])
+  })
+})

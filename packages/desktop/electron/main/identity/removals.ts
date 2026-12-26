@@ -26,13 +26,18 @@ function keysOf(signer: unknown): { issuer: string; device: string } | null {
   return isPublicKey(issuer) && isPublicKey(device) ? { issuer, device } : null
 }
 
+/** The removals this computer knows, each the person's and verified: none with no identity here. */
+export function knownRemovals(ctx: Context): DeviceRemoval[] {
+  const local = readLocal(ctx.dir)
+  return local.kind === 'identity' ? local.known.removals : []
+}
+
 /**
  * The removals a check of `signer`'s signature takes on this computer: the ones it knows, and
  * the one the open workspace's folder holds at the signer's own path, looked up now.
  */
 export function removalsFor(ctx: Context, signer: SignerProof): DeviceRemoval[] {
-  const local = readLocal(ctx.dir)
-  const known = local.kind === 'identity' ? local.known.removals : []
+  const known = knownRemovals(ctx)
   const keys = keysOf(signer)
   if (keys === null) return known
   const found = ctx.carrier()?.removal(keys.issuer, keys.device) ?? null

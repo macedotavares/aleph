@@ -1,5 +1,5 @@
 # published/
 
-Purpose: Publishing from the desktop (docs/plans/n4-publish.md): the instance's client and account, `published.db`, a node read for publishing, its comparison with the instance, the signed writes, and the keeper.
-Exports: `clientFor`, `openPublishedDb` and its tables' reads and writes, `rowInput`, `readNode`, `look`, `claim`, `readDomains`, `addDomain`, `compare`, `refreshReceipts`, `send`, `unpublish`, `titleOfText`, `Keeper` and config.ts's three.
+Purpose: Publishing from the desktop (docs/plans/n4-publish.md): the instance's client and account, `published.db`, the node read, compared and signed, the keeper, and the service behind the channels.
+Exports: `PublishedService`, `Keeper`, `send`, `unpublish`, `refreshReceipts`, `readNode`, `rowInput`, `compare`, `clientFor`, `openPublishedDb` and its reads and writes, account.ts's and config.ts's.
 Must not import: `packages/desktop/electron/main/ipc`, `packages/desktop/electron/main/session`.

@@ -209,6 +209,11 @@ export function startIdentity(options: IdentityStart): void {
   register()
 }
 
+/** The running service, once it is made: null with identity off, stopped or not made. Publishing uses it. */
+export function identityService(): Promise<IdentityService | null> {
+  return running?.service ?? Promise.resolve(null)
+}
+
 /** Stops the timer and the service. Every later call answers as if identity were off. */
 export function stopIdentity(): void {
   const current = running

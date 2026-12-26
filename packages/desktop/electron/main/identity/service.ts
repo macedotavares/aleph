@@ -15,10 +15,11 @@
 // and `folder-carrier.ts` the folder's files. `removals.ts` gives the
 // removals a check of a signature takes.
 //
-// Publishing adds three (docs/plans/n4-publish.md, section 4.8): the device
+// Publishing adds four (docs/plans/n4-publish.md, section 4.8): the device
 // key handed to a callback and wiped after it (`withDeviceKey`, in
-// `context.ts`), the display name's card (`profile.ts`), and the removals an
-// instance holds, learned as the folder's are.
+// `context.ts`), the display name's card (`profile.ts`), the removals this
+// computer knows, and the removals an instance holds, learned as the folder's
+// are.
 
 import { createHash } from 'node:crypto'
 import type { DeviceRemoval, IdentityResult, IdentityView, PublicKeyHex, SignerProof } from '@aleph/shared'
@@ -28,7 +29,7 @@ import { closeScans } from './folder-scan.js'
 import { approve, remove } from './holding.js'
 import { challenge, confirmSheet, create, forgetKey, recover, rejoin, sheet } from './own-key.js'
 import { setName } from './profile.js'
-import { learnRemovals, removalsFor } from './removals.js'
+import { knownRemovals, learnRemovals, removalsFor } from './removals.js'
 import { tick } from './tick.js'
 import { viewOf } from './view.js'
 
@@ -181,6 +182,11 @@ export class IdentityService {
   /** `identity:set-name`: a new display name's card, or one with no name for null. */
   setName(name: string | null): Promise<IdentityResult> {
     return this.#refused(() => setName(this.#ctx, name))
+  }
+
+  /** The removals this computer knows, each the person's and verified: none with no identity here. */
+  knownRemovals(): Promise<DeviceRemoval[]> {
+    return this.#run(() => knownRemovals(this.#ctx), [])
   }
 
   /** Merges the removals an instance holds that verify as the person's into `known.json`. Answers how many were new. */
