@@ -13,11 +13,12 @@
 // `PASS_MS` and leaves the rest for the next turn: a member's change of
 // thousands of rows held the main process 0.9 ms a row in one turn.
 //
-// At each row's write the document's point then and a hash of the text the
-// index took are kept beside the document (`setWritten`), once the index
-// holds the pass. They are what D42 reads: an edit made by another path is
-// merged by forking the document at that point, and an index text whose hash
-// differs from the one kept is an edit made while Aleph was closed.
+// At each row's write the text the index took and a hash of it are kept
+// beside the document (`setWritten`), once the index holds the pass. They are
+// what D42 reads: an edit made by another path is merged from that text, in a
+// copy of the row alone, with what the document changed since, and an index
+// text whose hash differs from the one kept is an edit made while Aleph was
+// closed.
 //
 // A pass that leaves no row waiting keeps the document's point too
 // (`SETTLED`): up to there, the index was given every text the document
@@ -69,7 +70,7 @@ const hashOf = (text: string): string => createHash('sha256').update(text, 'utf8
 export function recordWritten(document: SharedDocument, texts: Iterable<readonly [string, string]>, settled = true): void {
   const at = document.point()
   document.transaction(() => {
-    for (const [id, content] of texts) document.setWritten(id, hashOf(content), at)
+    for (const [id, content] of texts) document.setWritten(id, hashOf(content), content)
     if (settled) document.setMeta(SETTLED, JSON.stringify(at))
   })
 }
@@ -191,7 +192,7 @@ export class Projection {
     const shared = statement(ctx.db, 'SELECT 1 FROM shared_blocks WHERE block_id = ?')
     const at = document.point()
     const began = performance.now()
-    const took: Array<[id: string, hash: string]> = []
+    const took: Array<[id: string, text: string]> = []
     let wrote = 0
     let refused = 0
     /** The document's text of a row written where the index differs: the text the index holds then, or null for a row with nowhere to take it. */
@@ -210,7 +211,7 @@ export class Projection {
         this.changed.delete(id)
         try {
           const now = row(id)
-          if (now !== null) took.push([id, hashOf(now)])
+          if (now !== null) took.push([id, now])
         } catch {
           // why: one row's refused write is no reason to hold the others back; it is counted, and the next check finds it.
           refused++
@@ -232,7 +233,7 @@ export class Projection {
     if (refused > 0) this.lost()
     const settled = this.changed.size === 0 && !this.unchecked
     document.transaction(() => {
-      for (const [id, hash] of took) document.setWritten(id, hash, at)
+      for (const [id, now] of took) document.setWritten(id, hashOf(now), now)
       if (settled) document.setMeta(SETTLED, JSON.stringify(at))
     })
     if (refused > 0) this.host.failed()
@@ -361,11 +362,10 @@ export class Projection {
     const now = document.rowContent(id, labelOf)
     if (now === content) return null
     // A row the document still holds as the index was given it has no member's words to keep apart from the edit: it is
-    // written where the document stands. The fork a merge at the row's last write needs is of the whole document, 240 to
-    // 740 ms at 10,000 rows, and is left to a row both an outside edit and a member changed between two passes.
+    // written where the document stands. A row a member changed too is merged from the text last written, the row alone.
     const untouched = now !== null && hashOf(now) === written.hash
     // The merged text is the document's now: its write changes the index only where another member's words joined it.
-    return document.setTextFrom(id, content, untouched ? null : written.at)
+    return document.setTextFrom(id, content, untouched ? null : written.text)
   }
 
   /** The last pass, then no more. */

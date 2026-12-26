@@ -145,13 +145,12 @@ describe('the document the owner builds', () => {
     roots.push(root)
     const first = openSharedDocument(join(root, 'doc.db'), 7n)
     first.seed([{ id: NODE, created: CREATED, updated: CREATED, kind: null, content: 'Trip *plan*', children: [] }], card('ana'))
-    first.setWritten(NODE, 'a-hash', first.point())
-    const point = first.point()
+    first.setWritten(NODE, 'a-hash', 'Trip *plan*')
     first.close()
     const second = openSharedDocument(join(root, 'doc.db'), 8n)
     open.push(second)
     expect(second.rowContent(NODE, labelOf)).toBe('Trip *plan*')
-    expect(second.written(NODE)).toEqual({ hash: 'a-hash', at: point })
+    expect(second.written(NODE)).toEqual({ hash: 'a-hash', text: 'Trip *plan*' })
     expect(second.peer).toBe('8')
   })
 })
@@ -338,17 +337,16 @@ describe('one device’s operations (D7)', () => {
 })
 
 describe('a text another path wrote (D42)', () => {
-  it('keeps the words another member added after the point it was written from', () => {
+  it('keeps the words another member added after the text it was written from', () => {
     const document = seeded(1n)
     const bea = copyOf(document, 2n)
-    const at = document.point()
+    const base = present(document.rowContent(rowId(1), labelOf))
     // Bea adds words at the end; they arrive before the other path's edit is merged.
     bea.setTextFrom(rowId(1), 'Book the *ferry* early, and the tickets', null)
     document.take(bea.updatesSince(document.version()))
-    // The other path wrote from the text as it stood at `at`: it changed the first word and made another word bold.
-    const peer = document.setTextFrom(rowId(1), 'Reserve *the* *ferry* early', at)
-    expect(peer).not.toBeNull()
-    expect(peer).not.toBe(document.peer)
+    // The other path wrote from that text: it changed the first word and made another word bold.
+    const peer = document.setTextFrom(rowId(1), 'Reserve *the* *ferry* early', base)
+    expect(peer).toBe(document.peer)
     expect(document.rowContent(rowId(1), labelOf)).toBe('Reserve *the* *ferry* early, and the tickets')
     // The merge is one peer's operations, which reach Bea as a record's bytes do.
     const span = document.ownSince(present(peer), 0, 1 << 20)
@@ -359,19 +357,19 @@ describe('a text another path wrote (D42)', () => {
 
   it('writes where the document stands when nothing came since, as this copy’s own operations', () => {
     const document = seeded(1n)
-    expect(document.setTextFrom(rowId(0), 'Book the ferry at dawn', document.point())).toBe('1')
+    expect(document.setTextFrom(rowId(0), 'Book the ferry at dawn', 'Book the ferry')).toBe('1')
     expect(document.rowContent(rowId(0), labelOf)).toBe('Book the ferry at dawn')
     // The same text again makes no operation.
-    expect(document.setTextFrom(rowId(0), 'Book the ferry at dawn', document.point())).toBeNull()
+    expect(document.setTextFrom(rowId(0), 'Book the ferry at dawn', 'Book the ferry at dawn')).toBeNull()
   })
 
   it('keeps a mention as one pill when words change around it', () => {
     const document = seeded(1n)
-    const at = document.point()
+    const base = present(document.rowContent(rowId(9), labelOf))
     const other = copyOf(document, 2n)
     other.setTextFrom(rowId(9), `Pack [[id:${CAMPING}][Camping list]] and maps, then rest`, null)
     document.take(other.updatesSince(document.version()))
-    document.setTextFrom(rowId(9), `Please pack [[id:${CAMPING}][Camping list]] and maps`, at)
+    document.setTextFrom(rowId(9), `Please pack [[id:${CAMPING}][Camping list]] and maps`, base)
     expect(document.rowContent(rowId(9), labelOf)).toBe(`Please pack [[id:${CAMPING}][Camping list]] and maps, then rest`)
   })
 })

@@ -102,6 +102,53 @@ function writeText(text: Loro.LoroText, target: SharedRowText): void {
   for (const mark of set) text.mark({ start: mark.start, end: mark.end }, mark.key, mark.value)
 }
 
+/** The text a row's projection record keeps; null for a record that keeps none. */
+function keptText(names: string): string | null {
+  try {
+    const kept = JSON.parse(names) as { text?: unknown } | null
+    return typeof kept?.text === 'string' ? kept.text : null
+  } catch {
+    // why: a record that is no JSON keeps no text, and the edit is then written where the document stands.
+    return null
+  }
+}
+
+const sameRow = (a: SharedRowText, b: SharedRowText): boolean => JSON.stringify(a) === JSON.stringify(b)
+
+/** The text in a row's own copy, for a merge of two edits of it. */
+const ROW = 'row'
+
+/**
+ * `ours` and `theirs`, two edits of the row's text `base`, merged as Loro
+ * merges two copies that each made one, in a document that holds the row
+ * alone: the work follows the row's length, where a fork of the whole
+ * document at the row's last write held the main process 240 to 740 ms at
+ * 10,000 rows.
+ */
+function mergeRow(base: SharedRowText, ours: SharedRowText, theirs: SharedRowText): SharedRowText {
+  const one = sameConfig(new loro.LoroDoc())
+  const text = one.getText(ROW)
+  writeText(text, base)
+  one.commit()
+  const from = one.oplogVersion()
+  const other = sameConfig(one.fork())
+  other.setPeerId(newPeer())
+  const otherText = other.getText(ROW)
+  try {
+    writeText(otherText, theirs)
+    other.commit()
+    writeText(text, ours)
+    one.commit()
+    one.import(other.export({ mode: 'update', from }))
+    return sharedRowOfDelta(text.toDelta())
+  } finally {
+    release(otherText)
+    release(text)
+    other.free()
+    one.free()
+  }
+}
+
 export class SharedDocument {
   private readonly store: BucketStore
   private doc: Loro.LoroDoc
@@ -346,7 +393,7 @@ export class SharedDocument {
     return this.doc.oplogVersion().toJSON()
   }
 
-  /** The document's version now, as a point a later `setTextFrom` forks at. */
+  /** The document's version now, as a point `changedSince` reads from. */
   point(): DocumentPoint {
     this.doc.commit()
     return this.doc.frontiers()
@@ -408,54 +455,37 @@ export class SharedDocument {
 
   /**
    * A row's text written by another path than a bound editor (an edit in
-   * Emacs, a connection), merged as this computer's edit (D42): the document
-   * is forked at `at`, the point of the row's last write into the index, the
-   * new text is applied there with Loro's own diff, and the fork is merged
-   * back, so words another member added since stay. With `at` null, or the
-   * document still at that point, the text is applied where the document
-   * stands. The Loro peer that made the operations, or null when the row has
-   * no text here or already reads so.
+   * Emacs, a connection), merged as this computer's edit (D42). `base` is the
+   * row's text as the index was last given it, which the other path wrote
+   * from: what it changed from `base` to `content` is merged with what the
+   * document changed from `base` since, the words another member added, in a
+   * copy of the row alone (`mergeRow`), so the work follows the row and not
+   * the document. With `base` null, or the row still reading as `base`,
+   * `content` is written where the document stands. The Loro peer that made
+   * the operations, or null when the row has no text here or already reads so.
    */
-  setTextFrom(id: string, content: string, at: DocumentPoint | null): string | null {
+  setTextFrom(id: string, content: string, base: string | null): string | null {
     this.doc.commit()
-    const before = this.doc.oplogVersion()
-    const here = at === null || this.doc.cmpWithFrontiers(at) === 0
-    const base = here ? this.doc : this.forkAt(at)
-    if (base === null) return this.setTextFrom(id, content, null)
-    try {
-      const wrote = this.writeRow(base, id, content)
-      if (wrote !== true) return null
-      base.commit()
-      if (base !== this.doc) this.doc.import(base.export({ mode: 'update', from: before }))
-      return base.peerIdStr
-    } finally {
-      if (base !== this.doc) base.free()
-    }
+    const wrote = this.writeRow(id, content, base)
+    if (wrote !== true) return null
+    this.doc.commit()
+    return this.doc.peerIdStr
   }
 
-  /** A copy of the document as it stood at `at`, with a peer of its own; null when the document no longer reaches that point. */
-  private forkAt(at: DocumentPoint): Loro.LoroDoc | null {
-    try {
-      const fork = sameConfig(this.doc.forkAt(at))
-      fork.setPeerId(newPeer())
-      return fork
-    } catch {
-      // why: a point the document doesn't hold (a store written anew) can't be forked at; the text is applied where the document stands.
-      return null
-    }
-  }
-
-  /** Sets the row's text in `doc` to `content`: true when it changed, false when it read so already, null for a row with no text there. */
-  private writeRow(doc: Loro.LoroDoc, id: string, content: string): boolean | null {
-    const blocks = doc.getMap(SHARED_BLOCKS)
+  /** Sets the row's text to `content`, merged with what changed since `base`: true when it changed, false when it read so already, null for a row with no text. */
+  private writeRow(id: string, content: string, base: string | null): boolean | null {
+    const blocks = this.doc.getMap(SHARED_BLOCKS)
     const record: unknown = blocks.get(id)
     const text: unknown = record instanceof loro.LoroMap ? record.get(SHARED_TEXT) : undefined
     try {
       if (!(record instanceof loro.LoroMap) || !(text instanceof loro.LoroText)) return null
       const kind: unknown = record.get('kind')
-      const target = toSharedText(content, typeof kind === 'string' ? (kind as BlockKind) : null)
-      const was = JSON.stringify(sharedRowOfDelta(text.toDelta()))
-      if (was === JSON.stringify(target)) return false
+      const as = typeof kind === 'string' ? (kind as BlockKind) : null
+      const theirs = toSharedText(content, as)
+      const now = sharedRowOfDelta(text.toDelta())
+      const from = base === null ? null : toSharedText(base, as)
+      const target = from === null || sameRow(from, now) ? theirs : mergeRow(from, now, theirs)
+      if (sameRow(now, target)) return false
       writeText(text, target)
       return true
     } finally {
@@ -490,15 +520,15 @@ export class SharedDocument {
     this.store.setMeta(key, value)
   }
 
-  /** The point and the text of a row's last write into the index, as the projection recorded them. */
-  written(id: string): { hash: string; at: DocumentPoint } | null {
+  /** A row's last write into the index, as the projection recorded it: a hash of the text written, and the text, null where none was kept. */
+  written(id: string): { hash: string; text: string | null } | null {
     const kept = this.store.projection(id)
-    return kept === undefined ? null : { hash: kept.hash, at: JSON.parse(kept.names) as DocumentPoint }
+    return kept === undefined ? null : { hash: kept.hash, text: keptText(kept.names) }
   }
 
-  /** Records a row's write into the index: a hash of the text written, and the document's point then. */
-  setWritten(id: string, hash: string, at: DocumentPoint): void {
-    this.store.project(id, { hash, names: JSON.stringify(at) })
+  /** Records a row's write into the index: a hash of the text written, and the text, which a later merge of another path's edit starts from (D42). */
+  setWritten(id: string, hash: string, text: string): void {
+    this.store.project(id, { hash, names: JSON.stringify({ text }) })
   }
 
   /** `fn` in one transaction of the document's store. */

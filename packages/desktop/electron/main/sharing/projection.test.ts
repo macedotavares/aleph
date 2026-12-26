@@ -2,8 +2,7 @@
 // way back for an edit another path made (docs/plans/shared-node.md,
 // D14, D42): the write waits 300 ms after the last change, runs in the write
 // line's turn as no window, leaves the triggers silent, and records the
-// document's point at each row's write, which the merge of an outside edit
-// forks at.
+// text of each row's write, which the merge of an outside edit starts from.
 
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -183,19 +182,19 @@ describe('the write from the document into the index', () => {
     })
   })
 
-  it('records the document’s point and the text written at each row’s write', async () => {
+  it('records the text written at each row’s write, and a hash of it', async () => {
     await run(async (s) => {
       // The build recorded each row as the index held it.
       const built = s.document.written(FERRY)
-      expect(built?.at).toEqual(s.document.point())
+      expect(built?.text).toBe('Book the ferry')
       s.other.setTextFrom(FERRY, 'Book the ferry at dawn', null)
       s.projection.mark(s.takeOther())
       await s.projection.flush()
       const written = s.document.written(FERRY)
-      expect(written?.at).toEqual(s.document.point())
+      expect(written?.text).toBe('Book the ferry at dawn')
       expect(written?.hash).not.toBe(built?.hash)
-      // A row the pass didn't touch keeps the point of its last write.
-      expect(s.document.written(MAPS)).toEqual({ hash: s.document.written(MAPS)?.hash, at: built?.at })
+      // A row the pass didn't touch keeps its last write.
+      expect(s.document.written(MAPS)).toEqual({ hash: s.document.written(MAPS)?.hash, text: 'The harbour map' })
     })
   })
 
@@ -237,7 +236,7 @@ describe('an edit another path made (D42)', () => {
       // The index then takes the merged text, and that write is recorded.
       await s.projection.flush()
       expect(s.text(FERRY)).toBe('Reserve the ferry at dawn')
-      expect(s.document.written(FERRY)?.at).toEqual(s.document.point())
+      expect(s.document.written(FERRY)?.text).toBe('Reserve the ferry at dawn')
       expect(s.touched.drain()).toEqual([])
     })
   })
@@ -260,8 +259,8 @@ describe('an edit another path made (D42)', () => {
     })
   })
 
-  // docs/plans/shared-node.md, step 6: the fork is of the whole document, 240 to 740 ms at 10,000 rows.
-  it('is written where the document stands, with no fork of it, when the row is as the index was given it', async () => {
+  // docs/plans/shared-node.md, step 6: a merge forked the whole document, 240 to 740 ms at 10,000 rows (`row-merge.test.ts`).
+  it('is written where the document stands, with no merge, when the row is as the index was given it', async () => {
     await run(async (s) => {
       // Another member's words in another row moved the document past the point this row was written at.
       s.other.setTextFrom(MAPS, 'The old harbour map', null)
