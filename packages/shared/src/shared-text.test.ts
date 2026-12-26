@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { FILE_FORMULA_OPTIONS } from './formula/canonical.js'
+import { formulaStoredText } from './formula/stored.js'
 import { ZWSP, type InlinePiece } from './org-code.js'
 import { writeInline } from './org-inline.js'
 import { SHARED_TEXT_STYLES } from './shared-document.js'
@@ -91,6 +93,28 @@ describe('the round trip of a stored row through the shared text', () => {
   ])('says that %s does not come back exactly', (_name, content, written) => {
     expect(fromSharedText(toSharedText(content), labelOf)).toBe(written)
     expect(roundTrips(content, labelOf)).toBe(false)
+  })
+})
+
+describe('the round trip of a formula row', () => {
+  it('brings back a condition that names a link, its escape included', () => {
+    const stored = formulaStoredText(`=IF([[id:${CAMPING}][Camping list]]="done";1;0)`, FILE_FORMULA_OPTIONS)
+    expect(stored).toBe(`=${ZWSP}IF([[id:${CAMPING}][Camping list]]="done";1;0)`)
+    expect(fromSharedText(toSharedText(stored, 'formula'), labelOf, 'formula')).toBe(stored)
+    expect(roundTrips(stored, labelOf, 'formula')).toBe(true)
+  })
+
+  it('keeps braces as the formula own text', () => {
+    const stored = formulaStoredText('="{=1}"', FILE_FORMULA_OPTIONS)
+    const row = toSharedText(stored, 'formula')
+    expect(row.spans).toEqual([])
+    expect(fromSharedText(row, labelOf, 'formula')).toBe(stored)
+  })
+
+  it('leaves a sentence row holding a formula as it was', () => {
+    const content = 'We need {=2*3} bags'
+    expect(toSharedText(content, null).spans).toEqual([{ kind: 'formula', at: 8, body: '2*3' }])
+    expect(fromSharedText(toSharedText(content, null), labelOf, null)).toBe(content)
   })
 })
 

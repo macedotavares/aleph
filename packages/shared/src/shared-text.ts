@@ -8,13 +8,16 @@
 // node its index doesn't hold reads "private node" (D4).
 //
 // These are the plain functions around that text: reading a stored row into
-// it, writing it back through the product's one writer (`writeInline`),
+// it, writing it back through the product's one writer (`writeInline`, or a
+// formula row's `formulaStoredText`),
 // reading Loro's delta, finding what a typed edit changed, and which marks
 // make the document's row read as the editor's. Offsets are UTF-16 code
 // units, which is what Loro's text takes in the window and what a string's
 // `slice` counts. First written in the multiplayer spike (branch `server`),
 // which shared plain text and mentions alone.
 
+import { FILE_FORMULA_OPTIONS } from './formula/canonical.js'
+import { formulaStoredText } from './formula/stored.js'
 import type { Emphasis, InlinePiece, OrgCodeMark } from './org-code.js'
 import { EMPHASES, emphasisKey, sortEmphasis, writeInline } from './org-inline.js'
 import { formatOrgLink } from './org-label.js'
@@ -22,6 +25,7 @@ import { formatOrgWebLink } from './org-web-link.js'
 import { linkPieces, type LinkPiece } from './row-text.js'
 import type { SharedMarkKey } from './shared-document.js'
 import { formatOrgFileLink } from './types/assets.js'
+import { FORMULA_KIND, type BlockKind } from './types/block.js'
 
 /** The one character a piece kept whole takes in the shared text: U+FFFC, the object replacement character. */
 export const ATOM_CHAR = '\uFFFC'
@@ -132,12 +136,13 @@ function atomOfPiece(piece: Exclude<LinkPiece, { kind: 'text' | 'code' }>, at: n
  * A stored row as shared text: every piece `linkPieces` reads, with its
  * emphasis. A literal `ATOM_CHAR` in the row's text is dropped, since the
  * placeholder must stay unambiguous, so such a row doesn't come back whole
- * (`roundTrips`).
+ * (`roundTrips`). A formula row's braces are its own, so none of them is
+ * read as a formula in a sentence.
  */
-export function toSharedText(content: string): SharedRowText {
+export function toSharedText(content: string, kind?: BlockKind | null): SharedRowText {
   let text = ''
   const marks: CharMarks[] = []
-  for (const piece of linkPieces(content)) {
+  for (const piece of linkPieces(content, { formulas: kind !== FORMULA_KIND })) {
     const em = new Set(piece.em)
     if (piece.kind === 'text' || piece.kind === 'code') {
       const chars = piece.text.replaceAll(ATOM_CHAR, '')
@@ -164,12 +169,31 @@ function pieceOfAtom(atom: SharedAtom, em: Emphasis[], labelOf: LabelOf): Inline
 const sameStyle = (a: CharMarks, b: CharMarks): boolean => a.code === b.code && emphasisKey(a.em) === emphasisKey(b.em)
 
 /**
- * A shared row as stored text, written by `writeInline`, so that escaping
- * follows the one rule every other writer follows. A mention's label is
+ * A formula row's text in its stored form, with Org's escape, which the
+ * shared text needn't carry. A formula holds no styles, so marks on it are
+ * not written.
+ */
+function formulaRowText(row: SharedRowText, labelOf: LabelOf): string {
+  const marks = marksOf(row)
+  let typed = ''
+  for (let i = 0; i < row.text.length; i++) {
+    const char = row.text.charAt(i)
+    const atom = marks[i]?.atom ?? null
+    if (char !== ATOM_CHAR) typed += char
+    else if (atom !== null) typed += writeInline([pieceOfAtom(atom, [], labelOf)])
+  }
+  return formulaStoredText(typed, FILE_FORMULA_OPTIONS)
+}
+
+/**
+ * A shared row as stored text. A formula row is written in a formula's one
+ * stored form (`formulaRowText`), and every other row by `writeInline`, so
+ * that escaping follows the one rule every other writer follows. A mention's label is
  * `labelOf`'s, and `private node` where that answers null. An `ATOM_CHAR` with
  * no atom at its place is dropped.
  */
-export function fromSharedText(row: SharedRowText, labelOf: LabelOf): string {
+export function fromSharedText(row: SharedRowText, labelOf: LabelOf, kind?: BlockKind | null): string {
+  if (kind === FORMULA_KIND) return formulaRowText(row, labelOf)
   const marks = marksOf(row)
   const pieces: InlinePiece[] = []
   let run = ''
@@ -205,8 +229,8 @@ export function fromSharedText(row: SharedRowText, labelOf: LabelOf): string {
  * labelled by `labelOf`. A row that doesn't must not be bound to a shared
  * document, since the first remote change would rewrite it.
  */
-export function roundTrips(content: string, labelOf: LabelOf): boolean {
-  return fromSharedText(toSharedText(content), labelOf) === content
+export function roundTrips(content: string, labelOf: LabelOf, kind?: BlockKind | null): boolean {
+  return fromSharedText(toSharedText(content, kind), labelOf, kind) === content
 }
 
 /** One piece of a Loro text's delta, as `toDelta()` gives it: some text, and the marks on it. */
