@@ -1,5 +1,14 @@
 import { useEffect } from 'react'
-import { CLOUD_ONLY_CODE, ONLINE_ONLY_CODE, type NodeVersion, type ReloadPlace, type UnreadFile, type WorkspaceReload, present } from '@aleph/shared'
+import {
+  ONLINE_ONLY_CODE,
+  placeholderByCode,
+  type NodeVersion,
+  type ReloadPlace,
+  type SyncPlaceholder,
+  type UnreadFile,
+  type WorkspaceReload,
+  present,
+} from '@aleph/shared'
 import { useHistory } from '../contexts/HistoryContext.js'
 import { localDataService } from '../services/local-data-service.js'
 import { showToast, type ToastAction } from '../lib/toast.js'
@@ -21,19 +30,32 @@ export function leftOutToastText(files: readonly string[]): string {
 const unreadName = (path: string): string =>
   path === '' ? 'the workspace folder' : path === 'calendar' ? 'the Calendar folder' : path === 'library' ? 'the Library folder' : path
 
-/** The reason a toast gives when every file failed for one cause it knows (#1362, #1363, #1399); none for a mix. */
+/**
+ * The reason for files one sync service keeps online only (#1942). iCloud's says only that the service keeps them, since
+ * Aleph asks iCloud for the file. Nextcloud's and ownCloud's also say that Aleph can't download them, and how to keep the
+ * folder on this computer, since neither service offers a call that only downloads.
+ */
+function serviceReason(service: SyncPlaceholder, one: boolean): string {
+  const keeps = one ? 'it' : 'them'
+  if (service.asks) return ` ${service.service} keeps ${keeps} online only.`
+  return ` ${service.service} keeps ${keeps} online only, and Aleph can’t download ${keeps} itself. In ${service.service}, choose “Make always available locally” for the workspace folder.`
+}
+
+/** The reason a toast gives when every file failed for one cause it knows (#1362, #1363, #1399, #1942); none for a mix. */
 function unreadReason(files: readonly UnreadFile[]): string {
   const one = files.length === 1
   const all = (code: string): boolean => files.every(file => file.code === code)
   if (all('EACCES')) return ` It has no permission to open ${one ? 'it' : 'them'}.`
-  if (all(CLOUD_ONLY_CODE)) return ` iCloud keeps ${one ? 'it' : 'them'} online only.`
+  const service = placeholderByCode(files[0]?.code)
+  if (service !== null && all(service.code)) return serviceReason(service, one)
   if (all(ONLINE_ONLY_CODE)) return one ? ' Its sync service keeps it online only.' : ' Their sync service keeps them online only.'
   return ''
 }
 
 /**
  * The toast's words for files and folders the session couldn't read (#1362): each named, up to three, with the
- * reason when every one was refused by permission, every one is a file iCloud keeps online only (#1363), or every
+ * reason when every one was refused by permission, every one is a file one sync service keeps online only (#1363,
+ * #1942: iCloud, Nextcloud or ownCloud, named with how to keep the folder when Aleph can't ask for it), or every
  * one is a file whose bytes a sync service keeps online only, which names no service (#1399). The nodes they hold
  * stay, and Aleph tries again by itself.
  */

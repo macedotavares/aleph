@@ -24,7 +24,8 @@ export interface WebLinkMatch {
 
 /** `href` as it goes between `[[` and `]`. */
 export function escapeLinkTarget(href: string): string {
-  return href.replace(/(\\*)([[\]]|$)/gu, (_, bs: string, br: string) => bs + bs + (br === '' ? '' : '\\') + br)
+  // Each run of backslashes is tried from its start alone, as `unescapeLinkTarget` tries it.
+  return href.replace(/(?<!\\)(\\*)([[\]]|$)/gu, (_, bs: string, br: string) => bs + bs + (br === '' ? '' : '\\') + br)
 }
 
 /** The address `escapeLinkTarget` was given. */
