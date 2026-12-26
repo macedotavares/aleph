@@ -11,7 +11,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 Showing 50 of 1079, most imported first.
 
-- `present` (function) packages/shared/src/present.ts, 286 files
+- `present` (function) packages/shared/src/present.ts, 287 files
 - `now` (function) packages/shared/src/clock.ts, 128 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 107 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 95 files
@@ -139,9 +139,9 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2093, most imported first.
+Showing 60 of 2094, most imported first.
 
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 168 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 169 files
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 165 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 59 files
 - `SessionOpen` (interface) packages/desktop/electron/main/session/context.ts, 19 files
@@ -199,8 +199,8 @@ Showing 60 of 2093, most imported first.
 - `OrgFileRecord` (interface) packages/desktop/electron/main/org-file-state.ts, 7 files
 - `completeRows` (function) packages/desktop/electron/main/services/complete-rows.ts, 7 files
 - `extractInlineLinkTargets` (function) packages/desktop/electron/main/services/graph-links.ts, 7 files
-- `getOrCreateDate` (function) packages/desktop/electron/main/services/calendar-dates.ts, 7 files
 - `openDatabase` (function) packages/desktop/electron/main/db/index.ts, 7 files
+- `reconcileLibraryFilingOf` (function) packages/desktop/electron/main/services/library-filing.ts, 7 files
 
 ## packages/desktop/src
 
