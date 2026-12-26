@@ -60,6 +60,7 @@ import { HANDLERS } from './registry.js'
 import { CHANNELS, READ, UPKEEP, isGesture } from '../services/activity-channels.js'
 import { ipcFailure, summariseArgs } from './failure.js'
 import { auditCall } from '../audit.js'
+import { assetArrived } from '../services/asset-arrival.js'
 import { assetStorageStats, copyAssetIntoWorkspace, renameAsset, resolveAssetPath, saveAsset, trashUnusedAssets } from '../services/assets.js'
 import { CARD_THUMBS_DIR, keepCardThumb } from '../services/card-thumbs.js'
 import { isProgram } from '../services/asset-program.js'
@@ -552,7 +553,9 @@ export function registerIpc(deps: IpcDeps): void {
       return { ...renamed, touched }
     }),
   )
-  handleFromApp('aleph:open_asset', (_e, relPath: string) => {
+  handleFromApp('aleph:open_asset', async (_e, relPath: string) => {
+    // One iCloud keeps online only opens once it lands (../services/asset-arrival.ts).
+    await assetArrived(requireAsset(deps, relPath))
     const file = requireAsset(deps, relPath)
     // A program is shown, never opened: opening would run it (S3).
     if (isProgram(file)) {

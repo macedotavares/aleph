@@ -13,7 +13,7 @@
 // `{ ref }`, a trail's end its id, a tag its tag block's id.
 //
 // A block of a node shared with other people belongs to that node's own
-// document (docs/plans/shared-node-live.md, D5): this one keeps no record of
+// document (docs/plans/shared-node.md, D5): this one keeps no record of
 // it and no list under it, and none of the Shared node, the home the index
 // gives such nodes. A place the shared node has in the outline stays an entry
 // of its parent's list.

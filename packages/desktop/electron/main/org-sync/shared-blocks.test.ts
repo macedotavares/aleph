@@ -1,4 +1,4 @@
-// The shared nodes' files and the index (docs/plans/shared-node-live.md, step
+// The shared nodes' files and the index (docs/plans/shared-node.md, step
 // 5): a load of a folder holding `shared/<id>.org` hangs each node under the
 // Shared node and names its blocks in `shared_blocks`; a node whose home
 // moves there is written in its own file from the next save; a link a shared

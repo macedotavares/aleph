@@ -134,7 +134,7 @@ GIT_EXEC_PATH="${real}" PATH="${real}:$PATH" exec "${GIT}" "$@"
     expect(head).toBe(homeOf(V2))
   })
 
-  // SN1 (docs/plans/shared-node-live.md, D12): a shared node's past is its own document's.
+  // SN1 (docs/plans/shared-node.md, D12): a shared node's past is its own document's.
   it('leaves a shared node’s file out of every version, and makes none for a change to it alone (SN1, D12)', async () => {
     const h = present(WorkspaceHistory.open(opts(root)))
     const trip = 'shared/019b5a10-0000-7000-8000-00000000a001.org'

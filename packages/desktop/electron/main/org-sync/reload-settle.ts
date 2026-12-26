@@ -17,6 +17,7 @@ import { blocksAtOrBelow, lineageOf, loadTagExtends } from '../services/tag-line
 import { reconcileTaskFieldsAtLoad, writeTagTasks } from '../services/tag-tasks.js'
 import { settleTrashHeld } from '../services/trash-held.js'
 import { settleBuiltRows } from '../services/built-rows.js'
+import { keepBareValueAsText } from './bare-value-links.js'
 import { convertDayClonesToLinks, convertSoleLinkWrappers } from './clone-repairs.js'
 import { settleDateValues } from './date-stamps.js'
 import {
@@ -425,7 +426,7 @@ function stubLabels(db: Database, a: Read, scope: ReadScope | undefined, names: 
   const linkers = statement(
     db,
     "SELECT l.source_id FROM block_links l JOIN blocks b ON b.id = l.source_id WHERE l.target = ? AND l.kind = 'id' AND l.source_kind = 'block' AND l.source_id NOT IN (SELECT block_id FROM trash) AND (b.kind IS NULL OR b.kind != ?) " +
-      // A link a shared node's file holds makes no node (docs/plans/shared-node-live.md, D10).
+      // A link a shared node's file holds makes no node (docs/plans/shared-node.md, D10).
       'AND l.source_id NOT IN (SELECT block_id FROM shared_blocks)',
     { pluck: true },
   )
@@ -538,10 +539,25 @@ function* settleNamedSteps(
     if (makeStub(db, id, label, !a.trashed.has(id), now)) made.push(id)
     if (++asked % STUBS_STEP === 0) yield
   }
-  for (const { id, label } of valued) {
+  for (const { id, label } of withoutTextValues(db, a, valued)) {
     if (exists.get(id) === undefined) read.keepLines(id, label)
     makeStub(db, id, label, false, now)
     if (++asked % STUBS_STEP === 0) yield
   }
   return made
+}
+
+/**
+ * `valued` less the ids a value line with no label names when no block has
+ * them: each such line keeps the text it was typed as, by the load's rule
+ * (`keepBareValueAsText`, backlog #2086), and needs no row. The ids named bare
+ * are those the read's Properties outlines name so (#1830), as a load gathers
+ * them. A node a rename left behind has a block, so the reload needs no note
+ * of those, which the load passes.
+ */
+function withoutTextValues<T extends { id: string; label: string }>(db: Database, a: Read, valued: readonly T[]): readonly T[] {
+  if (!valued.some((v) => v.label === '')) return valued
+  const bare = new Set(a.blocks.flatMap((b) => b.bareValueIds ?? []))
+  const trashed = new Set(a.trashed.keys())
+  return valued.filter(({ id, label }) => !(label === '' && bare.has(id) && keepBareValueAsText(db, id, trashed)))
 }

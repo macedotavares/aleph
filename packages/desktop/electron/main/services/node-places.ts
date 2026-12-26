@@ -270,7 +270,7 @@ export function reachingRoot(db: Database, open: readonly string[], homeOf = (id
 
 /**
  * The order that makes a placement canonical: the Shared node's first, the
- * home of a node shared with other people (docs/plans/shared-node-live.md,
+ * home of a node shared with other people (docs/plans/shared-node.md,
  * D8), then the Library's, then the
  * oldest, then the first inserted. One fragment, so `canonicalParents`
  * can't drift from `pickCanonicalPlacement`, nor the trash file's places

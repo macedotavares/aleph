@@ -1,4 +1,4 @@
-// A node's home moved to the Shared node (docs/plans/shared-node-live.md,
+// A node's home moved to the Shared node (docs/plans/shared-node.md,
 // D8): the index's half of sharing a node, which the sharing service calls
 // once the node's own document holds its rows.
 //

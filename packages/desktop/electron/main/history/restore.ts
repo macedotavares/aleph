@@ -196,7 +196,7 @@ function childrenOf(db: Database, parent: string, live: boolean): Child[] {
  * index of it) into the live index, inside the page. Returns the receipt.
  */
 export function restoreVersion(ctx: Ctx, version: Database, pageId: string): RestoreReceipt {
-  // A shared node's past is its own document's (docs/plans/shared-node-live.md, D12).
+  // A shared node's past is its own document's (docs/plans/shared-node.md, D12).
   assertNotShared(ctx, [pageId])
   const live = ctx.db
   const now = clockNow()

@@ -1170,9 +1170,7 @@ export function setBlockKind(ctx: Ctx, blockId: string, kind: string | null, { l
       `UPDATE blocks SET kind = ?, code_header = CASE WHEN ? = '${CODE_KIND}' THEN code_header END, clip_place = CASE WHEN ? = '${QUOTE_KIND}' THEN clip_place END, updated_at = ? WHERE id = ?`,
     )
     .run(normalized, normalized, normalized, now, blockId)
-  if (info.changes === 0) {
-    throw AppError.notFound(blockId)
-  }
+  if (info.changes === 0) throw AppError.notFound(blockId)
 
   if (normalized === null) {
     ctx.db.prepare('DELETE FROM block_search_queries WHERE block_id = ?').run(blockId)

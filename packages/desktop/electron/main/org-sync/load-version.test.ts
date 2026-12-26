@@ -200,10 +200,16 @@ import { listWholeFolder, readOrgTexts } from '../workspace-folder.js'
 // Version 64 reads a list's `:NUMBERED: t` (docs/plans/numbered-rows.md), which a load before it took for a
 // property of the person's called NUMBERED and left out; the view's row holds it. It was built as 62 on the cloud's
 // branch, and main had taken 63 by the time it merged, so 62 was never a load's version.
-// Its digest moved without a raise with migration v69 (docs/plans/shared-node-live.md, SN1 step 5): `shared_nodes` and
+// Version 65 (backlog #1961): the node a load writes in a done task's empty Boolean field takes an id worked out from the
+// task and the field, and its task's time, where 64 gave it a random id and the load's time. The corpus holds no such
+// task, so the digest stays.
+// The digest moves without a raise with migration v69 (backlog #1292): `several` on `block_properties`, the mark of a
+// property holding two values or more, filled by the migration at the upgrade and kept by its triggers, which stay on
+// at a load, so a kept index holds what a load builds.
+// It moves again without a raise with migration v71 (docs/plans/shared-node.md, SN1 step 5): `shared_nodes` and
 // `shared_blocks`, which a load fills from the files in `shared/`. The corpus holds none, so both are empty, and no
-// index kept from before holds a shared node. With the two tables left out the digest is the one before.
-const RECORDED = { version: 64, digest: 'b949de73ca5993e4' }
+// index kept from before holds a shared node.
+const RECORDED = { version: 65, digest: 'b2f063c9881f2e8b' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 

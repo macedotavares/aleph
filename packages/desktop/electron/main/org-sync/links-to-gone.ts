@@ -2,7 +2,7 @@
 // makes it (its pass 5, `makeStub`): a node named by the label of the first
 // link to it, filed in the Library (#1939). A load reads the links in the
 // texts of blocks out of the trash, code blocks and the rows of a shared
-// node's file aside (docs/plans/shared-node-live.md, D10), takes only a link
+// node's file aside (docs/plans/shared-node.md, D10), takes only a link
 // with a label, and takes the first in the order it reads the rows: the
 // files' order, then the order within a row's text. The index holds its
 // rows in the order they were made, and a row made after the files were read

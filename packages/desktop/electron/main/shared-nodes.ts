@@ -1,5 +1,5 @@
 // The shared nodes the folder holds, as the index lists them
-// (docs/plans/shared-node-live.md, D9): `shared_nodes`, a row a node.
+// (docs/plans/shared-node.md, D9): `shared_nodes`, a row a node.
 //
 // A shared node is one whose file is in `shared/`, which the index reads as a
 // block that is its own node in `shared_blocks` (`org-sync/shared-blocks.ts`).

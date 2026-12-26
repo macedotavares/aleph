@@ -837,13 +837,14 @@ export function NavigationProvider({
     })
   }, [])
 
-  // A node an edit outside Aleph deleted (the backlog, 2026-10-23): once a
-  // reload lands, every view on it, on screen or kept by a tab, a section or
+  // A node an edit outside Aleph deleted (the backlog, 2026-10-23), or one
+  // deleted for good from anywhere (#2049): once a reload or the delete's
+  // change set lands, every view on it, on screen or kept by a tab, a section or
   // the way back and forward, moves up its path to the nearest place still
   // there (`settledView`). The page on screen fades to it, as a section
   // switch does. A version in History is left to History, whose close reads
   // everything again.
-  const settleTabs = useCallback(() => {
+  const settleTabs = useCallback((named: ReadonlySet<string> | null = null) => {
     if (historyScope() !== null) return
     const blockIds = (all: TabState[]) => [
       ...new Set(
@@ -853,7 +854,8 @@ export function NavigationProvider({
       ),
     ]
     const ids = blockIds(withActive())
-    if (ids.length === 0) return
+    // A change set that names none of them took none of them.
+    if (ids.length === 0 || (named !== null && !ids.some(id => named.has(id)))) return
     void heldBlocks(ids).then(held => {
       if (ids.every(id => held.has(id)) || historyScope() !== null) return
       const settle = (v: AppView) => settledView(v, held)
@@ -877,7 +879,8 @@ export function NavigationProvider({
       })
     }, () => {})
   }, [withActive, crossFade])
-  useEffect(() => localDataService.onWorkspaceReloaded(settleTabs), [settleTabs])
+  useEffect(() => localDataService.onWorkspaceReloaded(() => { settleTabs() }), [settleTabs])
+  useEffect(() => localDataService.onTrashChange(settleTabs), [settleTabs])
   // The tabs kept at the last launch may show a node deleted since, on
   // another computer or in an edit outside Aleph: they settle as a reload's do.
   const settledAtStart = useRef(kept === null)

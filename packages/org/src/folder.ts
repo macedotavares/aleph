@@ -21,7 +21,7 @@
 // it, at level 1. The folder is Root, which no file holds: the join makes it
 // with its fixed id and Home's creation time.
 // A node shared with other people is written in a file named for its id, in
-// `shared/` (docs/plans/shared-node-live.md, D8): its own lines at the top, its
+// `shared/` (docs/plans/shared-node.md, D8): its own lines at the top, its
 // rows as level-1 headings, and a link line at each place it has in the
 // outline. Being in `shared/` is the mark (D9): the file is plain Org. The
 // join hangs each one under the Shared node, which is quiet and has no file

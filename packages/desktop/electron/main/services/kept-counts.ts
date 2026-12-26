@@ -54,7 +54,7 @@ const FILL_CARRIERS = `
 
 /**
  * A placement that is a place: under a live parent other than the Library, Favorites and the Shared node, which is
- * the home of a node shared with other people as the Library is a filed node's (docs/plans/shared-node-live.md, D8).
+ * the home of a node shared with other people as the Library is a filed node's (docs/plans/shared-node.md, D8).
  */
 const place = (p: string): string =>
   `${p}.parent_id IS NOT '${LIBRARY_BLOCK_ID}' AND ${p}.parent_id IS NOT '${FAVORITES_BLOCK_ID}' AND ${p}.parent_id IS NOT '${SHARED_BLOCK_ID}' ` +

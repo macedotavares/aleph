@@ -1,4 +1,4 @@
-// What the shared node's guard costs a write (docs/plans/shared-node-live.md,
+// What the shared node's guard costs a write (docs/plans/shared-node.md,
 // D41; the budgets, docs/plans/ea15-the-budgets.md). The guard stands in
 // front of every service a gesture reaches, and a selection's write calls a
 // one-row service for each of its rows. Asking the index at every call cost a

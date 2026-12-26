@@ -1,4 +1,4 @@
-// What a shared node takes (docs/plans/shared-node-live.md, D41): every
+// What a shared node takes (docs/plans/shared-node.md, D41): every
 // channel `activity-channels.ts` names as a gesture is run against a row of a
 // shared node, and against the node itself, and fails when anything of the
 // node changed but its text. A gesture channel this file doesn't know fails

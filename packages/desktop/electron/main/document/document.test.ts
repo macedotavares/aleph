@@ -301,7 +301,7 @@ describe('the document (EA13a)', () => {
     })
   })
 
-  // SN1 (docs/plans/shared-node-live.md, D5): a shared node's rows are its
+  // SN1 (docs/plans/shared-node.md, D5): a shared node's rows are its
   // own document's. The workspace's document holds no record of them and no
   // list of theirs, and your place for the node stays an entry of your list.
   it('holds no record of a shared node’s blocks, and keeps your place for the node (SN1, D5)', async () => {

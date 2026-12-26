@@ -1,5 +1,5 @@
 // The blocks of the nodes shared with other people, as the index names them
-// (docs/plans/shared-node-live.md, D5, D8): `shared_blocks` holds every block
+// (docs/plans/shared-node.md, D5, D8): `shared_blocks` holds every block
 // whose heading a shared node's file writes, with its node.
 //
 // A shared node's home is the Shared node, and its file is `shared/<its

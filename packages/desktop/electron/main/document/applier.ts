@@ -22,7 +22,6 @@ import { DAYS_BLOCK_ID,
   bucketOf,
   calendarOrder,
   dateOfId,
-  dayBlockId,
   formatOrgLink,
   generateNKeysBetween,
   labelOf,
@@ -32,7 +31,7 @@ import { createdOfId } from '@aleph/org'
 import { asRelabel } from '../db/relabel.js'
 import { foreignKeys, type ForeignKey } from '../db/foreign-keys.js'
 import { statement } from '../db/statements.js'
-import { getOrCreateDate } from '../services/calendar-dates.js'
+import { dateInPlace } from '../services/calendar-dates.js'
 import { sortCalendar } from '../services/calendar-blocks.js'
 import { blockLabel } from '../services/code-blocks.js'
 import { relabelRename } from '../services/labels.js'
@@ -767,7 +766,8 @@ export class Applier {
    * anything else the index lacks is named in `left`, to be left out, as the
    * key's cascade would leave it. The record keeps such a row: it keeps no
    * record of a year, month or day the files leave out, so a row naming a
-   * block the index lacks is no proof the block is gone (2026-11-30).
+   * block the index lacks is no proof the block is gone (2026-11-30). One
+   * the Trash names is made from its date, as a load makes it (#2073).
    */
   private holdsTargets(table: string, key: string, out: Record<string, string | number | null>): boolean {
     let keys = this.keys.get(table)
@@ -775,6 +775,7 @@ export class Applier {
     for (const k of keys) {
       const target = out[k.column]
       if (target === undefined || target === null || statement(this.db, `SELECT 1 FROM ${k.parent} WHERE ${k.parentColumn} = ?`).get(target) !== undefined) continue
+      if (table === 'trash' && dateInPlace(this.db, String(target))) continue
       if (k.setNull) out[k.column] = null
       else {
         this.left.push(`${table} ${key}`)
@@ -816,17 +817,15 @@ export class Applier {
     const exists = statement(db, 'SELECT 1 FROM blocks WHERE id = ?', { pluck: true })
     // A parent the index doesn't hold: a day another device made and left
     // out of the files (its rows went to the trash before this computer took
-    // it) is made from its date, as it would be here; anything else waits
-    // for the import that brings it.
+    // it) is made from its date, under the year and the month the document
+    // holds (`dateInPlace`, #2073); anything else waits for the import that brings it.
     if (parent !== DOCUMENT_ROOTS && exists.get(parent) === undefined) {
       // An empty list of a block gone has nothing to place (EA13c: a new computer reads every list).
       if (entries.length === 0) return 'same'
-      const date = dateOfId(parent)
-      if (date === null || date.d === null || dayBlockId(date.y, date.m, date.d) !== parent) {
+      if ((dateOfId(parent)?.d ?? null) === null || !dateInPlace(db, parent)) {
         for (const e of entries) awaited.add(e.b)
         return 'waiting'
       }
-      getOrCreateDate({ db, requestOrgSync: () => {} }, date.y, date.m, date.d)
       this.reader.begin()
     }
     const seen = new Set<string>()

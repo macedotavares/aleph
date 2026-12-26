@@ -17,7 +17,7 @@ import { present } from '@aleph/shared'
 
 /**
  * The files of `files` a version holds, each with what the map holds for it:
- * every file but those in `shared/` (docs/plans/shared-node-live.md, D12). A
+ * every file but those in `shared/` (docs/plans/shared-node.md, D12). A
  * node shared with other people is written there, and its versions come with
  * its own document's history: no commit holds a file of it, and none names
  * its blocks.

@@ -106,4 +106,45 @@ describe('the bucket store (EA13)', () => {
     expect(took).toEqual([[1, 2], [3], [4]])
     expect(store.owesLog()).toBe(false)
   })
+
+  it('knows a meta value from its first read or write, and what a transaction that throws takes back (#1984)', () => {
+    const other = new BucketStore(join(root, 'document.db'), 4n)
+    try {
+      expect(store.meta('files')).toBeNull()
+      store.setMeta('seeded', '1')
+      // Written past the store, with no `lend`: what it knows is what it answers, so it read no table.
+      other.setMeta('files', 'theirs')
+      other.setMeta('seeded', null)
+      expect([store.meta('files'), store.meta('seeded')]).toEqual([null, '1'])
+
+      store.setMeta('files', 'mine')
+      expect(() =>
+        store.transaction(() => {
+          store.setMeta('files', 'taken back')
+          throw new Error('no')
+        }),
+      ).toThrow('no')
+      expect(store.meta('files')).toBe('mine')
+    } finally {
+      other.close()
+    }
+  })
+
+  it("reads a job's meta writes while it is lent, and once it is back (#1984)", () => {
+    const job = new BucketStore(join(root, 'document.db'), 4n)
+    try {
+      expect(store.meta('taking')).toBeNull()
+      store.lend()
+      job.setMeta('taking', 'a record')
+      expect(store.meta('taking')).toBe('a record')
+      job.setMeta('taking', null)
+      expect(store.meta('taking')).toBeNull()
+      store.setMeta('files', 'mine, meanwhile')
+      job.setMeta('taking', 'another')
+      store.takeBack()
+      expect([store.meta('taking'), store.meta('files')]).toEqual(['another', 'mine, meanwhile'])
+    } finally {
+      job.close()
+    }
+  })
 })

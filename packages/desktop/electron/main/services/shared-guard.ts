@@ -1,5 +1,5 @@
 // What a block of a node shared with other people takes
-// (docs/plans/shared-node-live.md, D41). In this stage a shared node takes
+// (docs/plans/shared-node.md, D41). In this stage a shared node takes
 // changes to its text alone: its rows' text travels to the other members
 // through the node's own document, and nothing else does yet. A change that
 // didn't travel would leave the members' copies apart, so the services that

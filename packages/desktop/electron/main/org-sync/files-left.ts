@@ -31,7 +31,7 @@ export function dateFilesLeft(db: Database, moved: readonly string[]): string[] 
 
 /**
  * A node that left the Shared node leaves its file in `shared/`, which no
- * node takes then (docs/plans/shared-node-live.md, D8). `lists` holds the
+ * node takes then (docs/plans/shared-node.md, D8). `lists` holds the
  * parents whose lists the writes changed, and `gone` the blocks they moved or
  * trashed: none of their files is named while the Shared node's list stands.
  */

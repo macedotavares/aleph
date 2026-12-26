@@ -9,7 +9,7 @@ import { present } from '@aleph/shared'
  * least), in the order its places were made. The Shared node's wins over every other: a
  * node shared with other people has its home there, in a file of its own,
  * and each place it has in the outline is a link line
- * (docs/plans/shared-node-live.md, D8). Then the Library's, where a clone or
+ * (docs/plans/shared-node.md, D8). Then the Library's, where a clone or
  * a tagged node is filed. Then the first place that is no pin; a node placed
  * in Favorites alone has its home there.
  */

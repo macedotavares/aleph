@@ -523,7 +523,7 @@ export {
 } from '@aleph/shared'
 
 /**
- * The Shared node (docs/plans/shared-node-live.md, D8): the home in the index
+ * The Shared node (docs/plans/shared-node.md, D8): the home in the index
  * of every node shared with other people, under Root. It is no anchor: a
  * workspace holds it only while it holds a shared node, no file is named for
  * it, and no sidebar shows it. Each node under it is written in a file of its

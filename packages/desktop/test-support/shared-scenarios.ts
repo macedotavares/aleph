@@ -1,5 +1,5 @@
 // The walk's cases with a node shared with other people
-// (docs/plans/shared-node-live.md, step 5), over the writer's workspace
+// (docs/plans/shared-node.md, step 5), over the writer's workspace
 // (`writer-workspace.ts`): the node's home moved to the Shared node, a word
 // typed in its rows, and the gestures on its own place that stay yours. They
 // stand beside `SCENARIOS` and are run by the tests of the saves, the kept
