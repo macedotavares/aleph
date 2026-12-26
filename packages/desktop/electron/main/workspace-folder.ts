@@ -27,7 +27,7 @@ import { closeSync, copyFileSync, existsSync, fstatSync, mkdirSync, openSync, re
 import { isUtf8 } from 'node:buffer'
 import { mkdir, open } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import { CALENDAR_DIR, HOME_FILE, LIBRARY_DIR, splitWrittenMark, splitWrittenMarkBytes, writtenMarkLine } from '@aleph/org'
+import { CALENDAR_DIR, HOME_FILE, LIBRARY_DIR, SHARED_DIR, splitWrittenMark, splitWrittenMarkBytes, writtenMarkLine } from '@aleph/org'
 import { CLOUD_ONLY_CODE, ONLINE_ONLY_CODE, present, now as clockNow } from '@aleph/shared'
 import { blobId, blobOfBytes, type OrgFileRecord } from './org-file-state.js'
 import { askCloudForFile, downloadByReading, isOnlineOnly } from './platform.js'
@@ -46,8 +46,8 @@ export interface OrgFileStamp {
   noBlocks?: true
 }
 
-/** The places a load reads files from: the folder's root, and the two folders the layout writes in. */
-const PLACES = ['', CALENDAR_DIR, LIBRARY_DIR] as const
+/** The places a load reads files from: the folder's root, and the folders the layout writes in. A folder with no shared node has no `shared/`, which lists as no files. */
+const PLACES = ['', CALENDAR_DIR, LIBRARY_DIR, SHARED_DIR] as const
 
 /** Whether a name is one a listing reads: a visible `.org` file. */
 const orgName = (name: string) => !name.startsWith('.') && name.toLowerCase().endsWith('.org')
@@ -146,7 +146,7 @@ export function listWholeFolder(dir: string): Map<string, OrgFileStamp> {
   return wholeListing(dir, listOrgFiles(dir))
 }
 
-/** The `.org` files at the root of `dir` and in its `calendar/` and `library/`, each with its size and time, and what won't read. */
+/** The `.org` files at the root of `dir` and in its `calendar/`, `library/` and `shared/`, each with its size and time, and what won't read. */
 export function listOrgFiles(dir: string): FolderListing {
   const out: FolderListing = { files: new Map(), unread: new Map() }
   for (const place of PLACES) listPlace(dir, place, out)

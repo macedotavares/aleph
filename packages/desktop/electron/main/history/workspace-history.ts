@@ -65,7 +65,7 @@ import { blobId } from '../org-file-state.js'
 import { SETTINGS_DIR } from '../workspace-settings.js'
 import { writeWhole, type FolderChanges, type FolderTexts } from '../workspace-folder.js'
 import { createGit, type Git } from './git.js'
-import { parseBatch, runVersionScan, scanVersion, type ScanCall, type ScanFile, type Scanned } from './version-scan.js'
+import { parseBatch, runVersionScan, scanVersion, versioned, type ScanCall, type ScanFile, type Scanned } from './version-scan.js'
 import type { HistoryEntry, HistoryPort } from '../services/context.js'
 
 export const HISTORY_REPO = 'history.git'
@@ -348,9 +348,9 @@ export class WorkspaceHistory implements HistoryPort {
 
   /** What a save wrote, file by file, with the blob ids it hashed. It is committed at the next commit point. */
   saved(changes: FolderChanges, blobs?: ReadonlyMap<string, string>): void {
-    if (changes.size === 0) return
+    if (versioned(changes).length === 0) return
     this.pending ??= new Map()
-    for (const [path, text] of changes) {
+    for (const [path, text] of versioned(changes)) {
       this.pending.set(path, text)
       const blob = blobs?.get(path)
       if (blob === undefined) this.pendingBlobs.delete(path)
@@ -485,7 +485,7 @@ export class WorkspaceHistory implements HistoryPort {
       console.error('[history] HEAD could not be read; the files are not checked against it:', err)
       return null
     }
-    const differ = [...blobs].filter(([path, blob]) => tree.get(path) !== blob).map(([path]) => path)
+    const differ = versioned(blobs).filter(([path, blob]) => tree.get(path) !== blob).map(([path]) => path)
     const gone = [...tree.keys()].filter(path => !blobs.has(path))
     if (differ.length === 0 && gone.length === 0) return null
     const copies = differ.filter(path => copyOf(path) !== null)
@@ -801,7 +801,7 @@ export class WorkspaceHistory implements HistoryPort {
     // And the files whose text the repository holds already, which it reads from there.
     const stored = 'stored' in asked ? asked.stored : undefined
     const after: Tree = new Map('all' in asked ? [] : before)
-    for (const [path, text] of 'all' in asked ? asked.all : asked.changes) {
+    for (const [path, text] of versioned('all' in asked ? asked.all : asked.changes)) {
       if (text === null) {
         after.delete(path)
         continue

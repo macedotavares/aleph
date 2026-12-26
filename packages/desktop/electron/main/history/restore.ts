@@ -39,6 +39,7 @@ import { notifyGraphChanged } from '../ipc/graph-changed.js'
 import { statement } from '../db/statements.js'
 import { settleCalendarTagsOf } from '../services/calendar-tags.js'
 import { placeholders, quoteIdent } from '../db/sql.js'
+import { assertNotShared } from '../services/shared-guard.js'
 
 /**
  * Live blocks under `rootId`, itself included: through every row, and
@@ -195,6 +196,8 @@ function childrenOf(db: Database, parent: string, live: boolean): Child[] {
  * index of it) into the live index, inside the page. Returns the receipt.
  */
 export function restoreVersion(ctx: Ctx, version: Database, pageId: string): RestoreReceipt {
+  // A shared node's past is its own document's (docs/plans/shared-node-live.md, D12).
+  assertNotShared(ctx, [pageId])
   const live = ctx.db
   const now = clockNow()
   const page = subtreeIds(live, pageId)

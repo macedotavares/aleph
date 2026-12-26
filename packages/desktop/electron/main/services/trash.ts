@@ -33,8 +33,10 @@ import { isFieldNameTaken } from './property-definitions.js'
 import { isNameHeldOnHolders } from './properties-anchor.js'
 import { isCopyDeclined, noteCopyBroughtBack, noteCopyTakenOut } from './template-declines.js'
 import { now as clockNow } from '@aleph/shared/clock'
+import { assertNotInsideShared, assertNotShared } from './shared-guard.js'
 
 export function trashBlock(ctx: Ctx, blockId: string): void {
+  assertNotShared(ctx, [blockId])
   // A block gone for good has nothing to trash: a redo reaching a tag a
   // restore joined into another (`joinRestoredTag`).
   if (statement(ctx.db, 'SELECT 1 FROM blocks WHERE id = ?').get(blockId) === undefined) return
@@ -139,6 +141,7 @@ export function cascadeTrashTemplateCopies(ctx: Ctx, sourceId: string, now: numb
 }
 
 export function restoreBlock(ctx: Ctx, blockId: string): RestoredBlock {
+  assertNotInsideShared(ctx, blockId)
   // An empty row a delete took away for good comes back first: it is in no trash.
   if (bringBackEmptied(ctx, blockId, 'deleted')) return { joinedInto: null }
   const trashedAt = statement(ctx.db, 'SELECT trashed_at FROM trash WHERE block_id = ? AND root_id IS NULL', { pluck: true })

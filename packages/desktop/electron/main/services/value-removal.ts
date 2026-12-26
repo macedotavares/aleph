@@ -46,6 +46,7 @@ import { fileInLibrary, reconcileLibraryFilingOf } from './library-filing.js'
 import { isBoundOn } from './tag-fields.js'
 import { deleteTaken } from './taken-rows.js'
 import { restoreBlock, trashBlock } from './trash.js'
+import { assertNotShared, assertValueNotShared } from './shared-guard.js'
 
 const PLUCK = { pluck: true }
 
@@ -122,6 +123,7 @@ function trashLeftNode(ctx: Ctx, node: string, from: TrashValueFrom | null): boo
  * and put back keeps it hidden. A field no tag binds just goes.
  */
 export function hideBlockField(ctx: Ctx, blockId: string, propertyId: string | null, key: string | null = null): HiddenBlockField {
+  assertNotShared(ctx, [blockId])
   const { db } = ctx
   const now = clockNow()
   const receipt: HiddenBlockField = { blockId, propertyId, key, row: null, values: [], hidden: false, trashed: [] }
@@ -161,6 +163,7 @@ export function hideBlockField(ctx: Ctx, blockId: string, propertyId: string | n
  * rows come back as they were, and it shows again.
  */
 export function unhideBlockField(ctx: Ctx, receipt: HiddenBlockField): void {
+  assertNotShared(ctx, [receipt.blockId])
   const { db } = ctx
   db.transaction(() => {
     if (receipt.hidden && receipt.propertyId !== null) {
@@ -178,6 +181,7 @@ export function unhideBlockField(ctx: Ctx, receipt: HiddenBlockField): void {
  * value back in its field.
  */
 export function restoreRemovedValue(ctx: Ctx, field: FieldAddress, value: string, refBlockId: string | null, trashed: string): PropertyValue {
+  assertNotShared(ctx, [field.blockId])
   bringBackRemovedNode(ctx, trashed)
   return addPropertyValue(ctx, field, value, refBlockId)
 }
@@ -234,6 +238,7 @@ export function rebindValue(
   fromTrash: boolean,
   { entered = null, back = null, exact = false }: RebindText = {},
 ): ReboundValue {
+  assertValueNotShared(ctx, valueId)
   return ctx.db.transaction((): ReboundValue => {
     const { db } = ctx
     if (fromTrash && back !== null) {

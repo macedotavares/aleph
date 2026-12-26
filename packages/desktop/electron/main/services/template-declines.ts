@@ -17,6 +17,7 @@ import { TEMPLATE_KIND, now as clockNow } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import type { Ctx } from './context.js'
 import { lineageOf, liveTagIdOf, tagsAtOrBelow } from './tag-lineage.js'
+import { assertNotShared } from './shared-guard.js'
 
 /** The Template row a block is a copy of, and the tag it came with; null for a block that is no copy. */
 function copyOf(db: Database, blockId: string): { source: string; tag: string } | null {
@@ -157,6 +158,7 @@ export function undeclineForTag(ctx: Ctx, blockId: string, tag: string, others: 
 
 /** The rows a tag's undo puts back on the record, as they were before it came on. */
 export function restoreTemplateDeclines(ctx: Ctx, blockId: string, sources: readonly string[]): void {
+  assertNotShared(ctx, [blockId])
   for (const source of sources) decline(ctx.db, blockId, source)
   ctx.requestOrgSync()
 }

@@ -56,6 +56,7 @@ import { beginTaking, bringBack as bringBackTaken, isHeld, takeAwayMade } from '
 import { applyChildTags } from './tag-children.js'
 import { fillOnMove, unfillOnMove } from './field-from-parent.js'
 import { ANCHORS, blockExists, insertNode, isTrashed, place, type Run } from './paste-node.js'
+import { assertNotUnderShared } from './shared-guard.js'
 
 /** Parents no paste of rows writes under: their children are the app's. */
 const CLOSED_PARENTS = new Set<string>([
@@ -596,6 +597,7 @@ function resolveSlot(ctx: Ctx, target: PasteTarget): Slot {
 
 /** Where rows can't be pasted: the app's own lists, the calendar above a day, a Fields container. */
 function assertCanHoldRows(ctx: Ctx, parentId: string): void {
+  assertNotUnderShared(ctx, parentId)
   const { db } = ctx
   assertNotIntoLibrary(null, parentId)
   if (CLOSED_PARENTS.has(parentId)) throw AppError.invalidInput('rows cannot be pasted here')

@@ -29,6 +29,7 @@ import { getSearchQuery } from './search-queries.js'
 import { thisNodesOf, type DrawnAt } from './search-here.js'
 import { assertKindChangeAllowed, followKindChange, followKindLabels } from './block-kind-change.js'
 import type { NamedText } from './labels.js'
+import { assertNotShared } from './shared-guard.js'
 
 // ---------------------------------------------------------------------------
 // Value resolution
@@ -1152,6 +1153,7 @@ export function getPropertyValueCounts(ctx: Ctx, propertyId: string): PropertyVa
 
 /** A block's kind. `labels`: `keep` for a change a text write's relabel follows, or undo's (`followKindLabels`). */
 export function setBlockKind(ctx: Ctx, blockId: string, kind: string | null, { labels = 'now' }: { labels?: 'now' | 'keep' } = {}): void {
+  assertNotShared(ctx, [blockId])
   const now = clockNow()
 
   // Normalize: empty string means "clear".

@@ -66,6 +66,8 @@ import { followBehind, seedBehind, type BehindEntry } from '../services/labels-b
 import { quoteIdent } from '../db/sql.js'
 import { keepBareValueAsText } from './bare-value-links.js'
 import { keepEntryOrder } from './place-order.js'
+import { amongIds, amongParam } from './among.js'
+import { fillSharedBlocks } from './shared-blocks.js'
 
 export interface LoadOptions {
   /**
@@ -1216,7 +1218,7 @@ export function settleUnheadedBlocks(
   //    never a placement, so every "NOT IN trash" filter keeps hiding it.
   {
     const contentLinked = new Map<string, string>()
-    for (const row of statement(db, 'SELECT content FROM blocks WHERE id NOT IN (SELECT block_id FROM trash) AND (kind IS NULL OR kind != ?)')
+    for (const row of statement(db, 'SELECT content FROM blocks WHERE id NOT IN (SELECT block_id FROM trash) AND (kind IS NULL OR kind != ?) AND id NOT IN (SELECT block_id FROM shared_blocks)')
       .all(CODE_KIND) as Array<{ content: string }>) {
       for (const [uuid, label] of extractInlineLinks(row.content)) {
         if (!contentLinked.has(uuid)) contentLinked.set(uuid, label)
@@ -1256,10 +1258,6 @@ export function settleUnheadedBlocks(
  * the parents, its writes touched. Without it they run over the workspace,
  * as a load runs them.
  */
-const amongIds = (among: readonly string[] | undefined, column: string): string =>
-  among === undefined ? '' : ` AND ${column} IN (SELECT value FROM json_each(@among))`
-const amongParam = (among: readonly string[] | undefined): { among?: string } =>
-  among === undefined ? {} : { among: JSON.stringify(among) }
 
 /** Pass 2: a template mark with no source is a leftover. */
 export function clearOrphanTemplateMarks(db: Database, among?: readonly string[]): void {
@@ -1357,6 +1355,7 @@ function runRepairPasses(
   if (opts.syncTagTemplate) {
     for (const tag of carriedTagsAndAncestors(db)) opts.syncTagTemplate(db, tag, now)
   }
+  fillSharedBlocks(db) // 4b: before pass 5, which makes no node for a link a shared node's row holds (D10, ./shared-blocks.ts)
   settleUnheadedBlocks(db, now, trashedSet, opts.behind, bareNamed)
 
   // 8. Each field row's source: `tag` when a tag of its block binds it,
@@ -1416,6 +1415,7 @@ function runRepairPasses(
 
   // 16. What the trash holds, after the places the passes changed (EA4).
   settleTrashHeld(db)
+  fillSharedBlocks(db) // 17: again, as the passes left the places
 }
 
 /** `:MADE_AT:`'s place, from its link (`[[id:…]]`, labelled or not), or null. */

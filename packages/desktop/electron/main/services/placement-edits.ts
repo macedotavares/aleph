@@ -17,6 +17,7 @@ import { assertCanPlaceUnderProperties, assertCanEnterProperties, leavePropertie
 import { noteCopyMoved } from './template-declines.js'
 import { isHeldInTrash, settleHeldNode } from './trash-held.js'
 import { standsBelow } from './node-places.js'
+import { assertSharedPlaceGoes, assertSharedPlaceMade, assertSharedPlaceMoves } from './shared-guard.js'
 
 // --- placement CRUD --------------------------------------------------------
 
@@ -34,6 +35,8 @@ export function createPlacement(
   requestedPosition: string,
   { isReference, placementId: givenId }: { isReference?: boolean; placementId?: string } = {},
 ): Placement {
+  // A shared node takes no row, and a row of one no other place (./shared-guard.ts).
+  assertSharedPlaceMade(ctx, blockId, requestedParentId)
   // Placed directly on a tag, a plain block goes into its Template (C2).
   const parentId = routeUnderTag(ctx, requestedParentId, blockShape(ctx, blockId))
   const atEnd = requestedPosition === LAST_POSITION || parentId !== requestedParentId
@@ -93,6 +96,8 @@ export function removePlacement(ctx: Ctx, placementId: string): void {
   if (row === undefined) throw AppError.notFound(placementId)
   // An anchor, a year or a month keeps its place (#1871), before any write.
   assertFramePlaceStays(ctx.db, row.parent_id, row.block_id)
+  // A shared node's rows keep their places, and the node its last one (./shared-guard.ts).
+  assertSharedPlaceGoes(ctx, row.block_id, row.parent_id)
   // A Library entry is the rule's to add and remove; the rule would put it
   // straight back. Deleting a Library row is `dissolveLibraryNode`.
   if (row.parent_id === LIBRARY_BLOCK_ID) {
@@ -261,6 +266,8 @@ export function movePlacement(
   assertCalendarStays(ctx.db, before.parent_id, before.block_id) // a year, a month or a day stays at its date (#1308), before any write
   assertTagRowsStay(ctx, before, requestedParentId)
   const { newParentId, newPosition } = moveTarget(ctx, before, { requestedParentId, requestedPosition, restoringLibrary })
+  // A shared node's rows stay where they are, and no row moves into one (./shared-guard.ts).
+  assertSharedPlaceMoves(ctx, before.block_id, before.parent_id, newParentId)
   const entering = newParentId === PROPERTIES_BLOCK_ID && before.parent_id !== PROPERTIES_BLOCK_ID
   const leaving = before.parent_id === PROPERTIES_BLOCK_ID && newParentId !== PROPERTIES_BLOCK_ID
   if (entering) assertCanEnterProperties(ctx.db, before.block_id, placementId)

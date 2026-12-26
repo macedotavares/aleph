@@ -979,6 +979,8 @@ const VALUE_PLACED: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check:
   ],
 ]
 
+export { SHARED_SCENARIOS, withSharing } from './shared-scenarios.js'
+
 /** The writer's cases, then the gaps' and the many-row calls'. */
 export const SCENARIOS = [
   ...BASE_SCENARIOS,

@@ -522,6 +522,19 @@ export {
   FAVORITES_BLOCK_ID,
 } from '@aleph/shared'
 
+/**
+ * The Shared node (docs/plans/shared-node-live.md, D8): the home in the index
+ * of every node shared with other people, under Root. It is no anchor: a
+ * workspace holds it only while it holds a shared node, no file is named for
+ * it, and no sidebar shows it. Each node under it is written in a file of its
+ * own, `shared/<its id>.org` (`./folder.ts`), and its places in the outline are
+ * link lines.
+ */
+export const SHARED_BLOCK_ID = '00000000-0000-0000-0000-000000000009'
+
+/** The Shared node's heading, which the join writes and a load reads back. */
+export const SHARED_LABEL = 'Shared'
+
 import { ANCHOR_BLOCK_IDS } from '@aleph/shared'
 import type { TaskState } from '@aleph/shared'
 import type { TagInverse, TagPartOf } from './tag-field-settings.js'

@@ -8,6 +8,7 @@ import { formatDateValue, formatOrgDate, parseDateValue, parseOrgDate, repeaterO
 import { statement } from '../db/statements.js'
 import { fieldCountSql } from './node-places.js'
 import { AppError, type Ctx } from './context.js'
+import { assertValueNotShared } from './shared-guard.js'
 
 /**
  * Set a Date value to `value`, a value string, or '' for none. A repeater or
@@ -18,6 +19,7 @@ import { AppError, type Ctx } from './context.js'
  * gets a block of its own.
  */
 export function setDatePropertyValue(ctx: Ctx, valueId: string, value: string, repeat?: string): void {
+  assertValueNotShared(ctx, valueId)
   const { db } = ctx
   const parsed = value === '' ? null : parseDateValue(value)
   if (value !== '' && parsed === null) throw AppError.invalidInput(`not a date value: ${value}`)

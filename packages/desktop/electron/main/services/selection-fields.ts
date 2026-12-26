@@ -27,6 +27,7 @@ import { boundFieldTags, fieldRowId } from './tag-fields.js'
 import { syncBoxFromFieldRow } from './tag-tasks.js'
 import { runSteps } from './write-line.js'
 import { AppError, type Ctx, type WriteSteps } from './context.js'
+import { assertNotShared } from './shared-guard.js'
 
 interface Definition {
   name: string
@@ -144,6 +145,7 @@ export function setFieldOnBlocks(ctx: Ctx, request: SetFieldRequest): SetFieldRe
  * block a step.
  */
 export function setFieldOnBlocksSteps(ctx: Ctx, request: SetFieldRequest): WriteSteps<SetFieldReceipt> {
+  assertNotShared(ctx, request.blockIds)
   const { db } = ctx
   const { propertyId, value, refBlockId } = request
   const def = definition(ctx, propertyId)
@@ -197,6 +199,10 @@ export function undoSetFieldOnBlocks(ctx: Ctx, receipt: SetFieldReceipt): void {
  * as they were; a row the set made goes with its value. A block a step.
  */
 export function undoSetFieldOnBlocksSteps(ctx: Ctx, receipt: SetFieldReceipt): WriteSteps<void> {
+  assertNotShared(
+    ctx,
+    receipt.rows.map((row) => row.blockId),
+  )
   const { db } = ctx
   const valueExists = statement(db, 'SELECT 1 FROM block_property_values WHERE id = ?')
   const held = statement(db, `SELECT ${inFieldSql('?')} OR EXISTS (SELECT 1 FROM placements WHERE block_id = ?)`, { pluck: true })

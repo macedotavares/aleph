@@ -19,6 +19,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, present } from '@aleph/shared'
+import { SHARED_BLOCK_ID } from '@aleph/org'
 import { statement } from '../db/statements.js'
 
 const and = (extra: string): string => (extra === '' ? '' : ` AND ${extra}`)
@@ -268,7 +269,9 @@ export function reachingRoot(db: Database, open: readonly string[], homeOf = (id
 }
 
 /**
- * The order that makes a placement canonical: the Library first, then the
+ * The order that makes a placement canonical: the Shared node's first, the
+ * home of a node shared with other people (docs/plans/shared-node-live.md,
+ * D8), then the Library's, then the
  * oldest, then the first inserted. One fragment, so `canonicalParents`
  * can't drift from `pickCanonicalPlacement`, nor the trash file's places
  * from either (`trash-render.ts`), nor a References row's place from them
@@ -279,7 +282,7 @@ export function reachingRoot(db: Database, open: readonly string[], homeOf = (id
 // every placement with one time, so without this the file's order decided,
 // and a pinned day read "25" in the sidebar, its path running through
 // Favorites in place of its month.
-export const CANONICAL_ORDER = `(parent_id = '${LIBRARY_BLOCK_ID}') DESC, (parent_id = '${FAVORITES_BLOCK_ID}') ASC, created_at ASC, rowid ASC`
+export const CANONICAL_ORDER = `(parent_id = '${SHARED_BLOCK_ID}') DESC, (parent_id = '${LIBRARY_BLOCK_ID}') DESC, (parent_id = '${FAVORITES_BLOCK_ID}') ASC, created_at ASC, rowid ASC`
 
 /**
  * The value blocks that mention a block (O5): unplaced blocks a property value

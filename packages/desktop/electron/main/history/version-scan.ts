@@ -11,9 +11,20 @@
 // one text, passed git's 512 MB at a million blocks, where one Library
 // month holds 116 million characters.
 
-import { LIBRARY_BLOCK_ID, LIBRARY_DIR, changedSections, scanFile } from '@aleph/org'
+import { LIBRARY_BLOCK_ID, LIBRARY_DIR, SHARED_DIR, changedSections, scanFile } from '@aleph/org'
 import { createGit, maxOutput } from './git.js'
 import { present } from '@aleph/shared'
+
+/**
+ * The files of `files` a version holds, each with what the map holds for it:
+ * every file but those in `shared/` (docs/plans/shared-node-live.md, D12). A
+ * node shared with other people is written there, and its versions come with
+ * its own document's history: no commit holds a file of it, and none names
+ * its blocks.
+ */
+export function versioned<T>(files: ReadonlyMap<string, T>): Array<[string, T]> {
+  return [...files].filter(([path]) => !path.startsWith(`${SHARED_DIR}/`))
+}
 
 /** A file a version changed: its blob before and after, null where the version has none. */
 export interface ScanFile {

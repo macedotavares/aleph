@@ -26,6 +26,7 @@ import { liveAmong, livenessOf, reconcileLibraryFiling, standIns, type Liveness 
 import { restoreBlock, trashBlock } from './trash.js'
 import { notCode } from './code-blocks.js'
 import { shownAsText } from './value-labels.js'
+import { assertNotShared } from './shared-guard.js'
 
 /** How many places the node holds outside the Library and Favorites, under a live parent. */
 function outsidePlaceCount(db: Database, blockId: string, live: Liveness): number {
@@ -107,6 +108,7 @@ function plainValues(db: Database, blockId: string, node: { content: string; kin
 
 /** Delete a top-level Library row: the node and the rows that stood for it to the Trash, what named it plain. */
 export function dissolveLibraryNode(ctx: Ctx, blockId: string): DissolvedLibraryNode {
+  assertNotShared(ctx, [blockId])
   const { db } = ctx
   const filed = statement(db, 'SELECT COUNT(*) FROM placements WHERE block_id = ? AND parent_id = ?', { pluck: true }).get(
     blockId,

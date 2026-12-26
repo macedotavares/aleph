@@ -134,6 +134,34 @@ GIT_EXEC_PATH="${real}" PATH="${real}:$PATH" exec "${GIT}" "$@"
     expect(head).toBe(homeOf(V2))
   })
 
+  // SN1 (docs/plans/shared-node-live.md, D12): a shared node's past is its own document's.
+  it('leaves a shared node’s file out of every version, and makes none for a change to it alone (SN1, D12)', async () => {
+    const h = present(WorkspaceHistory.open(opts(root)))
+    const trip = 'shared/019b5a10-0000-7000-8000-00000000a001.org'
+    const withShared = (text: string, row: string) => new Map([...files(text), [trip, `${drawer('019b5a10-0000-7000-8000-00000000a001')}#+title: Trip plan\n* ${row}\n${drawer('ferry')}`]])
+    const tree = () => createGit(GIT, join(root, HISTORY_REPO)).runSync(['ls-tree', '-r', '--name-only', 'main'])
+    h.record(withShared(V1, 'Book the ferry'), 'aleph')
+    await h.settled()
+    expect(tree()).toContain('home.org')
+    expect(tree()).not.toContain('shared/')
+    clock += 60_000
+    h.saved(withShared(V1, 'Book the early ferry'))
+    h.commitPending()
+    await h.settled()
+    expect(commits(root)).toHaveLength(1)
+    clock += 60_000
+    h.saved(new Map([[trip, withShared(V1, 'Book the late ferry').get(trip) ?? '']]))
+    h.commitPending()
+    await h.settled()
+    expect(commits(root)).toHaveLength(1)
+    clock += 60_000
+    h.saved(withShared(V2, 'Book the late ferry'))
+    h.commitPending()
+    await h.settled()
+    expect(commits(root)).toHaveLength(2)
+    expect(tree()).not.toContain('shared/')
+  })
+
   it('makes no version for a text HEAD already holds', async () => {
     const h = present(WorkspaceHistory.open(opts(root)))
     h.record(files(V1), 'aleph')

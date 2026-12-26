@@ -2,7 +2,18 @@
 // docs/plans/split-reload.md, seam 4): the load's walks in pieces (EA15b part 4b, step 7b), a heading's own rows, the bindings and fields it
 // names, and the index's places between two keys.
 import type { Database } from 'better-sqlite3'
-import { DAYS_BLOCK_ID, LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, graftTrash, parse, parseInChunks, type OrgBlock } from '@aleph/org'
+import {
+  DAYS_BLOCK_ID,
+  LIBRARY_BLOCK_ID,
+  PROPERTIES_BLOCK_ID,
+  ROOT_BLOCK_ID,
+  SHARED_BLOCK_ID,
+  TAGS_BLOCK_ID,
+  graftTrash,
+  parse,
+  parseInChunks,
+  type OrgBlock,
+} from '@aleph/org'
 import { statement } from '../db/statements.js'
 import { readDrawerView } from '../services/views.js'
 import { definitionIds, readBindings, readDefinitions, readTree, type DefinitionHeading, type TagBindings, type TreeBlock } from './load.js'
@@ -120,10 +131,11 @@ export function keysReadDifferently(h: OrgBlock, x: FieldLookups, y: FieldLookup
 
 /**
  * Whether `parent`'s list spans files: Root's anchors, the Library's pages,
- * the Calendar's years and a year's months each start one.
+ * the Shared node's nodes, the Calendar's years and a year's months each
+ * start one.
  */
 export function spansFiles(parent: string, a: Read, b: Read): boolean {
-  if (parent === ROOT_BLOCK_ID || parent === LIBRARY_BLOCK_ID || parent === DAYS_BLOCK_ID) return true
+  if (parent === ROOT_BLOCK_ID || parent === LIBRARY_BLOCK_ID || parent === DAYS_BLOCK_ID || parent === SHARED_BLOCK_ID) return true
   return (a.byId.get(parent) ?? b.byId.get(parent))?.parentId === DAYS_BLOCK_ID
 }
 

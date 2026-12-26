@@ -38,6 +38,7 @@ import { syncBoxFromFieldRow } from './tag-tasks.js'
 import { sourceOf } from './node-sources.js'
 import { fieldCount } from './node-places.js'
 import { placeholders, quoteIdent } from '../db/sql.js'
+import { assertFieldNotShared, assertNotShared, assertValueNotShared } from './shared-guard.js'
 
 /** Definitions by id, with what an empty field shows of each, for a JSON list of ids; none in the trash. */
 const DEFINITIONS_SQL = `SELECT pd.id, b.content, pd.type, pd.multi, pd.values_mode, pd.suggest_saved, b.created_at, b.updated_at
@@ -254,6 +255,7 @@ export function addPropertyValue(
   /** The value's id, where the caller makes it: a move's fill (./field-from-parent.ts). */
   id?: string,
 ): PropertyValue {
+  assertNotShared(ctx, [field.blockId])
   const { db } = ctx
   const now = clockNow()
   const propertyId = ensureFieldRow(db, field, now)
@@ -319,6 +321,7 @@ export function rebindPropertyValueRef(
   label: string,
   { fromTrash = false, exact = false }: { fromTrash?: boolean; exact?: boolean } = {},
 ): ReboundValue {
+  assertValueNotShared(ctx, valueId)
   const { db } = ctx
   const now = clockNow()
 
@@ -377,6 +380,7 @@ export function rebindPropertyValueRef(
  * field reads again, empty. The section's tray offers it.
  */
 export function showBlockField(ctx: Ctx, blockId: string, propertyId: string): void {
+  assertNotShared(ctx, [blockId])
   ctx.db.prepare('DELETE FROM block_hidden_fields WHERE block_id = ? AND property_id = ?').run(blockId, propertyId)
   ctx.requestOrgSync()
 }
@@ -388,6 +392,7 @@ export function showBlockField(ctx: Ctx, blockId: string, propertyId: string): v
  * keeps its text; the nodes the values name are filed again.
  */
 export function putFieldRowsBack(ctx: Ctx, row: Record<string, unknown>, values: ReadonlyArray<Record<string, unknown>>): void {
+  assertNotShared(ctx, [row['block_id'] as string | undefined])
   const { db } = ctx
   const insert = (table: string, cells: Record<string, unknown>) => {
     const cols = Object.keys(cells)
@@ -405,6 +410,7 @@ export function putFieldRowsBack(ctx: Ctx, row: Record<string, unknown>, values:
 }
 
 export function removePropertyValue(ctx: Ctx, valueId: string): void {
+  assertValueNotShared(ctx, valueId)
   const { db } = ctx
   const now = clockNow()
   const propertyId = pluckGet<string>(db, 'SELECT property_id FROM block_property_values WHERE id = ?', valueId) ?? null
@@ -423,6 +429,7 @@ export function removePropertyValue(ctx: Ctx, valueId: string): void {
 }
 
 export function reorderPropertyValues(ctx: Ctx, propertyId: string, valueIds: string[]): void {
+  assertFieldNotShared(ctx, propertyId)
   const { db } = ctx
   const now = clockNow()
   const update = db.prepare('UPDATE block_property_values SET position = ?, updated_at = ? WHERE id = ? AND property_id = ?')
