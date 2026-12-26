@@ -2,6 +2,59 @@
 
 _Every release is also on [GitHub](https://github.com/macedotavares/aleph/releases)._
 
+## Aleph 0.1.80 · 26 December 2026
+
+This release adds a writing mode, a weekly review and a one-click setup for Claude Desktop, and it makes Aleph much faster on very long pages.
+
+[Download Aleph](https://macedotavares.github.io/aleph/download)
+
+### What's new
+
+- **Write with everything else out of the way.** Writing mode shows one node on its own, without the sidebar, the tabs or the properties. The line you're typing stays at the same height in the window, and the other rows dim until you move the pointer. You start it from the View menu or the command palette, and Escape leaves it.
+- **Look back at your week.** The weekly review lists the tasks you finished and the nodes you made, grouped by tag, and the pages you opened on two days or more. You can open it from the Calendar or the command palette, and step back to earlier weeks. Aleph remembers which pages you opened for 14 days, so that last list is empty for older weeks.
+- **Connect Claude Desktop with one click.** On the Mac, Settings › Connections has a Set up button that adds Aleph to Claude Desktop's settings, so there's nothing to copy by hand any more. Claude needs to be quit and opened again afterwards. The same row tells you when Claude has connected, and lets you take Aleph out again.
+- **Fill a property from the links in your text.** When a node's text links to something that one of its empty properties accepts, an @ appears in that property. If you've written "Kickoff with @Dana" in a meeting, one click on the @ adds Dana to its Attendees. Aleph asks you to choose when there's more than one way to fill it.
+- **See which property joins two nodes in the Graph.** A property's line now points from the node to its value and carries the property's name, both when you hover over a node and when you zoom in. The Graph's card can also hide the lines that come from links in your text, or the lines of any property you untick.
+- **Number the rows of a list.** View… has a Numbers switch that numbers each row and the rows under it (1, 2, 2.1). In Document, only the headings are numbered. The numbers are included when you export to Markdown or Word.
+- **Drag rows to another tab.** Rows you drop on a tab go to the end of its page while you stay on the page you're on. Hold Option as you drop them to keep the originals where they are and show the same nodes in both places.
+
+### What's better
+
+- **Very long pages.** Typing, pressing Enter and saving are much faster on pages with tens of thousands of rows, because Aleph now reads and writes only the part of the page that changed.
+- **Places you've named.** If you name a spot that one of your places already covers, Aleph uses that place again, or asks whether the new name is another name for it. You can also remove a place from Settings › Places, which now lists only the places you named yourself.
+- **Renaming a workspace.** A new name in Settings › Workspace also renames the workspace's folder. If you rename the folder in Finder, Aleph finds it under its new name and carries on.
+- **Easier to read.** Small text such as property names, paths and task counts is darker in the light theme and lighter in the dark one, and Aleph's colours now follow the Mac's Increase Contrast setting.
+- **Deleting rows.** A row with other rows under it disappears as soon as you delete it, and undo brings them all back together.
+- **Opening Aleph.** If your workspace's folder is slow to answer, for example while macOS asks whether Aleph may read your Documents folder, the window now appears and says what it's waiting for.
+- **Weeks start on Monday.** The date picker's weeks now start on Monday, and so do the weekly review's.
+- **Smoother movement.** Zoom to fit in the Graph, zooming in a PDF and filtering a list all move more smoothly.
+
+### What's fixed
+
+- **Typing:** text you type right after pressing Enter now lands in the new row, even when Aleph is busy, and an = typed there starts a formula.
+- **Files:** if a month's file disappears from your workspace's folder, for example while a sync service is moving it, Aleph keeps its nodes and writes the file again after about a minute. A line typed in Emacs directly under a year or a month is kept.
+- **Several computers:** an edit that can't be saved for your other computers straight away is sent later. A node you write under one that another computer has deleted goes to the Trash, where you can restore it. Clean up waits until all your computers are in step before it removes unused files.
+- **Properties:** removing a value can always be undone, and typing a link over a value takes one undo. Undoing a tag also removes the nodes it made for its values.
+- **Formulas:** every formula in a loop shows #REF!, whichever one Aleph works out first.
+- **Keyboard:** Escape closes only the topmost panel, the first letter you type in a list of suggestions is no longer lost, and after you select rows with the mouse, ↑ goes to the first of them and ↓ to the last.
+- **Graph:** when you switch an option in the Graph's card, such as Show tags, the nodes and their labels now move smoothly together from the first moment until they come to rest, and the tags, lines and labels it adds fade in. Before, the nodes moved in a few jumps and the tags appeared all at once.
+- **Calendar:** the continuous calendar opens with today in its place and no longer shifts as its days load.
+- **Links and files in a page's title:** clicking a file or right-clicking a web link there does the same as it does in a row.
+- **Search by meaning on Windows and Linux:** on some older processors it suggested nodes that had nothing to do with each other. Thank you to [@sandbranch](https://github.com/sandbranch), who found the cause and fixed it in [#5](https://github.com/macedotavares/aleph/pull/5). The fix comes with a new search model, so every computer prepares search by meaning once more after this update.
+
+### Known issues
+
+- **Online-only files in Nextcloud and ownCloud:** this affects Nextcloud on Linux and ownCloud versions 2 to 6. If a month's file is online-only when you first open 0.1.80, Aleph writes its own copy of the file beside the small stand-in file that the sync service keeps there. The service may then upload that copy or keep it as a conflict copy. Aleph doesn't lose any of your notes when this happens, and iCloud isn't affected. To avoid it, make your workspace's folder available offline before you update. I'll fix this in the next release.
+- **No History on Windows yet:** the Windows version can't keep earlier versions of your notes, because it looks for the program that stores them in the wrong place. Please keep your own backup if you try Aleph on Windows.
+
+### Windows and Linux
+
+The Windows and Linux files are built after the Mac version is released, so they appear on the [releases page](https://github.com/macedotavares/aleph/releases) a little later. They're built from the newest code at that moment, which means they can include changes that the Mac version doesn't have.
+
+### iPhone
+
+There's still no download for the iPhone companion. If you build it onto your phone from the [repository](https://github.com/macedotavares/aleph), its first screen now opens with the Calendar and the Notebook side by side, and a search field sits at the foot of every screen. Search lists your recent searches before you type. A tap on a tag opens the tag's page, and a node's properties show as a table you can fold. The phone also shows the numbers of a numbered list.
+
 ## Aleph 0.1.79 · 24 December 2026
 
 This release is mostly fixes on the Mac, many of them to deleting and restoring nodes, and the Mac now prepares much more of your workspace for the iPhone companion.
