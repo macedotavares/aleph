@@ -66,20 +66,9 @@ function closingFrom(s: string, mark: string, at: number, to: number): number {
 }
 
 /**
- * The span Org's rule opens at `s[i]`, its marker `s[i]`, closing before
- * `to`; null when none opens there. The rule is one for every marker, code's
- * and emphasis's alike.
- */
-export function orgSpanAt(s: string, i: number, to: number): CodeSpan | null {
-  if (!opensAt(s, i, to)) return null
-  const mark = s[i] as OrgCodeMark
-  const j = closingFrom(s, mark, i + 2, to)
-  return j < to ? { start: i, end: j + 1, mark } : null
-}
-
-/**
- * `orgSpanAt` for code's markers, asked at places from left to right in one
- * stretch. Where each marker last closed is kept, so a run of openers that
+ * The span Org's rule opens at `i` with code's marker there, ending before
+ * `to`, asked at places from left to right in one stretch; null when none
+ * opens there. Where each marker last closed is kept, so a run of openers that
  * never close reads the stretch once (#2024).
  */
 function codeSpansAt(s: string, to: number): (i: number, mark: OrgCodeMark) => CodeSpan | null {
