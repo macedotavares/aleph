@@ -1,0 +1,2172 @@
+{
+  "v": 1,
+  "parties": {
+    "ana": {
+      "seed_text": "aleph test person 1",
+      "public": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013"
+    },
+    "ana-desktop": {
+      "seed_text": "aleph test device 1",
+      "public": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051"
+    },
+    "ana-laptop": {
+      "seed_text": "aleph test device 2",
+      "public": "25f3a216640686fdbe15fcf28e363bc9289f4689c346b586ac85c2b3504841eb"
+    },
+    "bea": {
+      "seed_text": "aleph test person 2",
+      "public": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4"
+    },
+    "bea-laptop": {
+      "seed_text": "aleph test device 3",
+      "public": "93fb5e76bcee14c56f1c66007bbbbfe0dc2fe8c8717f4bb2c9310210ace58656"
+    },
+    "cai": {
+      "seed_text": "aleph test person 3",
+      "public": "a30af0934b9e3264080ba42e1225819df295d8281e5d391b1089b0f6792e7d4a"
+    },
+    "cai-laptop": {
+      "seed_text": "aleph test device 4",
+      "public": "1c42d0db383f3477b0a9e4027d281fa016bdfcd30118aa106e333a3f12a72513"
+    },
+    "bookshops": {
+      "seed_text": "aleph test node 1",
+      "public": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081"
+    }
+  },
+  "texts": {
+    "epoch0": "aleph test epoch 0",
+    "epoch1": "aleph test epoch 1",
+    "invitation": "aleph test invitation 1",
+    "other": "aleph test invitation 2"
+  },
+  "conversions": [
+    {
+      "party": "ana",
+      "x25519_public": "1f6e2da9222072226f58607200da6881a2c5ec460f08a5aa56154102168e692c",
+      "x25519_scalar": "105d7167701d440ec7ccb243849af549f5ecc7530b36307acb0193624be4816a"
+    },
+    {
+      "party": "ana-desktop",
+      "x25519_public": "dd01bcd58b10e5e3691abf72b3f39deee05b26891e870b017b5a9a6527c82c57",
+      "x25519_scalar": "30586efef0f0edac9e0defa327e5ffaa8b606a95c5d9ab481becb43f180a6473"
+    },
+    {
+      "party": "ana-laptop",
+      "x25519_public": "a312ce6aa51f74b22768cdcf0f63b925077f1d217a01351affa3b5b7d1dc9871",
+      "x25519_scalar": "00de73f29a2d278049189ed64b1edb5d8f1bacc8617781e0a71ec683afe3b876"
+    },
+    {
+      "party": "bea",
+      "x25519_public": "9a36d34978beac6d148aa23efc839b760366030815bac332677120011f2f7775",
+      "x25519_scalar": "e85f8853a5f277fe66f69e9bf4021b568331e79b61e94e7b1e6e1f1d02b6225f"
+    },
+    {
+      "party": "bea-laptop",
+      "x25519_public": "a2dff784896b723c66fefcfdd86385ce09e795cd587bd563c1276b520f233e00",
+      "x25519_scalar": "0864e355873eb8713aa4ffb7a8ba249c3300b909b744ba9e545cf94ecfbcad75"
+    },
+    {
+      "party": "cai",
+      "x25519_public": "c8066a31a78b8685ca37fd0890969620f358ea9ad4b4fb78adfc3017e8b4c723",
+      "x25519_scalar": "40531655a3a810732b84a1b831863f44b2658a6b41ac9127db64e8550bd46b6c"
+    },
+    {
+      "party": "cai-laptop",
+      "x25519_public": "c7fd2027544143d0b0d1a9cf7349ef9f78d6c822f8bbef759934fd693caa0f0e",
+      "x25519_scalar": "1099bdcba50b2e8956478159756f4ffc285d1e9c697efb4a1d3c2c010a6fd95c"
+    },
+    {
+      "party": "bookshops",
+      "x25519_public": "8ee96db209b9c3330c1b96b20038cdcfea53bdb408825dfe502dde2014a8236b",
+      "x25519_scalar": "3050052971dd6d084fdacbd50b22137ca6fa3cbc5adea16d5160199721369455"
+    }
+  ],
+  "documents": [
+    {
+      "name": "open",
+      "says": "The node’s key opens its room, for Ana.",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "doc": {
+        "v": 1,
+        "purpose": "room-open",
+        "subject": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+        "node": "019b4f2a-7c00-7000-8000-000000000005",
+        "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "issued_at": "2026-12-23T10:00:00Z",
+        "sig": "d879fd9bc4c493f5ae99f804d64610dd69f419d49ec81e200e92926ffc747dac129855c4914154ccc2f17fd68bf201be654447b1c09a0ddea5b922c17aee1009"
+      },
+      "removals": [],
+      "expect": "ok",
+      "purpose": "room-open",
+      "person": null
+    },
+    {
+      "name": "grant",
+      "says": "The node’s key makes Bea a member who can edit.",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "doc": {
+        "v": 1,
+        "purpose": "member-grant",
+        "subject": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+        "role": "edit",
+        "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "issued_at": "2026-12-23T10:05:00Z",
+        "sig": "537e0f5fb123907d0da759b64f23300814ffc8a72870186ccd0471c62c2a622e43345f165cd28e6beb7a5ba7cba7dcf6ec3be542cb5e12486a4667745bf2700c"
+      },
+      "removals": [],
+      "expect": "ok",
+      "purpose": "member-grant",
+      "person": null
+    },
+    {
+      "name": "removal",
+      "says": "The node’s key takes Bea’s membership back.",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "doc": {
+        "v": 1,
+        "purpose": "member-removal",
+        "subject": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+        "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "issued_at": "2026-12-24T09:00:00Z",
+        "sig": "7e22e929f178d3922aec889490f87debc764e80d14f48c44536d7768fc13190b909ef4fa130a6c59966bae4e3f02f4c12db4365ca7b364bb4f2a365ebcd3000c"
+      },
+      "removals": [],
+      "expect": "ok",
+      "purpose": "member-removal",
+      "person": null
+    },
+    {
+      "name": "epoch",
+      "says": "The node’s key starts epoch 1.",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "doc": {
+        "v": 1,
+        "purpose": "epoch",
+        "epoch": 1,
+        "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "issued_at": "2026-12-24T09:00:00Z",
+        "sig": "a6b860b414c6091004b4281190a1a5fd80554e49290764ffc220d5d68c0104f90627171dda673ec69bc249b96323725f0523eb232f9be9a1b604c824f4246b05"
+      },
+      "removals": [],
+      "expect": "ok",
+      "purpose": "epoch",
+      "person": null
+    },
+    {
+      "name": "leave",
+      "says": "Bea’s laptop leaves the room for Bea.",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "doc": {
+        "leave": {
+          "v": 1,
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "person": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "left_at": "2026-12-23T18:00:00Z"
+        },
+        "sig": "c976f4d51c8cbd3fd44ffa0f21c275ab2624915099d0bc872f82caed79f6620cec4d4e7271aef282ce40d164dd5770571569876cdd78ef05e00a9ff61fc0ff0e",
+        "signer": {
+          "device": "93fb5e76bcee14c56f1c66007bbbbfe0dc2fe8c8717f4bb2c9310210ace58656",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+            "subject": "93fb5e76bcee14c56f1c66007bbbbfe0dc2fe8c8717f4bb2c9310210ace58656",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "e125c611833941c54a6e70878dbaebf6b94654df67fb102c8f621ceb6927f66d2832503868250d37ea8425d64d6a31ef55aedd7237d74bd46f6c138aa3c9d50e"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "ok",
+      "purpose": "member-leave",
+      "person": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4"
+    },
+    {
+      "name": "wrap",
+      "says": "Ana’s desktop wraps epoch 0’s key for Bea.",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "doc": {
+        "wrap": {
+          "v": 1,
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "to": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "kind": "person",
+          "epoch": 0,
+          "box": "VWdrpc/VzDrS+fZ9NISoZc48aeGovOwjUmeNHFcl7wXeqy7U1DxiKUU909ZUfbRbJzbTVfC5ecOwIl7i02eF3MFSMlTv8i2lZ35aGJi988dy1/nDgK5nn7yNez8="
+        },
+        "sig": "fe0ade543eece22b774b3af4bcda27d4ee96485ee3cb38d55b637d176c7d61f6bffa18f973c71a27761fccd075082db506261a581150843fe9158b5248222b05",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "ok",
+      "purpose": "wrap",
+      "person": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013"
+    },
+    {
+      "name": "grant-malformed",
+      "says": "A grant whose role is admin, signed as it stands.",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "doc": {
+        "v": 1,
+        "purpose": "member-grant",
+        "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "subject": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+        "role": "admin",
+        "issued_at": "2026-12-23T10:05:00Z",
+        "sig": "81445a0656c2fe46afc52ad95dd2f4ce562c91348e47ee6db8bbb2d3a916487b91ecfed1cb47e7cf6ac1f37ac4bd83fe5c2d374a5416b1a200e113d6cd715901"
+      },
+      "removals": [],
+      "expect": "malformed"
+    },
+    {
+      "name": "epoch-zero",
+      "says": "An epoch document for epoch 0, which the open starts.",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "doc": {
+        "v": 1,
+        "purpose": "epoch",
+        "epoch": 0,
+        "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "issued_at": "2026-12-24T09:00:00Z",
+        "sig": "a6b860b414c6091004b4281190a1a5fd80554e49290764ffc220d5d68c0104f90627171dda673ec69bc249b96323725f0523eb232f9be9a1b604c824f4246b05"
+      },
+      "removals": [],
+      "expect": "malformed"
+    },
+    {
+      "name": "grant-other-room",
+      "says": "A grant by Cai’s key, checked against the bookshops room.",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "doc": {
+        "v": 1,
+        "purpose": "member-grant",
+        "subject": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+        "role": "edit",
+        "issuer": "a30af0934b9e3264080ba42e1225819df295d8281e5d391b1089b0f6792e7d4a",
+        "issued_at": "2026-12-23T10:05:00Z",
+        "sig": "a3a8ec4b4c5a8eaa6fc1015dd8eddc0f43696c3f0f7ea65c25226aac023c07439953ee7edaa75c42401df458a252508f6d1f5b6d8252a6f45a94e03c96fea803"
+      },
+      "removals": [],
+      "expect": "wrong-room"
+    },
+    {
+      "name": "grant-tampered",
+      "says": "Cai’s view grant turned into edit after signing.",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "doc": {
+        "v": 1,
+        "purpose": "member-grant",
+        "subject": "a30af0934b9e3264080ba42e1225819df295d8281e5d391b1089b0f6792e7d4a",
+        "role": "edit",
+        "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "issued_at": "2026-12-23T10:05:00Z",
+        "sig": "9cec19409fc6e6540a1fb2d901c38785329721005bab6e24f5c286fd7b209f2ccb9d7801f35ba3419bac7d82fa69dc97bbd79711ccb05920b057dd6dfe21a703"
+      },
+      "removals": [],
+      "expect": "bad-signature"
+    },
+    {
+      "name": "grant-by-device",
+      "says": "A grant in the room’s name, signed by Ana’s desktop.",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "doc": {
+        "v": 1,
+        "purpose": "member-grant",
+        "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "subject": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+        "role": "edit",
+        "issued_at": "2026-12-23T10:05:00Z",
+        "sig": "ee8ea0014a64d00ff1c1c56668d5c0cb2ec59895cc7fcad8805d3991a5655b7c4568532d5a6cea9fee32ff21763eb71fa59c5e78819fc19e92ecf1984e549f08"
+      },
+      "removals": [],
+      "expect": "bad-signature"
+    },
+    {
+      "name": "leave-bad-statement",
+      "says": "One character of the leave’s statement’s signature changed.",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "doc": {
+        "leave": {
+          "v": 1,
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "person": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "left_at": "2026-12-23T18:00:00Z"
+        },
+        "sig": "c976f4d51c8cbd3fd44ffa0f21c275ab2624915099d0bc872f82caed79f6620cec4d4e7271aef282ce40d164dd5770571569876cdd78ef05e00a9ff61fc0ff0e",
+        "signer": {
+          "device": "93fb5e76bcee14c56f1c66007bbbbfe0dc2fe8c8717f4bb2c9310210ace58656",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+            "subject": "93fb5e76bcee14c56f1c66007bbbbfe0dc2fe8c8717f4bb2c9310210ace58656",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "e125c611833941c54a6e70878dbaebf6b94654df67fb102c8f621ceb6927f66d2832503868250d37ea8425d64d6a31ef55aedd7237d74bd46f6c138aa3c9d500"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "bad-statement"
+    },
+    {
+      "name": "leave-wrong-device",
+      "says": "A leave whose proof names Ana’s laptop.",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "doc": {
+        "leave": {
+          "v": 1,
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "person": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "left_at": "2026-12-23T18:00:00Z"
+        },
+        "sig": "c976f4d51c8cbd3fd44ffa0f21c275ab2624915099d0bc872f82caed79f6620cec4d4e7271aef282ce40d164dd5770571569876cdd78ef05e00a9ff61fc0ff0e",
+        "signer": {
+          "device": "25f3a216640686fdbe15fcf28e363bc9289f4689c346b586ac85c2b3504841eb",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+            "subject": "93fb5e76bcee14c56f1c66007bbbbfe0dc2fe8c8717f4bb2c9310210ace58656",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "e125c611833941c54a6e70878dbaebf6b94654df67fb102c8f621ceb6927f66d2832503868250d37ea8425d64d6a31ef55aedd7237d74bd46f6c138aa3c9d50e"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "wrong-device"
+    },
+    {
+      "name": "leave-removed",
+      "says": "A leave by Bea’s laptop, which Bea has removed.",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "doc": {
+        "leave": {
+          "v": 1,
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "person": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "left_at": "2026-12-23T18:00:00Z"
+        },
+        "sig": "c976f4d51c8cbd3fd44ffa0f21c275ab2624915099d0bc872f82caed79f6620cec4d4e7271aef282ce40d164dd5770571569876cdd78ef05e00a9ff61fc0ff0e",
+        "signer": {
+          "device": "93fb5e76bcee14c56f1c66007bbbbfe0dc2fe8c8717f4bb2c9310210ace58656",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+            "subject": "93fb5e76bcee14c56f1c66007bbbbfe0dc2fe8c8717f4bb2c9310210ace58656",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "e125c611833941c54a6e70878dbaebf6b94654df67fb102c8f621ceb6927f66d2832503868250d37ea8425d64d6a31ef55aedd7237d74bd46f6c138aa3c9d50e"
+          }
+        }
+      },
+      "removals": [
+        {
+          "v": 1,
+          "purpose": "device-removal",
+          "issuer": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "subject": "93fb5e76bcee14c56f1c66007bbbbfe0dc2fe8c8717f4bb2c9310210ace58656",
+          "issued_at": "2026-12-20T09:00:00Z",
+          "sig": "2ed824ea7fa83fc9c6fd96000db4d84044f01ab263087f48ebb1ed02c3cf6988021d6c96e9e0271be337dcfa2678098944935fb9485f7c1c5b2b4a1f958f5d0d"
+        }
+      ],
+      "expect": "removed"
+    },
+    {
+      "name": "leave-for-another",
+      "says": "Bea’s laptop leaves for Ana.",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "doc": {
+        "leave": {
+          "v": 1,
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "person": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "left_at": "2026-12-23T18:00:00Z"
+        },
+        "sig": "1daff5329a02ff2f784728b9fc426af2e83d9ce2e96f11a4b2cf5e06c01a3da57807491aa3589f3a1b490a3a0504cdd8f686af198c43dfb733aa8c012ea51501",
+        "signer": {
+          "device": "93fb5e76bcee14c56f1c66007bbbbfe0dc2fe8c8717f4bb2c9310210ace58656",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+            "subject": "93fb5e76bcee14c56f1c66007bbbbfe0dc2fe8c8717f4bb2c9310210ace58656",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "e125c611833941c54a6e70878dbaebf6b94654df67fb102c8f621ceb6927f66d2832503868250d37ea8425d64d6a31ef55aedd7237d74bd46f6c138aa3c9d50e"
+          }
+        }
+      },
+      "removals": [],
+      "expect": "wrong-person"
+    }
+  ],
+  "rosters": [
+    {
+      "name": "open-only",
+      "says": "A room with its open alone: Ana, who can edit.",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "controls": [
+        {
+          "v": 1,
+          "purpose": "room-open",
+          "subject": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "node": "019b4f2a-7c00-7000-8000-000000000005",
+          "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "issued_at": "2026-12-23T10:00:00Z",
+          "sig": "d879fd9bc4c493f5ae99f804d64610dd69f419d49ec81e200e92926ffc747dac129855c4914154ccc2f17fd68bf201be654447b1c09a0ddea5b922c17aee1009"
+        }
+      ],
+      "removals": [],
+      "expect": {
+        "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "node": "019b4f2a-7c00-7000-8000-000000000005",
+        "owner": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+        "epoch": 0,
+        "members": [
+          {
+            "person": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "role": "edit",
+            "since": "2026-12-23T10:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "name": "grants",
+      "says": "Bea can edit and Cai can view.",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "controls": [
+        {
+          "v": 1,
+          "purpose": "room-open",
+          "subject": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "node": "019b4f2a-7c00-7000-8000-000000000005",
+          "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "issued_at": "2026-12-23T10:00:00Z",
+          "sig": "d879fd9bc4c493f5ae99f804d64610dd69f419d49ec81e200e92926ffc747dac129855c4914154ccc2f17fd68bf201be654447b1c09a0ddea5b922c17aee1009"
+        },
+        {
+          "v": 1,
+          "purpose": "member-grant",
+          "subject": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "role": "edit",
+          "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "issued_at": "2026-12-23T10:05:00Z",
+          "sig": "537e0f5fb123907d0da759b64f23300814ffc8a72870186ccd0471c62c2a622e43345f165cd28e6beb7a5ba7cba7dcf6ec3be542cb5e12486a4667745bf2700c"
+        },
+        {
+          "v": 1,
+          "purpose": "member-grant",
+          "subject": "a30af0934b9e3264080ba42e1225819df295d8281e5d391b1089b0f6792e7d4a",
+          "role": "view",
+          "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "issued_at": "2026-12-23T10:05:00Z",
+          "sig": "9cec19409fc6e6540a1fb2d901c38785329721005bab6e24f5c286fd7b209f2ccb9d7801f35ba3419bac7d82fa69dc97bbd79711ccb05920b057dd6dfe21a703"
+        }
+      ],
+      "removals": [],
+      "expect": {
+        "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "node": "019b4f2a-7c00-7000-8000-000000000005",
+        "owner": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+        "epoch": 0,
+        "members": [
+          {
+            "person": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "role": "edit",
+            "since": "2026-12-23T10:00:00Z"
+          },
+          {
+            "person": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+            "role": "edit",
+            "since": "2026-12-23T10:05:00Z"
+          },
+          {
+            "person": "a30af0934b9e3264080ba42e1225819df295d8281e5d391b1089b0f6792e7d4a",
+            "role": "view",
+            "since": "2026-12-23T10:05:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "name": "removed",
+      "says": "Bea is removed and a new epoch starts.",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "controls": [
+        {
+          "v": 1,
+          "purpose": "room-open",
+          "subject": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "node": "019b4f2a-7c00-7000-8000-000000000005",
+          "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "issued_at": "2026-12-23T10:00:00Z",
+          "sig": "d879fd9bc4c493f5ae99f804d64610dd69f419d49ec81e200e92926ffc747dac129855c4914154ccc2f17fd68bf201be654447b1c09a0ddea5b922c17aee1009"
+        },
+        {
+          "v": 1,
+          "purpose": "member-grant",
+          "subject": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "role": "edit",
+          "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "issued_at": "2026-12-23T10:05:00Z",
+          "sig": "537e0f5fb123907d0da759b64f23300814ffc8a72870186ccd0471c62c2a622e43345f165cd28e6beb7a5ba7cba7dcf6ec3be542cb5e12486a4667745bf2700c"
+        },
+        {
+          "v": 1,
+          "purpose": "member-removal",
+          "subject": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "issued_at": "2026-12-24T09:00:00Z",
+          "sig": "7e22e929f178d3922aec889490f87debc764e80d14f48c44536d7768fc13190b909ef4fa130a6c59966bae4e3f02f4c12db4365ca7b364bb4f2a365ebcd3000c"
+        },
+        {
+          "v": 1,
+          "purpose": "epoch",
+          "epoch": 1,
+          "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "issued_at": "2026-12-24T09:00:00Z",
+          "sig": "a6b860b414c6091004b4281190a1a5fd80554e49290764ffc220d5d68c0104f90627171dda673ec69bc249b96323725f0523eb232f9be9a1b604c824f4246b05"
+        }
+      ],
+      "removals": [],
+      "expect": {
+        "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "node": "019b4f2a-7c00-7000-8000-000000000005",
+        "owner": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+        "epoch": 1,
+        "members": [
+          {
+            "person": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "role": "edit",
+            "since": "2026-12-23T10:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "name": "removal-before-grant",
+      "says": "The removal arrives before the grant it takes back: the later time holds.",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "controls": [
+        {
+          "v": 1,
+          "purpose": "room-open",
+          "subject": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "node": "019b4f2a-7c00-7000-8000-000000000005",
+          "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "issued_at": "2026-12-23T10:00:00Z",
+          "sig": "d879fd9bc4c493f5ae99f804d64610dd69f419d49ec81e200e92926ffc747dac129855c4914154ccc2f17fd68bf201be654447b1c09a0ddea5b922c17aee1009"
+        },
+        {
+          "v": 1,
+          "purpose": "member-removal",
+          "subject": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "issued_at": "2026-12-24T09:00:00Z",
+          "sig": "7e22e929f178d3922aec889490f87debc764e80d14f48c44536d7768fc13190b909ef4fa130a6c59966bae4e3f02f4c12db4365ca7b364bb4f2a365ebcd3000c"
+        },
+        {
+          "v": 1,
+          "purpose": "member-grant",
+          "subject": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "role": "edit",
+          "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "issued_at": "2026-12-23T10:05:00Z",
+          "sig": "537e0f5fb123907d0da759b64f23300814ffc8a72870186ccd0471c62c2a622e43345f165cd28e6beb7a5ba7cba7dcf6ec3be542cb5e12486a4667745bf2700c"
+        }
+      ],
+      "removals": [],
+      "expect": {
+        "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "node": "019b4f2a-7c00-7000-8000-000000000005",
+        "owner": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+        "epoch": 0,
+        "members": [
+          {
+            "person": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "role": "edit",
+            "since": "2026-12-23T10:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "name": "granted-again",
+      "says": "Bea is granted view after her removal.",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "controls": [
+        {
+          "v": 1,
+          "purpose": "room-open",
+          "subject": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "node": "019b4f2a-7c00-7000-8000-000000000005",
+          "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "issued_at": "2026-12-23T10:00:00Z",
+          "sig": "d879fd9bc4c493f5ae99f804d64610dd69f419d49ec81e200e92926ffc747dac129855c4914154ccc2f17fd68bf201be654447b1c09a0ddea5b922c17aee1009"
+        },
+        {
+          "v": 1,
+          "purpose": "member-grant",
+          "subject": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "role": "edit",
+          "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "issued_at": "2026-12-23T10:05:00Z",
+          "sig": "537e0f5fb123907d0da759b64f23300814ffc8a72870186ccd0471c62c2a622e43345f165cd28e6beb7a5ba7cba7dcf6ec3be542cb5e12486a4667745bf2700c"
+        },
+        {
+          "v": 1,
+          "purpose": "member-removal",
+          "subject": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "issued_at": "2026-12-24T09:00:00Z",
+          "sig": "7e22e929f178d3922aec889490f87debc764e80d14f48c44536d7768fc13190b909ef4fa130a6c59966bae4e3f02f4c12db4365ca7b364bb4f2a365ebcd3000c"
+        },
+        {
+          "v": 1,
+          "purpose": "member-grant",
+          "subject": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "role": "view",
+          "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "issued_at": "2026-12-25T09:00:00Z",
+          "sig": "cd2c29290b2e14bc8c929b6677893367d617eb02408b9de0bfa6d4115db77b19017f88d78dfb7aaf2788d83d3b8ca5b5f9c42cd5e58631bca9f8d4e69491c90e"
+        }
+      ],
+      "removals": [],
+      "expect": {
+        "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "node": "019b4f2a-7c00-7000-8000-000000000005",
+        "owner": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+        "epoch": 0,
+        "members": [
+          {
+            "person": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "role": "edit",
+            "since": "2026-12-23T10:00:00Z"
+          },
+          {
+            "person": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+            "role": "view",
+            "since": "2026-12-25T09:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "name": "tie-removal",
+      "says": "A grant and a removal of one second: the removal holds.",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "controls": [
+        {
+          "v": 1,
+          "purpose": "room-open",
+          "subject": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "node": "019b4f2a-7c00-7000-8000-000000000005",
+          "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "issued_at": "2026-12-23T10:00:00Z",
+          "sig": "d879fd9bc4c493f5ae99f804d64610dd69f419d49ec81e200e92926ffc747dac129855c4914154ccc2f17fd68bf201be654447b1c09a0ddea5b922c17aee1009"
+        },
+        {
+          "v": 1,
+          "purpose": "member-grant",
+          "subject": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "role": "edit",
+          "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "issued_at": "2026-12-24T09:00:00Z",
+          "sig": "53aad7ff830311202bbcb7696867402a07b2d0ebc362f3d8325fc1d1550230384ec8f79a84f5f7f294bafe796a71cc35335e518e21a52417f2ee8796eb3b6207"
+        },
+        {
+          "v": 1,
+          "purpose": "member-removal",
+          "subject": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "issued_at": "2026-12-24T09:00:00Z",
+          "sig": "7e22e929f178d3922aec889490f87debc764e80d14f48c44536d7768fc13190b909ef4fa130a6c59966bae4e3f02f4c12db4365ca7b364bb4f2a365ebcd3000c"
+        }
+      ],
+      "removals": [],
+      "expect": {
+        "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "node": "019b4f2a-7c00-7000-8000-000000000005",
+        "owner": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+        "epoch": 0,
+        "members": [
+          {
+            "person": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "role": "edit",
+            "since": "2026-12-23T10:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "name": "tie-roles",
+      "says": "An edit and a view grant of one second: view holds.",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "controls": [
+        {
+          "v": 1,
+          "purpose": "room-open",
+          "subject": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "node": "019b4f2a-7c00-7000-8000-000000000005",
+          "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "issued_at": "2026-12-23T10:00:00Z",
+          "sig": "d879fd9bc4c493f5ae99f804d64610dd69f419d49ec81e200e92926ffc747dac129855c4914154ccc2f17fd68bf201be654447b1c09a0ddea5b922c17aee1009"
+        },
+        {
+          "v": 1,
+          "purpose": "member-grant",
+          "subject": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "role": "edit",
+          "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "issued_at": "2026-12-23T10:05:00Z",
+          "sig": "537e0f5fb123907d0da759b64f23300814ffc8a72870186ccd0471c62c2a622e43345f165cd28e6beb7a5ba7cba7dcf6ec3be542cb5e12486a4667745bf2700c"
+        },
+        {
+          "v": 1,
+          "purpose": "member-grant",
+          "subject": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "role": "view",
+          "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "issued_at": "2026-12-23T10:05:00Z",
+          "sig": "6c53a6337cae5639cbcd2388d225377c1834a956c014095361089f87f2ed524ab1765378affb986bbcdc8e0d92771a8953212947eafca5c98227cbabdd21780a"
+        }
+      ],
+      "removals": [],
+      "expect": {
+        "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "node": "019b4f2a-7c00-7000-8000-000000000005",
+        "owner": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+        "epoch": 0,
+        "members": [
+          {
+            "person": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "role": "edit",
+            "since": "2026-12-23T10:00:00Z"
+          },
+          {
+            "person": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+            "role": "view",
+            "since": "2026-12-23T10:05:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "name": "left",
+      "says": "Bea leaves after her grant.",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "controls": [
+        {
+          "v": 1,
+          "purpose": "room-open",
+          "subject": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "node": "019b4f2a-7c00-7000-8000-000000000005",
+          "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "issued_at": "2026-12-23T10:00:00Z",
+          "sig": "d879fd9bc4c493f5ae99f804d64610dd69f419d49ec81e200e92926ffc747dac129855c4914154ccc2f17fd68bf201be654447b1c09a0ddea5b922c17aee1009"
+        },
+        {
+          "v": 1,
+          "purpose": "member-grant",
+          "subject": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "role": "edit",
+          "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "issued_at": "2026-12-23T10:05:00Z",
+          "sig": "537e0f5fb123907d0da759b64f23300814ffc8a72870186ccd0471c62c2a622e43345f165cd28e6beb7a5ba7cba7dcf6ec3be542cb5e12486a4667745bf2700c"
+        },
+        {
+          "leave": {
+            "v": 1,
+            "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+            "person": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+            "left_at": "2026-12-23T18:00:00Z"
+          },
+          "sig": "c976f4d51c8cbd3fd44ffa0f21c275ab2624915099d0bc872f82caed79f6620cec4d4e7271aef282ce40d164dd5770571569876cdd78ef05e00a9ff61fc0ff0e",
+          "signer": {
+            "device": "93fb5e76bcee14c56f1c66007bbbbfe0dc2fe8c8717f4bb2c9310210ace58656",
+            "statement": {
+              "v": 1,
+              "purpose": "device",
+              "issuer": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+              "subject": "93fb5e76bcee14c56f1c66007bbbbfe0dc2fe8c8717f4bb2c9310210ace58656",
+              "issued_at": "2026-12-01T09:00:00Z",
+              "sig": "e125c611833941c54a6e70878dbaebf6b94654df67fb102c8f621ceb6927f66d2832503868250d37ea8425d64d6a31ef55aedd7237d74bd46f6c138aa3c9d50e"
+            }
+          }
+        }
+      ],
+      "removals": [],
+      "expect": {
+        "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "node": "019b4f2a-7c00-7000-8000-000000000005",
+        "owner": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+        "epoch": 0,
+        "members": [
+          {
+            "person": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "role": "edit",
+            "since": "2026-12-23T10:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "name": "leave-removed-device",
+      "says": "Bea’s leave is by a laptop she has removed, so it counts for nothing.",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "controls": [
+        {
+          "v": 1,
+          "purpose": "room-open",
+          "subject": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "node": "019b4f2a-7c00-7000-8000-000000000005",
+          "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "issued_at": "2026-12-23T10:00:00Z",
+          "sig": "d879fd9bc4c493f5ae99f804d64610dd69f419d49ec81e200e92926ffc747dac129855c4914154ccc2f17fd68bf201be654447b1c09a0ddea5b922c17aee1009"
+        },
+        {
+          "v": 1,
+          "purpose": "member-grant",
+          "subject": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "role": "edit",
+          "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "issued_at": "2026-12-23T10:05:00Z",
+          "sig": "537e0f5fb123907d0da759b64f23300814ffc8a72870186ccd0471c62c2a622e43345f165cd28e6beb7a5ba7cba7dcf6ec3be542cb5e12486a4667745bf2700c"
+        },
+        {
+          "leave": {
+            "v": 1,
+            "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+            "person": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+            "left_at": "2026-12-23T18:00:00Z"
+          },
+          "sig": "c976f4d51c8cbd3fd44ffa0f21c275ab2624915099d0bc872f82caed79f6620cec4d4e7271aef282ce40d164dd5770571569876cdd78ef05e00a9ff61fc0ff0e",
+          "signer": {
+            "device": "93fb5e76bcee14c56f1c66007bbbbfe0dc2fe8c8717f4bb2c9310210ace58656",
+            "statement": {
+              "v": 1,
+              "purpose": "device",
+              "issuer": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+              "subject": "93fb5e76bcee14c56f1c66007bbbbfe0dc2fe8c8717f4bb2c9310210ace58656",
+              "issued_at": "2026-12-01T09:00:00Z",
+              "sig": "e125c611833941c54a6e70878dbaebf6b94654df67fb102c8f621ceb6927f66d2832503868250d37ea8425d64d6a31ef55aedd7237d74bd46f6c138aa3c9d50e"
+            }
+          }
+        }
+      ],
+      "removals": [
+        {
+          "v": 1,
+          "purpose": "device-removal",
+          "issuer": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "subject": "93fb5e76bcee14c56f1c66007bbbbfe0dc2fe8c8717f4bb2c9310210ace58656",
+          "issued_at": "2026-12-20T09:00:00Z",
+          "sig": "2ed824ea7fa83fc9c6fd96000db4d84044f01ab263087f48ebb1ed02c3cf6988021d6c96e9e0271be337dcfa2678098944935fb9485f7c1c5b2b4a1f958f5d0d"
+        }
+      ],
+      "expect": {
+        "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "node": "019b4f2a-7c00-7000-8000-000000000005",
+        "owner": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+        "epoch": 0,
+        "members": [
+          {
+            "person": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "role": "edit",
+            "since": "2026-12-23T10:00:00Z"
+          },
+          {
+            "person": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+            "role": "edit",
+            "since": "2026-12-23T10:05:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "name": "forged-grant",
+      "says": "A grant signed by Ana’s desktop counts for nothing.",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "controls": [
+        {
+          "v": 1,
+          "purpose": "room-open",
+          "subject": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "node": "019b4f2a-7c00-7000-8000-000000000005",
+          "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "issued_at": "2026-12-23T10:00:00Z",
+          "sig": "d879fd9bc4c493f5ae99f804d64610dd69f419d49ec81e200e92926ffc747dac129855c4914154ccc2f17fd68bf201be654447b1c09a0ddea5b922c17aee1009"
+        },
+        {
+          "v": 1,
+          "purpose": "member-grant",
+          "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "subject": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "role": "edit",
+          "issued_at": "2026-12-23T10:05:00Z",
+          "sig": "ee8ea0014a64d00ff1c1c56668d5c0cb2ec59895cc7fcad8805d3991a5655b7c4568532d5a6cea9fee32ff21763eb71fa59c5e78819fc19e92ecf1984e549f08"
+        }
+      ],
+      "removals": [],
+      "expect": {
+        "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "node": "019b4f2a-7c00-7000-8000-000000000005",
+        "owner": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+        "epoch": 0,
+        "members": [
+          {
+            "person": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "role": "edit",
+            "since": "2026-12-23T10:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "name": "no-open",
+      "says": "A log whose first document is a grant opens no room.",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "controls": [
+        {
+          "v": 1,
+          "purpose": "member-grant",
+          "subject": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "role": "edit",
+          "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "issued_at": "2026-12-23T10:05:00Z",
+          "sig": "537e0f5fb123907d0da759b64f23300814ffc8a72870186ccd0471c62c2a622e43345f165cd28e6beb7a5ba7cba7dcf6ec3be542cb5e12486a4667745bf2700c"
+        },
+        {
+          "v": 1,
+          "purpose": "room-open",
+          "subject": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "node": "019b4f2a-7c00-7000-8000-000000000005",
+          "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "issued_at": "2026-12-23T10:00:00Z",
+          "sig": "d879fd9bc4c493f5ae99f804d64610dd69f419d49ec81e200e92926ffc747dac129855c4914154ccc2f17fd68bf201be654447b1c09a0ddea5b922c17aee1009"
+        }
+      ],
+      "removals": [],
+      "expect": null
+    }
+  ],
+  "wraps": [
+    {
+      "name": "by-person",
+      "says": "The wrap for Bea, opened with Bea’s person key.",
+      "wrap": {
+        "wrap": {
+          "v": 1,
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "to": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "kind": "person",
+          "epoch": 0,
+          "box": "VWdrpc/VzDrS+fZ9NISoZc48aeGovOwjUmeNHFcl7wXeqy7U1DxiKUU909ZUfbRbJzbTVfC5ecOwIl7i02eF3MFSMlTv8i2lZ35aGJi988dy1/nDgK5nn7yNez8="
+        },
+        "sig": "fe0ade543eece22b774b3af4bcda27d4ee96485ee3cb38d55b637d176c7d61f6bffa18f973c71a27761fccd075082db506261a581150843fe9158b5248222b05",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "opener": "bea",
+      "expect_text": "aleph test epoch 0"
+    },
+    {
+      "name": "by-device",
+      "says": "The wrap for Bea’s laptop, opened with its device key.",
+      "wrap": {
+        "wrap": {
+          "v": 1,
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "to": "93fb5e76bcee14c56f1c66007bbbbfe0dc2fe8c8717f4bb2c9310210ace58656",
+          "kind": "device",
+          "epoch": 0,
+          "box": "SqZ4FucQjE2YbLxZuNZCONsOc0ookbQ/pVAS9prktHLsrJUbET4C4sI2HHPJryGJfLan/PHgo6PNYSY7DDYb5BMkBOjKJ8XFPh/bgvIxS+t1iUGnx6LPsCvy7/A="
+        },
+        "sig": "44d35b70c2ca9317a83d112a4a63e0fc814a5dde8ccb85c85fae41d47fd5c5d476cedf175e80474fee99358edad310e31b01104cc4b0830a4014ad312b25750c",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "opener": "bea-laptop",
+      "expect_text": "aleph test epoch 0"
+    },
+    {
+      "name": "wrong-key",
+      "says": "The wrap for Bea, opened with Cai’s key.",
+      "wrap": {
+        "wrap": {
+          "v": 1,
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "to": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "kind": "person",
+          "epoch": 0,
+          "box": "VWdrpc/VzDrS+fZ9NISoZc48aeGovOwjUmeNHFcl7wXeqy7U1DxiKUU909ZUfbRbJzbTVfC5ecOwIl7i02eF3MFSMlTv8i2lZ35aGJi988dy1/nDgK5nn7yNez8="
+        },
+        "sig": "fe0ade543eece22b774b3af4bcda27d4ee96485ee3cb38d55b637d176c7d61f6bffa18f973c71a27761fccd075082db506261a581150843fe9158b5248222b05",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "opener": "cai",
+      "expect_text": null
+    },
+    {
+      "name": "device-not-person",
+      "says": "The wrap for Bea, opened with her laptop’s key.",
+      "wrap": {
+        "wrap": {
+          "v": 1,
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "to": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "kind": "person",
+          "epoch": 0,
+          "box": "VWdrpc/VzDrS+fZ9NISoZc48aeGovOwjUmeNHFcl7wXeqy7U1DxiKUU909ZUfbRbJzbTVfC5ecOwIl7i02eF3MFSMlTv8i2lZ35aGJi988dy1/nDgK5nn7yNez8="
+        },
+        "sig": "fe0ade543eece22b774b3af4bcda27d4ee96485ee3cb38d55b637d176c7d61f6bffa18f973c71a27761fccd075082db506261a581150843fe9158b5248222b05",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "opener": "bea-laptop",
+      "expect_text": null
+    },
+    {
+      "name": "changed-byte",
+      "says": "The wrap for Bea with one byte of its ciphertext changed.",
+      "wrap": {
+        "wrap": {
+          "v": 1,
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "to": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "kind": "person",
+          "epoch": 0,
+          "box": "VWdrpc/VzDrS+fZ9NISoZc48aeGovOwjUmeNHFcl7wXeqy7U1DxiKUU909ZUfbRbJzbSVfC5ecOwIl7i02eF3MFSMlTv8i2lZ35aGJi988dy1/nDgK5nn7yNez8="
+        },
+        "sig": "fe0ade543eece22b774b3af4bcda27d4ee96485ee3cb38d55b637d176c7d61f6bffa18f973c71a27761fccd075082db506261a581150843fe9158b5248222b05",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "opener": "bea",
+      "expect_text": null
+    }
+  ],
+  "joins": [
+    {
+      "name": "join",
+      "says": "Bea asks to join by Ana’s invitation.",
+      "request": {
+        "request": {
+          "v": 1,
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "invite": "0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+          "person": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "card": "uAuDPPa6D0jfRurz883LBB4drNDi4ARNRDy5kOgSEwEHd+xUKhimUQD/lSDveMUuhNHiRk/D+WYXTe4lGOeOwqH4mYPW0/yknRix/JbxYoG1osM2ME0dcCWmGbC50qFnz9Jmp/56rTIDyDuk8w2PIqrX+1qLGj5OGkFrxb40ELyQh3UI3O1yc8p81Yccy2O9yv0O360bHxmT5f64KwbXvcr3pHwXQToWkKZfGJK0lC5olkQ6u/U4tc8chB4Z0qjMrMH+bie9Y04i9XY/EBPsleKui4o1vmR0iYtyLvryR8egfl2Jiw6IRiEVsJR5hjt7rdhOtKZeD3p+AjMLBr4he7qCQejO31ariAUUt7gbiRDeN9CNKJbuYykSEDaRg36RVNsb8Lamb9t3otR0JzagYzt1qTAbbQ7iLSRRJhVXIEVXUUcIDJBsbTF5Gt54XShaPJpn3IlbGHJzt7UPZIxG9fzt1BpFDF65ETbjHn0ins2wdKYILk67903Xe9l76JYEDutGiSCvE8n5mK/DwvpE2CmXpQcE9BDvK6J48q4qyWDKL3+kocb2tlleAzhYPpmZnPTb23C4Kbylie4BYJ/PfjkmL4AlfiwdG5cP0tAyr+DfEzapYiZNpazmNd7OZiA4hexzY4Y4ikeVJ/25Y67evJfeDzIGN0WobFpA71VN9jwqnqlkEhT8aAASzdoLlKztybT5FB6aWIJt6QhvMd4SiBASMTgssJMyEwV23kvOT5rcUyaxO0dh2uLnjqliqS+AE09dvx8L24MZ5kr9XE6py73it0Tzf0ZWHw+59kuMpcg/WctNqIKQGzfzVywUvaKOeqp78SUMv1ayEuGYK97Z42TsLhEUB2sX4bPZM/VIS6cavbAuVSn1FOWx5V7vNzrfsfW6ACUg1UYo3lQrx7mxKPvGGJd7nw3RpjPe8GjHKrsQZKODpejY/rUlu3NfBLPWIaxsCPmCQYE5/4M72CcnCuO+8HJIUAMknbe901qEtIGC7WIrAsTnNZ5supp8",
+          "requested_at": "2026-12-23T10:05:00Z",
+          "proof": "c250a1419b41d6c5d7e7a352b8a59eedc51a840dbd72447472dc6fdd0812ea51"
+        },
+        "sig": "c4f2fc4ab616beed05a5c73d55c826793a2739530ee47f7ceafd03e683f51603c447bdc2f47c6032089d13786d7a512babdd688b1edf88b1bd7eeb52cdf94d04",
+        "signer": {
+          "device": "93fb5e76bcee14c56f1c66007bbbbfe0dc2fe8c8717f4bb2c9310210ace58656",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+            "subject": "93fb5e76bcee14c56f1c66007bbbbfe0dc2fe8c8717f4bb2c9310210ace58656",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "e125c611833941c54a6e70878dbaebf6b94654df67fb102c8f621ceb6927f66d2832503868250d37ea8425d64d6a31ef55aedd7237d74bd46f6c138aa3c9d50e"
+          }
+        }
+      },
+      "invitation": {
+        "node": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "invite": "0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+        "invitation_text": "aleph test invitation 1"
+      },
+      "removals": [],
+      "expect": "ok",
+      "person": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+      "card_name": "Bea Sousa"
+    },
+    {
+      "name": "join-malformed",
+      "says": "A request whose invitation id is short.",
+      "request": {
+        "request": {
+          "v": 1,
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "invite": "0f1e",
+          "person": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "card": "uAuDPPa6D0jfRurz883LBB4drNDi4ARNRDy5kOgSEwEHd+xUKhimUQD/lSDveMUuhNHiRk/D+WYXTe4lGOeOwqH4mYPW0/yknRix/JbxYoG1osM2ME0dcCWmGbC50qFnz9Jmp/56rTIDyDuk8w2PIqrX+1qLGj5OGkFrxb40ELyQh3UI3O1yc8p81Yccy2O9yv0O360bHxmT5f64KwbXvcr3pHwXQToWkKZfGJK0lC5olkQ6u/U4tc8chB4Z0qjMrMH+bie9Y04i9XY/EBPsleKui4o1vmR0iYtyLvryR8egfl2Jiw6IRiEVsJR5hjt7rdhOtKZeD3p+AjMLBr4he7qCQejO31ariAUUt7gbiRDeN9CNKJbuYykSEDaRg36RVNsb8Lamb9t3otR0JzagYzt1qTAbbQ7iLSRRJhVXIEVXUUcIDJBsbTF5Gt54XShaPJpn3IlbGHJzt7UPZIxG9fzt1BpFDF65ETbjHn0ins2wdKYILk67903Xe9l76JYEDutGiSCvE8n5mK/DwvpE2CmXpQcE9BDvK6J48q4qyWDKL3+kocb2tlleAzhYPpmZnPTb23C4Kbylie4BYJ/PfjkmL4AlfiwdG5cP0tAyr+DfEzapYiZNpazmNd7OZiA4hexzY4Y4ikeVJ/25Y67evJfeDzIGN0WobFpA71VN9jwqnqlkEhT8aAASzdoLlKztybT5FB6aWIJt6QhvMd4SiBASMTgssJMyEwV23kvOT5rcUyaxO0dh2uLnjqliqS+AE09dvx8L24MZ5kr9XE6py73it0Tzf0ZWHw+59kuMpcg/WctNqIKQGzfzVywUvaKOeqp78SUMv1ayEuGYK97Z42TsLhEUB2sX4bPZM/VIS6cavbAuVSn1FOWx5V7vNzrfsfW6ACUg1UYo3lQrx7mxKPvGGJd7nw3RpjPe8GjHKrsQZKODpejY/rUlu3NfBLPWIaxsCPmCQYE5/4M72CcnCuO+8HJIUAMknbe901qEtIGC7WIrAsTnNZ5supp8",
+          "requested_at": "2026-12-23T10:05:00Z",
+          "proof": "c250a1419b41d6c5d7e7a352b8a59eedc51a840dbd72447472dc6fdd0812ea51"
+        },
+        "sig": "c4f2fc4ab616beed05a5c73d55c826793a2739530ee47f7ceafd03e683f51603c447bdc2f47c6032089d13786d7a512babdd688b1edf88b1bd7eeb52cdf94d04",
+        "signer": {
+          "device": "93fb5e76bcee14c56f1c66007bbbbfe0dc2fe8c8717f4bb2c9310210ace58656",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+            "subject": "93fb5e76bcee14c56f1c66007bbbbfe0dc2fe8c8717f4bb2c9310210ace58656",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "e125c611833941c54a6e70878dbaebf6b94654df67fb102c8f621ceb6927f66d2832503868250d37ea8425d64d6a31ef55aedd7237d74bd46f6c138aa3c9d50e"
+          }
+        }
+      },
+      "invitation": {
+        "node": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "invite": "0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+        "invitation_text": "aleph test invitation 1"
+      },
+      "removals": [],
+      "expect": "malformed"
+    },
+    {
+      "name": "join-other-room",
+      "says": "Bea’s request, checked against another room.",
+      "request": {
+        "request": {
+          "v": 1,
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "invite": "0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+          "person": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "card": "uAuDPPa6D0jfRurz883LBB4drNDi4ARNRDy5kOgSEwEHd+xUKhimUQD/lSDveMUuhNHiRk/D+WYXTe4lGOeOwqH4mYPW0/yknRix/JbxYoG1osM2ME0dcCWmGbC50qFnz9Jmp/56rTIDyDuk8w2PIqrX+1qLGj5OGkFrxb40ELyQh3UI3O1yc8p81Yccy2O9yv0O360bHxmT5f64KwbXvcr3pHwXQToWkKZfGJK0lC5olkQ6u/U4tc8chB4Z0qjMrMH+bie9Y04i9XY/EBPsleKui4o1vmR0iYtyLvryR8egfl2Jiw6IRiEVsJR5hjt7rdhOtKZeD3p+AjMLBr4he7qCQejO31ariAUUt7gbiRDeN9CNKJbuYykSEDaRg36RVNsb8Lamb9t3otR0JzagYzt1qTAbbQ7iLSRRJhVXIEVXUUcIDJBsbTF5Gt54XShaPJpn3IlbGHJzt7UPZIxG9fzt1BpFDF65ETbjHn0ins2wdKYILk67903Xe9l76JYEDutGiSCvE8n5mK/DwvpE2CmXpQcE9BDvK6J48q4qyWDKL3+kocb2tlleAzhYPpmZnPTb23C4Kbylie4BYJ/PfjkmL4AlfiwdG5cP0tAyr+DfEzapYiZNpazmNd7OZiA4hexzY4Y4ikeVJ/25Y67evJfeDzIGN0WobFpA71VN9jwqnqlkEhT8aAASzdoLlKztybT5FB6aWIJt6QhvMd4SiBASMTgssJMyEwV23kvOT5rcUyaxO0dh2uLnjqliqS+AE09dvx8L24MZ5kr9XE6py73it0Tzf0ZWHw+59kuMpcg/WctNqIKQGzfzVywUvaKOeqp78SUMv1ayEuGYK97Z42TsLhEUB2sX4bPZM/VIS6cavbAuVSn1FOWx5V7vNzrfsfW6ACUg1UYo3lQrx7mxKPvGGJd7nw3RpjPe8GjHKrsQZKODpejY/rUlu3NfBLPWIaxsCPmCQYE5/4M72CcnCuO+8HJIUAMknbe901qEtIGC7WIrAsTnNZ5supp8",
+          "requested_at": "2026-12-23T10:05:00Z",
+          "proof": "c250a1419b41d6c5d7e7a352b8a59eedc51a840dbd72447472dc6fdd0812ea51"
+        },
+        "sig": "c4f2fc4ab616beed05a5c73d55c826793a2739530ee47f7ceafd03e683f51603c447bdc2f47c6032089d13786d7a512babdd688b1edf88b1bd7eeb52cdf94d04",
+        "signer": {
+          "device": "93fb5e76bcee14c56f1c66007bbbbfe0dc2fe8c8717f4bb2c9310210ace58656",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+            "subject": "93fb5e76bcee14c56f1c66007bbbbfe0dc2fe8c8717f4bb2c9310210ace58656",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "e125c611833941c54a6e70878dbaebf6b94654df67fb102c8f621ceb6927f66d2832503868250d37ea8425d64d6a31ef55aedd7237d74bd46f6c138aa3c9d50e"
+          }
+        }
+      },
+      "invitation": {
+        "node": "a30af0934b9e3264080ba42e1225819df295d8281e5d391b1089b0f6792e7d4a",
+        "invite": "0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+        "invitation_text": "aleph test invitation 1"
+      },
+      "removals": [],
+      "expect": "wrong-room"
+    },
+    {
+      "name": "join-other-invite",
+      "says": "Bea’s request, checked against another invitation.",
+      "request": {
+        "request": {
+          "v": 1,
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "invite": "0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+          "person": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "card": "uAuDPPa6D0jfRurz883LBB4drNDi4ARNRDy5kOgSEwEHd+xUKhimUQD/lSDveMUuhNHiRk/D+WYXTe4lGOeOwqH4mYPW0/yknRix/JbxYoG1osM2ME0dcCWmGbC50qFnz9Jmp/56rTIDyDuk8w2PIqrX+1qLGj5OGkFrxb40ELyQh3UI3O1yc8p81Yccy2O9yv0O360bHxmT5f64KwbXvcr3pHwXQToWkKZfGJK0lC5olkQ6u/U4tc8chB4Z0qjMrMH+bie9Y04i9XY/EBPsleKui4o1vmR0iYtyLvryR8egfl2Jiw6IRiEVsJR5hjt7rdhOtKZeD3p+AjMLBr4he7qCQejO31ariAUUt7gbiRDeN9CNKJbuYykSEDaRg36RVNsb8Lamb9t3otR0JzagYzt1qTAbbQ7iLSRRJhVXIEVXUUcIDJBsbTF5Gt54XShaPJpn3IlbGHJzt7UPZIxG9fzt1BpFDF65ETbjHn0ins2wdKYILk67903Xe9l76JYEDutGiSCvE8n5mK/DwvpE2CmXpQcE9BDvK6J48q4qyWDKL3+kocb2tlleAzhYPpmZnPTb23C4Kbylie4BYJ/PfjkmL4AlfiwdG5cP0tAyr+DfEzapYiZNpazmNd7OZiA4hexzY4Y4ikeVJ/25Y67evJfeDzIGN0WobFpA71VN9jwqnqlkEhT8aAASzdoLlKztybT5FB6aWIJt6QhvMd4SiBASMTgssJMyEwV23kvOT5rcUyaxO0dh2uLnjqliqS+AE09dvx8L24MZ5kr9XE6py73it0Tzf0ZWHw+59kuMpcg/WctNqIKQGzfzVywUvaKOeqp78SUMv1ayEuGYK97Z42TsLhEUB2sX4bPZM/VIS6cavbAuVSn1FOWx5V7vNzrfsfW6ACUg1UYo3lQrx7mxKPvGGJd7nw3RpjPe8GjHKrsQZKODpejY/rUlu3NfBLPWIaxsCPmCQYE5/4M72CcnCuO+8HJIUAMknbe901qEtIGC7WIrAsTnNZ5supp8",
+          "requested_at": "2026-12-23T10:05:00Z",
+          "proof": "c250a1419b41d6c5d7e7a352b8a59eedc51a840dbd72447472dc6fdd0812ea51"
+        },
+        "sig": "c4f2fc4ab616beed05a5c73d55c826793a2739530ee47f7ceafd03e683f51603c447bdc2f47c6032089d13786d7a512babdd688b1edf88b1bd7eeb52cdf94d04",
+        "signer": {
+          "device": "93fb5e76bcee14c56f1c66007bbbbfe0dc2fe8c8717f4bb2c9310210ace58656",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+            "subject": "93fb5e76bcee14c56f1c66007bbbbfe0dc2fe8c8717f4bb2c9310210ace58656",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "e125c611833941c54a6e70878dbaebf6b94654df67fb102c8f621ceb6927f66d2832503868250d37ea8425d64d6a31ef55aedd7237d74bd46f6c138aa3c9d50e"
+          }
+        }
+      },
+      "invitation": {
+        "node": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "invite": "00000000000000000000000000000001",
+        "invitation_text": "aleph test invitation 1"
+      },
+      "removals": [],
+      "expect": "wrong-invite"
+    },
+    {
+      "name": "join-tampered",
+      "says": "The request’s time moved after signing.",
+      "request": {
+        "request": {
+          "v": 1,
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "invite": "0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+          "person": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "card": "uAuDPPa6D0jfRurz883LBB4drNDi4ARNRDy5kOgSEwEHd+xUKhimUQD/lSDveMUuhNHiRk/D+WYXTe4lGOeOwqH4mYPW0/yknRix/JbxYoG1osM2ME0dcCWmGbC50qFnz9Jmp/56rTIDyDuk8w2PIqrX+1qLGj5OGkFrxb40ELyQh3UI3O1yc8p81Yccy2O9yv0O360bHxmT5f64KwbXvcr3pHwXQToWkKZfGJK0lC5olkQ6u/U4tc8chB4Z0qjMrMH+bie9Y04i9XY/EBPsleKui4o1vmR0iYtyLvryR8egfl2Jiw6IRiEVsJR5hjt7rdhOtKZeD3p+AjMLBr4he7qCQejO31ariAUUt7gbiRDeN9CNKJbuYykSEDaRg36RVNsb8Lamb9t3otR0JzagYzt1qTAbbQ7iLSRRJhVXIEVXUUcIDJBsbTF5Gt54XShaPJpn3IlbGHJzt7UPZIxG9fzt1BpFDF65ETbjHn0ins2wdKYILk67903Xe9l76JYEDutGiSCvE8n5mK/DwvpE2CmXpQcE9BDvK6J48q4qyWDKL3+kocb2tlleAzhYPpmZnPTb23C4Kbylie4BYJ/PfjkmL4AlfiwdG5cP0tAyr+DfEzapYiZNpazmNd7OZiA4hexzY4Y4ikeVJ/25Y67evJfeDzIGN0WobFpA71VN9jwqnqlkEhT8aAASzdoLlKztybT5FB6aWIJt6QhvMd4SiBASMTgssJMyEwV23kvOT5rcUyaxO0dh2uLnjqliqS+AE09dvx8L24MZ5kr9XE6py73it0Tzf0ZWHw+59kuMpcg/WctNqIKQGzfzVywUvaKOeqp78SUMv1ayEuGYK97Z42TsLhEUB2sX4bPZM/VIS6cavbAuVSn1FOWx5V7vNzrfsfW6ACUg1UYo3lQrx7mxKPvGGJd7nw3RpjPe8GjHKrsQZKODpejY/rUlu3NfBLPWIaxsCPmCQYE5/4M72CcnCuO+8HJIUAMknbe901qEtIGC7WIrAsTnNZ5supp8",
+          "requested_at": "2026-12-23T10:05:01Z",
+          "proof": "c250a1419b41d6c5d7e7a352b8a59eedc51a840dbd72447472dc6fdd0812ea51"
+        },
+        "sig": "c4f2fc4ab616beed05a5c73d55c826793a2739530ee47f7ceafd03e683f51603c447bdc2f47c6032089d13786d7a512babdd688b1edf88b1bd7eeb52cdf94d04",
+        "signer": {
+          "device": "93fb5e76bcee14c56f1c66007bbbbfe0dc2fe8c8717f4bb2c9310210ace58656",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+            "subject": "93fb5e76bcee14c56f1c66007bbbbfe0dc2fe8c8717f4bb2c9310210ace58656",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "e125c611833941c54a6e70878dbaebf6b94654df67fb102c8f621ceb6927f66d2832503868250d37ea8425d64d6a31ef55aedd7237d74bd46f6c138aa3c9d50e"
+          }
+        }
+      },
+      "invitation": {
+        "node": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "invite": "0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+        "invitation_text": "aleph test invitation 1"
+      },
+      "removals": [],
+      "expect": "bad-signature"
+    },
+    {
+      "name": "join-removed",
+      "says": "A request by Bea’s laptop, which Bea has removed.",
+      "request": {
+        "request": {
+          "v": 1,
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "invite": "0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+          "person": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "card": "uAuDPPa6D0jfRurz883LBB4drNDi4ARNRDy5kOgSEwEHd+xUKhimUQD/lSDveMUuhNHiRk/D+WYXTe4lGOeOwqH4mYPW0/yknRix/JbxYoG1osM2ME0dcCWmGbC50qFnz9Jmp/56rTIDyDuk8w2PIqrX+1qLGj5OGkFrxb40ELyQh3UI3O1yc8p81Yccy2O9yv0O360bHxmT5f64KwbXvcr3pHwXQToWkKZfGJK0lC5olkQ6u/U4tc8chB4Z0qjMrMH+bie9Y04i9XY/EBPsleKui4o1vmR0iYtyLvryR8egfl2Jiw6IRiEVsJR5hjt7rdhOtKZeD3p+AjMLBr4he7qCQejO31ariAUUt7gbiRDeN9CNKJbuYykSEDaRg36RVNsb8Lamb9t3otR0JzagYzt1qTAbbQ7iLSRRJhVXIEVXUUcIDJBsbTF5Gt54XShaPJpn3IlbGHJzt7UPZIxG9fzt1BpFDF65ETbjHn0ins2wdKYILk67903Xe9l76JYEDutGiSCvE8n5mK/DwvpE2CmXpQcE9BDvK6J48q4qyWDKL3+kocb2tlleAzhYPpmZnPTb23C4Kbylie4BYJ/PfjkmL4AlfiwdG5cP0tAyr+DfEzapYiZNpazmNd7OZiA4hexzY4Y4ikeVJ/25Y67evJfeDzIGN0WobFpA71VN9jwqnqlkEhT8aAASzdoLlKztybT5FB6aWIJt6QhvMd4SiBASMTgssJMyEwV23kvOT5rcUyaxO0dh2uLnjqliqS+AE09dvx8L24MZ5kr9XE6py73it0Tzf0ZWHw+59kuMpcg/WctNqIKQGzfzVywUvaKOeqp78SUMv1ayEuGYK97Z42TsLhEUB2sX4bPZM/VIS6cavbAuVSn1FOWx5V7vNzrfsfW6ACUg1UYo3lQrx7mxKPvGGJd7nw3RpjPe8GjHKrsQZKODpejY/rUlu3NfBLPWIaxsCPmCQYE5/4M72CcnCuO+8HJIUAMknbe901qEtIGC7WIrAsTnNZ5supp8",
+          "requested_at": "2026-12-23T10:05:00Z",
+          "proof": "c250a1419b41d6c5d7e7a352b8a59eedc51a840dbd72447472dc6fdd0812ea51"
+        },
+        "sig": "c4f2fc4ab616beed05a5c73d55c826793a2739530ee47f7ceafd03e683f51603c447bdc2f47c6032089d13786d7a512babdd688b1edf88b1bd7eeb52cdf94d04",
+        "signer": {
+          "device": "93fb5e76bcee14c56f1c66007bbbbfe0dc2fe8c8717f4bb2c9310210ace58656",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+            "subject": "93fb5e76bcee14c56f1c66007bbbbfe0dc2fe8c8717f4bb2c9310210ace58656",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "e125c611833941c54a6e70878dbaebf6b94654df67fb102c8f621ceb6927f66d2832503868250d37ea8425d64d6a31ef55aedd7237d74bd46f6c138aa3c9d50e"
+          }
+        }
+      },
+      "invitation": {
+        "node": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "invite": "0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+        "invitation_text": "aleph test invitation 1"
+      },
+      "removals": [
+        {
+          "v": 1,
+          "purpose": "device-removal",
+          "issuer": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "subject": "93fb5e76bcee14c56f1c66007bbbbfe0dc2fe8c8717f4bb2c9310210ace58656",
+          "issued_at": "2026-12-20T09:00:00Z",
+          "sig": "2ed824ea7fa83fc9c6fd96000db4d84044f01ab263087f48ebb1ed02c3cf6988021d6c96e9e0271be337dcfa2678098944935fb9485f7c1c5b2b4a1f958f5d0d"
+        }
+      ],
+      "expect": "removed"
+    },
+    {
+      "name": "join-wrong-person",
+      "says": "Bea’s laptop asks for Cai.",
+      "request": {
+        "request": {
+          "v": 1,
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "invite": "0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+          "person": "a30af0934b9e3264080ba42e1225819df295d8281e5d391b1089b0f6792e7d4a",
+          "card": "uAuDPPa6D0jfRurz883LBB4drNDi4ARNRDy5kOgSEwEHd+xUKhimUQD/lSDveMUuhNHiRk/D+WYXTe4lGOeOwqH4mYPW0/yknRix/JbxYoG1osM2ME0dcCWmGbC50qFnz9Jmp/56rTIDyDuk8w2PIqrX+1qLGj5OGkFrxb40ELyQh3UI3O1yc8p81Yccy2O9yv0O360bHxmT5f64KwbXvcr3pHwXQToWkKZfGJK0lC5olkQ6u/U4tc8chB4Z0qjMrMH+bie9Y04i9XY/EBPsleKui4o1vmR0iYtyLvryR8egfl2Jiw6IRiEVsJR5hjt7rdhOtKZeD3p+AjMLBr4he7qCQejO31ariAUUt7gbiRDeN9CNKJbuYykSEDaRg36RVNsb8Lamb9t3otR0JzagYzt1qTAbbQ7iLSRRJhVXIEVXUUcIDJBsbTF5Gt54XShaPJpn3IlbGHJzt7UPZIxG9fzt1BpFDF65ETbjHn0ins2wdKYILk67903Xe9l76JYEDutGiSCvE8n5mK/DwvpE2CmXpQcE9BDvK6J48q4qyWDKL3+kocb2tlleAzhYPpmZnPTb23C4Kbylie4BYJ/PfjkmL4AlfiwdG5cP0tAyr+DfEzapYiZNpazmNd7OZiA4hexzY4Y4ikeVJ/25Y67evJfeDzIGN0WobFpA71VN9jwqnqlkEhT8aAASzdoLlKztybT5FB6aWIJt6QhvMd4SiBASMTgssJMyEwV23kvOT5rcUyaxO0dh2uLnjqliqS+AE09dvx8L24MZ5kr9XE6py73it0Tzf0ZWHw+59kuMpcg/WctNqIKQGzfzVywUvaKOeqp78SUMv1ayEuGYK97Z42TsLhEUB2sX4bPZM/VIS6cavbAuVSn1FOWx5V7vNzrfsfW6ACUg1UYo3lQrx7mxKPvGGJd7nw3RpjPe8GjHKrsQZKODpejY/rUlu3NfBLPWIaxsCPmCQYE5/4M72CcnCuO+8HJIUAMknbe901qEtIGC7WIrAsTnNZ5supp8",
+          "requested_at": "2026-12-23T10:05:00Z",
+          "proof": "c250a1419b41d6c5d7e7a352b8a59eedc51a840dbd72447472dc6fdd0812ea51"
+        },
+        "sig": "8f32a5a9d30d9dc2cad5facede3ed6b019bd9df401fa0687376406167600cb81b3daa25271ffa45a42b14a583c27104de609d70ed418878997ec1544804a4207",
+        "signer": {
+          "device": "93fb5e76bcee14c56f1c66007bbbbfe0dc2fe8c8717f4bb2c9310210ace58656",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+            "subject": "93fb5e76bcee14c56f1c66007bbbbfe0dc2fe8c8717f4bb2c9310210ace58656",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "e125c611833941c54a6e70878dbaebf6b94654df67fb102c8f621ceb6927f66d2832503868250d37ea8425d64d6a31ef55aedd7237d74bd46f6c138aa3c9d50e"
+          }
+        }
+      },
+      "invitation": {
+        "node": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "invite": "0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+        "invitation_text": "aleph test invitation 1"
+      },
+      "removals": [],
+      "expect": "wrong-person"
+    },
+    {
+      "name": "join-other-secret",
+      "says": "Bea’s request, checked with another invitation’s secret.",
+      "request": {
+        "request": {
+          "v": 1,
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "invite": "0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+          "person": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "card": "uAuDPPa6D0jfRurz883LBB4drNDi4ARNRDy5kOgSEwEHd+xUKhimUQD/lSDveMUuhNHiRk/D+WYXTe4lGOeOwqH4mYPW0/yknRix/JbxYoG1osM2ME0dcCWmGbC50qFnz9Jmp/56rTIDyDuk8w2PIqrX+1qLGj5OGkFrxb40ELyQh3UI3O1yc8p81Yccy2O9yv0O360bHxmT5f64KwbXvcr3pHwXQToWkKZfGJK0lC5olkQ6u/U4tc8chB4Z0qjMrMH+bie9Y04i9XY/EBPsleKui4o1vmR0iYtyLvryR8egfl2Jiw6IRiEVsJR5hjt7rdhOtKZeD3p+AjMLBr4he7qCQejO31ariAUUt7gbiRDeN9CNKJbuYykSEDaRg36RVNsb8Lamb9t3otR0JzagYzt1qTAbbQ7iLSRRJhVXIEVXUUcIDJBsbTF5Gt54XShaPJpn3IlbGHJzt7UPZIxG9fzt1BpFDF65ETbjHn0ins2wdKYILk67903Xe9l76JYEDutGiSCvE8n5mK/DwvpE2CmXpQcE9BDvK6J48q4qyWDKL3+kocb2tlleAzhYPpmZnPTb23C4Kbylie4BYJ/PfjkmL4AlfiwdG5cP0tAyr+DfEzapYiZNpazmNd7OZiA4hexzY4Y4ikeVJ/25Y67evJfeDzIGN0WobFpA71VN9jwqnqlkEhT8aAASzdoLlKztybT5FB6aWIJt6QhvMd4SiBASMTgssJMyEwV23kvOT5rcUyaxO0dh2uLnjqliqS+AE09dvx8L24MZ5kr9XE6py73it0Tzf0ZWHw+59kuMpcg/WctNqIKQGzfzVywUvaKOeqp78SUMv1ayEuGYK97Z42TsLhEUB2sX4bPZM/VIS6cavbAuVSn1FOWx5V7vNzrfsfW6ACUg1UYo3lQrx7mxKPvGGJd7nw3RpjPe8GjHKrsQZKODpejY/rUlu3NfBLPWIaxsCPmCQYE5/4M72CcnCuO+8HJIUAMknbe901qEtIGC7WIrAsTnNZ5supp8",
+          "requested_at": "2026-12-23T10:05:00Z",
+          "proof": "c250a1419b41d6c5d7e7a352b8a59eedc51a840dbd72447472dc6fdd0812ea51"
+        },
+        "sig": "c4f2fc4ab616beed05a5c73d55c826793a2739530ee47f7ceafd03e683f51603c447bdc2f47c6032089d13786d7a512babdd688b1edf88b1bd7eeb52cdf94d04",
+        "signer": {
+          "device": "93fb5e76bcee14c56f1c66007bbbbfe0dc2fe8c8717f4bb2c9310210ace58656",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+            "subject": "93fb5e76bcee14c56f1c66007bbbbfe0dc2fe8c8717f4bb2c9310210ace58656",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "e125c611833941c54a6e70878dbaebf6b94654df67fb102c8f621ceb6927f66d2832503868250d37ea8425d64d6a31ef55aedd7237d74bd46f6c138aa3c9d50e"
+          }
+        }
+      },
+      "invitation": {
+        "node": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "invite": "0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+        "invitation_text": "aleph test invitation 2"
+      },
+      "removals": [],
+      "expect": "bad-proof"
+    },
+    {
+      "name": "join-another-card",
+      "says": "Bea’s request carrying Cai’s card, sealed and proved with the right secret.",
+      "request": {
+        "request": {
+          "v": 1,
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "invite": "0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+          "person": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "card": "eqWPovtnsMVSHC/AOE2JmpL740Je7AvVZRGHlnq/+ZJhx7xIw27n2YsLDWO6wGzD+O/eF6bJdpnVCZbav+dvvzLEeWMuEhm2zcYirK3G5+ORdXaLOcQPvg8/A5fXqFaqw+l5FOaw1QyegOZulK7FDEOCJd6m3BnLG7dGX/vZA6bENEi3HJ8huQs9EQognU4UEOnM2757zYdm0avP+GKn4YGPctlhCLX4ggICzG7TbaDB7IratUtUb3bHthdr42JvzW2Ro+fgt0gGi8v0ScObDUKdjqMEwbQN5d9NrQokTVy9KRUWbwrOq5gq5zaC7kVeCgpHPzU0J8Nv8LO5+kGBsUceMS0As+Wy6mTwfScgkBzzUTyY7+W7dfX6V6nnuZojCUEml3fZzQb7IyTL9nltX+FIl2ZEY/bdisZ8sx8FxXKlnkSSG+vwoP0DsuG4fwyicOUwwLqHQvdqYG9wBxlM/19NAW2u9+GkswdH1PEiX1FlKpYE/PAtnOl6Z1ODaUd8hn8JtNqU846NQn3hOjOtwj7GuQKz+wP8xg5h/4FzRw+0w8ag54XJ3XWbMsB7jgPnGTJ2G3DEgNntcuYNXeGt6vxQ/8qQ1YN8KwhUbDpg/7xrOBuWrwGaShmEeygRIKfzG32l7AUbdFpXPCanEKRokX6LiM2CuBZyBn7/V6a02VYmE7KiDEfC0A+fAShkIm3/OV7n02/FAOB7vAL8u1zokDuBOzRQ1YCkmtWzrG/C2K0twmROoKjjuydMsYsaLn9Nu2cnzHZVfwDXe/GzI2fx0VTZ/BCKtuGgzoy5sBLCEvRzHI9HbFwU1ilExHm3u9OHanz/3Vkn2CpPLpC7QYZEjZ/JXIDL891xco/SRx+nqH/UCZqLseOYMnG/Hch3li6sJxhRQRgtibw2weRKgfxWrawcV51T3BrwTrxG7EuvH/ferc19bhgZmz2EAIvpF52d9kcSSfDcFAHgpSTOy+zzp6/OOwzG8hf9m+0tgL3QpV8o7cH+5/d4FdC71fi6",
+          "requested_at": "2026-12-23T10:05:00Z",
+          "proof": "dba886e9590ebe43898262f4f6830d5c26c5bf956cf4a8d1e1ef5b488c9194e3"
+        },
+        "sig": "1f8c56409016c7a8761efc312cec399292fea0265f081107650c8e64c7012668a478baa3406480f386ebbd7a91c6919b8f0d1b583f25a6aa865034eb04865f0e",
+        "signer": {
+          "device": "93fb5e76bcee14c56f1c66007bbbbfe0dc2fe8c8717f4bb2c9310210ace58656",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+            "subject": "93fb5e76bcee14c56f1c66007bbbbfe0dc2fe8c8717f4bb2c9310210ace58656",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "e125c611833941c54a6e70878dbaebf6b94654df67fb102c8f621ceb6927f66d2832503868250d37ea8425d64d6a31ef55aedd7237d74bd46f6c138aa3c9d50e"
+          }
+        }
+      },
+      "invitation": {
+        "node": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "invite": "0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+        "invitation_text": "aleph test invitation 1"
+      },
+      "removals": [],
+      "expect": "bad-card"
+    }
+  ],
+  "records": [
+    {
+      "name": "record",
+      "says": "An update by Ana’s desktop at epoch 0.",
+      "signed": {
+        "change": {
+          "v": 1,
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "digest": "8b1ea42d570338974f7d29c19990fe751f0d2733e1d1725fc2dd219f79de797d",
+          "epoch": 0,
+          "kind": "update",
+          "peer": "12345678901234567890"
+        },
+        "sig": "7d07dde2d5b333d2c070ab781bfcf8f479118b6d79bc69a8c7375c4112df9a17078dbcd3a9fe643a614858b649036c85393e0e7d021bc99ce9e1215e448bbb02",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "sealed_hex": "4e80819bb1ba1057e094ea6c1f98a157981b20268eecb76fa05d8faaa66b1d9e19fd5bd07378a3653bf44a4ad8ca191b1bcceee7429db4beb4f82697b10f60aa0c87c733dd0972390de79e7dd216d936da2060059312d2e06f201e6d6015b1f7710b9116222fc6399a9cb0bd87282aedb97ec0cc62",
+      "content_text": "aleph test epoch 0",
+      "roster": {
+        "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "node": "019b4f2a-7c00-7000-8000-000000000005",
+        "owner": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+        "epoch": 0,
+        "members": [
+          {
+            "person": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "role": "edit",
+            "since": "2026-12-23T10:00:00Z"
+          },
+          {
+            "person": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+            "role": "view",
+            "since": "2026-12-23T10:05:00Z"
+          }
+        ]
+      },
+      "removals": [],
+      "expect": "ok",
+      "bytes_hex": "00070e151c232a31383f464d545b626970777e858c939aa1a8afb6bdc4cbd2d9e0e7eef5fc030a11181f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ff060d141b222930373e454c535a6168"
+    },
+    {
+      "name": "checkpoint",
+      "says": "A checkpoint by Ana’s desktop at epoch 0.",
+      "signed": {
+        "change": {
+          "v": 1,
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "digest": "be1864459e517b07bcfe7db1c5cb7ee2bd17353c3852881f961a6a961bdb857b",
+          "epoch": 0,
+          "kind": "checkpoint",
+          "peer": "12345678901234567890"
+        },
+        "sig": "49313946b052e21fb16eabe1731975b26aa319e87b5d826e649d3a0cfd92a2480398b6965c2616d9a2bdc015112aa24feca7e06c4621ffc9553ce201dce61e00",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "sealed_hex": "390db9543dd425c29d1cd4c08903755eb9a77d8ba06219566608fb966b95871b4c47e5edc539075ce51acb38c50835f6c407f041fbea8c052c236062d0c6274da4a27341411a287b3f9817ebcab793bda5f4d5295c980b23529752a7c3915d675b6e9d006a60426b3770504df9537bf9b849f391b9",
+      "content_text": "aleph test epoch 0",
+      "roster": {
+        "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "node": "019b4f2a-7c00-7000-8000-000000000005",
+        "owner": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+        "epoch": 0,
+        "members": [
+          {
+            "person": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "role": "edit",
+            "since": "2026-12-23T10:00:00Z"
+          },
+          {
+            "person": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+            "role": "view",
+            "since": "2026-12-23T10:05:00Z"
+          }
+        ]
+      },
+      "removals": [],
+      "expect": "ok",
+      "bytes_hex": "00070e151c232a31383f464d545b626970777e858c939aa1a8afb6bdc4cbd2d9e0e7eef5fc030a11181f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ff060d141b222930373e454c535a6168"
+    },
+    {
+      "name": "record-wrong-epoch-key",
+      "says": "Ana’s update, opened with epoch 1’s key.",
+      "signed": {
+        "change": {
+          "v": 1,
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "digest": "8b1ea42d570338974f7d29c19990fe751f0d2733e1d1725fc2dd219f79de797d",
+          "epoch": 0,
+          "kind": "update",
+          "peer": "12345678901234567890"
+        },
+        "sig": "7d07dde2d5b333d2c070ab781bfcf8f479118b6d79bc69a8c7375c4112df9a17078dbcd3a9fe643a614858b649036c85393e0e7d021bc99ce9e1215e448bbb02",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "sealed_hex": "4e80819bb1ba1057e094ea6c1f98a157981b20268eecb76fa05d8faaa66b1d9e19fd5bd07378a3653bf44a4ad8ca191b1bcceee7429db4beb4f82697b10f60aa0c87c733dd0972390de79e7dd216d936da2060059312d2e06f201e6d6015b1f7710b9116222fc6399a9cb0bd87282aedb97ec0cc62",
+      "content_text": "aleph test epoch 1",
+      "roster": {
+        "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "node": "019b4f2a-7c00-7000-8000-000000000005",
+        "owner": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+        "epoch": 0,
+        "members": [
+          {
+            "person": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "role": "edit",
+            "since": "2026-12-23T10:00:00Z"
+          },
+          {
+            "person": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+            "role": "view",
+            "since": "2026-12-23T10:05:00Z"
+          }
+        ]
+      },
+      "removals": [],
+      "expect": "bad-seal"
+    },
+    {
+      "name": "record-changed-byte",
+      "says": "Ana’s update with one sealed byte changed.",
+      "signed": {
+        "change": {
+          "v": 1,
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "digest": "8b1ea42d570338974f7d29c19990fe751f0d2733e1d1725fc2dd219f79de797d",
+          "epoch": 0,
+          "kind": "update",
+          "peer": "12345678901234567890"
+        },
+        "sig": "7d07dde2d5b333d2c070ab781bfcf8f479118b6d79bc69a8c7375c4112df9a17078dbcd3a9fe643a614858b649036c85393e0e7d021bc99ce9e1215e448bbb02",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "sealed_hex": "4e80819bb1ba1057e094ea6c1f98a157981b20268fecb76fa05d8faaa66b1d9e19fd5bd07378a3653bf44a4ad8ca191b1bcceee7429db4beb4f82697b10f60aa0c87c733dd0972390de79e7dd216d936da2060059312d2e06f201e6d6015b1f7710b9116222fc6399a9cb0bd87282aedb97ec0cc62",
+      "content_text": "aleph test epoch 0",
+      "roster": {
+        "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "node": "019b4f2a-7c00-7000-8000-000000000005",
+        "owner": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+        "epoch": 0,
+        "members": [
+          {
+            "person": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "role": "edit",
+            "since": "2026-12-23T10:00:00Z"
+          },
+          {
+            "person": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+            "role": "view",
+            "since": "2026-12-23T10:05:00Z"
+          }
+        ]
+      },
+      "removals": [],
+      "expect": "bad-digest"
+    },
+    {
+      "name": "record-resigned",
+      "says": "Ana’s desktop’s sealed bytes in an envelope her laptop signed.",
+      "signed": {
+        "change": {
+          "v": 1,
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "digest": "8b1ea42d570338974f7d29c19990fe751f0d2733e1d1725fc2dd219f79de797d",
+          "epoch": 0,
+          "kind": "update",
+          "peer": "12345678901234567890"
+        },
+        "sig": "9a5c9869873962590f0d6607182d9909c10f49867894b1ccc217b94bfce840286d2c26f4a5773dcacbf3ff2ed5255cf2ff7c7f8516f1d25038163183620eb906",
+        "signer": {
+          "device": "25f3a216640686fdbe15fcf28e363bc9289f4689c346b586ac85c2b3504841eb",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "25f3a216640686fdbe15fcf28e363bc9289f4689c346b586ac85c2b3504841eb",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "f55116a4b25008f969acab4e19177e0313f9830a3fa5f0e72edc7f82a4ee78a7066148e558d70d4d6f54b649beacd8bc005dcadd16042bd4b01bb0ca406ddf0b"
+          }
+        }
+      },
+      "sealed_hex": "4e80819bb1ba1057e094ea6c1f98a157981b20268eecb76fa05d8faaa66b1d9e19fd5bd07378a3653bf44a4ad8ca191b1bcceee7429db4beb4f82697b10f60aa0c87c733dd0972390de79e7dd216d936da2060059312d2e06f201e6d6015b1f7710b9116222fc6399a9cb0bd87282aedb97ec0cc62",
+      "content_text": "aleph test epoch 0",
+      "roster": {
+        "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "node": "019b4f2a-7c00-7000-8000-000000000005",
+        "owner": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+        "epoch": 0,
+        "members": [
+          {
+            "person": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "role": "edit",
+            "since": "2026-12-23T10:00:00Z"
+          },
+          {
+            "person": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+            "role": "view",
+            "since": "2026-12-23T10:05:00Z"
+          }
+        ]
+      },
+      "removals": [],
+      "expect": "bad-seal"
+    },
+    {
+      "name": "record-removed-device",
+      "says": "An update by Ana’s laptop, which Ana has removed.",
+      "signed": {
+        "change": {
+          "v": 1,
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "digest": "0f333a4c04b23202ea8afb192e46a697db680f06664589c56bf092b3ff6ece77",
+          "epoch": 0,
+          "kind": "update",
+          "peer": "12345678901234567890"
+        },
+        "sig": "1ca1c0e97ab72bfa462b504415ca380ee03f675eb72cdf11a1ba10640a4f838cec72222480d2edb7e937021d6c0d23c1004ac4e6691231aeb30d84d67b25e60e",
+        "signer": {
+          "device": "25f3a216640686fdbe15fcf28e363bc9289f4689c346b586ac85c2b3504841eb",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "25f3a216640686fdbe15fcf28e363bc9289f4689c346b586ac85c2b3504841eb",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "f55116a4b25008f969acab4e19177e0313f9830a3fa5f0e72edc7f82a4ee78a7066148e558d70d4d6f54b649beacd8bc005dcadd16042bd4b01bb0ca406ddf0b"
+          }
+        }
+      },
+      "sealed_hex": "a6dbaebd89a299b763837f9ec17a35ff3747dd2d36f0c8c4b1d5c018db592ef31164c914e458bd37aabc09b88007c218afdb88e67d34ac766e7f4448d9b3e9c43ecbe87606be94fca9db970d35a65b84e46fe63ec5ed2abce170643c924736adfc29a28f32ba31113d49943b7d28a43b3b7f41d993",
+      "content_text": "aleph test epoch 0",
+      "roster": {
+        "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "node": "019b4f2a-7c00-7000-8000-000000000005",
+        "owner": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+        "epoch": 0,
+        "members": [
+          {
+            "person": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "role": "edit",
+            "since": "2026-12-23T10:00:00Z"
+          },
+          {
+            "person": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+            "role": "view",
+            "since": "2026-12-23T10:05:00Z"
+          }
+        ]
+      },
+      "removals": [
+        {
+          "v": 1,
+          "purpose": "device-removal",
+          "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "subject": "25f3a216640686fdbe15fcf28e363bc9289f4689c346b586ac85c2b3504841eb",
+          "issued_at": "2026-12-20T09:00:00Z",
+          "sig": "e5fd6e83c9bf000ae02127167344fe62e0856f70717cdfd6be327b6715e9d5e420d3e89dda625e0f419bbe4f93a6be3b480c4a6f86cdae0b1cf724083c4c790c"
+        }
+      ],
+      "expect": "removed"
+    },
+    {
+      "name": "record-no-peer",
+      "says": "An envelope with no peer.",
+      "signed": {
+        "change": {
+          "v": 1,
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "digest": "8b1ea42d570338974f7d29c19990fe751f0d2733e1d1725fc2dd219f79de797d",
+          "epoch": 0,
+          "kind": "update"
+        },
+        "sig": "99b5d5497f24b5aaa468cdcf7c9a533ee069647656bb3d59ff3b0de2eb3de09a314f205e14eb28cbcb519f468d700f611a726feae7408e2f25b3f81e9757130c",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "sealed_hex": "4e80819bb1ba1057e094ea6c1f98a157981b20268eecb76fa05d8faaa66b1d9e19fd5bd07378a3653bf44a4ad8ca191b1bcceee7429db4beb4f82697b10f60aa0c87c733dd0972390de79e7dd216d936da2060059312d2e06f201e6d6015b1f7710b9116222fc6399a9cb0bd87282aedb97ec0cc62",
+      "content_text": "aleph test epoch 0",
+      "roster": {
+        "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "node": "019b4f2a-7c00-7000-8000-000000000005",
+        "owner": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+        "epoch": 0,
+        "members": [
+          {
+            "person": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "role": "edit",
+            "since": "2026-12-23T10:00:00Z"
+          },
+          {
+            "person": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+            "role": "view",
+            "since": "2026-12-23T10:05:00Z"
+          }
+        ]
+      },
+      "removals": [],
+      "expect": "malformed"
+    },
+    {
+      "name": "record-other-room",
+      "says": "Ana’s update, checked against a roster of Cai’s room.",
+      "signed": {
+        "change": {
+          "v": 1,
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "digest": "8b1ea42d570338974f7d29c19990fe751f0d2733e1d1725fc2dd219f79de797d",
+          "epoch": 0,
+          "kind": "update",
+          "peer": "12345678901234567890"
+        },
+        "sig": "7d07dde2d5b333d2c070ab781bfcf8f479118b6d79bc69a8c7375c4112df9a17078dbcd3a9fe643a614858b649036c85393e0e7d021bc99ce9e1215e448bbb02",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "sealed_hex": "4e80819bb1ba1057e094ea6c1f98a157981b20268eecb76fa05d8faaa66b1d9e19fd5bd07378a3653bf44a4ad8ca191b1bcceee7429db4beb4f82697b10f60aa0c87c733dd0972390de79e7dd216d936da2060059312d2e06f201e6d6015b1f7710b9116222fc6399a9cb0bd87282aedb97ec0cc62",
+      "content_text": "aleph test epoch 0",
+      "roster": {
+        "room": "a30af0934b9e3264080ba42e1225819df295d8281e5d391b1089b0f6792e7d4a",
+        "node": "019b4f2a-7c00-7000-8000-000000000005",
+        "owner": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+        "epoch": 0,
+        "members": [
+          {
+            "person": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "role": "edit",
+            "since": "2026-12-23T10:00:00Z"
+          },
+          {
+            "person": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+            "role": "view",
+            "since": "2026-12-23T10:05:00Z"
+          }
+        ]
+      },
+      "removals": [],
+      "expect": "wrong-room"
+    },
+    {
+      "name": "record-stranger",
+      "says": "An update by Cai, who is no member.",
+      "signed": {
+        "change": {
+          "v": 1,
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "author": "a30af0934b9e3264080ba42e1225819df295d8281e5d391b1089b0f6792e7d4a",
+          "digest": "f45806cd19e5b645260a0d4fc8df07c4c2ea35aa3c72b6869e9d4291af229837",
+          "epoch": 0,
+          "kind": "update",
+          "peer": "12345678901234567890"
+        },
+        "sig": "0d5aff55f1217d141688a78b72a6b8bac84b32b77b9f1cae3d0b74d85f1b5cb2c8573b81c8068ef616c380b148e74842d70941b2cd0bf3f45c190353cc6d640d",
+        "signer": {
+          "device": "1c42d0db383f3477b0a9e4027d281fa016bdfcd30118aa106e333a3f12a72513",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "a30af0934b9e3264080ba42e1225819df295d8281e5d391b1089b0f6792e7d4a",
+            "subject": "1c42d0db383f3477b0a9e4027d281fa016bdfcd30118aa106e333a3f12a72513",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "53824c84d40dbadd009085c07cb528d72300c8b3932cddfa66cee41d662450f992fd688a0c0aba888df6fe583e3e767b04082fad98bd408d9ccea4595947b10a"
+          }
+        }
+      },
+      "sealed_hex": "b0453a297fba6f7eb1acdff3c8e6146607cc4cebdbca974dc6436faa08c5ca56b13be553b04300d87f73c72ebc2b7ca1f63c7db37b531c0ad63a9d599bd34ac00349d4e6a2505901c95a0505d9355cb117085fb4ceb733cc62ca6cc2fe241de91e03961e772ec5c6456d17ead44e77b777a3769bca",
+      "content_text": "aleph test epoch 0",
+      "roster": {
+        "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "node": "019b4f2a-7c00-7000-8000-000000000005",
+        "owner": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+        "epoch": 0,
+        "members": [
+          {
+            "person": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "role": "edit",
+            "since": "2026-12-23T10:00:00Z"
+          },
+          {
+            "person": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+            "role": "view",
+            "since": "2026-12-23T10:05:00Z"
+          }
+        ]
+      },
+      "removals": [],
+      "expect": "not-member"
+    },
+    {
+      "name": "record-viewer",
+      "says": "An update by Bea, who can view.",
+      "signed": {
+        "change": {
+          "v": 1,
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "author": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "digest": "1282e111e9e02994b7e96e873d7eef87e93548b4835dea60d0b35b97696a79e5",
+          "epoch": 0,
+          "kind": "update",
+          "peer": "12345678901234567890"
+        },
+        "sig": "82ffd90dc34a3af6e6b6dfc9a7bf5efd6112f77414a0d4b11822824f52a0055c9ea9384ef915fbf78e7e9396437ae33e3744a220a3c9b9e31945459354af3701",
+        "signer": {
+          "device": "93fb5e76bcee14c56f1c66007bbbbfe0dc2fe8c8717f4bb2c9310210ace58656",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+            "subject": "93fb5e76bcee14c56f1c66007bbbbfe0dc2fe8c8717f4bb2c9310210ace58656",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "e125c611833941c54a6e70878dbaebf6b94654df67fb102c8f621ceb6927f66d2832503868250d37ea8425d64d6a31ef55aedd7237d74bd46f6c138aa3c9d50e"
+          }
+        }
+      },
+      "sealed_hex": "beff66f9f08bd54c7ddfbfd630c3a7ba39872b772991062c505148b49448295775eaf6ab058823944e5d611c1b80a81e7a16394aeade60d580f69d2b4f5b197b414e4c4313777d146d186ceb40fd2c6c3ae9a4ee050274ded49f0c85c4abb822de401f66bac169004434b7059ae5336484dd47c01e",
+      "content_text": "aleph test epoch 0",
+      "roster": {
+        "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "node": "019b4f2a-7c00-7000-8000-000000000005",
+        "owner": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+        "epoch": 0,
+        "members": [
+          {
+            "person": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "role": "edit",
+            "since": "2026-12-23T10:00:00Z"
+          },
+          {
+            "person": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+            "role": "view",
+            "since": "2026-12-23T10:05:00Z"
+          }
+        ]
+      },
+      "removals": [],
+      "expect": "not-editor"
+    },
+    {
+      "name": "record-stale",
+      "says": "Ana’s update at epoch 0, after epoch 1 started.",
+      "signed": {
+        "change": {
+          "v": 1,
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "digest": "8b1ea42d570338974f7d29c19990fe751f0d2733e1d1725fc2dd219f79de797d",
+          "epoch": 0,
+          "kind": "update",
+          "peer": "12345678901234567890"
+        },
+        "sig": "7d07dde2d5b333d2c070ab781bfcf8f479118b6d79bc69a8c7375c4112df9a17078dbcd3a9fe643a614858b649036c85393e0e7d021bc99ce9e1215e448bbb02",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "sealed_hex": "4e80819bb1ba1057e094ea6c1f98a157981b20268eecb76fa05d8faaa66b1d9e19fd5bd07378a3653bf44a4ad8ca191b1bcceee7429db4beb4f82697b10f60aa0c87c733dd0972390de79e7dd216d936da2060059312d2e06f201e6d6015b1f7710b9116222fc6399a9cb0bd87282aedb97ec0cc62",
+      "content_text": "aleph test epoch 0",
+      "roster": {
+        "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "node": "019b4f2a-7c00-7000-8000-000000000005",
+        "owner": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+        "epoch": 1,
+        "members": [
+          {
+            "person": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "role": "edit",
+            "since": "2026-12-23T10:00:00Z"
+          },
+          {
+            "person": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+            "role": "view",
+            "since": "2026-12-23T10:05:00Z"
+          }
+        ]
+      },
+      "removals": [],
+      "expect": "stale-epoch"
+    },
+    {
+      "name": "record-ahead",
+      "says": "An update at epoch 1, while the roster is at epoch 0.",
+      "signed": {
+        "change": {
+          "v": 1,
+          "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+          "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+          "digest": "f3c880845c6e72115847e4b9d7ca5bab9a2469543574b5af60e4a7a230925db9",
+          "epoch": 1,
+          "kind": "update",
+          "peer": "12345678901234567890"
+        },
+        "sig": "c97a742378140c527a463d71aa1e1a2145d1811cf55d336a02b91722d6562298865f80442c2f27bd697e0e84401b2c9bc567252fdcccadb152a79e2fb014fb05",
+        "signer": {
+          "device": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "subject": "a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "8ee7a885388b565c88bb4fccf77f5af0a208fd73cfdc209032bd7aea2d9a3077acfada444d1652271e5f84f0e2c792043e10929382ae3fe0ee381ca67ee8c700"
+          }
+        }
+      },
+      "sealed_hex": "0cb523145bce56670dad1733433b022201b5391b9e1a4c115f2eea663781cc985b153c948575d260d9d235a0d800a6d25cdb10eb86221ec0fa8d924de2efc484f3b6ecaf092017c45cbfaa4a77edc5eb1aaa6e7afdf61462adb64ca2ec57f4398e93ca5e05c0f9af7e35f4b2ce7aea04c63b480689",
+      "content_text": "aleph test epoch 1",
+      "roster": {
+        "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "node": "019b4f2a-7c00-7000-8000-000000000005",
+        "owner": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+        "epoch": 0,
+        "members": [
+          {
+            "person": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+            "role": "edit",
+            "since": "2026-12-23T10:00:00Z"
+          },
+          {
+            "person": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+            "role": "view",
+            "since": "2026-12-23T10:05:00Z"
+          }
+        ]
+      },
+      "removals": [],
+      "expect": "unknown-epoch"
+    }
+  ],
+  "hellos": [
+    {
+      "name": "hello",
+      "says": "Bea’s laptop answers the relay’s challenge.",
+      "hello": {
+        "hello": {
+          "v": 1,
+          "challenge": "62c2f9f828086248e9340814b1e26497d307a0ecd1f4c63bb0f41d5f9e1ca0db",
+          "relay": "wss://relay.example"
+        },
+        "sig": "128d2b33dd04661cccc13befd23601b72f7ea2915aa39a559b997457ad49c4684e0d203449539c8b63ecaeb0d47c9257690e8dd01672ed33cb53872693348c06",
+        "signer": {
+          "device": "93fb5e76bcee14c56f1c66007bbbbfe0dc2fe8c8717f4bb2c9310210ace58656",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+            "subject": "93fb5e76bcee14c56f1c66007bbbbfe0dc2fe8c8717f4bb2c9310210ace58656",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "e125c611833941c54a6e70878dbaebf6b94654df67fb102c8f621ceb6927f66d2832503868250d37ea8425d64d6a31ef55aedd7237d74bd46f6c138aa3c9d50e"
+          }
+        }
+      },
+      "challenge": "62c2f9f828086248e9340814b1e26497d307a0ecd1f4c63bb0f41d5f9e1ca0db",
+      "relay": "wss://relay.example",
+      "removals": [],
+      "expect": "ok",
+      "person": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4"
+    },
+    {
+      "name": "hello-other-challenge",
+      "says": "The hello, checked against another challenge.",
+      "hello": {
+        "hello": {
+          "v": 1,
+          "challenge": "62c2f9f828086248e9340814b1e26497d307a0ecd1f4c63bb0f41d5f9e1ca0db",
+          "relay": "wss://relay.example"
+        },
+        "sig": "128d2b33dd04661cccc13befd23601b72f7ea2915aa39a559b997457ad49c4684e0d203449539c8b63ecaeb0d47c9257690e8dd01672ed33cb53872693348c06",
+        "signer": {
+          "device": "93fb5e76bcee14c56f1c66007bbbbfe0dc2fe8c8717f4bb2c9310210ace58656",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+            "subject": "93fb5e76bcee14c56f1c66007bbbbfe0dc2fe8c8717f4bb2c9310210ace58656",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "e125c611833941c54a6e70878dbaebf6b94654df67fb102c8f621ceb6927f66d2832503868250d37ea8425d64d6a31ef55aedd7237d74bd46f6c138aa3c9d50e"
+          }
+        }
+      },
+      "challenge": "842ed8014bcf16ac1918180ea803a8cadd4ccfe02d4b5205601f4eb575c5e5c4",
+      "relay": "wss://relay.example",
+      "removals": [],
+      "expect": "bad-hello"
+    },
+    {
+      "name": "hello-other-relay",
+      "says": "The hello, checked by another relay.",
+      "hello": {
+        "hello": {
+          "v": 1,
+          "challenge": "62c2f9f828086248e9340814b1e26497d307a0ecd1f4c63bb0f41d5f9e1ca0db",
+          "relay": "wss://relay.example"
+        },
+        "sig": "128d2b33dd04661cccc13befd23601b72f7ea2915aa39a559b997457ad49c4684e0d203449539c8b63ecaeb0d47c9257690e8dd01672ed33cb53872693348c06",
+        "signer": {
+          "device": "93fb5e76bcee14c56f1c66007bbbbfe0dc2fe8c8717f4bb2c9310210ace58656",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+            "subject": "93fb5e76bcee14c56f1c66007bbbbfe0dc2fe8c8717f4bb2c9310210ace58656",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "e125c611833941c54a6e70878dbaebf6b94654df67fb102c8f621ceb6927f66d2832503868250d37ea8425d64d6a31ef55aedd7237d74bd46f6c138aa3c9d50e"
+          }
+        }
+      },
+      "challenge": "62c2f9f828086248e9340814b1e26497d307a0ecd1f4c63bb0f41d5f9e1ca0db",
+      "relay": "wss://other.example",
+      "removals": [],
+      "expect": "bad-hello"
+    },
+    {
+      "name": "hello-removed",
+      "says": "A hello by Bea’s laptop, which Bea has removed.",
+      "hello": {
+        "hello": {
+          "v": 1,
+          "challenge": "62c2f9f828086248e9340814b1e26497d307a0ecd1f4c63bb0f41d5f9e1ca0db",
+          "relay": "wss://relay.example"
+        },
+        "sig": "128d2b33dd04661cccc13befd23601b72f7ea2915aa39a559b997457ad49c4684e0d203449539c8b63ecaeb0d47c9257690e8dd01672ed33cb53872693348c06",
+        "signer": {
+          "device": "93fb5e76bcee14c56f1c66007bbbbfe0dc2fe8c8717f4bb2c9310210ace58656",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+            "subject": "93fb5e76bcee14c56f1c66007bbbbfe0dc2fe8c8717f4bb2c9310210ace58656",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "e125c611833941c54a6e70878dbaebf6b94654df67fb102c8f621ceb6927f66d2832503868250d37ea8425d64d6a31ef55aedd7237d74bd46f6c138aa3c9d50e"
+          }
+        }
+      },
+      "challenge": "62c2f9f828086248e9340814b1e26497d307a0ecd1f4c63bb0f41d5f9e1ca0db",
+      "relay": "wss://relay.example",
+      "removals": [
+        {
+          "v": 1,
+          "purpose": "device-removal",
+          "issuer": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+          "subject": "93fb5e76bcee14c56f1c66007bbbbfe0dc2fe8c8717f4bb2c9310210ace58656",
+          "issued_at": "2026-12-20T09:00:00Z",
+          "sig": "2ed824ea7fa83fc9c6fd96000db4d84044f01ab263087f48ebb1ed02c3cf6988021d6c96e9e0271be337dcfa2678098944935fb9485f7c1c5b2b4a1f958f5d0d"
+        }
+      ],
+      "expect": "removed"
+    },
+    {
+      "name": "hello-malformed",
+      "says": "A hello whose challenge is short.",
+      "hello": {
+        "hello": {
+          "v": 1,
+          "challenge": "ab",
+          "relay": "wss://relay.example"
+        },
+        "sig": "128d2b33dd04661cccc13befd23601b72f7ea2915aa39a559b997457ad49c4684e0d203449539c8b63ecaeb0d47c9257690e8dd01672ed33cb53872693348c06",
+        "signer": {
+          "device": "93fb5e76bcee14c56f1c66007bbbbfe0dc2fe8c8717f4bb2c9310210ace58656",
+          "statement": {
+            "v": 1,
+            "purpose": "device",
+            "issuer": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+            "subject": "93fb5e76bcee14c56f1c66007bbbbfe0dc2fe8c8717f4bb2c9310210ace58656",
+            "issued_at": "2026-12-01T09:00:00Z",
+            "sig": "e125c611833941c54a6e70878dbaebf6b94654df67fb102c8f621ceb6927f66d2832503868250d37ea8425d64d6a31ef55aedd7237d74bd46f6c138aa3c9d50e"
+          }
+        }
+      },
+      "challenge": "62c2f9f828086248e9340814b1e26497d307a0ecd1f4c63bb0f41d5f9e1ca0db",
+      "relay": "wss://relay.example",
+      "removals": [],
+      "expect": "malformed"
+    }
+  ]
+}

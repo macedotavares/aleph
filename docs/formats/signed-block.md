@@ -438,6 +438,20 @@ grant.
 | `author`          | 64 lowercase hex characters                        | The person whose change it is. |
 | `digest`          | 64 lowercase hex characters                        | The SHA-256 of the bytes.      |
 
+A shared node's record ([shared-node.md](shared-node.md)) adds three optional fields.
+A reader that doesn't know them keeps and verifies them with the rest, as it does every
+field it doesn't know, so the format's version stays `1`. A reader that knows them holds
+each one to its form where it is given, and answers `malformed` for one out of form.
+
+| Field of `change` | Type and encoding                                | Holds                                                                                      |
+| ----------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| `epoch`           | an integer from 0                                | The epoch of the room's content key the bytes are sealed under.                            |
+| `kind`            | `update` or `checkpoint`                         | The author's own operations, or a snapshot of the whole shared node.                       |
+| `peer`            | a 64-bit number in decimal, with no leading zero | The Loro peer whose operations an update holds, as text because a peer id is 64 bits wide. |
+
+For a record the bytes are sealed, and `digest` is the SHA-256 of the sealed bytes, so a
+relay checks the envelope without reading what it carries.
+
 The bytes themselves stay outside the signed body, so megabytes of them never go
 through the canonical JSON. `sig` is the device's signature under the purpose
 `change`, and `signer` is the same proof a block carries. The rules for numbers
@@ -462,7 +476,8 @@ The check takes the envelope, the bytes and the removals. It runs in this order.
 1. The value is an object whose `change` is an object with an integer `v`
    (`malformed`).
 2. `change.v` is `1` (`unknown-version`).
-3. The shape is right and `change` has a canonical form (`malformed`).
+3. The shape is right, `epoch`, `kind` and `peer` are of their forms where they are
+   given, and `change` has a canonical form (`malformed`).
 4. The signature is checked against its proof as in step 4 of a block's check,
    with the purpose `change` (`bad-statement`, `wrong-device`, `bad-signature`,
    `removed`).
@@ -471,7 +486,8 @@ The check takes the envelope, the bytes and the removals. It runs in this order.
 6. The SHA-256 of the bytes equals `change.digest` (`bad-digest`).
 
 A change that passes answers with its `author` and the `device`. Whether that
-person may write to that room isn't asked here. `signChange` runs this check on
+person may write to that room isn't asked here: for a shared node's record, the
+record's check in [shared-node.md](shared-node.md) asks it of the room's roster. `signChange` runs this check on
 what it made and throws when a reader would refuse it.
 
 ## The profile card
@@ -618,7 +634,8 @@ produce the same ones.
   author's latest card, takes names and requests to unpublish, and limits the
   size of a block. It does not take a change yet.
 - **The relay (phase 4's first slice).** It carries a shared node's changes and
-  frames a change's envelope with its bytes.
+  frames a change's envelope with its bytes. The keys, the room's documents and the
+  sealed record it carries are in [shared-node.md](shared-node.md).
 - **Files (a stage after N4).** The files a block's `content` names are uploaded
   and served by nothing yet.
 - **Publishing and unpublishing (N4).** It turns a row of the workspace into a
@@ -630,6 +647,7 @@ produce the same ones.
 - **Reading other people's blocks (N5).** It settles what a mention of another
   author's block looks like, and what a pinned copy shows when its signer's
   computer was removed afterwards.
-- **Shared nodes (phase 4).** The key of a shared node and who holds it, how a
-  grant is taken back, the grant that lets a person write to a room, and the
-  co-signature that lets a person stand behind a block's fingerprint.
+- **Shared nodes (phase 4).** The key of a shared node, who holds it and the grant
+  that lets a person write to a room are in [shared-node.md](shared-node.md). How a
+  publishing grant is taken back, and the co-signature that lets a person stand
+  behind a block's fingerprint, are still to come.

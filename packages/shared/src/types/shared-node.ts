@@ -1,4 +1,5 @@
 import type { PublicKeyHex, SignatureHex, SignerProof, Statement } from './identity.js'
+import type { ChangeRefusal, SignedProfile } from './published.js'
 import type { TagColorName } from './tag-color.js'
 
 // A shared node (docs/plans/shared-node.md): a node and everything under it,
@@ -143,6 +144,64 @@ export interface Roster {
   epoch: number
   members: RosterMember[]
 }
+
+/** The purposes of a room's control documents: four the node's key signs, two a member's device signs. */
+export type ControlPurpose = 'room-open' | 'member-grant' | 'member-removal' | 'epoch' | 'member-leave' | 'wrap'
+
+/**
+ * Why a control document was refused: its shape (`malformed`), another room
+ * than the one asked about (`wrong-room`), its signature, its device's proof
+ * (N1's reasons), or a leave signed for another person (`wrong-person`).
+ */
+export type ControlRefusal = 'malformed' | 'wrong-room' | 'bad-statement' | 'wrong-device' | 'bad-signature' | 'removed' | 'wrong-person'
+/**
+ * The answer of a control document's check. `person` and `device` name who
+ * signed a leave or a wrap, and are null for what the node's key signs.
+ */
+export type ControlCheck =
+  | { ok: true; purpose: ControlPurpose; person: PublicKeyHex | null; device: PublicKeyHex | null }
+  | { ok: false; reason: ControlRefusal }
+
+/**
+ * Why a request to join was refused: its shape, another room or invitation
+ * than the one it is checked against, its signature and its device's proof,
+ * a request signed for another person, a proof the invitation's secret didn't
+ * make, or a name card that doesn't open or isn't the person's.
+ */
+export type JoinRefusal =
+  | 'malformed'
+  | 'wrong-room'
+  | 'wrong-invite'
+  | 'bad-statement'
+  | 'wrong-device'
+  | 'bad-signature'
+  | 'removed'
+  | 'wrong-person'
+  | 'bad-proof'
+  | 'bad-card'
+/** The answer of a request's check: the person asking, their device and their opened card. */
+export type JoinCheck = { ok: true; person: PublicKeyHex; device: PublicKeyHex; card: SignedProfile } | { ok: false; reason: JoinRefusal }
+
+/**
+ * Why a record was refused (D29): the change check's own reasons, then a
+ * record for another room, an author who isn't a member or can only view, an
+ * epoch older or newer than the room's at the record's place, and sealed bytes
+ * that don't open under the epoch's key.
+ */
+export type RecordRefusal = ChangeRefusal | 'wrong-room' | 'not-member' | 'not-editor' | 'stale-epoch' | 'unknown-epoch' | 'bad-seal'
+/** What a record that passes says of itself. */
+export interface RecordFacts {
+  author: PublicKeyHex
+  device: PublicKeyHex
+  epoch: number
+  kind: 'update' | 'checkpoint'
+  /** The Loro peer, as a decimal string. */
+  peer: string
+}
+/** The answer of a record's check, which needs no key: what the relay asks. */
+export type RecordCheck = ({ ok: true } & RecordFacts) | { ok: false; reason: RecordRefusal }
+/** The answer of a record's opening: every check of `RecordCheck`, then the bytes the seal held. */
+export type OpenedRecord = ({ ok: true; bytes: Uint8Array } & RecordFacts) | { ok: false; reason: RecordRefusal }
 
 /**
  * `.aleph/shared/<the node's block id>.json` (D9): what a load can't rebuild

@@ -1,7 +1,8 @@
 export { checkActsFor } from './acts-for.js'
 export { codeKey, makeRequest, proofHolds, sealHolds, sealOf, verifyRequest } from './approval.js'
 export { canonicalJson } from './canonical-json.js'
-export { checkSignedChange, signChange } from './change.js'
+export { boxKeyOf, boxSeedOf, openWrap, wrapFor } from './box.js'
+export { checkSignedChange, signChange, type ChangeInput } from './change.js'
 export {
   checkSignedHandleClaim,
   checkSignedHandleRelease,
@@ -14,8 +15,38 @@ export { instanceVectorProblems, type InstanceVectors } from './instance-vector-
 export { newSeed, publicKeyOf, SEED_BYTES, signBytes, verifyBytes } from './keys.js'
 export { checkSignedProfile, laterProfile, makeProfile, signProfile } from './profile.js'
 export { isListWord, randomWords, requestWordOf, seedOf, wordsOf, type SeedFailure } from './recovery.js'
+export {
+  checkRecord,
+  EPOCH_KEY_BYTES,
+  newEpochKey,
+  openChange,
+  openFrom,
+  sealChange,
+  sealFor,
+  type RecordInput,
+  type RecordKnown,
+  type SealPlace,
+} from './sealed-change.js'
 export { Secret } from './secret.js'
 export { isPublicKey, signingBytes, stampOf, timeOf } from './shapes.js'
+export {
+  checkControl,
+  checkJoinRequest,
+  checkRelayHello,
+  makeEpoch,
+  makeJoinRequest,
+  makeMemberGrant,
+  makeMemberLeave,
+  makeMemberRemoval,
+  makeRelayHello,
+  makeRoomOpen,
+  makeWrap,
+  openKeyWrap,
+  roleOf,
+  rosterOf,
+  type Invitation,
+  type WrapInput,
+} from './shared-node.js'
 export { checkSignedBlock, fingerprintOf, publishedBlock, signBlock } from './signed-block.js'
 export { checkSigned, makeDeviceStatement, makeHolder, makePublishGrant, makeRemoval, signAs, verifyStatement, type DeviceSigned } from './statements.js'
 export { vectorProblems, type SignedBlockVectors } from './vector-check.js'

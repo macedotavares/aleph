@@ -1,0 +1,406 @@
+import { createHmac, hkdfSync, randomBytes, timingSafeEqual } from 'node:crypto'
+import {
+  EPOCH_PURPOSE,
+  JOIN_REQUEST_PURPOSE,
+  MEMBER_GRANT_PURPOSE,
+  MEMBER_LEAVE_PURPOSE,
+  MEMBER_REMOVAL_PURPOSE,
+  RELAY_HELLO_PURPOSE,
+  relayClientMessageProblems,
+  ROOM_OPEN_PURPOSE,
+  WRAP_PURPOSE,
+  type ControlCheck,
+  type ControlPurpose,
+  type DeviceRemoval,
+  type EpochDoc,
+  type HelloCheck,
+  type InviteLink,
+  type JoinCheck,
+  type JoinRequest,
+  type JoinRequestBody,
+  type KeyWrap,
+  type KeyWrapBody,
+  type MemberGrant,
+  type MemberLeave,
+  type MemberRemoval,
+  type MemberRole,
+  type PublicKeyHex,
+  type RelayHello,
+  type RoomOpen,
+  type Roster,
+  type RosterMember,
+  type SignatureHex,
+  type SignedProfile,
+  type SignerProof,
+} from '@aleph/shared'
+import { NONCE_BYTES, openWith, openWrap, sealWith, wrapFor, wrapWith } from './box.js'
+import { canonicalJson } from './canonical-json.js'
+import { publicKeyOf, signBytes } from './keys.js'
+import { checkSignedProfile } from './profile.js'
+import { bodyOf, isPublicKey, isRecord, PURPOSES, signingBytes, stampOf, timeOf, verifiesUnder } from './shapes.js'
+import { checkSigned, signAs } from './statements.js'
+
+// A shared node's room (docs/formats/shared-node.md, D22 to D26 and D32): the documents its
+// control log holds, which the node's key or a member's device signs, the request to join by
+// an invitation, the roster those documents leave, and a device's hello to a relay. Every
+// check never throws, because each document arrives from anyone.
+
+/** What N1's checks need of a reader: the device removals it knows. */
+interface Known {
+  removals: readonly DeviceRemoval[]
+}
+
+const SECRET_HEX = /^[0-9a-f]{64}$/
+const JOIN_PROOF_INFO = Buffer.from('aleph-join-proof-v1', 'utf8')
+const JOIN_CARD_INFO = Buffer.from('aleph-join-card-v1', 'utf8')
+
+// The documents the node's key signs.
+
+/** A document the node's key signs: the fields given, its key as `issuer`, the time, and the key's signature of all of it. */
+function signedByNode<T extends { purpose: string }>(
+  nodeSeed: Uint8Array,
+  fields: T,
+  at: number,
+): T & { v: 1; issuer: PublicKeyHex; issued_at: string; sig: SignatureHex } {
+  const body = { v: 1 as const, ...fields, issuer: publicKeyOf(nodeSeed), issued_at: stampOf(at) }
+  return { ...body, sig: signBytes(nodeSeed, signingBytes(fields.purpose, body)) }
+}
+
+/** Throws unless `doc` passes `checkControl` for the room its node's key names, so a maker never hands out what a reader refuses. */
+function checked<T extends object>(maker: string, doc: T, room: PublicKeyHex, known: Known = { removals: [] }): T {
+  const check = checkControl(doc, room, known)
+  if (!check.ok) throw new Error(`${maker}: a reader would refuse the document (${check.reason}).`)
+  return doc
+}
+
+/**
+ * The room's first document (D22): the node's key opens the room it names, for the shared
+ * node's block `node`, with `owner` as the person who shared it and holds its key (D23).
+ */
+export function makeRoomOpen(nodeSeed: Uint8Array, input: { owner: PublicKeyHex; node: string; at: number }): RoomOpen {
+  const doc: RoomOpen = signedByNode(nodeSeed, { purpose: ROOM_OPEN_PURPOSE, subject: input.owner, node: input.node }, input.at)
+  return checked('makeRoomOpen', doc, doc.issuer)
+}
+
+/** The node's key makes `person` a member who may `role` (D24). */
+export function makeMemberGrant(nodeSeed: Uint8Array, input: { person: PublicKeyHex; role: MemberRole; at: number }): MemberGrant {
+  const doc: MemberGrant = signedByNode(nodeSeed, { purpose: MEMBER_GRANT_PURPOSE, subject: input.person, role: input.role }, input.at)
+  return checked('makeMemberGrant', doc, doc.issuer)
+}
+
+/** The node's key takes `person`'s membership back (D24). */
+export function makeMemberRemoval(nodeSeed: Uint8Array, input: { person: PublicKeyHex; at: number }): MemberRemoval {
+  const doc: MemberRemoval = signedByNode(nodeSeed, { purpose: MEMBER_REMOVAL_PURPOSE, subject: input.person }, input.at)
+  return checked('makeMemberRemoval', doc, doc.issuer)
+}
+
+/** The node's key starts epoch `epoch`, from 1, with a new content key (D27). */
+export function makeEpoch(nodeSeed: Uint8Array, input: { epoch: number; at: number }): EpochDoc {
+  const doc: EpochDoc = signedByNode(nodeSeed, { purpose: EPOCH_PURPOSE, epoch: input.epoch }, input.at)
+  return checked('makeEpoch', doc, doc.issuer)
+}
+
+// The documents a member's device signs.
+
+/** The person who vouches for a signer's device. */
+const personOf = (signer: SignerProof): PublicKeyHex => signer.statement.issuer
+
+/** A member's device leaves `room` for its person, signed with the device's seed (D24). */
+export function makeMemberLeave(input: { room: PublicKeyHex; at: number }, deviceSeed: Uint8Array, signer: SignerProof): MemberLeave {
+  const leave = { v: 1 as const, room: input.room, person: personOf(signer), left_at: stampOf(input.at) }
+  return checked('makeMemberLeave', { leave, sig: signAs(MEMBER_LEAVE_PURPOSE, leave, deviceSeed), signer }, input.room)
+}
+
+/** What a wrap says of the key it holds: for whom, and for which epoch of which room. */
+export interface WrapInput {
+  room: PublicKeyHex
+  to: PublicKeyHex
+  kind: 'person' | 'device'
+  epoch: number
+}
+
+/** `makeWrap` with the box made already, for the vectors' fixed boxes. */
+function wrapDocument(input: WrapInput, box: Uint8Array, deviceSeed: Uint8Array, signer: SignerProof): KeyWrap {
+  const wrap: KeyWrapBody = { v: 1, room: input.room, to: input.to, kind: input.kind, epoch: input.epoch, box: Buffer.from(box).toString('base64') }
+  return checked('makeWrap', { wrap, sig: signAs(WRAP_PURPOSE, wrap, deviceSeed), signer }, input.room)
+}
+
+/** `makeWrap` with the box's one-time secret and nonce given, for the vectors. Exported from no index. */
+export function makeWrapWith(
+  input: WrapInput & { epochKey: Uint8Array },
+  deviceSeed: Uint8Array,
+  signer: SignerProof,
+  fixed: { oneTime: Uint8Array; nonce: Uint8Array },
+): KeyWrap {
+  return wrapDocument(input, wrapWith(input.to, input.epochKey, fixed.oneTime, fixed.nonce), deviceSeed, signer)
+}
+
+/**
+ * The content key of `input.epoch` wrapped for the ed25519 key `input.to`, a person's or a
+ * device's (D25), signed by the device that wraps it: the owner's, or any member's that holds
+ * the key (D26).
+ */
+export function makeWrap(input: WrapInput & { epochKey: Uint8Array }, deviceSeed: Uint8Array, signer: SignerProof): KeyWrap {
+  return wrapDocument(input, wrapFor(input.to, input.epochKey), deviceSeed, signer)
+}
+
+/** The content key a wrap holds, opened with the seed of the key it names as `to`, or null. Checks no signature: `checkControl` does. Never throws. */
+export function openKeyWrap(wrap: unknown, seed: Uint8Array): Uint8Array | null {
+  if (!isRecord(wrap) || !isRecord(wrap.wrap) || typeof wrap.wrap.box !== 'string') return null
+  return openWrap(seed, new Uint8Array(Buffer.from(wrap.wrap.box, 'base64')))
+}
+
+// The check of a control document.
+
+/** The room a control document names: its `issuer` for what the node's key signs, its body's `room` for a leave or a wrap. */
+function roomNamed(doc: Record<string, unknown>): unknown {
+  if (isRecord(doc.leave)) return doc.leave.room
+  if (isRecord(doc.wrap)) return doc.wrap.room
+  return doc.issuer
+}
+
+/** The device-signed check of a leave or a wrap, with the leave's person held to the signer's. */
+function deviceControl(doc: Record<string, unknown>, known: Known): ControlCheck {
+  const leaving = isRecord(doc.leave)
+  const body = leaving ? doc.leave : doc.wrap
+  const purpose: ControlPurpose = leaving ? MEMBER_LEAVE_PURPOSE : WRAP_PURPOSE
+  const signed = checkSigned({ purpose, body, sig: doc.sig as SignatureHex, signer: doc.signer as SignerProof }, known.removals)
+  if (!signed.ok) return signed
+  if (leaving && isRecord(body) && body.person !== signed.person) return { ok: false, reason: 'wrong-person' }
+  return { ok: true, purpose, person: signed.person, device: (doc.signer as SignerProof).device }
+}
+
+/**
+ * Whether `doc` is one of `room`'s control documents, and who signed it. The checks run in this
+ * order, and the first that fails gives the answer:
+ * 1. its shape is a control document's, as the relay's format writes one (`malformed`);
+ * 2. the room it names is `room` (`wrong-room`);
+ * 3. for what the node's key signs (the open, a grant, a removal, an epoch), the signature of
+ *    every field but `sig` verifies under `room` for the document's purpose (`bad-signature`);
+ * 4. for a leave or a wrap, N1's `checkSigned` passes for the purpose `member-leave` or `wrap`,
+ *    with `known.removals`, and its reason comes back as it is; a leave's `person` is the
+ *    person who vouches for the device (`wrong-person`).
+ * Whether a leave's or a wrap's person is a member is the roster's to say, not this check's.
+ */
+export function checkControl(doc: unknown, room: PublicKeyHex, known: Known): ControlCheck {
+  if (!isRecord(doc)) return { ok: false, reason: 'malformed' }
+  const named = roomNamed(doc)
+  const own = isPublicKey(named) ? named : room
+  if (relayClientMessageProblems({ type: 'put-control', id: 0, room: own, control: doc }).length > 0) return { ok: false, reason: 'malformed' }
+  if (named !== room) return { ok: false, reason: 'wrong-room' }
+  if (isRecord(doc.leave) || isRecord(doc.wrap)) return deviceControl(doc, known)
+  const purpose = doc.purpose as ControlPurpose
+  if (!verifiesUnder(room, purpose, bodyOf(doc, 'sig'), doc.sig)) return { ok: false, reason: 'bad-signature' }
+  return { ok: true, purpose, person: null, device: null }
+}
+
+// The roster.
+
+/** Where a person's membership stands after the documents read so far: the time and stamp of the one that holds, and the role it gives, null for none. */
+interface Standing {
+  at: number
+  stamp: string
+  role: MemberRole | null
+}
+
+/** Of two documents of one time for one person, the one that holds ranks lower: a removal or a leave, then `view`, then `edit`. */
+const rankOf = (role: MemberRole | null): number => (role === null ? 0 : role === 'view' ? 1 : 2)
+
+function stand(standings: Map<PublicKeyHex, Standing>, person: unknown, stamp: unknown, role: MemberRole | null): void {
+  const at = timeOf(stamp)
+  if (!isPublicKey(person) || at === null) return
+  const held = standings.get(person)
+  if (held !== undefined && (held.at > at || (held.at === at && rankOf(held.role) <= rankOf(role)))) return
+  standings.set(person, { at, stamp: String(stamp), role })
+}
+
+/** What one checked document changes in the standings, or in the epoch, which it answers. */
+function applyControl(doc: Record<string, unknown>, purpose: ControlPurpose, standings: Map<PublicKeyHex, Standing>, epoch: number): number {
+  if (purpose === MEMBER_GRANT_PURPOSE) stand(standings, doc.subject, doc.issued_at, doc.role as MemberRole)
+  else if (purpose === MEMBER_REMOVAL_PURPOSE) stand(standings, doc.subject, doc.issued_at, null)
+  else if (purpose === MEMBER_LEAVE_PURPOSE && isRecord(doc.leave)) stand(standings, doc.leave.person, doc.leave.left_at, null)
+  else if (purpose === EPOCH_PURPOSE && typeof doc.epoch === 'number') return Math.max(epoch, doc.epoch)
+  return epoch
+}
+
+/**
+ * Who `room`'s members are after `controls`, in the relay's order (D24), or null when the first
+ * document is not an open of `room` that passes `checkControl`. The open makes its `subject` the
+ * owner and a member with `edit`, at its own time. Then, for each person, of the grants, the
+ * removals and the leaves that pass `checkControl` with `known.removals`, the latest time holds:
+ * a removal's and a grant's `issued_at`, a leave's `left_at`. At one time a removal or a leave
+ * holds over a grant, and of two grants `view` holds over `edit`, so the answer is the same in
+ * every order. A document that fails its check, and a second open, change nothing. The epoch
+ * is the highest an epoch document started, 0 for none. Members come owner first, then by the
+ * time their membership holds from, then by key.
+ */
+export function rosterOf(room: PublicKeyHex, controls: readonly unknown[], known: Known): Roster | null {
+  const [first, ...rest] = controls
+  const opened = checkControl(first, room, known)
+  if (!opened.ok || opened.purpose !== ROOM_OPEN_PURPOSE) return null
+  const open = first as RoomOpen
+  const standings = new Map<PublicKeyHex, Standing>()
+  stand(standings, open.subject, open.issued_at, 'edit')
+  let epoch = 0
+  for (const doc of rest) {
+    const check = checkControl(doc, room, known)
+    if (check.ok) epoch = applyControl(doc as Record<string, unknown>, check.purpose, standings, epoch)
+  }
+  const members: RosterMember[] = []
+  for (const [person, { role, stamp }] of standings) if (role !== null) members.push({ person, role, since: stamp })
+  const owner = open.subject
+  members.sort(
+    (a, b) => Number(b.person === owner) - Number(a.person === owner) || (timeOf(a.since) ?? 0) - (timeOf(b.since) ?? 0) || (a.person < b.person ? -1 : 1),
+  )
+  return { room, node: open.node, owner, epoch, members }
+}
+
+/** What `person` may do in the room the roster describes, or null when they are no member. */
+export function roleOf(roster: Roster, person: PublicKeyHex): MemberRole | null {
+  return roster.members.find((member) => member.person === person)?.role ?? null
+}
+
+// The request to join by an invitation.
+
+/** What a request to join is made with and checked against: the room, the invitation's id and its secret, from the link (D32). */
+export type Invitation = Pick<InviteLink, 'node' | 'invite' | 'secret'>
+
+/**
+ * The two keys an invitation's secret gives in its room: HKDF-SHA256 of the secret's 32 bytes,
+ * salted with the room's 32 bytes, for `aleph-join-proof-v1` (the proof's HMAC) and for
+ * `aleph-join-card-v1` (the card's seal). Null for a secret or a room out of form.
+ */
+function invitationKeys(link: Invitation): { proof: Uint8Array; card: Uint8Array } | null {
+  if (typeof link.secret !== 'string' || !SECRET_HEX.test(link.secret) || !isPublicKey(link.node)) return null
+  const secret = Buffer.from(link.secret, 'hex')
+  const salt = Buffer.from(link.node, 'hex')
+  const keys = {
+    proof: new Uint8Array(hkdfSync('sha256', secret, salt, JOIN_PROOF_INFO, 32)),
+    card: new Uint8Array(hkdfSync('sha256', secret, salt, JOIN_CARD_INFO, 32)),
+  }
+  secret.fill(0)
+  return keys
+}
+
+/** The request's proof: the HMAC-SHA256, under the invitation's proof key, of the signing bytes of the body without `proof`, for `join-request-proof`. */
+function proofOf(body: object, key: Uint8Array): string {
+  return createHmac('sha256', key).update(signingBytes(PURPOSES.joinProof, body)).digest('hex')
+}
+
+/** The proof a request's body without `proof` takes under `link`'s secret, for the vectors' forged cases. Exported from no index. */
+export function joinProofOf(unproved: object, link: Invitation): string {
+  const keys = invitationKeys(link)
+  if (keys === null) throw new Error('joinProofOf: an invitation is a room’s key and a secret of 64 lowercase hex characters.')
+  return proofOf(unproved, keys.proof)
+}
+
+/** `makeJoinRequest` with the card's nonce given, for the vectors. Exported from no index. */
+export function makeJoinRequestWith(
+  input: { link: Invitation; card: SignedProfile; at: number },
+  deviceSeed: Uint8Array,
+  signer: SignerProof,
+  nonce: Uint8Array,
+): JoinRequest {
+  const { link, card, at } = input
+  const keys = invitationKeys(link)
+  if (keys === null) throw new Error('makeJoinRequest: an invitation is a room’s key and a secret of 64 lowercase hex characters.')
+  const person = personOf(signer)
+  if (card.profile.author !== person) throw new Error('makeJoinRequest: the card is not the person’s who asks.')
+  const sealedCard = Buffer.from(sealWith(keys.card, nonce, new TextEncoder().encode(canonicalJson(card)))).toString('base64')
+  const unproved = { v: 1 as const, room: link.node, invite: link.invite, person, card: sealedCard, requested_at: stampOf(at) }
+  const request: JoinRequestBody = { ...unproved, proof: proofOf(unproved, keys.proof) }
+  const signed: JoinRequest = { request, sig: signAs(JOIN_REQUEST_PURPOSE, request, deviceSeed), signer }
+  const check = checkJoinRequest(signed, link, { removals: [] })
+  if (!check.ok) throw new Error(`makeJoinRequest: the owner would refuse the request (${check.reason}).`)
+  return signed
+}
+
+/**
+ * A request to join the room `input.link.node` by its invitation (D32), signed by the asking
+ * person's device. Its `proof` is an HMAC that only the link's secret makes, and its `card` is
+ * the person's signed profile card, as its canonical JSON, sealed with AES-256-GCM under a key
+ * the secret gives, so the relay reads no name (D30). Throws when the card is not the person's.
+ */
+export function makeJoinRequest(input: { link: Invitation; card: SignedProfile; at: number }, deviceSeed: Uint8Array, signer: SignerProof): JoinRequest {
+  return makeJoinRequestWith(input, deviceSeed, signer, new Uint8Array(randomBytes(NONCE_BYTES)))
+}
+
+/** Whether a written HMAC equals the expected one, compared in constant time. */
+function sameHmac(written: unknown, expected: string): boolean {
+  return typeof written === 'string' && SECRET_HEX.test(written) && timingSafeEqual(Buffer.from(written, 'hex'), Buffer.from(expected, 'hex'))
+}
+
+/** The card a request carries, opened and checked as the person's, or null. */
+function cardOf(sealed: unknown, key: Uint8Array, person: PublicKeyHex, known: Known): SignedProfile | null {
+  if (typeof sealed !== 'string') return null
+  const bytes = openWith(key, new Uint8Array(Buffer.from(sealed, 'base64')))
+  if (bytes === null) return null
+  let card: unknown
+  try {
+    card = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
+  } catch {
+    // why: bytes that are no JSON text hold no card, and the request arrives from anyone.
+    return null
+  }
+  const check = checkSignedProfile(card, known)
+  return check.ok && check.author === person ? (card as SignedProfile) : null
+}
+
+/**
+ * Whether `value` is a request to join by the invitation `link`, and who asks. The owner's Aleph
+ * runs it before it grants and wraps (D32). The checks run in this order, and the first that
+ * fails gives the answer:
+ * 1. its shape is a request's, as the relay's format writes one (`malformed`);
+ * 2. its room is the link's node (`wrong-room`), and its invitation the link's (`wrong-invite`);
+ * 3. N1's `checkSigned` passes for the purpose `join-request`, with `known.removals`, and its
+ *    reason comes back as it is; `person` is the person who vouches for the device (`wrong-person`);
+ * 4. its `proof` is the HMAC the link's secret makes (`bad-proof`);
+ * 5. its `card` opens under the secret's key, and is a card of `person` that passes
+ *    `checkSignedProfile` (`bad-card`).
+ * Whether the invitation is used already or older than seven days (D33) is the owner's to know.
+ */
+export function checkJoinRequest(value: unknown, link: Invitation, known: Known): JoinCheck {
+  if (!isRecord(value) || !isRecord(value.request)) return { ok: false, reason: 'malformed' }
+  const request = value.request
+  const own = isPublicKey(request.room) ? request.room : link.node
+  if (relayClientMessageProblems({ type: 'knock', id: 0, room: own, request: value }).length > 0) return { ok: false, reason: 'malformed' }
+  if (request.room !== link.node) return { ok: false, reason: 'wrong-room' }
+  if (request.invite !== link.invite) return { ok: false, reason: 'wrong-invite' }
+  const signed = checkSigned(
+    { purpose: JOIN_REQUEST_PURPOSE, body: request, sig: value.sig as SignatureHex, signer: value.signer as SignerProof },
+    known.removals,
+  )
+  if (!signed.ok) return signed
+  if (request.person !== signed.person) return { ok: false, reason: 'wrong-person' }
+  const keys = invitationKeys(link)
+  if (keys === null || !sameHmac(request.proof, proofOf(bodyOf(request, 'proof'), keys.proof))) return { ok: false, reason: 'bad-proof' }
+  const card = cardOf(request.card, keys.card, signed.person, known)
+  if (card === null) return { ok: false, reason: 'bad-card' }
+  return { ok: true, person: signed.person, device: (value.signer as SignerProof).device, card }
+}
+
+// A device's hello to a relay.
+
+/** A device's hello to the relay at `relay`, which signs the relay's `challenge` under `relay-hello`. */
+export function makeRelayHello(input: { challenge: string; relay: string }, deviceSeed: Uint8Array, signer: SignerProof): RelayHello {
+  const hello = { v: 1 as const, challenge: input.challenge, relay: input.relay }
+  const signed: RelayHello = { hello, sig: signAs(RELAY_HELLO_PURPOSE, hello, deviceSeed), signer }
+  const check = checkRelayHello(signed, input, { removals: [] })
+  if (!check.ok) throw new Error(`makeRelayHello: the relay would refuse the hello (${check.reason}).`)
+  return signed
+}
+
+/**
+ * Whether `value` is a hello to this relay for this connection, and whose device sent it. The
+ * checks run in this order: its shape (`malformed`), its challenge and its relay's address the
+ * ones `expected` names (`bad-hello`), then N1's `checkSigned` for the purpose `relay-hello`,
+ * with `known.removals`, whose reason comes back as it is.
+ */
+export function checkRelayHello(value: unknown, expected: { challenge: string; relay: string }, known: Known): HelloCheck {
+  if (!isRecord(value) || relayClientMessageProblems({ type: 'hello', hello: value }).length > 0) return { ok: false, reason: 'malformed' }
+  const hello = value.hello as Record<string, unknown>
+  if (hello.challenge !== expected.challenge || hello.relay !== expected.relay) return { ok: false, reason: 'bad-hello' }
+  const signed = checkSigned({ purpose: RELAY_HELLO_PURPOSE, body: hello, sig: value.sig as SignatureHex, signer: value.signer as SignerProof }, known.removals)
+  if (!signed.ok) return signed
+  return { ok: true, person: signed.person, device: (value.signer as SignerProof).device }
+}

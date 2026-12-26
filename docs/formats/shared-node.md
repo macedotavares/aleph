@@ -1,0 +1,273 @@
+# The shared node
+
+What a shared node is on the wire: its keys, the documents its room's control log
+holds, the roster those documents leave, the sealed box that carries a content key to
+each member, the sealed record that carries Loro's bytes, the request to join by an
+invitation, and a device's hello to a relay. It is written so that someone can build a
+second implementation from this text, together with [identity.md](identity.md), which
+holds the keys, the statements, the removals and the signing rule, and
+[signed-block.md](signed-block.md), which holds the canonical form and a change's
+envelope.
+
+The first implementation is `packages/identity` (`box.ts`, `shared-node.ts`,
+`sealed-change.ts`), which this document calls the reference code. The types are in
+`packages/shared/src/types/shared-node.ts` and `types/relay.ts`, and the shape checks
+that need no key are in `packages/shared/src/relay-format.ts`. The relay that carries
+a room is `packages/relay`. The plan that made these choices is
+`docs/plans/shared-node.md`, whose decisions are cited here as D20 to D33.
+
+Every example here is invented and comes from the test vectors, so its keys and
+signatures are real.
+
+## The keys
+
+| Key                               | What it is                                                                                                                       | Who holds it                                                                                 |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| The node's key                    | An ed25519 key pair made when a node is first shared (D22). Its public half, as 64 lowercase hex characters, is the room's name. | The owner, the person who shared the node (D23).                                             |
+| A person's key and a device's key | The keys of [identity.md](identity.md).                                                                                          | Each person and each computer.                                                               |
+| A content key                     | 32 random bytes, one for each epoch. Epoch 0 starts with the room, and each epoch document starts the next (D27).                | Every member, through a wrap of it for their person key and for each of their devices (D25). |
+
+A wrap is made for a person's or a device's ed25519 key, converted to an X25519 key, so
+no key of a new kind is needed.
+
+- **The X25519 public key of an ed25519 public key** is the Montgomery coordinate
+  u = (1 + y) / (1 − y) mod p, with p = 2^255 − 19, where y is the Edwards coordinate
+  the key writes: its 32 bytes read as a little-endian number with the top bit
+  cleared (RFC 7748, section 4.1). The reference code refuses a key whose y is not
+  below p, a key that is no point of the curve (RFC 8032, section 5.1.3), and the
+  point whose y is 1. A key made from a seed always converts. u is written as 32
+  little-endian bytes.
+- **The X25519 secret of a seed** is the first 32 bytes of the SHA-512 of the seed,
+  clamped as RFC 7748 clamps a scalar: the lowest three bits of byte 0 cleared, the top
+  bit of byte 31 cleared and its second bit set. It is the scalar the seed's ed25519
+  key is made from, so its X25519 public key is the conversion above.
+
+Bea's key `1afea65b…cbf4` converts to the X25519 key
+`9a36d34978beac6d148aa23efc839b760366030815bac332677120011f2f7775`.
+
+## The seal
+
+Everything sealed here is AES-256-GCM with a 12-byte nonce, a 16-byte tag and no
+additional data, written as the nonce, then the ciphertext, then the tag. A key is
+never used twice with one nonce: a wrap's key is used once, and a record's key belongs
+to one device, which draws its nonce at random.
+
+### A wrap of a content key (D25)
+
+1. Draw a one-time X25519 key pair.
+2. Work out the X25519 secret it shares with the recipient's X25519 key (the
+   conversion of the recipient's ed25519 key).
+3. The wrap's key is HKDF-SHA256 of that shared secret, with the salt the one-time
+   public key (32 bytes) followed by the recipient's X25519 key (32 bytes), the info
+   the UTF-8 of `aleph-wrap-v1`, and a length of 32 bytes.
+4. Seal the content key under it with a random nonce.
+
+The box is the one-time public key (32 bytes) followed by the seal, so a box of a
+content key is 32 + 12 + 32 + 16 = 92 bytes. Whoever holds the recipient's seed opens
+it: the seed's X25519 secret and the box's first 32 bytes give the same shared secret.
+A shared secret of all zeros, which only a key of small order gives, is refused.
+
+### A record and a presence update (D21)
+
+The key a device seals under in one room and epoch is HKDF-SHA256 of the epoch's
+content key, with the salt the room's 32 bytes (its name read as hex), the info the
+UTF-8 of `aleph-seal-v1` followed by the device's 32-byte public key, and a length of 32
+bytes. The device draws a random nonce for each seal. A record re-signed by another
+device no longer opens, because the reader opens it under the key of the device that
+signed the envelope. A presence update (D18) is sealed the same way, and the relay
+names its device from the hello of the connection it came on.
+
+## The room's control log
+
+A room's control log holds six kinds of document, numbered by the relay in the order it
+stored them. Four are statements of the node's key, with
+`{ v, purpose, issuer, …, issued_at, sig }`, where `issuer` is the node's key and `sig`
+its signature, under the signing rule of [identity.md](identity.md), of every field but
+`sig`. Two are signed by a member's device, as `{ <body>, sig, signer }`, where `signer`
+is the device's proof and the body names the room.
+
+| Document       | Purpose          | Signed by                                                    | Fields beside the common ones                                                                                                 | Says                                                       |
+| -------------- | ---------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Room open      | `room-open`      | the node's key                                               | `subject`, the owner's person key; `node`, the shared node's block id                                                         | This room is open, for this node, and this person owns it. |
+| Member grant   | `member-grant`   | the node's key                                               | `subject`, a person key; `role`, `edit` or `view`                                                                             | This person is a member, with this role.                   |
+| Member removal | `member-removal` | the node's key                                               | `subject`, a person key                                                                                                       | This person is no longer a member.                         |
+| Epoch          | `epoch`          | the node's key                                               | `epoch`, an integer from 1 (no `subject`)                                                                                     | A new content key starts here.                             |
+| Leave          | `member-leave`   | a device of the person leaving                               | `leave: { v, room, person, left_at }`                                                                                         | This person leaves the room.                               |
+| Wrap           | `wrap`           | the owner's device, or any member's that holds the key (D26) | `wrap: { v, room, to, kind, epoch, box }`, where `kind` is `person` or `device` and `box` is the box above in standard base64 | Here is epoch `epoch`'s content key, for the key `to`.     |
+
+The node's key signed this grant, which makes Bea a member who can edit:
+
+```json
+{
+  "v": 1,
+  "purpose": "member-grant",
+  "subject": "1afea65b22d7384e860438900729145b3512413ea610f9b3ad213997962bcbf4",
+  "role": "edit",
+  "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+  "issued_at": "2026-12-23T10:05:00Z",
+  "sig": "537e0f5fb123907d0da759b64f23300814ffc8a72870186ccd0471c62c2a622e43345f165cd28e6beb7a5ba7cba7dcf6ec3be542cb5e12486a4667745bf2700c"
+}
+```
+
+A device never signs under `room-open`, `member-grant`, `member-removal` or `epoch`, and
+a reader refuses a device's signature under any of them, as it refuses one under the
+person's purposes. A device signs `member-leave`, `wrap`, `join-request` and
+`relay-hello`. The HMAC of a request to join is made for `join-request-proof`, which is
+reserved too.
+
+### The check of a control document
+
+The check takes the document, the room it is asked about and the removals the reader
+knows. It runs in this order, and the first step that fails gives the answer.
+
+1. The shape is a control document's, as `relay-format.ts` writes one (`malformed`).
+2. The room the document names (its `issuer`, or its body's `room`) is the room asked
+   about (`wrong-room`).
+3. For a document of the node's key, the signature verifies under the room's key for the
+   document's purpose (`bad-signature`).
+4. For a leave or a wrap, the device's signature is checked against its proof as in step
+   4 of a block's check in [signed-block.md](signed-block.md), with the purpose
+   `member-leave` or `wrap` (`bad-statement`, `wrong-device`, `bad-signature`,
+   `removed`), and a leave's `person` is the person who vouches for the device
+   (`wrong-person`).
+
+A document that passes answers with its purpose and, for a leave or a wrap, the person
+and the device that signed it. Whether that person is a member is the roster's to say.
+
+## The roster (D24)
+
+The roster is what a room's control log says about its members, read in the relay's
+order. A reader works it out again at the place of each record, from the control
+documents numbered before it.
+
+1. The first document is a room open of the room that passes its check, or the room has
+   no roster. Its `subject` is the owner, a member with `edit` from the open's
+   `issued_at`. A second open changes nothing.
+2. Every grant, removal and leave that passes its check is a claim about one person at
+   one time: a grant's and a removal's `issued_at`, a leave's `left_at`. For each
+   person, the claim with the latest time holds.
+3. At one time, a removal or a leave holds over a grant, and of two grants `view` holds
+   over `edit`. The roster is then the same in every order of the documents.
+4. A person whose holding claim is a grant is a member, with its role and, as `since`,
+   its time. A person whose holding claim is a removal or a leave is not.
+5. The epoch is the highest an epoch document started, or 0.
+
+The members are listed owner first, then by `since`, then by key. A device removal makes
+every signature of its device count for nothing, a leave's among them, so a leave signed
+by a device that was removed afterwards no longer ends its person's membership.
+
+## A record
+
+A record is a change's envelope ([signed-block.md](signed-block.md), A change's
+envelope) over sealed bytes, with three fields beside N2's four. The digest is the
+SHA-256 of the sealed bytes, so the relay checks a record without reading it.
+
+| Field of `change` | Type and encoding                                | Holds                                                                   |
+| ----------------- | ------------------------------------------------ | ----------------------------------------------------------------------- |
+| `room`            | the room's name, 64 lowercase hex characters     | The room.                                                               |
+| `epoch`           | an integer from 0                                | The epoch of the content key the bytes are sealed under.                |
+| `kind`            | `update` or `checkpoint`                         | The author's own operations, or a snapshot of the whole document (D28). |
+| `peer`            | a 64-bit number in decimal, with no leading zero | The Loro peer whose operations an update holds.                         |
+
+This is the body of an update by Ana's desktop at epoch 0:
+
+```json
+{
+  "v": 1,
+  "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+  "author": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+  "digest": "8b1ea42d570338974f7d29c19990fe751f0d2733e1d1725fc2dd219f79de797d",
+  "epoch": 0,
+  "kind": "update",
+  "peer": "12345678901234567890"
+}
+```
+
+The check of a record takes the envelope, the sealed bytes, the removals and the roster
+at the record's place, and needs no key. It runs in this order.
+
+1. The change's check of [signed-block.md](signed-block.md), whose reasons come back as
+   they are. It holds `epoch`, `kind` and `peer` to their forms where they are given.
+2. The body carries all three (`malformed`).
+3. Its room is the roster's (`wrong-room`).
+4. Its author is on the roster (`not-member`) with `edit` (`not-editor`).
+5. Its epoch is the roster's. An older one is `stale-epoch` (D27), and a newer one is
+   `unknown-epoch`.
+
+A member then opens the sealed bytes with the content key of the record's epoch, under
+the key of the device that signed the envelope. A seal that doesn't open is `bad-seal`.
+D29's last check, that every operation in the bytes belongs to the peer the record
+names, reads Loro's bytes and is the member's app's.
+
+## The request to join (D32)
+
+An invitation link names the relay, the room, an invitation's id (32 lowercase hex
+characters) and a secret (64 lowercase hex characters, 32 bytes). The secret gives two
+keys, each HKDF-SHA256 of its 32 bytes with the salt the room's 32 bytes and a length of
+32 bytes: the proof's key, for the info `aleph-join-proof-v1`, and the card's key, for
+the info `aleph-join-card-v1`.
+
+The request is `{ request, sig, signer }`, signed by a device of the person asking under
+`join-request`. Its body is `{ v, room, invite, person, card, requested_at, proof }`:
+
+- `card` is the person's signed profile card ([signed-block.md](signed-block.md), The
+  profile card), as the UTF-8 of its canonical JSON, sealed under the card's key with a
+  random nonce, in standard base64. The relay reads no name (D30).
+- `proof` is the HMAC-SHA256, under the proof's key, of the signing bytes of the body
+  without `proof`, for the purpose `join-request-proof`, as 64 lowercase hex characters.
+
+The owner's Aleph checks a request against the invitation it made, in this order.
+
+1. The shape is a request's, as `relay-format.ts` writes one (`malformed`).
+2. Its room is the invitation's (`wrong-room`), and so is its invitation id
+   (`wrong-invite`).
+3. The device's signature is checked against its proof, with the purpose
+   `join-request` (`bad-statement`, `wrong-device`, `bad-signature`, `removed`), and
+   `person` is the person who vouches for the device (`wrong-person`).
+4. The proof is the one the invitation's secret makes, compared in constant time
+   (`bad-proof`).
+5. The card opens under the card's key, and it is a card of `person` that passes the
+   card's check (`bad-card`).
+
+Whether the invitation was used already, or is older than seven days (D33), is the
+owner's to know from what it kept of the invitation.
+
+## The hello
+
+A relay opens each connection with a challenge, 32 random bytes as 64 lowercase hex
+characters. The device answers `{ hello: { v, challenge, relay }, sig, signer }`,
+signed under `relay-hello`, where `relay` is the address the device reached the relay
+at, so the signature opens no other relay. The relay checks the shape (`malformed`),
+then that the challenge and the address are its own (`bad-hello`), then the device's
+signature against its proof, whose reasons come back as they are.
+
+## The test vectors
+
+`packages/shared/fixtures/shared-node-vectors.json` holds the cases, made from fixed
+texts. Its parties are those of `signed-block-vectors.json`: Ana (`ana`) owns the shared
+node whose key is `bookshops`, Bea is a member and Cai a stranger. A party's seed is the
+SHA-256 of its `seed_text`. Every other secret a case needs is the SHA-256 of a text in
+`texts`: `epoch0` and `epoch1` are content keys, and `invitation` and `other` are
+invitations' secrets. The boxes and seals were made with fixed nonces and one-time keys,
+which the file doesn't hold.
+
+| Member        | What a second implementation does with it                                                                                                                                                                                  |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `conversions` | For each party, compares the conversion of its public key with `x25519_public`, and the X25519 secret of its seed with `x25519_scalar`.                                                                                    |
+| `documents`   | Runs the check of a control document on `doc`, for `room`, with `removals`, and compares the verdict and, for a case that passes, `purpose` and `person`.                                                                  |
+| `rosters`     | Works out the roster of `controls` for `room`, with `removals`, and compares it with `expect`, null for none.                                                                                                              |
+| `wraps`       | Opens `wrap` with the seed of the party `opener`, and compares the bytes with the SHA-256 of `expect_text`, or expects nothing to open where it is null.                                                                   |
+| `joins`       | Runs the request's check on `request` against `invitation`, whose secret is the SHA-256 of `invitation_text`, and compares the verdict and, for a case that passes, `person` and `card_name`.                              |
+| `records`     | Runs the record's check on `signed` with the bytes of `sealed_hex`, against `roster` with `removals`, then opens it with the SHA-256 of `content_text`, and compares the verdict and, for a case that passes, `bytes_hex`. |
+| `hellos`      | Runs the hello's check on `hello` for `challenge` and `relay`, with `removals`, and compares the verdict and, for a case that passes, `person`.                                                                            |
+
+A second implementation checks the signatures and opens the boxes in the file. It
+doesn't have to produce the same ones.
+
+## Not yet
+
+- **Checkpoints' numbers.** A checkpoint says the number of the last record it covers
+  beside its envelope, in the relay's `put-record` message (`covers`), and the format of
+  that message is `relay-format.ts`'s.
+- **A publish grant's removal (SN7)** and the owner passing the node's key to another
+  member (SN4).

@@ -48,6 +48,11 @@ export interface RelayHello {
   signer: SignerProof
 }
 
+/** Why a device's hello to a relay was refused: its shape, another challenge or relay, or N1's reasons. */
+export type HelloRefusal = 'malformed' | 'bad-hello' | 'bad-statement' | 'wrong-device' | 'bad-signature' | 'removed'
+/** The answer of a hello's check: the person who vouches for the device, and the device. */
+export type HelloCheck = { ok: true; person: PublicKeyHex; device: PublicKeyHex } | { ok: false; reason: HelloRefusal }
+
 /** Why a relay refused: the change check's own reasons under their names, then the relay's. */
 export type RelayErrorCode =
   | ChangeRefusal

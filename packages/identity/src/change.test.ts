@@ -77,9 +77,39 @@ describe('checkSignedChange', () => {
   })
 
   it('keeps and verifies a field it doesn’t know', () => {
-    const body = { ...signed.change, kind: 'loro' }
+    const body = { ...signed.change, codec: 'loro' }
     expect(checkSignedChange(signedAsItStands(body), update, NONE)).toMatchObject({ ok: true, author: ANA })
-    expect(checkSignedChange({ ...signedAsItStands(body), change: { ...body, kind: 'other' } }, update, NONE)).toEqual({ ok: false, reason: 'bad-signature' })
+    expect(checkSignedChange({ ...signedAsItStands(body), change: { ...body, codec: 'other' } }, update, NONE)).toEqual({ ok: false, reason: 'bad-signature' })
+  })
+
+  it('signs and verifies a shared node’s record’s epoch, kind and peer, in the body the signature covers', () => {
+    const record = signChange(
+      { room: ROOM, author: ANA, bytes: update, epoch: 3, kind: 'checkpoint', peer: '18446744073709551615' },
+      anaDesktop,
+      anaDesktopProof,
+    )
+    expect(record.change).toEqual({ v: 1, room: ROOM, author: ANA, digest: sha256(update), epoch: 3, kind: 'checkpoint', peer: '18446744073709551615' })
+    expect(record.sig).toBe(signBytes(anaDesktop, signingBytes('change', record.change)))
+    expect(checkSignedChange(record, update, NONE)).toEqual({ ok: true, author: ANA, device: publicKeyOf(anaDesktop) })
+    for (const over of [{ epoch: 4 }, { kind: 'update' }, { peer: '1' }]) {
+      expect(checkSignedChange({ ...record, change: { ...record.change, ...over } }, update, NONE), JSON.stringify(over)).toEqual({
+        ok: false,
+        reason: 'bad-signature',
+      })
+    }
+  })
+
+  it.each([
+    ['an epoch below 0', { epoch: -1 }],
+    ['a fractional epoch', { epoch: 1.5 }],
+    ['an epoch as text', { epoch: '1' }],
+    ['a kind it doesn’t know', { kind: 'snapshot' }],
+    ['a peer with a leading zero', { peer: '042' }],
+    ['a peer past 64 bits', { peer: '18446744073709551616' }],
+    ['a peer as a number', { peer: 42 }],
+  ])('answers malformed for %s, even signed as it stands, and signChange refuses to write it', (_name, over) => {
+    expect(checkSignedChange(signedAsItStands({ ...signed.change, ...over }), update, NONE)).toEqual({ ok: false, reason: 'malformed' })
+    expect(() => signChange({ room: ROOM, author: ANA, bytes: update, ...(over as object) }, anaDesktop, anaDesktopProof)).toThrow('signChange: change.')
   })
 
   it.each([

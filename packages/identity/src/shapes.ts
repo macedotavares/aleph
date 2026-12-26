@@ -1,5 +1,14 @@
 import { createHash } from 'node:crypto'
-import { GRANT_PURPOSE, SIGNING_PREFIX, type DigestHex, type PublicKeyHex } from '@aleph/shared'
+import {
+  EPOCH_PURPOSE,
+  GRANT_PURPOSE,
+  MEMBER_GRANT_PURPOSE,
+  MEMBER_REMOVAL_PURPOSE,
+  ROOM_OPEN_PURPOSE,
+  SIGNING_PREFIX,
+  type DigestHex,
+  type PublicKeyHex,
+} from '@aleph/shared'
 import { canonicalJson } from './canonical-json.js'
 import { verifyBytes } from './keys.js'
 
@@ -7,7 +16,11 @@ import { verifyBytes } from './keys.js'
 // time stamps, and the shape checks a reader runs on a document that arrived from a file
 // anyone can write.
 
-/** The purposes of what no device's signature is: the person's statements, the publishing grant, the request, and the two HMACs. */
+/**
+ * The purposes of what no device's signature is: the person's statements, the publishing grant,
+ * the request, and the two HMACs; then the four documents a shared node's key signs (the room's
+ * open, a member's grant and removal, and an epoch) and the HMAC of a request to join.
+ */
 export const PURPOSES = {
   device: 'device',
   removal: 'device-removal',
@@ -16,6 +29,11 @@ export const PURPOSES = {
   request: 'device-request',
   proof: 'device-request-proof',
   seal: 'device-approval-seal',
+  roomOpen: ROOM_OPEN_PURPOSE,
+  memberGrant: MEMBER_GRANT_PURPOSE,
+  memberRemoval: MEMBER_REMOVAL_PURPOSE,
+  epoch: EPOCH_PURPOSE,
+  joinProof: 'join-request-proof',
 } as const
 
 /**
@@ -24,7 +42,9 @@ export const PURPOSES = {
  * Otherwise a device could sign a body shaped like a statement, and a reader that took the
  * check's answer as the person's word would be fooled. A block's purpose and a change's are not
  * reserved, and neither are the instance's three (`unpublish`, `handle`, `handle-release`),
- * because a device is what signs those, with `signAs`, and `checkSigned` reads them.
+ * because a device is what signs those, with `signAs`, and `checkSigned` reads them. Nor are
+ * the four a shared node's member devices sign (`member-leave`, `wrap`, `join-request` and
+ * `relay-hello`).
  */
 export const RESERVED_PURPOSES: ReadonlySet<string> = new Set<string>(Object.values(PURPOSES))
 
@@ -84,4 +104,28 @@ export function isPlainRecord(value: unknown): value is Record<string, unknown> 
 /** A copy of a document without the fields named, which is the body a signature or HMAC covers. */
 export function bodyOf(document: object, ...left: string[]): Record<string, unknown> {
   return Object.fromEntries(Object.entries(document).filter(([name]) => !left.includes(name)))
+}
+
+/** A Loro peer id: a 64-bit number, in decimal. */
+const PEER = /^(?:0|[1-9][0-9]{0,19})$/
+const PEER_MAX = 2n ** 64n - 1n
+
+/** Whether a value is a Loro peer id as a record writes one: a 64-bit number in decimal, with no leading zero. */
+export function isPeer(value: unknown): value is string {
+  return typeof value === 'string' && PEER.test(value) && BigInt(value) <= PEER_MAX
+}
+
+/**
+ * What is wrong with the three fields a shared node's record adds to a change's body (D20), each
+ * checked only when it is there: `epoch` an integer from 0, `kind` `update` or `checkpoint`, and
+ * `peer` a 64-bit number in decimal. N2's shape check lets them through as fields it doesn't
+ * know; a reader that knows them holds them to their form.
+ */
+export function recordFieldProblems(change: Record<string, unknown>): string[] {
+  const out: string[] = []
+  const { epoch, kind, peer } = change
+  if (epoch !== undefined && (typeof epoch !== 'number' || !Number.isSafeInteger(epoch) || epoch < 0)) out.push('change.epoch is not an integer from 0')
+  if (kind !== undefined && kind !== 'update' && kind !== 'checkpoint') out.push('change.kind is not update or checkpoint')
+  if (peer !== undefined && !isPeer(peer)) out.push('change.peer is not a 64-bit number in decimal')
+  return out
 }

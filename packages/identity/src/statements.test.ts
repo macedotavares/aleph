@@ -38,7 +38,21 @@ const LAPTOP = publicKeyOf(laptop)
 const DESKTOP = publicKeyOf(desktop)
 const APPROVED = '2026-12-23T10:15:00Z'
 // Written out here, so that a purpose dropped from the code's list fails a test.
-const RESERVED = ['device', 'device-removal', 'device-holder', 'publish-grant', 'device-request', 'device-request-proof', 'device-approval-seal']
+const RESERVED = [
+  'device',
+  'device-removal',
+  'device-holder',
+  'publish-grant',
+  'device-request',
+  'device-request-proof',
+  'device-approval-seal',
+  // A shared node's: the four documents its key signs, and the HMAC of a request to join.
+  'room-open',
+  'member-grant',
+  'member-removal',
+  'epoch',
+  'join-request-proof',
+]
 const REMOVED = '2026-12-23T11:00:00Z'
 
 const approval = makeDeviceStatement(ana, LAPTOP, at(APPROVED))

@@ -1,0 +1,142 @@
+import { createHash, createPrivateKey, createPublicKey } from 'node:crypto'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import type { ControlRefusal, HelloRefusal, JoinRefusal, RecordRefusal } from '@aleph/shared'
+import { describe, expect, it } from 'vitest'
+import { boxKeyOf, boxSeedOf } from './box.js'
+import { openChange } from './sealed-change.js'
+import { checkControl, checkJoinRequest, checkRelayHello, openKeyWrap, rosterOf } from './shared-node.js'
+import { buildSharedNodeVectors, type SharedNodeVectors } from './shared-node-vector-build.js'
+
+const FIXTURE = resolve(import.meta.dirname, '../../shared/fixtures/shared-node-vectors.json')
+
+// The one run that writes the file. Every other run holds the committed file to the builder, and each case to the code.
+if (process.env['ALEPH_WRITE_FIXTURES'] === '1') writeFileSync(FIXTURE, `${JSON.stringify(buildSharedNodeVectors(), null, 2)}\n`)
+
+const text = existsSync(FIXTURE) ? readFileSync(FIXTURE, 'utf8') : '{}'
+const committed = JSON.parse(text) as SharedNodeVectors
+
+/** The 32 bytes a fixed text stands for: its SHA-256, as every seed, content key and secret of the file is. */
+const bytesOf = (seedText: string): Uint8Array => new Uint8Array(createHash('sha256').update(seedText, 'utf8').digest())
+const hexOf = (bytes: Uint8Array): string => Buffer.from(bytes).toString('hex')
+const fromHex = (hex: string): Uint8Array => new Uint8Array(Buffer.from(hex, 'hex'))
+const seedOf = (party: string): Uint8Array => bytesOf(committed.parties[party]?.seed_text ?? '')
+const verdict = (answer: { ok: boolean; reason?: string }): string => (answer.ok ? 'ok' : String(answer.reason))
+
+/** The X25519 public key of a scalar, worked out by OpenSSL alone, as a check of the conversion that needs no BigInt. */
+function x25519PublicOf(scalar: Uint8Array): string {
+  const der = Buffer.concat([Buffer.from('302e020100300506032b656e04220420', 'hex'), scalar])
+  return createPublicKey(createPrivateKey({ key: der, format: 'der', type: 'pkcs8' }))
+    .export({ format: 'der', type: 'spki' })
+    .subarray(12)
+    .toString('hex')
+}
+
+describe('the committed shared-node vectors', () => {
+  it('are what the builder makes', () => {
+    expect(committed).toEqual(buildSharedNodeVectors())
+  })
+
+  it('hold 8 conversion, 15 document, 11 roster, 5 wrap, 9 join, 12 record and 5 hello cases, each with a name of its own', () => {
+    const groups = [committed.documents, committed.rosters, committed.wraps, committed.joins, committed.records, committed.hellos]
+    expect([committed.conversions.length, ...groups.map((group) => group.length)]).toEqual([8, 15, 11, 5, 9, 12, 5])
+    const names = groups.flat().map((vector) => vector.name)
+    expect(new Set(names).size).toBe(names.length)
+  })
+
+  it('refuse a document, a request, a record and a hello for every reason each has', () => {
+    // Records, so that a reason added to a type and to no case fails the typecheck or this test.
+    const control: Record<ControlRefusal, true> = {
+      malformed: true,
+      'wrong-room': true,
+      'bad-statement': true,
+      'wrong-device': true,
+      'bad-signature': true,
+      removed: true,
+      'wrong-person': true,
+    }
+    const join: Record<JoinRefusal, true> = {
+      malformed: true,
+      'wrong-room': true,
+      'wrong-invite': true,
+      'bad-statement': true,
+      'wrong-device': true,
+      'bad-signature': true,
+      removed: true,
+      'wrong-person': true,
+      'bad-proof': true,
+      'bad-card': true,
+    }
+    // The change check's own reasons are N2's vectors'; a record's adds these and repeats the two a record most often meets.
+    const record: Partial<Record<RecordRefusal, true>> = {
+      malformed: true,
+      removed: true,
+      'bad-digest': true,
+      'wrong-room': true,
+      'not-member': true,
+      'not-editor': true,
+      'stale-epoch': true,
+      'unknown-epoch': true,
+      'bad-seal': true,
+    }
+    const hello: Partial<Record<HelloRefusal, true>> = { malformed: true, 'bad-hello': true, removed: true }
+    const reasons = (group: Array<{ expect: unknown }>): string[] => [...new Set(group.map((vector) => String(vector.expect)))].sort()
+    expect(reasons(committed.documents)).toEqual([...Object.keys(control), 'ok'].sort())
+    // A join's bad-statement and wrong-device are N1's checks, shared with the documents' cases above.
+    expect(reasons(committed.joins)).toEqual([...Object.keys(join).filter((reason) => reason !== 'bad-statement' && reason !== 'wrong-device'), 'ok'].sort())
+    expect(reasons(committed.records)).toEqual([...Object.keys(record), 'ok'].sort())
+    expect(reasons(committed.hellos)).toEqual([...Object.keys(hello), 'ok'].sort())
+  })
+
+  it('name no member a key, a secret or a token, and hold no party’s seed and no secret a text stands for', () => {
+    expect(text).not.toMatch(/"[^"]*(key|secret|token)[^"]*"\s*:/i)
+    const texts = [...Object.values(committed.parties).map((party) => party.seed_text), ...Object.values(committed.texts)]
+    for (const seedText of texts) expect(text).not.toContain(hexOf(bytesOf(seedText)))
+  })
+})
+
+describe('each case, against this code', () => {
+  it.each(committed.conversions.map((vector) => [vector.party, vector] as const))('converts %s’s keys', (party, vector) => {
+    expect(hexOf(boxKeyOf(committed.parties[party]?.public ?? ''))).toBe(vector.x25519_public)
+    expect(hexOf(boxSeedOf(seedOf(party)))).toBe(vector.x25519_scalar)
+    expect(x25519PublicOf(fromHex(vector.x25519_scalar))).toBe(vector.x25519_public)
+  })
+
+  it.each(committed.documents.map((vector) => [vector.name, vector] as const))('checks the document %s', (_name, vector) => {
+    const answer = checkControl(vector.doc, vector.room, { removals: vector.removals })
+    const named = answer.ok ? { purpose: answer.purpose, person: answer.person } : {}
+    expect({ verdict: verdict(answer), ...named }).toEqual(
+      vector.expect === 'ok' ? { verdict: 'ok', purpose: vector.purpose, person: vector.person } : { verdict: vector.expect },
+    )
+  })
+
+  it.each(committed.rosters.map((vector) => [vector.name, vector] as const))('reads the roster %s', (_name, vector) => {
+    expect(rosterOf(vector.room, vector.controls, { removals: vector.removals })).toEqual(vector.expect)
+  })
+
+  it.each(committed.wraps.map((vector) => [vector.name, vector] as const))('opens the wrap %s', (_name, vector) => {
+    const opened = openKeyWrap(vector.wrap, seedOf(vector.opener))
+    expect(opened === null ? null : hexOf(opened)).toBe(vector.expect_text === null ? null : hexOf(bytesOf(vector.expect_text)))
+  })
+
+  it.each(committed.joins.map((vector) => [vector.name, vector] as const))('checks the request %s', (_name, vector) => {
+    const { node, invite, invitation_text: invitationText } = vector.invitation
+    const answer = checkJoinRequest(vector.request, { node, invite, secret: hexOf(bytesOf(invitationText)) }, { removals: vector.removals })
+    const named = answer.ok ? { person: answer.person, name: answer.card.profile.name } : {}
+    expect({ verdict: verdict(answer), ...named }).toEqual(
+      vector.expect === 'ok' ? { verdict: 'ok', person: vector.person, name: vector.card_name } : { verdict: vector.expect },
+    )
+  })
+
+  it.each(committed.records.map((vector) => [vector.name, vector] as const))('opens the record %s', (_name, vector) => {
+    const answer = openChange(vector.signed, fromHex(vector.sealed_hex), bytesOf(vector.content_text), { removals: vector.removals, roster: vector.roster })
+    const opened = answer.ok ? { bytes: hexOf(answer.bytes) } : {}
+    expect({ verdict: verdict(answer), ...opened }).toEqual(vector.expect === 'ok' ? { verdict: 'ok', bytes: vector.bytes_hex } : { verdict: vector.expect })
+  })
+
+  it.each(committed.hellos.map((vector) => [vector.name, vector] as const))('checks the hello %s', (_name, vector) => {
+    const answer = checkRelayHello(vector.hello, { challenge: vector.challenge, relay: vector.relay }, { removals: vector.removals })
+    const named = answer.ok ? { person: answer.person } : {}
+    expect({ verdict: verdict(answer), ...named }).toEqual(vector.expect === 'ok' ? { verdict: 'ok', person: vector.person } : { verdict: vector.expect })
+  })
+})
