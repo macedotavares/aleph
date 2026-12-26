@@ -1,14 +1,14 @@
 // The writer and the escapes take time in proportion to the text (#2024, #2029):
 // each shape here once sent it over the rest of the text again from
 // every place, so eight times the text took sixty-four times as long. Held by
-// the ratio of the two times, which a slow or loaded machine leaves as it is.
+// the ratio of the two times, which `timeRatio` keeps steady on a loaded machine.
 
 import { describe, expect, it } from 'vitest'
 import { escapeFormulaMarkup } from './formula/stored.js'
 import { textToContent, writeInline } from './org-inline.js'
 import { escapeOrgLabel } from './org-label.js'
 import { escapeLinkTarget } from './org-web-link.js'
-import { present } from './present.js'
+import { timeRatio } from './test-timing.js'
 
 const SHORT = 32 * 1024
 const LONG = 8 * SHORT
@@ -39,22 +39,10 @@ const SHAPES: ReadonlyArray<readonly [string, (length: number) => string, (text:
   ["a formula's text of links and spans", repeated('[[id:a][b]] *a* '), escapeFormulaMarkup],
 ]
 
-/** The middle of five runs' times, after one that warms the code up. */
-function timed(read: (text: string) => unknown, text: string): number {
-  read(text)
-  const times = Array.from({ length: 5 }, () => {
-    const start = performance.now()
-    read(text)
-    return performance.now() - start
-  }).sort((a, b) => a - b)
-  return present(times[2])
-}
-
 describe('the writer and the escapes take time in proportion to the text (#2024, #2029)', () => {
-  // A square at these lengths takes seconds a run, and six runs are made.
-  it.each(SHAPES)('%s', { timeout: 120_000 }, (_name, make, read) => {
-    const short = timed(read, make(SHORT))
-    const long = timed(read, make(LONG))
-    expect(long / short).toBeLessThan(MOST)
+  // "A formula never closed, typed" takes about 2 s of processor time for one read of the long text, and vitest's
+  // limit counts the wall clock: at a load of 44 the case took 7.6 s (#2072). The others end within 4 s.
+  it.each(SHAPES)('%s', { timeout: 20_000 }, (_name, make, read) => {
+    expect(timeRatio(read, make(SHORT), make(LONG))).toBeLessThan(MOST)
   })
 })
