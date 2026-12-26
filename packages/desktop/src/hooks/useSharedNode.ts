@@ -1,11 +1,14 @@
 // What a window shows of the shared nodes (docs/plans/shared-node.md, step
 // 8): which nodes are shared, for the rows' read model, and for one node its
-// members, its lock and whether this window's changes have reached the relay,
-// for the marks on its rows (`components/outline-item/SharedMarks.tsx`).
+// members, its lock and whether this computer's changes have reached the
+// relay, for the marks on its rows (`components/outline-item/SharedMarks.tsx`).
+// The main process counts the changes that wait, from the node's send queue,
+// and says they changed once the oldest has waited two seconds and each time
+// the count moves after that (`sharing/node-send.ts`).
 //
 // The window asks the main process for the shared nodes once, from the first
 // row on, and again each time it says they changed (a node shared, joined or
-// let go, a member added, the relay reached or lost). Where nothing is
+// let go, a member added, the relay reached or lost, a change waiting). Where nothing is
 // shared, or sharing is off, the answer is empty, and a row's one check is
 // that the set is empty (`sharedOf` in `lib/decoration.ts`). A member's name
 // is on their card in the node's document, which the window's copy holds
@@ -24,32 +27,19 @@ import { windowReplica, type SharedCaret, type SharedPeople, type SharedReplica 
 
 export type { SharedCaret, SharedReplica }
 
-/** How long a change waits before the "not yet sent" mark shows, in milliseconds (step 8's table). */
-export const UNSENT_SHOWS_MS = 2000
-
 const NOTHING_SHARED: ReadonlySet<string> = new Set()
 
-/** The changes this window sent to a node while the relay couldn't be reached: how many, and since when. */
-interface Unsent {
-  count: number
-  since: number
-}
-
-/** The shared nodes as the main process last answered, and this window's changes that wait. */
+/** The shared nodes as the main process last answered. */
 export class SharedNodesStore {
   private details = new Map<string, SharedNodeDetails>()
   private ids: ReadonlySet<string> = NOTHING_SHARED
-  private readonly unsent = new Map<string, Unsent>()
   private readonly listeners = new Set<() => void>()
   private stops: Array<() => void> = []
   private asking = false
   private again = false
   private version = 0
 
-  constructor(
-    private readonly source: SharedDetailsSource,
-    private readonly clock: () => number = Date.now,
-  ) {}
+  constructor(private readonly source: SharedDetailsSource) {}
 
   readonly subscribe = (listener: () => void): (() => void) => {
     if (this.stops.length === 0) this.start()
@@ -70,18 +60,10 @@ export class SharedNodesStore {
     return this.details.get(node)
   }
 
-  /** The changes this window sent to `node` that wait for the relay, and since when; null when none wait. */
-  unsentOf(node: string): Unsent | null {
-    return this.unsent.get(node) ?? null
-  }
-
   private start(): void {
     this.stops = [
       this.source.onChanged(() => {
         this.ask()
-      }),
-      this.source.onSent((node) => {
-        this.sent(node)
       }),
     ]
     this.ask()
@@ -109,20 +91,11 @@ export class SharedNodesStore {
     this.details = new Map(nodes.map((node) => [node.node, node]))
     const ids = new Set(this.details.keys())
     if (ids.size !== this.ids.size || [...ids].some((id) => !this.ids.has(id))) this.ids = ids.size === 0 ? NOTHING_SHARED : ids
-    // What waited is sent once the relay answers: the main process sends its outbox on reconnect (D7).
-    for (const node of [...this.unsent.keys()]) if (this.details.get(node)?.online !== false) this.unsent.delete(node)
     this.emit()
     if (this.again) {
       this.again = false
       this.ask()
     }
-  }
-
-  private sent(node: string): void {
-    if (this.details.get(node)?.online !== false) return
-    const was = this.unsent.get(node)
-    this.unsent.set(node, { count: (was?.count ?? 0) + 1, since: was?.since ?? this.clock() })
-    this.emit()
   }
 
   private emit(): void {
@@ -205,10 +178,10 @@ export function privateNodeWords(others: readonly SharedMember[]): string {
 
 /**
  * What the window shows of the shared node `node`: its members, its lock and
- * whether this window's changes have reached the relay. Null for a node that
- * isn't shared. `send` says `waiting` once a change has waited
- * `UNSENT_SHOWS_MS`. Asking opens the window's copy of the node, where the
- * members' names are.
+ * whether this computer's changes have reached the relay. Null for a node
+ * that isn't shared. `send` says `waiting` while the main process counts
+ * changes that have waited their time (`SharedNodeDetails.unsent`). Asking
+ * opens the window's copy of the node, where the members' names are.
  */
 export function useSharedNode(node: string, replica: SharedReplica = windowReplica(), store: SharedNodesStore = windowSharedNodes()): SharedNodeView | null {
   // Each change of the store or of the copy's people renders this again; what it reads is read below.
@@ -221,28 +194,9 @@ export function useSharedNode(node: string, replica: SharedReplica = windowRepli
       }),
     [replica],
   )
-  const unsent = store.unsentOf(node)
-  const [now, setNow] = useState(() => Date.now())
-  // The mark shows once the oldest change has waited its time: one timer, set again when the wait starts over.
-  const showsAt = unsent === null ? null : unsent.since + UNSENT_SHOWS_MS
-  useEffect(() => {
-    if (showsAt === null) return
-    const wait = showsAt - Date.now()
-    if (wait <= 0) {
-      setNow(Date.now())
-      return
-    }
-    const timer = setTimeout(() => {
-      setNow(Date.now())
-    }, wait)
-    return () => {
-      clearTimeout(timer)
-    }
-  }, [showsAt])
-
   const details = store.detailsOf(node)
   if (details === undefined) return null
-  const send: SharedSendState = unsent !== null && showsAt !== null && now >= showsAt ? { state: 'waiting', count: unsent.count } : { state: 'sent' }
+  const send: SharedSendState = details.unsent > 0 ? { state: 'waiting', count: details.unsent } : { state: 'sent' }
   return {
     node,
     role: details.role,

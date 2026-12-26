@@ -624,6 +624,7 @@ export class SharingService {
       members: roster === null ? [{ person: state.owner, role: 'edit' }] : roster.members.map((member) => ({ person: member.person, role: member.role })),
       you,
       invitations: node.keys.node === null ? [] : openInvitations(node, this.clock()).map(shownInvitation),
+      unsent: node.unsent.count(),
     }
   }
 
@@ -679,6 +680,7 @@ export class SharingService {
       document.save()
       node.projection.mark(ids)
       node.show(bytes, windowId)
+      node.unsent.note(peers, document.counters(), state.own)
       pump(node)
     })
   }

@@ -7,7 +7,7 @@ import { sharedOf } from '../../lib/decoration.js'
 import { toastSharedLock } from '../../lib/shared-lock.js'
 import { currentToast, dismissToast } from '../../lib/toast.js'
 import { useLinkClickHoist } from '../../hooks/useLinkClickHoist.js'
-import { SharedNodesStore, UNSENT_SHOWS_MS } from '../../hooks/useSharedNode.js'
+import { SharedNodesStore } from '../../hooks/useSharedNode.js'
 import type { SharedDetailsSource } from '../../lib/shared-ipc.js'
 import type { SharedReplica } from '../../hooks/useSharedNode.js'
 import { FLAG_SHOWS_MS, SharedBulletMarks, SharedRowMarks } from './SharedMarks.js'
@@ -58,6 +58,7 @@ function details(over: Partial<SharedNodeDetails> = {}): SharedNodeDetails {
     ],
     you: ANA,
     invitations: [],
+    unsent: 0,
     ...over,
   }
 }
@@ -66,16 +67,11 @@ function details(over: Partial<SharedNodeDetails> = {}): SharedNodeDetails {
 function source(initial: SharedNodeDetails[]) {
   let nodes = initial
   const changed = new Set<() => void>()
-  const sent = new Set<(node: string) => void>()
   const src: SharedDetailsSource = {
     nodes: () => Promise.resolve(nodes),
     onChanged: (callback) => {
       changed.add(callback)
       return () => changed.delete(callback)
-    },
-    onSent: (callback) => {
-      sent.add(callback)
-      return () => sent.delete(callback)
     },
   }
   return {
@@ -83,9 +79,6 @@ function source(initial: SharedNodeDetails[]) {
     answer(next: SharedNodeDetails[]) {
       nodes = next
       for (const callback of changed) callback()
-    },
-    send(node: string) {
-      for (const callback of sent) callback(node)
     },
   }
 }
@@ -172,47 +165,24 @@ describe('the marks of a shared node', () => {
     expect(container.querySelectorAll('.shared-disc[data-here]')).toHaveLength(1)
   })
 
-  it('"not yet sent": hidden, shown once a change has waited 2 s while the relay is out of reach, gone when it answers', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
-    const ana = hub.nothingShared()
-    const main = source([details({ online: false })])
-    const { container } = render(<SharedBulletMarks node={NODE} replica={ana.replica} store={main.store} />)
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(10)
-    })
-    expect(container.querySelector('.shared-unsent[data-shown]')).toBeNull()
-    act(() => {
-      main.send(NODE)
-      main.send(NODE)
-      main.send(NODE)
-    })
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(UNSENT_SHOWS_MS - 100)
-    })
-    expect(container.querySelector('.shared-unsent[data-shown]')).toBeNull()
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(200)
-    })
-    expect(container.querySelector('.shared-unsent[data-shown]')?.getAttribute('title')).toBe(
-      '3 changes not yet sent. Aleph sends them when it reaches the relay.',
-    )
-    // The relay answers: the main process sends what waited, and the mark fades out.
-    vi.useRealTimers()
-    act(() => {
-      main.answer([details({ online: true })])
-    })
-    await until(() => container.querySelector('.shared-unsent[data-shown]') === null)
-  })
-
-  it('a change sent while the relay answers waits for nothing', async () => {
+  it('"not yet sent": hidden while the main process counts no change that waited, shown with its count once one has, gone when the relay takes them', async () => {
     const main = source([details()])
     const { container } = render(<SharedBulletMarks node={NODE} replica={hub.nothingShared().replica} store={main.store} />)
     await until(() => main.store.detailsOf(NODE) !== undefined)
-    act(() => {
-      main.send(NODE)
-    })
-    expect(main.store.unsentOf(NODE)).toBeNull()
     expect(container.querySelector('.shared-unsent[data-shown]')).toBeNull()
+    // The main process says three changes have waited 2 s, the relay out of reach or slow (sharing/unsent.test.ts holds its count).
+    act(() => {
+      main.answer([details({ online: false, unsent: 3 })])
+    })
+    await until(() => container.querySelector('.shared-unsent[data-shown]') !== null)
+    expect(container.querySelector('.shared-unsent[data-shown]')?.getAttribute('title')).toBe(
+      '3 changes not yet sent. Aleph sends them when it reaches the relay.',
+    )
+    // The relay takes them: the mark fades out.
+    act(() => {
+      main.answer([details({ online: true, unsent: 0 })])
+    })
+    await until(() => container.querySelector('.shared-unsent[data-shown]') === null)
   })
 
   it('another member’s caret: a line in her colour, with her name for 2 s after it moves', async () => {

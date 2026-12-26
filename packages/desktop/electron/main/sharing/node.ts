@@ -26,6 +26,7 @@ import { writeNodeKeys, writeNodeState, type NodeKeys, type NodeState } from './
 import { Projection } from './projection.js'
 import { CheckpointAway } from './checkpoint-away.js'
 import { KeptSeed } from './seed-cut.js'
+import { UnsentChanges } from './unsent.js'
 import type { RelayClient, RelayEvent, Wait } from './relay-client.js'
 import type { SharedDocument } from './shared-document.js'
 import type { Touched } from './touched.js'
@@ -96,6 +97,8 @@ export class LiveNode {
   readonly seed: KeptSeed
   /** A later checkpoint's snapshot, while the jobs process cuts it and until it is sent (`checkpoint-away.ts`). */
   readonly away: CheckpointAway
+  /** This computer's changes that wait for the relay, for the "not yet sent" mark. */
+  readonly unsent: UnsentChanges
   private line: Promise<void> = Promise.resolve()
   private cancelSave: (() => void) | null = null
   private stopped = false
@@ -110,6 +113,13 @@ export class LiveNode {
     this.seen = state.heard.record
     this.seed = new KeptSeed(dir)
     this.away = new CheckpointAway(dir)
+    this.unsent = new UnsentChanges({
+      clock: host.clock,
+      wait: host.wait,
+      moved: () => {
+        host.emit({ kind: 'changed' })
+      },
+    })
     state.own[document.peer] ??= 0
     state.peers[document.peer] ??= host.actor.device
     this.projection = new Projection({
@@ -185,6 +195,8 @@ export class LiveNode {
     const client = this.host.client(this.state.relay)
     if (this.state.opened) client.follow(this.state.room, () => this.state.heard)
     client.start()
+    // What a quit or a crash left unsent counts as one change, from now.
+    this.unsent.note(Object.keys(this.state.own), this.document.counters(), this.state.own)
     this.host.pump(this)
   }
 
@@ -358,6 +370,7 @@ export class LiveNode {
     this.document.save()
     this.save()
     this.show(update, null)
+    this.unsent.note(peers, this.document.counters(), this.state.own)
     this.host.pump(this)
   }
 
@@ -387,6 +400,7 @@ export class LiveNode {
   async stop(index: boolean): Promise<void> {
     await this.line
     this.stopped = true
+    this.unsent.stop()
     if (index)
       await this.projection.stop().catch(() => {
         this.host.note('projection', 'failed')

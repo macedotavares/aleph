@@ -37,6 +37,7 @@ function node(over: Partial<SharedNodeDetails> = {}): SharedNodeDetails {
     members: [{ person: ANA_PERSON, role: 'edit', name: 'Ana Lima' }],
     you: ANA_PERSON,
     invitations: [],
+    unsent: 0,
     ...over,
   }
 }

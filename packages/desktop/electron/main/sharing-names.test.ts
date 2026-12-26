@@ -23,6 +23,7 @@ const details: SharedNodeDetails[] = [
     ],
     you: ana.key,
     invitations: [],
+    unsent: 0,
   },
 ]
 

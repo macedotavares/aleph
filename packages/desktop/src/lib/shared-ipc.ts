@@ -39,32 +39,18 @@ export interface SharedBridge {
 
 const none = (): void => undefined
 
-/** Who hears this window's sends: the "not yet sent" mark counts them (`hooks/useSharedNode.ts`). */
-const sendHearers = new Set<(node: string) => void>()
-
-/** Hear each update this window sends, by its node; returns the way to stop. */
-function hearSharedSends(callback: (node: string) => void): () => void {
-  sendHearers.add(callback)
-  return () => {
-    sendHearers.delete(callback)
-  }
-}
-
 /** What the rows' marks of shared nodes read (`hooks/useSharedNode.ts`): each node's members and relay, and when that changes. */
 export interface SharedDetailsSource {
-  /** The shared nodes this computer holds a document of, with their members, their roles and whether the relay answers. */
+  /** The shared nodes this computer holds a document of, with their members, their roles, whether the relay answers and the changes that wait for it. */
   nodes(): Promise<SharedNodeDetails[]>
-  /** The answer of `nodes` changed: a node shared, joined or let go, a member added, the relay reached or lost. Returns the way to stop. */
+  /** The answer of `nodes` changed: a node shared, joined or let go, a member added, the relay reached or lost, a change waited its time or was taken. Returns the way to stop. */
   onChanged(callback: () => void): () => void
-  /** Each update this window sends, by its node. Returns the way to stop. */
-  onSent(callback: (node: string) => void): () => void
 }
 
 /** The preload bridge's answers about the shared nodes, for the rows' marks. */
 export const sharedDetailsIpc: SharedDetailsSource = {
   nodes: async () => (await bridgeOrNone()?.sharingNodes()) ?? [],
   onChanged: (callback) => bridgeOrNone()?.onSharingChanged(callback) ?? none,
-  onSent: hearSharedSends,
 }
 
 /** The preload bridge's sharing calls. */
@@ -76,7 +62,6 @@ export const sharedIpc: SharedBridge = {
   },
   send: (node, update) => {
     void bridgeOrNone()?.sharingUpdate(node, update)
-    for (const hear of sendHearers) hear(node)
   },
   presence: (node, bytes) => {
     void bridgeOrNone()?.sharingPresence(node, bytes)

@@ -26,6 +26,9 @@
 //
 // What an answer changes is written on the node's own line (`enqueue`), after
 // whatever the relay sent before that answer.
+//
+// Each acknowledgement takes off the changes it covers from the node's count
+// of what waits (`unsent.ts`), for the "not yet sent" mark.
 
 import type { RelayLimits, RoomControl, RoomOpen } from '@aleph/shared'
 import { checkpointFrame, sealRecord } from './envelope.js'
@@ -96,6 +99,7 @@ async function sendPeer(node: LiveNode, client: RelayClient, peer: string, end: 
       state.own[peer] = Math.max(state.own[peer] ?? 0, span.end)
       node.acked(answer.n, sealed.size)
       if (cut !== null) node.seed.acked(span.end, answer.n, state.since)
+      node.unsent.settle(state.own)
     })
   }
 }

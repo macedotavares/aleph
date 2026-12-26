@@ -375,6 +375,13 @@ export interface SharedNodeDetails {
   you: PublicKeyHex
   /** Empty for a member who isn't the owner. */
   invitations: SharedInvitation[]
+  /**
+   * This computer's changes to the node that wait for the relay to take them,
+   * a window's update or another path's edits each counting as one: 0 until
+   * the oldest has waited two seconds, whether the relay is out of reach or
+   * slow (step 8's "not yet sent" mark).
+   */
+  unsent: number
 }
 
 /** A request to join that waits for the owner's Aleph to answer (D32), as the Join window lists it. */
