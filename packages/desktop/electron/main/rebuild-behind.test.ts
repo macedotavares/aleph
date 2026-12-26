@@ -106,7 +106,7 @@ describe('the rebuild behind the window', () => {
     expect(readOrgFileState(ctx().db)?.loadVersion).toBe('load:0')
     // Written while the fresh index builds: one saved, one still pending at the swap.
     updateBlock(ctx(), NOTE, 'Typed while it built', null)
-    await sleep(1300)
+    await waitUntil(() => readFolderText(folder).includes('Typed while it built'))
     expect(readOrgFileState(ctx().db)?.loadVersion).toBe('load:0')
     const row = createBlock(ctx(), 'A row made just before the swap', null, HOME, positionAfterLast(ctx().db, HOME)).block.id
     build.go()
@@ -175,9 +175,16 @@ describe('the rebuild behind the window', () => {
     s.open(status())
     for (let i = 0; i < 200 && readOrgFileState(present(s.getCtx()).db)?.loadVersion !== LOAD_STAMP; i++) await sleep(10)
     expect(readOrgFileState(present(s.getCtx()).db)?.loadVersion).toBe(LOAD_STAMP)
-    await sleep(1300)
+    // The save after the swap landed with the stamp, in one tick, and the close lands any other the session owes.
+    s.close()
+    session = null
     expect(files.filter(path => statSync(join(folder, path)).mtimeMs > day.getTime() + 1000)).toEqual([])
-    expect([...readOrgFileRecords(present(s.getCtx()).db).keys()].sort()).toEqual([...files].sort())
+    const db = new Sqlite(join(indexDir(), 'index.db'), { readonly: true })
+    try {
+      expect([...readOrgFileRecords(db).keys()].sort()).toEqual([...files].sort())
+    } finally {
+      db.close()
+    }
   })
 })
 
