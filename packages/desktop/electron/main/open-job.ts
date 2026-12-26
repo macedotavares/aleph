@@ -85,6 +85,7 @@ const NO_ROLE: RoleHooks = {
   lineage: () => null,
   baseLineage: () => null,
   base: () => null,
+  rejoined: () => ({}),
 }
 
 /**

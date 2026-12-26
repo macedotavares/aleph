@@ -2,14 +2,15 @@
 // length (#2024): each shape here once sent a reader over the rest of the text
 // again from every place, so eight times the text took sixty-four times as
 // long. The parser reads every heading of every file at a load. Held by the
-// ratio of the two times, which a slow or loaded machine leaves as it is.
+// ratio of the two times, which `timeRatio` keeps steady on a loaded machine.
 
 import { describe, expect, it } from 'vitest'
-import { present } from '@aleph/shared'
 import { joinFolder, splitText } from './folder.js'
 import { flattenOrgLabel } from './links.js'
 import { parse } from './parse.js'
 import { readSrcBegin } from './src-block.js'
+import { parseTrashPlace } from './trash.js'
+import { timeRatio } from '../../shared/src/test-timing.js'
 
 const SHORT = 32 * 1024
 const LONG = 8 * SHORT
@@ -44,25 +45,13 @@ const SHAPES: ReadonlyArray<readonly [string, (length: number) => string, (text:
   ["a drawer's creation time holding spaces", (length) => `* a\n:PROPERTIES:\n:CREATED: x${spaces(length)}\n:END:\n`, split],
   ["a file's creation time holding spaces", (length) => `:PROPERTIES:\n:CREATED: x${spaces(length)}\n:END:\n`, join],
   ["a file's first heading of spaces", (length) => file(spaces(length)), joinCalendar],
+  ["a trash place's links never closed", repeated('[[id:'), parseTrashPlace],
   ['a source block line of spaces holding a line separator', (length) => `#+begin_src${spaces(length)}\u2028y`, readSrcBegin],
 ]
 
-/** The middle of five readings' times, after one that warms the reader up. */
-function timed(read: (text: string) => unknown, text: string): number {
-  read(text)
-  const times = Array.from({ length: 5 }, () => {
-    const start = performance.now()
-    read(text)
-    return performance.now() - start
-  }).sort((a, b) => a - b)
-  return present(times[2])
-}
-
 describe('reading a label or a heading takes time in proportion to its length (#2024)', () => {
   it.each(SHAPES)('%s', (_name, make, read) => {
-    const short = timed(read, make(SHORT))
-    const long = timed(read, make(LONG))
-    expect(long / short).toBeLessThan(MOST)
+    expect(timeRatio(read, make(SHORT), make(LONG))).toBeLessThan(MOST)
   })
 })
 
@@ -76,9 +65,7 @@ describe('reading nested links takes time in proportion to its length (#2024)', 
     ['links in formulas in labels', '[[id:a][{=', '}]]'],
   ])('%s', (_name, open, shut) => {
     const make = (levels: number) => `${open.repeat(levels)}x${` ${words}${shut}`.repeat(levels)}`
-    const shallow = timed(flattenOrgLabel, make(100))
-    const deep = timed(flattenOrgLabel, make(1000))
-    expect(deep / shallow).toBeLessThan(MOST)
+    expect(timeRatio(flattenOrgLabel, make(100), make(1000))).toBeLessThan(MOST)
   })
 })
 

@@ -18,9 +18,9 @@
 
 import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmSync, statSync, truncateSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { CLOUD_ONLY_CODE, ONLINE_ONLY_CODE, wallTime } from '@aleph/shared'
+import { ONLINE_ONLY_CODE, placeholderOfEntry, wallTime } from '@aleph/shared'
 import { readText } from '../workspace-files.js'
-import { askAway, cloudPlaceholder, mustHoldHome, onlineOnlyFile } from '../workspace-folder.js'
+import { askAway, mustHoldHome, onlineOnlyFile, placeholderAt, placeholderPaths } from '../workspace-folder.js'
 import { lineageOf, olderLineage, type Lineage } from './lineage.js'
 import type { Tenure } from './role.js'
 
@@ -28,6 +28,8 @@ const ALEPH_DIR = '.aleph'
 
 /** A log's first bytes, then its flags: whether it is folded. */
 const LOG_MAGIC = Buffer.from('ALG1', 'ascii')
+/** A named log's first bytes, before its records. */
+export const NAMED_HEAD = 16
 /** A log that names its lineage (#1391): then its flags, then its seed's peer in 64 bits. */
 const NAMED_MAGIC = Buffer.from('ALG2', 'ascii')
 const FOLDED = 1
@@ -53,6 +55,9 @@ function readHeader(buf: Buffer): { folded: boolean; seed: string | null; start:
 
 /** Buckets a pack holds: 4,096 buckets in 64 packs. */
 export const PACK_BUCKETS = 64
+
+/** How long a computer's own logs stay once a base holds them, for a computer that is away. */
+export const LOGS_KEPT_MS = 90 * 24 * 3600 * 1000
 
 export type DocumentRecord = [bucket: number, bytes: Uint8Array]
 
@@ -86,6 +91,19 @@ function decodeRecordsTo(buf: Buffer, at = 0): { records: DocumentRecord[]; end:
   return { records, end: at }
 }
 
+/** A log of a computer that joined again, by its day, and its end once it held what the computer wrote while apart (#1952). */
+export interface Rejoined {
+  day: string
+  end: number
+}
+
+/** `x` as a mark of a join, null for one still to come; nothing for any other value. */
+export function rejoinedIn(x: unknown): { rejoined?: Rejoined | null } {
+  if (x === null) return { rejoined: null }
+  const { day, end } = (typeof x === 'object' ? x : {}) as Partial<Rejoined>
+  return typeof day === 'string' && typeof end === 'number' ? { rejoined: { day, end } } : {}
+}
+
 /** A device's facts in the folder. */
 export interface DeviceFile {
   name: string
@@ -100,6 +118,18 @@ export interface DeviceFile {
   seededAt?: number
   /** The version of the base its document holds, wrote, joined or joined again (#1435); absent while it holds none. */
   base?: string
+  /** How far its log holds what it wrote apart, once it joined again (#1952); null until the log does. */
+  rejoined?: Rejoined | null
+}
+
+/** What the role keeps in a computer's facts, for the document to write its own beside: its lineage, its base and its mark left out. */
+export function roleFacts(file: DeviceFile | null): Partial<DeviceFile> {
+  const facts: Partial<DeviceFile> = { ...file }
+  delete facts.seed
+  delete facts.seededAt
+  delete facts.base
+  delete facts.rejoined
+  return facts
 }
 
 /** The base's manifest. */
@@ -146,7 +176,7 @@ export interface LogFile {
   size: number
   mtime: number
   /**
-   * Set when a sync service keeps the log online only (#1392): `CLOUD_ONLY_CODE` for macOS 13's placeholder, listed
+   * Set when a sync service keeps the log online only (#1392): the service's code for its placeholder (iCloud's on macOS 13, Nextcloud's, ownCloud's, #1942), listed
    * at size 0 and time 0; `ONLINE_ONLY_CODE` for a dataless log, listed at its own size and time.
    */
   away?: string
@@ -208,6 +238,7 @@ export class DocumentFolder {
         ...(typeof read.seed === 'string' ? { seed: read.seed } : {}),
         ...(typeof read.seededAt === 'number' ? { seededAt: read.seededAt } : {}),
         ...(typeof read.base === 'string' ? { base: read.base } : {}),
+        ...rejoinedIn(read.rejoined),
       }
     } catch (err) {
       // why: a file that won't parse is printed, since its tenure goes unheard.
@@ -219,7 +250,7 @@ export class DocumentFolder {
   /** Whether a device's facts are there, read or not: on disk, or kept online only (#1952). */
   hasFacts(device: string): boolean {
     const path = join(this.dirOf(device), 'device.json')
-    return existsSync(path) || existsSync(cloudPlaceholder(path))
+    return existsSync(path) || placeholderAt(path) !== null
   }
 
   /** When a device last wrote its file, in ms; null where it wrote none. */
@@ -238,8 +269,9 @@ export class DocumentFolder {
     const path = join(this.deviceDir, 'device.json')
     const text = `${JSON.stringify(file, null, 2)}\n`
     // Bytes a sync service keeps online only are asked for, and nothing is written over them (#1392).
-    if (!existsSync(path) && existsSync(cloudPlaceholder(path))) {
-      askAway(path, CLOUD_ONLY_CODE)
+    const held = existsSync(path) ? null : placeholderAt(path)
+    if (held !== null) {
+      askAway(path, held)
       return
     }
     if (onlineOnlyFile(path)) {
@@ -375,10 +407,10 @@ export class DocumentFolder {
     renameSync(staged, path)
   }
 
-  /** A log the base holds, gone: its records live in the base. Its placeholder too, where iCloud keeps it online only (#1392). */
+  /** A log the base holds, gone: its records live in the base. Its placeholder too, where any sync service keeps it online only (#1392, #1942). */
   removeLog(path: string): void {
     rmSync(path, { force: true })
-    rmSync(cloudPlaceholder(path), { force: true })
+    for (const placeholder of placeholderPaths(path)) rmSync(placeholder, { force: true })
   }
 
   /**
@@ -567,14 +599,17 @@ export class DocumentFolder {
 
 /**
  * A month's logs, by day (#1392): each `DD.loro`, marked away when a sync service keeps its bytes online only, and
- * each `.DD.loro.icloud` placeholder of macOS 13 whose log is gone, listed at size 0 and time 0.
+ * each sync service's placeholder of a `DD.loro` whose log is gone (iCloud's `.DD.loro.icloud` on macOS 13, Nextcloud's
+ * `DD.loro.nextcloud`, ownCloud's, #1942), listed at size 0 and time 0 with the service's code.
  */
 function monthLogs(dir: string, month: string): LogFile[] {
   const names = readdirSync(dir)
   const out: LogFile[] = []
   for (const file of names) {
-    const held = /^\.(\d{2}\.loro)\.icloud$/u.exec(file)?.[1]
-    if (held !== undefined && !names.includes(held)) out.push({ day: `${month}/${held.slice(0, 2)}`, path: join(dir, held), size: 0, mtime: 0, away: CLOUD_ONLY_CODE })
+    const held = placeholderOfEntry(file)
+    if (held !== null && /^\d{2}\.loro$/u.test(held.name) && !names.includes(held.name)) {
+      out.push({ day: `${month}/${held.name.slice(0, 2)}`, path: join(dir, held.name), size: 0, mtime: 0, away: held.code })
+    }
     if (!/^\d{2}\.loro$/u.test(file)) continue
     const path = join(dir, file)
     const st = statSync(path)
@@ -597,7 +632,7 @@ function packFound(path: string, size: number | undefined): boolean | string {
     console.error(`[document] ${path} could not be read:`, err)
     return false
   }
-  if (st === undefined) return existsSync(cloudPlaceholder(path)) ? CLOUD_ONLY_CODE : false
+  if (st === undefined) return placeholderAt(path) ?? false
   if (st.size !== size) return false
   return st.size > 0 && st.blocks === 0 && onlineOnlyFile(path) ? ONLINE_ONLY_CODE : true
 }
