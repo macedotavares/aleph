@@ -1,5 +1,13 @@
 // The one stylesheet of the pages: the system's font, one column, the reader's light or dark
 // setting and the browser's own list markers (the N3 plan's section 4.10).
+//
+// A node's icon has no rule of its own, because as a glyph on its line's baseline it already
+// stands on the text's capitals: Apple Color Emoji draws its picture's middle within 0.5 px of
+// the system font's capitals at 16 to 32 px, in both schemes, and `e2e/publish.spec.ts` holds
+// the title's from the pixels. A box centred on the title's line would stand 1.5 px above the
+// capitals, since they sit below the middle of their line. An emoji whose art stops short of
+// its square, as the books of 📚 do, draws its ink's middle half a pixel above its picture's,
+// and no rule of the page can see that.
 
 export const PAGE_CSS = `:root {
   color-scheme: light dark;
