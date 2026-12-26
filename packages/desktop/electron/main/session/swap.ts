@@ -13,12 +13,13 @@ import { OrgWriter } from '../org-sync/org-writer.js'
 import { sendEverything, setChangeSource } from '../ipc/graph-changed.js'
 import { ChangeSets } from '../change-sets.js'
 import { carryLocalState, replaceIndex } from '../open-workspace.js'
-import { droppedBy, unwrittenPlaced } from '../local-state.js'
-import { nameDropped } from '../document/triggers.js'
+import { droppedBy, heldBy, idsIn } from '../local-state.js'
+import type { Dropped } from '../document/triggers.js'
 import { LOAD_STAMP } from '../org-sync/load-version.js'
-import { holdsBack, readIndexZone, readOrgFileRecords } from '../org-file-state.js'
+import { holdsBack, readIndexZone, readOrgFileRecords, readOrgFileState } from '../org-file-state.js'
 import { ORG_FLUSH_DEBOUNCE_MS, type SessionOpen } from './context.js'
 import { installBesideIndex } from './copies.js'
+import { nameRebuilt } from './document.js'
 
 /** How long the swap of an index built behind the window waits before it asks again whether a large write has ended (EA15b part 3). */
 const SWAP_RETRY_MS = 100
@@ -161,6 +162,7 @@ export function installSwap(s: SessionOpen): void {
       removeIndex(s.dir, name)
       return
     }
+    let dropped: Dropped
     try {
       const liveId = s.db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id = ?').pluck()
       const caught = reloadByHeading(
@@ -174,6 +176,8 @@ export function installSwap(s: SessionOpen): void {
       )
       if (!caught.ok) throw new Error(caught.reason)
       carryLocalState(fresh, s.db)
+      // What the built index lacks of what the kept one holds goes from the record too (#2031): read while both are open, the session's own days carried first. An index still holding an edit the files lack names only what Aleph's last write held.
+      dropped = droppedBy(fresh, heldBy(s.db), readOrgFileState(s.db)?.dirty === true ? idsIn(s.lastText()) : null)
       fresh.close()
     } catch (err) {
       try {
@@ -187,7 +191,7 @@ export function installSwap(s: SessionOpen): void {
     }
     // Built from what the folder's files hold: without the role, or with
     // files held back, they lack edits the document holds (EA13b).
-    if (!swapIn(s, name, !s.role.writing || holdsBack(s.db))) return
+    if (!swapIn(s, name, !s.role.writing || holdsBack(s.db), dropped)) return
     s.indexLoad = LOAD_STAMP
     // What the new load's passes changed reaches the files, and the record
     // names this load from here.
@@ -212,12 +216,11 @@ export function installSwap(s: SessionOpen): void {
 /**
  * The index built behind the window takes the kept one's place: built from
  * what the folder's files hold, it lacks, without the role or with files held
- * back, edits the document holds (`intoIndex`, EA13b). What the files leave
- * out, which the next open would have dropped, goes from the record too
- * (#2016). False when the built index would not open.
+ * back, edits the document holds (`intoIndex`, EA13b). What the kept index
+ * held that the built one lacks goes from the record too, unless the document
+ * is read into it (#2016, #2031). False when the built index would not open.
  */
-function swapIn(s: SessionOpen, name: string, intoIndex: boolean): boolean {
-  const was = unwrittenPlaced(s.db)
+function swapIn(s: SessionOpen, name: string, intoIndex: boolean, dropped: Dropped): boolean {
   s.releaseIndex()
   replaceIndex(s.dir, name)
   try {
@@ -227,10 +230,7 @@ function swapIn(s: SessionOpen, name: string, intoIndex: boolean): boolean {
     s.stopped = true
     return false
   }
-  if (s.document !== null) {
-    nameDropped(s.db, droppedBy(s.db, was))
-    s.document.changed()
-  }
+  nameRebuilt(s, dropped, !intoIndex)
   return true
 }
 

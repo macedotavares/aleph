@@ -11,6 +11,9 @@ import { openDatabase } from '../electron/main/db/index.js'
 import { loadWorkspace } from '../electron/main/org-sync/load.js'
 import { renderWorkspace } from '../electron/main/org-sync/sync.js'
 import { renderTrash } from '../electron/main/org-sync/trash-render.js'
+import type { WorkspaceTexts } from '../electron/main/org-sync/reload-types.js'
+import { droppedBy, readLocalState } from '../electron/main/local-state.js'
+import { nameDropped } from '../electron/main/document/triggers.js'
 import { throughFolder } from '../electron/main/org-sync/test-support.js'
 import type { Ctx } from '../electron/main/services/context.js'
 import { WorkspaceDocument } from '../electron/main/document/document.js'
@@ -184,3 +187,45 @@ export function loadsAsSaved(db: Ctx['db']): string[] {
     rmSync(root, { recursive: true, force: true })
   }
 }
+
+let builds = 0
+
+/** What `d` would write now: its files' text and its trash file's, as a rebuild reads them. */
+export function savedTexts(d: Device): WorkspaceTexts {
+  const saved = renderWorkspace(d.ctx.db)
+  return { text: saved.text, trash: renderTrash(d.ctx.db, saved.written).text }
+}
+
+/**
+ * `d`'s index built again from `texts`, as a rebuild loads the folder, the
+ * document reading it whole, or read into it with `intoIndex`: what the old
+ * index held that the new one lacks is named for the record (`droppedBy`,
+ * `nameDropped`), as the session names a rebuild's drops (#2031). `written`
+ * keeps the names to Aleph's last write, as a rebuild that can't vouch for
+ * the old index does (`lastWriteIds`).
+ */
+export function rebuiltFrom(
+  d: Device,
+  texts: WorkspaceTexts,
+  { intoIndex = false, written = null }: { intoIndex?: boolean; written?: ReadonlySet<string> | null } = {},
+): void {
+  const old = d.ctx.db
+  const was = present(readLocalState(old))
+  const db = openDatabase(join(present(d.dir), `rebuilt-${String(builds++)}`))
+  loadWorkspace(db, texts.text, { zone: hostTimeZone(), trash: texts.trash })
+  d.doc.flush()
+  d.ctx = { ...d.ctx, db }
+  d.doc.reopened(db, intoIndex)
+  nameDropped(db, droppedBy(db, was, written))
+  old.close()
+  settled(d)
+}
+
+/** The blocks `d`'s record keeps that its index holds no row of. */
+export function recordsOnly(d: Device): string[] {
+  const held = new Set(d.ctx.db.prepare('SELECT id FROM blocks').pluck().all() as string[])
+  return Object.keys(documentState(d.doc.store).blocks).filter((id) => !held.has(id))
+}
+
+/** Whether `d`'s index holds a row of `id`. */
+export const indexHolds = (d: Device, id: string) => d.ctx.db.prepare('SELECT 1 FROM blocks WHERE id = ?').get(id) !== undefined
