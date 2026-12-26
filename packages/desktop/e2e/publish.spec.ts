@@ -6,14 +6,21 @@
 // relaunch. The instance is the test's own (`test-support/scratch-instance.ts`),
 // started once, emptied before each test and stopped by its pid at the end.
 //
+// The page shows a row's parts as its author sees them (Q1, step 16): the
+// published list carries an icon, a ticked task, a tag and a note, and a
+// reader's window holds the task's box and the title's icon on their text's
+// capitals, read from the pixels in both colour schemes.
+//
 // The row's mark is step 13's, so a node's state is read here from the menu's
 // entries (section 4.12's table) and from the main process's view.
 
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { checkSignedBlock } from '@aleph/identity'
-import { present } from '@aleph/shared'
+import { TAGS_BLOCK_ID, present } from '@aleph/shared'
 import { identityOn } from '../electron/main/identity/gate.js'
+import { drawer, heading } from '../test-support/org-headings.js'
 import { startScratchInstance, type ScratchInstance } from '../test-support/scratch-instance.js'
+import { centreBelow, elementInk, mainColour, oklabLightness, textInk } from './ink.js'
 import {
   ALL,
   BEA,
@@ -44,7 +51,72 @@ import {
   toastOf,
   typeAtEnd,
 } from './publishing.js'
-import { launchWith, workspaceText, type Workspace } from './workspace.js'
+import { HIDDEN_WINDOW, launchWith, workspaceText, type Workspace } from './workspace.js'
+
+/**
+ * The list's icon. Its picture fills the emoji's square, so its ink is the box
+ * the page places. The books of 📚 fill less of theirs, 2 px short of its foot
+ * and 1 px short of its top at the title's size, which puts their ink's middle
+ * half a pixel higher, where no rule of the page can see it.
+ */
+const ICON = '🌒'
+const TAG = 'fiction'
+const NOTE = 'Borrowed from the harbour library'
+const TAG_BLOCK = 'ae000009-0000-4000-a000-000000000001'
+
+/** `source` with its one `from` taken for `to`, failing when the fixture no longer holds `from`. */
+function dressed(source: string, from: string, to: string): string {
+  if (source.split(from).length !== 2) throw new Error(`the fixture holds no single ${JSON.stringify(from)}`)
+  return source.replace(from, to)
+}
+
+/** The ticked book, the tagged one and the one with a note. */
+const TICKED = present(TITLES[0])
+const TAGGED = present(TITLES[1])
+const NOTED = present(TITLES[2])
+
+/** Ana's reading list with Q1's parts: the list's icon, the first book ticked, the second tagged, the third with a note. */
+const DRESSED_LIST =
+  [
+    [`*** Reading list\n${drawer(LIST)}`, `*** Reading list\n${drawer(LIST, `:ICON: ${ICON}\n`)}`],
+    [`**** ${TICKED}\n`, `**** DONE ${TICKED}\n`],
+    [`**** ${TAGGED}\n`, `**** ${TAGGED}  :${TAG}:\n`],
+    [`**** ${NOTED}\n${drawer(present(BOOKS[2]))}`, `**** ${NOTED}\n${drawer(present(BOOKS[2]))}${NOTE}\n`],
+  ].reduce((source, [from, to]) => dressed(source, present(from), present(to)), READING_LIST) +
+  heading(2, 'Tags', TAGS_BLOCK_ID) +
+  heading(3, TAG, TAG_BLOCK)
+
+/**
+ * How far, in CSS px, the icon's middle may stand from the title's capitals':
+ * 0.75 on the Mac, as for every mark beside text. Linux's Noto draws its
+ * picture lower than Apple Color Emoji, by 1.5 to 2 px at a title's size
+ * (`page-icons.spec.ts`), so it keeps the room that spec gives it.
+ */
+const ICON_ON_CAPITALS = process.platform === 'darwin' ? 0.75 : 2.5
+
+/**
+ * The page at `url` in a window of its own, as a stranger's browser opens it: a
+ * session apart from Aleph's, with no preload. Hidden where the app's window
+ * is (`HIDDEN_WINDOW`), with its painting kept going for the screenshots.
+ */
+async function readerOf(ws: Workspace, url: string): Promise<Page> {
+  const opened = ws.app.waitForEvent('window')
+  await ws.app.evaluate(
+    ({ BrowserWindow }, { url, show }) => {
+      const reader = new BrowserWindow({
+        width: 900,
+        height: 900,
+        show,
+        webPreferences: { partition: 'publish-reader', sandbox: true, contextIsolation: true, backgroundThrottling: false },
+      })
+      void reader.loadURL(url)
+    },
+    { url, show: HIDDEN_WINDOW !== '1' },
+  )
+  const reader = await opened
+  await reader.waitForLoadState()
+  return reader
+}
 
 let instance: ScratchInstance
 
@@ -122,8 +194,8 @@ test.describe('publishing a node', () => {
     }
   })
 
-  test('3. Publish puts the node and every row on the instance, signed, with the private node’s id nowhere', async () => {
-    const ws = await launchWith(READING_LIST, { env: envFor(instance) })
+  test('3. Publish puts the node and every row on the instance, signed, with each row’s parts and the private node’s id nowhere', async () => {
+    const ws = await launchWith(DRESSED_LIST, { env: envFor(instance) })
     const { page } = ws
     try {
       await publishList(ws, instance)
@@ -139,6 +211,13 @@ test.describe('publishing a node', () => {
       for (const title of TITLES) expect(text).toContain(title)
       for (const note of NOTE_TEXT) expect(text).toContain(note)
       expect(text).toContain(`Published by Ana Lima (@ana@${instance.domain})`)
+      // The parts a reader sees as the author does (step 16): the icon before the title, the ticked box
+      // before its book, the tag after its book, and the note under its book.
+      expect(text).toContain(`${ICON} Reading list`)
+      expect(html).toContain(`<input type="checkbox" disabled checked /> ${TICKED}`)
+      expect(text).toContain(`${TAGGED} #${TAG}`)
+      expect(html).toContain(`${NOTED}<p class="note">${NOTE}</p>`)
+      expect(html.match(/<input /g)).toHaveLength(1)
 
       const tree = await fetch(`${instance.origin}/v1/blocks/${await personOf(page)}/${LIST}/tree`)
       const json = await tree.text()
@@ -269,6 +348,35 @@ test.describe('publishing a node', () => {
       await toNotebook(page)
       await expect.poll(() => publishingEntries(page), { timeout: WITHIN }).toEqual(['Publish changes…', 'Copy public link', 'Unpublish…'])
       expect(markedIn(ws)).toBe(true)
+    } finally {
+      await ws.close()
+    }
+  })
+
+  test('9. on the page, the ticked box and the title’s icon stand on their text’s capitals in both colour schemes', async () => {
+    const ws = await launchWith(DRESSED_LIST, { env: envFor(instance) })
+    try {
+      await publishList(ws, instance)
+      const reader = await readerOf(ws, addressOf(instance, LIST))
+      const title = reader.locator('h1')
+      const ticked = reader.locator('li:has(> input:checked)')
+      await expect(title).toHaveText(`${ICON} Reading list`)
+      await expect(ticked).toContainText(TICKED)
+      await expect(reader.locator('.tag')).toHaveText(`#${TAG}`)
+      await expect(reader.locator('.note')).toHaveText(NOTE)
+
+      for (const scheme of ['light', 'dark'] as const) {
+        // The page follows the reader's colour scheme: its ground shows which one it drew.
+        await reader.emulateMedia({ colorScheme: scheme })
+        const ground = oklabLightness(await mainColour(reader, { x: 4, y: 4, width: 8, height: 8 }))
+        expect(scheme === 'dark' ? ground < 0.4 : ground > 0.8, `${scheme} ground ${ground.toFixed(2)}`).toBe(true)
+        // Each mark's ink against the capital its text starts with, which has no ascender or descender.
+        const box = centreBelow(await elementInk(reader, ticked.locator(':scope > input')), await textInk(reader, ticked, TICKED.slice(0, 1)))
+        const icon = centreBelow(await textInk(reader, title, ICON), await textInk(reader, title, 'R'))
+        test.info().annotations.push({ type: 'ink', description: `${scheme}: box ${box.toFixed(2)} px below, icon ${icon.toFixed(2)} px below` })
+        expect(Math.abs(box), `${scheme}: the box's middle against the capitals'`).toBeLessThanOrEqual(0.75)
+        expect(Math.abs(icon), `${scheme}: the icon's middle against the capitals'`).toBeLessThanOrEqual(ICON_ON_CAPITALS)
+      }
     } finally {
       await ws.close()
     }
