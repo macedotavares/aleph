@@ -176,10 +176,9 @@ export function HistoryProvider({ children }: { children: ReactNode }) {
     return stateRef.current?.node ?? null
   }, [])
 
-  /** The version at `index`, opened and switched to. */
+  /** The version at `index` of `s`'s list, opened and switched to. */
   const openAt = useCallback(
-    async (index: number) => {
-      const s = stateRef.current
+    async (index: number, s: HistoryState | null = stateRef.current) => {
       if (s === null) return
       const version = s.versions[index]
       if (version === undefined) return
@@ -200,17 +199,23 @@ export function HistoryProvider({ children }: { children: ReactNode }) {
 
   const show = useCallback((index: number) => inTurn(() => openAt(index)), [inTurn, openAt])
 
+  // With no version in view the bar comes first, over today's page. With one
+  // in view (the reload toast's "Show what changed") the page, its marks and
+  // the bar stay until the next is read: letting go of it first drew today's
+  // page over its rows (backlog #1906).
   const openHistory = useCallback(
-    async (blockId: string, choose?: (versions: readonly NodeVersion[]) => number) => {
+    (blockId: string, choose?: (versions: readonly NodeVersion[]) => number) => inTurn(async () => {
       const versions = await localDataService.historyVersions(blockId)
       const chosen = choose === undefined ? 0 : choose(versions)
       const index = chosen >= 0 && chosen < versions.length ? chosen : 0
       const next: HistoryState = { node: blockId, versions, index, opened: null, shown: null }
-      stateRef.current = next
-      setState(next)
-      if (versions.length > 0) await show(index)
-    },
-    [show],
+      if (stateRef.current?.opened == null) {
+        stateRef.current = next
+        setState(next)
+      }
+      await openAt(index, next)
+    }),
+    [inTurn, openAt],
   )
 
   /** Back to today, on `blockId`, or the node the history was opened for. */

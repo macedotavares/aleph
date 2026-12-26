@@ -2,9 +2,12 @@
 // docs/plans/history-first-frame.md): opening it, Older, Newer, a version
 // from the list, Restore and Close each go from one page to the next, with no
 // painted frame that has an empty title, no rows, an open row without its
-// rows, or two versions at once.
+// rows, or two versions at once. The same for the reload toast's "Show what
+// changed" pressed with a version already in view (backlog #1906).
 
+import { readFileSync, writeFileSync } from 'node:fs'
 import { loadavg } from 'node:os'
+import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith } from './workspace.js'
@@ -229,6 +232,75 @@ test('History, Older, Newer, a version, Restore and Close each switch from one w
         await expect(bar).toHaveCount(0)
         await expect(rowWithText(page, 'Budget three')).toBeVisible()
         await expect(rowWithText(page, 'Step two')).toBeVisible()
+      },
+    )
+  } finally {
+    await ws.close()
+  }
+})
+
+const WITH_ELSEWHERE = `${SOURCE}*** Elsewhere
+${drawer(id(7))}**** Notes
+${drawer(id(8))}`
+
+test('Show what changed, with a version in view, switches from that version to the next in one frame', async () => {
+  const ws = await launchWith(WITH_ELSEWHERE)
+  try {
+    let page = ws.page
+    await gotoSection(page, 'Notebook')
+    await rowWithText(page, 'Project').locator('.outline-item-bullet').first().dblclick()
+    await expect(page.locator('.hoist-title')).toContainText('Project')
+    await rowWithText(page, 'Budget').locator('.block-editor-input').click()
+    await page.keyboard.press('ControlOrMeta+ArrowRight')
+    await page.keyboard.type(' one')
+    await page.waitForTimeout(1_500)
+    page = await ws.relaunch()
+    await expect(rowWithText(page, 'Budget one')).toBeVisible()
+
+    /** A row written into Home's file by another app, above the row named. */
+    const writeOutside = (above: string, text: string) => {
+      const file = join(ws.dir, 'home.org')
+      const before = readFileSync(file, 'utf8')
+      const after = before.replace(new RegExp(`^(\\*+) ${above}$`, 'm'), `$1 ${text}\n$1 ${above}`)
+      expect(after).not.toBe(before)
+      writeFileSync(file, after)
+    }
+    const showWhatChanged = page.locator('.toast-action', { hasText: 'Show what changed' })
+    const said = () => expect(page.locator('.toast .toast-text')).toHaveText('Updated from the file: 1 heading')
+    const added = (text: string) => page.locator('.outline-item-row.is-history-added', { hasText: text })
+
+    await page.locator('.hoist-title').click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'History' }).click()
+    await expect(page.locator('.history-bar-when')).toBeVisible()
+    // The version's marks, on the row the last session typed.
+    await expect(page.locator('.outline-item-row.is-history-changed', { hasText: 'Budget one' })).toBeVisible()
+
+    // The node in view changes outside Aleph while its version is on screen.
+    writeOutside('Kickoff', 'Written outside')
+    await said()
+    await whole(
+      page,
+      'the same node',
+      () => showWhatChanged.click(),
+      () => expect(added('Written outside')).toBeVisible(),
+    )
+
+    // And another node does: History goes there from the past page. Aleph has
+    // written the first row's id by then, so the next write names one place.
+    await expect.poll(() => readFileSync(join(ws.dir, 'home.org'), 'utf8')).toMatch(/Written outside\n:PROPERTIES:\n:ID: /)
+    await page.waitForTimeout(1_500)
+    // The toast answered is drawn again with the new version: a key sends it away.
+    await page.keyboard.press('ArrowDown')
+    await expect(page.locator('.toast')).toHaveCount(0)
+    writeOutside('Notes', 'Also outside')
+    await said()
+    await whole(
+      page,
+      'another node',
+      () => showWhatChanged.click(),
+      async () => {
+        await expect(page.locator('.hoist-title')).toHaveText(['Elsewhere'])
+        await expect(added('Also outside')).toBeVisible()
       },
     )
   } finally {

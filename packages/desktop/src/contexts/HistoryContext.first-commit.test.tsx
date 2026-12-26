@@ -16,7 +16,7 @@ import { useChildren } from '../hooks/useChildren.js'
 import { windowOfWhole } from '../lib/held-list.js'
 import { historyScope, setHistoryScope } from '../lib/history-scope.js'
 import { DataVersionProvider } from './DataVersion.js'
-import { HistoryProvider, useHistory } from './HistoryContext.js'
+import { HistoryProvider, useHistory, useHistoryMark } from './HistoryContext.js'
 
 const world = vi.hoisted(() => ({
   view: { type: 'block', blockId: 'page' },
@@ -25,6 +25,8 @@ const world = vi.hoisted(() => ({
   reads: [] as string[],
   /** What was on screen as History was closed in the main process. */
   closedOver: [] as string[],
+  /** The rows each version marks changed. */
+  changed: new Map<string, string[]>(),
   screen: (): string => '',
 }))
 
@@ -94,7 +96,7 @@ vi.mock('../services/local-data-service.js', () => {
         { commit: 'v2', at: 2 },
         { commit: 'v1', at: 1 },
       ]),
-    historyOpen: (commit: string) => later({ scope: commit, exists: true, marks: { added: [], changed: [], removed: [] } }),
+    historyOpen: (commit: string) => later({ scope: commit, exists: true, marks: { added: [], changed: world.changed.get(commit) ?? [], removed: [] } }),
     historyClose: () => {
       world.closedOver.push(world.screen())
       return later(undefined)
@@ -104,12 +106,14 @@ vi.mock('../services/local-data-service.js', () => {
   return { localDataService: service, rawLocalDataService: service }
 })
 
-/** A row, its own rows shown when it is the open one. */
+/** A row, its own rows shown when it is the open one, and `*` when the version in view marks it. */
 function Row({ id }: { id: string }) {
   const { items } = useChildren(id, id === 'a')
+  const mark = useHistoryMark(null, id)
   return (
     <>
       [{id}
+      {mark === null ? '' : '*'}
       {items.map((r) => `:${r.block.id}`).join('')}]
     </>
   )
@@ -197,6 +201,7 @@ async function mount(view: string, expected: string): Promise<void> {
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', false)
   world.closedOver.length = 0
+  world.changed.clear()
 })
 
 afterEach(() => {
@@ -245,6 +250,22 @@ describe('a switch of the version in view', () => {
       await opening
     })
     expect(pages).toEqual([HOME, NEWEST, OLDEST])
+  })
+
+  // The reload toast's "Show what changed" (backlog #1906).
+  it('opens History over a version in view from that version to the next, each with its own marks', async () => {
+    world.changed.set('v2', ['c', 'page']).set('v1', ['a'])
+    await mount('page', TODAY)
+    await history.openHistory('page')
+    await settle()
+
+    const newest = 'Newest title|[a:a1 newest][c*]'
+    const oldest = 'Oldest title|[a*:a1 oldest]'
+    expect(await during(() => history.openHistory('page', () => 1))).toEqual([newest, oldest])
+    readOnce()
+    // Another node's, from this past page.
+    expect(await during(() => history.openHistory('home'))).toEqual([oldest, 'Home|[page*]'])
+    readOnce()
   })
 
   it('opens a row’s history from another page straight to the version', async () => {
