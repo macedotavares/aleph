@@ -171,6 +171,7 @@ export const CHANNELS: Record<string, ChannelUse> = {
   list_calendar_days: READ,
   read_formula_values: READ,
   read_formula_items: READ,
+  read_link_formula: READ,
   read_sentences: READ,
   formula_candidates: READ,
   formula_fits: READ,

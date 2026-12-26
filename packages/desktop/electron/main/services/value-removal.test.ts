@@ -173,6 +173,29 @@ function loadReadsOtherwise(): string[] {
   }
 }
 
+describe('a field holding several values, as the index marks it (backlog #1292)', () => {
+  it('is marked from its second value, unmarked at its last but one, and both ends follow a value moved', () => {
+    const several = (holder: string) =>
+      db.prepare('SELECT several FROM block_properties WHERE block_id = ? AND property_id = ?').pluck().get(holder, WHO) as number
+    expect(several(MEETING)).toBe(0)
+    const second = addPropertyValue(ctx(), field(), 'Rita', null)
+    expect(several(MEETING)).toBe(1)
+    removeValue(ctx(), second.id, false)
+    expect(several(MEETING)).toBe(0)
+    addPropertyValue(ctx(), field(), 'Rita', null)
+    const third = addPropertyValue(ctx(), field(), 'Tomás', null)
+    removeValue(ctx(), third.id, false)
+    expect(several(MEETING)).toBe(1)
+    // A value moved to the room's field: the meeting keeps one, the room holds two.
+    const room = { id: fieldRowId(ROOM, WHO), blockId: ROOM, propertyId: WHO }
+    addPropertyValue(ctx(), room, 'Rui', null)
+    expect(several(ROOM)).toBe(0)
+    const ana = db.prepare('SELECT id FROM block_property_values WHERE property_id = ? AND ref_block_id = ?').pluck().get(field().id, ANA)
+    db.prepare('UPDATE block_property_values SET property_id = ?, position = 99 WHERE id = ?').run(room.id, ana)
+    expect([several(MEETING), several(ROOM)]).toEqual([0, 1])
+  })
+})
+
 describe('a field hidden by its × (backlog #1840)', () => {
   it('takes a node that lived only in it and held text to the Trash, so a load of the saved files reads as the index', () => {
     const { node } = madeInField('Wren')

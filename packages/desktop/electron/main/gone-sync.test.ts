@@ -10,12 +10,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { asWindow } from './ipc/graph-changed.js'
 import { writeFolderText } from './org-sync/test-support.js'
-import { updateBlock } from './services/block-edits.js'
+import { createBlock, updateBlock } from './services/block-edits.js'
 import { trashBlock } from './services/trash.js'
 import { LIBRARY_BLOCK_ID, present } from '@aleph/shared'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
 import { FolderSync } from '../../test-support/folder-sync.js'
 import { sleep, waitUntil, watchArmed } from '../../test-support/session-waits.js'
+import { download, evict, placeholderOf } from '../../test-support/icloud-placeholders.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 
@@ -170,4 +171,54 @@ describe('an older month put back on the computer that doesn’t write the files
       }
     }, 120_000)
   }
+})
+
+// #1942 (docs/plans/sync-placeholders.md): Nextcloud's `<name>.nextcloud` stands in the month's place, and the stand-in
+// sync carries it, and the month's delete, to the other copy. Neither computer reads the month as gone, and neither
+// writes beside the placeholder; a row typed meanwhile waits in Aleph and reaches the file once it is back.
+describe('a month Nextcloud keeps online only, on two computers', () => {
+  let sync: FolderSync | null = null
+  afterEach(() => sync?.stop())
+
+  it('a month under a Nextcloud placeholder on the computer that writes the files keeps its rows on both computers, and a row typed on the other computer reaches the file once it is back', async () => {
+    const dirs = [join(root, 'copy-a'), join(root, 'copy-b')] as const
+    for (const d of dirs) mkdirSync(d, { recursive: true })
+    writeFolderText(dirs[0], ORG)
+    sync = new FolderSync(dirs, 0, root)
+    sync.step()
+    const at = async (app: string, dir: string) => {
+      const s = createWorkspaceSession(join(root, `app-${app}`), 'build-1')
+      s.open({ path: join(dir, 'home.org'), dir, status: 'ready' })
+      open.push(s)
+      await watchArmed(dir)
+      return s
+    }
+    const monthIn = (i: 0 | 1) => (existsSync(join(dirs[i], MONTH)) ? readFileSync(join(dirs[i], MONTH), 'utf8') : '')
+    const a = await at('a', dirs[0])
+    sync.start()
+    const b = await at('b', dirs[1])
+    typeOn(a, PAGE, 'A page of October, kept')
+    await until(() => a.writesFiles() && !b.writesFiles())
+    await until(() => monthIn(0).includes('A page of October, kept') && monthIn(1).includes('A page of October, kept'))
+    await until(() => ctxOf(b).db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(PAGE) === 'A page of October, kept')
+    await sleep(1500)
+
+    // Nextcloud frees the month on the writer's copy, and the sync carries the placeholder and the delete across.
+    evict(join(dirs[0], MONTH), 'Nextcloud')
+    await until(() => !existsSync(join(dirs[1], MONTH)) && existsSync(placeholderOf(join(dirs[1], MONTH), 'Nextcloud')))
+    const last = ctxOf(b).db.prepare('SELECT position FROM placements WHERE parent_id = ? ORDER BY position DESC LIMIT 1').pluck().get(PAGE) as string
+    const typed = asWindow(1, () => createBlock(ctxOf(b), 'Water the plants', null, PAGE, '', { after: last })).block.id
+    await sleep(5000)
+    for (const s of [a, b]) expect(pageLive(s) && live(s, typed)).toBe(true)
+    expect(monthIn(0)).toBe('')
+    expect(monthIn(1)).toBe('')
+
+    // The file back on the writer's copy, and the sync brings it to the other.
+    download(join(dirs[0], MONTH))
+    const once = (text: string, what: string) => text.split(what).length - 1 === 1
+    const whole = (i: 0 | 1) => [PAGE, ...Object.keys(ROWS), typed].every((id) => once(monthIn(i), `:ID: ${id}\n`))
+    await until(() => whole(0) && whole(1))
+    for (const i of [0, 1] as const) expect(monthIn(i), `copy ${String(i)}'s month`).toContain('Water the plants')
+    expect(pageLive(a) && pageLive(b) && live(a, typed) && live(b, typed)).toBe(true)
+  }, 90_000)
 })

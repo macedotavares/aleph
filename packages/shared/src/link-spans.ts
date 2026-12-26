@@ -202,16 +202,17 @@ function keptClose(walk: Walk, at: number): number {
  * that doesn't, what each place gives is kept, so asking at each `{=` of a
  * long text walks it once (#2022).
  */
-export function formulaWalks(content: string, scan: LinkScan): (end: number) => (from: number) => number {
+export function formulaWalks(content: string, scan: LinkScan, keeping = false): (end: number) => (from: number) => number {
   let strings: ((i: number) => number) | null = null
   return (end) => {
     let kept: Walk | null = null
+    const keep = (): Walk => ({ content, end, scan, pastString: (strings ??= stringEnds(content)), closed: new Map() })
+    if (keeping) kept = keep()
     return (from) => {
       if (kept === null) {
         const close = formulaCloseAt(content, from, end, scan)
         if (close >= 0) return close
-        strings ??= stringEnds(content)
-        kept = { content, end, scan, pastString: strings, closed: new Map() }
+        kept = keep()
         return -1
       }
       return keptClose(kept, from)
@@ -276,6 +277,26 @@ export function formulaSpansIn(
     i = end
   }
   return spans
+}
+
+/**
+ * Where each `{=…}` of `content` starts that `meant` doesn't hold, read as if
+ * the writer had already broken the ones before it (FX5 2.4): a broken one is
+ * read on from its next character, so what it held can be found too.
+ */
+export function strayFormulas(content: string, meant: ReadonlySet<number>): number[] {
+  const scan = new LinkScan(content)
+  // A broken formula is not stepped over, so every walk is kept from the first.
+  const closeFrom = formulaWalks(content, scan, true)(content.length)
+  const strays: number[] = []
+  let i = 0
+  while (i < content.length) {
+    const linkEnd = linkEndWithin(content, i, content.length, scan)
+    const close = linkEnd === null && content[i] === '{' && content[i + 1] === '=' ? closeFrom(i + 2) : -1
+    if (close >= 0 && !meant.has(i)) strays.push(i)
+    i = linkEnd ?? (close >= 0 && meant.has(i) ? close + 1 : i + 1)
+  }
+  return strays
 }
 
 /** `[start, end)` of each formula in a sentence `content` holds, in order (FX5 2.3, `formulaSpansIn`). */

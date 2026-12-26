@@ -69,9 +69,8 @@ const phoneFiles = (mac: Device): string[] => {
 const basesIn = (mac: Device): string => join(mac.doc.folder.folder, '.aleph', 'document')
 
 // The writer's cases whose join leaves the phone apart from the computer, each with the bug that says why: the case is
-// left out until the bug is fixed, and comes back in the commit that takes its line away. #2073: a document read into an
-// index no file was loaded into brings a trashed day back, with the month and the year a day needs.
-const KNOWN_APART: ReadonlyArray<readonly [start: string, bug: string]> = [['after a day’s one row trashed, the day after it trashed', '#2073']]
+// left out until the bug is fixed, and comes back in the commit that takes its line away. None is left out today.
+const KNOWN_APART: ReadonlyArray<readonly [start: string, bug: string]> = []
 
 describe('1. a phone joins a seeded workspace', () => {
   it(
@@ -404,6 +403,7 @@ describe('7. the computer’s list of devices', () => {
             lineage: () => mac.doc.lineage(),
             baseLineage: () => null,
             base: () => mac.doc.heldBase(),
+            rejoined: () => ({}),
           },
           () => now,
         )
@@ -412,14 +412,14 @@ describe('7. the computer’s list of devices', () => {
         const mine = mac.doc.store.meta('seed')
         const facts = present(factsOf(mac))
         expect(lineageStands(facts, now), 'its lineage counts for nothing in the workspace’s').toBe(false)
-        expect(othersApart(mac.doc.folder, mine)).toBe(false)
+        expect(othersApart(mac.doc.folder, mac.doc.store, { mine, now })).toBe(false)
         // Its file naming another seed, as a phone still on a lineage the workspace left: no computer is held for it.
         const phoneFolder = new DocumentFolder(mac.doc.folder.folder, PHONE.id)
         phoneFolder.writeDevice({ ...facts, seed: '12345', seededAt: 1 })
-        expect(othersApart(mac.doc.folder, mine)).toBe(false)
+        expect(othersApart(mac.doc.folder, mac.doc.store, { mine, now })).toBe(false)
         // The same file from a computer would hold them.
         phoneFolder.writeDevice({ ...facts, kind: 'desktop', seed: '12345', seededAt: 1 })
-        expect(othersApart(mac.doc.folder, mine)).toBe(true)
+        expect(othersApart(mac.doc.folder, mac.doc.store, { mine, now })).toBe(true)
       })
     },
     LONG,

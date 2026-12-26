@@ -1,12 +1,12 @@
 // A row's text is read in time in proportion to its length (#2022): each shape
 // here once sent a reader over the rest of the text again from every place,
 // so eight times the text took sixty-four times as long. Held by the ratio of
-// the two times, which a slow or loaded machine leaves as it is.
+// the two times, which `timeRatio` keeps steady on a loaded machine.
 
 import { describe, expect, it } from 'vitest'
 import { linkSpans } from './link-spans.js'
-import { present } from './present.js'
 import { contentToPlainText, linkPieces, typedPieces } from './row-text.js'
+import { timeRatio } from './test-timing.js'
 
 const SHORT = 32 * 1024
 const LONG = 8 * SHORT
@@ -44,22 +44,9 @@ const SHAPES: ReadonlyArray<readonly [string, (length: number) => string, (text:
   ['stars and slashes by turns', repeated('*/'), linkPieces],
 ]
 
-/** The middle of five readings' times, after one that warms the reader up. */
-function timed(read: (text: string) => unknown, text: string): number {
-  read(text)
-  const times = Array.from({ length: 5 }, () => {
-    const start = performance.now()
-    read(text)
-    return performance.now() - start
-  }).sort((a, b) => a - b)
-  return present(times[2])
-}
-
 describe("reading a row's text takes time in proportion to its length (#2022)", () => {
   it.each(SHAPES)('%s', (_name, make, read) => {
-    const short = timed(read, make(SHORT))
-    const long = timed(read, make(LONG))
-    expect(long / short).toBeLessThan(MOST)
+    expect(timeRatio(read, make(SHORT), make(LONG))).toBeLessThan(MOST)
   })
 })
 
@@ -80,9 +67,7 @@ const NESTINGS: ReadonlyArray<readonly [string, (levels: number) => string]> = [
 describe('reading nested markup takes time in proportion to its length (#2023)', () => {
   it.each(NESTINGS)('%s', (_name, make) => {
     for (const read of [linkPieces, contentToPlainText]) {
-      const shallow = timed(read, make(100))
-      const deep = timed(read, make(1000))
-      expect(deep / shallow).toBeLessThan(MOST)
+      expect(timeRatio(read, make(100), make(1000))).toBeLessThan(MOST)
     }
   })
 })

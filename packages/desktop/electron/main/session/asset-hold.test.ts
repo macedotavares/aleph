@@ -15,6 +15,7 @@ const doc = (inStep: boolean, seed = '11') => ({
     logs: () => [],
     logHead: () => ({ folded: false, seed }),
   },
+  store: { heard: () => undefined },
 })
 
 describe('assetHold', () => {

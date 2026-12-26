@@ -39,9 +39,10 @@ import { SETTINGS, SETTINGS_BY_TABLE, ownerOf } from './reader.js'
 import { Applier, DocumentSide, nameChanges, noNames, type Applied, type DocumentNames } from './applier.js'
 import { deviceIdentity, newPeer, type DeviceIdentity } from './device.js'
 import type { DocumentOptions, Later, ReadParts } from './document-options.js'
-import { DocumentFolder, PACK_BUCKETS, type BaseManifest, type DeviceFile, type DocumentRecord, type LogFile } from './folder.js'
+import { DocumentFolder, PACK_BUCKETS, roleFacts, type BaseManifest, type DeviceFile, type DocumentRecord, type LogFile, LOGS_KEPT_MS } from './folder.js'
 import { foldRecords } from './fold-log.js'
 import { importBase } from './join-buckets.js'
+import { markRejoined, rejoinedMark } from './rejoined-mark.js'
 import { besideRejoin, rejoinBase, wasOf, type RejoinWas } from './rejoin.js'
 import type { Lineage } from './lineage.js'
 import { loro, type Loro } from './loro.js'
@@ -102,8 +103,6 @@ const BASE_EVERY_MS = 30 * 24 * 3600 * 1000
 /** Logs past the base this large have it written again. */
 const BASE_PAST_BYTES = 10 * 1024 * 1024
 
-/** A device's own logs the base holds go once they're this old. */
-const LOGS_KEPT_MS = 90 * 24 * 3600 * 1000
 
 /** The rows a take changed the text of that the document remembers, for a copy the window asks for. */
 const TEXTS_TAKEN = 256
@@ -195,8 +194,6 @@ export class WorkspaceDocument {
   private readonly textsTaken = new Map<string, { peer: Loro.PeerID; at: number }>()
   /** How this session's join read the index, for the tests and the measure: what the logs changed past the base, or every block. */
   joined: 'past the base' | 'whole' | 'rejoined' | null = null
-  /** A large take's import runs in the jobs process (EA15b part 8c): nothing here writes the store until it lands. */
-  private parked = false
   /** A take the jobs process imported, landing in the index in steps. */
   private takeApply: Landing | null = null
   /** Whether the outbox may hold what a log refused, before this open or since: the next poll writes it (#1921). */
@@ -340,7 +337,7 @@ export class WorkspaceDocument {
     this.db = db
     // A park or a take mid-apply ends with the old index; a pending take's
     // record stays for the next open (part 8c).
-    this.parked = false
+    this.store.takeBack()
     this.endLanding()
     this.reader = new DocumentReader(db)
     this.translator = new Translator(db, this.store, this.reader, this.identity.id, this.now)
@@ -507,7 +504,7 @@ export class WorkspaceDocument {
    * seeding.
    */
   backlog(): number {
-    if (this.closed || this.parked || this.seeding !== null || !this.db.open) return 0
+    if (this.closed || this.store.lent || this.seeding !== null || !this.db.open) return 0
     let n = this.triggers.count()
     for (const ids of this.queue.values()) n += ids.size
     return n
@@ -558,17 +555,17 @@ export class WorkspaceDocument {
    * `document.db` at a time. The triggers keep naming; the queue waits.
    */
   park(): void {
-    this.parked = true
+    this.store.lend()
   }
 
   unpark(): void {
-    this.parked = false
+    this.store.takeBack()
     if (this.seeding !== null || this.queue.size > 0 || this.triggers.pending() || this.basing !== null || this.caughtUp.size > 0) this.schedule()
   }
 
   /** One tick of the document's work: the seed's next buckets, else the translator's next ids, else the base's next packs. */
   private tick(): void {
-    if (this.closed || this.parked || !this.db.open || this.stalled()) return
+    if (this.closed || this.store.lent || !this.db.open || this.stalled()) return
     try {
       if (this.seeding !== null) {
         this.seedStep()
@@ -618,11 +615,8 @@ export class WorkspaceDocument {
     const l = this.lineage()
     const base = this.store.meta('base')
     try {
-      const facts: DeviceFile = { ...this.folder.readDevice(this.identity.id), name: this.identity.name, kind: this.opts.kind ?? 'desktop' }
-      delete facts.seed
-      delete facts.seededAt
-      delete facts.base
-      this.folder.writeDevice({ ...facts, ...(l === null ? {} : { seed: l.seed, seededAt: l.at }), ...(base === null ? {} : { base }) })
+      const facts: DeviceFile = { ...roleFacts(this.folder.readDevice(this.identity.id)), name: this.identity.name, kind: this.opts.kind ?? 'desktop' }
+      this.folder.writeDevice({ ...facts, ...(l === null ? {} : { seed: l.seed, seededAt: l.at }), ...(base === null ? {} : { base }), ...rejoinedMark(this.store) })
     } catch (err) {
       console.error('[document] the device file could not be written:', err)
     }
@@ -747,6 +741,7 @@ export class WorkspaceDocument {
       if (this.store.meta('apartLogs') === '1') this.retireOwnLogs()
       this.store.handOutbox(records => { this.folder.append(records, this.now(), this.opts.zone, this.lineage()?.seed ?? null) })
       this.logOwed = false
+      if (markRejoined(this.folder, this.store)) this.writeFacts()
     } catch (err) {
       // Kept in the outbox: the next save or poll tries again (#1921).
       this.logOwed = true
@@ -995,6 +990,7 @@ export class WorkspaceDocument {
   private rejoined(version: string, names: number): void {
     if (this.store.meta('apartLogs') === '1') this.retireOwnLogs()
     this.writeFacts()
+    this.logOwed = true
     this.joined = 'rejoined'
     console.warn(`[document] joined the workspace's document again from base ${version}: ${String(names)} names written`)
   }
@@ -1012,7 +1008,7 @@ export class WorkspaceDocument {
 
   /** The base of an older lineage this computer joins again, once whole (#1378, `rejoin.ts`); null with none due. */
   rejoinDue(): BaseManifest | null {
-    if (this.closed || !this.db.open || this.seeding !== null || this.parked || this.takeApply !== null || this.pendingTake()) return null
+    if (this.closed || !this.db.open || this.seeding !== null || this.store.lent || this.takeApply !== null || this.pendingTake()) return null
     return rejoinBase(this.folder, this.lineage())
   }
 
