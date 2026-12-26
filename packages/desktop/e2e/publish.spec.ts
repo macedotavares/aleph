@@ -12,7 +12,7 @@
 // capitals, read from the pixels in both colour schemes.
 //
 // A day of the Calendar is named in the dialog and the toast as its page's
-// title names it.
+// title names it, with its year, since Settings keeps the name.
 //
 // The row's mark is step 13's, so a node's state is read here from the menu's
 // entries (section 4.12's table) and from the main process's view.
@@ -441,7 +441,7 @@ test.describe('publishing a node', () => {
     }
   })
 
-  test('10. a day of the Calendar is named in the dialog and the toast as its page’s title names it', async () => {
+  test('10. a day of the Calendar is named in the dialog and the toast as its page’s title names it, with its year', async () => {
     const today = 'ae000009-0000-4000-a000-000000000001'
     const days = `${READING_LIST}** Calendar\n${drawer('00000000-0000-0000-0000-000000000003')}${datetree([{ offset: 0, id: today, rows: ['Seed potatoes in'] }])}`
     const ws = await launchWith(days, { env: envFor(instance), now: CALENDAR_NOW })
@@ -455,9 +455,11 @@ test.describe('publishing a node', () => {
       await setUpIdentity(page)
       await confirmInstance(page, instance.domain)
       await claimHandle(page)
-      await expect(titleOf(page)).toHaveText(`Publish “${await title.innerText()}”?`, { timeout: WITHIN })
+      // The page's title leaves this year's year out; publishing's name keeps it, as Settings keeps the name.
+      const named = `${await title.innerText()} ${new Date(CALENDAR_NOW).getFullYear()}`
+      await expect(titleOf(page)).toHaveText(`Publish “${named}”?`, { timeout: WITHIN })
       await buttonOf(page, 'Publish').click()
-      await expect(toastOf(page)).toContainText(`Published “${dayName(0)}”`, { timeout: WITHIN })
+      await expect(toastOf(page)).toContainText(`Published “${named}”`, { timeout: WITHIN })
     } finally {
       await ws.close()
     }

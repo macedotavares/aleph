@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { makeRemoval, publicKeyOf, seedOf } from '@aleph/identity'
-import { calendarLabel, generateKeyBetween, present, type ChangeSet, type PublicKeyHex } from '@aleph/shared'
+import { generateKeyBetween, present, type ChangeSet, type PublicKeyHex } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
 import { counted } from '../../../test-support/counted.js'
 import { BEA, BIG, BOOKS, CARD, DAY, EARLIER, HOME, LIST, NOTES, READING_LIST, bigWorkspace, withWorkspace } from '../../../test-support/reading-list.js'
@@ -397,7 +397,7 @@ describe('the read once writing pauses', () => {
       await publish(w, DAY)
       trashBlock(w.ctx, DAY)
       w.hear({ ...present(w.drain()), from: [7] })
-      expect(w.left).toEqual([{ root: DAY, title: calendarLabel('day', '2026-12-24 Thursday'), windows: [7] }])
+      expect(w.left).toEqual([{ root: DAY, title: 'Thursday, 24 December 2026', windows: [7] }])
       await w.keeper.idle()
     })
   })

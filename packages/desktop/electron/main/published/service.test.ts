@@ -6,7 +6,7 @@
 import { rmSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { calendarLabel, generateKeyBetween, monthBlockId, present, yearBlockId, type ChangeSet } from '@aleph/shared'
+import { generateKeyBetween, monthBlockId, yearBlockId, type ChangeSet } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
 import { DAY, HOME, LIST, READING_LIST, withWorkspace } from '../../../test-support/reading-list.js'
 import { startScratchInstance, type ScratchInstance } from '../../../test-support/scratch-instance.js'
@@ -156,8 +156,8 @@ describe('the publishing service', () => {
       const last = w.db.prepare('SELECT MAX(position) FROM placements WHERE parent_id = ?').pluck().get(HOME) as string
       const lookalike = createBlock(w.ctx, '2026-12-24 Thursday', null, HOME, generateKeyBetween(last, null)).block.id
       const names: Array<[string, string]> = [
-        [DAY, present(calendarLabel('day', '2026-12-24 Thursday'))],
-        [monthBlockId(2026, 12), 'December'],
+        [DAY, 'Thursday, 24 December 2026'],
+        [monthBlockId(2026, 12), 'December 2026'],
         [yearBlockId(2026), '2026'],
         [lookalike, '2026-12-24 Thursday'],
       ]

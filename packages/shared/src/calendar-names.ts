@@ -80,8 +80,9 @@ export type CalendarLevel = 'year' | 'month' | 'day'
 
 /**
  * What a calendar row shows on screen, from its heading: "2026", "September",
- * "Thursday, 24 September", a day of another year with it. Null when the
- * text doesn't read at its level.
+ * "Thursday, 24 September", a day of another year with it. With the year
+ * `always`, a month and a day both carry it ("September 2026"). Null when
+ * the text doesn't read at its level.
  */
 export function calendarLabel(level: CalendarLevel, text: string, withYear: DayYear = 'other-years'): string | null {
   if (level === 'year') {
@@ -90,7 +91,9 @@ export function calendarLabel(level: CalendarLevel, text: string, withYear: DayY
   }
   if (level === 'month') {
     const month = readMonthHeading(text)
-    return month === null ? null : present(MONTH_NAMES[month.m - 1])
+    if (month === null) return null
+    const name = present(MONTH_NAMES[month.m - 1])
+    return withYear === 'always' ? `${name} ${month.y}` : name
   }
   const day = readDayHeading(text)
   return day === null ? null : formatDayLabel(day.d, present(MONTH_NAMES[day.m - 1]), day.y, withYear)
