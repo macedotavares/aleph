@@ -3,7 +3,7 @@ import { localDataService } from '../services/local-data-service.js'
 import { NO_TABS, dropTab, orderTabs, putTab, showTab, type SideTab, type SideTabId, type SideTabs, type SideViewId } from '../lib/side-tabs.js'
 import type { HelperTool } from './HelperPaneContext.js'
 import { blockView, heldBlocks, jumpPlace, settledView, useNavigationContext, type AppView } from './NavigationContext.js'
-import { useWritingMode } from './WritingModeContext.js'
+import { useEndWritingMode } from './WritingModeContext.js'
 import { keepSide, readKeptSide, type KeptSide } from '../lib/kept-tabs.js'
 
 // The split's side pane (W3, docs/plans/tabs-and-windows.md; a tab per
@@ -165,12 +165,7 @@ export function SidePaneProvider({ children, keepAs = null }: { children: React.
   }, [keep])
   // What is opened in the pane has to show, so opening it ends writing mode,
   // which fades the pane out (backlog #1979).
-  const mode = useWritingMode()
-  const writing = useRef(mode)
-  writing.current = mode
-  const endWriting = useCallback(() => {
-    if (writing.current.on) writing.current.set(false)
-  }, [])
+  const endWriting = useEndWritingMode()
   const handles = useRef(new Map<SideViewId, SidePaneHandle>())
   const opens = useRef(0)
   // The pane as the last launch left it, once its nodes are checked: a page
