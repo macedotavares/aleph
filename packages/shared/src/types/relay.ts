@@ -74,8 +74,6 @@ export type RelayErrorCode =
   | 'unknown-epoch'
   /** A checkpoint that covers a record the room hasn't stored, or fewer records than the room's checkpoint covers. */
   | 'bad-covers'
-  /** A second request to join from one person. */
-  | 'knocked'
   | 'record-too-large'
   | 'checkpoint-too-large'
   | 'knock-too-large'

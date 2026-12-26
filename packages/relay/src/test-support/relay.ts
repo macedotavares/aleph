@@ -169,8 +169,8 @@ export function recordOf(device: Device, bytes: Uint8Array, covers?: number, roo
 }
 
 /** A request to join by an invitation, from `device`, with its person's card. */
-export function knockOf(device: Device, name: string, room: PublicKeyHex = tripPlan.key): RelayClientMessage {
+export function knockOf(device: Device, name: string, room: PublicKeyHex = tripPlan.key, invite = 'ab'.repeat(16)): RelayClientMessage {
   const card = signProfile(makeProfile({ author: device.person, name, issuedAt: AT }), device.seed, device.proof)
-  const link = { node: room, invite: 'ab'.repeat(16), secret: 'cd'.repeat(32) }
+  const link = { node: room, invite, secret: 'cd'.repeat(32) }
   return { type: 'knock', id: nextId(), room, request: makeJoinRequest({ link, card, at: AT }, device.seed, device.proof) }
 }

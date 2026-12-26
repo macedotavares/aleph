@@ -1,6 +1,6 @@
 // The people, computers and shared nodes the relay's tests sign with. The parties are those of
 // `shared-node-vectors.json`, each seed the SHA-256 of the text the file gives it, so no seed is
-// written here; the second node is invented beside them. Every name is invented.
+// written here; the second node and a fourth person are invented beside them. Every name is invented.
 
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
@@ -33,8 +33,7 @@ const named = (name: string): Key => {
   if (text === undefined) throw new Error(`shared-node-vectors.json names no party ${name}.`)
   return keyFrom(text)
 }
-const deviceOf = (name: string, person: Key): Device => {
-  const own = named(name)
+const deviceOf = (name: string, person: Key, own = named(name)): Device => {
   return { ...own, person: person.key, proof: { device: own.key, statement: makeDeviceStatement(person.seed, own.key, Date.parse('2026-12-01T09:00:00Z')) } }
 }
 
@@ -45,6 +44,9 @@ export const anaDesktop = deviceOf('ana-desktop', ana)
 export const anaLaptop = deviceOf('ana-laptop', ana)
 export const beaLaptop = deviceOf('bea-laptop', bea)
 export const caiLaptop = deviceOf('cai-laptop', cai)
+/** A fourth person, invented beside the vectors' parties, for a room's limit on waiting knocks. */
+const dan = keyFrom('aleph relay test person 4')
+export const danLaptop = deviceOf('dan-laptop', dan, keyFrom('aleph relay test device 4'))
 /** The shared node "Trip plan", whose key names its room. */
 export const tripPlan = named('bookshops')
 /** A second shared node of Ana's, "Garden", for the limit on rooms. */

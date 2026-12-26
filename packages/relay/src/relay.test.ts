@@ -6,7 +6,17 @@
 import { makeMemberRemoval, makeRelayHello, makeRoomOpen, makeWrap } from '@aleph/identity'
 import type { RelayServerMessage } from '@aleph/shared'
 import { afterEach, describe, expect, it } from 'vitest'
-import { ana as anaPerson, anaDesktop, anaLaptop, bea as beaPerson, beaLaptop, cai as caiPerson, caiLaptop, tripPlan } from './test-support/parties.js'
+import {
+  ana as anaPerson,
+  anaDesktop,
+  anaLaptop,
+  bea as beaPerson,
+  beaLaptop,
+  cai as caiPerson,
+  caiLaptop,
+  danLaptop,
+  tripPlan,
+} from './test-support/parties.js'
 import { AT, connect, EPOCH_KEY, grantOf, knockOf, nextId, NODE, openOf, recordOf, startTestRelay, type Client, type TestRelay } from './test-support/relay.js'
 
 const room = tripPlan.key
@@ -207,7 +217,7 @@ describe('presence, knocks and wraps', () => {
     expect(await cai.next('error')).toMatchObject({ code: 'not-allowed' })
   })
 
-  it('keeps a stranger’s knock for the owner’s devices, once, until a grant answers it', async () => {
+  it('keeps a stranger’s knock for the owner’s devices until a grant answers it', async () => {
     const ana = await start()
     await openRoom(ana)
     ana.send({ type: 'follow', room, control: 1, record: 0 })
@@ -215,12 +225,30 @@ describe('presence, knocks and wraps', () => {
     const sent = knockOf(beaLaptop, 'Bea Sousa')
     expect(await bea.ask(sent)).toMatchObject({ type: 'ack', n: 1 })
     expect(await ana.next('knock')).toMatchObject({ room, n: 1, request: { request: { person: beaPerson.key } } })
-    expect(await bea.ask(knockOf(beaLaptop, 'Bea Sousa'))).toMatchObject({ type: 'error', code: 'knocked' })
     const laptop = await device(anaLaptop)
     laptop.send({ type: 'follow', room, control: 1, record: 0 })
     expect(await laptop.next('knock')).toMatchObject({ n: 1 })
     expect(await ana.ask({ type: 'put-control', id: nextId(), room, control: grantOf(beaPerson.key, 'edit') })).toMatchObject({ type: 'ack' })
     expect(relay.store.knocks(room)).toEqual([])
+  })
+
+  it('replaces a person’s waiting knock with their newest, so a fresh invitation works at once', async () => {
+    const ana = await start({ ALEPH_RELAY_MAX_KNOCKS: '2' })
+    await openRoom(ana)
+    const bea = await device(beaLaptop)
+    expect(await bea.ask(knockOf(beaLaptop, 'Bea Sousa', room, '01'.repeat(16)))).toMatchObject({ type: 'ack', n: 1 })
+    expect(await bea.ask(knockOf(beaLaptop, 'Bea Sousa', room, '02'.repeat(16)))).toMatchObject({ type: 'ack', n: 2 })
+    const laptop = await device(anaLaptop)
+    laptop.send({ type: 'follow', room, control: 1, record: 0 })
+    expect(await laptop.next('knock')).toMatchObject({ n: 2, request: { request: { person: beaPerson.key, invite: '02'.repeat(16) } } })
+    expect((await laptop.drain()).filter((m) => m.type === 'knock')).toEqual([])
+    expect(relay.store.knocks(room).map((held) => held.n)).toEqual([2])
+    const cai = await device(caiLaptop)
+    for (const invite of ['03', '04', '05', '06'])
+      expect(await cai.ask(knockOf(caiLaptop, 'Cai Rocha', room, invite.repeat(16)))).toMatchObject({ type: 'ack' })
+    expect(relay.store.knocks(room).map((held) => held.person)).toEqual([beaPerson.key, caiLaptop.person])
+    const dan = await device(danLaptop)
+    expect(await dan.ask(knockOf(danLaptop, 'Dan Reis'))).toMatchObject({ type: 'error', code: 'too-many-knocks' })
   })
 
   it('refuses a knock its device did not sign, and lets a knock lapse after seven days', async () => {

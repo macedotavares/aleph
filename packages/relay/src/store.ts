@@ -175,7 +175,7 @@ function knockStatements(db: DatabaseSync) {
   const count = db.prepare('UPDATE rooms SET knocks = knocks + 1 WHERE room = ? RETURNING knocks')
   const add = db.prepare('INSERT INTO knocks (room, n, person, request, received_at) VALUES (?, ?, ?, ?, ?)')
   const expire = db.prepare('DELETE FROM knocks WHERE room = ? AND received_at < ?')
-  const answer = db.prepare('DELETE FROM knocks WHERE room = ? AND person = ?')
+  const drop = db.prepare('DELETE FROM knocks WHERE room = ? AND person = ?')
   return {
     knocks: (room: string) => rowsOf(waiting, room) as StoredKnock[],
     /** Stores a knock as the room's next, and answers its number. */
@@ -188,9 +188,9 @@ function knockStatements(db: DatabaseSync) {
     expireKnocks(room: string, before: string): void {
       expire.run(room, before)
     },
-    /** Drops a person's knock, which a grant has answered. */
-    answerKnock(room: string, person: string): void {
-      answer.run(room, person)
+    /** Drops a person's waiting knock: a grant has answered it, or their newer knock replaces it. */
+    dropKnock(room: string, person: string): void {
+      drop.run(room, person)
     },
   }
 }

@@ -165,7 +165,7 @@ export function putControl(ctx: RoomContext, caller: Caller, room: PublicKeyHex,
   if (row.bytes + bytes.length > limits.room) return refuse('room-full', `A room holds at most ${limits.room} bytes here.`)
   const { store } = ctx
   const n = store.transaction(() => {
-    if (check.purpose === 'member-grant' && subject !== undefined) store.answerKnock(room, subject)
+    if (check.purpose === 'member-grant' && subject !== undefined) store.dropKnock(room, subject)
     return store.putControl(room, bytes, stampOf(ctx.clock()), wrapNoteOf(doc))
   })
   return { ok: true, n, records: row.records, purpose: check.purpose }
@@ -227,9 +227,11 @@ export function putRecord(ctx: RoomContext, caller: Caller, put: PutRecord): Rul
 
 /**
  * Keeps a request to join `room` (D32) for its owner's devices: at most the knock's limit in
- * bytes, signed by a device of the caller's person under `join-request`, one for each person,
- * and at most the room's limit waiting. Its proof and card are the owner's to check. A knock
- * that has waited past an invitation's seven days lapses in the write of the next.
+ * bytes, signed by a device of the caller's person under `join-request`, and at most the
+ * room's limit waiting. A person has one knock waiting: a new one replaces theirs, so a
+ * request made with a fresh invitation, after one cancelled or expired, reaches the owner at
+ * once, and the owner's devices hear only the newest. Its proof and card are the owner's to
+ * check. A knock that has waited past an invitation's seven days lapses in the write of the next.
  */
 export function knock(ctx: RoomContext, caller: Caller, room: PublicKeyHex, request: JoinRequest): Ruled<{ n: number }> {
   const found = roomOf(ctx, room)
@@ -245,9 +247,8 @@ export function knock(ctx: RoomContext, caller: Caller, room: PublicKeyHex, requ
   const now = ctx.clock()
   return store.transaction((): Ruled<{ n: number }> => {
     store.expireKnocks(room, stampOf(now - KNOCK_LIFE_MS))
-    const waiting = store.knocks(room)
-    if (waiting.some((held) => held.person === caller.person)) return refuse('knocked', 'This person’s request to join is waiting already.')
-    if (waiting.length >= limits.knocks) return refuse('too-many-knocks', `At most ${limits.knocks} requests to join wait for a room here.`)
+    store.dropKnock(room, caller.person)
+    if (store.knocks(room).length >= limits.knocks) return refuse('too-many-knocks', `At most ${limits.knocks} requests to join wait for a room here.`)
     return { ok: true, n: store.putKnock(room, caller.person, bytes, stampOf(now)) }
   })
 }
