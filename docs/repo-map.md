@@ -45,8 +45,8 @@ Showing 50 of 1079, most imported first.
 - `DeviceRemoval` (type) packages/shared/src/types/identity.ts, 20 files
 - `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 20 files
 - `ReferenceEntry` (interface) packages/shared/src/types/block.ts, 20 files
+- `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 19 files
 - `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 18 files
-- `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 18 files
 - `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 18 files
 - `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 18 files
 - `BlockProperty` (interface) packages/shared/src/types/block.ts, 17 files
@@ -204,7 +204,7 @@ Showing 60 of 2094, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2259, most imported first.
+Showing 60 of 2267, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 159 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 64 files
@@ -237,13 +237,13 @@ Showing 60 of 2259, most imported first.
 - `useShowBlocks` (function) packages/desktop/src/contexts/DataVersion.tsx, 14 files
 - `ConfirmDialog` (function) packages/desktop/src/components/ConfirmDialog.tsx, 13 files
 - `SettingsPage` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 13 files
+- `historyScope` (function) packages/desktop/src/lib/history-scope.ts, 13 files
 - `AppView` (type) packages/desktop/src/contexts/NavigationContext.tsx, 12 files
 - `GraphRun` (type) packages/desktop/src/components/graph-view/run.ts, 12 files
 - `OutlineItemProps` (interface) packages/desktop/src/components/outline-item/row-shared.tsx, 12 files
 - `PickerItem` (interface) packages/desktop/src/components/picker/PickerPopover.tsx, 12 files
 - `PickerPopover` (function) packages/desktop/src/components/picker/PickerPopover.tsx, 12 files
 - `Switch` (function) packages/desktop/src/components/buttons/Switch.tsx, 12 files
-- `historyScope` (function) packages/desktop/src/lib/history-scope.ts, 12 files
 - `parseSoleLink` (function) packages/desktop/src/lib/render-links.ts, 12 files
 - `setEditorContent` (function) packages/desktop/src/lib/editor-dom.ts, 12 files
 - `MOTION` (const) packages/desktop/src/lib/motion.ts, 11 files

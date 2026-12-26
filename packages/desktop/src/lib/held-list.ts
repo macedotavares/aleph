@@ -1,5 +1,6 @@
-import type { BlockWithPlacement, ListAt, ListWindow } from '@aleph/shared'
+import type { BlockWithPlacement, ChildrenWindowRead, ListAt, ListWindow } from '@aleph/shared'
 import { present } from '@aleph/shared'
+import { keepUnchangedRows } from './keep-rows.js'
 
 // A list as the window holds it (EA10, docs/plans/ea10-long-lists-by-window.md,
 // §3): its length, and the rows of the windows read, each run of them with
@@ -293,4 +294,37 @@ export function fitEdit(before: HeldList, after: readonly BlockWithPlacement[]):
     shift += present(counts[r]) - count
   })
   return { rows: after, runs: out, length: before.length + shift }
+}
+
+/** A list read back as it is held: the same rows, as they were, in the same runs, at the same length. */
+export function sameHeld(was: HeldList, now: HeldList): boolean {
+  return (
+    was.length === now.length &&
+    was.runs.length === now.runs.length &&
+    was.runs.every(([start, count], i) => present(now.runs[i])[0] === start && present(now.runs[i])[1] === count) &&
+    keepUnchangedRows(was.rows, now.rows) === was.rows
+  )
+}
+
+/** The windows one call answered, as the lists they are of: each list's share is how many reads it asked for. */
+export function heldFrom(windows: readonly ListWindow[], shares: readonly number[]): HeldList[] {
+  let from = 0
+  return shares.map((share) => {
+    const own = windows.slice(from, from + share)
+    from += share
+    return own.length === 1 ? heldOf(present(own[0])) : withWindows({ rows: [], runs: [], length: own[0]?.length ?? 0 }, own)
+  })
+}
+
+/** A list read whole by `fetchLists`, cut into the windows asked: how a test's fetcher answers. */
+export function windowsOfWhole(
+  fetchLists: (parentIds: Array<string | null>) => Promise<BlockWithPlacement[][]>,
+): (reads: ChildrenWindowRead[]) => Promise<ListWindow[]> {
+  return async (reads) => {
+    const lists = await fetchLists(reads.map((r) => r.parentId))
+    return reads.map((r, i) => {
+      const whole = r.orphansOnly === true ? present(lists[i]).filter((row) => row.orphan === true) : present(lists[i])
+      return windowOfWhole(whole, { at: r.at, count: r.count })
+    })
+  }
 }
