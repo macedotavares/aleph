@@ -38,6 +38,7 @@ import { settleTrashHeld } from '../services/trash-held.js'
 import { SETTINGS, SETTINGS_BY_TABLE, ownerOf } from './reader.js'
 import { Applier, DocumentSide, nameChanges, noNames, type Applied, type DocumentNames } from './applier.js'
 import { deviceIdentity, newPeer, type DeviceIdentity } from './device.js'
+import type { DocumentOptions, Later, ReadParts } from './document-options.js'
 import { DocumentFolder, PACK_BUCKETS, type BaseManifest, type DeviceFile, type DocumentRecord, type LogFile } from './folder.js'
 import { foldRecords } from './fold-log.js'
 import { importBase } from './join-buckets.js'
@@ -47,6 +48,7 @@ import { loro, type Loro } from './loro.js'
 import { settleMerge, settleMergeSteps, type MergeTouched } from './merge-upkeep.js'
 import { clearOwed, nothingTouched, owe, readOwed, withOwed } from './owed.js'
 import { DocumentReader } from './reader.js'
+import { readInParts } from './read-in-parts.js'
 import { Repairs } from './repairs.js'
 import { BucketStore, DOCUMENT_DB, type Heard } from './store.js'
 import { strandedAfter, strandedIds, trashStranded } from './stranded.js'
@@ -111,26 +113,6 @@ const LOOPS_A_TAKE = 16
 
 /** The folder's upkeep (a past day's log folded, the base due) runs at a save at most this often, and on a new day. */
 const UPKEEP_EVERY_MS = 10 * 60 * 1000
-
-/** How the session runs the document's work after the call that asked for it. */
-export type Later = (fn: () => void) => void
-
-export interface DocumentOptions {
-  /** The workspace's index folder in app data. */
-  dir: string
-  /** The workspace's folder. */
-  folder: string
-  /** The home zone, which names a log's day. */
-  zone: string
-  /** Runs work once the window has its answer; tests run it at once. */
-  later?: Later
-  /** The clock, for the tests. */
-  now?: () => number
-  /** The clock a tick of the translator is timed by, ms; `performance.now` unless the tests give theirs. */
-  clock?: () => number
-  /** Whether this computer writes the folder's files now (§6), which settles what a merge leaves; absent, it does. */
-  writes?: () => boolean
-}
 
 /**
  * Whether this computer's document is seeded, read without opening the
@@ -229,7 +211,7 @@ export class WorkspaceDocument {
     this.later = opts.later ?? (fn => setImmediate(fn))
     this.now = opts.now ?? clockNow
     this.clock = opts.clock ?? (() => performance.now())
-    this.identity = deviceIdentity(opts.dir)
+    this.identity = opts.identity ?? deviceIdentity(opts.dir)
     this.store = new BucketStore(join(opts.dir, DOCUMENT_DB), newPeer())
     this.folder = new DocumentFolder(opts.folder, this.identity.id)
     this.reader = new DocumentReader(db)
@@ -261,6 +243,8 @@ export class WorkspaceDocument {
         this.join(base)
         return
       }
+      // A seed from a phone's index, which no files loaded, would start a second lineage beside the workspace's (M6).
+      if (this.opts.kind === 'phone') throw new Error('a phone never seeds a document: the folder holds no whole base to join')
       const signature = filesSignature(this.db)
       this.seeding = { plan: seedPlan(this.db, this.reader, this.store.n), next: 0, peer: seedPeer(signature) }
       // The lineage is fixed as the seed begins (#1390): beside an older document this computer is apart from its first tick.
@@ -482,7 +466,7 @@ export class WorkspaceDocument {
   /** What `names` names written into the index where it reads differently, the document holding what the index does after. */
   private readInto(names: DocumentNames, what: string): void {
     for (const parent of this.waiting.lists) names.lists.add(parent)
-    const applied = this.applier.apply(names, this.now())
+    const applied = this.opts.parts === undefined ? this.applier.apply(names, this.now()) : this.inParts(names, this.opts.parts)
     this.waiting = keepWaiting(this.store, applied)
     this.store.trim()
     // What the applier wrote reads as the document already holds it. A
@@ -493,6 +477,15 @@ export class WorkspaceDocument {
     this.store.setMeta('files', filesSignature(this.db))
     const unheld = applied.unheld.length === 0 ? '' : `; ${applied.unheld.length} records the index reads otherwise (${applied.unheld.slice(0, 5).join(', ')})`
     console.log(`[document] ${what}: ${applied.blocks.length} blocks, ${applied.lists} lists and ${applied.settings} settings written${unheld}`)
+  }
+
+  /** `readInto`'s write in parts (`read-in-parts.ts`): between two, what each wrote is the document's already, and the buckets it read go. */
+  private inParts(names: DocumentNames, parts: ReadParts): Applied {
+    const between = (): void => {
+      this.triggers.drain()
+      this.store.trim()
+    }
+    return readInParts({ db: this.db, applier: this.applier, side: new DocumentSide(this.store), reader: this.reader, now: this.now(), between }, names, parts)
   }
 
   /** Every record, list and settings row read again: the index may hold what the document doesn't. */
@@ -625,7 +618,7 @@ export class WorkspaceDocument {
     const l = this.lineage()
     const base = this.store.meta('base')
     try {
-      const facts: DeviceFile = { ...this.folder.readDevice(this.identity.id), name: this.identity.name, kind: 'desktop' }
+      const facts: DeviceFile = { ...this.folder.readDevice(this.identity.id), name: this.identity.name, kind: this.opts.kind ?? 'desktop' }
       delete facts.seed
       delete facts.seededAt
       delete facts.base
