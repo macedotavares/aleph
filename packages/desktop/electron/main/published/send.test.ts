@@ -1,0 +1,438 @@
+// Publish, Publish changes and Unpublish against a real instance, the
+// scratch one (docs/plans/n4-publish.md, 4.5 and step 8): Ana's reading list,
+// a node and its 39 rows, published by a test computer's identity. The
+// instance's own reads say what it stores, and a `fetch` of the test's own
+// counts the writes, fails one, or changes one in flight. Every identity,
+// handle and text is invented.
+
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { checkSignedBlock, publishedBlock, signBlock, stampOf } from '@aleph/identity'
+import { generateKeyBetween, present, type PublicKeyHex, type SignedProfile, type WriteBlocksBody } from '@aleph/shared'
+import type { Database } from 'better-sqlite3'
+import { BOOKS, CARD, LIST, NOTES, READING_LIST, withWorkspace } from '../../../test-support/reading-list.js'
+import { startScratchInstance, type ScratchInstance } from '../../../test-support/scratch-instance.js'
+import { readCard } from '../identity/profile.js'
+import { personOf, setUp, sharedWorld, type TestComputer } from '../identity/test-support.js'
+import { createBlock } from '../services/block-edits.js'
+import type { Ctx } from '../services/context.js'
+import { trashBlock } from '../services/trash.js'
+import { claim } from './account.js'
+import { clientFor, type PublishClient } from './client.js'
+import { refreshReceipts, send, unpublish, type Sender } from './send.js'
+import { openPublishedDb, readJournal, readMembers, readReceipts, readRoots } from './store.js'
+
+/** The node and its 39 rows. */
+const ALL = [LIST, ...BOOKS, ...NOTES]
+
+let open: ScratchInstance
+/** An instance that takes 15 items a write, so the node's 40 blocks are three writes. */
+let small: ScratchInstance
+const roots: string[] = []
+let handles = 0
+
+beforeAll(async () => {
+  open = await startScratchInstance({ registration: 'open' })
+  small = await startScratchInstance({ registration: 'open', maxItemsPerWrite: 15 })
+}, 60_000)
+
+afterEach(() => {
+  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
+})
+
+afterAll(async () => {
+  await open.stop()
+  await small.stop()
+})
+
+/** One write the instance was sent, as it went, and its answer's status (0 when it never arrived). */
+interface Write {
+  body: WriteBlocksBody
+  status: number
+}
+
+/** What the test's `fetch` does with the next write before it goes: nothing, fail it, or send another body in its place. */
+type Hook = (n: number, body: WriteBlocksBody) => Promise<'fail' | WriteBlocksBody | undefined> | 'fail' | WriteBlocksBody | undefined
+
+interface World {
+  on: Sender
+  ctx: Ctx
+  /** The workspace's index. */
+  db: Database
+  person: PublicKeyHex
+  client: PublishClient
+  computer: TestComputer
+  writes: Write[]
+  hook: { next: Hook | null }
+}
+
+/** A `fetch` that keeps each write to `/v1/blocks` in `writes`, and lets `hook` fail it or change it. */
+function recording(writes: Write[], hook: { next: Hook | null }): typeof fetch {
+  return async (input, init) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+    if (init?.method !== 'POST' || !url.endsWith('/v1/blocks')) return fetch(input, init)
+    // The client sends its body as JSON text.
+    const write: Write = { body: JSON.parse(init.body as string) as WriteBlocksBody, status: 0 }
+    writes.push(write)
+    const told = await hook.next?.(writes.length, write.body)
+    if (told === 'fail') throw new TypeError('fetch failed')
+    const answer = await fetch(input, told === undefined ? init : { ...init, body: JSON.stringify(told) })
+    write.status = answer.status
+    return answer
+  }
+}
+
+/**
+ * `test` in a world of its own on `instance`: a computer with an identity
+ * that holds a handle there, Ana's reading list as its workspace, and an
+ * empty cache. `clock` is the app's.
+ */
+async function inWorld(instance: ScratchInstance, test: (w: World) => Promise<void>, clock: () => number = Date.now): Promise<void> {
+  const computer = sharedWorld(roots, clock).computer('ana-desk')
+  await setUp(computer)
+  const person = personOf(computer)
+  const writes: Write[] = []
+  const hook: World['hook'] = { next: null }
+  const client = clientFor(instance.domain, recording(writes, hook))
+  handles += 1
+  const claimed = await claim(client, computer.service, `ana-${handles}`, Date.now())
+  if (!claimed.ok) throw new Error(`the claim answered ${claimed.reason}`)
+  const dir = mkdtempSync(join(tmpdir(), 'aleph-published-send-'))
+  roots.push(dir)
+  const cache = openPublishedDb(dir)
+  try {
+    await withWorkspace(READING_LIST, async (ctx, db) => {
+      const on: Sender = { db: cache, getCtx: () => ctx, identity: computer.service, client, author: person, clock }
+      await test({ on, ctx, db, person, client, computer, writes, hook })
+    })
+  } finally {
+    cache.close()
+  }
+}
+
+const markOf = (db: Database, id: string): string | null => db.prepare('SELECT published FROM blocks WHERE id = ?').pluck().get(id) as string | null
+const parentOf = (db: Database, id: string): string => db.prepare('SELECT parent_id FROM placements WHERE block_id = ?').pluck().get(id) as string
+const idsIn = (write: Write | undefined): { publish: string[]; unpublish: string[] } => ({
+  publish: (write?.body.publish ?? []).map((signed) => signed.block.id),
+  unpublish: (write?.body.unpublish ?? []).map((signed) => signed.tombstone.id),
+})
+
+/** What the instance answers for each of `ids`: `ok` for a block it serves, else its code. */
+async function answers(w: World, ids: readonly string[]): Promise<string[]> {
+  const out: string[] = []
+  for (const id of ids) {
+    const read = await w.client.readBlock({ params: { author: w.person, id } })
+    out.push(read.ok ? 'ok' : read.code)
+  }
+  return out
+}
+
+const each = (answer: string, count: number): string[] => Array.from({ length: count }, () => answer)
+
+/** A clock held at a second of today, so two calls fall within it. */
+const heldAt =
+  (at: number): (() => number) =>
+  () =>
+    at
+const aSecond = (): number => Math.floor(Date.now() / 1000) * 1000
+
+describe('publish', () => {
+  it('**a node and its 39 rows are stored by one request, the instance’s readTree answers all 40, and each passes checkSignedBlock**', async () => {
+    await inWorld(open, async (w) => {
+      const sent = await send(w.on, LIST)
+
+      expect(sent).toMatchObject({ ok: true, value: { fresh: 40, changed: 0, requests: 1 } })
+      expect(w.writes).toHaveLength(1)
+      expect(idsIn(w.writes[0]).publish).toHaveLength(40)
+      const tree = await w.client.readTree({ params: { author: w.person, id: LIST } })
+      if (!tree.ok) throw new Error(`readTree answered ${tree.code}`)
+      expect(tree.value.truncated).toBe(false)
+      expect(tree.value.blocks.map((signed) => signed.block.id).sort()).toEqual([...ALL].sort())
+      for (const signed of tree.value.blocks) expect(checkSignedBlock(signed, { removals: [] }), signed.block.id).toMatchObject({ ok: true })
+      expect(markOf(w.db, LIST)).toBe(open.domain)
+      expect(readMembers(w.on.db, LIST)).toHaveLength(40)
+      expect(readRoots(w.on.db)).toMatchObject([{ root: LIST, state: 'in-step', title: 'Reading list' }])
+    })
+  })
+
+  it('**a request the instance refuses stores nothing, and no mark is written**', async () => {
+    await inWorld(open, async (w) => {
+      // The node's own block is changed after it was signed, wherever it goes, so its signature no longer holds.
+      w.hook.next = (_, body) => ({
+        ...body,
+        publish: (body.publish ?? []).map((signed) =>
+          signed.block.id === LIST ? { ...signed, block: { ...signed.block, content: `${signed.block.content}, changed in flight` } } : signed,
+        ),
+      })
+
+      const sent = await send(w.on, LIST)
+
+      expect(sent).toMatchObject({ ok: false, reason: 'bad-signature', domain: open.domain })
+      expect(w.writes).toHaveLength(1)
+      expect(await answers(w, ALL)).toEqual(each('not-found', 40))
+      expect(markOf(w.db, LIST)).toBeNull()
+      expect(readReceipts(w.on.db, { domain: open.domain, author: w.person }).size).toBe(0)
+      expect(readMembers(w.on.db, LIST)).toEqual([])
+      expect(readRoots(w.on.db)).toEqual([])
+      expect(readJournal(w.on.db)).toEqual([])
+    })
+  })
+
+  it('sends no write a second time when nothing changed', async () => {
+    await inWorld(open, async (w) => {
+      await send(w.on, LIST)
+
+      expect(await send(w.on, LIST)).toMatchObject({ ok: true, value: { fresh: 0, changed: 0, gone: 0, requests: 0 } })
+      expect(w.writes).toHaveLength(1)
+      expect(markOf(w.db, LIST)).toBe(open.domain)
+    })
+  })
+
+  it('sends a changed row alone, a row added with its parent, and a row taken out as a request to unpublish with its parent', async () => {
+    await inWorld(open, async (w) => {
+      await send(w.on, LIST)
+
+      w.db.prepare('UPDATE blocks SET content = ?, updated_at = updated_at + 60000 WHERE id = ?').run('Note 5, read twice', NOTES[4])
+      expect(await send(w.on, LIST)).toMatchObject({ ok: true, value: { changed: 1, fresh: 0 } })
+      expect(idsIn(w.writes.at(-1))).toEqual({ publish: [NOTES[4]], unpublish: [] })
+
+      const book = present(BOOKS[5])
+      const last = w.db.prepare('SELECT MAX(position) FROM placements WHERE parent_id = ?').pluck().get(book) as string
+      const added = createBlock(w.ctx, 'A note added later', null, book, generateKeyBetween(last, null)).block.id
+      expect(await send(w.on, LIST)).toMatchObject({ ok: true, value: { fresh: 1, changed: 1 } })
+      // The book goes before its new row, in the outline's order.
+      expect(idsIn(w.writes.at(-1))).toEqual({ publish: [book, added], unpublish: [] })
+
+      const out = present(NOTES[10])
+      const holder = parentOf(w.db, out)
+      trashBlock(w.ctx, out)
+      expect(await send(w.on, LIST)).toMatchObject({ ok: true, value: { changed: 1, gone: 1 } })
+      expect(idsIn(w.writes.at(-1))).toEqual({ publish: [holder], unpublish: [out] })
+      expect(await answers(w, [out, added, NOTES[4] ?? ''])).toEqual(['unpublished', 'ok', 'ok'])
+    })
+  })
+
+  it('sends no request to unpublish for a row another published node also holds', async () => {
+    await inWorld(open, async (w) => {
+      const shared = present(NOTES[12])
+      const book = parentOf(w.db, shared)
+      await send(w.on, LIST)
+      w.db
+        .prepare("INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (lower(hex(randomblob(16))), ?, ?, 'a0', 0)")
+        .run(shared, CARD)
+      // The library card is named only inside a code block, whose text goes whole, so its going public changes no other body.
+      expect(await send(w.on, CARD)).toMatchObject({ ok: true, value: { fresh: 1 } })
+
+      w.db.prepare('DELETE FROM placements WHERE block_id = ? AND parent_id = ?').run(shared, book)
+      expect(await send(w.on, LIST)).toMatchObject({ ok: true, value: { changed: 1, gone: 0 } })
+
+      expect(idsIn(w.writes.at(-1))).toEqual({ publish: [book], unpublish: [] })
+      expect(await answers(w, [shared])).toEqual(['ok'])
+    })
+  })
+
+  it('carries the card in the first write, and readAuthor then answers it', async () => {
+    await inWorld(open, async (w) => {
+      expect(await w.computer.service.setName('Ana Lima')).toEqual({ ok: true })
+      const card = readCard(w.computer.dir, w.person, [])
+      w.on.card = (): SignedProfile | null => card
+
+      await send(w.on, LIST)
+      w.db.prepare('UPDATE blocks SET content = ? WHERE id = ?').run('Note 2, read twice', NOTES[1])
+      await send(w.on, LIST)
+
+      expect(w.writes[0]?.body.profile).toEqual(card)
+      expect(w.writes[1]?.body.profile).toBeUndefined()
+      expect(await w.client.readAuthor({ params: { author: w.person } })).toMatchObject({ ok: true, value: { profile: { profile: { name: 'Ana Lima' } } } })
+    })
+  })
+})
+
+describe('unpublish', () => {
+  it('**leaves every address of the node answering unpublished, and clears the mark only after the instance answered**', async () => {
+    await inWorld(open, async (w) => {
+      await send(w.on, LIST)
+      let markWhileSent: string | null | undefined
+      w.hook.next = () => {
+        markWhileSent = markOf(w.db, LIST)
+        return undefined
+      }
+
+      const down = await unpublish(w.on, LIST)
+
+      expect(down).toMatchObject({ ok: true, value: { unpublished: 40, requests: 1 } })
+      expect(idsIn(w.writes.at(-1)).unpublish.at(-1)).toBe(LIST)
+      expect(markWhileSent).toBe(open.domain)
+      expect(markOf(w.db, LIST)).toBeNull()
+      expect(await answers(w, ALL)).toEqual(each('unpublished', 40))
+      expect(readRoots(w.on.db)).toEqual([])
+      expect(readReceipts(w.on.db, { domain: open.domain, author: w.person }).size).toBe(0)
+    })
+  })
+
+  it('keeps the mark and every address when the instance can’t be reached', async () => {
+    await inWorld(open, async (w) => {
+      await send(w.on, LIST)
+      w.hook.next = () => 'fail'
+
+      expect(await unpublish(w.on, LIST)).toMatchObject({ ok: false, reason: 'unreachable' })
+
+      expect(markOf(w.db, LIST)).toBe(open.domain)
+      expect(await answers(w, ALL)).toEqual(each('ok', 40))
+    })
+  })
+})
+
+describe('a call of several writes', () => {
+  it('sends the node’s 40 blocks as three writes, with the node itself in the last', async () => {
+    await inWorld(small, async (w) => {
+      expect(await send(w.on, LIST)).toMatchObject({ ok: true, value: { fresh: 40, requests: 3 } })
+
+      expect(w.writes.map((write) => idsIn(write).publish.length)).toEqual([15, 15, 10])
+      expect(idsIn(w.writes[2]).publish.at(-1)).toBe(LIST)
+      expect(w.writes.slice(0, 2).flatMap((write) => idsIn(write).publish)).not.toContain(LIST)
+      expect(await answers(w, ALL)).toEqual(each('ok', 40))
+      expect(readJournal(w.on.db)).toEqual([])
+      expect(markOf(w.db, LIST)).toBe(small.domain)
+    })
+  })
+
+  it('takes back at once what a call stored when its second write fails, and leaves no journal row', async () => {
+    await inWorld(small, async (w) => {
+      w.hook.next = (n) => (n === 2 ? 'fail' : undefined)
+
+      expect(await send(w.on, LIST)).toMatchObject({ ok: false, reason: 'unreachable' })
+
+      const first = idsIn(w.writes[0]).publish
+      expect(idsIn(w.writes[2])).toEqual({ publish: [], unpublish: first })
+      expect(await answers(w, first)).toEqual(each('unpublished', 15))
+      expect((await answers(w, ALL)).filter((answer) => answer === 'ok')).toEqual([])
+      expect(readJournal(w.on.db)).toEqual([])
+      expect(markOf(w.db, LIST)).toBeNull()
+    })
+  })
+
+  it('keeps a journal row when every write after the first fails, and the next refreshReceipts with the network back settles it', async () => {
+    await inWorld(small, async (w) => {
+      w.hook.next = (n) => (n >= 2 ? 'fail' : undefined)
+
+      expect(await send(w.on, LIST)).toMatchObject({ ok: false, reason: 'unreachable' })
+      const first = idsIn(w.writes[0]).publish
+      expect(readJournal(w.on.db)).toMatchObject([{ root: LIST, kind: 'publish', ids: first }])
+      expect(await answers(w, first)).toEqual(each('ok', 15))
+
+      w.hook.next = null
+      expect(await refreshReceipts(w.on)).toEqual({ ok: true, value: null })
+
+      expect(readJournal(w.on.db)).toEqual([])
+      expect(await answers(w, first)).toEqual(each('unpublished', 15))
+      expect((await answers(w, ALL)).filter((answer) => answer === 'ok')).toEqual([])
+      expect(markOf(w.db, LIST)).toBeNull()
+    })
+  })
+
+  it('answers cancelled to a cancel between two writes, and settles the journal', async () => {
+    await inWorld(small, async (w) => {
+      const stop = new AbortController()
+      // The first write goes, and the cancel lands while the instance answers it.
+      w.hook.next = (n) => {
+        if (n === 1) stop.abort()
+        return undefined
+      }
+
+      expect(await send(w.on, LIST, { signal: stop.signal })).toMatchObject({ ok: false, reason: 'cancelled' })
+
+      const first = idsIn(w.writes[0]).publish
+      expect(w.writes).toHaveLength(2)
+      expect(idsIn(w.writes[1])).toEqual({ publish: [], unpublish: first })
+      expect(await answers(w, first)).toEqual(each('unpublished', 15))
+      expect(readJournal(w.on.db)).toEqual([])
+      expect(markOf(w.db, LIST)).toBeNull()
+    })
+  })
+})
+
+describe('times', () => {
+  it('stores two sends within one second, the second one second past the first', async () => {
+    const at = aSecond()
+    await inWorld(
+      open,
+      async (w) => {
+        expect(await send(w.on, LIST)).toMatchObject({ ok: true, value: { publishedAt: stampOf(at) } })
+        w.db.prepare('UPDATE blocks SET content = ? WHERE id = ?').run('Note 5, read twice', NOTES[4])
+
+        expect(await send(w.on, LIST)).toMatchObject({ ok: true, value: { changed: 1, publishedAt: stampOf(at + 1000) } })
+        expect(w.writes.map((write) => write.status)).toEqual([200, 200])
+      },
+      heldAt(at),
+    )
+  })
+
+  it('answers stale once for a block the instance holds at a later time, and the retry is stored', async () => {
+    const at = aSecond()
+    await inWorld(
+      open,
+      async (w) => {
+        await send(w.on, LIST)
+        const note = present(NOTES[4])
+        w.db.prepare('UPDATE blocks SET content = ? WHERE id = ?').run('Note 5, read twice', note)
+        // Another of Ana's computers publishes its own version of the note a minute later, just before this write arrives.
+        const later = at + 60_000
+        w.hook.next = async (n) => {
+          if (n !== 2) return undefined
+          const body = publishedBlock({ id: note, author: w.person, content: 'Note 5, as the laptop has it', createdAt: at, updatedAt: at, publishedAt: later })
+          const signed = await w.computer.service.withDeviceKey((seed, signer) => signBlock(body, seed, signer))
+          if (!signed.ok) throw new Error('the key did not open')
+          expect(await clientFor(open.domain, fetch).writeBlocks({ body: { publish: [signed.value] } })).toMatchObject({ ok: true })
+          return undefined
+        }
+
+        expect(await send(w.on, LIST)).toMatchObject({ ok: true, value: { changed: 1 } })
+
+        expect(w.writes.map((write) => write.status)).toEqual([200, 409, 200])
+        const stored = await w.client.readBlock({ params: { author: w.person, id: note } })
+        expect(stored).toMatchObject({ ok: true, value: { block: { content: 'Note 5, read twice', published_at: stampOf(later + 1000) } } })
+      },
+      heldAt(at),
+    )
+  })
+
+  it('stores a publish within the second of an unpublish on its retry, signed one second past the request to unpublish', async () => {
+    const at = aSecond()
+    await inWorld(
+      open,
+      async (w) => {
+        await send(w.on, LIST)
+        expect(await unpublish(w.on, LIST)).toMatchObject({ ok: true })
+
+        expect(await send(w.on, LIST)).toMatchObject({ ok: true, value: { fresh: 40, publishedAt: stampOf(at + 1000) } })
+
+        expect(w.writes.map((write) => write.status)).toEqual([200, 200, 409, 200])
+        expect(w.writes[2]?.body.publish?.[0]?.block.published_at).toBe(stampOf(at))
+        expect(w.writes[3]?.body.publish?.[0]?.block.published_at).toBe(stampOf(at + 1000))
+        expect(await answers(w, ALL)).toEqual(each('ok', 40))
+        expect(markOf(w.db, LIST)).toBe(open.domain)
+      },
+      heldAt(at),
+    )
+  })
+})
+
+describe('an account the instance lost', () => {
+  it('answers no-account from refreshReceipts once the instance starts again with nothing', async () => {
+    const lost = await startScratchInstance({ registration: 'open' })
+    try {
+      await inWorld(lost, async (w) => {
+        expect(await refreshReceipts(w.on)).toEqual({ ok: true, value: null })
+
+        await lost.restart({ registration: 'open', wipe: true })
+
+        expect(await refreshReceipts(w.on)).toEqual({ ok: false, reason: 'no-account', domain: lost.domain })
+      })
+    } finally {
+      await lost.stop()
+    }
+  }, 30_000)
+})

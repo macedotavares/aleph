@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 1074, most imported first.
+Showing 50 of 1077, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 284 files
 - `now` (function) packages/shared/src/clock.ts, 127 files
@@ -20,9 +20,9 @@ Showing 50 of 1074, most imported first.
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 48 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 45 files
 - `CODE_KIND` (const) packages/shared/src/types/block.ts, 43 files
+- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 41 files
 - `Block` (interface) packages/shared/src/types/block.ts, 38 files
 - `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 37 files
-- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 37 files
 - `newBlockId` (function) packages/shared/src/block-id.ts, 35 files
 - `PrimitiveType` (type) packages/shared/src/types/block.ts, 33 files
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 31 files
@@ -50,7 +50,7 @@ Showing 50 of 1074, most imported first.
 - `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 18 files
 - `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 18 files
 - `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 17 files
-- `SignerProof` (interface) packages/shared/src/types/identity.ts, 16 files
+- `SignerProof` (interface) packages/shared/src/types/identity.ts, 17 files
 - `ValuesMode` (type) packages/shared/src/types/block.ts, 16 files
 - `ERRORS` (const) packages/shared/src/formula/values.ts, 15 files
 - `canonicalTagName` (function) packages/shared/src/tag-name.ts, 15 files
@@ -139,11 +139,11 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2085, most imported first.
+Showing 60 of 2119, most imported first.
 
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 171 files
-- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 167 files
-- `AppError` (class) packages/desktop/electron/main/services/context.ts, 61 files
+- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 168 files
+- `AppError` (class) packages/desktop/electron/main/services/context.ts, 62 files
 - `SessionOpen` (interface) packages/desktop/electron/main/session/context.ts, 19 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files
 - `pluckGet` (function) packages/desktop/electron/main/services/sql-rows.ts, 16 files
@@ -200,7 +200,7 @@ Showing 60 of 2085, most imported first.
 - `completeRows` (function) packages/desktop/electron/main/services/complete-rows.ts, 7 files
 - `extractInlineLinkTargets` (function) packages/desktop/electron/main/services/graph-links.ts, 7 files
 - `getOrCreateDate` (function) packages/desktop/electron/main/services/calendar-dates.ts, 7 files
-- `openDatabase` (function) packages/desktop/electron/main/db/index.ts, 7 files
+- `inLine` (function) packages/desktop/electron/main/services/write-line.ts, 7 files
 
 ## packages/desktop/src
 

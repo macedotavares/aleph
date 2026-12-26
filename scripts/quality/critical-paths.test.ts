@@ -57,7 +57,13 @@ const BUILT: { words: string; tests: string[] }[] = [
   },
   {
     words: 'publishing and unpublishing',
-    tests: ['packages/api/src/services/published-blocks.test.ts', 'packages/api/src/contract.test.ts', 'packages/api/src/vectors-routes.test.ts'],
+    tests: [
+      'packages/api/src/services/published-blocks.test.ts',
+      'packages/api/src/contract.test.ts',
+      'packages/api/src/vectors-routes.test.ts',
+      `${main}/published/send.test.ts`,
+      `${main}/published/plan.test.ts`,
+    ],
   },
   { words: "every route of the instance's api that writes", tests: ['packages/api/src/contract.test.ts', 'packages/api/src/vectors-routes.test.ts'] },
 ]
