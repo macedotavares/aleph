@@ -30,6 +30,8 @@ import { Icon } from './Icon.js'
 import { FieldOfferMark } from './FieldOfferMark.js'
 import { useFieldOffers } from '../hooks/useFieldOffers.js'
 import { offeredLeft } from '../lib/offered-first.js'
+import { fillsWords } from '../lib/field-offer-words.js'
+import { takeOffer } from '../lib/take-offer.js'
 
 export interface BlockPropertiesSectionProps {
   blockId: string
@@ -83,8 +85,9 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
   const offerable = !collapsed && properties.some(fieldMayBeOffered)
   const { block } = useBlock(blockId, readsTimes || offerable)
   const fieldOffers = useFieldOffers(blockId, offerable ? (block?.content ?? null) : null, properties, !collapsed)
+  const offerOf = (p: BlockProperty) => (p.propertyId === null || !fieldMayBeOffered(p) ? undefined : fieldOffers.offers.get(p.propertyId))
   const markFor = (p: BlockProperty, on: 'chip' | 'row') => {
-    const offer = p.propertyId === null || !fieldMayBeOffered(p) ? undefined : fieldOffers.offers.get(p.propertyId)
+    const offer = offerOf(p)
     if (offer === undefined) return undefined
     return (
       <FieldOfferMark
@@ -170,6 +173,31 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
     open(p.id)
     ctx.requestFocus(fieldFocusKey(p.blockId, placementId, p.propertyId))
   }, [addProperty, open, ctx, placementId])
+  // A chip whose offer fills takes it, as its mark does (backlog #2097):
+  // the chip and its mark share one outline, so a click on the name is a
+  // click on the offer too. When the offer, read again, no longer fills,
+  // or when the chip has a choice to offer, the chip opens the field, whose
+  // list starts with the linked nodes (`lib/offered-first.ts`).
+  const taking = useRef(false)
+  const chipClick = async (p: BlockProperty) => {
+    const offer = offerOf(p)
+    if (offer?.fills !== true) {
+      openFromTray(p)
+      return
+    }
+    if (taking.current) return
+    taking.current = true
+    try {
+      if ((await takeOffer(offer, fieldOffers.recheck, (nodes) => fieldOffers.fill(p, nodes))) !== 'filled') openFromTray(p)
+    } finally {
+      taking.current = false
+    }
+  }
+  const chipTitle = (p: BlockProperty) => {
+    const offer = offerOf(p)
+    if (offer?.fills === true) return fillsWords(formatPropertyName(p.key), offer.nodes.map((n) => n.label))
+    return p.hidden === true ? `Add ${formatPropertyName(p.key)} back to this node` : `Add ${formatPropertyName(p.key)} to this node`
+  }
 
   // + Add property (docs/plans/ad-hoc-keys.md): any field on this node, its
   // picker under the button. A field given here and left empty goes when the
@@ -188,11 +216,11 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
               {trayFields.map((f) => (
                 <DashedAddButton
                   key={f.id}
-                  onClick={() => { openFromTray(f) }}
+                  onClick={() => { void chipClick(f) }}
+                  // The caret stays where it was, as a click on the mark leaves it.
+                  onMouseDown={offerOf(f)?.fills === true ? (e) => { e.preventDefault() } : undefined}
                   end={markFor(f, 'chip')}
-                  title={f.hidden === true
-                    ? `Add ${formatPropertyName(f.key)} back to this node`
-                    : `Add ${formatPropertyName(f.key)} to this node`}
+                  title={chipTitle(f)}
                 >
                   + {formatPropertyName(f.key)}
                 </DashedAddButton>

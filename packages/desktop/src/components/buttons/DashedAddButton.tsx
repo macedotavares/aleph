@@ -12,6 +12,8 @@ import { forwardRef, type MouseEvent, type ReactNode } from 'react'
 interface DashedAddButtonProps {
   children: ReactNode
   onClick: (e: MouseEvent<HTMLButtonElement>) => void
+  /** A press before the click: a chip that fills a property keeps the caret where it was (backlog #2097). */
+  onMouseDown?: ((e: MouseEvent<HTMLButtonElement>) => void) | undefined
   disabled?: boolean | undefined
   title?: string | undefined
   className?: string | undefined
@@ -24,13 +26,13 @@ interface DashedAddButtonProps {
 }
 
 export const DashedAddButton = forwardRef<HTMLButtonElement, DashedAddButtonProps>(function DashedAddButton(
-  { children, onClick, disabled, title, className, end },
+  { children, onClick, onMouseDown, disabled, title, className, end },
   ref,
 ) {
   if (end !== undefined) {
     return (
       <span className={`dashed-add-button-pair${className ? ' ' + className : ''}`}>
-        <button ref={ref} type="button" className="dashed-add-button" onClick={onClick} disabled={disabled} title={title}>
+        <button ref={ref} type="button" className="dashed-add-button" onClick={onClick} onMouseDown={onMouseDown} disabled={disabled} title={title}>
           {children}
         </button>
         {end}
@@ -43,6 +45,7 @@ export const DashedAddButton = forwardRef<HTMLButtonElement, DashedAddButtonProp
       type="button"
       className={`dashed-add-button${className ? ' ' + className : ''}`}
       onClick={onClick}
+      onMouseDown={onMouseDown}
       disabled={disabled}
       title={title}
     >
