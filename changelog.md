@@ -49,7 +49,7 @@ This release adds a writing mode, a weekly review and a one-click setup for Clau
 
 ### Windows and Linux
 
-The Windows and Linux files are built after the Mac version is released, so they appear on the [releases page](https://github.com/macedotavares/aleph/releases) a little later. They're built from the newest code at that moment, which means they can include changes that the Mac version doesn't have.
+The Windows and Linux files are built after the Mac version is released, so they appear on the [releases page](https://github.com/macedotavares/aleph/releases) a little later. They're built from the same code as the Mac version.
 
 ### iPhone
 
