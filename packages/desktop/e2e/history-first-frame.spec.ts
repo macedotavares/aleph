@@ -3,7 +3,10 @@
 // from the list, Restore and Close each go from one page to the next, with no
 // painted frame that has an empty title, no rows, an open row without its
 // rows, or two versions at once. The same for the reload toast's "Show what
-// changed" pressed with a version already in view (backlog #1906).
+// changed" pressed with a version already in view (backlog #1906). A toast on
+// screen keeps its own course through a switch: one answered, or sent away,
+// only fades, and one being read is neither drawn again nor held longer
+// (backlog #2090).
 
 import { readFileSync, writeFileSync } from 'node:fs'
 import { loadavg } from 'node:os'
@@ -34,6 +37,8 @@ interface Frame {
   title: string
   /** Each row's text, with what the version marks it. */
   rows: string[]
+  /** The toast, when one is drawn: which element it is, counted from 1 as each is first seen, and how opaque. */
+  toast: { n: number; opacity: number } | null
 }
 
 declare global {
@@ -51,7 +56,15 @@ declare global {
  */
 async function watch(page: Page): Promise<void> {
   await page.evaluate(() => {
+    const toasts: Element[] = []
+    const toast = (): Frame['toast'] => {
+      const el = document.querySelector('.toast')
+      if (el === null) return null
+      if (!toasts.includes(el)) toasts.push(el)
+      return { n: toasts.indexOf(el) + 1, opacity: Number(getComputedStyle(el).opacity) }
+    }
     const read = (t: number): Frame => ({
+      toast: toast(),
       t,
       title: (document.querySelector('.app-main .section-title, .app-main .hoist-title')?.textContent ?? '').trim(),
       rows: [...document.querySelectorAll<HTMLElement>('.app-main .outline-item-row[data-placement-id]')].map((row) => {
@@ -107,7 +120,7 @@ function runs(frames: Frame[]): string {
  * Runs `press` (one click) and holds every painted frame after it, until
  * `landed` and a moment more, to the old page or the new one, each whole.
  */
-async function whole(page: Page, name: string, press: () => Promise<void>, landed: () => Promise<unknown>): Promise<void> {
+async function whole(page: Page, name: string, press: () => Promise<void>, landed: () => Promise<unknown>): Promise<Frame[]> {
   await watch(page)
   await press()
   await landed()
@@ -126,6 +139,28 @@ async function whole(page: Page, name: string, press: () => Promise<void>, lande
     expect.soft(f.rows.length, seen).toBeGreaterThan(0)
     expect.soft([sigOf(before), sigOf(after)], seen).toContain(sigOf(f))
   }
+  return frames
+}
+
+const toasted = (frames: Frame[]): string =>
+  frames.map((f) => `\n    ${f.t}ms: ${f.toast === null ? 'none' : `toast ${f.toast.n} at ${f.toast.opacity.toFixed(2)}`}`).join('')
+
+/** The toast on screen at the press, answered or sent away by it, only fades: never drawn again, and gone at the end. */
+function leftOnce(frames: Frame[], name: string): void {
+  const seen = `${name}: ${toasted(frames)}`
+  expect(present(frames[0]).toast, seen).not.toBeNull()
+  let opacity = 1
+  for (const f of frames) {
+    expect(f.toast?.n ?? 1, seen).toBe(1)
+    expect(f.toast?.opacity ?? 0, seen).toBeLessThanOrEqual(opacity)
+    opacity = f.toast?.opacity ?? 0
+  }
+  expect(present(frames[frames.length - 1]).toast, seen).toBeNull()
+}
+
+/** The toast being read at the press is the same one, whole, in every frame. */
+function carriedOn(frames: Frame[], name: string): void {
+  for (const f of frames) expect(f.toast, `${name}: ${toasted(frames)}`).toEqual({ n: 1, opacity: 1 })
 }
 
 test('History, Older, Newer, a version, Restore and Close each switch from one whole page to the next', async () => {
@@ -266,7 +301,11 @@ test('Show what changed, with a version in view, switches from that version to t
       writeFileSync(file, after)
     }
     const showWhatChanged = page.locator('.toast-action', { hasText: 'Show what changed' })
-    const said = () => expect(page.locator('.toast .toast-text')).toHaveText('Updated from the file: 1 heading')
+    /** The reload's toast, its entrance over: from here its opacity can only fall. */
+    const said = async () => {
+      await expect(page.locator('.toast .toast-text')).toHaveText('Updated from the file: 1 heading')
+      await expect(page.locator('.toast')).toHaveCSS('opacity', '1')
+    }
     const added = (text: string) => page.locator('.outline-item-row.is-history-added', { hasText: text })
 
     await page.locator('.hoist-title').click({ button: 'right' })
@@ -278,23 +317,21 @@ test('Show what changed, with a version in view, switches from that version to t
     // The node in view changes outside Aleph while its version is on screen.
     writeOutside('Kickoff', 'Written outside')
     await said()
-    await whole(
+    const sameNode = await whole(
       page,
       'the same node',
       () => showWhatChanged.click(),
       () => expect(added('Written outside')).toBeVisible(),
     )
+    leftOnce(sameNode, 'the same node')
 
     // And another node does: History goes there from the past page. Aleph has
     // written the first row's id by then, so the next write names one place.
     await expect.poll(() => readFileSync(join(ws.dir, 'home.org'), 'utf8')).toMatch(/Written outside\n:PROPERTIES:\n:ID: /)
     await page.waitForTimeout(1_500)
-    // The toast answered is drawn again with the new version: a key sends it away.
-    await page.keyboard.press('ArrowDown')
-    await expect(page.locator('.toast')).toHaveCount(0)
     writeOutside('Notes', 'Also outside')
     await said()
-    await whole(
+    const anotherNode = await whole(
       page,
       'another node',
       () => showWhatChanged.click(),
@@ -303,6 +340,96 @@ test('Show what changed, with a version in view, switches from that version to t
         await expect(added('Also outside')).toBeVisible()
       },
     )
+    leftOnce(anotherNode, 'another node')
+
+    // A toast that asks, sent away by the press that leaves History.
+    await expect.poll(() => readFileSync(join(ws.dir, 'home.org'), 'utf8')).toMatch(/Also outside\n:PROPERTIES:\n:ID: /)
+    await page.waitForTimeout(1_500)
+    writeOutside('Notes', 'Outside again')
+    await said()
+    const closed = await whole(
+      page,
+      'Close, the toast asking',
+      () => page.locator('.history-bar .btn', { hasText: 'Close' }).click(),
+      async () => {
+        await expect(page.locator('.history-bar')).toHaveCount(0)
+        await expect(rowWithText(page, 'Outside again')).toBeVisible()
+      },
+    )
+    leftOnce(closed, 'Close, the toast asking')
+  } finally {
+    await ws.close()
+  }
+})
+
+test('A toast being read carries on through opening History, Older, Close and Restore', async () => {
+  const ws = await launchWith(SOURCE)
+  try {
+    let page = ws.page
+    await gotoSection(page, 'Notebook')
+    await rowWithText(page, 'Project').locator('.outline-item-bullet').first().dblclick()
+    await expect(page.locator('.hoist-title')).toContainText('Project')
+    // Two versions, each a quit's.
+    for (const [was, word] of [
+      ['Budget', ' one'],
+      ['Budget one', ' two'],
+    ] as const) {
+      await rowWithText(page, was).locator('.block-editor-input').click()
+      await page.keyboard.press('ControlOrMeta+ArrowRight')
+      await page.keyboard.type(word)
+      await page.waitForTimeout(1_500)
+      page = await ws.relaunch()
+      await expect(rowWithText(page, `${was}${word}`)).toBeVisible()
+    }
+
+    const toast = page.locator('.toast')
+    /** A file that is no picture, let go on the title: refused in a toast that holds 8 s. */
+    const refuse = async (): Promise<number> => {
+      await page.locator('.hoist-title').evaluate(async (title) => {
+        const data = new DataTransfer()
+        data.items.add(new File(['a list'], 'list.txt', { type: 'text/plain' }))
+        const fire = (kind: 'dragover' | 'drop') => title.dispatchEvent(new DragEvent(kind, { dataTransfer: data, bubbles: true, cancelable: true }))
+        fire('dragover')
+        await new Promise((r) => requestAnimationFrame(r))
+        fire('drop')
+      })
+      await expect(toast).toHaveCSS('opacity', '1')
+      return Date.now()
+    }
+    const open = async () => {
+      await page.locator('.hoist-title').click({ button: 'right' })
+      const frames = await whole(
+        page,
+        'open History',
+        () => page.locator('.block-context-menu-item', { hasText: 'History' }).click(),
+        () => expect(page.locator('.history-bar-when')).toBeVisible(),
+      )
+      carriedOn(frames, 'open History')
+    }
+    const press = async (button: string, landed: () => Promise<unknown>) => {
+      const frames = await whole(page, button, () => page.locator('.history-bar .btn', { hasText: button }).click(), landed)
+      carriedOn(frames, button)
+    }
+    const older = () => press('Older', () => expect(rowWithText(page, 'Budget one two')).toHaveCount(0))
+    const today = () => expect(page.locator('.history-bar')).toHaveCount(0)
+    /** It leaves 8 s from when it came, whatever was switched meanwhile. */
+    const left = async (cameAt: number) => {
+      await expect(toast).toHaveCount(0, { timeout: 15_000 })
+      expect(Date.now() - cameAt).toBeGreaterThan(7_000)
+      expect(Date.now() - cameAt).toBeLessThan(10_000)
+    }
+
+    let cameAt = await refuse()
+    await open()
+    await older()
+    await press('Close', today)
+    await left(cameAt)
+
+    cameAt = await refuse()
+    await open()
+    await older()
+    await press('Restore', today)
+    await left(cameAt)
   } finally {
     await ws.close()
   }
