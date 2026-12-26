@@ -50,6 +50,8 @@ export interface WorkspaceStatus {
   progress?: OpeningProgress
   /** With `unreadable`, after a job that failed: the phase it stopped in (EA15d, §4.1). */
   failedIn?: string
+  /** With `unreadable`: the file the open was refused for, when the failure card has words for its code (#2047). */
+  unreadFile?: UnreadFile
   /**
    * Set once a move of the workspace's folder opened it where it stands now
    * (#1694): the path it was opened from. The window moves its tabs and recent
