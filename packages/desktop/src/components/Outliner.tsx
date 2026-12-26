@@ -1,4 +1,5 @@
 import { RANK } from '../lib/visible-rows.js'
+import { pageDepth } from '../lib/calendar.js'
 import { useMemo, useRef, useState } from 'react'
 import { useHistory } from '../contexts/HistoryContext.js'
 import { HistoryBar } from './HistoryBar.js'
@@ -72,9 +73,7 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
   const writing = useWritingMode().on
 
   // calendarDepth: 0=root, 1=year, 2=month, 3=day, >3=inside a day block
-  const calendarDepth = isCalendar
-    ? (hoistedBlockId === rootId ? 0 : hoistStack.filter(id => id !== rootId).length + 1)
-    : -1
+  const calendarDepth = isCalendar ? pageDepth(hoistedBlockId, hoistStack, rootId) : -1
   // The Calendar's own page in the continuous mode is every day in one list
   // (VZ2, docs/plans/virtualization.md); a past version keeps its pages.
   const { continuous } = useCalendarContinuous()
