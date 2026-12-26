@@ -385,6 +385,7 @@ export class SharingService {
         stranded: () => {
           this.lines?.stranded()
         },
+        waiting: () => held.welcomed.size > 0 || (this.probing.size > 0 && relay === this.deps.relayUrl()),
       }),
     }
     this.clients.set(relay, held)
@@ -396,6 +397,7 @@ export class SharingService {
     const client = this.client(relay)
     client.start()
     if (client.online) return Promise.resolve(true)
+    client.dialNow()
     const held = this.clients.get(relay)
     if (held === undefined) return Promise.resolve(false)
     return new Promise((resolve) => {
@@ -599,8 +601,8 @@ export class SharingService {
 
   /**
    * Whether the relay new nodes are shared through answers now, for a window
-   * that shows a node not shared yet: the line to it is opened and kept while
-   * any window asks, and the window hears `changed` when it comes up or goes
+   * that shows a node not shared yet: the line to it is opened, or dialled at
+   * once when it only waits, and kept while any window asks, and the window hears `changed` when it comes up or goes
    * down. No room is opened and no node changes.
    */
   async reach(windowId: number): Promise<SharingResult<{ online: boolean }>> {
@@ -611,6 +613,7 @@ export class SharingService {
     this.probing.add(windowId)
     const client = this.client(relay)
     client.start()
+    client.dialNow()
     return { ok: true, online: client.online }
   }
 

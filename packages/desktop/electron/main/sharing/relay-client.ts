@@ -18,7 +18,9 @@
 //                  person did reaches a relay that came back within 5 s. A
 //                  request made during a longer wait cuts it to 5 s. Each
 //                  wait is drawn between half of that and all of it, so many
-//                  computers don't dial one relay in the same second.
+//                  computers don't dial one relay in the same second. A window
+//                  that asks whether the relay answers, or a share, has the
+//                  line dialled at once and counts as something waiting.
 //   the wake       told that the computer woke or has a network again
 //                  (`line-watch.ts`), the line is dialled at once.
 //   the limits     a dial with no welcome in 10 s is given up. So is a line
@@ -81,6 +83,8 @@ export interface RelayClientOptions {
   down?: () => void
   /** The line is down with a request waiting. */
   stranded?: () => void
+  /** Whether someone waits for the relay with no request made: a window that asks whether it answers, or a share. */
+  waiting?: () => boolean
   dial?: Dial
   wait?: Wait
   /** The timer of a dial's and a request's time limits, for a test to drive; the runtime's own unless given. */
@@ -90,7 +94,7 @@ export interface RelayClientOptions {
 }
 
 export const FIRST_WAIT_MS = 1000
-/** The longest wait while a request has no answer. */
+/** The longest wait while a request has no answer, or someone waits for the relay. */
 export const WAITING_WAIT_MS = 5000
 export const LONGEST_WAIT_MS = 30_000
 /** How long a dial has to reach the relay's welcome. */
@@ -207,7 +211,8 @@ export class RelayClient {
 
   private retry(): void {
     if (this.stopped || this.cancelWait !== null) return
-    const delay = Math.min(this.delay, this.outbox.size > 0 ? WAITING_WAIT_MS : LONGEST_WAIT_MS)
+    const waited = this.outbox.size > 0 || this.options.waiting?.() === true
+    const delay = Math.min(this.delay, waited ? WAITING_WAIT_MS : LONGEST_WAIT_MS)
     this.delay = Math.min(this.delay * 2, LONGEST_WAIT_MS)
     this.dialAfter(delay)
     if (this.stranded) this.options.stranded?.()
@@ -358,6 +363,13 @@ export class RelayClient {
   /** Sends presence, which is never stored and never sent again (D18): dropped when the line is down. */
   presence(room: PublicKeyHex, epoch: number, bytes: string): void {
     if (this.welcomed) this.write({ type: 'presence', room, epoch, bytes })
+  }
+
+  /** Dials now when the line only waits, since someone asks whether the relay answers. A dial or a line that stands is left to go on. */
+  dialNow(): void {
+    if (this.cancelWait === null) return
+    this.cancelWait()
+    this.connect()
   }
 
   /**

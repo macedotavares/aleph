@@ -94,7 +94,7 @@ export function testActor(person: Key, device: Device, name: string | null, opti
 }
 
 /** A wait a fiftieth as long as the one asked for: the service's 300 ms and 30 s pass in a test's time. */
-const quickWait: Wait = (ms, then) => {
+export const quickWait: Wait = (ms, then) => {
   const handle = setTimeout(then, Math.ceil(ms / 50))
   return () => {
     clearTimeout(handle)
@@ -149,6 +149,8 @@ export interface MemberOptions {
   actorNow?: () => Actor | null
   /** What the system says of this computer's line out. */
   system?: SystemSignals
+  /** The service's timer, in place of the one that passes every wait in a fiftieth of its time. */
+  wait?: Wait
 }
 
 /** A workspace of a test: its folder, its folder in app data and its index, under one temporary root. */
@@ -208,7 +210,7 @@ export function member(options: MemberOptions): Member {
     },
     clock: options.clock,
     dial,
-    wait: quickWait,
+    wait: options.wait ?? quickWait,
     ...(options.system === undefined ? {} : { system: options.system }),
     ...(big === undefined ? {} : { jobs: () => big.jobs, bigFrom: big.from }),
     ...(options.toConsole === true ? {} : { log: (line: string) => notes.push(line) }),

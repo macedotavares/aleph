@@ -1,7 +1,7 @@
 // This computer's line to a relay (docs/plans/shared-node.md, step 6):
 // the hello, a follow for each room, the outbox sent again after a line that
 // dropped, the wait between dials (to 30 s, or 5 s while a request waits), the
-// wake that dials at once and the time limits. The first half runs against step 4's relay in
+// wake that dials at once, the dial asked for and the time limits. The first half runs against step 4's relay in
 // this process, over a real socket; the second half drives a socket of the
 // test's own, to drop the line at chosen moments.
 
@@ -215,6 +215,7 @@ class FakeSocket implements RelaySocket {
 
 /** A client over sockets the test drives, with the waits it asked for: each at the top of its range unless `random` says otherwise. */
 function driven(hello: 'signs' | 'cannot' = 'signs', random: (() => number) | 'the line’s own' = () => 1) {
+  const someone = { waits: false }
   const sockets: FakeSocket[] = []
   const waits: Array<{ ms: number; then: () => void; cancelled: boolean }> = []
   const limits: typeof waits = []
@@ -241,6 +242,7 @@ function driven(hello: 'signs' | 'cannot' = 'signs', random: (() => number) | 't
     stranded: () => {
       strandings += 1
     },
+    waiting: () => someone.waits,
     ...(random === 'the line’s own' ? {} : { random }),
     dial: () => {
       const socket = new FakeSocket()
@@ -265,7 +267,7 @@ function driven(hello: 'signs' | 'cannot' = 'signs', random: (() => number) | 't
     }
     return asked
   }
-  return { client, sockets, waits, limits, running, heard, last, refuse, downs: () => downs, strandings: () => strandings }
+  return { client, someone, sockets, waits, limits, running, heard, last, refuse, downs: () => downs, strandings: () => strandings }
 }
 
 const aRecord = (): RelayRequest => asRequest(recordOf(anaDesktop, new Uint8Array([1])))
@@ -378,6 +380,37 @@ describe('a line that drops', () => {
     expect(line.waits).toEqual([])
     await line.last().welcome()
     expect(line.last().sent.map((message) => message.type)).toEqual(['hello', 'follow', 'put-record'])
+  })
+
+  it('dials now through a wait when asked to, and leaves a dial or a line that stands', async () => {
+    const line = driven()
+    line.client.dialNow()
+    expect(line.sockets).toHaveLength(0)
+    line.client.start()
+    line.client.dialNow()
+    expect(line.sockets).toHaveLength(1)
+    line.refuse(5)
+    line.last().onclose?.({})
+    const long = present(line.waits.at(-1))
+    expect(long.ms).toBe(LONGEST_WAIT_MS)
+    const dials = line.sockets.length
+    line.client.dialNow()
+    expect(long.cancelled).toBe(true)
+    expect(line.sockets).toHaveLength(dials + 1)
+    await line.last().welcome()
+    const up = line.last()
+    line.client.dialNow()
+    expect(up.closed).toBe(false)
+    expect(line.last()).toBe(up)
+  })
+
+  it('waits no longer than 5 s while someone waits for the relay', () => {
+    const line = driven()
+    line.someone.waits = true
+    line.client.start()
+    expect(line.refuse(5)).toEqual([1000, 2000, 4000, 5000, 5000])
+    line.someone.waits = false
+    expect(line.refuse(1)).toEqual([LONGEST_WAIT_MS])
   })
 
   it('does not dial on a wake before it is started or once it is stopped', () => {

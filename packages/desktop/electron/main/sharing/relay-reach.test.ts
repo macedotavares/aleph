@@ -8,7 +8,8 @@ import { ana, anaDesktop } from '../../../../relay/src/test-support/parties.js'
 import { AT, startTestRelay, type TestRelay } from '../../../../relay/src/test-support/relay.js'
 import { sharedNodeOf } from '../services/shared-guard.js'
 import { keptNodes } from './node-store.js'
-import { FERRY, TRIP, TRIP_WORKSPACE, member, removeRoots, testActor, until, type Member } from './test-support.js'
+import type { Wait } from './relay-client.js'
+import { FERRY, NOTES, TRIP, TRIP_WORKSPACE, member, quickWait, removeRoots, testActor, until, type Member } from './test-support.js'
 
 const roots: string[] = []
 let relay: TestRelay
@@ -103,6 +104,47 @@ describe('a relay out of reach', () => {
     window.type(FERRY, 0, 'Today: ')
     await until('the system is asked about its network', () => asked > 0)
   })
+
+  it('dials a relay that came back as soon as a window asks or a share is made, through a 30 s wait', async () => {
+    // A wait of 15 s or more, and the 4 s a share gives the relay, run at their true length; the rest pass quickly.
+    let long = 0
+    const wait: Wait = (ms, then) => {
+      if (ms < 15_000 && ms !== 4000) return quickWait(ms, then)
+      if (ms >= 15_000) long += 1
+      const handle = setTimeout(then, ms)
+      return () => {
+        clearTimeout(handle)
+      }
+    }
+    const a = member({ actor: testActor(ana, anaDesktop, 'Ana Lima'), relay: relay.address, text: TRIP_WORKSPACE, clock: () => AT, roots, wait })
+    members.push(a)
+    expect(await a.service.share(TRIP)).toEqual({ ok: true })
+    const online = async (): Promise<boolean> => (await a.service.nodes())[0]?.online === true
+    /** The relay goes out of reach until the line, with nothing to send, waits 30 s to dial again; then it is back. */
+    const awayAndBack = async (): Promise<void> => {
+      await until('everything is sent', async () => (await online()) && (await a.service.nodes())[0]?.unsent === 0)
+      await a.service.peek(TRIP)?.sending
+      const before = long
+      a.offline()
+      await until('the line waits 30 s to dial again', () => long > before)
+      a.online()
+    }
+
+    await awayAndBack()
+    await a.service.reach(1)
+    await until(
+      'the window hears the relay answers',
+      async () => {
+        const reached = await a.service.reach(1)
+        return reached.ok && reached.online
+      },
+      4000,
+    )
+    a.service.unreach(1)
+
+    await awayAndBack()
+    expect(await a.service.share(NOTES)).toEqual({ ok: true })
+  }, 20_000)
 
   it('closes the line once no window asks and nothing else uses it', async () => {
     const a = anaOn(relay.address)
