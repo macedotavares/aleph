@@ -56,6 +56,7 @@ import type { Database } from 'better-sqlite3'
 import { FORMULA_KIND, SNAPSHOT_MAX_BLOCKS, formatOrgLink, formulaCellKey, type GraphSnapshot } from '@aleph/shared'
 import { storedFormula } from '../../../test-support/writer-workspace.js'
 import { counted, countedAsync } from '../../../test-support/counted.js'
+import { dataHeap } from '../../../test-support/data-heap.js'
 import { letGo } from '../../../test-support/let-go.js'
 import { ChangeSets } from '../change-sets.js'
 import { openDatabase } from '../db/index.js'
@@ -188,14 +189,6 @@ const priceOf = (node: string) =>
     .pluck()
     .get(node, PRICE) as string
 
-/** The heap and the buffers outside it, collected first: twice, since one collection leaves garbage of the reads just made (a list read and dropped measured 150 bytes a row after one, none after two). */
-async function memory(): Promise<number> {
-  await letGo()
-  await letGo()
-  const { heapUsed, arrayBuffers } = process.memoryUsage()
-  return heapUsed + arrayBuffers
-}
-
 interface Took {
   runs: number
   ms: number
@@ -299,7 +292,7 @@ async function measure(n: number): Promise<Measured> {
   const quiet = best((k) => setBlockNote(ctx, LIST, `A note ${String(k)}`))
   // The SUM over every invoice's Total made: read on the thread, worked out in slices. The thread's reads are
   // done here, after the writes above, and the heap counted before them: they are the thread's until the keeper takes them.
-  const before = await memory()
+  const before = await dataHeap()
   readAhead()
   // The thread's garbage is the thread's too: at 1,000,000 its reads leave 300 MB of dead rows on this heap, which put
   // off every major collection while the column is worked out (holds of 16 and 32 ms that no collection made, and none with them collected first).
@@ -314,7 +307,7 @@ async function measure(n: number): Promise<Measured> {
   await keeper.settled()
   const landing = performance.now() - t0
   delay.disable()
-  const heap = (await memory()) - before
+  const heap = (await dataHeap()) - before
   const expected = db
     .prepare(
       'SELECT SUM(CAST(p.content AS REAL) * CAST(q.content AS REAL)) FROM block_properties bp JOIN block_property_values pv ON pv.property_id = bp.id JOIN blocks p ON p.id = pv.ref_block_id ' +
@@ -345,13 +338,13 @@ async function measure(n: number): Promise<Measured> {
   const keyRows = await keyed(`=${P}*${Q}+COUNT(CHILDREN)`)
   await keyed(`=${P}*${Q}`)
   // Ten thousand more cells kept, the formula plain again.
-  const bare = await memory()
+  const bare = await dataHeap()
   keeper.valuesOf(
     kept,
     Array.from({ length: 10_000 }, (_, i) => formulaCellKey(invoice(n - 1 - i), TOTAL)),
   )
   await keeper.settled()
-  const cellsMb = ((await memory()) - bare) / 1024 / 1024
+  const cellsMb = ((await dataHeap()) - bare) / 1024 / 1024
   changes.uninstall()
   return { cell, sum, quiet, key, keyRows, first, tagged, bytesPerRow: heap / n, heapMb: heap / 1024 / 1024, cellsMb, grownS }
 }
