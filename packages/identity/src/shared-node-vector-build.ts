@@ -7,12 +7,14 @@ import {
   type HelloRefusal,
   type JoinAnswerReason,
   type JoinAnswerRefusal,
+  type OwnerWrap,
+  type OwnerWrapRefusal,
   type PublicKeyHex,
   type RecordRefusal,
   type Roster,
   type SignerProof,
 } from '@aleph/shared'
-import { boxKeyOf, boxSeedOf } from './box.js'
+import { boxKeyOf, boxSeedOf, OWNER_WRAP_INFO, wrapWith } from './box.js'
 import { signChange } from './change.js'
 import { signBytes } from './keys.js'
 import { makeProfile, signProfile } from './profile.js'
@@ -26,6 +28,7 @@ import {
   makeMemberGrant,
   makeMemberLeave,
   makeMemberRemoval,
+  makeOwnerWrapWith,
   makeRelayHello,
   makeRoomOpen,
   makeWrapWith,
@@ -71,6 +74,11 @@ const RELAY = 'wss://relay.example'
 const UPDATE = new Uint8Array(89).map((_, i) => (i * 7) % 256)
 const PEER = '12345678901234567890'
 const BEA_LAPTOP = 'bea-laptop'
+/** Two refusals that documents, answers and owner wraps share. */
+const WRONG_ROOM = 'wrong-room'
+const BAD_SIGNATURE = 'bad-signature'
+const ANA_DESKTOP = 'ana-desktop'
+const ANA_LAPTOP = 'ana-laptop'
 
 const by = (person: PartyName, device: PartyName): { seed: Uint8Array; proof: SignerProof } => ({ seed: seeds[device], proof: proofOf(person, device) })
 const anaDesktop = by('ana', 'ana-desktop')
@@ -165,6 +173,22 @@ interface HelloVector {
   expect: 'ok' | HelloRefusal
   person?: PublicKeyHex
 }
+/**
+ * An owner wrap, checked against `room`, then opened by the party `opener`. `opens` says whether
+ * that party's seed opens its box to the seed of the node's own key, which is the party
+ * `bookshops`'s, whatever the check answered: the check needs no seed, and the opening no
+ * signature.
+ */
+interface OwnerWrapVector {
+  name: string
+  says: string
+  room: PublicKeyHex
+  wrap: object
+  opener: string
+  expect: 'ok' | OwnerWrapRefusal
+  to?: PublicKeyHex
+  opens: boolean
+}
 /** The whole file. */
 export interface SharedNodeVectors {
   v: 1
@@ -178,6 +202,7 @@ export interface SharedNodeVectors {
   answers: AnswerVector[]
   records: RecordVector[]
   hellos: HelloVector[]
+  owner_wraps: OwnerWrapVector[]
 }
 
 function conversionVectors(): ConversionVector[] {
@@ -247,10 +272,10 @@ function documentVectors(): DocumentVector[] {
       'grant-other-room',
       'A grant by Cai’s key, checked against the bookshops room.',
       makeMemberGrant(seeds.cai, { person: keys.bea, role: 'edit', at: GRANTED }),
-      'wrong-room',
+      WRONG_ROOM,
     ),
-    no('grant-tampered', 'Cai’s view grant turned into edit after signing.', { ...d.caiViews, role: 'edit' }, 'bad-signature'),
-    no('grant-by-device', 'A grant in the room’s name, signed by Ana’s desktop.', grantSignedBy(seeds['ana-desktop'], {}), 'bad-signature'),
+    no('grant-tampered', 'Cai’s view grant turned into edit after signing.', { ...d.caiViews, role: 'edit' }, BAD_SIGNATURE),
+    no('grant-by-device', 'A grant in the room’s name, signed by Ana’s desktop.', grantSignedBy(seeds['ana-desktop'], {}), BAD_SIGNATURE),
     no(
       'leave-bad-statement',
       'One character of the leave’s statement’s signature changed.',
@@ -390,7 +415,7 @@ function joinVectors(): JoinVector[] {
   return [
     ok,
     no('join-malformed', 'A request whose invitation id is short.', { ...request, request: { ...request.request, invite: '0f1e' } }, 'malformed'),
-    no('join-other-room', 'Bea’s request, checked against another room.', request, 'wrong-room', { invitation: { ...asked, node: keys.cai } }),
+    no('join-other-room', 'Bea’s request, checked against another room.', request, WRONG_ROOM, { invitation: { ...asked, node: keys.cai } }),
     no('join-other-invite', 'Bea’s request, checked against another invitation.', request, 'wrong-invite', {
       invitation: { ...asked, invite: '00000000000000000000000000000001' },
     }),
@@ -398,7 +423,7 @@ function joinVectors(): JoinVector[] {
       'join-tampered',
       'The request’s time moved after signing.',
       { ...request, request: { ...request.request, requested_at: '2026-12-23T10:05:01Z' } },
-      'bad-signature',
+      BAD_SIGNATURE,
     ),
     no('join-removed', 'A request by Bea’s laptop, which Bea has removed.', request, 'removed', { removals: [removalOf('bea', BEA_LAPTOP)] }),
     no(
@@ -442,8 +467,8 @@ function answerVectors(): AnswerVector[] {
     vector('answer-ended', 'Ana’s node tells Cai the invitation ended, with no card.', ended, 'ok', { person: keys.cai, reason: 'ended', card_name: null }),
     vector('answer-other-device', 'The answer to Cai, opened with Bea’s laptop’s key.', used, 'ok', { ...answered, opener: BEA_LAPTOP, card_name: null }),
     vector('answer-malformed', 'An answer whose reason is no reason.', { ...used, answer: 'maybe' }, 'malformed'),
-    vector('answer-other-room', 'The answer to Cai, checked against Cai’s own key as a room.', used, 'wrong-room', { room: keys.cai }),
-    vector('answer-tampered', 'The answer to Cai, turned to Bea after signing.', { ...used, subject: keys.bea }, 'bad-signature'),
+    vector('answer-other-room', 'The answer to Cai, checked against Cai’s own key as a room.', used, WRONG_ROOM, { room: keys.cai }),
+    vector('answer-tampered', 'The answer to Cai, turned to Bea after signing.', { ...used, subject: keys.bea }, BAD_SIGNATURE),
   ]
 }
 
@@ -489,7 +514,7 @@ function recordVectors(): RecordVector[] {
     vector('record-resigned', 'Ana’s desktop’s sealed bytes in an envelope her laptop signed.', { signed: resigned, sealed: record.sealed }, 'bad-seal'),
     vector('record-removed-device', 'An update by Ana’s laptop, which Ana has removed.', byLaptop, 'removed', { removals: [removalOf('ana', 'ana-laptop')] }),
     vector('record-no-peer', 'An envelope with no peer.', { signed: noPeer, sealed: record.sealed }, 'malformed'),
-    vector('record-other-room', 'Ana’s update, checked against a roster of Cai’s room.', record, 'wrong-room', { roster: { ...roster, room: keys.cai } }),
+    vector('record-other-room', 'Ana’s update, checked against a roster of Cai’s room.', record, WRONG_ROOM, { roster: { ...roster, room: keys.cai } }),
     vector('record-stranger', 'An update by Cai, who is no member.', byCai, 'not-member'),
     vector('record-viewer', 'An update by Bea, who can view.', byBea, 'not-editor'),
     vector('record-stale', 'Ana’s update at epoch 0, after epoch 1 started.', record, 'stale-epoch', { roster: { ...roster, epoch: 1 } }),
@@ -520,6 +545,65 @@ function helloVectors(): HelloVector[] {
   ]
 }
 
+/** A document the node's key would sign, signed with `signerSeed` as it stands, for the cases a maker refuses to make. */
+function ownerWrapSignedBy(signerSeed: Uint8Array, wrap: OwnerWrap, change: Partial<OwnerWrap>): OwnerWrap {
+  const { sig: _sig, ...body } = { ...wrap, ...change }
+  return { ...body, sig: signBytes(signerSeed, signingBytes('owner-wrap', body)) }
+}
+
+function ownerWrapVectors(): OwnerWrapVector[] {
+  const fixed = (text: string) => ({ oneTime: oneTimeOf(text), nonce: nonceOf(text) })
+  const forAna = makeOwnerWrapWith(seeds.bookshops, { to: keys.ana, kind: 'person', at: OPENED }, fixed('owner person'))
+  const forLaptop = makeOwnerWrapWith(seeds.bookshops, { to: keys[ANA_LAPTOP], kind: 'device', at: GRANTED }, fixed('owner device'))
+  const boxOf = (bytes: Uint8Array, text: string, info?: Uint8Array): string =>
+    Buffer.from(wrapWith(keys.ana, bytes, oneTimeOf(text), nonceOf(text), info)).toString('base64')
+  /** A wrap that passes its check, opened by `opener`. */
+  const passes = (name: string, says: string, wrap: { subject: PublicKeyHex }, opener: string, opens: boolean): OwnerWrapVector => ({
+    name,
+    says,
+    room: ROOM,
+    wrap,
+    opener,
+    expect: 'ok',
+    to: wrap.subject,
+    opens,
+  })
+  /** A wrap its check refuses for `expect`, opened by Ana all the same. */
+  const refused = (name: string, says: string, wrap: object, expect: OwnerWrapRefusal, room: PublicKeyHex = ROOM): OwnerWrapVector => ({
+    name,
+    says,
+    room,
+    wrap,
+    opener: 'ana',
+    expect,
+    opens: true,
+  })
+  return [
+    passes('owner-by-person', 'The node’s key for Ana, opened with Ana’s person key, as her recovery sheet gives it.', forAna, 'ana', true),
+    passes('owner-by-device', 'The node’s key for Ana’s laptop, opened with the laptop’s key.', forLaptop, ANA_LAPTOP, true),
+    passes('owner-by-member', 'The wrap for Ana, opened with Bea’s person key.', forAna, 'bea', false),
+    passes('owner-by-member-device', 'The wrap for Ana, opened with Bea’s laptop’s key.', forAna, BEA_LAPTOP, false),
+    passes('owner-by-other-device', 'The wrap for Ana’s laptop, opened with her desktop’s key.', forLaptop, ANA_DESKTOP, false),
+    passes(
+      'owner-other-seed',
+      'A wrap the node’s key signed whose box holds another 32 bytes: it passes its check and gives no key.',
+      ownerWrapSignedBy(seeds.bookshops, forAna, { box: boxOf(bytesOfText(TEXTS.epoch0), 'owner other', OWNER_WRAP_INFO) }),
+      'ana',
+      false,
+    ),
+    passes(
+      'owner-content-box',
+      'A wrap the node’s key signed whose box was made as a content key’s is, for aleph-wrap-v1: it gives no key.',
+      ownerWrapSignedBy(seeds.bookshops, forAna, { box: boxOf(seeds.bookshops, 'owner content') }),
+      'ana',
+      false,
+    ),
+    refused('owner-other-room', 'The wrap for Ana, checked against Cai’s own key as a room.', forAna, WRONG_ROOM, keys.cai),
+    refused('owner-by-device-signature', 'A wrap for Ana signed by her desktop.', ownerWrapSignedBy(seeds[ANA_DESKTOP], forAna, {}), BAD_SIGNATURE),
+    refused('owner-malformed', 'A wrap whose kind is no kind.', { ...forAna, kind: 'member' }, 'malformed'),
+  ]
+}
+
 /** The whole file, made from the seed texts and the texts above: the same every time. */
 export function buildSharedNodeVectors(): SharedNodeVectors {
   return {
@@ -534,5 +618,6 @@ export function buildSharedNodeVectors(): SharedNodeVectors {
     answers: answerVectors(),
     records: recordVectors(),
     hellos: helloVectors(),
+    owner_wraps: ownerWrapVectors(),
   }
 }

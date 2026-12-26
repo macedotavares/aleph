@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 1162, most imported first.
+Showing 50 of 1166, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 290 files
 - `now` (function) packages/shared/src/clock.ts, 130 files
@@ -17,7 +17,7 @@ Showing 50 of 1162, most imported first.
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 96 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 87 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 58 files
-- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 53 files
+- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 55 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 48 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 46 files
 - `CODE_KIND` (const) packages/shared/src/types/block.ts, 42 files
@@ -109,7 +109,7 @@ Showing 40 of 146, most imported first.
 
 ## packages/identity
 
-Showing 25 of 127, most imported first.
+Showing 25 of 132, most imported first.
 
 - `canonicalJson` (function) packages/identity/src/canonical-json.ts, 12 files
 - `isPublicKey` (function) packages/identity/src/shapes.ts, 11 files
@@ -129,13 +129,13 @@ Showing 25 of 127, most imported first.
 - `AuthoredKind` (interface) packages/identity/src/acts-for.ts, 3 files
 - `PURPOSES` (const) packages/identity/src/shapes.ts, 3 files
 - `PartyName` (type) packages/identity/src/vector-parties.ts, 3 files
+- `SEED_BYTES` (const) packages/identity/src/keys.ts, 3 files
 - `VectorParty` (interface) packages/identity/src/vector-check.ts, 3 files
 - `at` (const) packages/identity/src/vector-parties.ts, 3 files
 - `bodyOf` (function) packages/identity/src/shapes.ts, 3 files
 - `broken` (const) packages/identity/src/vector-parties.ts, 3 files
 - `checkActsFor` (function) packages/identity/src/acts-for.ts, 3 files
 - `checkAuthored` (function) packages/identity/src/acts-for.ts, 3 files
-- `keys` (const) packages/identity/src/vector-parties.ts, 3 files
 
 ## packages/api
 
@@ -159,7 +159,7 @@ Showing 15 of 64, most imported first.
 
 ## packages/relay
 
-Showing 15 of 33, most imported first.
+Showing 15 of 35, most imported first.
 
 - `RelayConfig` (interface) packages/relay/src/config.ts, 2 files
 - `RelayStore` (type) packages/relay/src/store.ts, 2 files
@@ -204,7 +204,7 @@ Showing 10 of 10, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2233, most imported first.
+Showing 60 of 2235, most imported first.
 
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 178 files
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 173 files

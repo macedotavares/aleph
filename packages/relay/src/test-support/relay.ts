@@ -4,7 +4,17 @@
 
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { makeJoinAnswer, makeJoinRequest, makeMemberGrant, makeProfile, makeRelayHello, makeRoomOpen, sealChange, signProfile } from '@aleph/identity'
+import {
+  makeJoinAnswer,
+  makeJoinRequest,
+  makeMemberGrant,
+  makeOwnerWrap,
+  makeProfile,
+  makeRelayHello,
+  makeRoomOpen,
+  sealChange,
+  signProfile,
+} from '@aleph/identity'
 import { relayFrames, relayMessageBound, RelayParts, type MemberRole, type PublicKeyHex, type RelayClientMessage, type RelayServerMessage } from '@aleph/shared'
 import { relayConfigOf } from '../config.js'
 import type { RelayInstance } from '../rooms.js'
@@ -201,4 +211,9 @@ export function knockOf(device: Device, name: string, room: PublicKeyHex = tripP
 export function turnAwayOf(device: Device, invite = 'ab'.repeat(16), node: Key = tripPlan): RelayClientMessage {
   const answer = makeJoinAnswer(node.seed, { person: device.person, device: device.key, invite, answer: 'used', card: null, at: AT })
   return { type: 'turn-away', id: nextId(), room: tripPlan.key, answer }
+}
+
+/** The node's key wrapped for `to`, a person's key or a device's, as a put-owner-wrap message. */
+export function ownerWrapOf(to: PublicKeyHex, kind: 'person' | 'device', node: Key = tripPlan, room: PublicKeyHex = tripPlan.key) {
+  return { type: 'put-owner-wrap' as const, id: nextId(), room, wrap: makeOwnerWrap(node.seed, { to, kind, at: AT }) }
 }

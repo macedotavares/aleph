@@ -18,6 +18,8 @@ import { isPublicKey } from './shapes.js'
 // opens. A wrap needs nothing but the recipient's public key, so an inviter wraps for a person
 // from the key alone, and every computer that holds the person's seed can open it. The same
 // AES-256-GCM seal, under a key of its own, carries a shared node's records (sealed-change.ts).
+// The same box, under a key derived for it alone (`OWNER_WRAP_INFO`), carries the node's own key
+// to its owner's person key and computers (D23), so a box of one kind never opens as the other.
 
 /** The prime of Curve25519's field, 2^255 − 19. */
 const P = 2n ** 255n - 19n
@@ -30,6 +32,8 @@ export const BOX_KEY_BYTES = 32
 export const NONCE_BYTES = 12
 const TAG_BYTES = 16
 const WRAP_INFO = Buffer.from('aleph-wrap-v1', 'utf8')
+/** The info of the box that holds a node's own key for its owner (D23). */
+export const OWNER_WRAP_INFO = Buffer.from('aleph-owner-wrap-v1', 'utf8')
 
 function mod(value: bigint): bigint {
   const rest = value % P
@@ -150,16 +154,16 @@ export function openWith(key: Uint8Array, sealed: unknown): Uint8Array | null {
   }
 }
 
-/** The key of one wrap: HKDF-SHA256 of the X25519 secret both sides share, salted with the one-time key and the recipient's key, for `aleph-wrap-v1`. */
-function wrapKey(shared: Uint8Array, oneTime: Uint8Array, recipient: Uint8Array): Uint8Array {
-  return new Uint8Array(hkdfSync('sha256', shared, Buffer.concat([oneTime, recipient]), WRAP_INFO, BOX_KEY_BYTES))
+/** The key of one wrap: HKDF-SHA256 of the X25519 secret both sides share, salted with the one-time key and the recipient's key, for `info` (`aleph-wrap-v1` unless given). */
+function wrapKey(shared: Uint8Array, oneTime: Uint8Array, recipient: Uint8Array, info: Uint8Array): Uint8Array {
+  return new Uint8Array(hkdfSync('sha256', shared, Buffer.concat([oneTime, recipient]), info, BOX_KEY_BYTES))
 }
 
 /**
  * `wrapFor` with its one-time secret and its nonce given, for the vectors, whose bytes must come
  * out the same at every run. Exported from no index: everything else calls `wrapFor`.
  */
-export function wrapWith(publicKey: PublicKeyHex, bytes: Uint8Array, oneTimeSecret: Uint8Array, nonce: Uint8Array): Uint8Array {
+export function wrapWith(publicKey: PublicKeyHex, bytes: Uint8Array, oneTimeSecret: Uint8Array, nonce: Uint8Array, info: Uint8Array = WRAP_INFO): Uint8Array {
   const recipient = boxKeyOf(publicKey)
   const oneTime = publicOfSecret(oneTimeSecret)
   let shared: Uint8Array
@@ -169,7 +173,7 @@ export function wrapWith(publicKey: PublicKeyHex, bytes: Uint8Array, oneTimeSecr
     // why: OpenSSL refuses a shared secret of all zeros, which only a point of small order gives, and no seed's key converts to one.
     throw new Error('No wrap can be made for this public key.')
   }
-  const key = wrapKey(shared, oneTime, recipient)
+  const key = wrapKey(shared, oneTime, recipient, info)
   shared.fill(0)
   try {
     return new Uint8Array(Buffer.concat([oneTime, sealWith(key, nonce, bytes)]))
@@ -182,12 +186,13 @@ export function wrapWith(publicKey: PublicKeyHex, bytes: Uint8Array, oneTimeSecr
  * `bytes` wrapped for the ed25519 key `publicKey` (D25): a one-time X25519 key pair, the X25519
  * secret it shares with the key `publicKey` converts to, HKDF-SHA256 of that secret salted with
  * both public keys, and AES-256-GCM under the result with a random nonce. The box is the
- * one-time public key (32 bytes), the nonce (12), the ciphertext and the tag (16).
+ * one-time public key (32 bytes), the nonce (12), the ciphertext and the tag (16). `info` is
+ * the HKDF's info, `aleph-wrap-v1` unless given: a box made for one info opens for no other.
  */
-export function wrapFor(publicKey: PublicKeyHex, bytes: Uint8Array): Uint8Array {
+export function wrapFor(publicKey: PublicKeyHex, bytes: Uint8Array, info: Uint8Array = WRAP_INFO): Uint8Array {
   const oneTimeSecret = new Uint8Array(randomBytes(BOX_KEY_BYTES))
   try {
-    return wrapWith(publicKey, bytes, oneTimeSecret, new Uint8Array(randomBytes(NONCE_BYTES)))
+    return wrapWith(publicKey, bytes, oneTimeSecret, new Uint8Array(randomBytes(NONCE_BYTES)), info)
   } finally {
     oneTimeSecret.fill(0)
   }
@@ -195,16 +200,16 @@ export function wrapFor(publicKey: PublicKeyHex, bytes: Uint8Array): Uint8Array 
 
 /**
  * The bytes a box made by `wrapFor` holds, opened with the ed25519 seed whose public key it was
- * made for, or null when the box is too short, was made for another key, or has a byte changed.
- * Never throws for any `box`, because a wrap arrives from anyone.
+ * made for, or null when the box is too short, was made for another key or another `info`, or
+ * has a byte changed. Never throws for any `box`, because a wrap arrives from anyone.
  */
-export function openWrap(seed: Uint8Array, box: unknown): Uint8Array | null {
+export function openWrap(seed: Uint8Array, box: unknown, info: Uint8Array = WRAP_INFO): Uint8Array | null {
   if (!(box instanceof Uint8Array) || box.length < BOX_KEY_BYTES + NONCE_BYTES + TAG_BYTES) return null
   const secret = boxSeedOf(seed)
   try {
     const oneTime = box.subarray(0, BOX_KEY_BYTES)
     const shared = new Uint8Array(diffieHellman({ privateKey: privateBoxKey(secret), publicKey: publicBoxKey(oneTime) }))
-    const key = wrapKey(shared, oneTime, publicOfSecret(secret))
+    const key = wrapKey(shared, oneTime, publicOfSecret(secret), info)
     shared.fill(0)
     const opened = openWith(key, box.subarray(BOX_KEY_BYTES))
     key.fill(0)

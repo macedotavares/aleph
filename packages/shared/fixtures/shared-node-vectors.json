@@ -2286,5 +2286,194 @@
       "removals": [],
       "expect": "malformed"
     }
+  ],
+  "owner_wraps": [
+    {
+      "name": "owner-by-person",
+      "says": "The node’s key for Ana, opened with Ana’s person key, as her recovery sheet gives it.",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "wrap": {
+        "v": 1,
+        "purpose": "owner-wrap",
+        "subject": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+        "kind": "person",
+        "box": "b7sA/JyGLNzzNb9nquJslwAl4IvcehaXagQxZ1BJzgzeCPts+XdxlnY1AVnp45Z+9W2d2eZhG+c319/h9UOBut3CZYP6lLQMMtGdClsyO+ZGyKr4DdirfK6vALk=",
+        "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "issued_at": "2026-12-23T10:00:00Z",
+        "sig": "90185d16fa63733d835b8032c8974445d891cd6d98a9e51a0bd8de46f844e6088d8db3506bf80d1ce3356f17b607661ae0109d1f8806810c83ce00a8e5639707"
+      },
+      "opener": "ana",
+      "expect": "ok",
+      "to": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+      "opens": true
+    },
+    {
+      "name": "owner-by-device",
+      "says": "The node’s key for Ana’s laptop, opened with the laptop’s key.",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "wrap": {
+        "v": 1,
+        "purpose": "owner-wrap",
+        "subject": "25f3a216640686fdbe15fcf28e363bc9289f4689c346b586ac85c2b3504841eb",
+        "kind": "device",
+        "box": "ILSu860nAQgYEqOzGksR5qrC/WBk8srq/0NobanqimYP7H4rwkIQJgwFiYF5B1jjyeIRw0qzqtqTOwEuD3uPQSE/mudRc9qzmOO5Swf/YU7c4H47b1F3YxT1wZ4=",
+        "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "issued_at": "2026-12-23T10:05:00Z",
+        "sig": "b1193c066a53e490339579a923f07af373eb79c7f38f04aacc64bb499048726d3fa1482019f0420eb7a3d79be8a77d73e74940c8fc6601e266021ec2d3dbad0a"
+      },
+      "opener": "ana-laptop",
+      "expect": "ok",
+      "to": "25f3a216640686fdbe15fcf28e363bc9289f4689c346b586ac85c2b3504841eb",
+      "opens": true
+    },
+    {
+      "name": "owner-by-member",
+      "says": "The wrap for Ana, opened with Bea’s person key.",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "wrap": {
+        "v": 1,
+        "purpose": "owner-wrap",
+        "subject": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+        "kind": "person",
+        "box": "b7sA/JyGLNzzNb9nquJslwAl4IvcehaXagQxZ1BJzgzeCPts+XdxlnY1AVnp45Z+9W2d2eZhG+c319/h9UOBut3CZYP6lLQMMtGdClsyO+ZGyKr4DdirfK6vALk=",
+        "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "issued_at": "2026-12-23T10:00:00Z",
+        "sig": "90185d16fa63733d835b8032c8974445d891cd6d98a9e51a0bd8de46f844e6088d8db3506bf80d1ce3356f17b607661ae0109d1f8806810c83ce00a8e5639707"
+      },
+      "opener": "bea",
+      "expect": "ok",
+      "to": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+      "opens": false
+    },
+    {
+      "name": "owner-by-member-device",
+      "says": "The wrap for Ana, opened with Bea’s laptop’s key.",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "wrap": {
+        "v": 1,
+        "purpose": "owner-wrap",
+        "subject": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+        "kind": "person",
+        "box": "b7sA/JyGLNzzNb9nquJslwAl4IvcehaXagQxZ1BJzgzeCPts+XdxlnY1AVnp45Z+9W2d2eZhG+c319/h9UOBut3CZYP6lLQMMtGdClsyO+ZGyKr4DdirfK6vALk=",
+        "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "issued_at": "2026-12-23T10:00:00Z",
+        "sig": "90185d16fa63733d835b8032c8974445d891cd6d98a9e51a0bd8de46f844e6088d8db3506bf80d1ce3356f17b607661ae0109d1f8806810c83ce00a8e5639707"
+      },
+      "opener": "bea-laptop",
+      "expect": "ok",
+      "to": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+      "opens": false
+    },
+    {
+      "name": "owner-by-other-device",
+      "says": "The wrap for Ana’s laptop, opened with her desktop’s key.",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "wrap": {
+        "v": 1,
+        "purpose": "owner-wrap",
+        "subject": "25f3a216640686fdbe15fcf28e363bc9289f4689c346b586ac85c2b3504841eb",
+        "kind": "device",
+        "box": "ILSu860nAQgYEqOzGksR5qrC/WBk8srq/0NobanqimYP7H4rwkIQJgwFiYF5B1jjyeIRw0qzqtqTOwEuD3uPQSE/mudRc9qzmOO5Swf/YU7c4H47b1F3YxT1wZ4=",
+        "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "issued_at": "2026-12-23T10:05:00Z",
+        "sig": "b1193c066a53e490339579a923f07af373eb79c7f38f04aacc64bb499048726d3fa1482019f0420eb7a3d79be8a77d73e74940c8fc6601e266021ec2d3dbad0a"
+      },
+      "opener": "ana-desktop",
+      "expect": "ok",
+      "to": "25f3a216640686fdbe15fcf28e363bc9289f4689c346b586ac85c2b3504841eb",
+      "opens": false
+    },
+    {
+      "name": "owner-other-seed",
+      "says": "A wrap the node’s key signed whose box holds another 32 bytes: it passes its check and gives no key.",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "wrap": {
+        "v": 1,
+        "purpose": "owner-wrap",
+        "subject": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+        "kind": "person",
+        "box": "m09QUYR8v1k00c0ViuXd/RU9yW6bg6lTinYtcVlqnQJYOeFYn79N/qwgS1TkqFwoRzaJgxIc/l6rcEyEX+XUGqDKGSNl5ZHxO4Dw3kMyH7svRFiCBkcdWunMeuQ=",
+        "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "issued_at": "2026-12-23T10:00:00Z",
+        "sig": "1d2360e4198355f8e26444a7af4002696c730afe68672826c16ae8df059ec6ad6e9d5f7cfc9cf9f4d96c24f1bd2cdc9f3913eb4a06f68f687ec18cb7fd39920f"
+      },
+      "opener": "ana",
+      "expect": "ok",
+      "to": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+      "opens": false
+    },
+    {
+      "name": "owner-content-box",
+      "says": "A wrap the node’s key signed whose box was made as a content key’s is, for aleph-wrap-v1: it gives no key.",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "wrap": {
+        "v": 1,
+        "purpose": "owner-wrap",
+        "subject": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+        "kind": "person",
+        "box": "MG2/yJYsOvffVfTjdKTy+M17bUNaMJQgElgKIwwK52tmZtuc3owxyPJieRH4/U7g+4ol/RdoG7oULf7XMQWz4wUZl3l0by720430KpgJX9AumYfocdwfPP0XpjM=",
+        "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "issued_at": "2026-12-23T10:00:00Z",
+        "sig": "ff0946516d67aa17541b843bd1b58f71465e2788e3b45306a9b721d06662f028baf028884da0ac10991b3c7c974b9acd957ac8b8ece10a8c4f8a532e11a7f304"
+      },
+      "opener": "ana",
+      "expect": "ok",
+      "to": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+      "opens": false
+    },
+    {
+      "name": "owner-other-room",
+      "says": "The wrap for Ana, checked against Cai’s own key as a room.",
+      "room": "a30af0934b9e3264080ba42e1225819df295d8281e5d391b1089b0f6792e7d4a",
+      "wrap": {
+        "v": 1,
+        "purpose": "owner-wrap",
+        "subject": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+        "kind": "person",
+        "box": "b7sA/JyGLNzzNb9nquJslwAl4IvcehaXagQxZ1BJzgzeCPts+XdxlnY1AVnp45Z+9W2d2eZhG+c319/h9UOBut3CZYP6lLQMMtGdClsyO+ZGyKr4DdirfK6vALk=",
+        "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "issued_at": "2026-12-23T10:00:00Z",
+        "sig": "90185d16fa63733d835b8032c8974445d891cd6d98a9e51a0bd8de46f844e6088d8db3506bf80d1ce3356f17b607661ae0109d1f8806810c83ce00a8e5639707"
+      },
+      "opener": "ana",
+      "expect": "wrong-room",
+      "opens": true
+    },
+    {
+      "name": "owner-by-device-signature",
+      "says": "A wrap for Ana signed by her desktop.",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "wrap": {
+        "v": 1,
+        "purpose": "owner-wrap",
+        "subject": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+        "kind": "person",
+        "box": "b7sA/JyGLNzzNb9nquJslwAl4IvcehaXagQxZ1BJzgzeCPts+XdxlnY1AVnp45Z+9W2d2eZhG+c319/h9UOBut3CZYP6lLQMMtGdClsyO+ZGyKr4DdirfK6vALk=",
+        "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "issued_at": "2026-12-23T10:00:00Z",
+        "sig": "0e1b2130c992aa3ca22ab77b5ea1a1ef31a9628959289db3acc158ba2b2193826cf858fc366964a5a5cc86107232ea27848e8bffe0e79958fbcc613716a29608"
+      },
+      "opener": "ana",
+      "expect": "bad-signature",
+      "opens": true
+    },
+    {
+      "name": "owner-malformed",
+      "says": "A wrap whose kind is no kind.",
+      "room": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+      "wrap": {
+        "v": 1,
+        "purpose": "owner-wrap",
+        "subject": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+        "kind": "member",
+        "box": "b7sA/JyGLNzzNb9nquJslwAl4IvcehaXagQxZ1BJzgzeCPts+XdxlnY1AVnp45Z+9W2d2eZhG+c319/h9UOBut3CZYP6lLQMMtGdClsyO+ZGyKr4DdirfK6vALk=",
+        "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "issued_at": "2026-12-23T10:00:00Z",
+        "sig": "90185d16fa63733d835b8032c8974445d891cd6d98a9e51a0bd8de46f844e6088d8db3506bf80d1ce3356f17b607661ae0109d1f8806810c83ce00a8e5639707"
+      },
+      "opener": "ana",
+      "expect": "malformed",
+      "opens": true
+    }
   ]
 }

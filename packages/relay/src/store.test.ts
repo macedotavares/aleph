@@ -3,15 +3,15 @@
 // workspace is refused, and `relay.db`'s migrations. Every value is invented.
 
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterAll, describe, expect, it } from 'vitest'
 import { migrateRelay, RELAY_DB_VERSION } from './db/migrations/index.js'
 import { openRelayStore } from './store.js'
-import { anaDesktop, beaLaptop, tripPlan } from './test-support/parties.js'
-import { connect, grantOf, nextId, openOf, recordOf, startTestRelay } from './test-support/relay.js'
+import { ana as anaPerson, anaDesktop, anaLaptop, beaLaptop, tripPlan } from './test-support/parties.js'
+import { connect, grantOf, nextId, openOf, ownerWrapOf, recordOf, startTestRelay } from './test-support/relay.js'
 
 const room = tripPlan.key
 const PACKAGE = path.resolve(import.meta.dirname, '..')
@@ -53,6 +53,47 @@ describe('the relay on disk', () => {
     await second.close()
   })
 
+  it('keeps the owner wraps over a restart, and holds of each only its room, the key it is for, its kind, its time and the signed box', async () => {
+    const file = path.join(folderFor('owner-wraps'), 'relay.db')
+    const first = await startTestRelay({ file })
+    const ana = await connect(first, anaDesktop)
+    await ana.ask({ type: 'open', id: nextId(), room, control: openOf() })
+    const forAna = ownerWrapOf(anaPerson.key, 'person')
+    const forLaptop = ownerWrapOf(anaLaptop.key, 'device')
+    expect(await ana.ask(forAna)).toMatchObject({ type: 'ack' })
+    expect(await ana.ask(forLaptop)).toMatchObject({ type: 'ack' })
+    ana.close()
+    await first.close()
+
+    // What the operator of a relay can read of them, in the file itself.
+    const db = new DatabaseSync(file, { readOnly: true })
+    const rows = db.prepare('SELECT * FROM owner_wraps ORDER BY kind DESC').all() as Array<Record<string, unknown>>
+    db.close()
+    expect(rows.map((row) => Object.keys(row).sort())).toEqual(Array(2).fill(['document', 'kind', 'received_at', 'recipient', 'room']))
+    expect(rows.map((row) => [row['room'], row['recipient'], row['kind']])).toEqual([
+      [room, anaPerson.key, 'person'],
+      [room, anaLaptop.key, 'device'],
+    ])
+    const documents = rows.map((row) => JSON.parse(Buffer.from(row['document'] as Uint8Array).toString('utf8')) as Record<string, unknown>)
+    expect(documents).toEqual([forAna.wrap, forLaptop.wrap])
+    expect(documents.map((document) => Object.keys(document).sort())).toEqual(
+      Array(2).fill(['box', 'issued_at', 'issuer', 'kind', 'purpose', 'sig', 'subject', 'v']),
+    )
+    // Neither the node's seed nor any part of it is in the file, as hex or as base64, and each box is the 92 bytes of a sealed 32.
+    const bytes = readFileSync(file)
+    expect(bytes.includes(Buffer.from(tripPlan.seed))).toBe(false)
+    expect(bytes.includes(Buffer.from(Buffer.from(tripPlan.seed).toString('hex')))).toBe(false)
+    expect(bytes.includes(Buffer.from(Buffer.from(tripPlan.seed).toString('base64').slice(0, 24)))).toBe(false)
+    expect(documents.map((document) => Buffer.from(String(document['box']), 'base64').length)).toEqual([92, 92])
+
+    const second = await startTestRelay({ file })
+    const laptop = await connect(second, anaLaptop)
+    laptop.send({ type: 'follow', room, control: 0, record: 0 })
+    expect((await laptop.drain()).flatMap((m) => (m.type === 'owner-wrap' ? [m.wrap] : []))).toEqual([forAna.wrap, forLaptop.wrap])
+    laptop.close()
+    await second.close()
+  })
+
   it('passes presence on and keeps it in no table', async () => {
     const file = path.join(folderFor('presence'), 'relay.db')
     const relay = await startTestRelay({ file })
@@ -73,7 +114,7 @@ describe('the relay on disk', () => {
 
     const db = new DatabaseSync(file, { readOnly: true })
     const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as Array<{ name: string }>
-    expect(tables.map((table) => table.name).sort()).toEqual(['answers', 'checkpoints', 'control', 'knocks', 'records', 'rooms', 'wraps'])
+    expect(tables.map((table) => table.name).sort()).toEqual(['answers', 'checkpoints', 'control', 'knocks', 'owner_wraps', 'records', 'rooms', 'wraps'])
     const needle = Buffer.from(marker, 'base64')
     for (const { name } of tables) {
       // why: the test reads every row of a table it names from sqlite_master, a name no one typed.
@@ -114,7 +155,7 @@ describe('the relay on disk', () => {
 })
 
 describe('relay.db’s migrations', () => {
-  it('give a new file the six tables at this build’s version, and change nothing when they run again', () => {
+  it('give a new file its tables at this build’s version, and change nothing when they run again', () => {
     const db = new DatabaseSync(':memory:')
     migrateRelay(db)
     const schema = db.prepare('SELECT sql FROM sqlite_master ORDER BY name').all()

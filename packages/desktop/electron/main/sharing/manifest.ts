@@ -20,7 +20,7 @@
 // `writeManifest` asks first, and answers false where another computer writes.
 
 import type { Database } from 'better-sqlite3'
-import type { MemberRole, PublicKeyHex, SharedNodeManifest } from '@aleph/shared'
+import { isRelayUrl, type MemberRole, type PublicKeyHex, type SharedNodeManifest } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { readText, writeCopyText } from '../workspace-files.js'
 
@@ -83,6 +83,22 @@ export function settleSharedNodes(db: Database, folder: string): void {
     const manifest = readManifest(folder, node)
     if (manifest !== null) tell.run(manifest.relay, manifest.opened_at, node, manifest.relay, manifest.opened_at)
   }
+}
+
+/** The shared nodes the index holds in the state `found`, by their block ids: one statement, and no file read. */
+export function foundNodeIds(db: Database): string[] {
+  return statement(db, "SELECT node_id FROM shared_nodes WHERE state = 'found' ORDER BY node_id", { pluck: true }).all() as string[]
+}
+
+/**
+ * Where the shared node `nodeId` is followed, as its manifest in `folder` names it: its room
+ * and its relay. Null with no manifest that reads, and for one whose relay is no relay's
+ * address. This is how a person's other computer, and a computer set up from a recovery sheet,
+ * learn of a node the files hold (D9, D11).
+ */
+export function foundNode(folder: string, nodeId: string): { room: PublicKeyHex; relay: string } | null {
+  const manifest = readManifest(folder, nodeId)
+  return manifest !== null && isRelayUrl(manifest.relay) ? { room: manifest.node, relay: manifest.relay } : null
 }
 
 /** What the sharing service knows of a shared node, as its row in the index holds it. */

@@ -225,6 +225,25 @@ function answerStatements(db: DatabaseSync) {
   }
 }
 
+function ownerWrapStatements(db: DatabaseSync) {
+  const all = db.prepare('SELECT document FROM owner_wraps WHERE room = ? ORDER BY received_at, recipient')
+  const sizeOf = db.prepare('SELECT length(document) AS bytes FROM owner_wraps WHERE room = ? AND recipient = ?')
+  const put = db.prepare('INSERT OR REPLACE INTO owner_wraps (room, recipient, kind, document, received_at) VALUES (?, ?, ?, ?, ?)')
+  const count = db.prepare('UPDATE rooms SET bytes = bytes + ?2 WHERE room = ?1')
+  return {
+    /** The room's owner wraps, as stored, the oldest first. */
+    ownerWraps: (room: string) => (rowsOf(all, room) as Array<{ document: Uint8Array }>).map((row) => row.document),
+    /** The bytes of the owner wrap the room holds for `recipient`, 0 for none. */
+    ownerWrapBytes: (room: string, recipient: string) => Number(sizeOf.get(room, recipient)?.['bytes'] ?? 0),
+    /** Keeps an owner wrap for `recipient`, in place of the one before it, and counts the difference in the room's bytes. */
+    putOwnerWrap(room: string, recipient: string, kind: 'person' | 'device', document: Uint8Array, at: string): void {
+      const before = Number(sizeOf.get(room, recipient)?.['bytes'] ?? 0)
+      put.run(room, recipient, kind, document, at)
+      count.run(room, document.length - before)
+    },
+  }
+}
+
 /** Opens the relay's store at `file`, or `:memory:` for a test, refusing a folder inside a workspace and a file another relay holds. */
 export function openRelayStore(file: string) {
   if (file !== ':memory:') {
@@ -240,6 +259,7 @@ export function openRelayStore(file: string) {
     ...recordStatements(db),
     ...knockStatements(db),
     ...answerStatements(db),
+    ...ownerWrapStatements(db),
     /** Runs `run` as one write, whole or not at all: committed when it returns, rolled back when it throws. */
     transaction<T>(run: () => T): T {
       db.exec('BEGIN IMMEDIATE')

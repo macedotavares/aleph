@@ -27,8 +27,11 @@
 // cancel, a job that fails and a quit midway all roll the move back, and
 // leave files the share or the next start removes.
 //
-// The node's key stays in `keys.sealed` on the computer that shared. The
-// format has no document that carries it to the owner's other computers.
+// The node's key is kept in `keys.sealed` on the computer that shared. Once
+// the relay holds the room, that computer sends the key wrapped for the
+// owner's person key and for each of the owner's other computers
+// (`sendOwnerWraps` in `node-send.ts`, D23), which is how those computers and
+// a recovered identity come to invite and remove.
 
 import { makeRoomOpen, newEpochKey, newSeed, publicKeyOf } from '@aleph/identity'
 import { isLongWriteCancelled, type SharingFailure, type SignedProfile } from '@aleph/shared'

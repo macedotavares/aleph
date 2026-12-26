@@ -1,6 +1,6 @@
 import type { DeviceStatement, PublicKeyHex, SignatureHex, SignerProof } from './identity.js'
 import type { ChangeRefusal, SignedChange } from './published.js'
-import type { JoinAnswer, JoinRequest, RoomControl, RoomOpen } from './shared-node.js'
+import type { JoinAnswer, JoinRequest, OwnerWrap, RoomControl, RoomOpen } from './shared-node.js'
 
 // What a member's Aleph and a relay say to each other (docs/plans/shared-node.md,
 // D35 to D40): JSON messages over one WebSocket, which carries every room the
@@ -19,7 +19,7 @@ export interface RelayLimits {
   record: number
   /** The sealed bytes of one checkpoint (16 MiB). */
   checkpoint: number
-  /** All one room holds: its checkpoint, the records after it, its control documents and its wraps (64 MiB). */
+  /** All one room holds: its checkpoint, the records after it, its control documents, its wraps and its owner wraps (64 MiB). */
   room: number
   /** The members of one room (64). */
   members: number
@@ -120,6 +120,8 @@ export type RelayClientMessage =
   | { type: 'knock'; id: number; room: PublicKeyHex; request: JoinRequest }
   /** The owner's answer to a knock its invitation can't take, which the relay keeps in the knock's place for the person who asked. */
   | { type: 'turn-away'; id: number; room: PublicKeyHex; answer: JoinAnswer }
+  /** The node's key wrapped for its owner's person key or one of the owner's computers (D23), which the relay keeps beside the control log, one for each key it is for. */
+  | { type: 'put-owner-wrap'; id: number; room: PublicKeyHex; wrap: OwnerWrap }
   /** Asks whether the line is alive, after a while with nothing received. The relay answers `pong` at once. */
   | { type: 'ping' }
   | RelayPart
@@ -139,6 +141,8 @@ export type RelayServerMessage =
   | { type: 'knock'; room: PublicKeyHex; n: number; request: JoinRequest }
   /** The owner's answer to this person's request, sent to their devices when it arrives and when they knock or follow again. */
   | { type: 'turned-away'; room: PublicKeyHex; answer: JoinAnswer }
+  /** An owner wrap the room holds, sent to the owner's devices alone: when one follows the room, and when one is put. */
+  | { type: 'owner-wrap'; room: PublicKeyHex; wrap: OwnerWrap }
   /** Members' devices that hold no wrap of `epoch`'s key, each by the statement its person signed (D26). */
   | { type: 'needs-wrap'; room: PublicKeyHex; epoch: number; devices: DeviceStatement[] }
   /** A refusal. `message` is one English sentence for a developer; an app shows its own words, chosen by `code`. */

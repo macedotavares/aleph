@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { relayClientMessageProblems, relayServerMessageProblems } from './relay-format.js'
 import type { RelayClientMessage, RelayServerMessage } from './types/relay.js'
-import type { EpochDoc, JoinAnswer, JoinRequest, KeyWrap, MemberGrant, MemberLeave, MemberRemoval, RoomOpen } from './types/shared-node.js'
+import type { EpochDoc, JoinAnswer, JoinRequest, KeyWrap, MemberGrant, MemberLeave, MemberRemoval, OwnerWrap, RoomOpen } from './types/shared-node.js'
 import type { DeviceStatement } from './types/identity.js'
 import type { SignedChange } from './types/published.js'
 
@@ -38,6 +38,9 @@ const ANSWER: JoinAnswer = {
   issued_at: AT,
   sig: SIG,
 }
+/** A box of 92 bytes, as an owner wrap holds one. */
+const OWNER_BOX = Buffer.alloc(92, 7).toString('base64')
+const OWNER_WRAP: OwnerWrap = { v: 1, purpose: 'owner-wrap', issuer: ROOM, subject: BEA_LAPTOP, kind: 'device', box: OWNER_BOX, issued_at: AT, sig: SIG }
 const UPDATE: SignedChange = {
   change: { v: 1, room: ROOM, author: BEA, digest: 'd1'.repeat(32), epoch: 0, kind: 'update', peer: '12345678901234567890' },
   sig: SIG,
@@ -71,6 +74,7 @@ const C = {
   presence: { type: 'presence', room: ROOM, epoch: 0, bytes: BYTES },
   knock: { type: 'knock', id: 9, room: ROOM, request: REQUEST },
   turnAway: { type: 'turn-away', id: 10, room: ROOM, answer: ANSWER },
+  ownerWrap: { type: 'put-owner-wrap', id: 11, room: ROOM, wrap: OWNER_WRAP },
   ping: { type: 'ping' },
   part: { type: 'part', n: 0, of: 2, data: '{"type":' },
 } satisfies Record<string, RelayClientMessage>
@@ -89,6 +93,7 @@ const CLIENT: Array<[string, RelayClientMessage]> = [
   ['presence', C.presence],
   ['knock', C.knock],
   ['turn-away', C.turnAway],
+  ['put-owner-wrap', C.ownerWrap],
   ['ping', C.ping],
   ['part', C.part],
 ]
@@ -109,6 +114,7 @@ const S = {
   knock: { type: 'knock', room: ROOM, n: 1, request: REQUEST },
   needsWrap: { type: 'needs-wrap', room: ROOM, epoch: 0, devices: [STATEMENT] },
   turnedAway: { type: 'turned-away', room: ROOM, answer: { ...ANSWER, answer: 'ended' } },
+  ownerWrap: { type: 'owner-wrap', room: ROOM, wrap: { ...OWNER_WRAP, subject: BEA, kind: 'person' } },
   roomError: { type: 'error', code: 'not-editor', message: 'Bea can view this room.', id: 7, room: ROOM },
   error: { type: 'error', code: 'no-hello', message: 'Say hello first.' },
   pong: { type: 'pong' },
@@ -127,6 +133,7 @@ const SERVER: Array<[string, RelayServerMessage]> = [
   ['knock', S.knock],
   ['needs-wrap', S.needsWrap],
   ['turned-away', S.turnedAway],
+  ['owner-wrap', S.ownerWrap],
   ['error about a room', S.roomError],
   ['error about the connection', S.error],
   ['pong', S.pong],
@@ -150,6 +157,18 @@ describe('the shape of a relay message', () => {
     expect(relayClientMessageProblems({ type: 'turn-away', id: 2, room: ROOM, answer: GRANT })).toEqual(['answer.purpose is not one of join-answer'])
     expect(relayClientMessageProblems(changed(C.turnAway, 'answer.answer', 'maybe'))).toEqual(['answer.answer is not one of used, ended'])
     expect(relayClientMessageProblems(changed(C.turnAway, 'answer.issuer', BEA))).toEqual(["answer.issuer names another room than the message's"])
+  })
+
+  it('never takes an owner wrap for a control document or an answer, and holds its box to 92 bytes', () => {
+    expect(relayClientMessageProblems({ type: 'put-control', id: 2, room: ROOM, control: OWNER_WRAP })).toEqual([
+      'control.purpose is not one of room-open, member-grant, member-removal, epoch',
+    ])
+    expect(relayClientMessageProblems({ type: 'turn-away', id: 2, room: ROOM, answer: OWNER_WRAP })).toEqual(['answer.purpose is not one of join-answer'])
+    expect(relayClientMessageProblems({ type: 'put-owner-wrap', id: 2, room: ROOM, wrap: GRANT })).toEqual(['wrap.purpose is not one of owner-wrap'])
+    expect(relayClientMessageProblems(changed(C.ownerWrap, 'wrap.kind', 'member'))).toEqual(['wrap.kind is not one of person, device'])
+    expect(relayClientMessageProblems(changed(C.ownerWrap, 'wrap.box', BYTES))).toEqual(['wrap.box is not a box of 92 bytes'])
+    expect(relayClientMessageProblems(changed(C.ownerWrap, 'wrap.issuer', BEA))).toEqual(["wrap.issuer names another room than the message's"])
+    expect(relayServerMessageProblems(changed(S.ownerWrap, 'wrap.subject', 'bea'))).toEqual(['wrap.subject is not 64 lowercase hex characters'])
   })
 
   it('lets a field it does not know through, at every level', () => {

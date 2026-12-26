@@ -3,7 +3,7 @@
 // and the hello. Each test starts a relay on port 0 and talks to it with Node's own
 // WebSocket. Every value is invented.
 
-import { makeMemberRemoval, makeRelayHello, makeRoomOpen, makeWrap } from '@aleph/identity'
+import { makeMemberRemoval, makeRelayHello, makeRoomOpen, makeWrap, openOwnerWrap } from '@aleph/identity'
 import type { RelayServerMessage } from '@aleph/shared'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
@@ -26,6 +26,7 @@ import {
   nextId,
   NODE,
   openOf,
+  ownerWrapOf,
   recordOf,
   startTestRelay,
   turnAwayOf,
@@ -365,5 +366,114 @@ describe('presence, knocks and wraps', () => {
     expect(await ana.ask({ type: 'put-control', id: nextId(), room, control: wrap })).toMatchObject({ type: 'ack', n: 3 })
     expect(await bea.next('control')).toMatchObject({ n: 3, control: { wrap: { to: beaLaptop.key } } })
     expect(relay.store.hasWrap(room, 0, beaLaptop.key)).toBe(true)
+  })
+})
+
+describe('the node’s key for its owner (D23)', () => {
+  const ownerWraps = (messages: RelayServerMessage[]) => messages.flatMap((m) => (m.type === 'owner-wrap' ? [m.wrap] : []))
+
+  it('keeps an owner wrap for the owner’s devices: one that follows now hears it, and one that follows later is sent every one', async () => {
+    const ana = await start()
+    await openRoom(ana, 'edit')
+    const laptop = await device(anaLaptop)
+    laptop.send({ type: 'follow', room, control: 2, record: 0 })
+    await laptop.next('needs-wrap')
+    const forAna = ownerWrapOf(anaPerson.key, 'person')
+    expect(await ana.ask(forAna)).toMatchObject({ type: 'ack', n: 0 })
+    expect(await laptop.next('owner-wrap')).toEqual({ type: 'owner-wrap', room, wrap: forAna.wrap })
+    const forLaptop = ownerWrapOf(anaLaptop.key, 'device')
+    expect(await ana.ask(forLaptop)).toMatchObject({ type: 'ack', n: 0 })
+    expect((await laptop.next('owner-wrap')).wrap).toEqual(forLaptop.wrap)
+    // The device that put them hears only its acknowledgements.
+    expect(ownerWraps(await ana.drain())).toEqual([])
+    // A computer of Ana's that connects another day is sent both, and its own opens to the node's key.
+    const later = await device(anaLaptop)
+    later.send({ type: 'follow', room, control: 2, record: 0 })
+    const sent = ownerWraps(await later.drain())
+    expect(sent).toEqual([forAna.wrap, forLaptop.wrap])
+    expect(Buffer.from(openOwnerWrap(sent[1], anaLaptop.seed, room) ?? []).toString('hex')).toBe(Buffer.from(tripPlan.seed).toString('hex'))
+    expect(Buffer.from(openOwnerWrap(sent[0], anaPerson.seed, room) ?? []).toString('hex')).toBe(Buffer.from(tripPlan.seed).toString('hex'))
+  })
+
+  it('sends no member one, when the member follows, when one is put, or after the member is removed', async () => {
+    const ana = await start()
+    await openRoom(ana, 'edit')
+    expect(await ana.ask(ownerWrapOf(anaPerson.key, 'person'))).toMatchObject({ type: 'ack' })
+    const bea = await device(beaLaptop)
+    bea.send({ type: 'follow', room, control: 0, record: 0 })
+    const heard = await bea.drain()
+    expect(heard.map((m) => m.type).sort()).toEqual(['control', 'control', 'needs-wrap'])
+    expect(JSON.stringify(heard)).not.toContain('owner-wrap')
+    expect(await ana.ask(ownerWrapOf(anaLaptop.key, 'device'))).toMatchObject({ type: 'ack' })
+    expect(await bea.drain()).toEqual([])
+    const removal = makeMemberRemoval(tripPlan.seed, { person: beaPerson.key, at: AT + 10 * 60_000 })
+    expect(await ana.ask({ type: 'put-control', id: nextId(), room, control: removal })).toMatchObject({ type: 'ack', n: 3 })
+    await bea.next('control')
+    // Removed, Bea's computer is refused the room, and hears nothing with the refusal.
+    const removed = await device(beaLaptop)
+    removed.send({ type: 'follow', room, control: 0, record: 0 })
+    expect((await removed.drain()).map((m) => m.type)).toEqual(['error'])
+    expect(await ana.ask(ownerWrapOf(anaLaptop.key, 'device'))).toMatchObject({ type: 'ack' })
+    expect(await removed.drain()).toEqual([])
+    expect(await bea.drain()).toEqual([])
+  })
+
+  it('takes one only from the owner’s devices, signed by the room’s key, and for no person but the owner', async () => {
+    const ana = await start()
+    await openRoom(ana, 'edit')
+    const bea = await device(beaLaptop)
+    const cai = await device(caiLaptop)
+    // A member who somehow made one, and a stranger, are refused before the document is read.
+    expect(await bea.ask(ownerWrapOf(beaPerson.key, 'person'))).toMatchObject({ type: 'error', code: 'not-allowed' })
+    expect(await cai.ask(ownerWrapOf(caiLaptop.key, 'device'))).toMatchObject({ type: 'error', code: 'not-allowed' })
+    // Signed by another key than the room's: the message's own shape holds its issuer to the room.
+    expect(await ana.ask(ownerWrapOf(anaPerson.key, 'person', caiPerson))).toMatchObject({ type: 'error', code: 'malformed' })
+    const good = ownerWrapOf(anaPerson.key, 'person')
+    expect(await ana.ask({ ...good, id: nextId(), wrap: { ...good.wrap, subject: anaLaptop.key } })).toMatchObject({ type: 'error', code: 'bad-document' })
+    // The node's key never wraps itself for a person who is not the owner, a member included.
+    expect(await ana.ask(ownerWrapOf(beaPerson.key, 'person'))).toMatchObject({ type: 'error', code: 'bad-document' })
+    expect(await ana.ask({ ...good, id: nextId(), room: caiPerson.key })).toMatchObject({ type: 'error', code: 'malformed' })
+    expect(await ana.ask(ownerWrapOf(anaPerson.key, 'person', tripPlan, 'ee'.repeat(32)))).toMatchObject({ type: 'error', code: 'malformed' })
+    expect(relay.store.ownerWraps(room)).toEqual([])
+    // It is no control document either: the log takes none.
+    const asControl: Record<string, unknown> = { type: 'put-control', id: nextId(), room, control: good.wrap }
+    ana.send(asControl)
+    expect(await ana.next('error')).toMatchObject({ code: 'malformed' })
+    expect(relay.store.room(room)?.controls).toBe(2)
+  })
+
+  it('keeps one for each key, the later in place of the earlier, counts their bytes in the room’s, and adds nothing to the control log', async () => {
+    const ana = await start()
+    await openRoom(ana)
+    const before = relay.store.room(room)
+    const first = ownerWrapOf(anaLaptop.key, 'device')
+    expect(await ana.ask(first)).toMatchObject({ type: 'ack' })
+    const size = Buffer.byteLength(JSON.stringify(first.wrap))
+    expect(relay.store.room(room)).toMatchObject({ controls: 1, records: 0, bytes: (before?.bytes ?? 0) + relay.store.ownerWrapBytes(room, anaLaptop.key) })
+    expect(Math.abs(relay.store.ownerWrapBytes(room, anaLaptop.key) - size)).toBeLessThan(8)
+    const second = ownerWrapOf(anaLaptop.key, 'device')
+    expect(second.wrap.box).not.toBe(first.wrap.box)
+    expect(await ana.ask(second)).toMatchObject({ type: 'ack' })
+    expect(await ana.ask(ownerWrapOf(anaPerson.key, 'person'))).toMatchObject({ type: 'ack' })
+    expect(relay.store.ownerWraps(room)).toHaveLength(2)
+    expect(relay.store.room(room)?.bytes).toBe(
+      (before?.bytes ?? 0) + relay.store.ownerWrapBytes(room, anaLaptop.key) + relay.store.ownerWrapBytes(room, anaPerson.key),
+    )
+    ana.send({ type: 'follow', room, control: 0, record: 0 })
+    const heard = await ana.drain()
+    expect(heard.filter((m) => m.type === 'control')).toHaveLength(1)
+    expect(ownerWraps(heard).map((wrap) => wrap.box)).toContain(second.wrap.box)
+    expect(ownerWraps(heard).map((wrap) => wrap.box)).not.toContain(first.wrap.box)
+  })
+
+  it('refuses one for a room that is not open, and one that would take the room past its bytes', async () => {
+    const ana = await start({ ALEPH_RELAY_MAX_ROOM_BYTES: '1100' })
+    expect(await ana.ask(ownerWrapOf(anaPerson.key, 'person'))).toMatchObject({ type: 'error', code: 'unknown-room' })
+    await openRoom(ana)
+    expect(await ana.ask(ownerWrapOf(anaPerson.key, 'person'))).toMatchObject({ type: 'ack' })
+    expect(await ana.ask(ownerWrapOf(anaLaptop.key, 'device'))).toMatchObject({ type: 'error', code: 'room-full' })
+    // A wrap for the key that has one takes its place and no more room.
+    expect(await ana.ask(ownerWrapOf(anaPerson.key, 'person'))).toMatchObject({ type: 'ack' })
+    expect(relay.store.ownerWraps(room)).toHaveLength(1)
   })
 })

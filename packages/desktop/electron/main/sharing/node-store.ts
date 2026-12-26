@@ -13,7 +13,8 @@
 // Loro peers was acknowledged, which device each peer belongs to, and the
 // invitations the owner made, without their secrets. `keys.sealed` holds the
 // content key of each epoch, each open invitation's secret and, on the
-// owner's computers, the node's key. Nothing here is in the workspace's
+// owner's computers, the node's key: made on the computer that shared, and
+// read by the owner's others from the owner wraps the relay keeps (D23). Nothing here is in the workspace's
 // folder, so nothing here syncs (D31).
 //
 // Each file is written whole to a staged file and renamed into place, readable
@@ -81,6 +82,8 @@ export interface NodeState {
   since: { records: number; bytes: number }
   /** The first checkpoint, which carries the rows the node was shared with, was taken by the relay. */
   seeded: boolean
+  /** The keys the relay holds an owner wrap for (D23): the owner's person key and the owner's computers. Absent before any was heard of. */
+  keyed?: PublicKeyHex[]
   /**
    * Where the node stands on this computer. `sharing`: its keys and documents
    * are made and its rows' home is about to move. `joining`: the owner

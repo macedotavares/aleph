@@ -20,6 +20,19 @@ CREATE TABLE answers (
 ) STRICT;
 `)
   },
+  // 3: the node's key wrapped for its owner's person key and computers (D23), one for each key it is for, kept beside the control log.
+  (db) => {
+    db.exec(`
+CREATE TABLE owner_wraps (
+  room        TEXT NOT NULL REFERENCES rooms(room),
+  recipient   TEXT NOT NULL,
+  kind        TEXT NOT NULL,
+  document    BLOB NOT NULL,
+  received_at TEXT NOT NULL,
+  PRIMARY KEY (room, recipient)
+) STRICT;
+`)
+  },
 ]
 
 /** The version `relay.db` has once every change has run. */

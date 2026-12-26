@@ -34,6 +34,7 @@ import type { WorkspaceJobs } from '../workspace-jobs.js'
 import { sharedNodeOf } from '../services/shared-guard.js'
 import { Joins, landJoin } from './join.js'
 import { LineWatch, type SystemSignals } from './line-watch.js'
+import { foundNode, foundNodeIds } from './manifest.js'
 import { cancelInvitation, duty, makeInvitation, openInvitations, sendPresence, shownInvitation } from './node-duties.js'
 import { pump, recordBytes } from './node-send.js'
 import { BIG_NODE_ROWS, documentPath, keptNodes, nodeDir, readNodeKeys, readNodeState, removeNodeFiles, type NodeKeys, type NodeState } from './node-store.js'
@@ -106,6 +107,10 @@ interface Attached {
   touched: Touched
   nodes: Map<string, LiveNode>
   joins: Joins
+  /** The person's other computers as the identity listed them at the last settle (D23). */
+  devices: readonly PublicKeyHex[]
+  /** The shared nodes the files hold whose rooms this computer asked to follow, by their block ids (`followFound`). */
+  found: Set<string>
 }
 
 const off = <T>(reason: 'off' | 'no-identity' | 'no-workspace'): SharingResult<T> => ({ ok: false, reason })
@@ -162,7 +167,44 @@ export class SharingService {
       const made = await this.attach(ctx, ctx.indexDir, actor)
       if (made.nodes.size > 0) this.deps.emit({ kind: 'changed' })
     } else if (this.attached.db !== ctx.db) this.rebind(this.attached, ctx)
-    for (const node of this.attached?.nodes.values() ?? []) node.settleManifest()
+    const attached = this.attached
+    if (attached === null) return
+    for (const node of attached.nodes.values()) node.settleManifest()
+    this.settleDevices(attached, actor)
+    this.followFound(attached, ctx)
+  }
+
+  /**
+   * The person's other computers, as the identity lists them now: one approved since the last
+   * settle is given the key of each node this computer holds the key of (D23, `sendOwnerWraps`).
+   */
+  private settleDevices(attached: Attached, actor: Actor): void {
+    if (actor.devices.length === attached.devices.length && actor.devices.every((device, i) => device === attached.devices[i])) return
+    attached.devices = actor.devices
+    for (const node of attached.nodes.values()) if (node.keys.node !== null) pump(node)
+  }
+
+  /**
+   * The shared nodes the folder's files hold and this computer keeps no document of (the state
+   * `found`): each one's room is followed where its manifest names it, with no request, since
+   * this person is a member already (`Joins.find`). It is how a person's other computer takes
+   * the relay's changes into its own index (D11), and how an owner's other computer, or one set
+   * up from the recovery sheet, comes to hold the node's key (D23). A workspace with no such
+   * node reads one statement and no file.
+   */
+  private followFound(attached: Attached, ctx: Ctx): void {
+    const folder = this.deps.folder()
+    if (folder === null) return
+    const ids = foundNodeIds(ctx.db).filter((id) => !attached.found.has(id) && !attached.nodes.has(id) && !this.sharing.has(id))
+    if (ids.length === 0) return
+    const kept = new Set(keptNodes(attached.indexDir))
+    for (const id of ids) {
+      // A node this computer keeps files for is opened from them, or noted when they don't open: it is never joined a second time.
+      const named = kept.has(id) ? null : foundNode(folder, id)
+      if (named === null) continue
+      attached.found.add(id)
+      attached.joins.find(id, named.room, named.relay)
+    }
   }
 
   /**
@@ -194,6 +236,8 @@ export class SharingService {
         this.touchedSoon()
       }),
       nodes: new Map(),
+      devices: actor.devices,
+      found: new Set(),
       joins: new Joins({
         indexDir,
         person: actor.person,
@@ -307,6 +351,7 @@ export class SharingService {
       limits: (relay) => this.clients.get(relay)?.limits ?? null,
       emit: this.deps.emit,
       removals: () => this.knownRemovals(attached.actor),
+      devices: () => attached.devices,
       note: (what, code) => {
         this.note(what, code)
       },

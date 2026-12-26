@@ -1,7 +1,8 @@
 import { createHash, createHmac, hkdfSync } from 'node:crypto'
 import type { MemberGrant, Roster } from '@aleph/shared'
 import { describe, expect, it } from 'vitest'
-import { signBytes } from './keys.js'
+import { OWNER_WRAP_INFO, wrapFor } from './box.js'
+import { publicKeyOf, signBytes } from './keys.js'
 import { makeProfile, signProfile } from './profile.js'
 import { newEpochKey } from './sealed-change.js'
 import { signingBytes } from './shapes.js'
@@ -9,6 +10,7 @@ import {
   checkControl,
   checkJoinAnswer,
   checkJoinRequest,
+  checkOwnerWrap,
   checkRelayHello,
   joinAnswerCard,
   makeEpoch,
@@ -17,10 +19,12 @@ import {
   makeMemberGrant,
   makeMemberLeave,
   makeMemberRemoval,
+  makeOwnerWrap,
   makeRelayHello,
   makeRoomOpen,
   makeWrap,
   openKeyWrap,
+  openOwnerWrap,
   roleOf,
   rosterOf,
   type Invitation,
@@ -318,5 +322,83 @@ describe('makeRelayHello and checkRelayHello', () => {
 
   it('refuses to make a hello for a relay the app wouldn’t connect to', () => {
     expect(() => makeRelayHello({ challenge, relay: 'ws://relay.example' }, beaLaptop.seed, beaLaptop.proof)).toThrow('(malformed)')
+  })
+})
+
+describe('makeOwnerWrap, checkOwnerWrap and openOwnerWrap (D23)', () => {
+  const anaLaptop = by('ana', 'ana-laptop')
+  const forAna = makeOwnerWrap(node, { to: keys.ana, kind: 'person', at: T('10:01') })
+  const forLaptop = makeOwnerWrap(node, { to: keys['ana-laptop'], kind: 'device', at: T('10:02') })
+  const hexOf = (bytes: Uint8Array | null): string | null => (bytes === null ? null : Buffer.from(bytes).toString('hex'))
+  const NODE_SEED = hexOf(node)
+
+  it('passes under the room, naming the key it is for and its kind', () => {
+    expect(checkOwnerWrap(forAna, ROOM)).toEqual({ ok: true, to: keys.ana, kind: 'person' })
+    expect(checkOwnerWrap(forLaptop, ROOM)).toEqual({ ok: true, to: keys['ana-laptop'], kind: 'device' })
+    expect(forAna).toMatchObject({ v: 1, purpose: 'owner-wrap', issuer: ROOM, subject: keys.ana, kind: 'person' })
+    expect(Buffer.from(forAna.box, 'base64')).toHaveLength(92)
+  })
+
+  it('gives the node’s key back to the owner’s person key, as a recovery sheet brings it, and to the computer it names', () => {
+    expect(hexOf(openOwnerWrap(forAna, seeds.ana, ROOM))).toBe(NODE_SEED)
+    expect(hexOf(openOwnerWrap(forLaptop, anaLaptop.seed, ROOM))).toBe(NODE_SEED)
+    const opened = openOwnerWrap(forAna, seeds.ana, ROOM)
+    expect(opened === null ? null : publicKeyOf(opened)).toBe(ROOM)
+  })
+
+  it('opens for no member, no member’s computer, no other computer of the owner, and not for the node’s public key', () => {
+    for (const seed of [seeds.bea, beaLaptop.seed, seeds.cai, caiLaptop.seed, anaDesktop.seed, anaLaptop.seed])
+      expect(openOwnerWrap(forAna, seed, ROOM)).toBeNull()
+    for (const seed of [seeds.ana, seeds.bea, beaLaptop.seed, anaDesktop.seed]) expect(openOwnerWrap(forLaptop, seed, ROOM)).toBeNull()
+  })
+
+  it('holds nothing a reader without the key can use: no seed, and a new box at every making', () => {
+    const text = JSON.stringify([forAna, forLaptop])
+    expect(text).not.toContain(String(NODE_SEED))
+    expect(text).not.toContain(Buffer.from(node).toString('base64').slice(0, 20))
+    expect(makeOwnerWrap(node, { to: keys.ana, kind: 'person', at: T('10:01') }).box).not.toBe(forAna.box)
+  })
+
+  it('never opens as a content key’s wrap, nor a content key’s wrap as it', () => {
+    const asContent = makeWrap({ room: ROOM, to: keys.ana, kind: 'person', epoch: 0, epochKey: newEpochKey() }, anaDesktop.seed, anaDesktop.proof)
+    // The owner's box in a content wrap's place opens to nothing, so no member's device takes the node's key for a content key.
+    expect(openKeyWrap({ ...asContent, wrap: { ...asContent.wrap, box: forAna.box } }, seeds.ana)).toBeNull()
+    // A content wrap's box in an owner wrap's place opens to nothing either.
+    const { sig: _sig, ...body } = { ...forAna, box: Buffer.from(wrapFor(keys.ana, node)).toString('base64') }
+    const signed = { ...body, sig: signBytes(node, signingBytes('owner-wrap', body)) }
+    expect(checkOwnerWrap(signed, ROOM)).toEqual({ ok: true, to: keys.ana, kind: 'person' })
+    expect(openOwnerWrap(signed, seeds.ana, ROOM)).toBeNull()
+  })
+
+  it('answers null for a box that holds another key than the room’s, whoever signed it', () => {
+    const other = { ...forAna, box: Buffer.from(wrapFor(keys.ana, seeds.cai, OWNER_WRAP_INFO)).toString('base64') }
+    expect(openOwnerWrap(other, seeds.ana, ROOM)).toBeNull()
+    expect(openOwnerWrap(forAna, seeds.ana, keys.cai)).toBeNull()
+  })
+
+  it('answers wrong-room for another room, and bad-signature for a wrap changed after signing or signed by a device', () => {
+    expect(checkOwnerWrap(forAna, keys.cai)).toEqual({ ok: false, reason: 'wrong-room' })
+    expect(checkOwnerWrap({ ...forAna, subject: keys.bea }, ROOM)).toEqual({ ok: false, reason: 'bad-signature' })
+    expect(checkOwnerWrap({ ...forAna, box: forLaptop.box }, ROOM)).toEqual({ ok: false, reason: 'bad-signature' })
+    const { sig: _sig, ...body } = forAna
+    expect(checkOwnerWrap({ ...body, sig: signBytes(anaDesktop.seed, signingBytes('owner-wrap', body)) }, ROOM)).toEqual({ ok: false, reason: 'bad-signature' })
+    expect(checkOwnerWrap({ ...body, sig: signBytes(seeds.ana, signingBytes('owner-wrap', body)) }, ROOM)).toEqual({ ok: false, reason: 'bad-signature' })
+    expect(() => signAs('owner-wrap', body, anaDesktop.seed)).toThrow('A device never signs under the format\'s own purpose "owner-wrap".')
+  })
+
+  it('is never taken as a control document, and changes no roster', () => {
+    expect(checkControl(forAna, ROOM, NONE)).toEqual({ ok: false, reason: 'malformed' })
+    expect(rosterOf(ROOM, [open, forAna, forLaptop], NONE)).toEqual(rosterOf(ROOM, [open], NONE))
+  })
+
+  it.each([null, 'wrap', {}, { ...forAna, kind: 'member' }, { ...forAna, box: 'AAECAw==' }, { ...forAna, subject: 'ana' }])(
+    'answers malformed for %j, and never throws',
+    (value) => {
+      expect(checkOwnerWrap(value, ROOM)).toEqual({ ok: false, reason: 'malformed' })
+    },
+  )
+
+  it.each([null, 'wrap', {}, { box: 7 }, { box: 'AAECAw==' }, { box: '' }])('opens nothing from %j, and never throws', (value) => {
+    expect(openOwnerWrap(value, seeds.ana, ROOM)).toBeNull()
   })
 })

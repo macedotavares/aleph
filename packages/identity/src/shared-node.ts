@@ -6,6 +6,7 @@ import {
   MEMBER_GRANT_PURPOSE,
   MEMBER_LEAVE_PURPOSE,
   MEMBER_REMOVAL_PURPOSE,
+  OWNER_WRAP_PURPOSE,
   RELAY_HELLO_PURPOSE,
   relayClientMessageProblems,
   ROOM_OPEN_PURPOSE,
@@ -28,6 +29,8 @@ import {
   type MemberLeave,
   type MemberRemoval,
   type MemberRole,
+  type OwnerWrap,
+  type OwnerWrapCheck,
   type PublicKeyHex,
   type RelayHello,
   type RoomOpen,
@@ -37,9 +40,9 @@ import {
   type SignedProfile,
   type SignerProof,
 } from '@aleph/shared'
-import { NONCE_BYTES, openWith, openWrap, sealWith, wrapFor, wrapWith } from './box.js'
+import { NONCE_BYTES, openWith, openWrap, OWNER_WRAP_INFO, sealWith, wrapFor, wrapWith } from './box.js'
 import { canonicalJson } from './canonical-json.js'
-import { publicKeyOf, signBytes } from './keys.js'
+import { publicKeyOf, SEED_BYTES, signBytes } from './keys.js'
 import { checkSignedProfile } from './profile.js'
 import { bodyOf, isPublicKey, isRecord, PURPOSES, signingBytes, stampOf, timeOf, verifiesUnder } from './shapes.js'
 import { checkSigned, signAs } from './statements.js'
@@ -461,6 +464,71 @@ export function joinAnswerCard(answer: unknown, deviceSeed: Uint8Array): SignedP
     return null
   }
   return checkSignedProfile(card, { removals: [] }).ok ? (card as SignedProfile) : null
+}
+
+// The node's key for its owner.
+
+/** Whom an owner wrap is for: the owner's person key, or the key of one of the owner's computers. */
+export interface OwnerWrapInput {
+  to: PublicKeyHex
+  kind: 'person' | 'device'
+  at: number
+}
+
+/** `makeOwnerWrap` with the box made already. */
+function ownerWrapDocument(nodeSeed: Uint8Array, input: OwnerWrapInput, box: Uint8Array): OwnerWrap {
+  const fields = { purpose: OWNER_WRAP_PURPOSE as typeof OWNER_WRAP_PURPOSE, subject: input.to, kind: input.kind, box: Buffer.from(box).toString('base64') }
+  const doc: OwnerWrap = signedByNode(nodeSeed, fields, input.at)
+  const check = checkOwnerWrap(doc, doc.issuer)
+  if (!check.ok) throw new Error(`makeOwnerWrap: a reader would refuse the wrap (${check.reason}).`)
+  return doc
+}
+
+/** `makeOwnerWrap` with the box's one-time secret and nonce given, for the vectors. Exported from no index. */
+export function makeOwnerWrapWith(nodeSeed: Uint8Array, input: OwnerWrapInput, fixed: { oneTime: Uint8Array; nonce: Uint8Array }): OwnerWrap {
+  return ownerWrapDocument(nodeSeed, input, wrapWith(input.to, nodeSeed, fixed.oneTime, fixed.nonce, OWNER_WRAP_INFO))
+}
+
+/**
+ * The node's own key wrapped for its owner (D23), signed by that key: its seed in a sealed box
+ * for the ed25519 key `input.to`, the owner's person key or the key of one of the owner's
+ * computers. The box is a wrap's (D25) under a key derived for `aleph-owner-wrap-v1`, so it
+ * never opens as a content key's wrap, nor a content key's as it. Only a computer that holds
+ * the node's key makes one, and only the seed of `input.to` opens it.
+ */
+export function makeOwnerWrap(nodeSeed: Uint8Array, input: OwnerWrapInput): OwnerWrap {
+  return ownerWrapDocument(nodeSeed, input, wrapFor(input.to, nodeSeed, OWNER_WRAP_INFO))
+}
+
+/**
+ * Whether `value` is an owner wrap of `room`, and whom it is for. The checks run in this order,
+ * and the first that fails gives the answer: its shape, as the relay's format writes one
+ * (`malformed`); its issuer is `room` (`wrong-room`); the signature of every field but `sig`
+ * verifies under `room` for `owner-wrap` (`bad-signature`). Never throws.
+ */
+export function checkOwnerWrap(value: unknown, room: PublicKeyHex): OwnerWrapCheck {
+  if (!isRecord(value)) return { ok: false, reason: 'malformed' }
+  const own = isPublicKey(value.issuer) ? value.issuer : room
+  if (relayClientMessageProblems({ type: 'put-owner-wrap', id: 0, room: own, wrap: value }).length > 0) return { ok: false, reason: 'malformed' }
+  if (value.issuer !== room) return { ok: false, reason: 'wrong-room' }
+  if (!verifiesUnder(room, OWNER_WRAP_PURPOSE, bodyOf(value, 'sig'), value.sig)) return { ok: false, reason: 'bad-signature' }
+  return { ok: true, to: value.subject as PublicKeyHex, kind: value.kind as 'person' | 'device' }
+}
+
+/**
+ * The seed of `room`'s key that an owner wrap holds, opened with the seed of the key it names
+ * as `subject`, for the caller to wipe; null when the box doesn't open with that seed, or when
+ * what it holds is not the seed of `room`'s key. That last check is what makes the answer the
+ * node's key whoever wrote the wrap, so it needs no signature: `checkOwnerWrap` checks that.
+ * Never throws.
+ */
+export function openOwnerWrap(wrap: unknown, seed: Uint8Array, room: PublicKeyHex): Uint8Array | null {
+  if (!isRecord(wrap) || typeof wrap.box !== 'string') return null
+  const opened = openWrap(seed, new Uint8Array(Buffer.from(wrap.box, 'base64')), OWNER_WRAP_INFO)
+  if (opened === null) return null
+  if (opened.length === SEED_BYTES && publicKeyOf(opened) === room) return opened
+  opened.fill(0)
+  return null
 }
 
 // A device's hello to a relay.

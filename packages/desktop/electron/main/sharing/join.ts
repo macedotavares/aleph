@@ -25,6 +25,16 @@
 // process 4.7 s. Nobody at this computer asked for it at that moment, so it
 // has no Cancel: a join rolled back would only start again.
 //
+// A shared node the folder's files hold, which this computer keeps no
+// document of, needs no request (`find`): this person is a member already,
+// on another computer of theirs or before a recovery, and the node's
+// manifest names its room and its relay (D9, D11). The room is followed
+// once, and again at each welcome as every followed room is. Its first
+// document makes the node live in the stage `joining` as a request's answer
+// does, and `landJoin` finds the rows in the index, which the files gave it.
+// A relay that refuses, because this person is no member of that room, is
+// asked again at the next welcome and no sooner.
+//
 // A request the owner hasn't answered after seven days reads `ended` (D33).
 // One whose invitation was used, cancelled or ended is turned away by the
 // owner's Aleph: an answer the node's key signs, which the relay keeps for
@@ -70,6 +80,8 @@ export class Joins {
   private kept: KeptJoin[]
   /** Each waiting room's next ask, to cancel. */
   private readonly asking = new Map<PublicKeyHex, () => void>()
+  /** The rooms of the shared nodes the files hold that are followed with no request, each with its relay and its block (`find`). */
+  private readonly found = new Map<PublicKeyHex, { relay: string; node: string }>()
   private stopped = false
 
   constructor(private readonly host: JoinsHost) {
@@ -96,9 +108,21 @@ export class Joins {
     return kept.answer === undefined && !this.ended(kept)
   }
 
-  /** Whether a request that still waits goes through the relay at `relay`. */
+  /** Whether a request that still waits, or a found node's room, goes through the relay at `relay`. */
   uses(relay: string): boolean {
-    return this.kept.some((kept) => kept.relay === relay && this.waits(kept))
+    return this.kept.some((kept) => kept.relay === relay && this.waits(kept)) || [...this.found.values()].some((found) => found.relay === relay)
+  }
+
+  /**
+   * Follows the room of a shared node the folder's files hold, with no request: `node` is its
+   * block, and `room` and `relay` are what its manifest names. Once for a room.
+   */
+  find(node: string, room: PublicKeyHex, relay: string): void {
+    if (this.stopped || this.found.has(room) || this.host.follows(room)) return
+    this.found.set(room, { relay, node })
+    const client = this.host.client(relay)
+    client.start()
+    client.follow(room, () => ({ control: 0, record: 0 }))
   }
 
   /** Whether a request for `room` waits. */
@@ -162,11 +186,20 @@ export class Joins {
       void this.turnedAway(event.room, event.answer)
       return null
     }
-    const kept = event.type === 'control' ? this.kept.find((held) => held.room === event.room) : undefined
-    if (event.type !== 'control' || kept === undefined) return null
-    const check = controlOf(event.control, kept.room, [])
+    if (event.type !== 'control') return null
+    const { room } = event
+    const kept = this.kept.find((held) => held.room === room)
+    const found = this.found.get(room)
+    const asked = kept ?? (found === undefined ? undefined : { room, relay: found.relay })
+    if (asked === undefined) return null
+    const check = controlOf(event.control, asked.room, [])
     if (!check.ok || check.purpose !== 'room-open') return null
     const open = event.control as RoomOpen
+    // A manifest names its node by its file's name: a room opened for another block is not the one the files hold.
+    if (kept === undefined && found?.node !== open.node) {
+      this.host.note('join', 'bad-node')
+      return null
+    }
     let dir: string
     try {
       dir = nodeDir(this.host.indexDir, open.node)
@@ -182,8 +215,8 @@ export class Joins {
     const state: NodeState = {
       v: 1,
       node: open.node,
-      room: kept.room,
-      relay: kept.relay,
+      room: asked.room,
+      relay: asked.relay,
       owner: open.subject,
       role: 'view',
       opened_at: open.issued_at,
@@ -200,8 +233,9 @@ export class Joins {
     }
     makeNodeDir(dir)
     writeNodeState(dir, state)
-    this.asking.get(kept.room)?.()
-    this.asking.delete(kept.room)
+    this.asking.get(asked.room)?.()
+    this.asking.delete(asked.room)
+    this.found.delete(asked.room)
     return this.host.adopt(dir, state)
   }
 

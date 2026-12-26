@@ -87,6 +87,22 @@ const ANSWER: Readonly<Record<string, Rules>> = {
   },
 }
 
+/** The bytes of an owner wrap's box: a one-time key of 32, a nonce of 12, the node key's seed of 32 and a tag of 16, in base64. */
+const OWNER_BOX_CHARS = 124
+
+/**
+ * The node's key wrapped for its owner (`OwnerWrap`). It is held apart from `KEY_SIGNED`, as the
+ * answer is, so no relay or member ever takes one as a control document.
+ */
+const OWNER_WRAP: Readonly<Record<string, Rules>> = {
+  'owner-wrap': (doc, at, out) => {
+    key(doc['subject'], field(at, 'subject'), out)
+    oneOf(doc['kind'], field(at, 'kind'), ['person', 'device'], out)
+    bytes(doc['box'], field(at, 'box'), out)
+    if (typeof doc['box'] === 'string' && doc['box'].length !== OWNER_BOX_CHARS) out.push(`${field(at, 'box')} is not a box of 92 bytes`)
+  },
+}
+
 function keySignedProblems(doc: Obj, at: string, room: unknown, out: Out, table: Readonly<Record<string, Rules>> = KEY_SIGNED): void {
   const rules = typeof doc['purpose'] === 'string' ? table[doc['purpose']] : undefined
   if (rules === undefined) {
@@ -174,6 +190,12 @@ function answerProblems(doc: unknown, room: unknown, out: Out): void {
   else out.push('answer is not an object')
 }
 
+/** An owner wrap, which the node's key signs, for the message's room. */
+function ownerWrapProblems(doc: unknown, room: unknown, out: Out): void {
+  if (isObj(doc)) keySignedProblems(doc, 'wrap', room, out, OWNER_WRAP)
+  else out.push('wrap is not an object')
+}
+
 /** A record's envelope: N2's change envelope, with the three fields a record needs, for the message's room. */
 function envelopeProblems(message: Obj, out: Out): void {
   const envelope = message['envelope']
@@ -243,6 +265,10 @@ const CLIENT: Readonly<Record<string, Rules>> = {
     count(m['id'], 'id', out)
     answerProblems(m['answer'], m['room'], out)
   },
+  'put-owner-wrap': (m, _at, out) => {
+    count(m['id'], 'id', out)
+    ownerWrapProblems(m['wrap'], m['room'], out)
+  },
   ping: () => {},
   part,
 }
@@ -283,6 +309,9 @@ const SERVER: Readonly<Record<string, Rules>> = {
   },
   'turned-away': (m, _at, out) => {
     answerProblems(m['answer'], m['room'], out)
+  },
+  'owner-wrap': (m, _at, out) => {
+    ownerWrapProblems(m['wrap'], m['room'], out)
   },
   'needs-wrap': (m, _at, out) => {
     count(m['epoch'], 'epoch', out)

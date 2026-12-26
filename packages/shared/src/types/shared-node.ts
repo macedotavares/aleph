@@ -8,8 +8,11 @@ import type { TagColorName } from './tag-color.js'
 // pair of its own, made when it is first shared; its public half is the
 // **room**'s name (D22). The **owner** is the person who shared it, and only
 // the owner's Aleph holds the node's key, so only the owner invites and
-// removes (D23). The room's documents below are what the relay numbers and
-// every member checks (D24 to D29).
+// removes (D23). The key reaches the owner's other computers, and comes back
+// with the recovery sheet, in owner wraps, which a relay keeps beside the
+// room's control log and hands to the owner's devices alone. The room's
+// documents below are what the relay numbers and every member checks (D24 to
+// D29).
 
 /** The purpose of the room's first document, which the node's key signs. */
 export const ROOM_OPEN_PURPOSE = 'room-open'
@@ -27,6 +30,9 @@ export const WRAP_PURPOSE = 'wrap'
 export const JOIN_REQUEST_PURPOSE = 'join-request'
 /** The purpose of the statement in which the node's key turns away a request its invitation can't take. */
 export const JOIN_ANSWER_PURPOSE = 'join-answer'
+
+/** The purpose of the statement in which the node's key wraps itself for its owner's person key or one of the owner's computers. */
+export const OWNER_WRAP_PURPOSE = 'owner-wrap'
 
 /** What a member may do: change the node (`edit`), or follow it and read it (`view`). */
 export type MemberRole = 'edit' | 'view'
@@ -152,6 +158,27 @@ export interface JoinAnswer extends Statement<'join-answer'> {
 export type JoinAnswerRefusal = 'malformed' | 'wrong-room' | 'bad-signature'
 /** The answer of a join answer's check: the person it answers, the invitation and why. */
 export type JoinAnswerCheck = { ok: true; person: PublicKeyHex; invite: string; answer: JoinAnswerReason } | { ok: false; reason: JoinAnswerRefusal }
+
+/**
+ * The node's key, wrapped for its owner (D23). The node's key (`issuer`)
+ * signs it, so only a computer that holds the key makes one. `subject` is the
+ * key it is for: the owner's person key (`kind` `person`), which every
+ * computer that holds that key opens and the recovery sheet brings back, or
+ * the key of one of the owner's computers (`device`). `box` is a sealed box
+ * of the node key's 32-byte seed, as base64, as a wrap's is, under a key
+ * derived for owner wraps alone. It travels apart from the control log: the
+ * relay keeps one for each `subject` and hands them to the owner's devices
+ * alone, so no member receives one.
+ */
+export interface OwnerWrap extends Statement<'owner-wrap'> {
+  kind: 'person' | 'device'
+  box: string
+}
+
+/** Why an owner wrap was refused: its shape, another room than the one asked about, or its signature. */
+export type OwnerWrapRefusal = 'malformed' | 'wrong-room' | 'bad-signature'
+/** The answer of an owner wrap's check: the key it is for, and whether that is a person's or a device's. */
+export type OwnerWrapCheck = { ok: true; to: PublicKeyHex; kind: 'person' | 'device' } | { ok: false; reason: OwnerWrapRefusal }
 
 /** The documents a room's control log holds, which the relay numbers and every member checks. A request to join travels apart, as a knock. */
 export type RoomControl = RoomOpen | MemberGrant | MemberRemoval | MemberLeave | EpochDoc | KeyWrap

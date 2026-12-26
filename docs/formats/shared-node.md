@@ -3,7 +3,8 @@
 What a shared node is on the wire: its keys, the documents its room's control log
 holds, the roster those documents leave, the sealed box that carries a content key to
 each member, the sealed record that carries Loro's bytes, the request to join by an
-invitation, and a device's hello to a relay. It is written so that someone can build a
+invitation, the wrap that carries the node's own key to its owner's computers, and a
+device's hello to a relay. It is written so that someone can build a
 second implementation from this text, together with [identity.md](identity.md), which
 holds the keys, the statements, the removals and the signing rule, and
 [signed-block.md](signed-block.md), which holds the canonical form and a change's
@@ -22,11 +23,11 @@ signatures are real.
 
 ## The keys
 
-| Key                               | What it is                                                                                                                       | Who holds it                                                                                 |
-| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| The node's key                    | An ed25519 key pair made when a node is first shared (D22). Its public half, as 64 lowercase hex characters, is the room's name. | The owner, the person who shared the node (D23).                                             |
-| A person's key and a device's key | The keys of [identity.md](identity.md).                                                                                          | Each person and each computer.                                                               |
-| A content key                     | 32 random bytes, one for each epoch. Epoch 0 starts with the room, and each epoch document starts the next (D27).                | Every member, through a wrap of it for their person key and for each of their devices (D25). |
+| Key                               | What it is                                                                                                                       | Who holds it                                                                                                                                                                    |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The node's key                    | An ed25519 key pair made when a node is first shared (D22). Its public half, as 64 lowercase hex characters, is the room's name. | The owner, the person who shared the node (D23): the computer that shared it, and each computer of the owner's that opened an owner wrap (The node's key for its owner, below). |
+| A person's key and a device's key | The keys of [identity.md](identity.md).                                                                                          | Each person and each computer.                                                                                                                                                  |
+| A content key                     | 32 random bytes, one for each epoch. Epoch 0 starts with the room, and each epoch document starts the next (D27).                | Every member, through a wrap of it for their person key and for each of their devices (D25).                                                                                    |
 
 A wrap is made for a person's or a device's ed25519 key, converted to an X25519 key, so
 no key of a new kind is needed.
@@ -110,8 +111,9 @@ The node's key signed this grant, which makes Bea a member who can edit:
 }
 ```
 
-A device never signs under `room-open`, `member-grant`, `member-removal`, `epoch` or
-`join-answer` (the answer to a request to join, below), and a reader refuses a device's
+A device never signs under `room-open`, `member-grant`, `member-removal`, `epoch`,
+`join-answer` (the answer to a request to join, below) or `owner-wrap` (the node's key for
+its owner, below), and a reader refuses a device's
 signature under any of them, as it refuses one under the person's purposes. A device signs `member-leave`, `wrap`, `join-request` and
 `relay-hello`. The HMAC of a request to join is made for `join-request-proof`, which is
 reserved too.
@@ -300,6 +302,67 @@ seven, then the seven a request made on its last day waits), so it checks the pr
 every request it answers, and a person who doesn't hold the link never gets an answer or
 the owner's card.
 
+## The node's key for its owner (D23)
+
+Only the owner invites and removes, because only the owner holds the node's key. The
+computer that shared the node made that key, so the owner's other computers, and a
+computer set up later from the owner's recovery sheet, need it carried to them. An
+**owner wrap** carries it: a statement of the node's key,
+`{ v, purpose, subject, kind, box, issuer, issued_at, sig }`, signed as the control log's
+statements are, for the purpose `owner-wrap`:
+
+- `subject` is the ed25519 key the wrap is for, and `kind` says which: `person`, the
+  owner's person key, or `device`, the key of one of the owner's computers;
+- `box` is the 32-byte seed of the node's key in a sealed box for `subject`, in standard
+  base64. The box is the one a wrap of a content key uses (above), with one difference:
+  the HKDF's info is `aleph-owner-wrap-v1`. It is 92 bytes long: the one-time X25519
+  public key (32), the nonce (12), the ciphertext (32) and the tag (16);
+- `issuer` is the node's key, which is the room's name.
+
+```json
+{
+  "v": 1,
+  "purpose": "owner-wrap",
+  "subject": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+  "kind": "person",
+  "box": "b7sA/JyGLNzzNb9nquJslwAl4IvcehaXagQxZ1BJzgzeCPts+XdxlnY1AVnp45Z+9W2d2eZhG+c319/h9UOBut3CZYP6lLQMMtGdClsyO+ZGyKr4DdirfK6vALk=",
+  "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+  "issued_at": "2026-12-23T10:00:00Z",
+  "sig": "90185d16fa63733d835b8032c8974445d891cd6d98a9e51a0bd8de46f844e6088d8db3506bf80d1ce3356f17b607661ae0109d1f8806810c83ce00a8e5639707"
+}
+```
+
+The different info means a box of one kind never opens as the other: an owner wrap's box
+put in a content key's wrap opens to nothing, and a content key's box put in an owner
+wrap opens to nothing.
+
+**Who makes one.** A computer that holds the node's key, since that key signs it. The
+owner's Aleph makes one for the owner's person key once the relay holds the room, and one
+for each of the owner's other computers that is approved and not removed, again whenever
+the owner approves a computer. The wrap for the person's key is what a recovery sheet
+brings back: a computer that holds the person's key opens it, whatever its device key.
+
+**Who reads one.** A reader checks the shape (`malformed`), that `issuer` is the room's
+key (`wrong-room`), and the signature under it (`bad-signature`). It then opens the box
+with the seed of `subject`, and takes what it holds for the node's key only when those 32
+bytes are a seed whose ed25519 public key is the room's name. That last check means a
+wrap gives the room's own key or nothing, whoever wrote it.
+
+**Where it travels.** Apart from the control log, as the answer to a request to join
+does, in the relay's `put-owner-wrap` and `owner-wrap` messages. It is never a control
+document: a reader refuses one in the log, and it changes no roster. The relay takes one
+from the owner's devices alone, keeps one for each `subject`, a later one in place of the
+earlier, and sends them to the owner's devices alone.
+
+**What each party can learn from it.**
+
+| Party                                      | What it is sent                                                                                                                                           | What it can learn                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The relay                                  | Every owner wrap of the room, which it stores.                                                                                                            | The room, the key each wrap is for and its kind, when it was issued and received, and 92 bytes it can't open. So it learns how many of the owner's computers were given the node's key, and when. It knew the owner's person key from the room's open, and it sees a computer's key in that computer's hello. It can refuse to store a wrap or to hand one over, which leaves that computer unable to invite. It can't make one, since the node's key signs each. |
+| A member who is not the owner              | None. The relay sends owner wraps to the owner's devices alone, and they are no part of the control log, the records or the checkpoints a member is sent. | Nothing from the relay. A member who is handed one by a relay that breaks this rule reads the same public fields the relay reads. The box opens only with the seed of `subject`, which is the owner's person key or one of the owner's computers', so no key a member holds opens it: neither a content key, nor the member's person or device key.                                                                                                               |
+| A removed member                           | None, as before the removal. After it the relay refuses the room to that person's devices.                                                                | The same as a member: nothing to open. A removal needs no new owner wrap, because no member ever held a key that opens one.                                                                                                                                                                                                                                                                                                                                       |
+| A computer of the owner's that was removed | Its own wrap, if the relay knows no removal of it, which a relay that runs alone doesn't.                                                                 | The node's key, if it didn't hold it already. A removal can't take the node's key back from a computer that read it, as it can't take the person's key back from one that holds it ([identity.md](identity.md)). The owner's Aleph makes no wrap for a computer once it is removed.                                                                                                                                                                               |
+
 ## The hello
 
 A relay opens each connection with a challenge, 32 random bytes as 64 lowercase hex
@@ -330,20 +393,21 @@ number it gave what it stored) or with `error` (with `code` and one English sent
 developer). A request with no answer when the line drops is sent again after the next
 welcome, and a record sent twice is taken twice and reads the same.
 
-| A device sends                                                                                   | What the relay does                                                                                                                                                                                                                                                                                                                                                                                                   |
-| ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `open` with `id`, `room` and `control`, the room's open                                          | Stores it when the open is signed by the room's key and names the sender's person as owner, the person may open rooms here (below), no room of that name is open and the owner holds fewer rooms than the limit.                                                                                                                                                                                                      |
-| `follow` with `room`, and `control` and `record`, the last numbers the device holds (0 for none) | For a member's device: sends the control documents after `control`, then the records after `record`. A device whose `record` is below what the room's checkpoint covers gets the checkpoint, in its place by number, and the records after the ones it covers. The owner's devices are then sent each waiting `knock`. For anyone else: `not-allowed`, followed by `turned-away` when the owner answered that person. |
-| `put-control` with `id`, `room` and `control`                                                    | Stores a grant, a removal, an epoch, a leave or a wrap that passes its check. A document the node's key signs is taken from the owner's devices alone, and a leave or a wrap from a member's own. A grant drops the person's waiting knock. After a removal or a leave, the former member's connections stop following.                                                                                               |
-| `put-record` with `id`, `room`, `envelope`, `bytes` and, for a checkpoint, `covers`              | Stores a record signed by the sending device whose author has `edit` at the room's epoch (A record, above). A checkpoint says the number of the last record it `covers`, which lies between what the room's checkpoint covers and the room's last record (`bad-covers` otherwise), and the relay drops the records it covers and the checkpoint before it in the same write.                                          |
-| `presence` with `room`, `epoch` and `bytes`                                                      | Passes it to the room's other connections with the sender's `device`, and keeps nothing. The sender follows the room, and the bytes are held to a record's limit.                                                                                                                                                                                                                                                     |
-| `knock` with `id`, `room` and `request`                                                          | Keeps a request to join from a device that isn't a member's, at most one waiting for each person, and hands it to the owner's devices. A new one replaces the person's waiting knock. A knock lapses after seven days. One that names the invitation the owner turned this person away from is answered with `turned-away` and not kept.                                                                              |
-| `turn-away` with `id`, `room` and `answer`                                                       | Takes the owner's answer (above) from the owner's devices, for a knock that waits from that person with that invitation (`no-knock` otherwise), keeps it in the knock's place for seven days and sends it to that person's connections.                                                                                                                                                                               |
-| `ping`                                                                                           | Answers `pong`.                                                                                                                                                                                                                                                                                                                                                                                                       |
+| A device sends                                                                                   | What the relay does                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `open` with `id`, `room` and `control`, the room's open                                          | Stores it when the open is signed by the room's key and names the sender's person as owner, the person may open rooms here (below), no room of that name is open and the owner holds fewer rooms than the limit.                                                                                                                                                                                                                                           |
+| `follow` with `room`, and `control` and `record`, the last numbers the device holds (0 for none) | For a member's device: sends the control documents after `control`, then the records after `record`. A device whose `record` is below what the room's checkpoint covers gets the checkpoint, in its place by number, and the records after the ones it covers. The owner's devices are then sent each waiting `knock` and each `owner-wrap` the room holds. For anyone else: `not-allowed`, followed by `turned-away` when the owner answered that person. |
+| `put-control` with `id`, `room` and `control`                                                    | Stores a grant, a removal, an epoch, a leave or a wrap that passes its check. A document the node's key signs is taken from the owner's devices alone, and a leave or a wrap from a member's own. A grant drops the person's waiting knock. After a removal or a leave, the former member's connections stop following.                                                                                                                                    |
+| `put-record` with `id`, `room`, `envelope`, `bytes` and, for a checkpoint, `covers`              | Stores a record signed by the sending device whose author has `edit` at the room's epoch (A record, above). A checkpoint says the number of the last record it `covers`, which lies between what the room's checkpoint covers and the room's last record (`bad-covers` otherwise), and the relay drops the records it covers and the checkpoint before it in the same write.                                                                               |
+| `presence` with `room`, `epoch` and `bytes`                                                      | Passes it to the room's other connections with the sender's `device`, and keeps nothing. The sender follows the room, and the bytes are held to a record's limit.                                                                                                                                                                                                                                                                                          |
+| `knock` with `id`, `room` and `request`                                                          | Keeps a request to join from a device that isn't a member's, at most one waiting for each person, and hands it to the owner's devices. A new one replaces the person's waiting knock. A knock lapses after seven days. One that names the invitation the owner turned this person away from is answered with `turned-away` and not kept.                                                                                                                   |
+| `turn-away` with `id`, `room` and `answer`                                                       | Takes the owner's answer (above) from the owner's devices, for a knock that waits from that person with that invitation (`no-knock` otherwise), keeps it in the knock's place for seven days and sends it to that person's connections.                                                                                                                                                                                                                    |
+| `put-owner-wrap` with `id`, `room` and `wrap`                                                    | Takes an owner wrap (above) from the owner's devices, signed by the room's key and, when it is for a person, for the room's owner (`bad-document` otherwise). Keeps one for each key a wrap is for, a later one in place of the earlier, counts its bytes in the room's, and sends it to the owner's other connections that follow the room. Its `ack` carries `n` 0, since it has no place in a log.                                                      |
+| `ping`                                                                                           | Answers `pong`.                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 
 The relay sends a follower `control` (with `n`, and `records`, the number of the room's last
 record when it was stored), `record` (with `n`, `envelope`, `bytes` and `covers` for a
-checkpoint), `presence`, `knock`, `turned-away` and `needs-wrap`. A `needs-wrap` names, by the
+checkpoint), `presence`, `knock`, `turned-away`, `owner-wrap` (to the owner's devices alone) and `needs-wrap`. A `needs-wrap` names, by the
 statement its person signed, each connected member's device that follows the room and has no
 wrap of the current epoch's key, and every follower hears it, so that a device that holds the
 key wraps it for them (D26). The relay sends it when a device follows and when a control
@@ -367,7 +431,7 @@ The other refusals are `unknown-room`, `room-exists`, `not-allowed`, `not-editor
 `bad-document`, `bad-hello`, `no-hello`, `bad-covers`, `no-knock`, `stale-epoch`,
 `unknown-epoch`, `malformed`, `internal`, and the reasons of the change's check in
 [signed-block.md](signed-block.md). A handler that fails on a message answers `internal` with
-the request's `id`. The relay writes a record, a control document or a wrap to disk before it
+the request's `id`. The relay writes a record, a control document, a wrap or an owner wrap to disk before it
 acknowledges it, and nothing that a restart would lose is held in memory.
 
 ### The parts of a long message
@@ -416,16 +480,17 @@ SHA-256 of its `seed_text`. Every other secret a case needs is the SHA-256 of a 
 invitations' secrets. The boxes and seals were made with fixed nonces and one-time keys,
 which the file doesn't hold.
 
-| Member        | What a second implementation does with it                                                                                                                                                                                                       |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `conversions` | For each party, compares the conversion of its public key with `x25519_public`, and the X25519 secret of its seed with `x25519_scalar`.                                                                                                         |
-| `documents`   | Runs the check of a control document on `doc`, for `room`, with `removals`, and compares the verdict and, for a case that passes, `purpose` and `person`.                                                                                       |
-| `rosters`     | Works out the roster of `controls` for `room`, with `removals`, and compares it with `expect`, null for none.                                                                                                                                   |
-| `wraps`       | Opens `wrap` with the seed of the party `opener`, and compares the bytes with the SHA-256 of `expect_text`, or expects nothing to open where it is null.                                                                                        |
-| `joins`       | Runs the request's check on `request` against `invitation`, whose secret is the SHA-256 of `invitation_text`, and compares the verdict and, for a case that passes, `person` and `card_name`.                                                   |
-| `answers`     | Runs the answer's check on `answer` for `room`, compares the verdict and, for a case that passes, `person` and `reason`, then opens its card with the seed of the party `opener` and compares the name with `card_name`, null where none opens. |
-| `records`     | Runs the record's check on `signed` with the bytes of `sealed_hex`, against `roster` with `removals`, then opens it with the SHA-256 of `content_text`, and compares the verdict and, for a case that passes, `bytes_hex`.                      |
-| `hellos`      | Runs the hello's check on `hello` for `challenge` and `relay`, with `removals`, and compares the verdict and, for a case that passes, `person`.                                                                                                 |
+| Member        | What a second implementation does with it                                                                                                                                                                                                                                                                                                                                                                                            |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `conversions` | For each party, compares the conversion of its public key with `x25519_public`, and the X25519 secret of its seed with `x25519_scalar`.                                                                                                                                                                                                                                                                                              |
+| `documents`   | Runs the check of a control document on `doc`, for `room`, with `removals`, and compares the verdict and, for a case that passes, `purpose` and `person`.                                                                                                                                                                                                                                                                            |
+| `rosters`     | Works out the roster of `controls` for `room`, with `removals`, and compares it with `expect`, null for none.                                                                                                                                                                                                                                                                                                                        |
+| `wraps`       | Opens `wrap` with the seed of the party `opener`, and compares the bytes with the SHA-256 of `expect_text`, or expects nothing to open where it is null.                                                                                                                                                                                                                                                                             |
+| `joins`       | Runs the request's check on `request` against `invitation`, whose secret is the SHA-256 of `invitation_text`, and compares the verdict and, for a case that passes, `person` and `card_name`.                                                                                                                                                                                                                                        |
+| `answers`     | Runs the answer's check on `answer` for `room`, compares the verdict and, for a case that passes, `person` and `reason`, then opens its card with the seed of the party `opener` and compares the name with `card_name`, null where none opens.                                                                                                                                                                                      |
+| `records`     | Runs the record's check on `signed` with the bytes of `sealed_hex`, against `roster` with `removals`, then opens it with the SHA-256 of `content_text`, and compares the verdict and, for a case that passes, `bytes_hex`.                                                                                                                                                                                                           |
+| `hellos`      | Runs the hello's check on `hello` for `challenge` and `relay`, with `removals`, and compares the verdict and, for a case that passes, `person`.                                                                                                                                                                                                                                                                                      |
+| `owner_wraps` | Runs the owner wrap's check on `wrap` for `room`, and compares the verdict and, for a case that passes, `to`. Then, whatever the verdict, opens its box with the seed of the party `opener` for `aleph-owner-wrap-v1`, and expects the seed of the party `bookshops` where `opens` is true and nothing where it is false: a box made for another key, one that holds other bytes, and one made for `aleph-wrap-v1` all give nothing. |
 
 A second implementation checks the signatures and opens the boxes in the file. It
 doesn't have to produce the same ones.
@@ -434,5 +499,8 @@ doesn't have to produce the same ones.
 
 - **A publish grant's removal (SN7)** and the owner passing the node's key to another
   member (SN4).
-- **The node's key on the owner's other computers.** No document carries it, so it stays on
-  the computer that shared the node (D23).
+- **Taking the node's key back from a computer the owner removed.** It needs a new key for
+  the node, and the room is named by its key (SN4, with the owner passing the node on).
+- **Finding one's rooms with no workspace folder.** A computer learns of a room from the
+  node's manifest in the folder (`.aleph/shared/<node>.json`). A recovery sheet typed where
+  no copy of the folder is has no way yet to ask a relay which rooms its person owns.

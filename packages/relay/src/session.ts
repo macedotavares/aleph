@@ -26,7 +26,9 @@ import {
   knocksOf,
   mayFollow,
   openRoom,
+  ownerWrapsFor,
   putControl,
+  putOwnerWrap,
   putRecord,
   recordOut,
   removalsFor,
@@ -164,6 +166,7 @@ function makeHandlers(hub: Hub) {
       catchUp(hub, session, m)
       session.follows.add(m.room)
       if (caller.person === allowed.row.owner) for (const held of knocksOf(ctx, m.room)) hub.deliver(session.line, { type: 'knock', room: m.room, ...held })
+      for (const wrap of ownerWrapsFor(ctx, caller, m.room)) hub.deliver(session.line, { type: 'owner-wrap', room: m.room, wrap })
       askForWraps(hub, m.room)
     },
     'put-control'(session, caller, m) {
@@ -209,6 +212,12 @@ function makeHandlers(hub: Hub) {
       if (!answer(session, m, put)) return
       const out: RelayServerMessage = { type: 'turned-away', room: m.room, answer: m.answer }
       for (const other of hub.sessions()) if (other.caller()?.person === put.person) hub.deliver(other.line, out)
+    },
+    'put-owner-wrap'(session, caller, m) {
+      if (!answer(session, m, putOwnerWrap(ctx, caller, m.room, m.wrap))) return
+      // The owner's other devices alone hear it: no member is ever sent the node's key, wrapped or not.
+      const out: RelayServerMessage = { type: 'owner-wrap', room: m.room, wrap: m.wrap }
+      for (const other of followers(hub, m.room, session, (s) => s.caller()?.person === caller.person)) hub.deliver(other.line, out)
     },
     ping(session) {
       hub.deliver(session.line, { type: 'pong' })

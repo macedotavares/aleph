@@ -9,7 +9,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { joinAnswerCard, makeJoinRequest, makeProfile, makeRelayHello, makeWrap, openKeyWrap, sealChange, signProfile } from '@aleph/identity'
+import { joinAnswerCard, makeJoinRequest, makeProfile, makeRelayHello, makeWrap, openKeyWrap, openOwnerWrap, sealChange, signProfile } from '@aleph/identity'
 import { joinFolder, sharedFile, splitText } from '@aleph/org'
 import { HOME_BLOCK_ID, ROOT_BLOCK_ID, SHARED_BLOCKS, SHARED_MEMBERS, SHARED_TEXT, SHARED_TEXT_STYLES, hostTimeZone, type SignedProfile } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
@@ -57,7 +57,18 @@ export const EMPTY_WORKSPACE = heading(1, 'Root', ROOT_BLOCK_ID) + heading(2, 'H
  * service's actor answers, with the seeds held by the test. Its key store is
  * the identity's own over a fake of Electron's.
  */
-export function testActor(person: Key, device: Device, name: string | null, options: { sheetConfirmed?: boolean } = {}): Actor {
+export function testActor(
+  person: Key,
+  device: Device,
+  name: string | null,
+  options: {
+    sheetConfirmed?: boolean
+    /** The person's other computers, as the identity lists them when asked: none unless given. */
+    devices?: () => readonly string[]
+    /** Whether this computer holds the person's key, as one does where it was made or typed from the sheet: it does unless told otherwise. */
+    holdsPersonKey?: boolean
+  } = {},
+): Actor {
   const store = systemStore(new FakeSafeStorage(), { api: 'async', platform: 'darwin' })
   const sign = (as: string): SignedProfile =>
     signProfile(makeProfile({ author: person.key, name: as, issuedAt: Date.parse('2026-12-20T09:00:00Z') }), device.seed, device.proof)
@@ -67,8 +78,16 @@ export function testActor(person: Key, device: Device, name: string | null, opti
     device: device.key,
     proof: device.proof,
     sheetConfirmed: options.sheetConfirmed ?? true,
+    get devices() {
+      return options.devices?.() ?? []
+    },
     sealChange: (input, epochKey) => Promise.resolve(sealChange(input, epochKey, device.seed, device.proof)),
-    openWrap: (wrap) => Promise.resolve(openKeyWrap(wrap, wrap.wrap.kind === 'device' ? device.seed : person.seed)),
+    openWrap: (wrap) =>
+      Promise.resolve(wrap.wrap.kind === 'device' ? openKeyWrap(wrap, device.seed) : options.holdsPersonKey === false ? null : openKeyWrap(wrap, person.seed)),
+    openOwnerWrap(wrap, room) {
+      if (wrap.kind === 'device') return Promise.resolve(wrap.subject === device.key ? openOwnerWrap(wrap, device.seed, room) : null)
+      return Promise.resolve(wrap.subject === person.key && options.holdsPersonKey !== false ? openOwnerWrap(wrap, person.seed, room) : null)
+    },
     async seal(bytes) {
       const sealed = await store.seal(bytes)
       return sealed.ok ? sealed.sealed : null

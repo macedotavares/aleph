@@ -20,6 +20,14 @@
 //                       record's bytes are and never stored, handed to the
 //                       windows that show the node.
 //
+// And what an owner's computer takes for itself (D23): an owner wrap, the
+// node's key in a sealed box for the owner's person key or for one of the
+// owner's computers, which the relay hands to the owner's devices alone. A
+// computer of the owner's that holds no key of the node opens the wrap made
+// for it, or the one for the person's key where it holds that key, and keeps
+// the node's key beside the content keys. From then on it invites and
+// removes as the computer that shared does.
+//
 // Presence travels in a frame of this service's own, inside the seal: four
 // bytes, the length of a JSON head, big-endian; the head, the sender's proof
 // (its device key and the statement that vouches for it); then the bytes the
@@ -27,12 +35,13 @@
 // relay names a device, and a card names a person.
 
 import { randomBytes } from 'node:crypto'
-import { checkJoinRequest, checkSignedProfile, makeJoinAnswer, makeMemberGrant, roleOf, verifyStatement } from '@aleph/identity'
+import { checkJoinRequest, checkOwnerWrap, checkSignedProfile, makeJoinAnswer, makeMemberGrant, roleOf, verifyStatement } from '@aleph/identity'
 import {
   formatInviteLink,
   type DeviceStatement,
   type JoinAnswerReason,
   type JoinCheck,
+  type OwnerWrap,
   type PublicKeyHex,
   type RoomControl,
   type SharedInvitation,
@@ -270,9 +279,39 @@ export function sendPresence(node: LiveNode, bytes: Uint8Array): void {
   host.client(state.relay).presence(state.room, roster.epoch, sealed)
 }
 
-/** What the relay sent that asks this computer to act for another member. */
+/**
+ * An owner wrap the relay handed over (D23). It counts only when the node's key signed it:
+ * the key it is for is noted, so no computer wraps for it again, and a computer of the owner's
+ * that holds no key of the node opens it when it is for this device or for the person's key.
+ * What opens is the node's key or nothing (`openOwnerWrap` in `@aleph/identity`).
+ */
+async function takeOwnerWrap(node: LiveNode, wrap: OwnerWrap): Promise<void> {
+  const { state, keys, host } = node
+  const check = checkOwnerWrap(wrap, state.room)
+  if (!check.ok) {
+    host.note('owner-wrap', check.reason)
+    return
+  }
+  const keyed = (state.keyed ??= [])
+  if (!keyed.includes(check.to)) {
+    keyed.push(check.to)
+    node.saveSoon()
+  }
+  if (keys.node !== null || state.owner !== host.actor.person) return
+  if (check.to !== (check.kind === 'device' ? host.actor.device : host.actor.person)) return
+  const seed = await host.actor.openOwnerWrap(wrap, state.room)
+  if (seed === null) return
+  keys.node = seed
+  // A key store that can't seal now leaves the key in memory for this run: the relay hands the wrap over again at the next start.
+  await keepKeys(node)
+  host.emit({ kind: 'changed' })
+  host.pump(node)
+}
+
+/** What the relay sent that asks this computer to act for another member, or that is for an owner's computer alone. */
 export async function duty(node: LiveNode, event: RelayEvent): Promise<void> {
   if (event.type === 'knock') await answerKnock(node, event.request)
   else if (event.type === 'needs-wrap') await answerNeedsWrap(node, event.epoch, event.devices)
   else if (event.type === 'presence') takePresence(node, event)
+  else if (event.type === 'owner-wrap') await takeOwnerWrap(node, event.wrap)
 }

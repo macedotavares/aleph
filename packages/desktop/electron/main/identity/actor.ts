@@ -17,6 +17,7 @@ import {
   makeRelayHello,
   makeWrap,
   openKeyWrap,
+  openOwnerWrap,
   publicKeyOf,
   sealChange,
   signProfile,
@@ -24,7 +25,18 @@ import {
   type RecordInput,
   type WrapInput,
 } from '@aleph/identity'
-import type { DeviceRemoval, JoinAnswer, JoinRequest, KeyWrap, PublicKeyHex, RelayHello, SignedChange, SignedProfile, SignerProof } from '@aleph/shared'
+import type {
+  DeviceRemoval,
+  JoinAnswer,
+  JoinRequest,
+  KeyWrap,
+  OwnerWrap,
+  PublicKeyHex,
+  RelayHello,
+  SignedChange,
+  SignedProfile,
+  SignerProof,
+} from '@aleph/shared'
 import { isRemoved, localNow, withPersonKey, withSealed, type Context } from './context.js'
 import { removalsFor } from './removals.js'
 import { readProfile, writeProfile } from './store.js'
@@ -45,10 +57,17 @@ export interface Actor {
   readonly proof: SignerProof
   /** Whether the person checked their recovery sheet, through which a node's key is recovered (D23). */
   readonly sheetConfirmed: boolean
+  /** The person's other computers, approved and not removed, by their keys: each is given the key of every node the person owns (D23). */
+  readonly devices: readonly PublicKeyHex[]
   /** One record: `input.bytes` sealed under this device's key for the room and `epochKey`, in a signed envelope (D20, D21). */
   sealChange(input: RecordInput, epochKey: Uint8Array): Promise<{ signed: SignedChange; sealed: Uint8Array }>
   /** The content key a wrap holds, opened with this device's key or, on a computer that holds it, the person's; null when it opens with neither. */
   openWrap(wrap: KeyWrap): Promise<Uint8Array | null>
+  /**
+   * The seed of `room`'s key that an owner wrap holds (D23), for the caller to wipe: opened with this device's key when the wrap
+   * names it, or with the person's on a computer that holds it, as one does after a recovery; null when it opens with neither.
+   */
+  openOwnerWrap(wrap: OwnerWrap, room: PublicKeyHex): Promise<Uint8Array | null>
   /** `bytes` sealed by this computer's key store, as the JSON a file holds; null when the store can't seal now. */
   seal(bytes: Uint8Array): Promise<unknown>
   /** The bytes `seal` sealed, for the caller to wipe; null for anything this store didn't seal. */
@@ -84,6 +103,9 @@ export async function actorOf(ctx: Context): Promise<Actor | null> {
   if (local.kind !== 'identity' || isRemoved(local.known, local.state.device) || ctx.store.locked()) return null
   const { person, device, statement, sheetConfirmed } = local.state
   const proof: SignerProof = { device, statement }
+  const devices = [...new Set(local.known.devices.map((record) => record.statement.subject))]
+    .filter((other) => other !== device && !isRemoved(local.known, other))
+    .sort()
   /** `use` with this device's seed, opened for it alone. */
   const withDevice = async <T>(use: (seed: Uint8Array) => T): Promise<T> => {
     const done = await withSealed(ctx, 'device', (seed) => {
@@ -98,11 +120,18 @@ export async function actorOf(ctx: Context): Promise<Actor | null> {
     device,
     proof,
     sheetConfirmed,
+    devices,
     sealChange: (input, epochKey) => withDevice((seed) => sealChange(input, epochKey, seed, proof)),
     async openWrap(wrap) {
       if (wrap.wrap.kind === 'device') return wrap.wrap.to === device ? withDevice((seed) => openKeyWrap(wrap, seed)) : null
       if (wrap.wrap.to !== person) return null
       const opened = await withPersonKey(ctx, person, (seed) => openKeyWrap(wrap, seed))
+      return opened.ok ? opened.value : null
+    },
+    async openOwnerWrap(wrap, room) {
+      if (wrap.kind === 'device') return wrap.subject === device ? withDevice((seed) => openOwnerWrap(wrap, seed, room)) : null
+      if (wrap.subject !== person) return null
+      const opened = await withPersonKey(ctx, person, (seed) => openOwnerWrap(wrap, seed, room))
       return opened.ok ? opened.value : null
     },
     async seal(bytes) {

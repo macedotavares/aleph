@@ -16,7 +16,7 @@
 // what an owner's or a member's device does for others is `node-duties.ts`.
 
 import { roleOf } from '@aleph/identity'
-import type { DeviceRemoval, KeyWrap, MemberRole, RelayLimits, Roster, SharedNodePresence } from '@aleph/shared'
+import type { DeviceRemoval, KeyWrap, MemberRole, PublicKeyHex, RelayLimits, Roster, SharedNodePresence } from '@aleph/shared'
 import type { Actor } from '../identity/actor.js'
 import type { Ctx } from '../services/context.js'
 import type { WorkspaceJobs } from '../workspace-jobs.js'
@@ -54,6 +54,8 @@ export interface NodeHost {
   emit: (event: SharingEvent) => void
   /** The removals of devices this computer knows. */
   removals: () => readonly DeviceRemoval[]
+  /** The person's other computers, approved and not removed, as the identity lists them now (D23). */
+  devices: () => readonly PublicKeyHex[]
   /** Something was refused or failed: `what` names the step and `code` the reason. Neither holds a key, a link or a text. */
   note: (what: string, code: string) => void
   /** The node sends what it holds (`node-send.ts`). */
@@ -91,6 +93,8 @@ export class LiveNode {
   checkpointRefused = false
   /** A join's rows could not be made in this run: the next start tries again (`join.ts`). */
   landRefused = false
+  /** The relay refused an owner wrap for a reason another try meets again: none is sent until the next start (`node-send.ts`). */
+  ownerWrapsRefused = false
   /** The pass that sends what the node holds, while one runs (`node-send.ts`). */
   sending: Promise<void> = Promise.resolve()
   /** The rows the node was shared with as the jobs process cut them, while its first checkpoint isn't written (`seed-cut.ts`). */

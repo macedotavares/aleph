@@ -6,7 +6,7 @@
 // kept past an invitation's life, a knock a grant or an answer settles, the records a
 // checkpoint covers) goes in that write's transaction, so no timer owns work.
 
-import { canonicalJson, checkControl, checkJoinAnswer, checkRecord, checkSigned, rosterOf } from '@aleph/identity'
+import { canonicalJson, checkControl, checkJoinAnswer, checkOwnerWrap, checkRecord, checkSigned, rosterOf } from '@aleph/identity'
 import {
   JOIN_REQUEST_PURPOSE,
   stampOf,
@@ -14,6 +14,7 @@ import {
   type DeviceRemoval,
   type JoinAnswer,
   type JoinRequest,
+  type OwnerWrap,
   type PublicKeyHex,
   type RecordRefusal,
   type RelayErrorCode,
@@ -301,6 +302,42 @@ export function turnAway(ctx: RoomContext, caller: Caller, room: PublicKeyHex, a
     store.putAnswer(room, check.person, check.invite, bytes, stampOf(now))
     return { ok: true, n: waiting.n, person: check.person }
   })
+}
+
+/**
+ * Keeps the node's key wrapped for its owner (D23) beside `room`'s control log: put by a device
+ * of the room's owner, signed by the room's key (`checkOwnerWrap`), and, when it is for a
+ * person, for the room's owner and nobody else. The room holds one for each key a wrap is for,
+ * a later one in place of the earlier, and their bytes count toward the room's. The relay can't
+ * open one, and hands them to the owner's devices alone (`ownerWrapsFor`).
+ */
+export function putOwnerWrap(ctx: RoomContext, caller: Caller, room: PublicKeyHex, wrap: OwnerWrap): Ruled<{ n: number }> {
+  const found = roomOf(ctx, room)
+  if (!found.ok) return found
+  if (caller.person !== found.row.owner) return refuse(NOT_ALLOWED, 'Only the owner’s devices put the node’s key for its owner.')
+  const check = checkOwnerWrap(wrap, room)
+  if (!check.ok)
+    return check.reason === 'bad-signature'
+      ? refuse(BAD_DOCUMENT, 'The owner wrap’s signature fails.')
+      : refuse('malformed', 'The owner wrap is no owner wrap of this room.')
+  if (check.kind === 'person' && check.to !== found.row.owner) return refuse(BAD_DOCUMENT, 'An owner wrap for a person is for the room’s owner.')
+  const bytes = bytesOf(wrap)
+  const { store } = ctx
+  return store.transaction((): Ruled<{ n: number }> => {
+    const row = store.room(room)
+    const grows = bytes.length - store.ownerWrapBytes(room, check.to)
+    if (row !== undefined && row.bytes + grows > ctx.config.limits.room)
+      return refuse('room-full', `A room holds at most ${ctx.config.limits.room} bytes here.`)
+    store.putOwnerWrap(room, check.to, check.kind, bytes, stampOf(ctx.clock()))
+    // An owner wrap has no place in a log, so its `ack` numbers nothing.
+    return { ok: true, n: 0 }
+  })
+}
+
+/** The owner wraps `room` holds, for a device of its owner; none for anyone else, a member included. */
+export function ownerWrapsFor(ctx: RoomContext, caller: Caller, room: PublicKeyHex): OwnerWrap[] {
+  if (ctx.store.room(room)?.owner !== caller.person) return []
+  return ctx.store.ownerWraps(room).map((document) => parse(document) as OwnerWrap)
 }
 
 /** The documents of the room's control log after `from`, as stored. */

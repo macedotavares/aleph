@@ -3,6 +3,10 @@
 // before:
 //
 //   1. the control documents that wait, the room's open first;
+//   1b. on a computer that holds the node's key, that key wrapped for the
+//      owner's person key and for each of the owner's other computers the
+//      relay holds no owner wrap for (D23), so the recovery sheet and those
+//      computers can invite and remove;
 //   2. each of this computer's Loro peers' operations the relay hasn't
 //      acknowledged, as records that each name one peer (D7, D29);
 //   3. a checkpoint, when the records since the last pass 2 MiB or 5,000
@@ -30,7 +34,8 @@
 // Each acknowledgement takes off the changes it covers from the node's count
 // of what waits (`unsent.ts`), for the "not yet sent" mark.
 
-import type { RelayLimits, RoomControl, RoomOpen } from '@aleph/shared'
+import { makeOwnerWrap } from '@aleph/identity'
+import type { PublicKeyHex, RelayLimits, RoomControl, RoomOpen } from '@aleph/shared'
 import { checkpointFrame, sealRecord } from './envelope.js'
 import type { LiveNode } from './node.js'
 import type { RelayAnswer, RelayClient } from './relay-client.js'
@@ -75,6 +80,43 @@ async function sendControls(node: LiveNode, client: RelayClient): Promise<boolea
       node.save()
     })
   }
+}
+
+/**
+ * Sends the node's key wrapped for each key of its owner's the relay holds no owner wrap for
+ * (D23): the owner's person key, which a recovery sheet brings back, and each of the owner's
+ * other computers as the identity lists them now. Only a computer that holds the node's key
+ * makes one, since the node's key signs it. False when one must be asked again later.
+ */
+async function sendOwnerWraps(node: LiveNode, client: RelayClient): Promise<boolean> {
+  const { state, keys, host } = node
+  const seed = keys.node
+  if (seed === null || node.ownerWrapsRefused) return true
+  const owed: Array<{ to: PublicKeyHex; kind: 'person' | 'device' }> = [
+    { to: host.actor.person, kind: 'person' },
+    ...host.devices().map((to) => ({ to, kind: 'device' as const })),
+  ]
+  for (const target of owed) {
+    // A stopped node's key is wiped: nothing is made from it after.
+    if (node.closed) return false
+    if (state.keyed?.includes(target.to) === true) continue
+    const wrap = makeOwnerWrap(seed, { ...target, at: host.clock() })
+    const answer = await client.request({ type: 'put-owner-wrap', room: state.room, wrap })
+    if (later(answer)) return false
+    await node.enqueue(() => {
+      if (!answer.ok) {
+        // A relay that refuses one refuses it again at every try: this run sends no other.
+        node.ownerWrapsRefused = true
+        host.note('owner-wrap', answer.code)
+        return
+      }
+      const keyed = (state.keyed ??= [])
+      if (!keyed.includes(target.to)) keyed.push(target.to)
+      node.save()
+    })
+    if (!answer.ok) return true
+  }
+  return true
 }
 
 /** Sends one peer's operations the relay hasn't acknowledged, a record at a time. False when the relay refused one or the line closed. */
@@ -194,7 +236,7 @@ async function sendCheckpoint(node: LiveNode, client: RelayClient): Promise<void
 async function pass(node: LiveNode): Promise<void> {
   const client = node.host.client(node.state.relay)
   if (!(await sendControls(node, client))) return
-  if (!node.state.opened || !(await sendRecords(node, client))) return
+  if (!node.state.opened || !(await sendOwnerWraps(node, client)) || !(await sendRecords(node, client))) return
   await sendCheckpoint(node, client)
 }
 

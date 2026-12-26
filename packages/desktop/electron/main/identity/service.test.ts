@@ -9,6 +9,7 @@ import {
   codeKey,
   makeDeviceStatement,
   makeHolder,
+  makeOwnerWrap,
   makeRequest,
   openFrom,
   publicKeyOf,
@@ -635,9 +636,10 @@ describe('this computer as it acts for its person', () => {
     expect(actor.device).toBe(view.devices.find((row) => row.thisDevice)?.device)
     expect(actor.sheetConfirmed).toBe(false)
     expect(verifyStatement(actor.proof.statement)).toBe(true)
-    // What the actor holds as values: two public keys, the statement that joins them, and a yes or no.
+    // What the actor holds as values: two public keys, the statement that joins them, a yes or no, and the keys of the person's other computers.
     const values = Object.entries(actor).filter(([, value]) => typeof value !== 'function')
-    expect(values.map(([key]) => key).sort()).toEqual(['device', 'person', 'proof', 'sheetConfirmed'])
+    expect(values.map(([key]) => key).sort()).toEqual(['device', 'devices', 'person', 'proof', 'sheetConfirmed'])
+    expect(actor.devices).toEqual([])
     expect(Object.keys(actor.proof).sort()).toEqual(['device', 'statement'])
     // Once the sheet is confirmed a new actor says so.
     const asked = await a.service.challenge()
@@ -682,6 +684,62 @@ describe('this computer as it acts for its person', () => {
     expect(await other.openWrap(forPerson)).toBeNull()
     expect(JSON.stringify([forDevice, forPerson])).not.toContain(Buffer.from(epochKey()).toString('hex'))
   })
+
+  it('lists the person’s other computers that are approved and not removed, on each of them', async () => {
+    const { computer } = world()
+    const a = computer('Ana’s desktop')
+    const b = computer('Ana’s laptop')
+    const c = computer('Ana’s tablet')
+    await setUp(a)
+    const laptop = await approveNew(a, b)
+    const tablet = await approveNew(a, c)
+    const desktop = present(await a.service.actor()).device
+    expect(present(await a.service.actor()).devices).toEqual([laptop, tablet].sort())
+    await b.service.tick()
+    expect(present(await b.service.actor()).devices).toEqual([desktop, tablet].sort())
+    now += 60_000
+    expect(await a.service.remove(tablet)).toEqual({ ok: true })
+    expect(present(await a.service.actor()).devices).toEqual([laptop])
+    await b.service.tick()
+    expect(present(await b.service.actor()).devices).toEqual([desktop])
+  })
+
+  it('opens a node’s key wrapped for this device, and one wrapped for the person where the person’s key is, a recovered computer included (D23)', async () => {
+    const { computer } = world()
+    const a = computer('Ana’s desktop')
+    const b = computer('Ana’s laptop')
+    const words = await setUp(a)
+    await approveNew(a, b)
+    const holder = present(await a.service.actor())
+    const other = present(await b.service.actor())
+    const node = seedOfText('aleph test shared node')
+    const forPerson = makeOwnerWrap(node, { to: holder.person, kind: 'person', at: now })
+    const forLaptop = makeOwnerWrap(node, { to: other.device, kind: 'device', at: now })
+    // The laptop holds a device key alone: it opens its own wrap, and the person's stays shut to it.
+    expect(await other.openOwnerWrap(forLaptop, ROOM)).toEqual(node)
+    expect(await other.openOwnerWrap(forPerson, ROOM)).toBeNull()
+    // The desktop holds the person's key, and opens no wrap made for another computer.
+    expect(await holder.openOwnerWrap(forPerson, ROOM)).toEqual(node)
+    expect(await holder.openOwnerWrap(forLaptop, ROOM)).toBeNull()
+    // A computer set up from the recovery sheet holds the person's key under a new device key, which no wrap was made for.
+    const r = computer('Ana’s new desktop')
+    expect(await r.service.recover(words.join(' '), null, false)).toEqual({ ok: true })
+    const recovered = present(await r.service.actor())
+    expect(recovered.device).not.toBe(holder.device)
+    expect(await recovered.openOwnerWrap(forPerson, ROOM)).toEqual(node)
+    expect(await recovered.openOwnerWrap(forLaptop, ROOM)).toBeNull()
+    // What opens is the key of the room asked about, or nothing.
+    expect(await holder.openOwnerWrap(forPerson, publicKeyOf(seedOfText('aleph test another node')))).toBeNull()
+    // Another person's computer opens neither.
+    const { computer: elsewhere } = world()
+    const z = elsewhere('Bea’s laptop')
+    await setUp(z)
+    const stranger = present(await z.service.actor())
+    expect(await stranger.openOwnerWrap(forPerson, ROOM)).toBeNull()
+    expect(await stranger.openOwnerWrap(forLaptop, ROOM)).toBeNull()
+    expect(await stranger.openOwnerWrap({ ...forPerson, subject: stranger.person }, ROOM)).toBeNull()
+    expect(JSON.stringify([forPerson, forLaptop])).not.toContain(Buffer.from(node).toString('hex'))
+  }, 20_000)
 
   it('seals bytes with this computer’s key store and opens them again, and opens nothing it didn’t seal', async () => {
     const { computer } = world()

@@ -73,6 +73,7 @@ const BUILT: { words: string; tests: string[] }[] = [
       `${main}/sharing/envelope.test.ts`,
       `${main}/sharing/leak.test.ts`,
       `${main}/sharing/two-members.test.ts`,
+      `${main}/sharing/owner-key.test.ts`,
       `${main}/sharing/projection.test.ts`,
       `${main}/services/shared-guard.test.ts`,
     ],

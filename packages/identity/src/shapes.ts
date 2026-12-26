@@ -5,6 +5,7 @@ import {
   JOIN_ANSWER_PURPOSE,
   MEMBER_GRANT_PURPOSE,
   MEMBER_REMOVAL_PURPOSE,
+  OWNER_WRAP_PURPOSE,
   ROOM_OPEN_PURPOSE,
   SIGNING_PREFIX,
   type DigestHex,
@@ -19,9 +20,9 @@ import { verifyBytes } from './keys.js'
 
 /**
  * The purposes of what no device's signature is: the person's statements, the publishing grant,
- * the request, and the two HMACs; then the five documents a shared node's key signs (the room's
- * open, a member's grant and removal, an epoch, and the answer to a request its invitation can't
- * take) and the HMAC of a request to join.
+ * the request, and the two HMACs; then the six documents a shared node's key signs (the room's
+ * open, a member's grant and removal, an epoch, the answer to a request its invitation can't
+ * take, and the wrap of the key itself for its owner) and the HMAC of a request to join.
  */
 export const PURPOSES = {
   device: 'device',
@@ -36,6 +37,7 @@ export const PURPOSES = {
   memberRemoval: MEMBER_REMOVAL_PURPOSE,
   epoch: EPOCH_PURPOSE,
   joinAnswer: JOIN_ANSWER_PURPOSE,
+  ownerWrap: OWNER_WRAP_PURPOSE,
   joinProof: 'join-request-proof',
 } as const
 
