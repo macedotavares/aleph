@@ -1,7 +1,7 @@
 // This computer's line to a relay (docs/plans/shared-node.md, step 6):
 // the hello, a follow for each room, the outbox sent again after a line that
-// dropped, the wait between dials (to 30 s, or 5 s while a request waits) and
-// the wake that dials at once. The first half runs against step 4's relay in
+// dropped, the wait between dials (to 30 s, or 5 s while a request waits), the
+// wake that dials at once and the time limits. The first half runs against step 4's relay in
 // this process, over a real socket; the second half drives a socket of the
 // test's own, to drop the line at chosen moments.
 
@@ -14,8 +14,10 @@ import { present, type RelayClientMessage, type RelayLimits, type RelayServerMes
 import { anaDesktop, beaLaptop, tripPlan, type Device } from '../../../../relay/src/test-support/parties.js'
 import { grantOf, openOf, recordOf, startTestRelay, type TestRelay } from '../../../../relay/src/test-support/relay.js'
 import {
+  DIAL_LIMIT_MS,
   FIRST_WAIT_MS,
   LONGEST_WAIT_MS,
+  REQUEST_LIMIT_MS,
   WAITING_WAIT_MS,
   relayClient,
   type RelayAnswer,
@@ -215,6 +217,16 @@ class FakeSocket implements RelaySocket {
 function driven(hello: 'signs' | 'cannot' = 'signs', random: (() => number) | 'the line’s own' = () => 1) {
   const sockets: FakeSocket[] = []
   const waits: Array<{ ms: number; then: () => void; cancelled: boolean }> = []
+  const limits: typeof waits = []
+  const timerInto =
+    (list: typeof waits) =>
+    (ms: number, then: () => void): (() => void) => {
+      const wait = { ms, then, cancelled: false }
+      list.push(wait)
+      return () => {
+        wait.cancelled = true
+      }
+    }
   const heard: RelayEvent[] = []
   let downs = 0
   let strandings = 0
@@ -235,15 +247,12 @@ function driven(hello: 'signs' | 'cannot' = 'signs', random: (() => number) | 't
       sockets.push(socket)
       return socket
     },
-    wait: (ms, then) => {
-      const wait = { ms, then, cancelled: false }
-      waits.push(wait)
-      return () => {
-        wait.cancelled = true
-      }
-    },
+    wait: timerInto(waits),
+    limit: timerInto(limits),
   })
   clients.push(client)
+  /** The time limits that still run. */
+  const running = (): number[] => limits.filter((limit) => !limit.cancelled).map((limit) => limit.ms)
   const last = (): FakeSocket => present(sockets.at(-1))
   /** Refuses the dial that stands and passes the wait after it, `times` over; the waits asked for. */
   const refuse = (times: number): number[] => {
@@ -256,7 +265,7 @@ function driven(hello: 'signs' | 'cannot' = 'signs', random: (() => number) | 't
     }
     return asked
   }
-  return { client, sockets, waits, heard, last, refuse, downs: () => downs, strandings: () => strandings }
+  return { client, sockets, waits, limits, running, heard, last, refuse, downs: () => downs, strandings: () => strandings }
 }
 
 const aRecord = (): RelayRequest => asRequest(recordOf(anaDesktop, new Uint8Array([1])))
@@ -405,6 +414,76 @@ describe('a line that drops', () => {
     expect((line.last().sent[2] as { id: number }).id).toBe(2)
     line.last().say({ type: 'error', code: 'not-editor', message: 'no', id: 2, room: ROOM })
     expect(await second).toEqual({ ok: false, code: 'not-editor' })
+  })
+
+  it('gives up a dial that reaches no welcome in 10 s', async () => {
+    const line = driven()
+    line.client.start()
+    expect(line.running()).toEqual([DIAL_LIMIT_MS])
+    expect(DIAL_LIMIT_MS).toBe(10_000)
+    const hung = line.last()
+    present(line.limits.at(-1)).then()
+    expect(hung.closed).toBe(true)
+    expect(line.waits.at(-1)?.ms).toBe(FIRST_WAIT_MS)
+    present(line.waits.at(-1)).then()
+    expect(line.sockets).toHaveLength(2)
+    // A welcome ends the limit, and a line with nothing asked of it stays up.
+    await line.last().welcome()
+    expect(line.running()).toEqual([])
+    expect(line.client.online).toBe(true)
+  })
+
+  it('gives up a line that leaves a request unanswered for 30 s, and sends the request again on the next', async () => {
+    const line = driven()
+    line.client.start()
+    await line.last().welcome()
+    let answer: RelayAnswer | null = null
+    void line.client.request(aRecord()).then((heard) => {
+      answer = heard
+    })
+    expect(line.running()).toEqual([REQUEST_LIMIT_MS])
+    expect(REQUEST_LIMIT_MS).toBe(30_000)
+
+    const silent = line.last()
+    present(line.limits.at(-1)).then()
+    expect(silent.closed).toBe(true)
+    expect(line.client.online).toBe(false)
+    expect(line.downs()).toBe(1)
+    // The next line is dialled within 5 s, and the change goes on it.
+    expect(present(line.waits.at(-1)).ms).toBeLessThanOrEqual(WAITING_WAIT_MS)
+    present(line.waits.at(-1)).then()
+    await line.last().welcome()
+    expect(line.last().sent.map((message) => message.type)).toEqual(['hello', 'put-record'])
+    expect((line.last().sent[1] as { id: number }).id).toBe(1)
+
+    // Given up again, the request has twice as long on each line, so a large record on a slow connection gets through.
+    expect(line.running()).toEqual([2 * REQUEST_LIMIT_MS])
+    present(line.limits.at(-1)).then()
+    present(line.waits.at(-1)).then()
+    await line.last().welcome()
+    expect(line.running()).toEqual([4 * REQUEST_LIMIT_MS])
+    line.last().say({ type: 'ack', id: 1, room: ROOM, n: 1 })
+    await until('the change is answered', () => answer !== null)
+    expect(answer).toEqual({ ok: true, n: 1 })
+    expect(line.running()).toEqual([])
+    // An answer shows the line works: the next request has 30 s.
+    void line.client.request(aRecord())
+    expect(line.running()).toEqual([REQUEST_LIMIT_MS])
+  })
+
+  it('leaves no time limit running once the line drops or is stopped', async () => {
+    const line = driven()
+    line.client.start()
+    await line.last().welcome()
+    void line.client.request(aRecord())
+    line.last().onclose?.({})
+    expect(line.running()).toEqual([])
+    present(line.waits.at(-1)).then()
+    expect(line.running()).toEqual([DIAL_LIMIT_MS])
+    await line.last().welcome()
+    expect(line.running()).toEqual([REQUEST_LIMIT_MS])
+    line.client.stop()
+    expect(line.running()).toEqual([])
   })
 
   it('drops a frame that is no message of the protocol, and hands on one that is', async () => {

@@ -21,6 +21,13 @@
 //                  computers don't dial one relay in the same second.
 //   the wake       told that the computer woke or has a network again
 //                  (`line-watch.ts`), the line is dialled at once.
+//   the limits     a dial with no welcome in 10 s is given up. So is a line
+//                  that leaves a request unanswered for 30 s, since it may
+//                  have died without closing, and the request goes again on
+//                  the next. Each line given up that way in a row doubles the
+//                  30 s, so a large record on a slow connection gets through.
+//                  The built-in socket sends no ping, so a line that dies
+//                  with nothing asked of it is heard at the next request.
 //
 // What the relay says is data from outside: a message that isn't the
 // protocol's shape is dropped. Nothing here writes a log: a request to join
@@ -76,6 +83,8 @@ export interface RelayClientOptions {
   stranded?: () => void
   dial?: Dial
   wait?: Wait
+  /** The timer of a dial's and a request's time limits, for a test to drive; the runtime's own unless given. */
+  limit?: Wait
   /** Draws a wait's place in its range, from 0 to 1, for a test to set. */
   random?: () => number
 }
@@ -84,6 +93,12 @@ export const FIRST_WAIT_MS = 1000
 /** The longest wait while a request has no answer. */
 export const WAITING_WAIT_MS = 5000
 export const LONGEST_WAIT_MS = 30_000
+/** How long a dial has to reach the relay's welcome. */
+export const DIAL_LIMIT_MS = 10_000
+/** How long a request has for its answer on a line. */
+export const REQUEST_LIMIT_MS = 30_000
+/** How many times that limit doubles at most: 8 minutes. */
+const LIMIT_DOUBLINGS = 4
 
 /** A socket of the runtime's own (`WebSocket`, in Electron's main process and in Node), as the line drives one. */
 export const webSocket: Dial = (url) => {
@@ -116,6 +131,8 @@ const timer: Wait = (ms, then) => {
 interface Waiting {
   message: RelayRequest & { id: number }
   settle: (answer: RelayAnswer) => void
+  /** Cancels its time limit on the line it was written to. */
+  cancelLimit?: () => void
 }
 
 export class RelayClient {
@@ -126,6 +143,9 @@ export class RelayClient {
   private cancelWait: (() => void) | null = null
   /** How long the wait that runs was set for. */
   private waitMs = 0
+  private cancelDialLimit: (() => void) | null = null
+  /** The lines given up in a row over a request with no answer. */
+  private unanswered = 0
   private nextId = 1
   /** Each followed room, with the numbers to follow it from. */
   private readonly rooms = new Map<PublicKeyHex, () => { control: number; record: number }>()
@@ -134,11 +154,13 @@ export class RelayClient {
   private readonly dial: Dial
   private readonly wait: Wait
   private readonly random: () => number
+  private readonly limit: Wait
 
   constructor(private readonly options: RelayClientOptions) {
     this.dial = options.dial ?? webSocket
     this.wait = options.wait ?? timer
     this.random = options.random ?? Math.random
+    this.limit = options.limit ?? timer
   }
 
   /** Whether the relay welcomed this device on the line that stands. */
@@ -178,6 +200,9 @@ export class RelayClient {
     socket.onerror = () => {
       this.dropped(socket)
     }
+    this.cancelDialLimit = this.limit(DIAL_LIMIT_MS, () => {
+      this.dropped(socket)
+    })
   }
 
   private retry(): void {
@@ -213,6 +238,7 @@ export class RelayClient {
 
   /** Closes the line's socket and hears no more of it. `down` is told when the line was up. */
   private letGo(socket: RelaySocket): void {
+    this.endLimits()
     this.socket = null
     const was = this.welcomed
     this.welcomed = false
@@ -223,6 +249,12 @@ export class RelayClient {
       // why: a socket that already closed has nothing left to close.
     }
     if (was) this.options.down?.()
+  }
+
+  private endLimits(): void {
+    this.cancelDialLimit?.()
+    this.cancelDialLimit = null
+    for (const waiting of this.outbox.values()) waiting.cancelLimit?.()
   }
 
   private heard(data: unknown): void {
@@ -258,8 +290,10 @@ export class RelayClient {
   private welcome(limits: RelayLimits): void {
     this.welcomed = true
     this.delay = FIRST_WAIT_MS
+    this.cancelDialLimit?.()
+    this.cancelDialLimit = null
     for (const [room, from] of this.rooms) this.write({ type: 'follow', room, ...from() })
-    for (const waiting of this.outbox.values()) this.write(waiting.message)
+    for (const waiting of this.outbox.values()) this.ask(waiting)
     this.options.up?.(limits)
   }
 
@@ -267,7 +301,21 @@ export class RelayClient {
     const waiting = this.outbox.get(id)
     if (waiting === undefined) return
     this.outbox.delete(id)
+    waiting.cancelLimit?.()
+    this.unanswered = 0
     waiting.settle(answer)
+  }
+
+  /** Writes a request on the line that stands, and gives that line up if no answer comes within the limit. */
+  private ask(waiting: Waiting): void {
+    const socket = this.socket
+    if (socket === null) return
+    waiting.cancelLimit?.()
+    waiting.cancelLimit = this.limit(REQUEST_LIMIT_MS * 2 ** Math.min(this.unanswered, LIMIT_DOUBLINGS), () => {
+      this.unanswered += 1
+      this.dropped(socket)
+    })
+    this.write(waiting.message)
   }
 
   private write(message: RelayClientMessage): void {
@@ -300,8 +348,9 @@ export class RelayClient {
     const id = this.nextId++
     const full = { ...message, id }
     return new Promise((settle) => {
-      this.outbox.set(id, { message: full, settle })
-      if (this.welcomed) this.write(full)
+      const waiting: Waiting = { message: full, settle }
+      this.outbox.set(id, waiting)
+      if (this.welcomed) this.ask(waiting)
       else this.hurry()
     })
   }
@@ -331,6 +380,7 @@ export class RelayClient {
     this.stopped = true
     this.cancelWait?.()
     this.cancelWait = null
+    this.endLimits()
     const socket = this.socket
     this.socket = null
     this.welcomed = false
