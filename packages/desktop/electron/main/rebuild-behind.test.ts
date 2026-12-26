@@ -21,6 +21,7 @@ import { waitUntil, watchArmed } from '../../test-support/session-waits.js'
 import { graphDiff, graphOf, readFolderText, writeFolderText } from './org-sync/test-support.js'
 import { rebuildHere, type RebuildBehind, type RebuildJob } from './rebuild-behind.js'
 import { createBlock, updateBlock } from './services/block-edits.js'
+import { asWindow } from './ipc/graph-changed.js'
 import { positionAfterLast } from './services/positions.js'
 import { workspaceIndexDir } from './workspace-index.js'
 import { readTrashFile } from './workspace-trash.js'
@@ -224,6 +225,48 @@ describe('a row taken from another computer just before the swap (#2031)', () =>
     } finally {
       other.close()
       db.close()
+    }
+  }, 60_000)
+})
+
+describe('the swap on a computer that doesn\'t write the files (#2063)', () => {
+  it('records the load that built the index, so the next open keeps it with no build owed', async () => {
+    builtByAnotherLoad()
+    // Another computer, over the same folder, takes the files by being used.
+    const writer = createWorkspaceSession(join(root, 'other-app'), 'build-2')
+    writer.open(status())
+    try {
+      asWindow(1, () => updateBlock(present(writer.getCtx()), NOTE, 'Typed on the writer', null))
+      await waitUntil(() => writer.writesFiles() && readFolderText(folder).includes('Typed on the writer'))
+      const build = heldBuild()
+      const s = createWorkspaceSession(join(root, 'app'), 'build-2', undefined, undefined, undefined, null, undefined, build.start)
+      session = s
+      s.open(status())
+      expect(s.writesFiles()).toBe(false)
+      const kept = present(s.getCtx()).db
+      build.go()
+      await waitUntil(() => present(s.getCtx()).db !== kept)
+      // A save after the swap, held back for the writer.
+      updateBlock(present(s.getCtx()), 'aa000000-0000-4000-a000-000000000002', 'Written here, saved by the writer', null)
+      await sleep(1300)
+      s.close()
+      session = null
+
+      const again = heldBuild()
+      const next = createWorkspaceSession(join(root, 'app'), 'build-2', undefined, undefined, undefined, null, undefined, again.start)
+      session = next
+      const log = vi.spyOn(console, 'log')
+      try {
+        next.open(status())
+        expect(log.mock.calls.map(c => String(c[0])).filter(l => / index \w+ in \d+ ms$/u.test(l))).toEqual([expect.stringContaining(' index kept in ')])
+      } finally {
+        log.mockRestore()
+      }
+      expect(next.writesFiles()).toBe(false)
+      expect(again.started()).toBe(false)
+      expect(readOrgFileState(present(next.getCtx()).db)?.loadVersion).toBe(LOAD_STAMP)
+    } finally {
+      writer.close()
     }
   }, 60_000)
 })
