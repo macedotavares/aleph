@@ -69,10 +69,14 @@ export function useBlock(id: string, enabled = true) {
     load()
   }, [load])
 
-  // Asked for another block (a page that opened another node), it shows the
+  // Asked for another block (a page that opened another node), it takes the
   // one a read ahead primed, in the render that asks: the page lands with it
-  // (`usePrefetchPage`). Without one, the last block stays until the read.
-  const shown = enabled && block?.id !== id ? (primedBlock(id, version) ?? block) : block
+  // (`usePrefetchPage`). It keeps it as its own, since the primed copy goes
+  // when another reader's read answers first (backlog #1943). Without one,
+  // the last block stays until the read.
+  const ahead = enabled && block?.id !== id ? primedBlock(id, version) : null
+  if (ahead !== null) setBlock(ahead)
+  const shown = ahead ?? block
   useShownCheck(enabled && shown !== null && shown.id === id ? `the block ${id}` : null, () => localDataService.getBlock(id), shown)
   return { block: shown, reload: load, missing }
 }

@@ -7,8 +7,9 @@ import { primeBlock } from './useBlock.js'
 import { primeBlockProperties } from './useBlockProperties.js'
 import { primeSearchQuery } from './useSearchQuery.js'
 import { readSearchAhead, searchRunAt } from './useSearchResults.js'
+import { preloadSearchPanel } from './search-panel-read.js'
 
-/** How long a page waits for a search node's results before it opens: a frame is 16 ms, a wait reads as slow from about 100. */
+/** How long a page waits for a search node's results and its panel before it opens: a frame is 16 ms, a wait reads as slow from about 100. */
 const RESULTS_WAIT_MS = 100
 
 /** The search a prefetched search node runs, or null when the block is no search or a read failed. */
@@ -22,8 +23,9 @@ function searchOf(block: PromiseSettledResult<Block>, query: PromiseSettledResul
  * primed, so its title, its outline and its Properties section land with the
  * view: a hoist, a crumb, a jump, a trail's step. A search node's query and
  * results too: its rows are its results, and read after the view opened, its
- * title showed over the rows of the page before (2026-11-11). Returns the
- * children read.
+ * title showed over the rows of the page before (2026-11-11). And what its
+ * setup panel draws, so the panel is whole above them (backlog #1943).
+ * Returns the children read.
  *
  * A read that a bump overtook primes nothing: its rows may be from before
  * the change. Nor does one a step through a node's history overtook: it read
@@ -51,10 +53,14 @@ export function usePrefetchPage(): (blockId: string, options?: { arrive?: boolea
     const search = searchOf(block, query)
     // A search node's rows are its results: the page waits for them, up to
     // `RESULTS_WAIT_MS`. A run slower than that (a whole run on the search
-    // thread) lets the page open, and its rows land when it answers.
+    // thread) lets the page open, and its rows land when it answers. What its
+    // panel draws has the same limit: read later, the panel fills as it did.
     if (search !== null) {
       await Promise.race([
-        readSearchAhead(blockId, search, searchRunAt(searchAt, scopeAt)).catch(() => /* why: a search that fails prefetches no rows; the page opens and runs it itself. */ null),
+        Promise.all([
+          preloadSearchPanel(blockId, search, getVersion).catch(() => /* why: the panel reads for itself as it mounts. */ undefined),
+          readSearchAhead(blockId, search, searchRunAt(searchAt, scopeAt)).catch(() => /* why: a search that fails prefetches no rows; the page opens and runs it itself. */ null),
+        ]),
         new Promise((resolve) => setTimeout(resolve, RESULTS_WAIT_MS)),
       ])
     }
