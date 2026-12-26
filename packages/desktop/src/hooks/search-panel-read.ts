@@ -37,22 +37,40 @@ const PRIME_TTL_MS = 2000
 const primed = new Map<string, { read: SearchInputs; at: number; version: string }>()
 const primedRows = new Map<string, { row: BlockWithPlacement | null; at: number }>()
 
-/** The versions a panel's inputs were read at. */
-function versionOfInputs(blockId: string, versionOf: (topic: string) => number): string {
-  return `${versionOf(`search:${blockId}`)}:${versionOf(PROPERTY_DEFINITIONS_TOPIC)}:${historyScope() ?? ''}`
+/** The versions a panel's inputs were read at, in the version of history `scope`. */
+function versionOfInputs(blockId: string, versionOf: (topic: string) => number, scope = historyScope()): string {
+  return `${versionOf(`search:${blockId}`)}:${versionOf(PROPERTY_DEFINITIONS_TOPIC)}:${scope ?? ''}`
+}
+
+/**
+ * The panel of the search node `blockId`, read in the scope set as it is
+ * asked. What comes back judges the read, then primes it: call the first as
+ * the view it is for lands, and the second once it has (History reads a page
+ * before it switches to it, backlog #1831).
+ */
+export async function readSearchPanel(blockId: string, query: SearchQuery, versionOf: (topic: string) => number): Promise<() => () => void> {
+  const scope = historyScope()
+  const version = versionOfInputs(blockId, versionOf, scope)
+  const rows: Array<[string, BlockWithPlacement | null]> = []
+  const [inputs] = await Promise.all([
+    readSearchInputs(Promise.resolve(query)),
+    ...namedNodes(query).map(async (id) => {
+      rows.push([id, await localDataService.getBlockRow(id)])
+    }),
+  ])
+  return () => {
+    const fresh = versionOfInputs(blockId, versionOf, scope) === version
+    return () => {
+      for (const [id, row] of rows) primedRows.set(id, { row, at: performance.now() })
+      if (fresh) primed.set(blockId, { read: inputs, at: performance.now(), version: versionOfInputs(blockId, versionOf, scope) })
+    }
+  }
 }
 
 /** Reads the panel of the search node `blockId` ahead of its page, unless a write lands meanwhile. */
 export async function preloadSearchPanel(blockId: string, query: SearchQuery, versionOf: (topic: string) => number): Promise<void> {
-  const version = versionOfInputs(blockId, versionOf)
-  const [inputs] = await Promise.all([
-    readSearchInputs(Promise.resolve(query)),
-    ...namedNodes(query).map(async (id) => {
-      primedRows.set(id, { row: await localDataService.getBlockRow(id), at: performance.now() })
-    }),
-  ])
-  if (versionOfInputs(blockId, versionOf) !== version) return
-  primed.set(blockId, { read: inputs, at: performance.now(), version })
+  const settle = await readSearchPanel(blockId, query, versionOf)
+  settle()()
 }
 
 /** The panel read ahead for `blockId`, or null. */

@@ -85,6 +85,8 @@ interface NavigationContextValue {
    * pane's Map tab does when a pin replaces its location (side-pane-tabs).
    */
   jumpToBlock: (blockId: string, via: JumpVia, opts?: { fresh?: boolean }) => Promise<boolean>
+  /** The jump's first half: where it goes, read now, and pushed when the caller says (History's switch). */
+  readJump: (blockId: string) => Promise<((via: JumpVia, opts?: { fresh?: boolean }) => void) | null>
   navigateBack: () => void
   navigateForward: () => void
   canGoBack: boolean
@@ -610,21 +612,31 @@ export function NavigationProvider({
     if (next !== null) pushView(next, via)
   }, [pushView])
 
-  const jumpToBlock = useCallback(async (blockId: string, via: JumpVia, opts?: { fresh?: boolean }): Promise<boolean> => {
+  // Where a jump goes, read in the scope set as it is asked, and pushed when
+  // told: History pushes it in the commit that switches the version.
+  const readJump = useCallback(async (blockId: string): Promise<((via: JumpVia, opts?: { fresh?: boolean }) => void) | null> => {
     let place: { stack: string[]; pathFrom: number }
     try {
       place = jumpPlace(await localDataService.getBlockBreadcrumbs(blockId))
     } catch {
-      return false // why: in the trash, or gone: nowhere to open it.
+      return null // why: in the trash, or gone: nowhere to open it.
     }
+    // A section's own anchor opens the section.
+    const next = blockView(blockId, place.stack, place.stack.length === 0 ? 0 : place.pathFrom)
+    return (via, opts) => {
+      if (next !== null) pushView(next, via, opts?.fresh === true ? { fresh: true } : undefined)
+    }
+  }, [pushView])
+
+  const jumpToBlock = useCallback(async (blockId: string, via: JumpVia, opts?: { fresh?: boolean }): Promise<boolean> => {
+    const push = await readJump(blockId)
+    if (push === null) return false
     // The page's children and properties, read before it opens, so its
     // outline and Properties section land together, as on a hoist.
     await prefetchPage(blockId)
-    // A section's own anchor opens the section.
-    const next = blockView(blockId, place.stack, place.stack.length === 0 ? 0 : place.pathFrom)
-    if (next !== null) pushView(next, via, opts?.fresh === true ? { fresh: true } : undefined)
+    push(via, opts)
     return true
-  }, [pushView, prefetchPage])
+  }, [readJump, prefetchPage])
 
   // The stacks as of the last render, to choose whether a step fades.
   const backRef = useRef(back)
@@ -918,6 +930,7 @@ export function NavigationProvider({
     navigateToTag,
     navigateToBlock,
     jumpToBlock,
+    readJump,
     navigateBack,
     navigateForward,
     canGoBack,
@@ -935,7 +948,7 @@ export function NavigationProvider({
     hasClosedTab,
   }), [
     view, lastMove, activeSection, navigateToSection,
-    navigateToGraphFocused, navigateToReview, navigateToTag, navigateToBlock, jumpToBlock, navigateBack, navigateForward,
+    navigateToGraphFocused, navigateToReview, navigateToTag, navigateToBlock, jumpToBlock, readJump, navigateBack, navigateForward,
     canGoBack, canGoForward, crossFade, tabSummaries, activeTabId, aheadTabId, openInNewTab, switchTab,
     closeTab, cycleTab, reorderTabs, reopenTab, hasClosedTab,
   ])
