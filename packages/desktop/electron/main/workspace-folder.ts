@@ -133,7 +133,7 @@ export function isUnread(unread: ReadonlyMap<string, unknown>, path: string): bo
 /** The error a reader of the whole folder throws for what it can't read: `key` a place or a file. */
 export function unreadError(dir: string, key: string, code: string): Error {
   const what = key === '' ? 'the workspace folder' : (PLACES as readonly string[]).includes(key) ? `${key}/` : key
-  return Object.assign(new Error(`${code}: ${what} could not be read`), { code, path: join(dir, key) })
+  return Object.assign(new Error(`${code}: ${what} could not be read`), { code, key, path: join(dir, key) })
 }
 
 /**

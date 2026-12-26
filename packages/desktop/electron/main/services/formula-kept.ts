@@ -73,7 +73,7 @@ import { ColumnView, sameEverywhere } from './formula-column-view.js'
 import { Readers } from './formula-readers.js'
 import { KeptAncestors } from './formula-ancestors.js'
 import { readAcross, snapshotFormula } from './formula-snapshot-reads.js'
-import { SLICE_MS, Slice } from './formula-slices.js'
+import { SLICE_MS, Slice, type Fits } from './formula-slices.js'
 import { WriteHold } from './write-hold.js'
 import type { Ctx, FieldsAcross } from './context.js'
 
@@ -731,7 +731,7 @@ export class FormulaKeeper implements KeeperReads {
     }
     if (column.out || column.stale === 0) return
     if (column.stale > this.limits.whole && !list.now) this.workLater(ctx, list, column, d)
-    else this.workRows(ctx, { list, column, d }, column.staleRows())
+    else this.workRows(ctx, { list, column, d }, column.staleRows(), [])
   }
 
   /**
@@ -740,14 +740,14 @@ export class FormulaKeeper implements KeeperReads {
    * on the column go on the stack beneath it, as they stand there when it is
    * worked out in one go: a row reading one of them is a cycle too.
    */
-  private workRows(ctx: Ctx, at: { list: KeptList; column: FieldColumn; d: DefState }, rows: readonly number[], waiting: readonly string[] = []): void {
+  private workRows(ctx: Ctx, at: { list: KeptList; column: FieldColumn; d: DefState }, rows: readonly number[], waiting: readonly string[], fits?: Fits): void {
     const { list, column, d } = at
     const key = columnKey(list.node, column.def)
     this.cycles.push(key, waiting)
     let cycle: boolean
     let reads: BuiltReads
     try {
-      reads = this.columns.build({ keeper: this, ctx, today: this.todayIs, options: this.options, hash: this.hash }, list, column, d.column, rows)
+      reads = this.columns.build({ keeper: this, ctx, today: this.todayIs, options: this.options, hash: this.hash, fits }, list, column, d.column, rows)
     } finally {
       cycle = this.cycles.pop(waiting.length)
     }
@@ -765,22 +765,22 @@ export class FormulaKeeper implements KeeperReads {
     let worked = false
     const done = new Promise<void>((resolve) => {
       const slice = () => {
+        const time = new Slice()
         if (generation !== this.generation || !ctx.db.open || this.kept.all.get(list.node) !== list || list.columns.get(column.def) !== column) {
           resolve()
           return
         }
-        const time = new Slice()
         column.out = false
         let stuck = false
         const waiting = this.waitingOn(key)
-        while (column.stale > 0 && !stuck && time.fits()) {
+        while (column.stale > 0 && !stuck && !time.over) {
           const before = column.stale
-          this.workRows(ctx, { list, column, d }, column.staleRows(64), waiting)
+          this.workRows(ctx, { list, column, d }, column.staleRows(64), waiting, () => time.fits())
           worked ||= column.stale < before
           // Rows whose reads are out stay stale: they are worked out again when those land.
           stuck = column.stale === before
         }
-        if (column.stale > 0 && !stuck) {
+        if (column.stale > 0 && (!stuck || time.over)) {
           column.out = true
           setImmediate(slice)
           return
