@@ -5,7 +5,7 @@
 // open to try again.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import Sqlite from 'better-sqlite3'
@@ -305,6 +305,78 @@ describe('a file edited outside Aleph during the swap (#89)', () => {
     expect(file).toContain('Edited outside during the swap')
     expect(file).toContain('Another note, as the new load reads it')
   })
+})
+
+// Windows lets a read-only folder be written into, and root writes anywhere.
+describe.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('a write that fails at the save after the swap (#2069)', () => {
+  const OTHER = 'aa000000-0000-4000-a000-000000000002'
+  const NEW_LOAD = 'Another note, as the new load reads it'
+  afterEach(() => {
+    chmodSync(folder, 0o755)
+  })
+
+  /**
+   * A writer's session swapped onto an index whose new load changes a row the
+   * files hold as the old one wrote it, the folder read-only as the save
+   * after the swap tries to write it.
+   */
+  async function swappedReadOnly(): Promise<WorkspaceSession> {
+    builtByAnotherLoad()
+    const start = (job: RebuildJob): RebuildBehind => {
+      const run = rebuildHere(job)
+      return {
+        done: run.done.then(result => {
+          const built = openDatabase(job.dir, job.name)
+          built.prepare('UPDATE blocks SET content = ? WHERE id = ?').run(NEW_LOAD, OTHER)
+          built.close()
+          chmodSync(folder, 0o500)
+          return result
+        }),
+        stop: run.stop,
+      }
+    }
+    const s = createWorkspaceSession(join(root, 'app'), 'build-2', undefined, undefined, undefined, null, undefined, start)
+    session = s
+    s.open(status())
+    const kept = present(s.getCtx()).db
+    await waitUntil(() => present(s.getCtx()).db !== kept)
+    return s
+  }
+
+  it('leaves a record of the load, so the next open keeps the index with the edit the files lack', async () => {
+    const s = await swappedReadOnly()
+    updateBlock(present(s.getCtx()), NOTE, 'Typed while the folder was read-only', null)
+    s.close()
+    session = null
+    expect(readFileSync(home, 'utf8')).not.toContain('Typed while the folder was read-only')
+    chmodSync(folder, 0o755)
+
+    const again = heldBuild()
+    const next = createWorkspaceSession(join(root, 'app'), 'build-2', undefined, undefined, undefined, null, undefined, again.start)
+    session = next
+    const log = vi.spyOn(console, 'log')
+    try {
+      next.open(status())
+      expect(log.mock.calls.map(c => String(c[0])).filter(l => / index \w+ in \d+ ms$/u.test(l))).toEqual([expect.stringContaining(' index recovered in ')])
+    } finally {
+      log.mockRestore()
+    }
+    expect(again.started()).toBe(false)
+    const content = (id: string) => present(next.getCtx()).db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id)
+    expect(content(NOTE)).toBe('Typed while the folder was read-only')
+    expect(readFileSync(home, 'utf8')).toContain('Typed while the folder was read-only')
+    expect(readFileSync(home, 'utf8')).toContain(NEW_LOAD)
+  }, 60_000)
+
+  it('finishes the swap, so the folder is still watched', async () => {
+    const s = await swappedReadOnly()
+    chmodSync(folder, 0o755)
+    await watchArmed(folder)
+    writeFileSync(home, readFileSync(home, 'utf8').replace('A note worth keeping', 'Edited outside after the swap'))
+    const content = (id: string) => present(s.getCtx()).db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id)
+    await waitUntil(() => content(NOTE) === 'Edited outside after the swap')
+    expect(content(OTHER)).toBe(NEW_LOAD)
+  }, 60_000)
 })
 
 /** The folder's org files, by their paths in it. */
