@@ -174,7 +174,8 @@ feature you remove: types, routes, services, hooks, components, migration refere
 creation and pruning, orphan detachment on trash, embed edit propagation,
 publishing and unpublishing, block signing and verification, handle resolution,
 device approval and removal, identity recovery, the org files' sync into the index,
-related blocks' ranking, and every route of the instance's API that writes. `scripts/quality/critical-paths.test.ts` names the test
+related blocks' ranking, every route of the instance's API that writes, and every
+write of the relay. `scripts/quality/critical-paths.test.ts` names the test
 files of each built path and fails when code for an unbuilt one appears in `packages/api`.
 
 ## Tests and builds

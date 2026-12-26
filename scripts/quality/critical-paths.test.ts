@@ -60,6 +60,10 @@ const BUILT: { words: string; tests: string[] }[] = [
     tests: ['packages/api/src/services/published-blocks.test.ts', 'packages/api/src/contract.test.ts', 'packages/api/src/vectors-routes.test.ts'],
   },
   { words: "every route of the instance's api that writes", tests: ['packages/api/src/contract.test.ts', 'packages/api/src/vectors-routes.test.ts'] },
+  {
+    words: 'every write of the relay',
+    tests: ['packages/relay/src/relay.test.ts', 'packages/relay/src/limits.test.ts', 'packages/relay/src/store.test.ts'],
+  },
 ]
 
 /** A path not built yet: the words CLAUDE.md uses, and the file name that would show its first code. */

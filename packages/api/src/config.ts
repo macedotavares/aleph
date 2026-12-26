@@ -2,6 +2,7 @@
 // checked, so that an instance which starts is one its operator set up. A variable set to
 // nothing counts as not set. `index.ts` passes `process.env` to it.
 
+import { relayConfigOf, type RelayConfig } from '@aleph/relay'
 import { DOMAIN, MAX_ITEMS_PER_WRITE, MAX_NAMES_PER_AUTHOR, MAX_REMOVALS_PER_PERSON, type InstanceLimits } from '@aleph/shared'
 import { publicKey } from '@aleph/shared/instance-api'
 import type { InstanceSettings } from './services/settings.js'
@@ -17,6 +18,8 @@ export interface InstanceConfig {
   /** Where the source of the running code is offered (AGPL-3.0, section 13). */
   sourceUrl: string
   settings: InstanceSettings
+  /** The relay of shared nodes the instance runs at `/v1/relay` when `ALEPH_RELAY` is `on`, with its rules; null when it is `off`. */
+  relay: RelayConfig | null
 }
 
 type Env = Readonly<Record<string, string | undefined>>
@@ -106,6 +109,16 @@ function limitsOf(of: Reader): InstanceLimits {
   }
 }
 
+/** The relay's rules when `ALEPH_RELAY` is `on` (`@aleph/relay`'s variables), null when it is `off`. */
+function relayOf(of: Reader, env: Env, publicOrigin: string): RelayConfig | null {
+  const relay = of.read('ALEPH_RELAY') ?? 'off'
+  if (relay !== 'on' && relay !== 'off') of.problems.push('ALEPH_RELAY must be on or off.')
+  if (relay !== 'on') return null
+  const { config, problems } = relayConfigOf(env, publicOrigin)
+  of.problems.push(...problems)
+  return config
+}
+
 /** The configuration `env` gives, or one error that names every variable that is missing or wrong. */
 export function readConfig(env: Env): InstanceConfig {
   const of = reader(env)
@@ -119,6 +132,7 @@ export function readConfig(env: Env): InstanceConfig {
     dataDir,
     sourceUrl,
     settings: { domain, ...registrationOf(of), limits: limitsOf(of) },
+    relay: relayOf(of, env, publicOrigin),
   }
   if (of.problems.length > 0) throw new Error(`The instance can't start:\n${of.problems.join('\n')}`)
   return config
