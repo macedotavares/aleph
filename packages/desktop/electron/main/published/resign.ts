@@ -50,7 +50,8 @@ import { compare, stampedAt } from './diff.js'
 import { rowsUnder } from './plan.js'
 import { blockItem, packRequests, sendRequests, tombstoneItem, type Item } from './requests.js'
 import { rowInput } from './row-input.js'
-import { titleOfText, type Call } from './send.js'
+import { nodeName } from './node-name.js'
+import { type Call } from './send.js'
 import { holdsPublished, type Receipt } from './store.js'
 
 const SECOND_MS = 1000
@@ -272,7 +273,7 @@ export async function resignPlan(r: Resigner, device: PublicKeyHex): Promise<Pub
       device,
       signed: count((one) => one.listed.size),
       matching: count((one) => one.matching.length),
-      changed: { count: changed.length, titles: changed.slice(0, TITLES).map((body) => titleOfText(body.content)) },
+      changed: { count: changed.length, titles: changed.slice(0, TITLES).map((body) => nodeName(r.getCtx()?.db, body.id, body.content)) },
       elsewhere: count((one) => one.elsewhere.length),
       card: card !== null,
       unreachable,

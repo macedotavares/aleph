@@ -11,6 +11,9 @@
 // reader's window holds the task's box and the title's icon on their text's
 // capitals, read from the pixels in both colour schemes.
 //
+// A day of the Calendar is named in the dialog and the toast as its page's
+// title names it.
+//
 // The row's mark is step 13's, so a node's state is read here from the menu's
 // entries (section 4.12's table) and from the main process's view.
 
@@ -51,7 +54,8 @@ import {
   toastOf,
   typeAtEnd,
 } from './publishing.js'
-import { HIDDEN_WINDOW, launchWith, workspaceText, type Workspace } from './workspace.js'
+import { CALENDAR_NOW, datetree, dayName } from './calendar-days.js'
+import { HIDDEN_WINDOW, gotoSection, launchWith, workspaceText, type Workspace } from './workspace.js'
 
 /**
  * The list's icon. Its picture fills the emoji's square, so its ink is the box
@@ -432,6 +436,28 @@ test.describe('publishing a node', () => {
         expect(Math.abs(icon), `${scheme}: the icon's middle against the capitals'`).toBeLessThanOrEqual(ICON_ON_CAPITALS)
         await reader.screenshot({ path: test.info().outputPath(`page-${scheme}.png`), scale: 'device' })
       }
+    } finally {
+      await ws.close()
+    }
+  })
+
+  test('10. a day of the Calendar is named in the dialog and the toast as its page’s title names it', async () => {
+    const today = 'ae000009-0000-4000-a000-000000000001'
+    const days = `${READING_LIST}** Calendar\n${drawer('00000000-0000-0000-0000-000000000003')}${datetree([{ offset: 0, id: today, rows: ['Seed potatoes in'] }])}`
+    const ws = await launchWith(days, { env: envFor(instance), now: CALENDAR_NOW })
+    const { page } = ws
+    try {
+      await gotoSection(page, 'Calendar')
+      const title = page.locator('.app-main .section-title')
+      await expect(title).toHaveText(dayName(0))
+      await title.click({ button: 'right' })
+      await page.locator('.block-context-menu-item', { hasText: 'Publish…' }).click()
+      await setUpIdentity(page)
+      await confirmInstance(page, instance.domain)
+      await claimHandle(page)
+      await expect(titleOf(page)).toHaveText(`Publish “${await title.innerText()}”?`, { timeout: WITHIN })
+      await buttonOf(page, 'Publish').click()
+      await expect(toastOf(page)).toContainText(`Published “${dayName(0)}”`, { timeout: WITHIN })
     } finally {
       await ws.close()
     }

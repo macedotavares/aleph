@@ -53,6 +53,7 @@ Showing 50 of 1104, most imported first.
 - `SignerProof` (interface) packages/shared/src/types/identity.ts, 17 files
 - `ValuesMode` (type) packages/shared/src/types/block.ts, 16 files
 - `ERRORS` (const) packages/shared/src/formula/values.ts, 15 files
+- `calendarLabel` (function) packages/shared/src/calendar-names.ts, 15 files
 - `canonicalTagName` (function) packages/shared/src/tag-name.ts, 15 files
 - `labelOf` (function) packages/shared/src/row-text.ts, 15 files
 - `timeOf` (function) packages/shared/src/stamp.ts, 15 files
@@ -60,7 +61,6 @@ Showing 50 of 1104, most imported first.
 - `PublishingResult` (type) packages/shared/src/types/publishing.ts, 14 files
 - `QUOTE_KIND` (const) packages/shared/src/types/block.ts, 14 files
 - `SignedProfile` (interface) packages/shared/src/types/published.ts, 14 files
-- `calendarLabel` (function) packages/shared/src/calendar-names.ts, 14 files
 
 ## packages/org
 

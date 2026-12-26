@@ -7,8 +7,9 @@ import { timeOf } from '@aleph/identity'
 import { addressOf, type LeftState, type PublishAccount, type PublishingResult, type PublishPlan, type RootState, type UnpublishPlan } from '@aleph/shared'
 import { markOf } from '../services/published-mark.js'
 import { compare } from './diff.js'
+import { nodeName } from './node-name.js'
 import { readNode } from './plan.js'
-import { membersOf, titleOfText, type Sender } from './send.js'
+import { membersOf, type Sender } from './send.js'
 import { readMembers, readReceipts, readRoot, rootsHolding } from './store.js'
 
 /** The mentions the dialog names, and how long each label may be. */
@@ -49,7 +50,7 @@ export async function publishPlan(on: Sender, root: string, known: Known): Promi
     ok: true,
     value: {
       root,
-      title: titleOfText(bodies[0]?.content ?? ''),
+      title: nodeName(on.getCtx()?.db, root, bodies[0]?.content ?? ''),
       state: stateOf(row !== null, counts.fresh + counts.changed + counts.resign + counts.gone > 0, known),
       account,
       address: account === null ? null : addressOf(account.domain, account.handle, root),
@@ -81,7 +82,7 @@ export async function unpublishPlan(on: Sender, root: string): Promise<Publishin
     keeper ??= other
   }
   const ctx = on.getCtx()
-  const title = row?.title ?? titleOfText((ctx === null ? null : markOf(ctx.db, root))?.content ?? '')
+  const title = row?.title ?? nodeName(ctx?.db, root, (ctx === null ? null : markOf(ctx.db, root))?.content ?? '')
   return {
     ok: true,
     value: { root, title, nodes: members.length, kept: keeping, keptBy: keeper === undefined ? null : (readRoot(on.db, keeper)?.title ?? '') },

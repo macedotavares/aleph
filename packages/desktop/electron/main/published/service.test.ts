@@ -6,12 +6,13 @@
 import { rmSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import type { ChangeSet } from '@aleph/shared'
+import { calendarLabel, generateKeyBetween, monthBlockId, present, yearBlockId, type ChangeSet } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
-import { LIST, READING_LIST, withWorkspace } from '../../../test-support/reading-list.js'
+import { DAY, HOME, LIST, READING_LIST, withWorkspace } from '../../../test-support/reading-list.js'
 import { startScratchInstance, type ScratchInstance } from '../../../test-support/scratch-instance.js'
 import { setUp, sharedWorld, type TestComputer } from '../identity/test-support.js'
 import type { Ctx } from '../services/context.js'
+import { createBlock } from '../services/block-edits.js'
 import { setPublished } from '../services/published-mark.js'
 import { PublishedService, type PublishedOptions } from './service.js'
 
@@ -146,6 +147,27 @@ describe('the publishing service', () => {
       expect(await w.service.unpublish(LIST, WINDOW)).toEqual({ ok: true, value: { removed: 40 } })
       expect(markOf(w.db)).toBeNull()
       expect(w.service.list(0, 20)).toEqual({ total: 0, entries: [] })
+    })
+  })
+
+  it('names a day, a month and a year of the Calendar as the window does, and a node titled like a day by its text', async () => {
+    await inWorld(async (w) => {
+      await claimed(w)
+      const last = w.db.prepare('SELECT MAX(position) FROM placements WHERE parent_id = ?').pluck().get(HOME) as string
+      const lookalike = createBlock(w.ctx, '2026-12-24 Thursday', null, HOME, generateKeyBetween(last, null)).block.id
+      const names: Array<[string, string]> = [
+        [DAY, present(calendarLabel('day', '2026-12-24 Thursday'))],
+        [monthBlockId(2026, 12), 'December'],
+        [yearBlockId(2026), '2026'],
+        [lookalike, '2026-12-24 Thursday'],
+      ]
+      for (const [root, title] of names) {
+        expect(await w.service.plan(root)).toMatchObject({ ok: true, value: { title } })
+        expect(await w.service.send(root, WINDOW)).toMatchObject({ ok: true })
+        expect(w.service.list(0, 20).entries.find((entry) => entry.root === root)?.title).toBe(title)
+        expect(await w.service.unpublishPlan(root)).toMatchObject({ ok: true, value: { title } })
+        expect(await w.service.unpublish(root, WINDOW)).toMatchObject({ ok: true })
+      }
     })
   })
 

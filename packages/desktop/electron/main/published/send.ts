@@ -22,11 +22,9 @@
 import type { Database } from 'better-sqlite3'
 import { fingerprintOf, stampOf, timeOf } from '@aleph/identity'
 import {
-  withoutLinksTo,
   type BlockSummary,
   type InstanceLimits,
   type PublicKeyHex,
-  type PublishedBlock,
   type PublishFailure,
   type PublishingResult,
   type PublishProgress,
@@ -39,6 +37,7 @@ import { infoOf } from './account.js'
 import type { PublishClient } from './client.js'
 import type { DeviceKeyHolder } from './device-key.js'
 import { compare, stampedAt, type Compared } from './diff.js'
+import { nodeName } from './node-name.js'
 import { readNode, type NodeKnown, type NodeRead } from './plan.js'
 import { blockItem, packRequests, sendRequests, tombstoneItem, type Item, type Refused, type Request } from './requests.js'
 import {
@@ -318,10 +317,6 @@ function itemsOf(root: string, compared: Compared, at: number, receipts: Readonl
   return [...blocks.filter((item) => !isNode(item)), ...compared.gone.map((id) => tombstoneItem(id, at)), ...blocks.filter(isNode)]
 }
 
-/** A node's title as Settings names it: its text with every link as its label. */
-export const titleOfText = (content: string): string => withoutLinksTo(content, () => true)
-const titleOf = (body: PublishedBlock | undefined): string => (body === undefined ? '' : titleOfText(body.content))
-
 /** What the instance now holds, which blocks went public with the node, and the node's state, in one transaction of the cache, which also deletes the call's journal row. */
 function keep(
   on: Sender,
@@ -350,7 +345,14 @@ function keep(
     putReceipts(db, owner, sent)
     dropReceipts(db, owner, gone)
     setMembers(db, root, read.members)
-    putRoot(db, { root, ...owner, title: titleOf(read.bodies[0]), state: 'in-step', publishedAt: done.publishedAt, checkedAt: on.clock() })
+    putRoot(db, {
+      root,
+      ...owner,
+      title: nodeName(on.getCtx()?.db, root, read.bodies[0]?.content ?? ''),
+      state: 'in-step',
+      publishedAt: done.publishedAt,
+      checkedAt: on.clock(),
+    })
     journal.close()
   })()
 }
@@ -408,8 +410,9 @@ async function attempt(on: Sender, root: string, a: Attempt): Promise<{ ok: true
 /** The title of the block a `too-large` refusal names, or of the node `root` when it names none, as the notes hold it now. */
 function titleRefused(on: Sender, root: string, refused: Refused | null): string | undefined {
   const ctx = on.getCtx()
-  const content = ctx === null ? undefined : markOf(ctx.db, refused?.id ?? root)?.content
-  return content === undefined ? undefined : titleOfText(content)
+  const id = refused?.id ?? root
+  const content = ctx === null ? undefined : markOf(ctx.db, id)?.content
+  return content === undefined ? undefined : nodeName(ctx?.db, id, content)
 }
 
 /**
