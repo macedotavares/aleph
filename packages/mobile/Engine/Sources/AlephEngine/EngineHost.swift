@@ -2,10 +2,9 @@
 // engine's JavaScript bundle runs in JavaScriptCore on one thread of its own,
 // with an 8 MB stack, and every JavaScriptCore call happens on that thread.
 // Swift reaches it through `call`, which is asynchronous, so SwiftUI never waits
-// on the engine. The bundle sees the ports as the globals `__sqlite`, `__fs`
-// and `__host`, whose calls are declared once, in TypeScript, in
-// packages/desktop/electron/main/phone-engine/ports/host-interface.ts;
-// `__loro` joins them in M6a's step 5.
+// on the engine. The bundle sees the ports as the globals `__sqlite`, `__fs`,
+// `__host` and `__loro`, whose calls are declared once, in TypeScript, in
+// packages/desktop/electron/main/phone-engine/ports/host-interface.ts.
 //
 // The host drains JavaScript's promise jobs when each call returns, and runs
 // no timer: the bundle's own `turn()` (ports/globals.ts) runs what
@@ -199,6 +198,7 @@ final class EngineRuntime {
             HostPort(bridge: bridge, log: log),
             FilePort(bridge: bridge, folder: folder, data: data),
             SQLitePort(bridge: bridge),
+            LoroPort(bridge: bridge),
         ]
         for port in ports { bridge.install(type(of: port).global, port.functions()) }
     }

@@ -1,8 +1,8 @@
 // The phone's host as Node can give it (M6, docs/plans/m6-phone-peer.md,
-// steps 3 and 4): the reference host the ports' tests and the bundle's test
+// steps 3 to 5): the reference host the ports' tests and the bundle's test
 // run on. It gives `__sqlite` on better-sqlite3, `__fs` on node:fs held to
-// its two roots, and `__host` on Node's clocks, random bytes and node:crypto,
-// each typed by `phone-engine/ports/host-interface.ts`, the interface the
+// its two roots, `__host` on Node's clocks, random bytes and node:crypto,
+// and `__loro` on loro-crdt itself (`phone-host-loro.ts`), each typed by `phone-engine/ports/host-interface.ts`, the interface the
 // Swift host gives (`packages/mobile/Engine/Sources/AlephEngine/`). Each call
 // answers what the Swift host answers, with the same values, the same errors
 // and the same messages; what it can't give the same is named where it is.
@@ -17,7 +17,8 @@ import { createHash, randomBytes } from 'node:crypto'
 import * as fs from 'node:fs'
 import { constants } from 'node:os'
 import { isAbsolute, normalize, resolve, sep } from 'node:path'
-import { types } from 'node:util'
+import { ReferenceLoro } from './phone-host-loro.js'
+import { bytesIn, Values, type Realm } from './phone-host-values.js'
 import {
   RowShape,
   type FileEntry,
@@ -34,52 +35,10 @@ import {
   type SqlitePort,
 } from '../electron/main/phone-engine/ports/host-interface.js'
 
-/** The constructors a host makes values with: the engine's realm's. */
-export interface Realm {
-  Uint8Array: Uint8ArrayConstructor
-  Error: ErrorConstructor
-  TypeError: TypeErrorConstructor
-  RangeError: RangeErrorConstructor
-}
-
-/** Values in the engine's realm, and the checks of the arguments every Swift port makes (`Bridge.swift`). */
-class Values {
-  constructor(private readonly realm: Realm) {}
-
-  bytes(from: Uint8Array): Uint8Array {
-    const out = new this.realm.Uint8Array(from.length)
-    out.set(from)
-    return out
-  }
-
-  error(kind: 'Error' | 'TypeError' | 'RangeError', message: string, fields: Record<string, unknown> = {}): Error {
-    return Object.assign(new this.realm[kind](message), fields)
-  }
-
-  /** An argument that must be a whole number. */
-  integer(value: unknown, what: string): number {
-    if (typeof value !== 'number') throw this.error('TypeError', `${what} must be a number`)
-    if (!Number.isSafeInteger(value) && !(Number.isInteger(value) && Math.abs(value) <= Number.MAX_SAFE_INTEGER))
-      throw this.error('RangeError', `${what} must be a whole number`)
-    return value
-  }
-
-  /** An argument that must be text. */
-  string(value: unknown, what: string): string {
-    if (typeof value !== 'string') throw this.error('TypeError', `${what} must be text`)
-    return value
-  }
-}
+export type { Realm } from './phone-host-values.js'
 
 /** An argument read as JavaScript's `if` reads it. */
 const flag = (value: unknown): boolean => Boolean(value)
-
-/** The bytes of a typed array or an ArrayBuffer, of any realm; null for any other value. */
-function bytesIn(value: unknown): Uint8Array | null {
-  if (ArrayBuffer.isView(value)) return new Uint8Array(value.buffer, value.byteOffset, value.byteLength)
-  if (types.isArrayBuffer(value)) return new Uint8Array(value)
-  return null
-}
 
 const LARGEST = 2n ** 63n - 1n
 
@@ -810,5 +769,11 @@ export interface PhoneHost extends HostGlobals {
 export function phoneHost(roots: FileRoots, realm: Realm = globalThis): PhoneHost {
   const values = new Values(realm)
   const logged: string[] = []
-  return { __sqlite: new ReferenceSqlite(values), __fs: new ReferenceFiles(roots, values), __host: new ReferenceHost(values, logged), logged }
+  return {
+    __sqlite: new ReferenceSqlite(values),
+    __fs: new ReferenceFiles(roots, values),
+    __host: new ReferenceHost(values, logged),
+    __loro: new ReferenceLoro(values),
+    logged,
+  }
 }

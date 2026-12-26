@@ -1,9 +1,9 @@
 // The one interface between the phone's host and the engine's ports (M6,
 // docs/plans/m6-phone-peer.md, steps 3 and 4): the globals the host installs
-// before it runs the bundle, `__sqlite`, `__fs` and `__host`, each call with
-// the values it takes and gives and the errors it throws. Three places hold
-// it: the Swift host (`packages/mobile/Engine/Sources/AlephEngine/`
-// `SQLitePort.swift`, `FilePort.swift`, `HostPort.swift`), the ports here
+// before it runs the bundle, `__sqlite`, `__fs`, `__host` and `__loro`, each
+// call with the values it takes and gives and the errors it throws. Three
+// places hold it: the Swift host (`packages/mobile/Engine/Sources/AlephEngine/`
+// `SQLitePort.swift`, `FilePort.swift`, `HostPort.swift`, `LoroPort.swift`), the ports here
 // that call it, and the Node reference host the tests run on
 // (`test-support/phone-host.ts`). The ports and the reference host are
 // typed by this file, so a call one makes and the other lacks is a type
@@ -192,9 +192,148 @@ export interface HostPort {
   digest(algorithm: DigestAlgorithm, data: ArrayBufferView | ArrayBuffer): Uint8Array
 }
 
-/** The globals the host installs, by name. Loro's (`__loro`) joins them in M6a's step 5. */
+/** A peer's id: an unsigned 64-bit integer as its decimal text, which a JavaScript number can't hold whole. */
+export type LoroPeer = `${number}`
+
+/** An operation's id: its peer and its counter. Frontiers are a list of them. */
+export interface LoroOpId {
+  peer: LoroPeer
+  counter: number
+}
+
+/** A version: each peer with the end of its operations (one past the last counter), in order of the peers as numbers. */
+export type LoroVersion = Array<[LoroPeer, number]>
+
+/** A peer's run of counters, `start` to `end` (exclusive). */
+export type LoroSpan = [LoroPeer, number, number]
+
+/** What an import brought: the spans it applied, and those still waiting for operations they build on (null for none). */
+export interface LoroImportStatus {
+  success: LoroSpan[]
+  pending: LoroSpan[] | null
+}
+
+/** What a blob's header says, as `decodeImportBlobMeta` reads it. */
+export interface LoroBlobMeta {
+  start: LoroVersion
+  end: LoroVersion
+  startFrontiers: LoroOpId[]
+  startTimestamp: number
+  endTimestamp: number
+  mode: string
+  changeNum: number
+}
+
+/** A container's kind, as its id ends: `cid:root-blocks:Map`. */
+export type LoroKind = 'Map' | 'List' | 'MovableList' | 'Text' | 'Tree' | 'Counter' | 'Unknown'
+
+/** One container's change in a diff, in loro-crdt's shapes; a container inside it is the object `wrap`'s maker made. */
+export type LoroDiff =
+  | { type: 'map'; updated: Record<string, unknown> }
+  | { type: 'list'; diff: Array<{ insert: unknown[] } | { delete: number } | { retain: number }> }
+  | { type: 'counter'; increment: number }
+
+/**
+ * Makes the object JavaScript holds for a container the host hands back.
+ * `handle` is the container's number, or 0 for one handed back inside a
+ * diff, which takes its number from `container(doc, id)` when it is first
+ * used: a diff names every record an import made, and a number held for
+ * each would keep it, and its whole document, until the engine let it go.
+ */
+export type LoroMaker = (kind: LoroKind, handle: number, id: string, doc: number) => object
+
+/**
+ * `__loro`: Loro through loro-swift 1.17.1, the Rust core of the desktop's
+ * loro-crdt 1.17.1, for `ports/loro.ts`, which gives loro-crdt's surface over
+ * it. Documents and containers are numbers, each held until `free`.
+ *
+ * Values cross as loro-crdt converts them. Written: null and undefined as
+ * null, a boolean, a safe integer (negative zero among them) as an integer and any other number as a
+ * double, text, an array as a list, a Uint8Array as bytes, and any other
+ * object as a map of its own enumerable keys; a function, a BigInt or a
+ * symbol throws the string "Unsupported value type". Read: an integer or a
+ * double as a number, bytes as a Uint8Array, a list as an array, a map as an
+ * object (its keys in order: loro-crdt gives them in its hash map's order,
+ * which no reader may rely on), a container as the object `wrap`'s maker
+ * makes. Loro's own errors throw their message as a string, as loro-crdt's
+ * do; a handle that is not live throws a TypeError.
+ */
+export interface LoroPort {
+  /** How the host makes a container's object; given once, before a call hands one back. */
+  wrap(make: LoroMaker): void
+
+  /** A new, empty document's number. */
+  doc(): number
+  /** A document holding `bytes`, a snapshot or updates. */
+  fromSnapshot(bytes: ArrayBufferView | ArrayBuffer): number
+  /** Lets a document or a container go; nothing for one let go already. */
+  free(handle: number): void
+  /** The number of the container `id` in `doc`, for a container a diff handed back. */
+  container(doc: number, id: string): number
+  /** Sets the document's peer; `peer` is its decimal text. */
+  setPeerId(doc: number, peer: string): void
+  /** The document's peer, as decimal text. */
+  peerId(doc: number): LoroPeer
+  import(doc: number, bytes: ArrayBufferView | ArrayBuffer): LoroImportStatus
+  importBatch(doc: number, bytes: ReadonlyArray<ArrayBufferView | ArrayBuffer>): LoroImportStatus
+  /** export({ mode: 'snapshot' }). */
+  exportSnapshot(doc: number): Uint8Array
+  /** export({ mode: 'update', from }). */
+  exportUpdates(doc: number, from: LoroVersion): Uint8Array
+  /** export({ mode: 'updates-in-range', spans }), each span a peer's counters `start` to `end`. */
+  exportRange(doc: number, spans: readonly LoroSpan[]): Uint8Array
+  /** The operations still waiting for one they build on; undefined for none. */
+  exportPending(doc: number): Uint8Array | undefined
+  /** The number of the root map `name`. */
+  getMap(doc: number, name: string): number
+  commit(doc: number): void
+  /** The state's frontiers, in Loro's order. */
+  frontiers(doc: number): LoroOpId[]
+  /** The history's frontiers, in Loro's order. */
+  oplogFrontiers(doc: number): LoroOpId[]
+  oplogVersion(doc: number): LoroVersion
+  /** -1, 0 or 1 as `a` is before, at or after `b`; undefined when they are apart. An Error "The given Frontiers are not included by the doc" when one is not in its history. */
+  cmpFrontiers(doc: number, a: readonly LoroOpId[], b: readonly LoroOpId[]): -1 | 0 | 1 | undefined
+  /** Each container's change from `from` to `to`, `[id, diff]`, in Loro's order. */
+  diff(doc: number, from: readonly LoroOpId[], to: readonly LoroOpId[]): Array<[string, LoroDiff]>
+  /** The keys and indexes from a root down to the container `id`; undefined for one the document lacks. */
+  pathToContainer(doc: number, id: string): Array<string | number> | undefined
+  /** A new document's number: `doc` as it stood at `frontiers`. */
+  forkAt(doc: number, frontiers: readonly LoroOpId[]): number
+  /** The changes of `peer`'s counters `start` to `end`, each as JSON text in loro-crdt's shape. */
+  changesIn(doc: number, peer: string, start: number, end: number): string[]
+  /** A document's or a container's whole value, containers within it read as values. */
+  toJSON(handle: number): unknown
+  /** What a blob's header says; `check` checks its checksum. */
+  decodeMeta(bytes: ArrayBufferView | ArrayBuffer, check: boolean): LoroBlobMeta
+
+  /** The container's id, as `cid:root-blocks:Map`. */
+  id(container: number): string
+  mapGet(map: number, key: string): unknown
+  mapSet(map: number, key: string, value: unknown): void
+  mapDelete(map: number, key: string): void
+  /** The map's keys, in Loro's order. */
+  mapKeys(map: number): string[]
+  /** The map's values, in the order of its keys. */
+  mapValues(map: number): unknown[]
+  /** The number of the mergeable child container `key`, made when missing. */
+  mapEnsure(map: number, key: string, kind: 'Map' | 'MovableList'): number
+  /** The peer whose operation set `key` last, as decimal text; undefined for a key never set. */
+  mapLastEditor(map: number, key: string): LoroPeer | undefined
+  listInsert(list: number, index: number, value: unknown): void
+  listPush(list: number, value: unknown): void
+  listDelete(list: number, index: number, count: number): void
+  listMove(list: number, from: number, to: number): void
+  listSet(list: number, index: number, value: unknown): void
+  /** The entries, a container among them as its object. */
+  listToArray(list: number): unknown[]
+  listLength(list: number): number
+}
+
+/** The globals the host installs, by name. */
 export interface HostGlobals {
   __sqlite: SqlitePort
   __fs: FilePort
   __host: HostPort
+  __loro: LoroPort
 }

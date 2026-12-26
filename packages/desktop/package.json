@@ -41,7 +41,8 @@
     "fetch-model": "node scripts/fetch-model.mjs",
     "map:world": "tsx scripts/map-world.ts",
     "map:styles": "tsx scripts/map-styles.ts",
-    "phone:engine": "tsx scripts/phone-engine.ts"
+    "phone:engine": "tsx scripts/phone-engine.ts",
+    "phone:host-test": "tsx scripts/phone-host-test.ts"
   },
   "dependencies": {
     "@huggingface/tokenizers": "0.2.0",

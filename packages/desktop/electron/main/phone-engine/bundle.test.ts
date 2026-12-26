@@ -15,8 +15,10 @@ import { join } from 'node:path'
 import vm from 'node:vm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { PORTS_DIR, buildPhoneEngine, leftOutside, type PhoneEngine } from '../../../scripts/phone-engine.js'
+import { buildConformance, compare } from '../../../scripts/phone-host-test.js'
 import { phoneHost, type PhoneHost, type Realm } from '../../../test-support/phone-host.js'
 import { openDatabase } from '../db/index.js'
+import { conformance, conformanceImport, type Case, type Run } from './conformance.js'
 import * as asyncHooks from './ports/node-async-hooks.js'
 import * as buffer from './ports/node-buffer.js'
 import * as childProcess from './ports/node-child-process.js'
@@ -108,7 +110,7 @@ describe('in a context with none of Node’s globals', () => {
   beforeAll(() => {
     ctx = vm.createContext({})
     host = phoneHost({ folder: join(tmp, 'folder'), data: join(tmp, 'data') }, vm.runInContext('globalThis', ctx) as Realm)
-    Object.assign(ctx, { __sqlite: host.__sqlite, __fs: host.__fs, __host: host.__host })
+    Object.assign(ctx, { __sqlite: host.__sqlite, __fs: host.__fs, __host: host.__host, __loro: host.__loro })
     // Bare as JavaScriptCore's: the language's own objects and nothing of Node.
     expect(vm.runInContext('[typeof Buffer, typeof process, typeof TextEncoder, typeof setImmediate, typeof require, typeof performance]', ctx)).toEqual(
       Array(6).fill('undefined'),
@@ -151,6 +153,24 @@ describe('in a context with none of Node’s globals', () => {
       mac.close()
     }
     expect(host.logged.filter((l) => l.startsWith('error:') && !l.includes('turned'))).toEqual([])
+  })
+})
+
+// The Loro port (`ports/loro.ts`) on the reference host's `__loro`, which is loro-crdt: the
+// conformance gives the answers loro-crdt gives in Node. `pnpm phone:host-test` runs it on the phone's host.
+describe('the Loro port, on loro-crdt', () => {
+  it('answers each call of the conformance as loro-crdt does, and reads the bytes Node exports', async () => {
+    const ctx = vm.createContext({})
+    const host = phoneHost({ folder: join(tmp, 'loro-folder'), data: join(tmp, 'loro-data') }, vm.runInContext('globalThis', ctx) as Realm)
+    Object.assign(ctx, { __sqlite: host.__sqlite, __fs: host.__fs, __host: host.__host, __loro: host.__loro })
+    vm.runInContext(await buildConformance(tmp), ctx, { filename: 'conformance.js' })
+    const call = (name: string, json: string): unknown =>
+      JSON.parse(vm.runInContext(`alephEngine.call(${JSON.stringify(name)}, ${JSON.stringify(json)})`, ctx) as string)
+    const node: Run = conformance()
+    const phone = call('conformance', '') as Run
+    expect(compare(node.cases, phone.cases).first).toBeNull()
+    expect(compare(conformanceImport(phone.blobs), call('import', JSON.stringify(node.blobs)) as Case[]).first).toBeNull()
+    expect(phone.cases.length).toBeGreaterThan(100)
   })
 })
 
