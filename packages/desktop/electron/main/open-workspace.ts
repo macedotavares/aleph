@@ -53,7 +53,7 @@ import type { BehindEntry } from './services/labels-behind.js'
 import { renderTrash, trashShown } from './org-sync/trash-render.js'
 import { settleOwedFields } from './services/tag-fields.js'
 import { settleTrashHeld } from './services/trash-held.js'
-import { NO_LOCAL_STATE, buildIndex, droppedBy, readAheadIfAny, readLocalState, readStaleLocalState, replaceIndex, type LocalState } from './local-state.js'
+import { NO_LOCAL_STATE, buildIndex, droppedBy, lastWriteIds, readAheadIfAny, readLocalState, readStaleLocalState, replaceIndex, type LocalState } from './local-state.js'
 import { readPlaceFiles, takePlaces } from './graph-places.js'
 import {
   blobId,
@@ -789,6 +789,9 @@ function rebuildFromFiles(run: OpenRun): OpenedWorkspace {
   // The trash the rebuild loads, read off the old index before it closes
   // when it is to join another writer's file, or stand for a missing one.
   const trash = opts.trash ?? trashToLoad(run.trashFile, local.records.get(TRASH_FILE) ?? null, kept === null ? null : () => ownTrash(kept))
+  // The texts it loads, unless the caller gave them, and what of Aleph's last write the drops keep to (#2031): read before the rebuild's write replaces the copies.
+  const loaded = opts.content === undefined ? withAway(run, found, local.orgFiles) : null
+  const written = lastWriteIds(local, loaded, run.copies)
   try {
     kept?.close()
   } catch {
@@ -797,7 +800,7 @@ function rebuildFromFiles(run: OpenRun): OpenedWorkspace {
 
   let db: Database
   try {
-    db = rebuildInto(dir, opts.content ?? joinFolder(withAway(run, found, local.orgFiles)).text, (d, c) => { opts.load(d, c, trash, behind) }, { ...local, ...seedCopies(local, settled(run), run.copyRules) })
+    db = rebuildInto(dir, opts.content ?? joinFolder(present(loaded)).text, (d, c) => { opts.load(d, c, trash, behind) }, { ...local, ...seedCopies(local, settled(run), run.copyRules) })
   } catch (error) {
     // why: the error goes back in the result, and every caller logs it or throws it; the org files are untouched, so the next open builds again.
     return { ok: false, error }
@@ -807,7 +810,7 @@ function rebuildFromFiles(run: OpenRun): OpenedWorkspace {
   // The places' groups that changed since the old index knew them, taken over
   // the layout it carried (EA14d, part 5).
   takePlaces(db, placeFiles(run), run.copyRules, local.records, run.now())
-  return done(run, db, 'rebuilt', undefined, { heldBack, dropped: droppedBy(db, local) })
+  return done(run, db, 'rebuilt', undefined, { heldBack, dropped: droppedBy(db, local, written) })
 }
 
 /**
