@@ -46,6 +46,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { checkJoinAnswer } from '@aleph/identity'
 import type { JoinAnswer, JoinRequest, PublicKeyHex, RoomOpen, SharedJoin, SignedProfile } from '@aleph/shared'
+import { sharedRoomOf, type SharedRoom } from '../db/shared-rows.js'
 import type { Ctx, WriteLinePort, WriteSteps } from '../services/context.js'
 import { asSharing } from '../services/shared-guard.js'
 import { controlOf } from './envelope.js'
@@ -54,7 +55,7 @@ import { makeNodeDir, nodeDir, readJoins, writeJoins, writeNodeState, type KeptJ
 import type { LiveNode } from './node.js'
 import { nextTask, recordWritten } from './projection.js'
 import { FIRST_WAIT_MS, LONGEST_WAIT_MS, type RelayClient, type RelayEvent, type Wait } from './relay-client.js'
-import { holdsBlock, isSharedNode, makeRows, makeRowsSteps } from './rows.js'
+import { holdsBlock, isSharedNode, makeRows, makeRowsSteps, settleRows } from './rows.js'
 
 const stamp = (ms: number): string => `${new Date(ms).toISOString().slice(0, 19)}Z`
 
@@ -283,7 +284,7 @@ async function makeInSlices(node: LiveNode, ctx: Ctx, line: WriteLinePort, wrap:
   const { state, document, host } = node
   const write: WriteSteps<Map<string, string>> = { kind: 'join', total: document.size(), steps: steps() }
   function* steps(): Generator<number, Map<string, string>, void> {
-    const made = yield* makeRowsSteps(ctx, document, state.node)
+    const made = yield* makeRowsSteps(ctx, document, state.node, roomOf(state))
     // The count the line ends on is the rows made: the document may hold records of rows no list places.
     write.total = made.size
     return made
@@ -308,29 +309,56 @@ async function recordMade(node: LiveNode, made: ReadonlyMap<string, string>): Pr
   }
 }
 
+/** A node's room as its state names it, for the index's row. */
+const roomOf = (state: NodeState): SharedRoom => ({ room: state.room, relay: state.relay, openedAt: state.opened_at })
+
 /**
  * A joined node's rows made in the index, once its document holds the node
  * (D34). Answers how the node landed: false while the document is still
  * empty, for a block this index holds already as something else, and for
  * rows that could not be made.
+ *
+ * A node this index holds already (the files gave it its rows, or it kept
+ * them when the workspace's document named the node as shared) has its lists
+ * brought in line with the document's (`settleRows`), which writes nothing
+ * where they read alike.
  */
 export async function landJoin(node: LiveNode, ctx: Ctx, asNoWindow: <T>(fn: () => T) => T): Promise<Landed> {
   const { state, document, host } = node
   if (state.stage !== 'joining' || node.landRefused || !document.has(state.node)) return false
+  const wrap = <T>(fn: () => T): T => asNoWindow(() => asSharing(ctx.db, fn))
+  const { line } = ctx
   let landed: Landed = 'held'
   if (!holdsBlock(ctx.db, state.node)) {
-    const wrap = <T>(fn: () => T): T => asNoWindow(() => asSharing(ctx.db, fn))
-    const make = (): Map<string, string> => wrap(() => makeRows(ctx, document, state.node))
-    const { line } = ctx
+    const awaited = sharedRoomOf(ctx.db, state.node) !== null
+    const make = (): Map<string, string> => wrap(() => makeRows(ctx, document, state.node, roomOf(state)))
     const made = line === undefined ? make() : document.size() < host.bigFrom ? await line.turn(make) : await makeInSlices(node, ctx, line, wrap)
     if (made === null) return false
     await recordMade(node, made)
     landed = 'made'
+    // Its places in the outline wait in the workspace's document for the block just made.
+    if (awaited) host.placed()
   } else if (!isSharedNode(ctx.db, state.node)) {
     host.note('join', 'block-exists')
     return false
-  }
+  } else if (!(await settleHeld(node, ctx, wrap))) return false
   state.stage = 'open'
   node.save()
   return landed
+}
+
+/** The lists of a node this index holds already brought in line with its document's (`settleRows`); false when they could not be. */
+async function settleHeld(node: LiveNode, ctx: Ctx, wrap: <T>(fn: () => T) => T): Promise<boolean> {
+  const { state, document, host } = node
+  const settle = (): Map<string, string> => wrap(() => settleRows(ctx, document, state.node))
+  try {
+    const made = ctx.line === undefined ? settle() : await ctx.line.turn(settle)
+    if (made.size > 0) recordWritten(document, made, false)
+    return true
+  } catch {
+    // why: the lists stay as the index holds them; the note names the step, and the next start of a node still joining tries again.
+    node.landRefused = true
+    host.note('join', 'rows')
+    return false
+  }
 }

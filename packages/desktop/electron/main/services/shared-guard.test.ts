@@ -132,6 +132,7 @@ const RECORD = [
   'trash',
   'shared_blocks',
   'shared_nodes',
+  'shared_rooms',
   'block_names',
   'asset_widths',
 ]

@@ -5,12 +5,29 @@
 // SN1 has no way to stop sharing. Before that first link the window asks
 // whether the relay answers, which opens no room, so the button stays off and
 // the node unshared while it doesn't.
+//
+// On another of the person's computers the window waits (D11, D23): for the
+// node's rows, while this computer holds the node as shared and is still
+// getting it from the relay, and then, where the person owns the node, for
+// the node's key, which a computer that holds it sends. Each wait has its
+// line and keeps the button off, and the window becomes the one that invites
+// when what it waited for arrives, since the service says so (`onChanged`).
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { flattenOrgLabel } from '@aleph/org'
 import { labelOf, type IdentityView, type SharedInvitation, type SharedNodeDetails, type SharingFailure, type SharingProfile } from '@aleph/shared'
 import { shareIpc } from '../lib/shared-ipc.js'
-import { COPIED_TOAST, NO_RELAY_LINE, identityLine, memberLine, onlyOwnerLine, shareFailure, unreachableLine } from '../lib/sharing-words.js'
+import {
+  COPIED_TOAST,
+  KEY_WAITING_LINE,
+  NODE_WAITING_LINE,
+  NO_RELAY_LINE,
+  identityLine,
+  memberLine,
+  onlyOwnerLine,
+  shareFailure,
+  unreachableLine,
+} from '../lib/sharing-words.js'
 import { showToast } from '../lib/toast.js'
 import { localDataService } from '../services/local-data-service.js'
 import { useIdentity } from './useIdentity.js'
@@ -74,7 +91,7 @@ export interface ShareWindow {
   /** The members' lines, you first. */
   people: Array<{ key: string; line: string }>
   invitations: SharedInvitation[]
-  /** The person may invite: the node isn't shared yet, or is theirs. */
+  /** The person may invite: the node isn't shared yet, or is theirs. False while this computer is still getting the node. */
   owner: boolean
   /** Why the link can't be made now, or who may make it; null when nothing stands in the way. */
   line: string | null
@@ -92,13 +109,17 @@ function useShareFacts(nodeId: string) {
   const [name, setName] = useState<string | null>(null)
   /** Whether the relay new nodes go through answers, asked while the node isn't shared; null before an answer, or with none to give. */
   const [reachable, setReachable] = useState<boolean | null>(null)
+  /** This computer holds the node as shared and no document of it yet: another of the person's computers shared or joined it. */
+  const [awaited, setAwaited] = useState(false)
   const alive = useRef(true)
   const asked = useRef(false)
 
   const refresh = useCallback(async () => {
     const [nextProfile, nextDetails] = await Promise.all([shareIpc.profile(), detailsOf(nodeId)])
     let reach: boolean | null = null
-    if (nextDetails === null) {
+    const nextAwaited = nextDetails === null && (await shareIpc.awaited()).includes(nodeId)
+    // A node on its way here is shared already: nothing is asked of the relay new nodes go through.
+    if (nextDetails === null && !nextAwaited) {
       asked.current = true
       const answer = await shareIpc.reach()
       reach = answer.ok ? answer.online : null
@@ -107,6 +128,7 @@ function useShareFacts(nodeId: string) {
     setProfile(nextProfile)
     setDetails(nextDetails)
     setReachable(reach)
+    setAwaited(nextAwaited)
   }, [nodeId])
 
   useEffect(() => {
@@ -126,19 +148,14 @@ function useShareFacts(nodeId: string) {
     void refresh()
   }, [refresh, identity])
 
-  return { identity, profile, details, name, reachable, refresh, alive }
+  return { identity, profile, details, name, reachable, awaited, refresh, alive }
 }
 
-/**
- * Whether the relay is out of reach now, and whether for long enough to say it: a shared node's
- * line, or, before the node is shared, the answer to whether the relay new nodes go through answers.
- */
-function useRelayDown(details: SharedNodeDetails | null | undefined, profile: SharingProfile | null, reachable: boolean | null) {
-  const down =
-    details === undefined ? false : details === null ? profile !== null && profile.relay !== null && reachable !== true : !(details.online && details.opened)
+/** Whether `on` has held for `LINE_DELAY_MS`: a wait that ends within it draws no line. */
+function useLasting(on: boolean): boolean {
   const [lasting, setLasting] = useState(false)
   useEffect(() => {
-    if (!down) {
+    if (!on) {
       setLasting(false)
       return
     }
@@ -148,9 +165,25 @@ function useRelayDown(details: SharedNodeDetails | null | undefined, profile: Sh
     return () => {
       window.clearTimeout(timer)
     }
-  }, [down])
-  return { down, lasting }
+  }, [on])
+  return lasting
 }
+
+/**
+ * Whether the relay is out of reach now, and whether for long enough to say it: a shared node's
+ * line, or, before the node is shared, the answer to whether the relay new nodes go through answers.
+ */
+function useRelayDown(details: SharedNodeDetails | null | undefined, profile: SharingProfile | null, reachable: boolean | null) {
+  const down =
+    details === undefined ? false : details === null ? profile !== null && profile.relay !== null && reachable !== true : !(details.online && details.opened)
+  return { down, lasting: useLasting(down) }
+}
+
+/** What the window waits for on another of the person's computers: the node's rows, the node's key, or nothing. */
+type Waiting = 'node' | 'key' | null
+
+const waitingFor = (node: SharedNodeDetails | null, awaited: boolean): Waiting =>
+  node === null ? (awaited ? 'node' : null) : node.owner === node.you && !node.keyed ? 'key' : null
 
 /** The members' lines, you first; before the node is shared, your own alone, once you have a name. */
 function peopleOf(node: SharedNodeDetails | null, yourName: string | null): ShareWindow['people'] {
@@ -161,17 +194,42 @@ function peopleOf(node: SharedNodeDetails | null, yourName: string | null): Shar
   })
 }
 
+/** What the window does about a link: who may make one, whether anything stops it, the line that says why, and whether the name is asked. */
+interface Standing {
+  owner: boolean
+  stopped: boolean
+  line: string | null
+  needsName: boolean
+}
+
+/** A member who isn't the owner, or a node still on its way from the relay: no link is made here. Null for anyone else. */
+function standingApart(node: SharedNodeDetails | null, waiting: { for: Waiting; lasting: boolean }): Standing | null {
+  // The node is on its way from the relay: whose it is, and who is in it, isn't known here yet.
+  if (waiting.for === 'node') return { owner: false, stopped: true, line: waiting.lasting ? NODE_WAITING_LINE : null, needsName: false }
+  if (node === null || node.owner === node.you) return null
+  const owner = node.members.find((member) => member.person === node.owner)
+  return { owner: false, stopped: true, line: onlyOwnerLine(owner?.name), needsName: false }
+}
+
 /** Why the person can't copy a link now, or who may, and what else follows from it. */
-function standing(identity: IdentityView, profile: SharingProfile | null, node: SharedNodeDetails | null, downForLong: boolean) {
-  if (node !== null && node.owner !== node.you) {
-    const owner = node.members.find((member) => member.person === node.owner)
-    return { owner: false, stopped: true, line: onlyOwnerLine(owner?.name), needsName: false }
-  }
+function standing(
+  identity: IdentityView,
+  profile: SharingProfile | null,
+  node: SharedNodeDetails | null,
+  downForLong: boolean,
+  waiting: { for: Waiting; lasting: boolean },
+): Standing {
+  const apart = standingApart(node, waiting)
+  if (apart !== null) return apart
   const blocker = identityLine(identity, 'share')
   const noRelay = node === null && profile !== null && profile.relay === null
   const stopped = blocker !== null || noRelay
   const address = node?.relay ?? profile?.relay ?? null
   const reach = downForLong && address !== null ? unreachableLine(address) : null
+  // The owner's other computer, before the node's key reaches it: the button waits, and the line says for what.
+  if (blocker === null && waiting.for === 'key') {
+    return { owner: true, stopped: true, line: reach ?? (waiting.lasting ? KEY_WAITING_LINE : null), needsName: false }
+  }
   // Asked only of someone who can share now: a name typed under a line that stops the share goes nowhere.
   const needsName = !stopped && profile !== null && profile.name === null
   return { owner: true, stopped, line: blocker ?? (noRelay ? NO_RELAY_LINE : reach), needsName }
@@ -211,13 +269,15 @@ async function copyLink(nodeId: string, newName: string | null, refresh: () => P
 }
 
 export function useShareDialog(nodeId: string): ShareWindow {
-  const { identity, profile, details, name, reachable, refresh, alive } = useShareFacts(nodeId)
+  const { identity, profile, details, name, reachable, awaited, refresh, alive } = useShareFacts(nodeId)
   const relay = useRelayDown(details, profile, reachable)
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
 
   const node = details ?? null
-  const { owner, stopped, line, needsName } = standing(identity, profile, node, relay.lasting)
+  const waiting = waitingFor(node, awaited)
+  const waitingLong = useLasting(waiting !== null)
+  const { owner, stopped, line, needsName } = standing(identity, profile, node, relay.lasting, { for: waiting, lasting: waitingLong })
   const ready = profile !== null && details !== undefined && name !== null
   const unnamed = needsName && draft.trim() === ''
   const canCopy = ready && !stopped && !busy && !relay.down && !unnamed

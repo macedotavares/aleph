@@ -339,7 +339,9 @@ export function graphOf(db: Database) {
     // The blocks of the nodes shared with other people, and the nodes an open lists (docs/plans/shared-node.md, step 5).
     shared: [
       ...all<{ block_id: string; node_id: string }>('SELECT block_id, node_id FROM shared_blocks ORDER BY 1').map(r => `${r.block_id} in ${r.node_id}`),
-      ...all<{ node_id: string; relay: string | null; opened_at: string | null }>('SELECT node_id, relay, opened_at FROM shared_nodes ORDER BY 1').map(
+      ...all<{ node_id: string; relay: string | null; opened_at: string | null }>(
+        'SELECT n.node_id, r.relay, r.opened_at FROM shared_nodes n LEFT JOIN shared_rooms r ON r.node_id = n.node_id ORDER BY 1',
+      ).map(
         r => `node ${r.node_id} ${r.relay ?? '-'} ${r.opened_at ?? '-'}`,
       ),
     ],

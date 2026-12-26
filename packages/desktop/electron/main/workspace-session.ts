@@ -145,6 +145,11 @@ export interface WorkspaceSession {
   takeUnread(): UnreadFile[]
   /** Whether this computer writes the folder's files now (EA13b, `document/role.ts`). */
   writesFiles(): boolean
+  /**
+   * Reads what the other devices' writes still wait for, soon: the sharing service made a block that entries of the
+   * workspace's document name (`sharing/rows.ts`), which would otherwise be placed at the next look at the folder.
+   */
+  takeSoon(): void
   /** Why this computer may not tell which attachments nothing names, or null when it may (backlog #1353, `./session/asset-hold.ts`). */
   assetHold(): AssetCleanupHold | null
   /** The person's skip of the wait for the workspace's base: the open goes on now (#1378, `./base-wait.ts`). */
@@ -755,6 +760,9 @@ export function createWorkspaceSession(
       trashFile: () => s.trashFile,
       document: s.document,
       role: s.role,
+      takeSoon: () => {
+        s.devicesSoon()
+      },
       snapshots: s.snapshots,
       semantic: s.semantic,
       searchRuns: s.searchRuns,
@@ -917,6 +925,9 @@ export function createWorkspaceSession(
     },
     takeUnread: unreadNotices.take,
     writesFiles: () => current?.role.writing ?? false,
+    takeSoon: () => {
+      current?.takeSoon()
+    },
     assetHold: () => (current === null ? 'not-writer' : assetHold(current.role, current.document)),
     skipBaseWait: () => {
       baseWait?.skip()

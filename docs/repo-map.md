@@ -11,8 +11,8 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 Showing 50 of 1166, most imported first.
 
-- `present` (function) packages/shared/src/present.ts, 290 files
-- `now` (function) packages/shared/src/clock.ts, 130 files
+- `present` (function) packages/shared/src/present.ts, 292 files
+- `now` (function) packages/shared/src/clock.ts, 131 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 107 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 96 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 87 files
@@ -54,12 +54,12 @@ Showing 50 of 1166, most imported first.
 - `SignedProfile` (interface) packages/shared/src/types/published.ts, 17 files
 - `labelOf` (function) packages/shared/src/row-text.ts, 17 files
 - `ValuesMode` (type) packages/shared/src/types/block.ts, 16 files
+- `DocumentEntry` (interface) packages/shared/src/document.ts, 15 files
 - `ERRORS` (const) packages/shared/src/formula/values.ts, 15 files
 - `canonicalTagName` (function) packages/shared/src/tag-name.ts, 15 files
 - `FormulaResult` (type) packages/shared/src/types/formula.ts, 14 files
 - `QUOTE_KIND` (const) packages/shared/src/types/block.ts, 14 files
 - `calendarLabel` (function) packages/shared/src/calendar-names.ts, 14 files
-- `DocumentEntry` (interface) packages/shared/src/document.ts, 13 files
 - `Emphasis` (type) packages/shared/src/org-code.ts, 13 files
 
 ## packages/org
@@ -67,7 +67,7 @@ Showing 50 of 1166, most imported first.
 Showing 40 of 146, most imported first.
 
 - `flattenOrgLabel` (function) packages/org/src/links.ts, 22 files
-- `SHARED_BLOCK_ID` (const) packages/org/src/types.ts, 19 files
+- `SHARED_BLOCK_ID` (const) packages/org/src/types.ts, 20 files
 - `HOME_FILE` (const) packages/org/src/folder.ts, 11 files
 - `OrgBlock` (interface) packages/org/src/types.ts, 11 files
 - `namedByLayout` (function) packages/org/src/folder.ts, 11 files
@@ -204,9 +204,9 @@ Showing 10 of 10, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2235, most imported first.
+Showing 60 of 2249, most imported first.
 
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 178 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 179 files
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 173 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 62 files
 - `assertNotShared` (function) packages/desktop/electron/main/services/shared-guard.ts, 20 files
@@ -218,10 +218,10 @@ Showing 60 of 2235, most imported first.
 - `isCalendarBlock` (function) packages/desktop/electron/main/services/calendar-blocks.ts, 15 files
 - `stripOrgLinks` (function) packages/desktop/electron/main/services/org-links.ts, 15 files
 - `readOrgFileRecords` (function) packages/desktop/electron/main/org-file-state.ts, 14 files
+- `Loro` (type) packages/desktop/electron/main/document/loro.ts, 13 files
 - `auditScope` (function) packages/desktop/electron/main/audit.ts, 13 files
 - `quoteIdent` (function) packages/desktop/electron/main/db/sql.ts, 13 files
 - `DocumentFolder` (class) packages/desktop/electron/main/document/folder.ts, 12 files
-- `Loro` (type) packages/desktop/electron/main/document/loro.ts, 12 files
 - `blockLabel` (function) packages/desktop/electron/main/services/code-blocks.ts, 12 files
 - `readIndexZone` (function) packages/desktop/electron/main/org-file-state.ts, 12 files
 - `Cell` (type) packages/desktop/electron/main/services/formula-cells.ts, 11 files
@@ -232,12 +232,12 @@ Showing 60 of 2235, most imported first.
 - `readNames` (function) packages/desktop/electron/main/services/names.ts, 11 files
 - `reconcileLibraryFiling` (function) packages/desktop/electron/main/services/library-filing.ts, 11 files
 - `runSteps` (function) packages/desktop/electron/main/services/write-line.ts, 11 files
+- `trashBlock` (function) packages/desktop/electron/main/services/trash.ts, 11 files
 - `updateBlock` (function) packages/desktop/electron/main/services/block-edits.ts, 11 files
 - `DB_FILENAME` (const) packages/desktop/electron/main/db/index.ts, 10 files
 - `fieldRowId` (function) packages/desktop/electron/main/services/tag-fields.ts, 10 files
 - `getSearchQuery` (function) packages/desktop/electron/main/services/search-queries.ts, 10 files
 - `settleTrashHeld` (function) packages/desktop/electron/main/services/trash-held.ts, 10 files
-- `trashBlock` (function) packages/desktop/electron/main/services/trash.ts, 10 files
 - `PreferenceStore` (interface) packages/desktop/electron/main/preferences.ts, 9 files
 - `RowHash` (type) packages/desktop/electron/main/services/formula-columns.ts, 9 files
 - `blobId` (function) packages/desktop/electron/main/org-file-state.ts, 9 files
@@ -263,13 +263,13 @@ Showing 60 of 2235, most imported first.
 - `getTagContainer` (function) packages/desktop/electron/main/services/tag-blocks.ts, 8 files
 - `settleCalendarTags` (function) packages/desktop/electron/main/services/calendar-tags.ts, 8 files
 - `soleLinkTarget` (function) packages/desktop/electron/main/services/canonical.ts, 8 files
+- `BlockRecord` (interface) packages/desktop/electron/main/document/reader.ts, 7 files
 - `CELL_FORMULA` (const) packages/desktop/electron/main/services/formula-cells.ts, 7 files
 - `IndexFiles` (class) packages/desktop/electron/main/org-sync/file-scope.ts, 7 files
-- `OrgFileRecord` (interface) packages/desktop/electron/main/org-file-state.ts, 7 files
 
 ## packages/desktop/src
 
-Showing 60 of 2364, most imported first.
+Showing 60 of 2366, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 161 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 66 files

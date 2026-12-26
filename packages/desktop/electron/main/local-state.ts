@@ -1,5 +1,5 @@
 // What a load can't rebuild, carried through a rebuild of the index (A2, V2, EA4, EA13, EA14d): the
-// graph's places, image widths, covers' places, the settings and the record of the folder's files; and, through the
+// graph's places, image widths, covers' places, the settings, the shared nodes' rooms and the record of the folder's files; and, through the
 // swap behind the window, the session's own calendar days. Moved out of `open-workspace.ts`
 // (docs/plans/open-workspace-split.md).
 
@@ -43,6 +43,19 @@ export interface LocalState extends LocalCopies {
   blocks?: readonly string[]
   /** Whether it held an edit the files lack (`org_file_state.dirty`), as a crash within a second of a write leaves it. */
   dirty?: boolean
+  /**
+   * The shared nodes' rooms (`shared_rooms`, docs/plans/shared-node.md, D9, D11): the workspace's document keeps them, and a
+   * computer that doesn't write the files may hold one whose manifest the folder lacks still. None from an index made before them.
+   */
+  rooms?: RoomRow[]
+}
+
+/** A shared node's room, as `shared_rooms` holds it. */
+interface RoomRow {
+  node_id: string
+  room: string
+  relay: string
+  opened_at: string
 }
 
 /** No old index, or one that can't be read: the folder's copies alone. */
@@ -62,6 +75,7 @@ export function readLocalState(db: Database): LocalState | null {
       orgFiles: readOrgFilesIfAny(db),
       blocks: db.prepare('SELECT id FROM blocks').pluck().all() as string[],
       dirty: readDirtyIfAny(db),
+      rooms: readRoomsIfAny(db),
     }
   } catch (err) {
     console.error('[startup] the old index could not be read; its graph positions and widths come from the folder alone:', err)
@@ -85,6 +99,19 @@ function readCoverPositionsIfAny(db: Database): LocalState['coverPositions'] {
 function readSettingsIfAny(db: Database): LocalState['settings'] {
   const has = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'workspace_settings'").pluck().get() !== undefined
   return has ? (db.prepare('SELECT key, value, updated_at FROM workspace_settings').all() as LocalState['settings']) : []
+}
+
+/** The shared nodes' rooms an index keeps, when it is one that keeps them (migration v72). */
+function readRoomsIfAny(db: Database): RoomRow[] {
+  const has = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'shared_rooms'").pluck().get() !== undefined
+  return has ? (db.prepare('SELECT node_id, room, relay, opened_at FROM shared_rooms').all() as RoomRow[]) : []
+}
+
+/** `rooms` written into `db`, in place of what it holds. */
+function keepRooms(db: Database, rooms: readonly RoomRow[]): void {
+  db.prepare('DELETE FROM shared_rooms').run()
+  const room = db.prepare('INSERT INTO shared_rooms (node_id, room, relay, opened_at) VALUES (?, ?, ?, ?)')
+  for (const r of rooms) room.run(r.node_id, r.room, r.relay, r.opened_at)
 }
 
 /** The files an index held back, when it is one that keeps them (EA13b). */
@@ -203,6 +230,7 @@ export function buildIndex(dir: string, name: string, content: string, load: (db
       for (const r of local.coverPositions) cover.run(r.block_id, r.path, r.y, r.updated_at)
       const setting = db.prepare('INSERT OR IGNORE INTO workspace_settings (key, value, updated_at) VALUES (?, ?, ?)')
       for (const r of local.settings) setting.run(r.key, r.value, r.updated_at)
+      keepRooms(db, local.rooms ?? [])
     })()
     db.pragma('foreign_keys = ON')
     load(db, content)
@@ -222,7 +250,7 @@ export function buildIndex(dir: string, name: string, content: string, load: (db
 
 /**
  * What a load can't rebuild, carried from the index `from` into `db`, one
- * built from the files: graph positions and the layout's, image widths, covers' places, the
+ * built from the files: graph positions and the layout's, image widths, covers' places, the shared nodes' rooms, the
  * records of the folder's files (the `.aleph` copies and the org files) and
  * the calendar's own days, as `from` holds them now. The rebuild behind the
  * window's swap (EA11, §2); the places' ids came with the build, and its
@@ -235,6 +263,7 @@ export function carryLocalState(db: Database, from: Database): void {
   const widths = from.prepare('SELECT block_id, path, width, updated_at FROM asset_widths').all() as LocalState['assetWidths']
   const covers = readCoverPositionsIfAny(from)
   const settings = readSettingsIfAny(from)
+  const rooms = readRoomsIfAny(from)
   const records = readRecords(from)
   // What the folder's org files hold, which a render is compared with: a fresh index has none, and its first save wrote every file (#100).
   const orgFiles = from.prepare('SELECT path, blob, size, mtime_ms FROM org_files').raw().all() as unknown[][]
@@ -256,6 +285,7 @@ export function carryLocalState(db: Database, from: Database): void {
       db.prepare('DELETE FROM workspace_settings').run()
       const setting = db.prepare('INSERT INTO workspace_settings (key, value, updated_at) VALUES (?, ?, ?)')
       for (const r of settings) setting.run(r.key, r.value, r.updated_at)
+      keepRooms(db, rooms)
       for (const [name, r] of records) recordFile(db, name, r.sha256, r.writtenAt)
       db.prepare('DELETE FROM org_files').run()
       const orgFile = db.prepare('INSERT INTO org_files (path, blob, size, mtime_ms) VALUES (?, ?, ?, ?)')

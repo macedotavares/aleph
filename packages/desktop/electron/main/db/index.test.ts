@@ -10,6 +10,7 @@ import { INDEX_VERSION, IndexVersionMismatch, openDatabase } from './index.js'
 import { v51 } from './migrations/v51.js'
 import { v68 } from './migrations/v68.js'
 import { v71 } from './migrations/v71.js'
+import { v72 } from './migrations/v72.js'
 
 function withDir<T>(fn: (dir: string) => T): T {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-index-'))
@@ -136,6 +137,33 @@ describe('v71, the shared nodes and their blocks', () => {
       expect(db.prepare('SELECT * FROM shared_nodes').all()).toEqual([{ node_id: 'n1', relay: null, role: null, owner: null, opened_at: null, state: 'found' }])
       db.prepare("INSERT INTO shared_blocks (block_id, node_id) VALUES ('b1', 'n1'), ('n1', 'n1')").run()
       expect(db.prepare("SELECT block_id FROM shared_blocks WHERE node_id = 'n1' ORDER BY 1").pluck().all()).toEqual(['b1', 'n1'])
+      db.close()
+    })
+  })
+})
+// A shared node's room, which a person's computers tell each other of (docs/plans/shared-node.md, D9, D11): v72 moves the
+// relay and the opening time out of `shared_nodes` into `shared_rooms`, beside the room's key.
+describe('v72, the shared nodes’ rooms', () => {
+  it('makes the rooms’ table and leaves each shared node its role, its owner and its state', () => {
+    withDir((dir) => {
+      const db = openDatabase(dir)
+      db.exec('DROP TABLE shared_blocks; DROP TABLE shared_nodes; DROP TABLE shared_rooms;')
+      db.transaction(() => {
+        v71(db)
+      })()
+      db.prepare(
+        "INSERT INTO shared_nodes (node_id, relay, role, owner, opened_at, state) VALUES ('n1', 'wss://relay.example', 'edit', 'o1', '2026-12-23T10:15:00Z', 'open')",
+      ).run()
+      db.transaction(() => {
+        v72(db)
+      })()
+      expect(db.prepare('SELECT * FROM shared_nodes').all()).toEqual([{ node_id: 'n1', role: 'edit', owner: 'o1', state: 'open' }])
+      // The room's key was never in the index: the next open reads it from the manifest, and a live node writes it.
+      expect(db.prepare('SELECT COUNT(*) FROM shared_rooms').pluck().get()).toBe(0)
+      db.prepare("INSERT INTO shared_rooms (node_id, room, relay, opened_at) VALUES ('n1', 'k1', 'wss://relay.example', '2026-12-23T10:15:00Z')").run()
+      expect(() =>
+        db.prepare("INSERT INTO shared_rooms (node_id, room, relay, opened_at) VALUES ('n1', 'k2', 'wss://other.example', '2026-12-24T10:15:00Z')").run(),
+      ).toThrow(/UNIQUE/u)
       db.close()
     })
   })

@@ -99,3 +99,32 @@ export function sharedAmong(db: Database, ids: readonly string[]): Map<string, s
   }
   return out
 }
+
+/**
+ * A shared node's room as the index holds it (`shared_rooms`): the key the
+ * room is named for, its relay's address and when it was opened. It is what
+ * `.aleph/shared/<node>.json` holds in the folder, and the workspace's
+ * document keeps it, so a person's other computers learn of the node from it
+ * (docs/plans/shared-node.md, D9, D11).
+ */
+export interface SharedRoom {
+  room: string
+  relay: string
+  openedAt: string
+}
+
+/** The room of the shared node `nodeId`, or null where the index holds none. */
+export function sharedRoomOf(db: Database, nodeId: string): SharedRoom | null {
+  const row = statement(db, 'SELECT room, relay, opened_at AS openedAt FROM shared_rooms WHERE node_id = ?').get(nodeId) as SharedRoom | undefined
+  return row ?? null
+}
+
+/** The room of the shared node `nodeId` written where the index holds none, or another. */
+export function setSharedRoom(db: Database, nodeId: string, room: SharedRoom): void {
+  statement(
+    db,
+    `INSERT INTO shared_rooms (node_id, room, relay, opened_at) VALUES (@node, @room, @relay, @openedAt)
+     ON CONFLICT(node_id) DO UPDATE SET room = excluded.room, relay = excluded.relay, opened_at = excluded.opened_at
+     WHERE room IS NOT excluded.room OR relay IS NOT excluded.relay OR opened_at IS NOT excluded.opened_at`,
+  ).run({ node: nodeId, ...room })
+}

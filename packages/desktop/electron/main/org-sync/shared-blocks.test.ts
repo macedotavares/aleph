@@ -6,7 +6,7 @@
 // with no shared node loads and saves as it did.
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
@@ -16,7 +16,7 @@ import { openDatabase } from '../db/index.js'
 import { updateBlock } from '../services/block-edits.js'
 import type { Ctx } from '../services/context.js'
 import { moveHomeToShared } from '../services/shared-home.js'
-import { settleSharedNodes } from '../sharing/manifest.js'
+import { foundNodes, settleSharedNodes, writeManifests } from '../sharing/manifest.js'
 import { renderFiles } from './file-scope.js'
 import { stubLinksToGone } from './links-to-gone.js'
 import { loadWorkspace } from './load.js'
@@ -210,7 +210,7 @@ describe('a link a shared row holds to a block the folder lacks (D10)', () => {
 })
 
 describe('the shared nodes an open lists', () => {
-  it('gives each shared node a row, with the relay and the time its manifest names', () => {
+  it('gives each shared node a row, and its room as its manifest names it', () => {
     load(db, splitText(PRIVATE, ZONE))
     const folder = join(dir, 'folder')
     mkdirSync(join(folder, '.aleph', 'shared'), { recursive: true })
@@ -219,21 +219,43 @@ describe('the shared nodes an open lists', () => {
     moveHomeToShared(ctx, TRIP)
     db.prepare('DELETE FROM shared_nodes').run()
     settleSharedNodes(db, folder)
-    expect(db.prepare('SELECT * FROM shared_nodes').all()).toEqual([{ node_id: TRIP, relay: null, role: null, owner: null, opened_at: null, state: 'found' }])
+    expect(db.prepare('SELECT * FROM shared_nodes').all()).toEqual([{ node_id: TRIP, role: null, owner: null, state: 'found' }])
+    expect(db.prepare('SELECT COUNT(*) FROM shared_rooms').pluck().get()).toBe(0)
+    expect(foundNodes(db)).toEqual([])
     writeFileSync(
       join(folder, '.aleph', 'shared', `${TRIP}.json`),
       JSON.stringify({ v: 1, node: 'ab'.repeat(32), relay: 'wss://relay.example', opened_at: '2026-12-23T10:15:00Z' }),
     )
     settleSharedNodes(db, folder)
-    expect(db.prepare('SELECT relay, opened_at, state FROM shared_nodes WHERE node_id = ?').get(TRIP)).toEqual({
-      relay: 'wss://relay.example',
-      opened_at: '2026-12-23T10:15:00Z',
-      state: 'found',
-    })
+    expect(db.prepare('SELECT * FROM shared_rooms').all()).toEqual([
+      { node_id: TRIP, room: 'ab'.repeat(32), relay: 'wss://relay.example', opened_at: '2026-12-23T10:15:00Z' },
+    ])
+    expect(db.prepare('SELECT state FROM shared_nodes WHERE node_id = ?').pluck().get(TRIP)).toBe('found')
+    expect(foundNodes(db)).toEqual([{ node: TRIP, room: 'ab'.repeat(32), relay: 'wss://relay.example' }])
     // A manifest that doesn't read leaves the row as it is.
     writeFileSync(join(folder, '.aleph', 'shared', `${TRIP}.json`), '{ "v": 2 }')
     settleSharedNodes(db, folder)
-    expect(db.prepare('SELECT relay FROM shared_nodes WHERE node_id = ?').pluck().get(TRIP)).toBe('wss://relay.example')
+    expect(db.prepare('SELECT relay FROM shared_rooms WHERE node_id = ?').pluck().get(TRIP)).toBe('wss://relay.example')
+  })
+
+  it('writes each manifest from its room where this computer writes the files, once, and never where another does', () => {
+    load(db, splitText(PRIVATE, ZONE))
+    const folder = join(dir, 'folder')
+    const path = join(folder, '.aleph', 'shared', `${TRIP}.json`)
+    // A folder that holds `home.org` is a workspace: a manifest is written into no other.
+    mkdirSync(folder, { recursive: true })
+    writeFileSync(join(folder, 'home.org'), '')
+    moveHomeToShared(ctx, TRIP, { room: 'cd'.repeat(32), relay: 'wss://relay.example', openedAt: '2026-12-23T10:15:00Z' })
+    const written = new Set<string>()
+    writeManifests(db, folder, false, written)
+    expect(existsSync(path)).toBe(false)
+    expect(written.size).toBe(0)
+    writeManifests(db, folder, true, written)
+    expect(JSON.parse(readFileSync(path, 'utf8'))).toEqual({ v: 1, node: 'cd'.repeat(32), relay: 'wss://relay.example', opened_at: '2026-12-23T10:15:00Z' })
+    // The file is read no more once it holds the row.
+    rmSync(path)
+    writeManifests(db, folder, true, written)
+    expect(existsSync(path)).toBe(false)
   })
 })
 

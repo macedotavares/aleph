@@ -15,15 +15,19 @@
 // shared form exactly (`roundTrips`): a text that doesn't would be written
 // back changed, so its record carries no text and no member edits it.
 
+import { randomUUID } from 'node:crypto'
 import type { Database } from 'better-sqlite3'
-import { generateKeyBetween, roundTrips, type BlockKind, type DocumentEntry, type LabelOf } from '@aleph/shared'
+import { generateKeyBetween, generateNKeysBetween, now as clockNow, present, roundTrips, type BlockKind, type DocumentEntry, type LabelOf } from '@aleph/shared'
+import { sharedRoomOf, type SharedRoom } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
+import { fillSharedBlocks } from '../org-sync/shared-blocks.js'
 import { createBlock, updateBlock } from '../services/block-edits.js'
 import { getOrCreateToday } from '../services/calendar-dates.js'
 import type { Ctx } from '../services/context.js'
 import { positionAfterLast } from '../services/positions.js'
 import { setBlockKind } from '../services/search.js'
-import { moveHomeToSharedSteps } from '../services/shared-home.js'
+import { moveHomeToSharedSteps, sharedHomePlace } from '../services/shared-home.js'
+import { trashBlock } from '../services/trash.js'
 import { runSteps } from '../services/write-line.js'
 import { labelsOf } from './projection.js'
 import type { SeedRow, SharedDocument } from './shared-document.js'
@@ -106,18 +110,30 @@ function makeRow(ctx: Ctx, document: SharedDocument, labelOf: LabelOf, at: { id:
  * Makes a joined node's rows in the index from its document (D34): the node
  * as the last row of today's page, each row under it in its list's order,
  * then the node's home moved to the Shared node, which leaves a link line on
- * the day. A row the document marks `r`, whose heading lives in another
- * member's workspace, is passed over. As a large write's steps
- * (`../services/write-line.ts`): a place to pause after each row, which gives
- * how many are made. The rows made, the node first, each with the text the
- * index holds of it. The caller runs it with the guard lifted, in one
- * transaction.
+ * the day, and its room written with the move. A row the document marks `r`,
+ * whose heading lives in another member's workspace, is passed over.
+ *
+ * A node whose room the index holds already was joined or shared on another
+ * of this person's computers, and the workspace's document named it here
+ * (`shared_rooms`): it is made under the Shared node and given no place on
+ * today's page, since its places in the outline are entries of the
+ * workspace's document, which wait for the block and are read again once it
+ * is made (`NodeHost.placed`).
+ *
+ * As a large write's steps (`../services/write-line.ts`): a place to pause
+ * after each row, which gives how many are made. The rows made, the node
+ * first, each with the text the index holds of it. The caller runs it with
+ * the guard lifted, in one transaction.
  */
-export function* makeRowsSteps(ctx: Ctx, document: SharedDocument, nodeId: string): Generator<number, Map<string, string>, void> {
+export function* makeRowsSteps(ctx: Ctx, document: SharedDocument, nodeId: string, room: SharedRoom): Generator<number, Map<string, string>, void> {
   const labelOf = labelsOf(ctx.db)
-  const { dayId } = getOrCreateToday(ctx)
+  const named = sharedRoomOf(ctx.db, nodeId) !== null
+  const day = (): { parent: string; position: string } => {
+    const { dayId } = getOrCreateToday(ctx)
+    return { parent: dayId, position: positionAfterLast(ctx.db, dayId) }
+  }
   const made = new Map<string, string>()
-  made.set(nodeId, makeRow(ctx, document, labelOf, { id: nodeId, parent: dayId, position: positionAfterLast(ctx.db, dayId) }))
+  made.set(nodeId, makeRow(ctx, document, labelOf, { id: nodeId, ...(named ? sharedHomePlace(ctx, nodeId) : day()) }))
   // The map grows as the rows are made: each row's children follow the rows before it.
   for (const parent of made.keys()) {
     let last: string | null = null
@@ -129,12 +145,140 @@ export function* makeRowsSteps(ctx: Ctx, document: SharedDocument, nodeId: strin
     }
   }
   // The move has no count of its own: each of its pauses says the rows are made.
-  const move = moveHomeToSharedSteps(ctx, nodeId)
+  const move = moveHomeToSharedSteps(ctx, nodeId, room)
   while (move.next().done !== true) yield made.size
   return made
 }
 
 /** `makeRowsSteps` in one go, inside one turn of the write line: a node of few rows. */
-export function makeRows(ctx: Ctx, document: SharedDocument, nodeId: string): Map<string, string> {
-  return ctx.db.transaction(() => runSteps(makeRowsSteps(ctx, document, nodeId)))()
+export function makeRows(ctx: Ctx, document: SharedDocument, nodeId: string, room: SharedRoom): Map<string, string> {
+  return ctx.db.transaction(() => runSteps(makeRowsSteps(ctx, document, nodeId, room)))()
+}
+
+/** A place of a row under its parent, as the index holds it. */
+interface Place {
+  id: string
+  block_id: string
+  position: string
+}
+
+/**
+ * The rows this index holds of a shared node brought in line with the node's
+ * document, list by list, when the document first arrives on a computer that
+ * held the node already (docs/plans/shared-node.md, D11, as built): one of
+ * the person's other computers, which kept the rows it had when the
+ * workspace's document named the node as shared. Where a list reads as the
+ * document's, nothing is written, which is every list unless rows were added,
+ * taken away or moved on the sharing computer in the stretch of its log this
+ * computer took together with the share.
+ *
+ * In a list that differs: a row the document holds and the index doesn't is
+ * made from its record. A row of the node the index holds and the document
+ * doesn't was taken away before the share, and goes to the Trash, where the
+ * person finds it if this computer had it for another reason. A link line the
+ * document doesn't list goes, one it lists whose block the index holds is
+ * placed, and the list takes the document's order. The rows made, each with
+ * the text the index holds of it. The caller runs it with the guard lifted.
+ */
+export function settleRows(ctx: Ctx, document: SharedDocument, nodeId: string): Map<string, string> {
+  const { db } = ctx
+  return db.transaction(() => {
+    const labelOf = labelsOf(db)
+    const holds = statement(db, 'SELECT 1 FROM blocks WHERE id = ?')
+    const places = statement(db, 'SELECT id, block_id, position FROM placements WHERE parent_id = ? ORDER BY position, rowid')
+    const made = new Map<string, string>()
+    const gone: string[] = []
+    let wrote = false
+    // The document's own rows, the node first: each list's rows join the walk as it is read.
+    const own = new Set<string>([nodeId])
+    for (const parent of own) {
+      const target = listedUnder(document, parent, own, (id) => holds.get(id) !== undefined)
+      const held = places.all(parent) as Place[]
+      if (held.length === target.length && held.every((place, i) => place.block_id === target[i]?.b)) continue
+      wrote = true
+      gone.push(...writeListAs(ctx, { document, nodeId, labelOf }, { parent, target, held }, made))
+    }
+    for (const id of gone) trashBlock(ctx, id)
+    if (wrote) {
+      fillSharedBlocks(db)
+      ctx.requestOrgSync()
+    }
+    return made
+  })()
+}
+
+/** A row the document lists under a parent: its block, and whether it is a link line there. */
+interface Listed {
+  b: string
+  link: boolean
+}
+
+/**
+ * The rows the document lists under `parent`, each once. The document's own rows there join `own`. A link line to a
+ * block this index doesn't hold is another member's, drawn by nothing here yet, and is left out.
+ */
+function listedUnder(document: SharedDocument, parent: string, own: Set<string>, holds: (id: string) => boolean): Listed[] {
+  const target: Listed[] = []
+  const listed = new Set<string>()
+  for (const entry of document.children(parent)) {
+    if (listed.has(entry.b)) continue
+    const link = entry.r === 1 || !document.has(entry.b) || own.has(entry.b)
+    if (link && !holds(entry.b)) continue
+    if (!link) own.add(entry.b)
+    listed.add(entry.b)
+    target.push({ b: entry.b, link })
+  }
+  return target
+}
+
+/**
+ * One list of the index written as the document holds it: `held`, the places under `parent`, brought to `target`.
+ * The rows made go into `made`. The rows of the node that the document holds nowhere, for the caller to take to the
+ * Trash once every list is written.
+ */
+function writeListAs(
+  ctx: Ctx,
+  from: { document: SharedDocument; nodeId: string; labelOf: LabelOf },
+  list: { parent: string; target: readonly Listed[]; held: readonly Place[] },
+  made: Map<string, string>,
+): string[] {
+  const { db } = ctx
+  const { document, nodeId, labelOf } = from
+  const { parent, target, held } = list
+  const holds = statement(db, 'SELECT 1 FROM blocks WHERE id = ?')
+  const within = statement(db, 'SELECT id FROM placements WHERE block_id = ? AND parent_id IN (SELECT block_id FROM shared_blocks WHERE node_id = ?)', {
+    pluck: true,
+  })
+  const ownHere = statement(db, 'SELECT 1 FROM shared_blocks WHERE block_id = ? AND node_id = ?')
+  const unplace = statement(db, 'DELETE FROM placements WHERE id = ?')
+  const gone: string[] = []
+  const listed = new Set(target.map((row) => row.b))
+  for (const place of held) {
+    if (listed.has(place.block_id)) continue
+    // A row of the node the document holds elsewhere moves with that list's write; one it holds nowhere goes to the Trash.
+    if (ownHere.get(place.block_id, nodeId) !== undefined && !document.has(place.block_id)) gone.push(place.block_id)
+    else unplace.run(place.id)
+  }
+  const byBlock = new Map(held.map((place) => [place.block_id, place]))
+  const keys = generateNKeysBetween(null, null, target.length)
+  target.forEach(({ b, link }, i) => {
+    const position = present(keys[i])
+    const had = byBlock.get(b)
+    if (had !== undefined) {
+      if (had.position !== position) statement(db, 'UPDATE placements SET position = ? WHERE id = ?').run(position, had.id)
+    } else if (holds.get(b) === undefined) {
+      made.set(b, makeRow(ctx, document, labelOf, { id: b, parent, position }))
+    } else {
+      // A row of the node that stood under another of its rows moves here; a link line is added.
+      if (!link) for (const id of within.all(b, nodeId) as string[]) unplace.run(id)
+      statement(db, 'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)').run(
+        randomUUID(),
+        b,
+        parent,
+        position,
+        clockNow(),
+      )
+    }
+  })
+  return gone
 }

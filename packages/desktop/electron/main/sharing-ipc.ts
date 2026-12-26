@@ -31,6 +31,7 @@ import type { Actor } from './identity/actor.js'
 import type { Ctx } from './services/context.js'
 import { sharingOn } from './sharing/gate.js'
 import type { SystemSignals } from './sharing/line-watch.js'
+import { onRoomsTaken } from './sharing/manifest.js'
 import { SharingService, type SharingEvent } from './sharing/service.js'
 import { withNames } from './sharing-names.js'
 import type { WorkspaceJobs } from './workspace-jobs.js'
@@ -72,6 +73,8 @@ export interface SharingStart {
   workspaceFolder: () => string | null
   /** Whether this computer writes the folder's files now (the session's `writesFiles`). */
   writesFiles: () => boolean
+  /** The session's `takeSoon`: a node the workspace's document names was made in the index. */
+  placed?: () => void
   /** `asWindow(NO_WINDOW, fn)` of `ipc/graph-changed.ts`. */
   asNoWindow: <T>(fn: () => T) => T
   /** `notifyGraphChanged` of `ipc/graph-changed.ts`. */
@@ -135,6 +138,7 @@ function register(options: SharingStart): void {
   act('sharing:set-name', (s, [name]) => s.setName(String(name)))
   act('sharing:set-relay', (_s, [url]) => Promise.resolve(setRelay(options, url)))
   route<SharedNodeDetails[]>('sharing:nodes', [], async (s) => withNames(s, await s.nodes()))
+  route<string[]>('sharing:awaited', [], (s) => s.awaited())
   route<SharingResult<{ online: boolean }>>(
     'sharing:reach',
     UNAVAILABLE,
@@ -225,6 +229,7 @@ export function startSharing(options: SharingStart): void {
       getCtx: options.getCtx,
       folder: options.workspaceFolder,
       writesFiles: options.writesFiles,
+      ...(options.placed === undefined ? {} : { placed: options.placed }),
       relayUrl: () => relayOf(options.env, options.savedRelay?.read() ?? null),
       asNoWindow: options.asNoWindow,
       announce: options.announce,
@@ -235,6 +240,8 @@ export function startSharing(options: SharingStart): void {
       },
     })
     running = service
+    // A room another of the person's computers named reached the index: the service follows it.
+    onRoomsTaken(settleSharing)
     settleSharing()
   }
   register(options)

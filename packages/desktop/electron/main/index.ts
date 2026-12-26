@@ -538,6 +538,9 @@ function bootstrap(): void {
       return open.status === 'ready' ? open.dir : null
     },
     writesFiles: () => current.writesFiles(),
+    placed: () => {
+      current.takeSoon()
+    },
     // No window of the app's (a window's id is never negative): each window reads again what it shows, and the write moves no role.
     asNoWindow: (fn) => asWindow(-1, fn),
     announce: notifyGraphChanged,

@@ -22,6 +22,7 @@ const details: SharedNodeDetails[] = [
       { person: bea.key, role: 'edit' },
     ],
     you: ana.key,
+    keyed: true,
     invitations: [],
     unsent: 0,
   },

@@ -36,7 +36,8 @@ import { settleStoredSources } from '../services/tag-fields.js'
 import { copyNote, keepTextCopy } from '../services/text-copy.js'
 import { settleTrashHeld } from '../services/trash-held.js'
 import { SETTINGS, SETTINGS_BY_TABLE, ownerOf } from './reader.js'
-import { Applier, DocumentSide, nameChanges, noNames, type Applied, type DocumentNames } from './applier.js'
+import { Applier, nameChanges, noNames, type Applied, type DocumentNames } from './applier.js'
+import { DocumentSide } from './document-side.js'
 import { deviceIdentity, newPeer, type DeviceIdentity } from './device.js'
 import { DocumentFolder, PACK_BUCKETS, roleFacts, type BaseManifest, type DeviceFile, type DocumentRecord, type LogFile, LOGS_KEPT_MS } from './folder.js'
 import { foldRecords } from './fold-log.js'
@@ -1030,7 +1031,7 @@ export class WorkspaceDocument {
   /** The next `t.part` ids of the take applied into the index: one transaction. */
   private applyPart(t: Landing): void {
     const names = noNames()
-    let n = 0
+    let n = this.applier.roomsFirst(t.settings, names)
     for (const id of t.records) {
       if (n >= t.part) break
       names.records.add(id)

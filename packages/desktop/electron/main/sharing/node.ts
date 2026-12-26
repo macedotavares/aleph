@@ -21,7 +21,7 @@ import type { Actor } from '../identity/actor.js'
 import type { Ctx } from '../services/context.js'
 import type { WorkspaceJobs } from '../workspace-jobs.js'
 import { checkAndOpen, controlOf, Rosters, type TakenRecord } from './envelope.js'
-import { setSharedNode, writeManifest } from './manifest.js'
+import { setSharedNode } from './manifest.js'
 import { writeNodeKeys, writeNodeState, type NodeKeys, type NodeState } from './node-store.js'
 import { Projection } from './projection.js'
 import { CheckpointAway } from './checkpoint-away.js'
@@ -44,8 +44,10 @@ export interface NodeHost {
   wait: Wait
   /** The open workspace's context. */
   ctx: () => Ctx
-  folder: () => string
-  writesFiles: () => boolean
+  /** The manifests the index's rooms name are written, where this computer writes the folder's files (D11). */
+  manifests: () => void
+  /** A node the workspace's document named was made in the index: its places in the outline, which waited for the block, are read again. */
+  placed: () => void
   asNoWindow: <T>(fn: () => T) => T
   announce: () => void
   touched: () => Touched
@@ -87,8 +89,6 @@ export class LiveNode {
   private readonly held: HeldRecord[] = []
   /** The highest record number the relay named to this computer, taken or not. */
   seen: number
-  /** Whether the manifest in the folder holds what the state says. */
-  manifested = false
   /** The relay refused a checkpoint for a reason another try meets again: none is written until the next start. */
   checkpointRefused = false
   /** A join's rows could not be made in this run: the next start tries again (`join.ts`). */
@@ -266,24 +266,23 @@ export class LiveNode {
     this.host.emit({ kind: 'changed' })
   }
 
-  /** The node's row in the index and its manifest in the folder, once the index holds its rows. */
+  /**
+   * The node's rows in the index, once the index holds its rows: this computer's own (`shared_nodes`), and its room
+   * (`shared_rooms`), from which the computer that writes the files writes the manifest (`manifest.ts`).
+   */
   settleIndex(): void {
     const { state } = this
     if (state.stage !== 'open') return
-    setSharedNode(this.host.ctx().db, { node: state.node, relay: state.relay, role: state.role, owner: state.owner, openedAt: state.opened_at, state: 'open' })
-    this.settleManifest()
-  }
-
-  /** The manifest written, where this computer writes the folder's files (D11) and hasn't written it yet. */
-  settleManifest(): void {
-    const { state } = this
-    if (this.manifested || state.stage !== 'open') return
-    this.manifested = writeManifest(
-      this.host.folder(),
-      state.node,
-      { v: 1, node: state.room, relay: state.relay, opened_at: state.opened_at },
-      this.host.writesFiles(),
-    )
+    setSharedNode(this.host.ctx().db, {
+      node: state.node,
+      room: state.room,
+      relay: state.relay,
+      role: state.role,
+      owner: state.owner,
+      openedAt: state.opened_at,
+      state: 'open',
+    })
+    this.host.manifests()
   }
 
   private async takeRecord(event: Extract<RelayEvent, { type: 'record' }>): Promise<void> {

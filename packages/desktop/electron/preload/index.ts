@@ -422,6 +422,7 @@ const api = {
   sharingSetName: (name: string): Promise<unknown> => ipcRenderer.invoke('sharing:set-name', name),
   sharingSetRelay: (url: string): Promise<unknown> => ipcRenderer.invoke('sharing:set-relay', url),
   sharingNodes: (): Promise<unknown> => ipcRenderer.invoke('sharing:nodes'),
+  sharingAwaited: (): Promise<unknown> => ipcRenderer.invoke('sharing:awaited'),
   sharingReach: (): Promise<unknown> => ipcRenderer.invoke('sharing:reach'),
   sharingUnreach: (): Promise<unknown> => ipcRenderer.invoke('sharing:unreach'),
   sharingShare: (nodeId: string): Promise<unknown> => ipcRenderer.invoke('sharing:share', nodeId),

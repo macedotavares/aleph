@@ -1,0 +1,398 @@
+// A person's other computer and a shared node, while both run (docs/plans/shared-node.md, D9, D11, D23, D26).
+// Two sessions over two copies of one folder with a sync service between them, as two of Ana's computers are,
+// each with its own app data and its own sharing service, and one relay over a real socket.
+//
+// A node shared on one computer reaches the other while it runs: the workspace's document carries the node's
+// room, so the other computer holds the node in its index, follows the room and, since Ana owns the node, reads
+// the node's key. The order the sync service brings the files in changes none of it. A node shared on the
+// computer that doesn't write the files reaches the one that does, which writes `shared/<id>.org` and the
+// manifest, and a third computer that opens a copy of the folder finds the room. A node Ana joined on one
+// computer reaches the other in the place the first gave it.
+//
+// Every name and every row is invented.
+
+import { createHash } from 'node:crypto'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { makeDeviceStatement, publicKeyOf } from '@aleph/identity'
+import { sharedFile } from '@aleph/org'
+import { LIBRARY_BLOCK_ID, present, type PublicKeyHex } from '@aleph/shared'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ana, anaDesktop, anaLaptop, bea, beaLaptop, type Device } from '../../../relay/src/test-support/parties.js'
+import { startTestRelay, type TestRelay } from '../../../relay/src/test-support/relay.js'
+import { FolderSync } from '../../test-support/folder-sync.js'
+import { waitUntil, watchArmed } from '../../test-support/session-waits.js'
+import type { Actor } from './identity/actor.js'
+import { asWindow } from './ipc/graph-changed.js'
+import { writeFolderText } from './org-sync/test-support.js'
+import { createBlock, updateBlock } from './services/block-edits.js'
+import { movePlacement } from './services/placement-edits.js'
+import { positionAfterLast } from './services/positions.js'
+import { trashBlock } from './services/trash.js'
+import { onRoomsTaken } from './sharing/manifest.js'
+import { SharingService } from './sharing/service.js'
+import {
+  EMPTY_WORKSPACE,
+  FERRY,
+  MAPS,
+  NOTES,
+  PACK,
+  TRIP,
+  TRIP_WORKSPACE,
+  heading,
+  member,
+  quickWait,
+  removeRoots,
+  testActor,
+  type Member,
+} from './sharing/test-support.js'
+import { webSocket } from './sharing/relay-client.js'
+import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
+
+vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
+
+/** A computer of Ana's: its session over its copy of the folder, and its sharing service, wired as the app wires them. */
+interface Computer {
+  session: WorkspaceSession
+  service: SharingService
+  dir: string
+  notes: string[]
+}
+
+let root: string
+let relay: TestRelay
+let sync: FolderSync | null = null
+const computers: Computer[] = []
+const listeners: Array<() => void> = []
+/** Another person's computers, each a sharing service over an index of its own, and their temporary folders. */
+const others: Member[] = []
+const roots: string[] = []
+
+beforeEach(async () => {
+  root = mkdtempSync(join(tmpdir(), 'aleph-shared-other-'))
+  relay = await startTestRelay()
+})
+
+afterEach(async () => {
+  sync?.stop()
+  sync = null
+  for (const stop of listeners.splice(0)) stop()
+  for (const one of computers.splice(0)) {
+    await one.service.stop()
+    one.session.close()
+  }
+  for (const one of others.splice(0)) await one.close()
+  await relay.close()
+  removeRoots(roots)
+  rmSync(root, { recursive: true, force: true })
+})
+
+const ctxOf = (one: Computer) => present(one.session.getCtx())
+/** Waits until `check` holds, and fails with `what` when it never does. */
+const until = (what: string, check: () => boolean, ms = 20_000) =>
+  waitUntil(check, ms, 25).catch(() => {
+    throw new Error(`timed out waiting until ${what}`)
+  })
+
+/** A computer over the copy of the folder in `dir`, signing as `device`. */
+async function computer(name: string, dir: string, device: Device, options: Parameters<typeof testActor>[3] = {}): Promise<Computer> {
+  const actor: Actor = testActor(ana, device, 'Ana Lima', options)
+  const notes: string[] = []
+  // The app settles its sharing service at each reload and at each change of the workspace's status (`index.ts`).
+  const settle = (): void => void service.settle()
+  const session = createWorkspaceSession(
+    join(root, `app-${name}`),
+    'build-1',
+    undefined,
+    settle,
+    undefined,
+    null,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    settle,
+  )
+  const service = new SharingService({
+    on: true,
+    actor: () => Promise.resolve(actor),
+    getCtx: () => session.getCtx(),
+    folder: () => (session.getStatus().status === 'ready' ? session.getStatus().dir : null),
+    writesFiles: () => session.writesFiles(),
+    relayUrl: () => relay.address,
+    asNoWindow: (fn) => asWindow(-1, fn),
+    announce: () => undefined,
+    emit: () => undefined,
+    dial: (url) => webSocket(url),
+    wait: quickWait,
+    log: (line) => notes.push(line),
+    placed: () => {
+      session.takeSoon()
+    },
+  })
+  // And when another computer's writes name a shared node's room (`sharing-ipc.ts`).
+  listeners.push(
+    onRoomsTaken((folder) => {
+      if (folder === dir) settle()
+    }),
+  )
+  session.open({ path: join(dir, 'home.org'), dir, status: 'ready' })
+  const made = { session, service, dir, notes }
+  computers.push(made)
+  await watchArmed(dir)
+  await service.settle()
+  return made
+}
+
+/** Whether `one` holds the node in its index as a shared node, with every row under it. */
+function holdsShared(one: Computer): boolean {
+  const { db } = ctxOf(one)
+  const shared = db.prepare('SELECT block_id FROM shared_blocks WHERE node_id = ? ORDER BY 1').pluck().all(TRIP) as string[]
+  return [TRIP, FERRY, PACK, MAPS].every((id) => shared.includes(id))
+}
+
+/** Whether `one` holds the node's key, and that it is the key the room is named for. */
+function holdsNodeKey(one: Computer, room: PublicKeyHex): boolean {
+  const seed = one.service.peek(TRIP)?.keys.node ?? null
+  return seed !== null && publicKeyOf(seed) === room
+}
+
+/** A third computer of Ana's, invented beside the relay's parties: its key, and Ana's statement that it signs as her. */
+const anaTablet: Device = (() => {
+  const seed = new Uint8Array(createHash('sha256').update('aleph desktop test device: the tablet', 'utf8').digest())
+  const key = publicKeyOf(seed)
+  return { seed, key, person: ana.key, proof: { device: key, statement: makeDeviceStatement(ana.seed, key, Date.parse('2026-12-01T09:00:00Z')) } }
+})()
+
+/** The rows `one` holds under `parent`, out of the Trash, in order, as their texts. */
+const under = (one: Computer, parent: string): string[] =>
+  ctxOf(one)
+    .db.prepare(
+      'SELECT b.content FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ? AND b.id NOT IN (SELECT block_id FROM trash) ORDER BY p.position, p.rowid',
+    )
+    .pluck()
+    .all(parent) as string[]
+/** The blocks of the shared node as `one` holds them, as their texts in order. */
+const sharedTexts = (one: Computer): string[] =>
+  ctxOf(one)
+    .db.prepare('SELECT b.content FROM shared_blocks s JOIN blocks b ON b.id = s.block_id WHERE s.node_id = ? ORDER BY b.content')
+    .pluck()
+    .all(TRIP) as string[]
+const addOn = (one: Computer, parent: string, words: string): string =>
+  asWindow(1, () => createBlock(ctxOf(one), words, null, parent, positionAfterLast(ctxOf(one).db, parent)).block.id)
+const moveOn = (one: Computer, id: string, parent: string): void => {
+  const place = ctxOf(one).db.prepare('SELECT id FROM placements WHERE block_id = ?').pluck().get(id) as string
+  asWindow(1, () => movePlacement(ctxOf(one), place, parent, positionAfterLast(ctxOf(one).db, parent)))
+}
+const text = (one: Computer, id: string) => ctxOf(one).db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id) as string | undefined
+const typeOn = (one: Computer, id: string, words: string) => asWindow(1, () => updateBlock(ctxOf(one), id, words, null))
+const manifest = (id: string) => join('.aleph', 'shared', `${id}.json`)
+
+/** What the sync service holds back while the first computer shares, each order released whole after the wait. */
+const ORDERS: ReadonlyArray<readonly [name: string, held: (path: string) => boolean]> = [
+  ['everything together', () => false],
+  ['the manifest last', (path) => path === manifest(TRIP).replaceAll('\\', '/')],
+  ['the manifest first', (path) => !path.startsWith('.aleph/shared/')],
+  ['the node’s file last', (path) => path === sharedFile(TRIP)],
+  ['the other computer’s log last', (path) => path.startsWith('.aleph/devices/')],
+]
+
+/** Two computers of Ana's over two copies of the folder: the desktop writes the files, and the laptop runs beside it. */
+async function twoComputers(
+  laptopHoldsPersonKey = false,
+  workspace = TRIP_WORKSPACE,
+): Promise<{ desktop: Computer; laptop: Computer; dirs: readonly [string, string] }> {
+  const dirs = [join(root, 'copy-a'), join(root, 'copy-b')] as const
+  for (const dir of dirs) mkdirSync(dir, { recursive: true })
+  writeFolderText(dirs[0], workspace)
+  sync = new FolderSync(dirs, 0, root)
+  sync.step()
+  const desktop = await computer('desktop', dirs[0], anaDesktop, { devices: () => [anaLaptop.key, anaTablet.key] })
+  sync.step()
+  sync.start()
+  const laptop = await computer('laptop', dirs[1], anaLaptop, { holdsPersonKey: laptopHoldsPersonKey, devices: () => [anaDesktop.key, anaTablet.key] })
+  // Ana types on the desktop, which makes it the computer that writes the files.
+  typeOn(desktop, NOTES, 'Notes for the trip')
+  await until('the desktop writes the files', () => desktop.session.writesFiles() && !laptop.session.writesFiles())
+  await until('the laptop holds what the desktop typed', () => text(laptop, NOTES) === 'Notes for the trip')
+  return { desktop, laptop, dirs }
+}
+
+describe('a node shared on one of a person’s computers while another runs', () => {
+  for (const [order, held] of ORDERS) {
+    it(`reaches the running computer, which follows the room and reads the node’s key: ${order}`, async () => {
+      const { desktop, laptop, dirs } = await twoComputers()
+      present(sync).held = held
+      expect(await desktop.service.share(TRIP)).toEqual({ ok: true })
+      const room = desktop.service.peek(TRIP)?.state.room ?? ''
+      // The desktop writes the node's file and its manifest, as the computer that writes the files.
+      await until(
+        'the desktop wrote the node’s file and its manifest',
+        () => existsSync(join(dirs[0], sharedFile(TRIP))) && existsSync(join(dirs[0], manifest(TRIP))),
+      )
+      await until('the relay holds the node’s rows', () => desktop.service.peek(TRIP)?.state.seeded === true)
+      // What the service held back crosses now.
+      const released = performance.now()
+      present(sync).held = () => false
+      await until('the laptop’s index holds the shared node', () => holdsShared(laptop))
+      await until('the laptop holds the node’s document', () => laptop.service.peek(TRIP)?.state.stage === 'open')
+      await until('the laptop holds the node’s key', () => holdsNodeKey(laptop, room))
+      const took = performance.now() - released
+      // The folder's poll is 5 s and the sync stand-in's step 0.1 s: the laptop holds the node well inside two polls.
+      expect(took).toBeLessThan(10_000)
+      expect((await laptop.service.nodes())[0]).toMatchObject({ node: TRIP, owner: ana.key, role: 'edit', opened: true })
+      expect(await laptop.service.joins()).toEqual([])
+      // Every row is there once, under the node, on both computers, and the laptop's copy of the folder holds both files.
+      for (const one of [desktop, laptop]) {
+        expect([TRIP, FERRY, PACK, MAPS].map((id) => text(one, id))).toEqual(['Trip plan', 'Book the ferry', 'Pack the maps', 'The harbour map'])
+        expect(ctxOf(one).db.prepare('SELECT count(*) FROM blocks WHERE content = ?').pluck().get('Book the ferry')).toBe(1)
+      }
+      await until('the laptop’s folder holds both files', () => existsSync(join(dirs[1], sharedFile(TRIP))) && existsSync(join(dirs[1], manifest(TRIP))))
+      expect(readFileSync(join(dirs[1], sharedFile(TRIP)), 'utf8')).toContain('Book the ferry')
+      expect(desktop.notes).toEqual([])
+      expect(laptop.notes).toEqual([])
+    }, 90_000)
+  }
+
+  it('takes the rows as they stood when the node was shared, when the edits before the share arrive with it', async () => {
+    const { desktop, laptop } = await twoComputers()
+    const old = addOn(desktop, TRIP, 'Last year’s plan')
+    const blank = addOn(desktop, TRIP, '')
+    await until('the laptop holds the rows the desktop made', () => text(laptop, old) === 'Last year’s plan' && text(laptop, blank) === '')
+    // The laptop is out of reach while Ana works on the desktop: she deletes a row, retypes one, adds one, moves one out, then shares.
+    present(sync).up = false
+    asWindow(1, () => {
+      trashBlock(ctxOf(desktop), old)
+      // An empty row never reaches the Trash: it goes for good.
+      trashBlock(ctxOf(desktop), blank)
+    })
+    expect(text(desktop, blank)).toBeUndefined()
+    typeOn(desktop, FERRY, 'Book the night ferry')
+    const tickets = addOn(desktop, TRIP, 'Print the tickets')
+    moveOn(desktop, PACK, NOTES)
+    expect(await desktop.service.share(TRIP)).toEqual({ ok: true })
+    const room = desktop.service.peek(TRIP)?.state.room ?? ''
+    await until('the relay holds the node’s rows', () => desktop.service.peek(TRIP)?.state.seeded === true)
+    expect(under(desktop, TRIP)).toEqual(['Book the night ferry', 'Print the tickets'])
+    expect(under(laptop, TRIP)).toEqual(['Book the ferry', 'Pack the maps', 'Last year’s plan', ''])
+    // Everything reaches the laptop in one go.
+    present(sync).up = true
+    await until('the laptop holds the node’s key', () => holdsNodeKey(laptop, room))
+    await until('the laptop holds the node’s rows as the desktop does', () => JSON.stringify(under(laptop, TRIP)) === JSON.stringify(under(desktop, TRIP)))
+    expect(text(laptop, tickets)).toBe('Print the tickets')
+    for (const one of [desktop, laptop]) {
+      expect(sharedTexts(one)).toEqual(['Book the night ferry', 'Print the tickets', 'Trip plan'])
+      // The row moved out before the share is the workspace's own, with the row under it.
+      expect(under(one, NOTES)).toEqual(['Pack the maps'])
+      expect(under(one, PACK)).toEqual(['The harbour map'])
+      // The row deleted before the share is in the Trash, and no block of the shared node.
+      expect(ctxOf(one).db.prepare('SELECT count(*) FROM trash WHERE block_id = ?').pluck().get(old)).toBe(1)
+      // The row that went for good before the share is in neither index.
+      expect(text(one, blank)).toBeUndefined()
+    }
+    expect(desktop.notes).toEqual([])
+    expect(laptop.notes).toEqual([])
+  }, 90_000)
+
+  it('keeps a row made on the other computer while the node was being shared, as the workspace’s own', async () => {
+    const { desktop, laptop } = await twoComputers()
+    present(sync).up = false
+    const stamps = addOn(laptop, TRIP, 'Buy the stamps')
+    expect(await desktop.service.share(TRIP)).toEqual({ ok: true })
+    const room = desktop.service.peek(TRIP)?.state.room ?? ''
+    await until('the relay holds the node’s rows', () => desktop.service.peek(TRIP)?.state.seeded === true)
+    present(sync).up = true
+    await until('the laptop holds the node’s key', () => holdsNodeKey(laptop, room))
+    await until('the desktop holds the laptop’s row', () => text(desktop, stamps) === 'Buy the stamps')
+    for (const one of [desktop, laptop]) {
+      // The node holds what it held when it was shared, and the row is no part of it. It is still in the workspace, once.
+      expect(sharedTexts(one)).toEqual(['Book the ferry', 'Pack the maps', 'The harbour map', 'Trip plan'])
+      expect(under(one, TRIP)).toEqual(['Book the ferry', 'Pack the maps'])
+      expect(ctxOf(one).db.prepare('SELECT count(*) FROM blocks WHERE content = ?').pluck().get('Buy the stamps')).toBe(1)
+      // It is filed in the Library, as a row a merge leaves standing nowhere is.
+      const places = (): unknown[] => ctxOf(one).db.prepare('SELECT parent_id FROM placements WHERE block_id = ?').pluck().all(stamps)
+      await until(
+        `the row is filed in the Library on ${one === desktop ? 'the desktop' : 'the laptop'}`,
+        () => JSON.stringify(places()) === JSON.stringify([LIBRARY_BLOCK_ID]),
+      )
+    }
+    expect(desktop.notes).toEqual([])
+    expect(laptop.notes).toEqual([])
+  }, 90_000)
+})
+
+describe('a node shared on the computer that doesn’t write the files', () => {
+  it('reaches the computer that does, which writes the node’s file and its manifest, and a third computer finds the room', async () => {
+    const { desktop, laptop, dirs } = await twoComputers(true)
+    expect(laptop.session.writesFiles()).toBe(false)
+    expect(await laptop.service.share(TRIP)).toEqual({ ok: true })
+    const state = present(laptop.service.peek(TRIP)).state
+    // Sharing a node moves no role: the desktop still writes the files, and it writes both.
+    await until(
+      'the desktop wrote the node’s file and its manifest',
+      () => existsSync(join(dirs[0], sharedFile(TRIP))) && existsSync(join(dirs[0], manifest(TRIP))),
+    )
+    expect(desktop.session.writesFiles()).toBe(true)
+    expect(laptop.session.writesFiles()).toBe(false)
+    expect(JSON.parse(readFileSync(join(dirs[0], manifest(TRIP)), 'utf8'))).toEqual({
+      v: 1,
+      node: state.room,
+      relay: relay.address,
+      opened_at: state.opened_at,
+    })
+    await until('the node’s file holds its rows', () => readFileSync(join(dirs[0], sharedFile(TRIP)), 'utf8').includes('The harbour map'))
+    await until('the home file holds a link line in the node’s place', () => !readFileSync(join(dirs[0], 'home.org'), 'utf8').includes('Book the ferry'))
+    expect(readFileSync(join(dirs[0], 'home.org'), 'utf8')).toContain(`[[id:${TRIP}]`)
+    // The desktop follows the room and holds the node's key, as an owner's other computer.
+    await until('the desktop holds the node’s document', () => desktop.service.peek(TRIP)?.state.stage === 'open')
+    await until('the desktop holds the node’s key', () => holdsNodeKey(desktop, state.room))
+    expect(holdsShared(desktop)).toBe(true)
+    await until('the laptop’s folder holds both files', () => existsSync(join(dirs[1], sharedFile(TRIP))) && existsSync(join(dirs[1], manifest(TRIP))))
+
+    // A third computer of Ana's opens a copy of the folder as the desktop wrote it.
+    desktop.session.flush()
+    const copy = join(root, 'copy-c')
+    cpSync(dirs[0], copy, { recursive: true })
+    const tablet = await computer('tablet', copy, anaTablet, { holdsPersonKey: false, devices: () => [anaDesktop.key, anaLaptop.key] })
+    await until('the tablet holds the node’s document', () => tablet.service.peek(TRIP)?.state.stage === 'open')
+    await until('the tablet holds the node’s key', () => holdsNodeKey(tablet, state.room))
+    expect((await tablet.service.nodes())[0]).toMatchObject({ node: TRIP, owner: ana.key, role: 'edit', opened: true })
+    expect([TRIP, FERRY, PACK, MAPS].map((id) => text(tablet, id))).toEqual(['Trip plan', 'Book the ferry', 'Pack the maps', 'The harbour map'])
+    for (const one of [desktop, laptop, tablet]) expect(one.notes).toEqual([])
+  }, 90_000)
+})
+
+describe('a node a person joined on one of their computers', () => {
+  it('reaches their other computer while it runs, in the place the first gave it', async () => {
+    const { desktop, laptop } = await twoComputers(true, EMPTY_WORKSPACE + heading(3, 'Notes', NOTES))
+    // Bea shares her trip plan and sends Ana a link.
+    const b = member({ actor: testActor(bea, beaLaptop, 'Bea Nunes'), relay: relay.address, text: TRIP_WORKSPACE, clock: Date.now, roots })
+    others.push(b)
+    expect(await b.service.share(TRIP)).toEqual({ ok: true })
+    await until('the relay holds the node’s rows', () => b.service.peek(TRIP)?.state.seeded === true)
+    const invited = await b.service.invite(TRIP)
+    if (!invited.ok) throw new Error(`the invitation was refused: ${invited.reason}`)
+    // Ana pastes it on her desktop: the node lands on today's page there.
+    expect(await desktop.service.join(invited.link)).toEqual({ ok: true })
+    await until('the desktop holds the node', () => holdsShared(desktop))
+    const places = (one: Computer): string[] =>
+      ctxOf(one).db.prepare('SELECT parent_id FROM placements WHERE block_id = ? ORDER BY 1').pluck().all(TRIP) as string[]
+    expect(places(desktop)).toHaveLength(2)
+    // Her laptop follows the room on its own, makes the rows from the node's document, and places the node on the same day.
+    await until('the laptop holds the node', () => holdsShared(laptop))
+    await until('the laptop holds the node’s document', () => laptop.service.peek(TRIP)?.state.stage === 'open')
+    await until('the laptop places the node where the desktop did', () => JSON.stringify(places(laptop)) === JSON.stringify(places(desktop)))
+    expect((await laptop.service.nodes())[0]).toMatchObject({ node: TRIP, owner: bea.key, role: 'edit', opened: true })
+    // It asked nobody to join: Ana was a member already.
+    expect(await laptop.service.joins()).toEqual([])
+    for (const one of [desktop, laptop]) {
+      expect([TRIP, FERRY, PACK, MAPS].map((id) => text(one, id))).toEqual(['Trip plan', 'Book the ferry', 'Pack the maps', 'The harbour map'])
+      expect(one.notes).toEqual([])
+    }
+    expect(b.notes).toEqual([])
+  }, 90_000)
+})

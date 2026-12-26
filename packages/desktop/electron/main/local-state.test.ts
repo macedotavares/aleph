@@ -2,7 +2,8 @@
 // one the folder lacks (backlog #2019, docs/plans/returning-files.md, decision 11), apart from the `.aleph/` copies'
 // records it already carried. And what a rebuild names for the shared record (#2031): the blocks the old index held
 // that the new one lacks (`droppedBy`), kept to Aleph's last write of the files when the rebuild can't vouch for the
-// old index (`lastWriteIds`).
+// old index (`lastWriteIds`). And the shared nodes' rooms (docs/plans/shared-node.md, D9, D11), which the workspace's
+// document keeps and a rebuild of the files can't read where the folder lacks the manifest still.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -11,7 +12,7 @@ import type { Database } from 'better-sqlite3'
 import { openDatabase } from './db/index.js'
 import { markIndexDirty, recordFound } from './org-file-state.js'
 import { recordFile } from './workspace-files.js'
-import { droppedBy, lastWriteIds, readLocalState } from './local-state.js'
+import { NO_LOCAL_STATE, buildIndex, carryLocalState, droppedBy, lastWriteIds, readLocalState } from './local-state.js'
 
 let root: string
 let db: Database
@@ -55,6 +56,32 @@ describe('the local state an old index hands a rebuild', () => {
   it('names none from an index that keeps no record of the org files', () => {
     db.exec('DROP TABLE org_files')
     expect(readLocalState(db)?.orgFiles).toEqual([])
+  })
+})
+
+describe('the shared nodes’ rooms through a rebuild', () => {
+  const ROOM = { node_id: 'id-trip', room: 'ab'.repeat(32), relay: 'wss://relay.example', opened_at: '2026-12-23T10:15:00Z' }
+  const rooms = (of: Database) => of.prepare('SELECT * FROM shared_rooms').all()
+
+  it('are read from the old index, written into the one built and carried into the one swapped in', () => {
+    db.prepare('INSERT INTO shared_rooms (node_id, room, relay, opened_at) VALUES (@node_id, @room, @relay, @opened_at)').run(ROOM)
+    const local = readLocalState(db)
+    expect(local?.rooms).toEqual([ROOM])
+    buildIndex(root, 'built.db', '', () => undefined, { ...NO_LOCAL_STATE, rooms: [ROOM] })
+    const built = openDatabase(root, 'built.db')
+    try {
+      expect(rooms(built)).toEqual([ROOM])
+      built.prepare('DELETE FROM shared_rooms').run()
+      carryLocalState(built, db)
+      expect(rooms(built)).toEqual([ROOM])
+    } finally {
+      built.close()
+    }
+  })
+
+  it('are none from an index made before them', () => {
+    db.exec('DROP TABLE shared_rooms')
+    expect(readLocalState(db)?.rooms).toEqual([])
   })
 })
 

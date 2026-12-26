@@ -1,18 +1,27 @@
-// A shared node's manifest in the workspace's folder, and the row the index
+// A shared node's manifest in the workspace's folder, and the rows the index
 // keeps for the node (docs/plans/shared-node.md, D9, D11):
 // `.aleph/shared/<the node's block id>.json` holds what a load can't rebuild
 // and isn't secret, the node's key, the relay's address and when it was
-// opened. It syncs with the folder, so a person's other computers learn of
-// the node from it. No key, link or secret is ever written to it (D31).
+// opened. No key, link or secret is ever written to it (D31).
+//
+// The index holds the same three facts in `shared_rooms`, and the workspace's
+// document keeps that table (`../document/reader.ts`), so a node shared or
+// joined on one of a person's computers reaches the others by their logs, as
+// every other edit does, while they run. The manifest is the folder's copy of
+// the row: the computer that writes the folder's files writes it from the row
+// (`writeManifests`), whichever computer shared the node, and a computer that
+// opens a folder whose document it holds no part of reads the row from it
+// (`settleSharedNodes`): one set up from a recovery sheet beside a copy of
+// the folder.
 //
 // A shared node is one whose file is in `shared/`, which the index reads as a
 // block that is its own node in `shared_blocks` (`org-sync/shared-blocks.ts`).
-// An open gives each shared node its row in `shared_nodes` and reads the
-// relay and the time from the manifest. The row's role, owner and state are
-// the sharing service's, read from the room's documents:
+// `shared_nodes` holds what is this computer's own for each, written by the
+// sharing service from the room's documents:
 //
-//   state   `found`, the files hold the node and this computer holds no
-//           document of it; `open`, its document and keys are here.
+//   state   `found`, the files or the workspace's document name the node and
+//           this computer holds no document of it; `open`, its document and
+//           keys are here.
 //   role    this person's role in the room, `edit` or `view`.
 //   owner   the owner's person key.
 //
@@ -20,7 +29,9 @@
 // `writeManifest` asks first, and answers false where another computer writes.
 
 import type { Database } from 'better-sqlite3'
+import { SHARED_BLOCK_ID } from '@aleph/org'
 import { isRelayUrl, type MemberRole, type PublicKeyHex, type SharedNodeManifest } from '@aleph/shared'
+import { setSharedRoom, type SharedRoom } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
 import { readText, writeCopyText } from '../workspace-files.js'
 
@@ -56,7 +67,7 @@ function readManifest(folder: string, nodeId: string): SharedNodeManifest | null
  * and the file doesn't hold it already. False where another computer writes:
  * the caller writes it when the role comes here.
  */
-export function writeManifest(folder: string, nodeId: string, manifest: SharedNodeManifest, writes: boolean): boolean {
+function writeManifest(folder: string, nodeId: string, manifest: SharedNodeManifest, writes: boolean): boolean {
   if (!writes) return false
   const had = readManifest(folder, nodeId)
   if (had !== null && had.node === manifest.node && had.relay === manifest.relay && had.opened_at === manifest.opened_at) return true
@@ -69,54 +80,129 @@ export function writeManifest(folder: string, nodeId: string, manifest: SharedNo
 }
 
 /**
- * At an open: a row in `shared_nodes` for each shared node the index holds,
- * with the relay and the opening time its manifest names. A workspace that
- * shares nothing reads one statement and no file.
+ * The shared nodes the index holds, each given its row in `shared_nodes`, and
+ * its room from its manifest where the index holds none: at an open, and
+ * whenever the sharing service settles. It asks for the nodes that lack
+ * either, so a workspace that shares nothing, and one whose nodes are all
+ * known, read one statement and no file.
  */
 export function settleSharedNodes(db: Database, folder: string): void {
-  const nodes = statement(db, 'SELECT block_id FROM shared_blocks WHERE block_id = node_id ORDER BY block_id', { pluck: true }).all() as string[]
-  if (nodes.length === 0) return
-  const add = statement(db, 'INSERT OR IGNORE INTO shared_nodes (node_id) VALUES (?)')
-  const tell = statement(db, 'UPDATE shared_nodes SET relay = ?, opened_at = ? WHERE node_id = ? AND (relay IS NOT ? OR opened_at IS NOT ?)')
-  for (const node of nodes) {
-    add.run(node)
+  // A shared node is a block placed under the Shared node, which the placements' index by parent reads at no cost for a workspace that shares nothing.
+  const lacking = statement(
+    db,
+    `SELECT p.block_id AS node, n.node_id IS NULL AS unlisted, r.node_id IS NULL AS roomless FROM placements p
+     LEFT JOIN shared_nodes n ON n.node_id = p.block_id LEFT JOIN shared_rooms r ON r.node_id = p.block_id
+     WHERE p.parent_id = ? AND (n.node_id IS NULL OR r.node_id IS NULL) ORDER BY p.block_id`,
+  ).all(SHARED_BLOCK_ID) as Array<{ node: string; unlisted: number; roomless: number }>
+  for (const { node, unlisted, roomless } of lacking) {
+    if (unlisted === 1) statement(db, 'INSERT OR IGNORE INTO shared_nodes (node_id) VALUES (?)').run(node)
+    if (roomless === 0) continue
     const manifest = readManifest(folder, node)
-    if (manifest !== null) tell.run(manifest.relay, manifest.opened_at, node, manifest.relay, manifest.opened_at)
+    if (manifest !== null) setSharedRoom(db, node, { room: manifest.node, relay: manifest.relay, openedAt: manifest.opened_at })
   }
 }
 
-/** The shared nodes the index holds in the state `found`, by their block ids: one statement, and no file read. */
-export function foundNodeIds(db: Database): string[] {
-  return statement(db, "SELECT node_id FROM shared_nodes WHERE state = 'found' ORDER BY node_id", { pluck: true }).all() as string[]
+/**
+ * Each manifest written from its row in `shared_rooms`, where this computer
+ * writes the folder's files (`writes`) and the folder's file doesn't hold the
+ * row already. `written` names the nodes whose manifest this run wrote or
+ * found right, which are read no more. A workspace that shares nothing reads
+ * one statement and no file.
+ */
+export function writeManifests(db: Database, folder: string, writes: boolean, written: Set<string>): void {
+  if (!writes) return
+  const rows = statement(db, 'SELECT node_id, room, relay, opened_at FROM shared_rooms ORDER BY node_id').all() as Array<{
+    node_id: string
+    room: string
+    relay: string
+    opened_at: string
+  }>
+  for (const row of rows) {
+    const key = `${row.node_id} ${row.room} ${row.relay} ${row.opened_at}`
+    if (written.has(key)) continue
+    if (writeManifest(folder, row.node_id, { v: 1, node: row.room, relay: row.relay, opened_at: row.opened_at }, true)) written.add(key)
+  }
+}
+
+/** A shared node this computer holds no document of, with where its room is followed. */
+export interface FoundNode {
+  node: string
+  room: PublicKeyHex
+  relay: string
 }
 
 /**
- * Where the shared node `nodeId` is followed, as its manifest in `folder` names it: its room
- * and its relay. Null with no manifest that reads, and for one whose relay is no relay's
- * address. This is how a person's other computer, and a computer set up from a recovery sheet,
- * learn of a node the files hold (D9, D11).
+ * The shared nodes whose room the index names and whose document this
+ * computer doesn't hold: the files hold the node, or the workspace's document
+ * named it, on a person's other computer and on one set up from a recovery
+ * sheet (D9, D11). One whose relay is no relay's address is left out. One
+ * statement, and no file read.
  */
-export function foundNode(folder: string, nodeId: string): { room: PublicKeyHex; relay: string } | null {
-  const manifest = readManifest(folder, nodeId)
-  return manifest !== null && isRelayUrl(manifest.relay) ? { room: manifest.node, relay: manifest.relay } : null
+export function foundNodes(db: Database): FoundNode[] {
+  const rows = statement(
+    db,
+    `SELECT r.node_id AS node, r.room, r.relay FROM shared_rooms r LEFT JOIN shared_nodes n ON n.node_id = r.node_id
+     WHERE n.state IS NOT 'open' ORDER BY r.node_id`,
+  ).all() as FoundNode[]
+  return rows.filter((row) => HEX_KEY.test(row.room) && isRelayUrl(row.relay))
 }
 
-/** What the sharing service knows of a shared node, as its row in the index holds it. */
-export interface SharedNodeRow {
+/** The shared nodes the index holds, out of the Trash, whose document this computer doesn't hold: one statement, by the placements' index. */
+export function awaitedNodes(db: Database): string[] {
+  return statement(
+    db,
+    `SELECT p.block_id FROM placements p LEFT JOIN shared_nodes n ON n.node_id = p.block_id
+     WHERE p.parent_id = ? AND n.state IS NOT 'open' AND p.block_id NOT IN (SELECT block_id FROM trash) ORDER BY p.block_id`,
+    { pluck: true },
+  ).all(SHARED_BLOCK_ID) as string[]
+}
+
+/**
+ * The nodes the workspace's document names as shared that this index still
+ * holds as the person's own, out of the Trash: another of their computers
+ * shared each, and its home moves to the Shared node here too
+ * (`../services/shared-home.ts`, `adoptSharedNode`). None in a workspace that
+ * shares nothing, at the cost of one statement.
+ */
+export function unadoptedNodes(db: Database): string[] {
+  return statement(
+    db,
+    `SELECT r.node_id FROM shared_rooms r JOIN blocks b ON b.id = r.node_id
+     WHERE NOT EXISTS (SELECT 1 FROM shared_blocks s WHERE s.block_id = r.node_id)
+       AND NOT EXISTS (SELECT 1 FROM trash t WHERE t.block_id = r.node_id) ORDER BY r.node_id`,
+    { pluck: true },
+  ).all() as string[]
+}
+
+/** What the sharing service knows of a shared node, as the index holds it. */
+export interface SharedNodeRow extends SharedRoom {
   node: string
-  relay: string
   role: MemberRole
   owner: PublicKeyHex
-  openedAt: string
   state: 'found' | 'open'
 }
 
-/** The service's word on a shared node written to its row, made when the index holds none. */
+/** The service's word on a shared node written to its rows, made when the index holds none. */
 export function setSharedNode(db: Database, row: SharedNodeRow): void {
   statement(
     db,
-    `INSERT INTO shared_nodes (node_id, relay, role, owner, opened_at, state) VALUES (@node, @relay, @role, @owner, @openedAt, @state)
-     ON CONFLICT(node_id) DO UPDATE SET relay = excluded.relay, role = excluded.role, owner = excluded.owner, opened_at = excluded.opened_at, state = excluded.state
-     WHERE relay IS NOT excluded.relay OR role IS NOT excluded.role OR owner IS NOT excluded.owner OR opened_at IS NOT excluded.opened_at OR state IS NOT excluded.state`,
-  ).run(row)
+    `INSERT INTO shared_nodes (node_id, role, owner, state) VALUES (@node, @role, @owner, @state)
+     ON CONFLICT(node_id) DO UPDATE SET role = excluded.role, owner = excluded.owner, state = excluded.state
+     WHERE role IS NOT excluded.role OR owner IS NOT excluded.owner OR state IS NOT excluded.state`,
+  ).run({ node: row.node, role: row.role, owner: row.owner, state: row.state })
+  setSharedRoom(db, row.node, { room: row.room, relay: row.relay, openedAt: row.openedAt })
+}
+
+/** Who hears that another of the person's computers named a shared node's room in a workspace's index: the sharing service. */
+const takenListeners = new Set<(folder: string) => void>()
+
+/** `fn` hears each workspace whose rooms another computer's writes changed; the returned function stops it. */
+export function onRoomsTaken(fn: (folder: string) => void): () => void {
+  takenListeners.add(fn)
+  return () => takenListeners.delete(fn)
+}
+
+/** Another computer's rooms reached the index of the workspace in `folder` (`session/devices.ts`). */
+export function roomsTaken(folder: string): void {
+  for (const fn of takenListeners) fn(folder)
 }

@@ -168,6 +168,8 @@ export interface OpenWorkspace {
   document: WorkspaceDocument | null
   /** Which computer writes the files (EA13b). */
   role: WriterRole
+  /** The other devices' writes read again, soon (`./devices.ts`, `devicesSoon`). */
+  takeSoon: () => void
   /** The phone's snapshot (M2): one for the session, reading the index open now at each call. */
   snapshots: SnapshotWriter
   semantic: SemanticIndex | null

@@ -16,7 +16,8 @@
 // document (docs/plans/shared-node.md, D5): this one keeps no record of
 // it and no list under it, and none of the Shared node, the home the index
 // gives such nodes. A place the shared node has in the outline stays an entry
-// of its parent's list.
+// of its parent's list, and the node's room is a settings row (`shared_rooms`),
+// which is how the person's other computers hear that the node is shared.
 
 import type { Database } from 'better-sqlite3'
 import { ROOT_BLOCK_ID, SHARED_BLOCK_ID, flattenOrgLabel, parsePropertyValues } from '@aleph/org'
@@ -106,6 +107,10 @@ export const SETTINGS: readonly SettingsTable[] = [
   // owner: two settings changed apart both stand. The Library's view is one
   // of them, and its view row the index's own (`applyLibraryView`).
   { table: 'workspace_settings', key: ['key'], owner: 'key' },
+  // A shared node's room, by its node (docs/plans/shared-node.md, D9, D11): the key the room is named for, its
+  // relay and when it was opened, which no record of the node carries, since its blocks are its own document's
+  // (D5). A person's other computers learn of a node shared or joined here from this row.
+  { table: 'shared_rooms', key: ['node_id'], owner: 'node_id' },
 ]
 
 /** The tables by name. */

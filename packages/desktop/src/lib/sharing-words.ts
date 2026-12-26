@@ -54,6 +54,11 @@ export function memberLine(name: string | undefined, you: boolean, role: 'edit' 
 
 export const onlyOwnerLine = (name: string | undefined): string => `Only ${name ?? 'its owner'} can invite people.`
 
+/** An owner's other computer, before the node's key reaches it from one that holds it (D23): the button stays off until it does. */
+export const KEY_WAITING_LINE = 'Waiting for Aleph on your other computer… Once it’s open there, you can invite people from here too.'
+/** A node another of the person's computers shared or joined, before this one holds its rows from the relay. */
+export const NODE_WAITING_LINE = 'Getting this shared node from the relay… You’ll see who’s in it once it’s here.'
+
 export const waitingLine = (inviter: string | undefined): string =>
   inviter === undefined ? 'Waiting for the other person’s Aleph to answer…' : `Waiting for ${inviter}’s Aleph to answer…`
 

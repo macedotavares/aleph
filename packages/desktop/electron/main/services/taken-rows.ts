@@ -136,6 +136,7 @@ export const ELSEWHERE = new Set([
   'search_fts_paused',
   'shared_blocks',
   'shared_nodes',
+  'shared_rooms',
   'workspace_settings',
 ])
 

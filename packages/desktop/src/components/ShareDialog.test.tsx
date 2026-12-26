@@ -36,6 +36,7 @@ function node(over: Partial<SharedNodeDetails> = {}): SharedNodeDetails {
     role: 'edit',
     members: [{ person: ANA_PERSON, role: 'edit', name: 'Ana Lima' }],
     you: ANA_PERSON,
+    keyed: true,
     invitations: [],
     unsent: 0,
     ...over,
@@ -51,6 +52,8 @@ function fakeSharing(view: IdentityView = READY_VIEW) {
     relay: 'wss://relay.example' as string | null,
     reachable: true,
     nodes: [] as SharedNodeDetails[],
+    /** The shared nodes this computer holds no document of yet. */
+    awaited: [] as string[],
     joins: [] as SharedJoin[],
     answers: {} as { share?: SharingResult; join?: SharingResult },
     calls: [] as Array<[string, ...unknown[]]>,
@@ -79,6 +82,7 @@ function fakeSharing(view: IdentityView = READY_VIEW) {
     },
     sharingProfile: () => Promise.resolve({ ready: true, name: fake.name, relay: fake.relay }),
     sharingNodes: () => Promise.resolve(fake.nodes),
+    sharingAwaited: () => Promise.resolve(fake.awaited),
     sharingReach: () => {
       fake.asked.push('reach')
       return Promise.resolve(fake.relay === null ? { ok: false, reason: 'no-relay' } : { ok: true, online: fake.reachable })
@@ -143,6 +147,8 @@ const dialog = () => screen.queryByRole('alertdialog')
 const nameField = () => screen.queryByLabelText('Your name, as others see it')
 const linkField = () => screen.getByPlaceholderText('Paste an invitation link…')
 const UNREACHABLE = 'Aleph can’t reach the relay at relay.example. The link is ready once it does.'
+const KEY_WAITING = 'Waiting for Aleph on your other computer… Once it’s open there, you can invite people from here too.'
+const NODE_WAITING = 'Getting this shared node from the relay… You’ll see who’s in it once it’s here.'
 
 const shareTrip = () => {
   openShare(NODE)
@@ -275,6 +281,98 @@ describe('Share…', () => {
     await settle()
     expect(screen.queryByText(UNREACHABLE)).toBeNull()
     expect(button('Copy invitation link')).toHaveProperty('disabled', false)
+  })
+
+  it('waits for the node’s key on the owner’s other computer, and invites once it arrives', async () => {
+    const fake = fakeSharing()
+    fake.nodes = [node({ keyed: false })]
+    await show(shareTrip)
+    // The window is the owner's, with its people, and its button waits.
+    expect(screen.getByText('Ana Lima (you)')).toBeTruthy()
+    expect(button('Copy invitation link')).toHaveProperty('disabled', true)
+    // A key that arrives within a second draws no line.
+    expect(screen.queryByText(KEY_WAITING)).toBeNull()
+    fireEvent.click(button('Copy invitation link'))
+    await wait(1100)
+    expect(screen.getByText(KEY_WAITING).getAttribute('role')).toBe('status')
+    expect(fake.calls).toEqual([])
+    // The key arrives: the service says so, the line goes and the same window invites.
+    fake.nodes = [node()]
+    act(fake.emit)
+    await settle()
+    expect(screen.queryByText(KEY_WAITING)).toBeNull()
+    expect(button('Copy invitation link')).toHaveProperty('disabled', false)
+    fireEvent.click(button('Copy invitation link'))
+    await wait(20)
+    expect(fake.calls).toEqual([['invite', NODE]])
+    expect(written).toHaveBeenCalledWith(LINK)
+  })
+
+  it('says the relay can’t be reached before it says it waits for the key', async () => {
+    const fake = fakeSharing()
+    fake.nodes = [node({ keyed: false, online: false })]
+    await show(shareTrip)
+    await wait(1100)
+    expect(screen.getByText(UNREACHABLE)).toBeTruthy()
+    expect(screen.queryByText(KEY_WAITING)).toBeNull()
+    fake.nodes = [node({ keyed: false })]
+    act(fake.emit)
+    await settle()
+    expect(screen.getByText(KEY_WAITING)).toBeTruthy()
+    expect(button('Copy invitation link')).toHaveProperty('disabled', true)
+  })
+
+  it('waits for a node another of your computers shared, shares nothing, and invites once the node and its key are here', async () => {
+    const fake = fakeSharing()
+    fake.awaited = [NODE]
+    await show(shareTrip)
+    // Whose node it is isn't known here yet: no button offers a link, and nothing is asked of the relay new nodes go through.
+    expect(screen.queryByRole('button', { name: 'Copy invitation link' })).toBeNull()
+    expect(button('Close')).toBeTruthy()
+    expect(nameField()).toBeNull()
+    expect(fake.asked).toEqual([])
+    await wait(1100)
+    expect(screen.getByText(NODE_WAITING).getAttribute('role')).toBe('status')
+    expect(fake.calls).toEqual([])
+    // Its rows arrive, and it is Ana's: the window waits for the key next.
+    fake.awaited = []
+    fake.nodes = [node({ keyed: false })]
+    act(fake.emit)
+    await settle()
+    expect(screen.queryByText(NODE_WAITING)).toBeNull()
+    expect(screen.getByText(KEY_WAITING)).toBeTruthy()
+    expect(button('Copy invitation link')).toHaveProperty('disabled', true)
+    // Then the key: the window invites.
+    fake.nodes = [node()]
+    act(fake.emit)
+    await settle()
+    expect(screen.queryByText(KEY_WAITING)).toBeNull()
+    expect(button('Copy invitation link')).toHaveProperty('disabled', false)
+  })
+
+  it('becomes the members’ window when the node that arrived is someone else’s', async () => {
+    const fake = fakeSharing()
+    fake.name = 'Bea Sousa'
+    fake.awaited = [NODE]
+    await show(shareTrip)
+    await wait(1100)
+    expect(screen.getByText(NODE_WAITING)).toBeTruthy()
+    fake.awaited = []
+    fake.nodes = [
+      node({
+        you: BEA_PERSON,
+        keyed: false,
+        members: [
+          { person: ANA_PERSON, role: 'edit', name: 'Ana Lima' },
+          { person: BEA_PERSON, role: 'edit', name: 'Bea Sousa' },
+        ],
+      }),
+    ]
+    act(fake.emit)
+    await settle()
+    expect(screen.getByText('Only Ana Lima can invite people.')).toBeTruthy()
+    expect(screen.queryByText(KEY_WAITING)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Copy invitation link' })).toBeNull()
   })
 
   it('shares nothing while the relay can’t be reached, says why, and shares once it answers', async () => {

@@ -209,7 +209,11 @@ import { listWholeFolder, readOrgTexts } from '../workspace-folder.js'
 // It moves again without a raise with migration v71 (docs/plans/shared-node.md, SN1 step 5): `shared_nodes` and
 // `shared_blocks`, which a load fills from the files in `shared/`. The corpus holds none, so both are empty, and no
 // index kept from before holds a shared node.
-const RECORDED = { version: 65, digest: 'b2f063c9881f2e8b' }
+// And again with migration v72 (backlog #2038): `shared_rooms`, each shared node's room, with the relay's address and
+// the opening time moved into it out of `shared_nodes`. No load of the files fills it: a share, a join, a take of the
+// workspace's document and an open's read of a manifest do. The corpus holds no shared node, so it is empty, and a
+// kept index holds what a load builds.
+const RECORDED = { version: 65, digest: '8707087a10aee249' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 

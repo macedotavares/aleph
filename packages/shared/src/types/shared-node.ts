@@ -400,7 +400,13 @@ export interface SharedNodeDetails {
   members: Array<{ person: PublicKeyHex; role: MemberRole; name?: string }>
   /** The person using this Aleph. */
   you: PublicKeyHex
-  /** Empty for a member who isn't the owner. */
+  /**
+   * This computer holds the node's key, with which the owner invites (D23).
+   * False for a member who isn't the owner, and on an owner's other computer
+   * until the key reaches it from one that holds it.
+   */
+  keyed: boolean
+  /** Empty for a member who isn't the owner, and while this computer holds no key of the node. */
   invitations: SharedInvitation[]
   /**
    * This computer's changes to the node that wait for the relay to take them,

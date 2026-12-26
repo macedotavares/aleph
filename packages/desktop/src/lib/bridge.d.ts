@@ -191,6 +191,8 @@ declare global {
       /** The relay new nodes are shared through, kept on this computer; '' goes back to the environment's. */
       sharingSetRelay(url: string): Promise<SharingResult>
       sharingNodes(): Promise<SharedNodeDetails[]>
+      /** The shared nodes the index holds that this computer holds no document of yet, by their block ids. */
+      sharingAwaited(): Promise<string[]>
       /** Whether the relay new nodes go through answers now; the line stays open until `sharingUnreach` or the window goes. */
       sharingReach(): Promise<SharingResult<{ online: boolean }>>
       sharingUnreach(): Promise<null>

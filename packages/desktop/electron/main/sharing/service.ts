@@ -31,10 +31,11 @@ import type { Database } from 'better-sqlite3'
 import type { Actor } from '../identity/actor.js'
 import type { Ctx } from '../services/context.js'
 import type { WorkspaceJobs } from '../workspace-jobs.js'
-import { sharedNodeOf } from '../services/shared-guard.js'
+import { asSharing, sharedNodeOf } from '../services/shared-guard.js'
+import { adoptSharedNode } from '../services/shared-home.js'
 import { Joins, landJoin } from './join.js'
 import { LineWatch, type SystemSignals } from './line-watch.js'
-import { foundNode, foundNodeIds } from './manifest.js'
+import { awaitedNodes, foundNodes, settleSharedNodes, unadoptedNodes, writeManifests } from './manifest.js'
 import { cancelInvitation, duty, makeInvitation, openInvitations, sendPresence, shownInvitation } from './node-duties.js'
 import { pump, recordBytes } from './node-send.js'
 import { BIG_NODE_ROWS, documentPath, keptNodes, nodeDir, readNodeKeys, readNodeState, removeNodeFiles, type NodeKeys, type NodeState } from './node-store.js'
@@ -60,6 +61,12 @@ export interface SharingDeps {
   writesFiles: () => boolean
   /** The relay new nodes are shared through, null with none set (D40). */
   relayUrl: () => string | null
+  /**
+   * A node the workspace's document named was made in the index, from its room: the entries that
+   * place it in the outline waited for the block, and the session reads them again now. Absent,
+   * they are read at the session's next look at the folder.
+   */
+  placed?: () => void
   /** `asWindow(NO_WINDOW, fn)`, handed in because this folder imports nothing of `ipc`. */
   asNoWindow: <T>(fn: () => T) => T
   /** Tells the windows the index changed. */
@@ -109,8 +116,10 @@ interface Attached {
   joins: Joins
   /** The person's other computers as the identity listed them at the last settle (D23). */
   devices: readonly PublicKeyHex[]
-  /** The shared nodes the files hold whose rooms this computer asked to follow, by their block ids (`followFound`). */
+  /** The shared nodes whose rooms this computer asked to follow with no document of its own, by their block ids (`followFound`). */
   found: Set<string>
+  /** The manifests this computer wrote, or found written, each by its node and what it holds (`writeManifests`). */
+  manifests: Set<string>
 }
 
 const off = <T>(reason: 'off' | 'no-identity' | 'no-workspace'): SharingResult<T> => ({ ok: false, reason })
@@ -162,16 +171,51 @@ export class SharingService {
     const ctx = this.deps.getCtx()
     const actor = await this.deps.actor()
     await this.letGoOfOther(ctx, actor)
-    if (ctx === null || actor === null || ctx.indexDir === undefined || this.deps.folder() === null) return
+    const folder = this.deps.folder()
+    if (ctx === null || actor === null || ctx.indexDir === undefined || folder === null) return
+    await this.settleRooms(ctx, folder)
     if (this.attached === null) {
       const made = await this.attach(ctx, ctx.indexDir, actor)
       if (made.nodes.size > 0) this.deps.emit({ kind: 'changed' })
     } else if (this.attached.db !== ctx.db) this.rebind(this.attached, ctx)
     const attached = this.attached
     if (attached === null) return
-    for (const node of attached.nodes.values()) node.settleManifest()
+    this.settleManifests(attached)
     this.settleDevices(attached, actor)
     this.followFound(attached, ctx)
+  }
+
+  /**
+   * The index's rows for the shared nodes brought in line with what it holds (`settleSharedNodes`), and a node the
+   * workspace's document names as shared that the index holds as the person's own given its home under the Shared
+   * node: an index built again from files written before the node was shared, on a computer that doesn't write them.
+   * The document's applier does the same as a take lands (`../document/applier.ts`); a workspace where neither has
+   * anything to do reads two statements.
+   */
+  private async settleRooms(ctx: Ctx, folder: string): Promise<void> {
+    settleSharedNodes(ctx.db, folder)
+    const ids = unadoptedNodes(ctx.db)
+    if (ids.length === 0) return
+    const adopt = (): void => {
+      this.deps.asNoWindow(() => {
+        asSharing(ctx.db, () => {
+          ctx.db.transaction(() => {
+            for (const id of ids) adoptSharedNode(ctx.db, id, () => 'node')
+          })()
+        })
+      })
+      ctx.requestOrgSync()
+    }
+    if (ctx.line === undefined) adopt()
+    else await ctx.line.turn(adopt)
+    this.deps.announce()
+  }
+
+  /** Each manifest written from the index's row, where this computer writes the folder's files (D11). */
+  private settleManifests(attached: Attached): void {
+    const [ctx, folder] = [this.deps.getCtx(), this.deps.folder()]
+    if (ctx === null || folder === null || ctx.indexDir !== attached.indexDir) return
+    writeManifests(ctx.db, folder, this.deps.writesFiles(), attached.manifests)
   }
 
   /**
@@ -185,25 +229,22 @@ export class SharingService {
   }
 
   /**
-   * The shared nodes the folder's files hold and this computer keeps no document of (the state
-   * `found`): each one's room is followed where its manifest names it, with no request, since
-   * this person is a member already (`Joins.find`). It is how a person's other computer takes
-   * the relay's changes into its own index (D11), and how an owner's other computer, or one set
-   * up from the recovery sheet, comes to hold the node's key (D23). A workspace with no such
-   * node reads one statement and no file.
+   * The shared nodes whose room the index names and this computer keeps no document of (`foundNodes`): each room is
+   * followed with no request, since this person is a member already (`Joins.find`). The index learns of a room from
+   * the workspace's document, which the person's other computers write (`shared_rooms`), or from the manifest in the
+   * folder at an open. It is how a person's other computer takes the relay's changes into its own index (D11), and
+   * how an owner's other computer, or one set up from the recovery sheet, comes to hold the node's key (D23). A
+   * workspace with no such node reads one statement and no file.
    */
   private followFound(attached: Attached, ctx: Ctx): void {
-    const folder = this.deps.folder()
-    if (folder === null) return
-    const ids = foundNodeIds(ctx.db).filter((id) => !attached.found.has(id) && !attached.nodes.has(id) && !this.sharing.has(id))
-    if (ids.length === 0) return
+    const found = foundNodes(ctx.db).filter(({ node }) => !attached.found.has(node) && !attached.nodes.has(node) && !this.sharing.has(node))
+    if (found.length === 0) return
     const kept = new Set(keptNodes(attached.indexDir))
-    for (const id of ids) {
+    for (const { node, room, relay } of found) {
       // A node this computer keeps files for is opened from them, or noted when they don't open: it is never joined a second time.
-      const named = kept.has(id) ? null : foundNode(folder, id)
-      if (named === null) continue
-      attached.found.add(id)
-      attached.joins.find(id, named.room, named.relay)
+      if (kept.has(node)) continue
+      attached.found.add(node)
+      attached.joins.find(node, room, relay)
     }
   }
 
@@ -238,6 +279,7 @@ export class SharingService {
       nodes: new Map(),
       devices: actor.devices,
       found: new Set(),
+      manifests: new Set(),
       joins: new Joins({
         indexDir,
         person: actor.person,
@@ -342,8 +384,12 @@ export class SharingService {
       clock: this.clock,
       wait: this.wait,
       ctx,
-      folder: () => this.deps.folder() ?? '',
-      writesFiles: this.deps.writesFiles,
+      manifests: () => {
+        this.settleManifests(attached)
+      },
+      placed: () => {
+        this.deps.placed?.()
+      },
       asNoWindow: this.deps.asNoWindow,
       announce: this.deps.announce,
       touched: () => attached.touched,
@@ -694,6 +740,7 @@ export class SharingService {
       role,
       members: roster === null ? [{ person: state.owner, role: 'edit' }] : roster.members.map((member) => ({ person: member.person, role: member.role })),
       you,
+      keyed: node.keys.node !== null,
       invitations: node.keys.node === null ? [] : openInvitations(node, this.clock()).map(shownInvitation),
       unsent: node.unsent.count(),
     }
@@ -705,6 +752,17 @@ export class SharingService {
     if (!ready.ok) return []
     const { attached } = ready
     return [...attached.nodes.values()].filter((node) => node.state.stage === 'open').map((node) => this.details(node, attached.actor.person))
+  }
+
+  /**
+   * The shared nodes the index holds that this computer holds no document of yet: another of the person's computers
+   * shared or joined each, and its room is being followed (`followFound`). The Share window waits with them.
+   */
+  async awaited(): Promise<string[]> {
+    const ready = await this.ready()
+    const ctx = this.deps.getCtx()
+    if (!ready.ok || ctx?.indexDir !== ready.attached.indexDir) return []
+    return awaitedNodes(ctx.db)
   }
 
   private liveNode(nodeId: string): LiveNode | null {

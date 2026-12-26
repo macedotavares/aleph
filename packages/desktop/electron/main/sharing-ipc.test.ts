@@ -109,6 +109,7 @@ const CHANNELS: Record<string, { args: unknown[]; off: unknown }> = {
   'sharing:set-name': { args: ['Ana Lima'], off: { ok: false, reason: 'off' } },
   'sharing:set-relay': { args: ['wss://relay.example'], off: { ok: false, reason: 'off' } },
   'sharing:nodes': { args: [], off: [] },
+  'sharing:awaited': { args: [], off: [] },
   'sharing:reach': { args: [], off: { ok: false, reason: 'off' } },
   'sharing:unreach': { args: [], off: null },
   'sharing:share': { args: [TRIP], off: { ok: false, reason: 'off' } },
@@ -153,6 +154,8 @@ describe('sharing on', () => {
     expect(await call('sharing:share', 7, TRIP)).toEqual({ ok: true })
     await until('the relay holds the room', async () => ((await call('sharing:nodes', 7)) as SharedNodeDetails[])[0]?.opened === true)
     expect(await call('sharing:share', 7, TRIP)).toEqual({ ok: false, reason: 'already-shared' })
+    // This computer holds the node's document: no window waits for it.
+    expect(await call('sharing:awaited', 7)).toEqual([])
     expect([...r.sent.values()].every((events) => events.some(([channel]) => channel === SHARING_CHANGED_CHANNEL))).toBe(true)
 
     const invited = (await call('sharing:invite', 7, TRIP)) as SharingResult<{ link: string; invitation: { id: string } }>

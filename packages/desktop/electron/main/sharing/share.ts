@@ -36,6 +36,7 @@
 import { makeRoomOpen, newEpochKey, newSeed, publicKeyOf } from '@aleph/identity'
 import { isLongWriteCancelled, type SharingFailure, type SignedProfile } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
+import type { SharedRoom } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
 import { newPeer } from '../document/device.js'
 import type { Actor } from '../identity/actor.js'
@@ -75,6 +76,11 @@ export interface ShareInput {
   big?: BigShare
 }
 
+/** A share as its steps read it: the input, and the room the node's keys name, written to the index with the move (`shared_rooms`). */
+interface Sharing extends ShareInput {
+  room: SharedRoom
+}
+
 /** What a share made: the node's state and keys, its document built and closed, ready to go live. */
 export interface Shared {
   state: NodeState
@@ -107,7 +113,7 @@ function reaches(db: Database, nodeId: string, rows: number): boolean {
 }
 
 /** Step 3 in one go: the node's home moved and its document built, in one turn of the write line. */
-async function moveAndBuild(input: ShareInput, peer: bigint): Promise<void> {
+async function moveAndBuild(input: Sharing, peer: bigint): Promise<void> {
   const { ctx, nodeId, card, asNoWindow, dir } = input
   const write = (): void => {
     const document = openSharedDocument(documentPath(dir), peer)
@@ -115,7 +121,7 @@ async function moveAndBuild(input: ShareInput, peer: bigint): Promise<void> {
       asNoWindow(() => {
         asSharing(ctx.db, () => {
           ctx.db.transaction(() => {
-            moveHomeToShared(ctx, nodeId)
+            moveHomeToShared(ctx, nodeId, input.room)
             seedFromIndex(ctx, document, nodeId, card)
           })()
         })
@@ -133,12 +139,12 @@ async function moveAndBuild(input: ShareInput, peer: bigint): Promise<void> {
  * process, which builds the document from the blocks the move named. Its
  * count is the node's rows, known once the move ran, and told by the job.
  */
-async function moveAndBuildAway(input: ShareInput, peer: bigint, line: WriteLinePort, big: BigShare): Promise<void> {
+async function moveAndBuildAway(input: Sharing, peer: bigint, line: WriteLinePort, big: BigShare): Promise<void> {
   const { ctx, nodeId, card, asNoWindow } = input
   const job: { running: RunningJob | null; result: JobResult | null } = { running: null, result: null }
   const write: WriteSteps<void> = { kind: 'share', total: 0, steps: steps() }
   function* steps(): Generator<number | WriteWait, void, void> {
-    yield* moveHomeToSharedSteps(ctx, nodeId)
+    yield* moveHomeToSharedSteps(ctx, nodeId, input.room)
     const blocks = sharedBlockIds(ctx.db, nodeId)
     write.total = blocks.length
     let tell: (done: number) => void = () => undefined
@@ -206,8 +212,10 @@ export async function shareNode(input: ShareInput): Promise<{ ok: true; shared: 
   writeNodeState(dir, state)
   try {
     const line = big !== undefined && reaches(ctx.db, nodeId, big.from) ? ctx.line : undefined
-    if (line !== undefined && big !== undefined) await moveAndBuildAway(input, peer, line, big)
-    else await moveAndBuild(input, peer)
+    // The room goes into the index with the move, so the workspace's document takes both at once (D11).
+    const sharing: Sharing = { ...input, room: { room, relay, openedAt: state.opened_at } }
+    if (line !== undefined && big !== undefined) await moveAndBuildAway(sharing, peer, line, big)
+    else await moveAndBuild(sharing, peer)
   } catch (error) {
     // why: the index refused the node, its write failed or it was stopped; the files made for it go, and the reason is the answer.
     removeNodeFiles(dir)

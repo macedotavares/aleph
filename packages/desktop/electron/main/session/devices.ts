@@ -12,6 +12,7 @@ import { WorkspaceDocument } from '../document/document.js'
 import type { BaseManifest } from '../document/folder.js'
 import { runRejoinImport } from '../document/rejoin.js'
 import type { TakeImportJob } from '../document/take-import.js'
+import { roomsTaken } from '../sharing/manifest.js'
 import { settingsTaken } from '../workspace-settings.js'
 import { type SessionOpen, DOCUMENT_BACKLOG } from './context.js'
 import { present } from '@aleph/shared'
@@ -57,6 +58,18 @@ export function installDevices(s: SessionOpen): void {
       return true
     })
     return filed === true
+  }
+
+  /**
+   * Who hears of the settings a take brought (EA13c): the windows, with the numbers among them where the take ran in
+   * one pass (FX2), and the sharing service, of a shared node's room (docs/plans/shared-node.md, D11), which it follows.
+   */
+  const tablesTaken = (tables: readonly string[], numbers: boolean): void => {
+    if (tables.includes('workspace_settings')) {
+      settingsTaken(s.folder)
+      if (numbers) s.numbersMayHaveChanged()
+    }
+    if (tables.includes('shared_rooms')) roomsTaken(s.folder)
   }
 
   /**
@@ -110,11 +123,7 @@ export function installDevices(s: SessionOpen): void {
     console.log(`[document] took another device's writes in ${Math.round(performance.now() - start)} ms (${written(applied)})`)
     // The windows hear it as another device's (EA13b): a row being typed in follows it as a reload's.
     asDevice(s.requestOrgSync)
-    // And the settings it brought (EA13c), the numbers among them (FX2).
-    if (applied.tables.includes('workspace_settings')) {
-      settingsTaken(s.folder)
-      s.numbersMayHaveChanged()
-    }
+    tablesTaken(applied.tables, true)
   }
 
   /**
@@ -257,7 +266,7 @@ export function installDevices(s: SessionOpen): void {
     s.copies.checkPlaces()
     if (applied !== null) {
       console.log(`[document] took another device's large change in ticks in ${Math.round(performance.now() - started)} ms (${written(applied)})`)
-      if (applied.tables.includes('workspace_settings')) settingsTaken(s.folder)
+      tablesTaken(applied.tables, false)
     }
     asDevice(s.requestOrgSync)
     sendEverything()

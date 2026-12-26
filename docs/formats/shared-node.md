@@ -501,6 +501,8 @@ doesn't have to produce the same ones.
   member (SN4).
 - **Taking the node's key back from a computer the owner removed.** It needs a new key for
   the node, and the room is named by its key (SN4, with the owner passing the node on).
-- **Finding one's rooms with no workspace folder.** A computer learns of a room from the
-  node's manifest in the folder (`.aleph/shared/<node>.json`). A recovery sheet typed where
-  no copy of the folder is has no way yet to ask a relay which rooms its person owns.
+- **Finding one's rooms with no workspace folder.** A computer learns of a room from its
+  person's other computers, through the workspace's document, or from the node's manifest
+  in the folder (`.aleph/shared/<node>.json`), which is that document's copy of the room. A
+  recovery sheet typed where no copy of the folder is has no way yet to ask a relay which
+  rooms its person owns.

@@ -57,6 +57,7 @@ function details(over: Partial<SharedNodeDetails> = {}): SharedNodeDetails {
       { person: BEA, role: 'edit' },
     ],
     you: ANA,
+    keyed: true,
     invitations: [],
     unsent: 0,
     ...over,
