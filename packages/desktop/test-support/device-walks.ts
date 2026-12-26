@@ -20,8 +20,8 @@ import type { Ctx } from '../electron/main/services/context.js'
 import { createBlock, updateBlock } from '../electron/main/services/block-edits.js'
 import { setTagChildTag } from '../electron/main/services/tag-children.js'
 import { WorkspaceDocument } from '../electron/main/document/document.js'
-import { runTakeImport } from '../electron/main/document/take-import.js'
 import { differences, documentState, indexState, layoutOps } from '../electron/main/document/test-support.js'
+import { importAsJob } from './take-job.js'
 import { loadsAsSaved, same, settled, withDevices, type Device } from './devices.js'
 import { listRowsApart } from './list-rows.js'
 import { actAs, withSeededSources } from './seeded-sources.js'
@@ -269,9 +269,8 @@ export async function walkJoin(seed: number, files: JoinFiles, { holds, load, af
 
 /** b takes what waits through the record path: the import apart, the apply in slices of `limit`. */
 export function takeThroughRecord(b: Device, limit = 7, holds = true): { steps: number } {
-  const ask = b.doc.takeImportAsk()
-  const imported = runTakeImport({ kind: 'take', dir: present(b.dir), folder: b.doc.folder.folder, deviceId: ask.deviceId, waiting: ask.waiting }, () => {})
-  if (holds) expect(imported.imported).toBe(true)
+  const imported = importAsJob(b)
+  if (holds) expect(imported).toBe(true)
   if (holds) expect(b.doc.pendingTake()).toBe(true)
   const begun = b.doc.beginTakeApply()
   if (holds) expect(begun).toBe(true)
@@ -355,11 +354,7 @@ export async function walkWhileLanding(
         a.doc.saved()
         // b writes as the import starts, its document yet to read it, and between the landing's steps.
         write(b)
-        const ask = b.doc.takeImportAsk()
-        const imported = runTakeImport(
-          { kind: 'take', dir: present(b.dir), folder: b.doc.folder.folder, deviceId: ask.deviceId, waiting: ask.waiting },
-          () => {},
-        ).imported
+        const imported = importAsJob(b)
         const begun = imported ? b.doc.beginTakeApply() : true
         if (holds) expect(begun).toBe(true)
         if (imported) {

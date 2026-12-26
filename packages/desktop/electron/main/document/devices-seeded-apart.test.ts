@@ -21,7 +21,7 @@ import { positionAfterLast } from '../services/positions.js'
 import { WorkspaceDocument } from './document.js'
 import { oldestLineage } from './lineage.js'
 import { loro } from './loro.js'
-import { runRejoinImport } from './rejoin.js'
+import { importAsJob } from '../../../test-support/take-job.js'
 import { decideRole } from './role.js'
 import { assetHold } from '../session/asset-hold.js'
 import { assetStorageStats, trashUnusedAssets } from '../services/assets.js'
@@ -144,8 +144,7 @@ function roleBeside(c: Device, a: Device): ReturnType<typeof decideRole> {
 
 /** The rejoin as the session runs it with no jobs host: the import, then the landing a part a step. */
 function rejoinThroughRecord(c: Apart['c'], version: string, between?: () => void): void {
-  const ran = runRejoinImport({ kind: 'take', dir: c.dir, folder: c.doc.folder.folder, deviceId: c.doc.identity.id, waiting: [], rejoin: version }, () => {})
-  expect(ran.imported, 'the rejoin imported').toBe(true)
+  expect(importAsJob(c, version), 'the rejoin imported').toBe(true)
   expect(c.doc.beginTakeApply()).toBe(true)
   between?.()
   for (let i = 0; i < 100_000 && !c.doc.takeStep(1, 0).done; i++) {
@@ -221,9 +220,7 @@ describe('Clean up once a computer that was apart has joined (#1952)', () => {
         expect(a.doc.inStep(), 'it hears every log that is here').toBe(true)
         expect(await cleanUp(a), why).toEqual({ held: 'other-apart', unused: [], moved: [] })
       }
-      expect(
-        runRejoinImport({ kind: 'take', dir: c.dir, folder: folder.folder, deviceId: c.doc.identity.id, waiting: [], rejoin: putBack() }, () => {}).imported,
-      ).toBe(true)
+      expect(importAsJob(c, putBack())).toBe(true)
       expect(c.doc.beginTakeApply()).toBe(true)
       while (!c.doc.takeStep(1, 0).done) {
         // A part a step.
@@ -454,8 +451,7 @@ describe('a computer new to the workspace that finds no base, seeding apart from
         settled(c)
         expect(c.doc.store.owesLog()).toBe(true)
         const version = putBack()
-        const job = { kind: 'take' as const, dir: c.dir, folder: c.doc.folder.folder, deviceId: c.doc.identity.id, waiting: [], rejoin: version }
-        expect(runRejoinImport(job, () => {}).imported).toBe(true)
+        expect(importAsJob(c, version)).toBe(true)
         expect(c.doc.beginTakeApply()).toBe(true)
         c.doc.takeStep(1, 0)
         if (atClose) {

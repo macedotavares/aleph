@@ -15,7 +15,7 @@ import { renderWorkspace } from '../org-sync/sync.js'
 import { renderTrash } from '../org-sync/trash-render.js'
 import { listIn } from './doc-read.js'
 import { strandedIds } from './stranded.js'
-import { runTakeImport } from './take-import.js'
+import { importAsJob } from '../../../test-support/take-job.js'
 import { exchange, loadsAsSaved, reopened, same, settled, withDevices, type Device } from '../../../test-support/devices.js'
 import { DAY, FILM, NOTE_TAG, OPTIONS, PERSON, PROJECT, SHARED, STATUS, placementOf } from '../../../test-support/writer-workspace.js'
 
@@ -67,10 +67,7 @@ function apart(d: Device): { parent: string; child: string } {
 
 /** A take through the jobs process' record, its landing begun. */
 function begun(d: Device): void {
-  const ask = d.doc.takeImportAsk()
-  expect(
-    runTakeImport({ kind: 'take', dir: present(d.dir), folder: d.doc.folder.folder, deviceId: ask.deviceId, waiting: ask.waiting }, () => {}).imported,
-  ).toBe(true)
+  expect(importAsJob(d)).toBe(true)
   expect(d.doc.beginTakeApply()).toBe(true)
 }
 

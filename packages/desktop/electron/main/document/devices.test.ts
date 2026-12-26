@@ -66,7 +66,7 @@ import {
   placementOf,
 } from '../../../test-support/writer-workspace.js'
 import { WorkspaceDocument } from './document.js'
-import { runTakeImport } from './take-import.js'
+import { importAsJob } from '../../../test-support/take-job.js'
 import { differences, documentState, indexState, type State } from './test-support.js'
 import { exchange, loadsAsSaved, same, settled, withDevices, type Device } from '../../../test-support/devices.js'
 import { APART, cycles, walkApart } from '../../../test-support/walk-apart.js'
@@ -976,9 +976,8 @@ describe('a large take, imported in the jobs process and applied in ticks (EA15b
     await withDevices(async (a, b) => {
       updateBlock(a.ctx, PROJECT, 'Written before the stop', null)
       settled(a)
-      const ask = b.doc.takeImportAsk()
-      const imported = runTakeImport({ kind: 'take', dir: present(b.dir), folder: b.doc.folder.folder, deviceId: ask.deviceId, waiting: ask.waiting }, () => {})
-      expect(imported.imported).toBe(true)
+      const imported = importAsJob(b)
+      expect(imported).toBe(true)
       // b stops before applying. The next open finds the record and applies
       // it; the import finds the logs heard and never doubles them.
       b.doc.close()
@@ -1022,8 +1021,7 @@ describe('a large take, imported in the jobs process and applied in ticks (EA15b
 describe('a take through the record while this device writes (EA15b part 7)', () => {
   /** b's import of what waits, apart, as the jobs process runs it. */
   const importFor = (b: Device) => {
-    const ask = b.doc.takeImportAsk()
-    expect(runTakeImport({ kind: 'take', dir: present(b.dir), folder: b.doc.folder.folder, deviceId: ask.deviceId, waiting: ask.waiting }, () => {}).imported).toBe(true)
+    expect(importAsJob(b)).toBe(true)
   }
   /** The record applied to its end, a few ids a step. */
   const land = (b: Device) => {
@@ -1252,8 +1250,7 @@ describe('a take landing in steps (EA15b part 7, E21)', () => {
       // The tag deleted on a: b lands it through the record.
       deleteTag(a.ctx, 'bulk')
       settled(a)
-      const ask = b.doc.takeImportAsk()
-      expect(runTakeImport({ kind: 'take', dir: present(b.dir), folder: b.doc.folder.folder, deviceId: ask.deviceId, waiting: ask.waiting }, () => {}).imported).toBe(true)
+      expect(importAsJob(b)).toBe(true)
       expect(b.doc.beginTakeApply()).toBe(true)
       const units: number[] = []
       for (;;) {
