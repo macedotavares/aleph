@@ -143,7 +143,7 @@ describe('one publish at a time', () => {
         dataDir: computer.dir.replace(/\/identity$/, ''),
         getCtx: () => ctx,
         identity: Promise.resolve(computer.service),
-        windows: () => [{ webContents: { send } }],
+        windows: () => [{ webContents: { id: 7, send } }],
         fetch: async () => {
           asked += 1
           await held

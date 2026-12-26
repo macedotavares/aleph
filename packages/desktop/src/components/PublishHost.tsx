@@ -4,8 +4,8 @@ import { publishedCalls, usePublishedView } from '../hooks/usePublished.js'
 import { SHEET_ASK, SHEET_WARNING, failureLine as identityFailureLine } from '../lib/identity-words.js'
 import { openSettingsAt } from '../lib/open-settings.js'
 import { nextStep, targetDomain } from '../lib/publish-checks.js'
-import { onPublishOpen, type PublishOpen } from '../lib/publish-open.js'
-import { failureLine } from '../lib/published-words.js'
+import { onPublishOpen, openPublish, type PublishOpen } from '../lib/publish-open.js'
+import { BUTTONS, TOASTS, failureLine } from '../lib/published-words.js'
 import { showToast } from '../lib/toast.js'
 import { ConfirmDialog } from './ConfirmDialog.js'
 import { IdentitySetup, type SetupStart } from './IdentitySetup.js'
@@ -22,6 +22,9 @@ import { PassphraseDialog } from './settings/PassphraseDialog.js'
 // is held, then `PublishDialog`. The order lives in `publish-checks.ts`;
 // this file opens each step and asks again when one ends. A step the person
 // backs out of ends the flow, and nothing is published.
+//
+// It also says, in a toast whose action opens the Unpublish question, that a
+// published node this window moved to the Trash is still published (4.11).
 
 type Stage =
   | { at: 'idle' }
@@ -113,7 +116,20 @@ async function checkSheet(go: (stage: Stage) => void, end: () => void): Promise<
   }
 }
 
+/** The toast for a published node this window moved to the Trash. */
+function tellStillPublished({ root, title }: { root: string; title: string }): void {
+  showToast(TOASTS.stillPublished(title), [
+    {
+      label: BUTTONS.unpublishAsk,
+      run: () => {
+        openPublish(root, 'unpublish')
+      },
+    },
+  ])
+}
+
 export function PublishHost() {
+  useEffect(() => publishedCalls.onLeft(tellStillPublished), [])
   const { open, stage, setStage, end, advance } = usePublishFlow()
   // Both views kept current while a step shows: the set-up's key and name, the dialog's signer.
   const identity = useIdentity()

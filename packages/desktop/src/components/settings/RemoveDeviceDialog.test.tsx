@@ -127,6 +127,8 @@ describe('RemoveDeviceDialog', () => {
     expect(body()).toContain('Signing 22 nodes again…')
     expect(within(dialog).getByRole('progressbar', { name: 'Signing 22 nodes again…' })).toBeTruthy()
     expect(button('Remove').hasAttribute('disabled')).toBe(true)
+    expect(button('Cancel').hasAttribute('disabled')).toBe(true)
+    fireEvent.keyDown(dialog, { key: 'Escape' })
     fireEvent.click(button('Cancel'))
     expect(onClose).not.toHaveBeenCalled()
   })

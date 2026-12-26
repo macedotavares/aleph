@@ -2463,6 +2463,34 @@
   height: calc(var(--type-caption-size) * var(--type-body-leading));
 }
 
+/* Copy key beside the key in Settings keeps its width as it reads "Copied",
+   so the key beside it doesn't move. */
+.identity-copy-key {
+  min-width: 5.5rem;
+}
+
+/* Settings' display name: the field, its refusal under it. */
+.publish-name {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.publish-name > .input {
+  width: 100%;
+}
+
+/* A published node's title, a text button in the row label's own type, whose
+   words start where the state line under them does. */
+.btn.publish-node-title {
+  margin: -2px 0 -2px calc(-1 * var(--space-2));
+  font-size: inherit;
+  line-height: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  white-space: normal;
+}
+
 /* A published node's address, whole, in the body's ink. */
 .publish-address {
   color: var(--ink);

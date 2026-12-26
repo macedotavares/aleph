@@ -209,12 +209,13 @@ export function RemoveDeviceDialog({ device, onRemove, onClose }: { device: Iden
       confirmLabel={plan !== null && plan.unreachable.length > 0 ? BUTTONS.removeAnyway : 'Remove'}
       confirmDisabled={stage.kind === 'reading' || stage.kind === 'signing'}
       destructive
+      cancelDisabled={stage.kind === 'signing'}
       onConfirm={() => {
         if (stage.kind === 'plain') onRemove()
         else if (stage.kind === 'plan') void resign(stage.plan)
       }}
       onCancel={() => {
-        // While it signs, the call runs to its end: the way out waits with the button beside it.
+        // While it signs, the call runs to its end: Escape and the backdrop wait as the buttons do.
         if (stage.kind !== 'signing') onClose()
       }}
     />

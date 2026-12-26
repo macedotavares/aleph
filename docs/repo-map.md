@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 1089, most imported first.
+Showing 50 of 1090, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 284 files
 - `now` (function) packages/shared/src/clock.ts, 130 files
@@ -204,32 +204,32 @@ Showing 60 of 2162, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2278, most imported first.
+Showing 60 of 2282, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 158 files
-- `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 66 files
+- `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 67 files
 - `Icon` (function) packages/desktop/src/components/Icon.tsx, 58 files
 - `historyStore` (const) packages/desktop/src/services/history/history-store.ts, 53 files
 - `useDataVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 53 files
 - `useOutlinerContext` (function) packages/desktop/src/contexts/OutlinerContext.tsx, 45 files
-- `useNavigationContext` (function) packages/desktop/src/contexts/NavigationContext.tsx, 37 files
+- `useNavigationContext` (function) packages/desktop/src/contexts/NavigationContext.tsx, 38 files
 - `useTopicVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 35 files
 - `useShownCheck` (const) packages/desktop/src/lib/shown-check.ts, 29 files
 - `useBlock` (function) packages/desktop/src/hooks/useBlock.ts, 27 files
-- `showToast` (function) packages/desktop/src/lib/toast.ts, 24 files
+- `showToast` (function) packages/desktop/src/lib/toast.ts, 25 files
 - `serializeEditorDOM` (function) packages/desktop/src/lib/editor-dom.ts, 21 files
 - `RANK` (const) packages/desktop/src/lib/visible-rows.ts, 20 files
+- `TextInput` (const) packages/desktop/src/components/buttons/TextInput.tsx, 19 files
 - `ringRowBell` (function) packages/desktop/src/lib/row-bell.ts, 19 files
-- `TextInput` (const) packages/desktop/src/components/buttons/TextInput.tsx, 18 files
 - `ConfirmDialog` (function) packages/desktop/src/components/ConfirmDialog.tsx, 17 files
+- `SettingsRow` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 17 files
 - `isModKey` (function) packages/desktop/src/lib/keys.ts, 17 files
 - `useCollapseContext` (function) packages/desktop/src/contexts/CollapseContext.tsx, 17 files
 - `EmptyState` (function) packages/desktop/src/components/EmptyState.tsx, 16 files
 - `OutlineItem` (const) packages/desktop/src/components/OutlineItem.tsx, 16 files
-- `SettingsRow` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 16 files
+- `SettingsGroup` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 16 files
 - `useTopicVersions` (function) packages/desktop/src/contexts/DataVersion.tsx, 16 files
 - `CollapsibleBody` (function) packages/desktop/src/components/CollapsibleBody.tsx, 15 files
-- `SettingsGroup` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 15 files
 - `rawLocalDataService` (const) packages/desktop/src/services/local-data-service.ts, 15 files
 - `setCursorAt` (function) packages/desktop/src/lib/editor-dom.ts, 15 files
 - `DataVersionContext` (const) packages/desktop/src/contexts/DataVersion.tsx, 14 files

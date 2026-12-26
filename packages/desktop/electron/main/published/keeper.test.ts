@@ -67,6 +67,8 @@ interface World {
   words: string[]
   /** Every request the instance was sent, as its method and path. */
   requests: string[]
+  /** Each published node the keepers told the windows of as moved to the Trash. */
+  left: Array<{ root: string; title: string; windows: readonly number[] }>
   keeper: Keeper
   /** The app's clock, which a test moves. */
   clock: { at: number }
@@ -118,6 +120,7 @@ async function inWorld(test: (w: World) => Promise<void>, source = READING_LIST)
     knownRemovals: () => Promise.resolve(readKnown(computer.dir).removals),
   }
   const keepers: Keeper[] = []
+  const left: World['left'] = []
   try {
     await withWorkspace(source, async (ctx, db) => {
       const changes = new ChangeSets(db)
@@ -139,6 +142,9 @@ async function inWorld(test: (w: World) => Promise<void>, source = READING_LIST)
         identity,
         clock: now,
         pauseMs: PAUSE,
+        left: (node, windows) => {
+          left.push({ ...node, windows })
+        },
       })
       const keeperOn = (on: Database): Keeper => {
         const made = new Keeper(options(on))
@@ -158,7 +164,7 @@ async function inWorld(test: (w: World) => Promise<void>, source = READING_LIST)
       }
       const on: Sender = { db: cache, getCtx: () => ctx, identity: computer.service, client, author: person, clock: now }
       try {
-        await test({ on, ctx, db, cache, person, client, computer, words, requests, keeper: keeperOn(cache), clock, drain, wrote, hear, keeperOn })
+        await test({ on, ctx, db, cache, person, client, computer, words, requests, left, keeper: keeperOn(cache), clock, drain, wrote, hear, keeperOn })
       } finally {
         for (const keeper of keepers) keeper.stop()
         for (const keeper of keepers) await keeper.idle()
@@ -365,6 +371,24 @@ describe('the read once writing pauses', () => {
       )
       expect(w.keeper.changed()).toEqual([])
       expect(w.requests).toEqual([])
+    })
+  })
+
+  it('tells the window whose own call moved a published node to the Trash, once, and tells nobody of a write no window made', async () => {
+    await inWorld(async (w) => {
+      for (const root of [BEA, CARD]) await publish(w, root)
+
+      trashBlock(w.ctx, BEA)
+      const set = present(w.drain())
+      w.hear({ ...set, from: [7] })
+      expect(w.left).toEqual([{ root: BEA, title: textOf(w.db, BEA), windows: [7] }])
+      expect(w.keeper.stateOf(BEA)).toBe('in-trash')
+      w.hear({ ...set, from: [7] })
+      trashBlock(w.ctx, CARD)
+      w.wrote()
+      expect(w.keeper.stateOf(CARD)).toBe('in-trash')
+      expect(w.left).toHaveLength(1)
+      await w.keeper.idle()
     })
   })
 

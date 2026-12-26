@@ -113,7 +113,7 @@ function SectionPage({ section, read, draft, onClose }: { section: SectionId; re
     case 'connections':
       return <ConnectionsSection initial={read.connections} />
     case 'identity':
-      return <IdentitySection />
+      return <IdentitySection onClose={onClose} />
     case 'about':
       return <AboutSection />
     case 'previews':

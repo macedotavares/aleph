@@ -51,7 +51,7 @@ export interface PublishedOptions {
   dir: string
   /** The open workspace, or null with none open. */
   getCtx: () => Ctx | null
-  identity: Pick<IdentityService, 'withDeviceKey' | 'view' | 'knownRemovals' | 'learnRemovals' | 'remove' | 'setName'>
+  identity: Pick<IdentityService, 'withDeviceKey' | 'view' | 'knownRemovals' | 'learnRemovals' | 'remove' | 'setName' | 'onCard'>
   fetch: typeof fetch
   env: Readonly<Record<string, string | undefined>>
   /** The app's clock, in Unix milliseconds. */
@@ -88,6 +88,8 @@ export class PublishedService {
   private toldLater: NodeJS.Timeout | null = null
   private readonly closing = new Set<Promise<void>>()
   private readonly unsubscribe: () => void
+  private readonly unsubscribeCard: () => void
+  private readonly leftListeners = new Set<(node: { root: string; title: string }, windows: readonly number[]) => void>()
   private stopped = false
 
   constructor(private readonly o: PublishedOptions) {
@@ -96,7 +98,15 @@ export class PublishedService {
     this.unsubscribe = o.onChangeSet(() => {
       this.follow()
     })
+    this.unsubscribeCard = o.identity.onCard(() => {
+      this.carryName()
+    })
     this.openLater()
+  }
+
+  /** Hears each published node a window's own call moved to the Trash (`published:left`). */
+  onLeft(listener: (node: { root: string; title: string }, windows: readonly number[]) => void): void {
+    this.leftListeners.add(listener)
   }
 
   /** Hears each time the view changes. */
@@ -293,12 +303,32 @@ export class PublishedService {
     if (!this.stopped) {
       this.stopped = true
       this.unsubscribe()
+      this.unsubscribeCard()
+      this.leftListeners.clear()
       this.running?.abort()
       this.retire()
       if (this.toldLater !== null) clearTimeout(this.toldLater)
       this.listeners.clear()
     }
     await Promise.allSettled(this.closing)
+  }
+
+  /**
+   * A new card of the display name (4.8): the view shows it, and each instance
+   * the person holds an account on gets it at its turn. One that doesn't answer
+   * gets it at the next reconcile.
+   */
+  private carryName(): void {
+    this.tell()
+    const at = this.open()
+    const person = this.person()
+    if (at === null || person === null) return
+    for (const { domain } of this.accounts.all(person)) {
+      void this.inWorkspace(at, () => at.keeper.cardChanged(domain)).catch((error: unknown) => {
+        // why: the next reconcile carries the card; the error's name is logged alone.
+        console.error(`[publish] the name was not sent (${error instanceof Error ? error.name : 'unknown'})`)
+      })
+    }
   }
 
   /** Runs `job` after every call before it. */
@@ -426,6 +456,9 @@ export class PublishedService {
       card: () => this.card(),
       told: () => {
         this.tell()
+      },
+      left: (node, windows) => {
+        for (const listener of this.leftListeners) listener(node, windows)
       },
       clock: this.o.clock,
       inTurn: (job) => this.inTurn(job),

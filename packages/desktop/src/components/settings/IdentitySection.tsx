@@ -4,13 +4,16 @@ import type { IdentityDevice, IdentityResult, IdentityView } from '@aleph/shared
 import { identityCalls, useIdentity } from '../../hooks/useIdentity.js'
 import { SHEET_ASK, SHEET_WARNING, deviceLine, failureLine, keyInFours, timeOfDay } from '../../lib/identity-words.js'
 import { MOTION, tween } from '../../lib/motion.js'
+import { BUTTONS } from '../../lib/published-words.js'
 import { showToast } from '../../lib/toast.js'
 import { ConfirmDialog } from '../ConfirmDialog.js'
 import { Icon } from '../Icon.js'
 import { IdentitySetup, type SetupStart } from '../IdentitySetup.js'
+import { CopyButton } from '../InstanceSetup.js'
 import { Button } from '../buttons/Button.js'
 import { ApproveDeviceDialog } from './ApproveDeviceDialog.js'
 import { PassphraseDialog, type PassphraseMode } from './PassphraseDialog.js'
+import { PublishingGroups } from './PublishingGroups.js'
 import { RecoverDialog } from './RecoverDialog.js'
 import { RemoveDeviceDialog } from './RemoveDeviceDialog.js'
 import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
@@ -21,6 +24,9 @@ import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
 // identity in the workspace's folder), waiting for approval, ready, removed,
 // and the two the key store can leave (unreadable, unavailable). The rail
 // shows no entry while identity is off (`SettingsPane`).
+//
+// Where publishing is on, the ready page holds its name and its published
+// nodes under the devices (`PublishingGroups.tsx`).
 //
 // The view comes from the window's identity store, which follows the main
 // process from the window's start, so the page draws whole at once and needs
@@ -386,17 +392,19 @@ function DevicesGroup({ view, actions }: { view: Ready; actions: Actions }) {
   )
 }
 
-function ReadyPage({ view, actions }: { view: Ready; actions: Actions }) {
+function ReadyPage({ view, actions, onClose }: { view: Ready; actions: Actions; onClose: () => void }) {
   const alone = view.holdsKey && view.holders === 1
   return (
     <SettingsPage>
       <SettingsGroup title="You" note={alone ? 'Your key is on this computer alone. If you lose it, you’ll need your recovery sheet.' : undefined}>
         <SettingsRow label="Your key" description="What you publish and share carries this key, so others can tell it came from you.">
           <span className="settings-item-value identity-key">{keyInFours(view.person)}</span>
+          <CopyButton className="identity-copy-key" text={view.person} label={BUTTONS.copyKey} />
         </SettingsRow>
         <SheetRow view={view} actions={actions} />
       </SettingsGroup>
       <DevicesGroup view={view} actions={actions} />
+      <PublishingGroups onClose={onClose} />
     </SettingsPage>
   )
 }
@@ -453,12 +461,12 @@ function RemovedWithKeyPage({ actions }: { actions: Actions }) {
   )
 }
 
-function IdentityPage({ view, actions }: { view: Exclude<IdentityView, { available: false }>; actions: Actions }) {
+function IdentityPage({ view, actions, onClose }: { view: Exclude<IdentityView, { available: false }>; actions: Actions; onClose: () => void }) {
   switch (view.status) {
     case 'none':
       return <NonePage view={view} actions={actions} />
     case 'ready':
-      return <ReadyPage view={view} actions={actions} />
+      return <ReadyPage view={view} actions={actions} onClose={onClose} />
     case 'removed':
       if (view.holdsKey) return <RemovedWithKeyPage actions={actions} />
       return (
@@ -486,13 +494,13 @@ function IdentityPage({ view, actions }: { view: Exclude<IdentityView, { availab
   }
 }
 
-export function IdentitySection() {
+export function IdentitySection({ onClose }: { onClose: () => void }) {
   const view = useIdentity()
   const actions = useIdentityActions(view)
   if (!view.available) return null
   return (
     <>
-      <IdentityPage view={view} actions={actions} />
+      <IdentityPage view={view} actions={actions} onClose={onClose} />
       {actions.dialog !== null && <IdentityDialog dialog={actions.dialog} actions={actions} />}
     </>
   )
