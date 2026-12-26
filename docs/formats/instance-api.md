@@ -13,8 +13,8 @@ the keys, the device statements and the removals.
 
 The first implementation is `packages/api`. The routes, the schemas and a typed
 client are written once in `packages/shared/src/instance-api`, and the checks of
-the three documents are in `packages/identity`. Nothing in Aleph's apps calls an
-instance yet.
+the three documents are in `packages/identity`. The desktop app publishes through
+these routes in the builds that have identity (`docs/engine.md`, Publishing).
 
 An instance never signs anything. It has no account, no password, no session and
 no cookie, because a signature is the only credential. Anyone may deliver a
@@ -642,7 +642,8 @@ a limit that the operator lowered can always unpublish and leave.
 stylesheet. `HEAD` answers the same headers, and a `POST` or a `PUT` to either
 answers 404.
 The page shows the block and up to 500 nodes of its tree, with its properties,
-and a line such as "Published by Ana Lima (@ana@aleph.example) on 23 December
+each node's icon, task box, tags, one-line note and code header where the block
+has them, and a line such as "Published by Ana Lima (@ana@aleph.example) on 23 December
 2026." The name comes from the card when the instance holds one it can serve, and
 the handle is always shown, because a page is where a stranger arrives. The page
 runs no script and loads nothing but its stylesheet. Its `link` header and a
@@ -699,12 +700,15 @@ older than 17.0, or on a Node older than 24.
 
 ## Not yet
 
-- **Publishing from the app (N4).** Nothing calls the instance yet. The first
-  time a person publishes, the app has to claim their name, and under `listed`
-  registration the operator needs their key first. N4 also designs how the page
-  looks, decides whether a node can be published without appearing in its
-  author's public list, and adds the tools an operator needs before strangers use
-  an instance, such as taking a block down.
+- **Publishing in release builds.** The desktop publishes in the builds that have
+  identity. Opening it in a release build waits for the tools an operator needs
+  before strangers use an instance, such as taking a block down, and for a limit
+  on the rate of requests.
+- **The page's design**, which is a piece of work of its own.
+- **Moving to another instance, leaving one and changing a handle in the app.**
+  The routes above accept all three, and the app offers none of them yet.
+- **A node left out of its author's public list**, which only people with its
+  link would find. It may follow if people ask for it.
 - **Reading other people's blocks (N5).** A name resolves through
   `/.well-known/aleph.json`, and a reader verifies what it reads with the block's
   check and the signer's removal. N5 decides whether to follow a release's
