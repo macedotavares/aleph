@@ -79,6 +79,7 @@ import type {
   DuplicateRowsRequest,
   DateRepeatChange,
 } from '@aleph/shared'
+import { onTrashChange } from './trash-changes.js'
 import * as ipc from '../lib/ipc.js'
 import * as selectionIpc from '../lib/selection-ipc.js'
 import * as trashIpc from '../lib/trash-ipc.js'
@@ -358,6 +359,12 @@ export interface LocalDataService {
    * this window has read again what it shows. Returns the unsubscribe.
    */
   onWorkspaceReloaded(callback: (reload: WorkspaceReload) => void): () => void
+  /**
+   * Hear each write, whoever made it, that trashed, restored or deleted for
+   * good: the blocks it names, or null when it names everything. Returns the
+   * unsubscribe.
+   */
+  onTrashChange(callback: (named: ReadonlySet<string> | null) => void): () => void
   /**
    * Hear the files in the folder the load leaves out (EA12a): the ones no
    * window had heard of as this one started, then each new one. Returns the
@@ -714,6 +721,7 @@ class ElectronLocalDataService implements LocalDataService {
     reloadListeners.add(callback)
     return () => { reloadListeners.delete(callback) }
   }
+  onTrashChange(callback: (named: ReadonlySet<string> | null) => void) { return onTrashChange(callback) }
   onWorkspaceLeftOut(callback: (files: string[]) => void) { return ipc.onWorkspaceLeftOut(callback) }
   onWorkspaceUnread(callback: (files: UnreadFile[]) => void) { return onWorkspaceUnread(callback) }
   onLongWrite(callback: (progress: LongWriteProgress) => void) { return ipc.onLongWrite(callback) }
