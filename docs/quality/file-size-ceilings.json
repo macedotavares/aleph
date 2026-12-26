@@ -6,7 +6,7 @@
     "packages/desktop/e2e/attachments.spec.ts": 1066,
     "packages/desktop/e2e/undo-gestures.spec.ts": 1490,
     "packages/desktop/electron/main/document/devices.test.ts": 1490,
-    "packages/desktop/electron/main/document/document.ts": 1609,
+    "packages/desktop/electron/main/document/document.ts": 1607,
     "packages/desktop/electron/main/history/workspace-history.ts": 1221,
     "packages/desktop/electron/main/org-sync/file-scope.ts": 1099,
     "packages/desktop/electron/main/org-sync/load.ts": 1426,
@@ -23,7 +23,7 @@
     "packages/desktop/src/contexts/DataVersion.tsx": 1760,
     "packages/desktop/src/hooks/useBlockEditor.ts": 1621,
     "packages/desktop/src/lib/editor-dom.ts": 1959,
-    "packages/desktop/src/lib/graph-gl.ts": 1636,
+    "packages/desktop/src/lib/graph-gl.ts": 1579,
     "packages/desktop/src/lib/ipc.ts": 1805,
     "packages/shared/src/outline-edits.ts": 1570,
     "packages/shared/src/types/block.ts": 1160
