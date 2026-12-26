@@ -16,7 +16,9 @@
 // no write named. A mark another computer wrote adds its node as `unknown`
 // until a reconcile has read that instance's list. A node whose block is in
 // the Trash, gone, or live with no mark has left the notes and stays public
-// (D14): the keeper names it, and sends nothing for it.
+// (D14): the keeper names it, and sends nothing for it. One that a window's
+// own call moved to the Trash is told to that window at the write, for its
+// toast (4.11).
 //
 // Reconcile is its one use of the network: the instance's list read into
 // `receipts` with the journal settled, the handle and the card read, the
@@ -100,6 +102,8 @@ export interface KeeperOptions {
   inTurn?: <T>(job: () => Promise<T>) => Promise<T>
   /** Told each time a node's state changes, so the windows ask `published:state` again. */
   told?: () => void
+  /** Told of a published node that the calls of `windows` moved to the Trash, still public (4.11). */
+  left?: (node: { root: string; title: string }, windows: readonly number[]) => void
   /** The app's clock, in Unix milliseconds. */
   clock?: () => number
   /** The pause before a read: 2 seconds, unless a test shortens it. */
@@ -344,6 +348,7 @@ export class Keeper {
       return
     }
     if (set.device === true && set.blocks.length > 0) this.taken(set.blocks)
+    this.trashMoves(set)
     if (this.members.size === 0 && this.watches.size === 0) return
     let turned = false
     for (const id of namedIn(set)) {
@@ -353,6 +358,36 @@ export class Keeper {
     }
     if (turned) this.tell()
     if (this.marked.size > 0) this.armPause()
+  }
+
+  /**
+   * A published node the set names that went into the Trash, or came out of it,
+   * is placed at once (D14), and one that a window's call moved there is told
+   * to that window (4.11). With nothing published this is one comparison.
+   */
+  private trashMoves(set: ChangeSet): void {
+    if (this.roots.size === 0) return
+    const ctx = this.o.getCtx()
+    if (ctx === null) return
+    for (const id of new Set(namedIn(set))) {
+      const kept = this.roots.get(id)
+      if (kept === undefined) continue
+      const mark = markOf(ctx.db, id)
+      const left = leftOf(mark)
+      const was = kept.left
+      if (left !== 'in-trash' && was !== 'in-trash') continue
+      this.leave(id, kept, left)
+      if (was !== 'in-trash' && mark !== null && set.from.length > 0) this.o.left?.({ root: id, title: titleOfText(mark.content) }, set.from)
+    }
+  }
+
+  /** The card carried to `domain` at once, when the instance holds none or an earlier one (4.8). One that doesn't answer gets it at the next reconcile. */
+  async cardChanged(domain: string): Promise<PublishingResult> {
+    const person = this.o.person()
+    if (person === null) return { ok: false, reason: 'no-identity' }
+    const client = this.o.clientFor(domain)
+    const author = await client.readAuthor({ params: { author: person } })
+    return author.ok ? this.carryCard(client, author.value.profile) : failure(author.code, domain)
   }
 
   /** A write named a block of `roots`: each is read once writing pauses, and each that stood in step is marked changed, in one statement for them all. */

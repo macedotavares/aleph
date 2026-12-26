@@ -19,7 +19,8 @@
 // key handed to a callback and wiped after it (`withDeviceKey`, in
 // `context.ts`), the display name's card (`profile.ts`), the removals this
 // computer knows, and the removals an instance holds, learned as the folder's
-// are.
+// are. A new card is told to a listener (`onCard`), so publishing carries it to
+// the instances at once.
 
 import { createHash } from 'node:crypto'
 import type { DeviceRemoval, IdentityResult, IdentityView, PublicKeyHex, SignerProof } from '@aleph/shared'
@@ -43,6 +44,7 @@ export class IdentityService {
   #queue: Promise<unknown> = Promise.resolve()
   #seen: string | null = null
   #stopped = false
+  readonly #cardListeners = new Set<() => void>()
 
   constructor(options: IdentityOptions) {
     this.#ctx = { ...options, memory: { challenge: null, tries: new Map(), pending: null, ranOut: null, deviceOpens: null } }
@@ -180,8 +182,18 @@ export class IdentityService {
   }
 
   /** `identity:set-name`: a new display name's card, or one with no name for null. */
-  setName(name: string | null): Promise<IdentityResult> {
-    return this.#refused(() => setName(this.#ctx, name))
+  async setName(name: string | null): Promise<IdentityResult> {
+    const result = await this.#refused(() => setName(this.#ctx, name))
+    if (result.ok) for (const listener of this.#cardListeners) listener()
+    return result
+  }
+
+  /** Hears each new card `setName` writes, after it is written. Answers the way to stop hearing. */
+  onCard(listener: () => void): () => void {
+    this.#cardListeners.add(listener)
+    return () => {
+      this.#cardListeners.delete(listener)
+    }
   }
 
   /** The removals this computer knows, each the person's and verified: none with no identity here. */
@@ -197,6 +209,7 @@ export class IdentityService {
   /** Stops the service: every later call answers as if identity were off, and what memory holds is dropped. */
   stop(): void {
     this.#stopped = true
+    this.#cardListeners.clear()
     const { memory } = this.#ctx
     dropPending(memory)
     memory.ranOut = null

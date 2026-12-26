@@ -19,6 +19,8 @@ import type { Ctx } from './services/context.js'
 
 /** The event that tells the windows the view changed. It carries nothing: a window asks `published:state`. */
 export const PUBLISHED_CHANGED_CHANNEL = 'published:changed'
+/** The event that tells a window its own gesture moved a published node to the Trash, with `{ root, title }`. */
+const PUBLISHED_LEFT_CHANNEL = 'published:left'
 
 export interface PublishedStart {
   /** The app's data folder; the identity and `instances.json` are under its `identity/`. */
@@ -31,7 +33,7 @@ export interface PublishedStart {
   getCtx: () => Ctx | null
   /** The running identity service (`identityService` of `identity-ipc.ts`). */
   identity: Promise<IdentityService | null>
-  windows: () => ReadonlyArray<{ webContents: { send: (channel: string, ...args: unknown[]) => void } }>
+  windows: () => ReadonlyArray<{ webContents: { id: number; send: (channel: string, ...args: unknown[]) => void } }>
 }
 
 const OFF: PublishingResult<never> = { ok: false, reason: 'off' }
@@ -106,6 +108,9 @@ function makeService(options: PublishedStart, identity: IdentityService): Publis
   })
   service.onChanged(() => {
     for (const win of options.windows()) win.webContents.send(PUBLISHED_CHANGED_CHANNEL)
+  })
+  service.onLeft((node, from) => {
+    for (const win of options.windows()) if (from.includes(win.webContents.id)) win.webContents.send(PUBLISHED_LEFT_CHANNEL, node)
   })
   return service
 }

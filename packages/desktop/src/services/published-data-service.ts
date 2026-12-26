@@ -77,6 +77,16 @@ async function thenRefresh<T>(call: Promise<T>): Promise<T> {
   return answer
 }
 
+/** `subscribe`'s way to stop, or one that does nothing in a window with no publishing bridge (a component test's). */
+function heard(subscribe: () => () => void): () => void {
+  try {
+    return subscribe()
+  } catch {
+    // why: with no bridge there is nothing to hear.
+    return () => {}
+  }
+}
+
 export const publishedDataService = {
   state: refreshPublished,
   look: (address: string) => ipc.publishedLook(address),
@@ -95,6 +105,8 @@ export const publishedDataService = {
   publicLink,
   /** A published node's address, opened in the browser. */
   openInBrowser: (address: string) => openUrl(address),
+  /** Hears each `published:changed`, which a list the view doesn't hold reads again at. */
+  onChanged: (listener: () => void) => heard(() => ipc.onPublishedChanged(listener)),
   /** Hears a published node that this window's own gesture moved to the Trash. */
-  onLeft: (listener: (left: { root: string; title: string }) => void) => ipc.onPublishedLeft(listener),
+  onLeft: (listener: (left: { root: string; title: string }) => void) => heard(() => ipc.onPublishedLeft(listener)),
 }

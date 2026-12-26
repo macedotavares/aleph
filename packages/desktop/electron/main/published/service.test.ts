@@ -49,6 +49,8 @@ interface World {
   hear: (set: ChangeSet | null) => void
   /** Cut to take the network away. */
   network: { cut: boolean; hold: ((url: string, method: string) => Promise<void>) | null }
+  /** The body of every write of blocks the instance was sent. */
+  writes: string[]
   handle: string
 }
 
@@ -59,6 +61,7 @@ async function inWorld(test: (w: World) => Promise<void>, at: ScratchInstance = 
   const listeners = new Set<(set: ChangeSet | null) => void>()
   const network: World['network'] = { cut: false, hold: null }
   const wroteAs: number[] = []
+  const writes: string[] = []
   handles += 1
   await withWorkspace(READING_LIST, async (ctx, db) => {
     const open: World['open'] = { ctx }
@@ -70,6 +73,7 @@ async function inWorld(test: (w: World) => Promise<void>, at: ScratchInstance = 
         const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
         await network.hold?.(url, init?.method ?? 'GET')
         if (network.cut) throw new TypeError('fetch failed')
+        if (init?.method === 'POST' && url.endsWith('/v1/blocks') && typeof init.body === 'string') writes.push(init.body)
         return fetch(input, init)
       },
       env: { ALEPH_INSTANCE: at.domain },
@@ -90,7 +94,7 @@ async function inWorld(test: (w: World) => Promise<void>, at: ScratchInstance = 
       for (const listener of listeners) listener(set)
     }
     try {
-      await test({ service, computer, ctx, db, wroteAs, open, hear, network, handle: `ana-serves-${handles}` })
+      await test({ service, computer, ctx, db, wroteAs, open, hear, network, writes, handle: `ana-serves-${handles}` })
     } finally {
       await service.stop()
     }
@@ -155,6 +159,33 @@ describe('the publishing service', () => {
       instance,
       false,
     )
+  })
+
+  it('sends a changed name’s card at once, alone in its write, and with the instance offline leaves it to the next reconcile', async () => {
+    await inWorld(async (w) => {
+      await claimed(w)
+      // A call that waits its turn ends after the card's own.
+      const settled = () => w.service.unpublishPlan(LIST)
+      const nameThere = async () => {
+        const author = (await (await fetch(`${instance.origin}/v1/handles/${w.handle}`)).json()) as { profile?: { profile: { name?: string } } }
+        return author.profile?.profile.name
+      }
+      const sent = () => w.writes.splice(0).map((body) => Object.keys(JSON.parse(body) as object))
+
+      expect(await w.computer.service.setName('Ana Lima')).toEqual({ ok: true })
+      await settled()
+      expect(sent()).toEqual([['profile']])
+      expect(await nameThere()).toBe('Ana Lima')
+
+      w.network.cut = true
+      expect(await w.computer.service.setName('Ana L.')).toEqual({ ok: true })
+      await settled()
+      expect(sent()).toEqual([])
+      w.network.cut = false
+      await w.service.plan(LIST)
+      expect(sent()).toEqual([['profile']])
+      expect(await nameThere()).toBe('Ana L.')
+    })
   })
 
   it('with no network, plans from the cache and changes nothing', async () => {

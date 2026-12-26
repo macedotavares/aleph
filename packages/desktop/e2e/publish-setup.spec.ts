@@ -7,17 +7,29 @@
 // straight on the dialog with the handle shown. The `@` and `@domain` around
 // the Handle field, and Copy key beside the key, are held within 0.75 px of
 // the text they sit beside in both themes, read from the pixels.
+//
+// Then what Settings › Identity holds once something is published (step 14):
+// a name typed there reaches the page's line, a name with an `@` shows its
+// rule, "Published nodes" follows an edit and a delete, a delete says in a
+// toast that the node is still published, "Unpublish…" takes it down from its
+// row, and a mark taken out of the file while the app is closed is written
+// again by "Keep published".
 
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { once } from 'node:events'
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { REQUEST_WORD_COUNT, present } from '@aleph/shared'
 import { startScratchInstance, type ScratchInstance } from '../test-support/scratch-instance.js'
 import { centreBelow, inkIn, textInk, type Ink } from './ink.js'
 import {
+  BOOKS,
+  LIST,
   READING_LIST,
   WITHIN,
+  addressOf,
   bodyOf,
   buttonOf,
   choose,
@@ -26,13 +38,18 @@ import {
   dialogOf,
   envFor,
   flowToDialog,
+  pageStatus,
   personOf,
+  publishList,
   refusalOf,
   setUpIdentity,
+  showRow,
   titleOf,
   toNotebook,
+  toastOf,
+  typeAtEnd,
 } from './publishing.js'
-import { launchPeer, launchWith, type Workspace } from './workspace.js'
+import { launchPeer, launchWith, workspaceText, type Workspace } from './workspace.js'
 
 let instance: ScratchInstance
 
@@ -136,6 +153,43 @@ async function closeSettings(page: Page): Promise<void> {
   await page.keyboard.press('Escape')
   await expect(page.locator('.settings-pane')).toHaveCount(0)
 }
+
+/** The "Published nodes" group of Settings › Identity, and the row of the list in it. */
+const publishedGroup = (page: Page): Locator => page.getByRole('region', { name: 'Published nodes', exact: true })
+const listRow = (page: Page): Locator => publishedGroup(page).locator('.settings-item', { hasText: 'Reading list' })
+const stateLine = (page: Page): Locator => listRow(page).locator('.settings-item-description')
+
+/** The page's words, its tags taken out. */
+async function pageText(of: string = LIST): Promise<string> {
+  const html = await (await fetch(addressOf(instance, of))).text()
+  return html
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+/** Takes the mark's line out of the workspace's files, as an edit made outside Aleph does. */
+function unmark(dir: string): void {
+  let taken = 0
+  for (const name of readdirSync(dir, { recursive: true, encoding: 'utf8' })) {
+    if (!name.endsWith('.org') || name.startsWith('userdata')) continue
+    const file = join(dir, name)
+    const text = readFileSync(file, 'utf8')
+    const without = text.replace(/^:PUBLISHED: .*\n/m, '')
+    if (without === text) continue
+    taken += 1
+    writeFileSync(file, without, 'utf8')
+  }
+  expect(taken).toBe(1)
+}
+
+/** Where the first line of an element's own words starts. */
+const wordsLeft = (words: Locator): Promise<number> =>
+  words.evaluate((el) => {
+    const range = document.createRange()
+    range.selectNodeContents(el)
+    return range.getClientRects()[0]?.left ?? NaN
+  })
 
 test.describe('the publishing set-up', () => {
   test.setTimeout(180_000)
@@ -257,6 +311,117 @@ test.describe('the publishing set-up', () => {
       } finally {
         await peer.close()
       }
+    } finally {
+      await ws.close()
+    }
+  })
+
+  test('6. a name typed in Settings reaches the page’s line once the field is left, and a name with an @ reads the rule and changes nothing', async () => {
+    const ws = await launchWith(READING_LIST, { env: envFor(instance) })
+    const { page } = ws
+    try {
+      await publishList(ws, instance)
+      await openIdentity(page)
+      const field = page.getByRole('textbox', { name: 'Your name', exact: true })
+      await expect(field).toHaveValue('Ana Lima')
+      await field.fill('Ana Ferreira')
+      expect(await pageText()).toContain(`Published by Ana Lima (@ana@${instance.domain})`)
+      await page.keyboard.press('Tab')
+      await expect.poll(() => pageText(), { timeout: WITHIN }).toContain(`Published by Ana Ferreira (@ana@${instance.domain})`)
+
+      await field.fill('Ana@Ferreira')
+      await page.keyboard.press('Tab')
+      await expect(page.locator('.settings-pane .publish-refusal')).toHaveText('A name is 1 to 64 characters, with no @ and no line breaks.')
+      expect(await pageText()).toContain(`Published by Ana Ferreira (@ana@${instance.domain})`)
+
+      // Copy key in "You" copies the whole key, stands level with it, and leaves it where it was as it reads "Copied".
+      const key = page.locator('.identity-key')
+      const copy = page.locator('.identity-copy-key')
+      await key.scrollIntoViewIfNeeded()
+      const digit = present(/[0-9]/.exec(await key.innerText())?.[0])
+      for (const theme of THEMES) {
+        await setTheme(page, theme)
+        expectWithin('Copy key beside the key in Settings', theme, centreBelow(await textInk(page, copy, 'C'), await textInk(page, key, digit)))
+      }
+      const at = present(await key.boundingBox()).x
+      await copy.click()
+      await expect(copy).toHaveText('Copied')
+      expect(present(await key.boundingBox()).x).toBe(at)
+      await expect.poll(() => ws.app.evaluate(({ clipboard }) => clipboard.readText())).toBe(await personOf(page))
+    } finally {
+      await ws.close()
+    }
+  })
+
+  test('7. Published nodes lists the node as Public, then Changes not published after an edit, and its title opens it', async () => {
+    const ws = await launchWith(READING_LIST, { env: envFor(instance) })
+    const { page } = ws
+    try {
+      await publishList(ws, instance)
+      await openIdentity(page)
+      const account = page.getByRole('region', { name: 'Publishing', exact: true })
+      await expect(account).toContainText(`@ana@${instance.domain}`)
+      await expect(stateLine(page)).toHaveText('Public')
+      // The title is in the type of every row's label.
+      const typeOf = (words: Locator): Promise<string> => words.evaluate((el) => `${getComputedStyle(el).fontSize} ${getComputedStyle(el).lineHeight}`)
+      expect(await typeOf(listRow(page).locator('.publish-node-title'))).toBe(await typeOf(account.locator('.settings-item-label').first()))
+      const title = listRow(page).getByRole('button', { name: 'Reading list', exact: true })
+      expect(Math.abs((await wordsLeft(title)) - (await wordsLeft(stateLine(page))))).toBeLessThanOrEqual(0.75)
+
+      await closeSettings(page)
+      await showRow(page, present(BOOKS[3]), [LIST])
+      await typeAtEnd(page, present(BOOKS[3]), ' revisited')
+      await openIdentity(page)
+      await expect(stateLine(page)).toHaveText('Changes not published', { timeout: WITHIN })
+
+      await title.click()
+      await expect(page.locator('.settings-pane')).toHaveCount(0)
+      await expect(page.locator('.hoist-title')).toContainText('Reading list')
+    } finally {
+      await ws.close()
+    }
+  })
+
+  test('8. a published node deleted says it is still published, stays readable, is listed as in the Trash, and Unpublish… there takes it down', async () => {
+    const ws = await launchWith(READING_LIST, { env: envFor(instance) })
+    const { page } = ws
+    try {
+      await publishList(ws, instance)
+      await choose(page, 'Delete block')
+      await expect(toastOf(page)).toContainText('“Reading list” is still published', { timeout: WITHIN })
+      await expect(toastOf(page).getByRole('button', { name: 'Unpublish…', exact: true })).toBeVisible()
+      expect(await pageStatus(instance, LIST)).toBe(200)
+
+      await openIdentity(page)
+      await expect(stateLine(page)).toHaveText('In the Trash, and still public')
+      await expect(listRow(page).getByRole('button', { name: 'Reading list', exact: true })).toHaveCount(0)
+      await listRow(page).getByRole('button', { name: 'Unpublish…', exact: true }).click()
+      await expect(titleOf(page)).toHaveText('Unpublish “Reading list”?', { timeout: WITHIN })
+      await expect(buttonOf(page, 'Unpublish')).toBeEnabled({ timeout: WITHIN })
+      await buttonOf(page, 'Unpublish').click()
+      await expect(toastOf(page)).toContainText('Unpublished “Reading list”', { timeout: WITHIN })
+      await expect(publishedGroup(page)).toHaveCount(0)
+      expect(await pageStatus(instance, LIST)).toBe(410)
+    } finally {
+      await ws.close()
+    }
+  })
+
+  test('9. a mark taken out of the file while the app is closed is listed with Keep published, which writes it again', async () => {
+    const ws = await launchWith(READING_LIST, { env: envFor(instance) })
+    try {
+      await publishList(ws, instance)
+      await expect.poll(() => workspaceText(ws.dir)).toContain(':PUBLISHED:')
+      const page = await ws.relaunch(async () => {
+        unmark(ws.dir)
+      })
+      await openIdentity(page)
+      await expect(stateLine(page)).toHaveText('Still public. Its mark is gone from your notes.', { timeout: WITHIN })
+      expect(await pageStatus(instance, LIST)).toBe(200)
+      await listRow(page).getByRole('button', { name: 'Keep published', exact: true }).click()
+      await expect.poll(() => workspaceText(ws.dir)).toContain(`:PUBLISHED: ${instance.domain}`)
+      await expect(stateLine(page)).toHaveText('Public', { timeout: WITHIN })
+      await expect(listRow(page).getByRole('button', { name: 'Keep published', exact: true })).toHaveCount(0)
     } finally {
       await ws.close()
     }
