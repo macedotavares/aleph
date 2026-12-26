@@ -46,10 +46,10 @@ Showing 50 of 1074, most imported first.
 - `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 20 files
 - `ReferenceEntry` (interface) packages/shared/src/types/block.ts, 20 files
 - `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 18 files
+- `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 18 files
 - `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 18 files
 - `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 18 files
 - `BlockProperty` (interface) packages/shared/src/types/block.ts, 17 files
-- `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 17 files
 - `ValuesMode` (type) packages/shared/src/types/block.ts, 16 files
 - `ERRORS` (const) packages/shared/src/formula/values.ts, 15 files
 - `SignerProof` (interface) packages/shared/src/types/identity.ts, 15 files
@@ -204,7 +204,7 @@ Showing 60 of 2083, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2241, most imported first.
+Showing 60 of 2243, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 158 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 64 files
