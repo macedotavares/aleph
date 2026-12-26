@@ -28,9 +28,9 @@ Showing 50 of 1074, most imported first.
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 31 files
 - `contentToPlainText` (function) packages/shared/src/row-text.ts, 30 files
 - `nowDate` (function) packages/shared/src/clock.ts, 30 files
+- `SearchQuery` (interface) packages/shared/src/types/search.ts, 29 files
 - `FormulaValue` (type) packages/shared/src/types/formula.ts, 28 files
 - `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 28 files
-- `SearchQuery` (interface) packages/shared/src/types/search.ts, 28 files
 - `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 27 files
 - `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 26 files
 - `displayTagName` (function) packages/shared/src/tag-name.ts, 26 files
@@ -41,7 +41,7 @@ Showing 50 of 1074, most imported first.
 - `TEMPLATE_KIND` (const) packages/shared/src/types/block.ts, 23 files
 - `TaskState` (type) packages/shared/src/types/block.ts, 23 files
 - `formatOrgLink` (function) packages/shared/src/org-label.ts, 23 files
-- `PropertyDefinition` (interface) packages/shared/src/types/block.ts, 21 files
+- `PropertyDefinition` (interface) packages/shared/src/types/block.ts, 22 files
 - `DeviceRemoval` (type) packages/shared/src/types/identity.ts, 20 files
 - `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 20 files
 - `ReferenceEntry` (interface) packages/shared/src/types/block.ts, 20 files
@@ -204,9 +204,9 @@ Showing 60 of 2082, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2229, most imported first.
+Showing 60 of 2235, most imported first.
 
-- `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 158 files
+- `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 159 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 64 files
 - `Icon` (function) packages/desktop/src/components/Icon.tsx, 58 files
 - `historyStore` (const) packages/desktop/src/services/history/history-store.ts, 53 files
@@ -228,10 +228,10 @@ Showing 60 of 2229, most imported first.
 - `SettingsRow` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 16 files
 - `useTopicVersions` (function) packages/desktop/src/contexts/DataVersion.tsx, 16 files
 - `CollapsibleBody` (function) packages/desktop/src/components/CollapsibleBody.tsx, 15 files
+- `DataVersionContext` (const) packages/desktop/src/contexts/DataVersion.tsx, 15 files
 - `SettingsGroup` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 15 files
 - `rawLocalDataService` (const) packages/desktop/src/services/local-data-service.ts, 15 files
 - `setCursorAt` (function) packages/desktop/src/lib/editor-dom.ts, 15 files
-- `DataVersionContext` (const) packages/desktop/src/contexts/DataVersion.tsx, 14 files
 - `flushTextEdit` (function) packages/desktop/src/services/history/text-edit-coalesce.ts, 14 files
 - `getCursorOffset` (function) packages/desktop/src/lib/editor-dom.ts, 14 files
 - `useShowBlocks` (function) packages/desktop/src/contexts/DataVersion.tsx, 14 files
@@ -243,19 +243,19 @@ Showing 60 of 2229, most imported first.
 - `PickerItem` (interface) packages/desktop/src/components/picker/PickerPopover.tsx, 12 files
 - `PickerPopover` (function) packages/desktop/src/components/picker/PickerPopover.tsx, 12 files
 - `Switch` (function) packages/desktop/src/components/buttons/Switch.tsx, 12 files
+- `historyScope` (function) packages/desktop/src/lib/history-scope.ts, 12 files
 - `parseSoleLink` (function) packages/desktop/src/lib/render-links.ts, 12 files
 - `setEditorContent` (function) packages/desktop/src/lib/editor-dom.ts, 12 files
 - `MOTION` (const) packages/desktop/src/lib/motion.ts, 11 files
+- `PROPERTY_DEFINITIONS_TOPIC` (const) packages/desktop/src/services/data-version-bridge.ts, 11 files
 - `SPRING` (const) packages/desktop/src/lib/motion.ts, 11 files
 - `bridgeBump` (function) packages/desktop/src/services/data-version-bridge.ts, 11 files
-- `historyScope` (function) packages/desktop/src/lib/history-scope.ts, 11 files
 - `invoke` (function) packages/desktop/src/lib/ipc.ts, 11 files
 - `useHoldReveal` (function) packages/desktop/src/contexts/RevealGate.tsx, 11 files
 - `useSelectionContext` (function) packages/desktop/src/contexts/SelectionContext.tsx, 11 files
 - `ContextMenu` (function) packages/desktop/src/components/ContextMenu.tsx, 10 files
 - `ExpansionDepthBoundary` (function) packages/desktop/src/contexts/ExpansionDepthContext.tsx, 10 files
 - `GraphShape` (interface) packages/desktop/src/lib/held-graph.ts, 10 files
-- `PROPERTY_DEFINITIONS_TOPIC` (const) packages/desktop/src/services/data-version-bridge.ts, 10 files
 - `RowsModel` (class) packages/desktop/src/lib/visible-rows.ts, 10 files
 - `SETTINGS` (const) packages/desktop/src/lib/settings-catalog.ts, 10 files
 - `useChildren` (function) packages/desktop/src/hooks/useChildren.ts, 10 files
