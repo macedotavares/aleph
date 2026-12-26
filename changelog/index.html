@@ -9,7 +9,7 @@
 <p><a href="/aleph/download" class="button primary">Download Aleph</a></p>
 <h3 id="whats-new">What’s new</h3>
 <ul>
-<li><strong>Write with everything else out of the way.</strong> Writing mode shows one node on its own, without the sidebar, the tabs or the properties. The line you’re typing stays at the same height in the window, and the other rows dim until you move the pointer. You start it from the View menu or the command palette, and Escape leaves it.</li>
+<li><strong>Write with everything else out of the way.</strong> Writing mode shows one node on its own, without the sidebar, the tabs or the properties. The line you’re typing stays at the same height in the window, and the other rows are dimmed while you write. They come back when you scroll, and dim again at the next key you press. You start it from the View menu or the command palette, and Escape leaves it.</li>
 <li><strong>Look back at your week.</strong> The weekly review lists the tasks you finished and the nodes you made, grouped by tag, and the pages you opened on two days or more. You can open it from the Calendar or the command palette, and step back to earlier weeks. Aleph remembers which pages you opened for 14 days, so that last list is empty for older weeks.</li>
 <li><strong>Connect Claude Desktop with one click.</strong> On the Mac, Settings › Connections has a Set up button that adds Aleph to Claude Desktop’s settings, so there’s nothing to copy by hand any more. Claude needs to be quit and opened again afterwards. The same row tells you when Claude has connected, and lets you take Aleph out again.</li>
 <li><strong>Fill a property from the links in your text.</strong> When a node’s text links to something that one of its empty properties accepts, an @ appears in that property. If you’ve written “Kickoff with @Dana” in a meeting, one click on the @ adds Dana to its Attendees. Aleph asks you to choose when there’s more than one way to fill it.</li>
@@ -43,6 +43,7 @@
 </ul>
 <h3 id="known-issues">Known issues</h3>
 <ul>
+<li><strong>Writing mode doesn’t start on Today:</strong> Aleph opens on Today, and writing mode does nothing there or in the continuous calendar. Open any other node or the Notebook first, and then start it. The next release fixes this.</li>
 <li><strong>Online-only files in Nextcloud and ownCloud:</strong> this affects Nextcloud on Linux and ownCloud versions 2 to 6. If a month’s file is online-only when you first open 0.1.80, Aleph writes its own copy of the file beside the small stand-in file that the sync service keeps there. The service may then upload that copy or keep it as a conflict copy. Aleph doesn’t lose any of your notes when this happens, and iCloud isn’t affected. To avoid it, make your workspace’s folder available offline before you update. I’ll fix this in the next release.</li>
 <li><strong>No History on Windows yet:</strong> the Windows version can’t keep earlier versions of your notes, because it looks for the program that stores them in the wrong place. Please keep your own backup if you try Aleph on Windows.</li>
 </ul>
