@@ -14,13 +14,13 @@
 // The row's mark is step 13's, so a node's state is read here from the menu's
 // entries (section 4.12's table) and from the main process's view.
 
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { checkSignedBlock } from '@aleph/identity'
 import { TAGS_BLOCK_ID, present } from '@aleph/shared'
 import { identityOn } from '../electron/main/identity/gate.js'
 import { drawer, heading } from '../test-support/org-headings.js'
 import { startScratchInstance, type ScratchInstance } from '../test-support/scratch-instance.js'
-import { centreBelow, elementInk, mainColour, oklabLightness, textInk } from './ink.js'
+import { centreBelow, colourDistance, elementInk, mainColour, oklabLightness, pixelsIn, textInk, type Clip, type Rgb } from './ink.js'
 import {
   ALL,
   BEA,
@@ -70,18 +70,20 @@ function dressed(source: string, from: string, to: string): string {
   return source.replace(from, to)
 }
 
-/** The ticked book, the tagged one and the one with a note. */
+/** The ticked book, the tagged one, the one with a note and the one still to read. */
 const TICKED = present(TITLES[0])
 const TAGGED = present(TITLES[1])
 const NOTED = present(TITLES[2])
+const UNREAD = present(TITLES[3])
 
-/** Ana's reading list with Q1's parts: the list's icon, the first book ticked, the second tagged, the third with a note. */
+/** Ana's reading list with Q1's parts: the list's icon, the first book ticked, the second tagged, the third with a note, the fourth unticked. */
 const DRESSED_LIST =
   [
     [`*** Reading list\n${drawer(LIST)}`, `*** Reading list\n${drawer(LIST, `:ICON: ${ICON}\n`)}`],
     [`**** ${TICKED}\n`, `**** DONE ${TICKED}\n`],
     [`**** ${TAGGED}\n`, `**** ${TAGGED}  :${TAG}:\n`],
     [`**** ${NOTED}\n${drawer(present(BOOKS[2]))}`, `**** ${NOTED}\n${drawer(present(BOOKS[2]))}${NOTE}\n`],
+    [`**** ${UNREAD}\n`, `**** TODO ${UNREAD}\n`],
   ].reduce((source, [from, to]) => dressed(source, present(from), present(to)), READING_LIST) +
   heading(2, 'Tags', TAGS_BLOCK_ID) +
   heading(3, TAG, TAG_BLOCK)
@@ -93,6 +95,34 @@ const DRESSED_LIST =
  * (`page-icons.spec.ts`), so it keeps the room that spec gives it.
  */
 const ICON_ON_CAPITALS = process.platform === 'darwin' ? 0.75 : 2.5
+
+/** The least distance from the ground, in OKLab, at which a mark reads. */
+const READS = 0.07
+
+/** An element's text colour, which the page takes from the reader's system: an opaque `rgb()`. */
+async function textColour(element: Locator): Promise<Rgb> {
+  const [r, g, b] = await element.evaluate((el) => (getComputedStyle(el).color.match(/[\d.]+/g) ?? []).map(Number))
+  return [present(r), present(g), present(b)]
+}
+
+/**
+ * How far a mark stands from `ground`, in OKLab: the distance at least a tenth
+ * of the pixels in `area` reach, so that a stray softened pixel counts for
+ * nothing and a thin outline still counts.
+ */
+async function standsFrom(page: Page, box: Clip, ground: Rgb): Promise<number> {
+  const pixels = await pixelsIn(page, box)
+  const step = 1 / pixels.scale
+  const distances: number[] = []
+  for (let y = box.y + step / 2; y < box.y + box.height; y += step) {
+    for (let x = box.x + step / 2; x < box.x + box.width; x += step) distances.push(colourDistance(pixels.at(x, y), ground))
+  }
+  distances.sort((a, b) => b - a)
+  return present(distances[Math.floor(distances.length / 10)])
+}
+
+/** `box` without its outline and corners, where only a tick can draw. */
+const insideOf = ({ x, y, width, height }: Clip): Clip => ({ x: x + width * 0.22, y: y + height * 0.22, width: width * 0.56, height: height * 0.56 })
 
 /**
  * The page at `url` in a window of its own, as a stranger's browser opens it: a
@@ -217,7 +247,8 @@ test.describe('publishing a node', () => {
       expect(html).toContain(`<input type="checkbox" disabled checked /> ${TICKED}`)
       expect(text).toContain(`${TAGGED} #${TAG}`)
       expect(html).toContain(`${NOTED}<p class="note">${NOTE}</p>`)
-      expect(html.match(/<input /g)).toHaveLength(1)
+      expect(html).toContain(`<input type="checkbox" disabled /> ${UNREAD}`)
+      expect(html.match(/<input /g)).toHaveLength(2)
 
       const tree = await fetch(`${instance.origin}/v1/blocks/${await personOf(page)}/${LIST}/tree`)
       const json = await tree.text()
@@ -353,29 +384,53 @@ test.describe('publishing a node', () => {
     }
   })
 
-  test('9. on the page, the ticked box and the title’s icon stand on their text’s capitals in both colour schemes', async () => {
+  test('9. on the page, a task’s box reads ticked and unticked, and it and the title’s icon stand on their text’s capitals in both colour schemes', async () => {
     const ws = await launchWith(DRESSED_LIST, { env: envFor(instance) })
     try {
       await publishList(ws, instance)
       const reader = await readerOf(ws, addressOf(instance, LIST))
       const title = reader.locator('h1')
       const ticked = reader.locator('li:has(> input:checked)')
+      const unticked = reader.locator('li:has(> input:not(:checked))')
       await expect(title).toHaveText(`${ICON} Reading list`)
       await expect(ticked).toContainText(TICKED)
+      await expect(unticked).toContainText(UNREAD)
       await expect(reader.locator('.tag')).toHaveText(`#${TAG}`)
       await expect(reader.locator('.note')).toHaveText(NOTE)
+      // A reader is told each box's state and can't change it: it is disabled, so Tab passes it by.
+      await expect(reader.getByRole('checkbox', { checked: true, disabled: true })).toHaveCount(1)
+      await expect(reader.getByRole('checkbox', { checked: false, disabled: true })).toHaveCount(1)
 
+      const boxes = [
+        { state: 'ticked', row: ticked, book: TICKED },
+        { state: 'unticked', row: unticked, book: UNREAD },
+      ]
       for (const scheme of ['light', 'dark'] as const) {
         // The page follows the reader's colour scheme: its ground shows which one it drew.
         await reader.emulateMedia({ colorScheme: scheme })
-        const ground = oklabLightness(await mainColour(reader, { x: 4, y: 4, width: 8, height: 8 }))
-        expect(scheme === 'dark' ? ground < 0.4 : ground > 0.8, `${scheme} ground ${ground.toFixed(2)}`).toBe(true)
+        const ground = await mainColour(reader, { x: 4, y: 4, width: 8, height: 8 })
+        const lightness = oklabLightness(ground)
+        expect(scheme === 'dark' ? lightness < 0.4 : lightness > 0.8, `${scheme} ground ${lightness.toFixed(2)}`).toBe(true)
         // Each mark's ink against the capital its text starts with, which has no ascender or descender.
-        const box = centreBelow(await elementInk(reader, ticked.locator(':scope > input')), await textInk(reader, ticked, TICKED.slice(0, 1)))
+        for (const { state, row, book } of boxes) {
+          const mark = row.locator(':scope > input')
+          const area = present(await mark.boundingBox())
+          const distance = await standsFrom(reader, area, ground)
+          const tick = await standsFrom(reader, insideOf(area), ground)
+          if (state === 'ticked') expect.soft(tick, `${scheme}: the tick inside the box`).toBeGreaterThan(READS)
+          else expect.soft(tick, `${scheme}: the inside of the unticked box`).toBeLessThan(READS)
+          const below = centreBelow(await elementInk(reader, mark), await textInk(reader, row, book.slice(0, 1)))
+          test.info().annotations.push({ type: 'ink', description: `${scheme} ${state}: ${distance.toFixed(3)} from the ground, ${below.toFixed(2)} px below` })
+          expect.soft(distance, `${scheme}: the ${state} box's distance from the ground in OKLab`).toBeGreaterThan(READS)
+          // A greyed box clears that floor and still reads pale beside its words, so the box also stands at least half as far as they do.
+          const words = colourDistance(await textColour(row), ground)
+          expect.soft(distance, `${scheme}: the ${state} box against its text's ${words.toFixed(3)}`).toBeGreaterThanOrEqual(words / 2)
+          expect.soft(Math.abs(below), `${scheme}: the ${state} box's middle against the capitals'`).toBeLessThanOrEqual(0.75)
+        }
         const icon = centreBelow(await textInk(reader, title, ICON), await textInk(reader, title, 'R'))
-        test.info().annotations.push({ type: 'ink', description: `${scheme}: box ${box.toFixed(2)} px below, icon ${icon.toFixed(2)} px below` })
-        expect(Math.abs(box), `${scheme}: the box's middle against the capitals'`).toBeLessThanOrEqual(0.75)
+        test.info().annotations.push({ type: 'ink', description: `${scheme}: icon ${icon.toFixed(2)} px below` })
         expect(Math.abs(icon), `${scheme}: the icon's middle against the capitals'`).toBeLessThanOrEqual(ICON_ON_CAPITALS)
+        await reader.screenshot({ path: test.info().outputPath(`page-${scheme}.png`), scale: 'device' })
       }
     } finally {
       await ws.close()
