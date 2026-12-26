@@ -385,7 +385,7 @@ Aleph is meant to become an open, free tool for thought, where a note written in
 
 **Phase 2: Launching the iPhone companion.** The phone app reads your whole workspace, searches it and captures into today's page. It will soon be able to edit, and every change will sync between devices.
 
-**Phase 3: publishing.** Choose a node and publish it under your name. Everything is cryptographically signed, so people can tell it’s yours. It gets a public address and other Aleph users can embed it. It comes after the first public release.
+**Phase 3: publishing.** Choose a node and publish it under your name. Everything is cryptographically signed, so people can tell it’s yours. It gets a public address and other Aleph users can embed it. The server that will keep and serve what you publish is already built, and the app doesn't use it yet. The next step is the Publish action in the app, and files and images come after that. Publishing arrives after the first public release.
 
 ## Later
 
@@ -520,7 +520,7 @@ Aleph stands on a lot of free and open-source work, and I'm grateful to the peop
 
 - [Loro](https://github.com/loro-dev/loro) merges the edits made on different computers.
 - [fractional-indexing](https://github.com/rocicorp/fractional-indexing) keeps nodes in order.
-- [tRPC](https://github.com/trpc/trpc) and [Express](https://github.com/expressjs/express) will run the server for publishing, in phase 3.
+- [Zod](https://github.com/colinhacks/zod) checks what the server for publishing receives and sends.
 - [electron-updater](https://github.com/electron-userland/electron-builder) delivers updates.
 
 ### Search by meaning
@@ -561,6 +561,6 @@ Map data © [OpenStreetMap](https://www.openstreetmap.org) contributors. Thank y
 ### Building and testing
 
 - [Vite](https://github.com/vitejs/vite), [electron-vite](https://github.com/alex8088/electron-vite), [electron-builder](https://github.com/electron-userland/electron-builder), [Electron Fuses](https://github.com/electron/fuses) and [Turborepo](https://github.com/vercel/turborepo) build and package the app.
-- [Vitest](https://github.com/vitest-dev/vitest), [Playwright](https://github.com/microsoft/playwright), [Testing Library](https://github.com/testing-library/react-testing-library) and [jsdom](https://github.com/jsdom/jsdom) test it. [dugite](https://github.com/desktop/dugite), [JSZip](https://github.com/Stuk/jszip), [wabt.js](https://github.com/AssemblyScript/wabt.js) and [Automerge](https://github.com/automerge/automerge) help with tests and measurements.
+- [Vitest](https://github.com/vitest-dev/vitest), [Playwright](https://github.com/microsoft/playwright), [Testing Library](https://github.com/testing-library/react-testing-library) and [jsdom](https://github.com/jsdom/jsdom) test it. [dugite](https://github.com/desktop/dugite), [JSZip](https://github.com/Stuk/jszip), [wabt.js](https://github.com/AssemblyScript/wabt.js) and [Automerge](https://github.com/automerge/automerge) help with tests and measurements. [Ajv](https://github.com/ajv-validator/ajv) and [parse5](https://github.com/inikulin/parse5) test the server for publishing, and [esbuild](https://github.com/evanw/esbuild) bundles it into one file.
 - [ESLint](https://github.com/eslint/eslint), [typescript-eslint](https://github.com/typescript-eslint/typescript-eslint) and [Prettier](https://github.com/prettier/prettier) keep the code tidy. [knip](https://github.com/webpro-nl/knip), [dependency-cruiser](https://github.com/sverweij/dependency-cruiser), [jscpd](https://github.com/kucherenko/jscpd) and [Lefthook](https://github.com/evilmartians/lefthook) hold the code-health checks, and [tsx](https://github.com/privatenumber/tsx) runs the scripts.
 - This website is built with [Astro](https://astro.build).

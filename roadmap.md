@@ -19,7 +19,7 @@ Aleph is meant to become an open, free tool for thought, where a note written in
 
 **Phase 2: Launching the iPhone companion.** The phone app reads your whole workspace, searches it and captures into today's page. It will soon be able to edit, and every change will sync between devices.
 
-**Phase 3: publishing.** Choose a node and publish it under your name. Everything is cryptographically signed, so people can tell it’s yours. It gets a public address and other Aleph users can embed it. It comes after the first public release.
+**Phase 3: publishing.** Choose a node and publish it under your name. Everything is cryptographically signed, so people can tell it’s yours. It gets a public address and other Aleph users can embed it. The server that will keep and serve what you publish is already built, and the app doesn't use it yet. The next step is the Publish action in the app, and files and images come after that. Publishing arrives after the first public release.
 
 ## Later
 
