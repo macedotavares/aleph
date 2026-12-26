@@ -3,15 +3,13 @@
 // answer is JSON text. A call that throws reaches Swift as a thrown error with
 // the message and the stack.
 //
-// In M6a's step 4 the one call is `state`, which answers that the folder
-// holds no base. The session (step 7), the pages (steps 12 and 13), search
-// (step 18) and captures (step 20) add theirs here.
+// The session's calls are here (step 7): `open` starts it on a folder, `state`
+// says where it stands, `step` does one unit of the work that waits,
+// `folderChanged` has the next step look at the folder, and `close` ends it.
+// The pages (steps 12 and 13), search (step 18) and captures (step 20) add
+// theirs.
 
-import { PHONE_ENGINE_VERSION, newBlockId, type PhoneCall, type PhoneState } from '@aleph/shared'
-import { openDatabase, removeIndex } from '../db/index.js'
-import { WorkspaceDocument } from '../document/document.js'
-import { DocumentFolder } from '../document/folder.js'
-import { LOAD_VERSION } from '../org-sync/load-version.js'
+import { PHONE_ENGINE_VERSION, newBlockId, type PhoneCall, type PhoneOpen, type PhoneState, type PhoneStep } from '@aleph/shared'
 import { loadSerializeData } from '../org-sync/serialize-data.js'
 import { buildSnapshot, filterResults, filteredListsOf, searchNodesOf, searchResults, withResults } from '../org-sync/snapshot.js'
 import { cardListsOf, cardsNow, withCards } from '../org-sync/snapshot-cards.js'
@@ -20,6 +18,7 @@ import { formulaNodesOf, withFormulas, withLists } from '../org-sync/snapshot-fo
 import { inlineNodesOf, inlineValuesNow, withInline } from '../org-sync/snapshot-inline.js'
 import { searchMatches } from '../services/global-search.js'
 import { fileCapture } from '../services/quick-capture.js'
+import { PhoneSession } from './session.js'
 
 /**
  * The engine's pieces the later calls drive, held in the bundle before those
@@ -28,12 +27,6 @@ import { fileCapture } from '../services/quick-capture.js'
  * boundary. A piece leaves this table once a call uses it.
  */
 export const REACHABLE = {
-  // Step 7, the session, as `session/devices.ts` drives a computer that doesn't write the files.
-  openDatabase,
-  removeIndex,
-  LOAD_VERSION,
-  WorkspaceDocument,
-  DocumentFolder,
   // Steps 12 and 13, a page's nodes and the frame, by the snapshot's own builders.
   loadSerializeData,
   buildSnapshot,
@@ -60,12 +53,54 @@ export const REACHABLE = {
   newBlockId,
 } as const
 
-/** Where the session stands before it is opened: no folder, so no base. */
-function state(): PhoneState {
-  return { version: PHONE_ENGINE_VERSION, phase: 'no-base', blocks: 0, heardAt: null, more: false }
+/** The one session the engine holds: a phone has one workspace open. */
+let session: PhoneSession | null = null
+
+/** `open`'s argument, checked: it comes from another language. */
+function asOpen(ask: unknown): PhoneOpen {
+  const a = (ask ?? {}) as { folder?: unknown; data?: unknown; zone?: unknown; device?: { id?: unknown; name?: unknown } | null }
+  const { folder, data, zone, device } = a
+  if (typeof folder !== 'string' || typeof data !== 'string' || typeof zone !== 'string' || typeof device?.name !== 'string')
+    throw new Error('open takes a folder, a data folder, a zone and the device')
+  return { folder, data, zone, device: { id: typeof device.id === 'string' ? device.id : null, name: device.name } }
 }
 
-const CALLS: Partial<Record<PhoneCall, (ask: unknown) => unknown>> = { state }
+/** Starts the session on a folder and a data folder; one open before it is closed first. */
+function open(ask: unknown): PhoneState {
+  const how = asOpen(ask)
+  close()
+  session = new PhoneSession(how, {
+    // The first read is one call: its parts reach the phone's log, where the host can read how far it is.
+    read: (done, of) => {
+      console.log(`[phone] the first read: ${String(done)} of ${String(of)}`)
+    },
+  })
+  return session.state()
+}
+
+/** Where the session stands; before it is opened there is no folder, so no base. */
+function state(): PhoneState {
+  return session?.state() ?? { version: PHONE_ENGINE_VERSION, phase: 'no-base', blocks: 0, heardAt: null, more: false }
+}
+
+function step(): PhoneStep {
+  if (session === null) throw new Error('the engine has no session open')
+  return session.step()
+}
+
+function folderChanged(): PhoneState {
+  if (session === null) throw new Error('the engine has no session open')
+  session.folderChanged()
+  return session.state()
+}
+
+function close(): null {
+  session?.close()
+  session = null
+  return null
+}
+
+const CALLS: Partial<Record<PhoneCall, (ask: unknown) => unknown>> = { open, state, step, folderChanged, close }
 
 /** Answers the call `name` with its argument as JSON text, in JSON text. */
 export function call(name: string, json: string): string {

@@ -9,10 +9,10 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 1068, most imported first.
+Showing 50 of 1071, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 284 files
-- `now` (function) packages/shared/src/clock.ts, 127 files
+- `now` (function) packages/shared/src/clock.ts, 128 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 108 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 95 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 87 files
@@ -141,7 +141,7 @@ Showing 5 of 5, most imported first.
 
 Showing 60 of 2114, most imported first.
 
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 168 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 169 files
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 164 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 59 files
 - `SessionOpen` (interface) packages/desktop/electron/main/session/context.ts, 19 files
@@ -163,12 +163,12 @@ Showing 60 of 2114, most imported first.
 - `getBlockView` (function) packages/desktop/electron/main/services/views.ts, 11 files
 - `readNames` (function) packages/desktop/electron/main/services/names.ts, 11 files
 - `settleTrashHeld` (function) packages/desktop/electron/main/services/trash-held.ts, 11 files
+- `DB_FILENAME` (const) packages/desktop/electron/main/db/index.ts, 10 files
 - `createBlock` (function) packages/desktop/electron/main/services/block-edits.ts, 10 files
 - `fieldRowId` (function) packages/desktop/electron/main/services/tag-fields.ts, 10 files
 - `getSearchQuery` (function) packages/desktop/electron/main/services/search-queries.ts, 10 files
 - `reconcileLibraryFiling` (function) packages/desktop/electron/main/services/library-filing.ts, 10 files
 - `trashBlock` (function) packages/desktop/electron/main/services/trash.ts, 10 files
-- `DB_FILENAME` (const) packages/desktop/electron/main/db/index.ts, 9 files
 - `PreferenceStore` (interface) packages/desktop/electron/main/preferences.ts, 9 files
 - `RowHash` (type) packages/desktop/electron/main/services/formula-columns.ts, 9 files
 - `WriteSteps` (interface) packages/desktop/electron/main/services/context.ts, 9 files

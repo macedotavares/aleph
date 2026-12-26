@@ -4,20 +4,25 @@
 // built-in without a port in `ports/`. And it runs where JavaScriptCore runs
 // it, in a context with none of Node's globals, against the host's three
 // globals as the reference host (`test-support/phone-host.ts`) gives them,
-// its values made in that context: it answers `state`, and opens an index
-// through the ports that Node's own libraries read as the one they open
-// themselves.
+// its values made in that context: it answers `state`, and opens a session
+// whose index, made through the ports, Node's own libraries read as the one
+// they open themselves.
 
 import Database from 'better-sqlite3'
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import vm from 'node:vm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { hostTimeZone, type PhoneState, type PhoneStep } from '@aleph/shared'
 import { PORTS_DIR, buildPhoneEngine, leftOutside, type PhoneEngine } from '../../../scripts/phone-engine.js'
 import { buildConformance, compare } from '../../../scripts/phone-host-test.js'
 import { phoneHost, type PhoneHost, type Realm } from '../../../test-support/phone-host.js'
 import { openDatabase } from '../db/index.js'
+import { differences, indexState } from '../document/test-support.js'
+import { updateBlock } from '../services/block-edits.js'
+import { settled, withDevices } from '../../../test-support/devices.js'
+import { PROJECT } from '../../../test-support/writer-workspace.js'
 import { conformance, conformanceImport, type Case, type Run } from './conformance.js'
 import * as asyncHooks from './ports/node-async-hooks.js'
 import * as buffer from './ports/node-buffer.js'
@@ -140,12 +145,22 @@ describe('in a context with none of Node’s globals', () => {
     expect(host.logged).toContain('error: turned ios')
   })
 
-  it('opens the index through the ports as Node’s libraries open it', () => {
-    ctx['dir'] = join(tmp, 'data', 'index')
-    vm.runInContext('__reachable.openDatabase(dir).close()', ctx)
+  it('opens a session on a folder with no base, its index through the ports as Node’s libraries open it', () => {
+    const call = (name: string, ask: unknown): unknown =>
+      JSON.parse(vm.runInContext(`alephEngine.call(${JSON.stringify(name)}, ${JSON.stringify(ask === null ? '' : JSON.stringify(ask))})`, ctx) as string)
+    expect(() => call('step', null)).toThrow('the engine has no session open')
+    const ask = { folder: join(tmp, 'folder'), data: join(tmp, 'data', 'index'), zone: 'Europe/Lisbon', device: { id: null, name: 'A phone' } }
+    const opened = call('open', ask) as { blocks: number }
+    expect(opened).toEqual({ version: 1, phase: 'no-base', blocks: opened.blocks, heardAt: null, more: false })
+    expect(call('folderChanged', null)).toMatchObject({ phase: 'no-base', more: true })
+    expect(call('step', null)).toEqual({ state: { ...opened }, changed: [], whole: false })
+    expect(call('close', null)).toBeNull()
+    expect(call('state', null)).toMatchObject({ phase: 'no-base', blocks: 0 })
+    expect(existsSync(join(tmp, 'folder')), 'the folder gained nothing').toBe(false)
     const mac = openDatabase(join(tmp, 'mac'))
     const phone = new Database(join(tmp, 'data', 'index', 'index.db'), { readonly: true })
     try {
+      expect(opened.blocks).toBe(mac.prepare('SELECT COUNT(*) FROM blocks').pluck().get())
       expect(described(phone)).toEqual(described(mac))
       expect(phone.pragma('journal_mode', { simple: true })).toBe('wal')
     } finally {
@@ -154,6 +169,49 @@ describe('in a context with none of Node’s globals', () => {
     }
     expect(host.logged.filter((l) => l.startsWith('error:') && !l.includes('turned'))).toEqual([])
   })
+})
+
+// The session through the ports: the bundle joins a workspace a computer seeded, in a context of its own, and Node's
+// libraries read the index it leaves as the computer's. `devices-phone.test.ts` holds the session's rules on Node's own.
+describe('the session, on the ports', () => {
+  it('joins a workspace a computer seeded, takes its next edit, and leaves an index that reads as the computer’s', async () => {
+    await withDevices((mac) => {
+      const folder = mac.doc.folder.folder
+      const data = join(folder, '..', 'phone')
+      const ctx = vm.createContext({})
+      const host = phoneHost({ folder, data }, vm.runInContext('globalThis', ctx) as Realm)
+      Object.assign(ctx, { __sqlite: host.__sqlite, __fs: host.__fs, __host: host.__host, __loro: host.__loro })
+      vm.runInContext(engine.code, ctx, { filename: 'engine.js' })
+      const call = (name: string, ask: unknown = null): unknown =>
+        JSON.parse(vm.runInContext(`alephEngine.call(${JSON.stringify(name)}, ${JSON.stringify(ask === null ? '' : JSON.stringify(ask))})`, ctx) as string)
+      const stepped = (): PhoneStep[] => {
+        const steps: PhoneStep[] = []
+        while ((call('state') as PhoneState).more) steps.push(call('step') as PhoneStep)
+        return steps
+      }
+      expect(call('open', { folder, data, zone: hostTimeZone(), device: { id: null, name: 'A phone' } })).toMatchObject({ phase: 'reading', more: true })
+      const read = stepped()
+      expect(read.at(-1)?.state).toMatchObject({ phase: 'ready', more: false })
+      expect(read.some((step) => step.whole)).toBe(true)
+      expect(
+        host.logged.some((line) => line.includes('[phone] the first read:')),
+        'the read’s parts reach the host’s log',
+      ).toBe(true)
+      updateBlock(mac.ctx, PROJECT, 'Renamed on the computer, for the bundle', null)
+      settled(mac)
+      expect(call('folderChanged')).toMatchObject({ phase: 'ready', more: true })
+      expect(stepped().flatMap((step) => step.changed)).toContain(PROJECT)
+      expect(call('close')).toBeNull()
+      expect(host.logged.filter((line) => line.startsWith('error:'))).toEqual([])
+      const phone = new Database(join(data, 'index.db'), { readonly: true })
+      try {
+        expect(differences(indexState(phone), indexState(mac.ctx.db))).toEqual([])
+      } finally {
+        phone.close()
+      }
+      expect(mac.doc.folder.others().map((device) => mac.doc.folder.readDevice(device)?.kind)).toContain('phone')
+    })
+  }, 60_000)
 })
 
 // The Loro port (`ports/loro.ts`) on the reference host's `__loro`, which is loro-crdt: the
