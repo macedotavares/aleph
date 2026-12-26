@@ -19,6 +19,7 @@
 import type { Database } from 'better-sqlite3'
 import { SHARED_BLOCK_ID, sharedFile } from '@aleph/org'
 import { present } from '@aleph/shared'
+import { forgetShared } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
 import { IndexFiles } from './file-scope.js'
 
@@ -85,5 +86,7 @@ export function fillSharedBlocks(db: Database): { joined: string[]; left: string
     put.run(id, node)
     if (was === undefined) joined.push(id)
   }
+  // What this transaction read of the table no longer stands (`../db/shared-rows.ts`).
+  forgetShared(db)
   return { joined, left }
 }

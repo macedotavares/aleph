@@ -9,6 +9,7 @@ import { existsSync, mkdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { runMigrations } from './migrations/index.js'
 import { seedIfNeeded } from './seed.js'
+import { countTransactions } from './transaction-units.js'
 
 export const DB_FILENAME = 'index.db'
 
@@ -69,6 +70,8 @@ function prepareDatabase(db: Db): Db {
 
   runMigrations(db)
   seedIfNeeded(db)
+  // From here on a service can keep an answer for as long as a transaction stands (./transaction-units.ts).
+  countTransactions(db)
 
   return db
 }
