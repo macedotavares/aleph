@@ -42,6 +42,32 @@
 // rule 4), from where it stands; before, a tag and its label appeared whole
 // in one frame. The labels' ink is read on the canvas above the GPU's.
 //
+// The fourth case: one movement (#2066). The run on the GPU held a small
+// graph to about half the spread the finish holds it at, so a switch drew
+// the graph in, nearly stopped while the run's last steps cooled, and spread
+// it out again in the finish: smooth on every frame, and two moves to the
+// eye. Now the run's repulsion grows as the graph shrinks
+// (`repulsionBySize`, lib/graph-tuning.ts) and a gliding run takes up to 12
+// steps a frame (lib/graph-layout.ts). Through each flip, from its first
+// move to its last:
+//
+// - The spread (the blocks' mean distance from their centre; a tag isn't
+//   always shown) goes one way. What it travels back, its total travel less
+//   its net change, halved, is at most `TURN_MOST`, 10% of the spread it
+//   started at. Before, showing the tags drew it in and spread it out 25% of
+//   its start (hiding them, 3%); after, 2.5% at most.
+// - The movement doesn't stop and start again. The middle node's move a
+//   frame (`stepOfSpread`, per 16.7 ms, over three frames), once past 1% of
+//   the spread, never falls under `DIP_LEAST`, a quarter of its peak so far,
+//   and then climbs back over half of it. Before, it fell to 1% of its peak
+//   on both flips (the run's tail cooling) before the finish moved the graph
+//   again; after, it falls to 58% at the least.
+// - It lasts at most `MOTION_FRAMES_MOST`, 90 frames: the run's data loads in
+//   about 8, its 185 steps take 16 at 12 a frame, and the glide lands the
+//   finish's places in about 50 more (0.85 s to come within 0.05 world
+//   units). Before, 103 and 104 frames; after, 71 and 72. A loaded machine
+//   gives a run fewer steps a frame, and the glide's 0.85 s fewer frames.
+//
 // The second case runs under reduced motion, where the run's places land as
 // they come, no glide, and refuses the drawing its copy of the layout's
 // places, as a GPU that can't draw into a float texture would: the drawing
@@ -49,7 +75,7 @@
 // on the same frames, whatever the load.
 
 import { expect, test, type Page } from '@playwright/test'
-import { waitForGraph, waitForSettled } from './graph.js'
+import { graphScene, waitForGraph, waitForSettled } from './graph.js'
 import { gotoSection, launchWith } from './workspace.js'
 import { madeAt } from '../test-support/org-headings.js'
 
@@ -203,6 +229,59 @@ async function flipShowTags(page: Page): Promise<Sample[]> {
   return stopSampling(page)
 }
 
+/** What the spread may travel back through a flip, as a share of where it started (module comment). */
+const TURN_MOST = 0.1
+/** The least the speed may fall to, against its peak so far, and pick up again (module comment). */
+const DIP_LEAST = 0.25
+/** A flip's frames from its first move to its last, at most (module comment). */
+const MOTION_FRAMES_MOST = 90
+
+/**
+ * One movement, through a flip (module comment): how far the blocks' spread
+ * travelled back against its net change, as a share of where it started;
+ * the deepest the middle node's move a frame fell, against its peak so far,
+ * before it climbed back over half that peak (1 where it never did); and the
+ * frames from the first move to the last.
+ */
+function oneMovement(samples: Sample[], blocks: number[]): { turn: number; dip: number; frames: number } {
+  const spreadOf = (places: number[]) => {
+    let cx = 0
+    let cy = 0
+    for (const i of blocks) {
+      cx += (places[2 * i] ?? 0) / blocks.length
+      cy += (places[2 * i + 1] ?? 0) / blocks.length
+    }
+    let spread = 0
+    for (const i of blocks) spread += Math.hypot((places[2 * i] ?? 0) - cx, (places[2 * i + 1] ?? 0) - cy) / blocks.length
+    return spread
+  }
+  const moves = samples.map((_, i) => i).filter((i) => i > 0 && !same(samples[i]?.places ?? [], samples[i - 1]?.places ?? []))
+  const first = moves[0] ?? 1
+  const last = moves[moves.length - 1] ?? 1
+  const spreads: number[] = []
+  for (let i = first - 1; i <= last; i++) spreads.push(spreadOf(samples[i]?.places ?? []))
+  let travel = 0
+  for (let k = 1; k < spreads.length; k++) travel += Math.abs((spreads[k] ?? 0) - (spreads[k - 1] ?? 0))
+  const start = spreads[0] ?? 1
+  const turn = (travel - Math.abs((spreads[spreads.length - 1] ?? 0) - start)) / 2 / Math.max(start, 1)
+  // The middle node's move a frame, per FRAME_MS of the frame's time, over three frames.
+  const speed: number[] = []
+  for (let i = first; i <= last; i++) {
+    const ms = Math.max((samples[i]?.at ?? 0) - (samples[i - 1]?.at ?? 0), FRAME_MS)
+    speed.push((stepOfSpread(samples[i - 1]?.places ?? [], samples[i]?.places ?? []) * FRAME_MS) / ms)
+  }
+  const smooth = speed.map((_, k) => ((speed[k - 1] ?? speed[k] ?? 0) + (speed[k] ?? 0) + (speed[k + 1] ?? speed[k] ?? 0)) / 3)
+  // The deepest the speed fell, against its peak so far, at a frame after which it climbed back over half that peak.
+  const later = smooth.map((_, k) => Math.max(0, ...smooth.slice(k + 1)))
+  let peak = 0
+  let dip = 1
+  smooth.forEach((v, k) => {
+    peak = Math.max(peak, v)
+    if (peak >= 0.01 && (later[k] ?? 0) > peak / 2) dip = Math.min(dip, v / peak)
+  })
+  return { turn, dip, frames: last - first + 1 }
+}
+
 async function expectGlides(page: Page): Promise<void> {
   for (let flip = 0; flip < 2; flip++) {
     const m = motion(await flipShowTags(page))
@@ -223,6 +302,26 @@ test('a switch flipped moves the nodes and their labels together on every frame 
     await waitForGraph(page)
     await atRest(page)
     await expectGlides(page)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a switch flipped moves the graph in one movement: its spread goes one way, and it never stops to start again', async () => {
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Graph')
+    await waitForGraph(page)
+    await atRest(page)
+    const blocks = (await graphScene(page)).nodes.flatMap((n, i) => (n.kind === 'block' ? [i] : []))
+    for (let flip = 0; flip < 2; flip++) {
+      const m = oneMovement(await flipShowTags(page), blocks)
+      const said = `flip ${flip + 1}: the spread travelled back ${(100 * m.turn).toFixed(1)}% of its start; the speed fell to ${(100 * m.dip).toFixed(0)}% of its peak before it picked up again; ${m.frames} frames`
+      expect(m.turn, said).toBeLessThanOrEqual(TURN_MOST)
+      expect(m.dip, said).toBeGreaterThanOrEqual(DIP_LEAST)
+      expect(m.frames, said).toBeLessThanOrEqual(MOTION_FRAMES_MOST)
+    }
   } finally {
     await ws.close()
   }
