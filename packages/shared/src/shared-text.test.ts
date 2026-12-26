@@ -50,8 +50,8 @@ describe('the round trip of a stored row through the shared text', () => {
     ['a formula in a sentence', 'We need {=2*3} bags'],
     ['brackets', 'Pack [tent] and [[not a link]] and a trailing ]'],
   ])('brings back %s exactly', (_name, content) => {
-    expect(fromSharedText(toSharedText(content), labelOf)).toBe(content)
-    expect(roundTrips(content, labelOf)).toBe(true)
+    expect(fromSharedText(toSharedText(content, null), labelOf, null)).toBe(content)
+    expect(roundTrips(content, labelOf, null)).toBe(true)
   })
 
   it.each<[string, InlinePiece[]]>([
@@ -69,19 +69,19 @@ describe('the round trip of a stored row through the shared text', () => {
   ])("brings back the writer's escapes for %s", (_name, pieces) => {
     const content = writeInline(pieces)
     expect(content).toContain(ZWSP)
-    expect(fromSharedText(toSharedText(content), labelOf)).toBe(content)
+    expect(fromSharedText(toSharedText(content, null), labelOf, null)).toBe(content)
   })
 
   it('writes a mention of a node this member does not hold as a private node', () => {
-    const row = toSharedText(`Pack [[id:${CAMPING}][Camping list]] and maps`)
-    expect(fromSharedText(row, noLabels)).toBe(`Pack [[id:${CAMPING}][${PRIVATE_NODE_LABEL}]] and maps`)
-    expect(roundTrips(`Pack [[id:${CAMPING}][Camping list]] and maps`, noLabels)).toBe(false)
+    const row = toSharedText(`Pack [[id:${CAMPING}][Camping list]] and maps`, null)
+    expect(fromSharedText(row, noLabels, null)).toBe(`Pack [[id:${CAMPING}][${PRIVATE_NODE_LABEL}]] and maps`)
+    expect(roundTrips(`Pack [[id:${CAMPING}][Camping list]] and maps`, noLabels, null)).toBe(false)
   })
 
   it("takes a mention's label from this member's index, never from the row", () => {
-    const row = toSharedText(`Pack [[id:${CAMPING}][An old name]]`)
+    const row = toSharedText(`Pack [[id:${CAMPING}][An old name]]`, null)
     expect(JSON.stringify(row)).not.toContain('An old name')
-    expect(fromSharedText(row, labelOf)).toBe(`Pack [[id:${CAMPING}][Camping list]]`)
+    expect(fromSharedText(row, labelOf, null)).toBe(`Pack [[id:${CAMPING}][Camping list]]`)
   })
 
   it.each([
@@ -91,8 +91,8 @@ describe('the round trip of a stored row through the shared text', () => {
     // A mark has no edges inside a stretch it covers, so two spans of code side by side read as one.
     ['two spans of code side by side', `~ferry~${ZWSP}~times~`, '~ferrytimes~'],
   ])('says that %s does not come back exactly', (_name, content, written) => {
-    expect(fromSharedText(toSharedText(content), labelOf)).toBe(written)
-    expect(roundTrips(content, labelOf)).toBe(false)
+    expect(fromSharedText(toSharedText(content, null), labelOf, null)).toBe(written)
+    expect(roundTrips(content, labelOf, null)).toBe(false)
   })
 })
 
@@ -120,7 +120,7 @@ describe('the round trip of a formula row', () => {
 
 describe('the shared text of a row', () => {
   it('holds each piece kept whole as one placeholder character, and its emphasis over the placeholder', () => {
-    expect(toSharedText(`Pack *[[id:${CAMPING}][Camping list]] and* [[https://example.com][maps]]`)).toEqual({
+    expect(toSharedText(`Pack *[[id:${CAMPING}][Camping list]] and* [[https://example.com][maps]]`, null)).toEqual({
       text: `Pack ${ATOM_CHAR} and ${ATOM_CHAR}`,
       spans: [
         { kind: 'bold', start: 5, end: 10 },
@@ -131,7 +131,7 @@ describe('the shared text of a row', () => {
   })
 
   it('counts offsets in UTF-16 units, an emoji as two', () => {
-    expect(toSharedText('🚢 *ferry* {=1+2} [[file:assets/a.pdf][a]] ~x~')).toEqual({
+    expect(toSharedText('🚢 *ferry* {=1+2} [[file:assets/a.pdf][a]] ~x~', null)).toEqual({
       text: `🚢 ferry ${ATOM_CHAR} ${ATOM_CHAR} x`,
       spans: [
         { kind: 'bold', start: 3, end: 8 },
@@ -143,17 +143,17 @@ describe('the shared text of a row', () => {
   })
 
   it('reads one emphasis over pieces of several kinds as one span', () => {
-    const row = toSharedText(`*Book ~the~ [[id:${CAMPING}][Camping list]] now*`)
+    const row = toSharedText(`*Book ~the~ [[id:${CAMPING}][Camping list]] now*`, null)
     expect(row.spans.filter((s) => s.kind === 'bold')).toEqual([{ kind: 'bold', start: 0, end: row.text.length }])
   })
 
   it('drops a placeholder that has no atom, and an atom that stands on no placeholder', () => {
     const row: SharedRowText = { text: `a${ATOM_CHAR}b`, spans: [{ kind: 'pill', at: 0, id: CAMPING }] }
-    expect(fromSharedText(row, labelOf)).toBe('ab')
+    expect(fromSharedText(row, labelOf, null)).toBe('ab')
   })
 
   it('names a mark for every kind of span, each in the document styles', () => {
-    const row = toSharedText(`*/_+==a==+_/* ~b~ [[id:${CAMPING}][c]] [[https://example.com][d]] [[file:assets/e.pdf][e]] {=1}`)
+    const row = toSharedText(`*/_+==a==+_/* ~b~ [[id:${CAMPING}][c]] [[https://example.com][d]] [[file:assets/e.pdf][e]] {=1}`, null)
     const kinds = new Set(row.spans.map((s) => s.kind))
     expect([...kinds].sort()).toEqual(Object.keys(SHARED_TEXT_STYLES).sort())
   })
@@ -198,7 +198,7 @@ describe('sharedRowOfDelta', () => {
   })
 
   it('reads back what toSharedText gives, as marks', () => {
-    const row = toSharedText(`*Pack* [[id:${CAMPING}][Camping list]] ~now~`)
+    const row = toSharedText(`*Pack* [[id:${CAMPING}][Camping list]] ~now~`, null)
     const { set } = markChanges({ text: row.text, spans: [] }, row)
     // A delta with each character's marks, as Loro gives it for these marks.
     const delta = Array.from({ length: row.text.length }, (_, i) => ({
@@ -213,33 +213,33 @@ describe('markChanges', () => {
   const plain = (text: string): SharedRowText => ({ text, spans: [] })
 
   it('sets nothing and clears nothing for one reading', () => {
-    const row = toSharedText(`*Pack* [[id:${CAMPING}][Camping list]]`)
+    const row = toSharedText(`*Pack* [[id:${CAMPING}][Camping list]]`, null)
     expect(markChanges(row, row)).toEqual({ set: [], clear: [] })
   })
 
   it('sets bold over a selection, as one mark', () => {
-    expect(markChanges(plain('Book the ferry'), toSharedText('Book the *ferry*'))).toEqual({
+    expect(markChanges(plain('Book the ferry'), toSharedText('Book the *ferry*', null))).toEqual({
       set: [{ key: 'bold', start: 9, end: 14, value: true }],
       clear: [],
     })
   })
 
   it('clears bold from part of a word', () => {
-    expect(markChanges(toSharedText('*Book the ferry*'), toSharedText('*Book* the ferry'))).toEqual({
+    expect(markChanges(toSharedText('*Book the ferry*', null), toSharedText('*Book* the ferry', null))).toEqual({
       set: [],
       clear: [{ key: 'bold', start: 4, end: 14 }],
     })
   })
 
   it("sets code's new marker over the old one, with nothing to clear", () => {
-    expect(markChanges(toSharedText('Run ~ferry~'), toSharedText('Run =ferry='))).toEqual({
+    expect(markChanges(toSharedText('Run ~ferry~', null), toSharedText('Run =ferry=', null))).toEqual({
       set: [{ key: 'code', start: 4, end: 9, value: '=' }],
       clear: [],
     })
   })
 
   it('sets each atom on its own character, two neighbours with one value too', () => {
-    const row = toSharedText(`[[id:${CAMPING}][a]][[id:${CAMPING}][a]] [[https://example.com][b]] [[file:assets/c.pdf][c]] {=1}`)
+    const row = toSharedText(`[[id:${CAMPING}][a]][[id:${CAMPING}][a]] [[https://example.com][b]] [[file:assets/c.pdf][c]] {=1}`, null)
     expect(markChanges(plain(row.text), row).set).toEqual([
       { key: 'pill', start: 0, end: 1, value: CAMPING },
       { key: 'pill', start: 1, end: 2, value: CAMPING },
@@ -250,7 +250,7 @@ describe('markChanges', () => {
   })
 
   it('counts places in UTF-16 units, past an emoji', () => {
-    const row = toSharedText(`🚢 *ferry* [[id:${CAMPING}][Camping list]]`)
+    const row = toSharedText(`🚢 *ferry* [[id:${CAMPING}][Camping list]]`, null)
     expect(markChanges(plain(row.text), row).set).toEqual([
       { key: 'bold', start: 3, end: 8, value: true },
       { key: 'pill', start: 9, end: 10, value: CAMPING },
@@ -275,7 +275,7 @@ describe('markChanges', () => {
   it('takes bold off a letter typed at the end of a bold word, where the document grew it', () => {
     // Loro grows bold over a letter typed at its end (SHARED_TEXT_STYLES); the editor says the letter is plain.
     const grown: SharedRowText = { text: 'ferry!', spans: [{ kind: 'bold', start: 0, end: 6 }] }
-    expect(markChanges(grown, toSharedText('*ferry*!'))).toEqual({ set: [], clear: [{ key: 'bold', start: 5, end: 6 }] })
+    expect(markChanges(grown, toSharedText('*ferry*!', null))).toEqual({ set: [], clear: [{ key: 'bold', start: 5, end: 6 }] })
   })
 
   it('refuses two different texts', () => {

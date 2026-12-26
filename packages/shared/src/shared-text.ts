@@ -139,7 +139,7 @@ function atomOfPiece(piece: Exclude<LinkPiece, { kind: 'text' | 'code' }>, at: n
  * (`roundTrips`). A formula row's braces are its own, so none of them is
  * read as a formula in a sentence.
  */
-export function toSharedText(content: string, kind?: BlockKind | null): SharedRowText {
+export function toSharedText(content: string, kind: BlockKind | null): SharedRowText {
   let text = ''
   const marks: CharMarks[] = []
   for (const piece of linkPieces(content, { formulas: kind !== FORMULA_KIND })) {
@@ -192,7 +192,7 @@ function formulaRowText(row: SharedRowText, labelOf: LabelOf): string {
  * `labelOf`'s, and `private node` where that answers null. An `ATOM_CHAR` with
  * no atom at its place is dropped.
  */
-export function fromSharedText(row: SharedRowText, labelOf: LabelOf, kind?: BlockKind | null): string {
+export function fromSharedText(row: SharedRowText, labelOf: LabelOf, kind: BlockKind | null): string {
   if (kind === FORMULA_KIND) return formulaRowText(row, labelOf)
   const marks = marksOf(row)
   const pieces: InlinePiece[] = []
@@ -229,7 +229,7 @@ export function fromSharedText(row: SharedRowText, labelOf: LabelOf, kind?: Bloc
  * labelled by `labelOf`. A row that doesn't must not be bound to a shared
  * document, since the first remote change would rewrite it.
  */
-export function roundTrips(content: string, labelOf: LabelOf, kind?: BlockKind | null): boolean {
+export function roundTrips(content: string, labelOf: LabelOf, kind: BlockKind | null): boolean {
   return fromSharedText(toSharedText(content, kind), labelOf, kind) === content
 }
 
