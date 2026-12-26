@@ -1,0 +1,458 @@
+// The shared node between two apps, end to end (docs/plans/shared-node.md, SN1 step 10): Ana
+// shares "Trip plan" from its Share window, Bea joins it from ⌘K by the link, and from then on
+// both type in the same rows through a relay of `packages/relay`. Each test starts a relay and
+// two copies of the app with identity on (`shared-node-support.ts`), and stops them after.
+
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { expect, test } from '@playwright/test'
+import type { Locator, Page } from 'playwright'
+import { present } from '@aleph/shared'
+import { elementInk, inkIn, textInk } from './ink.js'
+import { lineEndKey } from './line-keys.js'
+import { gotoSection, workspaceFiles } from './workspace.js'
+import {
+  ANA,
+  BEA,
+  BEA_TREE,
+  CALL,
+  CAMPING,
+  FERRY,
+  MAIN,
+  PACK,
+  TRIP,
+  agree,
+  askToJoin,
+  bothShow,
+  indexed,
+  listen,
+  openTrip,
+  reporting,
+  rowEditor,
+  rowText,
+  selected,
+  selectIn,
+  sharedPair,
+  shareTrip,
+  tripRow,
+  typeAt,
+  unlockKey,
+  type Pair,
+} from './shared-node-support.js'
+
+const THEMES = ['light', 'dark'] as const
+const dialogOf = (page: Page) => page.locator('.confirm-dialog')
+
+async function setTheme(page: Page, theme: string): Promise<void> {
+  await page.evaluate((t) => {
+    document.documentElement.setAttribute('data-theme', t)
+  }, theme)
+  await page.waitForTimeout(250)
+}
+
+/** Within 0.75 px, printed either way so a run shows each offset. */
+function expectWithin(what: string, theme: string, dy: number): void {
+  console.log(`[ink] ${what}, ${theme}: ${dy.toFixed(2)}px`)
+  expect(Math.abs(dy), `${what}, ${theme}: ${dy.toFixed(2)}px`).toBeLessThanOrEqual(0.75)
+}
+
+/** Bea's or Ana's file of the node, or nothing until it is written. */
+const sharedFileOf = (dir: string): string => {
+  const file = join(dir, 'shared', `${TRIP}.org`)
+  return existsSync(file) ? readFileSync(file, 'utf8') : ''
+}
+
+const centre = (ink: { top: number; bottom: number }) => (ink.top + ink.bottom) / 2
+
+/** The ink of a disc's letter: read inside the disc, where its colour is the ground, so the circle itself is no ink. */
+async function discLetterInk(page: Page, disc: Locator) {
+  const box = present(await disc.boundingBox())
+  const side = box.width * 0.62
+  const ink = await inkIn(page, { x: box.x + (box.width - side) / 2, y: box.y + (box.height - side) / 2, width: side, height: side })
+  if (ink === null) throw new Error('the disc draws no letter')
+  return ink
+}
+
+/** Runs `body` on a fresh pair, and stops its apps and relay after. */
+async function withPair(body: (pair: Pair) => Promise<void>, options?: Parameters<typeof sharedPair>[0]): Promise<void> {
+  const pair = await sharedPair(options)
+  try {
+    await body(pair)
+  } finally {
+    await pair.close()
+  }
+}
+
+test.describe('a shared node between two apps', () => {
+  // Two launches with their identities, a share, a join and a relay: a minute or two on a busy Mac.
+  test.describe.configure({ timeout: 300_000 })
+
+  test('Ana shares and Bea joins: the node is on Bea’s page for today, in its own file, Ana’s private node a grey pill, and a used link is turned away', async () => {
+    await withPair(async (pair) => {
+      const { b, wb } = pair
+      // Bea's page is the node, with its three rows.
+      await expect(b.locator(`${MAIN} .block-editor-input[data-shared="bound"]`)).toHaveCount(3)
+      expect(await rowText(b, FERRY)).toBe('Book the ferry')
+      expect(await rowText(b, CALL)).toBe('Call the harbour office')
+
+      // Its file in `shared/`, and a link line in the day's file.
+      const file = join(wb.dir, 'shared', `${TRIP}.org`)
+      await expect.poll(() => existsSync(file)).toBe(true)
+      await expect.poll(() => readFileSync(file, 'utf8')).toContain('Call the harbour office')
+      const text = readFileSync(file, 'utf8')
+      expect(text).toContain('Trip plan')
+      expect(text).toContain(`:ID: ${FERRY}`)
+      const days = [...workspaceFiles(wb.dir)].filter(([path, body]) => path.startsWith('calendar/') && body.includes(`[[id:${TRIP}]`))
+      expect(days.length, 'a day file links the node').toBe(1)
+
+      // Ana's "Camping list" is a grey "private node" pill for Bea, and her Library gains no node.
+      const pill = rowEditor(b, PACK).locator('.inline-link')
+      await expect(pill).toHaveCount(1)
+      await expect(pill).toHaveAttribute('data-private', '')
+      await expect(pill).toHaveText('private node')
+      // Grey, with no line through it: the node is there, only not in Bea's workspace.
+      expect(await pill.evaluate((el) => getComputedStyle(el).textDecorationLine)).toBe('none')
+      expect(await rowText(b, PACK)).toBe('Pack [private node] and maps')
+      expect(await rowText(pair.a, PACK)).toBe('Pack [Camping list] and maps')
+      const library = Object.fromEntries(workspaceFiles(wb.dir))
+      expect(JSON.stringify(library)).not.toContain(CAMPING)
+      await gotoSection(b, 'Library')
+      await expect(b.locator(`${MAIN} .outline-item-row`, { hasText: 'Camping list' })).toHaveCount(0)
+      await expect(b.locator(`${MAIN} .outline-item-row`, { hasText: 'private node' })).toHaveCount(0)
+
+      // Ana's Share window lists Bea, and its buttons sit on their rows' text in both themes.
+      await shareTrip(pair.a, null)
+      await expect(dialogOf(pair.a)).toContainText(`${BEA} · can edit`, { timeout: 15_000 })
+      const waiting = dialogOf(pair.a).locator('.share-person').filter({ hasText: 'Invitation · not used yet' }).first()
+      for (const theme of THEMES) {
+        await setTheme(pair.a, theme)
+        expectWithin(
+          'the Cancel invitation button against "Invitation"',
+          theme,
+          centre(await textInk(pair.a, waiting, 'ancel')) - centre(await textInk(pair.a, waiting, 'nvitation')),
+        )
+      }
+      await setTheme(pair.a, 'light')
+      await dialogOf(pair.a).getByRole('button', { name: 'Close', exact: true }).click()
+
+      // A third person, on a workspace like Bea's, with the link Bea used is told so, with Ana's name.
+      const cai = await pair.third(BEA_TREE)
+      await askToJoin(cai.page, pair.link, 'Cai Rocha')
+      await expect(dialogOf(cai.page)).toContainText(`This invitation was used already. Ask ${ANA} for a new one.`, { timeout: 30_000 })
+    })
+  })
+
+  test('text typed in one app appears in the other, both ways', async () => {
+    await withPair(async (pair) => {
+      await typeAt(pair.a, FERRY, 'Book the ferry'.length, ' on Friday')
+      await bothShow(pair, FERRY, 'Book the ferry on Friday')
+      await typeAt(pair.b, CALL, 'Call the harbour office'.length, ' soon')
+      await bothShow(pair, CALL, 'Call the harbour office soon')
+      // How long one letter takes to reach the other screen, as the test sees it (CDP's round trips included).
+      await selectIn(pair.a, CALL, 'Call the harbour office soon'.length)
+      const started = Date.now()
+      await pair.a.keyboard.type('!')
+      await expect.poll(() => rowText(pair.b, CALL), { intervals: [5] }).toBe('Call the harbour office soon!')
+      console.log(`[shared] one letter from Ana's screen to Bea's: ${Date.now() - started} ms`)
+      await agree(pair)
+    })
+  })
+
+  test('Bea’s caret keeps its place for text Ana types before it, at it and after it', async () => {
+    await withPair(async (pair) => {
+      const { a, b } = pair
+      await selectIn(b, CALL, 'Call the '.length)
+      await typeAt(a, CALL, 0, 'Now ')
+      await expect.poll(() => rowText(b, CALL)).toBe('Now Call the harbour office')
+      await b.keyboard.type('1')
+      await bothShow(pair, CALL, 'Now Call the 1harbour office')
+      // Exactly at Bea's caret, now after the "1": the caret stays before what arrives.
+      await typeAt(a, CALL, 'Now Call the 1'.length, 'X')
+      await expect.poll(() => rowText(b, CALL)).toBe('Now Call the 1Xharbour office')
+      await b.keyboard.type('2')
+      await bothShow(pair, CALL, 'Now Call the 12Xharbour office')
+      await typeAt(a, CALL, 'Now Call the 12Xharbour office'.length, ' today')
+      await expect.poll(() => rowText(b, CALL)).toBe('Now Call the 12Xharbour office today')
+      await b.keyboard.type('3')
+      await bothShow(pair, CALL, 'Now Call the 123Xharbour office today')
+      await agree(pair)
+    })
+  })
+
+  test('a word Bea selected stays selected while Ana types around it', async () => {
+    await withPair(async (pair) => {
+      const { a, b } = pair
+      await selectIn(b, FERRY, 'Book the '.length, 'Book the ferry'.length)
+      expect(await selected(b)).toBe('ferry')
+      await typeAt(a, FERRY, 0, 'Please ')
+      await expect.poll(() => rowText(b, FERRY)).toBe('Please Book the ferry')
+      expect(await selected(b)).toBe('ferry')
+      await typeAt(a, FERRY, 'Please Book the '.length, 'big ')
+      await expect.poll(() => rowText(b, FERRY)).toBe('Please Book the big ferry')
+      expect(await selected(b)).toBe('ferry')
+      await typeAt(a, FERRY, 'Please Book the big ferry'.length, ' today')
+      await expect.poll(() => rowText(b, FERRY)).toBe('Please Book the big ferry today')
+      expect(await selected(b)).toBe('ferry')
+      await b.keyboard.type('boat')
+      await bothShow(pair, FERRY, 'Please Book the big boat today')
+      await agree(pair)
+    })
+  })
+
+  test('a mention stays one mention in both apps when each types on one side of it', async () => {
+    await withPair(async (pair) => {
+      await typeAt(pair.a, PACK, 'Pack '.length, 'the ')
+      await bothShow(pair, PACK, 'Pack the [Camping list] and maps', 'Pack the [private node] and maps')
+      // "private node" is as long as "Camping list": the same offset in both.
+      await typeAt(pair.b, PACK, 'Pack the private node'.length, ' gear')
+      await bothShow(pair, PACK, 'Pack the [Camping list] gear and maps', 'Pack the [private node] gear and maps')
+      for (const page of [pair.a, pair.b]) {
+        const pills = rowEditor(page, PACK).locator('.inline-link')
+        await expect(pills).toHaveCount(1)
+        await expect(pills).toHaveAttribute('data-link-id', CAMPING)
+      }
+      await expect(rowEditor(pair.b, PACK).locator('.inline-link')).toHaveAttribute('data-private', '')
+      await expect(rowEditor(pair.a, PACK).locator('.inline-link[data-private]')).toHaveCount(0)
+      await agree(pair)
+    })
+  })
+
+  test('bold made by Ana while Bea types inside the same words holds Bea’s letters, in both apps', async () => {
+    await withPair(async (pair) => {
+      const { a, b } = pair
+      await selectIn(b, FERRY, 'Book the fer'.length)
+      await selectIn(a, FERRY, 'Book '.length, 'Book the ferry'.length)
+      // At once: Bea types two letters a little apart while Ana makes the words bold.
+      await Promise.all([b.keyboard.type('XY', { delay: 60 }), a.keyboard.press('ControlOrMeta+b')])
+      await bothShow(pair, FERRY, 'Book the ferXYry')
+      for (const page of [a, b]) await expect.poll(() => rowEditor(page, FERRY).locator('.em-bold').allInnerTexts()).toEqual(['the ferXYry'])
+      await expect.poll(() => indexed(b, FERRY)).toBe('Book *the ferXYry*')
+      await expect.poll(() => indexed(a, FERRY)).toBe('Book *the ferXYry*')
+    })
+  })
+
+  test('the title Ana types on the node’s page changes Bea’s title', async () => {
+    await withPair(async (pair) => {
+      const { a, b } = pair
+      await tripRow(a).locator('.outline-item-bullet').first().dblclick()
+      await expect(a.locator(`${MAIN} .hoist-title`)).toHaveText(['Trip plan'])
+      await a.locator(`${MAIN} .hoist-title`).click()
+      await a.keyboard.press(lineEndKey)
+      await a.keyboard.type(' for June')
+      await expect(a.locator(`${MAIN} .hoist-title`)).toHaveText(['Trip plan for June'])
+      await expect(b.locator(`${MAIN} .hoist-title`)).toHaveText(['Trip plan for June'])
+      await expect.poll(() => sharedFileOf(pair.wb.dir)).toContain('Trip plan for June')
+    })
+  })
+
+  // From a composition's start to its end, the row holds text from elsewhere and sends none of its own; other rows don't wait.
+  test('a dead-key accent holds Ana’s text in its row until it ends, while her text in another row shows at once', async () => {
+    await withPair(async (pair) => {
+      const { a, b } = pair
+      await typeAt(b, CALL, 'Call the harbour office'.length, ' caf')
+      await bothShow(pair, CALL, 'Call the harbour office caf')
+      const heard = await listen(b, CALL)
+      await reporting(heard, async () => {
+        const ime = await b.context().newCDPSession(b)
+        await ime.send('Input.imeSetComposition', { text: '´', selectionStart: 1, selectionEnd: 1 })
+        await expect.poll(() => rowText(b, CALL)).toBe('Call the harbour office caf´')
+        await typeAt(a, CALL, 0, 'Now ')
+        await typeAt(a, FERRY, 'Book the ferry'.length, ' early')
+        await expect.poll(() => rowText(b, FERRY)).toBe('Book the ferry early')
+        await expect.poll(() => indexed(b, CALL)).toBe('Now Call the harbour office caf')
+        expect(await rowText(b, CALL)).toBe('Call the harbour office caf´')
+        expect(await rowText(a, CALL)).toBe('Now Call the harbour office caf')
+        await ime.send('Input.insertText', { text: 'é' })
+        await bothShow(pair, CALL, 'Now Call the harbour office café')
+        await agree(pair)
+      })
+    })
+  })
+
+  // A Japanese word through an input method: three steps, Ana typing between them in the row and in another.
+  test('a composition in three steps holds Ana’s text in its row until the word is chosen', async () => {
+    await withPair(async (pair) => {
+      const { a, b } = pair
+      await typeAt(b, FERRY, 'Book the ferry'.length, ' to ')
+      await bothShow(pair, FERRY, 'Book the ferry to ')
+      const heard = await listen(b, FERRY)
+      await reporting(heard, async () => {
+        const ime = await b.context().newCDPSession(b)
+        await ime.send('Input.imeSetComposition', { text: 'k', selectionStart: 1, selectionEnd: 1 })
+        await typeAt(a, FERRY, 0, 'Please ')
+        // The index keeps a row's text without its trailing spaces, as the file does.
+        await expect.poll(() => indexed(b, FERRY)).toBe('Please Book the ferry to')
+        expect(await rowText(b, FERRY)).toBe('Book the ferry to k')
+
+        await ime.send('Input.imeSetComposition', { text: 'か', selectionStart: 1, selectionEnd: 1 })
+        await typeAt(a, CALL, 'Call the harbour office'.length, ' soon')
+        await expect.poll(() => rowText(b, CALL)).toBe('Call the harbour office soon')
+        await typeAt(a, FERRY, 'Please Book the '.length, 'big ')
+        await expect.poll(() => indexed(b, FERRY)).toBe('Please Book the big ferry to')
+        expect(await rowText(b, FERRY)).toBe('Book the ferry to か')
+
+        await ime.send('Input.imeSetComposition', { text: 'かん', selectionStart: 2, selectionEnd: 2 })
+        expect(await rowText(b, FERRY)).toBe('Book the ferry to かん')
+        expect(await rowText(a, FERRY)).toBe('Please Book the big ferry to ')
+
+        await ime.send('Input.insertText', { text: '漢' })
+        await bothShow(pair, FERRY, 'Please Book the big ferry to 漢')
+        await agree(pair)
+      })
+    })
+  })
+
+  // The `@` menu keeps a place in the row: text from elsewhere waits while it is open, and the pick lands where it was typed.
+  test('a mention picked from the @ menu while Ana types before it lands where Bea typed it', async () => {
+    await withPair(async (pair) => {
+      const { a, b } = pair
+      await typeAt(b, FERRY, 'Book the ferry'.length, ' with @Ga')
+      const choice = b.locator('.mention-autocomplete-item').filter({ hasText: 'Garden jobs' }).first()
+      await choice.waitFor()
+      // While the menu is open the row sends none of its own text either: Ana has what Bea typed before it opened.
+      await expect.poll(() => rowText(a, FERRY)).toMatch(/^Book the ferry with @?$/)
+      await typeAt(a, FERRY, 0, 'Please ')
+      await expect.poll(() => indexed(b, FERRY)).toMatch(/^Please Book the ferry with ?@?$/)
+      expect(await rowText(b, FERRY)).toBe('Book the ferry with @Ga')
+      await choice.click()
+      // Bea's "Garden jobs" is hers alone: Ana sees a private node.
+      await bothShow(pair, FERRY, 'Please Book the ferry with [private node]', 'Please Book the ferry with [Garden jobs]')
+      for (const page of [a, b]) await expect(rowEditor(page, FERRY).locator('.inline-link')).toHaveCount(1)
+      await agree(pair)
+    })
+  })
+
+  test('Bea sees Ana’s caret with her name, each node’s bullet shows the other’s initial, and both sit on the text in both themes', async () => {
+    await withPair(async (pair) => {
+      const { a, b } = pair
+      // Ana's caret after "Book": its flag names her.
+      await selectIn(a, FERRY, 'Book'.length)
+      const caret = b.locator(`${MAIN} .outline-item-row[data-row-block-id="${FERRY}"] .shared-caret`)
+      await expect(caret).toHaveCount(1)
+      await expect(caret).toHaveAttribute('data-flag', '')
+      await expect(caret.locator('.shared-flag')).toHaveText(ANA)
+      // The flag goes 2 s after the caret last moved; the line stays.
+      await expect(caret).not.toHaveAttribute('data-flag', '', { timeout: 5000 })
+      await b.mouse.move(0, 0)
+      const row = rowEditor(b, FERRY)
+      for (const theme of THEMES) {
+        await setTheme(b, theme)
+        expectWithin('Ana’s caret against the "B" beside it', theme, centre(await elementInk(b, caret, 1)) - centre(await textInk(b, row, 'B')))
+      }
+      await setTheme(b, 'light')
+
+      // Ana's bullet for the node shows Bea's initial, on Bea's colour while Bea has a caret in the node.
+      await selectIn(b, CALL, 'Call'.length)
+      const disc = tripRow(a).locator('.shared-disc')
+      await expect(disc).toHaveText('B')
+      await expect(disc).toHaveAttribute('data-here', '')
+      await expect(tripRow(a).locator('.shared-discs')).toHaveAttribute('title', `Shared with ${BEA}`)
+      for (const theme of THEMES) {
+        await setTheme(a, theme)
+        expectWithin(
+          'Bea’s initial against the "T" of the title',
+          theme,
+          centre(await discLetterInk(a, disc)) - centre(await textInk(a, tripRow(a).locator('.block-editor-input').first(), 'T')),
+        )
+      }
+      await setTheme(a, 'light')
+    })
+  })
+
+  test('⌘Z in Ana’s app takes back her last words and leaves Bea’s', async () => {
+    await withPair(async (pair) => {
+      const { a, b } = pair
+      await typeAt(a, FERRY, 'Book the ferry'.length, ' on Friday')
+      await bothShow(pair, FERRY, 'Book the ferry on Friday')
+      await typeAt(b, FERRY, 'Book the ferry on Friday'.length, ' soon')
+      await bothShow(pair, FERRY, 'Book the ferry on Friday soon')
+      await rowEditor(a, FERRY).click()
+      for (let press = 0; press < 3 && (await rowText(a, FERRY)).includes('Friday'); press++) {
+        await a.keyboard.press('ControlOrMeta+z')
+        await a.waitForTimeout(300)
+      }
+      await bothShow(pair, FERRY, 'Book the ferry soon')
+      await agree(pair)
+    })
+  })
+
+  test('Enter inside the node rings and changes nothing in either app', async () => {
+    await withPair(async (pair) => {
+      const { a, b } = pair
+      const editors = (page: Page) => page.locator(`${MAIN} .block-editor-input[data-shared="bound"]`).count()
+      const before = [await editors(a), await editors(b)]
+      // Each ring of a row's bell, counted on the page's root.
+      await a.evaluate(() => {
+        const root = document.documentElement
+        new MutationObserver((records) => {
+          for (const record of records)
+            if (record.target instanceof HTMLElement && record.target.hasAttribute('data-bell'))
+              root.dataset['rung'] = String(Number(root.dataset['rung'] ?? '0') + 1)
+        }).observe(document.body, { attributes: true, attributeFilter: ['data-bell'], subtree: true })
+      })
+      // At the row's end, and in its middle, where a split would cut the row's text.
+      for (const offset of ['Book the ferry'.length, 'Book the'.length]) {
+        await selectIn(a, FERRY, offset)
+        await a.keyboard.press('Enter')
+        await expect(a.getByText('A shared node takes changes to text only, for now.')).toBeVisible()
+      }
+      expect(Number(await a.evaluate(() => document.documentElement.dataset['rung'] ?? '0'))).toBeGreaterThanOrEqual(2)
+      await a.waitForTimeout(1000)
+      expect([await editors(a), await editors(b)]).toEqual(before)
+      for (const page of [a, b]) expect(await rowText(page, FERRY)).toBe('Book the ferry')
+      expect(await indexed(b, FERRY)).toBe('Book the ferry')
+      expect(sharedFileOf(pair.wb.dir).match(/^\* /gm)?.length).toBe(3)
+    })
+  })
+
+  test('Bea quits, Ana types, and Bea opens again with the text in her row and her file', async () => {
+    await withPair(async (pair) => {
+      const { wb } = pair
+      await wb.relaunch(async () => {
+        await typeAt(pair.a, FERRY, 'Book the ferry'.length, ' on Friday')
+        await expect.poll(() => indexed(pair.a, FERRY)).toBe('Book the ferry on Friday')
+      })
+      const opened = Date.now()
+      // The passphrase store keeps her key locked until she opens it.
+      await unlockKey(pair.b)
+      await expect.poll(() => indexed(pair.b, FERRY), { timeout: 60_000 }).toBe('Book the ferry on Friday')
+      console.log(`[shared] Bea's index caught up ${Date.now() - opened} ms after she opened again`)
+      await expect.poll(() => sharedFileOf(wb.dir)).toContain('Book the ferry on Friday\n')
+      await openTrip(pair.b)
+      await expect.poll(() => rowText(pair.b, FERRY)).toBe('Book the ferry on Friday')
+      // And her app still shares: her words reach Ana.
+      await typeAt(pair.b, FERRY, 'Book the ferry on Friday'.length, ' early')
+      await bothShow(pair, FERRY, 'Book the ferry on Friday early')
+    })
+  })
+
+  test('while the relay is down Ana’s app shows “not yet sent”, and Bea has the text within 5 s of its return', async () => {
+    await withPair(async (pair) => {
+      const { a, b } = pair
+      await pair.relay.halt()
+      await typeAt(a, CALL, 'Call the harbour office'.length, ' soon')
+      await expect.poll(() => indexed(a, CALL)).toBe('Call the harbour office soon')
+      const unsent = tripRow(a).locator('.shared-unsent[data-shown]')
+      await expect(unsent).toHaveCount(1, { timeout: 10_000 })
+      await expect(unsent).toHaveAttribute('title', /not yet sent/)
+      expect(await rowText(b, CALL)).toBe('Call the harbour office')
+      await pair.relay.resume()
+      const back = Date.now()
+      await expect.poll(() => rowText(b, CALL), { intervals: [20], timeout: 5000 }).toBe('Call the harbour office soon')
+      console.log(`[shared] Bea had Ana's text ${Date.now() - back} ms after the relay was back`)
+      await expect(unsent).toHaveCount(0, { timeout: 10_000 })
+      await typeAt(b, CALL, 'Call the harbour office soon'.length, '!')
+      await bothShow(pair, CALL, 'Call the harbour office soon!')
+    })
+  })
+
+  test('an edit of Bea’s shared file made outside Aleph reaches Ana’s row', async () => {
+    await withPair(async (pair) => {
+      const file = join(pair.wb.dir, 'shared', `${TRIP}.org`)
+      await expect.poll(() => sharedFileOf(pair.wb.dir)).toContain('Call the harbour office\n')
+      writeFileSync(file, readFileSync(file, 'utf8').replace('Call the harbour office\n', 'Call the harbour office twice\n'), 'utf8')
+      await bothShow(pair, CALL, 'Call the harbour office twice')
+      await agree(pair)
+    })
+  })
+})

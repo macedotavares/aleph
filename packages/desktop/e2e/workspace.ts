@@ -149,6 +149,7 @@ export async function launchWith(
     env = {},
     now,
     parent,
+    app = APP,
   }: {
     checkChanges?: boolean
     env?: Record<string, string>
@@ -159,6 +160,8 @@ export async function launchWith(
      * lies in a temporary folder of its own, outside it, since a live index never sits in a synced folder (CLAUDE.md).
      */
     parent?: string
+    /** The binary, where a run names its own: the budgets' `AUDIT_APP`. `E2E_APP` or the packaged one by default. */
+    app?: string
   } = {},
 ): Promise<Workspace> {
   // `dir` is the workspace folder (docs/plans/workspace-vault.md): its org
@@ -173,7 +176,7 @@ export async function launchWith(
   const start = async () => {
     lines.length = 0
     const next = await electron.launch({
-      executablePath: APP,
+      executablePath: app,
       args: [`--user-data-dir=${userData}`, ...PLATFORM_SWITCHES],
       // A test's own variables after the harness's: a stand-in for a web service.
       env: { ...(checkChanges ? BACKGROUND_ENV : { ...BACKGROUND_ENV, ALEPH_VERIFY_CHANGES: '0' }), ...nowEnv(now), ...env },
