@@ -41,6 +41,14 @@ export function recordWritten(document: SharedDocument, texts: ReadonlyMap<strin
   })
 }
 
+/** Keeps a document just built from `rows`, and records each row's text as the index holds it: what a build leaves, here or in the jobs process. */
+export function keepBuilt(document: SharedDocument, rows: ReadonlyArray<{ id: string; content: string | null }>): void {
+  document.save()
+  const texts = new Map<string, string>()
+  for (const row of rows) if (row.content !== null) texts.set(row.id, row.content)
+  recordWritten(document, texts)
+}
+
 /** A block's label as this index reads it, for a mention's text: the words a member without the block reads in its place (D4). */
 export function labelsOf(db: Database): LabelOf {
   const read = statement(db, 'SELECT content, kind FROM blocks WHERE id = ?')

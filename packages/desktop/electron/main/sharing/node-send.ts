@@ -9,6 +9,12 @@
 //      (D28), and once after the owner's Aleph sent the rows a node was
 //      shared with, so a member who joins starts from one (D6).
 //
+// A node of many rows was built in the jobs process, which left its rows cut
+// into records and its snapshot beside the document (`seed-cut.ts`): those
+// records are sent first, read from their files, and the first checkpoint is
+// that snapshot, covering exactly them. Cut from the document here, they held
+// the main process for hundreds of milliseconds each at 10,000 rows.
+//
 // A request waits in the relay client's outbox through a line that is down,
 // so typing offline queues here as counters and nowhere else: a record is cut
 // from the document when its turn comes, and holds everything typed since.
@@ -16,7 +22,7 @@
 // What an answer changes is written on the node's own line (`enqueue`), after
 // whatever the relay sent before that answer.
 
-import type { RoomControl, RoomOpen } from '@aleph/shared'
+import type { RelayLimits, RoomControl, RoomOpen } from '@aleph/shared'
 import { checkpointFrame, sealRecord } from './envelope.js'
 import type { LiveNode } from './node.js'
 import type { RelayAnswer, RelayClient } from './relay-client.js'
@@ -28,6 +34,9 @@ const CHECKPOINT_BYTES = 2 * 1024 * 1024
 /** A record's sealed bytes when the relay hasn't said its limit, and what a seal adds to its bytes. */
 const RECORD_BYTES = 256 * 1024
 const SEAL_ROOM = 64
+
+/** The most bytes of operations one record carries to a relay with these limits, or with none said yet. */
+export const recordBytes = (limits: RelayLimits | null): number => (limits?.record ?? RECORD_BYTES) - SEAL_ROOM
 
 const isOpen = (control: RoomControl): control is RoomOpen => (control as { purpose?: unknown }).purpose === 'room-open'
 
@@ -63,13 +72,15 @@ async function sendControls(node: LiveNode, client: RelayClient): Promise<boolea
 /** Sends one peer's operations the relay hasn't acknowledged, a record at a time. False when the relay refused one or the line closed. */
 async function sendPeer(node: LiveNode, client: RelayClient, peer: string, end: number): Promise<boolean> {
   const { state, document, host } = node
-  const most = (host.limits(state.relay)?.record ?? RECORD_BYTES) - SEAL_ROOM
+  const most = recordBytes(host.limits(state.relay))
   for (;;) {
     const acked = state.own[peer]
     const writing = node.writing()
     if (node.closed) return false
-    const span = acked === undefined || writing === null ? null : document.ownSince(peer, acked, most, end)
-    if (span === null || writing === null) return true
+    if (acked === undefined || writing === null) return true
+    const cut = node.seed.span(peer, acked, most)
+    const span = cut ?? document.ownSince(peer, acked, most, end)
+    if (span === null) return true
     const sealed = await sealRecord(host.actor, { room: state.room, epoch: writing.epoch, kind: 'update', peer, bytes: span.bytes }, writing.key)
     const answer = await client.request({ type: 'put-record', room: state.room, envelope: sealed.envelope, bytes: sealed.bytes })
     if (!answer.ok) {
@@ -79,13 +90,16 @@ async function sendPeer(node: LiveNode, client: RelayClient, peer: string, end: 
     await node.enqueue(() => {
       state.own[peer] = Math.max(state.own[peer] ?? 0, span.end)
       node.acked(answer.n, sealed.size)
+      if (cut !== null) node.seed.acked(span.end, answer.n, state.since)
     })
   }
 }
 
-/** Sends each of this computer's peers' operations the relay hasn't acknowledged. False when the relay refused one or the line closed. */
+/** Sends each of this computer's peers' operations the relay hasn't acknowledged, the cut rows' peer first. False when the relay refused one or the line closed. */
 async function sendRecords(node: LiveNode, client: RelayClient): Promise<boolean> {
-  for (const [peer, end] of node.document.counters()) {
+  const first = node.seed.peer
+  const peers = [...node.document.counters()].sort(([a], [b]) => Number(b === first) - Number(a === first))
+  for (const [peer, end] of peers) {
     if (node.state.own[peer] !== undefined && !(await sendPeer(node, client, peer, end))) return false
   }
   return true
@@ -107,11 +121,13 @@ function checkpointDue(node: LiveNode): boolean {
 
 /** Writes a checkpoint of everything this computer took, when one is due. */
 async function sendCheckpoint(node: LiveNode, client: RelayClient): Promise<void> {
-  const { state, document, host } = node
+  const { state, keys, document, host } = node
   const writing = node.writing()
   if (writing === null || !checkpointDue(node)) return
-  const covers = state.heard.record
-  const frame = checkpointFrame(document.snapshot(), state.peers)
+  // The first checkpoint of a node built in the jobs process is the snapshot kept then, which covers the records it was cut into.
+  const built = keys.node !== null && !state.seeded ? node.seed.checkpoint(document) : null
+  const covers = built?.covers ?? state.heard.record
+  const frame = checkpointFrame(built?.snapshot ?? document.snapshot(), state.peers)
   const sealed = await sealRecord(host.actor, { room: state.room, epoch: writing.epoch, kind: 'checkpoint', peer: document.peer, bytes: frame }, writing.key)
   const answer = await client.request({ type: 'put-record', room: state.room, envelope: sealed.envelope, bytes: sealed.bytes, covers })
   await node.enqueue(() => {
@@ -123,9 +139,15 @@ async function sendCheckpoint(node: LiveNode, client: RelayClient): Promise<void
       }
       return
     }
+    // The records after the ones a built checkpoint covers still count toward the next.
+    const after =
+      built === null
+        ? { records: 0, bytes: 0 }
+        : { records: Math.max(0, state.since.records - built.since.records), bytes: Math.max(0, state.since.bytes - built.since.bytes) }
     state.seeded = true
     node.acked(answer.n, 0)
-    state.since = { records: 0, bytes: 0 }
+    state.since = after
+    node.seed.remove()
     node.save()
   })
 }

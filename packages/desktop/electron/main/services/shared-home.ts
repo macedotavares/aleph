@@ -12,13 +12,14 @@ import { randomUUID } from 'node:crypto'
 import { SHARED_BLOCK_ID, SHARED_LABEL, startsSharedFile } from '@aleph/org'
 import { ANCHOR_BLOCK_IDS, ROOT_BLOCK_ID, generateKeyBetween, now as clockNow } from '@aleph/shared'
 import { statement } from '../db/statements.js'
-import { fillSharedBlocks } from '../org-sync/shared-blocks.js'
+import { fillSharedBlocksSteps } from '../org-sync/shared-blocks.js'
 import { isCalendarBlock } from './calendar-blocks.js'
 import { AppError, type Ctx } from './context.js'
 import { reconcileLibraryFiling } from './library-filing.js'
 import { positionAfterLast } from './positions.js'
 import { isSchemaBlock } from './schema-blocks.js'
 import { sharedNodeOf } from './shared-guard.js'
+import { runSteps } from './write-line.js'
 
 /** The Shared node, made under Root when the index holds none. */
 function ensureSharedNode(ctx: Ctx, now: number): void {
@@ -60,6 +61,18 @@ function positionById(ctx: Ctx, nodeId: string): string {
  * of a node shared already.
  */
 export function moveHomeToShared(ctx: Ctx, nodeId: string): string[] {
+  return ctx.db.transaction(() => runSteps(moveHomeToSharedSteps(ctx, nodeId)))()
+}
+
+/**
+ * `moveHomeToShared` as a large write's steps (`write-line.ts`), for a node
+ * of many rows (docs/plans/shared-node.md, step 6): the refusals and the
+ * node's new place in the first step, then its blocks' walk and their rows in
+ * `shared_blocks`, a place to pause every few dozen. Each yield gives 0: the
+ * count is the share's, which knows it once this ends. The caller holds the
+ * transaction the steps run in.
+ */
+export function* moveHomeToSharedSteps(ctx: Ctx, nodeId: string): Generator<number, string[], void> {
   const { db } = ctx
   if (statement(db, 'SELECT 1 FROM blocks WHERE id = ?').get(nodeId) === undefined) throw AppError.notFound(nodeId)
   // An anchor, a year, a month or a day, and a tag, a property or a tag's own rows keep their files.
@@ -69,20 +82,18 @@ export function moveHomeToShared(ctx: Ctx, nodeId: string): string[] {
   if (statement(db, 'SELECT 1 FROM trash WHERE block_id = ?').get(nodeId) !== undefined) throw AppError.invalidInput('A node in the Trash can’t be shared.')
   if (sharedNodeOf(db, nodeId) !== null) throw AppError.invalidInput('This node is shared already.')
   const now = clockNow()
-  return db.transaction(() => {
-    ensureSharedNode(ctx, now)
-    statement(db, 'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)').run(
-      randomUUID(),
-      nodeId,
-      SHARED_BLOCK_ID,
-      positionById(ctx, nodeId),
-      now,
-    )
-    // The Shared node is its home and no place: a node with one place in the outline is no clone, and leaves the Library.
-    reconcileLibraryFiling(ctx, nodeId)
-    const { joined } = fillSharedBlocks(db)
-    statement(db, 'INSERT OR IGNORE INTO shared_nodes (node_id) VALUES (?)').run(nodeId)
-    ctx.requestOrgSync()
-    return joined
-  })()
+  ensureSharedNode(ctx, now)
+  statement(db, 'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)').run(
+    randomUUID(),
+    nodeId,
+    SHARED_BLOCK_ID,
+    positionById(ctx, nodeId),
+    now,
+  )
+  // The Shared node is its home and no place: a node with one place in the outline is no clone, and leaves the Library.
+  reconcileLibraryFiling(ctx, nodeId)
+  const { joined } = yield* fillSharedBlocksSteps(db)
+  statement(db, 'INSERT OR IGNORE INTO shared_nodes (node_id) VALUES (?)').run(nodeId)
+  ctx.requestOrgSync()
+  return joined
 }

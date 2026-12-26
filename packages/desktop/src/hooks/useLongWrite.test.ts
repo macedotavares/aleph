@@ -30,12 +30,23 @@ describe('the status line of a large write', () => {
     expect(line('untag', 3200, 5110)).toBe('Removing the tag from 3,200 of 5,110 nodes…')
     expect(line('tag', 3200, 5110)).toBe('Putting the tag back on 3,200 of 5,110 nodes…')
     expect(line('change', 412, 1000)).toBe('Changing 412 of 1,000 nodes…')
+    expect(line('share', 1200, 10_000)).toBe('Sharing 1,200 of 10,000 nodes…')
     expect(line('outside', 412, 1465)).toBe('Reading 412 of 1,465 nodes changed outside Aleph…')
     expect(line('add', 0, 1)).toBe('Adding 0 of 1 node…')
   })
 
   it('says a reload from outside is reading while it has no count yet', () => {
     expect(longWriteText({ kind: 'outside', done: 0, total: 0 })).toBe('Reading what changed outside Aleph…')
+  })
+
+  // docs/plans/shared-node.md, step 6: the count is the node's and what is under it, known once they are read.
+  it('says a share is reading the nodes while it has no count yet, and names the node when it fails before it has one', () => {
+    expect(longWriteText({ kind: 'share', done: 0, total: 0 })).toBe('Reading the nodes to share…')
+    expect(longWriteText({ kind: 'share', done: 0, total: 0, ended: true, outcome: 'failed' })).toBe(
+      'Couldn’t share this node. Nothing changed. If it happens again, quit Aleph and open it again.',
+    )
+    expect(longWriteText({ kind: 'share', done: 0, total: 0, ended: true, outcome: 'cancelled' })).toBe('Cancelled. Nothing changed.')
+    expect(longWriteText({ kind: 'share', done: 0, total: 0 }, 0, true)).toBe('Putting everything back…')
   })
 
   // EA15d part 3 (docs/plans/ea15d-waiting-screens.md, §4.2).
@@ -48,6 +59,7 @@ describe('the status line of a large write', () => {
     expect(done('untag', 5110)).toBe('Removed the tag from 5,110 nodes')
     expect(done('tag', 5110)).toBe('Put the tag back on 5,110 nodes')
     expect(done('change', 1000)).toBe('Changed 1,000 nodes')
+    expect(done('share', 10_000)).toBe('Shared 10,000 nodes')
     expect(done('outside', 1465)).toBe('Took in 1,465 nodes changed outside Aleph')
     expect(done('add', 1)).toBe('Added 1 node')
     // A reload in turns that ended before it counted.
@@ -60,6 +72,7 @@ describe('the status line of a large write', () => {
     expect(failed('add', 0, 1000)).toBe('Couldn’t add 1,000 nodes. Nothing changed. If it happens again, quit Aleph and open it again.')
     expect(failed('restore', 3, 900)).toBe('Couldn’t bring back 900 nodes. Nothing changed. If it happens again, quit Aleph and open it again.')
     expect(failed('tag', 3, 5110)).toBe('Couldn’t put the tag back on 5,110 nodes. Nothing changed. If it happens again, quit Aleph and open it again.')
+    expect(failed('share', 4200, 10_000)).toBe('Couldn’t share 10,000 nodes. Nothing changed. If it happens again, quit Aleph and open it again.')
     // The files changed outside already: the index stays as it was, and the line doesn't say nothing changed.
     expect(failed('outside', 3, 1465)).toBe('Couldn’t take in 1,465 nodes changed outside Aleph. If it happens again, quit Aleph and open it again.')
   })

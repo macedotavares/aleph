@@ -39,6 +39,11 @@ import { amount, countWords, timeLeft } from '../lib/status-words.js'
 // quiet line, `held`, with no end time, until the take from the base follows
 // it under the same id. The watch holds every write heard, one
 // entry per id, and shows the blocking one before a quiet one.
+//
+// A node of many nodes shared with other people (docs/plans/shared-node.md,
+// step 6) is a write of your own, kind `share`: it says it is reading while
+// it has no count (`Reading the nodes to share…`), then counts as the others
+// do (`Sharing 1,200 of 10,000 nodes…`, `Shared 10,000 nodes`).
 
 /** A write shows once it has run this long, with as long to go, ms. */
 const LONG_WRITE_SHOWS_MS = 300
@@ -60,6 +65,7 @@ const DOING: Record<OwnKind, string> = {
   untag: 'Removing the tag from',
   tag: 'Putting the tag back on',
   change: 'Changing',
+  share: 'Sharing',
 }
 
 /** What it did, once it ended (the voice guide's toast: the past tense, no ellipsis). */
@@ -71,6 +77,7 @@ const DID: Record<OwnKind, string> = {
   untag: 'Removed the tag from',
   tag: 'Put the tag back on',
   change: 'Changed',
+  share: 'Shared',
 }
 
 /** What it couldn't do, when a step threw and it rolled back. */
@@ -82,6 +89,7 @@ const TO_DO: Record<OwnKind, string> = {
   untag: 'remove the tag from',
   tag: 'put the tag back on',
   change: 'change',
+  share: 'share',
 }
 
 const AGAIN = 'If it happens again, quit Aleph and open it again.'
@@ -109,6 +117,8 @@ export function longWriteText(write: Pick<LongWriteProgress, 'kind' | 'done' | '
   if (cancelling) return LONG_WRITE_CANCELLING
   // A reload still reading and comparing: it has no count yet.
   if (kind === 'outside' && total === 0) return 'Reading what changed outside Aleph…'
+  // A share still reading the node and what is under it: its count comes once they are read.
+  if (kind === 'share' && total === 0) return 'Reading the nodes to share…'
   const count = countWords(done, total, 'nodes')
   const left = ran >= LONG_WRITE_BAR_MS ? longWriteLeft(ran, done, total) : 0
   const leftWords = left > LONG_WRITE_LEFT_MS ? `, ${timeLeft(left / 1000)}` : ''
@@ -163,7 +173,9 @@ function endedText(kind: Exclude<LongWriteKind, 'device' | 'build'>, total: numb
     const what = total === 0 ? 'what changed outside Aleph' : `${amount(total, 'nodes')} changed outside Aleph`
     return failed ? `Couldn’t take in ${what}. ${AGAIN}` : `Took in ${what}`
   }
-  return failed ? `Couldn’t ${TO_DO[kind]} ${amount(total, 'nodes')}. Nothing changed. ${AGAIN}` : `${DID[kind]} ${amount(total, 'nodes')}`
+  // A share that failed before its nodes were read has no count to say.
+  const what = kind === 'share' && total === 0 ? 'this node' : amount(total, 'nodes')
+  return failed ? `Couldn’t ${TO_DO[kind]} ${what}. Nothing changed. ${AGAIN}` : `${DID[kind]} ${what}`
 }
 
 /** Whether the pill draws its bar: a blocking write running with a count, `ran` (ms) 5 s or more, and not cancelling. A quiet take draws none. */

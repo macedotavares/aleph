@@ -222,6 +222,41 @@ describe('the workspace jobs host', () => {
     await expect(second.done).resolves.toEqual({ ok: true })
   })
 
+  // docs/plans/shared-node.md, step 6: a write waits for the build with the window shut, so it never waits behind a rebuild or a check.
+  it("a shared node's build runs beside the job that is running, tells how far it has got, and its stop kills its process alone", async () => {
+    const children = [fakeChild(), fakeChild(), fakeChild()]
+    let forks = 0
+    const jobs = startWorkspaceJobs('unused', () => present(children[forks++]).child)
+    const SHARE: WorkspaceJob = {
+      kind: 'share',
+      dir: '/tmp/x',
+      node: '019b5a10-0000-7000-8000-00000000b001',
+      blocks: ['019b5a10-0000-7000-8000-00000000b001'],
+      peer: '7',
+      card: { profile: { v: 1, purpose: 'profile', author: 'a'.repeat(64), name: 'Ana Lima', issued_at: '2026-12-20T09:00:00Z' }, device: 'b'.repeat(64), proof: [], sig: 'c'.repeat(128) } as never,
+      most: 1024,
+    }
+    const shared = { rows: 1, spans: 1, bytes: 300, ms: { read: 1, seed: 1, keep: 1, cut: 1 } }
+    const first = jobs.run(JOB)
+    const told: Array<number | undefined> = []
+    const build = jobs.run(SHARE, (progress) => void told.push(progress.done))
+    expect(forks).toBe(2)
+    expect(present(children[1]).sent).toEqual([{ job: SHARE }])
+    present(children[1]).answer({ type: 'progress', progress: { phase: 'share', done: 1, total: 1 } })
+    expect(told).toEqual([1])
+    present(children[1]).answer({ type: 'done', result: { ok: true, shared } })
+    await expect(build.done).resolves.toEqual({ ok: true, shared })
+    expect(present(children[1]).wasKilled()).toBe(true)
+    // One stopped while it builds (a cancel, a quit): its process goes, and the job running stays.
+    const stopped = jobs.run(SHARE)
+    stopped.stop()
+    await expect(stopped.done).resolves.toEqual({ ok: false, error: 'stopped' })
+    expect(present(children[2]).wasKilled()).toBe(true)
+    expect(present(children[0]).wasKilled()).toBe(false)
+    present(children[0]).answer({ type: 'done', result: { ok: true } })
+    await expect(first.done).resolves.toEqual({ ok: true })
+  })
+
   it('a stop kills the running process and skips a queued job', async () => {
     const fake = fakeChild()
     const jobs = startWorkspaceJobs('unused', () => fake.child)

@@ -301,6 +301,8 @@ export type SharingFailure =
   | 'not-owner'
   | 'bad-link'
   | 'already-member'
+  // A share of many nodes stopped before it ended, by its status line's Cancel or a quit: nothing changed.
+  | 'cancelled'
   | 'failed'
 
 /** The answer of a call of the sharing service: what it gives, or why it was refused. */

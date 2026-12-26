@@ -4,6 +4,7 @@
 //   shared/<the node's block id>/doc.db        the node's document, a store of one bucket
 //   shared/<the node's block id>/state.json    what was heard of its room, all of it public
 //   shared/<the node's block id>/keys.sealed   its secrets, sealed by this computer's key store
+//   shared/<the node's block id>/seed/         a node of many rows' first records and checkpoint, until they are sent (`seed-cut.ts`)
 //   shared/joins.json                          the requests to join that wait for an answer
 //
 // `state.json` holds the room's control log as the relay numbered it, the

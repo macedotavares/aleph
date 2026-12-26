@@ -12,9 +12,12 @@
  * another device's large change, taken in from its log (EA15d part 5); the
  * only kind that is not yours. `build`: the text of many rows built from
  * their tag's formula (docs/plans/built-text.md, D9), Aleph's upkeep of
- * your edit. These two block nothing.
+ * your edit. These two block nothing. `share`: a node of many nodes shared
+ * with other people (docs/plans/shared-node.md, step 6), whose document is
+ * built in the jobs process while the write waits; its count is not known
+ * until its nodes are read (`total: 0`).
  */
-export type LongWriteKind = 'add' | 'delete' | 'restore' | 'move' | 'untag' | 'tag' | 'change' | 'outside' | 'device' | 'build'
+export type LongWriteKind = 'add' | 'delete' | 'restore' | 'move' | 'untag' | 'tag' | 'change' | 'outside' | 'device' | 'build' | 'share'
 
 /** How far a large write has got: `done` of `total`, and whether it ended, committed or refused. */
 export interface LongWriteProgress {
@@ -22,7 +25,7 @@ export interface LongWriteProgress {
   id: number
   kind: LongWriteKind
   done: number
-  /** `0` while a reload from outside is still reading and comparing, its count not known yet. */
+  /** `0` while a reload from outside is still reading and comparing, or a share still reading its nodes: the count is not known yet. */
   total: number
   ended: boolean
   /**

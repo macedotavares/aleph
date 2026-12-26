@@ -31,6 +31,7 @@ import type { Actor } from './identity/actor.js'
 import type { Ctx } from './services/context.js'
 import { sharingOn } from './sharing/gate.js'
 import { SharingService, type SharingEvent } from './sharing/service.js'
+import type { WorkspaceJobs } from './workspace-jobs.js'
 
 /** Another member's or another window's change to a node's document: `SharedNodeUpdate`. */
 export const SHARING_UPDATE_CHANNEL = 'sharing:update'
@@ -71,6 +72,8 @@ export interface SharingStart {
   asNoWindow: <T>(fn: () => T) => T
   /** `notifyGraphChanged` of `ipc/graph-changed.ts`. */
   announce: () => void
+  /** The jobs process's host, which builds the document of a node of many rows; null before it starts. */
+  jobs: () => WorkspaceJobs | null
   windows: () => readonly WindowLike[]
 }
 
@@ -190,6 +193,7 @@ export function startSharing(options: SharingStart): void {
       relayUrl: () => relayOf(options.env),
       asNoWindow: options.asNoWindow,
       announce: options.announce,
+      jobs: options.jobs,
       emit: (event) => {
         tell(options.windows, event)
       },

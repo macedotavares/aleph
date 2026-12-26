@@ -43,6 +43,9 @@ import { BucketStore } from '../document/store.js'
 /** The one bucket the store holds. */
 const BUCKET = 0
 
+/** The rows a seed writes between two words of how far it has got. */
+const SEED_TELLS = 128
+
 /** A point of the document's history, as Loro names one. */
 export type DocumentPoint = Loro.OpId[]
 
@@ -197,12 +200,15 @@ export class SharedDocument {
   /**
    * Writes the rows a node is shared with, once, as this computer's own
    * operations (D6): each row's record and child list, and the owner's card.
+   * `each` hears how many rows are written, every `SEED_TELLS` of them.
    */
-  seed(rows: readonly SeedRow[], owner: SignedProfile): void {
+  seed(rows: readonly SeedRow[], owner: SignedProfile, each?: (done: number) => void): void {
     const blocks = this.doc.getMap(SHARED_BLOCKS)
     const lists = this.doc.getMap(SHARED_LISTS)
+    let done = 0
     try {
       for (const row of rows) {
+        if (++done % SEED_TELLS === 0) each?.(done)
         const record = blocks.ensureMergeableMap(row.id)
         record.set('created', row.created)
         record.set('updated', row.updated)
@@ -425,6 +431,22 @@ export class SharedDocument {
   close(): void {
     this.save()
     this.unsubscribe()
+    this.store.close()
+  }
+
+  /**
+   * Closes the document with its store holding it as one snapshot and no
+   * update past it: what a build of many rows leaves (`share-job.ts`), so the
+   * next open reads the snapshot and replays nothing.
+   */
+  closeWhole(): void {
+    this.doc.commit()
+    const snapshot = this.doc.export({ mode: 'snapshot' })
+    this.unsubscribe()
+    // The store lets the document's handle go as it takes the snapshot.
+    this.store.transaction(() => {
+      this.store.replace(BUCKET, snapshot)
+    })
     this.store.close()
   }
 }

@@ -58,8 +58,8 @@ export function ensureFolder(dir: string): void {
   chmodSync(dir, FOLDER_MODE)
 }
 
-/** Writes `text` to `name` through a staged file renamed into place, readable by the owner alone. A shared node's files are written so too (`../sharing/node-store.ts`). */
-export function writeStaged(dir: string, name: string, text: string): void {
+/** Writes `text` to `name` through a staged file renamed into place, readable by the owner alone. A shared node's files are written so too (`../sharing/node-store.ts`), some of them bytes. */
+export function writeStaged(dir: string, name: string, text: string | Uint8Array): void {
   ensureFolder(dir)
   const path = join(dir, name)
   const staged = `${path}.writing`

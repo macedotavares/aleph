@@ -13,7 +13,11 @@
 // over a connection of its own and writes only the files it stages. And so
 // is the read of large files changed outside Aleph (`found-job.ts`, EA15b
 // part 4): the saves wait for it, it reads the folder and Aleph's copies,
-// and writes only the copies it stages and History's blobs. Each
+// and writes only the copies it stages and History's blobs. And so is the
+// build of a large shared node's document (`sharing/share-job.ts`,
+// docs/plans/shared-node.md, step 6): a write waits for it with the window
+// shut, it reads the index over a connection of its own, and writes only the
+// node's folder in app data. Each
 // job runs in a process forked for it and let go after it, so a job that
 // held a workspace's load gives its memory back at once. The job is described in
 // one message; it reads what it needs from the disk itself, and nothing
@@ -34,15 +38,16 @@ import type { TakeImportJob, TakeImported } from './document/take-import.js'
 import type { OpenJob, OpenedByJob } from './open-job.js'
 import type { RebuildJob } from './rebuild-behind.js'
 import type { SaveJob, SavedAway } from './save-job.js'
+import type { ShareJob, SharedAway } from './sharing/share-job.js'
 
 /** A job, named by its kind. */
-export type WorkspaceJob = ({ kind: 'rebuild' } & RebuildJob) | OpenJob | TakeImportJob | CheckJob | ScanJob | SaveJob | FoundJob
+export type WorkspaceJob = ({ kind: 'rebuild' } & RebuildJob) | OpenJob | TakeImportJob | CheckJob | ScanJob | SaveJob | FoundJob | ShareJob
 
 /** How far a job has got, for the window's opening state (EA15d's plumbing). */
 export type JobProgress = OpeningProgress
 
 export type JobResult =
-  | { ok: true; opened?: OpenedByJob; take?: TakeImported; check?: Checked; scanned?: Scanned[]; saved?: SavedAway; found?: FoundFile[] }
+  | { ok: true; opened?: OpenedByJob; take?: TakeImported; check?: Checked; scanned?: Scanned[]; saved?: SavedAway; found?: FoundFile[]; shared?: SharedAway }
   | { ok: false; error: string; unreadFile?: UnreadFile }
 
 /** What the host sends the process: the one job it runs. */
@@ -103,9 +108,26 @@ export function startWorkspaceJobs(workerPath: string, fork: JobFork = () => ele
    * The jobs running beside the queue: a version's scan reads no index, holds
    * a few texts, and nothing waits behind a rebuild for it; a large save's
    * render reads the index and writes only its own staged files; the read
-   * of files changed outside Aleph writes only the copies it stages.
+   * of files changed outside Aleph writes only the copies it stages; a
+   * shared node's build writes only that node's folder.
    */
   const beside = new Set<Waiting>()
+
+  /** Hands `child` its job: its progress goes to the job's caller, and its answer, or its end before one, to `settle`. */
+  const hand = (item: Waiting, child: JobChild, settle: (result: JobResult) => void): void => {
+    child.on('message', (reply: JobReply) => {
+      if (reply.type === 'progress') {
+        item.onProgress?.(reply.progress)
+        return
+      }
+      settle(reply.result)
+      // The job's heap goes with its process.
+      child.kill()
+    })
+    // The process ends after it answers; one that ends first failed.
+    child.once('exit', code => { settle({ ok: false, error: `the job's process stopped (${code})` }) })
+    child.postMessage({ job: item.job } satisfies JobRequest)
+  }
 
   const start = (item: Waiting): void => {
     let child: JobChild
@@ -125,13 +147,7 @@ export function startWorkspaceJobs(workerPath: string, fork: JobFork = () => ele
       beside.delete(item)
       item.settle(result)
     }
-    child.on('message', (reply: JobReply) => {
-      if (reply.type === 'progress') return
-      settle(reply.result)
-      child.kill()
-    })
-    child.once('exit', status => { settle({ ok: false, error: `the job's process stopped (${status})` }) })
-    child.postMessage({ job: item.job } satisfies JobRequest)
+    hand(item, child, settle)
   }
 
   const next = (): void => {
@@ -158,18 +174,7 @@ export function startWorkspaceJobs(workerPath: string, fork: JobFork = () => ele
       item.settle(result)
       next()
     }
-    child.on('message', (reply: JobReply) => {
-      if (reply.type === 'progress') {
-        item.onProgress?.(reply.progress)
-        return
-      }
-      settle(reply.result)
-      // The job's heap goes with its process.
-      child.kill()
-    })
-    // The process ends after it answers; one that ends first failed.
-    child.once('exit', code => { settle({ ok: false, error: `the job's process stopped (${code})` }) })
-    child.postMessage({ job: item.job } satisfies JobRequest)
+    hand(item, child, settle)
   }
 
   return {
@@ -189,7 +194,7 @@ export function startWorkspaceJobs(workerPath: string, fork: JobFork = () => ele
         settle({ ok: false, error: 'stopped' })
         return { done, stop: () => {} }
       }
-      if (job.kind === 'scan' || job.kind === 'save' || job.kind === 'found') start(item)
+      if (job.kind === 'scan' || job.kind === 'save' || job.kind === 'found' || job.kind === 'share') start(item)
       else {
         queue.push(item)
         next()

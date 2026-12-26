@@ -30,15 +30,16 @@ import {
 import type { Database } from 'better-sqlite3'
 import type { Actor } from '../identity/actor.js'
 import type { Ctx } from '../services/context.js'
+import type { WorkspaceJobs } from '../workspace-jobs.js'
 import { sharedNodeOf } from '../services/shared-guard.js'
 import { Joins, landJoin } from './join.js'
 import { cancelInvitation, duty, makeInvitation, openInvitations, sendPresence, shownInvitation } from './node-duties.js'
-import { pump } from './node-send.js'
+import { pump, recordBytes } from './node-send.js'
 import { documentPath, keptNodes, nodeDir, readNodeKeys, readNodeState, removeNodeFiles, type NodeKeys, type NodeState } from './node-store.js'
 import { LiveNode, type NodeHost, type SharingEvent } from './node.js'
 import { relayClient, type Dial, type RelayClient, type RelayEvent, type Wait } from './relay-client.js'
 import { holdsBlock, isSharedNode } from './rows.js'
-import { seedFromIndex, shareNode } from './share.js'
+import { seedFromIndex, shareNode, type BigShare } from './share.js'
 import { openSharedDocument, peersIn } from './shared-document.js'
 import { watchTouched, type Touched } from './touched.js'
 
@@ -63,6 +64,10 @@ export interface SharingDeps {
   announce: () => void
   /** Sends an event to the windows. */
   emit: (event: SharingEvent) => void
+  /** The jobs process's host, which builds the document of a node of many rows (`share.ts`); absent, every node is built here. */
+  jobs?: () => WorkspaceJobs | null
+  /** The rows from which a share runs in the jobs process, where a test asks for fewer. */
+  bigShareFrom?: number
   clock?: () => number
   dial?: Dial
   wait?: Wait
@@ -99,6 +104,8 @@ export class SharingService {
   private removals: { at: number; known: ReturnType<Actor['removalsFor']> } | null = null
   private cancelTouched: (() => void) | null = null
   private stopped = false
+  /** The nodes a share is making now, which may take seconds for one of many rows. */
+  private readonly sharing = new Set<string>()
   private readonly clock: () => number
   private readonly wait: Wait
 
@@ -172,7 +179,8 @@ export class SharingService {
       }),
     }
     this.attached = attached
-    for (const id of keptNodes(indexDir)) await this.openKept(ctx, attached, id)
+    // A node whose share runs now is no leftover of a stop: its share makes it live.
+    for (const id of keptNodes(indexDir)) if (!this.sharing.has(id)) await this.openKept(ctx, attached, id)
     attached.joins.start()
   }
 
@@ -180,26 +188,35 @@ export class SharingService {
   private async openKept(ctx: Ctx, attached: Attached, id: string): Promise<void> {
     const dir = nodeDir(attached.indexDir, id)
     const state = readNodeState(dir)
+    // A share that stopped before its write landed left an index that never shared the node: its files go, whatever they hold.
+    if (state?.stage === 'sharing' && !isSharedNode(ctx.db, id)) {
+      removeNodeFiles(dir)
+      return
+    }
     const keys = state === null ? null : await readNodeKeys(dir, attached.actor)
     if (state === null || keys === null) {
       this.note('open', state === null ? 'no-state' : 'no-keys')
       return
     }
-    if (state.stage === 'sharing' && !isSharedNode(ctx.db, id)) {
-      removeNodeFiles(dir)
-      return
-    }
     const node = this.goLive(dir, state, keys)
     if (node === null || state.stage !== 'sharing') return
     const card = attached.actor.card()
-    if (node.document.rows().length === 0 && card !== null) seedFromIndex(ctx, node.document, id, card)
+    if (node.document.rows().length === 0 && card !== null) {
+      // The rows are built again, as another Loro peer's: what was cut of an earlier build is no part of this document.
+      node.seed.remove()
+      seedFromIndex(ctx, node.document, id, card)
+    }
     state.stage = 'open'
     node.settleIndex()
     node.save()
   }
 
-  /** A node's document opened and the node started. Null when its document doesn't open. */
-  private goLive(dir: string, state: NodeState, keys: NodeKeys): LiveNode | null {
+  /**
+   * A node's document opened and the node started. Null when its document
+   * doesn't open. `built`: the document was built from the index a moment
+   * ago, so its rows are not checked against it.
+   */
+  private goLive(dir: string, state: NodeState, keys: NodeKeys, built = false): LiveNode | null {
     const attached = this.attached
     if (attached === null) return null
     let node: LiveNode
@@ -211,16 +228,22 @@ export class SharingService {
       return null
     }
     attached.nodes.set(state.node, node)
-    if (state.stage !== 'joining') this.watch(attached, node)
+    if (state.stage !== 'joining') this.watch(attached, node, !built)
     node.start()
     return node
   }
 
-  /** The triggers that watch for other paths' writes, installed with the first node whose rows the index holds, and that node's rows checked once. */
-  private watch(attached: Attached, node: LiveNode): void {
+  /**
+   * The triggers that watch for other paths' writes, installed with the first
+   * node whose rows the index holds, and that node's rows checked once. With
+   * `check` false they are not: a share built the document from them in the
+   * write that just ended, and recorded each as written.
+   */
+  private watch(attached: Attached, node: LiveNode, check = true): void {
     attached.touched.install()
     node.settleRole()
     node.settleIndex()
+    if (!check) return
     void node.enqueue(() => {
       node.projection.reconcile(null)
     })
@@ -408,13 +431,36 @@ export class SharingService {
       // why: an id that names no file is a node the index refuses to share too.
       return { ok: false, reason: 'not-shareable' }
     }
-    const made = await shareNode({ actor, ctx, dir, nodeId, relay, card, at: this.clock(), asNoWindow: this.deps.asNoWindow })
+    const big = this.bigShare(attached.indexDir, relay)
+    this.sharing.add(nodeId)
+    const made = await shareNode({
+      actor,
+      ctx,
+      dir,
+      nodeId,
+      relay,
+      card,
+      at: this.clock(),
+      asNoWindow: this.deps.asNoWindow,
+      ...(big === null ? {} : { big }),
+    }).finally(() => {
+      this.sharing.delete(nodeId)
+    })
     if (!made.ok) return made
-    made.shared.document.close()
-    if (this.goLive(dir, made.shared.state, made.shared.keys) === null) return { ok: false, reason: 'failed' }
+    // The workspace closed while a large node was built: its files stand, and its next open makes it live.
+    if (this.attached?.indexDir !== attached.indexDir) return { ok: true }
+    if (this.goLive(dir, made.shared.state, made.shared.keys, true) === null) return { ok: false, reason: 'failed' }
     this.deps.announce()
     this.deps.emit({ kind: 'changed' })
     return { ok: true }
+  }
+
+  /** What a share of many rows runs through, or null where there is no jobs process. */
+  private bigShare(indexDir: string, relay: string): BigShare | null {
+    const jobs = this.deps.jobs?.() ?? null
+    if (jobs === null) return null
+    const most = recordBytes(this.clients.get(relay)?.limits ?? null)
+    return { jobs, indexDir, most, ...(this.deps.bigShareFrom === undefined ? {} : { from: this.deps.bigShareFrom }) }
   }
 
   private async owned(nodeId: string): Promise<SharingResult<{ node: LiveNode }>> {

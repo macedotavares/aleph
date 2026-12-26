@@ -192,15 +192,31 @@ export interface WriteLinePort {
 }
 
 /**
+ * A place a write waits for work done off this process (a job of the jobs
+ * process): yielded by a step, it ends the slice, and no step runs until
+ * `settled` does, however it settles. The transaction stays open and the line
+ * held meanwhile, as between two slices. A cancel rolls the write back at
+ * once, and so does a quit, a switch or a close, since the work can't be run
+ * to its end in one task: the step after the wait never runs then, and the
+ * caller stops the work.
+ */
+export interface WriteWait {
+  settled: Promise<unknown>
+  /** Given the line's way to say how many of `total` are done while the work runs, which the windows hear as a slice's count. */
+  told?: (tell: (done: number) => void) => void
+}
+
+/**
  * A write as steps. Each `yield` is a place it may pause, and gives how
- * many of `total` are done; the generator's return is the call's answer. A
- * step never yields with a statement's iterator open, and reads nothing
- * through another connection.
+ * many of `total` are done, or the work it waits for (`WriteWait`); the
+ * generator's return is the call's answer. A step never yields with a
+ * statement's iterator open, and reads nothing through another connection.
  */
 export interface WriteSteps<T> {
   kind: LongWriteKind
+  /** Read at every report: a write that learns its size as it goes says 0 until it knows, and the windows show no count. */
   total: number
-  steps: Generator<number, T, void>
+  steps: Generator<number | WriteWait, T, void>
   /** A write that goes on under a line already held (`WriteLine.reserve`) takes its id. */
   id?: number
 }

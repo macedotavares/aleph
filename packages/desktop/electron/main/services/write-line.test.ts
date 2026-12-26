@@ -21,7 +21,7 @@ import { generateNKeysBetween, isLongWriteCancelled, LONG_WRITE_CANCELLED, newBl
 import { DB_FILENAME, WAL_AUTOCHECKPOINT, openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { deleteTag, deleteTagSteps } from './tag-edits.js'
-import type { Ctx, WriteSteps } from './context.js'
+import type { Ctx, WriteSteps, WriteWait } from './context.js'
 import { settleDayRows } from './day-rows.js'
 import { deleteRenderings, deleteRenderingsSteps } from './delete-rendering.js'
 import { settleCounts } from './kept-counts.js'
@@ -905,7 +905,7 @@ describe('a service as steps leaves what its call in one go leaves', () => {
 /** `steps`, refused: at its step `at`, or once every step ran, `before` called first as the step that reads and then fails. */
 function refused<T>(steps: WriteSteps<T>, at: number, before: () => void = () => {}): WriteSteps<T> {
   const inner = steps.steps
-  function* failing(): Generator<number, T, void> {
+  function* failing(): Generator<number | WriteWait, T, void> {
     for (let done = 1; ; done++) {
       const r = inner.next()
       if (r.done === true || done === at) {

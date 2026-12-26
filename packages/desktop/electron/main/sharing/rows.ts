@@ -27,32 +27,48 @@ import { moveHomeToShared } from '../services/shared-home.js'
 import { labelsOf } from './projection.js'
 import type { SeedRow, SharedDocument } from './shared-document.js'
 
+/** The rows a read of a node's rows passes between two words of how far it has got. */
+const READ_TELLS = 128
+
 /** A time as the files write it: to the minute. */
 const minute = (ms: number): number => Math.floor(ms / 60_000) * 60_000
 
-/** The rows of the shared node `nodeId` as its document is built from them, the node first, each list in the index's order. */
-export function seedRowsOf(db: Database, nodeId: string): SeedRow[] {
-  const shared = new Set(statement(db, 'SELECT block_id FROM shared_blocks WHERE node_id = ?', { pluck: true }).all(nodeId) as string[])
+/** The blocks `shared_blocks` names for the shared node `nodeId`. */
+export function sharedBlockIds(db: Database, nodeId: string): string[] {
+  return statement(db, 'SELECT block_id FROM shared_blocks WHERE node_id = ?', { pluck: true }).all(nodeId) as string[]
+}
+
+/**
+ * The rows of the shared node `nodeId` as its document is built from them, the
+ * node first, each list in the index's order. `blocks` names the node's blocks
+ * for a connection that can't read them from `shared_blocks` yet (the jobs
+ * process, while the move's transaction is open); `each` hears how many rows
+ * are read, every few of them.
+ */
+export function seedRowsOf(db: Database, nodeId: string, blocks?: readonly string[], each?: (done: number) => void): SeedRow[] {
+  const shared = new Set(blocks ?? sharedBlockIds(db, nodeId))
   const row = statement(db, 'SELECT created_at AS created, updated_at AS updated, kind, content FROM blocks WHERE id = ?')
   const below = statement(db, 'SELECT block_id FROM placements WHERE parent_id = ? ORDER BY position, rowid', { pluck: true })
   const labelOf = labelsOf(db)
   const out: SeedRow[] = []
   const seen = new Set<string>([nodeId])
   const walk = [nodeId]
+  /** A row's child list, in order; each of the node's own rows met for the first time joins the walk. */
+  const listOf = (id: string): DocumentEntry[] =>
+    (below.all(id) as string[]).map((child) => {
+      // The first place the walk meets is where the row's heading stands; any other place of it is a link line.
+      if (!shared.has(child) || seen.has(child)) return { b: child, r: 1 }
+      seen.add(child)
+      walk.push(child)
+      return { b: child }
+    })
   // The list grows as the walk goes: each row met is read after the rows before it.
   for (const id of walk) {
     const held = row.get(id) as { created: number; updated: number; kind: string | null; content: string } | undefined
     if (held === undefined) continue
-    const children: DocumentEntry[] = []
-    for (const child of below.all(id) as string[]) {
-      // The first place the walk meets is where the row's heading stands; any other place of it is a link line.
-      const heading = shared.has(child) && !seen.has(child)
-      children.push(heading ? { b: child } : { b: child, r: 1 })
-      if (!heading) continue
-      seen.add(child)
-      walk.push(child)
-    }
+    const children = listOf(id)
     const kind = held.kind as BlockKind | null
+    if (out.length % READ_TELLS === READ_TELLS - 1) each?.(out.length + 1)
     out.push({
       id,
       created: minute(held.created),

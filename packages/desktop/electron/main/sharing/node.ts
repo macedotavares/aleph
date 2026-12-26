@@ -23,6 +23,7 @@ import { checkAndOpen, controlOf, Rosters, type TakenRecord } from './envelope.j
 import { setSharedNode, writeManifest } from './manifest.js'
 import { writeNodeKeys, writeNodeState, type NodeKeys, type NodeState } from './node-store.js'
 import { Projection } from './projection.js'
+import { KeptSeed } from './seed-cut.js'
 import type { RelayClient, RelayEvent, Wait } from './relay-client.js'
 import type { SharedDocument } from './shared-document.js'
 import type { Touched } from './touched.js'
@@ -83,6 +84,8 @@ export class LiveNode {
   checkpointRefused = false
   /** The pass that sends what the node holds, while one runs (`node-send.ts`). */
   sending: Promise<void> = Promise.resolve()
+  /** The rows the node was shared with as the jobs process cut them, while its first checkpoint isn't written (`seed-cut.ts`). */
+  readonly seed: KeptSeed
   private line: Promise<void> = Promise.resolve()
   private cancelSave: (() => void) | null = null
   private stopped = false
@@ -95,6 +98,7 @@ export class LiveNode {
     readonly host: NodeHost,
   ) {
     this.seen = state.heard.record
+    this.seed = new KeptSeed(dir)
     state.own[document.peer] ??= 0
     state.peers[document.peer] ??= host.actor.device
     this.projection = new Projection({
