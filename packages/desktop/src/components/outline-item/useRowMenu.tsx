@@ -33,7 +33,6 @@ export function useRowMenu(
     isCodeKind,
     isPropertyDefinition,
     isTagBlock,
-    liveBlock,
     menuPos,
     menuRowRef,
     pillSlotRef,
@@ -61,6 +60,7 @@ export function useRowMenu(
     linkCardKey,
     linkCardOpen,
     openNote,
+    publishedFact,
     renameChip,
     rowLinks,
     setWebLabelAnchor,
@@ -186,7 +186,6 @@ export function useRowMenu(
     },
   })
   // The node's mark (docs/plans/n4-publish.md, D21): its list's facts bring it, or its own read where it has none, null until that read lands.
-  const publishedFact = item.facts !== undefined ? item.facts.published : liveBlock === null ? null : liveBlock.published
   // What every menu this row opens shares, whichever branch renders it.
   const menuBase = {
     at: menuPos,
@@ -276,7 +275,6 @@ export function useRowMenu(
     menuMultiTagIds,
     movablePlacement,
     previewSwitchOf,
-    publishedFact,
     switchPreviewOf,
   }
 }
