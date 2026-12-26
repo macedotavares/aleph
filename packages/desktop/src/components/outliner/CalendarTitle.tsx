@@ -3,7 +3,7 @@ import { calendarLabel, MONTH_NAMES, nowDate, readMonthHeading, type CalendarPat
 import { useBlock } from '../../hooks/useBlock.js'
 import { useAddFirstChild } from '../../hooks/useAddFirstChild.js'
 import { useCalendarDayNav } from '../../hooks/useCalendarDayNav.js'
-import { dayHeadingDate } from '../../lib/calendar.js'
+import { dayHeadingDate, pageDepth } from '../../lib/calendar.js'
 import { isoOf } from '../../lib/day-stream.js'
 import { BlockMenu } from '../BlockMenu.js'
 import { BlockNote } from '../BlockNote.js'
@@ -33,8 +33,7 @@ interface CalendarTitleProps {
 export function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateToDate }: CalendarTitleProps) {
   const { block: hoistedBlock } = useBlock(hoistedBlockId)
   const addFirstChild = useAddFirstChild(hoistedBlockId)
-  // Determine depth in calendar hierarchy
-  const calendarDepth = hoistedBlockId === rootId ? 0 : hoistStack.filter((id) => id !== rootId).length + 1
+  const calendarDepth = pageDepth(hoistedBlockId, hoistStack, rootId)
 
   const isDay = calendarDepth === 3
   const viewOptions = usePageViewOptions()
