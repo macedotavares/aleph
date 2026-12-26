@@ -9,14 +9,14 @@
 import { describe, expect, it } from 'vitest'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { DAYS_BLOCK_ID, dayBlockId, hostTimeZone, monthBlockId, present, yearBlockId } from '@aleph/shared'
+import { DAYS_BLOCK_ID, dayBlockId, hostTimeZone, monthBlockId, yearBlockId } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { createBlock } from '../services/block-edits.js'
 import { getOrCreateDate } from '../services/calendar-dates.js'
 import { trashBlock } from '../services/trash.js'
 import { WorkspaceDocument } from './document.js'
-import { runTakeImport } from './take-import.js'
+import { importAsJob } from '../../../test-support/take-job.js'
 import { differences, indexState } from './test-support.js'
 import { exchange, loadsAsSaved, same, savedTexts, settled, withDevices, type Device } from '../../../test-support/devices.js'
 import { listRowsApart } from '../../../test-support/list-rows.js'
@@ -148,9 +148,7 @@ describe('the document read into an index no files loaded (#2073)', () => {
 describe('a month another computer made, with a day in the Trash (#2073)', () => {
   /** `b` takes what waits through the record: the import apart, then an id a step. */
   function landedInSteps(b: Device): void {
-    const ask = b.doc.takeImportAsk()
-    const job = { kind: 'take' as const, dir: present(b.dir), folder: b.doc.folder.folder, deviceId: ask.deviceId, waiting: ask.waiting }
-    expect(runTakeImport(job, () => {}).imported).toBe(true)
+    expect(importAsJob(b)).toBe(true)
     expect(b.doc.beginTakeApply()).toBe(true)
     let steps = 1
     while (!b.doc.takeStep(1, 0).done) steps++
