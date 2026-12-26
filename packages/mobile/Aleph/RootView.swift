@@ -42,9 +42,15 @@ final class Navigator {
         // `-AlephRoute <id>` opens on a node's page, and `-AlephChooseFolder YES`
         // with the folder's picker up, to check them by screenshot.
         // `-AlephRoute root` opens on the list itself, its footer in view.
-        // `-AlephRoute calendar` and `properties` open those two pages.
+        // `-AlephRoute calendar`, `properties` and `diagnostics` open those pages.
         if let id = UserDefaults.standard.string(forKey: "AlephRoute") {
-            path = switch id { case "root": []; case "calendar": [.calendar]; case "properties": [.properties]; default: [.node(id)] }
+            path = switch id {
+            case "root": []
+            case "calendar": [.calendar]
+            case "properties": [.properties]
+            case "diagnostics": [.diagnostics]
+            default: [.node(id)]
+            }
         }
         if let day = UserDefaults.standard.string(forKey: "AlephDay") { path = [.day(day)] }
         if UserDefaults.standard.bool(forKey: "AlephChooseFolder") { path = []; choosingFolder = true }

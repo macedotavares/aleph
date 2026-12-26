@@ -4,6 +4,9 @@ import UIKit
 @main
 struct AlephApp: App {
     @State private var folder = WorkspaceFolder()
+    /// The phone's own engine on the folder (M6): the pages still draw from the snapshot.
+    @State private var workspace = Workspace()
+    @Environment(\.scenePhase) private var phase
 
     init() {
         // The desktop's faces (2026-11-14): registered before the first view,
@@ -19,6 +22,17 @@ struct AlephApp: App {
         WindowGroup {
             RootView()
                 .environment(folder)
+                .environment(workspace)
+                .task(id: folder.url) {
+                    if let url = folder.url { await workspace.open(url) } else { await workspace.close() }
+                }
+                .onChange(of: phase) {
+                    switch phase {
+                    case .active: workspace.foreground()
+                    case .background: workspace.left()
+                    default: break
+                    }
+                }
                 // Text with no face of its own takes Geist.
                 .font(Face.text(.body))
         }

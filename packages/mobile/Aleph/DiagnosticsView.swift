@@ -5,9 +5,19 @@ import SwiftUI
 struct DiagnosticsView: View {
     @Environment(Graph.self) private var graph
     @Environment(Navigator.self) private var nav
+    @Environment(Workspace.self) private var workspace
 
     var body: some View {
         List {
+            if workspace.started {
+                // What the phone's own engine holds (M6): once a minute, so "yesterday" turns over.
+                Section {
+                    TimelineView(.everyMinute) { context in
+                        Text(HoldsWords.line(state: workspace.state, firstRead: workspace.firstRead, failure: workspace.failure, now: context.date))
+                            .accessibilityIdentifier("engine-line")
+                    }
+                }
+            }
             if case .failed(let error) = graph.state {
                 Section { Text(ReadWords.sentence(error)).foregroundStyle(.red) }
             }

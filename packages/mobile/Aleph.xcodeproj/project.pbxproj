@@ -18,12 +18,15 @@
 
 /* Begin PBXBuildFile section */
 		A1E0000000000000000000B1 /* icon.icon in Resources */ = {isa = PBXBuildFile; fileRef = A1E0000000000000000000B0 /* icon.icon */; };
+		A1E0000000000000000000C1 /* engine.js in Resources */ = {isa = PBXBuildFile; fileRef = A1E0000000000000000000C0 /* engine.js */; };
+		A1E0000000000000000000C4 /* AlephEngine in Frameworks */ = {isa = PBXBuildFile; productRef = A1E0000000000000000000C3 /* AlephEngine */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		A1E000000000000000000020 /* Aleph.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Aleph.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A1E000000000000000000021 /* AlephTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AlephTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A1E0000000000000000000B0 /* icon.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; name = icon.icon; path = ../desktop/build/icon.icon; sourceTree = SOURCE_ROOT; };
+		A1E0000000000000000000C0 /* engine.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = engine.js; path = ../desktop/out/phone-engine/engine.js; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -44,6 +47,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A1E0000000000000000000C4 /* AlephEngine in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -63,6 +67,7 @@
 				A1E000000000000000000030 /* Aleph */,
 				A1E000000000000000000031 /* AlephTests */,
 				A1E0000000000000000000B0 /* icon.icon */,
+				A1E0000000000000000000C0 /* engine.js */,
 				A1E000000000000000000003 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -85,6 +90,7 @@
 			buildPhases = (
 				A1E000000000000000000050 /* Sources */,
 				A1E000000000000000000040 /* Frameworks */,
+				A1E000000000000000000055 /* Build the engine */,
 				A1E000000000000000000052 /* Resources */,
 				A1E000000000000000000054 /* Version */,
 			);
@@ -97,6 +103,7 @@
 			);
 			name = Aleph;
 			packageProductDependencies = (
+				A1E0000000000000000000C3 /* AlephEngine */,
 			);
 			productName = Aleph;
 			productReference = A1E000000000000000000020 /* Aleph.app */;
@@ -153,6 +160,9 @@
 			);
 			mainGroup = A1E000000000000000000002;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				A1E0000000000000000000C2 /* XCLocalSwiftPackageReference "Engine" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = A1E000000000000000000003 /* Products */;
 			projectDirPath = "";
@@ -170,6 +180,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A1E0000000000000000000B1 /* icon.icon in Resources */,
+				A1E0000000000000000000C1 /* engine.js in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -183,6 +194,26 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
+		A1E000000000000000000055 /* Build the engine */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Build the engine";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(SRCROOT)/../desktop/out/phone-engine/engine.js",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# The phone's engine (M6, docs/plans/m6-phone-peer.md, step 10): the Mac's engine in one script for JavaScriptCore, built by packages/desktop/scripts/phone-engine.ts into packages/desktop/out/phone-engine/engine.js, which Copy Bundle Resources then puts in the app.\n# Xcode's PATH leaves out where Node is usually installed, so those places are tried after it.\nNODE=$(command -v node || true)\nfor CANDIDATE in /opt/homebrew/bin/node /usr/local/bin/node \"$HOME/.volta/bin/node\"; do\n  if [ -z \"$NODE\" ] && [ -x \"$CANDIDATE\" ]; then NODE=\"$CANDIDATE\"; fi\ndone\nif [ -z \"$NODE\" ]; then\n  echo \"error: Node was not found. The phone's engine is built with Node 22.18 or later: install it, or put it on Xcode's PATH.\"\n  exit 1\nfi\ncd \"$SRCROOT/../desktop\" && \"$NODE\" scripts/phone-engine.ts\n";
+		};
 		A1E000000000000000000054 /* Version */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
@@ -413,6 +444,20 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		A1E0000000000000000000C2 /* XCLocalSwiftPackageReference "Engine" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Engine;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		A1E0000000000000000000C3 /* AlephEngine */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = AlephEngine;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = A1E000000000000000000001 /* Project object */;
 }
