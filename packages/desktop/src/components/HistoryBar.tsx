@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react'
 import { DAY_NAMES, MONTH_NAMES, type NodeVersion, nowDate } from '@aleph/shared'
 import { useHistory } from '../contexts/HistoryContext.js'
+import { useSharedNodeIds } from '../hooks/useSharedNode.js'
+import { sharedOf } from '../lib/decoration.js'
 import { ContextMenu } from './ContextMenu.js'
 import { Button } from './buttons/Button.js'
 import { versionLine } from '../lib/version-line.js'
@@ -10,6 +12,14 @@ import { versionLine } from '../lib/version-line.js'
 // Older and Newer step through the node's versions; the version's date opens
 // the list of every one, by day; Restore writes the page back, inside
 // itself; Close returns to today. The buttons are the `.btn` primitive.
+//
+// History leaves a shared node's file out of its versions until SN5
+// (docs/plans/shared-node.md, D12), so on the page of a shared node, or of a
+// node inside one, the bar says so. The page and its path are the ones the
+// page's title is drawn with, so the line and the title's shared mark agree.
+
+/** What the bar says on a shared node's page, and on the page of a node inside one. */
+export const SHARED_HISTORY_NOTE = 'History doesn’t keep versions of shared nodes yet.'
 
 function dayOf(ms: number): string {
   const d = new Date(ms)
@@ -24,8 +34,15 @@ function dayOf(ms: number): string {
 
 const timeOf = (ms: number) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
 
-export function HistoryBar() {
+interface HistoryBarProps {
+  /** The page in view, and the nodes above it on its path. */
+  pageId: string
+  ancestorIds: readonly string[]
+}
+
+export function HistoryBar({ pageId, ancestorIds }: HistoryBarProps) {
   const { state, show, restore, close } = useHistory()
+  const shared = sharedOf(useSharedNodeIds(), pageId, ancestorIds) !== undefined
   const whenRef = useRef<HTMLButtonElement>(null)
   const [list, setList] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -75,6 +92,7 @@ export function HistoryBar() {
         Newer
       </Button>
       <span className="history-bar-spacer" />
+      {shared && <span className="history-bar-note">{SHARED_HISTORY_NOTE}</span>}
       {opened !== null && !opened.exists && <span className="history-bar-note">Not in this version</span>}
       <Button
         disabled={busy || !opened?.exists}
