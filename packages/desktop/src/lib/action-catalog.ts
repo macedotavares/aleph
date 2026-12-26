@@ -5,6 +5,7 @@
 
 import { QUICK_CAPTURE_ACTION, QUICK_CAPTURE_KEYS } from '@aleph/shared'
 import type { ActionGroup } from './actions.js'
+import { MENU } from './published-words.js'
 
 export interface CatalogAction {
   id: string
@@ -60,6 +61,11 @@ export const ACTION_CATALOG: readonly CatalogAction[] = [
   { id: 'row.show-in-graph', name: 'Show in graph', group: 'Row' },
   { id: 'row.history', name: 'History', group: 'Row' },
   { id: 'row.copy-link', name: 'Copy link', group: 'Row' },
+  // Publishing (docs/plans/n4-publish.md, 4.12): the row's entries, no keys of their own.
+  { id: 'row.publish', name: MENU.publish, group: 'Row' },
+  { id: 'row.publish-changes', name: MENU.publishChanges, group: 'Row' },
+  { id: 'row.copy-public-link', name: MENU.copyLink, group: 'Row' },
+  { id: 'row.unpublish', name: MENU.unpublish, group: 'Row' },
   { id: 'row.delete', name: 'Delete block', group: 'Row' },
   { id: 'text.bold', name: 'Bold', group: 'Text', keys: 'Mod+B' },
   { id: 'text.italic', name: 'Italic', group: 'Text', keys: 'Mod+I' },

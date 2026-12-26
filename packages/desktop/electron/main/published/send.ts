@@ -33,7 +33,7 @@ import {
   type SignedProfile,
 } from '@aleph/shared'
 import { AppError, type Ctx } from '../services/context.js'
-import { setPublished } from '../services/published-mark.js'
+import { markOf, setPublished } from '../services/published-mark.js'
 import { inLine } from '../services/write-line.js'
 import { infoOf } from './account.js'
 import type { PublishClient } from './client.js'
@@ -405,12 +405,39 @@ async function attempt(on: Sender, root: string, a: Attempt): Promise<{ ok: true
   return { ok: true, value: { fresh, changed, resigned: resign, gone, requests: requests.length, publishedAt } }
 }
 
-/** A call's end. A failure first takes back at once what the call stored (D12), and is told with the instance's domain, and its block limit for `too-large`. */
-async function closed<T>(on: Sender, tried: PublishingResult<T> | Stopped, journal: CallJournal, limits: InstanceLimits): Promise<PublishingResult<T>> {
+/** The title of the block a `too-large` refusal names, or of the node `root` when it names none, as the notes hold it now. */
+function titleRefused(on: Sender, root: string, refused: Refused | null): string | undefined {
+  const ctx = on.getCtx()
+  const content = ctx === null ? undefined : markOf(ctx.db, refused?.id ?? root)?.content
+  return content === undefined ? undefined : titleOfText(content)
+}
+
+/**
+ * A call's end. A failure first takes back at once what the call stored (D12),
+ * and is told with the instance's domain, with its block limit and the title of
+ * what was too large for `too-large`, and as `partial` when the instance kept
+ * part of the call because taking it back failed too.
+ */
+async function closed<T>(
+  on: Sender,
+  root: string,
+  tried: PublishingResult<T> | Stopped,
+  journal: CallJournal,
+  limits: InstanceLimits,
+): Promise<PublishingResult<T>> {
   if (tried.ok) return tried
   const held = journal.held()
-  if (held !== null) await settle(on, held, limits, journal.at)
-  return { ok: false, reason: tried.reason, domain: on.client.domain, ...(tried.reason === 'too-large' ? { limit: limits.block_bytes } : {}) }
+  const settled = held === null ? DONE : await settle(on, held, limits, journal.at)
+  const partial = held !== null && held.ids.length > 0 && !settled.ok
+  const title = tried.reason === 'too-large' ? titleRefused(on, root, 'refused' in tried ? tried.refused : null) : undefined
+  return {
+    ok: false,
+    reason: tried.reason,
+    domain: on.client.domain,
+    ...(tried.reason === 'too-large' ? { limit: limits.block_bytes } : {}),
+    ...(title === undefined ? {} : { title }),
+    ...(partial ? { partial: true as const } : {}),
+  }
 }
 
 /**
@@ -427,13 +454,13 @@ export async function send(on: Sender, root: string, call: Call = {}): Promise<P
   if (!refreshed.ok) return refreshed
   const journal = new CallJournal(on, root, 'publish')
   const first = await attempt(on, root, { limits, journal, call, floor: 0, card: true })
-  if (first.ok || !isRace(first.reason)) return closed(on, first, journal, limits)
+  if (first.ok || !isRace(first.reason)) return closed(on, root, first, journal, limits)
   const listed = await readList(on)
-  if (!listed.ok) return closed(on, listed, journal, limits)
+  if (!listed.ok) return closed(on, root, listed, journal, limits)
   const named = first.refused?.id ?? null
   const floor = named === null ? 0 : (await heldAt(on, named)) + SECOND_MS
   const second = await attempt(on, root, { limits, journal, call, floor, card: first.refused?.card !== true })
-  return closed(on, second, journal, limits)
+  return closed(on, root, second, journal, limits)
 }
 
 /** The blocks that went public with `root`: the cache's, or, for a node this computer hasn't read since another published it, its walk now, so no row of it stays public. */

@@ -12,7 +12,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 Showing 50 of 1087, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 284 files
-- `now` (function) packages/shared/src/clock.ts, 129 files
+- `now` (function) packages/shared/src/clock.ts, 130 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 108 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 95 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 88 files
@@ -57,10 +57,10 @@ Showing 50 of 1087, most imported first.
 - `labelOf` (function) packages/shared/src/row-text.ts, 15 files
 - `timeOf` (function) packages/shared/src/stamp.ts, 15 files
 - `FormulaResult` (type) packages/shared/src/types/formula.ts, 14 files
+- `PublishingResult` (type) packages/shared/src/types/publishing.ts, 14 files
 - `QUOTE_KIND` (const) packages/shared/src/types/block.ts, 14 files
 - `SignedProfile` (interface) packages/shared/src/types/published.ts, 14 files
 - `calendarLabel` (function) packages/shared/src/calendar-names.ts, 14 files
-- `GraphSnapshot` (interface) packages/shared/src/types/snapshot.ts, 13 files
 
 ## packages/org
 
@@ -204,10 +204,10 @@ Showing 60 of 2164, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2252, most imported first.
+Showing 60 of 2278, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 158 files
-- `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 64 files
+- `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 66 files
 - `Icon` (function) packages/desktop/src/components/Icon.tsx, 58 files
 - `historyStore` (const) packages/desktop/src/services/history/history-store.ts, 53 files
 - `useDataVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 53 files
@@ -215,12 +215,13 @@ Showing 60 of 2252, most imported first.
 - `useNavigationContext` (function) packages/desktop/src/contexts/NavigationContext.tsx, 37 files
 - `useTopicVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 35 files
 - `useShownCheck` (const) packages/desktop/src/lib/shown-check.ts, 29 files
-- `useBlock` (function) packages/desktop/src/hooks/useBlock.ts, 26 files
-- `showToast` (function) packages/desktop/src/lib/toast.ts, 22 files
+- `useBlock` (function) packages/desktop/src/hooks/useBlock.ts, 27 files
+- `showToast` (function) packages/desktop/src/lib/toast.ts, 24 files
 - `serializeEditorDOM` (function) packages/desktop/src/lib/editor-dom.ts, 21 files
 - `RANK` (const) packages/desktop/src/lib/visible-rows.ts, 20 files
 - `ringRowBell` (function) packages/desktop/src/lib/row-bell.ts, 19 files
-- `TextInput` (const) packages/desktop/src/components/buttons/TextInput.tsx, 17 files
+- `TextInput` (const) packages/desktop/src/components/buttons/TextInput.tsx, 18 files
+- `ConfirmDialog` (function) packages/desktop/src/components/ConfirmDialog.tsx, 17 files
 - `isModKey` (function) packages/desktop/src/lib/keys.ts, 17 files
 - `useCollapseContext` (function) packages/desktop/src/contexts/CollapseContext.tsx, 17 files
 - `EmptyState` (function) packages/desktop/src/components/EmptyState.tsx, 16 files
@@ -231,7 +232,6 @@ Showing 60 of 2252, most imported first.
 - `SettingsGroup` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 15 files
 - `rawLocalDataService` (const) packages/desktop/src/services/local-data-service.ts, 15 files
 - `setCursorAt` (function) packages/desktop/src/lib/editor-dom.ts, 15 files
-- `ConfirmDialog` (function) packages/desktop/src/components/ConfirmDialog.tsx, 14 files
 - `DataVersionContext` (const) packages/desktop/src/contexts/DataVersion.tsx, 14 files
 - `flushTextEdit` (function) packages/desktop/src/services/history/text-edit-coalesce.ts, 14 files
 - `getCursorOffset` (function) packages/desktop/src/lib/editor-dom.ts, 14 files

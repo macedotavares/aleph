@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode } from 'react'
 import { formatKeys } from '../lib/actions.js'
 import { effectiveKeys } from '../lib/keymap.js'
+import { MENU } from '../lib/published-words.js'
 import { ContextMenu } from './ContextMenu.js'
 import type { BlockMenuActions } from '../hooks/useBlockMenuActions.js'
 import { present } from '@aleph/shared'
@@ -14,7 +15,22 @@ export interface MenuExtra {
 }
 
 /** The entries the block decides for itself (`useBlockMenuActions`), typed there. */
-type FromTheBlock = 'onPin' | 'onUnpin' | 'onCopyLink' | 'onShowHistory' | 'onTurnIntoSearch' | 'onTurnIntoPlain' | 'onTurnIntoCode' | 'onTurnIntoText' | 'onPickLanguage' | 'onBuildText' | 'buildTextTag'
+type FromTheBlock =
+  | 'onPin'
+  | 'onUnpin'
+  | 'onCopyLink'
+  | 'onShowHistory'
+  | 'onTurnIntoSearch'
+  | 'onTurnIntoPlain'
+  | 'onTurnIntoCode'
+  | 'onTurnIntoText'
+  | 'onPickLanguage'
+  | 'onBuildText'
+  | 'buildTextTag'
+  | 'onPublish'
+  | 'onPublishChanges'
+  | 'onCopyPublicLink'
+  | 'onUnpublish'
 
 interface BlockContextMenuProps extends Pick<BlockMenuActions, FromTheBlock> {
   x: number
@@ -206,6 +222,11 @@ export function blockMenuLayout(p: EntryProps): BlockMenuLayout {
       add('connect', 'Connect…', p.onConnect)
       add('history', 'History', p.onShowHistory)
       add('copy-link', 'Copy link', p.onCopyLink)
+      // Publishing (docs/plans/n4-publish.md, 4.12), after the node's own link.
+      add('publish', MENU.publish, p.onPublish)
+      add('publish-changes', MENU.publishChanges, p.onPublishChanges)
+      add('copy-public-link', MENU.copyLink, p.onCopyPublicLink)
+      add('unpublish', MENU.unpublish, p.onUnpublish)
     }),
     end: groups(
       // The surface's own.

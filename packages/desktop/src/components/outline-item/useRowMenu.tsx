@@ -33,6 +33,7 @@ export function useRowMenu(
     isCodeKind,
     isPropertyDefinition,
     isTagBlock,
+    liveBlock,
     menuPos,
     menuRowRef,
     pillSlotRef,
@@ -222,6 +223,8 @@ export function useRowMenu(
     canDelete,
     onDelete: onDeleteRow,
     buildStopped: item.block.buildStopped,
+    // The node's mark (docs/plans/n4-publish.md, D21): its list's facts bring it, or its own read where it has none.
+    published: item.facts !== undefined ? item.facts.published : liveBlock?.published,
     onWrap,
     onUnwrap,
     deleteLabel: rowGestures?.deleteLabel,

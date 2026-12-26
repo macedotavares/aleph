@@ -31,6 +31,8 @@ export interface ScratchInstance {
   origin: string
   /** Stops the instance and starts it again on the same port and data, with other options. */
   restart(options: ScratchOptions): Promise<void>
+  /** Stops the instance and keeps its data and its port, for a test of an instance that doesn't answer: `restart` starts it again. */
+  halt(): Promise<void>
   stop(): Promise<void>
 }
 
@@ -137,6 +139,9 @@ export async function startScratchInstance(options: ScratchOptions = {}): Promis
         mkdirSync(data)
       }
       child = await run(folder, data, port, next)
+    },
+    async halt(): Promise<void> {
+      await end(child)
     },
     async stop(): Promise<void> {
       if (stopped) return

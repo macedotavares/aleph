@@ -31,12 +31,15 @@ const ALL = [LIST, ...BOOKS, ...NOTES]
 let open: ScratchInstance
 /** An instance that takes 15 items a write, so the node's 40 blocks are three writes. */
 let small: ScratchInstance
+/** An instance that takes requests of 3,000 bytes at most, so a long row is too large for it. */
+let tiny: ScratchInstance
 const roots: string[] = []
 let handles = 0
 
 beforeAll(async () => {
   open = await startScratchInstance({ registration: 'open' })
   small = await startScratchInstance({ registration: 'open', maxItemsPerWrite: 15 })
+  tiny = await startScratchInstance({ registration: 'open', maxRequestBytes: 3000 })
 }, 60_000)
 
 afterEach(() => {
@@ -46,6 +49,7 @@ afterEach(() => {
 afterAll(async () => {
   await open.stop()
   await small.stop()
+  await tiny.stop()
 })
 
 /** One write the instance was sent, as it went, and its answer's status (0 when it never arrived). */
@@ -360,7 +364,10 @@ describe('a call of several writes', () => {
     await inWorld(small, async (w) => {
       w.hook.next = (n) => (n === 2 ? 'fail' : undefined)
 
-      expect(await send(w.on, LIST)).toMatchObject({ ok: false, reason: 'unreachable' })
+      const answer = await send(w.on, LIST)
+      expect(answer).toMatchObject({ ok: false, reason: 'unreachable' })
+      // Taken back, so nothing of it is public and the window may say so.
+      expect(answer).not.toHaveProperty('partial')
 
       const first = idsIn(w.writes[0]).publish
       expect(idsIn(w.writes[2])).toEqual({ publish: [], unpublish: first })
@@ -375,7 +382,8 @@ describe('a call of several writes', () => {
     await inWorld(small, async (w) => {
       w.hook.next = (n) => (n >= 2 ? 'fail' : undefined)
 
-      expect(await send(w.on, LIST)).toMatchObject({ ok: false, reason: 'unreachable' })
+      // The instance keeps the first write, so the window says the publish stopped part-way.
+      expect(await send(w.on, LIST)).toMatchObject({ ok: false, reason: 'unreachable', partial: true })
       const first = idsIn(w.writes[0]).publish
       expect(readJournal(w.on.db)).toMatchObject([{ root: LIST, kind: 'publish', ids: first }])
       expect(await answers(w, first)).toEqual(each('ok', 15))
@@ -406,6 +414,20 @@ describe('a call of several writes', () => {
       expect(idsIn(w.writes[1])).toEqual({ publish: [], unpublish: first })
       expect(await answers(w, first)).toEqual(each('unpublished', 15))
       expect(readJournal(w.on.db)).toEqual([])
+      expect(markOf(w.db, LIST)).toBeNull()
+    })
+  })
+})
+
+describe('what a refusal names', () => {
+  it('names the node in a refusal of a row too large for the instance, with its block limit, and nothing stored', async () => {
+    await inWorld(tiny, async (w) => {
+      updateBlock(w.ctx, present(BOOKS[0]), 'A line long enough to fill a page, '.repeat(120), null, { at: Date.now() + 60_000 })
+
+      const answer = await send(w.on, LIST)
+
+      expect(answer).toMatchObject({ ok: false, reason: 'too-large', domain: tiny.domain, title: 'Reading list', limit: 1_048_576 })
+      expect(answer).not.toHaveProperty('partial')
       expect(markOf(w.db, LIST)).toBeNull()
     })
   })

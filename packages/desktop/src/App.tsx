@@ -2,7 +2,6 @@ import { useConnectionSteps } from './hooks/useConnectionSteps.js'
 import { usePlaceReadings } from './hooks/usePlaceReadings.js'
 import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { LayoutGroup, Reorder, useDragControls } from 'motion/react'
-import type { SidebarSectionId } from '@aleph/shared'
 import { Outliner } from './components/Outliner.js'
 import { CollapsibleBody } from './components/CollapsibleBody.js'
 import { useHoldReveal } from './contexts/RevealGate.js'
@@ -45,8 +44,7 @@ import { LinkIcons } from './components/LinkIcons.js'
 import { SiteIcons } from './components/SiteIcons.js'
 import { DayYears } from './components/DayYears.js'
 import { FileNodesProvider } from './contexts/FileNodesContext.js'
-import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, QUICK_CAPTURE_ACTION, QUICK_CAPTURE_KEYS, parseBlockUrl, present } from '@aleph/shared'
-import type { WorkspaceStatus } from '@aleph/shared'
+import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, QUICK_CAPTURE_ACTION, QUICK_CAPTURE_KEYS, parseBlockUrl, present, type SidebarSectionId, type WorkspaceStatus } from '@aleph/shared'
 import { readCalendarContinuous, useCalendarContinuous } from './hooks/useCalendarView.js'
 import { isCalendarDayView } from './contexts/NavigationContext.js'
 import { CALENDAR_TODAY_EVENT } from './components/DayStream.js'
@@ -66,6 +64,7 @@ import { useRowFocusLog } from './hooks/useRowFocusLog.js'
 import { TooltipLayer } from './components/TooltipLayer.js'
 import { LongWriteGate } from './components/LongWriteGate.js'
 import { ToastLayer } from './components/ToastLayer.js'
+import { PublishHost } from './components/PublishHost.js'
 import { useWorkspaceReloadToast } from './hooks/useWorkspaceReloadToast.js'
 import { useStaysInLibraryToast } from './hooks/useStaysInLibraryToast.js'
 import { DIGIT_SECTIONS, FOLDED_SECTIONS, SECTION_LABELS, SIDEBAR_SECTIONS, sectionKeys, sectionOn, shownSections } from './lib/sections.js'
@@ -874,6 +873,7 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
       <SelectionToolbar />
       <TooltipLayer />
       <ToastLayer />
+      <PublishHost />
       <LongWriteGate />
     </>
   )

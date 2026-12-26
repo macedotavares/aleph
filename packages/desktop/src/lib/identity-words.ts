@@ -11,9 +11,20 @@ const clock = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-dig
 
 const PLATFORM_NAMES: Record<DevicePlatform, string> = { mac: 'Mac', windows: 'Windows', linux: 'Linux' }
 
-/** A key as the page shows it: its first 16 hex characters in fours. */
-export function keyInFours(key: string): string {
-  return (key.slice(0, 16).match(/.{1,4}/g) ?? []).join(' ')
+/** A key as the page shows it: its first 16 hex characters in fours, or with `whole` every character, for a key the person sends to someone. */
+export function keyInFours(key: string, whole = false): string {
+  return ((whole ? key : key.slice(0, 16)).match(/.{1,4}/g) ?? []).join(' ')
+}
+
+/** The warning before the first share: the unchecked sheet's note on the Identity page, and what Publish shows before anything goes public. */
+export const SHEET_WARNING =
+  'Before you share anything, check that you can read your recovery sheet. It is the one way back to your identity if you lose every computer that holds your key, and Aleph can’t recover it for you.'
+
+/** The warning as Publish asks it (docs/plans/n4-publish.md, 4.7): its title and its two buttons. */
+export const SHEET_ASK = {
+  title: 'Check your recovery sheet before you publish?',
+  check: 'Check the sheet',
+  notNow: 'Not now',
 }
 
 /**

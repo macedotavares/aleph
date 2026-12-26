@@ -1,4 +1,5 @@
 import { DEFAULT_INSTANCE, type PublishedView, type ResignChoice } from '@aleph/shared'
+import { openUrl } from '../lib/ipc.js'
 import * as ipc from '../lib/published-ipc.js'
 import { setDisplayName } from './identity-service.js'
 
@@ -54,6 +55,29 @@ export function subscribePublished(listener: () => void): () => void {
 /** The view now. */
 export const publishedView = (): PublishedView => view
 
+/**
+ * Where an instance is reached: over `https`, and over `http` only when its host
+ * is this computer, the rule of the main process's `originOf`
+ * (`published/config.ts`) and of N3's configuration (D16).
+ */
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1'])
+const originOf = (domain: string): string => `${LOCAL_HOSTS.has(domain.replace(/:\d+$/, '')) ? 'http' : 'https'}://${domain}`
+
+/**
+ * The address readers open for node `id`, published on `domain`, with the
+ * handle this person holds there: the one the view keeps, else the one the
+ * instance answers. Null when it holds no handle of theirs, or doesn't answer.
+ */
+async function publicLink(id: string, domain: string): Promise<string | null> {
+  let handle = view.accounts.find((account) => account.domain === domain)?.handle
+  if (handle === undefined) {
+    const seen = await ipc.publishedLook(domain)
+    if (!seen.ok || seen.value.held === null) return null
+    handle = seen.value.held
+  }
+  return `${originOf(domain)}/@${handle}/${id}`
+}
+
 /** Makes a call and then asks for the view. The answer goes back as it came. */
 async function thenRefresh<T>(call: Promise<T>): Promise<T> {
   const answer = await call
@@ -76,6 +100,9 @@ export const publishedDataService = {
   resign: (device: string, choice: ResignChoice, anyway: boolean) => thenRefresh(ipc.publishedResign(device, choice, anyway)),
   /** The display name's card is the identity's (`identity:set-name`), and the published view shows the name. */
   setName: (name: string | null) => thenRefresh(setDisplayName(name)),
+  publicLink,
+  /** A published node's address, opened in the browser. */
+  openInBrowser: (address: string) => openUrl(address),
   /** Hears a published node that this window's own gesture moved to the Trash. */
   onLeft: (listener: (left: { root: string; title: string }) => void) => ipc.onPublishedLeft(listener),
 }
