@@ -510,6 +510,14 @@ type Table = { notes: unknown[]; runs: unknown[]; jobs: unknown[]; annotations: 
 
 /** Runs the hook once for `event` against `table`; `state` is the session record dir, reused across calls. */
 function board(table: Table, event: string, state: string, bin: string, extra: Record<string, string> = {}): string {
+  for (const [name, rows] of Object.entries({
+    notes: table.notes,
+    runs: { workflow_runs: table.runs },
+    jobs: { jobs: table.jobs },
+    annotations: table.annotations,
+  })) {
+    writeFileSync(path.join(bin, `${name}.json`), JSON.stringify(rows))
+  }
   const r = spawnSync(process.execPath, [path.join(hooks, 'session-board.mjs')], {
     cwd: root,
     input: JSON.stringify({ hook_event_name: event, session_id: 'red-run-test' }),
@@ -518,7 +526,6 @@ function board(table: Table, event: string, state: string, bin: string, extra: R
       ...process.env,
       ...NO_OVERRIDE,
       PATH: `${bin}${path.delimiter}${process.env.PATH ?? ''}`,
-      FAKE_GH: JSON.stringify(table),
       ALEPH_BOARD_STATE_DIR: state,
       CLAUDE_PROJECT_DIR: state, // why: no workspace here; the stand-in pnpm answers the Inbox read
       ...extra,
@@ -532,18 +539,21 @@ function setup(): { state: string; bin: string } {
   const state = mkdtempSync(path.join(tmpdir(), 'aleph-board-state-'))
   const bin = mkdtempSync(path.join(tmpdir(), 'aleph-board-bin-'))
   boardDirs.push(state, bin)
+  // A shell script: the hook calls gh five times a run, and a node process for each (~200 ms on the Mac, several
+  // seconds under load) took the red run's three hook runs past vitest's limit (backlog #2030). It answers from the
+  // files `board` writes beside it.
   writeFileSync(
     path.join(bin, 'gh'),
-    `#!${process.execPath}
-const a = process.argv.slice(2).join(' ')
-const t = JSON.parse(process.env.FAKE_GH)
-const out = (v) => process.stdout.write(JSON.stringify(v))
-if (a.startsWith('auth token')) process.exit(1)
-else if (a.includes('aleph-backlog/issues')) out(t.notes)
-else if (a.includes('/workflows/unit.yml/runs')) out({ workflow_runs: t.runs })
-else if (/\\/actions\\/runs\\/\\d+\\/jobs/.test(a)) out({ jobs: t.jobs })
-else if (a.includes('/annotations')) out(t.annotations)
-else process.exit(1)
+    `#!/bin/sh
+case "$*" in
+  'auth token'*) exit 1 ;;
+  *aleph-backlog/issues*) rows=notes ;;
+  */workflows/unit.yml/runs*) rows=runs ;;
+  */actions/runs/*/jobs*) rows=jobs ;;
+  */annotations*) rows=annotations ;;
+  *) exit 1 ;;
+esac
+exec cat "\${0%/*}/$rows.json"
 `,
     { mode: 0o755 },
   )
