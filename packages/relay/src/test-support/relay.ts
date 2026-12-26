@@ -26,6 +26,8 @@ export interface TestRelay {
   address: string
   store: RelayStore
   setClock: (at: number) => void
+  /** Holds each message the relay sends, its acknowledgements among them, for `ms` from now on (0 sends at once): a slow relay, through the delay the operator sets for measuring. */
+  hold: (ms: number) => void
   /** Ends the connections and the server; the store too unless `keepStore`. */
   close: (keepStore?: boolean) => Promise<void>
 }
@@ -59,6 +61,9 @@ export async function startTestRelay(options: { file?: string; env?: Record<stri
     store,
     setClock(next) {
       at = next
+    },
+    hold(ms) {
+      config.delayMs = ms
     },
     async close(keepStore = false) {
       await relay.close()

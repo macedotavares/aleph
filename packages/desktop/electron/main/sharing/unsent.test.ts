@@ -73,18 +73,12 @@ describe('the changes that wait for the relay', () => {
 
   it('are counted while the line is up and the relay hasn’t answered, and none once it took them', async () => {
     const { a, type } = await anaSharing()
-    // A record the relay fails on gets an answer that names no request, so this computer waits for one, as for a relay that is slow.
-    const put = relay.store.putRecord.bind(relay.store)
-    relay.store.putRecord = () => {
-      throw new Error('the relay is stalled')
-    }
+    // A slow relay: it stores the record at once and holds its acknowledgement for half a second, well past the two seconds (40 ms here) after which a change counts.
+    relay.hold(500)
     type('Ask about bikes: ')
     await until('the change is counted', async () => (await unsent(a)) === 1)
     expect((await a.service.nodes())[0]?.online).toBe(true)
-    // The relay comes back to itself; the line drops and comes back, and what waited is sent again.
-    relay.store.putRecord = put
-    a.offline()
-    a.online()
+    // The acknowledgement arrives on the same line, with no drop between.
     await until('the relay took it', async () => (await unsent(a)) === 0)
   })
 

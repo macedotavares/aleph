@@ -258,7 +258,13 @@ export function startSession(hub: Hub, line: Line): Session {
         error('no-hello', 'A connection says hello before anything else.', 'id' in message ? message.id : undefined)
         return
       }
-      ;(handlers[message.type] as Handler<typeof message.type>)(session, who, message)
+      try {
+        ;(handlers[message.type] as Handler<typeof message.type>)(session, who, message)
+      } catch (fault) {
+        // why: a fault in one message is the relay's. The device waiting on that request gets an answer naming it, and the connection goes on.
+        hub.log(`The relay failed on a ${message.type} message: ${fault instanceof Error ? (fault.stack ?? fault.message) : String(fault)}`)
+        error('internal', 'The relay failed on this message.', 'id' in message ? message.id : undefined)
+      }
     },
   }
   hub.deliver(line, { type: 'challenge', challenge })

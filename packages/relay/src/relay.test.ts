@@ -212,6 +212,19 @@ describe('records', () => {
     expect(numbers(await behind.drain())).toEqual([5])
     expect(await ana.ask(recordOf(anaDesktop, bytes('older'), 1))).toMatchObject({ type: 'error', code: 'bad-covers' })
   })
+
+  it('a record the relay fails on is answered with its request’s number, and the connection goes on', async () => {
+    const ana = await start()
+    await openRoom(ana)
+    const put = relay.store.putRecord.bind(relay.store)
+    relay.store.putRecord = () => {
+      throw new Error('the disk is full')
+    }
+    const failed = recordOf(anaDesktop, bytes('Book the ferry'))
+    expect(await ana.ask(failed)).toMatchObject({ type: 'error', code: 'internal', id: (failed as { id: number }).id })
+    relay.store.putRecord = put
+    expect(await ana.ask(recordOf(anaDesktop, bytes('Book the ferry')))).toMatchObject({ type: 'ack', room, n: 1 })
+  })
 })
 
 describe('presence, knocks and wraps', () => {
