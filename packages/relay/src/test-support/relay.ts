@@ -5,7 +5,7 @@
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { makeJoinAnswer, makeJoinRequest, makeMemberGrant, makeProfile, makeRelayHello, makeRoomOpen, sealChange, signProfile } from '@aleph/identity'
-import type { MemberRole, PublicKeyHex, RelayClientMessage, RelayServerMessage } from '@aleph/shared'
+import { relayFrames, relayMessageBound, RelayParts, type MemberRole, type PublicKeyHex, type RelayClientMessage, type RelayServerMessage } from '@aleph/shared'
 import { relayConfigOf } from '../config.js'
 import type { RelayInstance } from '../rooms.js'
 import { attachRelay, openRelayStore, type RelayStore } from '../server.js'
@@ -34,7 +34,13 @@ export interface TestRelay {
 
 /** A relay over `file` (a database in memory unless given), on `port` (any free one unless given), opening rooms for anyone unless `env` says otherwise. */
 export async function startTestRelay(
-  options: { file?: string; port?: number; env?: Record<string, string>; instance?: RelayInstance } = {},
+  options: {
+    file?: string
+    port?: number
+    env?: Record<string, string>
+    instance?: RelayInstance
+    wait?: (ms: number, then: () => void) => () => void
+  } = {},
 ): Promise<TestRelay> {
   const server: Server = createServer((_request, response) => {
     response.writeHead(404).end()
@@ -56,6 +62,7 @@ export async function startTestRelay(
     config,
     address: () => address,
     ...(options.instance === undefined ? {} : { instance: options.instance }),
+    ...(options.wait === undefined ? {} : { wait: options.wait }),
   })
   return {
     port,
@@ -97,8 +104,16 @@ export async function connect(relay: TestRelay, device: Device = anaDesktop, hel
   const socket = new WebSocket(relay.address)
   const inbox: RelayServerMessage[] = []
   let wake: (() => void) | undefined
+  // A message longer than a frame arrives in parts, and goes to the inbox once it is whole.
+  const parts = new RelayParts()
   socket.addEventListener('message', (event) => {
-    inbox.push(JSON.parse(String(event.data)) as RelayServerMessage)
+    let message = JSON.parse(String(event.data)) as RelayServerMessage
+    if (message.type === 'part') {
+      const taken = parts.take(message, relayMessageBound(64 * 1024 * 1024))
+      if (typeof taken === 'string') return
+      message = JSON.parse(taken.whole) as RelayServerMessage
+    }
+    inbox.push(message)
     wake?.()
   })
   const closed = new Promise<number>((done) => {
@@ -131,11 +146,11 @@ export async function connect(relay: TestRelay, device: Device = anaDesktop, hel
   const next = (type?: string): Promise<RelayServerMessage> => take((message) => type === undefined || message.type === type, type ?? 'message')
   const client: Client = {
     send: (message) => {
-      socket.send(JSON.stringify(message))
+      for (const frame of relayFrames(JSON.stringify(message))) socket.send(frame)
     },
     next: next as Client['next'],
     ask(message) {
-      socket.send(JSON.stringify(message))
+      client.send(message)
       const { id } = message as { id?: number }
       return take((m) => (m.type === 'ack' || m.type === 'error') && m.id === id, `answer to ${String(id)}`)
     },

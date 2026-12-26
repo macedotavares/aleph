@@ -3,7 +3,7 @@
 // `ALEPH_RELAY` is `on`, and `index.ts` runs it alone. This file is the package's entry.
 
 import type { Server } from 'node:http'
-import type { RelayServerMessage } from '@aleph/shared'
+import { RELAY_FRAME_BYTES, relayFrames, type RelayServerMessage } from '@aleph/shared'
 import { WebSocketServer, type RawData, type WebSocket } from './ws.js'
 import type { RelayConfig } from './config.js'
 import type { RelayInstance, RoomContext } from './rooms.js'
@@ -18,9 +18,6 @@ export { openRelayStore, type RelayStore } from './store.js'
 /** The path a device reaches the relay at, on whichever server holds it. */
 export const RELAY_PATH = '/v1/relay'
 
-/** What a message's text may add to its largest sealed bytes: base64's third, and the envelope around them. */
-const ENVELOPE_ROOM = 64 * 1024
-
 interface Options {
   store: RelayStore
   /** The time now, in milliseconds. */
@@ -31,6 +28,15 @@ interface Options {
   address: () => string
   /** The instance the relay runs inside, which says who holds a name there and which devices are removed. */
   instance?: RelayInstance
+  /** The timer a half-received message is held on, for a test to drive; the runtime's own unless given. */
+  wait?: Hub['wait']
+}
+
+const timer: Hub['wait'] = (ms, then) => {
+  const handle = setTimeout(then, ms)
+  return () => {
+    clearTimeout(handle)
+  }
 }
 
 /** The text of a message as it arrived, or null for bytes. */
@@ -44,11 +50,13 @@ function textOf(data: RawData, isBinary: boolean): string | null {
  * Takes the WebSocket upgrade at `/v1/relay` on `server`, and answers any other upgrade with
  * a 404. `close` ends every connection; the server and the store stay the caller's to close.
  */
-export function attachRelay(server: Server, { store, clock, log, config, address, instance }: Options): { close: () => Promise<void> } {
+export function attachRelay(server: Server, { store, clock, log, config, address, instance, wait = timer }: Options): { close: () => Promise<void> } {
   const ctx: RoomContext = { store, config, clock, rosters: new Map(), ...(instance === undefined ? {} : { instance }) }
   const sessions = new Set<Session>()
   const send = (socket: WebSocket, message: RelayServerMessage): void => {
-    if (socket.readyState === 1) socket.send(JSON.stringify(message))
+    if (socket.readyState !== 1) return
+    // A message longer than a frame goes as parts, so a `pong` never waits behind more than one.
+    for (const frame of relayFrames(JSON.stringify(message))) socket.send(frame)
   }
   const hub: Hub = {
     ctx,
@@ -62,8 +70,10 @@ export function attachRelay(server: Server, { store, clock, log, config, address
         }, config.delayMs)
     },
     log,
+    wait,
   }
-  const wss = new WebSocketServer({ noServer: true, maxPayload: Math.ceil((config.limits.checkpoint * 4) / 3) + ENVELOPE_ROOM })
+  // A device sends a longer message in parts too.
+  const wss = new WebSocketServer({ noServer: true, maxPayload: RELAY_FRAME_BYTES })
   wss.on('connection', (socket: WebSocket) => {
     const line: Line = {
       send(message) {
@@ -84,12 +94,12 @@ export function attachRelay(server: Server, { store, clock, log, config, address
         send(socket, { type: 'error', code: 'internal', message: 'The relay failed on this message.' })
       }
     })
-    socket.on('close', () => {
+    const ended = (): void => {
+      session.end()
       sessions.delete(session)
-    })
-    socket.on('error', () => {
-      sessions.delete(session)
-    })
+    }
+    socket.on('close', ended)
+    socket.on('error', ended)
   })
   const upgrade = (request: Parameters<WebSocketServer['handleUpgrade']>[0], socket: Parameters<WebSocketServer['handleUpgrade']>[1], head: Buffer) => {
     const url = new URL(request.url ?? '/', 'http://relay')

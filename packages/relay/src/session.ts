@@ -1,17 +1,22 @@
 // One connection to the relay (docs/plans/shared-node.md, D36 to D39): a challenge, a hello
 // signed under `relay-hello`, then the messages of `types/relay.ts`. A record is acknowledged
 // with its number once it is stored, and passed on to the room's other followers. Presence is
-// passed on and never kept. What a session holds (its hello and the rooms it follows) lives as
-// long as its connection, and a restart loses nothing by dropping it.
+// passed on and never kept. A message sent in parts is put together before it is read, each part
+// answered with `part-ack`. What a session holds (its hello, the rooms it follows and a message
+// half received) lives as long as its connection at most, and a restart loses nothing by dropping
+// it.
 
 import { randomBytes } from 'node:crypto'
 import { checkRelayHello } from '@aleph/identity'
 import {
   relayClientMessageProblems,
+  relayMessageBound,
+  RelayParts,
   type DeviceStatement,
   type PublicKeyHex,
   type RelayClientMessage,
   type RelayErrorCode,
+  type RelayPart,
   type RelayServerMessage,
 } from '@aleph/shared'
 import {
@@ -47,6 +52,8 @@ export interface Session {
   line: Line
   /** Takes one message as it arrived: its text, or null for bytes, which the relay never reads. */
   receive: (text: string | null) => void
+  /** The connection ended: what was held for it goes. */
+  end: () => void
 }
 
 /** What every session shares: the rules' context, the relay's address for the hello, the other sessions, and the log. */
@@ -57,12 +64,20 @@ export interface Hub {
   sessions: () => Iterable<Session>
   /** Sends `message` to the line, after the delay the operator set for measuring. */
   deliver: (line: Line, message: RelayServerMessage) => void
+  /** Calls `then` after `ms`, and answers how to call it off. */
+  wait: (ms: number, then: () => void) => () => void
   log: (line: string) => void
 }
 
 /** The close code for a hello that fails: a message that breaks the relay's policy. */
 const POLICY = 1008
+/** The close code for a message longer than the relay takes. */
+const TOO_BIG = 1009
+/** How long a message half received is held with no further part of it. */
+export const PART_HOLD_MS = 60_000
 
+/** A message once it is whole: every one but a part. */
+type Whole = Exclude<RelayClientMessage, RelayPart>
 type Message<T extends RelayClientMessage['type']> = Extract<RelayClientMessage, { type: T }>
 type Handler<T extends RelayClientMessage['type']> = (session: Session, caller: Caller, message: Message<T>) => void
 
@@ -133,7 +148,7 @@ function makeHandlers(hub: Hub) {
     else fail(session, ruled, { id: m.id, room: m.room })
     return ruled.ok
   }
-  const handlers: { [T in Exclude<RelayClientMessage['type'], 'hello'>]: Handler<T> } = {
+  const handlers: { [T in Exclude<Whole['type'], 'hello'>]: Handler<T> } = {
     open(session, caller, m) {
       answer(session, m, openRoom(ctx, caller, m.room, m.control))
     },
@@ -195,6 +210,9 @@ function makeHandlers(hub: Hub) {
       const out: RelayServerMessage = { type: 'turned-away', room: m.room, answer: m.answer }
       for (const other of hub.sessions()) if (other.caller()?.person === put.person) hub.deliver(other.line, out)
     },
+    ping(session) {
+      hub.deliver(session.line, { type: 'pong' })
+    },
   }
   return handlers
 }
@@ -216,6 +234,44 @@ function messageIn(text: string | null): { message: RelayClientMessage } | { pro
 }
 
 /**
+ * The one message a session's device is sending in parts, held in memory until it is whole, or
+ * until no part of it came for a while.
+ */
+function gatherer(hub: Hub, line: Line) {
+  const parts = new RelayParts()
+  let cancel: (() => void) | null = null
+  const hold = (): void => {
+    cancel?.()
+    cancel = null
+  }
+  return {
+    end(): void {
+      hold()
+      parts.clear()
+    },
+    /**
+     * The whole message's text once its last part came, else null. A part of a message no longer
+     * held isn't acknowledged, so the device hears nothing for it and sends the message again.
+     */
+    take(part: RelayPart): string | null {
+      hold()
+      const taken = parts.take(part, relayMessageBound(hub.ctx.config.limits.checkpoint))
+      if (taken === 'broken') return null
+      if (taken === 'too-long') {
+        line.close(TOO_BIG, 'message too long')
+        return null
+      }
+      hub.deliver(line, { type: 'part-ack', n: part.n })
+      if (taken !== 'more') return taken.whole
+      cancel = hub.wait(PART_HOLD_MS, () => {
+        parts.clear()
+      })
+      return null
+    },
+  }
+}
+
+/**
  * A session over `line`: sends the challenge at once, and takes messages as they arrive. Every
  * refusal is an `error` message, and only a hello that fails ends the connection, since its
  * challenge is spent.
@@ -227,44 +283,64 @@ export function startSession(hub: Hub, line: Line): Session {
   const error = (code: RelayErrorCode, message: string, id?: number): void => {
     hub.deliver(line, { type: 'error', code, message, ...(id === undefined ? {} : { id }) })
   }
+  const gather = gatherer(hub, line)
+  /** Acts on a whole message. */
+  const act = (message: Whole): void => {
+    if (message.type === 'hello') {
+      if (who !== null) {
+        error('bad-hello', 'This connection has said hello already.')
+        return
+      }
+      const person = message.hello.signer.statement.issuer
+      const check = checkRelayHello(message.hello, { challenge, relay: hub.address() }, { removals: removalsFor(hub.ctx, [person]) })
+      if (!check.ok) {
+        error('bad-hello', `The hello fails (${check.reason}).`)
+        line.close(POLICY, 'bad hello')
+        return
+      }
+      who = { person: check.person, device: check.device, statement: message.hello.signer.statement }
+      hub.deliver(line, { type: 'welcome', person: check.person, device: check.device, limits: hub.ctx.config.limits })
+      return
+    }
+    if (who === null) {
+      error('no-hello', 'A connection says hello before anything else.', 'id' in message ? message.id : undefined)
+      return
+    }
+    try {
+      ;(handlers[message.type] as Handler<typeof message.type>)(session, who, message)
+    } catch (fault) {
+      // why: a fault in one message is the relay's. The device waiting on that request gets an answer naming it, and the connection goes on.
+      hub.log(`The relay failed on a ${message.type} message: ${fault instanceof Error ? (fault.stack ?? fault.message) : String(fault)}`)
+      error('internal', 'The relay failed on this message.', 'id' in message ? message.id : undefined)
+    }
+  }
+  /** The message `text` holds, put together first when it is the last part of one; null when there is none to act on. */
+  const whole = (text: string | null): Whole | null => {
+    let read = messageIn(text)
+    if (!('problem' in read) && read.message.type === 'part') {
+      if (who === null) {
+        error('no-hello', 'A connection says hello before anything else.')
+        return null
+      }
+      const joined = gather.take(read.message)
+      if (joined === null) return null
+      read = messageIn(joined)
+    }
+    if ('problem' in read) error('malformed', read.problem, read.id)
+    else if (read.message.type === 'part') error('malformed', 'A message sent in parts is no part itself.')
+    else return read.message
+    return null
+  }
   const session: Session = {
     caller: () => who,
     follows: new Set(),
     line,
     receive(text) {
-      const read = messageIn(text)
-      if ('problem' in read) {
-        error('malformed', read.problem, read.id)
-        return
-      }
-      const { message } = read
-      if (message.type === 'hello') {
-        if (who !== null) {
-          error('bad-hello', 'This connection has said hello already.')
-          return
-        }
-        const person = message.hello.signer.statement.issuer
-        const check = checkRelayHello(message.hello, { challenge, relay: hub.address() }, { removals: removalsFor(hub.ctx, [person]) })
-        if (!check.ok) {
-          error('bad-hello', `The hello fails (${check.reason}).`)
-          line.close(POLICY, 'bad hello')
-          return
-        }
-        who = { person: check.person, device: check.device, statement: message.hello.signer.statement }
-        hub.deliver(line, { type: 'welcome', person: check.person, device: check.device, limits: hub.ctx.config.limits })
-        return
-      }
-      if (who === null) {
-        error('no-hello', 'A connection says hello before anything else.', 'id' in message ? message.id : undefined)
-        return
-      }
-      try {
-        ;(handlers[message.type] as Handler<typeof message.type>)(session, who, message)
-      } catch (fault) {
-        // why: a fault in one message is the relay's. The device waiting on that request gets an answer naming it, and the connection goes on.
-        hub.log(`The relay failed on a ${message.type} message: ${fault instanceof Error ? (fault.stack ?? fault.message) : String(fault)}`)
-        error('internal', 'The relay failed on this message.', 'id' in message ? message.id : undefined)
-      }
+      const message = whole(text)
+      if (message !== null) act(message)
+    },
+    end() {
+      gather.end()
     },
   }
   hub.deliver(line, { type: 'challenge', challenge })

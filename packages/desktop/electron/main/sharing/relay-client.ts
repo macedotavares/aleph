@@ -23,25 +23,35 @@
 //                  line dialled at once and counts as something waiting.
 //   the wake       told that the computer woke or has a network again
 //                  (`line-watch.ts`), the line is dialled at once.
+//   the parts      no frame holds more than 1 MiB, either way: a longer
+//                  message goes as parts and is put together before it is
+//                  read (`relayFrames`). What was held of one goes with the
+//                  line, and the follow asks for it again.
+//   the heartbeat  a line with nothing received for 15 s sends `ping`, and is
+//                  given up when no frame of any kind arrives in the 10 s
+//                  after. The built-in socket has no ping of its own, so the
+//                  protocol's is used.
 //   the limits     a dial with no welcome in 10 s is given up. So is a line
-//                  that leaves a request unanswered for 30 s, since it may
-//                  have died without closing, and the request goes again on
-//                  the next. Each line given up that way in a row doubles the
-//                  30 s, so a large record on a slow connection gets through.
-//                  The built-in socket sends no ping, so a line that dies
-//                  with nothing asked of it is heard at the next request.
+//                  that leaves a request unanswered for 30 s, and the request
+//                  goes again on the next. A part sent or received starts the
+//                  30 s over, and each line given up that way in a row doubles
+//                  it.
 //
 // What the relay says is data from outside: a message that isn't the
 // protocol's shape is dropped. Nothing here writes a log: a request to join
 // rides this line, and its link is a secret.
 
 import {
+  relayFrames,
+  relayMessageBound,
+  RelayParts,
   relayServerMessageProblems,
   type PublicKeyHex,
   type RelayClientMessage,
   type RelayErrorCode,
   type RelayHello,
   type RelayLimits,
+  type RelayPart,
   type RelayServerMessage,
 } from '@aleph/shared'
 
@@ -67,8 +77,8 @@ export type RelayRequest = RelayClientMessage extends infer M ? (M extends { id:
 /** The relay's answer to a request. `closed` is this line's own: it was stopped before the relay answered. */
 export type RelayAnswer = { ok: true; n: number } | { ok: false; code: RelayErrorCode | 'closed' }
 
-/** A message the relay sends a follower: everything but the hello's two and a request's answer. */
-export type RelayEvent = Exclude<RelayServerMessage, { type: 'challenge' | 'welcome' | 'ack' }>
+/** A message the relay sends a follower: everything but the hello's two, a request's answer and the line's own. */
+export type RelayEvent = Exclude<RelayServerMessage, RelayPart | { type: 'challenge' | 'welcome' | 'ack' | 'pong' | 'part-ack' }>
 
 export interface RelayClientOptions {
   /** The relay's address, as the hello names it. */
@@ -103,6 +113,12 @@ export const DIAL_LIMIT_MS = 10_000
 export const REQUEST_LIMIT_MS = 30_000
 /** How many times that limit doubles at most: 8 minutes. */
 const LIMIT_DOUBLINGS = 4
+/** How long a line receives nothing before it sends `ping`. */
+export const PING_AFTER_MS = 15_000
+/** How long after a `ping` a line has to receive something. */
+export const PONG_LIMIT_MS = 10_000
+/** The largest checkpoint a relay takes unless its welcome says another. */
+const CHECKPOINT_BYTES = 16 * 1024 * 1024
 
 /** A socket of the runtime's own (`WebSocket`, in Electron's main process and in Node), as the line drives one. */
 export const webSocket: Dial = (url) => {
@@ -132,6 +148,18 @@ const timer: Wait = (ms, then) => {
   }
 }
 
+/** The protocol's message `text` holds, or null when it holds none. */
+function messageOf(text: string): RelayServerMessage | null {
+  let message: unknown
+  try {
+    message = JSON.parse(text)
+  } catch {
+    // why: a frame that is no JSON is no message of the protocol; it is dropped.
+    return null
+  }
+  return relayServerMessageProblems(message).length > 0 ? null : (message as RelayServerMessage)
+}
+
 interface Waiting {
   message: RelayRequest & { id: number }
   settle: (answer: RelayAnswer) => void
@@ -148,6 +176,11 @@ export class RelayClient {
   /** How long the wait that runs was set for. */
   private waitMs = 0
   private cancelDialLimit: (() => void) | null = null
+  /** Cancels the heartbeat's timer: the one that sends a `ping`, or the one that waits for what follows it. */
+  private cancelBeat: (() => void) | null = null
+  /** The message whose parts are arriving. */
+  private readonly parts = new RelayParts()
+  private mostChars = relayMessageBound(CHECKPOINT_BYTES)
   /** The lines given up in a row over a request with no answer. */
   private unanswered = 0
   private nextId = 1
@@ -196,7 +229,10 @@ export class RelayClient {
     }
     this.socket = socket
     socket.onmessage = (event) => {
-      if (this.socket === socket) this.heard(event.data)
+      if (this.socket !== socket) return
+      this.heard(event.data)
+      // Any frame shows the line is alive.
+      if (this.socket === socket && this.welcomed) this.beat(socket)
     }
     socket.onclose = () => {
       this.dropped(socket)
@@ -206,6 +242,18 @@ export class RelayClient {
     }
     this.cancelDialLimit = this.limit(DIAL_LIMIT_MS, () => {
       this.dropped(socket)
+    })
+  }
+
+  /** Starts the heartbeat over: a `ping` after a while with nothing received, and the line given up when nothing follows it. */
+  private beat(socket: RelaySocket): void {
+    this.cancelBeat?.()
+    this.cancelBeat = this.limit(PING_AFTER_MS, () => {
+      // The wait for what follows is set first: an answer may arrive as the ping is written.
+      this.cancelBeat = this.limit(PONG_LIMIT_MS, () => {
+        this.dropped(socket)
+      })
+      this.write({ type: 'ping' })
     })
   }
 
@@ -259,24 +307,50 @@ export class RelayClient {
   private endLimits(): void {
     this.cancelDialLimit?.()
     this.cancelDialLimit = null
-    for (const waiting of this.outbox.values()) waiting.cancelLimit?.()
+    this.cancelBeat?.()
+    this.cancelBeat = null
+    this.parts.clear()
+    for (const waiting of this.outbox.values()) {
+      waiting.cancelLimit?.()
+      delete waiting.cancelLimit
+    }
   }
 
   private heard(data: unknown): void {
-    let message: unknown
-    try {
-      message = JSON.parse(typeof data === 'string' ? data : Buffer.from(data as ArrayBuffer).toString('utf8'))
-    } catch {
-      // why: a frame that is no JSON is no message of the protocol; it is dropped.
-      return
-    }
-    if (relayServerMessageProblems(message).length > 0) return
-    const event = message as RelayServerMessage
+    const message = messageOf(typeof data === 'string' ? data : Buffer.from(data as ArrayBuffer).toString('utf8'))
+    if (message === null) return
+    if (message.type === 'part') this.gather(message)
+    else this.read(message)
+  }
+
+  /** Acts on a whole message. */
+  private read(event: Exclude<RelayServerMessage, RelayPart>): void {
     if (event.type === 'challenge') void this.answer(event.challenge)
     else if (event.type === 'welcome') this.welcome(event.limits)
     else if (event.type === 'ack') this.settle(event.id, { ok: true, n: event.n })
+    else if (event.type === 'part-ack') this.progressed()
+    else if (event.type === 'pong') return
     else if (event.type === 'error' && event.id !== undefined) this.settle(event.id, { ok: false, code: event.code })
     else this.options.on(event)
+  }
+
+  /** Takes a part of a longer message, and reads the message once it is whole. */
+  private gather(part: RelayPart): void {
+    this.progressed()
+    const taken = this.parts.take(part, this.mostChars)
+    if (taken === 'more') return
+    // Parts out of turn or past any message's length: the line is given up, and the follow on the next asks again.
+    if (typeof taken === 'string') {
+      this.drop()
+      return
+    }
+    const message = messageOf(taken.whole)
+    if (message !== null && message.type !== 'part') this.read(message)
+  }
+
+  /** A large message is moving, one way or the other: the requests that wait behind it have their limit again. */
+  private progressed(): void {
+    for (const waiting of this.outbox.values()) if (waiting.cancelLimit !== undefined) this.startLimit(waiting)
   }
 
   private async answer(challenge: string): Promise<void> {
@@ -294,6 +368,7 @@ export class RelayClient {
 
   private welcome(limits: RelayLimits): void {
     this.welcomed = true
+    this.mostChars = relayMessageBound(limits.checkpoint)
     this.delay = FIRST_WAIT_MS
     this.cancelDialLimit?.()
     this.cancelDialLimit = null
@@ -313,19 +388,24 @@ export class RelayClient {
 
   /** Writes a request on the line that stands, and gives that line up if no answer comes within the limit. */
   private ask(waiting: Waiting): void {
-    const socket = this.socket
-    if (socket === null) return
-    waiting.cancelLimit?.()
-    waiting.cancelLimit = this.limit(REQUEST_LIMIT_MS * 2 ** Math.min(this.unanswered, LIMIT_DOUBLINGS), () => {
-      this.unanswered += 1
-      this.dropped(socket)
-    })
+    if (this.socket === null) return
+    this.startLimit(waiting)
     this.write(waiting.message)
   }
 
+  private startLimit(waiting: Waiting): void {
+    const socket = this.socket
+    waiting.cancelLimit?.()
+    waiting.cancelLimit = this.limit(REQUEST_LIMIT_MS * 2 ** Math.min(this.unanswered, LIMIT_DOUBLINGS), () => {
+      this.unanswered += 1
+      if (socket !== null) this.dropped(socket)
+    })
+  }
+
   private write(message: RelayClientMessage): void {
+    const socket = this.socket
     try {
-      this.socket?.send(JSON.stringify(message))
+      for (const frame of relayFrames(JSON.stringify(message))) socket?.send(frame)
     } catch {
       // why: a socket that closed under the write drops the line, and the outbox sends the request again.
       if (this.socket !== null) this.dropped(this.socket)

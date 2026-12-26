@@ -1,7 +1,8 @@
 // This computer's line to a relay (docs/plans/shared-node.md, step 6):
 // the hello, a follow for each room, the outbox sent again after a line that
 // dropped, the wait between dials (to 30 s, or 5 s while a request waits), the
-// wake that dials at once, the dial asked for and the time limits. The first half runs against step 4's relay in
+// wake that dials at once, the dial asked for, the heartbeat, the time limits
+// and the parts of a long message. The first half runs against step 4's relay in
 // this process, over a real socket; the second half drives a socket of the
 // test's own, to drop the line at chosen moments.
 
@@ -10,16 +11,19 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { makeRelayHello } from '@aleph/identity'
-import { present, type RelayClientMessage, type RelayLimits, type RelayServerMessage } from '@aleph/shared'
+import { present, RELAY_FRAME_BYTES, type RelayClientMessage, type RelayLimits, type RelayServerMessage } from '@aleph/shared'
 import { anaDesktop, beaLaptop, tripPlan, type Device } from '../../../../relay/src/test-support/parties.js'
 import { grantOf, openOf, recordOf, startTestRelay, type TestRelay } from '../../../../relay/src/test-support/relay.js'
 import {
   DIAL_LIMIT_MS,
   FIRST_WAIT_MS,
   LONGEST_WAIT_MS,
+  PING_AFTER_MS,
+  PONG_LIMIT_MS,
   REQUEST_LIMIT_MS,
   WAITING_WAIT_MS,
   relayClient,
+  webSocket,
   type RelayAnswer,
   type RelayClient,
   type RelayEvent,
@@ -253,8 +257,16 @@ function driven(hello: 'signs' | 'cannot' = 'signs', random: (() => number) | 't
     limit: timerInto(limits),
   })
   clients.push(client)
-  /** The time limits that still run. */
-  const running = (): number[] => limits.filter((limit) => !limit.cancelled).map((limit) => limit.ms)
+  /** The time limits that still run, the heartbeat's among them, shortest first. */
+  const running = (): number[] =>
+    limits
+      .filter((limit) => !limit.cancelled)
+      .map((limit) => limit.ms)
+      .sort((a, b) => a - b)
+  /** Lets the newest running limit of `ms` run out. */
+  const fire = (ms: number): void => {
+    present([...limits].reverse().find((limit) => !limit.cancelled && limit.ms === ms)).then()
+  }
   const last = (): FakeSocket => present(sockets.at(-1))
   /** Refuses the dial that stands and passes the wait after it, `times` over; the waits asked for. */
   const refuse = (times: number): number[] => {
@@ -267,7 +279,7 @@ function driven(hello: 'signs' | 'cannot' = 'signs', random: (() => number) | 't
     }
     return asked
   }
-  return { client, someone, sockets, waits, limits, running, heard, last, refuse, downs: () => downs, strandings: () => strandings }
+  return { client, someone, sockets, waits, limits, fire, running, heard, last, refuse, downs: () => downs, strandings: () => strandings }
 }
 
 const aRecord = (): RelayRequest => asRequest(recordOf(anaDesktop, new Uint8Array([1])))
@@ -455,14 +467,14 @@ describe('a line that drops', () => {
     expect(line.running()).toEqual([DIAL_LIMIT_MS])
     expect(DIAL_LIMIT_MS).toBe(10_000)
     const hung = line.last()
-    present(line.limits.at(-1)).then()
+    line.fire(DIAL_LIMIT_MS)
     expect(hung.closed).toBe(true)
     expect(line.waits.at(-1)?.ms).toBe(FIRST_WAIT_MS)
     present(line.waits.at(-1)).then()
     expect(line.sockets).toHaveLength(2)
-    // A welcome ends the limit, and a line with nothing asked of it stays up.
+    // A welcome ends the dial's limit and starts the heartbeat.
     await line.last().welcome()
-    expect(line.running()).toEqual([])
+    expect(line.running()).toEqual([PING_AFTER_MS])
     expect(line.client.online).toBe(true)
   })
 
@@ -474,11 +486,11 @@ describe('a line that drops', () => {
     void line.client.request(aRecord()).then((heard) => {
       answer = heard
     })
-    expect(line.running()).toEqual([REQUEST_LIMIT_MS])
+    expect(line.running()).toEqual([PING_AFTER_MS, REQUEST_LIMIT_MS])
     expect(REQUEST_LIMIT_MS).toBe(30_000)
 
     const silent = line.last()
-    present(line.limits.at(-1)).then()
+    line.fire(REQUEST_LIMIT_MS)
     expect(silent.closed).toBe(true)
     expect(line.client.online).toBe(false)
     expect(line.downs()).toBe(1)
@@ -490,18 +502,18 @@ describe('a line that drops', () => {
     expect((line.last().sent[1] as { id: number }).id).toBe(1)
 
     // Given up again, the request has twice as long on each line, so a large record on a slow connection gets through.
-    expect(line.running()).toEqual([2 * REQUEST_LIMIT_MS])
-    present(line.limits.at(-1)).then()
+    expect(line.running()).toEqual([PING_AFTER_MS, 2 * REQUEST_LIMIT_MS])
+    line.fire(2 * REQUEST_LIMIT_MS)
     present(line.waits.at(-1)).then()
     await line.last().welcome()
-    expect(line.running()).toEqual([4 * REQUEST_LIMIT_MS])
+    expect(line.running()).toEqual([PING_AFTER_MS, 4 * REQUEST_LIMIT_MS])
     line.last().say({ type: 'ack', id: 1, room: ROOM, n: 1 })
     await until('the change is answered', () => answer !== null)
     expect(answer).toEqual({ ok: true, n: 1 })
-    expect(line.running()).toEqual([])
+    expect(line.running()).toEqual([PING_AFTER_MS])
     // An answer shows the line works: the next request has 30 s.
     void line.client.request(aRecord())
-    expect(line.running()).toEqual([REQUEST_LIMIT_MS])
+    expect(line.running()).toEqual([PING_AFTER_MS, REQUEST_LIMIT_MS])
   })
 
   it('leaves no time limit running once the line drops or is stopped', async () => {
@@ -514,9 +526,23 @@ describe('a line that drops', () => {
     present(line.waits.at(-1)).then()
     expect(line.running()).toEqual([DIAL_LIMIT_MS])
     await line.last().welcome()
-    expect(line.running()).toEqual([REQUEST_LIMIT_MS])
+    expect(line.running()).toEqual([PING_AFTER_MS, REQUEST_LIMIT_MS])
     line.client.stop()
     expect(line.running()).toEqual([])
+  })
+
+  it('gives up a line whose parts come out of turn, and asks again on the next', async () => {
+    const line = driven()
+    line.client.follow(ROOM, () => ({ control: 0, record: 0 }))
+    line.client.start()
+    await line.last().welcome()
+    line.last().say({ type: 'part', n: 0, of: 3, data: '{"type":' })
+    line.last().say({ type: 'part', n: 2, of: 3, data: '}' })
+    expect(line.last().closed).toBe(true)
+    expect(line.heard).toEqual([])
+    present(line.waits.at(-1)).then()
+    await line.last().welcome()
+    expect(line.last().sent.map((message) => message.type)).toEqual(['hello', 'follow'])
   })
 
   it('drops a frame that is no message of the protocol, and hands on one that is', async () => {
@@ -558,4 +584,259 @@ describe('a line that drops', () => {
     line.client.start()
     expect(line.sockets).toHaveLength(1)
   })
+})
+
+/** The line's time: every timer it sets, run in turn as a test moves the time on. */
+function timeline() {
+  let now = 0
+  let due: Array<{ at: number; then: () => void }> = []
+  return {
+    now: () => now,
+    wait: (ms: number, then: () => void): (() => void) => {
+      const one = { at: now + ms, then }
+      due.push(one)
+      return () => {
+        due = due.filter((held) => held !== one)
+      }
+    },
+    advance(ms: number): void {
+      const end = now + ms
+      for (;;) {
+        const next = due.filter((one) => one.at <= end).sort((a, b) => a.at - b.at)[0]
+        if (next === undefined) break
+        due = due.filter((held) => held !== next)
+        now = next.at
+        next.then()
+      }
+      now = end
+    },
+  }
+}
+
+/** A line over sockets the test drives, on a time the test moves, each wait at the top of its range. */
+function timed() {
+  const time = timeline()
+  const sockets: FakeSocket[] = []
+  const client = relayClient({
+    url: 'ws://localhost:1/v1/relay',
+    hello: (challenge) => Promise.resolve(makeRelayHello({ challenge, relay: 'ws://localhost:1/v1/relay' }, anaDesktop.seed, anaDesktop.proof)),
+    on: () => undefined,
+    random: () => 1,
+    wait: time.wait,
+    limit: time.wait,
+    dial: () => {
+      const socket = new FakeSocket()
+      sockets.push(socket)
+      return socket
+    },
+  })
+  clients.push(client)
+  return { client, sockets, time, last: (): FakeSocket => present(sockets.at(-1)) }
+}
+
+const pingsOf = (socket: FakeSocket): number => socket.sent.filter((message) => message.type === 'ping').length
+
+describe('the heartbeat', () => {
+  it('notices a silent line within 25 s, and a waiting change goes on the next line within 5 s of it', async () => {
+    const line = timed()
+    line.client.start()
+    await line.last().welcome()
+    void line.client.request(aRecord())
+    const silent = line.last()
+    line.time.advance(PING_AFTER_MS - 1)
+    expect(pingsOf(silent)).toBe(0)
+    line.time.advance(1)
+    expect(pingsOf(silent)).toBe(1)
+    line.time.advance(PONG_LIMIT_MS - 1)
+    expect(silent.closed).toBe(false)
+    line.time.advance(1)
+    expect(silent.closed).toBe(true)
+    expect(line.time.now()).toBe(25_000)
+
+    line.time.advance(FIRST_WAIT_MS)
+    expect(line.sockets).toHaveLength(2)
+    await line.last().welcome()
+    expect(line.last().sent.map((message) => message.type)).toEqual(['hello', 'put-record'])
+    expect(line.time.now() - 25_000).toBeLessThanOrEqual(WAITING_WAIT_MS)
+  })
+
+  it('pings an idle line and keeps it up while it is answered', async () => {
+    const line = timed()
+    line.client.start()
+    await line.last().welcome()
+    for (let beats = 1; beats <= 40; beats++) {
+      line.time.advance(PING_AFTER_MS)
+      expect(pingsOf(line.last())).toBe(beats)
+      line.last().say({ type: 'pong' })
+    }
+    // Any other frame counts too: a ping waits for 15 s with nothing received.
+    line.time.advance(PING_AFTER_MS - 1)
+    line.last().say({ type: 'presence', room: ROOM, device: anaDesktop.key, epoch: 0, bytes: 'AAAA' })
+    line.time.advance(PING_AFTER_MS - 1)
+    expect(pingsOf(line.last())).toBe(40)
+    expect(line.sockets).toHaveLength(1)
+    expect(line.client.online).toBe(true)
+  })
+})
+
+/**
+ * A link to the test's relay that holds each frame, either way, until the test
+ * carries it, once `slow` is set: a slow line, on the test's own time.
+ */
+function slowLink() {
+  const link = {
+    slow: false,
+    dials: 0,
+    up: [] as Array<() => void>,
+    down: [] as Array<() => void>,
+    largest: 0,
+    pings: 0,
+    parts: 0,
+    /** The parts handed to the client. */
+    carried: 0,
+    dial: (url: string): RelaySocket => {
+      const real = webSocket(url)
+      link.dials += 1
+      link.up = []
+      link.down = []
+      const measured = (text: string): void => {
+        link.largest = Math.max(link.largest, Buffer.byteLength(text))
+        if (text.startsWith('{"type":"part",')) link.parts += 1
+      }
+      const through = (queue: Array<() => void>, pass: () => void): void => {
+        if (link.slow) queue.push(pass)
+        else pass()
+      }
+      const made: RelaySocket = {
+        send: (text) => {
+          measured(text)
+          if (text === '{"type":"ping"}') link.pings += 1
+          through(link.up, () => {
+            real.send(text)
+          })
+        },
+        close: () => {
+          real.close()
+        },
+        onopen: null,
+        onmessage: null,
+        onclose: null,
+        onerror: null,
+      }
+      real.onmessage = (event) => {
+        measured(String(event.data))
+        through(link.down, () => {
+          if (String(event.data).startsWith('{"type":"part",')) link.carried += 1
+          made.onmessage?.(event)
+        })
+      }
+      real.onclose = (event) => made.onclose?.(event)
+      real.onerror = (event) => made.onerror?.(event)
+      return made
+    },
+    /** Carries one frame each way, `ms` after the last, until `done`. */
+    async carry(time: ReturnType<typeof timeline>, ms: number, done: () => boolean): Promise<void> {
+      while (!done()) {
+        time.advance(ms)
+        link.up.shift()?.()
+        await until('a frame is on its way down', () => link.down.length > 0 || done())
+        link.down.shift()?.()
+      }
+    },
+  }
+  return link
+}
+
+/** A client of `device` through a slow link, on a time the test moves. */
+function slowClient(address: string, device: Device) {
+  const time = timeline()
+  const link = slowLink()
+  const heard: RelayEvent[] = []
+  const client = relayClient({
+    url: address,
+    hello: (challenge) => Promise.resolve(makeRelayHello({ challenge, relay: address }, device.seed, device.proof)),
+    on: (event) => heard.push(event),
+    random: () => 1,
+    wait: time.wait,
+    limit: time.wait,
+    dial: link.dial,
+  })
+  clients.push(client)
+  const records = () => heard.flatMap((event) => (event.type === 'record' ? [Buffer.from(event.bytes, 'base64').length] : []))
+  return { client, link, time, records }
+}
+
+/** A checkpoint of 5 MiB that covers the room's first `covers` records. */
+const bigCheckpoint = (covers = 0): RelayRequest => asRequest(recordOf(anaDesktop, new Uint8Array(5 * 1024 * 1024).fill(1), covers))
+/** The sealed bytes of `bigCheckpoint`: its 5 MiB, the nonce and the tag. */
+const BIG_SEALED = 5 * 1024 * 1024 + 28
+
+describe('a long message on a slow line', () => {
+  // A frame of 1 MiB takes about 8 s at 1 Mbit/s; at 20 s each, the line pings while the parts arrive.
+  it.each([8000, 20_000])(
+    'sends a 5 MiB checkpoint in parts, one each %i ms, past the request’s 30 s, on one line',
+    async (ms) => {
+      relay = await startTestRelay()
+      const ana = slowClient(relay.address, anaDesktop)
+      ana.client.start()
+      expect(await ana.client.request({ type: 'open', room: ROOM, control: openOf() })).toEqual({ ok: true, n: 1 })
+      ana.link.slow = true
+      const answers: RelayAnswer[] = []
+      const from = ana.time.now()
+      void ana.client.request(bigCheckpoint()).then((answer) => answers.push(answer))
+      await ana.link.carry(ana.time, ms, () => answers.length > 0)
+      expect(answers).toEqual([{ ok: true, n: 1 }])
+      expect(ana.time.now() - from).toBeGreaterThan(REQUEST_LIMIT_MS)
+      expect(ana.link.dials).toBe(1)
+      expect(ana.link.parts).toBeGreaterThan(5)
+      expect(ana.link.largest).toBeLessThanOrEqual(RELAY_FRAME_BYTES)
+    },
+    20_000,
+  )
+
+  /** Ana's room with Bea a member and a 5 MiB checkpoint in it, and Bea on a slow line about to follow. */
+  async function aCheckpointForBea() {
+    relay = await startTestRelay()
+    const ana = clientOf(relay.address, anaDesktop)
+    ana.client.start()
+    await ana.client.request({ type: 'open', room: ROOM, control: openOf() })
+    await ana.client.request({ type: 'put-control', room: ROOM, control: grantOf(beaLaptop.person, 'edit') })
+    // A checkpoint is sent to a follower who lacks what it covers.
+    expect(await ana.client.request(aRecord())).toEqual({ ok: true, n: 1 })
+    expect(await ana.client.request(bigCheckpoint(1))).toEqual({ ok: true, n: 2 })
+    const bea = slowClient(relay.address, beaLaptop)
+    bea.client.start()
+    await until('Bea is welcomed', () => bea.client.online)
+    bea.link.slow = true
+    bea.client.follow(ROOM, () => ({ control: 0, record: 0 }))
+    return bea
+  }
+
+  it.each([8000, 20_000])(
+    'takes a 5 MiB checkpoint whole from parts, one each %i ms, while the heartbeat keeps the line',
+    async (ms) => {
+      const bea = await aCheckpointForBea()
+      await bea.link.carry(bea.time, ms, () => bea.records().length > 0)
+      expect(bea.records()).toEqual([BIG_SEALED])
+      expect(bea.time.now()).toBeGreaterThan(PING_AFTER_MS + PONG_LIMIT_MS)
+      expect(bea.link.dials).toBe(1)
+      expect(bea.link.largest).toBeLessThanOrEqual(RELAY_FRAME_BYTES)
+      // Only parts that come more than 15 s apart leave the line time to ping.
+      expect(bea.link.pings > 0).toBe(ms > PING_AFTER_MS)
+    },
+    20_000,
+  )
+
+  it('throws away a checkpoint cut off midway, and asks for it again', async () => {
+    const bea = await aCheckpointForBea()
+    await bea.link.carry(bea.time, 8000, () => bea.link.carried === 3)
+    expect(bea.link.parts).toBeGreaterThan(3)
+    expect(bea.records()).toEqual([])
+    bea.client.drop()
+    bea.link.slow = false
+    bea.time.advance(FIRST_WAIT_MS)
+    await until('Bea hears the checkpoint', () => bea.records().length > 0)
+    expect(bea.records()).toEqual([BIG_SEALED])
+    expect(bea.link.dials).toBe(2)
+  }, 20_000)
 })

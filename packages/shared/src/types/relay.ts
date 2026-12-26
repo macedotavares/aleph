@@ -7,7 +7,8 @@ import type { JoinAnswer, JoinRequest, RoomControl, RoomOpen } from './shared-no
 // device follows. Bytes travel as base64. The relay stores numbered, sealed
 // records and the room's control documents, passes presence on, and decides
 // nothing about what is true: every member checks every record again (D29).
-// The shape of each message is checked by `relay-format.ts`.
+// The shape of each message is checked by `relay-format.ts`. No frame holds
+// more than 1 MiB: a longer message goes as parts (`relay-parts.ts`).
 
 /** The purpose a device signs its hello to a relay under. */
 export const RELAY_HELLO_PURPOSE = 'relay-hello'
@@ -86,6 +87,18 @@ export type RelayErrorCode =
   | 'internal'
 
 /**
+ * A part of a message longer than a frame, sent either way: part `n` of `of`,
+ * from 0, in order and with no other message's part between. `data` is a
+ * stretch of the message's text.
+ */
+export interface RelayPart {
+  type: 'part'
+  n: number
+  of: number
+  data: string
+}
+
+/**
  * What a member's Aleph sends. `id` is the sender's own number for a request,
  * which the relay's `ack` or `error` answers with.
  */
@@ -107,6 +120,9 @@ export type RelayClientMessage =
   | { type: 'knock'; id: number; room: PublicKeyHex; request: JoinRequest }
   /** The owner's answer to a knock its invitation can't take, which the relay keeps in the knock's place for the person who asked. */
   | { type: 'turn-away'; id: number; room: PublicKeyHex; answer: JoinAnswer }
+  /** Asks whether the line is alive, after a while with nothing received. The relay answers `pong` at once. */
+  | { type: 'ping' }
+  | RelayPart
 
 /** What a relay sends. Records and control documents carry the number the relay gave them in their room. */
 export type RelayServerMessage =
@@ -127,3 +143,7 @@ export type RelayServerMessage =
   | { type: 'needs-wrap'; room: PublicKeyHex; epoch: number; devices: DeviceStatement[] }
   /** A refusal. `message` is one English sentence for a developer; an app shows its own words, chosen by `code`. */
   | { type: 'error'; code: RelayErrorCode; message: string; id?: number; room?: PublicKeyHex }
+  | { type: 'pong' }
+  | RelayPart
+  /** The relay took part `n` of a message the device is sending, so the device hears the line while it sends. */
+  | { type: 'part-ack'; n: number }

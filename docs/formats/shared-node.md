@@ -12,7 +12,8 @@ envelope.
 The first implementation is `packages/identity` (`box.ts`, `shared-node.ts`,
 `sealed-change.ts`), which this document calls the reference code. The types are in
 `packages/shared/src/types/shared-node.ts` and `types/relay.ts`, and the shape checks
-that need no key are in `packages/shared/src/relay-format.ts`. The relay that carries
+that need no key are in `packages/shared/src/relay-format.ts`, with the cutting of a long
+message in `relay-parts.ts`. The relay that carries
 a room is `packages/relay`. The plan that made these choices is
 `docs/plans/shared-node.md`, whose decisions are cited here as D20 to D33.
 
@@ -307,6 +308,47 @@ signed under `relay-hello`, where `relay` is the address the device reached the 
 at, so the signature opens no other relay. The relay checks the shape (`malformed`),
 then that the challenge and the address are its own (`bad-hello`), then the device's
 signature against its proof, whose reasons come back as they are.
+
+## The line to a relay
+
+A device and a relay speak JSON messages over one WebSocket, at `/v1/relay`, as text
+frames of UTF-8. The messages are in `types/relay.ts`, and `relay-format.ts` checks
+their shape. This section says what both ends do with the frames that carry them.
+
+### The parts of a long message
+
+No frame holds more than 1,048,576 bytes, either way. A message whose text is longer
+goes as parts, each a frame of its own:
+
+```json
+{ "type": "part", "n": 0, "of": 3, "data": "{\"type\":\"record\",\"room\":\"47f1" }
+```
+
+`data` is a stretch of the message's text, `n` numbers the parts from 0 and `of` says
+how many there are. A sender cuts between characters, never inside a surrogate pair,
+and sends the parts of one message in order with no part of another between them. The
+receiver joins the `data` of all of them and reads the result as the message. A
+message sent in parts is never a `part` itself. Parts wrap the message's text, so a
+record's envelope and sealed bytes are the same however they travel.
+
+- A part numbered 0 starts a message, and whatever was held of another goes.
+- The relay answers each part it takes with `{ "type": "part-ack", "n": … }`, so a
+  device that is sending hears the line. A part before the hello is refused
+  (`no-hello`).
+- The relay holds a message half received for 60 seconds after its last part, then
+  drops it. A part of a message no longer held, or one out of turn, is not
+  acknowledged, and the device sends the whole message again.
+- A device that receives a part out of turn drops the line. Its next `follow` asks for
+  the record again.
+- The relay closes the connection (code 1009) on a frame over 1 MiB, and on a message
+  in parts longer than four thirds of its checkpoint limit plus 64 KiB.
+
+### The heartbeat
+
+A device sends `{ "type": "ping" }` when it has received no frame for 15 seconds on a
+line the relay welcomed, and the relay answers `{ "type": "pong" }` at once. A device
+that receives no frame of any kind in the 10 seconds after its `ping` gives the line up
+and connects again. Parts keep a `pong` from waiting behind more than 1 MiB.
 
 ## The test vectors
 

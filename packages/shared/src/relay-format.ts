@@ -15,8 +15,12 @@ import { isRelayUrl } from './shared-node-link.js'
 import { deepProblems, HEX_64, ID, isObj, matches, proofProblems, SIGNATURE, statementShapeProblems, WORD, type Obj } from './signed-shape.js'
 import { timeOf } from './stamp.js'
 
-/** Standard base64 with its padding, as bytes travel (and as Swift's `JSONEncoder` writes `Data`). */
-const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/
+/**
+ * Standard base64 with its padding, as bytes travel (and as Swift's `JSONEncoder` writes `Data`):
+ * these characters, in a length of fours (`bytes`). No group is repeated, since a group repeated
+ * over a checkpoint's megabytes overflows the stack.
+ */
+const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/
 /** A Loro peer id: a 64-bit number, in decimal. */
 const PEER = /^(?:0|[1-9][0-9]{0,19})$/
 const PEER_MAX = 2n ** 64n - 1n
@@ -35,7 +39,7 @@ function count(value: unknown, at: string, out: Out): void {
   if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) out.push(`${at} is not an integer from 0 to ${Number.MAX_SAFE_INTEGER}`)
 }
 function bytes(value: unknown, at: string, out: Out): void {
-  if (typeof value !== 'string' || !BASE64.test(value)) out.push(`${at} is not base64 with its padding`)
+  if (typeof value !== 'string' || value.length % 4 !== 0 || !BASE64.test(value)) out.push(`${at} is not base64 with its padding`)
 }
 function time(value: unknown, at: string, out: Out): void {
   if (timeOf(value) === null) out.push(`${at} is not a time such as 2026-12-23T10:15:00Z`)
@@ -197,6 +201,14 @@ function recordProblems(message: Obj, out: Out): void {
 
 const LIMITS = ['record', 'checkpoint', 'room', 'members', 'knocks', 'knock', 'rooms'] as const
 
+/** A part of a longer message, which either end sends. */
+const part: Rules = (m, _at, out) => {
+  count(m['n'], 'n', out)
+  count(m['of'], 'of', out)
+  if (typeof m['n'] === 'number' && typeof m['of'] === 'number' && m['n'] >= m['of']) out.push('n is not below of')
+  if (typeof m['data'] !== 'string') out.push('data is not a string')
+}
+
 /** The rules of each message a member's Aleph sends, by its type. */
 const CLIENT: Readonly<Record<string, Rules>> = {
   hello: (m, _at, out) => {
@@ -231,6 +243,8 @@ const CLIENT: Readonly<Record<string, Rules>> = {
     count(m['id'], 'id', out)
     answerProblems(m['answer'], m['room'], out)
   },
+  ping: () => {},
+  part,
 }
 
 /** The rules of each message a relay sends, by its type. */
@@ -286,10 +300,15 @@ const SERVER: Readonly<Record<string, Rules>> = {
     if (typeof m['message'] !== 'string') out.push('message is not a string')
     if (m['id'] !== undefined) count(m['id'], 'id', out)
   },
+  pong: () => {},
+  part,
+  'part-ack': (m, _at, out) => {
+    count(m['n'], 'n', out)
+  },
 }
 
 /** The messages that name no room, every other one names its room. */
-const ROOMLESS = new Set(['hello', 'challenge', 'welcome'])
+const ROOMLESS = new Set(['hello', 'challenge', 'welcome', 'ping', 'pong', 'part', 'part-ack'])
 
 function messageProblems(value: unknown, rules: Readonly<Record<string, Rules>>): string[] {
   if (!isObj(value)) return ['the message is not an object']

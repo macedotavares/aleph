@@ -71,6 +71,8 @@ const C = {
   presence: { type: 'presence', room: ROOM, epoch: 0, bytes: BYTES },
   knock: { type: 'knock', id: 9, room: ROOM, request: REQUEST },
   turnAway: { type: 'turn-away', id: 10, room: ROOM, answer: ANSWER },
+  ping: { type: 'ping' },
+  part: { type: 'part', n: 0, of: 2, data: '{"type":' },
 } satisfies Record<string, RelayClientMessage>
 
 const CLIENT: Array<[string, RelayClientMessage]> = [
@@ -87,6 +89,8 @@ const CLIENT: Array<[string, RelayClientMessage]> = [
   ['presence', C.presence],
   ['knock', C.knock],
   ['turn-away', C.turnAway],
+  ['ping', C.ping],
+  ['part', C.part],
 ]
 
 const S = {
@@ -107,6 +111,9 @@ const S = {
   turnedAway: { type: 'turned-away', room: ROOM, answer: { ...ANSWER, answer: 'ended' } },
   roomError: { type: 'error', code: 'not-editor', message: 'Bea can view this room.', id: 7, room: ROOM },
   error: { type: 'error', code: 'no-hello', message: 'Say hello first.' },
+  pong: { type: 'pong' },
+  part: { type: 'part', n: 1, of: 2, data: '"record"}' },
+  partAck: { type: 'part-ack', n: 0 },
 } satisfies Record<string, RelayServerMessage>
 
 const SERVER: Array<[string, RelayServerMessage]> = [
@@ -122,6 +129,9 @@ const SERVER: Array<[string, RelayServerMessage]> = [
   ['turned-away', S.turnedAway],
   ['error about a room', S.roomError],
   ['error about the connection', S.error],
+  ['pong', S.pong],
+  ['part', S.part],
+  ['part-ack', S.partAck],
 ]
 
 describe('the shape of a relay message', () => {
@@ -206,6 +216,8 @@ describe('the shape of a relay message', () => {
       'bea',
       'hello.signer.statement.issuer is not 64 lowercase hex characters',
     ],
+    ['a part past its count', C.part, 'n', 2, 'n is not below of'],
+    ['a part with no text', C.part, 'data', undefined, 'data is not a string'],
   ])('names %s', (_name, message, path, to, sentence) => {
     expect(relayClientMessageProblems(changed(message, path, to))).toContain(sentence)
   })
@@ -230,6 +242,14 @@ describe('the shape of a relay message', () => {
     ['an error about a room that is no key', S.roomError, 'room', 'trip-plan', 'room is not 64 lowercase hex characters'],
   ])('names %s', (_name, message, path, to, sentence) => {
     expect(relayServerMessageProblems(changed(message, path, to))).toContain(sentence)
+  })
+
+  it('reads a checkpoint of 16 MiB, and base64 in fours alone', () => {
+    const large = 'A'.repeat(Math.ceil((16 * 1024 * 1024) / 3) * 4)
+    expect(relayClientMessageProblems(changed(C.checkpoint, 'bytes', large))).toEqual([])
+    for (const good of ['', 'AAAA', 'AA==', 'AAA=', 'AAAAAA==']) expect(relayClientMessageProblems(changed(C.update, 'bytes', good))).toEqual([])
+    for (const bad of ['AA', 'AAA', 'A===', '====', 'AA=A', 'AA==AAAA'])
+      expect(relayClientMessageProblems(changed(C.update, 'bytes', bad))).toEqual(['bytes is not base64 with its padding'])
   })
 
   it('names a member a reader would lose, and text that is not well formed', () => {
