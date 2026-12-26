@@ -1,7 +1,8 @@
 // A block gone that a text still links, made again as a load of the files
 // makes it (its pass 5, `makeStub`): a node named by the label of the first
 // link to it, filed in the Library (#1939). A load reads the links in the
-// texts of blocks out of the trash, code blocks aside, takes only a link
+// texts of blocks out of the trash, code blocks and the rows of a shared
+// node's file aside (docs/plans/shared-node-live.md, D10), takes only a link
 // with a label, and takes the first in the order it reads the rows: the
 // files' order, then the order within a row's text. The index holds its
 // rows in the order they were made, and a row made after the files were read
@@ -23,7 +24,7 @@ function firstLinkLabel(db: Database, target: string): string | undefined {
     db,
     `SELECT DISTINCT b.id, b.content FROM block_links l JOIN blocks b ON b.id = l.source_id
       WHERE l.target = ? AND l.kind = 'id' AND l.source_kind = 'block' AND (b.kind IS NULL OR b.kind != ?)
-        AND b.id NOT IN (SELECT block_id FROM trash)
+        AND b.id NOT IN (SELECT block_id FROM trash) AND b.id NOT IN (SELECT block_id FROM shared_blocks)
       ORDER BY b.rowid`,
   ).all(target, CODE_KIND) as Array<{ id: string; content: string }>
   const labels = new Map<string, string>()

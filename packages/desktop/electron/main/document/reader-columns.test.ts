@@ -94,6 +94,9 @@ const DERIVED: Record<string, string> = {
   search_words_data: 'the search words, derived',
   search_words_docsize: 'the search words, derived',
   search_words_idx: 'the search words, derived',
+  shared_blocks:
+    "the blocks a shared node's file writes, derived from the places under the Shared node; the node's own document carries them (docs/plans/shared-node-live.md, D5)",
+  shared_nodes: 'the shared nodes this computer holds, filled at an open from .aleph/shared/ and by the sharing service',
   tag_carriers: 'the tags in use, derived from block_tags',
   tag_lineage: 'each live tag with the tags it extends, derived from tag_extends',
   value_fields: 'which fields name each node, derived from the values',

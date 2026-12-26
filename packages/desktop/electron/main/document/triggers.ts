@@ -24,6 +24,10 @@
 //   tagIdentity a tag's name that may name another tag block now: its carriers and bindings
 //   s:<table> a settings table's rows, by the block they belong to
 //
+// A block that joins a shared node or leaves one names its record and its
+// list (`shared_blocks`): the reader holds neither while the node's own
+// document keeps the block.
+//
 // Beside them, the list feed (`index-lists.ts`, #1978) records each block
 // whose place in a long list the translator keeps a copy of changed, in a
 // table of its own that the drains leave alone.
@@ -179,6 +183,15 @@ const WATCHED: readonly Watch[] = [
   { table: 'asset_widths', names: (r) => [{ kind: 's:asset_widths', id: `${r}.block_id` }] },
   { table: 'cover_positions', names: (r) => [{ kind: 's:cover_positions', id: `${r}.block_id` }] },
   { table: 'workspace_settings', names: (r) => [{ kind: 's:workspace_settings', id: `${r}.key` }] },
+  // A block that joined a shared node, or left one (docs/plans/shared-node-live.md, D5): its record and the list
+  // under it leave the workspace's document, or come back to it.
+  {
+    table: 'shared_blocks',
+    names: (r) => [
+      { kind: 'block', id: `${r}.block_id` },
+      { kind: 'list', id: `${r}.block_id` },
+    ],
+  },
 ]
 
 /** Every column of `table` but its own times. */

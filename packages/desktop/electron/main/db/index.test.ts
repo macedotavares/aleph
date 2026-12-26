@@ -9,6 +9,7 @@ import { join } from 'node:path'
 import { INDEX_VERSION, IndexVersionMismatch, openDatabase } from './index.js'
 import { v51 } from './migrations/v51.js'
 import { v68 } from './migrations/v68.js'
+import { v69 } from './migrations/v69.js'
 
 function withDir<T>(fn: (dir: string) => T): T {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-index-'))
@@ -104,6 +105,25 @@ describe('v68, a held-back file’s render kept with its mark', () => {
       expect(db.prepare('SELECT path, rendered, rendered_blob AS blob FROM org_files_ahead').all()).toEqual([{ path: 'home.org', rendered: 0, blob: null }])
       db.prepare("INSERT INTO org_files_ahead (path, rendered, rendered_blob) VALUES ('notes.org', 1, 'abc')").run()
       expect(db.prepare("SELECT rendered_blob FROM org_files_ahead WHERE path = 'notes.org'").pluck().get()).toBe('abc')
+      db.close()
+    })
+  })
+})
+
+// The nodes shared with other people (docs/plans/shared-node-live.md, step 5): v69 makes the two tables a load fills.
+describe('v69, the shared nodes and their blocks', () => {
+  it('makes both tables empty, a node found by its file until the sharing service says more', () => {
+    withDir((dir) => {
+      const db = openDatabase(dir)
+      db.exec('DROP TABLE shared_blocks; DROP TABLE shared_nodes;')
+      db.transaction(() => {
+        v69(db)
+      })()
+      expect(db.prepare('SELECT COUNT(*) FROM shared_blocks').pluck().get()).toBe(0)
+      db.prepare("INSERT INTO shared_nodes (node_id) VALUES ('n1')").run()
+      expect(db.prepare('SELECT * FROM shared_nodes').all()).toEqual([{ node_id: 'n1', relay: null, role: null, owner: null, opened_at: null, state: 'found' }])
+      db.prepare("INSERT INTO shared_blocks (block_id, node_id) VALUES ('b1', 'n1'), ('n1', 'n1')").run()
+      expect(db.prepare("SELECT block_id FROM shared_blocks WHERE node_id = 'n1' ORDER BY 1").pluck().all()).toEqual(['b1', 'n1'])
       db.close()
     })
   })

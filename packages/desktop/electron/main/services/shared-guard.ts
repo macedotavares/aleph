@@ -1,0 +1,195 @@
+// What a block of a node shared with other people takes
+// (docs/plans/shared-node-live.md, D41). In this stage a shared node takes
+// changes to its text alone: its rows' text travels to the other members
+// through the node's own document, and nothing else does yet. A change that
+// didn't travel would leave the members' copies apart, so the services that
+// place, move, delete, trash, tag, or set a property, a note, a task state, a
+// kind, an icon or a cover refuse a shared block here, as `assertFrameStays`
+// refuses a year of the Calendar. The window rings and shows the toast before
+// it draws anything; a connection reaches the services directly, so the rule
+// is held here.
+//
+// A shared block is one a shared node's file writes (`shared_blocks`,
+// `../org-sync/shared-blocks.ts`). The shared node's own places in the outline
+// are the member's: each is a link line in a file of theirs, kept by the
+// workspace's document, so a member places the node, moves it and takes a
+// place of it away as they would any row (D34). One place stays, since a
+// shared node with none could be reached from nowhere, and it never goes to
+// the Trash.
+
+import type { Database } from 'better-sqlite3'
+import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, type SharedLock } from '@aleph/shared'
+import { SHARED_BLOCK_ID } from '@aleph/org'
+import { statement } from '../db/statements.js'
+import { AppError } from './context.js'
+
+interface Db {
+  db: Database
+}
+
+/** What a refused gesture says: the toast's words. */
+export const SHARED_TEXT_ONLY = 'A shared node takes changes to text only, for now.'
+
+function refuse(): never {
+  throw AppError.invalidInput(SHARED_TEXT_ONLY)
+}
+
+/** Whether the workspace shares a node: one that shares none answers every question below with this one read. */
+function sharesAny(db: Database): boolean {
+  return statement(db, 'SELECT 1 FROM shared_blocks LIMIT 1').get() !== undefined
+}
+
+/** The shared node `id` is a block of: its own id for the node itself; null for a block that isn't shared. */
+export function sharedNodeOf(db: Database, id: string): string | null {
+  return (statement(db, 'SELECT node_id FROM shared_blocks WHERE block_id = ?', { pluck: true }).get(id) as string | undefined) ?? null
+}
+
+/**
+ * What changes the shared block `id` takes: `text`, a change to its text
+ * alone; `none`, for a member who can view. Null for a block that isn't
+ * shared, which takes every change.
+ */
+export function sharedLockOf(db: Database, id: string): SharedLock | null {
+  const node = sharedNodeOf(db, id)
+  if (node === null) return null
+  const role = statement(db, 'SELECT role FROM shared_nodes WHERE node_id = ?', { pluck: true }).get(node) as string | null | undefined
+  return role === 'view' ? 'none' : 'text'
+}
+
+const passing = new WeakMap<Database, number>()
+
+/**
+ * `run` with the guard lifted on `db`: the sharing service's own writes, which
+ * bring a shared node's rows into the index from its document and take them
+ * out again. Nothing a person's gesture reaches runs inside it.
+ */
+export function asSharing<T>(db: Database, run: () => T): T {
+  passing.set(db, (passing.get(db) ?? 0) + 1)
+  try {
+    return run()
+  } finally {
+    passing.set(db, (passing.get(db) ?? 1) - 1)
+  }
+}
+
+const lifted = (db: Database): boolean => (passing.get(db) ?? 0) > 0
+
+/** Whether `id` is a shared block, or the Shared node that holds the shared nodes. */
+function isShared(db: Database, id: string): boolean {
+  return id === SHARED_BLOCK_ID || sharedNodeOf(db, id) !== null
+}
+
+/**
+ * Refuse a change to any of `ids` that is a shared block: every change but
+ * one to its text. An id that is null or names no block is passed over, for
+ * the caller's own check to answer.
+ */
+export function assertNotShared(ctx: Db, ids: Iterable<string | null | undefined>): void {
+  const { db } = ctx
+  if (lifted(db) || !sharesAny(db)) return
+  for (const id of ids) if (id != null && isShared(db, id)) refuse()
+}
+
+/**
+ * Refuse a write of the text of a shared block a member can only view, and
+ * one that would change the block's type with its text: `type` is the type
+ * the write gives it.
+ */
+export function assertSharedTextMayChange(ctx: Db, id: string, type: string | null): void {
+  const { db } = ctx
+  if (lifted(db) || !sharesAny(db)) return
+  if (id === SHARED_BLOCK_ID) refuse()
+  const lock = sharedLockOf(db, id)
+  if (lock === null) return
+  if (lock === 'none') refuse()
+  const was = statement(db, 'SELECT type FROM blocks WHERE id = ?', { pluck: true }).get(id) as string | null | undefined
+  if ((was ?? null) !== type) refuse()
+}
+
+/** Refuse a change to the field row `fieldId` (a `block_properties` row) of a shared block. */
+export function assertFieldNotShared(ctx: Db, fieldId: string | null | undefined): void {
+  const { db } = ctx
+  if (fieldId == null || lifted(db) || !sharesAny(db)) return
+  assertNotShared(ctx, [statement(db, 'SELECT block_id FROM block_properties WHERE id = ?', { pluck: true }).get(fieldId) as string | undefined])
+}
+
+/** Refuse a change to the value `valueId` of a shared block's field. */
+export function assertValueNotShared(ctx: Db, valueId: string | null | undefined): void {
+  const { db } = ctx
+  if (valueId == null || lifted(db) || !sharesAny(db)) return
+  assertFieldNotShared(ctx, statement(db, 'SELECT property_id FROM block_property_values WHERE id = ?', { pluck: true }).get(valueId) as string | undefined)
+}
+
+/** Refuse a change to `id` when it is a shared block, or a row that stands under one: a row out of the Trash, a row an undo makes again. */
+export function assertNotInsideShared(ctx: Db, id: string | null | undefined): void {
+  const { db } = ctx
+  if (id == null || lifted(db) || !sharesAny(db)) return
+  if (isShared(db, id)) refuse()
+  assertNotShared(ctx, statement(db, 'SELECT parent_id FROM placements WHERE block_id = ?', { pluck: true }).all(id) as Array<string | null>)
+}
+
+/** Refuse a row made or placed under a shared block, or under the Shared node. */
+export function assertNotUnderShared(ctx: Db, parentId: string | null | undefined): void {
+  assertNotShared(ctx, [parentId])
+}
+
+/**
+ * Refuse a place of `blockId` made under `parentId` when the place would be
+ * inside a shared node, or would place a shared row. The shared node itself
+ * is placed in the member's outline as any row is.
+ */
+export function assertSharedPlaceMade(ctx: Db, blockId: string, parentId: string | null): void {
+  if (!lifted(ctx.db) && sharesAny(ctx.db)) ownPlaceOf(ctx.db, blockId, parentId)
+}
+
+/**
+ * The shared node a place of `blockId` under `parentId` is the own place of,
+ * in the member's outline: null for a block that isn't shared. Refused for a
+ * place inside a shared node, and for a place of a row of one.
+ */
+function ownPlaceOf(db: Database, blockId: string, parentId: string | null): string | null {
+  if (parentId !== null && isShared(db, parentId)) refuse()
+  const node = blockId === SHARED_BLOCK_ID ? '' : sharedNodeOf(db, blockId)
+  if (node !== null && node !== blockId) refuse()
+  return node
+}
+
+/**
+ * Refuse a move of the place `blockId` has under `fromParentId` when either
+ * end is inside a shared node, or the row is a shared row. The shared node's
+ * own place moves as any row's does.
+ */
+export function assertSharedPlaceMoves(ctx: Db, blockId: string, fromParentId: string | null, toParentId: string | null): void {
+  const { db } = ctx
+  if (lifted(db) || !sharesAny(db)) return
+  if (fromParentId !== null && isShared(db, fromParentId)) refuse()
+  assertSharedPlaceMade(ctx, blockId, toParentId)
+}
+
+/**
+ * Refuse taking away the place `blockId` has under `parentId` when it is
+ * inside a shared node, when the row is a shared row, or when it is the last
+ * place the shared node has in the outline.
+ */
+export function assertSharedPlaceGoes(ctx: Db, blockId: string, parentId: string | null): void {
+  const { db } = ctx
+  if (lifted(db) || !sharesAny(db) || ownPlaceOf(db, blockId, parentId) === null) return
+  // The node's own places: under a parent of the member's, neither its home nor the Library's entry nor a pin.
+  const own = statement(
+    db,
+    `SELECT COUNT(*) FROM placements WHERE block_id = ? AND parent_id IS NOT NULL AND parent_id NOT IN ('${SHARED_BLOCK_ID}', '${LIBRARY_BLOCK_ID}', '${FAVORITES_BLOCK_ID}')`,
+    { pluck: true },
+  ).get(blockId) as number
+  const pin = parentId === FAVORITES_BLOCK_ID || parentId === LIBRARY_BLOCK_ID
+  if (!pin && own <= 1) refuse()
+}
+
+/** `assertSharedPlaceGoes` for the placement `placementId`: one that isn't there is passed over. */
+export function assertSharedPlacementGoes(ctx: Db, placementId: string): void {
+  const { db } = ctx
+  if (lifted(db) || !sharesAny(db)) return
+  const row = statement(db, 'SELECT block_id, parent_id FROM placements WHERE id = ?').get(placementId) as
+    | { block_id: string; parent_id: string | null }
+    | undefined
+  if (row !== undefined) assertSharedPlaceGoes(ctx, row.block_id, row.parent_id)
+}

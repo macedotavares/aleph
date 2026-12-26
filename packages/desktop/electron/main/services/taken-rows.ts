@@ -115,7 +115,7 @@ export const KEPT_FROM = new Set([
   'value_fields',
 ])
 
-/** Tables no made row owns a row of: a tag's or a field's own (refused), the trash (refused), the workspace's. */
+/** Tables no made row owns a row of: a tag's or a field's own (refused), the trash (refused), a shared node's (refused, `./shared-guard.ts`), the workspace's. */
 export const ELSEWHERE = new Set([
   'property_definitions',
   'tag_children',
@@ -134,6 +134,8 @@ export const ELSEWHERE = new Set([
   'org_files_ahead',
   'org_preamble',
   'search_fts_paused',
+  'shared_blocks',
+  'shared_nodes',
   'workspace_settings',
 ])
 

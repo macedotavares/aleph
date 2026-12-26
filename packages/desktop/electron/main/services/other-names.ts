@@ -13,6 +13,7 @@ import { namesColumn, normalizeNames, readNames } from './names.js'
 import { isPropertyDefinition } from './properties-anchor.js'
 import { isTagBlock } from './tag-routing.js'
 import { nodeValueLabel } from './value-labels.js'
+import { assertNotShared } from './shared-guard.js'
 
 interface NamesRow {
   content: string
@@ -55,6 +56,7 @@ export function setOtherNames(
   names: readonly string[],
   renamed: ReadonlyArray<{ from: string; to: string }>,
 ): string[] {
+  assertNotShared(ctx, [id])
   if (!mayHaveOtherNames(ctx, id)) throw AppError.invalidInput('this block takes no other names')
   const row = namesRow(ctx, id)
   const before = readNames(row.aliases)
@@ -80,6 +82,7 @@ export function setOtherNames(
  * and from now on follows the name it says.
  */
 export function makeMainName(ctx: Ctx, id: string, name: string): NodeNames {
+  assertNotShared(ctx, [id])
   settleLabels(ctx, id)
   const row = namesRow(ctx, id)
   const names = readNames(row.aliases)
@@ -95,6 +98,7 @@ export function makeMainName(ctx: Ctx, id: string, name: string): NodeNames {
  * undo and redo of "Make main" write.
  */
 export function restoreNames(ctx: Ctx, id: string, content: string, names: readonly string[]): NodeNames {
+  assertNotShared(ctx, [id])
   settleLabels(ctx, id)
   const { type, content: was, kind: wasKind } = namesRow(ctx, id)
   return ctx.db.transaction(() => {

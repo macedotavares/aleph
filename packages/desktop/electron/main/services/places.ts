@@ -42,6 +42,7 @@ import {
   now,
 } from '@aleph/shared'
 import { statement } from '../db/statements.js'
+import { assertNotShared } from './shared-guard.js'
 
 /** How fine a place a note records: a street address, a neighbourhood, a city. */
 export type Precision = 'address' | 'neighbourhood' | 'city'
@@ -479,6 +480,7 @@ function insideValues(ctx: Ctx, id: string, field: string): PlaceRemoval['inside
 
 /** A named place keeps notes made inside it out (`quiet`), or links them. */
 export function setPlaceQuiet(ctx: Ctx, id: string, quiet: boolean): void {
+  assertNotShared(ctx, [id])
   ctx.db.prepare('UPDATE blocks SET place_quiet = ?, updated_at = ? WHERE id = ?').run(quiet ? 1 : null, now(), id)
   ctx.requestOrgSync()
 }

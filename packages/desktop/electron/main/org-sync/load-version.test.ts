@@ -200,7 +200,10 @@ import { listWholeFolder, readOrgTexts } from '../workspace-folder.js'
 // Version 64 reads a list's `:NUMBERED: t` (docs/plans/numbered-rows.md), which a load before it took for a
 // property of the person's called NUMBERED and left out; the view's row holds it. It was built as 62 on the cloud's
 // branch, and main had taken 63 by the time it merged, so 62 was never a load's version.
-const RECORDED = { version: 64, digest: '0f3d209490e33636' }
+// Its digest moved without a raise with migration v69 (docs/plans/shared-node-live.md, SN1 step 5): `shared_nodes` and
+// `shared_blocks`, which a load fills from the files in `shared/`. The corpus holds none, so both are empty, and no
+// index kept from before holds a shared node. With the two tables left out the digest is the one before.
+const RECORDED = { version: 64, digest: 'b949de73ca5993e4' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 

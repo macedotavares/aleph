@@ -7,6 +7,7 @@
 
 import type { Ctx } from './context.js'
 import { now } from '@aleph/shared/clock'
+import { assertNotShared } from './shared-guard.js'
 
 /** The saved width for this image in this block, or null for the default
  *  size. Keyed by block AND path (V33): one row can hold several images,
@@ -26,6 +27,7 @@ export function getAssetWidth(ctx: Ctx, blockId: string, path: string): number |
  * places do, and not at the next write of another kind.
  */
 export function setAssetWidth(ctx: Ctx, blockId: string, path: string, width: number | null): void {
+  assertNotShared(ctx, [blockId])
   if (width === null) {
     ctx.db.prepare('DELETE FROM asset_widths WHERE block_id = ? AND path = ?').run(blockId, path)
   } else {

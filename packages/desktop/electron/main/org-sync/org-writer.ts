@@ -38,9 +38,10 @@
 // `giveBack` takes it back when that save doesn't land.
 
 import type { Database, Statement } from 'better-sqlite3'
-import { HOME_FILE, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, libraryFile, monthFile, yearFile } from '@aleph/org'
+import { HOME_FILE, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, libraryFile } from '@aleph/org'
 import { yearsOf } from './year-files.js'
-import { readMonthHeading, readYearHeading, present } from '@aleph/shared'
+import { present } from '@aleph/shared'
+import { dateFilesLeft, sharedFilesLeft } from './files-left.js'
 import { HeldFile, IndexFiles, noChanges, renderHeld, renderSteps, rendersByPages, type OrgText, type WalkChanges } from './file-scope.js'
 import { FilesCarry } from './files-carry.js'
 import { STEP_COSTS, fileCost, landNow, primesFirst, tooLargeForAStep, type StepCosts } from './step-costs.js'
@@ -1273,7 +1274,8 @@ export interface Reached {
  * - a tag whose task setting names a changed block: its heading writes the
  *   field's and the options' names;
  * - a Library page's month, after it left the Library or its time changed;
- * - a date's own file, after it moved, and a year's months' files.
+ * - a date's own file, after it moved, and a year's months' files;
+ * - a shared node's file, after it left the Shared node.
  *
  * `org-writer.test.ts`'s walk holds every file, after each save, to a full
  * render: a fact a heading's text reads from another block joins here.
@@ -1399,23 +1401,9 @@ export function touchedFiles(db: Database, recorded: Recorded, keysBefore: Map<s
     for (const r of created) paths.add(libraryFile(r.created_at, readIndexZone(db)))
   }
   for (const r of recorded.redated) paths.add(libraryFile(r.was, readIndexZone(db)))
-  // A date that moved leaves the file it started, and a year its months'.
-  if (recorded.moved.length > 0) {
-    const text = statement(db, 'SELECT content FROM blocks WHERE id = ?', { pluck: true })
-    const children = statement(db, 'SELECT block_id FROM placements WHERE parent_id = ?', { pluck: true })
-    for (const id of recorded.moved) {
-      const content = (text.get(id) as string | undefined) ?? ''
-      const month = readMonthHeading(content)
-      if (month !== null) paths.add(monthFile(month.y, month.m))
-      const y = readYearHeading(content)
-      if (y === null) continue
-      paths.add(yearFile(y))
-      for (const child of children.all(id) as string[]) {
-        const m = readMonthHeading((text.get(child) as string | undefined) ?? '')
-        if (m !== null && m.y === y) paths.add(monthFile(y, m.m))
-      }
-    }
-  }
+  // A date that moved leaves the file it started, and a year its months'; a node that left the Shared node, its file there.
+  for (const path of dateFilesLeft(db, recorded.moved)) paths.add(path)
+  for (const path of sharedFilesLeft(lists, [...recorded.moved, ...recorded.trashed])) paths.add(path)
   if (recorded.globals) for (const path of WHOLE_FILES) paths.add(path)
 
   // The blocks whose place in the files may have changed, with the dates

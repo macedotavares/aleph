@@ -17,6 +17,7 @@ import { positionAfterLast, positionBeforeFirst } from './positions.js'
 import { isPropertyDefinition } from './properties-anchor.js'
 import { calendarDepth } from './rows-clipboard.js'
 import { isTagBlock } from './tag-routing.js'
+import { assertNotShared } from './shared-guard.js'
 
 /** The copy's first child: the device whose text it holds, when, and whose edit the row kept. */
 export function copyNote(device: string, at: number, kept: string): string {
@@ -65,6 +66,7 @@ export function keepTextCopy(ctx: Ctx, blockId: string, text: string, note: stri
  * typed in when that text came, and the typing stands (EA13b, §5).
  */
 export function keepOtherDeviceText(ctx: Ctx, blockId: string, text: string): string | null {
+  assertNotShared(ctx, [blockId])
   const from = ctx.devices?.textFrom(blockId) ?? { by: 'another device', at: now() }
   return keepTextCopy(ctx, blockId, text, copyNote(from.by, from.at, ctx.devices?.name ?? 'this device'))
 }

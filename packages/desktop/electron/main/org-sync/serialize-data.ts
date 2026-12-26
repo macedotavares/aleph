@@ -16,10 +16,9 @@
 // See docs/plans/a1-org-spec/write-path.md.
 
 import type { Database } from 'better-sqlite3'
-import { CODE_KIND, FAVORITES_BLOCK_ID, QUOTE_KIND, formatOrgLink, hostTimeZone, isTagColorValue, parseOrgDate, present, type CardPicture } from '@aleph/shared'
+import { CODE_KIND, QUOTE_KIND, formatOrgLink, hostTimeZone, isTagColorValue, parseOrgDate, present, type CardPicture } from '@aleph/shared'
 import {
   FIELDS_KIND,
-  LIBRARY_BLOCK_ID,
   PROPERTIES_BLOCK_ID,
   ROOT_BLOCK_ID,
   TAGS_BLOCK_ID,
@@ -44,6 +43,7 @@ import { deferredLabelsFrom } from '../services/labels.js'
 import { writtenLabel } from '../services/value-labels.js'
 import { quoteIdent } from '../db/sql.js'
 import { bump, bumpPair } from './count-maps.js'
+import { homeAmong } from './home-place.js'
 import { collectLinkedIds, collectQueryTargets } from './linked-targets.js'
 import { readBuiltRowKeys } from '../services/built-rows.js'
 import { firstLiveFieldHolder } from '../services/node-places.js'
@@ -797,7 +797,7 @@ export class SerializeModel {
     }
     // Only multi-placed blocks are clones; a single-placement block renders
     // in full where it sits.
-    if (parents.length > 1) map.set(id, parents.includes(LIBRARY_BLOCK_ID) ? LIBRARY_BLOCK_ID : (parents.find(p => p !== FAVORITES_BLOCK_ID) ?? present(parents[0])))
+    if (parents.length > 1) map.set(id, homeAmong(parents)) // the Shared node's place, then the Library's, then the first that is no pin
     else map.delete(id)
   }
 

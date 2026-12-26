@@ -19,6 +19,7 @@ import { writeDefinitionRow } from './definition-rows.js'
 import { firstFormulaChild } from './field-formula.js'
 import { assertTag } from './tag-marks.js'
 import { statement } from '../db/statements.js'
+import { assertNotShared } from './shared-guard.js'
 
 /** A new text formula's text: each row's typed text, so no row changes. */
 const TYPED_ALONE = '=THIS'
@@ -61,6 +62,7 @@ export function setTagTextBy(ctx: Ctx, tagId: string, by: TagTextBy): BlockWithP
  * `:TEXT_BY: typed` comes or goes, so `updated_at` moves.
  */
 export function setRowBuilding(ctx: Ctx, blockId: string, on: boolean, text: string | null): void {
+  assertNotShared(ctx, [blockId])
   ctx.db.transaction(() => {
     const changed = statement(ctx.db, 'UPDATE built_rows SET stopped = ? WHERE block_id = ? AND stopped = ?').run(on ? 0 : 1, blockId, on ? 1 : 0)
     if (changed.changes === 0) throw AppError.invalidInput(`no row to ${on ? 'build again' : 'stop'}: ${blockId}`)

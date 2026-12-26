@@ -60,7 +60,7 @@ import { loadFiles } from './load-files.js'
 import { openDatabase } from '../db/index.js'
 import { builtUp, calendarIds, graphDiff, graphOf, type Graph } from './test-support.js'
 import { writtenValues } from '../../../test-support/org-text.js'
-import { SCENARIOS } from '../../../test-support/scenarios.js'
+import { SCENARIOS, SHARED_SCENARIOS } from '../../../test-support/scenarios.js'
 import { SOURCE as WRITER_SOURCE } from '../../../test-support/writer-workspace.js'
 
 const STAMP = '[2026-09-30 Wed 12:00]'
@@ -191,7 +191,7 @@ describe('an index opened without a load is the one a rebuild makes', () => {
   const APART = [
     ['after rows Aleph takes away for good', 1323],
   ] as const
-  for (const [name, run] of SCENARIOS) {
+  for (const [name, run] of [...SCENARIOS, ...SHARED_SCENARIOS]) {
     const apart = APART.some(([start]) => name.startsWith(start))
     ;(apart ? it.fails : it)(`after the writer’s case ${name}`, () => {
       const { path, kept, rebuilt } = sessionOf(WRITER_SOURCE, ctx => {

@@ -41,6 +41,7 @@ import { labelFollows, nodeValueLabel, shownAsText } from './value-labels.js'
 import { unlink } from './library-dissolve.js'
 import { keepValueFrom } from './value-removal.js'
 import { now as clockNow } from '@aleph/shared/clock'
+import { assertNotInsideShared } from './shared-guard.js'
 
 const PLUCK = { pluck: true }
 
@@ -49,6 +50,7 @@ const isLive = (db: Database, id: string): boolean =>
 
 /** Restore from the Trash view: the block back, and what its records name put back where nothing changed since. */
 export function restoreFromTrash(ctx: Ctx, blockId: string): RestoredFromTrash {
+  assertNotInsideShared(ctx, blockId)
   const { db } = ctx
   const row = statement(db, 'SELECT unlinked, value_from FROM trash WHERE block_id = ? AND root_id IS NULL').get(blockId) as
     | { unlinked: string | null; value_from: string | null }
@@ -158,6 +160,7 @@ function namedAnywhere(db: Database, id: string): boolean {
 
 /** The undo of `restoreFromTrash`: what it put back plain again, the block in the Trash, and its records on its trash row. */
 export function unrestoreFromTrash(ctx: Ctx, u: TrashRestoreUndo): void {
+  assertNotInsideShared(ctx, u.blockId)
   const { db } = ctx
   const now = clockNow()
   db.transaction(() => {

@@ -22,7 +22,7 @@
 import { formatInverseFor, formatPartOfFor } from './tag-field-settings.js'
 import { CODE_KIND, calendarOrder, present, QUOTE_KIND, dateOfId, fnv1a32, formatCoverLink, formatOrgLink, labelOf, readDayHeading, readMonthHeading, readYearHeading, yearOfId } from '@aleph/shared'
 import { formatAliases } from './aliases.js'
-import { ANCHOR_FILE, HOME_FILE, isQuietNode, libraryFile, monthFile, ownLinesAsTop, quietTop, yearFile } from './folder.js'
+import { ANCHOR_FILE, HOME_FILE, isQuietNode, libraryFile, monthFile, ownLinesAsTop, quietTop, sharedFile, startsSharedFile, yearFile } from './folder.js'
 import { escapeOrgLabel, flattenOrgLabel } from './links.js'
 import { noteBodyLines } from './note.js'
 import { srcBlockLines } from './src-block.js'
@@ -38,6 +38,7 @@ import {
   PROPERTIES_BLOCK_ID,
   PROPERTIES_KIND,
   ROOT_BLOCK_ID,
+  SHARED_BLOCK_ID,
   TAGS_BLOCK_ID,
 } from './types.js'
 import {
@@ -610,6 +611,9 @@ function writeBlock(blockId: string, level: number, out: string[], parentId: str
   if (calendarDepth !== null && calendarDepth >= 1 && calendarDepth <= 3) {
     if (isEmptyCalendarSubtree(blockId, calendarDepth, data, w.subtrees)) return
   }
+  // The Shared node holding no node is left out, as the folder holds it
+  // only through its nodes' files (`./folder.ts`).
+  if (blockId === SHARED_BLOCK_ID && parentId === ROOT_BLOCK_ID && (data.children.get(blockId)?.length ?? 0) === 0) return
 
   const isAnchor = ANCHORS.has(blockId)
 
@@ -825,31 +829,61 @@ export function serialize(data: SerializeData, written = new Set<string>()): str
  * the folder holds none, and the join makes Root with Home's creation time.
  *
  * A child of Root that is no anchor, which no file names, is written at the
- * end of Home's file: a load reads it under Home, where it can be seen.
+ * end of Home's file: a load reads it under Home, where it can be seen. The
+ * Shared node is the exception (`writeSharedFiles`): each node under it is
+ * written in a file of its own, and its heading in none.
  */
 export function serializeFolder(data: SerializeData, written = new Set<string>()): Map<string, string> {
   const folder: FolderSink = { files: new Map(), years: new Map() }
   const w: Walk = { data, written, subtrees: undefined, folder, trace: undefined, traced: null, dated: new Set() }
   written.add(ROOT_BLOCK_ID)
-  const strays: string[] = []
+  const strays: Array<readonly [child: string, parent: string]> = []
   for (const child of data.children.get(ROOT_BLOCK_ID) ?? []) {
+    if (child === SHARED_BLOCK_ID) {
+      for (const left of writeSharedFiles(w, folder)) strays.push([left, SHARED_BLOCK_ID])
+      continue
+    }
     const path = ANCHOR_FILE.get(child)
-    if (path === undefined || folder.files.has(path)) strays.push(child)
+    if (path === undefined || folder.files.has(path)) strays.push([child, ROOT_BLOCK_ID])
     else writeNodeFile(child, ROOT_BLOCK_ID, path, null, w, folder)
   }
   const home = folderFile(folder, HOME_FILE)
   if (data.preamble !== '') home.unshift(data.preamble)
-  for (const child of strays) writeBlock(child, 1, home, ROOT_BLOCK_ID, null, w)
+  for (const [child, parent] of strays) writeBlock(child, 1, home, parent, null, w)
   return new Map([...folder.files].map(([path, parts]) => [path, parts.join('')]))
 }
 
 /**
+ * Each node under the Shared node in a file of its own (`sharedFile`), with
+ * its own lines at the top and its rows at level 1. The Shared node's heading
+ * goes in no file: the join makes it while the folder holds one of these, so
+ * it counts as written only then. Returned: what can start no file there (a
+ * node whose id names none, or one whose heading another place writes),
+ * which goes to Home's end with Root's strays.
+ */
+function writeSharedFiles(w: Walk, folder: FolderSink): string[] {
+  const left: string[] = []
+  for (const child of w.data.children.get(SHARED_BLOCK_ID) ?? []) {
+    const canonical = w.data.clonedCanonical.get(child)
+    const path = sharedFile(child)
+    if (!startsSharedFile(child) || folder.files.has(path) || (canonical !== undefined && canonical !== SHARED_BLOCK_ID)) {
+      left.push(child)
+      continue
+    }
+    writeNodeFile(child, SHARED_BLOCK_ID, path, null, w, folder)
+    w.written.add(SHARED_BLOCK_ID)
+  }
+  return left
+}
+
+/**
  * One of the folder's files to render alone (`serializeFiles`): an anchor's,
- * a year's or a month's, by the node it is named for, or a Library month's,
- * by its pages in the Library's order.
+ * a year's, a month's or a shared node's, by the node it is named for, or a
+ * Library month's, by its pages in the Library's order.
  */
 export type FileRequest =
   | { path: string; kind: 'anchor'; nodeId: string }
+  | { path: string; kind: 'shared'; nodeId: string }
   | { path: string; kind: 'year'; nodeId: string; year: number }
   | { path: string; kind: 'month'; nodeId: string; yearId: string }
   | { path: string; kind: 'library'; pages: readonly string[] }
@@ -896,9 +930,12 @@ export function serializeFiles(
         for (const child of data.children.get(ROOT_BLOCK_ID) ?? []) {
           const path = ANCHOR_FILE.get(child)
           if (path !== undefined && !anchors.has(path)) anchors.add(path)
-          else writeBlock(child, 1, parts, ROOT_BLOCK_ID, null, w)
+          // The Shared node's heading is in no file, and each node under it in its own.
+          else if (child !== SHARED_BLOCK_ID) writeBlock(child, 1, parts, ROOT_BLOCK_ID, null, w)
         }
       }
+    } else if (request.kind === 'shared') {
+      writeNodeFile(request.nodeId, SHARED_BLOCK_ID, request.path, null, w, folder)
     } else if (request.kind === 'year') {
       if (isEmptyCalendarSubtree(request.nodeId, 1, data, w.subtrees)) {
         out.set(request.path, null)

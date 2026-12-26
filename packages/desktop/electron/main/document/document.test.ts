@@ -25,6 +25,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
+import { SHARED_BLOCK_ID } from '@aleph/org'
 import { DAYS_BLOCK_ID, LIBRARY_BLOCK_ID, bucketOf, hostTimeZone, present } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
@@ -33,10 +34,11 @@ import { throughFolder } from '../org-sync/test-support.js'
 import { renderTrash } from '../org-sync/trash-render.js'
 import { renameTag } from '../services/tag-edits.js'
 import { updateBlock } from '../services/block-edits.js'
+import { moveHomeToShared } from '../services/shared-home.js'
 import { addPropertyValue } from '../services/block-properties.js'
 import type { Ctx } from '../services/context.js'
-import { NOTE_TAG, PERSON, SOURCE, TASK, seeded, walkOps } from '../../../test-support/writer-workspace.js'
-import { SCENARIOS } from '../../../test-support/scenarios.js'
+import { NOTE_TAG, PERSON, PROJECT, SOURCE, STEP, TASK, seeded, walkOps } from '../../../test-support/writer-workspace.js'
+import { SCENARIOS, SHARED_SCENARIOS } from '../../../test-support/scenarios.js'
 import { settleLabels } from '../services/labels.js'
 import { setTagChildTag } from '../services/tag-children.js'
 import { fieldRowId } from '../services/tag-fields.js'
@@ -251,7 +253,7 @@ describe('the document (EA13a)', () => {
     })
   }, walkTimeout(120_000, 300))
 
-  it.each(SCENARIOS)('after the writer\'s case %s, holds what the index holds, and what a seed of the saved files holds', async (name, run) => {
+  it.each([...SCENARIOS, ...SHARED_SCENARIOS])('after the writer\'s case %s, holds what the index holds, and what a seed of the saved files holds', async (name, run) => {
     // The seed holds until a case reaches what a load of the files builds
     // otherwise, by the file's design, which these cases hold the writer to.
     const loadsOtherwise = SEED_STOPS.find(([prefix]) => name.startsWith(prefix))?.[1]
@@ -298,6 +300,73 @@ describe('the document (EA13a)', () => {
       expect(differences(documentState(doc.store), indexState(ctx.db))).toEqual([])
     })
   })
+
+  // SN1 (docs/plans/shared-node-live.md, D5): a shared node's rows are its
+  // own document's. The workspace's document holds no record of them and no
+  // list of theirs, and your place for the node stays an entry of your list.
+  it('holds no record of a shared node’s blocks, and keeps your place for the node (SN1, D5)', async () => {
+    await withDocument(({ ctx, doc }) => {
+      const home = ctx.db.prepare('SELECT parent_id FROM placements WHERE block_id = ?').pluck().get(PROJECT) as string
+      expect(documentState(doc.store).blocks[STEP]).toBeDefined()
+      moveHomeToShared(ctx, PROJECT)
+      doc.changed()
+      doc.settle()
+      const shared = ctx.db.prepare('SELECT block_id FROM shared_blocks ORDER BY 1').pluck().all() as string[]
+      expect(shared).toEqual(expect.arrayContaining([PROJECT, STEP]))
+      const state = documentState(doc.store)
+      expect(differences(state, indexState(ctx.db))).toEqual([])
+      for (const id of [...shared, SHARED_BLOCK_ID]) {
+        expect(state.blocks[id], `a record of ${id}`).toBeUndefined()
+        expect(state.lists[id], `a list of ${id}`).toBeUndefined()
+      }
+      expect(JSON.stringify(state.lists)).not.toContain(SHARED_BLOCK_ID)
+      expect((state.lists[home] ?? []).map(entry => entry.b)).toContain(PROJECT)
+      // A word typed in a shared row writes nothing into the workspace's document.
+      doc.store.takeOutbox()
+      updateBlock(ctx, STEP, 'A step, reworded', null)
+      doc.changed()
+      doc.settle()
+      expect(outboxBuckets(doc)).toEqual([])
+      // A row of your own beside it goes on as it did.
+      updateBlock(ctx, PERSON, 'Ana Sousa', null)
+      doc.changed()
+      doc.settle()
+      expect(differences(documentState(doc.store), indexState(ctx.db))).toEqual([])
+    })
+  })
+
+  it.each(Array.from({ length: SEEDS }, (_, i) => i))('after each write of a walk that shares a node part-way, holds what the index holds with the shared rows left out (seed %i)', async seed => {
+    await withDocument(async ({ ctx, doc }) => {
+      const walk = walkOps(ctx, seeded(0x5a1d + seed))
+      const { at, pick, ops } = walk
+      const holdsRows = ctx.db.prepare('SELECT 1 FROM placements WHERE parent_id = ? LIMIT 1')
+      let shared = 0
+      for (at.n = 0; at.n < Math.min(STEPS, 300); at.n++) {
+        if (at.n % 50 === 0) await new Promise(resolve => setImmediate(resolve))
+        try {
+          if (at.n === 40) {
+            for (const id of walk.live().filter(id => holdsRows.get(id) !== undefined)) {
+              try {
+                moveHomeToShared(ctx, id)
+                shared++
+                break
+              } catch {
+                // why: a row no shared node can be; the next is tried.
+              }
+            }
+          } else pick(ops)()
+        } catch {
+          // A refused operation changes nothing.
+        }
+        doc.changed()
+        doc.settle()
+        const state = documentState(doc.store)
+        expect(differences(state, indexState(ctx.db)), `step ${at.n}`).toEqual([])
+        for (const id of ctx.db.prepare('SELECT block_id FROM shared_blocks').pluck().all() as string[]) expect(state.blocks[id], `step ${at.n}: a record of ${id}`).toBeUndefined()
+      }
+      expect(shared).toBe(1)
+    })
+  }, walkTimeout(300_000, 750))
 
   // EA15b part 2d: a holder's record reads the node a value names two ways
   // alone, its own line and whether a stored label follows a name. A node

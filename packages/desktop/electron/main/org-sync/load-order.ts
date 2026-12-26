@@ -9,7 +9,8 @@
 // text is Root, then each anchor's file in turn (`ANCHOR_FILES`). Under a
 // node come its Properties outline, then the files under it (the Library's
 // months, the Calendar's years, a year's months, in date order), then the
-// rest of its rows in their order. A block stands where the writer writes
+// rest of its rows in their order. The Shared node comes after every
+// anchor, its nodes' files in the order of their ids. A block stands where the writer writes
 // its heading: its canonical place, or for a value with no place, its first
 // live holder's outline. So a block's key is the walk down from Root to its
 // heading, a step a level, and a load reads two blocks in the order of
@@ -18,7 +19,7 @@
 // (./links-to-gone.ts).
 
 import type { Database, Statement } from 'better-sqlite3'
-import { ANCHOR_FILES, ANCHOR_IDS } from '@aleph/org'
+import { ANCHOR_FILES, ANCHOR_IDS, SHARED_BLOCK_ID } from '@aleph/org'
 import { HOME_BLOCK_ID, PROPERTIES_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID } from '@aleph/shared'
 import { IndexFiles } from './file-scope.js'
 import { firstLiveFieldHolder } from '../services/node-places.js'
@@ -114,13 +115,26 @@ export class LoadOrder extends IndexFiles {
     // An anchor's file has its place in the text, wherever the anchor stands.
     const anchor = ANCHOR_RANK.get(id)
     if (anchor !== undefined) return [[ROWS, anchor, '', 0]]
+    // The Shared node, which the join writes after every anchor's file.
+    if (id === SHARED_BLOCK_ID) return [[ROWS, ANCHOR_FILES.length, '', 0]]
     if (this.isTrashed(id) || this.rowOf.get(id) === undefined) return null
     const parent = this.canonical(id) ?? this.reachedParents(id)[0]
     if (parent === undefined) return this.unreached(id, depth)
     // A row of Root's that is no anchor is written at the end of Home's file; a tag with no name, nowhere.
     if (parent === ROOT_BLOCK_ID) return this.below(id, parent, depth, HOME_BLOCK_ID)
+    if (parent === SHARED_BLOCK_ID) return this.belowShared(id, depth)
     if (parent === TAGS_BLOCK_ID && this.content(id) === '') return null
     return this.below(id, parent, depth)
+  }
+
+  /** A shared node's path: its file, read in the order of the ids; one that starts no file is written at Home's end, after Root's rows. */
+  private belowShared(id: string, depth: number): Step[] | null {
+    const started = this.fileStartedUnder(id, SHARED_BLOCK_ID) !== null
+    const writtenIn = started ? SHARED_BLOCK_ID : HOME_BLOCK_ID
+    const above = this.path(writtenIn, depth + 1)
+    if (above === null) return null
+    this.under.set(id, writtenIn)
+    return [...above, started ? [FILES, 0, id, 0] : [AFTER, 1, id, 0]]
   }
 
   /** `id`'s path under `parent`: the path to the heading it is written under, then its place among what the writer writes there. */

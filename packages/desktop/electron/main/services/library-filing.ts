@@ -35,7 +35,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
-import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, parseOrgLink } from '@aleph/org'
+import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, SHARED_BLOCK_ID, parseOrgLink } from '@aleph/org'
 import { ANCHOR_BLOCK_IDS, OPTIONS_KIND, QUOTE_KIND, generateKeyBetween, type Placement, present, now } from '@aleph/shared'
 import { AppError, type Ctx } from './context.js'
 import { isCalendarBlock } from './calendar-blocks.js'
@@ -195,8 +195,9 @@ export function standIns(db: Database, blockId: string): string[] {
 
 /**
  * A node's places outside the Library: its placements under a live parent,
- * and its stand-ins', other than the Library itself and Favorites (a pin is a
- * bookmark). `exceptPlacementId` leaves one out, to ask what remains;
+ * and its stand-ins', other than the Library itself, Favorites (a pin is a
+ * bookmark) and the Shared node (the home of a node shared with other
+ * people, as the Library is a filed node's). `exceptPlacementId` leaves one out, to ask what remains;
  * `withStandIns: false` counts the node's own placements only.
  */
 export function placesOutsideLibrary(
@@ -211,7 +212,7 @@ export function placesOutsideLibrary(
   for (const id of withStandIns ? [blockId, ...standIns(db, blockId)] : [blockId]) {
     for (const p of parentsOf.all(id) as Array<{ id: string; parent_id: string | null }>) {
       if (p.id === exceptPlacementId || p.parent_id === null) continue
-      if (p.parent_id === LIBRARY_BLOCK_ID || p.parent_id === FAVORITES_BLOCK_ID) continue
+      if (p.parent_id === LIBRARY_BLOCK_ID || p.parent_id === FAVORITES_BLOCK_ID || p.parent_id === SHARED_BLOCK_ID) continue
       if (live.has(p.parent_id)) count += 1
     }
   }
@@ -229,7 +230,7 @@ function hasReferencePlaceOutside(db: Database, blockId: string, live: Liveness)
     'SELECT parent_id FROM placements WHERE block_id = ? AND is_reference = 1 AND parent_id IS NOT NULL',
     PLUCK,
   ).all(blockId) as string[]
-  return parents.some(pid => pid !== LIBRARY_BLOCK_ID && pid !== FAVORITES_BLOCK_ID && live.has(pid))
+  return parents.some(pid => pid !== LIBRARY_BLOCK_ID && pid !== FAVORITES_BLOCK_ID && pid !== SHARED_BLOCK_ID && live.has(pid))
 }
 
 /**

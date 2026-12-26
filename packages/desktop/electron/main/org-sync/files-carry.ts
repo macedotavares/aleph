@@ -3,7 +3,7 @@
 // says it of every block, a save's render of the files it rendered.
 
 import type { Database } from 'better-sqlite3'
-import { ANCHOR_FILE, CALENDAR_DIR, DAYS_BLOCK_ID, LIBRARY_BLOCK_ID } from '@aleph/org'
+import { ANCHOR_FILE, CALENDAR_DIR, DAYS_BLOCK_ID, LIBRARY_BLOCK_ID, SHARED_BLOCK_ID, sharedIdOf } from '@aleph/org'
 import { dateOfId, present, yearOfId } from '@aleph/shared'
 import { EmptyDates } from './empty-dates.js'
 import { IndexFiles } from './file-scope.js'
@@ -57,6 +57,11 @@ export class FilesCarry {
     // The Calendar and the Library stand with no file of their own, and a
     // year whose file says nothing while a month of it stands (EA12c).
     if (id === DAYS_BLOCK_ID || id === LIBRARY_BLOCK_ID) return true
+    // The Shared node stands with no file of its own while a node under it is in its file: the join makes it then.
+    if (id === SHARED_BLOCK_ID) {
+      const nodes = statement(this.db, 'SELECT block_id FROM placements WHERE parent_id = ?', { pluck: true }).all(id) as string[]
+      return nodes.some((node) => sharedIdOf(this.where.headingFile(node) ?? '') === node && this.inOwnFile(node))
+    }
     if (yearOfId(id) !== null && !this.inOwnFile(id)) {
       const months = statement(this.db, 'SELECT block_id FROM placements WHERE parent_id = ?', { pluck: true }).all(id) as string[]
       return months.some((month) => this.has(month))

@@ -5,6 +5,7 @@
 //   calendar/2026.org      a year's own lines
 //   calendar/2026-10.org   a month: its own lines, its days
 //   library/2026-10.org    the Library's pages made that month
+//   shared/<id>.org        a node shared with other people, and its rows
 //
 // Each of Root's anchors starts a file named for it, and so does each year
 // and each month of the Calendar. A file named for a node holds the node's
@@ -19,6 +20,12 @@
 // A Library month is no node: it holds the pages whose `:CREATED:` falls in
 // it, at level 1. The folder is Root, which no file holds: the join makes it
 // with its fixed id and Home's creation time.
+// A node shared with other people is written in a file named for its id, in
+// `shared/` (docs/plans/shared-node-live.md, D8): its own lines at the top, its
+// rows as level-1 headings, and a link line at each place it has in the
+// outline. Being in `shared/` is the mark (D9): the file is plain Org. The
+// join hangs each one under the Shared node, which is quiet and has no file
+// of its own: the join makes it while the folder holds a shared file.
 //
 // `serializeFolder` (./serialize.ts) writes the index's tree cut into these
 // files; `joinFolder` puts them back into the one text a load reads, each
@@ -39,6 +46,8 @@ import {
   PROPERTIES_BLOCK_ID,
   PROPERTIES_KIND,
   ROOT_BLOCK_ID,
+  SHARED_BLOCK_ID,
+  SHARED_LABEL,
   TAGS_BLOCK_ID,
 } from './types.js'
 
@@ -60,6 +69,8 @@ export const ANCHOR_FILE: ReadonlyMap<string, string> = new Map(ANCHOR_FILES)
 /** The folders the layout writes in, beside the workspace's own. */
 export const CALENDAR_DIR = 'calendar'
 export const LIBRARY_DIR = 'library'
+/** The folder of the nodes shared with other people, a file each. */
+export const SHARED_DIR = 'shared'
 
 const pad = (n: number): string => String(n).padStart(2, '0')
 
@@ -84,6 +95,31 @@ export function libraryFile(createdAt: number, zone: string): string {
   return `${LIBRARY_DIR}/${at.y}-${pad(at.m)}.org`
 }
 
+/** A shared node's file, named for its id. */
+export function sharedFile(id: string): string {
+  return `${SHARED_DIR}/${id}.org`
+}
+
+/** An id that names a shared node's file: a UUID in lowercase, as `newBlockId` writes one. */
+const SHARED_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u
+
+/**
+ * Whether a node with this id can start a file in `shared/`. An id written
+ * by hand in another form names no file there: on a file system that folds
+ * case, two ids could name one file, and a path inside the id would leave
+ * the folder.
+ */
+export function startsSharedFile(id: string): boolean {
+  return SHARED_ID.test(id)
+}
+
+/** The id of the node a path in `shared/` is named for; null for any other path. */
+export function sharedIdOf(path: string): string | null {
+  if (!path.startsWith(`${SHARED_DIR}/`) || !path.endsWith('.org')) return null
+  const id = path.slice(SHARED_DIR.length + 1, -'.org'.length)
+  return startsSharedFile(id) ? id : null
+}
+
 const YEAR_FILE = /^calendar\/(\d{4})\.org$/u
 const MONTH_FILE = /^calendar\/(\d{4})-(\d{2})\.org$/u
 const LIBRARY_FILE = /^library\/(-?\d+)-(\d{2})\.org$/u
@@ -104,32 +140,39 @@ export function namedByLayout(path: string): boolean {
     ANCHOR_FILES.some(([, p]) => p === path) ||
     YEAR_FILE.test(path) ||
     readMonth(MONTH_FILE.exec(path)) !== null ||
-    readMonth(LIBRARY_FILE.exec(path)) !== null
+    readMonth(LIBRARY_FILE.exec(path)) !== null ||
+    sharedIdOf(path) !== null
   )
 }
 
 // --- a node's own lines at the top of its file ------------------------------------
 
 /**
- * Whether a node's times say nothing (EA12c): the Calendar and the Library,
- * whose ids are fixed, and a year, whose id is its date's. The writer
+ * Whether a node's times say nothing (EA12c): the Calendar, the Library and
+ * the Shared node, whose ids are fixed, and a year, whose id is its date's. The writer
  * writes them no times, and a load dates them itself. A month and a day
  * write none either, the writer telling them by where they stand or by
  * their date ids (docs/plans/leaner-files.md, `renderBlock`).
  */
 export function isQuietNode(id: string): boolean {
-  return id === DAYS_BLOCK_ID || id === LIBRARY_BLOCK_ID || yearOfId(id) !== null
+  return id === DAYS_BLOCK_ID || id === LIBRARY_BLOCK_ID || id === SHARED_BLOCK_ID || yearOfId(id) !== null
 }
 
 /**
  * The top a quiet node's file would hold if it said nothing: the drawer with
  * its id, and its title. A file that holds this alone isn't written, and the
  * join makes it where the file is missing. Null for any other node. A
- * month's file is never quiet: written, it holds its days.
+ * month's file is never quiet: written, it holds its days. The Shared node
+ * has no file at all: the join makes it with this top while the folder holds
+ * a shared node's file.
  */
 export function quietTop(id: string): string | null {
   const year = yearOfId(id)
-  const title = year !== null ? String(year) : id === DAYS_BLOCK_ID || id === LIBRARY_BLOCK_ID ? ANCHOR_LABELS[id] : undefined
+  const title =
+    year !== null ? String(year)
+    : id === SHARED_BLOCK_ID ? SHARED_LABEL
+    : id === DAYS_BLOCK_ID || id === LIBRARY_BLOCK_ID ? ANCHOR_LABELS[id]
+    : undefined
   return title === undefined ? null : `:PROPERTIES:\n:ID: ${id}\n:END:\n#+title: ${title}\n`
 }
 
@@ -306,9 +349,25 @@ function calendarFiles(paths: Iterable<string>): {
 }
 
 /**
+ * The shared nodes' files at `paths`, each joined by `node` at level 3 under
+ * the Shared node, which is made only while the folder holds one.
+ */
+function joinShared(
+  paths: readonly string[],
+  take: (path: string) => string | undefined,
+  node: (text: string | undefined, level: number, title: string, anchorId: string | null, under?: () => void) => unknown,
+): void {
+  if (paths.length === 0) return
+  node(undefined, 2, SHARED_LABEL, SHARED_BLOCK_ID, () => {
+    for (const path of paths) node(take(path), 3, '', sharedIdOf(path))
+  })
+}
+
+/**
  * The folder's files, by their paths inside it, as the one text a load
  * reads: Root, then each anchor's file with the files under it, every
- * heading at its depth under Root.
+ * heading at its depth under Root. The shared nodes' files come last, in
+ * the order of their ids, under the Shared node.
  */
 export function joinFolder(files: ReadonlyMap<string, string>): JoinedFolder {
   const out: string[] = []
@@ -367,6 +426,11 @@ export function joinFolder(files: ReadonlyMap<string, string>): JoinedFolder {
       node(text, 2, title, id)
     }
   }
+
+  // The nodes shared with other people, each a file, under the Shared node,
+  // which stands while the folder holds one. A file with no drawer takes
+  // the id its path names.
+  joinShared([...files.keys()].filter(path => sharedIdOf(path) !== null).sort(), take, node)
 
   for (const path of [...files.keys()].sort()) if (!used.has(path)) leftOut.push(path)
   return { text: out.join(''), leftOut }
@@ -434,12 +498,28 @@ function headingsOf(lines: readonly string[], zone: string): Heading[] {
 }
 
 /**
+ * The Shared node's children, each cut into the file its id names by `put`.
+ * What can start no file there (an id that names none, a second heading of
+ * one id, a placement line) is handed back, for Home's end.
+ */
+function sharedStrays(children: readonly Heading[], has: (path: string) => boolean, put: (child: Heading, path: string) => void): Heading[] {
+  const strays: Heading[] = []
+  for (const child of children) {
+    const path = child.id !== null && startsSharedFile(child.id) ? sharedFile(child.id) : null
+    if (path === null || has(path)) strays.push(child)
+    else put(child, path)
+  }
+  return strays
+}
+
+/**
  * The one text cut into the folder's files: `joinFolder`'s inverse for a
  * text in the shape the writer writes whole, Root at level 1 and its
  * anchors under it, known by their ids: a new workspace's first files, a
  * merge's result, and the workspaces tests and the e2e harness write. A
  * Library page with no `:CREATED:` goes in `now`'s month, as the load dates
- * it; each month in the workspace's home zone, `zone`.
+ * it; each month in the workspace's home zone, `zone`. Each node under the
+ * Shared node goes in its own file, and the Shared node's heading in none.
  */
 export function splitText(text: string, zone: string, now: number = clockNow()): Map<string, string> {
   const lines = text.split('\n')
@@ -486,6 +566,10 @@ export function splitText(text: string, zone: string, now: number = clockNow()):
   for (let i = 0; i < root.at; i++) preamble.push(line(i))
   const strays: Heading[] = [...roots.slice(1)]
   for (const anchor of root.children) {
+    if (anchor.id === SHARED_BLOCK_ID) {
+      strays.push(...sharedStrays(anchor.children, path => files.has(path), (child, path) => { node(child, path) }))
+      continue
+    }
     const path = anchor.id === null ? undefined : ANCHOR_FILE.get(anchor.id)
     if (path === undefined || files.has(path)) {
       strays.push(anchor)

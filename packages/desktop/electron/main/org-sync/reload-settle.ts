@@ -29,6 +29,7 @@ import {
   type TreeLookups,
 } from './load.js'
 import { type ReadScope, NeedFiles, type Read } from './reload-types.js'
+import { fillSharedBlocks } from './shared-blocks.js'
 
 /**
  * What a step holds of a long pass (EA15b part 4b): a slice is as long as its
@@ -178,6 +179,9 @@ export function* settleSteps(db: Database, now: number, opts: Pick<LoadOptions, 
   }
   yield
 
+  // 4b: the blocks the shared nodes' files hold, as the headings written left them (./shared-blocks.ts): pass 5
+  // makes no node for a link one of them holds.
+  fillSharedBlocks(db)
   // 5, 6: a block named with no heading gets a row, in the order a load
   // meets its first link; one nothing names any more goes.
   const stubs = yield* settleNamedSteps(db, now, a, inOrder([...linksIn(db, written), ...t.went, ...t.named]), t.scope, t.names)
@@ -286,6 +290,8 @@ export function* settleSteps(db: Database, now: number, opts: Pick<LoadOptions, 
   if (nearTrash) settleTrashHeld(db)
 
   seedIfNeeded(db)
+  // 17: the shared nodes' blocks again, as the passes left the places.
+  fillSharedBlocks(db)
 }
 
 /** A block and every block placed under it, at any depth. */
@@ -418,7 +424,9 @@ function askFiledTogether(db: Database, outside: FiledOutside | null): void {
 function stubLabels(db: Database, a: Read, scope: ReadScope | undefined, names: ReadonlyMap<string, string>) {
   const linkers = statement(
     db,
-    "SELECT l.source_id FROM block_links l JOIN blocks b ON b.id = l.source_id WHERE l.target = ? AND l.kind = 'id' AND l.source_kind = 'block' AND l.source_id NOT IN (SELECT block_id FROM trash) AND (b.kind IS NULL OR b.kind != ?)",
+    "SELECT l.source_id FROM block_links l JOIN blocks b ON b.id = l.source_id WHERE l.target = ? AND l.kind = 'id' AND l.source_kind = 'block' AND l.source_id NOT IN (SELECT block_id FROM trash) AND (b.kind IS NULL OR b.kind != ?) " +
+      // A link a shared node's file holds makes no node (docs/plans/shared-node-live.md, D10).
+      'AND l.source_id NOT IN (SELECT block_id FROM shared_blocks)',
     { pluck: true },
   )
   const content = statement(db, 'SELECT content FROM blocks WHERE id = ?', { pluck: true })

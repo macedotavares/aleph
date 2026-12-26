@@ -34,6 +34,7 @@ import { ensureTagColors } from './tag-colors.js'
 import { writeBox, applyBoxToFields, syncBoxesFromValueBlock } from './tag-tasks.js'
 import { storedFormulaText, storedRowText } from './formula-text.js'
 import { isBuilding, typedAsKept } from './built-rows.js'
+import { assertNotShared, assertNotUnderShared, assertSharedTextMayChange } from './shared-guard.js'
 
 /**
  * Set a block's note (O6): plain text, stored as the file will hold it
@@ -49,6 +50,7 @@ export function setBlockNote(
   /** The time the window wrote it, a merge at the key (P4). */
   at?: number,
 ): string {
+  assertNotShared(ctx, [id])
   const { db } = ctx
   const normalized = normalizeNote(note)
   const exists = pluckGet<number>(db, 'SELECT COUNT(*) FROM blocks WHERE id = ?', id) ?? 0
@@ -87,6 +89,7 @@ export function setTaskState(
   /** The time the window ticked it, a tick at the key (P4). */
   at?: number,
 ): TaskStateChange {
+  assertNotShared(ctx, [id])
   const { db } = ctx
   if (state !== null && state !== 'todo' && state !== 'done') {
     throw AppError.invalidInput(`unknown task state: ${String(state)}`)
@@ -179,6 +182,7 @@ export function createBlock(
    */
   given: { id?: string; created?: number; placementId?: string; at?: number; origin?: string; after?: string; before?: string } = {},
 ): BlockWithPlacement {
+  assertNotUnderShared(ctx, requestedParentId)
   const { db } = ctx
   const content = rawContent.trimEnd()
 
@@ -261,6 +265,7 @@ export function updateBlock(
    */
   { labels = 'now', at, origin, kindBefore }: { labels?: 'now' | 'later' | 'keep'; at?: number; origin?: string | null; kindBefore?: string | null } = {},
 ): Block {
+  assertSharedTextMayChange(ctx, id, blockType)
   const { db } = ctx
   const now = at ?? clockNow()
 

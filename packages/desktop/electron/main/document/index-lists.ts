@@ -114,7 +114,8 @@ export class IndexLists {
       this.kept.clear()
       return this.whole(parent)
     }
-    if (parent === DOCUMENT_ROOTS || this.reader.listLevel(parent) !== null) {
+    // The roots', a calendar level's and a shared node's block's are read whole: each leaves out what no feed names.
+    if (parent === DOCUMENT_ROOTS || this.reader.listLevel(parent) !== null || this.reader.inSharedNode(parent)) {
       if (this.kept.has(parent)) this.forget(parent)
       return this.whole(parent)
     }
