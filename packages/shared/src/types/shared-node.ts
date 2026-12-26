@@ -315,9 +315,11 @@ export interface SharedNodeOpen {
  * node's key is recovered through it (D23). `no-name`: the person has given
  * no name for others to see. `no-workspace`: no workspace is open.
  * `no-relay`: no relay's address is set, or it isn't one the app connects to
- * (D40). `not-found`, `not-shareable`, `already-shared`, `not-shared` and
- * `not-owner` are about the node named. `bad-link`: the text is no invitation
- * link. `already-member`: this person is in that node already, or asked to be.
+ * (D40). `unreachable`: the relay didn't welcome this computer in time, so
+ * the node was left unshared. `not-found`, `not-shareable`, `already-shared`,
+ * `not-shared` and `not-owner` are about the node named. `bad-link`: the text
+ * is no invitation link. `already-member`: this person is in that node
+ * already, or asked to be.
  */
 export type SharingFailure =
   | 'off'
@@ -326,6 +328,7 @@ export type SharingFailure =
   | 'no-name'
   | 'no-workspace'
   | 'no-relay'
+  | 'unreachable'
   | 'not-found'
   | 'not-shareable'
   | 'already-shared'

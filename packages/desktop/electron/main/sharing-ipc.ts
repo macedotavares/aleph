@@ -132,6 +132,20 @@ function register(options: SharingStart): void {
   act('sharing:set-name', (s, [name]) => s.setName(String(name)))
   act('sharing:set-relay', (_s, [url]) => Promise.resolve(setRelay(options, url)))
   route<SharedNodeDetails[]>('sharing:nodes', [], async (s) => withNames(s, await s.nodes()))
+  route<SharingResult<{ online: boolean }>>(
+    'sharing:reach',
+    UNAVAILABLE,
+    async (s, _args, caller) => {
+      const reached = await s.reach(caller.sender.id)
+      if (reached.ok) releaseWhenGone(s, caller)
+      return reached
+    },
+    FAILED,
+  )
+  route<null>('sharing:unreach', null, (s, _args, caller) => {
+    s.unreach(caller.sender.id)
+    return null
+  })
   act('sharing:share', (s, [node]) => s.share(String(node)))
   act<{ link: string; invitation: SharedInvitation }>('sharing:invite', (s, [node]) => s.invite(String(node)))
   act('sharing:cancel-invite', (s, [node, invitation]) => s.cancelInvite(String(node), String(invitation)))

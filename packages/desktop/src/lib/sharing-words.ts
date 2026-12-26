@@ -69,7 +69,8 @@ export const joinedToast = (name: string, owner: string | undefined): string =>
 /** Why sharing a node, or making its link, didn't happen; null where the window says it otherwise, or there is nothing to say. */
 export function shareFailure(reason: SharingFailure, step: 'name' | 'share' | 'invite' | 'cancel'): string | null {
   // A share of many nodes the person stopped: its status line says that nothing changed.
-  if ((reason as string) === 'cancelled' || reason === 'sheet-unconfirmed') return null
+  // The window's own line says the relay can't be reached, and the node stayed unshared.
+  if ((reason as string) === 'cancelled' || reason === 'sheet-unconfirmed' || reason === 'unreachable') return null
   if (reason === 'not-shareable') return 'This node can’t be shared.'
   if (reason === 'not-found') return step === 'cancel' ? 'That invitation was used or cancelled already.' : 'This node is no longer here.'
   if (reason === 'already-shared') return 'This node is inside a shared node.'

@@ -95,6 +95,10 @@ export interface ShareBridge {
   setRelay(url: string): Promise<SharingResult>
   /** Every shared node this computer holds, with its members and invitations. */
   details(): Promise<SharedNodeDetails[]>
+  /** Whether the relay new nodes go through answers now, asked before a node is first shared; `changed` follows when that changes. */
+  reach(): Promise<SharingResult<{ online: boolean }>>
+  /** The window no longer asks whether the relay answers. */
+  unreach(): void
   share(node: string): Promise<SharingResult>
   /** A new invitation link: the answer is the one place the link is. */
   invite(node: string): Promise<SharingResult<{ link: string; invitation: SharedInvitation }>>
@@ -116,6 +120,10 @@ export const shareIpc: ShareBridge = {
   setName: async (name) => (await bridgeOrNone()?.sharingSetName(name)) ?? OFF,
   setRelay: async (url) => (await bridgeOrNone()?.sharingSetRelay(url)) ?? OFF,
   details: async () => (await bridgeOrNone()?.sharingNodes()) ?? [],
+  reach: async () => (await bridgeOrNone()?.sharingReach()) ?? OFF,
+  unreach: () => {
+    void bridgeOrNone()?.sharingUnreach()
+  },
   share: async (node) => (await bridgeOrNone()?.sharingShare(node)) ?? OFF,
   invite: async (node) => (await bridgeOrNone()?.sharingInvite(node)) ?? OFF,
   cancelInvite: async (node, invitation) => (await bridgeOrNone()?.sharingCancelInvite(node, invitation)) ?? OFF,

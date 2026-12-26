@@ -53,6 +53,8 @@ function fakeSharing(view: IdentityView = READY_VIEW) {
     joins: [] as SharedJoin[],
     answers: {} as { share?: SharingResult; join?: SharingResult },
     calls: [] as Array<[string, ...unknown[]]>,
+    /** The questions whether the relay answers, apart from the calls that change something. */
+    asked: [] as string[],
     emit: () => {
       for (const listener of listeners) listener()
     },
@@ -76,6 +78,14 @@ function fakeSharing(view: IdentityView = READY_VIEW) {
     },
     sharingProfile: () => Promise.resolve({ ready: true, name: fake.name, relay: fake.relay }),
     sharingNodes: () => Promise.resolve(fake.nodes),
+    sharingReach: () => {
+      fake.asked.push('reach')
+      return Promise.resolve(fake.relay === null ? { ok: false, reason: 'no-relay' } : { ok: true, online: fake.reachable })
+    },
+    sharingUnreach: () => {
+      fake.asked.push('unreach')
+      return Promise.resolve(null)
+    },
     sharingJoins: () => Promise.resolve(fake.joins),
     sharingSetName: (name: string) => {
       call('setName', name)
@@ -266,18 +276,36 @@ describe('Share…', () => {
     expect(button('Copy invitation link')).toHaveProperty('disabled', false)
   })
 
-  it('makes no link for a node shared while the relay is out of reach, and says why', async () => {
+  it('shares nothing while the relay can’t be reached, says why, and shares once it answers', async () => {
     const fake = fakeSharing()
     fake.reachable = false
     await show(shareTrip)
+    expect(button('Copy invitation link')).toHaveProperty('disabled', true)
     fireEvent.click(button('Copy invitation link'))
-    // The share's answer draws at the end of this wait, which starts the line's delay.
-    await wait(20)
     await wait(1100)
     expect(screen.getByText(UNREACHABLE)).toBeTruthy()
-    expect(button('Copy invitation link')).toHaveProperty('disabled', true)
-    expect(fake.calls).toEqual([['share', NODE]])
-    expect(written).not.toHaveBeenCalled()
+    expect(fake.calls).toEqual([])
+    // The relay answers: the window hears it, and the first link shares the node.
+    fake.reachable = true
+    act(fake.emit)
+    await settle()
+    expect(screen.queryByText(UNREACHABLE)).toBeNull()
+    fireEvent.click(button('Copy invitation link'))
+    await wait(20)
+    expect(fake.calls).toEqual([
+      ['share', NODE],
+      ['invite', NODE],
+    ])
+    expect(written).toHaveBeenCalledWith(LINK)
+  })
+
+  it('stops asking whether the relay answers once the window closes', async () => {
+    const fake = fakeSharing()
+    await show(shareTrip)
+    expect(fake.asked).toContain('reach')
+    act(closeSharingDialog)
+    await settle()
+    expect(fake.asked.at(-1)).toBe('unreach')
   })
 
   it('asks for the recovery sheet’s check first', async () => {

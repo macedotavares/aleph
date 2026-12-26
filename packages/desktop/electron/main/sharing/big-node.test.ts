@@ -264,9 +264,15 @@ describe('a node of many rows, shared', () => {
     hosts.push(jobs)
     const owner = computer({ text: planOf(rows), jobs, line: lineOf().line, from: 100 })
     const joiner = computer({ text: EMPTY_WORKSPACE, who: 'bea' })
-    // Shared with no line to the relay: the owner types before any record left, so the document is past the job's snapshot when the checkpoint is due.
+    // The line drops once the relay has answered and the share has started: the owner types before any record left, so the document is past the job's snapshot when the checkpoint is due.
+    const shared = owner.service.share(PLAN)
+    await until('the relay answers', async () => {
+      const reached = await owner.service.reach(9)
+      return reached.ok && reached.online
+    })
     owner.offline()
-    expect(await owner.service.share(PLAN)).toEqual({ ok: true })
+    owner.service.unreach(9)
+    expect(await shared).toEqual({ ok: true })
     const window = owner.window(PLAN)
     window.type(rowId(2), 0, 'Typed before: ')
     await owner.service.idle()

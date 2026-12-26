@@ -96,6 +96,11 @@ export class Joins {
     return kept.answer === undefined && !this.ended(kept)
   }
 
+  /** Whether a request that still waits goes through the relay at `relay`. */
+  uses(relay: string): boolean {
+    return this.kept.some((kept) => kept.relay === relay && this.waits(kept))
+  }
+
   /** Whether a request for `room` waits. */
   has(room: PublicKeyHex): boolean {
     return this.kept.some((kept) => kept.room === room)

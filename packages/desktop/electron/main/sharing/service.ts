@@ -78,6 +78,16 @@ export interface SharingDeps {
 /** How long the removals this computer knows are read once for. */
 const REMOVALS_MS = 10_000
 
+/** How long a share waits for the relay to welcome this computer before it leaves the node unshared. */
+const REACH_MS = 4000
+
+/** This computer's line to one relay, what the relay said its limits are, and who waits for its welcome. */
+interface HeldClient {
+  client: RelayClient
+  limits: RelayLimits | null
+  welcomed: Set<() => void>
+}
+
 const timer: Wait = (ms, then) => {
   const handle = setTimeout(then, ms)
   return () => {
@@ -99,7 +109,9 @@ const off = <T>(reason: 'off' | 'no-identity' | 'no-workspace'): SharingResult<T
 
 export class SharingService {
   private attached: Attached | null = null
-  private readonly clients = new Map<string, { client: RelayClient; limits: RelayLimits | null }>()
+  private readonly clients = new Map<string, HeldClient>()
+  /** The windows that asked whether the relay new nodes go through answers (`reach`). */
+  private readonly probing = new Set<number>()
   private settling: Promise<void> = Promise.resolve()
   private removals: { at: number; known: ReturnType<Actor['removalsFor']> } | null = null
   private cancelTouched: (() => void) | null = null
@@ -330,8 +342,9 @@ export class SharingService {
   private client(relay: string): RelayClient {
     const had = this.clients.get(relay)
     if (had !== undefined) return had.client
-    const held: { client: RelayClient; limits: RelayLimits | null } = {
+    const held: HeldClient = {
       limits: null,
+      welcomed: new Set(),
       client: relayClient({
         url: relay,
         ...(this.deps.dial === undefined ? {} : { dial: this.deps.dial }),
@@ -342,6 +355,7 @@ export class SharingService {
         },
         up: (limits) => {
           held.limits = limits
+          for (const then of [...held.welcomed]) then()
           for (const node of this.attached?.nodes.values() ?? []) if (node.state.relay === relay) pump(node)
           this.deps.emit({ kind: 'changed' })
         },
@@ -352,6 +366,42 @@ export class SharingService {
     }
     this.clients.set(relay, held)
     return held.client
+  }
+
+  /** Whether the relay at `relay` welcomes this computer within `REACH_MS`: at once when its line is up. */
+  private reached(relay: string): Promise<boolean> {
+    const client = this.client(relay)
+    client.start()
+    if (client.online) return Promise.resolve(true)
+    const held = this.clients.get(relay)
+    if (held === undefined) return Promise.resolve(false)
+    return new Promise((resolve) => {
+      const done = (answer: boolean): void => {
+        held.welcomed.delete(welcomed)
+        cancel()
+        resolve(answer)
+      }
+      const welcomed = (): void => {
+        done(true)
+      }
+      held.welcomed.add(welcomed)
+      const cancel = this.wait(REACH_MS, () => {
+        done(client.online)
+      })
+    })
+  }
+
+  /** Stops the line to `relay` when no live node, no request to join and no window's question uses it. */
+  private dropUnused(relay: string): void {
+    const attached = this.attached
+    const used =
+      this.probing.size > 0 ||
+      [...(attached?.nodes.values() ?? [])].some((node) => node.state.relay === relay) ||
+      attached?.joins.uses(relay) === true ||
+      this.sharing.size > 0
+    if (used) return
+    this.clients.get(relay)?.client.stop()
+    this.clients.delete(relay)
   }
 
   private nodeOfRoom(room: string | undefined): LiveNode | null {
@@ -430,6 +480,11 @@ export class SharingService {
     if (relay === null || !isRelayUrl(relay)) return { ok: false, reason: 'no-relay' }
     if (!holdsBlock(ctx.db, nodeId)) return { ok: false, reason: 'not-found' }
     if (sharedNodeOf(ctx.db, nodeId) !== null) return { ok: false, reason: 'already-shared' }
+    // A node is shared only once its relay answers: one shared while it can't would have no link to give.
+    if (!(await this.reached(relay))) {
+      this.dropUnused(relay)
+      return { ok: false, reason: 'unreachable' }
+    }
     let dir: string
     try {
       dir = nodeDir(attached.indexDir, nodeId)
@@ -519,6 +574,30 @@ export class SharingService {
     return { ok: true }
   }
 
+  /**
+   * Whether the relay new nodes are shared through answers now, for a window
+   * that shows a node not shared yet: the line to it is opened and kept while
+   * any window asks, and the window hears `changed` when it comes up or goes
+   * down. No room is opened and no node changes.
+   */
+  async reach(windowId: number): Promise<SharingResult<{ online: boolean }>> {
+    const ready = await this.ready()
+    if (!ready.ok) return ready
+    const relay = this.deps.relayUrl()
+    if (relay === null || !isRelayUrl(relay)) return { ok: false, reason: 'no-relay' }
+    this.probing.add(windowId)
+    const client = this.client(relay)
+    client.start()
+    return { ok: true, online: client.online }
+  }
+
+  /** A window no longer asks whether the relay answers: the line goes when nothing else uses it. */
+  unreach(windowId: number): void {
+    if (!this.probing.delete(windowId)) return
+    const relay = this.deps.relayUrl()
+    if (relay !== null) this.dropUnused(relay)
+  }
+
   /** The requests to join that wait for their owners. */
   async joins(): Promise<SharedJoin[]> {
     const ready = await this.ready()
@@ -572,6 +651,7 @@ export class SharingService {
   /** A window stopped showing `nodeId`, or every node when none is named: it closed, or it reloaded. */
   release(windowId: number, nodeId?: string): void {
     for (const node of this.attached?.nodes.values() ?? []) if (nodeId === undefined || node.id === nodeId) node.windows.delete(windowId)
+    if (nodeId === undefined) this.unreach(windowId)
   }
 
   /**

@@ -2,7 +2,9 @@
 // (docs/plans/shared-node.md, step 9): the person's name, the members and
 // their invitations, why the link can't be made yet, and copying one. A node
 // is shared by the first link asked for, never by opening the window, since
-// SN1 has no way to stop sharing.
+// SN1 has no way to stop sharing. Before that first link the window asks
+// whether the relay answers, which opens no room, so the button stays off and
+// the node unshared while it doesn't.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { flattenOrgLabel } from '@aleph/org'
@@ -88,13 +90,23 @@ function useShareFacts(nodeId: string) {
   const [profile, setProfile] = useState<SharingProfile | null>(null)
   const [details, setDetails] = useState<SharedNodeDetails | null | undefined>(undefined)
   const [name, setName] = useState<string | null>(null)
+  /** Whether the relay new nodes go through answers, asked while the node isn't shared; null before an answer, or with none to give. */
+  const [reachable, setReachable] = useState<boolean | null>(null)
   const alive = useRef(true)
+  const asked = useRef(false)
 
   const refresh = useCallback(async () => {
     const [nextProfile, nextDetails] = await Promise.all([shareIpc.profile(), detailsOf(nodeId)])
+    let reach: boolean | null = null
+    if (nextDetails === null) {
+      asked.current = true
+      const answer = await shareIpc.reach()
+      reach = answer.ok ? answer.online : null
+    }
     if (!alive.current) return
     setProfile(nextProfile)
     setDetails(nextDetails)
+    setReachable(reach)
   }, [nodeId])
 
   useEffect(() => {
@@ -106,6 +118,7 @@ function useShareFacts(nodeId: string) {
     return () => {
       alive.current = false
       stop()
+      if (asked.current) shareIpc.unreach()
     }
   }, [nodeId, refresh])
   // The profile says whether this computer can sign, which the identity's view changes.
@@ -113,12 +126,16 @@ function useShareFacts(nodeId: string) {
     void refresh()
   }, [refresh, identity])
 
-  return { identity, profile, details, name, refresh, alive }
+  return { identity, profile, details, name, reachable, refresh, alive }
 }
 
-/** Whether a shared node's relay is out of reach now, and whether for long enough to say it. */
-function useRelayDown(details: SharedNodeDetails | null | undefined) {
-  const down = details !== null && details !== undefined && !(details.online && details.opened)
+/**
+ * Whether the relay is out of reach now, and whether for long enough to say it: a shared node's
+ * line, or, before the node is shared, the answer to whether the relay new nodes go through answers.
+ */
+function useRelayDown(details: SharedNodeDetails | null | undefined, profile: SharingProfile | null, reachable: boolean | null) {
+  const down =
+    details === undefined ? false : details === null ? profile !== null && profile.relay !== null && reachable !== true : !(details.online && details.opened)
   const [lasting, setLasting] = useState(false)
   useEffect(() => {
     if (!down) {
@@ -153,7 +170,8 @@ function standing(identity: IdentityView, profile: SharingProfile | null, node: 
   const blocker = identityLine(identity, 'share')
   const noRelay = node === null && profile !== null && profile.relay === null
   const stopped = blocker !== null || noRelay
-  const reach = node !== null && downForLong ? unreachableLine(node.relay) : null
+  const address = node?.relay ?? profile?.relay ?? null
+  const reach = downForLong && address !== null ? unreachableLine(address) : null
   // Asked only of someone who can share now: a name typed under a line that stops the share goes nowhere.
   const needsName = !stopped && profile !== null && profile.name === null
   return { owner: true, stopped, line: blocker ?? (noRelay ? NO_RELAY_LINE : reach), needsName }
@@ -193,8 +211,8 @@ async function copyLink(nodeId: string, newName: string | null, refresh: () => P
 }
 
 export function useShareDialog(nodeId: string): ShareWindow {
-  const { identity, profile, details, name, refresh, alive } = useShareFacts(nodeId)
-  const relay = useRelayDown(details)
+  const { identity, profile, details, name, reachable, refresh, alive } = useShareFacts(nodeId)
+  const relay = useRelayDown(details, profile, reachable)
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
 

@@ -109,6 +109,8 @@ const CHANNELS: Record<string, { args: unknown[]; off: unknown }> = {
   'sharing:set-name': { args: ['Ana Lima'], off: { ok: false, reason: 'off' } },
   'sharing:set-relay': { args: ['wss://relay.example'], off: { ok: false, reason: 'off' } },
   'sharing:nodes': { args: [], off: [] },
+  'sharing:reach': { args: [], off: { ok: false, reason: 'off' } },
+  'sharing:unreach': { args: [], off: null },
   'sharing:share': { args: [TRIP], off: { ok: false, reason: 'off' } },
   'sharing:invite': { args: [TRIP], off: { ok: false, reason: 'off' } },
   'sharing:cancel-invite': { args: [TRIP, 'ab'.repeat(16)], off: { ok: false, reason: 'off' } },
