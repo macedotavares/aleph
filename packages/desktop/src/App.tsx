@@ -73,8 +73,8 @@ import { features as currentFeatures, useFeatures } from './lib/features.js'
 import { TrashView } from './components/TrashView.js'
 import { WeekReviewPage } from './components/WeekReviewPage.js'
 import { ConnectTool } from './components/ConnectTool.js'
-import { SortOffDialog } from './components/SortOffDialog.js'
-import { TagJoinDialog } from './components/TagJoinDialog.js'
+import { AppDialogs } from './components/AppDialogs.js'
+import { openJoin } from './lib/sharing-dialogs.js'
 import { SectionIcon } from './components/SectionIcon.js'
 import { isModKey } from './lib/keys.js'
 import { CommandPalette } from './components/CommandPalette.js'
@@ -662,6 +662,7 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
     void takeOpenUrl().then((url) => {
       const blockId = url === null ? null : parseBlockUrl(url)
       if (blockId !== null) open(blockId)
+      else if (url !== null) openJoin(url) // The other link kept for a window: an invitation.
     })
     return off
   }, [jumpToBlock])
@@ -1424,8 +1425,7 @@ function AppShell({ workspacePath, movedFrom }: { workspacePath: string | null; 
           />
         )}
         {palette !== null && <CommandPalette actions={palette.actions} onClose={closePalette} />}
-        <SortOffDialog />
-        <TagJoinDialog />
+        <AppDialogs />
         <main className="app-main" ref={mainRefs} onScroll={onMainScroll}>
           <div className="app-main-inner">
             <MainContent mainEl={mainEl} />

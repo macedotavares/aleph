@@ -5,7 +5,16 @@
 // sends go nowhere; outside Electron (a browser page, most tests) there is
 // no bridge, and every call answers the same.
 
-import type { MemberRole, SharedNodePresence, SharedNodeUpdate } from '@aleph/shared'
+import type {
+  MemberRole,
+  SharedInvitation,
+  SharedJoin,
+  SharedNodeDetails,
+  SharedNodePresence,
+  SharedNodeUpdate,
+  SharingProfile,
+  SharingResult,
+} from '@aleph/shared'
 import { bridgeOrNone } from './bridge-or-none.js'
 
 /** What the window's copies of shared nodes talk to: the main process, or a test's stand-in. */
@@ -46,4 +55,46 @@ export const sharedIpc: SharedBridge = {
   onUpdate: (callback) => bridgeOrNone()?.onSharingUpdate(callback) ?? none,
   onPresence: (callback) => bridgeOrNone()?.onSharingPresence(callback) ?? none,
   onChanged: (callback) => bridgeOrNone()?.onSharingChanged(callback) ?? none,
+}
+
+/** What the Share and Join windows and Settings › Sharing ask of the sharing service. */
+export interface ShareBridge {
+  /** This person as sharing sees them, and the relay new nodes go through. */
+  profile(): Promise<SharingProfile>
+  setName(name: string): Promise<SharingResult>
+  /** Sets the relay new nodes go through; '' goes back to the environment's. */
+  setRelay(url: string): Promise<SharingResult>
+  /** Every shared node this computer holds, with its members and invitations. */
+  details(): Promise<SharedNodeDetails[]>
+  share(node: string): Promise<SharingResult>
+  /** A new invitation link: the answer is the one place the link is. */
+  invite(node: string): Promise<SharingResult<{ link: string; invitation: SharedInvitation }>>
+  cancelInvite(node: string, invitation: string): Promise<SharingResult>
+  join(link: string): Promise<SharingResult>
+  /** The requests to join that wait for their owners. */
+  joins(): Promise<SharedJoin[]>
+  dismissJoin(room: string): Promise<void>
+  onChanged(callback: () => void): () => void
+  /** An aleph://join link opened outside the app. */
+  onJoinLink(callback: (link: string) => void): () => void
+}
+
+const OFF: SharingResult<never> = { ok: false, reason: 'off' }
+
+/** The preload bridge's calls for the Share and Join windows. Outside Electron each answers as sharing off does. */
+export const shareIpc: ShareBridge = {
+  profile: async () => (await bridgeOrNone()?.sharingProfile()) ?? { ready: false, name: null, relay: null },
+  setName: async (name) => (await bridgeOrNone()?.sharingSetName(name)) ?? OFF,
+  setRelay: async (url) => (await bridgeOrNone()?.sharingSetRelay(url)) ?? OFF,
+  details: async () => (await bridgeOrNone()?.sharingNodes()) ?? [],
+  share: async (node) => (await bridgeOrNone()?.sharingShare(node)) ?? OFF,
+  invite: async (node) => (await bridgeOrNone()?.sharingInvite(node)) ?? OFF,
+  cancelInvite: async (node, invitation) => (await bridgeOrNone()?.sharingCancelInvite(node, invitation)) ?? OFF,
+  join: async (link) => (await bridgeOrNone()?.sharingJoin(link)) ?? OFF,
+  joins: async () => (await bridgeOrNone()?.sharingJoins()) ?? [],
+  dismissJoin: async (room) => {
+    await bridgeOrNone()?.sharingDismissJoin(room)
+  },
+  onChanged: (callback) => bridgeOrNone()?.onSharingChanged(callback) ?? none,
+  onJoinLink: (callback) => bridgeOrNone()?.onJoinLink(callback) ?? none,
 }

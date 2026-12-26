@@ -1,0 +1,88 @@
+// The words of the Share and Join windows and of what follows them
+// (docs/plans/shared-node.md, step 9), in one place so the windows, the toast
+// and the tests read them alike.
+
+import type { IdentityView, SharingFailure } from '@aleph/shared'
+
+export const SHARE_SENTENCE = 'People you invite see this node and everything under it, and can edit it. They keep a copy if they leave.'
+export const NAME_LABEL = 'Your name, as others see it'
+export const COPY_LABEL = 'Copy invitation link'
+export const COPIED_TOAST = 'Invitation link copied'
+export const INVITATION_LINE = 'Invitation · not used yet'
+export const CANCEL_INVITATION = 'Cancel invitation'
+export const LINK_PLACEHOLDER = 'Paste an invitation link…'
+export const JOIN_PALETTE = 'Join a shared node…'
+export const NO_RELAY_LINE = 'Add a relay in Settings › Sharing before you share.'
+export const BAD_RELAY_LINE = 'Aleph can’t use that address. A relay’s address starts with wss://, or with ws:// on this computer or a .local name.'
+
+/** The title of the Share window: the node by its name, or as "this node" while it has none. */
+export const shareTitle = (name: string): string => `Share ${name === '' ? 'this node' : name}`
+
+/** The relay by its host, as the line names it. */
+function relayHost(relay: string): string {
+  try {
+    return new URL(relay).host
+  } catch {
+    // why: an address the app couldn't read is named as it is written.
+    return relay
+  }
+}
+
+export const unreachableLine = (relay: string): string => `Aleph can’t reach the relay at ${relayHost(relay)}. The link is ready once it does.`
+
+/**
+ * Why this computer's identity can't sign for a share or a join, or null when
+ * it can. A share asks for a checked recovery sheet, since the sheet is how a
+ * node's owner is brought back (D23); a join doesn't.
+ */
+export function identityLine(view: IdentityView, doing: 'share' | 'join'): string | null {
+  const before = doing === 'share' ? 'before you share' : 'before you join'
+  if (!view.available) return null
+  if (view.status === 'none') return `Set up your identity in Settings › Identity ${before}.`
+  if (view.status !== 'ready') return 'Aleph can’t use your key on this computer. Settings › Identity says why.'
+  if (view.keyStore === 'passphrase' && view.locked) return `Unlock your key in Settings › Identity ${before}.`
+  if (doing === 'share' && !view.sheetConfirmed) return 'Check your recovery sheet in Settings › Identity before you share.'
+  return null
+}
+
+/** A member's line: their name, and whether they are you or what they may do. */
+export function memberLine(name: string | undefined, you: boolean, role: 'edit' | 'view'): string {
+  const shown = name ?? 'Someone without a name'
+  if (you) return `${shown} (you)`
+  return `${shown} · ${role === 'edit' ? 'can edit' : 'can view'}`
+}
+
+export const onlyOwnerLine = (name: string | undefined): string => `Only ${name ?? 'its owner'} can invite people.`
+
+export const waitingLine = (inviter: string | undefined): string =>
+  inviter === undefined ? 'Waiting for the other person’s Aleph to answer…' : `Waiting for ${inviter}’s Aleph to answer…`
+
+/** What became of a request nobody will answer. */
+export function endedLine(state: 'used' | 'ended', inviter: string | undefined): string {
+  const ask = `Ask ${inviter ?? 'the person who invited you'} for a new one.`
+  return state === 'used' ? `This invitation was used already. ${ask}` : `This invitation ended after seven days. ${ask}`
+}
+
+export const joinedToast = (name: string, owner: string | undefined): string =>
+  `${name === '' ? 'A shared node' : name} is on today’s page, shared with ${owner ?? 'someone'}`
+
+/** Why sharing a node, or making its link, didn't happen; null where the window says it otherwise, or there is nothing to say. */
+export function shareFailure(reason: SharingFailure, step: 'name' | 'share' | 'invite' | 'cancel'): string | null {
+  // A share of many nodes the person stopped: its status line says that nothing changed.
+  if ((reason as string) === 'cancelled' || reason === 'sheet-unconfirmed') return null
+  if (reason === 'not-shareable') return 'This node can’t be shared.'
+  if (reason === 'not-found') return step === 'cancel' ? 'That invitation was used or cancelled already.' : 'This node is no longer here.'
+  if (reason === 'already-shared') return 'This node is inside a shared node.'
+  if (reason === 'no-relay') return step === 'share' ? NO_RELAY_LINE : null
+  if (step === 'name') return 'Aleph couldn’t keep your name. Try again.'
+  if (step === 'share') return 'Aleph couldn’t share this node. Try again.'
+  if (step === 'invite') return 'Aleph couldn’t make an invitation link. Try again.'
+  return 'Aleph couldn’t cancel the invitation. Try again.'
+}
+
+/** Why a request to join wasn't sent. */
+export function joinFailure(reason: SharingFailure): string {
+  if (reason === 'bad-link') return 'That isn’t an invitation link.'
+  if (reason === 'already-member') return 'You’re in this shared node already.'
+  return 'Aleph couldn’t send your request. Try again.'
+}

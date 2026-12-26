@@ -61,6 +61,8 @@ interface BlockContextMenuProps extends Pick<BlockMenuActions, FromTheBlock> {
   // Open the Graph view focused on this block. Hidden for anchor blocks
   // and transient placeholder rows that have no persistent identity.
   onShowInGraph?: (() => void) | undefined
+  /** Share… (docs/plans/shared-node.md, step 9): omitted where the node can't be shared, and where identity is off. */
+  onShare?: (() => void) | undefined
   // Connect…: the paths from this block to one picked next (TQ1,
   // docs/plans/trail-queries.md). Hidden for anchor blocks and selections.
   onConnect?: (() => void) | undefined
@@ -206,6 +208,7 @@ export function blockMenuLayout(p: EntryProps): BlockMenuLayout {
       add('connect', 'Connect…', p.onConnect)
       add('history', 'History', p.onShowHistory)
       add('copy-link', 'Copy link', p.onCopyLink)
+      add('share', 'Share…', p.onShare)
     }),
     end: groups(
       // The surface's own.

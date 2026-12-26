@@ -59,6 +59,7 @@ export const ACTION_CATALOG: readonly CatalogAction[] = [
   { id: 'row.language', name: 'Language…', group: 'Row' },
   { id: 'row.show-in-graph', name: 'Show in graph', group: 'Row' },
   { id: 'row.history', name: 'History', group: 'Row' },
+  { id: 'row.share', name: 'Share…', group: 'Row' },
   { id: 'row.copy-link', name: 'Copy link', group: 'Row' },
   { id: 'row.delete', name: 'Delete block', group: 'Row' },
   { id: 'text.bold', name: 'Bold', group: 'Text', keys: 'Mod+B' },
@@ -93,6 +94,8 @@ export const ACTION_CATALOG: readonly CatalogAction[] = [
   { id: 'app.sidebar', name: 'Show or hide the sidebar', group: 'App' },
   // No key of its own: the person gives it one (docs/plans/writing-mode.md).
   { id: 'app.writing-mode', name: 'Writing mode', group: 'App' },
+  // Listed where identity is on alone (`ShortcutsSection`), as `row.share` is.
+  { id: 'app.join-shared', name: 'Join a shared node…', group: 'App' },
   { id: 'app.new-tab', name: 'New tab', group: 'App', keys: 'Mod+T', fixed: true },
   { id: 'app.new-window', name: 'New window', group: 'App', keys: 'Mod+Shift+N', fixed: true },
   { id: 'app.select-all', name: 'Select all', group: 'App', keys: 'Mod+A', fixed: true },

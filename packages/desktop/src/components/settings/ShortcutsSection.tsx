@@ -14,6 +14,7 @@ import {
 } from '../../lib/keymap.js'
 import { captureKeyStatus } from '../../lib/ipc.js'
 import { useFeatures } from '../../lib/features.js'
+import { useIdentity } from '../../hooks/useIdentity.js'
 import { actionOff } from '../../lib/sections.js'
 import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
 import { Button } from '../buttons/Button.js'
@@ -37,6 +38,8 @@ import { SYSTEM_NAME, THIS_COMPUTER } from '../../lib/platform.js'
 
 /** The groups with actions keys can be given to: Settings' (`lib/settings-catalog.ts`) take none. */
 const GROUPS = ACTION_GROUPS.filter((g) => ACTION_CATALOG.some((a) => a.group === g))
+/** The actions that need identity: without it nothing is shared. */
+const SHARING_ACTIONS = new Set(['row.share', 'app.join-shared'])
 const nameOf = (id: string) => catalogAction(id)?.name ?? id
 /** The line that says `keys` left the action `took`, or null when they left none. */
 const tookFrom = (keys: string | undefined, took: string | null) =>
@@ -53,6 +56,8 @@ export function ShortcutsSection() {
   // A section off on this computer has no actions here, and the Go to keys
   // close up over the rest (Settings › Features).
   const features = useFeatures()
+  // Sharing's actions are offered where identity is on alone, as the Sharing page is.
+  const sharingOn = useIdentity().available
   const [recordingId, setRecordingId] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const changed = Object.keys(keymap).some((id) => !isGlobalAction(id))
@@ -130,7 +135,7 @@ export function ShortcutsSection() {
             ) : undefined
           }
         >
-          {ACTION_CATALOG.filter((a) => a.group === group && !actionOff(a.id, features)).map((a) => {
+          {ACTION_CATALOG.filter((a) => a.group === group && !actionOff(a.id, features) && (sharingOn || !SHARING_ACTIONS.has(a.id))).map((a) => {
             const own = Object.hasOwn(keymap, a.id)
             const keys = effectiveKeys(a.id)
             const recording = recordingId === a.id

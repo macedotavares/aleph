@@ -1,0 +1,116 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, renderHook } from '@testing-library/react'
+import { ANCHOR_BLOCK_IDS, CONTAINER_KINDS, type IdentityView } from '@aleph/shared'
+import { READY_VIEW } from '../../test-support/identity-bridge.js'
+import { closeSharingDialog, useSharingDialog } from '../lib/sharing-dialogs.js'
+import { identityCalls } from './useIdentity.js'
+import { useBlockMenuActions, type BlockMenuOptions } from './useBlockMenuActions.js'
+import { refreshShareState } from './useShareState.js'
+
+// Where a row's menu and the palette offer "Share…"
+// (docs/plans/shared-node.md, step 9): everywhere identity is on, and nowhere
+// inside a shared node, on a year, a month, a day or an anchor. Ids are invented.
+
+// What the row's hooks answer; `calendar` is undefined while it isn't read.
+const facts = vi.hoisted((): { calendar: boolean | undefined; tag: boolean; definitions: Set<string> } => ({
+  calendar: false,
+  tag: false,
+  definitions: new Set(),
+}))
+vi.mock('../contexts/DataVersion.js', () => ({ useDataVersion: () => ({ bump: () => {} }) }))
+vi.mock('../contexts/NavigationContext.js', () => ({ useNavigationContext: () => ({ navigateToGraphFocused: () => {} }) }))
+vi.mock('../contexts/HistoryContext.js', () => ({ useHistory: () => ({ state: null, openHistory: () => {} }) }))
+vi.mock('../contexts/PropertyDefinitionsContext.js', () => ({ usePropertyDefinitionTypes: () => facts.definitions }))
+vi.mock('../contexts/TagColorsContext.js', () => ({ useTagColorsContext: () => ({ byId: new Map() }) }))
+vi.mock('./usePinnedBlocks.js', () => ({ useIsPinned: () => false }))
+vi.mock('./useTagColors.js', () => ({ useIsTagBlock: () => facts.tag }))
+vi.mock('./useIsCalendarBlock.js', () => ({ useIsCalendarBlock: () => facts.calendar }))
+
+const SHARED = 'ab000000-0000-4000-a000-000000000001'
+const INSIDE = 'ab000000-0000-4000-a000-000000000002'
+const OUTSIDE = 'ab000000-0000-4000-a000-000000000003'
+
+vi.mock('../services/local-data-service.js', () => ({
+  localDataService: {
+    getBlockAncestors: (id: string) => Promise.resolve(id === INSIDE ? [SHARED] : []),
+  },
+}))
+
+afterEach(() => {
+  cleanup()
+  closeSharingDialog()
+  vi.unstubAllGlobals()
+  facts.calendar = false
+  facts.tag = false
+  facts.definitions = new Set()
+})
+
+async function identity(view: IdentityView = READY_VIEW) {
+  vi.stubGlobal('aleph', {
+    identityState: () => Promise.resolve(view),
+    onIdentityChanged: () => () => {},
+    sharingNodes: () => Promise.resolve([{ node: SHARED }]),
+  })
+  await identityCalls.refresh()
+}
+
+const share = (id: string, kind: string | null = null, opts: BlockMenuOptions = {}) =>
+  renderHook(() => useBlockMenuActions(id, kind, opts)).result.current.share()
+
+describe('where Share… is offered', () => {
+  it('is offered for a node, and opens its window', async () => {
+    await identity()
+    const run = share(OUTSIDE)
+    expect(run).toBeDefined()
+    const dialog = renderHook(() => useSharingDialog())
+    run?.()
+    dialog.rerender()
+    expect(dialog.result.current).toEqual({ kind: 'share', node: OUTSIDE })
+  })
+
+  it('is off inside a shared node, and stays on the shared node itself', async () => {
+    await identity()
+    await refreshShareState([SHARED, INSIDE, OUTSIDE])
+    expect(share(INSIDE)).toBeUndefined()
+    expect(share(SHARED)).toBeDefined()
+    expect(share(OUTSIDE)).toBeDefined()
+  })
+
+  for (const what of ['year', 'month', 'day']) {
+    it(`is off for a ${what}`, async () => {
+      await identity()
+      // The calendar's blocks answer alike, whichever of the three.
+      facts.calendar = true
+      expect(share(OUTSIDE, null, { kindFixed: true })).toBeUndefined()
+    })
+  }
+
+  it('is off until the row is known not to be the calendar’s', async () => {
+    await identity()
+    facts.calendar = undefined
+    expect(share(OUTSIDE)).toBeUndefined()
+  })
+
+  it('is off for an anchor and a protected block', async () => {
+    await identity()
+    expect(ANCHOR_BLOCK_IDS.size).toBeGreaterThan(0)
+    for (const id of ANCHOR_BLOCK_IDS) expect(share(id), id).toBeUndefined()
+    expect(share(OUTSIDE, null, { protectedBlock: true })).toBeUndefined()
+  })
+
+  it('is off for a tag, a property and their containers', async () => {
+    await identity()
+    facts.tag = true
+    expect(share(OUTSIDE)).toBeUndefined()
+    facts.tag = false
+    facts.definitions = new Set([OUTSIDE])
+    expect(share(OUTSIDE)).toBeUndefined()
+    facts.definitions = new Set()
+    for (const kind of CONTAINER_KINDS) expect(share(OUTSIDE, kind), kind).toBeUndefined()
+  })
+
+  it('is off where identity is', async () => {
+    await identity({ available: false })
+    expect(share(OUTSIDE)).toBeUndefined()
+  })
+})

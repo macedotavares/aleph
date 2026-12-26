@@ -106,6 +106,7 @@ function rig(appName: string, env: Record<string, string>, actor: Actor | null =
 const CHANNELS: Record<string, { args: unknown[]; off: unknown }> = {
   'sharing:profile': { args: [], off: { ready: false, name: null, relay: null } },
   'sharing:set-name': { args: ['Ana Lima'], off: { ok: false, reason: 'off' } },
+  'sharing:set-relay': { args: ['wss://relay.example'], off: { ok: false, reason: 'off' } },
   'sharing:nodes': { args: [], off: [] },
   'sharing:share': { args: [TRIP], off: { ok: false, reason: 'off' } },
   'sharing:invite': { args: [TRIP], off: { ok: false, reason: 'off' } },
@@ -238,6 +239,37 @@ describe('sharing on', () => {
     expect(await call('sharing:share', 7, TRIP)).toEqual({ ok: false, reason: 'no-identity' })
     expect(await call('sharing:profile', 7)).toEqual({ ready: false, name: null, relay: relay.address })
     expect(r.asked.actor).toBeGreaterThan(1)
+  })
+
+  // Settings › Sharing (step 9, D40).
+  it('takes the relay Settings keeps over the environment’s, refuses an unusable one, and goes back when cleared', async () => {
+    let saved: string | null = null
+    const r = rig(DEV_NAME, { ALEPH_IDENTITY: '1', [RELAY_URL_VARIABLE]: 'wss://relay.example' })
+    r.start({
+      savedRelay: {
+        read: () => saved,
+        write: (url) => {
+          saved = url
+        },
+      },
+    })
+    expect(await call('sharing:profile', 7)).toMatchObject({ relay: 'wss://relay.example' })
+    expect(await call('sharing:set-relay', 7, ' wss://other.example ')).toEqual({ ok: true })
+    expect(saved).toBe('wss://other.example')
+    expect(await call('sharing:profile', 7)).toMatchObject({ relay: 'wss://other.example' })
+    for (const id of [7, 8]) expect(r.sent.get(id)).toContainEqual([SHARING_CHANGED_CHANNEL])
+    expect(await call('sharing:set-relay', 7, 'ws://relay.example')).toEqual({ ok: false, reason: 'no-relay' })
+    expect(saved).toBe('wss://other.example')
+    expect(await call('sharing:set-relay', 7, '')).toEqual({ ok: true })
+    expect(saved).toBeNull()
+    expect(await call('sharing:profile', 7)).toMatchObject({ relay: 'wss://relay.example' })
+  })
+
+  it('names each member from the card in the node’s document', async () => {
+    await on()
+    expect(await call('sharing:share', 7, TRIP)).toEqual({ ok: true })
+    const nodes = (await call('sharing:nodes', 7)) as SharedNodeDetails[]
+    expect(nodes[0]?.members).toEqual([{ person: ana.key, role: 'edit', name: 'Ana Lima' }])
   })
 
   it('names no relay when the environment’s address is one the app wouldn’t connect to', async () => {

@@ -328,8 +328,12 @@ export interface SharedNodeDetails {
   owner: PublicKeyHex
   /** What the person using this Aleph may do in it. */
   role: MemberRole
-  /** The room's members and their roles, the owner first. A member's name is on their card, in the node's document. */
-  members: Array<{ person: PublicKeyHex; role: MemberRole }>
+  /**
+   * The room's members and their roles, the owner first. `name` is the one on
+   * their card in the node's document, absent while the card holds none or
+   * doesn't check.
+   */
+  members: Array<{ person: PublicKeyHex; role: MemberRole; name?: string }>
   /** The person using this Aleph. */
   you: PublicKeyHex
   /** Empty for a member who isn't the owner. */
@@ -342,8 +346,15 @@ export interface SharedJoin {
   room: PublicKeyHex
   relay: string
   requested_at: string // '2026-12-23T10:15:00Z'
-  /** `waiting` until the owner's Aleph answers, `ended` once seven days have passed with no answer (D33). */
-  state: 'waiting' | 'ended'
+  /**
+   * `waiting` until the owner's Aleph answers, `ended` once seven days have
+   * passed with no answer (D33). `used`: the invitation answered someone
+   * else. Nothing sets `used` yet, since the owner's Aleph never answers a
+   * request its invitation can't take.
+   */
+  state: 'waiting' | 'used' | 'ended'
+  /** The inviter's name, when this computer knows it. Nothing sets it yet: an invitation's link holds none. */
+  inviter?: string
 }
 
 /** What the sharing service says of this person and this run, for the Share and Join windows. */

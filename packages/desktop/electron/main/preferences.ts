@@ -59,6 +59,12 @@ export interface Preferences {
    * computer's, read by the main process, which checks and downloads.
    */
   updates: UpdateSettings
+  /**
+   * Settings › Sharing (docs/plans/shared-node.md, D40): the relay new shared
+   * nodes go through, null while the person set none and the environment's
+   * holds.
+   */
+  sharing: { relay: string | null }
 }
 
 const DEFAULTS: Preferences = {
@@ -69,6 +75,7 @@ const DEFAULTS: Preferences = {
   map: MAP_SETTINGS_DEFAULT,
   features: FEATURES_DEFAULT,
   updates: UPDATE_SETTINGS_DEFAULT,
+  sharing: { relay: null },
 }
 
 function read(appDataDir: string): Preferences {
@@ -84,6 +91,7 @@ function read(appDataDir: string): Preferences {
       map: readMapSettings(raw['map']),
       features: readFeatures(raw['features']),
       updates: readUpdateSettings(raw['updates']),
+      sharing: readSharing(raw['sharing']),
     }
   } catch (err) {
     // A corrupt file falls back to the defaults; the next change rewrites it.
@@ -102,6 +110,11 @@ function readPlaces(raw: unknown): Preferences['places'] {
   const p = raw !== null && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
   const precision = p['precision'] === 'address' || p['precision'] === 'city' ? p['precision'] : 'neighbourhood'
   return { on: p['on'] === true, precision }
+}
+
+function readSharing(raw: unknown): Preferences['sharing'] {
+  const s = raw !== null && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
+  return { relay: typeof s['relay'] === 'string' && s['relay'] !== '' ? s['relay'] : null }
 }
 
 /** The map's switch as written, or as a window sent it: anything else is unasked. */

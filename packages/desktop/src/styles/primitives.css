@@ -2371,6 +2371,45 @@
   animation: aleph-fade-in var(--motion-quick) var(--ease-out);
 }
 
+/* The Share and Join windows (docs/plans/shared-node.md, step 9): a
+   ConfirmDialog with the identity dialogs' labelled fields, then a line for
+   each person, invitation or request. A line and its button share their
+   baseline, and a long line wraps beside its button. */
+.share-people {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.share-person {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  color: var(--ink);
+}
+
+/* Why the link can't be made, which arrives at `quick` like an error line. */
+.share-line {
+  margin: var(--space-4) 0 0;
+  animation: aleph-fade-in var(--motion-quick) var(--ease-out);
+}
+
+/* A relay's address is long, so its field takes the row. */
+.share-relay-field {
+  width: 100%;
+}
+
+/* Settings › Sharing's refused address, under the row's description. */
+.share-line--refused {
+  display: block;
+  margin-top: var(--space-2);
+  color: var(--danger);
+}
+
 /* The set-up dialog's steps cross-fade at `base`, with no slide; reduced
    motion shortens the token and keeps the fade. */
 .identity-step {

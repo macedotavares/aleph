@@ -49,22 +49,27 @@ export function rowBlockOf(el: Element | null = document.activeElement): string 
 /** After the caret's last move into a row: a read per pause, never per keystroke. */
 const SETTLE_MS = 400
 
+/** Calls `read` with a row's block once the caret settles in it, until the answer's call stops it. */
+export function watchSettledRow(read: (blockId: string) => void): () => void {
+  let timer = 0
+  const onFocus = (e: FocusEvent) => {
+    const row = e.target instanceof Element ? rowBlockOf(e.target) : null
+    if (row === null) return
+    window.clearTimeout(timer)
+    timer = window.setTimeout(() => {
+      read(row)
+    }, SETTLE_MS)
+  }
+  document.addEventListener('focusin', onFocus)
+  return () => {
+    document.removeEventListener('focusin', onFocus)
+    window.clearTimeout(timer)
+  }
+}
+
 /** Read the membership again once the caret settles in a row. Mounted once, by the app. */
 export function useGraphMembershipUpkeep(): void {
-  useEffect(() => {
-    let timer = 0
-    const onFocus = (e: FocusEvent) => {
-      const row = e.target instanceof Element ? rowBlockOf(e.target) : null
-      if (row === null) return
-      window.clearTimeout(timer)
-      timer = window.setTimeout(() => void refreshGraphMembership([row]), SETTLE_MS)
-    }
-    document.addEventListener('focusin', onFocus)
-    return () => {
-      document.removeEventListener('focusin', onFocus)
-      window.clearTimeout(timer)
-    }
-  }, [])
+  useEffect(() => watchSettledRow((row) => void refreshGraphMembership([row])), [])
 }
 
 const noSubscribe = () => () => {}
