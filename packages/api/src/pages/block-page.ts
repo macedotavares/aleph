@@ -9,6 +9,7 @@ import {
   QUOTE_KIND,
   type HandleAnswer,
   type InstanceError,
+  type PublishedBlock,
   type PublishedProperty,
   type PublishedValue,
   type SignedBlock,
@@ -108,9 +109,26 @@ function linkedIds(blocks: readonly SignedBlock[]): string[] {
 
 type Link = (id: string) => string | null
 
+/** A block's text between what goes before it, its icon and task box, and what goes after it, its tags. */
+function withParts({ icon, task, tags = [] }: PublishedBlock, text: Html): Html {
+  const before = icon === undefined ? '' : html`${icon} `
+  const done = task === 'done' ? html` checked` : ''
+  const box = task === undefined ? '' : html`<input type="checkbox" disabled${done} /> `
+  const after = tags.map((tag) => html` <span class="tag">#${tag}</span>`)
+  return html`${before}${box}${text}${after}`
+}
+
+/** The row's one-line note, which goes under it. */
+function noteHtml({ note }: PublishedBlock): Html | '' {
+  return note === undefined ? '' : html`<p class="note">${note}</p>`
+}
+
 /** A block's own text in the element of its kind, or null for a plain row. */
 function blockElement({ block }: SignedBlock, link: Link): Html | null {
-  if (block.kind === CODE_KIND) return html`<pre><code>${block.content}</code></pre>`
+  if (block.kind === CODE_KIND) {
+    const header = block.code_header === undefined ? '' : html` data-header="${block.code_header}"`
+    return html`<pre${header}><code>${block.content}</code></pre>`
+  }
   if (block.kind === QUOTE_KIND) return html`<blockquote>${inlineHtml(block.content, link)}</blockquote>`
   return null
 }
@@ -157,7 +175,7 @@ function listHtml(signed: SignedBlock, rows: Map<SignedBlock, SignedBlock[]>, li
   if (under.length === 0) return ''
   const items = under.map((row) => {
     const own = blockElement(row, link) ?? inlineHtml(row.block.content, link)
-    return html`<li>${own}${listHtml(row, rows, link)}</li>`
+    return html`<li>${withParts(row.block, own)}${noteHtml(row.block)}${listHtml(row, rows, link)}</li>`
   })
   return html`<ul>
     ${items}
@@ -190,8 +208,9 @@ function foundPage({ services, domain }: Context, { node, blocks, truncated, aut
   const published = services.tree.publishedAmong(author.author, linkedIds(blocks))
   const link: Link = (id) => (published.has(id) ? pathOf(author.current, id) : null)
   const json = `/v1/blocks/${author.author}/${encodeURIComponent(node.block.id)}`
-  const heading = blockElement(node, link) ?? html`<h1>${inlineHtml(node.block.content, link)}</h1>`
-  const body = html`${heading} ${propertiesHtml(node.block.properties ?? [], link)} ${listHtml(node, rowsOf(blocks), link)}
+  const element = blockElement(node, link)
+  const heading = element === null ? html`<h1>${withParts(node.block, inlineHtml(node.block.content, link))}</h1>` : withParts(node.block, element)
+  const body = html`${heading}${noteHtml(node.block)} ${propertiesHtml(node.block.properties ?? [], link)} ${listHtml(node, rowsOf(blocks), link)}
     <footer>
       ${truncated ? html`<p>${words.cutAt(MOST_NODES)}</p>` : ''}
       <p>${words.publishedBy(authorOf(author, domain), node.block.published_at)}</p>

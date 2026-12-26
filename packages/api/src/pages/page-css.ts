@@ -31,6 +31,22 @@ pre {
   overflow-x: auto;
   white-space: pre-wrap;
 }
+.note,
+.tag {
+  color: color-mix(in srgb, CanvasText 70%, Canvas);
+  font-size: 0.875rem;
+}
+.note {
+  margin: 0.125rem 0 0.25rem;
+}
+/* The task box stands on the text's baseline at the height of a capital, so it is centred on the capitals at every size. */
+input {
+  font: inherit;
+  width: 1cap;
+  height: 1cap;
+  margin: 0;
+  vertical-align: baseline;
+}
 footer {
   margin-top: 3rem;
   font-size: 0.875rem;
