@@ -23,6 +23,7 @@ import {
   markChanges,
   PRIVATE_NODE_LABEL,
   SHARED_BLOCKS,
+  SHARED_MEMBERS,
   SHARED_TEXT,
   SHARED_TEXT_STYLES,
   sharedRowOfDelta,
@@ -33,6 +34,7 @@ import {
   type SharedNodePresence,
   type SharedRowText,
   type SharedSpan,
+  type SignedProfile,
 } from '@aleph/shared'
 import type * as LoroBase64 from 'loro-crdt/base64'
 import { sharedIpc, type SharedBridge } from '../lib/shared-ipc.js'
@@ -82,11 +84,19 @@ export interface SharedHold {
 }
 
 /** Another member's caret in a row, as shared offsets. */
-interface SharedCaret {
+export interface SharedCaret {
   person: PublicKeyHex
   device: PublicKeyHex
   start: number
   end: number
+}
+
+/** What a copy knows of a shared node's people (D18, D30). */
+export interface SharedPeople {
+  /** Each member's name, from the card the node's document holds for them, by person key. */
+  names: ReadonlyMap<PublicKeyHex, string>
+  /** The people with a caret in the node now, from another window or another computer. */
+  here: ReadonlySet<PublicKeyHex>
 }
 
 /** A row of a shared node, as one editor sees it. */
@@ -121,6 +131,10 @@ export interface SharedReplica {
   watch(callback: () => void): () => void
   /** A node's label for a mention, from the index: undefined while it is asked, null for a node this workspace doesn't hold (D4). */
   label(id: string): string | null | undefined
+  /** What the copy of node `node` knows of its people; null while the window has no copy of it open. Asking opens one. */
+  people(node: string): SharedPeople | null
+  /** Called each time what a row's marks read may answer differently: `people`, a row's `carets` or a mention's `label` (a copy opened, a card written, a caret came, moved or went, a label learnt). Returns the way to stop. */
+  watchMarks(callback: () => void): () => void
   /** Undoes this window's last step in node `node`; whether anything changed. */
   undo(node: string): boolean
   /** Redoes it. */
@@ -173,6 +187,8 @@ class NodeCopy {
     readonly node: string,
     private readonly deps: ReplicaDeps,
     private readonly opened: () => void,
+    /** The copy's people or carets changed. */
+    private readonly stirred: () => void = () => undefined,
   ) {}
 
   /** This window's presence key: its copy's Loro peer. */
@@ -229,6 +245,7 @@ class NodeCopy {
     doc.import(snapshot)
     doc.subscribe((batch) => {
       for (const id of batch.events.map((event) => rowOfTextPath(event.path))) if (id !== null) this.changed.add(id)
+      if (batch.events.some((event) => event.path[0] === SHARED_MEMBERS)) this.stirred()
     })
     doc.subscribeLocalUpdates((update) => {
       this.deps.bridge.send(this.node, update)
@@ -249,6 +266,7 @@ class NodeCopy {
       const from = this.sender
       if (from !== null) for (const key of [...event.added, ...event.updated]) this.who.set(key, from)
       for (const key of event.removed) this.who.delete(key)
+      this.stirred()
     })
     this.presence = presence
     return doc
@@ -468,6 +486,23 @@ class NodeCopy {
     if (this.caretKeep !== null) clearInterval(this.caretKeep)
     this.caretTimer = null
     this.caretKeep = null
+  }
+
+  /** Each member's name from their card, and who has a caret in the node now. */
+  people(): SharedPeople {
+    const names = new Map<PublicKeyHex, string>()
+    const here = new Set<PublicKeyHex>()
+    const doc = this.doc
+    if (doc !== null) {
+      const map = doc.getMap(SHARED_MEMBERS)
+      for (const [person, card] of Object.entries(map.toJSON() as Record<string, SignedProfile | undefined>)) names.set(person, card?.profile.name ?? '')
+      map.free()
+    }
+    for (const key of Object.keys(this.presence?.getAllStates() ?? {})) {
+      const who = this.who.get(key)
+      if (key !== this.key && who !== undefined) here.add(who.person)
+    }
+    return { names, here }
   }
 
   /** The other members' carets in the row. */
@@ -690,6 +725,7 @@ class Copies implements SharedReplica, SharedTextSteps {
   private readonly asked = new Set<string>()
   private readonly copies = new Map<string, NodeCopy>()
   private readonly watchers = new Set<() => void>()
+  private readonly markWatchers = new Set<() => void>()
   private readonly labels = new Map<string, string | null>()
   private readonly labelling = new Set<string>()
 
@@ -711,6 +747,25 @@ class Copies implements SharedReplica, SharedTextSteps {
 
   private tell(): void {
     for (const callback of [...this.watchers]) callback()
+  }
+
+  people(node: string): SharedPeople | null {
+    const nodes = this.nodes
+    if (nodes === null) this.askNodes()
+    if (nodes?.has(node) !== true) return null
+    const copy = this.copyOf(node)
+    return copy.state === 'open' ? copy.people() : null
+  }
+
+  watchMarks(callback: () => void): () => void {
+    this.markWatchers.add(callback)
+    return () => {
+      this.markWatchers.delete(callback)
+    }
+  }
+
+  private tellMarks(): void {
+    for (const callback of [...this.markWatchers]) callback()
   }
 
   /** The node that holds row `id`, as far as the window knows now; asks what it doesn't know. */
@@ -768,6 +823,7 @@ class Copies implements SharedReplica, SharedTextSteps {
     for (const [id, home] of this.homes) if (home === null || !nodes.has(home)) this.homes.delete(id)
     this.asked.clear()
     this.tell()
+    this.tellMarks()
   }
 
   private askHome(id: string): void {
@@ -793,9 +849,17 @@ class Copies implements SharedReplica, SharedTextSteps {
     if (kept !== undefined) return kept
     // The history asks the copies from the first one on (D17).
     if (this.copies.size === 0) setSharedTextSteps(this)
-    const copy = new NodeCopy(node, this.deps, () => {
-      this.tell()
-    })
+    const copy = new NodeCopy(
+      node,
+      this.deps,
+      () => {
+        this.tell()
+        this.tellMarks()
+      },
+      () => {
+        this.tellMarks()
+      },
+    )
     this.copies.set(node, copy)
     void copy.open()
     return copy
@@ -822,6 +886,7 @@ class Copies implements SharedReplica, SharedTextSteps {
     this.labelling.delete(id)
     this.labels.set(id, label)
     for (const copy of this.copies.values()) copy.relabel(id)
+    this.tellMarks()
   }
 
   // --- the history's questions (D17) ---------------------------------------------

@@ -212,6 +212,36 @@ export interface Decoration {
    * Absent everywhere else.
    */
   formulaValue?: boolean
+  /**
+   * The row is in a node shared with other people (docs/plans/shared-node.md,
+   * step 8): `node` is the shared node, `root` whether the row is that node
+   * itself. Its bullet then shows the members' initials, and its text the
+   * other members' carets (`outline-item/SharedMarks.tsx`). Absent for every
+   * row outside a shared node, and for every row where nothing is shared.
+   */
+  shared?: SharedDecoration
+}
+
+/** Where a row stands among the shared nodes: in `node`, and whether it is that node. */
+export interface SharedDecoration {
+  node: string
+  root: boolean
+}
+
+/**
+ * The row `id`'s place among the shared nodes `ids`, its ancestors on the page
+ * being `ancestorIds`: in the nearest shared node above it or itself, or in
+ * none. Where nothing is shared, the set is empty, and that one check is all a
+ * row pays.
+ */
+export function sharedOf(ids: ReadonlySet<string>, id: string, ancestorIds: readonly string[]): SharedDecoration | undefined {
+  if (ids.size === 0) return undefined
+  if (ids.has(id)) return { node: id, root: true }
+  for (let i = ancestorIds.length - 1; i >= 0; i--) {
+    const node = ancestorIds[i]
+    if (node !== undefined && ids.has(node)) return { node, root: false }
+  }
+  return undefined
 }
 
 /**

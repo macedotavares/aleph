@@ -4,8 +4,7 @@ import { HiddenRows, RowList } from '../contexts/RowsModelContext.js'
 import { RANK } from '../lib/visible-rows.js'
 import { BlockMenu } from './BlockMenu.js'
 import { BlockTagInput } from './BlockTagInput.js'
-import type { BlockWithPlacement } from '@aleph/shared'
-import type { CSSProperties, ReactNode } from 'react'
+import { memo, type CSSProperties, type ReactNode } from 'react'
 import { isDrawnTemplate } from '../lib/tag-slots.js'
 import { ReadOnlyRows } from '../contexts/OutlinerContext.js'
 import { ListFilterContext } from '../contexts/ListFilterContext.js'
@@ -26,7 +25,7 @@ import { CLONE_WARNING_HOLD_MS } from '../lib/motion.js'
 import { TagChip } from './TagChip.js'
 import { ActionAutocomplete, FieldCandidateAutocomplete, MentionAutocomplete, SelectionMentionAutocomplete, TagAutocomplete } from './AutocompletePopups.js'
 import { BlockReferenceBadge } from './BlockReferenceBadge.js'
-import { FIELDS_KIND, now } from '@aleph/shared'
+import { FIELDS_KIND, now, type BlockWithPlacement } from '@aleph/shared'
 import { BindingRequiredWord } from './BindingRequiredWord.js'
 import { entryKey } from '../hooks/useFieldNamePicker.js'
 import { PropertySettingsRows } from './PropertySettingsRows.js'
@@ -40,7 +39,7 @@ import { InheritedFieldRows } from './InheritedFieldRows.js'
 import { SearchSetupPanel } from './SearchSetupPanel.js'
 import { GroupHead } from './GroupHead.js'
 import { ChildEntries } from './outline-item/ChildEntries.js'
-import { memo } from 'react'
+import { sharedBulletMarks, sharedRowMarks } from './outline-item/SharedMarks.js'
 import { useWritingMode } from '../contexts/WritingModeContext.js'
 import { AttachmentLightbox } from './AttachmentLightbox.js'
 import { samePlaces } from '../lib/keep-rows.js'
@@ -532,11 +531,13 @@ function OutlineItemRow(props: OutlineItemProps) {
             tints={bulletTints}
             collapseKey={effectiveCollapseKey}
             passive={isInNonCollapsibleHost}
+            marks={sharedBulletMarks(decoration.shared)}
           />
         }
         content={
           <>
             {props.numbered === true && <RowNumber placementId={item.placement?.id} />}
+            {sharedRowMarks(item.block.id, decoration.shared)}
             {/* A task's box (O8) and the node's icon (docs/plans/page-icons-and-covers.md), each mounted only when the row has one. */}
             {taskState !== null && <TaskCheckbox blockId={item.block.id} state={taskState} onToggle={taskActions.click} />}
             {nodeIconMark(nodeIcon, 'node-icon--row')}
@@ -552,8 +553,7 @@ function OutlineItemRow(props: OutlineItemProps) {
                 // editable beside it is load-bearing, not vestigial:
                 // `useBlockEditor` owns this block's content, its autosave and
                 // its blur write-back, and `divRef` is how it reaches the DOM.
-                // A typed editor writes through the same service; it does not
-                // get a second data path.
+                // A typed editor writes through the same service as the row.
                 <>
                   {decoration.contentCell}
                   {/* A sidebar row's carries no id: the window finds a block's

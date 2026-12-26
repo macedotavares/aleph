@@ -124,15 +124,21 @@ export function sharedSelection(el: HTMLElement): [number, number] | null {
   return [start, Math.max(start, end)]
 }
 
-/** Select from the shared offset `start` to `end` in `el`. */
-export function selectShared(el: HTMLElement, start: number, end: number): void {
-  const sel = window.getSelection()
-  if (!sel) return
+/** The range from the shared offset `start` to `end` in `el`: where another member's caret or selection is drawn. */
+export function sharedRange(el: HTMLElement, start: number, end: number): Range {
   const a = pointAtShared(el, start)
   const b = end === start ? a : pointAtShared(el, end)
   const range = document.createRange()
   range.setStart(a.node, a.offset)
   range.setEnd(b.node, b.offset)
+  return range
+}
+
+/** Select from the shared offset `start` to `end` in `el`. */
+export function selectShared(el: HTMLElement, start: number, end: number): void {
+  const sel = window.getSelection()
+  if (!sel) return
+  const range = sharedRange(el, start, end)
   sel.removeAllRanges()
   sel.addRange(range)
 }

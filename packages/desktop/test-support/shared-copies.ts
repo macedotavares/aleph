@@ -10,6 +10,7 @@
 import {
   markChanges,
   SHARED_BLOCKS,
+  SHARED_MEMBERS,
   SHARED_TEXT,
   SHARED_TEXT_STYLES,
   toSharedText,
@@ -56,7 +57,13 @@ export function hubLabel(id: string, label: string): void {
   LABELS.set(id, label)
 }
 
-function seeded(node: string, rows: readonly HubRow[]): loro.LoroDoc {
+/** A member's card as the node's document holds it, by their person key (D30): only what a window reads of it. */
+export interface HubMember {
+  person: string
+  name: string
+}
+
+function seeded(node: string, rows: readonly HubRow[], members: readonly HubMember[]): loro.LoroDoc {
   const main = new loro.LoroDoc()
   main.setPeerId(1n)
   main.configTextStyle(SHARED_TEXT_STYLES)
@@ -69,13 +76,15 @@ function seeded(node: string, rows: readonly HubRow[]): loro.LoroDoc {
     if (shared.text !== '') text.insert(0, shared.text)
     for (const mark of markChanges({ text: shared.text, spans: [] }, shared).set) text.mark({ start: mark.start, end: mark.end }, mark.key, mark.value)
   }
+  const cards = main.getMap(SHARED_MEMBERS)
+  for (const member of members) cards.set(member.person, { profile: { v: 1, author: member.person, name: member.name, issued_at: '2026-12-23T10:15:00Z' } })
   main.commit()
   return main
 }
 
-/** The main process's side for one shared node, `node`, holding `rows`. */
-export function sharedHub(rows: readonly HubRow[], node = 'node-trip'): SharedHub {
-  const main = seeded(node, rows)
+/** The main process's side for one shared node, `node`, holding `rows`, and the cards of `members`. */
+export function sharedHub(rows: readonly HubRow[], node = 'node-trip', members: readonly HubMember[] = []): SharedHub {
+  const main = seeded(node, rows, members)
   const ids = new Set(rows.map((row) => row.id))
   const updates = new Set<(update: SharedNodeUpdate) => void>()
   const presences = new Set<(presence: SharedNodePresence) => void>()

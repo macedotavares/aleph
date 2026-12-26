@@ -1,0 +1,180 @@
+/* What a row of a node shared with other people shows of them
+   (docs/plans/shared-node.md, step 8; `outline-item/SharedMarks.tsx`).
+   Colours are the tag palette's, by the member's order in the roster, read
+   through `--shared-colour`. Sizes come from the bullet's box
+   (`--bullet-box`, outliner.css) and the type scale's smallest step. */
+
+/* The marks on the shared node's bullet: the first disc on the bullet's own
+   box, the rest of the group to its left. Inside the bullet's element, so a
+   press on a disc is a press on the bullet. */
+.shared-marks {
+  position: absolute;
+  inset-block: 0;
+  right: calc(50% - var(--bullet-box) / 2);
+  height: var(--bullet-box);
+  margin-block: auto;
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.shared-discs {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+}
+
+/* A member's disc: their initial at the caption size, on their colour while
+   one of their computers has the node open, on the muted ink while none has. */
+.shared-disc {
+  --shared-ground: var(--ink-muted);
+  width: var(--bullet-box);
+  height: var(--bullet-box);
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-full);
+  corner-shape: round;
+  background: var(--shared-ground);
+  /* Each disc is parted from the one it overlaps by the page's own ground. */
+  outline: var(--space-1) solid var(--ground);
+  color: var(--surface);
+  font-size: var(--type-caption-size);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-none);
+  user-select: none;
+}
+.shared-disc[data-here] {
+  --shared-ground: var(--shared-colour);
+}
+/* The second disc tucks a third of its width under the first. */
+.shared-disc + .shared-disc {
+  margin-right: calc(var(--bullet-box) / -3);
+}
+
+.shared-more {
+  margin-right: var(--space-1);
+  color: var(--ink-muted);
+  font-size: var(--type-caption-size);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-none);
+  white-space: nowrap;
+  user-select: none;
+}
+
+/* "Not yet sent": a clock at the icon size beside a caption, faded in and
+   out over `quick`; hidden once its fade is over. */
+.shared-unsent {
+  display: inline-flex;
+  color: var(--ink-muted);
+  font-size: var(--icon-xs);
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--motion-quick) var(--ease-out),
+    visibility 0s linear var(--motion-quick);
+}
+/* With no disc on the bullet yet, the mark keeps to the left of the bullet's box. */
+.shared-unsent:first-child {
+  margin-right: var(--bullet-box);
+}
+.shared-unsent[data-shown] {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity var(--motion-quick) var(--ease-out);
+}
+
+/* The other members' carets over a row's text: a layer over the row that
+   takes no pointer, each caret a line in its member's colour. */
+.shared-carets {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.shared-caret {
+  position: absolute;
+  width: var(--space-1);
+  margin-left: calc(var(--space-1) / -2);
+  background: var(--shared-colour);
+  border-radius: var(--radius-full);
+  corner-shape: round;
+  /* The line is hovered through a wider strip, so its flag can be asked for. */
+  pointer-events: auto;
+}
+.shared-caret::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline: calc(var(--space-2) * -1);
+}
+
+/* The member's name over their caret: for 2 s after it moves, and on hover. */
+.shared-flag {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-xs);
+  background: var(--shared-colour);
+  color: var(--surface);
+  font-size: var(--type-caption-size);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-none);
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity var(--motion-quick) var(--ease-out);
+  pointer-events: none;
+}
+.shared-caret[data-flag] > .shared-flag,
+.shared-caret:hover > .shared-flag {
+  opacity: 1;
+}
+
+/* Another member's selection: a tint of their colour behind the text. */
+::highlight(shared-purple) {
+  background-color: color-mix(in oklab, var(--tag-purple) var(--pill-fill), transparent);
+}
+::highlight(shared-cyan) {
+  background-color: color-mix(in oklab, var(--tag-cyan) var(--pill-fill), transparent);
+}
+::highlight(shared-teal) {
+  background-color: color-mix(in oklab, var(--tag-teal) var(--pill-fill), transparent);
+}
+::highlight(shared-magenta) {
+  background-color: color-mix(in oklab, var(--tag-magenta) var(--pill-fill), transparent);
+}
+::highlight(shared-red) {
+  background-color: color-mix(in oklab, var(--tag-red) var(--pill-fill), transparent);
+}
+::highlight(shared-maroon) {
+  background-color: color-mix(in oklab, var(--tag-maroon) var(--pill-fill), transparent);
+}
+::highlight(shared-green) {
+  background-color: color-mix(in oklab, var(--tag-green) var(--pill-fill), transparent);
+}
+::highlight(shared-blue) {
+  background-color: color-mix(in oklab, var(--tag-blue) var(--pill-fill), transparent);
+}
+::highlight(shared-pink) {
+  background-color: color-mix(in oklab, var(--tag-pink) var(--pill-fill), transparent);
+}
+::highlight(shared-yellow) {
+  background-color: color-mix(in oklab, var(--tag-yellow) var(--pill-fill), transparent);
+}
+::highlight(shared-aqua) {
+  background-color: color-mix(in oklab, var(--tag-aqua) var(--pill-fill), transparent);
+}
+
+/* A mention of a node this workspace doesn't hold (D4): grey, reading
+   "private node", with no click and no line that fills on hover. */
+.inline-link[data-private] {
+  color: var(--ink-muted);
+  border-bottom-color: var(--ink-ghost);
+  cursor: default !important;
+}
+.inline-link[data-private]:hover {
+  border-bottom-color: var(--ink-ghost);
+}

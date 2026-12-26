@@ -248,6 +248,9 @@ export type SharedSendState = { state: 'sent' } | { state: 'waiting'; count: num
  */
 export type SharedLock = 'text' | 'none'
 
+/** What a gesture a shared block refuses says (D41): the main process's refusal, and the toast the window shows for it. */
+export const SHARED_TEXT_ONLY = 'A shared node takes changes to text only, for now.'
+
 /** What a window shows of one shared node. */
 export interface SharedNodeView {
   /** The shared node's block id. */

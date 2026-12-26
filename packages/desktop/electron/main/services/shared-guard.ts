@@ -18,7 +18,7 @@
 // the Trash.
 
 import type { Database } from 'better-sqlite3'
-import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, type SharedLock } from '@aleph/shared'
+import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, SHARED_TEXT_ONLY, type SharedLock } from '@aleph/shared'
 import { SHARED_BLOCK_ID } from '@aleph/org'
 import { sharedAmong, sharedNodeOf, sharesAny } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
@@ -30,8 +30,8 @@ interface Db {
   db: Database
 }
 
-/** What a refused gesture says: the toast's words. */
-export const SHARED_TEXT_ONLY = 'A shared node takes changes to text only, for now.'
+/** What a refused gesture says: the toast's words, which the window matches (`src/lib/shared-lock.ts`). */
+export { SHARED_TEXT_ONLY }
 
 function refuse(): never {
   throw AppError.invalidInput(SHARED_TEXT_ONLY)

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { BlockBullet } from './BlockBullet.js'
 import type { BulletGlyph } from '../lib/bullet-glyph.js'
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
@@ -31,6 +32,8 @@ interface BlockBulletSmartProps {
   collapseKey?: string | undefined
   // Drop the pointer cursor on hover. Forwarded to BlockBullet.
   passive?: boolean | undefined
+  // What a decoration draws on the bullet. Forwarded to BlockBullet.
+  marks?: ReactNode
 }
 
 // BlockBullet wired to the block's own collapse state and a hoist callback
@@ -51,6 +54,7 @@ export function BlockBulletSmart({
   tints,
   collapseKey,
   passive,
+  marks,
 }: BlockBulletSmartProps) {
   const { collapsed, toggle } = useBlockCollapse(collapseKey ?? blockId)
   return (
@@ -68,6 +72,7 @@ export function BlockBulletSmart({
       tint={tint}
       tints={tints}
       passive={passive}
+      marks={marks}
     />
   )
 }

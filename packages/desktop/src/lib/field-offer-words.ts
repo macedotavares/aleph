@@ -10,7 +10,7 @@ const LONGEST_NAME = 24
 const cut = (name: string) => (name.length > LONGEST_NAME ? `${name.slice(0, LONGEST_NAME).trimEnd()}…` : name)
 
 /** Up to three names, "and" before the last; past three, two and a count of the others. */
-function namesInWords(names: readonly string[]): string {
+export function namesInWords(names: readonly string[]): string {
   const shown = names.map(cut)
   if (shown.length <= 1) return shown[0] ?? ''
   if (shown.length > 3) return `${shown.slice(0, 2).join(', ')} and ${String(shown.length - 2)} more`
