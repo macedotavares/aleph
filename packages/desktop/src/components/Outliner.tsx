@@ -5,7 +5,7 @@ import { useHistory } from '../contexts/HistoryContext.js'
 import { HistoryBar } from './HistoryBar.js'
 import { AnimatePresence } from 'motion/react'
 import { DAYS_BLOCK_ID, LIBRARY_BLOCK_ID, TRAIL_KIND } from '@aleph/shared'
-import { useBlock } from '../hooks/useBlock.js'
+import { usePageBlock } from '../hooks/useBlock.js'
 import { useHoistNavigation } from '../hooks/useHoistNavigation.js'
 import { BlockPropertiesSection } from './BlockPropertiesSection.js'
 import { SearchSetupPanel } from './SearchSetupPanel.js'
@@ -65,7 +65,7 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
   // "block properties" sidebar pane for the search setup panel and the
   // child-list source (computed results vs. stored children, handled
   // inside OutlinerInner).
-  const { block: hoistedBlock } = useBlock(hoistedBlockId)
+  const { block: hoistedBlock } = usePageBlock(hoistedBlockId)
   const isSearchKindHoisted = hoistedBlock?.kind === 'search'
 
   const historyOpen = useHistory().state !== null

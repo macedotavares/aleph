@@ -62,6 +62,28 @@ describe('useSearchQuery, when its read fails', () => {
     expect(result.current.q.query).toEqual(ONE)
   })
 
+  it('is unread, never the node before’s query, from the render that asks for another node', async () => {
+    getQuery.mockResolvedValueOnce(ONE)
+    const seen: Array<{ query: SearchQuery | null; loading: boolean }> = []
+    const { rerender } = renderHook(
+      (props: { blockId: string }) => {
+        const q = useSearchQuery(props.blockId)
+        seen.push(q)
+        return q
+      },
+      { wrapper, initialProps: { blockId: 'search-1' } },
+    )
+    await waitFor(() => {
+      expect(seen.at(-1)?.query).toEqual(ONE)
+    })
+    // A node of its own: its read never answers, and a read in flight is shared.
+    getQuery.mockReturnValueOnce(new Promise(() => {}))
+    const before = seen.length
+    rerender({ blockId: 'search-unanswered' })
+    expect(seen.slice(before)).not.toHaveLength(0)
+    for (const q of seen.slice(before)) expect(q).toEqual({ query: null, loading: true })
+  })
+
   it('shows no query rather than the node before', async () => {
     getQuery.mockResolvedValueOnce(ONE)
     const { result, rerender } = renderQuery('search-1')

@@ -10,7 +10,7 @@ import { readSearchAhead, searchRunAt } from './useSearchResults.js'
 import { preloadSearchPanel, readSearchPanel } from './search-panel-read.js'
 
 /** How long a page waits for a search node's results and its panel before it opens: a frame is 16 ms, a wait reads as slow from about 100. */
-const RESULTS_WAIT_MS = 100
+export const RESULTS_WAIT_MS = 100
 
 /** The search a prefetched search node runs, or null when the block is no search or a read failed. */
 function searchOf(block: PromiseSettledResult<Block>, query: PromiseSettledResult<SearchQuery | null>): SearchQuery | { filter: null } | null {

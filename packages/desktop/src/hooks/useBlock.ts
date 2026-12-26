@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { Block } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { useTopicVersion } from '../contexts/DataVersion.js'
+import { useHoldReveal } from '../contexts/RevealGate.js'
 import { useShownCheck } from '../lib/shown-check.js'
 import { historyScope } from '../lib/history-scope.js'
 
@@ -83,4 +84,16 @@ export function useBlock(id: string, enabled = true) {
   const shown = ahead ?? block
   useShownCheck(enabled && shown !== null && shown.id === id ? `the block ${id}` : null, () => localDataService.getBlock(id), shown)
   return { block: shown, reload: load, missing }
+}
+
+/**
+ * `useBlock` for a page's own node. A switch of view holds its picture of the
+ * old one until the node is read (`crossFade`): a tab switch and Back read
+ * nothing ahead, and what a page draws by its node's kind (a search node's
+ * setup panel) came a frame after the page (backlog #2077).
+ */
+export function usePageBlock(id: string) {
+  const read = useBlock(id)
+  useHoldReveal(read.block?.id !== id && !read.missing)
+  return read
 }
