@@ -313,7 +313,62 @@ signature against its proof, whose reasons come back as they are.
 
 A device and a relay speak JSON messages over one WebSocket, at `/v1/relay`, as text
 frames of UTF-8. The messages are in `types/relay.ts`, and `relay-format.ts` checks
-their shape. This section says what both ends do with the frames that carry them.
+their shape. A relay's address is `wss://`, or `ws://` for `localhost`, `127.0.0.1` and a
+`.local` name, and it runs alone or inside an instance.
+
+### A connection
+
+1. The relay sends `challenge`.
+2. The device sends `hello` (The hello, above).
+3. The relay sends `welcome`, with the `person` and `device` it took from the hello and the
+   `limits` it holds rooms to. Any other message before the hello is refused (`no-hello`),
+   and a hello that fails closes the connection (code 1008).
+
+A connection then follows any number of rooms. Bytes travel in standard base64. A request
+carries `id`, the sender's own number, and the relay answers it with `ack` (with `n`, the
+number it gave what it stored) or with `error` (with `code` and one English sentence for a
+developer). A request with no answer when the line drops is sent again after the next
+welcome, and a record sent twice is taken twice and reads the same.
+
+| A device sends                                                                                   | What the relay does                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `open` with `id`, `room` and `control`, the room's open                                          | Stores it when the open is signed by the room's key and names the sender's person as owner, the person may open rooms here (below), no room of that name is open and the owner holds fewer rooms than the limit.                                                                                                                                                                                                      |
+| `follow` with `room`, and `control` and `record`, the last numbers the device holds (0 for none) | For a member's device: sends the control documents after `control`, then the records after `record`. A device whose `record` is below what the room's checkpoint covers gets the checkpoint, in its place by number, and the records after the ones it covers. The owner's devices are then sent each waiting `knock`. For anyone else: `not-allowed`, followed by `turned-away` when the owner answered that person. |
+| `put-control` with `id`, `room` and `control`                                                    | Stores a grant, a removal, an epoch, a leave or a wrap that passes its check. A document the node's key signs is taken from the owner's devices alone, and a leave or a wrap from a member's own. A grant drops the person's waiting knock. After a removal or a leave, the former member's connections stop following.                                                                                               |
+| `put-record` with `id`, `room`, `envelope`, `bytes` and, for a checkpoint, `covers`              | Stores a record signed by the sending device whose author has `edit` at the room's epoch (A record, above). A checkpoint says the number of the last record it `covers`, which lies between what the room's checkpoint covers and the room's last record (`bad-covers` otherwise), and the relay drops the records it covers and the checkpoint before it in the same write.                                          |
+| `presence` with `room`, `epoch` and `bytes`                                                      | Passes it to the room's other connections with the sender's `device`, and keeps nothing. The sender follows the room, and the bytes are held to a record's limit.                                                                                                                                                                                                                                                     |
+| `knock` with `id`, `room` and `request`                                                          | Keeps a request to join from a device that isn't a member's, at most one waiting for each person, and hands it to the owner's devices. A new one replaces the person's waiting knock. A knock lapses after seven days. One that names the invitation the owner turned this person away from is answered with `turned-away` and not kept.                                                                              |
+| `turn-away` with `id`, `room` and `answer`                                                       | Takes the owner's answer (above) from the owner's devices, for a knock that waits from that person with that invitation (`no-knock` otherwise), keeps it in the knock's place for seven days and sends it to that person's connections.                                                                                                                                                                               |
+| `ping`                                                                                           | Answers `pong`.                                                                                                                                                                                                                                                                                                                                                                                                       |
+
+The relay sends a follower `control` (with `n`, and `records`, the number of the room's last
+record when it was stored), `record` (with `n`, `envelope`, `bytes` and `covers` for a
+checkpoint), `presence`, `knock`, `turned-away` and `needs-wrap`. A `needs-wrap` names, by the
+statement its person signed, each connected member's device that follows the room and has no
+wrap of the current epoch's key, and every follower hears it, so that a device that holds the
+key wraps it for them (D26). The relay sends it when a device follows and when a control
+document is added.
+
+The person who may open a room is one in the operator's list (`ALEPH_RELAY_KEYS`), anyone
+when the operator says `open`, or a person who holds a name on the instance the relay is in.
+The limits, unless the operator sets others:
+
+| Limit                               | Unless set | Refusal                |
+| ----------------------------------- | ---------- | ---------------------- |
+| One record's sealed bytes           | 1 MiB      | `record-too-large`     |
+| One checkpoint's sealed bytes       | 16 MiB     | `checkpoint-too-large` |
+| All one room holds                  | 64 MiB     | `room-full`            |
+| Members of a room                   | 64         | `too-many-members`     |
+| Requests to join waiting for a room | 16         | `too-many-knocks`      |
+| One request to join, or one answer  | 4 KiB      | `knock-too-large`      |
+| Rooms of one owner                  | 100        | `too-many-rooms`       |
+
+The other refusals are `unknown-room`, `room-exists`, `not-allowed`, `not-editor`,
+`bad-document`, `bad-hello`, `no-hello`, `bad-covers`, `no-knock`, `stale-epoch`,
+`unknown-epoch`, `malformed`, `internal`, and the reasons of the change's check in
+[signed-block.md](signed-block.md). A handler that fails on a message answers `internal` with
+the request's `id`. The relay writes a record, a control document or a wrap to disk before it
+acknowledges it, and nothing that a restart would lose is held in memory.
 
 ### The parts of a long message
 
@@ -377,8 +432,7 @@ doesn't have to produce the same ones.
 
 ## Not yet
 
-- **Checkpoints' numbers.** A checkpoint says the number of the last record it covers
-  beside its envelope, in the relay's `put-record` message (`covers`), and the format of
-  that message is `relay-format.ts`'s.
 - **A publish grant's removal (SN7)** and the owner passing the node's key to another
   member (SN4).
+- **The node's key on the owner's other computers.** No document carries it, so it stays on
+  the computer that shared the node (D23).
