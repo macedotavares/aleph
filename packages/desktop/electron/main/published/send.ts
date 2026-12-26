@@ -121,7 +121,7 @@ interface Stopped {
 
 const ownerOf = (on: Sender): Owner => ({ domain: on.client.domain, author: on.author })
 const isRace = (reason: PublishFailure): boolean => reason === 'stale' || reason === 'conflict'
-const heldByAnother = (db: Database, root: string, id: string): boolean => rootsHolding(db, id).some((other) => other !== root)
+const heldByAnother = (on: Sender, root: string, id: string): boolean => rootsHolding(on.db, ownerOf(on), id).some((other) => other !== root)
 const laterOf = (ids: readonly string[], receipts: ReadonlyMap<string, Receipt>, from: number): number =>
   ids.reduce((later, id) => Math.max(later, timeOf(receipts.get(id)?.publishedAt) ?? 0), from)
 
@@ -377,7 +377,7 @@ async function attempt(on: Sender, root: string, a: Attempt): Promise<{ ok: true
   const isPublished = (id: string): boolean => receipts.get(id)?.withheld === false
   const read = await readNode(on.getCtx, root, { author: on.author, isPublished, publishedAt: on.clock(), touched: on.touched ?? never })
   if (!read.ok) return { ok: false, reason: read.reason, refused: null }
-  const compared = compare(read.value.bodies, receipts, readMembers(on.db, root), (id) => heldByAnother(on.db, root, id), on.removed ?? never)
+  const compared = compare(read.value.bodies, receipts, readMembers(on.db, root), (id) => heldByAnother(on, root, id), on.removed ?? never)
   const at = callTime(on.clock(), a.floor, compared, receipts)
   const items = itemsOf(root, compared, at, receipts)
   const card = a.card && receipts.size === 0 ? (on.card?.() ?? null) : null
@@ -451,7 +451,7 @@ async function downOnce(
   run: { limits: InstanceLimits; call: Call; journal: CallJournal },
 ): Promise<{ ok: true; ids: string[]; requests: number } | Stopped> {
   const receipts = readReceipts(on.db, ownerOf(on))
-  const ids = [...members.filter((id) => id !== root), root].filter((id) => receipts.has(id) && !heldByAnother(on.db, root, id))
+  const ids = [...members.filter((id) => id !== root), root].filter((id) => receipts.has(id) && !heldByAnother(on, root, id))
   const at = laterOf(ids, receipts, on.clock())
   const requests = packRequests(
     ids.map((id) => tombstoneItem(id, at)),

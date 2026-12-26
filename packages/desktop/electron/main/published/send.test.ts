@@ -21,6 +21,7 @@ import type { Ctx } from '../services/context.js'
 import { trashBlock } from '../services/trash.js'
 import { claim } from './account.js'
 import { clientFor, type PublishClient } from './client.js'
+import { unpublishPlan } from './dialog.js'
 import { refreshReceipts, send, unpublish, type Sender } from './send.js'
 import { openPublishedDb, readJournal, readMembers, readReceipts, readRoots } from './store.js'
 
@@ -244,6 +245,48 @@ describe('publish', () => {
 
       expect(idsIn(w.writes.at(-1))).toEqual({ publish: [book], unpublish: [] })
       expect(await answers(w, [shared])).toEqual(['ok'])
+    })
+  })
+
+  it('unpublishes a row taken out of a node when the other node that holds it is published on another instance', async () => {
+    await inWorld(open, async (w) => {
+      const shared = present(NOTES[12])
+      const book = parentOf(w.db, shared)
+      await send(w.on, LIST)
+      w.db
+        .prepare("INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (lower(hex(randomblob(16))), ?, ?, 'a0', 0)")
+        .run(shared, CARD)
+      // The library card goes public on a second instance: it keeps a copy there, and none on the first.
+      const second = clientFor(small.domain, recording([], { next: null }))
+      handles += 1
+      const claimed = await claim(second, w.computer.service, `ana-${handles}`, Date.now())
+      if (!claimed.ok) throw new Error(`the claim answered ${claimed.reason}`)
+      expect(await send({ ...w.on, client: second }, CARD)).toMatchObject({ ok: true, value: { fresh: 2 } })
+
+      w.db.prepare('DELETE FROM placements WHERE block_id = ? AND parent_id = ?').run(shared, book)
+      expect(await send(w.on, LIST)).toMatchObject({ ok: true, value: { changed: 1, gone: 1 } })
+
+      expect(idsIn(w.writes.at(-1))).toEqual({ publish: [book], unpublish: [shared] })
+      expect(await answers(w, [shared])).toEqual(['unpublished'])
+      const there = await second.readBlock({ params: { author: w.person, id: shared } })
+      expect(there.ok).toBe(true)
+    })
+  })
+
+  it('counts in the Unpublish dialog only the rows another node keeps public on the same instance', async () => {
+    await inWorld(open, async (w) => {
+      const shared = present(NOTES[12])
+      await send(w.on, LIST)
+      w.db
+        .prepare("INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (lower(hex(randomblob(16))), ?, ?, 'a0', 0)")
+        .run(shared, CARD)
+      const second = clientFor(small.domain, recording([], { next: null }))
+      handles += 1
+      const claimed = await claim(second, w.computer.service, `ana-${handles}`, Date.now())
+      if (!claimed.ok) throw new Error(`the claim answered ${claimed.reason}`)
+      await send({ ...w.on, client: second }, CARD)
+
+      expect(await unpublishPlan(w.on, LIST)).toMatchObject({ ok: true, value: { nodes: 40, kept: 0, keptBy: null } })
     })
   })
 

@@ -43,10 +43,11 @@ export async function publishPlan(on: Sender, root: string, known: Known): Promi
   const read = await readNode(on.getCtx, root, { author: on.author, isPublished, publishedAt: on.clock(), touched: on.touched ?? (() => false) })
   if (!read.ok) return { ...read, domain }
   const { bodies, members, mentions } = read.value
-  const heldElsewhere = (id: string): boolean => rootsHolding(on.db, id).some((other) => other !== root)
+  const owner = { domain, author: on.author }
+  const heldElsewhere = (id: string): boolean => rootsHolding(on.db, owner, id).some((other) => other !== root)
   const { counts } = compare(bodies, receipts, readMembers(on.db, root), heldElsewhere, on.removed ?? (() => false))
   const row = readRoot(on.db, root)
-  const within = rootsHolding(on.db, root).find((other) => other !== root)
+  const within = rootsHolding(on.db, owner, root).find((other) => other !== root)
   const { account } = known
   return {
     ok: true,
@@ -78,7 +79,7 @@ export async function unpublishPlan(on: Sender, root: string): Promise<Publishin
   let keeping = 0
   let keeper: string | undefined
   for (const id of members) {
-    const other = rootsHolding(on.db, id).find((holder) => holder !== root)
+    const other = rootsHolding(on.db, { domain, author: on.author }, id).find((holder) => holder !== root)
     if (other === undefined) continue
     keeping += 1
     keeper ??= other

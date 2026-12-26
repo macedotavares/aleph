@@ -82,10 +82,25 @@ describe('published.db', () => {
 
     expect(readMembers(db, 'list')).toEqual(['book', 'list'])
     expect(readAllMembers(db).sort()).toEqual(['book', 'list', 'shelf'])
-    expect(rootsHolding(db, 'book').sort()).toEqual(['list', 'shelf'])
+    putRoot(db, list)
+    putRoot(db, { ...list, root: 'shelf', title: 'Shelf' })
+    expect(rootsHolding(db, ANA, 'book').sort()).toEqual(['list', 'shelf'])
 
     setMembers(db, 'list', ['list'])
-    expect(rootsHolding(db, 'book')).toEqual(['shelf'])
+    expect(rootsHolding(db, ANA, 'book')).toEqual(['shelf'])
+  })
+
+  it('counts only the nodes published on the same instance by the same author as holding a block', () => {
+    setMembers(db, 'list', ['list', 'book'])
+    setMembers(db, 'shelf', ['shelf', 'book'])
+    setMembers(db, 'hers', ['hers', 'book'])
+    putRoot(db, list)
+    putRoot(db, { ...list, root: 'shelf', domain: 'second.example', title: 'Shelf' })
+    putRoot(db, { ...list, ...BEA, root: 'hers', title: 'Hers' })
+
+    expect(rootsHolding(db, ANA, 'book')).toEqual(['list'])
+    expect(rootsHolding(db, { ...ANA, domain: 'second.example' }, 'book')).toEqual(['shelf'])
+    expect(rootsHolding(db, BEA, 'book')).toEqual(['hers'])
   })
 
   it('keeps each published node, and forgets it with its members', () => {

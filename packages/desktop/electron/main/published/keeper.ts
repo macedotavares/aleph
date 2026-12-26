@@ -587,7 +587,13 @@ export class Keeper {
     went: readonly string[],
     removed: ReadonlySet<string>,
   ): Promise<boolean> {
-    const heldElsewhere = (id: string): boolean => (this.members.get(id) ?? []).some((other) => other !== root)
+    // Only a node published on the same instance by the same author keeps a copy there.
+    const owner = this.roots.get(root)
+    const sameOwner = (other: string): boolean => {
+      const kept = this.roots.get(other)
+      return owner !== undefined && kept?.domain === owner.domain && kept.author === owner.author
+    }
+    const heldElsewhere = (id: string): boolean => (this.members.get(id) ?? []).some((other) => other !== root && sameOwner(other))
     const isRemoved = (device: PublicKeyHex): boolean => removed.has(device)
     let until = performance.now() + PUBLISH_UNIT_MS
     for (const body of bodies) {

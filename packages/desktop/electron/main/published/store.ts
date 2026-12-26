@@ -106,9 +106,15 @@ export function readMembership(db: Db): Array<[root: string, id: string]> {
   return statement(db, 'SELECT root, id FROM members', { raw: true }).all() as Array<[string, string]>
 }
 
-/** The published nodes the block `id` went public with. */
-export function rootsHolding(db: Db, id: string): string[] {
-  return statement(db, 'SELECT root FROM members WHERE id = ?', { pluck: true }).all(id) as string[]
+/**
+ * The nodes `of` published on its instance that the block `id` went public
+ * with. A node published on another instance holds no copy on this one, so
+ * it keeps nothing public here (no code may assume a single instance).
+ */
+export function rootsHolding(db: Db, of: Owner, id: string): string[] {
+  return statement(db, 'SELECT m.root FROM members m JOIN roots r ON r.root = m.root WHERE m.id = ? AND r.domain = ? AND r.author = ?', {
+    pluck: true,
+  }).all(id, of.domain, of.author) as string[]
 }
 
 /** Makes `ids` the blocks of the node `root`. An id given twice is kept once. */
