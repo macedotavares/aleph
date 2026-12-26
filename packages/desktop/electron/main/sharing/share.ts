@@ -17,7 +17,7 @@
 // after it leaves an index that shares the node and a stage `sharing`: the
 // next start builds the document if it is empty, and goes on from step 4.
 //
-// Past `BIG_SHARE_ROWS` rows step 3 is a large write (step 6 of the plan,
+// Past `BIG_NODE_ROWS` rows step 3 is a large write (step 6 of the plan,
 // `../services/write-line.ts`): the move runs in slices, then the write waits,
 // its transaction open and the window shut behind its status line, while the
 // jobs process builds the document and cuts its first records and checkpoint
@@ -47,10 +47,7 @@ import { openSharedDocument, type SharedDocument } from './shared-document.js'
 
 const stamp = (ms: number): string => `${new Date(ms).toISOString().slice(0, 19)}Z`
 
-/** The rows from which a node's document is built in the jobs process, as a large write. */
-const BIG_SHARE_ROWS = 500
-
-/** What a share past `BIG_SHARE_ROWS` rows runs through. */
+/** What a share of `from` rows or more runs through. */
 export interface BigShare {
   /** The jobs process's host. */
   jobs: WorkspaceJobs
@@ -58,8 +55,8 @@ export interface BigShare {
   indexDir: string
   /** The most bytes of operations one record carries to the node's relay. */
   most: number
-  /** The rows it starts from, where a test asks for fewer than `BIG_SHARE_ROWS`. */
-  from?: number
+  /** The rows it starts from: `BIG_NODE_ROWS`, fewer where a test asks. */
+  from: number
 }
 
 export interface ShareInput {
@@ -205,7 +202,7 @@ export async function shareNode(input: ShareInput): Promise<{ ok: true; shared: 
   }
   writeNodeState(dir, state)
   try {
-    const line = big !== undefined && reaches(ctx.db, nodeId, big.from ?? BIG_SHARE_ROWS) ? ctx.line : undefined
+    const line = big !== undefined && reaches(ctx.db, nodeId, big.from) ? ctx.line : undefined
     if (line !== undefined && big !== undefined) await moveAndBuildAway(input, peer, line, big)
     else await moveAndBuild(input, peer)
   } catch (error) {

@@ -104,8 +104,8 @@ function writeText(text: Loro.LoroText, target: SharedRowText): void {
 
 export class SharedDocument {
   private readonly store: BucketStore
-  private readonly doc: Loro.LoroDoc
-  private readonly unsubscribe: () => void
+  private doc: Loro.LoroDoc
+  private unsubscribe: () => void
   /** The rows whose text an import changed, read from its events, which Loro delivers as the import runs. */
   private readonly changed = new Set<string>()
   /** The version the store holds. */
@@ -117,7 +117,12 @@ export class SharedDocument {
     this.store = new BucketStore(path, peer, 1)
     this.doc = sameConfig(this.store.doc(BUCKET))
     this.saved = this.doc.oplogVersion()
-    this.unsubscribe = this.doc.subscribe((batch) => {
+    this.unsubscribe = this.listen()
+  }
+
+  /** Hears which rows' text each import changes. */
+  private listen(): () => void {
+    return this.doc.subscribe((batch) => {
       for (const event of batch.events) {
         const [top, id, key] = event.path
         if (top === SHARED_BLOCKS && typeof id === 'string' && key === SHARED_TEXT) this.changed.add(id)
@@ -156,6 +161,16 @@ export class SharedDocument {
   /** Whether the document holds a record of the row `id`. */
   has(id: string): boolean {
     return this.record(id, () => true) === true
+  }
+
+  /** How many rows the document holds a record of. */
+  size(): number {
+    const blocks = this.doc.getMap(SHARED_BLOCKS)
+    try {
+      return blocks.size
+    } finally {
+      blocks.free()
+    }
   }
 
   /** The rows the document holds a record of, in id order. */
@@ -257,16 +272,54 @@ export class SharedDocument {
   /**
    * Another copy's operations taken into the document: a window's, another
    * member's, or a checkpoint's. The rows whose text they changed. Throws for
-   * bytes Loro can't read.
+   * bytes Loro can't read. A document that holds nothing takes a snapshot
+   * whole (`takeWhole`) and tells no row of it: it had no text before.
    */
   take(update: Uint8Array): string[] {
     this.doc.commit()
+    return this.takeWhole(update) ?? this.bring(update)
+  }
+
+  /** An import, with the rows whose text it changed. */
+  private bring(update: Uint8Array): string[] {
     this.changed.clear()
     const status = this.doc.import(update)
     if (status.pending instanceof Map) this.waiting = true
     const ids = [...this.changed].sort()
     this.changed.clear()
     return ids
+  }
+
+  /**
+   * A snapshot taken by a document that holds nothing, as a member who joins
+   * takes the node's checkpoint: the store keeps it as its snapshot and the
+   * document is opened from it, as a start opens one, which reads no row.
+   * Taken by an import, Loro tells every row's text as changed, which held
+   * the main process 210 ms at 5,000 rows, and the store kept it as an update
+   * every start read through. Records that came before the checkpoint and
+   * waited for it (it covers none typed while it was cut) are brought onto
+   * it: the rows they changed. Null for anything else, which `take` imports.
+   */
+  private takeWhole(bytes: Uint8Array): string[] | null {
+    if (this.doc.oplogVersion().length() > 0) return null
+    try {
+      if (loro.decodeImportBlobMeta(bytes, true).mode !== 'snapshot') return null
+      loro.LoroDoc.fromSnapshot(bytes).free()
+    } catch {
+      // why: bytes that are no snapshot are `take`'s to import or refuse.
+      return null
+    }
+    // What waits in the empty document, in memory or kept by a save: the store lets both go with it.
+    const waited = this.doc.exportPendingUpdates()
+    this.unsubscribe()
+    this.store.transaction(() => {
+      this.store.replace(BUCKET, bytes)
+    })
+    this.doc = sameConfig(this.store.doc(BUCKET))
+    this.saved = this.doc.oplogVersion()
+    this.waiting = false
+    this.unsubscribe = this.listen()
+    return waited === undefined ? [] : this.bring(waited)
   }
 
   /** The document's version now, for `updatesSince`. */
@@ -297,6 +350,31 @@ export class SharedDocument {
   point(): DocumentPoint {
     this.doc.commit()
     return this.doc.frontiers()
+  }
+
+  /**
+   * The rows whose text the document changed since it stood at `at`: none
+   * when it stands there still, or took only what is no row's text (a
+   * member's card). Null for a point it doesn't hold, where nothing can be said.
+   */
+  changedSince(at: DocumentPoint): string[] | null {
+    this.doc.commit()
+    try {
+      if (this.doc.cmpWithFrontiers(at) === 0) return []
+      // The operations since, read as they were written: Loro's own diff of two points builds the document at both (65 ms at 10,000 rows).
+      const since = this.doc.exportJsonUpdates(this.doc.frontiersToVV(at), this.doc.oplogVersion())
+      const containers = new Set<Loro.ContainerID>()
+      for (const change of since.changes) for (const op of change.ops) containers.add(op.container)
+      const ids = new Set<string>()
+      for (const container of containers) {
+        const [top, id, key] = this.doc.getPathToContainer(container) ?? []
+        if (top === SHARED_BLOCKS && typeof id === 'string' && key === SHARED_TEXT) ids.add(id)
+      }
+      return [...ids].sort()
+    } catch {
+      // why: a point of another document's history is no point of this one.
+      return null
+    }
   }
 
   /** The counter `peer`'s operations in the document end before: 0 for a peer it holds nothing of. */

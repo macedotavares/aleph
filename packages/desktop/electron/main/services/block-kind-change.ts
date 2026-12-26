@@ -23,7 +23,7 @@ export function assertKindChangeAllowed(ctx: Ctx, blockId: string, current: stri
   if (current === FORMULA_KIND && normalized !== FORMULA_KIND && isFieldFormula(ctx, blockId)) {
     throw AppError.invalidInput('A property’s formula keeps its kind.')
   }
-  if (normalized !== null && ctx.db.prepare('SELECT EXISTS(SELECT 1 FROM property_definitions WHERE id = ?)').pluck().get(blockId) === 1) {
+  if (normalized !== null && statement(ctx.db, 'SELECT EXISTS(SELECT 1 FROM property_definitions WHERE id = ?)', { pluck: true }).get(blockId) === 1) {
     throw AppError.invalidInput('A property cannot be turned into a search node.')
   }
   // A year, month or day of the calendar is its date's heading, which no
@@ -37,7 +37,7 @@ export function assertKindChangeAllowed(ctx: Ctx, blockId: string, current: stri
   // drawer has no `:KIND:`: it has no room for code (C3).
   if (
     normalized === CODE_KIND &&
-    ctx.db.prepare('SELECT EXISTS(SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ?)').pluck().get(blockId, TAGS_BLOCK_ID) === 1
+    statement(ctx.db, 'SELECT EXISTS(SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ?)', { pluck: true }).get(blockId, TAGS_BLOCK_ID) === 1
   ) {
     throw AppError.invalidInput('A tag cannot be turned into a code block.')
   }
@@ -62,16 +62,16 @@ export function followKindChange(ctx: Ctx, blockId: string, current: string | nu
   const follows = (k: string | null) => k === CODE_KIND || k === 'search' || k === FORMULA_KIND
   if (!follows(current) && !follows(normalized)) return followers
   followers.push(
-    ...(ctx.db
-      .prepare(
-        'SELECT id FROM blocks WHERE template_source_id = ? AND kind IS ? ' +
-          'AND content = (SELECT content FROM blocks WHERE id = ?) ' +
-          'AND id NOT IN (SELECT block_id FROM trash)',
-      )
-      .pluck()
-      .all(blockId, current, blockId) as string[]),
+    ...(statement(
+      ctx.db,
+      'SELECT id FROM blocks WHERE template_source_id = ? AND kind IS ? ' +
+        'AND content = (SELECT content FROM blocks WHERE id = ?) ' +
+        'AND id NOT IN (SELECT block_id FROM trash)',
+      { pluck: true },
+    ).all(blockId, current, blockId) as string[]),
   )
-  const follow = ctx.db.prepare(
+  const follow = statement(
+    ctx.db,
     `UPDATE blocks SET kind = ?, code_header = CASE WHEN ? = '${CODE_KIND}' THEN code_header END, clip_place = CASE WHEN ? = '${QUOTE_KIND}' THEN clip_place END, updated_at = ? WHERE id = ?`,
   )
   for (const id of followers) follow.run(normalized, normalized, normalized, now, id)

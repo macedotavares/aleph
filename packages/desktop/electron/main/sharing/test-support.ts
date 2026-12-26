@@ -203,7 +203,7 @@ export function member(options: MemberOptions): Member {
     clock: options.clock,
     dial,
     wait: quickWait,
-    ...(big === undefined ? {} : { jobs: () => big.jobs, bigShareFrom: big.from }),
+    ...(big === undefined ? {} : { jobs: () => big.jobs, bigFrom: big.from }),
     ...(options.toConsole === true ? {} : { log: (line: string) => notes.push(line) }),
   })
   return {

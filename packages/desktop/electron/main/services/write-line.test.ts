@@ -310,6 +310,22 @@ describe('a large write in slices', () => {
     expect(seen.progress.at(-1)).toMatchObject({ ended: true, outcome: 'done' })
   })
 
+  // docs/plans/shared-node.md, step 6: nobody here asked for a joined node's rows at that moment, and rolled back they would only land again.
+  it("takes no cancel for a joined node's rows, which block the window as a write of your own does", async () => {
+    const { db, ctx } = index()
+    const { seen, hooks } = hooked()
+    const line = new WriteLine(hooks, { sliceMs: 0 })
+    const joined = line.long(db, { ...outlineEditSteps(ctx, making(120)), kind: 'join' }, plain)
+    expect(db.inTransaction).toBe(true)
+    // The line's first write is this one.
+    expect(line.cancel(1)).toBe(false)
+    await joined
+    expect(new Set(seen.progress.map((p) => p.id))).toEqual(new Set([1]))
+    expect(underHome(db)).toBe(121)
+    expect(seen.progress.every((p) => p.kind === 'join' && !p.cancellable && p.blocking)).toBe(true)
+    expect(seen.progress.at(-1)).toMatchObject({ ended: true, outcome: 'done' })
+  })
+
   it("takes no cancel for a reload from outside, another write's number, or a write that waits to start", async () => {
     const { db, ctx } = index()
     const { seen, hooks } = hooked()

@@ -35,7 +35,7 @@ import { sharedNodeOf } from '../services/shared-guard.js'
 import { Joins, landJoin } from './join.js'
 import { cancelInvitation, duty, makeInvitation, openInvitations, sendPresence, shownInvitation } from './node-duties.js'
 import { pump, recordBytes } from './node-send.js'
-import { documentPath, keptNodes, nodeDir, readNodeKeys, readNodeState, removeNodeFiles, type NodeKeys, type NodeState } from './node-store.js'
+import { BIG_NODE_ROWS, documentPath, keptNodes, nodeDir, readNodeKeys, readNodeState, removeNodeFiles, type NodeKeys, type NodeState } from './node-store.js'
 import { LiveNode, type NodeHost, type SharingEvent } from './node.js'
 import { relayClient, type Dial, type RelayClient, type RelayEvent, type Wait } from './relay-client.js'
 import { holdsBlock, isSharedNode } from './rows.js'
@@ -66,8 +66,8 @@ export interface SharingDeps {
   emit: (event: SharingEvent) => void
   /** The jobs process's host, which builds the document of a node of many rows (`share.ts`); absent, every node is built here. */
   jobs?: () => WorkspaceJobs | null
-  /** The rows from which a share runs in the jobs process, where a test asks for fewer. */
-  bigShareFrom?: number
+  /** The rows from which a node's whole-document work leaves the main process's one go, where a test asks for fewer than `BIG_NODE_ROWS`. */
+  bigFrom?: number
   clock?: () => number
   dial?: Dial
   wait?: Wait
@@ -229,24 +229,28 @@ export class SharingService {
     }
     attached.nodes.set(state.node, node)
     if (state.stage !== 'joining') this.watch(attached, node, !built)
+    // A join a stop cut after its document was whole lands now: nothing more may come from the relay to start it.
+    else void node.enqueue(() => node.host.land(node))
     node.start()
     return node
   }
 
   /**
    * The triggers that watch for other paths' writes, installed with the first
-   * node whose rows the index holds, and that node's rows checked once. With
-   * `check` false they are not: a share built the document from them in the
-   * write that just ended, and recorded each as written.
+   * node whose rows the index holds, and that node's rows checked once, in
+   * slices on its own line. With `check` false they are not: a share built
+   * the document from them, or a join made them from it, in the write that
+   * just ended, and recorded each as written.
    */
   private watch(attached: Attached, node: LiveNode, check = true): void {
     attached.touched.install()
     node.settleRole()
     node.settleIndex()
-    if (!check) return
-    void node.enqueue(() => {
-      node.projection.reconcile(null)
-    })
+    if (!check) {
+      node.projection.trust()
+      return
+    }
+    void node.enqueue(() => node.projection.reconcile(null))
   }
 
   private hostOf(attached: Attached): NodeHost {
@@ -275,6 +279,8 @@ export class SharingService {
       pump,
       duty,
       land: (node) => this.land(attached, node, ctx()),
+      jobs: () => this.deps.jobs?.() ?? null,
+      bigFrom: this.deps.bigFrom ?? BIG_NODE_ROWS,
     }
   }
 
@@ -286,8 +292,9 @@ export class SharingService {
   }
 
   private async land(attached: Attached, node: LiveNode, ctx: Ctx): Promise<void> {
-    if (!(await landJoin(node, ctx, this.deps.asNoWindow))) return
-    this.watch(attached, node)
+    const landed = await landJoin(node, ctx, this.deps.asNoWindow)
+    if (landed === false) return
+    this.watch(attached, node, landed !== 'made')
     attached.joins.remove(node.state.room)
     this.deps.announce()
     this.deps.emit({ kind: 'changed' })
@@ -374,10 +381,7 @@ export class SharingService {
       const node = attached.nodes.get(sharedNodeOf(attached.db, id) ?? '')
       if (node !== undefined) byNode.set(node, [...(byNode.get(node) ?? []), id])
     }
-    for (const [node, ids] of byNode)
-      void node.enqueue(() => {
-        node.projection.reconcile(ids)
-      })
+    for (const [node, ids] of byNode) void node.enqueue(() => node.projection.reconcile(ids))
   }
 
   // --- what a window calls ---------------------------------------------------------
@@ -460,7 +464,7 @@ export class SharingService {
     const jobs = this.deps.jobs?.() ?? null
     if (jobs === null) return null
     const most = recordBytes(this.clients.get(relay)?.limits ?? null)
-    return { jobs, indexDir, most, ...(this.deps.bigShareFrom === undefined ? {} : { from: this.deps.bigShareFrom }) }
+    return { jobs, indexDir, most, from: this.deps.bigFrom ?? BIG_NODE_ROWS }
   }
 
   private async owned(nodeId: string): Promise<SharingResult<{ node: LiveNode }>> {

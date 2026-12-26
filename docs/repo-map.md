@@ -139,7 +139,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2220, most imported first.
+Showing 60 of 2228, most imported first.
 
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 178 files
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 173 files
@@ -148,8 +148,8 @@ Showing 60 of 2220, most imported first.
 - `SessionOpen` (interface) packages/desktop/electron/main/session/context.ts, 19 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files
 - `positionAfterLast` (function) packages/desktop/electron/main/services/positions.ts, 18 files
+- `BucketStore` (class) packages/desktop/electron/main/document/store.ts, 16 files
 - `pluckGet` (function) packages/desktop/electron/main/services/sql-rows.ts, 16 files
-- `BucketStore` (class) packages/desktop/electron/main/document/store.ts, 15 files
 - `isCalendarBlock` (function) packages/desktop/electron/main/services/calendar-blocks.ts, 15 files
 - `stripOrgLinks` (function) packages/desktop/electron/main/services/org-links.ts, 15 files
 - `readOrgFileRecords` (function) packages/desktop/electron/main/org-file-state.ts, 14 files
@@ -161,16 +161,16 @@ Showing 60 of 2220, most imported first.
 - `readIndexZone` (function) packages/desktop/electron/main/org-file-state.ts, 12 files
 - `Cell` (type) packages/desktop/electron/main/services/formula-cells.ts, 11 files
 - `KeptList` (class) packages/desktop/electron/main/services/formula-columns.ts, 11 files
+- `WriteSteps` (interface) packages/desktop/electron/main/services/context.ts, 11 files
 - `createBlock` (function) packages/desktop/electron/main/services/block-edits.ts, 11 files
 - `getBlockView` (function) packages/desktop/electron/main/services/views.ts, 11 files
 - `readNames` (function) packages/desktop/electron/main/services/names.ts, 11 files
 - `reconcileLibraryFiling` (function) packages/desktop/electron/main/services/library-filing.ts, 11 files
+- `runSteps` (function) packages/desktop/electron/main/services/write-line.ts, 11 files
 - `updateBlock` (function) packages/desktop/electron/main/services/block-edits.ts, 11 files
 - `DB_FILENAME` (const) packages/desktop/electron/main/db/index.ts, 10 files
-- `WriteSteps` (interface) packages/desktop/electron/main/services/context.ts, 10 files
 - `fieldRowId` (function) packages/desktop/electron/main/services/tag-fields.ts, 10 files
 - `getSearchQuery` (function) packages/desktop/electron/main/services/search-queries.ts, 10 files
-- `runSteps` (function) packages/desktop/electron/main/services/write-line.ts, 10 files
 - `settleTrashHeld` (function) packages/desktop/electron/main/services/trash-held.ts, 10 files
 - `trashBlock` (function) packages/desktop/electron/main/services/trash.ts, 10 files
 - `PreferenceStore` (interface) packages/desktop/electron/main/preferences.ts, 9 files
@@ -189,6 +189,7 @@ Showing 60 of 2220, most imported first.
 - `Actor` (interface) packages/desktop/electron/main/identity/actor.ts, 8 files
 - `BehindEntry` (interface) packages/desktop/electron/main/services/labels-behind.ts, 8 files
 - `Context` (interface) packages/desktop/electron/main/identity/context.ts, 8 files
+- `WorkspaceJobs` (interface) packages/desktop/electron/main/workspace-jobs.ts, 8 files
 - `addPropertyValue` (function) packages/desktop/electron/main/services/block-properties.ts, 8 files
 - `addTag` (function) packages/desktop/electron/main/services/tag-edits.ts, 8 files
 - `askAway` (function) packages/desktop/electron/main/workspace-folder.ts, 8 files
@@ -200,7 +201,6 @@ Showing 60 of 2220, most imported first.
 - `CELL_FORMULA` (const) packages/desktop/electron/main/services/formula-cells.ts, 7 files
 - `IndexFiles` (class) packages/desktop/electron/main/org-sync/file-scope.ts, 7 files
 - `OrgFileRecord` (interface) packages/desktop/electron/main/org-file-state.ts, 7 files
-- `completeRows` (function) packages/desktop/electron/main/services/complete-rows.ts, 7 files
 
 ## packages/desktop/src
 

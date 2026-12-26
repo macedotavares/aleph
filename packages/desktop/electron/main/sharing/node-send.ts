@@ -15,6 +15,11 @@
 // that snapshot, covering exactly them. Cut from the document here, they held
 // the main process for hundreds of milliseconds each at 10,000 rows.
 //
+// A later checkpoint of a large node is cut in the jobs process too
+// (`checkpoint-away.ts`): the pass that finds it due asks for it and ends,
+// records go on being taken and sent, and the pass the job's answer starts
+// sends the snapshot, which covers the records heard when it was asked for.
+//
 // A request waits in the relay client's outbox through a line that is down,
 // so typing offline queues here as counters and nowhere else: a record is cut
 // from the document when its turn comes, and holds everything typed since.
@@ -119,13 +124,40 @@ function checkpointDue(node: LiveNode): boolean {
   return state.since.records >= CHECKPOINT_RECORDS || state.since.bytes >= CHECKPOINT_BYTES
 }
 
+/**
+ * A large node's snapshot asked of the jobs process, for the checkpoint that
+ * is due (`checkpoint-away.ts`). True when it is being cut there: the pass
+ * ends, and the one the job's answer starts sends it. False for a node small
+ * enough to export here, and where there is no jobs process.
+ */
+function cutAway(node: LiveNode): boolean {
+  const { state, document, host } = node
+  const jobs = host.jobs()
+  if (jobs === null || document.size() < host.bigFrom) return false
+  // The job reads the node's store: it holds everything the snapshot covers before the job is asked.
+  document.save()
+  node.away.begin(jobs, document.point(), { covers: state.heard.record, since: { ...state.since } }, (cut) => {
+    void node.enqueue(() => {
+      if (!cut) {
+        // A snapshot that can't be cut is not cut here in its place, where it would hold this process: the records stay, and the next start tries again.
+        node.checkpointRefused = true
+        host.note('checkpoint', 'job')
+      }
+      host.pump(node)
+    })
+  })
+  return true
+}
+
 /** Writes a checkpoint of everything this computer took, when one is due. */
 async function sendCheckpoint(node: LiveNode, client: RelayClient): Promise<void> {
   const { state, keys, document, host } = node
   const writing = node.writing()
   if (writing === null || !checkpointDue(node)) return
   // The first checkpoint of a node built in the jobs process is the snapshot kept then, which covers the records it was cut into.
-  const built = keys.node !== null && !state.seeded ? node.seed.checkpoint(document) : null
+  // A later one of a large node is the snapshot the jobs process cut, which covers the records heard when it was asked for.
+  const built = (keys.node !== null && !state.seeded ? node.seed.checkpoint(document) : null) ?? node.away.take()
+  if (built === null && (node.away.making || cutAway(node))) return
   const covers = built?.covers ?? state.heard.record
   const frame = checkpointFrame(built?.snapshot ?? document.snapshot(), state.peers)
   const sealed = await sealRecord(host.actor, { room: state.room, epoch: writing.epoch, kind: 'checkpoint', peer: document.peer, bytes: frame }, writing.key)
@@ -135,6 +167,7 @@ async function sendCheckpoint(node: LiveNode, client: RelayClient): Promise<void
       // A checkpoint the relay refuses for its size is refused again at every try: the records stay, and this run writes no other.
       if (!later(answer)) {
         node.checkpointRefused = true
+        node.away.drop()
         host.note('checkpoint', answer.code)
       }
       return
@@ -148,6 +181,7 @@ async function sendCheckpoint(node: LiveNode, client: RelayClient): Promise<void
     node.acked(answer.n, 0)
     state.since = after
     node.seed.remove()
+    node.away.drop()
     node.save()
   })
 }

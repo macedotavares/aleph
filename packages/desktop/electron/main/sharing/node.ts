@@ -19,10 +19,12 @@ import { roleOf } from '@aleph/identity'
 import type { DeviceRemoval, KeyWrap, MemberRole, RelayLimits, Roster, SharedNodePresence } from '@aleph/shared'
 import type { Actor } from '../identity/actor.js'
 import type { Ctx } from '../services/context.js'
+import type { WorkspaceJobs } from '../workspace-jobs.js'
 import { checkAndOpen, controlOf, Rosters, type TakenRecord } from './envelope.js'
 import { setSharedNode, writeManifest } from './manifest.js'
 import { writeNodeKeys, writeNodeState, type NodeKeys, type NodeState } from './node-store.js'
 import { Projection } from './projection.js'
+import { CheckpointAway } from './checkpoint-away.js'
 import { KeptSeed } from './seed-cut.js'
 import type { RelayClient, RelayEvent, Wait } from './relay-client.js'
 import type { SharedDocument } from './shared-document.js'
@@ -59,6 +61,10 @@ export interface NodeHost {
   duty: (node: LiveNode, event: RelayEvent) => Promise<void>
   /** A joined node's document holds its rows: they are made in the index (`join.ts`). */
   land: (node: LiveNode) => Promise<void>
+  /** The jobs process's host, null where there is none: every node's work is then done here. */
+  jobs: () => WorkspaceJobs | null
+  /** The rows from which a node's whole-document work runs in the jobs process or in slices (`BIG_NODE_ROWS`, fewer in a test). */
+  bigFrom: number
 }
 
 /** A record as it waits for its turn: the relay's number, the envelope, the sealed bytes. */
@@ -82,10 +88,14 @@ export class LiveNode {
   manifested = false
   /** The relay refused a checkpoint for a reason another try meets again: none is written until the next start. */
   checkpointRefused = false
+  /** A join's rows could not be made in this run: the next start tries again (`join.ts`). */
+  landRefused = false
   /** The pass that sends what the node holds, while one runs (`node-send.ts`). */
   sending: Promise<void> = Promise.resolve()
   /** The rows the node was shared with as the jobs process cut them, while its first checkpoint isn't written (`seed-cut.ts`). */
   readonly seed: KeptSeed
+  /** A later checkpoint's snapshot, while the jobs process cuts it and until it is sent (`checkpoint-away.ts`). */
+  readonly away: CheckpointAway
   private line: Promise<void> = Promise.resolve()
   private cancelSave: (() => void) | null = null
   private stopped = false
@@ -99,10 +109,12 @@ export class LiveNode {
   ) {
     this.seen = state.heard.record
     this.seed = new KeptSeed(dir)
+    this.away = new CheckpointAway(dir)
     state.own[document.peer] ??= 0
     state.peers[document.peer] ??= host.actor.device
     this.projection = new Projection({
       ctx: host.ctx,
+      node: state.node,
       document,
       passing: (fn) => host.touched().passing(fn),
       asNoWindow: host.asNoWindow,
@@ -314,12 +326,15 @@ export class LiveNode {
     } else {
       for (const [peer, device] of Object.entries(record.peers)) state.peers[peer] ??= device
       state.since = { records: 0, bytes: 0 }
+      // A snapshot this computer was cutting covers no more than the checkpoint just heard.
+      this.away.drop()
     }
     if (!document.gainedSince(before)) return
-    this.projection.mark(ids)
+    // A node still joining has no rows in the index: they are made from the document whole, once it holds them (`join.ts`).
+    if (state.stage !== 'joining') this.projection.mark(ids)
     // What the document gained, which can be more than this record: operations that waited for the ones it brought
     // (a member's peers arrive as records of their own, in no order between them) land with it.
-    this.show(document.updatesSince(before), null)
+    if (this.windows.size > 0) this.show(document.updatesSince(before), null)
   }
 
   /** An update sent to each window that shows the node, but the one it came from. */
@@ -377,6 +392,7 @@ export class LiveNode {
         this.host.note('projection', 'failed')
       })
     this.host.client(this.state.relay).unfollow(this.state.room)
+    this.away.drop()
     this.save()
     this.document.close()
     for (const key of this.keys.epochs.values()) key.fill(0)

@@ -17,7 +17,9 @@
 // build of a large shared node's document (`sharing/share-job.ts`,
 // docs/plans/shared-node.md, step 6): a write waits for it with the window
 // shut, it reads the index over a connection of its own, and writes only the
-// node's folder in app data. Each
+// node's folder in app data. And so is a large shared node's checkpoint
+// (`sharing/checkpoint-job.ts`): the node goes on taking and sending records
+// while the job reads its store and writes the snapshot beside it. Each
 // job runs in a process forked for it and let go after it, so a job that
 // held a workspace's load gives its memory back at once. The job is described in
 // one message; it reads what it needs from the disk itself, and nothing
@@ -38,16 +40,17 @@ import type { TakeImportJob, TakeImported } from './document/take-import.js'
 import type { OpenJob, OpenedByJob } from './open-job.js'
 import type { RebuildJob } from './rebuild-behind.js'
 import type { SaveJob, SavedAway } from './save-job.js'
+import type { CheckpointCut, CheckpointJob } from './sharing/checkpoint-job.js'
 import type { ShareJob, SharedAway } from './sharing/share-job.js'
 
 /** A job, named by its kind. */
-export type WorkspaceJob = ({ kind: 'rebuild' } & RebuildJob) | OpenJob | TakeImportJob | CheckJob | ScanJob | SaveJob | FoundJob | ShareJob
+export type WorkspaceJob = ({ kind: 'rebuild' } & RebuildJob) | OpenJob | TakeImportJob | CheckJob | ScanJob | SaveJob | FoundJob | ShareJob | CheckpointJob
 
 /** How far a job has got, for the window's opening state (EA15d's plumbing). */
 export type JobProgress = OpeningProgress
 
 export type JobResult =
-  | { ok: true; opened?: OpenedByJob; take?: TakeImported; check?: Checked; scanned?: Scanned[]; saved?: SavedAway; found?: FoundFile[]; shared?: SharedAway }
+  | { ok: true; opened?: OpenedByJob; take?: TakeImported; check?: Checked; scanned?: Scanned[]; saved?: SavedAway; found?: FoundFile[]; shared?: SharedAway; checkpoint?: CheckpointCut }
   | { ok: false; error: string; unreadFile?: UnreadFile }
 
 /** What the host sends the process: the one job it runs. */
@@ -57,6 +60,9 @@ export interface JobRequest {
 
 /** What the process sends back while it runs, and when it ends. */
 export type JobReply = { type: 'progress'; progress: JobProgress } | { type: 'done'; result: JobResult }
+
+/** The jobs that run at once, beside the queue: each is waited for, and none writes what another reads. */
+const BESIDE = new Set<WorkspaceJob['kind']>(['scan', 'save', 'found', 'share', 'checkpoint'])
 
 export interface RunningJob {
   done: Promise<JobResult>
@@ -194,7 +200,7 @@ export function startWorkspaceJobs(workerPath: string, fork: JobFork = () => ele
         settle({ ok: false, error: 'stopped' })
         return { done, stop: () => {} }
       }
-      if (job.kind === 'scan' || job.kind === 'save' || job.kind === 'found' || job.kind === 'share') start(item)
+      if (BESIDE.has(job.kind)) start(item)
       else {
         queue.push(item)
         next()

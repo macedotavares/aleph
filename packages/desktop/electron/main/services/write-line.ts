@@ -126,8 +126,12 @@ interface Running {
   cancel(id: number): boolean
 }
 
-/** Whether a write of this kind can be cancelled: a reload from outside can't, since its files changed already. */
-const cancellableKind = (kind: LongWriteKind): boolean => kind !== 'outside'
+/**
+ * Whether a write of this kind can be cancelled: a reload from outside can't,
+ * since its files changed already, and a joined node's rows can't, since they
+ * land when their owner lets this person in and would only land again.
+ */
+const cancellableKind = (kind: LongWriteKind): boolean => kind !== 'outside' && kind !== 'join'
 
 /** One a session: the line every call waits in, and the runner of a large write. */
 export class WriteLine implements WriteLinePort {

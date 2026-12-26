@@ -5,6 +5,7 @@
 //   shared/<the node's block id>/state.json    what was heard of its room, all of it public
 //   shared/<the node's block id>/keys.sealed   its secrets, sealed by this computer's key store
 //   shared/<the node's block id>/seed/         a node of many rows' first records and checkpoint, until they are sent (`seed-cut.ts`)
+//   shared/<the node's block id>/checkpoint.snapshot   a later checkpoint of a node of many rows, from its cut to its answer (`checkpoint-job.ts`)
 //   shared/joins.json                          the requests to join that wait for an answer
 //
 // `state.json` holds the room's control log as the relay numbered it, the
@@ -25,6 +26,14 @@ import { join } from 'node:path'
 import type { JoinRequest, MemberRole, PublicKeyHex, RoomControl } from '@aleph/shared'
 import type { Actor } from '../identity/actor.js'
 import { ensureFolder, writeStaged } from '../identity/store.js'
+
+/**
+ * The rows from which a node's whole-document work leaves the main process's
+ * one go (docs/plans/shared-node.md, step 6): its build and its later
+ * checkpoints run in the jobs process (`share.ts`, `checkpoint-away.ts`), and
+ * a join's rows are made in slices on the write line (`join.ts`).
+ */
+export const BIG_NODE_ROWS = 500
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u
 

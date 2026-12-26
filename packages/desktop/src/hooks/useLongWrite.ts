@@ -44,6 +44,12 @@ import { amount, countWords, timeLeft } from '../lib/status-words.js'
 // step 6) is a write of your own, kind `share`: it says it is reading while
 // it has no count (`Reading the nodes to share…`), then counts as the others
 // do (`Sharing 1,200 of 10,000 nodes…`, `Shared 10,000 nodes`).
+//
+// The nodes of a shared node you joined, made in your workspace once its
+// owner let you in (step 6 too), kind `join`: the line says where they come
+// from (`Adding 1,200 of 10,000 nodes from a shared node…`, `Added 10,000
+// nodes from a shared node`). It has no Cancel, and one that couldn't finish
+// says Aleph tries again when it next opens, which it does.
 
 /** A write shows once it has run this long, with as long to go, ms. */
 const LONG_WRITE_SHOWS_MS = 300
@@ -54,7 +60,7 @@ const LONG_WRITE_BAR_MS = 5000
 /** The time left is said once more than this is to go, ms: a shorter wait needs no estimate. */
 const LONG_WRITE_LEFT_MS = 15_000
 
-type OwnKind = Exclude<LongWriteKind, 'outside' | 'device' | 'build'>
+type OwnKind = Exclude<LongWriteKind, 'outside' | 'device' | 'build' | 'join'>
 
 /** What it is doing, while it runs. */
 const DOING: Record<OwnKind, string> = {
@@ -124,8 +130,13 @@ export function longWriteText(write: Pick<LongWriteProgress, 'kind' | 'done' | '
   const leftWords = left > LONG_WRITE_LEFT_MS ? `, ${timeLeft(left / 1000)}` : ''
   // A reload of files changed outside Aleph: the nodes are being read in, and nothing here asked for it.
   if (kind === 'outside') return `Reading ${count} changed outside Aleph${leftWords}…`
+  // A joined node's nodes, made here: the line says where they come from.
+  if (kind === 'join') return `Adding ${count} ${JOINED}${leftWords}…`
   return `${DOING[kind]} ${count}${leftWords}…`
 }
+
+/** Where a joined node's nodes come from. */
+const JOINED = 'from a shared node'
 
 /** While this computer keeps what you write away from the files, waiting for the workspace's base (#1378). */
 export const DEVICE_HELD_TEXT = 'Keeping what you write on this computer until your other devices’ changes arrive…'
@@ -172,6 +183,11 @@ function endedText(kind: Exclude<LongWriteKind, 'device' | 'build'>, total: numb
   if (kind === 'outside') {
     const what = total === 0 ? 'what changed outside Aleph' : `${amount(total, 'nodes')} changed outside Aleph`
     return failed ? `Couldn’t take in ${what}. ${AGAIN}` : `Took in ${what}`
+  }
+  // A joined node's nodes: Aleph makes them again at its next start, which the line says.
+  if (kind === 'join') {
+    const what = `${amount(total, 'nodes')} ${JOINED}`
+    return failed ? `Couldn’t add ${what}. Nothing changed. Aleph tries again when it next opens.` : `Added ${what}`
   }
   // A share that failed before its nodes were read has no count to say.
   const what = kind === 'share' && total === 0 ? 'this node' : amount(total, 'nodes')

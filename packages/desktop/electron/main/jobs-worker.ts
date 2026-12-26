@@ -13,6 +13,7 @@ import { runVersionScan } from './history/version-scan.js'
 import { runOpenJob } from './open-job.js'
 import { buildBehind } from './rebuild-behind.js'
 import { runSaveJob } from './save-job.js'
+import { runCheckpointJob } from './sharing/checkpoint-job.js'
 import { runShareJob } from './sharing/share-job.js'
 import { refusedBy } from './unread-notice.js'
 import type { JobReply, JobRequest, JobResult, WorkspaceJob } from './workspace-jobs.js'
@@ -39,6 +40,8 @@ function run(job: WorkspaceJob): JobResult {
       return { ok: true, found: runFoundJob(job) }
     case 'share':
       return { ok: true, shared: runShareJob(job, progress => { reply({ type: 'progress', progress }) }) }
+    case 'checkpoint':
+      return { ok: true, checkpoint: runCheckpointJob(job) }
   }
 }
 

@@ -17,20 +17,28 @@
 // `landJoin` makes them in the index: the node as the last row of today's
 // page, then its home moved to the Shared node (D34).
 //
+// A node of `BIG_NODE_ROWS` rows or more lands as a large write (step 6 of
+// the plan, `../services/write-line.ts`): its rows are made in slices, the
+// window shut behind its status line, in one transaction, so a stop midway
+// leaves an index without the node and a document that holds it, and the
+// next start makes the rows. Made in one turn, 5,000 rows held the main
+// process 4.7 s. Nobody at this computer asked for it at that moment, so it
+// has no Cancel: a join rolled back would only start again.
+//
 // A request the owner hasn't answered after seven days reads `ended` (D33).
 
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import type { JoinRequest, PublicKeyHex, RoomOpen, SharedJoin } from '@aleph/shared'
-import type { Ctx } from '../services/context.js'
+import type { Ctx, WriteLinePort, WriteSteps } from '../services/context.js'
 import { asSharing } from '../services/shared-guard.js'
 import { controlOf } from './envelope.js'
 import { INVITATION_MS } from './node-duties.js'
 import { makeNodeDir, nodeDir, readJoins, writeJoins, writeNodeState, type KeptJoin, type NodeState } from './node-store.js'
 import type { LiveNode } from './node.js'
-import { recordWritten } from './projection.js'
+import { nextTask, recordWritten } from './projection.js'
 import { FIRST_WAIT_MS, LONGEST_WAIT_MS, type RelayClient, type RelayEvent, type Wait } from './relay-client.js'
-import { holdsBlock, isSharedNode, makeRows, storedTexts } from './rows.js'
+import { holdsBlock, isSharedNode, makeRows, makeRowsSteps } from './rows.js'
 
 const stamp = (ms: number): string => `${new Date(ms).toISOString().slice(0, 19)}Z`
 
@@ -174,23 +182,65 @@ export class Joins {
   }
 }
 
+/** The rows whose record a join writes beside the document between two turns of the event loop. */
+const RECORD_ROWS = 1000
+
+/** How a join landed: its rows were made now, the index held them already, or it didn't. */
+export type Landed = 'made' | 'held' | false
+
+/** The rows of a node of many made as a large write of the line. Null when it was stopped or a step refused: nothing changed. */
+async function makeInSlices(node: LiveNode, ctx: Ctx, line: WriteLinePort, wrap: <T>(fn: () => T) => T): Promise<Map<string, string> | null> {
+  const { state, document, host } = node
+  const write: WriteSteps<Map<string, string>> = { kind: 'join', total: document.size(), steps: steps() }
+  function* steps(): Generator<number, Map<string, string>, void> {
+    const made = yield* makeRowsSteps(ctx, document, state.node)
+    // The count the line ends on is the rows made: the document may hold records of rows no list places.
+    write.total = made.size
+    return made
+  }
+  try {
+    return await line.long(ctx.db, write, wrap)
+  } catch {
+    // why: the write rolled back, at a stop or a refused step; the node stays as it was, and the next start lands it.
+    node.landRefused = true
+    host.note('join', 'rows')
+    return null
+  }
+}
+
+/** Records each row a join made as written, `RECORD_ROWS` at a time, and with the last that the index was given every text. */
+async function recordMade(node: LiveNode, made: ReadonlyMap<string, string>): Promise<void> {
+  const rows = [...made]
+  for (let from = 0; from < rows.length; from += RECORD_ROWS) {
+    const last = from + RECORD_ROWS >= rows.length
+    recordWritten(node.document, rows.slice(from, from + RECORD_ROWS), last)
+    if (!last) await nextTask()
+  }
+}
+
 /**
  * A joined node's rows made in the index, once its document holds the node
- * (D34). Answers whether the node landed: false while the document is still
- * empty, and for a block this index holds already as something else.
+ * (D34). Answers how the node landed: false while the document is still
+ * empty, for a block this index holds already as something else, and for
+ * rows that could not be made.
  */
-export async function landJoin(node: LiveNode, ctx: Ctx, asNoWindow: <T>(fn: () => T) => T): Promise<boolean> {
+export async function landJoin(node: LiveNode, ctx: Ctx, asNoWindow: <T>(fn: () => T) => T): Promise<Landed> {
   const { state, document, host } = node
-  if (state.stage !== 'joining' || !document.has(state.node)) return false
+  if (state.stage !== 'joining' || node.landRefused || !document.has(state.node)) return false
+  let landed: Landed = 'held'
   if (!holdsBlock(ctx.db, state.node)) {
-    const make = (): string[] => asNoWindow(() => asSharing(ctx.db, () => makeRows(ctx, document, state.node)))
-    const made = ctx.line === undefined ? make() : await ctx.line.turn(make)
-    recordWritten(document, storedTexts(ctx.db, made))
+    const wrap = <T>(fn: () => T): T => asNoWindow(() => asSharing(ctx.db, fn))
+    const make = (): Map<string, string> => wrap(() => makeRows(ctx, document, state.node))
+    const { line } = ctx
+    const made = line === undefined ? make() : document.size() < host.bigFrom ? await line.turn(make) : await makeInSlices(node, ctx, line, wrap)
+    if (made === null) return false
+    await recordMade(node, made)
+    landed = 'made'
   } else if (!isSharedNode(ctx.db, state.node)) {
     host.note('join', 'block-exists')
     return false
   }
   state.stage = 'open'
   node.save()
-  return true
+  return landed
 }

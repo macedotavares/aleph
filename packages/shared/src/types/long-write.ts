@@ -15,9 +15,12 @@
  * your edit. These two block nothing. `share`: a node of many nodes shared
  * with other people (docs/plans/shared-node.md, step 6), whose document is
  * built in the jobs process while the write waits; its count is not known
- * until its nodes are read (`total: 0`).
+ * until its nodes are read (`total: 0`). `join`: the nodes of a shared node
+ * you joined, made in your workspace once its owner let you in (step 6 too);
+ * it blocks as a write of your own does, and has no Cancel, since nobody
+ * asked for it at that moment and a join rolled back would start again.
  */
-export type LongWriteKind = 'add' | 'delete' | 'restore' | 'move' | 'untag' | 'tag' | 'change' | 'outside' | 'device' | 'build' | 'share'
+export type LongWriteKind = 'add' | 'delete' | 'restore' | 'move' | 'untag' | 'tag' | 'change' | 'outside' | 'device' | 'build' | 'share' | 'join'
 
 /** How far a large write has got: `done` of `total`, and whether it ended, committed or refused. */
 export interface LongWriteProgress {
@@ -31,9 +34,9 @@ export interface LongWriteProgress {
   /**
    * Whether a cancel can still roll it back (EA15d part 4,
    * docs/plans/ea15d-waiting-screens.md, §4.2): true from its first slice to
-   * its last for a write of your own; false for a reload from outside, whose
-   * files changed already, once its last slice ran and its commit is next,
-   * and at its end. The window's line shows `Cancel` while it is true.
+   * its last for a write of your own; false for a join's nodes, for a reload
+   * from outside, whose files changed already, once its last slice ran and
+   * its commit is next, and at its end. The window's line shows `Cancel` while it is true.
    */
   cancellable: boolean
   /**

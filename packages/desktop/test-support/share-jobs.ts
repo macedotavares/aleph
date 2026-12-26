@@ -1,14 +1,15 @@
-// The jobs process for a test of a large share (docs/plans/shared-node.md,
-// step 6; `electron/main/sharing/big-share.test.ts`).
+// The jobs process for a test of a large shared node (docs/plans/shared-node.md,
+// step 6; `electron/main/sharing/big-node.test.ts`).
 //
 // `childJobs` is the app's own host (`startWorkspaceJobs`) over child
 // processes of the test's: each job runs in a plain node fork under tsx
 // (`share-job-child.ts`), so the build is truly off the test's process and
 // the time that process is held can be measured. `heldJobs` is a host whose
-// job waits for the test's word, for a share stopped midway.
+// jobs wait for the test's word, for a share or a checkpoint stopped midway.
 
 import { fork } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { runCheckpointJob } from '../electron/main/sharing/checkpoint-job.js'
 import { runShareJob } from '../electron/main/sharing/share-job.js'
 import {
   startWorkspaceJobs,
@@ -58,54 +59,80 @@ export function childJobs(): { jobs: WorkspaceJobs; forked: () => number } {
   return { jobs, forked: () => forked }
 }
 
-/** A jobs host for a test that stops a share midway: its one job waits for the test, which runs it here, answers it, or does both. */
+/** A jobs host for a test that stops a job midway: each job waits for the test, which runs it here, answers it, or does both. */
 export interface HeldJobs {
   jobs: WorkspaceJobs
-  /** Resolved once a job was asked for. */
+  /** Resolved once the first job was asked for. */
   asked: Promise<WorkspaceJob>
-  /** Whether the job was stopped by its caller. */
+  /** Resolved once a job of `kind` waits that no earlier call was given. */
+  next: (kind: WorkspaceJob['kind']) => Promise<WorkspaceJob>
+  /** Whether the last job asked for was stopped by its caller. */
   stopped: () => boolean
-  /** Runs the job in this process, as the jobs process would, without answering: what a stop finds when the job had ended. */
-  build: () => void
-  /** Answers the job. */
+  /** Runs the last job asked for in this process, as the jobs process would, without answering: what a stop finds when the job had ended. Its answer, for `answer`. */
+  build: () => JobResult
+  /** Answers the last job asked for. */
   answer: (result: JobResult) => void
 }
 
 export function heldJobs(): HeldJobs {
-  let job: WorkspaceJob | null = null
-  let stopped = false
-  let settle: (result: JobResult) => void = () => undefined
-  let tellAsked: (job: WorkspaceJob) => void = () => undefined
+  const jobs: Array<{ job: WorkspaceJob; settle: (result: JobResult) => void; stopped: boolean; given: boolean }> = []
+  const waiting: Array<{ kind: WorkspaceJob['kind']; tell: (job: WorkspaceJob) => void }> = []
+  /** Gives each waiting call the first job of its kind no call was given. */
+  const give = (): void => {
+    for (const wait of [...waiting]) {
+      const held = jobs.find((one) => one.job.kind === wait.kind && !one.given)
+      if (held === undefined) continue
+      held.given = true
+      waiting.splice(waiting.indexOf(wait), 1)
+      wait.tell(held.job)
+    }
+  }
+  let tellFirst: (job: WorkspaceJob) => void = () => undefined
   const asked = new Promise<WorkspaceJob>((resolve) => {
-    tellAsked = resolve
+    tellFirst = resolve
   })
+  const last = (): (typeof jobs)[number] => {
+    const held = jobs.at(-1)
+    if (held === undefined) throw new Error('no job was asked for')
+    return held
+  }
   return {
     asked,
-    stopped: () => stopped,
+    next: (kind) =>
+      new Promise<WorkspaceJob>((tell) => {
+        waiting.push({ kind, tell })
+        give()
+      }),
+    stopped: () => last().stopped,
     build() {
-      if (job?.kind !== 'share') throw new Error('no share job was asked for')
-      runShareJob(job, () => undefined)
+      const { job } = last()
+      if (job.kind === 'share') return { ok: true, shared: runShareJob(job, () => undefined) }
+      if (job.kind === 'checkpoint') return { ok: true, checkpoint: runCheckpointJob(job) }
+      throw new Error(`no job of this kind runs here: ${job.kind}`)
     },
     answer(result) {
-      settle(result)
+      last().settle(result)
     },
     jobs: {
-      run(asked) {
-        job = asked
+      run(job) {
+        let settle: (result: JobResult) => void = () => undefined
         const done = new Promise<JobResult>((resolve) => {
           settle = resolve
         })
-        tellAsked(asked)
+        const held = { job, settle, stopped: false, given: false }
+        jobs.push(held)
+        if (jobs.length === 1) tellFirst(job)
+        give()
         return {
           done,
           stop() {
-            stopped = true
+            held.stopped = true
             settle({ ok: false, error: 'stopped' })
           },
         }
       },
       stop() {
-        stopped = true
+        for (const held of jobs) held.stopped = true
       },
     },
   }

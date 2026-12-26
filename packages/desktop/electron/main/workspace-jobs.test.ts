@@ -257,6 +257,28 @@ describe('the workspace jobs host', () => {
     await expect(first.done).resolves.toEqual({ ok: true })
   })
 
+  // The same step: the node goes on taking and sending records while its checkpoint is cut, so the cut waits behind nothing.
+  it("a shared node's checkpoint runs beside the job that is running, and its stop kills its process alone", async () => {
+    const children = [fakeChild(), fakeChild(), fakeChild()]
+    let forks = 0
+    const jobs = startWorkspaceJobs('unused', () => present(children[forks++]).child)
+    const CUT: WorkspaceJob = { kind: 'checkpoint', dir: '/tmp/x', at: [{ peer: '7', counter: 41 }] }
+    const first = jobs.run(JOB)
+    const cut = jobs.run(CUT)
+    expect(forks).toBe(2)
+    expect(present(children[1]).sent).toEqual([{ job: CUT }])
+    present(children[1]).answer({ type: 'done', result: { ok: true, checkpoint: { bytes: 300, ms: 2 } } })
+    await expect(cut.done).resolves.toEqual({ ok: true, checkpoint: { bytes: 300, ms: 2 } })
+    expect(present(children[1]).wasKilled()).toBe(true)
+    const stopped = jobs.run(CUT)
+    stopped.stop()
+    await expect(stopped.done).resolves.toEqual({ ok: false, error: 'stopped' })
+    expect(present(children[2]).wasKilled()).toBe(true)
+    expect(present(children[0]).wasKilled()).toBe(false)
+    present(children[0]).answer({ type: 'done', result: { ok: true } })
+    await expect(first.done).resolves.toEqual({ ok: true })
+  })
+
   it('a stop kills the running process and skips a queued job', async () => {
     const fake = fakeChild()
     const jobs = startWorkspaceJobs('unused', () => fake.child)

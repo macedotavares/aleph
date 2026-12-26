@@ -31,6 +31,7 @@ describe('the status line of a large write', () => {
     expect(line('tag', 3200, 5110)).toBe('Putting the tag back on 3,200 of 5,110 nodes…')
     expect(line('change', 412, 1000)).toBe('Changing 412 of 1,000 nodes…')
     expect(line('share', 1200, 10_000)).toBe('Sharing 1,200 of 10,000 nodes…')
+    expect(line('join', 1200, 10_000)).toBe('Adding 1,200 of 10,000 nodes from a shared node…')
     expect(line('outside', 412, 1465)).toBe('Reading 412 of 1,465 nodes changed outside Aleph…')
     expect(line('add', 0, 1)).toBe('Adding 0 of 1 node…')
   })
@@ -60,6 +61,7 @@ describe('the status line of a large write', () => {
     expect(done('tag', 5110)).toBe('Put the tag back on 5,110 nodes')
     expect(done('change', 1000)).toBe('Changed 1,000 nodes')
     expect(done('share', 10_000)).toBe('Shared 10,000 nodes')
+    expect(done('join', 10_000)).toBe('Added 10,000 nodes from a shared node')
     expect(done('outside', 1465)).toBe('Took in 1,465 nodes changed outside Aleph')
     expect(done('add', 1)).toBe('Added 1 node')
     // A reload in turns that ended before it counted.
@@ -73,6 +75,8 @@ describe('the status line of a large write', () => {
     expect(failed('restore', 3, 900)).toBe('Couldn’t bring back 900 nodes. Nothing changed. If it happens again, quit Aleph and open it again.')
     expect(failed('tag', 3, 5110)).toBe('Couldn’t put the tag back on 5,110 nodes. Nothing changed. If it happens again, quit Aleph and open it again.')
     expect(failed('share', 4200, 10_000)).toBe('Couldn’t share 10,000 nodes. Nothing changed. If it happens again, quit Aleph and open it again.')
+    // A joined node's nodes are made again at the next start, with nothing for the person to do.
+    expect(failed('join', 4200, 10_000)).toBe('Couldn’t add 10,000 nodes from a shared node. Nothing changed. Aleph tries again when it next opens.')
     // The files changed outside already: the index stays as it was, and the line doesn't say nothing changed.
     expect(failed('outside', 3, 1465)).toBe('Couldn’t take in 1,465 nodes changed outside Aleph. If it happens again, quit Aleph and open it again.')
   })

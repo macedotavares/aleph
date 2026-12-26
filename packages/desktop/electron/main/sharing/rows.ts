@@ -16,14 +16,15 @@
 // back changed, so its record carries no text and no member edits it.
 
 import type { Database } from 'better-sqlite3'
-import { generateKeyBetween, roundTrips, type BlockKind, type DocumentEntry } from '@aleph/shared'
+import { generateKeyBetween, roundTrips, type BlockKind, type DocumentEntry, type LabelOf } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { createBlock, updateBlock } from '../services/block-edits.js'
 import { getOrCreateToday } from '../services/calendar-dates.js'
 import type { Ctx } from '../services/context.js'
 import { positionAfterLast } from '../services/positions.js'
 import { setBlockKind } from '../services/search.js'
-import { moveHomeToShared } from '../services/shared-home.js'
+import { moveHomeToSharedSteps } from '../services/shared-home.js'
+import { runSteps } from '../services/write-line.js'
 import { labelsOf } from './projection.js'
 import type { SeedRow, SharedDocument } from './shared-document.js'
 
@@ -81,17 +82,6 @@ export function seedRowsOf(db: Database, nodeId: string, blocks?: readonly strin
   return out
 }
 
-/** The index's text of each of `ids`, for the write record a build leaves beside the document. */
-export function storedTexts(db: Database, ids: readonly string[]): Map<string, string> {
-  const read = statement(db, 'SELECT content FROM blocks WHERE id = ?', { pluck: true })
-  const out = new Map<string, string>()
-  for (const id of ids) {
-    const content = read.get(id) as string | undefined
-    if (content !== undefined) out.set(id, content)
-  }
-  return out
-}
-
 /** Whether the index holds the block `id`. */
 export function holdsBlock(db: Database, id: string): boolean {
   return statement(db, 'SELECT 1 FROM blocks WHERE id = ?').get(id) !== undefined
@@ -102,14 +92,14 @@ export function isSharedNode(db: Database, id: string): boolean {
   return statement(db, 'SELECT 1 FROM shared_blocks WHERE block_id = ? AND node_id = ?').get(id, id) !== undefined
 }
 
-/** Makes one row from its record: the block with its id and its time, its kind, then its text. */
-function makeRow(ctx: Ctx, document: SharedDocument, at: { id: string; parent: string; position: string }): void {
+/** Makes one row from its record: the block with its id and its time, its kind, then its text. The text as the index holds it. */
+function makeRow(ctx: Ctx, document: SharedDocument, labelOf: LabelOf, at: { id: string; parent: string; position: string }): string {
   const facts = document.facts(at.id)
   createBlock(ctx, '', null, at.parent, at.position, { id: at.id, ...(facts === null || facts.created === 0 ? {} : { created: facts.created }) })
   if (facts !== null && facts.kind !== null) setBlockKind(ctx, at.id, facts.kind, { labels: 'keep' })
   // The text is written at the time the record says the row was last edited: a member's file reads as the owner's did.
   const edited = facts === null || facts.updated === 0 ? undefined : facts.updated
-  updateBlock(ctx, at.id, document.rowContent(at.id, labelsOf(ctx.db)) ?? '', null, { labels: 'keep', ...(edited === undefined ? {} : { at: edited }) })
+  return updateBlock(ctx, at.id, document.rowContent(at.id, labelOf) ?? '', null, { labels: 'keep', ...(edited === undefined ? {} : { at: edited }) }).content
 }
 
 /**
@@ -117,27 +107,34 @@ function makeRow(ctx: Ctx, document: SharedDocument, at: { id: string; parent: s
  * as the last row of today's page, each row under it in its list's order,
  * then the node's home moved to the Shared node, which leaves a link line on
  * the day. A row the document marks `r`, whose heading lives in another
- * member's workspace, is passed over. The rows made, the node first. The
- * caller runs it with the guard lifted, inside one turn of the write line.
+ * member's workspace, is passed over. As a large write's steps
+ * (`../services/write-line.ts`): a place to pause after each row, which gives
+ * how many are made. The rows made, the node first, each with the text the
+ * index holds of it. The caller runs it with the guard lifted, in one
+ * transaction.
  */
-export function makeRows(ctx: Ctx, document: SharedDocument, nodeId: string): string[] {
-  return ctx.db.transaction(() => {
-    const { dayId } = getOrCreateToday(ctx)
-    makeRow(ctx, document, { id: nodeId, parent: dayId, position: positionAfterLast(ctx.db, dayId) })
-    const made = [nodeId]
-    const seen = new Set(made)
-    // The list grows as the rows are made: each row's children follow the rows before it.
-    for (const parent of made) {
-      let last: string | null = null
-      for (const entry of document.children(parent)) {
-        if (entry.r === 1 || !document.has(entry.b) || seen.has(entry.b)) continue
-        seen.add(entry.b)
-        last = generateKeyBetween(last, null)
-        makeRow(ctx, document, { id: entry.b, parent, position: last })
-        made.push(entry.b)
-      }
+export function* makeRowsSteps(ctx: Ctx, document: SharedDocument, nodeId: string): Generator<number, Map<string, string>, void> {
+  const labelOf = labelsOf(ctx.db)
+  const { dayId } = getOrCreateToday(ctx)
+  const made = new Map<string, string>()
+  made.set(nodeId, makeRow(ctx, document, labelOf, { id: nodeId, parent: dayId, position: positionAfterLast(ctx.db, dayId) }))
+  // The map grows as the rows are made: each row's children follow the rows before it.
+  for (const parent of made.keys()) {
+    let last: string | null = null
+    for (const entry of document.children(parent)) {
+      if (entry.r === 1 || !document.has(entry.b) || made.has(entry.b)) continue
+      last = generateKeyBetween(last, null)
+      made.set(entry.b, makeRow(ctx, document, labelOf, { id: entry.b, parent, position: last }))
+      yield made.size
     }
-    moveHomeToShared(ctx, nodeId)
-    return made
-  })()
+  }
+  // The move has no count of its own: each of its pauses says the rows are made.
+  const move = moveHomeToSharedSteps(ctx, nodeId)
+  while (move.next().done !== true) yield made.size
+  return made
+}
+
+/** `makeRowsSteps` in one go, inside one turn of the write line: a node of few rows. */
+export function makeRows(ctx: Ctx, document: SharedDocument, nodeId: string): Map<string, string> {
+  return ctx.db.transaction(() => runSteps(makeRowsSteps(ctx, document, nodeId)))()
 }
