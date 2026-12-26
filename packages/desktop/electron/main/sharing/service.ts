@@ -151,22 +151,36 @@ export class SharingService {
     if (!this.deps.on || this.stopped) return
     const ctx = this.deps.getCtx()
     const actor = await this.deps.actor()
+    await this.letGoOfOther(ctx, actor)
+    if (ctx === null || actor === null || ctx.indexDir === undefined || this.deps.folder() === null) return
+    if (this.attached === null) {
+      const made = await this.attach(ctx, ctx.indexDir, actor)
+      if (made.nodes.size > 0) this.deps.emit({ kind: 'changed' })
+    } else if (this.attached.db !== ctx.db) this.rebind(this.attached, ctx)
+    for (const node of this.attached?.nodes.values() ?? []) node.settleManifest()
+  }
+
+  /**
+   * Detaches from what is held when it is another workspace's or another identity's, its sheet confirmed since, or when no key can act now.
+   * The windows ask again whenever nodes this computer follows come or go: a workspace opened or closed, a key opened or locked.
+   */
+  private async letGoOfOther(ctx: Ctx | null, actor: Actor | null): Promise<void> {
     const held = this.attached
+    if (held === null) return
+    // The actor is held as the identity gave it: a sheet confirmed since makes it another, which can share.
     const same =
-      held !== null &&
       ctx !== null &&
       actor !== null &&
       ctx.indexDir === held.indexDir &&
       actor.device === held.actor.device &&
-      actor.person === held.actor.person
-    if (held !== null && !same) await this.detach(ctx !== null && ctx.db === held.db)
-    if (ctx === null || actor === null || ctx.indexDir === undefined || this.deps.folder() === null) return
-    if (this.attached === null) await this.attach(ctx, ctx.indexDir, actor)
-    else if (this.attached.db !== ctx.db) this.rebind(this.attached, ctx)
-    for (const node of this.attached?.nodes.values() ?? []) node.settleManifest()
+      actor.person === held.actor.person &&
+      actor.sheetConfirmed === held.actor.sheetConfirmed
+    if (same) return
+    await this.detach(ctx !== null && ctx.db === held.db)
+    if (held.nodes.size > 0) this.deps.emit({ kind: 'changed' })
   }
 
-  private async attach(ctx: Ctx, indexDir: string, actor: Actor): Promise<void> {
+  private async attach(ctx: Ctx, indexDir: string, actor: Actor): Promise<Attached> {
     const attached: Attached = {
       indexDir,
       db: ctx.db,
@@ -196,6 +210,7 @@ export class SharingService {
     // A node whose share runs now is no leftover of a stop: its share makes it live.
     for (const id of keptNodes(indexDir)) if (!this.sharing.has(id)) await this.openKept(ctx, attached, id)
     attached.joins.start()
+    return attached
   }
 
   /** A node this computer keeps files for, made live. One a stop left half shared is finished or removed first (`share.ts`). */

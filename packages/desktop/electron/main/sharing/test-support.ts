@@ -144,6 +144,8 @@ export interface MemberOptions {
   big?: { line: WriteLinePort; jobs: WorkspaceJobs; from: number }
   /** A workspace that is open already, in place of one loaded from `text`: the same computer, started again. */
   workspace?: TestWorkspace
+  /** This computer as the identity gives it at each call, in place of `actor`: null while its key is locked, a new one once its sheet is confirmed. */
+  actorNow?: () => Actor | null
 }
 
 /** A workspace of a test: its folder, its folder in app data and its index, under one temporary root. */
@@ -190,7 +192,7 @@ export function member(options: MemberOptions): Member {
   }
   const service = new SharingService({
     on: true,
-    actor: () => Promise.resolve(options.actor),
+    actor: () => Promise.resolve(options.actorNow === undefined ? options.actor : options.actorNow()),
     getCtx: () => ctx,
     folder: () => folder,
     writesFiles: options.writes ?? (() => true),

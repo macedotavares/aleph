@@ -276,6 +276,30 @@ describe('the tick', () => {
     expect(r.send).toHaveBeenCalledTimes(1)
   })
 
+  it('tells the sharing service when a call changes what this computer can sign, and when a tick finds the view changed', async () => {
+    const r = rig(SERVER_NAME, { ALEPH_KEY_STORE: 'passphrase' })
+    const changed = vi.fn()
+    r.start({ changed })
+    expect(await call('identity:create', PASSPHRASE)).toMatchObject({ ok: true })
+    expect(changed).toHaveBeenCalledTimes(1)
+    // A new run: the store is locked, and only the right passphrase opens it.
+    stopIdentity()
+    registered.clear()
+    const later = vi.fn()
+    r.start({ changed: later })
+    await call('identity:state')
+    expect(await call('identity:unlock', 'not-the-passphrase-at-all')).toEqual({ ok: false, reason: 'wrong-passphrase' })
+    expect(later).not.toHaveBeenCalled()
+    expect(await call('identity:unlock', PASSPHRASE)).toEqual({ ok: true })
+    expect(later).toHaveBeenCalledTimes(1)
+    // The view the windows read moved with the unlock: the next tick tells them and the service once.
+    await tickOnce()
+    expect(r.send.mock.calls).toEqual([[IDENTITY_CHANGED_CHANNEL]])
+    expect(later).toHaveBeenCalledTimes(2)
+    await tickOnce()
+    expect(later).toHaveBeenCalledTimes(2)
+  })
+
   it('stops with stopIdentity: the timer is cleared, nothing is sent, and the channels answer as off', async () => {
     const r = rig(SERVER_NAME)
     r.start()

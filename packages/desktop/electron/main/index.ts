@@ -517,6 +517,8 @@ function bootstrap(): void {
       return open.status === 'ready' ? open.dir : null
     },
     computerName,
+    // A key made, opened or forgotten changes what this computer signs as: the shared nodes follow it.
+    changed: settleSharing,
   })
   // The sharing channels (docs/plans/shared-node.md, step 6): answered as off wherever identity is.
   startSharing({
