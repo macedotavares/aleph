@@ -563,3 +563,58 @@ describe('a reload by file builds what a full load of the folder builds (EA12a)'
     }
   }, 120_000)
 })
+
+// Backlog #2086. A value line of a Properties outline typed in Emacs as a link
+// with no label to an id no block has keeps its text at a load
+// (`bare-value-links.ts`, backlog #104): there is no name for the empty label
+// to follow. A reload in place reads it by the same rule, and the next save
+// writes the line back as it was typed.
+describe('a value line with no label naming an id no block has, typed while Aleph runs (#2086)', () => {
+  /** An id no block in the corpus has. */
+  const NOBODY = '2086aaaa-0000-4000-a000-000000000099'
+  /** The corpus's Budget's deposit, a field its Properties outline holds: its value line, naming a Library page. */
+  const DEPOSIT_VALUE = /^(\*+ deposit\n\*+) \[\[id:01a1f600-0000-7a00-a000-00000000006f\]\[[^\n]*\]\]$/mu
+  const BARE_LINE = `[[id:${NOBODY}]]`
+  /** The deposit's value typed over as a bare link to NOBODY. */
+  const typedBare = (before: WorkspaceTexts): WorkspaceTexts => {
+    if (!DEPOSIT_VALUE.test(before.text)) throw new Error('the corpus holds no deposit value')
+    return { ...before, text: before.text.replace(DEPOSIT_VALUE, `$1 ${BARE_LINE}`) }
+  }
+
+  it('the reload keeps the text a load keeps', () => {
+    expect(compareByFiles(typedBare)).toBe('')
+  })
+
+  it('the next save writes the line back as typed', () => {
+    const root = mkdtempSync(join(tmpdir(), 'aleph-reload-bare-'))
+    try {
+      const first = load(corpus, join(root, 'first'))
+      const before = saved(first)
+      first.close()
+      const kept = load(before, join(root, 'kept'))
+      try {
+        const after = typedBare(before)
+        const reloaded = planReload(kept, before, after, { now: NOW })
+        const done = 'steps' in reloaded ? stepThrough(kept, reloaded) : reloaded
+        expect(done.ok).toBe(true)
+        const text = saved(kept).text
+        expect(text).toMatch(new RegExp(`^\\*+ deposit\\n\\*+ \\[\\[id:${NOBODY}\\]\\]\\n`, 'mu'))
+        expect(text).not.toContain(`:ID: ${NOBODY}`)
+      } finally {
+        kept.close()
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  // The index holds the line as text, from a load or a reload; a value typed under it, which reads the holder's values again, reads it by the same rule.
+  it('a reload over an index holding the line as text, a value typed beside it, keeps the text a load keeps', () => {
+    const another = (before: WorkspaceTexts): WorkspaceTexts => {
+      const line = new RegExp(`^(\\*+) \\[\\[id:${NOBODY}\\]\\]$`, 'mu')
+      if (!line.test(before.text)) throw new Error('the text holds no bare line')
+      return { ...before, text: before.text.replace(line, `$1 ${BARE_LINE}\n$1 A second deposit`) }
+    }
+    expect(compareByFiles(another, typedBare(corpus))).toBe('')
+  })
+})

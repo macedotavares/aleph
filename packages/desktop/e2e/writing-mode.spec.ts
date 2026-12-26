@@ -21,7 +21,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG, type Workspace, workspaceText } from './workspace.js'
 import { lineNow, offNow, PAGE, startLineFrames, stopLineFrames, worst } from './line-frames.js'
-import { editorWithText } from './rows.js'
+import { clickAtEnd, editorWithText } from './rows.js'
 import { colourDistance, mainColour, pixelsIn, type Rgb } from './ink.js'
 import { drawer } from '../test-support/org-headings.js'
 
@@ -262,9 +262,7 @@ const PARAGRAPH =
 /** A click at the end of `text`'s row, where the caret goes. */
 async function clickEnd(page: Page, text: string): Promise<void> {
   const row = page.locator(`${PAGE} .block-editor-input`, { hasText: new RegExp(`^${text}$`) }).first()
-  const box = await row.boundingBox()
-  if (box === null) throw new Error(`no row ${text}`)
-  await row.click({ position: { x: box.width - 2, y: box.height / 2 } })
+  await clickAtEnd(row)
   await expect(row).toBeFocused()
 }
 
