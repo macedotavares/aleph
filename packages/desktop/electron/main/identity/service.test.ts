@@ -1,13 +1,16 @@
 import { chmodSync, cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { CLOCK_SKEW_MS, REQUEST_LIFE_MS, type DeviceRecord, type DeviceRequest, type PublicKeyHex } from '@aleph/shared'
+import { CLOCK_SKEW_MS, present, REQUEST_LIFE_MS, type DeviceRecord, type DeviceRequest, type PublicKeyHex } from '@aleph/shared'
 import {
+  checkRelayHello,
   checkSigned,
+  checkSignedProfile,
   codeKey,
   makeDeviceStatement,
   makeHolder,
   makeRequest,
+  openFrom,
   publicKeyOf,
   requestWordOf,
   sealOf,
@@ -587,6 +590,146 @@ describe('the view in each state', () => {
     a.service.stop()
     expect(await a.service.state()).toEqual({ available: false })
     expect(await a.service.ask()).toEqual({ ok: false, reason: 'unavailable' })
+  })
+})
+
+describe('this computer as it acts for its person', () => {
+  const ROOM = publicKeyOf(seedOfText('aleph test shared node'))
+  const HELLO = { challenge: 'ab'.repeat(32), relay: 'wss://relay.example/v1/relay' }
+  const epochKey = (): Uint8Array => seedOfText('aleph test content key')
+
+  it('answers no actor with no identity, on a removed computer and once stopped', async () => {
+    const { computer } = world()
+    const a = computer('Ana’s desktop')
+    const b = computer('Ana’s laptop')
+    expect(await a.service.actor()).toBeNull()
+    await setUp(a)
+    expect(await a.service.actor()).not.toBeNull()
+    const removed = await approveNew(a, b)
+    expect(await b.service.actor()).not.toBeNull()
+    await a.service.remove(removed)
+    await b.service.tick()
+    expect(await b.service.actor()).toBeNull()
+    a.service.stop()
+    expect(await a.service.actor()).toBeNull()
+  })
+
+  it('answers no actor while a passphrase store is locked, and one once it is unlocked', async () => {
+    const { computer, options } = world()
+    const c = computer('Ana’s tablet', { passphrase: true })
+    await c.service.create(PASSPHRASE)
+    expect(await c.service.actor()).not.toBeNull()
+    const restarted = await restart(c, options('Ana’s tablet'))
+    expect(await restarted.actor()).toBeNull()
+    await restarted.unlock(PASSPHRASE)
+    expect(await restarted.actor()).not.toBeNull()
+  }, 20_000)
+
+  it('names the person and the device, and holds nothing but what is public and functions', async () => {
+    const { computer } = world()
+    const a = computer('Ana’s desktop')
+    await setUp(a, false)
+    const actor = present(await a.service.actor())
+    const view = viewIn(await a.service.state(), 'ready')
+    expect(actor.person).toBe(view.person)
+    expect(actor.device).toBe(view.devices.find((row) => row.thisDevice)?.device)
+    expect(actor.sheetConfirmed).toBe(false)
+    expect(verifyStatement(actor.proof.statement)).toBe(true)
+    // What the actor holds as values: two public keys, the statement that joins them, and a yes or no.
+    const values = Object.entries(actor).filter(([, value]) => typeof value !== 'function')
+    expect(values.map(([key]) => key).sort()).toEqual(['device', 'person', 'proof', 'sheetConfirmed'])
+    expect(Object.keys(actor.proof).sort()).toEqual(['device', 'statement'])
+    // Once the sheet is confirmed a new actor says so.
+    const asked = await a.service.challenge()
+    const sheet = await a.service.sheet()
+    if (!asked.ok || !sheet.ok) throw new Error('the sheet was refused')
+    await a.service.confirmSheet(asked.ask.map((place) => sheet.words[place - 1] ?? ''))
+    expect(present(await a.service.actor()).sheetConfirmed).toBe(true)
+  })
+
+  it('signs a relay’s hello and a record as its device, which a check of either passes', async () => {
+    const { computer } = world()
+    const a = computer('Ana’s desktop')
+    await setUp(a)
+    const actor = present(await a.service.actor())
+    const hello = await actor.hello(HELLO)
+    expect(checkRelayHello(hello, HELLO, { removals: [] })).toEqual({ ok: true, person: actor.person, device: actor.device })
+    expect(checkRelayHello(hello, { ...HELLO, challenge: 'cd'.repeat(32) }, { removals: [] })).toEqual({ ok: false, reason: 'bad-hello' })
+
+    const bytes = new TextEncoder().encode('Book the ferry')
+    const { signed, sealed } = await actor.sealChange({ room: ROOM, author: actor.person, epoch: 0, kind: 'update', peer: '7', bytes }, epochKey())
+    expect(signed.signer.device).toBe(actor.device)
+    expect(Buffer.from(sealed).includes(Buffer.from(bytes))).toBe(false)
+    const opened = openFrom({ room: ROOM, device: actor.device, epochKey: epochKey() }, sealed)
+    expect(opened === null ? null : new TextDecoder().decode(opened)).toBe('Book the ferry')
+  })
+
+  it('wraps a content key for a device and for the person, and opens each only where its key is', async () => {
+    const { computer } = world()
+    const a = computer('Ana’s desktop')
+    const b = computer('Ana’s laptop')
+    await setUp(a)
+    await approveNew(a, b)
+    const holder = present(await a.service.actor())
+    const other = present(await b.service.actor())
+    const forDevice = await holder.wrap({ room: ROOM, epoch: 0, to: other.device, kind: 'device', epochKey: epochKey() })
+    const forPerson = await holder.wrap({ room: ROOM, epoch: 0, to: holder.person, kind: 'person', epochKey: epochKey() })
+    expect(await other.openWrap(forDevice)).toEqual(epochKey())
+    // A wrap for another device opens on none but that one.
+    expect(await holder.openWrap(forDevice)).toBeNull()
+    // The person's key is on the computer that holds it, and the laptop doesn't.
+    expect(await holder.openWrap(forPerson)).toEqual(epochKey())
+    expect(await other.openWrap(forPerson)).toBeNull()
+    expect(JSON.stringify([forDevice, forPerson])).not.toContain(Buffer.from(epochKey()).toString('hex'))
+  })
+
+  it('seals bytes with this computer’s key store and opens them again, and opens nothing it didn’t seal', async () => {
+    const { computer } = world()
+    const a = computer('Ana’s desktop')
+    const b = computer('Ana’s laptop')
+    await setUp(a)
+    await approveNew(a, b)
+    const actor = present(await a.service.actor())
+    const sealed = await actor.seal(epochKey())
+    expect(JSON.stringify(sealed)).not.toContain(Buffer.from(epochKey()).toString('hex'))
+    expect(JSON.stringify(sealed)).not.toContain(Buffer.from(epochKey()).toString('base64'))
+    expect(await actor.unseal(sealed)).toEqual(epochKey())
+    expect(await actor.unseal({ not: 'sealed' })).toBeNull()
+    expect(await present(await b.service.actor()).unseal(sealed)).toBeNull()
+  })
+
+  it('keeps the person’s card once they give a name, signed by this device, and refuses a name a card can’t carry', async () => {
+    const { computer, options } = world()
+    const a = computer('Ana’s desktop')
+    await setUp(a)
+    const actor = present(await a.service.actor())
+    expect(actor.card()).toBeNull()
+    const card = await actor.setName('  Ana Lima ')
+    expect(card.profile).toMatchObject({ author: actor.person, name: 'Ana Lima' })
+    expect(checkSignedProfile(card, { removals: [] })).toMatchObject({ ok: true })
+    expect(actor.card()).toEqual(card)
+    await expect(actor.setName('')).rejects.toThrow(/makeProfile/)
+    // The card is kept in the app's data: the next start reads it.
+    const restarted = await restart(a, options('Ana’s desktop'), a.safeStorage)
+    expect(present(await restarted.actor()).card()).toEqual(card)
+  })
+
+  it('an actor made before a removed computer asked again signs nothing, by a reason and no more', async () => {
+    const { computer } = world()
+    const a = computer('Ana’s desktop')
+    const b = computer('Ana’s laptop')
+    await setUp(a)
+    const removed = await approveNew(a, b)
+    const stale = present(await b.service.actor())
+    await a.service.remove(removed)
+    await b.service.tick()
+    const words = await asks(b)
+    await a.service.approve(words)
+    await b.service.tick()
+    await expect(stale.hello(HELLO)).rejects.toMatchObject({ name: 'ActorError', message: 'stale' })
+    const fresh = present(await b.service.actor())
+    expect(fresh.device).not.toBe(removed)
+    expect(checkRelayHello(await fresh.hello(HELLO), HELLO, { removals: readKnown(a.dir).removals })).toMatchObject({ ok: true })
   })
 })
 

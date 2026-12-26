@@ -14,7 +14,7 @@ import { startTileCuts } from './map/tile-cuts.js'
 import { clockOffsetArg, MAP_SCHEME } from '@aleph/shared'
 import { IS_MAC, QUITS_WITH_LAST_WINDOW, WINDOW_MATERIAL, claudeDesktopFolder, computerName, windowControls } from './platform.js'
 import { app, BrowserWindow, ipcMain, nativeTheme, net, protocol, safeStorage, screen, session as electronSession, shell } from 'electron'
-import { WORKSPACE_LEFT_OUT_CHANNEL, WORKSPACE_RELOADED_CHANNEL, WORKSPACE_UNREAD_CHANNEL } from './ipc/graph-changed.js'
+import { asWindow, notifyGraphChanged, WORKSPACE_LEFT_OUT_CHANNEL, WORKSPACE_RELOADED_CHANNEL, WORKSPACE_UNREAD_CHANNEL } from './ipc/graph-changed.js'
 import { existsSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
@@ -28,7 +28,9 @@ import { FOLDER_GRACE_MS, answeredWithin, folderAnswer } from './folder-answer.j
 import { renameOpenWorkspace } from './workspace-rename.js'
 import { writeStartupError } from './startup-log.js'
 import { startUpdates } from './update-ipc.js'
-import { startIdentity, stopIdentity } from './identity-ipc.js'
+import { identityActor, startIdentity, stopIdentity } from './identity-ipc.js'
+import { settleSharing, startSharing, stopSharing } from './sharing-ipc.js'
+import { sharingOn } from './sharing/gate.js'
 import { startWritingMode } from './writing-mode.js'
 import { resolveAssetPath } from './services/assets.js'
 import { CARD_THUMBS_DIR, cardThumbFile } from './services/card-thumbs.js'
@@ -337,6 +339,8 @@ function loadRenderer(win: BrowserWindow, hash?: string): void {
  */
 const tellWindowsReloaded: ReloadListener = (reload) => {
   for (const win of BrowserWindow.getAllWindows()) win.webContents.send(WORKSPACE_RELOADED_CHANNEL, reload)
+  // The shared nodes follow the index as it was read again.
+  settleSharing()
 }
 
 /**
@@ -477,6 +481,8 @@ function bootstrap(): void {
     // The opening state's progress and its landing reach every window (part 8a).
     (status) => {
       for (const win of BrowserWindow.getAllWindows()) win.webContents.send('aleph:workspace-status-changed', status)
+      // The shared nodes go live with the workspace that holds them, and stop with it.
+      settleSharing()
       // A window that booted while the workspace opened, as one does after a
       // switch, read the defaults: at the landing it takes the folder's
       // settings, its colours and text, as any change of them reaches it.
@@ -511,6 +517,22 @@ function bootstrap(): void {
       return open.status === 'ready' ? open.dir : null
     },
     computerName,
+  })
+  // The sharing channels (docs/plans/shared-node-live.md, step 6): answered as off wherever identity is.
+  startSharing({
+    appName: app.getName(),
+    env: process.env,
+    actor: identityActor,
+    getCtx: () => current.getCtx(),
+    workspaceFolder: () => {
+      const open = current.getStatus()
+      return open.status === 'ready' ? open.dir : null
+    },
+    writesFiles: () => current.writesFiles(),
+    // No window of the app's (a window's id is never negative): each window reads again what it shows, and the write moves no role.
+    asNoWindow: (fn) => asWindow(-1, fn),
+    announce: notifyGraphChanged,
+    windows: () => BrowserWindow.getAllWindows(),
   })
   startWritingMode()
 
@@ -565,6 +587,7 @@ const urlSchemeHost: UrlSchemeHost = {
     win.show()
     win.focus()
   },
+  joins: () => sharingOn(app.getName(), process.env),
 }
 if (isFirstInstance) listenForUrls(urlSchemeHost)
 
@@ -737,7 +760,9 @@ app.on('before-quit', (event) => {
   // The Mac hides the app; elsewhere each window goes.
   if (IS_MAC) app.hide()
   else for (const win of BrowserWindow.getAllWindows()) win.hide()
-  void (session?.quit(SNAPSHOT_QUIT_WAIT_MS) ?? Promise.resolve())
+  // The shared nodes first: what they hold for the index is written while the workspace is still open.
+  void stopSharing()
+    .then(() => session?.quit(SNAPSHOT_QUIT_WAIT_MS))
     .catch((err: unknown) => {
       console.error('[org] the quit could not close the workspace:', err)
     })

@@ -145,6 +145,13 @@
     ]
   },
   {
+    "folder": "packages/desktop/electron/main/sharing",
+    "forbids": [
+      "packages/desktop/electron/main/ipc",
+      "packages/desktop/electron/main/session"
+    ]
+  },
+  {
     "folder": "packages/desktop/src",
     "forbids": [
       "packages/api",

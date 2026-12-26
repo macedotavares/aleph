@@ -414,6 +414,46 @@ const api = {
   },
 
   /**
+   * The sharing service (docs/plans/shared-node-live.md, step 6). Its
+   * channels stay outside the registry, as the identity's do: an invitation
+   * link is a secret and must reach no log. `sharing:changed` carries nothing.
+   */
+  sharingProfile: (): Promise<unknown> => ipcRenderer.invoke('sharing:profile'),
+  sharingSetName: (name: string): Promise<unknown> => ipcRenderer.invoke('sharing:set-name', name),
+  sharingNodes: (): Promise<unknown> => ipcRenderer.invoke('sharing:nodes'),
+  sharingShare: (nodeId: string): Promise<unknown> => ipcRenderer.invoke('sharing:share', nodeId),
+  sharingInvite: (nodeId: string): Promise<unknown> => ipcRenderer.invoke('sharing:invite', nodeId),
+  sharingCancelInvite: (nodeId: string, invitation: string): Promise<unknown> => ipcRenderer.invoke('sharing:cancel-invite', nodeId, invitation),
+  sharingJoin: (link: string): Promise<unknown> => ipcRenderer.invoke('sharing:join', link),
+  sharingJoins: (): Promise<unknown> => ipcRenderer.invoke('sharing:joins'),
+  sharingDismissJoin: (room: string): Promise<unknown> => ipcRenderer.invoke('sharing:dismiss-join', room),
+  sharingOpen: (nodeId: string): Promise<unknown> => ipcRenderer.invoke('sharing:open', nodeId),
+  sharingClose: (nodeId: string): Promise<unknown> => ipcRenderer.invoke('sharing:close', nodeId),
+  sharingUpdate: (nodeId: string, bytes: Uint8Array): Promise<unknown> => ipcRenderer.invoke('sharing:update', nodeId, bytes),
+  sharingPresence: (nodeId: string, bytes: Uint8Array): Promise<unknown> => ipcRenderer.invoke('sharing:presence', nodeId, bytes),
+  onSharingUpdate(callback: (update: unknown) => void): () => void {
+    const listener = (_e: unknown, update: unknown) => { callback(update) }
+    ipcRenderer.on('sharing:update', listener)
+    return () => ipcRenderer.removeListener('sharing:update', listener)
+  },
+  onSharingPresence(callback: (presence: unknown) => void): () => void {
+    const listener = (_e: unknown, presence: unknown) => { callback(presence) }
+    ipcRenderer.on('sharing:presence', listener)
+    return () => ipcRenderer.removeListener('sharing:presence', listener)
+  },
+  onSharingChanged(callback: () => void): () => void {
+    const listener = () => { callback() }
+    ipcRenderer.on('sharing:changed', listener)
+    return () => ipcRenderer.removeListener('sharing:changed', listener)
+  },
+  /** An aleph://join link opened outside the app: the window offers to join. The link is a secret, so the window logs none of it. */
+  onJoinLink(callback: (link: string) => void): () => void {
+    const listener = (_e: unknown, link: string) => { callback(link) }
+    ipcRenderer.on('sharing:join-link', listener)
+    return () => ipcRenderer.removeListener('sharing:join-link', listener)
+  },
+
+  /**
    * Web embeds (MD3): a site's answer and whether to ask about a link, kept
    * in the workspace's settings, each answering with them; a link's preview.
    */

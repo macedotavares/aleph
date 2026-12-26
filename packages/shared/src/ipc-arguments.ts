@@ -101,6 +101,22 @@ const identityDevice = (value: unknown): string | null => (isText(value) && /^[0
 
 const noArguments = (args: readonly unknown[]): string | null => (args.length === 0 ? null : 'This call takes no arguments')
 
+// The sharing channels (docs/plans/shared-node-live.md, step 6). An
+// invitation link is a secret, so a refusal never quotes what was sent.
+const SHARING_LINK_LIMIT = 2048
+const SHARING_NAME_LIMIT = 200
+/** The most a window sends at once: a document's update, or a caret's presence. */
+const SHARING_BYTES_LIMIT = 16 * 1024 * 1024
+
+const BLOCK_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+const sharedNodeId = (value: unknown): string | null => (isText(value) && BLOCK_ID.test(value) ? null : 'A shared node is named by its id')
+const sharingBytes = (value: unknown): string | null =>
+  (value instanceof Uint8Array || value instanceof ArrayBuffer) && value.byteLength <= SHARING_BYTES_LIMIT
+    ? null
+    : 'A change to a shared node comes as its bytes'
+const sharingKey = (value: unknown, what: string): string | null => (isText(value) && /^[0-9a-f]{64}$/.test(value) ? null : `${what} is named by its key`)
+const sharingInvitation = (value: unknown): string | null => (isText(value) && /^[0-9a-f]{32}$/.test(value) ? null : 'An invitation is named by its id')
+
 /** The app-level channels, their arguments in the order the bridge sends them. */
 const APP_CHANNELS: Record<string, Check> = {
   'aleph:open_workspace_dir': ([dir]) => absolutePath(dir, 'A workspace'),
@@ -149,6 +165,19 @@ const APP_CHANNELS: Record<string, Check> = {
   'identity:remove': ([device]) => identityDevice(device),
   'identity:rejoin': noArguments,
   'identity:forget-key': noArguments,
+  'sharing:profile': noArguments,
+  'sharing:set-name': ([name]) => (isText(name) && name.length <= SHARING_NAME_LIMIT ? null : 'A name must be text of a sensible length'),
+  'sharing:nodes': noArguments,
+  'sharing:share': ([node]) => sharedNodeId(node),
+  'sharing:invite': ([node]) => sharedNodeId(node),
+  'sharing:cancel-invite': ([node, invitation]) => sharedNodeId(node) ?? sharingInvitation(invitation),
+  'sharing:join': ([link]) => (isText(link) && link.length <= SHARING_LINK_LIMIT ? null : 'An invitation link must be text of a sensible length'),
+  'sharing:joins': noArguments,
+  'sharing:dismiss-join': ([room]) => sharingKey(room, 'A request to join'),
+  'sharing:open': ([node]) => sharedNodeId(node),
+  'sharing:close': ([node]) => sharedNodeId(node),
+  'sharing:update': ([node, bytes]) => sharedNodeId(node) ?? sharingBytes(bytes),
+  'sharing:presence': ([node, bytes]) => sharedNodeId(node) ?? sharingBytes(bytes),
 }
 
 /** Why a call to an app-level channel is refused, or null: its arguments as the bridge sends them. */

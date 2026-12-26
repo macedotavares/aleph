@@ -1,0 +1,68 @@
+// A workspace that shares nothing, on a computer where sharing is on
+// (docs/plans/shared-node-live.md, step 6): the service follows it and makes
+// nothing. No file in app data, no trigger or table in the index, no socket
+// to a relay, and nothing in the folder. Each appears only once a node is
+// shared, which the second half shows, so the first half's checks can fail.
+
+import { existsSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import { ana, anaDesktop } from '../../../../relay/src/test-support/parties.js'
+import { AT, startTestRelay, type TestRelay } from '../../../../relay/src/test-support/relay.js'
+import { updateBlock } from '../services/block-edits.js'
+import { FERRY, NOTES, TRIP, TRIP_WORKSPACE, member, removeRoots, testActor, until, type Member } from './test-support.js'
+
+const roots: string[] = []
+let relay: TestRelay | null = null
+let one: Member | null = null
+
+afterEach(async () => {
+  await one?.close()
+  one = null
+  await relay?.close()
+  relay = null
+  removeRoots(roots)
+})
+
+/** The temporary tables and triggers the index's connection holds. */
+const temporary = (m: Member): string[] => m.db.prepare('SELECT name FROM sqlite_temp_master ORDER BY name').pluck().all() as string[]
+
+describe('a workspace that shares nothing', () => {
+  it('gets no file, no trigger and no socket from the service, until a node is shared', async () => {
+    relay = await startTestRelay()
+    const a = member({ actor: testActor(ana, anaDesktop, 'Ana Lima'), relay: relay.address, text: TRIP_WORKSPACE, clock: () => AT, roots })
+    one = a
+    const before = temporary(a)
+
+    // Everything a window asks while nothing is shared, and a row written meanwhile.
+    expect(await a.service.nodes()).toEqual([])
+    expect(await a.service.joins()).toEqual([])
+    expect(await a.service.profile()).toEqual({ ready: true, name: 'Ana Lima', relay: relay.address })
+    expect(a.service.open(TRIP, 1)).toBeNull()
+    a.service.update(TRIP, 1, new Uint8Array([1, 2, 3]))
+    a.service.presence(TRIP, new Uint8Array([1]))
+    expect(await a.service.invite(TRIP)).toEqual({ ok: false, reason: 'not-shared' })
+    updateBlock(a.ctx, NOTES, 'Notes for the trip', null, { labels: 'keep' })
+    await a.service.idle()
+
+    expect(existsSync(join(a.indexDir, 'shared'))).toBe(false)
+    expect(temporary(a)).toEqual(before)
+    expect(a.dials()).toBe(0)
+    expect(readdirSync(a.folder)).toEqual(['home.org'])
+    expect(a.events).toEqual([])
+    expect(a.notes).toEqual([])
+    expect(a.db.prepare('SELECT count(*) FROM shared_nodes').pluck().get()).toBe(0)
+
+    // Once a node is shared, each of them is there.
+    expect(await a.service.share(TRIP)).toEqual({ ok: true })
+    await until('the relay holds the room', async () => (await a.service.nodes())[0]?.opened === true)
+    expect(existsSync(join(a.indexDir, 'shared', TRIP, 'keys.sealed'))).toBe(true)
+    expect(temporary(a).length).toBeGreaterThan(before.length)
+    expect(a.dials()).toBe(1)
+    expect(existsSync(join(a.folder, '.aleph', 'shared', `${TRIP}.json`))).toBe(true)
+    // And another path's write of a shared row is seen, where a row of the member's own is not.
+    updateBlock(a.ctx, NOTES, 'Notes for the trip, again', null, { labels: 'keep' })
+    expect(a.db.prepare('SELECT count(*) FROM temp.shared_touched').pluck().get()).toBe(0)
+    expect(a.text(FERRY)).toBe('Book the ferry')
+  }, 30_000)
+})

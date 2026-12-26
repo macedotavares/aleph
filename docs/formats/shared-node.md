@@ -199,6 +199,47 @@ the key of the device that signed the envelope. A seal that doesn't open is `bad
 D29's last check, that every operation in the bytes belongs to the peer the record
 names, reads Loro's bytes and is the member's app's.
 
+### What a record's bytes hold
+
+An update's bytes, once opened, are the operations of one Loro peer, as Loro exports
+them (`updates-in-range`, for the span of that peer's counters the record carries). A
+device sends only its own operations (D7), and each copy of the document it opens (the
+main process's and each window's) has a peer of its own, so a device signs for several
+peers and a record names one.
+
+A member's app runs D29's last check on them. It reads which peers the bytes hold, and
+refuses the record (`wrong-peer`) when they hold a peer other than the one the envelope
+names, or when that peer was first named by a record of another device. The app keeps
+the table that joins each peer to the device that first named it, and a checkpoint
+carries it, so a member who starts from a checkpoint holds the same table.
+
+A checkpoint's bytes, once opened, are a frame:
+
+| Part     | Bytes                     | Holds                                                                                |
+| -------- | ------------------------- | ------------------------------------------------------------------------------------ |
+| length   | 4, an integer, big-endian | The length of the head.                                                              |
+| head     | as many as `length` says  | JSON in UTF-8: `{ "v": 1, "peers": { "<peer>": "<device key>" } }`, the table above. |
+| snapshot | the rest                  | Loro's snapshot of the whole document.                                               |
+
+A frame that doesn't read (a length past the bytes, a head that is no JSON or of another
+version, a peer or a key out of its form) is refused (`bad-checkpoint`). The `peer` of a
+checkpoint's envelope is the peer of the copy that wrote it, and is not checked against
+the snapshot, which holds every member's operations.
+
+A device sends the operations that build a node as update records before its first
+checkpoint, since a relay serves a checkpoint only to a follower whose last record is
+below the number the checkpoint covers.
+
+### What a presence update holds
+
+A presence update (D18) is sealed as a record's bytes are, under the sending device's key
+for the room and the epoch, and is never stored. Opened, it is a frame of the same form:
+four bytes of length, a head, and the rest. The head is the sender's proof as
+[identity.md](identity.md) defines it, `{ "device": "…", "statement": { … } }`, and the
+rest is the bytes the sender's window made (Loro's ephemeral store). A member's app shows
+a presence only when the proof's device is the one the relay named, the statement
+verifies, its issuer is on the roster, and the device was not removed.
+
 ## The request to join (D32)
 
 An invitation link names the relay, the room, an invitation's id (32 lowercase hex

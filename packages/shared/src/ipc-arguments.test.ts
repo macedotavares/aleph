@@ -201,3 +201,56 @@ describe('a past version', () => {
     expect(checkAppChannelArguments('aleph:anything', [])).toBeNull()
   })
 })
+
+describe('the sharing channels', () => {
+  const NODE = '019b5a10-0000-7000-8000-00000000b001'
+  const KEY = 'ab'.repeat(32)
+  const INVITATION = 'cd'.repeat(16)
+
+  it('the calls with no arguments take none', () => {
+    for (const channel of ['sharing:profile', 'sharing:nodes', 'sharing:joins']) {
+      expect(refused(channel)).toBeNull()
+      expect(refused(channel, 'x')).not.toBeNull()
+    }
+  })
+
+  it('take a node by its id, and refuse anything else', () => {
+    for (const channel of ['sharing:share', 'sharing:invite', 'sharing:open', 'sharing:close']) {
+      expect(refused(channel, NODE)).toBeNull()
+      expect(refused(channel, '../../etc')).not.toBeNull()
+      expect(refused(channel, NODE.toUpperCase())).not.toBeNull()
+      expect(refused(channel)).not.toBeNull()
+    }
+    expect(refused('sharing:cancel-invite', NODE, INVITATION)).toBeNull()
+    expect(refused('sharing:cancel-invite', NODE, 'the first one')).not.toBeNull()
+    expect(refused('sharing:dismiss-join', KEY)).toBeNull()
+    expect(refused('sharing:dismiss-join', NODE)).not.toBeNull()
+  })
+
+  it('take a change and a presence as bytes of a size a relay would take', () => {
+    for (const channel of ['sharing:update', 'sharing:presence']) {
+      expect(refused(channel, NODE, new Uint8Array([1, 2, 3]))).toBeNull()
+      expect(refused(channel, NODE, new Uint8Array([1, 2, 3]).buffer)).toBeNull()
+      expect(refused(channel, NODE, [1, 2, 3])).not.toBeNull()
+      expect(refused(channel, NODE, 'AQID')).not.toBeNull()
+      expect(refused(channel, 'a node', new Uint8Array([1]))).not.toBeNull()
+      expect(refused(channel, NODE, new Uint8Array(16 * 1024 * 1024 + 1))).not.toBeNull()
+    }
+  })
+
+  it('take a name and a link as text of a sensible length', () => {
+    expect(refused('sharing:set-name', 'Ana Lima')).toBeNull()
+    expect(refused('sharing:set-name', 'a'.repeat(201))).not.toBeNull()
+    expect(refused('sharing:set-name', 7)).not.toBeNull()
+    expect(refused('sharing:join', 'aleph://join?r=wss%3A%2F%2Frelay.example&n=1&i=2&s=3')).toBeNull()
+    expect(refused('sharing:join', 'a'.repeat(2049))).not.toBeNull()
+    expect(refused('sharing:join', null)).not.toBeNull()
+  })
+
+  it('a refusal never quotes what was sent, since a link is a secret', () => {
+    const link = `aleph://join?s=${'ef'.repeat(32)}&${'x'.repeat(2048)}`
+    expect(refused('sharing:join', link)).not.toContain('efef')
+    expect(refused('sharing:share', 'ef'.repeat(32))).not.toContain('efef')
+    expect(refused('sharing:cancel-invite', NODE, 'ef'.repeat(40))).not.toContain('efef')
+  })
+})

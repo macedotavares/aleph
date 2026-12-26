@@ -275,3 +275,97 @@ export interface SharedNodeOpen {
   node: string
   snapshot: Uint8Array
 }
+
+/**
+ * Why the sharing service refused a call. `off`: this run has no sharing.
+ * `no-identity`: this computer has no identity ready (none, locked or
+ * removed). `sheet-unconfirmed`: the recovery sheet isn't checked yet, and a
+ * node's key is recovered through it (D23). `no-name`: the person has given
+ * no name for others to see. `no-workspace`: no workspace is open.
+ * `no-relay`: no relay's address is set, or it isn't one the app connects to
+ * (D40). `not-found`, `not-shareable`, `already-shared`, `not-shared` and
+ * `not-owner` are about the node named. `bad-link`: the text is no invitation
+ * link. `already-member`: this person is in that node already, or asked to be.
+ */
+export type SharingFailure =
+  | 'off'
+  | 'no-identity'
+  | 'sheet-unconfirmed'
+  | 'no-name'
+  | 'no-workspace'
+  | 'no-relay'
+  | 'not-found'
+  | 'not-shareable'
+  | 'already-shared'
+  | 'not-shared'
+  | 'not-owner'
+  | 'bad-link'
+  | 'already-member'
+  | 'failed'
+
+/** The answer of a call of the sharing service: what it gives, or why it was refused. */
+export type SharingResult<T = object> = ({ ok: true } & T) | { ok: false; reason: SharingFailure }
+
+/** An invitation the owner made that nobody has used, as the Share window lists it. Its secret is in the link alone. */
+export interface SharedInvitation {
+  /** The invitation's id, 32 lowercase hex characters. */
+  id: string
+  made_at: string // '2026-12-23T10:15:00Z'
+  /** Seven days after it was made (D33). */
+  ends_at: string
+}
+
+/** What the Share window shows of one shared node beside its members: the relay, whether it answers now, and the owner's open invitations. */
+export interface SharedNodeDetails {
+  /** The shared node's block id. */
+  node: string
+  relay: string
+  /** This computer is connected to the relay now. */
+  online: boolean
+  /** The room is open on the relay, so a link works. False until the owner's Aleph first reaches it. */
+  opened: boolean
+  /** The owner's person key. */
+  owner: PublicKeyHex
+  /** What the person using this Aleph may do in it. */
+  role: MemberRole
+  /** The room's members and their roles, the owner first. A member's name is on their card, in the node's document. */
+  members: Array<{ person: PublicKeyHex; role: MemberRole }>
+  /** The person using this Aleph. */
+  you: PublicKeyHex
+  /** Empty for a member who isn't the owner. */
+  invitations: SharedInvitation[]
+}
+
+/** A request to join that waits for the owner's Aleph to answer (D32), as the Join window lists it. */
+export interface SharedJoin {
+  /** The node's key: the room asked for. */
+  room: PublicKeyHex
+  relay: string
+  requested_at: string // '2026-12-23T10:15:00Z'
+  /** `waiting` until the owner's Aleph answers, `ended` once seven days have passed with no answer (D33). */
+  state: 'waiting' | 'ended'
+}
+
+/** What the sharing service says of this person and this run, for the Share and Join windows. */
+export interface SharingProfile {
+  /** Sharing is on in this run, and this computer has an identity that can sign. */
+  ready: boolean
+  /** The name on the person's profile card, null before they gave one. */
+  name: string | null
+  /** The relay new nodes are shared through (D40), null with none set. */
+  relay: string | null
+}
+
+/** Another window's or another member's change to a shared node's document, as a window is sent it. */
+export interface SharedNodeUpdate {
+  node: string
+  update: Uint8Array
+}
+
+/** Another member's presence in a shared node (D18), as a window is sent it: who, from which device, and the bytes their window made. */
+export interface SharedNodePresence {
+  node: string
+  person: PublicKeyHex
+  device: PublicKeyHex
+  bytes: Uint8Array
+}
