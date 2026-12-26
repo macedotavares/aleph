@@ -1,0 +1,50 @@
+// The sharing windows and what they need that outlives them
+// (docs/plans/shared-node.md, step 9), mounted once in the app: Share…, Join,
+// the palette's "Join a shared node…", an aleph://join link opened outside the
+// app, the page a joined node opens as, and the state Share… is offered by.
+// All of it is off where identity is, as sharing is.
+
+import { useEffect } from 'react'
+import { useNavigationContext } from '../contexts/NavigationContext.js'
+import { useIdentity } from '../hooks/useIdentity.js'
+import { useJoinLanding } from '../hooks/useJoinDialog.js'
+import { useShareStateUpkeep } from '../hooks/useShareState.js'
+import { useProvideActions } from '../lib/action-registry.js'
+import { shareIpc } from '../lib/shared-ipc.js'
+import { closeSharingDialog, openJoin, useSharingDialog } from '../lib/sharing-dialogs.js'
+import { JOIN_PALETTE } from '../lib/sharing-words.js'
+import { JoinDialog } from './JoinDialog.js'
+import { ShareDialog } from './ShareDialog.js'
+
+export function SharingDialogs() {
+  const on = useIdentity().available
+  const dialog = useSharingDialog()
+  const { jumpToBlock } = useNavigationContext()
+  useShareStateUpkeep(on)
+  useJoinLanding(on, (node) => {
+    closeSharingDialog()
+    void jumpToBlock(node, 'link')
+  })
+  // Heard from the start: a link can arrive before the identity has been read, and waits in the store.
+  useEffect(() => shareIpc.onJoinLink(openJoin), [])
+  useProvideActions('sharing', () =>
+    on
+      ? [
+          {
+            id: 'app.join-shared',
+            name: JOIN_PALETTE,
+            group: 'App',
+            run: () => {
+              openJoin()
+            },
+          },
+        ]
+      : [],
+  )
+  if (!on || dialog === null) return null
+  return dialog.kind === 'share' ? (
+    <ShareDialog key={dialog.node} nodeId={dialog.node} onClose={closeSharingDialog} />
+  ) : (
+    <JoinDialog key={dialog.link} link={dialog.link} onClose={closeSharingDialog} />
+  )
+}

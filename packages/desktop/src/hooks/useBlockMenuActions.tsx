@@ -25,6 +25,9 @@ import { useTagColorsContext } from '../contexts/TagColorsContext.js'
 import { useIsCalendarBlock } from './useIsCalendarBlock.js'
 import { useHistory } from '../contexts/HistoryContext.js'
 import { graphNodeOf } from './useGraphMembership.js'
+import { insideSharedNode } from './useShareState.js'
+import { identityView } from '../services/identity-service.js'
+import { openShare } from '../lib/sharing-dialogs.js'
 import { fileNodeOf } from '../lib/file-nodes.js'
 
 // What the right-click menu offers for a block, derived from the BLOCK.
@@ -55,6 +58,14 @@ export interface BlockMenuActions {
    * rendered, once the membership is read.
    */
   showInGraph: () => (() => void) | undefined
+  /**
+   * "Share…" (docs/plans/shared-node.md, step 9), a getter as `showInGraph`
+   * is, since whether the block sits inside a shared node is read after the
+   * row rendered. Offered where identity is on, for any node but one inside a
+   * shared node, a year, a month, a day, an anchor, a tag, a property and
+   * their containers.
+   */
+  share: () => (() => void) | undefined
   /** The block's aleph://id/<uuid> link to the clipboard (packages/shared/src/url-scheme.ts). */
   onCopyLink?: (() => void) | undefined
   /** The node's page as it was, version by version (H2, docs/plans/history.md). */
@@ -132,7 +143,8 @@ export function useBlockMenuActions(
   const definitionTypes = usePropertyDefinitionTypes()
   // A year, month or day of the calendar keeps no kind (the main process
   // refuses one), so it is offered none.
-  const isCalendar = useIsCalendarBlock(blockId) === true
+  const calendar = useIsCalendarBlock(blockId)
+  const isCalendar = calendar === true
   const kindIsFixed =
     surfaceKindFixed ||
     isCalendar ||
@@ -205,6 +217,13 @@ export function useBlockMenuActions(
       const node = graphNodeOf(blockId)
       if (node === null) return undefined
       return () => { navigateToGraphFocused(node ?? blockId) }
+    },
+    share: () => {
+      if (!identityView().available || protectedBlock || ANCHOR_BLOCK_IDS.has(blockId)) return undefined
+      // Not known yet counts as a day: the answer is read as the row mounts.
+      if (calendar !== false || isTag || (definitionTypes?.has(blockId) ?? false)) return undefined
+      if (CONTAINER_KINDS.includes(blockKind as BlockKind) || insideSharedNode(blockId)) return undefined
+      return () => { openShare(blockId) }
     },
     // Every block, a section's anchor included: its link opens its page.
     onCopyLink: () => void navigator.clipboard.writeText(blockUrl(blockId)),

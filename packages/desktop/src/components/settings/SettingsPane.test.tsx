@@ -235,4 +235,26 @@ describe('SettingsPane', () => {
     await answer({ available: false })
     expect(screen.queryByRole('button', { name: 'Identity' })).toBeNull()
   })
+
+  it('shows Sharing in the rail only while identity is on (docs/plans/shared-node.md, step 9)', async () => {
+    const { identityCalls } = await import('../../hooks/useIdentity.js')
+    const answer = (view: IdentityView) => {
+      vi.stubGlobal('aleph', {
+        ...window.aleph,
+        identityState: () => Promise.resolve(view),
+        sharingProfile: () => Promise.resolve({ ready: false, name: null, relay: null }),
+        onSharingChanged: () => () => {},
+      })
+      return act(async () => {
+        await identityCalls.refresh()
+      })
+    }
+    renderPane()
+    expect(screen.queryByRole('button', { name: 'Sharing' })).toBeNull()
+    await answer({ available: true, status: 'unavailable', keyStore: 'system' })
+    fireEvent.click(screen.getByRole('button', { name: 'Sharing' }))
+    expect(screen.getByRole('textbox', { name: 'Relay' })).toBeTruthy()
+    await answer({ available: false })
+    expect(screen.queryByRole('button', { name: 'Sharing' })).toBeNull()
+  })
 })

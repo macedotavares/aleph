@@ -21,6 +21,7 @@ import { WorkspaceSettingsSection } from './WorkspaceSettingsSection.js'
 import { useSectionSwitch, type SectionReads } from '../../hooks/useSectionSwitch.js'
 import { useIdentity } from '../../hooks/useIdentity.js'
 import { IdentitySection } from './IdentitySection.js'
+import { SharingSection } from './SharingSection.js'
 
 /**
  * The Settings pane (docs/plans/appearance-settings.md): a floating window
@@ -70,6 +71,8 @@ const SECTIONS: readonly [Section, ...Section[]] = [
   { id: 'connections', label: 'Connections', icon: (on) => <Icon name="link" size={16} filled={on} /> },
   // Shown only where identity is on (docs/plans/n1-identity.md, D19): `SettingsPane` leaves it out while the view is `{ available: false }`.
   { id: 'identity', label: 'Identity', icon: (on) => <Icon name="key" size={16} filled={on} /> },
+  // Shown where identity is, as sharing is (docs/plans/shared-node.md, step 9).
+  { id: 'sharing', label: 'Sharing', icon: (on) => <Icon name="person" size={16} filled={on} /> },
   { id: 'about', label: 'About', icon: (on) => <Icon name="info" size={16} filled={on} /> },
 ]
 
@@ -114,6 +117,8 @@ function SectionPage({ section, read, draft, onClose }: { section: SectionId; re
       return <ConnectionsSection initial={read.connections} />
     case 'identity':
       return <IdentitySection />
+    case 'sharing':
+      return <SharingSection />
     case 'about':
       return <AboutSection />
     case 'previews':
@@ -126,7 +131,7 @@ export function SettingsPane({ onClose, at = null }: { onClose: () => void; at?:
   // Identity's page reads the window's identity store, which holds the view from the window's start, so it
   // needs no read at the switch (`useSectionSwitch`'s READS) and draws whole at once.
   const identityOn = useIdentity().available
-  const sections = identityOn ? SECTIONS : SECTIONS.filter((s) => s.id !== 'identity')
+  const sections = identityOn ? SECTIONS : SECTIONS.filter((s) => s.id !== 'identity' && s.id !== 'sharing')
   const paneRef = useRef<HTMLDivElement>(null)
   useOverlayLeave(paneRef)
 

@@ -188,6 +188,8 @@ declare global {
       /** The sharing service (docs/plans/shared-node.md, step 6). A link is a secret: nothing that takes or answers one is logged. */
       sharingProfile(): Promise<SharingProfile>
       sharingSetName(name: string): Promise<SharingResult>
+      /** The relay new nodes are shared through, kept on this computer; '' goes back to the environment's. */
+      sharingSetRelay(url: string): Promise<SharingResult>
       sharingNodes(): Promise<SharedNodeDetails[]>
       sharingShare(nodeId: string): Promise<SharingResult>
       sharingInvite(nodeId: string): Promise<SharingResult<{ link: string; invitation: SharedInvitation }>>

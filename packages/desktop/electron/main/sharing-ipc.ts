@@ -31,6 +31,7 @@ import type { Actor } from './identity/actor.js'
 import type { Ctx } from './services/context.js'
 import { sharingOn } from './sharing/gate.js'
 import { SharingService, type SharingEvent } from './sharing/service.js'
+import { withNames } from './sharing-names.js'
 
 /** Another member's or another window's change to a node's document: `SharedNodeUpdate`. */
 export const SHARING_UPDATE_CHANNEL = 'sharing:update'
@@ -59,6 +60,8 @@ export interface SharingStart {
   /** `app.getName()`: the channel the run belongs to. */
   appName: string
   env: Readonly<Record<string, string | undefined>>
+  /** The relay Settings › Sharing keeps on this computer (D40). Absent in a test that needs none. */
+  savedRelay?: { read: () => string | null; write: (url: string | null) => void }
   /** This computer as it signs (`identityActor` in `identity-ipc.ts`). */
   actor: () => Promise<Actor | null>
   /** The open workspace's context, null with none open. */
@@ -121,10 +124,11 @@ function releaseWhenGone(service: SharingService, caller: Caller): void {
 }
 
 /** The channels. With nothing running (sharing off, or stopped) each answers its fixed answer. */
-function register(): void {
+function register(options: SharingStart): void {
   route<SharingProfile>('sharing:profile', NO_PROFILE, (s) => s.profile())
   act('sharing:set-name', (s, [name]) => s.setName(String(name)))
-  route<SharedNodeDetails[]>('sharing:nodes', [], (s) => s.nodes())
+  act('sharing:set-relay', (_s, [url]) => Promise.resolve(setRelay(options, url)))
+  route<SharedNodeDetails[]>('sharing:nodes', [], async (s) => withNames(s, await s.nodes()))
   act('sharing:share', (s, [node]) => s.share(String(node)))
   act<{ link: string; invitation: SharedInvitation }>('sharing:invite', (s, [node]) => s.invite(String(node)))
   act('sharing:cancel-invite', (s, [node, invitation]) => s.cancelInvite(String(node), String(invitation)))
@@ -153,6 +157,20 @@ function register(): void {
   })
 }
 
+/**
+ * The relay Settings › Sharing sets (D40): an address the app connects to, or
+ * nothing to fall back to the environment's. Refused as `no-relay` for any
+ * other text, so nothing unusable is kept. The windows read the profile again.
+ */
+function setRelay(options: SharingStart, value: unknown): SharingResult {
+  const url = typeof value === 'string' ? value.trim() : ''
+  if (url !== '' && !isRelayUrl(url)) return { ok: false, reason: 'no-relay' }
+  if (options.savedRelay === undefined) return { ok: false, reason: 'failed' }
+  options.savedRelay.write(url === '' ? null : url)
+  tell(options.windows, { kind: 'changed' })
+  return { ok: true }
+}
+
 /** An event of the service, sent to the windows it names, or to every window. */
 function tell(windows: SharingStart['windows'], event: SharingEvent): void {
   const live = windows().filter((win) => win.webContents.isDestroyed?.() !== true)
@@ -168,9 +186,9 @@ function tell(windows: SharingStart['windows'], event: SharingEvent): void {
   }
 }
 
-/** The relay new nodes are shared through: the environment's, when it is an address the app connects to. */
-function relayOf(env: SharingStart['env']): string | null {
-  const url = env[RELAY_URL_VARIABLE]
+/** The relay new nodes are shared through: Settings' own, else the environment's, when it is an address the app connects to. */
+function relayOf(env: SharingStart['env'], saved: string | null): string | null {
+  const url = saved ?? env[RELAY_URL_VARIABLE]
   return url !== undefined && isRelayUrl(url) ? url : null
 }
 
@@ -187,7 +205,7 @@ export function startSharing(options: SharingStart): void {
       getCtx: options.getCtx,
       folder: options.workspaceFolder,
       writesFiles: options.writesFiles,
-      relayUrl: () => relayOf(options.env),
+      relayUrl: () => relayOf(options.env, options.savedRelay?.read() ?? null),
       asNoWindow: options.asNoWindow,
       announce: options.announce,
       emit: (event) => {
@@ -197,7 +215,7 @@ export function startSharing(options: SharingStart): void {
     running = service
     settleSharing()
   }
-  register()
+  register(options)
 }
 
 /** The workspace opened, closed or was read again, or the identity changed: the service follows. */

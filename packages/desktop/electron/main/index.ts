@@ -522,6 +522,12 @@ function bootstrap(): void {
   startSharing({
     appName: app.getName(),
     env: process.env,
+    savedRelay: {
+      read: () => preferences.get().sharing.relay,
+      write: (relay) => {
+        preferences.set({ sharing: { relay } })
+      },
+    },
     actor: identityActor,
     getCtx: () => current.getCtx(),
     workspaceFolder: () => {

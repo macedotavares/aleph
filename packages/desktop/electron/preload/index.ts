@@ -420,6 +420,7 @@ const api = {
    */
   sharingProfile: (): Promise<unknown> => ipcRenderer.invoke('sharing:profile'),
   sharingSetName: (name: string): Promise<unknown> => ipcRenderer.invoke('sharing:set-name', name),
+  sharingSetRelay: (url: string): Promise<unknown> => ipcRenderer.invoke('sharing:set-relay', url),
   sharingNodes: (): Promise<unknown> => ipcRenderer.invoke('sharing:nodes'),
   sharingShare: (nodeId: string): Promise<unknown> => ipcRenderer.invoke('sharing:share', nodeId),
   sharingInvite: (nodeId: string): Promise<unknown> => ipcRenderer.invoke('sharing:invite', nodeId),

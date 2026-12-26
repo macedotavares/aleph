@@ -13,6 +13,7 @@ import type { PromptRendering } from '../hooks/useRequiredFieldPrompt.js'
 import { CalendarDatePicker } from './CalendarDatePicker.js'
 import { useBlockMenuActions } from '../hooks/useBlockMenuActions.js'
 import { refreshGraphMembership } from '../hooks/useGraphMembership.js'
+import { refreshShareState } from '../hooks/useShareState.js'
 import { useEditLinkLabel } from '../hooks/useEditLinkLabel.js'
 import { useMoveTo, useBringBackOn, fromToday } from '../hooks/useMoveTo.js'
 import { useFieldMentionEntries } from '../hooks/useFieldMention.js'
@@ -152,7 +153,7 @@ export function BlockMenu({
   // The right-click menu comes from the BLOCK, through the same hook every
   // surface uses. Deriving it per surface is what left a property value
   // cell offering three of the seven entries.
-  const { otherNamesAllowed, iconAllowed, showInGraph, ...menuActions } = useBlockMenuActions(blockId, blockKind, {
+  const { otherNamesAllowed, iconAllowed, showInGraph, share, ...menuActions } = useBlockMenuActions(blockId, blockKind, {
     protectedBlock,
     kindFixed: kindFixed ?? false,
     onKindChanged,
@@ -181,13 +182,14 @@ export function BlockMenu({
   // The list's view (V1), under the rendering.
   const [viewAnchor, setViewAnchor] = useState<HTMLElement | null>(null)
 
-  // The menu opens once its block's graph membership is read, so "Show in
-  // graph" is there or not from its first frame (a read of its own links).
+  // The menu opens once its block's graph membership and whether it sits in a
+  // shared node are read, so "Show in graph" and "Share…" are there or not
+  // from its first frame (a read of its own links and ancestors).
   const [readFor, setReadFor] = useState<{ x: number; y: number } | null>(null)
   useEffect(() => {
     if (at === null) return
     let live = true
-    void refreshGraphMembership([blockId]).then(() => {
+    void Promise.all([refreshGraphMembership([blockId]), refreshShareState([blockId])]).then(() => {
       if (live) setReadFor(at)
     })
     return () => { live = false }
@@ -244,6 +246,8 @@ export function BlockMenu({
     ...menuActions,
     // None while the Graph is off on this computer (Settings › Features).
     onShowInGraph: features.graph ? showInGraph() : undefined,
+    // One node's share: not offered on a multi-selection.
+    onShare: batch ? undefined : share(),
     // An anchor joins nothing as an end (TQ1): offered on any other block, a
     // title's included, in its tab of the side pane (TQ5).
     onConnect: batch || ANCHOR_BLOCK_IDS.has(blockId) || !sidePane.available
@@ -266,7 +270,8 @@ export function BlockMenu({
     const editor = editorRef.current
     const active = document.activeElement
     if (editor === null || active === null || !(editor === active || editor.contains(active))) return []
-    return blockMenuEntries({ ...entryProps, onShowInGraph: features.graph ? showInGraph() : undefined, onEditLinkLabel: undefined }).flatMap((e) =>
+    const now = { onShowInGraph: features.graph ? showInGraph() : undefined, onShare: batch ? undefined : share() }
+    return blockMenuEntries({ ...entryProps, ...now, onEditLinkLabel: undefined }).flatMap((e) =>
       e === 'divider' || e.disabled ? [] : [{ id: `row.${e.id}`, name: e.label, group: 'Row' as const, keys: e.keys, run: e.run }],
     )
   })

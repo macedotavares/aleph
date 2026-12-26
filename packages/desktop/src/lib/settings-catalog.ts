@@ -9,7 +9,7 @@
 import type { PaletteAction } from './actions.js'
 
 /** Settings' sections, as its rail lists them. */
-export type SettingsSectionId = 'about' | 'appearance' | 'calendar' | 'connections' | 'features' | 'identity' | 'pdfs' | 'places' | 'previews' | 'shortcuts' | 'sidebar' | 'storage' | 'workspace'
+export type SettingsSectionId = 'about' | 'appearance' | 'calendar' | 'connections' | 'features' | 'identity' | 'pdfs' | 'places' | 'previews' | 'sharing' | 'shortcuts' | 'sidebar' | 'storage' | 'workspace'
 
 interface SettingStep<T extends string = string> {
   id: T
@@ -89,6 +89,7 @@ export const SETTINGS = {
   clippingsTag: value('clippings-tag', 'pdfs', 'Default tag', 'Default tag for clippings'),
   previews: { id: 'previews', section: 'previews', label: 'Add previews automatically', on: 'Add link previews automatically', off: 'Stop adding link previews automatically' } satisfies SwitchSetting,
   recentCount: value('recent-count', 'sidebar', 'Nodes', 'Nodes in Recent'),
+  relay: value('sharing-relay', 'sharing', 'Relay', 'Relay for shared nodes'),
   recordActivity: { id: 'record-activity', section: 'storage', label: 'Record activity', on: 'Record activity', off: 'Stop recording activity' } satisfies SwitchSetting,
   workspaceName: value('workspace-name', 'workspace', 'Name', 'Workspace name and emoji'),
   decimalMark: { id: 'decimal-mark', section: 'workspace', label: 'Decimal mark', steps: DECIMAL_MARK_STEPS } satisfies ChoiceSetting,
