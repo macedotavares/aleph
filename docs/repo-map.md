@@ -139,9 +139,9 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2096, most imported first.
+Showing 60 of 2104, most imported first.
 
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 172 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 173 files
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 165 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 61 files
 - `assertNotShared` (function) packages/desktop/electron/main/services/shared-guard.ts, 20 files

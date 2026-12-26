@@ -38,6 +38,7 @@
 import type { Database } from 'better-sqlite3'
 import { LONG_WRITE_CANCELLED, LONG_WRITE_PROGRESS_MS, type LongWriteKind, type LongWriteOutcome, type LongWriteProgress, present } from '@aleph/shared'
 import { WAL_AUTOCHECKPOINT } from '../db/index.js'
+import { holdUnit } from '../db/transaction-units.js'
 import type { Ctx, WriteLinePort, WriteSteps } from './context.js'
 
 /** The line held for a reload's turns (`WriteLine.reserve`). */
@@ -369,9 +370,12 @@ export class WriteLine implements WriteLinePort {
     }
     /** The commit turned the WAL's checkpoint off, and nothing has put it back yet. */
     let unchecked = false
+    /** The write's one transaction as a unit, from its BEGIN to just before its COMMIT or ROLLBACK (`../db/transaction-units.ts`). */
+    let letGo = (): void => {}
     /** Rolls everything back, refused by `err`: a step threw, the commit failed, or a cancel was asked for. */
     const fail = (err: unknown, outcome: 'failed' | 'cancelled' = 'failed'): void => {
       const rolling = performance.now()
+      letGo()
       try {
         if (db.inTransaction) db.exec('ROLLBACK')
       } catch (rollback) {
@@ -484,6 +488,7 @@ export class WriteLine implements WriteLinePort {
           unchecked = true
           this.unchecked++
           db.pragma('wal_autocheckpoint = 0')
+          letGo()
           db.exec('COMMIT')
         } catch (err) {
           // why: fail rolls the write back and hands the error to the call's promise.
@@ -533,6 +538,7 @@ export class WriteLine implements WriteLinePort {
     try {
       hooks.begin()
       db.exec('BEGIN IMMEDIATE')
+      letGo = holdUnit(db)
     } catch (err) {
       // why: fail ends the write and hands the error to the call's promise.
       fail(err); return

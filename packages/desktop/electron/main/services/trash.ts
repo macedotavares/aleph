@@ -33,7 +33,7 @@ import { isFieldNameTaken } from './property-definitions.js'
 import { isNameHeldOnHolders } from './properties-anchor.js'
 import { isCopyDeclined, noteCopyBroughtBack, noteCopyTakenOut } from './template-declines.js'
 import { now as clockNow } from '@aleph/shared/clock'
-import { assertNotInsideShared, assertNotShared } from './shared-guard.js'
+import { askShared, assertNotInsideShared, assertNotShared } from './shared-guard.js'
 
 export function trashBlock(ctx: Ctx, blockId: string): void {
   assertNotShared(ctx, [blockId])
@@ -301,19 +301,13 @@ export function trashBlocks(ctx: Ctx, blockIds: readonly string[]): void {
 
 /** `trashBlocks` as steps, a block a step (EA15b part 3, `write-line.ts`): in one go, or in slices from `LONG_ROWS` blocks on. */
 export function trashBlocksSteps(ctx: Ctx, blockIds: readonly string[]): WriteSteps<void> {
-  function* steps(): Generator<number, void, void> {
-    let done = 0
-    for (const id of blockIds) {
-      eachAlone(ctx, () => {
-        // A selection's Delete redone: its Template copies stay out again
-        // (docs/plans/template-rows-you-delete.md).
-        noteCopyTakenOut(ctx, id)
-        trashBlock(ctx, id)
-      })
-      yield ++done
-    }
-  }
-  return { kind: 'delete', total: blockIds.length, steps: steps() }
+  const steps = eachAloneSteps(ctx, blockIds, (id) => {
+    // A selection's Delete redone: its Template copies stay out again
+    // (docs/plans/template-rows-you-delete.md).
+    noteCopyTakenOut(ctx, id)
+    trashBlock(ctx, id)
+  })
+  return { kind: 'delete', total: blockIds.length, steps }
 }
 
 /** Several blocks back from the trash in one call and one transaction: a selection's Delete undone. */
@@ -323,14 +317,19 @@ export function restoreBlocks(ctx: Ctx, blockIds: readonly string[]): void {
 
 /** `restoreBlocks` as steps, a block a step (EA15b part 3, `write-line.ts`). */
 export function restoreBlocksSteps(ctx: Ctx, blockIds: readonly string[]): WriteSteps<void> {
-  function* steps(): Generator<number, void, void> {
-    let done = 0
-    for (const id of blockIds) {
-      eachAlone(ctx, () => restoreBlock(ctx, id))
-      yield ++done
-    }
+  return { kind: 'restore', total: blockIds.length, steps: eachAloneSteps(ctx, blockIds, (id) => void restoreBlock(ctx, id)) }
+}
+
+/** A batch's steps: each block's part alone, a block a step, with the shared blocks among them asked for once (`askShared`). */
+function* eachAloneSteps(ctx: Ctx, blockIds: readonly string[], part: (id: string) => void): Generator<number, void, void> {
+  let done = 0
+  askShared(ctx, blockIds)
+  for (const id of blockIds) {
+    eachAlone(ctx, () => {
+      part(id)
+    })
+    yield ++done
   }
-  return { kind: 'restore', total: blockIds.length, steps: steps() }
 }
 
 /** One block's part of a batch, undone alone when it throws. */

@@ -20,8 +20,11 @@
 import type { Database } from 'better-sqlite3'
 import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, type SharedLock } from '@aleph/shared'
 import { SHARED_BLOCK_ID } from '@aleph/org'
+import { sharedAmong, sharedNodeOf, sharesAny } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
 import { AppError } from './context.js'
+
+export { sharedNodeOf } from '../db/shared-rows.js'
 
 interface Db {
   db: Database
@@ -32,16 +35,6 @@ export const SHARED_TEXT_ONLY = 'A shared node takes changes to text only, for n
 
 function refuse(): never {
   throw AppError.invalidInput(SHARED_TEXT_ONLY)
-}
-
-/** Whether the workspace shares a node: one that shares none answers every question below with this one read. */
-function sharesAny(db: Database): boolean {
-  return statement(db, 'SELECT 1 FROM shared_blocks LIMIT 1').get() !== undefined
-}
-
-/** The shared node `id` is a block of: its own id for the node itself; null for a block that isn't shared. */
-export function sharedNodeOf(db: Database, id: string): string | null {
-  return (statement(db, 'SELECT node_id FROM shared_blocks WHERE block_id = ?', { pluck: true }).get(id) as string | undefined) ?? null
 }
 
 /**
@@ -87,7 +80,35 @@ function isShared(db: Database, id: string): boolean {
 export function assertNotShared(ctx: Db, ids: Iterable<string | null | undefined>): void {
   const { db } = ctx
   if (lifted(db) || !sharesAny(db)) return
-  for (const id of ids) if (id != null && isShared(db, id)) refuse()
+  const asked = [...ids].filter((id) => id != null)
+  if (asked.includes(SHARED_BLOCK_ID) || sharedAmong(db, asked).size > 0) refuse()
+}
+
+/**
+ * Reads which of `ids` are shared blocks, in one read, for a write that then
+ * checks each block in its turn: a selection tagged, trashed or given a
+ * field. It refuses nothing; each block's own check does, and finds its
+ * answer kept. Outside a transaction it keeps nothing, and does nothing.
+ */
+export function askShared(ctx: Db, ids: readonly string[]): void {
+  const { db } = ctx
+  if (db.inTransaction && !lifted(db) && sharesAny(db)) sharedAmong(db, ids)
+}
+
+/**
+ * `askShared` for a write that names places: the block and the parent of each
+ * of `placementIds`, read in one read and asked about in another.
+ */
+export function askSharedPlaces(ctx: Db, placementIds: readonly string[]): void {
+  const { db } = ctx
+  if (!db.inTransaction || lifted(db) || !sharesAny(db)) return
+  const rows = statement(db, 'SELECT block_id, parent_id FROM placements WHERE id IN (SELECT value FROM json_each(?))')
+    .raw()
+    .all(JSON.stringify(placementIds)) as Array<[string, string | null]>
+  sharedAmong(
+    db,
+    rows.flat().filter((id) => id !== null),
+  )
 }
 
 /**
