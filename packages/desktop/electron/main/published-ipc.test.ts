@@ -26,8 +26,8 @@ const CHOICE = { changed: 'publish-mine', elsewhere: 'leave' }
 
 /** Each channel but `published:state`, with arguments its check accepts. */
 const ARGUMENTS: Record<string, unknown[]> = {
-  'published:look': ['https://Aleph.so/@ana'],
-  'published:claim': ['aleph.so', 'ana'],
+  'published:look': ['https://Pub.alephweb.org/@ana'],
+  'published:claim': ['pub.alephweb.org', 'ana'],
   'published:plan': [LIST],
   'published:send': [LIST],
   'published:unpublish-plan': [LIST],
@@ -43,7 +43,7 @@ const ARGUMENTS: Record<string, unknown[]> = {
 const MALFORMED: Record<string, unknown[][]> = {
   'published:state': [['x']],
   'published:look': [[], [7], ['a'.repeat(3000)]],
-  'published:claim': [['https://aleph.so', 'ana'], ['aleph.so', 'An'], ['aleph.so']],
+  'published:claim': [['https://pub.alephweb.org', 'ana'], ['pub.alephweb.org', 'An'], ['pub.alephweb.org']],
   'published:plan': [[], ['..'], ['a b'], [7]],
   'published:send': [['.'], [null]],
   'published:unpublish-plan': [['']],
@@ -157,7 +157,7 @@ describe('one publish at a time', () => {
       expect(await call('published:send', LIST)).toEqual({ ok: false, reason: 'busy' })
       expect(await call('published:unpublish', LIST)).toEqual({ ok: false, reason: 'busy' })
       expect(await call('published:resign', DEVICE, CHOICE, false)).toEqual({ ok: false, reason: 'busy' })
-      expect(await call('published:state')).toMatchObject({ on: true, defaultInstance: 'aleph.so' })
+      expect(await call('published:state')).toMatchObject({ on: true, defaultInstance: 'pub.alephweb.org' })
       expect(await call('published:cancel')).toEqual({ ok: true, value: null })
       release()
       expect(await first).toMatchObject({ ok: false, reason: 'unreachable' })

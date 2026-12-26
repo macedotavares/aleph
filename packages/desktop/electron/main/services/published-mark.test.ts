@@ -33,7 +33,7 @@ const heading = (stars: string, text: string, id: string, keys = '') => `${stars
 const MARKED =
   heading('*', 'Root', '00000000-0000-0000-0000-000000000001') +
   heading('**', 'Library', '00000000-0000-0000-0000-000000000002') +
-  heading('***', 'Walking routes', PAGE, ':ORIGIN: mcp Notes app\n:CHANGED_BY: Notes app\n:PUBLISHED: aleph.so\n') +
+  heading('***', 'Walking routes', PAGE, ':ORIGIN: mcp Notes app\n:CHANGED_BY: Notes app\n:PUBLISHED: pub.alephweb.org\n') +
   heading('***', 'Spare batteries', PLAIN) +
   heading('***', 'A draft', ODD, ':PUBLISHED: my own site, someday\n')
 
@@ -68,14 +68,14 @@ const column = (db: Database, id: string) => db.prepare('SELECT published FROM b
 const edited = (db: Database, id: string) => db.prepare('SELECT updated_at FROM blocks WHERE id = ?').pluck().get(id) as number
 
 describe('the published mark in the file', () => {
-  it('loads :PUBLISHED: aleph.so, saves it after :CHANGED_BY:, and loads again to the same text', () => {
+  it('loads :PUBLISHED: pub.alephweb.org, saves it after :CHANGED_BY:, and loads again to the same text', () => {
     const saved = withCtx(MARKED, (ctx, db) => {
-      expect(column(db, PAGE)).toBe('aleph.so')
-      expect(getBlock(ctx, PAGE).published).toBe('aleph.so')
+      expect(column(db, PAGE)).toBe('pub.alephweb.org')
+      expect(getBlock(ctx, PAGE).published).toBe('pub.alephweb.org')
       expect(getBlock(ctx, PLAIN).published).toBeUndefined()
       return serializeWorkspace(db)
     })
-    expect(drawerOf(saved, PAGE)).toContain(':CHANGED_BY: Notes app\n:PUBLISHED: aleph.so\n')
+    expect(drawerOf(saved, PAGE)).toContain(':CHANGED_BY: Notes app\n:PUBLISHED: pub.alephweb.org\n')
     expect(drawerOf(saved, PLAIN)).not.toContain(':PUBLISHED:')
     expect(withCtx(saved, (_ctx, db) => serializeWorkspace(db))).toBe(saved)
   })
@@ -90,9 +90,10 @@ describe('the published mark in the file', () => {
   })
 
   it('names a domain by N3’s rule, with its port, and nothing else', () => {
-    expect(publishedDomain('aleph.so')).toBe('aleph.so')
+    expect(publishedDomain('pub.alephweb.org')).toBe('pub.alephweb.org')
     expect(publishedDomain('localhost:3001')).toBe('localhost:3001')
-    for (const text of [null, '', 'Aleph.so', 'https://aleph.so', 'aleph.so/', 'my own site']) expect(publishedDomain(text), String(text)).toBeNull()
+    for (const text of [null, '', 'Pub.alephweb.org', 'https://pub.alephweb.org', 'pub.alephweb.org/', 'my own site'])
+      expect(publishedDomain(text), String(text)).toBeNull()
   })
 })
 
@@ -100,12 +101,12 @@ describe('setting the published mark', () => {
   it('writes it to the drawer and takes it away, leaving the edited time alone', () => {
     withCtx(SOURCE, (ctx, db, saves) => {
       const before = edited(db, PROJECT)
-      setPublished(ctx, PROJECT, 'aleph.so')
-      expect(column(db, PROJECT)).toBe('aleph.so')
-      expect(drawerOf(serializeWorkspace(db), PROJECT)).toContain(':PUBLISHED: aleph.so\n')
+      setPublished(ctx, PROJECT, 'pub.alephweb.org')
+      expect(column(db, PROJECT)).toBe('pub.alephweb.org')
+      expect(drawerOf(serializeWorkspace(db), PROJECT)).toContain(':PUBLISHED: pub.alephweb.org\n')
       expect(saves.asked).toBe(1)
       // The same mark again changes nothing, and asks for no save.
-      setPublished(ctx, PROJECT, 'aleph.so')
+      setPublished(ctx, PROJECT, 'pub.alephweb.org')
       expect(saves.asked).toBe(1)
       setPublished(ctx, PROJECT, 'localhost:3001')
       expect(drawerOf(serializeWorkspace(db), PROJECT)).toContain(':PUBLISHED: localhost:3001\n')
@@ -122,11 +123,11 @@ describe('setting the published mark', () => {
       for (const id of [TASK, STATUS, FIELDS, OPTIONS, ROOT, HOME]) {
         expect(publishable(db, id), id).toBe(false)
         expect(() => {
-          setPublished(ctx, id, 'aleph.so')
+          setPublished(ctx, id, 'pub.alephweb.org')
         }, id).toThrow(/can’t be published/)
         expect(column(db, id), id).toBeNull()
       }
-      setPublished(ctx, STEP, 'aleph.so')
+      setPublished(ctx, STEP, 'pub.alephweb.org')
       trashBlock(ctx, STEP)
       expect(publishable(db, STEP)).toBe(false)
       expect(() => {
@@ -144,9 +145,9 @@ describe('setting the published mark', () => {
       db.prepare('INSERT INTO blocks (id, content, created_at, updated_at) VALUES (?, ?, 0, 0)').run('a b', 'An odd id')
       expect(publishable(db, 'a b')).toBe(false)
       expect(() => {
-        setPublished(ctx, 'ab000000-0000-4000-a000-0000000000ff', 'aleph.so')
+        setPublished(ctx, 'ab000000-0000-4000-a000-0000000000ff', 'pub.alephweb.org')
       }).toThrow(/ab000000/)
-      for (const text of ['Aleph.so', 'https://aleph.so']) {
+      for (const text of ['Pub.alephweb.org', 'https://pub.alephweb.org']) {
         expect(() => {
           setPublished(ctx, PROJECT, text)
         }, text).toThrow(/domain/)
@@ -159,16 +160,16 @@ describe('setting the published mark', () => {
 describe('the published nodes', () => {
   it('are listed with their domain and whether each is in the Trash, from the index of the marked rows alone', () => {
     withCtx(SOURCE, (ctx, db) => {
-      setPublished(ctx, PROJECT, 'aleph.so')
+      setPublished(ctx, PROJECT, 'pub.alephweb.org')
       setPublished(ctx, DAY, 'localhost:3001')
-      setPublished(ctx, STEP, 'aleph.so')
+      setPublished(ctx, STEP, 'pub.alephweb.org')
       trashBlock(ctx, STEP)
       const { result, sources } = counted(db, () => publishedRoots(db))
       expect(result).toEqual(
         [
           { id: DAY, domain: 'localhost:3001', trashed: false },
-          { id: PROJECT, domain: 'aleph.so', trashed: false },
-          { id: STEP, domain: 'aleph.so', trashed: true },
+          { id: PROJECT, domain: 'pub.alephweb.org', trashed: false },
+          { id: STEP, domain: 'pub.alephweb.org', trashed: true },
         ].sort((x, y) => (x.id < y.id ? -1 : 1)),
       )
       // Read at every open: a scan of `blocks` whole would grow with the workspace.
@@ -185,12 +186,12 @@ describe('the published nodes', () => {
 describe('the published mark on a second computer', () => {
   it('reaches the other computer’s index through the document, and so does its taking away', async () => {
     await withDevices((a, b) => {
-      setPublished(a.ctx, PROJECT, 'aleph.so')
+      setPublished(a.ctx, PROJECT, 'pub.alephweb.org')
       settled(a)
       b.doc.take()
       b.doc.settle()
-      expect(column(b.ctx.db, PROJECT)).toBe('aleph.so')
-      expect(getBlock(b.ctx, PROJECT).published).toBe('aleph.so')
+      expect(column(b.ctx.db, PROJECT)).toBe('pub.alephweb.org')
+      expect(getBlock(b.ctx, PROJECT).published).toBe('pub.alephweb.org')
       expect(edited(b.ctx.db, PROJECT)).toBe(edited(a.ctx.db, PROJECT))
       setPublished(a.ctx, PROJECT, null)
       settled(a)
@@ -204,13 +205,13 @@ describe('the published mark on a second computer', () => {
 describe('a copy of a published node', () => {
   it('carries no mark: a Duplicate makes a node with an id the instance never held', () => {
     withCtx(SOURCE, (ctx, db) => {
-      setPublished(ctx, STEP, 'aleph.so')
+      setPublished(ctx, STEP, 'pub.alephweb.org')
       const placementId = db.prepare('SELECT id FROM placements WHERE block_id = ?').pluck().get(STEP) as string
       const copy = duplicateRows(ctx, { rows: [{ placementId, blockId: STEP }] }).rows[0]?.blockId ?? ''
       expect(copy).not.toBe('')
       expect(column(db, copy)).toBeNull()
       expect(drawerOf(serializeWorkspace(db), copy)).not.toContain(':PUBLISHED:')
-      expect(column(db, STEP)).toBe('aleph.so')
+      expect(column(db, STEP)).toBe('pub.alephweb.org')
     })
   })
 })

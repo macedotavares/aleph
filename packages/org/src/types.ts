@@ -196,7 +196,7 @@ export interface OrgBlock {
   /**
    * `:PUBLISHED:`, the instance the node is published on, as written
    * (docs/plans/n4-publish.md, 4.3): a domain by N3's rule, such as
-   * `aleph.so` or `localhost:3001`. Read on any heading; a value that is no
+   * `pub.alephweb.org` or `localhost:3001`. Read on any heading; a value that is no
    * domain is kept as written and draws no mark.
    */
   published: string | null

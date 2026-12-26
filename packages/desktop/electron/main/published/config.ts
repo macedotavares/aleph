@@ -7,15 +7,15 @@ import { DEFAULT_INSTANCE, DOMAIN } from '@aleph/shared'
 /** The hosts reached over plain `http`, which is a developer's own machine, as N3's configuration has it. */
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1'])
 
-/** The instance the set-up fills in: `ALEPH_INSTANCE` when it is a domain, else `aleph.so`. */
+/** The instance the set-up fills in: `ALEPH_INSTANCE` when it is a domain, else `pub.alephweb.org`. */
 export function defaultInstance(env: Readonly<Record<string, string | undefined>>): string {
   const named = env['ALEPH_INSTANCE']
   return named !== undefined && DOMAIN.test(named) ? named : DEFAULT_INSTANCE
 }
 
 /**
- * The domain in what a person typed, such as `aleph.so` for
- * `https://Aleph.so/@ana`: the scheme and the path are dropped and capitals are
+ * The domain in what a person typed, such as `pub.alephweb.org` for
+ * `https://Pub.alephweb.org/@ana`: the scheme and the path are dropped and capitals are
  * lowered. Null when there is no domain in it, or when its scheme isn't a web one.
  */
 export function domainOf(typed: string): string | null {

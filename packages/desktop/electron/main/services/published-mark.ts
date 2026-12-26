@@ -1,5 +1,5 @@
 // The mark that a node is published (docs/plans/n4-publish.md, 4.3 and 4.4):
-// the instance's domain in the node's drawer, `:PUBLISHED: aleph.so`, which
+// the instance's domain in the node's drawer, `:PUBLISHED: pub.alephweb.org`, which
 // the index keeps in `blocks.published` as the drawer holds it. A value that
 // is no domain is kept in the file and draws no mark. The mark sits on the
 // node the person published and on none under it, and setting it leaves the

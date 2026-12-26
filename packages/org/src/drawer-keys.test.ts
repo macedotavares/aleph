@@ -40,7 +40,7 @@ describe('the drawer keys of a block', () => {
     data.children.set(ROOT_BLOCK_ID, [ROW])
     data.looks = new Map([[ROW, { icon: '🧭', cover: 'assets/river-bend.jpg' }]])
     data.origins.set(ROW, { origin: 'mcp Notes app', changedBy: 'Notes app' })
-    data.published = new Map([[ROW, 'aleph.so']])
+    data.published = new Map([[ROW, 'pub.alephweb.org']])
     data.places.set(ROW, { madeAt: PLACE, geo: '41.15,-8.61', radius: 250, quiet: true })
     data.roles = new Map([[ROW, 'places']])
     data.views.set(ROW, { sort: 'due', group: null, filter: null, where: '{"all":[]}', show: null, layout: 'document', picture: 'field photo fit' })
@@ -73,7 +73,7 @@ describe('the drawer keys of a block', () => {
       ':COVER: [[file:assets/river-bend.jpg]]',
       ':ORIGIN: mcp Notes app',
       ':CHANGED_BY: Notes app',
-      ':PUBLISHED: aleph.so',
+      ':PUBLISHED: pub.alephweb.org',
       `:MADE_AT: [[id:${PLACE}]]`,
       ':GEO: 41.15,-8.61',
       ':RADIUS: 250',
@@ -94,7 +94,7 @@ describe('the drawer keys of a block', () => {
       cover: '[[file:assets/river-bend.jpg]]',
       origin: 'mcp Notes app',
       changedBy: 'Notes app',
-      published: 'aleph.so',
+      published: 'pub.alephweb.org',
       madeAt: `[[id:${PLACE}]]`,
       geo: '41.15,-8.61',
       radius: '250',
@@ -213,8 +213,8 @@ describe('the drawer keys of a field', () => {
     data.looks = new Map([[FIELD, { icon: '⏱️', cover: null }]])
     expect(serialize(data)).toContain(`:ID: ${FIELD}\n:CREATED: [2026-11-24 Tue 09:00]\n:ICON: ⏱️\n`)
     // A :PUBLISHED: written there by hand stays too, after the look: nothing publishes a field.
-    data.published = new Map([[FIELD, 'aleph.so']])
-    expect(serialize(data)).toContain(`:ID: ${FIELD}\n:CREATED: [2026-11-24 Tue 09:00]\n:ICON: ⏱️\n:PUBLISHED: aleph.so\n`)
+    data.published = new Map([[FIELD, 'pub.alephweb.org']])
+    expect(serialize(data)).toContain(`:ID: ${FIELD}\n:CREATED: [2026-11-24 Tue 09:00]\n:ICON: ⏱️\n:PUBLISHED: pub.alephweb.org\n`)
   })
 
   it('writes each key a definition holds', () => {
@@ -312,11 +312,11 @@ describe('the drawer keys of a tag', () => {
     data.children.set(ROOT_BLOCK_ID, [TAGS_BLOCK_ID])
     data.children.set(TAGS_BLOCK_ID, [TAG])
     data.looks = new Map([[TAG, { icon: '📍', cover: null }]])
-    data.published = new Map([[TAG, 'aleph.so']])
+    data.published = new Map([[TAG, 'pub.alephweb.org']])
     data.tagColors.set(TAG, 'teal')
     const text = serialize(data)
-    expect(text).toContain(`:ID: ${TAG}\n:CREATED: [2026-11-24 Tue 09:00]\n:ICON: 📍\n:PUBLISHED: aleph.so\n:COLOR: teal\n:END:\n`)
-    expect(read(text, TAG)).toMatchObject({ published: 'aleph.so' })
+    expect(text).toContain(`:ID: ${TAG}\n:CREATED: [2026-11-24 Tue 09:00]\n:ICON: 📍\n:PUBLISHED: pub.alephweb.org\n:COLOR: teal\n:END:\n`)
+    expect(read(text, TAG)).toMatchObject({ published: 'pub.alephweb.org' })
   })
 
   it('reads the names and the role back', () => {

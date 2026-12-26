@@ -823,8 +823,8 @@ describe('a drop at the key and the Library', () => {
 
 describe('a copy of a published node', () => {
   it('takes no mark, since its new id was never published, as the main process reads it back', () => {
-    const source = row('page', 'home', 'a1', { facts: { ...facts(0), published: 'aleph.so' } })
-    const marked = { ...source, block: { ...source.block, published: 'aleph.so' } }
+    const source = row('page', 'home', 'a1', { facts: { ...facts(0), published: 'pub.alephweb.org' } })
+    const marked = { ...source, block: { ...source.block, published: 'pub.alephweb.org' } }
     const copy = copiedRow(marked, marked.block.content, { made: { blockId: 'copy', placementId: 'p-copy' }, parentId: 'home', position: 'a2', at: 9 })
     expect(copy.block.published).toBeUndefined()
     expect(copy.facts?.published).toBeUndefined()

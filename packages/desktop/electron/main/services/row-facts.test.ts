@@ -281,9 +281,9 @@ describe("a row's facts are the reads they replace", () => {
   // The mark sits on the node published and on none under it (docs/plans/n4-publish.md, D7 and D21).
   it('after a node is published: its row carries the domain, the rows under it and beside it none', () => {
     const ctx = ctxOf()
-    setPublished(ctx, PROJECT, 'aleph.so')
+    setPublished(ctx, PROJECT, 'pub.alephweb.org')
     const facts = (parent: string, id: string) => present(getChildrenOf(ctx, [parent])[0]).find(r => r.block.id === id)?.facts
-    expect(facts(HOME, PROJECT)?.published).toBe('aleph.so')
+    expect(facts(HOME, PROJECT)?.published).toBe('pub.alephweb.org')
     expect(facts(PROJECT, STEP)).toBeDefined()
     expect(facts(PROJECT, STEP)?.published).toBeUndefined()
     expect(facts(HOME, WRITE)?.published).toBeUndefined()

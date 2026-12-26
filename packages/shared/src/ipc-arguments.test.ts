@@ -227,13 +227,13 @@ describe('the publishing channels', () => {
   })
 
   it('take an address as typed, and a claim’s domain and handle by their rules', () => {
-    expect(refused('published:look', 'https://Aleph.so/@ana')).toBeNull()
+    expect(refused('published:look', 'https://Pub.alephweb.org/@ana')).toBeNull()
     expect(refused('published:look', '')).toBeNull()
     expect(refused('published:look', 7)).not.toBeNull()
-    expect(refused('published:claim', 'aleph.so', 'ana')).toBeNull()
+    expect(refused('published:claim', 'pub.alephweb.org', 'ana')).toBeNull()
     expect(refused('published:claim', 'localhost:3001', 'ana-lima')).toBeNull()
-    expect(refused('published:claim', 'https://aleph.so', 'ana')).not.toBeNull()
-    expect(refused('published:claim', 'aleph.so', 'ana--lima')).not.toBeNull()
+    expect(refused('published:claim', 'https://pub.alephweb.org', 'ana')).not.toBeNull()
+    expect(refused('published:claim', 'pub.alephweb.org', 'ana--lima')).not.toBeNull()
   })
 
   it('take a page of the list, a device by its key and a choice of two for each group', () => {

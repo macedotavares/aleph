@@ -6,7 +6,7 @@ import type { PublicKeyHex } from './identity.js'
 import type { InstanceErrorCode, InstanceLimits } from './instance.js'
 
 /** The instance the set-up fills in, unless `ALEPH_INSTANCE` names another (D16). */
-export const DEFAULT_INSTANCE = 'aleph.so'
+export const DEFAULT_INSTANCE = 'pub.alephweb.org'
 /** How long, in milliseconds, one unit of reading or signing works before it gives its turn back. */
 export const PUBLISH_UNIT_MS = 20
 /** The rows of Settings' list of published nodes read at a time. */
@@ -89,7 +89,7 @@ export interface PublishPlan {
   title: string
   state: 'new' | RootState
   account: PublishAccount | null
-  /** `https://aleph.so/@ana/<id>`, once there is an account. */
+  /** `https://pub.alephweb.org/@ana/<id>`, once there is an account. */
   address: string | null
   /** The node and every node under it. */
   nodes: number
