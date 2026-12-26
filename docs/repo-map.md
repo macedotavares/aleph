@@ -9,10 +9,10 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 1101, most imported first.
+Showing 50 of 1105, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 284 files
-- `now` (function) packages/shared/src/clock.ts, 127 files
+- `now` (function) packages/shared/src/clock.ts, 128 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 108 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 95 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 87 files
@@ -20,9 +20,9 @@ Showing 50 of 1101, most imported first.
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 48 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 45 files
 - `CODE_KIND` (const) packages/shared/src/types/block.ts, 42 files
+- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 42 files
 - `Block` (interface) packages/shared/src/types/block.ts, 38 files
 - `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 38 files
-- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 38 files
 - `newBlockId` (function) packages/shared/src/block-id.ts, 35 files
 - `PrimitiveType` (type) packages/shared/src/types/block.ts, 33 files
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 31 files
@@ -36,16 +36,16 @@ Showing 50 of 1101, most imported first.
 - `displayTagName` (function) packages/shared/src/tag-name.ts, 26 files
 - `BlockKind` (type) packages/shared/src/types/block.ts, 25 files
 - `BlockView` (interface) packages/shared/src/types/view.ts, 25 files
+- `DeviceRemoval` (type) packages/shared/src/types/identity.ts, 25 files
 - `KeptFormula` (type) packages/shared/src/types/formula.ts, 25 files
 - `formatOrgLink` (function) packages/shared/src/org-label.ts, 24 files
-- `DeviceRemoval` (type) packages/shared/src/types/identity.ts, 23 files
 - `Placement` (interface) packages/shared/src/types/block.ts, 23 files
 - `TEMPLATE_KIND` (const) packages/shared/src/types/block.ts, 23 files
 - `TaskState` (type) packages/shared/src/types/block.ts, 23 files
 - `PropertyDefinition` (interface) packages/shared/src/types/block.ts, 21 files
+- `SignerProof` (interface) packages/shared/src/types/identity.ts, 21 files
 - `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 20 files
 - `ReferenceEntry` (interface) packages/shared/src/types/block.ts, 20 files
-- `SignerProof` (interface) packages/shared/src/types/identity.ts, 20 files
 - `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 18 files
 - `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 18 files
 - `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 18 files
@@ -113,10 +113,10 @@ Showing 15 of 64, most imported first.
 
 - `accept` (const) packages/api/src/services/result.ts, 9 files
 - `ServiceResult` (type) packages/api/src/services/result.ts, 8 files
+- `Store` (type) packages/api/src/db/store.ts, 6 files
+- `documentIn` (const) packages/api/src/services/documents.ts, 6 files
 - `RouteRequest` (interface) packages/api/src/routers/types.ts, 5 files
 - `Services` (interface) packages/api/src/routers/types.ts, 5 files
-- `Store` (type) packages/api/src/db/store.ts, 5 files
-- `documentIn` (const) packages/api/src/services/documents.ts, 5 files
 - `refuse` (const) packages/api/src/services/result.ts, 5 files
 - `InstanceSettings` (interface) packages/api/src/services/settings.ts, 4 files
 - `Signers` (type) packages/api/src/services/signers.ts, 4 files

@@ -18,6 +18,7 @@
   },
   "dependencies": {
     "@aleph/identity": "workspace:*",
+    "@aleph/relay": "workspace:*",
     "@aleph/shared": "workspace:*"
   },
   "devDependencies": {

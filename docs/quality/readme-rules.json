@@ -283,6 +283,46 @@
     ]
   },
   {
+    "folder": "packages/relay/src",
+    "forbids": [
+      "packages/api",
+      "packages/desktop",
+      "packages/embeddings",
+      "packages/export",
+      "packages/org"
+    ]
+  },
+  {
+    "folder": "packages/relay/src/db",
+    "forbids": [
+      "packages/api",
+      "packages/desktop",
+      "packages/embeddings",
+      "packages/export",
+      "packages/org"
+    ]
+  },
+  {
+    "folder": "packages/relay/src/db/migrations",
+    "forbids": [
+      "packages/api",
+      "packages/desktop",
+      "packages/embeddings",
+      "packages/export",
+      "packages/org"
+    ]
+  },
+  {
+    "folder": "packages/relay/src/test-support",
+    "forbids": [
+      "packages/api",
+      "packages/desktop",
+      "packages/embeddings",
+      "packages/export",
+      "packages/org"
+    ]
+  },
+  {
     "folder": "packages/shared/src",
     "forbids": [
       "packages/api",

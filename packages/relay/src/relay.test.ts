@@ -1,0 +1,253 @@
+// The relay over real sockets (docs/plans/shared-node.md, SN1 step 4): who may open a room,
+// follow it and put to it, the order records come back in, a checkpoint, presence, knocks
+// and the hello. Each test starts a relay on port 0 and talks to it with Node's own
+// WebSocket. Every value is invented.
+
+import { makeMemberRemoval, makeRelayHello, makeRoomOpen, makeWrap } from '@aleph/identity'
+import type { RelayServerMessage } from '@aleph/shared'
+import { afterEach, describe, expect, it } from 'vitest'
+import { ana as anaPerson, anaDesktop, anaLaptop, bea as beaPerson, beaLaptop, cai as caiPerson, caiLaptop, tripPlan } from './test-support/parties.js'
+import { AT, connect, EPOCH_KEY, grantOf, knockOf, nextId, NODE, openOf, recordOf, startTestRelay, type Client, type TestRelay } from './test-support/relay.js'
+
+const room = tripPlan.key
+let relay: TestRelay
+const clients: Client[] = []
+
+afterEach(async () => {
+  for (const client of clients.splice(0)) client.close()
+  await relay.close()
+})
+
+/** A relay and a device of Ana's that has said hello to it. */
+async function start(env: Record<string, string> = {}): Promise<Client> {
+  relay = await startTestRelay({ env })
+  return device()
+}
+async function device(as = anaDesktop, hello = true): Promise<Client> {
+  const client = await connect(relay, as, hello)
+  clients.push(client)
+  return client
+}
+/** Ana's room, opened, with a grant of `role` to Bea when one is given. */
+async function openRoom(ana: Client, beaRole?: 'edit' | 'view'): Promise<void> {
+  expect(await ana.ask({ type: 'open', id: nextId(), room, control: openOf() })).toMatchObject({ type: 'ack', n: 1 })
+  if (beaRole !== undefined)
+    expect(await ana.ask({ type: 'put-control', id: nextId(), room, control: grantOf(beaPerson.key, beaRole) })).toMatchObject({ type: 'ack', n: 2 })
+}
+const bytes = (text: string): Uint8Array => new TextEncoder().encode(text)
+const numbers = (messages: RelayServerMessage[]) => messages.flatMap((m) => (m.type === 'record' ? [m.n] : []))
+
+describe('the hello', () => {
+  it('opens with a challenge, refuses a hello signed for another challenge and ends the connection', async () => {
+    const ana = await start()
+    const own = await device(anaLaptop, false)
+    own.send({ type: 'hello', hello: makeRelayHello({ challenge: 'a'.repeat(64), relay: relay.address }, anaLaptop.seed, anaLaptop.proof) })
+    expect(await own.next('error')).toMatchObject({ code: 'bad-hello' })
+    expect(await own.closed).toBe(1008)
+    expect(await ana.ask({ type: 'open', id: nextId(), room, control: openOf() })).toMatchObject({ type: 'ack' })
+  })
+
+  it('refuses a hello signed for another relay, and every message before a hello', async () => {
+    relay = await startTestRelay()
+    const early = await device(anaDesktop, false)
+    expect(await early.ask({ type: 'open', id: 7, room, control: openOf() })).toMatchObject({ type: 'error', code: 'no-hello', id: 7 })
+    const other = await device(anaLaptop, false)
+    const challenge = 'b'.repeat(64)
+    other.send({ type: 'hello', hello: makeRelayHello({ challenge, relay: 'wss://elsewhere.example/v1/relay' }, anaLaptop.seed, anaLaptop.proof) })
+    expect(await other.next('error')).toMatchObject({ code: 'bad-hello' })
+  })
+
+  it('refuses a message that is no message, with the sentence that says why', async () => {
+    const ana = await start()
+    ana.send({ type: 'follow', room: 'not a key', control: 0, record: 0 })
+    expect(await ana.next('error')).toMatchObject({ code: 'malformed', message: expect.stringContaining('room') as string })
+  })
+})
+
+describe('opening a room', () => {
+  it('takes only a document signed by the key the room is named for', async () => {
+    const ana = await start()
+    const forged = { ...openOf(), node: '019b5a00-7c00-7000-8000-00000000000f' }
+    expect(await ana.ask({ type: 'open', id: nextId(), room, control: forged })).toMatchObject({ type: 'error', code: 'bad-document' })
+    const anothersKey = makeRoomOpen(caiPerson.seed, { owner: anaPerson.key, node: NODE, at: AT })
+    expect(await ana.ask({ type: 'open', id: nextId(), room, control: anothersKey })).toMatchObject({ type: 'error', code: 'malformed' })
+    expect(await ana.ask({ type: 'open', id: nextId(), room, control: openOf() })).toMatchObject({ type: 'ack', room, n: 1 })
+    expect(await ana.ask({ type: 'open', id: nextId(), room, control: openOf() })).toMatchObject({ type: 'error', code: 'room-exists' })
+  })
+
+  it('is for a device of the owner the document names, whom the operator lets open rooms', async () => {
+    const ana = await start({ ALEPH_RELAY_OPEN: 'listed', ALEPH_RELAY_KEYS: caiPerson.key })
+    expect(await ana.ask({ type: 'open', id: nextId(), room, control: openOf() })).toMatchObject({ type: 'error', code: 'not-allowed' })
+    await relay.close()
+    const listed = await start({ ALEPH_RELAY_OPEN: 'listed', ALEPH_RELAY_KEYS: anaPerson.key })
+    const bea = await device(beaLaptop)
+    expect(await bea.ask({ type: 'open', id: nextId(), room, control: openOf() })).toMatchObject({ type: 'error', code: 'not-allowed' })
+    expect(await listed.ask({ type: 'open', id: nextId(), room, control: openOf() })).toMatchObject({ type: 'ack', n: 1 })
+  })
+
+  it('lets an instance’s names open rooms', async () => {
+    relay = await startTestRelay({ env: { ALEPH_RELAY_OPEN: 'listed' }, instance: { holdsName: (person) => person === anaPerson.key, removalsOf: () => [] } })
+    const ana = await device()
+    expect(await ana.ask({ type: 'open', id: nextId(), room, control: openOf() })).toMatchObject({ type: 'ack', n: 1 })
+  })
+})
+
+describe('who follows and who puts', () => {
+  it('keeps a stranger from following, putting a record and putting a document', async () => {
+    const ana = await start()
+    await openRoom(ana, 'edit')
+    const cai = await device(caiLaptop)
+    cai.send({ type: 'follow', room, control: 0, record: 0 })
+    expect(await cai.next('error')).toMatchObject({ code: 'not-allowed', room })
+    expect(await cai.ask(recordOf(caiLaptop, bytes('Book the ferry')))).toMatchObject({ type: 'error', code: 'not-allowed' })
+    expect(await cai.ask({ type: 'put-control', id: nextId(), room, control: grantOf(caiLaptop.person, 'edit') })).toMatchObject({
+      type: 'error',
+      code: 'not-allowed',
+    })
+    expect(await cai.drain()).toEqual([])
+  })
+
+  it('lets a viewer follow and read, and refuses the viewer’s records', async () => {
+    const ana = await start()
+    await openRoom(ana, 'view')
+    expect(await ana.ask(recordOf(anaDesktop, bytes('Call the harbour office')))).toMatchObject({ type: 'ack', n: 1 })
+    const bea = await device(beaLaptop)
+    bea.send({ type: 'follow', room, control: 0, record: 0 })
+    expect(await bea.next('control')).toMatchObject({ n: 1, records: 0 })
+    expect(await bea.next('control')).toMatchObject({ n: 2, control: { purpose: 'member-grant', role: 'view' } })
+    expect(await bea.next('record')).toMatchObject({ n: 1 })
+    expect(await bea.ask(recordOf(beaLaptop, bytes('Pack the maps')))).toMatchObject({ type: 'error', code: 'not-editor' })
+  })
+
+  it('refuses a record its device did not sign, and a record from an epoch no document started', async () => {
+    const ana = await start()
+    await openRoom(ana, 'edit')
+    expect(await ana.ask(recordOf(beaLaptop, bytes('Book the ferry')))).toMatchObject({ type: 'error', code: 'not-allowed' })
+    const { sealChange } = await import('@aleph/identity')
+    const { signed, sealed } = sealChange(
+      { room, author: anaPerson.key, epoch: 3, kind: 'update', peer: '42', bytes: bytes('x') },
+      EPOCH_KEY,
+      anaDesktop.seed,
+      anaDesktop.proof,
+    )
+    const later = { type: 'put-record' as const, id: nextId(), room, envelope: signed, bytes: Buffer.from(sealed).toString('base64') }
+    expect(await ana.ask(later)).toMatchObject({ type: 'error', code: 'unknown-epoch' })
+  })
+
+  it('stops a removed member’s following, and keeps the documents of the owner’s key to the owner', async () => {
+    const ana = await start()
+    await openRoom(ana, 'edit')
+    const bea = await device(beaLaptop)
+    bea.send({ type: 'follow', room, control: 2, record: 0 })
+    expect((await bea.drain()).map((m) => m.type)).toEqual(['needs-wrap'])
+    expect(await bea.ask({ type: 'put-control', id: nextId(), room, control: grantOf(caiPerson.key, 'edit', 6) })).toMatchObject({
+      type: 'error',
+      code: 'not-allowed',
+    })
+    const removal = makeMemberRemoval(tripPlan.seed, { person: beaPerson.key, at: AT + 10 * 60_000 })
+    expect(await ana.ask({ type: 'put-control', id: nextId(), room, control: removal })).toMatchObject({ type: 'ack', n: 3 })
+    expect(await bea.next('control')).toMatchObject({ n: 3, control: { purpose: 'member-removal' } })
+    expect(await ana.ask(recordOf(anaDesktop, bytes('After Bea left')))).toMatchObject({ type: 'ack' })
+    expect(await bea.drain()).toEqual([])
+  })
+})
+
+describe('records', () => {
+  it('come back in order from a given number, and reach the room’s other followers as they are stored', async () => {
+    const ana = await start()
+    await openRoom(ana, 'edit')
+    const bea = await device(beaLaptop)
+    bea.send({ type: 'follow', room, control: 2, record: 0 })
+    const texts = ['Book the ferry', 'Pack the maps', 'Call the harbour office']
+    for (const [i, text] of texts.entries()) expect(await ana.ask(recordOf(anaDesktop, bytes(text)))).toMatchObject({ type: 'ack', room, n: i + 1 })
+    expect(numbers(await bea.drain())).toEqual([1, 2, 3])
+    const laptop = await device(anaLaptop)
+    laptop.send({ type: 'follow', room, control: 2, record: 1 })
+    const caughtUp = await laptop.drain()
+    expect(numbers(caughtUp)).toEqual([2, 3])
+    const sent = recordOf(anaDesktop, bytes('Pack the maps'))
+    expect(caughtUp[0]).toMatchObject({ type: 'record', room, n: 2, envelope: { change: { author: anaPerson.key, kind: 'update', epoch: 0 } } })
+    expect(sent.type).toBe('put-record')
+  })
+
+  it('a checkpoint drops what it covers, and a later follow gets the checkpoint and the tail', async () => {
+    const ana = await start()
+    await openRoom(ana)
+    for (const text of ['one', 'two', 'three']) await ana.ask(recordOf(anaDesktop, bytes(text)))
+    expect(await ana.ask(recordOf(anaDesktop, bytes('the whole node'), 9))).toMatchObject({ type: 'error', code: 'bad-covers' })
+    expect(await ana.ask(recordOf(anaDesktop, bytes('the whole node'), 2))).toMatchObject({ type: 'ack', n: 4 })
+    expect(relay.store.records(room, 0).map((record) => record.n)).toEqual([3])
+    expect(await ana.ask(recordOf(anaDesktop, bytes('five')))).toMatchObject({ type: 'ack', n: 5 })
+    const laptop = await device(anaLaptop)
+    laptop.send({ type: 'follow', room, control: 1, record: 0 })
+    const fresh = await laptop.drain()
+    expect(numbers(fresh)).toEqual([3, 4, 5])
+    expect(fresh.find((m) => m.type === 'record' && m.n === 4)).toMatchObject({ covers: 2, envelope: { change: { kind: 'checkpoint' } } })
+    const behind = await device(anaDesktop)
+    behind.send({ type: 'follow', room, control: 1, record: 3 })
+    expect(numbers(await behind.drain())).toEqual([5])
+    expect(await ana.ask(recordOf(anaDesktop, bytes('older'), 1))).toMatchObject({ type: 'error', code: 'bad-covers' })
+  })
+})
+
+describe('presence, knocks and wraps', () => {
+  it('passes presence to the room’s other connection, named by its device', async () => {
+    const ana = await start()
+    await openRoom(ana, 'edit')
+    const bea = await device(beaLaptop)
+    ana.send({ type: 'follow', room, control: 2, record: 0 })
+    bea.send({ type: 'follow', room, control: 2, record: 0 })
+    await ana.drain()
+    await bea.drain()
+    ana.send({ type: 'presence', room, epoch: 0, bytes: 'cHJlc2VuY2U=' })
+    expect(await bea.next('presence')).toEqual({ type: 'presence', room, device: anaDesktop.key, epoch: 0, bytes: 'cHJlc2VuY2U=' })
+    expect(await ana.drain()).toEqual([])
+    const cai = await device(caiLaptop)
+    cai.send({ type: 'presence', room, epoch: 0, bytes: 'cHJlc2VuY2U=' })
+    expect(await cai.next('error')).toMatchObject({ code: 'not-allowed' })
+  })
+
+  it('keeps a stranger’s knock for the owner’s devices, once, until a grant answers it', async () => {
+    const ana = await start()
+    await openRoom(ana)
+    ana.send({ type: 'follow', room, control: 1, record: 0 })
+    const bea = await device(beaLaptop)
+    const sent = knockOf(beaLaptop, 'Bea Sousa')
+    expect(await bea.ask(sent)).toMatchObject({ type: 'ack', n: 1 })
+    expect(await ana.next('knock')).toMatchObject({ room, n: 1, request: { request: { person: beaPerson.key } } })
+    expect(await bea.ask(knockOf(beaLaptop, 'Bea Sousa'))).toMatchObject({ type: 'error', code: 'knocked' })
+    const laptop = await device(anaLaptop)
+    laptop.send({ type: 'follow', room, control: 1, record: 0 })
+    expect(await laptop.next('knock')).toMatchObject({ n: 1 })
+    expect(await ana.ask({ type: 'put-control', id: nextId(), room, control: grantOf(beaPerson.key, 'edit') })).toMatchObject({ type: 'ack' })
+    expect(relay.store.knocks(room)).toEqual([])
+  })
+
+  it('refuses a knock its device did not sign, and lets a knock lapse after seven days', async () => {
+    const ana = await start({ ALEPH_RELAY_MAX_KNOCKS: '1' })
+    await openRoom(ana)
+    const cai = await device(caiLaptop)
+    expect(await cai.ask(knockOf(beaLaptop, 'Bea Sousa'))).toMatchObject({ type: 'error', code: 'not-allowed' })
+    expect(await cai.ask(knockOf(caiLaptop, 'Cai Rocha'))).toMatchObject({ type: 'ack' })
+    const bea = await device(beaLaptop)
+    expect(await bea.ask(knockOf(beaLaptop, 'Bea Sousa'))).toMatchObject({ type: 'error', code: 'too-many-knocks' })
+    relay.setClock(AT + 8 * 24 * 60 * 60_000)
+    expect(await bea.ask(knockOf(beaLaptop, 'Bea Sousa'))).toMatchObject({ type: 'ack' })
+  })
+
+  it('tells the room which members’ devices lack a wrap of its key, until one is put', async () => {
+    const ana = await start()
+    await openRoom(ana, 'edit')
+    ana.send({ type: 'follow', room, control: 2, record: 0 })
+    const bea = await device(beaLaptop)
+    bea.send({ type: 'follow', room, control: 2, record: 0 })
+    expect((await ana.next('needs-wrap')).devices.map((statement) => statement.subject)).toEqual([anaDesktop.key])
+    const asked = await ana.next('needs-wrap')
+    expect(asked.devices.map((statement) => statement.subject).sort()).toEqual([anaDesktop.key, beaLaptop.key].sort())
+    expect(await bea.next('needs-wrap')).toEqual(asked)
+    const wrap = makeWrap({ room, to: beaLaptop.key, kind: 'device', epoch: 0, epochKey: EPOCH_KEY }, anaDesktop.seed, anaDesktop.proof)
+    expect(await ana.ask({ type: 'put-control', id: nextId(), room, control: wrap })).toMatchObject({ type: 'ack', n: 3 })
+    expect(await bea.next('control')).toMatchObject({ n: 3, control: { wrap: { to: beaLaptop.key } } })
+    expect(relay.store.hasWrap(room, 0, beaLaptop.key)).toBe(true)
+  })
+})

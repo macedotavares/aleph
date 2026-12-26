@@ -70,6 +70,10 @@ export type RelayErrorCode =
   | 'bad-document'
   /** A record sealed under an epoch older than the room's. */
   | 'stale-epoch'
+  /** A record sealed under an epoch newer than the room's, which no epoch document has started. */
+  | 'unknown-epoch'
+  /** A checkpoint that covers a record the room hasn't stored, or fewer records than the room's checkpoint covers. */
+  | 'bad-covers'
   /** A second request to join from one person. */
   | 'knocked'
   | 'record-too-large'

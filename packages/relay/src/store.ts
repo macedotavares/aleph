@@ -1,0 +1,232 @@
+// `relay.db` (docs/plans/shared-node.md, D37 and D38): every statement the relay runs, prepared
+// once when the store opens, and the lock that keeps a second process off the folder. A rule
+// calls these functions and writes no SQL; which write is allowed is `rooms.ts`'s to judge,
+// inside `transaction`. A row's counts and bytes move in the statement that writes it, so
+// what a room holds is never out of step with its tables.
+
+import { mkdirSync } from 'node:fs'
+import path from 'node:path'
+import { DatabaseSync, type SQLInputValue, type StatementSync } from 'node:sqlite'
+import type { PublicKeyHex } from '@aleph/shared'
+import { workspaceHolding } from './data-folder.js'
+import { migrateRelay } from './db/migrations/index.js'
+
+/** SQLite's answer when another connection holds the file's lock. */
+const SQLITE_BUSY = 5
+
+export interface RoomRow {
+  room: PublicKeyHex
+  owner: PublicKeyHex
+  node: string
+  /** The last number given to a control document, a record and a knock. */
+  controls: number
+  records: number
+  knocks: number
+  /** What the room holds: its control documents, records and checkpoint. */
+  bytes: number
+}
+
+interface StoredControl {
+  n: number
+  /** The room's last record when the document was stored. */
+  records: number
+  document: Uint8Array
+}
+
+/** A record as a member put it: who signed it, under which epoch, its envelope's bytes and the sealed bytes. */
+interface NewRecord {
+  author: PublicKeyHex
+  device: PublicKeyHex
+  epoch: number
+  envelope: Uint8Array
+  sealed: Uint8Array
+}
+
+export interface StoredRecord extends NewRecord {
+  n: number
+}
+
+interface StoredCheckpoint extends StoredRecord {
+  covers: number
+}
+
+interface StoredKnock {
+  n: number
+  person: PublicKeyHex
+  request: Uint8Array
+}
+
+/** What a wrap adds beside its control document: the epoch, the key it is for and its kind, for the question who lacks one. */
+interface WrapNote {
+  epoch: number
+  recipient: PublicKeyHex
+  kind: 'person' | 'device'
+}
+
+/**
+ * A statement's rows, typed as nothing, so that the caller names the row its columns make.
+ * Each column is aliased to a member of that row, and a STRICT table holds it to its type.
+ */
+const rowsOf = (statement: StatementSync, ...values: SQLInputValue[]): unknown => statement.all(...values)
+
+/**
+ * Opens `file`, holding it alone, and brings it up to date. The lock is SQLite's own,
+ * exclusive for as long as the connection is open, so it dies with the process and leaves
+ * nothing behind to clear; a second relay on the folder is refused at once.
+ */
+function openLocked(file: string): DatabaseSync {
+  const db = new DatabaseSync(file)
+  try {
+    db.exec('PRAGMA busy_timeout = 0')
+    db.exec('PRAGMA locking_mode = EXCLUSIVE')
+    db.exec('PRAGMA journal_mode = WAL')
+    db.exec('PRAGMA synchronous = FULL')
+    db.exec('PRAGMA foreign_keys = ON')
+    // The first write takes the lock, which the connection keeps until it closes.
+    db.exec('BEGIN IMMEDIATE')
+    db.exec('COMMIT')
+  } catch (error) {
+    db.close()
+    if ((error as { errcode?: unknown }).errcode === SQLITE_BUSY)
+      throw new Error(`Another relay is running on ${file}. One folder serves one relay.`, { cause: error })
+    throw error
+  }
+  migrateRelay(db)
+  return db
+}
+
+function roomStatements(db: DatabaseSync) {
+  const read = db.prepare('SELECT room, owner, node, controls, records, knocks, bytes FROM rooms WHERE room = ?')
+  const ownedBy = db.prepare('SELECT count(*) AS rooms FROM rooms WHERE owner = ?')
+  const add = db.prepare('INSERT INTO rooms (room, owner, node, opened_at) VALUES (?, ?, ?, ?)')
+  return {
+    room: (room: string) => read.get(room) as RoomRow | undefined,
+    roomsOf: (owner: string) => Number(ownedBy.get(owner)?.['rooms']),
+    addRoom(room: string, owner: string, node: string, at: string): void {
+      add.run(room, owner, node, at)
+    },
+  }
+}
+
+function controlStatements(db: DatabaseSync) {
+  const after = db.prepare('SELECT n, records, document FROM control WHERE room = ? AND n > ? ORDER BY n')
+  const add = db.prepare('INSERT INTO control (room, n, records, document, received_at) SELECT room, controls + 1, records, ?2, ?3 FROM rooms WHERE room = ?1')
+  const count = db.prepare('UPDATE rooms SET controls = controls + 1, bytes = bytes + ?2 WHERE room = ?1 RETURNING controls')
+  const addWrap = db.prepare('INSERT INTO wraps (room, epoch, recipient, kind, n) VALUES (?, ?, ?, ?, ?) ON CONFLICT (room, epoch, recipient) DO NOTHING')
+  const wrapped = db.prepare('SELECT 1 FROM wraps WHERE room = ? AND epoch = ? AND recipient = ?')
+  return {
+    controls: (room: string, from: number) => rowsOf(after, room, from) as StoredControl[],
+    /** Stores a control document as the room's next, with its wrap's note, and answers its number. */
+    putControl(room: string, document: Uint8Array, at: string, wrap?: WrapNote): number {
+      add.run(room, document, at)
+      const n = Number(count.get(room, document.length)?.['controls'])
+      if (wrap !== undefined) addWrap.run(room, wrap.epoch, wrap.recipient, wrap.kind, n)
+      return n
+    },
+    hasWrap: (room: string, epoch: number, recipient: string) => wrapped.get(room, epoch, recipient) !== undefined,
+  }
+}
+
+function recordStatements(db: DatabaseSync) {
+  const columns = 'n, author, device, epoch, envelope, sealed'
+  const after = db.prepare(`SELECT ${columns} FROM records WHERE room = ? AND n > ? ORDER BY n`)
+  const next = db.prepare('UPDATE rooms SET records = records + 1, bytes = bytes + ?2 WHERE room = ?1 RETURNING records')
+  const add = db.prepare(`INSERT INTO records (room, ${columns}, received_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
+  const readCheckpoint = db.prepare(`SELECT ${columns}, covers FROM checkpoints WHERE room = ?`)
+  const covered = db.prepare('SELECT coalesce(sum(length(envelope) + length(sealed)), 0) AS bytes FROM records WHERE room = ? AND n <= ?')
+  const drop = db.prepare('DELETE FROM records WHERE room = ? AND n <= ?')
+  const replace = db.prepare(
+    `INSERT INTO checkpoints (room, ${columns}, covers, received_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT (room) DO UPDATE SET n = excluded.n, author = excluded.author, device = excluded.device, epoch = excluded.epoch,
+       envelope = excluded.envelope, sealed = excluded.sealed, covers = excluded.covers, received_at = excluded.received_at`,
+  )
+  const lessBytes = db.prepare('UPDATE rooms SET bytes = bytes - ? WHERE room = ?')
+  const sizeOf = (record: NewRecord): number => record.envelope.length + record.sealed.length
+  const checkpoint = (room: string) => readCheckpoint.get(room) as StoredCheckpoint | undefined
+  /** The bytes a checkpoint that covers up to `covers` would take off the room: the records it drops and the checkpoint it replaces. */
+  const bytesFreedBy = (room: string, covers: number): number => {
+    const old = checkpoint(room)
+    return Number(covered.get(room, covers)?.['bytes']) + (old === undefined ? 0 : sizeOf(old))
+  }
+  return {
+    records: (room: string, from: number) => rowsOf(after, room, from) as StoredRecord[],
+    checkpoint,
+    bytesFreedBy,
+    /** Stores a record as the room's next, and answers its number. */
+    putRecord(room: string, record: NewRecord, at: string): number {
+      const n = Number(next.get(room, sizeOf(record))?.['records'])
+      add.run(room, n, record.author, record.device, record.epoch, record.envelope, record.sealed, at)
+      return n
+    },
+    /** Stores a checkpoint as the room's next record, in place of the one before, drops the records it covers, and answers its number (D28). */
+    putCheckpoint(room: string, record: NewRecord, covers: number, at: string): number {
+      const freed = bytesFreedBy(room, covers)
+      const n = Number(next.get(room, sizeOf(record))?.['records'])
+      drop.run(room, covers)
+      replace.run(room, n, record.author, record.device, record.epoch, record.envelope, record.sealed, covers, at)
+      lessBytes.run(freed, room)
+      return n
+    },
+  }
+}
+
+function knockStatements(db: DatabaseSync) {
+  const waiting = db.prepare('SELECT n, person, request FROM knocks WHERE room = ? ORDER BY n')
+  const count = db.prepare('UPDATE rooms SET knocks = knocks + 1 WHERE room = ? RETURNING knocks')
+  const add = db.prepare('INSERT INTO knocks (room, n, person, request, received_at) VALUES (?, ?, ?, ?, ?)')
+  const expire = db.prepare('DELETE FROM knocks WHERE room = ? AND received_at < ?')
+  const answer = db.prepare('DELETE FROM knocks WHERE room = ? AND person = ?')
+  return {
+    knocks: (room: string) => rowsOf(waiting, room) as StoredKnock[],
+    /** Stores a knock as the room's next, and answers its number. */
+    putKnock(room: string, person: string, request: Uint8Array, at: string): number {
+      const n = Number(count.get(room)?.['knocks'])
+      add.run(room, n, person, request, at)
+      return n
+    },
+    /** Drops the room's knocks received before `before`, which have waited past an invitation's life (D33). */
+    expireKnocks(room: string, before: string): void {
+      expire.run(room, before)
+    },
+    /** Drops a person's knock, which a grant has answered. */
+    answerKnock(room: string, person: string): void {
+      answer.run(room, person)
+    },
+  }
+}
+
+/** Opens the relay's store at `file`, or `:memory:` for a test, refusing a folder inside a workspace and a file another relay holds. */
+export function openRelayStore(file: string) {
+  if (file !== ':memory:') {
+    const folder = path.dirname(path.resolve(file))
+    const workspace = workspaceHolding(folder)
+    if (workspace !== undefined) throw new Error(`relay.db can't be in ${folder}, because ${workspace} holds a home.org and is therefore a workspace.`)
+    mkdirSync(folder, { recursive: true })
+  }
+  const db = openLocked(file)
+  return {
+    ...roomStatements(db),
+    ...controlStatements(db),
+    ...recordStatements(db),
+    ...knockStatements(db),
+    /** Runs `run` as one write, whole or not at all: committed when it returns, rolled back when it throws. */
+    transaction<T>(run: () => T): T {
+      db.exec('BEGIN IMMEDIATE')
+      try {
+        const result = run()
+        db.exec('COMMIT')
+        return result
+      } catch (error) {
+        db.exec('ROLLBACK')
+        throw error
+      }
+    },
+    /** The names of the tables, for the test that presence is kept in none. */
+    tables: () => (rowsOf(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")) as Array<{ name: string }>).map((row) => row.name),
+    close(): void {
+      db.close()
+    },
+  }
+}
+
+export type RelayStore = ReturnType<typeof openRelayStore>

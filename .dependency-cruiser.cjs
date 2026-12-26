@@ -120,6 +120,20 @@ module.exports = {
       to: { path: [pkg('desktop'), pkg('api'), pkg('org')] },
     },
     {
+      name: 'relay-imports-only-shared-and-identity',
+      severity: 'error',
+      comment: 'Package direction: the relay imports shared and identity, and no app package (docs/plans/shared-node.md, D35).',
+      from: { path: pkg('relay'), ...shipped },
+      to: { path: [pkg('desktop'), pkg('api'), pkg('embeddings'), pkg('org'), pkg('export')] },
+    },
+    {
+      name: 'only-the-instance-imports-the-relay',
+      severity: 'error',
+      comment: "The app reaches the relay through its socket. Only the instance attaches it, in the instance's own process (docs/plans/shared-node.md, D35).",
+      from: { path: '^packages/', pathNot: [TEST, '^packages/(api|relay)/'] },
+      to: { path: pkg('relay') },
+    },
+    {
       name: 'api-desktop-apart',
       severity: 'error',
       comment: 'Two layers: the server never imports the client.',
