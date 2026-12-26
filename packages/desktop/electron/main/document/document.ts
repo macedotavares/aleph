@@ -212,8 +212,6 @@ export class WorkspaceDocument {
   private readonly textsTaken = new Map<string, { peer: Loro.PeerID; at: number }>()
   /** How this session's join read the index, for the tests and the measure: what the logs changed past the base, or every block. */
   joined: 'past the base' | 'whole' | 'rejoined' | null = null
-  /** A large take's import runs in the jobs process (EA15b part 8c): nothing here writes the store until it lands. */
-  private parked = false
   /** A take the jobs process imported, landing in the index in steps. */
   private takeApply: Landing | null = null
   /** Whether the outbox may hold what a log refused, before this open or since: the next poll writes it (#1921). */
@@ -355,7 +353,7 @@ export class WorkspaceDocument {
     this.db = db
     // A park or a take mid-apply ends with the old index; a pending take's
     // record stays for the next open (part 8c).
-    this.parked = false
+    this.store.takeBack()
     this.endLanding()
     this.reader = new DocumentReader(db)
     this.translator = new Translator(db, this.store, this.reader, this.identity.id, this.now)
@@ -513,7 +511,7 @@ export class WorkspaceDocument {
    * seeding.
    */
   backlog(): number {
-    if (this.closed || this.parked || this.seeding !== null || !this.db.open) return 0
+    if (this.closed || this.store.lent || this.seeding !== null || !this.db.open) return 0
     let n = this.triggers.count()
     for (const ids of this.queue.values()) n += ids.size
     return n
@@ -564,17 +562,17 @@ export class WorkspaceDocument {
    * `document.db` at a time. The triggers keep naming; the queue waits.
    */
   park(): void {
-    this.parked = true
+    this.store.lend()
   }
 
   unpark(): void {
-    this.parked = false
+    this.store.takeBack()
     if (this.seeding !== null || this.queue.size > 0 || this.triggers.pending() || this.basing !== null || this.caughtUp.size > 0) this.schedule()
   }
 
   /** One tick of the document's work: the seed's next buckets, else the translator's next ids, else the base's next packs. */
   private tick(): void {
-    if (this.closed || this.parked || !this.db.open || this.stalled()) return
+    if (this.closed || this.store.lent || !this.db.open || this.stalled()) return
     try {
       if (this.seeding !== null) {
         this.seedStep()
@@ -1017,7 +1015,7 @@ export class WorkspaceDocument {
 
   /** The base of an older lineage this computer joins again, once whole (#1378, `rejoin.ts`); null with none due. */
   rejoinDue(): BaseManifest | null {
-    if (this.closed || !this.db.open || this.seeding !== null || this.parked || this.takeApply !== null || this.pendingTake()) return null
+    if (this.closed || !this.db.open || this.seeding !== null || this.store.lent || this.takeApply !== null || this.pendingTake()) return null
     return rejoinBase(this.folder, this.lineage())
   }
 

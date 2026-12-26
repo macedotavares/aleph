@@ -1,10 +1,12 @@
-// The writer takes time in proportion to the text (#2024):
+// The writer and the escapes take time in proportion to the text (#2024, #2029):
 // each shape here once sent it over the rest of the text again from
 // every place, so eight times the text took sixty-four times as long. Held by
 // the ratio of the two times, which a slow or loaded machine leaves as it is.
 
 import { describe, expect, it } from 'vitest'
+import { escapeFormulaMarkup } from './formula/stored.js'
 import { textToContent, writeInline } from './org-inline.js'
+import { escapeOrgLabel } from './org-label.js'
 import { escapeLinkTarget } from './org-web-link.js'
 import { present } from './present.js'
 
@@ -30,6 +32,11 @@ const SHAPES: ReadonlyArray<readonly [string, (length: number) => string, (text:
   ['code holding formulas, typed', repeated('{=1} `{=a}` '), typed],
   ['formulas held as text', repeated('{=a} '), (text) => writeInline([{ kind: 'text', text }])],
   ['backslashes in a web address', (length) => `${'\\'.repeat(length)}a`, escapeLinkTarget],
+  ['a label of markers never closed', repeated('*a '), escapeOrgLabel],
+  ['a label of spans', repeated('*a* '), escapeOrgLabel],
+  ["a formula's text of markers never closed", repeated('*a '), escapeFormulaMarkup],
+  ["a formula's text of spans", repeated('*a* '), escapeFormulaMarkup],
+  ["a formula's text of links and spans", repeated('[[id:a][b]] *a* '), escapeFormulaMarkup],
 ]
 
 /** The middle of five runs' times, after one that warms the code up. */
@@ -43,7 +50,7 @@ function timed(read: (text: string) => unknown, text: string): number {
   return present(times[2])
 }
 
-describe('the writer takes time in proportion to the text (#2024)', () => {
+describe('the writer and the escapes take time in proportion to the text (#2024, #2029)', () => {
   // A square at these lengths takes seconds a run, and six runs are made.
   it.each(SHAPES)('%s', { timeout: 120_000 }, (_name, make, read) => {
     const short = timed(read, make(SHORT))

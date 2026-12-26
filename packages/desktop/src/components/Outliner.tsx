@@ -144,7 +144,7 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
           {hoistedBlockId !== rootId && isSearchKindHoisted && !writing && (
             // A search node's setup, under its Properties (its tags bind fields
             // as any node's do, 2026-10-11) and above its results.
-            <SearchSetupPanel blockId={hoistedBlockId} />
+            <SearchSetupPanel key={hoistedBlockId} blockId={hoistedBlockId} />
           )}
           {/* On a page whose title offers View… (`pageTakesView`). */}
           {pageTakesView && !writing && <PageViewLine blockId={hoistedBlockId} />}

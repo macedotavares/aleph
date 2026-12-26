@@ -238,17 +238,21 @@ function swapIn(s: SessionOpen, name: string, intoIndex: boolean, dropped: Dropp
  * The save after the swap, which lands at once and so asks the folder
  * nothing: a file changed outside Aleph since the swap's last read of the
  * folder, as long ago as its catch-up took, is read in by heading first, and
- * the merge saved (LR1, backlog #89).
+ * the merge saved (LR1, backlog #89). The record names the load first,
+ * marked until a save lands, since this one may not: a computer that doesn't
+ * write the files records none (#2063), and a write can fail (#2069). A
+ * failure is logged and the swap goes on; the edit waits for the next save.
  */
 function saveAfterSwap(s: SessionOpen): void {
-  if (s.role.writing && s.outsideAmong([...readOrgFileRecords(s.db).keys()]) > 0) {
-    s.dirty = true
-    s.saveOrMerge()
-  } else {
-    // A computer that doesn't write the files records none at its save, so
-    // the record names the load here, or the next open builds again (#2063);
-    // marked until that save lands.
-    if (!s.role.writing) recordOrgFiles(s.db, new Map(), [], { asked: [], left: [] }, s.indexLoad, undefined, false)
-    s.save()
+  recordOrgFiles(s.db, new Map(), [], { asked: [], left: [] }, s.indexLoad, undefined, false)
+  try {
+    if (s.role.writing && s.outsideAmong([...readOrgFileRecords(s.db).keys()]) > 0) {
+      s.dirty = true
+      s.saveOrMerge()
+    } else {
+      s.save()
+    }
+  } catch (err) {
+    console.error('[org] the save after the swap failed; its edits are the next save’s:', err)
   }
 }

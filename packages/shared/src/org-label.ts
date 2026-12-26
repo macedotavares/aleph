@@ -46,27 +46,45 @@ export function unescapeOrgLabel(label: string): string {
  * `text` with a zero-width space just inside each marker where a span would
  * open, left to right: a space can let the marker after it open, which the
  * walk then reaches. A marker once followed by one opens nothing again.
+ *
+ * A space goes in behind the walk, so what stands ahead of it is the text as
+ * given: all the walk takes from behind is whether it has just put one in.
+ * Where each marker last closes is read once, so the text is read and rebuilt
+ * once (#2029).
  */
 function breakMarkup(text: string): string {
-  let out = text
-  for (let i = 0; i < out.length; i++) {
-    if (opensAt(out, i)) out = out.slice(0, i + 1) + ZWSP + out.slice(i + 1)
+  const closes = lastCloses(text)
+  let out = ''
+  let copied = 0
+  let spaced = false
+  for (let i = 0; i < text.length; i++) {
+    spaced = opensAt(text, i, spaced, closes)
+    if (!spaced) continue
+    out += text.slice(copied, i + 1) + ZWSP
+    copied = i + 1
   }
-  return out
+  return out + text.slice(copied)
 }
 
-/** Whether a span would open at `s[i]`, by Org's rule or by Aleph's reader's backticks. */
-function opensAt(s: string, i: number): boolean {
+/** The last place each of Org's markers closes a span at, by what stands around it. */
+function lastCloses(s: string): Map<string, number> {
+  const closes = new Map<string, number>()
+  for (let j = 1; j < s.length; j++) {
+    const c = s.charAt(j)
+    if (MARKERS.has(c) && !isSpace(s[j - 1]) && (isPost(s[j + 1]) || s[j + 1] === '\\')) closes.set(c, j)
+  }
+  return closes
+}
+
+/** Whether a span would open at `s[i]`, by Org's rule or by Aleph's reader's backticks; `spaced` when a space has just gone in before it. */
+function opensAt(s: string, i: number, spaced: boolean, closes: ReadonlyMap<string, number>): boolean {
   const c = s.charAt(i)
   if (c === '`') {
     const j = s.indexOf('`', i + 1)
     return j > i + 1 && !isSpace(s[i + 1]) && !isSpace(s[j - 1])
   }
-  if (!MARKERS.has(c) || !isPre(s[i - 1]) || i + 1 >= s.length || isSpace(s[i + 1])) return false
-  for (let j = i + 2; j < s.length; j++) {
-    if (s[j] === c && !isSpace(s[j - 1]) && (isPost(s[j + 1]) || s[j + 1] === '\\')) return true
-  }
-  return false
+  if (!MARKERS.has(c) || !(spaced || isPre(s[i - 1])) || i + 1 >= s.length || isSpace(s[i + 1])) return false
+  return (closes.get(c) ?? -1) >= i + 2
 }
 
 /** Whether a link with a label of its own, which a label may hold, starts at `j`. */

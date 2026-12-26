@@ -266,9 +266,7 @@ describe("v52, the tags' lineage, filled from the rows an index holds", () => {
 
 describe('v69, the properties holding several values, marked from the rows an index holds', () => {
   it('marks a property holding two values or more, and none holding one or none', () => {
-    // The lineage's triggers go too: SQLite's check of the schema at a DROP COLUMN fails on their `UPDATE tag_lineage AS k`
-    // (no such column: k.tag_id), and this case writes no tag.
-    takeOff(['block_property_values_several_*', 'tag_lineage_*'], [])
+    takeOff(['block_property_values_several_*'], [])
     db.exec('DROP INDEX idx_block_properties_several; ALTER TABLE block_properties DROP COLUMN several')
     putBlock('holder', 'holds values')
     putBlock('node-a', 'a node')
