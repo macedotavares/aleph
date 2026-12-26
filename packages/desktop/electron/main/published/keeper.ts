@@ -46,8 +46,9 @@ import { inLine } from '../services/write-line.js'
 import type { PublishClient } from './client.js'
 import type { DeviceKeyHolder } from './device-key.js'
 import { compare } from './diff.js'
+import { nodeName } from './node-name.js'
 import { readNode, type NodeKnown } from './plan.js'
-import { refreshReceipts, titleOfText, type Sender } from './send.js'
+import { refreshReceipts, type Sender } from './send.js'
 import {
   holdsPublished,
   markChanged,
@@ -377,7 +378,7 @@ export class Keeper {
       const was = kept.left
       if (left !== 'in-trash' && was !== 'in-trash') continue
       this.leave(id, kept, left)
-      if (was !== 'in-trash' && mark !== null && set.from.length > 0) this.o.left?.({ root: id, title: titleOfText(mark.content) }, set.from)
+      if (was !== 'in-trash' && mark !== null && set.from.length > 0) this.o.left?.({ root: id, title: nodeName(ctx.db, id, mark.content) }, set.from)
     }
   }
 
@@ -433,7 +434,7 @@ export class Keeper {
     const mark = markOf(db, id)
     const domain = mark === null ? null : mark.domain
     if (person === null || mark === null || domain === null || (!mark.trashed && !publishable(db, id))) return false
-    const kept: Kept = { domain, author: person, title: titleOfText(mark.content), state: 'unknown', left: leftOf(mark), unlisted: true }
+    const kept: Kept = { domain, author: person, title: nodeName(db, id, mark.content), state: 'unknown', left: leftOf(mark), unlisted: true }
     this.roots.set(id, kept)
     putRoot(this.o.db, { root: id, domain: kept.domain, author: person, title: kept.title, state: 'unknown', publishedAt: null, checkedAt: null })
     return true
@@ -603,7 +604,7 @@ export class Keeper {
     const differs = await this.differs(root, read.value.bodies, receipts, went, removed)
     return {
       state: differs ? 'changed' : 'in-step',
-      title: titleOfText(read.value.bodies[0]?.content ?? ''),
+      title: nodeName(this.o.getCtx()?.db, root, read.value.bodies[0]?.content ?? ''),
       held: read.value.members.filter((id) => receipts.has(id)),
     }
   }

@@ -14,7 +14,7 @@ import { makeRemoval, publicKeyOf, seedOf } from '@aleph/identity'
 import { generateKeyBetween, present, type ChangeSet, type PublicKeyHex } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
 import { counted } from '../../../test-support/counted.js'
-import { BEA, BIG, BOOKS, CARD, EARLIER, HOME, LIST, NOTES, READING_LIST, bigWorkspace, withWorkspace } from '../../../test-support/reading-list.js'
+import { BEA, BIG, BOOKS, CARD, DAY, EARLIER, HOME, LIST, NOTES, READING_LIST, bigWorkspace, withWorkspace } from '../../../test-support/reading-list.js'
 import { startScratchInstance, type ScratchInstance } from '../../../test-support/scratch-instance.js'
 import { ChangeSets } from '../change-sets.js'
 import { readKnown } from '../identity/store.js'
@@ -388,6 +388,16 @@ describe('the read once writing pauses', () => {
       w.wrote()
       expect(w.keeper.stateOf(CARD)).toBe('in-trash')
       expect(w.left).toHaveLength(1)
+      await w.keeper.idle()
+    })
+  })
+
+  it('names a day of the Calendar as the window does when it tells a window the day moved to the Trash', async () => {
+    await inWorld(async (w) => {
+      await publish(w, DAY)
+      trashBlock(w.ctx, DAY)
+      w.hear({ ...present(w.drain()), from: [7] })
+      expect(w.left).toEqual([{ root: DAY, title: 'Thursday, 24 December 2026', windows: [7] }])
       await w.keeper.idle()
     })
   })
