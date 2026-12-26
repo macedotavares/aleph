@@ -4,9 +4,6 @@
 
 import { DEFAULT_INSTANCE, DOMAIN } from '@aleph/shared'
 
-/** The hosts reached over plain `http`, which is a developer's own machine, as N3's configuration has it. */
-const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1'])
-
 /** The instance the set-up fills in: `ALEPH_INSTANCE` when it is a domain, else `pub.alephweb.org`. */
 export function defaultInstance(env: Readonly<Record<string, string | undefined>>): string {
   const named = env['ALEPH_INSTANCE']
@@ -26,10 +23,4 @@ export function domainOf(typed: string): string | null {
   // Another scheme keeps its `:` and empty port here, which `DOMAIN` refuses.
   const host = address.split(/[/?#]/, 1)[0] ?? ''
   return DOMAIN.test(host) ? host : null
-}
-
-/** Where the instance of `domain` is reached: over `https`, and over `http` only on this computer. */
-export function originOf(domain: string): string {
-  const scheme = LOCAL_HOSTS.has(domain.replace(/:\d+$/, '')) ? 'http' : 'https'
-  return `${scheme}://${domain}`
 }

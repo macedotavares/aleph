@@ -11,6 +11,7 @@
 // reason, never a thrown error.
 
 import {
+  addressOf,
   type ChangeSet,
   type InstanceLook,
   type PublicKeyHex,
@@ -34,7 +35,7 @@ import { markOf, setPublished } from '../services/published-mark.js'
 import { inLine } from '../services/write-line.js'
 import { Accounts } from './accounts.js'
 import { defaultInstance, domainOf } from './config.js'
-import { addressOf, publishPlan, unpublishPlan } from './dialog.js'
+import { publishPlan, unpublishPlan } from './dialog.js'
 import { publishedList } from './list.js'
 import { resign, resignPlan, type Resigner } from './resign.js'
 import { send, unpublish, type Call, type Sender } from './send.js'

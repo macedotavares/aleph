@@ -4,9 +4,8 @@
 // public. Both read the notes and the cache, and send nothing.
 
 import { timeOf } from '@aleph/identity'
-import type { LeftState, PublishAccount, PublishingResult, PublishPlan, RootState, UnpublishPlan } from '@aleph/shared'
+import { addressOf, type LeftState, type PublishAccount, type PublishingResult, type PublishPlan, type RootState, type UnpublishPlan } from '@aleph/shared'
 import { markOf } from '../services/published-mark.js'
-import { originOf } from './config.js'
 import { compare } from './diff.js'
 import { readNode } from './plan.js'
 import { membersOf, titleOfText, type Sender } from './send.js'
@@ -15,9 +14,6 @@ import { readMembers, readReceipts, readRoot, rootsHolding } from './store.js'
 /** The mentions the dialog names, and how long each label may be. */
 const MENTIONS = 3
 const LABEL_LENGTH = 24
-
-/** A published node's address for readers. */
-export const addressOf = (domain: string, handle: string, id: string): string => `${originOf(domain)}/@${handle}/${id}`
 
 /** What the call knows of the node that the cache and the notes don't say. */
 export interface Known {

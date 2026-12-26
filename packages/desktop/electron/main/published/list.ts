@@ -4,8 +4,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { timeOf } from '@aleph/identity'
-import type { LeftState, PublishAccount, PublishedEntry, PublishedList, RootState } from '@aleph/shared'
-import { addressOf } from './dialog.js'
+import { addressOf, type LeftState, type PublishAccount, type PublishedEntry, type PublishedList, type RootState } from '@aleph/shared'
 import { readRoots, type Root } from './store.js'
 
 /** What the list asks of the keeper and the accounts. */

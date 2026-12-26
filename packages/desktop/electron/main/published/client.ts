@@ -4,8 +4,8 @@
 // Electron's `net.fetch` in the app. The client also carries the domain it
 // reaches, and a read of the protocol an instance speaks that no schema holds.
 
+import { originOf } from '@aleph/shared'
 import { instanceClient, type InstanceClient } from '@aleph/shared/instance-api'
-import { originOf } from './config.js'
 
 /** How long a request has, its answer's last byte included. */
 const TIMEOUT_MS = 15_000

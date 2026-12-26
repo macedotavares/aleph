@@ -2,7 +2,7 @@
 // but the default's.
 
 import { describe, expect, it } from 'vitest'
-import { defaultInstance, domainOf, originOf } from './config.js'
+import { defaultInstance, domainOf } from './config.js'
 
 describe('domainOf', () => {
   it.each(['Pub.alephweb.org', 'https://pub.alephweb.org/', 'pub.alephweb.org/@ana', '  HTTP://pub.alephweb.org?from=a  '])(
@@ -14,15 +14,6 @@ describe('domainOf', () => {
 
   it.each(['ftp://x', '', 'https://', 'ana@pub.alephweb.org', 'two words'])('finds no domain in %j', (typed) => {
     expect(domainOf(typed)).toBeNull()
-  })
-})
-
-describe('originOf', () => {
-  it('reaches this computer over http, and every other host over https', () => {
-    expect(originOf('localhost:3001')).toBe('http://localhost:3001')
-    expect(originOf('127.0.0.1:3001')).toBe('http://127.0.0.1:3001')
-    expect(originOf('pub.alephweb.org')).toBe('https://pub.alephweb.org')
-    expect(originOf('localhost.example')).toBe('https://localhost.example')
   })
 })
 

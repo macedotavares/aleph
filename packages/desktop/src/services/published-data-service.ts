@@ -1,4 +1,4 @@
-import { DEFAULT_INSTANCE, type PublishedView, type ResignChoice } from '@aleph/shared'
+import { addressOf, DEFAULT_INSTANCE, type PublishedView, type ResignChoice } from '@aleph/shared'
 import { openUrl } from '../lib/ipc.js'
 import * as ipc from '../lib/published-ipc.js'
 import { setDisplayName } from './identity-service.js'
@@ -56,14 +56,6 @@ export function subscribePublished(listener: () => void): () => void {
 export const publishedView = (): PublishedView => view
 
 /**
- * Where an instance is reached: over `https`, and over `http` only when its host
- * is this computer, the rule of the main process's `originOf`
- * (`published/config.ts`) and of N3's configuration (D16).
- */
-const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1'])
-const originOf = (domain: string): string => `${LOCAL_HOSTS.has(domain.replace(/:\d+$/, '')) ? 'http' : 'https'}://${domain}`
-
-/**
  * The address readers open for node `id`, published on `domain`, with the
  * handle this person holds there: the one the view keeps, else the one the
  * instance answers. Null when it holds no handle of theirs, or doesn't answer.
@@ -75,7 +67,7 @@ async function publicLink(id: string, domain: string): Promise<string | null> {
     if (!seen.ok || seen.value.held === null) return null
     handle = seen.value.held
   }
-  return `${originOf(domain)}/@${handle}/${id}`
+  return addressOf(domain, handle, id)
 }
 
 /** Makes a call and then asks for the view. The answer goes back as it came. */
