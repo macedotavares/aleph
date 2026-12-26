@@ -52,6 +52,11 @@ const ROWS_UNDER = `SELECT p.block_id FROM placements p JOIN blocks b ON b.id = 
     AND NOT EXISTS (SELECT 1 FROM trash t WHERE t.block_id = p.block_id)
   ORDER BY p.position, p.rowid`
 
+/** The rows the walk takes under block `id`, each once, in the list's order: a body's `children`, whichever walk reaches it. */
+export const rowsUnder = (db: Database, id: string): string[] => [
+  ...new Set(statement(db, ROWS_UNDER, { pluck: true }).all(id, ...CONTAINER_KINDS) as string[]),
+]
+
 /** One read of a node: the walk, then the bodies, a step at a time. */
 class Reading {
   /** The blocks left to walk, the next last. */
@@ -105,7 +110,7 @@ class Reading {
   /** Block `id` walked, in the outline's order: its rows kept, and those not yet walked left to walk, the first next. */
   private walk(db: Database, id: string): void {
     if (this.rows.has(id)) return
-    const rows = [...new Set(statement(db, ROWS_UNDER, { pluck: true }).all(id, ...CONTAINER_KINDS) as string[])]
+    const rows = rowsUnder(db, id)
     this.rows.set(id, rows)
     this.members.push(id)
     for (let i = rows.length - 1; i >= 0; i--) {

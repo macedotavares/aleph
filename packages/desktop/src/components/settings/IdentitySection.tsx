@@ -12,6 +12,7 @@ import { Button } from '../buttons/Button.js'
 import { ApproveDeviceDialog } from './ApproveDeviceDialog.js'
 import { PassphraseDialog, type PassphraseMode } from './PassphraseDialog.js'
 import { RecoverDialog } from './RecoverDialog.js'
+import { RemoveDeviceDialog } from './RemoveDeviceDialog.js'
 import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
 
 // Settings › Identity (docs/plans/n1-identity.md, D21 and 4.6): the person's
@@ -62,25 +63,6 @@ const NONE_NOTE =
 /** The warning before the first share: the unchecked sheet's note here, and the text N4's Publish shows. */
 const SHEET_WARNING =
   'Before you share anything, check that you can read your recovery sheet. It is the one way back to your identity if you lose every computer that holds your key, and Aleph can’t recover it for you.'
-
-/** What removing a computer does. */
-const REMOVE_DEVICE = 'It can no longer publish or share as you, and what it signs is refused. To bring it back later, approve it again.'
-/** What removing a key this computer held before its recovery does: the key may still be in use on the computer its data was copied from. */
-const REMOVE_EARLIER =
-  'This is the key this computer used before its recovery, or the key of the computer its data was copied from. A computer still using it will stop publishing and sharing as you, and what it signs is refused. To bring that computer back later, approve it again.'
-
-/** What removing a computer that holds the key does, and what it can't. */
-const removeHolder = (name: string): string =>
-  `${name} holds your key. Once removed, what it signs with its own key is refused, but Aleph can’t take your key back from it. If you still have that computer, open Aleph on it and choose Forget my key here. If someone else has it and can get into it, they can still act as you.`
-/** What removing an earlier key that holds the key does. */
-const REMOVE_EARLIER_HOLDER =
-  'This is the key this computer used before its recovery, or the key of the computer its data was copied from. A computer still using it will stop publishing and sharing as you, and what it signs is refused. If that computer holds your key, Aleph can’t take the key back from it. To bring that computer back later, approve it again.'
-
-/** The Remove dialog's body for `device`: by whether it is an earlier key, and whether it holds the key. */
-function removeBody(device: IdentityDevice): string {
-  if (device.earlier) return device.holdsKey ? REMOVE_EARLIER_HOLDER : REMOVE_EARLIER
-  return device.holdsKey ? removeHolder(device.name) : REMOVE_DEVICE
-}
 
 /** The removed page's note when the key is still on this computer. */
 const REMOVED_WITH_KEY =
@@ -217,15 +199,12 @@ function IdentityDialog({ dialog, actions }: { dialog: Dialog; actions: Actions 
       return <PassphraseDialog mode={dialog.mode} onUnlocked={dialog.then} onCancel={actions.close} />
     case 'remove':
       return (
-        <ConfirmDialog
-          title={`Remove ${dialog.device.name}?`}
-          body={<p>{removeBody(dialog.device)}</p>}
-          confirmLabel="Remove"
-          destructive
-          onConfirm={() => {
+        <RemoveDeviceDialog
+          device={dialog.device}
+          onRemove={() => {
             actions.remove(dialog.device)
           }}
-          onCancel={actions.close}
+          onClose={actions.close}
         />
       )
     case 'forget':
