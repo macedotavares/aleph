@@ -27,14 +27,27 @@ const world = vi.hoisted(() => ({
   closedOver: [] as string[],
   /** The rows each version marks changed. */
   changed: new Map<string, string[]>(),
+  /** A node's versions, newest first, where they aren't `page`'s two. */
+  versionsOf: new Map<string, string[]>(),
+  /** A read held back until the case lets it go, by name. */
+  held: new Map<string, Promise<void>>(),
+  /** The nodes whose list of versions can't be read. */
+  unreadable: new Set<string>(),
+  /** The nodes whose list of versions was asked for. */
+  asked: [] as string[],
+  /** Each Restore, as `version:node`. */
+  restored: [] as string[],
+  restoreFails: false,
   screen: (): string => '',
 }))
 
 /** Each version's page: its title, and each list's rows. `today` is the live one. */
 const VERSIONS: Record<string, { title: string; lists: Record<string, string[]> }> = {
-  today: { title: 'Today title', lists: { home: ['page'], page: ['a', 'b'], a: ['a1 today'] } },
-  v2: { title: 'Newest title', lists: { home: ['page'], page: ['a', 'c'], a: ['a1 newest'] } },
-  v1: { title: 'Oldest title', lists: { home: ['page'], page: ['a'], a: ['a1 oldest'] } },
+  today: { title: 'Today title', lists: { home: ['page'], page: ['a', 'b'], a: ['a1 today'], other: ['o today'] } },
+  // `other`'s own, newer than any of `page`'s.
+  v3: { title: 'Later title', lists: { home: ['page'], page: ['a', 'c'], a: ['a1 newest'], other: ['o later'] } },
+  v2: { title: 'Newest title', lists: { home: ['page'], page: ['a', 'c'], a: ['a1 newest'], other: ['o newest'] } },
+  v1: { title: 'Oldest title', lists: { home: ['page'], page: ['a'], a: ['a1 oldest'], other: ['o oldest'] } },
 }
 
 const version = (at: string | null) => present(VERSIONS[at ?? 'today'])
@@ -76,13 +89,14 @@ vi.mock('../services/local-data-service.js', () => {
   const service = {
     getBlock: (id: string) => {
       const at = historyScope()
-      const title = id === 'page' ? version(at).title : 'Home'
+      const title = id === 'page' ? version(at).title : id === 'other' ? 'Other' : 'Home'
       return later({ id, content: title, kind: null })
     },
     getBlockProperties: () => later([]),
     getSearchQuery: () => later(null),
-    readChildrenWindows: (reads: Array<{ parentId: string; at: { index: number }; count: number }>) => {
+    readChildrenWindows: async (reads: Array<{ parentId: string; at: { index: number }; count: number }>) => {
       const at = historyScope()
+      await world.held.get(`rows:${at ?? 'today'}`)
       return later(
         reads.map((r) => {
           world.reads.push(`${at ?? 'today'}:${r.parentId}`)
@@ -91,17 +105,21 @@ vi.mock('../services/local-data-service.js', () => {
         }),
       )
     },
-    historyVersions: () =>
-      later([
-        { commit: 'v2', at: 2 },
-        { commit: 'v1', at: 1 },
-      ]),
+    historyVersions: async (blockId: string) => {
+      world.asked.push(blockId)
+      await world.held.get(`list:${blockId}`)
+      if (world.unreadable.has(blockId)) throw new Error('unreadable')
+      return later((world.versionsOf.get(blockId) ?? ['v2', 'v1']).map((commit) => ({ commit, at: Number(commit.slice(1)) })))
+    },
     historyOpen: (commit: string) => later({ scope: commit, exists: true, marks: { added: [], changed: world.changed.get(commit) ?? [], removed: [] } }),
     historyClose: () => {
       world.closedOver.push(world.screen())
       return later(undefined)
     },
-    restoreVersion: () => later({ blocks: [] }),
+    restoreVersion: (at: string, blockId: string) => {
+      world.restored.push(`${at}:${blockId}`)
+      return world.restoreFails ? Promise.reject(new Error('refused')) : later({ blocks: [] })
+    },
   }
   return { localDataService: service, rawLocalDataService: service }
 })
@@ -159,6 +177,37 @@ const commits: string[] = []
 
 const settle = () => new Promise((r) => setTimeout(r, 40))
 
+/** Holds back the read named `name` until the function returned is called. */
+function hold(name: string): () => void {
+  let release = () => {}
+  world.held.set(
+    name,
+    new Promise<void>((resolve) => {
+      release = resolve
+    }),
+  )
+  return () => {
+    world.held.delete(name)
+    release()
+  }
+}
+
+/** A link in the page in view, to `blockId`, its page drawn. */
+async function follow(blockId: string): Promise<void> {
+  show(blockId)
+  await settle()
+}
+
+/** What the bar's Older and Newer call, from the list the bar shows as they are pressed. */
+const older = () => history.show(present(history.state).index + 1)
+const newer = () => history.show(present(history.state).index - 1)
+
+/** The bar's list, as its node and the version in view. */
+const bar = () => {
+  const s = present(history.state)
+  return `${s.node}:${s.versions[s.index]?.commit ?? ''}`
+}
+
 /** The pages React committed while `gesture` ran, each once, and the lists read. */
 async function during(gesture: () => Promise<void>): Promise<string[]> {
   commits.length = 0
@@ -202,6 +251,13 @@ beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', false)
   world.closedOver.length = 0
   world.changed.clear()
+  world.versionsOf.clear()
+  world.versionsOf.set('other', ['v3', 'v2', 'v1'])
+  world.held.clear()
+  world.unreadable.clear()
+  world.asked.length = 0
+  world.restored.length = 0
+  world.restoreFails = false
 })
 
 afterEach(() => {
@@ -273,5 +329,151 @@ describe('a switch of the version in view', () => {
 
     expect(await during(() => history.openHistory('page'))).toEqual([HOME, NEWEST])
     readOnce()
+  })
+})
+
+// A link in a past page opens its node at the same version, and the bar takes
+// that node's list, which takes a read (backlog #2091).
+describe('a link in a past page, its list still being read', () => {
+  const OTHER = 'Other|[o newest]'
+  const OTHER_OLDEST = 'Other|[o oldest]'
+
+  async function openPage(): Promise<void> {
+    await mount('page', TODAY)
+    await history.openHistory('page')
+    await settle()
+  }
+
+  it('steps Older pressed before the list lands in the page that is open', async () => {
+    await openPage()
+    const release = hold('list:other')
+    await follow('other')
+    expect(host.textContent).toBe(OTHER)
+
+    const step = older()
+    await settle()
+    release()
+    await step
+    await settle()
+    expect(host.textContent).toBe(OTHER_OLDEST)
+    expect(bar()).toBe('other:v1')
+  })
+
+  it('steps Newer pressed before the list lands in the page that is open', async () => {
+    await openPage()
+    await older()
+    await settle()
+    const release = hold('list:other')
+    await follow('other')
+
+    const step = newer()
+    await settle()
+    release()
+    await step
+    await settle()
+    expect(host.textContent).toBe(OTHER)
+    expect(bar()).toBe('other:v2')
+  })
+
+  it('keeps the list of a link followed while a step is being read', async () => {
+    await openPage()
+    const release = hold('rows:v1')
+    const step = older()
+    await settle()
+    await follow('other')
+    release()
+    await step
+    await settle()
+    expect(host.textContent).toBe(OTHER_OLDEST)
+    expect(bar()).toBe('other:v1')
+
+    await newer()
+    await settle()
+    expect(host.textContent).toBe(OTHER)
+    expect(bar()).toBe('other:v2')
+  })
+
+  it('steps the page of the last link followed', async () => {
+    await openPage()
+    const release = hold('list:other')
+    await follow('other')
+    const step = older()
+    await follow('home')
+    release()
+    await step
+    await settle()
+    expect(host.textContent).toBe('Home|[page]')
+    expect(bar()).toBe('home:v1')
+  })
+
+  it('closes without waiting for the list', async () => {
+    await openPage()
+    const release = hold('list:other')
+    await follow('other')
+
+    await history.close()
+    await settle()
+    expect(host.textContent).toBe('Other|[o today]')
+    expect(history.state).toBeNull()
+
+    release()
+    await settle()
+    expect(history.state).toBeNull()
+  })
+
+  it('restores the page that is open without waiting for the list', async () => {
+    await openPage()
+    const release = hold('list:other')
+    await follow('other')
+
+    await history.restore()
+    await settle()
+    expect(world.restored).toEqual(['v2:other'])
+    expect(host.textContent).toBe('Other|[o today]')
+    release()
+  })
+
+  it('still takes the list after a Restore that fails', async () => {
+    await openPage()
+    world.restoreFails = true
+    const release = hold('list:other')
+    await follow('other')
+
+    const restoring = history.restore().catch((e: unknown) => e)
+    await settle()
+    release()
+    expect(await restoring).toEqual(new Error('refused'))
+    await settle()
+    expect(bar()).toBe('other:v2')
+  })
+
+  it('closes on the page that is open after an Older that waits for the list', async () => {
+    await openPage()
+    const release = hold('list:other')
+    await follow('other')
+
+    const step = older()
+    const closing = history.close()
+    await settle()
+    release()
+    await Promise.all([step, closing])
+    await settle()
+    expect(host.textContent).toBe('Other|[o today]')
+    expect(history.state).toBeNull()
+  })
+
+  it.each([
+    ['can’t be read', () => world.unreadable.add('other')],
+    ['is empty', () => world.versionsOf.set('other', [])],
+  ])('keeps the list it had, and the next press runs, where the link’s %s', async (_, spoil) => {
+    await openPage()
+    spoil()
+    await follow('other')
+    expect(world.asked).toContain('other')
+    expect(bar()).toBe('page:v2')
+
+    await older()
+    await settle()
+    expect(bar()).toBe('page:v1')
   })
 })
