@@ -24,6 +24,12 @@ beforeEach(() => {
       return Promise.resolve(answer)
     },
     publishedSend: () => Promise.resolve({ ok: true, value: { address: 'https://instance.test/@ana/a', sent: 1, removed: 0 } }),
+    publishedLook: (domain: string) =>
+      Promise.resolve(
+        domain === 'second.test'
+          ? { ok: true, value: { domain, registration: 'open', held: 'ana-lima', limits: {} } }
+          : { ok: true, value: { domain, registration: 'open', held: null, limits: {} } },
+      ),
     onPublishedChanged: (callback: () => void) => {
       changed.push(callback)
       return () => {}
@@ -75,5 +81,25 @@ describe('the published store', () => {
     expect(result.ok).toBe(true)
     expect(reads).toBe(1)
     expect(store.publishedView()).toEqual(ON)
+  })
+
+  it('gives a published node’s address from the handle kept, over http only on this computer', async () => {
+    answer = {
+      ...ON,
+      accounts: [
+        { domain: 'instance.test', handle: 'ana', author: 'a'.repeat(64), registration: 'open' },
+        { domain: 'localhost:4100', handle: 'ana', author: 'a'.repeat(64), registration: 'open' },
+      ],
+    }
+    const store = await load()
+    await store.refreshPublished()
+    expect(await store.publishedDataService.publicLink('n1', 'instance.test')).toBe('https://instance.test/@ana/n1')
+    expect(await store.publishedDataService.publicLink('n1', 'localhost:4100')).toBe('http://localhost:4100/@ana/n1')
+  })
+
+  it('asks the instance for the handle when none is kept, and gives none where it holds none', async () => {
+    const store = await load()
+    expect(await store.publishedDataService.publicLink('n1', 'second.test')).toBe('https://second.test/@ana-lima/n1')
+    expect(await store.publishedDataService.publicLink('n1', 'third.test')).toBeNull()
   })
 })

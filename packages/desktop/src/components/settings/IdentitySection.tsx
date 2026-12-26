@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import type { IdentityDevice, IdentityResult, IdentityView } from '@aleph/shared'
 import { identityCalls, useIdentity } from '../../hooks/useIdentity.js'
-import { deviceLine, failureLine, keyInFours, timeOfDay } from '../../lib/identity-words.js'
+import { SHEET_ASK, SHEET_WARNING, deviceLine, failureLine, keyInFours, timeOfDay } from '../../lib/identity-words.js'
 import { MOTION, tween } from '../../lib/motion.js'
 import { showToast } from '../../lib/toast.js'
 import { ConfirmDialog } from '../ConfirmDialog.js'
@@ -59,9 +59,6 @@ type None = Extract<IdentityView, { status: 'none' }>
 
 const NONE_NOTE =
   'Your identity is a key that signs what you publish and share, so others can tell it came from you. Aleph makes it on this computer, and no server holds a copy.'
-/** The warning before the first share: the unchecked sheet's note here, and the text N4's Publish shows. */
-const SHEET_WARNING =
-  'Before you share anything, check that you can read your recovery sheet. It is the one way back to your identity if you lose every computer that holds your key, and Aleph can’t recover it for you.'
 
 /** What removing a computer does. */
 const REMOVE_DEVICE = 'It can no longer publish or share as you, and what it signs is refused. To bring it back later, approve it again.'
@@ -341,7 +338,7 @@ function SheetRow({ view, actions }: { view: Ready; actions: Actions }) {
     return (
       <SettingsRow label="Recovery sheet" description={SHEET_WARNING} warning>
         <Button variant="primary" disabled={actions.busy} onClick={actions.checkSheet}>
-          Check the sheet
+          {SHEET_ASK.check}
         </Button>
       </SettingsRow>
     )

@@ -587,6 +587,7 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
           onEditNote={openNote}
           hasNote={note !== ''}
           buildStopped={block?.buildStopped}
+          published={block?.published}
           onAttachFile={decoration.editors && decoration.contentCell === null ? () => void attachFiles() : undefined}
           onToggleCheckbox={taskable ? taskActions.toggleCheckbox : undefined}
           hasCheckbox={taskState !== null}

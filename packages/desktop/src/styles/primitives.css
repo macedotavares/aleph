@@ -2391,6 +2391,91 @@
   font-family: var(--font-code);
 }
 
+/* Publishing's set-up and dialog (docs/plans/n4-publish.md, 4.12), on
+   ConfirmDialog and the identity dialogs' fields; their steps and states
+   cross-fade with `.identity-step`. */
+
+/* A refusal's line under the field or the sentences it concerns: it arrives
+   over `base` (4.12, Motion), where N1's error line takes `quick`. */
+.publish-refusal {
+  margin: 0;
+  color: var(--danger);
+  animation: aleph-fade-in var(--motion-base) var(--ease-out);
+}
+
+.confirm-body > .identity-step > .publish-refusal {
+  margin-top: var(--space-4);
+}
+
+/* The handle between `@` and `@domain`: the three on one line, the affixes in
+   the field's face and size and as tall as the field, so their text shares
+   the field's centre line. */
+.publish-handle-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.publish-handle-row > .input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.publish-handle-affix {
+  flex: none;
+  height: var(--control-height);
+  font-size: var(--type-body-size);
+  line-height: var(--control-height);
+  letter-spacing: var(--type-body-tracking);
+  white-space: nowrap;
+  color: var(--ink-muted);
+}
+
+/* The handle and the name as readers will see them. */
+.publish-handle-preview {
+  margin: 0;
+  color: var(--ink);
+}
+
+/* A closed instance's step: the whole key in fours, wrapping in the code
+   face, with Copy key beside its first line. The key takes what the button
+   leaves; the button's slot is as tall as a line of the key, so the button,
+   taller, stands centred on the line. */
+.publish-key-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: var(--space-5);
+  margin-top: var(--space-4);
+}
+
+.publish-key-text {
+  min-width: 0;
+  line-height: var(--type-body-leading);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.publish-key-action {
+  display: flex;
+  align-items: center;
+  height: calc(var(--type-caption-size) * var(--type-body-leading));
+}
+
+/* A published node's address, whole, in the body's ink. */
+.publish-address {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+/* Copy link and Open in browser, two text buttons on one line. */
+.publish-links {
+  display: flex;
+  gap: var(--space-4);
+}
+
 /* The recovery sheet: four columns of six, read down each column, a word's
    number before it in the same face and size on the same baseline, so the
    two share their capitals' centre. The words can't be selected (D14). The

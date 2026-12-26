@@ -36,9 +36,13 @@ export type PublishFailure =
 /**
  * The answer of every publishing channel. A refusal is a result with a reason and never a
  * thrown error, with the instance's domain, the node's title and the limit where the window's
- * words name them.
+ * words name them. `partial` marks a publish of several writes that stopped after the instance
+ * stored part of it, which couldn't be taken back: the window then says so in place of
+ * "Nothing was published".
  */
-export type PublishingResult<T = null> = { ok: true; value: T } | { ok: false; reason: PublishFailure; domain?: string; title?: string; limit?: number }
+export type PublishingResult<T = null> =
+  | { ok: true; value: T }
+  | { ok: false; reason: PublishFailure; domain?: string; title?: string; limit?: number; partial?: true }
 
 /** A handle this person holds on an instance. */
 export interface PublishAccount {

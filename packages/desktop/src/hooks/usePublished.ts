@@ -14,6 +14,11 @@ export function usePublishedView(): PublishedView {
   return useSyncExternalStore(subscribePublished, publishedView)
 }
 
+/** Whether this build publishes, kept current: a row's menu offers publishing only then, and renders again only when it turns. */
+export function usePublishingOn(): boolean {
+  return useSyncExternalStore(subscribePublished, () => publishedView().on)
+}
+
 /**
  * How one row stands against its public copy. `published` is the row's own
  * fact, the instance its mark names. The snapshot is this row's answer alone,

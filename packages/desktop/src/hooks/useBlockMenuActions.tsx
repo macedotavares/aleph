@@ -7,6 +7,7 @@ import {
   blockUrl,
   takesLookFacts,
   displayTagName,
+  isPublishedId,
   type BlockKind,
   type Placement,
   type StoppedBuild,
@@ -26,6 +27,8 @@ import { useIsCalendarBlock } from './useIsCalendarBlock.js'
 import { useHistory } from '../contexts/HistoryContext.js'
 import { graphNodeOf } from './useGraphMembership.js'
 import { fileNodeOf } from '../lib/file-nodes.js'
+import { openPublish } from '../lib/publish-open.js'
+import { publishedCalls, usePublishedState, usePublishingOn } from './usePublished.js'
 
 // What the right-click menu offers for a block, derived from the BLOCK.
 //
@@ -83,6 +86,16 @@ export interface BlockMenuActions {
   onBuildText?: (() => void) | undefined
   /** The tag that builds it, as its chip names it. */
   buildTextTag?: string | undefined
+  /**
+   * Publishing (docs/plans/n4-publish.md, 4.12): "Publish…" on a node that
+   * can be published and isn't; "Publish changes…" on a published node whose
+   * notes changed since; "Copy public link" and "Unpublish…" on any published
+   * node. None while publishing is off.
+   */
+  onPublish?: (() => void) | undefined
+  onPublishChanges?: (() => void) | undefined
+  onCopyPublicLink?: (() => void) | undefined
+  onUnpublish?: (() => void) | undefined
 }
 
 export interface BlockMenuOptions {
@@ -108,6 +121,15 @@ export interface BlockMenuOptions {
   namesFixed?: boolean
   /** A row whose building an edit outside Aleph stopped, and the tag that builds it again. */
   buildStopped?: StoppedBuild | undefined
+  /** The row's `published` fact: the instance the node is published on, absent on a node that isn't. */
+  published?: string | undefined
+}
+
+/** The node's public address to the clipboard, or, when no handle of the person's can be found for it, the flow's dialog, which says why. */
+async function copyPublicLink(blockId: string, domain: string): Promise<void> {
+  const address = await publishedCalls.publicLink(blockId, domain)
+  if (address === null) openPublish(blockId, undefined, domain)
+  else await navigator.clipboard.writeText(address)
 }
 
 export function useBlockMenuActions(
@@ -119,7 +141,7 @@ export function useBlockMenuActions(
   const { navigateToGraphFocused } = useNavigationContext()
   const history = useHistory()
   const isPinned = useIsPinned(blockId)
-  const { protectedBlock = false, kindFixed: surfaceKindFixed = false, onKindChanged, editorRef, placement, onPickLanguage, namesFixed = false, buildStopped } = opts
+  const { protectedBlock = false, kindFixed: surfaceKindFixed = false, onKindChanged, editorRef, placement, onPickLanguage, namesFixed = false, buildStopped, published } = opts
   const isSearchKind = blockKind === 'search'
   const isCodeKind = blockKind === CODE_KIND
   // A tag's heading is its name: it holds no code.
@@ -184,6 +206,19 @@ export function useBlockMenuActions(
   }, [blockId, bump, currentText, onKindChanged, placement])
 
   const canPin = !protectedBlock && blockId !== PROPERTIES_BLOCK_ID
+  // A node that can be published (4.4): no anchor, tag, field's definition or container. The main process
+  // refuses the rest as well, a node in the Trash among them. A published node keeps its entries whatever it became.
+  const publishingOn = usePublishingOn()
+  const publishedState = usePublishedState(blockId, published)
+  const publishable =
+    publishingOn &&
+    !protectedBlock &&
+    !ANCHOR_BLOCK_IDS.has(blockId) &&
+    !isTag &&
+    !(definitionTypes?.has(blockId) ?? false) &&
+    !(blockKind !== null && CONTAINER_KINDS.includes(blockKind as BlockKind)) &&
+    isPublishedId(blockId)
+  const marked = publishingOn && published !== undefined ? published : null
   // The tag that builds a stopped row again, by the name its chip shows.
   const buildTextTag = useTagColorsContext().byId.get(buildStopped?.tag ?? '')
 
@@ -216,6 +251,10 @@ export function useBlockMenuActions(
     onPickLanguage: isCodeKind ? onPickLanguage : undefined,
     onBuildText: buildTextTag === undefined ? undefined : () => void localDataService.setRowBuilding(blockId, true, null),
     buildTextTag: buildTextTag === undefined ? undefined : displayTagName(buildTextTag),
+    onPublish: publishable && published === undefined ? () => { openPublish(blockId) } : undefined,
+    onPublishChanges: marked !== null && publishedState === 'changed' ? () => { openPublish(blockId, undefined, marked) } : undefined,
+    onCopyPublicLink: marked !== null ? () => void copyPublicLink(blockId, marked) : undefined,
+    onUnpublish: marked !== null ? () => { openPublish(blockId, 'unpublish', marked) } : undefined,
     otherNamesAllowed:
       !protectedBlock && !ANCHOR_BLOCK_IDS.has(blockId) && !isTag && !kindIsFixed && !namesFixed && !isCodeKind && placement != null,
     iconAllowed:
