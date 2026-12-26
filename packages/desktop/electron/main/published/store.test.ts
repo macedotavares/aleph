@@ -35,6 +35,7 @@ const receipt = (id: string, more: Partial<Receipt> = {}): Receipt => ({
   id,
   fingerprint: `of-${id}`,
   publishedAt: '2026-03-18T10:00:00Z',
+  updatedAt: '2026-03-17T09:00:00Z',
   device: 'd'.repeat(64),
   withheld: false,
   ...more,

@@ -165,14 +165,17 @@ The list is in the order of the ids, 100 entries at a time unless `limit` asks
 for another number. `limit` is a number from 1 to 9999, and the instance answers
 at most 1,000 entries. `more` holds the last id when there are more, and the
 next request passes it as `after`. `device` keeps only what that computer
-signed. Unpublished addresses are left out, and a withheld block is listed with
+signed. Each entry gives the held body's own `published_at` and `updated_at`, so
+a client can rebuild that body and compare fingerprints without fetching it.
+Unpublished addresses are left out, and a withheld block is listed with
 `withheld: true`.
 
 ```
 GET /v1/authors/<ana>/blocks?limit=1
 200 {"blocks":[{"id":"<row>",
        "fingerprint":"e6113370c3a6fda6b7cbfb1da1b4afc4e889fc7a68918f91261d615a0d2b9dff",
-       "published_at":"2026-12-23T10:15:00Z","signer":"<ana>",
+       "published_at":"2026-12-23T10:15:00Z","updated_at":"2026-12-10T09:30:00Z",
+       "signer":"<ana>",
        "device":"a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051"}],
      "more":"<row>"}
 ```

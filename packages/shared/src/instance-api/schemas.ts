@@ -258,6 +258,7 @@ export const blockSummary = describes<BlockSummary>()(
     id: blockId,
     fingerprint: digest,
     published_at: time,
+    updated_at: time,
     signer: publicKey,
     device: publicKey,
     withheld: z.literal(true).exactOptional(),

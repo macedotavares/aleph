@@ -16,7 +16,7 @@ import { BOOKS, CARD, LIST, NOTES, READING_LIST, withWorkspace } from '../../../
 import { startScratchInstance, type ScratchInstance } from '../../../test-support/scratch-instance.js'
 import { readCard } from '../identity/profile.js'
 import { personOf, setUp, sharedWorld, type TestComputer } from '../identity/test-support.js'
-import { createBlock } from '../services/block-edits.js'
+import { createBlock, updateBlock } from '../services/block-edits.js'
 import type { Ctx } from '../services/context.js'
 import { trashBlock } from '../services/trash.js'
 import { claim } from './account.js'
@@ -187,6 +187,20 @@ describe('publish', () => {
       expect(await send(w.on, LIST)).toMatchObject({ ok: true, value: { fresh: 0, changed: 0, gone: 0, requests: 0 } })
       expect(w.writes).toHaveLength(1)
       expect(markOf(w.db, LIST)).toBe(open.domain)
+    })
+  })
+
+  it('sends nothing on a second send after a word typed and taken back', async () => {
+    await inWorld(open, async (w) => {
+      await send(w.on, LIST)
+      const note = present(NOTES[4])
+      const before = w.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(note) as string
+
+      updateBlock(w.ctx, note, `${before}, read twice`, null, { at: Date.now() + 60_000 })
+      updateBlock(w.ctx, note, before, null, { at: Date.now() + 120_000 })
+
+      expect(await send(w.on, LIST)).toMatchObject({ ok: true, value: { fresh: 0, changed: 0, gone: 0, requests: 0 } })
+      expect(w.writes).toHaveLength(1)
     })
   })
 

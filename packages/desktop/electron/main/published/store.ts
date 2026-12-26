@@ -41,11 +41,13 @@ export interface Receipt {
   id: string
   fingerprint: string
   publishedAt: string
+  /** The held body's edited time, which the comparison builds it with (diff.ts). */
+  updatedAt: string
   device: PublicKeyHex
   withheld: boolean
 }
 
-const RECEIPT = 'SELECT id, fingerprint, published_at AS publishedAt, device, withheld FROM receipts WHERE domain = ? AND author = ?'
+const RECEIPT = 'SELECT id, fingerprint, published_at AS publishedAt, updated_at AS updatedAt, device, withheld FROM receipts WHERE domain = ? AND author = ?'
 type ReceiptRow = Omit<Receipt, 'withheld'> & { withheld: number }
 const byId = (rows: readonly ReceiptRow[]): Map<string, Receipt> => new Map(rows.map((row) => [row.id, { ...row, withheld: row.withheld === 1 }]))
 
@@ -65,9 +67,12 @@ export function holdsPublished(db: Db, of: Owner, id: string): boolean {
 
 /** Adds each receipt, or replaces the one at its id. */
 export function putReceipts(db: Db, of: Owner, receipts: readonly Receipt[]): void {
-  const put = statement(db, 'INSERT OR REPLACE INTO receipts (domain, author, id, fingerprint, published_at, device, withheld) VALUES (?, ?, ?, ?, ?, ?, ?)')
+  const put = statement(
+    db,
+    'INSERT OR REPLACE INTO receipts (domain, author, id, fingerprint, published_at, updated_at, device, withheld) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+  )
   db.transaction(() => {
-    for (const r of receipts) put.run(of.domain, of.author, r.id, r.fingerprint, r.publishedAt, r.device, r.withheld ? 1 : 0)
+    for (const r of receipts) put.run(of.domain, of.author, r.id, r.fingerprint, r.publishedAt, r.updatedAt, r.device, r.withheld ? 1 : 0)
   })()
 }
 

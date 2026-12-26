@@ -9,7 +9,8 @@ export function v01(db: Database): void {
   db.exec(`
     CREATE TABLE receipts (
       domain TEXT NOT NULL, author TEXT NOT NULL, id TEXT NOT NULL,
-      fingerprint TEXT NOT NULL, published_at TEXT NOT NULL, device TEXT NOT NULL,
+      fingerprint TEXT NOT NULL, published_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+      device TEXT NOT NULL,
       withheld INTEGER NOT NULL DEFAULT 0,
       PRIMARY KEY (domain, author, id)
     ) STRICT, WITHOUT ROWID;

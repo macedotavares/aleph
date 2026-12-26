@@ -289,6 +289,13 @@ interface ListQuery {
   device?: string
 }
 
+/** The edited time in the body held at an address the list named: read one document at a time, so a page never holds them all. */
+function updatedAtOf(store: Store, author: PublicKeyHex, id: string): string {
+  const held = store.blockAt(author, id)
+  if (held === undefined) throw new Error(`the list named ${id}, which holds nothing`)
+  return (documentIn(held.document) as SignedBlock).block.updated_at
+}
+
 /** A page of an author's published blocks by id, `withheld` marked on those a removed computer signed. */
 function listBlocks({ store, signers }: Services, author: PublicKeyHex, query: ListQuery): ServiceResult<BlockListAnswer> {
   const gone = authorGone(store, author)
@@ -301,6 +308,7 @@ function listBlocks({ store, signers }: Services, author: PublicKeyHex, query: L
     id,
     fingerprint,
     published_at: signedAt,
+    updated_at: updatedAtOf(store, author, id),
     signer,
     device,
     ...(signers.isRemoved(signer, device) ? { withheld: true as const } : {}),

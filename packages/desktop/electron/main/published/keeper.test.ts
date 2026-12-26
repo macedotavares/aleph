@@ -22,6 +22,7 @@ import { personOf, seedOfText, setUp, sharedWorld, type TestComputer } from '../
 import { getBlockProperties } from '../services/block-properties.js'
 import { createBlock, updateBlock } from '../services/block-edits.js'
 import type { Ctx, WriteLinePort } from '../services/context.js'
+import { setNodeCover } from '../services/node-looks.js'
 import { addTag } from '../services/tag-edits.js'
 import { deleteForGood } from '../services/trash-view.js'
 import { trashBlock } from '../services/trash.js'
@@ -281,15 +282,11 @@ describe('the read once writing pauses', () => {
       await publish(w, LIST)
       const note = present(NOTES[4])
       const before = textOf(w.db, note)
-      // The text alone, written as a load writes it, with the edited time
-      // left as it was: the editor's typing moves that time too, and the
-      // public copy carries it, so typed in the editor and taken back the
-      // node stays changed until its changes are published (the plan's
-      // section 7).
-      w.db.prepare('UPDATE blocks SET content = ? WHERE id = ?').run(`${before}, read twice`, note)
+      // Typed as the editor types it, which moves the edited time too.
+      updateBlock(w.ctx, note, `${before}, read twice`, null, { at: w.clock.at + 60_000 })
       w.wrote()
       expect(w.keeper.stateOf(LIST)).toBe('changed')
-      w.db.prepare('UPDATE blocks SET content = ? WHERE id = ?').run(before, note)
+      updateBlock(w.ctx, note, before, null, { at: w.clock.at + 120_000 })
       w.wrote()
       expect(w.keeper.stateOf(LIST)).toBe('changed')
 
@@ -297,6 +294,19 @@ describe('the read once writing pauses', () => {
       expect(w.keeper.stateOf(LIST)).toBe('in-step')
       expect(readRoot(w.cache, LIST)?.state).toBe('in-step')
       expect(w.keeper.changed()).toEqual([])
+    })
+  })
+
+  it('ends in step after the pause when a cover is changed on a member, which is no public part', async () => {
+    await inWorld(async (w) => {
+      await publish(w, LIST)
+
+      setNodeCover(w.ctx, present(BOOKS[4]), 'assets/shelf.png')
+      w.wrote()
+      expect(w.keeper.stateOf(LIST)).toBe('changed')
+
+      await w.keeper.idle()
+      expect(w.keeper.stateOf(LIST)).toBe('in-step')
     })
   })
 

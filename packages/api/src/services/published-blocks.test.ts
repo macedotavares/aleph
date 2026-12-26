@@ -592,7 +592,7 @@ describe('listing an author’s blocks', () => {
     if (!answer.ok) throw new Error(answer.error.code)
     return { ids: answer.value.blocks.map((block) => block.id), more: answer.value.more }
   }
-  /** Rows with no document worth reading, which a list doesn't open. */
+  /** Rows whose document holds only what a list reads of it, the edited time. */
   const put = (count: number) => {
     for (let i = 0; i < count; i++) {
       const id = `row-${String(i).padStart(4, '0')}`
@@ -604,7 +604,7 @@ describe('listing an author’s blocks', () => {
         fingerprint: 'e'.repeat(64),
         signer: ana.key,
         device: anaDesktop.key,
-        document: new Uint8Array(1),
+        document: new TextEncoder().encode(JSON.stringify({ block: { updated_at: stamp(1) } })),
         receivedAt: stamp(12),
       })
     }
@@ -624,7 +624,16 @@ describe('listing an author’s blocks', () => {
     expect(blocks.list(ana.key, {})).toEqual({
       ok: true,
       value: {
-        blocks: [{ id: 'row', fingerprint: store.blockAt(ana.key, 'row')?.fingerprint, published_at: stamp(12), signer: ana.key, device: anaDesktop.key }],
+        blocks: [
+          {
+            id: 'row',
+            fingerprint: store.blockAt(ana.key, 'row')?.fingerprint,
+            published_at: stamp(12),
+            updated_at: stamp(1),
+            signer: ana.key,
+            device: anaDesktop.key,
+          },
+        ],
       },
     })
   })

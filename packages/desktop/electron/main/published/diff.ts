@@ -1,7 +1,8 @@
 // The comparison of a node's bodies with what the instance holds of the
-// person (the N4 plan's §4.5 and its table). Each body is built again with the
-// time of the receipt at its id, so the fingerprints compare one version with
-// another, and the call stamps the bodies it sends with its own time after.
+// person (the N4 plan's §4.5 and its table). Each body is built again with both
+// times of the receipt at its id, the published and the edited, so the
+// fingerprints compare the public parts alone. A body that is sent keeps the
+// row's own edited time, and the call stamps it with its own time after.
 // Pure: the call reads the list, signs and sends.
 
 import { fingerprintOf } from '@aleph/identity'
@@ -12,7 +13,7 @@ import type { Receipt } from './store.js'
 export interface Compared {
   /** Bodies the instance doesn't hold, and bodies it holds in another version: each goes with the call's time, in the node's order. */
   send: PublishedBlock[]
-  /** Bodies the instance holds as they are, signed by a removed computer or withheld: each goes again with the receipt's time, which this computer signs. */
+  /** Bodies the instance holds as they are, signed by a removed computer or withheld: each goes again with the receipt's two times, which this computer signs. */
   resign: PublishedBlock[]
   /** Addresses that went public with the node, that it no longer reaches and that no other published node holds: each gets a request to unpublish. */
   gone: string[]
@@ -22,10 +23,13 @@ export interface Compared {
 /** `body` as it is built with `published_at` at `stamp`: the time is a member of its own, so the rest of the body is the same. */
 export const stampedAt = (body: PublishedBlock, stamp: string): PublishedBlock => ({ ...body, published_at: stamp })
 
+/** `body` as the instance holds it when nothing public in it differs: with both of the receipt's times. */
+const heldAs = (body: PublishedBlock, held: Receipt): PublishedBlock => ({ ...stampedAt(body, held.publishedAt), updated_at: held.updatedAt })
+
 /**
  * Section 4.5's table for `bodies`, the node's as the walk read them, against
  * `receipts`, what the instance lists for the person. A body with no receipt is
- * fresh. One whose fingerprint, built with the receipt's time, differs from
+ * fresh. One whose fingerprint, built with the receipt's times, differs from
  * the receipt's is changed. One that matches goes again only when its signer
  * `removed` holds a removal, or the instance withholds it, and is otherwise
  * left alone. An id of `members` (what went public with this node before) that
@@ -48,7 +52,7 @@ export function compare(
       out.counts.fresh += 1
       continue
     }
-    const asHeld = stampedAt(body, held.publishedAt)
+    const asHeld = heldAs(body, held)
     if (fingerprintOf(asHeld) !== held.fingerprint) {
       out.send.push(body)
       out.counts.changed += 1

@@ -21,7 +21,7 @@ const body = (id: string, content: string, at = NOW): PublishedBlock =>
 /** What the instance lists for `stored`, the body as it was signed at `EARLIER` by `device`. */
 function receiptOf(stored: PublishedBlock, device = DESK, withheld = false): Receipt {
   const asSigned = stampedAt(stored, stampOf(EARLIER))
-  return { id: stored.id, fingerprint: fingerprintOf(asSigned), publishedAt: asSigned.published_at, device, withheld }
+  return { id: stored.id, fingerprint: fingerprintOf(asSigned), publishedAt: asSigned.published_at, updatedAt: asSigned.updated_at, device, withheld }
 }
 
 const receipts = (...list: Receipt[]): Map<string, Receipt> => new Map(list.map((r) => [r.id, r]))
@@ -43,6 +43,16 @@ describe('compare', () => {
     expect(out.send).toEqual([])
     expect(out.resign).toEqual([])
     expect(out.counts.same).toBe(1)
+  })
+
+  it('takes a body that differs from its receipt only in its edited time as the same, and sends it again with the held times', () => {
+    const held = body('n1', 'The Salt Road')
+    const touched = publishedBlock({ id: 'n1', author: ANA, content: 'The Salt Road', createdAt: MADE, updatedAt: NOW, publishedAt: NOW })
+
+    expect(compare([touched], receipts(receiptOf(held)), ['n1'], nobody, nobody).counts).toMatchObject({ same: 1, changed: 0 })
+    expect(compare([touched], receipts(receiptOf(held, LAPTOP)), ['n1'], nobody, (device) => device === LAPTOP).resign).toEqual([
+      stampedAt(held, stampOf(EARLIER)),
+    ])
   })
 
   it('sends a body that differs as changed, with the time it was read at', () => {

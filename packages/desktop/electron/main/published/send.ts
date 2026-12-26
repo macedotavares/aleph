@@ -175,6 +175,7 @@ const receiptOf = (block: BlockSummary): Receipt => ({
   id: block.id,
   fingerprint: block.fingerprint,
   publishedAt: block.published_at,
+  updatedAt: block.updated_at,
   device: block.device,
   withheld: block.withheld === true,
 })
@@ -336,7 +337,14 @@ function keep(
   for (const item of done.items) {
     if (item.kind === 'tombstone') gone.push(item.id)
     else if (done.device !== null)
-      sent.push({ id: item.body.id, fingerprint: fingerprintOf(item.body), publishedAt: item.body.published_at, device: done.device, withheld: false })
+      sent.push({
+        id: item.body.id,
+        fingerprint: fingerprintOf(item.body),
+        publishedAt: item.body.published_at,
+        updatedAt: item.body.updated_at,
+        device: done.device,
+        withheld: false,
+      })
   }
   db.transaction(() => {
     putReceipts(db, owner, sent)
