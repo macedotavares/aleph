@@ -53,6 +53,7 @@ import { useTitleRowMenu } from '../../hooks/useTitleRowMenu.js'
 import { useWrapEntries } from '../../hooks/useWrapRows.js'
 import { TitleSettingsRows, TitleTagSettingsRows } from './TitleSettingsRows.js'
 import { useRowBuilt } from '../outline-item/useRowBuilt.js'
+import { PublishedMark, usePublishedPresence } from '../outline-item/PublishedMark.js'
 import type { OnHoist } from './types.js'
 
 // A forwardRef, so `AnimatePresence mode="popLayout"` can reach the outgoing
@@ -106,6 +107,8 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
     placement: syntheticPlacement,
     ancestorIds,
   })
+  // The page's own published mark, on its title's first line as on its row (docs/plans/n4-publish.md, D21).
+  const mark = usePublishedPresence(decoration.published ? (block === null ? null : block.published) : undefined)
 
   const { tags, addTag, removeTag } = useTags(blockId)
   const writing = useWritingMode().on
@@ -430,6 +433,7 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
             }}
           />
         )}
+        {mark !== null && <PublishedMark blockId={blockId} {...mark} />}
       </BlockTitleText>
       {chips.image !== null && <AttachmentLightbox path={chips.image.path} label={chips.image.label} hostId={blockId} onClose={chips.closeImage} />}
       {clipPdf !== null && (

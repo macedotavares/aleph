@@ -96,6 +96,7 @@ function NodeHead({
         belowSlots: [],
         notes: false,
         referenceCount: false,
+        published: false,
         task: false,
         contentCell: (
           <button

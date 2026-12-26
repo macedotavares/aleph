@@ -802,6 +802,7 @@ const StreamDay = memo(function StreamDay({ day, today, onHoist, onNavigateAbsol
     mentions: false,
     task: false,
     referenceCount: false,
+    published: false,
     contentCell: (
       <DayHeadingLine today={today}>
         <button type="button" className="day-heading-label" onClick={() => { onOpen(day.iso) }}>
