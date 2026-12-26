@@ -139,7 +139,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2082, most imported first.
+Showing 60 of 2083, most imported first.
 
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 167 files
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 164 files
@@ -204,7 +204,7 @@ Showing 60 of 2082, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2239, most imported first.
+Showing 60 of 2241, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 158 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 64 files
