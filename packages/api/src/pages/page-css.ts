@@ -47,13 +47,34 @@ pre {
 .note {
   margin: 0.125rem 0 0.25rem;
 }
-/* The task box stands on the text's baseline at the height of a capital, so it is centred on the capitals at every size. */
+/*
+ * The task box stands on the text's baseline at the height of a capital, so it is centred on the capitals at every size.
+ * The page draws it in the text's colour: a reader can't change it, and a browser greys its own disabled box until a
+ * tick barely shows. Borders draw the box and its tick, which print and forced colours keep.
+ */
 input {
+  appearance: none;
+  position: relative;
+  display: inline-block;
+  box-sizing: border-box;
   font: inherit;
   width: 1cap;
   height: 1cap;
   margin: 0;
+  border: 0.1em solid CanvasText;
+  border-radius: 0.15em;
   vertical-align: baseline;
+}
+input:checked::before {
+  content: '';
+  position: absolute;
+  top: 5%;
+  left: 31%;
+  width: 24%;
+  height: 58%;
+  border: solid CanvasText;
+  border-width: 0 0.11em 0.11em 0;
+  transform: rotate(45deg);
 }
 footer {
   margin-top: 3rem;
