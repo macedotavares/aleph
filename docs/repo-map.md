@@ -9,11 +9,11 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 1074, most imported first.
+Showing 50 of 1075, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 286 files
 - `now` (function) packages/shared/src/clock.ts, 128 files
-- `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 108 files
+- `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 107 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 95 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 87 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 57 files
@@ -21,7 +21,7 @@ Showing 50 of 1074, most imported first.
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 45 files
 - `CODE_KIND` (const) packages/shared/src/types/block.ts, 42 files
 - `Block` (interface) packages/shared/src/types/block.ts, 38 files
-- `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 37 files
+- `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 38 files
 - `newBlockId` (function) packages/shared/src/block-id.ts, 35 files
 - `PrimitiveType` (type) packages/shared/src/types/block.ts, 33 files
 - `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 32 files
@@ -32,15 +32,15 @@ Showing 50 of 1074, most imported first.
 - `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 28 files
 - `SearchQuery` (interface) packages/shared/src/types/search.ts, 28 files
 - `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 27 files
+- `KeptFormula` (type) packages/shared/src/types/formula.ts, 27 files
 - `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 26 files
 - `displayTagName` (function) packages/shared/src/tag-name.ts, 26 files
 - `BlockView` (interface) packages/shared/src/types/view.ts, 25 files
-- `KeptFormula` (type) packages/shared/src/types/formula.ts, 25 files
 - `BlockKind` (type) packages/shared/src/types/block.ts, 24 files
-- `Placement` (interface) packages/shared/src/types/block.ts, 23 files
 - `TEMPLATE_KIND` (const) packages/shared/src/types/block.ts, 23 files
 - `TaskState` (type) packages/shared/src/types/block.ts, 23 files
 - `formatOrgLink` (function) packages/shared/src/org-label.ts, 23 files
+- `Placement` (interface) packages/shared/src/types/block.ts, 22 files
 - `PropertyDefinition` (interface) packages/shared/src/types/block.ts, 21 files
 - `DeviceRemoval` (type) packages/shared/src/types/identity.ts, 20 files
 - `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 20 files
@@ -139,10 +139,10 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2082, most imported first.
+Showing 60 of 2083, most imported first.
 
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 167 files
-- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 164 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 168 files
+- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 165 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 59 files
 - `SessionOpen` (interface) packages/desktop/electron/main/session/context.ts, 19 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files
@@ -204,7 +204,7 @@ Showing 60 of 2082, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2239, most imported first.
+Showing 60 of 2243, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 158 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 64 files
