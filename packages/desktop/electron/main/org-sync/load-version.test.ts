@@ -209,7 +209,7 @@ import { listWholeFolder, readOrgTexts } from '../workspace-folder.js'
 // It moves again without a raise with migration v71 (docs/plans/n4-publish.md, 4.3): `published` on every block, null
 // for every row of the corpus, which names no `:PUBLISHED:`. A load reads the key, and no file written before that
 // build holds it, so a kept index holds what a load builds.
-const RECORDED = { version: 65, digest: 'TO-BE-MEASURED' }
+const RECORDED = { version: 65, digest: '906616010213cda1' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 
