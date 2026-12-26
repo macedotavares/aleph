@@ -49,6 +49,22 @@ export function setPublished(ctx: Ctx, id: string, domain: string | null): void 
   if (changed > 0) ctx.requestOrgSync()
 }
 
+/** Block `id` as the publishing keeper reads it (4.6): its mark's domain, whether it is in the Trash, and its text. Null when no block has the id. */
+export function markOf(db: Database, id: string): { domain: string | null; trashed: boolean; content: string } | null {
+  const row = statement(db, 'SELECT published, content, EXISTS (SELECT 1 FROM trash WHERE block_id = blocks.id) AS trashed FROM blocks WHERE id = ?').get(
+    id,
+  ) as { published: string | null; content: string; trashed: number } | undefined
+  return row === undefined ? null : { domain: publishedDomain(row.published), trashed: row.trashed === 1, content: row.content }
+}
+
+/** The ids among `ids` whose block carries a mark that names a domain, read by id: what a take from another computer may have marked (4.6). */
+export function markedAmong(db: Database, ids: readonly string[]): string[] {
+  const rows = statement(db, 'SELECT id, published FROM blocks WHERE id IN (SELECT value FROM json_each(?)) AND published IS NOT NULL', { raw: true }).all(
+    JSON.stringify(ids),
+  ) as Array<[string, string]>
+  return rows.filter(([, raw]) => publishedDomain(raw) !== null).map(([id]) => id)
+}
+
 /**
  * Every node that carries the mark, by id, with the instance's domain and whether it is in the Trash: the published
  * nodes, whichever computer marked them. A drawer whose value is no domain draws no mark and is left out. Read by the

@@ -28,11 +28,12 @@ export interface NodeKnown {
   /** The call's time, in Unix milliseconds (D13). */
   publishedAt: number
   /**
-   * Whether a write named one of the node's blocks since it was last asked. It
-   * is asked at the start of every unit after the first, and a yes starts the
-   * read again (step 9 wires it to the keeper).
+   * Whether a write named one of the node's blocks since it was last asked.
+   * `walked` says whether the read has reached a block so far, so a node never
+   * published is known by its walk. It is asked at the start of every unit
+   * after the first, and a yes starts the read again (the keeper's `watch`).
    */
-  touched: () => boolean
+  touched: (walked: (id: string) => boolean) => boolean
 }
 
 /** What a read answers. */
@@ -113,6 +114,9 @@ class Reading {
     }
   }
 
+  /** Whether the walk has reached block `id`: the read's own blocks so far. */
+  readonly walked = (id: string): boolean => this.rows.has(id)
+
   /** In the call's public set: one of the walk's blocks, which the walk has all of before the first body, or one the instance holds. */
   private readonly isPublic = (id: string): boolean => this.rows.has(id) || this.known.isPublished(id)
 }
@@ -134,7 +138,7 @@ async function readOnce(getCtx: () => Ctx | null, root: string, known: NodeKnown
       if (db === null) {
         if (!publishable(ctx.db, root)) return 'refused'
         db = ctx.db
-      } else if (ctx.db !== db || known.touched()) return 'again'
+      } else if (ctx.db !== db || known.touched(reading.walked)) return 'again'
       return reading.unit(ctx) ? 'done' : 'more'
     })
     if (outcome === 'done') return { ok: true, value: reading.answer() }

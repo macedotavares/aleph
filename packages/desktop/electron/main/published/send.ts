@@ -39,7 +39,7 @@ import { infoOf } from './account.js'
 import type { PublishClient } from './client.js'
 import type { DeviceKeyHolder } from './device-key.js'
 import { compare, stampedAt, type Compared } from './diff.js'
-import { readNode, type NodeRead } from './plan.js'
+import { readNode, type NodeKnown, type NodeRead } from './plan.js'
 import { blockItem, packRequests, sendRequests, tombstoneItem, type Item, type Refused, type Request } from './requests.js'
 import {
   dropJournal,
@@ -79,8 +79,8 @@ export interface Sender {
   author: PublicKeyHex
   /** The app's clock, in Unix milliseconds. */
   clock: () => number
-  /** Whether a write named one of the node's blocks since it was last asked: the keeper's (step 9). None by default. */
-  touched?: () => boolean
+  /** Whether a write named one of the node's blocks since it was last asked: the keeper's `watch`. None by default. */
+  touched?: NodeKnown['touched']
   /** Whether a device holds a removal this computer knows. The instance's `withheld` says it too. */
   removed?: (device: PublicKeyHex) => boolean
   /** The display name's latest card, which the first write to an instance carries. */
@@ -317,7 +317,9 @@ function itemsOf(root: string, compared: Compared, at: number, receipts: Readonl
   return [...blocks.filter((item) => !isNode(item)), ...compared.gone.map((id) => tombstoneItem(id, at)), ...blocks.filter(isNode)]
 }
 
-const titleOf = (body: PublishedBlock | undefined): string => (body === undefined ? '' : withoutLinksTo(body.content, () => true))
+/** A node's title as Settings names it: its text with every link as its label. */
+export const titleOfText = (content: string): string => withoutLinksTo(content, () => true)
+const titleOf = (body: PublishedBlock | undefined): string => (body === undefined ? '' : titleOfText(body.content))
 
 /** What the instance now holds, which blocks went public with the node, and the node's state, in one transaction of the cache, which also deletes the call's journal row. */
 function keep(

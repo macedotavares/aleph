@@ -16,7 +16,9 @@
 // names the windows whose calls wrote (W1, docs/plans/tabs-and-windows.md):
 // another window lands it once the writes pause. A write with no known
 // window (one finishing after an await, the flusher's own) names none; one
-// taken from another device's log says so (EA13b).
+// taken from another device's log says so (EA13b). A listener in the main
+// process hears each set after the windows (`onChangeSet`): the publishing
+// keeper (docs/plans/n4-publish.md, 4.6).
 
 import { BrowserWindow } from 'electron'
 import type { ChangeSet, LongWriteProgress } from '@aleph/shared'
@@ -59,6 +61,35 @@ let fromDevice = false
 
 /** Whether the window's call running now is your gesture (`isGesture`). */
 let gesturing = true
+
+/** What hears a change set as the windows do: a set the writes made, or null for one that tells them to read everything. */
+type ChangeSetListener = (set: ChangeSet | null) => void
+const listeners = new Set<ChangeSetListener>()
+
+/**
+ * Hears every change set the windows are sent, and `null` each time they are
+ * told to read everything (`sendEverything`): the publishing keeper's way to
+ * know that a published node changed (docs/plans/n4-publish.md, 4.6).
+ * Answers the way to stop hearing. A listener that throws is logged, and no
+ * send stops for it.
+ */
+export function onChangeSet(listener: ChangeSetListener): () => void {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
+
+/** Each listener told of `set`, after the windows were sent it. */
+function tell(set: ChangeSet | null): void {
+  for (const listener of listeners) {
+    try {
+      listener(set)
+    } catch (err) {
+      console.error('[graph-changed] a listener of the change sets failed:', err)
+    }
+  }
+}
 
 /**
  * Runs `fn` as a call from the window `webContentsId`: its writes name it.
@@ -151,7 +182,10 @@ export function sendChangeSet(): void {
   const device = fromDevice
   fromDevice = false
   const body = source?.drain() ?? null
-  if (body !== null) send(device ? { ...body, seq: ++seq, from, device } : { ...body, seq: ++seq, from })
+  if (body === null) return
+  const changes: ChangeSet = device ? { ...body, seq: ++seq, from, device } : { ...body, seq: ++seq, from }
+  send(changes)
+  tell(changes)
 }
 
 /**
@@ -164,6 +198,7 @@ export function sendEverything(): void {
   writers.clear()
   everything = ++seq
   send({ seq, from: [], blocks: [], lists: [], places: [], tags: [], tagNames: [], fields: [], refs: [], queries: [], results: [], related: [], globals: [], all: true })
+  tell(null)
 }
 
 /**

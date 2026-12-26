@@ -45,12 +45,22 @@ export interface Receipt {
   withheld: boolean
 }
 
+const RECEIPT = 'SELECT id, fingerprint, published_at AS publishedAt, device, withheld FROM receipts WHERE domain = ? AND author = ?'
+type ReceiptRow = Omit<Receipt, 'withheld'> & { withheld: number }
+const byId = (rows: readonly ReceiptRow[]): Map<string, Receipt> => new Map(rows.map((row) => [row.id, { ...row, withheld: row.withheld === 1 }]))
+
 export function readReceipts(db: Db, of: Owner): Map<string, Receipt> {
-  const rows = statement(db, 'SELECT id, fingerprint, published_at AS publishedAt, device, withheld FROM receipts WHERE domain = ? AND author = ?').all(
-    of.domain,
-    of.author,
-  ) as Array<Omit<Receipt, 'withheld'> & { withheld: number }>
-  return new Map(rows.map((row) => [row.id, { ...row, withheld: row.withheld === 1 }]))
+  return byId(statement(db, RECEIPT).all(of.domain, of.author) as ReceiptRow[])
+}
+
+/** The receipts at `ids` alone, read by id: a node's, without the rest of what the person published. */
+export function readReceiptsAt(db: Db, of: Owner, ids: readonly string[]): Map<string, Receipt> {
+  return byId(statement(db, `${RECEIPT} AND id IN (SELECT value FROM json_each(?))`).all(of.domain, of.author, JSON.stringify(ids)) as ReceiptRow[])
+}
+
+/** Whether the instance holds `id` for this owner and doesn't withhold it: one look-up by id, for a link a read meets. */
+export function holdsPublished(db: Db, of: Owner, id: string): boolean {
+  return statement(db, 'SELECT 1 FROM receipts WHERE domain = ? AND author = ? AND id = ? AND withheld = 0').get(of.domain, of.author, id) !== undefined
 }
 
 /** Adds each receipt, or replaces the one at its id. */
@@ -84,6 +94,11 @@ export function readMembers(db: Db, root: string): string[] {
 /** Every block that went public with any node, each once. */
 export function readAllMembers(db: Db): string[] {
   return statement(db, 'SELECT DISTINCT id FROM members', { pluck: true }).all() as string[]
+}
+
+/** Every block that went public, with the node it went with: what the keeper holds in memory, read once as it starts. */
+export function readMembership(db: Db): Array<[root: string, id: string]> {
+  return statement(db, 'SELECT root, id FROM members', { raw: true }).all() as Array<[string, string]>
 }
 
 /** The published nodes the block `id` went public with. */
@@ -134,6 +149,16 @@ export function putRoot(db: Db, r: Root): void {
 
 export function setRootState(db: Db, root: string, state: RootState): void {
   statement(db, 'UPDATE roots SET state = ? WHERE root = ?').run(state, root)
+}
+
+/** Marks each of `roots` changed, in one statement whatever their number: what a write that named one of their blocks costs (4.6). */
+export function markChanged(db: Db, roots: readonly string[]): void {
+  statement(db, "UPDATE roots SET state = 'changed' WHERE root IN (SELECT value FROM json_each(?))").run(JSON.stringify(roots))
+}
+
+/** What a read of the node found: its state against the instance, its title, and when it was read. */
+export function settleRoot(db: Db, root: string, found: { state: RootState; title: string; checkedAt: number }): void {
+  statement(db, 'UPDATE roots SET state = ?, title = ?, checked_at = ? WHERE root = ?').run(found.state, found.title, found.checkedAt, root)
 }
 
 /** Forgets the node and which blocks went public with it. */
