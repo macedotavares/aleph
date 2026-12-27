@@ -69,9 +69,9 @@ Showing 40 of 140, most imported first.
 - `flattenOrgLabel` (function) packages/org/src/links.ts, 20 files
 - `HOME_FILE` (const) packages/org/src/folder.ts, 11 files
 - `OrgBlock` (interface) packages/org/src/types.ts, 11 files
+- `joinFolder` (function) packages/org/src/folder.ts, 11 files
 - `namedByLayout` (function) packages/org/src/folder.ts, 11 files
 - `ANCHOR_IDS` (const) packages/org/src/types.ts, 10 files
-- `joinFolder` (function) packages/org/src/folder.ts, 10 files
 - `indexToKey` (function) packages/org/src/position.ts, 9 files
 - `parsePlacementLine` (function) packages/org/src/links.ts, 8 files
 - `SerializeData` (interface) packages/org/src/serialize-types.ts, 6 files
@@ -139,7 +139,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2096, most imported first.
+Showing 60 of 2095, most imported first.
 
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 169 files
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 165 files
@@ -191,6 +191,7 @@ Showing 60 of 2096, most imported first.
 - `blocksAtOrBelow` (function) packages/desktop/electron/main/services/tag-lineage.ts, 8 files
 - `fieldCountSql` (const) packages/desktop/electron/main/services/node-places.ts, 8 files
 - `getTagContainer` (function) packages/desktop/electron/main/services/tag-blocks.ts, 8 files
+- `renderFolder` (function) packages/desktop/electron/main/org-sync/sync.ts, 8 files
 - `runSteps` (function) packages/desktop/electron/main/services/write-line.ts, 8 files
 - `settleCalendarTags` (function) packages/desktop/electron/main/services/calendar-tags.ts, 8 files
 - `soleLinkTarget` (function) packages/desktop/electron/main/services/canonical.ts, 8 files
@@ -200,7 +201,6 @@ Showing 60 of 2096, most imported first.
 - `completeRows` (function) packages/desktop/electron/main/services/complete-rows.ts, 7 files
 - `extractInlineLinkTargets` (function) packages/desktop/electron/main/services/graph-links.ts, 7 files
 - `openDatabase` (function) packages/desktop/electron/main/db/index.ts, 7 files
-- `reconcileLibraryFilingOf` (function) packages/desktop/electron/main/services/library-filing.ts, 7 files
 
 ## packages/desktop/src
 

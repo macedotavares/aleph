@@ -23,6 +23,7 @@ import { rebuildHere, type RebuildBehind, type RebuildJob } from './rebuild-behi
 import { createBlock, updateBlock } from './services/block-edits.js'
 import { asWindow } from './ipc/graph-changed.js'
 import { positionAfterLast } from './services/positions.js'
+import { trashBlock } from './services/trash.js'
 import { workspaceIndexDir } from './workspace-index.js'
 import { readTrashFile } from './workspace-trash.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
@@ -233,6 +234,85 @@ describe('a row taken from another computer just before the swap (#2031)', () =>
       other.close()
       db.close()
     }
+  }, 60_000)
+})
+
+describe('an edit made just before the swap, while another app is half way through a file (#2076)', () => {
+  const content = (s: WorkspaceSession, id: string) => present(s.getCtx()).db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id)
+  const under = (s: WorkspaceSession, id: string, parent: string) =>
+    present(s.getCtx()).db.prepare('SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(id, parent) === 1
+  const trashed = (s: WorkspaceSession, id: string) => present(s.getCtx()).db.prepare('SELECT 1 FROM trash WHERE block_id = ?').pluck().get(id) === 1
+
+  /** A session that writes the files, over an index another load built, its rebuild held until `go`. */
+  function serving(): { s: WorkspaceSession; go: () => void } {
+    builtByAnotherLoad()
+    const build = heldBuild()
+    const s = createWorkspaceSession(join(root, 'app'), 'build-2', undefined, undefined, undefined, null, undefined, build.start)
+    session = s
+    s.open(status())
+    expect(s.writesFiles()).toBe(true)
+    return { s, go: build.go }
+  }
+
+  /** The rebuild let go, and its swap waited for. */
+  async function swapped(s: WorkspaceSession, go: () => void): Promise<void> {
+    const kept = present(s.getCtx()).db
+    go()
+    await waitUntil(() => present(s.getCtx()).db !== kept)
+  }
+
+  /** The session closed, and the workspace opened again. */
+  function reopened(s: WorkspaceSession): WorkspaceSession {
+    s.close()
+    const next = createWorkspaceSession(join(root, 'app'), 'build-2', undefined, undefined, undefined, null, undefined, heldBuild().start)
+    session = next
+    next.open(status())
+    return next
+  }
+
+  it('stays on screen, reaches the files once the other app finishes, and is there after a reopen', async () => {
+    const { s, go } = serving()
+    await watchArmed(folder)
+    // Another app is half way through a line: no save lands over it.
+    const whole = readFileSync(home, 'utf8')
+    writeFileSync(home, `${whole}*** Half a li`)
+    updateBlock(present(s.getCtx()), NOTE, 'Edited just before the swap', null)
+    await swapped(s, go)
+    expect(content(s, NOTE), 'on screen after the swap').toBe('Edited just before the swap')
+    expect(readFileSync(home, 'utf8'), 'the half line, as the other app left it').toBe(`${whole}*** Half a li`)
+    // The other app finishes its line: the save lands beside it.
+    writeFileSync(home, `${whole}*** Half a line, finished\n`)
+    await waitUntil(() => readFileSync(home, 'utf8').includes('Edited just before the swap'), 10_000)
+    expect(readFileSync(home, 'utf8')).toContain('Half a line, finished')
+    expect(content(reopened(s), NOTE), 'after a reopen').toBe('Edited just before the swap')
+  }, 60_000)
+
+  it('carries a row made and a row trashed in that moment too', async () => {
+    const { s, go } = serving()
+    const ctx = () => present(s.getCtx())
+    await watchArmed(folder)
+    // A row a first save writes, to trash later.
+    const old = createBlock(ctx(), 'A row to trash', null, NOTE, positionAfterLast(ctx().db, NOTE)).block.id
+    await waitUntil(() => readFileSync(home, 'utf8').includes('A row to trash'), 10_000)
+    const whole = readFileSync(home, 'utf8')
+    writeFileSync(home, `${whole}*** Half a li`)
+    updateBlock(ctx(), NOTE, 'Edited just before the swap', null)
+    const row = createBlock(ctx(), 'A row made just before the swap', null, NOTE, positionAfterLast(ctx().db, NOTE)).block.id
+    trashBlock(ctx(), old)
+    await swapped(s, go)
+    expect(content(s, NOTE), 'the edit, on screen after the swap').toBe('Edited just before the swap')
+    expect(under(s, row, NOTE), 'the row made, on screen after the swap').toBe(true)
+    expect(trashed(s, old), 'the row trashed, in the Trash after the swap').toBe(true)
+    writeFileSync(home, `${whole}*** Half a line, finished\n`)
+    await waitUntil(() => readFileSync(home, 'utf8').includes('A row made just before the swap'), 10_000)
+    const file = readFileSync(home, 'utf8')
+    expect(file).toContain('Edited just before the swap')
+    expect(file).toContain('Half a line, finished')
+    expect(file).not.toContain('A row to trash')
+    const next = reopened(s)
+    expect(content(next, NOTE), 'the edit, after a reopen').toBe('Edited just before the swap')
+    expect(under(next, row, NOTE), 'the row made, after a reopen').toBe(true)
+    expect(trashed(next, old), 'the row trashed, after a reopen').toBe(true)
   }, 60_000)
 })
 
