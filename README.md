@@ -1,5 +1,7 @@
 # Aleph
 
+Aleph is a free, open-source outliner that keeps your notes as plain text files on your own computer. Its website, [alephweb.org](https://alephweb.org), shows [what it does](https://alephweb.org/features), [what changed in each release](https://alephweb.org/changelog) and [what comes next](https://alephweb.org/roadmap).
+
 ## Download
 
 Aleph runs on Macs with Apple silicon, on Windows 10 and 11 (x64), and on Linux (x64 and arm64). Every release is on the [releases page](https://github.com/macedotavares/aleph/releases). Once installed, Aleph updates itself: when a new release has downloaded, a Restart to update button appears at the right end of the title bar.
