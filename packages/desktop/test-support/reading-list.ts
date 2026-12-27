@@ -41,7 +41,7 @@ export const DAY_ROW = id(5, 1)
 /** The node of 2,000 rows: 50 sections of 39 rows each. */
 export const BIG = id(6, 1)
 
-const TITLES = [
+export const TITLES = [
   'The Salt Road',
   'A Map of Small Rivers',
   'Winter Orchard',

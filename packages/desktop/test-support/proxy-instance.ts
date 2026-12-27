@@ -1,0 +1,68 @@
+// A server between a test and a scratch instance (the N5 plan's step 4): it
+// forwards each GET, counts the requests by path, and lets the test change an
+// answer on its way, as an instance that lies would. The documents the
+// instance signed name the instance's own domain, which differs from the
+// proxy's.
+
+import { once } from 'node:events'
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import type { ScratchInstance } from './scratch-instance.js'
+
+/** Answers what goes on in place of `json`, the answer to a GET of `path`. */
+type Tamper = (path: string, json: unknown) => unknown
+
+export interface ProxyInstance {
+  domain: string
+  origin: string
+  /** How many requests each path had, without its query. A test clears it to count again. */
+  counts: Map<string, number>
+  /** Changes each JSON answer from now on, or null to pass them on as they are. */
+  tamper: Tamper | null
+  stop(): Promise<void>
+}
+
+/** The answer's text, changed by `tamper` when it is JSON. */
+function changed(text: string, type: string, path: string, tamper: Tamper | null): string {
+  return tamper === null || !type.includes('json') ? text : JSON.stringify(tamper(path, JSON.parse(text)))
+}
+
+async function forward(request: IncomingMessage, response: ServerResponse, to: string, proxy: ProxyInstance): Promise<void> {
+  if (request.method !== 'GET') {
+    response.writeHead(405).end()
+    return
+  }
+  const url = request.url ?? '/'
+  const path = new URL(url, proxy.origin).pathname
+  proxy.counts.set(path, (proxy.counts.get(path) ?? 0) + 1)
+  const answer = await fetch(`${to}${url}`, { redirect: 'manual', headers: { accept: request.headers.accept ?? '*/*' } })
+  const type = answer.headers.get('content-type') ?? ''
+  const location = answer.headers.get('location')
+  const body = changed(await answer.text(), type, path, proxy.tamper)
+  response.writeHead(answer.status, { 'content-type': type, ...(location === null ? {} : { location }) }).end(body)
+}
+
+/** A proxy of `instance` on a free port of this computer. Its caller stops it, with `stop`. */
+export async function startProxyInstance(instance: Pick<ScratchInstance, 'origin'>): Promise<ProxyInstance> {
+  const server = createServer((request, response) => {
+    // why: an instance that is halted answers nothing, so the proxy drops the connection and its caller reads `unreachable`.
+    forward(request, response, instance.origin, proxy).catch(() => response.destroy())
+  })
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const { port } = server.address() as AddressInfo
+  const proxy: ProxyInstance = {
+    domain: `localhost:${port}`,
+    origin: `http://localhost:${port}`,
+    counts: new Map(),
+    tamper: null,
+    async stop(): Promise<void> {
+      if (!server.listening) return
+      const closed = once(server, 'close')
+      server.close()
+      server.closeAllConnections()
+      await closed
+    },
+  }
+  return proxy
+}
