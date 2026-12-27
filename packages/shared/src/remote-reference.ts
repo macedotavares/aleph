@@ -136,7 +136,8 @@ export function withReferenceName(content: string, reference: RemoteReference, n
 
 // --- the author's text -------------------------------------------------------
 
-const LINE_BREAKS = /\r\n|[\n\v\f\r\u0085\u2028\u2029]/gu
+/** Line breaks and tabs, each of which becomes a space, so the words on either side stay apart. */
+const LINE_BREAKS = /\r\n|[\n\t\v\f\r\u0085\u2028\u2029]/gu
 /** Control characters, and the characters that turn the reading direction over (U+202A to U+202E, U+2066 to U+2069). */
 const HIDDEN = /[\p{Cc}\u202A-\u202E\u2066-\u2069]/gu
 

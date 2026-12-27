@@ -187,6 +187,7 @@ describe("a text of another person's", () => {
   it('is one line with nothing that hides or turns it over', () => {
     expect(remoteText('one\r\ntwo\nthree\u2028four\u0085five', 100)).toBe('one two three four five')
     expect(remoteText(`a\u0000b\u001bc${OVERRIDES}d`, 100)).toBe('abcd')
+    expect(remoteText('Ana\tBea', 100)).toBe('Ana Bea')
   })
 
   it('is cut by characters, with … after a cut alone', () => {
