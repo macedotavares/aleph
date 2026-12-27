@@ -26,7 +26,7 @@ import type { Database } from 'better-sqlite3'
 import { appendFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { HOME_FILE, namedByLayout } from '@aleph/org'
-import { hostTimeZone, settingsEqual, type AssetCleanupHold, type OpeningProgress, type UnreadFile, type WorkspaceStatus, present, now, nowDate } from '@aleph/shared'
+import { settingsEqual, type AssetCleanupHold, type OpeningProgress, type UnreadFile, type WorkspaceStatus, present, now, nowDate } from '@aleph/shared'
 import { loadBroadcast, loadFiles } from './org-sync/load-files.js'
 import { type BehindEntry } from './services/labels-behind.js'
 import { applyLibraryView } from './services/views.js'
@@ -37,9 +37,10 @@ import { notifyGraphChanged, sendEverything, setChangeSource } from './ipc/graph
 import { joinWaiting } from './document/document.js'
 import { deviceIdentity, thisComputerWord } from './document/device.js'
 import { listDevices } from './document/role.js'
-import { fileZone, homeTimeZone, keepSettingsIn, recordNumbers, settingsFromIndex, writeSettingsToIndex } from './workspace-settings.js'
+import { homeTimeZone, keepSettingsIn, recordNumbers, settingsFromIndex, writeSettingsToIndex } from './workspace-settings.js'
 import { acquireWorkspaceLock } from './workspace-lock.js'
-import { keptIndexZone, openWorkspaceIndex, rebuildNeeded } from './open-workspace.js'
+import { launchZone } from './launch-zone.js'
+import { openWorkspaceIndex, rebuildNeeded } from './open-workspace.js'
 import { owedWaiting, startOwedSettle } from './open-settle.js'
 import { type BaseWait, baseComing, baseWaitLimit, openedBoth, startBaseWait } from './base-wait.js'
 import { writeStartupError } from './startup-log.js'
@@ -517,9 +518,9 @@ export function createWorkspaceSession(
     const dir = workspaceIndexDir(appDataDir, folder)
     // The zone the files write every time in, wherever the Mac is
     // (docs/plans/home-time-zone.md). An index read in another is read again.
-    // Read without a write: the file's, else the kept index's, else the Mac's.
+    // Read without a write: the file's, else the kept index's, else the Mac's (`launch-zone.ts`).
     // A folder recording none has it recorded once the index keeps the settings.
-    const zone = fileZone(folder) ?? keptIndexZone(dir) ?? hostTimeZone()
+    const zone = launchZone(folder, dir)
 
     // What the jobs process's open found, when this is its continuation.
     const builtByJob = jobOpened

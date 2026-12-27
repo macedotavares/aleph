@@ -40,7 +40,8 @@
 // create` takes a lock beside its output. A write is skipped when its refs
 // are the month's bundle's already, and while that bundle holds versions
 // the repo couldn't read in: writing over it would lose them. What waits
-// for a bundle kept online only is `./bundle-record.ts`'s to say (#1421).
+// for a bundle kept online only is `./bundle-record.ts`'s to say (#1421), and
+// so is the list, in the repo, of those an earlier session read in (#1423).
 //
 // With other computers in the folder (EA13c, docs/plans/ea13-devices-in-sync.md,
 // §10), one History: the computer that writes the files commits the
@@ -63,10 +64,9 @@ import {
   scanFile,
 } from '@aleph/org'
 import { blobId } from '../org-file-state.js'
-import { SETTINGS_DIR } from '../workspace-settings.js'
-import { whereFileIs, writeWhole, type FolderChanges, type FolderTexts } from '../workspace-folder.js'
+import { writeWhole, type FolderChanges, type FolderTexts, type OrgFileStamp } from '../workspace-folder.js'
 import { createGit, type Git } from './git.js'
-import { bundleMayBeWritten, bundlesArrived, bundlesWait, newBundles, sameStamp, type BundleRecord } from './bundle-record.js'
+import { bundleCommits, bundleMayBeWritten, bundlesArrived, bundlesWait, builtStamp, keepBundleList, listedBundles, monthBundle, newBundles, sameStamp, type BundleRecord } from './bundle-record.js'
 import { parseBatch, runVersionScan, scanVersion, type ScanCall, type ScanFile, type Scanned } from './version-scan.js'
 import type { HistoryEntry, HistoryPort } from '../services/context.js'
 
@@ -96,19 +96,9 @@ const BUILD = {
  * close commits reads its own texts.
  */
 const TEXT = { background: 'history-background', close: 'history-close' }
-import { hostTimeZone, wallTime, type HistoryWriter, present, now } from '@aleph/shared'
+import { hostTimeZone, type HistoryWriter, present, now } from '@aleph/shared'
 export type { HistoryWriter }
-
-/** The workspace folder's copy of its history: a bundle a month. */
-export function historyBundleDir(workspaceDir: string): string {
-  return join(workspaceDir, SETTINGS_DIR, 'history')
-}
-
-/** The bundle a write at `ms` builds: its month's, in `zone`. */
-export function monthBundle(ms: number, zone: string): string {
-  const { y, m } = wallTime(ms, zone)
-  return `${y}-${String(m).padStart(2, '0')}.bundle`
-}
+export { historyBundleDir, monthBundle } from './bundle-record.js'
 
 export interface HistoryOptions {
   /** The bundled git. */
@@ -274,6 +264,8 @@ export class WorkspaceHistory implements HistoryPort {
   private closed = false
   /** The folder's bundles as last read in or written, by name; null until they are read in. */
   private bundled: BundleRecord | null = null
+  /** The list an earlier session left has yet to be held against the repo: once a session, past the open (#1423). */
+  private listed = false
   /** A version was given up, since the folder's own have yet to come (`headToFollow`). */
   private gaveUp = false
   private bundleTimer: NodeJS.Timeout | null = null
@@ -323,7 +315,9 @@ export class WorkspaceHistory implements HistoryPort {
       return null
     }
     const history = new WorkspaceHistory(git, opts)
+    if (opts.bundles !== undefined) history.bundled = listedBundles(repo, opts.bundles)
     if (opts.bundles !== undefined && opts.bundlesRead !== true) history.fromBundle = history.driveSync(history.readBundles(opts.bundles))
+    history.listed = true
     return history
   }
 
@@ -908,13 +902,15 @@ export class WorkspaceHistory implements HistoryPort {
 
   /**
    * Read in the folder's bundles, in name order, each one new to this
-   * session or changed since (another Mac's write). One that fails is read
+   * computer or changed since (another Mac's write). One that fails is read
    * again once one before it comes in, which may hold what it needs; until
    * one is read, it is never written over. One kept online only is asked for
    * and left (`bundle-record.ts`). Returns whether the branch moved.
    */
   private *readBundles(dir: string): Generator<GitCall, boolean, string> {
     const bundled: BundleRecord = (this.bundled ??= new Map())
+    if (this.listed && bundled.size > 0 && !(yield* this.reaches(bundleCommits(bundled)))) bundled.clear()
+    this.listed = false
     const found = newBundles(dir, bundled)
     // A repo with no version takes them all together: a month without those before it would be a line of its own.
     if (found.length > 0 && bundlesWait(bundled) && (yield branchHead()).trim() === '') return false
@@ -932,6 +928,7 @@ export class WorkspaceHistory implements HistoryPort {
         console.error(`[history] ${name} in the folder’s copy of the history could not be read in; it is not written over:`, err)
       }
     }
+    if (readIn) keepBundleList(join(this.opts.dir, HISTORY_REPO), bundled)
     return moved
   }
 
@@ -1016,21 +1013,22 @@ export class WorkspaceHistory implements HistoryPort {
     // Left by a write that was stopped before it could let it go.
     rmSync(`${build}.lock`, { force: true })
     yield { args: ['bundle', 'create', '--quiet', build, '--all', ...[...before].map(c => `^${c}`)] }
-    let moved = false
+    let stamp: OrgFileStamp | null = null
     try {
       // A background write close overtook leaves close's in place (`drive`
       // stops at the move), and a hand-over whose tenure ended leaves the
       // next writer's. Nor does one land over a bundle gone online only as it was built.
       if (land() && bundleMayBeWritten(dir, bundled, name)) {
+        const built = builtStamp(build)
         yield { move: { from: build, to: path } }
-        moved = true
+        stamp = built
       }
     } finally {
       rmSync(build, { force: true })
     }
-    if (!moved) return
-    const landed = whereFileIs(path)
-    if (landed.kind === 'here') bundled.set(name, { refs, stamp: landed.stamp, read: true })
+    if (stamp === null) return
+    bundled.set(name, { refs, stamp, read: true })
+    keepBundleList(join(this.opts.dir, HISTORY_REPO), bundled)
     yield* this.nameBundled()
   }
 

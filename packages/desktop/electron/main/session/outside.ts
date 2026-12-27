@@ -228,10 +228,10 @@ export function installOutside(s: SessionOpen): void {
       s.keepFound(taken)
       if (!s.role.writing) caughtUp(taken)
     }
-    const trash = readTrashFile(s.folder)
+    const trash = readTrashFile(s.folder, trashRecord(s.db))
     let trashTaken: string | undefined
     if (trash.kind === 'text' && !trashFileStands(trashRecord(s.db), trash) && namedTrash(trash.sha256)) {
-      recordFile(s.db, TRASH_FILE, trash.sha256, clockNow())
+      recordFile(s.db, TRASH_FILE, trash.sha256, clockNow(), trash.stamp)
       trashTaken = trash.sha256
     }
     // A computer that doesn't write the files names nothing (`wrote`).

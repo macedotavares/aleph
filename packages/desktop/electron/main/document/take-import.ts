@@ -24,10 +24,7 @@ import { readUnheard, type UnheardRecords } from './log-read.js'
 import { askAway } from '../workspace-folder.js'
 import { loro, type Loro } from './loro.js'
 import type { SettingsRow } from './reader.js'
-import { BucketStore, DOCUMENT_DB, type Heard } from './store.js'
-
-/** The record's key in the document's meta: a take imported and not yet applied. */
-export const TAKING_META = 'taking'
+import { BucketStore, DOCUMENT_DB, TAKING_META, type Heard } from './store.js'
 
 /** What the import left to apply, as `TAKING_META` keeps it (JSON). */
 export interface TakingRecord {

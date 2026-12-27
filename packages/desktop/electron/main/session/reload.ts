@@ -30,7 +30,7 @@ import { LOAD_STAMP } from '../org-sync/load-version.js'
 import { readIndexZone, readOrgFileRecords, recordFound, type OrgFileRecord } from '../org-file-state.js'
 import { awayFromRebuild } from '../rebuild-files.js'
 import { askAway, listWholeFolder, readOrgTexts, stampsOf, withChanges, type FolderListing } from '../workspace-folder.js'
-import { recordFile } from '../workspace-files.js'
+import { recordFile, type FoundText } from '../workspace-files.js'
 import { TRASH_FILE, readTrashFile, trashFileStands, trashRecord, trashToLoad } from '../workspace-trash.js'
 import { renderTrash, type Carried } from '../org-sync/trash-render.js'
 import { type SessionOpen, type ReloadResult, Stale, conflictNote, recordedBlobs, type Found } from './context.js'
@@ -326,7 +326,7 @@ export function installReload(s: SessionOpen): void {
       // the next save writes the index's trash over it. Left on Aleph's last
       // write, the record called every later write another writer's and
       // refused it until the next open (2026-11-22, a trash by `pnpm backlog`).
-      if (trashTaken !== null && trashRecord(s.db)?.sha256 !== trashTaken) recordFile(s.db, TRASH_FILE, trashTaken, clockNow())
+      if (trashTaken !== null && trashRecord(s.db)?.sha256 !== trashTaken.sha256) recordFile(s.db, TRASH_FILE, trashTaken.sha256, clockNow(), trashTaken.stamp)
       trashTaken = null
       // The writer holds each from the text its last save wrote, before the copy moves (EA15b part 4, E50):
       // read here where the reload did not, since the jobs process's part held it (decision 17).
@@ -590,10 +590,10 @@ export function installReload(s: SessionOpen): void {
   }
 
   /**
-   * The hash of the trash file the last reload took in from the folder, for
+   * The trash file the last reload took in from the folder, for
    * its landing to record (`landReload`): null when it loaded its own.
    */
-  let trashTaken: string | null = null
+  let trashTaken: Extract<FoundText, { kind: 'text' }> | null = null
 
   /**
    * The trash file a reload loads (EA4): the session's own when a save is
@@ -610,7 +610,7 @@ export function installReload(s: SessionOpen): void {
     }
     // The folder's file, or this Mac's entries joined to it: the reload
     // takes it in, and its landing records it (`trashTaken`).
-    trashTaken = found.kind === 'text' ? found.sha256 : null
+    trashTaken = found.kind === 'text' ? found : null
     return trashToLoad(found, record, own)
   }
 

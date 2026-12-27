@@ -14,6 +14,7 @@ import { renderTrash } from '../electron/main/org-sync/trash-render.js'
 import type { WorkspaceTexts } from '../electron/main/org-sync/reload-types.js'
 import { droppedBy, readLocalState } from '../electron/main/local-state.js'
 import { nameDropped } from '../electron/main/document/triggers.js'
+import { namedWhileWaiting } from '../electron/main/document/unplaced.js'
 import { throughFolder } from '../electron/main/org-sync/test-support.js'
 import type { Ctx } from '../electron/main/services/context.js'
 import { WorkspaceDocument } from '../electron/main/document/document.js'
@@ -216,7 +217,7 @@ export function rebuiltFrom(
   d.doc.flush()
   d.ctx = { ...d.ctx, db }
   d.doc.reopened(db, intoIndex)
-  nameDropped(db, droppedBy(db, was, written))
+  nameDropped(db, namedWhileWaiting(d.doc.store, droppedBy(db, was, written)))
   old.close()
   settled(d)
 }

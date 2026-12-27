@@ -20,6 +20,7 @@ import { formulaNodesOf, withFormulas, withLists } from './snapshot-formulas.js'
 import { loadGuesses, saveGuesses } from './snapshot-code.js'
 import { inlineNodesOf, withInline } from './snapshot-inline.js'
 import { cardListsOf, withCards, type CardList, type CardsWorked } from './snapshot-cards.js'
+import type { SnapshotWritten } from './snapshot-record.js'
 import { withWeb, type SnapshotWeb } from './snapshot-web.js'
 import {
   computedAsks,
@@ -86,21 +87,21 @@ export type SnapshotRequest =
 export interface SnapshotReply {
   id: number
   built?: SnapshotBuilt | null
-  written?: boolean
+  written?: SnapshotWritten | null
   error?: string
 }
 
 export interface SnapshotBuilds {
   /** Build the snapshot from the index as the last save left it; null with no record, or a write since. */
   build(): Promise<SnapshotBuilt | null>
-  /** Write the snapshot last built, its search nodes holding `results`, its lists `filters` and what the keeper `worked` out, run on the file `sha`, with what it carries of the `web`. */
+  /** Write the snapshot last built, its search nodes holding `results`, its lists `filters` and what the keeper `worked` out, run on the file `sha`, with what it carries of the `web`: what the index records of the file, null when no snapshot was written. */
   write(
     results: ReadonlyMap<string, readonly string[]>,
     sha: string,
     web: Readonly<SnapshotWeb>,
     filters?: ReadonlyMap<string, SnapshotFilter>,
     worked?: SnapshotWorked,
-  ): Promise<void>
+  ): Promise<SnapshotWritten | null>
   /** The index was built again. */
   reopened(): void
   stop(): void
@@ -170,26 +171,26 @@ export class SnapshotBuilder {
     }
   }
 
-  /** The snapshot built last, written with `results`, what the keeper worked out, its Cards lists' cards, the sites' icons and the cards' pages; nothing without one. */
+  /** The snapshot built last, written with `results`, what the keeper worked out, its Cards lists' cards, the sites' icons and the cards' pages; nothing without one. What the index records of the file (#1423), null when none was written. */
   write(
     results: ReadonlyMap<string, readonly string[]>,
     sha: string,
     web: Readonly<SnapshotWeb> = {},
     filters: ReadonlyMap<string, SnapshotFilter> = new Map(),
     worked: SnapshotWorked = NOTHING_WORKED,
-  ): void {
+  ): SnapshotWritten | null {
     if (this.stopped !== null) {
       writeSnapshotStopped(this.folder, this.stopped)
       this.stopped = null
-      return
+      return null
     }
     const snapshot = this.built
     this.built = null
-    if (snapshot === null) return
+    if (snapshot === null) return null
     const listed = withResults(snapshot, results, sha, filters, this.filtered)
     const formulas = withLists(withFormulas(listed, worked.formulas), worked.lists ?? new Map())
     const written = withComputed(withInline(formulas, worked.inline), this.computed, worked.computed)
-    writeSnapshot(this.folder, withWeb(withCards(written, worked.cards ?? new Map()), web))
+    return writeSnapshot(this.folder, withWeb(withCards(written, worked.cards ?? new Map()), web))
   }
 }
 
@@ -201,9 +202,7 @@ export function snapshotsHere(folder: string, db: () => Database | null, appData
       const open = db()
       return open === null ? null : builder.build(open)
     },
-    write: async (results, sha, web, filters, worked) => {
-      builder.write(results, sha, web, filters, worked)
-    },
+    write: async (results, sha, web, filters, worked) => builder.write(results, sha, web, filters, worked),
     reopened: () => {},
     stop: () => {},
   }
@@ -251,6 +250,7 @@ export function startSnapshotThread(options: {
         cards: [...(worked.cards ?? [])],
       }))
       if (reply?.error !== undefined) throw new Error(reply.error)
+      return reply?.written ?? null
     },
     reopened() {
       thread.post({ type: 'reopen' } satisfies SnapshotRequest)

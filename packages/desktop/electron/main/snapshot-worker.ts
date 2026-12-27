@@ -33,14 +33,14 @@ port.on('message', (message: SnapshotRequest) => {
       break
     case 'write':
       try {
-        builder.write(new Map(message.results), message.sha, message.web, new Map(message.filters), {
+        const written = builder.write(new Map(message.results), message.sha, message.web, new Map(message.filters), {
           formulas: new Map(message.formulas),
           inline: new Map(message.inline),
           computed: message.computed,
           lists: new Map(message.lists),
           cards: new Map(message.cards),
         })
-        reply({ id: message.id, written: true })
+        reply({ id: message.id, written })
       } catch (err) {
         // why: the error goes back in the reply, and the main process throws it there.
         reply({ id: message.id, error: err instanceof Error ? err.message : String(err) })

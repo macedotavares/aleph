@@ -15,13 +15,31 @@
 //
 // A bundle a service Aleph can't ask keeps (Nextcloud, ownCloud) may never
 // come, so an earlier month's holds nothing back.
+//
+// The bundles read in or written are listed in the repo they went into, with
+// each one's refs, size and time (#1423), so a new session runs no git for
+// those as listed, and one gone online only since is as this session's own.
+// The list is derived: without one that reads, every bundle is read in once.
+// It says nothing of a bundle that changed since, here or online only.
 
-import { readdirSync } from 'node:fs'
+import { readFileSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { ONLINE_ONLY_CODE, placeholderByCode, placeholderOfEntry } from '@aleph/shared'
+import { ONLINE_ONLY_CODE, placeholderByCode, placeholderOfEntry, wallTime } from '@aleph/shared'
 import { askAway, whereFileIs, type OrgFileStamp } from '../workspace-folder.js'
+import { SETTINGS_DIR } from '../workspace-settings.js'
 
-/** A month's bundle as this session last read it in or wrote it. */
+/** The workspace folder's copy of its history: a bundle a month. */
+export function historyBundleDir(workspaceDir: string): string {
+  return join(workspaceDir, SETTINGS_DIR, 'history')
+}
+
+/** The bundle a write at `ms` builds: its month's, in `zone`. */
+export function monthBundle(ms: number, zone: string): string {
+  const { y, m } = wallTime(ms, zone)
+  return `${y}-${String(m).padStart(2, '0')}.bundle`
+}
+
+/** A month's bundle as this computer last read it in or wrote it. */
 interface Bundled {
   /** Its refs, a `<commit> <ref>` line each, sorted. */
   refs: string
@@ -49,6 +67,67 @@ export function historyBundles(dir: string): string[] {
     return []
   }
   return [...new Set(names.map((name) => placeholderOfEntry(name)?.name ?? name))].filter((name) => BUNDLE_NAME.test(name)).sort()
+}
+
+/** The list's name in the repo, beside git's own files, none of which is called so. */
+const BUNDLE_LIST = 'aleph-bundles.json'
+
+/** A bundle as the list holds it: its refs a line each, as `Bundled`'s, and its file's size and time. */
+interface Listed {
+  refs: string
+  size: number
+  mtimeMs: number
+}
+
+function isListed(raw: unknown): raw is Listed {
+  const b = raw as Partial<Listed> | null
+  return typeof b === 'object' && b !== null && typeof b.refs === 'string' && typeof b.size === 'number' && typeof b.mtimeMs === 'number'
+}
+
+/**
+ * The bundles of `dir` that the repo at `repo` lists as read in and that
+ * nothing says have changed: at the size and time listed, or under a
+ * placeholder, which tells neither. Any other is as one never seen.
+ */
+export function listedBundles(repo: string, dir: string): BundleRecord {
+  const record: BundleRecord = new Map()
+  try {
+    for (const [name, listed] of Object.entries(JSON.parse(readFileSync(join(repo, BUNDLE_LIST), 'utf8')) as Record<string, unknown>)) {
+      if (!BUNDLE_NAME.test(name) || !isListed(listed)) continue
+      const stamp = { size: listed.size, mtimeMs: listed.mtimeMs }
+      const place = whereFileIs(join(dir, name), stamp)
+      if (place.kind === 'here' ? place.asRecorded === true : place.kind === 'away' && place.stamp === null)
+        record.set(name, { refs: listed.refs, stamp, read: true })
+    }
+  } catch {
+    // why: a repo from before the list has none, and one that doesn't read vouches for nothing: every bundle is read in, once.
+    record.clear()
+  }
+  return record
+}
+
+/** Keep the list of the bundles in `record` whose versions the repo at `repo` holds, over the last one. */
+export function keepBundleList(repo: string, record: BundleRecord): void {
+  const list: Record<string, Listed> = {}
+  for (const [name, { refs, stamp, read }] of record) if (read && stamp !== null) list[name] = { refs, size: stamp.size, mtimeMs: stamp.mtimeMs }
+  const file = join(repo, BUNDLE_LIST)
+  try {
+    writeFileSync(`${file}.tmp`, `${JSON.stringify(list)}\n`)
+    renameSync(`${file}.tmp`, file)
+  } catch (err) {
+    console.error('[history] the list of the folder’s bundles was not kept; the next session reads them in again:', err)
+  }
+}
+
+/** The commits the refs of the bundles in `record` name. */
+export function bundleCommits(record: BundleRecord): string[] {
+  return [...record.values()].flatMap(({ refs }) => (refs === '' ? [] : refs.split('\n').map((line) => line.slice(0, line.indexOf(' ')))))
+}
+
+/** The size and time of the bundle built at `file`, which a rename into the folder keeps: read off the folder after it, they could be another computer's bundle's. */
+export function builtStamp(file: string): OrgFileStamp {
+  const { size, mtimeMs } = statSync(file)
+  return { size, mtimeMs }
 }
 
 /** Whether two looks found the same file. */

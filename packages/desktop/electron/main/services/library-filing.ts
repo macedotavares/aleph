@@ -42,7 +42,7 @@ import { isCalendarBlock } from './calendar-blocks.js'
 import { isSchemaBlock } from './schema-blocks.js'
 import { positionAfterLast } from './positions.js'
 import { statement } from '../db/statements.js'
-import { belowAlone, everyFieldBelowArm, fieldCount, FIELD_HOLDERS_SQL, hasRowSql, homeless, inFieldSql, ownFieldsBelowArm, rowsBelowArm } from './node-places.js'
+import { belowAlone, everyFieldBelowArm, fieldCount, FIELD_HOLDERS_SQL, homeless, ownFieldsBelowArm, rowsBelowArm, standingNowhere } from './node-places.js'
 import { notCode } from './code-blocks.js'
 import { soleFilePath } from './asset-links.js'
 
@@ -945,15 +945,7 @@ export function fileUnderNothing(db: Database, blockId: string): boolean {
  * a field holds lives in that field, and stays as it is.
  */
 export function fileUnplacedRows(db: Database, blockIds: readonly string[]): void {
-  if (blockIds.length === 0) return
-  const unplaced = statement(
-    db,
-    `SELECT b.id FROM blocks b WHERE b.id IN (SELECT value FROM json_each(?))
-       AND NOT ${hasRowSql('b.id')} AND NOT ${inFieldSql('b.id')} AND b.id NOT IN (SELECT block_id FROM trash)
-     ORDER BY b.rowid`,
-    PLUCK,
-  ).all(JSON.stringify(blockIds)) as string[]
-  for (const id of unplaced) fileIfUnplaced(db, id)
+  for (const id of standingNowhere(db, blockIds)) fileIfUnplaced(db, id)
 }
 
 /**
