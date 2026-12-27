@@ -53,13 +53,14 @@ export function rowOf(signed: SignedBlock, reference: RemoteReference): RemoteRo
   const { block } = signed
   const text = remoteContent(block.content, reference.domain, reference.author, ROW_TEXT_MOST)
   const note = block.note === undefined ? null : remoteText(block.note, NOTE_MOST)
-  // `cut` covers the text alone, so a note held to its limit is told from one that fits by cleaning it with no limit.
-  const cut = text.cut === true || (block.note !== undefined && note !== remoteText(block.note, Number.MAX_SAFE_INTEGER))
+  // A note held to its limit is told from one that fits by cleaning it with no limit.
+  const noteCut = block.note !== undefined && note !== remoteText(block.note, Number.MAX_SAFE_INTEGER)
   return {
     id: block.id,
     content: text.content,
-    ...(cut ? { cut: true } : {}),
+    ...(text.cut ? { cut: true } : {}),
     note,
+    ...(noteCut ? { noteCut: true } : {}),
     task: block.task ?? null,
     ...tagsOf(block.tags),
     icon: oneEmoji(block.icon),

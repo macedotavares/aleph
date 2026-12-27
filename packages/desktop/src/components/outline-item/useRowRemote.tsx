@@ -22,12 +22,21 @@
 
 import { createContext, useContext, useSyncExternalStore, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { parseRemoteRowId, soleReference, type RemoteHead, type RemoteReference, type RemoteRow, type RemoteState } from '@aleph/shared'
+import {
+  NOTE_MOST,
+  parseRemoteRowId,
+  ROW_TEXT_MOST,
+  soleReference,
+  type RemoteHead,
+  type RemoteReference,
+  type RemoteRow,
+  type RemoteState,
+} from '@aleph/shared'
 import { now } from '@aleph/shared/clock'
 import { useReadingOn, useRemoteHead } from '../../hooks/useRemoteNode.js'
 import { MOTION, tween } from '../../lib/motion.js'
 import { rowOf, subscribeRemoteNodes } from '../../lib/remote-nodes.js'
-import { moreTags, stateLine } from '../../lib/remote-words.js'
+import { cutHint, moreTags, stateLine } from '../../lib/remote-words.js'
 import { nodeIconMark } from '../NodeIcon.js'
 import { RemoteMark } from '../RemoteMark.js'
 import { TagChip } from '../TagChip.js'
@@ -53,6 +62,8 @@ export const RemoteNodeContext = createContext<RemoteNodeScope | null>(null)
 export interface RowRemote {
   /** Before the row's text, in place of the row's own icon: the node's box and its icon. Null with neither. */
   lead: ReactNode
+  /** The hover of the row's own text when it was cut to its limit. */
+  textTitle?: string | undefined
   /** At the row's end: the node's tags, and on a row that is the node, its mark. */
   extras: ReactNode
   /** Under the row's text: the node's note and the line for a state that isn't "shown". Null with neither. */
@@ -110,8 +121,9 @@ function drawnRow(id: string, row: RemoteRow | null, scope: RemoteNodeScope): Ro
   const line = row?.state === undefined ? null : rowLine(scope.reference, row.state)
   return {
     lead: row === null ? null : nodeIconMark(row.icon ?? undefined, 'node-icon--row'),
+    textTitle: row?.cut ? cutHint(ROW_TEXT_MOST) : undefined,
     extras: row === null ? null : <RemoteTags row={row} />,
-    under: line === null && (row?.note ?? '') === '' ? null : <ReferenceUnder note={row?.note ?? null} line={line} />,
+    under: line === null && (row?.note ?? '') === '' ? null : <ReferenceUnder row={row} line={line} />,
     holds,
     reference: scope.reference,
     parentId: at.id,
@@ -138,7 +150,7 @@ function referenceRow(reference: RemoteReference, head: RemoteHead | null, ownTa
         <RemoteMark reference={reference} head={head} />
       </>
     ),
-    under: <ReferenceUnder note={row?.note ?? null} line={head === null ? null : stateLine(head, now())} />,
+    under: <ReferenceUnder row={row} line={head === null ? null : stateLine(head, now())} />,
     holds: row !== null && row.rows + row.fields > 0,
     reference,
     parentId: reference.id,
@@ -165,10 +177,15 @@ function RemoteTags({ row }: { row: RemoteRow }) {
 }
 
 /** The node's note under its row, and the line for a state that isn't "shown", which arrives and leaves. */
-function ReferenceUnder({ note, line }: { note: string | null; line: string | null }) {
+function ReferenceUnder({ row, line }: { row: RemoteRow | null; line: string | null }) {
+  const note = row?.note ?? null
   return (
     <>
-      {note !== null && note !== '' && <p className="block-note block-note--row remote-note">{note}</p>}
+      {note !== null && note !== '' && (
+        <p className="block-note block-note--row remote-note" title={row?.noteCut ? cutHint(NOTE_MOST) : undefined}>
+          {note}
+        </p>
+      )}
       <AnimatePresence initial={false}>
         {line !== null && (
           <motion.p

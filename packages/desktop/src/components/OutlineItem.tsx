@@ -632,6 +632,7 @@ function OutlineItemRow(props: OutlineItemProps) {
                   ref={divRef}
                   data-block-id={item.block.id}
                   className="block-editor-input"
+                  title={remote?.textTitle}
                   data-placeholder={untitledLabel(item.block.kind)}
                   data-code={isCodeKind ? '' : undefined}
                   contentEditable={!readOnly}

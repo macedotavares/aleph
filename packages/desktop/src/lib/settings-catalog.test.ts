@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SETTINGS, choiceActions, previewSiteSetting, sidebarListSetting, switchActions, valueAction } from './settings-catalog.js'
+import { SETTINGS, choiceActions, instanceSetting, previewSiteSetting, sidebarListSetting, switchActions, valueAction } from './settings-catalog.js'
 import { present } from '@aleph/shared'
 
 describe('a setting’s actions in Cmd+K', () => {
@@ -36,6 +36,13 @@ describe('a setting’s actions in Cmd+K', () => {
     action?.run()
     expect(set).toEqual([false])
     expect(switchActions(setting, false, () => {})[0]?.name).toBe('Add previews from example.org automatically')
+  })
+
+  it('an instance has a switch of its own, by its domain, in Previews', () => {
+    const setting = instanceSetting('pub.example.org')
+    expect(setting).toMatchObject({ id: 'instance:pub.example.org', section: 'previews', label: 'pub.example.org' })
+    expect(switchActions(setting, true, () => {}).map((a) => a.name)).toEqual(['Stop reading published nodes from pub.example.org'])
+    expect(switchActions(setting, false, () => {}).map((a) => a.name)).toEqual(['Read published nodes from pub.example.org'])
   })
 
   it('a sidebar list has a switch of its own, by the list’s name, in Sidebar', () => {

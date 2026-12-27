@@ -1,7 +1,7 @@
-import { act, renderHook } from '@testing-library/react'
+import { act, render, renderHook } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { referenceAddress, remoteRowId, type RemoteHead, type RemoteReference, type RemoteRow, type RemoteUnder } from '@aleph/shared'
+import { NOTE_MOST, referenceAddress, remoteRowId, ROW_TEXT_MOST, type RemoteHead, type RemoteReference, type RemoteRow, type RemoteUnder } from '@aleph/shared'
 import type { OutlineItemProps } from './row-shared'
 
 // What another person's node brings to a row (docs/plans/n5-remote-nodes.md,
@@ -29,6 +29,8 @@ const row = (id: string, more: Partial<RemoteRow> = {}): RemoteRow => ({
   fields: 0,
   ...more,
 })
+
+const CUT = '019b0000-0000-7000-8000-000000000003'
 
 let on: boolean
 let states: number
@@ -62,8 +64,12 @@ beforeEach(() => {
     remoteUnder: (): Promise<RemoteUnder> =>
       Promise.resolve({
         fields: [],
-        rows: [row(BOOK, { content: 'A book', rows: 1, note: 'Lent to Bea' }), row(LIST.id, { rows: 3 })],
-        total: 2,
+        rows: [
+          row(BOOK, { content: 'A book', rows: 1, note: 'Lent to Bea' }),
+          row(LIST.id, { rows: 3 }),
+          row(CUT, { cut: true, note: 'A long note…', noteCut: true }),
+        ],
+        total: 3,
         over: 'none',
       }),
     onRemoteChanged: () => {
@@ -163,6 +169,21 @@ describe('a row drawn under another person’s node', () => {
     expect(remote?.parentId).toBe(BOOK)
     expect(remote?.depth).toBe(2)
     expect(heads).toBe(0)
+  })
+
+  it('says on hover that a cut text and a cut note hold only their first characters', async () => {
+    const { cutHint } = await import('../../lib/remote-words.js')
+    const remote = await drawn([LIST.id], CUT)
+    expect(remote?.textTitle).toBe(cutHint(ROW_TEXT_MOST))
+    const { container } = render(<>{remote?.under}</>)
+    expect(container.querySelector('.remote-note')?.getAttribute('title')).toBe(cutHint(NOTE_MOST))
+  })
+
+  it('has no hover on a text or a note that fit', async () => {
+    const remote = await drawn([LIST.id], BOOK)
+    expect(remote?.textTitle).toBeUndefined()
+    const { container } = render(<>{remote?.under}</>)
+    expect(container.querySelector('.remote-note')?.getAttribute('title')).toBeNull()
   })
 
   it('holds nothing when the node is its own ancestor', async () => {

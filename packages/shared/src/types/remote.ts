@@ -40,9 +40,11 @@ export interface RemoteAuthor {
 export interface RemoteRow {
   id: string
   content: string
-  /** Set when a text of the row was cut to its limit. */
+  /** Set when `content` was cut to its limit. */
   cut?: true
   note: string | null
+  /** Set when `note` was cut to its limit. */
+  noteCut?: true
   task: 'todo' | 'done' | null
   tags: string[]
   /** The tags past those in `tags`. */

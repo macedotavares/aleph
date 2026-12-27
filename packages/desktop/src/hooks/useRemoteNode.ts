@@ -10,7 +10,16 @@
 // reading off, nothing is held or asked, and both hooks answer null.
 
 import { useCallback, useEffect, useSyncExternalStore } from 'react'
-import { parseRemoteRowId, referencesIn, remoteRowId, UNDER_PAGE, type RemoteHead, type RemoteReference, type RemoteUnder } from '@aleph/shared'
+import {
+  parseRemoteRowId,
+  referencesIn,
+  remoteRowId,
+  UNDER_PAGE,
+  type RemoteHead,
+  type RemoteReference,
+  type RemoteUnder,
+  type RemoteView,
+} from '@aleph/shared'
 import {
   headOf,
   headsSnapshot,
@@ -94,6 +103,12 @@ const NO_SUBSCRIPTION = (): (() => void) => () => undefined
  */
 export const useReadingOn = (wanted = true): boolean =>
   useSyncExternalStore(wanted ? service.subscribeRemote : NO_SUBSCRIPTION, () => wanted && service.remoteView().on)
+
+/** Whether reading is on and each instance's yes or no, followed as they change. */
+export const useRemoteView = (): RemoteView => useSyncExternalStore(service.subscribeRemote, service.remoteView)
+
+/** A yes or a no for an instance, as Settings' switches and Cmd+K say it. */
+export const allowInstance = (domain: string, yes: boolean): void => void service.allowInstance(domain, yes)
 
 /** Holds the head of `reference`, and asks for it when this row is the first to hold it. Returns the release. */
 function takeHead(reference: RemoteReference): () => void {

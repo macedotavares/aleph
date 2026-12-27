@@ -74,10 +74,12 @@ describe('rowOf', () => {
     expect(row.cut).toBe(true)
   })
 
-  it('says a row was cut when only its note was', () => {
-    expect(rowOf(signed({ note: 'n'.repeat(NOTE_MOST + 1) }), reference).cut).toBe(true)
-    expect(rowOf(signed({ note: 'n'.repeat(NOTE_MOST) }), reference).cut).toBeUndefined()
-    expect(rowOf(signed({ note: `${'n'.repeat(NOTE_MOST - 1)}\u202e` }), reference).cut).toBeUndefined()
+  it('says which text was cut, the note’s apart from the row’s', () => {
+    const noted = rowOf(signed({ note: 'n'.repeat(NOTE_MOST + 1) }), reference)
+    expect(noted.noteCut).toBe(true)
+    expect(noted.cut).toBeUndefined()
+    expect(rowOf(signed({ note: 'n'.repeat(NOTE_MOST) }), reference).noteCut).toBeUndefined()
+    expect(rowOf(signed({ note: `${'n'.repeat(NOTE_MOST - 1)}\u202e` }), reference).noteCut).toBeUndefined()
   })
 
   it(`draws ${String(TAGS_MOST)} tags of ${String(TAG_MOST)} characters at most, and counts the others`, () => {

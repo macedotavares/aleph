@@ -180,6 +180,9 @@ export const typedRow = (handle: string, domain: string): string => `@${handle}â
 export const INSTANCES = {
   group: 'Instances',
   help: 'Aleph reads other peopleâ€™s published nodes from these instances. Each time you look at one, its instance learns your IP address, which node you asked for and when.',
+  /** An instance's switch in Cmd+K and to a screen reader, turned on and off. */
+  on: (domain: string): string => `Read published nodes from ${domain}`,
+  off: (domain: string): string => `Stop reading published nodes from ${domain}`,
 }
 
 /** What a screen reader names the nodes under a published node, and its properties. */
