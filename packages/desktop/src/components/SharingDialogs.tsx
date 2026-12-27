@@ -2,11 +2,13 @@
 // (docs/plans/shared-node.md, step 9), mounted once in the app: Share…, Join,
 // the palette's "Join a shared node…", an aleph://join link opened outside the
 // app, the page a joined node opens as, and the state Share… is offered by.
-// All of it is off where identity is, as sharing is.
+// All of it is off where identity is, as sharing is, which the window knows
+// from its start: mounted at the window's open, it asks the main process
+// nothing (the shared nodes and the requests come from the window's store).
 
 import { useEffect } from 'react'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
-import { useIdentity } from '../hooks/useIdentity.js'
+import { identityAvailable } from '../hooks/useIdentity.js'
 import { useJoinLanding } from '../hooks/useJoinDialog.js'
 import { useShareStateUpkeep } from '../hooks/useShareState.js'
 import { useProvideActions } from '../lib/action-registry.js'
@@ -17,7 +19,7 @@ import { JoinDialog } from './JoinDialog.js'
 import { ShareDialog } from './ShareDialog.js'
 
 export function SharingDialogs() {
-  const on = useIdentity().available
+  const on = identityAvailable()
   const dialog = useSharingDialog()
   const { jumpToBlock } = useNavigationContext()
   useShareStateUpkeep(on)

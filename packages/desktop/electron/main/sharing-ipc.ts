@@ -1,8 +1,17 @@
 // The sharing channels and the service's start (docs/plans/shared-node.md,
 // step 6): a window shares a node, makes and cancels an invitation, joins by
-// a link, lists the shared nodes, opens one to edit it, sends its edits and
-// its caret, and hears the other members' edits. Routing only: the logic is
+// a link, opens a shared node to edit it, sends its edits and its caret, and
+// hears the other members' edits. Routing only: the logic is
 // `sharing/service.ts`'s.
+//
+// No window asks which nodes are shared. Each time the service says something
+// changed, every window is sent the whole state (`SharingState`: the shared
+// nodes and the requests to join), and a window that loads is sent the last
+// one once its page is parsed, before it asks anything, unless it held
+// nothing. So a window in a workspace that shares nothing
+// makes no call and is sent nothing as it opens (the budget's "open, index
+// built"). A call that changes the state answers once the state it made has
+// been sent, so the window that made it reads it at the answer.
 //
 // The channels are registered here with `handleFromApp`, outside the
 // registry, as the identity's are: `ipc/failure.ts` writes a summary of a
@@ -15,16 +24,7 @@
 // answer and nothing else is made, so no file reaches app data, no socket
 // opens and no timer runs.
 
-import type {
-  MemberRole,
-  SharedInvitation,
-  SharedJoin,
-  SharedNodeDetails,
-  SharedNodePresence,
-  SharedNodeUpdate,
-  SharingProfile,
-  SharingResult,
-} from '@aleph/shared'
+import type { MemberRole, SharedInvitation, SharedNodePresence, SharedNodeUpdate, SharingProfile, SharingResult, SharingState } from '@aleph/shared'
 import { isRelayUrl } from '@aleph/shared'
 import { handleFromApp } from './ipc/guard.js'
 import type { Actor } from './identity/actor.js'
@@ -40,7 +40,7 @@ import type { WorkspaceJobs } from './workspace-jobs.js'
 export const SHARING_UPDATE_CHANNEL = 'sharing:update'
 /** Another member's caret in a node: `SharedNodePresence`. */
 const SHARING_PRESENCE_CHANNEL = 'sharing:presence'
-/** What `sharing:nodes`, `sharing:joins` or `sharing:profile` answer changed. It carries nothing: a window asks again. */
+/** Sharing changed: the shared nodes, the requests to join, or what `sharing:profile` answers. It carries the whole `SharingState`. */
 export const SHARING_CHANGED_CHANNEL = 'sharing:changed'
 
 /** The environment variable that names the relay new nodes are shared through, until Settings holds one (D40). */
@@ -93,6 +93,11 @@ const NO_PROFILE: SharingProfile = { ready: false, name: null, relay: null }
 let running: SharingService | null = null
 /** The windows whose closing is already heard. */
 const heard = new Set<number>()
+/** The state the windows were last sent, which a window that loads is sent too; null before the first. */
+let last: SharingState | null = null
+/** The windows being sent the state now, and how many changes the service has said there were, each of which is sent. */
+let sending: Promise<void> | null = null
+let changes = 0
 
 /** Logs that a channel failed, by its name and the error's name alone: a message could hold a link. */
 function logFailure(channel: string, error: unknown): void {
@@ -114,9 +119,21 @@ function route<T>(channel: string, fallback: T, job: (service: SharingService, a
   })
 }
 
-/** Registers a channel that answers a result: `off` with sharing off or stopped, `failed` when the call fails. */
+/**
+ * Registers a channel that answers a result: `off` with sharing off or stopped, `failed` when the call fails. It answers
+ * once the windows have been sent the state the call made, so the window that made it reads that state at the answer.
+ */
 function act<T>(channel: string, job: (service: SharingService, args: unknown[]) => Promise<SharingResult<T>>): void {
-  route<SharingResult<T>>(channel, UNAVAILABLE, job, FAILED)
+  route<SharingResult<T>>(
+    channel,
+    UNAVAILABLE,
+    async (s, args) => {
+      const done = await job(s, args)
+      await sent()
+      return done
+    },
+    FAILED,
+  )
 }
 
 const bytesOf = (value: unknown): Uint8Array => (value instanceof Uint8Array ? value : new Uint8Array(value as ArrayBuffer))
@@ -137,7 +154,6 @@ function register(options: SharingStart): void {
   route<SharingProfile>('sharing:profile', NO_PROFILE, (s) => s.profile())
   act('sharing:set-name', (s, [name]) => s.setName(String(name)))
   act('sharing:set-relay', (_s, [url]) => Promise.resolve(setRelay(options, url)))
-  route<SharedNodeDetails[]>('sharing:nodes', [], async (s) => withNames(s, await s.nodes()))
   route<string[]>('sharing:awaited', [], (s) => s.awaited())
   route<SharingResult<{ online: boolean }>>(
     'sharing:reach',
@@ -157,9 +173,9 @@ function register(options: SharingStart): void {
   act<{ link: string; invitation: SharedInvitation }>('sharing:invite', (s, [node]) => s.invite(String(node)))
   act('sharing:cancel-invite', (s, [node, invitation]) => s.cancelInvite(String(node), String(invitation)))
   act('sharing:join', (s, [link]) => s.join(String(link)))
-  route<SharedJoin[]>('sharing:joins', [], (s) => s.joins())
   route<null>('sharing:dismiss-join', null, async (s, [room]) => {
     await s.dismissJoin(String(room))
+    await sent()
     return null
   })
   route<{ snapshot: Uint8Array; role: MemberRole } | null>('sharing:open', null, (s, [node], caller) => {
@@ -195,13 +211,62 @@ function setRelay(options: SharingStart, value: unknown): SharingResult {
   return { ok: true }
 }
 
+const liveOf = (windows: SharingStart['windows']): WindowLike[] => windows().filter((win) => win.webContents.isDestroyed?.() !== true)
+
+/** Whether `state` shows a window anything: a window that loads isn't sent one that shows nothing. */
+const showsAnything = (state: SharingState | null): state is SharingState => state !== null && (state.nodes.length > 0 || state.joins.length > 0)
+
+/** The state as the service holds it now, each member named from their card, sent to every window. */
+async function sendState(windows: SharingStart['windows']): Promise<void> {
+  const service = running
+  if (service === null) return
+  const state = await service.state()
+  const named: SharingState = { nodes: withNames(service, state.nodes), joins: state.joins }
+  // Stopped meanwhile: the windows were sent nothing more, as a stopped service sends nothing.
+  if (running !== service) return
+  last = named
+  for (const win of liveOf(windows)) win.webContents.send(SHARING_CHANGED_CHANNEL, named)
+}
+
+/** Sends the windows the state, once at a time: a change that comes while it is sent sends it again after, so the last change always reaches them. */
+function sendSoon(windows: SharingStart['windows']): void {
+  changes += 1
+  if (sending !== null) return
+  sending = (async () => {
+    let upTo = -1
+    while (upTo !== changes) {
+      upTo = changes
+      try {
+        await sendState(windows)
+      } catch (error) {
+        // why: the windows keep the state they were sent last, and the next change sends it again; the error's name is logged and its message is not.
+        logFailure('the state', error)
+      }
+    }
+  })().finally(() => {
+    sending = null
+  })
+}
+
+/** Settles once the windows have been sent every change made so far. */
+const sent = (): Promise<void> => sending ?? Promise.resolve()
+
+/**
+ * A window loaded (the app's first, another, or one that reloaded): it is sent the state the windows were sent last,
+ * since it was sent nothing before. Not where that showed nothing, which a window holds from its start.
+ */
+export function sharingWindowLoaded(win: WindowLike): void {
+  if (running === null || !showsAnything(last) || win.webContents.isDestroyed?.() === true) return
+  win.webContents.send(SHARING_CHANGED_CHANNEL, last)
+}
+
 /** An event of the service, sent to the windows it names, or to every window. */
 function tell(windows: SharingStart['windows'], event: SharingEvent): void {
-  const live = windows().filter((win) => win.webContents.isDestroyed?.() !== true)
   if (event.kind === 'changed') {
-    for (const win of live) win.webContents.send(SHARING_CHANGED_CHANNEL)
+    sendSoon(windows)
     return
   }
+  const live = liveOf(windows)
   const to = new Set(event.to)
   for (const win of live) {
     if (!to.has(win.webContents.id)) continue
@@ -267,6 +332,7 @@ export async function stopSharing(): Promise<void> {
   const service = running
   running = null
   heard.clear()
+  last = null
   if (service === null) return
   let timer: NodeJS.Timeout | undefined
   const late = new Promise<void>((resolve) => {

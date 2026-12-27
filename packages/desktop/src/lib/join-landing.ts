@@ -1,8 +1,8 @@
 // Which of the nodes now here a request to join brought
-// (docs/plans/shared-node.md, D34). The sharing service says that something
-// changed and no more, so each read of the requests and the nodes is held
-// against the last: a request that left the list, with a node of someone
-// else's that wasn't here before, is a node that landed.
+// (docs/plans/shared-node.md, D34). The sharing service sends the requests and
+// the nodes as they stand, not what changed, so each state is held against the
+// last: a request that left the list, with a node of someone else's that
+// wasn't here before, is a node that landed.
 
 import type { SharedJoin, SharedNodeDetails } from '@aleph/shared'
 

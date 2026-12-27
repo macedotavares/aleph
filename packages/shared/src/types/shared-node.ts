@@ -438,6 +438,18 @@ export interface SharedJoin {
   inviter?: string
 }
 
+/**
+ * What the sharing service tells every window, whole, each time it changes:
+ * the shared nodes this computer holds a document of, and the requests to join
+ * that wait for their owners. A window keeps the last one it was sent and asks
+ * for neither. In a workspace that shares nothing and asks to join nothing,
+ * no window is sent one.
+ */
+export interface SharingState {
+  nodes: SharedNodeDetails[]
+  joins: SharedJoin[]
+}
+
 /** What the sharing service says of this person and this run, for the Share and Join windows. */
 export interface SharingProfile {
   /** Sharing is on in this run, and this computer has an identity that can sign. */

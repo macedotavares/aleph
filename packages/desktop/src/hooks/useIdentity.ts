@@ -7,6 +7,7 @@ import {
   confirmSheet,
   createIdentity,
   forgetIdentityKey,
+  identityAvailable,
   identitySheetWords,
   identityView,
   recoverIdentity,
@@ -43,7 +44,10 @@ export const identityCalls = {
   forgetKey: forgetIdentityKey,
 }
 
-/** The identity view, kept current. */
+/** Whether identity, and with it sharing, is on in this run: fixed from the window's start, read with no call. */
+export { identityAvailable }
+
+/** The identity view, kept current. Reading it asks the main process for it, the first time. */
 export function useIdentity(): IdentityView {
   return useSyncExternalStore(subscribeIdentity, identityView)
 }

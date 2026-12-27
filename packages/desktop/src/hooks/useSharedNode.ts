@@ -6,11 +6,12 @@
 // and says they changed once the oldest has waited two seconds and each time
 // the count moves after that (`sharing/node-send.ts`).
 //
-// The window asks the main process for the shared nodes once, from the first
-// row on, and again each time it says they changed (a node shared, joined or
-// let go, a member added, the relay reached or lost, a change waiting). Where nothing is
-// shared, or sharing is off, the answer is empty, and a row's one check is
-// that the set is empty (`sharedOf` in `lib/decoration.ts`). A member's name
+// The window asks the main process for none of it: the window's store holds
+// what the main process sent last (`services/shared-nodes.ts`), which it sends
+// at each change (a node shared, joined or let go, a member added, the relay
+// reached or lost, a change waiting). Where nothing is shared, or sharing is
+// off, nothing is sent and the set stays empty, and a row's one check is that
+// the set is empty (`sharedOf` in `lib/decoration.ts`). A member's name
 // is on their card in the node's document, which the window's copy holds
 // (`services/shared-replica.ts`); who has a caret in the node comes from its
 // presence. Colours come from the tag palette, by the member's order in the
@@ -21,96 +22,13 @@
 
 import { createContext, createElement, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { TAG_COLOR_NAMES, type SharedMember, type SharedNodeDetails, type SharedNodeView, type SharedSendState, type TagColorName } from '@aleph/shared'
-import { sharedDetailsIpc, type SharedDetailsSource } from '../lib/shared-ipc.js'
 import { namesInWords } from '../lib/field-offer-words.js'
 import { windowReplica, type SharedCaret, type SharedPeople, type SharedReplica } from '../services/shared-replica.js'
+import { windowSharedNodes, type SharedNodesStore } from '../services/shared-nodes.js'
 
-export type { SharedCaret, SharedReplica }
+export type { SharedCaret, SharedNodesStore, SharedReplica }
 
 const NOTHING_SHARED: ReadonlySet<string> = new Set()
-
-/** The shared nodes as the main process last answered. */
-export class SharedNodesStore {
-  private details = new Map<string, SharedNodeDetails>()
-  private ids: ReadonlySet<string> = NOTHING_SHARED
-  private readonly listeners = new Set<() => void>()
-  private stops: Array<() => void> = []
-  private asking = false
-  private again = false
-  private version = 0
-
-  constructor(private readonly source: SharedDetailsSource) {}
-
-  readonly subscribe = (listener: () => void): (() => void) => {
-    if (this.stops.length === 0) this.start()
-    this.listeners.add(listener)
-    return () => {
-      this.listeners.delete(listener)
-    }
-  }
-
-  /** The block ids of the shared nodes: the same set until one is shared or let go. */
-  readonly sharedIds = (): ReadonlySet<string> => this.ids
-
-  /** Moves with every change to what this store holds. */
-  readonly changes = (): number => this.version
-
-  /** What the main process says of node `node`; undefined for a node not shared. */
-  detailsOf(node: string): SharedNodeDetails | undefined {
-    return this.details.get(node)
-  }
-
-  private start(): void {
-    this.stops = [
-      this.source.onChanged(() => {
-        this.ask()
-      }),
-    ]
-    this.ask()
-  }
-
-  private ask(): void {
-    if (this.asking) {
-      this.again = true
-      return
-    }
-    this.asking = true
-    this.source.nodes().then(
-      (nodes) => {
-        this.settle(nodes)
-      },
-      (e: unknown) => {
-        console.error('[shared] the shared nodes could not be read', e)
-        this.settle([])
-      },
-    )
-  }
-
-  private settle(nodes: readonly SharedNodeDetails[]): void {
-    this.asking = false
-    this.details = new Map(nodes.map((node) => [node.node, node]))
-    const ids = new Set(this.details.keys())
-    if (ids.size !== this.ids.size || [...ids].some((id) => !this.ids.has(id))) this.ids = ids.size === 0 ? NOTHING_SHARED : ids
-    this.emit()
-    if (this.again) {
-      this.again = false
-      this.ask()
-    }
-  }
-
-  private emit(): void {
-    this.version++
-    for (const listener of [...this.listeners]) listener()
-  }
-}
-
-let windowStore: SharedNodesStore | null = null
-
-/** This window's store, over the preload bridge. Nothing is asked until a provider mounts. */
-function windowSharedNodes(): SharedNodesStore {
-  windowStore ??= new SharedNodesStore(sharedDetailsIpc)
-  return windowStore
-}
 
 const SharedNodeIds = createContext<ReadonlySet<string>>(NOTHING_SHARED)
 

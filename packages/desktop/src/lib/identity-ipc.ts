@@ -4,6 +4,10 @@
 // `ok` and goes on. `services/identity-service.ts` keeps the view and calls these.
 
 import type { IdentityResult, IdentityView } from '@aleph/shared'
+import { bridgeOrNone } from './bridge-or-none.js'
+
+/** Whether identity is on in this run, as the main process handed it to the window at its start: asks nothing. False outside Electron. */
+export const identityOnHere = (): boolean => bridgeOrNone()?.identity === true
 
 export const identityState = (): Promise<IdentityView> => window.aleph.identityState()
 export const identityUnlock = (passphrase: string): Promise<IdentityResult> => window.aleph.identityUnlock(passphrase)

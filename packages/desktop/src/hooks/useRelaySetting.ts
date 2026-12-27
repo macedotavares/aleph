@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react'
 import { isRelayUrl } from '@aleph/shared'
 import { shareIpc } from '../lib/shared-ipc.js'
 import { BAD_RELAY_LINE } from '../lib/sharing-words.js'
+import { windowSharedNodes } from '../services/shared-nodes.js'
 
 export function useRelaySetting() {
   // undefined while it is read; null with none.
@@ -19,7 +20,8 @@ export function useRelaySetting() {
       })
     }
     read()
-    const stop = shareIpc.onChanged(read)
+    // A relay set in another window: the main process sends a new state, and the profile is read again.
+    const stop = windowSharedNodes().subscribe(read)
     return () => {
       live = false
       stop()

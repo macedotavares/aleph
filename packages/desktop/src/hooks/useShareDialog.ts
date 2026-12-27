@@ -11,7 +11,11 @@
 // getting it from the relay, and then, where the person owns the node, for
 // the node's key, which a computer that holds it sends. Each wait has its
 // line and keeps the button off, and the window becomes the one that invites
-// when what it waited for arrives, since the service says so (`onChanged`).
+// when what it waited for arrives, since the service sends the new state.
+//
+// The node's details come from the window's store (`services/shared-nodes.ts`),
+// which the main process keeps current. A call that changes them answers once
+// the new state has reached the window, so a read after it sees the change.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { flattenOrgLabel } from '@aleph/org'
@@ -30,6 +34,7 @@ import {
 } from '../lib/sharing-words.js'
 import { showToast } from '../lib/toast.js'
 import { localDataService } from '../services/local-data-service.js'
+import { windowSharedNodes } from '../services/shared-nodes.js'
 import { useIdentity } from './useIdentity.js'
 
 /** How long a node waits for its relay to hold its room before the window says it can't reach it. */
@@ -48,7 +53,8 @@ export async function nodeName(id: string): Promise<string> {
   }
 }
 
-const detailsOf = async (id: string): Promise<SharedNodeDetails | null> => (await shareIpc.details()).find((node) => node.node === id) ?? null
+/** The node's details as the window's store holds them, null for a node not shared. */
+const detailsOf = (id: string): SharedNodeDetails | null => windowSharedNodes().detailsOf(id) ?? null
 
 /** The node's details once its relay holds its room and is connected, null when `REACH_WAIT_MS` passes first. */
 function untilReachable(id: string): Promise<SharedNodeDetails | null> {
@@ -62,11 +68,10 @@ function untilReachable(id: string): Promise<SharedNodeDetails | null> {
       resolve(details)
     }
     const check = () => {
-      void detailsOf(id).then((details) => {
-        if (details?.opened === true && details.online) finish(details)
-      })
+      const details = detailsOf(id)
+      if (details?.opened === true && details.online) finish(details)
     }
-    const stop = shareIpc.onChanged(check)
+    const stop = windowSharedNodes().subscribe(check)
     const timer = window.setTimeout(() => {
       finish(null)
     }, REACH_WAIT_MS)
@@ -115,7 +120,8 @@ function useShareFacts(nodeId: string) {
   const asked = useRef(false)
 
   const refresh = useCallback(async () => {
-    const [nextProfile, nextDetails] = await Promise.all([shareIpc.profile(), detailsOf(nodeId)])
+    const nextProfile = await shareIpc.profile()
+    const nextDetails = detailsOf(nodeId)
     let reach: boolean | null = null
     const nextAwaited = nextDetails === null && (await shareIpc.awaited()).includes(nodeId)
     // A node on its way here is shared already: nothing is asked of the relay new nodes go through.
@@ -136,7 +142,7 @@ function useShareFacts(nodeId: string) {
     void nodeName(nodeId).then((read) => {
       if (alive.current) setName(read)
     })
-    const stop = shareIpc.onChanged(() => void refresh())
+    const stop = windowSharedNodes().subscribe(() => void refresh())
     return () => {
       alive.current = false
       stop()
@@ -247,10 +253,10 @@ async function copyLink(nodeId: string, newName: string | null, refresh: () => P
       return
     }
   }
-  if ((await detailsOf(nodeId)) === null) {
+  if (detailsOf(nodeId) === null) {
     const made = await shareIpc.share(nodeId)
     // Shared already: another window did it a moment ago, or the node sits inside a shared one.
-    if (!made.ok && !(made.reason === 'already-shared' && (await detailsOf(nodeId)) !== null)) {
+    if (!made.ok && !(made.reason === 'already-shared' && detailsOf(nodeId) !== null)) {
       toastFailure(made.reason, 'share')
       return
     }
@@ -278,7 +284,8 @@ export function useShareDialog(nodeId: string): ShareWindow {
   const waiting = waitingFor(node, awaited)
   const waitingLong = useLasting(waiting !== null)
   const { owner, stopped, line, needsName } = standing(identity, profile, node, relay.lasting, { for: waiting, lasting: waitingLong })
-  const ready = profile !== null && details !== undefined && name !== null
+  // The identity's view is read as the window opens: until it comes, nothing says whether this computer can share.
+  const ready = identity.available && profile !== null && details !== undefined && name !== null
   const unnamed = needsName && draft.trim() === ''
   const canCopy = ready && !stopped && !busy && !relay.down && !unnamed
 

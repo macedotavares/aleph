@@ -1,0 +1,108 @@
+// The window's one store of what the main process says of sharing
+// (docs/plans/shared-node.md, step 8): the shared nodes this computer holds a
+// document of, with their members, their relays and the changes that wait,
+// and the requests to join that wait for their owners. Every reader takes
+// them from here: the rows' marks and the read model (`hooks/useSharedNode.ts`),
+// the window's copies (`services/shared-replica.ts`), the Share and Join
+// windows, the landing of a node joined and the state Share… is offered by.
+//
+// The window asks for none of it. The main process sends the whole state at
+// each change, and a window that loads the last one it sent, unless that
+// showed nothing (`electron/main/sharing-ipc.ts`). So a window in a workspace
+// that shares nothing and asks to join nothing hears nothing and holds the
+// empty state from its start, with no call. The window follows from its
+// start (`followSharing`, called by `main.tsx` as the page's script runs),
+// so the state sent once the page is parsed finds a listener, and arrives
+// before the answer to anything the window asks, the workspace's status
+// among them: what the window draws of the workspace holds it already.
+
+import type { SharedJoin, SharedNodeDetails, SharingState } from '@aleph/shared'
+import { sharingIpc, type SharingSource } from '../lib/shared-ipc.js'
+
+const NOTHING_SHARED: ReadonlySet<string> = new Set()
+const NOTHING: SharingState = { nodes: [], joins: [] }
+
+/** What the main process last said of sharing in this window. */
+export class SharedNodesStore {
+  private details = new Map<string, SharedNodeDetails>()
+  private state: SharingState = NOTHING
+  private ids: ReadonlySet<string> = NOTHING_SHARED
+  private readonly listeners = new Set<() => void>()
+  private version = 0
+
+  /** Follows `source` from now on, from nothing held. Returns the way to stop. */
+  follow(source: SharingSource): () => void {
+    this.forget()
+    return source.onChanged((state) => {
+      this.take(state)
+    })
+  }
+
+  /** The main process's word: the whole state, which replaces the one held. */
+  take(state: SharingState): void {
+    this.state = state
+    this.details = new Map(state.nodes.map((node) => [node.node, node]))
+    const ids = new Set(this.details.keys())
+    if (ids.size !== this.ids.size || [...ids].some((id) => !this.ids.has(id))) this.ids = ids.size === 0 ? NOTHING_SHARED : ids
+    this.emit()
+  }
+
+  private forget(): void {
+    this.state = NOTHING
+    this.details = new Map()
+    this.ids = NOTHING_SHARED
+  }
+
+  readonly subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener)
+    return () => {
+      this.listeners.delete(listener)
+    }
+  }
+
+  /** The block ids of the shared nodes: the same set until one is shared or let go. */
+  readonly sharedIds = (): ReadonlySet<string> => this.ids
+
+  /** Moves with every state the main process sends. */
+  readonly changes = (): number => this.version
+
+  /** What the main process says of node `node`; undefined for a node not shared. */
+  detailsOf(node: string): SharedNodeDetails | undefined {
+    return this.details.get(node)
+  }
+
+  /** The shared nodes this computer holds a document of. */
+  nodes(): readonly SharedNodeDetails[] {
+    return this.state.nodes
+  }
+
+  /** The requests to join that wait for their owners, and those that ended unanswered. */
+  joins(): readonly SharedJoin[] {
+    return this.state.joins
+  }
+
+  private emit(): void {
+    this.version++
+    for (const listener of [...this.listeners]) listener()
+  }
+}
+
+let windowStore: SharedNodesStore | null = null
+let stopFollowing: (() => void) | null = null
+
+/**
+ * The window follows what the main process says of sharing, from nothing held: once, at its start, before the page's
+ * load, when the main process sends the state it holds. Again where the bridge was swapped (a test's stand-in).
+ */
+export function followSharing(source: SharingSource = sharingIpc): SharedNodesStore {
+  const store = windowStore ?? new SharedNodesStore()
+  windowStore = store
+  stopFollowing?.()
+  stopFollowing = store.follow(source)
+  return store
+}
+
+/** This window's store, which follows the main process from its first use where the window's start didn't (`followSharing`). */
+export function windowSharedNodes(): SharedNodesStore {
+  return windowStore ?? followSharing()
+}

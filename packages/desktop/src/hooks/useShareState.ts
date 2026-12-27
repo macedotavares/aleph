@@ -5,29 +5,21 @@
 // settles in a row reads it for the palette and `/`. An unread block counts
 // as outside, and the service refuses to share one that isn't.
 //
-// The shared nodes are asked for once and again at each change of sharing, so
-// with none shared a settled caret asks nothing.
+// The shared nodes come from the window's store, which asks nothing
+// (`services/shared-nodes.ts`), so with none shared a settled caret asks
+// nothing.
 
 import { useEffect } from 'react'
-import { shareIpc } from '../lib/shared-ipc.js'
 import { localDataService } from '../services/local-data-service.js'
+import { windowSharedNodes } from '../services/shared-nodes.js'
 import { rowBlockOf, watchSettledRow } from './useGraphMembership.js'
 
-/** The shared nodes' block ids, null until asked. */
-let roots: Set<string> | null = null
 const inside = new Map<string, boolean>()
-
-async function readRoots(): Promise<Set<string>> {
-  const next = new Set((await shareIpc.details()).map((node) => node.node))
-  roots = next
-  inside.clear()
-  return next
-}
 
 /** Reads whether each of `ids` sits inside a shared node; resolves once read. */
 export async function refreshShareState(ids: readonly string[]): Promise<void> {
   try {
-    const shared = roots ?? (await readRoots())
+    const shared = windowSharedNodes().sharedIds()
     if (shared.size === 0) return
     await Promise.all(
       ids.map(async (id) => {
@@ -49,18 +41,20 @@ export const insideSharedNode = (id: string): boolean => inside.get(id) === true
 export function useShareStateUpkeep(on: boolean): void {
   useEffect(() => {
     if (!on) return
-    // A read from before identity was known answered with none shared.
-    roots = null
+    const store = windowSharedNodes()
+    let shared = store.sharedIds()
     const stopSettled = watchSettledRow((row) => void refreshShareState([row]))
-    const stopChanged = shareIpc.onChanged(() => {
-      roots = null
+    // A node shared or let go, and only then: what was read of each row may be wrong now.
+    const stopChanged = store.subscribe(() => {
+      if (store.sharedIds() === shared) return
+      shared = store.sharedIds()
+      inside.clear()
       const row = rowBlockOf()
       void refreshShareState(row === null ? [] : [row])
     })
     return () => {
       stopChanged()
       stopSettled()
-      roots = null
       inside.clear()
     }
   }, [on])

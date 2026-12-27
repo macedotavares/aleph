@@ -39,6 +39,7 @@ const CALLS = [
 export function installIdentityBridge(view: IdentityView): FakeIdentityBridge {
   const bridge: FakeIdentityBridge = { view, calls: [], answers: {}, printed: 0 }
   const aleph: Record<string, unknown> = {
+    identity: true,
     identityState: () => Promise.resolve(bridge.view),
     onIdentityChanged: () => () => {},
     printPage: () => {

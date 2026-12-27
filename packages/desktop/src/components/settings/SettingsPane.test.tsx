@@ -11,7 +11,7 @@
 // here a bridge stands in for it, holding them and taking each write.
 
 import { afterEach, beforeAll, describe, expect, it, beforeEach, vi } from 'vitest'
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { DEFAULT_APPEARANCE, DEFAULT_WORKSPACE_SETTINGS, readAppearanceSettings, type IdentityView, type WorkspaceSettings } from '@aleph/shared'
 import { followWorkspaceSettings, loadWorkspaceSettings } from '../../lib/workspace-settings.js'
 import { SettingsPane } from './SettingsPane.js'
@@ -218,43 +218,47 @@ describe('SettingsPane', () => {
     expect(screen.getByRole('button', { name: 'Revert' })).toBeDisabled()
   })
 
-  it('shows Identity in the rail only while identity is on (docs/plans/n1-identity.md, 4.6)', async () => {
-    const { identityCalls } = await import('../../hooks/useIdentity.js')
-    const answer = (view: IdentityView) => {
-      vi.stubGlobal('aleph', { ...window.aleph, identityState: () => Promise.resolve(view) })
-      return act(async () => {
-        await identityCalls.refresh()
-      })
-    }
+  /** A window where identity is on, as the main process said at its start: what it asked of identity is counted. */
+  const identityOn = (view: IdentityView) => {
+    const asked = { identity: 0 }
+    vi.stubGlobal('aleph', {
+      ...window.aleph,
+      identity: true,
+      identityState: () => {
+        asked.identity++
+        return Promise.resolve(view)
+      },
+      onIdentityChanged: () => () => {},
+      sharingProfile: () => Promise.resolve({ ready: false, name: null, relay: null }),
+      onSharingChanged: () => () => {},
+    })
+    return asked
+  }
+
+  it('shows Identity in the rail only where identity is on, and reads its view at the switch (docs/plans/n1-identity.md, 4.6)', async () => {
     renderPane()
     expect(screen.queryByRole('button', { name: 'Identity' })).toBeNull()
-    await answer({ available: true, status: 'unavailable', keyStore: 'system' })
-    fireEvent.click(screen.getByRole('button', { name: 'Identity' }))
+    cleanup()
+    const asked = identityOn({ available: true, status: 'unavailable', keyStore: 'system' })
+    renderPane()
+    // The pane opens with no call for identity: the rail knows it from the window's start.
+    expect(asked.identity).toBe(0)
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Identity' }))
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
     expect(screen.getByRole('heading', { name: 'Identity' })).toBeTruthy()
     expect(screen.getByText('The system’s key store isn’t answering.')).toBeTruthy()
-    await answer({ available: false })
-    expect(screen.queryByRole('button', { name: 'Identity' })).toBeNull()
+    expect(asked.identity).toBeGreaterThan(0)
   })
 
-  it('shows Sharing in the rail only while identity is on (docs/plans/shared-node.md, step 9)', async () => {
-    const { identityCalls } = await import('../../hooks/useIdentity.js')
-    const answer = (view: IdentityView) => {
-      vi.stubGlobal('aleph', {
-        ...window.aleph,
-        identityState: () => Promise.resolve(view),
-        sharingProfile: () => Promise.resolve({ ready: false, name: null, relay: null }),
-        onSharingChanged: () => () => {},
-      })
-      return act(async () => {
-        await identityCalls.refresh()
-      })
-    }
+  it('shows Sharing in the rail only where identity is on (docs/plans/shared-node.md, step 9)', async () => {
     renderPane()
     expect(screen.queryByRole('button', { name: 'Sharing' })).toBeNull()
-    await answer({ available: true, status: 'unavailable', keyStore: 'system' })
+    cleanup()
+    identityOn({ available: true, status: 'unavailable', keyStore: 'system' })
+    renderPane()
     fireEvent.click(screen.getByRole('button', { name: 'Sharing' }))
     expect(screen.getByRole('textbox', { name: 'Relay' })).toBeTruthy()
-    await answer({ available: false })
-    expect(screen.queryByRole('button', { name: 'Sharing' })).toBeNull()
   })
 })

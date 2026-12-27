@@ -1,17 +1,21 @@
 import { useCallback, useRef, useState } from 'react'
-import type { ConnectionsState } from '@aleph/shared'
+import type { ConnectionsState, IdentityView } from '@aleph/shared'
 import { getPlaces, type PlacesSettings } from '../lib/ipc.js'
 import { getConnections } from '../lib/connections-ipc.js'
+import { refreshIdentity } from '../services/identity-service.js'
 import type { SettingsSectionId } from '../lib/settings-catalog.js'
 
 /* What a section reads before it can draw its page. A switch to a section
    listed here waits for its read, so the page in view stays until the new one
    can arrive whole (design-system D45: no frame of nothing between them), and
    the read is made at the switch, so the page shows what its settings are now.
-   A section with no entry draws at once. */
+   A section with no entry draws at once. Identity's page reads the window's
+   identity store, whose first read waits for the page (the window asks nothing
+   for it as it opens), so its entry makes that read. */
 const READS = {
   places: getPlaces,
   connections: getConnections,
+  identity: refreshIdentity,
 } as const
 type ReadId = keyof typeof READS
 
@@ -19,6 +23,7 @@ type ReadId = keyof typeof READS
 export interface SectionReads {
   places?: PlacesSettings | null
   connections?: ConnectionsState | null
+  identity?: IdentityView | null
 }
 
 /** How long a switch waits for its section's read before showing the page anyway (design-system D45's gate). */

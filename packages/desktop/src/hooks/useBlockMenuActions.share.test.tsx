@@ -3,6 +3,7 @@ import { cleanup, renderHook } from '@testing-library/react'
 import { ANCHOR_BLOCK_IDS, CONTAINER_KINDS, type IdentityView } from '@aleph/shared'
 import { READY_VIEW } from '../../test-support/identity-bridge.js'
 import { closeSharingDialog, useSharingDialog } from '../lib/sharing-dialogs.js'
+import { followSharing } from '../services/shared-nodes.js'
 import { identityCalls } from './useIdentity.js'
 import { useBlockMenuActions, type BlockMenuOptions } from './useBlockMenuActions.js'
 import { refreshShareState } from './useShareState.js'
@@ -45,12 +46,18 @@ afterEach(() => {
   facts.definitions = new Set()
 })
 
+/** A window where identity is on (or off, with `{ available: false }`), told at its load that one node is shared. */
 async function identity(view: IdentityView = READY_VIEW) {
   vi.stubGlobal('aleph', {
+    ...(view.available ? { identity: true } : {}),
     identityState: () => Promise.resolve(view),
     onIdentityChanged: () => () => {},
-    sharingNodes: () => Promise.resolve([{ node: SHARED }]),
+    onSharingChanged: (callback: (state: unknown) => void) => {
+      callback({ nodes: [{ node: SHARED }], joins: [] })
+      return () => {}
+    },
   })
+  followSharing()
   await identityCalls.refresh()
 }
 

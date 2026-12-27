@@ -14,7 +14,7 @@ import {
   type SettingsSectionId,
 } from '../lib/settings-catalog.js'
 import { setSpellcheck, useSpellcheck } from '../lib/spellcheck.js'
-import { identityView } from '../services/identity-service.js'
+import { identityAvailable } from '../services/identity-service.js'
 import { useCalendarContinuous } from './useCalendarView.js'
 import { useSidebarSettings } from './useSidebarSettings.js'
 import { useTextSettings } from './useTextSettings.js'
@@ -70,7 +70,7 @@ export function useSettingsActions(openAt: (section: SettingsSectionId, row: str
     ...switchActions(SETTINGS.recordActivity, recording, setRecordActivity),
     valueAction(SETTINGS.workspaceName, openAt),
     // Settings › Sharing is there where identity is on alone.
-    ...(identityView().available ? [valueAction(SETTINGS.relay, openAt)] : []),
+    ...(identityAvailable() ? [valueAction(SETTINGS.relay, openAt)] : []),
     // The Numbers group once an open has recorded it; the separator's with a point mark only, as its row (FX2).
     ...(numbers === null
       ? []

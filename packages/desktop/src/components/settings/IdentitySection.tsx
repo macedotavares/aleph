@@ -22,8 +22,9 @@ import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
 // shows no entry while identity is off (`SettingsPane`).
 //
 // The view comes from the window's identity store, which follows the main
-// process from the window's start, so the page draws whole at once and needs
-// no read at the switch (`useSectionSwitch`'s READS).
+// process once the page or a sharing window first reads it: the window asks
+// nothing for it as it opens. A switch to this page reads it first
+// (`useSectionSwitch`'s READS), so the page draws whole.
 //
 // No request of another computer is listed or announced
 // (docs/plans/n1-review2-fixes.md, DF1): a computer that holds the key offers

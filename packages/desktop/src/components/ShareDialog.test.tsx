@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { IdentityView, SharedJoin, SharedNodeDetails, SharingResult } from '@aleph/shared'
 import { ANA_PERSON, NONE_VIEW, READY_VIEW } from '../../test-support/identity-bridge.js'
 import { identityCalls } from '../hooks/useIdentity.js'
+import { followSharing } from '../services/shared-nodes.js'
 import { closeSharingDialog, openJoin, openShare } from '../lib/sharing-dialogs.js'
 import { currentToast, dismissToast } from '../lib/toast.js'
 import { SharingDialogs } from './SharingDialogs.js'
@@ -43,9 +44,12 @@ function node(over: Partial<SharedNodeDetails> = {}): SharedNodeDetails {
   }
 }
 
+/** The stand-in the case stood up last, whose state the window is sent as it loads. */
+let current: ReturnType<typeof fakeSharing> | null = null
+
 /** The sharing service as the preload bridge shows it: what the test sets, and the calls a window made. */
 function fakeSharing(view: IdentityView = READY_VIEW) {
-  const listeners = new Set<() => void>()
+  const listeners = new Set<(state: { nodes: SharedNodeDetails[]; joins: SharedJoin[] }) => void>()
   const linkListeners = new Set<(link: string) => void>()
   const fake = {
     name: 'Ana Lima' as string | null,
@@ -59,8 +63,9 @@ function fakeSharing(view: IdentityView = READY_VIEW) {
     calls: [] as Array<[string, ...unknown[]]>,
     /** The questions whether the relay answers, apart from the calls that change something. */
     asked: [] as string[],
+    /** The main process sends every window the state, whole. */
     emit: () => {
-      for (const listener of listeners) listener()
+      for (const listener of listeners) listener({ nodes: fake.nodes, joins: fake.joins })
     },
     openLink: (link: string) => {
       for (const listener of linkListeners) listener(link)
@@ -70,9 +75,10 @@ function fakeSharing(view: IdentityView = READY_VIEW) {
     fake.calls.push([name, ...args])
   }
   vi.stubGlobal('aleph', {
+    identity: true,
     identityState: () => Promise.resolve(view),
     onIdentityChanged: () => () => {},
-    onSharingChanged: (callback: () => void) => {
+    onSharingChanged: (callback: (state: { nodes: SharedNodeDetails[]; joins: SharedJoin[] }) => void) => {
       listeners.add(callback)
       return () => listeners.delete(callback)
     },
@@ -81,7 +87,6 @@ function fakeSharing(view: IdentityView = READY_VIEW) {
       return () => linkListeners.delete(callback)
     },
     sharingProfile: () => Promise.resolve({ ready: true, name: fake.name, relay: fake.relay }),
-    sharingNodes: () => Promise.resolve(fake.nodes),
     sharingAwaited: () => Promise.resolve(fake.awaited),
     sharingReach: () => {
       fake.asked.push('reach')
@@ -91,7 +96,6 @@ function fakeSharing(view: IdentityView = READY_VIEW) {
       fake.asked.push('unreach')
       return Promise.resolve(null)
     },
-    sharingJoins: () => Promise.resolve(fake.joins),
     sharingSetName: (name: string) => {
       call('setName', name)
       fake.name = name
@@ -136,6 +140,7 @@ function fakeSharing(view: IdentityView = READY_VIEW) {
       return Promise.resolve()
     },
   })
+  current = fake
   return fake
 }
 
@@ -157,9 +162,11 @@ const join = () => {
   openJoin()
 }
 
-/** The app's sharing windows mounted, the identity read, then `open`. */
+/** The app's sharing windows mounted, the identity read and the state the main process sends at the load heard, then `open`. */
 async function show(open?: () => void) {
   await identityCalls.refresh()
+  followSharing()
+  if (current !== null && (current.nodes.length > 0 || current.joins.length > 0)) current.emit()
   render(<SharingDialogs />)
   await settle()
   if (open !== undefined) {

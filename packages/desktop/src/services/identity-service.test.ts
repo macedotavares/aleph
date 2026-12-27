@@ -28,7 +28,8 @@ interface Bridge {
   result: IdentityResult<{ words: string[] }>
 }
 
-function installBridge(): Bridge {
+/** The bridge of a window where identity is on, unless `identity` says otherwise (the window's start, `--aleph-identity`). */
+function installBridge(identity = true): Bridge {
   const bridge: Bridge = { answer: NONE, changed: [], calls: [], result: { ok: true, words: ['abandon', 'ability'] } }
   const note =
     <T>(name: string, answer: () => T) =>
@@ -37,6 +38,7 @@ function installBridge(): Bridge {
       return Promise.resolve(answer())
     }
   vi.stubGlobal('aleph', {
+    ...(identity ? { identity: true } : {}),
     identityState: () => {
       bridge.calls.push('identityState')
       return bridge.answer instanceof Error ? Promise.reject(bridge.answer) : Promise.resolve(bridge.answer)
@@ -85,14 +87,28 @@ describe('the identity view', () => {
     expect(heard).toHaveBeenCalledTimes(1)
   })
 
-  it('stays off in a channel without identity, and tells no one', async () => {
+  it('stays off in a channel without identity, asks nothing, and tells no one', async () => {
+    bridge = installBridge(false)
     bridge.answer = { available: false }
     const service = await load()
+    expect(service.identityAvailable()).toBe(false)
     const heard = vi.fn()
     service.subscribeIdentity(heard)
     await settle()
     expect(service.identityView()).toEqual({ available: false })
     expect(heard).not.toHaveBeenCalled()
+    expect(bridge.calls).toEqual([])
+    expect(bridge.changed).toEqual([])
+  })
+
+  it('knows identity is on from the window’s start, and reads the view only once something listens', async () => {
+    const service = await load()
+    expect(service.identityAvailable()).toBe(true)
+    await settle()
+    expect(bridge.calls).toEqual([])
+    service.subscribeIdentity(() => {})
+    await settle()
+    expect(bridge.calls).toEqual(['identityState'])
   })
 
   it('follows identity:changed: the store reads again and a changed view reaches the listener', async () => {

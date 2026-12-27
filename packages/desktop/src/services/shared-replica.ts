@@ -3,11 +3,12 @@
 // change merges in the same place and the same moment as a keystroke, and a
 // caret can be held across it.
 //
-// Nothing is asked until an editor asks about a row. The window then learns
-// which nodes this computer shares, once (an empty answer where nothing is
-// shared, or sharing is off), and for a row that may be in one, which node
-// holds it. Loro loads only when a row of a shared node is shown, and each
-// node shown gets one copy: its document taken whole from the main process,
+// Nothing is asked until an editor asks about a row. The window then reads
+// which nodes this computer shares from its store, which the main process
+// keeps current and which asks nothing (`shared-nodes.ts`; empty where
+// nothing is shared, or sharing is off), and for a row that may be in one,
+// asks which node holds it. Loro loads only when a row of a shared node is
+// shown, and each node shown gets one copy: its document taken whole from the main process,
 // every edit made here sent back as an update, and every update from
 // elsewhere merged as it arrives. A composition or an open menu holds one
 // row's drawing, never the copy (D16): its editor writes what it typed at
@@ -41,6 +42,7 @@ import { sharedIpc, type SharedBridge } from '../lib/shared-ipc.js'
 import { flattenOrgLabel } from '@aleph/org'
 import { setSharedTextSteps, type SharedTextSteps } from './history/shared-text-step.js'
 import { rawLocalDataService } from './local-data-service.js'
+import { windowSharedNodes } from './shared-nodes.js'
 
 type Loro = typeof LoroBase64
 
@@ -938,10 +940,20 @@ async function indexLabel(id: string): Promise<string | null> {
 
 let windowCopies: SharedReplica | null = null
 
+/** The window's sharing calls, with which nodes are shared read from the window's store, which asks nothing. */
+function windowBridge(): SharedBridge {
+  const store = windowSharedNodes()
+  return {
+    ...sharedIpc,
+    nodes: () => Promise.resolve([...store.sharedIds()]),
+    onChanged: store.subscribe,
+  }
+}
+
 /** This window's copies, over the preload bridge. Nothing is asked until a row is. */
 export function windowReplica(): SharedReplica {
   windowCopies ??= createSharedReplica({
-    bridge: sharedIpc,
+    bridge: windowBridge(),
     load: () => import('loro-crdt/base64'),
     ancestors: (id) => rawLocalDataService.getBlockAncestors(id),
     label: indexLabel,

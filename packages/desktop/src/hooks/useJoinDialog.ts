@@ -2,7 +2,8 @@
 // to D34), and what follows a request wherever the window is by then: the
 // node lands on today's page once the owner's Aleph answers, which may be
 // days later, so the toast and the page that opens come from a watcher that
-// stays mounted (`useJoinLanding`).
+// stays mounted (`useJoinLanding`). The requests and the nodes come from the
+// window's store (`services/shared-nodes.ts`), which asks nothing.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { parseInviteLink, type SharedJoin, type SharingProfile } from '@aleph/shared'
@@ -10,6 +11,7 @@ import { joinLanding } from '../lib/join-landing.js'
 import { shareIpc } from '../lib/shared-ipc.js'
 import { identityLine, joinFailure, joinedToast } from '../lib/sharing-words.js'
 import { showToast } from '../lib/toast.js'
+import { windowSharedNodes } from '../services/shared-nodes.js'
 import { useIdentity } from './useIdentity.js'
 import { nodeName } from './useShareDialog.js'
 
@@ -45,14 +47,14 @@ export function useJoinDialog(initialLink: string): JoinWindow {
   const alive = useRef(true)
 
   const refresh = useCallback(async () => {
-    const [nextProfile, nextJoins] = await Promise.all([shareIpc.profile(), shareIpc.joins()])
+    const nextProfile = await shareIpc.profile()
     if (!alive.current) return
     setProfile(nextProfile)
-    setJoins(nextJoins)
+    setJoins([...windowSharedNodes().joins()])
   }, [])
   useEffect(() => {
     alive.current = true
-    const stop = shareIpc.onChanged(() => void refresh())
+    const stop = windowSharedNodes().subscribe(() => void refresh())
     return () => {
       alive.current = false
       stop()
@@ -64,7 +66,8 @@ export function useJoinDialog(initialLink: string): JoinWindow {
 
   const line = identityLine(identity, 'join')
   const needsName = profile !== null && profile.name === null && line === null
-  const ready = profile !== null && joins !== null
+  // The identity's view is read as the window opens: until it comes, nothing says whether this computer can join.
+  const ready = identity.available && profile !== null && joins !== null
   const canSend = ready && !busy && line === null && link.trim() !== '' && !(needsName && draft.trim() === '')
 
   const run = async () => {
@@ -129,10 +132,12 @@ export function useJoinLanding(on: boolean, onLand: (node: string) => void): voi
     const landed = joinLanding(asked, () => document.hasFocus())
     let chain: Promise<void> = Promise.resolve()
 
+    // The state at the mount is what the next is held against: the main process sent the one it held as the page
+    // loaded, before the workspace was drawn, or nothing where it held none.
+    const store = windowSharedNodes()
     const read = async () => {
-      const [joins, nodes] = await Promise.all([shareIpc.joins(), shareIpc.details()])
       if (!live) return
-      for (const node of landed(joins, nodes)) {
+      for (const node of landed(store.joins(), store.nodes())) {
         const name = await nodeName(node.node)
         showToast(joinedToast(name, node.members.find((member) => member.person === node.owner)?.name))
         landing.current(node.node)
@@ -143,7 +148,7 @@ export function useJoinLanding(on: boolean, onLand: (node: string) => void): voi
         // why: the next change of sharing reads again.
       })
     }
-    const stop = shareIpc.onChanged(next)
+    const stop = store.subscribe(next)
     next()
     return () => {
       live = false

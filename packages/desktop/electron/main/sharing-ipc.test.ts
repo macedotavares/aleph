@@ -1,6 +1,6 @@
 import { format } from 'node:util'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { parseInviteLink, present, type SharedNodeDetails, type SharedNodeUpdate, type SharingResult } from '@aleph/shared'
+import { parseInviteLink, present, type SharedNodeUpdate, type SharingResult, type SharingState } from '@aleph/shared'
 
 // The sharing channels (docs/plans/shared-node.md, step 6) over a real
 // service, a workspace in temp and step 4's relay in this process: never the
@@ -17,7 +17,16 @@ import { startTestRelay, type TestRelay } from '../../../relay/src/test-support/
 import { setAppPage } from './app-page'
 import { DEV_NAME, RELEASE_NAME } from './channel'
 import type { Actor } from './identity/actor'
-import { RELAY_URL_VARIABLE, SHARING_CHANGED_CHANNEL, SHARING_UPDATE_CHANNEL, settleSharing, startSharing, stopSharing, type SharingStart } from './sharing-ipc'
+import {
+  RELAY_URL_VARIABLE,
+  SHARING_CHANGED_CHANNEL,
+  SHARING_UPDATE_CHANNEL,
+  settleSharing,
+  sharingWindowLoaded,
+  startSharing,
+  stopSharing,
+  type SharingStart,
+} from './sharing-ipc'
 import { FERRY, TRIP, TRIP_WORKSPACE, removeRoots, testActor, testWorkspace, until, type TestWorkspace } from './sharing/test-support'
 
 const PAGE = 'file:///Applications/Aleph.app/Contents/Resources/app.asar/out/renderer/index.html'
@@ -62,6 +71,13 @@ interface Rig {
   asked: { actor: number }
   start: (more?: Partial<SharingStart>) => void
 }
+
+/** The state the window `id` was sent last, undefined before it was sent one. */
+const stateOf = (r: Rig, id: number): SharingState | undefined =>
+  (r.sent.get(id) ?? [])
+    .filter(([channel]) => channel === SHARING_CHANGED_CHANNEL)
+    .map(([, state]) => state as SharingState)
+    .at(-1)
 
 /** Two windows over one workspace and one actor; `start` makes the app's call. */
 function rig(appName: string, env: Record<string, string>, actor: Actor | null = testActor(ana, anaDesktop, 'Ana Lima')): Rig {
@@ -108,7 +124,6 @@ const CHANNELS: Record<string, { args: unknown[]; off: unknown }> = {
   'sharing:profile': { args: [], off: { ready: false, name: null, relay: null } },
   'sharing:set-name': { args: ['Ana Lima'], off: { ok: false, reason: 'off' } },
   'sharing:set-relay': { args: ['wss://relay.example'], off: { ok: false, reason: 'off' } },
-  'sharing:nodes': { args: [], off: [] },
   'sharing:awaited': { args: [], off: [] },
   'sharing:reach': { args: [], off: { ok: false, reason: 'off' } },
   'sharing:unreach': { args: [], off: null },
@@ -116,7 +131,6 @@ const CHANNELS: Record<string, { args: unknown[]; off: unknown }> = {
   'sharing:invite': { args: [TRIP], off: { ok: false, reason: 'off' } },
   'sharing:cancel-invite': { args: [TRIP, 'ab'.repeat(16)], off: { ok: false, reason: 'off' } },
   'sharing:join': { args: ['aleph://join?x=1'], off: { ok: false, reason: 'off' } },
-  'sharing:joins': { args: [], off: [] },
   'sharing:dismiss-join': { args: ['ab'.repeat(32)], off: null },
   'sharing:open': { args: [TRIP], off: null },
   'sharing:close': { args: [TRIP], off: null },
@@ -152,7 +166,7 @@ describe('sharing on', () => {
     const { r, address } = await on()
     expect(await call('sharing:profile', 7)).toEqual({ ready: true, name: 'Ana Lima', relay: address })
     expect(await call('sharing:share', 7, TRIP)).toEqual({ ok: true })
-    await until('the relay holds the room', async () => ((await call('sharing:nodes', 7)) as SharedNodeDetails[])[0]?.opened === true)
+    await until('the relay holds the room', () => stateOf(r, 7)?.nodes[0]?.opened === true)
     expect(await call('sharing:share', 7, TRIP)).toEqual({ ok: false, reason: 'already-shared' })
     // This computer holds the node's document: no window waits for it.
     expect(await call('sharing:awaited', 7)).toEqual([])
@@ -161,7 +175,8 @@ describe('sharing on', () => {
     const invited = (await call('sharing:invite', 7, TRIP)) as SharingResult<{ link: string; invitation: { id: string } }>
     if (!invited.ok) throw new Error('the invitation was refused')
     expect(parseInviteLink(invited.link)?.relay).toBe(address)
-    expect(((await call('sharing:nodes', 8)) as SharedNodeDetails[])[0]?.invitations.map((one) => one.id)).toEqual([invited.invitation.id])
+    // The answer came after the state it made: every window holds the invitation already.
+    expect(stateOf(r, 8)?.nodes[0]?.invitations.map((one) => one.id)).toEqual([invited.invitation.id])
     expect(await call('sharing:cancel-invite', 7, TRIP, invited.invitation.id)).toEqual({ ok: true })
 
     // Two windows open the node; one types.
@@ -206,6 +221,28 @@ describe('sharing on', () => {
     expect(lines.filter((line) => line.includes(secret) || line.includes('aleph://join'))).toEqual([])
   }, 30_000)
 
+  it('sends no window anything where nothing is shared, and a window that loads the last state', async () => {
+    const { r } = await on()
+    // The workspace opened, and the service read it: no window was sent anything, and none asked.
+    expect(await call('sharing:awaited', 7)).toEqual([])
+    expect([...r.sent.values()].flat()).toEqual([])
+    const loaded: unknown[][] = []
+    const loading = { webContents: { id: 9, send: (...args: unknown[]) => loaded.push(args) } }
+    sharingWindowLoaded(loading)
+    expect(loaded).toEqual([])
+
+    // A share answers once both windows hold the node.
+    expect(await call('sharing:share', 7, TRIP)).toEqual({ ok: true })
+    for (const id of [7, 8]) expect(stateOf(r, id)?.nodes.map((node) => node.node)).toEqual([TRIP])
+    // A window that loads now is sent what the others were.
+    sharingWindowLoaded(loading)
+    expect(loaded).toEqual([[SHARING_CHANGED_CHANNEL, stateOf(r, 7)]])
+    // Nothing once the service stopped.
+    await stopSharing()
+    sharingWindowLoaded(loading)
+    expect(loaded).toHaveLength(1)
+  }, 30_000)
+
   it('a link that isn’t one is refused with a reason, and reaches no log', async () => {
     await on()
     const link = `aleph://join?r=nowhere&s=${'ef'.repeat(32)}`
@@ -223,7 +260,7 @@ describe('sharing on', () => {
       },
     })
     expect(await call('sharing:join', 7, link)).toEqual({ ok: false, reason: 'failed' })
-    expect(await call('sharing:nodes', 7)).toEqual([])
+    expect([...r.sent.values()].flat()).toEqual([])
     expect(lines.some((line) => line.includes('[sharing] sharing:join failed (TypeError)'))).toBe(true)
     expect(lines.filter((line) => line.includes('efef') || line.includes('aleph://'))).toEqual([])
   })
@@ -263,7 +300,7 @@ describe('sharing on', () => {
     expect(await call('sharing:set-relay', 7, ' wss://other.example ')).toEqual({ ok: true })
     expect(saved).toBe('wss://other.example')
     expect(await call('sharing:profile', 7)).toMatchObject({ relay: 'wss://other.example' })
-    for (const id of [7, 8]) expect(r.sent.get(id)).toContainEqual([SHARING_CHANGED_CHANNEL])
+    for (const id of [7, 8]) expect(r.sent.get(id)).toContainEqual([SHARING_CHANGED_CHANNEL, { nodes: [], joins: [] }])
     expect(await call('sharing:set-relay', 7, 'ws://relay.example')).toEqual({ ok: false, reason: 'no-relay' })
     expect(saved).toBe('wss://other.example')
     expect(await call('sharing:set-relay', 7, '')).toEqual({ ok: true })
@@ -280,10 +317,9 @@ describe('sharing on', () => {
   })
 
   it('names each member from the card in the node’s document', async () => {
-    await on()
+    const { r } = await on()
     expect(await call('sharing:share', 7, TRIP)).toEqual({ ok: true })
-    const nodes = (await call('sharing:nodes', 7)) as SharedNodeDetails[]
-    expect(nodes[0]?.members).toEqual([{ person: ana.key, role: 'edit', name: 'Ana Lima' }])
+    expect(stateOf(r, 7)?.nodes[0]?.members).toEqual([{ person: ana.key, role: 'edit', name: 'Ana Lima' }])
   })
 
   it('names no relay when the environment’s address is one the app wouldn’t connect to', async () => {

@@ -29,7 +29,8 @@ import { renameOpenWorkspace } from './workspace-rename.js'
 import { writeStartupError } from './startup-log.js'
 import { startUpdates } from './update-ipc.js'
 import { identityActor, startIdentity, stopIdentity } from './identity-ipc.js'
-import { settleSharing, startSharing, stopSharing } from './sharing-ipc.js'
+import { settleSharing, sharingWindowLoaded, startSharing, stopSharing } from './sharing-ipc.js'
+import { identityWindowArgs } from './identity/gate.js'
 import { systemSignals } from './system-signals.js'
 import { sharingOn } from './sharing/gate.js'
 import { startWritingMode } from './writing-mode.js'
@@ -268,6 +269,12 @@ function createWindow(opts: { primary: boolean } = { primary: true }): BrowserWi
   // The window's focus and idle time, for the activity log.
   watchAttention(win, () => session?.getCtx()?.activity ?? null)
 
+  // What the windows were last told of sharing, as each load's page is parsed: before the page asks anything, so
+  // before it draws the workspace, and it asks for none of it (`sharing-ipc.ts`).
+  win.webContents.on('dom-ready', () => {
+    sharingWindowLoaded(win)
+  })
+
   // Development affordance: capture the window's own pixels to a file and
   // quit. Uses the renderer's compositor rather than a screen grab, so it
   // works with the display asleep or the machine locked, which is the only
@@ -323,8 +330,8 @@ const WEB_PREFERENCES = {
   nodeIntegration: false,
   sandbox: true,
   backgroundThrottling: !BACKGROUND,
-  // The app clock's offset, which the preload hands the window (./clock-start.ts).
-  additionalArguments: [clockOffsetArg()],
+  // The app clock's offset, which the preload hands the window (./clock-start.ts), and whether identity is on.
+  additionalArguments: [clockOffsetArg(), ...identityWindowArgs(app.getName(), process.env)],
 }
 
 /** The renderer, at `hash` when given: `capture` is the quick-capture window (W2), `window` a second window (W1). */

@@ -4,17 +4,12 @@
 // sharing is off, the main process answers each call with nothing and the
 // sends go nowhere; outside Electron (a browser page, most tests) there is
 // no bridge, and every call answers the same.
+//
+// Which nodes are shared, with their members, and the requests to join, the
+// window never asks: the main process sends the whole state at each change,
+// and the window's store keeps it (`services/shared-nodes.ts`).
 
-import type {
-  MemberRole,
-  SharedInvitation,
-  SharedJoin,
-  SharedNodeDetails,
-  SharedNodePresence,
-  SharedNodeUpdate,
-  SharingProfile,
-  SharingResult,
-} from '@aleph/shared'
+import type { MemberRole, SharedInvitation, SharedNodePresence, SharedNodeUpdate, SharingProfile, SharingResult, SharingState } from '@aleph/shared'
 import { bridgeOrNone } from './bridge-or-none.js'
 
 /** What the window's copies of shared nodes talk to: the main process, or a test's stand-in. */
@@ -39,23 +34,19 @@ export interface SharedBridge {
 
 const none = (): void => undefined
 
-/** What the rows' marks of shared nodes read (`hooks/useSharedNode.ts`): each node's members and relay, and when that changes. */
-export interface SharedDetailsSource {
-  /** The shared nodes this computer holds a document of, with their members, their roles, whether the relay answers and the changes that wait for it. */
-  nodes(): Promise<SharedNodeDetails[]>
-  /** The answer of `nodes` changed: a node shared, joined or let go, a member added, the relay reached or lost, a change waited its time or was taken. Returns the way to stop. */
-  onChanged(callback: () => void): () => void
+/** What the main process tells a window of sharing, which the window's store keeps (`services/shared-nodes.ts`). */
+export interface SharingSource {
+  /** Each state the main process sends, whole: at every change, and at the window's load where it shows anything. Returns the way to stop. */
+  onChanged(callback: (state: SharingState) => void): () => void
 }
 
-/** The preload bridge's answers about the shared nodes, for the rows' marks. */
-export const sharedDetailsIpc: SharedDetailsSource = {
-  nodes: async () => (await bridgeOrNone()?.sharingNodes()) ?? [],
+/** The preload bridge's word on sharing. Outside Electron nothing is sent. */
+export const sharingIpc: SharingSource = {
   onChanged: (callback) => bridgeOrNone()?.onSharingChanged(callback) ?? none,
 }
 
-/** The preload bridge's sharing calls. */
-export const sharedIpc: SharedBridge = {
-  nodes: async () => ((await bridgeOrNone()?.sharingNodes()) ?? []).map((details) => details.node),
+/** The preload bridge's sharing calls for the window's copies; which nodes are shared comes from the window's store. */
+export const sharedIpc: Omit<SharedBridge, 'nodes' | 'onChanged'> = {
   open: async (node) => (await bridgeOrNone()?.sharingOpen(node)) ?? null,
   close: (node) => {
     void bridgeOrNone()?.sharingClose(node)
@@ -68,21 +59,18 @@ export const sharedIpc: SharedBridge = {
   },
   onUpdate: (callback) => bridgeOrNone()?.onSharingUpdate(callback) ?? none,
   onPresence: (callback) => bridgeOrNone()?.onSharingPresence(callback) ?? none,
-  onChanged: (callback) => bridgeOrNone()?.onSharingChanged(callback) ?? none,
 }
 
-/** What the Share and Join windows and Settings › Sharing ask of the sharing service. */
+/** What the Share and Join windows and Settings › Sharing ask of the sharing service. The shared nodes and the requests to join they read from the window's store. */
 export interface ShareBridge {
   /** This person as sharing sees them, and the relay new nodes go through. */
   profile(): Promise<SharingProfile>
   setName(name: string): Promise<SharingResult>
   /** Sets the relay new nodes go through; '' goes back to the environment's. */
   setRelay(url: string): Promise<SharingResult>
-  /** Every shared node this computer holds, with its members and invitations. */
-  details(): Promise<SharedNodeDetails[]>
   /** The shared nodes another of the person's computers shared or joined, whose rows this computer is still getting from the relay. */
   awaited(): Promise<string[]>
-  /** Whether the relay new nodes go through answers now, asked before a node is first shared; `changed` follows when that changes. */
+  /** Whether the relay new nodes go through answers now, asked before a node is first shared; a new state follows when that changes. */
   reach(): Promise<SharingResult<{ online: boolean }>>
   /** The window no longer asks whether the relay answers. */
   unreach(): void
@@ -91,10 +79,7 @@ export interface ShareBridge {
   invite(node: string): Promise<SharingResult<{ link: string; invitation: SharedInvitation }>>
   cancelInvite(node: string, invitation: string): Promise<SharingResult>
   join(link: string): Promise<SharingResult>
-  /** The requests to join that wait for their owners. */
-  joins(): Promise<SharedJoin[]>
   dismissJoin(room: string): Promise<void>
-  onChanged(callback: () => void): () => void
   /** An aleph://join link opened outside the app. */
   onJoinLink(callback: (link: string) => void): () => void
 }
@@ -106,7 +91,6 @@ export const shareIpc: ShareBridge = {
   profile: async () => (await bridgeOrNone()?.sharingProfile()) ?? { ready: false, name: null, relay: null },
   setName: async (name) => (await bridgeOrNone()?.sharingSetName(name)) ?? OFF,
   setRelay: async (url) => (await bridgeOrNone()?.sharingSetRelay(url)) ?? OFF,
-  details: async () => (await bridgeOrNone()?.sharingNodes()) ?? [],
   awaited: async () => (await bridgeOrNone()?.sharingAwaited()) ?? [],
   reach: async () => (await bridgeOrNone()?.sharingReach()) ?? OFF,
   unreach: () => {
@@ -116,10 +100,8 @@ export const shareIpc: ShareBridge = {
   invite: async (node) => (await bridgeOrNone()?.sharingInvite(node)) ?? OFF,
   cancelInvite: async (node, invitation) => (await bridgeOrNone()?.sharingCancelInvite(node, invitation)) ?? OFF,
   join: async (link) => (await bridgeOrNone()?.sharingJoin(link)) ?? OFF,
-  joins: async () => (await bridgeOrNone()?.sharingJoins()) ?? [],
   dismissJoin: async (room) => {
     await bridgeOrNone()?.sharingDismissJoin(room)
   },
-  onChanged: (callback) => bridgeOrNone()?.onSharingChanged(callback) ?? none,
   onJoinLink: (callback) => bridgeOrNone()?.onJoinLink(callback) ?? none,
 }

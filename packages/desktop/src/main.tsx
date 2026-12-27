@@ -14,6 +14,7 @@ import { applyStoredAppearanceEarly, followAppearanceAcrossWindows } from './hoo
 import { applyStoredTextSettingsEarly, followTextSettingsAcrossWindows } from './hooks/useTextSettings.js'
 import { followWorkspaceSettings, loadWorkspaceSettings } from './lib/workspace-settings.js'
 import { listenForGraphChanges } from './services/graph-changes.js'
+import { followSharing } from './services/shared-nodes.js'
 import { IN_CAPTURE_WINDOW, installCaptureDraft } from './services/capture-draft.js'
 import { installCssGlyphs } from './lib/css-glyphs.js'
 import { guardDrops } from './lib/drop-guard.js'
@@ -56,6 +57,10 @@ followTextSettingsAcrossWindows()
 
 // A search node on screen runs again after any write (docs/plans/live-search-results.md).
 listenForGraphChanges()
+
+// What the main process says of sharing, heard from the start: it sends the
+// state it holds as the page loads, and asks for nothing (services/shared-nodes.ts).
+followSharing()
 
 // A drag let go where nothing takes it does nothing, in both windows (lib/drop-guard.ts).
 guardDrops(window)

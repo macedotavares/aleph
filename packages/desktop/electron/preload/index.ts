@@ -18,6 +18,8 @@ const api = {
   verifyChanges: process.env['ALEPH_VERIFY_CHANGES'] === '1',
   /** The app clock's offset in milliseconds, which the main process passes in the window's argv (`--aleph-clock-offset`); 0 with none. */
   clockOffset: offsetFromArgv(process.argv),
+  /** Whether identity, and with it sharing, is on in this run: the main process passes `--aleph-identity` in the window's argv where it is (`main/identity/gate.ts`). */
+  identity: process.argv.includes('--aleph-identity'),
 
   /**
    * Call a data-layer channel. `channel` is validated against the handler
@@ -393,6 +395,7 @@ const api = {
    * The identity service (docs/plans/n1-identity.md, 4.5). Its channels stay
    * outside the registry (D22), so what is typed never reaches a log: each
    * answers a result with a reason, and `identity:changed` carries nothing.
+   * Whether identity is on at all is `identity` above, which asks nothing.
    */
   identityState: (): Promise<unknown> => ipcRenderer.invoke('identity:state'),
   identityUnlock: (passphrase: string): Promise<unknown> => ipcRenderer.invoke('identity:unlock', passphrase),
@@ -416,12 +419,13 @@ const api = {
   /**
    * The sharing service (docs/plans/shared-node.md, step 6). Its
    * channels stay outside the registry, as the identity's do: an invitation
-   * link is a secret and must reach no log. `sharing:changed` carries nothing.
+   * link is a secret and must reach no log. `sharing:changed` carries the
+   * whole state (`SharingState`), at each change and at the window's load, so
+   * the window asks for none of it.
    */
   sharingProfile: (): Promise<unknown> => ipcRenderer.invoke('sharing:profile'),
   sharingSetName: (name: string): Promise<unknown> => ipcRenderer.invoke('sharing:set-name', name),
   sharingSetRelay: (url: string): Promise<unknown> => ipcRenderer.invoke('sharing:set-relay', url),
-  sharingNodes: (): Promise<unknown> => ipcRenderer.invoke('sharing:nodes'),
   sharingAwaited: (): Promise<unknown> => ipcRenderer.invoke('sharing:awaited'),
   sharingReach: (): Promise<unknown> => ipcRenderer.invoke('sharing:reach'),
   sharingUnreach: (): Promise<unknown> => ipcRenderer.invoke('sharing:unreach'),
@@ -429,7 +433,6 @@ const api = {
   sharingInvite: (nodeId: string): Promise<unknown> => ipcRenderer.invoke('sharing:invite', nodeId),
   sharingCancelInvite: (nodeId: string, invitation: string): Promise<unknown> => ipcRenderer.invoke('sharing:cancel-invite', nodeId, invitation),
   sharingJoin: (link: string): Promise<unknown> => ipcRenderer.invoke('sharing:join', link),
-  sharingJoins: (): Promise<unknown> => ipcRenderer.invoke('sharing:joins'),
   sharingDismissJoin: (room: string): Promise<unknown> => ipcRenderer.invoke('sharing:dismiss-join', room),
   sharingOpen: (nodeId: string): Promise<unknown> => ipcRenderer.invoke('sharing:open', nodeId),
   sharingClose: (nodeId: string): Promise<unknown> => ipcRenderer.invoke('sharing:close', nodeId),
@@ -445,8 +448,8 @@ const api = {
     ipcRenderer.on('sharing:presence', listener)
     return () => ipcRenderer.removeListener('sharing:presence', listener)
   },
-  onSharingChanged(callback: () => void): () => void {
-    const listener = () => { callback() }
+  onSharingChanged(callback: (state: unknown) => void): () => void {
+    const listener = (_e: unknown, state: unknown) => { callback(state) }
     ipcRenderer.on('sharing:changed', listener)
     return () => ipcRenderer.removeListener('sharing:changed', listener)
   },

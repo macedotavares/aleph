@@ -7,8 +7,7 @@ import { sharedOf } from '../../lib/decoration.js'
 import { toastSharedLock } from '../../lib/shared-lock.js'
 import { currentToast, dismissToast } from '../../lib/toast.js'
 import { useLinkClickHoist } from '../../hooks/useLinkClickHoist.js'
-import { SharedNodesStore } from '../../hooks/useSharedNode.js'
-import type { SharedDetailsSource } from '../../lib/shared-ipc.js'
+import { SharedNodesStore } from '../../services/shared-nodes.js'
 import type { SharedReplica } from '../../hooks/useSharedNode.js'
 import { FLAG_SHOWS_MS, SharedBulletMarks, SharedRowMarks } from './SharedMarks.js'
 
@@ -64,22 +63,14 @@ function details(over: Partial<SharedNodeDetails> = {}): SharedNodeDetails {
   }
 }
 
-/** A stand-in for the main process's answers about the shared nodes. */
+/** A window's store, told the shared nodes as the main process tells it: at the window's load, and at each change. */
 function source(initial: SharedNodeDetails[]) {
-  let nodes = initial
-  const changed = new Set<() => void>()
-  const src: SharedDetailsSource = {
-    nodes: () => Promise.resolve(nodes),
-    onChanged: (callback) => {
-      changed.add(callback)
-      return () => changed.delete(callback)
-    },
-  }
+  const store = new SharedNodesStore()
+  store.take({ nodes: initial, joins: [] })
   return {
-    store: new SharedNodesStore(src),
+    store,
     answer(next: SharedNodeDetails[]) {
-      nodes = next
-      for (const callback of changed) callback()
+      store.take({ nodes: next, joins: [] })
     },
   }
 }

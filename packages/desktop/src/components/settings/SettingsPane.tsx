@@ -19,7 +19,7 @@ import { SidebarSettingsSection } from './SidebarSettingsSection.js'
 import { FeaturesSection } from './FeaturesSection.js'
 import { WorkspaceSettingsSection } from './WorkspaceSettingsSection.js'
 import { useSectionSwitch, type SectionReads } from '../../hooks/useSectionSwitch.js'
-import { useIdentity } from '../../hooks/useIdentity.js'
+import { identityAvailable } from '../../hooks/useIdentity.js'
 import { IdentitySection } from './IdentitySection.js'
 import { SharingSection } from './SharingSection.js'
 
@@ -128,9 +128,9 @@ function SectionPage({ section, read, draft, onClose }: { section: SectionId; re
 
 export function SettingsPane({ onClose, at = null }: { onClose: () => void; at?: SettingsAt | null }) {
   const { picked, section, read, switchTo } = useSectionSwitch(at?.section ?? SECTIONS[0].id)
-  // Identity's page reads the window's identity store, which holds the view from the window's start, so it
-  // needs no read at the switch (`useSectionSwitch`'s READS) and draws whole at once.
-  const identityOn = useIdentity().available
+  // Whether identity is on is known from the window's start, with no call; Identity's page reads the view at the
+  // switch (`useSectionSwitch`'s READS), so it draws whole.
+  const identityOn = identityAvailable()
   const sections = identityOn ? SECTIONS : SECTIONS.filter((s) => s.id !== 'identity' && s.id !== 'sharing')
   const paneRef = useRef<HTMLDivElement>(null)
   useOverlayLeave(paneRef)

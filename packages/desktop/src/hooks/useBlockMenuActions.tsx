@@ -26,7 +26,7 @@ import { useIsCalendarBlock } from './useIsCalendarBlock.js'
 import { useHistory } from '../contexts/HistoryContext.js'
 import { graphNodeOf } from './useGraphMembership.js'
 import { insideSharedNode } from './useShareState.js'
-import { identityView } from '../services/identity-service.js'
+import { identityAvailable } from '../services/identity-service.js'
 import { openShare } from '../lib/sharing-dialogs.js'
 import { fileNodeOf } from '../lib/file-nodes.js'
 
@@ -219,7 +219,7 @@ export function useBlockMenuActions(
       return () => { navigateToGraphFocused(node ?? blockId) }
     },
     share: () => {
-      if (!identityView().available || protectedBlock || ANCHOR_BLOCK_IDS.has(blockId)) return undefined
+      if (!identityAvailable() || protectedBlock || ANCHOR_BLOCK_IDS.has(blockId)) return undefined
       // Not known yet counts as a day: the answer is read as the row mounts.
       if (calendar !== false || isTag || (definitionTypes?.has(blockId) ?? false)) return undefined
       if (CONTAINER_KINDS.includes(blockKind as BlockKind) || insideSharedNode(blockId)) return undefined

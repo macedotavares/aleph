@@ -26,6 +26,7 @@ import {
   type SharedNodeDetails,
   type SharingProfile,
   type SharingResult,
+  type SharingState,
 } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
 import type { Actor } from '../identity/actor.js'
@@ -124,6 +125,9 @@ interface Attached {
 
 const off = <T>(reason: 'off' | 'no-identity' | 'no-workspace'): SharingResult<T> => ({ ok: false, reason })
 
+/** Whether the windows are shown anything of `attached`: a node, or a request to join. A workspace with neither tells them nothing as it opens or closes. */
+const shows = (attached: Attached): boolean => attached.nodes.size > 0 || attached.joins.list().length > 0
+
 export class SharingService {
   private attached: Attached | null = null
   private readonly clients = new Map<string, HeldClient>()
@@ -176,7 +180,7 @@ export class SharingService {
     await this.settleRooms(ctx, folder)
     if (this.attached === null) {
       const made = await this.attach(ctx, ctx.indexDir, actor)
-      if (made.nodes.size > 0) this.deps.emit({ kind: 'changed' })
+      if (shows(made)) this.deps.emit({ kind: 'changed' })
     } else if (this.attached.db !== ctx.db) this.rebind(this.attached, ctx)
     const attached = this.attached
     if (attached === null) return
@@ -265,7 +269,7 @@ export class SharingService {
       actor.sheetConfirmed === held.actor.sheetConfirmed
     if (same) return
     await this.detach(ctx !== null && ctx.db === held.db)
-    if (held.nodes.size > 0) this.deps.emit({ kind: 'changed' })
+    if (shows(held)) this.deps.emit({ kind: 'changed' })
   }
 
   private async attach(ctx: Ctx, indexDir: string, actor: Actor): Promise<Attached> {
@@ -717,8 +721,7 @@ export class SharingService {
 
   /** The requests to join that wait for their owners. */
   async joins(): Promise<SharedJoin[]> {
-    const ready = await this.ready()
-    return ready.ok ? ready.attached.joins.list() : []
+    return (await this.state()).joins
   }
 
   /** Takes a request to join off the list. */
@@ -748,10 +751,16 @@ export class SharingService {
 
   /** The shared nodes this computer holds a document of, for the Share window and the rows' bullets. */
   async nodes(): Promise<SharedNodeDetails[]> {
+    return (await this.state()).nodes
+  }
+
+  /** What the windows are told at each change (`SharingState`), with no member's name: the router adds them from each node's cards. */
+  async state(): Promise<SharingState> {
     const ready = await this.ready()
-    if (!ready.ok) return []
+    if (!ready.ok) return { nodes: [], joins: [] }
     const { attached } = ready
-    return [...attached.nodes.values()].filter((node) => node.state.stage === 'open').map((node) => this.details(node, attached.actor.person))
+    const nodes = [...attached.nodes.values()].filter((node) => node.state.stage === 'open').map((node) => this.details(node, attached.actor.person))
+    return { nodes, joins: attached.joins.list() }
   }
 
   /**

@@ -14,7 +14,7 @@ import {
 } from '../../lib/keymap.js'
 import { captureKeyStatus } from '../../lib/ipc.js'
 import { useFeatures } from '../../lib/features.js'
-import { useIdentity } from '../../hooks/useIdentity.js'
+import { identityAvailable } from '../../hooks/useIdentity.js'
 import { actionOff } from '../../lib/sections.js'
 import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
 import { Button } from '../buttons/Button.js'
@@ -57,7 +57,7 @@ export function ShortcutsSection() {
   // close up over the rest (Settings › Features).
   const features = useFeatures()
   // Sharing's actions are offered where identity is on alone, as the Sharing page is.
-  const sharingOn = useIdentity().available
+  const sharingOn = identityAvailable()
   const [recordingId, setRecordingId] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const changed = Object.keys(keymap).some((id) => !isGlobalAction(id))

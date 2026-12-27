@@ -34,12 +34,11 @@ import type {
   RenamedAsset,
   SavedAsset,
   SharedInvitation,
-  SharedJoin,
-  SharedNodeDetails,
   SharedNodePresence,
   SharedNodeUpdate,
   SharingProfile,
   SharingResult,
+  SharingState,
   ThemePreference,
   TrashedAssets,
   UnreadFile,
@@ -60,6 +59,8 @@ declare global {
       verifyChanges?: boolean
       /** The app clock's offset in milliseconds (`@aleph/shared`'s clock.ts); 0 or absent on the real clock. */
       clockOffset?: number
+      /** Whether identity, and with it sharing, is on in this run (`main/identity/gate.ts`); absent where it is off. */
+      identity?: boolean
       invoke<T>(channel: string, args?: Record<string, unknown>): Promise<T>
       invokeAnswer?<T>(channel: string, args?: Record<string, unknown>): Promise<{ value: T; upTo: number | null }>
       invokeMany?(
@@ -190,7 +191,6 @@ declare global {
       sharingSetName(name: string): Promise<SharingResult>
       /** The relay new nodes are shared through, kept on this computer; '' goes back to the environment's. */
       sharingSetRelay(url: string): Promise<SharingResult>
-      sharingNodes(): Promise<SharedNodeDetails[]>
       /** The shared nodes the index holds that this computer holds no document of yet, by their block ids. */
       sharingAwaited(): Promise<string[]>
       /** Whether the relay new nodes go through answers now; the line stays open until `sharingUnreach` or the window goes. */
@@ -200,7 +200,6 @@ declare global {
       sharingInvite(nodeId: string): Promise<SharingResult<{ link: string; invitation: SharedInvitation }>>
       sharingCancelInvite(nodeId: string, invitation: string): Promise<SharingResult>
       sharingJoin(link: string): Promise<SharingResult>
-      sharingJoins(): Promise<SharedJoin[]>
       sharingDismissJoin(room: string): Promise<null>
       /** The node's document to start this window's copy from, and what this person may do; null for a node this computer holds no document of. */
       sharingOpen(nodeId: string): Promise<{ snapshot: Uint8Array; role: MemberRole } | null>
@@ -210,7 +209,8 @@ declare global {
       sharingPresence(nodeId: string, bytes: Uint8Array): Promise<null>
       onSharingUpdate(callback: (update: SharedNodeUpdate) => void): () => void
       onSharingPresence(callback: (presence: SharedNodePresence) => void): () => void
-      onSharingChanged(callback: () => void): () => void
+      /** Every change of sharing, with the whole state; the window's load is sent the last one where it shows anything. */
+      onSharingChanged(callback: (state: SharingState) => void): () => void
       onJoinLink(callback: (link: string) => void): () => void
       setPreviewSite(site: string, answer: boolean | null): Promise<WorkspaceSettings | null>
       linkPreview(url: string): Promise<LinkPreview | null>

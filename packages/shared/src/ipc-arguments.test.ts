@@ -208,7 +208,7 @@ describe('the sharing channels', () => {
   const INVITATION = 'cd'.repeat(16)
 
   it('the calls with no arguments take none', () => {
-    for (const channel of ['sharing:profile', 'sharing:nodes', 'sharing:joins']) {
+    for (const channel of ['sharing:profile']) {
       expect(refused(channel)).toBeNull()
       expect(refused(channel, 'x')).not.toBeNull()
     }
