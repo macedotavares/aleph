@@ -380,6 +380,17 @@ function failedRead(file: string, error: unknown): NotHere {
 }
 
 /**
+ * Whether a sync service's placeholder stands in `file`'s place (#1421),
+ * which is asked for then: a writer of a file Aleph can make again from the
+ * index writes nothing beside it.
+ */
+export function underPlaceholder(file: string): boolean {
+  const code = existsSync(file) ? null : placeholderAt(file)
+  if (code !== null) askAway(file, code)
+  return code !== null
+}
+
+/**
  * Hold the process until `file`, kept online only, is here, for `ms` at most
  * (#1421): the open job waits so for a file a rebuild can't go on without.
  * It is fetched at once, since what `askAway` puts off to the turn's end

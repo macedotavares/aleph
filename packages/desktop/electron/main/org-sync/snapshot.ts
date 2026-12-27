@@ -28,10 +28,13 @@
 // open when the snapshot names another file than the index's record, and at
 // quit. A quit can't wait for a search: it writes the outline with the last
 // run's results and says so (`resultsSha256`), and the next open runs them.
+//
+// Kept online only (#1421, docs/plans/files-kept-online-only.md), the
+// snapshot reads as none and the next goes over it, as over any other; under
+// a sync service's placeholder it is asked for, and the next waits for it.
 
 import type { Database } from 'better-sqlite3'
-import { readFileSync, rmSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
+import { rmSync } from 'node:fs'
 import { auditScope } from '../audit.js'
 import { join } from 'node:path'
 import { CODE_KIND,
@@ -73,6 +76,7 @@ import { snapshotView } from './snapshot-view.js'
 import type { SnapshotBuilds, SnapshotBuilt, SnapshotWorked } from './snapshot-builds.js'
 import { readOrgFileState, unwrittenBlocks } from '../org-file-state.js'
 import { writeCopyText } from '../workspace-files.js'
+import { placeholderPaths, readFolderFile, readFolderFileAsync, underPlaceholder } from '../workspace-folder.js'
 import { SETTINGS_DIR, numbersFromIndex } from '../workspace-settings.js'
 import { listCalendarDays } from '../services/calendar-blocks.js'
 import { soleLinkTarget } from '../services/canonical.js'
@@ -597,26 +601,26 @@ function filtersOf(snapshot: GraphSnapshot): Map<string, SnapshotFilter> {
  * reads as none.
  */
 async function readSnapshotShas(folder: string): Promise<{ orgSha256: string; resultsSha256: string } | null> {
-  try {
-    const raw = await readFile(join(folder, SETTINGS_DIR, SNAPSHOT_FILE), 'utf8')
-    const field = (name: string): string | null => {
-      const m = new RegExp(`"${name}"\\s*:\\s*"([0-9a-f]{64})"`, 'u').exec(raw.slice(0, 4096)) ?? new RegExp(`"${name}"\\s*:\\s*"([0-9a-f]{64})"`, 'u').exec(raw)
-      return m?.[1] ?? null
-    }
-    const orgSha256 = field('orgSha256')
-    const resultsSha256 = field('resultsSha256')
-    return orgSha256 === null || resultsSha256 === null ? null : { orgSha256, resultsSha256 }
-  } catch {
-    // why: the snapshot is the phone's copy, built from the index; one missing or unreadable reads as none, and the next build writes it whole.
-    return null
+  // The snapshot is the phone's copy, built from the index: one missing, away or unreadable reads as none, and the next build writes it whole.
+  const read = await readFolderFileAsync(join(folder, SETTINGS_DIR, SNAPSHOT_FILE))
+  if (read.kind !== 'read') return null
+  const raw = read.bytes.toString('utf8')
+  const field = (name: string): string | null => {
+    const m = new RegExp(`"${name}"\\s*:\\s*"([0-9a-f]{64})"`, 'u').exec(raw.slice(0, 4096)) ?? new RegExp(`"${name}"\\s*:\\s*"([0-9a-f]{64})"`, 'u').exec(raw)
+    return m?.[1] ?? null
   }
+  const orgSha256 = field('orgSha256')
+  const resultsSha256 = field('resultsSha256')
+  return orgSha256 === null || resultsSha256 === null ? null : { orgSha256, resultsSha256 }
 }
 
-/** `snapshot` as the file `.aleph/snapshot.json`, through a temporary file renamed over it; the marker of a stop goes. */
+/** `snapshot` as the file `.aleph/snapshot.json`, through a temporary file renamed over it; the marker of a stop goes. Nothing is written beside a sync service's placeholder of it. */
 export function writeSnapshot(folder: string, snapshot: GraphSnapshot, now: number = clockNow()): void {
+  if (underPlaceholder(join(folder, SETTINGS_DIR, SNAPSHOT_FILE))) return
   snapshot.writtenAt = now
   writeCopyText(folder, SNAPSHOT_FILE, `${JSON.stringify(snapshot)}\n`)
-  rmSync(join(folder, SETTINGS_DIR, SNAPSHOT_STOPPED_FILE), { force: true })
+  const marker = join(folder, SETTINGS_DIR, SNAPSHOT_STOPPED_FILE)
+  for (const file of [marker, ...placeholderPaths(marker)]) rmSync(file, { force: true })
 }
 
 /** The blocks past which no snapshot is built: `SNAPSHOT_MAX_BLOCKS`, or `ALEPH_SNAPSHOT_MAX_BLOCKS`, which a test lowers. */
@@ -639,9 +643,10 @@ export function snapshotStopped(db: Database, limit: number = snapshotLimit()): 
  */
 export function writeSnapshotStopped(folder: string, stopped: { blocks: number; limit: number }, now: number = clockNow()): void {
   const path = join(folder, SETTINGS_DIR, SNAPSHOT_STOPPED_FILE)
+  if (underPlaceholder(path)) return
   try {
-    const found = JSON.parse(readFileSync(path, 'utf8')) as Partial<SnapshotStopped>
-    if (found.limit === stopped.limit) return
+    const read = readFolderFile(path)
+    if (read.kind === 'read' && (JSON.parse(read.bytes.toString('utf8')) as Partial<SnapshotStopped>).limit === stopped.limit) return
   } catch {
     // why: the read only skips a write that changes nothing; a marker missing or unreadable is written below, and that write throws on its own failure.
   }
@@ -733,7 +738,9 @@ export class SnapshotWriter {
     const sha = this.openedSha
     this.openedSha = null
     try {
-      const raw: unknown = JSON.parse(readFileSync(join(this.session.folder, SETTINGS_DIR, SNAPSHOT_FILE), 'utf8'))
+      const read = readFolderFile(join(this.session.folder, SETTINGS_DIR, SNAPSHOT_FILE))
+      if (read.kind !== 'read') return
+      const raw: unknown = JSON.parse(read.bytes.toString('utf8'))
       if (!isGraphSnapshot(raw) || raw.resultsSha256 !== sha.resultsSha256) return
       this.results = resultsOf(raw)
       this.filters = filtersOf(raw)
@@ -937,6 +944,12 @@ export class SnapshotWriter {
     if (this.closed || this.running || this.session.pending()) return
     const ctx = this.session.ctx()
     if (ctx === null) return
+    // Its file under a placeholder: nothing is built, and it is tried again after another quiet.
+    if (underPlaceholder(join(this.session.folder, SETTINGS_DIR, SNAPSHOT_FILE))) {
+      this.first = null
+      this.saved()
+      return
+    }
     this.running = true
     try {
       const start = performance.now()
