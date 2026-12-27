@@ -202,7 +202,7 @@ export function installLayoutWhole(run: GraphRun): () => void {
       pinned,
       radii,
       alpha: layoutRun.alpha,
-      forces: cosmosForces(tuningRef.current, layoutRun.decay, count),
+      forces: cosmosForces(tuningRef.current, layoutRun.decay),
     })
     run.moving = 'whole'
     run.requestFrame()
