@@ -120,9 +120,11 @@ pnpm depcruise       # depcruise packages --ignore-known
   and no hook, and the main process's services import nothing from the IPC
   registry. **Rule 2, the server:** a router never imports the database
   folder, a service never imports a router. **Rule 3 and the package
-  direction `shared <- org <- desktop and api`:** shared imports no package, org
-  imports shared alone, embeddings imports no app package, the server and the
-  client never import each other. Shipped code never
+  direction `shared <- org <- desktop and api`:** shared imports no package, and
+  org, embeddings, identity and export import shared alone. Each of those rules
+  forbids every package but its own and the ones it may import (`packagesBut`),
+  so a package added later is covered with no change to them. The server and
+  the client never import each other. Shipped code never
   imports a test or a test helper, and an import cycle is a violation.
 - Only shipped files answer to the layering: tests, the harnesses (`e2e`,
   `audit`, `test-support`) and the helpers they share may reach across it.
