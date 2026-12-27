@@ -1,27 +1,32 @@
-# The Windows and Linux installers for a release that already exists
-# (docs/plans/windows-releases.md). Run by hand after `pnpm release` has
-# published the Mac's files:
+# The Windows and Linux installers of a release candidate
+# (docs/plans/windows-releases.md). `pnpm release` on the Mac makes the
+# release's draft and starts this workflow for the candidate's commit:
 #
-#   gh workflow run installers.yml -f tag=v0.1.77
+#   gh workflow run installers.yml --ref main -f tag=v0.1.80 -f commit=<full sha>
 #
-# It builds the release channel unsigned on GitHub's Windows and Linux
-# machines, from the commit it is run on (main), and adds the installers to
-# the named release. The root package.json's version must equal the tag's:
-# the run fails otherwise, so the files never carry a version that is not
-# the release's.
-#
-# Windows: Aleph-Setup.exe, its blockmap and latest.yml. Linux, on x64 and on
-# arm64 (GitHub's arm64 runner, so every native module is the arm64 one): the
-# AppImage, the deb, and latest-linux.yml or latest-linux-arm64.yml. Nothing
-# here is signed.
+# Each job builds that commit unsigned on GitHub's Windows or Linux machines,
+# checks it, and adds its files to the draft, with
+# scripts/release-installer.ts. Nothing here publishes: the script refuses a
+# release that is not a draft, and `pnpm release --publish` makes the draft
+# public once the author has tested the candidate. Windows: Aleph-Setup.exe,
+# its blockmap, latest.yml and the source of its git's copyleft parts. Linux,
+# on x64 and on arm64 (GitHub's arm64 runner, so every native module is the
+# arm64 one): the AppImage, the deb, and latest-linux.yml or
+# latest-linux-arm64.yml. The run's name carries the tag and the commit, so
+# `pnpm release` finds the run it started.
 
 name: Installers
+run-name: Installers for ${{ inputs.tag }} at ${{ inputs.commit }}
 
 on:
   workflow_dispatch:
     inputs:
       tag:
-        description: The existing release to add the installers to (for example v0.1.77)
+        description: The release's tag, whose draft gets the files (for example v0.1.80)
+        type: string
+        required: true
+      commit:
+        description: The full SHA of the commit the candidate is built from
         type: string
         required: true
 
@@ -42,17 +47,26 @@ jobs:
         working-directory: packages/desktop
     env:
       GH_TOKEN: ${{ github.token }}
+      # The inputs reach the shell as variables, never as text in a command.
       TAG: ${{ inputs.tag }}
+      COMMIT: ${{ inputs.commit }}
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.commit }}
+          # scripts/aleph-version.mjs counts the commits.
           fetch-depth: 0
-      - name: The version is the release's
+      - name: The commit is on main
         working-directory: .
+        # GitHub serves a fork's commits by their SHA too. The install below runs
+        # the commit's own scripts while the job holds a token that writes
+        # releases, so only a commit on this repository's main is built, which is
+        # where pnpm release asks its candidate to be.
         run: |
-          v="v$(node -p "require('./package.json').version")"
-          if [ "$v" != "$TAG" ]; then echo "package.json is $v, the release is $TAG"; exit 1; fi
-          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null
+          if ! git merge-base --is-ancestor "$COMMIT" origin/main; then
+            echo "$COMMIT is not on the main of $GITHUB_REPOSITORY"
+            exit 1
+          fi
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -61,35 +75,5 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
         working-directory: .
-      - name: The model semantic search ships with
-        run: node scripts/fetch-model.mjs
-      - name: The model tells notes apart on this CPU
-        run: pnpm exec tsx scripts/check-model.ts
-      - name: The map's world
-        run: pnpm exec tsx scripts/map-world.ts
-      - name: Build
-        run: node_modules/.bin/electron-vite build
-      - name: The package holds what the main process loads
-        run: pnpm exec tsx scripts/check-runtime-dependencies.ts
-      - name: Package (Windows)
-        if: runner.os == 'Windows'
-        run: node_modules/.bin/electron-builder --win --config electron-builder.release.yml --publish never $(node scripts/aleph-version.mjs --builder)
-      - name: Package (Linux)
-        if: runner.os == 'Linux'
-        run: node_modules/.bin/electron-builder --linux --config electron-builder.release.yml --publish never $(node scripts/aleph-version.mjs --builder)
-      - name: Only this platform's and CPU's binaries (Linux)
-        if: runner.os == 'Linux'
-        run: |
-          arch=$([ "$RUNNER_ARCH" = ARM64 ] && echo arm64 || echo x64)
-          dir=release/linux-unpacked; [ "$arch" = arm64 ] && dir=release/linux-arm64-unpacked
-          pnpm exec tsx scripts/check-linux-package.ts "$dir" "$arch"
-      - name: Add the files to the release
-        run: |
-          cd release
-          if [ "$RUNNER_OS" = "Windows" ]; then
-            files=(Aleph-Setup.exe Aleph-Setup.exe.blockmap latest.yml)
-          else
-            files=(*.AppImage *.deb latest-linux*.yml)
-          fi
-          ls -la "${files[@]}"
-          gh release upload "$TAG" "${files[@]}" --clobber --repo "$GITHUB_REPOSITORY"
+      - name: Build, check, and add the files to the draft
+        run: pnpm release:installer --tag "$TAG" --commit "$COMMIT" --upload

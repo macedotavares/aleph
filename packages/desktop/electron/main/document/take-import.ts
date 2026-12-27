@@ -20,6 +20,7 @@ import { nameChanges, noNames } from './applier.js'
 import { newPeer } from './device.js'
 import { DocumentFolder, type DocumentRecord, type LogFile } from './folder.js'
 import { sameSeed } from './lineage.js'
+import { readUnheard, type UnheardRecords } from './log-read.js'
 import { askAway } from '../workspace-folder.js'
 import { loro, type Loro } from './loro.js'
 import type { SettingsRow } from './reader.js'
@@ -90,8 +91,9 @@ export interface TakeImported {
 
 /**
  * The others' logs that changed since a take last heard them, each read from
- * where that take stopped, or whole when it was folded since; with where the
- * read reached, for the take to keep as heard. Both takes read through here.
+ * where that take stopped, or whole when it was folded since, or put back
+ * shorter or with other bytes (#2101, `readUnheard`); with where the read
+ * reached, for the take to keep as heard. Both takes read through here.
  */
 export function* unheardLogs(folder: DocumentFolder, store: BucketStore): Generator<{ device: string; log: LogFile; records: DocumentRecord[]; heard: Heard }> {
   const mine = store.meta('seed')
@@ -104,7 +106,7 @@ export function* unheardLogs(folder: DocumentFolder, store: BucketStore): Genera
         if (was === undefined || log.size > 0) askAway(log.path, log.away)
         continue
       }
-      let got: ReturnType<DocumentFolder['readLogFrom']>
+      let got: UnheardRecords
       try {
         const head = folder.logHead(log.path)
         // Another lineage's log (#1391): heard with nothing taken, and read from its start once it changes.
@@ -112,8 +114,7 @@ export function* unheardLogs(folder: DocumentFolder, store: BucketStore): Genera
           yield { device, log, records: [], heard: { size: log.size, mtime: log.mtime, offset: 0, folded: head.folded ? 1 : 0 } }
           continue
         }
-        got = folder.readLogFrom(log.path, was?.offset ?? 0)
-        if (was !== undefined && got.folded !== (was.folded === 1)) got = folder.readLogFrom(log.path, 0)
+        got = readUnheard(folder, log.path, was)
       } catch (err) {
         // Gone between the listing and the read, or not yet whole: the next take.
         console.error(`[document] a log of ${device} could not be read:`, err)

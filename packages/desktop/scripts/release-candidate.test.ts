@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -27,7 +27,11 @@ describe('the release candidate', () => {
     mkdirSync(join(dir, 'sources'))
     const files = [join(dir, 'Aleph.dmg'), join(dir, 'latest-mac.yml'), join(dir, 'sources', 'SOURCES.md')]
     for (const f of files) writeFileSync(f, `built ${f}`)
-    candidate = { version: '1.2.3', tag: 'v1.2.3', commit: BUILT, notes: 'Aleph 1.2.3.', files }
+    const installers = [
+      { name: 'Aleph-Setup.exe', sha256: 'c'.repeat(64) },
+      { name: 'latest.yml', sha256: 'd'.repeat(64) },
+    ]
+    candidate = { version: '1.2.3', tag: 'v1.2.3', commit: BUILT, notes: 'Aleph 1.2.3.', files, draftId: 4242, installers }
     writeCandidate(dir, candidate)
   })
 
@@ -46,6 +50,13 @@ describe('the release candidate', () => {
 
   it('is refused when its record was cut short', () => {
     writeFileSync(join(dir, MARKER), '{ "version": "1.2.3"')
+    expect(refusal(readCandidate(dir, '1.2.3', git()))).toContain('can’t be read')
+  })
+
+  it('is refused when its record names no draft, as one built before the drafts', () => {
+    const marker = JSON.parse(readFileSync(join(dir, MARKER), 'utf8')) as Record<string, unknown>
+    delete marker['draftId']
+    writeFileSync(join(dir, MARKER), JSON.stringify(marker))
     expect(refusal(readCandidate(dir, '1.2.3', git()))).toContain('can’t be read')
   })
 

@@ -4,7 +4,8 @@
 // The bundle declares the scheme (electron-builder.yml, `protocols`), and the
 // packaged app registers for it. macOS hands a link to the running app as an
 // `open-url` event, before the app is ready when the link launched it;
-// Windows and Linux pass it in a second launch's arguments. The block goes
+// Windows and Linux pass it in the arguments of the launch it starts, or of
+// a second launch while Aleph runs (`urlInArgv`). The block goes
 // to the front window, or waits for the first window to ask for it
 // (`aleph:take_open_url`, which the renderer calls once on mount), so a
 // link that launched the app, or came before the window could hear it, is
