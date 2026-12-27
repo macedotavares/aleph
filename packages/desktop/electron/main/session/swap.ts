@@ -19,7 +19,7 @@ import { carryLocalState, replaceIndex } from '../open-workspace.js'
 import { droppedBy, heldBy } from '../local-state.js'
 import type { Dropped } from '../document/triggers.js'
 import { LOAD_STAMP } from '../org-sync/load-version.js'
-import { holdsBack, readIndexZone, readOrgFileRecords, readOrgFileState, recordOrgFiles } from '../org-file-state.js'
+import { holdsBack, readIndexZone, readOrgFileState, recordOrgFiles } from '../org-file-state.js'
 import { ORG_FLUSH_DEBOUNCE_MS, type SessionOpen } from './context.js'
 import { installBesideIndex } from './copies.js'
 import { nameRebuilt } from './document.js'
@@ -249,18 +249,25 @@ function swapIn(s: SessionOpen, name: string, intoIndex: boolean, dropped: Dropp
 }
 
 /**
- * The save after the swap, which lands at once and so asks the folder
- * nothing: a file changed outside Aleph since the swap's last read of the
- * folder, as long ago as its catch-up took, is read in by heading first, and
- * the merge saved (LR1, backlog #89). The record names the load first,
- * marked until a save lands, since this one may not: a computer that doesn't
- * write the files records none (#2063), and a write can fail (#2069). A
- * failure is logged and the swap goes on; the edit waits for the next save.
+ * The save after the swap. On the computer that writes the files it goes
+ * where every save goes, through the reload that asks the whole folder first
+ * (`saveOrMerge`): a file changed outside Aleph since the swap's last read,
+ * as long ago as its catch-up took, is read in by heading and the merge saved
+ * (LR1, backlog #89), and one another app is half way through is waited for,
+ * whether or not the index has a record of it (backlog #2083). What the save
+ * would write, the edit held back before the swap or what the new load's
+ * passes changed, may be a file no record names yet. With nothing changed
+ * outside, the save lands at once. A computer that doesn't write the files
+ * holds its save back for the one that does, and asks nothing. The record
+ * names the load first, marked until a save lands, since this one may not: a
+ * computer that doesn't write the files records none (#2063), and a write can
+ * fail (#2069). A failure is logged and the swap goes on; the edit waits for
+ * the next save.
  */
 function saveAfterSwap(s: SessionOpen): void {
   recordOrgFiles(s.db, new Map(), [], { asked: [], left: [] }, s.indexLoad, undefined, false)
   try {
-    if (s.role.writing && s.outsideAmong([...readOrgFileRecords(s.db).keys()]) > 0) {
+    if (s.role.writing) {
       s.dirty = true
       s.saveOrMerge()
     } else {

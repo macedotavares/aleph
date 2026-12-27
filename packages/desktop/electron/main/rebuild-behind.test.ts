@@ -5,7 +5,7 @@
 // open to try again.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import Sqlite from 'better-sqlite3'
@@ -21,6 +21,8 @@ import { waitUntil, watchArmed } from '../../test-support/session-waits.js'
 import { graphDiff, graphOf, readFolderText, writeFolderText } from './org-sync/test-support.js'
 import { rebuildHere, type RebuildBehind, type RebuildJob } from './rebuild-behind.js'
 import { createBlock, updateBlock } from './services/block-edits.js'
+import { getOrCreateDate } from './services/calendar-dates.js'
+import type { Ctx } from './services/context.js'
 import { asWindow } from './ipc/graph-changed.js'
 import { positionAfterLast } from './services/positions.js'
 import { trashBlock } from './services/trash.js'
@@ -237,39 +239,183 @@ describe('a row taken from another computer just before the swap (#2031)', () =>
   }, 60_000)
 })
 
-describe('an edit made just before the swap, while another app is half way through a file (#2076)', () => {
-  const content = (s: WorkspaceSession, id: string) => present(s.getCtx()).db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id)
-  const under = (s: WorkspaceSession, id: string, parent: string) =>
-    present(s.getCtx()).db.prepare('SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(id, parent) === 1
-  const trashed = (s: WorkspaceSession, id: string) => present(s.getCtx()).db.prepare('SELECT 1 FROM trash WHERE block_id = ?').pluck().get(id) === 1
+const content = (s: WorkspaceSession, id: string) => present(s.getCtx()).db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id)
+const under = (s: WorkspaceSession, id: string, parent: string) =>
+  present(s.getCtx()).db.prepare('SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(id, parent) === 1
+const trashed = (s: WorkspaceSession, id: string) => present(s.getCtx()).db.prepare('SELECT 1 FROM trash WHERE block_id = ?').pluck().get(id) === 1
 
-  /** A session that writes the files, over an index another load built, its rebuild held until `go`. */
-  function serving(): { s: WorkspaceSession; go: () => void } {
+/** A session that writes the files, over an index another load built, its rebuild held until `go`. */
+function serving(): { s: WorkspaceSession; go: () => void } {
+  builtByAnotherLoad()
+  const build = heldBuild()
+  const s = createWorkspaceSession(join(root, 'app'), 'build-2', undefined, undefined, undefined, null, undefined, build.start)
+  session = s
+  s.open(status())
+  expect(s.writesFiles()).toBe(true)
+  return { s, go: build.go }
+}
+
+/** The rebuild let go, and its swap waited for. */
+async function swapped(s: WorkspaceSession, go: () => void): Promise<void> {
+  const kept = present(s.getCtx()).db
+  go()
+  await waitUntil(() => present(s.getCtx()).db !== kept)
+}
+
+/** The session closed, and the workspace opened again. */
+function reopened(s: WorkspaceSession): WorkspaceSession {
+  s.close()
+  const next = createWorkspaceSession(join(root, 'app'), 'build-2', undefined, undefined, undefined, null, undefined, heldBuild().start)
+  session = next
+  next.open(status())
+  return next
+}
+
+describe('a new file another app is creating, which the save after the swap also writes (#2083)', () => {
+  /** A month the workspace has no file for, so the index has no record of one. */
+  const MONTH = join('calendar', '2027-03.org')
+  const HALF = '#+title: 2027-03 March\n* 2027-03-09 Tuesday\n** Water the fer'
+  const WHOLE = `${HALF}ns\n`
+  const month = () => join(folder, MONTH)
+  const text = () => (existsSync(month()) ? readFileSync(month(), 'utf8') : '')
+  const titled = (s: WorkspaceSession, title: string) =>
+    present(s.getCtx()).db.prepare('SELECT count(*) FROM blocks WHERE content = ? AND id NOT IN (SELECT block_id FROM trash)').pluck().get(title)
+  const half = (contents = HALF) => {
+    mkdirSync(join(folder, 'calendar'), { recursive: true })
+    writeFileSync(month(), contents)
+  }
+  /** The first row of that month: its save makes the file. */
+  const firstRow = (ctx: Ctx, title = 'First row of the month') => {
+    const { dayId } = getOrCreateDate(ctx, 2027, 3, 5)
+    return createBlock(ctx, title, null, dayId, positionAfterLast(ctx.db, dayId)).block.id
+  }
+  const bothWritten = () => text().includes('First row of the month') && text().includes('Water the fern')
+
+  it('is not written over, and takes the edit once the other app finishes', async () => {
+    const { s, go } = serving()
+    await watchArmed(folder)
+    half()
+    const row = firstRow(present(s.getCtx()))
+    await swapped(s, go)
+    expect(text(), 'the half-written file, as the other app left it').toBe(HALF)
+    expect(content(s, row), 'on screen after the swap').toBe('First row of the month')
+    writeFileSync(month(), WHOLE)
+    await waitUntil(bothWritten, 10_000)
+    expect(text()).toContain('** Water the ferns\n')
+    expect(text().match(/^\* 2027-03-/gmu), 'the two days, once each').toHaveLength(2)
+    expect(titled(s, 'Water the ferns'), "the other app's row, on screen").toBe(1)
+    expect(content(s, row), 'the edit, still on screen').toBe('First row of the month')
+    const next = reopened(s)
+    expect(content(next, row), 'the edit, after a reopen').toBe('First row of the month')
+    expect(titled(next, 'Water the ferns'), "the other app's row, after a reopen").toBe(1)
+    expect(bothWritten(), 'both in the file, after a reopen').toBe(true)
+  }, 60_000)
+
+  it('takes the edit too when the other app never ends its last line', async () => {
+    const { s, go } = serving()
+    await watchArmed(folder)
+    half()
+    const row = firstRow(present(s.getCtx()))
+    await swapped(s, go)
+    expect(text()).toBe(HALF)
+    // The poll finds the file, and the watch takes it as it is once it has stood still.
+    await waitUntil(() => text().includes('First row of the month'), 20_000)
+    expect(text()).toContain('Water the fer')
+    expect(content(s, row)).toBe('First row of the month')
+    expect(titled(s, 'Water the fer')).toBe(1)
+    await waitUntil(() => readOrgFileState(present(s.getCtx()).db)?.dirty === false, 10_000)
+  }, 60_000)
+
+  it('is not written over by what the new load alone writes there, with nothing of yours unsaved', async () => {
     builtByAnotherLoad()
-    const build = heldBuild()
-    const s = createWorkspaceSession(join(root, 'app'), 'build-2', undefined, undefined, undefined, null, undefined, build.start)
+    const start = (job: RebuildJob): RebuildBehind => {
+      const run = rebuildHere(job)
+      return {
+        done: run.done.then(result => {
+          const built = openDatabase(job.dir, job.name)
+          firstRow({ db: built, requestOrgSync: () => {} })
+          built.close()
+          half()
+          return result
+        }),
+        stop: run.stop,
+      }
+    }
+    const s = createWorkspaceSession(join(root, 'app'), 'build-2', undefined, undefined, undefined, null, undefined, start)
     session = s
     s.open(status())
-    expect(s.writesFiles()).toBe(true)
-    return { s, go: build.go }
-  }
-
-  /** The rebuild let go, and its swap waited for. */
-  async function swapped(s: WorkspaceSession, go: () => void): Promise<void> {
     const kept = present(s.getCtx()).db
-    go()
     await waitUntil(() => present(s.getCtx()).db !== kept)
-  }
+    expect(text(), 'the half-written file, as the other app left it').toBe(HALF)
+    writeFileSync(month(), WHOLE)
+    await waitUntil(bothWritten, 10_000)
+    expect(titled(s, 'Water the ferns')).toBe(1)
+    expect(titled(s, 'First row of the month')).toBe(1)
+  }, 60_000)
 
-  /** The session closed, and the workspace opened again. */
-  function reopened(s: WorkspaceSession): WorkspaceSession {
-    s.close()
-    const next = createWorkspaceSession(join(root, 'app'), 'build-2', undefined, undefined, undefined, null, undefined, heldBuild().start)
-    session = next
-    next.open(status())
-    return next
-  }
+  it.each([
+    ['holds text under no heading', 'A line under no heading\n', 'A line under no heading'],
+    ['holds rows under a heading that names no date', '* Not a day\n** Water the ferns\n', '** Water the ferns'],
+    ['gives a row the id of one that stands in another file', `* 2027-03-09 Tuesday\n** A copy of the note\n${drawer(NOTE)}`, '** A copy of the note'],
+  ])('takes the edit when the finished file %s', async (_what, contents, kept) => {
+    const { s, go } = serving()
+    await watchArmed(folder)
+    half()
+    const row = firstRow(present(s.getCtx()))
+    await swapped(s, go)
+    expect(text()).toBe(HALF)
+    writeFileSync(month(), contents)
+    await waitUntil(() => text().includes('First row of the month'), 10_000)
+    expect(text()).toContain(kept)
+    expect(content(s, row)).toBe('First row of the month')
+    expect(content(s, NOTE), 'the note, in its own file').toBe('A note worth keeping')
+    expect(under(s, NOTE, HOME)).toBe(true)
+    expect(readFileSync(home, 'utf8')).toContain('A note worth keeping')
+  }, 60_000)
 
+  it('an ordinary swap, with everything saved and nothing changed outside, reloads nothing and writes nothing', async () => {
+    const log = vi.spyOn(console, 'log')
+    try {
+      const { s, go } = serving()
+      await swapped(s, go)
+      await waitUntil(() => readOrgFileState(present(s.getCtx()).db)?.dirty === false)
+      const lines = log.mock.calls.map(c => String(c[0]))
+      expect(lines.filter(l => l.startsWith('[org] reloaded'))).toEqual([])
+      expect(lines.filter(l => /^\[org\] (?:saved|nothing to write)/u.test(l))).toEqual([expect.stringContaining('nothing to write')])
+    } finally {
+      log.mockRestore()
+    }
+  }, 60_000)
+
+  it('is left alone by a computer that does not write the files, and the writer puts both in it', async () => {
+    builtByAnotherLoad()
+    const writer = createWorkspaceSession(join(root, 'other-app'), 'build-2')
+    writer.open(status())
+    try {
+      asWindow(1, () => updateBlock(present(writer.getCtx()), NOTE, 'Typed on the writer', null))
+      await waitUntil(() => writer.writesFiles() && readFolderText(folder).includes('Typed on the writer'))
+      const build = heldBuild()
+      const s = createWorkspaceSession(join(root, 'app'), 'build-2', undefined, undefined, undefined, null, undefined, build.start)
+      session = s
+      s.open(status())
+      expect(s.writesFiles()).toBe(false)
+      half()
+      const row = firstRow(present(s.getCtx()))
+      await swapped(s, build.go)
+      expect(text(), 'the half-written file, as the other app left it').toBe(HALF)
+      expect(content(s, row), 'on screen after the swap').toBe('First row of the month')
+      writeFileSync(month(), WHOLE)
+      await waitUntil(bothWritten, 20_000)
+      expect(s.writesFiles()).toBe(false)
+      await waitUntil(() => titled(s, 'Water the ferns') === 1, 10_000)
+      expect(content(s, row)).toBe('First row of the month')
+    } finally {
+      writer.close()
+    }
+  }, 60_000)
+})
+
+describe('an edit made just before the swap, while another app is half way through a file (#2076)', () => {
   it('stays on screen, reaches the files once the other app finishes, and is there after a reopen', async () => {
     const { s, go } = serving()
     await watchArmed(folder)
