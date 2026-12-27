@@ -59,7 +59,7 @@ import {
   readReceiptsAt,
   readRoot,
   readRoots,
-  setMembers,
+  setFirstMembers,
   settleRoot,
   type Owner,
   type Receipt,
@@ -575,9 +575,9 @@ export class Keeper {
     kept.state = state
     kept.title = found.title
     if ((this.membersOf.get(root)?.length ?? 0) === 0 && found.held.length > 0) {
-      await setMembers(this.o.db, root, found.held)
-      // The write ran in units: the node may have been taken down meanwhile.
-      if (this.roots.get(root) !== kept) return
+      // The write waits its turn among the calls' writes and runs in units: a call may have written the node's blocks, or taken it down, by then.
+      const wrote = await setFirstMembers(this.o.db, root, found.held)
+      if (!wrote || this.roots.get(root) !== kept) return
       this.setMembersOf(root, found.held)
     }
     settleRoot(this.o.db, root, { state, title: found.title, checkedAt: this.clock() })

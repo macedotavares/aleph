@@ -23,6 +23,7 @@ import {
   readRoots,
   replaceReceipts,
   rootsHolding,
+  setFirstMembers,
   setJournalIds,
   setMembers,
   setRootState,
@@ -152,6 +153,36 @@ describe('published.db', () => {
 
     expect(broken).toEqual([])
     expect(readMembers(db, 'list').sort()).toEqual([...after].sort())
+  })
+
+  it('runs two writes of the cache one after the other, in the order they were asked for, however many units each takes', async () => {
+    const first = Array.from({ length: 20_000 }, (_, n) => `first${n}`)
+    const second = Array.from({ length: 20_000 }, (_, n) => `second${n}`)
+    await setMembers(db, 'list', ['kept'])
+
+    // The keeper's write and a publish's, started in the same turn: each reads what the node holds as its own turn begins.
+    await Promise.all([setMembers(db, 'list', first), setMembers(db, 'list', second)])
+
+    expect(readMembers(db, 'list').sort()).toEqual([...second].sort())
+  })
+
+  it('gives a node its first members only when it still exists and holds none at the write’s turn', async () => {
+    putRoot(db, list)
+    const ids = Array.from({ length: 20_000 }, (_, n) => `row${n}`)
+
+    // A publish's members written first: the keeper's older read writes nothing over them.
+    const [, over] = await Promise.all([setMembers(db, 'list', ['list', 'row1']), setFirstMembers(db, 'list', ids)])
+    expect(over).toBe(false)
+    expect(readMembers(db, 'list').sort()).toEqual(['list', 'row1'])
+
+    // An unpublish ran first: the node is gone, and the keeper's write leaves no members behind it.
+    const [, gone] = await Promise.all([dropRoot(db, 'list'), setFirstMembers(db, 'list', ids)])
+    expect(gone).toBe(false)
+    expect(readMembers(db, 'list')).toEqual([])
+
+    putRoot(db, list)
+    expect(await setFirstMembers(db, 'list', ids)).toBe(true)
+    expect(readMembers(db, 'list')).toHaveLength(ids.length)
   })
 
   it('keeps the journal of a call until it is dropped', () => {

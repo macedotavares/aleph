@@ -9,10 +9,14 @@
 // person published, runs in units (units.ts): a read a page of rows at a
 // time, a write a transaction a unit, so either holds the main process one
 // unit at a stretch. A node's members are read in one statement, which a
-// node of 10,000 rows answers in 4 ms. A write's order
-// leaves every state between two units one the next read of the instance's
-// list puts right: receipts are a copy of that list, and a node's members are
-// added before the ones it no longer holds are dropped.
+// node of 10,000 rows answers in 4 ms. A write's order leaves every state
+// between two units one the next read of the instance's list puts right:
+// receipts are a copy of that list, and a node's members are added before the
+// ones it no longer holds are dropped. The writes that run in units take turns
+// on one line per file (`inLine`), in the order they were asked for, so two
+// never run unit by unit among each other: the keeper's first write of a
+// node's members runs beside the publishing calls, which take turns of their
+// own in the service's queue.
 
 import Database from 'better-sqlite3'
 import type { Database as Db } from 'better-sqlite3'
@@ -105,12 +109,30 @@ export async function readReceiptsAt(db: Db, of: Owner, ids: readonly string[]):
 }
 
 /** Whether the instance holds `id` for this owner and doesn't withhold it: one look-up by id, for a link a read meets. */
+const lines = new WeakMap<Db, Promise<unknown>>()
+
+/** Runs `write` once every write asked for before it on `db` has ended. */
+function inLine<T>(db: Db, write: () => Promise<T>): Promise<T> {
+  const next = (lines.get(db) ?? Promise.resolve()).then(write)
+  lines.set(
+    db,
+    next.catch(() => {
+      // why: the caller of this write gets its failure; the line only waits for it to end.
+    }),
+  )
+  return next
+}
+
 export function holdsPublished(db: Db, of: Owner, id: string): boolean {
   return statement(db, 'SELECT 1 FROM receipts WHERE domain = ? AND author = ? AND id = ? AND withheld = 0').get(of.domain, of.author, id) !== undefined
 }
 
 /** Adds each receipt, or replaces the one at its id, in units. */
-export async function putReceipts(db: Db, of: Owner, receipts: readonly Receipt[]): Promise<void> {
+export function putReceipts(db: Db, of: Owner, receipts: readonly Receipt[]): Promise<void> {
+  return inLine(db, () => putAll(db, of, receipts))
+}
+
+async function putAll(db: Db, of: Owner, receipts: readonly Receipt[]): Promise<void> {
   const put = statement(
     db,
     'INSERT OR REPLACE INTO receipts (domain, author, id, fingerprint, published_at, updated_at, device, withheld) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
@@ -126,19 +148,25 @@ export async function putReceipts(db: Db, of: Owner, receipts: readonly Receipt[
  * kept one the list leaves out dropped after, so no unit leaves the owner with
  * none.
  */
-export async function replaceReceipts(db: Db, of: Owner, receipts: readonly Receipt[]): Promise<void> {
-  const listed = new Set(receipts.map((r) => r.id))
-  const kept = [...(await readReceipts(db, of)).keys()]
-  await putReceipts(db, of, receipts)
-  await dropReceipts(
-    db,
-    of,
-    kept.filter((id) => !listed.has(id)),
-  )
+export function replaceReceipts(db: Db, of: Owner, receipts: readonly Receipt[]): Promise<void> {
+  return inLine(db, async () => {
+    const listed = new Set(receipts.map((r) => r.id))
+    const kept = [...(await readReceipts(db, of)).keys()]
+    await putAll(db, of, receipts)
+    await dropAll(
+      db,
+      of,
+      kept.filter((id) => !listed.has(id)),
+    )
+  })
 }
 
 /** Drops the receipts at `ids`, in units. */
-export async function dropReceipts(db: Db, of: Owner, ids: readonly string[]): Promise<void> {
+export function dropReceipts(db: Db, of: Owner, ids: readonly string[]): Promise<void> {
+  return inLine(db, () => dropAll(db, of, ids))
+}
+
+async function dropAll(db: Db, of: Owner, ids: readonly string[]): Promise<void> {
   const drop = statement(db, 'DELETE FROM receipts WHERE domain = ? AND author = ? AND id = ?')
   await writeInUnits(db, ids, (id) => {
     drop.run(of.domain, of.author, id)
@@ -177,7 +205,25 @@ export function rootsHolding(db: Db, of: Owner, id: string): string[] {
  * the node holds every block it held before or holds now. An id given twice
  * is kept once.
  */
-export async function setMembers(db: Db, root: string, ids: readonly string[]): Promise<void> {
+export function setMembers(db: Db, root: string, ids: readonly string[]): Promise<void> {
+  return inLine(db, () => writeMembers(db, root, ids))
+}
+
+/**
+ * Makes `ids` the blocks of the node `root` when, at the write's turn, the
+ * node is still published and holds none: the keeper's write for a node whose
+ * blocks the cache didn't know. False, with nothing written, when a call
+ * wrote the node's blocks first or took the node down.
+ */
+export function setFirstMembers(db: Db, root: string, ids: readonly string[]): Promise<boolean> {
+  return inLine(db, async () => {
+    if (readRoot(db, root) === null || statement(db, 'SELECT 1 FROM members WHERE root = ? LIMIT 1').get(root) !== undefined) return false
+    await writeMembers(db, root, ids)
+    return true
+  })
+}
+
+async function writeMembers(db: Db, root: string, ids: readonly string[]): Promise<void> {
   const before = new Set(readMembers(db, root))
   const after = new Set(ids)
   const put = statement(db, 'INSERT OR IGNORE INTO members (root, id) VALUES (?, ?)')
@@ -245,9 +291,11 @@ export function settleRoot(db: Db, root: string, found: { state: RootState; titl
 }
 
 /** Forgets the node and which blocks went public with it: its blocks in units, then the node. */
-export async function dropRoot(db: Db, root: string): Promise<void> {
-  await setMembers(db, root, [])
-  statement(db, 'DELETE FROM roots WHERE root = ?').run(root)
+export function dropRoot(db: Db, root: string): Promise<void> {
+  return inLine(db, async () => {
+    await writeMembers(db, root, [])
+    statement(db, 'DELETE FROM roots WHERE root = ?').run(root)
+  })
 }
 
 /** A publishing call that is running or was cut short. `ids` are those the instance has stored in it. */
