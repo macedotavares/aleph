@@ -79,11 +79,14 @@ import {
   seedCopies,
   settleCopies,
   type CopyRules,
+  type FileRecord,
   type FoundText,
+  type Recorded,
 } from './workspace-files.js'
 import {
   TRASH_FILE,
   readTrashFile,
+  stampTrash,
   trashFileStands,
   trashRecord,
   trashToLoad,
@@ -299,32 +302,6 @@ export function rebuildNeeded(dir: string, zone: string, rebuild: boolean): bool
 }
 
 /**
- * The zone the kept index in `dir` was read in, read without a write (the
- * index opened read-only, as `rebuildNeeded` opens it); null with no index,
- * one that won't open or read, or one that records none. The open takes its
- * zone from here when the folder's settings file records none that reads
- * (backlog #1346).
- */
-export function keptIndexZone(dir: string): string | null {
-  const file = join(dir, DB_FILENAME)
-  if (statSync(file, { throwIfNoEntry: false }) === undefined) return null
-  let db: Database | null = null
-  try {
-    db = new Sqlite(file, { readonly: true, fileMustExist: true })
-    return (db.prepare('SELECT zone FROM index_zone WHERE id = 1').pluck().get() as string | undefined) ?? null
-  } catch {
-    // why: an index that won't open or read has no zone to offer; the open falls back to the Mac's, and the index's own checks decide whether it serves.
-    return null
-  } finally {
-    try {
-      db?.close()
-    } catch {
-      // why: the handle is read-only, so a failed close leaves nothing unwritten.
-    }
-  }
-}
-
-/**
  * What one open holds from step to step (docs/plans/open-workspace-split.md):
  * its inputs, and what its steps read and settle.
  */
@@ -343,7 +320,10 @@ interface OpenRun {
   readonly copyRules: CopyRules | undefined
   left: string[]
   listing: FolderListing
-  trashFile: FoundText
+  /** The trash file as the open looked at it: left unread at the size and time the kept index recorded (#1423). */
+  trashLook: FoundText | Recorded
+  /** The trash file whole, for a load: one left unread is read as this is asked for. */
+  readonly trashFile: FoundText
   /** The files as found went into the history once, before anything writes them. */
   foundRecorded: boolean
   kept: Database | null
@@ -395,7 +375,10 @@ export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOption
     copyRules,
     left: [...listed.listing.files.keys()].filter(p => !namedByLayout(p)).sort(),
     listing: listed.listing,
-    trashFile: readTrashFile(folder),
+    trashLook: { kind: 'missing' },
+    get trashFile() {
+      return wholeTrash(run)
+    },
     foundRecorded: opts.recorded === true,
     kept: null,
     stale: null,
@@ -403,6 +386,7 @@ export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOption
     placeFilesMemo: null,
   }
   openKept(run)
+  lookAtTrash(run)
   if (run.kept !== null && opts.rebuild !== true && opts.content === undefined) {
     // The document's triggers, from the open's first write into the kept index (#114): what the
     // open drops or reads again by heading is named as a session's write is, and the document,
@@ -434,9 +418,32 @@ function done(run: OpenRun, db: Database, path: LaunchPath, builtBy?: string, { 
   }
 }
 
-/** The folder's copies, read once for the open's rules (V2), the Graph's places by group (EA14d, part 5), and its trash (EA4). A fresh open (part 8) skips the passes that read them, so they are read on need. */
-const settled = (run: OpenRun) => (run.settledMemo ??= readCopies(run.folder, run.now()))
-const placeFiles = (run: OpenRun) => (run.placeFilesMemo ??= readPlaceFiles(run.folder))
+/** What an index recorded of each file in `.aleph/`, by its name. */
+type Records = ReadonlyMap<string, FileRecord>
+
+/**
+ * The folder's copies, read once for the open's rules (V2), and the Graph's places by group (EA14d, part 5): those at
+ * the size and time `records` has are left unread (#1423), but by a rebuild somebody asked for, which reads them all.
+ * A fresh open (part 8) skips the passes that read them, so they are read on need.
+ */
+const settled = (run: OpenRun, records: Records) => (run.settledMemo ??= readCopies(run.folder, run.now(), rebuildAsked(run) ? undefined : records))
+const placeFiles = (run: OpenRun, records: Records) => (run.placeFilesMemo ??= readPlaceFiles(run.folder, rebuildAsked(run) ? undefined : records))
+
+/** Rebuild Index, or a rebuild from nothing: not a reload's, whose session gives its trash. */
+const rebuildAsked = ({ opts }: OpenRun): boolean => opts.rebuild === true && opts.trash === undefined
+
+/** The trash file looked at: as the kept index recorded it, it is left unread. */
+function lookAtTrash(run: OpenRun): void {
+  run.trashLook = readTrashFile(run.folder, run.kept === null ? null : trashRecord(run.kept))
+}
+
+/** The trash file for a load, read whole: one left unread is read now. */
+function wholeTrash(run: OpenRun): FoundText {
+  if (run.trashLook.kind !== 'recorded') return run.trashLook
+  const read = readTrashFile(run.folder)
+  run.trashLook = read
+  return read
+}
 
 /** Finish a cut-short save and list the folder; a folder that is no workspace this open can read fails here. */
 function listFolder(folder: string, staging: string): Listed {
@@ -613,9 +620,9 @@ function holdBackMarked(kept: Database, marked: ReadonlyMap<string, string>): vo
 }
 
 function adoptNamedTrash(run: OpenRun, k: KeptRun, named: Named): void {
-  const { trashFile } = run
+  const { trashLook: trashFile } = run
   if (trashFile.kind === 'text' && !trashFileStands(trashRecord(k.kept), trashFile)) {
-    if (named.trash(trashFile.sha256)) recordFile(k.kept, TRASH_FILE, trashFile.sha256, run.now())
+    if (named.trash(trashFile.sha256)) recordFile(k.kept, TRASH_FILE, trashFile.sha256, run.now(), trashFile.stamp)
     else k.trashLeft = named.leave
   }
 }
@@ -654,7 +661,7 @@ function reloadByHeading(run: OpenRun, k: KeptRun, reload: NonNullable<OpenOptio
   const trash = trashToLoad(run.trashFile, trashRecord(kept), () => ownTrash(kept))
   if (reload(kept, before, { text: joinFolder(found).text, trash }).ok) {
     writeWorkspaceFiles(kept, run.folder, run.dir, k.version, run.now(), found, true, run.trashFile, false, run.unread)
-    run.trashFile = readTrashFile(run.folder)
+    lookAtTrash(run)
     k.state = readOrgFileState(kept)
     k.matches = true
     k.path = 'reloaded'
@@ -682,7 +689,7 @@ function standKept(run: OpenRun, k: KeptRun, state: OrgFileState): OpenedWorkspa
   // written them since Aleph did: writing the index loses nothing.
   if (state.dirty) {
     writeKept(run, k)
-    run.trashFile = readTrashFile(run.folder)
+    lookAtTrash(run)
     k.path = 'recovered'
   }
   // The kept index stands with the trash file as this Mac left it: one
@@ -690,7 +697,7 @@ function standKept(run: OpenRun, k: KeptRun, state: OrgFileState): OpenedWorkspa
   // entries. A binding, an Extends, a child tag or a task setting naming
   // a definition or a tag in the trash is one no load keeps
   // (`namesTrashedSchema`): the index is rebuilt, once.
-  if (k.serves && (k.trashLeft || trashFileStands(trashRecord(kept), run.trashFile)) && !namesTrashedSchema(kept)) {
+  if (k.serves && (k.trashLeft || trashFileStands(trashRecord(kept), run.trashLook)) && !namesTrashedSchema(kept)) {
     return settleKept(run, k)
   }
   return null
@@ -733,15 +740,18 @@ function settleInPlace(run: OpenRun, k: KeptRun, unwritten: string[]): void {
   // A trash file gone from the folder, or unreadable, is written
   // again from the index; its record says nothing of it now. One
   // kept online only keeps its record and waits (#1400).
-  if (run.trashFile.kind !== 'text' && run.trashFile.kind !== 'away' && !hold) {
+  if ((run.trashLook.kind === 'missing' || run.trashLook.kind === 'unreadable') && !hold) {
     forgetFile(kept, TRASH_FILE)
     if (trashShown(kept).length > 0) writeTrashFile(kept, folder, renderTrash(kept, renderFolder(kept).written), run.now())
   }
+  stampTrash(kept, run.trashLook)
   // The folder's copies, reconciled in place, and the places' groups
   // that changed taken as their layout; the session writes them.
-  reconcileKept(kept, settled(run), run.copyRules)
-  settleCopies(kept, folder, settled(run), run.now(), run.copyRules)
-  takePlaces(kept, placeFiles(run), run.copyRules, readRecords(kept), run.now())
+  const records = readRecords(kept)
+  const copies = settled(run, records)
+  reconcileKept(kept, copies, run.copyRules)
+  settleCopies(kept, folder, copies, run.now(), run.copyRules)
+  takePlaces(kept, placeFiles(run, records), run.copyRules, records, run.now())
 }
 
 /** An open that rebuilds nothing, the kept index closed and as it was: what the open that follows it takes. */
@@ -802,16 +812,16 @@ function rebuildFromFiles(run: OpenRun): OpenedWorkspace {
 
   let db: Database
   try {
-    db = rebuildInto(dir, opts.content ?? joinFolder(present(loaded)).text, (d, c) => { opts.load(d, c, trash, behind) }, { ...local, ...seedCopies(local, settled(run), run.copyRules) })
+    db = rebuildInto(dir, opts.content ?? joinFolder(present(loaded)).text, (d, c) => { opts.load(d, c, trash, behind) }, { ...local, ...seedCopies(local, settled(run, local.records), run.copyRules) })
   } catch (error) {
     // why: the error goes back in the result, and every caller logs it or throws it; the org files are untouched, so the next open builds again.
     return { ok: false, error }
   }
   writeRebuilt(run, db, found)
-  settleCopies(db, folder, settled(run), run.now(), run.copyRules)
+  settleCopies(db, folder, settled(run, local.records), run.now(), run.copyRules)
   // The places' groups that changed since the old index knew them, taken over
   // the layout it carried (EA14d, part 5).
-  takePlaces(db, placeFiles(run), run.copyRules, local.records, run.now())
+  takePlaces(db, placeFiles(run, local.records), run.copyRules, local.records, run.now())
   return done(run, db, 'rebuilt', undefined, { heldBack, dropped: droppedBy(db, local, written) })
 }
 

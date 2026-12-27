@@ -266,7 +266,7 @@ export function carryLocalState(db: Database, from: Database): void {
       db.prepare('DELETE FROM workspace_settings').run()
       const setting = db.prepare('INSERT INTO workspace_settings (key, value, updated_at) VALUES (?, ?, ?)')
       for (const r of settings) setting.run(r.key, r.value, r.updated_at)
-      for (const [name, r] of records) recordFile(db, name, r.sha256, r.writtenAt)
+      for (const [name, r] of records) recordFile(db, name, r.sha256, r.writtenAt, r.stamp)
       db.prepare('DELETE FROM org_files').run()
       const orgFile = db.prepare('INSERT INTO org_files (path, blob, size, mtime_ms) VALUES (?, ?, ?, ?)')
       for (const r of orgFiles) orgFile.run(...r)

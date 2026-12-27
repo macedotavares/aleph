@@ -3,7 +3,8 @@
 // rebuild loads it beside the org file and a new Mac or a moved folder finds
 // it. The index records its hash as it records the other copies'
 // (`aleph_file_state`, V2, `workspace-files.ts`). At an open:
-//   - as recorded: the index stands;
+//   - as recorded: the index stands, and the file isn't read while its size
+//     and time are the record's (#1423); a rebuild reads it whole all the same;
 //   - changed since, or never recorded (another Mac, a moved folder, the
 //     backlog's script, a hand edit): the index is rebuilt from the two
 //     files, the trash file's entries joined by this Mac's own newer than its
@@ -21,7 +22,7 @@ import { parse } from '@aleph/org'
 import { dropsAtOpen, hashText, isAnchor, leftOut, type Unwritten } from './org-file-state.js'
 import { renderTrash, type Carried, type RenderedTrash } from './org-sync/trash-render.js'
 import type { RenderedOrg, Touched } from './org-sync/org-writer.js'
-import { forgetFile, readRecords, readText, recordFile, writeCopyText, type FileRecord, type FoundText } from './workspace-files.js'
+import { forgetFile, keepRecord, lookAt, readRecords, readText, recordFile, writeCopyText, type FileRecord, type FoundText, type Recorded } from './workspace-files.js'
 import { present, now as clockNow } from '@aleph/shared'
 import { statement } from './db/statements.js'
 import { ownFieldsBelowArm, rowsBelowArm } from './services/node-places.js'
@@ -29,9 +30,11 @@ import { keepTrash, takeKeptTrash } from './trash-kept.js'
 
 export const TRASH_FILE = 'trash.org'
 
-/** The trash file in `folder`, as it is now; an unreadable one is logged. */
-export function readTrashFile(folder: string): FoundText {
-  const found = readText(folder, TRASH_FILE)
+/** The trash file in `folder`, as it is now; an unreadable one is logged. With `record`, one at its size and time is left unread (#1423): a caller that loads its text passes none. */
+export function readTrashFile(folder: string): FoundText
+export function readTrashFile(folder: string, record: FileRecord | null): FoundText | Recorded
+export function readTrashFile(folder: string, record: FileRecord | null = null): FoundText | Recorded {
+  const found = lookAt(folder, TRASH_FILE, record)
   if (found.kind === 'unreadable') {
     console.error(`[workspace] .aleph/${TRASH_FILE} could not be read; the index’s trash stands, and the next write replaces it:`, found.error)
   }
@@ -44,8 +47,14 @@ export function trashRecord(db: Database): FileRecord | null {
 }
 
 /** Whether the index's trash stands against `found`: the file as recorded, or none to read. */
-export function trashFileStands(record: FileRecord | null, found: FoundText): boolean {
+export function trashFileStands(record: FileRecord | null, found: FoundText | Recorded): boolean {
   return found.kind !== 'text' || (record !== null && found.sha256 === record.sha256)
+}
+
+/** The trash file an open read and found as recorded, at another size and time: recorded at those, so the next open leaves it unread (#1423). */
+export function stampTrash(db: Database, found: FoundText | Recorded): void {
+  const record = trashRecord(db)
+  if (record !== null && found.kind === 'text' && found.sha256 === record.sha256) keepRecord(db, TRASH_FILE, record, found, record.writtenAt)
 }
 
 /**
@@ -85,7 +94,7 @@ export function writeTrashFile(db: Database, folder: string, trash: RenderedTras
   if (found.kind === 'away') return false
   if (found.kind === 'text') {
     if (found.sha256 === hash) {
-      recordFile(db, TRASH_FILE, hash, now)
+      recordFile(db, TRASH_FILE, hash, now, found.stamp)
       return true
     }
     if (found.sha256 !== record?.sha256 && found.sha256 !== read) return false
@@ -94,8 +103,8 @@ export function writeTrashFile(db: Database, folder: string, trash: RenderedTras
     forgetFile(db, TRASH_FILE)
     return true
   }
-  writeCopyText(folder, TRASH_FILE, trash.text)
-  recordFile(db, TRASH_FILE, hash, now)
+  const stamp = writeCopyText(folder, TRASH_FILE, trash.text)
+  recordFile(db, TRASH_FILE, hash, now, stamp)
   return true
 }
 

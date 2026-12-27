@@ -73,10 +73,11 @@ import { withRelations } from './snapshot-relations.js'
 import { withTemplates } from './snapshot-template.js'
 import { formulaNodesOf, withFormulas, withLists } from './snapshot-formulas.js'
 import { snapshotView } from './snapshot-view.js'
+import { readSnapshotShas, recordSnapshot, recordedSnapshot, type SnapshotShas, type SnapshotWritten } from './snapshot-record.js'
 import type { SnapshotBuilds, SnapshotBuilt, SnapshotWorked } from './snapshot-builds.js'
 import { readOrgFileState, unwrittenBlocks } from '../org-file-state.js'
 import { writeCopyText } from '../workspace-files.js'
-import { placeholderPaths, readFolderFile, readFolderFileAsync, underPlaceholder } from '../workspace-folder.js'
+import { placeholderPaths, readFolderFile, underPlaceholder } from '../workspace-folder.js'
 import { SETTINGS_DIR, numbersFromIndex } from '../workspace-settings.js'
 import { listCalendarDays } from '../services/calendar-blocks.js'
 import { soleLinkTarget } from '../services/canonical.js'
@@ -593,34 +594,14 @@ function filtersOf(snapshot: GraphSnapshot): Map<string, SnapshotFilter> {
   return out
 }
 
-/**
- * The snapshot's two hashes alone, scanned from the raw text: the open asks
- * whether the file is the index's, and parsing the whole snapshot held the
- * main process 195 ms at 100,000 blocks (EA15b part 8). The fields sit at
- * the top level, written by `writeSnapshot`; a file that holds neither
- * reads as none.
- */
-async function readSnapshotShas(folder: string): Promise<{ orgSha256: string; resultsSha256: string } | null> {
-  // The snapshot is the phone's copy, built from the index: one missing, away or unreadable reads as none, and the next build writes it whole.
-  const read = await readFolderFileAsync(join(folder, SETTINGS_DIR, SNAPSHOT_FILE))
-  if (read.kind !== 'read') return null
-  const raw = read.bytes.toString('utf8')
-  const field = (name: string): string | null => {
-    const m = new RegExp(`"${name}"\\s*:\\s*"([0-9a-f]{64})"`, 'u').exec(raw.slice(0, 4096)) ?? new RegExp(`"${name}"\\s*:\\s*"([0-9a-f]{64})"`, 'u').exec(raw)
-    return m?.[1] ?? null
-  }
-  const orgSha256 = field('orgSha256')
-  const resultsSha256 = field('resultsSha256')
-  return orgSha256 === null || resultsSha256 === null ? null : { orgSha256, resultsSha256 }
-}
-
-/** `snapshot` as the file `.aleph/snapshot.json`, through a temporary file renamed over it; the marker of a stop goes. Nothing is written beside a sync service's placeholder of it. */
-export function writeSnapshot(folder: string, snapshot: GraphSnapshot, now: number = clockNow()): void {
-  if (underPlaceholder(join(folder, SETTINGS_DIR, SNAPSHOT_FILE))) return
+/** `snapshot` as the file `.aleph/snapshot.json`, through a temporary file renamed over it; the marker of a stop goes. Nothing is written beside a sync service's placeholder of it: null then, else what the index records of it (#1423). */
+export function writeSnapshot(folder: string, snapshot: GraphSnapshot, now: number = clockNow()): SnapshotWritten | null {
+  if (underPlaceholder(join(folder, SETTINGS_DIR, SNAPSHOT_FILE))) return null
   snapshot.writtenAt = now
-  writeCopyText(folder, SNAPSHOT_FILE, `${JSON.stringify(snapshot)}\n`)
+  const stamp = writeCopyText(folder, SNAPSHOT_FILE, `${JSON.stringify(snapshot)}\n`)
   const marker = join(folder, SETTINGS_DIR, SNAPSHOT_STOPPED_FILE)
   for (const file of [marker, ...placeholderPaths(marker)]) rmSync(file, { force: true })
+  return { orgSha256: snapshot.orgSha256, resultsSha256: snapshot.resultsSha256, stamp }
 }
 
 /** The blocks past which no snapshot is built: `SNAPSHOT_MAX_BLOCKS`, or `ALEPH_SNAPSHOT_MAX_BLOCKS`, which a test lowers. */
@@ -726,7 +707,7 @@ export class SnapshotWriter {
    * (`keptResults`), since parsing the whole file held the open 195 ms at
    * 100,000 blocks (EA15b part 8).
    */
-  private openedSha: { orgSha256: string; resultsSha256: string } | null = null
+  private openedSha: SnapshotShas | null = null
   /** The search nodes the change sets named since the last run, or all of them (EA8). */
   private changed: Set<string> | 'all' = 'all'
 
@@ -815,21 +796,30 @@ export class SnapshotWriter {
    * follows as a save's does. Its results stand for a quit's until a run.
    */
   async opened(): Promise<void> {
-    // The hashes alone: parsing the whole snapshot held the main process
-    // 195 ms at 100,000 blocks (EA15b part 8). The last run's results are
+    // The hashes alone, from the index's row where the file is as recorded
+    // (#1423), else scanned from its text. The last run's results are
     // left in the file, so the session's first build runs its searches
     // again, on its thread; every build after it reuses that build's.
-    const found = await readSnapshotShas(this.session.folder)
-    if (this.closed) return
     try {
+      const at = this.session.ctx()
+      const recorded = at === null ? null : recordedSnapshot(this.session.folder, at.db)
+      const read = at === null || recorded !== null ? null : await readSnapshotShas(this.session.folder)
+      if (this.closed) return
       const ctx = this.session.ctx()
-      if (ctx === null) return
+      if (at === null || ctx === null) return
+      if (read !== null && read.stamp !== null) this.record(at.db, { ...read, stamp: read.stamp })
+      const found = recorded ?? read
       if (found !== null && this.results === null) this.openedSha = found
       const record = readOrgFileState(ctx.db)?.sha256
       if (found === null || found.orgSha256 !== record || found.resultsSha256 !== record) this.saved()
     } catch (err) {
       console.error('[snapshot] the snapshot could not be checked at open:', err)
     }
+  }
+
+  /** What the file holds, recorded in the index it was built from (#1423); left out while a save is on its way or once that index is gone, so the next open reads the file. */
+  private record(db: Database, written: SnapshotWritten | null): void {
+    if (written !== null && !this.session.pending() && this.session.ctx()?.db === db) recordSnapshot(db, written)
   }
 
   /**
@@ -863,7 +853,7 @@ export class SnapshotWriter {
       const worked = this.workedOf(formulaNodes, { computed: this.computed.valuesNow(ctx, fields), inline: inlineValuesNow(ctx, inlineNodesOf(snapshot), this.session.inline), lists, cards })
       const listed = withResults(snapshot, this.results ?? new Map(), this.resultsSha, filters, new Set(filteredListsOf(ctx.db, snapshot)))
       const formulas = withComputed(withInline(withLists(withFormulas(listed, worked.formulas), lists), worked.inline), fields, worked.computed)
-      writeSnapshot(this.session.folder, withWeb(withCards(formulas, cards), this.session.web()))
+      this.record(ctx.db, writeSnapshot(this.session.folder, withWeb(withCards(formulas, cards), this.session.web())))
     } catch (err) {
       console.error('[snapshot] the last snapshot could not be written:', err)
     }
@@ -909,7 +899,7 @@ export class SnapshotWriter {
       this.keptResults()
       // Late: the properties' values as the keeper's columns hold them now, and the sentences and the cards read for a quarter second at most.
       const worked = run ?? this.readNow(ctx, snapshot)
-      await builds.write(this.results ?? new Map(), this.resultsSha, this.session.web(), this.filters ?? new Map(), this.workedOf(snapshot.formulaNodes, worked))
+      this.record(ctx.db, await builds.write(this.results ?? new Map(), this.resultsSha, this.session.web(), this.filters ?? new Map(), this.workedOf(snapshot.formulaNodes, worked)))
     } catch (err) {
       console.error('[snapshot] the last snapshot could not be written:', err)
     } finally {
@@ -981,7 +971,7 @@ export class SnapshotWriter {
       this.filters = filters
       this.resultsSha = snapshot.orgSha256
       const written = performance.now()
-      await builds.write(results, snapshot.orgSha256, this.session.web(), filters, this.workedOf(snapshot.formulaNodes, ran))
+      this.record(ctx.db, await builds.write(results, snapshot.orgSha256, this.session.web(), filters, this.workedOf(snapshot.formulaNodes, ran)))
       console.log(
         `[snapshot] written: built in ${Math.round(built)} ms, ${results.size} searches and ${filters.size} filters in ` +
           `${Math.round(written - searched)} ms, written in ${Math.round(performance.now() - written)} ms`,
