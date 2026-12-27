@@ -3,14 +3,20 @@
 // once it is back; nothing reads it here, since a read would download it inside the reader. A log heard before it was
 // evicted is left alone, and a past day's own log kept online only is not folded. This computer's own log of the day kept
 // online only is never written (#2099): the records go into the log of the day after it, and every row reaches the other
-// computer and stays, through restarts.
+// computer and stays, through restarts, a clock set back, a new computer and more logs freed than a day has room for.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { existsSync, statSync } from 'node:fs'
-import { HOME_BLOCK_ID, present } from '@aleph/shared'
+import { existsSync, readdirSync, statSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { HOME_BLOCK_ID, hostTimeZone, present } from '@aleph/shared'
+import { openDatabase } from '../db/index.js'
+import { loadWorkspace } from '../org-sync/load.js'
+import { renderWorkspace } from '../org-sync/sync.js'
+import { renderTrash } from '../org-sync/trash-render.js'
 import { askCloudForFile, downloadByReading, isOnlineOnly } from '../platform.js'
 import { createBlock, updateBlock } from '../services/block-edits.js'
 import { positionAfterLast } from '../services/positions.js'
+import { WorkspaceDocument } from './document.js'
 import { exchange, reopened, same, settled, withDevices, type Device } from '../../../test-support/devices.js'
 import { download, evict, placeholderOf } from '../../../test-support/icloud-placeholders.js'
 import { downloadReads, forgetDataless, isMadeDataless, makeDataless, materialize } from '../../../test-support/dataless-files.js'
@@ -145,6 +151,26 @@ function daysOn(a: Device, b: Device, days: number): void {
   }
 }
 
+/** `fn` with a computer new to `a`'s folder: an index from the files `a` saves, and no document until it opens. */
+async function joining(a: Device, fn: (c: Device) => void | Promise<void>): Promise<void> {
+  const saved = renderWorkspace(a.ctx.db)
+  const folder = a.doc.folder.folder
+  const dir = join(folder, '..', 'c')
+  const zone = hostTimeZone()
+  const db = openDatabase(dir)
+  loadWorkspace(db, saved.text, { zone, trash: renderTrash(a.ctx.db, saved.written).text })
+  const clock = { now: a.clock.now }
+  const doc = new WorkspaceDocument(db, { dir, folder, zone, later: () => {}, now: () => clock.now, writes: () => false })
+  try {
+    doc.open()
+    doc.settle()
+    await fn({ ctx: { db, requestOrgSync: () => {} }, doc, clock, role: { writes: false }, dir })
+  } finally {
+    doc.close()
+    db.close()
+  }
+}
+
 describe.each([
   ['the computer that does not write the files', [false, true] as const],
   ['the computer that writes the files', [true, false] as const],
@@ -204,6 +230,101 @@ describe.each([
       exchange([a, b])
       expect([placedUnder(b, one), placedUnder(b, two)]).toEqual([[HOME_BLOCK_ID], [HOME_BLOCK_ID]])
       same(a, b, 'freed twice')
+    }, writes)
+  })
+
+  it('the clock goes back a day while the log is dated ahead: every row arrives, through restarts, and once the old log is back', async () => {
+    await withDevices((a, b) => {
+      const log = wroteAndFreed(a, b)
+      const one = row(a, 'Buy oat milk')
+      settled(a)
+      expect(existsSync(log), 'a log made beside the placeholder').toBe(false)
+      const { day, path } = newest(a)
+      a.clock.now -= DAY
+      reopened(a)
+      const two = row(a, 'Call the plumber')
+      settled(a)
+      expect(
+        a.doc.folder.logs().map((l) => l.path),
+        'it goes on in the log dated ahead',
+      ).toEqual([log, path])
+      expect(newest(a).day).toBe(day)
+      reopened(b)
+      exchange([a, b])
+      download(log)
+      const back = statSync(log).size
+      const three = row(a, 'Return the library books')
+      settled(a)
+      reopened(a)
+      exchange([a, b])
+      expect(statSync(log).size, 'the old log, as it came back').toBe(back)
+      expect([one, two, three].map((id) => placedUnder(b, id))).toEqual([[HOME_BLOCK_ID], [HOME_BLOCK_ID], [HOME_BLOCK_ID]])
+      same(a, b, 'after the log came back')
+      daysOn(a, b, 4)
+      expect(holdEachOther(a, b)).toBe(true)
+    }, writes)
+  })
+
+  it('a new computer joins the base while the old log is away, and holds every row', async () => {
+    await withDevices(async (a, b) => {
+      const first = present(a.doc.folder.latestBase()).version
+      const old = wroteAndFreed(a, b)
+      const one = row(a, 'Buy oat milk')
+      settled(a)
+      exchange([a, b])
+      // A month on the writer makes a base again, with the old log still away; then that day's log is freed too.
+      for (const d of [a, b]) d.clock.now += 32 * DAY
+      const today = wroteAndFreed(a, b)
+      expect(present(a.doc.folder.latestBase()).version, 'the base, made again').not.toBe(first)
+      const two = row(a, 'Call the plumber')
+      settled(a)
+      expect([existsSync(old), existsSync(today)], 'a log made beside a placeholder').toEqual([false, false])
+      exchange([a, b])
+      await joining(a, (c) => {
+        expect(c.doc.joined, 'it joined the base').not.toBeNull()
+        exchange([a, b, c])
+        const all = () => {
+          for (const d of [a, b, c]) expect([one, two].map((id) => placedUnder(d, id))).toEqual([[HOME_BLOCK_ID], [HOME_BLOCK_ID]])
+          same(a, c, 'the new computer')
+          same(a, b, 'the other computer')
+        }
+        all()
+        for (const log of [old, today]) download(log)
+        exchange([a, b, c])
+        all()
+      })
+    }, writes)
+  })
+
+  it('freed at every write: the ninth row waits past the limit, through a restart, and is written the next day', async () => {
+    await withDevices((a, b) => {
+      const rows: string[] = []
+      for (let n = 1; n <= 9; n++) {
+        rows.push(row(a, `Row ${String(n)} of the shopping list`))
+        settled(a)
+        exchange([a, b])
+        const log = newest(a)
+        if (log.away === undefined) evict(log.path, 'Nextcloud')
+      }
+      const ninth = present(rows.at(-1))
+      const dir = dirname(newest(a).path)
+      expect(
+        readdirSync(dir).filter((f) => !f.endsWith('.nextcloud')),
+        'a log made beside a placeholder',
+      ).toEqual([])
+      expect(readdirSync(dir)).toHaveLength(8)
+      expect(rows.map((id) => placedUnder(b, id).length)).toEqual([1, 1, 1, 1, 1, 1, 1, 1, 0])
+      expect(a.doc.store.owesLog(), 'the ninth row waits').toBe(true)
+      reopened(a)
+      settled(a)
+      expect(a.doc.store.owesLog(), 'the ninth row waits after a restart').toBe(true)
+      expect(placedUnder(a, ninth)).toEqual([HOME_BLOCK_ID])
+      for (const d of [a, b]) d.clock.now += DAY
+      settled(a)
+      expect(a.doc.store.owesLog()).toBe(false)
+      exchange([a, b])
+      expect(rows.map((id) => placedUnder(b, id))).toEqual(rows.map(() => [HOME_BLOCK_ID]))
+      same(a, b, 'the next day')
     }, writes)
   })
 })

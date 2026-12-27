@@ -6,6 +6,7 @@
 // `../open-waiting-place.test.ts`; two sessions: `../open-waiting-place-session.test.ts`.
 
 import { describe, expect, it } from 'vitest'
+import { existsSync } from 'node:fs'
 import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, bucketOf, hostTimeZone, present } from '@aleph/shared'
 import { createBlock } from '../services/block-edits.js'
 import { positionAfterLast } from '../services/positions.js'
@@ -18,7 +19,8 @@ import { unwrittenBeside } from '../workspace-trash.js'
 import { DocumentTriggers } from './triggers.js'
 import type { DocumentRecord } from './folder.js'
 import { dropsAtThisOpen, readUnplaced } from './unplaced.js'
-import { exchange, rebuiltFrom, reopened, savedTexts, settled, withDevices, type Device } from '../../../test-support/devices.js'
+import { exchange, rebuiltFrom, reopened, same, savedTexts, settled, withDevices, type Device } from '../../../test-support/devices.js'
+import { download, evict } from '../../../test-support/icloud-placeholders.js'
 import { importAsJob } from '../../../test-support/take-job.js'
 import { VALUE_GESTURES } from '../../../test-support/values-left.js'
 import { DIRECTOR, PERSON, PROJECT, STEP, WRITE } from '../../../test-support/writer-workspace.js'
@@ -189,6 +191,46 @@ describe('a block taken from another computer without its place', () => {
           for (const d of [a, b]) expect(rows.map((id) => places(d, id))).toEqual([[HOME_BLOCK_ID], [HOME_BLOCK_ID], [HOME_BLOCK_ID]])
         },
         [true, writes],
+      )
+    })
+  }
+
+  for (const writes of [false, true]) {
+    it(`waits when the log of the day after comes before the end of the one freed, and takes its place once that is back (#2099, ${writes ? 'the computer that writes the files' : 'one that doesn’t'})`, async () => {
+      await withDevices(
+        (a, b) => {
+          const early = rowApart(a, 'Buy oat milk')
+          settled(a)
+          exchange([a, b])
+          // The end of the log, which the other computer has not read as the service frees it.
+          const end = rowApart(a, 'Call the plumber')
+          settled(a)
+          const log = present(a.doc.folder.logs().at(-1)).path
+          evict(log, 'Nextcloud')
+          const late = rowApart(a, 'Return the library books')
+          settled(a)
+          expect(existsSync(log), 'a log made beside its placeholder').toBe(false)
+          b.doc.take()
+          settled(b)
+          const waits = writes ? [LIBRARY_BLOCK_ID] : []
+          expect([holds(b, end), holds(b, late), places(b, late)]).toEqual([false, true, waits])
+          restarted(b)
+          exchange([a, b])
+          restarted(a)
+          exchange([a, b])
+          const rows = [early, end, late]
+          expect(
+            rows.map((id) => holds(a, id)),
+            'nothing deleted on the first',
+          ).toEqual([true, true, true])
+          expect([holds(b, early), holds(b, late), places(b, late)]).toEqual([true, true, waits])
+          download(log)
+          exchange([a, b])
+          for (const d of [a, b]) expect(rows.map((id) => places(d, id))).toEqual([[HOME_BLOCK_ID], [HOME_BLOCK_ID], [HOME_BLOCK_ID]])
+          expect(readUnplaced(b.doc.store)).toEqual([])
+          same(a, b, 'once the log is back')
+        },
+        [!writes, writes],
       )
     })
   }
