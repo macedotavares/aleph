@@ -15,7 +15,7 @@ import { blobId, folderHash, markIndexDirty, readOrgFileState } from '../org-fil
 import { listWholeFolder, readOrgTexts } from '../workspace-folder.js'
 import { openWorkspaceIndex } from '../open-workspace.js'
 import { addTag, removeTag } from '../services/tag-edits.js'
-import { createBlock, setBlockNote, setTaskState, updateBlock } from '../services/block-edits.js'
+import { createBlock, setBlockNote, updateBlock } from '../services/block-edits.js'
 import { addTagProperty } from '../services/tag-schema.js'
 import { addPropertyValue, getBlockProperties } from '../services/block-properties.js'
 import { createPropertyDefinition } from '../services/property-definitions.js'
@@ -52,6 +52,7 @@ const folderHashOf = (folder: string) =>
   folderHash(new Map([...readOrgTexts(folder, listWholeFolder(folder).keys())].map(([path, text]) => [path, { blob: blobId(text) }])))
 import { renderTrash } from './trash-render.js'
 import { writeTrashFile } from '../workspace-trash.js'
+import { setTaskState } from '../services/task-state.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 

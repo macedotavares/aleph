@@ -11,7 +11,10 @@
 // more. In between it is the block's keyword, so "Remove checkbox" on one
 // block keeps the tag, and the loader gives no box: the file's keywords are
 // the truth. When a keyword and a mapped field disagree after an edit
-// outside Aleph, the keyword wins and the field follows.
+// outside Aleph, the keyword wins and the field follows, unless the field
+// holds a value of yours, one the box could not have written (`ownValues`):
+// it stays as it is, and so does the box (your answers of 2026-12-26,
+// backlog #1858 and #2089). Only a tick takes such a value.
 
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
@@ -37,6 +40,7 @@ import { isSchemaBlock } from './schema-blocks.js'
 import { blocksAtOrBelow, effectiveFieldIds, lineageOf, liveTagIdOf } from './tag-lineage.js'
 import { ensureFieldRow, fieldRowId, nameBasedId } from './tag-fields.js'
 import { deleteTaken } from './taken-rows.js'
+import { reconcileFilingInOrder } from './library-filing.js'
 
 // ---------------------------------------------------------------------------
 // Settings
@@ -201,14 +205,67 @@ function isPrivate(db: Database, blockId: string): boolean {
   )
 }
 
+/** Text as its cell shows it: the editor's zero-width marks and the spaces at its ends left out. */
+const cellText = (text: string): string => text.replace(/[\u200b\ufeff]/gu, '').trim()
+
+/**
+ * Whether a value's node says one of `words` and nothing more: no note, no
+ * kind, no tag, no field and no row of its own. Such a node could be the box's.
+ */
+function saysOnly(db: Database, id: string, words: ReadonlySet<string>): boolean {
+  const content = statement(
+    db,
+    `SELECT content FROM blocks WHERE id = @id AND note = '' AND ifnull(kind, '') = ''
+        AND NOT EXISTS (SELECT 1 FROM placements WHERE parent_id = @id)
+        AND NOT EXISTS (SELECT 1 FROM block_tags WHERE block_id = @id)
+        AND NOT EXISTS (SELECT 1 FROM block_properties WHERE block_id = @id)`,
+    { pluck: true },
+  ).get({ id }) as string | undefined
+  return content !== undefined && words.has(cellText(content))
+}
+
+/** What the box can write in a field: its options, and the words that read as one. A field that is no longer one of options or a Boolean has none. */
+interface BoxWords {
+  boolean: boolean
+  options: ReadonlySet<string>
+  words: ReadonlySet<string>
+}
+
+function boxWords(db: Database, fieldId: string): BoxWords {
+  if (fieldType(db, fieldId) === 'boolean') return { boolean: true, options: new Set(), words: new Set(['', 'true', 'false']) }
+  const options = mappable(db, fieldId) ? fieldOptions(db, fieldId) : []
+  return { boolean: false, options: new Set(options.map(o => o.id)), words: new Set(['', ...options.map(o => cellText(o.label))]) }
+}
+
+/**
+ * The values of a field that are yours: the ones the box could not have
+ * written (your answer of 2026-12-26, backlog #1858). In a field of options,
+ * one that is none of them; in a Boolean, a text that is neither `true` nor
+ * `false`; in both, a node with anything on it or under it. An option's name
+ * typed as plain text counts as the option. A link to a node that stands
+ * elsewhere is yours whatever the node is called; in a Boolean, the box's own
+ * node can have been given a row, so its text decides.
+ */
+function ownValues(db: Database, rowId: string, fieldId: string, box: BoxWords = boxWords(db, fieldId)): ValueRow[] {
+  return valuesOf(db, rowId).filter(v => {
+    if (v.ref_block_id === null) return !box.words.has(cellText(v.value))
+    if (box.options.has(v.ref_block_id)) return false
+    return !saysOnly(db, v.ref_block_id, box.words) || (!box.boolean && !isPrivate(db, v.ref_block_id))
+  })
+}
+
 /** The field as it is on the block, for an undo to put back. */
 function snapshotField(db: Database, blockId: string, defId: string): TaskFieldSnapshot {
   const rowId = fieldRowOf(db, blockId, defId)
   const values = rowId === null ? [] : valuesOf(db, rowId)
+  const node = statement(db, 'SELECT content, created_at FROM blocks WHERE id = ?')
   return {
     blockId,
     propertyId: defId,
-    values: values.map(v => ({ value: v.value, refBlockId: v.ref_block_id, refContent: contentOf(db, v.ref_block_id) })),
+    values: values.map(v => {
+      const held = node.get(v.ref_block_id) as { content: string; created_at: number } | undefined
+      return { value: v.value, refBlockId: v.ref_block_id, refContent: held?.content ?? null, ...(held === undefined ? {} : { refCreated: held.created_at }) }
+    }),
   }
 }
 
@@ -222,23 +279,33 @@ function fieldRowFor(db: Database, blockId: string, defId: string, now: number):
 }
 
 /**
- * Take a field's values off, and its row's own value with them: a row left
- * with none read the value it last took (backlog #1852). Returns the value
- * blocks only they used, each once, for the caller to settle.
+ * Take a field's values off, all but `keep`, and its row's own value with
+ * them: a row left with none read the value it last took (backlog #1852).
+ * Returns the nodes they named, each once, for the caller to settle.
  */
-function clearValues(db: Database, rowId: string, now: number): string[] {
-  const left = new Set<string>()
+function clearValues(db: Database, rowId: string, now: number, keep: string | null = null): string[] {
+  const named = new Set<string>()
   for (const v of valuesOf(db, rowId)) {
+    if (v.id === keep) continue
     statement(db, 'DELETE FROM block_property_values WHERE id = ?').run(v.id)
-    if (v.ref_block_id !== null && isPrivate(db, v.ref_block_id)) left.add(v.ref_block_id)
+    if (v.ref_block_id !== null) named.add(v.ref_block_id)
   }
   statement(db, "UPDATE block_properties SET value = '', updated_at = ? WHERE id = ?").run(now, rowId)
-  return [...left]
+  return [...named]
 }
 
-/** A tick's or a load's values taken off: the value blocks only they used go to the trash, as they have since T9. */
-function trashValuesOff(db: Database, rowId: string, now: number): void {
-  for (const id of clearValues(db, rowId, now)) statement(db, 'INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?, ?)').run(id, now)
+/**
+ * The nodes a field let go, settled: one that says only what the box writes
+ * goes for good when nothing else holds or links it, with no entry in the
+ * Trash (backlog #1858), since the box writes it again and an undo makes it
+ * again under its id. Before, it went to the trash table with no place, which
+ * a load of the files didn't have. Returns the others, options left out.
+ */
+function dropBoxNodes(db: Database, nodes: readonly string[], box: BoxWords): string[] {
+  const rest = nodes.filter(id => !box.options.has(id))
+  const gone = rest.filter(id => !isHeldOrLinked(db, id) && saysOnly(db, id, box.words))
+  if (gone.length > 0) deleteTaken(db, gone)
+  return rest.filter(id => !gone.includes(id))
 }
 
 function insertValue(db: Database, rowId: string, cell: { value: string; refBlockId: string | null; position: number }, now: number): void {
@@ -312,9 +379,11 @@ function loadedValueBlock(db: Database, field: { blockId: string; fieldId: strin
   return id
 }
 
-/** When a field is set, and whether a load, a reload or a take sets it, with no gesture behind it. */
+/** When a field is set, what becomes of a value of yours in it, and whether a load, a reload or a take sets it, with no gesture behind it. */
 interface FieldWrite {
   now: number
+  /** `leave`: a field that holds a value of yours stays as it is. `take`: a tick's, which writes over it. */
+  yours: 'leave' | 'take'
   atLoad?: boolean
 }
 
@@ -323,29 +392,51 @@ function booleanBlock(db: Database, field: { blockId: string; fieldId: string },
   return write.atLoad === true ? loadedValueBlock(db, field, text) : newValueBlock(db, text, write.now)
 }
 
-/** Set the mapped field to Done or Not done. A no-op when it already reads so. */
-function setField(db: Database, blockId: string, m: Mapping, done: boolean, write: FieldWrite): void {
+/**
+ * Set the mapped field to Done or Not done. Null when it is left as it is:
+ * it already reads so, or it holds a value of yours the write leaves. A tick
+ * takes such a value out of a field that reads so already.
+ * Otherwise the nodes its values named that are still in the index.
+ */
+function setField(db: Database, blockId: string, m: Mapping, done: boolean, write: FieldWrite): string[] | null {
   const { now } = write
-  if (fieldIsDone(db, blockId, m) === done && (m.boolean || done || fieldHolds(db, blockId, m, present(m.todo).id))) return
+  const reads = fieldIsDone(db, blockId, m) === done && (m.boolean || done || fieldHolds(db, blockId, m, present(m.todo).id))
+  if (reads && write.yours === 'leave') return null
+  const box = boxWords(db, m.fieldId)
+  const held = fieldRowOf(db, blockId, m.fieldId)
+  const holdsYours = held !== null && ownValues(db, held, m.fieldId, box).length > 0
+  if (holdsYours ? write.yours === 'leave' : reads) return null
   const rowId = fieldRowFor(db, blockId, m.fieldId, now)
-  if (m.boolean) {
-    const text = done ? 'true' : 'false'
-    const values = valuesOf(db, rowId)
-    const only = values.length === 1 ? present(values[0]) : null
-    if (only !== null && only.ref_block_id !== null && isPrivate(db, only.ref_block_id)) {
-      statement(db, 'UPDATE blocks SET content = ?, updated_at = ? WHERE id = ?').run(text, now, only.ref_block_id)
-      statement(db, 'UPDATE block_property_values SET value = ?, updated_at = ? WHERE id = ?').run(text, now, only.id)
-    } else {
-      trashValuesOff(db, rowId, now)
-      const made = booleanBlock(db, { blockId, fieldId: m.fieldId }, text, write)
-      insertValue(db, rowId, { value: text, refBlockId: made, position: 0 }, now)
-    }
-  } else {
-    const target = done ? present(m.done) : present(m.todo)
-    trashValuesOff(db, rowId, now)
-    insertValue(db, rowId, { value: target.label, refBlockId: target.id, position: 0 }, now)
-  }
+  const left = m.boolean ? setBoolean(db, { rowId, blockId, fieldId: m.fieldId, box }, done ? 'true' : 'false', write) : setOption(db, rowId, present(done ? m.done : m.todo), now)
   statement(db, 'UPDATE blocks SET updated_at = ? WHERE id = ?').run(now, blockId)
+  return dropBoxNodes(db, left, box)
+}
+
+/** A field of options set to one of them. The nodes its values named. */
+function setOption(db: Database, rowId: string, option: { id: string; label: string }, now: number): string[] {
+  const left = clearValues(db, rowId, now)
+  insertValue(db, rowId, { value: option.label, refBlockId: option.id, position: 0 }, now)
+  return left
+}
+
+/**
+ * A Boolean set to `text`: written over the first of its nodes that is the
+ * field's alone and says only what the box writes, or in a node of its own.
+ * A text of yours is never written over. The nodes its other values named.
+ */
+function setBoolean(db: Database, field: { rowId: string; blockId: string; fieldId: string; box: BoxWords }, text: string, write: FieldWrite): string[] {
+  const { rowId } = field
+  const { now } = write
+  const kept = valuesOf(db, rowId).find(v => v.ref_block_id !== null && isPrivate(db, v.ref_block_id) && saysOnly(db, v.ref_block_id, field.box.words))
+  const left = clearValues(db, rowId, now, kept?.id)
+  if (kept === undefined) {
+    insertValue(db, rowId, { value: text, refBlockId: booleanBlock(db, field, text, write), position: 0 }, now)
+    return left
+  }
+  statement(db, 'UPDATE blocks SET content = ?, updated_at = ? WHERE id = ?').run(text, now, kept.ref_block_id)
+  statement(db, 'UPDATE block_property_values SET value = ?, position = 0, updated_at = ? WHERE id = ?').run(text, now, kept.id)
+  statement(db, 'UPDATE block_properties SET value = ? WHERE id = ?').run(text, rowId)
+  return left
 }
 
 function fieldHolds(db: Database, blockId: string, m: Mapping, optionId: string): boolean {
@@ -356,24 +447,46 @@ function fieldHolds(db: Database, blockId: string, m: Mapping, optionId: string)
 }
 
 /**
- * Put a field back as a snapshot found it: the undo of a tick or an untick.
- * A value block the tick made goes for good with its rows, as an undo takes
- * what its step made (`take-away.ts`; backlog #1852): before, it went to the
- * trash with no place, which the Trash never listed and a load dropped.
+ * Put a field back as a snapshot found it: the undo of a tick or an untick,
+ * or of a tag's change. The node the box made goes for good, as an undo takes
+ * what its step made (`take-away.ts`; backlog #1852). Returns the nodes of
+ * the other values it held by now, for the caller to settle.
  */
-function restoreFieldSnapshot(db: Database, snap: TaskFieldSnapshot, now: number): void {
+export function restoreFieldSnapshot(db: Database, snap: TaskFieldSnapshot, now: number): string[] {
   const rowId = fieldRowFor(db, snap.blockId, snap.propertyId, now)
   const kept = new Set(snap.values.map((v) => v.refBlockId))
-  const made = clearValues(db, rowId, now).filter((id) => !kept.has(id))
-  if (made.length > 0) deleteTaken(db, made)
+  const left = clearValues(db, rowId, now).filter((id) => !kept.has(id))
+  const others = dropBoxNodes(db, left, boxWords(db, snap.propertyId))
+  putValuesBack(db, rowId, snap, now)
+  return others
+}
+
+/** A snapshot's values in the field, emptied by the caller, each node the change wrote over or took away as it was. */
+function putValuesBack(db: Database, rowId: string, snap: TaskFieldSnapshot, now: number): void {
   snap.values.forEach((v, i) => {
-    if (v.refBlockId !== null) {
-      statement(db, 'DELETE FROM trash WHERE block_id = ?').run(v.refBlockId)
-      if (v.refContent !== null) statement(db, 'UPDATE blocks SET content = ? WHERE id = ?').run(v.refContent, v.refBlockId)
-    }
+    if (v.refBlockId !== null && v.refContent !== null) putNodeBack(db, { id: v.refBlockId, content: v.refContent, created: v.refCreated ?? now })
     insertValue(db, rowId, { value: v.value, refBlockId: v.refBlockId, position: i }, now)
   })
-  db.prepare('UPDATE blocks SET updated_at = ? WHERE id = ?').run(now, snap.blockId)
+  statement(db, 'UPDATE blocks SET updated_at = ? WHERE id = ?').run(now, snap.blockId)
+}
+
+/** A value's node as a snapshot found it: made again when the change took it away for good, and its text back when the box wrote over it. */
+function putNodeBack(db: Database, node: { id: string; content: string; created: number }): void {
+  if (contentOf(db, node.id) === null) {
+    statement(db, 'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (@id, @content, NULL, @created, @created)').run(node)
+    return
+  }
+  // A row of the trash table with no place is a node a field let go, held by nothing else.
+  statement(db, 'DELETE FROM trash WHERE block_id = @id AND NOT EXISTS (SELECT 1 FROM placements WHERE block_id = @id)').run({ id: node.id })
+  statement(db, "UPDATE blocks SET content = @content WHERE id = @id AND content IN ('true', 'false')").run({ id: node.id, content: node.content })
+}
+
+/** A tag's change undone, one field of it: put back, unless a value of yours went in since, which stays (backlog #1858). */
+function undoFieldSet(db: Database, snap: TaskFieldSnapshot, now: number): void {
+  const rowId = fieldRowOf(db, snap.blockId, snap.propertyId)
+  const before = new Set(snap.values.map(v => v.refBlockId))
+  if (rowId !== null && ownValues(db, rowId, snap.propertyId).some(v => !before.has(v.ref_block_id))) return
+  restoreFieldSnapshot(db, snap, now)
 }
 
 // ---------------------------------------------------------------------------
@@ -415,18 +528,18 @@ export function writeBox(db: Database, id: string, state: TaskState | null, now:
   ).run(state, state, now, now, id)
 }
 
-/**
- * A tick or an untick on `blockId`: each mapped field follows. Returns the
- * fields as they were, for the undo.
- */
-export function applyBoxToFields(db: Database, blockId: string, state: TaskState, now: number): TaskFieldSnapshot[] {
-  const { mappings } = blockTaskRule(db, blockId)
-  const before: TaskFieldSnapshot[] = []
-  for (const m of mappings) {
-    before.push(snapshotField(db, blockId, m.fieldId))
-    setField(db, blockId, m, state === 'done', { now })
-  }
-  return before
+/** A field the box set: as it was, for the undo, and the nodes its values named, for the caller to settle (`task-state.ts`). */
+interface FieldSet {
+  was: TaskFieldSnapshot
+  left: string[]
+}
+
+/** A tick or an untick on `blockId`: each mapped field follows, a value of yours in it taken out. */
+export function applyBoxToFields(db: Database, blockId: string, state: TaskState, now: number): FieldSet[] {
+  return blockTaskRule(db, blockId).mappings.map(m => {
+    const was = snapshotField(db, blockId, m.fieldId)
+    return { was, left: setField(db, blockId, m, state === 'done', { now, yours: 'take' }) ?? [] }
+  })
 }
 
 /**
@@ -443,7 +556,8 @@ function syncBoxFromField(db: Database, blockId: string, defId: string, now: num
   const next: TaskState = fieldIsDone(db, blockId, m) ? 'done' : 'todo'
   if (next === current) return
   writeBox(db, blockId, next, now)
-  for (const other of mappings) if (other !== m) setField(db, blockId, other, next === 'done', { now })
+  const left = mappings.flatMap(other => (other === m ? [] : (setField(db, blockId, other, next === 'done', { now, yours: 'leave' }) ?? [])))
+  if (left.length > 0) reconcileFilingInOrder(db, left)
 }
 
 /**
@@ -481,8 +595,9 @@ export function syncBoxFromFieldRow(db: Database, fieldRowId: string, now: numbe
  * now reaches gets an unticked box (ticked when a mapped field holds Done);
  * one no tag reaches any more loses its box. `before` is each block's
  * makes-task answer from before the change. A block that stays a task has
- * its fields put in step with its box, the keyword winning. `atLoad`: the
- * load's pass, whose values take the ids every load gives them.
+ * its fields put in step with its box, the keyword winning, and a field that
+ * holds a value of yours left as it is (`ownValues`). `atLoad`: the load's
+ * pass, whose values take the ids every load gives them.
  */
 export function reconcileBoxes(
   db: Database,
@@ -510,8 +625,12 @@ export function reconcileBoxes(
     } else if (rule.makesTask && state !== null) {
       for (const m of rule.mappings) {
         if (fieldIsDone(db, blockId, m) === (state === 'done')) continue
-        fields.push(snapshotField(db, blockId, m.fieldId))
-        setField(db, blockId, m, state === 'done', { now, atLoad })
+        const was = snapshotField(db, blockId, m.fieldId)
+        const left = setField(db, blockId, m, state === 'done', { now, atLoad, yours: 'leave' })
+        if (left === null) continue
+        fields.push(was)
+        // A node something else links or places has one place fewer.
+        if (left.length > 0) reconcileFilingInOrder(db, left)
       }
     }
   }
@@ -535,7 +654,8 @@ export function anyTagTask(db: Database): boolean {
 
 /**
  * The load's pass: every task a mapped field disagrees with takes the
- * keyword's word (Q7). Gives and takes no box: a keyword on a block no tag
+ * keyword's word (Q7), but where the field holds a value of yours, which
+ * stays (#1858, #2089). Gives and takes no box: a keyword on a block no tag
  * makes a task (#colega alone, or a tag whose tasks are off) is kept, the
  * file's keywords being the truth (your answer, 2026-10-13).
  */
@@ -630,16 +750,6 @@ export function setTagTask(ctx: Ctx, tagId: string, requested: TagTaskSetting | 
   return result
 }
 
-/** Put fields back as snapshots found them: the undo of a tick (O8, T9). */
-export function restoreTaskFields(ctx: Ctx, snapshots: TaskFieldSnapshot[]): void {
-  const { db } = ctx
-  const now = clockNow()
-  db.transaction(() => {
-    for (const snap of snapshots) restoreFieldSnapshot(db, snap, now)
-  })()
-  ctx.requestOrgSync()
-}
-
 /**
  * The undo of `setTagTask`, and of anything else that gave or took boxes:
  * the setting as it was, each box back in its state, each field as it was.
@@ -673,7 +783,7 @@ export function undoTagTaskSteps(ctx: Ctx, tagId: string | null, receipt: SetTag
       if (++done % STEP_ROWS === 0) yield done
     }
     for (const snap of receipt.fields) {
-      restoreFieldSnapshot(db, snap, now)
+      undoFieldSet(db, snap, now)
       if (++done % STEP_ROWS === 0) yield done
     }
   }

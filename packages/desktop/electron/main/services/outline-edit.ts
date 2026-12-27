@@ -10,13 +10,12 @@
 
 import { newBlockId, type LongWriteKind, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, TEMPLATE_KIND, withFillTokens, type BlockWithPlacement, type CopyOp, type CreateOp, type DrawnOp, type MadeUnder, type MoveOp, type NoteOp, type OutlineEdit, type OutlineEditAnswer, type OutlineOp, type ReifyOp, type RelabelReceipt, type RemovedRow, type RestoreOp, type TaskOp, type TaskStateChange, type TextOp, type TrashOp, type UnwrapOp, now } from '@aleph/shared'
 import { randomUUID } from 'node:crypto'
-import { createBlock, setBlockNote, setTaskState, updateBlock } from './block-edits.js'
+import { createBlock, setBlockNote, updateBlock } from './block-edits.js'
 import { findTagBlock, getTagContainer } from './tag-blocks.js'
 import { AppError, type Ctx, type WriteSteps } from './context.js'
 import { statement } from '../db/statements.js'
 import { runSteps } from './write-line.js'
 import { deleteRendering } from './delete-rendering.js'
-import { restoreTaskFields } from './tag-tasks.js'
 import { beginTaking, bringBack, takeAwayMade } from './take-away.js'
 import { convertToClone, keepingOwnWrappers, reifyPlacementToWrapper } from './clones.js'
 import { movePlacement } from './placement-edits.js'
@@ -28,6 +27,7 @@ import { copyRowsAt } from './paste-rows.js'
 import { makeDrawnCopy } from './drawn-template.js'
 import { setBlockKind } from './search.js'
 import { deferredAsTheyStand, takeRelabelReceipt } from './labels.js'
+import { restoreTaskFields, setTaskState } from './task-state.js'
 
 export function applyOutlineEdit(ctx: Ctx, edit: OutlineEdit): OutlineEditAnswer {
   return ctx.db.transaction(() => runSteps(outlineEditSteps(ctx, edit).steps))()

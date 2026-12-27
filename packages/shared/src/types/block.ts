@@ -8,6 +8,7 @@ import type { AncestorEntry } from './ancestor.js'
 import type { TrashFrom } from './trash.js'
 import type { NodeCover } from './node-look.js'
 import type { DateShow } from '../date-value.js'
+import type { TaskFieldSnapshot } from './task-fields.js'
 /**
  * What a property's values are (docs/plans/property-types.md). A type earns
  * its place when it changes how a value is entered, compared, sorted or
@@ -666,14 +667,6 @@ export interface TagTaskInfo {
 export interface TaskBoxChange {
   blockId: string
   before: TaskState | null
-}
-
-/** One field's values, as a tick or an untick found them, for its undo. */
-export interface TaskFieldSnapshot {
-  blockId: string
-  /** The field's definition. */
-  propertyId: string
-  values: Array<{ value: string; refBlockId: string | null; refContent: string | null }>
 }
 
 /** What `set_task_state` changed. */

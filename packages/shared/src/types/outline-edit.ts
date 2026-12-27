@@ -6,9 +6,10 @@
 // edit found it, or when a write would break an invariant, and the window
 // puts its lists back.
 
-import type { BlockKind, BlockWithPlacement, RemovedRow, TaskFieldSnapshot, TaskState, TaskStateChange } from './block.js'
+import type { BlockKind, BlockWithPlacement, RemovedRow, TaskState, TaskStateChange } from './block.js'
 import type { RowFacts } from './row-facts.js'
 import type { SearchQuery } from './search.js'
+import type { TaskFieldSnapshot } from './task-fields.js'
 
 /**
  * What a rename's relabel changed (docs/plans/clones-pills-links.md, item 7),

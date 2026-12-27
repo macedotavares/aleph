@@ -14,7 +14,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { newBlockId, present, snapshotProblems, type BlockWithPlacement, type DrawnTemplate, type GraphSnapshot } from '@aleph/shared'
 import { getOrCreateDate } from '../services/calendar-dates.js'
-import { createBlock, setTaskState } from '../services/block-edits.js'
+import { createBlock } from '../services/block-edits.js'
 import { getChildren } from '../services/child-rows.js'
 import { deleteRendering } from '../services/delete-rendering.js'
 import { drawnTemplateOf } from '../services/drawn-template.js'
@@ -27,6 +27,7 @@ import { writeWorkspaceSettings } from '../workspace-settings.js'
 import { loadSerializeData } from './serialize-data.js'
 import { buildSnapshot } from './snapshot.js'
 import { writeFolderText } from './test-support.js'
+import { setTaskState } from '../services/task-state.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 

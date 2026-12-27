@@ -19,9 +19,10 @@ import {
 import { AppError, type Ctx } from './context.js'
 import { getOrCreateDate, getOrCreateToday } from './calendar-dates.js'
 import { addTag } from './tag-edits.js'
-import { createBlock, setBlockNote, setTaskState, updateBlock } from './block-edits.js'
+import { createBlock, setBlockNote, updateBlock } from './block-edits.js'
 import { getChildren } from './child-rows.js'
 import { applyChildTags } from './tag-children.js'
+import { setTaskState } from './task-state.js'
 
 /** Where and when a capture made elsewhere lands: a phone's (`PhoneCapture`). */
 export interface CaptureLanding {

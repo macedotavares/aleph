@@ -7,9 +7,9 @@ import { LIBRARY_BLOCK_ID, present } from '@aleph/shared'
 import { DAYS_BLOCK_ID } from '@aleph/org'
 import { placeOnDay } from './place-on-day.js'
 import { getOrCreateDate } from './calendar-dates.js'
-import { setTaskState } from './block-edits.js'
 import { renderFolder } from '../org-sync/sync.js'
 import { withIndex } from '../../../test-support/with-index.js'
+import { setTaskState } from './task-state.js'
 
 const STAMP = '[2026-09-28 Mon 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
