@@ -11,7 +11,8 @@
 const pkg = (name) => `^packages/${name}/`
 const TEST = '(\\.(test|spec)\\.tsx?$|/(e2e|audit|test-support|test)/|/test-[^/]*$)'
 const shipped = { pathNot: TEST }
-const apps = ['desktop', 'api', 'embeddings', 'org'].map(pkg)
+/** Every package but `self` and the ones it may import: a package added later is covered without a change here. */
+const packagesBut = (self, ...allowed) => ({ path: '^packages/', pathNot: `^packages/(${[self, ...allowed].join('|')})/` })
 
 module.exports = {
   forbidden: [
@@ -111,21 +112,35 @@ module.exports = {
       severity: 'error',
       comment: 'Rule 3: shared is the root. The types and the constants are the contract, and shared imports no other package.',
       from: { path: pkg('shared'), ...shipped },
-      to: { path: apps },
+      to: packagesBut('shared'),
     },
     {
       name: 'org-imports-only-shared',
       severity: 'error',
       comment: 'Package direction: org (the format contract) imports shared and nothing else.',
       from: { path: pkg('org'), ...shipped },
-      to: { path: [pkg('desktop'), pkg('api'), pkg('embeddings')] },
+      to: packagesBut('org', 'shared'),
     },
     {
       name: 'embeddings-imports-only-shared',
       severity: 'error',
-      comment: 'Package direction: embeddings imports no app package.',
+      comment: 'Package direction: embeddings imports shared and no other package.',
       from: { path: pkg('embeddings'), ...shipped },
-      to: { path: [pkg('desktop'), pkg('api'), pkg('org')] },
+      to: packagesBut('embeddings', 'shared'),
+    },
+    {
+      name: 'identity-imports-only-shared',
+      severity: 'error',
+      comment: "Package direction: identity (keys, statements and the recovery sheet's words) imports shared and no other package.",
+      from: { path: pkg('identity'), ...shipped },
+      to: packagesBut('identity', 'shared'),
+    },
+    {
+      name: 'export-imports-only-shared',
+      severity: 'error',
+      comment: 'Package direction: export (the Markdown and Word writers) imports shared and no other package.',
+      from: { path: pkg('export'), ...shipped },
+      to: packagesBut('export', 'shared'),
     },
     {
       name: 'api-desktop-apart',
