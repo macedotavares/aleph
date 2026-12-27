@@ -14,7 +14,7 @@ Showing 50 of 1106, most imported first.
 - `present` (function) packages/shared/src/present.ts, 287 files
 - `now` (function) packages/shared/src/clock.ts, 134 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 107 files
-- `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 95 files
+- `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 96 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 88 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 57 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 48 files
@@ -44,7 +44,7 @@ Showing 50 of 1106, most imported first.
 - `Placement` (interface) packages/shared/src/types/block.ts, 22 files
 - `PropertyDefinition` (interface) packages/shared/src/types/block.ts, 22 files
 - `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 21 files
-- `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 20 files
+- `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 21 files
 - `ReferenceEntry` (interface) packages/shared/src/types/block.ts, 20 files
 - `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 18 files
 - `BlockProperty` (interface) packages/shared/src/types/block.ts, 18 files
@@ -204,7 +204,7 @@ Showing 60 of 2241, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2358, most imported first.
+Showing 60 of 2361, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 159 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 68 files
@@ -261,8 +261,8 @@ Showing 60 of 2358, most imported first.
 - `SETTINGS` (const) packages/desktop/src/lib/settings-catalog.ts, 10 files
 - `useChildren` (function) packages/desktop/src/hooks/useChildren.ts, 10 files
 - `useOverlayLeave` (function) packages/desktop/src/hooks/useOverlayLeave.ts, 10 files
+- `useProvideActions` (function) packages/desktop/src/lib/action-registry.ts, 10 files
 - `useRowShape` (function) packages/desktop/src/components/outline-item/useRowShape.tsx, 10 files
 - `useWorkspaceSetting` (function) packages/desktop/src/lib/workspace-settings.ts, 10 files
 - `GraphCamera` (interface) packages/desktop/src/lib/graph-scene.ts, 9 files
 - `GraphScene` (interface) packages/desktop/src/lib/graph-scene.ts, 9 files
-- `TagChip` (function) packages/desktop/src/components/TagChip.tsx, 9 files

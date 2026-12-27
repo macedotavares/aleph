@@ -2,6 +2,7 @@ import React, { useCallback, useMemo, useRef, useState } from 'react'
 import { calendarLabel, MONTH_NAMES, nowDate, readMonthHeading, type CalendarPath } from '@aleph/shared'
 import { useBlock } from '../../hooks/useBlock.js'
 import { useAddFirstChild } from '../../hooks/useAddFirstChild.js'
+import { useTitleMenuAt } from '../../hooks/useTitleMenuAt.js'
 import { useCalendarDayNav } from '../../hooks/useCalendarDayNav.js'
 import { dayHeadingDate, pageDepth } from '../../lib/calendar.js'
 import { isoOf } from '../../lib/day-stream.js'
@@ -78,20 +79,8 @@ export function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateTo
   // calendar offers and no more: no move, no kind, no name of its own, no
   // delete. The Calendar's own title is an anchor's and has none.
   const titleRef = useRef<HTMLDivElement>(null)
-  const [menuPos, setMenuPos] = useState<{ x: number; y: number } | null>(null)
-  const closeMenu = useCallback(() => {
-    setMenuPos(null)
-  }, [])
   const hasMenu = calendarDepth >= 1
-  const handleTitleContextMenu = useCallback(
-    (e: React.MouseEvent<HTMLDivElement>) => {
-      if (!hasMenu) return
-      e.preventDefault()
-      e.stopPropagation()
-      setMenuPos({ x: e.clientX, y: e.clientY })
-    },
-    [hasMenu],
-  )
+  const { menuPos, closeMenu, onContextMenu: handleTitleContextMenu } = useTitleMenuAt(hasMenu)
 
   // The header takes its full height from the first frame: its line and the
   // day's buttons need only the depth, and the words land when the blocks

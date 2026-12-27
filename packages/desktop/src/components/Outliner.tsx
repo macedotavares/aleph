@@ -26,6 +26,7 @@ import { DayControls } from './DayControls.js'
 import { PageViewOptionsProvider } from '../contexts/PageViewOptions.js'
 import { useCalendarContinuous } from '../hooks/useCalendarView.js'
 import { useWritingMode } from '../contexts/WritingModeContext.js'
+import { sectionOffersHistory, usePageHistoryAction } from '../hooks/usePageHistory.js'
 import '../styles/outliner.css'
 
 interface OutlinerProps {
@@ -86,6 +87,10 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
   // Whether the page is titled by its node (`HoistTitle`), which takes a cover above it.
   const hoistTitled = title ? hoistedBlockId !== rootId : showHoistTitle
   const pageTakesView = Boolean(title) || (showCalendarTitle ? calendarDepth === 3 : showHoistTitle)
+  // The palette's History, for the page whose title offers it: a node's, a
+  // year's, a month's or a day's, and the Notebook's and the Library's own.
+  const historyPage = dayStream ? null : hoistedBlockId !== rootId ? hoistedBlockId : title && sectionOffersHistory(rootId) ? rootId : null
+  usePageHistoryAction(historyPage)
 
   // Per-view collapse storage key. Each section root (calendar/library/
   // properties and any standalone block view) keeps its own expansion state

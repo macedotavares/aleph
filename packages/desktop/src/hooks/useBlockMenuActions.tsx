@@ -99,7 +99,7 @@ export interface BlockMenuActions {
 }
 
 export interface BlockMenuOptions {
-  /** Anchors and other protected blocks offer none of this. */
+  /** Anchors and other protected blocks offer none of this but History and Copy link, which change nothing. */
   protectedBlock?: boolean
   /**
    * The block's kind is not the user's to change here: a calendar day is

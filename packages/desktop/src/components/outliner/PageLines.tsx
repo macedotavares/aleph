@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { isRestingView, NO_VIEW } from '@aleph/shared'
 import { useBlockViewSettings } from '../../hooks/useBlockViewSettings.js'
 import { useWritingMode } from '../../contexts/WritingModeContext.js'
@@ -12,6 +12,12 @@ import { useNavigationContext } from '../../contexts/NavigationContext.js'
 import { useOrphansOnly } from '../LibraryFilter.js'
 import { PageViewButton } from '../PageViewButton.js'
 import { ViewChip } from '../ViewChip.js'
+import { BlockMenu } from '../BlockMenu.js'
+import { sectionOffersHistory } from '../../hooks/usePageHistory.js'
+import { useTitleMenuAt } from '../../hooks/useTitleMenuAt.js'
+
+/** A section's title menu offers History alone: its anchor is not the person's to edit or move. */
+const historyOnly = (id: string) => id === 'history'
 
 /**
  * Where the page's node was made (docs/plans/where-made.md), under its
@@ -47,10 +53,34 @@ export function SectionTitle({ title, blockId }: { title: string; blockId: strin
   const { block } = useBlock(blockId)
   // Writing mode leaves the button out, as on a node's title (docs/plans/writing-mode.md).
   const writing = useWritingMode().on
+  // The Notebook's and the Library's title has the row's menu with History
+  // alone, as a node's page title opens its History (backlog #2134).
+  const titleRef = useRef<HTMLDivElement>(null)
+  const hasMenu = sectionOffersHistory(blockId)
+  const { menuPos, closeMenu, onContextMenu } = useTitleMenuAt(hasMenu)
   return (
     <div className="section-title-wrapper">
-      <div className="section-title">{title}</div>
+      <div ref={titleRef} className="section-title" onContextMenu={onContextMenu}>
+        {title}
+      </div>
       {!writing && <PageViewButton blockId={blockId} view={block?.view} />}
+      {hasMenu && (
+        <BlockMenu
+          at={menuPos}
+          onClose={closeMenu}
+          anchorRef={titleRef}
+          blockId={blockId}
+          blockKind={null}
+          movablePlacement={null}
+          protectedBlock
+          kindFixed
+          namesFixed
+          offers={historyOnly}
+          canDelete={false}
+          onDelete={() => {}}
+          editorRef={titleRef}
+        />
+      )}
     </div>
   )
 }
