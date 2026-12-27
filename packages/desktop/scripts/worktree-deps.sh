@@ -83,6 +83,20 @@ link_found() {
   ln -s "$found" "$1/$2"
 }
 
+# own_folder <node_modules> <folder>: a folder linked whole becomes the
+# worktree's own, holding a link to each entry, so a link added to it isn't
+# written into the main checkout.
+own_folder() {
+  [ -L "$1/$2" ] || return 0
+  whole=$(readlink "$1/$2")
+  rm "$1/$2"
+  mkdir "$1/$2"
+  for e in "$whole"/*; do
+    [ -e "$e" ] && ln -s "$e" "$1/$2/${e##*/}"
+  done
+  return 0
+}
+
 for d in . packages/*; do
   [ -f "$W/$d/package.json" ] || continue
   src="$M/$d/node_modules"
@@ -103,8 +117,15 @@ for d in . packages/*; do
       link_aleph "$dst" "@aleph/${p##*/}" || true
     done
     for name in $names; do
-      case $name in @aleph/*) link_aleph "$dst" "$name" || true ;; esac
+      case $name in @aleph/*) link_aleph "$dst" "$name" || true; continue ;; esac
+      [ -e "$dst/$name" ] && continue
+      # Declared here and gone from the main checkout's copy of this package: a
+      # branch cut before a dependency moved (backlog #2124's faces).
+      own_folder "$dst" .bin
+      case $name in */*) own_folder "$dst" "${name%/*}" ;; esac
+      link_found "$dst" "$name" "$W/$d/package.json" || missing="$missing $name"
     done
+    [ -z "$missing" ] || echo "$d declares what the main checkout doesn't have:$missing"
   else
     mkdir "$dst/.bin"
     for name in $names; do
