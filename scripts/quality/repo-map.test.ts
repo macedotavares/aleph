@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
-import { declaredSymbols, rank, renderMap, resolveImport, type SourceFile } from './repo-map-lib'
+import { declaredSymbols, packageExports, rank, renderMap, resolveImport, type SourceFile } from './repo-map-lib'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const f = (p: string, text: string): SourceFile => ({ path: p, text })
@@ -37,7 +37,17 @@ describe('resolveImport', () => {
 
   it('resolves a workspace package to its entry', () => {
     expect(resolveImport('packages/org/src/x.ts', '@aleph/shared', files)).toBe('packages/shared/src/index.ts')
-    expect(resolveImport('packages/org/src/x.ts', '@aleph/shared/deep', files)).toBe('packages/shared/src/index.ts')
+  })
+
+  it("resolves a package's sub-path to the file its manifest exports, and one it doesn't export to nothing", () => {
+    const exported = new Map([
+      ['@aleph/shared/sub', 'packages/org/src/sub/c.ts'],
+      ['@aleph/shared/gone', 'packages/shared/src/gone.ts'],
+    ])
+    expect(resolveImport('packages/org/src/x.ts', '@aleph/shared/sub', files, exported)).toBe('packages/org/src/sub/c.ts')
+    expect(resolveImport('packages/org/src/x.ts', '@aleph/shared/gone', files, exported)).toBeNull()
+    expect(resolveImport('packages/org/src/x.ts', '@aleph/shared/deep', files, exported)).toBeNull()
+    expect(resolveImport('packages/org/src/x.ts', '@aleph/shared', files, exported)).toBe('packages/shared/src/index.ts')
   })
 
   it('leaves a bare module and a missing file unresolved', () => {
@@ -45,6 +55,26 @@ describe('resolveImport', () => {
     expect(resolveImport('packages/org/src/x.ts', '@scope/pkg', files)).toBeNull()
     expect(resolveImport('packages/org/src/x.ts', './missing.js', files)).toBeNull()
     expect(resolveImport('packages/org/src/x.ts', './style.css', files)).toBeNull()
+  })
+})
+
+describe('packageExports', () => {
+  it("maps each code file a package's manifest exports to its specifier", () => {
+    const manifest = (dir: string, json: unknown): SourceFile => f(`packages/${dir}/package.json`, JSON.stringify(json))
+    const exported = packageExports([
+      manifest('shared', { name: '@aleph/shared', exports: { '.': './src/index.ts', './clock': './src/clock.ts' } }),
+      manifest('look', { name: '@aleph/look', exports: { './tokens.css': './src/tokens.css', './glyphs': './src/glyphs.ts' } }),
+      manifest('one', { name: '@aleph/one', exports: './src/main.ts' }),
+      manifest('app', { name: 'aleph', exports: { '.': './src/index.ts' } }),
+      manifest('none', { name: '@aleph/none', main: './out/index.js' }),
+      f('packages/broken/package.json', '{ not json'),
+    ])
+    expect([...exported].sort()).toEqual([
+      ['@aleph/look/glyphs', 'packages/look/src/glyphs.ts'],
+      ['@aleph/one', 'packages/one/src/main.ts'],
+      ['@aleph/shared', 'packages/shared/src/index.ts'],
+      ['@aleph/shared/clock', 'packages/shared/src/clock.ts'],
+    ])
   })
 })
 
@@ -259,6 +289,22 @@ describe('the command', () => {
     expect(map(dir)).toBe(staged)
     expect(run(dir).status).toBe(0)
     expect(map(dir)).toContain('`freshSymbol`')
+  })
+
+  it("counts an import of a package's sub-path through the manifest, from the index with --staged", () => {
+    const dir = repo({
+      ...base,
+      'packages/shared/package.json': JSON.stringify({ name: '@aleph/shared', exports: { '.': './src/index.ts', './side': './src/side.ts' } }),
+      'packages/shared/src/side.ts': 'export function sideSymbol() {}',
+      'packages/org/src/u4.ts': "import { sideSymbol } from '@aleph/shared/side'",
+    })
+    run(dir, '--staged')
+    expect(map(dir)).toContain('`sideSymbol`')
+    write(dir, { 'packages/shared/package.json': JSON.stringify({ name: '@aleph/shared', exports: { '.': './src/index.ts' } }) })
+    run(dir, '--staged')
+    expect(map(dir)).toContain('`sideSymbol`')
+    run(dir)
+    expect(map(dir)).not.toContain('`sideSymbol`')
   })
 
   it('--check exits 0 when fresh and 1 when stale, and writes nothing', () => {

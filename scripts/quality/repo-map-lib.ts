@@ -41,11 +41,40 @@ export function isTestPath(file: string): boolean {
 }
 
 /**
- * The file a specifier names, or null. A relative one drops the `.js` a source file
- * writes and tries `.ts`, `.tsx` and a folder's index. `@aleph/<name>` is that
- * package's entry. Anything else is a library and is left out.
+ * Each `@aleph/…` specifier a package's manifest exports, and the source file it
+ * names: `"./clock": "./src/clock.ts"` in shared's makes `@aleph/shared/clock` that
+ * file. A manifest that can't be read, and an export of a file that isn't code
+ * (a stylesheet), add nothing.
  */
-export function resolveImport(from: string, spec: string, files: ReadonlySet<string>): string | null {
+export function packageExports(manifests: SourceFile[]): Map<string, string> {
+  const out = new Map<string, string>()
+  for (const m of manifests) {
+    let manifest: { name?: unknown; exports?: unknown }
+    try {
+      manifest = JSON.parse(m.text) as { name?: unknown; exports?: unknown }
+    } catch {
+      continue
+    }
+    if (typeof manifest.name !== 'string' || !manifest.name.startsWith('@aleph/')) continue
+    const exports = typeof manifest.exports === 'string' ? { '.': manifest.exports } : manifest.exports
+    if (exports === null || typeof exports !== 'object') continue
+    for (const [key, target] of Object.entries(exports)) {
+      if (typeof target !== 'string' || !/\.tsx?$/.test(target)) continue
+      const spec = key === '.' ? manifest.name : `${manifest.name}/${key.replace(/^\.\//, '')}`
+      out.set(spec, path.posix.join(path.posix.dirname(m.path), target))
+    }
+  }
+  return out
+}
+
+/**
+ * The file a specifier names, or null. A relative one drops the `.js` a source file
+ * writes and tries `.ts`, `.tsx` and a folder's index. `@aleph/…` is the file its
+ * package's manifest exports under that name (`exported`, from `packageExports`);
+ * a bare `@aleph/<name>` the manifest doesn't name is that package's
+ * `src/index.ts`. Anything else is a library and is left out.
+ */
+export function resolveImport(from: string, spec: string, files: ReadonlySet<string>, exported: ReadonlyMap<string, string> = new Map()): string | null {
   if (spec.startsWith('.')) {
     const joined = path.posix.join(path.posix.dirname(from), spec)
     if (/\.tsx?$/.test(joined) && files.has(joined)) return joined
@@ -53,7 +82,9 @@ export function resolveImport(from: string, spec: string, files: ReadonlySet<str
     for (const candidate of [`${base}.ts`, `${base}.tsx`, `${base}/index.ts`, `${base}/index.tsx`]) if (files.has(candidate)) return candidate
     return null
   }
-  const pkg = /^@aleph\/([^/]+)/.exec(spec)?.[1]
+  const named = exported.get(spec)
+  if (named !== undefined) return files.has(named) ? named : null
+  const pkg = /^@aleph\/([^/]+)$/.exec(spec)?.[1]
   if (pkg === undefined) return null
   const entry = `packages/${pkg}/src/index.ts`
   return files.has(entry) ? entry : null
@@ -154,7 +185,7 @@ function namespaceUses(sf: ts.SourceFile, ns: string): Set<string> {
  * dynamic `import()` do not count, and tests give no reference. A symbol nobody
  * imports is left out.
  */
-export function rank(files: SourceFile[]): Ranked[] {
+export function rank(files: SourceFile[], exported: ReadonlyMap<string, string> = new Map()): Ranked[] {
   const live = files.filter((f) => /\.tsx?$/.test(f.path) && !f.path.endsWith('.d.ts') && !isTestPath(f.path))
   const paths = new Set(live.map((f) => f.path))
   const parsed = new Map(live.map((f) => [f.path, parse(f)]))
@@ -172,12 +203,12 @@ export function rank(files: SourceFile[]): Ranked[] {
       if (p.declared.symbols.some((s) => s.name === name)) found = { file, name }
       const link = p.declared.named.find((l) => l.name === name)
       if (found === null && link !== undefined) {
-        const target = resolveImport(file, link.from, paths)
+        const target = resolveImport(file, link.from, paths, exported)
         if (target !== null) found = lookup(target, link.orig, seen)
       }
       if (found === null && name !== 'default') {
         for (const star of p.declared.stars) {
-          const target = resolveImport(file, star, paths)
+          const target = resolveImport(file, star, paths, exported)
           if (target === null) continue
           found = lookup(target, name, seen)
           if (found !== null) break
@@ -198,7 +229,7 @@ export function rank(files: SourceFile[]): Ranked[] {
   }
   for (const [file, p] of parsed) {
     for (const imp of p.imports) {
-      const target = resolveImport(file, imp.spec, paths)
+      const target = resolveImport(file, imp.spec, paths, exported)
       if (target === null) continue
       const names = imp.ns === null ? imp.names : [...namespaceUses(p.sf, imp.ns)]
       for (const name of names) count(lookup(target, name, new Set()), file)
