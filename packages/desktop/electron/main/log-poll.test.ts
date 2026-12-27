@@ -118,8 +118,8 @@ describe('another computer’s log that grew, with nobody typing', () => {
     vi.stubEnv('ALEPH_TAKE_JOB_BYTES', '0')
     // A jobs process that opens the workspace and imports a take, or while `held` never answers one.
     const imports = { held: false, stopped: 0 }
-    const answer = (job: WorkspaceJob): JobResult => {
-      if (job.kind === 'open') return { ok: true, opened: runOpenJob(job, () => {}) }
+    const answer = async (job: WorkspaceJob): Promise<JobResult> => {
+      if (job.kind === 'open') return { ok: true, opened: await runOpenJob(job, () => {}) }
       return job.kind === 'take' ? { ok: true, take: runTakeImport(job, () => {}) } : { ok: false, error: 'stopped' }
     }
     const { a, edit } = await two({
@@ -131,7 +131,7 @@ describe('another computer’s log that grew, with nobody typing', () => {
                 imports.stopped++
               },
             }
-          : { done: Promise.resolve(answer(job)), stop: () => {} },
+          : { done: answer(job), stop: () => {} },
       stop: () => {},
     })
     await edit('Later this month')

@@ -9,7 +9,7 @@
 // hear of it.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import Sqlite from 'better-sqlite3'
@@ -28,8 +28,18 @@ import { deleteForGood } from './services/trash-view.js'
 import { workspaceIndexDir } from './workspace-index.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
 import { sleep, waitUntil, watchArmed } from '../../test-support/session-waits.js'
+import { downloadReads, evictBytes, forgetDataless, isMadeDataless, makeDataless, materialize, wholeTimes } from '../../test-support/dataless-files.js'
+import { LastWritten, lastWrittenDir } from './workspace-folder.js'
+import { downloadByReading, isOnlineOnly } from './platform.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
+vi.mock('node:fs', async (original) => (await import('../../test-support/dataless-files.js')).withDataless(await original<typeof import('node:fs')>()))
+// No test can reach a sync service (#1420): a case brings a file whose bytes are online only back itself.
+vi.mock('./platform.js', async (original) => ({
+  ...(await original<typeof import('./platform.js')>()),
+  isOnlineOnly: vi.fn(() => false),
+  downloadByReading: vi.fn(),
+}))
 
 /** The rebuild's load, refused for the cases that hold the old index reopened. */
 const refuse = vi.hoisted(() => ({ on: false, asked: 0, reload: false }))
@@ -83,11 +93,15 @@ beforeEach(() => {
   refuse.on = false
   refuse.asked = 0
   refuse.reload = true
+  vi.mocked(isOnlineOnly).mockImplementation(isMadeDataless)
 })
 
 afterEach(() => {
   session?.close()
   session = null
+  forgetDataless()
+  vi.mocked(isOnlineOnly).mockReset()
+  vi.mocked(downloadByReading).mockReset()
   vi.restoreAllMocks()
   rmSync(root, { recursive: true, force: true })
 })
@@ -184,6 +198,83 @@ describe('a reload by heading that refuses the files builds the index again', ()
     expect(contentOf(s, OTHER)).toBe('Another note')
     expect(contentOf(s, NOTE)).toBe('Typed in Aleph since')
     await until(() => readFileSync(org, 'utf8').includes('Another note') && readFileSync(org, 'utf8').includes('Typed in Aleph since'))
+  }, 30_000)
+})
+
+describe('a reload’s rebuild with a file kept online only (#1420)', () => {
+  const PAGE = 'aa000000-0000-4000-a000-000000000003'
+  const MONTH = 'library/2026-10.org'
+  const month = () => join(folder, MONTH)
+  const WITH_MONTH = `${ORG}** Library\n${drawer('00000000-0000-0000-0000-000000000002')}*** A page of October\n${drawer(PAGE)}`
+  const indexDir = () => workspaceIndexDir(join(root, 'app'), folder)
+
+  /** The workspace with a Library page in October, its files at times a test can keep, and a session on it. */
+  async function startedWithMonth(evicted: boolean): Promise<WorkspaceSession> {
+    writeFolderText(folder, WITH_MONTH)
+    const first = createWorkspaceSession(join(root, 'app'), 'build-1')
+    first.open({ path: org, dir: folder, status: 'ready' })
+    first.close()
+    const db = openDatabase(indexDir())
+    wholeTimes(db, folder)
+    db.close()
+    if (evicted) evictBytes(month())
+    return started()
+  }
+
+  it('reads Aleph’s copy of a file as recorded, and downloads nothing', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const s = await startedWithMonth(true)
+    dropHomeOutside()
+    await until(() => heard.length > 0)
+    expect(contentsOf(s)).toContain('A row typed in another editor')
+    expect(contentOf(s, PAGE)).toBe('A page of October')
+    expect(downloadReads(month())).toBe(0)
+    expect(isMadeDataless(month())).toBe(true)
+  })
+
+  it('is put off while a changed file is away, the index open and the unsaved edit whole, and lands once it is back', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const s = await startedWithMonth(false)
+    const db = ctxOf(s).db
+    makeDataless(month(), readFileSync(month(), 'utf8').replace('A page of October', 'A page renamed elsewhere'))
+    updateBlock(ctxOf(s), OTHER, 'Typed in Aleph', null)
+    dropHomeOutside()
+    await until(() => vi.mocked(downloadByReading).mock.calls.length > 0)
+    await sleep(1500)
+    // The index was never closed: a write lands in it, and the rebuild was not asked for.
+    expect(ctxOf(s).db).toBe(db)
+    expect(db.open).toBe(true)
+    expect(heard).toHaveLength(0)
+    expect(contentOf(s, OTHER)).toBe('Typed in Aleph')
+    expect(contentOf(s, PAGE)).toBe('A page of October')
+    expect(downloadReads(month())).toBe(0)
+    expect(isMadeDataless(month())).toBe(true)
+    updateBlock(ctxOf(s), NOTE, 'Typed while it was away', null)
+    materialize(month())
+    await until(() => heard.length > 0, 15_000)
+    expect(contentsOf(s)).toEqual(
+      expect.arrayContaining(['A row typed in another editor', 'Typed in Aleph', 'Typed while it was away', 'A page renamed elsewhere']),
+    )
+    await until(() => readFileSync(org, 'utf8').includes('Typed while it was away'))
+    expect(readFileSync(org, 'utf8')).toContain('A row typed in another editor')
+  }, 30_000)
+
+  it('is put off for a file as recorded whose copy is gone, which is asked for', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const s = await startedWithMonth(true)
+    const copies = new LastWritten(lastWrittenDir(indexDir()))
+    copies.write(new Map([[MONTH, null]]))
+    dropHomeOutside()
+    await until(() => vi.mocked(downloadByReading).mock.calls.some((files) => files.includes(month())))
+    expect(contentOf(s, NOTE)).toBe('A note worth keeping')
+    expect(downloadReads(month())).toBe(0)
+    materialize(month())
+    await until(() => heard.length > 0, 15_000)
+    expect(contentsOf(s)).toContain('A row typed in another editor')
+    expect(contentOf(s, PAGE)).toBe('A page of October')
+    expect(existsSync(month())).toBe(true)
   }, 30_000)
 })
 

@@ -27,14 +27,13 @@ import {
   recordOf,
   stageTextsSync,
   stamped,
-  waitForFile,
   whereFileIs,
   withOnlineOnly,
   type FileMark,
 } from './workspace-folder.js'
 import { readEverything, refuseList, refuseReads, refuseStat } from '../../test-support/unreadable-files.js'
 import { download, evict, placeholderOf } from '../../test-support/icloud-placeholders.js'
-import { downloadReads, forgetDataless, isMadeDataless, makeDataless, materialize } from '../../test-support/dataless-files.js'
+import { downloadReads, forgetDataless, isMadeDataless, makeDataless } from '../../test-support/dataless-files.js'
 import { askCloudForFile, downloadByReading, isOnlineOnly } from './platform.js'
 import { present } from '@aleph/shared'
 
@@ -640,20 +639,5 @@ describe('the reader of the workspace’s other files (#1421)', () => {
     expect((await readFolderFileAsync(file())).kind).toBe('away')
     expect(downloadReads(file())).toBe(0)
     expect(downloadByReading).toHaveBeenCalledExactlyOnceWith(file())
-  })
-
-  it('waits for a file kept online only no longer than it takes, and not at all for one nobody can fetch', () => {
-    written()
-    makeDataless(file())
-    vi.mocked(downloadByReading).mockImplementation((...files) => {
-      for (const f of files) materialize(f)
-    })
-    waitForFile(file(), 60_000)
-    expect(whereFileIs(file()).kind).toBe('here')
-    evict(file(), 'Nextcloud')
-    const start = performance.now()
-    waitForFile(file(), 60_000)
-    expect(performance.now() - start).toBeLessThan(1000)
-    expect(askCloudForFile).not.toHaveBeenCalled()
   })
 })

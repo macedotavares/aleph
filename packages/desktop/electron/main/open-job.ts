@@ -20,11 +20,12 @@ import { holdWorkspaceFiles, openWorkspaceIndex, writeWorkspaceFiles, type Launc
 import { loadFiles } from './org-sync/load-files.js'
 import { LOAD_STAMP } from './org-sync/load-version.js'
 import { readOrgFileRecords } from './org-file-state.js'
+import { openWhenHere, type OpenStep } from './when-here.js'
 import { LastWritten, lastWrittenDir } from './workspace-folder.js'
 import { now } from '@aleph/shared/clock'
 
-/** How long the job's rebuild waits for iCloud to download the files it keeps online only (#1363): the two minutes the open gives a base arriving (`base-wait.ts`). */
-const CLOUD_WAIT_MS = 120_000
+/** How long the job's rebuild waits for files kept online only with none arriving (#1420, `when-here.ts`): the two minutes the open gives a base arriving (`base-wait.ts`). */
+const QUIET_MS = 120_000
 
 /** The open to run: the workspace, and what the session knows that the disk doesn't. */
 export interface OpenJob {
@@ -41,6 +42,10 @@ export interface OpenJob {
   gitPath: string | null
   /** Build the index again whatever the record says (Rebuild Index). */
   rebuild: boolean
+  /** The session's open, whose kept index could not serve, put what it found into History before it handed the rebuild over (#1420). */
+  recorded?: boolean
+  /** That open's History came from the folder's bundle, so a file that differs from its last version changed outside Aleph. */
+  fromBundle?: boolean
 }
 
 /** What the job's open found, for the session's continuation. */
@@ -89,14 +94,38 @@ const NO_ROLE: RoleHooks = {
 }
 
 /**
+ * The job owns history.git until the handover: its bundles read in, the
+ * files as found recorded, and the open's write caught up, exactly as the
+ * session's open does. The session's own history opens after, finds the
+ * bundles read and HEAD current, and goes on from there. None without git.
+ */
+function jobHistory(job: OpenJob, anotherWrites: boolean): WorkspaceHistory | null {
+  if (job.gitPath === null) return null
+  const history = WorkspaceHistory.open({
+    gitPath: job.gitPath,
+    dir: job.dir,
+    build: job.build,
+    bundles: historyBundleDir(job.folder),
+    zone: job.zone,
+    writes: () => !anotherWrites,
+  })
+  if (history !== null && job.fromBundle === true) history.fromBundle = true
+  return history
+}
+
+/**
  * The open, run. `progress` hears each phase as it starts, with no count:
  * each phase's time goes to passes over the whole workspace (the load's
  * inserts, kept graph and repairs; the join's comparison of every node; the
  * write's render of every file), and a count of the files read or the
  * changes taken in would race to its end in the first moments and stand
  * there (EA15d, measured at 25,000 blocks; the plan's Built section).
+ *
+ * It waits for files kept online only that a rebuild can't go on without
+ * (#1420), until `quietMs` pass with none arriving, and holds the process
+ * otherwise.
  */
-export function runOpenJob(job: OpenJob, progress: (p: OpeningProgress) => void): OpenedByJob {
+export async function runOpenJob(job: OpenJob, progress: (p: OpeningProgress) => void, quietMs = QUIET_MS): Promise<OpenedByJob> {
   mkdirSync(job.dir, { recursive: true })
   // What the role allows, read from the device files through the same rules
   // as the session's open; the job writes nothing of the role's.
@@ -104,33 +133,21 @@ export function runOpenJob(job: OpenJob, progress: (p: OpeningProgress) => void)
   const role = new WriterRole(new DocumentFolder(job.folder, identity.id), identity.name, NO_ROLE)
   const anotherWrites = role.anotherWrites()
   progress({ phase: 'history' })
-  // The job owns history.git until the handover: its bundles read in, the
-  // files as found recorded, and the open's write caught up, exactly as the
-  // session's open does. The session's own history opens after, finds the
-  // bundles read and HEAD current, and goes on from there.
-  const history =
-    job.gitPath === null
-      ? null
-      : WorkspaceHistory.open({
-          gitPath: job.gitPath,
-          dir: job.dir,
-          build: job.build,
-          bundles: historyBundleDir(job.folder),
-          zone: job.zone,
-          writes: () => !anotherWrites,
-        })
+  const history = jobHistory(job, anotherWrites)
   try {
     progress({ phase: 'load' })
     testPause()
-    const opened = openWorkspaceIndex(job.dir, job.folder, {
+    const openIndex = (step: OpenStep) => openWorkspaceIndex(job.dir, job.folder, {
       load: (db, content, trash, behind) => { loadFiles(db, content, { zone: job.zone, trash, behind }) },
       loadVersion: LOAD_STAMP,
       zone: job.zone,
       rebuild: job.rebuild,
-      cloudWaitMs: CLOUD_WAIT_MS,
+      recorded: job.recorded === true,
       ...(history === null ? {} : { history }),
       named: role.openNamed(anotherWrites),
+      ...step,
     })
+    const opened = await openWhenHere(job.folder, openIndex, quietMs)
     if (!opened.ok) {
       throw opened.error instanceof Error ? opened.error : new Error(String(opened.error))
     }

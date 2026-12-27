@@ -60,7 +60,7 @@ const edit = (path: string, from: string, to: string) => {
 }
 
 describe("the versions of the open's job", () => {
-  it('a first open keeps what it wrote as a version, with texts git cannot answer in one call', () => {
+  it('a first open keeps what it wrote as a version, with texts git cannot answer in one call', async () => {
     // Drawers in an order Aleph does not write: the open rewrites both months.
     for (const path of MONTHS) {
       const file = join(folder, path)
@@ -68,7 +68,7 @@ describe("the versions of the open's job", () => {
     }
     const errors = vi.spyOn(console, 'error')
     process.env['ALEPH_GIT_MAX_OUTPUT'] = String(CAP)
-    open()
+    await open()
     delete process.env['ALEPH_GIT_MAX_OUTPUT']
     expect(errors.mock.calls.filter((call) => String(call[0]).startsWith('[history]'))).toEqual([])
     expect(versions()).toBe(2)
@@ -77,14 +77,14 @@ describe("the versions of the open's job", () => {
     for (const path of MONTHS) expect(git().runSync(['cat-file', 'blob', `main:${path}`])).toBe(readFileSync(join(folder, path), 'utf8'))
   }, 60_000)
 
-  it('files changed outside before a rebuild are a version that names their blocks', () => {
-    open()
+  it('files changed outside before a rebuild are a version that names their blocks', async () => {
+    await open()
     const before = versions()
     edit(present(MONTHS[0]), 'Page 1.7 ', 'Page 1.7, edited ')
     edit(present(MONTHS[1]), 'Page 2.9 ', 'Page 2.9, edited ')
     const errors = vi.spyOn(console, 'error')
     process.env['ALEPH_GIT_MAX_OUTPUT'] = String(CAP)
-    open()
+    await open()
     delete process.env['ALEPH_GIT_MAX_OUTPUT']
     expect(errors.mock.calls.filter((call) => String(call[0]).startsWith('[history]'))).toEqual([])
     expect(versions()).toBe(before + 1)

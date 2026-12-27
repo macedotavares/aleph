@@ -123,8 +123,12 @@ describe('the idle check through the jobs process (EA15b part 8d)', () => {
                 const check = runCheckJob(job)
                 if (gate.held) gate.waiting.push(() => { resolve({ ok: true, check }) })
                 else resolve({ ok: true, check })
-              } else if (job.kind === 'open') resolve({ ok: true, opened: runOpenJob(job, () => {}) })
-              else throw new Error(`no ${job.kind} jobs in this test`)
+              } else if (job.kind === 'open') {
+                runOpenJob(job, () => {}).then(
+                  (opened) => { resolve({ ok: true, opened }) },
+                  (err: unknown) => { resolve({ ok: false, error: err instanceof Error ? err.message : String(err) }) },
+                )
+              } else throw new Error(`no ${job.kind} jobs in this test`)
             } catch (err) {
               resolve({ ok: false, error: err instanceof Error ? err.message : String(err) })
             }

@@ -19,13 +19,13 @@ import type { JobReply, JobRequest, JobResult, WorkspaceJob } from './workspace-
 const port = process.parentPort
 const reply = (message: JobReply) => { port.postMessage(message) }
 
-function run(job: WorkspaceJob): JobResult {
+async function run(job: WorkspaceJob): Promise<JobResult> {
   switch (job.kind) {
     case 'rebuild':
       buildBehind(job)
       return { ok: true }
     case 'open':
-      return { ok: true, opened: runOpenJob(job, progress => { reply({ type: 'progress', progress }) }) }
+      return { ok: true, opened: await runOpenJob(job, progress => { reply({ type: 'progress', progress }) }) }
     case 'take':
       return { ok: true, take: (job.rejoin === undefined ? runTakeImport : runRejoinImport)(job, progress => { reply({ type: 'progress', progress }) }) }
     case 'check':
@@ -41,12 +41,15 @@ function run(job: WorkspaceJob): JobResult {
 
 port.once('message', (event) => {
   const { job } = event.data as JobRequest
-  try {
-    reply({ type: 'done', result: run(job) })
-  } catch (err) {
-    // why: the error is the job's answer, sent to the host, which reports it.
-    reply({ type: 'done', result: { ok: false, error: err instanceof Error ? (err.stack ?? err.message) : String(err), ...refusedBy(err) } })
-  }
+  void run(job).then(
+    (result) => {
+      reply({ type: 'done', result })
+    },
+    (err: unknown) => {
+      // The error is the job's answer, sent to the host, which reports it.
+      reply({ type: 'done', result: { ok: false, error: err instanceof Error ? (err.stack ?? err.message) : String(err), ...refusedBy(err) } })
+    },
+  )
   // The process waits to be killed: the host ends it once the answer lands,
   // and the heap the job held goes with it. An exit here could drop the
   // answer before the port flushes it.

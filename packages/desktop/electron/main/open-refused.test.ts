@@ -71,9 +71,9 @@ async function opened(jobs?: WorkspaceJobs): Promise<WorkspaceStatus> {
 const jobsHere: WorkspaceJobs = {
   run(job) {
     if (job.kind !== 'open') throw new Error(`no ${job.kind} jobs in this test`)
-    const done = Promise.resolve().then(() => {
+    const done = Promise.resolve().then(async () => {
       try {
-        return { ok: true as const, opened: runOpenJob(job, () => {}) }
+        return { ok: true as const, opened: await runOpenJob(job, () => {}) }
       } catch (err) {
         return { ok: false as const, error: String(err), ...refusedBy(err) }
       }

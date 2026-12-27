@@ -194,37 +194,6 @@ function listPlace(dir: string, place: string, out: FolderListing): void {
   for (const { path, code } of placeholders) if (!out.files.has(path) && !out.unread.has(path)) out.unread.set(path, code)
 }
 
-/** How often a rebuild that waits for iCloud lists the folder again (#1363). */
-const CLOUD_POLL_MS = 500
-
-/**
- * `listing`, once iCloud has downloaded the files it keeps online only
- * (#1363): each one `only` passes is asked for (`askCloudForFile`), then the
- * folder is listed again every `CLOUD_POLL_MS` until none is left or `ms`
- * is out, holding the process. With `ms` 0 it asks, and returns the listing
- * as it was. The open job's rebuild waits; a rebuild elsewhere asks and
- * refuses (`wholeListing`). Only a service Aleph can ask is asked and waited
- * for: a file Nextcloud or ownCloud keeps is left in the listing's unread,
- * with no wait (#1942).
- */
-export function waitForCloud(dir: string, listing: FolderListing, ms: number, only: (path: string) => boolean): FolderListing {
-  const cloudOnly = (l: FolderListing): string[] =>
-    [...l.unread].filter(([key, code]) => placeholderByCode(code)?.asks === true && only(key)).map(([key]) => key)
-  const asked = cloudOnly(listing)
-  if (asked.length === 0) return listing
-  for (const path of asked) askCloudForFile(join(dir, path))
-  const waits = ms > 0 ? ` and waits up to ${String(Math.round(ms / 1000))} s` : ''
-  console.warn(`[org] iCloud keeps ${asked.join(', ')} online only; Aleph asked for ${asked.length === 1 ? 'it' : 'them'}${waits}`)
-  const until = clockNow() + ms
-  let now = listing
-  while (clockNow() < until) {
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, CLOUD_POLL_MS)
-    now = listOrgFiles(dir)
-    if (cloudOnly(now).length === 0) break
-  }
-  return now
-}
-
 /** How often a file kept online only that a reader meets is asked for again (#1400): once a minute at most. */
 const ASK_AGAIN_MS = 60_000
 /** When each file kept online only was last asked for at a read, by its path. */
@@ -388,23 +357,6 @@ export function underPlaceholder(file: string): boolean {
   const code = existsSync(file) ? null : placeholderAt(file)
   if (code !== null) askAway(file, code)
   return code !== null
-}
-
-/**
- * Hold the process until `file`, kept online only, is here, for `ms` at most
- * (#1421): the open job waits so for a file a rebuild can't go on without.
- * It is fetched at once, since what `askAway` puts off to the turn's end
- * would never leave a process that holds. No wait for a service Aleph can't
- * ask, or for a file that is here.
- */
-export function waitForFile(file: string, ms: number): void {
-  const place = whereFileIs(file)
-  if (ms <= 0 || place.kind !== 'away' || (place.code !== ONLINE_ONLY_CODE && placeholderByCode(place.code)?.asks !== true)) return
-  console.warn(`[workspace] ${file} is kept online only (${place.code}): Aleph asked for it, and waits up to ${String(Math.round(ms / 1000))} s`)
-  askedAt.set(file, clockNow())
-  fetchKeptOnline(new Map([[file, place.code]]))
-  const until = clockNow() + ms
-  while (clockNow() < until && whereFileIs(file).kind === 'away') Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, CLOUD_POLL_MS)
 }
 
 /** Whether a read of `file` now would download its bytes from a sync service (#1399): the devices' folder asks this before it reads (`document/folder.ts`). */
@@ -906,12 +858,16 @@ export class LastWritten {
     return existsSync(join(this.root, path))
   }
 
-  /** A copy of the folder's file at `path`, as it stands, without its written mark: one Aleph wrote, unchanged since. Unmarked. */
-  copyFrom(dir: string, path: string): void {
+  /** A copy of the folder's file at `path`, as it stands, without its written mark: one Aleph wrote, unchanged since. Unmarked. False, with none made, while the file is kept online only: it is asked for, and the next open copies it (#1420). */
+  copyFrom(dir: string, path: string): boolean {
+    const read = readFolderFile(join(dir, path))
+    if (read.kind === 'away') return false
+    if (read.kind !== 'read') throw read.kind === 'unreadable' ? read.error : new Error(`${path} is gone from ${dir}`)
     this.unmark([path])
     const at = join(this.root, path)
     mkdirSync(dirname(at), { recursive: true })
-    writeFileSync(at, splitWrittenMarkBytes(readFileSync(join(dir, path))).body)
+    writeFileSync(at, splitWrittenMarkBytes(read.bytes).body)
+    return true
   }
 
   /** Keep `files` alone: every other copy goes, and every mark. */

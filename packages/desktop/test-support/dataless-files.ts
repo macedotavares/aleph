@@ -15,7 +15,8 @@
 // `node:child_process` with `withDatalessPrograms` (#1421): a program started with a dataless file among its arguments
 // reads it. `dataless-files.test.ts` holds that each of them catches such a read.
 
-import { resolve } from 'node:path'
+import { join, resolve } from 'node:path'
+import type { Database } from 'better-sqlite3'
 
 /** The calls of `node:fs` this module writes with, and the two it wraps. */
 interface Fs {
@@ -58,7 +59,31 @@ function need(): Fs {
 export function makeDataless(file: string, text?: string): void {
   const fs = need()
   const bytes = text === undefined ? (fs.readFileSync as (file: string) => Buffer)(file) : Buffer.from(text)
-  const mtime = new Date((fs.existsSync(file) ? fs.statSync(file).mtimeMs : Date.now()) + 1000)
+  leaveNoBytes(file, bytes, new Date((fs.existsSync(file) ? fs.statSync(file).mtimeMs : Date.now()) + 1000))
+}
+
+/** `file` evicted as it is, its size and its time kept (#1420): the file an index recorded, whose bytes are online only now. Its time has no part of a millisecond (`wholeTimes`), or the time kept would be another. */
+export function evictBytes(file: string): void {
+  const fs = need()
+  const { mtimeMs } = fs.statSync(file)
+  if (!Number.isInteger(mtimeMs)) throw new Error(`${file} was given no whole time: call wholeTimes first`)
+  leaveNoBytes(file, (fs.readFileSync as (file: string) => Buffer)(file), new Date(mtimeMs))
+}
+
+/** Each file `db`, an index of the workspace folder `folder`, recorded given a time of whole seconds, in its record too: a time set by `utimes` is then the one a `stat` gives back. */
+export function wholeTimes(db: Database, folder: string): void {
+  const fs = need()
+  for (const path of db.prepare('SELECT path FROM org_files').pluck().all() as string[]) {
+    const file = join(folder, path)
+    const time = new Date(Math.floor(fs.statSync(file).mtimeMs / 1000) * 1000)
+    fs.utimesSync(file, time, time)
+    db.prepare('UPDATE org_files SET mtime_ms = ? WHERE path = ?').run(time.getTime(), path)
+  }
+}
+
+/** `file` left at the size of `bytes` with none of them on disk, at the time `mtime`. */
+function leaveNoBytes(file: string, bytes: Buffer, mtime: Date): void {
+  const fs = need()
   fs.writeFileSync(file, '')
   fs.truncateSync(file, bytes.length)
   fs.utimesSync(file, mtime, mtime)

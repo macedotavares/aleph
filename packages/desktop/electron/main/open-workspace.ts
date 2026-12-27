@@ -33,7 +33,7 @@ import type { Database } from 'better-sqlite3'
 import { existsSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { HOME_FILE, joinFolder, namedByLayout } from '@aleph/org'
-import { ONLINE_ONLY_CODE, placeholderByCode, present, now as clockNow } from '@aleph/shared'
+import { placeholderByCode, present, now as clockNow } from '@aleph/shared'
 import { DB_FILENAME, INDEX_VERSION, IndexVersionMismatch, openDatabase, removeIndex } from './db/index.js'
 import { BASELINE_VERSION } from './db/schema.js'
 import { DocumentTriggers, type Dropped } from './document/triggers.js'
@@ -48,7 +48,6 @@ import {
 import { renderFolder } from './org-sync/sync.js'
 import { returningRows } from './org-sync/returning.js'
 import { labelsBehind } from './org-sync/org-writer.js'
-import { labelsNotePath, readLabelsNote } from './labels-note.js'
 import type { BehindEntry } from './services/labels-behind.js'
 import { renderTrash, trashShown } from './org-sync/trash-render.js'
 import { settleOwedFields } from './services/tag-fields.js'
@@ -70,6 +69,7 @@ import {
   type OrgFileState,
 } from './org-file-state.js'
 import type { HistoryWriter } from './history/workspace-history.js'
+import { readRebuildFiles, type AwayFiles, type AwayWait } from './rebuild-files.js'
 import {
   forgetFile,
   readCopies,
@@ -98,12 +98,8 @@ import {
   lastWrittenDir,
   listOrgFiles,
   orgWriteStaging,
-  readOrgTexts,
   recordOf,
   unreadError,
-  waitForCloud,
-  waitForFile,
-  wholeListing,
   withChanges,
   withOnlineOnly,
   writeOrgFiles,
@@ -157,7 +153,16 @@ export type OpenedWorkspace =
        */
       unread: ReadonlyMap<string, string>
     }
-  | { ok: false; error: unknown }
+  | {
+      ok: false
+      error: unknown
+      /** What the rebuild can't go on without, kept online only (#1420): the open job waits for it, and opens again. */
+      away?: AwayFiles
+      /** The open put what it found into History before it gave up, which the open that follows is told (`OpenOptions.recorded`). */
+      recorded?: true
+      /** The kept index can't serve, and nothing was rebuilt: the caller asked to have the rebuild elsewhere (`OpenOptions.handOver`). */
+      handedOver?: true
+    }
 
 export interface OpenOptions {
   /**
@@ -183,11 +188,17 @@ export interface OpenOptions {
   /** Rebuild whatever the record says: the Rebuild Index command, and a reload (LR1). */
   rebuild?: boolean
   /**
-   * How long a rebuild waits for iCloud to download the files it keeps online
-   * only (#1363, `waitForCloud`): the open job's, which holds no window. None
-   * elsewhere: a rebuild asks for them and refuses while they are away.
+   * What a rebuild does about a file kept online only that Aleph can't go on
+   * without (#1420, `rebuild-files.ts`): asked for, and the rebuild refused
+   * with its code; `wait`, the open job's, named for it to wait for
+   * (`when-here.ts`), a recorded file under a placeholder too; `waited`, once
+   * its wait is out, refused with nothing asked again.
    */
-  cloudWaitMs?: number
+  away?: AwayWait
+  /** The index is never built again here: when the kept one can't serve, the open gives up just before the rebuild, for the jobs process to run it (#1420). */
+  handOver?: boolean
+  /** The open given up before this one put the index's own version and the files changed outside Aleph into History (#1420): this one records what has changed since. */
+  recorded?: boolean
   /**
    * An index another version of the load built opens as it is, for the
    * caller to rebuild behind the window (EA11, §2); without it, it is
@@ -352,6 +363,8 @@ interface KeptRun {
   readonly marks: ReadonlyMap<string, FileMark>
   readonly heldChanged: boolean
   trashLeft: boolean
+  /** A file as recorded has no copy, and is kept online only (#1420). */
+  uncopied: boolean
   matches: boolean
   path: LaunchPath
   serves: boolean
@@ -383,7 +396,7 @@ export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOption
     left: [...listed.listing.files.keys()].filter(p => !namedByLayout(p)).sort(),
     listing: listed.listing,
     trashFile: readTrashFile(folder),
-    foundRecorded: false,
+    foundRecorded: opts.recorded === true,
     kept: null,
     stale: null,
     settledMemo: null,
@@ -402,6 +415,7 @@ export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOption
       console.error('[startup] the index failed to catch up with the files; building it again:', err)
     }
   }
+  if (opts.handOver === true) return givenUp(run, { ok: false, error: new Error('the kept index can’t serve, and its rebuild was handed over'), handedOver: true })
   return rebuildFromFiles(run)
 }
 
@@ -443,7 +457,7 @@ function listFolder(folder: string, staging: string): Listed {
   return { ok: true, listing }
 }
 
-/** Open the kept index; one at a version this build doesn't read, or that won't open, is removed. */
+/** Open the kept index; one that won't open is removed, and one at a version this build doesn't read stands until the rebuilt one takes its name, since a rebuild put off for a file that is away reads it again (#1420). */
 function openKept(run: OpenRun): void {
   const { dir } = run
   if (!existsSync(join(dir, DB_FILENAME))) return
@@ -455,8 +469,8 @@ function openKept(run: OpenRun): void {
       run.stale = readStaleLocalState(join(dir, DB_FILENAME))
     } else {
       console.error('[startup] the index failed to open; building it again:', err)
+      removeIndex(dir)
     }
-    removeIndex(dir)
   }
 }
 
@@ -480,17 +494,16 @@ function catchUpKept(run: OpenRun, kept: Database): OpenedWorkspace | null {
   }
   // A file held back that changed outside Aleph: the index holds an edit the files lack, and the file wins through a rebuild.
   const heldChanged = !run.hold && changed.size > 0 && readAheadIfAny(kept).some(path => changed.has(path) && changed.get(path) !== null)
-  const k: KeptRun = { kept, state, records, changed, marks, heldChanged, trashLeft: false, matches: false, path: 'kept', serves: false, version: opts.loadVersion }
+  const k: KeptRun = { kept, state, records, changed, marks, heldChanged, trashLeft: false, uncopied: false, matches: false, path: 'kept', serves: false, version: opts.loadVersion }
   adoptNamed(run, k)
   // A recorded file the folder lacks keeps its rows (#2019): the session waits for it, and writes it again.
   const away = leaveAway(k)
-  // What Aleph last wrote to each file, kept beside the index: a file
-  // still as Aleph wrote it gives its copy when the copy is missing.
-  for (const path of records.keys()) if (!changed.has(path) && !away.has(path) && !copies.has(path) && !isUnread(unread, path)) copies.copyFrom(folder, path)
+  keepCopies(run, k, away)
   // The history has Aleph's last write before anything after it, unless
   // a rename's holders were left behind in it (a quit or a crash
   // mid-catch-up): the session's catch-up ends in that version (EA15b part 2c).
-  if (!labelsBehind(kept)) opts.history?.catchUp(new Map([...records].map(([path, r]) => [path, r.blob])), path => copies.fileOf(path))
+  // The open given up before this one put it there, and the files as found over it (#1420).
+  if (!run.foundRecorded && !labelsBehind(kept)) opts.history?.catchUp(new Map([...records].map(([path, r]) => [path, r.blob])), path => copies.fileOf(path))
   k.matches = state !== null && records.size > 0 && changed.size === 0
   // Another version of the load built it: it serves, when the caller
   // rebuilds behind the window, and what the open writes says so.
@@ -500,6 +513,19 @@ function catchUpKept(run: OpenRun, kept: Database): OpenedWorkspace | null {
   const now = k.state
   if (now === null || !k.matches) return null
   return standKept(run, k, now)
+}
+
+/**
+ * What Aleph last wrote to each file, kept beside the index: a file still as
+ * Aleph wrote it gives its copy when the copy is missing, but one kept online
+ * only, which the next open copies (#1420).
+ */
+function keepCopies(run: OpenRun, k: KeptRun, away: ReadonlySet<string>): void {
+  const { copies, folder, unread } = run
+  for (const path of k.records.keys()) {
+    if (k.changed.has(path) || away.has(path) || copies.has(path) || isUnread(unread, path)) continue
+    if (!copies.copyFrom(folder, path)) k.uncopied = true
+  }
 }
 
 /** The recorded files `k.changed` holds as gone, once a writer's named removals are taken: left out of what the open reads, their rows kept. */
@@ -605,7 +631,7 @@ function recordOutside(run: OpenRun, k: KeptRun): void {
   const { kept, state, records, changed } = k
   if (state === null || records.size === 0 || k.matches) return
   const { opts } = run
-  if (state.dirty || k.heldChanged) {
+  if ((state.dirty || k.heldChanged) && !run.foundRecorded) {
     const held = renderFolder(kept).files
     const ours = new Map<string, string | null>([...held].filter(([p, text]) => records.get(p)?.blob !== blobId(text)))
     for (const p of records.keys()) if (!held.has(p)) ours.set(p, null)
@@ -615,8 +641,9 @@ function recordOutside(run: OpenRun, k: KeptRun): void {
   run.foundRecorded = true
   // A clean index this load built takes them by heading (EA11): from
   // what Aleph last wrote, which it holds, to the files, and writes back
-  // what the passes changed. Otherwise it is built again, below.
-  if (opts.reload !== undefined && !state.dirty && k.serves && !k.heldChanged) reloadByHeading(run, k, opts.reload)
+  // what the passes changed. Otherwise it is built again, below: with a
+  // copy missing too, or that file would be written again while it is away.
+  if (opts.reload !== undefined && !state.dirty && k.serves && !k.heldChanged && !k.uncopied) reloadByHeading(run, k, opts.reload)
 }
 
 function reloadByHeading(run: OpenRun, k: KeptRun, reload: NonNullable<OpenOptions['reload']>): void {
@@ -717,47 +744,10 @@ function settleInPlace(run: OpenRun, k: KeptRun, unwritten: string[]): void {
   takePlaces(kept, placeFiles(run), run.copyRules, readRecords(kept), run.now())
 }
 
-/**
- * Every file read, a rebuild's input; a place or a file that won't read
- * refuses the rebuild. A file iCloud keeps online only is asked for, and the
- * open job waits for it (#1363). Once the wait is out, a file `recorded`
- * names that a placeholder of any sync service still holds is read from
- * Aleph's copy (`withAway`), and named unread, so the write after the load
- * leaves it alone (#1942, decision 8). One the index never recorded, or
- * whose copy is missing, still refuses the rebuild with its code.
- *
- * With them, the note a rename's catch-up left in the folder (EA15b part 2d):
- * the nodes whose holders' files may still hold a name they had (`behind`),
- * which the load reads as following them. A note kept online only is waited
- * for too, and refuses the rebuild while it is away (#1421): read as none, it
- * would make those names labels of the user's own.
- */
-function readEveryFile(run: OpenRun, recorded: readonly string[]): { ok: true; found: Map<string, string>; behind: ReturnType<typeof readLabelsNote> } | { ok: false; error: unknown } {
-  const { folder } = run
-  try {
-    run.listing = waitForCloud(folder, run.listing, run.opts.cloudWaitMs ?? 0, namedByLayout)
-    // A placeholder the kept open met that the wait saw go: the file is down, and read below.
-    for (const [key, code] of [...run.unread]) if (placeholderByCode(code) !== null && !run.listing.unread.has(key)) run.unread.delete(key)
-    const held = heldByPlaceholder(run, new Set(recorded))
-    // A place or a file that still won't read refuses the rebuild (#1345): an index built without it would drop its rows.
-    const files = wholeListing(folder, run.listing, (path) => namedByLayout(path) && !held.has(path))
-    for (const [path, code] of held) run.unread.set(path, code)
-    const found = readOrgTexts(folder, [...files.keys()].filter(namedByLayout))
-    waitForFile(labelsNotePath(folder), run.opts.cloudWaitMs ?? 0)
-    return { ok: true, found, behind: readLabelsNote(folder) }
-  } catch (error) {
-    // why: the error goes back in the result, and every caller logs it or throws it; the files were only read.
-    return { ok: false, error }
-  }
-}
-
-/** The files of the listing a sync service's placeholder holds that the old index recorded, and of which Aleph keeps a copy, with their codes (#1942). */
-function heldByPlaceholder(run: OpenRun, recorded: ReadonlySet<string>): Map<string, string> {
-  const held = new Map<string, string>()
-  for (const [path, code] of run.listing.unread) {
-    if (placeholderByCode(code) !== null && namedByLayout(path) && recorded.has(path) && run.copies.read(path) !== null) held.set(path, code)
-  }
-  return held
+/** An open that rebuilds nothing, the kept index closed and as it was: what the open that follows it takes. */
+function givenUp(run: OpenRun, result: Extract<OpenedWorkspace, { ok: false }>): OpenedWorkspace {
+  closeKept(run)
+  return run.foundRecorded ? { ...result, recorded: true } : result
 }
 
 /** What the repair passes changed reaches the files, and the record starts. */
@@ -772,16 +762,27 @@ function writeRebuilt(run: OpenRun, db: Database, found: Map<string, string>): v
   }
 }
 
+/** The kept index closed, for a rebuild to take its name, or for the open that follows one given up. */
+function closeKept(run: OpenRun): void {
+  try {
+    run.kept?.close()
+  } catch {
+    // why: the old index is closed only so the rebuilt one can take its name; should the name stay taken, the rebuild's replace fails and comes back in its result, with the org files untouched.
+  }
+}
+
 /** Build the index again from every file, carrying what a load can't rebuild. */
 function rebuildFromFiles(run: OpenRun): OpenedWorkspace {
   const { dir, folder, opts, unread, kept } = run
-  // A rebuild reads every file, one whose bytes are online only too, which downloads as it is read (#1399): the kept open's note of one goes.
-  for (const [key, code] of [...unread]) if (code === ONLINE_ONLY_CODE) unread.delete(key)
   const local = (kept === null ? run.stale : readLocalState(kept)) ?? NO_LOCAL_STATE
   // Every file is read: a rebuild loads them all.
-  const read = readEveryFile(run, local.orgFiles)
-  if (!read.ok) return read
+  // One kept online only is read from Aleph's copy, or named for whoever waits for it (#1420).
+  const read = readRebuildFiles({ folder, listing: run.listing, copies: run.copies, local, away: opts.away, trash: run.trashFile, ownTrash: kept !== null || opts.trash !== undefined })
+  if (!read.ok) return givenUp(run, read)
   const { found, behind } = read
+  // One the kept open could not read is read now.
+  for (const path of found.keys()) unread.delete(path)
+  for (const [path, code] of read.covered) unread.set(path, code)
   // A history read in from the folder's bundle holds no word of what Aleph
   // last wrote here: files that differ from its last version changed
   // outside Aleph (V2, docs/plans/v2-self-contained-workspace.md). With a
@@ -797,11 +798,7 @@ function rebuildFromFiles(run: OpenRun): OpenedWorkspace {
   // The texts it loads, unless the caller gave them, and what of Aleph's last write the drops keep to (#2031): read before the rebuild's write replaces the copies.
   const loaded = opts.content === undefined ? withAway(run, found, local.orgFiles) : null
   const written = lastWriteIds(local, loaded, run.copies)
-  try {
-    kept?.close()
-  } catch {
-    // why: the old index is closed only so the rebuilt one can take its name; should the name stay taken, the rebuild's replace fails and comes back in the result below, with the org files untouched.
-  }
+  closeKept(run)
 
   let db: Database
   try {

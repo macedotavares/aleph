@@ -13,6 +13,7 @@ import { hostTimeZone, present } from '@aleph/shared'
 import { loadWorkspace } from './org-sync/load.js'
 import { readFolderText, writeFolderText } from './org-sync/test-support.js'
 import { openWorkspaceIndex, type OpenOptions } from './open-workspace.js'
+import { openWhenHere } from './when-here.js'
 import { LABELS_NOTE_FILE, parseLabelsNote, renderLabelsNote, writeLabelsNote } from './labels-note.js'
 import { updateBlock } from './services/block-edits.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
@@ -142,12 +143,12 @@ describe('a rebuild while the note is away', () => {
     kept.db.close()
   })
 
-  it.each(FORMS.slice(0, 2))('waits for a note kept online only %s, and goes on once it is down', (_by, _code, service) => {
+  it.each(FORMS.slice(0, 2))('waits for a note kept online only %s, and goes on once it is down', async (_by, _code, service) => {
     writeLabelsNote(folder, NOTE_TEXT)
     const back = takeAway(service)
     vi.mocked(downloadByReading).mockImplementation(back)
     vi.mocked(askCloudForFile).mockImplementation(back)
-    const after = opened({ cloudWaitMs: 10_000 })
+    const after = await openWhenHere(folder, opened, 10_000)
     if (!after.ok) throw after.error
     after.db.close()
     expect(downloadReads(note)).toBe(0)
