@@ -381,6 +381,10 @@ importers:
       '@fontsource-variable/source-serif-4':
         specifier: 5.3.1
         version: 5.3.1
+    devDependencies:
+      typescript:
+        specifier: ^5.4.0
+        version: 5.9.3
 
   packages/org:
     dependencies:

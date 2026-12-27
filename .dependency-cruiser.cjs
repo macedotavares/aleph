@@ -161,7 +161,7 @@ module.exports = {
       severity: 'error',
       comment: "Package direction: the look (the tokens, the faces, a row's rules and its glyphs) is shared by the app and the instance's pages, and imports no other package.",
       from: { path: pkg('look'), ...shipped },
-      to: { path: '^packages/', pathNot: pkg('look') },
+      to: packagesBut('look'),
     },
     {
       name: 'only-the-renderer-and-the-pages-import-look',

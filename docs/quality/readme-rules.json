@@ -282,6 +282,18 @@
     ]
   },
   {
+    "folder": "packages/look/src",
+    "forbids": [
+      "packages/api",
+      "packages/desktop",
+      "packages/embeddings",
+      "packages/export",
+      "packages/identity",
+      "packages/org",
+      "packages/shared"
+    ]
+  },
+  {
     "folder": "packages/org/src",
     "forbids": [
       "packages/api",
