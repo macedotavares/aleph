@@ -725,6 +725,86 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
   -webkit-user-select: text;
   user-select: text;
 }
+
+/* Another person's node (docs/plans/n5-remote-nodes.md, 4.6 and D22): the rows
+   under it stand after the row's own rows, in the same column and on the same
+   guide, drawn from no block and read only. Their text is plain text a pointer
+   can select and copy; a box takes no press. Nothing here animates by itself
+   (motion rule 2): the row's own fold opens and closes the region, and a new
+   copy changes the rows in place. */
+.remote-rows .block-editor-input,
+.remote-note {
+  cursor: text;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.remote-rows .task-checkbox,
+.task-checkbox.is-remote {
+  pointer-events: none;
+}
+
+/* The box of a row that is a node, before its pill: the text starts past it,
+   as on a task row, so the note and the line under the text start there too. */
+.outline-item-row:has(> .task-checkbox.is-remote) {
+  --text-inset: calc(24px + 2px + 14px + 6px);
+}
+
+.outline-item-row:has(> .task-checkbox.is-remote):has(> .node-icon--row) {
+  --text-inset: calc(24px + 2px + 14px + 6px + var(--doc-heading-size, var(--type-body-size)) * 1.25 + 4px);
+}
+
+/* Another person's tags: chips at a tag's size in no tag's colour, since a
+   tag's colour belongs to the reader's own tag of that name (D23). They open
+   nothing and take no remove. */
+.block-tag.block-tag--readonly.remote-tag {
+  height: 20px;
+  padding: 0 6px 0 4px;
+  --tag-tint: var(--ink-faint);
+  --tag-ink: var(--ink-muted);
+}
+
+/* The line under a row for a state that isn't "shown", and the line under
+   the rows that sends the reader to the public page: as a note stands under
+   its text, the caption size in the muted ink, at the text's inset. The
+   node's own note takes the note's dress (`.block-note--row`). Paragraphs,
+   so no caret lands in them. */
+p.remote-note {
+  margin-top: 0;
+  margin-right: 0;
+}
+
+.remote-note--state,
+.remote-note--over {
+  --note-inset: calc(var(--text-inset, 24px) + var(--row-number-width, 0px));
+  flex: 0 0 calc(100% - var(--note-inset));
+  box-sizing: border-box;
+  margin: 0 0 var(--space-1) var(--note-inset);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-body-leading);
+  color: var(--ink-muted);
+  word-break: break-word;
+}
+
+/* Under the rows, the line stands at the rows' text. */
+.remote-rows .remote-note--over {
+  --text-inset: 24px;
+}
+
+/* A property of another person's node: its name in the muted ink, then its values, read only. */
+.remote-field {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+}
+
+.remote-field-name {
+  color: var(--ink-muted);
+}
+
+.remote-field-row > .outline-item-toggle {
+  --bullet-rest: var(--ink-faint);
+}
 /* A link in a formula's text (backlog #1653, design-system D166): one pill
    on a reference chip's ground (D159), the node's name in the pill's ink and,
    while the formula is edited, its value faint after it, drawn here from

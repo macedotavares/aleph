@@ -225,7 +225,8 @@ export function useRowShape(props: OutlineItemProps) {
     },
     [item, atKeyRow, liveLoaded, isLiveTag],
   )
-  const taskActions = useTaskActions(item.block.id, taskState, taskable, tickAtKey)
+  // A read-only outline shows a box and takes no press on it: the Trash's, and another person's node (N5).
+  const taskActions = useTaskActions(item.block.id, taskState, taskable && !readOnly, tickAtKey)
   const unboxTask = taskActions.unbox
 
   // A property definition opens into its settings rows, which are drawn from

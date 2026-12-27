@@ -674,9 +674,12 @@ export function useRowContent(
         {pathLine}
       </>
     )
+  // Another person's node brings its note and its state line, before the reader's own (N5).
+  const remoteUnder = fromStructure.remote?.under ?? null
   const underRowSlot =
-    attachmentSlot !== undefined || noteSlot !== undefined || webPill.keeping !== null ? (
+    remoteUnder !== null || attachmentSlot !== undefined || noteSlot !== undefined || webPill.keeping !== null ? (
       <>
+        {remoteUnder}
         {attachmentSlot}
         {webPill.keeping !== null && <KeepPagePanel pill={webPill} />}
         {noteSlot}

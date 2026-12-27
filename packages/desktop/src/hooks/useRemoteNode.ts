@@ -84,8 +84,16 @@ function follow(): void {
   })
 }
 
-/** Whether reading other people's nodes is on in this window, followed as it changes. */
-export const useReadingOn = (): boolean => useSyncExternalStore(service.subscribeRemote, () => service.remoteView().on)
+/** A subscription to nothing, for a row with nothing to follow. */
+const NO_SUBSCRIPTION = (): (() => void) => () => undefined
+
+/**
+ * Whether reading other people's nodes is on in this window, followed as it
+ * changes. With `wanted` false the answer is false and nothing is followed,
+ * so a row with no reference in its text subscribes to nothing.
+ */
+export const useReadingOn = (wanted = true): boolean =>
+  useSyncExternalStore(wanted ? service.subscribeRemote : NO_SUBSCRIPTION, () => wanted && service.remoteView().on)
 
 /** Holds the head of `reference`, and asks for it when this row is the first to hold it. Returns the release. */
 function takeHead(reference: RemoteReference): () => void {
@@ -111,7 +119,7 @@ function takeUnder(reference: RemoteReference, parentId: string): () => void {
  * reference.
  */
 function useHeld<T>(reference: RemoteReference | null, take: (held: RemoteReference) => () => void, read: (held: RemoteReference) => T | null): T | null {
-  const on = useReadingOn()
+  const on = useReadingOn(reference !== null)
   const key = on && reference !== null ? remoteRowId(reference) : null
   useEffect(() => {
     const held = key === null ? null : parseRemoteRowId(key)
@@ -123,7 +131,7 @@ function useHeld<T>(reference: RemoteReference | null, take: (held: RemoteRefere
     const held = key === null ? null : parseRemoteRowId(key)
     return held === null ? null : read(held)
   }, [key, read])
-  return useSyncExternalStore(subscribeRemoteNodes, get)
+  return useSyncExternalStore(key === null ? NO_SUBSCRIPTION : subscribeRemoteNodes, get)
 }
 
 /** The head of a reference a row shows, or null with reading off, with no reference or before the first answer. */
@@ -137,8 +145,9 @@ export function useRemoteHead(reference: RemoteReference | null): RemoteHead | n
  * A text with no reference holds nothing and asks nothing.
  */
 export function useRemoteHeadsIn(content: string): void {
-  const on = useReadingOn()
-  const keys = on ? referencesIn(content).map(remoteRowId).join('\n') : ''
+  const found = referencesIn(content)
+  const on = useReadingOn(found.length > 0)
+  const keys = on ? found.map(remoteRowId).join('\n') : ''
   useEffect(() => {
     if (keys === '') return undefined
     follow()
@@ -162,7 +171,7 @@ export interface RemoteUnderView {
 
 /** The rows under `parentId`, in the node `reference` names, while a row has them open; null with reading off or with no reference. */
 export function useRemoteUnder(reference: RemoteReference | null, parentId: string): RemoteUnderView | null {
-  const on = useReadingOn()
+  const on = useReadingOn(reference !== null)
   const take = useCallback((held: RemoteReference) => takeUnder(held, parentId), [parentId])
   const read = useCallback((held: RemoteReference) => underOf(held, parentId), [parentId])
   const under = useHeld(reference, take, read)

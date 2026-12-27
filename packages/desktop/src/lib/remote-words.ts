@@ -181,3 +181,9 @@ export const INSTANCES = {
   group: 'Instances',
   help: 'Aleph reads other people’s published nodes from these instances. Each time you look at one, its instance learns your IP address, which node you asked for and when.',
 }
+
+/** What a screen reader names the nodes under a published node, and its properties. */
+export const GROUPS = {
+  nodes: 'Nodes under this published node',
+  fields: 'Properties of this published node',
+}

@@ -9,11 +9,11 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 1166, most imported first.
+Showing 50 of 1169, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 287 files
-- `now` (function) packages/shared/src/clock.ts, 136 files
-- `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 107 files
+- `now` (function) packages/shared/src/clock.ts, 138 files
+- `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 108 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 96 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 88 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 57 files
@@ -212,11 +212,11 @@ Showing 60 of 2295, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2404, most imported first.
+Showing 60 of 2419, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 161 files
-- `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 68 files
-- `Icon` (function) packages/desktop/src/components/Icon.tsx, 59 files
+- `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 69 files
+- `Icon` (function) packages/desktop/src/components/Icon.tsx, 60 files
 - `useDataVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 55 files
 - `historyStore` (const) packages/desktop/src/services/history/history-store.ts, 53 files
 - `useOutlinerContext` (function) packages/desktop/src/contexts/OutlinerContext.tsx, 45 files
@@ -226,13 +226,13 @@ Showing 60 of 2404, most imported first.
 - `showToast` (function) packages/desktop/src/lib/toast.ts, 28 files
 - `useBlock` (function) packages/desktop/src/hooks/useBlock.ts, 26 files
 - `serializeEditorDOM` (function) packages/desktop/src/lib/editor-dom.ts, 24 files
-- `RANK` (const) packages/desktop/src/lib/visible-rows.ts, 20 files
+- `RANK` (const) packages/desktop/src/lib/visible-rows.ts, 21 files
 - `TextInput` (const) packages/desktop/src/components/buttons/TextInput.tsx, 19 files
 - `ringRowBell` (function) packages/desktop/src/lib/row-bell.ts, 19 files
+- `useCollapseContext` (function) packages/desktop/src/contexts/CollapseContext.tsx, 18 files
 - `ConfirmDialog` (function) packages/desktop/src/components/ConfirmDialog.tsx, 17 files
 - `SettingsRow` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 17 files
 - `isModKey` (function) packages/desktop/src/lib/keys.ts, 17 files
-- `useCollapseContext` (function) packages/desktop/src/contexts/CollapseContext.tsx, 17 files
 - `EmptyState` (function) packages/desktop/src/components/EmptyState.tsx, 16 files
 - `OutlineItem` (const) packages/desktop/src/components/OutlineItem.tsx, 16 files
 - `SettingsGroup` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 16 files
@@ -244,18 +244,19 @@ Showing 60 of 2404, most imported first.
 - `getCursorOffset` (function) packages/desktop/src/lib/editor-dom.ts, 15 files
 - `rawLocalDataService` (const) packages/desktop/src/services/local-data-service.ts, 15 files
 - `setEditorContent` (function) packages/desktop/src/lib/editor-dom.ts, 15 files
-- `useHoldReveal` (function) packages/desktop/src/contexts/RevealGate.tsx, 14 files
+- `useHoldReveal` (function) packages/desktop/src/contexts/RevealGate.tsx, 15 files
+- `OutlineItemProps` (interface) packages/desktop/src/components/outline-item/row-shared.tsx, 14 files
 - `useShowBlocks` (function) packages/desktop/src/contexts/DataVersion.tsx, 14 files
 - `GraphRun` (type) packages/desktop/src/components/graph-view/run.ts, 13 files
 - `SettingsPage` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 13 files
 - `historyScope` (function) packages/desktop/src/lib/history-scope.ts, 13 files
 - `AppView` (type) packages/desktop/src/contexts/NavigationContext.tsx, 12 files
-- `OutlineItemProps` (interface) packages/desktop/src/components/outline-item/row-shared.tsx, 12 files
+- `MOTION` (const) packages/desktop/src/lib/motion.ts, 12 files
 - `PickerItem` (interface) packages/desktop/src/components/picker/PickerPopover.tsx, 12 files
 - `PickerPopover` (function) packages/desktop/src/components/picker/PickerPopover.tsx, 12 files
 - `Switch` (function) packages/desktop/src/components/buttons/Switch.tsx, 12 files
 - `parseSoleLink` (function) packages/desktop/src/lib/render-links.ts, 12 files
-- `MOTION` (const) packages/desktop/src/lib/motion.ts, 11 files
+- `ExpansionDepthBoundary` (function) packages/desktop/src/contexts/ExpansionDepthContext.tsx, 11 files
 - `PROPERTY_DEFINITIONS_TOPIC` (const) packages/desktop/src/services/data-version-bridge.ts, 11 files
 - `SPRING` (const) packages/desktop/src/lib/motion.ts, 11 files
 - `bridgeBump` (function) packages/desktop/src/services/data-version-bridge.ts, 11 files
@@ -263,14 +264,13 @@ Showing 60 of 2404, most imported first.
 - `useSelectionContext` (function) packages/desktop/src/contexts/SelectionContext.tsx, 11 files
 - `useWritingMode` (function) packages/desktop/src/contexts/WritingModeContext.tsx, 11 files
 - `ContextMenu` (function) packages/desktop/src/components/ContextMenu.tsx, 10 files
-- `ExpansionDepthBoundary` (function) packages/desktop/src/contexts/ExpansionDepthContext.tsx, 10 files
 - `GraphShape` (interface) packages/desktop/src/lib/held-graph.ts, 10 files
 - `RowsModel` (class) packages/desktop/src/lib/visible-rows.ts, 10 files
 - `SETTINGS` (const) packages/desktop/src/lib/settings-catalog.ts, 10 files
+- `TagChip` (function) packages/desktop/src/components/TagChip.tsx, 10 files
 - `useChildren` (function) packages/desktop/src/hooks/useChildren.ts, 10 files
 - `useOverlayLeave` (function) packages/desktop/src/hooks/useOverlayLeave.ts, 10 files
 - `useProvideActions` (function) packages/desktop/src/lib/action-registry.ts, 10 files
 - `useRowShape` (function) packages/desktop/src/components/outline-item/useRowShape.tsx, 10 files
 - `useWorkspaceSetting` (function) packages/desktop/src/lib/workspace-settings.ts, 10 files
 - `GraphCamera` (interface) packages/desktop/src/lib/graph-scene.ts, 9 files
-- `GraphScene` (interface) packages/desktop/src/lib/graph-scene.ts, 9 files

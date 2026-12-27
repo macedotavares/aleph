@@ -294,6 +294,20 @@ export function unwrittenRow(): Partial<Decoration> {
 }
 
 /**
+ * A row of another person's published node (docs/plans/n5-remote-nodes.md,
+ * 4.6 and D22): drawn from no block, as an unwritten row is, with the node's
+ * box, which a read-only outline shows and no press changes. Its note is
+ * drawn under the row as text (`useRowRemote`), so no note editor mounts for
+ * words nobody here may change. Its slots are empty, so the row asks the
+ * index for nothing under it: the rows and the properties under it are drawn
+ * after it (`RemoteRows`, through the row's `afterRows`), from the copy the
+ * main process checked.
+ */
+export function remoteRow(): Partial<Decoration> {
+  return { ...unwrittenRow(), task: true, belowSlots: [] }
+}
+
+/**
  * A row that is a property VALUE — one entry in a field, not a position in
  * the tree.
  *

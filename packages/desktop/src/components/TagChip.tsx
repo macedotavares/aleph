@@ -16,6 +16,12 @@ interface TagChipProps {
   color?: TagColorValue | undefined
   /** Words a hover shows on the chip: a tag whose formula doesn't build this row's text (backlog #31, D8). */
   note?: string | undefined
+  /**
+   * Drawn in no tag's colour, as a label: another person's tag, whose colour
+   * and page belong to the reader's own tag of that name, if they have one
+   * (docs/plans/n5-remote-nodes.md, D23).
+   */
+  neutral?: boolean | undefined
 }
 
 /**
@@ -28,14 +34,14 @@ interface TagChipProps {
  * every surface that draws a tag gets the colour with nothing to pass
  * (docs/plans/tag-colours.md). A tag with no colour yet keeps the accent.
  */
-export function TagChip({ tag, onOpen, onRemove, readOnly = false, color: shown, note }: TagChipProps) {
+export function TagChip({ tag, onOpen, onRemove, readOnly = false, color: shown, note, neutral = false }: TagChipProps) {
   const name = displayTagName(tag)
   const kept = useTagColors().byName.get(tag)
-  const color = shown ?? kept
+  const color = neutral ? undefined : (shown ?? kept)
   const style = color !== undefined ? ({ '--tag-tint': tagTintVar(color), '--tag-ink': tagInkVar(color) } as CSSProperties) : undefined
   if (readOnly) {
     return (
-      <span className="block-tag block-tag--readonly" style={style} title={note}>
+      <span className={neutral ? 'block-tag block-tag--readonly remote-tag' : 'block-tag block-tag--readonly'} style={style} title={note}>
         <TagIcon className="block-tag-icon" />
         <span className="block-tag-name">{name}</span>
       </span>
