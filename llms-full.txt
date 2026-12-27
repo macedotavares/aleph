@@ -439,7 +439,7 @@ Aleph is meant to become an open, free tool for thought, where a note written in
 
 **Phase 2: Launching the iPhone companion.** The phone app reads your whole workspace, searches it and captures into today's page. It will soon be able to edit, and every change will sync between devices.
 
-**Phase 3: publishing.** Choose a node and publish it under your name. Everything is cryptographically signed, so people can tell it’s yours. It gets a public address and other Aleph users can embed it. The server that will keep and serve what you publish is already built, and the app doesn't use it yet. The next step is the Publish action in the app, and files and images come after that. Publishing arrives after the first public release.
+**Phase 3: publishing.** Choose a node and publish it under your name. Everything is cryptographically signed, so people can tell it’s yours. It gets a public address where anyone can read it, and later other Aleph users will be able to embed it. The server that keeps what you publish is built, and so is the Publish action, which sends a node together with everything under it. I'm trying both in a test version of Aleph, so the version you download can't publish yet. Files and images come next, and after them reading other people's published nodes inside Aleph. Publishing arrives after the first public release.
 
 ## Later
 
