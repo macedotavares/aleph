@@ -271,7 +271,7 @@ const withStamp = (stamp: OrgFileStamp | null | undefined): { stamp?: OrgFileSta
 const sameStamp = (a: OrgFileStamp | undefined, b: OrgFileStamp | undefined): boolean => a?.size === b?.size && a?.mtimeMs === b?.mtimeMs
 
 /** `stamp`, taken before `bytes` bytes were read of `file`, when the file still stands so: one that changed meanwhile has no size and time to record beside what was read. */
-function stoodThrough(file: string, stamp: OrgFileStamp, bytes: number): OrgFileStamp | null {
+export function stoodThrough(file: string, stamp: OrgFileStamp, bytes: number): OrgFileStamp | null {
   try {
     const now = statSync(file, { throwIfNoEntry: false })
     return bytes === stamp.size && now?.size === stamp.size && now.mtimeMs === stamp.mtimeMs ? stamp : null

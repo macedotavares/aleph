@@ -12,7 +12,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 Showing 50 of 1079, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 287 files
-- `now` (function) packages/shared/src/clock.ts, 130 files
+- `now` (function) packages/shared/src/clock.ts, 131 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 107 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 95 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 87 files
@@ -139,7 +139,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2131, most imported first.
+Showing 60 of 2137, most imported first.
 
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 169 files
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 166 files
@@ -187,6 +187,7 @@ Showing 60 of 2131, most imported first.
 - `restTriggers` (function) packages/desktop/electron/main/db/triggers.ts, 9 files
 - `syncTagTemplate` (function) packages/desktop/electron/main/services/tag-blocks.ts, 9 files
 - `updateBlock` (function) packages/desktop/electron/main/services/block-edits.ts, 9 files
+- `SETTINGS_DIR` (const) packages/desktop/electron/main/workspace-settings.ts, 8 files
 - `addPropertyValue` (function) packages/desktop/electron/main/services/block-properties.ts, 8 files
 - `addTag` (function) packages/desktop/electron/main/services/tag-edits.ts, 8 files
 - `blocksAtOrBelow` (function) packages/desktop/electron/main/services/tag-lineage.ts, 8 files
@@ -200,7 +201,6 @@ Showing 60 of 2131, most imported first.
 - `CELL_FORMULA` (const) packages/desktop/electron/main/services/formula-cells.ts, 7 files
 - `Context` (interface) packages/desktop/electron/main/identity/context.ts, 7 files
 - `ORG_FLUSH_DEBOUNCE_MS` (const) packages/desktop/electron/main/session/context.ts, 7 files
-- `SETTINGS_DIR` (const) packages/desktop/electron/main/workspace-settings.ts, 7 files
 
 ## packages/desktop/src
 

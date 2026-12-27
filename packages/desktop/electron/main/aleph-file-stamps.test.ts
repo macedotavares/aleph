@@ -3,7 +3,7 @@
 // an org file's, so a file as recorded isn't read, here or online only, and one that moved is. Every read of a file
 // under `.aleph/` is counted here, whatever calls it. The trash is still read whole by a rebuild, and a rebuild asked
 // for reads every file. The month's bundles are held by `history/bundles-known.test.ts`, the zone at launch by
-// `launch-zone.test.ts`.
+// `launch-zone.test.ts` and the snapshot by `org-sync/snapshot-away.test.ts`.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
@@ -426,7 +426,7 @@ describe('a session', () => {
     return s
   }
 
-  it('reads no file of `.aleph/` as recorded but the phone’s snapshot: none at its open, none for the window’s check', { timeout: 40_000 }, async () => {
+  it('reads no file of `.aleph/` as recorded: none at its open, none for the window’s check, none for the snapshot', { timeout: 40_000 }, async () => {
     putAll()
     const first = await run()
     // The copies are written a second after the open; the trash, and the phone's snapshot with its searches run, at the quit.
@@ -439,7 +439,7 @@ describe('a session', () => {
     const second = await run()
     expect(readWorkspaceSettings(folder).name).toBe('Kites')
     await sleep(2500)
-    expect(alephReads()).toEqual(['snapshot.json'])
+    expect(alephReads()).toEqual([])
     second.close()
     session = null
   })
