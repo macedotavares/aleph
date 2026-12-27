@@ -16,7 +16,7 @@ import {
   addTag,
   removeTag,
 } from './tag-edits.js'
-import { createBlock, setBlockNote, setTaskState, updateBlock } from './block-edits.js'
+import { createBlock, setBlockNote, updateBlock } from './block-edits.js'
 import { addTagProperty } from './tag-schema.js'
 import { addPropertyValue, removePropertyValue } from './block-properties.js'
 import { getOptionsContainer, getPropertyDefinitions, updatePropertyDefinition } from './property-definitions.js'
@@ -36,6 +36,7 @@ import { bringBackRemovedNode, removeValue } from './value-removal.js'
 import { noteCopyTakenOut } from './template-declines.js'
 import { bringBackEmptied } from './taken-rows.js'
 import { placedLine, placeLinkRow } from './link-row-places.js'
+import { setTaskState } from './task-state.js'
 
 type Db = Ctx['db']
 

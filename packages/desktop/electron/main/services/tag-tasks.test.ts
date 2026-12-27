@@ -15,15 +15,16 @@ import {
   addTag,
   removeTag,
 } from './tag-edits.js'
-import { createBlock, setTaskState, updateBlock } from './block-edits.js'
+import { createBlock, updateBlock } from './block-edits.js'
 import { addPropertyValue, getBlockProperties, removePropertyValue } from './block-properties.js'
 import type { Ctx } from './context.js'
 import { trashBlock } from './trash.js'
-import { getTagTask, restoreTaskFields, setTagTask, undoTagTask } from './tag-tasks.js'
+import { getTagTask, setTagTask, undoTagTask } from './tag-tasks.js'
 import { loadsAsSaved } from '../../../test-support/devices.js'
 import { NOW, saved } from '../../../test-support/reload-harness.js'
 import { reloadByHeading } from '../org-sync/reload-plan.js'
 import * as ticks from '../../../test-support/task-field-workspace.js'
+import { restoreTaskFields, setTaskState } from './task-state.js'
 
 const STAMP = '[2026-09-30 Wed 12:00]'
 const TAGS = '00000000-0000-0000-0000-000000000004'

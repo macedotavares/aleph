@@ -1,8 +1,7 @@
 // The org writer's workspace, its cases and its random walk (P2,
-// docs/plans/p2-saves-write-what-changed.md), shared with the change sets'
-// test (EA6, docs/plans/ea6-every-write-says-what-it-changed.md): every
-// write the writer is held to after each step, a change set is held to as
-// well. Each case drives the services and calls `check` after each step.
+// docs/plans/p2-saves-write-what-changed.md), shared with the change sets' test (EA6,
+// docs/plans/ea6-every-write-says-what-it-changed.md): every write the writer is held to after each step,
+// a change set is held to as well. Each case drives the services and calls `check` after each step.
 
 import type { Database } from 'better-sqlite3'
 import { vi } from 'vitest'
@@ -26,7 +25,7 @@ import { getOrCreateDate } from '../electron/main/services/calendar-dates.js'
 import { cloneAsTheAppDoes } from './walk-clones.js'
 import { placeOnDay } from '../electron/main/services/place-on-day.js'
 import { addTag, deleteTag, removeTag, renameTag } from '../electron/main/services/tag-edits.js'
-import { createBlock, setBlockNote, setTaskState, updateBlock } from '../electron/main/services/block-edits.js'
+import { createBlock, setBlockNote, updateBlock } from '../electron/main/services/block-edits.js'
 import { addTagProperty, removeTagProperty, updateTagPropertyRequired } from '../electron/main/services/tag-schema.js'
 import { addPropertyValue, getBlockProperties, removePropertyValue, showBlockField } from '../electron/main/services/block-properties.js'
 import { createPropertyDefinition, updatePropertyDefinition } from '../electron/main/services/property-definitions.js'
@@ -64,6 +63,7 @@ import { setRowBuilding, setTagTextBy } from '../electron/main/services/tag-text
 import { settleBuilds, stepBuilds } from '../electron/main/services/built-settle.js'
 import { setBlockView } from '../electron/main/services/views.js'
 import { keepTrail, replaceTrailPath } from '../electron/main/services/trail-keep.js'
+import { setTaskState } from '../electron/main/services/task-state.js'
 
 export const STAMP = '[2026-09-30 Wed 12:00]'
 export const ROOT = '00000000-0000-0000-0000-000000000001'

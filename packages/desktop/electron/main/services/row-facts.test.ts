@@ -18,7 +18,7 @@ import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import type { BlockWithPlacement } from '@aleph/shared'
 import { getBlock, getPlaceCount, getReferenceCount, getRenderingCount } from './block-reads.js'
-import { createBlock, setTaskState } from './block-edits.js'
+import { createBlock } from './block-edits.js'
 import { addTagProperty } from './tag-schema.js'
 import { getBlockProperties, removePropertyValue } from './block-properties.js'
 import { hideBlockField } from './value-removal.js'
@@ -41,6 +41,7 @@ import { setBlockKind } from './search.js'
 import { readTrashWindows } from './trash-view.js'
 import { countTasks } from '../../../src/lib/task.js'
 import { counted } from '../../../test-support/counted.js'
+import { setTaskState } from './task-state.js'
 
 let dir: string
 let db: Database

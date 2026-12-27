@@ -1,15 +1,14 @@
-// A gesture made at the key (P4, docs/plans/p4-instant-row-move.md) is the
-// window's prediction of what the main process will hold: over the org
-// writer's workspace and its random walk (`test-support/writer-workspace.ts`),
-// with views set on random rows as it goes, each gesture on random rows is
-// computed from the lists the window would hold (`indentEdit`, `splitEdit`,
-// `tickEdit`, …) and landed on them (`applyOutlineOps`), a list a view
-// orders that a move goes into as the main process reads it ahead
-// (`previewOutlineEdit`), a row made under a block whose tags give its rows
-// a tag dressed as the main process reads such a row ahead (`madeUnder`),
-// then applied here (`applyOutlineEdit`): every list read again equals the
-// window's, row for row, facts included. And an edit whose rows have moved
-// since, or that a write would put elsewhere, is refused whole, with nothing written.
+// A gesture made at the key (P4, docs/plans/p4-instant-row-move.md) is the window's
+// prediction of what the main process will hold: over the org writer's workspace and
+// its random walk (`test-support/writer-workspace.ts`), with views set on random rows
+// as it goes, each gesture on random rows is computed from the lists the window would
+// hold (`indentEdit`, `splitEdit`, `tickEdit`, …) and landed on them
+// (`applyOutlineOps`), a list a view orders that a move goes into as the main process
+// reads it ahead (`previewOutlineEdit`), a row made under a block whose tags give its
+// rows a tag dressed as the main process reads such a row ahead (`madeUnder`), then
+// applied here (`applyOutlineEdit`): every list read again equals the window's, row
+// for row, facts included. And an edit whose rows have moved since, or that a write
+// would put elsewhere, is refused whole, with nothing written.
 import { listRowsApart } from '../../../test-support/list-rows.js'
 import { touchedBy, untouched } from '../../../test-support/outline-edit-touched.js'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -89,7 +88,7 @@ import { batchFieldFacts } from './row-facts.js'
 import { isTagBlock } from './tag-routing.js'
 import { getPlaceCount } from './block-reads.js'
 import { addTag } from './tag-edits.js'
-import { createBlock, setBlockNote, setTaskState } from './block-edits.js'
+import { createBlock, setBlockNote } from './block-edits.js'
 import { addTagProperty } from './tag-schema.js'
 import { ensureTagContainer, findOrCreateTagBlock } from './tag-blocks.js'
 import { addPropertyValue, getBlockProperties, removePropertyValue } from './block-properties.js'
@@ -103,6 +102,7 @@ import { isSchemaBlock } from './schema-blocks.js'
 import { canonicalizeContentLinks } from './canonical.js'
 import { drifted } from '../../../test-support/walk-drift.js'
 import { DATED, copied, copiedValueLists, pastedNodes } from '../../../test-support/walk-copies.js'
+import { setTaskState } from './task-state.js'
 
 let dir: string
 let db: Database

@@ -31,7 +31,7 @@ import { renderTrash } from '../org-sync/trash-render.js'
 import { TEMPLATE_KIND } from '@aleph/org'
 import { keepTrail } from '../services/trail-keep.js'
 import { addTag, deleteTag, renameTag } from '../services/tag-edits.js'
-import { createBlock, setBlockNote, setTaskState, updateBlock } from '../services/block-edits.js'
+import { createBlock, setBlockNote, updateBlock } from '../services/block-edits.js'
 import { addTagProperty } from '../services/tag-schema.js'
 import { ensureTagContainer } from '../services/tag-blocks.js'
 import { addPropertyValue, getBlockProperties } from '../services/block-properties.js'
@@ -45,6 +45,7 @@ import { trashBlock } from '../services/trash.js'
 import { deleteForGood } from '../services/trash-view.js'
 import { setTagColor } from '../services/tag-colors.js'
 import { setTagTask } from '../services/tag-tasks.js'
+import { setTaskState } from '../services/task-state.js'
 import { keepOtherDeviceText } from '../services/text-copy.js'
 import { positionAfterLast } from '../services/positions.js'
 import {
@@ -493,6 +494,45 @@ describe('the upkeep a merge needs, on the computer that writes the files (EA13b
         writer === 'a' ? [true, false] : [false, true],
       )
     })
+  }
+
+  // The tick takes a value of yours out of the field (backlog #1858), and the merge keeps one side's field whole.
+  const typeInField = (ctx: Ctx, text: string): string => {
+    const node = createBlock(ctx, text, null, null, '').block.id
+    addPropertyValue(ctx, present(getBlockProperties(ctx, WRITE).find((p) => p.propertyId === STATUS)), '', node)
+    return node
+  }
+  const rename = (ctx: Ctx, node: string): string => {
+    updateBlock(ctx, node, 'Waiting on the bank', null)
+    return node
+  }
+  const tickMeets = [
+    { what: 'types a value in its field, which the merge files in the Library', first: () => '', then: (ctx: Ctx) => typeInField(ctx, 'Waiting on the bank'), trashed: 0 },
+    { what: 'changes the value it takes, which the Trash lists', first: (ctx: Ctx) => typeInField(ctx, 'Waiting'), then: rename, trashed: 1 },
+  ]
+  for (const { what, first, then, trashed } of tickMeets) {
+    for (const [writer, writes] of [['the first', [true, false]], ['the other', [false, true]]] as const) {
+      it(`a task ticked on one while the other ${what}: both end alike (the files written by ${writer})`, async () => {
+        await withDevices((a, b) => {
+          setTagTask(a.ctx, TASK, { mode: 'on', fieldId: STATUS, doneId: DONE, todoId: TODO })
+          const held = first(a.ctx)
+          settled(a)
+          exchange([a, b])
+          setTaskState(a.ctx, WRITE, 'done')
+          settled(a)
+          const node = then(b.ctx, held)
+          settled(b)
+          exchange([a, b])
+          for (const { ctx } of [a, b]) {
+            expect(ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(node)).toBe('Waiting on the bank')
+            expect(ctx.db.prepare('SELECT parent_id FROM placements WHERE block_id = ?').pluck().all(node)).toEqual([LIBRARY_BLOCK_ID])
+            expect(ctx.db.prepare('SELECT COUNT(*) FROM trash WHERE block_id = ?').pluck().get(node)).toBe(trashed)
+          }
+          same(a, b, 'after')
+          expect(loadsAsSaved((writes[0] ? a : b).ctx.db)).toEqual([])
+        }, writes)
+      })
+    }
   }
 
   it('a task ticked on one while the other set its field: the box and the field agree', async () => {

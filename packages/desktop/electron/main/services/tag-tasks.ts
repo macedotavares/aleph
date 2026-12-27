@@ -394,15 +394,18 @@ function booleanBlock(db: Database, field: { blockId: string; fieldId: string },
 
 /**
  * Set the mapped field to Done or Not done. Null when it is left as it is:
- * it already reads so, or it holds a value of yours the write leaves.
+ * it already reads so, or it holds a value of yours the write leaves. A tick
+ * takes such a value out of a field that reads so already.
  * Otherwise the nodes its values named that are still in the index.
  */
 function setField(db: Database, blockId: string, m: Mapping, done: boolean, write: FieldWrite): string[] | null {
   const { now } = write
-  if (fieldIsDone(db, blockId, m) === done && (m.boolean || done || fieldHolds(db, blockId, m, present(m.todo).id))) return null
+  const reads = fieldIsDone(db, blockId, m) === done && (m.boolean || done || fieldHolds(db, blockId, m, present(m.todo).id))
+  if (reads && write.yours === 'leave') return null
   const box = boxWords(db, m.fieldId)
   const held = fieldRowOf(db, blockId, m.fieldId)
-  if (write.yours === 'leave' && held !== null && ownValues(db, held, m.fieldId, box).length > 0) return null
+  const holdsYours = held !== null && ownValues(db, held, m.fieldId, box).length > 0
+  if (holdsYours ? write.yours === 'leave' : reads) return null
   const rowId = fieldRowFor(db, blockId, m.fieldId, now)
   const left = m.boolean ? setBoolean(db, { rowId, blockId, fieldId: m.fieldId, box }, done ? 'true' : 'false', write) : setOption(db, rowId, present(done ? m.done : m.todo), now)
   statement(db, 'UPDATE blocks SET updated_at = ? WHERE id = ?').run(now, blockId)
@@ -444,17 +447,18 @@ function fieldHolds(db: Database, blockId: string, m: Mapping, optionId: string)
 }
 
 /**
- * Put a field back as a snapshot found it: the undo of a tick or an untick.
- * A value block the tick made goes for good with its rows, as an undo takes
- * what its step made (`take-away.ts`; backlog #1852): before, it went to the
- * trash with no place, which the Trash never listed and a load dropped.
+ * Put a field back as a snapshot found it: the undo of a tick or an untick,
+ * or of a tag's change. The node the box made goes for good, as an undo takes
+ * what its step made (`take-away.ts`; backlog #1852). Returns the nodes of
+ * the other values it held by now, for the caller to settle.
  */
-function restoreFieldSnapshot(db: Database, snap: TaskFieldSnapshot, now: number): void {
+export function restoreFieldSnapshot(db: Database, snap: TaskFieldSnapshot, now: number): string[] {
   const rowId = fieldRowFor(db, snap.blockId, snap.propertyId, now)
   const kept = new Set(snap.values.map((v) => v.refBlockId))
-  const made = clearValues(db, rowId, now).filter((id) => !kept.has(id) && isPrivate(db, id))
-  if (made.length > 0) deleteTaken(db, made)
+  const left = clearValues(db, rowId, now).filter((id) => !kept.has(id))
+  const others = dropBoxNodes(db, left, boxWords(db, snap.propertyId))
   putValuesBack(db, rowId, snap, now)
+  return others
 }
 
 /** A snapshot's values in the field, emptied by the caller, each node the change wrote over or took away as it was. */
@@ -524,19 +528,18 @@ export function writeBox(db: Database, id: string, state: TaskState | null, now:
   ).run(state, state, now, now, id)
 }
 
-/**
- * A tick or an untick on `blockId`: each mapped field follows. Returns the
- * fields as they were, for the undo.
- */
-export function applyBoxToFields(db: Database, blockId: string, state: TaskState, now: number): TaskFieldSnapshot[] {
-  const { mappings } = blockTaskRule(db, blockId)
-  const before: TaskFieldSnapshot[] = []
-  for (const m of mappings) {
-    before.push(snapshotField(db, blockId, m.fieldId))
-    const left = setField(db, blockId, m, state === 'done', { now, yours: 'take' }) ?? []
-    for (const id of left) if (isPrivate(db, id)) statement(db, 'INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?, ?)').run(id, now)
-  }
-  return before
+/** A field the box set: as it was, for the undo, and the nodes its values named, for the caller to settle (`task-state.ts`). */
+interface FieldSet {
+  was: TaskFieldSnapshot
+  left: string[]
+}
+
+/** A tick or an untick on `blockId`: each mapped field follows, a value of yours in it taken out. */
+export function applyBoxToFields(db: Database, blockId: string, state: TaskState, now: number): FieldSet[] {
+  return blockTaskRule(db, blockId).mappings.map(m => {
+    const was = snapshotField(db, blockId, m.fieldId)
+    return { was, left: setField(db, blockId, m, state === 'done', { now, yours: 'take' }) ?? [] }
+  })
 }
 
 /**
@@ -745,16 +748,6 @@ export function setTagTask(ctx: Ctx, tagId: string, requested: TagTaskSetting | 
   })()
   ctx.requestOrgSync()
   return result
-}
-
-/** Put fields back as snapshots found them: the undo of a tick (O8, T9). */
-export function restoreTaskFields(ctx: Ctx, snapshots: TaskFieldSnapshot[]): void {
-  const { db } = ctx
-  const now = clockNow()
-  db.transaction(() => {
-    for (const snap of snapshots) restoreFieldSnapshot(db, snap, now)
-  })()
-  ctx.requestOrgSync()
 }
 
 /**

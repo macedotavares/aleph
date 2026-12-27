@@ -14,7 +14,7 @@ import type * as Loro from 'loro-crdt'
 import { ChangeSets } from '../../electron/main/change-sets.js'
 import { getOrCreateToday } from '../../electron/main/services/calendar-dates.js'
 import { addTag, removeTag } from '../../electron/main/services/tag-edits.js'
-import { createBlock, setTaskState, updateBlock } from '../../electron/main/services/block-edits.js'
+import { createBlock, updateBlock } from '../../electron/main/services/block-edits.js'
 import type { Ctx } from '../../electron/main/services/context.js'
 import { pasteRows } from '../../electron/main/services/paste-rows.js'
 import { movePlacement } from '../../electron/main/services/placement-edits.js'
@@ -24,6 +24,7 @@ import { isBlockTrashed, restoreBlock, trashBlock } from '../../electron/main/se
 import { bucketOf, ROOTS, SETTINGS, settingsRow, type Entry } from './buckets.js'
 import { IndexReader, loro, record, type BlockData } from './documents.js'
 import { tempFolder } from './temp.js'
+import { setTaskState } from '../../electron/main/services/task-state.js'
 
 const now = () => performance.now()
 

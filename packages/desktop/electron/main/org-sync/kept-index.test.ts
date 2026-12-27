@@ -14,12 +14,8 @@ import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { markIndexDirty, readOrgFileRecords } from '../org-file-state.js'
 import { openWorkspaceIndex, writeWorkspaceFiles, type LaunchPath } from '../open-workspace.js'
-import {
-  addTag,
-  deleteTag,
-  removeTag,
-} from '../services/tag-edits.js'
-import { createBlock, setBlockNote, setTaskState, updateBlock } from '../services/block-edits.js'
+import { addTag, deleteTag, removeTag } from '../services/tag-edits.js'
+import { createBlock, setBlockNote, updateBlock } from '../services/block-edits.js'
 import { addTagProperty, removeTagProperty } from '../services/tag-schema.js'
 import { addPropertyValue, getBlockProperties, removePropertyValue } from '../services/block-properties.js'
 import { createPropertyDefinition, deletePropertyDefinition, updatePropertyDefinition } from '../services/property-definitions.js'
@@ -62,6 +58,7 @@ import { builtUp, calendarIds, graphDiff, graphOf, type Graph } from './test-sup
 import { writtenValues } from '../../../test-support/org-text.js'
 import { SCENARIOS } from '../../../test-support/scenarios.js'
 import { SOURCE as WRITER_SOURCE } from '../../../test-support/writer-workspace.js'
+import { setTaskState } from '../services/task-state.js'
 
 const STAMP = '[2026-09-30 Wed 12:00]'
 const HOME = '00000000-0000-0000-0000-000000000008'

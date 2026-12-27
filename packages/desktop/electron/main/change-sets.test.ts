@@ -59,7 +59,7 @@ import {
   getOrCreateDate,
 } from './services/calendar-dates.js'
 import { addTag, removeTag, renameTag } from './services/tag-edits.js'
-import { createBlock, setBlockNote, setTaskState, updateBlock } from './services/block-edits.js'
+import { createBlock, setBlockNote, updateBlock } from './services/block-edits.js'
 import { addTagProperty, removeTagProperty, updateTagPropertyRequired } from './services/tag-schema.js'
 import { syncTagTemplate } from './services/tag-blocks.js'
 import { getBlockProperties, addPropertyValue, removePropertyValue } from './services/block-properties.js'
@@ -74,6 +74,7 @@ import { setBlockKind } from './services/search.js'
 import { setSearchQuery } from './services/search-queries.js'
 import { restoreBlock, trashBlock } from './services/trash.js'
 import { setTagFieldSetting } from './services/tag-field-settings.js'
+import { setTaskState } from './services/task-state.js'
 
 let dir: string
 let db: Database

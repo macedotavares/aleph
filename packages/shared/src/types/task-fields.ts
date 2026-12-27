@@ -19,4 +19,9 @@ export interface TaskFieldSnapshot {
   /** The field's definition. */
   propertyId: string
   values: TaskFieldValue[]
+  /**
+   * The nodes a tick sent to the Trash, which its undo takes out of it
+   * (backlog #1858). Absent when none went, and in a snapshot recorded before.
+   */
+  trashed?: string[]
 }
