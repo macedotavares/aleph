@@ -13,7 +13,8 @@ import { formatOrgTimestamp } from '@aleph/org'
 import { DEFAULT_WORKSPACE_SETTINGS, LIBRARY_BLOCK_ID, hostTimeZone, present } from '@aleph/shared'
 import { loadWorkspace } from './org-sync/load.js'
 import { blobId, markIndexDirty, readOrgFileRecords, readOrgFileState, recordIndexZone } from './org-file-state.js'
-import { keptIndexZone, openWorkspaceIndex, writeWorkspaceFiles, type OpenOptions } from './open-workspace.js'
+import { openWorkspaceIndex, writeWorkspaceFiles, type OpenOptions } from './open-workspace.js'
+import { keptIndexZone } from './launch-zone.js'
 import { reloadByHeading } from './org-sync/reload-plan.js'
 import type { Ctx } from './services/context.js'
 import { getOrCreateDate } from './services/calendar-dates.js'
@@ -843,6 +844,8 @@ describe('the folder’s copies at an open (V2), and the trash file (EA4)', () =
         trashIt(first, ROW_A, MINUTE * 7)
         save(first, org)
         first.close()
+        // Moved off its record, so the open reads it (#1423).
+        utimesSync(trashFile(org), new Date(MINUTE * 8), new Date(MINUTE * 8))
         refuseReads(trashFile(org))
         const { db, path } = open(dir, org, options())
         expect(path).toBe('kept')

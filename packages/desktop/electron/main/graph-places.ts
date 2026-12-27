@@ -36,6 +36,8 @@ import {
   finite,
   forgetFile,
   isNodeId,
+  keepRecord,
+  lookAt,
   objectText,
   readRecords,
   readText,
@@ -44,6 +46,7 @@ import {
   type CopyRules,
   type FileRecord,
   type FoundText,
+  type Recorded,
 } from './workspace-files.js'
 import { statement } from './db/statements.js'
 
@@ -106,9 +109,9 @@ export function renderPlaceGroups(db: Database, groups: readonly number[]): Arra
   })()
 }
 
-/** Every group's file in `folder`'s `.aleph/`, as it is now. */
-export function readPlaceFiles(folder: string): Map<number, FoundText> {
-  return new Map(ALL_GROUPS.map(g => [g, readText(folder, placesFile(g))]))
+/** Every group's file in `folder`'s `.aleph/`, as it is now, but for those as `records` has them, left unread (#1423). */
+export function readPlaceFiles(folder: string, records?: ReadonlyMap<string, FileRecord>): Map<number, FoundText | Recorded> {
+  return new Map(ALL_GROUPS.map(g => [g, lookAt(folder, placesFile(g), records?.get(placesFile(g)))]))
 }
 
 /** How a group's file that moved off its record is taken. */
@@ -130,7 +133,7 @@ function taking(name: string, sha256: string, rules: CopyRules | undefined): Tak
  */
 export function takePlaces(
   db: Database,
-  found: ReadonlyMap<number, FoundText>,
+  found: ReadonlyMap<number, FoundText | Recorded>,
   rules: CopyRules | undefined,
   records: ReadonlyMap<string, FileRecord>,
   now: number,
@@ -153,10 +156,11 @@ export function takePlaces(
         forgetFile(db, name)
         continue
       }
-      if (f.sha256 === last?.sha256) {
-        // Recorded into an index that lacks the record, a rebuilt one: one that holds it writes nothing.
+      if (f.kind === 'recorded' || f.sha256 === last?.sha256) {
+        // Recorded into an index that lacks the record, a rebuilt one, or at the size and time the file has now: one that holds it writes nothing.
         const own = held.get(name)
-        if (own?.sha256 !== last.sha256 || own.writtenAt !== last.writtenAt) recordFile(db, name, f.sha256, last.writtenAt)
+        if (last !== null && own?.sha256 === last.sha256 && own.writtenAt !== last.writtenAt) recordFile(db, name, f.sha256, last.writtenAt, f.stamp)
+        else keepRecord(db, name, own, f, last?.writtenAt ?? now)
         continue
       }
       if (taking(name, f.sha256, rules) === 'leave') continue
@@ -167,7 +171,7 @@ export function takePlaces(
         continue
       }
       takeLayoutGroup(db, g, places)
-      recordFile(db, name, f.sha256, now)
+      recordFile(db, name, f.sha256, now, f.stamp)
       taken.push(g)
     } catch (err) {
       console.error(`[workspace] .aleph/${name} could not be taken:`, err)
@@ -458,12 +462,12 @@ export class PlacesCopy {
         forgetFile(this.db, name)
         return wrote
       } else if (file.kind === 'text' && file.text === text) {
-        recordFile(this.db, name, file.sha256, now)
+        recordFile(this.db, name, file.sha256, now, file.stamp)
         return wrote
       }
-      writeCopyText(this.folder, name, text)
+      const stamp = writeCopyText(this.folder, name, text)
       const sha = hashText(text)
-      recordFile(this.db, name, sha, now)
+      recordFile(this.db, name, sha, now, stamp)
       wrote.push([name, sha])
       this.ahead.delete(g)
       this.seen.set(g, this.stat(g))

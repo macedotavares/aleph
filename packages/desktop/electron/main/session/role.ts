@@ -10,7 +10,7 @@ import { rejoinedMark } from '../document/rejoined-mark.js'
 import { WriterRole, type RoleHooks } from '../document/role.js'
 import { blobId, readOrgFileRecords, takeAhead } from '../org-file-state.js'
 import { readFolderFile, type OrgFileStamp } from '../workspace-folder.js'
-import { readTrashFile } from '../workspace-trash.js'
+import { readTrashFile, trashRecord } from '../workspace-trash.js'
 import { type SessionOpen, ORG_FLUSH_DEBOUNCE_MS } from './context.js'
 
 export function installRole(s: SessionOpen): void {
@@ -125,8 +125,8 @@ export function installRole(s: SessionOpen): void {
         return false
       }
       if (tenure.trash !== null) {
-        const found = readTrashFile(s.folder)
-        if (found.kind !== 'text' || found.sha256 !== tenure.trash) return false
+        const found = readTrashFile(s.folder, trashRecord(s.db))
+        if (!('sha256' in found) || found.sha256 !== tenure.trash) return false
       }
       // And the versions it named (EA13c, §10), the folder's copy read in a child process (E103).
       if (tenure.history !== undefined && s.history !== null) {

@@ -17,9 +17,10 @@
 // it, so a sync never reads half of one and the rename leaves nothing else
 // behind.
 //
-// The index records each file's hash and time as this Mac last wrote or read
-// it (`aleph_file_state`), as it records the org file's (`org-file-state.ts`).
-// At every open (`open-workspace.ts`), per file:
+// The index records each file's hash, size and time as this Mac last wrote or
+// read it (`aleph_file_state`), as it records the org file's (`org-file-state.ts`).
+// At every open (`open-workspace.ts`), per file, one at the size and time
+// recorded being as recorded with no read, here or online only (#1423, `lookAt`):
 //   - as recorded: the index stands, and the file is written if the index
 //     moved ahead (Aleph stopped before writing it);
 //   - changed since, or never recorded (another Mac, a new Mac, a moved
@@ -52,13 +53,13 @@
 // computer leaves to it.
 
 import type { Database } from 'better-sqlite3'
-import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { settingsEqual, type WorkspaceSettings, now as clockNow } from '@aleph/shared'
 import { auditScope } from './audit.js'
 import { dirname, join } from 'node:path'
 import { hashText } from './org-file-state.js'
 import { quoteIdent } from './db/sql.js'
-import { mustHoldHome, readFolderFile, stampsOf } from './workspace-folder.js'
+import { mustHoldHome, readFolderFile, stampsOf, whereFileIs, type OrgFileStamp } from './workspace-folder.js'
 import {
   SETTINGS_DIR,
   readSettingsFileJson,
@@ -93,14 +94,26 @@ type CoverPositionRow = ImageRow<'y'>
 export interface FileRecord {
   sha256: string
   writtenAt: number
+  /** The file's size and time with the bytes the hash is of (#1423). A row from before they were kept has none, nor has a file that changed as it was read: the next open reads it. */
+  stamp?: OrgFileStamp
 }
 
 /** A file as a read found it. */
 export type Found<R> =
   | { kind: 'missing' }
   | { kind: 'unreadable'; error: unknown }
-  | { kind: 'read'; text: string; sha256: string; rows: R[] }
+  | { kind: 'read'; text: string; sha256: string; rows: R[]; stamp?: OrgFileStamp }
   | Away
+
+/** A file left unread, at the size and time of its record (#1423): the index holds what it says, and nobody asked whether its bytes are online only. */
+export interface Recorded {
+  kind: 'recorded'
+  sha256: string
+  stamp: OrgFileStamp
+}
+
+/** A file as an open found it: read, or left unread as recorded. */
+type Look<R> = Found<R> | Recorded
 
 /** A file a sync service keeps online only (#1400, #1399): it stands for the file, unread. The index's copy stands, its record stays, Aleph asks for it, and nothing writes over it until it is back. */
 interface Away {
@@ -117,13 +130,14 @@ export interface CopyRules {
 }
 
 /** A changed file a computer named, or one left to the computer that writes the files: the index's rows stand. */
-interface Held { kind: 'held'; sha256: string; named: boolean }
+interface Held { kind: 'held'; sha256: string; named: boolean; stamp?: OrgFileStamp }
 
 /** `found` as `rules` take it: held where a computer named it, or another computer writes the files. */
-function heldBy<R>(name: string, found: Found<R>, last: FileRecord | null, rules: CopyRules | undefined): Found<R> | Held {
+function heldBy<R>(name: string, found: Look<R>, last: FileRecord | null, rules: CopyRules | undefined): Look<R> | Held {
   if (rules === undefined || found.kind !== 'read' || found.sha256 === last?.sha256) return found
-  if (rules.named(name, found.sha256)) return { kind: 'held', sha256: found.sha256, named: true }
-  return rules.leave ? { kind: 'held', sha256: found.sha256, named: false } : found
+  const held = { kind: 'held', sha256: found.sha256, ...withStamp(found.stamp) } as const
+  if (rules.named(name, found.sha256)) return { ...held, named: true }
+  return rules.leave ? { ...held, named: false } : found
 }
 
 /** One of the three files, and the index's table it copies. */
@@ -249,8 +263,35 @@ const SETTINGS_COPY: Copy<SettingRow> = {
 
 // --- the files ----------------------------------------------------------------------
 
-/** A file's text and hash, before it is parsed. */
-export type FoundText = { kind: 'missing' } | { kind: 'unreadable'; error: unknown } | { kind: 'text'; text: string; sha256: string } | Away
+/** A file's text and hash, before it is parsed, with its size and time when they stood through the read. */
+export type FoundText = { kind: 'missing' } | { kind: 'unreadable'; error: unknown } | { kind: 'text'; text: string; sha256: string; stamp?: OrgFileStamp } | Away
+
+const withStamp = (stamp: OrgFileStamp | null | undefined): { stamp?: OrgFileStamp } => (stamp ? { stamp: { size: stamp.size, mtimeMs: stamp.mtimeMs } } : {})
+
+const sameStamp = (a: OrgFileStamp | undefined, b: OrgFileStamp | undefined): boolean => a?.size === b?.size && a?.mtimeMs === b?.mtimeMs
+
+/** `stamp`, taken before `bytes` bytes were read of `file`, when the file still stands so: one that changed meanwhile has no size and time to record beside what was read. */
+function stoodThrough(file: string, stamp: OrgFileStamp, bytes: number): OrgFileStamp | null {
+  try {
+    const now = statSync(file, { throwIfNoEntry: false })
+    return bytes === stamp.size && now?.size === stamp.size && now.mtimeMs === stamp.mtimeMs ? stamp : null
+  } catch {
+    // why: a file that won't say how it stands is recorded with no size and time, and the next open reads it.
+    return null
+  }
+}
+
+/** Whether the file `name` stands at the size and time of `record`: one `stat`, and no read. */
+export function asRecorded(folder: string, name: string, record: FileRecord | null | undefined): boolean {
+  if (record?.stamp === undefined) return false
+  const place = whereFileIs(join(folder, SETTINGS_DIR, name), record.stamp)
+  return place.kind === 'here' && place.asRecorded === true
+}
+
+/** The file `name` as an open looks at it (#1423): left unread at the size and time of `record`, whose hash it has then; else read (`readText`). */
+export function lookAt(folder: string, name: string, record: FileRecord | null | undefined): FoundText | Recorded {
+  return record?.stamp !== undefined && asRecorded(folder, name, record) ? { kind: 'recorded', sha256: record.sha256, stamp: record.stamp } : readText(folder, name)
+}
 
 /** The file `name` in `folder`'s `.aleph/`, as it is now. One a sync service keeps online only, its placeholder beside it (iCloud's on macOS 13, Nextcloud's, ownCloud's), is away with the service's code (#1400, #1942). */
 export function readText(folder: string, name: string): FoundText {
@@ -259,10 +300,12 @@ export function readText(folder: string, name: string): FoundText {
   if (read.kind === 'away') return { kind: 'away', code: read.code }
   if (read.kind !== 'read') return read
   const text = read.bytes.toString('utf8')
-  return { kind: 'text', text, sha256: hashText(text) }
+  return { kind: 'text', text, sha256: hashText(text), ...withStamp(stoodThrough(file, read.stamp, read.bytes.length)) }
 }
 
-function parsed<R>(copy: Copy<R>, found: FoundText, now: number): Found<R> {
+function parsed<R>(copy: Copy<R>, found: FoundText, now: number): Found<R>
+function parsed<R>(copy: Copy<R>, found: FoundText | Recorded, now: number): Look<R>
+function parsed<R>(copy: Copy<R>, found: FoundText | Recorded, now: number): Look<R> {
   if (found.kind !== 'text') return found
   let rows: R[] | null
   try {
@@ -272,7 +315,7 @@ function parsed<R>(copy: Copy<R>, found: FoundText, now: number): Found<R> {
     return { kind: 'unreadable', error }
   }
   if (rows === null) return { kind: 'unreadable', error: new Error('it holds another file’s shape') }
-  return { kind: 'read', text: found.text, sha256: found.sha256, rows }
+  return { kind: 'read', text: found.text, sha256: found.sha256, rows, ...withStamp(found.stamp) }
 }
 
 /** `copy`'s file in the workspace folder `folder`, as it is now. */
@@ -280,15 +323,17 @@ export function readCopy<R>(folder: string, copy: Copy<R>, now: number): Found<R
   return parsed(copy, readText(folder, copy.name), now)
 }
 
-/** `text` as the file `name` in `.aleph/`, through a temporary file renamed over it; refused where `folder` no longer holds `home.org` (#1694). */
-export function writeCopyText(folder: string, name: string, text: string): void {
+/** `text` as the file `name` in `.aleph/`, through a temporary file renamed over it; refused where `folder` no longer holds `home.org` (#1694). Its size and time, which the rename keeps: taken before it, they are of these bytes whatever is written over them next. */
+export function writeCopyText(folder: string, name: string, text: string): OrgFileStamp {
   mustHoldHome(folder)
   const path = join(folder, SETTINGS_DIR, name)
   mkdirSync(dirname(path), { recursive: true })
   const tmp = `${path}.${process.pid}.tmp`
   try {
     writeFileSync(tmp, text, 'utf8')
+    const { size, mtimeMs } = statSync(tmp)
     renameSync(tmp, path)
+    return { size, mtimeMs }
   } catch (err) {
     rmSync(tmp, { force: true })
     throw err
@@ -297,15 +342,22 @@ export function writeCopyText(folder: string, name: string, text: string): void 
 
 // --- the record ---------------------------------------------------------------------
 
-/** What `db` last wrote or read of each file, by name. */
+/** What `db` last wrote or read of each file, by name. Every column is asked for by `*`: an index another build made may lack the sizes and times. */
 export function readRecords(db: Database): Map<string, FileRecord> {
   try {
-    const rows = statement(db, 'SELECT name, sha256, written_at FROM aleph_file_state').all() as Array<{
+    const rows = statement(db, 'SELECT * FROM aleph_file_state').all() as Array<{
       name: string
       sha256: string
       written_at: number
+      size?: number | null
+      mtime_ms?: number | null
     }>
-    return new Map(rows.map(r => [r.name, { sha256: r.sha256, writtenAt: r.written_at }]))
+    return new Map(
+      rows.map(({ name, sha256, written_at: writtenAt, size, mtime_ms: mtimeMs }) => [
+        name,
+        { sha256, writtenAt, ...(typeof size === 'number' && typeof mtimeMs === 'number' ? { stamp: { size, mtimeMs } } : {}) },
+      ]),
+    )
   } catch (err) {
     // why: an index from before migration 11 has no record, which reads as nothing written; any other failure is printed, since every copy then reads as unknown.
     if (!(err instanceof Error && err.message.includes('no such table'))) console.error('[org] the record of the .aleph files could not be read:', err)
@@ -313,13 +365,24 @@ export function readRecords(db: Database): Map<string, FileRecord> {
   }
 }
 
-/** Record `sha256` as what this Mac last wrote or read of `name`. */
-export function recordFile(db: Database, name: string, sha256: string, now: number): void {
+/** Record `sha256` as what this Mac last wrote or read of `name`, at the size and time `stamp`: those of the bytes written or read, never of a file nobody read. Without one, the next open reads the file. */
+export function recordFile(db: Database, name: string, sha256: string, now: number, stamp?: OrgFileStamp | null): void {
   statement(
     db,
-    'INSERT INTO aleph_file_state (name, sha256, written_at) VALUES (?, ?, ?) ' +
-      'ON CONFLICT(name) DO UPDATE SET sha256 = excluded.sha256, written_at = excluded.written_at',
-  ).run(name, sha256, now)
+    'INSERT INTO aleph_file_state (name, sha256, written_at, size, mtime_ms) VALUES (?, ?, ?, ?, ?) ' +
+      'ON CONFLICT(name) DO UPDATE SET sha256 = excluded.sha256, written_at = excluded.written_at, size = excluded.size, mtime_ms = excluded.mtime_ms',
+  ).run(name, sha256, now, stamp?.size ?? null, stamp?.mtimeMs ?? null)
+}
+
+/**
+ * `found`, a file `last` says something of, recorded where that lacks it:
+ * another hash at `now`, or the hash recorded at another size and time, which
+ * keeps the time it was written (`FileRecord.writtenAt`). Nothing is written
+ * for a file as recorded.
+ */
+export function keepRecord(db: Database, name: string, last: FileRecord | null | undefined, found: { sha256: string; stamp?: OrgFileStamp }, now: number): void {
+  if (last?.sha256 !== found.sha256) recordFile(db, name, found.sha256, now, found.stamp)
+  else if (found.stamp !== undefined && !sameStamp(last.stamp, found.stamp)) recordFile(db, name, last.sha256, last.writtenAt, found.stamp)
 }
 
 /** Forget what this Mac knew of `name`: its next write replaces it. */
@@ -334,7 +397,7 @@ export function forgetFile(db: Database, name: string): void {
  * this Mac last wrote or read it, or was never recorded; then the file's. A
  * missing or unreadable file leaves the index's.
  */
-function reconciled<R>(index: readonly R[], last: FileRecord | null, found: Found<R> | Held): R[] {
+function reconciled<R>(index: readonly R[], last: FileRecord | null, found: Look<R> | Held): R[] {
   if (found.kind !== 'read' || found.sha256 === last?.sha256) return [...index]
   return [...found.rows]
 }
@@ -356,24 +419,21 @@ function replaceRows<R>(db: Database, copy: Copy<R>, rows: readonly R[]): void {
 
 /** The three files as an open found them. */
 export interface FoundCopies {
-  widths: Found<WidthRow>
-  covers: Found<CoverPositionRow>
-  settings: Found<SettingRow>
+  widths: Look<WidthRow>
+  covers: Look<CoverPositionRow>
+  settings: Look<SettingRow>
 }
 
-function eachCopy(found: FoundCopies, fn: <R>(copy: Copy<R>, found: Found<R>) => void): void {
+function eachCopy(found: FoundCopies, fn: <R>(copy: Copy<R>, found: Look<R>) => void): void {
   fn(WIDTHS, found.widths)
   fn(COVER_POSITIONS, found.covers)
   fn(SETTINGS_COPY, found.settings)
 }
 
-/** The three files in `folder`, read for an open; an unreadable one is logged. */
-export function readCopies(folder: string, now: number): FoundCopies {
-  const found: FoundCopies = {
-    widths: readCopy(folder, WIDTHS, now),
-    covers: readCopy(folder, COVER_POSITIONS, now),
-    settings: readCopy(folder, SETTINGS_COPY, now),
-  }
+/** The three files in `folder`, read for an open but for those as `records` has them; an unreadable one is logged. */
+export function readCopies(folder: string, now: number, records?: ReadonlyMap<string, FileRecord>): FoundCopies {
+  const look = <R>(copy: Copy<R>) => parsed(copy, lookAt(folder, copy.name, records?.get(copy.name)), now)
+  const found: FoundCopies = { widths: look(WIDTHS), covers: look(COVER_POSITIONS), settings: look(SETTINGS_COPY) }
   eachCopy(found, (copy, f) => {
     if (f.kind !== 'unreadable') return
     console.error(`[workspace] .aleph/${copy.name} could not be read; the index’s copy stands, and the next write replaces it:`, f.error)
@@ -396,7 +456,7 @@ export interface LocalCopies {
 /** The copies a rebuild seeds before its load: the old index's, as the open's rules leave them. */
 export function seedCopies(local: LocalCopies, found: FoundCopies, rules?: CopyRules): Pick<LocalCopies, 'positions' | 'assetWidths' | 'coverPositions' | 'settings'> {
   const last = (name: string) => local.records.get(name) ?? null
-  const held = <R>(copy: Copy<R>, f: Found<R>) => heldBy(copy.name, f, last(copy.name), rules)
+  const held = <R>(copy: Copy<R>, f: Look<R>) => heldBy(copy.name, f, last(copy.name), rules)
   return {
     positions: [...local.positions],
     assetWidths: reconciled(local.assetWidths, last(WIDTHS.name), held(WIDTHS, found.widths)),
@@ -409,10 +469,16 @@ export function seedCopies(local: LocalCopies, found: FoundCopies, rules?: CopyR
 export function reconcileKept(db: Database, found: FoundCopies, rules?: CopyRules): void {
   const records = readRecords(db)
   const last = (name: string) => records.get(name) ?? null
-  const take = <R>(copy: Copy<R>, f: Found<R>) => {
+  const take = <R>(copy: Copy<R>, f: Look<R>) => {
     replaceRows(db, copy, reconciled(copy.rows(db), last(copy.name), heldBy(copy.name, f, last(copy.name), rules)))
   }
   eachCopy(found, take)
+}
+
+/** What an open records of a file it read before it settles it: one another computer named, as read, and one as recorded, at the size and time it has now. */
+function keepFound<R>(db: Database, name: string, last: FileRecord | null, f: Look<R> | Held, now: number): void {
+  if (f.kind === 'held' && f.named) keepRecord(db, name, last, f, now)
+  if (f.kind === 'read' && f.sha256 === last?.sha256) keepRecord(db, name, last, f, now)
 }
 
 /**
@@ -421,7 +487,9 @@ export function reconcileKept(db: Database, found: FoundCopies, rules?: CopyRule
  * where the index's copy differs from it, and recorded. An unreadable file loses its
  * record and waits: the session's first write replaces it. A file a
  * computer named is recorded as read; with another computer writing the
- * files, none is written (EA13c).
+ * files, none is written (EA13c). One left unread as recorded is written as
+ * a session writes it (`writeCopy`), so it is read before the index's copy,
+ * moved ahead of it, goes over it, and a file away by now waits.
  */
 export function settleCopies(db: Database, folder: string, found: FoundCopies, now: number, rules?: CopyRules): void {
   try {
@@ -431,10 +499,17 @@ export function settleCopies(db: Database, folder: string, found: FoundCopies, n
     console.error('[workspace] the widths and covers’ places of blocks gone could not be dropped:', err)
   }
   const records = readRecords(db)
-  eachCopy(found, (copy, read) => {
+  eachCopy(found, (copy, looked) => {
     try {
-      const f = heldBy(copy.name, read, records.get(copy.name) ?? null, rules)
-      if (f.kind === 'held' && f.named) recordFile(db, copy.name, f.sha256, now)
+      const last = records.get(copy.name) ?? null
+      if (looked.kind === 'recorded') {
+        // Recorded into an index that lacks the record, a rebuilt one; written where the index's copy moved ahead of it.
+        keepRecord(db, copy.name, last, looked, now)
+        if (rules?.leave !== true) writeCopy(db, folder, copy, now, { named: (name, sha256) => rules?.named(name, sha256) === true, wrote: () => {} })
+        return
+      }
+      const f = heldBy(copy.name, looked, last, rules)
+      keepFound(db, copy.name, last, f, now)
       // A copy kept online only keeps its record, and waits (#1400).
       if (rules?.leave === true || f.kind === 'held' || f.kind === 'away') return
       if (f.kind === 'unreadable') {
@@ -444,13 +519,13 @@ export function settleCopies(db: Database, folder: string, found: FoundCopies, n
       const text = copy.render(copy.rows(db))
       if (f.kind === 'read' && f.text === text) {
         // A file already recorded at this text is left recorded as it is: the open writes nothing for it.
-        if (records.get(copy.name)?.sha256 !== f.sha256) recordFile(db, copy.name, f.sha256, now)
+        if (last?.sha256 !== f.sha256) recordFile(db, copy.name, f.sha256, now, f.stamp)
       } else if (f.kind === 'missing' && text === EMPTY) {
         // An empty copy with no file makes none.
         forgetFile(db, copy.name)
       } else {
-        writeCopyText(folder, copy.name, text)
-        recordFile(db, copy.name, hashText(text), now)
+        const stamp = writeCopyText(folder, copy.name, text)
+        recordFile(db, copy.name, hashText(text), now, stamp)
       }
     } catch (err) {
       console.error(`[workspace] .aleph/${copy.name} could not be written:`, err)
@@ -469,7 +544,7 @@ function namedRecord(
   role: { named(name: string, sha256: string): boolean } | undefined,
 ): FileRecord | null {
   if (raw.kind !== 'text' || raw.sha256 === last?.sha256 || role?.named(at.name, raw.sha256) !== true) return last
-  recordFile(db, at.name, raw.sha256, at.now)
+  recordFile(db, at.name, raw.sha256, at.now, raw.stamp)
   return { sha256: raw.sha256, writtenAt: at.now }
 }
 
@@ -503,7 +578,7 @@ function writeCopy<R>(
       replaceRows(db, copy, reconciled(index, last, found))
       text = copy.render(copy.rows(db))
       if (text === found.text) {
-        recordFile(db, copy.name, found.sha256, now)
+        recordFile(db, copy.name, found.sha256, now, found.stamp)
         role?.wrote(copy.name, found.sha256)
         return true
       }
@@ -513,8 +588,8 @@ function writeCopy<R>(
     } else if (found.kind === 'unreadable') {
       console.error(`[workspace] .aleph/${copy.name} could not be read; the index’s copy replaces it:`, found.error)
     }
-    writeCopyText(folder, copy.name, text)
-    recordFile(db, copy.name, hashText(text), now)
+    const stamp = writeCopyText(folder, copy.name, text)
+    recordFile(db, copy.name, hashText(text), now, stamp)
     role?.wrote(copy.name, hashText(text))
     return true
   } catch (err) {
@@ -633,7 +708,8 @@ export class WorkspaceCopies {
    * The settings' file checked now, as a window boots or takes focus (EA13c,
    * backlog #1403): an edit made in it by hand reaches the index as an open
    * takes it, on the computer that writes the files. The file is read only
-   * when its size or time moved since the last check. The index's settings
+   * when its size or time moved since the last check, or, at the first, is
+   * not the record's (#1423). The index's settings
    * before the check when it changed them; else null.
    */
   checkSettings(now: number = clockNow()): WorkspaceSettings | null {
@@ -643,6 +719,10 @@ export class WorkspaceCopies {
       const at = stampsOf(this.folder, [path]).get(path)
       const stamp = at === undefined ? 'missing' : `${String(at.size)}:${String(at.mtimeMs)}`
       if (stamp === this.settingsSeen) return null
+      if (at !== undefined && sameStamp(readRecords(this.db).get(SETTINGS_COPY.name)?.stamp, at)) {
+        this.settingsSeen = stamp
+        return null
+      }
       const found = readCopy(this.folder, SETTINGS_COPY, now)
       // A file kept online only keeps its size and time once it is back: the next check reads it again (#1399, #1400).
       this.settingsSeen = found.kind === 'away' ? null : stamp
@@ -661,7 +741,7 @@ export class WorkspaceCopies {
     const f = heldBy(name, found, last, role === undefined ? undefined : { named: (n, sha) => role.named(n, sha), leave: false })
     if (f.kind === 'held') {
       // Another computer's write (EA13c): recorded as read, its rows in the index by its log.
-      recordFile(this.db, name, f.sha256, now)
+      recordFile(this.db, name, f.sha256, now, f.stamp)
       return null
     }
     if (f.kind === 'missing' || f.kind === 'unreadable') {
@@ -670,10 +750,14 @@ export class WorkspaceCopies {
       this.heardLayout()
       return null
     }
-    if (f.kind !== 'read' || f.sha256 === last?.sha256) return null
+    if (f.kind !== 'read') return null
+    if (f.sha256 === last?.sha256) {
+      keepRecord(this.db, name, last, f, now)
+      return null
+    }
     const was = settingsOfRows(SETTINGS_COPY.rows(this.db))
     replaceRows(this.db, SETTINGS_COPY, f.rows)
-    recordFile(this.db, name, f.sha256, now)
+    recordFile(this.db, name, f.sha256, now, f.stamp)
     const rows = SETTINGS_COPY.rows(this.db)
     // The file's text is the index's: named as written. Else (keys Aleph doesn't know, another layout) the index's text is written a second later.
     if (SETTINGS_COPY.render(rows) === f.text) role?.wrote(name, f.sha256)
