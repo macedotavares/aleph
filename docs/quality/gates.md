@@ -761,4 +761,9 @@ full run (the count frozen), 16 when the file is linted alone, 21 when the
 violation, and can fail on a file whose frozen count it passes by one. So the
 full run is the authority: a hook that lints changed files for speed passes
 `--pass-on-unpruned-suppressions` (a smaller count than the frozen one is no
-failure) and leaves the verdict to the full run at `Stop` and in the ratchet.
+failure) and leaves the verdict to the full `pnpm lint`. No hook runs that full
+run: the Stop gate lints the changed files, and the ratchet only checks that
+the frozen list never grows. So a count that a fix left too high stays until
+someone runs `pnpm lint` and `pnpm lint:prune`, and until then the file can take
+one new violation of that rule unseen. Gates prunes when it works; a full run
+after each push is backlog #2138, waiting on the user's word.
