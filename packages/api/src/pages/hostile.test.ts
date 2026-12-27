@@ -172,6 +172,21 @@ describe('a stranger’s text on a page', () => {
     expect(plain.map((answer) => answer.status)).toEqual([404, 301, 404])
   })
 
+  it('leads nowhere from a key with anything around it', async () => {
+    const forms = [` ${ana.key}`, `${ana.key} `, `x${ana.key}`, `${ana.key}x`, `${ana.key}\r\nset-cookie: b`, `<b>${ana.key}`, ana.key.toUpperCase()]
+    const none = await get(`/@${PLAIN.toUpperCase()}/${PLAIN}`)
+    for (const form of forms) {
+      const answer = await get(`/@${encodeURIComponent(form)}/node-0`)
+      expect(answer.status, form).toBe(404)
+      expect(answer.page.shape, form).toEqual(none.page.shape)
+      expect(answer.page.text, form).not.toContain(ana.key)
+      expect(answer.headers.get('location'), form).toBeNull()
+      expect(answer.headers.get('set-cookie'), form).toBeNull()
+    }
+    // The key alone does lead on, so the forms above are refused for what stands around it.
+    expect((await get(`/@${ana.key}/node-0`)).status).toBe(302)
+  })
+
   it('can’t be the place an author says they moved to', () => {
     for (const movedTo of HOSTILE) {
       const release = () => signHandleRelease({ domain: 'aleph.example', author: ana.key, releasedAt: day(22), movedTo }, anaDesktop.seed, anaDesktop.proof)

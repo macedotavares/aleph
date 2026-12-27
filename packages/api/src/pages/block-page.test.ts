@@ -248,6 +248,22 @@ describe('an address with no node to show', () => {
     expect(page.body).toContain('<a href="/@bookstalls/shelf%0D%0Aset-cookie%3A%20a">Open the node</a>')
   })
 
+  it('leads from an author’s key to the node under the name of today', async () => {
+    // Bea's bookshops were claimed under one name and then renamed, and the key finds the later one.
+    const page = await expectState(`/@${bookshops.key}/shelf%0D%0Aset-cookie:%20a`, 302, 'This address leads to @bookstalls on aleph.example.')
+    expect(page.headers.get('location')).toBe('/@bookstalls/shelf%0D%0Aset-cookie%3A%20a')
+    expect(page.headers.get('set-cookie')).toBeNull()
+    expect(page.body).toContain('<a href="/@bookstalls/shelf%0D%0Aset-cookie%3A%20a">Open the node</a>')
+    expect(page.body).not.toContain(bookshops.key)
+  })
+
+  it('says there is no node for a key that holds no name here', async () => {
+    const unknown = 'c'.repeat(64)
+    const page = await expectState(`/@${unknown}/shelf`, 404, 'There’s no published node at this address.')
+    expect(page.body).not.toContain(unknown)
+    expect(page.headers.get('location')).toBeNull()
+  })
+
   it('says an author left, and where they went', async () => {
     const release = signHandleRelease(
       { domain: 'aleph.example', author: ana.key, releasedAt: day(22), movedTo: 'other.example' },
@@ -258,5 +274,8 @@ describe('an address with no node to show', () => {
     expect(left.ok).toBe(true)
     const page = await expectState('/@ana/shelf', 410, '@ana is no longer on aleph.example.')
     expect(page.body).toContain('They’ve moved to <a rel="noopener noreferrer nofollow ugc" href="https://other.example/">other.example</a>.')
+    // The author's key leads nowhere once their names are released.
+    const byKey = await expectState(`/@${ana.key}/shelf`, 404, 'There’s no published node at this address.')
+    expect(byKey.headers.get('location')).toBeNull()
   })
 })

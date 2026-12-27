@@ -29,6 +29,8 @@ export const renamed = (former: string, current: string, domain: string): string
 
 export const OPEN_NODE = 'Open the node'
 
+export const leadsTo = (current: string, domain: string): string => `This address leads to @${current} on ${domain}.`
+
 export const gone = (name: string, domain: string): string => `@${name} is no longer on ${domain}.`
 
 export const movedTo = (place: string | Html): Html => html`They’ve moved to ${place}.`

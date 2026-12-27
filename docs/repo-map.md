@@ -109,7 +109,7 @@ Showing 40 of 140, most imported first.
 
 ## packages/api
 
-Showing 15 of 64, most imported first.
+Showing 15 of 65, most imported first.
 
 - `accept` (const) packages/api/src/services/result.ts, 9 files
 - `ServiceResult` (type) packages/api/src/services/result.ts, 8 files
