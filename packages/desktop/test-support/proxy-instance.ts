@@ -12,6 +12,12 @@ import { startScratchInstance, type ScratchInstance, type ScratchOptions } from 
 /** Answers what goes on in place of `json`, the answer to a GET of `path`. */
 type Tamper = (path: string, json: unknown) => unknown
 
+/** An answer the proxy gives in place of the instance's, with its status. */
+export interface Replayed {
+  status: number
+  json: unknown
+}
+
 export interface ProxyInstance {
   domain: string
   origin: string
@@ -19,6 +25,12 @@ export interface ProxyInstance {
   counts: Map<string, number>
   /** Changes each JSON answer from now on, or null to pass them on as they are. */
   tamper: Tamper | null
+  /**
+   * Answers given for a path, without its query, in place of asking the
+   * instance, as an instance that still serves what it held back would. A test
+   * fills it with an answer it saw earlier.
+   */
+  replay: Map<string, Replayed>
   stop(): Promise<void>
 }
 
@@ -35,6 +47,11 @@ async function forward(request: IncomingMessage, response: ServerResponse, to: s
   const url = request.url ?? '/'
   const path = new URL(url, proxy.origin).pathname
   proxy.counts.set(path, (proxy.counts.get(path) ?? 0) + 1)
+  const replayed = proxy.replay.get(path)
+  if (replayed !== undefined) {
+    response.writeHead(replayed.status, { 'content-type': 'application/json' }).end(JSON.stringify(replayed.json))
+    return
+  }
   const answer = await fetch(`${to}${url}`, { redirect: 'manual', headers: { accept: request.headers.accept ?? '*/*' } })
   const type = answer.headers.get('content-type') ?? ''
   const location = answer.headers.get('location')
@@ -56,6 +73,7 @@ export async function startProxyInstance(instance: Pick<ScratchInstance, 'origin
     origin: `http://localhost:${port}`,
     counts: new Map(),
     tamper: null,
+    replay: new Map(),
     async stop(): Promise<void> {
       if (!server.listening) return
       const closed = once(server, 'close')

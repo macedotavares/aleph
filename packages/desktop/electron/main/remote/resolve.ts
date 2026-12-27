@@ -98,7 +98,7 @@ async function nameAt(clientOf: ClientOf, place: Place, id: string, handle: stri
   const removal = await askRemoval(client, signerOf(answer.value))
   if (removal === 'unreachable') return failed('unreachable', domain, handle)
   const verdict = checked(answer.value, { author, id, removals: removal === null ? [] : [removal] })
-  if (!verdict.ok) return failed(verdict.state === 'removed' ? 'withheld' : verdict.state, domain, handle)
+  if (!verdict.ok) return failed(verdict.state, domain, handle)
   return { domain, name: remoteName(answer.value.block.content) }
 }
 

@@ -33,6 +33,7 @@ afterAll(async () => {
 
 beforeEach(() => {
   front.tamper = null
+  front.replay.clear()
   front.counts.clear()
 })
 
@@ -117,6 +118,24 @@ describe('resolve', () => {
     expect(await resolved(rui.address(LIST))).toMatchObject({ ok: true, reference: moved })
     expect(await resolved(referenceAddress({ ...moved, domain: front.domain }))).toMatchObject({ ok: true, reference: moved })
     expect(await resolved(lia.address(lia.ids[0] ?? ''))).toMatchObject({ ok: false, failure: 'left', handle: 'lia-leaves' })
+  })
+
+  it('refuses a node signed by a computer its owner removed, which an instance still serves, as removed', async () => {
+    const lia = await publishAs(first, { handle: 'lia-removes', name: 'Lia Reis', rows: [{ content: 'Garden plans' }] })
+    const id = lia.ids[0] ?? ''
+    const path = `/v1/blocks/${lia.author}/${id}`
+    let served: unknown = null
+    front.tamper = (asked, json) => {
+      if (asked === path) served = json
+      return json
+    }
+    expect(await resolved(lia.address(id))).toMatchObject({ ok: true })
+    await lia.removeDevice()
+    // The scratch instance now holds the node back, so the proxy answers with what it served before the removal.
+    front.tamper = null
+    front.replay.set(path, { status: 200, json: served })
+
+    expect(await resolved(lia.address(id))).toEqual({ ok: false, failure: 'removed', domain: front.domain, handle: 'lia-removes' })
   })
 
   it('names a node with a hostile name on one line of 200 characters, and refuses a node of a megabyte', async () => {

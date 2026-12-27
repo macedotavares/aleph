@@ -94,6 +94,7 @@ export type RemoteFailure =
   | 'withheld'
   | 'left'
   | 'unchecked'
+  | 'removed'
   | 'newer'
   | 'too-large'
 
