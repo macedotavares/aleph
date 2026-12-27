@@ -161,6 +161,12 @@ describe('linkifyTextToHtml', () => {
   it('produces no link wrapping for plain text', () => {
     expect(linkifyTextToHtml('just plain text')).toBe('just plain text')
   })
+
+  it('marks an address of another person\'s node `data-remote`, so its pill takes a person\'s mark (docs/plans/n5-remote-nodes.md, 4.6)', () => {
+    const address = `http://localhost:4400/@${'d'.repeat(64)}/0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b`
+    expect(linkifyTextToHtml(`read ${address}`)).toContain(`data-href="${address}" data-site="localhost" data-remote=""`)
+    expect(linkifyTextToHtml('visit example.com today')).not.toContain('data-remote')
+  })
 })
 
 describe('normalizeAutoLinkUrl', () => {

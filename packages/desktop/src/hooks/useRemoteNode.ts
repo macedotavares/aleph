@@ -10,7 +10,7 @@
 // reading off, nothing is held or asked, and both hooks answer null.
 
 import { useCallback, useEffect, useSyncExternalStore } from 'react'
-import { parseRemoteRowId, remoteRowId, UNDER_PAGE, type RemoteHead, type RemoteReference, type RemoteUnder } from '@aleph/shared'
+import { parseRemoteRowId, referencesIn, remoteRowId, UNDER_PAGE, type RemoteHead, type RemoteReference, type RemoteUnder } from '@aleph/shared'
 import {
   headOf,
   headsSnapshot,
@@ -129,6 +129,28 @@ function useHeld<T>(reference: RemoteReference | null, take: (held: RemoteRefere
 /** The head of a reference a row shows, or null with reading off, with no reference or before the first answer. */
 export function useRemoteHead(reference: RemoteReference | null): RemoteHead | null {
   return useHeld(reference, takeHead, headOf)
+}
+
+/**
+ * Holds the head of every reference a row's text links to while the row's
+ * editor shows, so the stylesheet of names has each one's current name (D30).
+ * A text with no reference holds nothing and asks nothing.
+ */
+export function useRemoteHeadsIn(content: string): void {
+  const on = useReadingOn()
+  const keys = on ? referencesIn(content).map(remoteRowId).join('\n') : ''
+  useEffect(() => {
+    if (keys === '') return undefined
+    follow()
+    const releases: Array<() => void> = []
+    for (const key of keys.split('\n')) {
+      const held = parseRemoteRowId(key)
+      if (held !== null) releases.push(takeHead(held))
+    }
+    return () => {
+      for (const release of releases) release()
+    }
+  }, [keys])
 }
 
 /** The rows under a node as far as asked, and the ask for the next page. */

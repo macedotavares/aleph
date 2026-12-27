@@ -9,6 +9,7 @@ import { keptPagesOf, openUrl } from '../lib/ipc.js'
 import { showToast } from '../lib/toast.js'
 import { MENU } from '../lib/remote-words.js'
 import { useReadAsNode, useReadsAsNode } from './useReadAsNode.js'
+import { useRemoteLink, type RemoteLink } from './useRemoteLink.js'
 import { removableLink, useRemoveLink } from './useRemoveLink.js'
 import type { WebLinkPill } from './useWebLinkPill.js'
 
@@ -41,6 +42,72 @@ interface MenuLink {
 /** One entry of the menu, as `BlockMenu` takes them (`linkItems`). */
 const entry = (label: string, onSelect: () => void) => ({ label, onSelect })
 
+/** Open link and Copy address, the group's first two entries, a reference's too. */
+const openAndCopy = (url: string) => [
+  // The page itself, in the browser: a kept page's Archived at too (your Inbox of 2026-11-17).
+  entry('Open link', () => void openUrl(url)),
+  // The address itself; Copy link, further down, is the node's own aleph:// link.
+  entry('Copy address', () => void navigator.clipboard.writeText(url).then(() => showToast('Address copied'))),
+]
+
+/**
+ * Keep page…, or once the address has a kept page, Show page or Hide page
+ * where the surface has a place for it, Open page and Keep today's version….
+ */
+function keptItems(kept: KeptPageRef[], inPlace: WebLinkMenuArgs['inPlace'], keep: () => void, openPage: (id: string) => void) {
+  if (kept.length === 0) return [entry('Keep page…', keep)]
+  const newest = present(kept[0]).id
+  const items = []
+  // The kept page, in place under the row, as a link to a node's Alt+click shows it.
+  if (inPlace !== undefined) {
+    items.push(
+      entry(inPlace.shownPage === newest ? 'Hide page' : 'Show page', () => {
+        inPlace.toggle(newest)
+      }),
+    )
+  }
+  items.push(
+    entry('Open page', () => {
+      openPage(newest)
+    }),
+    entry('Keep today’s version…', keep),
+  )
+  return items
+}
+
+/**
+ * A reference's group, while reading is on (docs/plans/n5-remote-nodes.md,
+ * 4.6), in the toolbar's order: Open link, Copy address, Show node or Hide
+ * node where the surface has a portal, Check for changes, Update name while
+ * the file's name differs from the node's, and Remove link.
+ */
+function remoteItems(
+  url: string,
+  remote: RemoteLink,
+  inPlace: WebLinkMenuArgs['inPlace'],
+  unlinkable: HTMLElement | null,
+  removeLink: (pill: HTMLElement) => Promise<void>,
+): Array<{ label: string; onSelect: () => void }> {
+  const items = openAndCopy(url)
+  if (inPlace !== undefined) {
+    items.push(
+      entry(inPlace.shownPage === remote.rowId ? MENU.hide : MENU.show, () => {
+        inPlace.toggle(remote.rowId)
+      }),
+    )
+  }
+  items.push(entry(MENU.check, remote.check))
+  if (remote.newName !== null) items.push(entry(MENU.updateName, () => void remote.updateName()))
+  if (removableLink(unlinkable)) items.push(entry(MENU.remove, () => void removeLink(unlinkable)))
+  return items
+}
+
+/** The reference the menu's link is, while reading is on; the file's name is read from the pill pressed, or the line's one link. */
+function useMenuRemote(divRef: RefObject<HTMLElement | null>, blockId: string, pressed: MenuLink | null): RemoteLink | null {
+  const pill = pressed === null ? null : (pressed.pill ?? divRef.current?.querySelector<HTMLElement>(PILL) ?? null)
+  return useRemoteLink(divRef, blockId, pressed?.url ?? null, pill)
+}
+
 /**
  * The group (your Inbox of 2026-11-17), for the pill pressed or the line
  * whose whole text is one link (docs/plans/web-link-pill.md): Open link, in
@@ -52,6 +119,7 @@ const entry = (label: string, onSelect: () => void) => ({ label, onSelect })
  * and address in one panel, an empty label going back to the address.
  * With reading on, a page address, or a reference whose instance has no yes
  * yet, adds Read as a node, as the toolbar does (docs/plans/n5-remote-nodes.md, 4.1).
+ * A reference whose instance has a yes takes a group of its own (`remoteItems`).
  */
 export function useWebLinkMenu({ divRef, blockId, soleLink, keepLink, editLink, preview, inPlace }: WebLinkMenuArgs) {
   const [pressed, setPressed] = useState<MenuLink | null>(null)
@@ -59,6 +127,7 @@ export function useWebLinkMenu({ divRef, blockId, soleLink, keepLink, editLink, 
   const { jumpToBlock } = useNavigationContext()
   const readAsNode = useReadAsNode(divRef, blockId)
   const readsAsNode = useReadsAsNode(pressed?.url ?? null)
+  const remote = useMenuRemote(divRef, blockId, pressed)
 
   /** Reads the link under the press, its kept pages with it, then opens the menu. */
   const readLink = useCallback(
@@ -89,30 +158,11 @@ export function useWebLinkMenu({ divRef, blockId, soleLink, keepLink, editLink, 
   }
   // Read only while the menu is open on a web link.
   const unlinkable = pillNow()
+  if (remote !== null) return { readLink, linkItems: remoteItems(url, remote, inPlace, unlinkable, removeLink) }
   const shown = preview?.of(url) ?? null
-  const linkItems = [
-    // The page itself, in the browser: a kept page's Archived at too (your Inbox of 2026-11-17).
-    entry('Open link', () => void openUrl(url)),
-    // The address itself; Copy link, further down, is the node's own aleph:// link.
-    entry('Copy address', () => void navigator.clipboard.writeText(url).then(() => showToast('Address copied'))),
-  ]
+  const linkItems = openAndCopy(url)
   if (readsAsNode) linkItems.push(entry(MENU.read, () => void readAsNode(url)))
-  if (kept.length === 0) linkItems.push(entry('Keep page…', keep))
-  else {
-    const newest = present(kept[0]).id
-    // The kept page, in place under the row, as a link to a node's Alt+click shows it.
-    if (inPlace !== undefined) {
-      linkItems.push(
-        entry(inPlace.shownPage === newest ? 'Hide page' : 'Show page', () => {
-          inPlace.toggle(newest)
-        }),
-      )
-    }
-    linkItems.push(
-      entry('Open page', () => void jumpToBlock(newest, 'link')),
-      entry('Keep today’s version…', keep),
-    )
-  }
+  linkItems.push(...keptItems(kept, inPlace, keep, (id) => void jumpToBlock(id, 'link')))
   if (shown !== null) linkItems.push(entry(shown === 'show' ? 'Show preview' : 'Remove preview', () => preview?.switchOf(url)))
   linkItems.push(
     entry('Edit link…', () => {

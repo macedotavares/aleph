@@ -12,6 +12,7 @@ import {
   parseRemoteRowId,
   parseTypedReference,
   referenceAddress,
+  referencesIn,
   remoteContent,
   remoteName,
   remoteRowId,
@@ -180,6 +181,25 @@ describe('Update name', () => {
 
   it('names an address typed bare', () => {
     expect(withReferenceName(ADDRESS, REFERENCE, 'Books of 2026')).toBe(link('Books of 2026'))
+  })
+})
+
+describe('the references in a row', () => {
+  const link = (name: string) => formatOrgWebLink(ADDRESS, name)
+  const other: RemoteReference = { domain: 'other.example', author: OTHER_KEY, id: ID }
+
+  it('lists each reference once, in the order written, a bare address with them', () => {
+    const content = `${link('Reading list')}, ${formatOrgWebLink(referenceAddress(other), 'Bea’s notes')} and ${ADDRESS} again`
+    expect(referencesIn(content)).toEqual([REFERENCE, other])
+  })
+
+  it('lists none for a page address, a web link of another kind or a text with no link', () => {
+    expect(referencesIn(`[[${PAGE}][Ana’s list]] and [[https://example.com/@ana][elsewhere]]`)).toEqual([])
+    expect(referencesIn('a reading list for the summer')).toEqual([])
+  })
+
+  it('leaves out a reference inside a formula', () => {
+    expect(referencesIn(`{=LEN("${ADDRESS}")}`)).toEqual([])
   })
 })
 

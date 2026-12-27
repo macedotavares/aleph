@@ -9,12 +9,13 @@ import { useRef } from 'react'
 import { DataVersionProvider } from '../contexts/DataVersion.js'
 import { KeepPagePanel, WebLinkOverlays, webLinkOverlaysOpen } from '../components/WebLinkPillSlots.js'
 import { useWebLinkPill } from './useWebLinkPill.js'
-import { referenceAddress, type RemoteResolved } from '@aleph/shared'
+import { present, referenceAddress, remoteRowId, type RemoteHead, type RemoteReference, type RemoteResolved } from '@aleph/shared'
 
-const { jumpToBlock, keptPagesOf, reading, resolveRemote, showToast, updateBlock } = vi.hoisted(() => ({
+const { jumpToBlock, keptPagesOf, reading, remoteHead, resolveRemote, showToast, updateBlock } = vi.hoisted(() => ({
   jumpToBlock: vi.fn(() => Promise.resolve(true)),
   keptPagesOf: vi.fn<(url: string) => Promise<Array<{ id: string; title: string }>>>(() => Promise.resolve([])),
   reading: { on: false },
+  remoteHead: vi.fn<(reference: RemoteReference, fresh?: boolean) => Promise<RemoteHead>>(() => new Promise(() => {})),
   resolveRemote: vi.fn<(text: string) => Promise<RemoteResolved>>(),
   showToast: vi.fn(),
   updateBlock: vi.fn(() => Promise.resolve(null)),
@@ -35,7 +36,7 @@ vi.mock('../services/published-data-service.js', () => ({
     remoteView: () => ({ on: reading.on, instances: {} }),
     subscribeRemote: () => () => {},
     onRemoteChanged: () => () => {},
-    remoteHead: vi.fn(() => new Promise(() => {})),
+    remoteHead,
     resolveRemote,
   },
 }))
@@ -119,6 +120,8 @@ const settle = () => act(() => new Promise<void>((done) => setTimeout(done, 0)))
 
 beforeEach(() => {
   reading.on = false
+  remoteHead.mockReset()
+  remoteHead.mockImplementation(() => new Promise(() => {}))
   resolveRemote.mockReset()
   showToast.mockClear()
   updateBlock.mockClear()
@@ -286,5 +289,131 @@ describe('Read as a node on the toolbar (docs/plans/n5-remote-nodes.md, 4.1)', (
     expect(showToast).toHaveBeenCalledWith('Couldn’t read that address as a node: pub.example.org didn’t answer.', [], { failed: true })
     expect(updateBlock).not.toHaveBeenCalled()
     expect(editor.querySelector('.web-link')?.getAttribute('data-href')).toBe(PAGE)
+  })
+})
+
+describe("the toolbar of a reference to another person's node (docs/plans/n5-remote-nodes.md, 4.6)", () => {
+  const ID = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b'
+  const reference: RemoteReference = { domain: 'pub.example.org', author: 'e'.repeat(64), id: ID }
+  const author = { handle: 'ana', name: 'Ana Lima', domain: 'pub.example.org' }
+  const row = { id: ID, content: 'Reading list', note: null, task: null, tags: [], moreTags: 0, icon: null, rows: 12, fields: 0 }
+  /** Ana's list as the main process answers it, read a minute ago unless said otherwise. */
+  const headOf = (name: string, readAt = Date.now() - 60_000, of = reference): RemoteHead => ({
+    reference: of,
+    state: 'shown',
+    row: { ...row, content: name },
+    name,
+    author,
+    readAt,
+  })
+  const names = () => [...(toolbar()?.querySelectorAll('button') ?? [])].map((b) => b.getAttribute('aria-label'))
+  const pressButton = (name: string) => {
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(name, 'u') }))
+  }
+
+  /** The editor with its web link pointing at Ana's list, its label `the site`, pressed so its toolbar shows. */
+  async function pressReference(options: Options = {}, of = reference) {
+    const mounted = mount(options)
+    mounted.pill.dataset['href'] = referenceAddress(of)
+    mounted.pill.dataset['remote'] = ''
+    fireEvent.mouseDown(mounted.pill, { button: 0, detail: 1 })
+    await settle()
+    return mounted
+  }
+  const inPlace = (shownPage: string | null = null) => ({ shownPage, toggle: vi.fn(), open: vi.fn() })
+
+  it("holds a reference's entries in their order, Update name left out while the names agree", async () => {
+    reading.on = true
+    remoteHead.mockResolvedValue(headOf('the site'))
+    await pressReference({ inPlace: inPlace() })
+    expect(names()).toEqual(['Open link', 'Copy address', 'Show node', 'Check for changes', 'Remove link'])
+  })
+
+  it("Show node and Hide node switch the row's portal with the node's row id, and a title offers neither", async () => {
+    reading.on = true
+    remoteHead.mockResolvedValue(headOf('the site'))
+    const shown = inPlace(remoteRowId(reference))
+    await pressReference({ inPlace: shown })
+    expect(names()).toContain('Hide node')
+    pressButton('Hide node')
+    expect(shown.toggle).toHaveBeenCalledWith(remoteRowId(reference))
+    cleanup()
+    await pressReference()
+    expect(names()).toEqual(['Open link', 'Copy address', 'Check for changes', 'Remove link'])
+  })
+
+  it("offers Update name while the node's name differs from the file's, and writes it as one write of the row", async () => {
+    reading.on = true
+    remoteHead.mockResolvedValue(headOf('Books of 2026'))
+    const { editor } = await pressReference({ inPlace: inPlace() })
+    expect(names()).toEqual(['Open link', 'Copy address', 'Show node', 'Check for changes', 'Update name', 'Remove link'])
+    pressButton('Update name')
+    await settle()
+    expect(updateBlock).toHaveBeenCalledTimes(1)
+    expect((updateBlock.mock.calls[0] as unknown[])[1]).toContain(`see [[${referenceAddress(reference)}][Books of 2026]] now`)
+    expect(editor.querySelector('.web-link-label')?.textContent).toBe('Books of 2026')
+  })
+
+  it("keeps a web link's toolbar while reading is off, and for an instance with no yes, with Read as a node", async () => {
+    remoteHead.mockResolvedValue(headOf('Books of 2026'))
+    await pressReference()
+    expect(names()).toContain('Edit link')
+    expect(names()).not.toContain('Check for changes')
+    cleanup()
+    reading.on = true
+    remoteHead.mockResolvedValue({ reference, state: 'not-allowed', row: null, name: null, author: null, readAt: null })
+    await pressReference()
+    expect(names()).toContain('Edit link')
+    expect(names()).toContain('Read as a node')
+    expect(names()).not.toContain('Check for changes')
+  })
+
+  it('Alt+press shows the node in place, as Show node does, and reads no kept page', async () => {
+    reading.on = true
+    remoteHead.mockResolvedValue(headOf('the site'))
+    const place = inPlace()
+    const { pill } = mount({ inPlace: place })
+    pill.dataset['href'] = referenceAddress(reference)
+    // The row's editor holds the head while it shows; here the first press's toolbar does.
+    fireEvent.mouseDown(pill, { button: 0, detail: 1 })
+    await settle()
+    fireEvent.mouseDown(pill, { button: 0, detail: 1, altKey: true })
+    expect(place.toggle).toHaveBeenCalledWith(remoteRowId(reference))
+    expect(keptPagesOf).not.toHaveBeenCalledWith(referenceAddress(reference))
+  })
+
+  it('Check for changes waits for its read, then says whether the node changed, and a second press reads nothing', async () => {
+    reading.on = true
+    const before = headOf('the site', Date.now() - 10 * 60_000)
+    remoteHead.mockResolvedValue(before)
+    await pressReference()
+    // The read starts with the copy held, and lands a moment later with the same text.
+    remoteHead.mockResolvedValueOnce(before).mockResolvedValue({ ...before, readAt: Date.now() })
+    pressButton('Check for changes')
+    await act(() => new Promise<void>((done) => setTimeout(done, 400)))
+    expect(remoteHead).toHaveBeenCalledWith(reference, true)
+    expect(showToast).toHaveBeenLastCalledWith(expect.stringMatching(/^No changes since /u))
+
+    // A second press right after reads nothing.
+    remoteHead.mockClear()
+    fireEvent.mouseDown(present(screen.getByTestId('editor').querySelector<HTMLElement>('.web-link')), { button: 0, detail: 1 })
+    await settle()
+    pressButton('Check for changes')
+    await settle()
+    expect(remoteHead).not.toHaveBeenCalledWith(reference, true)
+    expect(showToast).toHaveBeenLastCalledWith('Aleph checked this node a moment ago')
+  })
+
+  it("Check for changes says the author's changes were read when the node changed", async () => {
+    reading.on = true
+    // Another of Ana's nodes, so the last case's press holds nothing back.
+    const books = { ...reference, id: '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a6c' }
+    const before = headOf('the site', Date.now() - 10 * 60_000, books)
+    remoteHead.mockResolvedValue(before)
+    await pressReference({}, books)
+    remoteHead.mockResolvedValueOnce(before).mockResolvedValue(headOf('Books of 2026', Date.now(), books))
+    pressButton('Check for changes')
+    await act(() => new Promise<void>((done) => setTimeout(done, 400)))
+    expect(showToast).toHaveBeenLastCalledWith('Read Ana Lima’s changes')
   })
 })

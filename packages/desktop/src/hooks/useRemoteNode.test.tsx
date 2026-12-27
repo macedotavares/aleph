@@ -139,3 +139,39 @@ describe('a row that shows a reference', () => {
     expect(view.result.current?.under?.rows).toHaveLength(250)
   })
 })
+
+describe("a row's editor holding the references in its text (docs/plans/n5-remote-nodes.md, D29)", () => {
+  const NOTES: RemoteReference = { ...LIST, id: '019b0000-0000-7000-8000-000000000002' }
+  const link = (reference: RemoteReference, name: string) => `[[https://${reference.domain}/@${reference.author}/${reference.id}][${name}]]`
+
+  it('asks nothing for a text with no reference, or with reading off', async () => {
+    const { useRemoteHeadsIn, useRemoteHeads } = await load()
+    renderHook(() => {
+      useRemoteHeadsIn('a reading list for the summer, [[https://example.com/books][books]]')
+    })
+    await settle()
+    expect(heads).toBe(0)
+    on = false
+    vi.resetModules()
+    const off = await load()
+    renderHook(() => {
+      off.useRemoteHeadsIn(link(LIST, 'Reading list'))
+    })
+    await settle()
+    expect(heads).toBe(0)
+    expect(renderHook(() => useRemoteHeads()).result.current).toEqual([])
+  })
+
+  it('holds the head of each reference while the editor shows, and lets go as it leaves', async () => {
+    const { useRemoteHeadsIn, useRemoteHeads } = await load()
+    const row = renderHook(() => {
+      useRemoteHeadsIn(`${link(LIST, 'Reading list')} beside ${link(NOTES, 'Notes')} and ${link(LIST, 'the list again')}`)
+    })
+    const all = renderHook(() => useRemoteHeads())
+    await settle()
+    expect(heads).toBe(2)
+    expect(all.result.current.map((head) => head.reference.id).sort()).toEqual([LIST.id, NOTES.id])
+    row.unmount()
+    expect(all.result.current).toEqual([])
+  })
+})

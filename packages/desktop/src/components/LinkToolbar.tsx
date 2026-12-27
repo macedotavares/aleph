@@ -87,13 +87,7 @@ export function LinkToolbar({
   const itsOwnPage = kept.some((p) => p.id === onPage)
   return (
     <FloatingToolbar anchor={anchor} label="Link" onGone={onDone}>
-      <ToolbarButton icon="open" name="Open link" keys={AUTO_LINK_HINT.replace(/ to open$/u, '')} action="link.open" onRun={press(() => void openUrl(url))} />
-      <ToolbarButton
-        icon="copy"
-        name="Copy address"
-        action="link.copy"
-        onRun={press(() => void navigator.clipboard.writeText(url).then(() => showToast('Address copied')))}
-      />
+      <OpenAndCopy url={url} press={press} />
       <ReadAsNodeButton url={url} onRun={press(onRead)} />
       {itsOwnPage ? null : newest === undefined ? (
         <ToolbarButton
@@ -131,7 +125,22 @@ export function LinkToolbar({
   )
 }
 
+/** Open link and Copy address, the first two buttons of every web link's toolbar, a reference's too. */
+export function OpenAndCopy({ url, press }: { url: string; press: (act: () => void) => () => void }) {
+  return (
+    <>
+      <ToolbarButton icon="open" name="Open link" keys={AUTO_LINK_HINT.replace(/ to open$/u, '')} action="link.open" onRun={press(() => void openUrl(url))} />
+      <ToolbarButton
+        icon="copy"
+        name="Copy address"
+        action="link.copy"
+        onRun={press(() => void navigator.clipboard.writeText(url).then(() => showToast('Address copied')))}
+      />
+    </>
+  )
+}
+
 /** Read as a node, on a link whose address may name another person's node; nothing on any other. */
 function ReadAsNodeButton({ url, onRun }: { url: string; onRun: () => void }) {
-  return useReadsAsNode(url) ? <ToolbarButton icon="person" name={MENU.read} action="link.read" onRun={onRun} /> : null
+  return useReadsAsNode(url) ? <ToolbarButton icon="person_circle" name={MENU.read} action="link.read" onRun={onRun} /> : null
 }

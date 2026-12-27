@@ -134,6 +134,23 @@ export function withReferenceName(content: string, reference: RemoteReference, n
   })
 }
 
+/**
+ * The references a row's text links to, each once, in the order first written,
+ * so the row can ask for each one's head (docs/plans/n5-remote-nodes.md, 4.6).
+ * A text with no `/@` in it answers none at once, which is all a row with no
+ * reference pays.
+ */
+export function referencesIn(content: string): RemoteReference[] {
+  if (!content.includes('/@')) return []
+  const found = new Map<string, RemoteReference>()
+  withWebLinks(content, (href) => {
+    const reference = parseReferenceAddress(href)
+    if (reference !== null && !found.has(remoteRowId(reference))) found.set(remoteRowId(reference), reference)
+    return null
+  })
+  return [...found.values()]
+}
+
 // --- the author's text -------------------------------------------------------
 
 /** Line breaks and tabs, each of which becomes a space, so the words on either side stay apart. */

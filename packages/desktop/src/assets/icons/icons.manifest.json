@@ -58,6 +58,11 @@
         "regular"
       ]
     },
+    "arrow_sync": {
+      "16": [
+        "regular"
+      ]
+    },
     "arrow_undo": {
       "16": [
         "regular"
@@ -395,6 +400,9 @@
       ]
     },
     "person_circle": {
+      "16": [
+        "regular"
+      ],
       "20": [
         "regular"
       ]
@@ -405,6 +413,11 @@
       ]
     },
     "re_order_dots_vertical": {
+      "16": [
+        "regular"
+      ]
+    },
+    "rename": {
       "16": [
         "regular"
       ]

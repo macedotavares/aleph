@@ -17,6 +17,7 @@ import { closingOfLabel,
   formatOrgFileLink,
   hasFigure,
   linkPieces,
+  parseReferenceAddress,
   previewSiteOf,
   webLinkBounds,
   LinkScan,
@@ -291,11 +292,14 @@ function webLinkHint(href: string): string {
  * piece the caret steps over, as a link to a node is, its label set in Edit
  * link's panel; its address for a Cmd+click and the toolbar; its site, by
  * which the site-icons stylesheet draws the site's icon before the label
- * (`lib/site-icons.ts`), a globe until then.
+ * (`lib/site-icons.ts`), a globe until then. A reference to another
+ * person's node is marked `data-remote`, by which a person's mark takes the
+ * icon's place while reading is on (docs/plans/n5-remote-nodes.md, 4.6).
  */
 function webPillAttrs(href: string): string {
   const site = previewSiteOf(href)
-  return `contenteditable="false" data-href="${escapeHtml(href)}"${site === null ? '' : ` data-site="${escapeHtml(site)}"`} title="${escapeHtml(webLinkHint(href))}"`
+  const remote = parseReferenceAddress(href) === null ? '' : ' data-remote=""'
+  return `contenteditable="false" data-href="${escapeHtml(href)}"${site === null ? '' : ` data-site="${escapeHtml(site)}"`}${remote} title="${escapeHtml(webLinkHint(href))}"`
 }
 
 /**
