@@ -311,3 +311,51 @@ describe('mergeOrg, the paths the cases above leave', () => {
     expect(mergeSequence(['a', 'b', 'c', 'd'], ['a', 'd'], ['a', 'b', 'c', 'x', 'd'])).toEqual(['a', 'x', 'd'])
   })
 })
+
+describe('mergeOrg, a heading typed outside that Aleph named since the base (backlog #2085)', () => {
+  // Typed in another app with no id; Aleph read it and gave it an id that no save has written yet.
+  const small = (...blocks: string[]) => `* Root\n${drawer('root')}${blocks.join('')}`
+  const named = (title: string, id: string, body = '') => `** ${title}\n${drawer(id)}${body}`
+  const base = small('** Buy mil\n', '** Water the plants\n')
+  const ours = small(named('Buy mil', 'given-1'), named('Water the plants', 'given-2'))
+
+  it('keeps one row when the file renames it, at its place', () => {
+    const out = merge(base, ours, small('** Buy milk\n', '** Water the plants\n'))
+    expect(out.text).toBe(small('** Buy milk\n', named('Water the plants', 'given-2')))
+    expect(out.conflicts).toEqual([])
+  })
+
+  it('keeps one row, with the id Aleph gave it, when the file adds a note or a child under it', () => {
+    expect(merge(base, ours, small('** Buy mil\nThe oat one.\n', '** Water the plants\n')).text).toBe(
+      small(named('Buy mil', 'given-1', 'The oat one.\n'), named('Water the plants', 'given-2')),
+    )
+    expect(merge(base, ours, small('** Buy mil\n*** Semi-skimmed\n', '** Water the plants\n')).text).toBe(
+      small(named('Buy mil', 'given-1', '*** Semi-skimmed\n'), named('Water the plants', 'given-2')),
+    )
+  })
+
+  it('pairs two headings of the same words in order', () => {
+    const twins = small('** Buy mil\n', '** Buy mil\n')
+    const out = merge(twins, small(named('Buy mil', 'given-1'), named('Buy mil', 'given-2')), small('** Buy mil\n', '** Buy milk\n'))
+    expect(out.text).toBe(small(named('Buy mil', 'given-1'), '** Buy milk\n'))
+  })
+
+  it('keeps a row typed in Aleph with the same words as a new row', () => {
+    const typed = small(named('Buy mil', 'given-1'), named('Buy mil', 'typed-in-aleph'), named('Water the plants', 'given-2'))
+    expect(merge(base, typed, base).text).toBe(typed)
+  })
+
+  it('keeps Aleph’s lines and the file’s beside them as a copy when both changed its note', () => {
+    const out = mergeOrg(
+      base,
+      ours.replace(drawer('given-1'), `${drawer('given-1')}Typed in Aleph.\n`),
+      small('** Buy mil\nTyped in Emacs.\n', '** Water the plants\n'),
+      {
+        newId: () => 'copy-1',
+        conflictNote: 'Changed outside Aleph at 14:03; Aleph’s edit kept above',
+      },
+    )
+    expect(out.conflicts).toEqual(['given-1'])
+    expect(out.text).toContain(`** Buy mil\n${drawer('given-1')}Typed in Aleph.\n** Buy mil\n${drawer('copy-1')}Typed in Emacs.\n*** Changed outside Aleph`)
+  })
+})

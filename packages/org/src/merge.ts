@@ -9,7 +9,12 @@
 // heading without the stars, its drawer, its note) and its list of children.
 // A heading with no id is a block too, known by its parent and its text: a
 // bare placement line by the node it names, any other by its words, which
-// only an edit outside Aleph writes. Per block:
+// only an edit outside Aleph writes. Such a heading that Aleph has read and
+// given an id its save hasn't written yet is one block on all three sides:
+// Aleph's text names it by that id, and it takes the base's key, by its
+// parent and its words, one to one; the files' lines of it are read as the
+// save would write them, so the id and the times count as no edit (backlog
+// #2085). Per block:
 //
 // - its own lines changed on one side: that side's;
 // - changed on both sides to the same lines: those;
@@ -29,7 +34,7 @@
 // Stars are written from the merged tree's depth, so a moved block takes
 // its new level.
 
-import { DRAWER_ID, drawerId, headingLevel } from './drawer-id.js'
+import { DRAWER_ID, PLANNING, drawerId, headingLevel } from './drawer-id.js'
 import { parsePlacementLine } from './links.js'
 import { present } from '@aleph/shared'
 
@@ -46,6 +51,8 @@ interface Node {
 interface Tree {
   nodes: Map<string, Node>
   parent: Map<string, string>
+  /** Every id the text's drawers hold. */
+  ids: Set<string>
   /** Whether the text ended with a newline. */
   newline: boolean
 }
@@ -82,12 +89,24 @@ function uniqueKey(nodes: ReadonlyMap<string, Node>, key: string): string {
   return `${key}#${n}`
 }
 
-function parseTree(text: string): Tree {
+/** The key a heading with an id takes in place of its id, or null for its id (`namedSince`). */
+type KeyOf = (id: string, rest: string, parentKey: string, nodes: ReadonlyMap<string, Node>) => string | null
+
+/** A heading's key and node: under the key `keyOf` gives in place of its id, or its id, or its words. */
+function headingNode(nodes: Map<string, Node>, at: { id: string | null; rest: string; parentKey: string }, keyOf?: KeyOf): [string, Node] {
+  const { id, rest, parentKey } = at
+  const given = id !== null && keyOf !== undefined ? keyOf(id, rest, parentKey, nodes) : null
+  const key = given ?? uniqueKey(nodes, id ?? textKey(rest, parentKey))
+  return [key, { own: [rest], id: id !== null && (key === id || given !== null) ? id : null, children: [] }]
+}
+
+function parseTree(text: string, keyOf?: KeyOf): Tree {
   const newline = text.endsWith('\n')
   const lines = text.split('\n')
   if (newline) lines.pop()
   const nodes = new Map<string, Node>()
   const parent = new Map<string, string>()
+  const ids = new Set<string>()
   nodes.set(ROOT, { own: [], id: null, children: [] })
   const stack: Array<{ level: number; key: string }> = []
   let cur = present(nodes.get(ROOT))
@@ -102,14 +121,102 @@ function parseTree(text: string): Tree {
     const parentKey = stack.length > 0 ? present(stack[stack.length - 1]).key : ROOT
     const rest = line.slice(level)
     const id = drawerId(lines, i + 1)
-    const key = uniqueKey(nodes, id ?? textKey(rest, parentKey))
-    cur = { own: [rest], id: id !== null && key === id ? id : null, children: [] }
+    if (id !== null) ids.add(id)
+    const [key, node] = headingNode(nodes, { id, rest, parentKey }, keyOf)
+    cur = node
     nodes.set(key, cur)
     parent.set(key, parentKey)
     present(nodes.get(parentKey)).children.push(key)
     stack.push({ level, key })
   }
-  return { nodes, parent, newline }
+  return { nodes, parent, ids, newline }
+}
+
+/** A heading's words, as a pairing compares them: its line after the stars, with each run of spaces read as one. */
+const words = (rest: string): string => rest.trim().replace(/\s+/gu, ' ')
+
+/**
+ * Aleph's names for the headings the files name by their words (backlog
+ * #2085). A heading typed in another app has no id; Aleph gives it one as
+ * it reads the file, and until a save writes that id Aleph's text names the
+ * heading by it while the base and the file still name it by its words. So
+ * a heading of Aleph's takes the base's key when its id is in neither the
+ * base nor the file, and the base holds under the same parent a heading
+ * with no id and the same words that Aleph's text holds under no key of its
+ * own. Two such headings pair in order. A pairing is one to one, so it never
+ * joins two rows: a heading of Aleph's that pairs with none stays new.
+ */
+function namedSince(b: Tree, t: Tree): KeyOf {
+  /** Each parent's headings with no id in the base, by their words, and how many of each are paired. */
+  const byParent = new Map<string, Map<string, { keys: string[]; next: number }>>()
+  const unnamed = (parentKey: string) => {
+    let byWords = byParent.get(parentKey)
+    if (byWords !== undefined) return byWords
+    byWords = new Map()
+    for (const key of b.nodes.get(parentKey)?.children ?? []) {
+      // A placement line is known by the node it links, and a heading with an id by its id.
+      if (!key.startsWith('text:') || b.nodes.get(key)?.id !== null) continue
+      const w = words(present(b.nodes.get(key)?.own[0]))
+      const run = byWords.get(w)
+      if (run === undefined) byWords.set(w, { keys: [key], next: 0 })
+      else run.keys.push(key)
+    }
+    byParent.set(parentKey, byWords)
+    return byWords
+  }
+  return (id, rest, parentKey, nodes) => {
+    if (b.ids.has(id) || t.ids.has(id)) return null
+    const run = unnamed(parentKey).get(words(rest))
+    while (run !== undefined && run.next < run.keys.length) {
+      const key = present(run.keys[run.next++])
+      if (!nodes.has(key)) return key
+    }
+    return null
+  }
+}
+
+/** The drawer keys Aleph writes on every heading it names: its id and its times. */
+const UPKEEP = /^\s*:(ID|CREATED|UPDATED):/iu
+const upkeepKey = (line: string): string | undefined => UPKEEP.exec(line)?.[1]?.toUpperCase()
+
+/** The id and time lines of Aleph's lines of a heading that `lines` lacks. */
+function upkeepLacked(lines: readonly string[], named: readonly string[]): string[] {
+  const open = named.findIndex((line) => line.trim() === ':PROPERTIES:')
+  const end = named.findIndex((line, i) => i > open && line.trim() === ':END:')
+  if (open < 0 || end < 0) return []
+  const held = new Set(lines.map(upkeepKey))
+  return named.slice(open + 1, end).filter((line) => upkeepKey(line) !== undefined && !held.has(upkeepKey(line)))
+}
+
+/**
+ * A heading's lines from the files as Aleph's save would write them: its
+ * line in Aleph's spacing when the words are Aleph's, and in its drawer the
+ * id and times of Aleph's lines of it (`named`), after a planning line.
+ */
+function asSaved(lines: readonly string[], named: readonly string[]): string[] {
+  const out = [...lines]
+  if (words(present(out[0])) === words(present(named[0]))) out[0] = present(named[0])
+  const upkeep = upkeepLacked(out, named)
+  if (upkeep.length === 0) return out
+  const at = PLANNING.test((out[1] ?? '').trimStart()) ? 2 : 1
+  if ((out[at] ?? '').trim() === ':PROPERTIES:') out.splice(at + 1, 0, ...upkeep)
+  else out.splice(at, 0, ':PROPERTIES:', ...upkeep, ':END:')
+  return out
+}
+
+/**
+ * Each heading Aleph named since the base, on the files' two sides, as
+ * Aleph's save would write it: the merge then reads the id and times as no
+ * edit, and writes them with whichever side's lines it keeps.
+ */
+function liftNamed(b: Tree, o: Tree, t: Tree): void {
+  for (const [key, node] of o.nodes) {
+    if (node.id === null || key === node.id) continue
+    const bn = present(b.nodes.get(key))
+    const tn = t.nodes.get(key)
+    if (tn !== undefined) tn.own = asSaved(tn.own, node.own)
+    bn.own = asSaved(bn.own, node.own)
+  }
 }
 
 const same = (a: readonly string[] | undefined, b: readonly string[] | undefined): boolean =>
@@ -290,10 +397,14 @@ function writeMerged(own: ReadonlyMap<string, string[]>, children: ReadonlyMap<s
 
 /** Merge `ours` and `theirs`, both made from `base`. */
 export function mergeOrg(base: string, ours: string, theirs: string, opts: MergeOptions): MergeResult {
+  const b = parseTree(base)
+  const t = parseTree(theirs)
+  const o = parseTree(ours, namedSince(b, t))
+  liftNamed(b, o, t)
   const m: Merge = {
-    b: parseTree(base),
-    o: parseTree(ours),
-    t: parseTree(theirs),
+    b,
+    o,
+    t,
     opts,
     conflicts: [],
     own: new Map<string, string[]>(),

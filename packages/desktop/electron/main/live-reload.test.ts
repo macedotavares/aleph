@@ -600,3 +600,42 @@ describe('the written mark', () => {
     expect(contentOf(s, OTHER)).toBe('Edited in another editor')
   })
 })
+
+// Backlog #2085: a row typed in another app with no id, which Aleph has read and given an id, typed on there before
+// the save that writes the id lands. Every save's bytes go through the thread pool, so the reload's save is on its
+// way when the windows hear the reload; the second edit comes in that tick, the save finds the file changed as it
+// lands, writes nothing, and the reload that follows merges the file with what Aleph holds.
+describe('a row typed outside and typed on before Aleph’s save writes its id (backlog #2085)', () => {
+  async function typedOnBeforeTheSave(to: string, done: (text: string) => boolean): Promise<{ s: WorkspaceSession; given: string; idless: boolean }> {
+    process.env['ALEPH_SAVE_POOL_BYTES'] = '0'
+    const s = await started()
+    let given: string | undefined
+    let idless = false
+    onHeard = () => {
+      if (given !== undefined) return
+      given = ctxOf(s).db.prepare("SELECT id FROM blocks WHERE content = 'Buy mil'").pluck().get() as string | undefined
+      // The file still holds the row with no id: the save that writes it is on its way.
+      idless = /^\* Buy mil\n(?!:PROPERTIES:)/m.test(readFileSync(org, 'utf8'))
+      editOutside('* Buy mil\n', to)
+    }
+    appendFileSync(org, '* Buy mil\n')
+    await until(() => heard.length >= 2 && readOrgFileState(ctxOf(s).db)?.dirty === false && done(readFileSync(org, 'utf8')), 10_000)
+    return { s, given: present(given), idless }
+  }
+
+  it('a row renamed there stays one row, with the new words', async () => {
+    const { s, idless } = await typedOnBeforeTheSave('* Buy milk\n', text => /^\* Buy milk\n:PROPERTIES:\n:ID: /m.test(text))
+    expect(idless).toBe(true)
+    expect(contentsOf(s).filter(c => c.startsWith('Buy'))).toEqual(['Buy milk'])
+    expect(heard.every(h => h.conflicts === 0)).toBe(true)
+    expect(serializeWorkspace(ctxOf(s).db)).toBe(readFolderText(folder))
+  })
+
+  it('a note added there stays on one row, which keeps the id Aleph gave it', async () => {
+    const { s, given, idless } = await typedOnBeforeTheSave('* Buy mil\nThe oat one.\n', text => text.includes('The oat one.'))
+    expect(idless).toBe(true)
+    expect(contentsOf(s).filter(c => c.startsWith('Buy'))).toEqual(['Buy mil'])
+    expect(readFileSync(org, 'utf8')).toContain(`* Buy mil\n:PROPERTIES:\n:ID: ${given}\n`)
+    expect(serializeWorkspace(ctxOf(s).db)).toBe(readFolderText(folder))
+  })
+})
