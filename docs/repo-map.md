@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 1106, most imported first.
+Showing 50 of 1110, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 287 files
 - `now` (function) packages/shared/src/clock.ts, 134 files
@@ -18,15 +18,15 @@ Showing 50 of 1106, most imported first.
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 88 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 57 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 48 files
+- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 47 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 45 files
-- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 45 files
 - `CODE_KIND` (const) packages/shared/src/types/block.ts, 43 files
 - `Block` (interface) packages/shared/src/types/block.ts, 38 files
 - `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 38 files
 - `newBlockId` (function) packages/shared/src/block-id.ts, 35 files
 - `PrimitiveType` (type) packages/shared/src/types/block.ts, 33 files
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 31 files
-- `contentToPlainText` (function) packages/shared/src/row-text.ts, 30 files
+- `contentToPlainText` (function) packages/shared/src/row-text.ts, 31 files
 - `nowDate` (function) packages/shared/src/clock.ts, 30 files
 - `SearchQuery` (interface) packages/shared/src/types/search.ts, 29 files
 - `FormulaValue` (type) packages/shared/src/types/formula.ts, 28 files

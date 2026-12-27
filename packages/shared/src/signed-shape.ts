@@ -1,8 +1,10 @@
 // What the shape check of every signed document shares: the forms of a key, a
 // signature, an id and a word, the walk over every value of a document, and the
 // check of the proof beside a body. `published-format.ts`, `instance-format.ts`
-// and the instance's schema (`instance-api/schemas.ts`) read these, and the
-// package's main entry exports none of them.
+// and the instance's schema (`instance-api/schemas.ts`) read these, as do the
+// reference to a published node (`remote-reference.ts`) and the window's
+// argument checks (`ipc-arguments.ts`). The package's main entry exports none
+// of them.
 
 import { timeOf } from './stamp.js'
 

@@ -254,3 +254,44 @@ describe('the publishing channels', () => {
     }
   })
 })
+
+describe('the channels of other people’s published nodes', () => {
+  const reference = { domain: 'pub.alephweb.org', author: 'a'.repeat(64), id: '0190b7a2-4c1e-7d3a-9f10-2b6c8e1d5a44' }
+
+  it('takes no argument for the state', () => {
+    expect(refused('remote:state')).toBeNull()
+    expect(refused('remote:state', reference)).not.toBeNull()
+  })
+
+  it('reads an address as text of a sensible length', () => {
+    expect(refused('remote:resolve', '@ana@pub.alephweb.org/abc')).toBeNull()
+    expect(refused('remote:resolve', 'x'.repeat(2_049))).toMatch(/sensible length/)
+    expect(refused('remote:resolve', 7)).not.toBeNull()
+  })
+
+  it('names a node by its instance, its author’s key and its id', () => {
+    expect(refused('remote:head', reference, false)).toBeNull()
+    expect(refused('remote:head', reference, true)).toBeNull()
+    expect(refused('remote:head', reference, undefined)).toBeNull()
+    expect(refused('remote:head', reference, 'yes')).toMatch(/yes or no/)
+    for (const bad of [null, 'a node', { ...reference, domain: 'https://pub.alephweb.org' }, { ...reference, author: 'ana' }, { ...reference, id: '..' }]) {
+      expect(refused('remote:head', bad, false)).toMatch(/instance, its author/)
+      expect(refused('remote:under', bad, reference.id, 0)).toMatch(/instance, its author/)
+    }
+  })
+
+  it('reads the rows under a node from a place', () => {
+    expect(refused('remote:under', reference, reference.id, 0)).toBeNull()
+    expect(refused('remote:under', reference, reference.id, 200)).toBeNull()
+    expect(refused('remote:under', reference, 'a b', 0)).toMatch(/by its id/)
+    expect(refused('remote:under', reference, reference.id, -1)).toMatch(/from a place/)
+    expect(refused('remote:under', reference, reference.id, 1.5)).toMatch(/from a place/)
+  })
+
+  it('takes a yes or a no for an instance', () => {
+    expect(refused('remote:allow', 'pub.alephweb.org', true)).toBeNull()
+    expect(refused('remote:allow', 'localhost:4400', false)).toBeNull()
+    expect(refused('remote:allow', 'https://pub.alephweb.org', true)).not.toBeNull()
+    expect(refused('remote:allow', 'pub.alephweb.org', 'yes')).toMatch(/yes or no/)
+  })
+})
