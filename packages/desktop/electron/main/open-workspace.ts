@@ -320,8 +320,10 @@ interface OpenRun {
   readonly copyRules: CopyRules | undefined
   left: string[]
   listing: FolderListing
-  /** The trash file, left unread at the size and time the kept index recorded (#1423): whoever loads it reads it (`wholeTrash`). */
-  trashFile: FoundText | Recorded
+  /** The trash file as the open looked at it: left unread at the size and time the kept index recorded (#1423). */
+  trashLook: FoundText | Recorded
+  /** The trash file whole, for a load: one left unread is read as this is asked for. */
+  readonly trashFile: FoundText
   /** The files as found went into the history once, before anything writes them. */
   foundRecorded: boolean
   kept: Database | null
@@ -373,7 +375,10 @@ export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOption
     copyRules,
     left: [...listed.listing.files.keys()].filter(p => !namedByLayout(p)).sort(),
     listing: listed.listing,
-    trashFile: { kind: 'missing' },
+    trashLook: { kind: 'missing' },
+    get trashFile() {
+      return wholeTrash(run)
+    },
     foundRecorded: opts.recorded === true,
     kept: null,
     stale: null,
@@ -429,14 +434,14 @@ const rebuildAsked = ({ opts }: OpenRun): boolean => opts.rebuild === true && op
 
 /** The trash file looked at: as the kept index recorded it, it is left unread. */
 function lookAtTrash(run: OpenRun): void {
-  run.trashFile = readTrashFile(run.folder, run.kept === null ? null : trashRecord(run.kept))
+  run.trashLook = readTrashFile(run.folder, run.kept === null ? null : trashRecord(run.kept))
 }
 
 /** The trash file for a load, read whole: one left unread is read now. */
 function wholeTrash(run: OpenRun): FoundText {
-  if (run.trashFile.kind !== 'recorded') return run.trashFile
+  if (run.trashLook.kind !== 'recorded') return run.trashLook
   const read = readTrashFile(run.folder)
-  run.trashFile = read
+  run.trashLook = read
   return read
 }
 
@@ -615,7 +620,7 @@ function holdBackMarked(kept: Database, marked: ReadonlyMap<string, string>): vo
 }
 
 function adoptNamedTrash(run: OpenRun, k: KeptRun, named: Named): void {
-  const { trashFile } = run
+  const { trashLook: trashFile } = run
   if (trashFile.kind === 'text' && !trashFileStands(trashRecord(k.kept), trashFile)) {
     if (named.trash(trashFile.sha256)) recordFile(k.kept, TRASH_FILE, trashFile.sha256, run.now(), trashFile.stamp)
     else k.trashLeft = named.leave
@@ -653,9 +658,9 @@ function reloadByHeading(run: OpenRun, k: KeptRun, reload: NonNullable<OpenOptio
   const last = run.copies.readAll(records.keys())
   const found = withChanges(last, changed)
   const before = { text: joinFolder(last).text, trash: renderTrash(kept, renderFolder(kept).written).text }
-  const trash = trashToLoad(wholeTrash(run), trashRecord(kept), () => ownTrash(kept))
+  const trash = trashToLoad(run.trashFile, trashRecord(kept), () => ownTrash(kept))
   if (reload(kept, before, { text: joinFolder(found).text, trash }).ok) {
-    writeWorkspaceFiles(kept, run.folder, run.dir, k.version, run.now(), found, true, wholeTrash(run), false, run.unread)
+    writeWorkspaceFiles(kept, run.folder, run.dir, k.version, run.now(), found, true, run.trashFile, false, run.unread)
     lookAtTrash(run)
     k.state = readOrgFileState(kept)
     k.matches = true
@@ -692,7 +697,7 @@ function standKept(run: OpenRun, k: KeptRun, state: OrgFileState): OpenedWorkspa
   // entries. A binding, an Extends, a child tag or a task setting naming
   // a definition or a tag in the trash is one no load keeps
   // (`namesTrashedSchema`): the index is rebuilt, once.
-  if (k.serves && (k.trashLeft || trashFileStands(trashRecord(kept), run.trashFile)) && !namesTrashedSchema(kept)) {
+  if (k.serves && (k.trashLeft || trashFileStands(trashRecord(kept), run.trashLook)) && !namesTrashedSchema(kept)) {
     return settleKept(run, k)
   }
   return null
@@ -735,11 +740,11 @@ function settleInPlace(run: OpenRun, k: KeptRun, unwritten: string[]): void {
   // A trash file gone from the folder, or unreadable, is written
   // again from the index; its record says nothing of it now. One
   // kept online only keeps its record and waits (#1400).
-  if ((run.trashFile.kind === 'missing' || run.trashFile.kind === 'unreadable') && !hold) {
+  if ((run.trashLook.kind === 'missing' || run.trashLook.kind === 'unreadable') && !hold) {
     forgetFile(kept, TRASH_FILE)
     if (trashShown(kept).length > 0) writeTrashFile(kept, folder, renderTrash(kept, renderFolder(kept).written), run.now())
   }
-  stampTrash(kept, run.trashFile)
+  stampTrash(kept, run.trashLook)
   // The folder's copies, reconciled in place, and the places' groups
   // that changed taken as their layout; the session writes them.
   const records = readRecords(kept)
@@ -761,7 +766,7 @@ function writeRebuilt(run: OpenRun, db: Database, found: Map<string, string>): v
   // Another computer writing the files, nothing is written: held back.
   try {
     if (run.hold) holdWorkspaceFiles(db, run.folder, run.dir, run.opts.loadVersion, run.now(), found)
-    else writeWorkspaceFiles(db, run.folder, run.dir, run.opts.loadVersion, run.now(), found, true, wholeTrash(run), true, run.unread)
+    else writeWorkspaceFiles(db, run.folder, run.dir, run.opts.loadVersion, run.now(), found, true, run.trashFile, true, run.unread)
   } catch (err) {
     console.error('[org] the write after the load failed:', err)
   }
@@ -782,7 +787,7 @@ function rebuildFromFiles(run: OpenRun): OpenedWorkspace {
   const local = (kept === null ? run.stale : readLocalState(kept)) ?? NO_LOCAL_STATE
   // Every file is read: a rebuild loads them all.
   // One kept online only is read from Aleph's copy, or named for whoever waits for it (#1420).
-  const read = readRebuildFiles({ folder, listing: run.listing, copies: run.copies, local, away: opts.away, trash: wholeTrash(run), ownTrash: kept !== null || opts.trash !== undefined })
+  const read = readRebuildFiles({ folder, listing: run.listing, copies: run.copies, local, away: opts.away, trash: run.trashFile, ownTrash: kept !== null || opts.trash !== undefined })
   if (!read.ok) return givenUp(run, read)
   const { found, behind } = read
   // One the kept open could not read is read now.
@@ -799,7 +804,7 @@ function rebuildFromFiles(run: OpenRun): OpenedWorkspace {
   const heldBack = (local.ahead?.length ?? 0) > 0
   // The trash the rebuild loads, read off the old index before it closes
   // when it is to join another writer's file, or stand for a missing one.
-  const trash = opts.trash ?? trashToLoad(wholeTrash(run), local.records.get(TRASH_FILE) ?? null, kept === null ? null : () => ownTrash(kept))
+  const trash = opts.trash ?? trashToLoad(run.trashFile, local.records.get(TRASH_FILE) ?? null, kept === null ? null : () => ownTrash(kept))
   // The texts it loads, unless the caller gave them, and what of Aleph's last write the drops keep to (#2031): read before the rebuild's write replaces the copies.
   const loaded = opts.content === undefined ? withAway(run, found, local.orgFiles) : null
   const written = lastWriteIds(local, loaded, run.copies)
