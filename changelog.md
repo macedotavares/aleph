@@ -2,6 +2,48 @@
 
 _Every release is also on [GitHub](https://github.com/macedotavares/aleph/releases)._
 
+## Aleph 0.1.81 · 27 December 2026
+
+This release lets you start writing mode on Today, brings History to Windows, and fixes several ways an edit could go missing when another app or computer writes to your files at the same moment.
+
+[Download Aleph](https://alephweb.org/download)
+
+### What's new
+
+- **History on Windows.** Aleph for Windows now keeps earlier versions of your notes, as it already does on the Mac and on Linux. Earlier Windows releases kept none, so your History starts when you install this one.
+- **Choose whether the Graph shows properties.** The Graph's card has a Show properties switch, which shows or hides the lines that come from properties. The list where you untick single properties is there while the switch is on. Links in your text always show now, so the Show links switch is gone.
+- **See a formula's value from a link to it.** When you rest the pointer on a link to a formula, a tooltip shows its value. A formula you open as a page also shows its name and value in the title.
+
+### What's better
+
+- **Writing mode.** The other rows now fade slowly as they dim and come back, where most of the change used to happen at once. On a day's page, the title dims with the rows and its Previous day, Today and Next day buttons are hidden.
+- **The Graph's options.** The nodes, lines and labels you turn off now fade out.
+- **Opening a search or an old version.** A search page arrives with its settings and results already in place, also when you switch tabs or go back. History no longer shows an empty page for a moment as you move between versions.
+- **Formulas over long lists.** Formulas that compare or filter a very long list take less time to update as you type.
+- **When a workspace can't open.** The message now names the file or folder that Aleph couldn't read and gives the reason.
+
+### What's fixed
+
+- **Writing mode on Today:** writing mode now starts on Today and in the continuous calendar. On pages that can't use it, such as the Library and the Graph, its item in the View menu is grey.
+- **Properties in writing mode:** a property you type in a row, such as "When:: Friday", stays in the row's text, because writing mode doesn't show properties. Add property… leaves writing mode, so you can see the property you're filling. With rows selected, the first Escape clears the selection and the second leaves writing mode.
+- **Online-only files in Nextcloud and ownCloud:** when one of these services keeps a month's file online only, Aleph keeps its rows and no longer writes a second copy beside it. If the file is still missing after about a minute, a message names the service and explains how to keep the folder on your computer.
+- **Pictures in iCloud on macOS 13:** a picture or attachment that iCloud keeps online only is now downloaded when a page needs it. It used to show as missing.
+- **Filling a property from a link:** when a property's button above the table carries an @, clicking the property's name now adds the linked node too. Before, only a click on the @ did.
+- **Typing on long pages:** what you type right after pressing Enter stays in the new row.
+- **Several apps or computers:** I fixed a group of rare problems that could lose an edit, or part of a page, when Emacs, a sync service or another of your computers wrote to the same files as Aleph. A heading that one side deletes while the other writes under it now comes back with all its rows.
+- **Clean up:** it now also waits for what another computer wrote while it was out of step, so it can't list that computer's pictures as unused.
+- **History:** after you follow a link in an old version of a page, Older and Newer step through the page you opened. A message you've answered no longer appears again when the version changes.
+- **Deleted pages:** a page that's deleted for good from another window or computer leaves the screen straight away.
+- **Links to nodes on Windows and Linux:** an aleph:// link that starts Aleph now opens its node.
+
+### Known issues
+
+- **A slow first start with Nextcloud or ownCloud:** on a new computer where one of these services keeps your workspace's folder online only, Aleph can wait two minutes for files it can't download before it offers Open now. If you choose "Make always available locally" for the folder before you open it, Aleph finds the files it needs.
+
+### Windows and Linux
+
+From this release on, the Windows and Linux files come out together with the Mac version, on the [releases page](https://github.com/macedotavares/aleph/releases). All of them are built from the same code.
+
 ## Aleph 0.1.80 · 26 December 2026
 
 This release adds a writing mode, a weekly review and a one-click setup for Claude Desktop, and it makes Aleph much faster on very long pages.

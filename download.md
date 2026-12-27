@@ -24,9 +24,9 @@ Beta ends with version 1.0. The [roadmap](https://alephweb.org/roadmap) says wha
 
 ## Windows and Linux
 
-Installers for both are on the [releases page](https://github.com/macedotavares/aleph/releases). They're unsigned. A contributor has installed and started Aleph on Linux, and nobody has tested the Windows one yet, so some things may not work.
+Installers for both are on the [releases page](https://github.com/macedotavares/aleph/releases). They're unsigned. A contributor has installed and started Aleph on Linux, and I've done the same on a Windows PC. I use the Mac version myself every day, so on the other two some things may not work.
 
-- **Windows:** download `Aleph-Setup.exe`. Windows shows a SmartScreen warning at the first install. Choose More info, then Run anyway.
+- **Windows:** download [Aleph-Setup.exe](https://github.com/macedotavares/aleph/releases/latest/download/Aleph-Setup.exe). Windows shows a SmartScreen warning at the first install. Choose More info, then Run anyway.
 - **Linux:** download the AppImage or the `.deb` package.
 
 If you try one and something breaks, [please tell me](https://github.com/macedotavares/aleph/issues).

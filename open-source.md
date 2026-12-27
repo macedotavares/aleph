@@ -23,6 +23,7 @@ Aleph stands on a lot of free and open-source work, and I'm grateful to the peop
 ### Foundations
 
 - [Electron](https://github.com/electron/electron) is the shell the desktop app runs in.
+- [FFmpeg](https://ffmpeg.org), inside Electron, plays sound and video.
 - [React](https://github.com/facebook/react) draws the interface.
 - [SQLite](https://sqlite.org), through [better-sqlite3](https://github.com/WiseLibs/better-sqlite3), is the fast index behind search.
 - [Org mode](https://orgmode.org) is the plain-text format every note is saved in. [uniorg](https://github.com/rasendubi/uniorg) and [unified](https://github.com/unifiedjs/unified) help me read Org files.
@@ -31,6 +32,7 @@ Aleph stands on a lot of free and open-source work, and I'm grateful to the peop
 ### Sync and data
 
 - [Loro](https://github.com/loro-dev/loro) merges the edits made on different computers.
+- [Git](https://git-scm.com) keeps the earlier versions behind History. A copy comes inside Aleph, built with [dugite-native](https://github.com/desktop/dugite-native), and the Windows one is [Git for Windows](https://github.com/git-for-windows/git).
 - [fractional-indexing](https://github.com/rocicorp/fractional-indexing) keeps nodes in order.
 - [Zod](https://github.com/colinhacks/zod) checks what the server for publishing receives and sends.
 - [electron-updater](https://github.com/electron-userland/electron-builder) delivers updates.
