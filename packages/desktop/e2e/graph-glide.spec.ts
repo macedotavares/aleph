@@ -82,7 +82,7 @@
 // on the same frames, whatever the load.
 
 import { expect, test, type Page } from '@playwright/test'
-import { graphScene, waitForGraph, waitForSettled } from './graph.js'
+import { graphScene, waitForGraph, waitForSettled, zoomTo } from './graph.js'
 import { gotoSection, launchWith } from './workspace.js'
 import { madeAt } from '../test-support/org-headings.js'
 
@@ -374,6 +374,12 @@ test('the tags a switch shows fade in with their labels, where they appeared who
     await gotoSection(page, 'Graph')
     await waitForGraph(page)
     await atRest(page)
+    // Close in, where every tag's label has room from the start: at rest the whole graph is in the view (#2115), and
+    // from there a label waits for the room its zoom gives it.
+    const at = await page.locator('.graph-canvas').boundingBox()
+    if (at === null) throw new Error('the graph has no canvas')
+    await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2)
+    await zoomTo(page, 1.2)
     const inks = (await flipShowTags(page)).map((sample) => sample.inks)
     // Each tag's label: the frames from its first ink to its full ink. A fade
     // of 180 ms spans several frames, however long a frame takes; a label

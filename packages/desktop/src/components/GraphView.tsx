@@ -250,7 +250,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     // Click and double click, hover, the tooltip, the Alt preview and the pointer (graph-view/hover.ts).
     const uninstallHover = installHover(run)
 
-    // Bounds, fit, the zoom's floor, d3-zoom, the wheel, presses on the background, the first fit and Zoom to fit (graph-view/camera.ts).
+    // Bounds, fit, the zoom's floor, d3-zoom, the wheel, presses on the background, the first fit, Zoom to fit, and the fit that follows the graph (graph-view/camera.ts, framing.ts).
     const uninstallCamera = installCamera(run)
 
     // "Show in graph", the local graph's return and framing, and the search's highlight (graph-view/focus.ts).

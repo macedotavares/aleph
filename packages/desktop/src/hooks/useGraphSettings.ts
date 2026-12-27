@@ -17,6 +17,10 @@ export const persistedGraphState = {
   ...loadSwitches(),
   searchQuery: '',
   camera: null as { k: number; x: number; y: number } | null,
+  // The map's view is Aleph's own fit, which follows the graph as it moves
+  // (graph-view/framing.ts); false once a pan, a zoom, a search or "Show in
+  // graph" put it somewhere, until Zoom to fit.
+  fitted: false,
   tuning: loadTuning(),
   // The local graph (EA14e): on or off, its focus by id and slot, its depth,
   // and its own camera; `camera` stays the map's.
