@@ -60,7 +60,7 @@ Showing 50 of 1079, most imported first.
 - `calendarLabel` (function) packages/shared/src/calendar-names.ts, 14 files
 - `GraphSnapshot` (interface) packages/shared/src/types/snapshot.ts, 13 files
 - `rankByWords` (function) packages/shared/src/search-words.ts, 13 files
-- `FieldAddress` (interface) packages/shared/src/types/block.ts, 12 files
+- `DocumentEntry` (interface) packages/shared/src/document.ts, 12 files
 
 ## packages/org
 
@@ -139,7 +139,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2118, most imported first.
+Showing 60 of 2125, most imported first.
 
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 169 files
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 166 files
@@ -148,17 +148,17 @@ Showing 60 of 2118, most imported first.
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files
 - `pluckGet` (function) packages/desktop/electron/main/services/sql-rows.ts, 16 files
 - `positionAfterLast` (function) packages/desktop/electron/main/services/positions.ts, 16 files
+- `BucketStore` (class) packages/desktop/electron/main/document/store.ts, 15 files
 - `isCalendarBlock` (function) packages/desktop/electron/main/services/calendar-blocks.ts, 15 files
 - `stripOrgLinks` (function) packages/desktop/electron/main/services/org-links.ts, 15 files
-- `BucketStore` (class) packages/desktop/electron/main/document/store.ts, 14 files
 - `readOrgFileRecords` (function) packages/desktop/electron/main/org-file-state.ts, 14 files
 - `DocumentFolder` (class) packages/desktop/electron/main/document/folder.ts, 13 files
 - `auditScope` (function) packages/desktop/electron/main/audit.ts, 13 files
 - `quoteIdent` (function) packages/desktop/electron/main/db/sql.ts, 13 files
+- `Loro` (type) packages/desktop/electron/main/document/loro.ts, 12 files
 - `readIndexZone` (function) packages/desktop/electron/main/org-file-state.ts, 12 files
 - `Cell` (type) packages/desktop/electron/main/services/formula-cells.ts, 11 files
 - `KeptList` (class) packages/desktop/electron/main/services/formula-columns.ts, 11 files
-- `Loro` (type) packages/desktop/electron/main/document/loro.ts, 11 files
 - `blockLabel` (function) packages/desktop/electron/main/services/code-blocks.ts, 11 files
 - `getBlockView` (function) packages/desktop/electron/main/services/views.ts, 11 files
 - `readNames` (function) packages/desktop/electron/main/services/names.ts, 11 files
@@ -180,7 +180,6 @@ Showing 60 of 2118, most imported first.
 - `effectiveFieldIds` (function) packages/desktop/electron/main/services/tag-lineage.ts, 9 files
 - `fieldCount` (function) packages/desktop/electron/main/services/node-places.ts, 9 files
 - `firstLiveFieldHolder` (function) packages/desktop/electron/main/services/node-places.ts, 9 files
-- `inFieldSql` (const) packages/desktop/electron/main/services/node-places.ts, 9 files
 - `lineageOf` (function) packages/desktop/electron/main/services/tag-lineage.ts, 9 files
 - `liveAmong` (function) packages/desktop/electron/main/services/library-filing.ts, 9 files
 - `notCode` (function) packages/desktop/electron/main/services/code-blocks.ts, 9 files
@@ -192,15 +191,16 @@ Showing 60 of 2118, most imported first.
 - `blocksAtOrBelow` (function) packages/desktop/electron/main/services/tag-lineage.ts, 8 files
 - `fieldCountSql` (const) packages/desktop/electron/main/services/node-places.ts, 8 files
 - `getTagContainer` (function) packages/desktop/electron/main/services/tag-blocks.ts, 8 files
+- `inFieldSql` (const) packages/desktop/electron/main/services/node-places.ts, 8 files
 - `reconcileLibraryFilingOf` (function) packages/desktop/electron/main/services/library-filing.ts, 8 files
 - `renderFolder` (function) packages/desktop/electron/main/org-sync/sync.ts, 8 files
 - `runSteps` (function) packages/desktop/electron/main/services/write-line.ts, 8 files
 - `settleCalendarTags` (function) packages/desktop/electron/main/services/calendar-tags.ts, 8 files
 - `soleLinkTarget` (function) packages/desktop/electron/main/services/canonical.ts, 8 files
+- `BlockRecord` (interface) packages/desktop/electron/main/document/reader.ts, 7 files
 - `CELL_FORMULA` (const) packages/desktop/electron/main/services/formula-cells.ts, 7 files
 - `Context` (interface) packages/desktop/electron/main/identity/context.ts, 7 files
 - `ORG_FLUSH_DEBOUNCE_MS` (const) packages/desktop/electron/main/session/context.ts, 7 files
-- `SETTINGS_DIR` (const) packages/desktop/electron/main/workspace-settings.ts, 7 files
 
 ## packages/desktop/src
 

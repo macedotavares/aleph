@@ -30,6 +30,9 @@ import type { Lineage } from './lineage.js'
 
 export const DOCUMENT_DB = 'document.db'
 
+/** The record's key in the store's meta: a take imported and not yet applied (`take-import.ts`), which a store that holds it has half landed. */
+export const TAKING_META = 'taking'
+
 /** The buckets kept loaded between writes (EA7: about 40 MB at a million blocks). */
 const CACHE = 64
 

@@ -36,7 +36,8 @@ import { settleStoredSources } from '../services/tag-fields.js'
 import { copyNote, keepTextCopy } from '../services/text-copy.js'
 import { settleTrashHeld } from '../services/trash-held.js'
 import { SETTINGS, SETTINGS_BY_TABLE, ownerOf } from './reader.js'
-import { Applier, DocumentSide, nameChanges, noNames, type Applied, type DocumentNames } from './applier.js'
+import { Applier, nameChanges, noNames, type Applied, type DocumentNames } from './applier.js'
+import { DocumentSide } from './document-side.js'
 import { deviceIdentity, newPeer, type DeviceIdentity } from './device.js'
 import { DocumentFolder, PACK_BUCKETS, roleFacts, type BaseManifest, type DeviceFile, type DocumentRecord, type LogFile, LOGS_KEPT_MS } from './folder.js'
 import { foldRecords } from './fold-log.js'
@@ -49,9 +50,9 @@ import { settleMerge, settleMergeSteps, type MergeTouched } from './merge-upkeep
 import { clearOwed, nothingTouched, owe, readOwed, withOwed } from './owed.js'
 import { DocumentReader } from './reader.js'
 import { Repairs } from './repairs.js'
-import { BucketStore, DOCUMENT_DB, type Heard } from './store.js'
+import { BucketStore, DOCUMENT_DB, TAKING_META, type Heard } from './store.js'
 import { strandedAfter, strandedIds, trashStranded } from './stranded.js'
-import { TAKING_META, importedSpans, unheardLogs, type TakingRecord } from './take-import.js'
+import { importedSpans, unheardLogs, type TakingRecord } from './take-import.js'
 import { keepWaiting, readWaiting, type Waiting } from './waiting.js'
 import { deviceNameOf, idsLeft, idsNamed, unheardDevices, type TakeProgress } from './take-line.js'
 import { seedBuckets, seedPlan, Translator, type Beside, type SeedPlan } from './translator.js'
@@ -988,7 +989,7 @@ export class WorkspaceDocument {
       t,
     )
     this.waiting = keepWaiting(this.store, t.agg)
-    this.store.setMeta(TAKING_META, null)
+    new DocumentSide(this.store).landed(this.db, t.agg)
     this.store.trim()
     if (t.record.rejoin !== undefined) this.rejoined(t.record.rejoin.version, idsNamed(t.record))
   }
@@ -1152,7 +1153,7 @@ export class WorkspaceDocument {
     // block the take brought and the upkeep removes is then known to it.
     this.flush()
     settleMerge({ db: this.db, requestOrgSync: () => {} }, this.now(), withOwed(touched, owed))
-    if (owed !== null) clearOwed(this.store)
+    if (owed !== null) clearOwed(this.db, this.store)
   }
 
   /**
@@ -1173,7 +1174,7 @@ export class WorkspaceDocument {
     yield* this.readLocal()
     const steps = settleMergeSteps({ db: this.db, requestOrgSync: () => {} }, this.now(), withOwed(touched, owed))
     while (this.db.transaction(() => steps.next().done !== true)()) yield
-    if (owed !== null) clearOwed(this.store)
+    if (owed !== null) clearOwed(this.db, this.store)
   }
 
   /**

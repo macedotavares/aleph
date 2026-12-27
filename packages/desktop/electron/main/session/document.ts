@@ -3,6 +3,7 @@
 // its shared names read from the open's context (`./context.ts`).
 import { WorkspaceDocument } from '../document/document.js'
 import { DocumentTriggers, nameDropped, type Dropped } from '../document/triggers.js'
+import { namedWhileWaiting } from '../document/unplaced.js'
 import { type SessionOpen } from './context.js'
 
 export function installDocument(s: SessionOpen): void {
@@ -46,6 +47,7 @@ export function installDocument(s: SessionOpen): void {
  */
 export function nameRebuilt(s: SessionOpen, dropped: Dropped | undefined, readsIndex: boolean): void {
   if (s.document === null || dropped === undefined || !readsIndex || s.document.store.meta('seeded') !== '1') return
-  nameDropped(s.db, dropped)
+  // Nothing while a block waits for its place: it is in no file, and its record would go from every computer (#2100).
+  nameDropped(s.db, namedWhileWaiting(s.document.store, dropped))
   s.document.changed()
 }

@@ -19,7 +19,6 @@ import { DAYS_BLOCK_ID,
   DOCUMENT_ROOTS,
   LIBRARY_BLOCK_ID,
   TAGS_BLOCK_ID,
-  bucketOf,
   calendarOrder,
   dateOfId,
   formatOrgLink,
@@ -44,11 +43,11 @@ import { settleTrashHeld } from '../services/trash-held.js'
 import { numberTagFieldSettings } from '../services/tag-field-settings.js'
 import { applyLibraryView } from '../services/views.js'
 import { settingsFromIndex } from '../workspace-settings.js'
-import { listIn, recordIn, rowsIn, same, sameEntries, sameRecord } from './doc-read.js'
+import { same, sameEntries, sameRecord } from './doc-read.js'
+import type { DocumentSide } from './document-side.js'
 import type { Loro } from './loro.js'
+import type { Projection } from './store.js'
 import { NOT_KEPT, OWN, SETTINGS, SETTINGS_BY_TABLE, ownerOf, type BlockRecord, type DocumentReader, type SettingsRow, type SettingsTable } from './reader.js'
-import type { BucketStore, Projection } from './store.js'
-import { noteStranded } from './stranded.js'
 import { TakenBuiltRows } from './taken-built-rows.js'
 import { recordHash } from './translator.js'
 
@@ -132,45 +131,6 @@ export interface Applied {
 
 const LINK = /\[\[id:([^\][]+)\]\]/gu
 
-/** The document's side: each record, list and settings row as its bucket holds it now. */
-export class DocumentSide {
-  constructor(private readonly store: BucketStore) {}
-
-  /** `gone` is about to leave the index `db`: what stands under it is written down first (`stranded.ts`). */
-  dropping(db: Database, gone: readonly string[]): void {
-    noteStranded(db, this.store, gone)
-  }
-
-  /** `id`'s bucket, the least used going past the cache's size: a whole read keeps no more loaded than a write. */
-  private doc(id: string): Loro.LoroDoc {
-    const doc = this.store.doc(bucketOf(id, this.store.n))
-    this.store.trim()
-    return doc
-  }
-
-  /** A block's record, or null when its bucket holds none. */
-  record(id: string): BlockRecord | null {
-    return recordIn(this.doc(id), id)
-  }
-
-  /** A parent's child list, in order. */
-  list(parent: string): DocumentEntry[] {
-    return listIn(this.doc(parent), parent)
-  }
-
-  /** What the document holds for each block, as the translator reads it against the index. */
-  project(projections: Iterable<[id: string, p: Projection | null]>): void {
-    this.store.transaction(() => {
-      for (const [id, p] of projections) this.store.project(id, p)
-    })
-  }
-
-  /** The rows of `table` that belong to `owner`, by their key. */
-  settings(table: SettingsTable, owner: string): SettingsRow[] {
-    return rowsIn(this.doc(owner), table, owner)
-  }
-}
-
 const minute = (ms: number) => Math.floor(ms / 60_000) * 60_000
 
 /** The record keys the blocks row writes, beside `text` and `templateTag`. */
@@ -201,7 +161,12 @@ export class Applier {
    * rows are left for the caller to settle (`Applied.sources`, `trashHeld`).
    */
   apply(names: DocumentNames, now: number, later = false): Applied {
-    return this.db.transaction(() => this.write(names, now, later))()
+    return this.db.transaction(() => {
+      const applied = this.write(names, now, later)
+      // What it left with no place is written down before the index commits it (#2100); a take landing in parts writes it once, at its end.
+      if (!later) this.side.standing(this.db, applied)
+      return applied
+    })()
   }
 
   private write(names: DocumentNames, now: number, later: boolean): Applied {

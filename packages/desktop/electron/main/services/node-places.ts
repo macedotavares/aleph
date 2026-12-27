@@ -138,6 +138,22 @@ export function firstLiveFieldHolder(db: Database, id: string): string | null {
 }
 
 /**
+ * Of `ids`, the blocks that stand nowhere, oldest first: the index holds each with no row of its own, in no field and
+ * out of the Trash. The Library files such a block on the computer that writes the files (`fileUnplacedRows`), and on
+ * the others it waits for the rest of what placed it (`document/unplaced.ts`).
+ */
+export function standingNowhere(db: Database, ids: readonly string[]): string[] {
+  if (ids.length === 0) return []
+  return statement(
+    db,
+    `SELECT b.id FROM blocks b WHERE b.id IN (SELECT value FROM json_each(?))
+       AND NOT ${hasRowSql('b.id')} AND NOT ${inFieldSql('b.id')} AND b.id NOT IN (SELECT block_id FROM trash)
+     ORDER BY b.rowid`,
+    { pluck: true },
+  ).all(JSON.stringify(ids)) as string[]
+}
+
+/**
  * Whether `id` is a value with no row of its own and no home: live holders
  * hold it, and each stands inside its own subtree. The Library files such a
  * node, as a node left without a place is (`reconcileOne`, library-filing.ts),

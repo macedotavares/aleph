@@ -37,6 +37,8 @@ import { placeholderByCode, present, now as clockNow } from '@aleph/shared'
 import { DB_FILENAME, INDEX_VERSION, IndexVersionMismatch, openDatabase, removeIndex } from './db/index.js'
 import { BASELINE_VERSION } from './db/schema.js'
 import { DocumentTriggers, type Dropped } from './document/triggers.js'
+import { dropsAtThisOpen, waitingForPlaceAt } from './document/unplaced.js'
+import { standingNowhere } from './services/node-places.js'
 import {
   compactUnwritten,
   namesTrashedSchema,
@@ -702,7 +704,8 @@ function settleKept(run: OpenRun, k: KeptRun): OpenedWorkspace | null {
   // year, month or day holding no row that nothing names among it, by the
   // writer's own rule (`isEmptyCalendarSubtree`, backlog #1350). A date
   // written on again is made with its date's id (`dayBlockId`).
-  const unwritten = unwrittenBlocks(kept)
+  // What a take left waiting for its place stays, and stays listed (#2100, `unplaced.ts`).
+  const unwritten = dropsAtThisOpen(kept, run.dir, unwrittenBlocks(kept))
   const zone = readIndexZone(kept)
   if (zone !== run.opts.zone) {
     console.log(`[startup] the index read the files' times in ${zone}; reading them in ${run.opts.zone}`)
@@ -723,7 +726,7 @@ function settleInPlace(run: OpenRun, k: KeptRun, unwritten: string[]): void {
   if (compactUnwritten(kept, unwritten, run.now()).length > 0) {
     writeKept(run, k)
   } else if (unwritten.length > 0) {
-    kept.prepare('DELETE FROM org_unwritten').run()
+    kept.prepare('DELETE FROM org_unwritten WHERE block_id IN (SELECT value FROM json_each(?))').run(JSON.stringify(unwritten))
   }
   // The compaction's deletes logged the blocks it dropped: the log
   // ends the open empty (EA15b part 6).
@@ -771,6 +774,16 @@ function closeKept(run: OpenRun): void {
   }
 }
 
+/**
+ * Whether the document holds what the files lack, and is read into the rebuilt index: an edit held back, or a block a
+ * take left waiting for its place that still stands nowhere in the kept index (#2100, `unplaced.ts`). A listed block
+ * with its place since is in the files, and reading the document in would undo what changed in them outside Aleph.
+ */
+function documentAhead(dir: string, ahead: readonly string[] | undefined, kept: Database | null): boolean {
+  const { ids } = waitingForPlaceAt(dir)
+  return (ahead?.length ?? 0) > 0 || (kept === null ? ids : standingNowhere(kept, ids)).length > 0
+}
+
 /** Build the index again from every file, carrying what a load can't rebuild. */
 function rebuildFromFiles(run: OpenRun): OpenedWorkspace {
   const { dir, folder, opts, unread, kept } = run
@@ -791,7 +804,7 @@ function rebuildFromFiles(run: OpenRun): OpenedWorkspace {
   // 17): the version after the catch-up takes every file, as after a quit
   // mid-catch-up on the kept index.
   if (!run.foundRecorded && behind.size === 0) opts.history?.recordAll(found, opts.history.fromBundle === true ? 'outside' : 'aleph')
-  const heldBack = (local.ahead?.length ?? 0) > 0
+  const heldBack = documentAhead(dir, local.ahead, kept)
   // The trash the rebuild loads, read off the old index before it closes
   // when it is to join another writer's file, or stand for a missing one.
   const trash = opts.trash ?? trashToLoad(run.trashFile, local.records.get(TRASH_FILE) ?? null, kept === null ? null : () => ownTrash(kept))
