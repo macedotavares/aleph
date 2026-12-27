@@ -122,6 +122,9 @@ test('other names: set from the menu, shown as Also, and Make main keeps every m
     await also.click()
     await expect(names).toBeVisible()
     await expect(page.getByLabel('Add another name')).toBeFocused()
+    // Typed at once, on purpose: the field takes keys before the editor has
+    // read her names, and Clar has to survive that (backlog #2114). The wait
+    // is the line count, which the read and the save both have to reach.
     await page.keyboard.type('Clara Nogueira')
     await page.keyboard.press('Enter')
     const lines = names.getByLabel('Other name', { exact: true })
@@ -134,11 +137,12 @@ test('other names: set from the menu, shown as Also, and Make main keeps every m
     await expect(names.locator('.other-names-head')).toContainText('Clara Nogueira')
     await page.keyboard.press('Escape')
     await expect(also).toHaveText('AlsoClar·clara')
-    await page.waitForTimeout(1500)
+    // The page shows the swap before the debounced writer has saved it, so
+    // the wait is for the names in the file.
+    await expect.poll(() => file(ws)).toMatch(/:ALIASES: Clar clara\n/)
 
-    let text = file(ws)
+    const text = file(ws)
     expect(text).toContain('*** Clara Nogueira\n')
-    expect(text).toMatch(/:ALIASES: Clar clara\n/)
     // Every mention as it was written.
     expect(text).toContain(`*** Jantar com [[id:${CLARA}][clara]] hoje`)
     expect(text).toContain(`*** Liguei à [[id:${CLARA}][Clara]]`)
@@ -147,9 +151,8 @@ test('other names: set from the menu, shown as Also, and Make main keeps every m
     await page.keyboard.press('ControlOrMeta+z')
     await expect(page.locator('.hoist-title')).toHaveText('clara')
     await expect(also).toHaveText('AlsoClar·Clara Nogueira')
-    await page.waitForTimeout(1500)
-    text = file(ws)
-    expect(text).toMatch(/\*\*\* clara\n[^*]*:ALIASES: Clar "Clara Nogueira"\n/)
+    // The same wait, for the save the undo makes.
+    await expect.poll(() => file(ws)).toMatch(/\*\*\* clara\n[^*]*:ALIASES: Clar "Clara Nogueira"\n/)
   } finally {
     await ws.close()
   }

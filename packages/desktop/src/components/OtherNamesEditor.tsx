@@ -23,7 +23,7 @@ export function OtherNamesEditor({
   trigger?: HTMLElement | null
   onClose: () => void
 }) {
-  const { block, main, names, setNames, makeMain } = useOtherNames(blockId)
+  const { block, main, names, setNames, addName, makeMain } = useOtherNames(blockId)
   // The lines as typed, one per name; read again whenever the names change.
   const [drafts, setDrafts] = useState<string[]>(names)
   const namesKey = JSON.stringify(names)
@@ -53,8 +53,12 @@ export function OtherNamesEditor({
 
   const save = async () => {
     const { next, renamed, changed } = typed()
+    const added = adding.trim()
     setAdding('')
-    if (changed) await setNames(next, renamed)
+    if (!changed) return
+    // Not read yet: there are no lines, so the added name is the only change.
+    if (block === null) await addName(added)
+    else await setNames(next, renamed)
   }
   const close = () => {
     void save()

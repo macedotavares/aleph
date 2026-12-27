@@ -30,6 +30,17 @@ export function useOtherNames(blockId: string) {
     [blockId, bump],
   )
 
+  // The editor lists no names until the node is read, and its field takes
+  // typing before then. A name added in that time joins the names the node
+  // holds: the editor's own list would replace them with that one name.
+  const addName = useCallback(
+    async (name: string) => {
+      const held = (await localDataService.getBlock(blockId)).aliases ?? []
+      await setNames([...held, name])
+    },
+    [blockId, setNames],
+  )
+
   // The node's text changed with no typing: every editor showing it repaints,
   // as undo repaints one, and the lists that show it read it again.
   const makeMain = useCallback(
@@ -45,5 +56,5 @@ export function useOtherNames(blockId: string) {
     [blockId, bump],
   )
 
-  return { block, main, names, setNames, makeMain }
+  return { block, main, names, setNames, addName, makeMain }
 }
