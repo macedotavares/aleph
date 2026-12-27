@@ -14,7 +14,7 @@ import { resolve } from 'node:path'
 import { present } from '@aleph/shared'
 
 const DIR = import.meta.dirname
-const TOKENS = readFileSync(resolve(DIR, 'tokens.css'), 'utf8')
+const TOKENS = readFileSync(resolve(DIR, '../../../look/src/tokens.css'), 'utf8')
 const SHEETS = readdirSync(DIR)
   .filter((f) => f.endsWith('.css') && f !== 'tokens.css')
   .map((f) => ({ name: f, text: readFileSync(resolve(DIR, f), 'utf8') }))

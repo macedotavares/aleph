@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 1157, most imported first.
+Showing 50 of 1163, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 287 files
 - `now` (function) packages/shared/src/clock.ts, 135 files
@@ -61,6 +61,14 @@ Showing 50 of 1157, most imported first.
 - `FormulaResult` (type) packages/shared/src/types/formula.ts, 14 files
 - `PublishingResult` (type) packages/shared/src/types/publishing.ts, 14 files
 - `QUOTE_KIND` (const) packages/shared/src/types/block.ts, 14 files
+
+## packages/look
+
+Showing 3 of 3, most imported first.
+
+- `GLYPHS` (const) packages/look/src/glyphs.ts, 1 file
+- `Shape` (type) packages/look/src/glyphs.ts, 1 file
+- `TAG_BOX` (const) packages/look/src/glyphs.ts, 1 file
 
 ## packages/org
 

@@ -156,6 +156,20 @@ module.exports = {
       from: { path: pkg('desktop'), ...shipped },
       to: { path: [pkg('api')] },
     },
+    {
+      name: 'look-imports-no-package',
+      severity: 'error',
+      comment: "Package direction: the look (the tokens, the faces, a row's rules and its glyphs) is shared by the app and the instance's pages, and imports no other package.",
+      from: { path: pkg('look'), ...shipped },
+      to: packagesBut('look'),
+    },
+    {
+      name: 'only-the-renderer-and-the-pages-import-look',
+      severity: 'error',
+      comment: "The look is drawn in the window and on the instance's pages. The main process and every other package draw nothing, so they never import it.",
+      from: { path: '^packages/', pathNot: [TEST, pkg('look'), '^packages/desktop/src/', '^packages/api/src/pages/'] },
+      to: { path: pkg('look') },
+    },
 
     {
       name: 'source-not-test',

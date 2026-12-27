@@ -3,7 +3,8 @@
 // Type check). Each package's `tsc --noEmit` takes 0.5 to 4 s here, so the
 // hook runs the programs the files are in, side by side. A change in `shared`
 // or `org` also checks the packages that read them, and a change in `identity`
-// or `export` checks desktop's main process, which imports both. Desktop's `e2e` and
+// or `export` checks desktop's main process, which imports both. A change in
+// `look` checks desktop's renderer, which draws its glyphs. Desktop's `e2e` and
 // `audit` folders are programs of their own (#1272). The test-helper folders
 // are in no program yet: the full `pnpm typecheck` covers those.
 //
@@ -35,7 +36,7 @@ for (const f of files) {
       f === 'packages/desktop/audit/budgets.ts'
     )
       add(dir, 'tsconfig.node.json')
-  } else if (['org', 'shared', 'api', 'embeddings', 'identity', 'export'].includes(pkg) && rest[0] === 'src') {
+  } else if (['org', 'shared', 'api', 'embeddings', 'identity', 'export', 'look'].includes(pkg) && rest[0] === 'src') {
     add(dir)
     if (pkg === 'shared' || pkg === 'org') {
       add('packages/desktop')
@@ -44,6 +45,8 @@ for (const f of files) {
     }
     // why: desktop's main process imports identity (its key store) and export (the document's export)
     if (pkg === 'identity' || pkg === 'export') add('packages/desktop', 'tsconfig.node.json')
+    // why: the renderer draws the look's glyphs; the instance's pages join here once they import the look
+    if (pkg === 'look') add('packages/desktop')
   }
 }
 if (programs.size === 0) process.exit(0)

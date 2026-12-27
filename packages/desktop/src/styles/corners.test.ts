@@ -35,6 +35,8 @@ import { present } from '@aleph/shared'
 
 const ROOT = resolve(process.cwd(), 'src')
 const STYLES = join(ROOT, 'styles')
+/** The look the app shares with the instance's page (packages/look). */
+const LOOK = resolve(ROOT, '../../look/src')
 
 /** `file: selector: value` of a `border-radius` outside the scale. Starts empty. */
 const ALLOWED_RADII = new Set<string>([])
@@ -43,8 +45,8 @@ const TOKENS: Record<string, string> = { '--radius-xs': '7px', '--radius-sm': '1
 
 const stripComments = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, '')
 
-/** Every rule of every stylesheet in src/styles, comments off. */
-const rules = () => cssRules(STYLES)
+/** Every rule of every stylesheet in src/styles and the shared look, comments off. */
+const rules = () => [...cssRules(STYLES), ...cssRules(LOOK)]
 
 /** The value a rule gives a property, or null. */
 function valueOf(body: string, prop: string): string | null {
@@ -88,7 +90,7 @@ function outsideTheScale(): string[] {
 
 describe('every corner follows the squircle', () => {
   it('the four radius tokens hold the squircle values', () => {
-    const tokens = readFileSync(join(STYLES, 'tokens.css'), 'utf8')
+    const tokens = readFileSync(join(LOOK, 'tokens.css'), 'utf8')
     for (const [name, value] of Object.entries(TOKENS)) {
       expect(tokens, `${name} must be ${value} (today's corner × 1.84)`).toMatch(new RegExp(`${name}:\\s*${value};`))
     }
@@ -143,7 +145,7 @@ describe('every corner follows the squircle', () => {
   })
 
   it('--radius-pill appears nowhere', () => {
-    const files = filesUnder(ROOT).filter((f) => /\.(css|tsx?)$/.test(f) && !f.endsWith('corners.test.ts'))
+    const files = [...filesUnder(ROOT), ...filesUnder(LOOK)].filter((f) => /\.(css|tsx?)$/.test(f) && !f.endsWith('corners.test.ts'))
     const hits = files.filter((f) => readFileSync(f, 'utf8').includes('--radius-pill')).map((f) => relative(ROOT, f))
     expect(hits, '`--radius-pill` meant a panel in one place and a pill in another: use --radius-lg or --radius-full with `corner-shape: round`.').toEqual([])
   })

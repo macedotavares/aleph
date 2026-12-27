@@ -10,7 +10,7 @@ const read = (name: string) => readFileSync(join(__dirname, name), 'utf8')
 
 describe('the figure cap', () => {
   it('is one token of 280 px', () => {
-    expect(read('tokens.css')).toMatch(/--attachment-preview-max-height:\s*280px;/)
+    expect(read('../../../look/src/tokens.css')).toMatch(/--attachment-preview-max-height:\s*280px;/)
   })
 
   it('caps pictures and videos by that token, never a number of its own', () => {

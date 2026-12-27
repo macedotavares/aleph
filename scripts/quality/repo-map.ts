@@ -14,7 +14,7 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { git, repoRoot } from './files'
-import { rank, renderMap, type SourceFile } from './repo-map-lib'
+import { packageExports, rank, renderMap, type SourceFile } from './repo-map-lib'
 
 const args = process.argv.slice(2)
 const staged = args.includes('--staged')
@@ -22,18 +22,20 @@ const check = args.includes('--check')
 const topArg = args.indexOf('--top')
 const top = topArg >= 0 ? Number(args[topArg + 1]) : undefined
 const isCode = (f: string): boolean => /\.(ts|tsx)$/.test(f) && !f.endsWith('.d.ts')
+/** A package's manifest, read for the sub-paths it exports (`@aleph/shared/clock`). */
+const isManifest = (f: string): boolean => /^packages\/[^/]+\/package\.json$/.test(f)
 
 // why: the same listing `find-similar.ts` makes, written again because that one is private to its entry script
-function workingTree(root: string): SourceFile[] {
+function workingTree(root: string, keep: (f: string) => boolean): SourceFile[] {
   const listed = git(root, ['ls-files', '-z', '-co', '--exclude-standard', '--', 'packages']).split('\0')
-  return [...new Set(listed.filter(isCode))]
+  return [...new Set(listed.filter(keep))]
     .filter((f) => fs.existsSync(path.join(root, f)))
     .sort()
     .map((f) => ({ path: f, text: fs.readFileSync(path.join(root, f), 'utf8') }))
 }
 
 /** The index's blobs, read through one `git cat-file --batch`. */
-function indexTree(root: string): SourceFile[] {
+function indexTree(root: string, keep: (f: string) => boolean): SourceFile[] {
   const entries = git(root, ['ls-files', '-s', '-z', '--', 'packages'])
     .split('\0')
     .filter(Boolean)
@@ -41,7 +43,7 @@ function indexTree(root: string): SourceFile[] {
       const tab = e.indexOf('\t')
       return { sha: e.slice(0, tab).split(' ')[1] as string, path: e.slice(tab + 1) }
     })
-    .filter((e) => isCode(e.path))
+    .filter((e) => keep(e.path))
     .sort((a, b) => (a.path < b.path ? -1 : 1))
   const out = execFileSync('git', ['cat-file', '--batch'], { cwd: root, input: entries.map((e) => `${e.sha}\n`).join(''), maxBuffer: 1024 * 1024 * 1024 })
   const files: SourceFile[] = []
@@ -56,7 +58,8 @@ function indexTree(root: string): SourceFile[] {
 }
 
 const root = repoRoot()
-const text = renderMap(rank(staged ? indexTree(root) : workingTree(root)), top)
+const read = staged ? indexTree : workingTree
+const text = renderMap(rank(read(root, isCode), packageExports(read(root, isManifest))), top)
 const file = path.join(root, 'docs/repo-map.md')
 const current = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null
 const lines = String(text.split('\n').length - 1)

@@ -20,7 +20,9 @@ import { describe, expect, it } from 'vitest'
 const ROOT = resolve(process.cwd(), 'src')
 const read = (file: string) => readFileSync(join(ROOT, file), 'utf8')
 
-const SHEETS = ['primitives.css', 'global.css', 'outliner.css', 'tokens.css'].map((f) => read(join('styles', f)).replace(/\/\*[\s\S]*?\*\//g, ''))
+const SHEETS = ['styles/primitives.css', 'styles/global.css', 'styles/outliner.css', '../../look/src/tokens.css'].map((f) =>
+  read(f).replace(/\/\*[\s\S]*?\*\//g, ''),
+)
 const SHEET_TEXT = SHEETS.join('\n')
 
 /** Each primitive's component file, with the stems its classes start with. */

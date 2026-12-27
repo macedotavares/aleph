@@ -21,7 +21,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { present } from '@aleph/shared'
 
-const TOKENS = readFileSync(resolve(import.meta.dirname, 'tokens.css'), 'utf8')
+const TOKENS = readFileSync(resolve(import.meta.dirname, '../../../look/src/tokens.css'), 'utf8')
 
 /**
  * The custom properties declared by the rule that starts on `line`, read to the
