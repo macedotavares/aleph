@@ -21,7 +21,7 @@ import { ruleIn } from '../../test-support/css-rule.js'
 
 const CSS = readFileSync(resolve(import.meta.dirname, 'outliner.css'), 'utf8')
 const PRIMITIVES = readFileSync(resolve(import.meta.dirname, 'primitives.css'), 'utf8')
-const TOKENS = readFileSync(resolve(import.meta.dirname, 'tokens.css'), 'utf8')
+const TOKENS = readFileSync(resolve(import.meta.dirname, '../../../look/src/tokens.css'), 'utf8')
 
 const rule = (selector: string) => ruleIn(CSS, 'outliner.css', selector)
 

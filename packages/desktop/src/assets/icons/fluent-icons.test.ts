@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { CHECK, CHEVRON, GLOBE } from '@aleph/look/glyphs'
 import { describe, expect, it } from 'vitest'
 import { FLUENT_ICONS } from './fluent-icons.js'
 
@@ -38,5 +39,13 @@ describe('the Fluent icon set', () => {
         }
       }
     }
+  })
+})
+
+describe('the drawings the look shares with the instance’s page', () => {
+  it('are the app’s own', () => {
+    expect([CHECK]).toEqual(FLUENT_ICONS.checkmark[12].regular)
+    expect([GLOBE]).toEqual(FLUENT_ICONS.globe[16].regular)
+    expect([CHEVRON]).toEqual(FLUENT_ICONS.chevron_right[12].regular)
   })
 })

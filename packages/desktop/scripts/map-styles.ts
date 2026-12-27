@@ -19,7 +19,7 @@ import { openFreeMapBase } from '../electron/main/map/openfreemap.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const OUT = join(here, '..', 'src', 'map', 'styles')
-const TOKENS = join(here, '..', 'src', 'styles', 'tokens.css')
+const TOKENS = join(here, '..', '..', 'look', 'src', 'tokens.css')
 
 type Theme = 'light' | 'dark'
 interface Layer { id: string; type: string; source?: string; filter?: unknown; paint?: Record<string, unknown>; layout?: Record<string, unknown> }

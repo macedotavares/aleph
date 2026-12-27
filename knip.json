@@ -42,6 +42,9 @@
     },
     "packages/shared": {
       "ignoreBinaries": ["soffice"]
+    },
+    "packages/look": {
+      "ignoreDependencies": ["@fontsource-variable/geist", "@fontsource-variable/geist-mono", "@fontsource-variable/source-serif-4"]
     }
   }
 }
