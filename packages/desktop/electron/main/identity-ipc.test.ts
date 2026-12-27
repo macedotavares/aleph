@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { format } from 'node:util'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { present } from '@aleph/shared'
+import { AUDIT_TICKS, present } from '@aleph/shared'
 
 // The channels of docs/plans/n1-identity.md, 4.5, on the fake `safeStorage`
 // and temp folders: never the real key store or the app's data.
@@ -11,6 +11,15 @@ import { present } from '@aleph/shared'
 const registered = vi.hoisted(() => new Map<string, (event: unknown, ...args: unknown[]) => unknown>())
 vi.mock('electron', () => ({
   ipcMain: { handle: (channel: string, fn: (event: unknown, ...args: unknown[]) => unknown) => registered.set(channel, fn), on: () => {} },
+}))
+// The efficiency audit's scopes the channels' work ran in, in order.
+const scopes = vi.hoisted(() => [] as string[])
+vi.mock('./audit.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./audit.js')>()),
+  auditScope: <T>(scope: string, fn: () => T): T => {
+    scopes.push(scope)
+    return fn()
+  },
 }))
 
 import { setAppPage } from './app-page'
@@ -264,6 +273,16 @@ describe('the tick', () => {
     expect(made[0]?.ms).toBe(IDENTITY_TICK_MS)
     expect(made[0]?.timer.hasRef()).toBe(false)
     expect(vi.getTimerCount()).toBe(1)
+  })
+
+  it('counts its work as the audit tick identity-tick, so a probe of the efficiency audit waits for no quiet it never has', async () => {
+    const r = rig(SERVER_NAME)
+    r.start()
+    await call('identity:state')
+    scopes.length = 0
+    await tickOnce()
+    expect(scopes).toEqual(['identity-tick'])
+    expect(AUDIT_TICKS.has('identity-tick')).toBe(true)
   })
 
   it('tells the windows when the view changed, with no payload, and when it did not, nothing', async () => {

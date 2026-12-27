@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 1104, most imported first.
+Showing 50 of 1105, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 287 files
 - `now` (function) packages/shared/src/clock.ts, 131 files
@@ -150,9 +150,9 @@ Showing 60 of 2186, most imported first.
 - `positionAfterLast` (function) packages/desktop/electron/main/services/positions.ts, 16 files
 - `stripOrgLinks` (function) packages/desktop/electron/main/services/org-links.ts, 15 files
 - `BucketStore` (class) packages/desktop/electron/main/document/store.ts, 14 files
+- `auditScope` (function) packages/desktop/electron/main/audit.ts, 14 files
 - `isCalendarBlock` (function) packages/desktop/electron/main/services/calendar-blocks.ts, 14 files
 - `readOrgFileRecords` (function) packages/desktop/electron/main/org-file-state.ts, 14 files
-- `auditScope` (function) packages/desktop/electron/main/audit.ts, 13 files
 - `quoteIdent` (function) packages/desktop/electron/main/db/sql.ts, 13 files
 - `DocumentFolder` (class) packages/desktop/electron/main/document/folder.ts, 12 files
 - `readIndexZone` (function) packages/desktop/electron/main/org-file-state.ts, 12 files

@@ -29,15 +29,9 @@ import type { AuditFile, AuditIpcCall, AuditMain, AuditScopeTally, AuditSql, Aud
 import { size } from './audit-size.js'
 import { syncTimer, type ScopeRun } from './audit-sync-time.js'
 import { partialIndexes, planOf, wholeScans } from './db/whole-scans.js'
-import { present } from '@aleph/shared'
+import { AUDIT_TICKS, present } from '@aleph/shared'
 
 const AUDIT = process.env['ALEPH_AUDIT'] === '1'
-
-/**
- * Background jobs that tick with nothing pressed: their work is counted, and
- * doesn't keep a probe waiting for quiet (`quietFor`).
- */
-const TICKS = new Set(['watch-poll', 'captures-poll', 'activity-sample'])
 
 const scopes = AUDIT ? new AsyncLocalStorage<ScopeRun>() : null
 const timer = scopes === null ? null : syncTimer(() => scopes.getStore())
@@ -128,7 +122,8 @@ let paused = false
 const plans = new Map<string, { scans: string[]; whole: string[] }>()
 
 function busy(scope: string): void {
-  if (!TICKS.has(scope)) lastBusy = performance.now()
+  // A tick's work is counted, and doesn't keep a probe waiting for quiet (`quietFor`).
+  if (!AUDIT_TICKS.has(scope)) lastBusy = performance.now()
 }
 
 function tally<T extends AuditTally>(map: Map<string, T>, key: string, make: () => T, ms: number): T {

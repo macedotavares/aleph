@@ -25,6 +25,7 @@ import { folderCarrier } from './identity/folder-carrier.js'
 import { chooseStore, type SafeStorageCalls } from './identity/key-store.js'
 import { IdentityService } from './identity/service.js'
 import { readKeystore, UNREADABLE } from './identity/store.js'
+import { auditScope } from './audit.js'
 import { RELEASE_NAME } from './channel.js'
 
 /** How often the service looks at the open workspace's folder, in milliseconds (4.4, The tick). */
@@ -161,14 +162,17 @@ async function makeService(options: IdentityStart, dir: string): Promise<Identit
   }
 }
 
-/** Calls `tick()` every `IDENTITY_TICK_MS`, one at a time, and tells the windows when the view changed. */
+/**
+ * Calls `tick()` every `IDENTITY_TICK_MS`, one at a time, and tells the
+ * windows when the view changed. The efficiency audit counts its work as the
+ * tick `identity-tick` (`AUDIT_TICKS`), which follows the clock.
+ */
 function startTimer(current: Running, service: IdentityService, windows: IdentityStart['windows']): NodeJS.Timeout {
   let ticking = false
   const timer = setInterval(() => {
     if (ticking || current.stopped) return
     ticking = true
-    service
-      .tick()
+    auditScope('identity-tick', () => service.tick())
       .then((changed) => {
         if (changed && !current.stopped) for (const win of windows()) win.webContents.send(IDENTITY_CHANGED_CHANNEL)
       })

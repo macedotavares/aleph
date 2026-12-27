@@ -8,6 +8,16 @@
 /** Who did the work: `ipc:<channel>` for a call, or a background job's name. */
 export type AuditScope = string
 
+/**
+ * The background jobs that tick with nothing pressed: the main process counts
+ * their work and doesn't let it keep a probe waiting for quiet, and the
+ * budgets leave their statements out of a gesture's counts, since those follow
+ * the clock. The identity's tick looks at the workspace's folder every 5
+ * seconds once identity is on (step 18 of N4 found every probe waiting for a
+ * quiet it never had).
+ */
+export const AUDIT_TICKS: ReadonlySet<AuditScope> = new Set(['watch-poll', 'captures-poll', 'activity-sample', 'identity-tick'])
+
 /** One kind of call or statement, summed. */
 export interface AuditTally {
   count: number
