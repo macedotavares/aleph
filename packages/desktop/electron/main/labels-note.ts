@@ -18,11 +18,18 @@
 // decides it, and the writer writes it again from the index whenever the
 // two differ. Sorted by id, one node a line, through a temporary file
 // renamed over it.
+//
+// A note a sync service keeps online only is away, never "no note" (#1421,
+// docs/plans/files-kept-online-only.md). A rebuild that took it for none
+// would read the old names as labels of your own, so it waits for the note,
+// and refuses while it is away. The writer leaves it as it is, neither
+// written over nor beside its placeholder, and goes on once it is back.
 
 import { rmSync } from 'node:fs'
 import { join } from 'node:path'
 import type { BehindEntry } from './services/labels-behind.js'
 import { objectText, readText, writeCopyText } from './workspace-files.js'
+import { askAway, unreadError, whereFileIs } from './workspace-folder.js'
 import { SETTINGS_DIR } from './workspace-settings.js'
 
 export const LABELS_NOTE_FILE = 'labels-behind.json'
@@ -54,16 +61,21 @@ export function parseLabelsNote(text: string): Map<string, BehindEntry> {
   return note
 }
 
-/** The note's text as `folder` holds it: none when there is no file, or one that can't be read. */
-export function readLabelsNoteText(folder: string): string {
+/** Where the note lies in `folder`. */
+export const labelsNotePath = (folder: string): string => join(folder, SETTINGS_DIR, LABELS_NOTE_FILE)
+
+/** The note's text as `folder` holds it: none when there is no file, or one that can't be read; the code of a note kept online only, which is asked for. */
+export function readLabelsNoteText(folder: string): string | { away: string } {
   const found = readText(folder, LABELS_NOTE_FILE)
   if (found.kind === 'unreadable') console.error(`[org] ${SETTINGS_DIR}/${LABELS_NOTE_FILE} could not be read:`, found.error)
+  if (found.kind === 'away') return { away: found.code }
   return found.kind === 'text' ? found.text : ''
 }
 
-/** The note `folder` holds: none when there is no file, and none, with a line logged, for one that can't be read or parsed. */
+/** The note `folder` holds: none when there is no file, and none, with a line logged, for one that can't be read or parsed. It throws for one kept online only (`unreadError`): what it says is unknown. */
 export function readLabelsNote(folder: string): Map<string, BehindEntry> {
   const text = readLabelsNoteText(folder)
+  if (typeof text !== 'string') throw unreadError(folder, `${SETTINGS_DIR}/${LABELS_NOTE_FILE}`, text.away)
   if (text === '') return new Map()
   try {
     return parseLabelsNote(text)
@@ -73,8 +85,15 @@ export function readLabelsNote(folder: string): Map<string, BehindEntry> {
   }
 }
 
-/** Write the note's `text` into `folder`; none removes the file. */
-export function writeLabelsNote(folder: string, text: string): void {
-  if (text === '') rmSync(join(folder, SETTINGS_DIR, LABELS_NOTE_FILE), { force: true })
+/** Write the note's `text` into `folder`; none removes the file. False, with nothing written or removed, while the note is kept online only: it is asked for. */
+export function writeLabelsNote(folder: string, text: string): boolean {
+  const file = labelsNotePath(folder)
+  const place = whereFileIs(file)
+  if (place.kind === 'away') {
+    askAway(file, place.code)
+    return false
+  }
+  if (text === '') rmSync(file, { force: true })
   else writeCopyText(folder, LABELS_NOTE_FILE, text)
+  return true
 }

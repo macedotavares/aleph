@@ -49,6 +49,8 @@ export function installWatch(s: SessionOpen): void {
       if (s.movedIn(found).paths.length > 0 || s.cloudNews(found)) s.watchSoon(0)
       // A file held back that reads again is written, though nothing else changed.
       if (s.held.size > 0) s.releaseHeld()
+      // The note of a rename's catch-up, left as it was while a sync service kept it online only (#1421).
+      if (s.noteText === null) s.syncLabelsNote()
     })
   }
   // The folder, and the layout's folders in it, since a sync service or an

@@ -17,23 +17,25 @@ import { buildsOwed } from '../services/built-settle.js'
 const CATCH_UP_GAP_MS = 20
 
 export function installCatchUp(s: SessionOpen): void {
-  /** The note of a rename's catch-up as the folder holds it (`labels-note.ts`); null until read. */
+  /** The note of a rename's catch-up as the folder holds it (`labels-note.ts`); null until read, and while it is kept online only. */
   s.noteText = null
   /**
    * The note follows the index's list (EA15b part 2d,
    * docs/plans/ea15-the-budgets.md, decision 15): written by the computer
    * that writes the files, before the files of each save, so it names a
    * renamed node before any file shows its new name, and after the landing
-   * that takes a node off the list. A rebuild from the files reads it.
+   * that takes a node off the list. A rebuild from the files reads it. One
+   * kept online only waits as it is (#1421): the folder's looks try again
+   * (`./watch.ts`).
    */
   s.syncLabelsNote = () => {
     if (s.stopped || !s.db.open || !s.role.writing) return
     try {
       const text = renderLabelsNote(behindNote(s.db))
-      s.noteText ??= readLabelsNoteText(s.folder)
-      if (text === s.noteText) return
-      writeLabelsNote(s.folder, text)
-      s.noteText = text
+      const found = s.noteText ?? readLabelsNoteText(s.folder)
+      s.noteText = typeof found === 'string' ? found : null
+      if (typeof found !== 'string' || text === found) return
+      s.noteText = writeLabelsNote(s.folder, text) ? text : null
     } catch (err) {
       console.error("[org] the note of a rename's catch-up could not be written:", err)
     }

@@ -139,7 +139,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2101, most imported first.
+Showing 60 of 2104, most imported first.
 
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 169 files
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 166 files
@@ -199,8 +199,8 @@ Showing 60 of 2101, most imported first.
 - `Context` (interface) packages/desktop/electron/main/identity/context.ts, 7 files
 - `ORG_FLUSH_DEBOUNCE_MS` (const) packages/desktop/electron/main/session/context.ts, 7 files
 - `OrgFileRecord` (interface) packages/desktop/electron/main/org-file-state.ts, 7 files
+- `askAway` (function) packages/desktop/electron/main/workspace-folder.ts, 7 files
 - `completeRows` (function) packages/desktop/electron/main/services/complete-rows.ts, 7 files
-- `extractInlineLinkTargets` (function) packages/desktop/electron/main/services/graph-links.ts, 7 files
 
 ## packages/desktop/src
 

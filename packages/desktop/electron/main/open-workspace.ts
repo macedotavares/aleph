@@ -48,7 +48,7 @@ import {
 import { renderFolder } from './org-sync/sync.js'
 import { returningRows } from './org-sync/returning.js'
 import { labelsBehind } from './org-sync/org-writer.js'
-import { readLabelsNote } from './labels-note.js'
+import { labelsNotePath, readLabelsNote } from './labels-note.js'
 import type { BehindEntry } from './services/labels-behind.js'
 import { renderTrash, trashShown } from './org-sync/trash-render.js'
 import { settleOwedFields } from './services/tag-fields.js'
@@ -102,6 +102,7 @@ import {
   recordOf,
   unreadError,
   waitForCloud,
+  waitForFile,
   wholeListing,
   withChanges,
   withOnlineOnly,
@@ -724,8 +725,14 @@ function settleInPlace(run: OpenRun, k: KeptRun, unwritten: string[]): void {
  * Aleph's copy (`withAway`), and named unread, so the write after the load
  * leaves it alone (#1942, decision 8). One the index never recorded, or
  * whose copy is missing, still refuses the rebuild with its code.
+ *
+ * With them, the note a rename's catch-up left in the folder (EA15b part 2d):
+ * the nodes whose holders' files may still hold a name they had (`behind`),
+ * which the load reads as following them. A note kept online only is waited
+ * for too, and refuses the rebuild while it is away (#1421): read as none, it
+ * would make those names labels of the user's own.
  */
-function readEveryFile(run: OpenRun, recorded: readonly string[]): { ok: true; found: Map<string, string> } | { ok: false; error: unknown } {
+function readEveryFile(run: OpenRun, recorded: readonly string[]): { ok: true; found: Map<string, string>; behind: ReturnType<typeof readLabelsNote> } | { ok: false; error: unknown } {
   const { folder } = run
   try {
     run.listing = waitForCloud(folder, run.listing, run.opts.cloudWaitMs ?? 0, namedByLayout)
@@ -735,7 +742,9 @@ function readEveryFile(run: OpenRun, recorded: readonly string[]): { ok: true; f
     // A place or a file that still won't read refuses the rebuild (#1345): an index built without it would drop its rows.
     const files = wholeListing(folder, run.listing, (path) => namedByLayout(path) && !held.has(path))
     for (const [path, code] of held) run.unread.set(path, code)
-    return { ok: true, found: readOrgTexts(folder, [...files.keys()].filter(namedByLayout)) }
+    const found = readOrgTexts(folder, [...files.keys()].filter(namedByLayout))
+    waitForFile(labelsNotePath(folder), run.opts.cloudWaitMs ?? 0)
+    return { ok: true, found, behind: readLabelsNote(folder) }
   } catch (error) {
     // why: the error goes back in the result, and every caller logs it or throws it; the files were only read.
     return { ok: false, error }
@@ -772,11 +781,7 @@ function rebuildFromFiles(run: OpenRun): OpenedWorkspace {
   // Every file is read: a rebuild loads them all.
   const read = readEveryFile(run, local.orgFiles)
   if (!read.ok) return read
-  const { found } = read
-  // The note a rename's catch-up left in the folder (EA15b part 2d): the
-  // nodes whose holders' files may still hold a name they had, which the
-  // load reads as following them.
-  const behind = readLabelsNote(folder)
+  const { found, behind } = read
   // A history read in from the folder's bundle holds no word of what Aleph
   // last wrote here: files that differ from its last version changed
   // outside Aleph (V2, docs/plans/v2-self-contained-workspace.md). With a
