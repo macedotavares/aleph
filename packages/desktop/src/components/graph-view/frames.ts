@@ -164,6 +164,7 @@ export function installFrames(run: GraphRun): () => void {
     else if (run.glide !== null) run.glideStep(now)
     if (run.ticked) {
       run.ticked = false
+      run.aimView()
       // A run on the GPU hands the drawing its places itself, as a read
       // lands or at once (lib/graph-layout.ts); else the drawing takes the
       // scene's.
@@ -189,6 +190,7 @@ export function installFrames(run: GraphRun): () => void {
       else if (run.reading === 0 && run.camera.k * NAMES_AGAIN > run.namesZoom) run.place('camera')
     }
     if (run.framing) run.frameStep()
+    const following = run.frameView(now)
     const fading = run.advanceFades(now)
     const view = fitCanvas()
     // The far view's links catching up ask for the next frame too.
@@ -199,7 +201,7 @@ export function installFrames(run: GraphRun): () => void {
     auditFrame()
     // A frame the layout painted moves the badge: none is asked for it alone.
     if (run.layoutBegan !== 0 || run.shownPercent !== null) run.showProgress(now)
-    const more = fading || marking || catchingUp || laying || run.framing
+    const more = fading || marking || catchingUp || laying || run.framing || following
     // The frame behind the bars (lib/backdrop-mirror.ts): copied as the
     // scene comes to rest, and on each frame a view's fade draws, in the
     // task that drew the GPU's canvas, which keeps its picture till then.

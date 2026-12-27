@@ -96,6 +96,7 @@ export function installDrag(run: GraphRun): () => void {
         setTooltip(null)
         run.applyHover(i)
         run.holdLayout()
+        run.stopFraming()
       }
       if (!didMove) return
       scene.x[i] = wx

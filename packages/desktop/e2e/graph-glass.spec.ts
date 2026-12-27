@@ -113,6 +113,11 @@ for (const theme of ['light', 'dark'] as const) {
       await sidebar(page, 'Graph').click()
       await pauseInFade(page, 'first build')
       await waitForGraph(page)
+      // The view made a person's own, by one small step in: Aleph's fit
+      // follows the layout and leaves the panel's box empty (#2115). Sent to
+      // the canvas itself, which the fade's picture covers while it's paused.
+      const size = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }))
+      await page.locator('.graph-canvas').dispatchEvent('wheel', { deltaY: -10, clientX: size.width / 2, clientY: size.height / 2 })
       await page.waitForTimeout(2000)
       const first = await panel(page)
       await resume(page)

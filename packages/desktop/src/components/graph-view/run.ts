@@ -10,6 +10,7 @@ import { GraphLayer } from '../../lib/graph-gl.js'
 import { buildGridAway } from '../../lib/graph-grid-worker.js'
 import type { NearPlaces } from '../../lib/graph-hit.js'
 import { GRAPH_ZOOM_MIN, type LabelSite } from '../../lib/graph-labels.js'
+import type { Box } from '../../lib/graph-framing.js'
 import type { Glide } from '../../lib/graph-glide.js'
 import { GpuLayout } from '../../lib/graph-layout.js'
 import type { LocalShape, LocalWhy } from '../../lib/graph-local.js'
@@ -298,9 +299,21 @@ interface RunSlots {
   showTooltip: (i: number) => void
   setHovered: (i: number) => void
   // The camera.
-  settleZoomFloor: () => void
+  settleZoomFloor: (fit?: number) => void
   getViewportInsets: () => { left: number; top: number; right: number; bottom: number }
+  freeRoom: () => Box
   computeFitTransformFor: (of?: Iterable<number>, kMax?: number) => ZoomTransform
+  // The view on the whole graph, while it is Aleph's own fit.
+  /** The camera follows the movement that starts, or the places as they stand. */
+  frameWhole: () => void
+  /** The places moved: where the camera is going moves with them. */
+  aimView: () => void
+  /** A frame of the camera's way; says whether it needs the next. */
+  frameView: (now: number) => boolean
+  /** The camera stops where it is, for the movement under way. */
+  stopFraming: () => void
+  /** The view is the person's from here, until Zoom to fit. */
+  letGoOfView: () => void
   // The focus.
   centerOn: (i: number) => void
   frameStep: () => void
@@ -361,7 +374,13 @@ function unsetSlots(): RunSlots {
     setHovered: unset('setHovered'),
     settleZoomFloor: unset('settleZoomFloor'),
     getViewportInsets: unset('getViewportInsets'),
+    freeRoom: unset('freeRoom'),
     computeFitTransformFor: unset('computeFitTransformFor'),
+    frameWhole: unset('frameWhole'),
+    aimView: unset('aimView'),
+    frameView: unset('frameView'),
+    stopFraming: unset('stopFraming'),
+    letGoOfView: unset('letGoOfView'),
     centerOn: unset('centerOn'),
     frameStep: unset('frameStep'),
     boxesOf: unset('boxesOf'),

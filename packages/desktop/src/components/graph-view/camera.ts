@@ -2,54 +2,28 @@ import { type D3ZoomEvent, zoomIdentity, zoomTransform } from 'd3-zoom'
 import { present } from '@aleph/shared'
 import { persistedGraphState } from '../../hooks/useGraphSettings.js'
 import { chromeInset } from '../../lib/chrome.js'
+import { boundsOf, centredOn, FIT_ZOOM_MOST, fitRoom, fitZoom } from '../../lib/graph-framing.js'
 import { GRAPH_ZOOM_MAX, GRAPH_ZOOM_MIN } from '../../lib/graph-labels.js'
+import { installFraming } from './framing.js'
 import type { GraphRun } from './run.js'
 
 /**
  * The Graph's camera: the nodes' bounds and the fit to the view, the
  * zoom's floor, d3-zoom's pan and zoom, the wheel, a press on the
  * background that clears the selection, the camera kept or fitted at the
- * open, and Zoom to fit. Its cleanup takes the zoom and the camera's
- * listeners off, and Zoom to fit with them.
+ * open, Zoom to fit, and the fit that follows the graph as it moves
+ * (`installFraming`). Its cleanup takes the zoom and the camera's listeners
+ * off, and Zoom to fit with them.
  */
 export function installCamera(run: GraphRun): () => void {
   const { container, canvas, localView, n, scene, viewSize, canvasSel, zoomBehavior } = run
   const { fitToViewportRef } = run
 
-  // The bounding box of the nodes `of` names, every node's by default.
-  function boundsOf(of?: Iterable<number>) {
-    let minX = Infinity,
-      minY = Infinity,
-      maxX = -Infinity,
-      maxY = -Infinity
-    const take = (i: number) => {
-      const x = Number(scene.x[i]),
-        y = Number(scene.y[i])
-      if (x < minX) minX = x
-      if (y < minY) minY = y
-      if (x > maxX) maxX = x
-      if (y > maxY) maxY = y
-    }
-    if (of === undefined) for (let i = 0; i < n; i++) take(i)
-    else for (const i of of) take(i)
-    return { minX, minY, maxX, maxY }
-  }
-
   // The zoom's floor: GRAPH_ZOOM_MIN, or below it while the whole graph
   // needs more room to fit (EA14c, part 6: the far view at every size).
   // Set from the places at the open and each time the layout settles.
-  function fitScale(of?: Iterable<number>): number {
-    const { minX, minY, maxX, maxY } = boundsOf(of)
-    if (!isFinite(minX)) return Infinity
-    const { w, h } = viewSize()
-    const insets = getViewportInsets()
-    const padding = 80
-    const availW = Math.max(1, w - insets.left - insets.right)
-    const availH = Math.max(1, h - insets.top - insets.bottom)
-    return Math.min((availW - padding * 2) / Math.max(1, maxX - minX), (availH - padding * 2) / Math.max(1, maxY - minY))
-  }
-  function settleZoomFloor() {
-    run.zoomFloor = Math.min(GRAPH_ZOOM_MIN, fitScale() * 0.8)
+  function settleZoomFloor(fit = fitZoom(boundsOf(scene, n), freeRoom())) {
+    run.zoomFloor = Math.min(GRAPH_ZOOM_MIN, fit * 0.8)
     zoomBehavior.scaleExtent([run.zoomFloor, GRAPH_ZOOM_MAX])
   }
   run.settleZoomFloor = settleZoomFloor
@@ -74,7 +48,7 @@ export function installCamera(run: GraphRun): () => void {
       // A pan or a zoom of the user's ends a "Show in graph" follow.
       if (event.sourceEvent) {
         run.follow = -1
-        run.framing = false
+        run.letGoOfView()
       }
       const t = event.transform
       run.camera = { k: t.k, x: t.x, y: t.y }
@@ -114,6 +88,8 @@ export function installCamera(run: GraphRun): () => void {
     const dx = e.deltaX * unit
     const dy = e.deltaY * unit
     const point = run.pointOf(e)
+    // d3-zoom hears of these zooms as if Aleph made them: the view is let go of here.
+    if (dx !== 0 || dy !== 0) run.letGoOfView()
     if (e.ctrlKey || e.metaKey) {
       // Pinch deltas are small and frequent; a mouse wheel with ⌘ sends
       // ~100px steps. Clamp so one wheel notch is a comfortable zoom.
@@ -204,20 +180,14 @@ export function installCamera(run: GraphRun): () => void {
     return { left, top: chromeInset(), right, bottom: 24 }
   }
   run.getViewportInsets = getViewportInsets
-  function computeFitTransformFor(of?: Iterable<number>, kMax = 2) {
-    const { minX, minY, maxX, maxY } = boundsOf(of)
-    if (!isFinite(minX)) return zoomIdentity
-    const { w, h } = viewSize()
-    const insets = getViewportInsets()
-    const k = Math.min(kMax, Math.max(run.zoomFloor, fitScale(of)))
-    const cx = (minX + maxX) / 2
-    const cy = (minY + maxY) / 2
-    // Centre on the available rect's midpoint, not the canvas's midpoint.
-    const availCx = (insets.left + w - insets.right) / 2
-    const availCy = (insets.top + h - insets.bottom) / 2
-    const tx = availCx - k * cx
-    const ty = availCy - k * cy
-    return zoomIdentity.translate(tx, ty).scale(k)
+  const freeRoom = () => fitRoom(viewSize(), getViewportInsets())
+  run.freeRoom = freeRoom
+  function computeFitTransformFor(of?: Iterable<number>, kMax = FIT_ZOOM_MOST) {
+    const box = boundsOf(scene, n, of)
+    if (!isFinite(box.minX)) return zoomIdentity
+    const room = freeRoom()
+    const { k, x, y } = centredOn(box, room, Math.min(kMax, Math.max(run.zoomFloor, fitZoom(box, room))))
+    return zoomIdentity.translate(x, y).scale(k)
   }
   run.computeFitTransformFor = computeFitTransformFor
   // Restore the persisted camera if we have one — that's the core of
@@ -228,15 +198,21 @@ export function installCamera(run: GraphRun): () => void {
   const keptCamera = localView !== null ? (persistedGraphState.localCamera ?? persistedGraphState.camera) : persistedGraphState.camera
   const initialTransform = keptCamera ? zoomIdentity.translate(keptCamera.x, keptCamera.y).scale(keptCamera.k) : computeFitTransformFor()
   canvasSel.call(zoomBehavior.transform, initialTransform)
+  if (localView === null && keptCamera === null) persistedGraphState.fitted = true
 
   // The panel's "Zoom to fit": the camera glides to the fit as a local graph's
   // does (`frameStep`); at once under reduced motion (U4 item H, D120).
   fitToViewportRef.current = () => {
+    run.stopFraming()
+    if (localView === null) persistedGraphState.fitted = true
     run.framing = true
     run.requestFrame()
   }
 
+  const uninstallFraming = installFraming(run)
+
   return () => {
+    uninstallFraming()
     fitToViewportRef.current = null
     canvasSel.on('.zoom', null)
     canvas.removeEventListener('wheel', onWheel)

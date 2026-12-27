@@ -1,4 +1,5 @@
 import { zoomIdentity, zoomTransform } from 'd3-zoom'
+import { persistedGraphState } from '../../hooks/useGraphSettings.js'
 import { GRAPH_ZOOM_MAX, labelFullZoom } from '../../lib/graph-labels.js'
 import { prefersReducedMotion } from '../../lib/motion.js'
 import type { GraphRun } from './run.js'
@@ -34,6 +35,7 @@ export function installFocus(run: GraphRun): () => void {
     const cx = (insets.left + w - insets.right) / 2
     const cy = (insets.top + h - insets.bottom) / 2
     const t = zoomIdentity.translate(cx - k * Number(scene.x[i]), cy - k * Number(scene.y[i])).scale(k)
+    run.letGoOfView()
     canvasSel.call(zoomBehavior.transform, t)
   }
   run.centerOn = centerOn
@@ -121,11 +123,18 @@ export function installFocus(run: GraphRun): () => void {
   // goes back there; the camera the earlier letters framed showed nodes
   // with nothing of what was typed (your Inbox, 2026-11-15). A search
   // cleared leaves the camera on what it found.
-  let searchFrom: ReturnType<typeof zoomTransform> | null = null
+  let searchFrom: { view: ReturnType<typeof zoomTransform>; fitted: boolean } | null = null
   applySearchRef.current = (matches, searching) => {
     if (matches.size === 0) {
       scene.matches = null
-      if (searching && searchFrom !== null) canvasSel.call(zoomBehavior.transform, searchFrom)
+      if (searching && searchFrom !== null) {
+        canvasSel.call(zoomBehavior.transform, searchFrom.view)
+        // Aleph's own fit again, if it was: a switch may have moved the graph since.
+        if (searchFrom.fitted) {
+          persistedGraphState.fitted = true
+          run.frameWhole()
+        }
+      }
       searchFrom = null
       run.requestFrame()
       return
@@ -137,8 +146,8 @@ export function installFocus(run: GraphRun): () => void {
     // A match whose level hasn't come stands nowhere yet.
     const framed = new Set([...matched].filter((i) => scene.hidden[i] === 0))
     if (framed.size > 0) {
-      run.framing = false
-      if (searchFrom === null) searchFrom = zoomTransform(canvas)
+      if (searchFrom === null) searchFrom = { view: zoomTransform(canvas), fitted: localView === null && persistedGraphState.fitted }
+      run.letGoOfView()
       canvasSel.call(zoomBehavior.transform, run.computeFitTransformFor(framed, 2.5))
     }
     run.requestFrame()

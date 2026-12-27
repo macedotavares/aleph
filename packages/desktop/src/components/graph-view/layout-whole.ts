@@ -188,6 +188,7 @@ export function installLayoutWhole(run: GraphRun): () => void {
       linked++
     }
     glideRun(count)
+    run.frameWhole()
     const nodeSize = tuningRef.current.nodeSize
     const pinned = new Uint8Array(count)
     const radii = new Float32Array(count)
