@@ -28,6 +28,8 @@ import {
   STEP,
   WRITE,
 } from '../../../test-support/writer-workspace.js'
+import { loadsAsSaved } from '../../../test-support/devices.js'
+import * as ticks from '../../../test-support/task-field-workspace.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { renderWorkspace, serializeWorkspace } from '../org-sync/sync.js'
@@ -538,6 +540,61 @@ describe('a connection', () => {
     expect(live(STEP)).toBe(false)
     applyStepOps(ctx(), present(trash.step).undo, null)
     expect(live(STEP)).toBe(true)
+  })
+
+  // The tick sets the field the task's tag maps its box onto (backlog #1858).
+  it.each([
+    [
+      'an option you had chosen',
+      () => {
+        ticks.nameValue(ctx(), ticks.INVOICES, ticks.STATUS, ticks.DOING)
+      },
+      0,
+    ],
+    [
+      'a value you typed',
+      () => {
+        ticks.typeValue(ctx(), ticks.INVOICES, ticks.STATUS, 'Waiting on the bank')
+      },
+      1,
+    ],
+    [
+      'a text typed in a Boolean',
+      () => {
+        ticks.typeValue(ctx(), ticks.PLANTS, ticks.FINISHED, 'maybe')
+      },
+      1,
+    ],
+  ])('ticks a task whose field holds %s: undone, redone and undone again, the field as it was', async (what, hold, inTrash) => {
+    loadWorkspace(db, ticks.TICKS_SOURCE)
+    hold()
+    const [task, field, done] = what.includes('Boolean') ? [ticks.PLANTS, ticks.FINISHED, 'true'] : [ticks.INVOICES, ticks.STATUS, 'Done']
+    const standing = () => ({
+      state: ticks.taskState(ctx(), task),
+      nodes: ticks.heldNodes(ctx(), task, field),
+      texts: ticks.heldTexts(ctx(), task, field),
+      trash: ticks.trashed(db).listed.length,
+    })
+    const before = standing()
+    expect(before.trash).toBe(0)
+    const { answer } = await call('tick', { id: task })
+    for (const step of ['tick', 'redo']) {
+      if (step === 'redo') redo(answer)
+      expect(standing()).toMatchObject({ state: 'done', texts: [done], trash: inTrash })
+      expect(loadsAsSaved(db)).toEqual([])
+      undo(answer)
+      expect(standing()).toEqual(before)
+      expect(loadsAsSaved(db)).toEqual([])
+    }
+  })
+
+  it('a tick recorded with no fields still sets them from the box, as before', () => {
+    loadWorkspace(db, ticks.TICKS_SOURCE)
+    applyStepOps(ctx(), [{ op: 'task', id: ticks.INVOICES, state: 'done' }], 'Claude')
+    expect(ticks.heldTexts(ctx(), ticks.INVOICES, ticks.STATUS)).toEqual(['Done'])
+    applyStepOps(ctx(), [{ op: 'task', id: ticks.INVOICES, state: 'todo' }], null)
+    expect([ticks.taskState(ctx(), ticks.INVOICES), ticks.heldTexts(ctx(), ticks.INVOICES, ticks.STATUS)]).toEqual(['todo', ['Todo']])
+    expect(loadsAsSaved(db)).toEqual([])
   })
 
   it('sets a property and clears it, each undone to the values it had and redone (test audit MA9)', async () => {

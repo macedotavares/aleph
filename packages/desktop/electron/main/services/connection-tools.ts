@@ -49,6 +49,7 @@ import { executeSearchQuery, getPropertyValueCounts } from './search.js'
 import { getSearchQuery } from './search-queries.js'
 import { getTagExtends } from './tag-extends.js'
 import { getTagTask } from './tag-tasks.js'
+import { setTaskState } from './task-state.js'
 import { applyOp, placementOf } from './workspace-ops.js'
 import { placedLine, placeLinkRow } from './link-row-places.js'
 import { computedForApp, formulaOf, formulaValueForApp, inlineFormulasOf, propertyFormulaText, setByFormulaWords } from './connection-formulas.js'
@@ -881,7 +882,11 @@ const tickTool =
     const id = idRef(ctx, str(x, 'id'))
     const state = (ctx.db.prepare('SELECT task_state FROM blocks WHERE id = ?').pluck().get(id) as 'todo' | 'done' | null | undefined) ?? null
     const next = name === 'tick' ? 'done' : 'todo'
-    return write(ctx, app, `${name === 'tick' ? 'ticked' : 'unticked'} ${labelOf(ctx, id)}`, { redo: [{ op: 'task', id, state: next }], undo: [{ op: 'task', id, state }] })
+    const label = `${app}: ${name === 'tick' ? 'ticked' : 'unticked'} ${labelOf(ctx, id)}`
+    // Made here and not as an op: the undo puts back the fields the box set, which the tick's answer names (backlog #1858).
+    const { fields } = ctx.db.transaction(() => setTaskState({ ...ctx, actor: app }, id, next))()
+    const undo: WorkspaceOp = { op: 'task', id, state, ...(fields.length === 0 ? {} : { fields }) }
+    return { text: `task of ${id}: ${next}`, step: { app, label, undo: [undo], redo: [{ op: 'task', id, state: next }] } }
   }
 
 function addSearchNode(ctx: Ctx, app: string, x: Args): () => Promise<ToolAnswer> {

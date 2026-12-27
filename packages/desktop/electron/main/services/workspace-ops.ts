@@ -36,7 +36,7 @@ import { bringBackRemovedNode, removeValue } from './value-removal.js'
 import { noteCopyTakenOut } from './template-declines.js'
 import { bringBackEmptied } from './taken-rows.js'
 import { placedLine, placeLinkRow } from './link-row-places.js'
-import { setTaskState } from './task-state.js'
+import { restoreTaskFields, setTaskState } from './task-state.js'
 
 type Db = Ctx['db']
 
@@ -224,6 +224,8 @@ function applyMove(run: OpRun, op: OpOf<'move'>): string {
 function applyTask(run: OpRun, op: OpOf<'task'>): string {
   const id = run.ref(op.id)
   setTaskState(run.ctx, id, op.state)
+  // The undo of a tick: its fields as it found them, and what it put in the Trash out of it.
+  if (op.fields !== undefined) restoreTaskFields(run.ctx, op.fields)
   return `task of ${id}: ${op.state ?? 'none'}`
 }
 
