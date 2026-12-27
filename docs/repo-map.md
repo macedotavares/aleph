@@ -62,6 +62,14 @@ Showing 50 of 1112, most imported first.
 - `QUOTE_KIND` (const) packages/shared/src/types/block.ts, 14 files
 - `SignedProfile` (interface) packages/shared/src/types/published.ts, 14 files
 
+## packages/look
+
+Showing 3 of 3, most imported first.
+
+- `GLYPHS` (const) packages/look/src/glyphs.ts, 1 file
+- `Shape` (type) packages/look/src/glyphs.ts, 1 file
+- `TAG_BOX` (const) packages/look/src/glyphs.ts, 1 file
+
 ## packages/org
 
 Showing 40 of 140, most imported first.

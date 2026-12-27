@@ -24,6 +24,7 @@ export interface Ranked {
 /** The areas, in the order the map shows them, with how many symbols each shows. */
 export const AREAS: ReadonlyArray<{ prefix: string; top: number }> = [
   { prefix: 'packages/shared', top: 50 },
+  { prefix: 'packages/look', top: 10 },
   { prefix: 'packages/org', top: 40 },
   { prefix: 'packages/api', top: 15 },
   { prefix: 'packages/embeddings', top: 15 },
