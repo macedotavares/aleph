@@ -40,6 +40,11 @@ import type {
   MapKept,
   MapSettings,
   RecentWorkspace,
+  RemoteHead,
+  RemoteReference,
+  RemoteResolved,
+  RemoteUnder,
+  RemoteView,
   RenamedAsset,
   SavedAsset,
   ThemePreference,
@@ -205,6 +210,13 @@ declare global {
       publishedResign(device: string, choice: ResignChoice, anyway: boolean): Promise<PublishingResult<ResignOutcome>>
       onPublishedChanged(callback: () => void): () => void
       onPublishedLeft(callback: (left: { root: string; title: string }) => void): () => void
+      /** Other people's published nodes (docs/plans/n5-remote-nodes.md, step 7; `lib/remote-ipc.ts` wraps these). */
+      remoteState(): Promise<RemoteView>
+      remoteResolve(text: string): Promise<RemoteResolved>
+      remoteHead(reference: RemoteReference, fresh?: boolean): Promise<RemoteHead>
+      remoteUnder(reference: RemoteReference, parentId: string, from: number): Promise<RemoteUnder>
+      remoteAllow(domain: string, yes: boolean): Promise<RemoteView>
+      onRemoteChanged(callback: (reference: RemoteReference) => void): () => void
       setPreviewSite(site: string, answer: boolean | null): Promise<WorkspaceSettings | null>
       linkPreview(url: string): Promise<LinkPreview | null>
       forgetLinkPreview?(url: string): Promise<unknown>

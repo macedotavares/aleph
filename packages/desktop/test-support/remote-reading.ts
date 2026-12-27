@@ -37,7 +37,12 @@ function aim(input: string | URL | Request, aimed: Readonly<Record<string, strin
   return to === undefined ? url.href : `${to}${url.pathname}${url.search}`
 }
 
+/** A `fetch` that sends each request to a domain of `aimed` to its origin. */
+export function aimedFetch(aimed: Readonly<Record<string, string>> = {}): typeof fetch {
+  return (input, init) => fetch(aim(input, aimed), init)
+}
+
 /** A reader with the app's guarded clients and this computer's clock, each request to a domain of `aimed` sent to its origin. */
 export function testReader(aimed: Readonly<Record<string, string>> = {}): Reader {
-  return { clientOf: remoteClientOf((input, init) => fetch(aim(input, aimed), init)), now: () => Date.now() }
+  return { clientOf: remoteClientOf(aimedFetch(aimed)), now: () => Date.now() }
 }

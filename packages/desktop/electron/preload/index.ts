@@ -446,6 +446,24 @@ const api = {
   },
 
   /**
+   * Other people's published nodes (docs/plans/n5-remote-nodes.md, step 7).
+   * Outside the registry as publishing's are; `remote:changed` carries the
+   * reference whose kept copy or state changed.
+   */
+  remoteState: (): Promise<unknown> => ipcRenderer.invoke('remote:state'),
+  remoteResolve: (text: string): Promise<unknown> => ipcRenderer.invoke('remote:resolve', text),
+  remoteHead: (reference: unknown, fresh?: boolean): Promise<unknown> => ipcRenderer.invoke('remote:head', reference, fresh),
+  remoteUnder: (reference: unknown, parentId: string, from: number): Promise<unknown> => ipcRenderer.invoke('remote:under', reference, parentId, from),
+  remoteAllow: (domain: string, yes: boolean): Promise<unknown> => ipcRenderer.invoke('remote:allow', domain, yes),
+  onRemoteChanged(callback: (reference: unknown) => void): () => void {
+    const listener = (_event: unknown, reference: unknown) => {
+      callback(reference)
+    }
+    ipcRenderer.on('remote:changed', listener)
+    return () => ipcRenderer.removeListener('remote:changed', listener)
+  },
+
+  /**
    * Web embeds (MD3): a site's answer and whether to ask about a link, kept
    * in the workspace's settings, each answering with them; a link's preview.
    */

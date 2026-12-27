@@ -15,7 +15,7 @@ const settings: WorkspaceSettings = {
   ...DEFAULT_WORKSPACE_SETTINGS,
   name: 'Studio',
   text: { size: 'large', width: 'standard' },
-  previews: { on: true, sites: { 'github.com': true, 'example.com': false } },
+  previews: { on: true, sites: { 'github.com': true, 'example.com': false }, instances: {} },
   shortcuts: { 'row.add-tag': 'Mod+T' },
   sidebar: {
     recentCount: 10,
@@ -55,7 +55,7 @@ describe('settings as leaves (EA13c)', () => {
     // One cleared the Library's view, the other sorted it.
     one.set('library\u0000view\u0000sort', [['library', 'view', 'sort'], 'name asc'])
     const merged = settingsFromLeaves(one.values() as Iterable<SettingsLeaf>) as unknown as WorkspaceSettings
-    expect(merged.previews).toEqual({ on: false, sites: { 'github.com': true, 'example.com': false, 'mas.to': true } })
+    expect(merged.previews).toEqual({ on: false, sites: { 'github.com': true, 'example.com': false, 'mas.to': true }, instances: {} })
     expect(merged.library.view).toEqual({ sort: 'name asc' })
   })
 

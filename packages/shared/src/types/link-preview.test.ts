@@ -25,12 +25,20 @@ describe('a link preview', () => {
     expect(readPreviewSettings({ on: true, sites: { 'youtube.com': true, 'x.com': false, 'odd.org': 'maybe' } })).toEqual({
       on: true,
       sites: { 'youtube.com': true, 'x.com': false },
+      instances: {},
     })
-    expect(readPreviewSettings({ sites: ['youtube.com'], on: 0 })).toEqual({ on: false, sites: {} })
-    expect(readPreviewSettings(undefined)).toEqual({ on: false, sites: {} })
+    expect(readPreviewSettings({ sites: ['youtube.com'], on: 0 })).toEqual({ on: false, sites: {}, instances: {} })
+    expect(readPreviewSettings(undefined)).toEqual({ on: false, sites: {}, instances: {} })
     // Settings from before the switch: on where a site was said yes to, its read-ahead dropped.
-    expect(readPreviewSettings({ sites: { 'youtube.com': true }, readAhead: false })).toEqual({ on: true, sites: { 'youtube.com': true } })
-    expect(readPreviewSettings({ sites: { 'x.com': false }, readAhead: true })).toEqual({ on: false, sites: { 'x.com': false } })
+    expect(readPreviewSettings({ sites: { 'youtube.com': true }, readAhead: false })).toEqual({ on: true, sites: { 'youtube.com': true }, instances: {} })
+    expect(readPreviewSettings({ sites: { 'x.com': false }, readAhead: true })).toEqual({ on: false, sites: { 'x.com': false }, instances: {} })
+  })
+
+  it('reads the instances other people’s nodes are read from: yes or no, by a domain an instance can have', () => {
+    const instances = { 'pub.alephweb.org': true, 'localhost:4400': false, 'other.example': 'maybe', 'https://pub.example': true, 'Pub.example': true }
+
+    expect(readPreviewSettings({ on: false, sites: {}, instances }).instances).toEqual({ 'pub.alephweb.org': true, 'localhost:4400': false })
+    expect(readPreviewSettings({ on: false, sites: {}, instances: ['pub.alephweb.org'] }).instances).toEqual({})
   })
 })
 

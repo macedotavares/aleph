@@ -75,7 +75,7 @@ describe('workspace settings', () => {
             { id: 'recent', shown: true },
           ],
         },
-        previews: { on: false, sites: {} },
+        previews: { on: false, sites: {}, instances: {} },
         text: { size: 'default', width: 'wide' },
       })
       expect(fileOf(dir)).toEqual({ text: { size: 'default', width: 'wide' } })
@@ -85,7 +85,7 @@ describe('workspace settings', () => {
   it('writes stable sorted text', () => {
     withFolder((dir) => {
       writeWorkspaceSettings(dir, {
-        previews: { on: true, sites: { 'youtube.com': true, 'arxiv.org': false } },
+        previews: { on: true, sites: { 'youtube.com': true, 'arxiv.org': false }, instances: {} },
         name: 'Notas',
         appearance: TINT,
         spellcheck: true,
@@ -148,7 +148,7 @@ describe('workspace settings', () => {
         ...DEFAULT_WORKSPACE_SETTINGS,
         text: { size: 'large', width: 'full' },
         calendar: { continuous: true },
-        previews: { on: true, sites: { 'youtube.com': true } },
+        previews: { on: true, sites: { 'youtube.com': true }, instances: {} },
         shortcuts: { 'row.add-tag': 'Mod+T' },
         sidebar: DEFAULT_SIDEBAR_SETTINGS,
       })
