@@ -54,7 +54,8 @@ import { dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { formatOrgTimestamp, HOME_FILE, joinFolder, namedByLayout, splitText } from '@aleph/org'
 import { hostTimeZone, newBlockId, present } from '@aleph/shared'
-import { historyBundleDir, historyBundles, monthBundle } from '../electron/main/history/workspace-history.js'
+import { historyBundles } from '../electron/main/history/bundle-record.js'
+import { historyBundleDir, monthBundle } from '../electron/main/history/workspace-history.js'
 import { listWholeFolder, readOrgTexts } from '../electron/main/workspace-folder.js'
 
 /** The page `--long-list` adds: `audit/long-lists.spec.ts` opens it by this id. */

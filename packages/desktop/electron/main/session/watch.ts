@@ -28,6 +28,13 @@ const CAPTURE_PATH = new RegExp(`^${PHONE_CAPTURES_DIR}[\\\\/]`, 'u')
 const WATCH_POLL_MS = 5000
 
 export function installWatch(s: SessionOpen): void {
+  /** What Aleph left as it was while a sync service kept it online only (#1421), gone on with once it is back: the note of a rename's catch-up, and History's bundles, for want of which a version may have been given up. */
+  const takeUp = (): void => {
+    if (s.noteText === null) s.syncLabelsNote()
+    if (!s.role.writing || s.history?.arrived() !== true) return
+    s.historyOwed = true
+    s.caughtUp(false)
+  }
   /** A look at the folder: every `WATCH_POLL_MS`, and as soon as a file kept online only may be down. */
   const look = (): void => {
     auditScope('watch-poll', () => {
@@ -49,8 +56,7 @@ export function installWatch(s: SessionOpen): void {
       if (s.movedIn(found).paths.length > 0 || s.cloudNews(found)) s.watchSoon(0)
       // A file held back that reads again is written, though nothing else changed.
       if (s.held.size > 0) s.releaseHeld()
-      // The note of a rename's catch-up, left as it was while a sync service kept it online only (#1421).
-      if (s.noteText === null) s.syncLabelsNote()
+      takeUp()
     })
   }
   // The folder, and the layout's folders in it, since a sync service or an

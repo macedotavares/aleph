@@ -20,7 +20,8 @@ import { updateBlock } from '../services/block-edits.js'
 import { workspaceKey } from '../workspace-index.js'
 import { createWorkspaceSession, type WorkspaceSession } from '../workspace-session.js'
 import { createGit } from './git.js'
-import { HISTORY_REPO, historyBundleDir, historyBundles } from './workspace-history.js'
+import { historyBundles } from './bundle-record.js'
+import { HISTORY_REPO, historyBundleDir } from './workspace-history.js'
 import { GIT, watchArmed } from '../../../test-support/session-waits.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
