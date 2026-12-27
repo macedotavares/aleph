@@ -7,7 +7,7 @@
 import { once } from 'node:events'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import type { ScratchInstance } from './scratch-instance.js'
+import { startScratchInstance, type ScratchInstance, type ScratchOptions } from './scratch-instance.js'
 
 /** Answers what goes on in place of `json`, the answer to a GET of `path`. */
 type Tamper = (path: string, json: unknown) => unknown
@@ -65,4 +65,25 @@ export async function startProxyInstance(instance: Pick<ScratchInstance, 'origin
     },
   }
   return proxy
+}
+
+/**
+ * A scratch instance served at the domain of a proxy in front of it, so the
+ * claims, cards and pages it holds name the address a reader asks: the proxy
+ * starts first on its free port, and the instance then takes the proxy's
+ * domain. Writes go to the instance itself (its `origin`), since the proxy
+ * forwards only reads. Its caller stops both.
+ */
+export async function startProxiedInstance(options: ScratchOptions = {}): Promise<{ instance: ScratchInstance; proxy: ProxyInstance }> {
+  // The proxy reads where to forward at each request, so the instance can start after it.
+  const target = { origin: '' }
+  const proxy = await startProxyInstance(target)
+  try {
+    const instance = await startScratchInstance({ ...options, domain: proxy.domain })
+    target.origin = instance.origin
+    return { instance, proxy }
+  } catch (error) {
+    await proxy.stop()
+    throw error
+  }
 }

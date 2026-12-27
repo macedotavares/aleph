@@ -9,7 +9,7 @@
 import { makeDeviceStatement, makeProfile, makeRemoval, newSeed, publicKeyOf, publishedBlock, signBlock } from '@aleph/identity'
 import { signHandleClaim, signHandleRelease, signProfile, signTombstone, stampOf } from '@aleph/identity'
 import { addressOf, MAX_ITEMS_PER_WRITE, newBlockId, present, type PublicKeyHex, type PublishedBlock, type SignerProof } from '@aleph/shared'
-import { instanceClient, type InstanceClient, type RouteResult } from '@aleph/shared/instance-api'
+import { instanceClient, type InstanceClient } from '@aleph/shared/instance-api'
 import { BOOKS, LIST, NOTES, TITLES } from './reading-list.js'
 import type { ScratchInstance } from './scratch-instance.js'
 
@@ -21,7 +21,7 @@ export interface AuthorRow {
   task?: 'todo' | 'done'
   tags?: string[]
   icon?: string
-  properties?: Parameters<typeof publishedBlock>[0]['properties']
+  properties?: NonNullable<Parameters<typeof publishedBlock>[0]['properties']>
   children?: AuthorRow[]
 }
 
@@ -54,13 +54,17 @@ export interface RemoteAuthorFixture {
   unpublish(id: string): Promise<void>
   /** Leaves the instance, naming `movedTo` when it is given. */
   leave(movedTo?: string): Promise<void>
-  /** Removes the computer that signed everything, after which the instance holds every block back. */
+  /** Removes the computer that signs now, after which the instance holds back every block it signed. */
   removeDevice(): Promise<void>
+  /** Signs from now on with a new computer of the same person, which the person's key vouches for. */
+  addComputer(): void
+  /** Claims another name on the instance, after which the name before is a former one. */
+  claimHandle(name: string): Promise<void>
   setName(name: string): Promise<void>
 }
 
 /** The answer's value, or an error that names what the instance refused. */
-function answered<T>(what: string, result: { ok: true; value: T } | Extract<RouteResult<never>, { ok: false }>): T {
+function answered<T>(what: string, result: { ok: true; value: T } | { ok: false; code: string; message: string }): T {
   if (!result.ok) throw new Error(`${what} answered ${result.code}: ${result.message}`)
   return result.value
 }
@@ -166,14 +170,23 @@ export async function publishAs(instance: Pick<ScratchInstance, 'domain' | 'orig
     unpublish: (id) => unpublish(on, id),
     async leave(movedTo): Promise<void> {
       const moved = movedTo === undefined ? {} : { movedTo }
-      const release = signHandleRelease({ domain, author, releasedAt: on.next(), ...moved }, keys.device, signer)
+      const release = signHandleRelease({ domain, author, releasedAt: on.next(), ...moved }, on.keys.device, on.signer)
       answered('leave', await client.leave({ params: { author }, body: release }))
     },
     async removeDevice(): Promise<void> {
-      const removal = makeRemoval(keys.person, signer.device, on.next())
-      answered('removeDevice', await client.removeDevice({ params: { person: author, device: signer.device }, body: removal }))
+      const removal = makeRemoval(keys.person, on.signer.device, on.next())
+      answered('removeDevice', await client.removeDevice({ params: { person: author, device: on.signer.device }, body: removal }))
     },
     setName: (next) => write(on, { profile: cardOf(on, next) }),
+    async claimHandle(next): Promise<void> {
+      const renamed = signHandleClaim({ name: next, domain, author, claimedAt: on.next() }, on.keys.device, on.signer)
+      answered('claimHandle', await client.claimHandle({ params: { name: next }, body: renamed }))
+    },
+    addComputer(): void {
+      const device = newSeed()
+      on.keys = { ...on.keys, device }
+      on.signer = { device: publicKeyOf(device), statement: makeDeviceStatement(on.keys.person, publicKeyOf(device), Date.now()) }
+    },
   }
 }
 

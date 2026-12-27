@@ -3,10 +3,10 @@
 // instances. Every name, handle and text is invented.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { checkSignedBlock } from '@aleph/identity'
+import { checkSignedBlock, checkSignedHandleClaim } from '@aleph/identity'
 import { present, type SignedBlock } from '@aleph/shared'
 import { instanceClient } from '@aleph/shared/instance-api'
-import { startProxyInstance, type ProxyInstance } from './proxy-instance.js'
+import { startProxiedInstance, startProxyInstance, type ProxyInstance } from './proxy-instance.js'
 import { BOOKS, LIST, NOTES } from './reading-list.js'
 import { HOSTILE, publishAs, publishHostile, readingListRows } from './remote-author.js'
 import { startScratchInstance, type ScratchInstance } from './scratch-instance.js'
@@ -98,6 +98,52 @@ describe('the proxy', () => {
     const checks = blocks.map((signed) => checkSignedBlock(signed, { removals: [] }).ok)
     expect(checks.filter((ok) => !ok)).toHaveLength(1)
     expect(checks[0]).toBe(false)
+  })
+})
+
+describe('an instance served at a proxy’s domain', () => {
+  it('takes a claim for that domain, and answers through the proxy with documents that name it', async () => {
+    const { instance, proxy: front } = await startProxiedInstance({ registration: 'open' })
+    try {
+      const author = await ana(instance, 'ana')
+      const client = instanceClient({ origin: front.origin })
+
+      const known = await client.wellKnown({ query: { name: 'ana' } })
+      const read = await client.readAuthor({ params: { author: author.author } })
+      const block = await client.readBlock({ params: { author: author.author, id: LIST } })
+
+      expect(instance.domain).toBe(front.domain)
+      expect(author.address(LIST)).toBe(`${front.origin}/@ana/${LIST}`)
+      expect(known).toMatchObject({ ok: true, value: { names: { ana: author.author } } })
+      if (!read.ok || read.value.claim === undefined) throw new Error('readAuthor answered no claim')
+      expect(read.value.claim.claim.domain).toBe(front.domain)
+      expect(checkSignedHandleClaim(read.value.claim, { removals: [] })).toMatchObject({ ok: true })
+      expect(block).toMatchObject({ ok: true, value: { block: { content: 'Reading list' } } })
+    } finally {
+      await front.stop()
+      await instance.stop()
+    }
+  })
+})
+
+describe('signing with another computer', () => {
+  it('signs later blocks with a new computer the person vouches for, and removes that one alone', async () => {
+    const author = await ana(first, 'ana-computers')
+    const client = instanceClient({ origin: first.origin })
+    const read = (id: string) => client.readBlock({ params: { author: author.author, id } })
+    const before = await read(present(BOOKS[1]))
+
+    author.addComputer()
+    await author.rename(present(BOOKS[1]), 'Signed elsewhere')
+    const after = await read(present(BOOKS[1]))
+    await author.removeDevice()
+
+    if (!before.ok || !after.ok) throw new Error('readBlock refused a book')
+    expect(after.value.signer.device).not.toBe(before.value.signer.device)
+    expect(after.value.signer.statement.issuer).toBe(author.author)
+    expect(checkSignedBlock(after.value, { removals: [] })).toMatchObject({ ok: true })
+    expect(await read(present(BOOKS[1]))).toMatchObject({ ok: false, code: 'withheld' })
+    expect(await read(LIST)).toMatchObject({ ok: true })
   })
 })
 

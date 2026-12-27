@@ -14,6 +14,7 @@ import {
   authorOf,
   blockOf,
   childrenOf,
+  dropNodeText,
   dropUnasked,
   keptBytes,
   makeRoom,
@@ -264,6 +265,27 @@ describe('remote.db', () => {
     putRemoval(db, signer, '{"removal":1}', 2)
     putRemoval(db, signer, null, 3)
     expect(removalOf(db, ANA, signer.device)).toEqual({ removal: '{"removal":1}', readAt: 3 })
+  })
+
+  it('forgets the text of a withdrawn node at once, keeps the node with its state, and keeps a block another node holds', () => {
+    putBlocks(db, node('list'), [shown('list', { children: ['book'] }), shown('book', { children: ['note'] }), shown('note')], 1)
+    putBlocks(db, node('book'), [shown('book', { children: ['note'] }), shown('note'), shown('loose')], 2)
+    putNode(db, { ...node('book'), state: 'unpublished', since: '2026-12-24T10:00:00Z', readAt: 3 }, 3)
+
+    dropNodeText(db, ANA, 'book')
+
+    expect(nodeOf(db, ANA, 'book')).toMatchObject({ state: 'unpublished', since: '2026-12-24T10:00:00Z', readAt: 3, blocks: 0, bytes: 0 })
+    // The list still keeps the book and its note until its own next read, and the block only the book kept is gone.
+    expect(blockOf(db, ANA, 'book')?.signed).not.toBeNull()
+    expect(blockOf(db, ANA, 'note')?.signed).not.toBeNull()
+    expect(blockOf(db, ANA, 'loose')).toBeNull()
+    expect(keptBytes(db, ANA)).toBe(nodeOf(db, ANA, 'list')?.bytes)
+
+    dropNodeText(db, ANA, 'list')
+
+    expect(blockOf(db, ANA, 'book')).toBeNull()
+    expect(keptBytes(db, ANA)).toBe(0)
+    expect(nodeOf(db, ANA, 'list')).toMatchObject({ blocks: 0, bytes: 0 })
   })
 })
 

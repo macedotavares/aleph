@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 1117, most imported first.
+Showing 50 of 1145, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 287 files
 - `now` (function) packages/shared/src/clock.ts, 134 files
@@ -17,8 +17,8 @@ Showing 50 of 1117, most imported first.
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 96 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 88 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 57 files
+- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 52 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 48 files
-- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 48 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 45 files
 - `CODE_KIND` (const) packages/shared/src/types/block.ts, 43 files
 - `Block` (interface) packages/shared/src/types/block.ts, 38 files
@@ -35,9 +35,9 @@ Showing 50 of 1117, most imported first.
 - `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 27 files
 - `KeptFormula` (type) packages/shared/src/types/formula.ts, 27 files
 - `displayTagName` (function) packages/shared/src/tag-name.ts, 27 files
+- `DeviceRemoval` (type) packages/shared/src/types/identity.ts, 26 files
 - `BlockView` (interface) packages/shared/src/types/view.ts, 25 files
 - `BlockKind` (type) packages/shared/src/types/block.ts, 24 files
-- `DeviceRemoval` (type) packages/shared/src/types/identity.ts, 23 files
 - `TEMPLATE_KIND` (const) packages/shared/src/types/block.ts, 23 files
 - `TaskState` (type) packages/shared/src/types/block.ts, 23 files
 - `formatOrgLink` (function) packages/shared/src/org-label.ts, 23 files
@@ -53,6 +53,7 @@ Showing 50 of 1117, most imported first.
 - `SignerProof` (interface) packages/shared/src/types/identity.ts, 17 files
 - `ValuesMode` (type) packages/shared/src/types/block.ts, 16 files
 - `ERRORS` (const) packages/shared/src/formula/values.ts, 15 files
+- `SignedProfile` (interface) packages/shared/src/types/published.ts, 15 files
 - `calendarLabel` (function) packages/shared/src/calendar-names.ts, 15 files
 - `canonicalTagName` (function) packages/shared/src/tag-name.ts, 15 files
 - `labelOf` (function) packages/shared/src/row-text.ts, 15 files
@@ -60,7 +61,6 @@ Showing 50 of 1117, most imported first.
 - `FormulaResult` (type) packages/shared/src/types/formula.ts, 14 files
 - `PublishingResult` (type) packages/shared/src/types/publishing.ts, 14 files
 - `QUOTE_KIND` (const) packages/shared/src/types/block.ts, 14 files
-- `SignedProfile` (interface) packages/shared/src/types/published.ts, 14 files
 
 ## packages/org
 
@@ -139,7 +139,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2242, most imported first.
+Showing 60 of 2272, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 175 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 175 files

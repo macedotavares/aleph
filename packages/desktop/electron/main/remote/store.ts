@@ -95,6 +95,9 @@ export function keptBytes(db: Db, author?: PublicKeyHex): number {
 const holds = (db: Db, author: PublicKeyHex, node: string, block: string): boolean =>
   statement(db, 'SELECT 1 FROM members WHERE author = ? AND node = ? AND block = ?').get(author, node, block) !== undefined
 
+/** Whether the node a reference names keeps `block`, which a read of the rows under that block then counts against. */
+export const keeps = (db: Db, node: { author: PublicKeyHex; id: string }, block: string): boolean => holds(db, node.author, node.id, block)
+
 const isHeld = (db: Db, author: PublicKeyHex, block: string): boolean =>
   statement(db, 'SELECT 1 FROM members WHERE author = ? AND block = ? LIMIT 1').get(author, block) !== undefined
 
@@ -339,8 +342,8 @@ export function removalOf(db: Db, person: PublicKeyHex, device: PublicKeyHex): {
   return (row as { removal: string | null; readAt: number } | undefined) ?? null
 }
 
-/** Forgets a node with the blocks only it keeps, and its author once no node of theirs is left. Answers the bytes freed. */
-function dropNode(db: Db, author: PublicKeyHex, id: string): number {
+/** Lets a node go of every block it keeps, deleting those no other node keeps. Answers the bytes freed. */
+function dropMembers(db: Db, author: PublicKeyHex, id: string): number {
   const sizes = statement(
     db,
     `DELETE FROM blocks WHERE author = ? AND id IN (SELECT block FROM members WHERE author = ? AND node = ?)
@@ -350,8 +353,27 @@ function dropNode(db: Db, author: PublicKeyHex, id: string): number {
   ).all(author, author, id, id) as number[]
   const freed = sizes.reduce((sum, size) => sum + size, 0)
   statement(db, 'DELETE FROM members WHERE author = ? AND node = ?').run(author, id)
-  statement(db, 'DELETE FROM nodes WHERE author = ? AND id = ?').run(author, id)
   addTotal(db, author, -freed)
+  return freed
+}
+
+/**
+ * Forgets the text of a node its author withdrew (unpublished, held back, or
+ * left with no new place to follow): the blocks only it keeps go at once, and
+ * the node itself stays with its state, so its row shows that state's line. A
+ * block another node keeps stays until that node's next read lets it go.
+ */
+export function dropNodeText(db: Db, author: PublicKeyHex, id: string): void {
+  db.transaction(() => {
+    dropMembers(db, author, id)
+    statement(db, 'UPDATE nodes SET blocks = 0, bytes = 0 WHERE author = ? AND id = ?').run(author, id)
+  })()
+}
+
+/** Forgets a node with the blocks only it keeps, and its author once no node of theirs is left. Answers the bytes freed. */
+function dropNode(db: Db, author: PublicKeyHex, id: string): number {
+  const freed = dropMembers(db, author, id)
+  statement(db, 'DELETE FROM nodes WHERE author = ? AND id = ?').run(author, id)
   if (statement(db, 'SELECT 1 FROM nodes WHERE author = ? LIMIT 1').get(author) === undefined) {
     statement(db, 'DELETE FROM totals WHERE author = ?').run(author)
     statement(db, 'DELETE FROM authors WHERE author = ?').run(author)

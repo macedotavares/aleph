@@ -24,10 +24,18 @@ export interface ScratchOptions {
   maxItemsPerWrite?: number
   /** For `restart`: empties the data folder first, so the instance starts with nothing. */
   wipe?: boolean
+  /**
+   * The domain the instance is served at, such as a proxy's in front of it, which
+   * its claims, cards and pages name. Left out, it is the instance's own
+   * `localhost:<port>`. Only the start reads it, and a restart keeps it.
+   */
+  domain?: string
 }
 
 export interface ScratchInstance {
+  /** The domain the instance is served at, which its documents name. */
   domain: string
+  /** The instance's own address on this computer, which takes the writes. */
   origin: string
   /** Stops the instance and starts it again on the same port and data, with other options. */
   restart(options: ScratchOptions): Promise<void>
@@ -82,12 +90,12 @@ async function end(child: ChildProcess): Promise<void> {
 }
 
 /** Starts the bundle and waits for `/health`, failing with what the instance printed when it never answers. */
-async function run(folder: string, data: string, port: number, options: ScratchOptions): Promise<ChildProcess> {
+async function run(folder: string, data: string, port: number, served: string, options: ScratchOptions): Promise<ChildProcess> {
   const origin = `http://localhost:${port}`
   const env: Record<string, string> = {
     PORT: String(port),
     HOST: '127.0.0.1',
-    ALEPH_PUBLIC_ORIGIN: origin,
+    ALEPH_PUBLIC_ORIGIN: `http://${served}`,
     ALEPH_DATA_DIR: data,
     ALEPH_SOURCE_URL: `${origin}/source`,
     // A variable set to nothing counts as not set, so an option left out takes the instance's own.
@@ -120,17 +128,19 @@ export async function startScratchInstance(options: ScratchOptions = {}): Promis
     leaveBundle()
   }
   let port: number
+  let served: string
   let child: ChildProcess
   try {
     port = await freePort()
-    child = await run(folder, data, port, options)
+    served = options.domain ?? `localhost:${port}`
+    child = await run(folder, data, port, served, options)
   } catch (error) {
     remove()
     throw error
   }
   let stopped = false
   return {
-    domain: `localhost:${port}`,
+    domain: served,
     origin: `http://localhost:${port}`,
     async restart(next): Promise<void> {
       await end(child)
@@ -138,7 +148,7 @@ export async function startScratchInstance(options: ScratchOptions = {}): Promis
         rmSync(data, { recursive: true, force: true })
         mkdirSync(data)
       }
-      child = await run(folder, data, port, next)
+      child = await run(folder, data, port, served, next)
     },
     async halt(): Promise<void> {
       await end(child)

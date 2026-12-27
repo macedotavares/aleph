@@ -1,5 +1,5 @@
 # remote/
 
-Purpose: Reading other people's published nodes (docs/plans/n5-remote-nodes.md): `remote.db`, the cache of what was read, held to the limits of `remote-limits.ts`.
-Exports: `openRemoteDb`, its reads and writes of blocks, nodes, authors and removals, `keptBytes`, `makeRoom` and `dropUnasked`.
+Purpose: Reading other people's published nodes (docs/plans/n5-remote-nodes.md): addresses resolved to references, each block checked before it shows, rows for the window, and `remote.db`, the cache.
+Exports: `resolve`, `checked` and the document checks, `readHead`, `readUnder`, `headOf`, `underOf`, `rowOf`, `fieldsOf`, `remoteClientOf`, and `openRemoteDb` with its reads, writes and limits.
 Must not import: `packages/desktop/electron/main/ipc`, `packages/desktop/electron/main/session`.

@@ -12,17 +12,20 @@ const TIMEOUT_MS = 15_000
 /** The most of an answer that is read. */
 const MOST_ANSWER_BYTES = 16 * 1024 * 1024
 
-/** The bytes of `response`, or an error as soon as they pass `MOST_ANSWER_BYTES`. */
-async function bodyOf(response: Response): Promise<Uint8Array<ArrayBuffer>> {
+/** What `bodyOf` throws for an answer past the most a reader takes. */
+export class AnswerTooLarge extends Error {}
+
+/** The bytes of `response`, or an `AnswerTooLarge` as soon as they pass `most`. */
+export async function bodyOf(response: Response, most = MOST_ANSWER_BYTES): Promise<Uint8Array<ArrayBuffer>> {
   const parts: Uint8Array[] = []
   let size = 0
   const reader = response.body?.getReader()
   for (let read = await reader?.read(); read?.done === false; read = await reader?.read()) {
     size += read.value.byteLength
-    if (size > MOST_ANSWER_BYTES) {
+    if (size > most) {
       // The rest is never read.
       await reader?.cancel()
-      throw new Error("The instance's answer is larger than 16 MiB.")
+      throw new AnswerTooLarge(`The instance's answer is larger than ${String(most)} bytes.`)
     }
     parts.push(read.value)
   }
