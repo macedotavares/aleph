@@ -139,7 +139,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2094, most imported first.
+Showing 60 of 2096, most imported first.
 
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 169 files
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 165 files
@@ -152,9 +152,9 @@ Showing 60 of 2094, most imported first.
 - `BucketStore` (class) packages/desktop/electron/main/document/store.ts, 14 files
 - `isCalendarBlock` (function) packages/desktop/electron/main/services/calendar-blocks.ts, 14 files
 - `readOrgFileRecords` (function) packages/desktop/electron/main/org-file-state.ts, 14 files
+- `DocumentFolder` (class) packages/desktop/electron/main/document/folder.ts, 13 files
 - `auditScope` (function) packages/desktop/electron/main/audit.ts, 13 files
 - `quoteIdent` (function) packages/desktop/electron/main/db/sql.ts, 13 files
-- `DocumentFolder` (class) packages/desktop/electron/main/document/folder.ts, 12 files
 - `readIndexZone` (function) packages/desktop/electron/main/org-file-state.ts, 12 files
 - `Cell` (type) packages/desktop/electron/main/services/formula-cells.ts, 11 files
 - `KeptList` (class) packages/desktop/electron/main/services/formula-columns.ts, 11 files

@@ -21,7 +21,8 @@
 import { LONG_WRITE_PROGRESS_MS, type LongWriteOutcome, type LongWriteProgress } from '@aleph/shared'
 import type { DocumentFolder, LogFile } from './folder.js'
 import { sameSeed } from './lineage.js'
-import type { BucketStore } from './store.js'
+import { readUnheard } from './log-read.js'
+import type { BucketStore, Heard } from './store.js'
 
 /**
  * What a test sets to see a landing at its lengths (`e2e/device-take-line.spec.ts`),
@@ -57,25 +58,32 @@ export function unheardDevices(folder: DocumentFolder, store: BucketStore): Map<
 /**
  * The bytes of a device's log that wait to be taken; null where none wait. A log kept online only waits with none
  * counted until it is back (#1392), and one heard before it was evicted is left alone; another lineage's log (#1391)
- * is never taken, so nothing of it waits.
+ * is never taken, so nothing of it waits. A log put back shorter or with other bytes waits whole (#2101).
  */
 function waitingIn(folder: DocumentFolder, store: BucketStore, at: { device: string; log: LogFile; mine: string | null }): number | null {
   const { device, log, mine } = at
   const was = store.heard(device, log.day)
   if (was?.size === log.size && was.mtime === log.mtime) return null
   if (log.away !== undefined) return was === undefined || log.size > 0 ? 0 : null
-  if (otherLineage(folder, log.path, mine)) return null
-  const bytes = Math.max(0, log.size - (was?.offset ?? 0))
+  const from = readsFrom(folder, log.path, { was, mine })
+  if (from === null) return null
+  const bytes = Math.max(0, log.size - from)
   return bytes > 0 ? bytes : null
 }
 
-/** Whether a log names another lineage than `mine` (#1391). */
-function otherLineage(folder: DocumentFolder, path: string, mine: string | null): boolean {
+/** Where the next take reads a log from; null for another lineage's (#1391), which none takes. */
+function readsFrom(folder: DocumentFolder, path: string, at: { was: Heard | undefined; mine: string | null }): number | null {
+  const { was, mine } = at
   try {
-    return !sameSeed(folder.logHead(path).seed, mine)
+    const head = folder.logHead(path)
+    if (!sameSeed(head.seed, mine)) return null
+    if (was === undefined || was.offset === 0) return 0
+    // A day folded since is read whole again, and is mostly what was heard: only what it grew by counts.
+    if (head.folded && was.folded === 0) return was.offset
+    return readUnheard(folder, path, was).from
   } catch {
     // why: a log gone since the listing counts as unheard, as before #1391; the take that reads it finds it gone.
-    return false
+    return was?.offset ?? 0
   }
 }
 
