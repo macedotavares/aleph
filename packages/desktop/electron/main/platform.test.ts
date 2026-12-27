@@ -272,6 +272,21 @@ describe('files whose bytes a sync service keeps online only (#1399)', () => {
     other.downloadByReading('/w/a.org')
     expect(other.spawn).not.toHaveBeenCalled()
   })
+
+  it('says a download’s read has ended once it has, to whoever listens still (#1421)', async () => {
+    const mac = await loadOn('darwin')
+    const heard = vi.fn()
+    const stop = mac.onDownloaded(heard)
+    mac.downloadByReading('/w/a.org')
+    expect(heard).not.toHaveBeenCalled()
+    mac.children[0]?.listeners.get('close')?.()
+    expect(heard).toHaveBeenCalledOnce()
+    stop()
+    // The file is free to be read again by the time it is told, so a second read starts.
+    mac.downloadByReading('/w/a.org')
+    mac.children[1]?.listeners.get('close')?.()
+    expect(heard).toHaveBeenCalledOnce()
+  })
 })
 
 // Where Aleph looks for Claude Desktop's settings (docs/plans/claude-desktop-setup.md):

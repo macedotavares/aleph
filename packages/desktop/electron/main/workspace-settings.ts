@@ -29,10 +29,9 @@
 // store, without a write (`fileZone`), and records one only after.
 
 import type { Database } from 'better-sqlite3'
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
-  ONLINE_ONLY_CODE,
   placeholderByCode,
   DEFAULT_WORKSPACE_SETTINGS,
   hostTimeZone,
@@ -54,7 +53,7 @@ import {
   type NumbersSettings,
   type WorkspaceSettings,
 } from '@aleph/shared'
-import { askAway, onlineOnlyFile, placeholderAt } from './workspace-folder.js'
+import { readFolderFile } from './workspace-folder.js'
 
 export const SETTINGS_DIR = '.aleph'
 const FILE_NAME = 'settings.json'
@@ -109,20 +108,21 @@ type SettingsFile = { kind: 'read'; settings: WorkspaceSettings } | { kind: 'mis
 
 function readSettingsFile(dir: string): SettingsFile {
   const path = settingsPath(dir)
-  if (onlineOnlyFile(path)) {
-    askAway(path, ONLINE_ONLY_CODE)
-    return { kind: 'unreadable', err: Object.assign(new Error('its bytes are kept online only'), { code: ONLINE_ONLY_CODE }) }
+  const read = readFolderFile(path)
+  if (read.kind === 'missing') return read
+  // One kept online only (#1399, #1400, #1942) is one it couldn't read: asked for, and written over by nothing.
+  if (read.kind === 'away') {
+    const by = placeholderByCode(read.code)
+    const why = by === null ? 'its bytes are kept online only' : `${by.service} keeps it online only`
+    return { kind: 'unreadable', err: Object.assign(new Error(why), { code: read.code }) }
   }
+  if (read.kind === 'unreadable') return { kind: 'unreadable', err: read.error }
   let raw: unknown
   try {
-    raw = JSON.parse(readFileSync(path, 'utf8'))
+    raw = JSON.parse(read.bytes.toString('utf8'))
   } catch (err) {
-    // why: only a missing file is gone; any other failure is told apart, so no write replaces what it couldn't read. One under a sync service's placeholder (#1400, #1942) is one it couldn't read.
-    if ((err as NodeJS.ErrnoException).code !== 'ENOENT') return { kind: 'unreadable', err }
-    const code = placeholderAt(path)
-    if (code === null) return { kind: 'missing' }
-    askAway(path, code)
-    return { kind: 'unreadable', err: Object.assign(new Error(`${placeholderByCode(code)?.service ?? 'A sync service'} keeps it online only`), { code }) }
+    // why: a file that holds no JSON is told apart from a missing one, so no write replaces it.
+    return { kind: 'unreadable', err }
   }
   const settings = readSettingsFileJson(raw)
   // Another file's, which no write replaces either.

@@ -11,6 +11,7 @@ import { NEVER_IN_PART } from '../org-sync/reload-parts.js'
 import { readOrgFileRecords } from '../org-file-state.js'
 import { lastWrittenDir, listedByFolder, type FolderListing } from '../workspace-folder.js'
 import { HISTORY_REPO } from '../history/workspace-history.js'
+import { onDownloaded } from '../platform.js'
 import { type SessionOpen, WATCH_WAITS, type ReloadResult, WATCH_SETTLE_MS } from './context.js'
 
 /** A path in the folder that is a device's: its file or its log (EA13, `document/folder.ts`). */
@@ -27,6 +28,29 @@ const CAPTURE_PATH = new RegExp(`^${PHONE_CAPTURES_DIR}[\\\\/]`, 'u')
 const WATCH_POLL_MS = 5000
 
 export function installWatch(s: SessionOpen): void {
+  /** A look at the folder: every `WATCH_POLL_MS`, and as soon as a file kept online only may be down. */
+  const look = (): void => {
+    auditScope('watch-poll', () => {
+      // A folder gone from its path is looked for beside itself (#1694), and nothing else here reads it meanwhile.
+      if (!s.folderHere()) return
+      // The poll reads the captures' folder too, and the other devices' logs
+      // and files, which may pass the role (EA13b).
+      s.captures.poll()
+      s.takeFromDevices()
+      // The role waits for a save in flight, a take, a large write or a reload in turns (`slicing`) to land: the
+      // next poll steps. A reload whose files the jobs process reads lets it pass: its landing asks the role first.
+      if (s.flight === null && !s.taking && !s.writing && s.slicing === null) s.role.tick()
+      // The writer's versions, as its bundles land (EA13c).
+      if (!s.role.writing && !s.role.handingOver) s.history?.takeBundles()
+      if (s.watchTimer !== null || s.stopped || !s.db.open || s.flight !== null || s.reloading()) return
+      // A file that couldn't be read is read again once its wait is out, and no sooner (#1345), or a file kept online only came, came due or went (#1363, #1399).
+      const found = s.listFolder()
+      s.noticeLeftOut(s.leftOutBut(found.files))
+      if (s.movedIn(found).paths.length > 0 || s.cloudNews(found)) s.watchSoon(0)
+      // A file held back that reads again is written, though nothing else changed.
+      if (s.held.size > 0) s.releaseHeld()
+    })
+  }
   // The folder, and the layout's folders in it, since a sync service or an
   // editor often replaces a file by a rename, which a watch on the file
   // itself loses. Aleph's own saves fire it too, and find the files as
@@ -60,29 +84,10 @@ export function installWatch(s: SessionOpen): void {
     } catch (err) {
       console.error('[org] the workspace folder can’t be watched; edits made outside Aleph load at the next check:', err)
     }
-    s.watchPoll = setInterval(() => {
-      auditScope('watch-poll', () => {
-        // A folder gone from its path is looked for beside itself (#1694), and nothing else here reads it meanwhile.
-        if (!s.folderHere()) return
-        // The poll reads the captures' folder too, and the other devices' logs
-        // and files, which may pass the role (EA13b).
-        s.captures.poll()
-        s.takeFromDevices()
-        // The role waits for a save in flight, a take, a large write or a reload in turns (`slicing`) to land: the
-        // next poll steps. A reload whose files the jobs process reads lets it pass: its landing asks the role first.
-        if (s.flight === null && !s.taking && !s.writing && s.slicing === null) s.role.tick()
-        // The writer's versions, as its bundles land (EA13c).
-        if (!s.role.writing && !s.role.handingOver) s.history?.takeBundles()
-        if (s.watchTimer !== null || s.stopped || !s.db.open || s.flight !== null || s.reloading()) return
-        // A file that couldn't be read is read again once its wait is out, and no sooner (#1345), or a file kept online only came, came due or went (#1363, #1399).
-        const found = s.listFolder()
-        s.noticeLeftOut(s.leftOutBut(found.files))
-        if (s.movedIn(found).paths.length > 0 || s.cloudNews(found)) s.watchSoon(0)
-        // A file held back that reads again is written, though nothing else changed.
-        if (s.held.size > 0) s.releaseHeld()
-      })
-    }, WATCH_POLL_MS)
+    s.watchPoll = setInterval(look, WATCH_POLL_MS)
     s.watchPoll.unref()
+    // A read that downloads what a sync service keeps online only has ended: what waited for its files goes on now (#1421).
+    s.stopHearing = onDownloaded(look)
   }
   s.watchSoon = (waited: number) => {
     if (s.watchTimer !== null) clearTimeout(s.watchTimer)

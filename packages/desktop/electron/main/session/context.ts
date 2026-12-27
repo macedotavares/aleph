@@ -350,6 +350,8 @@ export interface SessionOpen {
   watchTimer: NodeJS.Timeout | null
   devicesTimer: NodeJS.Timeout | null
   watchPoll: NodeJS.Timeout | null
+  /** Ends the look a finished download makes at the folder (`onDownloaded`, #1421); null while nothing watches. */
+  stopHearing: (() => void) | null
   captures: PhoneCaptures
   cancel: () => void
   goOn: () => void

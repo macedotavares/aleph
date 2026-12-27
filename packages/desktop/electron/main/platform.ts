@@ -182,6 +182,16 @@ export function isOnlineOnly(file: string): boolean {
 const DOWNLOAD_MAX_MS = 120_000
 /** The files a read is downloading now, each read by one process at a time. */
 const downloading = new Set<string>()
+/** Who hears that such a read has ended (`onDownloaded`). */
+const downloadedListeners = new Set<() => void>()
+
+/** Calls `listener` whenever a read that downloads files has ended, whether or not each came down (#1421): the session looks at its folder then, with no wait for its poll. Returns what stops the calls. */
+export function onDownloaded(listener: () => void): () => void {
+  downloadedListeners.add(listener)
+  return () => {
+    downloadedListeners.delete(listener)
+  }
+}
 
 /**
  * Has each of `files`, whose bytes a sync service keeps online only,
@@ -204,7 +214,10 @@ export function downloadByReading(...files: string[]): void {
     console.warn(`[org] ${fresh.join(', ')} could not be downloaded:`, error.message)
     done()
   })
-  child.once('close', done)
+  child.once('close', () => {
+    done()
+    for (const listener of [...downloadedListeners]) listener()
+  })
   child.unref()
 }
 

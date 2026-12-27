@@ -139,7 +139,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2099, most imported first.
+Showing 60 of 2101, most imported first.
 
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 169 files
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 166 files
@@ -187,7 +187,6 @@ Showing 60 of 2099, most imported first.
 - `BehindEntry` (interface) packages/desktop/electron/main/services/labels-behind.ts, 8 files
 - `addPropertyValue` (function) packages/desktop/electron/main/services/block-properties.ts, 8 files
 - `addTag` (function) packages/desktop/electron/main/services/tag-edits.ts, 8 files
-- `askAway` (function) packages/desktop/electron/main/workspace-folder.ts, 8 files
 - `blocksAtOrBelow` (function) packages/desktop/electron/main/services/tag-lineage.ts, 8 files
 - `fieldCountSql` (const) packages/desktop/electron/main/services/node-places.ts, 8 files
 - `getTagContainer` (function) packages/desktop/electron/main/services/tag-blocks.ts, 8 files
@@ -201,6 +200,7 @@ Showing 60 of 2099, most imported first.
 - `ORG_FLUSH_DEBOUNCE_MS` (const) packages/desktop/electron/main/session/context.ts, 7 files
 - `OrgFileRecord` (interface) packages/desktop/electron/main/org-file-state.ts, 7 files
 - `completeRows` (function) packages/desktop/electron/main/services/complete-rows.ts, 7 files
+- `extractInlineLinkTargets` (function) packages/desktop/electron/main/services/graph-links.ts, 7 files
 
 ## packages/desktop/src
 

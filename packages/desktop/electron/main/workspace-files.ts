@@ -52,13 +52,13 @@
 // computer leaves to it.
 
 import type { Database } from 'better-sqlite3'
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { ONLINE_ONLY_CODE, settingsEqual, type WorkspaceSettings, now as clockNow } from '@aleph/shared'
+import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { settingsEqual, type WorkspaceSettings, now as clockNow } from '@aleph/shared'
 import { auditScope } from './audit.js'
 import { dirname, join } from 'node:path'
 import { hashText } from './org-file-state.js'
 import { quoteIdent } from './db/sql.js'
-import { askAway, mustHoldHome, onlineOnlyFile, placeholderAt, stampsOf } from './workspace-folder.js'
+import { mustHoldHome, readFolderFile, stampsOf } from './workspace-folder.js'
 import {
   SETTINGS_DIR,
   readSettingsFileJson,
@@ -255,23 +255,11 @@ export type FoundText = { kind: 'missing' } | { kind: 'unreadable'; error: unkno
 /** The file `name` in `folder`'s `.aleph/`, as it is now. One a sync service keeps online only, its placeholder beside it (iCloud's on macOS 13, Nextcloud's, ownCloud's), is away with the service's code (#1400, #1942). */
 export function readText(folder: string, name: string): FoundText {
   const file = join(folder, SETTINGS_DIR, name)
-  // Bytes a sync service keeps online only are downloaded by a read of their own, never here (#1399).
-  if (onlineOnlyFile(file)) return away(file, ONLINE_ONLY_CODE)
-  try {
-    const text = readFileSync(file, 'utf8')
-    return { kind: 'text', text, sha256: hashText(text) }
-  } catch (error) {
-    // why: the failure is the answer, 'missing', 'away' or 'unreadable' with its error, which each caller handles by its kind.
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') return { kind: 'unreadable', error }
-    const code = placeholderAt(file)
-    return code === null ? { kind: 'missing' } : away(file, code)
-  }
-}
-
-/** `file` kept online only, asked for (`askAway`). */
-function away(file: string, code: string): Away {
-  askAway(file, code)
-  return { kind: 'away', code }
+  const read = readFolderFile(file)
+  if (read.kind === 'away') return { kind: 'away', code: read.code }
+  if (read.kind !== 'read') return read
+  const text = read.bytes.toString('utf8')
+  return { kind: 'text', text, sha256: hashText(text) }
 }
 
 function parsed<R>(copy: Copy<R>, found: FoundText, now: number): Found<R> {

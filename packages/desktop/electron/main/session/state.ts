@@ -244,6 +244,7 @@ export function installState(s: SessionOpen): void {
   s.watchTimer = null
   s.devicesTimer = null
   s.watchPoll = null
+  s.stopHearing = null
   /** The phone's captures (M2), filed as they arrive: watched while the file is. */
   s.captures = new PhoneCaptures(s.folder, (file) => s.fileFromPhone(file))
   /** What the open couldn't read (#1345), each read again once its first wait is out. */
@@ -287,6 +288,8 @@ export function installState(s: SessionOpen): void {
     s.watchTimer = null
     if (s.watchPoll !== null) clearInterval(s.watchPoll)
     s.watchPoll = null
+    s.stopHearing?.()
+    s.stopHearing = null
     if (s.devicesTimer !== null) clearTimeout(s.devicesTimer)
     s.devicesTimer = null
     s.watcher?.close()
