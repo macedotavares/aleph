@@ -14,7 +14,7 @@ import { trashRecord } from '../workspace-trash.js'
 import { readAheadIfAny } from '../open-workspace.js'
 import { PhoneCaptures } from '../phone-captures.js'
 import { fetchKeptOnline, keptOnline } from '../workspace-folder.js'
-import { type SessionOpen, UNREAD_FIRST_MS } from './context.js'
+import { ORG_FLUSH_DEBOUNCE_MS, type SessionOpen, UNREAD_FIRST_MS } from './context.js'
 import { now as clockNow } from '@aleph/shared/clock'
 
 /**
@@ -305,5 +305,22 @@ export function installState(s: SessionOpen): void {
     // The save thread goes with them; a save that flies after starts it again.
     s.saveBytes?.stop()
     s.saveBytes = null
+  }
+
+  /**
+   * After a flush that leaves the session open, a rename whose last save
+   * failed (#2103): what `cancel` stopped starts again. Without it the
+   * session read nothing from the folder until the next launch: no other
+   * device's log, no edit made in another app, no step of the role. A write
+   * the flush couldn't land, or that the log still lacks, is asked for again.
+   */
+  s.goOn = () => {
+    if (s.stopped) return
+    s.importStopped()
+    s.startWatching()
+    s.armMidnight()
+    s.armBuilds(ORG_FLUSH_DEBOUNCE_MS)
+    s.scheduleIdleCheck()
+    s.requestOrgSync()
   }
 }

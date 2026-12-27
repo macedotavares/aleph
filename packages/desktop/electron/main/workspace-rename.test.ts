@@ -262,6 +262,25 @@ describe('a last save that fails stops the rename (#1946)', () => {
     expect(loadConfig(app())).toEqual({ workspaceDir: notes(), recentWorkspaces: [notes()] })
     expect(restarts).toBe(0)
   })
+
+  it('goes on reading the folder after it: another app’s edit loads at the next poll (#2103)', async () => {
+    const s = await start()
+    updateBlock(present(s.getCtx()), NOTE, 'Typed just before the rename', null)
+    fsHold.refuseInto = notes()
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expect(rename(s, 'Studio')).toEqual({ folder: 'kept', why: 'unsaved' })
+    error.mockRestore()
+    fsHold.refuseInto = null
+
+    const home = join(notes(), 'home.org')
+    writeFileSync(home, `${readFileSync(home, 'utf8')}* A heading typed in Emacs\n`)
+    await vi.advanceTimersByTimeAsync(10_000)
+    const texts = present(s.getCtx()).db.prepare('SELECT content FROM blocks').pluck().all()
+    expect(texts).toContain('A heading typed in Emacs')
+    expect(texts).toContain('Typed just before the rename')
+    // And the edit the save couldn't land is in the file with it.
+    expect(readFileSync(home, 'utf8')).toContain('Typed just before the rename')
+  })
 })
 
 describe('a stop after each step, then a launch (#1694)', () => {
