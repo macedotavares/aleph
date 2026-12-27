@@ -98,7 +98,12 @@ export function publishedBlock(input: PublishedBlockInput): PublishedBlock {
  * prefix, as 64 lowercase hex characters. It names one exact version and leaves out who signed.
  */
 export function fingerprintOf(block: PublishedBlock): DigestHex {
-  return digestOf(canonicalJson(block))
+  return fingerprintOfCanonical(canonicalJson(block))
+}
+
+/** `fingerprintOf` a body from the canonical JSON already made of it, for a caller that needs both and makes it once. */
+export function fingerprintOfCanonical(json: string): DigestHex {
+  return digestOf(json)
 }
 
 /**

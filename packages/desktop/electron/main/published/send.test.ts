@@ -23,7 +23,7 @@ import { claim } from './account.js'
 import { clientFor, type PublishClient } from './client.js'
 import { unpublishPlan } from './dialog.js'
 import { refreshReceipts, send, unpublish, type Sender } from './send.js'
-import { openPublishedDb, readJournal, readMembers, readReceipts, readRoots } from './store.js'
+import { openPublishedDb, readJournal, readMembers, readReceipts, readRoots, setMembers, startJournal } from './store.js'
 
 /** The node and its 39 rows. */
 const ALL = [LIST, ...BOOKS, ...NOTES]
@@ -178,7 +178,7 @@ describe('publish', () => {
       expect(w.writes).toHaveLength(1)
       expect(await answers(w, ALL)).toEqual(each('not-found', 40))
       expect(markOf(w.db, LIST)).toBeNull()
-      expect(readReceipts(w.on.db, { domain: open.domain, author: w.person }).size).toBe(0)
+      expect((await readReceipts(w.on.db, { domain: open.domain, author: w.person })).size).toBe(0)
       expect(readMembers(w.on.db, LIST)).toEqual([])
       expect(readRoots(w.on.db)).toEqual([])
       expect(readJournal(w.on.db)).toEqual([])
@@ -329,7 +329,7 @@ describe('unpublish', () => {
       expect(markOf(w.db, LIST)).toBeNull()
       expect(await answers(w, ALL)).toEqual(each('unpublished', 40))
       expect(readRoots(w.on.db)).toEqual([])
-      expect(readReceipts(w.on.db, { domain: open.domain, author: w.person }).size).toBe(0)
+      expect((await readReceipts(w.on.db, { domain: open.domain, author: w.person })).size).toBe(0)
     })
   })
 
@@ -415,6 +415,19 @@ describe('a call of several writes', () => {
       expect(await answers(w, first)).toEqual(each('unpublished', 15))
       expect(readJournal(w.on.db)).toEqual([])
       expect(markOf(w.db, LIST)).toBeNull()
+    })
+  })
+
+  it('drops the members a publish had begun to keep when it stopped among its writes of the cache before its node landed', async () => {
+    await inWorld(small, async (w) => {
+      // The cache's writes run in units, with the call's journal row kept from the first.
+      startJournal(w.on.db, { domain: small.domain, author: w.person, root: LIST, kind: 'publish', startedAt: Date.now() })
+      await setMembers(w.on.db, LIST, ALL.slice(0, 10))
+
+      expect(await refreshReceipts(w.on)).toEqual({ ok: true, value: null })
+
+      expect(readJournal(w.on.db)).toEqual([])
+      expect(readMembers(w.on.db, LIST)).toEqual([])
     })
   })
 })

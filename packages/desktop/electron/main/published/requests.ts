@@ -6,9 +6,10 @@
 // loan of the device key, in units of `PUBLISH_UNIT_MS`, and sent once the
 // seed is wiped. A cancel takes effect between two writes.
 
-import { canonicalJson, signBlock, signTombstone } from '@aleph/identity'
+import { canonicalJson, fingerprintOfCanonical, signBlock, signTombstone } from '@aleph/identity'
 import {
   PUBLISH_UNIT_MS,
+  type DigestHex,
   type InstanceError,
   type InstanceLimits,
   type PublicKeyHex,
@@ -21,9 +22,9 @@ import {
   type SignedTombstone,
   type WriteBlocksBody,
 } from '@aleph/shared'
-import { nextTurn } from '../org-sync/snapshot-computed.js'
 import type { PublishClient } from './client.js'
 import { withKey, type DeviceKeyHolder } from './device-key.js'
+import { nextUnit } from './units.js'
 
 /**
  * What a signature and the signer's proof add to a document, with room to
@@ -36,12 +37,19 @@ const TOMBSTONE_BYTES = 160
 /** The share of the instance's `request_bytes` a write fills at most, which leaves room for the JSON around the documents. */
 const ROOM = 0.9
 
-/** One document of a call: a block's body to sign, or an address to unpublish as of `at` (Unix milliseconds). */
-export type Item = ({ kind: 'block'; body: PublishedBlock; fresh: boolean } | { kind: 'tombstone'; id: string; at: number }) & { bytes: number }
+/**
+ * One document of a call: a block's body to sign, with the fingerprint the
+ * instance will list for it, or an address to unpublish as of `at` (Unix
+ * milliseconds).
+ */
+export type Item = ({ kind: 'block'; body: PublishedBlock; fresh: boolean; fingerprint: DigestHex } | { kind: 'tombstone'; id: string; at: number }) & {
+  bytes: number
+}
 
-/** A block's body to sign. `fresh` is one the instance didn't hold before the call, which a call cut short takes back. */
+/** A block's body to sign. `fresh` is one the instance didn't hold before the call, which a call cut short takes back. Its canonical JSON is made once, for its size and its fingerprint. */
 export function blockItem(body: PublishedBlock, fresh: boolean): Item {
-  return { kind: 'block', body, fresh, bytes: Buffer.byteLength(canonicalJson(body)) + PROOF_BYTES }
+  const json = canonicalJson(body)
+  return { kind: 'block', body, fresh, fingerprint: fingerprintOfCanonical(json), bytes: Buffer.byteLength(json) + PROOF_BYTES }
 }
 
 /** A request to unpublish the address `id` as of `at`. */
@@ -105,7 +113,7 @@ async function signRequest(
       else unpublish.push(signTombstone({ id: item.id, author, unpublishedAt: item.at }, seed, signer))
       if (performance.now() >= until) {
         signed(publish.length + unpublish.length)
-        await nextTurn()
+        await nextUnit()
         until = performance.now() + PUBLISH_UNIT_MS
       }
     }

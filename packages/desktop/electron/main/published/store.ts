@@ -4,6 +4,15 @@
 //
 // Its schema version is SQLite's `user_version`. One file per migration
 // (rule §6), each run once, in order, past the stored version.
+//
+// A read or a write of a list that grows with a node, or with everything the
+// person published, runs in units (units.ts): a read a page of rows at a
+// time, a write a transaction a unit, so either holds the main process one
+// unit at a stretch. A node's members are read in one statement, which a
+// node of 10,000 rows answers in 4 ms. A write's order
+// leaves every state between two units one the next read of the instance's
+// list puts right: receipts are a copy of that list, and a node's members are
+// added before the ones it no longer holds are dropped.
 
 import Database from 'better-sqlite3'
 import type { Database as Db } from 'better-sqlite3'
@@ -13,6 +22,7 @@ import type { PublicKeyHex, RootState } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { migrateByUserVersion } from '../db/user-version.js'
 import { v01 } from './store-v01.js'
+import { eachInUnits, writeInUnits } from './units.js'
 
 const PUBLISHED_DB_FILENAME = 'published.db'
 
@@ -49,15 +59,49 @@ export interface Receipt {
 
 const RECEIPT = 'SELECT id, fingerprint, published_at AS publishedAt, updated_at AS updatedAt, device, withheld FROM receipts WHERE domain = ? AND author = ?'
 type ReceiptRow = Omit<Receipt, 'withheld'> & { withheld: number }
-const byId = (rows: readonly ReceiptRow[]): Map<string, Receipt> => new Map(rows.map((row) => [row.id, { ...row, withheld: row.withheld === 1 }]))
+/** How many rows, or ids, one statement of a read in units takes. */
+const PAGE = 1000
 
-export function readReceipts(db: Db, of: Owner): Map<string, Receipt> {
-  return byId(statement(db, RECEIPT).all(of.domain, of.author) as ReceiptRow[])
+function addRows(out: Map<string, Receipt>, rows: readonly ReceiptRow[]): void {
+  for (const row of rows) out.set(row.id, { ...row, withheld: row.withheld === 1 })
 }
 
-/** The receipts at `ids` alone, read by id: a node's, without the rest of what the person published. */
-export function readReceiptsAt(db: Db, of: Owner, ids: readonly string[]): Map<string, Receipt> {
-  return byId(statement(db, `${RECEIPT} AND id IN (SELECT value FROM json_each(?))`).all(of.domain, of.author, JSON.stringify(ids)) as ReceiptRow[])
+/** The pages `read` answers, each the rows past the last one's id, until one comes back short. */
+function* pages(read: (after: string) => ReceiptRow[]): Generator<ReceiptRow[]> {
+  for (let after = ''; ; ) {
+    const rows = read(after)
+    yield rows
+    const last = rows.at(-1)
+    if (last === undefined || rows.length < PAGE) return
+    after = last.id
+  }
+}
+
+function* slices<T>(list: readonly T[]): Generator<T[]> {
+  for (let at = 0; at < list.length; at += PAGE) yield list.slice(at, at + PAGE)
+}
+
+/** Every receipt kept for this owner, read a page at a time in units. */
+export async function readReceipts(db: Db, of: Owner): Promise<Map<string, Receipt>> {
+  const page = statement(db, `${RECEIPT} AND id > ? ORDER BY id LIMIT ?`)
+  const out = new Map<string, Receipt>()
+  await eachInUnits(
+    pages((after) => page.all(of.domain, of.author, after, PAGE) as ReceiptRow[]),
+    (rows) => {
+      addRows(out, rows)
+    },
+  )
+  return out
+}
+
+/** The receipts at `ids` alone, read by id a page of ids at a time in units: a node's, without the rest of what the person published. */
+export async function readReceiptsAt(db: Db, of: Owner, ids: readonly string[]): Promise<Map<string, Receipt>> {
+  const at = statement(db, `${RECEIPT} AND id IN (SELECT value FROM json_each(?))`)
+  const out = new Map<string, Receipt>()
+  await eachInUnits(slices(ids), (some) => {
+    addRows(out, at.all(of.domain, of.author, JSON.stringify(some)) as ReceiptRow[])
+  })
+  return out
 }
 
 /** Whether the instance holds `id` for this owner and doesn't withhold it: one look-up by id, for a link a read meets. */
@@ -65,30 +109,40 @@ export function holdsPublished(db: Db, of: Owner, id: string): boolean {
   return statement(db, 'SELECT 1 FROM receipts WHERE domain = ? AND author = ? AND id = ? AND withheld = 0').get(of.domain, of.author, id) !== undefined
 }
 
-/** Adds each receipt, or replaces the one at its id. */
-export function putReceipts(db: Db, of: Owner, receipts: readonly Receipt[]): void {
+/** Adds each receipt, or replaces the one at its id, in units. */
+export async function putReceipts(db: Db, of: Owner, receipts: readonly Receipt[]): Promise<void> {
   const put = statement(
     db,
     'INSERT OR REPLACE INTO receipts (domain, author, id, fingerprint, published_at, updated_at, device, withheld) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
   )
-  db.transaction(() => {
-    for (const r of receipts) put.run(of.domain, of.author, r.id, r.fingerprint, r.publishedAt, r.updatedAt, r.device, r.withheld ? 1 : 0)
-  })()
+  await writeInUnits(db, receipts, (r) => {
+    put.run(of.domain, of.author, r.id, r.fingerprint, r.publishedAt, r.updatedAt, r.device, r.withheld ? 1 : 0)
+  })
 }
 
-/** Makes `receipts` the whole of what is kept for this owner, as a read of the instance's list does. */
-export function replaceReceipts(db: Db, of: Owner, receipts: readonly Receipt[]): void {
-  db.transaction(() => {
-    statement(db, 'DELETE FROM receipts WHERE domain = ? AND author = ?').run(of.domain, of.author)
-    putReceipts(db, of, receipts)
-  })()
+/**
+ * Makes `receipts` the whole of what is kept for this owner, as a read of the
+ * instance's list does, in units: each listed receipt is put first and each
+ * kept one the list leaves out dropped after, so no unit leaves the owner with
+ * none.
+ */
+export async function replaceReceipts(db: Db, of: Owner, receipts: readonly Receipt[]): Promise<void> {
+  const listed = new Set(receipts.map((r) => r.id))
+  const kept = [...(await readReceipts(db, of)).keys()]
+  await putReceipts(db, of, receipts)
+  await dropReceipts(
+    db,
+    of,
+    kept.filter((id) => !listed.has(id)),
+  )
 }
 
-export function dropReceipts(db: Db, of: Owner, ids: readonly string[]): void {
+/** Drops the receipts at `ids`, in units. */
+export async function dropReceipts(db: Db, of: Owner, ids: readonly string[]): Promise<void> {
   const drop = statement(db, 'DELETE FROM receipts WHERE domain = ? AND author = ? AND id = ?')
-  db.transaction(() => {
-    for (const id of ids) drop.run(of.domain, of.author, id)
-  })()
+  await writeInUnits(db, ids, (id) => {
+    drop.run(of.domain, of.author, id)
+  })
 }
 
 /** The blocks that went public with the node `root`. */
@@ -117,13 +171,31 @@ export function rootsHolding(db: Db, of: Owner, id: string): string[] {
   }).all(id, of.domain, of.author) as string[]
 }
 
-/** Makes `ids` the blocks of the node `root`. An id given twice is kept once. */
-export function setMembers(db: Db, root: string, ids: readonly string[]): void {
+/**
+ * Makes `ids` the blocks of the node `root`, in units: the new ones are added
+ * first and the ones it no longer holds dropped after, so between two units
+ * the node holds every block it held before or holds now. An id given twice
+ * is kept once.
+ */
+export async function setMembers(db: Db, root: string, ids: readonly string[]): Promise<void> {
+  const before = new Set(readMembers(db, root))
+  const after = new Set(ids)
   const put = statement(db, 'INSERT OR IGNORE INTO members (root, id) VALUES (?, ?)')
-  db.transaction(() => {
-    statement(db, 'DELETE FROM members WHERE root = ?').run(root)
-    for (const id of ids) put.run(root, id)
-  })()
+  const drop = statement(db, 'DELETE FROM members WHERE root = ? AND id = ?')
+  await writeInUnits(
+    db,
+    [...after].filter((id) => !before.has(id)),
+    (id) => {
+      put.run(root, id)
+    },
+  )
+  await writeInUnits(
+    db,
+    [...before].filter((id) => !after.has(id)),
+    (id) => {
+      drop.run(root, id)
+    },
+  )
 }
 
 /** A published node as it was last known. */
@@ -172,12 +244,10 @@ export function settleRoot(db: Db, root: string, found: { state: RootState; titl
   statement(db, 'UPDATE roots SET state = ?, title = ?, checked_at = ? WHERE root = ?').run(found.state, found.title, found.checkedAt, root)
 }
 
-/** Forgets the node and which blocks went public with it. */
-export function dropRoot(db: Db, root: string): void {
-  db.transaction(() => {
-    setMembers(db, root, [])
-    statement(db, 'DELETE FROM roots WHERE root = ?').run(root)
-  })()
+/** Forgets the node and which blocks went public with it: its blocks in units, then the node. */
+export async function dropRoot(db: Db, root: string): Promise<void> {
+  await setMembers(db, root, [])
+  statement(db, 'DELETE FROM roots WHERE root = ?').run(root)
 }
 
 /** A publishing call that is running or was cut short. `ids` are those the instance has stored in it. */

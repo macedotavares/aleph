@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import type { DeviceRemoval, PublicKeyHex, PublishedBlock, PublishGrant, SignedBlock, SignerProof } from '@aleph/shared'
 import { describe, expect, it } from 'vitest'
 import { publicKeyOf } from './keys.js'
-import { checkSignedBlock, fingerprintOf, publishedBlock, signBlock } from './signed-block.js'
+import { checkSignedBlock, fingerprintOf, fingerprintOfCanonical, publishedBlock, signBlock } from './signed-block.js'
 import { makeDeviceStatement, makePublishGrant, makeRemoval, signAs } from './statements.js'
 
 // The parties of the plan's vectors (docs/plans/n2-signed-block.md, 4.9): each seed is the
@@ -175,6 +175,7 @@ describe('fingerprintOf', () => {
     expect(fingerprintOf(row)).toBe(sha256(canonical))
     expect(fingerprintOf(reordered)).toBe(fingerprintOf(row))
     expect(fingerprintOf(row)).toMatch(/^[0-9a-f]{64}$/)
+    expect(fingerprintOfCanonical(canonical)).toBe(fingerprintOf(row))
   })
 })
 

@@ -8,19 +8,22 @@
 // unpublish for the node and for each of its blocks that no other published
 // node holds. The mark in the notes is written, or cleared, only once the
 // instance has answered for the node itself, and the cache's three tables are
-// written in one transaction then.
+// written then. Every pass over the node's rows, and every write of the cache
+// that grows with it, runs in units (units.ts), so a node of any size holds
+// the main process one unit at a stretch.
 //
-// A call of more than one write keeps a journal row (D12). A publish cut
-// short is taken back at once, its fresh blocks unpublished, and a row that
-// remains (the network went, the app quit) is settled by the next
-// `refreshReceipts`, which also finishes an unpublish cut short. A `stale` or
-// `conflict` is tried once more with the list read again, signed one second
-// past what the instance holds at the address the refusal named: the list
-// leaves out unpublished addresses, so that address is read with `readBlock`,
-// whose `unpublished` refusal carries the request's time.
+// A call of more than one write keeps a journal row (D12), and every call
+// keeps one while it writes the cache, which closes with the cache's last
+// write. A publish cut short is taken back at once, its fresh blocks
+// unpublished, and a row that remains (the network went, the app quit) is
+// settled by the next `refreshReceipts`, which also finishes an unpublish cut
+// short. A `stale` or `conflict` is tried once more with the list read again,
+// signed one second past what the instance holds at the address the refusal
+// named: the list leaves out unpublished addresses, so that address is read
+// with `readBlock`, whose `unpublished` refusal carries the request's time.
 
 import type { Database } from 'better-sqlite3'
-import { fingerprintOf, stampOf, timeOf } from '@aleph/identity'
+import { stampOf, timeOf } from '@aleph/identity'
 import {
   type BlockSummary,
   type InstanceLimits,
@@ -36,7 +39,7 @@ import { inLine } from '../services/write-line.js'
 import { infoOf } from './account.js'
 import type { PublishClient } from './client.js'
 import type { DeviceKeyHolder } from './device-key.js'
-import { compare, stampedAt, type Compared } from './diff.js'
+import { compareInUnits, stampedAt, type Compared } from './diff.js'
 import { nodeName } from './node-name.js'
 import { readNode, type NodeKnown, type NodeRead } from './plan.js'
 import { blockItem, packRequests, sendRequests, tombstoneItem, type Item, type Refused, type Request } from './requests.js'
@@ -49,6 +52,7 @@ import {
   readJournal,
   readMembers,
   readReceipts,
+  readReceiptsAt,
   readRoot,
   replaceReceipts,
   rootsHolding,
@@ -59,6 +63,7 @@ import {
   type Owner,
   type Receipt,
 } from './store.js'
+import { eachInUnits } from './units.js'
 
 const SECOND_MS = 1000
 /** The most addresses one page of the list holds, as text, since a query's values are. */
@@ -194,7 +199,7 @@ async function readList(on: Sender): Promise<PublishingResult> {
     if (next !== undefined && after !== undefined && next <= after) return { ok: false, reason: 'bad-answer', domain }
     after = next
   } while (after !== undefined)
-  replaceReceipts(on.db, ownerOf(on), receipts)
+  await replaceReceipts(on.db, ownerOf(on), receipts)
   return DONE
 }
 
@@ -228,7 +233,8 @@ export async function refreshReceipts(on: Sender, limits?: InstanceLimits): Prom
  * Settles a call cut short. A publish's fresh blocks get requests to
  * unpublish, signed no earlier than `floor` and the times the list holds for
  * them, and the row is deleted once the instance stored them all, each write
- * taking its ids off the row. An unpublish is finished, which clears the mark,
+ * taking its ids off the row. A node that never landed also loses the members
+ * the call had begun to keep. An unpublish is finished, which clears the mark,
  * so it waits for an open workspace.
  */
 async function settle(on: Sender, entry: Settling, limits: InstanceLimits, floor: number): Promise<PublishingResult> {
@@ -238,7 +244,7 @@ async function settle(on: Sender, entry: Settling, limits: InstanceLimits, floor
     return finished.ok ? DONE : finished
   }
   const owner = ownerOf(on)
-  const at = laterOf(entry.ids, readReceipts(on.db, owner), Math.max(on.clock(), floor))
+  const at = laterOf(entry.ids, await readReceiptsAt(on.db, owner, entry.ids), Math.max(on.clock(), floor))
   let left = [...entry.ids]
   const stored = (request: Request): void => {
     const taken = new Set(request.items.map((item) => (item.kind === 'tombstone' ? item.id : '')))
@@ -252,10 +258,9 @@ async function settle(on: Sender, entry: Settling, limits: InstanceLimits, floor
   )
   const written = await sendRequests({ identity: on.identity, client: on.client, author: on.author, root: entry.root, stored }, requests)
   if (!written.ok) return { ok: false, reason: written.reason, domain: owner.domain }
-  on.db.transaction(() => {
-    dropReceipts(on.db, owner, entry.ids)
-    dropJournal(on.db, entry.seq)
-  })()
+  await dropReceipts(on.db, owner, entry.ids)
+  if (readRoot(on.db, entry.root) === null) await setMembers(on.db, entry.root, [])
+  dropJournal(on.db, entry.seq)
   return DONE
 }
 
@@ -306,25 +311,38 @@ function callTime(now: number, floor: number, compared: Compared, receipts: Read
   return laterOf(compared.gone, receipts, Math.max(now, floor, pastChanged === 0 ? 0 : pastChanged + SECOND_MS))
 }
 
-/** The call's documents in the order they go: the rows, the requests to unpublish, and the node itself last, so a call of several writes changes the page in its last. */
-function itemsOf(root: string, compared: Compared, at: number, receipts: ReadonlyMap<string, Receipt>): Item[] {
+/**
+ * The call's documents in the order they go: the rows, the requests to
+ * unpublish, and the node itself last, so a call of several writes changes
+ * the page in its last. Each block's is made in units, with its size and
+ * fingerprint.
+ */
+async function itemsOf(root: string, compared: Compared, at: number, receipts: ReadonlyMap<string, Receipt>): Promise<Item[]> {
   const stamp = stampOf(at)
-  const blocks = [
-    ...compared.resign.map((body) => blockItem(body, false)),
-    ...compared.send.map((body) => blockItem(stampedAt(body, stamp), !receipts.has(body.id))),
-  ]
+  const blocks: Item[] = []
+  await eachInUnits(compared.resign, (body) => {
+    blocks.push(blockItem(body, false))
+  })
+  await eachInUnits(compared.send, (body) => {
+    blocks.push(blockItem(stampedAt(body, stamp), !receipts.has(body.id)))
+  })
   const isNode = (item: Item): boolean => item.kind === 'block' && item.body.id === root
   return [...blocks.filter((item) => !isNode(item)), ...compared.gone.map((id) => tombstoneItem(id, at)), ...blocks.filter(isNode)]
 }
 
-/** What the instance now holds, which blocks went public with the node, and the node's state, in one transaction of the cache, which also deletes the call's journal row. */
-function keep(
+/**
+ * What the instance now holds and which blocks went public with the node,
+ * written in units, then the node's state, in one transaction with the
+ * deletion of the call's journal row. The row is kept from the first write,
+ * so a call cut short among them is settled by the next read of the list.
+ */
+async function keep(
   on: Sender,
   root: string,
   read: NodeRead,
   done: { items: readonly Item[]; device: PublicKeyHex | null; publishedAt: string | null },
   journal: CallJournal,
-): void {
+): Promise<void> {
   const { db } = on
   const owner = ownerOf(on)
   const sent: Receipt[] = []
@@ -334,17 +352,18 @@ function keep(
     else if (done.device !== null)
       sent.push({
         id: item.body.id,
-        fingerprint: fingerprintOf(item.body),
+        fingerprint: item.fingerprint,
         publishedAt: item.body.published_at,
         updatedAt: item.body.updated_at,
         device: done.device,
         withheld: false,
       })
   }
+  journal.open()
+  await putReceipts(db, owner, sent)
+  await dropReceipts(db, owner, gone)
+  await setMembers(db, root, read.members)
   db.transaction(() => {
-    putReceipts(db, owner, sent)
-    dropReceipts(db, owner, gone)
-    setMembers(db, root, read.members)
     putRoot(db, {
       root,
       ...owner,
@@ -375,13 +394,13 @@ interface Attempt {
  */
 async function attempt(on: Sender, root: string, a: Attempt): Promise<{ ok: true; value: SendOutcome } | Stopped> {
   a.call.progress?.({ root, phase: 'reading', done: 0, total: 0 })
-  const receipts = readReceipts(on.db, ownerOf(on))
+  const receipts = await readReceipts(on.db, ownerOf(on))
   const isPublished = (id: string): boolean => receipts.get(id)?.withheld === false
   const read = await readNode(on.getCtx, root, { author: on.author, isPublished, publishedAt: on.clock(), touched: on.touched ?? never })
   if (!read.ok) return { ok: false, reason: read.reason, refused: null }
-  const compared = compare(read.value.bodies, receipts, readMembers(on.db, root), (id) => heldByAnother(on, root, id), on.removed ?? never)
+  const compared = await compareInUnits(read.value.bodies, receipts, readMembers(on.db, root), (id) => heldByAnother(on, root, id), on.removed ?? never)
   const at = callTime(on.clock(), a.floor, compared, receipts)
-  const items = itemsOf(root, compared, at, receipts)
+  const items = await itemsOf(root, compared, at, receipts)
   const card = a.card && receipts.size === 0 ? (on.card?.() ?? null) : null
   const requests = packRequests(items, card, a.limits)
   if (requests.length > 1) a.journal.open()
@@ -401,7 +420,7 @@ async function attempt(on: Sender, root: string, a: Attempt): Promise<{ ok: true
   )
   if (!run.ok) return run
   const publishedAt = requests.length > 0 ? stampOf(at) : (readRoot(on.db, root)?.publishedAt ?? receipts.get(root)?.publishedAt ?? null)
-  keep(on, root, read.value, { items, device: run.device, publishedAt }, a.journal)
+  await keep(on, root, read.value, { items, device: run.device, publishedAt }, a.journal)
   await mark(on, root, on.client.domain)
   const { fresh, changed, resign, gone } = compared.counts
   return { ok: true, value: { fresh, changed, resigned: resign, gone, requests: requests.length, publishedAt } }
@@ -480,8 +499,12 @@ async function downOnce(
   members: readonly string[],
   run: { limits: InstanceLimits; call: Call; journal: CallJournal },
 ): Promise<{ ok: true; ids: string[]; requests: number } | Stopped> {
-  const receipts = readReceipts(on.db, ownerOf(on))
-  const ids = [...members.filter((id) => id !== root), root].filter((id) => receipts.has(id) && !heldByAnother(on, root, id))
+  const receipts = await readReceipts(on.db, ownerOf(on))
+  // A look-up in the cache for each block, so in units.
+  const ids: string[] = []
+  await eachInUnits([...members.filter((id) => id !== root), root], (id) => {
+    if (receipts.has(id) && !heldByAnother(on, root, id)) ids.push(id)
+  })
   const at = laterOf(ids, receipts, on.clock())
   const requests = packRequests(
     ids.map((id) => tombstoneItem(id, at)),
@@ -516,11 +539,11 @@ async function takeDown(on: Sender, root: string, limits: InstanceLimits, call: 
   }
   if (!down.ok) return { ok: false, reason: down.reason, domain: on.client.domain }
   const { ids } = down
-  on.db.transaction(() => {
-    dropReceipts(on.db, ownerOf(on), ids)
-    dropRoot(on.db, root)
-    journal.close()
-  })()
+  // The row is kept from the first write of the cache, so an unpublish cut short among them is finished by the next read of the list.
+  journal.open()
+  await dropReceipts(on.db, ownerOf(on), ids)
+  await dropRoot(on.db, root)
+  journal.close()
   await mark(on, root, null)
   return { ok: true, value: { unpublished: ids.length, requests: down.requests } }
 }
@@ -538,6 +561,7 @@ export async function unpublish(on: Sender, root: string, call: Call = {}): Prom
   if (!info.ok) return info
   const refreshed = await refreshReceipts(on, info.value.limits)
   if (!refreshed.ok) return refreshed
-  if (readRoot(on.db, root) === null && !readReceipts(on.db, ownerOf(on)).has(root)) return { ok: false, reason: 'not-published', domain: on.client.domain }
+  if (readRoot(on.db, root) === null && !(await readReceiptsAt(on.db, ownerOf(on), [root])).has(root))
+    return { ok: false, reason: 'not-published', domain: on.client.domain }
   return takeDown(on, root, info.value.limits, call, new CallJournal(on, root, 'unpublish'))
 }

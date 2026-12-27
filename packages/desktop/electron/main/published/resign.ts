@@ -40,19 +40,19 @@ import {
   type SignedProfile,
 } from '@aleph/shared'
 import { statement } from '../db/statements.js'
-import { nextTurn } from '../org-sync/snapshot-computed.js'
 import type { Ctx } from '../services/context.js'
 import { inLine } from '../services/write-line.js'
 import { infoOf } from './account.js'
 import type { PublishClient } from './client.js'
 import type { DeviceKeyHolder } from './device-key.js'
-import { compare, stampedAt } from './diff.js'
+import { compareInUnits, stampedAt } from './diff.js'
 import { rowsUnder } from './plan.js'
 import { blockItem, packRequests, sendRequests, tombstoneItem, type Item } from './requests.js'
 import { rowInput } from './row-input.js'
 import { nodeName } from './node-name.js'
 import { type Call } from './send.js'
 import { holdsPublished, type Receipt } from './store.js'
+import { eachInUnits, nextUnit } from './units.js'
 
 const SECOND_MS = 1000
 /** The most addresses one page of the list holds, as text, since a query's values are. */
@@ -192,7 +192,7 @@ async function bodiesOf(r: Resigner, domain: string, listed: readonly BlockSumma
       })
       if (unit === 'gone') return no('no-workspace')
       replaced = unit === 'again'
-      if (!replaced) await nextTurn()
+      if (!replaced) await nextUnit()
     }
     if (!replaced) return { ok: true, value: out }
   }
@@ -223,7 +223,7 @@ async function sortOn(r: Resigner, domain: string, device: PublicKeyHex): Promis
   const built = await bodiesOf(r, domain, listed.value)
   if (!built.ok) return built
   const bodies = built.value.filter((body): body is PublishedBlock => body !== null)
-  const compared = compare(bodies, receiptsOf(listed.value), [], never, () => true)
+  const compared = await compareInUnits(bodies, receiptsOf(listed.value), [], never, () => true)
   const held = author.value.profile
   return {
     ok: true,
@@ -284,11 +284,14 @@ export async function resignPlan(r: Resigner, device: PublicKeyHex): Promise<Pub
 /** The time a listed block was published, in Unix milliseconds. */
 const listedAt = (one: Sorted, id: string): number => timeOf(one.listed.get(id)?.published_at) ?? 0
 
-/** One instance's documents for `choice`, and what each comes to. */
-function itemsFor(one: Sorted, choice: ResignChoice, now: number): { items: Item[]; outcome: ResignOutcome } {
+/** One instance's documents for `choice`, and what each comes to. A block's is made in units, with its size and fingerprint. */
+async function itemsFor(one: Sorted, choice: ResignChoice, now: number): Promise<{ items: Item[]; outcome: ResignOutcome }> {
   const outcome: ResignOutcome = { resigned: one.matching.length, published: 0, unpublished: 0, left: 0 }
-  const items = one.matching.map((body) => blockItem(body, false))
-  for (const body of one.changed) {
+  const items: Item[] = []
+  await eachInUnits(one.matching, (body) => {
+    items.push(blockItem(body, false))
+  })
+  await eachInUnits(one.changed, (body) => {
     const held = listedAt(one, body.id)
     if (choice.changed === 'publish-mine') {
       // A new version, one second past the one the removed device signed (D13).
@@ -299,7 +302,7 @@ function itemsFor(one: Sorted, choice: ResignChoice, now: number): { items: Item
       items.push(tombstoneItem(body.id, Math.max(now, held)))
       outcome.unpublished += 1
     }
-  }
+  })
   for (const block of one.elsewhere) {
     if (choice.elsewhere === 'unpublish') {
       items.push(tombstoneItem(block.id, Math.max(now, listedAt(one, block.id))))
@@ -324,7 +327,7 @@ async function signOn(r: Resigner, one: Sorted, s: Signing): Promise<PublishingR
   const info = await infoOf(client)
   if (!info.ok) return info
   const { limits } = info.value
-  const { items, outcome } = itemsFor(one, s.choice, r.clock())
+  const { items, outcome } = await itemsFor(one, s.choice, r.clock())
   const card = one.card === null ? null : s.card
   const requests = packRequests(items, card, limits)
   const run = await sendRequests({ identity: r.identity, client, author: r.author, root: s.device, ...s.call, stored: () => undefined }, requests)

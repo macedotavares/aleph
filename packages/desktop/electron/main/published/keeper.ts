@@ -39,7 +39,6 @@ import {
   type RootState,
   type SignedProfile,
 } from '@aleph/shared'
-import { nextTurn } from '../org-sync/snapshot-computed.js'
 import type { Ctx } from '../services/context.js'
 import { markedAmong, markOf, publishable, publishedRoots } from '../services/published-mark.js'
 import { inLine } from '../services/write-line.js'
@@ -49,6 +48,7 @@ import { compare } from './diff.js'
 import { nodeName } from './node-name.js'
 import { readNode, type NodeKnown } from './plan.js'
 import { refreshReceipts, type Sender } from './send.js'
+import { nextUnit } from './units.js'
 import {
   holdsPublished,
   markChanged,
@@ -541,7 +541,7 @@ export class Keeper {
       } catch (err) {
         console.error('[publish] reading a published node again failed:', err)
       }
-      await nextTurn()
+      await nextUnit()
     }
   }
 
@@ -575,7 +575,9 @@ export class Keeper {
     kept.state = state
     kept.title = found.title
     if ((this.membersOf.get(root)?.length ?? 0) === 0 && found.held.length > 0) {
-      setMembers(this.o.db, root, found.held)
+      await setMembers(this.o.db, root, found.held)
+      // The write ran in units: the node may have been taken down meanwhile.
+      if (this.roots.get(root) !== kept) return
       this.setMembersOf(root, found.held)
     }
     settleRoot(this.o.db, root, { state, title: found.title, checkedAt: this.clock() })
@@ -600,7 +602,7 @@ export class Keeper {
       return null
     }
     const went = this.membersOf.get(root) ?? []
-    const receipts = readReceiptsAt(this.o.db, owner, [...read.value.members, ...went])
+    const receipts = await readReceiptsAt(this.o.db, owner, [...read.value.members, ...went])
     const differs = await this.differs(root, read.value.bodies, receipts, went, removed)
     return {
       state: differs ? 'changed' : 'in-step',
@@ -636,7 +638,7 @@ export class Keeper {
       const one = compare([body], receipts, [], heldElsewhere, isRemoved)
       if (one.send.length + one.resign.length > 0) return true
       if (performance.now() >= until) {
-        await nextTurn()
+        await nextUnit()
         until = performance.now() + PUBLISH_UNIT_MS
       }
     }

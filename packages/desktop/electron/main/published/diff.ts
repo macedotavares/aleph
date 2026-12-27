@@ -3,11 +3,14 @@
 // times of the receipt at its id, the published and the edited, so the
 // fingerprints compare the public parts alone. A body that is sent keeps the
 // row's own edited time, and the call stamps it with its own time after.
-// Pure: the call reads the list, signs and sends.
+// It reads and writes nothing: the call reads the list, signs and sends. A
+// call compares a node of any size in units (`compareInUnits`); the keeper,
+// which stops at the first difference, compares a body at a time.
 
 import { fingerprintOf } from '@aleph/identity'
 import type { PublicKeyHex, PublishedBlock } from '@aleph/shared'
 import type { Receipt } from './store.js'
+import { eachInUnits } from './units.js'
 
 /** What a call sends for a node, and how many of each kind. */
 export interface Compared {
@@ -44,25 +47,65 @@ export function compare(
   heldElsewhere: (id: string) => boolean,
   removed: (device: PublicKeyHex) => boolean,
 ): Compared {
-  const out: Compared = { send: [], resign: [], gone: [], counts: { fresh: 0, changed: 0, resign: 0, same: 0, gone: 0 } }
-  for (const body of bodies) {
-    const held = receipts.get(body.id)
-    if (held === undefined) {
-      out.send.push(body)
-      out.counts.fresh += 1
-      continue
-    }
-    const asHeld = heldAs(body, held)
-    if (fingerprintOf(asHeld) !== held.fingerprint) {
-      out.send.push(body)
-      out.counts.changed += 1
-    } else if (held.withheld || removed(held.device)) {
-      out.resign.push(asHeld)
-      out.counts.resign += 1
-    } else out.counts.same += 1
-  }
+  const out = nothingYet()
+  for (const body of bodies) sortBody(out, body, receipts, removed)
+  return withGone(out, bodies, receipts, members, heldElsewhere)
+}
+
+/** `compare` a body at a time in units of `PUBLISH_UNIT_MS` (units.ts), so a node of any size holds the main process one unit at a stretch. */
+export async function compareInUnits(
+  bodies: readonly PublishedBlock[],
+  receipts: ReadonlyMap<string, Receipt>,
+  members: readonly string[],
+  heldElsewhere: (id: string) => boolean,
+  removed: (device: PublicKeyHex) => boolean,
+): Promise<Compared> {
+  const out = nothingYet()
+  await eachInUnits(bodies, (body) => {
+    sortBody(out, body, receipts, removed)
+  })
   const reached = new Set(bodies.map((body) => body.id))
-  out.gone = [...new Set(members)].filter((id) => !reached.has(id) && receipts.has(id) && !heldElsewhere(id))
+  await eachInUnits(new Set(members), (id) => {
+    if (isGone(id, reached, receipts, heldElsewhere)) out.gone.push(id)
+  })
   out.counts.gone = out.gone.length
   return out
 }
+
+const nothingYet = (): Compared => ({ send: [], resign: [], gone: [], counts: { fresh: 0, changed: 0, resign: 0, same: 0, gone: 0 } })
+
+/** One body sorted by the table: fresh, changed, to sign again, or the same. */
+function sortBody(out: Compared, body: PublishedBlock, receipts: ReadonlyMap<string, Receipt>, removed: (device: PublicKeyHex) => boolean): void {
+  const held = receipts.get(body.id)
+  if (held === undefined) {
+    out.send.push(body)
+    out.counts.fresh += 1
+    return
+  }
+  const asHeld = heldAs(body, held)
+  if (fingerprintOf(asHeld) !== held.fingerprint) {
+    out.send.push(body)
+    out.counts.changed += 1
+  } else if (held.withheld || removed(held.device)) {
+    out.resign.push(asHeld)
+    out.counts.resign += 1
+  } else out.counts.same += 1
+}
+
+/** The addresses that went public with the node and that `bodies` no longer reach, added to `out`. */
+function withGone(
+  out: Compared,
+  bodies: readonly PublishedBlock[],
+  receipts: ReadonlyMap<string, Receipt>,
+  members: readonly string[],
+  heldElsewhere: (id: string) => boolean,
+): Compared {
+  const reached = new Set(bodies.map((body) => body.id))
+  out.gone = [...new Set(members)].filter((id) => isGone(id, reached, receipts, heldElsewhere))
+  out.counts.gone = out.gone.length
+  return out
+}
+
+/** A member the walk no longer reaches, that the instance still lists and that no other published node holds. */
+const isGone = (id: string, reached: ReadonlySet<string>, receipts: ReadonlyMap<string, Receipt>, heldElsewhere: (id: string) => boolean): boolean =>
+  !reached.has(id) && receipts.has(id) && !heldElsewhere(id)

@@ -6,11 +6,12 @@
 import { timeOf } from '@aleph/identity'
 import { addressOf, type LeftState, type PublishAccount, type PublishingResult, type PublishPlan, type RootState, type UnpublishPlan } from '@aleph/shared'
 import { markOf } from '../services/published-mark.js'
-import { compare } from './diff.js'
+import { compareInUnits } from './diff.js'
 import { nodeName } from './node-name.js'
 import { readNode } from './plan.js'
 import { membersOf, type Sender } from './send.js'
-import { readMembers, readReceipts, readRoot, rootsHolding } from './store.js'
+import { readMembers, readReceipts, readReceiptsAt, readRoot, rootsHolding } from './store.js'
+import { eachInUnits } from './units.js'
 
 /** The mentions the dialog names, and how long each label may be. */
 const MENTIONS = 3
@@ -35,14 +36,14 @@ function stateOf(published: boolean, differs: boolean, known: Known): PublishPla
 /** What a publish of node `root` would send, read and compared with what the cache holds of the instance. */
 export async function publishPlan(on: Sender, root: string, known: Known): Promise<PublishingResult<PublishPlan>> {
   const { domain } = on.client
-  const receipts = readReceipts(on.db, { domain, author: on.author })
+  const receipts = await readReceipts(on.db, { domain, author: on.author })
   const isPublished = (id: string): boolean => receipts.get(id)?.withheld === false
   const read = await readNode(on.getCtx, root, { author: on.author, isPublished, publishedAt: on.clock(), touched: on.touched ?? (() => false) })
   if (!read.ok) return { ...read, domain }
   const { bodies, members, mentions } = read.value
   const owner = { domain, author: on.author }
   const heldElsewhere = (id: string): boolean => rootsHolding(on.db, owner, id).some((other) => other !== root)
-  const { counts } = compare(bodies, receipts, readMembers(on.db, root), heldElsewhere, on.removed ?? (() => false))
+  const { counts } = await compareInUnits(bodies, receipts, readMembers(on.db, root), heldElsewhere, on.removed ?? (() => false))
   const row = readRoot(on.db, root)
   const within = rootsHolding(on.db, owner, root).find((other) => other !== root)
   const { account } = known
@@ -70,17 +71,18 @@ export async function publishPlan(on: Sender, root: string, known: Known): Promi
 export async function unpublishPlan(on: Sender, root: string): Promise<PublishingResult<UnpublishPlan>> {
   const { domain } = on.client
   const row = readRoot(on.db, root)
-  if (row === null && !readReceipts(on.db, { domain, author: on.author }).has(root)) return { ok: false, reason: 'not-published', domain }
+  if (row === null && !(await readReceiptsAt(on.db, { domain, author: on.author }, [root])).has(root)) return { ok: false, reason: 'not-published', domain }
   const kept = readMembers(on.db, root)
   const members = kept.length > 0 ? kept : await membersOf(on, root)
   let keeping = 0
   let keeper: string | undefined
-  for (const id of members) {
+  // A look-up in the cache for each block, so in units.
+  await eachInUnits(members, (id) => {
     const other = rootsHolding(on.db, { domain, author: on.author }, id).find((holder) => holder !== root)
-    if (other === undefined) continue
+    if (other === undefined) return
     keeping += 1
     keeper ??= other
-  }
+  })
   const ctx = on.getCtx()
   const title = row?.title ?? nodeName(ctx?.db, root, (ctx === null ? null : markOf(ctx.db, root))?.content ?? '')
   return {

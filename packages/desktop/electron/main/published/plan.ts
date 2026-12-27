@@ -2,19 +2,21 @@
 // from the node down its rows, then each block's body, made in units. Each
 // unit takes its turn in the workspace's write line, works for at most
 // `PUBLISH_UNIT_MS` and gives the turn back, so a node of 10,000 rows holds
-// the main process 20 ms at a time. The index can change between two units:
-// a write that named one of the node's blocks, or a reload that built another
-// index, starts the read again, up to three times. Writes nothing.
+// the main process 20 ms at a time. The turn goes back after the last unit
+// too, so what the caller does next starts a unit of its own. The index can
+// change between two units: a write that named one of the node's blocks, or a
+// reload that built another index, starts the read again, up to three times.
+// Writes nothing.
 
 import { publishedBlock } from '@aleph/identity'
 import { CONTAINER_KINDS, PUBLISH_UNIT_MS, type PublicKeyHex, type PublishedBlock, type PublishingResult } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
 import { statement } from '../db/statements.js'
-import { nextTurn } from '../org-sync/snapshot-computed.js'
 import type { Ctx } from '../services/context.js'
 import { publishable } from '../services/published-mark.js'
 import { inLine } from '../services/write-line.js'
 import { rowInput } from './row-input.js'
+import { nextUnit } from './units.js'
 
 /** How many times a read that changed under it is read again before the call gives up. */
 const AGAIN = 3
@@ -146,11 +148,14 @@ async function readOnce(getCtx: () => Ctx | null, root: string, known: NodeKnown
       } else if (ctx.db !== db || known.touched(reading.walked)) return 'again'
       return reading.unit(ctx) ? 'done' : 'more'
     })
-    if (outcome === 'done') return { ok: true, value: reading.answer() }
+    if (outcome === 'done') {
+      await nextUnit()
+      return { ok: true, value: reading.answer() }
+    }
     if (outcome === 'again') return 'again'
     if (outcome === 'gone') return { ok: false, reason: 'no-workspace' }
     if (outcome === 'refused') return { ok: false, reason: 'not-publishable' }
-    await nextTurn()
+    await nextUnit()
   }
 }
 

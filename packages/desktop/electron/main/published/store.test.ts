@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { nextTurn } from '../org-sync/snapshot-computed.js'
 import {
   dropJournal,
   dropReceipts,
@@ -17,6 +18,7 @@ import {
   readJournal,
   readMembers,
   readReceipts,
+  readReceiptsAt,
   readRoot,
   readRoots,
   replaceReceipts,
@@ -56,29 +58,29 @@ afterEach(() => {
 })
 
 describe('published.db', () => {
-  it('keeps receipts for each owner', () => {
-    putReceipts(db, ANA, [receipt('one'), receipt('two', { withheld: true })])
-    putReceipts(db, BEA, [receipt('one', { fingerprint: 'hers' })])
-    putReceipts(db, ANA, [receipt('one', { fingerprint: 'later' })])
+  it('keeps receipts for each owner', async () => {
+    await putReceipts(db, ANA, [receipt('one'), receipt('two', { withheld: true })])
+    await putReceipts(db, BEA, [receipt('one', { fingerprint: 'hers' })])
+    await putReceipts(db, ANA, [receipt('one', { fingerprint: 'later' })])
 
-    expect(readReceipts(db, ANA)).toEqual(
+    expect(await readReceipts(db, ANA)).toEqual(
       new Map([
         ['one', receipt('one', { fingerprint: 'later' })],
         ['two', receipt('two', { withheld: true })],
       ]),
     )
 
-    dropReceipts(db, ANA, ['two'])
-    expect([...readReceipts(db, ANA).keys()]).toEqual(['one'])
+    await dropReceipts(db, ANA, ['two'])
+    expect([...(await readReceipts(db, ANA)).keys()]).toEqual(['one'])
 
-    replaceReceipts(db, ANA, [receipt('three')])
-    expect([...readReceipts(db, ANA).keys()]).toEqual(['three'])
-    expect(readReceipts(db, BEA).get('one')?.fingerprint).toBe('hers')
+    await replaceReceipts(db, ANA, [receipt('three')])
+    expect([...(await readReceipts(db, ANA)).keys()]).toEqual(['three'])
+    expect((await readReceipts(db, BEA)).get('one')?.fingerprint).toBe('hers')
   })
 
-  it('keeps which blocks went public with which node', () => {
-    setMembers(db, 'list', ['list', 'book', 'book'])
-    setMembers(db, 'shelf', ['shelf', 'book'])
+  it('keeps which blocks went public with which node', async () => {
+    await setMembers(db, 'list', ['list', 'book', 'book'])
+    await setMembers(db, 'shelf', ['shelf', 'book'])
 
     expect(readMembers(db, 'list')).toEqual(['book', 'list'])
     expect(readAllMembers(db).sort()).toEqual(['book', 'list', 'shelf'])
@@ -86,14 +88,14 @@ describe('published.db', () => {
     putRoot(db, { ...list, root: 'shelf', title: 'Shelf' })
     expect(rootsHolding(db, ANA, 'book').sort()).toEqual(['list', 'shelf'])
 
-    setMembers(db, 'list', ['list'])
+    await setMembers(db, 'list', ['list'])
     expect(rootsHolding(db, ANA, 'book')).toEqual(['shelf'])
   })
 
-  it('counts only the nodes published on the same instance by the same author as holding a block', () => {
-    setMembers(db, 'list', ['list', 'book'])
-    setMembers(db, 'shelf', ['shelf', 'book'])
-    setMembers(db, 'hers', ['hers', 'book'])
+  it('counts only the nodes published on the same instance by the same author as holding a block', async () => {
+    await setMembers(db, 'list', ['list', 'book'])
+    await setMembers(db, 'shelf', ['shelf', 'book'])
+    await setMembers(db, 'hers', ['hers', 'book'])
     putRoot(db, list)
     putRoot(db, { ...list, root: 'shelf', domain: 'second.example', title: 'Shelf' })
     putRoot(db, { ...list, ...BEA, root: 'hers', title: 'Hers' })
@@ -103,18 +105,53 @@ describe('published.db', () => {
     expect(rootsHolding(db, BEA, 'book')).toEqual(['hers'])
   })
 
-  it('keeps each published node, and forgets it with its members', () => {
+  it('keeps each published node, and forgets it with its members', async () => {
     putRoot(db, list)
     putRoot(db, { ...list, root: 'shelf', state: 'unknown', publishedAt: null, checkedAt: null })
-    setMembers(db, 'list', ['list'])
+    await setMembers(db, 'list', ['list'])
     setRootState(db, 'list', 'changed')
 
     expect(readRoot(db, 'list')).toEqual({ ...list, state: 'changed' })
     expect(readRoots(db).map((r) => r.root)).toEqual(['list', 'shelf'])
 
-    dropRoot(db, 'list')
+    await dropRoot(db, 'list')
     expect(readRoot(db, 'list')).toBeNull()
     expect(readMembers(db, 'list')).toEqual([])
+  })
+
+  it('writes a long list in units, each committed before the turn goes back', async () => {
+    const many = Array.from({ length: 40_000 }, (_, n) => receipt(`r${n}`))
+
+    const writing = putReceipts(db, ANA, many)
+    await nextTurn()
+    const midway = db.prepare('SELECT count(*) FROM receipts').pluck().get() as number
+    await writing
+
+    expect(midway).toBeGreaterThan(0)
+    expect(midway).toBeLessThan(many.length)
+    expect((await readReceipts(db, ANA)).size).toBe(many.length)
+    expect([...(await readReceiptsAt(db, ANA, ['r7', 'r39999', 'missing'])).keys()].sort()).toEqual(['r39999', 'r7'])
+  })
+
+  it('adds a node’s new members before it drops the ones it no longer holds, so between two units it holds all of either', async () => {
+    const before = Array.from({ length: 20_000 }, (_, n) => `before${n}`)
+    const after = Array.from({ length: 20_000 }, (_, n) => `after${n}`)
+    await setMembers(db, 'list', before)
+
+    const broken: number[] = []
+    const writes = { done: false }
+    const writing = setMembers(db, 'list', after).then(() => {
+      writes.done = true
+    })
+    while (!writes.done) {
+      const held = new Set(readMembers(db, 'list'))
+      if (!before.every((id) => held.has(id)) && !after.every((id) => held.has(id))) broken.push(held.size)
+      await nextTurn()
+    }
+    await writing
+
+    expect(broken).toEqual([])
+    expect(readMembers(db, 'list').sort()).toEqual([...after].sort())
   })
 
   it('keeps the journal of a call until it is dropped', () => {
