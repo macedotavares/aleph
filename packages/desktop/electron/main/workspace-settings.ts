@@ -56,10 +56,10 @@ import {
 import { readFolderFile } from './workspace-folder.js'
 
 export const SETTINGS_DIR = '.aleph'
-const FILE_NAME = 'settings.json'
+export const SETTINGS_FILE = 'settings.json'
 
 export function settingsPath(dir: string): string {
-  return join(dir, SETTINGS_DIR, FILE_NAME)
+  return join(dir, SETTINGS_DIR, SETTINGS_FILE)
 }
 
 const isRecord = (raw: unknown): raw is Record<string, unknown> => raw !== null && typeof raw === 'object' && !Array.isArray(raw)
