@@ -8,7 +8,7 @@
 import { createServer, type IncomingMessage, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { expect, test, type Page } from '@playwright/test'
-import { colourDistance, mainColour, pixelsDiffer, textInk, type Rgb } from './ink.js'
+import { colourDistance, mainColour, patchesApart, textInk, type Rgb } from './ink.js'
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
 import { present } from '@aleph/shared'
 import { madeAt } from '../test-support/org-headings.js'
@@ -215,12 +215,22 @@ test('hidden a while, the map lets go of what it holds, and comes back where it 
 // column is a picture cut at the sidebar's edge, so the map's backdrop stands
 // in for the map there, and the fade's ends must show what the map shows:
 // a recording of 2026-11-18 went navy for the fade, then grey at its end.
-test('behind the sidebar, a fade out of the map starts on it and a fade into it ends on it', async () => {
+// The stand-in is a copy frosted by a blur of its own since 2026-12-07
+// (`.backdrop-mirror`, outliner.css), so it is not the glass pixel for pixel:
+// a coast's softened edge stands up to 13 levels off, over some 20px, where
+// the sharp copy before it matched within 4. What must match is what a person
+// sees through the glass: each patch the glass can show, within the 0.02 the
+// eye tells apart (`colourDistance`). Measured: 0.015 at most in the light
+// theme and 0.009 in the dark; with nothing in the backdrop but the map's
+// ground, 0.083 and 0.038 (#2118).
+const SEEN = 0.02
+for (const theme of ['light', 'dark'] as const) test(`behind the sidebar, a fade out of the map starts on it and a fade into it ends on it, in the ${theme} theme`, async () => {
   const ws = await launchWith(ONE_PROPERTY_ONE_TAG, { env: { ALEPH_MAP_URL: 'http://127.0.0.1:9' } })
   try {
     const { page } = ws
+    await page.evaluate((t) => { document.documentElement.setAttribute('data-theme', t) }, theme)
     await openMapOffline(page)
-    // Central Europe: land behind the sidebar, far from the sea's colour.
+    // Central Europe: sea and land behind the sidebar, a coast between them.
     await jumpTo(page, 10, 50, 5)
     const [edge, height] = await page.evaluate(() => { const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; return [inPage(document.querySelector('aside.sidebar')).getBoundingClientRect().right, innerHeight] })
     // The sidebar's lower part, clear of the rows whose hover and active
@@ -250,10 +260,12 @@ test('behind the sidebar, a fade out of the map starts on it and a fade into it 
     const leaving = await shot()
     await resume()
     await fadeEnds()
-    expect(await pixelsDiffer(page, before, leaving), 'out of the map').toBeLessThanOrEqual(4)
+    expect(await patchesApart(page, clip, before, leaving), 'out of the map').toBeLessThan(SEEN)
 
     // Into it: the fade's last frame shows what the map shows once it ends.
     await page.waitForTimeout(300)
+    // The sidebar shows the map and the Notebook apart, so the two match for a reason.
+    expect(await patchesApart(page, clip, before, await shot()), 'the map against the Notebook').toBeGreaterThan(2 * SEEN)
     await item('Map').click()
     await fadeStarts()
     await holdAt('end')
@@ -262,7 +274,7 @@ test('behind the sidebar, a fade out of the map starts on it and a fade into it 
     await fadeEnds()
     await page.waitForTimeout(300)
     const after = await shot()
-    expect(await pixelsDiffer(page, arriving, after), 'into the map').toBeLessThanOrEqual(4)
+    expect(await patchesApart(page, clip, arriving, after), 'into the map').toBeLessThan(SEEN)
   } finally {
     await ws.close()
   }

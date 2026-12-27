@@ -223,6 +223,42 @@ export async function pixelsDiffer(page: Page, a: Buffer, b: Buffer): Promise<nu
 }
 
 /**
+ * How far apart two screenshots of `clip` look through glass: the largest
+ * `colourDistance` between their mean colours, over patches 20 CSS px across.
+ * The bars blur what passes under them by 20px, so nothing they show is finer
+ * than a patch, and a patch's mean is the colour a person sees there.
+ */
+export async function patchesApart(page: Page, clip: Clip, a: Buffer, b: Buffer): Promise<number> {
+  const patches = (png: Buffer) =>
+    page.evaluate(
+      async ([b64, across]) => {
+        const bytes = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0))
+        const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
+        const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
+        const g = canvas.getContext('2d')
+        if (g === null) throw new Error('no 2d context')
+        g.drawImage(bitmap, 0, 0)
+        const side = Math.round(bitmap.width / across)
+        const means: Array<[number, number, number]> = []
+        for (let y = 0; y + side <= bitmap.height; y += side) {
+          for (let x = 0; x + side <= bitmap.width; x += side) {
+            const sum: [number, number, number] = [0, 0, 0]
+            g.getImageData(x, y, side, side).data.forEach((v, i) => {
+              if (i % 4 < 3) sum[i % 4] = (sum[i % 4] ?? 0) + v / (side * side)
+            })
+            means.push(sum)
+          }
+        }
+        return means
+      },
+      [png.toString('base64'), clip.width / 20] as const,
+    )
+  const [pa, pb] = [await patches(a), await patches(b)]
+  if (pa.length === 0 || pa.length !== pb.length) throw new Error('two screenshots of one clip, at least a patch large')
+  return Math.max(...pa.map((colour, i) => colourDistance(colour, present(pb[i]))))
+}
+
+/**
  * Where an element's top-left corner cuts its diagonal, in CSS px along one
  * axis from the box's corner point: from the pixels, to a fraction of one.
  * The boundary is the steepest step in colour along the diagonal, read to a
