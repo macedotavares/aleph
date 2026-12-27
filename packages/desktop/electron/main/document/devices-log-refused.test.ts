@@ -1,32 +1,46 @@
 // A log that couldn't be written (backlog #1921): a full disk, no permission. On a computer that doesn't write the
 // org files the log is the one way an edit reaches the others, so it stays in the outbox until its bytes are in the
 // log, and the next save or poll tries again. What reaches the log twice (a stop between the append and the outbox's
-// delete) reads as nothing new, and a record cut short is taken away before anything goes after it.
+// delete) reads as nothing new, and a record cut short is taken away before anything goes after it. A log a sync
+// service takes between an append's look and its write waits the same way, and a file that came meanwhile is left whole
+// (#2099).
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { copyFileSync, existsSync, rmSync } from 'node:fs'
+import { copyFileSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { present } from '@aleph/shared'
 import { updateBlock } from '../services/block-edits.js'
 import { DOCUMENT_DB } from './store.js'
 import { differences, documentState, indexState } from './test-support.js'
 import { exchange, reopened, same, settled, withDevices, type Device } from '../../../test-support/devices.js'
+import { evict, placeholderOf } from '../../../test-support/icloud-placeholders.js'
 import { PERSON, PROJECT, STEP } from '../../../test-support/writer-workspace.js'
 
-/** The disk: how many of an append's bytes land before it fails (null: all, and it works), and whether a file can be cut back. */
-const disk = vi.hoisted(() => ({ room: null as number | null, cuts: true }))
+/** The disk: how many of an append's bytes land before it fails (null: all, and it works), whether a file can be cut back, and what happens once between an append's look at its log and its write. */
+const disk = vi.hoisted(() => ({ room: null as number | null, cuts: true, meanwhile: null as ((path: string) => void) | null }))
 
 vi.mock('node:fs', async (original) => {
   const fs = await original<typeof import('node:fs')>()
-  const appendFileSync = (path: string, data: Buffer): void => {
-    fs.appendFileSync(path, disk.room === null ? data : data.subarray(0, disk.room))
+  /** What happens once between an append's look at its log and its write, which starts at the first call that opens the log to write. */
+  const meanwhile = (path: string): void => {
+    const happens = disk.meanwhile
+    disk.meanwhile = null
+    happens?.(path)
+  }
+  const openSync = (path: string, flags: string | number): number => {
+    if (typeof flags === 'number') meanwhile(path)
+    return fs.openSync(path, flags)
+  }
+  const appendFileSync = (file: string | number, data: Buffer): void => {
+    if (typeof file === 'string') meanwhile(file)
+    fs.appendFileSync(file, disk.room === null ? data : data.subarray(0, disk.room))
     if (disk.room !== null) throw new Error('ENOSPC: no space left on device')
   }
   const truncateSync = (path: string, length: number): void => {
     if (!disk.cuts) throw new Error('EIO: i/o error')
     fs.truncateSync(path, length)
   }
-  return { ...fs, default: { ...fs, appendFileSync, truncateSync }, appendFileSync, truncateSync }
+  return { ...fs, default: { ...fs, openSync, appendFileSync, truncateSync }, openSync, appendFileSync, truncateSync }
 })
 
 const DAY_MS = 24 * 3600 * 1000
@@ -34,11 +48,13 @@ const EDIT = 'Written while the log could not be'
 
 beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
 })
 
 afterEach(() => {
   disk.room = null
   disk.cuts = true
+  disk.meanwhile = null
   vi.restoreAllMocks()
 })
 
@@ -208,6 +224,59 @@ describe.each([
       b.doc.saved()
       expect(records(b)).toHaveLength(1)
       expect(a.doc.take()?.blocks ?? []).toEqual([])
+      inStep(a, b)
+    })
+  })
+})
+
+describe.each([
+  ["a computer that doesn't write the files", false],
+  ['the computer that writes the files', true],
+])('a log a sync service takes between the look and the write, on %s (#2099)', (_name, writes) => {
+  const both = (fn: (a: Device, b: Device) => void) => withDevices(fn, [!writes, writes])
+
+  it('is not made again beside its placeholder: the edit waits, and the next save writes it into the next day’s log', async () => {
+    await both((a, b) => {
+      updateBlock(b.ctx, STEP, 'Before the log was freed', null)
+      settled(b)
+      a.doc.take()
+      const log = present(b.doc.folder.logs().at(-1)).path
+      disk.meanwhile = (path) => {
+        evict(path, 'Nextcloud')
+      }
+      updateBlock(b.ctx, PERSON, EDIT, null)
+      settled(b)
+      expect(existsSync(log), 'a log made beside its placeholder').toBe(false)
+      expect(existsSync(placeholderOf(log, 'Nextcloud'))).toBe(true)
+      expect(b.doc.pending(), 'the edit still waits for the log').toBe(true)
+      a.doc.take()
+      expect(content(a, PERSON)).not.toBe(EDIT)
+      b.doc.saved()
+      expect(b.doc.folder.logs().map((l) => l.away)).toEqual(['NEXTCLOUD_ONLY', undefined])
+      a.doc.take()
+      expect(content(a, PERSON)).toBe(EDIT)
+      inStep(a, b)
+    })
+  })
+
+  it('a new log never lands on a file that came meanwhile: the file is left whole, and the edit goes after it at the next save', async () => {
+    await both((a, b) => {
+      updateBlock(a.ctx, STEP, 'Written on the other computer', null)
+      settled(a)
+      const came = readFileSync(present(a.doc.folder.logs().at(-1)).path)
+      let at = ''
+      disk.meanwhile = (path) => {
+        at = path
+        writeFileSync(path, came)
+      }
+      updateBlock(b.ctx, PERSON, EDIT, null)
+      settled(b)
+      expect(readFileSync(at).equals(came), 'the file that came, as it came').toBe(true)
+      expect(b.doc.pending()).toBe(true)
+      b.doc.saved()
+      expect(readFileSync(at).subarray(0, came.length).equals(came)).toBe(true)
+      a.doc.take()
+      expect(content(a, PERSON)).toBe(EDIT)
       inStep(a, b)
     })
   })

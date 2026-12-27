@@ -4,8 +4,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, truncateSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { CLOUD_ONLY_CODE, NEXTCLOUD_ONLY_CODE, ONLINE_ONLY_CODE } from '@aleph/shared'
+import { dirname, join } from 'node:path'
+import { CLOUD_ONLY_CODE, NEXTCLOUD_ONLY_CODE, ONLINE_ONLY_CODE, OWNCLOUD_ONLY_CODE, present } from '@aleph/shared'
 import { askCloudForFile, downloadByReading, isOnlineOnly } from '../platform.js'
 import { download, evict, placeholderOf } from '../../../test-support/icloud-placeholders.js'
 import { downloadReads, forgetDataless, isMadeDataless, makeDataless, materialize } from '../../../test-support/dataless-files.js'
@@ -245,6 +245,122 @@ describe('device files and logs a sync service keeps online only (#1392)', () =>
     expect(size).toBeGreaterThan(0)
     expect(folder.logs()).toEqual([{ day, path, size, mtime, away: ONLINE_ONLY_CODE }])
     expect(downloadReads(path)).toBe(0)
+  })
+})
+
+describe('this device’s own log a sync service keeps online only (#2099)', () => {
+  const zone = 'UTC'
+  const today = Date.UTC(2026, 10, 5, 12)
+  const DAY = 24 * 3600 * 1000
+  const one: [number, Uint8Array] = [3, new Uint8Array([1])]
+  const two: [number, Uint8Array] = [4, new Uint8Array([2])]
+  const three: [number, Uint8Array] = [5, new Uint8Array([3])]
+  const again = () => new DocumentFolder(root, 'device-a')
+  const logOf = (day: string) => join(root, '.aleph', 'devices', 'device-a', 'log', `${day}.loro`)
+
+  for (const [service, code] of [
+    ['iCloud', CLOUD_ONLY_CODE],
+    ['Nextcloud', NEXTCLOUD_ONLY_CODE],
+    ['ownCloud', OWNCLOUD_ONLY_CODE],
+  ] as const) {
+    it(`an append while ${service} keeps the log as a placeholder starts the next day’s log, and makes nothing beside the placeholder`, async () => {
+      folder.append([one], today, zone, '7')
+      const { path, day } = folder.logFile(today, zone)
+      evict(path, service)
+      folder.append([two], today, zone, '7')
+      expect(existsSync(path), 'a log made beside its placeholder').toBe(false)
+      expect(existsSync(placeholderOf(path, service))).toBe(true)
+      expect(folder.logs().map((l) => [l.day, l.away])).toEqual([
+        [day, code],
+        ['2026-11/06', undefined],
+      ])
+      expect(folder.readLog(logOf('2026-11/06'))).toEqual({ folded: false, seed: '7', records: [two] })
+      await aTurn()
+      expect(vi.mocked(askCloudForFile).mock.calls.flat().includes(path)).toBe(service === 'iCloud')
+      // Opened again, the device goes on in that log; and once the first is back, nothing more goes into it.
+      again().append([three], today, zone, '7')
+      download(path)
+      const back = readFileSync(path)
+      folder.append([one], today, zone, '7')
+      again().append([two], today + DAY, zone, '7')
+      expect(readFileSync(path).equals(back)).toBe(true)
+      expect(folder.readLog(logOf('2026-11/06')).records).toEqual([two, three, one, two])
+      expect(readdirSync(dirname(path)).sort()).toEqual(['05.loro', '06.loro'])
+    })
+  }
+
+  it('a dataless log is neither read nor written: the append starts the next day’s log, and the log is asked for by a read of its own', async () => {
+    folder.append([one], today, zone, '7')
+    const { path } = folder.logFile(today, zone)
+    makeDataless(path)
+    again().append([two], today, zone, '7')
+    expect(downloadReads(path), 'a read here downloads the log inside the process').toBe(0)
+    expect(isMadeDataless(path)).toBe(true)
+    expect(folder.readLog(logOf('2026-11/06')).records).toEqual([two])
+    await aTurn()
+    expect(downloadByReading).toHaveBeenCalledWith(path)
+  })
+
+  it.each([
+    [Date.UTC(2026, 10, 30, 12), '2026-12/01'],
+    [Date.UTC(2026, 11, 31, 12), '2027-01/01'],
+    [Date.UTC(2028, 1, 28, 12), '2028-02/29'],
+  ])('the next day’s log crosses a month and a year (%i)', (at, next) => {
+    folder.append([one], at, zone, '7')
+    evict(folder.logFile(at, zone).path, 'Nextcloud')
+    folder.append([two], at, zone, '7')
+    expect(folder.logs().at(-1)?.day).toBe(next)
+  })
+
+  it('goes at most seven days ahead, then refuses and writes nothing', () => {
+    for (let n = 0; n < 8; n++) {
+      folder.append([one], today, zone, '7')
+      const newest = folder.logs().at(-1)
+      expect(newest?.day).toBe(`2026-11/${String(5 + n).padStart(2, '0')}`)
+      evict(present(newest).path, 'Nextcloud')
+    }
+    expect(() => {
+      folder.append([two], today, zone, '7')
+    }).toThrow('is kept online only')
+    expect(folder.logs().every((l) => l.away === NEXTCLOUD_ONLY_CODE)).toBe(true)
+    expect(folder.logs()).toHaveLength(8)
+  })
+
+  it('a log named more than seven days ahead is not gone on with', () => {
+    folder.append([one], today + 30 * DAY, zone, '7')
+    again().append([two], today, zone, '7')
+    expect(folder.readLog(folder.logFile(today, zone).path).records).toEqual([two])
+  })
+
+  it('a fold writes nothing where the log is kept online only', () => {
+    folder.append([one], today, zone, '7')
+    const { path } = folder.logFile(today, zone)
+    evict(path, 'Nextcloud')
+    folder.writeFolded(path, [one], '7')
+    expect(readdirSync(dirname(path))).toEqual(['05.loro.nextcloud'])
+  })
+
+  it('a retire keeps the newest log, named ahead of today, folded with no records, and removes the ones before it', () => {
+    folder.append([one], today, zone, '7')
+    const { path } = folder.logFile(today, zone)
+    evict(path, 'Nextcloud')
+    folder.append([two], today, zone, '7')
+    folder.retireLogs(today, zone, '456')
+    expect(readdirSync(dirname(path))).toEqual(['06.loro'])
+    expect(folder.readLog(logOf('2026-11/06'))).toEqual({ folded: true, seed: '456', records: [] })
+    folder.append([three], today, zone, '456')
+    expect(folder.readLog(logOf('2026-11/06'))).toEqual({ folded: true, seed: '456', records: [three] })
+  })
+
+  it('a retire leaves a newest log kept online only, and the next append starts the day after it under the new seed', () => {
+    folder.append([one], today, zone, '7')
+    const { path } = folder.logFile(today, zone)
+    evict(path, 'Nextcloud')
+    folder.retireLogs(today, zone, '456')
+    expect(readdirSync(dirname(path))).toEqual(['05.loro.nextcloud'])
+    folder.append([two], today, zone, '456')
+    expect(folder.readLog(logOf('2026-11/06'))).toEqual({ folded: false, seed: '456', records: [two] })
+    expect(existsSync(path)).toBe(false)
   })
 })
 

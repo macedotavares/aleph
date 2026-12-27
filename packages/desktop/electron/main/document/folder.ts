@@ -9,14 +9,16 @@
 // Every file has one writer: a device writes only into its own folder, and
 // the base is written by the computer that writes the files. A day's log is
 // appended at each settle, a record a bucket touched, and folded into one
-// update a bucket once the day is over. A log or a pack is a run of records,
-// each a bucket's number and its bytes' length (32 bits each, little-endian)
-// and the bytes; a reader stops at a record cut short, which the next append
-// takes away before it writes (#1921). A log starts with `ALG1` and its flags, or since #1391 with `ALG2`,
+// update a bucket once the day is over. A device appends only to its newest
+// log: today's, or the next day's once a sync service keeps the newest one
+// online only (#2099). A log or a pack is a run of records, each a bucket's
+// number and its bytes' length (32 bits each, little-endian) and the bytes; a
+// reader stops at a record cut short, which the next append takes away before
+// it writes (#1921). A log starts with `ALG1` and its flags, or since #1391 with `ALG2`,
 // its flags and its lineage's seed (64 bits, little-endian): a document takes
 // only its own lineage's logs.
 
-import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmSync, statSync, truncateSync, writeFileSync } from 'node:fs'
+import { appendFileSync, closeSync, constants, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmSync, statSync, truncateSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { ONLINE_ONLY_CODE, placeholderOfEntry, wallTime } from '@aleph/shared'
 import { readText } from '../workspace-files.js'
@@ -58,6 +60,39 @@ export const PACK_BUCKETS = 64
 
 /** How long a computer's own logs stay once a base holds them, for a computer that is away. */
 export const LOGS_KEPT_MS = 90 * 24 * 3600 * 1000
+
+/** How many days past today's a log of this device may be named (#2099): each time a sync service keeps its newest log online only, the next append starts the log of the day after it. */
+const LOGS_AHEAD = 7
+/** An append to a log that is there. It never makes the file, so a log taken away since the look is not made again beside its placeholder (#2099). */
+const APPEND_HERE = constants.O_WRONLY | constants.O_APPEND
+/** An append that starts a log. It fails where a file came since the look. */
+const APPEND_NEW = APPEND_HERE | constants.O_CREAT | constants.O_EXCL
+
+/** `bytes` written at the end of the log at `path`, opened as `flags` say. */
+function appendBytes(path: string, bytes: Buffer, flags: number): void {
+  const fd = openSync(path, flags)
+  try {
+    appendFileSync(fd, bytes)
+  } finally {
+    closeSync(fd)
+  }
+}
+
+/** The day after `day`, both `YYYY-MM/DD`. */
+function dayAfter(day: string): string {
+  const t = new Date(Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)) + 1))
+  return `${String(t.getUTCFullYear())}-${String(t.getUTCMonth() + 1).padStart(2, '0')}/${String(t.getUTCDate()).padStart(2, '0')}`
+}
+
+/**
+ * A log as an append or a fold finds it (#2099): its size, null where no file stands, and the code of the sync service that
+ * keeps its bytes online only, by a placeholder where the file is gone or as a dataless file (#1392); null for bytes that are here.
+ */
+function logStands(path: string): { size: number | null; away: string | null } {
+  const st = statSync(path, { throwIfNoEntry: false })
+  if (st === undefined) return { size: null, away: placeholderAt(path) }
+  return { size: st.size, away: st.size > 0 && st.blocks === 0 && onlineOnlyFile(path) ? ONLINE_ONLY_CODE : null }
+}
 
 export type DocumentRecord = [bucket: number, bytes: Uint8Array]
 
@@ -185,6 +220,8 @@ export interface LogFile {
 export class DocumentFolder {
   /** This device's log as its last append left it, whole to its end; null when the next append looks for a record cut short. */
   private whole: { path: string; size: number } | null = null
+  /** The day of the log this device appends to, once an append found it (#2099); null before the first, and after a retire. */
+  private appendDay: string | null = null
 
   constructor(
     readonly folder: string,
@@ -302,8 +339,8 @@ export class DocumentFolder {
   }
 
   /**
-   * The records appended to the log of the day `at` falls on; a new log names
-   * `seed`, its lineage's (#1391). It throws unless every byte is in the log,
+   * The records appended to this device's newest log, today's or one named
+   * ahead of it (`appendLog`); a new log names `seed`, its lineage's (#1391). It throws unless every byte is in the log,
    * and takes away what landed of them (#1921): a record after one cut short
    * would read as the rest of it. Refused, as every write here, where the
    * folder no longer holds `home.org` (#1694).
@@ -311,17 +348,19 @@ export class DocumentFolder {
   append(records: readonly DocumentRecord[], at: number, zone: string, seed: string | null): void {
     if (records.length === 0) return
     mustHoldHome(this.folder)
-    const { path, size } = this.logFile(at, zone)
+    const { path, size: found } = this.appendLog(at, zone)
+    const size = found ?? 0
     mkdirSync(join(path, '..'), { recursive: true })
     const end = this.whole?.path === path && this.whole.size === size ? size : this.wholeEnd(path, size)
     if (end < size) truncateSync(path, end)
     const bytes = Buffer.concat([end === 0 ? logHeader(0, seed) : Buffer.alloc(0), encodeRecords(records)])
     this.whole = null
     try {
-      appendFileSync(path, bytes)
+      appendBytes(path, bytes, found === null ? APPEND_NEW : APPEND_HERE)
     } catch (err) {
       try {
-        if (existsSync(path)) truncateSync(path, end)
+        // A file that came since the look is another's: it is left whole.
+        if ((err as NodeJS.ErrnoException).code !== 'EEXIST' && existsSync(path)) truncateSync(path, end)
       } catch (cut) {
         // why: the next append looks for the record cut short and takes it away, and a reader stops before it meanwhile.
         console.error('[document] a log cut short could not be put back as it was:', cut)
@@ -329,6 +368,31 @@ export class DocumentFolder {
       throw err
     }
     this.whole = { path, size: end + bytes.length }
+  }
+
+  /**
+   * The log the next append goes into (#2099): this device's newest, or the log of the day `at` falls on once that day is
+   * later. A device appends only to its newest log, so every log before it is complete, which `heardTo` and a base's
+   * `logs` rely on. A log a sync service keeps online only is asked for and left as it is, and the log of the day after
+   * it is taken: a file made where a placeholder stands comes back as a conflict copy that no computer reads. A log
+   * named more than `LOGS_AHEAD` days past today, as a clock once set wrong leaves one, is not gone on with. It throws
+   * when every log up to there is kept online only, and the records stay in the outbox (#1921).
+   */
+  private appendLog(at: number, zone: string): { path: string; size: number | null } {
+    const today = this.logFile(at, zone).day
+    let last = today
+    for (let n = 0; n < LOGS_AHEAD; n++) last = dayAfter(last)
+    const newest = this.appendDay ?? this.logs().at(-1)?.day ?? today
+    for (let day = newest > today && newest <= last ? newest : today; day <= last; day = dayAfter(day)) {
+      const path = join(this.deviceDir, 'log', `${day}.loro`)
+      const { size, away } = logStands(path)
+      if (away === null) {
+        this.appendDay = day
+        return { path, size }
+      }
+      askAway(path, away)
+    }
+    throw new Error(`every log of this device up to ${last} is kept online only`)
   }
 
   /** Where the last whole record of this device's log ends, of its `size` bytes: 0 for a log with none, or one cut short in its header. One whose header won't read throws: nothing after it would be read. */
@@ -399,11 +463,18 @@ export class DocumentFolder {
     return { folded: h.folded, seed: h.seed, records, end }
   }
 
-  /** A day's log written again, folded: one update a bucket, under the lineage `seed` names. */
+  /** A day's log written again, folded: one update a bucket, under the lineage `seed` names. Nothing is written where the log is kept online only (#2099). */
   writeFolded(path: string, records: readonly DocumentRecord[], seed: string | null): void {
     mustHoldHome(this.folder)
     const staged = `${path}.folding`
     writeFileSync(staged, Buffer.concat([logHeader(FOLDED, seed), encodeRecords(records)]))
+    // Looked at last, so the time between the look and the rename is as short as it can be (#2099).
+    const { away } = logStands(path)
+    if (away !== null) {
+      rmSync(staged, { force: true })
+      askAway(path, away)
+      return
+    }
     renameSync(staged, path)
   }
 
@@ -414,15 +485,21 @@ export class DocumentFolder {
   }
 
   /**
-   * This device's logs retired once it joined another lineage (#1378): the
-   * days before the one `at` falls on removed, and that day's written again
-   * empty and folded, so another device reads it whole again from its start
-   * and finds only what comes after, under the lineage `seed` names.
+   * This device's logs retired once it joined another lineage (#1378): every
+   * log but the newest removed, and the newest, the one of the day `at` falls
+   * on or one named ahead of it (#2099), written again empty and folded, so
+   * another device reads it whole again from its start and finds only what
+   * comes after, under the lineage `seed` names. One kept online only is left
+   * as it is, and the next append starts the log of the day after it.
    */
   retireLogs(at: number, zone: string, seed: string | null): void {
-    const today = this.logFile(at, zone)
-    for (const log of this.logs()) if (log.day < today.day) this.removeLog(log.path)
-    if (existsSync(today.path)) this.writeFolded(today.path, [], seed)
+    const today = this.logFile(at, zone).day
+    const logs = this.logs()
+    const newest = logs.at(-1)
+    const kept = newest !== undefined && newest.day >= today ? newest : null
+    for (const log of logs) if (log !== kept) this.removeLog(log.path)
+    if (kept !== null) this.writeFolded(kept.path, [], seed)
+    this.appendDay = null
   }
 
   // --- the base -----------------------------------------------------------------
