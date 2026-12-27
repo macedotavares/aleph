@@ -781,7 +781,9 @@ export class SerializeModel {
    * A definition is written in full under Properties whatever its
    * placements say, so every other placement of it has to be a link. Left to
    * the earliest-rowid rule, a definition whose Properties row was removed
-   * would be written in full twice, with the same :ID:.
+   * would be written in full twice, with the same :ID:. A tag the same: the
+   * Tags heading writes it in full, so a link line placing it under a row
+   * stays a link line (#2087).
    */
   private setCanonical(id: string, reachable: ReadonlySet<string>): void {
     const map = this.data.clonedCanonical
@@ -789,15 +791,12 @@ export class SerializeModel {
       map.set(id, PROPERTIES_BLOCK_ID)
       return
     }
-    const parents: string[] = []
-    if (!this.trashed.has(id)) {
-      for (const p of this.placementsOf.get(id) ?? []) {
-        if (reachable.has(p.parent)) parents.push(p.parent)
-      }
-    }
+    const placed = this.trashed.has(id) ? [] : (this.placementsOf.get(id) ?? [])
+    const parents = placed.filter(p => reachable.has(p.parent)).map(p => p.parent)
+    if (placed.length > 1 && placed.some(p => p.parent === TAGS_BLOCK_ID)) map.set(id, TAGS_BLOCK_ID)
     // Only multi-placed blocks are clones; a single-placement block renders
     // in full where it sits.
-    if (parents.length > 1) map.set(id, parents.includes(LIBRARY_BLOCK_ID) ? LIBRARY_BLOCK_ID : (parents.find(p => p !== FAVORITES_BLOCK_ID) ?? present(parents[0])))
+    else if (parents.length > 1) map.set(id, parents.includes(LIBRARY_BLOCK_ID) ? LIBRARY_BLOCK_ID : (parents.find(p => p !== FAVORITES_BLOCK_ID) ?? present(parents[0])))
     else map.delete(id)
   }
 
