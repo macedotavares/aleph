@@ -7,14 +7,14 @@
 // the folder too: a watch can miss an event, and the folder doesn't exist
 // until the phone's first capture, so the session's watch on the workspace
 // hands it the first one (#2027). A file is read as soon as it arrives, since
-// the phone writes each capture in one rename, and asynchronously: an iCloud
-// file downloads as it is read, and a synchronous read would hold the main
-// process meanwhile. Events that come while a pass runs, or while another
+// the phone writes each capture in one rename, and through the thread pool. Events that come while a pass runs, or while another
 // waits, wait for 300 ms of quiet, so a burst files together. A file that
 // doesn't parse at once may still be syncing: it is read again after the
 // quiet, and one that doesn't parse then waits for the next pass; one that
 // never parses stays where it is, logged once, and is never deleted. A
-// hidden or temporary file is never read.
+// hidden or temporary file is never read, and one a sync service keeps online
+// only is asked for and left for a later look, under its placeholder too
+// (#1421, docs/plans/files-kept-online-only.md).
 //
 // A pass files what it read in the order it was captured, through the
 // session (`FileCaptures`), which saves and commits what Aleph holds first
@@ -30,13 +30,14 @@
 // automatic (rule 11).
 
 import { rmSync, watch, type FSWatcher } from 'node:fs'
-import { readdir, readFile, stat } from 'node:fs/promises'
+import { readdir } from 'node:fs/promises'
 import { auditScope } from './audit.js'
 import { join } from 'node:path'
-import { isPhoneCapture, PHONE_CAPTURES_DIR, type PhoneCapture } from '@aleph/shared'
+import { isPhoneCapture, PHONE_CAPTURES_DIR, placeholderOfEntry, type PhoneCapture } from '@aleph/shared'
 import { asWindow } from './ipc/graph-changed.js'
 import type { Ctx } from './services/context.js'
 import { fileCapture } from './services/quick-capture.js'
+import { readFolderFileAsync, whereFileIs, type OrgFileStamp } from './workspace-folder.js'
 
 /** After the last event in the folder, how long a pass waits for quiet. */
 const SETTLE_MS = 300
@@ -61,13 +62,19 @@ interface Read {
   name: string
   path: string
   /** Its size and time, to know it again unchanged. */
-  stamp: string
+  stamp: OrgFileStamp
   capture: PhoneCapture
 }
 
 /** Whether a name in the folder is a capture's: never a hidden or a temporary file. */
 function isCaptureName(name: string): boolean {
   return !name.startsWith('.') && !name.endsWith('.tmp') && name.endsWith('.json')
+}
+
+/** The capture an entry of the folder is, or stands for as a sync service's placeholder; null for any other. */
+function captureNamed(entry: string): string | null {
+  const name = placeholderOfEntry(entry)?.name ?? entry
+  return isCaptureName(name) ? name : null
 }
 
 /** Oldest first; two made in the same millisecond, by id. */
@@ -102,7 +109,7 @@ export class PhoneCaptures {
   /** Files that didn't read, by name: the stamp they last failed at, and whether that was logged. */
   private readonly unread = new Map<string, { stamp: string; logged: boolean }>()
   /** Files a pass leaves alone while they stay as they are, by name: refused by the filing, or not deleted. */
-  private readonly stuck = new Map<string, string>()
+  private readonly stuck = new Map<string, OrgFileStamp>()
 
   constructor(
     folder: string,
@@ -238,7 +245,7 @@ export class PhoneCaptures {
   private async read(atOnce: boolean): Promise<Read[]> {
     let names: string[]
     try {
-      names = (await readdir(this.dir)).filter(isCaptureName)
+      names = [...new Set((await readdir(this.dir)).map(captureNamed))].filter((name) => name !== null)
     } catch (err) {
       // why: with no folder yet the phone has sent nothing; any other failure is printed, and the captures stay in the folder for the next pass.
       if ((err as NodeJS.ErrnoException).code !== 'ENOENT') console.error(`[captures] ${PHONE_CAPTURES_DIR}/ could not be listed; the next pass tries again:`, err)
@@ -255,24 +262,20 @@ export class PhoneCaptures {
 
   private async readOne(name: string, atOnce: boolean): Promise<Read | null> {
     const path = join(this.dir, name)
-    let stamp = ''
-    let text: string
-    try {
-      const s = await stat(path)
-      stamp = `${s.size}:${s.mtimeMs}`
-      if (this.stuck.get(name) === stamp) return null
-      // Filed, and waiting for the write that carries it: read again only if it changed.
-      if (this.filed.get(path)?.stamp === stamp) return null
-      text = await readFile(path, 'utf8')
-    } catch (err) {
-      // why: a file gone since the listing was filed or taken back; any other failure goes to didNotRead, which prints it once for each version of the file, and the file stays.
-      if ((err as NodeJS.ErrnoException).code === 'ENOENT') return null
-      this.didNotRead(name, stamp, err, atOnce)
+    // One refused, or filed and waiting for the write that carries it: read again only if it changed.
+    const place = whereFileIs(path, this.stuck.get(name) ?? this.filed.get(path)?.stamp)
+    if (place.kind === 'here' && place.asRecorded === true) return null
+    const read = await readFolderFileAsync(path)
+    // One gone since the listing was filed or taken back; one kept online only is asked for, and files once it is down.
+    if (read.kind === 'missing' || read.kind === 'away') return null
+    if (read.kind === 'unreadable') {
+      this.didNotRead(name, '', read.error, atOnce)
       return null
     }
+    const stamp = `${String(read.stamp.size)}:${String(read.stamp.mtimeMs)}`
     let raw: unknown
     try {
-      raw = JSON.parse(text)
+      raw = JSON.parse(read.bytes.toString('utf8'))
     } catch (err) {
       // why: didNotRead prints it once for each version of the file, which stays in the folder until it reads.
       this.didNotRead(name, stamp, err, atOnce)
@@ -284,7 +287,7 @@ export class PhoneCaptures {
       return null
     }
     this.unread.delete(name)
-    return { name, path, stamp, capture: raw }
+    return { name, path, stamp: read.stamp, capture: raw }
   }
 
   /**
