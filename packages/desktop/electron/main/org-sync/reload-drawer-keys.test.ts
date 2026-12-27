@@ -20,7 +20,10 @@ import type { WorkspaceTexts } from './reload-types.js'
 import { renderWorkspace } from './sync.js'
 import { renderTrash } from './trash-render.js'
 import { corpusText, graphDiff, graphOf } from './test-support.js'
+import type { Ctx } from '../services/context.js'
+import { createBlock } from '../services/block-edits.js'
 import { syncTagTemplate } from '../services/tag-blocks.js'
+import * as ticks from '../../../test-support/task-field-workspace.js'
 
 const NOW = Date.UTC(2026, 9, 28, 12)
 const corpus: WorkspaceTexts = {
@@ -306,4 +309,78 @@ describe('a field’s definition moved into or out of the trash outside Aleph, r
     expect(apart).toBe('')
     expect(changed, 'the edit changes what a load builds').not.toBe('')
   })
+})
+
+// A task's keyword changed outside Aleph, its field holding a value of yours, which stays, or only what the box writes,
+// which follows the keyword (backlog #1858 and #2089).
+describe('a task’s keyword changed outside Aleph, reloaded by heading, leaves its field as a full load does (#1858)', () => {
+  const reloadedDone = (task: string, field: string, hold: (ctx: Ctx) => unknown) => {
+    const before = ticks.withTicks((ctx) => {
+      hold(ctx)
+      return saved(ctx.db)
+    })
+    const after = ticks.withKeyword(before, task, 'TODO', 'DONE')
+    const held = (ctx: Ctx) => ({ nodes: ticks.heldNodes(ctx, task, field), texts: ticks.heldTexts(ctx, task, field) })
+    const read = (ctx: Ctx) => ({ graph: graphOf(ctx.db), held: held(ctx), trash: ticks.trashed(ctx.db) })
+    const was = ticks.withTicks(held, before)
+    const kept = ticks.withTicks((ctx) => {
+      expect(reloadByHeading(ctx.db, before, after, { now: NOW }).ok).toBe(true)
+      return read(ctx)
+    }, before)
+    return { was, kept, fresh: ticks.withTicks(read, after) }
+  }
+
+  for (const { name, task, field, hold } of ticks.HELD) {
+    it(name, () => {
+      const { was, kept, fresh } = reloadedDone(task, field, hold)
+      expect(graphDiff(kept.graph, fresh.graph)).toBe('')
+      expect(kept.held).toEqual(was)
+      expect(kept.trash).toEqual({ rows: [], listed: [] })
+    })
+  }
+
+  for (const [name, task, field, hold] of [
+    [
+      'an option',
+      ticks.INVOICES,
+      ticks.STATUS,
+      (ctx) => {
+        ticks.nameValue(ctx, ticks.INVOICES, ticks.STATUS, ticks.DOING)
+      },
+    ],
+    [
+      'an option’s name typed as plain text',
+      ticks.INVOICES,
+      ticks.STATUS,
+      (ctx) => {
+        ticks.typeValue(ctx, ticks.INVOICES, ticks.STATUS, 'Doing')
+      },
+    ],
+    [
+      'an option’s name typed as plain text that another row links to',
+      ticks.INVOICES,
+      ticks.STATUS,
+      (ctx) => {
+        const node = ticks.typeValue(ctx, ticks.INVOICES, ticks.STATUS, 'Doing')
+        createBlock(ctx, `See [[id:${node}][Doing]]`, null, ticks.NOTES, 'a0')
+      },
+    ],
+    [
+      'false, twice',
+      ticks.PLANTS,
+      ticks.FINISHED,
+      (ctx) => {
+        ticks.typeValue(ctx, ticks.PLANTS, ticks.FINISHED, 'false')
+        ticks.typeValue(ctx, ticks.PLANTS, ticks.FINISHED, 'false')
+      },
+    ],
+    ['nothing', ticks.PLANTS, ticks.FINISHED, () => {}],
+  ] as ReadonlyArray<readonly [string, string, string, (ctx: Ctx) => void]>) {
+    it(`${name}: the field follows the keyword`, () => {
+      const { was, kept, fresh } = reloadedDone(task, field, hold)
+      expect(graphDiff(kept.graph, fresh.graph)).toBe('')
+      expect(kept.held).not.toEqual(was)
+      expect(kept.trash).toEqual({ rows: [], listed: [] })
+    })
+  }
 })
