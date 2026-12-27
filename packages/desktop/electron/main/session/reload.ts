@@ -28,7 +28,8 @@ import { openWorkspaceIndex } from '../open-workspace.js'
 import { type FoundFile } from '../found-job.js'
 import { LOAD_STAMP } from '../org-sync/load-version.js'
 import { readIndexZone, readOrgFileRecords, recordFound, type OrgFileRecord } from '../org-file-state.js'
-import { listWholeFolder, readOrgTexts, stampsOf, withChanges, type FolderListing } from '../workspace-folder.js'
+import { awayFromRebuild } from '../rebuild-files.js'
+import { askAway, listWholeFolder, readOrgTexts, stampsOf, withChanges, type FolderListing } from '../workspace-folder.js'
 import { recordFile } from '../workspace-files.js'
 import { TRASH_FILE, readTrashFile, trashFileStands, trashRecord, trashToLoad } from '../workspace-trash.js'
 import { renderTrash, type Carried } from '../org-sync/trash-render.js'
@@ -389,6 +390,13 @@ export function installReload(s: SessionOpen): void {
 
     /** The files refused by heading: the index is built again from every file. */
     const rebuild = (reason: string): ReloadResult => {
+      // It waits for no file (#1420): one it can't go on without that is kept online only puts the reload off, with the
+      // index open and an edit unsaved in it, and a later look at the folder tries again.
+      const away = awayFromRebuild(s.folder, records, s.last)
+      if (away.size > 0) {
+        for (const [path, code] of away) askAway(join(s.folder, path), code)
+        return 'failed'
+      }
       let conflicts = 0
       console.error(`[org] the reload by heading refused the files (${reason}); the index is built again`)
       // Built again from every file: what Aleph last wrote and the files as

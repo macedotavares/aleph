@@ -112,6 +112,7 @@ import * as tagText from '../services/tag-text.js'
 import * as assetLinks from '../services/asset-links.js'
 import * as tagExtends from '../services/tag-extends.js'
 import * as tagTasks from '../services/tag-tasks.js'
+import * as taskState from '../services/task-state.js'
 import * as adhoc from '../services/adhoc-properties.js'
 import * as calendarBlocks from '../services/calendar-blocks.js'
 import * as dateValues from '../services/date-values.js'
@@ -191,7 +192,7 @@ const UNCHECKED: Record<string, Handler> = {
   make_main_name: (c, x) => otherNames.makeMainName(c, a(x, 'id'), a(x, 'name')),
   restore_names: (c, x) => otherNames.restoreNames(c, a(x, 'id'), a(x, 'content'), a<string[]>(x, 'names')),
   set_block_note: (c, x) => blockEdits.setBlockNote(c, a(x, 'id'), a(x, 'note')),
-  set_task_state: (c, x) => blockEdits.setTaskState(c, a(x, 'id'), a(x, 'state')),
+  set_task_state: (c, x) => taskState.setTaskState(c, a(x, 'id'), a(x, 'state')),
   get_block_tags: (c, x) => tagBlocks.getBlockTags(c, a(x, 'blockId')),
   add_tag: (c, x) => tagEdits.addTag(c, a(x, 'blockId'), a(x, 'tag')),
   remove_tag: (c, x) => tagEdits.removeTag(c, a(x, 'blockId'), a(x, 'tag')),
@@ -285,7 +286,7 @@ const UNCHECKED: Record<string, Handler> = {
     tagTasks.undoTagTask(c, a(x, 'tagId'), a(x, 'receipt'))
   },
   restore_task_fields: (c, x) => {
-    tagTasks.restoreTaskFields(c, a(x, 'snapshots'))
+    taskState.restoreTaskFields(c, a(x, 'snapshots'))
   },
   undo_repeat: (c, x) => {
     taskRepeat.undoRepeat(c, a(x, 'receipt'))

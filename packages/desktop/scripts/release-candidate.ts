@@ -1,7 +1,10 @@
 // The release candidate (docs/plans/test-releases.md). `pnpm release` builds one
-// and records it in a marker beside its files; `pnpm release --publish` reads
-// the marker back and publishes those files only while they are the ones that
-// were built, from the commit that is checked out and tagged.
+// and records it in a marker beside its files: the Mac's files by path and
+// SHA-256, and the hidden draft release that holds every platform's files, by
+// its id and each Windows and Linux file's name and SHA-256
+// (docs/plans/windows-releases.md). `pnpm release --publish` reads the marker
+// back and publishes that draft only while the files are the ones that were
+// built, from the commit that is checked out and tagged.
 
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
@@ -18,6 +21,10 @@ export interface Candidate {
   /** The GitHub release's text. */
   notes: string
   files: string[]
+  /** The id of the draft release that holds every platform's files. */
+  draftId: number
+  /** The files the Windows and Linux builds added to the draft, by name and SHA-256. */
+  installers: Array<{ name: string; sha256: string }>
 }
 
 interface Marker extends Omit<Candidate, 'files'> {
@@ -26,7 +33,8 @@ interface Marker extends Omit<Candidate, 'files'> {
 
 export type Checked = { ok: true; candidate: Candidate } | { ok: false; refusal: string }
 
-const sha256 = (path: string): string => createHash('sha256').update(readFileSync(path)).digest('hex')
+/** A file's SHA-256, in hex. */
+export const sha256 = (path: string): string => createHash('sha256').update(readFileSync(path)).digest('hex')
 const short = (commit: string): string => commit.slice(0, 10)
 
 /** Records the candidate in `dir`, each file by its path there and its SHA-256. */
@@ -39,7 +47,8 @@ function parse(path: string): Marker | null {
   try {
     const m = JSON.parse(readFileSync(path, 'utf8')) as Partial<Marker> | null
     const whole = [m?.version, m?.tag, m?.commit, m?.notes].every((v) => typeof v === 'string')
-    return whole && Array.isArray(m?.files) && m.files.length > 0 ? (m as Marker) : null
+    const draft = typeof m?.draftId === 'number' && Array.isArray(m.installers)
+    return whole && Array.isArray(m?.files) && m.files.length > 0 && draft ? (m as Marker) : null
   } catch {
     // why: a marker cut short or edited by hand is refused, with what to do, by the caller.
     return null
@@ -78,8 +87,9 @@ export function readCandidate(dir: string, version: string, commitOf: (rev: stri
  * Why the tag on GitHub can't carry the candidate, or null when it names the
  * candidate's commit. `listed` is what `git ls-remote --tags origin <tag>`
  * prints: an annotated tag names its commit on the line that ends in `^{}`.
- * Without this check, `gh release create` would make a missing tag at the
- * default branch's head, which may not be the commit that was tested.
+ * Without this check, publishing the draft would make a missing tag itself, and
+ * a tag already on GitHub on another commit would carry a release that was
+ * never tested.
  */
 export function remoteTagRefusal(listed: string, tag: string, commit: string): string | null {
   const refs = listed

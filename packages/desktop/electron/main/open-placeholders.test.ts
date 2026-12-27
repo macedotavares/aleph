@@ -14,6 +14,7 @@ import { LIBRARY_BLOCK_ID, hostTimeZone } from '@aleph/shared'
 import { loadWorkspace } from './org-sync/load.js'
 import { markIndexDirty, readOrgFileRecords, recordIndexZone } from './org-file-state.js'
 import { openWorkspaceIndex, type OpenOptions } from './open-workspace.js'
+import { openWhenHere } from './when-here.js'
 import type { Ctx } from './services/context.js'
 import { updateBlock } from './services/block-edits.js'
 import { writeFolderText } from './org-sync/test-support.js'
@@ -50,6 +51,17 @@ function withDirs<T>(fn: (dir: string, org: string) => T, text = ORG): T {
   }
 }
 
+/** The same, `fn` awaited before the folder goes. */
+async function withDirsAsync(fn: (dir: string, org: string) => Promise<void>): Promise<void> {
+  const root = mkdtempSync(join(tmpdir(), 'aleph-open-placeholders-'))
+  try {
+    writeFolderText(join(root, 'workspace'), ORG)
+    await fn(join(root, 'index'), join(root, 'workspace', 'home.org'))
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+}
+
 function options(extra: Partial<OpenOptions> = {}): OpenOptions {
   return {
     load: (db, content, trash) => {
@@ -66,6 +78,10 @@ function open(dir: string, org: string, opts: OpenOptions): { db: Database; path
   if (!opened.ok) throw opened.error
   return opened
 }
+
+/** The open as the open job runs it: it waits for the files a rebuild can't go on without, until `quietMs` pass with none arriving (#1420). */
+const openAsTheJob = (dir: string, org: string, quietMs: number, extra: Partial<OpenOptions>) =>
+  openWhenHere(dirname(org), (step) => openWorkspaceIndex(dir, dirname(org), options({ ...extra, ...step })), quietMs)
 
 const contentOf = (db: Database, id: string) => db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id) as string | undefined
 
@@ -117,14 +133,14 @@ for (const [service, code] of [
 }
 
 describe('a rebuild with a file iCloud keeps online only (#1363)', () => {
-  it('a rebuild asks iCloud for the file and waits for it', () => {
-    withDirs((dir, org) => {
+  it('a rebuild asks iCloud for the file and waits for it', async () => {
+    await withDirsAsync(async (dir, org) => {
       open(dir, org, options()).db.close()
       evict(org)
       vi.mocked(askCloudForFile).mockImplementation((file) => {
         download(file)
       })
-      const opened = openWorkspaceIndex(dir, dirname(org), options({ rebuild: true, cloudWaitMs: 5_000 }))
+      const opened = await openAsTheJob(dir, org, 5_000, { rebuild: true })
       if (!opened.ok) throw opened.error
       expect(opened.path).toBe('rebuilt')
       expect(contentOf(opened.db, NOTE)).toBe('A note worth keeping')
@@ -134,11 +150,11 @@ describe('a rebuild with a file iCloud keeps online only (#1363)', () => {
   })
 
   // #1942, decision 8: once the wait is out, the rebuild reads Aleph's copy of the recorded file, as it reads one the folder lacks.
-  it('a rebuild reads Aleph’s copy of a file iCloud still keeps once its wait is out, and writes nothing beside its placeholder', () => {
-    withDirs((dir, org) => {
+  it('a rebuild reads Aleph’s copy of a file iCloud still keeps once its wait is out, and writes nothing beside its placeholder', async () => {
+    await withDirsAsync(async (dir, org) => {
       open(dir, org, options()).db.close()
       evict(org)
-      const opened = openWorkspaceIndex(dir, dirname(org), options({ rebuild: true, cloudWaitMs: 1_000 }))
+      const opened = await openAsTheJob(dir, org, 1_000, { rebuild: true })
       if (!opened.ok) throw opened.error
       expect(opened.path).toBe('rebuilt')
       expect(contentOf(opened.db, NOTE)).toBe('A note worth keeping')
@@ -150,8 +166,8 @@ describe('a rebuild with a file iCloud keeps online only (#1363)', () => {
     })
   })
 
-  it('a kept open that falls through to a rebuild reads a file iCloud brings down in its wait, and names it unread no more', () => {
-    withDirs((dir, org) => {
+  it('a kept open that falls through to a rebuild reads a file iCloud brings down in its wait, and names it unread no more', async () => {
+    await withDirsAsync(async (dir, org) => {
       // An index read in another zone than this open's: the kept open falls through to a rebuild.
       const first = open(dir, org, options()).db
       recordIndexZone(first, 'Asia/Tokyo')
@@ -160,7 +176,7 @@ describe('a rebuild with a file iCloud keeps online only (#1363)', () => {
       vi.mocked(askCloudForFile).mockImplementation((file) => {
         download(file)
       })
-      const opened = openWorkspaceIndex(dir, dirname(org), options({ zone: 'Europe/Lisbon', cloudWaitMs: 5_000 }))
+      const opened = await openAsTheJob(dir, org, 5_000, { zone: 'Europe/Lisbon' })
       if (!opened.ok) throw opened.error
       expect(opened.path).toBe('rebuilt')
       expect(opened.unread).toEqual(new Map())

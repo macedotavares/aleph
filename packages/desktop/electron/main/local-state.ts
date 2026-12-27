@@ -16,6 +16,7 @@ import { keepLayout, layoutById } from './services/graph-kept.js'
 import { readRecords, recordFile, type LocalCopies } from './workspace-files.js'
 import { placeholders, quoteIdent } from './db/sql.js'
 import type { Dropped } from './document/triggers.js'
+import { readOrgFileRecords, type OrgFileRecord } from './org-file-state.js'
 
 /** What a load can't rebuild: the graph's node positions and image rows'
  *  resized widths (A2), with the record of the folder's files (V2, EA4);
@@ -39,6 +40,8 @@ export interface LocalState extends LocalCopies {
   ahead?: string[]
   /** The org files it recorded (`org_files`): a rebuild reads Aleph's copy of one the folder lacks (#2019). None from an index without the record. */
   orgFiles: readonly string[]
+  /** What it recorded of each: a rebuild reads Aleph's copy of one whose bytes are online only and as recorded (#1420). None from an index without the record. */
+  orgRecords?: ReadonlyMap<string, OrgFileRecord>
   /** The blocks it held: a rebuild names for the shared record those the new index lacks (#2031). None from no old index. */
   blocks?: readonly string[]
   /** Whether it held an edit the files lack (`org_file_state.dirty`), as a crash within a second of a write leaves it. */
@@ -60,6 +63,7 @@ export function readLocalState(db: Database): LocalState | null {
       layout: readLayoutIfAny(db),
       ahead: readAheadIfAny(db),
       orgFiles: readOrgFilesIfAny(db),
+      orgRecords: readOrgRecordsIfAny(db),
       blocks: db.prepare('SELECT id FROM blocks').pluck().all() as string[],
       dirty: readDirtyIfAny(db),
     }
@@ -97,6 +101,12 @@ export function readAheadIfAny(db: Database): string[] {
 function readOrgFilesIfAny(db: Database): string[] {
   const has = db.prepare("SELECT 1 FROM pragma_table_info('org_files') WHERE name = 'path'").pluck().get() !== undefined
   return has ? (db.prepare('SELECT path FROM org_files').pluck().all() as string[]) : []
+}
+
+/** What an index recorded of each org file, when it is one that records its blob, size and time (#1420). */
+function readOrgRecordsIfAny(db: Database): ReadonlyMap<string, OrgFileRecord> {
+  const has = db.prepare("SELECT count(*) FROM pragma_table_info('org_files') WHERE name IN ('path', 'blob', 'size', 'mtime_ms')").pluck().get() === 4
+  return has ? readOrgFileRecords(db) : new Map()
 }
 
 /** Whether an index held an edit the files lack, when it is one that records it (`org_file_state`). */

@@ -9,21 +9,37 @@
 // hear of it.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import Sqlite from 'better-sqlite3'
 import type { WorkspaceReload } from '@aleph/shared'
 import { splitWrittenMark } from '@aleph/org'
+import { openDatabase } from './db/index.js'
 import { blobId } from './org-file-state.js'
 import { serializeWorkspace } from './org-sync/sync.js'
 import { readFolderText, writeFolderText } from './org-sync/test-support.js'
-import { updateBlock } from './services/block-edits.js'
+import { rebuildHere, type RebuildBehind, type RebuildJob } from './rebuild-behind.js'
+import { createBlock, updateBlock } from './services/block-edits.js'
+import { getOrCreateDate } from './services/calendar-dates.js'
+import { positionAfterLast } from './services/positions.js'
 import { trashBlock } from './services/trash.js'
 import { deleteForGood } from './services/trash-view.js'
+import { workspaceIndexDir } from './workspace-index.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
 import { sleep, waitUntil, watchArmed } from '../../test-support/session-waits.js'
+import { downloadReads, evictBytes, forgetDataless, isMadeDataless, makeDataless, materialize, wholeTimes } from '../../test-support/dataless-files.js'
+import { LastWritten, lastWrittenDir } from './workspace-folder.js'
+import { downloadByReading, isOnlineOnly } from './platform.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
+vi.mock('node:fs', async (original) => (await import('../../test-support/dataless-files.js')).withDataless(await original<typeof import('node:fs')>()))
+// No test can reach a sync service (#1420): a case brings a file whose bytes are online only back itself.
+vi.mock('./platform.js', async (original) => ({
+  ...(await original<typeof import('./platform.js')>()),
+  isOnlineOnly: vi.fn(() => false),
+  downloadByReading: vi.fn(),
+}))
 
 /** The rebuild's load, refused for the cases that hold the old index reopened. */
 const refuse = vi.hoisted(() => ({ on: false, asked: 0, reload: false }))
@@ -77,11 +93,15 @@ beforeEach(() => {
   refuse.on = false
   refuse.asked = 0
   refuse.reload = true
+  vi.mocked(isOnlineOnly).mockImplementation(isMadeDataless)
 })
 
 afterEach(() => {
   session?.close()
   session = null
+  forgetDataless()
+  vi.mocked(isOnlineOnly).mockReset()
+  vi.mocked(downloadByReading).mockReset()
   vi.restoreAllMocks()
   rmSync(root, { recursive: true, force: true })
 })
@@ -179,4 +199,149 @@ describe('a reload by heading that refuses the files builds the index again', ()
     expect(contentOf(s, NOTE)).toBe('Typed in Aleph since')
     await until(() => readFileSync(org, 'utf8').includes('Another note') && readFileSync(org, 'utf8').includes('Typed in Aleph since'))
   }, 30_000)
+})
+
+describe('a reload’s rebuild with a file kept online only (#1420)', () => {
+  const PAGE = 'aa000000-0000-4000-a000-000000000003'
+  const MONTH = 'library/2026-10.org'
+  const month = () => join(folder, MONTH)
+  const WITH_MONTH = `${ORG}** Library\n${drawer('00000000-0000-0000-0000-000000000002')}*** A page of October\n${drawer(PAGE)}`
+  const indexDir = () => workspaceIndexDir(join(root, 'app'), folder)
+
+  /** The workspace with a Library page in October, its files at times a test can keep, and a session on it. */
+  async function startedWithMonth(evicted: boolean): Promise<WorkspaceSession> {
+    writeFolderText(folder, WITH_MONTH)
+    const first = createWorkspaceSession(join(root, 'app'), 'build-1')
+    first.open({ path: org, dir: folder, status: 'ready' })
+    first.close()
+    const db = openDatabase(indexDir())
+    wholeTimes(db, folder)
+    db.close()
+    if (evicted) evictBytes(month())
+    return started()
+  }
+
+  it('reads Aleph’s copy of a file as recorded, and downloads nothing', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const s = await startedWithMonth(true)
+    dropHomeOutside()
+    await until(() => heard.length > 0)
+    expect(contentsOf(s)).toContain('A row typed in another editor')
+    expect(contentOf(s, PAGE)).toBe('A page of October')
+    expect(downloadReads(month())).toBe(0)
+    expect(isMadeDataless(month())).toBe(true)
+  })
+
+  it('is put off while a changed file is away, the index open and the unsaved edit whole, and lands once it is back', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const s = await startedWithMonth(false)
+    const db = ctxOf(s).db
+    makeDataless(month(), readFileSync(month(), 'utf8').replace('A page of October', 'A page renamed elsewhere'))
+    updateBlock(ctxOf(s), OTHER, 'Typed in Aleph', null)
+    dropHomeOutside()
+    await until(() => vi.mocked(downloadByReading).mock.calls.length > 0)
+    await sleep(1500)
+    // The index was never closed: a write lands in it, and the rebuild was not asked for.
+    expect(ctxOf(s).db).toBe(db)
+    expect(db.open).toBe(true)
+    expect(heard).toHaveLength(0)
+    expect(contentOf(s, OTHER)).toBe('Typed in Aleph')
+    expect(contentOf(s, PAGE)).toBe('A page of October')
+    expect(downloadReads(month())).toBe(0)
+    expect(isMadeDataless(month())).toBe(true)
+    updateBlock(ctxOf(s), NOTE, 'Typed while it was away', null)
+    materialize(month())
+    await until(() => heard.length > 0, 15_000)
+    expect(contentsOf(s)).toEqual(
+      expect.arrayContaining(['A row typed in another editor', 'Typed in Aleph', 'Typed while it was away', 'A page renamed elsewhere']),
+    )
+    await until(() => readFileSync(org, 'utf8').includes('Typed while it was away'))
+    expect(readFileSync(org, 'utf8')).toContain('A row typed in another editor')
+  }, 30_000)
+
+  it('is put off for a file as recorded whose copy is gone, which is asked for', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const s = await startedWithMonth(true)
+    const copies = new LastWritten(lastWrittenDir(indexDir()))
+    copies.write(new Map([[MONTH, null]]))
+    dropHomeOutside()
+    await until(() => vi.mocked(downloadByReading).mock.calls.some((files) => files.includes(month())))
+    expect(contentOf(s, NOTE)).toBe('A note worth keeping')
+    expect(downloadReads(month())).toBe(0)
+    materialize(month())
+    await until(() => heard.length > 0, 15_000)
+    expect(contentsOf(s)).toContain('A row typed in another editor')
+    expect(contentOf(s, PAGE)).toBe('A page of October')
+    expect(existsSync(month())).toBe(true)
+  }, 30_000)
+})
+
+describe('the save after a swap, whose reload of a new file is refused (#2083)', () => {
+  const month = () => join(folder, 'calendar', '2027-03.org')
+  const THEIRS = '#+title: 2027-03 March\n* 2027-03-09 Tuesday\n** Water the ferns\n'
+
+  /**
+   * A session swapped onto an index whose new load adds the first row of a
+   * month, while another app makes that month's file: the save after the
+   * swap finds a file no record names, and the reload by heading refuses it.
+   */
+  async function swappedOntoNewFile(): Promise<WorkspaceSession> {
+    refuse.reload = false
+    const before = createWorkspaceSession(join(root, 'app'), 'build-1')
+    before.open({ path: org, dir: folder, status: 'ready' })
+    before.close()
+    const db = new Sqlite(join(workspaceIndexDir(join(root, 'app'), folder), 'index.db'))
+    db.prepare("UPDATE org_file_state SET build = 'load:0'").run()
+    db.close()
+    const start = (job: RebuildJob): RebuildBehind => {
+      const run = rebuildHere(job)
+      return {
+        done: run.done.then((result) => {
+          const built = openDatabase(job.dir, job.name)
+          const ctx = { db: built, requestOrgSync: () => {} }
+          const { dayId } = getOrCreateDate(ctx, 2027, 3, 5)
+          createBlock(ctx, 'First row of the month', null, dayId, positionAfterLast(built, dayId))
+          built.close()
+          mkdirSync(join(folder, 'calendar'), { recursive: true })
+          writeFileSync(month(), THEIRS)
+          refuse.reload = true
+          return result
+        }),
+        stop: run.stop,
+      }
+    }
+    const s = createWorkspaceSession(join(root, 'app'), 'build-2', undefined, undefined, undefined, null, undefined, start)
+    session = s
+    s.open({ path: org, dir: folder, status: 'ready' })
+    const kept = ctxOf(s).db
+    await until(() => ctxOf(s).db !== kept)
+    return s
+  }
+
+  it('builds the index again with both, and the session goes on', async () => {
+    const s = await swappedOntoNewFile()
+    expect(contentsOf(s)).toEqual(expect.arrayContaining(['First row of the month', 'Water the ferns']))
+    expect(readFileSync(month(), 'utf8')).toContain('First row of the month')
+    expect(readFileSync(month(), 'utf8')).toContain('Water the ferns')
+    updateBlock(ctxOf(s), OTHER, 'Typed after the swap', null)
+    await until(() => readFileSync(org, 'utf8').includes('Typed after the swap'))
+  })
+
+  it('leaves the file as the other app made it while it will not load, and writes both once it does', async () => {
+    refuse.on = true
+    const s = await swappedOntoNewFile()
+    expect(refuse.asked).toBeGreaterThan(0)
+    expect(readFileSync(month(), 'utf8')).toBe(THEIRS)
+    expect(contentsOf(s)).toContain('First row of the month')
+    refuse.on = false
+    refuse.reload = false
+    // The next save goes through the reload again.
+    updateBlock(ctxOf(s), OTHER, 'Typed after the swap', null)
+    await until(() => readFileSync(month(), 'utf8').includes('First row of the month'))
+    expect(readFileSync(month(), 'utf8')).toContain('Water the ferns')
+    await until(() => readFileSync(org, 'utf8').includes('Typed after the swap'))
+    expect(contentsOf(s)).toEqual(expect.arrayContaining(['First row of the month', 'Water the ferns', 'Typed after the swap']))
+  })
 })

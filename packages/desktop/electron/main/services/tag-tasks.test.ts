@@ -15,10 +15,16 @@ import {
   addTag,
   removeTag,
 } from './tag-edits.js'
-import { createBlock, setTaskState, updateBlock } from './block-edits.js'
+import { createBlock, updateBlock } from './block-edits.js'
 import { addPropertyValue, getBlockProperties, removePropertyValue } from './block-properties.js'
 import type { Ctx } from './context.js'
-import { getTagTask, restoreTaskFields, setTagTask, undoTagTask } from './tag-tasks.js'
+import { trashBlock } from './trash.js'
+import { getTagTask, setTagTask, undoTagTask } from './tag-tasks.js'
+import { loadsAsSaved } from '../../../test-support/devices.js'
+import { NOW, saved } from '../../../test-support/reload-harness.js'
+import { reloadByHeading } from '../org-sync/reload-plan.js'
+import * as ticks from '../../../test-support/task-field-workspace.js'
+import { restoreTaskFields, setTaskState } from './task-state.js'
 
 const STAMP = '[2026-09-30 Wed 12:00]'
 const TAGS = '00000000-0000-0000-0000-000000000004'
@@ -289,6 +295,207 @@ describe('a Boolean field', () => {
       const valueBlock = present(present(rowOf(ctx, DOCS, FINISHED).values[0]).refBlockId)
       updateBlock(ctx, valueBlock, 'false', null)
       expect(stateOf(ctx, DOCS)).toBe('todo')
+    })
+  })
+})
+
+// Your answers of 2026-12-26 (backlog #1858, #2089): a value the box could not have written stays in the field when the
+// task becomes done any way but a tick in Aleph, and the task stays done whatever its field says.
+describe('a value of yours in a field the box sets, the keyword changed outside Aleph (#1858, #2089)', () => {
+  const NOTHING = { rows: [], listed: [] }
+
+  for (const { name, task, field: of, hold } of ticks.HELD) {
+    it(`${name} stays on a done task, after a load, a save and a reopen`, () => {
+      const was = ticks.withTicks((ctx) => {
+        hold(ctx)
+        return { nodes: ticks.heldNodes(ctx, task, of), texts: ticks.heldTexts(ctx, task, of), count: ticks.nodeCount(ctx.db), files: saved(ctx.db) }
+      })
+      const read = (texts: typeof was.files) =>
+        ticks.withTicks((ctx) => {
+          expect(ticks.taskState(ctx, task)).toBe('done')
+          expect(ticks.heldNodes(ctx, task, of)).toEqual(was.nodes)
+          expect(ticks.heldTexts(ctx, task, of)).toEqual(was.texts)
+          expect(ticks.trashed(ctx.db)).toEqual(NOTHING)
+          expect(ticks.nodeCount(ctx.db)).toBe(was.count)
+          expect(loadsAsSaved(ctx.db)).toEqual([])
+          return saved(ctx.db)
+        }, texts)
+      const first = read(ticks.withKeyword(was.files, task, 'TODO', 'DONE'))
+      expect(read(first)).toEqual(first)
+    })
+  }
+
+  // #2089's own case: the task is DONE, and its status is changed from Done in the file, its keyword left as it was.
+  for (const [what, line] of [
+    ['a text that is none of its options', 'Waiting on the bank'],
+    ['a link', `[[id:${ticks.BANK}][The bank]]`],
+  ] as const) {
+    it(`a done task whose status is changed in the file to ${what} keeps it and stays done`, () => {
+      const files = ticks.withTicks((ctx) => {
+        setTaskState(ctx, ticks.INVOICES, 'done')
+        return saved(ctx.db)
+      })
+      const picked = `****** [[id:${ticks.DONE}][Done]]`
+      expect(files.text).toContain(picked)
+      const typed = { ...files, text: files.text.replace(picked, `****** ${line}`) }
+      const check = (ctx: Ctx) => {
+        expect(ticks.taskState(ctx, ticks.INVOICES)).toBe('done')
+        expect(ticks.heldTexts(ctx, ticks.INVOICES, ticks.STATUS)).toEqual([line.startsWith('[[') ? 'The bank' : line])
+        expect(ticks.trashed(ctx.db)).toEqual(NOTHING)
+        expect(loadsAsSaved(ctx.db)).toEqual([])
+        return saved(ctx.db)
+      }
+      const first = ticks.withTicks(check, typed)
+      expect(first.trash).toBe('')
+      expect(ticks.withTicks(check, first)).toEqual(first)
+      // The same edit taken while Aleph runs, then a save and a reopen.
+      const reloaded = ticks.withTicks((ctx) => {
+        expect(reloadByHeading(ctx.db, files, typed, { now: NOW }).ok).toBe(true)
+        return check(ctx)
+      }, files)
+      expect(ticks.withTicks(check, reloaded)).toEqual(reloaded)
+    })
+  }
+
+  it('an untick outside Aleph leaves it too: true and a text on a task made TODO', () => {
+    const files = ticks.withTicks((ctx) => {
+      ticks.typeValue(ctx, ticks.PLANTS, ticks.FINISHED, 'true')
+      ticks.typeValue(ctx, ticks.PLANTS, ticks.FINISHED, 'maybe')
+      expect(ticks.taskState(ctx, ticks.PLANTS)).toBe('done')
+      return saved(ctx.db)
+    })
+    ticks.withTicks(
+      (ctx) => {
+        expect(ticks.taskState(ctx, ticks.PLANTS)).toBe('todo')
+        expect(ticks.heldTexts(ctx, ticks.PLANTS, ticks.FINISHED)).toEqual(['true', 'maybe'])
+        expect(ticks.trashed(ctx.db)).toEqual(NOTHING)
+        expect(loadsAsSaved(ctx.db)).toEqual([])
+      },
+      ticks.withKeyword(files, ticks.PLANTS, 'DONE', 'TODO'),
+    )
+  })
+
+  it('an option in the Trash is none of the field’s options, and stays', () => {
+    const files = ticks.withTicks((ctx) => {
+      ticks.nameValue(ctx, ticks.INVOICES, ticks.STATUS, ticks.DOING)
+      trashBlock(ctx, ticks.DOING)
+      return saved(ctx.db)
+    })
+    ticks.withTicks(
+      (ctx) => {
+        expect(ticks.heldNodes(ctx, ticks.INVOICES, ticks.STATUS)).toEqual([ticks.DOING])
+        expect(ticks.trashed(ctx.db).rows).toEqual([ticks.DOING])
+      },
+      ticks.withKeyword(files, ticks.INVOICES, 'TODO', 'DONE'),
+    )
+  })
+
+  for (const [what, task, of, texts, after] of [
+    ['an option’s name typed as plain text', ticks.INVOICES, ticks.STATUS, ['Doing'], 'Done'],
+    ['an option’s name typed twice', ticks.INVOICES, ticks.STATUS, ['Doing', 'Todo'], 'Done'],
+    ['false, twice', ticks.PLANTS, ticks.FINISHED, ['false', 'false'], 'true'],
+    ['nothing in its one value', ticks.PLANTS, ticks.FINISHED, [''], 'true'],
+  ] as const) {
+    it(`${what} is what the box writes: the field follows the keyword, and nothing is left behind`, () => {
+      const files = ticks.withTicks((ctx) => {
+        for (const text of texts) ticks.typeValue(ctx, task, of, text)
+        return saved(ctx.db)
+      })
+      ticks.withTicks(
+        (ctx) => {
+          expect(ticks.heldTexts(ctx, task, of)).toEqual([after])
+          expect(ticks.trashed(ctx.db)).toEqual(NOTHING)
+          expect(loadsAsSaved(ctx.db)).toEqual([])
+        },
+        ticks.withKeyword(files, task, 'TODO', 'DONE'),
+      )
+    })
+  }
+
+  it('an option’s name typed as plain text that another row links to goes to the Library, as a load of the files files it', () => {
+    const { node, files } = ticks.withTicks((ctx) => {
+      const typed = ticks.typeValue(ctx, ticks.INVOICES, ticks.STATUS, 'Doing')
+      createBlock(ctx, `See [[id:${typed}][Doing]]`, null, ticks.NOTES, 'a0')
+      return { node: typed, files: saved(ctx.db) }
+    })
+    ticks.withTicks(
+      (ctx) => {
+        expect(ticks.heldTexts(ctx, ticks.INVOICES, ticks.STATUS)).toEqual(['Done'])
+        expect(ticks.trashed(ctx.db)).toEqual(NOTHING)
+        expect(ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(node)).toBe('Doing')
+        expect(loadsAsSaved(ctx.db)).toEqual([])
+      },
+      ticks.withKeyword(files, ticks.INVOICES, 'TODO', 'DONE'),
+    )
+  })
+})
+
+describe('a value of yours in a field a tag’s change would set (#1858)', () => {
+  const finishedTexts = (ctx: Ctx, id: string) => ticks.heldTexts(ctx, id, ticks.FINISHED)
+
+  it('a pick in one field ticks the box, and the other field the box sets keeps it', () => {
+    ticks.withTicks((ctx) => {
+      addTag(ctx, ticks.INVOICES, 'chore')
+      ticks.typeValue(ctx, ticks.INVOICES, ticks.FINISHED, 'maybe')
+      ticks.nameValue(ctx, ticks.INVOICES, ticks.STATUS, ticks.DONE)
+      expect(ticks.taskState(ctx, ticks.INVOICES)).toBe('done')
+      expect(finishedTexts(ctx, ticks.INVOICES)).toEqual(['maybe'])
+      expect(ticks.trashed(ctx.db)).toEqual({ rows: [], listed: [] })
+      expect(loadsAsSaved(ctx.db)).toEqual([])
+    })
+  })
+
+  it('a tag put on a done task leaves it', () => {
+    ticks.withTicks((ctx) => {
+      ticks.typeValue(ctx, ticks.INVOICES, ticks.FINISHED, 'maybe')
+      setTaskState(ctx, ticks.INVOICES, 'done')
+      addTag(ctx, ticks.INVOICES, 'chore')
+      expect(finishedTexts(ctx, ticks.INVOICES)).toEqual(['maybe'])
+      expect(ticks.trashed(ctx.db)).toEqual({ rows: [], listed: [] })
+      expect(loadsAsSaved(ctx.db)).toEqual([])
+    })
+  })
+
+  it('a tag’s setting leaves it, and its receipt names no field it did not set', () => {
+    ticks.withTicks((ctx) => {
+      ticks.typeValue(ctx, ticks.INVOICES, ticks.FINISHED, 'maybe')
+      setTaskState(ctx, ticks.INVOICES, 'done')
+      const receipt = setTagTask(ctx, ticks.TASK, { mode: 'on', fieldId: ticks.FINISHED, doneId: null, todoId: null })
+      expect(receipt.fields).toEqual([])
+      expect(finishedTexts(ctx, ticks.INVOICES)).toEqual(['maybe'])
+      undoTagTask(ctx, ticks.TASK, receipt)
+      expect(finishedTexts(ctx, ticks.INVOICES)).toEqual(['maybe'])
+      expect(ticks.taskState(ctx, ticks.INVOICES)).toBe('done')
+      expect(loadsAsSaved(ctx.db)).toEqual([])
+    })
+  })
+
+  it('what the box writes goes for good with a tag’s setting, and its undo makes it again under its id, as it was made', () => {
+    ticks.withTicks((ctx) => {
+      const held = [ticks.typeValue(ctx, ticks.INVOICES, ticks.FINISHED, 'false'), ticks.typeValue(ctx, ticks.INVOICES, ticks.FINISHED, 'false')]
+      const made = () => ctx.db.prepare('SELECT id, content, created_at FROM blocks WHERE id IN (?, ?) ORDER BY id').all(...held)
+      const before = made()
+      setTaskState(ctx, ticks.INVOICES, 'done')
+      const receipt = setTagTask(ctx, ticks.TASK, { mode: 'on', fieldId: ticks.FINISHED, doneId: null, todoId: null })
+      expect(finishedTexts(ctx, ticks.INVOICES)).toEqual(['true'])
+      expect(ticks.trashed(ctx.db)).toEqual({ rows: [], listed: [] })
+      expect(loadsAsSaved(ctx.db)).toEqual([])
+      undoTagTask(ctx, ticks.TASK, receipt)
+      expect(ticks.heldNodes(ctx, ticks.INVOICES, ticks.FINISHED)).toEqual(held)
+      expect(made()).toEqual(before)
+      expect(loadsAsSaved(ctx.db)).toEqual([])
+    })
+  })
+
+  it('the undo of a tag’s setting leaves a value typed in the field since', () => {
+    ticks.withTicks((ctx) => {
+      setTaskState(ctx, ticks.INVOICES, 'done')
+      const receipt = setTagTask(ctx, ticks.TASK, { mode: 'on', fieldId: ticks.FINISHED, doneId: null, todoId: null })
+      const typed = ticks.typeValue(ctx, ticks.INVOICES, ticks.FINISHED, 'maybe')
+      undoTagTask(ctx, ticks.TASK, receipt)
+      expect(ticks.heldNodes(ctx, ticks.INVOICES, ticks.FINISHED)).toContain(typed)
+      expect(finishedTexts(ctx, ticks.INVOICES)).toEqual(['true', 'maybe'])
+      expect(loadsAsSaved(ctx.db)).toEqual([])
     })
   })
 })

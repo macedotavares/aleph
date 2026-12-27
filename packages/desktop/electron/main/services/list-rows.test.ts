@@ -17,7 +17,6 @@ import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { OrgWriter } from '../org-sync/org-writer.js'
 import { renderWorkspace } from '../org-sync/sync.js'
-import { setTaskState } from './block-edits.js'
 import type { Ctx } from './context.js'
 import { listRows } from './list-rows.js'
 import { countChildRows } from './child-rows.js'
@@ -26,6 +25,7 @@ import { restoreBlock, trashBlock } from './trash.js'
 import { TrashHeldWatch } from './trash-held.js'
 import { schemaList, setBlockView } from './views.js'
 import { present } from '@aleph/shared'
+import { setTaskState } from './task-state.js'
 
 let dir: string
 let db: Database

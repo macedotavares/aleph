@@ -1,6 +1,18 @@
 # Aleph
 
-## Setup
+Aleph is a free, open-source outliner that keeps your notes as plain text files on your own computer. Its website, [alephweb.org](https://alephweb.org), shows [what it does](https://alephweb.org/features), [what changed in each release](https://alephweb.org/changelog) and [what comes next](https://alephweb.org/roadmap).
+
+## Download
+
+Aleph runs on Macs with Apple silicon, on Windows 10 and 11 (x64), and on Linux (x64 and arm64). Every release is on the [releases page](https://github.com/macedotavares/aleph/releases). Once installed, Aleph updates itself: when a new release has downloaded, a Restart to update button appears at the right end of the title bar.
+
+**Mac.** Download [Aleph.dmg](https://github.com/macedotavares/aleph/releases/latest/download/Aleph.dmg), open it, and drag Aleph into Applications.
+
+**Windows.** Download [Aleph-Setup.exe](https://github.com/macedotavares/aleph/releases/latest/download/Aleph-Setup.exe) and open it. The installer isn't signed, so the first time Windows shows "Windows protected your PC". Choose More info, then Run anyway. Aleph installs for your account alone, without asking for an administrator, and opens when it's done. Its updates install without that warning. Some PCs refuse every unsigned app, such as those with Smart App Control turned on in Windows 11 and many work PCs, and Aleph can't be installed on them yet.
+
+**Linux.** Download the AppImage or the deb for your computer's processor from the releases page.
+
+## Build it yourself
 
 You need an Apple silicon Mac (or Linux, below), Node 22.23 or later, and pnpm 9.
 

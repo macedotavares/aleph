@@ -43,7 +43,7 @@ import { keptIndexZone, openWorkspaceIndex, rebuildNeeded } from './open-workspa
 import { owedWaiting, startOwedSettle } from './open-settle.js'
 import { type BaseWait, baseComing, baseWaitLimit, openedBoth, startBaseWait } from './base-wait.js'
 import { writeStartupError } from './startup-log.js'
-import type { OpenedByJob } from './open-job.js'
+import type { OpenJob, OpenedByJob } from './open-job.js'
 import type { StartRebuild } from './rebuild-behind.js'
 import type { RunningJob, WorkspaceJobs } from './workspace-jobs.js'
 import { LOAD_STAMP } from './org-sync/load-version.js'
@@ -85,6 +85,17 @@ interface OpenRequest {
   rebuild?: boolean
   /** The open after the wait for the workspace's base (`./base-wait.ts`): it waits no more, and may join in the jobs process. */
   waitedForBase?: boolean
+}
+
+/** The open a job is run for: what it goes on with once the job lands (`openInJob`). */
+interface JobOpen {
+  next: WorkspaceStatus
+  request: OpenRequest
+  folder: string
+  dir: string
+  lock: { release: () => void }
+  /** What a job before the wait for the base built. */
+  builtByJob: OpenedByJob | null
 }
 
 /** How often the wait for the workspace's base reads the folder, ms. */
@@ -307,6 +318,53 @@ export function createWorkspaceSession(
   }
 
   /**
+   * The open run in the jobs process, the lock held (EA15b part 8): the window
+   * shows the opening state, with how far the job has got, and once it lands
+   * the open goes on here, on the index it built.
+   */
+  function openInJob(host: WorkspaceJobs, at: JobOpen, job: OpenJob): void {
+    const { next, folder, lock } = at
+    const homePath = next.path
+    const token = {}
+    const run = host.run(job, progress => {
+      if (opening?.token !== token) return
+      opening.progress = progress
+      onStatus(statusNow())
+    })
+    opening = { token, run, lock, folder }
+    status = { path: homePath, dir: next.dir, status: 'opening' }
+    onStatus(statusNow())
+    void run.done.then(result => {
+      if (opening?.token !== token) return
+      const o = opening
+      opening = null
+      if (!result.ok) {
+        o.lock.release()
+        if (result.error === 'stopped') return
+        console.error('[startup] the jobs process could not build the index:', result.error)
+        writeStartupError(appDataDir, result.error)
+        status = { path: homePath, dir: next.dir, status: 'unreadable', ...(o.progress === undefined ? {} : { failedIn: o.progress.phase }), ...(result.unreadFile === undefined ? {} : { unreadFile: result.unreadFile }) }
+        onStatus(statusNow())
+        return
+      }
+      const opened = result.opened ?? null
+      if (opened !== null) console.log(`[startup] the jobs process built the index in ${opened.ms} ms (${opened.path})`)
+      heldLock = { folder, release: o.lock.release }
+      // A join after the wait for the base: what the job before the wait built rides along.
+      jobOpened = openedBoth(at.builtByJob, opened)
+      try {
+        open(next, at.request.waitedForBase === true ? { waitedForBase: true } : {})
+      } catch (err) {
+        console.error('[startup] the workspace failed to open on the index the jobs process built:', err)
+      }
+      // Not consumed (a throw before the lock step): let them go.
+      letHeldGo()
+      jobOpened = null
+      onStatus(statusNow())
+    })
+  }
+
+  /**
    * A computer new to the workspace waits for the workspace's base (#1365,
    * #1378, docs/plans/seeded-apart-rejoin.md, step 5): a base whole is joined
    * in the jobs process at once; a base arriving, or another computer's folder
@@ -317,7 +375,7 @@ export function createWorkspaceSession(
    */
   function waitForBaseFirst(
     next: WorkspaceStatus,
-    at: { folder: string; dir: string; lock: { release: () => void }; builtByJob: OpenedByJob | null },
+    at: Pick<JobOpen, 'folder' | 'dir' | 'lock' | 'builtByJob'>,
   ): boolean {
     const { folder, dir, lock } = at
     const limitMs = baseWaitLimit()
@@ -472,51 +530,10 @@ export function createWorkspaceSession(
     // the window shows the opening state with how far the job has got, and
     // the continuation re-enters here once it lands, where it finds a kept
     // index and a joined document.
+    const at: JobOpen = { next, request, folder, dir, lock, builtByJob }
     if (jobs !== undefined && (handed === null || request.waitedForBase === true) && (rebuildNeeded(dir, zone, request.rebuild === true) || joinWaiting(dir, folder))) {
       console.log(`[startup] ${folder}: the index can only be rebuilt; the jobs process builds it`)
-      const token = {}
-      const run = jobs.run(
-        { kind: 'open', dir, folder, zone, build, gitPath, rebuild: request.rebuild === true },
-        progress => {
-          if (opening?.token !== token) return
-          opening.progress = progress
-          onStatus(statusNow())
-        },
-      )
-      opening = { token, run, lock, folder }
-      status = { path: homePath, dir: next.dir, status: 'opening' }
-      onStatus(statusNow())
-      void run.done.then(result => {
-        if (opening?.token !== token) return
-        const o = opening
-        opening = null
-        if (!result.ok) {
-          o.lock.release()
-          if (result.error === 'stopped') return
-          console.error('[startup] the jobs process could not build the index:', result.error)
-          writeStartupError(appDataDir, result.error)
-          status = { path: homePath, dir: next.dir, status: 'unreadable', ...(o.progress === undefined ? {} : { failedIn: o.progress.phase }), ...(result.unreadFile === undefined ? {} : { unreadFile: result.unreadFile }) }
-          onStatus(statusNow())
-          return
-        }
-        const opened = result.opened ?? null
-        if (opened !== null) console.log(`[startup] the jobs process built the index in ${opened.ms} ms (${opened.path})`)
-        heldLock = { folder, release: o.lock.release }
-        // A join after the wait for the base: what the job before the wait built rides along.
-        jobOpened = openedBoth(builtByJob, opened)
-        try {
-          open(next, request.waitedForBase === true ? { waitedForBase: true } : {})
-        } catch (err) {
-          console.error('[startup] the workspace failed to open on the index the jobs process built:', err)
-        }
-        // Not consumed (a throw before the lock step): let them go.
-        if (heldLock !== null) {
-          heldLock.release()
-          heldLock = null
-        }
-        jobOpened = null
-        onStatus(statusNow())
-      })
+      openInJob(jobs, at, { kind: 'open', dir, folder, zone, build, gitPath, rebuild: request.rebuild === true })
       return
     }
     if (request.waitedForBase !== true && waitForBaseFirst(next, { folder, dir, lock, builtByJob })) return
@@ -614,9 +631,17 @@ export function createWorkspaceSession(
       rebuild: request.rebuild === true,
       ...(s.history === null ? {} : { history: s.history }),
       named: s.role.openNamed(s.anotherWrites),
+      // A rebuild never runs here (#1420), but on what a job left: no open is handed over twice.
+      handOver: jobs !== undefined && builtByJob === null,
     })
     if (!opened.ok) {
+      // What the open put into History is committed, and its repository left to the job.
       s.history?.close()
+      if (opened.handedOver === true && jobs !== undefined) {
+        console.log(`[startup] ${folder}: the kept index can’t serve; the jobs process builds it again`)
+        openInJob(jobs, at, { kind: 'open', dir, folder, zone, build, gitPath, rebuild: false, recorded: opened.recorded === true, fromBundle: s.history?.fromBundle === true })
+        return
+      }
       // Nothing is written: the file stays as it is (./open-workspace.ts).
       const detail = opened.error instanceof Error ? (opened.error.stack ?? opened.error.message) : String(opened.error)
       console.error('[org] the workspace could not be loaded:', detail)
@@ -742,6 +767,7 @@ export function createWorkspaceSession(
       release: lock.release,
       cancel: s.cancel,
       flush: s.flush,
+      goOn: s.goOn,
       catchUp: deadline => {
         // The rows' text left to build first, for half the time, so the save the catch-up makes takes them (D9).
         s.buildNow((performance.now() + deadline) / 2)
@@ -805,15 +831,16 @@ export function createWorkspaceSession(
   }
 
   function flush(): void {
-    if (current === null) return
-    finalSave()
+    flushChecked()
     // The phone's snapshot, after the final save.
-    current.snapshots.flush()
+    current?.snapshots.flush()
   }
 
-  /** The final save alone, for a caller that must know it landed before it moves the folder. */
+  /** The final save alone, for a caller that must know it landed before it moves the folder. The session stays open after it, so it goes on reading the folder (#2103). */
   function flushChecked(): boolean {
-    return finalSave()
+    const saved = finalSave()
+    current?.goOn()
+    return saved
   }
 
   async function quit(ms: number): Promise<void> {
@@ -844,7 +871,9 @@ export function createWorkspaceSession(
       o.lock.release()
     }
     if (current === null) return
-    flush()
+    finalSave()
+    // The phone's snapshot, after the final save.
+    current.snapshots.flush()
     const { ctx, release, semantic, searchRuns, snapshotBuilds, placesTexts, history, versionWaits } = current
     const writer = current.writer()
     const changes = current.changes()

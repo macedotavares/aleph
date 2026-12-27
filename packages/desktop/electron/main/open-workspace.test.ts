@@ -28,7 +28,7 @@ import { LastWritten, lastWrittenDir, type FolderChanges, type FolderTexts } fro
 import { LABELS_NOTE_FILE, renderLabelsNote, writeLabelsNote } from './labels-note.js'
 import { holderLabels } from '../../test-support/org-text.js'
 import { readEverything, refuseList, refuseReads } from '../../test-support/unreadable-files.js'
-import { downloadReads, forgetDataless, isMadeDataless, makeDataless } from '../../test-support/dataless-files.js'
+import { downloadReads, forgetDataless, isMadeDataless, makeDataless, materialize } from '../../test-support/dataless-files.js'
 import { askCloudForFile, downloadByReading, isOnlineOnly } from './platform.js'
 
 // A file the open can't read, for any user (MD2, docs/test-audit.md), and one whose bytes are online only (#1399).
@@ -711,20 +711,23 @@ describe('opening a workspace', () => {
 
   // #1363 and #1942: a file a sync service keeps online only by a placeholder in its place is in open-placeholders.test.ts.
 
-  it('a kept open that falls through to a rebuild reads a file whose bytes are online only, and names it unread no more (#1399)', () => {
+  it('a kept open that falls through to a rebuild downloads nothing for a changed file whose bytes are online only: it refuses here, and reads it once it is down (#1399, #1420)', () => {
     withDirs((dir, org) => {
       // An index read in another zone than this open's: the kept open falls through to a rebuild.
       const first = open(dir, org, options()).db
       recordIndexZone(first, 'Asia/Tokyo')
       first.close()
       makeDataless(org)
+      // The jobs process waits for such a file (`rebuild-files.test.ts`, `open-handover.test.ts`): this one never does.
+      expect(openWorkspaceIndex(dir, dirname(org), options({ zone: 'Europe/Lisbon' }))).toMatchObject({ ok: false, error: { code: 'ONLINE_ONLY' } })
+      expect(downloadReads(org)).toBe(0)
+      materialize(org)
       const opened = openWorkspaceIndex(dir, dirname(org), options({ zone: 'Europe/Lisbon' }))
       if (!opened.ok) throw opened.error
       expect(opened.path).toBe('rebuilt')
       expect(opened.unread).toEqual(new Map())
       expect(contentOf(opened.db, NOTE)).toBe('A note worth keeping')
-      // The rebuild's read, on this process (follow-up 1 of docs/plans/icloud-placeholders-reads.md).
-      expect(downloadReads(org)).toBe(1)
+      expect(downloadReads(org)).toBe(0)
       opened.db.close()
     })
   })

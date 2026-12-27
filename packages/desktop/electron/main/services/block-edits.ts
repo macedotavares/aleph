@@ -1,37 +1,24 @@
-// A block's writes: a block made, its text and kind changed, its note and its
-// task state set, and a text edit marked (docs/plans/split-blocks.md, seam 14).
+// A block's writes: a block made, its text and kind changed, its note set, and
+// a text edit marked (docs/plans/split-blocks.md, seam 14). Its checkbox is
+// set in `task-state.ts`.
 
 import { randomUUID } from 'node:crypto'
 import { statement } from '../db/statements.js'
 import { touchOwnersOfOwnValue } from './field-edited.js'
 import { pluckGet, rawAll } from './sql-rows.js'
 import { resolveTagForTemplateBlock, syncTagTemplate, ensureTagContainer } from './tag-blocks.js'
-import {
-  ANCHOR_BLOCK_IDS,
-  newBlockId,
-  CODE_KIND,
-  FORMULA_KIND,
-  canonicalTagName,
-  type TaskState,
-  type TaskStateChange,
-  type BlockWithPlacement,
-  type ContentKind,
-  type Block,
-  now as clockNow,
-} from '@aleph/shared'
+import { newBlockId, CODE_KIND, FORMULA_KIND, canonicalTagName, type BlockWithPlacement, type ContentKind, type Block, now as clockNow } from '@aleph/shared'
 import { normalizeNote, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, FIELDS_KIND } from '@aleph/org'
 import { takeDeferredLabels, deferLabels, keepRelabelReceipt, relabelRename } from './labels.js'
 import { AppError, builtSql, withBuilt, type Ctx } from './context.js'
 import { canonicalizeContentLinks, soleLinkTarget } from './canonical.js'
-import { isSchemaBlock } from './schema-blocks.js'
 import { isCalendarBlock, assertNotIntoCalendar } from './calendar-blocks.js'
-import { repeatTask } from './task-repeat.js'
 import { assertNotIntoLibrary, reconcileLibraryFiling } from './library-filing.js'
 import { assertDefinitionNameFree, assertNameFreeOnHolders, ensureDefinitionRow } from './properties-anchor.js'
 import { neighbourPosition, positionAfterLast } from './positions.js'
 import { routeUnderTag } from './tag-routing.js'
 import { ensureTagColors } from './tag-colors.js'
-import { writeBox, applyBoxToFields, syncBoxesFromValueBlock } from './tag-tasks.js'
+import { syncBoxesFromValueBlock } from './tag-tasks.js'
 import { storedFormulaText, storedRowText } from './formula-text.js'
 import { isBuilding, typedAsKept } from './built-rows.js'
 
@@ -60,56 +47,6 @@ export function setBlockNote(
   db.prepare('UPDATE blocks SET note = ?, updated_at = ? WHERE id = ?').run(normalized, at ?? clockNow(), id)
   ctx.requestOrgSync()
   return normalized
-}
-
-/** Only content with a place in the outline can be a task. */
-function assertCanBeTask(ctx: Ctx, id: string, kind: string | null, placeCount: number): void {
-  const { db } = ctx
-  if (ANCHOR_BLOCK_IDS.has(id) || isCalendarBlock(db, id) || isSchemaBlock(db, id)) {
-    throw AppError.invalidInput('only content can be a task')
-  }
-  if (kind !== null && kind !== '') throw AppError.invalidInput(`a ${kind} block cannot be a task`)
-  if (placeCount === 0) throw AppError.invalidInput('a block with no place in the outline cannot be a task')
-}
-
-/**
- * Give a block a checkbox, tick or untick it, or take it off (`null`) (O8,
- * docs/plans/o8-task-blocks.md). Only content can be a task: anchors, the
- * calendar's years, months and days, schema blocks, search nodes, option
- * containers, and a block with no place in the outline (a value's block,
- * whose text lives on a drawer line) are refused. Returns the parents the
- * block sits under, whose counts of finished tasks just changed.
- */
-export function setTaskState(
-  ctx: Ctx,
-  id: string,
-  state: TaskState | null,
-  /** The time the window ticked it, a tick at the key (P4). */
-  at?: number,
-): TaskStateChange {
-  const { db } = ctx
-  if (state !== null && state !== 'todo' && state !== 'done') {
-    throw AppError.invalidInput(`unknown task state: ${String(state)}`)
-  }
-  const row = db.prepare('SELECT kind FROM blocks WHERE id = ?').get(id) as { kind: string | null } | undefined
-  if (row === undefined) throw AppError.notFound(id)
-  const parents = db.prepare('SELECT DISTINCT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL').pluck().all(id) as string[]
-  if (state !== null) assertCanBeTask(ctx, id, row.kind, parents.length)
-  const now = at ?? clockNow()
-  const before = (db.prepare('SELECT task_state FROM blocks WHERE id = ?').pluck().get(id) as TaskState | null) ?? null
-  // A tick on a repeating task moves its dates on and leaves it to do, as
-  // Emacs does (docs/plans/datetime.md, DT3): the box and its fields stay.
-  const repeat = state === 'done' && before === 'todo' ? repeatTask(db, id, now) : null
-  if (repeat !== null) {
-    ctx.requestOrgSync()
-    return { parents, fields: [], repeat }
-  }
-  writeBox(db, id, state, now)
-  // A tick or an untick sets the fields a tag maps the box onto (T9);
-  // taking the box off sets none.
-  const fields = state !== null && state !== before ? applyBoxToFields(db, id, state, now) : []
-  ctx.requestOrgSync()
-  return { parents, fields, repeat: null }
 }
 
 /**

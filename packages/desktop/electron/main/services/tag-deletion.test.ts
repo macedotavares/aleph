@@ -27,7 +27,6 @@ import {
   removeTagFromBlocks,
   removeTagFromBlocksSteps,
 } from './tag-edits.js'
-import { setTaskState } from './block-edits.js'
 import { addTagProperty } from './tag-schema.js'
 import { getBlockProperties, removePropertyValue } from './block-properties.js'
 import { takeValueBack } from './value-removal.js'
@@ -43,6 +42,7 @@ import { emptyTrash } from './trash-view.js'
 import { restoreBlock } from './trash.js'
 import { everyTable, fixClockAndDrawBytes } from '../../../test-support/twin-writes.js'
 import { WriteLine } from './write-line.js'
+import { setTaskState } from './task-state.js'
 
 // The ids a write makes are drawn in the same order on a twin: one counter
 // behind both makers, set to the same number before each of the runs held equal.

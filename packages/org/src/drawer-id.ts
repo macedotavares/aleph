@@ -3,7 +3,7 @@
 // (`sections.ts`, `merge.ts`, `version-page.ts`).
 
 export const DRAWER_ID = /^\s*:ID:\s+(\S+)\s*$/iu
-const PLANNING = /^(CLOSED|SCHEDULED|DEADLINE): /u
+export const PLANNING = /^(CLOSED|SCHEDULED|DEADLINE): /u
 
 /** A heading's level, or 0 for a line that isn't one. */
 export function headingLevel(line: string): number {

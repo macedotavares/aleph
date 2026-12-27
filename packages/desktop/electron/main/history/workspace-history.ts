@@ -39,7 +39,8 @@
 // session's timer, built in app data and renamed in, since `git bundle
 // create` takes a lock beside its output. A write is skipped when its refs
 // are the month's bundle's already, and while that bundle holds versions
-// the repo couldn't read in: writing over it would lose them.
+// the repo couldn't read in: writing over it would lose them. What waits
+// for a bundle kept online only is `./bundle-record.ts`'s to say (#1421).
 //
 // With other computers in the folder (EA13c, docs/plans/ea13-devices-in-sync.md,
 // §10), one History: the computer that writes the files commits the
@@ -50,7 +51,7 @@
 // computer giving the role up writes its bundle in a child process, and the
 // one taking it reads the folder's copy in a child process while the role
 // waits (E103, docs/plans/e103-role-handover.md): neither holds the process.
-import { copyFileSync, existsSync, mkdirSync, promises as fsp, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, promises as fsp, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { auditScope } from '../audit.js'
 import { dirname, join } from 'node:path'
 import {
@@ -63,8 +64,9 @@ import {
 } from '@aleph/org'
 import { blobId } from '../org-file-state.js'
 import { SETTINGS_DIR } from '../workspace-settings.js'
-import { writeWhole, type FolderChanges, type FolderTexts } from '../workspace-folder.js'
+import { whereFileIs, writeWhole, type FolderChanges, type FolderTexts } from '../workspace-folder.js'
 import { createGit, type Git } from './git.js'
+import { bundleMayBeWritten, bundlesArrived, bundlesWait, newBundles, sameStamp, type BundleRecord } from './bundle-record.js'
 import { parseBatch, runVersionScan, scanVersion, type ScanCall, type ScanFile, type Scanned } from './version-scan.js'
 import type { HistoryEntry, HistoryPort } from '../services/context.js'
 
@@ -100,19 +102,6 @@ export type { HistoryWriter }
 /** The workspace folder's copy of its history: a bundle a month. */
 export function historyBundleDir(workspaceDir: string): string {
   return join(workspaceDir, SETTINGS_DIR, 'history')
-}
-const BUNDLE_NAME = /^\d{4}-\d{2}\.bundle$/u
-
-/** The month bundles in `dir` (`historyBundleDir`), by name, in the order they are read. */
-export function historyBundles(dir: string): string[] {
-  let names: string[]
-  try {
-    names = readdirSync(dir)
-  } catch (err) { // why: a folder with no history copy yet has no bundles; any other failure is printed, since the versions it holds go unread.
-    if ((err as NodeJS.ErrnoException).code !== 'ENOENT') console.error('[history] the folder’s copy of the history could not be listed:', err)
-    return []
-  }
-  return names.filter(name => BUNDLE_NAME.test(name)).sort()
 }
 
 /** The bundle a write at `ms` builds: its month's, in `zone`. */
@@ -229,16 +218,6 @@ interface Waiting {
   plan?: (textDir: string) => Generator<PlanStep, Committed | null, string>
 }
 
-/** A month's bundle as this session last read it in or wrote it. */
-interface Bundled {
-  /** Its refs, a `<commit> <ref>` line each, sorted. */
-  refs: string
-  /** Its file's size and time: another Mac's write changes it. */
-  stamp: string
-  /** Whether the repo holds its versions: a bundle read in or written. */
-  read: boolean
-}
-
 /**
  * A version's first line, a whole sentence per case (docs/plans/copy-rewrite.md):
  * how many nodes changed, and where the change came from when it wasn't Aleph.
@@ -294,7 +273,9 @@ export class WorkspaceHistory implements HistoryPort {
   private pendingSince: number | null = null
   private closed = false
   /** The folder's bundles as last read in or written, by name; null until they are read in. */
-  private bundled: Map<string, Bundled> | null = null
+  private bundled: BundleRecord | null = null
+  /** A version was given up, since the folder's own have yet to come (`headToFollow`). */
+  private gaveUp = false
   private bundleTimer: NodeJS.Timeout | null = null
   /**
    * A read of the folder's bundles running in the background (EA13c): the
@@ -527,6 +508,13 @@ export class WorkspaceHistory implements HistoryPort {
       })
   }
 
+  /** The session's look at the bundles this computer waits for (#1421): once one is down, it is read in and the month's written. True when a version was given up meanwhile, which the session asks for again. */
+  arrived(): boolean {
+    if (this.closed || this.opts.bundles === undefined || !bundlesArrived(this.opts.bundles, this.bundled)) return false
+    this.bundle()
+    return this.gaveUp
+  }
+
   /**
    * The role given up (EA13c, E103): the month's bundle written in a child
    * process, after the commits asked for so far, and moved into the folder
@@ -727,7 +715,8 @@ export class WorkspaceHistory implements HistoryPort {
       '--format=%H%x1f%ct%x1f%B%x1e',
       '--fixed-strings',
       ...blockIds.map(id => `--grep=${id}`),
-      BRANCH,
+      // The one branch there is; none before the first version, where naming it would fail (#1421).
+      '--branches',
     ])
     const entries = parseLog(log)
     const root = await this.rootEntries()
@@ -745,8 +734,11 @@ export class WorkspaceHistory implements HistoryPort {
   private rootPromise: Promise<HistoryEntry[]> | null = null
   private rootEntries(): Promise<HistoryEntry[]> {
     this.rootPromise ??= this.git
-      .run(['log', '--format=%H%x1f%ct%x1f%B%x1e', '--max-parents=0', BRANCH])
-      .then(parseLog)
+      .run(['log', '--format=%H%x1f%ct%x1f%B%x1e', '--max-parents=0', '--branches'])
+      .then(out => {
+        if (out === '') this.rootPromise = null
+        return parseLog(out)
+      })
     return this.rootPromise
   }
 
@@ -793,7 +785,8 @@ export class WorkspaceHistory implements HistoryPort {
    * docs/efficiency-audit.md).
    */
   private *plan(asked: Asked, writer: HistoryWriter, at: number, textDir: string): Generator<PlanStep, Committed | null, string> {
-    const head = (yield branchHead()).trim()
+    const head = yield* this.headToFollow()
+    if (head === null) return null
     let before: Tree = new Map()
     if (head !== '') before = this.head?.commit === head ? this.head.tree : parseTree(yield { args: ['ls-tree', '-r', '-z', head] })
     // The texts this commit writes: each whose blob HEAD lacks.
@@ -878,6 +871,16 @@ export class WorkspaceHistory implements HistoryPort {
     return done
   }
 
+  /** The commit a version follows, '' for the first: a repo with none reads the folder's bundles in before it starts one. Null while one of them is on its way (#1421), since two beginnings never join. */
+  private *headToFollow(): Generator<GitCall, string | null, string> {
+    const head = (yield branchHead()).trim()
+    this.gaveUp = false
+    if (head !== '' || this.opts.bundles === undefined) return head
+    yield* this.readBundles(this.opts.bundles)
+    this.gaveUp = bundlesWait(this.bundled)
+    return this.gaveUp ? null : (yield branchHead()).trim()
+  }
+
   /** The node of each blob read for it, by the blob: a month's year, found from its file. */
   private readonly nodes = new Map<string, string>()
 
@@ -907,21 +910,20 @@ export class WorkspaceHistory implements HistoryPort {
    * Read in the folder's bundles, in name order, each one new to this
    * session or changed since (another Mac's write). One that fails is read
    * again once one before it comes in, which may hold what it needs; until
-   * one is read, it is never written over. Returns whether the branch moved.
+   * one is read, it is never written over. One kept online only is asked for
+   * and left (`bundle-record.ts`). Returns whether the branch moved.
    */
   private *readBundles(dir: string): Generator<GitCall, boolean, string> {
-    const bundled = (this.bundled ??= new Map())
-    const names = historyBundles(dir)
-    for (const name of bundled.keys()) if (!names.includes(name)) bundled.delete(name)
+    const bundled: BundleRecord = (this.bundled ??= new Map())
+    const found = newBundles(dir, bundled)
+    // A repo with no version takes them all together: a month without those before it would be a line of its own.
+    if (found.length > 0 && bundlesWait(bundled) && (yield branchHead()).trim() === '') return false
     let moved = false
     let readIn = false
-    for (const name of names) {
-      const path = join(dir, name)
-      const stamp = stampOf(path)
-      const was = bundled.get(name)
-      if (stamp === null || (was?.stamp === stamp && (was.read || !readIn))) continue
+    for (const { name, stamp } of found) {
+      if (sameStamp(bundled.get(name)?.stamp, stamp) && !readIn) continue
       try {
-        const read = yield* this.readBundle(path)
+        const read = yield* this.readBundle(join(dir, name))
         bundled.set(name, { refs: read.refs, stamp, read: true })
         moved ||= read.moved
         readIn = true
@@ -1009,6 +1011,7 @@ export class WorkspaceHistory implements HistoryPort {
       yield* this.nameBundled()
       return
     }
+    if (!bundleMayBeWritten(dir, bundled, name)) return
     const path = join(dir, name)
     // Left by a write that was stopped before it could let it go.
     rmSync(`${build}.lock`, { force: true })
@@ -1017,8 +1020,8 @@ export class WorkspaceHistory implements HistoryPort {
     try {
       // A background write close overtook leaves close's in place (`drive`
       // stops at the move), and a hand-over whose tenure ended leaves the
-      // next writer's.
-      if (land()) {
+      // next writer's. Nor does one land over a bundle gone online only as it was built.
+      if (land() && bundleMayBeWritten(dir, bundled, name)) {
         yield { move: { from: build, to: path } }
         moved = true
       }
@@ -1026,8 +1029,8 @@ export class WorkspaceHistory implements HistoryPort {
       rmSync(build, { force: true })
     }
     if (!moved) return
-    const stamp = stampOf(path)
-    if (stamp !== null) bundled.set(name, { refs, stamp, read: true })
+    const landed = whereFileIs(path)
+    if (landed.kind === 'here') bundled.set(name, { refs, stamp: landed.stamp, read: true })
     yield* this.nameBundled()
   }
 
@@ -1158,12 +1161,6 @@ function refLines(out: string): string[] {
     .map(line => line.trim())
     .filter(line => line !== '' && !line.endsWith(' HEAD'))
     .sort()
-}
-
-/** A file's size and time, to notice it changed; null when there is none. */
-function stampOf(path: string): string | null {
-  const stat = statSync(path, { throwIfNoEntry: false })
-  return stat === undefined ? null : `${stat.size}:${stat.mtimeMs}`
 }
 
 /**

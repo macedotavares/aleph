@@ -10,12 +10,12 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openDatabase } from '../db/index.js'
-import { setTaskState } from '../services/block-edits.js'
 import { getBlock } from '../services/block-reads.js'
 import type { Ctx } from '../services/context.js'
 import { loadWorkspace } from './load.js'
 import { serializeWorkspace } from './sync.js'
 import { reserialize, withoutPropertyDrawers } from './test-support.js'
+import { setTaskState } from '../services/task-state.js'
 
 const STAMP = '[2026-09-28 Mon 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`

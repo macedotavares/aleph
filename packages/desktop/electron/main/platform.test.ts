@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { WINDOW_CONTROLS_HEIGHT, claudeDesktopFolder, windowControls, windowsClaudeFolder } from './platform.js'
+import { WINDOW_CONTROLS_HEIGHT, bundledGit, claudeDesktopFolder, windowControls, windowsClaudeFolder } from './platform.js'
 
 describe('windowControls', () => {
   it('asks for none on the Mac, whose traffic lights stay', () => {
@@ -272,6 +272,21 @@ describe('files whose bytes a sync service keeps online only (#1399)', () => {
     other.downloadByReading('/w/a.org')
     expect(other.spawn).not.toHaveBeenCalled()
   })
+
+  it('says a download’s read has ended once it has, to whoever listens still (#1421)', async () => {
+    const mac = await loadOn('darwin')
+    const heard = vi.fn()
+    const stop = mac.onDownloaded(heard)
+    mac.downloadByReading('/w/a.org')
+    expect(heard).not.toHaveBeenCalled()
+    mac.children[0]?.listeners.get('close')?.()
+    expect(heard).toHaveBeenCalledOnce()
+    stop()
+    // The file is free to be read again by the time it is told, so a second read starts.
+    mac.downloadByReading('/w/a.org')
+    mac.children[1]?.listeners.get('close')?.()
+    expect(heard).toHaveBeenCalledOnce()
+  })
 })
 
 // Where Aleph looks for Claude Desktop's settings (docs/plans/claude-desktop-setup.md):
@@ -306,5 +321,21 @@ describe('Claude Desktop’s settings folder', () => {
     } finally {
       rmSync(root, { recursive: true, force: true })
     }
+  })
+})
+
+describe('the git the history runs on', () => {
+  const at = (packaged: boolean) => ({ packaged, resourcesPath: '/r/resources', appPath: '/a/app' })
+
+  it('is the bundle’s own copy in the packaged app, git.exe on Windows', () => {
+    expect(bundledGit('darwin', at(true))).toBe(join('/r/resources', 'git', 'bin', 'git'))
+    expect(bundledGit('linux', at(true))).toBe(join('/r/resources', 'git', 'bin', 'git'))
+    expect(bundledGit('win32', at(true))).toBe(join('/r/resources', 'git', 'bin', 'git.exe'))
+  })
+
+  it('is dugite’s download in development, MinGit’s real git.exe on Windows', () => {
+    expect(bundledGit('darwin', at(false))).toBe(join('/a/app', 'node_modules', 'dugite', 'git', 'bin', 'git'))
+    expect(bundledGit('linux', at(false))).toBe(join('/a/app', 'node_modules', 'dugite', 'git', 'bin', 'git'))
+    expect(bundledGit('win32', at(false))).toBe(join('/a/app', 'node_modules', 'dugite', 'git', 'mingw64', 'bin', 'git.exe'))
   })
 })

@@ -15,6 +15,11 @@
 // service keeps online only is found before a read (#1399,
 // `withOnlineOnly`).
 //
+// One reader for the rest (#1421, docs/plans/files-kept-online-only.md):
+// whoever reads another file of the workspace's asks `whereFileIs`, or reads
+// through `readFolderFile`, so no process of Aleph's downloads a file by
+// reading it, and none takes a file kept online only for a missing one.
+//
 // A write lands each new text by a rename. The text is written first in
 // app data, on the same disk, so nothing temporary sits in the synced
 // folder; a write of several files writes the list of its renames there
@@ -28,7 +33,7 @@
 
 import { closeSync, copyFileSync, existsSync, fstatSync, mkdirSync, openSync, readSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs'
 import { isUtf8 } from 'node:buffer'
-import { mkdir, open } from 'node:fs/promises'
+import { mkdir, open, readFile } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { CALENDAR_DIR, HOME_FILE, LIBRARY_DIR, splitWrittenMark, splitWrittenMarkBytes, writtenMarkLine } from '@aleph/org'
 import { ONLINE_ONLY_CODE, SYNC_PLACEHOLDERS, placeholderByCode, placeholderOfEntry, present, now as clockNow } from '@aleph/shared'
@@ -189,37 +194,6 @@ function listPlace(dir: string, place: string, out: FolderListing): void {
   for (const { path, code } of placeholders) if (!out.files.has(path) && !out.unread.has(path)) out.unread.set(path, code)
 }
 
-/** How often a rebuild that waits for iCloud lists the folder again (#1363). */
-const CLOUD_POLL_MS = 500
-
-/**
- * `listing`, once iCloud has downloaded the files it keeps online only
- * (#1363): each one `only` passes is asked for (`askCloudForFile`), then the
- * folder is listed again every `CLOUD_POLL_MS` until none is left or `ms`
- * is out, holding the process. With `ms` 0 it asks, and returns the listing
- * as it was. The open job's rebuild waits; a rebuild elsewhere asks and
- * refuses (`wholeListing`). Only a service Aleph can ask is asked and waited
- * for: a file Nextcloud or ownCloud keeps is left in the listing's unread,
- * with no wait (#1942).
- */
-export function waitForCloud(dir: string, listing: FolderListing, ms: number, only: (path: string) => boolean): FolderListing {
-  const cloudOnly = (l: FolderListing): string[] =>
-    [...l.unread].filter(([key, code]) => placeholderByCode(code)?.asks === true && only(key)).map(([key]) => key)
-  const asked = cloudOnly(listing)
-  if (asked.length === 0) return listing
-  for (const path of asked) askCloudForFile(join(dir, path))
-  const waits = ms > 0 ? ` and waits up to ${String(Math.round(ms / 1000))} s` : ''
-  console.warn(`[org] iCloud keeps ${asked.join(', ')} online only; Aleph asked for ${asked.length === 1 ? 'it' : 'them'}${waits}`)
-  const until = clockNow() + ms
-  let now = listing
-  while (clockNow() < until) {
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, CLOUD_POLL_MS)
-    now = listOrgFiles(dir)
-    if (cloudOnly(now).length === 0) break
-  }
-  return now
-}
-
 /** How often a file kept online only that a reader meets is asked for again (#1400): once a minute at most. */
 const ASK_AGAIN_MS = 60_000
 /** When each file kept online only was last asked for at a read, by its path. */
@@ -293,16 +267,102 @@ function onlineOnlyAt(file: string, stamp: OrgFileStamp): boolean {
   return online
 }
 
-/** Whether a read of `file` now would download its bytes from a sync service (#1399): a reader of one file asks this before it reads. */
-export function onlineOnlyFile(file: string): boolean {
+/**
+ * Where a file of the workspace's stands, told without reading it (#1421):
+ * here; away, kept online only by a sync service, with its code (`stamp` null
+ * under a placeholder); missing; or one whose size and time won't read.
+ * `asRecorded`: its size and time are the record's, so nothing needs its
+ * bytes, and nobody asked whether they are online only.
+ */
+export type FilePlace =
+  | { kind: 'here'; stamp: OrgFileStamp; asRecorded?: true }
+  | { kind: 'away'; code: string; stamp: OrgFileStamp | null }
+  | { kind: 'missing' }
+  | { kind: 'unreadable'; error: unknown }
+
+type NotHere = Exclude<FilePlace, { kind: 'here' }>
+
+/**
+ * Where `file` stands: one `stat`, compared with `record` first, since only a
+ * file that isn't as recorded is worth asking the system about, a process a
+ * file on the Mac (`onlineOnlyAt`). A caller that reads the bytes whatever
+ * the record says passes none.
+ */
+export function whereFileIs(file: string, record: OrgFileStamp | null = null): FilePlace {
   let stat
   try {
     stat = statSync(file, { throwIfNoEntry: false })
-  } catch {
-    // why: a file whose size won't read is read as any file is, and its read reports what fails.
-    return false
+  } catch (error) {
+    // why: the failure is the answer, 'unreadable' with its error, which each caller handles by its kind.
+    return { kind: 'unreadable', error }
   }
-  return stat?.isFile() === true && onlineOnlyAt(file, stampOf(stat))
+  if (stat === undefined) return withoutFile(file)
+  if (!stat.isFile()) return { kind: 'unreadable', error: Object.assign(new Error(`EISDIR: ${file} is no file`), { code: 'EISDIR' }) }
+  const stamp = stampOf(stat)
+  if (record?.size === stamp.size && record.mtimeMs === stamp.mtimeMs) return { kind: 'here', stamp, asRecorded: true }
+  return onlineOnlyAt(file, stamp) ? { kind: 'away', code: ONLINE_ONLY_CODE, stamp } : { kind: 'here', stamp }
+}
+
+/** Where a file the folder doesn't hold stands: away under a sync service's placeholder, else missing. */
+function withoutFile(file: string): NotHere {
+  const code = placeholderAt(file)
+  return code === null ? { kind: 'missing' } : { kind: 'away', code, stamp: null }
+}
+
+/** What a read of a file of the workspace's gives (`readFolderFile`): its bytes, or why there are none. */
+export type FileRead = { kind: 'read'; bytes: Buffer; stamp: OrgFileStamp } | NotHere
+
+/** `file` read, unless it is kept online only: such a file is asked for (`askAway`) and left unread, so no read here downloads it (#1421). */
+export function readFolderFile(file: string): FileRead {
+  const place = whereFileIs(file)
+  if (place.kind !== 'here') return leftUnread(file, place)
+  try {
+    return { kind: 'read', bytes: readFileSync(file), stamp: place.stamp }
+  } catch (error) {
+    // why: the failure is the answer, which each caller handles by its kind.
+    return failedRead(file, error)
+  }
+}
+
+/** The same, its bytes read through the thread pool. */
+export async function readFolderFileAsync(file: string): Promise<FileRead> {
+  const place = whereFileIs(file)
+  if (place.kind !== 'here') return leftUnread(file, place)
+  try {
+    return { kind: 'read', bytes: await readFile(file), stamp: place.stamp }
+  } catch (error) {
+    // why: the failure is the answer, which each caller handles by its kind.
+    return failedRead(file, error)
+  }
+}
+
+/** A file no reader reads: one kept online only is asked for. */
+function leftUnread(file: string, place: NotHere): NotHere {
+  if (place.kind === 'away') askAway(file, place.code)
+  return place
+}
+
+/** A read that failed: one gone since its `stat` may have gone under a placeholder. */
+function failedRead(file: string, error: unknown): NotHere {
+  if ((error as NodeJS.ErrnoException).code !== 'ENOENT') return { kind: 'unreadable', error }
+  return leftUnread(file, withoutFile(file))
+}
+
+/**
+ * Whether a sync service's placeholder stands in `file`'s place (#1421),
+ * which is asked for then: a writer of a file Aleph can make again from the
+ * index writes nothing beside it.
+ */
+export function underPlaceholder(file: string): boolean {
+  const code = existsSync(file) ? null : placeholderAt(file)
+  if (code !== null) askAway(file, code)
+  return code !== null
+}
+
+/** Whether a read of `file` now would download its bytes from a sync service (#1399): the devices' folder asks this before it reads (`document/folder.ts`). */
+export function onlineOnlyFile(file: string): boolean {
+  const place = whereFileIs(file)
+  return place.kind === 'away' && place.code === ONLINE_ONLY_CODE
 }
 
 /**
@@ -798,12 +858,16 @@ export class LastWritten {
     return existsSync(join(this.root, path))
   }
 
-  /** A copy of the folder's file at `path`, as it stands, without its written mark: one Aleph wrote, unchanged since. Unmarked. */
-  copyFrom(dir: string, path: string): void {
+  /** A copy of the folder's file at `path`, as it stands, without its written mark: one Aleph wrote, unchanged since. Unmarked. False, with none made, while the file is kept online only: it is asked for, and the next open copies it (#1420). */
+  copyFrom(dir: string, path: string): boolean {
+    const read = readFolderFile(join(dir, path))
+    if (read.kind === 'away') return false
+    if (read.kind !== 'read') throw read.kind === 'unreadable' ? read.error : new Error(`${path} is gone from ${dir}`)
     this.unmark([path])
     const at = join(this.root, path)
     mkdirSync(dirname(at), { recursive: true })
-    writeFileSync(at, splitWrittenMarkBytes(readFileSync(join(dir, path))).body)
+    writeFileSync(at, splitWrittenMarkBytes(read.bytes).body)
+    return true
   }
 
   /** Keep `files` alone: every other copy goes, and every mark. */

@@ -89,8 +89,12 @@ function hostHere(runs: Array<(job: WorkspaceJob, progress: (p: JobProgress) => 
             ); return
           }
           try {
-            if (job.kind === 'open') settle({ ok: true, opened: runOpenJob(job, p => onProgress?.(p)) })
-            else if (job.kind === 'take') {
+            if (job.kind === 'open') {
+              runOpenJob(job, p => onProgress?.(p)).then(
+                (opened) => { settle({ ok: true, opened }) },
+                (err: unknown) => { settle({ ok: false, error: err instanceof Error ? err.message : String(err) }) },
+              )
+            } else if (job.kind === 'take') {
               const run = job.rejoin === undefined ? runTakeImport : runRejoinImport
               settle({
                 ok: true,

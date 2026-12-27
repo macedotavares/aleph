@@ -20,7 +20,7 @@ import { splitWrittenMark, writtenMarkLine } from '@aleph/org'
 import { blobId, readOrgFileState } from './org-file-state.js'
 import { serializeWorkspace } from './org-sync/sync.js'
 import { readFolderText, writeFolderText } from './org-sync/test-support.js'
-import { updateBlock } from './services/block-edits.js'
+import { createBlock, updateBlock } from './services/block-edits.js'
 import { restoreBlock, trashBlock } from './services/trash.js'
 import { openDatabase } from './db/index.js'
 import { loadFiles } from './org-sync/load-files.js'
@@ -598,5 +598,184 @@ describe('the written mark', () => {
     await until(() => heard.length > 0)
     expect(heard[0]).toMatchObject({ changed: [OTHER] })
     expect(contentOf(s, OTHER)).toBe('Edited in another editor')
+  })
+})
+
+// Backlog #2085: a row typed in another app with no id, which Aleph has read and given an id, typed on there before
+// the save that writes the id lands. Every save's bytes go through the thread pool, so the reload's save is on its
+// way when the windows hear the reload; the second edit comes in that tick, the save finds the file changed as it
+// lands, writes nothing, and the reload that follows merges the file with what Aleph holds.
+describe('a row typed outside and typed on before Aleph’s save writes its id (backlog #2085)', () => {
+  async function typedOnBeforeTheSave(to: string, done: (text: string) => boolean): Promise<{ s: WorkspaceSession; given: string; idless: boolean }> {
+    process.env['ALEPH_SAVE_POOL_BYTES'] = '0'
+    const s = await started()
+    let given: string | undefined
+    let idless = false
+    onHeard = () => {
+      if (given !== undefined) return
+      given = ctxOf(s).db.prepare("SELECT id FROM blocks WHERE content = 'Buy mil'").pluck().get() as string | undefined
+      // The file still holds the row with no id: the save that writes it is on its way.
+      idless = /^\* Buy mil\n(?!:PROPERTIES:)/m.test(readFileSync(org, 'utf8'))
+      editOutside('* Buy mil\n', to)
+    }
+    appendFileSync(org, '* Buy mil\n')
+    await until(() => heard.length >= 2 && readOrgFileState(ctxOf(s).db)?.dirty === false && done(readFileSync(org, 'utf8')), 10_000)
+    return { s, given: present(given), idless }
+  }
+
+  it('a row renamed there stays one row, with the new words', async () => {
+    const { s, idless } = await typedOnBeforeTheSave('* Buy milk\n', text => /^\* Buy milk\n:PROPERTIES:\n:ID: /m.test(text))
+    expect(idless).toBe(true)
+    expect(contentsOf(s).filter(c => c.startsWith('Buy'))).toEqual(['Buy milk'])
+    expect(heard.every(h => h.conflicts === 0)).toBe(true)
+    expect(serializeWorkspace(ctxOf(s).db)).toBe(readFolderText(folder))
+  })
+
+  it('a note added there stays on one row, which keeps the id Aleph gave it', async () => {
+    const { s, given, idless } = await typedOnBeforeTheSave('* Buy mil\nThe oat one.\n', text => text.includes('The oat one.'))
+    expect(idless).toBe(true)
+    expect(contentsOf(s).filter(c => c.startsWith('Buy'))).toEqual(['Buy mil'])
+    expect(readFileSync(org, 'utf8')).toContain(`* Buy mil\n:PROPERTIES:\n:ID: ${given}\n`)
+    expect(serializeWorkspace(ctxOf(s).db)).toBe(readFolderText(folder))
+  })
+})
+
+// Backlog #2080. A heading one side takes away while the other writes under it, in the same second: the merge by
+// heading brings it back whole, where it stood. Before, a line another app added under a row Aleph had just sent to
+// the Trash loaded with no place, so it was in neither home.org nor the trash file, and so did the rows that went to
+// the Trash with a row whose text another app changed.
+describe('a heading one side takes away while the other writes under it (backlog #2080)', () => {
+  const HOME = '00000000-0000-0000-0000-000000000008'
+  const PLANKS = 'aa000000-0000-4000-a000-000000000003'
+  const SCREWS = 'aa000000-0000-4000-a000-000000000004'
+  /** NOTE and OTHER as in ORG, with two rows under NOTE. */
+  const WITH_ROWS = ORG.replace(drawer(NOTE), `${drawer(NOTE)}**** Buy the planks\n${drawer(PLANKS)}**** Count the screws\n${drawer(SCREWS)}`)
+  const trashFile = () => join(folder, '.aleph', TRASH_FILE)
+  const trashText = () => (existsSync(trashFile()) ? readFileSync(trashFile(), 'utf8') : '')
+  const trashed = (s: WorkspaceSession) => ctxOf(s).db.prepare('SELECT block_id FROM trash').pluck().all() as string[]
+  const rowsUnder = (s: WorkspaceSession, parent: string) =>
+    ctxOf(s)
+      .db.prepare('SELECT b.content FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ? ORDER BY p.position')
+      .pluck()
+      .all(parent) as string[]
+  /** Lines another editor puts right after the drawer of `id`. */
+  const writeUnder = (id: string, lines: string) => {
+    const text = readFileSync(org, 'utf8')
+    const end = text.indexOf(':END:\n', text.indexOf(`:ID: ${id}`)) + ':END:\n'.length
+    writeFileSync(org, text.slice(0, end) + lines + text.slice(end))
+  }
+  /** Another editor deletes NOTE's heading with everything under it. */
+  const deleteNoteOutside = () => {
+    const text = readFileSync(org, 'utf8')
+    writeFileSync(org, text.slice(0, text.indexOf('* A note worth keeping')) + text.slice(text.indexOf('* Another note')))
+  }
+  /** The save after the reload has landed once the folder holds what the index renders. */
+  const landed = (s: WorkspaceSession) => until(() => serializeWorkspace(ctxOf(s).db) === readFolderText(folder))
+  /** Where NOTE and its rows stand: in the index, in home.org, in the Trash and in the trash file. */
+  const standing = (s: WorkspaceSession) => ({
+    underNote: rowsUnder(s, NOTE),
+    underHome: rowsUnder(s, HOME),
+    blocks: contentsOf(s)
+      .filter((c) => /^(A note worth|Buy the|Count the|Added in|Typed in)/.test(c))
+      .sort(),
+    trash: trashed(s),
+    trashFile: trashText().match(/^:ID: aa000000.*$/gm) ?? [],
+    homeOrg: readFileSync(org, 'utf8').match(/^\*+ .*$/gm),
+  })
+  /** NOTE back where it stood, holding `rows`, each once and none of them in the Trash. */
+  const back = (rows: string[]) => ({
+    underNote: rows,
+    underHome: ['A note worth keeping', 'Another note'],
+    blocks: ['A note worth keeping', ...rows].sort(),
+    trash: [],
+    trashFile: [],
+    homeOrg: ['* A note worth keeping', ...rows.map((r) => `** ${r}`), '* Another note'],
+  })
+
+  it('a line another app adds under a row Aleph trashes in the same second brings the row back holding it, where it stood', async () => {
+    const s = await started()
+    trashBlock(ctxOf(s), NOTE)
+    writeUnder(NOTE, '** Added in another editor\n')
+    await until(() => heard.length > 0)
+    await landed(s)
+    expect(standing(s)).toEqual(back(['Added in another editor']))
+  })
+
+  it('a note another app adds to a row Aleph trashes in the same second brings the row back where it stood', async () => {
+    const s = await started()
+    trashBlock(ctxOf(s), NOTE)
+    writeUnder(NOTE, 'A note line from another editor\n')
+    await until(() => heard.length > 0)
+    await landed(s)
+    expect(ctxOf(s).db.prepare('SELECT note FROM blocks WHERE id = ?').pluck().get(NOTE)).toBe('A note line from another editor')
+    expect(standing(s)).toEqual(back([]))
+  })
+
+  it('a row typed in Aleph under a heading another app deletes in the same second keeps the heading', async () => {
+    const s = await started()
+    createBlock(ctxOf(s), 'Typed in Aleph under it', null, NOTE, 'a0')
+    deleteNoteOutside()
+    await until(() => heard.length > 0)
+    await landed(s)
+    expect(standing(s)).toEqual(back(['Typed in Aleph under it']))
+  })
+
+  it('at quit, the merge brings the trashed row back holding the line, and the next open keeps it out of the Trash', async () => {
+    // The quit comes before the watcher's quiet stretch.
+    const s = start()
+    trashBlock(ctxOf(s), NOTE)
+    writeUnder(NOTE, '** Added in another editor\n')
+    s.close()
+    session = null
+    const again = start()
+    expect(trashed(again), 'the Trash').not.toContain(NOTE)
+    await until(() => !trashText().includes(`:ID: ${NOTE}`))
+    await landed(again)
+    expect(standing(again)).toEqual(back(['Added in another editor']))
+  })
+
+  it('a row added outside brings back the two rows that went to the Trash with their heading', async () => {
+    writeFolderText(folder, WITH_ROWS)
+    const s = await started()
+    trashBlock(ctxOf(s), NOTE)
+    writeUnder(SCREWS, '** Added in another editor\n')
+    await until(() => heard.length > 0)
+    await landed(s)
+    expect(standing(s)).toEqual(back(['Buy the planks', 'Count the screws', 'Added in another editor']))
+  })
+
+  it('a note line added outside brings back the two rows that went to the Trash with their heading', async () => {
+    writeFolderText(folder, WITH_ROWS)
+    const s = await started()
+    trashBlock(ctxOf(s), NOTE)
+    writeUnder(NOTE, 'A note line from another editor\n')
+    await until(() => heard.length > 0)
+    await landed(s)
+    expect(ctxOf(s).db.prepare('SELECT note FROM blocks WHERE id = ?').pluck().get(NOTE)).toBe('A note line from another editor')
+    expect(standing(s)).toEqual(back(['Buy the planks', 'Count the screws']))
+  })
+
+  it('a row typed in Aleph brings back the two rows deleted in an editor with their heading', async () => {
+    writeFolderText(folder, WITH_ROWS)
+    const s = await started()
+    createBlock(ctxOf(s), 'Typed in Aleph under it', null, NOTE, 'zz')
+    deleteNoteOutside()
+    await until(() => heard.length > 0)
+    await landed(s)
+    expect(standing(s)).toEqual(back(['Buy the planks', 'Count the screws', 'Typed in Aleph under it']))
+  })
+
+  it('at quit, the merge brings back the two rows with their heading, and the next open keeps them out of the Trash', async () => {
+    writeFolderText(folder, WITH_ROWS)
+    const s = start()
+    trashBlock(ctxOf(s), NOTE)
+    writeUnder(SCREWS, '** Added in another editor\n')
+    s.close()
+    session = null
+    const again = start()
+    expect(trashed(again), 'the Trash').not.toContain(NOTE)
+    await until(() => !trashText().includes(`:ID: ${NOTE}`))
+    await landed(again)
+    expect(standing(again)).toEqual(back(['Buy the planks', 'Count the screws', 'Added in another editor']))
   })
 })

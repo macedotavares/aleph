@@ -101,9 +101,9 @@ export function takeValuesBack(ctx: Ctx, valueIds: readonly string[]): void {
  * The rule a removed value's node goes by, once the value is gone: to the
  * Trash when nothing else holds it and it holds something, filed in the
  * Library as it goes, its trash row naming the row and field it left. True
- * when it went.
+ * when it went. A tick's goes by it too (`task-state.ts`).
  */
-function trashLeftNode(ctx: Ctx, node: string, from: TrashValueFrom | null): boolean {
+export function trashLeftNode(ctx: Ctx, node: string, from: TrashValueFrom | null): boolean {
   if (!livesNowhere(ctx, node) || !holdsAnything(ctx, node)) return false
   fileInLibrary(ctx.db, node)
   trashBlock(ctx, node)

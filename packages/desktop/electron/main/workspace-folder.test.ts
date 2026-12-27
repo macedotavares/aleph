@@ -21,10 +21,13 @@ import {
   listWholeFolder,
   placeholderAt,
   placeholderPaths,
+  readFolderFile,
+  readFolderFileAsync,
   readOrgTexts,
   recordOf,
   stageTextsSync,
   stamped,
+  whereFileIs,
   withOnlineOnly,
   type FileMark,
 } from './workspace-folder.js'
@@ -40,6 +43,9 @@ vi.mock('node:fs', async (original) =>
   (await import('../../test-support/dataless-files.js')).withDataless(
     (await import('../../test-support/unreadable-files.js')).withUnreadable(await original<typeof import('node:fs')>()),
   ),
+)
+vi.mock('node:fs/promises', async (original) =>
+  (await import('../../test-support/dataless-files.js')).withDatalessPromises(await original<typeof import('node:fs/promises')>()),
 )
 vi.mock('./platform.js', async (original) => ({
   ...(await original<typeof import('./platform.js')>()),
@@ -570,5 +576,68 @@ describe('a file whose bytes a sync service keeps online only (#1399)', () => {
     )
     expect(askCloudForFile).toHaveBeenCalledExactlyOnceWith(a)
     expect(downloadByReading).toHaveBeenCalledExactlyOnceWith(b, c)
+  })
+})
+
+describe('the reader of the workspace’s other files (#1421)', () => {
+  const file = () => join(dir, 'a.json')
+  /** `a.json` written, and its size and time. */
+  function written(text = 'a made-up line') {
+    writeFileSync(file(), text)
+    const { size, mtimeMs } = statSync(file())
+    return { size, mtimeMs }
+  }
+
+  it('says where a file stands: here, away, missing, or one whose size and time won’t read', () => {
+    expect(whereFileIs(file())).toEqual({ kind: 'missing' })
+    const stamp = written()
+    expect(whereFileIs(file())).toEqual({ kind: 'here', stamp })
+    refuseStat(file())
+    expect(whereFileIs(file())).toMatchObject({ kind: 'unreadable', error: { code: 'EIO' } })
+    readEverything()
+    expect(whereFileIs(dir)).toMatchObject({ kind: 'unreadable', error: { code: 'EISDIR' } })
+    makeDataless(file())
+    expect(whereFileIs(file())).toMatchObject({ kind: 'away', code: 'ONLINE_ONLY', stamp: { size: stamp.size } })
+  })
+
+  it.each([
+    ['iCloud', 'CLOUD_ONLY'],
+    ['Nextcloud', 'NEXTCLOUD_ONLY'],
+    ['ownCloud', 'OWNCLOUD_ONLY'],
+  ] as const)('says a file under %s’s placeholder is away, never missing', (service, code) => {
+    written()
+    evict(file(), service)
+    expect(whereFileIs(file())).toEqual({ kind: 'away', code, stamp: null })
+    download(file())
+    expect(whereFileIs(file()).kind).toBe('here')
+  })
+
+  it('compares the record first: a file as recorded asks the system nothing, whether its bytes are here or not', () => {
+    const stamp = written()
+    expect(whereFileIs(file(), stamp)).toEqual({ kind: 'here', stamp, asRecorded: true })
+    makeDataless(file())
+    const { size, mtimeMs } = statSync(file())
+    expect(whereFileIs(file(), { size, mtimeMs })).toMatchObject({ kind: 'here', asRecorded: true })
+    expect(isOnlineOnly).not.toHaveBeenCalled()
+    // One that moved since the record is worth the question.
+    expect(whereFileIs(file(), stamp).kind).toBe('away')
+    expect(isOnlineOnly).toHaveBeenCalledOnce()
+  })
+
+  it('reads the bytes of a file that is here, held for and through the thread pool', async () => {
+    const stamp = written()
+    expect(readFolderFile(file())).toEqual({ kind: 'read', bytes: Buffer.from('a made-up line'), stamp })
+    expect(await readFolderFileAsync(file())).toEqual({ kind: 'read', bytes: Buffer.from('a made-up line'), stamp })
+    refuseReads(file(), 'EIO')
+    expect(readFolderFile(file())).toMatchObject({ kind: 'unreadable', error: { code: 'EIO' } })
+  })
+
+  it('reads none of a file kept online only, and asks for it once', async () => {
+    written()
+    makeDataless(file())
+    expect(readFolderFile(file()).kind).toBe('away')
+    expect((await readFolderFileAsync(file())).kind).toBe('away')
+    expect(downloadReads(file())).toBe(0)
+    expect(downloadByReading).toHaveBeenCalledExactlyOnceWith(file())
   })
 })

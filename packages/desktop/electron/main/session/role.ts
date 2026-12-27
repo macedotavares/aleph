@@ -2,7 +2,6 @@
 // and its taking, and the files the layout leaves out that a sync service made.
 // Split out of workspace-session.ts (code health, CH3 step 4): the code is moved as it was,
 // its shared names read from the open's context (`./context.ts`).
-import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { namedByLayout, splitWrittenMark } from '@aleph/org'
 import { DocumentFolder } from '../document/folder.js'
@@ -10,7 +9,7 @@ import { lineageOf } from '../document/lineage.js'
 import { rejoinedMark } from '../document/rejoined-mark.js'
 import { WriterRole, type RoleHooks } from '../document/role.js'
 import { blobId, readOrgFileRecords, takeAhead } from '../org-file-state.js'
-import { type OrgFileStamp } from '../workspace-folder.js'
+import { readFolderFile, type OrgFileStamp } from '../workspace-folder.js'
 import { readTrashFile } from '../workspace-trash.js'
 import { type SessionOpen, ORG_FLUSH_DEBOUNCE_MS } from './context.js'
 
@@ -237,13 +236,11 @@ export function installRole(s: SessionOpen): void {
       if (namedByLayout(path)) continue
       let known = leftOutBlobs.get(path)
       if (known?.size !== stamp.size || known.mtimeMs !== stamp.mtimeMs) {
-        let blob: string | null = null
-        try {
-          blob = blobId(splitWrittenMark(readFileSync(join(s.folder, path), 'utf8')).body)
-        } catch {
-          // why: a file gone since the listing has no blob, so it counts as left out and the next listing reads it again.
-        }
-        known = { ...stamp, blob }
+        const read = readFolderFile(join(s.folder, path))
+        // Its bytes online only (#1421): asked for, and skipped until they are down, with nobody told of it.
+        if (read.kind === 'away') continue
+        // A file gone since the listing, or one that won't read, has no blob, so it counts as left out.
+        known = { ...stamp, blob: read.kind === 'read' ? blobId(splitWrittenMark(read.bytes.toString('utf8')).body) : null }
         leftOutBlobs.set(path, known)
       }
       const step = copyStep(known.blob)

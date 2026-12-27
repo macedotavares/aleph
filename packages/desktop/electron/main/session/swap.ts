@@ -3,6 +3,7 @@
 // Split out of workspace-session.ts (code health, CH3 step 4): the code is moved as it was,
 // its shared names read from the open's context (`./context.ts`).
 import type { Database } from 'better-sqlite3'
+import { joinFolder } from '@aleph/org'
 import { auditScope } from '../audit.js'
 import { DB_FILENAME, openDatabase, removeIndex } from '../db/index.js'
 import { loadBroadcast } from '../org-sync/load-files.js'
@@ -10,13 +11,15 @@ import { behindNote } from '../services/labels-behind.js'
 import { reloadByHeading } from '../org-sync/reload-plan.js'
 import type { WorkspaceTexts } from '../org-sync/reload-types.js'
 import { OrgWriter } from '../org-sync/org-writer.js'
+import { renderFolder } from '../org-sync/sync.js'
+import { renderTrash } from '../org-sync/trash-render.js'
 import { sendEverything, setChangeSource } from '../ipc/graph-changed.js'
 import { ChangeSets } from '../change-sets.js'
 import { carryLocalState, replaceIndex } from '../open-workspace.js'
-import { droppedBy, heldBy, idsIn } from '../local-state.js'
+import { droppedBy, heldBy } from '../local-state.js'
 import type { Dropped } from '../document/triggers.js'
 import { LOAD_STAMP } from '../org-sync/load-version.js'
-import { holdsBack, readIndexZone, readOrgFileRecords, readOrgFileState, recordOrgFiles } from '../org-file-state.js'
+import { holdsBack, readIndexZone, readOrgFileState, recordOrgFiles } from '../org-file-state.js'
 import { ORG_FLUSH_DEBOUNCE_MS, type SessionOpen } from './context.js'
 import { installBesideIndex } from './copies.js'
 import { nameRebuilt } from './document.js'
@@ -165,19 +168,15 @@ export function installSwap(s: SessionOpen): void {
     let dropped: Dropped
     try {
       const liveId = s.db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id = ?').pluck()
-      const caught = reloadByHeading(
-        fresh,
-        files,
-        { text: s.lastText(), trash: s.heldTrash() },
-        {
-          syncTagTemplate: loadBroadcast,
-          placementId: (blockId, parentId) => liveId.get(blockId, parentId) as string | undefined,
-        },
-      )
+      // To what the kept index holds now, an edit no save could land included (#2076).
+      const caught = reloadByHeading(fresh, files, heldTexts(s), {
+        syncTagTemplate: loadBroadcast,
+        placementId: (blockId, parentId) => liveId.get(blockId, parentId) as string | undefined,
+      })
       if (!caught.ok) throw new Error(caught.reason)
       carryLocalState(fresh, s.db)
-      // What the built index lacks of what the kept one holds goes from the record too (#2031): read while both are open, the session's own days carried first. An index still holding an edit the files lack names only what Aleph's last write held.
-      dropped = droppedBy(fresh, heldBy(s.db), readOrgFileState(s.db)?.dirty === true ? idsIn(s.lastText()) : null)
+      // What the built index lacks of what the kept one holds goes from the record too (#2031): read while both are open, the session's own days carried first. The catch-up read the kept index's own render, so the built index lacks only what that render leaves out (#2076).
+      dropped = droppedBy(fresh, heldBy(s.db))
       fresh.close()
     } catch (err) {
       try {
@@ -214,6 +213,21 @@ export function installSwap(s: SessionOpen): void {
 }
 
 /**
+ * The folder's texts as the kept index holds them, for the swap's catch-up to
+ * read. With nothing unsaved, what Aleph last wrote. With an edit the files
+ * lack, because the save before the swap could not land (another app half way
+ * through a file, a write that failed), the index rendered whole with its
+ * trash file, as the merge at a close renders it (backlog #2076): the built
+ * index then holds what the kept one does, and the save after the swap, or
+ * the reload that merges it with the other app's file, writes it.
+ */
+function heldTexts(s: SessionOpen): WorkspaceTexts {
+  if (!s.dirty && readOrgFileState(s.db)?.dirty !== true) return { text: s.lastText(), trash: s.heldTrash() }
+  const held = renderFolder(s.db)
+  return { text: joinFolder(held.files).text, trash: renderTrash(s.db, held.written).text }
+}
+
+/**
  * The index built behind the window takes the kept one's place: built from
  * what the folder's files hold, it lacks, without the role or with files held
  * back, edits the document holds (`intoIndex`, EA13b). What the kept index
@@ -235,18 +249,25 @@ function swapIn(s: SessionOpen, name: string, intoIndex: boolean, dropped: Dropp
 }
 
 /**
- * The save after the swap, which lands at once and so asks the folder
- * nothing: a file changed outside Aleph since the swap's last read of the
- * folder, as long ago as its catch-up took, is read in by heading first, and
- * the merge saved (LR1, backlog #89). The record names the load first,
- * marked until a save lands, since this one may not: a computer that doesn't
- * write the files records none (#2063), and a write can fail (#2069). A
- * failure is logged and the swap goes on; the edit waits for the next save.
+ * The save after the swap. On the computer that writes the files it goes
+ * where every save goes, through the reload that asks the whole folder first
+ * (`saveOrMerge`): a file changed outside Aleph since the swap's last read,
+ * as long ago as its catch-up took, is read in by heading and the merge saved
+ * (LR1, backlog #89), and one another app is half way through is waited for,
+ * whether or not the index has a record of it (backlog #2083). What the save
+ * would write, the edit held back before the swap or what the new load's
+ * passes changed, may be a file no record names yet. With nothing changed
+ * outside, the save lands at once. A computer that doesn't write the files
+ * holds its save back for the one that does, and asks nothing. The record
+ * names the load first, marked until a save lands, since this one may not: a
+ * computer that doesn't write the files records none (#2063), and a write can
+ * fail (#2069). A failure is logged and the swap goes on; the edit waits for
+ * the next save.
  */
 function saveAfterSwap(s: SessionOpen): void {
   recordOrgFiles(s.db, new Map(), [], { asked: [], left: [] }, s.indexLoad, undefined, false)
   try {
-    if (s.role.writing && s.outsideAmong([...readOrgFileRecords(s.db).keys()]) > 0) {
+    if (s.role.writing) {
       s.dirty = true
       s.saveOrMerge()
     } else {

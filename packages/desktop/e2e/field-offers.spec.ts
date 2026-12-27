@@ -220,6 +220,41 @@ test('the example: a tag typed shows both marks, each click fills its property, 
   }
 })
 
+test('a chip whose offer fills takes it, as its mark does: one undo each, and the caret stays in the text (#2097)', async () => {
+  const ws = await launchWith(SOURCE)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Notebook')
+    const editor = editorOf(page, /^Preparing the/u)
+    await addTag(page, editor, 'meet', 'meeting')
+    const project = chip(page, 'Project')
+    const attendees = chip(page, 'Attendees')
+    await expect(markOf(page, 'Fill Project')).toBeVisible()
+    await expect(project).toHaveAttribute('title', 'Fill Project with Meridian, linked in this node’s text')
+    await expect(attendees).toHaveAttribute('title', 'Fill Attendees with Vera and Otto, linked in this node’s text')
+
+    // A click on the chip's name, beside its mark.
+    await project.click()
+    await expect.poll(() => valuesOf(ws, ROW)).toBe(`:project: ${link(MERIDIAN, 'Meridian')}\n`)
+    expect(await focusedBlock(page), 'the caret stays in the text').toBe(ROW)
+    await attendees.click()
+    await expect
+      .poll(() => valuesOf(ws, ROW))
+      .toBe(`:project: ${link(MERIDIAN, 'Meridian')}\n:attendees: ${link(VERA, 'Vera')}\n:attendees: ${link(OTTO, 'Otto')}\n`)
+    expect(await focusedBlock(page)).toBe(ROW)
+    await expect(page.locator('.field-offer-mark')).toHaveCount(0)
+
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(() => valuesOf(ws, ROW)).toBe(`:project: ${link(MERIDIAN, 'Meridian')}\n`)
+    await expect(markOf(page, 'Fill Attendees')).toBeVisible()
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(() => valuesOf(ws, ROW)).toBe('')
+    await expect(markOf(page, 'Fill Project')).toBeVisible()
+  } finally {
+    await ws.close()
+  }
+})
+
 test('two properties over one tag open the picker, and its first row takes both', async () => {
   const ws = await launchWith(SOURCE)
   try {
@@ -261,21 +296,22 @@ test('a value typed takes the mark away, and clearing it brings the mark back', 
   try {
     const { page } = ws
     await gotoSection(page, 'Notebook')
-    await addTag(page, editorOf(page, /^Preparing the/u), 'meet', 'meeting')
-    await expect(markOf(page, 'Fill Project')).toBeVisible()
-    await openFieldFromTray(page, 'Project')
+    // Organizer's offer is a choice, so its chip opens the field (#2097).
+    await addTag(page, editorOf(page, /^Review with/u), 'revi', 'review')
+    await expect(markOf(page, 'Choose Organizer')).toBeVisible()
+    await openFieldFromTray(page, 'Organizer')
     // In the table now, the mark is on the empty row.
-    const rowMark = page.locator('.property-table-values .field-offer-mark--row[aria-label^="Fill Project"]')
+    const rowMark = page.locator('.property-table-values .field-offer-mark--row[aria-label^="Choose Organizer"]')
     await expect(rowMark).toBeVisible()
-    await page.keyboard.type('Pola')
-    await expect(listRows(page).first()).toHaveText('Polaris')
+    await page.keyboard.type('Ad')
+    await expect(listRows(page).first()).toHaveText('Ada')
     await page.keyboard.press('Enter')
-    await expect.poll(() => valuesOf(ws, ROW)).toBe(`:project: ${link(POLARIS, 'Polaris')}\n`)
-    await expect(markOf(page, 'Fill Project')).toHaveCount(0)
+    await expect.poll(() => valuesOf(ws, REVIEW)).toBe(`:organizer: ${link(ADA, 'Ada')}\n`)
+    await expect(markOf(page, 'Choose Organizer')).toHaveCount(0)
 
     await page.keyboard.press('Backspace')
     await page.keyboard.press('Backspace')
-    await expect.poll(() => valuesOf(ws, ROW)).toBe('')
+    await expect.poll(() => valuesOf(ws, REVIEW)).toBe('')
     await expect(rowMark).toBeVisible()
   } finally {
     await ws.close()
@@ -287,8 +323,9 @@ test('by keyboard, a value’s list starts with the linked nodes, and the next v
   try {
     const { page } = ws
     await gotoSection(page, 'Notebook')
-    await addTag(page, editorOf(page, /^Preparing the/u), 'meet', 'meeting')
-    await expect(markOf(page, 'Fill Attendees')).toBeVisible()
+    // Attendees' offer here is a choice, so its chip opens the field (#2097).
+    await addTag(page, editorOf(page, /^Review with/u), 'revi', 'review')
+    await expect(markOf(page, 'Choose Attendees')).toBeVisible()
     await openFieldFromTray(page, 'Attendees')
     await page.keyboard.press('Enter')
     await expect(listRows(page)).toHaveCount(4)
@@ -297,7 +334,7 @@ test('by keyboard, a value’s list starts with the linked nodes, and the next v
     await page.keyboard.press('ArrowDown')
     await expect(page.locator('.mention-autocomplete-item--selected')).toHaveText('Otto')
     await page.keyboard.press('Enter')
-    await expect.poll(() => valuesOf(ws, ROW)).toBe(`:attendees: ${link(OTTO, 'Otto')}\n`)
+    await expect.poll(() => valuesOf(ws, REVIEW)).toBe(`:attendees: ${link(OTTO, 'Otto')}\n`)
 
     await page.keyboard.press('Enter')
     await expect(listRows(page).first()).toHaveText('Vera')
@@ -337,7 +374,9 @@ for (const theme of THEMES) {
       await shot(page, page.locator('.property-tray'), `chip-hover-${theme}`)
       await page.mouse.move(1, 1)
 
-      await openFieldFromTray(page, 'Project')
+      // Project's chip fills it now (#2097): the row's mark is measured on Organizer's empty row.
+      await addTag(page, editorOf(page, /^Review with/u), 'revi', 'review')
+      await openFieldFromTray(page, 'Organizer')
       await page.keyboard.press('Escape')
       await page.mouse.move(1, 1)
       const onRow = page.locator('.property-table-values .field-offer-mark--row').first()

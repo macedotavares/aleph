@@ -1,5 +1,6 @@
 export * from './types/block.js'
 export * from './types/trash.js'
+export * from './types/task-fields.js'
 export * from './types/row-facts.js'
 export * from './types/reference-parts.js'
 export * from './types/field-offers.js'

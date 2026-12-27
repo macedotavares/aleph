@@ -181,8 +181,13 @@ function hostHere(opts: { fail?: boolean } = {}) {
             if (opts.fail === true) throw new Error('the job failed')
             result = { ok: true, saved: structuredClone(runSaveJob(structuredClone(job))) }
           } else if (job.kind === 'check') result = { ok: true, check: runCheckJob(job) }
-          else if (job.kind === 'open') result = { ok: true, opened: runOpenJob(job, () => {}) }
-          else if (job.kind === 'scan') result = { ok: true, scanned: runVersionScan(job) }
+          else if (job.kind === 'open') {
+            runOpenJob(job, () => {}).then(
+              (opened) => { answer({ ok: true, opened }) },
+              (err: unknown) => { answer({ ok: false, error: err instanceof Error ? err.message : String(err) }) },
+            )
+            return
+          } else if (job.kind === 'scan') result = { ok: true, scanned: runVersionScan(job) }
           else if (job.kind === 'take') result = { ok: true, take: runTakeImport(job, () => {}) }
           else throw new Error(`no ${job.kind} jobs in this test`)
         } catch (err) {

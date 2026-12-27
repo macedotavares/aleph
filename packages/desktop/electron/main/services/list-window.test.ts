@@ -39,7 +39,7 @@ import { DONE, HOME, PERSON, SOURCE, STATUS, DIRECTOR, TODO, seeded, walkOps } f
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { addTag, removeTag } from './tag-edits.js'
-import { createBlock, setTaskState, updateBlock } from './block-edits.js'
+import { createBlock, updateBlock } from './block-edits.js'
 import { addPropertyValue } from './block-properties.js'
 import { updatePropertyDefinition } from './property-definitions.js'
 import { readTaggedWindow } from './tagged-window.js'
@@ -55,6 +55,7 @@ import { getChildren } from './child-rows.js'
 import { trashBlock } from './trash.js'
 import { readTrashWindows } from './trash-view.js'
 import { setBlockView } from './views.js'
+import { setTaskState } from './task-state.js'
 
 let dir: string
 let db: Database

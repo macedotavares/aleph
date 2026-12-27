@@ -13,7 +13,7 @@ function report(message: object): void {
 
 const job = JSON.parse(present(process.argv[2])) as OpenJob
 try {
-  const opened = runOpenJob(job, () => {})
+  const opened = await runOpenJob(job, () => {})
   report({ ok: true, opened })
 } catch (err) {
   report({ ok: false, error: err instanceof Error ? (err.stack ?? err.message) : String(err) })

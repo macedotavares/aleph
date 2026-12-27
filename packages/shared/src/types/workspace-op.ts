@@ -6,6 +6,7 @@
 
 import type { BlockView } from './view.js'
 import type { SearchQuery } from './search.js'
+import type { TaskFieldSnapshot } from './task-fields.js'
 
 /** A field's value: text (an option by its name), or a node by its ref. */
 export type FieldValue = string | { ref: string }
@@ -44,8 +45,12 @@ export type WorkspaceOp =
   | { op: 'unfield'; id: string; field: string; undo?: boolean }
   | { op: 'tick'; id: string; on?: string }
   | { op: 'untick'; id: string }
-  /** A task's state as it was: open, done, or no task. */
-  | { op: 'task'; id: string; state: 'todo' | 'done' | null }
+  /**
+   * A task's state as it was: open, done, or no task. A tick's undo carries
+   * the fields its box set, as it found them (`fields`, backlog #1858); a
+   * step recorded before has none, and its fields follow the box.
+   */
+  | { op: 'task'; id: string; state: 'todo' | 'done' | null; fields?: TaskFieldSnapshot[] }
   | { op: 'remove'; id: string; from?: string }
   | { op: 'trash'; id: string }
   /** A row a step made, taken away for good (an undo of `add`). */

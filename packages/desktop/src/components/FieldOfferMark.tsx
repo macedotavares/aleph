@@ -4,6 +4,7 @@ import { Button } from './buttons/Button.js'
 import { Icon } from './Icon.js'
 import { PickerPopover, type PickerItem } from './picker/PickerPopover.js'
 import { choosesWords, everyNodeWords, fillsWords } from '../lib/field-offer-words.js'
+import { takeOffer } from '../lib/take-offer.js'
 
 // The mark of an empty property whose node's text links nodes it accepts
 // (backlog #1784, docs/plans/fill-from-links.md): `@`, at the end of the
@@ -39,10 +40,7 @@ export function FieldOfferMark({ offer, propertyName, multi, recheck, onFill, si
     if (busy.current) return
     busy.current = true
     try {
-      const fresh = await recheck(offer)
-      if (fresh === null) return
-      if (fresh.fills) await onFill(fresh.nodes)
-      else setPickerAt(el)
+      if ((await takeOffer(offer, recheck, onFill)) === 'choose') setPickerAt(el)
     } finally {
       busy.current = false
     }

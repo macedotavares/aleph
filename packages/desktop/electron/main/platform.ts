@@ -15,6 +15,17 @@ import { join } from 'node:path'
 export const IS_MAC = process.platform === 'darwin'
 export const IS_WINDOWS = process.platform === 'win32'
 
+/**
+ * The git the history runs on (docs/plans/history.md, "The git"): the app's own copy, or
+ * dugite's download in development. On Windows it is MinGit's git.exe, which the bundle
+ * carries with the five libraries it loads (electron-builder.yml, win.extraResources).
+ */
+export function bundledGit(platform: NodeJS.Platform, at: { packaged: boolean; resourcesPath: string; appPath: string }): string {
+  if (at.packaged) return join(at.resourcesPath, 'git', 'bin', platform === 'win32' ? 'git.exe' : 'git')
+  const download = join(at.appPath, 'node_modules', 'dugite', 'git')
+  return platform === 'win32' ? join(download, 'mingw64', 'bin', 'git.exe') : join(download, 'bin', 'git')
+}
+
 /** The system's pane that lets an app read its location (Settings › Places); null where there is none to open. */
 export const LOCATION_SETTINGS_URL = IS_MAC
   ? 'x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices'
@@ -171,6 +182,16 @@ export function isOnlineOnly(file: string): boolean {
 const DOWNLOAD_MAX_MS = 120_000
 /** The files a read is downloading now, each read by one process at a time. */
 const downloading = new Set<string>()
+/** Who hears that such a read has ended (`onDownloaded`). */
+const downloadedListeners = new Set<() => void>()
+
+/** Calls `listener` whenever a read that downloads files has ended, whether or not each came down (#1421): the session looks at its folder then, with no wait for its poll. Returns what stops the calls. */
+export function onDownloaded(listener: () => void): () => void {
+  downloadedListeners.add(listener)
+  return () => {
+    downloadedListeners.delete(listener)
+  }
+}
 
 /**
  * Has each of `files`, whose bytes a sync service keeps online only,
@@ -193,7 +214,10 @@ export function downloadByReading(...files: string[]): void {
     console.warn(`[org] ${fresh.join(', ')} could not be downloaded:`, error.message)
     done()
   })
-  child.once('close', done)
+  child.once('close', () => {
+    done()
+    for (const listener of [...downloadedListeners]) listener()
+  })
   child.unref()
 }
 
