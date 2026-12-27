@@ -43,7 +43,7 @@ Showing 50 of 1105, most imported first.
 - `formatOrgLink` (function) packages/shared/src/org-label.ts, 23 files
 - `Placement` (interface) packages/shared/src/types/block.ts, 22 files
 - `PropertyDefinition` (interface) packages/shared/src/types/block.ts, 22 files
-- `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 20 files
+- `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 21 files
 - `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 20 files
 - `ReferenceEntry` (interface) packages/shared/src/types/block.ts, 20 files
 - `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 18 files
@@ -204,7 +204,7 @@ Showing 60 of 2190, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2319, most imported first.
+Showing 60 of 2344, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 159 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 68 files
@@ -215,7 +215,7 @@ Showing 60 of 2319, most imported first.
 - `useNavigationContext` (function) packages/desktop/src/contexts/NavigationContext.tsx, 38 files
 - `useTopicVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 35 files
 - `useShownCheck` (const) packages/desktop/src/lib/shown-check.ts, 29 files
-- `useBlock` (function) packages/desktop/src/hooks/useBlock.ts, 27 files
+- `useBlock` (function) packages/desktop/src/hooks/useBlock.ts, 26 files
 - `showToast` (function) packages/desktop/src/lib/toast.ts, 25 files
 - `serializeEditorDOM` (function) packages/desktop/src/lib/editor-dom.ts, 21 files
 - `RANK` (const) packages/desktop/src/lib/visible-rows.ts, 20 files
@@ -235,15 +235,16 @@ Showing 60 of 2319, most imported first.
 - `setCursorAt` (function) packages/desktop/src/lib/editor-dom.ts, 15 files
 - `flushTextEdit` (function) packages/desktop/src/services/history/text-edit-coalesce.ts, 14 files
 - `getCursorOffset` (function) packages/desktop/src/lib/editor-dom.ts, 14 files
+- `useHoldReveal` (function) packages/desktop/src/contexts/RevealGate.tsx, 14 files
 - `useShowBlocks` (function) packages/desktop/src/contexts/DataVersion.tsx, 14 files
 - `SettingsPage` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 13 files
+- `historyScope` (function) packages/desktop/src/lib/history-scope.ts, 13 files
 - `AppView` (type) packages/desktop/src/contexts/NavigationContext.tsx, 12 files
 - `GraphRun` (type) packages/desktop/src/components/graph-view/run.ts, 12 files
 - `OutlineItemProps` (interface) packages/desktop/src/components/outline-item/row-shared.tsx, 12 files
 - `PickerItem` (interface) packages/desktop/src/components/picker/PickerPopover.tsx, 12 files
 - `PickerPopover` (function) packages/desktop/src/components/picker/PickerPopover.tsx, 12 files
 - `Switch` (function) packages/desktop/src/components/buttons/Switch.tsx, 12 files
-- `historyScope` (function) packages/desktop/src/lib/history-scope.ts, 12 files
 - `parseSoleLink` (function) packages/desktop/src/lib/render-links.ts, 12 files
 - `setEditorContent` (function) packages/desktop/src/lib/editor-dom.ts, 12 files
 - `MOTION` (const) packages/desktop/src/lib/motion.ts, 11 files
@@ -251,8 +252,8 @@ Showing 60 of 2319, most imported first.
 - `SPRING` (const) packages/desktop/src/lib/motion.ts, 11 files
 - `bridgeBump` (function) packages/desktop/src/services/data-version-bridge.ts, 11 files
 - `invoke` (function) packages/desktop/src/lib/ipc.ts, 11 files
-- `useHoldReveal` (function) packages/desktop/src/contexts/RevealGate.tsx, 11 files
 - `useSelectionContext` (function) packages/desktop/src/contexts/SelectionContext.tsx, 11 files
+- `useWritingMode` (function) packages/desktop/src/contexts/WritingModeContext.tsx, 11 files
 - `ContextMenu` (function) packages/desktop/src/components/ContextMenu.tsx, 10 files
 - `ExpansionDepthBoundary` (function) packages/desktop/src/contexts/ExpansionDepthContext.tsx, 10 files
 - `GraphShape` (interface) packages/desktop/src/lib/held-graph.ts, 10 files
@@ -265,4 +266,3 @@ Showing 60 of 2319, most imported first.
 - `GraphScene` (interface) packages/desktop/src/lib/graph-scene.ts, 9 files
 - `TagChip` (function) packages/desktop/src/components/TagChip.tsx, 9 files
 - `TagName` (function) packages/desktop/src/components/TagName.tsx, 9 files
-- `assetUrl` (function) packages/desktop/src/lib/render-links.ts, 9 files

@@ -73,7 +73,11 @@ export function useBlockProperties(blockId: string, enabled = true) {
     return p === null ? null : { blockId, properties: p }
   })
   const current = read?.blockId === blockId ? read.properties : null
+  // Asked for another block, it takes the primed read as its own, in the
+  // render that asks: the primed copy goes when another reader's read answers
+  // first (backlog #2077, as `useBlock`).
   const early = current === null ? primedFor(blockId, version) : null
+  if (enabled && early !== null) setRead({ blockId, properties: early })
   // With the fields given by hand that wait for a value (Add property…).
   const added = useAddedFields(blockId)
   const properties = withAddedFields(current ?? early ?? NONE, added)

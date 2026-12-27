@@ -48,11 +48,12 @@ const BUDGET_LEAST = 1
 /** Frames of jobs the GPU's queue holds at most. */
 const FRAMES_QUEUED = 2
 /**
- * Steps a frame takes at most, however cheap: a run of a few hundred steps
- * glides over about a second at evalspace's size, as d3-force's 70 or so
- * ticks, one a frame, did.
+ * Steps a frame takes at most, however cheap: drawn as they land, a run of a few hundred steps moves over about
+ * a second at evalspace's size, as d3-force's ticks did. A gliding run (`into`) is paced by its glide, and takes
+ * three times as many (#2066): its run ends in a third of the time, 0.25 s at 480 nodes; more overran the GPU's queue.
  */
 const STEPS_A_FRAME_MOST = 4
+const STEPS_GLIDING_MOST = 12
 /** What a pass costs whatever its size, in ms: its draw call and luma.gl's work around it. */
 const JOB_OVERHEAD_MS = 0.1
 /**
@@ -676,11 +677,10 @@ export class GpuLayout {
       moved = true
       if (!sim.isSimulationRunning) this.finish()
     } else {
-      // As many jobs as the budget holds, steps after steps where they're
-      // cheap: a small graph takes several steps a frame.
+      // As many jobs as the budget holds, steps after steps where they're cheap: a small graph takes several a frame.
       this.ran++
       let spent = 0
-      for (let steps = 0; steps < STEPS_A_FRAME_MOST; steps++) {
+      for (let steps = 0, most = this.into === null ? STEPS_A_FRAME_MOST : STEPS_GLIDING_MOST; steps < most; steps++) {
         if (this.queue.length === 0) {
           if (this.run === null || this.ending || this.holding) break
           const n = run.nodes.length

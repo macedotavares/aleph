@@ -239,7 +239,7 @@ export function installLayoutLocal(run: GraphRun): () => void {
       localRun(new Map(free.map((i) => [i, 0])), TUNE_RUN.alpha)
       return
     }
-    if (run.moving === 'whole' && !layout.held) layout.setForces(cosmosForces(tuningRef.current, TUNE_RUN.decay))
+    if (run.moving === 'whole' && !layout.held) layout.setForces(cosmosForces(tuningRef.current, TUNE_RUN.decay, shownCount()))
     else {
       run.planPhases([runMs(shownCount(), TUNE_RUN), finishMs(shownCount())])
       run.wholeRun(TUNE_RUN, (i) => i === run.dragging)

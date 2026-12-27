@@ -7,6 +7,7 @@ import { act, render } from '@testing-library/react'
 import { present, type Block } from '@aleph/shared'
 import { DataVersionProvider } from '../contexts/DataVersion.js'
 import { primeBlock, useBlock } from './useBlock.js'
+import { setHistoryScope } from '../lib/history-scope.js'
 
 /** The reads asked for, each answered when the test says. */
 const reads = vi.hoisted(() => [] as Array<{ id: string; answer: () => void }>)
@@ -65,5 +66,22 @@ describe('a block read ahead of its page', () => {
     view.rerender(page('search', 1))
     expect(present(shown['second']).slice(before)).not.toContain('home')
     expect(shown['second']?.at(-1)).toBe('search')
+  })
+
+  it('is refused in another version of history', () => {
+    setHistoryScope('v1')
+    primeBlock({ id: 'past', content: 'past' } as Block, 0)
+    setHistoryScope(null)
+    let shown: Block | null = null
+    function Reader() {
+      shown = useBlock('past').block
+      return null
+    }
+    render(
+      <DataVersionProvider>
+        <Reader />
+      </DataVersionProvider>,
+    )
+    expect(shown).toBeNull()
   })
 })

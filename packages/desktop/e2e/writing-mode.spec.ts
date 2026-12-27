@@ -8,7 +8,7 @@
 // scroll by hand move nothing until the next key; the first and last rows
 // reach the line; going out keeps the line where it stands on screen. Part 3,
 // dimming: every row but the caret's, and the title, take 35% of their ink in
-// both themes and stay readable; the dimming passes from row to row over `quick`;
+// both themes and stay readable; the dimming passes from row to row over `slow`;
 // a scroll by hand, selected rows, a drag and a caret in no row lift it, and a
 // key (or a click into a row) brings it back; a menu open for the row keeps it;
 // Increase Contrast (Playwright's `contrast: 'more'` emulation, which sets
@@ -188,19 +188,19 @@ test('the View menu item toggles it and its tick follows, and a relaunch opens o
     const item = () =>
       ws.app.evaluate(({ Menu }) => {
         const it = Menu.getApplicationMenu()?.getMenuItemById('writing-mode')
-        return it === null || it === undefined ? null : { label: it.label, checked: it.checked }
+        return it === null || it === undefined ? null : { label: it.label, checked: it.checked, enabled: it.enabled }
       })
-    expect(await item()).toEqual({ label: 'Writing Mode', checked: false })
+    await expect.poll(item).toEqual({ label: 'Writing Mode', checked: false, enabled: true })
     await ws.app.evaluate(({ Menu }) => {
       Menu.getApplicationMenu()?.getMenuItemById('writing-mode')?.click()
     })
     await expect(page.locator(MODE)).toHaveCount(1)
-    await expect.poll(item).toEqual({ label: 'Writing Mode', checked: true })
+    await expect.poll(item).toEqual({ label: 'Writing Mode', checked: true, enabled: true })
     await ws.app.evaluate(({ Menu }) => {
       Menu.getApplicationMenu()?.getMenuItemById('writing-mode')?.click()
     })
     await expect(page.locator(MODE)).toHaveCount(0)
-    await expect.poll(item).toEqual({ label: 'Writing Mode', checked: false })
+    await expect.poll(item).toEqual({ label: 'Writing Mode', checked: false, enabled: true })
 
     await runAction(page, 'Start writing mode')
     await expect(page.locator(MODE)).toHaveCount(1)
@@ -299,6 +299,7 @@ async function reach(page: Page, text: string, from: 'top' | 'end'): Promise<voi
     async (el, [want, fromEnd]) => {
       const settle = () => new Promise((resolve) => setTimeout(resolve, 60))
       const find = () => [...el.querySelectorAll('.block-editor-input')].find((e) => e.textContent === want)
+      el.dispatchEvent(new WheelEvent('wheel', { bubbles: true })) // a hand takes over: a page just out of the mode holds its line
       el.scrollTo({ top: fromEnd ? el.scrollHeight : 0 })
       for (let i = 0; i < 600 && find() === undefined; i++) {
         await settle()
@@ -420,6 +421,7 @@ test('on a page of 1,200 rows, Enters in its middle and at its end keep the line
     await expect(page.locator(`${PAGE} .block-editor-input`, { hasText: /^Line 1$/ })).toBeVisible()
 
     await runAction(page, 'Leave writing mode')
+    await expect(page.locator(MODE)).toHaveCount(0) // the palette goes first, by up to 40 ms
     await reach(page, 'Row 1200', 'end')
     await writeFrom(page, 'Row 1200')
     const end = await twentyEnters(page)
@@ -595,7 +597,7 @@ for (const theme of ['light', 'dark'] as const) {
   })
 }
 
-test('the dimming passes from one row to the next over quick, and a title with the caret is the one lit', async () => {
+test('the dimming passes from one row to the next over slow, and a title with the caret is the one lit', async () => {
   const ws = await launchWith(NODE_PAGE)
   const { page } = ws
   try {
@@ -605,7 +607,7 @@ test('the dimming passes from one row to the next over quick, and a title with t
     await expect.poll(() => inkOf(page, 'Mooring 7')).toBeCloseTo(0.35, 2)
     await page.keyboard.press('ArrowDown')
     await expect(editorWithText(page, 'Mooring 7')).toBeFocused()
-    expect(await transitionOf(page, 'Mooring 7')).toBe('0.12s')
+    expect(await transitionOf(page, 'Mooring 7')).toBe('0.28s')
     await expect.poll(() => inkOf(page, 'Mooring 7')).toBe(1)
     await expect.poll(() => inkOf(page, 'Mooring 6')).toBeCloseTo(0.35, 2)
     // Only the caret's row is lit.
@@ -622,7 +624,7 @@ test('the dimming passes from one row to the next over quick, and a title with t
   }
 })
 
-test('a scroll by hand lifts the dimming over base, a key brings it back, and a click into a row does not lift it', async () => {
+test('a scroll by hand lifts the dimming over slow, a key brings it back, and a click into a row does not lift it', async () => {
   const ws = await launchWith(NODE_PAGE)
   const { page } = ws
   try {
@@ -645,7 +647,7 @@ test('a scroll by hand lifts the dimming over base, a key brings it back, and a 
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
     await page.mouse.wheel(0, 120)
     await expect.poll(() => inkOf(page, 'Mooring 6')).toBe(1)
-    expect(await transitionOf(page, 'Mooring 6')).toBe('0.18s')
+    expect(await transitionOf(page, 'Mooring 6')).toBe('0.28s')
     await page.keyboard.type('x')
     await expect.poll(() => inkOf(page, 'Mooring 6')).toBeCloseTo(0.35, 2)
     expect(await inkOf(page, 'Mooring 7x')).toBe(1)
