@@ -1,6 +1,7 @@
-import { addressOf, DEFAULT_INSTANCE, type PublishedView, type ResignChoice } from '@aleph/shared'
-import { openUrl } from '../lib/ipc.js'
+import { addressOf, DEFAULT_INSTANCE, type PublishedView, type RemoteReference, type RemoteView, type ResignChoice } from '@aleph/shared'
+import { onWorkspaceSettingsChanged, openUrl } from '../lib/ipc.js'
 import * as ipc from '../lib/published-ipc.js'
+import * as remoteIpc from '../lib/remote-ipc.js'
 import { setDisplayName } from './identity-service.js'
 
 // The publishing service in the window (docs/plans/n4-publish.md, 4.1 and
@@ -87,6 +88,68 @@ function heard(subscribe: () => () => void): () => void {
   }
 }
 
+// Other people's published nodes (docs/plans/n5-remote-nodes.md, step 8): the
+// reading side of the same layer. The view says whether reading is on and
+// which instances have a yes, and is kept as the published view is: off until
+// the main process's first answer, read again when the workspace's settings
+// change (where the yes list lives) and after a yes or a no. Each
+// `remote:changed` is passed to whoever listens, which reads that node again.
+
+const READING_OFF: RemoteView = { on: false, instances: {} }
+let remote: RemoteView = READING_OFF
+const remoteListeners = new Set<() => void>()
+const changedListeners = new Set<(reference: RemoteReference) => void>()
+
+function takeRemote(next: RemoteView): RemoteView {
+  if (JSON.stringify(next) !== JSON.stringify(remote)) {
+    remote = next
+    for (const listener of remoteListeners) listener()
+  }
+  return remote
+}
+
+/** Asks the main process whether reading is on and for the instances' yes list, and keeps the answer. A failed ask leaves the view as it was. */
+async function refreshRemote(): Promise<RemoteView> {
+  try {
+    return takeRemote(await remoteIpc.remoteState())
+  } catch {
+    // why: a window with no reading bridge (a component test's) keeps reading off.
+    return remote
+  }
+}
+
+let remoteStarted = false
+function startRemote(): void {
+  if (remoteStarted) return
+  remoteStarted = true
+  void refreshRemote()
+  onWorkspaceSettingsChanged(() => {
+    void refreshRemote()
+  })
+  heard(() =>
+    remoteIpc.onRemoteChanged((reference) => {
+      for (const listener of changedListeners) listener(reference)
+    }),
+  )
+}
+
+/** Hears every change of the reading view, and starts following the main process on the first listener. */
+function subscribeRemote(listener: () => void): () => void {
+  startRemote()
+  remoteListeners.add(listener)
+  return () => remoteListeners.delete(listener)
+}
+
+/** The reading view now: off until the main process first answers. */
+const remoteView = (): RemoteView => remote
+
+/** Hears each node whose kept copy or state changed in the main process. */
+function onRemoteChanged(listener: (reference: RemoteReference) => void): () => void {
+  startRemote()
+  changedListeners.add(listener)
+  return () => changedListeners.delete(listener)
+}
+
 export const publishedDataService = {
   state: refreshPublished,
   look: (address: string) => ipc.publishedLook(address),
@@ -109,4 +172,13 @@ export const publishedDataService = {
   onChanged: (listener: () => void) => heard(() => ipc.onPublishedChanged(listener)),
   /** Hears a published node that this window's own gesture moved to the Trash. */
   onLeft: (listener: (left: { root: string; title: string }) => void) => heard(() => ipc.onPublishedLeft(listener)),
+  /** Reading other people's nodes (step 8 of N5): whether reading is on, and each instance's yes, as last heard. */
+  remoteView,
+  subscribeRemote,
+  resolveRemote: (text: string) => remoteIpc.remoteResolve(text),
+  remoteHead: (reference: RemoteReference, fresh?: boolean) => remoteIpc.remoteHead(reference, fresh),
+  remoteUnder: (reference: RemoteReference, parentId: string, from: number) => remoteIpc.remoteUnder(reference, parentId, from),
+  /** A yes or a no for an instance. The answer is the view as it stands after it. */
+  allowInstance: async (domain: string, yes: boolean) => takeRemote(await remoteIpc.remoteAllow(domain, yes)),
+  onRemoteChanged,
 }
