@@ -4,6 +4,8 @@ import { keptPagesOf, openUrl } from '../lib/ipc.js'
 import { AUTO_LINK_HINT } from '../lib/render-links.js'
 import { showToast } from '../lib/toast.js'
 import { removableLink, useRemoveLink } from '../hooks/useRemoveLink.js'
+import { useReadsAsNode } from '../hooks/useReadAsNode.js'
+import { MENU } from '../lib/remote-words.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { FloatingToolbar, ToolbarButton, type ToolbarAnchor } from './FloatingToolbar.js'
 
@@ -18,6 +20,8 @@ import { FloatingToolbar, ToolbarButton, type ToolbarAnchor } from './FloatingTo
  * keeps, whose own Address is a plain link there (your answer, 2026-11-18);
  * the card's switch, Show or Remove preview; Edit link; and on a link with
  * a label, Remove link, which leaves the label as plain text (#113).
+ * With reading on, a page address, or a reference whose instance has no
+ * yes yet, adds Read as a node (docs/plans/n5-remote-nodes.md, 4.1).
  * Icons with their names in the tooltips, as the formatting toolbar's (your
  * answer, 2026-11-17). Each press hands on to what it opens, so the toolbar
  * goes with it (`onDone`), the caret left after the pill.
@@ -36,6 +40,7 @@ export function LinkToolbar({
   onKeep,
   onPreview,
   onEdit,
+  onRead,
   onDone,
 }: {
   pill: HTMLElement
@@ -46,6 +51,8 @@ export function LinkToolbar({
   onKeep: (url: string) => void
   onPreview: () => void
   onEdit: () => void
+  /** Read as a node: reads the node the pill's address names, and makes the link its reference. */
+  onRead: () => void
   onDone: () => void
 }) {
   const url = pill.dataset['href'] ?? ''
@@ -87,6 +94,7 @@ export function LinkToolbar({
         action="link.copy"
         onRun={press(() => void navigator.clipboard.writeText(url).then(() => showToast('Address copied')))}
       />
+      <ReadAsNodeButton url={url} onRun={press(onRead)} />
       {itsOwnPage ? null : newest === undefined ? (
         <ToolbarButton
           icon="archive"
@@ -121,4 +129,9 @@ export function LinkToolbar({
       {removableLink(pill) && <ToolbarButton icon="link_dismiss" name="Remove link" action="link.remove" onRun={press(() => void removeLink(pill))} />}
     </FloatingToolbar>
   )
+}
+
+/** Read as a node, on a link whose address may name another person's node; nothing on any other. */
+function ReadAsNodeButton({ url, onRun }: { url: string; onRun: () => void }) {
+  return useReadsAsNode(url) ? <ToolbarButton icon="person" name={MENU.read} action="link.read" onRun={onRun} /> : null
 }

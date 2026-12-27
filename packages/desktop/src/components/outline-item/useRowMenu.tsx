@@ -107,6 +107,7 @@ export function useRowMenu(
   // the link pressed, or the row's one link, with its card's switch.
   const { readLink, linkItems } = useWebLinkMenu({
     divRef,
+    blockId: item.block.id,
     soleLink: decoration.contentCell === null ? soleWebLink(committedContent) : null,
     keepLink,
     editLink: setWebLabelAnchor,

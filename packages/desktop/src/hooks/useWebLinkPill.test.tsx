@@ -9,10 +9,15 @@ import { useRef } from 'react'
 import { DataVersionProvider } from '../contexts/DataVersion.js'
 import { KeepPagePanel, WebLinkOverlays, webLinkOverlaysOpen } from '../components/WebLinkPillSlots.js'
 import { useWebLinkPill } from './useWebLinkPill.js'
+import { referenceAddress, type RemoteResolved } from '@aleph/shared'
 
-const { jumpToBlock, keptPagesOf } = vi.hoisted(() => ({
+const { jumpToBlock, keptPagesOf, reading, resolveRemote, showToast, updateBlock } = vi.hoisted(() => ({
   jumpToBlock: vi.fn(() => Promise.resolve(true)),
   keptPagesOf: vi.fn<(url: string) => Promise<Array<{ id: string; title: string }>>>(() => Promise.resolve([])),
+  reading: { on: false },
+  resolveRemote: vi.fn<(text: string) => Promise<RemoteResolved>>(),
+  showToast: vi.fn(),
+  updateBlock: vi.fn(() => Promise.resolve(null)),
 }))
 
 vi.mock('../lib/ipc.js', async (importOriginal) => ({
@@ -21,8 +26,22 @@ vi.mock('../lib/ipc.js', async (importOriginal) => ({
   openUrl: vi.fn(() => Promise.resolve()),
 }))
 vi.mock('../services/local-data-service.js', () => ({
-  localDataService: { updateBlock: vi.fn(() => Promise.resolve(null)) },
+  localDataService: { updateBlock },
   rawLocalDataService: {},
+}))
+// Reading other people's nodes, off unless a case turns it on (docs/plans/n5-remote-nodes.md).
+vi.mock('../services/published-data-service.js', () => ({
+  publishedDataService: {
+    remoteView: () => ({ on: reading.on, instances: {} }),
+    subscribeRemote: () => () => {},
+    onRemoteChanged: () => () => {},
+    remoteHead: vi.fn(() => new Promise(() => {})),
+    resolveRemote,
+  },
+}))
+vi.mock('../lib/toast.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/toast.js')>()),
+  showToast,
 }))
 vi.mock('../contexts/NavigationContext.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../contexts/NavigationContext.js')>()),
@@ -99,6 +118,10 @@ const toolbar = () => screen.queryByRole('toolbar', { name: 'Link' })
 const settle = () => act(() => new Promise<void>((done) => setTimeout(done, 0)))
 
 beforeEach(() => {
+  reading.on = false
+  resolveRemote.mockReset()
+  showToast.mockClear()
+  updateBlock.mockClear()
   seen.pressed = false
   seen.open = []
   keptPagesOf.mockReset()
@@ -205,5 +228,63 @@ describe('useWebLinkPill', () => {
     expect(seen.pressed).toBe(false)
     expect(pill.dataset['selected']).toBeUndefined()
     expect(toolbar()).toBeNull()
+  })
+})
+
+describe('Read as a node on the toolbar (docs/plans/n5-remote-nodes.md, 4.1)', () => {
+  const ID = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b'
+  const PAGE = `https://pub.example.org/@ana/${ID}`
+  const reference = { domain: 'pub.example.org', author: 'b'.repeat(64), id: ID }
+  const readButton = () => screen.queryByRole('button', { name: /Read as a node/u })
+  const pressRead = () => {
+    fireEvent.click(screen.getByRole('button', { name: /Read as a node/u }))
+  }
+
+  /** The editor with its web link pointing at Ana's page, pressed so its toolbar shows. */
+  async function pressPage() {
+    const mounted = mount()
+    mounted.pill.dataset['href'] = PAGE
+    fireEvent.mouseDown(mounted.pill, { button: 0, detail: 1 })
+    await settle()
+    return mounted
+  }
+
+  it('is left out while reading is off', async () => {
+    await pressPage()
+    expect(toolbar()).not.toBeNull()
+    expect(readButton()).toBeNull()
+  })
+
+  it('is left out of a link that names no node', async () => {
+    reading.on = true
+    const { pill } = mount()
+    fireEvent.mouseDown(pill, { button: 0, detail: 1 })
+    await settle()
+    expect(toolbar()).not.toBeNull()
+    expect(readButton()).toBeNull()
+  })
+
+  it('reads the node and points the link at it, its words kept, as one write of the row', async () => {
+    reading.on = true
+    resolveRemote.mockResolvedValue({ ok: true, reference, name: 'Reading list', own: null })
+    const { editor } = await pressPage()
+    pressRead()
+    await settle()
+    expect(resolveRemote).toHaveBeenCalledWith(PAGE)
+    expect(updateBlock).toHaveBeenCalledTimes(1)
+    const written = (updateBlock.mock.calls[0] as unknown[])[1] as string
+    expect(written).toContain(`[[${referenceAddress(reference)}][the site]]`)
+    expect(editor.querySelector('.web-link')?.getAttribute('data-href')).toBe(referenceAddress(reference))
+  })
+
+  it('says why in a toast and leaves the link when the node can’t be read', async () => {
+    reading.on = true
+    resolveRemote.mockResolvedValue({ ok: false, failure: 'unreachable', domain: 'pub.example.org', handle: 'ana' })
+    const { editor } = await pressPage()
+    pressRead()
+    await settle()
+    expect(showToast).toHaveBeenCalledWith('Couldn’t read that address as a node: pub.example.org didn’t answer.', [], { failed: true })
+    expect(updateBlock).not.toHaveBeenCalled()
+    expect(editor.querySelector('.web-link')?.getAttribute('data-href')).toBe(PAGE)
   })
 })

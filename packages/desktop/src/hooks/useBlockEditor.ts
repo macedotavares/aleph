@@ -1350,7 +1350,21 @@ export function useBlockEditor({
   const handleCopy = useCallback((e: React.ClipboardEvent<HTMLDivElement>) => { takeSelection(e, false) }, [takeSelection])
   const handleCut = useCallback((e: React.ClipboardEvent<HTMLDivElement>) => { takeSelection(e, true) }, [takeSelection])
 
-  const pasteNodeAddress = usePasteAddress({ blockId, closeTypingRun, saveContent, saveTimer, handlersRef, singleRowRef })
+  const { pasteNodeAddress, resolvePasted } = usePasteAddress({ blockId, closeTypingRun, saveContent, saveTimer, handlersRef, singleRowRef })
+
+  // The `@` list's row for a typed reference (docs/plans/n5-remote-nodes.md,
+  // 4.1): the text typed after the `@` is already the typed form, so it stays,
+  // the menu closes, and the main process reads it as a pasted one.
+  const pickTypedReference = useCallback(
+    (text: string) => {
+      const el = divRef.current
+      const anchor = mentionAnchorRef.current
+      if (!el || anchor === -1 || el.textContent.slice(anchor, getCursorOffset(el)) !== text) return
+      closeMention()
+      void resolvePasted(el, text)
+    },
+    [divRef, closeMention, resolvePasted],
+  )
 
   const handlePaste = useCallback(
     (e: React.ClipboardEvent<HTMLDivElement>) => {
@@ -1426,6 +1440,7 @@ export function useBlockEditor({
             updateTextEdit(blockId, content, null)
             settleTextEdit(blockId, content)
             void saveContent(content)
+            void resolvePasted(el, text.trim())
             return
           }
         }
@@ -1442,6 +1457,7 @@ export function useBlockEditor({
           // A link to one of your nodes is yours, wherever its text was copied.
           if (fills && !pasted.includes('[[id:')) savePasted(held, content)
           else void saveContent(content)
+          void resolvePasted(el, text.trim())
           return
         }
         document.execCommand('insertText', false, text)
@@ -1452,6 +1468,7 @@ export function useBlockEditor({
           updateTextEdit(blockId, content, null)
           savePasted(held, content)
         }
+        if (!inCode) void resolvePasted(el, text.trim())
         return
       }
 
@@ -1480,7 +1497,7 @@ export function useBlockEditor({
       setEditorContent(el, joinContent(head, textToContent(firstLine, workspaceFormulaOptions())))
       void handlersRef.current.onMultiLinePaste?.({ head, tail, lines, before: held })
     },
-    [divRef, closeTypingRun, handleFilePaste, blockId, saveContent, savePasted, codeChanged, pasteNodeAddress, flushPendingSave],
+    [divRef, closeTypingRun, handleFilePaste, blockId, saveContent, savePasted, codeChanged, pasteNodeAddress, resolvePasted, flushPendingSave],
   )
 
   // A block holds one line, so contentEditable's own paragraph and line
@@ -1533,6 +1550,7 @@ export function useBlockEditor({
     mentionQuery,
     mentionAnchor,
     insertMention,
+    pickTypedReference,
     closeMention,
     ignoreMention,
     tagQuery,

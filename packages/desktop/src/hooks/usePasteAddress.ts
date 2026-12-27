@@ -12,6 +12,10 @@ import {
   setEditorContent,
 } from '../lib/editor-dom.js'
 import { contentToPlainText } from '../lib/render-links.js'
+import { mayNameNode, withResolvedText } from '../lib/remote-paste.js'
+import { resolveFailure } from '../lib/remote-words.js'
+import { showToast } from '../lib/toast.js'
+import { publishedDataService } from '../services/published-data-service.js'
 
 /** What the row's editor lends a paste of an address. */
 interface UsePasteAddressProps {
@@ -37,7 +41,7 @@ export function usePasteAddress({ blockId, closeTypingRun, saveContent, saveTime
   // otherwise. Cmd+Z right after takes the second step back and leaves the
   // address. A node the address no longer names (gone, or in the Trash)
   // leaves it an address, and so does a selection a link can't hold.
-  return useCallback(
+  const pasteNodeAddress = useCallback(
     async (el: HTMLElement, address: string, nodeId: string, asClones: boolean) => {
       closeTypingRun()
       const before = serializeEditorDOM(el)
@@ -80,6 +84,48 @@ export function usePasteAddress({ blockId, closeTypingRun, saveContent, saveTime
     },
     [blockId, closeTypingRun, saveContent, saveTimer, handlersRef, singleRowRef],
   )
+
+  // Another person's node, named by a page address, a reference's address or
+  // the typed form `@ana@pub.alephweb.org/<id>` (docs/plans/n5-remote-nodes.md,
+  // 4.1). The paste has landed as today's paste leaves it, a web link or
+  // words, and that is a step of its own; then the main process reads the
+  // node, and the text becomes the reference, named with the node's name, as
+  // a second step. Cmd+Z right after leaves the plain link. Typing that lands
+  // meanwhile keeps the text as it is, and a failure says why in a toast.
+  const resolvePasted = useCallback(
+    async (el: HTMLElement, text: string) => {
+      if (!publishedDataService.remoteView().on || !mayNameNode(text)) return
+      closeTypingRun()
+      const typed = serializeEditorDOM(el)
+      // Which time the text stands in the row: the one the caret is after, as the paste or the pick left it.
+      const nth = el.textContent.slice(0, getCursorOffset(el)).split(text).length - 1
+      let resolved
+      try {
+        resolved = await publishedDataService.resolveRemote(text)
+      } catch {
+        // why: a window with no reading bridge leaves the text as it landed.
+        return
+      }
+      if (!resolved.ok) {
+        showToast(resolveFailure(resolved), [], { failed: true })
+        return
+      }
+      if (serializeEditorDOM(el) !== typed) return
+      const linked = withResolvedText(typed, text, resolved, Math.max(1, nth))
+      if (linked === typed) return
+      const shown = el.textContent.length
+      const caret = document.activeElement === el ? getCursorOffset(el) : null
+      setEditorContent(el, linked)
+      // The caret stays after the link, which is now as long as the node's name.
+      if (caret !== null) setCursorAt(el, Math.min(el.textContent.length, Math.max(0, caret + el.textContent.length - shown)))
+      updateTextEdit(blockId, linked, null)
+      settleTextEdit(blockId, linked)
+      void saveContent(linked)
+    },
+    [blockId, closeTypingRun, saveContent],
+  )
+
+  return { pasteNodeAddress, resolvePasted }
 }
 
 /** The name a link to `id` takes, as a mention's: its text as plain text; null when no live node has it. */

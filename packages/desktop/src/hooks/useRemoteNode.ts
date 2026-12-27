@@ -84,7 +84,8 @@ function follow(): void {
   })
 }
 
-const useReadingOn = (): boolean => useSyncExternalStore(service.subscribeRemote, () => service.remoteView().on)
+/** Whether reading other people's nodes is on in this window, followed as it changes. */
+export const useReadingOn = (): boolean => useSyncExternalStore(service.subscribeRemote, () => service.remoteView().on)
 
 /** Holds the head of `reference`, and asks for it when this row is the first to hold it. Returns the release. */
 function takeHead(reference: RemoteReference): () => void {

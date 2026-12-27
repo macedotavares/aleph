@@ -9,6 +9,8 @@ import { matchActions, type PaletteAction } from '../lib/actions.js'
 import { readActions } from '../lib/action-registry.js'
 import { refreshGraphMembership, useGraphMembershipVersion } from './useGraphMembership.js'
 import { enterTakesTag } from '../lib/trigger-query.js'
+import { useReadingOn } from './useRemoteNode.js'
+import { nowDate } from '@aleph/shared'
 
 // The `@`-mention and `#`-tag popups: their results, their selection, and the
 // keys they capture.
@@ -66,6 +68,7 @@ export function useMentionTagPopups({
   tagQuery,
   tagWordStart = true,
   insertMention,
+  insertReference,
   applyTagAndAdd,
   createTagFromQuery,
   createAndMentionBlock,
@@ -81,6 +84,8 @@ export function useMentionTagPopups({
   /** Whether the `#` starts a word (`TriggerQuery.wordStart`): its menu's first highlight hangs on it. */
   tagWordStart?: boolean
   insertMention: (blockId: string, label: string) => void
+  /** The `@` list's row for a typed reference: the typed form, read as a pasted one is (docs/plans/n5-remote-nodes.md, 4.1). */
+  insertReference: (typed: string) => void
   /** Apply an existing tag. Differs per surface — a value cell tags its own block. */
   applyTagAndAdd: (tag: string) => void | Promise<void>
   /** Create the tag the user has typed and apply it. */
@@ -95,13 +100,19 @@ export function useMentionTagPopups({
   // pickers' list); a typed character searches as before.
   const leftOut = useMemo(() => (alsoLeaveOut === undefined ? [blockId] : [blockId, alsoLeaveOut]), [blockId, alsoLeaveOut])
   const found = useSearchBlocks(mentionQuery, leftOut, true)
-  const mentionResults = useMemo(() => mentionRows(found, mentionQuery), [found, mentionQuery])
+  // With reading on, a query that is the typed form of another person's node puts its row first.
+  const reading = useReadingOn()
+  const mentionResults = useMemo(() => mentionRows(found, mentionQuery, nowDate(), reading), [found, mentionQuery, reading])
 
   // A row's link: its node, or a date's day, made first when it has none yet.
   // The node's tags come with the row, so the link draws its tint at once
   // (`lib/link-tags.ts`).
   const pickMention = useCallback(
     async (row: MentionRow) => {
+      if (row.remote !== undefined) {
+        insertReference(`@${row.remote.handle}@${row.remote.domain}/${row.remote.id}`)
+        return
+      }
       if (row.result !== null) {
         noteLinkTags({ [row.result.block.id]: row.result.tags ?? [] })
         insertMention(row.result.block.id, row.label); return
@@ -110,7 +121,7 @@ export function useMentionTagPopups({
       const path = await localDataService.getOrCreateDate(row.day.y, row.day.m, row.day.d)
       insertMention(path.dayId, row.label)
     },
-    [insertMention],
+    [insertMention, insertReference],
   )
   const [selectedMentionIndex, setSelectedMentionIndex] = useState(0)
   useEffect(() => {

@@ -4,6 +4,7 @@
 import { normalizeAutoLinkUrl } from '../lib/render-links.js'
 import type { WebLinkPill } from '../hooks/useWebLinkPill.js'
 import { useEditLinkLabel } from '../hooks/useEditLinkLabel.js'
+import { useReadAsNode } from '../hooks/useReadAsNode.js'
 import { KeepPage } from './WebEmbed.js'
 import { LinkToolbar } from './LinkToolbar.js'
 import { LinkLabelEditor } from './LinkLabelEditor.js'
@@ -31,6 +32,7 @@ export function WebLinkOverlays({
 }) {
   const { toolbarPill, webLabelAnchor } = pill
   const editLinkLabel = useEditLinkLabel(pill.divRef, pill.blockId)
+  const readAsNode = useReadAsNode(pill.divRef, pill.blockId)
   return (
     <>
       {toolbarPill && (
@@ -47,6 +49,7 @@ export function WebLinkOverlays({
           onEdit={() => {
             pill.setWebLabelAnchor(toolbarPill)
           }}
+          onRead={() => void readAsNode(toolbarPill.dataset['href'] ?? '')}
           onDone={pill.clearChipSelection}
         />
       )}

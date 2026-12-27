@@ -7,6 +7,8 @@ import { present, type KeptPageRef } from '@aleph/shared'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { keptPagesOf, openUrl } from '../lib/ipc.js'
 import { showToast } from '../lib/toast.js'
+import { MENU } from '../lib/remote-words.js'
+import { useReadAsNode, useReadsAsNode } from './useReadAsNode.js'
 import { removableLink, useRemoveLink } from './useRemoveLink.js'
 import type { WebLinkPill } from './useWebLinkPill.js'
 
@@ -14,6 +16,8 @@ const PILL = '.web-link[data-href], .auto-link[data-href]'
 
 interface WebLinkMenuArgs {
   divRef: RefObject<HTMLElement | null>
+  /** The block whose text holds the link, which Read as a node rewrites. */
+  blockId: string
   /** The address when the whole text is one link: a press anywhere on the line acts on it. */
   soleLink: string | null
   keepLink: WebLinkPill['keepLink']
@@ -46,11 +50,15 @@ const entry = (label: string, onSelect: () => void) => ({ label, onSelect })
  * Remove preview, which closes it, whatever Settings › Previews says; Show
  * page, once kept, which opens the kept page in place; Edit link…, its label
  * and address in one panel, an empty label going back to the address.
+ * With reading on, a page address, or a reference whose instance has no yes
+ * yet, adds Read as a node, as the toolbar does (docs/plans/n5-remote-nodes.md, 4.1).
  */
-export function useWebLinkMenu({ divRef, soleLink, keepLink, editLink, preview, inPlace }: WebLinkMenuArgs) {
+export function useWebLinkMenu({ divRef, blockId, soleLink, keepLink, editLink, preview, inPlace }: WebLinkMenuArgs) {
   const [pressed, setPressed] = useState<MenuLink | null>(null)
   const removeLink = useRemoveLink()
   const { jumpToBlock } = useNavigationContext()
+  const readAsNode = useReadAsNode(divRef, blockId)
+  const readsAsNode = useReadsAsNode(pressed?.url ?? null)
 
   /** Reads the link under the press, its kept pages with it, then opens the menu. */
   const readLink = useCallback(
@@ -88,6 +96,7 @@ export function useWebLinkMenu({ divRef, soleLink, keepLink, editLink, preview, 
     // The address itself; Copy link, further down, is the node's own aleph:// link.
     entry('Copy address', () => void navigator.clipboard.writeText(url).then(() => showToast('Address copied'))),
   ]
+  if (readsAsNode) linkItems.push(entry(MENU.read, () => void readAsNode(url)))
   if (kept.length === 0) linkItems.push(entry('Keep page…', keep))
   else {
     const newest = present(kept[0]).id
