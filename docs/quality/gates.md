@@ -84,6 +84,12 @@ pnpm knip
   as externals by `@aleph/embeddings` and unpacked from the asar;
   `@mozilla/readability` is read through `createRequire` in `keep-page.ts`;
   `emojibase-data` feeds the emoji build plugin.
+- The look's three faces (`@fontsource-variable/geist`, `geist-mono` and
+  `source-serif-4`) are ignored in the look workspace (2026-12-27, #2124):
+  `packages/look/src/faces.css` imports them by `@import`, and knip reads no
+  CSS. `scripts/quality/look-dependencies.test.ts` does knip's two checks for
+  them: each face knip ignores is a dependency of the look and is imported by
+  its CSS, and each package its CSS imports is a dependency.
 - **Each kind of issue has a severity in `rules`.** A kind whose count is zero is
   `error`: a new finding fails the run. A kind whose count is not zero is
   `warn` and is printed, and CH3 clears it. When a kind reaches zero it is
@@ -126,6 +132,10 @@ pnpm depcruise       # depcruise packages --ignore-known
   imports a test or a test helper, and an import cycle is a violation.
 - Only shipped files answer to the layering: tests, the harnesses (`e2e`,
   `audit`, `test-support`) and the helpers they share may reach across it.
+- **The look** (`packages/look`, #2124: the tokens, the faces, a row's rules
+  and its glyphs) imports no package. Only the renderer (`desktop/src`) and
+  the instance's pages (`api/src/pages`) import it, since the main process
+  and the other packages draw nothing.
 - **Frozen.** `.dependency-cruiser-known-violations.json` lists the 251
   breaches the gate found on its first run (162 cycle edges, 71 components
   importing the data service, 12 components importing the IPC bridge, 6 hooks

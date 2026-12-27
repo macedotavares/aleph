@@ -18,18 +18,9 @@ import { IN_CAPTURE_WINDOW, installCaptureDraft } from './services/capture-draft
 import { installCssGlyphs } from './lib/css-glyphs.js'
 import { guardDrops } from './lib/drop-guard.js'
 import { WINDOW_CONTROLS } from './lib/platform.js'
-// The faces, bundled (design-system D46; Geist since 2026-11-14): Geist for
-// the window, Geist Mono for code, each variable and with its italic, in
-// subsets the browser loads only for the characters a page uses.
-import '@fontsource-variable/geist'
-import '@fontsource-variable/geist/wght-italic.css'
-import '@fontsource-variable/geist-mono'
-import '@fontsource-variable/geist-mono/wght-italic.css'
-// The titles' face (D141), with its italic, each with its optical-size axis,
-// which the titles pin.
-import '@fontsource-variable/source-serif-4/opsz.css'
-import '@fontsource-variable/source-serif-4/opsz-italic.css'
-import './styles/tokens.css'
+// The faces, then the design system's tokens (packages/look).
+import '@aleph/look/faces.css'
+import '@aleph/look/tokens.css'
 import './styles/global.css'
 import { present } from '@aleph/shared'
 

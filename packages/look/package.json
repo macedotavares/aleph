@@ -1,0 +1,16 @@
+{
+  "name": "@aleph/look",
+  "version": "0.1.0",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "exports": {
+    "./tokens.css": "./src/tokens.css",
+    "./faces.css": "./src/faces.css"
+  },
+  "dependencies": {
+    "@fontsource-variable/geist": "5.3.0",
+    "@fontsource-variable/geist-mono": "5.3.0",
+    "@fontsource-variable/source-serif-4": "5.3.1"
+  }
+}

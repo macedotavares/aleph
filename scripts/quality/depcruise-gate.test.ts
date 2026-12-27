@@ -46,6 +46,9 @@ const SEEDS: Array<{ rule: string; from: string; to: string }> = [
   { rule: 'embeddings-imports-only-shared', from: 'packages/embeddings/src/e.ts', to: 'packages/org/src/o1.ts' },
   { rule: 'api-desktop-apart', from: 'packages/api/src/a.ts', to: 'packages/desktop/src/lib/d1.ts' },
   { rule: 'desktop-not-api', from: 'packages/desktop/src/lib/d2.ts', to: 'packages/api/src/a.ts' },
+  { rule: 'look-imports-no-package', from: 'packages/look/src/k.ts', to: 'packages/shared/src/ok.ts' },
+  { rule: 'only-the-renderer-and-the-pages-import-look', from: 'packages/desktop/electron/main/m4.ts', to: 'packages/look/src/k2.ts' },
+  { rule: 'only-the-renderer-and-the-pages-import-look', from: 'packages/api/src/services/s3.ts', to: 'packages/look/src/k2.ts' },
   { rule: 'source-not-test', from: 'packages/desktop/src/lib/u.ts', to: 'packages/desktop/src/lib/u.test.ts' },
 ]
 /** Two files that import each other. */
@@ -62,6 +65,9 @@ const CLEAN: Array<[string, string[]]> = [
   ['packages/api/src/services/ok.ts', ['packages/api/src/db/ok.ts']],
   ['packages/shared/src/ok.ts', []],
   ['packages/api/src/db/ok.ts', []],
+  ['packages/desktop/src/lib/look-ok.ts', ['packages/look/src/ok.ts']],
+  ['packages/api/src/pages/ok.ts', ['packages/look/src/ok.ts']],
+  ['packages/look/src/ok.ts', []],
 ]
 
 function write(dir: string, file: string, imports: string[]): void {

@@ -19,7 +19,7 @@ import { describe, expect, it } from 'vitest'
 import { oklchToRgb } from '../lib/appearance-color.js'
 
 const DIR = import.meta.dirname
-const TOKENS = readFileSync(join(DIR, 'tokens.css'), 'utf8')
+const TOKENS = readFileSync(join(DIR, '../../../look/src/tokens.css'), 'utf8')
 
 type Theme = 'light' | 'dark'
 type Rgb = readonly [number, number, number]

@@ -4,9 +4,9 @@
 // whose own code reaches for the bridge this page may not use), and Try again,
 // which loads Aleph's page again at the hash the window had.
 
-import '@fontsource-variable/geist'
+import '@aleph/look/faces.css'
 import { isThemePreference } from '@aleph/shared'
-import './styles/tokens.css'
+import '@aleph/look/tokens.css'
 import './styles/primitives.css'
 import './styles/window-gone.css'
 
