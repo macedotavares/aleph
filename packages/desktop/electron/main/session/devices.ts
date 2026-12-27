@@ -145,6 +145,11 @@ export function installDevices(s: SessionOpen): void {
     s.afterTaking()
   }
 
+  /** The session goes on past a `cancel` that stopped a take's import (#2103): the take ends, and the next poll imports it again. One landing goes on by itself. */
+  s.importStopped = (): void => {
+    if (s.taking && s.document?.takeProgress() == null) endTake('cancelled')
+  }
+
   /**
    * A large change's import, handed to the jobs process (part 8c): the session parks its
    * document work (one process writes `document.db` at a time) and the saves wait, the index keeping every edit.

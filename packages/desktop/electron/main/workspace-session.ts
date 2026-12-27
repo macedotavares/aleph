@@ -742,6 +742,7 @@ export function createWorkspaceSession(
       release: lock.release,
       cancel: s.cancel,
       flush: s.flush,
+      goOn: s.goOn,
       catchUp: deadline => {
         // The rows' text left to build first, for half the time, so the save the catch-up makes takes them (D9).
         s.buildNow((performance.now() + deadline) / 2)
@@ -805,15 +806,16 @@ export function createWorkspaceSession(
   }
 
   function flush(): void {
-    if (current === null) return
-    finalSave()
+    flushChecked()
     // The phone's snapshot, after the final save.
-    current.snapshots.flush()
+    current?.snapshots.flush()
   }
 
-  /** The final save alone, for a caller that must know it landed before it moves the folder. */
+  /** The final save alone, for a caller that must know it landed before it moves the folder. The session stays open after it, so it goes on reading the folder (#2103). */
   function flushChecked(): boolean {
-    return finalSave()
+    const saved = finalSave()
+    current?.goOn()
+    return saved
   }
 
   async function quit(ms: number): Promise<void> {
@@ -844,7 +846,9 @@ export function createWorkspaceSession(
       o.lock.release()
     }
     if (current === null) return
-    flush()
+    finalSave()
+    // The phone's snapshot, after the final save.
+    current.snapshots.flush()
     const { ctx, release, semantic, searchRuns, snapshotBuilds, placesTexts, history, versionWaits } = current
     const writer = current.writer()
     const changes = current.changes()

@@ -141,8 +141,10 @@ export interface OpenWorkspace {
   release: () => void
   /** Cancel the debounced write, the idle check and the watcher. */
   cancel: () => void
-  /** Write what is pending, and check the file against a full render. */
+  /** Write what is pending, and check the file against a full render. It cancels first, as a close does: `goOn` follows it where the session stays open. */
   flush: () => void
+  /** Start again what `cancel` stopped. */
+  goOn: () => void
   /**
    * A rename's catch-up (EA15b part 2c), its steps taken now, holding the
    * process, until `deadline` (`performance.now()`'s clock) or the end: a
@@ -350,6 +352,7 @@ export interface SessionOpen {
   watchPoll: NodeJS.Timeout | null
   captures: PhoneCaptures
   cancel: () => void
+  goOn: () => void
   /** What the folder couldn't read, by a place or a file's path (#1345). */
   unread: Map<string, UnreadEntry>
   /** The files a save held back since they couldn't be read: written once they read (`releaseHeld`). */
@@ -432,6 +435,7 @@ export interface SessionOpen {
   // `./devices.ts`
   fileFromPhone: (file: (ctx: Ctx) => number) => boolean
   takeFromDevices: () => void
+  importStopped: () => void
   takeLine: TakeLine
   afterTaking: () => void
   devicesSoon: () => void
