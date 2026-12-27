@@ -46,6 +46,8 @@ export interface NodeRead {
   members: string[]
   /** The labels of the links and values that became text, in order, for the dialog. */
   mentions: string[]
+  /** The labels of the links to files, which travel as text, in order, for the dialog. */
+  files: string[]
 }
 
 /** The rows under a parent that the walk takes: none of a container kind, none in the Trash, in the list's order. */
@@ -68,6 +70,7 @@ class Reading {
   private readonly members: string[] = []
   private readonly bodies: PublishedBlock[] = []
   private readonly mentions: string[] = []
+  private readonly files: string[] = []
 
   constructor(
     root: string,
@@ -86,7 +89,7 @@ class Reading {
   }
 
   answer(): NodeRead {
-    return { bodies: this.bodies, members: this.members, mentions: this.mentions }
+    return { bodies: this.bodies, members: this.members, mentions: this.mentions, files: this.files }
   }
 
   /** One block walked, or once the walk is done, one body made. True when every body is made. */
@@ -98,7 +101,7 @@ class Reading {
     }
     const id = this.members[this.bodies.length]
     if (id === undefined) return true
-    const { input, labels } = rowInput(ctx, id, {
+    const { input, labels, files } = rowInput(ctx, id, {
       author: this.known.author,
       isPublic: this.isPublic,
       children: this.rows.get(id) ?? [],
@@ -106,6 +109,7 @@ class Reading {
     })
     this.bodies.push(publishedBlock(input))
     this.mentions.push(...labels)
+    this.files.push(...files)
     return this.bodies.length === this.members.length
   }
 

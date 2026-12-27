@@ -14,6 +14,7 @@ import {
   shownPlainText,
   storedInlineText,
   typedPieces,
+  withoutFileLinks,
   withoutLinksTo,
 } from './row-text.js'
 
@@ -259,5 +260,27 @@ describe('a row’s text, without its links to private nodes', () => {
     expect(withoutLinksTo(plain, isBea)).toBe(plain)
     expect(withoutLinksTo('no links at all', isBea)).toBe('no links at all')
     expect(withoutLinksTo(`[[id:${BEA}]] and [[id:${BEA}][never closed`, isBea)).toBe(`[[id:${BEA}]] and [[id:${BEA}][never closed`)
+  })
+})
+
+describe('a row’s text, without its links to files', () => {
+  it('turns each link to a file into its label, so no file’s name or place in the folder travels, and names each label in order', () => {
+    const seen: string[] = []
+    const out = withoutFileLinks('The [[file:assets/lease-signed-final.pdf][lease]] and [[file:assets/IMG_2041.jpg][*the view*]] from the flat', (label) => {
+      seen.push(label)
+    })
+    expect(out).toBe('The lease and the view from the flat')
+    expect(seen).toEqual(['lease', 'the view'])
+  })
+
+  it('keeps a link to a node, and what no reader reads as a link to a file', () => {
+    const none = (): void => {}
+    expect(withoutFileLinks('See [[id:fd000000-0000-4000-a000-000000000007][the shelf]]', none)).toBe(
+      'See [[id:fd000000-0000-4000-a000-000000000007][the shelf]]',
+    )
+    // A link to a file with no label reads as text in the row, so it travels as the row shows it.
+    expect(withoutFileLinks('[[file:assets/map.png]] and [[file:assets/a.pdf][never closed', none)).toBe(
+      '[[file:assets/map.png]] and [[file:assets/a.pdf][never closed',
+    )
   })
 })

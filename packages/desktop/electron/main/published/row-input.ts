@@ -1,11 +1,13 @@
 // One block as it goes public (docs/plans/n4-publish.md, 4.4): the input of
 // N2's `publishedBlock`, read from the index, with every link and every value
 // that names a node outside the call's public set turned into text, so that no
-// id of a private node leaves the computer. Reads through the workspace's
-// `Ctx` and writes nothing.
+// id of a private node leaves the computer, and every link to a file turned
+// into its label, so that no file's name or place in the folder does, until
+// files are published themselves (the roadmap's stage NF). Reads through the
+// workspace's `Ctx` and writes nothing.
 
 import type { publishedBlock } from '@aleph/identity'
-import { CODE_KIND, displayTagName, withoutLinksTo, type BlockProperty, type PublicKeyHex } from '@aleph/shared'
+import { CODE_KIND, displayTagName, withoutFileLinks, withoutLinksTo, type BlockProperty, type PublicKeyHex } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { getBlockProperties } from '../services/block-properties.js'
 import { AppError, type Ctx } from '../services/context.js'
@@ -28,10 +30,11 @@ export interface RowKnown {
   publishedAt: number
 }
 
-/** A block's input, and the labels of the links and values in it that became text, in order, for the dialog. */
+/** A block's input, the labels of the links and values in it that became text, and those of its links to files, each in order, for the dialog. */
 export interface RowInput {
   input: BlockInput
   labels: string[]
+  files: string[]
 }
 
 /** The block's own columns that a body is made from. */
@@ -80,8 +83,13 @@ export function rowInput(ctx: Ctx, id: string, known: RowKnown): RowInput {
     labels.push(label)
     return true
   }
-  const content = row.kind === CODE_KIND ? row.content : withoutLinksTo(row.content, isPrivate)
-  const properties = fieldsOf(ctx, getBlockProperties(ctx, id), { isPublic: known.isPublic, isPrivate, labels })
+  const files: string[] = []
+  const asText = (text: string): string =>
+    withoutFileLinks(withoutLinksTo(text, isPrivate), (label) => {
+      files.push(label)
+    })
+  const content = row.kind === CODE_KIND ? row.content : asText(row.content)
+  const properties = fieldsOf(ctx, getBlockProperties(ctx, id), { isPublic: known.isPublic, asText, labels })
   const input: BlockInput = {
     id,
     author: known.author,
@@ -98,7 +106,7 @@ export function rowInput(ctx: Ctx, id: string, known: RowKnown): RowInput {
     updatedAt: row.updated_at,
     publishedAt: known.publishedAt,
   }
-  return { input, labels }
+  return { input, labels, files }
 }
 
 /** The block's tags by the names their chips show, in the chips' order, each once. */
@@ -110,8 +118,8 @@ function tagsOf(ctx: Ctx, id: string): string[] {
  * Each field's values as they travel. A value that names a node goes as that
  * node's text, as the value showed it and written as a row's text
  * (`shownAsText`, the text Delete everywhere leaves), with any link in it to
- * a private node turned to text as well; any other value goes as the text it
- * holds. Only a value whose node is public keeps `refBlockId`. A value that
+ * a private node or to a file turned to text as well; any other value goes as
+ * the text it holds. Only a value whose node is public keeps `refBlockId`. A value that
  * names a node standing somewhere in the outline, outside a field of fixed
  * values, is a link the reader loses, so its label joins `labels`, as the
  * connections tell such a value from plain text (`connection-tools.ts`).
@@ -119,7 +127,7 @@ function tagsOf(ctx: Ctx, id: string): string[] {
 function fieldsOf(
   ctx: Ctx,
   fields: readonly BlockProperty[],
-  seen: { isPublic: (id: string) => boolean; isPrivate: (id: string, label: string) => boolean; labels: string[] },
+  seen: { isPublic: (id: string) => boolean; asText: (text: string) => string; labels: string[] },
 ): PublishedFields {
   const named = statement(ctx.db, NAMED)
   return fields.map((field) => ({
@@ -127,7 +135,7 @@ function fieldsOf(
     values: field.values.map((value) => {
       const ref = value.refBlockId === '' ? null : value.refBlockId
       const node = ref === null ? undefined : (named.get(ref) as Named | undefined)
-      const raw = withoutLinksTo(node === undefined ? value.value : shownAsText(value.value, node.content, node.kind), seen.isPrivate)
+      const raw = seen.asText(node === undefined ? value.value : shownAsText(value.value, node.content, node.kind))
       if (ref !== null && seen.isPublic(ref)) return { type: field.propertyType, raw, refBlockId: ref }
       if (node?.placed === 1 && field.propertyValuesMode !== 'fixed') seen.labels.push(shownLabel(value.value, ref, node.content, node.kind))
       return { type: field.propertyType, raw, refBlockId: null }

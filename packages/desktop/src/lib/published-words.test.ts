@@ -96,6 +96,13 @@ describe('the sentences with counts', () => {
     expect(words.REMOVE.changed({ count: 3, titles: ['Budget', 'Trip', 'Notes'] })).toBe('3 have changed since: Budget, Trip and Notes.')
   })
 
+  it('says which files stay on this computer, by the labels readers see in their place', () => {
+    const said = (count: number, labels: string[]) => words.DIALOG.files({ count, labels })
+    expect(said(0, [])).toBeNull()
+    expect(said(1, ['lease'])).toBe('1 file stays on this computer, so readers see only its label: lease.')
+    expect(said(4, ['lease', 'the view', 'floor plan'])).toBe('4 files stay on this computer, so readers see only their labels: lease, the view and 2 more.')
+  })
+
   it('writes what another published node keeps', () => {
     const kept = (n: number) => words.UNPUBLISH.kept({ nodes: 40, kept: n, keptBy: 'Books' })
     expect(kept(0)).toBeNull()
@@ -183,6 +190,7 @@ function everyString(): string[] {
     words.DIALOG.readAt(3, 'https://instance.test/@ana/a'),
     words.DIALOG.signedBy(null, 'ana', 'instance.test'),
     words.DIALOG.mentions({ count: 5, labels: ['Bea', 'Trip', 'Budget'] }) ?? '',
+    words.DIALOG.files({ count: 4, labels: ['lease', 'the view', 'floor plan'] }) ?? '',
     words.DIALOG.within('Books'),
     words.DIALOG.changes({ changed: 2, fresh: 2, gone: 2 }) ?? '',
     words.DIALOG.publishedOn(Date.UTC(2025, 11, 24, 12), Date.UTC(2026, 11, 26, 12)),

@@ -121,6 +121,16 @@ export const DIALOG = {
         : `${digits(count)} mentions point to nodes that stay private, so they’ll read as plain text`
     return `${lead}: ${inWords(labels, count)}.`
   },
+  /** The links to files, which travel as their labels while the files stay on this computer (until the roadmap's stage NF), or null with none. */
+  files: (files: { count: number; labels: readonly string[] }): string | null => {
+    const { count, labels } = files
+    if (count === 0) return null
+    const lead =
+      count === 1
+        ? '1 file stays on this computer, so readers see only its label'
+        : `${digits(count)} files stay on this computer, so readers see only their labels`
+    return `${lead}: ${inWords(labels, count)}.`
+  },
   within: (title: string): string => `It’s already public as part of “${title}”. Publishing it by itself keeps it public if “${title}” is unpublished.`,
   /** What publishing the changes would do, a count of zero left out. Null with all three at zero. */
   changes: ({ changed, fresh, gone }: { changed: number; fresh: number; gone: number }): string | null => {

@@ -193,27 +193,48 @@ const opensIdLink = (text: string, j: number): boolean => text.startsWith('[[id:
  * what became text.
  */
 export function withoutLinksTo(content: string, isPrivate: (id: string, label: string) => boolean): string {
-  const open = '[[id:'
+  return withoutLinks(content, '[[id:', opensIdLink, isPrivate)
+}
+
+const opensFileLink = (text: string, j: number): boolean => text.startsWith('[[file:', j)
+
+/**
+ * `content` with every link to a file, `[[file:…][label]]`, turned into its
+ * label as the text of a row, so neither the file's name nor its place in the
+ * folder travels: what publishing sends until files are published themselves
+ * (the roadmap's stage NF). A link to a file with no label reads as text in
+ * the row, and stays as written. `seen` is told each label, in order, which a
+ * caller counts to say what stays on the computer.
+ */
+export function withoutFileLinks(content: string, seen: (label: string) => void): string {
+  return withoutLinks(content, '[[file:', opensFileLink, (_path, label) => {
+    seen(label)
+    return true
+  })
+}
+
+/** `content` with each link that `open` starts and `drop` answers true for turned into its label's words, read as `withoutLinksTo` says. */
+function withoutLinks(content: string, open: string, opens: (text: string, j: number) => boolean, drop: (target: string, label: string) => boolean): string {
   let out = ''
   let copied = 0
   let closers: ((from: number) => number) | null = null
   for (let at = content.indexOf(open); at !== -1; ) {
-    const idEnd = content.indexOf(']', at + open.length)
-    // No `]` after this link's id, and so none after any later one's.
-    if (idEnd === -1) break
-    closers ??= labelClosers(content, opensIdLink)
-    const labelEnd = content[idEnd + 1] === '[' ? closers(idEnd + 2) : -1
+    const targetEnd = content.indexOf(']', at + open.length)
+    // No `]` after this link's target, and so none after any later one's.
+    if (targetEnd === -1) break
+    closers ??= labelClosers(content, opens)
+    const labelEnd = content[targetEnd + 1] === '[' ? closers(targetEnd + 2) : -1
     if (labelEnd === -1) {
       at = content.indexOf(open, at + open.length)
       continue
     }
-    const words = flattenOrgLabel(content.slice(idEnd + 2, labelEnd))
-    if (isPrivate(content.slice(at + open.length, idEnd), words)) {
+    const words = flattenOrgLabel(content.slice(targetEnd + 2, labelEnd))
+    if (drop(content.slice(at + open.length, targetEnd), words)) {
       out += content.slice(copied, at) + escapeOrgLabel(words)
       copied = labelEnd + 2
       at = content.indexOf(open, copied)
     } else {
-      at = content.indexOf(open, idEnd + 2)
+      at = content.indexOf(open, targetEnd + 2)
     }
   }
   return out + content.slice(copied)

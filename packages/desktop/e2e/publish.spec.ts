@@ -464,4 +464,29 @@ test.describe('publishing a node', () => {
       await ws.close()
     }
   })
+
+  test('11. a row’s link to a file goes public as its label, the dialog saying the file stays on this computer, and no file’s name travels', async () => {
+    const withFile = READING_LIST.replace(/^(\*+) Note 2$/m, '$1 Scanned [[file:assets/receipt-2026-03-18.pdf][the receipt]] for the shelf')
+    expect(withFile).not.toBe(READING_LIST)
+    const ws = await launchWith(withFile, { env: envFor(instance) })
+    const { page } = ws
+    try {
+      await toNotebook(page)
+      await choose(page, 'Publish…')
+      await setUpIdentity(page)
+      await confirmInstance(page, instance.domain)
+      await claimHandle(page)
+      await expect(bodyOf(page)).toContainText('1 file stays on this computer, so readers see only its label: the receipt.', { timeout: WITHIN })
+      await buttonOf(page, 'Publish').click()
+      await expect(toastOf(page)).toContainText('Published', { timeout: WITHIN })
+
+      const html = await (await fetch(addressOf(instance, LIST))).text()
+      expect(textOf(html)).toContain('Scanned the receipt for the shelf')
+      const json = await (await fetch(`${instance.origin}/v1/blocks/${await personOf(page)}/${LIST}/tree`)).text()
+      expect(json).toContain('Scanned the receipt for the shelf')
+      for (const answer of [html, json]) expect(answer).not.toContain('receipt-2026-03-18')
+    } finally {
+      await ws.close()
+    }
+  })
 })

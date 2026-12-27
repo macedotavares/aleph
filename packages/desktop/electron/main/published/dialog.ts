@@ -13,9 +13,15 @@ import { membersOf, type Sender } from './send.js'
 import { readMembers, readReceipts, readReceiptsAt, readRoot, rootsHolding } from './store.js'
 import { eachInUnits } from './units.js'
 
-/** The mentions the dialog names, and how long each label may be. */
+/** The mentions and files the dialog names, and how long each label may be. */
 const MENTIONS = 3
 const LABEL_LENGTH = 24
+
+/** A list of labels as the dialog names it: how many, and the first few, each cut short. */
+const named = (labels: readonly string[]): { count: number; labels: string[] } => ({
+  count: labels.length,
+  labels: labels.slice(0, MENTIONS).map((label) => Array.from(label).slice(0, LABEL_LENGTH).join('')),
+})
 
 /** What the call knows of the node that the cache and the notes don't say. */
 export interface Known {
@@ -40,7 +46,7 @@ export async function publishPlan(on: Sender, root: string, known: Known): Promi
   const isPublished = (id: string): boolean => receipts.get(id)?.withheld === false
   const read = await readNode(on.getCtx, root, { author: on.author, isPublished, publishedAt: on.clock(), touched: on.touched ?? (() => false) })
   if (!read.ok) return { ...read, domain }
-  const { bodies, members, mentions } = read.value
+  const { bodies, members, mentions, files } = read.value
   const owner = { domain, author: on.author }
   const heldElsewhere = (id: string): boolean => rootsHolding(on.db, owner, id).some((other) => other !== root)
   const { counts } = await compareInUnits(bodies, receipts, readMembers(on.db, root), heldElsewhere, on.removed ?? (() => false))
@@ -59,7 +65,8 @@ export async function publishPlan(on: Sender, root: string, known: Known): Promi
       fresh: counts.fresh,
       changed: counts.changed,
       gone: counts.gone,
-      mentions: { count: mentions.length, labels: mentions.slice(0, MENTIONS).map((label) => Array.from(label).slice(0, LABEL_LENGTH).join('')) },
+      mentions: named(mentions),
+      files: named(files),
       within: within === undefined ? null : { root: within, title: readRoot(on.db, within)?.title ?? '' },
       publishedAt: timeOf(row?.publishedAt ?? undefined),
       reachable: known.reachable,

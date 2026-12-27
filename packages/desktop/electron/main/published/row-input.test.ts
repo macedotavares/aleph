@@ -59,4 +59,18 @@ describe('one block’s input', () => {
       expect(JSON.stringify(rowInput(ctx, NOTES[0] ?? '', known).input)).not.toContain(BEA)
     })
   })
+
+  it('sends a link to a file as its label, with no file’s name or place in the folder, and names it for the dialog', async () => {
+    await withWorkspace(READING_LIST, (ctx) => {
+      const row = NOTES[1] ?? ''
+      ctx.db.prepare('UPDATE blocks SET content = ? WHERE id = ?').run('Scanned [[file:assets/receipt-2026-03-18.pdf][the receipt]] for the shelf', row)
+      const { input, files, labels } = rowInput(ctx, row, known)
+      expect(input.content).toBe('Scanned the receipt for the shelf')
+      expect(files).toEqual(['the receipt'])
+      expect(labels).toEqual([])
+      expect(JSON.stringify(input)).not.toContain('assets/')
+      // A code block holds no link, so its text goes whole.
+      expect(rowInput(ctx, NOTES[2] ?? '', known).files).toEqual([])
+    })
+  })
 })

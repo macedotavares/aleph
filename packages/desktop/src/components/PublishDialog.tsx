@@ -104,7 +104,7 @@ function planBody(plan: PublishPlan, view: PublishedView): ReactNode {
           DIALOG.parts,
           account === null ? null : DIALOG.signedBy(view.name, account.handle, account.domain),
         ]
-  lines.push(DIALOG.mentions(plan.mentions), plan.within === null ? null : DIALOG.within(plan.within.title))
+  lines.push(DIALOG.mentions(plan.mentions), DIALOG.files(plan.files), plan.within === null ? null : DIALOG.within(plan.within.title))
   return lines.map((line) => line !== null && <p key={line}>{line}</p>)
 }
 
