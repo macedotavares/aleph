@@ -125,7 +125,8 @@ describe('the reading view', () => {
         return Promise.resolve(state)
       },
       remoteAllow: (domain: string, yes: boolean) => Promise.resolve({ on: true, instances: { ...state.instances, [domain]: yes } }),
-      remoteHead: (reference: typeof REFERENCE, fresh?: boolean) => Promise.resolve({ reference, state: fresh === true ? 'reading' : 'shown' }),
+      remoteHead: (reference: typeof REFERENCE) => Promise.resolve({ reference, state: 'shown' }),
+      remoteCheck: (reference: typeof REFERENCE) => Promise.resolve({ outcome: 'same', head: { reference, state: 'shown' } }),
       onRemoteChanged: (callback: (reference: typeof REFERENCE) => void) => {
         remoteChanged.push(callback)
         return () => {}
@@ -160,13 +161,14 @@ describe('the reading view', () => {
     expect(service.remoteView()).toEqual(view)
   })
 
-  it('passes each remote:changed on, and asks for a head with fresh as given', async () => {
+  it('passes each remote:changed on, and asks for a head and for a check', async () => {
     const { publishedDataService: service } = await load()
     const heard = vi.fn()
     service.onRemoteChanged(heard)
     remoteChanged[0]?.(REFERENCE)
     expect(heard).toHaveBeenCalledWith(REFERENCE)
-    expect((await service.remoteHead(REFERENCE, true)).state).toBe('reading')
+    expect((await service.remoteHead(REFERENCE)).state).toBe('shown')
+    expect((await service.checkRemote(REFERENCE)).outcome).toBe('same')
   })
 
   it('stays off in a window with no reading bridge', async () => {

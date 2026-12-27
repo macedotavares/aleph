@@ -1,9 +1,10 @@
 // The reading service of one workspace (docs/plans/n5-remote-nodes.md, §4.4,
 // D15, D18 and D38): what the channels of other people's nodes call. A row's
 // look answers the cache at once, and the service decides whether the instance
-// is asked again: a copy younger than `FRESH_MS` is shown without asking, a
-// press of "Check for changes" reads at most once in `CHECK_AGAIN_MS`, and an
-// instance that didn't answer is asked nothing for `QUIET_AFTER_FAILURE_MS`.
+// is asked again: a copy younger than `FRESH_MS` is shown without asking, and
+// an instance that didn't answer is asked nothing for
+// `QUIET_AFTER_FAILURE_MS`. A press of "Check for changes" waits for its read,
+// whatever the copy's age, and reads at most once in `CHECK_AGAIN_MS`.
 // One read runs for a node at a time, at most `AT_ONCE_INSTANCE` for one
 // instance and `AT_ONCE_ALL` in all; the others wait their turn in the order
 // asked. Nothing is asked of an instance the reader hasn't said yes to.
@@ -21,6 +22,7 @@ import {
   KEEP_DAYS,
   QUIET_AFTER_FAILURE_MS,
   UNDER_PAGE,
+  type RemoteCheck,
   type RemoteHead,
   type RemoteReference,
   type RemoteResolved,
@@ -61,7 +63,9 @@ export interface RemoteService {
   /** `remote:resolve`: the reference a text names. A text that becomes one is the reader's yes to its instance. */
   resolve(text: string): Promise<RemoteResolved>
   /** `remote:head`: what the row shows now, with one read started when the copy is due. */
-  head(reference: RemoteReference, fresh?: boolean): RemoteHead
+  head(reference: RemoteReference): RemoteHead
+  /** `remote:check`: one read of the node's own block, waited for, and what it changed. */
+  check(reference: RemoteReference): Promise<RemoteCheck>
   /** `remote:under`: `UNDER_PAGE` rows under block `parentId` from place `from`, read first when they are due. */
   under(reference: RemoteReference, parentId: string, from: number): Promise<RemoteUnder>
   /** `remote:allow`: the reader's answer for an instance, and the view it leaves. */
@@ -202,12 +206,29 @@ class RemoteReading implements RemoteService {
     if (!this.closed && shownOf(headOf(db, reference)) !== before) this.o.changed(reference)
   }
 
-  /** Whether the node's copy is due a read: never read, older than `FRESH_MS`, or a check asked for past `CHECK_AGAIN_MS`. */
-  private due(db: Db, reference: RemoteReference, fresh: boolean, now: number): boolean {
+  /** Whether the node's copy is due a read: never read, or older than `FRESH_MS`. */
+  private due(db: Db, reference: RemoteReference, now: number): boolean {
     const readAt = nodeOf(db, reference.author, reference.id)?.readAt ?? null
-    if (readAt === null || now - readAt >= FRESH_MS) return true
-    const last = Math.max(readAt, this.askedAt.get(keyOf(reference)) ?? -Infinity)
-    return fresh && now - last >= CHECK_AGAIN_MS
+    return readAt === null || now - readAt >= FRESH_MS
+  }
+
+  /** Whether the node was read, or is being read, less than `CHECK_AGAIN_MS` ago. */
+  private readLately(db: Db, reference: RemoteReference, now: number): boolean {
+    const readAt = nodeOf(db, reference.author, reference.id)?.readAt ?? -Infinity
+    return now - Math.max(readAt, this.askedAt.get(keyOf(reference)) ?? -Infinity) < CHECK_AGAIN_MS
+  }
+
+  /** Reads the node's own block when it has its turn, and tells the windows of a change. Null when the read was dropped. */
+  private read(db: Db, reference: RemoteReference, domain: string): Promise<true | null> {
+    const now = this.o.now()
+    this.asked(reference, now)
+    const before = shownOf(headOf(db, reference))
+    return this.turns.run(keyOf(reference), domain, async () => {
+      const read = await readHead(db, reference, this.reader)
+      this.failedAt(domain, read.state)
+      this.tellIfChanged(db, reference, before)
+      return true as const
+    })
   }
 
   /** Remembers that the node was asked for now, forgetting the times too old to hold a check back. */
@@ -226,24 +247,44 @@ class RemoteReading implements RemoteService {
     return answer
   }
 
-  head(reference: RemoteReference, fresh = false): RemoteHead {
-    if (this.closed || !this.o.yes.allowed(reference.domain)) return notAllowed(reference)
+  /**
+   * A look at a node: what the cache shows of it now and the domain a read
+   * would ask. Null with the service closed or no yes for its instance.
+   */
+  private look(reference: RemoteReference): { db: Db; now: number; shown: RemoteHead; domain: string } | null {
+    if (this.closed || !this.o.yes.allowed(reference.domain)) return null
     const db = this.opened()
     const now = this.o.now()
     touchNode(db, reference.author, reference.id, now)
-    const shown = headOf(db, reference)
-    const domain = domainOf(db, reference)
+    return { db, now, shown: headOf(db, reference), domain: domainOf(db, reference) }
+  }
+
+  head(reference: RemoteReference): RemoteHead {
+    const look = this.look(reference)
+    if (look === null) return notAllowed(reference)
+    const { db, now, shown, domain } = look
     // An instance left alone shows the copy, and a node never read shows that it can't be read yet.
     if (this.quiet(domain)) return shown.readAt === null && shown.row === null && shown.state === 'reading' ? { ...shown, state: 'unreachable' } : shown
-    if (!this.due(db, reference, fresh, now)) return shown
-    this.asked(reference, now)
-    const before = shownOf(shown)
-    void this.turns.run(keyOf(reference), domain, async () => {
-      const read = await readHead(db, reference, this.reader)
-      this.failedAt(domain, read.state)
-      this.tellIfChanged(db, reference, before)
-    })
+    if (this.due(db, reference, now)) void this.read(db, reference, domain)
     return shown
+  }
+
+  async check(reference: RemoteReference): Promise<RemoteCheck> {
+    const refused: RemoteCheck = { head: notAllowed(reference), outcome: 'failed' }
+    const look = this.look(reference)
+    if (look === null) return refused
+    const { db, now, shown, domain } = look
+    // A read that brought nothing is no read, so the instance's quiet time answers for it.
+    if (shown.state !== 'unreachable' && this.readLately(db, reference, now)) return { head: shown, outcome: 'again' }
+    const ran = this.quiet(domain) ? null : await this.read(db, reference, domain)
+    // The service may have closed while the read waited.
+    if (this.stopped()) return refused
+    const head = headOf(db, reference)
+    // An instance left alone, or one that went quiet as the check waited its turn, is asked nothing.
+    if (ran === null) return { head: unanswered(head), outcome: 'failed' }
+    // Every other state a read leaves draws a line under the row.
+    if (head.state !== 'shown') return { head, outcome: 'failed' }
+    return { head, outcome: shownOf(head) === shownOf(shown) ? 'same' : 'changed' }
   }
 
   async under(reference: RemoteReference, parentId: string, from: number): Promise<RemoteUnder> {
@@ -290,6 +331,9 @@ class RemoteReading implements RemoteService {
     this.db = null
   }
 }
+
+/** A head as it stands when its instance can't be asked: a copy, or a node never read, says it didn't answer. */
+const unanswered = (head: RemoteHead): RemoteHead => (head.state === 'shown' || head.state === 'reading' ? { ...head, state: 'unreachable' } : head)
 
 /** The domain a read of the node asks: the one that answered last, else the reference's own. */
 const domainOf = (db: Db, reference: RemoteReference): string => nodeOf(db, reference.author, reference.id)?.domain ?? reference.domain

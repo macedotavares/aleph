@@ -270,12 +270,11 @@ describe('the channels of other people’s published nodes', () => {
   })
 
   it('names a node by its instance, its author’s key and its id', () => {
-    expect(refused('remote:head', reference, false)).toBeNull()
-    expect(refused('remote:head', reference, true)).toBeNull()
-    expect(refused('remote:head', reference, undefined)).toBeNull()
-    expect(refused('remote:head', reference, 'yes')).toMatch(/yes or no/)
+    expect(refused('remote:head', reference)).toBeNull()
+    expect(refused('remote:check', reference)).toBeNull()
     for (const bad of [null, 'a node', { ...reference, domain: 'https://pub.alephweb.org' }, { ...reference, author: 'ana' }, { ...reference, id: '..' }]) {
-      expect(refused('remote:head', bad, false)).toMatch(/instance, its author/)
+      expect(refused('remote:head', bad)).toMatch(/instance, its author/)
+      expect(refused('remote:check', bad)).toMatch(/instance, its author/)
       expect(refused('remote:under', bad, reference.id, 0)).toMatch(/instance, its author/)
     }
   })

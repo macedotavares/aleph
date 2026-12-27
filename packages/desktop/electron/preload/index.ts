@@ -452,7 +452,8 @@ const api = {
    */
   remoteState: (): Promise<unknown> => ipcRenderer.invoke('remote:state'),
   remoteResolve: (text: string): Promise<unknown> => ipcRenderer.invoke('remote:resolve', text),
-  remoteHead: (reference: unknown, fresh?: boolean): Promise<unknown> => ipcRenderer.invoke('remote:head', reference, fresh),
+  remoteHead: (reference: unknown): Promise<unknown> => ipcRenderer.invoke('remote:head', reference),
+  remoteCheck: (reference: unknown): Promise<unknown> => ipcRenderer.invoke('remote:check', reference),
   remoteUnder: (reference: unknown, parentId: string, from: number): Promise<unknown> => ipcRenderer.invoke('remote:under', reference, parentId, from),
   remoteAllow: (domain: string, yes: boolean): Promise<unknown> => ipcRenderer.invoke('remote:allow', domain, yes),
   onRemoteChanged(callback: (reference: unknown) => void): () => void {

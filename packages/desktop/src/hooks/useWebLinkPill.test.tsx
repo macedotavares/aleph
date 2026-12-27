@@ -9,12 +9,15 @@ import { useRef } from 'react'
 import { DataVersionProvider } from '../contexts/DataVersion.js'
 import { KeepPagePanel, WebLinkOverlays, webLinkOverlaysOpen } from '../components/WebLinkPillSlots.js'
 import { useWebLinkPill } from './useWebLinkPill.js'
-import { present, referenceAddress, remoteRowId, type RemoteHead, type RemoteReference, type RemoteResolved } from '@aleph/shared'
+import { checkForChanges } from './useRemoteLink.js'
+import { dayName } from '../lib/device-line.js'
+import { referenceAddress, remoteRowId, type RemoteCheck, type RemoteHead, type RemoteReference, type RemoteResolved } from '@aleph/shared'
 
-const { jumpToBlock, keptPagesOf, reading, remoteHead, resolveRemote, showToast, updateBlock } = vi.hoisted(() => ({
+const { checkRemote, jumpToBlock, keptPagesOf, reading, remoteHead, resolveRemote, showToast, updateBlock } = vi.hoisted(() => ({
   jumpToBlock: vi.fn(() => Promise.resolve(true)),
   keptPagesOf: vi.fn<(url: string) => Promise<Array<{ id: string; title: string }>>>(() => Promise.resolve([])),
   reading: { on: false },
+  checkRemote: vi.fn<(reference: RemoteReference) => Promise<RemoteCheck>>(),
   remoteHead: vi.fn<(reference: RemoteReference, fresh?: boolean) => Promise<RemoteHead>>(() => new Promise(() => {})),
   resolveRemote: vi.fn<(text: string) => Promise<RemoteResolved>>(),
   showToast: vi.fn(),
@@ -37,6 +40,7 @@ vi.mock('../services/published-data-service.js', () => ({
     subscribeRemote: () => () => {},
     onRemoteChanged: () => () => {},
     remoteHead,
+    checkRemote,
     resolveRemote,
   },
 }))
@@ -123,6 +127,7 @@ beforeEach(() => {
   remoteHead.mockReset()
   remoteHead.mockImplementation(() => new Promise(() => {}))
   resolveRemote.mockReset()
+  checkRemote.mockReset()
   showToast.mockClear()
   updateBlock.mockClear()
   seen.pressed = false
@@ -382,38 +387,42 @@ describe("the toolbar of a reference to another person's node (docs/plans/n5-rem
     expect(keptPagesOf).not.toHaveBeenCalledWith(referenceAddress(reference))
   })
 
-  it('Check for changes waits for its read, then says whether the node changed, and a second press reads nothing', async () => {
+  /** Presses Check for changes on a row's pill of Ana's list, whose head was read at `readAt`, and lets it answer `answer`. */
+  async function check(answer: (before: RemoteHead) => RemoteCheck) {
     reading.on = true
-    const before = headOf('the site', Date.now() - 10 * 60_000)
+    const before = headOf('the site', new Date(2026, 0, 8, 9, 5).getTime())
     remoteHead.mockResolvedValue(before)
+    checkRemote.mockResolvedValue(answer(before))
     await pressReference()
-    // The read starts with the copy held, and lands a moment later with the same text.
-    remoteHead.mockResolvedValueOnce(before).mockResolvedValue({ ...before, readAt: Date.now() })
     pressButton('Check for changes')
-    await act(() => new Promise<void>((done) => setTimeout(done, 400)))
-    expect(remoteHead).toHaveBeenCalledWith(reference, true)
-    expect(showToast).toHaveBeenLastCalledWith(expect.stringMatching(/^No changes since /u))
+    await settle()
+    expect(checkRemote).toHaveBeenCalledExactlyOnceWith(reference)
+    expect(showToast).toHaveBeenCalledTimes(1)
+  }
 
-    // A second press right after reads nothing.
-    remoteHead.mockClear()
-    fireEvent.mouseDown(present(screen.getByTestId('editor').querySelector<HTMLElement>('.web-link')), { button: 0, detail: 1 })
-    await settle()
-    pressButton('Check for changes')
-    await settle()
-    expect(remoteHead).not.toHaveBeenCalledWith(reference, true)
+  it("Check for changes says the author's changes were read when the node changed", async () => {
+    await check(() => ({ outcome: 'changed', head: headOf('Books of 2026', Date.now()) }))
+    expect(showToast).toHaveBeenLastCalledWith('Read Ana Lima’s changes')
+  })
+
+  it('Check for changes names the copy shown before it when nothing changed', async () => {
+    await check((before) => ({ outcome: 'same', head: { ...before, readAt: Date.now() } }))
+    expect(showToast).toHaveBeenLastCalledWith(`No changes since ${dayName(new Date(2026, 0, 8), new Date())}`)
+  })
+
+  it('Check for changes says Aleph checked the node a moment ago', async () => {
+    await check((before) => ({ outcome: 'again', head: before }))
     expect(showToast).toHaveBeenLastCalledWith('Aleph checked this node a moment ago')
   })
 
-  it("Check for changes says the author's changes were read when the node changed", async () => {
-    reading.on = true
-    // Another of Ana's nodes, so the last case's press holds nothing back.
-    const books = { ...reference, id: '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a6c' }
-    const before = headOf('the site', Date.now() - 10 * 60_000, books)
-    remoteHead.mockResolvedValue(before)
-    await pressReference({}, books)
-    remoteHead.mockResolvedValueOnce(before).mockResolvedValue(headOf('Books of 2026', Date.now(), books))
-    pressButton('Check for changes')
-    await act(() => new Promise<void>((done) => setTimeout(done, 400)))
-    expect(showToast).toHaveBeenLastCalledWith('Read Ana Lima’s changes')
+  it("Check for changes says why nothing was read with the state's line, as a failure", async () => {
+    await check(() => ({ outcome: 'failed', head: { ...headOf('the site'), state: 'unpublished', row: null, name: null } }))
+    expect(showToast).toHaveBeenLastCalledWith('Ana Lima unpublished this node.', [], { failed: true })
+  })
+
+  it('Check for changes says nothing in a window that can’t ask', async () => {
+    checkRemote.mockRejectedValue(new Error('no reading bridge'))
+    await checkForChanges(reference)
+    expect(showToast).not.toHaveBeenCalled()
   })
 })

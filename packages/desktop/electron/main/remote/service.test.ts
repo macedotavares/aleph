@@ -138,28 +138,6 @@ describe('a row’s look', () => {
     expect(changed).toEqual([list])
   })
 
-  it('reads a node for "Check for changes" at most once in ten seconds', async () => {
-    const remote = service(yesTo(front.domain))
-    const list = reference(LIST)
-    remote.head(list)
-    await remote.idle()
-
-    clock += CHECK_AGAIN_MS
-    remote.head(list, true)
-    await remote.idle()
-    expect(blockReads(LIST)).toBe(2)
-
-    clock += CHECK_AGAIN_MS - 1
-    remote.head(list, true)
-    await remote.idle()
-    expect(blockReads(LIST)).toBe(2)
-
-    clock += 1
-    remote.head(list, true)
-    await remote.idle()
-    expect(blockReads(LIST)).toBe(3)
-  })
-
   it('never has more than four reads in flight for one instance, and reads every row in turn', async () => {
     const remote = service(yesTo(front.domain))
     const books = BOOKS.slice(0, 10)
@@ -196,7 +174,7 @@ describe('a row’s look', () => {
 
     clock += QUIET_AFTER_FAILURE_MS - 1
     for (const id of [...BOOKS, ...NOTES].slice(0, 20)) expect(remote.head(reference(id, dead)), id).toMatchObject({ state: 'unreachable', row: null })
-    remote.head(reference(LIST, dead), true)
+    await remote.check(reference(LIST, dead))
     await remote.idle()
     expect(flight.sent.get(dead)).toBe(1)
 
@@ -204,6 +182,84 @@ describe('a row’s look', () => {
     remote.head(reference(LIST, dead))
     await remote.idle()
     expect(flight.sent.get(dead)).toBe(2)
+  })
+})
+
+describe('"Check for changes"', () => {
+  /** Every request the instance has had since the count was last cleared. */
+  const requests = (): number => [...front.counts.values()].reduce((sum, count) => sum + count, 0)
+
+  /** A service that has read `target` once, long enough ago to be checked, with the counts cleared. */
+  async function readOnce(target: RemoteReference): Promise<RemoteService> {
+    const remote = service(yesTo(target.domain))
+    remote.head(target)
+    await remote.idle()
+    clock += CHECK_AGAIN_MS
+    front.counts.clear()
+    changed.length = 0
+    return remote
+  }
+
+  it('asks once, long before the copy is five minutes old, and nothing again for ten seconds', async () => {
+    const list = reference(LIST)
+    const remote = await readOnce(list)
+
+    expect(await remote.check(list)).toMatchObject({ outcome: 'same', head: { state: 'shown', name: 'Reading list', readAt: clock } })
+    expect(requests()).toBe(1)
+    expect(changed).toEqual([])
+
+    clock += CHECK_AGAIN_MS - 1
+    expect(await remote.check(list)).toMatchObject({ outcome: 'again', head: { state: 'shown', name: 'Reading list' } })
+    expect(requests()).toBe(1)
+
+    clock += 1
+    expect(await remote.check(list)).toMatchObject({ outcome: 'same' })
+    expect(requests()).toBe(2)
+  })
+
+  it('waits for the read, and says the node changed when its author changed it, telling the windows', async () => {
+    const book = reference(BOOKS[11] ?? '')
+    const remote = await readOnce(book)
+    await ana.rename(book.id, 'The Waves, read twice')
+    front.counts.clear()
+
+    expect(await remote.check(book)).toMatchObject({ outcome: 'changed', head: { state: 'shown', name: 'The Waves, read twice' } })
+    expect(blockReads(book.id)).toBe(1)
+    expect(changed).toEqual([book])
+  })
+
+  it('fails with the unreachable line when the instance doesn’t answer, and asks nothing through its quiet minute', async () => {
+    const dead = 'dead.example'
+    const remote = service(yesTo(dead), { [dead]: 'http://localhost:1' })
+    const list = reference(LIST, dead)
+
+    expect(await remote.check(list)).toMatchObject({ outcome: 'failed', head: { state: 'unreachable', row: null } })
+    expect(flight.sent.get(dead)).toBe(1)
+
+    // A read that brought nothing is no read, so a second press says again why.
+    expect(await remote.check(list)).toMatchObject({ outcome: 'failed', head: { state: 'unreachable' } })
+    // Nor is a node never read asked of an instance another node found quiet.
+    expect(await remote.check(reference(BOOKS[0] ?? '', dead))).toMatchObject({ outcome: 'failed', head: { state: 'unreachable' } })
+    expect(flight.sent.get(dead)).toBe(1)
+
+    clock += QUIET_AFTER_FAILURE_MS
+    await remote.check(list)
+    expect(flight.sent.get(dead)).toBe(2)
+  })
+
+  it('fails with the node’s own state when the read finds its author unpublished it', async () => {
+    const book = reference(BOOKS[10] ?? '')
+    const remote = await readOnce(book)
+    await ana.unpublish(book.id)
+
+    expect(await remote.check(book)).toMatchObject({ outcome: 'failed', head: { state: 'unpublished', row: null } })
+  })
+
+  it('asks nothing of an instance with no yes', async () => {
+    const remote = service(yesTo())
+
+    expect(await remote.check(reference(LIST))).toMatchObject({ outcome: 'failed', head: { state: 'not-allowed' } })
+    expect(requests()).toBe(0)
   })
 })
 

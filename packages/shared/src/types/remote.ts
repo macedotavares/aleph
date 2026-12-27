@@ -74,6 +74,14 @@ export interface RemoteField {
   values: string[]
 }
 
+/** What "Check for changes" found (`remote:check`). */
+export interface RemoteCheck {
+  /** What the row shows after the check. */
+  head: RemoteHead
+  /** `again` when the node was read a moment before, and `failed` when the row now draws a line saying why. */
+  outcome: 'changed' | 'same' | 'again' | 'failed'
+}
+
 /** The properties of a node and the rows under it, as one ask answers them. */
 export interface RemoteUnder {
   fields: RemoteField[]

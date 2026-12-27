@@ -11,7 +11,7 @@
 // `remote.db` sits beside its index; another workspace opening closes it.
 
 import { join } from 'node:path'
-import { now, type RemoteHead, type RemoteReference, type RemoteResolved, type RemoteUnder, type RemoteView } from '@aleph/shared'
+import { now, type RemoteCheck, type RemoteHead, type RemoteReference, type RemoteResolved, type RemoteUnder, type RemoteView } from '@aleph/shared'
 import { handleFromApp } from './ipc/guard.js'
 import { folderOf } from './published/workspace.js'
 import { allow, allowed, instancesOf } from './remote/allowed.js'
@@ -100,40 +100,58 @@ function serviceNow(on: RemoteStart): RemoteService | null {
   return service
 }
 
-/** Registers `channel`: `job` through the open workspace's service, `none` with no workspace open or when it fails. */
-function route<T>(channel: string, none: T, job: (service: RemoteService, args: unknown[]) => T | Promise<T>): void {
+/** Registers `channel`: `job` through the open workspace's service, and `none` of the arguments with no workspace open or when it fails. */
+function route<T>(channel: string, none: (args: unknown[]) => T, job: (service: RemoteService, args: unknown[]) => T | Promise<T>): void {
   handleFromApp(channel, async (_event, ...args: unknown[]) => {
-    const on = start
-    const service = on === null ? null : serviceNow(on)
-    if (service === null) return none
     try {
-      return await job(service, args)
+      const on = start
+      const service = on === null ? null : serviceNow(on)
+      return service === null ? none(args) : await job(service, args)
     } catch (error) {
       // why: the window gets a value it can show, never a thrown message.
       logFailure(channel, error)
-      return none
+      return none(args)
     }
   })
 }
 
 /** The channels. The arguments have passed their checks, so each is read as its type. */
 function register(): void {
-  const noAnswer = (reference: RemoteReference): RemoteHead => ({ reference, state: 'unreachable', row: null, name: null, author: null, readAt: null })
-  const noResolve: RemoteResolved = { ok: false, failure: 'unreachable', domain: null, handle: null }
-  route<RemoteView>('remote:state', { on: true, instances: {} }, (s) => s.state())
-  route<RemoteResolved>('remote:resolve', noResolve, (s, [text]) => s.resolve(String(text)))
-  handleFromApp('remote:head', (_event, reference: RemoteReference, fresh?: boolean) => {
-    const on = start
-    try {
-      return (on === null ? null : serviceNow(on))?.head(reference, fresh === true) ?? noAnswer(reference)
-    } catch (error) {
-      // why: the window gets a value it can show, never a thrown message.
-      logFailure('remote:head', error)
-      return noAnswer(reference)
-    }
+  const noAnswer = ([reference]: unknown[]): RemoteHead => ({
+    reference: reference as RemoteReference,
+    state: 'unreachable',
+    row: null,
+    name: null,
+    author: null,
+    readAt: null,
   })
-  route<RemoteUnder>('remote:under', NO_ROWS, (s, [reference, parentId, from]) => s.under(reference as RemoteReference, String(parentId), Number(from)))
-  route<RemoteView>('remote:allow', OFF_VIEW, (s, [domain, yes]) => s.allow(String(domain), yes === true))
+  const noResolve: RemoteResolved = { ok: false, failure: 'unreachable', domain: null, handle: null }
+  route<RemoteView>(
+    'remote:state',
+    () => ({ on: true, instances: {} }),
+    (s) => s.state(),
+  )
+  route<RemoteResolved>(
+    'remote:resolve',
+    () => noResolve,
+    (s, [text]) => s.resolve(String(text)),
+  )
+  route<RemoteHead>('remote:head', noAnswer, (s, [reference]) => s.head(reference as RemoteReference))
+  route<RemoteCheck>(
+    'remote:check',
+    (args) => ({ head: noAnswer(args), outcome: 'failed' }),
+    (s, [reference]) => s.check(reference as RemoteReference),
+  )
+  route<RemoteUnder>(
+    'remote:under',
+    () => NO_ROWS,
+    (s, [reference, parentId, from]) => s.under(reference as RemoteReference, String(parentId), Number(from)),
+  )
+  route<RemoteView>(
+    'remote:allow',
+    () => OFF_VIEW,
+    (s, [domain, yes]) => s.allow(String(domain), yes === true),
+  )
 }
 
 /** Registers the reading channels: all of them with reading on, and `remote:state` alone, answering off, with it off. */

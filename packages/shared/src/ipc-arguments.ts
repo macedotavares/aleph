@@ -206,8 +206,8 @@ const APP_CHANNELS: Record<string, Check> = {
     identityDevice(device) ?? resignChoice(choice) ?? (typeof anyway === 'boolean' ? null : 'Whether to go on is yes or no'),
   'remote:state': noArguments,
   'remote:resolve': ([text]) => remoteAddress(text),
-  'remote:head': ([reference, fresh]) =>
-    remoteReference(reference) ?? (fresh === undefined || typeof fresh === 'boolean' ? null : 'Whether to read again is yes or no'),
+  'remote:head': ([reference]) => remoteReference(reference),
+  'remote:check': ([reference]) => remoteReference(reference),
   'remote:under': ([reference, parentId, from]) =>
     remoteReference(reference) ?? publishedId(parentId) ?? (isCount(from, 0, Number.MAX_SAFE_INTEGER) ? null : 'The rows under a node are read from a place'),
   'remote:allow': ([domain, yes]) => publishedDomainName(domain) ?? (typeof yes === 'boolean' ? null : 'Whether to read from an instance is yes or no'),

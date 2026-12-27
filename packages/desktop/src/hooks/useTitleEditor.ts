@@ -32,6 +32,7 @@ import { rawLocalDataService } from '../services/local-data-service.js'
 import { commitTagName } from '../services/tag-names.js'
 import { useAutoRenamePills } from './useAutoRenamePills.js'
 import { useShownLinks } from './useShownText.js'
+import { useRemoteHeadsIn } from './useRemoteNode.js'
 import { useDeferredLabels } from './useDeferredLabels.js'
 import { useShownAtTheMarks } from './useFormulaRow.js'
 import { useInlineFormulas } from './useInlineFormulas.js'
@@ -147,6 +148,8 @@ export function useTitleEditor({ ref, blockId, block, isTagTitle, tagMenu, taskP
   useAutoRenamePills(ref, blockId)
   // A pill to a row whose text holds a formula shows the formula's value (#1641).
   useShownLinks(ref, block ? editorTextOf(block) : '')
+  // A reference's pill in the title shows the node's current name, as in a row (docs/plans/n5-remote-nodes.md, D29).
+  useRemoteHeadsIn(block ? editorTextOf(block) : '')
   // A reference's chip opens in place on a double press (backlog #1640).
   useFieldChipOpening(ref, !isCode)
 

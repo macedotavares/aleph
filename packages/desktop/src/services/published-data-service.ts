@@ -176,7 +176,9 @@ export const publishedDataService = {
   remoteView,
   subscribeRemote,
   resolveRemote: (text: string) => remoteIpc.remoteResolve(text),
-  remoteHead: (reference: RemoteReference, fresh?: boolean) => remoteIpc.remoteHead(reference, fresh),
+  remoteHead: (reference: RemoteReference) => remoteIpc.remoteHead(reference),
+  /** "Check for changes": one read of the node, waited for, and what it changed. */
+  checkRemote: (reference: RemoteReference) => remoteIpc.remoteCheck(reference),
   remoteUnder: (reference: RemoteReference, parentId: string, from: number) => remoteIpc.remoteUnder(reference, parentId, from),
   /** A yes or a no for an instance. The answer is the view as it stands after it. */
   allowInstance: async (domain: string, yes: boolean) => takeRemote(await remoteIpc.remoteAllow(domain, yes)),

@@ -294,12 +294,15 @@ function webLinkHint(href: string): string {
  * which the site-icons stylesheet draws the site's icon before the label
  * (`lib/site-icons.ts`), a globe until then. A reference to another
  * person's node is marked `data-remote`, by which a person's mark takes the
- * icon's place while reading is on (docs/plans/n5-remote-nodes.md, 4.6).
+ * globe's place while reading is on (docs/plans/n5-remote-nodes.md, 4.6). It
+ * carries no site, so no icon is asked of an instance under the previews'
+ * answers: an instance is read only with its own yes (D18).
  */
 function webPillAttrs(href: string): string {
-  const site = previewSiteOf(href)
-  const remote = parseReferenceAddress(href) === null ? '' : ' data-remote=""'
-  return `contenteditable="false" data-href="${escapeHtml(href)}"${site === null ? '' : ` data-site="${escapeHtml(site)}"`}${remote} title="${escapeHtml(webLinkHint(href))}"`
+  const remote = parseReferenceAddress(href) !== null
+  const site = remote ? null : previewSiteOf(href)
+  const marks = `${site === null ? '' : ` data-site="${escapeHtml(site)}"`}${remote ? ' data-remote=""' : ''}`
+  return `contenteditable="false" data-href="${escapeHtml(href)}"${marks} title="${escapeHtml(webLinkHint(href))}"`
 }
 
 /**

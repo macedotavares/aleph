@@ -28,7 +28,8 @@ const REFERENCE = { domain: 'pub.alephweb.org', author: 'ab'.repeat(32), id: LIS
 const MALFORMED: Record<string, unknown[][]> = {
   'remote:state': [['x']],
   'remote:resolve': [[], [7], ['a'.repeat(3000)]],
-  'remote:head': [[{ ...REFERENCE, author: 'ana' }, false], [REFERENCE, 'yes'], [null]],
+  'remote:head': [[{ ...REFERENCE, author: 'ana' }], [null]],
+  'remote:check': [[{ ...REFERENCE, author: 'ana' }], [null]],
   'remote:under': [
     [REFERENCE, 'a b', 0],
     [REFERENCE, LIST, -1],
@@ -102,7 +103,8 @@ describe('with no workspace open', () => {
     const fetch = vi.fn(() => Promise.reject(new TypeError('no network in this test')))
     start({ fetch })
     expect(await call('remote:state')).toEqual({ on: true, instances: {} })
-    expect(await call('remote:head', REFERENCE, false)).toMatchObject({ reference: REFERENCE, state: 'unreachable', row: null })
+    expect(await call('remote:head', REFERENCE)).toMatchObject({ reference: REFERENCE, state: 'unreachable', row: null })
+    expect(await call('remote:check', REFERENCE)).toMatchObject({ outcome: 'failed', head: { reference: REFERENCE, state: 'unreachable' } })
     expect(await call('remote:under', REFERENCE, LIST, 0)).toEqual({ fields: [], rows: [], total: 0, over: 'none' })
     expect(fetch).not.toHaveBeenCalled()
   })
@@ -122,7 +124,8 @@ describe('the yes list', () => {
       const told = send.mock.calls.find(([channel]) => channel === 'aleph:workspace-settings-changed')?.[1] as WorkspaceSettings | undefined
       expect(told?.previews.instances).toEqual({ 'pub.alephweb.org': false })
       expect(await call('remote:state')).toEqual({ on: true, instances: { 'pub.alephweb.org': false } })
-      expect(await call('remote:head', REFERENCE, true)).toMatchObject({ state: 'not-allowed' })
+      expect(await call('remote:head', REFERENCE)).toMatchObject({ state: 'not-allowed' })
+      expect(await call('remote:check', REFERENCE)).toMatchObject({ outcome: 'failed', head: { state: 'not-allowed' } })
       expect(fetch).not.toHaveBeenCalled()
       await stopRemote()
     })

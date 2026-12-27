@@ -6,7 +6,7 @@
 // Hide node are the row's portal, which the surface hands in.
 import { useCallback } from 'react'
 import type { RefObject } from 'react'
-import { CHECK_AGAIN_MS, parseReferenceAddress, parseRemoteRowId, remoteRowId, withReferenceName, type RemoteHead, type RemoteReference } from '@aleph/shared'
+import { parseReferenceAddress, parseRemoteRowId, remoteRowId, withReferenceName, type RemoteCheck, type RemoteReference } from '@aleph/shared'
 import { now } from '@aleph/shared/clock'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { serializeEditorDOM, setEditorContent } from '../lib/editor-dom.js'
@@ -17,17 +17,6 @@ import { flushTextEdit } from '../services/history/index.js'
 import { localDataService } from '../services/local-data-service.js'
 import { publishedDataService } from '../services/published-data-service.js'
 import { useReadingOn, useRemoteHead } from './useRemoteNode.js'
-
-/** How long a check waits for its read: N4's client gives a request 15 seconds, and a second more covers the reply. */
-const CHECK_WAIT_MS = 16_000
-/** How often a check asks the main process whether its read has finished. Each ask reads the cache alone. */
-const CHECK_POLL_MS = 250
-
-/** When Check for changes was last pressed for each node, so a second press inside `CHECK_AGAIN_MS` reads nothing. */
-const pressedAt = new Map<string, number>()
-
-/** A head as a check judges a change: the time of the read alone is no change, as the main process judges it. */
-const shownOf = (head: RemoteHead): string => JSON.stringify({ ...head, readAt: null })
 
 /**
  * The reference a web link to `url` draws as, read from the window's store at
@@ -40,46 +29,31 @@ export function shownReference(url: string): RemoteReference | null {
   return reference === null || headOf(reference)?.state === 'not-allowed' ? null : reference
 }
 
-const pause = (ms: number): Promise<void> =>
-  new Promise((done) => {
-    setTimeout(done, ms)
-  })
-
 /**
- * Check for changes: reads the node afresh and says in a toast what it found.
- * The main process starts the read and answers the copy it holds at once, so
- * the check asks again, from the cache alone, until the read has landed (its
- * time or its state moved) or the read's time is up. A second press inside
- * `CHECK_AGAIN_MS` of the last read or press reads nothing and says so.
+ * Check for changes: asks for one read of the node, waits for it and says in a
+ * toast what it found. The main process decides whether the instance is asked
+ * (at most once in `CHECK_AGAIN_MS`, and not in the quiet time after a
+ * failure).
  */
-async function checkForChanges(reference: RemoteReference): Promise<void> {
-  const key = remoteRowId(reference)
-  const start = now()
-  const before = headOf(reference)
-  const last = Math.max(before?.readAt ?? -Infinity, pressedAt.get(key) ?? -Infinity)
-  if (start - last < CHECK_AGAIN_MS) {
-    showToast(CHECKED.again)
-    return
-  }
-  pressedAt.set(key, start)
-  let head: RemoteHead
+export async function checkForChanges(reference: RemoteReference): Promise<void> {
+  // The time of the copy the window showed as the check was pressed, which "No changes since" names.
+  const shownSince = headOf(reference)?.readAt ?? null
+  let answer: RemoteCheck
   try {
-    head = await publishedDataService.remoteHead(reference, true)
-    // An instance left alone after a failure is asked nothing, so nothing will land: its line says so at once.
-    const first = head
-    while (head.state !== 'unreachable' && head.readAt === first.readAt && head.state === first.state && now() - start < CHECK_WAIT_MS) {
-      await pause(CHECK_POLL_MS)
-      head = await publishedDataService.remoteHead(reference)
-    }
+    answer = await publishedDataService.checkRemote(reference)
   } catch {
     // why: a window with no reading bridge, or a closed workspace, has nothing to check.
     return
   }
+  const { head, outcome } = answer
   putHead(head)
-  const line = stateLine(head, now())
-  if (line !== null) showToast(line, [], { failed: true })
-  else if (before !== null && shownOf(before) !== shownOf(head)) showToast(CHECKED.changed(head, now()))
-  else if (head.readAt !== null) showToast(CHECKED.same(before?.readAt ?? head.readAt, now()))
+  if (outcome === 'again') showToast(CHECKED.again)
+  else if (outcome === 'changed') showToast(CHECKED.changed(head, now()))
+  else if (outcome === 'same') showToast(CHECKED.same(shownSince ?? head.readAt ?? now(), now()))
+  else {
+    const line = stateLine(head, now())
+    if (line !== null) showToast(line, [], { failed: true })
+  }
 }
 
 /** A reference's own entries, as the toolbar and the menu offer them. */

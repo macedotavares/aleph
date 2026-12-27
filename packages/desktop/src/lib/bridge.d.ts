@@ -40,6 +40,7 @@ import type {
   MapKept,
   MapSettings,
   RecentWorkspace,
+  RemoteCheck,
   RemoteHead,
   RemoteReference,
   RemoteResolved,
@@ -213,7 +214,8 @@ declare global {
       /** Other people's published nodes (docs/plans/n5-remote-nodes.md, step 7; `lib/remote-ipc.ts` wraps these). */
       remoteState(): Promise<RemoteView>
       remoteResolve(text: string): Promise<RemoteResolved>
-      remoteHead(reference: RemoteReference, fresh?: boolean): Promise<RemoteHead>
+      remoteHead(reference: RemoteReference): Promise<RemoteHead>
+      remoteCheck(reference: RemoteReference): Promise<RemoteCheck>
       remoteUnder(reference: RemoteReference, parentId: string, from: number): Promise<RemoteUnder>
       remoteAllow(domain: string, yes: boolean): Promise<RemoteView>
       onRemoteChanged(callback: (reference: RemoteReference) => void): () => void
