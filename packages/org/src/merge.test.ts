@@ -359,3 +359,121 @@ describe('mergeOrg, a heading typed outside that Aleph named since the base (bac
     expect(out.text).toContain(`** Buy mil\n${drawer('given-1')}Typed in Aleph.\n** Buy mil\n${drawer('copy-1')}Typed in Emacs.\n*** Changed outside Aleph`)
   })
 })
+
+// Backlog #2080: a heading one side takes away (Aleph sending it to the Trash, an editor deleting it) while the other
+// changes it, or adds or changes a row under it. The heading comes back whole, where it stood.
+describe('mergeOrg, a heading one side took away while the other wrote under it (backlog #2080)', () => {
+  const INBOX = `*** Inbox\n${drawer('inbox')}**** first entry\n${drawer('e1')}**** second entry\n${drawer('e2')}`
+
+  it('brings back a heading Aleph deleted that the file added a row under, with every row it had, where it stood', () => {
+    const ours = BASE.replace(INBOX, '')
+    const theirs = BASE.replace(drawer('e2'), `${drawer('e2')}**** written in Emacs\n`)
+    expect(merge(BASE, ours, theirs).text).toBe(theirs)
+  })
+
+  it('brings back a heading the file deleted that Aleph added a row under, with every row it had', () => {
+    const ours = BASE.replace(drawer('e2'), `${drawer('e2')}**** typed in Aleph\n${drawer('mine')}`)
+    const theirs = BASE.replace(INBOX, '')
+    expect(merge(BASE, ours, theirs).text).toBe(ours)
+  })
+
+  it('brings back every heading above a row the file added two levels under a heading Aleph deleted, and their other rows', () => {
+    const ours = BASE.replace(INBOX, '')
+    const theirs = BASE.replace(drawer('e2'), `${drawer('e2')}***** under the second entry\n`)
+    expect(merge(BASE, ours, theirs).text).toBe(theirs)
+  })
+
+  it('brings back a block Aleph deleted that the file changed, where it stood', () => {
+    const ours = BASE.replace(`**** first entry\n${drawer('e1')}`, '')
+    const theirs = BASE.replace('**** first entry\n', '**** first entry, retyped in Emacs\n')
+    const { text } = merge(BASE, ours, theirs)
+    expect(text).toContain(`*** Inbox\n${drawer('inbox')}**** first entry, retyped in Emacs\n${drawer('e1')}**** second entry`)
+  })
+
+  it('leaves a row the file moved under a heading Aleph deleted under the parent Aleph left it in', () => {
+    const ours = BASE.replace(`**** what we said\n${drawer('said')}A note under it.\n`, '')
+    const theirs = BASE.replace(`**** first entry\n${drawer('e1')}`, '').replace('A note under it.\n', `A note under it.\n***** first entry\n${drawer('e1')}`)
+    const { text } = merge(BASE, ours, theirs)
+    expect(text.slice(text.indexOf('*** Inbox'), text.indexOf('*** Meeting'))).toContain(`**** first entry\n${drawer('e1')}`)
+    expect(text.match(/^\*+ first entry$/gm)).toHaveLength(1)
+    expect(text).not.toContain('what we said')
+  })
+
+  // A garden with two beds, the first with rows at two depths, between two rows of its own level.
+  const at = (level: number, title: string, body = '') => `${'*'.repeat(level)} ${title}\n${drawer(title.toLowerCase())}${body}`
+  const small = (...blocks: string[]) => `* Root\n${drawer('root')}${blocks.join('')}`
+  const NORTH = at(3, 'North') + at(4, 'Leeks') + at(4, 'Kale')
+  const SOUTH = at(3, 'South') + at(4, 'Figs')
+  const GARDEN = at(2, 'Garden') + NORTH + SOUTH
+  const base = small(at(2, 'Before'), GARDEN, at(2, 'After'))
+  const without = (text: string, ...blocks: string[]) => blocks.reduce((t, b) => t.replace(b, ''), text)
+  /** The same merge with the sides swapped, which gives the same text when no list has insertions from both. */
+  const bothWays = (one: string, other: string) => {
+    const { text } = merge(base, one, other)
+    expect(merge(base, other, one).text, 'the other way round').toBe(text)
+    return text
+  }
+
+  it('brings back the rows under a heading whose own lines the other side changed, on either side', () => {
+    const changed = base.replace(at(2, 'Garden'), at(2, 'Garden', 'Water it twice a week.\n'))
+    expect(bothWays(without(base, GARDEN), changed)).toBe(changed)
+  })
+
+  it('brings back the topmost heading taken away, with its other branches, for a row changed at the bottom', () => {
+    const changed = base.replace(at(4, 'Kale'), at(4, 'Kale', 'Sow in May.\n'))
+    expect(bothWays(without(base, GARDEN), changed)).toBe(changed)
+  })
+
+  it('leaves out a row the side that wrote under the heading deleted', () => {
+    const changed = without(base, at(4, 'Leeks'), SOUTH).replace(at(4, 'Kale'), at(4, 'Kale') + at(4, 'Chard'))
+    expect(bothWays(without(base, GARDEN), changed)).toBe(changed)
+  })
+
+  it('leaves a row the side that took the heading away had moved out of it where that side has it, once', () => {
+    const taken = without(base, GARDEN).replace(at(2, 'Before'), at(2, 'Before') + at(3, 'Leeks'))
+    const changed = base.replace(at(4, 'Kale'), at(4, 'Kale') + at(4, 'Chard'))
+    expect(bothWays(taken, changed)).toBe(
+      small(at(2, 'Before'), at(3, 'Leeks'), at(2, 'Garden'), at(3, 'North'), at(4, 'Kale'), at(4, 'Chard'), SOUTH, at(2, 'After')),
+    )
+  })
+
+  it('leaves a row moved under the heading where the side that took the heading away has it, also when the heading comes back', () => {
+    const changed = without(base, at(2, 'After')).replace(at(4, 'Kale'), at(4, 'Kale') + at(4, 'After') + at(4, 'Chard'))
+    expect(bothWays(without(base, GARDEN), changed)).toBe(base.replace(at(4, 'Kale'), at(4, 'Kale') + at(4, 'Chard')))
+  })
+
+  it('keeps a row deleted by itself gone, under a heading both sides keep, beside one that comes back', () => {
+    const changed = base.replace(at(4, 'Figs'), at(4, 'Figs', 'Prune in winter.\n'))
+    expect(bothWays(without(base, at(4, 'Leeks'), SOUTH), changed)).toBe(without(changed, at(4, 'Leeks')))
+  })
+
+  it('stands each row that comes back after the nearest row before it in the base, before the rows added there', () => {
+    // Each side deletes a row the other changed, and Aleph adds one after North.
+    const ours = without(base, at(4, 'Kale')).replace(at(4, 'Leeks'), at(4, 'Leeks', 'Kept by Aleph.\n') + at(4, 'Chard'))
+    const theirs = without(base, at(4, 'Leeks')).replace(at(4, 'Kale'), at(4, 'Kale', 'Kept outside.\n'))
+    expect(merge(base, ours, theirs).text).toBe(
+      base.replace(at(4, 'Leeks') + at(4, 'Kale'), at(4, 'Leeks', 'Kept by Aleph.\n') + at(4, 'Kale', 'Kept outside.\n') + at(4, 'Chard')),
+    )
+  })
+
+  it('keeps the file’s lines beside a row both changed, when the file moved it under a heading Aleph deleted', () => {
+    const ours = without(base, GARDEN).replace(at(2, 'After'), at(2, 'After', 'Typed in Aleph.\n'))
+    const theirs = without(base, at(2, 'After')).replace(at(4, 'Figs'), at(4, 'Figs') + at(4, 'After', 'Written outside.\n'))
+    const out = mergeOrg(base, ours, theirs, { newId: () => 'copy-1', conflictNote: 'Changed outside' })
+    expect(out.text).toBe(small(at(2, 'Before'), at(2, 'After', 'Typed in Aleph.\n'), `** After\n${drawer('copy-1')}Written outside.\n*** Changed outside\n`))
+  })
+
+  it('leaves a row each side moved under a heading the other deleted under the nearest heading above it that stays', () => {
+    const ours = without(base, at(2, 'After'), SOUTH).replace(at(4, 'Kale'), at(4, 'Kale') + at(5, 'After'))
+    const theirs = without(base, at(2, 'After'), NORTH).replace(at(4, 'Figs'), at(4, 'Figs') + at(5, 'After'))
+    expect(merge(base, ours, theirs).text).toBe(small(at(2, 'Before'), at(2, 'Garden'), at(3, 'After')))
+  })
+
+  it('keeps two rows in the outline when the file moved one under a heading Aleph deleted, and the other under that one', () => {
+    // Leeks stays under North, where Aleph has it, so North can't go under Leeks: it stays where Aleph has it too.
+    const theirs = without(base, NORTH).replace(at(2, 'After'), at(2, 'After') + at(3, 'Leeks') + at(4, 'North') + at(5, 'Kale', 'Sow in May.\n'))
+    expect(merge(base, without(base, at(2, 'After')), theirs).text).toBe(
+      small(at(2, 'Before'), at(2, 'Garden'), SOUTH, at(3, 'North'), at(4, 'Kale', 'Sow in May.\n'), at(4, 'Leeks')),
+    )
+  })
+})

@@ -22,9 +22,18 @@
 //   it, and the file's go beside it as a copy with a fresh id, its first
 //   child saying where it came from;
 // - deleted on one side and unchanged on the other: deleted;
-// - deleted on one side and changed on the other: kept, as changed, so
-//   nothing is lost;
+// - deleted on one side and changed on the other: kept, as changed, where
+//   it stood, so nothing is lost;
 // - new on either side: kept.
+//
+// A heading one side took away (Aleph sending it to the Trash, an editor
+// deleting it) comes back whole when the other side changed it, or added or
+// changed a row under it (backlog #2080). The merge then reads the taking as
+// never made: the topmost heading taken away stands where it stood, with
+// every row the other side still holds under it, at every depth. A row the
+// side that took it away still holds, moved elsewhere, stays where that side
+// has it; and a move under a heading the other side took away counts for
+// nothing, so it brings no heading back and leaves the row where it was.
 //
 // Each list of children merges as a sequence: an insertion on either side
 // is kept, two at the same place keep both, Aleph's first, and a block
@@ -219,6 +228,84 @@ function liftNamed(b: Tree, o: Tree, t: Tree): void {
   }
 }
 
+/** What each side took away: each heading only the other side holds from the topmost one taken down, by that topmost one. */
+type Taken = ReadonlyMap<string, string>
+
+/**
+ * What `x` took away of `y`'s text, and the topmost headings that come back
+ * for it: those `y` changed, or added or changed a row under. A row `x`
+ * still holds elsewhere is not taken away, nor is what stands under it. A
+ * parent is read before its rows, so one pass is enough.
+ */
+function takenAway(b: Tree, x: Tree, y: Tree): { taken: Taken; back: ReadonlySet<string> } {
+  const taken = new Map<string, string>()
+  const back = new Set<string>()
+  for (const [key, node] of y.nodes) {
+    if (x.nodes.has(key)) continue
+    const was = b.nodes.get(key)
+    const top = taken.get(y.parent.get(key) ?? ROOT) ?? (was === undefined ? undefined : key)
+    if (top === undefined) continue
+    taken.set(key, top)
+    if (was === undefined || !same(node.own, was.own)) back.add(top)
+  }
+  return { taken, back }
+}
+
+/** `list` with each key of `base` that `isBack` names put in after the nearest key before it in `base` that `stays`, or first. */
+function putBack(base: readonly string[], list: readonly string[], isBack: (key: string) => boolean, stays: (key: string) => boolean): string[] {
+  const held = new Set(list)
+  const first: string[] = []
+  const after = new Map<string, string[]>()
+  let run = first
+  for (const key of base) {
+    if (isBack(key)) run.push(key)
+    else if (held.has(key) && stays(key)) after.set(key, (run = []))
+  }
+  return [...first, ...list.flatMap((key) => [key, ...(after.get(key) ?? [])])]
+}
+
+/** The headings that come back, put in the tree of the side that took them away with the base's lines. Gives the keys put in. */
+function bringBack(b: Tree, x: Tree, y: Tree, { taken, back }: ReturnType<typeof takenAway>): Set<string> {
+  const put = new Set<string>()
+  for (const [key, top] of taken) {
+    const was = b.nodes.get(key)
+    if (was === undefined || !back.has(top)) continue
+    x.nodes.set(key, { own: was.own, id: was.id, children: [] })
+    x.parent.set(key, y.parent.get(key) ?? ROOT)
+    put.add(key)
+  }
+  return put
+}
+
+/** Each list of `x` that a heading came back into, with it where it stood. */
+function relist(b: Tree, x: Tree, y: Tree, put: ReadonlySet<string>): void {
+  for (const p of new Set([...put].map((key) => x.parent.get(key) ?? ROOT))) {
+    const node = x.nodes.get(p)
+    if (node === undefined) continue
+    node.children = putBack(
+      b.nodes.get(p)?.children ?? [],
+      node.children,
+      (key) => put.has(key) && x.parent.get(key) === p,
+      (key) => y.parent.get(key) === p,
+    )
+  }
+}
+
+/**
+ * Undoes each taking away that the other side wrote under, on the trees, so
+ * the rest of the merge meets the heading on both sides. Gives what each
+ * side holds under a heading the other took away, back or not.
+ */
+function undoTakings(b: Tree, o: Tree, t: Tree): Taken {
+  const byAleph = takenAway(b, o, t)
+  const byFile = takenAway(b, t, o)
+  const putInOurs = bringBack(b, o, t, byAleph)
+  const putInTheirs = bringBack(b, t, o, byFile)
+  relist(b, o, t, putInOurs)
+  relist(b, t, o, putInTheirs)
+  return new Map([...byAleph.taken, ...byFile.taken])
+}
+
 const same = (a: readonly string[] | undefined, b: readonly string[] | undefined): boolean =>
   a !== undefined && b !== undefined && a.length === b.length && a.every((x, i) => x === b[i])
 
@@ -269,6 +356,8 @@ interface Merge {
   readonly o: Tree
   readonly t: Tree
   readonly opts: MergeOptions
+  /** What each side held under a heading the other took away. */
+  readonly taken: Taken
   readonly conflicts: string[]
   /** Which blocks live on, with which lines. */
   readonly own: Map<string, string[]>
@@ -315,21 +404,71 @@ function liveLines(m: Merge): void {
   }
 }
 
-/** A block's parent: the side that moved it, Aleph's when both did. */
-function movedParent(pb: string | undefined, po: string | undefined, pt: string | undefined): string | undefined {
-  if (po === pt) return po
-  if (po === pb) return pt ?? po
-  if (pt === pb) return po ?? pt
-  return po ?? pt
+/** The nearest of `key` and the headings above it in `side` that lives. */
+function nearestLiving(m: Merge, side: Tree, key: string): string {
+  let at: string | undefined = key
+  while (at !== undefined && !m.own.has(at)) at = side.parent.get(at)
+  return at ?? ROOT
+}
+
+/**
+ * The side whose place a block the sides hold under different parents
+ * takes: the one that moved it, Aleph's when both did. A move under a
+ * heading the other side took away counts for nothing. When each side moved
+ * it under one the other took away, a heading that came back decides,
+ * Aleph's first.
+ */
+function placedBy(m: Merge, key: string, po: string, pt: string): Tree {
+  const takenO = m.taken.has(po)
+  const takenT = m.taken.has(pt)
+  if (takenO && takenT) return m.own.has(pt) && !m.own.has(po) ? m.t : m.o
+  if (takenO || takenT) return takenO ? m.t : m.o
+  return po === m.b.parent.get(key) ? m.t : m.o
+}
+
+/** Whether the way up from `key` never reaches the file's root. */
+function unrooted(parentOf: ReadonlyMap<string, string>, key: string): boolean {
+  const seen = new Set<string>()
+  let at = key
+  while (at !== ROOT && !seen.has(at)) {
+    seen.add(at)
+    at = parentOf.get(at) ?? ROOT
+  }
+  return at !== ROOT
+}
+
+/**
+ * A block that stays where `side` has it, because its move counts for
+ * nothing, can stand under a heading that moved under the block itself. The
+ * headings above it then stay where that side has them too, up to the first
+ * that stands in the outline.
+ */
+function keepRooted(m: Merge, parentOf: Map<string, string>, key: string, side: Tree): void {
+  let at = parentOf.get(key) ?? ROOT
+  while (at !== ROOT && unrooted(parentOf, at)) {
+    const up = nearestLiving(m, side, side.parent.get(at) ?? ROOT)
+    parentOf.set(at, up)
+    at = up
+  }
 }
 
 /** Where each block goes. */
 function parentsOf(m: Merge): Map<string, string> {
   const parentOf = new Map<string, string>()
+  const stayed: Array<[string, Tree]> = []
   for (const key of m.own.keys()) {
     if (key === ROOT || isCopyKey(key)) continue
-    parentOf.set(key, movedParent(m.b.parent.get(key), m.o.parent.get(key), m.t.parent.get(key)) ?? ROOT)
+    const po = m.o.parent.get(key)
+    const pt = m.t.parent.get(key)
+    if (po === undefined || pt === undefined || po === pt) {
+      parentOf.set(key, po ?? pt ?? ROOT)
+      continue
+    }
+    const side = placedBy(m, key, po, pt)
+    parentOf.set(key, nearestLiving(m, side, side === m.o ? po : pt))
+    if (m.taken.has(po) || m.taken.has(pt)) stayed.push([key, side])
   }
+  for (const [key, side] of stayed) keepRooted(m, parentOf, key, side)
   return parentOf
 }
 
@@ -349,8 +488,6 @@ function mergedChildren(m: Merge, parentOf: ReadonlyMap<string, string>): Map<st
       if (!m.own.has(k) || parentOf.get(k) !== key || seen.has(k)) continue
       seen.add(k)
       list.push(k)
-      const copy = m.copies.get(k)
-      if (copy !== undefined) list.push(copy)
     }
     children.set(key, list)
   }
@@ -367,20 +504,20 @@ function placeLost(m: Merge, parentOf: ReadonlyMap<string, string>, children: Ma
   for (const list of children.values()) for (const k of list) placed.add(k)
   for (const [key, p] of parentOf) {
     if (placed.has(key)) continue
-    const side = m.o.nodes.has(key) ? m.o : m.t
+    const side = m.o.parent.get(key) === p ? m.o : m.t
     const siblings = side.nodes.get(p)?.children ?? []
     const list = children.get(p) ?? present(children.get(ROOT))
-    const before = siblings.slice(0, siblings.indexOf(key)).reverse().find((s) => list.includes(s))
+    const before = siblings.slice(0, Math.max(0, siblings.indexOf(key))).reverse().find((s) => list.includes(s))
     list.splice(before === undefined ? list.length : list.indexOf(before) + 1, 0, key)
     placed.add(key)
   }
 }
 
 /**
- * Written from the root, each block once; one a cycle left unreached goes
- * at the end of the file.
+ * Written from the root, each block once, with the copy a conflict keeps
+ * right after it; one a cycle left unreached goes at the end of the file.
  */
-function writeMerged(own: ReadonlyMap<string, string[]>, children: ReadonlyMap<string, string[]>): string[] {
+function writeMerged({ own, copies }: Merge, children: ReadonlyMap<string, string[]>): string[] {
   const out: string[] = [...(own.get(ROOT) ?? [])]
   const written = new Set<string>([ROOT])
   const write = (key: string, depth: number) => {
@@ -389,6 +526,8 @@ function writeMerged(own: ReadonlyMap<string, string[]>, children: ReadonlyMap<s
     const lines = present(own.get(key))
     out.push('*'.repeat(depth) + present(lines[0]), ...lines.slice(1))
     for (const child of children.get(key) ?? []) write(child, depth + 1)
+    const copy = copies.get(key)
+    if (copy !== undefined) write(copy, depth)
   }
   for (const key of children.get(ROOT) ?? []) write(key, 1)
   for (const key of own.keys()) if (!written.has(key)) write(key, 1)
@@ -406,6 +545,7 @@ export function mergeOrg(base: string, ours: string, theirs: string, opts: Merge
     o,
     t,
     opts,
+    taken: undoTakings(b, o, t),
     conflicts: [],
     own: new Map<string, string[]>(),
     copies: new Map<string, string>(),
@@ -414,7 +554,7 @@ export function mergeOrg(base: string, ours: string, theirs: string, opts: Merge
   const parentOf = parentsOf(m)
   const children = mergedChildren(m, parentOf)
   placeLost(m, parentOf, children)
-  const out = writeMerged(m.own, children)
+  const out = writeMerged(m, children)
   const newline = m.o.newline || m.t.newline
   return { text: out.join('\n') + (newline ? '\n' : ''), conflicts: m.conflicts }
 }
