@@ -14,6 +14,7 @@ const ALEPH_KEYS = [
   'ALIASES',
   'ORIGIN',
   'CHANGED_BY',
+  'PUBLISHED',
   'MADE_AT',
   'GEO',
   'RADIUS',

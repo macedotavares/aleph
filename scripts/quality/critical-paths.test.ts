@@ -47,8 +47,10 @@ const BUILT: { words: string; tests: string[] }[] = [
       'packages/identity/src/signed-block.test.ts',
       'packages/identity/src/signed-block-vectors.test.ts',
       `${main}/identity/signed-block-vectors.test.ts`,
+      `${main}/published/resign.test.ts`,
       'packages/api/src/services/signed-block-vectors.test.ts',
       'packages/api/src/vectors-routes.test.ts',
+      `${main}/published/vectors-in-electron.test.ts`,
     ],
   },
   {
@@ -57,7 +59,13 @@ const BUILT: { words: string; tests: string[] }[] = [
   },
   {
     words: 'publishing and unpublishing',
-    tests: ['packages/api/src/services/published-blocks.test.ts', 'packages/api/src/contract.test.ts', 'packages/api/src/vectors-routes.test.ts'],
+    tests: [
+      'packages/api/src/services/published-blocks.test.ts',
+      'packages/api/src/contract.test.ts',
+      'packages/api/src/vectors-routes.test.ts',
+      `${main}/published/send.test.ts`,
+      `${main}/published/plan.test.ts`,
+    ],
   },
   { words: "every route of the instance's api that writes", tests: ['packages/api/src/contract.test.ts', 'packages/api/src/vectors-routes.test.ts'] },
 ]

@@ -121,6 +121,8 @@ export type IdentityView =
       holders: number
       sheetConfirmed: boolean
       canShare: boolean
+      /** The display name on the person's latest card. Absent when no card gives one. */
+      name?: string
       devices: IdentityDevice[]
     }
   | { available: true; status: 'unreadable' | 'unavailable'; keyStore: KeyStoreKind }
@@ -142,6 +144,12 @@ export type IdentityFailure =
   | 'expired'
   | 'unknown-device'
   | 'exists'
+  /** Publishing's use of the device key: this computer has no identity. */
+  | 'no-identity'
+  /** Publishing's use of the device key: this computer was removed from the identity. */
+  | 'removed'
+  /** A display name that N2's rules refuse (`profileNameProblems`). */
+  | 'bad-name'
 /** The answer of every identity channel. A wrong word or passphrase is a result with a reason and never a thrown error. */
 export type IdentityResult<T = object> =
   | ({ ok: true } & T)

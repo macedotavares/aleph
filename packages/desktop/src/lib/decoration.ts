@@ -154,6 +154,15 @@ export interface Decoration {
    */
   referenceCount: boolean
   /**
+   * Whether the row shows the published mark, the globe on a node you
+   * published (docs/plans/n4-publish.md, D21), drawn when the node's facts
+   * name the instance it is published on. On wherever the reference count
+   * is, off for a field's name, a group's head, an unwritten row and the
+   * sidebar's rows. A day's heading in the continuous calendar has no count
+   * and keeps the mark, since the heading is the day itself.
+   */
+  published: boolean
+  /**
    * Whether the block may be a task here (O8): a checkbox, Cmd+Enter, the
    * menu's "Add checkbox", and the count of finished tasks under the row.
    * Content only: off for anchors, calendar nodes, property definitions and
@@ -260,6 +269,7 @@ export function sidebarRow(): Partial<Decoration> {
     task: false,
     mentions: false,
     referenceCount: false,
+    published: false,
     sidebar: true,
   }
 }
@@ -269,7 +279,7 @@ export function sidebarRow(): Partial<Decoration> {
  * will write (TQ5, docs/plans/trail-queries.md), and nothing in the index
  * stands behind them. The row primitive draws them as any row reads, its
  * text with its links, and every capability that acts on a block is off:
- * a listing's, and no note, task, mention list, reference count or hoist.
+ * a listing's, and no note, task, mention list, reference count, published mark or hoist.
  */
 export function unwrittenRow(): Partial<Decoration> {
   return {
@@ -279,6 +289,7 @@ export function unwrittenRow(): Partial<Decoration> {
     task: false,
     mentions: false,
     referenceCount: false,
+    published: false,
   }
 }
 
@@ -407,6 +418,7 @@ function rowOf(over: Partial<Decoration>): Decoration {
     draggable: true,
     notes: true,
     referenceCount: true,
+    published: true,
     task: false,
     mentions: true,
     ...over,

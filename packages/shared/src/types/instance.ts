@@ -159,6 +159,8 @@ export interface BlockSummary {
   id: string
   fingerprint: DigestHex
   published_at: string
+  /** The held body's own edited time, so a client can rebuild that body without fetching it. */
+  updated_at: string
   signer: PublicKeyHex
   device: PublicKeyHex
   /** Present when the device that signed was removed, so the block isn't served. */

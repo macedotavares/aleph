@@ -209,7 +209,10 @@ import { listWholeFolder, readOrgTexts } from '../workspace-folder.js'
 // Version 66 (backlog #1858, #2089): a task's field that holds a value the box could not have written stays as it is
 // where 65 set it from the keyword, and a value that goes leaves no row in the trash table. The corpus holds no such
 // field, so the digest stays.
-const RECORDED = { version: 66, digest: '7d71a76e2e46832a' }
+// It moves again without a raise with migration v72 (docs/plans/n4-publish.md, 4.3): `published` on every block, null
+// for every row of the corpus, which names no `:PUBLISHED:`. A load reads the key, and no file written before that
+// build holds it, so a kept index holds what a load builds.
+const RECORDED = { version: 66, digest: '906616010213cda1' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 

@@ -33,12 +33,21 @@
 // The tries of each request this computer was asked to approve are forgotten
 // once the request can no longer be alive, by the time in the tries' key: no
 // computer lists the requests (docs/plans/n1-review2-fixes.md, section 4.4).
+//
+// The display name's card (docs/plans/n4-publish.md, section 4.8) is the one
+// document a later one replaces. The tick reads the person's card in the
+// folder by its path, keeps the later of it and the card in app data by
+// `laterProfile`, each believed only when it verifies against the removals
+// this tick knows, and writes the later one to the place that lacks it. In
+// the folder that costs two stats a tick, and a read only once the card
+// there changes.
 
 import { CLOCK_SKEW_MS, REQUEST_LIFE_MS, type DeviceHolder, type DeviceRemoval, type PublicKeyHex } from '@aleph/shared'
-import { requestWordOf, timeOf } from '@aleph/identity'
+import { laterProfile, requestWordOf, timeOf } from '@aleph/identity'
 import { APPROVAL_WINDOW_MS, awaitApproval } from './asking.js'
 import { isRemoved, readLocal, type Context, type Local } from './context.js'
 import type { FolderCarrier } from './folder-carrier.js'
+import { readCard, writeCard } from './profile.js'
 import { writeKnown, type KnownSet } from './store.js'
 
 type Identity = Extract<Local, { kind: 'identity' }>
@@ -57,8 +66,12 @@ function lookUp<T extends { subject: PublicKeyHex }>(devices: Iterable<PublicKey
   return found
 }
 
-/** Merges the folder's records, removals and holder statements of the person into `known.json`, and makes sure the folder holds each one known. */
-function exchange(ctx: Context, carrier: FolderCarrier, local: Identity): void {
+/**
+ * Merges the folder's records, removals and holder statements of the person
+ * into `known.json`, and makes sure the folder holds each one known. Answers
+ * the removals known once merged.
+ */
+function exchange(ctx: Context, carrier: FolderCarrier, local: Identity): DeviceRemoval[] {
   const { person, device: own } = local.state
   const { devices, removals, holders } = local.known
   const removal = (device: PublicKeyHex): DeviceRemoval | null => carrier.removal(person, device)
@@ -83,6 +96,17 @@ function exchange(ctx: Context, carrier: FolderCarrier, local: Identity): void {
   for (const record of devices) carrier.writeRecord(record)
   for (const statement of removals) carrier.writeRemoval(statement)
   for (const statement of holders) carrier.writeHolder(statement)
+  return merged.removals
+}
+
+/** Keeps the later of the person's two cards, in app data and in the folder, and writes it where it is missing. */
+function exchangeCard(ctx: Context, carrier: FolderCarrier, person: PublicKeyHex, removals: readonly DeviceRemoval[]): void {
+  const here = readCard(ctx.dir, person, removals)
+  const there = carrier.profile(person, removals)
+  const later = here === null || there === null ? (here ?? there) : laterProfile(here, there)
+  if (later === null) return
+  if (later !== here) writeCard(ctx.dir, later)
+  carrier.writeProfile(later, removals)
 }
 
 /**
@@ -121,6 +145,7 @@ export async function tick(ctx: Context): Promise<void> {
   const carrier = ctx.carrier()
   const local = readLocal(ctx.dir)
   if (carrier === null || local.kind !== 'identity') return
-  exchange(ctx, carrier, local)
+  const removals = exchange(ctx, carrier, local)
   keepApprovals(carrier, local.known, local.state.device, ctx.clock())
+  exchangeCard(ctx, carrier, local.state.person, removals)
 }

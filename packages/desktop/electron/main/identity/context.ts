@@ -9,11 +9,13 @@
 // (docs/plans/n1-review2-fixes.md, R16). Every use of that key goes through
 // `withPersonKey`, which checks that the sealed seed makes the person
 // `state.json` names, so a `person.sealed` left by a set-up that stopped
-// part-way, or put there, never signs.
+// part-way, or put there, never signs. Every use publishing makes of this
+// computer's own device key goes through `withDeviceKey` in the same way
+// (docs/plans/n4-publish.md, section 4.8).
 
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import type { DevicePlatform, DeviceRequest, IdentityFailure, PublicKeyHex } from '@aleph/shared'
+import type { DevicePlatform, DeviceRequest, IdentityFailure, PublicKeyHex, SignerProof } from '@aleph/shared'
 import { publicKeyOf, verifyStatement, type Secret } from '@aleph/identity'
 import type { FolderCarrier } from './folder-carrier.js'
 import { passphraseStore, type KeyStore } from './key-store.js'
@@ -114,6 +116,32 @@ export async function withPersonKey<T>(
   } finally {
     opened.secret.wipe()
   }
+}
+
+/**
+ * Opens this computer's device key, checks that its seed makes the device
+ * `state.json` names, runs `use` with the seed and the proof that goes beside
+ * what it signs, and wipes the seed once `use` settles or throws: the seed is
+ * for that one call, and `use` keeps nothing of it. Refuses `no-identity`
+ * with none here, `key-store` when the identity can't be read or the seed is
+ * another device's, `removed` when this computer has a removal (known, or
+ * in the open workspace's folder at its own path), and `locked` while a
+ * passphrase store waits for its passphrase. A throw of `use` reaches the caller.
+ */
+export async function withDeviceKey<T>(
+  ctx: Context,
+  use: (seed: Uint8Array, signer: SignerProof) => T | Promise<T>,
+): Promise<{ ok: true; value: T } | Refusal> {
+  const local = readLocal(ctx.dir)
+  if (local.kind === 'none') return refuse('no-identity')
+  if (local.kind === 'unreadable') return refuse('key-store')
+  const { person, device, statement } = local.state
+  if (isRemoved(local.known, device) || (ctx.carrier()?.removal(person, device) ?? null) !== null) return refuse('removed')
+  if (ctx.store.locked()) return refuse('locked')
+  const signer: SignerProof = { device, statement }
+  const used = await withSealed(ctx, 'device', async (seed) => (publicKeyOf(seed) === device ? { value: await use(seed, signer) } : null))
+  if (!used.ok) return used
+  return used.value === null ? refuse('key-store') : { ok: true, value: used.value.value }
 }
 
 /**

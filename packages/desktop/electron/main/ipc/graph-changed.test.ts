@@ -14,7 +14,7 @@ vi.mock('electron', () => ({
   BrowserWindow: { getAllWindows: () => [{ webContents: { send: (_channel: string, changes: ChangeSet) => sent.push(changes) } }] },
 }))
 
-const { asWindow, changeSeq, notifyGraphChanged, sendChangeSet, sendEverything, setChangeSource } = await import('./graph-changed.js')
+const { asWindow, changeSeq, notifyGraphChanged, onChangeSet, sendChangeSet, sendEverything, setChangeSource } = await import('./graph-changed.js')
 
 const body = (blocks: string[]): ChangeSetBody => ({
   blocks,
@@ -114,5 +114,53 @@ describe('the change sets every window hears', () => {
     write('a')
     await Promise.resolve()
     expect(sent).toHaveLength(1)
+  })
+})
+
+describe('the change sets the main process hears (docs/plans/n4-publish.md, 4.6)', () => {
+  it('tells each listener the set the windows were sent, null for everything, and nothing for a call that wrote nothing', () => {
+    const heard: Array<ChangeSet | null> = []
+    const stop = onChangeSet((set) => heard.push(set))
+    try {
+      asWindow(7, () => {
+        write('a')
+        sendChangeSet()
+      })
+      asWindow(7, () => { sendChangeSet() })
+      sendEverything()
+      expect(heard).toEqual([sent[0], null])
+    } finally {
+      stop()
+    }
+    // Stopped, it hears no more.
+    asWindow(7, () => {
+      write('b')
+      sendChangeSet()
+    })
+    expect(heard).toHaveLength(2)
+  })
+
+  it('logs a listener that throws, and the windows and the other listeners still hear the set', () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const heard: Array<ChangeSet | null> = []
+    const stops = [
+      onChangeSet(() => {
+        throw new Error('a listener that fails')
+      }),
+      onChangeSet((set) => heard.push(set)),
+    ]
+    try {
+      asWindow(7, () => {
+        write('a')
+        sendChangeSet()
+      })
+      sendEverything()
+      expect(sent).toHaveLength(2)
+      expect(heard).toEqual([sent[0], null])
+      expect(errors).toHaveBeenCalledTimes(2)
+    } finally {
+      for (const stop of stops) stop()
+      errors.mockRestore()
+    }
   })
 })

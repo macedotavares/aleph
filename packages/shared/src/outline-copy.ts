@@ -35,12 +35,14 @@ export function copiesWhole(row: BlockWithPlacement, top: boolean): boolean {
  * box, tags, fields, dates, view and counts of rows, with the ids, place
  * and time of the copy, one place of its own (and its Library entry when
  * tagged), no other names, nothing linking to it, and where it came from
- * but not the app that changed it or the place it was made in. A done
- * task's time goes to the minute, as the copy's text holds it.
+ * but not the app that changed it, the place it was made in or a published
+ * node's mark. A done task's time goes to the minute, as the copy's text
+ * holds it.
  */
 export function copiedRow(row: BlockWithPlacement, content: string, { made, parentId, position, at }: CopySpot): BlockWithPlacement {
-  const { aliases: _aliases, closedAt, ...block } = row.block
-  const { changedBy: _changedBy, madeAt: _madeAt, ...facts } = present(row.facts)
+  // A copy's new id was never published, so it takes no mark (docs/plans/n4-publish.md, 4.3).
+  const { aliases: _aliases, closedAt, published: _published, ...block } = row.block
+  const { changedBy: _changedBy, madeAt: _madeAt, published: _marked, ...facts } = present(row.facts)
   const { orphan: _orphan, view: _view, matchedNames: _matched, near: _near, heldIn: _heldIn, ...rest } = row
   return {
     ...rest,

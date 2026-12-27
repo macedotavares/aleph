@@ -13,8 +13,8 @@ the keys, the device statements and the removals.
 
 The first implementation is `packages/api`. The routes, the schemas and a typed
 client are written once in `packages/shared/src/instance-api`, and the checks of
-the three documents are in `packages/identity`. Nothing in Aleph's apps calls an
-instance yet.
+the three documents are in `packages/identity`. The desktop app publishes through
+these routes in the builds that have identity (`docs/engine.md`, Publishing).
 
 An instance never signs anything. It has no account, no password, no session and
 no cookie, because a signature is the only credential. Anyone may deliver a
@@ -165,14 +165,17 @@ The list is in the order of the ids, 100 entries at a time unless `limit` asks
 for another number. `limit` is a number from 1 to 9999, and the instance answers
 at most 1,000 entries. `more` holds the last id when there are more, and the
 next request passes it as `after`. `device` keeps only what that computer
-signed. Unpublished addresses are left out, and a withheld block is listed with
+signed. Each entry gives the held body's own `published_at` and `updated_at`, so
+a client can rebuild that body and compare fingerprints without fetching it.
+Unpublished addresses are left out, and a withheld block is listed with
 `withheld: true`.
 
 ```
 GET /v1/authors/<ana>/blocks?limit=1
 200 {"blocks":[{"id":"<row>",
        "fingerprint":"e6113370c3a6fda6b7cbfb1da1b4afc4e889fc7a68918f91261d615a0d2b9dff",
-       "published_at":"2026-12-23T10:15:00Z","signer":"<ana>",
+       "published_at":"2026-12-23T10:15:00Z","updated_at":"2026-12-10T09:30:00Z",
+       "signer":"<ana>",
        "device":"a19e243b68c894969618de08a73f0b0eb26cab4b5e8d6de3f3fde13fd2638051"}],
      "more":"<row>"}
 ```
@@ -639,7 +642,8 @@ a limit that the operator lowered can always unpublish and leave.
 stylesheet. `HEAD` answers the same headers, and a `POST` or a `PUT` to either
 answers 404.
 The page shows the block and up to 500 nodes of its tree, with its properties,
-and a line such as "Published by Ana Lima (@ana@aleph.example) on 23 December
+each node's icon, task box, tags, one-line note and code header where the block
+has them, and a line such as "Published by Ana Lima (@ana@aleph.example) on 23 December
 2026." The name comes from the card when the instance holds one it can serve, and
 the handle is always shown, because a page is where a stranger arrives. The page
 runs no script and loads nothing but its stylesheet. Its `link` header and a
@@ -681,7 +685,7 @@ The cases hold every reason of the three checks.
 A second implementation runs each case's check with its `removals`, compares the
 verdict with `expect`, and for a case that passes compares `author`, `signer`,
 `fingerprint`, `canonical_hex` and `signing_hex`. It checks the signatures in the
-file, and it doesn't have to make the same ones. The 42 block cases and the 44
+file, and it doesn't have to make the same ones. The 54 block cases and the 44
 card cases of `signed-block-vectors.json` hold the other two documents, and
 [signed-block.md](signed-block.md) says how to use them. The routes are
 described by [instance-api.json](instance-api.json), and the reference tests send
@@ -696,12 +700,15 @@ older than 17.0, or on a Node older than 24.
 
 ## Not yet
 
-- **Publishing from the app (N4).** Nothing calls the instance yet. The first
-  time a person publishes, the app has to claim their name, and under `listed`
-  registration the operator needs their key first. N4 also designs how the page
-  looks, decides whether a node can be published without appearing in its
-  author's public list, and adds the tools an operator needs before strangers use
-  an instance, such as taking a block down.
+- **Publishing in release builds.** The desktop publishes in the builds that have
+  identity. Opening it in a release build waits for the tools an operator needs
+  before strangers use an instance, such as taking a block down, and for a limit
+  on the rate of requests.
+- **The page's design**, which is a piece of work of its own.
+- **Moving to another instance, leaving one and changing a handle in the app.**
+  The routes above accept all three, and the app offers none of them yet.
+- **A node left out of its author's public list**, which only people with its
+  link would find. It may follow if people ask for it.
 - **Reading other people's blocks (N5).** A name resolves through
   `/.well-known/aleph.json`, and a reader verifies what it reads with the block's
   check and the signer's removal. N5 decides whether to follow a release's

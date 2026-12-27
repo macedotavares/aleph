@@ -15,6 +15,19 @@ import { usePageViewOptions } from '../../contexts/PageViewOptions.js'
 import { useWritingMode } from '../../contexts/WritingModeContext.js'
 import { TodayMarker } from '../TodayMarker.js'
 import { WeekReviewButton } from '../WeekReviewButton.js'
+import { PublishedMark, usePublishedPresence, type MarkFact } from '../outline-item/PublishedMark.js'
+
+/**
+ * The page's own published mark (docs/plans/n4-publish.md, 4.12), on its
+ * title's line after its name and its marker, as a hoisted page's title has
+ * it: a year, a month and a day can be published (4.4). Keyed by the node, so
+ * a step to the next day shows that day's mark at once, as any page that
+ * opens does, and never fades the last day's out or the new day's in.
+ */
+function TitleMark({ blockId, fact }: { blockId: string; fact: MarkFact }) {
+  const mark = usePublishedPresence(fact)
+  return mark === null ? null : <PublishedMark blockId={blockId} {...mark} />
+}
 
 /** The date a day's page is for, from its heading; null off a day. */
 function useDayDate(dayId: string | null): Date | null {
@@ -128,6 +141,10 @@ export function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateTo
           {titleText || '\u00a0'}
         </div>
         {isViewingToday && <TodayMarker />}
+        {hasMenu && (
+          // Until the page's own read lands, the last page's block is still the one shown: its fact is no answer.
+          <TitleMark key={hoistedBlockId} blockId={hoistedBlockId} fact={hoistedBlock?.id === hoistedBlockId ? hoistedBlock.published : null} />
+        )}
         {isDay && !writing && <PageViewButton blockId={hoistedBlockId} view={hoistedBlock?.view} />}
       </div>
       {hasMenu && (
@@ -141,6 +158,8 @@ export function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateTo
           protectedBlock={false}
           kindFixed
           namesFixed
+          // A day, a month and a year can be published (docs/plans/n4-publish.md, 4.4).
+          published={hoistedBlock?.published}
           // A day's page shows its list: "View…" sets how (V1).
           listView={isDay}
           openView={isDay ? viewOptions.show : undefined}

@@ -95,6 +95,8 @@ interface BlockMenuProps {
   openView?: (() => void) | undefined
   /** Which entries the surface offers, by id; unset offers every one (`RowGestures.menuOffers`). */
   offers?: ((id: string) => boolean) | undefined
+  /** The rendering's `published` fact (docs/plans/n4-publish.md, D21): the instance the node is published on. */
+  published?: string | undefined
 }
 
 /**
@@ -148,6 +150,7 @@ export function BlockMenu({
   openView,
   offers,
   buildStopped,
+  published,
 }: BlockMenuProps) {
   // The right-click menu comes from the BLOCK, through the same hook every
   // surface uses. Deriving it per surface is what left a property value
@@ -161,6 +164,7 @@ export function BlockMenu({
     onPickLanguage,
     namesFixed: namesFixed ?? false,
     buildStopped,
+    published,
   })
   const moveTo = useMoveTo()
   const bringBackOn = useBringBackOn()

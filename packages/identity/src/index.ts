@@ -16,6 +16,6 @@ export { checkSignedProfile, laterProfile, makeProfile, signProfile } from './pr
 export { isListWord, randomWords, requestWordOf, seedOf, wordsOf, type SeedFailure } from './recovery.js'
 export { Secret } from './secret.js'
 export { isPublicKey, signingBytes, stampOf, timeOf } from './shapes.js'
-export { checkSignedBlock, fingerprintOf, publishedBlock, signBlock } from './signed-block.js'
+export { checkSignedBlock, fingerprintOf, fingerprintOfCanonical, publishedBlock, signBlock } from './signed-block.js'
 export { checkSigned, makeDeviceStatement, makeHolder, makePublishGrant, makeRemoval, signAs, verifyStatement, type DeviceSigned } from './statements.js'
 export { vectorProblems, type SignedBlockVectors } from './vector-check.js'

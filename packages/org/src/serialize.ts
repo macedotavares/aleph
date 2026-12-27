@@ -138,6 +138,17 @@ function lookLines(id: string, data: SerializeData): string {
   return (look.icon !== null ? `:ICON: ${look.icon}\n` : '') + (look.cover !== null ? `:COVER: ${formatCoverLink(look.cover)}\n` : '')
 }
 
+/**
+ * The instance a node is published on, as written (docs/plans/n4-publish.md,
+ * 4.3): only when set. A block writes it after `:CHANGED_BY:`; a tag and a
+ * field, which write neither that nor `:KIND:`, after their look, so one
+ * written there by hand outlives a save, though nothing publishes them.
+ */
+function publishedLine(id: string, data: SerializeData): string {
+  const published = data.published?.get(id)
+  return published === undefined ? '' : `:PUBLISHED: ${published}\n`
+}
+
 function timeLines(createdAt: number, updatedAt: number, zone: string): string {
   const minute = (ms: number) => Math.floor(ms / 60_000)
   const created = `:CREATED: ${formatOrgTimestamp(createdAt, zone)}\n`
@@ -245,6 +256,7 @@ export function renderBlock(blockId: string, data: SerializeData, drawer = true,
   const origin = data.origins?.get(blockId)
   if (origin?.origin != null) out.push(`:ORIGIN: ${origin.origin}\n`)
   if (origin?.changedBy != null) out.push(`:CHANGED_BY: ${origin.changedBy}\n`)
+  out.push(publishedLine(blockId, data))
   // Where it was made, as a link its place, and a place's own lines
   // (docs/plans/where-made.md): written only when set.
   const place = data.places?.get(blockId)
@@ -355,6 +367,7 @@ function renderDefinition(def: PropertyDef, data: SerializeData, marks: readonly
   out.push(`:ID: ${def.id}\n`)
   out.push(timeLines(def.createdAt, def.updatedAt ?? def.createdAt, data.zone))
   out.push(lookLines(def.id, data))
+  out.push(publishedLine(def.id, data))
   // Written only when they differ from the default the reader applies, a
   // Free field that holds many (docs/plans/leaner-files.md).
   if (def.type !== 'free') out.push(`:TYPE: ${def.type}\n`)
@@ -401,6 +414,7 @@ function renderTag(tagBlockId: string, data: SerializeData, marks: readonly stri
   out.push(`:ID: ${tagBlockId}\n`)
   out.push(timeLines(tagCreated, entry?.[2] ?? tagCreated, data.zone))
   out.push(lookLines(tagBlockId, data))
+  out.push(publishedLine(tagBlockId, data))
   // The tag's colour, after its times (docs/plans/tag-colours.md). Only
   // a tag block carries one: a `:COLOR:` read on any other heading is
   // never written back.

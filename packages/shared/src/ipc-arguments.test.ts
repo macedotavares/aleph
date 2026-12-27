@@ -169,12 +169,24 @@ describe('the identity channels', () => {
     expect(refused('identity:remove', 'abc')).not.toBeNull()
   })
 
+  it('take a display name as text of at most 256 characters, or null for none', () => {
+    expect(refused('identity:set-name', 'Ana Lima')).toBeNull()
+    expect(refused('identity:set-name', null)).toBeNull()
+    // The service holds a name to N2's rules: the channel checks its type and length alone.
+    expect(refused('identity:set-name', 'ana@example')).toBeNull()
+    expect(refused('identity:set-name', 'a'.repeat(256))).toBeNull()
+    expect(refused('identity:set-name', 'a'.repeat(257))).not.toBeNull()
+    expect(refused('identity:set-name', 7)).not.toBeNull()
+    expect(refused('identity:set-name')).not.toBeNull()
+  })
+
   it('a refusal never quotes what was typed', () => {
     const typed = 'my secret passphrase'
     expect(refused('identity:unlock', 7)).not.toContain(typed)
     expect(refused('identity:remove', typed)).not.toContain(typed)
     expect(refused('identity:confirm-sheet', [typed, 3])).not.toContain(typed)
     expect(refused('identity:recover', typed.repeat(2000), null)).not.toContain(typed)
+    expect(refused('identity:set-name', typed.repeat(20))).not.toContain(typed)
   })
 })
 
@@ -199,5 +211,46 @@ describe('a past version', () => {
   it('an unchecked channel passes', () => {
     expect(checkRegistryArguments('get_block', {})).toBeNull()
     expect(checkAppChannelArguments('aleph:anything', [])).toBeNull()
+  })
+})
+
+describe('the publishing channels', () => {
+  const ID = '019b0000-0000-7000-8000-000000000001'
+  const DEVICE = 'ab'.repeat(32)
+  const CHOICE = { changed: 'unpublish', elsewhere: 'unpublish' }
+
+  it('name a node by its id, and refuse the ids an address can’t hold', () => {
+    for (const channel of ['published:plan', 'published:send', 'published:unpublish-plan', 'published:unpublish', 'published:keep']) {
+      expect(refused(channel, ID)).toBeNull()
+      for (const bad of ['', '.', '..', 'a b', 7, null]) expect(refused(channel, bad)).not.toBeNull()
+    }
+  })
+
+  it('take an address as typed, and a claim’s domain and handle by their rules', () => {
+    expect(refused('published:look', 'https://Pub.alephweb.org/@ana')).toBeNull()
+    expect(refused('published:look', '')).toBeNull()
+    expect(refused('published:look', 7)).not.toBeNull()
+    expect(refused('published:claim', 'pub.alephweb.org', 'ana')).toBeNull()
+    expect(refused('published:claim', 'localhost:3001', 'ana-lima')).toBeNull()
+    expect(refused('published:claim', 'https://pub.alephweb.org', 'ana')).not.toBeNull()
+    expect(refused('published:claim', 'pub.alephweb.org', 'ana--lima')).not.toBeNull()
+  })
+
+  it('take a page of the list, a device by its key and a choice of two for each group', () => {
+    expect(refused('published:list', 0, 20)).toBeNull()
+    expect(refused('published:list', 20, 0)).not.toBeNull()
+    expect(refused('published:list', -1, 20)).not.toBeNull()
+    expect(refused('published:resign-plan', DEVICE)).toBeNull()
+    expect(refused('published:resign-plan', 'abc')).not.toBeNull()
+    expect(refused('published:resign', DEVICE, CHOICE, true)).toBeNull()
+    expect(refused('published:resign', DEVICE, { changed: 'unpublish' }, true)).not.toBeNull()
+    expect(refused('published:resign', DEVICE, CHOICE)).not.toBeNull()
+  })
+
+  it('the view and a cancel take no arguments', () => {
+    for (const channel of ['published:state', 'published:cancel']) {
+      expect(refused(channel)).toBeNull()
+      expect(refused(channel, 'x')).not.toBeNull()
+    }
   })
 })

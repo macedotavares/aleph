@@ -132,7 +132,7 @@ function oneOfEach(first: OrgBlock, later: OrgBlock): Partial<OrgBlock> {
     hiddenKeys: first.hiddenKeys.length === 0 ? later.hiddenKeys : first.hiddenKeys,
   }
   for (const key of VIEW) out[key] = viewed[key]
-  for (const key of ['icon', 'cover', 'origin', 'changedBy', 'madeAt', 'clipPlace', 'clipDocument'] as const) out[key] = first[key] ?? later[key]
+  for (const key of ['icon', 'cover', 'published', 'origin', 'changedBy', 'madeAt', 'clipPlace', 'clipDocument'] as const) out[key] = first[key] ?? later[key]
   return out
 }
 

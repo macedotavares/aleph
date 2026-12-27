@@ -35,6 +35,7 @@ export function ConfirmDialog({
   wide = false,
   other,
   cancelLabel = 'Cancel',
+  cancelDisabled = false,
   focusConfirm = true,
 }: {
   /** A sentence, a tag's name in it drawn as `TagName` draws it. */
@@ -60,6 +61,8 @@ export function ConfirmDialog({
    * sheet itself, which offers Print and Continue).
    */
   cancelLabel?: ReactNode
+  /** The way back waits too, while a step's call runs (publishing's claim of a handle); its `onCancel` then does nothing either. */
+  cancelDisabled?: boolean
   /** False where the body holds a field that takes the focus itself, so typing starts there. */
   focusConfirm?: boolean
 }) {
@@ -94,7 +97,11 @@ export function ConfirmDialog({
           {/* The existing button primitive, both of them — this dialog has no
               opinion about what a button looks like. */}
           {other !== undefined && <span className="confirm-other">{other}</span>}
-          {cancelLabel !== null && <Button onClick={onCancel}>{cancelLabel}</Button>}
+          {cancelLabel !== null && (
+            <Button disabled={cancelDisabled} onClick={onCancel}>
+              {cancelLabel}
+            </Button>
+          )}
           <Button ref={confirmRef} variant={destructive ? 'danger' : 'primary'} disabled={confirmDisabled} onClick={onConfirm}>
             {confirmLabel}
           </Button>

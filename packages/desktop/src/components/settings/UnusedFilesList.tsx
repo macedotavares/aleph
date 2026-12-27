@@ -1,7 +1,8 @@
 import { figureKindOf } from '@aleph/shared'
 import { assetUrl } from '../../lib/render-links.js'
 import { pdfChipThumb } from '../../lib/chip-thumbs.js'
-import { CLEAR_SELECTION, SELECT_ALL, formatBytes, moveFileLabel, selectedLine } from '../../lib/storage-words.js'
+import { formatBytes } from '../../lib/byte-size.js'
+import { CLEAR_SELECTION, SELECT_ALL, moveFileLabel, selectedLine } from '../../lib/storage-words.js'
 import { Button } from '../buttons/Button.js'
 import { TaskCheckbox } from '../TaskCheckbox.js'
 

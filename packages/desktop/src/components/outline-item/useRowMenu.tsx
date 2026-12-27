@@ -60,6 +60,7 @@ export function useRowMenu(
     linkCardKey,
     linkCardOpen,
     openNote,
+    publishedFact,
     renameChip,
     rowLinks,
     setWebLabelAnchor,
@@ -184,6 +185,7 @@ export function useRowMenu(
       ctx.requestFocus(made.block.id)
     },
   })
+  // The node's mark (docs/plans/n4-publish.md, D21): its list's facts bring it, or its own read where it has none, null until that read lands.
   // What every menu this row opens shares, whichever branch renders it.
   const menuBase = {
     at: menuPos,
@@ -222,6 +224,7 @@ export function useRowMenu(
     canDelete,
     onDelete: onDeleteRow,
     buildStopped: item.block.buildStopped,
+    published: publishedFact ?? undefined,
     onWrap,
     onUnwrap,
     deleteLabel: rowGestures?.deleteLabel,

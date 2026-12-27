@@ -14,15 +14,23 @@
 // folder), `view.ts` (the page), with `context.ts` holding what they share
 // and `folder-carrier.ts` the folder's files. `removals.ts` gives the
 // removals a check of a signature takes.
+//
+// Publishing adds four (docs/plans/n4-publish.md, section 4.8): the device
+// key handed to a callback and wiped after it (`withDeviceKey`, in
+// `context.ts`), the display name's card (`profile.ts`), the removals this
+// computer knows, and the removals an instance holds, learned as the folder's
+// are. A new card is told to a listener (`onCard`), so publishing carries it to
+// the instances at once.
 
 import { createHash } from 'node:crypto'
 import type { DeviceRemoval, IdentityResult, IdentityView, PublicKeyHex, SignerProof } from '@aleph/shared'
 import { ask, cancelAsk } from './asking.js'
-import { dropPending, refuse, type Context, type IdentityOptions } from './context.js'
+import { dropPending, refuse, withDeviceKey, type Context, type IdentityOptions } from './context.js'
 import { closeScans } from './folder-scan.js'
 import { approve, remove } from './holding.js'
 import { challenge, confirmSheet, create, forgetKey, recover, rejoin, sheet } from './own-key.js'
-import { removalsFor } from './removals.js'
+import { setName } from './profile.js'
+import { knownRemovals, learnRemovals, removalsFor } from './removals.js'
 import { tick } from './tick.js'
 import { viewOf } from './view.js'
 
@@ -36,6 +44,7 @@ export class IdentityService {
   #queue: Promise<unknown> = Promise.resolve()
   #seen: string | null = null
   #stopped = false
+  readonly #cardListeners = new Set<() => void>()
 
   constructor(options: IdentityOptions) {
     this.#ctx = { ...options, memory: { challenge: null, tries: new Map(), pending: null, ranOut: null, deviceOpens: null } }
@@ -160,9 +169,47 @@ export class IdentityService {
     return this.#run(() => removalsFor(this.#ctx, signer), [])
   }
 
+  /**
+   * Runs `use` with this computer's device seed and the proof that goes
+   * beside what it signs, and wipes the seed once `use` settles or throws
+   * (`withDeviceKey` in `context.ts`, with its refusals). It runs in the
+   * service's line, so no tick reads the files while it holds the key, and
+   * `use` must not wait on another call of this service, which would wait
+   * for it in turn. A throw of `use` reaches the caller.
+   */
+  withDeviceKey<T>(use: (seed: Uint8Array, signer: SignerProof) => T | Promise<T>): Promise<IdentityResult<{ value: T }>> {
+    return this.#refused(() => withDeviceKey(this.#ctx, use))
+  }
+
+  /** `identity:set-name`: a new display name's card, or one with no name for null. */
+  async setName(name: string | null): Promise<IdentityResult> {
+    const result = await this.#refused(() => setName(this.#ctx, name))
+    if (result.ok) for (const listener of this.#cardListeners) listener()
+    return result
+  }
+
+  /** Hears each new card `setName` writes, after it is written. Answers the way to stop hearing. */
+  onCard(listener: () => void): () => void {
+    this.#cardListeners.add(listener)
+    return () => {
+      this.#cardListeners.delete(listener)
+    }
+  }
+
+  /** The removals this computer knows, each the person's and verified: none with no identity here. */
+  knownRemovals(): Promise<DeviceRemoval[]> {
+    return this.#run(() => knownRemovals(this.#ctx), [])
+  }
+
+  /** Merges the removals an instance holds that verify as the person's into `known.json`. Answers how many were new. */
+  learnRemovals(removals: readonly DeviceRemoval[]): Promise<number> {
+    return this.#run(() => learnRemovals(this.#ctx, removals), 0)
+  }
+
   /** Stops the service: every later call answers as if identity were off, and what memory holds is dropped. */
   stop(): void {
     this.#stopped = true
+    this.#cardListeners.clear()
     const { memory } = this.#ctx
     dropPending(memory)
     memory.ranOut = null

@@ -276,6 +276,47 @@ function laterShapeBlocks({ row, signedRow }: Base): BlockVector[] {
   ]
 }
 
+/** Block cases 43 to 54: the row's five further parts of N4's step 3, listed last so that no earlier case moves. */
+function partBlocks({ code }: Base): BlockVector[] {
+  const codeInput = { id: code.id, author: keys.ana, content: code.content, kind: 'code', ...times }
+  const parts = publishedBlock({
+    ...codeInput,
+    note: 'Runs before the ferry leaves',
+    task: 'done',
+    tags: ['ferry', 'script'],
+    icon: '🧭',
+    codeHeader: 'js :tangle route.js',
+  })
+  const longest = publishedBlock({ ...codeInput, tags: ['🌊'.repeat(128)], icon: '🧭'.repeat(32), codeHeader: '🚢'.repeat(200) })
+  const malformed = (name: string, says: string, over: object): BlockVector => refused(name, says, signedBody({ ...parts, ...over }), 'malformed')
+  return [
+    passed(
+      'parts',
+      'A code block with a note, a ticked task box, two tags, an icon and a header.',
+      signBlock(parts, desktop.seed, desktop.proof),
+      answerOf(parts, 'ana', 'ana'),
+    ),
+    passed(
+      'parts-longest',
+      'A tag of 128 emoji, an icon of 32 and a header of 200, each at its longest: a length counts code points, and each of these emoji is two UTF-16 units.',
+      signBlock(longest, desktop.seed, desktop.proof),
+      answerOf(longest, 'ana', 'ana'),
+    ),
+    malformed('malformed-note-empty', 'An empty note, which is left out instead.', { note: '' }),
+    malformed('malformed-note-long', 'A note of 4,001 characters.', { note: 'a'.repeat(4001) }),
+    malformed('malformed-note-line-break', 'A note with a line break.', { note: 'Runs before\nthe ferry leaves' }),
+    malformed('malformed-task', 'A task of maybe, which is neither todo nor done.', { task: 'maybe' }),
+    malformed('malformed-tag-long', 'A tag of 129 characters.', { tags: ['ferry', 't'.repeat(129)] }),
+    malformed('malformed-tag-twice', 'One tag listed twice.', { tags: ['ferry', 'script', 'ferry'] }),
+    malformed('malformed-icon-long', 'An icon of 33 emoji.', { icon: '🧭'.repeat(33) }),
+    malformed('malformed-icon-space', 'An icon with a no-break space between two emoji, which is white space.', { icon: '🧭\u00a0🗺' }),
+    malformed('malformed-header-long', 'A code header of 201 characters.', { code_header: 'h'.repeat(201) }),
+    malformed('malformed-header-line-break', 'A code header with a line separator (U+2028), which is a line break.', {
+      code_header: 'js\u2028:tangle route.js',
+    }),
+  ]
+}
+
 const ROOM = 'trip-plan-0123456789abcdef'
 
 /** The change cases, with 89 fixed bytes, the size of a keystroke's update in the spike. */
@@ -578,6 +619,7 @@ export function buildSignedBlockVectors(): SignedBlockVectors {
       ...misshapenBlocks(from),
       surrogateBlock(from),
       ...laterShapeBlocks(from),
+      ...partBlocks(from),
     ],
     changes: changeVectors(),
     profiles: [

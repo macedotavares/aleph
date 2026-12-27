@@ -1,8 +1,11 @@
 // Org link scanning — a byte-faithful port of the Rust `walk_link`,
 // `flatten_org_label`, `parse_org_link` and `parse_sole_placement_heading`.
 //
-// `flattenOrgLabel` reads a label's text in `label-reading.ts`, which works on
-// the string and gives no offsets.
+// `flattenOrgLabel` reads a label's text in `@aleph/shared`'s
+// `label-reading.ts`, which works on the string and gives no offsets. It and
+// `labelAsText` live there since N4 (docs/plans/n4-publish.md, step 6), so
+// that publishing turns a link into text by the same rule, and this package
+// still exports both.
 //
 // WHY BYTES. The Rust operates on `&[u8]` and returns byte offsets. JavaScript
 // string indices are UTF-16 code units. `ACME.org` contains 40 link labels with
@@ -12,8 +15,7 @@
 //
 // See docs/plans/a1-org-spec/read-path.md and compat-and-edges.md.
 
-import { codeTitle, escapeOrgLabel, present, unescapeOrgLabel } from '@aleph/shared'
-import { labelText } from './label-reading.js'
+import { escapeOrgLabel, flattenOrgLabel, labelAsText, present, unescapeOrgLabel } from '@aleph/shared'
 
 const enc = new TextEncoder()
 const dec = new TextDecoder()
@@ -101,39 +103,11 @@ export function walkLink(
   return labelEnd === null ? null : [idSearchStart, labelStart, labelEnd]
 }
 
-// A link label is escaped the way Org writes one; the pair lives in
-// `@aleph/shared` so the renderer, which doesn't load this package, reads
-// and writes labels the same way.
-export { escapeOrgLabel, unescapeOrgLabel }
-
-/**
- * Collapse every `[[id:UUID][LABEL]]` — every `[[file:PATH][LABEL]]`
- * attachment link, and every web link — recursively, to its plain-text
- * label (a web link with no label to its address). Nested links are
- * flattened so the org file emits a single clean label. Inline code and
- * emphasis read as their text, with no markers (C2, E1), found around the
- * links, kept whole, as the editor finds them.
- *
- * Content with a line break is a code block's (C3): it goes by its first
- * line with text, as written, since code holds no links.
- */
-export function flattenOrgLabel(s: string): string {
-  if (s.includes('\n')) return codeTitle(s)
-  // Inner labels come out whole: a caller that writes the result as a label
-  // escapes it again. (The text pieces have dropped every zero-width space,
-  // a label's escapes with them.)
-  return labelText(s)
-}
-
-/**
- * A link's label, as written between `][` and `]]`, as the text of a row
- * the link turns into (backlog #1850): the label's words (`flattenOrgLabel`),
- * written with the label's own escape, so a reader of the row reads them as
- * the label read, and no marker in them opens Org's emphasis or code.
- */
-export function labelAsText(label: string): string {
-  return escapeOrgLabel(flattenOrgLabel(label))
-}
+// A link label is escaped the way Org writes one, and read as text the way
+// Org reads one; the four live in `@aleph/shared` so the renderer, which
+// doesn't load this package, and publishing read and write labels the same
+// way.
+export { escapeOrgLabel, flattenOrgLabel, labelAsText, unescapeOrgLabel }
 
 /**
  * Parse a string that is EXACTLY one `[[id:UUID][label]]` link and nothing

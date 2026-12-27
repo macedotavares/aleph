@@ -72,6 +72,7 @@ import { useRowBuilt } from './useRowBuilt.js'
 import { editorTextOf } from '../../lib/built-row.js'
 import { shownFormula } from '../../lib/formula-text.js'
 import { pressCardBlank } from '../LaidOutChildren.js'
+import { PublishedMark, usePublishedPresence } from './PublishedMark.js'
 
 export function useRowContent(
   props: OutlineItemProps,
@@ -129,7 +130,7 @@ export function useRowContent(
     togglePortal,
   } = fromStructure
   const { onDeleteRow, onEnterRow, rowContextRef } = fromGestures
-  const { formulaAssist, handleKeyDownWithMention, isFormula, mentionQuery, tagQuery } = fromEditor
+  const { formulaAssist, handleKeyDownWithMention, isFormula, mentionQuery, nameTaken, tagQuery } = fromEditor
 
   // Empty block auto-trash on blur. Inline-link pills are already in the DOM
   // (useBlockEditor mounted them and they survive focus/blur), so there's no
@@ -619,6 +620,17 @@ export function useRowContent(
   // inside their group, so the two wrap together and stay pushed right.
   // A card's fields stand one a line under its text (docs/plans/page-layouts.md).
   const detailsSlot = item.view?.details !== undefined ? <RowDetails details={item.view.details} stacked={fromShape.listDress === 'card'} /> : null
+  // The globe on a node you published (docs/plans/n4-publish.md, D21), after the row's details, held through its leaving fade.
+  const publishedFact = item.facts !== undefined ? item.facts.published : liveBlock === null ? null : liveBlock.published
+  const mark = usePublishedPresence(decoration.published ? publishedFact : undefined)
+  const publishedMark = mark !== null ? <PublishedMark blockId={item.block.id} {...mark} /> : null
+  // The name is kept in the editor, unsaved, so the user can change it; this says why it did not stick.
+  const nameTakenChip =
+    nameTaken !== null ? (
+      <span className="chip chip--warning" role="status">
+        {nameTaken === 'tag' ? 'Another tag has this name' : 'Another property has this name'}
+      </span>
+    ) : null
   // A clipping's mark (MD2b): after its passage, carried by the pill, so it
   // follows the passage's last word, as on the clipping's page (TASKS.md,
   // Outliner, 2026-10-18). A quote made by hand has no place to open.
@@ -923,6 +935,9 @@ export function useRowContent(
     isEditingPill,
     isPill,
     isVirtualPill,
+    nameTakenChip,
+    publishedFact,
+    publishedMark,
     lightbox,
     linkCardKey,
     linkCardOpen,

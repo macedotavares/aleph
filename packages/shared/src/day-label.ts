@@ -13,11 +13,12 @@ export const MONTH_NAMES = [
 ]
 
 /**
- * When a day's name gives its year: for a day of another year than this one,
- * or never, where the year shows beside it (a crumb under its year's crumb)
- * or the name is written where a load reads it back.
+ * When a day's name gives its year: for a day of another year than this one;
+ * never, where the year shows beside it (a crumb under its year's crumb) or
+ * the name is written where a load reads it back; or always, where the name
+ * is kept and read in another year (publishing's list of published nodes).
  */
-export type DayYear = 'other-years' | 'never'
+export type DayYear = 'other-years' | 'never' | 'always'
 
 export function formatDayLabel(dayNum: number, monthName: string, year: number, withYear: DayYear = 'other-years'): string {
   const monthIndex = MONTH_NAMES.indexOf(monthName)
@@ -25,5 +26,6 @@ export function formatDayLabel(dayNum: number, monthName: string, year: number, 
   const date = new Date(year, monthIndex, dayNum)
   const weekday = DAY_NAMES[date.getDay()]
   const name = `${String(weekday)}, ${dayNum} ${monthName}`
-  return withYear === 'other-years' && year !== nowDate().getFullYear() ? `${name} ${year}` : name
+  const shown = withYear === 'always' || (withYear === 'other-years' && year !== nowDate().getFullYear())
+  return shown ? `${name} ${year}` : name
 }

@@ -16,6 +16,7 @@ import { statement } from '../db/statements.js'
 import { effectiveFieldIds } from './tag-lineage.js'
 import { schemaList } from './views.js'
 import { listRows } from './list-rows.js'
+import { publishedDomain } from './published-mark.js'
 
 const IN = 'IN (SELECT value FROM json_each(?))'
 
@@ -207,21 +208,24 @@ export function linkTags(ctx: Ctx, ids: readonly string[]): Record<string, strin
 /**
  * Where each block came from, where it has any of it: its origin, the app
  * that changed it since your last edit (F6), and the place it was made in
- * (docs/plans/where-made.md).
+ * (docs/plans/where-made.md). And the instance it is published on, when its
+ * drawer names a domain (docs/plans/n4-publish.md, 4.3).
  */
-function batchOriginFacts(ctx: Ctx, blockIds: readonly string[]): Map<string, Pick<RowFacts, 'origin' | 'changedBy' | 'madeAt'>> {
-  const out = new Map<string, Pick<RowFacts, 'origin' | 'changedBy' | 'madeAt'>>()
+function batchOriginFacts(ctx: Ctx, blockIds: readonly string[]): Map<string, Pick<RowFacts, 'origin' | 'changedBy' | 'madeAt' | 'published'>> {
+  const out = new Map<string, Pick<RowFacts, 'origin' | 'changedBy' | 'madeAt' | 'published'>>()
   if (blockIds.length === 0) return out
-  for (const [id, origin, changedBy, madeAt] of statement(
+  for (const [id, origin, changedBy, madeAt, marked] of statement(
     ctx.db,
-    `SELECT id, origin, changed_by, made_at FROM blocks
-      WHERE id ${IN} AND (origin IS NOT NULL OR changed_by IS NOT NULL OR made_at IS NOT NULL)`,
+    `SELECT id, origin, changed_by, made_at, published FROM blocks
+      WHERE id ${IN} AND (origin IS NOT NULL OR changed_by IS NOT NULL OR made_at IS NOT NULL OR published IS NOT NULL)`,
     { raw: true },
-  ).all(JSON.stringify([...new Set(blockIds)])) as Array<[string, string | null, string | null, string | null]>) {
+  ).all(JSON.stringify([...new Set(blockIds)])) as Array<[string, string | null, string | null, string | null, string | null]>) {
+    const published = publishedDomain(marked)
     out.set(id, {
       ...(origin !== null && origin !== '' ? { origin } : {}),
       ...(changedBy !== null && changedBy !== '' ? { changedBy } : {}),
       ...(madeAt !== null ? { madeAt } : {}),
+      ...(published !== null ? { published } : {}),
     })
   }
   return out

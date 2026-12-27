@@ -27,7 +27,7 @@ async function page(view: IdentityView): Promise<FakeIdentityBridge> {
   await act(async () => {
     await identityCalls.refresh()
   })
-  render(<IdentitySection />)
+  render(<IdentitySection onClose={() => {}} />)
   return bridge
 }
 
@@ -325,8 +325,13 @@ describe('Settings › Identity', () => {
     expect(screen.getByRole('button', { name: 'Set up identity' })).toBeTruthy()
   })
 
-  it('has no control that copies anything', async () => {
+  it('has one control that copies, Copy key, which takes the whole public key and nothing secret', async () => {
+    const writeText = vi.fn(() => Promise.resolve())
+    vi.stubGlobal('navigator', { clipboard: { writeText } })
     await page({ ...READY_VIEW, sheetConfirmed: false })
-    expect(screen.queryByRole('button', { name: /copy/i })).toBeNull()
+    expect(screen.getAllByRole('button', { name: /copy/i })).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Copy key' }))
+    await settle()
+    expect(writeText.mock.calls).toEqual([[READY_VIEW.person]])
   })
 })

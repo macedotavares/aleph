@@ -1,8 +1,9 @@
 // The identity channels and their start (docs/plans/n1-identity.md, 4.5, D19
 // and D22): the window reads the view, sets up, recovers, asks for approval,
 // approves and removes, brings a removed computer that holds the key back or
-// forgets the key there, and is told when the view changes. Routing only: the
-// logic is `identity/service.ts`'s.
+// forgets the key there, sets the display name (docs/plans/n4-publish.md,
+// section 4.11), and is told when the view changes. Routing only: the logic is
+// `identity/service.ts`'s.
 //
 // The channels are registered here with `handleFromApp`, outside the registry
 // (D22): `ipc/failure.ts` writes a summary of a registry call's arguments to
@@ -24,6 +25,7 @@ import { folderCarrier } from './identity/folder-carrier.js'
 import { chooseStore, type SafeStorageCalls } from './identity/key-store.js'
 import { IdentityService } from './identity/service.js'
 import { readKeystore, UNREADABLE } from './identity/store.js'
+import { auditScope } from './audit.js'
 import { RELEASE_NAME } from './channel.js'
 
 /** How often the service looks at the open workspace's folder, in milliseconds (4.4, The tick). */
@@ -132,6 +134,7 @@ function register(): void {
   route<IdentityResult>('identity:remove', UNAVAILABLE, (s, [device]) => s.remove(String(device)))
   route<IdentityResult>('identity:rejoin', UNAVAILABLE, (s) => s.rejoin())
   route<IdentityResult>('identity:forget-key', UNAVAILABLE, (s) => s.forgetKey())
+  route<IdentityResult>('identity:set-name', UNAVAILABLE, (s, [name]) => s.setName(textOrNull(name)))
 }
 
 /** Makes the service on the store `keystore.json` records, or the one a set-up would choose. Null when it can't be made. */
@@ -159,14 +162,17 @@ async function makeService(options: IdentityStart, dir: string): Promise<Identit
   }
 }
 
-/** Calls `tick()` every `IDENTITY_TICK_MS`, one at a time, and tells the windows when the view changed. */
+/**
+ * Calls `tick()` every `IDENTITY_TICK_MS`, one at a time, and tells the
+ * windows when the view changed. The efficiency audit counts its work as the
+ * tick `identity-tick` (`AUDIT_TICKS`), which follows the clock.
+ */
 function startTimer(current: Running, service: IdentityService, windows: IdentityStart['windows']): NodeJS.Timeout {
   let ticking = false
   const timer = setInterval(() => {
     if (ticking || current.stopped) return
     ticking = true
-    service
-      .tick()
+    auditScope('identity-tick', () => service.tick())
       .then((changed) => {
         if (changed && !current.stopped) for (const win of windows()) win.webContents.send(IDENTITY_CHANGED_CHANNEL)
       })
@@ -205,6 +211,11 @@ export function startIdentity(options: IdentityStart): void {
     })
   }
   register()
+}
+
+/** The running service, once it is made: null with identity off, stopped or not made. Publishing uses it. */
+export function identityService(): Promise<IdentityService | null> {
+  return running?.service ?? Promise.resolve(null)
 }
 
 /** Stops the timer and the service. Every later call answers as if identity were off. */

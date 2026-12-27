@@ -52,6 +52,10 @@ describe('calendar names (docs/plans/datetree-names.md)', () => {
     // its year shows beside it.
     expect(calendarLabel('day', '2012-12-27 quinta')).toBe('Thursday, 27 December 2012')
     expect(calendarLabel('day', '2012-12-27 quinta', 'never')).toBe('Thursday, 27 December')
+    // A name kept and read in another year carries its year always.
+    expect(calendarLabel('day', `${y}-09-24 quinta`, 'always')).toBe(`${thisYears} ${y}`)
+    expect(calendarLabel('month', '2026-09 setembro', 'always')).toBe('September 2026')
+    expect(calendarLabel('year', '2026', 'always')).toBe('2026')
     expect(calendarLabel('day', 'A row')).toBeNull()
     expect(calendarIso({ y: 2026, m: 9, d: 4 })).toBe('2026-09-04')
   })

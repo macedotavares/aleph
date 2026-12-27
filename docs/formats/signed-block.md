@@ -82,6 +82,11 @@ This is a row, "Book the ferry", that Ana signed on her desktop computer:
 | `kind`                     | optional: a lowercase letter, then up to 31 lowercase letters, digits or hyphens | The block's `:KIND:` when it has one, such as `code` or `quote`.                              |
 | `children`                 | optional: a list of ids, at least one, none twice                                | The published rows under the block, in their order. Each id follows the rule of `id`.         |
 | `properties`               | optional: a list, at least one item, of `{ name, values }`                       | The block's fields that hold values, in the order of its Properties table.                    |
+| `note`                     | optional: 1 to 4,000 characters, with no line break                              | The row's one-line note.                                                                      |
+| `task`                     | optional: `todo` or `done`                                                       | The row's task box, unticked or ticked.                                                       |
+| `tags`                     | optional: a list of names, at least one, none twice, each 1 to 128 characters    | The row's tags by name, in the order their chips show.                                        |
+| `icon`                     | optional: 1 to 32 characters, with no white space                                | The node's icon, the emoji drawn before its text.                                             |
+| `code_header`              | optional: 1 to 200 characters, with no line break                                | A code block's header, the text that follows `#+begin_src` in the org file.                   |
 | `created_at`, `updated_at` | `2026-12-23T10:15:00Z`                                                           | The block's two times in the workspace.                                                       |
 | `published_at`             | the same form                                                                    | The time the writer gives this version when it signs it. It orders two versions of one block. |
 
@@ -90,6 +95,14 @@ as its author sees it, and `values` is a list of at least one
 `{ type, raw, refBlockId }`. `type` follows the rule of `kind`, `raw` is a
 string, and `refBlockId`, which only a value that is a node has, follows the rule
 of `id`.
+
+The lengths of `note`, of each tag, of `icon` and of `code_header` count Unicode
+code points, as a name's length does, so an emoji outside the basic plane counts
+once. A line break is any of U+000A to U+000D, U+0085, U+2028 and U+2029. White
+space is every character with Unicode's `White_Space` property, from the same
+Unicode 17.0 table the name's rules read. These five fields joined the format
+after its first version as optional fields, so a block without them has the
+bytes and the fingerprint it had before.
 
 No id is `.` or `..`, in `id`, in `children` or in `refBlockId`. An instance
 serves a block at an address that ends in its id, and a URL reads either one,
@@ -103,7 +116,7 @@ Six rules hold across the whole body.
 
 - A field that says nothing is left out. `null` is refused in every field of the
   table above and in `type`, `raw` and `refBlockId`, and so is an empty list in
-  `children`, `properties` or `values`.
+  `children`, `properties`, `values` or `tags`.
 - Every number anywhere in the body, inside a field the reader doesn't know too,
   is an integer from 0 to 2^53 - 1 (9007199254740991). A number is judged by its
   value, so `1.0` in a JSON text reads as `1`. A field's number travels as text,
@@ -134,6 +147,8 @@ this way.
   time down to the whole second.
 - It leaves out a `kind` that is `null` or empty, an empty `children`, a property
   with no values, and `properties` when no property is left.
+- It leaves out a `note`, `task`, `icon` or `code_header` that is `null` or empty,
+  and an empty list of `tags`.
 - It writes a value as `type`, `raw` and, when it is a string that isn't empty,
   `refBlockId`. Nothing else of a value travels, and neither does the row's
   `:ORIGIN:`.
@@ -590,7 +605,7 @@ signed.
 
 ## The test vectors
 
-`packages/shared/fixtures/signed-block-vectors.json` holds 5 canonical cases, 42
+`packages/shared/fixtures/signed-block-vectors.json` holds 5 canonical cases, 54
 block cases, 9 change cases and 44 profile cases, made from fixed seed texts. A
 party's seed is the SHA-256 of its `seed_text`, and `public` is the key of that
 seed. Ana (`ana`) has two computers, Bea is a member of a shared node whose key
@@ -624,9 +639,10 @@ produce the same ones.
 - **Publishing and unpublishing (N4).** It turns a row of the workspace into a
   body, decides which rows and links go public, and adds the field where a person
   types their name. When a computer is removed, the computer you're on signs again
-  the published blocks that match your workspace. A part of a row that readers
-  should see, such as its note, task box, tags, icon or cover, joins as an
-  optional field, which changes no block already published.
+  the published blocks that match your workspace. A row's note, task box, tags,
+  icon and code block header are in the format already, as optional fields. A
+  part that readers should see and that joins later, such as a cover, joins the
+  same way, which changes no block already published.
 - **Reading other people's blocks (N5).** It settles what a mention of another
   author's block looks like, and what a pinned copy shows when its signer's
   computer was removed afterwards.

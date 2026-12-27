@@ -393,7 +393,10 @@ function copyOwnRows(version: Database, live: Database, from: string, to: string
   const block = version.prepare('SELECT * FROM blocks WHERE id = ?').get(from) as Record<string, unknown> | undefined
   if (block === undefined) return
   const isNew = live.prepare('SELECT 1 FROM blocks WHERE id = ?').get(to) === undefined
-  const row = { ...block, id: to, updated_at: now, ...(isNew && from !== to ? { created_at: now } : {}) }
+  // The published mark follows the instance, which History doesn't take back: a node keeps the mark it has
+  // now, and a copy under a new id takes none (docs/plans/n4-publish.md, 4.3). Not part of `ownSignature`.
+  const published = from === to ? ((live.prepare('SELECT published FROM blocks WHERE id = ?').pluck().get(to) as string | null | undefined) ?? null) : null
+  const row = { ...block, id: to, updated_at: now, published, ...(isNew && from !== to ? { created_at: now } : {}) }
   const cols = Object.keys(row)
   live
     .prepare(

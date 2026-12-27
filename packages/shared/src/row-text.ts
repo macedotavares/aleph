@@ -15,10 +15,11 @@ import { dateBlockLabel } from './date-value.js'
 import { plainInlineFormula, storedInlineBody } from './formula/inline.js'
 import { splitFormula } from './formula/parse.js'
 import { withoutEscapes } from './formula/stored.js'
+import { flattenOrgLabel } from './label-reading.js'
 import { inlineFormulaSpans, linkEndAt } from './link-spans.js'
 import { ZWSP_RE, type Emphasis, type InlinePiece, type OrgCodeMark } from './org-code.js'
 import { writeInline } from './org-inline.js'
-import { unescapeOrgLabel } from './org-label.js'
+import { escapeOrgLabel, labelClosers, unescapeOrgLabel } from './org-label.js'
 import { readWebLinkAt } from './org-web-link.js'
 import { CODE_KIND, FORMULA_KIND } from './types/block.js'
 import type { FormulaOptions } from './types/formula.js'
@@ -172,6 +173,71 @@ export function linkPieces(content: string, options?: RowTextOptions): LinkPiece
     if (t.type === 'formula') return { kind: 'formula', body: t.body, em: t.em }
     return { kind: 'link', id: t.id, label: t.label, em: t.em }
   })
+}
+
+/** An id link's label counts the id links inside it alone, as Org's reader counts them (`label-reading.ts`). */
+const opensIdLink = (text: string, j: number): boolean => text.startsWith('[[id:', j)
+
+/**
+ * `content` with every link `[[id:…][label]]` whose target `isPrivate` names
+ * turned into its label as the text of a row (`labelAsText`), so it reads as
+ * the label did and names no node: the rule of Delete everywhere (`unlink`)
+ * and of publishing, which lets no id of a private node leave the workspace
+ * (docs/plans/n4-publish.md, 4.4). A link is found wherever it stands, as the
+ * index finds the links a text holds: in the text, in inline code, in a
+ * formula in a sentence, and in the label of a link that stays, which is read
+ * for links of its own. A link whose label never closes, and `[[id:…]]` with
+ * no label, read as text everywhere and stay as written. A code block's text
+ * holds no link, so its caller leaves it whole. `isPrivate` is asked once a
+ * link, in order, with the words of its label, which a caller keeps to say
+ * what became text.
+ */
+export function withoutLinksTo(content: string, isPrivate: (id: string, label: string) => boolean): string {
+  return withoutLinks(content, '[[id:', opensIdLink, isPrivate)
+}
+
+const opensFileLink = (text: string, j: number): boolean => text.startsWith('[[file:', j)
+
+/**
+ * `content` with every link to a file, `[[file:…][label]]`, turned into its
+ * label as the text of a row, so neither the file's name nor its place in the
+ * folder travels: what publishing sends until files are published themselves
+ * (the roadmap's stage NF). A link to a file with no label reads as text in
+ * the row, and stays as written. `seen` is told each label, in order, which a
+ * caller counts to say what stays on the computer.
+ */
+export function withoutFileLinks(content: string, seen: (label: string) => void): string {
+  return withoutLinks(content, '[[file:', opensFileLink, (_path, label) => {
+    seen(label)
+    return true
+  })
+}
+
+/** `content` with each link that `open` starts and `drop` answers true for turned into its label's words, read as `withoutLinksTo` says. */
+function withoutLinks(content: string, open: string, opens: (text: string, j: number) => boolean, drop: (target: string, label: string) => boolean): string {
+  let out = ''
+  let copied = 0
+  let closers: ((from: number) => number) | null = null
+  for (let at = content.indexOf(open); at !== -1; ) {
+    const targetEnd = content.indexOf(']', at + open.length)
+    // No `]` after this link's target, and so none after any later one's.
+    if (targetEnd === -1) break
+    closers ??= labelClosers(content, opens)
+    const labelEnd = content[targetEnd + 1] === '[' ? closers(targetEnd + 2) : -1
+    if (labelEnd === -1) {
+      at = content.indexOf(open, at + open.length)
+      continue
+    }
+    const words = flattenOrgLabel(content.slice(targetEnd + 2, labelEnd))
+    if (drop(content.slice(at + open.length, targetEnd), words)) {
+      out += content.slice(copied, at) + escapeOrgLabel(words)
+      copied = labelEnd + 2
+      at = content.indexOf(open, copied)
+    } else {
+      at = content.indexOf(open, targetEnd + 2)
+    }
+  }
+  return out + content.slice(copied)
 }
 
 /** A piece of a text read as typed: text, or one link whole. */

@@ -30,6 +30,16 @@ export interface PublishedBlock {
   kind?: string
   children?: string[]
   properties?: PublishedProperty[]
+  /** The row's one-line note: 1 to 4,000 characters, counted in code points, with no line break. */
+  note?: string
+  /** The row's task box, ticked or not. */
+  task?: 'todo' | 'done'
+  /** The row's tags by name, in the order their chips show: each 1 to 128 characters, counted in code points, and none twice. */
+  tags?: string[]
+  /** The node's icon, an emoji: 1 to 32 characters, counted in code points, with no white space. */
+  icon?: string
+  /** A code block's header, what follows `#+begin_src`: 1 to 200 characters, counted in code points, with no line break. */
+  code_header?: string
   created_at: string // '2026-12-23T10:15:00Z'
   updated_at: string
   published_at: string

@@ -168,6 +168,11 @@ export interface SerializeData {
    */
   looks?: Map<string, { icon: string | null; cover: string | null }>
   /**
+   * blockId -> the instance it is published on, `:PUBLISHED:`, as written
+   * (docs/plans/n4-publish.md, 4.3). Blocks with none are absent.
+   */
+  published?: Map<string, string>
+  /**
    * holderId -> the values it writes in full (docs/plans/fields-as-rows.md,
    * decisions 2 and 8): each a value block with no place of its own, its
    * heading in the holder's Properties outline with its rows under it, under
@@ -274,6 +279,7 @@ export function emptySerializeData(zone: string): SerializeData {
     roles: new Map(),
     views: new Map(),
     looks: new Map(),
+    published: new Map(),
     valueHeadings: new Map(),
     codeHeaders: new Map(),
     clipPlaces: new Map(),

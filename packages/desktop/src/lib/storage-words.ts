@@ -5,6 +5,7 @@
 // Aleph's own Trash, which holds nodes (`FILES_TRASH`).
 
 import type { AssetCleanupHold } from '@aleph/shared'
+import { formatBytes } from './byte-size.js'
 import { FILE_MANAGER, FILES_TRASH, SYSTEM_NAME } from './platform.js'
 
 /** The system's names a line takes: macOS, Finder and Finder's Trash on the Mac. */
@@ -20,13 +21,6 @@ const count = (n: number) => n.toLocaleString('en')
 
 /** "1 file", "1,200 files". */
 export const files = (n: number): string => (n === 1 ? '1 file' : `${count(n)} files`)
-
-/** "5 B", "12 KB", "1.2 MB". */
-export function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-}
 
 /** Said when the clean-up's call failed whole, before it could say what it moved. */
 const CLEAN_UP_FAILED = 'The clean-up didn’t finish. Try again.'

@@ -2,7 +2,7 @@
 // Every name and every line of text is invented.
 
 import { publishedBlock, signAs, signBlock, signHandleRelease } from '@aleph/identity'
-import type { PublishedProperty, SignedBlock } from '@aleph/shared'
+import type { PublishedBlock, PublishedProperty, SignedBlock } from '@aleph/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { blockOf, cardOf, claimOf, tombstoneOf } from '../test-support/documents.js'
 import { day, stamp, startTestInstance } from '../test-support/instance.js'
@@ -16,6 +16,12 @@ let instance: Awaited<ReturnType<typeof startTestInstance>>
 /** A block with a kind and properties, which `blockOf` doesn't take. */
 function richBlock(id: string, content: string, extra: { kind?: string; properties?: PublishedProperty[]; children?: string[] }): SignedBlock {
   const block = publishedBlock({ id, author: ana.key, content, createdAt: day(1), updatedAt: day(1), publishedAt: day(12), ...extra })
+  return signBlock(block, anaDesktop.seed, anaDesktop.proof)
+}
+
+/** A block with the row's five further parts, which `blockOf` doesn't take, or with any of them. */
+function partedBlock(id: string, content: string, parts: Partial<Parameters<typeof publishedBlock>[0]> = {}): SignedBlock {
+  const block: PublishedBlock = publishedBlock({ id, author: ana.key, content, createdAt: day(1), updatedAt: day(1), publishedAt: day(12), ...parts })
   return signBlock(block, anaDesktop.seed, anaDesktop.proof)
 }
 
@@ -93,6 +99,69 @@ describe('a published node', () => {
     expect((await get('/@ana/snippet')).body).toContain('<pre><code>*not bold*\nconst a = &quot;&lt;b&gt;&quot;</code></pre>')
     const { body } = await get('/@ana/harbour')
     expect(body).toContain('<dl><dt>Opened</dt><dd>2026-10-08</dd><dt>Near</dt><dd><a href="/@ana/shelf">The shelf</a></dd><dt>Far</dt><dd>Nowhere</dd></dl>')
+  })
+
+  it('shows a row’s icon, task box, tags, note and code header, on the node and on a row', async () => {
+    const all = { icon: '📚', task: 'done' as const, tags: ['book', 'to lend'], note: 'Lent by a friend' }
+    await publish(
+      partedBlock('atlas', 'Atlas', { ...all, children: ['guide', 'recipe', 'saying'] }),
+      partedBlock('guide', 'Guide', { icon: '🧭', task: 'todo', tags: ['book'], note: 'Second edition', children: ['under'] }),
+      partedBlock('under', 'Under the guide'),
+      partedBlock('recipe', 'let a = 1', { ...all, kind: 'code', codeHeader: 'js :tangle yes' }),
+      partedBlock('saying', 'So it goes', { kind: 'quote', note: 'Overheard' }),
+    )
+    const box = '<input type="checkbox" disabled checked /> '
+    const tags = ' <span class="tag">#book</span> <span class="tag">#to lend</span>'
+    const note = '<p class="note">Lent by a friend</p>'
+    // `get` drops the white space between tags, the spaces the page writes between a box and an element too.
+    const squeezed = (markup: string) => markup.replace(/>\s+</g, '><')
+    const { body } = await get('/@ana/atlas')
+    expect(body).toContain(squeezed(`<h1>📚 ${box}Atlas${tags}</h1>${note}`))
+    expect(body).toContain(
+      '<li>🧭 <input type="checkbox" disabled /> Guide <span class="tag">#book</span><p class="note">Second edition</p><ul><li>Under the guide</li></ul></li>',
+    )
+    expect(body).toContain(squeezed(`<li>📚 ${box}<pre data-header="js :tangle yes"><code>let a = 1</code></pre>${tags}${note}</li>`))
+    expect(body).toContain('<li><blockquote>So it goes</blockquote><p class="note">Overheard</p></li>')
+    // A node that is code is its own heading, with the same parts around it.
+    expect((await get('/@ana/recipe')).body).toContain(squeezed(`<main>📚 ${box}<pre data-header="js :tangle yes"><code>let a = 1</code></pre>${tags}${note}`))
+  })
+
+  it('writes a page with none of those parts byte for byte as it did before them', async () => {
+    await publish(
+      partedBlock('bare', 'A bare list', { children: ['bare-row', 'bare-code', 'bare-quote'] }),
+      partedBlock('bare-row', 'A row', { children: ['bare-under'] }),
+      partedBlock('bare-under', 'Under it'),
+      partedBlock('bare-code', 'let a = 1', { kind: 'code' }),
+      partedBlock('bare-quote', 'So it goes', { kind: 'quote' }),
+    )
+    const json = `/v1/blocks/${ana.key}/bare`
+    const served = await (await fetch(`${instance.origin}/@ana/bare`)).text()
+    expect(served).toBe(
+      [
+        '<!doctype html>',
+        '      <html lang="en">',
+        '        <head>',
+        '          <meta charset="utf-8" />',
+        '          <meta name="viewport" content="width=device-width, initial-scale=1" />',
+        '          <title>A bare list</title>',
+        '          <link rel="stylesheet" href="/assets/page.css" />',
+        `          <link rel="alternate" type="application/json" href="${json}" />`,
+        '        </head>',
+        '        <body>',
+        '          <main><h1>A bare list</h1>  <ul>',
+        '    <li>A row<ul>',
+        '    <li>Under it</li>',
+        '  </ul></li><li><pre><code>let a = 1</code></pre></li><li><blockquote>So it goes</blockquote></li>',
+        '  </ul>',
+        '    <footer>',
+        '      ',
+        '      <p>Published by @ana@aleph.example on 12 December 2026.</p>',
+        `      <p><a rel="alternate" type="application/json" href="${json}">This node as JSON</a></p>`,
+        '    </footer></main>',
+        '        </body>',
+        '      </html> ',
+      ].join('\n'),
+    )
   })
 
   it('takes its title from the node’s plain text, cut at 70 characters', async () => {

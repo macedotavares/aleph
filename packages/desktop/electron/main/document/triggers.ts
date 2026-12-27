@@ -79,7 +79,7 @@ const WATCHED: readonly Watch[] = [
     names: (r) => [{ kind: 'block', id: `${r}.id` }],
     // `type` is the index's own, read from the text; a template copy's tag
     // the document keeps by its id.
-    when: `${changed('id', 'content', 'kind', 'note', 'task_state', 'closed_at', 'planning', 'code_header', 'aliases', 'template_source_id', 'last_repeat', 'clip_place', 'clip_document', 'origin', 'changed_by', 'made_at', 'geo', 'radius', 'place_quiet', 'role', 'icon', 'cover', 'created_at')} OR (old.template_tag IS NOT new.template_tag AND ${NOT_RELABELLING})`,
+    when: `${changed('id', 'content', 'kind', 'note', 'task_state', 'closed_at', 'planning', 'code_header', 'aliases', 'template_source_id', 'last_repeat', 'clip_place', 'clip_document', 'origin', 'changed_by', 'made_at', 'geo', 'radius', 'place_quiet', 'role', 'icon', 'cover', 'published', 'created_at')} OR (old.template_tag IS NOT new.template_tag AND ${NOT_RELABELLING})`,
     // A write of the edited time alone, as a field's value written makes on its holder, names the block in `edited` alone.
     // An edit that changes another column too names it in `block` alone: each change is named once, by the narrowest
     // kind, since these rows size the translator's slices and the wait in `whenCaughtUp`. `change-sets.ts` names

@@ -2,16 +2,20 @@ import { useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import type { IdentityDevice, IdentityResult, IdentityView } from '@aleph/shared'
 import { identityCalls, useIdentity } from '../../hooks/useIdentity.js'
-import { deviceLine, failureLine, keyInFours, timeOfDay } from '../../lib/identity-words.js'
+import { SHEET_ASK, SHEET_WARNING, deviceLine, failureLine, keyInFours, timeOfDay } from '../../lib/identity-words.js'
 import { MOTION, tween } from '../../lib/motion.js'
+import { BUTTONS } from '../../lib/published-words.js'
 import { showToast } from '../../lib/toast.js'
 import { ConfirmDialog } from '../ConfirmDialog.js'
 import { Icon } from '../Icon.js'
 import { IdentitySetup, type SetupStart } from '../IdentitySetup.js'
+import { CopyButton } from '../InstanceSetup.js'
 import { Button } from '../buttons/Button.js'
 import { ApproveDeviceDialog } from './ApproveDeviceDialog.js'
 import { PassphraseDialog, type PassphraseMode } from './PassphraseDialog.js'
+import { PublishingGroups } from './PublishingGroups.js'
 import { RecoverDialog } from './RecoverDialog.js'
+import { RemoveDeviceDialog } from './RemoveDeviceDialog.js'
 import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
 
 // Settings › Identity (docs/plans/n1-identity.md, D21 and 4.6): the person's
@@ -20,6 +24,9 @@ import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
 // identity in the workspace's folder), waiting for approval, ready, removed,
 // and the two the key store can leave (unreadable, unavailable). The rail
 // shows no entry while identity is off (`SettingsPane`).
+//
+// Where publishing is on, the ready page holds its name and its published
+// nodes under the devices (`PublishingGroups.tsx`).
 //
 // The view comes from the window's identity store, which follows the main
 // process from the window's start, so the page draws whole at once and needs
@@ -59,28 +66,6 @@ type None = Extract<IdentityView, { status: 'none' }>
 
 const NONE_NOTE =
   'Your identity is a key that signs what you publish and share, so others can tell it came from you. Aleph makes it on this computer, and no server holds a copy.'
-/** The warning before the first share: the unchecked sheet's note here, and the text N4's Publish shows. */
-const SHEET_WARNING =
-  'Before you share anything, check that you can read your recovery sheet. It is the one way back to your identity if you lose every computer that holds your key, and Aleph can’t recover it for you.'
-
-/** What removing a computer does. */
-const REMOVE_DEVICE = 'It can no longer publish or share as you, and what it signs is refused. To bring it back later, approve it again.'
-/** What removing a key this computer held before its recovery does: the key may still be in use on the computer its data was copied from. */
-const REMOVE_EARLIER =
-  'This is the key this computer used before its recovery, or the key of the computer its data was copied from. A computer still using it will stop publishing and sharing as you, and what it signs is refused. To bring that computer back later, approve it again.'
-
-/** What removing a computer that holds the key does, and what it can't. */
-const removeHolder = (name: string): string =>
-  `${name} holds your key. Once removed, what it signs with its own key is refused, but Aleph can’t take your key back from it. If you still have that computer, open Aleph on it and choose Forget my key here. If someone else has it and can get into it, they can still act as you.`
-/** What removing an earlier key that holds the key does. */
-const REMOVE_EARLIER_HOLDER =
-  'This is the key this computer used before its recovery, or the key of the computer its data was copied from. A computer still using it will stop publishing and sharing as you, and what it signs is refused. If that computer holds your key, Aleph can’t take the key back from it. To bring that computer back later, approve it again.'
-
-/** The Remove dialog's body for `device`: by whether it is an earlier key, and whether it holds the key. */
-function removeBody(device: IdentityDevice): string {
-  if (device.earlier) return device.holdsKey ? REMOVE_EARLIER_HOLDER : REMOVE_EARLIER
-  return device.holdsKey ? removeHolder(device.name) : REMOVE_DEVICE
-}
 
 /** The removed page's note when the key is still on this computer. */
 const REMOVED_WITH_KEY =
@@ -217,15 +202,12 @@ function IdentityDialog({ dialog, actions }: { dialog: Dialog; actions: Actions 
       return <PassphraseDialog mode={dialog.mode} onUnlocked={dialog.then} onCancel={actions.close} />
     case 'remove':
       return (
-        <ConfirmDialog
-          title={`Remove ${dialog.device.name}?`}
-          body={<p>{removeBody(dialog.device)}</p>}
-          confirmLabel="Remove"
-          destructive
-          onConfirm={() => {
+        <RemoveDeviceDialog
+          device={dialog.device}
+          onRemove={() => {
             actions.remove(dialog.device)
           }}
-          onCancel={actions.close}
+          onClose={actions.close}
         />
       )
     case 'forget':
@@ -341,7 +323,7 @@ function SheetRow({ view, actions }: { view: Ready; actions: Actions }) {
     return (
       <SettingsRow label="Recovery sheet" description={SHEET_WARNING} warning>
         <Button variant="primary" disabled={actions.busy} onClick={actions.checkSheet}>
-          Check the sheet
+          {SHEET_ASK.check}
         </Button>
       </SettingsRow>
     )
@@ -410,17 +392,19 @@ function DevicesGroup({ view, actions }: { view: Ready; actions: Actions }) {
   )
 }
 
-function ReadyPage({ view, actions }: { view: Ready; actions: Actions }) {
+function ReadyPage({ view, actions, onClose }: { view: Ready; actions: Actions; onClose: () => void }) {
   const alone = view.holdsKey && view.holders === 1
   return (
     <SettingsPage>
       <SettingsGroup title="You" note={alone ? 'Your key is on this computer alone. If you lose it, you’ll need your recovery sheet.' : undefined}>
         <SettingsRow label="Your key" description="What you publish and share carries this key, so others can tell it came from you.">
           <span className="settings-item-value identity-key">{keyInFours(view.person)}</span>
+          <CopyButton className="identity-copy-key" text={view.person} label={BUTTONS.copyKey} />
         </SettingsRow>
         <SheetRow view={view} actions={actions} />
       </SettingsGroup>
       <DevicesGroup view={view} actions={actions} />
+      <PublishingGroups onClose={onClose} />
     </SettingsPage>
   )
 }
@@ -477,12 +461,12 @@ function RemovedWithKeyPage({ actions }: { actions: Actions }) {
   )
 }
 
-function IdentityPage({ view, actions }: { view: Exclude<IdentityView, { available: false }>; actions: Actions }) {
+function IdentityPage({ view, actions, onClose }: { view: Exclude<IdentityView, { available: false }>; actions: Actions; onClose: () => void }) {
   switch (view.status) {
     case 'none':
       return <NonePage view={view} actions={actions} />
     case 'ready':
-      return <ReadyPage view={view} actions={actions} />
+      return <ReadyPage view={view} actions={actions} onClose={onClose} />
     case 'removed':
       if (view.holdsKey) return <RemovedWithKeyPage actions={actions} />
       return (
@@ -510,13 +494,13 @@ function IdentityPage({ view, actions }: { view: Exclude<IdentityView, { availab
   }
 }
 
-export function IdentitySection() {
+export function IdentitySection({ onClose }: { onClose: () => void }) {
   const view = useIdentity()
   const actions = useIdentityActions(view)
   if (!view.available) return null
   return (
     <>
-      <IdentityPage view={view} actions={actions} />
+      <IdentityPage view={view} actions={actions} onClose={onClose} />
       {actions.dialog !== null && <IdentityDialog dialog={actions.dialog} actions={actions} />}
     </>
   )

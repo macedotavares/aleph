@@ -8,7 +8,7 @@
 // reads this file without the probe's (`harness.ts`), which runs in
 // Playwright beside the window's code.
 
-import { present, type AuditMain, type AuditRenderer } from '@aleph/shared'
+import { AUDIT_TICKS, present, type AuditMain, type AuditRenderer } from '@aleph/shared'
 import { WALK_BY_CHANGE } from '../electron/main/db/whole-scans.js'
 
 /** A gesture's six counts (decision 4). */
@@ -46,8 +46,6 @@ export const GROWS_SHARE = 0.25
 /** The answer and the hold fail past this, ms (decision 10). */
 export const TARGET_MS = 250
 
-/** The jobs that tick with nothing pressed, whose statements follow the clock (decision 4; `TICKS` in `electron/main/audit.ts`). */
-export const TICKS: ReadonlySet<string> = new Set(['watch-poll', 'captures-poll', 'activity-sample'])
 
 /** The phone's snapshot, M6's, out of the counts: its job's scope and its file (decision 6). */
 export const SNAPSHOT = { scope: 'snapshot', file: '.aleph/snapshot.json' } as const
@@ -78,7 +76,8 @@ export function inFolder(path: string): string | null {
 /** Runs of a statement outside the ticks and the snapshot. */
 function counted(scopes: Record<string, number>): number {
   let n = 0
-  for (const [scope, runs] of Object.entries(scopes)) if (!TICKS.has(scope) && scope !== SNAPSHOT.scope) n += runs
+  // The ticks' statements follow the clock (decision 4).
+  for (const [scope, runs] of Object.entries(scopes)) if (!AUDIT_TICKS.has(scope) && scope !== SNAPSHOT.scope) n += runs
   return n
 }
 

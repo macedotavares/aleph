@@ -75,7 +75,7 @@ export function InheritedFieldRows({
               selfIndex={definitions.indexOf(def)}
               ancestorIds={ancestorIds}
               onHoist={onHoist}
-              decorationOverrides={{ ...listingRow({ editors: false }), notes: false, referenceCount: false }}
+              decorationOverrides={{ ...listingRow({ editors: false }), notes: false, referenceCount: false, published: false }}
               asClonePill
               onDetachOverride={() => {}}
               rowGestures={INERT}

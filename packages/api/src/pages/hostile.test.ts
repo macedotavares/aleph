@@ -3,7 +3,7 @@
 // attributes whatever its texts say, and shows each text as text.
 
 import { publishedBlock, signBlock, signHandleRelease } from '@aleph/identity'
-import { profileNameProblems, type PublishedProperty, type SignedBlock } from '@aleph/shared'
+import { profileNameProblems, type SignedBlock } from '@aleph/shared'
 import { parse, type DefaultTreeAdapterMap } from 'parse5'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { blockOf, cardOf, claimOf } from '../test-support/documents.js'
@@ -26,8 +26,8 @@ const HOSTILE = [
 /** What stands in each field of the page that the others are held against. */
 const PLAIN = 'x'
 
-const ELEMENTS = 'html head meta title link body main h1 dl dt dd ul li p a bdi strong em u s mark code pre blockquote footer'.split(' ')
-const ATTRIBUTES = 'lang charset name content rel href type'.split(' ')
+const ELEMENTS = 'html head meta title link body main h1 dl dt dd ul li p a bdi strong em u s mark code pre blockquote footer input span'.split(' ')
+const ATTRIBUTES = 'lang charset name content rel href type class disabled checked data-header'.split(' ')
 
 let instance: Awaited<ReturnType<typeof startTestInstance>>
 
@@ -35,15 +35,18 @@ interface Read {
   /** Every element with its attributes' names, and every comment, in the document's order. */
   shape: string[]
   links: string[]
+  /** The values of the `data-header` attributes, the one place a row's text is an attribute. */
+  headers: string[]
   text: string
 }
 
 function read(page: string): Read {
-  const found: Read = { shape: [], links: [], text: '' }
+  const found: Read = { shape: [], links: [], headers: [], text: '' }
   const visit = (node: DefaultTreeAdapterMap['node']): void => {
     if ('tagName' in node) {
       found.shape.push(`${node.tagName}[${node.attrs.map((attr) => attr.name).join()}]`)
       found.links.push(...node.attrs.filter((attr) => attr.name === 'href').map((attr) => attr.value))
+      found.headers.push(...node.attrs.filter((attr) => attr.name === 'data-header').map((attr) => attr.value))
     }
     if (node.nodeName === '#comment') found.shape.push('#comment')
     if ('value' in node) found.text += node.value
@@ -71,15 +74,20 @@ async function get(path: string) {
 /**
  * The blocks of one case. `node-` holds the text in every field whose markup doesn't depend
  * on what the text says, and `marks-` puts it where the reader of a row looks for marks.
+ * `node-` and its `parts-` row hold it in the row's five further parts too.
  */
 function blocksOf(at: number, text: string): SignedBlock[] {
-  const sign = (id: string, content: string, extra: { kind?: string; children?: string[]; properties?: PublishedProperty[] } = {}): SignedBlock => {
+  type Extra = Partial<Pick<Parameters<typeof publishedBlock>[0], 'kind' | 'children' | 'properties' | 'note' | 'task' | 'tags' | 'icon' | 'codeHeader'>>
+  const sign = (id: string, content: string, extra: Extra = {}): SignedBlock => {
     const block = publishedBlock({ id: `${id}-${at}`, author: ana.key, content, createdAt: day(1), updatedAt: day(1), publishedAt: day(12), ...extra })
     return signBlock(block, anaDesktop.seed, anaDesktop.proof)
   }
-  const rows = ['plain', 'web', 'named', 'code', 'quote']
+  const rows = ['plain', 'web', 'named', 'code', 'quote', 'parts']
+  // An icon takes no white space and 32 characters at most, so each text is cut to what it takes.
+  const parts: Extra = { note: text, task: 'done', tags: [text], icon: iconOf(text) }
   return [
     sign('node', text, {
+      ...parts,
       children: rows.map((row) => `${row}-${at}`),
       properties: [
         {
@@ -94,13 +102,17 @@ function blocksOf(at: number, text: string): SignedBlock[] {
     sign('plain', text),
     sign('web', `[[https://example.org/${text}][${text}]]`),
     sign('named', `[[id:plain-${at}][${text}]] [[id:none][${text}]] [[file:assets/a.pdf][${text}]]`),
-    sign('code', text, { kind: 'code' }),
+    sign('code', text, { kind: 'code', codeHeader: text }),
     sign('quote', text, { kind: 'quote' }),
+    sign('parts', PLAIN, parts),
     sign('marks', `*${text}*`, { children: [`formula-${at}`, `address-${at}`] }),
     sign('formula', `{=${text}} ~${text}~ /${text}/ ==${text}==`),
     sign('address', `[[${text}][a label]] [[https://example.org/a][${text}]]`),
   ]
 }
+
+/** `text` as an icon can hold it. */
+const iconOf = (text: string): string => Array.from(text.replace(/\s/g, '')).slice(0, 32).join('')
 
 /** The texts as they are stored, with the plain one first: its pages are what the others are held against. */
 const CASES = [PLAIN, ...HOSTILE]
@@ -131,7 +143,11 @@ describe('a stranger’s text on a page', () => {
       plain ??= node.page.shape
       expect(node.page.shape, text).toEqual(plain)
       // The parser drops a NUL between tags, as a browser does.
-      expect(node.page.text).toContain(text.replaceAll('\u0000', ''))
+      const shown = text.replaceAll('\u0000', '')
+      expect(node.page.text).toContain(shown)
+      // The five parts, on the node and again on its row: the note, the tag and the icon as text, the header as its attribute.
+      for (const part of [shown, `#${shown}`, iconOf(text).replaceAll('\u0000', '')]) expect(node.page.text.split(part).length, text).toBeGreaterThan(2)
+      expect(node.page.headers).toEqual([text.replaceAll('\u0000', '\uFFFD')])
       const marks = await get(`/@ana/marks-${at}`)
       expect(marks.status).toBe(200)
       expectOwnMarkupOnly(marks.page)

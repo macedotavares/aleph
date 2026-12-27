@@ -74,7 +74,7 @@ export function useRowShape(props: OutlineItemProps) {
     if (disableMorph) d = { ...d, motion: false }
     // A field's name inside a tag's Fields is the tag's column heading: the
     // count beside it, the definition's own bindings, says nothing there.
-    if (parentKind === FIELDS_KIND) d = { ...d, referenceCount: false }
+    if (parentKind === FIELDS_KIND) d = { ...d, referenceCount: false, published: false }
     if (decorationOverrides) d = { ...d, ...decorationOverrides }
     // The sidebar's lists (R4): every row in their dress, whatever its
     // surface said; its name, a press that opens the node, comes below.

@@ -180,7 +180,6 @@ function OutlineItemRow(props: OutlineItemProps) {
     mentionAnchor,
     mentionQuery,
     mentionResults,
-    nameTaken,
     onSelectSelectionMention,
     pickMention,
     pickSlash,
@@ -224,6 +223,7 @@ function OutlineItemRow(props: OutlineItemProps) {
     isVirtualPill,
     lightbox,
     liveBlockContent,
+    nameTakenChip,
     noteSlot,
     onReifyOnTypeRow,
     onTextCellMouseDown,
@@ -232,6 +232,7 @@ function OutlineItemRow(props: OutlineItemProps) {
     pastedAt,
     pathSlot,
     pillModeActive,
+    publishedMark,
     quoteTools,
     removeShownTag,
     renameChip,
@@ -330,6 +331,7 @@ function OutlineItemRow(props: OutlineItemProps) {
             </>
           }
           note={noteSlot}
+          rowExtras={publishedMark}
           collapsed={collapsed}
           below={
             hasChildren ? (
@@ -774,13 +776,8 @@ function OutlineItemRow(props: OutlineItemProps) {
               <BlockReferenceBadge placementId={item.placement.id} blockId={item.block.id} referenceCount={badgeCount} />
             )}
             {(shownTags.length === 0 || inlineTags) && detailsSlot}
-            {nameTaken !== null && (
-              // The name is kept in the editor, unsaved, so the user can
-              // change it; this says why it did not stick.
-              <span className="chip chip--warning" role="status">
-                {nameTaken === 'tag' ? 'Another tag has this name' : 'Another property has this name'}
-              </span>
-            )}
+            {publishedMark}
+            {nameTakenChip}
             {parentKind === FIELDS_KIND && tagContext && role.role === 'property-definition' && (
               // A binding inside a tag's `Fields` container carries the one
               // thing the definition itself cannot: whether this tag requires

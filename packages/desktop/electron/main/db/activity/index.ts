@@ -13,20 +13,14 @@ import { v01 } from './v01.js'
 import { v02 } from './v02.js'
 import { v03 } from './v03.js'
 import { v04 } from './v04.js'
-import { present } from '@aleph/shared'
+import { migrateByUserVersion } from '../user-version.js'
 
 export const ACTIVITY_DB_FILENAME = 'activity.db'
 
 const MIGRATIONS: Array<(db: Db) => void> = [v01, v02, v03, v04]
 
 export function migrateActivityDb(db: Db): void {
-  const version = db.pragma('user_version', { simple: true }) as number
-  for (let v = version; v < MIGRATIONS.length; v++) {
-    db.transaction(() => {
-      present(MIGRATIONS[v])(db)
-      db.pragma(`user_version = ${v + 1}`)
-    })()
-  }
+  migrateByUserVersion(db, MIGRATIONS)
 }
 
 /** Open (creating if needed) the activity log in the index folder `dir`. */

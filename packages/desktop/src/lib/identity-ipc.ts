@@ -19,4 +19,5 @@ export const identityApprove = (words: string[]): Promise<IdentityResult<{ name:
 export const identityRemove = (device: string): Promise<IdentityResult> => window.aleph.identityRemove(device)
 export const identityRejoin = (): Promise<IdentityResult> => window.aleph.identityRejoin()
 export const identityForgetKey = (): Promise<IdentityResult> => window.aleph.identityForgetKey()
+export const identitySetName = (name: string | null): Promise<IdentityResult> => window.aleph.identitySetName(name)
 export const onIdentityChanged = (callback: () => void): (() => void) => window.aleph.onIdentityChanged(callback)

@@ -144,6 +144,22 @@ describe('the decorations of the rows that are no ordinary row', () => {
     expect(unwrittenRow().sidebar).toBeUndefined()
   })
 
+  it('the published mark is on wherever the reference count is (docs/plans/n4-publish.md, step 13)', () => {
+    const others: BlockRole[] = [{ role: 'calendar', depth: 'day' }, { role: 'quote' }, { role: 'code' }, { role: 'formula' }]
+    for (const role of [...ROLES, ...others]) {
+      const d = defaultsFor(role)
+      expect(d.published, role.role).toBe(d.referenceCount)
+      expect(d.published, role.role).toBe(true)
+    }
+    for (const surface of [sidebarRow(), unwrittenRow()]) {
+      expect(surface.referenceCount).toBe(false)
+      expect(surface.published).toBe(false)
+    }
+    // A listing keeps both: a References entry and a search result are the node.
+    expect(listingRow({ editors: false }).published).toBeUndefined()
+    expect(propertyValueRow({ pillable: true, mentions: true }).published).toBeUndefined()
+  })
+
   it('a value row shows its subtree and its editors, and gives up what a placement has', () => {
     const d = propertyValueRow({ pillable: false, mentions: false })
     expect(d).toMatchObject({ editors: true, structural: false, draggable: false, motion: false, notes: false, task: false })

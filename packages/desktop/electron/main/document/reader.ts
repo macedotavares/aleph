@@ -144,6 +144,8 @@ export const OWN: readonly [column: string, key: string][] = [
   ['role', 'role'],
   ['icon', 'icon'],
   ['cover', 'cover'],
+  // The instance a node is published on (docs/plans/n4-publish.md, 4.3).
+  ['published', 'published'],
 ]
 
 interface BlockRow {
@@ -190,7 +192,7 @@ export class DocumentReader {
     const row = statement(
       db,
       'SELECT content, kind, note, task_state, closed_at, planning, code_header, aliases, template_tag, template_source_id, ' +
-        'last_repeat, clip_place, clip_document, origin, changed_by, made_at, geo, radius, place_quiet, role, icon, cover, created_at, updated_at, ' +
+        'last_repeat, clip_place, clip_document, origin, changed_by, made_at, geo, radius, place_quiet, role, icon, cover, published, created_at, updated_at, ' +
         `${builtLineSql('blocks.id')} AS built_line FROM blocks WHERE id = ?`,
     ).get(id) as BlockRow | undefined
     if (row === undefined) return null
