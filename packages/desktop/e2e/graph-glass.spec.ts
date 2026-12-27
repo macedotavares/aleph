@@ -239,25 +239,37 @@ async function openGraph(page: Page): Promise<void> {
 
 type MapHandle = HTMLElement & { __map: { loaded(): boolean; jumpTo(o: object): void; addSource(id: string, s: object): void; addLayer(l: object): void; once(e: string, f: () => void): void; triggerRepaint(): void } }
 
+/**
+ * Where the Map's grid stands: the middle of Algeria, land across the whole
+ * window. At 0° 0°, where it stood until #2118, the ground is the sea. In the
+ * dark theme the frost of its navy under the red lines comes out near the
+ * Notebook's own ground, so the scene the limits below are a share of
+ * measured 7 levels, against 15 over land, and a bar 2.4 levels off it at
+ * rest failed (0.005 in OKLab, a quarter of what the eye tells apart). The
+ * limits were measured on a build without the built-in world, whose map is
+ * land everywhere.
+ */
+const GRID_AT = [2.5, 27.5] as const
+
 /** Opens the Map, offline, with a grid of lines drawn on it: the built-in world is a plain ground at this size, which would hide a sharp copy. */
 async function openMap(page: Page): Promise<void> {
   await gotoSection(page, 'Map')
   await page.waitForFunction(() => document.querySelector<MapHandle>('.map-canvas')?.__map.loaded() === true, undefined, { timeout: 20_000 })
   await page.locator('.map-ask').getByRole('button', { name: 'Keep it offline' }).click()
-  await page.evaluate(async () => {
+  await page.evaluate(async ([lng, lat]) => {
     const canvas = document.querySelector<MapHandle>('.map-canvas')
     if (canvas === null) throw new Error('no map')
     const map = canvas.__map
     const lines: object[] = []
     for (let k = -40; k <= 40; k++) {
-      lines.push({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [[k * 0.25, -10], [k * 0.25, 10]] } })
-      lines.push({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [[-10, k * 0.25], [10, k * 0.25]] } })
+      lines.push({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [[lng + k * 0.25, lat - 10], [lng + k * 0.25, lat + 10]] } })
+      lines.push({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [[lng - 10, lat + k * 0.25], [lng + 10, lat + k * 0.25]] } })
     }
     map.addSource('glass-grid', { type: 'geojson', data: { type: 'FeatureCollection', features: lines } })
     map.addLayer({ id: 'glass-grid', type: 'line', source: 'glass-grid', paint: { 'line-color': '#c0392b', 'line-width': 2 } })
-    map.jumpTo({ center: [0, 0], zoom: 7 })
+    map.jumpTo({ center: [lng, lat], zoom: 7 })
     await new Promise<void>((done) => { map.once('idle', done); map.triggerRepaint() })
-  })
+  }, GRID_AT)
   await sidebar(page, 'Map').hover()
   await page.waitForTimeout(800)
 }
