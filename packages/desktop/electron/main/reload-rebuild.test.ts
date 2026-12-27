@@ -12,14 +12,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import Sqlite from 'better-sqlite3'
 import type { WorkspaceReload } from '@aleph/shared'
 import { splitWrittenMark } from '@aleph/org'
+import { openDatabase } from './db/index.js'
 import { blobId } from './org-file-state.js'
 import { serializeWorkspace } from './org-sync/sync.js'
 import { readFolderText, writeFolderText } from './org-sync/test-support.js'
-import { updateBlock } from './services/block-edits.js'
+import { rebuildHere, type RebuildBehind, type RebuildJob } from './rebuild-behind.js'
+import { createBlock, updateBlock } from './services/block-edits.js'
+import { getOrCreateDate } from './services/calendar-dates.js'
+import { positionAfterLast } from './services/positions.js'
 import { trashBlock } from './services/trash.js'
 import { deleteForGood } from './services/trash-view.js'
+import { workspaceIndexDir } from './workspace-index.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
 import { sleep, waitUntil, watchArmed } from '../../test-support/session-waits.js'
 
@@ -179,4 +185,72 @@ describe('a reload by heading that refuses the files builds the index again', ()
     expect(contentOf(s, NOTE)).toBe('Typed in Aleph since')
     await until(() => readFileSync(org, 'utf8').includes('Another note') && readFileSync(org, 'utf8').includes('Typed in Aleph since'))
   }, 30_000)
+})
+
+describe('the save after a swap, whose reload of a new file is refused (#2083)', () => {
+  const month = () => join(folder, 'calendar', '2027-03.org')
+  const THEIRS = '#+title: 2027-03 March\n* 2027-03-09 Tuesday\n** Water the ferns\n'
+
+  /**
+   * A session swapped onto an index whose new load adds the first row of a
+   * month, while another app makes that month's file: the save after the
+   * swap finds a file no record names, and the reload by heading refuses it.
+   */
+  async function swappedOntoNewFile(): Promise<WorkspaceSession> {
+    refuse.reload = false
+    const before = createWorkspaceSession(join(root, 'app'), 'build-1')
+    before.open({ path: org, dir: folder, status: 'ready' })
+    before.close()
+    const db = new Sqlite(join(workspaceIndexDir(join(root, 'app'), folder), 'index.db'))
+    db.prepare("UPDATE org_file_state SET build = 'load:0'").run()
+    db.close()
+    const start = (job: RebuildJob): RebuildBehind => {
+      const run = rebuildHere(job)
+      return {
+        done: run.done.then((result) => {
+          const built = openDatabase(job.dir, job.name)
+          const ctx = { db: built, requestOrgSync: () => {} }
+          const { dayId } = getOrCreateDate(ctx, 2027, 3, 5)
+          createBlock(ctx, 'First row of the month', null, dayId, positionAfterLast(built, dayId))
+          built.close()
+          mkdirSync(join(folder, 'calendar'), { recursive: true })
+          writeFileSync(month(), THEIRS)
+          refuse.reload = true
+          return result
+        }),
+        stop: run.stop,
+      }
+    }
+    const s = createWorkspaceSession(join(root, 'app'), 'build-2', undefined, undefined, undefined, null, undefined, start)
+    session = s
+    s.open({ path: org, dir: folder, status: 'ready' })
+    const kept = ctxOf(s).db
+    await until(() => ctxOf(s).db !== kept)
+    return s
+  }
+
+  it('builds the index again with both, and the session goes on', async () => {
+    const s = await swappedOntoNewFile()
+    expect(contentsOf(s)).toEqual(expect.arrayContaining(['First row of the month', 'Water the ferns']))
+    expect(readFileSync(month(), 'utf8')).toContain('First row of the month')
+    expect(readFileSync(month(), 'utf8')).toContain('Water the ferns')
+    updateBlock(ctxOf(s), OTHER, 'Typed after the swap', null)
+    await until(() => readFileSync(org, 'utf8').includes('Typed after the swap'))
+  })
+
+  it('leaves the file as the other app made it while it will not load, and writes both once it does', async () => {
+    refuse.on = true
+    const s = await swappedOntoNewFile()
+    expect(refuse.asked).toBeGreaterThan(0)
+    expect(readFileSync(month(), 'utf8')).toBe(THEIRS)
+    expect(contentsOf(s)).toContain('First row of the month')
+    refuse.on = false
+    refuse.reload = false
+    // The next save goes through the reload again.
+    updateBlock(ctxOf(s), OTHER, 'Typed after the swap', null)
+    await until(() => readFileSync(month(), 'utf8').includes('First row of the month'))
+    expect(readFileSync(month(), 'utf8')).toContain('Water the ferns')
+    await until(() => readFileSync(org, 'utf8').includes('Typed after the swap'))
+    expect(contentsOf(s)).toEqual(expect.arrayContaining(['First row of the month', 'Water the ferns', 'Typed after the swap']))
+  })
 })
