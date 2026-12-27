@@ -21,6 +21,9 @@ import { joinFolder, splitText } from '@aleph/org'
 import { HOME_BLOCK_ID, ROOT_BLOCK_ID, hostTimeZone, present, type OutlineEdit, type OutlineOp, type PasteRowsRequest } from '@aleph/shared'
 import { generateNKeysBetween } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
+import { DocumentReader } from '../document/reader.js'
+import { BucketStore } from '../document/store.js'
+import { seedBuckets, seedPlan } from '../document/translator.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import type { Ctx, WriteSteps } from './context.js'
 import { deleteRenderings } from './delete-rendering.js'
@@ -53,6 +56,8 @@ const source = (rows: number): string =>
 let counting = false
 let runs = 0
 let asks = 0
+/** Those that ask whether the workspace shares a node at all. */
+let wholeAsks = 0
 let patched = false
 
 function countStatements(db: Database): void {
@@ -65,6 +70,7 @@ function countStatements(db: Database): void {
       if (counting) {
         runs++
         if (/\bshared_(blocks|nodes)\b/.test(this.source)) asks++
+        if (/\bshared_blocks LIMIT 1\b/.test(this.source)) wholeAsks++
       }
       return original.apply(this, args)
     }
@@ -238,4 +244,44 @@ describe('the shared blocks table', () => {
     expect(writers).toEqual(['org-sync/shared-blocks.ts'])
     expect(readFileSync(join(main, 'org-sync/shared-blocks.ts'), 'utf8')).toContain('forgetShared(db)')
   })
+})
+
+// The document's reader asks the same question of every block it reads
+// (`../document/reader.ts`). The seed reads the whole index a bucket at a
+// time, one bucket a read, so asking once a read cost a statement a bucket:
+// 3,729 at an open of the budgets' small workspace, past its ceiling. The
+// seed's plan asks once, and every bucket reads with its answer.
+describe("the document's seed", () => {
+  /** The seed of a workspace of 2,000 rows, a bucket a read, as the document's seed step takes them. */
+  async function seeding(shares: boolean): Promise<Cost & { whole: number }> {
+    const ctx = workspace(2000, shares)
+    const dir = mkdtempSync(join(tmpdir(), 'aleph-shared-seed-cost-'))
+    dirs.push(dir)
+    const store = new BucketStore(join(dir, 'document.db'), 7n)
+    try {
+      const reader = new DocumentReader(ctx.db)
+      let buckets = 0
+      wholeAsks = 0
+      const cost = await counted(() => {
+        const plan = seedPlan(ctx.db, reader, store.n)
+        buckets = plan.buckets.length
+        for (const b of plan.buckets) seedBuckets(ctx.db, reader, store, 7n, [b], plan)
+      })
+      expect(buckets).toBeGreaterThan(1000)
+      return { ...cost, whole: wholeAsks }
+    } finally {
+      store.close()
+    }
+  }
+
+  it('in a workspace that shares nothing, asks the table once, whatever its number of buckets', async () => {
+    const cost = await seeding(false)
+    expect(cost.whole).toBe(1)
+    expect(cost.asks).toBe(1)
+  }, 120_000)
+
+  it('in a workspace that shares a node, asks once whether it shares one, and then of each block it reads', async () => {
+    const cost = await seeding(true)
+    expect(cost.whole).toBe(1)
+  }, 120_000)
 })

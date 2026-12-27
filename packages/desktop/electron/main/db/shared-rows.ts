@@ -1,6 +1,7 @@
 // The rows of `shared_blocks`, read for the services' guard
-// (`services/shared-guard.ts`): whether the workspace shares a node at all,
-// and which shared node a block belongs to.
+// (`services/shared-guard.ts`) and the document's reader
+// (`document/reader.ts`): whether the workspace shares a node at all, and
+// which shared node a block belongs to.
 //
 // Inside a transaction each answer is read once and kept by the transaction's
 // unit (`./transaction-units.ts`), which is what makes a write of a thousand

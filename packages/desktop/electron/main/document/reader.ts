@@ -35,6 +35,7 @@ import { CODE_KIND,
   type DocumentField,
   type DocumentValue, present } from '@aleph/shared'
 import { textLinks } from '../db/links.js'
+import { sharedNodeOf, sharesAny } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
 import { builtLineOfColumn, builtLineSql } from '../services/built-rows.js'
 import { blockLabel } from '../services/code-blocks.js'
@@ -184,11 +185,16 @@ export class DocumentReader {
     this.dates = new EmptyDates(db)
   }
 
-  /** A new read: the names a tag or a label reads, the calendar and the shared nodes may have changed since the last. */
-  begin(): void {
+  /**
+   * A new read: the names a tag or a label reads, the calendar and the shared
+   * nodes may have changed since the last. A caller that knows already whether
+   * the workspace shares a node passes it, and the read doesn't ask (the
+   * seed's plan, `seedPlan` in `./translator.ts`).
+   */
+  begin(sharing: boolean | null = null): void {
     this.tagIds.clear()
     this.dates = new EmptyDates(this.db)
-    this.sharing = null
+    this.sharing = sharing
   }
 
   // --- the shared nodes ---------------------------------------------------------------
@@ -200,8 +206,17 @@ export class DocumentReader {
    */
   inSharedNode(id: string): boolean {
     if (id === SHARED_BLOCK_ID) return true
-    this.sharing ??= statement(this.db, 'SELECT 1 FROM shared_blocks LIMIT 1').get() !== undefined
-    return this.sharing && statement(this.db, 'SELECT 1 FROM shared_blocks WHERE block_id = ?').get(id) !== undefined
+    return this.sharesANode() && sharedNodeOf(this.db, id) !== null
+  }
+
+  /**
+   * Whether the workspace shares a node: asked once a read, and inside a
+   * transaction once with the services' guard, which keeps the answer for it
+   * (`../db/shared-rows.ts`).
+   */
+  sharesANode(): boolean {
+    this.sharing ??= sharesAny(this.db)
+    return this.sharing
   }
 
   // --- blocks -----------------------------------------------------------------------

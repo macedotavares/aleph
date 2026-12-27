@@ -242,7 +242,7 @@ describe('setList', () => {
       triggers.install()
       const reader = new DocumentReader(db)
       const b = bucketOf(page, store.n)
-      seedBuckets(db, reader, store, 7n, [b], { blocks: new Map(), lists: new Map([[b, [page]]]), settings: new Map(), buckets: [b] })
+      seedBuckets(db, reader, store, 7n, [b], { blocks: new Map(), lists: new Map([[b, [page]]]), settings: new Map(), buckets: [b], sharing: false })
       const translator = new Translator(db, store, reader, 'a-device', () => at)
       const ctx = { db, requestOrgSync: () => {} }
       for (let k = 0; k < 6; k++) {
