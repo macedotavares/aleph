@@ -1,8 +1,6 @@
 // The row's content: reify on type, note, link chips, attachments, the slots under and beside the text, and its pill.
 // Split out of OutlineItem.tsx (code health, CH3 step 4): the code is moved as it was.
 import {
-  previewSiteOf,
-  previewsAuto,
   hasFigure,
   isRestingView,
   LIBRARY_BLOCK_ID,
@@ -31,6 +29,7 @@ import { typeHeldKeysInto } from '../../lib/held-keys.js'
 import { useNoteSlot } from '../../hooks/useBlockNote.js'
 import { BlockNote } from '../BlockNote.js'
 import { useCollapsedKeys } from '../../contexts/CollapseContext.js'
+import { cardOpensItself } from '../../lib/link-card-rule.js'
 import { forgetCardPage, previewsNow } from '../../lib/preview-sites.js'
 import { measureSoleLinkRoom, removeFileChipFromEditor, serializeEditorDOM } from '../../lib/editor-dom.js'
 import { useWebLinkPill } from '../../hooks/useWebLinkPill.js'
@@ -379,7 +378,7 @@ export function useRowContent(
   // it is typed. A card that is open stays whatever the setting says.
   const openAutomatically = useCallback(
     (href: string) => {
-      if (previewsAuto(previewsNow(), previewSiteOf(href))) ensureExpanded(linkCardKey(href))
+      if (cardOpensItself(previewsNow(), href)) ensureExpanded(linkCardKey(href))
     },
     [ensureExpanded, linkCardKey],
   )

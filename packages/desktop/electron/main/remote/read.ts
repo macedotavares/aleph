@@ -44,6 +44,7 @@ import {
   childrenOf,
   dropNodeText,
   keeps,
+  keptUnder,
   makeRoom,
   nodeOf,
   putAuthor,
@@ -113,6 +114,26 @@ export function headOf(db: Db, reference: RemoteReference): RemoteHead {
     readAt: node.readAt,
     ...(node.since === null ? {} : { since: node.since }),
   }
+}
+
+/**
+ * What the author made of the node as the cache holds it, for "Check for
+ * changes" to compare: the row, its name and its fields as they draw, the ids
+ * it lists, and the fingerprint of each block kept under it. The node's own
+ * fingerprint stays out, since publishing the same text again changes it. Null
+ * with no copy of the node's own block.
+ */
+export function contentOf(db: Db, reference: RemoteReference): string | null {
+  const root = blockOf(db, reference.author, reference.id)?.signed
+  if (root == null) return null
+  const signed = parsed(root)
+  return JSON.stringify({
+    row: rowOf(signed, reference),
+    name: remoteName(signed.block.content),
+    fields: fieldsOf(signed, reference),
+    lists: signed.block.children ?? [],
+    under: keptUnder(db, reference),
+  })
 }
 
 /** The properties of block `parentId` and the rows under it, from the cache alone. A withdrawn node shows none. */

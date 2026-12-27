@@ -228,6 +228,42 @@ describe('"Check for changes"', () => {
     expect(changed).toEqual([book])
   })
 
+  it('says nothing changed when an instance that stopped answering is back with the same node, and that it changed when a book was renamed', async () => {
+    const same = reference(BOOKS[8] ?? '')
+    const renamed = reference(BOOKS[9] ?? '')
+    const remote = service(yesTo(front.domain))
+
+    /** Reads `target`, stops the instance so the next read leaves it unreachable, starts it again and checks. */
+    async function checkAfterSilence(target: RemoteReference, meanwhile: () => Promise<void>) {
+      remote.head(target)
+      await remote.idle()
+      await first.halt()
+      try {
+        clock += FRESH_MS
+        remote.head(target)
+        await remote.idle()
+      } finally {
+        await first.restart({ registration: 'open' })
+      }
+      expect(remote.head(target)).toMatchObject({ state: 'unreachable', row: { id: target.id } })
+      await meanwhile()
+      clock += Math.max(CHECK_AGAIN_MS, QUIET_AFTER_FAILURE_MS)
+      return remote.check(target)
+    }
+
+    expect(await checkAfterSilence(same, () => Promise.resolve())).toMatchObject({ outcome: 'same', head: { state: 'shown' } })
+    expect(await checkAfterSilence(renamed, () => ana.rename(renamed.id, 'Mrs Dalloway, read twice'))).toMatchObject({
+      outcome: 'changed',
+      head: { state: 'shown', name: 'Mrs Dalloway, read twice' },
+    })
+  }, 30_000)
+
+  it('says nothing changed when a node never read is first read by the check', async () => {
+    const remote = service(yesTo(front.domain))
+
+    expect(await remote.check(reference(BOOKS[7] ?? ''))).toMatchObject({ outcome: 'same', head: { state: 'shown' } })
+  })
+
   it('fails with the unreachable line when the instance doesn’t answer, and asks nothing through its quiet minute', async () => {
     const dead = 'dead.example'
     const remote = service(yesTo(dead), { [dead]: 'http://localhost:1' })

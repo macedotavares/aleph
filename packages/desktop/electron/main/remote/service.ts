@@ -31,7 +31,7 @@ import {
 } from '@aleph/shared'
 import type { ClientOf } from './client.js'
 import type { Own } from './own.js'
-import { headOf, readHead, readUnder, underOf, type Reader } from './read.js'
+import { contentOf, headOf, readHead, readUnder, underOf, type Reader } from './read.js'
 import { resolve } from './resolve.js'
 import { blockOf, childrenOf, dropUnasked, nodeOf, openRemoteDb, touchNode } from './store.js'
 
@@ -276,6 +276,7 @@ class RemoteReading implements RemoteService {
     const { db, now, shown, domain } = look
     // A read that brought nothing is no read, so the instance's quiet time answers for it.
     if (shown.state !== 'unreachable' && this.readLately(db, reference, now)) return { head: shown, outcome: 'again' }
+    const before = contentOf(db, reference)
     const ran = this.quiet(domain) ? null : await this.read(db, reference, domain)
     // The service may have closed while the read waited.
     if (this.stopped()) return refused
@@ -284,7 +285,8 @@ class RemoteReading implements RemoteService {
     if (ran === null) return { head: unanswered(head), outcome: 'failed' }
     // Every other state a read leaves draws a line under the row.
     if (head.state !== 'shown') return { head, outcome: 'failed' }
-    return { head, outcome: shownOf(head) === shownOf(shown) ? 'same' : 'changed' }
+    // What the author changed. A node never read before has no copy for the read to differ from.
+    return { head, outcome: shown.readAt === null || contentOf(db, reference) === before ? 'same' : 'changed' }
   }
 
   async under(reference: RemoteReference, parentId: string, from: number): Promise<RemoteUnder> {

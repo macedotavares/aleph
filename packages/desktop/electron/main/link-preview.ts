@@ -7,7 +7,7 @@
 // as a data URL, so the renderer reaches no site itself. Kept for the
 // session.
 
-import { playerUrlOf, previewSiteOf, type LinkPreview } from '@aleph/shared'
+import { parseReferenceAddress, playerUrlOf, previewSiteOf, type LinkPreview } from '@aleph/shared'
 import { pageNamedAddress, readWebBody } from './web-read.js'
 
 const PAGE_LIMIT = 1_000_000
@@ -49,7 +49,7 @@ function metaTags(html: string): Map<string, string> {
 /** The image a page names, as a data URL, or null: left out when its address is no public web one (`pageNamedAddress`) or can't be read. */
 async function readImage(named: string | null, page: string): Promise<string | null> {
   const address = named === null ? null : pageNamedAddress(named, page)
-  if (address === null) return null
+  if (address === null || isReference(address)) return null
   try {
     const got = await readWebBody(address, IMAGE_LIMIT, 'image/*')
     if (got !== null && got !== 'signIn' && /^image\//i.test(got.type)) return `data:${String(got.type.split(';')[0])};base64,${got.bytes.toString('base64')}`
@@ -112,8 +112,19 @@ export function forgetLinkPreview(url: string): void {
   cache.delete(url)
 }
 
-/** The preview of `url`, or null for an address that is no web page's or a page with nothing to show. */
+/**
+ * A reference to another person's node, which a card never fetches: nothing is
+ * read from an instance without the reader's yes, and the node itself is its
+ * preview (docs/plans/n5-remote-nodes.md, D18). Read as `fetch` would read the
+ * address, which trims it.
+ */
+const isReference = (url: string): boolean => parseReferenceAddress(new URL(url).href) !== null
+
+/**
+ * The preview of `url`, or null for an address that is no web page's, a page
+ * with nothing to show or a reference, whatever the previews' settings say.
+ */
 export function linkPreview(url: string): Promise<LinkPreview | null> {
   const site = previewSiteOf(url)
-  return site === null ? Promise.resolve(null) : cachedRead(url, site)
+  return site === null || isReference(url) ? Promise.resolve(null) : cachedRead(url, site)
 }

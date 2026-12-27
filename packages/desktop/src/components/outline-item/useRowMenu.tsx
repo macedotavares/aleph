@@ -8,6 +8,7 @@ import { chipPageId } from '../../lib/file-nodes.js'
 import { soleWebLink } from '../WebEmbed.js'
 import { forgetLinkPreview } from '../../lib/ipc.js'
 import { selectedTagTargets } from '../../lib/selected-tag-targets.js'
+import { hasLinkCard } from '../../lib/link-card-rule.js'
 import { isImageFileName, isSchemaContainerKind, FAVORITES_BLOCK_ID, CODE_KIND } from '@aleph/shared'
 import { useWrapEntries } from '../../hooks/useWrapRows.js'
 import { useWebLinkMenu } from '../../hooks/useWebLinkMenu.js'
@@ -95,7 +96,8 @@ export function useRowMenu(
   // The page the menu's chip opens, when a file node holds its file.
   const [menuChipPage, setMenuChipPage] = useState<string | null>(null)
   // A link's card switch, for any web link the row holds.
-  const previewSwitchOf = (href: string): 'show' | 'remove' | null => (rowLinks.includes(href) ? (linkCardOpen(href) ? 'remove' : 'show') : null)
+  const previewSwitchOf = (href: string): 'show' | 'remove' | null =>
+    rowLinks.includes(href) && hasLinkCard(href) ? (linkCardOpen(href) ? 'remove' : 'show') : null
   const switchPreviewOf = (href: string) => {
     if (linkCardOpen(href)) toggleLinkCard(href)
     else

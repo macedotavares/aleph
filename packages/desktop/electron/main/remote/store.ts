@@ -95,6 +95,16 @@ export function keptBytes(db: Db, author?: PublicKeyHex): number {
 const holds = (db: Db, author: PublicKeyHex, node: string, block: string): boolean =>
   statement(db, 'SELECT 1 FROM members WHERE author = ? AND node = ? AND block = ?').get(author, node, block) !== undefined
 
+/** Each block the node keeps under its own, with its fingerprint, or its state when it isn't shown, in the order of their ids. */
+export function keptUnder(db: Db, node: { author: PublicKeyHex; id: string }): Array<[string, string]> {
+  return statement(
+    db,
+    `SELECT b.id, coalesce(b.fingerprint, b.state) FROM members m JOIN blocks b ON b.author = m.author AND b.id = m.block
+     WHERE m.author = ? AND m.node = ? AND m.block <> ? ORDER BY b.id`,
+    { raw: true },
+  ).all(node.author, node.id, node.id) as Array<[string, string]>
+}
+
 /** Whether the node a reference names keeps `block`, which a read of the rows under that block then counts against. */
 export const keeps = (db: Db, node: { author: PublicKeyHex; id: string }, block: string): boolean => holds(db, node.author, node.id, block)
 
