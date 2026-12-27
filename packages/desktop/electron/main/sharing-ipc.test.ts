@@ -12,7 +12,7 @@ vi.mock('electron', () => ({
 }))
 
 import loro from 'loro-crdt'
-import { ana, anaDesktop } from '../../../relay/src/test-support/parties.js'
+import { ana, anaDesktop, bea, beaLaptop } from '../../../relay/src/test-support/parties.js'
 import { startTestRelay, type TestRelay } from '../../../relay/src/test-support/relay.js'
 import { setAppPage } from './app-page'
 import { DEV_NAME, RELEASE_NAME } from './channel'
@@ -27,7 +27,19 @@ import {
   stopSharing,
   type SharingStart,
 } from './sharing-ipc'
-import { FERRY, TRIP, TRIP_WORKSPACE, removeRoots, testActor, testWorkspace, until, type TestWorkspace } from './sharing/test-support'
+import {
+  EMPTY_WORKSPACE,
+  FERRY,
+  TRIP,
+  TRIP_WORKSPACE,
+  member,
+  removeRoots,
+  testActor,
+  testWorkspace,
+  until,
+  type Member,
+  type TestWorkspace,
+} from './sharing/test-support'
 
 const PAGE = 'file:///Applications/Aleph.app/Contents/Resources/app.asar/out/renderer/index.html'
 const roots: string[] = []
@@ -241,6 +253,51 @@ describe('sharing on', () => {
     await stopSharing()
     sharingWindowLoaded(loading)
     expect(loaded).toHaveLength(1)
+  }, 30_000)
+
+  it('sends the windows a member who joined, once the relay holds the grant that lets her in', async () => {
+    const { r, address } = await on()
+    expect(await call('sharing:share', 7, TRIP)).toEqual({ ok: true })
+    await until('the relay holds the room', () => stateOf(r, 7)?.nodes[0]?.opened === true)
+    const invited = (await call('sharing:invite', 7, TRIP)) as SharingResult<{ link: string }>
+    if (!invited.ok) throw new Error(`the invitation was refused: ${invited.reason}`)
+    // Bea, on her own computer: her service, her workspace, the same relay.
+    const b: Member = member({ actor: testActor(bea, beaLaptop, 'Bea Sousa'), relay: address, text: EMPTY_WORKSPACE, clock: () => Date.now(), roots })
+    try {
+      expect(await b.service.join(invited.link)).toEqual({ ok: true })
+      await until('Bea holds the node', async () => (await b.service.nodes()).length === 1)
+      // Ana's windows ask nothing again: the grant that let Bea in changed the members, which sends them the state.
+      await until('Ana’s windows were sent Bea', () => stateOf(r, 7)?.nodes[0]?.members.length === 2)
+      for (const id of [7, 8]) expect(stateOf(r, id)?.nodes[0]?.members.map((one) => one.person)).toEqual([ana.key, bea.key])
+    } finally {
+      await b.close()
+    }
+  }, 30_000)
+
+  it('sends the windows the state again once an invitation has ended, without it', async () => {
+    // `Date` is the test's from the start, so the service's clock and the router's wait both read it.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      const later = vi.spyOn(globalThis, 'setTimeout')
+      const { r } = await on()
+      expect(await call('sharing:share', 7, TRIP)).toEqual({ ok: true })
+      await until('the relay holds the room', () => stateOf(r, 7)?.nodes[0]?.opened === true)
+      const invited = (await call('sharing:invite', 7, TRIP)) as SharingResult<{ link: string }>
+      if (!invited.ok) throw new Error(`the invitation was refused: ${invited.reason}`)
+      const shown = present(stateOf(r, 7)?.nodes[0]?.invitations[0])
+      // The one wait set for its end: seven days and a second.
+      const atEnd = later.mock.calls.filter(([, ms]) => (ms ?? 0) > 6 * 24 * 60 * 60 * 1000)
+      expect(atEnd).toHaveLength(1)
+      // Seven days and a moment later, the wait ends: the windows are sent the node without its invitation.
+      vi.setSystemTime(Date.parse(shown.ends_at) + 2000)
+      const [fire] = present(atEnd[0])
+      if (typeof fire !== 'function') throw new Error('the wait runs no function')
+      fire()
+      await until('the windows were sent the node without it', () => stateOf(r, 7)?.nodes[0]?.invitations.length === 0)
+      expect(stateOf(r, 8)?.nodes[0]?.invitations).toEqual([])
+    } finally {
+      vi.useRealTimers()
+    }
   }, 30_000)
 
   it('a link that isn’t one is refused with a reason, and reaches no log', async () => {

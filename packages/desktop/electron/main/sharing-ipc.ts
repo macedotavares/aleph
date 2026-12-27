@@ -98,6 +98,11 @@ let last: SharingState | null = null
 /** The windows being sent the state now, and how many changes the service has said there were, each of which is sent. */
 let sending: Promise<void> | null = null
 let changes = 0
+/** Sends the state again once the first invitation it shows has ended, which no event of the service's marks. */
+let ending: NodeJS.Timeout | null = null
+
+/** How long after an invitation's end the windows are sent the state without it: past the second its end names. */
+const ENDED_AFTER_MS = 1000
 
 /** Logs that a channel failed, by its name and the error's name alone: a message could hold a link. */
 function logFailure(channel: string, error: unknown): void {
@@ -226,26 +231,48 @@ async function sendState(windows: SharingStart['windows']): Promise<void> {
   if (running !== service) return
   last = named
   for (const win of liveOf(windows)) win.webContents.send(SHARING_CHANGED_CHANNEL, named)
+  sendAtFirstEnd(named, windows)
+}
+
+/** Sends the windows the state again as the first invitation in `state` ends, since an ended one is no longer shown. */
+function sendAtFirstEnd(state: SharingState, windows: SharingStart['windows']): void {
+  if (ending !== null) clearTimeout(ending)
+  ending = null
+  const ends = state.nodes.flatMap((node) => node.invitations.map((invitation) => Date.parse(invitation.ends_at)))
+  if (ends.length === 0) return
+  ending = setTimeout(
+    () => {
+      ending = null
+      sendSoon(windows)
+    },
+    Math.max(0, Math.min(...ends) - Date.now()) + ENDED_AFTER_MS,
+  )
+  // An invitation's end keeps no quit waiting.
+  ending.unref()
 }
 
 /** Sends the windows the state, once at a time: a change that comes while it is sent sends it again after, so the last change always reaches them. */
 function sendSoon(windows: SharingStart['windows']): void {
   changes += 1
-  if (sending !== null) return
-  sending = (async () => {
-    let upTo = -1
-    while (upTo !== changes) {
-      upTo = changes
-      try {
-        await sendState(windows)
-      } catch (error) {
-        // why: the windows keep the state they were sent last, and the next change sends it again; the error's name is logged and its message is not.
-        logFailure('the state', error)
-      }
+  sending ??= sendEveryChange(windows)
+}
+
+/**
+ * Sends the state until it was sent after the last change. The loop lets go of `sending` in the same turn as it finds
+ * no change left, so a change in any later turn starts a loop of its own.
+ */
+async function sendEveryChange(windows: SharingStart['windows']): Promise<void> {
+  let upTo = -1
+  while (upTo !== changes) {
+    upTo = changes
+    try {
+      await sendState(windows)
+    } catch (error) {
+      // why: the windows keep the state they were sent last, and the next change sends it again; the error's name is logged and its message is not.
+      logFailure('the state', error)
     }
-  })().finally(() => {
-    sending = null
-  })
+  }
+  sending = null
 }
 
 /** Settles once the windows have been sent every change made so far. */
@@ -333,6 +360,8 @@ export async function stopSharing(): Promise<void> {
   running = null
   heard.clear()
   last = null
+  if (ending !== null) clearTimeout(ending)
+  ending = null
   if (service === null) return
   let timer: NodeJS.Timeout | undefined
   const late = new Promise<void>((resolve) => {

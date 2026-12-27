@@ -230,7 +230,10 @@ export class LiveNode {
     this.host.pump(this)
   }
 
-  /** A control document written into the log at its place in the relay's order. */
+  /**
+   * A control document written into the log at its place in the relay's order. The windows are told: a control can
+   * change the members and their roles, which they show, and they ask for nothing themselves.
+   */
   addControl(n: number, records: number, control: NodeState['controls'][number]['control']): void {
     const { controls, heard } = this.state
     if (controls.some((held) => held.n === n)) return
@@ -239,6 +242,7 @@ export class LiveNode {
     controls.splice(at, 0, { n, records, control })
     heard.control = Math.max(heard.control, n)
     this.state.opened = true
+    this.host.emit({ kind: 'changed' })
   }
 
   /** A wrap a member's device signed: opened when it is for this device or this person, and for an epoch whose key is still missing. */
