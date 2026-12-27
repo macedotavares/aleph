@@ -4,8 +4,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { caretAt, select, type } from '../../test-support/editor-fixtures.js'
 import { recordingService } from '../../test-support/recording-service.js'
 import { hubLabel, sharedHub, type SharedHub } from '../../test-support/shared-copies.js'
-import { selectionOffsets, selectOffsets, serializeEditorDOM, setEditorContent } from '../lib/editor-dom.js'
-import { beginTextEdit, flushTextEdit, historyStore, updateTextEdit } from '../services/history/index.js'
+import { selectionOffsets, selectOffsets, serializeEditorDOM, setEditorContent, toggleEmphasis } from '../lib/editor-dom.js'
+import { beginTextEdit, flushTextEdit, historyStore, settleTextEdit, updateTextEdit } from '../services/history/index.js'
 import type { SharedReplica } from '../services/shared-replica.js'
 import { savesThroughCopy, useSharedText } from './useSharedText.js'
 
@@ -95,6 +95,26 @@ function typeInto(node: ChildNode | null | undefined, at: number, text: string):
 const caretIn = (el: HTMLElement): number | undefined => {
   const offsets = selectionOffsets(el)
   return offsets !== null && offsets[0] === offsets[1] ? offsets[0] : undefined
+}
+
+/** Types ` today` at the end of "Call the harbour office", as the row editor hears it. */
+function typeToday(el: HTMLElement): void {
+  el.focus()
+  selectOffsets(el, 23, 23)
+  beginTextEdit(CALL, 'Call the harbour office')
+  for (const ch of ' today') {
+    type(el, ch)
+    updateTextEdit(CALL, serializeEditorDOM(el))
+  }
+}
+
+/** Cmd+B from `from` to `to`, as the row editor runs it: the typing before it ends, the marks change, and their own step ends, all in the one key. */
+function pressBold(el: HTMLElement, from: number, to: number): void {
+  select(el, from, to)
+  settleTextEdit(CALL, serializeEditorDOM(el))
+  toggleEmphasis(el, 'bold')
+  updateTextEdit(CALL, serializeEditorDOM(el))
+  settleTextEdit(CALL, serializeEditorDOM(el))
 }
 
 afterEach(() => {
@@ -338,6 +358,55 @@ describe('useSharedText', () => {
     await hub.settle()
     expect(serializeEditorDOM(b.el(CALL))).toBe('Bea: Call the harbour office today')
     expect(recorder.calls.filter((c) => c.method === 'updateBlock')).toEqual([])
+  })
+
+  it('undoes a mark and then the typing before it, and redoes them in order (#2111)', async () => {
+    const hub = sharedHub(ROWS)
+    const b = await window(hub)
+    const a = await window(hub)
+    historyStore.clear()
+    historyStore.setRawService(recordingService().service)
+    const both = () => [a, b].map((w) => serializeEditorDOM(w.el(CALL)))
+    typeToday(a.el(CALL))
+    await hub.settle()
+    pressBold(a.el(CALL), 9, 16)
+    await hub.settle()
+    expect(both()).toEqual(Array(2).fill('Call the *harbour* office today'))
+    await historyStore.undo()
+    await hub.settle()
+    expect(both()).toEqual(Array(2).fill('Call the harbour office today'))
+    await historyStore.undo()
+    await hub.settle()
+    expect(both()).toEqual(Array(2).fill('Call the harbour office'))
+    await historyStore.redo()
+    await hub.settle()
+    expect(both()).toEqual(Array(2).fill('Call the harbour office today'))
+    await historyStore.redo()
+    await hub.settle()
+    expect(both()).toEqual(Array(2).fill('Call the *harbour* office today'))
+  })
+
+  it('undoes a mark and the typing before it around what Bea typed between them, and keeps hers (#2111)', async () => {
+    const hub = sharedHub(ROWS)
+    const b = await window(hub)
+    const a = await window(hub)
+    historyStore.clear()
+    historyStore.setRawService(recordingService().service)
+    typeToday(a.el(CALL))
+    await hub.settle()
+    typeInto(b.el(CALL).firstChild, 0, 'Bea: ')
+    await hub.settle()
+    pressBold(a.el(CALL), 14, 21)
+    await hub.settle()
+    expect(serializeEditorDOM(b.el(CALL))).toBe('Bea: Call the *harbour* office today')
+    await historyStore.undo()
+    await historyStore.undo()
+    await hub.settle()
+    for (const w of [a, b]) expect(serializeEditorDOM(w.el(CALL))).toBe('Bea: Call the harbour office')
+    await historyStore.redo()
+    await historyStore.redo()
+    await hub.settle()
+    for (const w of [a, b]) expect(serializeEditorDOM(w.el(CALL))).toBe('Bea: Call the *harbour* office today')
   })
 
   it('shows Bea’s caret in Ana’s copy at the offset it has in hers (D18)', async () => {
