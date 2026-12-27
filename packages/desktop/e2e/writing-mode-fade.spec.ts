@@ -115,7 +115,8 @@ async function inks(page: Page, texts: string[], act: () => Promise<void>): Prom
           now,
           inks: wanted.map((text) => {
             const row = rows.find((r) => (r.querySelector('.block-editor-input')?.textContent ?? '').replace('\u200B', '') === text)
-            return row === undefined ? NaN : Number(getComputedStyle(row).opacity)
+            const line = row?.querySelector(':scope > .block-title-cell')
+            return line == null ? NaN : Number(getComputedStyle(line).opacity)
           }),
         })
         requestAnimationFrame(step)

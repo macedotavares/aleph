@@ -512,12 +512,12 @@ async function openNode(page: Page): Promise<void> {
   await expect(page.locator(`${PAGE} .hoist-title`)).toBeVisible()
 }
 
-/** The ink a row keeps: its line's computed opacity, from the row holding `text`. */
+/** The ink a row keeps: the computed opacity of its text's part of the row (the dimming is on the row's parts, #2125). */
 async function inkOf(page: Page, text: string): Promise<number> {
   return editorWithText(page, text).evaluate((el) => {
-    const row = el.closest('.outline-item-row')
-    if (!row) throw new Error('no row')
-    return Number(getComputedStyle(row).opacity)
+    const line = el.closest('.outline-item-row > *')
+    if (!line) throw new Error('no row')
+    return Number(getComputedStyle(line).opacity)
   })
 }
 
@@ -531,9 +531,9 @@ async function titleInk(page: Page): Promise<number> {
 
 async function transitionOf(page: Page, text: string): Promise<string> {
   return editorWithText(page, text).evaluate((el) => {
-    const row = el.closest('.outline-item-row')
-    if (!row) throw new Error('no row')
-    return getComputedStyle(row).transitionDuration
+    const line = el.closest('.outline-item-row > *')
+    if (!line) throw new Error('no row')
+    return getComputedStyle(line).transitionDuration
   })
 }
 
@@ -612,7 +612,7 @@ test('the dimming passes from one row to the next over slow, and a title with th
     await expect.poll(() => inkOf(page, 'Mooring 6')).toBeCloseTo(0.35, 2)
     // Only the caret's row is lit.
     const lit = await page.evaluate(
-      () => [...document.querySelectorAll('.app-main:not(.app-main--side) .outline-item-row')].filter((r) => Number(getComputedStyle(r).opacity) === 1).length,
+      () => [...document.querySelectorAll('.app-main:not(.app-main--side) .block-title-cell')].filter((r) => Number(getComputedStyle(r).opacity) === 1).length,
     )
     expect(lit).toBe(1)
     // The title takes the caret: it is lit and the rows are dimmed.
@@ -773,9 +773,9 @@ test('under reduced motion the dimming changes all at once', async () => {
           requestAnimationFrame(() => {
             const ink = (t: string) => {
               const el = [...document.querySelectorAll('.block-editor-input')].find((e) => e.textContent.replace('\u200B', '') === t)
-              const row = el?.closest('.outline-item-row')
-              if (!row) throw new Error(`no row reads ${t}`)
-              return Number(getComputedStyle(row).opacity)
+              const line = el?.closest('.outline-item-row > *')
+              if (!line) throw new Error(`no row reads ${t}`)
+              return Number(getComputedStyle(line).opacity)
             }
             resolve([ink('Mooring 6'), ink('Mooring 7')])
           })

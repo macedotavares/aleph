@@ -56,6 +56,11 @@
    inside it (its lines, its note and its pickers), or the one `useWritingDim`
    marked while a menu has the focus for it, so a key never waits on a script.
    The rule is on the row's line, so a parent whose child has the caret dims.
+   The opacity is on the row's parts, never on the row: the guide and the
+   thread to the caret's row are drawn on the row itself (its `::before` and
+   `::after`, outliner.css), and a row's opacity takes them with it, so each
+   segment of the thread started dim under a parent's bullet (#2125). They keep
+   all their ink, as the guides of the children lists always have.
    It lifts, with no rule of its own to undo: while rows are selected, while a
    drag runs, and while the hook has taken `data-writing-dim` off (a scroll by
    hand, no row with the caret). A dimmed row is still read and clicked. The
@@ -66,7 +71,7 @@
 body:not(.outliner-dnd-active)
   .app-layout[data-writing-mode][data-writing-dim]:not(:has(.outline-item-row.is-selected))
   :is(
-    .outline-item-row:not(:focus-within, [data-writing-caret]),
+    .outline-item-row:not(:focus-within, [data-writing-caret]) > *,
     .hoist-title-wrapper:not(:focus-within, [data-writing-caret]) > *,
     .section-title-wrapper > *,
     .day-stream-day.is-empty:not(:focus-within),
@@ -80,13 +85,13 @@ body:not(.outliner-dnd-active)
    it passes from one row to the next and as it comes, lifts or goes. The curve
    starts slowly: `--ease-out` over `quick` made over half the change in the
    first frame, which read as a jump. */
-.app-layout[data-writing-fade] :is(.outline-item-row, .hoist-title-wrapper > *, .section-title-wrapper > *, .day-stream-day.is-empty, .day-stream-ahead, .day-stream-pick) {
+.app-layout[data-writing-fade] :is(.outline-item-row > *, .hoist-title-wrapper > *, .section-title-wrapper > *, .day-stream-day.is-empty, .day-stream-ahead, .day-stream-pick) {
   transition: opacity var(--motion-slow) var(--ease-in-out);
 }
 
 /* Reduced motion: all at once. */
 @media (prefers-reduced-motion: reduce) {
-  .app-layout[data-writing-fade] :is(.outline-item-row, .hoist-title-wrapper > *, .section-title-wrapper > *, .day-stream-day.is-empty, .day-stream-ahead, .day-stream-pick) {
+  .app-layout[data-writing-fade] :is(.outline-item-row > *, .hoist-title-wrapper > *, .section-title-wrapper > *, .day-stream-day.is-empty, .day-stream-ahead, .day-stream-pick) {
     transition: none;
   }
 }
