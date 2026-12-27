@@ -899,7 +899,12 @@ class Copies implements SharedReplica, SharedTextSteps {
 
   end(blockId: string): boolean {
     const node = this.nodeOf(blockId)
-    return node === null ? false : (this.copies.get(node)?.endStep() ?? false)
+    const copy = node === null ? undefined : this.copies.get(node)
+    if (copy === undefined) return false
+    // An editor writes a change into the copy a turn after it is made. A key that ends its own step (Cmd+B, a link over
+    // a selection) ends it before that turn, so the change goes in now: later, it would be a step the history never recorded.
+    for (const { binder } of [...(copy.bindings.get(blockId) ?? [])]) binder.flush()
+    return copy.endStep()
   }
 
   apply(node: string, dir: 'undo' | 'redo'): { blockId: string; from: string; to: string } | null {

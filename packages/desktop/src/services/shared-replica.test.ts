@@ -221,4 +221,22 @@ describe('the window copy of a shared node', () => {
     unbind()
     expect(sharedTextNode(CALL)).toBeNull()
   })
+
+  it('ends a step with what the row’s editor holds and the copy doesn’t have yet (#2111)', async () => {
+    const hub = sharedHub(ROWS)
+    const w = hub.window()
+    const row = await opened(w)
+    const { endSharedTextStep } = await import('./history/shared-text-step.js')
+    const bold: SharedRowText = { text: 'Call the harbour office', spans: [{ kind: 'bold', start: 9, end: 16 }] }
+    const unbind = row.bind({
+      ...quiet(),
+      flush: () => {
+        row.write(bold, null)
+      },
+    })
+    expect(endSharedTextStep(CALL, 'node-trip')).toEqual({ kind: 'sharedText', blockId: CALL, node: 'node-trip' })
+    expect(row.read()).toEqual(bold)
+    expect(endSharedTextStep(CALL, 'node-trip')).toBeNull()
+    unbind()
+  })
 })

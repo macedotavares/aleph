@@ -83,6 +83,12 @@ async function withPair(body: (pair: Pair) => Promise<void>, options?: Parameter
   }
 }
 
+/** Both apps show "Book the ferry"'s row as `text`, with the stretches of `bold` and no other in bold. */
+async function bothShowBold(pair: Pair, text: string, bold: readonly string[]): Promise<void> {
+  await bothShow(pair, FERRY, text)
+  for (const page of [pair.a, pair.b]) await expect.poll(() => rowEditor(page, FERRY).locator('.em-bold').allInnerTexts()).toEqual(bold)
+}
+
 test.describe('a shared node between two apps', () => {
   // Two launches with their identities, a share, a join and a relay: a minute or two on a busy Mac.
   test.describe.configure({ timeout: 300_000 })
@@ -372,6 +378,48 @@ test.describe('a shared node between two apps', () => {
         await a.waitForTimeout(300)
       }
       await bothShow(pair, FERRY, 'Book the ferry soon')
+      await agree(pair)
+    })
+  })
+
+  // Each press is checked by itself: a mark that ends no step of its own leaves the typing before it out of reach (#2111).
+  test('⌘Z in Ana’s app takes back a bold and then the words she typed before it, and redo brings both back in order', async () => {
+    await withPair(async (pair) => {
+      const { a } = pair
+      await typeAt(a, FERRY, 'Book the ferry'.length, ' on Friday')
+      await selectIn(a, FERRY, 0, 'Book'.length)
+      await a.keyboard.press('ControlOrMeta+b')
+      await bothShowBold(pair, 'Book the ferry on Friday', ['Book'])
+      await a.keyboard.press('ControlOrMeta+z')
+      await bothShowBold(pair, 'Book the ferry on Friday', [])
+      await a.keyboard.press('ControlOrMeta+z')
+      await bothShowBold(pair, 'Book the ferry', [])
+      await a.keyboard.press('ControlOrMeta+Shift+z')
+      await bothShowBold(pair, 'Book the ferry on Friday', [])
+      await a.keyboard.press('ControlOrMeta+Shift+z')
+      await bothShowBold(pair, 'Book the ferry on Friday', ['Book'])
+      await agree(pair)
+    })
+  })
+
+  test('⌘Z in Ana’s app takes back her bold and her words around what Bea typed between them, and Bea’s words stay', async () => {
+    await withPair(async (pair) => {
+      const { a, b } = pair
+      await typeAt(a, FERRY, 'Book the ferry'.length, ' on Friday')
+      await bothShow(pair, FERRY, 'Book the ferry on Friday')
+      await typeAt(b, FERRY, 'Book the ferry on Friday'.length, ' soon')
+      await bothShow(pair, FERRY, 'Book the ferry on Friday soon')
+      await selectIn(a, FERRY, 0, 'Book'.length)
+      await a.keyboard.press('ControlOrMeta+b')
+      await bothShowBold(pair, 'Book the ferry on Friday soon', ['Book'])
+      await a.keyboard.press('ControlOrMeta+z')
+      await bothShowBold(pair, 'Book the ferry on Friday soon', [])
+      await a.keyboard.press('ControlOrMeta+z')
+      await bothShowBold(pair, 'Book the ferry soon', [])
+      await a.keyboard.press('ControlOrMeta+Shift+z')
+      await bothShowBold(pair, 'Book the ferry on Friday soon', [])
+      await a.keyboard.press('ControlOrMeta+Shift+z')
+      await bothShowBold(pair, 'Book the ferry on Friday soon', ['Book'])
       await agree(pair)
     })
   })

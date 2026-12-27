@@ -16,7 +16,7 @@ import type { Command } from './types.js'
 export interface SharedTextSteps {
   /** The shared node whose copy an editor of the row `blockId` is bound to, or null for a row no bound editor shows. */
   nodeOf(blockId: string): string | null
-  /** Ends the step open in the copy that holds `blockId`: true when it holds a change, which the copy can undo. */
+  /** Ends the step open in the copy that holds `blockId`, with what the row's editors hold and haven't written yet: true when it holds a change, which the copy can undo. */
   end(blockId: string): boolean
   /** Undoes or redoes the copy's last step of node `node`: the row it changed, as its text read before and after; null when nothing changed. */
   apply(node: string, dir: 'undo' | 'redo'): { blockId: string; from: string; to: string } | null
