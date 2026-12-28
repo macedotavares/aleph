@@ -4,7 +4,7 @@
 // WebSocket. Every value is invented.
 
 import { makeMemberRemoval, makeRelayHello, makeRoomOpen, makeWrap, openOwnerWrap } from '@aleph/identity'
-import type { RelayServerMessage } from '@aleph/shared'
+import type { PublicKeyHex, RelayServerMessage } from '@aleph/shared'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   ana as anaPerson,
@@ -366,6 +366,49 @@ describe('presence, knocks and wraps', () => {
     expect(await ana.ask({ type: 'put-control', id: nextId(), room, control: wrap })).toMatchObject({ type: 'ack', n: 3 })
     expect(await bea.next('control')).toMatchObject({ n: 3, control: { wrap: { to: beaLaptop.key } } })
     expect(relay.store.hasWrap(room, 0, beaLaptop.key)).toBe(true)
+  })
+})
+
+describe('a person named in a room (docs/plans/network.md, rule 3)', () => {
+  const wrapFor = (person: PublicKeyHex) => makeWrap({ room, to: person, kind: 'person', epoch: 0, epochKey: EPOCH_KEY }, anaDesktop.seed, anaDesktop.proof)
+  const granted = (messages: RelayServerMessage[]) => messages.filter((m) => m.type === 'granted')
+  /** Ana names Bea: the grant, then the content key wrapped for Bea's own key. */
+  async function name(ana: Client): Promise<void> {
+    await openRoom(ana, 'edit')
+    expect(await ana.ask({ type: 'put-control', id: nextId(), room, control: wrapFor(beaPerson.key) })).toMatchObject({ type: 'ack', n: 3 })
+  }
+
+  it('hears of it at once on a device that is connected, and after the welcome of one that comes later', async () => {
+    const ana = await start()
+    const bea = await device(beaLaptop)
+    const cai = await device(caiLaptop)
+    await name(ana)
+    expect(await bea.next('granted')).toEqual({ type: 'granted', room, node: NODE, owner: anaPerson.key })
+    const later = await device(beaLaptop)
+    expect(await later.next('granted')).toEqual({ type: 'granted', room, node: NODE, owner: anaPerson.key })
+    // Once for each, and nobody else hears it: not the owner, and not a stranger.
+    expect(granted([...(await bea.drain()), ...(await later.drain()), ...(await ana.drain()), ...(await cai.drain())])).toEqual([])
+  })
+
+  it('isn’t told again on a device that follows the room', async () => {
+    const ana = await start()
+    await openRoom(ana, 'edit')
+    const bea = await device(beaLaptop)
+    bea.send({ type: 'follow', room, control: 0, record: 0 })
+    await bea.next('needs-wrap')
+    expect(await ana.ask({ type: 'put-control', id: nextId(), room, control: wrapFor(beaPerson.key) })).toMatchObject({ type: 'ack' })
+    expect(granted(await bea.drain())).toEqual([])
+  })
+
+  it('hears nothing of a room its owner removed them from, nor of a wrap with no grant', async () => {
+    const ana = await start()
+    await name(ana)
+    const removal = makeMemberRemoval(tripPlan.seed, { person: beaPerson.key, at: AT + 10 * 60_000 })
+    expect(await ana.ask({ type: 'put-control', id: nextId(), room, control: removal })).toMatchObject({ type: 'ack' })
+    const cai = await device(caiLaptop)
+    await ana.ask({ type: 'put-control', id: nextId(), room, control: wrapFor(caiPerson.key) })
+    const bea = await device(beaLaptop)
+    expect(granted([...(await bea.drain()), ...(await cai.drain())])).toEqual([])
   })
 })
 

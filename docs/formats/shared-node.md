@@ -407,7 +407,11 @@ welcome, and a record sent twice is taken twice and reads the same.
 
 The relay sends a follower `control` (with `n`, and `records`, the number of the room's last
 record when it was stored), `record` (with `n`, `envelope`, `bytes` and `covers` for a
-checkpoint), `presence`, `knock`, `turned-away`, `owner-wrap` (to the owner's devices alone) and `needs-wrap`. A `needs-wrap` names, by the
+checkpoint), `presence`, `knock`, `turned-away`, `owner-wrap` (to the owner's devices alone) and `needs-wrap`. It sends `granted`, with the
+`room`, its `node` and its `owner`, to a person's devices for each room whose owner named
+that person a member: after their welcome, and at the wrap for the person's own key to those
+that don't follow the room yet. It is how a node shared with a handle reaches someone who
+never asked for it. A `needs-wrap` names, by the
 statement its person signed, each connected member's device that follows the room and has no
 wrap of the current epoch's key, and every follower hears it, so that a device that holds the
 key wraps it for them (D26). The relay sends it when a device follows and when a control

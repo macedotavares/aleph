@@ -167,7 +167,7 @@ Showing 15 of 64, most imported first.
 
 ## packages/relay
 
-Showing 15 of 36, most imported first.
+Showing 15 of 38, most imported first.
 
 - `RelayConfig` (interface) packages/relay/src/config.ts, 3 files
 - `RelayStore` (type) packages/relay/src/store.ts, 3 files

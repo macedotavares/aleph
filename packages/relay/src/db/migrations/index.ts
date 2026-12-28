@@ -33,6 +33,10 @@ CREATE TABLE owner_wraps (
 ) STRICT;
 `)
   },
+  // 4: the rooms a person was named in, found by their key at each welcome ("granted"), with no read of every room's wraps.
+  (db) => {
+    db.exec("CREATE INDEX wraps_person ON wraps(recipient, room) WHERE kind = 'person';")
+  },
 ]
 
 /** The version `relay.db` has once every change has run. */

@@ -13,6 +13,7 @@ import {
   relayMessageBound,
   RelayParts,
   type DeviceStatement,
+  type KeyWrap,
   type PublicKeyHex,
   type RelayClientMessage,
   type RelayErrorCode,
@@ -32,6 +33,8 @@ import {
   putRecord,
   recordOut,
   removalsFor,
+  roomGranted,
+  roomsGranted,
   rosterNow,
   turnAway,
   type Caller,
@@ -139,6 +142,16 @@ function dropFormerMembers(hub: Hub, room: PublicKeyHex): void {
   }
 }
 
+/** After a wrap for a person's own key: their devices that don't follow `room` yet hear that its owner named them a member. */
+function tellGranted(hub: Hub, person: PublicKeyHex, room: PublicKeyHex): void {
+  const row = roomGranted(hub.ctx, person, room)
+  if (row === null) return
+  for (const session of hub.sessions()) {
+    if (session.caller()?.person === person && !session.follows.has(room))
+      hub.deliver(session.line, { type: 'granted', room, node: row.node, owner: row.owner })
+  }
+}
+
 function makeHandlers(hub: Hub) {
   const { ctx } = hub
   const fail = (session: Session, refusal: Refusal, extra: { id?: number; room?: PublicKeyHex }): void => {
@@ -174,6 +187,10 @@ function makeHandlers(hub: Hub) {
       if (!answer(session, m, put)) return
       const out: RelayServerMessage = { type: 'control', room: m.room, n: put.n, records: put.records, control: m.control }
       for (const other of followers(hub, m.room, session)) hub.deliver(other.line, out)
+      if (put.purpose === 'wrap') {
+        const { wrap } = m.control as KeyWrap
+        if (wrap.kind === 'person') tellGranted(hub, wrap.to, m.room)
+      }
       if (put.purpose === 'member-removal' || put.purpose === 'member-leave') dropFormerMembers(hub, m.room)
       askForWraps(hub, m.room)
     },
@@ -309,6 +326,7 @@ export function startSession(hub: Hub, line: Line): Session {
       }
       who = { person: check.person, device: check.device, statement: message.hello.signer.statement }
       hub.deliver(line, { type: 'welcome', person: check.person, device: check.device, limits: hub.ctx.config.limits })
+      for (const { room, node, owner } of roomsGranted(hub.ctx, check.person)) hub.deliver(line, { type: 'granted', room, node, owner })
       return
     }
     if (who === null) {

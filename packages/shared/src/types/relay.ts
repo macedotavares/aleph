@@ -143,6 +143,8 @@ export type RelayServerMessage =
   | { type: 'turned-away'; room: PublicKeyHex; answer: JoinAnswer }
   /** An owner wrap the room holds, sent to the owner's devices alone: when one follows the room, and when one is put. */
   | { type: 'owner-wrap'; room: PublicKeyHex; wrap: OwnerWrap }
+  /** A room whose owner named this person a member, sent to their devices after the welcome and when they are named: how a share by handle reaches them on one relay. */
+  | { type: 'granted'; room: PublicKeyHex; node: string; owner: PublicKeyHex }
   /** Members' devices that hold no wrap of `epoch`'s key, each by the statement its person signed (D26). */
   | { type: 'needs-wrap'; room: PublicKeyHex; epoch: number; devices: DeviceStatement[] }
   /** A refusal. `message` is one English sentence for a developer; an app shows its own words, chosen by `code`. */
