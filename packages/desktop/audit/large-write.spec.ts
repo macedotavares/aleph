@@ -1,6 +1,7 @@
 // The probe of a large write of your own (EA15b part 3,
 // docs/plans/ea15-the-budgets.md): a paste of 1,000 rows, its undo and redo,
-// Select All's Delete and its undo, a tag deleted from the rows that carry
+// a new property set on the day's rows and its undo (#2143), Select All's
+// Delete and its undo, a tag deleted from the rows that carry
 // it, its undo and its redo. For each: the main process's holds one by one
 // with their times, the peak of its memory, the scopes' and statements'
 // times, a CPU profile, and what the write line and the save's job said of
@@ -296,6 +297,23 @@ test('large writes of your own', async () => {
       await s.page.keyboard.press('Enter')
       await s.page.keyboard.press('Meta+v')
     }, onDay)
+    await step('set a new property on every row', 'set-property', async () => {
+      await selectAll()
+      await pause(s.page, 150)
+      await selectAll()
+      await pause(s.page, 600)
+      await s.page.locator('[data-action="selection.set-property"]').click()
+      const first = s.page.locator('.picker-item').first()
+      await s.page.locator('.picker-search:focus').waitFor()
+      await s.page.keyboard.type('Probe season')
+      await first.getByText('Create property', { exact: false }).waitFor()
+      await s.page.keyboard.press('Enter')
+      await s.page.locator('.picker-search[placeholder^="Set Probe"]:focus').waitFor()
+      await s.page.keyboard.type('autumn')
+      await first.getByText('autumn', { exact: false }).waitFor()
+      await s.page.keyboard.press('Enter')
+    }, onDay)
+    await step('undo the property set', 'set-property-undo', () => s.page.keyboard.press('Meta+z'))
     await step("Select All's Delete", 'select-delete', async () => {
       await selectAll()
       await pause(s.page, 150)
