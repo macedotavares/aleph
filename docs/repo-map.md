@@ -212,7 +212,7 @@ Showing 60 of 2295, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2424, most imported first.
+Showing 60 of 2425, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 161 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 69 files
@@ -238,12 +238,12 @@ Showing 60 of 2424, most imported first.
 - `SettingsGroup` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 16 files
 - `flushTextEdit` (function) packages/desktop/src/services/history/text-edit-coalesce.ts, 16 files
 - `setCursorAt` (function) packages/desktop/src/lib/editor-dom.ts, 16 files
+- `setEditorContent` (function) packages/desktop/src/lib/editor-dom.ts, 16 files
 - `useTopicVersions` (function) packages/desktop/src/contexts/DataVersion.tsx, 16 files
 - `CollapsibleBody` (function) packages/desktop/src/components/CollapsibleBody.tsx, 15 files
 - `DataVersionContext` (const) packages/desktop/src/contexts/DataVersion.tsx, 15 files
 - `getCursorOffset` (function) packages/desktop/src/lib/editor-dom.ts, 15 files
 - `rawLocalDataService` (const) packages/desktop/src/services/local-data-service.ts, 15 files
-- `setEditorContent` (function) packages/desktop/src/lib/editor-dom.ts, 15 files
 - `useHoldReveal` (function) packages/desktop/src/contexts/RevealGate.tsx, 15 files
 - `OutlineItemProps` (interface) packages/desktop/src/components/outline-item/row-shared.tsx, 14 files
 - `useShowBlocks` (function) packages/desktop/src/contexts/DataVersion.tsx, 14 files

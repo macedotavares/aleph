@@ -20,7 +20,7 @@
 // chips, the note and the line in place, with no travel. The mark's ink
 // tweens over `quick` (rule 6, `RemoteMark`).
 
-import { createContext, useContext, useSyncExternalStore, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import {
   NOTE_MOST,
@@ -34,6 +34,7 @@ import {
 } from '@aleph/shared'
 import { now } from '@aleph/shared/clock'
 import { useReadingOn, useRemoteHead } from '../../hooks/useRemoteNode.js'
+import { setEditorContent } from '../../lib/editor-dom.js'
 import { MOTION, tween } from '../../lib/motion.js'
 import { rowOf, subscribeRemoteNodes } from '../../lib/remote-nodes.js'
 import { cutHint, moreTags, stateLine } from '../../lib/remote-words.js'
@@ -110,6 +111,22 @@ export function useRowRemote(item: OutlineItemProps['item'], own: { rows: boolea
   if (drawn) return scope === null ? null : drawnRow(id, row, scope)
   if (reference === null || head?.state === 'not-allowed') return null
   return referenceRow(reference, head, own.task)
+}
+
+/**
+ * The text of a row drawn for another person's node, taken in place by its
+ * editor at each new copy. An editor takes new text only from the reader's
+ * own writes (`useOutsideText`), and no write of the reader's reaches such a
+ * row (D22). Any other row is left to its editor.
+ */
+export function useRemoteRowText(divRef: RefObject<HTMLElement | null>, id: string, content: string): void {
+  const drawn = useRef(content)
+  useEffect(() => {
+    const el = divRef.current
+    if (!isRemoteRowId(id) || el === null || drawn.current === content) return
+    drawn.current = content
+    setEditorContent(el, content)
+  }, [divRef, id, content])
 }
 
 /** A row drawn for one of the rows under another person's node. */

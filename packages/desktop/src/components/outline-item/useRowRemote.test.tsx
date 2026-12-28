@@ -148,6 +148,36 @@ describe('a row of the reader’s', () => {
   })
 })
 
+describe('the text of a row drawn under another person’s node', () => {
+  it('takes each new copy’s text in place, and a row of the reader’s is left to its editor', async () => {
+    const { useRemoteRowText } = await import('./useRowRemote.js')
+    const el = document.createElement('div')
+    el.textContent = 'A book'
+    const ref = { current: el }
+    const id = remoteRowId({ ...LIST, id: BOOK })
+    const view = renderHook(
+      ({ content }) => {
+        useRemoteRowText(ref, id, content)
+      },
+      { initialProps: { content: 'A book' } },
+    )
+    expect(el.textContent).toBe('A book')
+    view.rerender({ content: 'A book, read twice' })
+    expect(el.textContent).toBe('A book, read twice')
+
+    const own = document.createElement('div')
+    own.textContent = 'Typed by the reader'
+    const mine = renderHook(
+      ({ content }) => {
+        useRemoteRowText({ current: own }, BOOK, content)
+      },
+      { initialProps: { content: 'Typed by the reader' } },
+    )
+    mine.rerender({ content: 'Saved elsewhere' })
+    expect(own.textContent).toBe('Typed by the reader')
+  })
+})
+
 describe('a row drawn under another person’s node', () => {
   async function drawn(ancestors: string[], id: string) {
     const { useRowRemote, RemoteNodeContext } = await import('./useRowRemote.js')
