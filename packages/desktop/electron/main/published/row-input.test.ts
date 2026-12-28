@@ -40,6 +40,28 @@ describe('one block’s input', () => {
     })
   })
 
+  it('sends a link to a node someone shares as its page alone, wherever it is written', async () => {
+    await withWorkspace(READING_LIST, (ctx) => {
+      const secret = 'e'.repeat(64)
+      const page = `https://pub.example/@cai/${CARD}`
+      const link = `${page}#r=wss%3A%2F%2Frelay.example&n=${'c'.repeat(64)}&i=${'d'.repeat(32)}&s=${secret}`
+      const [row = '', , code = ''] = NOTES
+      const write = ctx.db.prepare('UPDATE blocks SET content = ?, note = ? WHERE id = ?')
+      write.run(`Read [[${link}][@cai’s node]] first`, `From ${link}`, row)
+      write.run(`open ${link}`, '', code)
+      const { input } = rowInput(ctx, row, known)
+      expect(input.content).toBe(`Read [[${page}][@cai’s node]] first`)
+      expect(input.note).toBe(`From ${page}`)
+      expect(rowInput(ctx, code, known).input.content).toBe(`open ${page}`)
+      ctx.db
+        .prepare('UPDATE block_property_values SET value = ?, ref_block_id = NULL WHERE property_id IN (SELECT id FROM block_properties WHERE block_id = ?)')
+        .run(link, BOOKS[0])
+      const values = JSON.stringify(rowInput(ctx, BOOKS[0] ?? '', known).input)
+      expect(values).toContain(page)
+      expect(values).not.toContain(secret)
+    })
+  })
+
   it('leaves each of the five parts out when empty', async () => {
     await withWorkspace(READING_LIST, (ctx) => {
       const note = bodyOf(ctx, NOTES[8] ?? '')

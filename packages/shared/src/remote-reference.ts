@@ -101,7 +101,7 @@ function webLinkOf(content: string, [start, end]: [number, number], code: readon
  * the Org links, and the addresses typed bare, which draw as links too. A link
  * inside a formula or inside another link's label is left as it is.
  */
-function withWebLinks(content: string, change: (href: string, label: string | null) => string | null): string {
+export function withWebLinks(content: string, change: (href: string, label: string | null) => string | null): string {
   const formulas = inlineFormulaSpans(content)
   const code = findCodeSpans(content)
   let out = ''

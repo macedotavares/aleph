@@ -26,7 +26,7 @@ import { closingOfLabel,
   type InlinePiece,
   type LinkPiece,
   type OrgCodeMark,
-  type RowTextOptions, present } from '@aleph/shared'
+  type RowTextOptions, present, sharedLinkLabel, withoutLinkSecrets } from '@aleph/shared'
 import { isLinkifiableTld } from './tlds.js'
 import { AUTO_LINK_HINT } from './platform.js'
 import { fileNodeOf } from './file-nodes.js'
@@ -284,7 +284,19 @@ export function formulaTextHtml(content: string, from: number): string {
 
 /** A web link's tooltip: its address, and how it opens. */
 function webLinkHint(href: string): string {
-  return `${href}\n${AUTO_LINK_HINT}`
+  return `${withoutLinkSecrets(href)}\n${AUTO_LINK_HINT}`
+}
+
+/**
+ * On a link to a node someone shares, whose node it is (`data-shared-node`),
+ * while its label is Aleph's or its own address, which holds what lets its
+ * reader in: the pill shows these words, or the node's name once this person
+ * has the node (`sharedNameRules`), over the label, which stays the file's.
+ */
+function sharedNodeAttr(href: string, label: string): string {
+  if (!href.includes('s=')) return ''
+  const words = sharedLinkLabel(href)
+  return words === null || (label !== words && normalizeAutoLinkUrl(label) !== href) ? '' : ` data-shared-node="${escapeHtml(words)}"`
 }
 
 /**
@@ -298,11 +310,11 @@ function webLinkHint(href: string): string {
  * carries no site, so no icon is asked of an instance under the previews'
  * answers: an instance is read only with its own yes (D18).
  */
-function webPillAttrs(href: string): string {
+function webPillAttrs(href: string, label = href): string {
   const remote = parseReferenceAddress(href) !== null
   const site = remote ? null : previewSiteOf(href)
   const marks = `${site === null ? '' : ` data-site="${escapeHtml(site)}"`}${remote ? ' data-remote=""' : ''}`
-  return `contenteditable="false" data-href="${escapeHtml(href)}"${marks} title="${escapeHtml(webLinkHint(href))}"`
+  return `contenteditable="false" data-href="${escapeHtml(href)}"${marks}${sharedNodeAttr(href, label)} title="${escapeHtml(webLinkHint(href))}"`
 }
 
 /**
@@ -311,7 +323,7 @@ function webPillAttrs(href: string): string {
  * so the icon before it stands clear of it.
  */
 export function webLinkHtml(href: string, label: string): string {
-  return `<span class="web-link" ${webPillAttrs(href)}><span class="web-link-label">${escapeHtml(label)}</span></span>`
+  return `<span class="web-link" ${webPillAttrs(href, label)}><span class="web-link-label">${escapeHtml(label)}</span></span>`
 }
 
 /**

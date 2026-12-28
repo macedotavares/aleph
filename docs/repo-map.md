@@ -9,18 +9,18 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 1290, most imported first.
+Showing 50 of 1294, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 292 files
 - `now` (function) packages/shared/src/clock.ts, 145 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 116 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 97 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 88 files
-- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 86 files
+- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 87 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 58 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 48 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 46 files
-- `CODE_KIND` (const) packages/shared/src/types/block.ts, 44 files
+- `CODE_KIND` (const) packages/shared/src/types/block.ts, 45 files
 - `Block` (interface) packages/shared/src/types/block.ts, 39 files
 - `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 39 files
 - `newBlockId` (function) packages/shared/src/block-id.ts, 35 files
@@ -35,11 +35,11 @@ Showing 50 of 1290, most imported first.
 - `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 28 files
 - `BlockKind` (type) packages/shared/src/types/block.ts, 28 files
 - `FormulaValue` (type) packages/shared/src/types/formula.ts, 28 files
+- `formatOrgLink` (function) packages/shared/src/org-label.ts, 28 files
 - `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 27 files
 - `KeptFormula` (type) packages/shared/src/types/formula.ts, 27 files
 - `SignedProfile` (interface) packages/shared/src/types/published.ts, 27 files
 - `displayTagName` (function) packages/shared/src/tag-name.ts, 27 files
-- `formatOrgLink` (function) packages/shared/src/org-label.ts, 27 files
 - `Placement` (interface) packages/shared/src/types/block.ts, 24 files
 - `SignerProof` (interface) packages/shared/src/types/identity.ts, 24 files
 - `TEMPLATE_KIND` (const) packages/shared/src/types/block.ts, 23 files
@@ -52,6 +52,7 @@ Showing 50 of 1290, most imported first.
 - `BlockProperty` (interface) packages/shared/src/types/block.ts, 18 files
 - `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 18 files
 - `RemoteReference` (interface) packages/shared/src/types/remote.ts, 17 files
+- `SharedNodeDetails` (interface) packages/shared/src/types/shared-node.ts, 17 files
 - `labelOf` (function) packages/shared/src/row-text.ts, 17 files
 - `timeOf` (function) packages/shared/src/stamp.ts, 17 files
 - `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 16 files
@@ -59,7 +60,6 @@ Showing 50 of 1290, most imported first.
 - `DocumentEntry` (interface) packages/shared/src/document.ts, 15 files
 - `ERRORS` (const) packages/shared/src/formula/values.ts, 15 files
 - `QUOTE_KIND` (const) packages/shared/src/types/block.ts, 15 files
-- `SharedNodeDetails` (interface) packages/shared/src/types/shared-node.ts, 15 files
 - `calendarLabel` (function) packages/shared/src/calendar-names.ts, 15 files
 
 ## packages/look
@@ -216,10 +216,10 @@ Showing 10 of 10, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2500, most imported first.
+Showing 60 of 2501, most imported first.
 
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 190 files
-- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 187 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 191 files
+- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 188 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 68 files
 - `assertNotShared` (function) packages/desktop/electron/main/services/shared-guard.ts, 21 files
 - `SessionOpen` (interface) packages/desktop/electron/main/session/context.ts, 19 files
@@ -235,8 +235,8 @@ Showing 60 of 2500, most imported first.
 - `DocumentFolder` (class) packages/desktop/electron/main/document/folder.ts, 13 files
 - `Loro` (type) packages/desktop/electron/main/document/loro.ts, 13 files
 - `blockLabel` (function) packages/desktop/electron/main/services/code-blocks.ts, 13 files
+- `updateBlock` (function) packages/desktop/electron/main/services/block-edits.ts, 13 files
 - `readIndexZone` (function) packages/desktop/electron/main/org-file-state.ts, 12 files
-- `updateBlock` (function) packages/desktop/electron/main/services/block-edits.ts, 12 files
 - `Cell` (type) packages/desktop/electron/main/services/formula-cells.ts, 11 files
 - `DB_FILENAME` (const) packages/desktop/electron/main/db/index.ts, 11 files
 - `KeptList` (class) packages/desktop/electron/main/services/formula-columns.ts, 11 files
@@ -281,7 +281,7 @@ Showing 60 of 2500, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2643, most imported first.
+Showing 60 of 2645, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 162 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 77 files

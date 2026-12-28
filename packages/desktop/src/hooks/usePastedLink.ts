@@ -4,7 +4,7 @@
 // window's store's.
 
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import type { SharedJoin } from '@aleph/shared'
+import type { SharedJoin, SharedNodeDetails } from '@aleph/shared'
 import { shareIpc } from '../lib/shared-ipc.js'
 import { joinLine } from '../lib/sharing-words.js'
 import { joinOf, leaveRow, pastedLinkAt, rowsWaitingFor, subscribePastedLinks, type PastedLink } from '../services/pasted-links.js'
@@ -21,6 +21,13 @@ export function useSharedJoins(): readonly SharedJoin[] {
   const store = windowSharedNodes()
   useSyncExternalStore(store.subscribe, store.changes)
   return store.joins()
+}
+
+/** The shared nodes this person has, with their names: the same list until the main process says something new of sharing. */
+export function useSharedTitles(): readonly SharedNodeDetails[] {
+  const store = windowSharedNodes()
+  useSyncExternalStore(store.subscribe, store.changes)
+  return store.nodes()
 }
 
 /** What `link`'s row says it waits for, or why it stays as it is; null once there is nothing to say. */

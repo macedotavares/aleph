@@ -2,7 +2,7 @@
 // (docs/plans/shared-node.md, step 9), in one place so the windows, the toast
 // and the tests read them alike.
 
-import { linkPage, parseInviteLink, type IdentityView, type SharedJoin, type SharingFailure } from '@aleph/shared'
+import { type IdentityView, type SharedJoin, type SharingFailure } from '@aleph/shared'
 
 export const NAME_LABEL = 'Your name, as others see it'
 /** A public node's address that nothing answers for. */
@@ -78,10 +78,3 @@ export function joinFailure(reason: SharingFailure): string {
 
 /** A node known by whose it is alone: "@ana’s node". */
 export const nodeOf = (from: string | undefined): string => (from === undefined ? 'A shared node' : `${from}’s node`)
-
-/** What a shared node's link reads as before its name is known, in place of an address that holds its secret: "@ana’s node"; null for any other address. */
-export function sharedLinkLabel(address: string): string | null {
-  if (parseInviteLink(address) === null) return null
-  const page = linkPage(address)
-  return nodeOf(page === null ? undefined : `@${page.handle}`)
-}

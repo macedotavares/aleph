@@ -1,16 +1,29 @@
 import { useCallback } from 'react'
-import { emptyRowText, formatOrgLink, formatOrgWebLink, linkPage, parseInviteLink } from '@aleph/shared'
+import { emptyRowText, formatOrgLink, formatOrgWebLink, linkPage, parseInviteLink, sharedLinkLabel } from '@aleph/shared'
 import { serializeEditorDOM, setCursorAt, setEditorContent } from '../lib/editor-dom.js'
-import { sharedLinkLabel } from '../lib/sharing-words.js'
 import { settleTextEdit, updateTextEdit } from '../services/history/index.js'
 import { heldNode, openLinkAtRow } from './useJoinDialog.js'
 import type { UsePasteAddressProps } from './usePasteAddress.js'
+
+/**
+ * What a shared node's link pasted among other words becomes in `el`'s row:
+ * a link to the node, once this person has it, or the link itself, reading as
+ * whose node it is. A row inside a shared node takes the link itself, since
+ * the people there may not have the node, and a link to it would tell them
+ * its name. Null for any other address.
+ */
+export function sharedLinkText(el: HTMLElement, address: string): string | null {
+  const label = sharedLinkLabel(address)
+  if (label === null) return null
+  const held = el.dataset['shared'] === undefined ? heldNode(address) : undefined
+  return held === undefined ? formatOrgWebLink(address, label) : formatOrgLink(held.node, held.title)
+}
 
 // A shared node's link (docs/plans/network.md, rule 16), pasted alone on an
 // empty row: the live node comes to the row, and the link, which lets
 // whoever holds it in, is never written. Until the node is there the row
 // reads as whose node it is, a link to its page alone, and says under itself
-// what it waits for (`PastedLinkLine`). In a sentence it stays a link.
+// what it waits for (`PastedLinkLine`). In a sentence it is a link (`sharedLinkText`).
 export function usePasteSharedLink({ blockId, closeTypingRun, saveContent, saveTimer, handlersRef, singleRowRef }: UsePasteAddressProps) {
   return useCallback(
     (el: HTMLElement, pasted: string): boolean => {

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { referenceAddress, type RemoteHead, type RemoteReference } from '@aleph/shared'
-import { cssString, nameRules } from './remote-names.js'
+import { cssString, nameRules, sharedNameRules } from './remote-names.js'
 
 // The stylesheet of names (docs/plans/n5-remote-nodes.md, step 8 and 4.10): a
 // stranger's name written into the app's styles. Whatever the name holds, the
@@ -76,5 +76,25 @@ describe('the names drawn over pills', () => {
     const rules = parsed(nameRules([head(BEA, 'Books'), head(ANA, 'Films')]))
     expect(rules).toHaveLength(4)
     expect(rules.map((rule) => unescaped(rule.style.getPropertyValue('content') || '""')).filter(Boolean)).toEqual(['Books', 'Films'])
+  })
+})
+
+describe('the name of a shared node over the links that open it', () => {
+  it('is drawn on the links to its room Aleph named, and on no other', () => {
+    const room = 'c'.repeat(64)
+    const [label, name] = parsed(sharedNameRules([{ room, title: 'Trip “plan”' }]))
+    const page = new DOMParser().parseFromString(
+      `
+      <span class="web-link" data-shared-node="@ana’s node" data-href="https://pub.example/@ana/1#n=${room}&amp;s=1"><span class="web-link-label">@ana’s node</span></span>
+      <span class="web-link" data-href="https://pub.example/@ana/1#n=${room}&amp;s=1"><span class="web-link-label">our plan</span></span>
+      <span class="web-link" data-shared-node="@ana’s node" data-href="https://pub.example/@ana/2#n=${'d'.repeat(64)}&amp;s=1"><span class="web-link-label">@ana’s node</span></span>`,
+      'text/html',
+    )
+    expect([...page.querySelectorAll(label?.selectorText ?? '')].map((el) => el.textContent)).toEqual(['@ana’s node'])
+    expect(unescaped(name?.style.content ?? '')).toBe('Trip “plan”')
+  })
+
+  it('writes no rule for a node with no name yet', () => {
+    expect(sharedNameRules([{ room: 'c'.repeat(64), title: '' }, { title: 'Trip plan' }])).toBe('')
   })
 })

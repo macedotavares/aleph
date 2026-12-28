@@ -39,6 +39,7 @@ import type { WorkspaceJobs } from '../workspace-jobs.js'
 import { asSharing, sharedNodeOf } from '../services/shared-guard.js'
 import { adoptSharedNode } from '../services/shared-home.js'
 import { Joins, landJoin } from './join.js'
+import { linkHeldNode } from './held-links.js'
 import { LineWatch, type SystemSignals } from './line-watch.js'
 import { awaitedNodes, foundNodes, settleSharedNodes, unadoptedNodes, writeManifests } from './manifest.js'
 import { isPlaced, Network, titleOf, withoutKey } from './network-calls.js'
@@ -535,6 +536,7 @@ export class SharingService {
     const landed = await landJoin(node, ctx, this.deps.asNoWindow)
     if (landed === false) return
     this.watch(attached, node, landed !== 'made')
+    this.deps.asNoWindow(() => linkHeldNode(ctx, node.state.room, node.id, titleOf(ctx.db, node)))
     attached.joins.remove(node.state.room)
     this.deps.announce()
     this.deps.emit({ kind: 'changed' })

@@ -6,9 +6,9 @@
 // what follows it is `useJoinLanding`.
 
 import { useEffect, useRef, useState } from 'react'
-import { linkPage, parsePageAddress } from '@aleph/shared'
+import { linkPage, parsePageAddress, sharedLinkLabel } from '@aleph/shared'
 import { heldNode, useJoinDialog, type JoinWindow } from '../hooks/useJoinDialog.js'
-import { NAME_BODY, NAME_LABEL, OPEN_BODY, PAGE_AWAY, joinLine, openTitle, sharedLinkLabel } from '../lib/sharing-words.js'
+import { NAME_BODY, NAME_LABEL, OPEN_BODY, PAGE_AWAY, joinLine, openTitle } from '../lib/sharing-words.js'
 import { ConfirmDialog } from './ConfirmDialog.js'
 import { PublicNodeDialog } from './PublicNode.js'
 import { SharingField } from './SharingField.js'

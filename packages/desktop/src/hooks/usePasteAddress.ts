@@ -1,5 +1,5 @@
 import { useCallback, type MutableRefObject } from 'react'
-import { formatOrgLink, parseInviteLink, soleReference } from '@aleph/shared'
+import { formatOrgLink, formatOrgWebLink, linkPage, parseInviteLink, sharedLinkLabel, soleReference } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { recordAddressAsClone, settleTextEdit, updateTextEdit } from '../services/history/index.js'
 import { getCursorOffset, getSelectionRange, insertPillAtCursor, serializeEditorDOM, setCursorAt, setEditorContent } from '../lib/editor-dom.js'
@@ -22,6 +22,12 @@ export interface UsePasteAddressProps {
     }
   }
   singleRowRef: { readonly current: boolean }
+}
+
+/** `content` with the link to `text` labelled by its address, where Aleph's words for a shared node stood, so it takes the node's name. */
+function unnamed(content: string, text: string): string {
+  const words = sharedLinkLabel(text)
+  return words === null ? content : content.replaceAll(formatOrgWebLink(text, words), formatOrgWebLink(text, ''))
 }
 
 export function usePasteAddress({ blockId, closeTypingRun, saveContent, saveTimer, handlersRef, singleRowRef }: UsePasteAddressProps) {
@@ -87,27 +93,28 @@ export function usePasteAddress({ blockId, closeTypingRun, saveContent, saveTime
   // words, and that is a step of its own; then the main process reads the
   // node, and the text becomes the reference, named with the node's name, as
   // a second step. Cmd+Z right after leaves the plain link. Typing that lands
-  // meanwhile keeps the text as it is, and a failure says why in a toast.
+  // meanwhile keeps the text as it is, and a failure says why in a toast. The
+  // link of a node someone shares names its page, which is read the same way:
+  // a public node takes its name, and any other keeps the link as it is.
   const resolvePasted = useCallback(
     async (el: HTMLElement, text: string) => {
-      if (!publishedDataService.remoteView().on || !mayNameNode(text) || parseInviteLink(text) !== null) return
+      if (!publishedDataService.remoteView().on || !(mayNameNode(text) || linkPage(text) !== null)) return
       closeTypingRun()
       const typed = serializeEditorDOM(el)
       // Which time the text stands in the row: the one the caret is after, as the paste or the pick left it.
       const nth = el.textContent.slice(0, getCursorOffset(el)).split(text).length - 1
       let resolved
       try {
-        resolved = await publishedDataService.resolveRemote(text)
+        resolved = await publishedDataService.resolveRemote(linkPage(text)?.address ?? text)
       } catch {
-        // why: a window with no reading bridge leaves the text as it landed.
-        return
+        return // why: a window with no reading bridge leaves the text as it landed.
       }
       if (!resolved.ok) {
-        showToast(resolveFailure(resolved), [], { failed: true })
+        if (parseInviteLink(text) === null) showToast(resolveFailure(resolved), [], { failed: true })
         return
       }
       if (serializeEditorDOM(el) !== typed) return
-      const linked = withResolvedText(typed, text, resolved, Math.max(1, nth))
+      const linked = withResolvedText(unnamed(typed, text), text, resolved, Math.max(1, nth))
       if (linked === typed) return
       const shown = el.textContent.length
       const caret = document.activeElement === el ? getCursorOffset(el) : null

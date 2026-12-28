@@ -3846,6 +3846,18 @@ span.file-chip-thumb {
 .web-link:hover > .web-link-label {
   border-bottom-color: var(--accent);
 }
+/* A link to a node someone shares, while its own label would be its address,
+   which lets its reader in: whose node it is, over the label. The node's
+   name takes its place once this person has the node (`sharedNameRules`). */
+[data-shared-node] > .web-link-label {
+  visibility: hidden;
+  position: absolute;
+}
+[data-shared-node]::after {
+  content: attr(data-shared-node);
+  border-bottom: 1px solid var(--accent-edge);
+  padding-bottom: 1px;
+}
 /* The mark: a no-break space whose start padding holds the icon, so it
    stays on the line of the label's first letter wherever the row wraps (an
    inline block is a place a line can break). Its foot sits so that its

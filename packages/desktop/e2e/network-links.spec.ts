@@ -4,6 +4,8 @@
 // row says what it waits for or why the node won't come.
 // `pnpm check:network` runs it.
 
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { act, button, dialog, emptyRow, linkTo, openTo, paste, row, section, shareWith, typeAfter, view, WALKS, withPeople, words } from './network-acts.js'
 import { FERMENT, type Person } from './network-support.js'
@@ -13,6 +15,13 @@ async function openNode(person: Person): Promise<void> {
   await person.page.locator('.network-open', { hasText: 'Notes on fermentation' }).first().click()
   await expect(row(person, 'Salt')).toBeVisible()
 }
+
+/** Every org file of a workspace, as one text. */
+const orgText = (dir: string): string =>
+  readdirSync(dir, { recursive: true, encoding: 'utf8' })
+    .filter((name) => name.endsWith('.org') && !name.startsWith('.'))
+    .map((name) => readFileSync(join(dir, name), 'utf8'))
+    .join('\n')
 
 test('a view link shows the last release, Release changes brings the rest, and naming the reader makes it live', async () => {
   await withPeople(2, async (alice, bob) => {
@@ -131,5 +140,53 @@ test('a row and Network say whose Aleph a link waits for while the owner is away
     await expect(bob.page.locator('.network-request', { hasText: '@alice’s node' })).toContainText(waits)
     await button(bob.page, 'Cancel').click()
     await expect(bob.page.locator('.network-request')).toHaveCount(0)
+  })
+})
+
+test('a link in a sentence reads as whose node it is, then as the node’s name, follows a rename, and never shows what opens it', async () => {
+  await withPeople(2, async (alice, bob) => {
+    await openTo(alice, FERMENT, 'link-edit')
+    await openTo(alice, WALKS, 'everyone')
+    const [ferment, walks] = [await linkTo(alice, FERMENT), await linkTo(alice, WALKS)]
+    const secret = /s=([0-9a-f]{64})/u.exec(ferment)?.[1] ?? ''
+    expect(secret).not.toBe('')
+    const shown = () =>
+      bob.page.evaluate(() =>
+        [
+          document.body.innerText,
+          ...[...document.querySelectorAll('[title]')].map((el) => el.getAttribute('title')),
+          ...[...document.querySelectorAll('input')].map((el) => el.value),
+        ].join('\n'),
+      )
+
+    await section(bob, 'Notebook')
+    await typeAfter(bob, 'Recipes to try', ' from ')
+    await paste(bob, ferment)
+    const sentence = words(bob, 'Recipes to try')
+    await expect(sentence).toHaveText(/from @alice’s node/u)
+    // The panel of the link shows its page's address, and saving it as it is keeps what opens the node.
+    await sentence.locator('.web-link').click()
+    await bob.page.keyboard.press('Enter')
+    await expect(bob.page.locator('.link-label-editor')).toBeVisible()
+    expect(await shown()).not.toContain(secret)
+    await bob.page.keyboard.press('Enter')
+    await expect(sentence.locator('.web-link')).toHaveAttribute('data-href', ferment)
+
+    // A public node is named at once.
+    await typeAfter(bob, 'Garden jobs', ' and ')
+    await paste(bob, walks)
+    await expect(words(bob, 'Garden jobs')).toHaveText(/and Walks to take/u)
+
+    // The node comes to a row of its own, and the sentence's link is a link to it.
+    await emptyRow(bob, 'Garden jobs')
+    await paste(bob, ferment)
+    await expect(row(bob, 'Kimchi')).toBeVisible()
+    await expect(sentence.locator('.inline-link')).toHaveText('Notes on fermentation')
+    await section(alice, 'Notebook')
+    await typeAfter(alice, 'Notes on fermentation', ' and salt')
+    await expect(sentence.locator('.inline-link')).toHaveText('Notes on fermentation and salt')
+    expect(await shown()).not.toContain(secret)
+    await expect.poll(() => orgText(bob.dir)).toContain('Notes on fermentation and salt]]')
+    expect(orgText(bob.dir)).not.toContain(secret)
   })
 })
