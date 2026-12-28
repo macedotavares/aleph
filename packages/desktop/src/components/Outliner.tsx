@@ -138,7 +138,7 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
           ) : null}
           {showHoistTitle && !writing && <MadeInLine blockId={hoistedBlockId} />}
           {/* The page's View options, in line under its title and above its Properties (the answer of 2026-12-09). */}
-          {pageTakesView && !writing && <PageViewCard key={hoistedBlockId} blockId={hoistedBlockId} />}
+          {pageTakesView && <PageViewCard key={hoistedBlockId} blockId={hoistedBlockId} />}
           {hoistedBlockId !== rootId && !writing && (
             <BlockPropertiesSection
               blockId={hoistedBlockId}

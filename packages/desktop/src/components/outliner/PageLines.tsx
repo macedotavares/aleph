@@ -112,12 +112,15 @@ export function PageViewLine({ blockId }: { blockId: string }) {
  * and the title's menu open it; it stays open while you work in the rows, and
  * the button again, Esc or leaving the page closes it (D147). It grows under
  * the title once its contents have loaded and pushes what is below, as every
- * disclosure does, and shrinks the same way.
+ * disclosure does, and shrinks the same way. Writing mode, which has no
+ * button or chip, shows it for View… from the palette or the title's menu.
  */
 export function PageViewCard({ blockId }: { blockId: string }) {
   const options = usePageViewOptions()
+  // Writing mode hides it and gives it back in one frame, as the page's other
+  // furniture: a body of its own, so neither plays the grow.
   return (
-    <CollapsibleBody open={options.open} className="page-view-options" clipAlways>
+    <CollapsibleBody key={String(options.hidden)} open={options.open} className="page-view-options" clipAlways>
       <PageViewCardBody blockId={blockId} />
     </CollapsibleBody>
   )
