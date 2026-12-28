@@ -146,7 +146,7 @@ describe("setting a node's icon and cover", () => {
     })
   })
 
-  it('refuses a tag, a field, the Calendar and its days, and an image node, and lets a PDF node take one', () => {
+  it('refuses a field, the Calendar and its days, and an image node, a tag but for the icon it gives its nodes, and lets a PDF node take one', () => {
     withCtx((ctx, db) => {
       const tag = getOrCreateTagBlock(ctx, 'trip')
       const field = createPropertyDefinition(ctx, 'Pace', 'free', true).id
@@ -154,13 +154,16 @@ describe("setting a node's icon and cover", () => {
       for (const id of [tag, field, dayId, monthId, yearId, '00000000-0000-0000-0000-000000000003', TAGS_BLOCK_ID, IMAGE]) {
         expect(takesLook(db, id), id).toBe(false)
         expect(() => {
-          setNodeIcon(ctx, id, '🧭')
-        }, id).toThrow(/take no icon/)
-        expect(() => {
           setNodeCover(ctx, id, 'assets/meadow.webp')
         }, id).toThrow(/take no icon/)
         expect(() => {
           setCoverPosition(ctx, id, 'assets/meadow.webp', 20)
+        }, id).toThrow(/take no icon/)
+      }
+      // A tag's icon is its nodes' (tag-icons.test.ts).
+      for (const id of [field, dayId, monthId, yearId, '00000000-0000-0000-0000-000000000003', TAGS_BLOCK_ID, IMAGE]) {
+        expect(() => {
+          setNodeIcon(ctx, id, '🧭')
         }, id).toThrow(/take no icon/)
       }
       expect(takesLook(db, PDF)).toBe(true)

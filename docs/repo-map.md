@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 1131, most imported first.
+Showing 50 of 1132, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 288 files
 - `now` (function) packages/shared/src/clock.ts, 134 files
@@ -33,9 +33,9 @@ Showing 50 of 1131, most imported first.
 - `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 28 files
 - `FormulaValue` (type) packages/shared/src/types/formula.ts, 28 files
 - `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 28 files
+- `displayTagName` (function) packages/shared/src/tag-name.ts, 28 files
 - `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 27 files
 - `KeptFormula` (type) packages/shared/src/types/formula.ts, 27 files
-- `displayTagName` (function) packages/shared/src/tag-name.ts, 27 files
 - `BlockKind` (type) packages/shared/src/types/block.ts, 24 files
 - `Placement` (interface) packages/shared/src/types/block.ts, 24 files
 - `DeviceRemoval` (type) packages/shared/src/types/identity.ts, 23 files
@@ -147,7 +147,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2252, most imported first.
+Showing 60 of 2253, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 177 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 176 files
@@ -178,6 +178,7 @@ Showing 60 of 2252, most imported first.
 - `fieldRowId` (function) packages/desktop/electron/main/services/tag-fields.ts, 10 files
 - `getSearchQuery` (function) packages/desktop/electron/main/services/search-queries.ts, 10 files
 - `inLine` (function) packages/desktop/electron/main/services/write-line.ts, 10 files
+- `lineageOf` (function) packages/desktop/electron/main/services/tag-lineage.ts, 10 files
 - `reconcileLibraryFiling` (function) packages/desktop/electron/main/services/library-filing.ts, 10 files
 - `settleTrashHeld` (function) packages/desktop/electron/main/services/trash-held.ts, 10 files
 - `BehindEntry` (interface) packages/desktop/electron/main/services/labels-behind.ts, 9 files
@@ -189,7 +190,6 @@ Showing 60 of 2252, most imported first.
 - `buildAncestorPaths` (function) packages/desktop/electron/main/services/ancestor-paths.ts, 9 files
 - `fieldCount` (function) packages/desktop/electron/main/services/node-places.ts, 9 files
 - `firstLiveFieldHolder` (function) packages/desktop/electron/main/services/node-places.ts, 9 files
-- `lineageOf` (function) packages/desktop/electron/main/services/tag-lineage.ts, 9 files
 - `liveAmong` (function) packages/desktop/electron/main/services/library-filing.ts, 9 files
 - `notCode` (function) packages/desktop/electron/main/services/code-blocks.ts, 9 files
 - `restTriggers` (function) packages/desktop/electron/main/db/triggers.ts, 9 files
@@ -212,7 +212,7 @@ Showing 60 of 2252, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2416, most imported first.
+Showing 60 of 2423, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 156 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 68 files
@@ -221,7 +221,7 @@ Showing 60 of 2416, most imported first.
 - `useDataVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 53 files
 - `useOutlinerContext` (function) packages/desktop/src/contexts/OutlinerContext.tsx, 45 files
 - `useNavigationContext` (function) packages/desktop/src/contexts/NavigationContext.tsx, 38 files
-- `useTopicVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 35 files
+- `useTopicVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 34 files
 - `useShownCheck` (const) packages/desktop/src/lib/shown-check.ts, 29 files
 - `useBlock` (function) packages/desktop/src/hooks/useBlock.ts, 26 files
 - `showToast` (function) packages/desktop/src/lib/toast.ts, 25 files
@@ -233,10 +233,10 @@ Showing 60 of 2416, most imported first.
 - `SettingsRow` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 17 files
 - `isModKey` (function) packages/desktop/src/lib/keys.ts, 17 files
 - `useCollapseContext` (function) packages/desktop/src/contexts/CollapseContext.tsx, 17 files
+- `useTopicVersions` (function) packages/desktop/src/contexts/DataVersion.tsx, 17 files
 - `EmptyState` (function) packages/desktop/src/components/EmptyState.tsx, 16 files
 - `OutlineItem` (const) packages/desktop/src/components/OutlineItem.tsx, 16 files
 - `SettingsGroup` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 16 files
-- `useTopicVersions` (function) packages/desktop/src/contexts/DataVersion.tsx, 16 files
 - `CollapsibleBody` (function) packages/desktop/src/components/CollapsibleBody.tsx, 15 files
 - `DataVersionContext` (const) packages/desktop/src/contexts/DataVersion.tsx, 15 files
 - `rawLocalDataService` (const) packages/desktop/src/services/local-data-service.ts, 15 files

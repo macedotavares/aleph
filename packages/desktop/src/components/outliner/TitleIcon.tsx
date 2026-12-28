@@ -85,9 +85,9 @@ function IconPanelButton({
   )
 }
 
-/** The icon before the title, when the page has one; a button where the page is the user's to change. */
-export function TitleIcon({ blockId, editable }: { blockId: string; editable: boolean }) {
-  const icon = useNodeIcon(blockId)
+/** The icon before the title, when the page has one, its own or its tags' (docs/plans/tag-icons.md); a button where the page is the user's to change. */
+export function TitleIcon({ blockId, tags, editable }: { blockId: string; tags: readonly string[]; editable: boolean }) {
+  const icon = useNodeIcon(blockId, tags)
   if (icon === undefined) return null
   const glyph = (
     <span className="node-icon node-icon--title" aria-hidden="true">
@@ -103,8 +103,8 @@ export function TitleIcon({ blockId, editable }: { blockId: string; editable: bo
 }
 
 /** Add icon, at the title's top right while the page has none. */
-export function AddIconButton({ blockId }: { blockId: string }) {
-  const icon = useNodeIcon(blockId)
+export function AddIconButton({ blockId, tags }: { blockId: string; tags: readonly string[] }) {
+  const icon = useNodeIcon(blockId, tags)
   if (icon !== undefined) return null
   return (
     <IconPanelButton blockId={blockId} className="page-add-icon" label="Add icon" action="Add icon…">

@@ -4,6 +4,7 @@ import { useNavigationContext, type TabSummary } from '../contexts/NavigationCon
 import { useViewTitle } from '../hooks/useViewTitle.js'
 import { Icon } from './Icon.js'
 import { NodeIcon } from './NodeIcon.js'
+import { useNameId } from '../contexts/NodeIconsContext.js'
 import { Button } from './buttons/Button.js'
 import { requestNewTab } from '../lib/new-tab.js'
 import { nameWithKeys } from '../lib/actions.js'
@@ -67,6 +68,7 @@ interface TabProps {
 const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab({ tab, useTitle, useDropPage, node, active, bar, onSwitch, onClose, draggable }, ref) {
   const title = useTitle(tab)
   const dropPage = useDropPage(tab)
+  const nameId = useNameId(node)
   // Set by a drag, read by the click its release sends.
   const dragged = useRef(false)
   // The bar holds a tab only while a press is on it, as Pinned holds a pin
@@ -106,7 +108,7 @@ const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab({ tab, useTitle, u
         onSwitch()
       }}
     >
-      <button type="button" className="titlebar-tab-title" title={title}>
+      <button type="button" className="titlebar-tab-title" title={title} data-name-id={nameId}>
         <NodeIcon id={node} className="node-icon--tab" />
         {title}
       </button>

@@ -87,4 +87,19 @@ export interface TagColor {
    * row is drawn under its Text setting, never among its rows.
    */
   textFormula?: true
+  /** The emoji its nodes with no icon of their own draw (docs/plans/tag-icons.md): its own, or its nearest parent's. */
+  icon?: string
+  /** The tag above it the icon comes from, by name; absent when it is its own. */
+  iconFrom?: string
+}
+
+/**
+ * The icon a node's tags give it: the first by name with one, the order a row
+ * shows its tags in (docs/plans/tag-icons.md, decision 4). A node's own icon
+ * wins over it, which the caller asks first.
+ */
+export function iconOfTags(tags: readonly string[], iconByTag: ReadonlyMap<string, string>): string | undefined {
+  if (iconByTag.size === 0) return undefined
+  const first = tags.filter((tag) => iconByTag.has(tag)).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))[0]
+  return first === undefined ? undefined : iconByTag.get(first)
 }

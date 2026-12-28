@@ -1,10 +1,12 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { TagColor, TagColorValue } from '@aleph/shared'
-import { useTopicVersion } from './DataVersion.js'
+import { useTopicVersions } from './DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
 import { TAG_SETTINGS_TOPIC } from '../services/data-version-bridge.js'
+import { LOOKS_TOPIC } from '../lib/land-changes.js'
 import { useShownCheck } from '../lib/shown-check.js'
+import { publishTagIcons } from './NodeIconsContext.js'
 
 // Every tag's colour, fetched once for the whole app (docs/plans/tag-colours.md).
 //
@@ -26,9 +28,17 @@ export interface TagColors {
   byId: ReadonlyMap<string, string>
   /** The tag blocks whose formula builds their rows' text (backlog #31, D1): their Text row reads Formula, and their formula row sits under it. */
   textFormulas: ReadonlySet<string>
+  /** Tag block id -> the icon its nodes draw, and the tag above it that gives it (docs/plans/tag-icons.md). */
+  icons: ReadonlyMap<string, TagIcon>
 }
 
-const EMPTY_TAG_COLORS: TagColors = { byName: new Map(), byId: new Map(), textFormulas: new Set() }
+/** A tag's icon: the emoji, and the tag it comes from when that is another. */
+interface TagIcon {
+  icon: string
+  from?: string | undefined
+}
+
+const EMPTY_TAG_COLORS: TagColors = { byName: new Map(), byId: new Map(), textFormulas: new Set(), icons: new Map() }
 
 const TagColorsContext = createContext<TagColors>(EMPTY_TAG_COLORS)
 
@@ -36,8 +46,11 @@ function sameEntries(a: ReadonlyMap<string, string>, b: ReadonlyMap<string, stri
   return a.size === b.size && [...b].every(([k, v]) => a.get(k) === v)
 }
 
+const sameIcons = (a: TagColors['icons'], b: TagColors['icons']) =>
+  a.size === b.size && [...b].every(([id, v]) => a.get(id)?.icon === v.icon && a.get(id)?.from === v.from)
+
 function sameColors(a: TagColors, b: TagColors): boolean {
-  return sameEntries(a.byName, b.byName) && sameEntries(a.byId, b.byId) && a.textFormulas.size === b.textFormulas.size && [...b.textFormulas].every(id => a.textFormulas.has(id))
+  return sameEntries(a.byName, b.byName) && sameEntries(a.byId, b.byId) && sameIcons(a.icons, b.icons) && a.textFormulas.size === b.textFormulas.size && [...b.textFormulas].every(id => a.textFormulas.has(id))
 }
 
 function colorsOf(list: readonly TagColor[]): TagColors {
@@ -45,11 +58,15 @@ function colorsOf(list: readonly TagColor[]): TagColors {
     byName: new Map(list.map(c => [c.tag, c.color])),
     byId: new Map(list.map(c => [c.tagId, c.tag])),
     textFormulas: new Set(list.flatMap(c => (c.textFormula === true ? [c.tagId] : []))),
+    icons: new Map(list.flatMap((c) => (c.icon === undefined ? [] : [[c.tagId, { icon: c.icon, from: c.iconFrom }]]))),
   }
 }
 
+/** The tags' settings, and an icon set on a tag, which lands as any node's does. */
+const TAG_LOOKS = [TAG_SETTINGS_TOPIC, LOOKS_TOPIC]
+
 export function TagColorsProvider({ children }: { children: ReactNode }) {
-  const settingsVersion = useTopicVersion(TAG_SETTINGS_TOPIC)
+  const settingsVersion = useTopicVersions(TAG_LOOKS)
   const [colors, setColors] = useState<TagColors | null>(null)
 
   useEffect(() => {
@@ -59,6 +76,8 @@ export function TagColorsProvider({ children }: { children: ReactNode }) {
       .then((list) => {
         if (cancelled) return
         const next = colorsOf(list)
+        // Before the children's first render, so a row draws its icon at its first paint.
+        publishTagIcons(new Map(list.flatMap((c) => (c.icon === undefined ? [] : [[c.tag, c.icon]]))), new Set(next.byId.keys()))
         // Every tagged row reads this context, so a new object with the same
         // entries would re-render the whole outline for nothing, and most
         // bumps (a move, an edit) change no colour at all.

@@ -54,6 +54,7 @@ import { CODE_KIND,
   TAGS_BLOCK_ID,
   blockTitleText,
   isTagColorValue,
+  iconOfTags,
   inlineFormulaText,
   linkPieces,
   type BlockKind,
@@ -85,6 +86,7 @@ import type { Ctx } from '../services/context.js'
 import { listFilterShown } from '../services/list-filter.js'
 import { VALUE_IS_FILLED_SQL } from '../services/filled-values.js'
 import { takesLook } from '../services/node-looks.js'
+import { listTagIcons } from '../services/tag-colors.js'
 import { libraryOrphans } from '../services/library-filing.js'
 import { batchPlaceCounts, cloneRule } from '../services/clone-rule.js'
 import { batchLinkOnlyTargets } from '../services/complete-rows.js'
@@ -357,6 +359,7 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
   )
   const nodes: Record<string, SnapshotNode> = {}
   const options = formulaOptionsOfNumbers(numbersFromIndex(db))
+  const tagIcons = listTagIcons(db)
   for (const id of reached) {
     const [content, created, updated] = present(data.blocks.get(id))
     const kind = kindOf(data.blockKinds.get(id))
@@ -381,6 +384,9 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
       if (look.icon !== null) node.icon = look.icon
       if (look.cover !== null) node.cover = look.cover
     }
+    // With none of its own, its tags' (docs/plans/tag-icons.md): the phone draws the icon the node shows.
+    const fromTags = node.icon === undefined && tags !== undefined ? iconOfTags(tags, tagIcons) : undefined
+    if (fromTags !== undefined && takesLook(db, id)) node.icon = fromTags
     const held = (fieldsOf.get(id) ?? []).flatMap(f => {
       const values = f.values.flatMap(v => (v.ref === null ? [v.value] : reached.has(v.ref) ? [v.ref] : []))
       return values.length === 0 ? [] : [{ field: f.field, values }]

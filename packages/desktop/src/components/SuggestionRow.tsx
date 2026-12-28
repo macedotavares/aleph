@@ -87,7 +87,7 @@ function marked(title: string, query: string, near: readonly string[]): ReactNod
  */
 export const SuggestionRow = memo(function SuggestionRow({ title: named, id, content, aside, tags = [], ancestors = [], heldIn, highlight, near = [], value, detail, valueName }: SuggestionRowProps) {
   const shown = useShownText()
-  const icon = useNodeIcon(id)
+  const icon = useNodeIcon(id, tags)
   const title = id === undefined ? named : shown(id, named, content)
   const breadcrumb = detail ?? buildBreadcrumb(ancestors, heldIn, shown)
   const hasMeta = tags.length > 0 || breadcrumb.length > 0
