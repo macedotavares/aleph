@@ -8,6 +8,7 @@ import { chipPageId } from '../../lib/file-nodes.js'
 import { soleWebLink } from '../WebEmbed.js'
 import { forgetLinkPreview } from '../../lib/ipc.js'
 import { selectedTagTargets } from '../../lib/selected-tag-targets.js'
+import { menuPropertyTargets } from '../../lib/selection-rows.js'
 import { isImageFileName, isSchemaContainerKind, FAVORITES_BLOCK_ID, CODE_KIND } from '@aleph/shared'
 import { useWrapEntries } from '../../hooks/useWrapRows.js'
 import { useWebLinkMenu } from '../../hooks/useWebLinkMenu.js'
@@ -76,6 +77,9 @@ export function useRowMenu(
   // The blocks a batch from this menu acts on, when it was opened on a row
   // of a multi-selection (O3): the top-most selected rows.
   const [menuBatch, setMenuBatch] = useState<string[] | null>(null)
+  // The nodes the menu's Set property takes (#2143): every highlighted row's,
+  // which the batch's top-most rows are not.
+  const [propertyTargets, setPropertyTargets] = useState<string[] | null>(null)
   // A bullet hoist records where this row's text sits, so the title flies
   // in from this rendering and no other (`lib/hoist-morph.ts`): its editor,
   // or the pill a clone row rests as, which has none (your Inbox of
@@ -140,6 +144,7 @@ export function useRowMenu(
       setMenuMultiTagIds(selectedTagTargets(ctx.rows, rowKey, selectedIds))
       const batch = selectedIds.size > 1 && selectedIds.has(rowKey) ? (selectionActionsRef.current?.selectedBlockIds() ?? []) : []
       setMenuBatch(batch.length > 1 ? batch : null)
+      setPropertyTargets(menuPropertyTargets(ctx.rows, selectedIds, rowKey, readOnly))
     },
     [
       rowKey,
@@ -191,6 +196,7 @@ export function useRowMenu(
     at: menuPos,
     onClose: closeMenu,
     anchorRef: menuRowRef,
+    propertyTargets,
     blockId: item.block.id,
     ancestorIds,
     blockKind: isCodeKind ? CODE_KIND : (item.block.kind ?? null),

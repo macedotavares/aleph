@@ -86,12 +86,24 @@ const LIVE_NAME_ON_NODE =
   'AND (property_id IS NULL OR property_id NOT IN (SELECT block_id FROM trash)) ORDER BY property_id IS NULL LIMIT 1'
 
 /**
+ * Whether another field of `name`, loose or a live definition's, stands on
+ * `blockId` where `propertyId` has no row yet: a node holds one of a name, so
+ * `ensureFieldRow` would refuse the value. `propertyId` null: a definition
+ * not made yet.
+ */
+export function holdsAnotherByName(db: Database, blockId: string, propertyId: string | null, name: string): boolean {
+  if (propertyId !== null && statement(db, 'SELECT 1 FROM block_properties WHERE block_id = ? AND property_id = ?').get(blockId, propertyId) !== undefined) return false
+  return statement(db, LIVE_NAME_ON_NODE).get(blockId, name) !== undefined
+}
+
+/**
  * The field's stored row, created when it has none yet, and its id. A new
  * row takes the address's id, and the source the read would give it: `tag`
- * when a tag of the block binds the field, `adhoc` otherwise. A field that
- * gets a row is shown, so its hidden mark goes.
+ * when a tag of the block binds the field, `adhoc` otherwise, and a caller
+ * that knows it says so (`known`), sparing the tag graph's read for each of
+ * many rows. A field that gets a row is shown, so its hidden mark goes.
  */
-export function ensureFieldRow(db: Database, field: FieldAddress, now: number): string {
+export function ensureFieldRow(db: Database, field: FieldAddress, now: number, known?: 'tag' | 'adhoc'): string {
   if (statement(db, 'SELECT 1 FROM block_properties WHERE id = ?').get(field.id) !== undefined) return field.id
   if (field.propertyId === null) throw AppError.notFound(field.id)
   const rowOf = statement(db, 'SELECT id FROM block_properties WHERE block_id = ? AND property_id = ?', {
@@ -108,7 +120,7 @@ export function ensureFieldRow(db: Database, field: FieldAddress, now: number): 
   if (statement(db, LIVE_NAME_ON_NODE).get(field.blockId, name) !== undefined) {
     throw AppError.invalidInput(`Another property on this node is called "${name}".`)
   }
-  const source = isBoundOn(db, field.blockId, field.propertyId) ? 'tag' : 'adhoc'
+  const source = known ?? (isBoundOn(db, field.blockId, field.propertyId) ? 'tag' : 'adhoc')
   statement(
     db,
     'INSERT INTO block_properties (id, block_id, key, value, source, property_id, created_at, updated_at) ' +

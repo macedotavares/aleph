@@ -19,9 +19,13 @@ const matches = (label: string, query: string): boolean => query === '' || foldV
  * The values offered for `field` given what is typed: Yes and No for a
  * Boolean, the date the words read as for a Date, the options or the nodes
  * a field that keeps to a pick takes, and otherwise what is typed (a number
- * for a Number) then the values in use.
+ * for a Number) then the values in use. `propertyId` null is a property not
+ * made yet, which has no values in use.
  */
-export async function fieldValueItems(field: Pick<SelectionField, 'propertyId' | 'type' | 'valuesMode'>, query: string): Promise<FieldValueItem[]> {
+export async function fieldValueItems(
+  field: Pick<SelectionField, 'type' | 'valuesMode'> & { propertyId: string | null },
+  query: string,
+): Promise<FieldValueItem[]> {
   const q = query.trim()
   const { propertyId, type, valuesMode } = field
   if (type === 'boolean') {
@@ -36,7 +40,7 @@ export async function fieldValueItems(field: Pick<SelectionField, 'propertyId' |
     const value = formatDateValue(date)
     return [{ id: `date:${value}`, label: dateValueLabel(date), value, refBlockId: null }]
   }
-  if (keepsOnlyAPick(type, valuesMode)) {
+  if (propertyId !== null && keepsOnlyAPick(type, valuesMode)) {
     const options = await resolveOptions(propertyId, type, valuesMode)
     // A field of nodes with no source takes any node, found as it is typed.
     const blocks = options.length === 0 && picksNodes(type, valuesMode) ? await localDataService.searchBlocks(q) : options.map((o) => o.block)
@@ -46,7 +50,8 @@ export async function fieldValueItems(field: Pick<SelectionField, 'propertyId' |
   }
   const typed: FieldValueItem[] =
     q !== '' && (type !== 'number' || Number.isFinite(Number(q))) ? [{ id: `typed:${q}`, label: `“${q}”`, value: q, refBlockId: null }] : []
-  const used = (await loadPropertyValueEntries(propertyId, type, valuesMode))
+  const entries = propertyId === null ? [] : await loadPropertyValueEntries(propertyId, type, valuesMode)
+  const used = entries
     .filter((e) => matches(e.text, q) && foldValueText(e.text) !== foldValueText(q))
     .map((e) => ({ id: `used:${e.text}`, label: e.text, value: e.text, refBlockId: null }))
   return [...typed, ...used]

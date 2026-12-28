@@ -230,7 +230,7 @@ function commandOf(op: OutlineOp): Command {
       return drawnCommand(op)
     case 'field':
       // What it changed comes with the main process's answer.
-      return { kind: 'setFieldOnBlocks', request: op.request, receipt: { propertyId: op.request.propertyId, asked: 0, rows: [] } }
+      return { kind: 'setFieldOnBlocks', request: op.request, receipt: { propertyId: op.request.propertyId, asked: 0, rows: [], madeProperty: false } }
     case 'unwrap':
       return {
         kind: 'convertToClone',

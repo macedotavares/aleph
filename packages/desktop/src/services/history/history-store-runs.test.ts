@@ -237,12 +237,31 @@ describe('a note', () => {
 describe('a property set on a selection (backlog #112)', () => {
   it('is undone in one call from its receipt, and redone by setting it again', async () => {
     const request = { propertyId: 'due', blockIds: ['a', 'b', 'c'], value: '2026-12-20', refBlockId: null }
-    const set = { propertyId: 'due', asked: 3, rows: [{ blockId: 'a', valueId: 'v1', row: null, values: [], made: null, trashed: [] }] }
+    const set = {
+      propertyId: 'due',
+      asked: 3,
+      rows: [{ blockId: 'a', valueId: 'v1', hidden: false, row: null, values: [], made: null, trashed: [] }],
+      madeProperty: false,
+    }
     historyStore.record('set-field', [{ kind: 'setFieldOnBlocks', request, receipt: set }], 'a')
     await historyStore.undo()
     expect(called('undoSetFieldOnBlocks').map((c) => c.args[0])).toEqual([set])
     await historyStore.redo()
     expect(called('setFieldOnBlocks').map((c) => c.args[0])).toEqual([request])
+  })
+
+  it('a redo of a made property asks for the one it made', async () => {
+    const request = { propertyId: null, make: 'Season', blockIds: ['a'], value: 'autumn', refBlockId: null }
+    const set = {
+      propertyId: 'season',
+      asked: 1,
+      rows: [{ blockId: 'a', valueId: 'v1', hidden: false, row: null, values: [], made: null, trashed: [] }],
+      madeProperty: true,
+    }
+    historyStore.record('set-field', [{ kind: 'setFieldOnBlocks', request, receipt: set }], 'a')
+    await historyStore.undo()
+    await historyStore.redo()
+    expect(called('setFieldOnBlocks').map((c) => c.args[0])).toEqual([{ ...request, propertyId: 'season' }])
   })
 })
 
