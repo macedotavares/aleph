@@ -84,7 +84,7 @@ test('Bob accepts, adds the node to his outline, and History restores a version 
   })
 })
 
-test('a link that can edit, pasted alone on an empty row, brings the live node; in a sentence it stays a link', async () => {
+test('a link that can edit, pasted alone on an empty row, brings the live node; in a sentence it is a link to it', async () => {
   await withPeople(2, async (alice, bob) => {
     await openTo(alice, FERMENT, 'link-edit')
     const link = await linkTo(alice, FERMENT)
@@ -100,8 +100,8 @@ test('a link that can edit, pasted alone on an empty row, brings the live node; 
     await section(bob, 'Notebook')
     await typeAfter(bob, 'Recipes to try', ' from ')
     await paste(bob, link)
-    // In a sentence the link stays a link, and reads as whose node it is.
-    await expect(words(bob, 'Recipes to try')).toContainText('from @alice’s node')
+    // In a sentence it is a link to the node Bob has by now, by its name.
+    await expect(words(bob, 'Recipes to try')).toContainText('from Notes on fermentation')
   })
 })
 

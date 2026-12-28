@@ -23,7 +23,6 @@ import { asSharing } from '../services/shared-guard.js'
 import { labelsOf } from './projection.js'
 import type { LiveNode } from './node.js'
 import { linkOf, resetLink } from './node-duties.js'
-import { publicNodesOf } from './following.js'
 import { grant, leave, remove, setRole } from './network.js'
 import type { People } from './people.js'
 import { sayHere } from './accepted.js'
@@ -88,7 +87,7 @@ async function aboutPerson(people: People, you: PublicKeyHex | null, action: Per
   if (action.do === 'find') return people.find(action.typed, you)
   if (action.do === 'public') {
     const reading = people.reading(action.person)
-    const nodes = reading === null ? null : await publicNodesOf(reading.client, action.person, reading.seen)
+    const nodes = reading === null ? null : await people.lists.of(reading.client, action.person, reading.seen)
     return nodes === null ? failed('unreachable') : { ok: true, nodes }
   }
   if (action.do === 'unblock') people.note(action.person, { blocked: false })

@@ -179,6 +179,18 @@ describe('what every answer carries', () => {
     }
   })
 
+  it('304 with no body to a reader whose copy of a read still holds, and the read to any other', async () => {
+    const first = await call('/v1/instance')
+    const tag = first.headers.get('etag') ?? ''
+    expect(tag).toMatch(/^"[\w-]{43}"$/u)
+    const again = await call('/v1/instance', { headers: { 'if-none-match': tag } })
+    expect([again.status, await again.text(), again.headers.get('etag')]).toEqual([304, '', tag])
+    expect(shared(again.headers)).toEqual(SHARED)
+    const other = await call('/v1/instance', { headers: { 'if-none-match': '"older"' } })
+    expect([other.status, await other.json()]).toEqual([200, await first.json()])
+    expect((await post('{}')).headers.get('etag')).toBeNull()
+  })
+
   it('`no-cache` on a read that succeeds, and `no-store` on everything else', async () => {
     const cache = async (path: string, init?: RequestInit) => {
       const response = await call(path, init)

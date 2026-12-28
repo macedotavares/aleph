@@ -7,6 +7,7 @@ import { checkSignedProfile } from '@aleph/identity'
 import { DOMAIN, HANDLE_NAME, type NetworkFailure, type NetworkPerson, type PublicKeyHex, type SignedProfile } from '@aleph/shared'
 import { clientFor } from '../published/client.js'
 import { readJson, writeJson } from '../identity/store.js'
+import { PublicLists } from './following.js'
 import type { RelayEvent } from './relay-client.js'
 
 /** A person as `people.json` keeps them. */
@@ -52,6 +53,9 @@ export class People {
   private readonly asked = new Set<PublicKeyHex>()
   /** The card each person's instance answered with in this run. */
   private readonly cards = new Map<PublicKeyHex, SignedProfile>()
+
+  /** What each followed person made public, as last read. */
+  readonly lists = new PublicLists()
 
   /** What the people blocked shared meanwhile, by room. */
   private readonly turnedAway = new Map<string, Granted>()

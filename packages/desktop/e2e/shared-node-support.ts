@@ -295,6 +295,7 @@ export async function askToJoin(page: Page, link: string, name: string | null): 
 /** The Join window opened and filled in, its Open not yet pressed (the budgets' "join a shared node" presses it). */
 export async function fillJoin(page: Page, link: string, name: string | null): Promise<void> {
   await page.locator('.sidebar-item', { hasText: 'Network' }).first().click()
+  await expect(page.locator('.network-view')).toBeVisible()
   await paste({ page }, link)
   await expect(dialogOf(page).locator('.confirm-title')).toHaveText('Open a shared node?')
   if (name !== null) await dialogOf(page).getByLabel('Your name, as others see it').fill(name)
