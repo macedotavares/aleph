@@ -11,6 +11,7 @@ import { LIST_FIRST_WINDOW, FIELDS_KIND, type Block, type BlockWithPlacement, nu
 import { isDrawnTemplate } from '../../lib/tag-slots.js'
 import { AddBlockRow } from '../AddBlockRow.js'
 import { typeHeldKeysInto } from '../../lib/held-keys.js'
+import { useAddLastRow } from '../../hooks/useAddLastRow.js'
 import type { OutlineItemProps } from './row-shared'
 import type { useRowShape } from './useRowShape'
 import type { useRowStructure } from './useRowStructure'
@@ -77,6 +78,10 @@ export function useRowChildren(
     () => (moreChildren > 0 ? () => wantChildren(0, childrenLength - 1, [[0, Number.MAX_SAFE_INTEGER]]) : null),
     [moreChildren, childrenLength, wantChildren],
   )
+  // A grid of cards ends in the + a page of them ends in (backlog #1698): Enter in this row was the one way to add a card.
+  // A list held in part ends in Show more instead, where a card made last would stand out of sight.
+  const endsInAdd =
+    childListLayout?.layout === 'cards' && hasChildren && !collapsed && !isSearchKind && !readOnly && moreChildren === 0 && props.belowSlotAppend == null
   const showMore =
     moreChildren > 0 ? (
       <ShowMoreRows
@@ -111,7 +116,7 @@ export function useRowChildren(
     listedChildren,
     showMore,
     tabs,
-    afterRows: rowsAfter(props, fromShape, fromStructure, Row),
+    afterRows: rowsAfter(props, fromShape, fromStructure, Row) ?? (endsInAdd ? <AddCardRow parentId={item.block.id} /> : null),
     taskCountLabel,
     valuesArrive,
     valuesKeys,
@@ -186,6 +191,11 @@ function useRowTabs(block: Block, listed: BlockWithPlacement[], canAdd: boolean)
   const { layout, chosen, tabs } = useNodeTabs(block, block.id, listed, canAdd)
   const all = viewEntries(listed)
   return { layout, tabs, entries: tabs === null ? all : all.filter((e) => e.kind === 'row' && e.item === chosen) }
+}
+
+/** The + row under a row's grid of cards. */
+function AddCardRow({ parentId }: { parentId: string }) {
+  return <AddBlockRow onAdd={useAddLastRow(parentId)} makesRow />
 }
 
 interface TagSlotAddRowProps {
