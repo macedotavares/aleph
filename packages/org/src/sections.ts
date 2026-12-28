@@ -100,6 +100,18 @@ export function scanSections(text: string): Sections {
 }
 
 /**
+ * The `:ID:` after the first `:PROPERTIES:` line of `top`, or null. Each line
+ * is read once, so a run of blank ones costs its length (#2029).
+ */
+function idOfDrawer(top: string): string | null {
+  const open = /^:PROPERTIES:\n/mu.exec(top)
+  if (open === null) return null
+  const id = /(?:[^\n]*\n)*?[^\S\n]*:ID:\s+(\S+)\s*\n/uy
+  id.lastIndex = open.index + open[0].length
+  return id.exec(top)?.[1] ?? null
+}
+
+/**
  * One of the folder's files (EA12a, ./folder.ts) scanned as `scanSections`
  * scans the one text: the node its top's drawer names (`node`) owns the
  * top's lines and the file's level-1 headings. A file with no such drawer, a
@@ -109,12 +121,12 @@ export function scanFile(text: string, parent: string): { sections: Sections; no
   const at = text.search(/^\*+(?: |[^\S\n]*$)/mu)
   const top = at === -1 ? text : text.slice(0, at)
   const body = at === -1 ? '' : text.slice(at)
-  const drawer = /^:PROPERTIES:\n(?:.*\n)*?\s*:ID:\s+(\S+)\s*\n/mu.exec(top)
-  const node = drawer?.[1] ?? parent
+  const drawn = idOfDrawer(top)
+  const node = drawn ?? parent
   const scan = scanSections(body)
   const kids = scan.byId.get(FILE_ROOT)?.children ?? []
   scan.byId.delete(FILE_ROOT)
-  scan.byId.set(node, { own: drawer === null ? '' : top, children: kids })
+  scan.byId.set(node, { own: drawn === null ? '' : top, children: kids })
   for (const [id, parents] of scan.places) scan.places.set(id, parents.map(p => (p === FILE_ROOT ? node : p)))
   return { sections: scan, node }
 }
