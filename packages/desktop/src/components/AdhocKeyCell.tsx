@@ -5,14 +5,22 @@ import { useCollapseContext } from '../contexts/CollapseContext.js'
 import { recordAddToTagFields, recordPromoteAdhocKey } from '../services/history/index.js'
 import { ContextMenu } from './ContextMenu.js'
 import { MenuEntry } from './MenuEntry.js'
+import { BlockBullet } from './BlockBullet.js'
+import { BlockRowShell } from './BlockRowShell.js'
+
+function noop(): void {
+  /* the bullet takes no press */
+}
 
 /**
  * The key cell of an ad-hoc property: a drawer key no definition backs.
  *
  * A documented exception to CLAUDE.md §10. Every other key cell renders the
  * property's definition through `OutlineItem`, the row primitive; an ad-hoc
- * key has no block to render. It is the key's text, a right-click menu to
- * take it off the block, give it a definition, or add it to one of the block's tags.
+ * key has no block to render. It draws through the row's layout shell with an
+ * inert bullet, so its name carries one as every property's does, with a
+ * right-click menu to take it off the block, give it a definition, or add it
+ * to one of the block's tags.
  * docs/plans/tag-property-creation.md, flows F5 and F6.
  */
 export function AdhocKeyCell({
@@ -30,7 +38,7 @@ export function AdhocKeyCell({
 }) {
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
   const [selected, setSelected] = useState(false)
-  const rowRef = useRef<HTMLSpanElement>(null)
+  const rowRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!selected) return
     const onKey = (e: KeyboardEvent) => {
@@ -66,15 +74,23 @@ export function AdhocKeyCell({
   }, [keyName, ensureExpanded, settingsKey])
 
   return (
-    <span ref={rowRef} className="property-table-key-adhoc" onContextMenu={open}>
-      <span
-        className="property-table-key-name"
-        data-selected={selected ? '' : undefined}
-        // The name takes a click as a selection; Backspace or Delete then takes the field off (as on a defined property's name).
-        onMouseDown={(e) => { e.stopPropagation(); setSelected(true) }}
-      >
-        {formatPropertyName(keyName)}
-      </span>
+    <div ref={rowRef} className="property-table-key-adhoc" onContextMenu={open}>
+      <BlockRowShell
+        // The bullet every property name carries; the key has no block, so it takes no press.
+        bullet={<BlockBullet inert glyph="dot" hasHiddenContent={false} collapsed={false} onToggleCollapse={noop} onHoist={noop} />}
+        content={
+          <div className="block-editor-input">
+            <span
+              className="property-table-key-name"
+              data-selected={selected ? '' : undefined}
+              // The name takes a click as a selection; Backspace or Delete then takes the field off (as on a defined property's name).
+              onMouseDown={(e) => { e.stopPropagation(); setSelected(true) }}
+            >
+              {formatPropertyName(keyName)}
+            </span>
+          </div>
+        }
+      />
       {menu && (
         <ContextMenu x={menu.x} y={menu.y} onClose={() => { setMenu(null) }} className="block-context-menu">
           <MenuEntry
@@ -100,6 +116,6 @@ export function AdhocKeyCell({
           ))}
         </ContextMenu>
       )}
-    </span>
+    </div>
   )
 }

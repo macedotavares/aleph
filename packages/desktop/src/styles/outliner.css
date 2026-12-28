@@ -6254,8 +6254,8 @@ span.file-chip-thumb {
   border-radius: 3px;
 }
 .property-table-key-adhoc {
-  display: inline-flex;
-  align-items: baseline;
+  flex: 1;
+  min-width: 0;
 }
 
 /* After the field's name (your answer, 2026-10-28), centred on the row's

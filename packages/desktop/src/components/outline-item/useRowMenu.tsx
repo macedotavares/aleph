@@ -1,5 +1,6 @@
 // The row's context menu.
 // Split out of OutlineItem.tsx (code health, CH3 step 4): the code is moved as it was.
+import { atSharedHome } from '../../lib/place-shared.js'
 import { useCallback, useRef, useState } from 'react'
 import { recordMorphOrigin } from '../../lib/hoist-morph.js'
 import { openingRow } from '../../hooks/useDrawnTemplate.js'
@@ -282,7 +283,8 @@ export function useRowMenu(
     menuBase,
     menuBatch,
     menuMultiTagIds,
-    movablePlacement,
+    // With me's row is no place in a tree, and Move to… still places it (`lib/place-shared.ts`).
+    movablePlacement: movablePlacement ?? (decoration.draggable && atSharedHome(item.placement?.parentId) ? item.placement : null),
     previewSwitchOf,
     switchPreviewOf,
   }

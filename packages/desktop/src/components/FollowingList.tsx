@@ -13,16 +13,16 @@ import type { Followed } from '../hooks/useFollowing.js'
 import { placePublic } from '../hooks/useFollowing.js'
 import type { NetworkPage } from '../hooks/useNetwork.js'
 import { arrange, type FollowedNode, type FollowingView } from '../lib/following-view.js'
-import { failureWords, FOLLOWING_WORDS, fullHandle, HANDLE_PLACEHOLDER, PLACE_WORDS, personName, releasedAgo } from '../lib/network-words.js'
+import { failureWords, FOLLOWING_WORDS, fullHandle, HANDLE_PLACEHOLDER, personName, releasedAgo } from '../lib/network-words.js'
 import { shareIpc } from '../lib/shared-ipc.js'
 import { Button } from './buttons/Button.js'
 import { TextInput } from './buttons/TextInput.js'
-import { ContextMenu } from './ContextMenu.js'
 import { EmptyState } from './EmptyState.js'
 import { Icon } from './Icon.js'
 import { OutlineItem } from './OutlineItem.js'
 import { OutlinerShell } from './outliner/OutlinerShell.js'
 import { PersonLine } from './PersonLine.js'
+import { PublicNodeMenu } from './PublicNode.js'
 import { MoveToPicker } from './picker/MoveToPicker.js'
 import { RemoteRows } from './RemoteRows.js'
 
@@ -76,51 +76,39 @@ function FollowedRow({ row, named, read, unfollow }: RowProps) {
         <span>{gone ? FOLLOWING_WORDS.gone : releasedAgo(Date.parse(at), now())}</span>
       </span>
       {menu !== null && (
-        <ContextMenu
-          x={menu.x}
-          y={menu.y}
-          className="app-menu"
+        <PublicNodeMenu
+          at={menu}
+          disabled={name === null || gone}
           onClose={() => {
             setMenu(null)
           }}
+          onMoveTo={() => {
+            setPlacing(true)
+          }}
         >
-          <div role="menu">
-            <button
-              type="button"
-              role="menuitem"
-              className="app-menu-item"
-              disabled={name === null || gone}
-              onClick={act(() => {
-                setPlacing(true)
-              })}
-            >
-              {PLACE_WORDS.button}
+          {mark !== null && (
+            <button type="button" role="menuitem" className="app-menu-item" onClick={act(opened)}>
+              {FOLLOWING_WORDS.read}
             </button>
-            {mark !== null && (
-              <button type="button" role="menuitem" className="app-menu-item" onClick={act(opened)}>
-                {FOLLOWING_WORDS.read}
-              </button>
-            )}
-            <div className="app-menu-separator" role="separator" />
-            <button
-              type="button"
-              role="menuitem"
-              className="app-menu-item"
-              onClick={act(() => {
-                unfollow(person)
-              })}
-            >
-              Unfollow {personName(person)}
-            </button>
-          </div>
-        </ContextMenu>
+          )}
+          <div className="app-menu-separator" role="separator" />
+          <button
+            type="button"
+            role="menuitem"
+            className="app-menu-item"
+            onClick={act(() => {
+              unfollow(person)
+            })}
+          >
+            Unfollow {personName(person)}
+          </button>
+        </PublicNodeMenu>
       )}
       {placing && (
         <MoveToPicker
           anchorEl={facts}
           blockIds={NO_PATH}
           parentId={null}
-          placeholder={PLACE_WORDS.field}
           onMove={(under) => void placePublic(reference, name ?? '', under)}
           onClose={() => {
             setPlacing(false)

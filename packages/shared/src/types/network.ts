@@ -51,7 +51,8 @@ export type NetworkAction =
   | { do: 'unblock'; person: PublicKeyHex }
   | { do: 'leave'; node: string }
   | { do: 'forget'; node: string }
-  | { do: 'place'; node: string; under: string }
+  /** At `position` among the rows of `under`, or else last. */
+  | { do: 'place'; node: string; under: string; position?: string }
   | { do: 'copy'; node: string; under: string }
   /** The nodes inside it that don't go with it: a row that lives elsewhere, as one with a tag does. */
   | { do: 'apart'; node: string }

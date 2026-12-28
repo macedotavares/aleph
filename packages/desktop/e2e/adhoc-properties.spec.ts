@@ -42,6 +42,8 @@ test.describe('an ad-hoc key in a block’s properties', () => {
     const { page } = ws
     try {
       await openProperties(page)
+      // A name carries a bullet, as a defined property's does.
+      await expect(page.locator('.property-table-key-adhoc .outline-item-bullet')).toHaveCount(1)
       // The key carries no "ad hoc" word since 2026-12-20: a field is a field, whether or not a tag brought it.
       await page.locator('.property-table-key-adhoc', { hasText: 'Mood' }).click({ button: 'right' })
       await menuItem(page, 'Turn into property').click()

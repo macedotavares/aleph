@@ -6,7 +6,8 @@
 // A prototype (board note 2152): its words and its look are placeholders.
 
 import { useState, type ReactNode } from 'react'
-import { now, type NetworkPerson, type SharedNodeDetails } from '@aleph/shared'
+import { SHARED_BLOCK_ID } from '@aleph/org'
+import { now, type NetworkPerson, type PublishedEntry, type SharedNodeDetails } from '@aleph/shared'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { useFollowed } from '../hooks/useFollowing.js'
 import { useNetwork, useReleasePlan, type NetworkPage } from '../hooks/useNetwork.js'
@@ -15,7 +16,7 @@ import { usePublishedList } from '../hooks/usePublishedList.js'
 import { useTitleMenuAt } from '../hooks/useTitleMenuAt.js'
 import { useProvideActions } from '../lib/action-registry.js'
 import { isResting, keepView, keptView } from '../lib/following-view.js'
-import { audienceLine, FOLLOWING_WORDS, fullHandle, personName, publicLine, readersHave, sharedBy } from '../lib/network-words.js'
+import { FOLLOWING_WORDS, fullHandle, personName, readersHave, sharedBy } from '../lib/network-words.js'
 import '../styles/network.css'
 import { Button } from './buttons/Button.js'
 import { SegmentedControl } from './buttons/SegmentedControl.js'
@@ -24,6 +25,8 @@ import { EmptyState } from './EmptyState.js'
 import { FollowingList } from './FollowingList.js'
 import { FollowingOptions } from './FollowingOptions.js'
 import { Icon } from './Icon.js'
+import { NetworkRows } from './NetworkRows.js'
+import { OutlinerShell } from './outliner/OutlinerShell.js'
 import { PersonLine } from './PersonLine.js'
 import { ShareButton, SharedNodeActions } from './SharedNodeActions.js'
 import { UnlockLine } from './UnlockLine.js'
@@ -105,42 +108,23 @@ function Blocked({ page }: { page: NetworkPage }) {
   )
 }
 
-/** Whether readers of a public node have what it reads now (rule 21). */
+/** Whether readers of a node have what it reads now (rule 21); nothing for a node without readers. */
 function ReadersHave({ node }: { node: string }) {
-  const words = readersHave(useReleasePlan(node)?.state)
-  return words === null ? null : <> · {words}</>
+  const plan = useReleasePlan(node)
+  const words = readersHave(plan?.state)
+  return words === null ? null : <span className="network-about">{words}</span>
 }
 
-function NodeRow({
-  node,
-  about,
-  readers = false,
-  onOpen,
-  children,
-}: {
-  node: Pick<SharedNodeDetails, 'node' | 'title'>
-  about: string
-  readers?: boolean
-  onOpen: (node: string) => void
-  children?: ReactNode
-}) {
+/** By me's row: whether readers have the latest changes, and Share…, which says who has the node. */
+function ByMeEnd({ node, held, state }: { node: string; held: SharedNodeDetails | undefined; state: PublishedEntry['state'] | undefined }) {
+  const released = held?.released
   return (
-    <li className="network-row">
-      <button
-        type="button"
-        className="picker-item network-open"
-        onClick={() => {
-          onOpen(node.node)
-        }}
-      >
-        <span className="network-title">{node.title === '' ? 'Untitled' : node.title}</span>
-        <span className="network-about">
-          {about}
-          {readers && <ReadersHave node={node.node} />}
-        </span>
-      </button>
-      {children}
-    </li>
+    <>
+      {held === undefined && state !== undefined && <span className="network-about">{readersHave(state)}</span>}
+      {released !== undefined && <span className="network-about">{readersHave(released.changed === 0 ? 'in-step' : 'changed')}</span>}
+      {held?.audience === 'everyone' && released === undefined && <ReadersHave node={node} />}
+      <ShareButton node={node} />
+    </>
   )
 }
 
@@ -149,38 +133,40 @@ function Shared({ page, onOpen }: { page: NetworkPage; onOpen: (node: string) =>
   // A node with readers and nobody else in it is an ordinary node, which publishing alone knows of.
   const publicOnly = (list?.entries ?? []).filter(({ root }) => !page.byMe.some(({ node }) => node === root))
   return (
-    <>
+    <OutlinerShell collapseStorageKey="network" defaultCollapsed hoistedBlockId={SHARED_BLOCK_ID} className="outliner network-outline">
       <Requests page={page} onOpen={onOpen} />
       <WaitingLinks />
       <Group title="With me">
         {page.withMe.length === 0 && (
           <EmptyState size="list">Nodes people share with you show here. Were you sent a link? Paste it here, or on an empty row.</EmptyState>
         )}
-        <ul className="network-list">
-          {page.withMe.map((node) => (
-            <NodeRow key={node.node} node={node} about={sharedBy(node, now())} onOpen={onOpen}>
-              <SharedNodeActions node={node} act={page.act} />
-            </NodeRow>
-          ))}
-        </ul>
+        <NetworkRows
+          nodes={page.withMe.map(({ node }) => node)}
+          onOpen={onOpen}
+          draggable
+          end={(id) => {
+            const node = page.withMe.find((one) => one.node === id)
+            return (
+              node !== undefined && (
+                <>
+                  <span className="network-about">{sharedBy(node, now())}</span>
+                  <SharedNodeActions node={node} act={page.act} />
+                </>
+              )
+            )
+          }}
+        />
       </Group>
       <Group title="By me">
         {page.byMe.length + publicOnly.length === 0 && <EmptyState size="list">Nodes you share show here. Right-click a node and choose Share…</EmptyState>}
-        <ul className="network-list">
-          {page.byMe.map((node) => (
-            <NodeRow key={node.node} node={node} about={audienceLine(node)} readers={node.audience === 'everyone'} onOpen={onOpen}>
-              <SharedNodeActions node={node} act={page.act} />
-            </NodeRow>
-          ))}
-          {publicOnly.map(({ root, title, state }) => (
-            <NodeRow key={root} node={{ node: root, title }} about={publicLine(state)} onOpen={onOpen}>
-              <ShareButton node={root} />
-            </NodeRow>
-          ))}
-        </ul>
+        <NetworkRows
+          nodes={[...page.byMe.map(({ node }) => node), ...publicOnly.map(({ root }) => root)]}
+          onOpen={onOpen}
+          end={(node) => <ByMeEnd node={node} held={page.byMe.find((one) => one.node === node)} state={publicOnly.find(({ root }) => root === node)?.state} />}
+        />
       </Group>
       <Blocked page={page} />
-    </>
+    </OutlinerShell>
   )
 }
 

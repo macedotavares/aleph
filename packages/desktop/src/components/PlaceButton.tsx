@@ -1,6 +1,6 @@
 // A button that asks where in the outline something goes, with the picker of
-// Move to… (docs/plans/network.md): a node someone shared, a copy of one, and
-// a node someone made public are each put where the person picks.
+// Move to… (docs/plans/network.md): a copy of a node no longer shared is put
+// where the person picks.
 
 import { useState } from 'react'
 import { Button } from './buttons/Button.js'

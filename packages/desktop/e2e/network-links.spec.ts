@@ -7,12 +7,28 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { act, button, dialog, emptyRow, linkTo, openTo, paste, row, section, shareWith, typeAfter, view, WALKS, withPeople, words } from './network-acts.js'
+import {
+  act,
+  button,
+  dialog,
+  emptyRow,
+  linkTo,
+  openListed,
+  openTo,
+  paste,
+  row,
+  section,
+  shareWith,
+  typeAfter,
+  view,
+  WALKS,
+  withPeople,
+  words,
+} from './network-acts.js'
 import { FERMENT, type Person } from './network-support.js'
 
 async function openNode(person: Person): Promise<void> {
-  await section(person, 'Network')
-  await person.page.locator('.network-open', { hasText: 'Notes on fermentation' }).first().click()
+  await openListed(person, 'Notes on fermentation')
   await expect(row(person, 'Salt')).toBeVisible()
 }
 

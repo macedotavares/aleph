@@ -20,6 +20,7 @@ import { FileDropOverlay, useFileDrop } from './useFileDrop.js'
 import { usePageEnds } from './usePageEnds.js'
 import { useQuickLook } from './useQuickLook.js'
 import { RowsToolbar } from './RowsToolbar.js'
+import { atSharedHome } from '../../lib/place-shared.js'
 import { freezeOutline } from '../../lib/freeze-outline.js'
 
 // Shared shell for top-level outline-style views. Bundles the provider
@@ -201,7 +202,7 @@ function ShellCanvasWithDnD({
   useRepeatLast(containerRef)
   useFocusKeeper(containerRef, hoistedBlockId)
   const dndOverlay = useOutlinerDnD({ containerRef, hoistedBlockId })
-  const fileDrop = useFileDrop({ containerRef, hoistedBlockId })
+  const fileDrop = useFileDrop({ containerRef, hoistedBlockId: atSharedHome(hoistedBlockId) ? null : hoistedBlockId })
   const quickLook = useQuickLook()
   usePageEnds(containerRef)
 

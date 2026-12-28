@@ -13,7 +13,7 @@ Showing 50 of 1295, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 292 files
 - `now` (function) packages/shared/src/clock.ts, 145 files
-- `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 116 files
+- `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 117 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 97 files
 - `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 88 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 88 files
@@ -78,7 +78,7 @@ Showing 7 of 7, most imported first.
 
 Showing 40 of 147, most imported first.
 
-- `SHARED_BLOCK_ID` (const) packages/org/src/types.ts, 26 files
+- `SHARED_BLOCK_ID` (const) packages/org/src/types.ts, 29 files
 - `flattenOrgLabel` (const) packages/org/src/links.ts, 22 files
 - `namedByLayout` (function) packages/org/src/folder.ts, 12 files
 - `HOME_FILE` (const) packages/org/src/folder.ts, 11 files
@@ -281,17 +281,17 @@ Showing 60 of 2506, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2664, most imported first.
+Showing 60 of 2670, most imported first.
 
-- `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 162 files
+- `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 164 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 77 files
 - `Icon` (function) packages/desktop/src/components/Icon.tsx, 64 files
 - `useDataVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 55 files
 - `historyStore` (const) packages/desktop/src/services/history/history-store.ts, 54 files
 - `useOutlinerContext` (function) packages/desktop/src/contexts/OutlinerContext.tsx, 45 files
 - `useNavigationContext` (function) packages/desktop/src/contexts/NavigationContext.tsx, 41 files
+- `useTopicVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 35 files
 - `showToast` (function) packages/desktop/src/lib/toast.ts, 34 files
-- `useTopicVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 34 files
 - `useShownCheck` (const) packages/desktop/src/lib/shown-check.ts, 29 files
 - `serializeEditorDOM` (function) packages/desktop/src/lib/editor-dom.ts, 26 files
 - `useBlock` (function) packages/desktop/src/hooks/useBlock.ts, 26 files
@@ -299,9 +299,9 @@ Showing 60 of 2664, most imported first.
 - `RANK` (const) packages/desktop/src/lib/visible-rows.ts, 21 files
 - `ConfirmDialog` (function) packages/desktop/src/components/ConfirmDialog.tsx, 20 files
 - `ringRowBell` (function) packages/desktop/src/lib/row-bell.ts, 20 files
+- `OutlineItem` (const) packages/desktop/src/components/OutlineItem.tsx, 19 files
 - `useCollapseContext` (function) packages/desktop/src/contexts/CollapseContext.tsx, 19 files
 - `EmptyState` (function) packages/desktop/src/components/EmptyState.tsx, 18 files
-- `OutlineItem` (const) packages/desktop/src/components/OutlineItem.tsx, 18 files
 - `SettingsRow` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 18 files
 - `isModKey` (function) packages/desktop/src/lib/keys.ts, 18 files
 - `setEditorContent` (function) packages/desktop/src/lib/editor-dom.ts, 18 files
@@ -314,11 +314,11 @@ Showing 60 of 2664, most imported first.
 - `DataVersionContext` (const) packages/desktop/src/contexts/DataVersion.tsx, 15 files
 - `getCursorOffset` (function) packages/desktop/src/lib/editor-dom.ts, 15 files
 - `useHoldReveal` (function) packages/desktop/src/contexts/RevealGate.tsx, 15 files
+- `useShowBlocks` (function) packages/desktop/src/contexts/DataVersion.tsx, 15 files
 - `windowSharedNodes` (function) packages/desktop/src/services/shared-nodes.ts, 15 files
 - `OutlineItemProps` (interface) packages/desktop/src/components/outline-item/row-shared.tsx, 14 files
 - `SettingsPage` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 14 files
 - `historyScope` (function) packages/desktop/src/lib/history-scope.ts, 14 files
-- `useShowBlocks` (function) packages/desktop/src/contexts/DataVersion.tsx, 14 files
 - `GraphRun` (type) packages/desktop/src/components/graph-view/run.ts, 13 files
 - `MOTION` (const) packages/desktop/src/lib/motion.ts, 13 files
 - `AppView` (type) packages/desktop/src/contexts/NavigationContext.tsx, 12 files
@@ -335,11 +335,11 @@ Showing 60 of 2664, most imported first.
 - `PROPERTY_DEFINITIONS_TOPIC` (const) packages/desktop/src/services/data-version-bridge.ts, 11 files
 - `SETTINGS` (const) packages/desktop/src/lib/settings-catalog.ts, 11 files
 - `invoke` (function) packages/desktop/src/lib/ipc.ts, 11 files
+- `useChildren` (function) packages/desktop/src/hooks/useChildren.ts, 11 files
 - `useProvideActions` (function) packages/desktop/src/lib/action-registry.ts, 11 files
 - `useSelectionContext` (function) packages/desktop/src/contexts/SelectionContext.tsx, 11 files
 - `GraphShape` (interface) packages/desktop/src/lib/held-graph.ts, 10 files
+- `OutlinerShell` (function) packages/desktop/src/components/outliner/OutlinerShell.tsx, 10 files
 - `RowsModel` (class) packages/desktop/src/lib/visible-rows.ts, 10 files
 - `SegmentedControl` (function) packages/desktop/src/components/buttons/SegmentedControl.tsx, 10 files
 - `TagChip` (function) packages/desktop/src/components/TagChip.tsx, 10 files
-- `publishedCalls` (const) packages/desktop/src/hooks/usePublished.ts, 10 files
-- `tagTintVar` (function) packages/desktop/src/lib/tag-tint.ts, 10 files
