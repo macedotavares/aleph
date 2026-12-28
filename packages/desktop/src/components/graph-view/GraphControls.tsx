@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { rankByWords } from '@aleph/shared'
+import type { SearchHidden } from '../../hooks/useGraphFind.js'
 import type { GraphLineFilterState } from '../../hooks/useGraphLineFilter.js'
 import type { GraphSettings } from '../../hooks/useGraphSettings.js'
 import type { LocalGraph } from '../../hooks/useLocalGraph.js'
 import { LOCAL_DEPTHS, type LocalDepth, type LocalShape } from '../../lib/graph-local.js'
+import { whyHidden } from '../../lib/graph-switches.js'
 import { TUNING_SLIDERS } from '../../lib/graph-tuning.js'
 import { Button } from '../buttons/Button.js'
 import { SegmentedControl } from '../buttons/SegmentedControl.js'
@@ -19,7 +21,7 @@ interface GraphControlsProps {
   lineFilter: GraphLineFilterState
   localGraph: LocalGraph
   local: LocalShape | null
-  searchHidden: { slots: number[]; switches: string[] } | null
+  searchHidden: SearchHidden | null
   hiddenLabel: string | null
   handleZoomToFit: () => void
 }
@@ -50,7 +52,7 @@ export function GraphControls({ settings, lineFilter, localGraph, local, searchH
               onChange={(e) => setSearchQuery(e.target.value)}
             />
           </div>
-          {searchHidden !== null && (
+          {searchHidden?.unticked != null && (
             <div className="graph-search-hidden">
               {searchHidden.slots.length === 1 ? (
                 <>
@@ -59,7 +61,7 @@ export function GraphControls({ settings, lineFilter, localGraph, local, searchH
               ) : (
                 `${searchHidden.slots.length} matches are hidden`
               )}
-              {`: ${searchHidden.switches.join(' and ')} ${searchHidden.switches.length === 1 ? 'is' : 'are'} off`}
+              {`: ${whyHidden(searchHidden.switches, searchHidden.unticked, searchHidden.slots.length)}`}
             </div>
           )}
           <label className="graph-control-row">

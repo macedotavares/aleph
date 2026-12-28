@@ -19,18 +19,21 @@ const ITEM = 'ef000000-0000-4000-a000-000000000003'
 const TODO = 'ef000000-0000-4000-a000-000000000004'
 const CALL = 'ef000000-0000-4000-a000-000000000005'
 const BEA = 'ef000000-0000-4000-a000-000000000006'
+const RUI = 'ef000000-0000-4000-a000-000000000007'
 const def = (n: number) => `ef000000-0000-4000-a000-0000000001${String(n).padStart(2, '0')}`
 
 // Bea, untagged, is the call's owner, and the call's text links to her too;
-// Todo, the Status option the thing picked, has no line but its field's.
+// Todo, the Status option the thing picked, and Rui, the film's helper, have
+// no line but their field's.
 const ORG = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** Ana  :person:
 ${drawer(ANA)}*** In the Mood for Love  :film:
-${drawer(FILM, `:director: Directed by [[id:${ANA}][Ana]]\n`)}*** Fix the thing  :task:
+${drawer(FILM, `:director: Directed by [[id:${ANA}][Ana]]\n:helper: [[id:${RUI}][Rui]]\n`)}*** Fix the thing  :task:
 ${drawer(ITEM, `:commit: 4539f4ee\n:status: [[id:${TODO}][Todo]]\n`)}*** Call [[id:${BEA}][Bea]] back  :task:
 ${drawer(CALL, `:owner: [[id:${BEA}][Bea]]\n`)}*** Bea
-${drawer(BEA)}** Tags
+${drawer(BEA)}*** Rui
+${drawer(RUI)}** Tags
 ${drawer('00000000-0000-0000-0000-000000000004')}*** person
 *** film
 *** task
@@ -41,7 +44,8 @@ ${drawer(def(2), ':TYPE: free\n')}*** status
 ${drawer(def(3), ':TYPE: free\n:VALUES: fixed\n')}**** Options
 ${drawer(def(4), ':KIND: options\n')}***** Todo
 ${drawer(TODO)}*** owner
-${drawer(def(5), ':TYPE: free\n')}`
+${drawer(def(5), ':TYPE: free\n')}*** helper
+${drawer(def(6), ':TYPE: free\n')}`
 
 const switchRow = (page: Page, label: string) => page.locator('.graph-control-row', { hasText: label })
 const shown = (page: Page, id: string) => expect.poll(async () => !(await graphNode(page, id)).hidden)
@@ -60,7 +64,7 @@ test("a field's values draw no node, and an option shows as the graph opens, wit
     const scene = await waitForGraph(page)
     // The rows, their tags, Bea and the option: "4539f4ee" and "Directed by
     // Ana" have no node, and the film's line reaches Ana.
-    expect(scene.nodes.map(n => n.id).sort()).toEqual([ANA, BEA, CALL, FILM, ITEM, TODO, 'tag:film', 'tag:person', 'tag:task'].sort())
+    expect(scene.nodes.map(n => n.id).sort()).toEqual([ANA, BEA, CALL, FILM, ITEM, RUI, TODO, 'tag:film', 'tag:person', 'tag:task'].sort())
     expect(scene.edges.some(e => e.source === FILM && e.target === ANA && e.kind === 'link')).toBe(true)
     // The option and its line from the row show, and the card has no switch of its own for options.
     await shown(page, TODO).toBe(true)
@@ -171,6 +175,75 @@ test('a search whose match a switch hides goes back to where it began and says w
     await input.fill('')
     await expect.poll(async () => (await graphScene(page)).searching).toBe(false)
     expect(near(await graphCamera(page), found)).toBe(true)
+  } finally {
+    await ws.close()
+  }
+})
+
+// The search treats a node the line filter hides as one a switch hides
+// (backlog #2139): it lights nothing, and the line under the field names
+// Show properties, or the property unticked.
+test('a search whose match the line filter hides says Show properties is off, or which property is unticked', async () => {
+  const ws = await launchWith(ORG)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Graph')
+    await waitForGraph(page)
+    await waitForSettled(page)
+    const input = page.locator('.graph-search-input')
+    const hint = page.locator('.graph-search-hidden')
+    const toggle = cardRow(page, 'Show properties').locator('.switch')
+
+    await toggle.click()
+    await shown(page, TODO).toBe(false)
+    await input.fill('Todo')
+    await expect(hint).toHaveText('Todo is hidden: Show properties is off')
+    expect((await graphScene(page)).searching).toBe(false)
+
+    await toggle.click()
+    await expect(hint).toHaveCount(0)
+    await expect.poll(async () => (await graphScene(page)).searching).toBe(true)
+    await cardRow(page, 'Properties').locator('.settings-row-value').click()
+    const status = page.locator('.picker-popover .picker-item', { hasText: 'status' })
+    await status.click()
+    // The property by its own name, as the workspace writes it.
+    await expect(hint).toHaveText('Todo is hidden: status is unticked')
+    expect((await graphScene(page)).searching).toBe(false)
+    await status.click()
+    await expect(hint).toHaveCount(0)
+  } finally {
+    await ws.close()
+  }
+})
+
+// "Show in graph" lifts what hides its node, the line filter included
+// (backlog #2139): Show properties comes on, and the property of its line is
+// ticked again. Both stay so, as a switch turned on so stays.
+test('"Show in graph" on a node the line filter hides turns Show properties on and ticks its property', async () => {
+  const ws = await launchWith(ORG)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Graph')
+    await waitForGraph(page)
+    await waitForSettled(page)
+    const properties = cardRow(page, 'Properties').locator('.settings-row-value')
+    const toggle = cardRow(page, 'Show properties').locator('.switch')
+    await properties.click()
+    await page.locator('.picker-popover .picker-item', { hasText: 'helper' }).click()
+    await shown(page, RUI).toBe(false)
+    await page.keyboard.press('Escape')
+    await toggle.click()
+    await expect(toggle).toHaveAttribute('aria-checked', 'false')
+
+    await gotoSection(page, 'Notebook')
+    // Rui's row in Home: its text, then the count of its places.
+    await page.locator('.app-main .outline-item-row', { hasText: /^Rui\d*$/ }).first().click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'Show in graph' }).click()
+    await waitForGraph(page)
+    await shown(page, RUI).toBe(true)
+    await lineHidden(page, FILM, RUI).toBe(false)
+    await expect(toggle).toHaveAttribute('aria-checked', 'true')
+    await expect(properties).toContainText('All')
   } finally {
     await ws.close()
   }

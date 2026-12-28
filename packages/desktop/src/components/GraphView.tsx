@@ -172,7 +172,19 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     return seedPlaces(graph, lastSceneRef.current, mapSceneRef.current, tuningRef.current.linkDistance)
   }, [graph, tuningRef])
 
-  const { searching, searchMatches, searchHidden, hiddenLabel } = useGraphFind({ searchQuery, data, graph, names, showTags, showUntagged, showDays })
+  const { searching, searchMatches, searchHidden, hiddenLabel } = useGraphFind({
+    searchQuery,
+    data,
+    graph,
+    names,
+    showTags,
+    showUntagged,
+    showDays,
+    showProperties: settings.showProperties,
+    hiddenLines: lineFilter.hidden,
+    lines,
+    off: lineFilter.off,
+  })
   const { saveInTurns, getBlockTags, graphNames } = useGraphCalls()
 
   // Build / rebuild the scene and its layout when data changes. The
@@ -288,7 +300,20 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     applyTintsRef.current?.()
   }, [tagColors, graph])
 
-  useShowInGraph({ focusBlockId, data, graph, localOnRef, focusOn, setShowUntagged, setShowDays, applyFocusRef })
+  useShowInGraph({
+    focusBlockId,
+    data,
+    graph,
+    localOnRef,
+    focusOn,
+    setShowUntagged,
+    setShowDays,
+    lineFilter: { hidden: lineFilter.hidden, off: lineFilter.off, showProperties: settings.showProperties },
+    lines,
+    setShowProperties: settings.setShowProperties,
+    tickFields: lineFilter.tickFields,
+    applyFocusRef,
+  })
 
   // Apply / clear search highlight when matches or the graph change.
   useEffect(() => {

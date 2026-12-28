@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from 'react'
 import { GRAPH_NODE_DAY, present } from '@aleph/shared'
 import type { LocalFocus } from '../lib/graph-local.js'
-import { isMuted } from '../lib/graph-switches.js'
+import type { GraphLines } from '../lib/graph-lines.js'
+import { fieldToTick, hiddenWithLines, isMuted, lineOffOf, lineSlotsOf } from '../lib/graph-switches.js'
 import type { GraphShape } from '../lib/held-graph.js'
 import { localDataService } from '../services/local-data-service.js'
 
@@ -13,12 +14,21 @@ interface ShowInGraphArgs {
   focusOn: (next: LocalFocus) => void
   setShowUntagged: Dispatch<SetStateAction<boolean>>
   setShowDays: Dispatch<SetStateAction<boolean>>
+  /** The line filter as it stands, and what lifts it for one node (backlog #2139). */
+  lineFilter: { hidden: ReadonlySet<number>; off: ReadonlySet<string>; showProperties: boolean }
+  lines: GraphLines
+  setShowProperties: Dispatch<SetStateAction<boolean>>
+  tickFields: (ids: readonly string[]) => void
   applyFocusRef: MutableRefObject<((i: number) => void) | null>
 }
 
-/** "Show in graph": its node by slot, the switch hiding it turned on, the focus applied to the scene. */
+/** "Show in graph": its node by slot, the switch or the line filter hiding it lifted, the focus applied to the scene. */
 export function useShowInGraph(args: ShowInGraphArgs): void {
   const { focusBlockId, data, graph, localOnRef, focusOn, setShowUntagged, setShowDays, applyFocusRef } = args
+  const { lineFilter, lines, setShowProperties, tickFields } = args
+  // Read when "Show in graph" lands, so a change of the filter asks for no new slot.
+  const lineFilterRef = useRef(lineFilter)
+  lineFilterRef.current = lineFilter
   // "Show in graph" names its node by id, and the window holds the graph by
   // slot (EA14d, part 3): the main process says the node's slot, then the
   // focus applies to the scene the shape built. Applied again whenever the
@@ -53,11 +63,25 @@ export function useShowInGraph(args: ShowInGraphArgs): void {
       revealedFocusRef.current = focusBlockId
       if (isMuted(data, i)) setShowUntagged(true)
       if (data.kind[i] === GRAPH_NODE_DAY) setShowDays(true)
+      // A node the line filter hides with its lines: Show properties on, and
+      // the property on most of its lines ticked, enough for one to show.
+      const filter = lineFilterRef.current
+      if (hiddenWithLines(data, lineOffOf(data, filter.hidden))[i] !== 1) return
+      if (!filter.showProperties) setShowProperties(true)
+      const slots = lineSlotsOf(data, i)
+      void lines.want(slots).then(() => {
+        if (!current) return
+        const id = fieldToTick(
+          slots.map((slot) => lines.line(slot)),
+          lineFilterRef.current.off,
+        )
+        if (id !== null) tickFields([id])
+      })
     })
     return () => {
       current = false
     }
-  }, [focusBlockId, data, focusOn, localOnRef, setShowUntagged, setShowDays])
+  }, [focusBlockId, data, focusOn, localOnRef, setShowUntagged, setShowDays, lines, setShowProperties, tickFields])
   useEffect(() => {
     applyFocusRef.current?.(focus !== null && focus.shape === graph ? focus.i : -1)
   }, [focus, graph, applyFocusRef])

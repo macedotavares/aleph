@@ -102,13 +102,22 @@ export function useGraphLineFilter({ lines, showProperties, sceneLocalRef, local
     if (!next.delete(id)) next.add(id)
     change(next)
   }
+  /** Ticks the properties named, kept as a tick of the person's is ("Show in graph", backlog #2139). */
+  const tickFields = useCallback((ids: readonly string[]) => {
+    setOff((was) => {
+      if (!ids.some((id) => was.has(id))) return was
+      const next = new Set([...was].filter((id) => !ids.includes(id)))
+      if (workspaceRef.current !== null) keepFieldsOff(workspaceRef.current, next)
+      return next
+    })
+  }, [])
   /** Show properties flipped on the card. */
   const propertiesFlipped = () => {
     flippedRef.current = true
   }
   /** The properties that draw a line now, with how many each. */
   const readFields = async () => (await filter.read())?.fields ?? []
-  return { off, hidden, linesRef, fields, toggleField, propertiesFlipped, readFields }
+  return { off, hidden, linesRef, fields, toggleField, tickFields, propertiesFlipped, readFields }
 }
 
 export type GraphLineFilterState = ReturnType<typeof useGraphLineFilter>

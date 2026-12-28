@@ -1,4 +1,4 @@
-import { GRAPH_NODE_BLOCK, GRAPH_NODE_DAY, GRAPH_NODE_TAG } from '@aleph/shared'
+import { GRAPH_NODE_BLOCK, GRAPH_NODE_DAY, GRAPH_NODE_TAG, lineHidden, type GraphLine } from '@aleph/shared'
 import type { GraphShape } from './held-graph.js'
 
 // The Graph's switches: what each hides, and the card's state kept on this
@@ -33,7 +33,8 @@ export function hidingSwitches(shape: GraphShape, i: number, v: Visibility): str
   return out
 }
 
-export const SWITCH_ORDER = ['Show tags', 'Show untagged', 'Show days']
+/** The card's switches in its order: Show properties hides nodes only with their lines (`hiddenWithLines`). */
+export const SWITCH_ORDER = ['Show tags', 'Show untagged', 'Show days', 'Show properties']
 
 /**
  * The untagged blocks the card's line filter hides with their lines (backlog
@@ -59,6 +60,60 @@ export function hiddenWithLines(shape: GraphShape, lineOff: Uint8Array): Uint8Ar
   }
   for (let i = 0; i < n; i++) out[i] = lines[i] === 1 && shape.kind[i] === GRAPH_NODE_BLOCK && Number(shape.tag[i]) < 0 ? 1 : 0
   return out
+}
+
+/** 1 for each edge, by index, whose slot the card leaves out (`hidden`, the line filter's edge slots). */
+export function lineOffOf(shape: GraphShape, hidden: ReadonlySet<number>): Uint8Array {
+  const out = new Uint8Array(shape.source.length)
+  if (hidden.size === 0) return out
+  for (let e = 0; e < out.length; e++) out[e] = hidden.has(Number(shape.edgeSlots[e])) ? 1 : 0
+  return out
+}
+
+/** The slots of node `i`'s lines. */
+export function lineSlotsOf(shape: GraphShape, i: number): number[] {
+  const out: number[] = []
+  for (let e = 0; e < shape.source.length; e++) if (Number(shape.source[e]) === i || Number(shape.target[e]) === i) out.push(Number(shape.edgeSlots[e]))
+  return out
+}
+
+/**
+ * Why a search's matches are hidden, after "Todo is hidden: " (backlog #2139):
+ * the switches that are off, in the card's order, then the properties
+ * unticked that took every line of theirs. One property is named; two or
+ * more are "its properties" for one match and "their properties" for several.
+ */
+export function whyHidden(switches: readonly string[], unticked: readonly string[], matches: number): string {
+  const parts: string[] = []
+  if (switches.length > 0) parts.push(`${switches.join(' and ')} ${switches.length === 1 ? 'is' : 'are'} off`)
+  if (unticked.length === 1) parts.push(`${unticked[0] ?? ''} is unticked`)
+  else if (unticked.length > 1) parts.push(`${matches === 1 ? 'its' : 'their'} properties are unticked`)
+  return parts.join(', and ')
+}
+
+/**
+ * The property to tick so that one of a node's lines shows again ("Show in
+ * graph", backlog #2139): the one on most of its lines, and of those the
+ * first by name. Null when one of its lines shows already, or none has a property.
+ */
+export function fieldToTick(lines: ReadonlyArray<GraphLine | undefined>, off: ReadonlySet<string>): string | null {
+  if (
+    lines.some(
+      (line) =>
+        line !== undefined &&
+        !lineHidden(
+          line.fields.map((f) => f.id),
+          line.linked,
+          off,
+          true,
+        ),
+    )
+  )
+    return null
+  const count = new Map<string, { name: string; n: number }>()
+  for (const line of lines) for (const f of line?.fields ?? []) count.set(f.id, { name: f.name, n: (count.get(f.id)?.n ?? 0) + 1 })
+  const best = [...count].sort(([, a], [, b]) => b.n - a.n || a.name.localeCompare(b.name))[0]
+  return best === undefined ? null : best[0]
 }
 
 export interface GraphSwitches {

@@ -7,7 +7,10 @@ import { adjacency, type GraphShape } from './held-graph'
 import {
   DEFAULT_SWITCHES,
   hiddenBy,
+  fieldToTick,
   hiddenWithLines,
+  lineOffOf,
+  lineSlotsOf,
   hidingSwitches,
   isMuted,
   loadSwitches,
@@ -15,6 +18,7 @@ import {
   SWITCHES_KEY,
   tagName,
   type Visibility,
+  whyHidden,
 } from './graph-switches'
 
 // One node of each sort: a tag, a block with a tag of a field's, a block with
@@ -69,7 +73,7 @@ describe('hidingSwitches', () => {
   it("lists two switches in the card's order", () => {
     // A day with no tag is untagged too.
     expect(hidingSwitches(shape, DAY, ALL_OFF)).toEqual(['Show untagged', 'Show days'])
-    expect(SWITCH_ORDER).toEqual(['Show tags', 'Show untagged', 'Show days'])
+    expect(SWITCH_ORDER).toEqual(['Show tags', 'Show untagged', 'Show days', 'Show properties'])
   })
 
   it('names one switch alone when only it is off', () => {
@@ -165,6 +169,68 @@ describe('hiddenWithLines', () => {
   it('never hides a tagged block, a day or a tag, and leaves a block with no line alone', () => {
     expect(hidden(off(0, 1, 2, 3, 4, 5, 6))).toEqual([ROW_A, ROW_B, DONE, DOING])
     expect(hidden(off(0, 1, 2, 3, 4, 5, 6))).not.toContain(WAITING)
+  })
+})
+
+describe('lineOffOf and lineSlotsOf', () => {
+  // Two lines by index, at slots 7 and 3: a row to Done, the row to its tag.
+  const source = Int32Array.from([0, 0])
+  const target = Int32Array.from([1, 2])
+  const { degree, firstNeighbour, neighbours } = adjacency(3, source, target)
+  const shape: GraphShape = {
+    seq: 1,
+    slots: Int32Array.from([0, 1, 2]),
+    indexOf: Int32Array.from([0, 1, 2]),
+    kind: Uint8Array.from([GRAPH_NODE_BLOCK, GRAPH_NODE_BLOCK, GRAPH_NODE_TAG]),
+    tag: Int32Array.from([0, -1, 0]),
+    degree,
+    x: new Float64Array(3).fill(Number.NaN),
+    y: new Float64Array(3).fill(Number.NaN),
+    source,
+    target,
+    edgeKind: Uint8Array.from([GRAPH_EDGE_LINK, GRAPH_EDGE_LINK]),
+    edgeSlots: Int32Array.from([7, 3]),
+    firstNeighbour,
+    neighbours,
+    tags: ['task'],
+  }
+
+  it("marks each edge by index whose slot the card leaves out, and lists a node's line slots", () => {
+    expect([...lineOffOf(shape, new Set([3]))]).toEqual([0, 1])
+    expect([...lineOffOf(shape, new Set())]).toEqual([0, 0])
+    expect(lineSlotsOf(shape, 0)).toEqual([7, 3])
+    expect(lineSlotsOf(shape, 1)).toEqual([7])
+  })
+})
+
+describe('whyHidden', () => {
+  it('names the switches off, then the one property unticked, or its or their properties', () => {
+    expect(whyHidden(['Show untagged'], [], 1)).toBe('Show untagged is off')
+    expect(whyHidden(['Show properties'], [], 1)).toBe('Show properties is off')
+    expect(whyHidden([], ['Status'], 1)).toBe('Status is unticked')
+    expect(whyHidden([], ['Owner', 'Status'], 1)).toBe('its properties are unticked')
+    expect(whyHidden([], ['Owner', 'Status'], 3)).toBe('their properties are unticked')
+    expect(whyHidden(['Show tags', 'Show days'], ['Status'], 2)).toBe('Show tags and Show days are off, and Status is unticked')
+  })
+})
+
+describe('fieldToTick', () => {
+  const line = (linked: boolean, ...fields: Array<[string, string]>) => ({
+    fields: fields.map(([id, name]) => ({ id, name, inverse: null, from: 0 as const })),
+    linked,
+  })
+  const STATUS: [string, string] = ['s', 'Status']
+  const OWNER: [string, string] = ['o', 'Owner']
+
+  it('ticks the property on most of the lines, the first by name on a tie', () => {
+    expect(fieldToTick([line(false, STATUS), line(false, OWNER), line(false, OWNER)], new Set(['s', 'o']))).toBe('o')
+    expect(fieldToTick([line(false, STATUS), line(false, OWNER)], new Set(['s', 'o']))).toBe('o')
+  })
+
+  it('ticks nothing when a line shows already, or no line has a property', () => {
+    expect(fieldToTick([line(false, STATUS), line(false, OWNER)], new Set(['s']))).toBeNull()
+    expect(fieldToTick([line(true, STATUS)], new Set(['s']))).toBeNull()
+    expect(fieldToTick([undefined], new Set(['s']))).toBeNull()
   })
 })
 
