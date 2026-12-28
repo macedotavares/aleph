@@ -58,7 +58,7 @@ async function resolve(page: Page, expr: string): Promise<string> {
   }, expr)
 }
 
-/** A link's ink in a tag's colour, as outliner.css derives it. */
+/** A link's ink in a tag's colour, as outline.css (packages/look) derives it. */
 const tinted = (tag: string) => `color-mix(in oklab, var(--tag-${tag}) calc(100% - var(--tint-press)), var(--ink))`
 
 const invoke = (page: Page, channel: string, args: Record<string, unknown>) =>

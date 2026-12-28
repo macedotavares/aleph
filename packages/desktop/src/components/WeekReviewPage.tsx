@@ -31,6 +31,7 @@ import { ShowMoreRows } from './ShowMoreRows.js'
 import { EmptyState } from './EmptyState.js'
 import { Button } from './buttons/Button.js'
 import { Icon } from './Icon.js'
+import '@aleph/look/outline.css'
 import '../styles/outliner.css'
 
 // The weekly review (docs/plans/weekly-review.md): a week's tasks finished,

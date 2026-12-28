@@ -1,0 +1,998 @@
+/* A row of an outline at rest, for the app and the instance's page: one
+   source, so a change here reaches both. The app loads it right before its
+   own outliner.css, which holds the row's states (focus, selection, drag,
+   editing, a clone's pill, most of what hover does), so on equal weight a
+   state wins. The rules keep the order they had in the app's sheets. A rule
+   that neither a resting row nor the page needs stays in the app. */
+
+/* Every corner follows the squircle (D137); not inherited, so it is set on
+   every box and every ::before and ::after at no weight, and a round thing
+   says `round`. A pseudo-element can't sit inside `:where()`: the list drops
+   it, so each is written after the parenthesis. */
+:where(*),
+:where(*)::before,
+:where(*)::after { corner-shape: squircle; }
+
+/* Every UI icon: Fluent UI System Icons, drawn by `Icon` as an SVG in
+   `currentColor`, 1em square, so the surrounding font-size sizes it
+   (design-system D31). */
+.icon {
+  display: inline-block;
+  flex-shrink: 0;
+  user-select: none;
+}
+
+.outline-item {
+  position: relative;
+}
+
+.outline-item-row {
+  display: flex;
+  align-items: flex-start;
+  position: relative; /* anchor for mention autocomplete */
+  flex-wrap: wrap;    /* allow tag pills and tag input to wrap below the editor */
+  border-radius: var(--radius-sm);
+  margin-bottom: 1px; /* breathing room between bounding boxes of adjacent nodes */
+  /* Right-edge breathing room between the row's painted bg (hover/selected)
+     and the rightmost inline element (tag pills, ref-count badge, etc.). */
+  padding-right: var(--space-4);
+
+  /* The editor's own vertical metrics, named once, and the centre of the
+     row's first text line derived from them. Anything that has to sit on
+     that line — tag pills, the reference count — offsets from this.
+     They used to offset from a 4px constant tuned when a row's line box was
+     24px; the type scale later moved to 13px and the line box to 19.5px, so
+     every badge and pill in the outline hung 2.25px below the text it was
+     supposed to sit beside. A derived value cannot fall out of step. */
+  --row-text-pad: 2px;
+  --row-first-line-center: calc(
+    var(--row-text-pad) + var(--type-body-size) * var(--type-body-leading) / 2
+  );
+}
+
+/*
+ * ALIGNMENT CONTRACT — read before touching these two rules:
+ *
+ *   .outline-item-toggle  uses `height: 1.5em` and `margin-top: 2px`
+ *   .block-editor-input   uses `line-height: 1.5` and `padding-top: 2px`
+ *
+ * Both sides compute to the same first-line centre only when the toggle's
+ * `em` base equals the text font-size (16px).  That means:
+ *   → NEVER set font-size on .outline-item-toggle itself.
+ *   → If the icon needs a different size, put font-size on a child <span>
+ *     inside the toggle, not on the toggle element.
+ * Setting font-size on the toggle changes its em base, making 1.5em resolve
+ * to the wrong height and breaking vertical alignment.
+ */
+.outline-item-toggle {
+  width: 20px;
+  flex-shrink: 0;
+  height: 1.5em;      /* = 1.5 × 16px = 24px — must match text line-height */
+  margin-top: 2px;    /* must match .block-editor-input padding-top */
+  /* Bullet → text gap. Together with the toggle's intrinsic 20px column this
+     puts content text 24px from the row's left edge, just past the bullet's
+     hit area (28px wide, centered, with -4px lateral margin → right edge at
+     24px from toggle left). */
+  margin-right: var(--space-2);
+  align-self: flex-start;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  /* The ladder of state steps every glyph reads (below, "One ladder"). */
+  --bullet-rest: var(--ink-ghost);
+  --bullet-active: var(--ink-faint);
+  color: var(--bullet-rest);
+  user-select: none;
+}
+
+.outline-item-bullet {
+  /* Click is the primary intent (toggle / double-click hoist); DnD takes
+     over only after the press displaces past its threshold and switches
+     the cursor to grabbing via body.outliner-dnd-active. */
+  cursor: pointer;
+  /* 28×28 hit area — negative margins keep it centred within the 20px toggle column
+     without pushing siblings or inflating row height */
+  width: 28px;
+  height: 28px;
+  margin: -3px -4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-md);
+  /* The halo sits in it (below), and the lightness its gradient's stops take. */
+  position: relative;
+  --halo-l: var(--ink-ghost-l);
+  /* The pointer's step up the ladder and the focused row's fade over `quick`
+     (motion rule 2's bullet exception, rule 6); `--halo-l` is registered
+     (`@property`, outliner.css) so a several-tag halo's gradient fades with it. */
+  transition: color var(--motion-quick) var(--ease-out), --halo-l var(--motion-quick) var(--ease-out);
+}
+.outline-item-bullet.is-line {
+  --halo-l: var(--ink-faint-l);
+}
+
+/* The disc behind the glyph of a collapsed row that hides content (D30):
+   the glyph's own colour, faint, so a tinted bullet tints its disc too.
+   An element, not an SVG circle, which can't take a gradient: a row with
+   several tags sets its `background` inline to a conic gradient through
+   their colours (`haloGradient`, 01a1fe5d-4), its stops at `--halo-l`, the
+   step the glyph itself is at. 16px, centred on the glyph's box. */
+.outline-item-bullet-halo {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  corner-shape: round;
+  background: currentColor;
+  /* Mounted on every row that has content to hide; drawn while it is folded
+     (`.is-shown`), faded in and out over `quick` as the row folds. */
+  opacity: 0;
+  transition: opacity var(--motion-quick) var(--ease-out);
+  pointer-events: none;
+}
+.outline-item-bullet-halo.is-shown {
+  opacity: 0.3;
+}
+/* The glyph draws above it. */
+.outline-item-bullet > svg {
+  position: relative;
+}
+
+/* One ladder of state steps (D30 and D33, revised 2026-10-11 on Miguel's
+   Inbox of that day): every bullet reads its rest and its active step (the
+   pointer over it, and the row holding focus, D32) through two tokens,
+   `--bullet-rest` and `--bullet-active`, so a state rule only picks a step
+   and no glyph rests brighter than it stands. A solid glyph (dot, diamond)
+   rests in `--ink-ghost` and stands in `--ink-faint`; a line glyph (the
+   tag, the magnifier, the field icons), 1px strokes beside solid shapes,
+   draws one ink step up: `--ink-faint`, `--ink-muted`. Tinted
+   (`--tag-tint`, the tag's colour or a blend of several in oklab, which
+   `BlockBullet` sets on the toggle from the row's tags or its template's;
+   unset, every rule falls back to the accent), a glyph takes the same
+   steps: each step's lightness (`--ink-*-l`, the inks' own), the tint's
+   hue and chroma. So a tagged bullet stands as bright as a plain one, at
+   rest and active, in both themes. It rested one step lighter, the tint
+   mixed into the surface (2026-10-10), which read far fainter than a plain
+   dot. */
+.outline-item-toggle:is(.tag-tinted, .template-tinted) {
+  --bullet-rest: oklch(from var(--tag-tint, var(--accent)) var(--ink-ghost-l) c h);
+  --bullet-active: oklch(from var(--tag-tint, var(--accent)) var(--ink-faint-l) c h);
+}
+
+.outline-item-bullet.is-line {
+  --bullet-rest: var(--ink-faint);
+  --bullet-active: var(--ink-muted);
+  color: var(--bullet-rest);
+}
+
+.block-editor-input {
+  flex: 1;
+  outline: none;
+  line-height: var(--type-body-leading);
+  padding: var(--row-text-pad) 0;
+  min-height: 1.5em;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* Wrapper around the row's contentEditable that provides motion's shared
+   layoutId for the hoist morph. Takes the flex slot the contentEditable
+   used to occupy directly so layout in the row stays unchanged; its
+   single child (the contentEditable) fills it. */
+.block-title-cell {
+  flex: 1;
+  /* Where the tags keep the row's right edge (a code block, a typed value;
+     every other row's follow its text, `.has-inline-tags` below): the text
+     keeps at least two thirds of the row (capped, for wide
+     windows): a long link pill beside several tags used to squeeze it to a
+     word or two per line, since the tags keep their one-line width. With
+     this floor the tags wrap onto a second line first. Half the row
+     (min(50%, 24em)) still let the text get too narrow, and the floor rose
+     at your request, 2026-09-30. A text shorter than the floor keeps only
+     its own width (2026-10-24, your Inbox): a short row's tags sit beside
+     it when they fit, as a long row's do, where a task's checkbox tipped
+     them onto an empty line of their own. */
+  min-width: calc-size(max-content, min(size, 66.67%, 32em));
+  display: flex;
+  flex-direction: column;
+}
+
+/* A row's tags follow its text's last word and wrap with it, each on its
+   own (your answers of 2026-10-29 and 2026-11-13; the phone draws them so,
+   `RowText.tagChips`). The cell is one run of lines: the text an inline run
+   in it, its chips after it, so the browser places them in the frame the
+   text changes, and a click into or out of the row moves nothing. The cell
+   carries the editor's vertical metrics, so its lines stand where a row's
+   lines stand, and the text's floor of two thirds of the row goes. A pill
+   row's widget stands inline where the editor would, its chips after it. */
+.block-title-cell.has-inline-tags {
+  display: block;
+  min-width: 0;
+  padding: var(--row-text-pad) 0;
+  line-height: var(--type-body-leading);
+  white-space: normal;
+}
+
+/* The chips' run. The spaces between them are where a line may break, each
+   4px wide and gone at a line's edge, so a tag that wraps starts at the
+   text's edge. */
+.block-tags-inline {
+  font-size: 0;
+  word-spacing: var(--space-2);
+}
+
+/* Each chip centred on its line: its margin box as tall as the line, from
+   the line's top, so a chip never makes a line taller. 19px is the chip's
+   height (D1, at the end). The line's centre stands within half a pixel
+   of a run of digits' in each face and size (SF, New York, Plex Mono; 15
+   and 17px), measured in the packaged app (e2e/row-layout.spec.ts). */
+.block-tags-inline > .block-tag {
+  vertical-align: top;
+  margin-block: calc((var(--type-body-size) * var(--type-body-leading) - 19px) / 2);
+  word-spacing: normal;
+}
+
+/* Where a row's text starts: past the 20px toggle and its 4px gap, and on a
+   task row past the box too, its 2px margin, its 14px and the 6px after it
+   (`.task-checkbox`). What stands under the text starts there: its note, its
+   figures and a web embed. Your Inbox, 2026-10-27. */
+.outline-item-row {
+  --text-inset: 24px;
+}
+
+.outline-item-row.has-task {
+  --text-inset: calc(24px + 2px + 14px + 6px);
+}
+
+/* A block's note (O6): its own line under the row's text, in the text column,
+   smaller and subdued. A textarea dressed as text; its height follows its
+   lines by `field-sizing`, so a page of notes is laid out once (E23).
+   docs/design-system.md, "Note text". */
+.block-note {
+  field-sizing: content;
+  --note-inset: calc(var(--text-inset, 24px) + var(--row-number-width, 0px));
+  flex: 0 0 calc(100% - var(--note-inset));
+  margin: 0 0 var(--space-1) var(--note-inset);
+  box-sizing: border-box;
+  display: block;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  resize: none;
+  overflow: hidden;
+  font: inherit;
+  font-size: var(--type-caption-size);
+  line-height: var(--type-body-leading);
+  color: var(--ink-muted);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* Under a row, its space below is padding, and its box reaches 1px into the
+   row's bottom margin: the same layout, and room for the guide line below to
+   run through to the children's (the next rule), with the children open or
+   shut alike. */
+.block-note--row {
+  margin-bottom: -1px;
+  padding-bottom: calc(var(--space-1) + 1px);
+}
+
+/* The guide under a row with its children open starts at the bullet's line,
+   as on a row with nothing under its text: beside a note or an image under
+   the text, the line runs down their left. The indent they take is padding
+   here, and the line is painted at the guide's x (9px, the children's
+   `::before`), since the children's body clips anything reaching up. A
+   day's heading in the continuous calendar has no bullet and no guide. */
+.outline-item:not(.block-properties-item, .is-day-heading):has(> .outline-item-children) > .outline-item-row > :is(.block-note--row, .attachment-previews, .row-view) {
+  flex-basis: calc(100% - 9px);
+  margin-left: 9px;
+  padding-left: calc(var(--note-inset, 24px) - 9px);
+  background: linear-gradient(var(--surface-active), var(--surface-active)) 0 0 / 1px 100% no-repeat;
+  transition: background-size var(--motion-flow) var(--ease-out);
+}
+
+/* And beside the row's own text, from under its bullet: text that runs to
+   several lines (a clipping's passage, a long row) left the guide starting
+   under its last line, short of the bullet (your Inbox, 2026-10-17). From
+   where the thread to the active row starts (D90), clear of the widest
+   glyph's box. */
+.outline-item:not(.block-properties-item, .is-day-heading):has(> .outline-item-children) > .outline-item-row::before {
+  content: '';
+  position: absolute;
+  left: 9px;
+  width: 1px;
+  top: calc(var(--row-first-line-center) + 8px);
+  bottom: -1px;
+  background: var(--surface-active);
+  pointer-events: none;
+  transition: opacity var(--motion-flow) var(--ease-out);
+}
+
+/* Under a hoisted or calendar title: the text size, flush with the title. */
+.block-note--title {
+  flex: none;
+  width: 100%;
+  margin: -6px 0 12px 0;
+  font-size: var(--type-body-size);
+}
+
+.outline-item-children {
+  /* Indent children to align with the parent's content start (24px =
+     20px toggle + 4px bullet→text gap). Keep this in sync with
+     .outline-item-toggle width + margin-right. */
+  padding-left: 24px;
+  position: relative;
+}
+
+/* Vertical guide line descending from the parent bullet through its subtree.
+   Default position (9px) aligns with rows that have only a toggle column —
+   parent bullet center is at row x=10 (toggle is 20px wide, glyph centered),
+   so the line at x=9 tracks the bullet visually. */
+.outline-item-children::before {
+  content: '';
+  position: absolute;
+  left: 9px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--surface-active);
+  pointer-events: none;
+}
+
+.hoist-title,
+.hoist-title-rest,
+.hoist-title-run,
+.section-title {
+  font-size: var(--type-title-size);
+  letter-spacing: var(--type-title-tracking);
+  line-height: var(--type-title-leading);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text-strong);
+  outline: none;
+}
+
+/* Hoist titles and section titles both sit flush-left so they align
+   with the breadcrumb bar above and the leftmost edge of the bullet
+   column below. */
+.hoist-title,
+.hoist-title-rest {
+  margin: 0 0 12px 0;
+  padding-left: 0;
+  line-height: var(--type-title-leading);
+}
+
+/* A hoisted code block (C3): its code where the title goes, at the body's
+   size on the code ground, read-only; it is edited as its row. */
+.hoist-title[data-code] {
+  font-family: var(--font-code);
+  font-size: var(--type-body-size);
+  font-weight: var(--weight-regular);
+  line-height: var(--type-code-leading);
+  letter-spacing: normal;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: var(--space-3) var(--space-4);
+  background: var(--code-ground);
+  border-radius: var(--radius-sm);
+  tab-size: 4;
+}
+
+.hoist-title-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-left: 0;
+  margin: -8px 0 12px 0;
+}
+
+.block-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  /* Its colours, the tag's own, are the chip rules at the end. */
+  border-radius: var(--radius-md);
+  /* Pinned to 20px so tag pills and the ref-count badge match exactly. */
+  height: 20px;
+  box-sizing: border-box;
+  padding: 0 6px;
+  font-size: var(--type-caption-size);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-none);
+  user-select: none;
+}
+
+/* Leading-slot icon: the tag shape (default) and the remove button (on
+   hover) share one 13px slot, the cross laid over the icon's place, so the
+   pill doesn't jiggle when they change places. The tag is the tag bullet's
+   own glyph (D30). On hover the icon shrinks to nothing as it fades out and
+   the cross grows from nothing as it fades in, over `quick` (Motion, rule 6;
+   the fill's edge runs with them, at the end); leaving runs the reverse.
+   Under reduced motion nothing scales and the two fade (rule 7). */
+.block-tag-icon,
+.block-tag-remove {
+  width: 13px;
+  height: 13px;
+  font-size: var(--icon-xs);
+  line-height: var(--leading-none);
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+/* Centred on the chip, the tag and the cross read 1px high: the name is
+   lowercase, and its letters sit about 1px below the middle of their line.
+   Measured 2026-09-29. */
+.block-tag-icon,
+.block-tag-remove .icon {
+  transform: translateY(1px);
+}
+
+.block-tag-icon {
+  transition:
+    opacity var(--motion-quick) var(--ease-out),
+    transform var(--motion-quick) var(--ease-out);
+}
+
+/* Block-reference pills — styled to match auto-detected URL links so a
+   user reading content sees a single consistent "link" treatment for
+   both. Plain accent-color text with a thin underline; the rounded
+   chip background is gone. The atomic contenteditable=false behavior
+   stays (typing around them is unchanged).
+
+   A link to a tagged node takes the tag's colour, the blend for several,
+   as its bullet does (design-system D52): the link-tints stylesheet sets
+   `--link-tint` on it (lib/link-tints.ts). Its ink and line derive from the
+   tint the way a tinted bullet's do; with no tint, the derived values are
+   invalid and the accent pair stands. */
+.inline-link {
+  --link-ink: color-mix(in oklab, var(--link-tint) calc(100% - var(--tint-press)), var(--ink));
+  --link-edge: color-mix(in oklab, var(--link-tint) var(--tint-soft), var(--surface));
+  /* The room between the text and its line, read again by the selection's
+     band (D56). */
+  --link-pad: 1px;
+  color: var(--link-ink, var(--color-accent-strong));
+  text-decoration: none;
+  border-bottom: 1px solid var(--link-edge, var(--accent-edge));
+  padding-bottom: var(--link-pad);
+  text-decoration-thickness: 1px;
+  text-decoration-color: var(--link-ink, var(--color-accent-strong));
+  cursor: pointer !important;
+  user-select: none;
+}
+
+.inline-link:hover {
+  /* The hairline fills in on hover — the same signal, one step louder. */
+  border-bottom-color: var(--link-tint, var(--accent));
+}
+
+/* Inline code (C2, docs/plans/code-and-type.md, design-system D46): the code
+   face on a faint ground, between two hidden backticks. The backticks are
+   real characters, transparent and narrowed to the ground's side padding,
+   so the caret stops inside and outside each edge, and a copy holds them.
+   The line keeps its height: the code's own line is its glyphs' (at the
+   code role's 1.5 it stood 0.2px out of a row's, measured). Its weight is
+   the line's, from the two faces bundled: a title's semibold takes the
+   medium, never a synthesized bold. */
+code.inline-code {
+  font-family: var(--font-code);
+  font-size: var(--type-code-size);
+  line-height: var(--leading-none);
+  font-synthesis-weight: none;
+  background: var(--code-ground);
+  border-radius: var(--radius-xs);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* A code block (C3, docs/plans/code-and-type.md): a row whose text is code,
+   in the code face on the code ground, its lines as typed and wrapped. The
+   bullet and the row's badges sit on the first code line, which the ground's
+   padding moves down: `--row-first-line-center` is the code's, and the
+   bullet's toggle (1.5em tall, the alignment contract above) drops by the
+   padding and the difference between the two line boxes. */
+.outline-item-row.is-code-block {
+  --code-pad-y: var(--space-3);
+  --row-first-line-center: calc(var(--code-pad-y) + var(--type-code-size) * var(--type-code-leading) / 2);
+}
+
+.outline-item-row.is-code-block > .outline-item-toggle {
+  margin-top: calc(var(--code-pad-y) + (var(--type-code-size) * var(--type-code-leading) - 1.5em) / 2);
+}
+
+.outline-item-row.is-code-block > .block-title-cell {
+  position: relative;
+}
+
+.block-editor-input[data-code] {
+  font-family: var(--font-code);
+  font-size: var(--type-code-size);
+  line-height: var(--type-code-leading);
+  font-synthesis-weight: none;
+  padding: var(--code-pad-y, var(--space-3)) var(--space-4);
+  background: var(--code-ground);
+  border-radius: var(--radius-sm);
+  tab-size: 4;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+/* A quote block (MD2, MD2b, docs/plans/media-figures.md): the passage set
+   in from a left rule, a pill at rest and the plain editor while edited. The
+   pill's own rule is in outliner.css. */
+.outline-item-row.is-quote-block > .block-title-cell .block-editor-input {
+  border-left: 3px solid var(--rule-strong);
+  border-radius: 0;
+  padding-left: var(--space-3);
+}
+
+/* A web link's pill (docs/plans/web-link-pill.md, design-system D131): a
+   link with its label or an address written bare, one piece in a row, as a
+   link to a node is. Its label takes a node link's look (.inline-link):
+   the accent's ink over a hairline in its edge, the line filling in under
+   the pointer. Before it, the site's icon, which the site-icons stylesheet
+   sets per site (`--site-icon`, lib/site-icons.ts), and until then, or for a
+   site whose previews don't show, a globe in the link's ink a step lighter
+   (D100). A press selects it and shows its toolbar (LinkToolbar);
+   Cmd+click opens it (useAutoLinkClick). So the pointer stays the arrow, as
+   over a pill: the hand promised a click that opens (your Inbox,
+   2026-11-18). */
+.auto-link,
+.web-link {
+  --site-icon-size: 1em;
+  /* From the baseline to the icon's foot: its centre on the capitals', the
+     face's cap height about 0.7em, checked from the pixels
+     (web-links.spec.ts). */
+  --site-icon-drop: calc((0.7em - var(--site-icon-size)) / 2);
+  color: var(--color-accent-strong);
+  cursor: default;
+  user-select: none;
+  border-radius: var(--radius-xs);
+}
+.auto-link > .web-link-label,
+.web-link > .web-link-label {
+  --link-pad: 1px;
+  border-bottom: 1px solid var(--accent-edge);
+  padding-bottom: var(--link-pad);
+}
+.auto-link:hover > .web-link-label,
+.web-link:hover > .web-link-label {
+  border-bottom-color: var(--accent);
+}
+
+/* Property table — tabular layout for hoisted block properties */
+/* property-table-section removed — properties now reuse outline-item layout for alignment */
+
+.property-table {
+  border: 1px solid var(--color-surface-2);
+  border-radius: var(--radius-lg);
+  margin-top: 4px;
+  margin-bottom: 4px;
+  margin-left: var(--properties-inset);
+  /* Each table answers to its own width, nested ones included (#1557). */
+  container: property-table / inline-size;
+  /* Intentionally no `overflow: hidden` — the mention/tag autocomplete
+     is rendered inside a value cell and needs to escape the table. The
+     last row already drops its border, so corner clipping isn't needed. */
+}
+
+.property-table-row {
+  display: flex;
+  /* Stretch (not center) so the key cell's background fills the row's
+     full height when the values cell is taller. With align-items: center
+     the key cell shrank to its content size and the row gained dead
+     pixels above/below the grey label background. */
+  align-items: stretch;
+  border-bottom: 1px solid var(--color-surface-2);
+}
+
+.property-table-row:last-child {
+  border-bottom: none;
+}
+
+.property-table-key {
+  /* Holds the property def rendered as an OutlineItem in read-only
+     clone-pill mode (asClonePill) — same bullet + chip chrome as any
+     other clone in the app. Its width is 40% of the table, at most 16em
+     (240 px at the default text size), so the name and the value narrow
+     together (#1557); trashed-icon + row flow inline. */
+  flex: 0 0 min(40%, 16em);
+  display: flex;
+  /* Top, not centre: the key lines up with the FIRST value, so a multi-value
+     cell does not float its name halfway down. With one value the two cells
+     are the same height and this changes nothing. */
+  align-items: flex-start;
+  gap: 6px;
+  /* A long name stops at the cell's side; above it, "editing in N places"
+     shows whole while a name is edited (your look of 2026-11-17: hidden
+     both ways cut it at the cell's top). `clip` lets one axis stay
+     visible, which `hidden` doesn't. */
+  overflow-x: clip;
+  overflow-y: visible;
+  /* The same inset as the values cell, so the key's hover background stops
+     short of the table's outline and both cells frame their rows alike. */
+  padding: var(--property-cell-inset);
+}
+
+.property-table {
+  /* One inset for both cells of a row. A key row and a value row are the
+     same row primitive, the same height, and sit the same distance from
+     the cell edges. */
+  --property-cell-inset: 4px;
+}
+
+.property-table-values {
+  flex: 1;
+  min-width: 0;
+  padding: var(--property-cell-inset);
+}
+
+/* A table narrower than 27em (405 px at the default text size) stacks each
+   field: its name on a line, its value under it across the table (#1557).
+   At 27em two columns leave the value's words about 210 px, some 26
+   characters; stacked, they get the table's width less 32 px, so a level
+   of nesting costs 40 px. The switch follows the width at once, with no
+   motion (motion rule 2). */
+@container property-table (width < 27em) {
+  .property-table-row {
+    flex-direction: column;
+  }
+  .property-table-key {
+    flex: none;
+    padding-bottom: 0;
+  }
+  .property-table-values {
+    flex: none;
+    padding-top: 0;
+  }
+}
+
+/* Shared disclosure toggle (a chevron + label + optional count) — used by
+   the Properties section header, a search node's setup and the References
+   subsection headers. */
+.disclosure-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  /* Left padding centers the 12px chevron at x=10px so it aligns with
+     sibling row bullets (.outline-item-toggle is 20px wide, bullet centered),
+     and the label starts at 21px. */
+  padding: 4px 0 4px 4px;
+  cursor: pointer;
+  user-select: none;
+  background: none;
+  border: none;
+  text-align: left;
+  font: inherit;
+}
+
+.disclosure-toggle-icon {
+  font-size: var(--icon-xs);
+  color: var(--color-text-faint);
+  /* Points right when closed and down when open, turning as it opens. */
+  transition: transform var(--motion-quick) var(--ease-out);
+  /* The glyph's ink is centred in its box, then it turns about the box's
+     centre. Fluent's 12px chevron draws between x 4.51 and 8.99 (its tips'
+     round caps) and y 2.15 to 9.85: centred up and down (6) but at 6.75
+     across, 0.75 right of the box's centre. Turned about the box's centre,
+     that 0.75 became 0.75 of drop, so the open chevron stood 0.75px lower
+     than the closed one, and 1px below its label's capitals where the
+     closed one stood 0.25px below them (#1839). Shifted 0.75px (1/16 em
+     of the 12px box) left first, its ink is at the box's centre in both
+     states, and its centre is also what the bullets' axis wants. */
+  transform: rotate(0deg) translateX(-0.0625em);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .disclosure-toggle-icon {
+    transition: none;
+  }
+}
+
+.disclosure-toggle-label {
+  font-size: var(--type-caption-size);
+  font-weight: var(--weight-semibold);
+  /* Mixed case ("Mentioned in"), so the font's own spacing. */
+  letter-spacing: normal;
+  color: var(--ink-muted);
+}
+
+/* --- Task blocks (O8) ------------------------------------------------------
+   The checkbox sits between the bullet and the text, its centre on the
+   row's first text line, as the reference badge and the tag pills are. It is
+   a control, drawn in CSS with the `check` glyph for the tick; the bullet
+   beside it stays the custom SVG. docs/design-system.md, D23. */
+.task-checkbox {
+  flex: none;
+  align-self: flex-start;
+  box-sizing: border-box;
+  /* Its margin, width and gap set where a task's note starts (`.block-note--row`). */
+  width: 14px;
+  height: 14px;
+  margin: calc(var(--row-first-line-center) - 7px) 6px 0 2px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid var(--ink-faint);
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--accent-on);
+  cursor: pointer;
+  transition:
+    border-color var(--motion-quick) var(--ease-out),
+    background var(--motion-quick) var(--ease-out);
+}
+
+.task-checkbox.is-done {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.task-checkbox-check {
+  font-size: var(--icon-xs);
+  line-height: var(--leading-none);
+  /* The tick draws in, left to right, the way a check is written: over
+     `base`, once the fill is in (D23). Unticking takes it at once. */
+  clip-path: inset(0 100% 0 0);
+}
+
+.task-checkbox.is-done .task-checkbox-check {
+  clip-path: inset(0);
+  transition: clip-path var(--motion-base) var(--ease-out) var(--motion-quick);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .task-checkbox.is-done .task-checkbox-check {
+    transition: none;
+  }
+}
+
+/* A finished task: its text struck through and muted, both fading in over
+   `quick`. What is under it is left as it is. An open task carries no
+   line, only the line's colour, transparent: ticking it draws the line
+   and transitions its colour from there (a line can't fade in from none,
+   but its colour can). The transition sits on the done state alone, so
+   only a tick plays it: on the open state it faded the line out from the
+   text's own colour each time a row became a task. Unticking takes the
+   line at once, as it takes the check. The open task once carried the
+   line itself, in transparent ink, and two painters ignore that ink: a
+   text selection draws the decorations it covers in the text's colour,
+   and the tag wave's clip (D41) takes the line's shape with the glyphs,
+   so both showed an open task struck through. */
+.outline-item-row.has-task > .block-title-cell .block-editor-input,
+.outline-item-row.has-task > .block-title-cell .pill-widget,
+.outline-item-row.has-task > .block-title-cell :is(.built-part, .built-rest),
+.hoist-title-morph.has-task :is(.hoist-title, .built-part, .hoist-title-rest) {
+  text-decoration-color: transparent;
+}
+
+/* A built row's parts and built text with it (backlog #31). */
+.outline-item-row.is-task-done > .block-title-cell .block-editor-input,
+.outline-item-row.is-task-done > .block-title-cell .pill-widget,
+.outline-item-row.is-task-done > .block-title-cell :is(.built-part, .built-rest),
+.hoist-title-morph.is-task-done :is(.hoist-title, .built-part, .hoist-title-rest) {
+  text-decoration-line: line-through;
+  text-decoration-color: var(--ink-faint);
+  color: var(--ink-muted);
+  transition:
+    color var(--motion-quick) var(--ease-out),
+    text-decoration-color var(--motion-quick) var(--ease-out);
+}
+
+/* The hoisted title of a task: the box on the title's line. */
+.hoist-title-morph.has-task {
+  display: inline-flex;
+  align-items: flex-start;
+}
+
+.hoist-title-morph.has-task > .task-checkbox {
+  width: 18px;
+  height: 18px;
+  margin: 9px 10px 0 0;
+}
+
+.hoist-title-morph.has-task > .task-checkbox .task-checkbox-check {
+  font-size: var(--icon-sm);
+}
+
+/* "2/5": how many of the tasks directly under the row are done, right after
+   the text and wrapping with it. Drawn from `data-task-count` (a row's text
+   cell passes it down as `--task-count`), like the placeholder, so the
+   editor never holds it. A word in the
+   faint ink, never a chip. Inline-block, so a struck-through row doesn't
+   strike its count. The page writes it as an element, `.task-count`. */
+.block-title-cell[data-task-count] > .block-editor-input::after,
+.block-title-cell[data-task-count] .pill-widget::after,
+.block-title-cell[data-task-count] > .built-end::after {
+  content: var(--task-count);
+}
+
+.block-title-cell[data-task-count] > .block-editor-input::after,
+.block-title-cell[data-task-count] .pill-widget::after,
+.block-title-cell[data-task-count] > .built-end::after,
+.calendar-label[data-task-count]::after,
+.hoist-title[data-task-count]::after,
+.hoist-title-run > .built-end[data-task-count]::after,
+.task-count {
+  display: inline-block;
+  margin-left: var(--space-3);
+  /* A hoisted title is set in the serif; its count is the row's, in the interface face. */
+  font-family: var(--font-ui);
+  font-size: var(--type-caption-size);
+  font-weight: var(--weight-regular, 400);
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+  user-select: none;
+  pointer-events: none;
+}
+
+/* A title is set in the titles' face (D141, docs/plans/serif-titles.md):
+   a page's, a hoisted row's, a day's page's and the continuous Calendar's
+   day headings, each at its pinned optical size. What runs inside one (a
+   pill, a chip, a link's mark, a highlight) reads its glyph box and descent
+   from here; code keeps its own face. */
+.hoist-title,
+.hoist-title-rest,
+.hoist-title-run,
+.section-title,
+.day-heading-label {
+  font-family: var(--font-title);
+  font-optical-sizing: none;
+  font-variation-settings: 'opsz' var(--font-title-opsz);
+  --font-descent: var(--font-title-descent);
+  --font-text-box: var(--font-title-box);
+}
+
+/* --- A node's icon (docs/plans/page-icons-and-covers.md) ------------------
+   The emoji drawn before a node's name wherever the name shows: a row, the
+   page's title, a pill, a crumb, a tab. At the name's size, on its first
+   line, a word's gap after it, and outside the text, so the caret never
+   enters it and the name is found and sorted without it. Apple Color Emoji
+   draws its picture above its line's centre by 0.055 of its size when the
+   line is the font's own (`.emoji-panel`): the icon drops by that to sit on
+   the name's capitals in the title, a crumb and a tab, each held within
+   0.75px from the pixels (e2e/page-icons.spec.ts). A box on the text's own
+   line takes its own drop, below. */
+.node-icon {
+  display: inline-block;
+  margin-right: 0.25em;
+  font-family: var(--font-emoji);
+  font-style: normal;
+  font-weight: normal;
+  line-height: var(--leading-none);
+  translate: 0 0.055em;
+  user-select: none;
+}
+
+/* In a row, a box as wide in every row, centred on the row's first line as a
+   task's box is, so what stands under the text starts at one inset. */
+.node-icon--row {
+  --node-icon-size: var(--doc-heading-size, var(--type-body-size));
+  flex: none;
+  align-self: flex-start;
+  width: calc(var(--node-icon-size) * 1.25);
+  margin: calc(var(--row-first-line-center) - var(--node-icon-size) * 0.5) 4px 0 0;
+  font-size: var(--node-icon-size);
+  text-align: center;
+}
+
+/* A row's icon and a suggestion's stand in a box of line-height 1 centred on
+   the name's line, so the drop is the gap between two ink centres, measured
+   from the pixels at 12 to 30px: Apple Color Emoji's picture centres 0.031em
+   above its box's centre, Geist's capitals 0.015em above their line's, so
+   the picture drops 0.017em. The 0.055em above is the emoji's own line's.
+   At the body's 15px and each heading's 23, 21, 19 and 17px
+   it leaves the icon within 0.5px of the capitals, in both themes. */
+.node-icon--row,
+.suggestion-row .node-icon {
+  translate: 0 0.017em;
+}
+
+.outline-item-row:has(> .node-icon--row) {
+  --text-inset: calc(24px + var(--doc-heading-size, var(--type-body-size)) * 1.25 + 4px);
+}
+
+/* The page's icon, before its title: a ghost Button the caret never enters,
+   which opens the emoji panel, the size of the chrome's buttons, centred on
+   the title's first line as View is, the emoji filling it. Where the page
+   is not the user's to change, the same box with no button. */
+.hoist-title-morph:has(> .title-icon, > .title-icon-static) {
+  display: inline-flex;
+  align-items: flex-start;
+}
+
+.hoist-title-morph > .title-icon,
+.hoist-title-morph > .title-icon-static {
+  flex: none;
+  margin: calc((var(--type-title-size) * var(--type-title-leading) - 32px) / 2) var(--space-2) 0 calc(-1 * var(--space-1));
+}
+
+.title-icon-static {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+}
+
+.node-icon--title {
+  margin-right: 0;
+  font-size: calc(var(--type-title-size) * 0.9);
+}
+
+/* A tag's chip is the chip of design-system D1: `.chip` in primitives.css
+   makes the same declarations (outline-sheet.test.ts). */
+.block-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 19px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-xs);
+  background: var(--accent-wash);
+  color: var(--accent);
+  font-size: var(--type-caption-size);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--type-body-tracking);
+  line-height: var(--leading-none);
+  white-space: nowrap;
+  transition:
+    background var(--motion-quick) var(--ease-out),
+    color var(--motion-quick) var(--ease-out);
+}
+
+/* A tag chip draws in its tag's colour, read through `--tag-tint`, which
+   `TagChip` sets on itself (docs/plans/tag-colours.md). The wash is one
+   token that both fills read, the resting background here and D27's hover
+   layer below, so the two can't drift. Unset, the tint falls back to the
+   accent and the chip looks as it did. The cross is neutral ink, red under
+   the pointer (outliner.css). */
+.block-tag {
+  --tag-wash: color-mix(in oklab, var(--tag-tint, var(--accent)) var(--tag-wash-mix), var(--surface));
+  background: var(--tag-wash);
+  color: var(--tag-ink, var(--tag-ink-default));
+}
+
+/* A tag chip opens its tag from anywhere on it. On hover the remove cross
+   takes the tag icon's slot, and the fill shrinks to the name, leaving the
+   cross outside it (D27). The icon and the cross share one slot, centred on
+   the same point, so nothing moves between the states: 4px from the chip's
+   edge and 4px before the name, which sets the tag's ink 5px from the name
+   and the cross's 6px. The fill is a layer of its own, since a background
+   can't start partway into its box with rounded ends, and it is the layer
+   that animates: at rest it spans the chip, on hover its left edge runs to
+   the slot's end over `quick` (Motion, rule 6, ambient state), while the icon
+   shrinks and fades out and the cross grows and fades in (outliner.css).
+   Leaving runs the reverse. Under reduced motion the edge and the scale
+   jump and the two fades stay (rule 7). */
+.block-tag:not(.block-tag--readonly) {
+  position: relative;
+  isolation: isolate;
+  cursor: pointer;
+  padding-left: var(--space-2);
+  gap: var(--space-2);
+  background: transparent;
+}
+
+.block-tag:not(.block-tag--readonly)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--tag-wash);
+  transition: left var(--motion-quick) var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .block-tag:not(.block-tag--readonly)::before {
+    transition: none;
+  }
+}

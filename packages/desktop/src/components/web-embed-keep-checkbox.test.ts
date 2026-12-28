@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { cssRules } from '../../test-support/css-rule.js'
+import { appRules } from '../../test-support/css-rule.js'
 
 const here = import.meta.dirname
 const source = readFileSync(join(here, 'WebEmbed.tsx'), 'utf8')
@@ -16,7 +16,7 @@ describe('Keep page panel checkboxes', () => {
   })
 
   it('take their colour from the accent token through .task-checkbox', () => {
-    const rules = cssRules(join(here, '..', 'styles'))
+    const rules = appRules()
     const done = rules.filter((r) => r.selector.trim() === '.task-checkbox.is-done')
     expect(done.length).toBeGreaterThan(0)
     expect(done.some((r) => /background:\s*var\(--accent\)/.test(r.body) && /border-color:\s*var\(--accent\)/.test(r.body))).toBe(true)

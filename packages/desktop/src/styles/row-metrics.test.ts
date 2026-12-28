@@ -14,9 +14,9 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { ruleIn } from '../../test-support/css-rule.js'
+import { outlineSheets, ruleIn } from '../../test-support/css-rule.js'
 
-const CSS = readFileSync(resolve(import.meta.dirname, 'outliner.css'), 'utf8')
+const CSS = outlineSheets()
 // primitives.css loads AFTER outliner.css, so what it says about a shared
 // element is what the screen shows.
 const PRIMITIVES = readFileSync(resolve(import.meta.dirname, 'primitives.css'), 'utf8')

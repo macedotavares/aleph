@@ -59,7 +59,7 @@
 import { readFileSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { cssRules, filesUnder } from '../../test-support/css-rule.js'
+import { appRules, filesUnder } from '../../test-support/css-rule.js'
 import { present } from '@aleph/shared'
 
 const ROOT = resolve(process.cwd(), 'src')
@@ -234,7 +234,7 @@ function splitTop(text: string, separators: RegExp): string[] {
 
 function boxRules(isFieldClass: (c: string) => boolean): string[] {
   const found: string[] = []
-  for (const { file, selector, body } of cssRules(STYLES, (f) => f !== 'primitives.css' && f !== 'tokens.css')) {
+  for (const { file, selector, body } of appRules((f) => f !== 'primitives.css' && f !== 'tokens.css')) {
     const declared = BOX_PROPS.filter((p) => new RegExp(`(^|;|\\s)${p}\\s*:`).test(body))
     if (declared.length === 0) continue
     for (const part of splitTop(selector, /,/)) {
@@ -461,7 +461,7 @@ describe('a toggle is drawn by the pressed look', () => {
     everyTag().filter((t) => t.tag === 'Button' && /(^|\s)aria-expanded=/.test(t.attrs))
 
   const pressedPainters = () =>
-    cssRules(STYLES, (f) => f !== 'tokens.css').filter((r) => r.body.includes('var(--pressed-wash'))
+    appRules((f) => f !== 'tokens.css').filter((r) => r.body.includes('var(--pressed-wash'))
 
   it('no aria-pressed is written by hand', () => {
     const found = handPressed()
@@ -491,7 +491,7 @@ describe('a toggle is drawn by the pressed look', () => {
   })
 
   it('no stylesheet paints [aria-pressed]', () => {
-    const found = cssRules(STYLES)
+    const found = appRules()
       .filter((r) => r.selector.includes('[aria-pressed'))
       .map((r) => `${r.file}: ${r.selector}`)
     expect(found, 'The pressed look is `.btn--pressed`, set by `<Button pressed>`. A stylesheet paints no `[aria-pressed]` state.').toEqual([])

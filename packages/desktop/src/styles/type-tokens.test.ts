@@ -15,9 +15,10 @@ import { present } from '@aleph/shared'
 
 const DIR = import.meta.dirname
 const TOKENS = readFileSync(resolve(DIR, '../../../look/src/tokens.css'), 'utf8')
-const SHEETS = readdirSync(DIR)
-  .filter((f) => f.endsWith('.css') && f !== 'tokens.css')
-  .map((f) => ({ name: f, text: readFileSync(resolve(DIR, f), 'utf8') }))
+const SHEETS = [...readdirSync(DIR).filter((f) => f.endsWith('.css') && f !== 'tokens.css'), '../../../look/src/outline.css'].map((f) => ({
+  name: f,
+  text: readFileSync(resolve(DIR, f), 'utf8'),
+}))
 
 /** Values a property may take without naming a token. */
 const KEYWORDS = new Set(['inherit', 'initial', 'unset', 'normal', 'revert'])

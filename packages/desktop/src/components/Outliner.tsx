@@ -27,6 +27,7 @@ import { PageViewOptionsProvider } from '../contexts/PageViewOptions.js'
 import { useCalendarContinuous } from '../hooks/useCalendarView.js'
 import { useWritingMode } from '../contexts/WritingModeContext.js'
 import { sectionOffersHistory, usePageHistoryAction } from '../hooks/usePageHistory.js'
+import '@aleph/look/outline.css'
 import '../styles/outliner.css'
 
 interface OutlinerProps {
