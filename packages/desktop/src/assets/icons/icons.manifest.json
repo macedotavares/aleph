@@ -58,6 +58,11 @@
         "regular"
       ]
     },
+    "arrow_step_out": {
+      "16": [
+        "regular"
+      ]
+    },
     "arrow_undo": {
       "16": [
         "regular"
@@ -68,6 +73,21 @@
         "regular"
       ],
       "20": [
+        "regular"
+      ]
+    },
+    "attach": {
+      "16": [
+        "regular"
+      ]
+    },
+    "braces": {
+      "16": [
+        "regular"
+      ]
+    },
+    "calendar_arrow_right": {
+      "16": [
         "regular"
       ]
     },
@@ -86,6 +106,11 @@
       ]
     },
     "calendar_today": {
+      "16": [
+        "regular"
+      ]
+    },
+    "checkbox_checked": {
       "16": [
         "regular"
       ]
@@ -167,6 +192,7 @@
     },
     "document": {
       "16": [
+        "regular",
         "filled"
       ],
       "24": [
@@ -217,6 +243,11 @@
         "filled"
       ]
     },
+    "flow": {
+      "16": [
+        "regular"
+      ]
+    },
     "folder_add": {
       "24": [
         "regular"
@@ -251,6 +282,16 @@
         "filled"
       ],
       "20": [
+        "regular"
+      ]
+    },
+    "globe_off": {
+      "16": [
+        "regular"
+      ]
+    },
+    "globe_sync": {
+      "16": [
         "regular"
       ]
     },
@@ -326,6 +367,11 @@
         "filled"
       ]
     },
+    "math_formula": {
+      "16": [
+        "regular"
+      ]
+    },
     "maximize": {
       "16": [
         "regular",
@@ -356,6 +402,11 @@
         "filled"
       ]
     },
+    "note": {
+      "16": [
+        "regular"
+      ]
+    },
     "notebook": {
       "16": [
         "regular",
@@ -368,6 +419,9 @@
       ]
     },
     "options": {
+      "16": [
+        "regular"
+      ],
       "20": [
         "regular"
       ]
@@ -388,6 +442,11 @@
         "regular"
       ]
     },
+    "panel_right": {
+      "16": [
+        "regular"
+      ]
+    },
     "person": {
       "16": [
         "regular",
@@ -399,12 +458,27 @@
         "regular"
       ]
     },
+    "pin": {
+      "16": [
+        "regular"
+      ]
+    },
+    "pin_off": {
+      "16": [
+        "regular"
+      ]
+    },
     "play": {
       "16": [
         "filled"
       ]
     },
     "re_order_dots_vertical": {
+      "16": [
+        "regular"
+      ]
+    },
+    "rename_a": {
       "16": [
         "regular"
       ]
@@ -422,10 +496,20 @@
         "regular"
       ]
     },
+    "share": {
+      "16": [
+        "regular"
+      ]
+    },
     "sport": {
       "16": [
         "regular",
         "filled"
+      ]
+    },
+    "square_dismiss": {
+      "16": [
+        "regular"
       ]
     },
     "square_multiple": {
@@ -445,10 +529,20 @@
         "filled"
       ]
     },
+    "tab_desktop": {
+      "16": [
+        "regular"
+      ]
+    },
     "tag": {
       "16": [
         "regular",
         "filled"
+      ]
+    },
+    "tag_add": {
+      "16": [
+        "regular"
       ]
     },
     "tag_dismiss": {
@@ -456,7 +550,22 @@
         "regular"
       ]
     },
+    "text_align_left": {
+      "16": [
+        "regular"
+      ]
+    },
     "text_bold": {
+      "16": [
+        "regular"
+      ]
+    },
+    "text_bullet_list_tree": {
+      "16": [
+        "regular"
+      ]
+    },
+    "text_case_title": {
       "16": [
         "regular"
       ]

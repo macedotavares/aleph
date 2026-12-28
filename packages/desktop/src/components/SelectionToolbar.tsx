@@ -6,11 +6,12 @@ import { formatKeys } from '../lib/actions.js'
 import { effectiveKeys } from '../lib/keymap.js'
 import { takesLinks } from '../lib/text-commands.js'
 import { SELECTION_MOVED_EVENT, useSelectionToolbar, type SelectionToolbarState } from '../hooks/useSelectionToolbar.js'
-import { FloatingToolbar, ToolbarButton, ToolbarRule, type ToolbarAnchor, type ToolbarIcon } from './FloatingToolbar.js'
+import type { LineIcon } from '../lib/line-icon.js'
+import { FloatingToolbar, ToolbarButton, ToolbarRule, type ToolbarAnchor } from './FloatingToolbar.js'
 
 interface Button {
   id: string
-  icon: ToolbarIcon
+  icon: LineIcon
   /** The style it shows on for, when the whole selection has it. */
   on?: Emphasis | 'code'
   /** It hands the selection to a surface of its own: the toolbar goes first. */

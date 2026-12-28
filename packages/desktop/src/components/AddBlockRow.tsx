@@ -12,6 +12,7 @@ import { useRowTravel } from '../contexts/RowTravel.js'
 import { localDataService } from '../services/local-data-service.js'
 import { saveFilesAsAssets } from '../lib/attachments.js'
 import { ContextMenu } from './ContextMenu.js'
+import { MenuEntry } from './MenuEntry.js'
 
 interface AddBlockRowProps {
   onAdd: () => void | Promise<void>
@@ -269,10 +270,9 @@ export function AddBlockRow({ onAdd, label, onType, focusOnMount, arrowStop, foc
 
       {menuAt !== null && onAttachFiles !== undefined && (
         <ContextMenu x={menuAt.x} y={menuAt.y} onClose={() => { setMenuAt(null) }} className="block-context-menu">
-          <button
-            className="block-context-menu-item"
-            onMouseDown={(e) => { e.preventDefault() }}
-            onClick={() => {
+          <MenuEntry
+            icon="attach"
+            onRun={() => {
               setMenuAt(null)
               void (async () => {
                 const saved = await localDataService.pickAttachments()
@@ -280,8 +280,8 @@ export function AddBlockRow({ onAdd, label, onType, focusOnMount, arrowStop, foc
               })()
             }}
           >
-            <span className="block-context-menu-label">Attach file…</span>
-          </button>
+            Attach file…
+          </MenuEntry>
         </ContextMenu>
       )}
     </motion.div>

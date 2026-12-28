@@ -36,8 +36,17 @@ export async function inkIn(page: Page, area: Clip, threshold = 60): Promise<Ink
   const x = Math.floor(area.x)
   const y = Math.floor(area.y)
   const clip = { x, y, width: Math.ceil(area.x + area.width) - x, height: Math.ceil(area.y + area.height) - y }
+  const [ink = null] = await inksIn(page, clip, [clip], threshold)
+  return ink
+}
+
+/** The ink inside each of `boxes`, as `inkIn` reads one, from a single screenshot of `area`: a menu's every mark. */
+export async function inksIn(page: Page, area: Clip, boxes: readonly Clip[], threshold = 60): Promise<Array<Ink | null>> {
+  const x = Math.floor(area.x)
+  const y = Math.floor(area.y)
+  const clip = { x, y, width: Math.ceil(area.x + area.width) - x, height: Math.ceil(area.y + area.height) - y }
   const png = await page.screenshot({ clip, scale: 'device', caret: 'initial', animations: 'disabled' })
-  return page.evaluate(async ({ b64, clip, threshold }) => {
+  return page.evaluate(async ({ b64, clip, boxes, threshold }) => {
     const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     // The page's content policy refuses a data: fetch; the bytes decode here.
     const bytes = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0))
@@ -47,24 +56,31 @@ export async function inkIn(page: Page, area: Clip, threshold = 60): Promise<Ink
     g.drawImage(bitmap, 0, 0)
     const d = g.getImageData(0, 0, bitmap.width, bitmap.height).data
     const scale = bitmap.width / clip.width
-    const [r0, g0, b0] = [inPage(d[0]), inPage(d[1]), inPage(d[2])]
-    let top = Infinity
-    let bottom = -Infinity
-    let left = Infinity
-    let right = -Infinity
-    for (let y = 0; y < bitmap.height; y++) {
-      for (let x = 0; x < bitmap.width; x++) {
-        const i = (y * bitmap.width + x) * 4
-        if (Math.abs(inPage(d[i]) - r0) + Math.abs(inPage(d[i + 1]) - g0) + Math.abs(inPage(d[i + 2]) - b0) <= threshold) continue
-        top = Math.min(top, y)
-        bottom = Math.max(bottom, y + 1)
-        left = Math.min(left, x)
-        right = Math.max(right, x + 1)
+    return boxes.map((box) => {
+      const x0 = Math.max(0, Math.floor((box.x - clip.x) * scale))
+      const y0 = Math.max(0, Math.floor((box.y - clip.y) * scale))
+      const x1 = Math.min(bitmap.width, Math.ceil((box.x + box.width - clip.x) * scale))
+      const y1 = Math.min(bitmap.height, Math.ceil((box.y + box.height - clip.y) * scale))
+      const at = (x: number, y: number) => (y * bitmap.width + x) * 4
+      const [r0, g0, b0] = [inPage(d[at(x0, y0)]), inPage(d[at(x0, y0) + 1]), inPage(d[at(x0, y0) + 2])]
+      let top = Infinity
+      let bottom = -Infinity
+      let left = Infinity
+      let right = -Infinity
+      for (let y = y0; y < y1; y++) {
+        for (let x = x0; x < x1; x++) {
+          const i = at(x, y)
+          if (Math.abs(inPage(d[i]) - r0) + Math.abs(inPage(d[i + 1]) - g0) + Math.abs(inPage(d[i + 2]) - b0) <= threshold) continue
+          top = Math.min(top, y)
+          bottom = Math.max(bottom, y + 1)
+          left = Math.min(left, x)
+          right = Math.max(right, x + 1)
+        }
       }
-    }
-    if (top === Infinity) return null
-    return { top: clip.y + top / scale, bottom: clip.y + bottom / scale, left: clip.x + left / scale, right: clip.x + right / scale }
-  }, { b64: png.toString('base64'), clip, threshold })
+      if (top === Infinity) return null
+      return { top: clip.y + top / scale, bottom: clip.y + bottom / scale, left: clip.x + left / scale, right: clip.x + right / scale }
+    })
+  }, { b64: png.toString('base64'), clip, boxes, threshold })
 }
 
 /** The ink of `text`, the first run of it inside `within`. */
