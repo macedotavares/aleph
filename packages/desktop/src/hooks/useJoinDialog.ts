@@ -4,15 +4,21 @@
 // days later, so the toast and the page that opens come from a watcher that
 // stays mounted (`useJoinLanding`). The requests and the nodes come from the
 // window's store (`services/shared-nodes.ts`), which asks nothing.
+//
+// Someone with nothing set up joins with a name alone (docs/plans/network.md,
+// rule 26): their key is made here, and the recovery sheet waits for the first
+// node they share. A computer with no key store asks for a passphrase too,
+// since the key can't rest there without one.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { parseInviteLink, type SharedJoin, type SharingProfile } from '@aleph/shared'
+import { parseInviteLink, type IdentityView, type SharedJoin, type SharingProfile } from '@aleph/shared'
+import { failureLine as identityFailureLine } from '../lib/identity-words.js'
 import { joinLanding } from '../lib/join-landing.js'
 import { shareIpc } from '../lib/shared-ipc.js'
 import { identityLine, joinFailure, joinedToast } from '../lib/sharing-words.js'
 import { showToast } from '../lib/toast.js'
 import { windowSharedNodes } from '../services/shared-nodes.js'
-import { useIdentity } from './useIdentity.js'
+import { identityCalls, useIdentity } from './useIdentity.js'
 import { nodeName } from './useShareDialog.js'
 
 /** The rooms this window asked to join, so it is the one that says they landed. */
@@ -23,6 +29,8 @@ export interface JoinWindow {
   needsName: boolean
   draft: string
   setDraft: (value: string) => void
+  /** A key is made here, on a computer with no key store: `send` takes the passphrase that locks it. */
+  needsPassphrase: boolean
   link: string
   setLink: (value: string) => void
   /** Why this computer can't ask now. */
@@ -32,9 +40,13 @@ export interface JoinWindow {
   /** The requests that wait, and those that ended unanswered. */
   joins: SharedJoin[]
   canSend: boolean
-  send: () => void
+  send: (passphrase: string | null) => void
   dismiss: (room: string) => void
 }
+
+/** Whether one key can be made for this person: a workspace that holds an identity already asks for that one, in Settings. */
+const isNew = (identity: IdentityView): boolean =>
+  identity.available && identity.status === 'none' && identity.folderIdentity === null && identity.request === null
 
 export function useJoinDialog(initialLink: string): JoinWindow {
   const identity = useIdentity()
@@ -64,13 +76,22 @@ export function useJoinDialog(initialLink: string): JoinWindow {
     void refresh()
   }, [refresh, identity])
 
-  const line = identityLine(identity, 'join')
+  const starts = isNew(identity)
+  const line = starts ? null : identityLine(identity, 'join')
   const needsName = profile !== null && profile.name === null && line === null
+  const needsPassphrase = starts && identity.available && identity.keyStore === 'passphrase'
   // The identity's view is read as the window opens: until it comes, nothing says whether this computer can join.
   const ready = identity.available && profile !== null && joins !== null
   const canSend = ready && !busy && line === null && link.trim() !== '' && !(needsName && draft.trim() === '')
 
-  const run = async () => {
+  const run = async (passphrase: string | null) => {
+    if (starts) {
+      const made = await identityCalls.create(passphrase)
+      if (!made.ok) {
+        setError(identityFailureLine(made.reason))
+        return
+      }
+    }
     if (needsName) {
       const named = await shareIpc.setName(draft.trim())
       if (!named.ok) {
@@ -92,10 +113,10 @@ export function useJoinDialog(initialLink: string): JoinWindow {
     await refresh()
   }
 
-  const send = () => {
+  const send = (passphrase: string | null) => {
     if (!canSend) return
     setBusy(true)
-    void run()
+    void run(passphrase)
       .catch(() => {
         setError(joinFailure('failed'))
       })
@@ -114,7 +135,7 @@ export function useJoinDialog(initialLink: string): JoinWindow {
     setLinkState(value)
   }
 
-  return { ready, needsName, draft, setDraft, link, setLink, line, error, joins: joins ?? [], canSend, send, dismiss }
+  return { ready, needsName, draft, setDraft, needsPassphrase, link, setLink, line, error, joins: joins ?? [], canSend, send, dismiss }
 }
 
 /**

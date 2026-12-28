@@ -9,6 +9,7 @@ const SECTION_ICONS = {
   properties: 'text_field',
   graph: 'molecule',
   map: 'map',
+  network: 'people',
   trash: 'delete',
 } as const satisfies Record<Section, string>
 
@@ -28,6 +29,7 @@ export const SECTION_ICON_BEARING = {
   properties: 1 / 16,
   graph: 2 / 16,
   map: 1 / 16,
+  network: 1 / 16,
   trash: 1.5 / 16,
 } as const satisfies Record<Section, number>
 

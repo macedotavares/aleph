@@ -1,9 +1,13 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ACTION_CATALOG } from './action-catalog.js'
-import { DIGIT_SECTIONS, SECTION_LABELS, SIDEBAR_SECTIONS, goSection, sectionKeys } from './sections.js'
+import { DIGIT_SECTIONS, SECTION_LABELS, SIDEBAR_SECTIONS, goSection, sectionKeys, shownSections } from './sections.js'
 import { ANCHOR_LABELS, FEATURES_DEFAULT, HOME_BLOCK_ID } from '@aleph/shared'
 
 const ALL_ON = FEATURES_DEFAULT
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
 
 describe('the sidebar sections', () => {
   it('open on the Calendar, with the Notebook second', () => {
@@ -17,16 +21,26 @@ describe('the sidebar sections', () => {
     expect(sectionKeys('home', ALL_ON)).toBe('Mod+2')
   })
 
-  it('give Today Cmd+Shift+1, beside the Calendar\'s Cmd+1', () => {
+  it("give Today Cmd+Shift+1, beside the Calendar's Cmd+1", () => {
     expect(ACTION_CATALOG.find((a) => a.id === 'go.today')?.keys).toBe('Mod+Shift+1')
   })
 
   it('keep the action catalogue in step with the digit keys', () => {
+    vi.stubGlobal('aleph', { identity: true })
     for (const s of DIGIT_SECTIONS) {
       const entry = ACTION_CATALOG.find((a) => a.id === `go.${s}`)
       expect(entry?.keys, s).toBe(sectionKeys(s, ALL_ON))
       expect(entry?.name, s).toBe(SECTION_LABELS[s])
     }
+  })
+
+  it('leave Network out where identity is off, and move no other key for it', () => {
+    expect(shownSections(SIDEBAR_SECTIONS, ALL_ON)).toEqual(['calendar', 'home', 'graph', 'map'])
+    expect(sectionKeys('network', ALL_ON)).toBeUndefined()
+    const keys = DIGIT_SECTIONS.slice(0, 8).map((s) => sectionKeys(s, ALL_ON))
+    vi.stubGlobal('aleph', { identity: true })
+    expect(shownSections(SIDEBAR_SECTIONS, ALL_ON)).toEqual(['calendar', 'home', 'graph', 'map', 'network'])
+    expect(DIGIT_SECTIONS.slice(0, 8).map((s) => sectionKeys(s, ALL_ON))).toEqual(keys)
   })
 
   it('name the Notebook the same in a path', () => {
@@ -47,4 +61,3 @@ describe('the section a Go to action opens', () => {
     expect(goSection('xyzmap')).toBeNull()
   })
 })
-

@@ -1,0 +1,260 @@
+import type { ReactNode } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import type { NetworkAction, NetworkAnswer, NetworkPerson, NetworkRequest, SharedNodeDetails, SharingState } from '@aleph/shared'
+import { ANA_PERSON, READY_VIEW } from '../../test-support/identity-bridge.js'
+import { identityCalls } from '../hooks/useIdentity.js'
+import { useUnseenRequest } from '../hooks/useUnseenRequest.js'
+import { closeSharingDialog } from '../lib/sharing-dialogs.js'
+import { currentToast, dismissToast } from '../lib/toast.js'
+import { followSharing } from '../services/shared-nodes.js'
+import { NetworkView } from './NetworkView.js'
+import { SectionButton } from './SectionButton.js'
+
+// Network (docs/plans/network-1-people.md, step 1a.5): each state the page
+// has, the words a person can give a request, and the sidebar's count and
+// dot, over a stand-in for the sharing service. The rows themselves are the
+// row primitive's, which the e2e spec opens. Every name here is invented.
+
+const jump = vi.fn(() => Promise.resolve())
+vi.mock('../contexts/NavigationContext.js', () => ({
+  useNavigationContext: () => ({ jumpToBlock: jump, activeSection: 'home', navigateToSection: vi.fn() }),
+}))
+vi.mock('./outliner/OutlinerShell.js', () => ({ OutlinerShell: ({ children }: { children: ReactNode }) => <div>{children}</div> }))
+vi.mock('./NetworkRows.js', () => ({
+  NetworkRows: ({ nodes, end }: { nodes: SharedNodeDetails[]; end: (node: SharedNodeDetails) => ReactNode }) =>
+    nodes.map((node) => (
+      <div key={node.node} data-testid="row">
+        {node.title} {end(node)}
+      </div>
+    )),
+}))
+
+const BEA: NetworkPerson = { person: 'be'.repeat(32), name: 'Bea Sousa', handle: 'bea', domain: 'aleph.example', known: false, blocked: false }
+const id = (n: number): string => `ab000000-0000-4000-a000-${n.toString(16).padStart(12, '0')}`
+
+function node(n: number, title: string, over: Partial<SharedNodeDetails> = {}): SharedNodeDetails {
+  return {
+    node: id(n),
+    title,
+    relay: 'wss://relay.example',
+    online: true,
+    opened: true,
+    owner: ANA_PERSON,
+    role: 'edit',
+    members: [{ person: ANA_PERSON, role: 'edit', name: 'Ana Lima' }],
+    you: ANA_PERSON,
+    keyed: true,
+    invitations: [],
+    unsent: 0,
+    ...over,
+  }
+}
+const fromBea = (n: number, title: string): SharedNodeDetails =>
+  node(n, title, {
+    owner: BEA.person,
+    members: [
+      { person: BEA.person, role: 'edit', name: 'Bea Sousa' },
+      { person: ANA_PERSON, role: 'edit', name: 'Ana Lima' },
+    ],
+  })
+const request = (n: number, title: string, from: NetworkPerson = BEA): NetworkRequest => ({
+  room: String(n).repeat(64),
+  node: id(n),
+  title,
+  role: 'edit',
+  from,
+})
+
+const EMPTY: SharingState = { nodes: [], joins: [], requests: [], people: [] }
+let tell: (state: Partial<SharingState>) => void = () => undefined
+let calls: NetworkAction[] = []
+let answer: NetworkAnswer = { ok: true }
+
+beforeEach(async () => {
+  calls = []
+  answer = { ok: true }
+  localStorage.clear()
+  vi.stubGlobal('aleph', {
+    identity: true,
+    identityState: () => Promise.resolve(READY_VIEW),
+    onIdentityChanged: () => () => undefined,
+    onSharingChanged: (callback: (state: SharingState) => void) => {
+      tell = (state) => {
+        act(() => {
+          callback({ ...EMPTY, ...state })
+        })
+      }
+      return () => undefined
+    },
+    sharingNetwork: (action: NetworkAction) => {
+      calls.push(action)
+      return Promise.resolve(answer)
+    },
+  })
+  await identityCalls.refresh()
+  followSharing()
+})
+
+afterEach(() => {
+  act(closeSharingDialog)
+  cleanup()
+  vi.unstubAllGlobals()
+  vi.clearAllMocks()
+  const shown = currentToast()
+  if (shown !== null) dismissToast(shown.id)
+})
+
+const wait = (ms: number) => act(() => new Promise<void>((resolve) => setTimeout(resolve, ms)))
+const group = (name: string) => screen.queryByRole('region', { name })
+const press = async (name: string) => {
+  fireEvent.click(screen.getByRole('button', { name }))
+  await wait(0)
+}
+
+describe('Network', () => {
+  it('says what shows there while nothing is shared, and nothing of requests or blocked people', () => {
+    render(<NetworkView />)
+    expect(group('With me')?.textContent).toBe('With meNodes people share with you show here.')
+    expect(group('By me')?.textContent).toBe('By meNodes you share show here. Right-click a node and choose Share…')
+    expect(group('Requests')).toBeNull()
+    expect(group('Blocked')).toBeNull()
+    expect(calls).toEqual([])
+  })
+
+  it('lists what others share with who shares it, and what you share with Share…, each by name', () => {
+    render(<NetworkView />)
+    tell({ nodes: [fromBea(1, 'Trip plan'), node(2, 'Reading list'), fromBea(3, 'Garden')] })
+    const rows = (name: string) =>
+      within(group(name) ?? document.body)
+        .getAllByTestId('row')
+        .map((row) => row.textContent)
+    expect(rows('With me')).toEqual(['Garden Bea Sousa · can edit', 'Trip plan Bea Sousa · can edit'])
+    // Who has a node of yours is in its Share window, not in the list.
+    expect(rows('By me')).toEqual(['Reading list Share…'])
+  })
+
+  it('lists a hundred nodes', () => {
+    render(<NetworkView />)
+    tell({ nodes: Array.from({ length: 100 }, (_, i) => fromBea(i + 1, `Node ${String(i + 1)}`)) })
+    expect(screen.getAllByTestId('row')).toHaveLength(100)
+  })
+
+  it('shows who a request is from, whole, and opens the node once it is accepted', async () => {
+    render(<NetworkView />)
+    tell({ requests: [request(1, 'Trip plan')] })
+    expect(group('Requests')?.textContent).toContain('Trip plan')
+    expect(group('Requests')?.textContent).toContain('Bea Sousa shared it with you. You can edit it.')
+    expect(group('Requests')?.textContent).toContain('@bea@aleph.example')
+    answer = { ok: true, node: id(1) }
+    await press('Accept')
+    expect(calls).toEqual([{ do: 'accept', room: '1'.repeat(64) }])
+    expect(jump).toHaveBeenCalledWith(id(1), 'link')
+  })
+
+  it.each([
+    ['Decline', 'decline'],
+    ['Block', 'block'],
+  ] as const)('takes %s for an answer, and opens nothing', async (name, word) => {
+    render(<NetworkView />)
+    tell({ requests: [request(1, '')] })
+    expect(group('Requests')?.textContent).toContain('Untitled')
+    await press(name)
+    expect(calls).toEqual([{ do: word, room: '1'.repeat(64) }])
+    expect(jump).not.toHaveBeenCalled()
+  })
+
+  it('puts a node from someone you share with under With me, to open', async () => {
+    render(<NetworkView />)
+    tell({ requests: [request(1, 'Trip plan', { ...BEA, known: true })] })
+    expect(group('Requests')).toBeNull()
+    expect(group('With me')?.textContent).toContain('Trip plan')
+    expect(group('With me')?.textContent).not.toContain('Nodes people share with you show here.')
+    expect(screen.queryByRole('button', { name: 'Block' })).toBeNull()
+    answer = { ok: true, node: id(1) }
+    await press('Open')
+    expect(jump).toHaveBeenCalledWith(id(1), 'link')
+  })
+
+  it('names the people you blocked, and unblocks one', async () => {
+    render(<NetworkView />)
+    tell({
+      people: [
+        { ...BEA, blocked: true },
+        { ...BEA, person: 'ca'.repeat(32), name: 'Cai Rocha', known: true },
+      ],
+    })
+    expect(group('Blocked')?.textContent).toContain('Bea Sousa')
+    expect(group('Blocked')?.textContent).not.toContain('Cai Rocha')
+    await press('Unblock')
+    expect(calls).toEqual([{ do: 'unblock', person: BEA.person }])
+  })
+
+  it('says so when an answer didn’t go through', async () => {
+    render(<NetworkView />)
+    tell({ requests: [request(1, 'Trip plan')] })
+    answer = { ok: false, reason: 'failed' }
+    await press('Accept')
+    expect(currentToast()?.text).toBe('That didn’t work. Try again.')
+    expect(jump).not.toHaveBeenCalled()
+  })
+
+  it('says the relay is away once it has been for a second, and takes the line back', async () => {
+    render(<NetworkView />)
+    tell({ nodes: [fromBea(1, 'Trip plan'), { ...node(2, 'Reading list'), online: false }] })
+    const line = 'Aleph can’t reach the relay at relay.example. What’s shared here may be out of date, and what you write goes out once it can.'
+    expect(screen.queryByText(line)).toBeNull()
+    await wait(1100)
+    expect(screen.getByText(line).getAttribute('role')).toBe('status')
+    tell({ nodes: [fromBea(1, 'Trip plan'), node(2, 'Reading list')] })
+    expect(screen.queryByText(line)).toBeNull()
+  })
+
+  it('says what waits while the key is locked, with the way to unlock it', async () => {
+    vi.stubGlobal('aleph', {
+      identity: true,
+      identityState: () => Promise.resolve({ ...READY_VIEW, keyStore: 'passphrase', locked: true }),
+      onIdentityChanged: () => () => undefined,
+      onSharingChanged: () => () => undefined,
+    })
+    await identityCalls.refresh()
+    render(<NetworkView />)
+    await wait(0)
+    expect(screen.getByText('Your key is locked, so what you share waits: nothing arrives, and what you write goes out once you unlock it.')).toBeTruthy()
+    await press('Unlock…')
+    expect(screen.getByRole('alertdialog').textContent).toContain('Passphrase')
+  })
+})
+
+describe('the sidebar', () => {
+  it('counts the requests beside Network, and not what people you share with sent', () => {
+    render(<SectionButton section="network" />)
+    expect(screen.getByRole('button').textContent).toBe('Network')
+    tell({ requests: [request(1, 'Trip plan'), request(2, 'Garden'), request(3, 'Notes', { ...BEA, known: true })] })
+    expect(screen.getByLabelText('2 requests').textContent).toBe('2')
+    tell({ requests: [request(1, 'Trip plan')] })
+    expect(screen.getByLabelText('1 request').textContent).toBe('1')
+  })
+
+  function Dot({ open }: { open: boolean }) {
+    return <span>{useUnseenRequest(open) ? 'dot' : 'none'}</span>
+  }
+
+  it('has a dot while it is hidden and a request came, until it is opened, a restart included', () => {
+    const { rerender, unmount } = render(<Dot open={false} />)
+    tell({ requests: [request(3, 'Notes', { ...BEA, known: true })] })
+    expect(screen.getByText('none')).toBeTruthy()
+    tell({ requests: [request(1, 'Trip plan')] })
+    expect(screen.getByText('dot')).toBeTruthy()
+    rerender(<Dot open />)
+    expect(screen.getByText('none')).toBeTruthy()
+    unmount()
+    const again = render(<Dot open={false} />)
+    expect(screen.getByText('none')).toBeTruthy()
+    tell({ requests: [request(1, 'Trip plan'), request(2, 'Garden')] })
+    expect(screen.getByText('dot')).toBeTruthy()
+    // One that goes, declined or accepted, takes its dot with it.
+    tell({ requests: [request(1, 'Trip plan')] })
+    expect(again.container.textContent).toBe('none')
+  })
+})

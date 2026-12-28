@@ -1,0 +1,79 @@
+// What Network shows (docs/plans/network.md, rules 21 and 22): the nodes
+// others shared with this person, the ones they share, the requests that wait
+// for their word and the people they blocked, all from the window's store
+// (`services/shared-nodes.ts`), which asks nothing; and the call its buttons
+// make.
+
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import type { NetworkAction, NetworkAnswer, NetworkPerson, NetworkRequest, SharedNodeDetails } from '@aleph/shared'
+import { answerFailure } from '../lib/network-words.js'
+import { shareIpc } from '../lib/shared-ipc.js'
+import { showToast } from '../lib/toast.js'
+import { windowSharedNodes } from '../services/shared-nodes.js'
+import { useLasting } from './useLasting.js'
+
+export interface NetworkPage {
+  withMe: SharedNodeDetails[]
+  byMe: SharedNodeDetails[]
+  /** From people this person shares with: listed under With me, where opening one is all it takes. */
+  fresh: NetworkRequest[]
+  /** From anyone else: they wait for a word. */
+  requests: NetworkRequest[]
+  blocked: NetworkPerson[]
+  /** The relay out of reach for long enough to say it; null while every one answers. */
+  away: string | null
+  busy: boolean
+  act: (action: NetworkAction) => Promise<NetworkAnswer>
+}
+
+const byTitle = (a: { title: string }, b: { title: string }): number => a.title.localeCompare(b.title)
+
+/** The requests from people this person hasn't shared with, which are the ones counted. */
+export const strangers = (requests: readonly NetworkRequest[]): NetworkRequest[] => requests.filter((request) => !request.from.known)
+
+/** One call at a time: its buttons wait for it, and a toast says why one didn't go through. */
+function useAct(): Pick<NetworkPage, 'busy' | 'act'> {
+  const [busy, setBusy] = useState(false)
+  const alive = useRef(true)
+  useEffect(() => {
+    alive.current = true
+    return () => {
+      alive.current = false
+    }
+  }, [])
+  const act = useCallback(async (action: NetworkAction) => {
+    setBusy(true)
+    const answer = await shareIpc.network(action).catch((): NetworkAnswer => {
+      // why: a call the main process threw at reads as one it refused, and the toast below says so.
+      return { ok: false, reason: 'failed' }
+    })
+    if (alive.current) setBusy(false)
+    if (!answer.ok) showToast(answerFailure(answer.reason), [], { failed: true })
+    return answer
+  }, [])
+  return { busy, act }
+}
+
+export function useNetwork(): NetworkPage {
+  const store = windowSharedNodes()
+  useSyncExternalStore(store.subscribe, store.changes)
+  const nodes = [...store.nodes()].sort(byTitle)
+  const requests = store.requests()
+  const down = nodes.find((node) => !node.online)?.relay ?? null
+  const away = useLasting(down !== null)
+  return {
+    withMe: nodes.filter((node) => node.owner !== node.you),
+    byMe: nodes.filter((node) => node.owner === node.you),
+    fresh: requests.filter((request) => request.from.known).sort(byTitle),
+    requests: strangers(requests).sort(byTitle),
+    blocked: store.people().filter((person) => person.blocked),
+    away: away ? down : null,
+    ...useAct(),
+  }
+}
+
+/** How many nodes wait for this person's word, for the sidebar. */
+export function useRequestCount(): number {
+  const store = windowSharedNodes()
+  return useSyncExternalStore(store.subscribe, () => strangers(store.requests()).length)
+}

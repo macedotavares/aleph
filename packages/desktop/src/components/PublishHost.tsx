@@ -6,6 +6,7 @@ import { openSettingsAt } from '../lib/open-settings.js'
 import { nextStep, targetDomain } from '../lib/publish-checks.js'
 import { onPublishOpen, openPublish, type PublishOpen } from '../lib/publish-open.js'
 import { BUTTONS, TOASTS, failureLine } from '../lib/published-words.js'
+import { showShare } from '../lib/sharing-dialogs.js'
 import { showToast } from '../lib/toast.js'
 import { ConfirmDialog } from './ConfirmDialog.js'
 import { IdentitySetup, type SetupStart } from './IdentitySetup.js'
@@ -22,6 +23,9 @@ import { PassphraseDialog } from './settings/PassphraseDialog.js'
 // is held, then `PublishDialog`. The order lives in `publish-checks.ts`;
 // this file opens each step and asks again when one ends. A step the person
 // backs out of ends the flow, and nothing is published.
+//
+// A first Share… runs the same checks (docs/plans/network.md, rule 26) and ends
+// in the Share window.
 //
 // It also says, in a toast whose action opens the Unpublish question, that a
 // published node this window moved to the Trash is still published (4.11).
@@ -42,6 +46,13 @@ const tellFailed = (line: string | null) => {
   if (line !== null) showToast(line, [], { failed: true })
 }
 
+/** Where the flow stands once `to` is reached: the end of a Share… is the Share window, drawn by `SharingDialogs`. */
+function landed(to: Stage, on: PublishOpen): Stage {
+  if (to.at !== 'dialog' || on.at !== 'share') return to
+  showShare(on.blockId)
+  return IDLE
+}
+
 /** The flow for the node it was last opened on: its stage, and the step that runs next. */
 function usePublishFlow() {
   const [open, setOpen] = useState<PublishOpen | null>(null)
@@ -58,7 +69,7 @@ function usePublishFlow() {
     if (mine !== turn.current) return
     const next = nextStep(identity, view, on)
     const go = (to: Stage) => {
-      if (mine === turn.current) setStage(to)
+      if (mine === turn.current) setStage(landed(to, on))
     }
     switch (next.step) {
       case 'off':
@@ -85,7 +96,9 @@ function usePublishFlow() {
       case 'look': {
         // A handle held there already, from another computer of this person's, skips the set-up.
         const seen = await publishedCalls.look(next.domain)
-        go(seen.ok && seen.value.held !== null ? { at: 'dialog' } : { at: 'instance', domain: next.domain })
+        // An instance out of reach holds up no Share…: the window's invitation link needs none, and its field says so.
+        const enough = seen.ok ? seen.value.held !== null : on.at === 'share'
+        go(enough ? { at: 'dialog' } : { at: 'instance', domain: next.domain })
         return
       }
       case 'unlock':
@@ -152,7 +165,7 @@ export function PublishHost() {
     case 'sheet':
       return (
         <ConfirmDialog
-          title={SHEET_ASK.title}
+          title={open.at === 'share' ? SHEET_ASK.shareTitle : SHEET_ASK.title}
           body={<p>{SHEET_WARNING}</p>}
           confirmLabel={SHEET_ASK.check}
           cancelLabel={SHEET_ASK.notNow}
@@ -166,8 +179,9 @@ export function PublishHost() {
           domain={stage.domain}
           person={identity.available && 'person' in identity ? identity.person : ''}
           name={view.name}
+          sharing={open.at === 'share'}
           onDone={() => {
-            setStage({ at: 'dialog' })
+            setStage(landed({ at: 'dialog' }, open))
           }}
           onClose={end}
         />

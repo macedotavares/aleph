@@ -116,11 +116,13 @@ export function PassphraseFields({
   draft,
   onDraft,
   onEnter,
+  autoFocus = true,
 }: {
   mode: PassphraseMode
   draft: PassphraseDraft
   onDraft: (draft: PassphraseDraft) => void
   onEnter: () => void
+  autoFocus?: boolean
 }) {
   const enter = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key !== 'Enter') return
@@ -132,7 +134,7 @@ export function PassphraseFields({
       <IdentityField label="Passphrase">
         <TextInput
           type="password"
-          autoFocus
+          autoFocus={autoFocus}
           autoComplete={mode === 'choose' ? 'new-password' : 'current-password'}
           value={draft.first}
           onChange={(e) => {

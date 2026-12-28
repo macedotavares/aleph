@@ -2,7 +2,7 @@ import { useEffect, useId, useState, type ComponentProps, type ReactNode } from 
 import { HANDLE_NAME, type InstanceLimits, type PublishingResult } from '@aleph/shared'
 import { publishedCalls } from '../hooks/usePublished.js'
 import { failureLine as identityFailureLine, keyInFours } from '../lib/identity-words.js'
-import { BUTTONS, NAME_RULE, SETUP, failureLine, identityLine } from '../lib/published-words.js'
+import { BUTTONS, NAME_RULE, SETUP, SHARE_SETUP, failureLine, identityLine } from '../lib/published-words.js'
 import { ConfirmDialog } from './ConfirmDialog.js'
 import { Button, type ButtonProps } from './buttons/Button.js'
 import { TextInput } from './buttons/TextInput.js'
@@ -118,7 +118,8 @@ const onEnter = (run: () => void) => (e: React.KeyboardEvent) => {
   run()
 }
 
-function useSetupSteps({ domain, name, onDone }: { domain: string; name: string | null; onDone: () => void }) {
+function useSetupSteps({ domain, name, sharing, onDone }: { domain: string; name: string | null; sharing: boolean; onDone: () => void }) {
+  const words = sharing ? SHARE_SETUP : SETUP
   const [step, setStep] = useState<Step>({ step: 'instance' })
   const [typed, setTyped] = useState(domain)
   const [handle, setHandle] = useState('')
@@ -152,7 +153,7 @@ function useSetupSteps({ domain, name, onDone }: { domain: string; name: string 
   }
   const checkHandle = (): boolean => {
     const fits = HANDLE_NAME.test(handle)
-    tell('handle', fits ? null : SETUP.handleRule)
+    tell('handle', fits ? null : words.handleRule)
     return fits
   }
   const look = run(async () => {
@@ -170,15 +171,19 @@ function useSetupSteps({ domain, name, onDone }: { domain: string; name: string 
     tell('name', null)
     if (!(await saveName())) return
     const claimed = await publishedCalls.claim(step.domain, handle)
-    if (claimed.ok) onDone()
-    else if (claimed.reason === 'registration-closed') go({ step: 'closed', domain: step.domain, limits: step.limits })
+    if (claimed.ok) {
+      // Whoever types the handle is shown the name beside it, so the card goes to the instance now that there is an account
+      // to carry it to (`carryName`, published/service.ts). For publishing it waits for the first publish.
+      if (sharing && nameDraft.trim() !== '') await publishedCalls.setName(nameDraft.trim())
+      onDone()
+    } else if (claimed.reason === 'registration-closed') go({ step: 'closed', domain: step.domain, limits: step.limits })
     else tell('handle', lineOf(claimed, { handle, limits: step.limits }))
   })
   const keep = run(async () => {
     tell('name', null)
     if (await saveName()) onDone()
   })
-  return { step, go, typed, setTyped, handle, setHandle, nameDraft, setNameDraft, errors, busy, look, claim, keep, checkHandle }
+  return { words, step, go, typed, setTyped, handle, setHandle, nameDraft, setNameDraft, errors, busy, look, claim, keep, checkHandle }
 }
 
 type Steps = ReturnType<typeof useSetupSteps>
@@ -186,7 +191,7 @@ type Steps = ReturnType<typeof useSetupSteps>
 /** The Name field, filled from the latest card. */
 function NameField({ s }: { s: Steps }) {
   return (
-    <Field label={SETUP.nameLabel} help={SETUP.nameHelp} error={s.errors.name}>
+    <Field label={s.words.nameLabel} help={s.words.nameHelp} error={s.errors.name}>
       {(ids) => (
         <TextInput
           {...ids}
@@ -207,10 +212,10 @@ function NameField({ s }: { s: Steps }) {
 function HandleFields({ s, domain }: { s: Steps; domain: string }) {
   return (
     <div className="identity-fields">
-      <Field label={SETUP.handleLabel} error={s.errors.handle}>
+      <Field label={s.words.handleLabel} error={s.errors.handle}>
         {(ids) => (
           <span className="publish-handle-row">
-            <span className="publish-handle-affix">{SETUP.handlePrefix}</span>
+            <span className="publish-handle-affix">{s.words.handlePrefix}</span>
             <TextInput
               {...ids}
               autoFocus
@@ -226,7 +231,7 @@ function HandleFields({ s, domain }: { s: Steps; domain: string }) {
               }}
               onKeyDown={onEnter(() => void s.claim())}
             />
-            <span className="publish-handle-affix">{SETUP.handleSuffix(domain)}</span>
+            <span className="publish-handle-affix">{s.words.handleSuffix(domain)}</span>
           </span>
         )}
       </Field>
@@ -241,12 +246,12 @@ type DialogProps = Omit<ComponentProps<typeof ConfirmDialog>, 'onCancel'> & { on
 /** Where the person publishes: the instance's address, filled in. */
 function instanceDialog(s: Steps): DialogProps {
   return {
-    title: <StepFade step="instance">{SETUP.instanceTitle}</StepFade>,
+    title: <StepFade step="instance">{s.words.instanceTitle}</StepFade>,
     body: (
       <StepFade step="instance">
-        <p>{SETUP.instanceBody}</p>
+        <p>{s.words.instanceBody}</p>
         <div className="identity-fields">
-          <Field label={SETUP.instanceLabel} error={s.errors.instance}>
+          <Field label={s.words.instanceLabel} error={s.errors.instance}>
             {(ids) => (
               <TextInput
                 {...ids}
@@ -275,10 +280,10 @@ function instanceDialog(s: Steps): DialogProps {
 /** The handle to claim on `domain`; its Back returns to the instance step, and waits while the claim runs. */
 function handleDialog(s: Steps, domain: string): DialogProps {
   return {
-    title: <StepFade step="handle">{SETUP.handleTitle}</StepFade>,
+    title: <StepFade step="handle">{s.words.handleTitle}</StepFade>,
     body: (
       <StepFade step="handle">
-        <p>{SETUP.handleBody(domain)}</p>
+        <p>{s.words.handleBody(domain)}</p>
         <HandleFields s={s} domain={domain} />
       </StepFade>
     ),
@@ -297,10 +302,10 @@ function handleDialog(s: Steps, domain: string): DialogProps {
 /** The handle this identity holds on `domain` already, with the name to keep or change. */
 function alreadyDialog(s: Steps, domain: string, handle: string): DialogProps {
   return {
-    title: <StepFade step="already">{SETUP.alreadyTitle(handle, domain)}</StepFade>,
+    title: <StepFade step="already">{s.words.alreadyTitle(handle, domain)}</StepFade>,
     body: (
       <StepFade step="already">
-        <p>{SETUP.alreadyBody(domain)}</p>
+        <p>{s.words.alreadyBody(domain)}</p>
         <div className="identity-fields">
           <NameField s={s} />
         </div>
@@ -315,7 +320,7 @@ function alreadyDialog(s: Steps, domain: string, handle: string): DialogProps {
 /** An instance that gives handles only to listed keys: the whole key, to send its operator, and Try again once they listed it. */
 function closedDialog(s: Steps, person: string, domain: string, limits: InstanceLimits): DialogProps {
   return {
-    title: <StepFade step="closed">{SETUP.closedTitle(domain)}</StepFade>,
+    title: <StepFade step="closed">{s.words.closedTitle(domain)}</StepFade>,
     body: (
       <StepFade step="closed">
         <p>{failureLine({ reason: 'registration-closed', domain })}</p>
@@ -348,6 +353,7 @@ export function InstanceSetup({
   domain,
   person,
   name,
+  sharing,
   onDone,
   onClose,
 }: {
@@ -357,11 +363,13 @@ export function InstanceSetup({
   person: string
   /** The display name on the latest card, which the Name field starts with. */
   name: string | null
+  /** A first Share… opened the flow, so its words are about sharing. */
+  sharing: boolean
   /** A handle is held on the instance: the flow goes on. */
   onDone: () => void
   onClose: () => void
 }) {
-  const s = useSetupSteps({ domain, name, onDone })
+  const s = useSetupSteps({ domain, name, sharing, onDone })
   const { onCancel = onClose, ...dialog } = dialogOf(s, person)
   return <ConfirmDialog wide {...dialog} onCancel={onCancel} />
 }

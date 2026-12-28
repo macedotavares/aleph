@@ -40,7 +40,7 @@ ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}${heading(3, 'Garden jobs', '7b000000-0000-4000-8000-000000000001')}`
 
 /** A passphrase for each app's own throwaway key store. */
-const PASSPHRASE = 'correct horse staple'
+export const PASSPHRASE = 'correct horse staple'
 const RELAY = resolve(import.meta.dirname, '../../relay')
 
 export const ANA = 'Ana Lima'
@@ -177,8 +177,17 @@ const dialogOf = (page: Page): Locator => page.locator('.confirm-dialog')
 /** The page's own outline, never a side pane's, Pinned or Recent. */
 export const MAIN = '.app-main:not(.app-main--side)'
 
-/** The environment of a copy that shares through `relay`: identity on, its key in a passphrase store kept from the Mac's Keychain. */
-export const sharingEnv = (relay: Relay): Record<string, string> => ({ ALEPH_IDENTITY: '1', ALEPH_KEY_STORE: 'passphrase', ALEPH_RELAY_URL: relay.url })
+/**
+ * The environment of a copy that shares through `relay`: identity on, its key in a passphrase store kept from the Mac's
+ * Keychain. With no `instance` it is pointed at a port nothing answers on, so no copy ever asks the real one, and the
+ * first Share… opens its window with no handle, as it does while an instance is out of reach.
+ */
+export const sharingEnv = (relay: Relay, instance = 'localhost:9'): Record<string, string> => ({
+  ALEPH_IDENTITY: '1',
+  ALEPH_KEY_STORE: 'passphrase',
+  ALEPH_RELAY_URL: relay.url,
+  ALEPH_INSTANCE: instance,
+})
 
 /** The window keeps what it would copy instead of writing the Mac's clipboard: `copied()` reads it. */
 export async function keepClipboard(page: Page): Promise<void> {

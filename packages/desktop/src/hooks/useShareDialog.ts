@@ -1,8 +1,9 @@
 // What the Share window shows of one node and what it does
 // (docs/plans/shared-node.md, step 9): the person's name, the members and
-// their invitations, why the link can't be made yet, and copying one. A node
-// is shared by the first link asked for, never by opening the window, since
-// SN1 has no way to stop sharing. Before that first link the window asks
+// their invitations, naming someone by their handle (`useSharePerson`), why the
+// link can't be made yet, and copying one. A node is shared by the first person
+// named or link asked for, never by opening the window, since SN1 has no way
+// to stop sharing. Before that first link the window asks
 // whether the relay answers, which opens no room, so the button stays off and
 // the node unshared while it doesn't.
 //
@@ -19,7 +20,16 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { flattenOrgLabel } from '@aleph/org'
-import { labelOf, type IdentityView, type SharedInvitation, type SharedNodeDetails, type SharingFailure, type SharingProfile } from '@aleph/shared'
+import {
+  labelOf,
+  type IdentityView,
+  type SharedInvitation,
+  type SharedNodeDetails,
+  type SharingFailure,
+  type SharingProfile,
+  type SharingResult,
+} from '@aleph/shared'
+import { fullHandle } from '../lib/network-words.js'
 import { shareIpc } from '../lib/shared-ipc.js'
 import {
   COPIED_TOAST,
@@ -36,11 +46,11 @@ import { showToast } from '../lib/toast.js'
 import { localDataService } from '../services/local-data-service.js'
 import { windowSharedNodes } from '../services/shared-nodes.js'
 import { useIdentity } from './useIdentity.js'
+import { useLasting } from './useLasting.js'
+import { useSharePerson, type SharePerson } from './useSharePerson.js'
 
 /** How long a node waits for its relay to hold its room before the window says it can't reach it. */
 const REACH_WAIT_MS = 4000
-/** How long a connection that is down must last before the line says so: a new node's line is up within it. */
-const LINE_DELAY_MS = 1000
 
 /** A node's name as its page shows it, '' for one with none or one the index doesn't answer for. */
 export async function nodeName(id: string): Promise<string> {
@@ -94,7 +104,11 @@ export interface ShareWindow {
   draft: string
   setDraft: (value: string) => void
   /** The members' lines, you first. */
-  people: Array<{ key: string; line: string }>
+  people: Array<{ key: string; line: string; handle: string | null }>
+  /** The field that names someone by their handle; null for someone who can't share the node. */
+  add: SharePerson | null
+  /** The field and its button wait, for what `line` says. */
+  addDisabled: boolean
   invitations: SharedInvitation[]
   /** The person may invite: the node isn't shared yet, or is theirs. False while this computer is still getting the node. */
   owner: boolean
@@ -157,24 +171,6 @@ function useShareFacts(nodeId: string) {
   return { identity, profile, details, name, reachable, awaited, refresh, alive }
 }
 
-/** Whether `on` has held for `LINE_DELAY_MS`: a wait that ends within it draws no line. */
-function useLasting(on: boolean): boolean {
-  const [lasting, setLasting] = useState(false)
-  useEffect(() => {
-    if (!on) {
-      setLasting(false)
-      return
-    }
-    const timer = window.setTimeout(() => {
-      setLasting(true)
-    }, LINE_DELAY_MS)
-    return () => {
-      window.clearTimeout(timer)
-    }
-  }, [on])
-  return lasting
-}
-
 /**
  * Whether the relay is out of reach now, and whether for long enough to say it: a shared node's
  * line, or, before the node is shared, the answer to whether the relay new nodes go through answers.
@@ -193,10 +189,11 @@ const waitingFor = (node: SharedNodeDetails | null, awaited: boolean): Waiting =
 
 /** The members' lines, you first; before the node is shared, your own alone, once you have a name. */
 function peopleOf(node: SharedNodeDetails | null, yourName: string | null): ShareWindow['people'] {
-  if (node === null) return yourName === null ? [] : [{ key: 'you', line: memberLine(yourName, true, 'edit') }]
+  if (node === null) return yourName === null ? [] : [{ key: 'you', line: memberLine(yourName, true, 'edit'), handle: null }]
   return node.members.map((member) => {
     const you = member.person === node.you
-    return { key: member.person, line: memberLine(member.name ?? (you ? (yourName ?? undefined) : undefined), you, member.role) }
+    const name = member.name ?? (you ? (yourName ?? undefined) : undefined)
+    return { key: member.person, line: memberLine(name, you, member.role, member.waiting === true), handle: fullHandle(member) }
   })
 }
 
@@ -241,17 +238,18 @@ function standing(
   return { owner: true, stopped, line: blocker ?? (noRelay ? NO_RELAY_LINE : reach), needsName }
 }
 
+/** The name typed in the window kept, before the node is first shared; nothing to do for someone who has one. */
+const keepName = (newName: string | null): Promise<SharingResult> => (newName === null ? Promise.resolve({ ok: true }) : shareIpc.setName(newName))
+
 /**
  * The name kept, the node shared, then a link made and copied: each step only
  * when the one before it was taken. `wanted` says the window is still open.
  */
 async function copyLink(nodeId: string, newName: string | null, refresh: () => Promise<void>, wanted: () => boolean): Promise<void> {
-  if (newName !== null) {
-    const named = await shareIpc.setName(newName)
-    if (!named.ok) {
-      toastFailure(named.reason, 'name')
-      return
-    }
+  const named = await keepName(newName)
+  if (!named.ok) {
+    toastFailure(named.reason, 'name')
+    return
   }
   if (detailsOf(nodeId) === null) {
     const made = await shareIpc.share(nodeId)
@@ -288,11 +286,13 @@ export function useShareDialog(nodeId: string): ShareWindow {
   const ready = identity.available && profile !== null && details !== undefined && name !== null
   const unnamed = needsName && draft.trim() === ''
   const canCopy = ready && !stopped && !busy && !relay.down && !unnamed
+  const newName = needsName ? draft.trim() : null
+  const add = useSharePerson(nodeId, node, () => keepName(newName))
 
   const copy = () => {
     if (!canCopy) return
     setBusy(true)
-    void copyLink(nodeId, needsName ? draft.trim() : null, refresh, () => alive.current)
+    void copyLink(nodeId, newName, refresh, () => alive.current)
       .catch(() => {
         showToast('Aleph couldn’t make an invitation link. Try again.', [], { failed: true })
       })
@@ -311,5 +311,21 @@ export function useShareDialog(nodeId: string): ShareWindow {
   }
 
   const people = peopleOf(node, profile?.name ?? null)
-  return { ready, name: name ?? '', needsName, draft, setDraft, people, invitations: node?.invitations ?? [], owner, line, canCopy, copy, cancel }
+  return {
+    ready,
+    name: name ?? '',
+    needsName,
+    draft,
+    setDraft,
+    people,
+    add: owner ? add : null,
+    // A node that is shared already takes a person while the relay is away: their grant waits with everything else.
+    addDisabled: stopped || unnamed || (node === null && relay.down),
+    invitations: node?.invitations ?? [],
+    owner,
+    line,
+    canCopy,
+    copy,
+    cancel,
+  }
 }

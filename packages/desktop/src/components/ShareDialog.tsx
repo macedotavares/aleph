@@ -1,6 +1,7 @@
-// Share… (docs/plans/shared-node.md, step 9): who is in a node, the owner's
-// invitations that wait, and the link that invites one more person. The
-// states and their words are the plan's; `useShareDialog` reads and does them.
+// Share… (docs/plans/shared-node.md, step 9; docs/plans/network-1-people.md,
+// step 1a.5): the field that names someone by their handle, who is in the
+// node, the owner's invitations that wait, and the link that invites someone
+// with no handle. `useShareDialog` reads and does what it shows.
 //
 // It is a `ConfirmDialog` whose confirming button copies the link, and it
 // stays open after, so the invitation it just made shows in the list. A member
@@ -9,8 +10,10 @@
 import { useEffect } from 'react'
 import { useShareDialog, type ShareWindow } from '../hooks/useShareDialog.js'
 import { CANCEL_INVITATION, COPY_LABEL, INVITATION_LINE, NAME_LABEL, SHARE_SENTENCE, shareTitle } from '../lib/sharing-words.js'
+import '../styles/network.css'
 import { Button } from './buttons/Button.js'
 import { ConfirmDialog } from './ConfirmDialog.js'
+import { ShareAddPerson } from './ShareAddPerson.js'
 import { SharingField } from './SharingField.js'
 
 function ShareBody({ share }: { share: ShareWindow }) {
@@ -22,11 +25,13 @@ function ShareBody({ share }: { share: ShareWindow }) {
           <SharingField label={NAME_LABEL} value={share.draft} onChange={share.setDraft} onEnter={share.copy} autoFocus />
         </div>
       )}
+      {share.add !== null && <ShareAddPerson add={share.add} disabled={share.addDisabled} autoFocus={!share.needsName} />}
       {share.people.length > 0 && (
         <ul className="share-people" aria-label="People">
           {share.people.map((person) => (
             <li key={person.key} className="share-person">
               {person.line}
+              {person.handle !== null && <span className="person-handle">{person.handle}</span>}
             </li>
           ))}
           {share.invitations.map((invitation) => (
@@ -68,7 +73,7 @@ export function ShareDialog({ nodeId, onClose }: { nodeId: string; onClose: () =
       confirmLabel={share.owner ? COPY_LABEL : 'Close'}
       cancelLabel={share.owner ? 'Close' : null}
       confirmDisabled={share.owner && !share.canCopy}
-      focusConfirm={!share.needsName}
+      focusConfirm={share.add === null || (share.addDisabled && !share.needsName)}
       onConfirm={share.owner ? share.copy : onClose}
       onCancel={onClose}
     />

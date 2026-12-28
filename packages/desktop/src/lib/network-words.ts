@@ -1,0 +1,88 @@
+// The words of Network and of the Share window's people (docs/plans/
+// network.md, rules 21, 22 and 25), in one place so the windows and the tests
+// read them alike.
+
+import type { NetworkFailure, NetworkPerson, NetworkRequest, SharedNodeDetails } from '@aleph/shared'
+import { relayHost, shareFailure } from './sharing-words.js'
+
+const ROLE_WORDS = { edit: 'can edit', view: 'can view' } as const
+
+/** A person's full handle, `@bea@aleph.example`, or null before their instance named one. */
+export const fullHandle = ({ handle, domain }: { handle?: string | null | undefined; domain?: string | null | undefined }): string | null =>
+  handle == null ? null : `@${handle}@${domain ?? ''}`
+
+/** What a person is called: by their card, else by their handle. */
+export const personName = (person: Pick<NetworkPerson, 'name' | 'handle' | 'domain'>): string => person.name ?? fullHandle(person) ?? 'Someone without a name'
+
+export const REQUESTS = 'Requests'
+export const WITH_ME = 'With me'
+export const BY_ME = 'By me'
+export const BLOCKED = 'Blocked'
+export const ACCEPT = 'Accept'
+export const OPEN = 'Open'
+export const DECLINE = 'Decline'
+export const BLOCK = 'Block'
+export const UNBLOCK = 'Unblock'
+export const SHARE_BUTTON = 'Share…'
+
+export const WITH_ME_EMPTY = 'Nodes people share with you show here.'
+export const BY_ME_EMPTY = 'Nodes you share show here. Right-click a node and choose Share…'
+
+/** The count beside Network, as it is read out. */
+export const requestCount = (count: number): string => (count === 1 ? '1 request' : `${count.toLocaleString('en')} requests`)
+
+/** After the name of whoever shared a node: "shared it with you. You can edit it." */
+export const requestNote = (request: NetworkRequest): string => `shared it with you. You ${ROLE_WORDS[request.role]} it.`
+
+/** At the end of a row in With me: who shares the node, and what this person may do in it. */
+export function withMeLine(node: SharedNodeDetails): string {
+  const owner = node.members.find((member) => member.person === node.owner)
+  const name = owner?.name ?? (owner === undefined ? null : fullHandle(owner)) ?? 'Someone without a name'
+  return `${name} · ${ROLE_WORDS[node.role]}`
+}
+
+/** Network's line while the relay is out of reach. */
+export const relayAwayLine = (relay: string): string =>
+  `Aleph can’t reach the relay at ${relayHost(relay)}. What’s shared here may be out of date, and what you write goes out once it can.`
+
+/** Where a passphrase locks this person's key: what waits for it, and the button that asks. */
+export const UNLOCK = {
+  line: 'Your key is locked, so what you share waits: nothing arrives, and what you write goes out once you unlock it.',
+  button: 'Unlock…',
+}
+
+export const HANDLE_LABEL = 'Share with'
+export const HANDLE_PLACEHOLDER = '@handle'
+export const OFFERS_LABEL = 'People you share with'
+export const FIRST_TIME = 'You haven’t shared with them before. Press Share if this is who you mean.'
+
+export const inItAlready = (name: string): string => `${name} is in this node already.`
+
+/** An answer to a request, or an unblock, that didn't go through. */
+export const answerFailure = (reason: NetworkFailure): string => (reason === 'failed' ? 'That didn’t work. Try again.' : networkFailure(reason))
+
+/** Why naming someone in a node didn't go through. */
+export function networkFailure(reason: NetworkFailure): string {
+  switch (reason) {
+    case 'bad-handle':
+      return 'That isn’t a handle. One looks like @name.'
+    case 'nobody':
+      return 'Nobody has that handle. Check how it’s spelled.'
+    case 'yourself':
+      return 'That’s your own handle.'
+    case 'elsewhere':
+      return 'That person is on another instance. You can only share with people on yours for now. Send them an invitation link instead.'
+    case 'instance-away':
+      return 'Aleph can’t reach your instance to look them up. Try again in a moment.'
+    case 'already-member':
+      return 'They’re in this node already.'
+    case 'not-owner':
+      return 'Only the node’s owner can share it.'
+    case 'unreachable':
+      return 'Aleph can’t reach the relay. Try again in a moment.'
+    case 'not-found':
+      return 'This node is no longer here.'
+    default:
+      return shareFailure(reason, 'share') ?? 'That didn’t work. Try again.'
+  }
+}

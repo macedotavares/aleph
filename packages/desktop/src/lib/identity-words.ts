@@ -20,9 +20,10 @@ export function keyInFours(key: string, whole = false): string {
 export const SHEET_WARNING =
   'Before you share anything, check that you can read your recovery sheet. It is the one way back to your identity if you lose every computer that holds your key, and Aleph can’t recover it for you.'
 
-/** The warning as Publish asks it (docs/plans/n4-publish.md, 4.7): its title and its two buttons. */
+/** The warning as Publish asks it (docs/plans/n4-publish.md, 4.7), and as a first Share… does: its title and its two buttons. */
 export const SHEET_ASK = {
   title: 'Check your recovery sheet before you publish?',
+  shareTitle: 'Check your recovery sheet before you share?',
   check: 'Check the sheet',
   notNow: 'Not now',
 }

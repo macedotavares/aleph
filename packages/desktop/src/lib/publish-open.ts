@@ -6,13 +6,13 @@ const PUBLISH_OPEN_EVENT = 'aleph:open-publish'
 
 export interface PublishOpen {
   blockId: string
-  /** Where the flow opens: on the node's dialog, or on the Unpublish question. */
-  at?: 'unpublish'
+  /** Where the flow opens: on the node's dialog, on the Unpublish question, or on the Share window, whose first use takes the same set-up. */
+  at?: 'unpublish' | 'share'
   /** The instance the node is published on, its row's `published` fact, when the opener knows it. */
   domain?: string
 }
 
-export function openPublish(blockId: string, at?: 'unpublish', domain?: string): void {
+export function openPublish(blockId: string, at?: 'unpublish' | 'share', domain?: string): void {
   const detail: PublishOpen = { blockId, ...(at === undefined ? {} : { at }), ...(domain === undefined ? {} : { domain }) }
   window.dispatchEvent(new CustomEvent<PublishOpen>(PUBLISH_OPEN_EVENT, { detail }))
 }

@@ -77,6 +77,16 @@ export const SETUP = {
   closedTitle: (domain: string): string => `${domain} needs to add you first`,
 }
 
+/** What the set-up says where a first Share… opened it: the handle is there for people to share by, and nothing is public. */
+export const SHARE_SETUP: typeof SETUP = {
+  ...SETUP,
+  instanceTitle: 'Where do you want your handle?',
+  instanceBody: 'People share with you by your handle, and an instance is the server that gives you one. Type the address of the one you want to use.',
+  handleBody: (domain) =>
+    `Your handle is your address on ${domain}, and it’s what people type to share with you. Use lowercase letters, digits and hyphens, 3 to 32 characters.`,
+  nameHelp: 'Shown beside your handle, to anyone who types it. You can change it later or leave it empty.',
+}
+
 /** The rule a refused display name is told (the Name field of the set-up and Settings). */
 export const NAME_RULE = 'A name is 1 to 64 characters, with no @ and no line breaks.'
 

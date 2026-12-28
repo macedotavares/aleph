@@ -10,6 +10,7 @@ export function SharingField({
   onEnter,
   placeholder,
   autoFocus = false,
+  disabled = false,
 }: {
   label: string
   value: string
@@ -17,6 +18,7 @@ export function SharingField({
   onEnter: () => void
   placeholder?: string | undefined
   autoFocus?: boolean
+  disabled?: boolean
 }) {
   return (
     <label className="identity-field">
@@ -25,6 +27,7 @@ export function SharingField({
         value={value}
         placeholder={placeholder}
         autoFocus={autoFocus}
+        disabled={disabled}
         autoComplete="off"
         spellCheck={false}
         onChange={(e) => {

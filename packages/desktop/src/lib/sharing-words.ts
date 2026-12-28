@@ -19,7 +19,7 @@ export const BAD_RELAY_LINE = 'Aleph can’t use that address. A relay’s addre
 export const shareTitle = (name: string): string => `Share ${name === '' ? 'this node' : name}`
 
 /** The relay by its host, as the line names it. */
-function relayHost(relay: string): string {
+export function relayHost(relay: string): string {
   try {
     return new URL(relay).host
   } catch {
@@ -45,12 +45,17 @@ export function identityLine(view: IdentityView, doing: 'share' | 'join'): strin
   return null
 }
 
-/** A member's line: their name, and whether they are you or what they may do. */
-export function memberLine(name: string | undefined, you: boolean, role: 'edit' | 'view'): string {
+/** A member's line: their name, and whether they are you, or what they may do once they accepted. `waiting`: the owner named them, and nothing says they took the node. */
+export function memberLine(name: string | undefined, you: boolean, role: 'edit' | 'view', waiting = false): string {
   const shown = name ?? 'Someone without a name'
   if (you) return `${shown} (you)`
+  if (waiting) return `${shown} · hasn’t accepted yet`
   return `${shown} · ${role === 'edit' ? 'can edit' : 'can view'}`
 }
+
+/** Why Join asks someone new for a passphrase, on a computer with no key store. */
+export const PASSPHRASE_WHY =
+  'This computer has no key store Aleph can use, so choose a passphrase to lock your key with. Aleph asks for it once each time it starts.'
 
 export const onlyOwnerLine = (name: string | undefined): string => `Only ${name ?? 'its owner'} can invite people.`
 

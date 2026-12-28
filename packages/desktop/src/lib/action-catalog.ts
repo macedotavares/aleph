@@ -86,6 +86,8 @@ export const ACTION_CATALOG: readonly CatalogAction[] = [
   { id: 'go.tags', name: 'Tags', group: 'Go to', keys: 'Mod+6' },
   { id: 'go.properties', name: 'Properties', group: 'Go to', keys: 'Mod+7' },
   { id: 'go.trash', name: 'Trash', group: 'Go to', keys: 'Mod+8' },
+  // Listed where identity is on alone (`sectionOn`), as `row.share` is.
+  { id: 'go.network', name: 'Network', group: 'Go to', keys: 'Mod+9' },
   { id: 'go.random', name: 'Random node', group: 'Go to', keys: 'Mod+Shift+L' },
   { id: 'go.review', name: 'Weekly review', group: 'Go to' },
   { id: 'go.back', name: 'Back', group: 'Go to', keys: 'Mod+[' },

@@ -2482,6 +2482,9 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  /* A node many people share keeps the window's buttons in sight. */
+  max-height: 40vh;
+  overflow-y: auto;
   margin: var(--space-4) 0 0;
   padding: 0;
   list-style: none;

@@ -32,7 +32,6 @@ import {
   NavigationProvider,
   useNavigationContext,
   type AppView,
-  type Section,
 } from './contexts/NavigationContext.js'
 import { focusInSidePane, InsideSidePaneProvider, SidePaneProvider, useSidePane, useSidePaneInfo } from './contexts/SidePaneContext.js'
 import { TOOL_NAMES } from './contexts/HelperPaneContext.js'
@@ -70,6 +69,8 @@ import { useWorkspaceReloadToast } from './hooks/useWorkspaceReloadToast.js'
 import { useStaysInLibraryToast } from './hooks/useStaysInLibraryToast.js'
 import { DIGIT_SECTIONS, FOLDED_SECTIONS, SECTION_LABELS, SIDEBAR_SECTIONS, sectionKeys, sectionOn, shownSections } from './lib/sections.js'
 import { features as currentFeatures, useFeatures } from './lib/features.js'
+import { NetworkView } from './components/NetworkView.js'
+import { SectionButton } from './components/SectionButton.js'
 import { TrashView } from './components/TrashView.js'
 import { WeekReviewPage } from './components/WeekReviewPage.js'
 import { ConnectTool } from './components/ConnectTool.js'
@@ -84,6 +85,7 @@ import { readActions, useProvideActions } from './lib/action-registry.js'
 import { refreshGraphMembership, rowBlockOf, useGraphMembershipUpkeep } from './hooks/useGraphMembership.js'
 import { useReadAhead } from './hooks/useReadAhead.js'
 import { useExportPage } from './hooks/useExportPage.js'
+import { useUnseenRequest } from './hooks/useUnseenRequest.js'
 import { effectiveKeys, eventMatches, historyStep, reopensTab, tabStep, useKeymap } from './lib/keymap.js'
 import { useCustomShortcuts, useOutlineActions } from './hooks/useCustomShortcuts.js'
 import { capturePaletteReturn, givePaletteReturn, type PaletteReturn } from './lib/palette-focus.js'
@@ -123,6 +125,7 @@ function MainTitlebar({
   const { canGoBack, canGoForward, navigateBack, navigateForward, activeSection, closeTab, cycleTab, reopenTab, hasClosedTab } =
     useNavigationContext()
   const sidePane = useSidePane()
+  const unseenRequest = useUnseenRequest(sidebarOpen)
   useExportPage()
   // Back's and Forward's tooltips name the keys they answer to now.
   useKeymap()
@@ -192,10 +195,11 @@ function MainTitlebar({
           iconOnly
           className="titlebar-btn"
           onClick={onToggleSidebar}
-          aria-label={sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
+          aria-label={sidebarOpen ? 'Hide sidebar' : unseenRequest ? 'Show sidebar, a request is waiting' : 'Show sidebar'}
           title={sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
         >
           <Icon name={sidebarOpen ? 'panel_left_contract' : 'panel_left_expand'} size={20} />
+          {unseenRequest && <span className="titlebar-dot" aria-hidden="true" />}
         </Button>
         <Button
           variant="ghost"
@@ -226,25 +230,6 @@ function MainTitlebar({
       <div className="main-titlebar-drag" />
       <UpdateButton />
     </div>
-  )
-}
-
-/** A section's button in the sidebar. */
-function SectionButton({ section }: { section: Section }) {
-  const { activeSection, navigateToSection } = useNavigationContext()
-  return (
-    <button
-      className={`sidebar-item${activeSection === section ? ' sidebar-item--active' : ''}`}
-      onClick={() => { navigateToSection(section) }}
-      // A click switches sections without taking focus, so the
-      // outline's focus keeper can resume on the next arrow key
-      // (docs/plans/keyboard-focus-continuity.md). Tab still
-      // reaches the button.
-      onMouseDown={(e) => { e.preventDefault() }}
-    >
-      <span className="sidebar-item-icon"><SectionIcon section={section} active={activeSection === section} /></span>
-      <span className="sidebar-item-label">{SECTION_LABELS[section]}</span>
-    </button>
   )
 }
 
@@ -688,7 +673,7 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
         goToday()
         return
       }
-      // Then 5 to 8 the folded four, the Library, Tags, Properties and the Trash, folded or not (TV1).
+      // Then 5 to 8 the folded four, the Library, Tags, Properties and the Trash, folded or not (TV1), and 9 Network.
       const section = shownSections(DIGIT_SECTIONS, currentFeatures())[Number(e.code.replace('Digit', '')) - 1]
       if (!/^Digit[1-9]$/.test(e.code) || section === undefined) return
       e.preventDefault()
@@ -702,7 +687,7 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
   // section off on this computer offers none, and the keys close up.
   const features = useFeatures()
   useProvideActions('go-to', () => [
-    ...(['calendar', 'home', 'graph', 'map', 'library', 'tags', 'properties', 'trash'] as const)
+    ...(['calendar', 'home', 'graph', 'map', 'network', 'library', 'tags', 'properties', 'trash'] as const)
       .filter((s) => sectionOn(s, features))
       .map((s) => ({ id: `go.${s}`, name: SECTION_LABELS[s], group: 'Go to' as const, keys: sectionKeys(s, features), run: () => { navigateToSection(s) } })),
     { id: 'go.today', name: 'Today', group: 'Go to', keys: 'Mod+Shift+1', run: goToday },
@@ -939,6 +924,8 @@ function ViewBody({ view, side = false }: { view: AppView; side?: boolean }) {
       // it as one.
       const blockId = section === 'tags' ? TAGS_BLOCK_ID : PROPERTIES_BLOCK_ID
       body = <Outliner key={`root:${blockId}`} rootId={blockId} title={SECTION_LABELS[section]} />
+    } else if (section === 'network') {
+      body = <NetworkView />
     } else if (section === 'trash') {
       body = <TrashView />
     } else if (section === 'home') {
