@@ -8,6 +8,7 @@
 import {
   holdRows,
   listKey,
+  type BlockView,
   type BlockWithPlacement,
   type ChildrenWindowRead,
   type HeldRows,
@@ -15,6 +16,7 @@ import {
   type ListPlacing,
   type ListWindow,
   type MadeBeside,
+  type SetFieldRequest,
 } from '@aleph/shared'
 
 const held = new Map<string, HeldRows>()
@@ -35,6 +37,11 @@ let opening = false
 
 const same = (a: ListPlacing, b: ListPlacing): boolean => a.view === b.view && a.filter === b.filter
 
+/** The field a list's view groups by, as its read said. */
+function groupedBy(placing: ListPlacing | null | undefined): string | null {
+  return placing?.view == null ? null : (JSON.parse(placing.view) as BlockView).groupPropertyId
+}
+
 export const heldRows = {
   runsOf: (key: string): readonly HeldRun[] => held.get(key)?.runs ?? [],
 
@@ -48,11 +55,22 @@ export const heldRows = {
     held.set(key, { parentId: key, placing: held.get(key)?.placing ?? placings.get(key) ?? null, runs })
   },
 
-  /** Rows added beside a row of a list, which stay there. */
-  hold(parentId: string | null, ids: readonly string[], beside: MadeBeside, shown: readonly BlockWithPlacement[] | undefined): void {
+  /** Rows added beside a row of a list, which stay there; the group's value they take, where the list groups. */
+  hold(parentId: string | null, ids: readonly string[], beside: MadeBeside, shown: readonly BlockWithPlacement[] | undefined): SetFieldRequest | null {
     const key = listKey(parentId)
     const runs = heldRows.planned(key, ids, beside, shown ?? [])
-    if (runs !== null) heldRows.keep(key, runs)
+    if (runs === null) return null
+    heldRows.keep(key, runs)
+    return heldRows.groupTaken(key, ids, runs)
+  },
+
+  /** What gives `ids` the value of the group their run stands in; null in a list with no groups, and among its rows with no value. */
+  groupTaken(key: string, ids: readonly string[], runs: readonly HeldRun[]): SetFieldRequest | null {
+    const propertyId = groupedBy(placings.get(key))
+    const run = runs.find((r) => r.ids.some((id) => ids.includes(id)))
+    if (propertyId === null || run?.group == null || run.group.key === '') return null
+    const like = [...run.above, ...run.below, ...run.ids.filter((id) => !ids.includes(id))]
+    return { propertyId, blockIds: [...ids], value: '', refBlockId: null, group: { key: run.group.key, like } }
   },
 
   /** A row that is another block now, in its place: a clone made a wrapper, a wrapper a clone again. */

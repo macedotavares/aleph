@@ -475,6 +475,21 @@ function fieldFacts(db: Database, propertyId: string, rowIds: readonly string[])
   return { name: rowText(def.name), type: def.type, dateShow: def.dateShow === 'day' || def.dateShow === 'time' ? def.dateShow : 'both', optionRank: new Map(options.map((id, i) => [id, i])), first }
 }
 
+/** The group a block falls in, by its first value of the field the list groups by. */
+function groupIn(field: FieldFacts, blockId: string): ViewGroup {
+  const v = field.first.get(blockId)
+  if (v === undefined) return { key: '', label: `No ${field.name || 'value'}`, nodeId: null }
+  // A date reads by its field's Show setting and a yes/no as Yes or No (#1793).
+  const label = v.nodeId === null ? fieldValueLabel(field.type, rowText(v.value), field.dateShow) : rowText(v.value)
+  return { key: v.nodeId ?? `text:${label}`, label, nodeId: v.nodeId }
+}
+
+/** The key of the group each block falls in, in a list grouped by a field; none for a field that is gone. */
+export function groupKeys(db: Database, propertyId: string, blockIds: readonly string[]): Map<string, string> {
+  const field = fieldFacts(db, propertyId, blockIds)
+  return new Map(field === null ? [] : blockIds.map((id) => [id, groupIn(field, id).key]))
+}
+
 /** Compares two values of one field: an option by its place, a number as one, the rest as text. */
 function compareValues(f: FieldFacts, a: FieldValue, b: FieldValue): number {
   const ra = a.refId !== null ? f.optionRank.get(a.refId) : undefined
@@ -578,15 +593,6 @@ export function viewOrder<T extends Orderable>(
   const sortField = view.sort?.by === 'field' && view.sort.propertyId !== null ? fieldFacts(db, view.sort.propertyId, ids) : null
   const groupField = view.groupPropertyId !== null ? fieldFacts(db, view.groupPropertyId, ids) : null
 
-  const groupOf = (r: T): ViewGroup | null => {
-    if (groupField === null) return null
-    const v = groupField.first.get(r.block.id)
-    if (v === undefined) return { key: '', label: `No ${groupField.name || 'value'}`, nodeId: null }
-    // A date reads by its field's Show setting and a yes/no as Yes or No (#1793).
-    const label = v.nodeId === null ? fieldValueLabel(groupField.type, rowText(v.value), groupField.dateShow) : rowText(v.value)
-    return { key: v.nodeId ?? `text:${label}`, label, nodeId: v.nodeId }
-  }
-
   const sortValue = (r: T): number | string | FieldValue | null => {
     switch (view.sort?.by) {
       case 'text': {
@@ -607,7 +613,7 @@ export function viewOrder<T extends Orderable>(
   const keyOf = (row: T, tie: readonly [string, number]): ViewKey<T> => ({
     row,
     tie,
-    group: groupOf(row),
+    group: groupField === null ? null : groupIn(groupField, row.block.id),
     groupValue: groupField?.first.get(row.block.id),
     key: sortValue(row),
   })

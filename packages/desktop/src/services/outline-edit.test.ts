@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 import { LONG_WRITE_CANCELLED, type BlockWithPlacement, type OutlineEdit, type OutlineOp, type RelabelReceipt, type TextOp } from '@aleph/shared'
 import { setBumpBridge, type LandingBridge } from './data-version-bridge.js'
 import { recordingService } from '../../test-support/recording-service.js'
+import { heldRows } from './held-rows.js'
 import { historyStore } from './history/history-store.js'
 import { editAtKey, replayAtKey } from './outline-edit.js'
 
@@ -104,6 +105,26 @@ describe('a gesture made at the key', () => {
     const within: OutlineOp = { ...move, to: { parentId: 'one', position: 'a2' } }
     editAtKey({ label: 'Move', edit: { ops: [within] }, primaryBlockId: 'a' })
     expect((sent()[0] as { fill?: string }).fill).toBeUndefined()
+  })
+
+  it('gives a row made in a group of a list the group’s value in the same edit, and its undo takes both (#2153)', async () => {
+    const page = { id: 'page', lists: new Map([['parent', true]]) }
+    heldRows.open(page)
+    const placing = { view: JSON.stringify({ groupPropertyId: 'status' }), filter: null }
+    heldRows.heard([{ parentId: 'parent', at: { index: 0 }, count: 9, within: 'parent' }], [{ rows: [], start: 0, length: 0, placing }])
+    bridge.shownList = () => [{ ...row('a'), view: { rank: 0, sorted: false, group: { key: 'open', label: 'Open', nodeId: 'open' } } }]
+    const receipt = { propertyId: 'status', asked: 1, rows: [{ blockId: 'new', valueId: 'v', row: null, values: [], made: null, trashed: [] }] }
+    mocks.apply.mockResolvedValue({ receipts: [null, receipt] })
+    const create: OutlineOp = { kind: 'create', blockId: 'new', placementId: 'p-new', parentId: 'parent', position: 'a1', content: '', at: AT, task: null }
+    const hold = { list: 'parent', beside: { after: 'a' } }
+    editAtKey({ label: 'enter-split', edit: { ops: [create] }, rows: new Map([['p-new', row('new')]]), primaryBlockId: 'a', hold })
+    const request = { propertyId: 'status', blockIds: ['new'], value: '', refBlockId: null, group: { key: 'open', like: ['a'] } }
+    expect(sent()).toEqual([create, { kind: 'field', request }])
+    await flush()
+    mocks.apply.mockClear()
+    await historyStore.undo()
+    expect(sent()).toEqual([{ kind: 'field', request, undo: receipt }, expect.objectContaining({ kind: 'trash', blockId: 'new' })])
+    heldRows.close(page)
   })
 
   it('puts what only the main process knew into the step: a tick’s mapped fields', async () => {

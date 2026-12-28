@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 1129, most imported first.
+Showing 50 of 1131, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 287 files
 - `now` (function) packages/shared/src/clock.ts, 134 files
@@ -32,10 +32,10 @@ Showing 50 of 1129, most imported first.
 - `FormulaValue` (type) packages/shared/src/types/formula.ts, 28 files
 - `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 28 files
 - `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 27 files
+- `BlockView` (interface) packages/shared/src/types/view.ts, 27 files
 - `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 27 files
 - `KeptFormula` (type) packages/shared/src/types/formula.ts, 27 files
 - `displayTagName` (function) packages/shared/src/tag-name.ts, 27 files
-- `BlockView` (interface) packages/shared/src/types/view.ts, 26 files
 - `BlockKind` (type) packages/shared/src/types/block.ts, 24 files
 - `DeviceRemoval` (type) packages/shared/src/types/identity.ts, 23 files
 - `Placement` (interface) packages/shared/src/types/block.ts, 23 files
@@ -147,7 +147,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2248, most imported first.
+Showing 60 of 2250, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 176 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 175 files
@@ -217,7 +217,7 @@ Showing 60 of 2403, most imported first.
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 156 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 68 files
 - `Icon` (function) packages/desktop/src/components/Icon.tsx, 60 files
-- `historyStore` (const) packages/desktop/src/services/history/history-store.ts, 53 files
+- `historyStore` (const) packages/desktop/src/services/history/history-store.ts, 54 files
 - `useDataVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 53 files
 - `useOutlinerContext` (function) packages/desktop/src/contexts/OutlinerContext.tsx, 45 files
 - `useNavigationContext` (function) packages/desktop/src/contexts/NavigationContext.tsx, 38 files

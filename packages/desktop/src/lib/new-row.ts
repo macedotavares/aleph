@@ -18,6 +18,7 @@ import {
 import { dropBefore, inFile as fileList, madeBeside, type Beside } from './file-order.js'
 import { bridgeShownList } from '../services/data-version-bridge.js'
 import { heldRows } from '../services/held-rows.js'
+import { historyStore } from '../services/history/history-store.js'
 import { localDataService } from '../services/local-data-service.js'
 
 /** Where a new row goes: right after or before a row, or first or last under its parent. */
@@ -31,20 +32,28 @@ function inFile(place: RowPlace): NewRowPlace {
   return 'before' in place ? { before: place.before.position } : place
 }
 
-/** A row under `parentId` at `place`, holding `content`, recorded in the open undo step. */
-export async function createRowAt(parentId: string, place: RowPlace, content = '', origin?: string): Promise<BlockWithPlacement> {
-  const made = await localDataService.createBlock(content, null, parentId, UNUSED_KEY, { ...inFile(place), ...(origin === undefined ? {} : { origin }) })
-  holdRowsAt(parentId, [made.block.id], 'after' in place ? { after: place.after.blockId } : 'before' in place ? { before: place.before.blockId } : place)
-  return made
+/** A row under `parentId` at `place`, holding `content`, recorded in the open undo step, or as one. */
+export function createRowAt(parentId: string, place: RowPlace, content = '', origin?: string): Promise<BlockWithPlacement> {
+  return historyStore.batch('createBlock', async () => {
+    const made = await localDataService.createBlock(content, null, parentId, UNUSED_KEY, { ...inFile(place), ...(origin === undefined ? {} : { origin }) })
+    await holdRowsAt(
+      parentId,
+      [made.block.id],
+      'after' in place ? { after: place.after.blockId } : 'before' in place ? { before: place.before.blockId } : place,
+    )
+    return made
+  })
 }
 
 /**
  * Rows a gesture put at a place you chose, by block, in a list a view sorts,
  * groups or filters: they stay there until their page is next opened
- * (`services/held-rows.ts`). Said before the bump that lands them.
+ * (`services/held-rows.ts`). In a list that groups them they take the value
+ * of the group, in the open undo step. Said before the bump that lands them.
  */
-export function holdRowsAt(parentId: string | null, blockIds: readonly string[], beside: MadeBeside): void {
-  heldRows.hold(parentId, blockIds, beside, bridgeShownList(listKey(parentId)))
+export async function holdRowsAt(parentId: string | null, blockIds: readonly string[], beside: MadeBeside): Promise<void> {
+  const taken = heldRows.hold(parentId, blockIds, beside, bridgeShownList(listKey(parentId)))
+  if (taken !== null) await localDataService.setFieldOnBlocks(taken)
 }
 
 /** Keys for `count` rows moved into `parentId`: right after or right before the row at a placement, or first or last; last when that row is gone. */
@@ -106,8 +115,8 @@ export function madeByDrop(
 }
 
 /** Rows dropped the main process's way, held where the line was. */
-export function holdDropped(at: DroppedAt, parentId: string, blockIds: readonly string[], dragged: readonly string[]): void {
-  holdRowsAt(parentId, blockIds, besideDrop(at, bridgeShownList(parentId) ?? [], dragged))
+export function holdDropped(at: DroppedAt, parentId: string, blockIds: readonly string[], dragged: readonly string[]): Promise<void> {
+  return holdRowsAt(parentId, blockIds, besideDrop(at, bridgeShownList(parentId) ?? [], dragged))
 }
 
 /** The row dropped rows stay beside, by block: the one above the line, or the one below it; the list's end when it stood by neither. */

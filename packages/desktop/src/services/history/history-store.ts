@@ -700,6 +700,14 @@ type ReplayAtKey = (ops: OutlineOp[], rows: ReadonlyMap<string, BlockWithPlaceme
  * come in the order of the step's commands, one text for each text written.
  */
 function learnLabels(commands: readonly Command[], ops: readonly OutlineOp[], answer: OutlineEditAnswer): void {
+  // A field set again: what it changed this time, for its next undo.
+  const fields = commands.filter((c) => c.kind === 'setFieldOnBlocks')
+  answer.receipts
+    .filter((receipt) => receipt !== null && 'rows' in receipt)
+    .forEach((receipt, i) => {
+      const cmd = fields[i]
+      if (cmd !== undefined) cmd.receipt = receipt
+    })
   const texts = commands.filter((c) => c.kind === 'updateBlock')
   let next = 0
   ops.forEach((op, i) => {
@@ -782,6 +790,10 @@ function replayOps(batch: Batch, dir: 'undo' | 'redo', at: number): OutlineOp[] 
         if (c.repeat !== undefined && c.repeat !== null) return null
         const [from, to] = undo ? [c.after, c.before] : [c.before, c.after]
         ops.push({ kind: 'task', blockId: c.blockId, before: from, after: to, at, ...(undo && c.fields !== undefined ? { fields: c.fields } : {}) })
+        break
+      }
+      case 'setFieldOnBlocks': {
+        ops.push({ kind: 'field', request: c.request, ...(undo ? { undo: c.receipt } : {}) })
         break
       }
       default:

@@ -1116,8 +1116,8 @@ export function applyOutlineOps(
     else if (op.kind === 'note') applyNote(op, held)
     else if (op.kind === 'restore') applyRestore(op, held)
     else if (op.kind === 'unwrap') applyUnwrap(op, held)
-    // A copy's rows, each made as a row is made, in the order made.
-    else for (const m of op.made) applyCreate(m, held)
+    // A copy's rows, each made as a row is made, in the order made; a field set comes with the change set.
+    else if (op.kind === 'copy') for (const m of op.made) applyCreate(m, held)
   }
   return out
 }

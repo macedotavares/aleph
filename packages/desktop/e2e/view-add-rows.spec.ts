@@ -105,7 +105,7 @@ async function firstFrame(page: Page, key: string): Promise<string[]> {
 const ORDERS: Record<keyof typeof VIEWS, { before: string[]; reopened: string[] }> = {
   'sorted by text': { before: ['Apple', 'Medlar', 'Pear'], reopened: ['Apple', 'Banana', 'Cherry', 'Medlar', 'Pear', 'Zucchini'] },
   'sorted by date edited': { before: ['Pear', 'Apple', 'Medlar'], reopened: ['Cherry', 'Banana', 'Zucchini', 'Pear', 'Apple', 'Medlar'] },
-  grouped: { before: ['Pear', 'Medlar', 'Apple'], reopened: ['Pear', 'Medlar', 'Apple', 'Zucchini', 'Banana', 'Cherry'] },
+  grouped: { before: ['Pear', 'Medlar', 'Apple'], reopened: ['Pear', 'Medlar', 'Zucchini', 'Banana', 'Cherry', 'Apple'] },
   filtered: { before: ['Medlar'], reopened: ['Medlar'] },
 }
 
@@ -171,6 +171,19 @@ test("sorted: Enter in a row's middle and at its start goes beside the row in th
   }
 })
 
+/** The row of one block dragged by its bullet to just under another's, at its depth; with Option, its clone. */
+async function dropUnder(page: Page, from: string, under: string, alt = false): Promise<void> {
+  const box = present(await rowOf(page, from).locator('.outline-item-bullet').first().boundingBox())
+  const dot = present(await rowOf(page, under).locator('.outline-item-bullet').first().boundingBox())
+  const row = present(await rowOf(page, under).boundingBox())
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  if (alt) await page.keyboard.down('Alt')
+  await page.mouse.move(dot.x + dot.width / 2, row.y + row.height - 3, { steps: 12 })
+  await page.mouse.up()
+  if (alt) await page.keyboard.up('Alt')
+}
+
 /** Fruit sorted by text, with its page open. */
 async function sortedPage(): Promise<Workspace> {
   const ws = await launchWith(
@@ -221,18 +234,7 @@ test('sorted: a row dropped from another list stays at the line, and Option leav
     const { page } = ws
     await rowOf(page, id(20)).locator('.outline-item-bullet').first().click()
     await editorWithText(page, 'Yam').waitFor()
-    const drag = async (from: string, under: string, alt = false) => {
-      const box = present(await rowOf(page, from).locator('.outline-item-bullet').first().boundingBox())
-      const dot = present(await rowOf(page, under).locator('.outline-item-bullet').first().boundingBox())
-      const row = present(await rowOf(page, under).boundingBox())
-      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
-      await page.mouse.down()
-      if (alt) await page.keyboard.down('Alt')
-      await page.mouse.move(dot.x + dot.width / 2, row.y + row.height - 3, { steps: 12 })
-      await page.mouse.up()
-      if (alt) await page.keyboard.up('Alt')
-    }
-    await drag(id(21), id(2))
+    await dropUnder(page, id(21), id(2))
     await expect.poll(() => onScreen(page)).toEqual(['Apple', 'Yam', 'Medlar', 'Pear'])
     await expect.poll(() => inFile(ws)).toEqual(['Pear', 'Apple', 'Yam', 'Medlar'])
     // The drop's undo takes it back, its redo brings it where it was dropped.
@@ -240,7 +242,7 @@ test('sorted: a row dropped from another list stays at the line, and Option leav
     await expect.poll(() => onScreen(page)).toEqual(['Apple', 'Medlar', 'Pear'])
     await page.keyboard.press('ControlOrMeta+Shift+z')
     await expect.poll(() => onScreen(page)).toEqual(['Apple', 'Yam', 'Medlar', 'Pear'])
-    await drag(id(20), id(3), true)
+    await dropUnder(page, id(20), id(3), true)
     await expect.poll(() => onScreen(page)).toEqual(['Apple', 'Yam', 'Medlar', 'Basket', 'Pear'])
     await awayAndBack(page)
     await expect.poll(() => onScreen(page)).toEqual(['Apple', 'Basket', 'Medlar', 'Pear', 'Yam'])
@@ -308,6 +310,117 @@ test('sorted: rows added in a list open in two panes stay in both, and are sorte
     await expect.poll(inSide).toEqual(['Apple', 'Zest', 'Medlar', 'Pear'])
     await gotoSection(page, 'Notebook')
     await expect.poll(() => onScreen(page)).toEqual(['Apple', 'Zest', 'Medlar', 'Pear'])
+  } finally {
+    await ws.close()
+  }
+})
+
+/** The status Fruit's row `text` holds in the file; null for none. */
+function statusOf(ws: Workspace, text: string): string | null {
+  const [, after = ''] = workspaceText(ws.dir).split(`**** ${text}\n`)
+  return /^\*{7} \[\[id:[^\]]+\]\[([^\]]+)\]\]$/m.exec(after.split(/^\*{1,4} /m)[0] ?? '')?.[1] ?? null
+}
+
+test('grouped: a row added in a group takes its value, one undo takes the row and the value, and a row dropped in keeps the place and the value', async () => {
+  const yam = `*** Basket\n${drawer(id(20))}**** Yam\n${drawer(id(21), `:status: [[id:${id(11)}][To do]]\n`)}**** Leek\n${drawer(id(22))}`
+  const ws = await launchWith(fruit(VIEWS.grouped).replace('** Properties\n', `**** Fig\n${drawer(id(4))}${yam}** Properties\n`))
+  try {
+    const { page } = ws
+    await openFruit(page)
+    await expect.poll(() => onScreen(page)).toEqual(['Pear', 'Medlar', 'Apple', 'Fig'])
+    const add = async (under: string, text: string) => {
+      await editorWithText(page, under).click()
+      await page.keyboard.press(lineEndKey)
+      await page.waitForTimeout(300)
+      await page.keyboard.press('Enter')
+      await expect(editorWithText(page, '')).toBeFocused()
+      if (text !== '') await page.keyboard.type(text, { delay: 20 })
+    }
+    await add('Apple', 'Zest')
+    await expect.poll(() => onScreen(page)).toEqual(['Pear', 'Medlar', 'Apple', 'Zest', 'Fig'])
+    await expect.poll(() => statusOf(ws, 'Zest')).toBe('Doing')
+    // Among the rows with no value it takes none.
+    await add('Fig', 'Yew')
+    await expect.poll(() => inFile(ws)).toContain('Yew')
+    await page.waitForTimeout(500)
+    expect(statusOf(ws, 'Yew')).toBeNull()
+    expect(await onScreen(page)).toEqual(['Pear', 'Medlar', 'Apple', 'Zest', 'Fig', 'Yew'])
+
+    // An empty row: one undo for the row with its value, one redo for both.
+    await add('Pear', '')
+    await expect.poll(() => onScreen(page)).toEqual(['Pear', '', 'Medlar', 'Apple', 'Zest', 'Fig', 'Yew'])
+    const values = () => workspaceText(ws.dir).split(`******* [[id:${id(11)}]`).length - 1
+    await expect.poll(values).toBe(4)
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(() => onScreen(page)).toEqual(['Pear', 'Medlar', 'Apple', 'Zest', 'Fig', 'Yew'])
+    await expect.poll(values).toBe(3)
+    await page.keyboard.press('ControlOrMeta+Shift+z')
+    await expect.poll(() => onScreen(page)).toEqual(['Pear', '', 'Medlar', 'Apple', 'Zest', 'Fig', 'Yew'])
+    await expect.poll(values).toBe(4)
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(values).toBe(3)
+
+    // Yam, "To do" in its basket, dropped under Apple is "Doing"; one undo puts back its place and its value.
+    await rowOf(page, id(20)).locator('.outline-item-bullet').first().click()
+    await editorWithText(page, 'Yam').waitFor()
+    await dropUnder(page, id(21), id(2))
+    await expect.poll(() => onScreen(page)).toEqual(['Pear', 'Medlar', 'Apple', 'Yam', 'Zest', 'Fig', 'Yew'])
+    await expect.poll(() => statusOf(ws, 'Yam')).toBe('Doing')
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(() => onScreen(page)).toEqual(['Pear', 'Medlar', 'Apple', 'Zest', 'Fig', 'Yew'])
+    await expect.poll(() => statusOf(ws, 'Yam')).toBe('To do')
+    await page.keyboard.press('ControlOrMeta+Shift+z')
+    await expect.poll(() => statusOf(ws, 'Yam')).toBe('Doing')
+    // A clone left by Option gives its node the value too.
+    await dropUnder(page, id(22), id(1), true)
+    await expect.poll(() => onScreen(page)).toEqual(['Pear', 'Leek', 'Medlar', 'Apple', 'Yam', 'Zest', 'Fig', 'Yew'])
+    await awayAndBack(page)
+    await expect.poll(() => onScreen(page)).toEqual(['Pear', 'Leek', 'Medlar', 'Apple', 'Yam', 'Zest', 'Fig', 'Yew'])
+  } finally {
+    await ws.close()
+  }
+})
+
+// Its rows group by the values they kept from before the formula.
+test('grouped by a property a formula sets: a row added takes no value, and stays where it was made until the page is opened again', async () => {
+  const ws = await launchWith(fruit(VIEWS.grouped).replace(':VALUES: fixed\n', ':VALUES: fixed\n:SET_BY: formula\n'))
+  try {
+    const { page } = ws
+    await openFruit(page)
+    await editorWithText(page, 'Pear').click()
+    await page.keyboard.press(lineEndKey)
+    await page.waitForTimeout(300)
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('Zest', { delay: 20 })
+    await expect.poll(() => inFile(ws)).toEqual(['Pear', 'Zest', 'Apple', 'Medlar'])
+    await page.waitForTimeout(500)
+    expect(await onScreen(page)).toEqual(['Pear', 'Zest', 'Medlar', 'Apple'])
+    expect(statusOf(ws, 'Zest')).toBeNull()
+    await awayAndBack(page)
+    await expect.poll(() => onScreen(page)).toEqual(['Pear', 'Medlar', 'Apple', 'Zest'])
+  } finally {
+    await ws.close()
+  }
+})
+
+test('sorted, hiding done tasks: a task added there goes at its tick', async () => {
+  const ws = await launchWith(fruit(':SORT: text\n:FILTER: hide-done\n'))
+  try {
+    const { page } = ws
+    await openFruit(page)
+    await editorWithText(page, 'Apple').click()
+    await page.keyboard.press(lineEndKey)
+    await page.waitForTimeout(300)
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('Zest', { delay: 20 })
+    await page.keyboard.press('ControlOrMeta+Enter')
+    await expect.poll(() => onScreen(page)).toEqual(['Apple', 'Zest', 'Medlar', 'Pear'])
+    await rowOf(page, present(await editorWithText(page, 'Zest').getAttribute('data-block-id')))
+      .locator('.task-checkbox')
+      .first()
+      .click()
+    await expect.poll(() => onScreen(page)).toEqual(['Apple', 'Medlar', 'Pear'])
+    await expect.poll(() => workspaceText(ws.dir)).toContain('**** DONE Zest')
   } finally {
     await ws.close()
   }

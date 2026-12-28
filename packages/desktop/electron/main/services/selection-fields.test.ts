@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { present, type SetFieldReceipt } from '@aleph/shared'
-import { HOME, SOURCE } from '../../../test-support/writer-workspace.js'
+import { DONE, HOME, SOURCE, STATUS, TODO } from '../../../test-support/writer-workspace.js'
 import { withIndex } from '../../../test-support/with-index.js'
 import { createBlock } from './block-edits.js'
 import { addPropertyValue, getBlockProperties } from './block-properties.js'
@@ -16,6 +16,7 @@ import { selectionFacts, setFieldOnBlocks, setFieldOnBlocksSteps, undoSetFieldOn
 import { addTag, addTagToBlocks, addTagToBlocksSteps } from './tag-edits.js'
 import { addTagProperty } from './tag-schema.js'
 import { fieldRowId } from './tag-fields.js'
+import { groupKeys } from './views.js'
 import { runSteps } from './write-line.js'
 import type { Ctx } from './context.js'
 
@@ -118,6 +119,72 @@ describe('a property set on a selection', () => {
         return { blocks: receipt.rows.map((r) => r.blockId).length, after, back: w.all.map((id) => valuesOf(ctx, id, w.mode)) }
       })
     expect(run(true)).toEqual(run(false))
+  })
+})
+
+describe('the value of a group given to rows put in it (#2153)', () => {
+  /** The key of the group `blockId` stands in, by `propertyId`. */
+  const keyOf = (ctx: Ctx, propertyId: string, blockId: string) => present(groupKeys(ctx.db, propertyId, [blockId]).get(blockId))
+  const take = (ctx: Ctx, propertyId: string, blockIds: string[], like: string) =>
+    setFieldOnBlocks(ctx, { propertyId, blockIds, value: '', refBlockId: null, group: { key: keyOf(ctx, propertyId, like), like: [like] } })
+
+  it('gives a row without the property the value, and its undo leaves no trace of it', () => {
+    withIndex(SOURCE, (ctx) => {
+      const w = workspace(ctx)
+      const made = createBlock(ctx, 'Tram', null, HOME, positionAfterLast(ctx.db, HOME)).block.id
+      const blocks = () => ctx.db.prepare('SELECT COUNT(*) FROM blocks').pluck().get()
+      const before = blocks()
+      const receipt = take(ctx, w.mode, [made], w.loose)
+      expect(valuesOf(ctx, made, w.mode)).toEqual(['road'])
+      expect(keyOf(ctx, w.mode, made)).toBe(keyOf(ctx, w.mode, w.loose))
+      undoSetFieldOnBlocks(ctx, receipt)
+      expect(getBlockProperties(ctx, made)).toEqual([])
+      expect(blocks()).toBe(before)
+    })
+  })
+
+  it.each([
+    ['date', '2026-12-20'],
+    ['number', '12'],
+    ['checkbox', 'true'],
+  ] as const)('gives a %s as the row in the group holds it', (type, value) => {
+    withIndex(SOURCE, (ctx) => {
+      const w = workspace(ctx)
+      const field = createPropertyDefinition(ctx, 'Extra', type, false).id
+      addTagProperty(ctx, 'trip', field)
+      const [ferry, train] = [present(w.rows[0]), present(w.rows[1])]
+      setFieldOnBlocks(ctx, { propertyId: field, blockIds: [ferry], value, refBlockId: null })
+      take(ctx, field, [train], ferry)
+      expect(valuesOf(ctx, train, field)).toEqual(valuesOf(ctx, ferry, field))
+      expect(keyOf(ctx, field, train)).toBe(keyOf(ctx, field, ferry))
+    })
+  })
+
+  it('names the node a group is, the same one, and replaces a value the row held', () => {
+    withIndex(SOURCE, (ctx) => {
+      const w = workspace(ctx)
+      const row = (id: string) => ({ id: fieldRowId(id, STATUS), blockId: id, propertyId: STATUS })
+      addPropertyValue(ctx, row(w.loose), 'x', DONE)
+      const [ferry] = w.rows
+      addPropertyValue(ctx, row(present(ferry)), 'x', TODO)
+      const receipt = setFieldOnBlocks(ctx, { propertyId: STATUS, blockIds: [present(ferry)], value: '', refBlockId: null, group: { key: DONE, like: [] } })
+      expect(keyOf(ctx, STATUS, present(ferry))).toBe(DONE)
+      undoSetFieldOnBlocks(ctx, receipt)
+      expect(keyOf(ctx, STATUS, present(ferry))).toBe(TODO)
+    })
+  })
+
+  it('leaves a row of the group its values, and writes nothing to a property a formula sets', () => {
+    withIndex(SOURCE, (ctx) => {
+      const w = workspace(ctx)
+      addPropertyValue(ctx, { id: fieldRowId(w.loose, w.mode), blockId: w.loose, propertyId: w.mode }, 'gravel', null)
+      const [ferry, train] = [present(w.rows[0]), present(w.rows[1])]
+      expect(take(ctx, w.mode, [w.loose], w.loose).rows).toEqual([])
+      expect(valuesOf(ctx, w.loose, w.mode)).toEqual(['road', 'gravel'])
+      updatePropertyDefinition(ctx, w.mode, { setBy: 'formula' })
+      expect(take(ctx, w.mode, [ferry], train).rows).toEqual([])
+      expect(valuesOf(ctx, ferry, w.mode)).toEqual(['sea'])
+    })
   })
 })
 

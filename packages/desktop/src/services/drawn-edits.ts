@@ -104,6 +104,8 @@ function namedBy(op: OutlineOp): { ids: string[]; alone?: string[]; places?: Arr
         places: op.made.map((m): [string, string] => [m.parentId, m.position]),
       }
     case 'drawn':
+    case 'field':
+      // The rows a field is set on are named by the edit's other ops.
       return { ids: [] }
     case 'text':
     case 'task':

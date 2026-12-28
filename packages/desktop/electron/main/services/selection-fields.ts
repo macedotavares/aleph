@@ -7,6 +7,7 @@
 import {
   formatDateValue,
   parseDateValue,
+  type GroupTaken,
   type SelectionFacts,
   type SelectionField,
   type SetFieldReceipt,
@@ -22,6 +23,8 @@ import { inFieldSql } from './node-places.js'
 import { takeAwayMade } from './take-away.js'
 import { bringBackRemovedNode, removeValue } from './value-removal.js'
 import { setDatePropertyValue } from './date-values.js'
+import { ownRef } from './field-from-parent.js'
+import { groupKeys } from './views.js'
 import { stripOrgLinks } from './org-links.js'
 import { boundFieldTags, fieldRowId } from './tag-fields.js'
 import { syncBoxFromFieldRow } from './tag-tasks.js'
@@ -146,41 +149,108 @@ export function setFieldOnBlocks(ctx: Ctx, request: SetFieldRequest): SetFieldRe
 export function setFieldOnBlocksSteps(ctx: Ctx, request: SetFieldRequest): WriteSteps<SetFieldReceipt> {
   const { db } = ctx
   const { propertyId, value, refBlockId } = request
+  if (request.group !== undefined) return takeGroupSteps(ctx, request, request.group)
   const def = definition(ctx, propertyId)
   if (def === null) throw AppError.notFound(propertyId)
   if (def.setBy) throw AppError.invalidInput('a formula or a variable sets this field')
   const date = def.type === 'date' ? parseDateValue(value) : null
   if (def.type === 'date' && date === null) throw AppError.invalidInput(`not a date value: ${value}`)
   const ids = [...new Set(request.blockIds)]
-  const rowOf = statement(db, 'SELECT * FROM block_properties WHERE block_id = ? AND property_id = ?')
-  const valuesOf = statement(db, 'SELECT * FROM block_property_values WHERE property_id = ? ORDER BY position')
   const madeRef = statement(db, 'SELECT ref_block_id FROM block_property_values WHERE id = ?', { pluck: true })
-  /** The field set on one block that has it: its values go, the one given takes their place. */
-  const setOn = (blockId: string): SetFieldRow => {
-    const row = (rowOf.get(blockId, propertyId) as Record<string, unknown> | undefined) ?? null
-    const values = row === null ? [] : (valuesOf.all(row['id']) as Array<Record<string, unknown>>)
-    // A value's node that lived in it alone goes to the Trash, as a removed value's does.
-    const trashed = values.flatMap((v) => {
-      const node = removeValue(ctx, v['id'] as string, true).trashed
-      return node === null ? [] : [node]
-    })
-    const field = { id: row === null ? fieldRowId(blockId, propertyId) : (row['id'] as string), blockId, propertyId }
+  const write = (field: Field): { valueId: string; made: string | null } => {
     // A Date's own block holds its Org stamp, as its picker writes it.
     const added = addPropertyValue(ctx, field, date === null ? value : '', date === null ? refBlockId : null)
     if (date !== null) setDatePropertyValue(ctx, added.id, formatDateValue(date))
-    const made = refBlockId === null || date !== null ? (madeRef.get(added.id) as string | null) : null
-    return { blockId, valueId: added.id, row, values, made, trashed }
+    return { valueId: added.id, made: refBlockId === null || date !== null ? (madeRef.get(added.id) as string | null) : null }
   }
   function* steps(): Generator<number, SetFieldReceipt, void> {
     const rows: SetFieldRow[] = []
     let done = 0
     for (const blockId of ids) {
-      if (settableFields(ctx, blockId).includes(propertyId)) rows.push(setOn(blockId))
+      if (settableFields(ctx, blockId).includes(propertyId)) rows.push(setOn(ctx, blockId, propertyId, write))
       yield ++done
     }
     return { propertyId, asked: ids.length, rows }
   }
   return { kind: 'change', total: ids.length, steps: steps() }
+}
+
+/** A block's field, by its row's id. */
+interface Field {
+  id: string
+  blockId: string
+  propertyId: string
+}
+
+/** The field set on one block: its values go, the one `write` writes takes their place. */
+function setOn(ctx: Ctx, blockId: string, propertyId: string, write: (field: Field) => { valueId: string; made: string | null }): SetFieldRow {
+  const { db } = ctx
+  const row =
+    (statement(db, 'SELECT * FROM block_properties WHERE block_id = ? AND property_id = ?').get(blockId, propertyId) as Record<string, unknown> | undefined) ??
+    null
+  const values =
+    row === null
+      ? []
+      : (statement(db, 'SELECT * FROM block_property_values WHERE property_id = ? ORDER BY position').all(row['id']) as Array<Record<string, unknown>>)
+  // A value's node that lived in it alone goes to the Trash, as a removed value's does.
+  const trashed = values.flatMap((v) => {
+    const node = removeValue(ctx, v['id'] as string, true).trashed
+    return node === null ? [] : [node]
+  })
+  const field = { id: row === null ? fieldRowId(blockId, propertyId) : (row['id'] as string), blockId, propertyId }
+  return { blockId, ...write(field), row, values, trashed }
+}
+
+/**
+ * The value of a group given to rows put in it by hand (`SetFieldRequest.group`):
+ * the node the group is, or the value of a row in it, copied. A row in the
+ * group already keeps its values, and nothing is written where the field is
+ * gone, a formula or a variable sets it, or no row near by is in the group.
+ */
+function takeGroupSteps(ctx: Ctx, { propertyId, blockIds }: SetFieldRequest, { key, like }: GroupTaken): WriteSteps<SetFieldReceipt> {
+  const { db } = ctx
+  const ids = [...new Set(blockIds)]
+  const def = definition(ctx, propertyId)
+  const keys = groupKeys(db, propertyId, [...ids, ...like])
+  const value =
+    def === null || def.setBy || key === ''
+      ? null
+      : groupValue(
+          ctx,
+          propertyId,
+          key,
+          like.find((id) => keys.get(id) === key),
+        )
+  function* steps(): Generator<number, SetFieldReceipt, void> {
+    const rows: SetFieldRow[] = []
+    let done = 0
+    for (const blockId of ids) {
+      if (value !== null && keys.get(blockId) !== key) {
+        rows.push(
+          setOn(ctx, blockId, propertyId, (field) => {
+            const ref = ownRef(ctx, value.ref, now(), value.ref === key)
+            return { valueId: addPropertyValue(ctx, field, value.text, ref).id, made: ref === value.ref ? null : ref }
+          }),
+        )
+      }
+      yield ++done
+    }
+    return { propertyId, asked: ids.length, rows }
+  }
+  return { kind: 'change', total: ids.length, steps: steps() }
+}
+
+/** A group's value as the index holds it: a node's key names it, and any other is read from `like`, a row in the group. */
+function groupValue(ctx: Ctx, propertyId: string, key: string, like: string | undefined): { text: string; ref: string | null } | null {
+  const node = statement(ctx.db, 'SELECT content FROM blocks WHERE id = ?', { pluck: true }).get(key) as string | undefined
+  if (node !== undefined) return { text: stripOrgLinks(node), ref: key }
+  if (like === undefined) return null
+  const first = statement(
+    ctx.db,
+    `SELECT v.value AS text, v.ref_block_id AS ref FROM block_properties bp JOIN block_property_values v ON v.property_id = bp.id
+      WHERE bp.block_id = ? AND bp.property_id = ? ORDER BY v.position, v.rowid LIMIT 1`,
+  ).get(like, propertyId) as { text: string; ref: string | null } | undefined
+  return first ?? null
 }
 
 /** `undoSetFieldOnBlocks` in one go. */

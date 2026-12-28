@@ -670,7 +670,7 @@ export function useOutlinerDnD({
         // The next one goes right after it: the run keeps its order.
         place = { after: placementId }
       }
-      holdDropped(at, newParentId, state.draggedBlockIds, state.placementIds)
+      await holdDropped(at, newParentId, state.draggedBlockIds, state.placementIds)
 
       // The host opens before the lists refresh, so its rows arrive in the
       // same commit as the source list's (DataVersion's one-commit rule):

@@ -45,6 +45,20 @@ export interface SetFieldRequest {
   blockIds: string[]
   value: string
   refBlockId: string | null
+  /**
+   * The blocks were put by hand in this group of a list grouped by the field
+   * (backlog #2153): each takes the group's value, whether or not it has the
+   * field, and one already in the group keeps its own. The main process reads
+   * the value, so `value` and `refBlockId` say nothing. A field a formula or a
+   * variable sets is left alone.
+   */
+  group?: GroupTaken
+}
+
+/** A group of a grouped list, by its key, and rows near by to copy its value from where it is no node. */
+export interface GroupTaken {
+  key: string
+  like: string[]
 }
 
 /** One block a field was set on: the value it got, and its field's rows as they were. */

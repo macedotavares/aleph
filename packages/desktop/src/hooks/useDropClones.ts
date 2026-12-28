@@ -48,7 +48,7 @@ async function dropClones(blockIds: readonly string[], drop: CloneDrop): Promise
           console.error('a clone refused at its drop', err)
         }
       }
-      holdRowsAt(parentId, placed, beside)
+      await holdRowsAt(parentId, placed, beside)
       return placed.length === 0 ? null : { parentId, placementId }
     },
     blockIds[0] ?? null,

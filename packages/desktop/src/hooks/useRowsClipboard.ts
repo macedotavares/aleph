@@ -114,7 +114,15 @@ export function useRowsClipboard() {
       let result: PastedRows | null = null
       await outlinerCtxRef.current.runWithBlurSuppressed(async () => {
         try {
-          result = await historyStore.batch(label, call, null)
+          result = await historyStore.batch(
+            label,
+            async () => {
+              const pasted = await call()
+              if (stays !== null) await holdRowsAt(stays.parentId, pasted.rows.map((row) => row.blockId), stays.beside)
+              return pasted
+            },
+            null,
+          )
         } catch (err) {
           console.warn('[clipboard] refused:', err)
           result = null
@@ -125,7 +133,6 @@ export function useRowsClipboard() {
           key === null ? [] : [{ key, collapsed: closed[i] ?? false }],
         )
         if (updates.length > 0) collapseRef.current.setManyCollapsed(updates)
-        if (stays !== null) holdRowsAt(stays.parentId, result.rows.map((row) => row.blockId), stays.beside)
         bump()
       })
       return result

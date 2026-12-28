@@ -4,7 +4,7 @@ import { type BlockWithPlacement, type ListPlacing } from '@aleph/shared'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { heldRows, type OpenPage } from './held-rows.js'
 
-const PLACING: ListPlacing = { view: 'by text', filter: null }
+const PLACING: ListPlacing = { view: '{"groupPropertyId":null}', filter: null }
 const read = (placing: ListPlacing | null) => {
   heldRows.heard(
     [{ parentId: 'list', at: { index: 0 }, count: 50, within: 'list' }],
@@ -55,6 +55,25 @@ describe('rows held where they were made', () => {
     read(null)
     heldRows.hold('list', ['new'], { after: 'a' }, shown)
     expect(ids()).toEqual([])
+  })
+
+  it('take the value of the group they stand in, by the rows around them, and none among the rows with no value', () => {
+    const grouped = (key: string) => shown.map((row) => ({ ...row, view: { rank: 0, sorted: false, group: { key, label: key, nodeId: null } } }))
+    read({ view: JSON.stringify({ groupPropertyId: 'status' }), filter: null })
+    expect(heldRows.hold('list', ['one'], { after: 'a' }, grouped('text:Open'))).toEqual({
+      propertyId: 'status',
+      blockIds: ['one'],
+      value: '',
+      refBlockId: null,
+      group: { key: 'text:Open', like: ['a', 'b'] },
+    })
+    expect(heldRows.hold('list', ['two'], { after: 'one' }, grouped('text:Open'))?.group?.like).toEqual(['a', 'b', 'one'])
+    heldRows.viewSet('list')
+    read({ view: JSON.stringify({ groupPropertyId: 'status' }), filter: null })
+    expect(heldRows.hold('list', ['one'], { after: 'a' }, grouped(''))).toBeNull()
+    // A list that groups nothing gives nothing.
+    read({ view: JSON.stringify({ groupPropertyId: null }), filter: null })
+    expect(heldRows.hold('list', ['three'], { after: 'a' }, shown)).toBeNull()
   })
 
   it('go with the last page that shows the list', () => {
