@@ -37,6 +37,8 @@ import { reconcileLibraryFilingOf, reconcileSubtree, sortLibrary, valueTargets }
 import { ownFieldsBelowArm, rowsBelowArm } from '../services/node-places.js'
 import { notifyGraphChanged } from '../ipc/graph-changed.js'
 import { statement } from '../db/statements.js'
+import { stubLinksToGone } from '../org-sync/links-to-gone.js'
+import { settleStoredSources } from '../services/tag-fields.js'
 import { settleCalendarTagsOf } from '../services/calendar-tags.js'
 import { placeholders, quoteIdent } from '../db/sql.js'
 
@@ -201,19 +203,23 @@ export function restoreVersion(ctx: Ctx, version: Database, pageId: string): Res
 
   const exists = (id: string) => live.prepare('SELECT 1 FROM blocks WHERE id = ?').get(id) !== undefined
   const trashed = (id: string) => live.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(id) !== undefined
-  /** Lives elsewhere: a place outside the page (the Library aside), or a field outside pointing at it. */
-  const shared = (id: string) => {
-    const parents = live.prepare('SELECT parent_id FROM placements WHERE block_id = ?').pluck().all(id) as Array<string | null>
-    if (parents.some(p => p !== null && p !== LIBRARY_BLOCK_ID && !page.has(p))) return true
-    const holders = live
-      .prepare(
+  /** Has a place outside the page, the Library and `parent` aside. */
+  const placedOutside = (id: string, parent: string | null = null) =>
+    (statement(live, 'SELECT parent_id FROM placements WHERE block_id = ?', { pluck: true }).all(id) as Array<string | null>).some(
+      p => p !== null && p !== LIBRARY_BLOCK_ID && p !== parent && !page.has(p),
+    )
+  /** A field outside the page points at it. */
+  const heldOutside = (id: string) =>
+    (
+      statement(
+        live,
         `SELECT bp.block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id
          WHERE v.ref_block_id = ?`,
-      )
-      .pluck()
-      .all(id) as string[]
-    return holders.some(h => !page.has(h))
-  }
+        { pluck: true },
+      ).all(id) as string[]
+    ).some(h => !page.has(h))
+  /** Lives elsewhere: a place outside the page, or a field outside pointing at it. */
+  const shared = (id: string) => placedOutside(id) || heldOutside(id)
   /** The version's subtree and the live one are the same, row for row. */
   const sameSubtree = (id: string, seen = new Set<string>()): boolean => {
     if (seen.has(id)) return true
@@ -229,23 +235,26 @@ export function restoreVersion(ctx: Ctx, version: Database, pageId: string): Res
   const writeOwn = new Set<string>()
   const untrash = new Set<string>()
   const copies = new Map<string, string>()
+  /** Each node copied, to its one copy: two places of it here are two places of that (backlog #1919). */
+  const copyOf = new Map<string, string>()
   const lists = new Map<string, Child[]>()
   const claimed = new Set<string>()
   /** `parent>child` placements a copy took the place of. */
   const replaced = new Set<string>()
   let copied = 0
 
-  /** A copy of the version's `from` and everything under it, under fresh ids. */
-  const copySubtree = (from: string, seen = new Set<string>()): string => {
+  /** The copy of the version's `from` and everything under it, under fresh ids. */
+  const copySubtree = (from: string): string => {
+    const made = copyOf.get(from)
+    if (made !== undefined) return made
     const fresh = newBlockId()
+    copyOf.set(from, fresh)
     copies.set(fresh, from)
     copied += 1
-    if (seen.has(from)) return fresh
-    seen.add(from)
     const kids = childrenOf(version, from, false)
     lists.set(
       fresh,
-      kids.map(k => ({ id: k.isReference ? k.id : copySubtree(k.id, seen), isReference: k.isReference })),
+      kids.map(k => ({ id: k.isReference ? k.id : copySubtree(k.id), isReference: k.isReference })),
     )
     return fresh
   }
@@ -273,11 +282,9 @@ export function restoreVersion(ctx: Ctx, version: Database, pageId: string): Res
         continue
       }
       if (exists(c) && trashed(c)) {
-        // Its places outside the page would come back with it: a copy instead.
-        const outside = (statement(live, 'SELECT parent_id FROM placements WHERE block_id = ?', { pluck: true }).all(c) as Array<
-          string | null
-        >).some(p => p !== null && p !== LIBRARY_BLOCK_ID && p !== parent && !page.has(p))
-        if (outside) {
+        // Its places outside the page would come back with it, and a field outside that names it would name
+        // it live again (backlog #1920): a copy instead.
+        if (placedOutside(c, parent) || heldOutside(c)) {
           result.push({ id: copySubtree(c), isReference: false })
           continue
         }
@@ -327,19 +334,20 @@ export function restoreVersion(ctx: Ctx, version: Database, pageId: string): Res
       out.splice(after + 1, 0, k)
       after += 1
     }
-    const current = childrenOf(live, parent, true)
+    // A row coming out of the Trash is among them, so the parent it was moved to before gives it up (backlog #1916).
+    const current = childrenOf(live, parent, false).filter(c => untrash.has(c.id) || !trashed(c.id))
     const same = current.length === out.length && current.every((c, i) => c.id === present(out[i]).id)
     if (!same) finalLists.set(parent, out)
   }
 
-  const blocks = new Set<string>([...writeOwn, ...untrash, ...copies.keys()])
+  const written = [...new Set<string>([...writeOwn, ...untrash, ...copies.keys()])]
   const parents = [...finalLists.keys()]
-  const before = snapshot(live, blocks, parents)
+  const before = snapshot(live, written, parents)
   // The nodes the page's fields named before: a field holding a node with a
   // row files it (docs/plans/exact-clones.md, revised 2026-11-19).
-  const namedBefore = valueTargets(live, [...blocks])
+  const namedBefore = valueTargets(live, written)
 
-  live.transaction(() => {
+  const stubs = live.transaction(() => {
     for (const id of untrash) statement(live, 'DELETE FROM trash WHERE block_id = ?').run(id)
     for (const id of writeOwn) copyOwnRows(version, live, id, id, now)
     for (const [fresh, from] of copies) copyOwnRows(version, live, from, fresh, now)
@@ -360,8 +368,13 @@ export function restoreVersion(ctx: Ctx, version: Database, pageId: string): Res
     }
     // The Library keeps its pages in the order they were made (EA12).
     if (finalLists.has(LIBRARY_BLOCK_ID)) sortLibrary(live)
+    // As a load of the files reads what was written: each field's source by the tags its node has now
+    // (backlog #1918), and a node, filed in the Library, for a link whose own is gone for good (#1917).
+    settleStoredSources(live, written)
+    return stubLinksToGone(live, now, written, 'linking')
   })()
 
+  const blocks = [...written, ...stubs]
   const after = snapshot(live, blocks, parents)
   // The Library files what the page's rows hold now, and what they held.
   reconcileSubtree(ctx, pageId)
@@ -369,7 +382,7 @@ export function restoreVersion(ctx: Ctx, version: Database, pageId: string): Res
   ctx.requestOrgSync()
   notifyGraphChanged()
   return {
-    blocks: [...blocks],
+    blocks,
     parents,
     before,
     after,
@@ -383,7 +396,8 @@ export function applyRestoreReceipt(ctx: Ctx, receipt: RestoreReceipt, side: 'be
   const namedBefore = valueTargets(ctx.db, receipt.blocks)
   applySnapshot(ctx.db, receipt.blocks, receipt.parents, receipt[side])
   for (const parent of receipt.parents) reconcileSubtree(ctx, parent)
-  reconcileLibraryFilingOf(ctx, namedBefore)
+  // The blocks too: a node made for a link has its place in the Library alone.
+  reconcileLibraryFilingOf(ctx, [...namedBefore, ...receipt.blocks])
   ctx.requestOrgSync()
   notifyGraphChanged()
 }
