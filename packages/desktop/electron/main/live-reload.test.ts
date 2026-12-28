@@ -632,7 +632,8 @@ describe('a row typed outside and typed on before Aleph’s save writes its id (
   })
 
   it('a note added there stays on one row, which keeps the id Aleph gave it', async () => {
-    const { s, given, idless } = await typedOnBeforeTheSave('* Buy mil\nThe oat one.\n', text => text.includes('The oat one.'))
+    // The note is there from the outside edit on; the id comes with Aleph's save.
+    const { s, given, idless } = await typedOnBeforeTheSave('* Buy mil\nThe oat one.\n', text => /^\* Buy mil\n:PROPERTIES:\n:ID: /m.test(text) && text.includes('The oat one.'))
     expect(idless).toBe(true)
     expect(contentsOf(s).filter(c => c.startsWith('Buy'))).toEqual(['Buy mil'])
     expect(readFileSync(org, 'utf8')).toContain(`* Buy mil\n:PROPERTIES:\n:ID: ${given}\n`)
