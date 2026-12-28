@@ -18,7 +18,9 @@ import { blockTitleText, contentToPlainText } from '../lib/render-links.js'
 import { useShownText } from '../hooks/useShownText.js'
 import { calendarLevelAt } from '../lib/calendar.js'
 import { isLeftOutOfPath } from '../lib/paths.js'
+import { useBehindOnPath } from '../hooks/useBehindOnPath.js'
 import { CrumbItem, CrumbPath } from './Crumbs.js'
+import { ReleaseButton } from './outline-item/PublishedMark.js'
 
 // The anchors' names, one map for the app (`ANCHOR_LABELS`, `lib/sections.ts`).
 // The node the shared nodes' files are under has no page: its crumb is Network.
@@ -135,6 +137,8 @@ interface BreadcrumbBarProps {
 export function BreadcrumbBar({ hoistStack, pathFrom, rootId, hoistedBlockId, onNavigate, days = false, trailing }: BreadcrumbBarProps) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const { stuck, titleOut, rows } = useStickyTrail(wrapRef, hoistedBlockId, days)
+  // The title says it while it shows (`PublishedMark`).
+  const behind = useBehindOnPath(titleOut ? [...hoistStack, hoistedBlockId] : hoistStack)
   // Each crumb keeps its index in the stack, so onNavigate pops the right
   // ancestor.
   const visible = hoistStack
@@ -192,6 +196,7 @@ export function BreadcrumbBar({ hoistStack, pathFrom, rootId, hoistedBlockId, on
       {crumbs.length > 0 && (
         <CrumbPath>{crumbs}</CrumbPath>
       )}
+      {crumbs.length > 0 && behind !== null && <ReleaseButton {...behind} />}
       {trailing != null && <div className="sticky-trail-trailing">{trailing}</div>}
     </div>
   )

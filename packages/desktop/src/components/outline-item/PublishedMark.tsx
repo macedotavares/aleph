@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import { Button } from '../buttons/Button.js'
 import { Icon } from '../Icon.js'
+import type { Behind } from '../../hooks/useBehindOnPath.js'
 import { usePublishedState } from '../../hooks/usePublished.js'
 import { useReadersBehind } from '../../hooks/useSharedNode.js'
 import { openPublish } from '../../lib/publish-open.js'
@@ -124,13 +125,17 @@ const ReleaseWords = () => <span className="published-mark-words">{MARK.release}
 
 /** The same words on a node of yours that people read by its link, while they don't have your latest; nothing for any other. */
 export function ReleaseMark({ blockId }: { blockId: string }) {
-  if (!useReadersBehind(blockId)) return null
+  return useReadersBehind(blockId) ? <ReleaseButton blockId={blockId} icon="link" /> : null
+}
+
+/** The press itself, where whoever draws it knows readers are behind. */
+export function ReleaseButton({ blockId, icon }: Behind) {
   return (
     <Button
       variant="ghost"
       size="small"
       className="published-mark is-changed"
-      title={MARK.linkChanged}
+      title={icon === 'globe' ? MARK.changed : MARK.linkChanged}
       onMouseDown={(e) => {
         e.preventDefault()
         e.stopPropagation()
@@ -140,7 +145,7 @@ export function ReleaseMark({ blockId }: { blockId: string }) {
         openPublish(blockId, 'share')
       }}
     >
-      <Icon name="link" size={16} />
+      <Icon name={icon} size={16} filled={icon === 'globe'} />
       <ReleaseWords />
     </Button>
   )

@@ -1485,6 +1485,12 @@ p.remote-note {
   padding: 0;
 }
 
+/* "Release changes…", where the page is inside a node whose readers are behind: at the line's end, as on a row. */
+.sticky-trail > .published-mark {
+  flex: none;
+  margin-left: auto;
+}
+
 .sticky-trail--floating {
   height: 0;
 }

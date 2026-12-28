@@ -3,7 +3,7 @@
 // with the page's own View, and opening a node takes its mark away.
 // `pnpm check:network` runs it.
 
-import { expect, test } from '@playwright/test'
+import { expect, test, type Locator } from '@playwright/test'
 import { button, dialog, follow, openShare, openTo, row, section, view, WALKS, withPeople } from './network-acts.js'
 import { FERMENT, type Person } from './network-support.js'
 
@@ -68,8 +68,12 @@ test('Carla follows and stops following with nothing set up', async () => {
     await openTo(alice, WALKS, 'everyone')
     await follow(carla, '@alice')
     await expect(node(carla, 'Walks to take')).toBeVisible()
-    await carla.page.locator('.following-people').click()
-    await button(view(carla), 'Unfollow').click()
+    // Whom she now follows comes first, before what they made public (backlog #2173).
+    const alices = view(carla).locator('.network-group .network-row', { hasText: 'Alice Moreau' })
+    await expect(alices).toBeVisible()
+    const top = async (at: Locator) => (await at.boundingBox())?.y ?? 0
+    expect(await top(alices)).toBeLessThan(await top(node(carla, 'Walks to take')))
+    await button(alices, 'Unfollow').click()
     await expect(node(carla, 'Walks to take')).toHaveCount(0)
   })
 })

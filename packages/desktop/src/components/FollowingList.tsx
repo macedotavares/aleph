@@ -3,8 +3,9 @@
 // sort covers everyone, the latest release first until View says otherwise;
 // each is the row primitive (`RemoteRows`), read only, and opens in place. At
 // its end, whose it is and when it was released. Its menu puts it in the
-// outline, where it follows its author's releases. The people themselves are
-// under the last line, since one with nothing public has no row.
+// outline, where it follows its author's releases. The people themselves come
+// first, on one line that opens (backlog #2173): following someone opens it on
+// them, so the first thing under the field is whom you now follow.
 
 import { useCallback, useState } from 'react'
 import { now, type NetworkPerson } from '@aleph/shared'
@@ -129,9 +130,24 @@ function FollowedRow({ row, named, read, unfollow }: RowProps) {
   )
 }
 
+interface PeopleProps {
+  people: readonly NetworkPerson[]
+  followed: Followed
+  /** Whoever was followed since the page opened, the latest first: they lead the list, and it opens on them. */
+  latest: readonly string[]
+  unfollow: (person: NetworkPerson) => void
+}
+
 /** Everyone followed, one with nothing public included, each with the way to stop. */
-function People({ people, followed, unfollow }: { people: readonly NetworkPerson[]; followed: Followed; unfollow: (person: NetworkPerson) => void }) {
-  const [open, setOpen] = useState(false)
+function People({ people, followed, latest, unfollow }: PeopleProps) {
+  const [open, setOpen] = useState(latest.length > 0)
+  const [shownFor, setShownFor] = useState(latest)
+  if (shownFor !== latest) {
+    setShownFor(latest)
+    setOpen(true)
+  }
+  const place = ({ person }: NetworkPerson): number => (latest.includes(person) ? latest.indexOf(person) : latest.length)
+  const ordered = [...people].sort((a, b) => place(a) - place(b))
   const note = (person: NetworkPerson): string | undefined => {
     if (followed.away.includes(person)) return `Aleph can’t reach ${person.domain ?? 'their instance'} now.`
     return followed.nodes.some((node) => node.person === person) || followed.reading ? undefined : 'Nothing public yet.'
@@ -142,7 +158,6 @@ function People({ people, followed, unfollow }: { people: readonly NetworkPerson
         variant="ghost"
         className="following-people"
         aria-expanded={open}
-        pressed={open}
         onClick={() => {
           setOpen(!open)
         }}
@@ -152,7 +167,7 @@ function People({ people, followed, unfollow }: { people: readonly NetworkPerson
       </Button>
       {open && (
         <ul className="network-list">
-          {people.map((person) => (
+          {ordered.map((person) => (
             <li key={person.person} className="network-row network-request">
               <PersonLine name={personName(person)} handle={fullHandle(person)} note={note(person)} />
               <Button
@@ -171,7 +186,7 @@ function People({ people, followed, unfollow }: { people: readonly NetworkPerson
   )
 }
 
-function FollowField({ page }: { page: NetworkPage }) {
+function FollowField({ page, onFollowed }: { page: NetworkPage; onFollowed: (person: string) => void }) {
   const [typed, setTyped] = useState('')
   const [problem, setProblem] = useState<string | null>(null)
   const follow = async (): Promise<void> => {
@@ -180,7 +195,8 @@ function FollowField({ page }: { page: NetworkPage }) {
     if (!answer.ok) setProblem(failureWords(answer.reason))
     else if (answer.person !== undefined) {
       setTyped('')
-      await page.act({ do: 'follow', person: answer.person.person, on: true })
+      const followed = await page.act({ do: 'follow', person: answer.person.person, on: true })
+      if (followed.ok) onFollowed(answer.person.person)
     }
   }
   return (
@@ -216,12 +232,19 @@ interface FollowingListProps {
 }
 
 export function FollowingList({ page, people, followed, view }: FollowingListProps) {
+  const [latest, setLatest] = useState<readonly string[]>([])
   const unfollow = (person: NetworkPerson): void => void page.act({ do: 'follow', person: person.person, on: false })
   const groups = arrange(followed.nodes, view)
   const empty = people.length === 0 ? FOLLOWING_WORDS.nobody : followed.reading ? null : FOLLOWING_WORDS.nothing
   return (
     <>
-      <FollowField page={page} />
+      <FollowField
+        page={page}
+        onFollowed={(person) => {
+          setLatest((held) => [person, ...held.filter((one) => one !== person)])
+        }}
+      />
+      {people.length > 0 && <People people={people} followed={followed} latest={latest} unfollow={unfollow} />}
       {groups.length === 0 && empty !== null && <EmptyState size="list">{empty}</EmptyState>}
       {groups.length > 0 && (
         <OutlinerShell collapseStorageKey={null} readOnly className="outliner following-outline">
@@ -235,7 +258,6 @@ export function FollowingList({ page, people, followed, view }: FollowingListPro
           ))}
         </OutlinerShell>
       )}
-      {people.length > 0 && <People people={people} followed={followed} unfollow={unfollow} />}
     </>
   )
 }

@@ -94,3 +94,24 @@ test('a node readers have says Release changes once it has changed, on its row a
     }
   })
 })
+
+test('a page inside a released node says so on its path, while its readers are behind', async () => {
+  await withPeople(2, async (alice) => {
+    await openTo(alice, FERMENT, 'link-view')
+    await section(alice, 'Notebook')
+    for (const name of ['Notes on fermentation', 'Kimchi']) {
+      await words(alice, name).click()
+      await alice.page.keyboard.press('ControlOrMeta+.')
+      await expect(alice.page.locator('.hoist-title', { hasText: name })).toBeVisible()
+    }
+    const onPath = button(alice.page.locator('.sticky-trail'), 'Release changes…')
+    await expect(onPath).toHaveCount(0)
+    await alice.page.keyboard.press('End')
+    await alice.page.keyboard.type(', again')
+    await onPath.click()
+    await expect(dialog(alice)).toContainText('Notes on fermentation')
+    await button(dialog(alice), 'Release changes').click()
+    await button(dialog(alice), 'Done').click()
+    await expect(onPath).toHaveCount(0)
+  })
+})

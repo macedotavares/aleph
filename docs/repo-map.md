@@ -281,7 +281,7 @@ Showing 60 of 2500, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2630, most imported first.
+Showing 60 of 2634, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 161 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 77 files
@@ -320,6 +320,7 @@ Showing 60 of 2630, most imported first.
 - `useShowBlocks` (function) packages/desktop/src/contexts/DataVersion.tsx, 14 files
 - `GraphRun` (type) packages/desktop/src/components/graph-view/run.ts, 13 files
 - `MOTION` (const) packages/desktop/src/lib/motion.ts, 13 files
+- `windowSharedNodes` (function) packages/desktop/src/services/shared-nodes.ts, 13 files
 - `AppView` (type) packages/desktop/src/contexts/NavigationContext.tsx, 12 files
 - `ContextMenu` (function) packages/desktop/src/components/ContextMenu.tsx, 12 files
 - `PickerItem` (interface) packages/desktop/src/components/picker/PickerPopover.tsx, 12 files
@@ -330,7 +331,6 @@ Showing 60 of 2630, most imported first.
 - `parseSoleLink` (function) packages/desktop/src/lib/render-links.ts, 12 files
 - `useProvideActions` (function) packages/desktop/src/lib/action-registry.ts, 12 files
 - `useWritingMode` (function) packages/desktop/src/contexts/WritingModeContext.tsx, 12 files
-- `windowSharedNodes` (function) packages/desktop/src/services/shared-nodes.ts, 12 files
 - `ExpansionDepthBoundary` (function) packages/desktop/src/contexts/ExpansionDepthContext.tsx, 11 files
 - `PROPERTY_DEFINITIONS_TOPIC` (const) packages/desktop/src/services/data-version-bridge.ts, 11 files
 - `SETTINGS` (const) packages/desktop/src/lib/settings-catalog.ts, 11 files
