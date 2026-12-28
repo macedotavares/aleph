@@ -132,7 +132,7 @@ export class Network {
     if (node === undefined) return failed('not-found')
     if (action.do === 'leave') return this.leave(node)
     if (action.do === 'forget') return this.forget(node)
-    if (action.do === 'place') return this.place(node, action.under)
+    if (action.do === 'place') return this.place(node, action.under, action.position)
     if (action.do === 'copy') return this.copy(node, action.under)
     if (action.do === 'apart') return { ok: true, apart: this.apart(node) }
     if (node.keys.node === null) return failed('not-owner')
@@ -304,13 +304,15 @@ export class Network {
     await this.letGo(node)
   }
 
-  /** The node given a place in the outline: a link line under `under`, or on today's page for ''. */
-  private place(node: LiveNode, under: string): NetworkAnswer {
+  /** The node given a place in the outline: a link line under `under`, or on today's page for ''. A page that holds it already is left as it is. */
+  private place(node: LiveNode, under: string, position?: string): NetworkAnswer {
     const ctx = this.host.ctx()
     const parent = under === '' ? getOrCreateToday(ctx).dayId : under
-    this.host.asNoWindow(() => {
-      createPlacement(ctx, node.id, parent, positionAfterLast(ctx.db, parent))
-    })
+    if (statement(ctx.db, 'SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ?').get(node.id, parent) === undefined) {
+      this.host.asNoWindow(() => {
+        createPlacement(ctx, node.id, parent, position ?? positionAfterLast(ctx.db, parent))
+      })
+    }
     this.host.changed()
     return { ok: true, node: node.id }
   }

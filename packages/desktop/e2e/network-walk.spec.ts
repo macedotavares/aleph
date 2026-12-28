@@ -5,7 +5,23 @@
 // `pnpm check:network` runs it. Every name is invented.
 
 import { expect, test } from '@playwright/test'
-import { button, dialog, follow, linkTo, openShare, openTo, request, row, section, typeAfter, WALKS, withPeople, words } from './network-acts.js'
+import {
+  button,
+  dialog,
+  follow,
+  linkTo,
+  listed,
+  moveTo,
+  openShare,
+  openTo,
+  request,
+  row,
+  section,
+  typeAfter,
+  WALKS,
+  withPeople,
+  words,
+} from './network-acts.js'
 import { FERMENT, type Person } from './network-support.js'
 
 /** Pastes `text` into the focused row, as ⌘V does, without the system clipboard. */
@@ -15,16 +31,6 @@ async function paste(person: Person, text: string): Promise<void> {
     data.setData('text/plain', pasted)
     document.activeElement?.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
   }, text)
-}
-
-/** Picks the node named `under` in Add to outline…'s field. */
-async function addUnder(person: Person, under: string): Promise<void> {
-  await button(person.page, 'Add to outline…').first().click()
-  await person.page.keyboard.type(under)
-  await person.page
-    .getByRole('button', { name: new RegExp(`^${under}`, 'u') })
-    .first()
-    .click()
 }
 
 /** Unfolds the row holding `words` until `child` shows under it. */
@@ -38,11 +44,15 @@ async function unfold(person: Person, holding: string, child: string): Promise<v
 /** Opens the node from Network's list, as its page. */
 async function openFromNetwork(person: Person, node: string, child: string): Promise<void> {
   await section(person, 'Network')
-  await person.page.locator('.network-open', { hasText: node }).first().click()
+  await listed(person, node)
+    .locator('.outline-item-bullet')
+    .or(person.page.locator('.network-open', { hasText: node }))
+    .first()
+    .click()
   await expect(row(person, child)).toBeVisible()
 }
 
-test('Bob accepts, adds the node to his outline, and History restores a version for both', async () => {
+test('Bob accepts, moves the node into his outline, and History restores a version for both', async () => {
   await withPeople(2, async (alice, bob) => {
     await section(alice, 'Notebook')
     await openShare(alice, 'Notes on fermentation')
@@ -53,7 +63,7 @@ test('Bob accepts, adds the node to his outline, and History restores a version 
 
     await section(bob, 'Network')
     await button(request(bob, 'Notes on fermentation'), 'Accept').click()
-    await addUnder(bob, 'Recipes to try')
+    await moveTo(bob, bob.page.locator('.hoist-title'), 'Recipes to try')
     await expect(bob.page.getByText('It’s in your outline, and in your files')).toBeVisible()
 
     await openFromNetwork(alice, 'Notes on fermentation', 'Kimchi')
@@ -105,14 +115,8 @@ test('a public node added from Following takes a release, and keeps its text whe
   await withPeople(2, async (alice, bob) => {
     await openTo(alice, WALKS, 'everyone')
     await follow(bob, '@alice')
-    const listed = bob.page.locator('.following-row', { hasText: 'Walks to take' })
-    await listed.locator('.outline-item-row').first().click({ button: 'right' })
-    await bob.page.getByRole('menuitem', { name: 'Add to outline…' }).click()
-    await bob.page.keyboard.type('Garden jobs')
-    await bob.page
-      .getByRole('button', { name: /^Garden jobs/u })
-      .first()
-      .click()
+    const followed = bob.page.locator('.following-row', { hasText: 'Walks to take' })
+    await moveTo(bob, followed.locator('.outline-item-row').first(), 'Garden jobs')
 
     await section(alice, 'Notebook')
     await unfold(alice, 'Walks to take', 'The river path to the mill')

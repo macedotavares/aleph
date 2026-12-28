@@ -154,7 +154,7 @@ export const FOLLOWING_WORDS = {
   nothing: 'Nothing public to show.',
 }
 
-export const PLACE_WORDS = { button: 'Add to outline…', field: 'Add to…', done: 'It’s in your outline, and in your files' }
+export const PLACE_WORDS = { menu: 'Move to…', done: 'It’s in your outline, and in your files' }
 
 /** Who shared a node with this person, what they may do in it and who else can open it (rule 4): "Alice Moreau · Can edit · everyone can view · not in your outline". */
 export function sharedBy(node: SharedNodeDetails, now: number): string {

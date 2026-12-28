@@ -6,6 +6,7 @@
 // A prototype (board note 2152): its words and its look are placeholders.
 
 import { useState, type ReactNode } from 'react'
+import { SHARED_BLOCK_ID } from '@aleph/org'
 import { now, type NetworkPerson, type SharedNodeDetails } from '@aleph/shared'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { useFollowed } from '../hooks/useFollowing.js'
@@ -24,6 +25,8 @@ import { EmptyState } from './EmptyState.js'
 import { FollowingList } from './FollowingList.js'
 import { FollowingOptions } from './FollowingOptions.js'
 import { Icon } from './Icon.js'
+import { NetworkRows } from './NetworkRows.js'
+import { OutlinerShell } from './outliner/OutlinerShell.js'
 import { PersonLine } from './PersonLine.js'
 import { ShareButton, SharedNodeActions } from './SharedNodeActions.js'
 import { UnlockLine } from './UnlockLine.js'
@@ -148,17 +151,20 @@ function Shared({ page, onOpen }: { page: NetworkPage; onOpen: (node: string) =>
   // A node with readers and nobody else in it is an ordinary node, which publishing alone knows of.
   const publicOnly = (list?.entries ?? []).filter(({ root }) => !page.byMe.some(({ node }) => node === root))
   return (
-    <>
+    <OutlinerShell collapseStorageKey="network" defaultCollapsed hoistedBlockId={SHARED_BLOCK_ID} className="outliner network-outline">
       <Requests page={page} onOpen={onOpen} />
       <Group title="With me">
         {page.withMe.length === 0 && <EmptyState size="list">Nodes people share with you show here.</EmptyState>}
-        <ul className="network-list">
-          {page.withMe.map((node) => (
-            <NodeRow key={node.node} node={node} about={sharedBy(node, now())} onOpen={onOpen}>
+        <NetworkRows
+          nodes={page.withMe}
+          onOpen={onOpen}
+          end={(node) => (
+            <>
+              <span className="network-about">{sharedBy(node, now())}</span>
               <SharedNodeActions node={node} act={page.act} />
-            </NodeRow>
-          ))}
-        </ul>
+            </>
+          )}
+        />
       </Group>
       <Group title="By me">
         {page.byMe.length + publicOnly.length === 0 && <EmptyState size="list">Nodes you share show here. Right-click a node and choose Share…</EmptyState>}
@@ -176,7 +182,7 @@ function Shared({ page, onOpen }: { page: NetworkPage; onOpen: (node: string) =>
         </ul>
       </Group>
       <Blocked page={page} />
-    </>
+    </OutlinerShell>
   )
 }
 

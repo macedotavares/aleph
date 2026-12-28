@@ -47,6 +47,36 @@
   background: var(--menu-hover);
 }
 
+.network-outline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  container-type: inline-size;
+}
+
+/* What a list says of a node, at the end of its row. */
+.network-facts {
+  display: flex;
+  align-self: center;
+  align-items: baseline;
+  gap: var(--space-3);
+  margin-left: auto;
+  padding-left: var(--space-3);
+}
+
+.network-facts > .network-about {
+  flex: 0 1 auto;
+}
+
+/* In a narrow window the facts stand under the row's words. */
+@container (max-width: 560px) {
+  .network-facts {
+    flex-basis: 100%;
+    margin-left: 0;
+    padding-left: 24px;
+  }
+}
+
 .network-open {
   display: flex;
   flex: 1;
@@ -326,4 +356,9 @@
   border-radius: var(--radius-full);
   corner-shape: round;
   background: var(--accent);
+}
+
+/* A public node's window has a row menu and Move to…, which stand over it. */
+body:has(.network-page) :is(.app-menu, .picker-popover) {
+  z-index: 1300;
 }

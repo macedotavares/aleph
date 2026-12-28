@@ -3,6 +3,7 @@ import { type Placement, nowDate } from '@aleph/shared'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
 import { keyAt } from '../lib/new-row.js'
+import { atSharedHome, placeShared } from '../lib/place-shared.js'
 import { recordMovePlacement } from '../services/history/index.js'
 import { nameLastDestination, rememberAction } from '../lib/last-action.js'
 import { formatBlockLabel } from '../lib/calendar.js'
@@ -27,6 +28,10 @@ export function rememberMoveTo(destinationId: string): void {
 export function useMoveTo(): (placement: Placement, destinationId: string) => Promise<void> {
   const { bump } = useDataVersion()
   return useCallback(async (placement, destinationId) => {
+    if (atSharedHome(placement.parentId)) {
+      await placeShared(placement.blockId, destinationId)
+      return
+    }
     const position = await keyAt(destinationId, { end: 'last' })
     await recordMovePlacement(
       placement.id,

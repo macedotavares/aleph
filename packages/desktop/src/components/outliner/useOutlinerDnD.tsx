@@ -18,6 +18,8 @@ import {
   recordMovePlacement,
   recordReifyPlacementToWrapper,
 } from '../../services/history/index.js'
+import { atSharedHome, placeDropped } from '../../lib/place-shared.js'
+import { TODAY_PAGE } from '../../lib/drop-page.js'
 import { dropInFile, holdDropped, keyAt, madeByDrop, placeOfDrop, type DroppedAt } from '../../lib/new-row.js'
 import { plainRow } from '../../lib/file-order.js'
 import { useDataVersion } from '../../contexts/DataVersion.js'
@@ -491,7 +493,8 @@ export function useOutlinerDnD({
       if (!target || !state || target.invalid) return target
       if (intoCalendarLevel(target)) return { ...target, invalid: true }
       if (movesOwnRowInItsField(state, target)) return { ...target, invalid: true }
-      if (target.newParentId === LIBRARY_BLOCK_ID) return null
+      // Network's list takes no drop either: a row dragged out of it is placed where it lands.
+      if (target.newParentId === LIBRARY_BLOCK_ID || atSharedHome(target.newParentId)) return null
       return target
     }
 
@@ -590,7 +593,8 @@ export function useOutlinerDnD({
       if (!state) return
       // Where the dropped rows start their travel, measured now, before
       // anything moves (lib/drop-origin.ts, U4 item D).
-      if (performMove && !clone && landsInSight(state.target)) recordDropOrigins(present(container), state.placementIds)
+      const fromNetwork = state.startParentBlockIds.every(atSharedHome)
+      if (performMove && !clone && !fromNetwork && landsInSight(state.target)) recordDropOrigins(present(container), state.placementIds)
       leaveRows(state)
       tabs.end()
       present(container).querySelectorAll<HTMLElement>('.is-drag-source').forEach((row) => {
@@ -602,8 +606,22 @@ export function useOutlinerDnD({
       stateRef.current = null
       setOverlay({ active: false, pointerX: 0, pointerY: 0, ghostLabel: '', ghostCount: 1, target: null })
       if (!performMove || !target || target.invalid) return
-      if (target.kind === 'tab') void dropOnTabAt(state, target, clone)
+      if (fromNetwork) void placeFromNetwork(state, target)
+      else if (target.kind === 'tab') void dropOnTabAt(state, target, clone)
       else void (clone ? dropClonesAt(state, target) : performDrop(state, target))
+    }
+
+    // A row dragged out of Network's list keeps its home there, and gets a place where it was let go.
+    async function placeFromNetwork(state: DragState, target: DropTarget) {
+      if (target.kind === 'tab') {
+        const under = target.parentId === TODAY_PAGE ? (await localDataService.getOrCreateToday()).dayId : target.parentId
+        await placeDropped(state.draggedBlockIds, under, { end: 'last' })
+        return
+      }
+      const under = target.newParentId
+      await placeDropped(state.draggedBlockIds, under, placeOfDrop(target, await localDataService.getChildren(under), state.placementIds))
+      const opens = hostToOpen(target, target.newParentPlacementId)
+      if (opens) collapseRef.current.ensureExpanded(opens)
     }
 
     // Rows let go on a tab (docs/plans/drag-to-a-tab.md), gone from the page as they land.

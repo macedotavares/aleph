@@ -35,6 +35,26 @@ export const request = (person: Person, node: string): Locator => person.page.lo
 export const row = (person: Person, words: string): Locator => person.page.locator('.outline-item-row', { hasText: words }).first()
 export const words = (person: Person, holding: string): Locator => row(person, holding).locator('.block-editor-input').first()
 
+/** A node's row in Network's With me list. */
+export const listed = (person: Person, node: string): Locator => person.page.locator('.network-node .outline-item-row', { hasText: node }).first()
+
+/** Opens a node from its row in Network's list, by its bullet. */
+export async function openListed(person: Person, node: string): Promise<void> {
+  await section(person, 'Network')
+  await listed(person, node).locator('.outline-item-bullet').click()
+}
+
+/** Move to… from the menu a right-click on `on` opens, and picks the node named `under`. */
+export async function moveTo(person: Person, on: Locator, under: string): Promise<void> {
+  await on.click({ button: 'right' })
+  await person.page.getByText('Move to…', { exact: true }).first().click()
+  await person.page.keyboard.type(under)
+  await person.page
+    .getByRole('button', { name: new RegExp(`^${under}`, 'u') })
+    .first()
+    .click()
+}
+
 /** The person behind a handle, as Share… finds them. */
 export async function find(by: Person, handle: string): Promise<PublicKeyHex> {
   const found = await act(by, { do: 'find', typed: handle })

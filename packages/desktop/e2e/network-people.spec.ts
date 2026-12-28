@@ -3,7 +3,7 @@
 // reads, and being removed. `pnpm check:network` runs it.
 
 import { expect, test } from '@playwright/test'
-import { act, button, dialog, openShare, request, row, section, shareWith, typeAfter, view, WALKS, withPeople, words } from './network-acts.js'
+import { act, button, dialog, listed, moveTo, openShare, request, row, section, shareWith, typeAfter, view, WALKS, withPeople, words } from './network-acts.js'
 import { FERMENT } from './network-support.js'
 
 test('Alice shares a node by handle, Bob accepts, and each reads what the other types', async () => {
@@ -95,5 +95,34 @@ test('Bob keeps a node he put in his outline when Alice removes him, and is live
 
     await shareWith(alice, FERMENT, '@bob')
     await expect(words(bob, 'Salt')).toContainText('by weight, written apart')
+  })
+})
+
+test('a node shared with Bob takes no button to place it: a drag to the page beside, and Move to…, place it', async () => {
+  await withPeople(2, async (alice, bob) => {
+    await shareWith(alice, FERMENT, '@bob')
+    await shareWith(alice, WALKS, '@bob')
+    await section(bob, 'Network')
+    await button(request(bob, 'Notes on fermentation'), 'Accept').click()
+    await section(bob, 'Network')
+    await button(request(bob, 'Walks to take'), 'Accept').click()
+
+    await section(bob, 'Notebook')
+    await words(bob, 'Garden jobs').click({ button: 'right' })
+    await bob.page.locator('.block-context-menu-item', { hasText: 'Open to the side' }).click()
+    await section(bob, 'Network')
+    await expect(view(bob).getByRole('button', { name: /Add to outline/ })).toHaveCount(0)
+    const side = bob.page.locator('.app-main--side')
+    await listed(bob, 'Notes on fermentation').locator('.outline-item-bullet').hover()
+    await bob.page.mouse.down()
+    const onto = await side.locator('.outline-item-row', { hasText: 'Prune the fig' }).boundingBox()
+    if (onto === null) throw new Error('The row is not drawn')
+    await bob.page.mouse.move(onto.x + 40, onto.y + onto.height - 2, { steps: 8 })
+    await bob.page.mouse.up()
+    await expect(side.locator('.outline-item-row', { hasText: 'Notes on fermentation' })).toBeVisible()
+    await expect(listed(bob, 'Notes on fermentation')).toBeVisible()
+
+    await moveTo(bob, listed(bob, 'Walks to take'), 'Recipes to try')
+    await expect(listed(bob, 'Walks to take')).not.toContainText('not in your outline')
   })
 })
