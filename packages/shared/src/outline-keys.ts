@@ -44,36 +44,47 @@ function clearOf(a: string | null, b: string | null, hidden: readonly string[] |
 /** Rows by their positions: what the neighbours below read. */
 type Placed = Pick<BlockWithPlacement, 'placement'>
 
-/** Whether two rows of `list` stand at `position`. */
-function shared(list: readonly Placed[], position: string): boolean {
-  return list.filter((r) => r.placement.position === position).length > 1
+/**
+ * Whether another row at the row's own position stands on that side of it.
+ * A list in the file's order says which of the two comes first; one a view
+ * orders can't, and counts it on both sides.
+ */
+function twinBeside(list: readonly Placed[], { id, position }: Placed['placement'], side: 'after' | 'before'): boolean {
+  const twins = list.filter((r) => r.placement.position === position)
+  if (twins.length < 2) return false
+  if (list.some((r, i) => r.placement.position < (list[i - 1]?.placement.position ?? ''))) return true
+  return twins.at(side === 'after' ? -1 : 0)?.placement.id !== id
 }
 
 /**
- * The position right after `position` in the file, among `list`'s rows
- * whatever order they are in; null after the last. A list a view sorts or
- * groups holds its rows in the order shown, where the row beside another is
- * rarely its neighbour in the file (backlog #2153). Where two rows share the
- * position it is that one, and no key goes between them.
+ * The position right after a row's in the file, among `list`'s rows whatever
+ * order they are in; null after the last. A list a view sorts or groups holds
+ * its rows in the order shown, where the row beside another is rarely its
+ * neighbour in the file (backlog #2153). Where another row at its position
+ * follows it, it is that one, and no key goes between them.
  */
-export function nextPosition(list: readonly Placed[], position: string): string | null {
-  if (shared(list, position)) return position
+export function nextPosition(list: readonly Placed[], { placement }: Placed): string | null {
+  return twinBeside(list, placement, 'after') ? placement.position : lowestAbove(list, placement.position)
+}
+
+/** The position right before a row's in the file, among `list`'s rows (`nextPosition`); null before the first. */
+export function previousPosition(list: readonly Placed[], { placement }: Placed): string | null {
+  if (twinBeside(list, placement, 'before')) return placement.position
+  let previous: string | null = null
+  for (const { placement: p } of list) if (p.position < placement.position && (previous === null || p.position > previous)) previous = p.position
+  return previous
+}
+
+/** The lowest position past `position` among `list`'s rows; null for none. */
+export function lowestAbove(list: readonly Placed[], position: string): string | null {
   let next: string | null = null
   for (const { placement } of list) if (placement.position > position && (next === null || placement.position < next)) next = placement.position
   return next
 }
 
-/** The position right before `position` in the file, among `list`'s rows (`nextPosition`); null before the first. */
-export function previousPosition(list: readonly Placed[], position: string): string | null {
-  if (shared(list, position)) return position
-  let previous: string | null = null
-  for (const { placement } of list) if (placement.position < position && (previous === null || placement.position > previous)) previous = placement.position
-  return previous
-}
-
 /** The first position in the file among `list`'s rows, whatever order they are in; null for none. */
 export function firstPosition(list: readonly Placed[]): string | null {
-  return nextPosition(list, '')
+  return lowestAbove(list, '')
 }
 
 /** The last position in the file among `list`'s rows, whatever order they are in; null for none. */

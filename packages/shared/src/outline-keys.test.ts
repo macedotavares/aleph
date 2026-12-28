@@ -11,16 +11,21 @@ const shown = [apple, medlar, pear]
 
 describe("a row's neighbours in the file, whatever order the list is in (backlog #2153)", () => {
   it('are the nearest positions on each side', () => {
-    expect(nextPosition(shown, 'a0')).toBe('a1')
-    expect(nextPosition(shown, 'a2')).toBeNull()
-    expect(previousPosition(shown, 'a2')).toBe('a1')
-    expect(previousPosition(shown, 'a0')).toBeNull()
+    expect(nextPosition(shown, pear)).toBe('a1')
+    expect(nextPosition(shown, medlar)).toBeNull()
+    expect(previousPosition(shown, medlar)).toBe('a1')
+    expect(previousPosition(shown, pear)).toBeNull()
   })
 
-  it('are none where two rows share a position: no key goes between them', () => {
-    const twice = [...shown, row('other', 'home', 'a1')]
-    expect(nextPosition(twice, 'a1')).toBe('a1')
-    expect(previousPosition(twice, 'a1')).toBe('a1')
+  it('are none on the side of a row at the same position, and on both where a view hides which comes first', () => {
+    const other = row('other', 'home', 'a1')
+    const file = [pear, apple, other, medlar]
+    expect(nextPosition(file, apple)).toBe('a1')
+    expect(nextPosition(file, other)).toBe('a2')
+    expect(previousPosition(file, apple)).toBe('a0')
+    expect(previousPosition(file, other)).toBe('a1')
+    const twice = [...shown, other]
+    expect([nextPosition(twice, other), previousPosition(twice, other)]).toEqual(['a1', 'a1'])
   })
 
   it('and the ends of the list are its lowest and highest positions', () => {

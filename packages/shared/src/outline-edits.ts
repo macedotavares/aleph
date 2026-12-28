@@ -12,7 +12,7 @@ import { contentKind } from './content-kind.js'
 import { splitsKind, splitContent, keptText, formulaMergeRefused, landedKind } from './outline-formula-rules.js'
 import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID } from './constants/index.js'
 import { present } from './present'
-import { firstPosition, keyBetween, keysBetween, laidOut, lastPosition, moveOp, nextPosition, previousPosition } from './outline-keys.js'
+import { firstPosition, keyBetween, keysBetween, laidOut, lastPosition, lowestAbove, moveOp, nextPosition, previousPosition } from './outline-keys.js'
 import { copiedRow, copiesWhole } from './outline-copy.js'
 
 /** A whole text that is one file link (`db/links.ts`): a file's row. */
@@ -234,8 +234,8 @@ export function splitEdit(s: Split): KeyEdit | null {
 function splitPosition(s: Split): string | null {
   const { row, list, where } = s
   const own = s.hidden?.(listKey(row.placement.parentId))
-  if (where === 'above') return keyBetween(previousPosition(list, row.placement.position), row.placement.position, own)
-  if (where === 'after') return keyBetween(row.placement.position, nextPosition(list, row.placement.position), own)
+  if (where === 'above') return keyBetween(previousPosition(list, row), row.placement.position, own)
+  if (where === 'after') return keyBetween(row.placement.position, nextPosition(list, row), own)
   return keyBetween(null, firstPosition(s.children ?? []), s.hidden?.(listKey(row.block.id)))
 }
 
@@ -472,7 +472,7 @@ export function linesEdit(p: PastedLines): KeyEdit | null {
   const origin = marks?.row === true ? { origin: { before: row.facts?.origin ?? null, after: 'pasted' } } : {}
   const ops: OutlineOp[] = []
   if (p.content !== p.before) ops.push({ kind: 'text', blockId: row.block.id, content: p.content, before: p.before, at: p.at, ...origin })
-  const made = pastedRows(p, nextPosition(list, row.placement.position), marks)
+  const made = pastedRows(p, nextPosition(list, row), marks)
   if (made === null) return null
   ops.push(...made.ops)
   return { edit: { ops }, lists: new Map(), rows: made.rows }
@@ -699,8 +699,8 @@ export function swapNeighbours(
   if (!list.some((r) => r.placement.id === target.placement.id)) return null
   const rowAt = (position: string | null) => (position === null ? undefined : list.find((r) => r.placement.position === position))
   return dir === 'up'
-    ? { target, low: rowAt(previousPosition(list, target.placement.position)), high: target }
-    : { target, low: target, high: rowAt(nextPosition(list, target.placement.position)) }
+    ? { target, low: rowAt(previousPosition(list, target)), high: target }
+    : { target, low: target, high: rowAt(nextPosition(list, target)) }
 }
 
 /**
@@ -932,7 +932,7 @@ function outdentRunStep(row: BlockWithPlacement, parent: BlockWithPlacement | un
   if (outer.some((r) => r.block.id === own.block.id)) return false
   const after = run.landed.get(parentKey) ?? outer.find((r) => r.placement.id === parent.placement.id)?.placement.position
   if (after === undefined) return false
-  const position = keyBetween(after, nextPosition(outer, after), hidden?.(outerKey))
+  const position = keyBetween(after, lowestAbove(outer, after), hidden?.(outerKey))
   if (position === null) return false
   const op = moveOp(own, { parentId: parent.placement.parentId, position })
   run.ops.push(op)
@@ -990,8 +990,9 @@ function dropMoves(rows: readonly BlockWithPlacement[], list: readonly BlockWith
   const dragged = new Set(rows.map((r) => r.placement.id))
   const staying = list.filter((r) => !dragged.has(r.placement.id))
   if (rows.some((r) => staying.some((s) => s.block.id === r.block.id))) return null
-  const next = staying.find((r) => r.placement.id === before)?.placement.position ?? null
-  let low = next === null ? lastPosition(staying) : previousPosition(staying, next)
+  const beforeRow = staying.find((r) => r.placement.id === before)
+  const next = beforeRow?.placement.position ?? null
+  let low = beforeRow === undefined ? lastPosition(staying) : previousPosition(staying, beforeRow)
   const clear = hidden?.(listKey(into))
   const moves: MoveOp[] = []
   for (const row of rows) {
@@ -1080,7 +1081,7 @@ export function outdentOp(
 ): MoveOp | null {
   const own = grandparentRows.find((r) => r.placement.id === parentRow.placement.id)
   if (own === undefined) return null
-  const position = keyBetween(own.placement.position, nextPosition(grandparentRows, own.placement.position), hidden?.(listKey(parentRow.placement.parentId)))
+  const position = keyBetween(own.placement.position, nextPosition(grandparentRows, own), hidden?.(listKey(parentRow.placement.parentId)))
   return position === null ? null : moveOp(row, { parentId: parentRow.placement.parentId, position })
 }
 
