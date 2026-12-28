@@ -4,6 +4,8 @@ import { FAVORITES_BLOCK_ID,
   type AncestorEntry, present } from '@aleph/shared'
 import { formatBlockLabel } from './calendar.js'
 import { ANCHOR_LABELS } from '@aleph/shared'
+import { SHARED_BLOCK_ID } from '@aleph/org'
+import { sharedAuthor } from './shared-author.js'
 
 /** What a surface shows for a node it names by `text` (`useShownText`). */
 type ShownText = (id: string, text: string, content?: string) => string
@@ -46,20 +48,29 @@ export interface PathCrumb {
  * `libraryAlone`: a path that is the Library alone names it. The Trash's
  * own rule (the user's answer of 2026-11-15): an entry says where it was
  * deleted from, and where Restore puts it back.
+ *
+ * A node someone shared starts its path with their name, in place of the
+ * folder the shared nodes' files are in, which no path names (rule 17 of
+ * docs/plans/network.md). `node`: the row the path is of, which may be the
+ * shared node itself.
  */
 export function pathCrumbs(
   ancestors: AncestorEntry[],
-  { libraryAlone = false, shown = (_id, text) => text }: { libraryAlone?: boolean; shown?: ShownText } = {},
+  { libraryAlone = false, shown = (_id, text) => text, node }: { libraryAlone?: boolean; shown?: ShownText; node?: string | undefined } = {},
 ): PathCrumb[] {
-  const crumbs = ancestors.flatMap((a, index) =>
-    isLeftOutOfPath(a.blockId)
+  const crumbs = ancestors.flatMap((a, index) => {
+    if (a.blockId === SHARED_BLOCK_ID) {
+      const author = sharedAuthor(ancestors[index + 1]?.blockId ?? node)
+      return author === null ? [] : [{ index, blockId: a.blockId, label: author }]
+    }
+    return isLeftOutOfPath(a.blockId)
       ? []
       : [{
           index,
           blockId: a.blockId,
           label: ANCHOR_LABELS[a.blockId] ?? (shown(a.blockId, formatBlockLabel(a.content, ancestors.slice(0, index)), a.content).trim() || '…'),
-        }],
-  )
+        }]
+  })
   const onlyLibrary = crumbs.length === 1 && present(crumbs[0]).blockId === LIBRARY_BLOCK_ID
   return onlyLibrary && !libraryAlone ? [] : crumbs
 }

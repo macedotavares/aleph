@@ -4,7 +4,9 @@
 // Library alone names it (the user's answer of 2026-11-15).
 
 import { describe, expect, it } from 'vitest'
-import { FAVORITES_BLOCK_ID, HOME_BLOCK_ID, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, type AncestorEntry } from '@aleph/shared'
+import { FAVORITES_BLOCK_ID, HOME_BLOCK_ID, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, type AncestorEntry, type SharedNodeDetails } from '@aleph/shared'
+import { SHARED_BLOCK_ID } from '@aleph/org'
+import { windowSharedNodes } from '../services/shared-nodes.js'
 import { pathCrumbs, resultSolePlace } from './paths.js'
 
 const at = (blockId: string, content: string): AncestorEntry => ({ blockId, content })
@@ -31,6 +33,34 @@ describe('a path', () => {
     expect(pathCrumbs([ROOT, LIBRARY])).toEqual([])
     expect(pathCrumbs([LIBRARY])).toEqual([])
     expect(pathCrumbs([ROOT, LIBRARY], { libraryAlone: true })).toEqual([{ index: 1, blockId: LIBRARY_BLOCK_ID, label: 'Library' }])
+  })
+
+  it('starts with the name of whoever shared the node, and with nothing for a node of your own', () => {
+    const [ANA, YOU] = ['a'.repeat(64), 'b'.repeat(64)]
+    const node = (id: string, owner: string): SharedNodeDetails => ({
+      node: id,
+      title: '',
+      placed: true,
+      ended: false,
+      audience: 'people',
+      relay: 'wss://relay.example.com',
+      online: true,
+      opened: true,
+      owner,
+      role: 'edit',
+      members: [{ person: owner, role: 'edit', name: 'Ana Lima' }],
+      you: YOU,
+      keyed: false,
+      invitations: [],
+      unsent: 0,
+    })
+    const OWN = 'ae000000-0000-4000-a000-000000000002'
+    windowSharedNodes().take({ nodes: [node(PAGE.blockId, ANA), node(OWN, YOU)], joins: [], requests: [], people: [] })
+    const SHARED = at(SHARED_BLOCK_ID, 'Shared')
+    expect(pathCrumbs([ROOT, SHARED, PAGE]).map((c) => c.label)).toEqual(['Ana Lima', 'Meeting notes'])
+    expect(pathCrumbs([ROOT, SHARED], { node: PAGE.blockId }).map((c) => c.label)).toEqual(['Ana Lima'])
+    expect(pathCrumbs([ROOT, SHARED], { node: OWN })).toEqual([])
+    windowSharedNodes().take({ nodes: [], joins: [], requests: [], people: [] })
   })
 })
 

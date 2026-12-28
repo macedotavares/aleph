@@ -10,12 +10,12 @@ import { TagChip } from './TagChip.js'
 
 type ShownText = ReturnType<typeof useShownText>
 
-function buildBreadcrumb(ancestors: AncestorEntry[], heldIn: ValueHolder | undefined, shown: ShownText): string {
+function buildBreadcrumb(ancestors: AncestorEntry[], heldIn: ValueHolder | undefined, shown: ShownText, node: string | undefined): string {
   // The rule every path follows (`lib/paths.ts`): no Library, no Pinned. A
   // field's value with no place of its own names its node and its field.
   const labels =
     heldIn === undefined
-      ? pathCrumbs(ancestors, { shown }).map((c) => c.label)
+      ? pathCrumbs(ancestors, { shown, node }).map((c) => c.label)
       : [...pathCrumbs(heldIn.path, { shown }).map((c) => c.label), heldIn.field]
   if (labels.length === 0) return ''
   const joined = labels.join(' › ')
@@ -89,7 +89,7 @@ export const SuggestionRow = memo(function SuggestionRow({ title: named, id, con
   const shown = useShownText()
   const icon = useNodeIcon(id)
   const title = id === undefined ? named : shown(id, named, content)
-  const breadcrumb = detail ?? buildBreadcrumb(ancestors, heldIn, shown)
+  const breadcrumb = detail ?? buildBreadcrumb(ancestors, heldIn, shown, id)
   const hasMeta = tags.length > 0 || breadcrumb.length > 0
   const titleLine = (
     <span className="suggestion-row-title">

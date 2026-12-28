@@ -12,6 +12,7 @@ import { useHistoryInView } from '../contexts/HistoryContext.js'
 import { localDataService } from '../services/local-data-service.js'
 import { scrollToPageTop, scrollToRow, useStickyTrail } from '../hooks/useStickyTrail.js'
 import { ANCHOR_LABELS } from '@aleph/shared'
+import { SHARED_BLOCK_ID } from '@aleph/org'
 import { anchorSection } from '../lib/sections.js'
 import { blockTitleText, contentToPlainText } from '../lib/render-links.js'
 import { useShownText } from '../hooks/useShownText.js'
@@ -20,7 +21,8 @@ import { isLeftOutOfPath } from '../lib/paths.js'
 import { CrumbItem, CrumbPath } from './Crumbs.js'
 
 // The anchors' names, one map for the app (`ANCHOR_LABELS`, `lib/sections.ts`).
-const ROOT_LABELS = ANCHOR_LABELS
+// The node the shared nodes' files are under has no page: its crumb is Network.
+const ROOT_LABELS: Readonly<Record<string, string>> = { ...ANCHOR_LABELS, [SHARED_BLOCK_ID]: 'Network' }
 
 interface CrumbProps {
   blockId: string
