@@ -49,6 +49,9 @@ import { soleFilePath } from './asset-links.js'
 
 const PLUCK = { pluck: true }
 
+/** A place that makes what it holds live: any but a shared node's home, which no outline shows until the person places the node (docs/plans/network.md, rule 17). */
+const HOLDS_LIVE = `p.parent_id IS NOT '${SHARED_BLOCK_ID}'`
+
 /**
  * Every block reachable from Root through blocks that are not in the trash,
  * and through a live block's values (FD5): a value's children hang under it.
@@ -59,7 +62,7 @@ export function liveBlocks(db: Database): Set<string> {
     'WITH RECURSIVE live(id) AS (' +
       'SELECT ? ' +
       'UNION SELECT p.block_id FROM placements p JOIN live ON p.parent_id = live.id ' +
-      'WHERE p.block_id NOT IN (SELECT block_id FROM trash) ' +
+      `WHERE p.block_id NOT IN (SELECT block_id FROM trash) AND ${HOLDS_LIVE} ` +
       // A live block's values, whose children are written under it (FD5):
       // through every field, whether or not the node has a row (`node-places.ts`).
       `UNION ${everyFieldBelowArm('live', 'v.ref_block_id NOT IN (SELECT block_id FROM trash)')}` +
@@ -127,7 +130,7 @@ function liveAmongAsking(db: Database, ids: readonly string[], asking: ReadonlyS
     'WITH RECURSIVE up(start, id) AS (' +
       `SELECT value, value FROM json_each(?) WHERE value NOT IN (${trashed}) ` +
       'UNION SELECT u.start, p.parent_id FROM up u CROSS JOIN placements p ON p.block_id = u.id ' +
-      `WHERE p.parent_id IS NOT NULL AND p.parent_id NOT IN (${trashed})` +
+      `WHERE p.parent_id IS NOT NULL AND p.parent_id NOT IN (${trashed}) AND ${HOLDS_LIVE}` +
       ') SELECT start, id FROM up',
   ).all(JSON.stringify(ids)) as Array<{ start: string; id: string }>
   const reachedBy = new Map<string, string[]>()

@@ -177,15 +177,3 @@ export function* moveHomeToSharedSteps(ctx: Ctx, nodeId: string, room?: SharedRo
   ctx.requestOrgSync()
   return joined
 }
-
-/** Which of `ids` are rows of a shared node the outline has no place for: received and not placed, so only Network shows it (docs/plans/network.md, rule 17). */
-export function unplacedAmong(db: Database, ids: readonly string[]): Set<string> {
-  if (ids.length === 0) return new Set()
-  const rows = statement(
-    db,
-    `SELECT s.block_id FROM shared_blocks s WHERE s.block_id IN (SELECT value FROM json_each(?))
-       AND NOT EXISTS (SELECT 1 FROM placements p WHERE p.block_id = s.node_id AND p.parent_id IS NOT NULL AND p.parent_id <> ?)`,
-    { pluck: true },
-  ).all(JSON.stringify(ids), SHARED_BLOCK_ID) as string[]
-  return new Set(rows)
-}
