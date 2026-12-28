@@ -115,3 +115,12 @@ export function readersHave(plan: PublishPlan | null): string | null {
   if (plan === null) return null
   return plan.state === 'new' ? 'not released yet' : plan.state === 'changed' ? 'changes not released' : 'up to date'
 }
+
+/** Who shared a node with this person, and what they may do in it: "Alice Moreau · Can edit · not in your outline". */
+export function sharedBy(node: SharedNodeDetails): string {
+  const owner = node.members.find((member) => member.person === node.owner)
+  const standing = node.ended
+    ? 'No longer shared'
+    : [ROLE_WORDS[node.role], node.placed ? null : 'not in your outline'].filter((part) => part !== null).join(' · ')
+  return `${owner?.name ?? owner?.handle ?? 'Someone'} · ${standing}`
+}

@@ -20,6 +20,7 @@ import { OutlinerInner } from './outliner/OutlinerInner.js'
 import { HoistTitle } from './outliner/HoistTitle.js'
 import { PageCover } from './outliner/PageCover.js'
 import { CalendarTitle } from './outliner/CalendarTitle.js'
+import { SharedPageLine } from './SharedPageLine.js'
 import { MadeInLine, PageViewCard, PageViewLine, SectionTitle } from './outliner/PageLines.js'
 import { DayStream, type DayStreamHandle } from './DayStream.js'
 import { DayControls } from './DayControls.js'
@@ -137,6 +138,7 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
             </AnimatePresence>
           ) : null}
           {showHoistTitle && !writing && <MadeInLine blockId={hoistedBlockId} />}
+          {showHoistTitle && !writing && <SharedPageLine blockId={hoistedBlockId} />}
           {/* The page's View options, in line under its title and above its Properties (the answer of 2026-12-09). */}
           {pageTakesView && <PageViewCard key={hoistedBlockId} blockId={hoistedBlockId} />}
           {hoistedBlockId !== rootId && !writing && (

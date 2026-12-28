@@ -9,16 +9,15 @@ import { useState, type ReactNode } from 'react'
 import type { SharedNodeDetails } from '@aleph/shared'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { useNetwork, useReleasePlan, type NetworkPage } from '../hooks/useNetwork.js'
-import { ROLE_WORDS, audienceLine, fullHandle, personName, readersHave } from '../lib/network-words.js'
-import { openJoin, openShare } from '../lib/sharing-dialogs.js'
-import { showToast } from '../lib/toast.js'
+import { audienceLine, fullHandle, personName, readersHave, sharedBy } from '../lib/network-words.js'
+import { openJoin } from '../lib/sharing-dialogs.js'
 import '../styles/network.css'
 import { Button } from './buttons/Button.js'
 import { SegmentedControl } from './buttons/SegmentedControl.js'
 import { EmptyState } from './EmptyState.js'
 import { FollowingList } from './FollowingList.js'
 import { PersonLine } from './PersonLine.js'
-import { MoveToPicker } from './picker/MoveToPicker.js'
+import { SharedNodeActions } from './SharedNodeActions.js'
 
 type Part = 'shared' | 'following'
 const PARTS: ReadonlyArray<{ id: Part; label: string }> = [
@@ -76,12 +75,6 @@ function Requests({ page, onOpen }: { page: NetworkPage; onOpen: (node: string) 
   )
 }
 
-/** Where a node someone shared stands for this person. */
-function standing(node: SharedNodeDetails): string {
-  if (node.ended) return 'No longer shared'
-  return `${ROLE_WORDS[node.role]}${node.placed ? '' : ' · not in your outline'}`
-}
-
 /** Whether readers of a public node have what it reads now (rule 21). */
 function ReadersHave({ node }: { node: string }) {
   const words = readersHave(useReleasePlan(node))
@@ -121,65 +114,6 @@ function NodeRow({
   )
 }
 
-const PLACING = {
-  place: { button: 'Add to outline…', field: 'Add to…', done: 'It’s in your outline, and in your files' },
-  copy: { button: 'Make a copy…', field: 'Copy to…', done: 'Copied. The copy is yours to change' },
-} as const
-
-/** Gives the node a place in the outline, where it stays live, or puts a copy there that is the person's own. */
-function PlaceButton({ node, page, by }: { node: SharedNodeDetails; page: NetworkPage; by: keyof typeof PLACING }) {
-  const words = PLACING[by]
-  const [anchor, setAnchor] = useState<HTMLElement | null>(null)
-  return (
-    <>
-      <Button
-        variant="text"
-        disabled={page.busy}
-        onClick={(e) => {
-          setAnchor(e.currentTarget)
-        }}
-      >
-        {words.button}
-      </Button>
-      {anchor !== null && (
-        <MoveToPicker
-          anchorEl={anchor}
-          blockIds={[node.node]}
-          parentId={null}
-          placeholder={words.field}
-          onMove={(under) => {
-            void page.act({ do: by, node: node.node, under }).then((answer) => {
-              if (answer.ok) showToast(words.done)
-            })
-          }}
-          onClose={() => {
-            setAnchor(null)
-          }}
-        />
-      )}
-    </>
-  )
-}
-
-function ShareButton({ node }: { node: SharedNodeDetails }) {
-  return (
-    <Button
-      variant="text"
-      onClick={() => {
-        openShare(node.node)
-      }}
-    >
-      {node.owner === node.you ? 'Share…' : 'People…'}
-    </Button>
-  )
-}
-
-/** Who shared the node, and what this person may do in it. */
-function sharedBy(node: SharedNodeDetails): string {
-  const owner = node.members.find((member) => member.person === node.owner)
-  return `${owner?.name ?? owner?.handle ?? 'Someone'} · ${standing(node)}`
-}
-
 function Shared({ page, onOpen }: { page: NetworkPage; onOpen: (node: string) => void }) {
   return (
     <>
@@ -189,8 +123,7 @@ function Shared({ page, onOpen }: { page: NetworkPage; onOpen: (node: string) =>
         <ul className="network-list">
           {page.withMe.map((node) => (
             <NodeRow key={node.node} node={node} about={sharedBy(node)} onOpen={onOpen}>
-              {node.ended ? <PlaceButton node={node} page={page} by="copy" /> : !node.placed && <PlaceButton node={node} page={page} by="place" />}
-              <ShareButton node={node} />
+              <SharedNodeActions node={node} act={page.act} />
             </NodeRow>
           ))}
         </ul>
@@ -200,7 +133,7 @@ function Shared({ page, onOpen }: { page: NetworkPage; onOpen: (node: string) =>
         <ul className="network-list">
           {page.byMe.map((node) => (
             <NodeRow key={node.node} node={node} about={audienceLine(node)} readers={node.audience === 'everyone'} onOpen={onOpen}>
-              <ShareButton node={node} />
+              <SharedNodeActions node={node} act={page.act} />
             </NodeRow>
           ))}
         </ul>
