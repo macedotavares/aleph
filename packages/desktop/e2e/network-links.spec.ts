@@ -7,11 +7,8 @@ import { expect, test } from '@playwright/test'
 import { button, dialog, linkTo, openListed, openTo, row, section, shareWith, typeAfter, withPeople, words } from './network-acts.js'
 import { FERMENT, type Person } from './network-support.js'
 
-async function openNode(person: Person, own = false): Promise<void> {
-  if (own) {
-    await section(person, 'Network')
-    await person.page.locator('.network-open', { hasText: 'Notes on fermentation' }).first().click()
-  } else await openListed(person, 'Notes on fermentation')
+async function openNode(person: Person): Promise<void> {
+  await openListed(person, 'Notes on fermentation')
   await expect(row(person, 'Salt')).toBeVisible()
 }
 
@@ -19,7 +16,7 @@ test('a view link shows the last release, Release changes brings the rest, and n
   await withPeople(2, async (alice, bob) => {
     await openTo(alice, FERMENT, 'link-view')
     const link = await linkTo(alice, FERMENT)
-    await openNode(alice, true)
+    await openNode(alice)
     await typeAfter(alice, 'Salt', ', not released')
 
     expect(await bob.page.evaluate((address) => window.aleph.sharingJoin(address), link)).toMatchObject({ ok: true })
@@ -55,7 +52,7 @@ test('Carla, with nothing set up, opens a link that can edit by giving a name, a
     for (const secret of await dialog(carla).locator('input[type="password"]').all()) await secret.fill('correct horse staple')
     await button(dialog(carla), 'Open').click()
     await typeAfter(carla, 'Kimchi', ', from Carla')
-    await openNode(alice, true)
+    await openNode(alice)
     await expect(words(alice, 'Kimchi')).toContainText('Kimchi, from Carla')
   })
 })

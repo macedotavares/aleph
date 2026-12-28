@@ -1,7 +1,7 @@
 // The words of the Share window and of Network (docs/plans/network.md), in
 // one place. They are a prototype's: the copy pass writes the finished ones.
 
-import type { LeftState, NetworkFailure, NetworkPerson, NodeAudience, NodesApart, PublishedEntry, PublishPlan, SharedNodeDetails } from '@aleph/shared'
+import type { LeftState, NetworkFailure, NetworkPerson, NodeAudience, NodesApart, PublishPlan, SharedNodeDetails } from '@aleph/shared'
 import { inWords } from './published-words.js'
 
 export const PEOPLE = 'People'
@@ -133,9 +133,6 @@ export function readersHave(state: PublishPlan['state'] | LeftState | undefined)
   if (state === 'new') return 'not released yet'
   return state === 'changed' ? 'changes not released' : 'no longer in your outline'
 }
-
-/** A node in By me that readers have and nobody else is in. */
-export const publicLine = (state: PublishedEntry['state']): string => ['everyone can view', readersHave(state)].filter((part) => part !== null).join(' · ')
 
 /** For the owner: the nodes inside that don't go with it. A tag homes a row in the Library, which SN3 is to answer. */
 export function staysYours({ count, labels }: NodesApart): string | null {

@@ -3,7 +3,25 @@
 // reads, and being removed. `pnpm check:network` runs it.
 
 import { expect, test } from '@playwright/test'
-import { act, button, dialog, listed, moveTo, openShare, request, row, section, shareWith, typeAfter, view, WALKS, withPeople, words } from './network-acts.js'
+import {
+  act,
+  button,
+  dialog,
+  listed,
+  moveTo,
+  openListed,
+  openShare,
+  request,
+  row,
+  section,
+  shareListed,
+  shareWith,
+  typeAfter,
+  view,
+  WALKS,
+  withPeople,
+  words,
+} from './network-acts.js'
 import { FERMENT } from './network-support.js'
 
 test('Alice shares a node by handle, Bob accepts, and each reads what the other types', async () => {
@@ -22,10 +40,12 @@ test('Alice shares a node by handle, Bob accepts, and each reads what the other 
     await button(request(bob, 'Notes on fermentation'), 'Accept').click()
     await typeAfter(bob, 'Salt', ', or three in summer')
 
-    await section(alice, 'Network')
-    await expect(view(alice)).toContainText('Bob Tan')
-    await expect(view(alice)).not.toContainText('hasn’t accepted yet')
-    await alice.page.locator('.network-open', { hasText: 'Notes on fermentation' }).click()
+    // By me's row names nobody: the Share window says who has the node.
+    await shareListed(alice, 'Notes on fermentation')
+    await expect(view(alice)).not.toContainText('Bob Tan')
+    await expect(alice.page.locator('.share-person', { hasText: 'Bob Tan' })).not.toContainText('hasn’t accepted yet')
+    await button(dialog(alice), 'Done').click()
+    await openListed(alice, 'Notes on fermentation')
     await expect(words(alice, 'Salt')).toContainText('by weight, or three in summer')
     await typeAfter(alice, 'Kimchi', ', live')
     await expect(words(bob, 'Kimchi')).toContainText('Kimchi, live')
@@ -52,9 +72,17 @@ test('Alice reads the same after a decline and after a block, a decline lasts, a
   await withPeople(2, async (alice, bob) => {
     await shareWith(alice, FERMENT, '@bob')
     await shareWith(alice, WALKS, '@bob')
-    await section(alice, 'Network')
-    const waiting = view(alice).getByText('Bob Tan (hasn’t accepted yet)')
-    await expect(waiting).toHaveCount(2)
+    /** Whether the Share window of `node` still reads that Bob hasn't accepted it. */
+    const waits = async (node: string, waiting: boolean): Promise<void> => {
+      await shareListed(alice, node)
+      const bobs = alice.page.locator('.share-person', { hasText: 'Bob Tan' })
+      await expect(bobs).toBeVisible()
+      if (waiting) await expect(bobs).toContainText('hasn’t accepted yet')
+      else await expect(bobs).not.toContainText('hasn’t accepted yet')
+      await button(dialog(alice), 'Done').click()
+    }
+    await waits('Notes on fermentation', true)
+    await waits('Walks to take', true)
 
     await section(bob, 'Network')
     await button(request(bob, 'Walks to take'), 'Decline').click()
@@ -67,11 +95,13 @@ test('Alice reads the same after a decline and after a block, a decline lasts, a
 
     await button(request(bob, 'Notes on fermentation'), 'Block').click()
     await expect(request(bob, 'Notes on fermentation')).toHaveCount(0)
-    await expect(waiting).toHaveCount(2)
+    await waits('Notes on fermentation', true)
+    await waits('Walks to take', true)
 
     await button(view(bob), 'Unblock').click()
     await button(request(bob, 'Notes on fermentation'), 'Accept').click()
-    await expect(waiting).toHaveCount(1)
+    await waits('Notes on fermentation', false)
+    await waits('Walks to take', true)
   })
 })
 

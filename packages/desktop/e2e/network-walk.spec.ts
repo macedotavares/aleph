@@ -10,7 +10,7 @@ import {
   dialog,
   follow,
   linkTo,
-  listed,
+  openListed,
   moveTo,
   openShare,
   openTo,
@@ -43,12 +43,7 @@ async function unfold(person: Person, holding: string, child: string): Promise<v
 
 /** Opens the node from Network's list, as its page. */
 async function openFromNetwork(person: Person, node: string, child: string): Promise<void> {
-  await section(person, 'Network')
-  await listed(person, node)
-    .locator('.outline-item-bullet')
-    .or(person.page.locator('.network-open', { hasText: node }))
-    .first()
-    .click()
+  await openListed(person, node)
   await expect(row(person, child)).toBeVisible()
 }
 

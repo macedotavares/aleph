@@ -35,13 +35,20 @@ export const request = (person: Person, node: string): Locator => person.page.lo
 export const row = (person: Person, words: string): Locator => person.page.locator('.outline-item-row', { hasText: words }).first()
 export const words = (person: Person, holding: string): Locator => row(person, holding).locator('.block-editor-input').first()
 
-/** A node's row in Network's With me list. */
+/** A node's row in Network's Shared lists. */
 export const listed = (person: Person, node: string): Locator => person.page.locator('.network-node .outline-item-row', { hasText: node }).first()
 
 /** Opens a node from its row in Network's list, by its bullet. */
 export async function openListed(person: Person, node: string): Promise<void> {
   await section(person, 'Network')
   await listed(person, node).locator('.outline-item-bullet').click()
+}
+
+/** By me's Share… on a node's row: the Share window, where its owner reads who has it. */
+export async function shareListed(person: Person, node: string): Promise<void> {
+  await section(person, 'Network')
+  await button(listed(person, node), 'Share…').click()
+  await expect(dialog(person)).toBeVisible()
 }
 
 /** Move to… from the menu a right-click on `on` opens, and picks the node named `under`. */

@@ -279,8 +279,8 @@ export function useRowMenu(
     menuBase,
     menuBatch,
     menuMultiTagIds,
-    // Network's row of a shared node is no place in a tree, and Move to… still places it (`lib/place-shared.ts`).
-    movablePlacement: movablePlacement ?? (atSharedHome(item.placement?.parentId) ? item.placement : null),
+    // With me's row is no place in a tree, and Move to… still places it (`lib/place-shared.ts`).
+    movablePlacement: movablePlacement ?? (decoration.draggable && atSharedHome(item.placement?.parentId) ? item.placement : null),
     previewSwitchOf,
     switchPreviewOf,
   }

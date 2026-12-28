@@ -43,10 +43,6 @@
   border-radius: var(--radius-md);
 }
 
-.network-row:hover {
-  background: var(--menu-hover);
-}
-
 .network-outline {
   display: flex;
   flex-direction: column;
@@ -75,20 +71,6 @@
     margin-left: 0;
     padding-left: 24px;
   }
-}
-
-.network-open {
-  display: flex;
-  flex: 1;
-  align-items: baseline;
-  gap: var(--space-3);
-  padding: var(--space-3);
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: start;
-  flex-wrap: wrap;
 }
 
 .network-title {
