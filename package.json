@@ -13,6 +13,7 @@
     "jscpd": "jscpd --baseline .jscpd-baseline.json --fail-on-new-clones",
     "knip": "knip --no-progress",
     "lint:prune": "node --max-old-space-size=8192 node_modules/eslint/bin/eslint.js --prune-suppressions packages",
+    "lint:full": "tsx scripts/quality/lint-full.ts",
     "check:ratchet": "tsx scripts/quality/ratchet.ts",
     "check:ratchet:tighten": "tsx scripts/quality/ratchet.ts --tighten",
     "hooks:install": "lefthook install",

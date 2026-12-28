@@ -506,7 +506,8 @@ afterAll(() => {
   for (const d of boardDirs) rmSync(d, { recursive: true, force: true })
 })
 
-type Table = { notes: unknown[]; runs: unknown[]; jobs: unknown[]; annotations: unknown[] }
+/** `annotations` answers for every job; `byJob` answers for the job ids it names. */
+type Table = { notes: unknown[]; runs: unknown[]; jobs: unknown[]; annotations: unknown[]; byJob?: Record<number, unknown[]> }
 
 /** Runs the hook once for `event` against `table`; `state` is the session record dir, reused across calls. */
 function board(table: Table, event: string, state: string, bin: string, extra: Record<string, string> = {}): string {
@@ -515,6 +516,7 @@ function board(table: Table, event: string, state: string, bin: string, extra: R
     runs: { workflow_runs: table.runs },
     jobs: { jobs: table.jobs },
     annotations: table.annotations,
+    ...Object.fromEntries(Object.entries(table.byJob ?? {}).map(([id, rows]) => [`annotations-${id}`, rows])),
   })) {
     writeFileSync(path.join(bin, `${name}.json`), JSON.stringify(rows))
   }
@@ -550,7 +552,9 @@ case "$*" in
   *aleph-backlog/issues*) rows=notes ;;
   */workflows/unit.yml/runs*) rows=runs ;;
   */actions/runs/*/jobs*) rows=jobs ;;
-  */annotations*) rows=annotations ;;
+  */check-runs/*/annotations*)
+    id="$*"; id="\${id##*check-runs/}"; id="\${id%%/*}"
+    if [ -f "\${0%/*}/annotations-$id.json" ]; then rows=annotations-$id; else rows=annotations; fi ;;
   *) exit 1 ;;
 esac
 exec cat "\${0%/*}/$rows.json"
@@ -594,7 +598,10 @@ describe('the session board: a red run', () => {
   const red: Table = {
     notes: [],
     runs: [run(900, 'failure')],
-    jobs: [{ id: 77, conclusion: 'failure', steps: [{ name: 'Install' }] }],
+    jobs: [
+      { id: 76, name: 'Main moved', conclusion: 'success', steps: [{ name: 'check' }] },
+      { id: 77, name: 'Unit tests', conclusion: 'failure', steps: [{ name: 'Install' }] },
+    ],
     annotations: [
       annotation('packages/org/src/a.test.ts', 12, 'AssertionError: expected 1 to be 2\nmore'),
       annotation('.github', 1, 'Process completed with exit code 1.'),
@@ -606,7 +613,7 @@ describe('the session board: a red run', () => {
   it('prints the run, its failing tests and the line that says to take it', () => {
     const { state, bin } = setup()
     const text = board(red, 'SessionStart', state, bin)
-    expect(text).toContain('Red run: the unit tests on main failed, run 900 on abcdef0 (2026-12-21)')
+    expect(text).toContain('Red run: the nightly run on main failed in Unit tests, run 900 on abcdef0 (2026-12-21)')
     expect(text).toContain('https://github.com/macedotavares/aleph/actions/runs/900')
     expect(text).toContain('- packages/org/src/a.test.ts:12 AssertionError: expected 1 to be 2')
     expect(text).toContain('- packages/shared/src/b.test.ts:30 timed out')
@@ -641,10 +648,31 @@ describe('the session board: a red run', () => {
 
   it('says so when the job never started, and stays silent on a green run', () => {
     const { state, bin } = setup()
-    const never: Table = { ...red, jobs: [{ id: 77, conclusion: 'failure', steps: [] }], annotations: [] }
-    expect(board(never, 'SessionStart', state, bin)).toContain('The job never started (a billing or spending-limit stop')
+    const never: Table = { ...red, jobs: [{ id: 77, name: 'Unit tests', conclusion: 'failure', steps: [] }], annotations: [] }
+    expect(board(never, 'SessionStart', state, bin)).toContain('No job started (a billing or spending-limit stop')
     const green: Table = { ...red, runs: [run(902, 'success'), run(900, 'failure')] }
     expect(board(green, 'SessionStart', state, bin)).toBe('')
+  })
+
+  it('names each failed job with its own failures, a job that timed out among them (backlog #2138)', () => {
+    const { state, bin } = setup()
+    const table: Table = {
+      ...red,
+      jobs: [
+        { id: 77, name: 'Unit tests', conclusion: 'timed_out', steps: [{ name: 'Install' }] },
+        { id: 78, name: 'Lint', conclusion: 'failure', steps: [{ name: 'Install' }] },
+        { id: 79, name: 'Instance image', conclusion: 'success', steps: [{ name: 'Build' }] },
+      ],
+      annotations: [],
+      byJob: {
+        77: [annotation('packages/org/src/a.test.ts', 12, 'timed out')],
+        78: [annotation('eslint-suppressions.json', 2289, 'packages/a/src/x.ts › complexity: frozen 2, found 1. The Gates session lowers it')],
+      },
+    }
+    const text = board(table, 'SessionStart', state, bin)
+    expect(text).toContain('Red run: the nightly run on main failed in Unit tests and Lint, run 900')
+    expect(text).toContain('Unit tests:\n- packages/org/src/a.test.ts:12 timed out\nLint:\n- eslint-suppressions.json:2289 packages/a/src/x.ts › complexity')
+    expect(text).not.toContain('Instance image')
   })
 
   it('skips a cancelled run and a pull request, and reads the one before', () => {

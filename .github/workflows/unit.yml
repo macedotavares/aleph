@@ -6,7 +6,9 @@
 # gets a minute here before it times out. A pull request that changes only docs
 # runs nothing, except the docs the tests read.
 # A second job, `instance-image`, builds the instance's container from the same code and
-# starts it once (N3's plan, section 4.12).
+# starts it once (N3's plan, section 4.12). A third, `lint`, runs the full lint
+# (backlog #2138): it names each frozen ESLint count a fix left too high, and each
+# violation over a count, as the run's annotations.
 #
 # Read the latest run: Actions › Unit tests, or
 #   gh api "repos/macedotavares/aleph/actions/workflows/unit.yml/runs?per_page=1"
@@ -130,6 +132,31 @@ jobs:
           path: ${{ runner.temp }}/unit-desktop.json
           if-no-files-found: ignore
           retention-days: 14
+  lint:
+    # The full lint (backlog #2138): the commit hook and the Stop gate lint only the changed
+    # files and let a frozen count that went too high pass, so this run is the one that finds
+    # it. Each night, at the user's word (2026-12-28): a run on each push would mail him for
+    # every red push. It needs about 5 GB at its peak, and the runner has 16.
+    name: Lint
+    needs: moved
+    if: ${{ needs.moved.outputs.run == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ONNXRUNTIME_NODE_INSTALL: skip
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Full lint
+        run: pnpm -s lint:full
   instance-image:
     # The instance's image (N3's plan, section 4.12): built from the checkout's Dockerfile,
     # started once under a project name of its own, asked who it is, then taken down with its
