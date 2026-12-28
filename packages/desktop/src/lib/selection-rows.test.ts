@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { rangeKeys, widenedSelection } from './selection-rows.js'
-import type { VisibleRow } from './visible-rows.js'
+import { rangeKeys, selectedNodes, widenedSelection } from './selection-rows.js'
+import type { KnownRow, VisibleRow } from './visible-rows.js'
 import { present } from '@aleph/shared'
 
 // Only the keys are read here.
@@ -167,5 +167,22 @@ describe('widenedSelection', () => {
     expect(keys(set)).toEqual(['x', 'x1', 'y'])
     set = widenedSelection(days, set)
     expect(keys(set)).toEqual(['x', 'x1', 'y'])
+  })
+})
+
+describe('selectedNodes', () => {
+  const known = (key: string, blockId: string, extra: Partial<KnownRow> = {}) =>
+    ({ key, blockId, placementId: key, propertyValueId: null, el: null, ...extra }) as KnownRow
+  const model = (...all: KnownRow[]) => ({ known: () => all })
+
+  it('takes every selected row, a child under its parent too, and a clone’s two places once', () => {
+    const rows = model(known('a', 'soup'), known('b', 'rinse'), known('c', 'bread'), known('d', 'soup'))
+    expect(selectedNodes(rows, new Set(['a', 'b', 'd']))).toEqual(['soup', 'rinse'])
+  })
+
+  it('leaves out a value row, and takes a row the window leaves out', () => {
+    const value = known('value:v1', 'grandmother', { placementId: null, propertyValueId: 'v1' })
+    const rows = model(known('a', 'soup', { el: null }), value)
+    expect(selectedNodes(rows, new Set(['a', 'value:v1']))).toEqual(['soup'])
   })
 })

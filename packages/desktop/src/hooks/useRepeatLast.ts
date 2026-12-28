@@ -7,7 +7,7 @@ import { useProvideActions } from '../lib/action-registry.js'
 import { effectiveKeys, eventMatches, isRecordingKeys } from '../lib/keymap.js'
 import { forgetLastAction, lastAction, repeatName, type LastAction } from '../lib/last-action.js'
 import { ringRowBell } from '../lib/row-bell.js'
-import { topMostSelected } from '../lib/selection-rows.js'
+import { nodesOf, topMostSelected } from '../lib/selection-rows.js'
 import type { KnownRow, RowsModel } from '../lib/visible-rows.js'
 import { historyStore, recordMovePlacement } from '../services/history/index.js'
 import { localDataService } from '../services/local-data-service.js'
@@ -95,6 +95,23 @@ async function repeatLast(model: RowsModel, selected: ReadonlySet<string>, clear
 }
 
 /**
+ * A property set to the same value, through the toolbar's one path; the toast
+ * counts the rows that took it. Null when the property was deleted since.
+ */
+async function repeatField(action: Extract<LastAction, { kind: 'field' }>, rows: readonly KnownRow[]): Promise<number | null> {
+  const { kind: _kind, ...set } = action
+  // A value row takes none, as with the toolbar (#2143).
+  const nodes = nodesOf(rows)
+  if (nodes.length === 0) return 0
+  try {
+    return (await setFieldOnBlocks(nodes, set)).rows.length
+  } catch (err) {
+    if (isLongWriteCancelled(err)) return 0
+    return null // why: the property was deleted since, so the repeat forgets it.
+  }
+}
+
+/**
  * Does `action` on the rows, as one undo step. Resolves to how many rows
  * changed, or null when the tag or node it names is gone since.
  */
@@ -119,15 +136,8 @@ async function repeatOn(action: LastAction, rows: readonly KnownRow[], placed: r
     }
     // A property set to the same value, through the toolbar's one path; the
     // toast counts the rows that took it.
-    case 'field': {
-      const { kind: _kind, ...set } = action
-      try {
-        return (await setFieldOnBlocks(blockIds, set)).rows.length
-      } catch (err) {
-        if (isLongWriteCancelled(err)) return 0
-        return null // why: the property was deleted since, so the repeat forgets it.
-      }
-    }
+    case 'field':
+      return repeatField(action, rows)
     case 'move-to': {
       const { destinationId } = action
       if (!(await localDataService.existingBlocks([destinationId])).includes(destinationId)) return null

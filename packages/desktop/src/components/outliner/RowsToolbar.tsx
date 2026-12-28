@@ -3,6 +3,7 @@ import { useOutlinerContext } from '../../contexts/OutlinerContext.js'
 import { useSelectionContext, type SelectionActions } from '../../contexts/SelectionContext.js'
 import { catalogAction } from '../../lib/action-catalog.js'
 import { formatKeys } from '../../lib/actions.js'
+import { nodesOf, selectedNodes } from '../../lib/selection-rows.js'
 import type { RowsModel } from '../../lib/visible-rows.js'
 import { useTickSelected } from '../../hooks/useTickSelected.js'
 import type { LineIcon } from '../../lib/line-icon.js'
@@ -23,7 +24,9 @@ interface Open {
  * for what a selection already does by its keys and its menu: Move to…,
  * Add tag, Remove tag, Set property, Duplicate, Indent, Outdent, Tick done
  * while a selected row is an open task, and Delete. Each runs one write, one
- * undo step. It stays away while a sweep or a drag runs (`busy`), and gives
+ * undo step. Add tag, Remove tag and Set property change every highlighted
+ * row, a row under a highlighted row too, and leave value rows out (#2143);
+ * the rest act on the top-most rows. It stays away while a sweep or a drag runs (`busy`), and gives
  * way to the picker a button opens (`RowsToolbarPickers.tsx`,
  * `picker/SetFieldPicker.tsx`).
  */
@@ -64,11 +67,7 @@ function firstShown(rows: RowsModel, keys: ReadonlySet<string>): HTMLElement | n
 
 /** The selected rows' open tasks, each block once. */
 function openTasks(rows: RowsModel, keys: ReadonlySet<string>): string[] {
-  const ids = new Set<string>()
-  for (const row of rows.known()) {
-    if (keys.has(row.key) && row.blockId !== null && row.propertyValueId === null && row.task === 'todo') ids.add(row.blockId)
-  }
-  return [...ids]
+  return nodesOf(rows.known().filter((r) => keys.has(r.key) && r.task === 'todo'))
 }
 
 interface Spec {
@@ -174,10 +173,11 @@ function Toolbar({ keys, onOpen, fadesOut }: { keys: ReadonlySet<string>; onOpen
   )
 }
 
-/** A tag or property picker in the toolbar's place, over the blocks selected as it opened. */
+/** A tag or property picker in the toolbar's place, over the nodes of the rows highlighted as it opened. */
 function SelectionPicker({ open, onClose }: { open: Open; onClose: () => void }) {
-  const { actionsRef } = useSelectionContext()
-  const [blockIds] = useState(() => actionsRef.current?.selectedBlockIds() ?? [])
+  const { rows } = useOutlinerContext()
+  const { selectedIds } = useSelectionContext()
+  const [blockIds] = useState(() => selectedNodes(rows, selectedIds))
   const Picker = open.kind === 'tag' ? AddTagPicker : open.kind === 'untag' ? RemoveTagPicker : SetFieldPicker
   return <Picker anchorEl={open.at} blockIds={blockIds} onClose={onClose} />
 }

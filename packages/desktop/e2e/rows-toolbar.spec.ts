@@ -188,6 +188,35 @@ test('Add tag puts a new tag on every selected row; Remove tag lists each tag wi
   }
 })
 
+const NESTED = `${HEAD}*** Anchor
+**** Ballast
+*** Capstan
+`
+
+test('Add tag reaches a selected row under a selected row', async () => {
+  const ws = await launchWith(NESTED)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Notebook')
+    await text(page, 'Anchor').click()
+    await page.keyboard.press('ControlOrMeta+ArrowDown')
+    await expect(text(page, 'Ballast')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await text(page, 'Anchor').click()
+    await text(page, 'Capstan').click({ modifiers: ['Shift'] })
+    await button(page, 'row.add-tag').click()
+    await expect(page.locator('.picker-search')).toBeFocused()
+    await page.keyboard.type('mooring')
+    await expect(page.locator('.picker-item').first()).toHaveText('Create #mooring')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => tagsOf(ws.dir, 'Ballast')).toBe('mooring')
+    expect(tagsOf(ws.dir, 'Anchor')).toBe('mooring')
+    expect(tagsOf(ws.dir, 'Capstan')).toBe('mooring')
+  } finally {
+    await ws.close()
+  }
+})
+
 test('Set property gives the property to every selected row and says so; one Cmd+Z; Cmd+Shift+Y sets it again', async () => {
   const ws = await launchWith(TAGGED)
   const { page } = ws

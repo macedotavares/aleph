@@ -63,6 +63,23 @@ function topMostOf<R extends KnownRow>(rows: readonly R[], keys: ReadonlySet<str
   })
 }
 
+/**
+ * The nodes of `rows` a tag or a property goes on (#2143): each row with a
+ * place that is no value row, each node once, in order.
+ */
+export function nodesOf(rows: readonly KnownRow[]): string[] {
+  return [...new Set(rows.flatMap((r) => (r.placementId === null || r.propertyValueId !== null || r.blockId === null ? [] : [r.blockId])))]
+}
+
+/**
+ * The nodes of every selected row (`nodesOf`), a row under a selected row
+ * included and one the window leaves out too: what the toolbar's Set property,
+ * Add tag and Remove tag change, and the menu's Set property.
+ */
+export function selectedNodes(rows: Pick<RowsModel, 'known'>, keys: ReadonlySet<string>): string[] {
+  return nodesOf(rows.known().filter((r) => keys.has(r.key)))
+}
+
 /** The rows of the page itself: References and the Properties tables left out. */
 export function pageRows<R extends KnownRow>(rows: readonly R[]): R[] {
   return rows.filter((row) => !row.inReferences && !row.inProperties)
