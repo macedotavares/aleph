@@ -321,6 +321,7 @@ export function installReload(s: SessionOpen): void {
         s.db,
         found,
         [...changed].filter(([, file]) => file === null).map(([path]) => path),
+        true,
       )
       // The trash file the reload took in is the one this Mac knows now, so
       // the next save writes the index's trash over it. Left on Aleph's last

@@ -238,9 +238,11 @@ export type Unwritten = { all: readonly string[] } | { asked: readonly string[];
 /**
  * The files a reload took from the folder as it found them, recorded as
  * what the folder holds, the index's own record left as it is: the save
- * after the reload records that.
+ * after the reload records that. `owed`: that save has yet to write back what
+ * the reload made, such as a new row's id, so the index is marked with the
+ * record, and an open after a crash between the two writes it (#2155).
  */
-export function recordFound(db: Database, found: ReadonlyMap<string, OrgFileRecord>, gone: Iterable<string>): void {
+export function recordFound(db: Database, found: ReadonlyMap<string, OrgFileRecord>, gone: Iterable<string>, owed = false): void {
   db.transaction(() => {
     const record = statement(
       db,
@@ -250,6 +252,7 @@ export function recordFound(db: Database, found: ReadonlyMap<string, OrgFileReco
     for (const [path, r] of found) record.run(path, r.blob, r.size, r.mtimeMs)
     const forget = statement(db, 'DELETE FROM org_files WHERE path = ?')
     for (const path of gone) forget.run(path)
+    if (owed) markIndexDirty(db)
   })()
 }
 
