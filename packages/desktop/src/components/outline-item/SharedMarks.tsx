@@ -98,7 +98,7 @@ function UnsentMark({ count }: { count: number | null }) {
   )
 }
 
-/** What a node's row and page say of it when the person can't change it: that it is no longer shared, or that they can only read it. */
+/** What a node's row says of it when the person can't change it: that it is no longer shared, or that they can only read it. Its own page says so under the title (`SharedPageLine`). */
 function SharedChip({ node }: { node: string }) {
   const view = useSharedNode(node)
   if (view === null || view.owner || (!view.ended && view.lock !== 'none')) return null
