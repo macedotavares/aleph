@@ -14,6 +14,22 @@
 
 import { openNetwork, type Network } from './network-support.js'
 
+const TRY = `
+Things to try:
+  1. Alice: right-click "Notes on fermentation" in the Notebook, Share…, type @bob and share it.
+     Bob: Network, Accept, then Add to outline… under the title.
+  2. Type in the node in both windows at once. Then right-click its title, History:
+     who changed what, and Restore, which puts it back for both.
+  3. Alice: Share…, Everyone else, "Anyone with the link can edit", copy the link.
+     Bob: paste it alone on an empty row, and in the middle of a sentence.
+  4. Alice: share "Walks to take" with "Everyone can view", and open its page.
+     Bob: Network, Following, type @alice and follow.
+  5. Alice: remove Bob from a node, or stop sharing it. Then share it with Bob again.
+  With --three, Carla starts with nothing set up: paste a link there, or press Share….
+
+Not built yet: new rows, moves and deletes inside a shared node, and deleting a node you share.
+`
+
 const has = (flag: string): boolean => process.argv.includes(flag)
 let net: Network | null = null
 let stopping = false
@@ -38,7 +54,7 @@ takeSignals()
 try {
   net = await openNetwork({ hidden: has('--hidden'), count: has('--three') ? 3 : 2 })
   takeSignals()
-  console.log(`Ready.\n${net.people.map((person) => `  ${person.name}  @${person.handle}`).join('\n')}\nCtrl+C closes everything.`)
+  console.log(`Ready.\n${net.people.map((person) => `  ${person.name}  @${person.handle}`).join('\n')}\n${TRY}\nCtrl+C closes everything.`)
   await Promise.race(net.people.map((person) => person.app.waitForEvent('close', { timeout: 0 })))
   await stop(0)
 } catch (error) {

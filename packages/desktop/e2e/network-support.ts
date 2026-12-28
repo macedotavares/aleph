@@ -56,6 +56,7 @@ export interface Person {
   name: string
   handle: string
   app: ElectronApplication
+  pid: number | undefined
   page: Page
   /** The workspace, and the folder it and the app's data are in. */
   dir: string
@@ -102,15 +103,17 @@ async function open(person: (typeof PEOPLE)[number], instance: ScratchInstance, 
     ],
     env,
   })
+  // Read now: once the app has quit, as Ctrl+C makes it, Playwright no longer answers for its process.
+  const child = app.process()
   const lines: string[] = []
-  for (const stream of [app.process().stdout, app.process().stderr]) stream?.on('data', (text: Buffer) => lines.push(text.toString().trim()))
+  for (const stream of [child.stdout, child.stderr]) stream?.on('data', (text: Buffer) => lines.push(text.toString().trim()))
   const page = await app.firstWindow()
   page.on('console', (message) => {
     if (message.type() === 'error') lines.push(`window: ${message.text()}`)
   })
   page.on('pageerror', (error) => lines.push(`window: ${error.message}`))
   await page.waitForSelector('.sidebar-item-label', { timeout: 30_000 })
-  if (person.fresh === true) return { name: person.name, handle: person.handle, app, page, dir, root, lines }
+  if (person.fresh === true) return { name: person.name, handle: person.handle, app, pid: child.pid, page, dir, root, lines }
   const made = await page.evaluate(
     async ({ passphrase, name, handle, domain }) => {
       const { aleph } = window
@@ -128,7 +131,7 @@ async function open(person: (typeof PEOPLE)[number], instance: ScratchInstance, 
     { passphrase: PASSPHRASE, name: person.name, handle: person.handle, domain: instance.domain },
   )
   if (made !== null) throw new Error(`${person.name} could not be set up (${made}):\n${lines.join('\n')}`)
-  return { name: person.name, handle: person.handle, app, page, dir, root, lines }
+  return { name: person.name, handle: person.handle, app, pid: child.pid, page, dir, root, lines }
 }
 
 export interface Network {
@@ -143,10 +146,9 @@ export async function openNetwork({ hidden, count = 2, scale = 1 }: { hidden: bo
   const people: Person[] = []
   const stop = async (): Promise<void> => {
     for (const person of people) {
-      const pid = person.app.process().pid
       await Promise.race([person.app.close().catch(() => undefined), new Promise((done) => setTimeout(done, 8000))])
       try {
-        if (pid !== undefined) process.kill(pid, 'SIGKILL')
+        if (person.pid !== undefined) process.kill(person.pid, 'SIGKILL')
       } catch {
         // why: it quit already.
       }
