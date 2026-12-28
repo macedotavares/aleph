@@ -212,7 +212,7 @@ Showing 60 of 2241, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2361, most imported first.
+Showing 60 of 2365, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 159 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 68 files
@@ -252,12 +252,12 @@ Showing 60 of 2361, most imported first.
 - `OutlineItemProps` (interface) packages/desktop/src/components/outline-item/row-shared.tsx, 12 files
 - `PickerItem` (interface) packages/desktop/src/components/picker/PickerPopover.tsx, 12 files
 - `PickerPopover` (function) packages/desktop/src/components/picker/PickerPopover.tsx, 12 files
+- `SPRING` (const) packages/desktop/src/lib/motion.ts, 12 files
 - `Switch` (function) packages/desktop/src/components/buttons/Switch.tsx, 12 files
 - `parseSoleLink` (function) packages/desktop/src/lib/render-links.ts, 12 files
 - `setEditorContent` (function) packages/desktop/src/lib/editor-dom.ts, 12 files
 - `MOTION` (const) packages/desktop/src/lib/motion.ts, 11 files
 - `PROPERTY_DEFINITIONS_TOPIC` (const) packages/desktop/src/services/data-version-bridge.ts, 11 files
-- `SPRING` (const) packages/desktop/src/lib/motion.ts, 11 files
 - `bridgeBump` (function) packages/desktop/src/services/data-version-bridge.ts, 11 files
 - `invoke` (function) packages/desktop/src/lib/ipc.ts, 11 files
 - `useSelectionContext` (function) packages/desktop/src/contexts/SelectionContext.tsx, 11 files

@@ -384,3 +384,161 @@ describe('going in and out', () => {
     expect(topOf(el)).toBeCloseTo(before, 5)
   })
 })
+
+// The glide (backlog #2140): with the row spring's token set, a move of the
+// caret glides the page to the line over frames; a shift of the rows around a
+// caret that stays on its line moves the page with it at once; a far move
+// starts at the window's edge; going in glides from where the line stood.
+describe('the glide', () => {
+  let clock = 1000
+  /** One frame of 60 Hz: the clock moves, and the frames asked for run. */
+  function frame() {
+    clock += 1000 / 60
+    runFrames()
+  }
+  /** The caret line's middle after each of `n` frames. */
+  function glideOver(el: HTMLElement, offset: number, n: number): number[] {
+    return Array.from({ length: n }, () => {
+      frame()
+      return caretMiddle(el, offset)
+    })
+  }
+
+  beforeEach(() => {
+    clock = 1000
+    vi.spyOn(performance, 'now').mockImplementation(() => clock)
+    document.documentElement.style.setProperty('--motion-travel', '400ms')
+  })
+  afterEach(() => {
+    document.documentElement.style.removeProperty('--motion-travel')
+  })
+
+  it('moves the page to the next line over frames, none by more than a quarter of it, and rests on its height', async () => {
+    const el = row(900, 15)
+    inTheMode()
+    caretAt(el, 3)
+    key(el)
+    await changed(el)
+    glideOver(el, 3, 40)
+    expect(caretMiddle(el, 3)).toBeCloseTo(AT, 5)
+    // The caret goes to the row's second line: the line drops with it, and the page glides up under it.
+    caretAt(el, 13)
+    key(el)
+    await changed(el)
+    const mids = glideOver(el, 13, 40)
+    expect(mids[0]).toBeGreaterThan(AT + LINE / 2)
+    let before = AT + LINE
+    for (const mid of mids) {
+      expect(mid).toBeLessThanOrEqual(before + 1e-9)
+      expect(before - mid).toBeLessThan(LINE / 4)
+      before = mid
+    }
+    expect(mids.findIndex((mid) => Math.abs(mid - AT) < 1e-6)).toBeGreaterThan(6)
+    expect(caretMiddle(el, 13)).toBeCloseTo(AT, 5)
+  })
+
+  it('moves the page with a shift of the rows above in the frame it comes, the caret on the same line', async () => {
+    let report = () => {}
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(cb: () => void) {
+          report = cb
+        }
+        observe(): void {
+          // Reported by hand below.
+        }
+        disconnect(): void {
+          // As observe.
+        }
+      },
+    )
+    const el = row(900, 15)
+    inTheMode()
+    caretAt(el, 13)
+    key(el)
+    await changed(el)
+    glideOver(el, 13, 40)
+    caretAt(el, 3)
+    key(el)
+    await changed(el)
+    glideOver(el, 3, 3)
+    const off = caretMiddle(el, 3) - AT
+    expect(off).toBeLessThan(-1)
+    // A row above takes its real height mid-glide, with no time gone by: the line stays where the glide had it.
+    el.dataset['top'] = String(907)
+    act(() => {
+      report()
+    })
+    expect(caretMiddle(el, 3) - AT).toBeCloseTo(off, 5)
+  })
+
+  it('starts a move further than the window at the window’s edge', async () => {
+    const near = row(900, 5)
+    const far = row(900 + 4 * HEIGHT, 5)
+    inTheMode()
+    caretAt(near, 1)
+    key(near)
+    await changed(near)
+    glideOver(near, 1, 40)
+    caretAt(far, 1)
+    key(far)
+    await changed(far)
+    frame()
+    // On screen, a frame's step from the window's foot: an eighth of the way at most.
+    expect(caretMiddle(far, 1)).toBeLessThanOrEqual(HEIGHT)
+    expect(caretMiddle(far, 1)).toBeGreaterThan(HEIGHT - (HEIGHT - AT) / 8)
+    glideOver(far, 1, 60)
+    expect(caretMiddle(far, 1)).toBeCloseTo(AT, 5)
+  })
+
+  it('starts at the window’s edge when the key itself brought the caret into view, as Chromium does', async () => {
+    const el = row(900, 5)
+    inTheMode()
+    caretAt(el, 1)
+    key(el)
+    await changed(el)
+    glideOver(el, 1, 40)
+    // A scroll by hand takes the line far below the window, and the next key's own reveal puts it in the window's middle.
+    scroller.dispatchEvent(new WheelEvent('wheel', { bubbles: true }))
+    scroller.scrollTop -= 3 * HEIGHT
+    key(el, 'ArrowLeft')
+    scroller.scrollTop += 3 * HEIGHT + AT - HEIGHT / 2
+    expect(caretMiddle(el, 1)).toBeCloseTo(HEIGHT / 2, 5)
+    await changed(el)
+    frame()
+    expect(caretMiddle(el, 1)).toBeLessThanOrEqual(HEIGHT)
+    expect(caretMiddle(el, 1)).toBeGreaterThan(HEIGHT - (HEIGHT - AT) / 8)
+    glideOver(el, 1, 60)
+    expect(caretMiddle(el, 1)).toBeCloseTo(AT, 5)
+  })
+
+  it('glides the line to its height going in, from where it stood on screen', async () => {
+    const el = row(250, 5)
+    const state = renderHook(() => useWritingModeState())
+    const view = renderHook(
+      () => {
+        useTypewriterScroll()
+      },
+      {
+        wrapper: ({ children }: { children: ReactNode }) => {
+          room = state.result.current.on ? 300 : 0
+          return createElement(WritingModeProvider, { value: state.result.current }, children)
+        },
+      },
+    )
+    caretAt(el, 1)
+    const stood = caretMiddle(el, 1)
+    act(() => {
+      state.result.current.set(true)
+    })
+    view.rerender()
+    expect(caretMiddle(el, 1)).toBeCloseTo(stood, 5)
+    await act(async () => {
+      await Promise.resolve()
+    })
+    const mids = glideOver(el, 1, 40)
+    expect(Math.abs((mids[0] ?? 0) - stood)).toBeLessThan(Math.abs(stood - AT) / 4)
+    expect(caretMiddle(el, 1)).toBeCloseTo(AT, 5)
+  })
+})
