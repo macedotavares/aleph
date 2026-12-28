@@ -148,3 +148,9 @@ export function sharedBy(node: SharedNodeDetails): string {
 
 /** Under the title of a node its owner stopped sharing. Its rows stay in the shared document until SN4 brings them back (docs/plans/network-1-people.md, 1d). */
 export const SHARED_WITH_NO_ONE = 'Shared with no one now. It can’t take new rows yet.'
+
+/** Where a passphrase locks this person's key: what waits for it, and the button that asks. */
+export const UNLOCK = {
+  line: 'Your key is locked, so what you share waits: nothing arrives, and what you write goes out once you unlock it.',
+  button: 'Unlock…',
+}

@@ -19,6 +19,7 @@ import { EmptyState } from './EmptyState.js'
 import { FollowingList } from './FollowingList.js'
 import { PersonLine } from './PersonLine.js'
 import { ShareButton, SharedNodeActions } from './SharedNodeActions.js'
+import { UnlockLine } from './UnlockLine.js'
 
 type Part = 'shared' | 'following'
 const PARTS: ReadonlyArray<{ id: Part; label: string }> = [
@@ -170,6 +171,7 @@ export function NetworkView() {
           Open a link…
         </Button>
       </div>
+      <UnlockLine />
       <SegmentedControl segments={PARTS} value={part} onChange={setPart} label="Network" />
       {part === 'shared' ? <Shared page={page} onOpen={open} /> : <FollowingList page={page} />}
     </div>
