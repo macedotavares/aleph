@@ -167,7 +167,12 @@ function expectFromGhost(frames: DropFrame[], rowId: string, ghost: Point, slot:
   const trace = points.map(({ t, p }) => `${t.toFixed(0)} ms ${shown(p)}`).join(', ')
   expect(points.length, `frames: ${trace}`).toBeGreaterThan(3)
   const first = present(points[0])
-  expect(distance(first.p, ghost), `first frame ${shown(first.p)} at ${first.t.toFixed(0)} ms, ghost ${shown(ghost)}: ${trace}`).toBeLessThanOrEqual(2)
+  // The first painted frame is already on the spring, which motion times from
+  // the frame it starts in, not from the paint. The row spring covers a tenth
+  // of its travel in one 60 Hz frame and a quarter in two; a busy machine paints
+  // the second (8 px of 39 measured, 2.2 of 35 alone, #2164).
+  const started = Math.max(2, 0.26 * distance(ghost, slot))
+  expect(distance(first.p, ghost), `first frame ${shown(first.p)} at ${first.t.toFixed(0)} ms, ghost ${shown(ghost)}: ${trace}`).toBeLessThanOrEqual(started)
   const last = present(points.at(-1))
   expect(distance(last.p, slot), `last frame ${shown(last.p)}, slot ${shown(slot)}`).toBeLessThanOrEqual(1)
   if (distance(ghost, slot) > 30) {
