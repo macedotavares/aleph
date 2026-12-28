@@ -3,7 +3,7 @@
 // value lines both counting as use.
 
 import { describe, expect, it } from 'vitest'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openDatabase } from '../db/index.js'
@@ -238,7 +238,7 @@ describe.each(['not-writer', 'not-in-step', 'other-apart'] as const)('on a compu
       const db = openDatabase(root)
       try {
         loadWorkspace(db, SOURCE)
-        expect(assetStorageStats(root, db, held)).toEqual({ files: 2, bytes: 50, unused: [], held })
+        expect(assetStorageStats(root, db, { held, newSince: null })).toEqual({ files: 2, bytes: 50, unused: [], held })
       } finally {
         db.close()
       }
@@ -265,7 +265,7 @@ describe.each(['not-writer', 'not-in-step', 'other-apart'] as const)('on a compu
             return Promise.resolve()
           },
           ['orphan.png'],
-          held,
+          { held, newSince: null },
         )
         expect(asked).toEqual([])
         expect(result).toEqual({ moved: 0, failed: [], held })
@@ -276,4 +276,38 @@ describe.each(['not-writer', 'not-in-step', 'other-apart'] as const)('on a compu
       rmSync(root, { recursive: true, force: true })
     }
   })
+})
+
+// Sync can bring a picture before the log of the computer that added it, and until the log comes nothing here tells
+// of either (backlog #1957): cleaned up in that stretch, the picture would leave the other computer too.
+it('lists no file that arrived since a time given, whatever time it was written, and moves none', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'aleph-asset-storage-'))
+  try {
+    const assets = join(root, 'assets')
+    mkdirSync(assets)
+    writeFileSync(join(assets, 'orphan.png'), Buffer.alloc(40))
+    // As a sync service leaves it: written long ago by the other computer, and here since a moment.
+    utimesSync(join(assets, 'orphan.png'), new Date('2026-10-01T09:00:00Z'), new Date('2026-10-01T09:00:00Z'))
+    const arrived = statSync(join(assets, 'orphan.png')).ctimeMs
+    const db = openDatabase(root)
+    try {
+      loadWorkspace(db, SOURCE)
+      const lists = (newSince: number | null) => assetStorageStats(root, db, { held: null, newSince }).unused.map((u) => u.name)
+      expect(lists(arrived - 1)).toEqual([])
+      expect(lists(arrived + 1)).toEqual(['orphan.png'])
+      expect(lists(null)).toEqual(['orphan.png'])
+      const asked: string[] = []
+      const trash = (path: string) => {
+        asked.push(path)
+        return Promise.resolve()
+      }
+      expect(await trashUnusedAssets(root, db, trash, ['orphan.png'], { held: null, newSince: arrived - 1 })).toEqual({ moved: 0, failed: [], held: null })
+      expect(asked).toEqual([])
+      expect((await trashUnusedAssets(root, db, trash, ['orphan.png'], { held: null, newSince: arrived + 1 })).moved).toBe(1)
+    } finally {
+      db.close()
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
 })

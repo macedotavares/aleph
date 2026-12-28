@@ -157,13 +157,13 @@ function rejoinThroughRecord(c: Apart['c'], version: string, between?: () => voi
 async function cleanUp(d: Device): Promise<{ held: string | null; unused: string[]; moved: string[] }> {
   const folder = d.doc.folder.folder
   const held = assetHold({ writing: true, apart: false }, d.doc, d.clock.now)
-  const unused = assetStorageStats(folder, d.ctx.db, held).unused.map((u) => u.name)
+  const unused = assetStorageStats(folder, d.ctx.db, { held, newSince: null }).unused.map((u) => u.name)
   const moved: string[] = []
   const trash = (file: string) => {
     moved.push(file)
     return Promise.resolve()
   }
-  await trashUnusedAssets(folder, d.ctx.db, trash, ['plan.png'], held)
+  await trashUnusedAssets(folder, d.ctx.db, trash, ['plan.png'], { held, newSince: null })
   return { held, unused, moved }
 }
 

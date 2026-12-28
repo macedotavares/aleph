@@ -20,3 +20,14 @@ export function assetHold(
   if (document !== null && othersApart(document.folder, document.store, { mine: document.lineage()?.seed ?? null, now })) return 'other-apart'
   return null
 }
+
+const A_DAY = 24 * 60 * 60 * 1000
+
+/**
+ * The time after which a file in `assets/` is too new to call unused: a day ago, while other computers share the
+ * folder. Sync can bring a picture before the log that names it, and until that log arrives nothing here tells of it
+ * (backlog #1957). Null on a computer alone, whose index names all there is.
+ */
+export function assetsNewSince(document: { folder: Pick<OthersFolder, 'others'> } | null, now = clockNow()): number | null {
+  return document !== null && document.folder.others().length > 0 ? now - A_DAY : null
+}
