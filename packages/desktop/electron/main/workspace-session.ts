@@ -797,6 +797,8 @@ export function createWorkspaceSession(
     s.takeFromDevices()
     s.role.tick()
     s.roleDecided = true
+    // A crash leaves this computer holding the role, so the tick takes nothing: a row a take brought without its place is filed here (#2121).
+    if (s.role.writing && s.document?.settleOwed() === true) s.requestOrgSync()
     // The note of a rename's catch-up, as the index lists it, once the role is known (EA15b part 2d).
     s.syncLabelsNote()
     s.startWatching()
