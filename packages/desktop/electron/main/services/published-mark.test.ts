@@ -139,6 +139,19 @@ describe('setting the published mark', () => {
     })
   })
 
+  it('**leaves someone else’s shared node, and every row of it, to its owner**', () => {
+    withCtx(SOURCE, (ctx, db) => {
+      for (const id of [PROJECT, STEP]) db.prepare('INSERT INTO shared_blocks (block_id, node_id) VALUES (?, ?)').run(id, PROJECT)
+      db.prepare("INSERT INTO shared_nodes (node_id, state) VALUES (?, 'open')").run(PROJECT)
+      expect([PROJECT, STEP].map((id) => publishable(db, id))).toEqual([true, true])
+      db.prepare("UPDATE shared_nodes SET state = 'theirs'").run()
+      expect([PROJECT, STEP].map((id) => publishable(db, id))).toEqual([false, false])
+      expect(() => {
+        setPublished(ctx, PROJECT, 'pub.alephweb.org')
+      }).toThrow(/can’t be published/)
+    })
+  })
+
   it('lets a year, a month and a day take one, and refuses an id N2’s rule refuses, a missing node and a text that is no domain', () => {
     withCtx(SOURCE, (ctx, db) => {
       for (const id of [YEAR, MONTH, DAY, PROJECT]) expect(publishable(db, id), id).toBe(true)

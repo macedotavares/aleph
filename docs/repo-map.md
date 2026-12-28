@@ -334,6 +334,7 @@ Showing 60 of 2564, most imported first.
 - `invoke` (function) packages/desktop/src/lib/ipc.ts, 11 files
 - `useProvideActions` (function) packages/desktop/src/lib/action-registry.ts, 11 files
 - `useSelectionContext` (function) packages/desktop/src/contexts/SelectionContext.tsx, 11 files
+- `windowSharedNodes` (function) packages/desktop/src/services/shared-nodes.ts, 11 files
 - `ContextMenu` (function) packages/desktop/src/components/ContextMenu.tsx, 10 files
 - `GraphShape` (interface) packages/desktop/src/lib/held-graph.ts, 10 files
 - `RowsModel` (class) packages/desktop/src/lib/visible-rows.ts, 10 files
@@ -342,4 +343,3 @@ Showing 60 of 2564, most imported first.
 - `tween` (function) packages/desktop/src/lib/motion.ts, 10 files
 - `useChildren` (function) packages/desktop/src/hooks/useChildren.ts, 10 files
 - `useOverlayLeave` (function) packages/desktop/src/hooks/useOverlayLeave.ts, 10 files
-- `useRowShape` (function) packages/desktop/src/components/outline-item/useRowShape.tsx, 10 files

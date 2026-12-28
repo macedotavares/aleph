@@ -18,6 +18,7 @@ import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { useIsPinned } from '../hooks/usePinnedBlocks.js'
 import { historyStore } from '../services/history/index.js'
 import { localDataService } from '../services/local-data-service.js'
+import { windowSharedNodes } from '../services/shared-nodes.js'
 import { materializeSearchAsPlain } from '../services/search-node.js'
 import { flushEdit, turnIntoCode, turnIntoText } from '../services/code-block.js'
 import { serializeEditorDOM } from '../lib/editor-dom.js'
@@ -222,8 +223,12 @@ export function useBlockMenuActions(
   // refuses the rest as well, a node in the Trash among them. A published node keeps its entries whatever it became.
   const publishingOn = usePublishingOn()
   const publishedState = usePublishedState(blockId, published)
+  // Someone else's shared node is its owner's to publish, and a row of a shared node goes with the node.
+  const sharedAs = windowSharedNodes().detailsOf(blockId)
   const publishable =
     publishingOn &&
+    sharedAs?.owner === sharedAs?.you &&
+    !insideSharedNode(blockId) &&
     !protectedBlock &&
     !ANCHOR_BLOCK_IDS.has(blockId) &&
     !isTag &&

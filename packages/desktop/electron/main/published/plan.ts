@@ -15,6 +15,7 @@ import { statement } from '../db/statements.js'
 import type { Ctx } from '../services/context.js'
 import { publishable } from '../services/published-mark.js'
 import { inLine } from '../services/write-line.js'
+import { nodeName } from './node-name.js'
 import { rowInput } from './row-input.js'
 import { nextUnit } from './units.js'
 
@@ -48,11 +49,16 @@ export interface NodeRead {
   mentions: string[]
   /** The labels of the links to files, which travel as text, in order, for the dialog. */
   files: string[]
+  /** The names of the shared nodes inside it, which stay with their own people, for the dialog. */
+  apart: string[]
 }
 
-/** The rows under a parent that the walk takes: none of a container kind, none in the Trash, in the list's order. */
+/** A row that is a shared node of its own, with an audience of its own (docs/plans/network.md, rule 9): its rows never go public with the node it sits in. */
+const APART = 'EXISTS (SELECT 1 FROM shared_nodes s WHERE s.node_id = p.block_id)'
+
+/** The rows under a parent that the walk takes: none of a container kind, none in the Trash, none shared apart, in the list's order. */
 const ROWS_UNDER = `SELECT p.block_id FROM placements p JOIN blocks b ON b.id = p.block_id
-  WHERE p.parent_id = ? AND (b.kind IS NULL OR b.kind NOT IN (${CONTAINER_KINDS.map(() => '?').join(', ')}))
+  WHERE NOT ${APART} AND p.parent_id = ? AND (b.kind IS NULL OR b.kind NOT IN (${CONTAINER_KINDS.map(() => '?').join(', ')}))
     AND NOT EXISTS (SELECT 1 FROM trash t WHERE t.block_id = p.block_id)
   ORDER BY p.position, p.rowid`
 
@@ -60,6 +66,18 @@ const ROWS_UNDER = `SELECT p.block_id FROM placements p JOIN blocks b ON b.id = 
 export const rowsUnder = (db: Database, id: string): string[] => [
   ...new Set(statement(db, ROWS_UNDER, { pluck: true }).all(id, ...CONTAINER_KINDS) as string[]),
 ]
+
+/** The shared nodes under block `id` that the walk leaves out, by name. */
+const apartUnder = (db: Database, id: string): string[] =>
+  (
+    statement(
+      db,
+      `SELECT DISTINCT b.id, b.content FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ? AND ${APART} ORDER BY p.position`,
+      {
+        raw: true,
+      },
+    ).all(id) as Array<[string, string]>
+  ).map(([shared, content]) => nodeName(db, shared, content))
 
 /** One read of a node: the walk, then the bodies, a step at a time. */
 class Reading {
@@ -71,6 +89,7 @@ class Reading {
   private readonly bodies: PublishedBlock[] = []
   private readonly mentions: string[] = []
   private readonly files: string[] = []
+  private readonly apart: string[] = []
 
   constructor(
     root: string,
@@ -89,7 +108,7 @@ class Reading {
   }
 
   answer(): NodeRead {
-    return { bodies: this.bodies, members: this.members, mentions: this.mentions, files: this.files }
+    return { bodies: this.bodies, members: this.members, mentions: this.mentions, files: this.files, apart: this.apart }
   }
 
   /** One block walked, or once the walk is done, one body made. True when every body is made. */
@@ -119,6 +138,7 @@ class Reading {
     const rows = rowsUnder(db, id)
     this.rows.set(id, rows)
     this.members.push(id)
+    this.apart.push(...apartUnder(db, id))
     for (let i = rows.length - 1; i >= 0; i--) {
       const row = rows[i]
       if (row !== undefined && !this.rows.has(row)) this.left.push(row)

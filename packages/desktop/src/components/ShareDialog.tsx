@@ -145,7 +145,7 @@ function Members({ node, share, owner }: { node: SharedNodeDetails; share: Share
 /** What a release shows of the private graph, and what stays on this computer (rule 7), while there is one to make. */
 function WhatShows({ plan }: { plan: PublishPlan }) {
   if (plan.state !== 'new' && plan.state !== 'changed') return null
-  return [DIALOG.mentions(plan.mentions), DIALOG.files(plan.files)].map(
+  return [DIALOG.apart(plan.apart), DIALOG.mentions(plan.mentions), DIALOG.files(plan.files)].map(
     (line) =>
       line !== null && (
         <p key={line} className="share-means">

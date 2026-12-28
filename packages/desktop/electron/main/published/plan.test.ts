@@ -134,6 +134,20 @@ describe('the walk', () => {
     })
   })
 
+  it('**leaves out a shared node inside it, which has people of its own, with everything under it, and names it**', async () => {
+    await withWorkspace(READING_LIST, async (ctx, db) => {
+      // The second book holds the fourth note, and is shared with someone.
+      const name = db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(BOOKS[1]) as string
+      db.prepare('INSERT INTO shared_nodes (node_id) VALUES (?)').run(BOOKS[1])
+      const r = await read(ctx, LIST)
+      expect(r.members).not.toContain(BOOKS[1])
+      expect(r.members).not.toContain(NOTES[3])
+      expect(bodyOf(r, LIST).children).toEqual(BOOKS.filter((book) => book !== BOOKS[1]))
+      expect(r.apart).toEqual([name])
+      expect((await read(ctx, BOOKS[1] ?? '')).apart).toEqual([])
+    })
+  })
+
   it('gives the children in the list’s order', async () => {
     await withWorkspace(READING_LIST, async (ctx, db) => {
       const first = db.prepare('SELECT MIN(position) FROM placements WHERE parent_id = ?').pluck().get(LIST) as string

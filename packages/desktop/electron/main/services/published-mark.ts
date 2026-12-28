@@ -18,7 +18,8 @@ export function publishedDomain(raw: string | null): string | null {
 /**
  * Whether `id` names a node that can be published (4.4): any block but an anchor, a tag's block, a field's
  * definition, a block of a container kind, a block in the Trash, and a block whose `:ID:` N2's rule refuses (D24).
- * A day, a month and a year can be published.
+ * A day, a month and a year can be published. Someone else's shared node, and a row of it, is its owner's to
+ * publish (docs/plans/network.md, rule 3).
  */
 export function publishable(db: Database, id: string): boolean {
   if (ANCHOR_BLOCK_IDS.has(id) || !isPublishedId(id)) return false
@@ -29,6 +30,7 @@ export function publishable(db: Database, id: string): boolean {
       `SELECT 1 FROM blocks b WHERE b.id = ? AND (b.kind IS NULL OR b.kind NOT IN (${kinds}))
          AND NOT EXISTS (SELECT 1 FROM trash WHERE block_id = b.id)
          AND NOT EXISTS (SELECT 1 FROM property_definitions WHERE id = b.id)
+         AND NOT EXISTS (SELECT 1 FROM shared_blocks s JOIN shared_nodes n ON n.node_id = s.node_id WHERE s.block_id = b.id AND n.state = 'theirs')
          AND NOT EXISTS (SELECT 1 FROM placements WHERE block_id = b.id AND parent_id = ?)`,
     ).get(id, ...CONTAINER_KINDS, TAGS_BLOCK_ID) !== undefined
   )
