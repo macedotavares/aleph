@@ -79,19 +79,19 @@ test('tags are hidden as the graph opens, come back with the switch, and stay fo
   }
 })
 
-test('a relaunch brings back the four switches and the panel as you left them, and starts the search empty', async () => {
+test('a relaunch brings back the switches and the panel as you left them, and starts the search empty', async () => {
   const ws = await launchWith(ORG)
   try {
     let { page } = ws
     await gotoSection(page, 'Graph')
     await waitForGraph(page)
-    const SWITCHES = ['Show tags', 'Show options', 'Show untagged', 'Show days']
+    const SWITCHES = ['Show tags', 'Show untagged', 'Show days']
     const states = (p: Page) =>
       Promise.all(SWITCHES.map(label => switchRow(p, label).locator('.switch').getAttribute('aria-checked')))
     // Each from its first-launch state to the other.
-    await expect.poll(() => states(page)).toEqual(['false', 'false', 'true', 'true'])
+    await expect.poll(() => states(page)).toEqual(['false', 'true', 'true'])
     for (const label of SWITCHES) await switchRow(page, label).click()
-    await expect.poll(() => states(page)).toEqual(['true', 'true', 'false', 'false'])
+    await expect.poll(() => states(page)).toEqual(['true', 'false', 'false'])
     await page.locator('.graph-search-input').fill('Ana')
     await page.locator('.graph-controls-header').click()
     await expect(page.locator('.graph-controls')).toHaveClass(/graph-controls--collapsed/)
@@ -101,7 +101,7 @@ test('a relaunch brings back the four switches and the panel as you left them, a
     await waitForGraph(page)
     await expect(page.locator('.graph-controls')).toHaveClass(/graph-controls--collapsed/)
     await page.locator('.graph-controls-header').click()
-    await expect.poll(() => states(page)).toEqual(['true', 'true', 'false', 'false'])
+    await expect.poll(() => states(page)).toEqual(['true', 'false', 'false'])
     await expect(page.locator('.graph-search-input')).toHaveValue('')
     // What the graph draws follows them: the tag's node shows, Rui, untagged, doesn't.
     await shown(page, 'tag:person').toBe(true)

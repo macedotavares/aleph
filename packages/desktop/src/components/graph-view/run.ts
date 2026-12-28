@@ -1,4 +1,4 @@
-import { GRAPH_EDGE_SUPERTAG, GRAPH_NODE_DAY, GRAPH_NODE_OPTION, GRAPH_NODE_TAG, present } from '@aleph/shared'
+import { GRAPH_EDGE_SUPERTAG, GRAPH_NODE_DAY, GRAPH_NODE_TAG, present } from '@aleph/shared'
 import type { Dispatch, MutableRefObject, RefObject, SetStateAction } from 'react'
 import { drag as d3Drag, type DragBehavior } from 'd3-drag'
 import { select, type Selection } from 'd3-selection'
@@ -24,7 +24,7 @@ import { createScene, type GraphCamera, type GraphScene, type GraphViewport } fr
 import type { MapScene, seedPlaces, ShownScene } from '../../lib/graph-seeds.js'
 import type { LabelBoxes } from '../../lib/graph-settle.js'
 import type { SettleTick } from '../../lib/graph-settle-worker.js'
-import { hiddenBy, isMuted, type Visibility } from '../../lib/graph-switches.js'
+import { hiddenBy, hiddenWithLines, isMuted, type Visibility } from '../../lib/graph-switches.js'
 import type { GraphTuning } from '../../lib/graph-tuning.js'
 import type { GraphShape } from '../../lib/held-graph.js'
 
@@ -132,16 +132,15 @@ interface RunScene {
   /** The nodes and edges as the painter reads them, by index. */
   readonly scene: GraphScene
   readonly maxR: number
-  /** Edges that go with "Show untagged", "Show options" and "Show days"; a tag's are `scene.dashed`. */
+  /** Edges that go with "Show untagged" and "Show days"; a tag's are `scene.dashed`. */
   readonly mutedEdge: Uint8Array
-  readonly optionEdge: Uint8Array
   readonly dayEdge: Uint8Array
   /** 1 for a line the card leaves out: a property unticked, or Show properties off. */
   readonly lineOff: Uint8Array
   /** The view's size, read live: the window may have been resized since the build. */
   readonly viewSize: () => { w: number; h: number }
   readonly isTag: (i: number) => boolean
-  /** What the switches hide, for the forces and the drag: a hidden node holds its spot and exerts nothing. */
+  /** What the switches hide, and the line filter with its lines, for the forces and the drag: a hidden node holds its spot and exerts nothing. */
   readonly isHidden: (i: number) => boolean
   /** Each neighbour of node `i`, once. */
   readonly eachNeighbour: (i: number, visit: (j: number) => void) => void
@@ -444,23 +443,20 @@ function startState(paints: GraphPaints, savedCount: number): RunState {
 
 /**
  * Edges that touch an untagged block go with the "Show untagged" switch,
- * tag edges with "Show tags", an option's with "Show options", and a
- * day's with "Show days".
+ * tag edges with "Show tags", and a day's with "Show days".
  */
-function edgeFlags(shape: GraphShape, scene: GraphScene): { mutedEdge: Uint8Array; optionEdge: Uint8Array; dayEdge: Uint8Array } {
+function edgeFlags(shape: GraphShape, scene: GraphScene): { mutedEdge: Uint8Array; dayEdge: Uint8Array } {
   const m = shape.source.length
   const mutedEdge = new Uint8Array(m)
-  const optionEdge = new Uint8Array(m)
   const dayEdge = new Uint8Array(m)
   for (let e = 0; e < m; e++) {
     const a = Number(shape.source[e])
     const b = Number(shape.target[e])
     scene.dashed[e] = shape.edgeKind[e] === GRAPH_EDGE_SUPERTAG ? 1 : 0
     if (isMuted(shape, a) || isMuted(shape, b)) mutedEdge[e] = 1
-    if (shape.kind[a] === GRAPH_NODE_OPTION || shape.kind[b] === GRAPH_NODE_OPTION) optionEdge[e] = 1
     if (shape.kind[a] === GRAPH_NODE_DAY || shape.kind[b] === GRAPH_NODE_DAY) dayEdge[e] = 1
   }
-  return { mutedEdge, optionEdge, dayEdge }
+  return { mutedEdge, dayEdge }
 }
 
 /**
@@ -498,9 +494,13 @@ export function createRun(hand: RunHandIns): GraphRun | null {
   const isTag = (i: number) => shape.kind[i] === GRAPH_NODE_TAG
   // What the switches hide, for the forces and the drag: a hidden node
   // holds its spot, pinned, and exerts nothing (applyVisibilityToForces).
-  // A local graph's walk took only what they show, and its focus whatever
-  // they say, with every edge between them.
-  const isHidden = (i: number) => localView === null && hiddenBy(shape, i, visibilityRef.current)
+  // An untagged block whose lines the card all leaves out goes with them
+  // (`hiddenWithLines`, filled by applyVisibility), held where it stands
+  // too, so nothing reflows. A local graph's walk took only what they show
+  // and the lines that show, and its focus whatever they say, with every
+  // edge between them.
+  let withLines: Uint8Array = new Uint8Array(0)
+  const isHidden = (i: number) => localView === null && (hiddenBy(shape, i, visibilityRef.current) || withLines[i] === 1)
 
   // The scene: the nodes and edges as the painter reads them, by index.
   const scene: GraphScene = createScene(n, m, tuningRef.current.fadeZoom)
@@ -525,7 +525,7 @@ export function createRun(hand: RunHandIns): GraphRun | null {
   for (let i = 0; i < n; i++) maxR = Math.max(maxR, Number(scene.r[i]))
   scene.source.set(shape.source)
   scene.target.set(shape.target)
-  const { mutedEdge, optionEdge, dayEdge } = edgeFlags(shape, scene)
+  const { mutedEdge, dayEdge } = edgeFlags(shape, scene)
   /** Each neighbour of node `i`, once. */
   function eachNeighbour(i: number, visit: (j: number) => void) {
     for (let k = Number(shape.firstNeighbour[i]); k < Number(shape.firstNeighbour[i + 1]); k++) visit(Number(shape.neighbours[k]))
@@ -580,7 +580,8 @@ export function createRun(hand: RunHandIns): GraphRun | null {
   function applyVisibility() {
     const off = hand.linesRef.current.hidden
     for (let e = 0; e < m; e++) lineOff[e] = Number(off.has(Number(shape.edgeSlots[e])))
-    const { showTags, showOptions, showUntagged, showDays } = visibilityRef.current
+    if (localView === null) withLines = hiddenWithLines(shape, lineOff)
+    const { showTags, showUntagged, showDays } = visibilityRef.current
     const waits = run.waitingFor
     for (let i = 0; i < n; i++) scene.hidden[i] = isHidden(i) || (waits !== null && waits[i] !== 0) ? 1 : 0
     const switched = localView === null
@@ -588,7 +589,6 @@ export function createRun(hand: RunHandIns): GraphRun | null {
       scene.edgeHidden[e] =
         lineOff[e] !== 0 ||
         (switched && scene.dashed[e] !== 0 && !showTags) ||
-        (switched && optionEdge[e] !== 0 && !showOptions) ||
         (switched && mutedEdge[e] !== 0 && !showUntagged) ||
         (switched && dayEdge[e] !== 0 && !showDays) ||
         (waits !== null && (waits[Number(scene.source[e])] !== 0 || waits[Number(scene.target[e])] !== 0))
@@ -620,7 +620,6 @@ export function createRun(hand: RunHandIns): GraphRun | null {
     scene,
     maxR,
     mutedEdge,
-    optionEdge,
     dayEdge,
     lineOff,
     viewSize,

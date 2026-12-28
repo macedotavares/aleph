@@ -14,8 +14,8 @@
 // from the graph a load builds: a tag's Fields container and the properties
 // it binds left out, a day's node named as every surface names it, the
 // blocks drawn and a plain row left out, a value's links drawn from its row
-// and no node for the value, and a fixed field's options drawn as nodes of
-// their own kind.
+// and no node for the value, and a fixed field's options drawn as any value
+// is, as untagged blocks (backlog #2139).
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -23,7 +23,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { present, type GraphDelta } from '@aleph/shared'
-import { GRAPH_EDGE_LINK, GRAPH_EDGE_SUPERTAG, GRAPH_EDGE_WORDS, GRAPH_NODE_BLOCK, GRAPH_NODE_DAY, GRAPH_NODE_OPTION, GRAPH_NODE_TAG, GRAPH_NODE_WORDS, newBlockId } from '@aleph/shared'
+import { GRAPH_EDGE_LINK, GRAPH_EDGE_SUPERTAG, GRAPH_EDGE_WORDS, GRAPH_NODE_BLOCK, GRAPH_NODE_DAY, GRAPH_NODE_TAG, GRAPH_NODE_WORDS, newBlockId } from '@aleph/shared'
 import { DAY_ROW, DONE, HOME, OPTIONS, SOURCE, STEP, TAGS, TODO, WRITE, seeded, walkOps } from '../../../test-support/writer-workspace.js'
 import { SCENARIOS } from '../../../test-support/scenarios.js'
 import { throughLine, throughLineAt } from '../../../test-support/through-line.js'
@@ -71,14 +71,14 @@ interface Shape {
   edges: Set<string>
 }
 
-const KIND = { [GRAPH_NODE_BLOCK]: 'block', [GRAPH_NODE_DAY]: 'day', [GRAPH_NODE_TAG]: 'tag', [GRAPH_NODE_OPTION]: 'option' } as Record<number, string>
+const KIND = { [GRAPH_NODE_BLOCK]: 'block', [GRAPH_NODE_DAY]: 'day', [GRAPH_NODE_TAG]: 'tag' } as Record<number, string>
 
 /** The graph a projection of the whole index draws. */
 function whole(db: Database): Shape {
   const g = projectGraph(db)
   const days = new Set([...g.days].filter(([, heading]) => dayLabel(heading) !== null).map(([id]) => id))
   const nodes = new Map<string, string>()
-  for (const id of g.blockNodeIds) nodes.set(id, `${days.has(id) ? 'day' : g.options.has(id) ? 'option' : 'block'} ${g.blockFirstTag.get(id) ?? ''}`)
+  for (const id of g.blockNodeIds) nodes.set(id, `${days.has(id) ? 'day' : 'block'} ${g.blockFirstTag.get(id) ?? ''}`)
   for (const tag of g.tagSet) nodes.set(tagNodeId(tag), `tag ${tag}`)
   const edges = new Set([...g.linkEdges.map(([a, b]) => `link ${a} ${b}`), ...g.supertagEdges.map(([a, t]) => `supertag ${a} ${t}`)])
   return { nodes, edges }
@@ -268,7 +268,17 @@ function session() {
       expect(`${own[0]} ${own[1]}`, `${label}: ${id} let go keeps its layout place`).toBe(place)
     }
     laid = now
-    if (db.prepare(`SELECT EXISTS (SELECT 1 FROM graph_nodes WHERE kind = ${GRAPH_NODE_OPTION})`).pluck().get() === 1) reached.option = true
+    // A fixed field's option drawn, as any value is: a block node (backlog #2139).
+    if (
+      db
+        .prepare(
+          `SELECT EXISTS (SELECT 1 FROM graph_nodes n JOIN placements p ON p.block_id = n.id AND p.is_reference = 0
+             JOIN blocks c ON c.id = p.parent_id AND c.kind = 'options' WHERE n.kind = ${GRAPH_NODE_BLOCK})`,
+        )
+        .pluck()
+        .get() === 1
+    )
+      reached.option = true
     // A link from a value's own text, drawn from the row holding it.
     if (
       db
@@ -463,8 +473,8 @@ describe('the kept graph', () => {
           .all(AKA) as string[]
         if (named.length > 0) removePropertyValue(ctx, pick(named))
       },
-      // A fixed field's options: a row made under the options, or under an
-      // option, which turns it into a group of them.
+      // A fixed field's options, drawn as any value is: a row made under the
+      // options, or under an option, which turns it into a group of them.
       () => createBlock(ctx, `Option ${at.n}`, null, pick([OPTIONS, TODO, DONE]), `o${String(at.n).padStart(5, '0')}`),
     )
     check('before the walk')

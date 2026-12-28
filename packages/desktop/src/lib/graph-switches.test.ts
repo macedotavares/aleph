@@ -2,21 +2,32 @@
 // card's order, and the card's state read back from this computer.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { GRAPH_NODE_BLOCK, GRAPH_NODE_DAY, GRAPH_NODE_OPTION, GRAPH_NODE_TAG } from '@aleph/shared'
+import { GRAPH_EDGE_LINK, GRAPH_NODE_BLOCK, GRAPH_NODE_DAY, GRAPH_NODE_TAG } from '@aleph/shared'
 import { adjacency, type GraphShape } from './held-graph'
-import { DEFAULT_SWITCHES, hiddenBy, hidingSwitches, isMuted, loadSwitches, SWITCH_ORDER, SWITCHES_KEY, tagName, type Visibility } from './graph-switches'
+import {
+  DEFAULT_SWITCHES,
+  hiddenBy,
+  hiddenWithLines,
+  hidingSwitches,
+  isMuted,
+  loadSwitches,
+  SWITCH_ORDER,
+  SWITCHES_KEY,
+  tagName,
+  type Visibility,
+} from './graph-switches'
 
-// One node of each sort: a tag, a field's option, a block with no tag, a day
-// with no tag, a tagged block, a tagged day.
+// One node of each sort: a tag, a block with a tag of a field's, a block with
+// no tag, a day with no tag, a tagged block, a tagged day.
 const TAG = 0
-const OPTION = 1
+const STATUS = 1
 const UNTAGGED = 2
 const DAY = 3
 const TAGGED = 4
 const TAGGED_DAY = 5
 
 function shapeOfSorts(): GraphShape {
-  const kind = Uint8Array.from([GRAPH_NODE_TAG, GRAPH_NODE_OPTION, GRAPH_NODE_BLOCK, GRAPH_NODE_DAY, GRAPH_NODE_BLOCK, GRAPH_NODE_DAY])
+  const kind = Uint8Array.from([GRAPH_NODE_TAG, GRAPH_NODE_BLOCK, GRAPH_NODE_BLOCK, GRAPH_NODE_DAY, GRAPH_NODE_BLOCK, GRAPH_NODE_DAY])
   const n = kind.length
   const source = new Int32Array(0)
   const target = new Int32Array(0)
@@ -26,7 +37,7 @@ function shapeOfSorts(): GraphShape {
     slots: Int32Array.from({ length: n }, (_, i) => i),
     indexOf: Int32Array.from({ length: n }, (_, i) => i),
     kind,
-    // The tag node is its own tag; the option holds the field's tag.
+    // The tag node is its own tag; the second block carries #status.
     tag: Int32Array.from([0, 1, -1, -1, 0, 1]),
     degree,
     x: new Float64Array(n).fill(Number.NaN),
@@ -41,15 +52,15 @@ function shapeOfSorts(): GraphShape {
   }
 }
 
-const ALL_ON: Visibility = { showTags: true, showOptions: true, showUntagged: true, showDays: true }
-const ALL_OFF: Visibility = { showTags: false, showOptions: false, showUntagged: false, showDays: false }
+const ALL_ON: Visibility = { showTags: true, showUntagged: true, showDays: true }
+const ALL_OFF: Visibility = { showTags: false, showUntagged: false, showDays: false }
 
 describe('hidingSwitches', () => {
   const shape = shapeOfSorts()
 
   it('names each switch that hides a node, by its name on the card', () => {
     expect(hidingSwitches(shape, TAG, ALL_OFF)).toEqual(['Show tags'])
-    expect(hidingSwitches(shape, OPTION, ALL_OFF)).toEqual(['Show options'])
+    expect(hidingSwitches(shape, STATUS, ALL_OFF)).toEqual([])
     expect(hidingSwitches(shape, UNTAGGED, ALL_OFF)).toEqual(['Show untagged'])
     expect(hidingSwitches(shape, TAGGED_DAY, ALL_OFF)).toEqual(['Show days'])
     expect(hidingSwitches(shape, TAGGED, ALL_OFF)).toEqual([])
@@ -58,13 +69,13 @@ describe('hidingSwitches', () => {
   it("lists two switches in the card's order", () => {
     // A day with no tag is untagged too.
     expect(hidingSwitches(shape, DAY, ALL_OFF)).toEqual(['Show untagged', 'Show days'])
-    expect(SWITCH_ORDER).toEqual(['Show tags', 'Show options', 'Show untagged', 'Show days'])
+    expect(SWITCH_ORDER).toEqual(['Show tags', 'Show untagged', 'Show days'])
   })
 
   it('names one switch alone when only it is off', () => {
     expect(hidingSwitches(shape, DAY, { ...ALL_ON, showDays: false })).toEqual(['Show days'])
     expect(hidingSwitches(shape, DAY, { ...ALL_ON, showUntagged: false })).toEqual(['Show untagged'])
-    expect(hidingSwitches(shape, TAG, { ...ALL_ON, showOptions: false })).toEqual([])
+    expect(hidingSwitches(shape, TAG, { ...ALL_ON, showUntagged: false })).toEqual([])
   })
 
   it('names none with every switch on', () => {
@@ -75,13 +86,12 @@ describe('hidingSwitches', () => {
 describe('hiddenBy', () => {
   const shape = shapeOfSorts()
 
-  it('hides a node exactly when a switch names it, in every setting of the four', () => {
-    for (let bits = 0; bits < 16; bits++) {
+  it('hides a node exactly when a switch names it, in every setting of the three', () => {
+    for (let bits = 0; bits < 8; bits++) {
       const v: Visibility = {
         showTags: (bits & 1) !== 0,
-        showOptions: (bits & 2) !== 0,
-        showUntagged: (bits & 4) !== 0,
-        showDays: (bits & 8) !== 0,
+        showUntagged: (bits & 2) !== 0,
+        showDays: (bits & 4) !== 0,
       }
       for (let i = 0; i < shape.slots.length; i++) {
         const names = hidingSwitches(shape, i, v)
@@ -92,16 +102,82 @@ describe('hiddenBy', () => {
   })
 })
 
+describe('hiddenWithLines', () => {
+  // A Status field's lines: three rows pick the option Done; one of them also
+  // links to Doing in its text, and so does the tagged row; a day and the tag
+  // node hang off the rows; Waiting is picked by none.
+  const ROW_A = 0
+  const ROW_B = 1
+  const TAGGED_ROW = 2
+  const DONE = 3
+  const DOING = 4
+  const A_DAY = 5
+  const A_TAG = 6
+  const WAITING = 7
+  const kind = Uint8Array.from([
+    GRAPH_NODE_BLOCK,
+    GRAPH_NODE_BLOCK,
+    GRAPH_NODE_BLOCK,
+    GRAPH_NODE_BLOCK,
+    GRAPH_NODE_BLOCK,
+    GRAPH_NODE_DAY,
+    GRAPH_NODE_TAG,
+    GRAPH_NODE_BLOCK,
+  ])
+  const tag = Int32Array.from([-1, -1, 0, -1, -1, -1, 0, -1])
+  // Edges: 0 A–Done, 1 B–Done, 2 tagged–Done, 3 A–Doing, 4 tagged–Doing, 5 A–day, 6 tagged–tag.
+  const source = Int32Array.from([ROW_A, ROW_B, TAGGED_ROW, ROW_A, TAGGED_ROW, ROW_A, TAGGED_ROW])
+  const target = Int32Array.from([DONE, DONE, DONE, DOING, DOING, A_DAY, A_TAG])
+  const n = kind.length
+  const m = source.length
+  const { degree, firstNeighbour, neighbours } = adjacency(n, source, target)
+  const shape: GraphShape = {
+    seq: 1,
+    slots: Int32Array.from({ length: n }, (_, i) => i),
+    indexOf: Int32Array.from({ length: n }, (_, i) => i),
+    kind,
+    tag,
+    degree,
+    x: new Float64Array(n).fill(Number.NaN),
+    y: new Float64Array(n).fill(Number.NaN),
+    source,
+    target,
+    edgeKind: new Uint8Array(m).fill(GRAPH_EDGE_LINK),
+    edgeSlots: Int32Array.from({ length: m }, (_, e) => e),
+    firstNeighbour,
+    neighbours,
+    tags: ['task'],
+  }
+  const off = (...edges: number[]) => Uint8Array.from({ length: m }, (_, e) => (edges.includes(e) ? 1 : 0))
+  const hidden = (lineOff: Uint8Array) => [...hiddenWithLines(shape, lineOff)].flatMap((h, i) => (h === 1 ? [i] : []))
+
+  it('hides nothing while every line shows', () => {
+    expect(hidden(off())).toEqual([])
+  })
+
+  it('hides an untagged block whose lines are all left out, and keeps one a line still joins', () => {
+    // The Status lines off: Done's three go. Doing keeps the text links, so it stays.
+    expect(hidden(off(0, 1, 2))).toEqual([ROW_B, DONE])
+    // Row A keeps its link to Doing and its day.
+    expect(hidden(off(0, 1, 2, 3))).toEqual([ROW_B, DONE])
+  })
+
+  it('never hides a tagged block, a day or a tag, and leaves a block with no line alone', () => {
+    expect(hidden(off(0, 1, 2, 3, 4, 5, 6))).toEqual([ROW_A, ROW_B, DONE, DOING])
+    expect(hidden(off(0, 1, 2, 3, 4, 5, 6))).not.toContain(WAITING)
+  })
+})
+
 describe('isMuted and tagName', () => {
   const shape = shapeOfSorts()
 
   it('mutes a block or a day with no tag, never a tag', () => {
-    expect([TAG, OPTION, UNTAGGED, DAY, TAGGED, TAGGED_DAY].map((i) => isMuted(shape, i))).toEqual([false, false, true, true, false, false])
+    expect([TAG, STATUS, UNTAGGED, DAY, TAGGED, TAGGED_DAY].map((i) => isMuted(shape, i))).toEqual([false, false, true, true, false, false])
   })
 
   it("names a node's tag, null for none", () => {
     expect(tagName(shape, TAG)).toBe('recipe')
-    expect(tagName(shape, OPTION)).toBe('status')
+    expect(tagName(shape, STATUS)).toBe('status')
     expect(tagName(shape, UNTAGGED)).toBeNull()
   })
 })

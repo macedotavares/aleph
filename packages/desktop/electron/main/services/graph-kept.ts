@@ -49,10 +49,8 @@ import { CODE_KIND,
   GRAPH_EDGE_WORDS,
   GRAPH_NODE_BLOCK,
   GRAPH_NODE_DAY,
-  GRAPH_NODE_OPTION,
   GRAPH_NODE_TAG,
   GRAPH_NODE_WORDS,
-  OPTIONS_KIND,
   TAGS_BLOCK_ID,
   placeGroup, present, now as clockNow } from '@aleph/shared'
 import { statement } from '../db/statements.js'
@@ -279,7 +277,7 @@ export function buildGraph(db: Database): void {
   for (const id of graph.blockNodeIds) {
     const first = graph.blockFirstTag.get(id)
     slots.set(id, nodes.length)
-    const kind = dayNodes.has(id) ? GRAPH_NODE_DAY : graph.options.has(id) ? GRAPH_NODE_OPTION : GRAPH_NODE_BLOCK
+    const kind = dayNodes.has(id) ? GRAPH_NODE_DAY : GRAPH_NODE_BLOCK
     nodes.push([id, kind, first === undefined ? -1 : tagIndex(first)])
   }
   for (const tag of graph.tagSet) {
@@ -378,22 +376,6 @@ class Keep extends GraphRule {
     if (!this.folded(id)) return
     for (const holder of this.holdersOf(id)) statement(this.db, 'INSERT INTO graph_folded (id, holder) VALUES (?, ?)').run(id, holder)
     statement(this.db, UNPLACE).run(id)
-  }
-
-  /** Whether an untagged row is a fixed field's option: under an `Options` container, to two levels, not by reference. */
-  private isOption(id: string): boolean {
-    return (
-      statement(
-        this.db,
-        `SELECT 1 FROM placements p JOIN blocks c ON c.id = p.parent_id
-          WHERE p.block_id = @id AND p.is_reference = 0 AND c.kind = '${OPTIONS_KIND}'
-         UNION ALL
-         SELECT 1 FROM placements p JOIN placements g ON g.block_id = p.parent_id AND g.is_reference = 0 JOIN blocks c ON c.id = g.parent_id
-          WHERE p.block_id = @id AND p.is_reference = 0 AND c.kind = '${OPTIONS_KIND}'
-         LIMIT 1`,
-        { pluck: true },
-      ).get({ id }) !== undefined
-    )
   }
 
   /** Whether `id` sits where a calendar day does: under a month, under a year, under the Calendar. */
@@ -509,8 +491,7 @@ class Keep extends GraphRule {
     const f = this.factsOf(id)
     const first = f?.tags[0]
     const day = f !== null && dayLabel(f.content) !== null && this.placedAsDay(id)
-    const option = !day && f !== null && first === undefined && this.isOption(id)
-    return [day ? GRAPH_NODE_DAY : option ? GRAPH_NODE_OPTION : GRAPH_NODE_BLOCK, first === undefined ? -1 : this.tagIndex(first)]
+    return [day ? GRAPH_NODE_DAY : GRAPH_NODE_BLOCK, first === undefined ? -1 : this.tagIndex(first)]
   }
 
   /** The node's slot, made when it has none. */

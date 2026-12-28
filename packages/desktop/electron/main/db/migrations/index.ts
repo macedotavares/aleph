@@ -78,6 +78,7 @@ import { v69 } from './v69.js'
 import { v70 } from './v70.js'
 import { v71 } from './v71.js'
 import { v72 } from './v72.js'
+import { v73 } from './v73.js'
 import { registerIndexFunctions } from '../links.js'
 import { registerQueryFunctions } from '../query-functions.js'
 import { present } from '@aleph/shared'
@@ -154,6 +155,7 @@ const MIGRATIONS: ReadonlyArray<(db: Database) => void> = [
   v70,
   v71,
   v72,
+  v73,
 ]
 
 /** The version this build's index has once every migration has run. */

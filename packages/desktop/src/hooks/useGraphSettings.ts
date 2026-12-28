@@ -39,7 +39,6 @@ export function useGraphSettings({ sceneLocalRef, localWhyRef, pictureRef }: Gra
   const { bump } = useDataVersion()
   const [panelOpen, setPanelOpen] = useState(() => persistedGraphState.panelOpen)
   const [showTags, setShowTags] = useState(() => persistedGraphState.showTags)
-  const [showOptions, setShowOptions] = useState(() => persistedGraphState.showOptions)
   const [showUntagged, setShowUntagged] = useState(() => persistedGraphState.showUntagged)
   const [showDays, setShowDays] = useState(() => persistedGraphState.showDays)
   const [showProperties, setShowProperties] = useState(() => persistedGraphState.showProperties)
@@ -57,21 +56,21 @@ export function useGraphSettings({ sceneLocalRef, localWhyRef, pictureRef }: Gra
   const reflowRef = useRef<(() => void) | null>(null)
   const reflowOnToggle = useRef(false)
   // The switches, for the build effect, which runs outside React.
-  const visibilityRef = useRef<Visibility>({ showTags, showOptions, showUntagged, showDays })
+  const visibilityRef = useRef<Visibility>({ showTags, showUntagged, showDays })
 
   // Mirror panel state into the module-level cache so the next mount of
   // this component restores what the user left behind, and the switches
   // into localStorage for the next launch (module comment above). Camera
   // transform is mirrored from inside the d3-zoom handler in the build effect.
   useEffect(() => {
-    const switches: GraphSwitches = { panelOpen, showTags, showOptions, showUntagged, showDays, showProperties }
+    const switches: GraphSwitches = { panelOpen, showTags, showUntagged, showDays, showProperties }
     Object.assign(persistedGraphState, switches)
     try {
       localStorage.setItem(SWITCHES_KEY, JSON.stringify(switches))
     } catch {
       // why: nowhere to keep them; the session still has them.
     }
-  }, [panelOpen, showTags, showOptions, showUntagged, showDays, showProperties])
+  }, [panelOpen, showTags, showUntagged, showDays, showProperties])
   useEffect(() => {
     persistedGraphState.searchQuery = searchQuery
   }, [searchQuery])
@@ -98,8 +97,6 @@ export function useGraphSettings({ sceneLocalRef, localWhyRef, pictureRef }: Gra
     setPanelOpen,
     showTags,
     setShowTags,
-    showOptions,
-    setShowOptions,
     showUntagged,
     setShowUntagged,
     showDays,
@@ -132,11 +129,11 @@ interface GraphSettingsAppliedArgs {
 
 /** The switches and the tuning applied to the scene, called after the local graph's effects, in their order. */
 export function useGraphSettingsApplied({ settings, applySwitchesRef }: GraphSettingsAppliedArgs): void {
-  const { showTags, showOptions, showUntagged, showDays, tuning, tuningRef, forceTuneRef, applyTuningRef, reflowRef, reflowOnToggle, visibilityRef } = settings
+  const { showTags, showUntagged, showDays, tuning, tuningRef, forceTuneRef, applyTuningRef, reflowRef, reflowOnToggle, visibilityRef } = settings
   // A switch applies to the scene without re-running the build effect: the
   // scene is expensive to rebuild.
   useEffect(() => {
-    visibilityRef.current = { showTags, showOptions, showUntagged, showDays }
+    visibilityRef.current = { showTags, showUntagged, showDays }
     applySwitchesRef.current?.()
     // Only a switch the user flipped re-arranges; "Show in graph" turning
     // one on quietly must not re-lay the graph out under them.
@@ -144,7 +141,7 @@ export function useGraphSettingsApplied({ settings, applySwitchesRef }: GraphSet
       reflowOnToggle.current = false
       reflowRef.current?.()
     }
-  }, [showTags, showOptions, showUntagged, showDays, visibilityRef, applySwitchesRef, reflowOnToggle, reflowRef])
+  }, [showTags, showUntagged, showDays, visibilityRef, applySwitchesRef, reflowOnToggle, reflowRef])
   useEffect(() => {
     tuningRef.current = tuning
     persistedGraphState.tuning = tuning

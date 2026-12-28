@@ -108,7 +108,6 @@ interface LocalShapeArgs {
   setLocalFocus: Dispatch<SetStateAction<LocalFocus | null>>
   localDepth: LocalDepth
   showTags: boolean
-  showOptions: boolean
   showUntagged: boolean
   showDays: boolean
   /** The lines the card leaves out, by slot (docs/plans/graph-line-names.md). */
@@ -117,7 +116,7 @@ interface LocalShapeArgs {
 
 /** The local graph's shape, and the focus gone; called after the badge's effect, in their order. */
 export function useLocalShape(args: LocalShapeArgs): LocalShape | null {
-  const { data, names, localOn, localFocus, setLocalFocus, localDepth, showTags, showOptions, showUntagged, showDays, hidden } = args
+  const { data, names, localOn, localFocus, setLocalFocus, localDepth, showTags, showUntagged, showDays, hidden } = args
   // The local graph's shape (lib/graph-local.ts): walked again as the graph,
   // the focus, the depth or a switch changes. Null while the map shows: the
   // switch off, no focus picked, or the focus's node gone.
@@ -125,11 +124,11 @@ export function useLocalShape(args: LocalShapeArgs): LocalShape | null {
     if (!localOn || localFocus === null || !data) return null
     const i = localFocus.slot < data.indexOf.length ? present(data.indexOf[localFocus.slot]) : -1
     if (i < 0) return null
-    const v = { showTags, showOptions, showUntagged, showDays }
+    const v = { showTags, showUntagged, showDays }
     // By the lines that show: a node reached only through one left out is no neighbour.
     const lines = hidden.size === 0 ? data : withoutLines(data, (slot) => hidden.has(slot))
     return localShape(lines, i, localDepth, (j) => !hiddenBy(data, j, v))
-  }, [localOn, localFocus, localDepth, data, showTags, showOptions, showUntagged, showDays, hidden])
+  }, [localOn, localFocus, localDepth, data, showTags, showUntagged, showDays, hidden])
   // A focus whose node went, or whose slot another node took, leaves the
   // local graph for the map, the switch still on.
   useEffect(() => {

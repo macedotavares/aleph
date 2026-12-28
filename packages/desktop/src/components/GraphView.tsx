@@ -140,7 +140,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
   // The last focus: selected on the map as the local graph leaves, and centred if off screen.
   const returnToRef = useRef<number | null>(null)
   const settings = useGraphSettings({ sceneLocalRef, localWhyRef, pictureRef })
-  const { showTags, showOptions, setShowOptions, showUntagged, setShowUntagged, showDays, setShowDays } = settings
+  const { showTags, showUntagged, setShowUntagged, showDays, setShowDays } = settings
   const { searchQuery, tuningRef, applyTuningRef, reflowRef, visibilityRef, askingReset, setAskingReset, handleResetLayout } = settings
   const localGraph = useLocalGraph({ names, data, sceneLocalRef, localWhyRef, pictureRef, selectionRef, returnToRef })
   const { localOn, localFocus, setLocalFocus, localDepth, localOnRef, focusOn, focusOnSlotRef } = localGraph
@@ -162,7 +162,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     fitToViewportRef.current?.()
   }
 
-  const local = useLocalShape({ data, names, localOn, localFocus, setLocalFocus, localDepth, showTags, showOptions, showUntagged, showDays, hidden: lineFilter.hidden })
+  const local = useLocalShape({ data, names, localOn, localFocus, setLocalFocus, localDepth, showTags, showUntagged, showDays, hidden: lineFilter.hidden })
   // What the scene is built from: the local graph's shape, or the whole graph's.
   const graph: GraphShape | null = local ?? data
 
@@ -172,7 +172,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     return seedPlaces(graph, lastSceneRef.current, mapSceneRef.current, tuningRef.current.linkDistance)
   }, [graph, tuningRef])
 
-  const { searching, searchMatches, searchHidden, hiddenLabel } = useGraphFind({ searchQuery, data, graph, names, showTags, showOptions, showUntagged, showDays })
+  const { searching, searchMatches, searchHidden, hiddenLabel } = useGraphFind({ searchQuery, data, graph, names, showTags, showUntagged, showDays })
   const { saveInTurns, getBlockTags, graphNames } = useGraphCalls()
 
   // Build / rebuild the scene and its layout when data changes. The
@@ -288,7 +288,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     applyTintsRef.current?.()
   }, [tagColors, graph])
 
-  useShowInGraph({ focusBlockId, data, graph, localOnRef, focusOn, setShowUntagged, setShowDays, setShowOptions, applyFocusRef })
+  useShowInGraph({ focusBlockId, data, graph, localOnRef, focusOn, setShowUntagged, setShowDays, applyFocusRef })
 
   // Apply / clear search highlight when matches or the graph change.
   useEffect(() => {

@@ -12,7 +12,7 @@ import {
   ROOT_BLOCK_ID,
   TAGS_BLOCK_ID,
 } from '@aleph/org'
-import { CODE_KIND, FIELDS_KIND, OPTIONS_KIND, UNTITLED_SEARCH_LABEL, calendarLabel, dateBlockLabel, dateValueDayList, displayTagName, labelOf, parseDateValue, plainInline, present, now as clockNow } from '@aleph/shared'
+import { CODE_KIND, FIELDS_KIND, UNTITLED_SEARCH_LABEL, calendarLabel, dateBlockLabel, dateValueDayList, displayTagName, labelOf, parseDateValue, plainInline, present, now as clockNow } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
 import { statement } from '../db/statements.js'
 import { type Ctx } from './context.js'
@@ -137,8 +137,6 @@ export interface GraphProjection {
   blockNodeIds: Set<string>
   /** The calendar's days, each with its heading. */
   days: Map<string, string>
-  /** The fixed fields' options: untagged rows a definition's `Options` holds, to two levels. */
-  options: Set<string>
   /** Each value that lives only in its field, with the rows holding it (`drawnAs`). */
   folded: Map<string, string[]>
 }
@@ -196,19 +194,6 @@ function fieldsReaching(value: string, row: string, folded: (id: string) => bool
   const by = [...within].flatMap(at => [...(rawJoins.get(pairKey(row, at)) ?? [])])
   return new Set(by.filter(field => field !== null))
 }
-
-/**
- * The fixed fields' options among some rows: each untagged one placed (not
- * by reference) under an `Options` container, or under a row placed so.
- */
-const OPTION_SQL = `
-  SELECT p.block_id AS id FROM placements p JOIN blocks c ON c.id = p.parent_id
-   WHERE p.is_reference = 0 AND c.kind = '${OPTIONS_KIND}'
-  UNION
-  SELECT p.block_id AS id FROM placements p
-    JOIN placements g ON g.block_id = p.parent_id AND g.is_reference = 0
-    JOIN blocks c ON c.id = g.parent_id
-   WHERE p.is_reference = 0 AND c.kind = '${OPTIONS_KIND}'`
 
 /**
  * The calendar's days by id, each with its heading: the rows three levels
@@ -450,9 +435,7 @@ export function projectGraph(conn: Database, joins?: Joins): GraphProjection {
     blockNodeIds.add(a)
     blockNodeIds.add(b)
   }
-  const options = new Set<string>()
-  for (const id of statement(conn, OPTION_SQL, { pluck: true }).all() as string[]) if (!blockFirstTag.has(id)) options.add(id)
-  return { blockFirstTag, tagSet, supertagEdges, linkEdges, blockNodeIds, days, options, folded }
+  return { blockFirstTag, tagSet, supertagEdges, linkEdges, blockNodeIds, days, folded }
 }
 
 /** Whether a day's heading names it as every other surface does ("Friday, 25 September"). */

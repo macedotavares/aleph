@@ -212,7 +212,10 @@ import { listWholeFolder, readOrgTexts } from '../workspace-folder.js'
 // It moves again without a raise with migration v72 (docs/plans/n4-publish.md, 4.3): `published` on every block, null
 // for every row of the corpus, which names no `:PUBLISHED:`. A load reads the key, and no file written before that
 // build holds it, so a kept index holds what a load builds.
-const RECORDED = { version: 66, digest: '906616010213cda1' }
+// It moves again without a raise with migration v73 (backlog #2139): a field's options are kept as block nodes, where
+// they had a kind of their own, and v25's triggers for them go. The migration builds every kept graph again at its first
+// settle, so a kept index holds what a load builds.
+const RECORDED = { version: 66, digest: 'd91ba66cd326dce0' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from 'react'
-import { GRAPH_NODE_DAY, GRAPH_NODE_OPTION, present } from '@aleph/shared'
+import { GRAPH_NODE_DAY, present } from '@aleph/shared'
 import type { LocalFocus } from '../lib/graph-local.js'
 import { isMuted } from '../lib/graph-switches.js'
 import type { GraphShape } from '../lib/held-graph.js'
@@ -13,13 +13,12 @@ interface ShowInGraphArgs {
   focusOn: (next: LocalFocus) => void
   setShowUntagged: Dispatch<SetStateAction<boolean>>
   setShowDays: Dispatch<SetStateAction<boolean>>
-  setShowOptions: Dispatch<SetStateAction<boolean>>
   applyFocusRef: MutableRefObject<((i: number) => void) | null>
 }
 
 /** "Show in graph": its node by slot, the switch hiding it turned on, the focus applied to the scene. */
 export function useShowInGraph(args: ShowInGraphArgs): void {
-  const { focusBlockId, data, graph, localOnRef, focusOn, setShowUntagged, setShowDays, setShowOptions, applyFocusRef } = args
+  const { focusBlockId, data, graph, localOnRef, focusOn, setShowUntagged, setShowDays, applyFocusRef } = args
   // "Show in graph" names its node by id, and the window holds the graph by
   // slot (EA14d, part 3): the main process says the node's slot, then the
   // focus applies to the scene the shape built. Applied again whenever the
@@ -54,12 +53,11 @@ export function useShowInGraph(args: ShowInGraphArgs): void {
       revealedFocusRef.current = focusBlockId
       if (isMuted(data, i)) setShowUntagged(true)
       if (data.kind[i] === GRAPH_NODE_DAY) setShowDays(true)
-      if (data.kind[i] === GRAPH_NODE_OPTION) setShowOptions(true)
     })
     return () => {
       current = false
     }
-  }, [focusBlockId, data, focusOn, localOnRef, setShowUntagged, setShowDays, setShowOptions])
+  }, [focusBlockId, data, focusOn, localOnRef, setShowUntagged, setShowDays])
   useEffect(() => {
     applyFocusRef.current?.(focus !== null && focus.shape === graph ? focus.i : -1)
   }, [focus, graph, applyFocusRef])

@@ -110,9 +110,9 @@ export function GraphControls({ settings, lineFilter, localGraph, local, searchH
   )
 }
 
-/** The card's four switches: a flip the user makes reflows the scene. */
+/** The card's three switches that hide nodes: a flip the user makes reflows the scene. */
 function GraphSwitchRows({ settings }: { settings: GraphSettings }) {
-  const { showTags, setShowTags, showOptions, setShowOptions, showUntagged, setShowUntagged, showDays, setShowDays, switchFlipped } = settings
+  const { showTags, setShowTags, showUntagged, setShowUntagged, showDays, setShowDays, switchFlipped } = settings
   return (
     <>
       <label className="graph-control-row">
@@ -122,16 +122,6 @@ function GraphSwitchRows({ settings }: { settings: GraphSettings }) {
           onChange={(on) => {
             switchFlipped()
             setShowTags(on)
-          }}
-        />
-      </label>
-      <label className="graph-control-row">
-        <span className="graph-control-label">Show options</span>
-        <Switch
-          checked={showOptions}
-          onChange={(on) => {
-            switchFlipped()
-            setShowOptions(on)
           }}
         />
       </label>

@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 1112, most imported first.
+Showing 50 of 1111, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 287 files
 - `now` (function) packages/shared/src/clock.ts, 134 files
@@ -49,8 +49,8 @@ Showing 50 of 1112, most imported first.
 - `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 18 files
 - `BlockProperty` (interface) packages/shared/src/types/block.ts, 18 files
 - `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 18 files
-- `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 18 files
 - `SignerProof` (interface) packages/shared/src/types/identity.ts, 17 files
+- `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 16 files
 - `ValuesMode` (type) packages/shared/src/types/block.ts, 16 files
 - `ERRORS` (const) packages/shared/src/formula/values.ts, 15 files
 - `calendarLabel` (function) packages/shared/src/calendar-names.ts, 15 files
@@ -147,7 +147,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2241, most imported first.
+Showing 60 of 2242, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 175 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 174 files
@@ -212,7 +212,7 @@ Showing 60 of 2241, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2361, most imported first.
+Showing 60 of 2362, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 159 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 68 files

@@ -10,6 +10,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openDatabase } from '../db/index.js'
+import { v73 } from '../db/migrations/v73.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { WorkspaceCopies } from '../workspace-files.js'
 import { PlacesCopy, placesHere } from '../graph-places.js'
@@ -21,7 +22,7 @@ import { trashBlock } from './trash.js'
 import { addTag } from './tag-edits.js'
 import { createBlock } from './block-edits.js'
 import { createPlacement } from './placement-edits.js'
-import { HOME_BLOCK_ID as HOME_ID } from '@aleph/shared'
+import { GRAPH_NODE_BLOCK, HOME_BLOCK_ID as HOME_ID } from '@aleph/shared'
 
 const STAMP = '[2026-09-28 Mon 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -239,8 +240,8 @@ ${drawer('00000000-0000-0000-0000-000000000006')}`
 })
 
 // docs/plans/graph-values.md: a value that lives only in its field draws no
-// node, and its links are drawn from its row; a fixed field's option is a
-// node of its own kind, which the card's Show options hides.
+// node, and its links are drawn from its row; a fixed field's option is drawn
+// as any value is, an untagged block (backlog #2139).
 describe("the graph's field values", () => {
   const PERSON = 'fd000000-0000-4000-a000-000000000001'
   const FILM = 'fd000000-0000-4000-a000-000000000002'
@@ -326,21 +327,35 @@ ${drawer('00000000-0000-0000-0000-000000000006')}`
     })
   })
 
-  it("draws a fixed field's options, to two levels, as nodes of their own kind", () => {
+  it("draws a fixed field's options as any value: untagged blocks, to two levels", () => {
     withCtx(VALUES, ctx => {
+      // The kind the kept graph gives each node, by id.
+      const kindOf = (id: string) => ctx.db.prepare('SELECT kind FROM graph_nodes WHERE id = ?').pluck().get(id) as number | undefined
       const { nodes, edges } = readGraph(ctx)
-      expect(nodes.find(n => n.id === TODO)?.option).toBe(true)
+      expect(nodes.find(n => n.id === TODO)).toMatchObject({ kind: 'block', tag: null })
+      expect(kindOf(TODO)).toBe(GRAPH_NODE_BLOCK)
       expect(edges).toContainEqual({ source: ITEM, target: TODO, kind: 'link' })
       // A row naming the group's option, and the group itself as a link's end.
       createBlock(ctx, `Soon: [[id:${LATER}][Later]] in [[id:${GROUP}][Grouped]]`, null, HOME_ID, 'z0')
       settleGraph(ctx.db)
-      const after = readGraph(ctx).nodes
-      expect(after.find(n => n.id === LATER)?.option).toBe(true)
-      expect(after.find(n => n.id === GROUP)?.option).toBe(true)
-      // Tagged, an option is a row in its own right.
+      expect(kindOf(LATER)).toBe(GRAPH_NODE_BLOCK)
+      expect(kindOf(GROUP)).toBe(GRAPH_NODE_BLOCK)
+      // Tagged, an option is a tagged row, as any value is.
       addTag(ctx, TODO, 'person')
       settleGraph(ctx.db)
-      expect(readGraph(ctx).nodes.find(n => n.id === TODO)?.option).toBeUndefined()
+      expect(readGraph(ctx).nodes.find(n => n.id === TODO)).toMatchObject({ kind: 'block', tag: 'person' })
+    })
+  })
+
+  it('gives a node an older build kept as an option the kind of any block, at the first settle after migration v73', () => {
+    withCtx(VALUES, ctx => {
+      const kindOf = (id: string) => ctx.db.prepare('SELECT kind FROM graph_nodes WHERE id = ?').pluck().get(id) as number | undefined
+      // Kind 4 was the option's own, before backlog #2139.
+      ctx.db.prepare('UPDATE graph_nodes SET kind = 4 WHERE id = ?').run(TODO)
+      v73(ctx.db)
+      settleGraph(ctx.db)
+      expect(kindOf(TODO)).toBe(GRAPH_NODE_BLOCK)
+      expect(ctx.db.prepare("SELECT name FROM sqlite_master WHERE type = 'trigger' AND name GLOB 'graph_pending_option_*'").pluck().all()).toEqual([])
     })
   })
 })
