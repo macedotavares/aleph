@@ -9,13 +9,14 @@
 // hear of it.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import Sqlite from 'better-sqlite3'
-import type { WorkspaceReload } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, type WorkspaceReload } from '@aleph/shared'
 import { splitWrittenMark } from '@aleph/org'
 import { openDatabase } from './db/index.js'
+import { BucketStore, DOCUMENT_DB } from './document/store.js'
 import { blobId } from './org-file-state.js'
 import { serializeWorkspace } from './org-sync/sync.js'
 import { readFolderText, writeFolderText } from './org-sync/test-support.js'
@@ -198,6 +199,46 @@ describe('a reload by heading that refuses the files builds the index again', ()
     expect(contentOf(s, OTHER)).toBe('Another note')
     expect(contentOf(s, NOTE)).toBe('Typed in Aleph since')
     await until(() => readFileSync(org, 'utf8').includes('Another note') && readFileSync(org, 'utf8').includes('Typed in Aleph since'))
+  }, 30_000)
+})
+
+describe('a row a take brought without its place, after a crash and a reload that builds the index again (#2121)', () => {
+  const ROW = 'Buy oat milk'
+  const indexDir = () => workspaceIndexDir(join(root, 'app'), folder)
+  /** Each computer's own file in the folder, with its text. */
+  const deviceFiles = () => {
+    const devices = join(folder, '.aleph', 'devices')
+    return readdirSync(devices, { recursive: true, encoding: 'utf8' })
+      .filter((name) => name.endsWith('.json'))
+      .map((name): [string, string] => [join(devices, name), readFileSync(join(devices, name), 'utf8')])
+  }
+  const parentsOf = (s: WorkspaceSession, id: string) => ctxOf(s).db.prepare('SELECT parent_id FROM placements WHERE block_id = ?').pluck().all(id) as string[]
+
+  /**
+   * A session that opens on a row with no place, named in the store as waiting for it: the one before took it from a
+   * log and crashed before its upkeep, still holding the role in its file (a quit gives the role up).
+   */
+  async function startedWithWaitingRow(): Promise<{ s: WorkspaceSession; id: string }> {
+    const before = await started()
+    const id = createBlock(ctxOf(before), ROW, null, null, 'a0').block.id
+    await sleep(1000)
+    const held = deviceFiles()
+    before.close()
+    for (const [path, text] of held) writeFileSync(path, text)
+    const store = new BucketStore(join(indexDir(), DOCUMENT_DB), 5n)
+    store.setMeta('unplaced', JSON.stringify([id]))
+    store.close()
+    return { s: await started(), id }
+  }
+
+  it('is filed in the Library at the launch, and stays beside the edit made outside Aleph', async () => {
+    const { s, id } = await startedWithWaitingRow()
+    dropHomeOutside()
+    await until(() => heard.length > 0)
+    expect(contentsOf(s)).toContain('A row typed in another editor')
+    expect([contentOf(s, id), parentsOf(s, id)]).toEqual([ROW, [LIBRARY_BLOCK_ID]])
+    await until(() => readFolderText(folder).includes(ROW))
+    expect(readFolderText(folder)).toContain('A row typed in another editor')
   }, 30_000)
 })
 
