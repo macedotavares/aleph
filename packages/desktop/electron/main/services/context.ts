@@ -243,6 +243,8 @@ export interface SemanticPort {
 /** The search results kept (`search-kept.ts`). */
 export interface SearchesPort {
   ids(ctx: Ctx, nodeId: string, query: SearchQuery): Promise<string[] | null>
+  /** A search's results as if it stood under `under`, run on the search thread and kept nowhere; null for the caller's own run. */
+  unkept(ctx: Ctx, under: string, query: SearchQuery): Promise<string[] | null>
   /** Local midnight: a query that reads the clock runs whole at its next ask; the nodes it names. */
   midnight(): string[]
   /** How many results the node's query holds now, read in memory; null when they aren't held (FX3, the formula picker's count). */

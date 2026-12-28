@@ -14,6 +14,7 @@ import type { BlockWithPlacement, SearchQuery } from '@aleph/shared'
 import { DataVersionProvider, OWN_PAUSE_MS, useDataVersion } from '../contexts/DataVersion.js'
 import { useRowTravel } from '../contexts/RowTravel.js'
 import { GRAPH_CHANGED_TOPIC, GRAPH_SETTLED_TOPIC } from '../services/data-version-bridge.js'
+import * as writes from '../services/graph-changes.js'
 import { localDataService } from '../services/local-data-service.js'
 import { mockedMethod } from '../../test-support/mocked-method.js'
 import { readSearchAhead, searchRunAt, useSearchResults } from './useSearchResults.js'
@@ -84,6 +85,43 @@ describe('useSearchResults', () => {
       await vi.advanceTimersByTimeAsync(OWN_PAUSE_MS + 1)
     })
     expect(execute).toHaveBeenCalledTimes(1)
+  })
+
+  // A search a day draws has no kept results to be named by, so it reads again once writing pauses (backlog #1630).
+  it('an unkept search reads once for a write: at once when it names a row shown, once writing pauses otherwise', async () => {
+    let heard = 0
+    vi.spyOn(writes, 'writesHeard').mockImplementation(() => heard)
+    const { result } = renderHook(() => ({ results: useSearchResults('unkept', QUERY, { unkept: true }), bump: useDataVersion().bump }), { wrapper })
+    await waitFor(() => {
+      expect(execute).toHaveBeenCalledTimes(1)
+    })
+    const write = (topics: string[]) => {
+      act(() => {
+        heard++
+        if (topics.length > 0) result.current.bump(topics)
+      })
+    }
+    const pause = () => {
+      act(() => {
+        result.current.bump([GRAPH_SETTLED_TOPIC])
+      })
+    }
+    // A write elsewhere: nothing at once, one read once writing pauses.
+    write([])
+    expect(execute).toHaveBeenCalledTimes(1)
+    pause()
+    expect(execute).toHaveBeenCalledTimes(2)
+    // A write to a row it lists: one read at once, which has the write, and none at the pause.
+    write(['search:unkept'])
+    expect(execute).toHaveBeenCalledTimes(3)
+    pause()
+    expect(execute).toHaveBeenCalledTimes(3)
+    // One to a row it lists and one elsewhere before the pause: the pause reads the second.
+    write(['search:unkept'])
+    write([])
+    pause()
+    expect(execute).toHaveBeenCalledTimes(5)
+    vi.restoreAllMocks()
   })
 
   it('reads a node on screen twice once per naming', async () => {

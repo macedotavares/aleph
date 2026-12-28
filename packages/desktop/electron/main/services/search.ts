@@ -1333,7 +1333,6 @@ function live(ctx: Ctx, rows: unknown[][]): SearchMatch[] {
   return rows.filter((row) => held.has(row[0] as string)).map(toMatch)
 }
 
-
 /**
  * The blocks a compiled query matches, in its order, up to `limit`, but for
  * `excluded`. The clause that looks up the fewest blocks, when they are
@@ -1510,7 +1509,9 @@ export function readSearchResults(ctx: Ctx, blockId: string, query: SearchQuery,
  * that draws it: run whole, never kept.
  */
 export async function executeSearchQuery(ctx: Ctx, blockId: string, query: SearchQuery, drawn?: DrawnAt): Promise<BlockWithPlacement[]> {
-  const kept = drawn === undefined ? await ctx.searches?.ids(ctx, blockId, query) : null
+  const kept = await (drawn === undefined
+    ? ctx.searches?.ids(ctx, blockId, query)
+    : ctx.searches?.unkept(ctx, drawn.under, thisNodesOf(ctx, blockId, query, drawn)))
   const results =
     kept === undefined || kept === null
       ? await matchSearchQuery(ctx, drawn?.under ?? blockId, thisNodesOf(ctx, blockId, query, drawn))
