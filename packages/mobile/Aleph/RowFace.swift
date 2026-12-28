@@ -6,7 +6,7 @@ import UIKit
 //
 // Geist and the titles' serif have no ⌃ ⌘ ⌥. The Mac's text face lists the
 // system's face right after Geist (`--font-ui` in
-// `packages/desktop/src/styles/tokens.css`), so on a Mac those keys come from
+// `packages/look/src/tokens.css`), so on a Mac those keys come from
 // SF, as tall as a capital. iOS fills them from a fallback of its own that
 // draws ⌥ at about two thirds of a capital, so the phone sets them in the
 // system's face at the text's size and weight, as the Mac does (backlog

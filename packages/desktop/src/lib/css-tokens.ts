@@ -1,4 +1,4 @@
-// Motion tokens as the page computes them now (styles/tokens.css), for the
+// Motion tokens as the page computes them now (packages/look/src/tokens.css), for the
 // Web Animations that play on them: a value changes under reduced motion,
 // so it is read when an animation starts.
 

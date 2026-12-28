@@ -3,7 +3,7 @@ import UIKit
 import CoreText
 
 // The desktop's colours, light and dark, in its default theme
-// (`packages/desktop/src/styles/tokens.css`), as hex from its oklch tokens.
+// (`packages/look/src/tokens.css`), as hex from its oklch tokens.
 
 extension Color {
     /// A colour that follows the theme, and the system's Increase Contrast

@@ -1,7 +1,7 @@
 # The Mac's modifier keys in code, for the phone (backlog #1821): Geist Mono,
 # the code face, has no ⌃ ⌘ ⌥, and the system's stand-ins draw them at about
 # two thirds of a letter's height. The desktop takes them from a 3 KB subset
-# of JetBrains Mono, 'Aleph Keys' (packages/desktop/src/styles/tokens.css and
+# of JetBrains Mono, 'Aleph Keys' (packages/look/src/tokens.css and
 # fonts/jetbrains-mono-keys.woff2, backlog #597), whose drawings stand near a
 # capital's height at the code face's column, 0.6 em. This turns that same
 # file into a TrueType font iOS registers: family "Aleph Keys", PostScript

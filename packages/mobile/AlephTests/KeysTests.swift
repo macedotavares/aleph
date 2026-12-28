@@ -7,7 +7,7 @@ import Testing
 
 // The Mac's modifier keys in code (backlog #1821): Geist Mono has no ⌃ ⌘ ⌥,
 // so the Mac's code face takes them from a subset of JetBrains Mono ('Aleph
-// Keys', packages/desktop/src/styles/tokens.css), whose drawings stand near
+// Keys', packages/look/src/tokens.css), whose drawings stand near
 // a capital's height. The phone draws them from the same glyphs, where the
 // system's stand-ins drew them at about two thirds of a letter's height. ⇧ is
 // Geist Mono's own, as on the Mac.

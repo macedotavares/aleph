@@ -1,6 +1,6 @@
 // Motion timing, shared by `motion` components and CSS.
 //
-// These mirror the custom properties in styles/tokens.css so the two halves of
+// These mirror the custom properties in @aleph/look/tokens.css so the two halves of
 // the interface move on one clock. If they drift, a row that morphs into the
 // hoist title on a 280ms curve lands next to a popover opening on a 180ms one,
 // and the screen stops feeling like a single object.

@@ -104,7 +104,7 @@ export default defineConfig({
       // (chosen for the system WebView) no longer applies.
       target: 'chrome134',
       // A font is never inlined as a data: URI: the page's CSP takes fonts
-      // from 'self' alone, and the four key glyphs' subset (styles/tokens.css)
+      // from 'self' alone, and the four key glyphs' subset (packages/look)
       // is small enough that Vite would inline it.
       assetsInlineLimit: (file) => (/\.woff2?$/.test(file) ? false : undefined),
     },
