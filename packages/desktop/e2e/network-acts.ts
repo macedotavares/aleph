@@ -71,10 +71,16 @@ export async function openShare(person: Person, node: string): Promise<void> {
   await expect(dialog(person)).toBeVisible()
 }
 
+/**
+ * The key that takes the caret to the end of a short row, as a person presses it: on a Mac, Playwright turns End into
+ * "scroll to the end of the page" and the caret stays where the click put it, mid-row, so a Mac takes ⌘→.
+ */
+const LINE_END = process.platform === 'darwin' ? 'Meta+ArrowRight' : 'End'
+
 /** Types at the end of a row. */
 export async function typeAfter(person: Person, holding: string, typed: string): Promise<void> {
   await words(person, holding).click()
-  await person.page.keyboard.press('End')
+  await person.page.keyboard.press(LINE_END)
   await person.page.keyboard.type(typed)
 }
 
