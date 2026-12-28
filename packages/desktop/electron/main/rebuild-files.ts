@@ -13,12 +13,13 @@
 
 import { namedByLayout } from '@aleph/org'
 import { ONLINE_ONLY_CODE, placeholderByCode } from '@aleph/shared'
+import type { Database } from 'better-sqlite3'
 import { join } from 'node:path'
 import { LABELS_NOTE_FILE, labelsNotePath, readLabelsNote } from './labels-note.js'
 import type { LocalState } from './local-state.js'
-import { blobId, type OrgFileRecord } from './org-file-state.js'
+import { blobId, recordFound, type OrgFileRecord } from './org-file-state.js'
 import type { BehindEntry } from './services/labels-behind.js'
-import type { FoundText } from './workspace-files.js'
+import { recordFile, type FoundText } from './workspace-files.js'
 import {
   fetchKeptOnline,
   listOrgFiles,
@@ -138,4 +139,32 @@ export function readRebuildFiles(from: RebuildFrom): RebuildRead {
 export function awayFromRebuild(folder: string, records: ReadonlyMap<string, OrgFileRecord>, copies: Pick<LastWritten, 'read'>): AwayFiles {
   const local = { orgFiles: [...records.keys()], orgRecords: records }
   return filesNotHere({ folder, listing: listOrgFiles(folder), copies, local, away: undefined, trash: { kind: 'missing' }, ownTrash: true }).away
+}
+
+/**
+ * The records of what a rebuild loaded without the file (#2116), carried into
+ * the index it built (`db`), as an open that builds nothing keeps them: each
+ * file `covered` by Aleph's copy, while that copy is what the record says the
+ * file holds, and the trash's while its file is away and the old index's
+ * stood for it (`ownTrash`). Without its month's, the next rebuild would
+ * refuse a file it holds a copy of; without the trash's, the file's return
+ * would bring back what another computer has emptied since. Returned: the
+ * files, as the blobs the folder holds.
+ */
+export function carryRecords(
+  db: Database,
+  from: Pick<RebuildFrom, 'copies' | 'trash' | 'ownTrash'> & { local: Pick<LocalState, 'orgRecords' | 'records'> },
+  covered: AwayFiles,
+): Map<string, { blob: string }> {
+  const { copies, local, trash, ownTrash } = from
+  const carried = new Map<string, OrgFileRecord>()
+  for (const path of covered.keys()) {
+    const record = local.orgRecords?.get(path)
+    const copy = record === undefined ? null : copies.read(path)
+    if (record !== undefined && copy !== null && blobId(copy) === record.blob) carried.set(path, record)
+  }
+  recordFound(db, carried, [])
+  const last = local.records.get(TRASH_FILE)
+  if (trash.kind === 'away' && ownTrash && last !== undefined) recordFile(db, TRASH_FILE, last.sha256, last.writtenAt, last.stamp)
+  return new Map([...carried].map(([path, { blob }]) => [path, { blob }]))
 }

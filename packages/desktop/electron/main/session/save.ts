@@ -14,16 +14,26 @@ import { inWindow, notifyGraphChanged } from '../ipc/graph-changed.js'
 import {
   EncodedText,
   blobId,
-  forgetOrgFiles,
   holdBack,
   markIndexDirty,
   readIndexZone,
   readOrgFileRecords,
+  rebuildAtNextOpen,
   recordAhead,
   recordOrgFiles,
   type Unwritten,
 } from '../org-file-state.js'
-import { isUnread, landOrgFiles, stageTextsSync, unstage, withChanges, writeOrgFiles, type FolderChanges, type StagedTexts } from '../workspace-folder.js'
+import {
+  isUnread,
+  landOrgFiles,
+  recordOf,
+  stageTextsSync,
+  unstage,
+  withChanges,
+  writeOrgFiles,
+  type FolderChanges,
+  type StagedTexts,
+} from '../workspace-folder.js'
 import { SaveFlight, onThread, type Landing, type SavedText } from '../save-flight.js'
 import { TextParts } from '../org-sync/text-parts.js'
 import { trashRecord, unwrittenAfter } from '../workspace-trash.js'
@@ -860,13 +870,16 @@ function mergeAtClose(s: SessionOpen, changed: Map<string, string | null>): void
   // A file the folder couldn't read is never written over (#1345); History keeps the merge whole.
   const writable = new Map([...changes].filter(([path]) => !isUnread(s.unread, path)))
   s.last.unmark(writable.keys())
-  writeOrgFiles(s.folder, s.staging, writable)
+  const { wrote, gone } = writeOrgFiles(s.folder, s.staging, writable)
   if (writable.size < changes.size) {
     const left = [...changes.keys()].filter((path) => !writable.has(path))
     console.warn(`[org] not written at the close, since it could not be read: ${left.join(', ')}; History keeps the merge`)
   }
   s.history?.recordSync(changes, 'aleph')
-  // The record goes, so the next open rebuilds from the files.
-  forgetOrgFiles(s.db)
+  // The folder's files as they now stand: the merge's, and those changed outside that it left as they were.
+  const outside = new Map([...changed].filter(([path]) => !writable.has(path)))
+  for (const [path, text] of outside) if (text !== null) wrote.set(path, recordOf(s.folder, path, text))
+  s.last.write(new Map([...outside, ...writable]))
+  rebuildAtNextOpen(s.db, wrote, [...gone, ...[...outside].filter(([, text]) => text === null).map(([path]) => path)])
   s.dirty = false
 }

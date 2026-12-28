@@ -71,7 +71,7 @@ import {
   type OrgFileState,
 } from './org-file-state.js'
 import type { HistoryWriter } from './history/workspace-history.js'
-import { readRebuildFiles, type AwayFiles, type AwayWait } from './rebuild-files.js'
+import { carryRecords, readRebuildFiles, type AwayFiles, type AwayWait } from './rebuild-files.js'
 import {
   forgetFile,
   readCopies,
@@ -767,7 +767,7 @@ function givenUp(run: OpenRun, result: Extract<OpenedWorkspace, { ok: false }>):
 }
 
 /** What the repair passes changed reaches the files, and the record starts. */
-function writeRebuilt(run: OpenRun, db: Database, found: Map<string, string>): void {
+function writeRebuilt(run: OpenRun, db: Database, found: Map<string, string | { blob: string }>): void {
   // A write that fails leaves no record, so the next open rebuilds again.
   // Another computer writing the files, nothing is written: held back.
   try {
@@ -803,7 +803,8 @@ function rebuildFromFiles(run: OpenRun): OpenedWorkspace {
   const local = (kept === null ? run.stale : readLocalState(kept)) ?? NO_LOCAL_STATE
   // Every file is read: a rebuild loads them all.
   // One kept online only is read from Aleph's copy, or named for whoever waits for it (#1420).
-  const read = readRebuildFiles({ folder, listing: run.listing, copies: run.copies, local, away: opts.away, trash: run.trashFile, ownTrash: kept !== null || opts.trash !== undefined })
+  const from = { folder, listing: run.listing, copies: run.copies, local, away: opts.away, trash: run.trashFile, ownTrash: kept !== null || opts.trash !== undefined }
+  const read = readRebuildFiles(from)
   if (!read.ok) return givenUp(run, read)
   const { found, behind } = read
   // One the kept open could not read is read now.
@@ -833,7 +834,7 @@ function rebuildFromFiles(run: OpenRun): OpenedWorkspace {
     // why: the error goes back in the result, and every caller logs it or throws it; the org files are untouched, so the next open builds again.
     return { ok: false, error }
   }
-  writeRebuilt(run, db, found)
+  writeRebuilt(run, db, new Map<string, string | { blob: string }>([...found, ...carryRecords(db, from, read.covered)]))
   settleCopies(db, folder, settled(run, local.records), run.now(), run.copyRules)
   // The places' groups that changed since the old index knew them, taken over
   // the layout it carried (EA14d, part 5).
@@ -975,7 +976,8 @@ export function holdWorkspaceFiles(
   recordOrgFiles(db, records, [], unwritten, loadVersion, now)
   recordAhead(db, ahead, unwritten)
   const copies = new LastWritten(lastWrittenDir(indexDir))
-  if (texts.size > 0) copies.replaceAll(texts)
+  // A file the open went without keeps its copy (#2116).
+  if (texts.size > 0) copies.replaceAll(new Map([...copies.readAll([...onDisk.keys()].filter(path => !texts.has(path))), ...texts]))
   // What the index renders otherwise, held back, starts from no copy (EA15b).
   else copies.unmark(ahead)
 }

@@ -342,10 +342,14 @@ export function takeAhead(db: Database, only?: readonly string[]): string[] {
   })()
 }
 
-/** Forget every file's record: the next open reads the folder. */
-export function forgetOrgFiles(db: Database): void {
+/**
+ * The index is no longer what the files hold, which `wrote` and `gone` say:
+ * the next open builds it again. Every file keeps a record, so that open can
+ * take Aleph's copy of one kept online only by then (#2116).
+ */
+export function rebuildAtNextOpen(db: Database, wrote: ReadonlyMap<string, OrgFileRecord>, gone: Iterable<string>): void {
   db.transaction(() => {
-    db.prepare('DELETE FROM org_files').run()
+    recordFound(db, wrote, gone)
     db.prepare('DELETE FROM org_file_state').run()
   })()
 }
