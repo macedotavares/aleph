@@ -33,7 +33,7 @@ import { useHeldLinkTags } from '../../lib/link-tags.js'
 import { useShownCheck } from '../../lib/shown-check.js'
 import { useOutlinerContext } from '../../contexts/OutlinerContext.js'
 import type { OutlineItemProps } from './row-shared'
-import { useRowRemote } from './useRowRemote'
+import { useOpensFirstNode, useRowRemote } from './useRowRemote'
 import type { useRowShape } from './useRowShape'
 import { COUNTS_IDLE_TOPIC, NO_ROWS, PROTECTED_IDS, addFieldKey } from './row-shared'
 
@@ -332,8 +332,9 @@ export function useRowStructure(props: OutlineItemProps, fromShape: ReturnType<t
   const openOwnFold = useCallback(() => {
     ensureExpanded(effectiveCollapseKey)
   }, [ensureExpanded, effectiveCollapseKey])
-  // A row that becomes a node as its editor closes opens once, as a formula's first list does.
-  useOpensFirstList(listsItems || remoteHolds, fromShape.editingFrom !== null, openOwnFold)
+  useOpensFirstList(listsItems, fromShape.editingFrom !== null, openOwnFold)
+  // A row that is a node opens once, the first time it shows the node's rows.
+  useOpensFirstNode(remote, item.block, fromShape.editingFrom, effectiveCollapseKey)
   const hasHiddenContent = hasChildren || hasInheritedFields || hasProperties || searchPanel || hasSettingsRows || listsItems || remoteHolds
   // When this row is the primary row of a non-collapsible host (an in-place
   // portal panel via Alt+Click), `BlockRowShell` forces the body open

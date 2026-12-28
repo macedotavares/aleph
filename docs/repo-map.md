@@ -212,7 +212,7 @@ Showing 60 of 2295, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2425, most imported first.
+Showing 60 of 2426, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 161 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 69 files
@@ -229,7 +229,7 @@ Showing 60 of 2425, most imported first.
 - `RANK` (const) packages/desktop/src/lib/visible-rows.ts, 21 files
 - `TextInput` (const) packages/desktop/src/components/buttons/TextInput.tsx, 19 files
 - `ringRowBell` (function) packages/desktop/src/lib/row-bell.ts, 19 files
-- `useCollapseContext` (function) packages/desktop/src/contexts/CollapseContext.tsx, 18 files
+- `useCollapseContext` (function) packages/desktop/src/contexts/CollapseContext.tsx, 19 files
 - `ConfirmDialog` (function) packages/desktop/src/components/ConfirmDialog.tsx, 17 files
 - `SettingsRow` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 17 files
 - `isModKey` (function) packages/desktop/src/lib/keys.ts, 17 files

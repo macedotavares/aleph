@@ -33,6 +33,7 @@ import {
   type RemoteState,
 } from '@aleph/shared'
 import { now } from '@aleph/shared/clock'
+import { useCollapseContext } from '../../contexts/CollapseContext.js'
 import { useReadingOn, useRemoteHead } from '../../hooks/useRemoteNode.js'
 import { setEditorContent } from '../../lib/editor-dom.js'
 import { MOTION, tween } from '../../lib/motion.js'
@@ -111,6 +112,28 @@ export function useRowRemote(item: OutlineItemProps['item'], own: { rows: boolea
   if (drawn) return scope === null ? null : drawnRow(id, row, scope)
   if (reference === null || head?.state === 'not-allowed') return null
   return referenceRow(reference, head, own.task)
+}
+
+/**
+ * A row of the reader's that is a node opens the first time the row shows the
+ * rows under it (4.6), whether an edit made it or not: a row seeded from the
+ * file, from another computer or from Emacs opens as soon as the node is read.
+ * A row its open editor has changed, as a paste does, opens when the editor
+ * closes. `editingFrom` is the text the row held as its editor opened, null
+ * with no editor. What was shown is kept beside the fold state, under a
+ * `remoteshown:` key, so a row the reader folds again stays folded.
+ */
+export function useOpensFirstNode(remote: RowRemote | null, block: { id: string; content: string }, editingFrom: string | null, collapseKey: string): void {
+  const { isCollapsed, ensureExpanded } = useCollapseContext()
+  const node = remote?.holds === true && !isRemoteRowId(block.id) ? remote.reference.id : null
+  const changing = editingFrom !== null && editingFrom !== block.content
+  useEffect(() => {
+    if (node === null || changing) return
+    const shown = `remoteshown:${collapseKey}:${node}`
+    if (!isCollapsed(shown)) return
+    ensureExpanded(shown)
+    ensureExpanded(collapseKey)
+  }, [node, changing, collapseKey, isCollapsed, ensureExpanded])
 }
 
 /**

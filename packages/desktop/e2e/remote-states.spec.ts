@@ -37,7 +37,6 @@ import {
   linkTo,
   mainItem,
   mainPane,
-  mainRow,
   markOf,
   nodeRowTexts,
   openToolbar,
@@ -310,8 +309,7 @@ test('a reference to an instance with no yes is a web link that asks nothing; Re
     await openToolbar(page, SEEDED)
     await toolbarOf(page).locator('[data-action="link.read"]').click()
     await expect(markOf(page, SEEDED)).toBeVisible({ timeout: WITHIN })
-    // A row that was never edited stays folded, as the file left it; its bullet opens it.
-    await mainRow(page, SEEDED).locator('.outline-item-bullet').click()
+    // A row nobody edited opens at its node's first read, as a pasted one does.
     await expect.poll(() => nodeRowTexts(page, SEEDED), { timeout: WITHIN }).toEqual(TITLES)
     expect(requests(remote.ana)).toBeGreaterThan(0)
 

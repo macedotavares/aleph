@@ -139,6 +139,61 @@ describe('a row of the reader’s', () => {
     expect(remote?.under).not.toBeNull()
   })
 
+  it('opens a row nobody edited at its node’s first read, once, and leaves it as the reader folds it', async () => {
+    const { useRowRemote, useOpensFirstNode } = await import('./useRowRemote.js')
+    const { CollapseProvider, useCollapseContext } = await import('../../contexts/CollapseContext.js')
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <CollapseProvider storageKey={null} defaultCollapsed>
+        {children}
+      </CollapseProvider>
+    )
+    const initialProps: { editingFrom: string | null; content: string } = { editingFrom: '', content: LINKED }
+    const view = renderHook(
+      ({ editingFrom, content }: typeof initialProps) => {
+        const item = itemOf(content)
+        const remote = useRowRemote(item, { rows: false, task: false })
+        useOpensFirstNode(remote, item.block, editingFrom, 'place')
+        return useCollapseContext()
+      },
+      // An editor that has changed the row, as a paste into an empty row does.
+      { initialProps, wrapper },
+    )
+    await settle()
+    // Not while that editor is open.
+    expect(view.result.current.isCollapsed('place')).toBe(true)
+    view.rerender({ editingFrom: null, content: LINKED })
+    expect(view.result.current.isCollapsed('place')).toBe(false)
+    // Folded by hand, it stays folded, through an edit and as the node is read again.
+    act(() => {
+      view.result.current.toggleCollapsed('place')
+    })
+    view.rerender({ editingFrom: null, content: 'Reading list' })
+    view.rerender({ editingFrom: null, content: LINKED })
+    await settle()
+    expect(view.result.current.isCollapsed('place')).toBe(true)
+  })
+
+  it('opens a row with the caret in it that nothing has changed', async () => {
+    const { useRowRemote, useOpensFirstNode } = await import('./useRowRemote.js')
+    const { CollapseProvider, useCollapseContext } = await import('../../contexts/CollapseContext.js')
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <CollapseProvider storageKey={null} defaultCollapsed>
+        {children}
+      </CollapseProvider>
+    )
+    const view = renderHook(
+      () => {
+        const item = itemOf(LINKED)
+        const remote = useRowRemote(item, { rows: false, task: false })
+        useOpensFirstNode(remote, item.block, LINKED, 'place')
+        return useCollapseContext()
+      },
+      { wrapper },
+    )
+    await settle()
+    expect(view.result.current.isCollapsed('place')).toBe(false)
+  })
+
   it('keeps its own box when it is a task of the reader’s', async () => {
     const { useRowRemote } = await import('./useRowRemote.js')
     const view = renderHook(() => useRowRemote(itemOf(LINKED), { rows: false, task: true }))
