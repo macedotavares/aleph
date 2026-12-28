@@ -64,7 +64,9 @@ export function shownWithHeld(ctx: Ctx, filter: KeptFilterView, held: readonly H
  * The positions around each of `rows` in the file that none of them holds,
  * and the list's first and last: in a list a view orders the rows shown
  * beside a row are rarely its neighbours there, and the window works out from
- * these where a row made beside it goes (`lib/file-order.ts`).
+ * these where a row made beside it goes (`lib/file-order.ts`). The first and
+ * the last are each one step from an end of the index: `position > ''`, true
+ * of every row, has the plan say so (`statement-scans.test.ts`).
  */
 export function positionsAround(ctx: Ctx, parentId: string, rows: readonly BlockWithPlacement[]): string[] {
   const found = statement(
@@ -72,8 +74,8 @@ export function positionsAround(ctx: Ctx, parentId: string, rows: readonly Block
     `SELECT (SELECT position FROM placements WHERE parent_id = p.parent_id AND position < p.position ORDER BY position DESC LIMIT 1),
             (SELECT position FROM placements WHERE parent_id = p.parent_id AND position > p.position ORDER BY position LIMIT 1)
        FROM json_each(?) j JOIN placements p ON p.id = j.value
-     UNION ALL SELECT MIN(position), NULL FROM placements WHERE parent_id = ?
-     UNION ALL SELECT MAX(position), NULL FROM placements WHERE parent_id = ?`,
+     UNION ALL SELECT MIN(position), NULL FROM placements WHERE parent_id = ? AND position > ''
+     UNION ALL SELECT MAX(position), NULL FROM placements WHERE parent_id = ? AND position > ''`,
     { raw: true },
   ).all(JSON.stringify(rows.map((row) => row.placement.id)), parentId, parentId) as Array<[string | null, string | null]>
   const around = new Set(found.flat().filter((position): position is string => position !== null))
