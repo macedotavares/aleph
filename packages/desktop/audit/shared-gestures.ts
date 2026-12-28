@@ -3,6 +3,9 @@
 // They run last, after the relaunch, on an app started again with sharing on, so no gesture before them meets it.
 // The second app is a scratch workspace of its own (`launchWith`), on the same build, and the relay a child process
 // of `packages/relay`; both stop, by pid, before the run ends.
+//
+// On the network prototype the Share window names people by handle, which needs an instance, so "share a node" asks
+// the app itself, as `shareTrip` does, and the Join window's button is Open.
 
 import { expect } from '@playwright/test'
 import { generateNKeysBetween, present } from '@aleph/shared'
@@ -12,7 +15,6 @@ import {
   ANA_TREE,
   BEA,
   FERRY,
-  closeShare,
   fillJoin,
   joined,
   makeIdentity,
@@ -25,7 +27,9 @@ import {
   showTrip,
   type Relay,
 } from '../e2e/shared-node-support.js'
-import { invokeIn, openUrl, type Session } from './harness.js'
+import { invokeIn, type Session } from './harness.js'
+// The type of `window.aleph`, which `shareTrip` and the gesture below call in the window.
+import type {} from '../src/lib/bridge.js'
 
 /** The run's build, which Ana's app runs too: `AUDIT_APP`, else the one `launchWith` takes. */
 const AUDIT_APP = process.env['AUDIT_APP']
@@ -60,7 +64,6 @@ export async function measureSharedGestures(s: Session, step: Step, dayId: strin
     const ana = other.page
     await makeIdentity(ana)
     const link = await shareTrip(ana)
-    await closeShare(ana)
     await s.quiet()
 
     await step(
@@ -68,7 +71,7 @@ export async function measureSharedGestures(s: Session, step: Step, dayId: strin
       () =>
         s.page
           .locator('.confirm-dialog')
-          .getByRole('button', { name: 'Join', exact: true })
+          .getByRole('button', { name: 'Open', exact: true })
           .click()
           .then(() => joined(s.page)),
       {
@@ -91,22 +94,13 @@ export async function measureSharedGestures(s: Session, step: Step, dayId: strin
     })
 
     const own = await makeOwnNode(s, dayId)
-    await step(
-      'share a node',
-      async () => {
-        await s.page.locator('.confirm-dialog').getByRole('button', { name: 'Copy invitation link' }).click()
-        await expect(s.page.getByText('Invitation link copied')).toBeVisible({ timeout: 60_000 })
-      },
-      {
-        prepare: async () => {
-          await openUrl(s, `aleph://id/${dayId}`)
-          await s.page.locator(`.outline-item-row[data-row-block-id="${own}"] .block-editor-input`).first().click({ button: 'right' })
-          await s.page.locator('.block-context-menu').getByText('Share…', { exact: true }).click()
-          await expect(s.page.locator('.confirm-dialog .confirm-title')).toHaveText('Share Garden plan')
-        },
-      },
-    )
-    await closeShare(s.page).catch(() => undefined)
+    await step('share a node', async () => {
+      const shared = await s.page.evaluate(async (node) => {
+        const made = await window.aleph.sharingShare(node)
+        return made.ok ? (await window.aleph.sharingInvite(node)).ok : false
+      }, own)
+      expect(shared).toBe(true)
+    })
   } finally {
     await other?.close().catch(() => undefined)
     await relay?.stop()

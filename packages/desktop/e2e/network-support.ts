@@ -74,6 +74,19 @@ const PEOPLE: Array<{ name: string; handle: string; org: string; fresh?: boolean
   { name: 'Carla Reis', handle: 'carla', org: CARLA, fresh: true },
 ]
 
+/** Runs in a copy's main process: `shell.openExternal` records the address and opens nothing. */
+function keepOffTheBrowser({ shell }: typeof import('electron')): void {
+  const opened: string[] = []
+  ;(globalThis as { __opened?: string[] }).__opened = opened
+  shell.openExternal = (url: string): Promise<void> => {
+    opened.push(url)
+    return Promise.resolve()
+  }
+}
+
+/** The web addresses a hidden copy was asked to open, in order. */
+export const openedBy = (person: Person): Promise<string[]> => person.app.evaluate(() => [...((globalThis as { __opened?: string[] }).__opened ?? [])])
+
 async function open(person: (typeof PEOPLE)[number], instance: ScratchInstance, hidden: boolean, scale: number): Promise<Person> {
   // The workspace is named after its person, as the sidebar shows it, and the app's own data stands beside it.
   const root = mkdtempSync(join(tmpdir(), `aleph-${person.handle}-`))
@@ -105,6 +118,9 @@ async function open(person: (typeof PEOPLE)[number], instance: ScratchInstance, 
     ],
     env,
   })
+  // A hidden copy has nobody to look at a browser, so a web address it opens never reaches the person's own:
+  // the main process keeps it in `__opened` for a spec to read, as main's `workspace.ts` answers every launch.
+  if (hidden) await app.evaluate(keepOffTheBrowser)
   // Read now: once the app has quit, as Ctrl+C makes it, Playwright no longer answers for its process.
   const child = app.process()
   const lines: string[] = []
