@@ -33,7 +33,6 @@ import {
   selected,
   selectIn,
   sharedPair,
-  shareTrip,
   tripRow,
   typeAt,
   unlockKey,
@@ -93,7 +92,7 @@ test.describe('a shared node between two apps', () => {
   // Two launches with their identities, a share, a join and a relay: a minute or two on a busy Mac.
   test.describe.configure({ timeout: 300_000 })
 
-  test('Ana shares and Bea joins: the node is on Bea’s page for today, in its own file, Ana’s private node a grey pill, and a used link is turned away', async () => {
+  test('Ana shares and Bea joins: the node is in Bea’s Network, in its own file and on no day, Ana’s private node a grey pill, and a used link is turned away', async () => {
     await withPair(async (pair) => {
       const { b, wb } = pair
       // Bea's page is the node, with its three rows.
@@ -101,7 +100,7 @@ test.describe('a shared node between two apps', () => {
       expect(await rowText(b, FERRY)).toBe('Book the ferry')
       expect(await rowText(b, CALL)).toBe('Call the harbour office')
 
-      // Its file in `shared/`, and a link line in the day's file.
+      // Its file in `shared/`, and no day: a node waits in Network until Bea places it (docs/plans/network.md, rule 16).
       const file = join(wb.dir, 'shared', `${TRIP}.org`)
       await expect.poll(() => existsSync(file)).toBe(true)
       await expect.poll(() => readFileSync(file, 'utf8')).toContain('Call the harbour office')
@@ -109,7 +108,7 @@ test.describe('a shared node between two apps', () => {
       expect(text).toContain('Trip plan')
       expect(text).toContain(`:ID: ${FERRY}`)
       const days = [...workspaceFiles(wb.dir)].filter(([path, body]) => path.startsWith('calendar/') && body.includes(`[[id:${TRIP}]`))
-      expect(days.length, 'a day file links the node').toBe(1)
+      expect(days.length, 'a day file links the node').toBe(0)
 
       // Ana's "Camping list" is a grey "private node" pill for Bea, and her Library gains no node.
       const pill = rowEditor(b, PACK).locator('.inline-link')
@@ -126,20 +125,11 @@ test.describe('a shared node between two apps', () => {
       await expect(b.locator(`${MAIN} .outline-item-row`, { hasText: 'Camping list' })).toHaveCount(0)
       await expect(b.locator(`${MAIN} .outline-item-row`, { hasText: 'private node' })).toHaveCount(0)
 
-      // Ana's Share window lists Bea, and its buttons sit on their rows' text in both themes.
-      await shareTrip(pair.a, null)
-      await expect(dialogOf(pair.a)).toContainText(`${BEA} · can edit`, { timeout: 15_000 })
-      const waiting = dialogOf(pair.a).locator('.share-person').filter({ hasText: 'Invitation · not used yet' }).first()
-      for (const theme of THEMES) {
-        await setTheme(pair.a, theme)
-        expectWithin(
-          'the Cancel invitation button against "Invitation"',
-          theme,
-          centre(await textInk(pair.a, waiting, 'ancel')) - centre(await textInk(pair.a, waiting, 'nvitation')),
-        )
+      // Network lists it for both.
+      for (const page of [pair.a, b]) {
+        await gotoSection(page, 'Network')
+        await expect(page.locator('.network-view .network-row', { hasText: 'Trip plan' })).toHaveCount(1)
       }
-      await setTheme(pair.a, 'light')
-      await dialogOf(pair.a).getByRole('button', { name: 'Close', exact: true }).click()
 
       // A third person, on a workspace like Bea's, with the link Bea used is told so, with Ana's name.
       const cai = await pair.third(BEA_TREE)

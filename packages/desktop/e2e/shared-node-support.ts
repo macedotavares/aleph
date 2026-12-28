@@ -262,34 +262,36 @@ export async function showTrip(page: Page): Promise<void> {
 }
 
 /**
- * Right-click "Trip plan", Share…, give the name the first time, and Copy invitation link: the link copied.
- * The Share window stays open for the caller to read; `closeShare` closes it.
+ * "Trip plan" shared and an invitation made for it, asked of the app itself: the Share window's own way names a person by
+ * handle, which needs an instance (`network-support.ts`). What these specs hold is two people typing, not the window.
  */
 export async function shareTrip(page: Page, name: string | null = ANA): Promise<string> {
   await showTrip(page)
-  await tripRow(page).locator('.block-editor-input').first().click({ button: 'right' })
-  await page.locator('.block-context-menu').getByText('Share…', { exact: true }).click()
-  await expect(dialogOf(page).locator('.confirm-title')).toHaveText('Share Trip plan')
-  if (name !== null) await dialogOf(page).getByLabel('Your name, as others see it').fill(name)
-  await dialogOf(page).getByRole('button', { name: 'Copy invitation link' }).click()
-  await expect(page.getByText('Invitation link copied')).toBeVisible({ timeout: 15_000 })
-  const link = await copied(page)
-  expect(link.startsWith('aleph://join?')).toBe(true)
+  const link = await page.evaluate(
+    async ({ node, as }) => {
+      const { aleph } = window
+      if (as !== null) {
+        const named = await aleph.sharingSetName(as)
+        if (!named.ok) return named.reason
+      }
+      const shared = await aleph.sharingShare(node)
+      if (!shared.ok) return shared.reason
+      const invited = await aleph.sharingInvite(node)
+      return invited.ok ? invited.link : invited.reason
+    },
+    { node: TRIP, as: name },
+  )
+  expect(link).toMatch(/^aleph:\/\/join\?/u)
   return link
 }
 
-export async function closeShare(page: Page): Promise<void> {
-  await dialogOf(page).getByRole('button', { name: 'Close', exact: true }).click()
-  await expect(dialogOf(page)).toHaveCount(0)
-}
-
-/** ⌘K, Open a link to a node…, the name the first time, the link, and Join. */
+/** ⌘K, Open a link to a node…, the name the first time, the link, and Open. */
 export async function askToJoin(page: Page, link: string, name: string | null): Promise<void> {
   await fillJoin(page, link, name)
-  await dialogOf(page).getByRole('button', { name: 'Join', exact: true }).click()
+  await dialogOf(page).getByRole('button', { name: 'Open', exact: true }).click()
 }
 
-/** The Join window opened and filled in, its Join not yet pressed (the budgets' "join a shared node" presses it). */
+/** The Join window opened and filled in, its Open not yet pressed (the budgets' "join a shared node" presses it). */
 export async function fillJoin(page: Page, link: string, name: string | null): Promise<void> {
   await page.keyboard.press('ControlOrMeta+k')
   await page.keyboard.type('Open a link to a node')
@@ -371,7 +373,6 @@ export async function sharedPair({ delayMs = 0, checkChanges = true }: { delayMs
     const wa = await launch(ANA_TREE)
     const wb = await launch(BEA_TREE)
     const link = await shareTrip(wa.page)
-    await closeShare(wa.page)
     await joinTrip(wb.page, link)
     await showTrip(wa.page)
     await bound(wa.page)
