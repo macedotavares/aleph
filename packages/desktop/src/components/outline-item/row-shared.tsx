@@ -200,6 +200,11 @@ export interface OutlineItemProps {
 /** The row menu's entries on a pin itself: all but Delete, which Unpin stands for. */
 export const offersOnAPin = (id: string): boolean => id !== 'delete'
 
+const READ_ONLY = new Set(['copy-link', 'link-Open link', 'link-Copy address'])
+
+/** The entries on a read-only row whose surface gives it a menu, as a trashed entry's: the surface's own, and what changes nothing (backlog #2156). */
+export const offersReadOnly = (id: string): boolean => READ_ONLY.has(id) || id.startsWith('extra-')
+
 /**
  * A sidebar row's name (R4): one line, cut with an ellipsis, a press on it
  * opening the node. It stands in the row's content cell, as a view's group
