@@ -416,10 +416,22 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
   background: color-mix(in srgb, var(--danger) 8%, transparent);
 }
 
+/* Every entry's icon (backlog #2141), one size in one column before the
+   labels. It is quieter than its label, which it takes the colour of under
+   the pointer and in a destructive entry. A capital's middle stands half a
+   pixel above its line's, so the margin lifts the icon by as much
+   (row-menu-icons.spec.ts reads both from the pixels); a drawing off the
+   middle of its own box is moved by `MenuEntry`. */
 .block-context-menu-icon {
-  width: 16px;
-  text-align: center;
+  display: flex;
   flex-shrink: 0;
+  margin-bottom: 1px;
+  font-size: var(--icon-sm);
+  color: var(--ink-muted);
+}
+.block-context-menu-item:hover:where(:not(:disabled)) .block-context-menu-icon,
+.block-context-menu-item.destructive .block-context-menu-icon {
+  color: inherit;
 }
 
 .block-context-menu-label {

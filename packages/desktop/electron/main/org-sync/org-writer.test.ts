@@ -31,7 +31,7 @@ import {
   walkOps,
   type Check,
 } from '../../../test-support/writer-workspace.js'
-import { SCENARIOS, SHARED_SCENARIOS, withSharing } from '../../../test-support/scenarios.js'
+import { SCENARIOS, SHARED_SCENARIOS, withSharing } from '../../../test-support/shared-scenarios.js'
 import { describe, expect, it, vi } from 'vitest'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'

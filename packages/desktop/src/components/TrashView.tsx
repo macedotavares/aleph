@@ -205,10 +205,13 @@ export function TrashView() {
         }}
         menuExtras={[
           {
+            icon: "arrow_undo",
             label: "Restore",
             onSelect: () => void restore(present(t.ids[0])),
           },
           {
+            icon: "delete",
+            filled: true,
             label: "Delete for good…",
             onSelect: () => { askAbout(t) },
           },

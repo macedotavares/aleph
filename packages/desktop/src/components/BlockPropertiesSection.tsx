@@ -308,10 +308,11 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
                         // and delete the definition itself.
                         rowGestures={{
                           onDelete: () => { void removeProperty(defBlock.block.id) },
-                          deleteLabel: 'Remove from this block',
+                          deleteAs: { icon: 'dismiss', label: 'Remove from this block' },
                           onNextCell: () => { toValue(p) },
                         }}
                         menuExtras={unbindingTags.map(tag => ({
+                          icon: 'tag_add',
                           label: `Add to ${displayTagName(tag)} properties`,
                           content: <>Add to <TagName tag={tag} /> properties</>,
                           onSelect: () => { void recordAddToTagFields(tag, { propertyId: defBlock.block.id }) },

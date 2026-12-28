@@ -25,6 +25,7 @@ import { DAYS_BLOCK_ID,
   newBlockId,
   type ClipboardSourceRow,
   type KeyEdit,
+  type MadeBeside,
   type PasteRowsRequest,
   type PasteSlot,
   type PasteTarget,
@@ -39,6 +40,8 @@ import { localDataService } from '../services/local-data-service.js'
 import { historyStore } from '../services/history/history-store.js'
 import { editAtKey } from '../services/outline-edit.js'
 import { madeUnderKnown } from '../lib/child-tags.js'
+import { gapAt, inFile, lastInFile, madeBeside } from '../lib/file-order.js'
+import { holdRowsAt } from '../lib/new-row.js'
 import { copiedNode, pastedNodes } from '../lib/plain-paste.js'
 import { headingAsLoaded } from '@aleph/org'
 
@@ -67,6 +70,14 @@ function isEmptyRow(row: BlockWithPlacement): boolean {
     row.placementCount === 1 &&
     (row.tags?.length ?? 0) === 0
   )
+}
+
+/** Where rows land at the key, and the row they stay beside in a list a view orders. */
+type Slot = PasteSlot & { beside: MadeBeside }
+
+function besideOf(target: PasteTarget, row?: BlockWithPlacement): MadeBeside {
+  if (row === undefined) return { end: 'last' }
+  return target.kind === 'before' ? { before: row.block.id } : { after: row.block.id }
 }
 
 /** A frame, after which a landing made in it has rendered. */
@@ -98,11 +109,20 @@ export function useRowsClipboard() {
       label: string,
       call: () => Promise<PastedRows>,
       openState: (result: PastedRows) => boolean[],
+      stays: { parentId: string | null; beside: MadeBeside } | null,
     ): Promise<PastedRows | null> => {
       let result: PastedRows | null = null
       await outlinerCtxRef.current.runWithBlurSuppressed(async () => {
         try {
-          result = await historyStore.batch(label, call, null)
+          result = await historyStore.batch(
+            label,
+            async () => {
+              const pasted = await call()
+              if (stays !== null) await holdRowsAt(stays.parentId, pasted.rows.map((row) => row.blockId), stays.beside)
+              return pasted
+            },
+            null,
+          )
         } catch (err) {
           console.warn('[clipboard] refused:', err)
           result = null
@@ -121,40 +141,35 @@ export function useRowsClipboard() {
   )
 
   /**
-   * Where rows land, from the lists on screen: a gap in a list shown in your
-   * order, under a parent that takes rows, with what its tags give a row
+   * Where rows land, from the lists on screen: a gap in the file, under a parent that takes rows, with what its tags give a row
    * made there, as read ahead. Null when the main process places them.
    */
   const slotOf = useCallback(
-    (target: PasteTarget): PasteSlot | null => {
-      let slot: PasteSlot
+    (target: PasteTarget): Slot | null => {
+      let slot: Slot
       let list: readonly BlockWithPlacement[] | undefined
       if (target.kind === 'end') {
         list = shownList(target.parentId)
         // An empty page shows nothing of a view it may have.
         if (list === undefined || list.length === 0) return null
-        slot = { parentId: target.parentId, lower: list[list.length - 1]?.placement.position ?? null, upper: null, replace: null }
+        const last = lastInFile(inFile(list, hiddenIn(target.parentId), target.parentId))
+        slot = { parentId: target.parentId, lower: last?.placement.position ?? null, upper: null, replace: null, beside: besideOf(target) }
       } else {
         const found = rowWhere(target.placementId)
         const parentId = found?.row.placement.parentId ?? null
         if (found === undefined || parentId === null) return null
         list = found.list
-        const at = list.indexOf(found.row)
-        const next = list[at + 1]?.placement.position ?? null
-        slot =
-          target.kind === 'before'
-            ? { parentId, lower: list[at - 1]?.placement.position ?? null, upper: found.row.placement.position, replace: null }
-            : { parentId, lower: found.row.placement.position, upper: next, replace: target.kind === 'replace' && isEmptyRow(found.row) ? found.row : null }
+        const gap = gapAt(inFile(list, hiddenIn(parentId), parentId), found.row, target.kind === 'before' ? 'before' : 'after')
+        slot = { parentId, ...gap, replace: target.kind === 'replace' && isEmptyRow(found.row) ? found.row : null, beside: besideOf(target, found.row) }
       }
-      // A list a view orders places rows by values the window doesn't hold.
-      if (CLOSED_PARENTS.has(slot.parentId) || list.some((r) => r.view !== undefined)) return null
+      if (CLOSED_PARENTS.has(slot.parentId)) return null
       // A row made there takes what its parent's tags give, read ahead
       // (`lib/child-tags.ts`); before the read, the main process's way.
       const under = madeUnderKnown(slot.parentId)
       if (under === undefined) return null
       return under === null ? slot : { ...slot, under }
     },
-    [shownList, rowWhere],
+    [shownList, rowWhere, hiddenIn],
   )
 
   /**
@@ -163,7 +178,7 @@ export function useRowsClipboard() {
    * edit and one step. Null when the window can't land them.
    */
   const landAtKey = useCallback(
-    async (label: string, slot: PasteSlot, made: KeyEdit & { top: Array<{ blockId: string; placementId: string }> }, closed: (i: number) => boolean, primaryBlockId: string): Promise<PastedRows | null> => {
+    async (label: string, slot: Slot, made: KeyEdit & { top: Array<{ blockId: string; placementId: string }> }, closed: (i: number) => boolean, primaryBlockId: string): Promise<PastedRows | null> => {
       // Every row it makes, in the order made: a copy's each row it copies.
       const created = made.edit.ops.flatMap((op) => (op.kind === 'create' ? [op.placementId] : op.kind === 'copy' ? op.made.map((m) => m.placementId) : []))
       const last = present(made.top[made.top.length - 1])
@@ -171,8 +186,8 @@ export function useRowsClipboard() {
       await outlinerCtxRef.current.runWithBlurSuppressed(async () => {
         collapseRef.current.setManyCollapsed(created.map((key, i) => ({ key, collapsed: closed(i) })))
         // The row a paste replaces is empty in its editor, whatever its list still holds.
-      const texts = slot.replace !== null ? new Map([[slot.replace.block.id, '']]) : undefined
-      landed = editAtKey({ label, ...made, primaryBlockId, ...(texts !== undefined ? { texts } : {}) })
+        const texts = slot.replace !== null ? new Map([[slot.replace.block.id, '']]) : undefined
+        landed = editAtKey({ label, ...madeBeside(made, slot.parentId, slot.beside), primaryBlockId, ...(texts !== undefined ? { texts } : {}) })
         // The row a paste takes the place of goes in the commit: its blur
         // stays held off until it has.
         if (landed) await nextFrame()
@@ -192,7 +207,7 @@ export function useRowsClipboard() {
 
   /** Plain rows made at the key (`rowsEdit`), from the clipboard or a Duplicate. */
   const makeAtKey = useCallback(
-    async (label: string, slot: PasteSlot, nodes: PastedNode[], closed: (i: number) => boolean, primaryBlockId: string): Promise<PastedRows | null> => {
+    async (label: string, slot: Slot, nodes: PastedNode[], closed: (i: number) => boolean, primaryBlockId: string): Promise<PastedRows | null> => {
       const at = now()
       const hidden = hiddenIn(listKey(slot.parentId))
       const made = rowsEdit(hidden === undefined ? slot : { ...slot, hidden }, nodes, () => ({ blockId: newBlockId(at), placementId: crypto.randomUUID() }), at)
@@ -207,7 +222,7 @@ export function useRowsClipboard() {
 
   /** A Duplicate of rows a plain copy leaves, copied whole at the key (`copyEdit`). */
   const copyAtKey = useCallback(
-    async (slot: PasteSlot, rows: BlockWithPlacement[], closed: (i: number) => boolean, primaryBlockId: string): Promise<PastedRows | null> => {
+    async (slot: Slot, rows: BlockWithPlacement[], closed: (i: number) => boolean, primaryBlockId: string): Promise<PastedRows | null> => {
       const at = now()
       const hidden = hiddenIn(listKey(slot.parentId))
       const made = copyEdit(hidden === undefined ? slot : { ...slot, hidden }, rows, (id) => heldList(id), () => ({ blockId: newBlockId(at), placementId: crypto.randomUUID() }), at, headingAsLoaded)
@@ -220,14 +235,16 @@ export function useRowsClipboard() {
     async (request: PasteRowsRequest, atKey = false): Promise<PastedRows | null> => {
       // Rows come in as they were where they were copied; text from outside, open.
       const collapsed = readPayload(request.payload)?.collapsed ?? []
+      const target = request.target
+      const at = target.kind === 'end' ? undefined : rowWhere(target.placementId)?.row
+      const beside = besideOf(target, at)
       const nodes = atKey ? pastedNodes(request.payload, request.text, request.asClones === true) : null
       const slot = nodes !== null ? slotOf(request.target) : null
       if (nodes !== null && slot !== null) {
-        const primary = slot.replace?.block.id ?? (request.target.kind !== 'end' ? rowWhere(request.target.placementId)?.row.block.id : undefined)
-        const done = await makeAtKey('paste-rows', slot, nodes, (i) => collapsed[i] ?? false, primary ?? slot.parentId)
+        const done = await makeAtKey('paste-rows', slot, nodes, (i) => collapsed[i] ?? false, at?.block.id ?? slot.parentId)
         if (done !== null) return done
       }
-      return land('paste-rows', () => localDataService.pasteRows(request), () => collapsed)
+      return land('paste-rows', () => localDataService.pasteRows(request), () => collapsed, { parentId: target.kind === 'end' ? target.parentId : (at?.placement.parentId ?? null), beside })
     },
     [land, slotOf, makeAtKey, rowWhere],
   )
@@ -256,11 +273,14 @@ export function useRowsClipboard() {
           : await copyAtKey(slot, run.map((f) => f.row), closed, last.row.block.id)
         if (done !== null) return { ...done, sourcePlacements: sources }
       }
+      const source = rows.at(-1)?.placementId ?? null
+      const from = source === null ? undefined : rowWhere(source)?.row
       return land(
         'duplicate-rows',
         () => localDataService.duplicateRows({ rows }),
         // Made on this page: each copy takes its source's state here.
         (result) => collapsedOf(result.sourcePlacements),
+        from === undefined ? null : { parentId: from.placement.parentId, beside: { after: from.block.id } },
       )
     },
     [land, collapsedOf, rowWhere, heldList, slotOf, makeAtKey, copyAtKey],

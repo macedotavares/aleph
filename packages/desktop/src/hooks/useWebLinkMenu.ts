@@ -6,6 +6,7 @@ import type { RefObject } from 'react'
 import { present, type KeptPageRef } from '@aleph/shared'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { keptPagesOf, openUrl } from '../lib/ipc.js'
+import type { LineIcon } from '../lib/line-icon.js'
 import { showToast } from '../lib/toast.js'
 import { removableLink, useRemoveLink } from './useRemoveLink.js'
 import type { WebLinkPill } from './useWebLinkPill.js'
@@ -34,8 +35,12 @@ interface MenuLink {
   kept: KeptPageRef[]
 }
 
-/** One entry of the menu, as `BlockMenu` takes them (`linkItems`). */
-const entry = (label: string, onSelect: () => void) => ({ label, onSelect })
+/** One entry of the menu, as `BlockMenu` takes them (`linkItems`). Its icon is the link toolbar's for the
+ * same action, but for Open page: the toolbar draws Show page or Open page with one icon, and the menu lists both. */
+const entry = (icon: LineIcon, label: string, onSelect: () => void) => ({ icon, label, onSelect })
+
+/** The preview's switch, by what it does now. */
+const PREVIEW = { show: { icon: 'eye', label: 'Show preview' }, remove: { icon: 'eye_off', label: 'Remove preview' } } as const
 
 /**
  * The group (your Inbox of 2026-11-17), for the pill pressed or the line
@@ -84,34 +89,34 @@ export function useWebLinkMenu({ divRef, soleLink, keepLink, editLink, preview, 
   const shown = preview?.of(url) ?? null
   const linkItems = [
     // The page itself, in the browser: a kept page's Archived at too (your Inbox of 2026-11-17).
-    entry('Open link', () => void openUrl(url)),
+    entry('open', 'Open link', () => void openUrl(url)),
     // The address itself; Copy link, further down, is the node's own aleph:// link.
-    entry('Copy address', () => void navigator.clipboard.writeText(url).then(() => showToast('Address copied'))),
+    entry('copy', 'Copy address', () => void navigator.clipboard.writeText(url).then(() => showToast('Address copied'))),
   ]
-  if (kept.length === 0) linkItems.push(entry('Keep page…', keep))
+  if (kept.length === 0) linkItems.push(entry('archive', 'Keep page…', keep))
   else {
     const newest = present(kept[0]).id
     // The kept page, in place under the row, as a link to a node's Alt+click shows it.
     if (inPlace !== undefined) {
       linkItems.push(
-        entry(inPlace.shownPage === newest ? 'Hide page' : 'Show page', () => {
+        entry('document_arrow_right', inPlace.shownPage === newest ? 'Hide page' : 'Show page', () => {
           inPlace.toggle(newest)
         }),
       )
     }
     linkItems.push(
-      entry('Open page', () => void jumpToBlock(newest, 'link')),
-      entry('Keep today’s version…', keep),
+      entry('document', 'Open page', () => void jumpToBlock(newest, 'link')),
+      entry('archive', 'Keep today’s version…', keep),
     )
   }
-  if (shown !== null) linkItems.push(entry(shown === 'show' ? 'Show preview' : 'Remove preview', () => preview?.switchOf(url)))
+  if (shown !== null) linkItems.push({ ...PREVIEW[shown], onSelect: () => preview?.switchOf(url) })
   linkItems.push(
-    entry('Edit link…', () => {
+    entry('edit', 'Edit link…', () => {
       const pill = pillNow()
       if (pill !== null) editLink(pill)
     }),
   )
   // A link with a label, back to plain text (#113), as the toolbar's Remove link.
-  if (removableLink(unlinkable)) linkItems.push(entry('Remove link', () => void removeLink(unlinkable)))
+  if (removableLink(unlinkable)) linkItems.push(entry('link_dismiss', 'Remove link', () => void removeLink(unlinkable)))
   return { readLink, linkItems }
 }

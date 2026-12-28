@@ -56,7 +56,7 @@ import { loadFiles } from './load-files.js'
 import { openDatabase } from '../db/index.js'
 import { builtUp, calendarIds, graphDiff, graphOf, type Graph } from './test-support.js'
 import { writtenValues } from '../../../test-support/org-text.js'
-import { SCENARIOS, SHARED_SCENARIOS } from '../../../test-support/scenarios.js'
+import { SCENARIOS, SHARED_SCENARIOS } from '../../../test-support/shared-scenarios.js'
 import { SOURCE as WRITER_SOURCE } from '../../../test-support/writer-workspace.js'
 import { setTaskState } from '../services/task-state.js'
 

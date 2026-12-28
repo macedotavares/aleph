@@ -205,8 +205,15 @@ The command is `scripts/quality/ratchet.ts`, the rules are functions of data in
 `scripts/quality/ratchet-lib.ts`, and `scripts/quality/ratchet.test.ts` holds
 each one, and runs the command in a throwaway repository where each rule is
 seen to fail on a seeded violation. It reads the working tree with the
-TypeScript API (about 2 s for 1,600 files). Four checks, each failing the run
-(exit 1; exit 2 when the command could not run):
+TypeScript API (`scripts/quality/scan.ts`). Parsing every file took 7.4 s for
+3,056 files on a busy Mac (2026-12-28), past the 8 s the session's scoreboard
+waits for. So `scan-cache.ts` keeps each file's facts in
+`node_modules/.cache/aleph-scan.json`, under a hash of the file's record and
+text, and only a file whose text changed is parsed again: 1.7 to 2 s on the
+same Mac. A change to `scan.ts`, `files.ts` or TypeScript's version empties the
+cache, and a cache that can't be read is scanned past
+(`scan-cache.test.ts`). Four checks, each failing the run (exit 1; exit 2 when
+the command could not run):
 
 1. **Counters.** `as any`, `as unknown as`, `<any>`, `@ts-ignore`,
    `@ts-nocheck`, `eslint-disable`, an `eslint-disable` or `@ts-` directive with
@@ -399,8 +406,9 @@ with `{"decision": "block", "reason": …}`. The default timeout of a command is
   `ratchet.json`, `file-size-ceilings.json`, `advisories-known.json`,
   `dependencies-known.json`, `packages/desktop/audit/budgets.json`), the ratchet
   and the supply-chain checks (`scripts/quality/ratchet.ts`, `ratchet-lib.ts`,
-  `supply-chain-lib.ts`, `audit-deps.ts`, `check-dependencies.ts`), the full
-  lint's report (`lint-full.ts`, `lint-full-lib.ts`), and the folders
+  `supply-chain-lib.ts`, `audit-deps.ts`, `check-dependencies.ts`), the
+  ratchet's count (`scan.ts`, `scan-cache.ts`), the full lint's report
+  (`lint-full.ts`, `lint-full-lib.ts`), and the folders
   `scripts/quality/eslint-rules/`, `scripts/quality/hooks/`, `.claude/hooks/`,
   `.github/workflows/` and `.git/hooks/`, and any `settings.json` or
   `settings.local.json` of a `.claude` folder, the person's own included, since the

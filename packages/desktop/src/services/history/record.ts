@@ -5,6 +5,7 @@ import { historyStore } from './history-store.js'
 import { mirrorBlockTexts } from './dom-writes.js'
 import { flushTextEdit, rebaseTextEdit } from './text-edit-coalesce.js'
 import { bridgeBump } from '../data-version-bridge.js'
+import { heldRows } from '../held-rows.js'
 import { markTouched } from '../../lib/undo-mark.js'
 import { boxesMade } from '../../lib/box-made.js'
 import { announceStaysInLibrary } from '../../lib/stays-in-library.js'
@@ -369,6 +370,7 @@ export async function recordReifyPlacementToWrapper(
   canonicalBlockId: string,
 ): Promise<BlockWithPlacement> {
   const result = await svc().reifyPlacementToWrapper(placementId)
+  heldRows.swapped(canonicalBlockId, result.block.id)
   historyStore.run({
     kind: 'reifyPlacementToWrapper',
     placementId,
@@ -406,6 +408,7 @@ export async function recordConvertToClone(
   referencedBlockId: string,
 ): Promise<string> {
   const result = await svc().convertToClone(containerPlacementId, referencedBlockId)
+  heldRows.swapped(containerBlockId, referencedBlockId)
   // The result placement may be a brand-new row at the container's slot or a
   // pre-existing placement under the same parent that the Rust side reused.
   // We can't distinguish without an extra read; treat as created for undo and

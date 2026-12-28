@@ -12,6 +12,9 @@ import { movePlacement } from '../electron/main/services/placement-edits.js'
 import { moveHomeToShared } from '../electron/main/services/shared-home.js'
 import { HOME, MENTION, PERSON, PROJECT, STEP, placementOf, type Check } from './writer-workspace.js'
 
+/** The cases without a shared node, which most readers run before these. */
+export { SCENARIOS } from './scenarios.js'
+
 /** A row's type, which a write of its text hands back as it is: a shared row takes no other. */
 const typeOf = (ctx: Ctx, id: string): string | null =>
   (ctx.db.prepare('SELECT type FROM blocks WHERE id = ?').pluck().get(id) as string | null | undefined) ?? null

@@ -19,6 +19,7 @@ import type { ElectronApplication, Page } from 'playwright'
 import { gotoSection, launchWith, workspaceText, type Workspace } from './workspace.js'
 import { present } from '@aleph/shared'
 import { drawer } from '../test-support/org-headings.js'
+import { propertyTexts } from '../test-support/org-text.js'
 
 const ENV = { ALEPH_LONG_ROWS: '20', ALEPH_SAVE_JOB_BLOCKS: '20', ALEPH_VERIFY_CHANGES: '1', ALEPH_VERIFY_ORG_WRITES: '1' }
 /** A step a slice, and 40 ms between slices: a write of 60 rows takes about 2.5 s. */
@@ -312,6 +313,76 @@ test('a large write past 5 s draws a bar along the line’s edge and says the ti
     expect(lines.some((t) => t.includes('about a minute left'))).toBe(true)
     expect(lines.at(-1)).toMatch(/^Adding \d+ of 80 nodes…$/u)
     await expect(rowsReading(page, /^pasted row \d+$/u)).toHaveCount(80)
+  } finally {
+    await ws.close()
+  }
+})
+
+/** Home's 30 rows selected, and Set property giving each a new property, up to the value's Enter. */
+async function setNewProperty(ws: Workspace): Promise<void> {
+  const { page } = ws
+  const rows = rowsReading(page, /^Home row \d+$/u)
+  await gotoSection(page, 'Notebook')
+  await expect(rows).toHaveCount(HOME_ROWS)
+  await rows.first().click()
+  // Once for the row's text, once more for the page's rows.
+  await selectAll(ws.app)
+  await page.waitForTimeout(150)
+  await selectAll(ws.app)
+  await expect(page.locator('.app-main .outline-item-row.is-selected')).toHaveCount(HOME_ROWS)
+  await page.locator('[data-action="selection.set-property"]').click()
+  const search = page.locator('.picker-search')
+  await expect(search).toBeFocused()
+  await page.keyboard.type('Season')
+  await expect(page.locator('.picker-item').first()).toHaveText('+ Create property “Season”')
+  await page.keyboard.press('Enter')
+  await expect(search).toHaveAttribute('placeholder', 'Set Season to…')
+  await expect(search).toBeFocused()
+  await page.keyboard.type('autumn')
+  await expect(page.locator('.picker-item').first()).toHaveText('“autumn”')
+  await page.keyboard.press('Enter')
+}
+
+const seasons = (ws: Workspace) => inFiles(ws, /^\*+ autumn$/gmu)
+const propertyNames = async (page: Page): Promise<string[]> => {
+  const defs = await page.evaluate(() =>
+    (window as Window & { aleph: { invoke: (c: string, a: unknown) => Promise<unknown> } }).aleph.invoke('get_property_definitions', {}),
+  )
+  return (defs as Array<{ name: string }>).map((d) => d.name)
+}
+
+test('a new property on 30 rows lands in slices, and its undo leaves none', async () => {
+  const ws = await launchWith(SOURCE, { env: ENV })
+  try {
+    const { page } = ws
+    const log = logOf(ws.app)
+    await setNewProperty(ws)
+    await expect(page.locator('.toast').first()).toContainText('Set Season on 30 nodes')
+    await expect.poll(() => propertyTexts(workspaceText(ws.dir), 'Season').length, { timeout: 15_000 }).toBe(HOME_ROWS)
+    expect(count(log, LARGE('change'))).toBe(1)
+
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(() => propertyTexts(workspaceText(ws.dir), 'Season').length, { timeout: 15_000 }).toBe(0)
+    await expect.poll(() => propertyNames(page)).not.toContain('Season')
+    expect(count(log, LARGE('change'))).toBe(2)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('Cancel midway leaves no value and no property', async () => {
+  const ws = await launchWith(SOURCE, { env: SLOW })
+  try {
+    const { page } = ws
+    await setNewProperty(ws)
+    const cancel = page.locator('.toast .toast-action', { hasText: 'Cancel' })
+    await cancel.click({ timeout: 10_000 })
+    await expect(page.locator('#root')).not.toHaveAttribute('inert', '', { timeout: 10_000 })
+    await expect.poll(() => propertyNames(page)).not.toContain('Season')
+    // Longer than a save takes to leave.
+    await page.waitForTimeout(1500)
+    expect(propertyTexts(workspaceText(ws.dir), 'Season')).toEqual([])
+    expect(seasons(ws)).toBe(0)
   } finally {
     await ws.close()
   }

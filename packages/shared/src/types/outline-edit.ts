@@ -9,6 +9,7 @@
 import type { BlockKind, BlockWithPlacement, RemovedRow, TaskState, TaskStateChange } from './block.js'
 import type { RowFacts } from './row-facts.js'
 import type { SearchQuery } from './search.js'
+import type { SetFieldReceipt, SetFieldRequest } from './selection-writes.js'
 import type { TaskFieldSnapshot } from './task-fields.js'
 
 /**
@@ -117,6 +118,17 @@ export interface CreateOp {
    */
   origin?: string
 }
+
+/**
+ * Where a new row goes in the file, for the main process to work its key out
+ * from the rows it holds: right after or right before the row named,
+ * or first or last under the parent. The window may hold neither neighbour
+ * (a long list) or show others beside the row (a list a view sorts).
+ */
+export type NewRowPlace = { after: string } | { before: string } | { end: 'first' | 'last' }
+
+/** What a row made the main process's way brings besides its text and parent: where it goes, and where it came from (F6). */
+export type NewRowOpts = { origin?: string } & Partial<Record<'after' | 'before', string>> & { end?: 'first' | 'last' }
 
 /**
  * Rows a Duplicate copies whole, made at the key (P4,
@@ -333,7 +345,18 @@ export interface DrawnTemplate {
   reads: { blocks: string[]; lists: string[] }
 }
 
-export type OutlineOp = MoveOp | ReifyOp | CreateOp | TextOp | TrashOp | TaskOp | NoteOp | RestoreOp | UnwrapOp | CopyOp | DrawnOp
+export type OutlineOp = MoveOp | ReifyOp | CreateOp | TextOp | TrashOp | TaskOp | NoteOp | RestoreOp | UnwrapOp | CopyOp | DrawnOp | FieldOp
+
+/**
+ * A field set on rows of the edit: the value of the group they were put in
+ * by hand (backlog #2153), or, with `undo`, taken back as it was. The rows'
+ * lists take it with the change set.
+ */
+export interface FieldOp {
+  kind: 'field'
+  request: SetFieldRequest
+  undo?: SetFieldReceipt
+}
 
 /**
  * What the main process answers an edit with: for each op, in order, what
@@ -342,7 +365,7 @@ export type OutlineOp = MoveOp | ReifyOp | CreateOp | TextOp | TrashOp | TaskOp 
  * backlog #1837), or null.
  */
 export interface OutlineEditAnswer {
-  receipts: Array<TaskStateChange | RemovedRow | RelabelReceipt | null>
+  receipts: Array<TaskStateChange | RemovedRow | RelabelReceipt | SetFieldReceipt | null>
 }
 
 /**

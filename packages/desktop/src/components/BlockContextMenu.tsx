@@ -2,12 +2,18 @@ import { Fragment, type ReactNode } from 'react'
 import { formatKeys } from '../lib/actions.js'
 import { effectiveKeys } from '../lib/keymap.js'
 import { MENU } from '../lib/published-words.js'
+import type { LineIcon } from '../lib/line-icon.js'
+import type { DeleteEntry } from '../lib/row-gestures.js'
 import { ContextMenu } from './ContextMenu.js'
+import { MenuEntry } from './MenuEntry.js'
 import type { BlockMenuActions } from '../hooks/useBlockMenuActions.js'
-import { present } from '@aleph/shared'
 
 /** An entry a surface adds to a row's menu (`OutlineItem`'s `menuExtras`). */
 export interface MenuExtra {
+  /** Drawn before the label, one no other entry of the row's menu has. */
+  icon: LineIcon
+  /** The icon's filled drawing: "Delete for good…" beside Delete. */
+  filled?: boolean
   label: string
   /** What the menu draws in place of the label: a tag's name as `TagName` draws it. */
   content?: ReactNode
@@ -46,6 +52,8 @@ interface BlockContextMenuProps extends Pick<BlockMenuActions, FromTheBlock> {
   // applies the tag to all selected blocks. Caller passes the count;
   // anything > 1 flips the label.
   addTagMultiCount?: number | undefined
+  /** On a selection, how many nodes the property entry sets (#2143); above one it reads "Set property on N nodes…". */
+  addFieldMultiCount?: number | undefined
   // Opens the rendering's note editor (O6). Omitted where the surface shows
   // no notes. `hasNote` picks "Edit note" over "Add note".
   onEditNote?: (() => void) | undefined
@@ -62,9 +70,9 @@ interface BlockContextMenuProps extends Pick<BlockMenuActions, FromTheBlock> {
   // Disabled when the block is protected (Root, Library, Days, Properties).
   canDelete: boolean
   onDelete: () => void
-  // What Delete does here, when it leaves the block alone ("Remove from
-  // search"). Defaults to "Delete block".
-  deleteLabel?: string | undefined
+  // What Delete does here, when it is not "Delete block" ("Remove from
+  // search", "Delete 3 blocks").
+  deleteAs?: DeleteEntry | undefined
   // Opens the block in a new tab (W1, docs/plans/tabs-and-windows.md).
   onOpenInNewTab?: (() => void) | undefined
   // Opens the block in the split's side pane (W3).
@@ -115,6 +123,9 @@ interface BlockContextMenuProps extends Pick<BlockMenuActions, FromTheBlock> {
 export interface BlockMenuEntry {
   /** Stable: the palette's action id, `row.` and this. */
   id: string
+  /** Drawn before the label in the menu alone. Two entries of one menu never share one, but for an entry listed once per tag or property. */
+  icon: LineIcon
+  filled?: boolean | undefined
   label: string
   /** What the menu draws in place of the label; the palette keeps the label. */
   content?: ReactNode
@@ -154,18 +165,18 @@ export interface BlockMenuLayout {
   end: MenuGroup[]
 }
 
-type Add = (id: string, label: string, run: (() => void | Promise<void>) | undefined, extra?: Partial<BlockMenuEntry>) => void
+type Add = (id: string, icon: LineIcon, label: string, run: (() => void | Promise<void>) | undefined, extra?: Partial<BlockMenuEntry>) => void
 
 export function blockMenuLayout(p: EntryProps): BlockMenuLayout {
   const groups = (...fills: Array<(add: Add) => void>): MenuGroup[] =>
     fills.flatMap((fill) => {
       const group: MenuGroup = []
-      fill((id, label, run, extra = {}) => {
+      fill((id, icon, label, run, extra = {}) => {
         if (!run || p.offers?.(id) === false) return
         // Its keys come from the action catalog (`row.<id>`) and the person's own bindings, so an entry
         // the catalog gives keys shows them with nothing said here (backlog #1665).
         const keys = effectiveKeys(`row.${id}`)
-        group.push({ id, label, run: () => void run(), ...extra, ...(keys === undefined ? {} : { keys }) })
+        group.push({ id, icon, label, run: () => void run(), ...extra, ...(keys === undefined ? {} : { keys }) })
       })
       return group.length > 0 ? [group] : []
     })
@@ -175,68 +186,68 @@ export function blockMenuLayout(p: EntryProps): BlockMenuLayout {
       // The pill the menu opened on: its label, and the row's fields it can fill.
       (add) => {
         if (!p.onEditLinkLabel) return
-        add('edit-label', 'Edit label', p.onEditLinkLabel)
-        p.setFieldEntries?.forEach((e, i) => { add(`set-field-${i}`, e.label, e.run) })
+        add('edit-label', 'edit', 'Edit label', p.onEditLinkLabel)
+        p.setFieldEntries?.forEach((e, i) => { add(`set-field-${i}`, 'mention', e.label, e.run) })
       },
       // A web link's row: its link's own, together (your Inbox of 2026-11-17).
-      (add) => { for (const item of p.linkItems ?? []) add(`link-${item.label}`, item.label, item.onSelect) },
+      (add) => { for (const item of p.linkItems ?? []) add(`link-${item.label}`, item.icon, item.label, item.onSelect) },
     ),
     change: groups(
       // What the block holds.
       (add) => {
-        add('add-tag', many(p.addTagMultiCount) ? `Add tag to ${p.addTagMultiCount} blocks` : 'Add tag', p.onAddTag)
-        add('add-field', 'Add property…', p.onAddField)
-        add('note', p.hasNote ? 'Edit note' : 'Add note', p.onEditNote)
-        add('checkbox', p.hasCheckbox ? 'Remove checkbox' : 'Add checkbox', p.onToggleCheckbox)
-        add('attach-file', 'Attach file…', p.onAttachFile)
-        add('other-names', 'Other names…', p.onOtherNames)
-        add('icon', 'Icon…', p.onPickIcon)
+        add('add-tag', 'tag', many(p.addTagMultiCount) ? `Add tag to ${p.addTagMultiCount} blocks` : 'Add tag', p.onAddTag)
+        add('add-field', 'text_field', many(p.addFieldMultiCount) ? `Set property on ${p.addFieldMultiCount.toLocaleString('en')} nodes…` : 'Add property…', p.onAddField)
+        add('note', 'note', p.hasNote ? 'Edit note' : 'Add note', p.onEditNote)
+        add('checkbox', p.hasCheckbox ? 'square_dismiss' : 'checkbox_checked', p.hasCheckbox ? 'Remove checkbox' : 'Add checkbox', p.onToggleCheckbox)
+        add('attach-file', 'attach', 'Attach file…', p.onAttachFile)
+        add('other-names', 'text_case_title', 'Other names…', p.onOtherNames)
+        add('icon', 'emoji', 'Icon…', p.onPickIcon)
       },
       // What it is.
       (add) => {
-        add('turn-into-search', 'Turn into search node', p.onTurnIntoSearch)
-        add('turn-into-plain', 'Turn into plain block', p.onTurnIntoPlain)
-        add('turn-into-code', 'Turn into code block', p.onTurnIntoCode)
-        add('turn-into-text', 'Turn into text', p.onTurnIntoText)
-        add('language', 'Language…', p.onPickLanguage)
+        add('turn-into-search', 'search', 'Turn into search node', p.onTurnIntoSearch)
+        add('turn-into-plain', 'text_align_left', 'Turn into plain block', p.onTurnIntoPlain)
+        add('turn-into-code', 'code', 'Turn into code block', p.onTurnIntoCode)
+        add('turn-into-text', 'text_align_left', 'Turn into text', p.onTurnIntoText)
+        add('language', 'braces', 'Language…', p.onPickLanguage)
         // A row an edit outside Aleph stopped building (backlog #31, D6).
-        add('build-text', `Build text from #${p.buildTextTag ?? ''}`, p.onBuildText)
+        add('build-text', 'math_formula', `Build text from #${p.buildTextTag ?? ''}`, p.onBuildText)
       },
       // Where it sits.
       (add) => {
-        add('move-to', many(p.batchCount) ? `Move ${p.batchCount} blocks to…` : 'Move to…', p.onMoveTo)
-        add('bring-back', 'Bring back on…', p.onBringBack)
-        add('duplicate', many(p.batchCount) ? `Duplicate ${p.batchCount} blocks` : 'Duplicate', p.onDuplicate)
-        add('wrap', many(p.batchCount) ? `Put ${p.batchCount} blocks under a new row` : 'Put under a new row', p.onWrap)
-        add('unwrap', 'Unwrap', p.onUnwrap)
+        add('move-to', 'folder_arrow_right', many(p.batchCount) ? `Move ${p.batchCount} blocks to…` : 'Move to…', p.onMoveTo)
+        add('bring-back', 'calendar_arrow_right', 'Bring back on…', p.onBringBack)
+        add('duplicate', 'square_multiple', many(p.batchCount) ? `Duplicate ${p.batchCount} blocks` : 'Duplicate', p.onDuplicate)
+        add('wrap', 'text_bullet_list_tree', many(p.batchCount) ? `Put ${p.batchCount} blocks under a new row` : 'Put under a new row', p.onWrap)
+        add('unwrap', 'arrow_step_out', 'Unwrap', p.onUnwrap)
       },
     ),
     see: groups((add) => {
-      add('view', 'View…', p.onView)
+      add('view', 'options', 'View…', p.onView)
       // The modifier a click opens it with, from a link, a pill or a bullet's
       // double click: Cmd a new tab, Shift the other pane (W1, W3).
-      add('open-in-new-tab', 'Open in new tab', p.onOpenInNewTab, { clickKeys: 'Mod' })
-      add('open-to-side', 'Open to the side', p.onOpenToSide, { clickKeys: 'Shift' })
-      add('open-in-main-view', 'Open in main view', p.onOpenInMainView, { clickKeys: 'Shift' })
-      add('pin', 'Pin to sidebar', p.onPin)
-      add('unpin', 'Unpin from sidebar', p.onUnpin)
-      add('show-in-graph', 'Show in graph', p.onShowInGraph)
-      add('connect', 'Connect…', p.onConnect)
-      add('history', 'History', p.onShowHistory)
-      add('copy-link', 'Copy link', p.onCopyLink)
-      add('share', 'Share…', p.onShare)
+      add('open-in-new-tab', 'tab_desktop', 'Open in new tab', p.onOpenInNewTab, { clickKeys: 'Mod' })
+      add('open-to-side', 'panel_right', 'Open to the side', p.onOpenToSide, { clickKeys: 'Shift' })
+      add('open-in-main-view', 'panel_left', 'Open in main view', p.onOpenInMainView, { clickKeys: 'Shift' })
+      add('pin', 'pin', 'Pin to sidebar', p.onPin)
+      add('unpin', 'pin_off', 'Unpin from sidebar', p.onUnpin)
+      add('show-in-graph', 'molecule', 'Show in graph', p.onShowInGraph)
+      add('connect', 'flow', 'Connect…', p.onConnect)
+      add('history', 'history', 'History', p.onShowHistory)
+      add('copy-link', 'link', 'Copy link', p.onCopyLink)
+      add('share', 'people', 'Share…', p.onShare)
       // Publishing (docs/plans/n4-publish.md, 4.12), after the node's own link.
-      add('publish', MENU.publish, p.onPublish)
-      add('publish-changes', MENU.publishChanges, p.onPublishChanges)
-      add('copy-public-link', MENU.copyLink, p.onCopyPublicLink)
-      add('unpublish', MENU.unpublish, p.onUnpublish)
+      add('publish', 'globe', MENU.publish, p.onPublish)
+      add('publish-changes', 'globe_sync', MENU.publishChanges, p.onPublishChanges)
+      add('copy-public-link', 'share', MENU.copyLink, p.onCopyPublicLink)
+      add('unpublish', 'globe_off', MENU.unpublish, p.onUnpublish)
     }),
     end: groups(
       // The surface's own.
       (add) => {
-        for (const extra of p.extraItems ?? []) add(`extra-${extra.label}`, extra.label, extra.onSelect, extra.content === undefined ? {} : { content: extra.content })
+        for (const extra of p.extraItems ?? []) add(`extra-${extra.label}`, extra.icon, extra.label, extra.onSelect, { content: extra.content, filled: extra.filled })
       },
-      (add) => { add('delete', p.deleteLabel ?? 'Delete block', p.onDelete, { destructive: true, disabled: !p.canDelete }) },
+      (add) => { add('delete', p.deleteAs?.icon ?? 'delete', p.deleteAs?.label ?? 'Delete block', p.onDelete, { destructive: true, disabled: !p.canDelete }) },
     ),
   }
 }
@@ -303,24 +314,22 @@ function Divider() {
   return <div className="block-context-menu-divider" />
 }
 
+/** One entry; its shortcut is its key, as the palette lists it, or the modifier a click takes to open a node elsewhere (2026-11-19). */
 function EntryRow({ entry, onClose }: { entry: BlockMenuEntry; onClose: () => void }) {
+  const keys = entry.keys ?? entry.clickKeys
   return (
-    <button
-      className={`block-context-menu-item${entry.destructive ? ' destructive' : ''}`}
+    <MenuEntry
+      icon={entry.icon}
+      filled={entry.filled}
+      destructive={entry.destructive}
       disabled={entry.disabled}
-      onMouseDown={(e) => { e.preventDefault() }}
-      onClick={() => {
-        if (entry.disabled) return
+      shortcut={keys === undefined ? undefined : formatKeys(keys)}
+      onRun={() => {
         entry.run()
         onClose()
       }}
     >
-      <span className="block-context-menu-label">{entry.content ?? entry.label}</span>
-      {/* Its key, as the palette lists it, or the modifier a click
-          takes to open a node elsewhere (2026-11-19). */}
-      {(entry.keys ?? entry.clickKeys) !== undefined && (
-        <span className="block-context-menu-shortcut">{formatKeys(present((entry.keys ?? entry.clickKeys)))}</span>
-      )}
-    </button>
+      {entry.content ?? entry.label}
+    </MenuEntry>
   )
 }

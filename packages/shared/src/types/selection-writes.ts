@@ -1,7 +1,7 @@
 // What the rows' toolbar reads and writes over a selection (backlog #112,
 // docs/plans/rows-toolbar.md, parts 2 and 3): the tags and the fields the
 // selected blocks hold, read in one call, and a field set on every one of
-// them that has it, in one call its receipt undoes.
+// them that can take it, in one call its receipt undoes.
 
 import type { AddedTag, PrimitiveType, ValuesMode } from './block.js'
 
@@ -32,6 +32,8 @@ export interface SelectionField {
 export interface SelectionFacts {
   tags: SelectionTag[]
   fields: SelectionField[]
+  /** The blocks a property can go on, in the order asked: the main process decides (backlog #2143). */
+  takers: string[]
 }
 
 /**
@@ -41,16 +43,39 @@ export interface SelectionFacts {
  * node value is.
  */
 export interface SetFieldRequest {
-  propertyId: string
+  /** Null with `make`: the property is made with the values. */
+  propertyId: string | null
+  /**
+   * A new property's name (backlog #2143): a Text property of several values,
+   * made at the first block that takes it, so none is made where no block
+   * does. With `propertyId` too, a redo, that property comes back.
+   */
+  make?: string
   blockIds: string[]
   value: string
   refBlockId: string | null
+  /**
+   * The blocks were put by hand in this group of a list grouped by the field
+   * (backlog #2153): each takes the group's value, whether or not it has the
+   * field, and one already in the group keeps its own. The main process reads
+   * the value, so `value` and `refBlockId` say nothing. A field a formula or a
+   * variable sets is left alone.
+   */
+  group?: GroupTaken
+}
+
+/** A group of a grouped list, by its key, and rows near by to copy its value from where it is no node. */
+export interface GroupTaken {
+  key: string
+  like: string[]
 }
 
 /** One block a field was set on: the value it got, and its field's rows as they were. */
 export interface SetFieldRow {
   blockId: string
   valueId: string
+  /** The block hid the property, which the set shows again: its undo hides it. */
+  hidden: boolean
   /** The block's field row, as SQLite held it before; null when the set made it. */
   row: Record<string, unknown> | null
   values: Array<Record<string, unknown>>
@@ -62,9 +87,12 @@ export interface SetFieldRow {
 
 /** What `set_field_on_blocks` did, for its undo: the blocks it changed, out of `asked`. */
 export interface SetFieldReceipt {
-  propertyId: string
+  /** Null when a property was to be made and no block could take it. */
+  propertyId: string | null
   asked: number
   rows: SetFieldRow[]
+  /** The set made the property, or a redo brought it back: its undo puts it in the Trash. */
+  madeProperty: boolean
 }
 
 /** A tag put on a block by `add_tag_to_blocks`, with what its undo takes back. */

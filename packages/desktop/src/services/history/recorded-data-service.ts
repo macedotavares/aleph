@@ -1,4 +1,4 @@
-import type { TrashRestoreUndo, ChildrenWindowRead, ClearedTemplateMark, EntriesWindowRead, KeepTrailRequest, MoveFill, OutlineEdit, OwnTagRole, RebindText, RemovedRow, ReplaceTrailPathRequest, WorkspaceReload, LongWriteProgress, WorkspaceOp, UnreadFile } from '@aleph/shared'
+import type { TrashRestoreUndo, ChildrenWindowRead, ClearedTemplateMark, EntriesWindowRead, KeepTrailRequest, MoveFill, NewRowOpts, OutlineEdit, OwnTagRole, RebindText, RemovedRow, ReplaceTrailPathRequest, WorkspaceReload, LongWriteProgress, WorkspaceOp, UnreadFile } from '@aleph/shared'
 import type {
   HiddenBlockField,
   RestoreReceipt,
@@ -404,7 +404,7 @@ export class RecordedLocalDataService implements LocalDataService {
     blockType: string | null,
     parentId: string | null,
     position: string,
-    opts?: { origin?: string; after?: string; before?: string },
+    opts?: NewRowOpts,
   ): Promise<BlockWithPlacement> {
     const result = await this.raw.createBlock(content, blockType, parentId, position, opts)
     push({
@@ -412,8 +412,8 @@ export class RecordedLocalDataService implements LocalDataService {
       blockId: result.block.id,
       placementId: result.placement.id,
       parentId,
-      // The key the main process chose, when it did (`after`, `before`).
-      position: opts?.after !== undefined || opts?.before !== undefined ? result.placement.position : position,
+      // The key the main process chose, when it did (`after`, `before`, `end`).
+      position: opts?.after !== undefined || opts?.before !== undefined || opts?.end !== undefined ? result.placement.position : position,
       content,
       blockType,
     }, result.block.id)

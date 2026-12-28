@@ -7,7 +7,6 @@ import {
   isRestingView,
   LIBRARY_BLOCK_ID,
   OPTIONS_KIND,
-  generateKeyBetween,
   displayTagName,
   noterPage,
   type NoterPlace,
@@ -27,6 +26,7 @@ import {
 } from '../../lib/render-links.js'
 import { historyStore, recordSetTaskState, recordReifyPlacementToWrapper } from '../../services/history/index.js'
 import { localDataService } from '../../services/local-data-service.js'
+import { createRowAt } from '../../lib/new-row.js'
 import { typeHeldKeysInto } from '../../lib/held-keys.js'
 import { useNoteSlot } from '../../hooks/useBlockNote.js'
 import { BlockNote } from '../BlockNote.js'
@@ -81,7 +81,7 @@ export function useRowContent(
   fromGestures: ReturnType<typeof useRowGestures>,
   fromEditor: ReturnType<typeof useRowEditor>,
 ) {
-  const { ancestorIds, asClonePill, item, parentBlockId, rowGestures, selfIndex, siblings } = props
+  const { ancestorIds, asClonePill, item, parentBlockId, rowGestures } = props
   const {
     atLibraryTop,
     codeSource,
@@ -291,16 +291,15 @@ export function useRowContent(
     }
     const placement = item.placement
     if (placement === null) return
-    const next = siblings[selfIndex + 1]
     const created = await historyStore.batch('note-enter', async () => {
-      const row = await localDataService.createBlock('', null, parentBlockId, generateKeyBetween(placement.position, next?.placement.position ?? null))
+      const row = await createRowAt(parentBlockId, { after: placement })
       // Enter on a task makes another task, from its note too (O8).
       if (taskState !== null) await recordSetTaskState(row.block.id, null, 'todo')
       return row
     })
     bump()
     ctx.requestFocus(created.block.id)
-  }, [liveBlockContent, onEnterRow, item.placement, siblings, selfIndex, parentBlockId, bump, ctx, taskState, ringBell, divRef, atLibraryTop, item.block.kind])
+  }, [liveBlockContent, onEnterRow, item.placement, parentBlockId, bump, ctx, taskState, ringBell, divRef, atLibraryTop, item.block.kind])
   const noteSlot = note.show ? (
     <BlockNote
       blockId={item.block.id}

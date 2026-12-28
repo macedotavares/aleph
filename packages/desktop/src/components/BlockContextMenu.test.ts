@@ -73,7 +73,7 @@ describe('the parts the row menu draws its entries in', () => {
   const groupIds = (groups: ReturnType<typeof blockMenuLayout>['change']) => groups.map((group) => group.map((e) => e.id))
 
   it('puts what changes the block on the left, where to see it on the right, and Delete last', () => {
-    const { lead, change, see, end } = blockMenuLayout({ ...every, onEditLinkLabel: run, extraItems: [{ label: 'Restore', onSelect: run }] })
+    const { lead, change, see, end } = blockMenuLayout({ ...every, onEditLinkLabel: run, extraItems: [{ icon: 'arrow_undo' as const, label: 'Restore', onSelect: run }] })
     expect(groupIds(lead)).toEqual([['edit-label']])
     expect(groupIds(change)).toEqual([
       ['add-tag', 'note', 'checkbox', 'attach-file', 'other-names'],
@@ -85,7 +85,7 @@ describe('the parts the row menu draws its entries in', () => {
   })
 
   it('keeps the one list in the order it had, for the palette and `/`', () => {
-    const p = { ...every, onEditLinkLabel: run, extraItems: [{ label: 'Restore', onSelect: run }] }
+    const p = { ...every, onEditLinkLabel: run, extraItems: [{ icon: 'arrow_undo' as const, label: 'Restore', onSelect: run }] }
     const { lead, change, see, end } = blockMenuLayout(p)
     const flat = [...lead, ...change, ...see, ...end].flatMap((group, i) => [...(i === 0 ? [] : ['|']), ...group.map((e) => e.id)])
     expect(ids(blockMenuEntries(p))).toEqual(flat)
@@ -166,5 +166,104 @@ describe('the keys the row menu shows', () => {
     const shown = keysOf(every)
     expect(shown['add-tag']).toBe('Mod+Shift+K')
     expect(shown['duplicate']).toBeUndefined()
+  })
+})
+
+describe('the property entry', () => {
+  const entries = (addFieldMultiCount?: number) => blockMenuEntries({ ...every, onAddField: run, addFieldMultiCount })
+  const entry = (addFieldMultiCount?: number) => entries(addFieldMultiCount).flatMap((e) => (e !== 'divider' && e.id === 'add-field' ? [e] : []))[0]
+  const ids = (addFieldMultiCount?: number) => entries(addFieldMultiCount).map((e) => (e === 'divider' ? e : e.id))
+
+  it('names the entry for a selection, and for one row', () => {
+    expect(entry(5)?.label).toBe('Set property on 5 nodes…')
+    expect(entry(1200)?.label).toBe('Set property on 1,200 nodes…')
+    expect(entry(1)?.label).toBe('Add property…')
+    expect(entry()?.label).toBe('Add property…')
+  })
+
+  it('keeps its place and its icon', () => {
+    expect(ids(5)).toEqual(ids())
+    expect(entry(5)?.icon).toBe('text_field')
+  })
+})
+
+// Every entry has an icon (backlog #2141), so the list is quick to scan, and no two entries that can
+// stand in one menu share one. An entry the menu lists once per property ("Set as …") repeats its own.
+describe('the icons the row menu draws', () => {
+  // Every state the menu's entries take, with all that can stand together beside each.
+  const both = {
+    ...every,
+    onAddField: run,
+    onPickIcon: run,
+    onView: run,
+    onConnect: run,
+    onCopyPublicLink: run,
+    onUnpublish: run,
+    onBuildText: run,
+    buildTextTag: 'meeting',
+  }
+  const link = (kept: boolean, shown: boolean) => [
+    { icon: 'open' as const, label: 'Open link', onSelect: run },
+    { icon: 'copy' as const, label: 'Copy address', onSelect: run },
+    ...(kept ? [{ icon: 'document_arrow_right' as const, label: 'Show page', onSelect: run }, { icon: 'document' as const, label: 'Open page', onSelect: run }] : []),
+    { icon: 'archive' as const, label: 'Keep page…', onSelect: run },
+    { icon: shown ? ('eye_off' as const) : ('eye' as const), label: 'Show preview', onSelect: run },
+    { icon: 'edit' as const, label: 'Edit link…', onSelect: run },
+    { icon: 'link_dismiss' as const, label: 'Remove link', onSelect: run },
+  ]
+  const states: Record<string, Parameters<typeof blockMenuEntries>[0]> = {
+    'a plain row': { ...both, onPublish: run, onCopyPublicLink: undefined, onUnpublish: undefined },
+    'a row with a note and a checkbox, pinned, published and changed since': {
+      ...both,
+      hasNote: true,
+      hasCheckbox: true,
+      onPin: undefined,
+      onUnpin: run,
+      onOpenToSide: run,
+      onPublishChanges: run,
+    },
+    'a search node in the side pane': { ...both, onTurnIntoSearch: undefined, onTurnIntoCode: undefined, onTurnIntoPlain: run, onOpenInMainView: run },
+    'a code block': { ...both, onTurnIntoSearch: undefined, onTurnIntoCode: undefined, onTurnIntoText: run, onPickLanguage: run },
+    'a selection': { ...every, batchCount: 3, addTagMultiCount: 3, deleteAs: { icon: 'delete', label: 'Delete 3 blocks' } },
+    'a pill': { ...both, onEditLinkLabel: run, setFieldEntries: [{ label: 'Set as Author', run }] },
+    'a web link': { ...both, linkItems: link(false, false) },
+    'a kept web link with its preview open': { ...both, linkItems: link(true, true) },
+    'a file’s chip': {
+      ...both,
+      extraItems: [
+        { icon: 'document_arrow_right', label: 'Open file page', onSelect: run },
+        { icon: 'rename_a', label: 'Rename file…', onSelect: run },
+      ],
+    },
+    'a property’s row in the properties': {
+      ...both,
+      extraItems: [{ icon: 'tag_add', label: 'Add to task properties', onSelect: run }],
+      deleteAs: { icon: 'dismiss', label: 'Remove from this block' },
+    },
+  }
+
+  it.each(Object.entries(states))('gives each entry of %s one of its own', (_, props) => {
+    const entries = blockMenuEntries(props).flatMap((e) => (e === 'divider' ? [] : [e]))
+    const byIcon = new Map<string, string[]>()
+    for (const e of entries) byIcon.set(e.icon, [...(byIcon.get(e.icon) ?? []), e.label])
+    expect([...byIcon.values()].filter((labels) => labels.length > 1)).toEqual([])
+
+    render(createElement(BlockContextMenu, { x: 10, y: 10, onClose: run, ...props }))
+    const items = [...document.querySelectorAll('.block-context-menu-item')]
+    expect(items).toHaveLength(entries.length)
+    for (const item of items) {
+      // The icon stands first, and only the label is read aloud.
+      expect(item.querySelectorAll('svg.icon'), item.textContent).toHaveLength(1)
+      expect(item.firstElementChild?.firstElementChild?.matches('svg.icon[aria-hidden="true"]'), item.textContent).toBe(true)
+    }
+  })
+
+  it('tells the two states of an entry apart where what it does differs', () => {
+    const icon = (props: Parameters<typeof blockMenuEntries>[0], id: string) => blockMenuEntries(props).find((e) => e !== 'divider' && e.id === id)
+    expect(icon({ ...every, hasCheckbox: true }, 'checkbox')).toMatchObject({ label: 'Remove checkbox', icon: 'square_dismiss' })
+    expect(icon(every, 'checkbox')).toMatchObject({ label: 'Add checkbox', icon: 'checkbox_checked' })
+    expect(icon({ ...every, hasNote: true }, 'note')).toMatchObject({ label: 'Edit note', icon: 'note' })
+    expect(icon(every, 'pin')).toMatchObject({ icon: 'pin' })
+    expect(icon({ ...every, onUnpin: run }, 'unpin')).toMatchObject({ icon: 'pin_off' })
   })
 })

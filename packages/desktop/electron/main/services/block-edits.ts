@@ -7,7 +7,17 @@ import { statement } from '../db/statements.js'
 import { touchOwnersOfOwnValue } from './field-edited.js'
 import { pluckGet, rawAll } from './sql-rows.js'
 import { resolveTagForTemplateBlock, syncTagTemplate, ensureTagContainer } from './tag-blocks.js'
-import { newBlockId, CODE_KIND, FORMULA_KIND, canonicalTagName, type BlockWithPlacement, type ContentKind, type Block, now as clockNow } from '@aleph/shared'
+import {
+  newBlockId,
+  CODE_KIND,
+  FORMULA_KIND,
+  canonicalTagName,
+  type BlockWithPlacement,
+  type ContentKind,
+  type Block,
+  type NewRowOpts,
+  now as clockNow,
+} from '@aleph/shared'
 import { normalizeNote, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, FIELDS_KIND } from '@aleph/org'
 import { takeDeferredLabels, deferLabels, keepRelabelReceipt, relabelRename } from './labels.js'
 import { AppError, builtSql, withBuilt, type Ctx } from './context.js'
@@ -115,8 +125,9 @@ export function createBlock(
    * doesn't hold that row's next sibling: the key is then chosen here, between
    * the two (backlog #1945), and `requestedPosition` is not used. `before`: the
    * same for the row this one goes before, between its previous sibling and it.
+   * `end`: first or last under the parent.
    */
-  given: { id?: string; created?: number; placementId?: string; at?: number; origin?: string; after?: string; before?: string } = {},
+  given: { id?: string; created?: number; placementId?: string; at?: number } & NewRowOpts = {},
 ): BlockWithPlacement {
   assertNotUnderShared(ctx, requestedParentId)
   const { db } = ctx

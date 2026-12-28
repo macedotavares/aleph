@@ -8,7 +8,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { indexToKey } from '@aleph/org'
-import { generateKeyBetween } from '@aleph/shared'
+import { generateKeyBetween, type NewRowOpts } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { AppError } from './context.js'
 
@@ -94,11 +94,14 @@ export function assertOrderKey(position: string): void {
 /**
  * The position a new row takes: the one asked for, or, when the caller names the row it goes
  * after (`after`) or before (`before`) because its window holds no neighbour on that side, the key
- * between that row and the real neighbour (backlog #1945).
+ * between that row and the real neighbour (backlog #1945); or a key before the first row or after
+ * the last (`end`).
  */
-export function neighbourPosition(db: Database, parentId: string | null, requested: string, named: { after?: string; before?: string }): string {
+export function neighbourPosition(db: Database, parentId: string | null, requested: string, named: Omit<NewRowOpts, 'origin'>): string {
   if (parentId === null) return requested
   if (named.after !== undefined) return positionAfter(db, parentId, named.after)
   if (named.before !== undefined) return positionBefore(db, parentId, named.before)
+  if (named.end === 'first') return positionBeforeFirst(db, parentId)
+  if (named.end === 'last') return positionAfterLast(db, parentId)
   return requested
 }

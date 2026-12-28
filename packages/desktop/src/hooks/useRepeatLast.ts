@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef } from 'react'
-import { displayTagName, generateKeyBetween, isLongWriteCancelled } from '@aleph/shared'
+import { displayTagName, isLongWriteCancelled } from '@aleph/shared'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useSelectionContext } from '../contexts/SelectionContext.js'
@@ -7,10 +7,11 @@ import { useProvideActions } from '../lib/action-registry.js'
 import { effectiveKeys, eventMatches, isRecordingKeys } from '../lib/keymap.js'
 import { forgetLastAction, lastAction, repeatName, type LastAction } from '../lib/last-action.js'
 import { ringRowBell } from '../lib/row-bell.js'
-import { topMostSelected } from '../lib/selection-rows.js'
+import { nodesOf, topMostSelected } from '../lib/selection-rows.js'
 import type { KnownRow, RowsModel } from '../lib/visible-rows.js'
 import { historyStore, recordMovePlacement } from '../services/history/index.js'
 import { localDataService } from '../services/local-data-service.js'
+import { keyAt } from '../lib/new-row.js'
 import { setFieldOnBlocks } from './useSetField.js'
 
 /**
@@ -19,8 +20,8 @@ import { setFieldOnBlocks } from './useSetField.js'
  * with the caret or on a selection of two or more rows, as one undo step.
  *
  * A property set to a value (part 2) goes through the rows toolbar's write
- * (#112, part 3, `setFieldOnBlocks`): a row that lacks the property is
- * skipped, and a toast says how many rows changed.
+ * (#112, part 3, `setFieldOnBlocks`): a row that lacks the property gets it
+ * (#2143), and on two rows or more a toast says how many took it.
  *
  * Mounted by each outline's shell, which owns the selection and the rows.
  */
@@ -94,6 +95,23 @@ async function repeatLast(model: RowsModel, selected: ReadonlySet<string>, clear
 }
 
 /**
+ * A property set to the same value, through the toolbar's one path; the toast
+ * counts the rows that took it. Null when the property was deleted since.
+ */
+async function repeatField(action: Extract<LastAction, { kind: 'field' }>, rows: readonly KnownRow[]): Promise<number | null> {
+  const { kind: _kind, ...set } = action
+  // A value row takes none, as with the toolbar (#2143).
+  const nodes = nodesOf(rows)
+  if (nodes.length === 0) return 0
+  try {
+    return (await setFieldOnBlocks(nodes, set)).rows.length
+  } catch (err) {
+    if (isLongWriteCancelled(err)) return 0
+    return null // why: the property was deleted since, so the repeat forgets it.
+  }
+}
+
+/**
  * Does `action` on the rows, as one undo step. Resolves to how many rows
  * changed, or null when the tag or node it names is gone since.
  */
@@ -116,17 +134,10 @@ async function repeatOn(action: LastAction, rows: readonly KnownRow[], placed: r
       await historyStore.batch('repeat-untag', () => localDataService.removeTagFromBlocks(tag, carriers), carriers[0] ?? null)
       return carriers.length
     }
-    // A property set to the same value, through the toolbar's one path; a
-    // row without the property is skipped, and the toast counts the rest.
-    case 'field': {
-      const { kind: _kind, ...set } = action
-      try {
-        return (await setFieldOnBlocks(blockIds, set)).rows.length
-      } catch (err) {
-        if (isLongWriteCancelled(err)) return 0
-        return null // why: the property was deleted since, so the repeat forgets it.
-      }
-    }
+    // A property set to the same value, through the toolbar's one path; the
+    // toast counts the rows that took it.
+    case 'field':
+      return repeatField(action, rows)
     case 'move-to': {
       const { destinationId } = action
       if (!(await localDataService.existingBlocks([destinationId])).includes(destinationId)) return null
@@ -139,8 +150,7 @@ async function repeatOn(action: LastAction, rows: readonly KnownRow[], placed: r
             const parentId = row.parentBlockId ?? ''
             const own = (await localDataService.getChildren(parentId)).find((c) => c.placement.id === row.placementId)
             if (own === undefined) continue
-            const kids = await localDataService.getChildren(destinationId)
-            const position = generateKeyBetween(kids[kids.length - 1]?.placement.position ?? null, null)
+            const position = await keyAt(destinationId, { end: 'last' })
             try {
               await recordMovePlacement(own.placement.id, parentId, own.placement.position, destinationId, position)
               changed++

@@ -13,11 +13,12 @@
 // `list-window.test.ts` holds every window to the same slice of the whole
 // read, over the writer's random walk.
 
-import { LIBRARY_BLOCK_ID, formatViewWhere, type BlockView, type BlockWithPlacement, type ChildrenWindowRead, type ListAt, type ListWindow, present } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, formatViewWhere, type BlockView, type BlockWithPlacement, type ChildrenWindowRead, type HeldRows, type HeldRun, type ListAt, type ListPlacing, type ListWindow, present, viewPlaces, withHeldRows } from '@aleph/shared'
 import type { Ctx, KeptOrder } from './context.js'
 import { statement } from '../db/statements.js'
 import { libraryOrphans, libraryOrphansAmong } from './library-filing.js'
 import { childRowsIn, countChildRows, countChildRowsUpTo, type ChildRowsWindow } from './child-rows.js'
+import { keptWithHeld, placingOf, positionsAround, runsIn, shownWithHeld } from './list-held.js'
 import { blocksAhead, countsHeadings, placeHeadings } from './list-headings.js'
 import { finishRows } from './complete-rows.js'
 import { attachRowFacts } from './row-facts.js'
@@ -27,12 +28,13 @@ import { attachViews, getBlockView, placeInView, placeWindowInView, viewExtras }
  * Several lists' windows in one call, in the order asked, as a window reads
  * them (`read_children_windows`): every long sorted list they name sorted
  * and kept first, off the main process; then every window cut at once, so
- * a landing reads its lists as one state.
+ * a landing reads its lists as one state. `held`: the rows the window holds
+ * where they were made (`list-held.ts`).
  */
-export async function readListWindows(ctx: Ctx, reads: readonly ChildrenWindowRead[]): Promise<ListWindow[]> {
+export async function readListWindows(ctx: Ctx, reads: readonly ChildrenWindowRead[], held: readonly HeldRows[] = []): Promise<ListWindow[]> {
   // A context that keeps neither filters nor orders (a past version's)
   // reads its windows at once.
-  if (ctx.filters === undefined && ctx.lists === undefined) return readChildrenWindows(ctx, reads)
+  if (ctx.filters === undefined && ctx.lists === undefined) return readChildrenWindows(ctx, reads, held)
   // Each list's view, read once here: the filter its read takes is decided
   // from it, and the keeper's first pass sorts by it, so a list that names
   // itself runs no statement more than one that names none (U4, drift 5).
@@ -55,16 +57,16 @@ export async function readListWindows(ctx: Ctx, reads: readonly ChildrenWindowRe
       if (sorted.every((s, i) => !kept[i] || keeper.kept(ctx, present(s.read.parentId), s.view, orphansOnly(s.read)) !== null)) break
     }
   }
-  return readChildrenWindows(ctx, reads)
+  return readChildrenWindows(ctx, reads, held)
 }
 
 /** Several lists' windows, cut from the index as it is now: an order not kept is sorted here. */
-export function readChildrenWindows(ctx: Ctx, reads: readonly ChildrenWindowRead[]): ListWindow[] {
-  return reads.map((read) => readChildrenWindow(ctx, read))
+export function readChildrenWindows(ctx: Ctx, reads: readonly ChildrenWindowRead[], held: readonly HeldRows[] = []): ListWindow[] {
+  return reads.map((read) => readChildrenWindow(ctx, read, held))
 }
 
 /** A window of a node's rows, in the order its list shows them, with the list's length. */
-export function readChildrenWindow(ctx: Ctx, read: ChildrenWindowRead): ListWindow {
+export function readChildrenWindow(ctx: Ctx, read: ChildrenWindowRead, held: readonly HeldRows[] = []): ListWindow {
   const { db } = ctx
   const { parentId } = read
   const count = Math.max(0, Math.floor(read.count))
@@ -73,22 +75,32 @@ export function readChildrenWindow(ctx: Ctx, read: ChildrenWindowRead): ListWind
   const filtered = filterListOf(ctx, read, view)
   const library = libraryScope(ctx, read, filtered)
   const filter = filterScope(ctx, filtered)
+  const placing = placingOf(view, ordered, filter)
+  const runs = runsIn(held, parentId, placing)
   const shows = library === null ? undefined : (block: string) => library.shows(block)
   const kept = ordered && filter === null ? (ctx.lists?.kept(ctx, present(parentId), view, orphansOnly(read), shows) ?? null) : null
   if (kept !== null) {
-    const window = fromKept(ctx, present(parentId), present(view), kept, { at: read.at, count })
+    const order = keptWithHeld(kept, runs)
+    const window = fromKept(ctx, present(parentId), present(view), order, { at: read.at, count })
     finishWindow(ctx, parentId, window.rows)
-    if (countsHeadings(view)) placeHeadings(ctx, window.rows, () => kept.blocks(groupStartOf(kept, view, window.start), window.start))
-    return window
+    if (countsHeadings(view)) placeHeadings(ctx, window.rows, () => order.blocks(groupStartOf(order, view, window.start), window.start))
+    return answered(ctx, read, window, placing)
   }
   const base = onlyIds(ctx, read, library, shows)
-  if (filter !== null) base.shown = parentId === null ? [] : (filter.shownIn.get(parentId) ?? [])
-  const cut = { at: read.at, count }
+  const shownIn = filter === null ? null : shownWithHeld(ctx, filter, held)
+  if (shownIn !== null) base.shown = shownIn.get(parentId ?? '') ?? []
+  const cut = { at: read.at, count, runs }
   const window = ordered ? inViewOrder(ctx, present(parentId), view, base, cut) : inYourOrder(ctx, parentId, view, base, cut)
   finishWindow(ctx, parentId, window.rows)
-  if (filter !== null) countShown(window.rows, filter)
-  if (countsHeadings(view)) placeHeadings(ctx, window.rows, window.before, filter?.shownIn ?? null)
-  return { length: window.length, start: window.start, rows: window.rows, ...(window.hidden === undefined ? {} : { hidden: window.hidden }) }
+  countShown(window.rows, shownIn)
+  if (countsHeadings(view)) placeHeadings(ctx, window.rows, window.before, shownIn)
+  return answered(ctx, read, window, placing)
+}
+
+/** A window as it is answered: what places the list's rows, and the positions beside them in the file where a view orders it. */
+function answered(ctx: Ctx, read: ChildrenWindowRead, { length, start, rows, hidden: left }: ListWindow, placing: ListPlacing | null): ListWindow {
+  const hidden = typeof placing?.view === 'string' ? positionsAround(ctx, present(read.parentId), rows) : left
+  return { length, start, rows, ...(hidden === undefined ? {} : { hidden }), ...(placing === null ? {} : { placing }) }
 }
 
 /** A window cut here, with the blocks of the rows ahead of it, in its group, for a numbered document to count. */
@@ -100,8 +112,9 @@ function groupStartOf(kept: KeptOrder, view: BlockView | null, start: number): n
 }
 
 /** A row's count is of its rows the filter shows: its bullet says what opening it shows. */
-function countShown(rows: BlockWithPlacement[], filter: NonNullable<ReturnType<typeof filterScope>>): void {
-  for (const row of rows) if (row.facts !== undefined) row.facts = { ...row.facts, children: filter.shownIn.get(row.block.id)?.length ?? 0 }
+function countShown(rows: BlockWithPlacement[], shownIn: ReadonlyMap<string, readonly string[]> | null): void {
+  if (shownIn === null) return
+  for (const row of rows) if (row.facts !== undefined) row.facts = { ...row.facts, children: shownIn.get(row.block.id)?.length ?? 0 }
 }
 
 /**
@@ -314,11 +327,12 @@ function hiddenIn(
 
 /**
  * The window of a list a view sorts or groups: every row placed in the
- * view's order, the window cut from it.
+ * view's order, the rows held in their gaps, the window cut from it.
  */
-function inViewOrder(ctx: Ctx, parentId: string, view: BlockView, w: ChildRowsWindow, { at, count }: Cut): CutWindow {
+function inViewOrder(ctx: Ctx, parentId: string, view: BlockView, w: ChildRowsWindow, { at, count, runs }: Cut & { runs: readonly HeldRun[] }): CutWindow {
   const all = childRowsIn(ctx, parentId, w).rows
-  const shown = placeInView(ctx, view, all).sort((a, b) => present(a.view).rank - present(b.view).rank)
+  const natural = placeInView(ctx, view, all).sort((a, b) => present(a.view).rank - present(b.view).rank)
+  const shown = runs.length === 0 ? natural : viewPlaces(withHeldRows(natural, runs))
   const id = anchorOf(at)
   const byBlock = 'around' in at && at.block === true
   const found = id === null ? -1 : shown.findIndex((row) => (byBlock ? row.block.id : row.placement.id) === id)

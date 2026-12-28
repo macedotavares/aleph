@@ -167,10 +167,12 @@ const UNCHECKED: Record<string, Handler> = {
     const origin = a<string | undefined>(x, 'origin')
     const after = a<string | undefined>(x, 'after')
     const before = a<string | undefined>(x, 'before')
+    const end = a<'first' | 'last' | undefined>(x, 'end')
     const made = blockEdits.createBlock(c, a(x, 'content'), a(x, 'blockType'), a(x, 'parentId'), a(x, 'position'), {
       ...(origin !== undefined ? { origin } : {}),
       ...(after !== undefined ? { after } : {}),
       ...(before !== undefined ? { before } : {}),
+      ...(end !== undefined ? { end } : {}),
     })
     const took = tagChildren.applyChildTags(c, a<string | null>(x, 'parentId'), made.block.id)
     return took.length === 0 ? made : { ...made, tags: [...(made.tags ?? []), ...took] }
@@ -395,7 +397,7 @@ const UNCHECKED: Record<string, Handler> = {
   get_children: (c, x) => childRows.getChildren(c, a(x, 'parentId')),
   get_child_under: (c, x) => childRows.getChildUnder(c, a(x, 'parentId'), a(x, 'blockId')),
   get_children_of: (c, x) => childRows.getChildrenOf(c, a(x, 'parentIds')),
-  read_children_windows: (c, x) => listWindow.readListWindows(c, a(x, 'reads')),
+  read_children_windows: (c, x) => listWindow.readListWindows(c, a(x, 'reads'), a(x, 'held')),
   hold_filter_row: (c, x) => {
     listFilter.holdFilterRow(c, a(x, 'list'), a(x, 'row'))
   },

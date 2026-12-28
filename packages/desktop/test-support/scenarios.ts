@@ -477,9 +477,16 @@ const MANY_ROWS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check: Ch
       addPropertyValue(ctx, { id: fieldRowId(first, mode), blockId: first, propertyId: mode }, 'row', null)
       check('a value on the first')
       const set = setFieldOnBlocks(ctx, { propertyId: mode, blockIds: rows, value: 'sail', refBlockId: null })
-      check('a property set on the two that have it')
+      check('a property set on the three, the third gaining it')
       undoSetFieldOnBlocks(ctx, set)
       check('the property set undone')
+      const request = { propertyId: null, make: 'Berth', blockIds: rows, value: 'aft', refBlockId: null }
+      const made = setFieldOnBlocks(ctx, request)
+      check('a property made on the three')
+      undoSetFieldOnBlocks(ctx, made)
+      check('the made property undone')
+      setFieldOnBlocks(ctx, { ...request, propertyId: made.propertyId })
+      check('the made property redone')
     },
   ],
   [
@@ -979,8 +986,6 @@ const VALUE_PLACED: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check:
     },
   ],
 ]
-
-export { SHARED_SCENARIOS, withSharing } from './shared-scenarios.js'
 
 /** The writer's cases, then the gaps' and the many-row calls'. */
 export const SCENARIOS = [

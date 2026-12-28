@@ -6,10 +6,11 @@
 
 import { contentKind, FORMULA_KIND, isLongWriteCancelled, restoredOwnLists, textOpLabels, withFillTokens, type BlockWithPlacement, type OutlineEdit, type OutlineEditAnswer, type OutlineOp } from '@aleph/shared'
 import type { EditLanding } from '../contexts/DataVersion.js'
-import { bridgeEditRows, bridgeLandEdit, bridgeSettleEdit } from './data-version-bridge.js'
+import { bridgeEditRows, bridgeLandEdit, bridgeSettleEdit, bridgeShownList } from './data-version-bridge.js'
 import { historyStore } from './history/history-store.js'
 import type { Command, ReplayExtras } from './history/types.js'
 import { rawLocalDataService } from './local-data-service.js'
+import { heldRows } from './held-rows.js'
 import { ringRowBell } from '../lib/row-bell.js'
 import { toastSharedLock } from '../lib/shared-lock.js'
 import { drawnAhead, drawnCommand } from './drawn-edits.js'
@@ -57,6 +58,13 @@ function storedText(row: BlockWithPlacement, typed: string): string {
   return row.block.kind === FORMULA_KIND ? keptFormula(typed) : typed
 }
 
+/** The value of the group the rows it makes stand in, given them in the same step (#2153). */
+function groupOps({ edit, hold, overrides, lists }: AtKey): OutlineOp[] {
+  if (hold === undefined) return []
+  const shownOf = (key: string) => bridgeShownList(key) ?? overrides?.get(key) ?? lists?.get(key)
+  return heldRows.plannedFor(hold, edit.ops, shownOf).taken.map((request) => ({ kind: 'field', request }))
+}
+
 /**
  * Make a gesture at its key. False when no list on screen shows what it
  * changes: the caller goes the main process's way.
@@ -67,7 +75,7 @@ export function editAtKey(made: AtKey): boolean {
   // A gesture on a row a day draws from no block makes its copy first (`drawn-edits.ts`).
   const ahead = drawnAhead(made.edit.ops)
   if (ahead !== null) made = { ...made, edit: { ops: [...ahead.ops, ...made.edit.ops] }, rows: new Map([...ahead.rows, ...(made.rows ?? [])]) }
-  const edit = withFillTokens(made.edit, () => crypto.randomUUID())
+  const edit = withFillTokens({ ops: [...made.edit.ops, ...groupOps(made)] }, () => crypto.randomUUID())
   const seq = bridgeLandEdit(edit.ops, made.lists, { ...made, ...(made.rows !== undefined ? { made: made.rows } : {}) })
   if (seq === null) return false
   const step = historyStore.recordStep(made.label, edit.ops.map(commandOf), made.primaryBlockId, made.caretBefore)
@@ -99,6 +107,7 @@ export function editAtKey(made: AtKey): boolean {
       if (command?.kind === 'updateBlock') command.labels = [...(command.labels ?? []), ...textOpLabels(receipt)]
       if (receipt === null) return
       if (command?.kind === 'setTaskState' && 'fields' in receipt && receipt.fields.length > 0) command.fields = receipt.fields
+      if (command?.kind === 'setFieldOnBlocks' && 'rows' in receipt) command.receipt = receipt
       if (command?.kind === 'convertToClone' && 'placement' in receipt) command.removed = receipt
     })
   }, () => {
@@ -222,6 +231,9 @@ function commandOf(op: OutlineOp): Command {
       }
     case 'drawn':
       return drawnCommand(op)
+    case 'field':
+      // What it changed comes with the main process's answer.
+      return { kind: 'setFieldOnBlocks', request: op.request, receipt: { propertyId: op.request.propertyId, asked: 0, rows: [], madeProperty: false } }
     case 'unwrap':
       return {
         kind: 'convertToClone',

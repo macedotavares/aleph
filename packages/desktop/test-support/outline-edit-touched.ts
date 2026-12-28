@@ -30,6 +30,10 @@ export function touchedBy(edit: OutlineEdit): { placements: Set<string>; blocks:
       for (const m of op.made) placements.add(m.placementId)
       continue
     }
+    if (op.kind === 'field') {
+      for (const id of op.request.blockIds) blocks.add(id)
+      continue
+    }
     if (op.kind === 'text' || op.kind === 'note' || op.kind === 'task') blocks.add(op.blockId)
     else placements.add(op.kind === 'unwrap' ? op.newPlacementId : op.placementId)
     if (op.kind === 'move') moved.add(op.placementId)

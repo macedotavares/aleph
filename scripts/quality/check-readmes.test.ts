@@ -139,7 +139,9 @@ describe('rulesFrom', () => {
   })
 })
 
-describe('the command', () => {
+// why: a case starts the command up to five times, about 0.6 s each on the Mac; one passed vitest's
+// 5 s in a full run under load (2026-12-28), so each gets 30 s, as hooks.test.ts gives its commands
+describe('the command', { timeout: 30_000 }, () => {
   const dirs: string[] = []
   afterAll(() => {
     for (const d of dirs) rmSync(d, { recursive: true, force: true })

@@ -4,13 +4,13 @@ import { useCallback, useLayoutEffect, useRef } from 'react'
 import { serializeEditorDOM, setEditorContent } from '../../lib/editor-dom.js'
 import {
   OPTIONS_KIND,
-  generateKeyBetween,
   newBlockId,
   splitEdit,
   linesEdit,
   pastedOrigins,
   configSplitEdit,
   configSplitRefused,
+  listKey,
   slotEdit,
   type Split,
   now,
@@ -19,6 +19,8 @@ import { madeUnderKnown } from '../../lib/child-tags.js'
 import { editAtKey } from '../../services/outline-edit.js'
 import { historyStore, recordSetTaskState } from '../../services/history/index.js'
 import { localDataService } from '../../services/local-data-service.js'
+import { inFile, madeBeside, plainRow } from '../../lib/file-order.js'
+import { createRowAt } from '../../lib/new-row.js'
 import { holdEnterTyping } from '../../lib/enter-hold.js'
 import { useRowsClipboard } from '../../hooks/useRowsClipboard.js'
 import { contentToVisibleText, joinContent, textToContent } from '../../lib/render-links.js'
@@ -29,13 +31,13 @@ import type { useRowShape } from './useRowShape'
 import type { useRowStructure } from './useRowStructure'
 
 export function useRowEnter(props: OutlineItemProps, fromShape: ReturnType<typeof useRowShape>, fromStructure: ReturnType<typeof useRowStructure>) {
-  const { item, parentBlockId, selfIndex, siblings } = props
+  const { item, parentBlockId, siblings } = props
   const { atKeyRow, atLibraryTop, configRow, divRef, effectiveCollapseKey, hasSettingsRows, isProcessing, isTagBlock, listDress, ringBell, taskState } =
     fromShape
   // The open tab's heading makes its first row, open or empty: a row after it would be another tab, out of sight (docs/plans/page-layouts.md).
   const headsTab = listDress === 'tab'
   const ctx = useOutlinerContext()
-  const { bump, children, collapsed, ensureExpanded, hasChildren, heldList, hiddenIn, isCollapsedKey, shownList, slotKind, storedChildren } = fromStructure
+  const { bump, children, collapsed, ensureExpanded, hasChildren, heldList, hiddenIn, isCollapsedKey, shownList, slotKind } = fromStructure
 
   // Enter mid-text holds the row's tail (`holdSplitTail`) until the new row
   // is in a list this row renders, its siblings or its children, and cuts
@@ -121,12 +123,7 @@ export function useRowEnter(props: OutlineItemProps, fromShape: ReturnType<typeo
           await historyStore.batch(
             'enter-split',
             async () => {
-              const created = await localDataService.createBlock(
-                '',
-                null,
-                item.block.id,
-                generateKeyBetween(null, storedChildren[0]?.placement.position ?? null),
-              )
+              const created = await createRowAt(item.block.id, { end: 'first' })
               made = created.block.id
             },
             item.block.id,
@@ -165,17 +162,17 @@ export function useRowEnter(props: OutlineItemProps, fromShape: ReturnType<typeo
         if (under !== null && takes !== undefined && (takes === null || takes.facts.children === 0 || isCollapsedKey(madePlacementId))) {
           const at = now()
           const madeId = newBlockId(at)
+          const own = where === 'first' ? shownList(item.block.id) : undefined
           const split: Split = {
-            row: { ...item, placement },
-            list: siblings,
-            children: where === 'first' ? (shownList(item.block.id) ?? null) : null,
+            row: plainRow({ ...item, placement }),
+            list: inFile(siblings, hiddenIn(listKey(parentBlockId)), parentBlockId),
+            children: own === undefined ? null : inFile(own, hiddenIn(item.block.id), item.block.id),
             head,
             tail,
             before: divRef.current ? serializeEditorDOM(divRef.current) : item.block.content,
             where,
             made: { blockId: madeId, placementId: madePlacementId, at },
             task: taskState !== null ? 'todo' : null,
-            hidden: hiddenIn,
             under: takes,
           }
           const made = configRow === null ? splitEdit(split) : configSplitEdit(configRow, split)
@@ -183,7 +180,12 @@ export function useRowEnter(props: OutlineItemProps, fromShape: ReturnType<typeo
           // it at once, with no fade (lib/row-presence.ts).
           if (
             made !== null &&
-            editAtKey({ label: 'enter-split', ...made, primaryBlockId: item.block.id, ...(tail !== '' && where !== 'above' ? { still: [madeId] } : {}) })
+            editAtKey({
+              label: 'enter-split',
+              ...madeBeside(made, under, where === 'first' ? { end: 'first' } : where === 'after' ? { after: item.block.id } : { before: item.block.id }, own),
+              primaryBlockId: item.block.id,
+              ...(tail !== '' && where !== 'above' ? { still: [madeId] } : {}),
+            })
           ) {
             // The row keeps its tail until the list shows the new row, and
             // drops it in that commit (the layout effect below).
@@ -208,15 +210,7 @@ export function useRowEnter(props: OutlineItemProps, fromShape: ReturnType<typeo
             // of the unchanged row with no visible indication that a new
             // row appeared above.
             if (head === '' && !opts.below && !headsTab) {
-              const prevSibling = siblings[selfIndex - 1]
-              const created = await localDataService.createBlock(
-                '',
-                null,
-                parentBlockId,
-                generateKeyBetween(prevSibling?.placement.position ?? null, placement.position),
-                // The window may hold this row without its previous sibling (backlog #1945).
-                prevSibling === undefined ? { before: placement.position } : undefined,
-              )
+              const created = await createRowAt(parentBlockId, { before: placement })
               await carryTask(created.block.id)
               // A selection from the start was cut out: the row keeps its tail.
               if (cutsStart) {
@@ -237,20 +231,10 @@ export function useRowEnter(props: OutlineItemProps, fromShape: ReturnType<typeo
             if ((hasChildren || headsTab) && !collapsed) {
               // Block has visible children, or heads the open tab. Insert as the new first child so the
               // cursor lands on the row immediately below the current block.
-              const firstChildPos = children[0]?.placement.position ?? null
-              newItem = await localDataService.createBlock(tail, null, item.block.id, generateKeyBetween(null, firstChildPos))
+              newItem = await createRowAt(item.block.id, { end: 'first' }, tail)
             } else {
               // No visible children — create as sibling after this block.
-              // The window may hold this row without its next sibling: the main
-              // process then picks the key between the two (backlog #1945).
-              const nextSibling = siblings[selfIndex + 1]
-              newItem = await localDataService.createBlock(
-                tail,
-                null,
-                parentBlockId,
-                generateKeyBetween(placement.position, nextSibling?.placement.position ?? null),
-                nextSibling === undefined ? { after: placement.position } : undefined,
-              )
+              newItem = await createRowAt(parentBlockId, { after: placement }, tail)
             }
             await carryTask(newItem.block.id)
             // The row keeps its tail until the list shows the new row, and
@@ -274,17 +258,14 @@ export function useRowEnter(props: OutlineItemProps, fromShape: ReturnType<typeo
       hasChildren,
       headsTab,
       collapsed,
-      children,
       parentBlockId,
       ctx,
       bump,
       siblings,
-      selfIndex,
       taskState,
       isTagBlock,
       hasSettingsRows,
       slotKind,
-      storedChildren,
       ensureExpanded,
       effectiveCollapseKey,
       item,
@@ -372,14 +353,13 @@ export function useRowEnter(props: OutlineItemProps, fromShape: ReturnType<typeo
         const at = now()
         for (const m of ids) m.blockId = newBlockId(at)
         const made = linesEdit({
-          row: { ...item, placement },
-          list: siblings,
+          row: plainRow({ ...item, placement }),
+          list: inFile(siblings, hiddenIn(listKey(parentBlockId)), parentBlockId),
           content: joinContent(head, textToContent(lines[0] ?? '', workspaceFormulaOptions())),
           before,
           contents,
           made: ids,
           at,
-          hidden: hiddenIn,
           under: takes,
           // Text from outside Aleph: a row it alone wrote is marked pasted (F6).
           pasted: { tail },
@@ -390,7 +370,12 @@ export function useRowEnter(props: OutlineItemProps, fromShape: ReturnType<typeo
         if (
           made !== null &&
           last?.kind === 'create' &&
-          editAtKey({ label: 'paste-multi-line', ...made, primaryBlockId: item.block.id, caretBefore: contentToVisibleText(head).length })
+          editAtKey({
+            label: 'paste-multi-line',
+            ...madeBeside(made, parentBlockId, { after: item.block.id }),
+            primaryBlockId: item.block.id,
+            caretBefore: contentToVisibleText(head).length,
+          })
         ) {
           // The caret goes to the end of the last row made.
           ctx.requestFocus(last.blockId)
@@ -421,27 +406,14 @@ export function useRowEnter(props: OutlineItemProps, fromShape: ReturnType<typeo
             const lastIdx = siblingContents.length - 1
             siblingContents[lastIdx] = joinContent(siblingContents[lastIdx] ?? '', tail)
 
-            // Walk monotonically through the position space — start between the
-            // current block and its next sibling, and after each insert pin the
-            // lower bound to the freshly-generated key so subsequent generations
-            // don't collide.
-            const nextSibling = siblings[selfIndex + 1]
-            const upperBound = nextSibling?.placement.position ?? null
-            let lowerBound: string = placement.position
-            let lastNewItemId: string | null = null
+            // Each line's row right after the one before it.
+            let above = placement
             for (const [i, lineContent] of siblingContents.entries()) {
-              const pos = generateKeyBetween(lowerBound, upperBound)
-              // No next sibling in the window: the main process picks each key between the
-              // row made before and the real next sibling (backlog #1945).
-              const created = await localDataService.createBlock(lineContent, null, parentBlockId, pos, {
-                ...(marks.made[i] === true ? { origin: 'pasted' } : {}),
-                ...(nextSibling === undefined ? { after: lowerBound } : {}),
-              })
-              lastNewItemId = created.block.id
-              lowerBound = created.placement.position
+              const created = await createRowAt(parentBlockId, { after: above }, lineContent, marks.made[i] === true ? 'pasted' : undefined)
+              above = created.placement
             }
 
-            if (lastNewItemId) ctx.requestFocus(lastNewItemId)
+            ctx.requestFocus(above.blockId)
             bump()
           },
           item.block.id,
@@ -451,7 +423,7 @@ export function useRowEnter(props: OutlineItemProps, fromShape: ReturnType<typeo
         isProcessing.current = false
       }
     },
-    [item, parentBlockId, ctx, bump, siblings, selfIndex, atKeyRow, ringBell, isCollapsedKey, isProcessing, atLibraryTop, hiddenIn],
+    [item, parentBlockId, ctx, bump, siblings, atKeyRow, ringBell, isCollapsedKey, isProcessing, atLibraryTop, hiddenIn],
   )
 
   return { applyPendingCut, handleDuplicate, handleEnter, handleMultiLinePaste, handleRowsPaste }

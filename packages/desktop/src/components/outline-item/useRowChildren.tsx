@@ -4,7 +4,7 @@ import { countTasks } from '../../lib/task.js'
 import { firstRunOf } from '../../lib/held-list.js'
 import { entryRowKeys, viewEntries } from '../../lib/view-rows.js'
 import { useOwnRowsArrive } from '../../lib/definition-rows.js'
-import { useCallback, useMemo, type ComponentType } from 'react'
+import { useMemo, type ComponentType } from 'react'
 import { ShowMoreRows } from '../ShowMoreRows.js'
 import { FormulaListRows } from '../FormulaListRows.js'
 import { LIST_FIRST_WINDOW, FIELDS_KIND, type Block, type BlockWithPlacement, numberRule, type TagContainerKind } from '@aleph/shared'
@@ -18,7 +18,6 @@ import { NO_KEYS, addFieldKey } from './row-shared'
 import { documentRowClasses, rowDocument } from '../../contexts/DocumentLayoutContext.js'
 import { useNodeTabs } from '../../hooks/useNodeTabs.js'
 import type { ListDress } from '../../contexts/ListLayoutContext.js'
-import { listEnd } from '../../hooks/useChildren.js'
 import { listNumbers } from '../../lib/row-number.js'
 
 /** `Row`: the row primitive itself, for the rows a formula's list draws under this one; imported here, it would close a cycle of imports. */
@@ -53,7 +52,7 @@ export function useRowChildren(
   // The children as the view lays them out (V1), and their keys in that order for the visible-rows model.
   const listedChildren = ownRows.listed
   // As tabs (docs/plans/page-layouts.md) only the chosen child is drawn and held; its siblings stay the whole list.
-  const { layout: childListLayout, entries, tabs } = useRowTabs(item.block, listedChildren, fromStructure, !isSearchKind && !readOnly)
+  const { layout: childListLayout, entries, tabs } = useRowTabs(item.block, listedChildren, !isSearchKind && !readOnly)
   const moreKey = `stop:more:${item.block.id}`
   // A list held as its first rows and a run at its end (a Tab into it,
   // EA10, §4): the press for the rows between stands between them. Counted
@@ -182,18 +181,9 @@ function itemClassOf(dayHeading: boolean, doc: string | null, dress: ListDress |
   return classes.length === 0 ? undefined : classes.join(' ')
 }
 
-/** A row's tabs, when its view lays its children out so: + Add tab makes a row at its list's end, read when held in part. */
-function useRowTabs(
-  block: Block,
-  listed: BlockWithPlacement[],
-  { moreChildren, childrenHeld, storedChildren }: ReturnType<typeof useRowStructure>,
-  canAdd: boolean,
-) {
-  const lastPosition = useCallback(
-    () => (moreChildren > 0 ? listEnd(block.id, childrenHeld) : (storedChildren[storedChildren.length - 1]?.placement.position ?? null)),
-    [moreChildren, block.id, childrenHeld, storedChildren],
-  )
-  const { layout, chosen, tabs } = useNodeTabs(block, block.id, listed, lastPosition, canAdd)
+/** A row's tabs, when its view lays its children out so: + Add tab makes a row at its list's end. */
+function useRowTabs(block: Block, listed: BlockWithPlacement[], canAdd: boolean) {
+  const { layout, chosen, tabs } = useNodeTabs(block, block.id, listed, canAdd)
   const all = viewEntries(listed)
   return { layout, tabs, entries: tabs === null ? all : all.filter((e) => e.kind === 'row' && e.item === chosen) }
 }
