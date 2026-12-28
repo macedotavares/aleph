@@ -218,13 +218,20 @@ class RemoteReading implements RemoteService {
     return now - Math.max(readAt, this.askedAt.get(keyOf(reference)) ?? -Infinity) < CHECK_AGAIN_MS
   }
 
-  /** Reads the node's own block when it has its turn, and tells the windows of a change. Null when the read was dropped. */
-  private read(db: Db, reference: RemoteReference, domain: string): Promise<true | null> {
+  /**
+   * Reads the node's own block when it has its turn, and tells the windows of a
+   * change. With `tree`, a node whose rows were read before has them read again
+   * too, since a row its author changed changes nothing in the node's own block.
+   * Null when the read was dropped.
+   */
+  private read(db: Db, reference: RemoteReference, domain: string, tree = false): Promise<true | null> {
     const now = this.o.now()
     this.asked(reference, now)
     const before = shownOf(headOf(db, reference))
     return this.turns.run(keyOf(reference), domain, async () => {
       const read = await readHead(db, reference, this.reader)
+      if (tree && read.state === 'shown' && nodeOf(db, reference.author, reference.id)?.treeReadAt != null)
+        await readUnder(db, reference, reference.id, this.reader)
       this.failedAt(domain, read.state)
       this.tellIfChanged(db, reference, before)
       return true as const
@@ -277,7 +284,7 @@ class RemoteReading implements RemoteService {
     // A read that brought nothing is no read, so the instance's quiet time answers for it.
     if (shown.state !== 'unreachable' && this.readLately(db, reference, now)) return { head: shown, outcome: 'again' }
     const before = contentOf(db, reference)
-    const ran = this.quiet(domain) ? null : await this.read(db, reference, domain)
+    const ran = this.quiet(domain) ? null : await this.read(db, reference, domain, true)
     // The service may have closed while the read waited.
     if (this.stopped()) return refused
     const head = headOf(db, reference)
@@ -286,7 +293,10 @@ class RemoteReading implements RemoteService {
     // Every other state a read leaves draws a line under the row.
     if (head.state !== 'shown') return { head, outcome: 'failed' }
     // What the author changed. A node never read before has no copy for the read to differ from.
-    return { head, outcome: shown.readAt === null || contentOf(db, reference) === before ? 'same' : 'changed' }
+    const changed = shown.readAt !== null && contentOf(db, reference) !== before
+    // A row under the node changes nothing its head shows, so the read told the windows nothing: they are told here, and ask its rows again.
+    if (changed && shownOf(head) === shownOf(shown)) this.o.changed(reference)
+    return { head, outcome: changed ? 'changed' : 'same' }
   }
 
   async under(reference: RemoteReference, parentId: string, from: number): Promise<RemoteUnder> {
@@ -311,7 +321,9 @@ class RemoteReading implements RemoteService {
     }
     if (this.stopped()) return NONE
     found ??= { ...underOf(db, reference, parentId), over: this.lastOver.get(key) ?? 'none' }
-    return { ...found, rows: found.rows.slice(from, from + UNDER_PAGE) }
+    // Past a limit, the rows this look holds are all it can show, so they count as the whole list and its last page ends it.
+    const total = found.over === 'none' ? found.total : Math.min(found.total, found.rows.length)
+    return { ...found, total, rows: found.rows.slice(from, from + UNDER_PAGE) }
   }
 
   allow(domain: string, yes: boolean): RemoteView {

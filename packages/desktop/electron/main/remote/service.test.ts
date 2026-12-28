@@ -7,7 +7,16 @@
 import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { AT_ONCE_ALL, AT_ONCE_INSTANCE, CHECK_AGAIN_MS, FRESH_MS, QUIET_AFTER_FAILURE_MS, UNDER_PAGE, type RemoteReference } from '@aleph/shared'
+import {
+  AT_ONCE_ALL,
+  AT_ONCE_INSTANCE,
+  CHECK_AGAIN_MS,
+  FRESH_MS,
+  QUIET_AFTER_FAILURE_MS,
+  TREE_READ_MOST,
+  UNDER_PAGE,
+  type RemoteReference,
+} from '@aleph/shared'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { startProxiedInstance, type ProxyInstance } from '../../../test-support/proxy-instance.js'
 import { BOOKS, LIST, NOTES } from '../../../test-support/reading-list.js'
@@ -228,6 +237,21 @@ describe('"Check for changes"', () => {
     expect(changed).toEqual([book])
   })
 
+  it('reads the rows under a node opened before, so a book renamed under it says the node changed, telling the windows', async () => {
+    const list = reference(LIST)
+    const remote = service(yesTo(front.domain))
+    remote.head(list)
+    await remote.idle()
+    await remote.under(list, LIST, 0)
+    clock += CHECK_AGAIN_MS
+    await ana.rename(BOOKS[4] ?? '', 'Paper Harbours, read twice')
+    changed.length = 0
+
+    expect(await remote.check(list)).toMatchObject({ outcome: 'changed', head: { state: 'shown', name: 'Reading list' } })
+    expect(changed).toEqual([list])
+    expect((await remote.under(list, LIST, 0)).rows.map((row) => row.content)).toContain('Paper Harbours, read twice')
+  })
+
   it('says nothing changed when an instance that stopped answering is back with the same node, and that it changed when a book was renamed', async () => {
     const same = reference(BOOKS[8] ?? '')
     const renamed = reference(BOOKS[9] ?? '')
@@ -343,10 +367,23 @@ describe('the rows under a node', () => {
     const next = await remote.under(wide, wide.id, UNDER_PAGE)
 
     expect(page.rows).toHaveLength(UNDER_PAGE)
-    expect(page.total).toBe(1_200)
     expect(next.rows).toHaveLength(UNDER_PAGE)
     expect(next.rows[0]?.id).not.toBe(page.rows[0]?.id)
     // The second ask found the rows kept by the first, and asked the instance nothing.
     expect(front.counts.get(`/v1/blocks/${marlow.author}/${wide.id}/tree`)).toBe(1)
+  }, 30_000)
+
+  it('counts the rows a cut read holds as the whole list, so the last page ends it with its line', async () => {
+    const remote = service(yesTo(front.domain))
+    const wide = reference(marlow.nodes.wide, front.domain, marlow.author)
+
+    const page = await remote.under(wide, wide.id, 0)
+    expect(page.over).toBe('answer')
+    // The node and the rows under it fill one read, short of the 1,200 the node lists.
+    expect(page.total).toBeLessThan(TREE_READ_MOST)
+    expect(page.total).toBeGreaterThan(TREE_READ_MOST - UNDER_PAGE)
+    const last = await remote.under(wide, wide.id, TREE_READ_MOST - UNDER_PAGE)
+    expect(last).toMatchObject({ total: page.total, over: 'answer' })
+    expect(last.rows).toHaveLength(page.total - (TREE_READ_MOST - UNDER_PAGE))
   }, 30_000)
 })
