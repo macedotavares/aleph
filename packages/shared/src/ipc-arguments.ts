@@ -145,6 +145,38 @@ const sharingBytes = (value: unknown): string | null =>
 const sharingKey = (value: unknown, what: string): string | null => (isText(value) && /^[0-9a-f]{64}$/.test(value) ? null : `${what} is named by its key`)
 const sharingInvitation = (value: unknown): string | null => (isText(value) && /^[0-9a-f]{32}$/.test(value) ? null : 'An invitation is named by its id')
 
+const isKey = (value: unknown): boolean => sharingKey(value, '') === null
+const isNode = (value: unknown): boolean => sharedNodeId(value) === null
+
+const isRole = (value: unknown): boolean => value === 'edit' || value === 'view'
+const AUDIENCES: readonly unknown[] = ['people', 'link-view', 'link-edit', 'everyone']
+
+/** What each act of Network takes beside its name: a check for each part. */
+const NETWORK_PARTS: Readonly<Record<string, Readonly<Record<string, (value: unknown) => boolean>>>> = {
+  find: { typed: (typed) => isText(typed) && typed.length <= 300 },
+  accept: { room: isKey },
+  decline: { room: isKey },
+  block: { room: isKey },
+  follow: { person: isKey, on: (on) => typeof on === 'boolean' },
+  audience: { node: isNode, audience: (audience) => AUDIENCES.includes(audience) },
+  share: { node: isNode, person: isKey, role: isRole },
+  role: { node: isNode, person: isKey, role: isRole },
+  remove: { node: isNode, person: isKey },
+  place: { node: isNode, under: (under) => under === '' || isNode(under) },
+  link: { node: isNode },
+  stop: { node: isNode },
+  leave: { node: isNode },
+  forget: { node: isNode },
+}
+
+/** Whether `value` is a `NetworkAction` with every part of its own right shape. */
+function isNetworkAction(value: unknown): boolean {
+  if (typeof value !== 'object' || value === null) return false
+  const action = value as Record<string, unknown>
+  const parts = isText(action['do']) && Object.hasOwn(NETWORK_PARTS, action['do']) ? NETWORK_PARTS[action['do']] : undefined
+  return parts !== undefined && Object.entries(parts).every(([name, check]) => check(action[name]))
+}
+
 /** The app-level channels, their arguments in the order the bridge sends them. */
 const APP_CHANNELS: Record<string, Check> = {
   'aleph:open_workspace_dir': ([dir]) => absolutePath(dir, 'A workspace'),
@@ -210,6 +242,7 @@ const APP_CHANNELS: Record<string, Check> = {
     identityDevice(device) ?? resignChoice(choice) ?? (typeof anyway === 'boolean' ? null : 'Whether to go on is yes or no'),
   'sharing:profile': noArguments,
   'sharing:set-name': ([name]) => (isText(name) && name.length <= SHARING_NAME_LIMIT ? null : 'A name must be text of a sensible length'),
+  'sharing:network': ([action]) => (isNetworkAction(action) ? null : 'That is nothing the network does'),
   'sharing:share': ([node]) => sharedNodeId(node),
   'sharing:invite': ([node]) => sharedNodeId(node),
   'sharing:cancel-invite': ([node, invitation]) => sharedNodeId(node) ?? sharingInvitation(invitation),

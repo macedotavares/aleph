@@ -13,6 +13,7 @@
 import {
   joinAnswerCard,
   makeJoinRequest,
+  makeMemberLeave,
   makeProfile,
   makeRelayHello,
   makeWrap,
@@ -29,6 +30,7 @@ import type {
   DeviceRemoval,
   JoinAnswer,
   JoinRequest,
+  MemberLeave,
   KeyWrap,
   OwnerWrap,
   PublicKeyHex,
@@ -78,6 +80,8 @@ export interface Actor {
   hello(input: { challenge: string; relay: string }): Promise<RelayHello>
   /** A request to join by an invitation, with the person's card sealed for the owner (D32). */
   joinRequest(input: { link: Invitation; card: SignedProfile; at: number }): Promise<JoinRequest>
+  /** This person's own leave of a room, signed by this device (D24). */
+  leave(input: { room: PublicKeyHex; at: number }): Promise<MemberLeave>
   /** The owner's card an answer to this device's request carries, opened with this device's key; null when it holds none that opens and checks. */
   answerCard(answer: JoinAnswer): Promise<SignedProfile | null>
   /** The person's profile card, null before they gave a name. */
@@ -150,6 +154,7 @@ export async function actorOf(ctx: Context): Promise<Actor | null> {
     wrap: (input) => withDevice((seed) => makeWrap(input, seed, proof)),
     hello: (input) => withDevice((seed) => makeRelayHello(input, seed, proof)),
     joinRequest: (input) => withDevice((seed) => makeJoinRequest(input, seed, proof)),
+    leave: (input) => withDevice((seed) => makeMemberLeave(input, seed, proof)),
     answerCard: (answer) => withDevice((seed) => joinAnswerCard(answer, seed)),
     card: () => cardOf(ctx, person),
     async setName(name) {

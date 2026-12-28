@@ -1,0 +1,74 @@
+// The words of the Share window and of Network (docs/plans/network.md), in
+// one place. They are a prototype's: the copy pass writes the finished ones.
+
+import type { NetworkFailure, NetworkPerson, NodeAudience, PublishPlan, SharedNodeDetails } from '@aleph/shared'
+
+export const PEOPLE = 'People'
+export const EVERYONE_ELSE = 'Everyone else'
+export const HANDLE_PLACEHOLDER = '@handle, or @handle@instance'
+export const HANDLE_LABEL = 'Share with'
+
+export const ROLE_WORDS = { edit: 'Can edit', view: 'Can view' } as const
+
+export const AUDIENCES: ReadonlyArray<{ id: NodeAudience; label: string; means: string }> = [
+  { id: 'people', label: 'No one', means: 'Only the people you name can open it.' },
+  { id: 'link-view', label: 'Anyone with the link can view', means: 'Whoever has the link can read it.' },
+  { id: 'link-edit', label: 'Anyone with the link can edit', means: 'Whoever has the link can read it and write in it, and can pass the link on.' },
+  { id: 'everyone', label: 'Everyone can view', means: 'It has a public page, and people who follow you see it.' },
+]
+
+/** Who else can open a node, as anyone in it is told. */
+export const openTo = (audience: NodeAudience): string =>
+  audience === 'people'
+    ? 'Only the people here can open it.'
+    : audience === 'everyone'
+      ? 'It is public: everyone can read what its owner released.'
+      : audience === 'link-edit'
+        ? 'Anyone with its link can open it and write in it.'
+        : 'Anyone with its link can read it.'
+
+/** A person's full handle, `@bob@pub.example`, or null before their instance named one. */
+export const fullHandle = ({ handle, domain }: Pick<NetworkPerson, 'handle' | 'domain'>): string | null =>
+  handle === null ? null : `@${handle}@${domain ?? ''}`
+
+export const personName = (person: Pick<NetworkPerson, 'name' | 'handle' | 'domain'>): string => person.name ?? fullHandle(person) ?? 'Someone without a name'
+
+export const failureWords = (reason: NetworkFailure): string =>
+  ({
+    'bad-handle': 'That isn’t a handle. Type it as @name, or @name@instance.',
+    nobody: 'Nobody has that handle. Check how it’s spelled.',
+    yourself: 'That’s you.',
+    unreachable: 'Aleph can’t reach that person’s instance. Try again in a moment.',
+    off: 'Sharing is off on this computer.',
+    'no-account': 'Claim a handle first, in Settings › Publishing.',
+    'not-found': 'This node is no longer here.',
+    'not-owner': 'Only its owner can do that.',
+    failed: 'That didn’t work. Try again.',
+  })[reason]
+
+const nodes = (n: number): string => `${n.toLocaleString('en')} ${n === 1 ? 'node' : 'nodes'}`
+
+/** What readers have of a public node, against what it reads now. */
+export function releaseWords(plan: PublishPlan): string {
+  if (plan.state === 'new') return `${nodes(plan.nodes)} will be public.`
+  if (plan.state !== 'changed') return 'Readers have your latest version.'
+  const parts = [
+    plan.fresh > 0 && `${String(plan.fresh)} new`,
+    plan.changed > 0 && `${String(plan.changed)} changed`,
+    plan.gone > 0 && `${String(plan.gone)} gone`,
+  ]
+  return `Since readers got it: ${parts.filter((part) => part !== false).join(', ') || 'small changes'}.`
+}
+
+/** A node's line in By me: who has it. */
+export function audienceLine(node: SharedNodeDetails): string {
+  const others = node.members.filter((member) => member.person !== node.you)
+  const named =
+    others.length === 0
+      ? null
+      : others.length < 3
+        ? others.map((member) => member.name ?? member.handle ?? 'someone').join(' and ')
+        : `${String(others.length)} people`
+  const wider = node.audience === 'people' ? null : (AUDIENCES.find((audience) => audience.id === node.audience)?.label ?? null)
+  return [named, wider?.toLowerCase()].filter((part) => part != null).join(' · ')
+}

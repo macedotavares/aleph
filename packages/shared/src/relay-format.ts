@@ -313,6 +313,10 @@ const SERVER: Readonly<Record<string, Rules>> = {
   'owner-wrap': (m, _at, out) => {
     ownerWrapProblems(m['wrap'], m['room'], out)
   },
+  granted: (m, _at, out) => {
+    key(m['owner'], 'owner', out)
+    if (typeof m['node'] !== 'string') out.push('node is not a string')
+  },
   'needs-wrap': (m, _at, out) => {
     count(m['epoch'], 'epoch', out)
     const devices = m['devices']

@@ -52,6 +52,8 @@ export interface KeptInvitation {
   /** The person whose request it answered, once used. */
   used_by?: PublicKeyHex
   cancelled?: true
+  /** The node's one link: it answers whoever has it while the audience says so, with no end (docs/plans/network.md, section 4). */
+  link?: true
 }
 
 /** What `state.json` holds. */
@@ -92,6 +94,14 @@ export interface NodeState {
    * index to tell which side of that write a stop fell on.
    */
   stage: 'sharing' | 'joining' | 'open'
+  /** Someone this person doesn't know shared it: it waits in Requests, its rows not in the index, until they accept it. */
+  waiting?: true
+  /** The owner named this person a member at some point: only then does a roster without them mean the node ended. */
+  member?: true
+  /** Who came in by the node's link, on the owner's computer. */
+  byLink?: PublicKeyHex[]
+  /** When its owner stopped sharing it with this person, or they left it: what is here no longer changes. */
+  ended?: string
 }
 
 /** A request to join that waits for its owner's answer (D32). The request is what the relay was sent, and holds no secret. */

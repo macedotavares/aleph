@@ -99,8 +99,11 @@ function roomStatements(db: DatabaseSync) {
   const read = db.prepare('SELECT room, owner, node, controls, records, knocks, bytes FROM rooms WHERE room = ?')
   const ownedBy = db.prepare('SELECT count(*) AS rooms FROM rooms WHERE owner = ?')
   const add = db.prepare('INSERT INTO rooms (room, owner, node, opened_at) VALUES (?, ?, ?, ?)')
+  const wrappedFor = db.prepare("SELECT DISTINCT room FROM wraps WHERE recipient = ? AND kind = 'person' ORDER BY room")
   return {
     room: (room: string) => read.get(room) as RoomRow | undefined,
+    /** The rooms that hold a wrap for `person`'s key: every room they were ever named in. */
+    roomsWrappedFor: (person: string) => (rowsOf(wrappedFor, person) as Array<{ room: string }>).map((row) => row.room),
     roomsOf: (owner: string) => Number(ownedBy.get(owner)?.['rooms']),
     addRoom(room: string, owner: string, node: string, at: string): void {
       add.run(room, owner, node, at)

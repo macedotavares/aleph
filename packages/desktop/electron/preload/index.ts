@@ -461,6 +461,7 @@ const api = {
   sharingAwaited: (): Promise<unknown> => ipcRenderer.invoke('sharing:awaited'),
   sharingReach: (): Promise<unknown> => ipcRenderer.invoke('sharing:reach'),
   sharingUnreach: (): Promise<unknown> => ipcRenderer.invoke('sharing:unreach'),
+  sharingNetwork: (action: unknown): Promise<unknown> => ipcRenderer.invoke('sharing:network', action),
   sharingShare: (nodeId: string): Promise<unknown> => ipcRenderer.invoke('sharing:share', nodeId),
   sharingInvite: (nodeId: string): Promise<unknown> => ipcRenderer.invoke('sharing:invite', nodeId),
   sharingCancelInvite: (nodeId: string, invitation: string): Promise<unknown> => ipcRenderer.invoke('sharing:cancel-invite', nodeId, invitation),

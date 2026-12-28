@@ -59,6 +59,10 @@ function details(over: Partial<SharedNodeDetails> = {}): SharedNodeDetails {
     keyed: true,
     invitations: [],
     unsent: 0,
+    title: 'Trip plan',
+    placed: true,
+    ended: false,
+    audience: 'people',
     ...over,
   }
 }
@@ -66,11 +70,11 @@ function details(over: Partial<SharedNodeDetails> = {}): SharedNodeDetails {
 /** A window's store, told the shared nodes as the main process tells it: at the window's load, and at each change. */
 function source(initial: SharedNodeDetails[]) {
   const store = new SharedNodesStore()
-  store.take({ nodes: initial, joins: [] })
+  store.take({ nodes: initial, joins: [], requests: [], people: [] })
   return {
     store,
     answer(next: SharedNodeDetails[]) {
-      store.take({ nodes: next, joins: [] })
+      store.take({ nodes: next, joins: [], requests: [], people: [] })
     },
   }
 }

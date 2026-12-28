@@ -23,6 +23,7 @@ import {
   markChanges,
   SHARED_BLOCKS,
   SHARED_LISTS,
+  SHARED_ABOUT,
   SHARED_MEMBERS,
   SHARED_TEXT,
   SHARED_TEXT_STYLES,
@@ -31,6 +32,7 @@ import {
   type BlockKind,
   type DocumentEntry,
   type LabelOf,
+  type NodeAudience,
   type PublicKeyHex,
   type SharedDeltaPiece,
   type SharedRowText,
@@ -310,6 +312,27 @@ export class SharedDocument {
     const map = this.doc.getMap(SHARED_MEMBERS)
     try {
       map.set(card.profile.author, valueOf(JSON.stringify(card)))
+    } finally {
+      map.free()
+    }
+    this.doc.commit()
+  }
+
+  /** Who can open the node beside the people named, as its owner wrote it for everyone in it to see. */
+  audience(): NodeAudience {
+    const map = this.doc.getMap(SHARED_ABOUT)
+    try {
+      const said = map.get('audience')
+      return said === 'link-view' || said === 'link-edit' || said === 'everyone' ? said : 'people'
+    } finally {
+      map.free()
+    }
+  }
+
+  setAudience(audience: NodeAudience): void {
+    const map = this.doc.getMap(SHARED_ABOUT)
+    try {
+      map.set('audience', audience)
     } finally {
       map.free()
     }

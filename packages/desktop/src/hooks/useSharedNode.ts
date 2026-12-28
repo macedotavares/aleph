@@ -64,7 +64,7 @@ const NO_NAME = 'Someone'
 function membersOf(details: SharedNodeDetails, people: SharedPeople | null): SharedMember[] {
   return details.members.map((member, index) => {
     const you = member.person === details.you
-    const name = people?.names.get(member.person) ?? ''
+    const name = people?.names.get(member.person) ?? member.name ?? ''
     return {
       person: member.person,
       name: name === '' ? NO_NAME : name,

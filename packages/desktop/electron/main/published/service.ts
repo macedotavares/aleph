@@ -150,7 +150,8 @@ export class PublishedService {
       const person = this.person()
       if (refused !== null || person === null) return no(refused ?? NO_IDENTITY, domain)
       const claimed = await this.accounts.claim(domain, handle, { identity: this.o.identity, person, at: this.o.clock() })
-      if (claimed.ok) this.tell()
+      // The name goes with the handle, so whoever types the handle sees whose it is.
+      if (claimed.ok) this.carryName()
       return claimed
     })
   }

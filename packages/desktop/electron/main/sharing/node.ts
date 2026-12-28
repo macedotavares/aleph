@@ -66,6 +66,8 @@ export interface NodeHost {
   duty: (node: LiveNode, event: RelayEvent) => Promise<void>
   /** A joined node's document holds its rows: they are made in the index (`join.ts`). */
   land: (node: LiveNode) => Promise<void>
+  /** The node ended here (`LiveNode.end`): one nobody placed goes. */
+  ended: (node: LiveNode) => void
   /** The jobs process's host, null where there is none: every node's work is then done here. */
   jobs: () => WorkspaceJobs | null
   /** The rows from which a node's whole-document work runs in the jobs process or in slices (`BIG_NODE_ROWS`, fewer in a test). */
@@ -194,10 +196,14 @@ export class LiveNode {
     return key === undefined ? null : { epoch: roster.epoch, key }
   }
 
+  client(): RelayClient {
+    return this.host.client(this.state.relay)
+  }
+
   /** Follows the room where the relay holds it, and sends what waits. */
   start(): void {
     const client = this.host.client(this.state.relay)
-    if (this.state.opened) client.follow(this.state.room, () => this.state.heard)
+    if (this.state.opened && this.state.ended === undefined) client.follow(this.state.room, () => this.state.heard)
     client.start()
     // What a quit or a crash left unsent counts as one change, from now.
     this.unsent.note(Object.keys(this.state.own), this.document.counters(), this.state.own)
@@ -213,8 +219,11 @@ export class LiveNode {
   private async take(event: RelayEvent): Promise<void> {
     if (event.type === 'control') await this.takeControl(event)
     else if (event.type === 'record') await this.takeRecord(event)
-    else if (event.type === 'error') this.host.note('relay', event.code)
-    else await this.host.duty(this, event)
+    else if (event.type === 'error') {
+      // A member the owner removed while this computer was away hears it as a refusal to follow.
+      if (event.code === 'not-allowed') this.end()
+      this.host.note('relay', event.code)
+    } else await this.host.duty(this, event)
   }
 
   private async takeControl(event: Extract<RelayEvent, { type: 'control' }>): Promise<void> {
@@ -262,12 +271,42 @@ export class LiveNode {
   settleRole(): void {
     const roster = this.roster()
     if (roster === null) return
-    const role: MemberRole = roleOf(roster, this.host.actor.person) ?? 'view'
+    const mine = roleOf(roster, this.host.actor.person)
+    const role: MemberRole = mine ?? 'view'
+    if (mine === null) {
+      if (this.state.member === true) this.end()
+    } else {
+      this.state.member = true
+      if (this.state.ended !== undefined) this.resume()
+    }
     if (this.state.role === role && this.state.owner === roster.owner) return
     this.state.role = role
     this.state.owner = roster.owner
     this.settleIndex()
     this.host.emit({ kind: 'changed' })
+  }
+
+  /** The owner stopped sharing the node with this person, or they left: it stays as it is, and is followed no more. */
+  end(): void {
+    const { state, host } = this
+    if (state.ended !== undefined || state.owner === host.actor.person) return
+    state.ended = new Date(host.clock()).toISOString()
+    state.role = 'view'
+    host.client(state.relay).unfollow(state.room)
+    this.save()
+    this.settleIndex()
+    host.emit({ kind: 'changed' })
+    host.ended(this)
+  }
+
+  /** The owner shares the node with this person once more: it is live again. */
+  resume(): void {
+    const { state, host } = this
+    if (state.ended === undefined) return
+    delete state.ended
+    this.save()
+    host.client(state.relay).follow(state.room, () => state.heard)
+    host.emit({ kind: 'changed' })
   }
 
   /**

@@ -40,6 +40,10 @@ function node(over: Partial<SharedNodeDetails> = {}): SharedNodeDetails {
     keyed: true,
     invitations: [],
     unsent: 0,
+    title: 'Trip plan',
+    placed: true,
+    ended: false,
+    audience: 'people',
     ...over,
   }
 }

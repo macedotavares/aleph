@@ -38,6 +38,7 @@ import { randomBytes } from 'node:crypto'
 import { checkJoinRequest, checkOwnerWrap, checkSignedProfile, makeJoinAnswer, makeMemberGrant, roleOf, verifyStatement } from '@aleph/identity'
 import {
   formatInviteLink,
+  formatNodeLink,
   type DeviceStatement,
   type JoinAnswerReason,
   type JoinCheck,
@@ -73,7 +74,12 @@ export const shownInvitation = (kept: KeptInvitation): SharedInvitation => ({
 /** The invitations of `node` that still work at `now`. */
 export function openInvitations(node: LiveNode, now: number): KeptInvitation[] {
   return node.state.invitations.filter(
-    (kept) => kept.cancelled !== true && kept.used_by === undefined && node.keys.invitations.has(kept.id) && now <= Date.parse(kept.made_at) + INVITATION_MS,
+    (kept) =>
+      kept.link !== true &&
+      kept.cancelled !== true &&
+      kept.used_by === undefined &&
+      node.keys.invitations.has(kept.id) &&
+      now <= Date.parse(kept.made_at) + INVITATION_MS,
   )
 }
 
@@ -87,7 +93,7 @@ async function keepKeys(node: LiveNode): Promise<boolean> {
 /** Drops the invitations made longer ago than `KEPT_MS`, with their secrets. */
 function dropOldInvitations(node: LiveNode, now: number): void {
   const { state, keys } = node
-  const old = new Set(state.invitations.filter((kept) => now > Date.parse(kept.made_at) + KEPT_MS).map((kept) => kept.id))
+  const old = new Set(state.invitations.filter((kept) => kept.link !== true && now > Date.parse(kept.made_at) + KEPT_MS).map((kept) => kept.id))
   if (old.size === 0) return
   for (const id of old) keys.invitations.delete(id)
   state.invitations = state.invitations.filter((kept) => !old.has(kept.id))
@@ -107,6 +113,21 @@ export async function makeInvitation(node: LiveNode): Promise<{ link: string; in
   state.invitations.push(kept)
   node.save()
   return { link: formatInviteLink({ relay: state.relay, node: state.room, invite: kept.id, secret }), invitation: shownInvitation(kept) }
+}
+
+/** The node's one link, made at the first ask and the same from then on. */
+export async function linkOf(node: LiveNode, page: string): Promise<string | null> {
+  const { state, keys, host } = node
+  let kept = state.invitations.find((held) => held.link === true)
+  if (kept === undefined) {
+    kept = { id: randomBytes(16).toString('hex'), made_at: stamp(host.clock()), link: true }
+    keys.invitations.set(kept.id, randomBytes(32).toString('hex'))
+    if (!(await keepKeys(node))) return null
+    state.invitations.push(kept)
+    node.save()
+  }
+  const secret = keys.invitations.get(kept.id)
+  return secret === undefined ? null : formatNodeLink({ relay: state.relay, node: state.room, invite: kept.id, secret }, page)
 }
 
 /** An invitation cancelled: a request that names it is turned away, as one that names a used invitation is. */
@@ -131,7 +152,12 @@ function wrapped(node: LiveNode): Set<string> {
 }
 
 /** Why `kept` can't take a request from `person` at `now`: null when it can, `theirs` when it answered this person already. */
-function refusalOf(kept: KeptInvitation, person: PublicKeyHex, now: number): JoinAnswerReason | 'theirs' | null {
+function refusalOf(node: LiveNode, kept: KeptInvitation, person: PublicKeyHex, now: number): JoinAnswerReason | 'theirs' | null {
+  if (kept.link === true) {
+    const roster = node.roster()
+    if (roster !== null && roleOf(roster, person) !== null) return 'theirs'
+    return node.document.audience() === 'link-edit' || node.document.audience() === 'link-view' ? null : 'used'
+  }
   if (kept.used_by !== undefined) return kept.used_by === person ? 'theirs' : 'used'
   if (kept.cancelled === true) return 'used'
   return now > Date.parse(kept.made_at) + INVITATION_MS ? 'ended' : null
@@ -173,7 +199,7 @@ async function answerKnock(node: LiveNode, request: unknown): Promise<void> {
     host.note('join', check.reason)
     return
   }
-  const refusal = refusalOf(kept, check.person, host.clock())
+  const refusal = refusalOf(node, kept, check.person, host.clock())
   if (refusal === 'theirs') return
   if (refusal !== null) turnAway(node, kept, check, refusal)
   else await admit(node, kept, check)
@@ -194,8 +220,10 @@ async function admit(node: LiveNode, invitation: KeptInvitation, check: Asked): 
   const forPerson = await host.actor.wrap({ ...wrap, to: check.person, kind: 'person' })
   const forDevice = await host.actor.wrap({ ...wrap, to: check.device, kind: 'device' })
   // An invitation answers one request (D33): it is spent in the write that queues its grant.
-  invitation.used_by = check.person
-  state.pending.push(makeMemberGrant(keys.node, { person: check.person, role: 'edit', at: host.clock() }), forPerson, forDevice)
+  if (invitation.link === true) (state.byLink ??= []).push(check.person)
+  else invitation.used_by = check.person
+  const role = invitation.link === true && document.audience() === 'link-view' ? 'view' : 'edit'
+  state.pending.push(makeMemberGrant(keys.node, { person: check.person, role, at: host.clock() }), forPerson, forDevice)
   const before = document.version()
   document.setMember(check.card)
   document.save()

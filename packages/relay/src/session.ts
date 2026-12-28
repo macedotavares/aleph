@@ -32,6 +32,7 @@ import {
   putRecord,
   recordOut,
   removalsFor,
+  roomsGranted,
   rosterNow,
   turnAway,
   type Caller,
@@ -139,6 +140,16 @@ function dropFormerMembers(hub: Hub, room: PublicKeyHex): void {
   }
 }
 
+/** Tells the devices of `person` that don't follow `room` yet that its owner named them a member. */
+function tellGranted(hub: Hub, person: unknown, room: PublicKeyHex): void {
+  const row = roomsGranted(hub.ctx, person as PublicKeyHex).find((granted) => granted.room === room)
+  if (row === undefined) return
+  for (const session of hub.sessions()) {
+    if (session.caller()?.person === person && !session.follows.has(room))
+      hub.deliver(session.line, { type: 'granted', room, node: row.node, owner: row.owner })
+  }
+}
+
 function makeHandlers(hub: Hub) {
   const { ctx } = hub
   const fail = (session: Session, refusal: Refusal, extra: { id?: number; room?: PublicKeyHex }): void => {
@@ -174,6 +185,7 @@ function makeHandlers(hub: Hub) {
       if (!answer(session, m, put)) return
       const out: RelayServerMessage = { type: 'control', room: m.room, n: put.n, records: put.records, control: m.control }
       for (const other of followers(hub, m.room, session)) hub.deliver(other.line, out)
+      if (put.purpose === 'wrap') tellGranted(hub, (m.control as { wrap?: { to?: unknown } }).wrap?.to, m.room)
       if (put.purpose === 'member-removal' || put.purpose === 'member-leave') dropFormerMembers(hub, m.room)
       askForWraps(hub, m.room)
     },
@@ -309,6 +321,7 @@ export function startSession(hub: Hub, line: Line): Session {
       }
       who = { person: check.person, device: check.device, statement: message.hello.signer.statement }
       hub.deliver(line, { type: 'welcome', person: check.person, device: check.device, limits: hub.ctx.config.limits })
+      for (const { room, node, owner } of roomsGranted(hub.ctx, check.person)) hub.deliver(line, { type: 'granted', room, node, owner })
       return
     }
     if (who === null) {

@@ -46,6 +46,8 @@ import type {
   SharedInvitation,
   SharedNodePresence,
   SharedNodeUpdate,
+  NetworkAction,
+  NetworkAnswer,
   SharingProfile,
   SharingResult,
   SharingState,
@@ -224,6 +226,8 @@ declare global {
       /** Whether the relay new nodes go through answers now; the line stays open until `sharingUnreach` or the window goes. */
       sharingReach(): Promise<SharingResult<{ online: boolean }>>
       sharingUnreach(): Promise<null>
+      /** What the Share window and Network ask for (docs/plans/network.md). */
+      sharingNetwork(action: NetworkAction): Promise<NetworkAnswer>
       sharingShare(nodeId: string): Promise<SharingResult>
       sharingInvite(nodeId: string): Promise<SharingResult<{ link: string; invitation: SharedInvitation }>>
       sharingCancelInvite(nodeId: string, invitation: string): Promise<SharingResult>

@@ -4,6 +4,7 @@
 // mounted once, so a row that scrolls away takes no window with it.
 
 import { useSyncExternalStore } from 'react'
+import { openPublish } from './publish-open.js'
 
 export type SharingDialog = { kind: 'share'; node: string } | { kind: 'join'; link: string }
 
@@ -15,8 +16,14 @@ function show(next: SharingDialog | null): void {
   for (const listener of listeners) listener()
 }
 
-export const openShare = (node: string): void => {
+/** The Share window itself, once this person can share. */
+export const showShare = (node: string): void => {
   show({ kind: 'share', node })
+}
+
+/** Share…: the set-up first, where there is any left (a name, an instance, a handle and the recovery sheet), then the Share window. */
+export const openShare = (node: string): void => {
+  openPublish(node, 'share')
 }
 
 /** Opens Join, its field holding `link` when the person opened one. The link is a secret: nothing logs or keeps it. */

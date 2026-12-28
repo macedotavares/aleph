@@ -18,13 +18,11 @@
 import { randomUUID } from 'node:crypto'
 import type { Database } from 'better-sqlite3'
 import { generateKeyBetween, generateNKeysBetween, now as clockNow, present, roundTrips, type BlockKind, type DocumentEntry, type LabelOf } from '@aleph/shared'
-import { sharedRoomOf, type SharedRoom } from '../db/shared-rows.js'
+import type { SharedRoom } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
 import { fillSharedBlocks } from '../org-sync/shared-blocks.js'
 import { createBlock, updateBlock } from '../services/block-edits.js'
-import { getOrCreateToday } from '../services/calendar-dates.js'
 import type { Ctx } from '../services/context.js'
-import { positionAfterLast } from '../services/positions.js'
 import { setBlockKind } from '../services/search.js'
 import { moveHomeToSharedSteps, sharedHomePlace } from '../services/shared-home.js'
 import { trashBlock } from '../services/trash.js'
@@ -107,16 +105,15 @@ function makeRow(ctx: Ctx, document: SharedDocument, labelOf: LabelOf, at: { id:
 }
 
 /**
- * Makes a joined node's rows in the index from its document (D34): the node
- * as the last row of today's page, each row under it in its list's order,
- * then the node's home moved to the Shared node, which leaves a link line on
- * the day, and its room written with the move. A row the document marks `r`,
+ * Makes a joined node's rows in the index from its document: the node under
+ * the Shared node, with no place in the person's outline (docs/plans/network.md,
+ * rule 13), each row under it in its list's order, and its room written with
+ * them. A row the document marks `r`,
  * whose heading lives in another member's workspace, is passed over.
  *
  * A node whose room the index holds already was joined or shared on another
  * of this person's computers, and the workspace's document named it here
- * (`shared_rooms`): it is made under the Shared node and given no place on
- * today's page, since its places in the outline are entries of the
+ * (`shared_rooms`): its places in the outline are entries of the
  * workspace's document, which wait for the block and are read again once it
  * is made (`NodeHost.placed`).
  *
@@ -127,13 +124,8 @@ function makeRow(ctx: Ctx, document: SharedDocument, labelOf: LabelOf, at: { id:
  */
 export function* makeRowsSteps(ctx: Ctx, document: SharedDocument, nodeId: string, room: SharedRoom): Generator<number, Map<string, string>, void> {
   const labelOf = labelsOf(ctx.db)
-  const named = sharedRoomOf(ctx.db, nodeId) !== null
-  const day = (): { parent: string; position: string } => {
-    const { dayId } = getOrCreateToday(ctx)
-    return { parent: dayId, position: positionAfterLast(ctx.db, dayId) }
-  }
   const made = new Map<string, string>()
-  made.set(nodeId, makeRow(ctx, document, labelOf, { id: nodeId, ...(named ? sharedHomePlace(ctx, nodeId) : day()) }))
+  made.set(nodeId, makeRow(ctx, document, labelOf, { id: nodeId, ...sharedHomePlace(ctx, nodeId) }))
   // The map grows as the rows are made: each row's children follow the rows before it.
   for (const parent of made.keys()) {
     let last: string | null = null

@@ -147,6 +147,8 @@ export type RelayServerMessage =
   | { type: 'needs-wrap'; room: PublicKeyHex; epoch: number; devices: DeviceStatement[] }
   /** A refusal. `message` is one English sentence for a developer; an app shows its own words, chosen by `code`. */
   | { type: 'error'; code: RelayErrorCode; message: string; id?: number; room?: PublicKeyHex }
+  /** A room whose owner named this person as a member, sent to their devices after the welcome and at the moment they are named: how a share by handle reaches them. */
+  | { type: 'granted'; room: PublicKeyHex; node: string; owner: PublicKeyHex }
   | { type: 'pong' }
   | RelayPart
   /** The relay took part `n` of a message the device is sending, so the device hears the line while it sends. */

@@ -29,6 +29,8 @@ import { renameOpenWorkspace } from './workspace-rename.js'
 import { writeStartupError } from './startup-log.js'
 import { startUpdates } from './update-ipc.js'
 import { identityActor, identityService, startIdentity, stopIdentity } from './identity-ipc.js'
+import { readDomains } from './published/account.js'
+import { defaultInstance } from './published/config.js'
 import { startPublished, stopPublished } from './published-ipc.js'
 import { settleSharing, sharingWindowLoaded, startSharing, stopSharing } from './sharing-ipc.js'
 import { identityWindowArgs } from './identity/gate.js'
@@ -530,6 +532,12 @@ function bootstrap(): void {
   })
   // The sharing channels (docs/plans/shared-node.md, step 6): answered as off wherever identity is.
   startSharing({
+    // The handles are looked up on the instance this person publishes to, or the one publishing starts with.
+    people: {
+      dir: path.join(appDataDir, 'identity'),
+      home: () => readDomains(path.join(appDataDir, 'identity'))[0] ?? defaultInstance(process.env),
+      fetch: (input, init) => net.fetch(input as string, init),
+    },
     appName: app.getName(),
     env: process.env,
     savedRelay: {

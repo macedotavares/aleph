@@ -9,7 +9,17 @@
 // window never asks: the main process sends the whole state at each change,
 // and the window's store keeps it (`services/shared-nodes.ts`).
 
-import type { MemberRole, SharedInvitation, SharedNodePresence, SharedNodeUpdate, SharingProfile, SharingResult, SharingState } from '@aleph/shared'
+import type {
+  MemberRole,
+  NetworkAction,
+  NetworkAnswer,
+  SharedInvitation,
+  SharedNodePresence,
+  SharedNodeUpdate,
+  SharingProfile,
+  SharingResult,
+  SharingState,
+} from '@aleph/shared'
 import { bridgeOrNone } from './bridge-or-none.js'
 
 /** What the window's copies of shared nodes talk to: the main process, or a test's stand-in. */
@@ -74,6 +84,8 @@ export interface ShareBridge {
   reach(): Promise<SharingResult<{ online: boolean }>>
   /** The window no longer asks whether the relay answers. */
   unreach(): void
+  /** What the Share window and Network do with the people of a node (docs/plans/network.md). */
+  network(action: NetworkAction): Promise<NetworkAnswer>
   share(node: string): Promise<SharingResult>
   /** A new invitation link: the answer is the one place the link is. */
   invite(node: string): Promise<SharingResult<{ link: string; invitation: SharedInvitation }>>
@@ -96,6 +108,7 @@ export const shareIpc: ShareBridge = {
   unreach: () => {
     void bridgeOrNone()?.sharingUnreach()
   },
+  network: async (action) => (await bridgeOrNone()?.sharingNetwork(action)) ?? { ok: false, reason: 'off' },
   share: async (node) => (await bridgeOrNone()?.sharingShare(node)) ?? OFF,
   invite: async (node) => (await bridgeOrNone()?.sharingInvite(node)) ?? OFF,
   cancelInvite: async (node, invitation) => (await bridgeOrNone()?.sharingCancelInvite(node, invitation)) ?? OFF,

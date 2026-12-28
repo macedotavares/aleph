@@ -11,6 +11,10 @@ const card = signProfile(makeProfile({ author: ana.key, name: 'Ana Lima', issued
 
 const details: SharedNodeDetails[] = [
   {
+    title: 'Trip plan',
+    placed: true,
+    ended: false,
+    audience: 'people',
     node: 'ab000000-0000-4000-a000-000000000001',
     relay: 'wss://relay.example',
     online: true,

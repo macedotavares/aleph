@@ -32,7 +32,6 @@ import {
   NavigationProvider,
   useNavigationContext,
   type AppView,
-  type Section,
 } from './contexts/NavigationContext.js'
 import { focusInSidePane, InsideSidePaneProvider, SidePaneProvider, useSidePane, useSidePaneInfo } from './contexts/SidePaneContext.js'
 import { TOOL_NAMES } from './contexts/HelperPaneContext.js'
@@ -70,6 +69,8 @@ import { useWorkspaceReloadToast } from './hooks/useWorkspaceReloadToast.js'
 import { useStaysInLibraryToast } from './hooks/useStaysInLibraryToast.js'
 import { DIGIT_SECTIONS, FOLDED_SECTIONS, SECTION_LABELS, SIDEBAR_SECTIONS, sectionKeys, sectionOn, shownSections } from './lib/sections.js'
 import { features as currentFeatures, useFeatures } from './lib/features.js'
+import { NetworkView } from './components/NetworkView.js'
+import { SectionButton } from './components/SectionButton.js'
 import { TrashView } from './components/TrashView.js'
 import { WeekReviewPage } from './components/WeekReviewPage.js'
 import { ConnectTool } from './components/ConnectTool.js'
@@ -226,25 +227,6 @@ function MainTitlebar({
       <div className="main-titlebar-drag" />
       <UpdateButton />
     </div>
-  )
-}
-
-/** A section's button in the sidebar. */
-function SectionButton({ section }: { section: Section }) {
-  const { activeSection, navigateToSection } = useNavigationContext()
-  return (
-    <button
-      className={`sidebar-item${activeSection === section ? ' sidebar-item--active' : ''}`}
-      onClick={() => { navigateToSection(section) }}
-      // A click switches sections without taking focus, so the
-      // outline's focus keeper can resume on the next arrow key
-      // (docs/plans/keyboard-focus-continuity.md). Tab still
-      // reaches the button.
-      onMouseDown={(e) => { e.preventDefault() }}
-    >
-      <span className="sidebar-item-icon"><SectionIcon section={section} active={activeSection === section} /></span>
-      <span className="sidebar-item-label">{SECTION_LABELS[section]}</span>
-    </button>
   )
 }
 
@@ -702,7 +684,7 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
   // section off on this computer offers none, and the keys close up.
   const features = useFeatures()
   useProvideActions('go-to', () => [
-    ...(['calendar', 'home', 'graph', 'map', 'library', 'tags', 'properties', 'trash'] as const)
+    ...(['calendar', 'home', 'graph', 'map', 'network', 'library', 'tags', 'properties', 'trash'] as const)
       .filter((s) => sectionOn(s, features))
       .map((s) => ({ id: `go.${s}`, name: SECTION_LABELS[s], group: 'Go to' as const, keys: sectionKeys(s, features), run: () => { navigateToSection(s) } })),
     { id: 'go.today', name: 'Today', group: 'Go to', keys: 'Mod+Shift+1', run: goToday },
@@ -939,6 +921,8 @@ function ViewBody({ view, side = false }: { view: AppView; side?: boolean }) {
       // it as one.
       const blockId = section === 'tags' ? TAGS_BLOCK_ID : PROPERTIES_BLOCK_ID
       body = <Outliner key={`root:${blockId}`} rootId={blockId} title={SECTION_LABELS[section]} />
+    } else if (section === 'network') {
+      body = <NetworkView />
     } else if (section === 'trash') {
       body = <TrashView />
     } else if (section === 'home') {

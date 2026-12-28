@@ -6,6 +6,7 @@ import { openSettingsAt } from '../lib/open-settings.js'
 import { nextStep, targetDomain } from '../lib/publish-checks.js'
 import { onPublishOpen, openPublish, type PublishOpen } from '../lib/publish-open.js'
 import { BUTTONS, TOASTS, failureLine } from '../lib/published-words.js'
+import { showShare } from '../lib/sharing-dialogs.js'
 import { showToast } from '../lib/toast.js'
 import { ConfirmDialog } from './ConfirmDialog.js'
 import { IdentitySetup, type SetupStart } from './IdentitySetup.js'
@@ -58,7 +59,11 @@ function usePublishFlow() {
     if (mine !== turn.current) return
     const next = nextStep(identity, view, on)
     const go = (to: Stage) => {
-      if (mine === turn.current) setStage(to)
+      if (mine !== turn.current) return
+      if (to.at === 'dialog' && on.at === 'share') {
+        setStage(IDLE)
+        showShare(on.blockId)
+      } else setStage(to)
     }
     switch (next.step) {
       case 'off':
@@ -167,7 +172,10 @@ export function PublishHost() {
           person={identity.available && 'person' in identity ? identity.person : ''}
           name={view.name}
           onDone={() => {
-            setStage({ at: 'dialog' })
+            if (open.at === 'share') {
+              setStage(IDLE)
+              showShare(open.blockId)
+            } else setStage({ at: 'dialog' })
           }}
           onClose={end}
         />

@@ -9,6 +9,7 @@ import { HOME_BLOCK_ID,
   type ActivityReport,
   type ActivityVia, dateOfId, present,
   now, nowDate, weekStartOf } from '@aleph/shared'
+import { SHARED_BLOCK_ID } from '@aleph/org'
 import { localDataService } from '../services/local-data-service.js'
 import { readCalendarContinuous } from '../hooks/useCalendarView.js'
 import { closeWindow } from '../lib/ipc.js'
@@ -20,7 +21,7 @@ import { MOTION } from '../lib/motion.js'
 import { usePrefetchPage } from '../hooks/usePrefetchPage.js'
 import { createViewGate, RevealGateProvider } from './RevealGate.js'
 
-export type Section = 'home' | 'calendar' | 'library' | 'tags' | 'properties' | 'graph' | 'map' | 'trash'
+export type Section = 'home' | 'calendar' | 'library' | 'tags' | 'properties' | 'graph' | 'map' | 'network' | 'trash'
 
 export type AppView =
   | { type: 'section'; section: Section; focusBlockId?: string }
@@ -148,6 +149,7 @@ function sectionForRoot(rootId: string): Section {
   if (rootId === LIBRARY_BLOCK_ID) return 'library'
   if (rootId === TAGS_BLOCK_ID) return 'tags'
   if (rootId === PROPERTIES_BLOCK_ID) return 'properties'
+  if (rootId === SHARED_BLOCK_ID) return 'network'
   return 'library'
 }
 
@@ -202,6 +204,7 @@ export function seenPathFrom(path: string[]): number {
 export function jumpPathFrom(stack: string[]): number {
   const root = stack[0]
   if (root === DAYS_BLOCK_ID && stack.length <= 3) return 0
+  if (root === SHARED_BLOCK_ID && stack.length === 1) return 0
   if ((root === TAGS_BLOCK_ID || root === PROPERTIES_BLOCK_ID) && stack.length === 1) return 0
   return stack.length
 }
@@ -316,6 +319,7 @@ export function blockView(blockId: string, fullPath: string[], pathFrom: number)
     if (blockId === HOME_BLOCK_ID) return { type: 'section', section: 'home' }
     if (blockId === PROPERTIES_BLOCK_ID) return { type: 'section', section: 'properties' }
     if (blockId === TAGS_BLOCK_ID) return { type: 'section', section: 'tags' }
+    if (blockId === SHARED_BLOCK_ID) return { type: 'section', section: 'network' }
     return null
   }
   return { type: 'block', rootId: present(fullPath[0]), blockId, hoistStack: fullPath, pathFrom: Math.min(pathFrom, fullPath.length) }

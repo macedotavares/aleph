@@ -128,6 +128,14 @@ export function mayFollow(ctx: RoomContext, caller: Caller, room: PublicKeyHex):
   return { ok: true, row: found.row, roster }
 }
 
+/** The rooms whose owner named `person` a member, each with its node and its owner: what a device of theirs hears after its welcome. */
+export function roomsGranted(ctx: RoomContext, person: PublicKeyHex): RoomRow[] {
+  return ctx.store.roomsWrappedFor(person).flatMap((room) => {
+    const row = ctx.store.room(room)
+    return row !== undefined && row.owner !== person && isMember(rosterNow(ctx, row), person) ? [row] : []
+  })
+}
+
 /** Who may put a control document that passed its check: the owner for what the room's key signs, a member for their own leave or wrap. */
 function mayPutControl(caller: Caller, row: RoomRow, roster: Roster | null, check: { purpose: ControlPurpose; person: PublicKeyHex | null }): Refusal | null {
   if (check.purpose === 'room-open') return refuse(BAD_DOCUMENT, 'A room is opened once.')

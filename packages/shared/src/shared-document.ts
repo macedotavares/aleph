@@ -20,6 +20,8 @@ export const SHARED_BLOCKS = 'blocks'
 export const SHARED_LISTS = 'lists'
 /** The map of the members' profile cards. */
 export const SHARED_MEMBERS = 'members'
+/** What the node says of itself to everyone in it: `audience`, who else can open it. */
+export const SHARED_ABOUT = 'about'
 /** The key of a row's text in its record. */
 export const SHARED_TEXT = 'text'
 

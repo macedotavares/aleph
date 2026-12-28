@@ -61,6 +61,8 @@ export function parseInviteLink(url: string): InviteLink | null {
     // why: text that isn't a URL holds no invitation.
     return null
   }
+  // A node's own link names its page on the web: what opens the node rides after the #, which no browser sends.
+  if (/^https?:$/.test(parsed.protocol) && parsed.hash.length > 1) return parseInviteLink(`${URL_SCHEME}://join?${parsed.hash.slice(1)}`)
   // A scheme of our own has an opaque host, which the parser leaves in its case.
   if (parsed.protocol !== `${URL_SCHEME}:` || parsed.hostname.toLowerCase() !== 'join') return null
   if (parsed.pathname !== '' && parsed.pathname !== '/') return null
@@ -78,4 +80,9 @@ export function formatInviteLink(link: InviteLink): string {
   if (!wellFormed(link)) throw new Error('An invitation needs a relay the app connects to, a node key, an id and a secret, each in its form.')
   const params = new URLSearchParams({ r: link.relay, n: link.node, i: link.invite, s: link.secret })
   return `${URL_SCHEME}://join?${params.toString()}`
+}
+
+/** The node's one link (docs/plans/network.md, section 4): its page on the web, and after the # what opens it, which no server is sent. */
+export function formatNodeLink(link: InviteLink, page: string): string {
+  return `${page}#${formatInviteLink(link).split('?')[1] ?? ''}`
 }

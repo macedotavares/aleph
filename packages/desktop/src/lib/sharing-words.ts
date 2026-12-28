@@ -4,31 +4,14 @@
 
 import type { IdentityView, SharingFailure } from '@aleph/shared'
 
-export const SHARE_SENTENCE = 'People you invite see this node and everything under it, and can edit it. They keep a copy if they leave.'
 export const NAME_LABEL = 'Your name, as others see it'
-export const COPY_LABEL = 'Copy invitation link'
-export const COPIED_TOAST = 'Invitation link copied'
-export const INVITATION_LINE = 'Invitation · not used yet'
-export const CANCEL_INVITATION = 'Cancel invitation'
 export const LINK_PLACEHOLDER = 'Paste an invitation link…'
 export const JOIN_PALETTE = 'Join a shared node…'
-export const NO_RELAY_LINE = 'Add a relay in Settings › Sharing before you share.'
+const NO_RELAY_LINE = 'Add a relay in Settings › Sharing before you share.'
 export const BAD_RELAY_LINE = 'Aleph can’t use that address. A relay’s address starts with wss://, or with ws:// on this computer or a .local name.'
 
 /** The title of the Share window: the node by its name, or as "this node" while it has none. */
 export const shareTitle = (name: string): string => `Share ${name === '' ? 'this node' : name}`
-
-/** The relay by its host, as the line names it. */
-function relayHost(relay: string): string {
-  try {
-    return new URL(relay).host
-  } catch {
-    // why: an address the app couldn't read is named as it is written.
-    return relay
-  }
-}
-
-export const unreachableLine = (relay: string): string => `Aleph can’t reach the relay at ${relayHost(relay)}. The link is ready once it does.`
 
 /**
  * Why this computer's identity can't sign for a share or a join, or null when
@@ -44,20 +27,6 @@ export function identityLine(view: IdentityView, doing: 'share' | 'join'): strin
   if (doing === 'share' && !view.sheetConfirmed) return 'Check your recovery sheet in Settings › Identity before you share.'
   return null
 }
-
-/** A member's line: their name, and whether they are you or what they may do. */
-export function memberLine(name: string | undefined, you: boolean, role: 'edit' | 'view'): string {
-  const shown = name ?? 'Someone without a name'
-  if (you) return `${shown} (you)`
-  return `${shown} · ${role === 'edit' ? 'can edit' : 'can view'}`
-}
-
-export const onlyOwnerLine = (name: string | undefined): string => `Only ${name ?? 'its owner'} can invite people.`
-
-/** An owner's other computer, before the node's key reaches it from one that holds it (D23): the button stays off until it does. */
-export const KEY_WAITING_LINE = 'Waiting for Aleph on your other computer… Once it’s open there, you can invite people from here too.'
-/** A node another of the person's computers shared or joined, before this one holds its rows from the relay. */
-export const NODE_WAITING_LINE = 'Getting this shared node from the relay… You’ll see who’s in it once it’s here.'
 
 export const waitingLine = (inviter: string | undefined): string =>
   inviter === undefined ? 'Waiting for the other person’s Aleph to answer…' : `Waiting for ${inviter}’s Aleph to answer…`

@@ -1,6 +1,8 @@
 import { DAYS_BLOCK_ID, HOME_BLOCK_ID, LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID } from '@aleph/shared'
+import { SHARED_BLOCK_ID } from '@aleph/org'
 import type { Features } from '@aleph/shared'
 import type { Section } from '../contexts/NavigationContext.js'
+import { identityAvailable } from '../services/identity-service.js'
 
 // The main sections: what each is called, and where it is opened from (the
 // icons are `SectionIcon`'s). The sidebar keeps the three a day is spent in
@@ -15,17 +17,18 @@ export const SECTION_LABELS: Record<Section, string> = {
   properties: 'Properties',
   graph: 'Graph',
   map: 'Map',
+  network: 'Network',
   trash: 'Trash',
 }
 
 /** The Map fourth, after the Graph (docs/plans/map-section.md). */
-export const SIDEBAR_SECTIONS: Section[] = ['calendar', 'home', 'graph', 'map']
+export const SIDEBAR_SECTIONS: Section[] = ['calendar', 'home', 'graph', 'map', 'network']
 
 /**
  * The section each of Cmd+1 to Cmd+8 opens, in the sidebar's order: its
  * four sections, then the folded four (your order, 2026-11-18).
  */
-export const DIGIT_SECTIONS: Section[] = ['calendar', 'home', 'graph', 'map', 'library', 'tags', 'properties', 'trash']
+export const DIGIT_SECTIONS: Section[] = ['calendar', 'home', 'graph', 'map', 'library', 'tags', 'properties', 'trash', 'network']
 
 /**
  * Folded at the sidebar's bottom, behind its disclosure button (TV1,
@@ -37,7 +40,7 @@ export const FOLDED_SECTIONS: Section[] = ['library', 'tags', 'properties', 'tra
 
 /** Whether this computer has `section` on (Settings › Features): the Graph and the Map can be off. */
 export function sectionOn(section: Section, features: Features): boolean {
-  return section === 'graph' ? features.graph : section === 'map' ? features.map : true
+  return section === 'graph' ? features.graph : section === 'map' ? features.map : section === 'network' ? identityAvailable() : true
 }
 
 /**
@@ -76,6 +79,7 @@ const ANCHOR_SECTIONS: Readonly<Record<string, Section>> = {
   [LIBRARY_BLOCK_ID]: 'library',
   [TAGS_BLOCK_ID]: 'tags',
   [PROPERTIES_BLOCK_ID]: 'properties',
+  [SHARED_BLOCK_ID]: 'network',
 }
 
 /**

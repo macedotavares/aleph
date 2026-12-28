@@ -31,7 +31,7 @@ export interface KeptSide {
   recent: SideTabId[]
 }
 
-const SECTIONS: readonly Section[] = ['home', 'calendar', 'library', 'tags', 'properties', 'graph', 'map', 'trash']
+const SECTIONS: readonly Section[] = ['home', 'calendar', 'library', 'tags', 'properties', 'graph', 'map', 'network', 'trash']
 const SIDE_VIEWS: readonly SideViewId[] = ['page', 'map']
 const TOOLS: ReadonlyArray<HelperTool['kind']> = ['connect']
 /** More than any window shows; a list past it was not written by this file. */

@@ -1,0 +1,229 @@
+/* Network and the Share window's people (docs/plans/network.md): a
+   prototype's look, on the tokens every surface uses. */
+
+.network-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  align-items: stretch;
+}
+
+.network-view > .segmented {
+  align-self: flex-start;
+}
+
+.network-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.network-group > .view-group-label {
+  margin-top: 0;
+  padding-left: var(--space-3);
+}
+
+.network-group > .empty-state {
+  padding-left: var(--space-3);
+}
+
+.network-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.network-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  border-radius: var(--radius-md);
+}
+
+.network-row:hover {
+  background: var(--menu-hover);
+}
+
+.network-open {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+
+.network-title {
+  color: var(--ink);
+  font-weight: var(--weight-medium);
+}
+
+.network-about {
+  flex: 1;
+  color: var(--ink-muted);
+  font-size: var(--type-caption-size);
+}
+
+.network-place {
+  color: var(--accent);
+  font-size: var(--type-caption-size);
+}
+
+.network-request {
+  padding: var(--space-3);
+  background: var(--surface-sunken);
+}
+
+.network-row-words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.network-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.person-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.person-disc {
+  display: grid;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-full);
+  corner-shape: round;
+  background: var(--surface-selected);
+  color: var(--ink-muted);
+  font-size: var(--type-caption-size);
+  place-items: center;
+}
+
+.person-words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  color: var(--ink);
+}
+
+.person-note,
+.person-handle,
+.share-role {
+  color: var(--ink-muted);
+  font-size: var(--type-caption-size);
+}
+
+.share-part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.share-part + .share-part {
+  margin-top: var(--space-6);
+}
+
+.share-heading {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--type-caption-size);
+  font-weight: var(--weight-medium);
+}
+
+.share-add,
+.share-audience,
+.share-release {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.share-add > .input,
+.share-audience > .select-control {
+  flex: 1;
+}
+
+.share-release {
+  justify-content: space-between;
+  color: var(--ink);
+}
+
+.share-means {
+  margin: 0;
+  color: var(--ink-muted);
+}
+
+.share-part .share-people {
+  margin: 0;
+  gap: var(--space-3);
+}
+
+.share-part .share-person {
+  align-items: center;
+}
+
+.share-part .share-line {
+  margin: 0;
+}
+
+.share-offers {
+  margin: 0;
+  padding: var(--space-1);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+  list-style: none;
+}
+
+.share-offer {
+  width: 100%;
+  padding: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  font: inherit;
+  text-align: start;
+}
+
+.share-offer:hover {
+  background: var(--menu-hover);
+}
+
+.share-found {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+}
+
+.share-found p {
+  margin: 0;
+}
+
+.network-count {
+  margin-left: auto;
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: var(--surface);
+  font-size: var(--type-caption-size);
+}
+
+.share-add .input {
+  font-size: var(--type-body-size);
+}

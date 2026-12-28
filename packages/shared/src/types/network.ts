@@ -1,0 +1,48 @@
+// The network as the window sees it (docs/plans/network.md): the people a
+// person shares with, the nodes that wait in Requests, and the one call the
+// Share window and Network make of the main process.
+
+import type { PublicKeyHex } from './identity.js'
+
+/** What a member may do: change the node (`edit`), or follow it and read it (`view`). */
+export type MemberRole = 'edit' | 'view'
+
+/** Someone on an instance: their key, and what they are called there. `known`: this person shared with them or accepted a node of theirs before. */
+export interface NetworkPerson {
+  person: PublicKeyHex
+  name: string | null
+  handle: string | null
+  domain: string | null
+  known: boolean
+  following: boolean
+}
+
+/** A node someone new shared with this person, which waits for their word. */
+export interface NetworkRequest {
+  room: PublicKeyHex
+  node: string
+  title: string
+  role: MemberRole
+  from: NetworkPerson
+}
+
+/** Who gets in beside the people named: nobody, whoever has the link, or everyone. */
+export type NodeAudience = 'people' | 'link-view' | 'link-edit' | 'everyone'
+
+/** What a window asks of the network. */
+export type NetworkAction =
+  | { do: 'find'; typed: string }
+  | { do: 'share'; node: string; person: PublicKeyHex; role: MemberRole }
+  | { do: 'role'; node: string; person: PublicKeyHex; role: MemberRole }
+  | { do: 'remove'; node: string; person: PublicKeyHex }
+  | { do: 'stop' | 'link'; node: string }
+  | { do: 'audience'; node: string; audience: NodeAudience }
+  | { do: 'follow'; person: PublicKeyHex; on: boolean }
+  | { do: 'accept' | 'decline' | 'block'; room: PublicKeyHex }
+  | { do: 'leave' | 'forget'; node: string }
+  | { do: 'place'; node: string; under: string }
+
+export type NetworkFailure = 'bad-handle' | 'nobody' | 'yourself' | 'unreachable' | 'off' | 'no-account' | 'not-found' | 'not-owner' | 'failed'
+
+/** The answer of a call: the person a handle names, or that it was done. */
+export type NetworkAnswer = { ok: true; person?: NetworkPerson; node?: string; link?: string } | { ok: false; reason: NetworkFailure }

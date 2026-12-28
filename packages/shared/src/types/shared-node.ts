@@ -1,5 +1,6 @@
 import type { PublicKeyHex, SignatureHex, SignerProof, Statement } from './identity.js'
 import type { ChangeRefusal, SignedProfile } from './published.js'
+import type { MemberRole, NetworkPerson, NodeAudience, NetworkRequest } from './network.js'
 import type { TagColorName } from './tag-color.js'
 
 // A shared node (docs/plans/shared-node.md): a node and everything under it,
@@ -33,9 +34,6 @@ export const JOIN_ANSWER_PURPOSE = 'join-answer'
 
 /** The purpose of the statement in which the node's key wraps itself for its owner's person key or one of the owner's computers. */
 export const OWNER_WRAP_PURPOSE = 'owner-wrap'
-
-/** What a member may do: change the node (`edit`), or follow it and read it (`view`). */
-export type MemberRole = 'edit' | 'view'
 
 /**
  * The first document in a room. The node's key (`issuer`, the room's name)
@@ -397,9 +395,17 @@ export interface SharedNodeDetails {
    * their card in the node's document, absent while the card holds none or
    * doesn't check.
    */
-  members: Array<{ person: PublicKeyHex; role: MemberRole; name?: string }>
+  members: Array<{ person: PublicKeyHex; role: MemberRole; name?: string; handle?: string; byLink?: true }>
   /** The person using this Aleph. */
   you: PublicKeyHex
+  /** The node's name, from its document. */
+  title: string
+  /** The node has a place in the person's outline: until it has one, no file of theirs holds it. */
+  placed: boolean
+  /** The owner stopped sharing it with this person, or they left: what is here no longer changes. */
+  ended: boolean
+  /** Who gets in beside the people named, as the owner set it. */
+  audience: NodeAudience
   /**
    * This computer holds the node's key, with which the owner invites (D23).
    * False for a member who isn't the owner, and on an owner's other computer
@@ -448,6 +454,10 @@ export interface SharedJoin {
 export interface SharingState {
   nodes: SharedNodeDetails[]
   joins: SharedJoin[]
+  /** The nodes from people this person doesn't know, which wait for their word. */
+  requests: NetworkRequest[]
+  /** The people this person shared with, accepted or follows. */
+  people: NetworkPerson[]
 }
 
 /** What the sharing service says of this person and this run, for the Share and Join windows. */
