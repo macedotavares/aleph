@@ -6,7 +6,7 @@
 // process is a stand-in, and the lists the window shows a map.
 
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
-import { listKey, present, type BlockWithPlacement, type DrawnOp, type DrawnTemplate, type OutlineOp } from '@aleph/shared'
+import { listKey, present, type BlockWithPlacement, type DrawnOp, type DrawnTemplate, type NewRowOpts, type OutlineOp } from '@aleph/shared'
 import { dropDrawnTemplate, drawnEntry, drawnQueries, drawnUnder, takeDrawnTemplate, withDrawnRows } from '../lib/drawn-rows.js'
 import { setBumpBridge, type LandingBridge } from './data-version-bridge.js'
 import { drawnAhead, makeDrawn } from './drawn-edits.js'
@@ -183,6 +183,10 @@ describe('a write that goes the main process’s way', () => {
         calls.push(`getBlock ${id}`)
         return Promise.resolve(null)
       },
+      createBlock: (_content: string, _type: null, parentId: string, _position: string, _opts?: NewRowOpts) => {
+        calls.push(`createBlock ${parentId} after ${mocks.apply.mock.calls.length}`)
+        return Promise.resolve()
+      },
     })
 
   it('makes the copy first, in the undo step the write records in, then runs', async () => {
@@ -199,6 +203,24 @@ describe('a write that goes the main process’s way', () => {
       [expect.objectContaining({ kind: 'createBlock' }), expect.objectContaining({ kind: 'createBlock', blockId: d.second.block.id })],
       null,
     )
+  })
+
+  // The key such a row gives is a stand-in: the main process works it out beside the row it names (#2153).
+  it('a new row that names the row it goes beside makes the drawn rows before it and the one after it', async () => {
+    const made = async (opts: (d: ReturnType<typeof draw>) => NewRowOpts): Promise<string[]> => {
+      const d = draw()
+      landed.length = 0
+      mocks.apply.mockClear()
+      const calls: string[] = []
+      await service(calls).createBlock('', null, DAY, 'a0', opts(d))
+      expect(calls).toEqual([`createBlock ${DAY} after ${mocks.apply.mock.calls.length}`])
+      return landed.flatMap((ops) => sources(ops))
+    }
+    expect(await made((d) => ({ after: d.first.placement.position }))).toEqual(['first', 'second'])
+    expect(await made((d) => ({ before: d.second.placement.position }))).toEqual(['first', 'second'])
+    expect(await made(() => ({ end: 'first' }))).toEqual(['first'])
+    expect(await made((d) => ({ after: d.third.placement.position }))).toEqual([])
+    expect(await made(() => ({ end: 'last' }))).toEqual([])
   })
 
   it('makes a deleted row alone, and leaves a read and a written row as they are', async () => {

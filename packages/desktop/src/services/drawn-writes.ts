@@ -6,7 +6,7 @@
 // place, a paste. The copies and the write are one undo step. A write left out of the list reaches the main process
 // with the drawn row's ids, which it holds no row for, and is refused.
 
-import type { SearchQuery } from '@aleph/shared'
+import type { NewRowOpts, SearchQuery } from '@aleph/shared'
 import { executeDrawnSearch } from '../lib/calendar-ipc.js'
 import { anyDrawn, drawnEntry, drawnUnder } from '../lib/drawn-rows.js'
 
@@ -61,12 +61,26 @@ const PLACES: Partial<Record<(typeof NAMES_A_ROW)[number], readonly [parent: num
   movePlacement: [1, 2],
 }
 
+/**
+ * The position a new row takes, for the rule of the drawn rows around it
+ * (`drawnAroundPlace`): `given`, or, for a row that names the one it goes
+ * beside (`NewRowOpts`), which leaves its key to the main process, a string
+ * that sorts right where it goes. No key sorts between one and that key with
+ * a lowest character after it. Null for a row last in its list, below them all.
+ */
+function newRowPosition(given: unknown, opts: NewRowOpts = {}): unknown {
+  if (opts.after !== undefined) return `${opts.after}\u0000`
+  if (opts.before !== undefined) return opts.before
+  if (opts.end !== undefined) return opts.end === 'first' ? '' : null
+  return given
+}
+
 /** Where a call puts its row, when it is one that places. */
 function placeOf(name: string, args: readonly unknown[]): Array<readonly [string | null, string]> {
   const at = (PLACES as Partial<Record<string, readonly [number, number]>>)[name]
   if (at === undefined) return []
   const parent = args[at[0]]
-  const position = args[at[1]]
+  const position = name === 'createBlock' ? newRowPosition(args[at[1]], args[4] as NewRowOpts | undefined) : args[at[1]]
   return (typeof parent === 'string' || parent === null) && typeof position === 'string' ? [[parent, position]] : []
 }
 
