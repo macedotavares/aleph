@@ -31,4 +31,26 @@ describe('the @ menu’s rows', () => {
     expect(row?.label).toMatch(/^\w+day, 25 December$/u)
     expect(row?.shown).toBe(row?.label)
   })
+
+  // The typed form of another person's node (docs/plans/n5-remote-nodes.md, 4.1).
+  const ID = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b'
+
+  it('put the typed form’s row first while reading is on, its label made from what was typed', () => {
+    const [row, next] = mentionRows([blockRow('c', { content: 'Groceries' })], `ana@pub.example.org/${ID}`, new Date(2026, 11, 27), true)
+    expect(row?.remote).toEqual({ domain: 'pub.example.org', handle: 'ana', id: ID })
+    expect(row?.result).toBeNull()
+    expect(row?.label).toBe('@ana’s node at pub.example.org')
+    expect(next?.label).toBe('Groceries')
+  })
+
+  it('give the typed form no row while reading is off', () => {
+    const rows = mentionRows([], `ana@pub.example.org/${ID}`, new Date(2026, 11, 27))
+    expect(rows.some((r) => r.remote !== undefined)).toBe(false)
+  })
+
+  it('give no row to a query that is not the whole typed form', () => {
+    for (const query of ['ana@pub.example.org', `ana@pub.example.org/${ID} and more`, `Ana Lima@pub.example.org/${ID}`, 'ana']) {
+      expect(mentionRows([], query, new Date(2026, 11, 27), true).some((r) => r.remote !== undefined)).toBe(false)
+    }
+  })
 })

@@ -148,6 +148,7 @@ function OutlineItemRow(props: OutlineItemProps) {
     ownRows,
     portalLinkId,
     referencesOpen,
+    remote,
     searchPanel,
     searchRegionRef,
   } = structure
@@ -542,7 +543,7 @@ function OutlineItemRow(props: OutlineItemProps) {
             {sharedRowMarks(item.block.id, decoration.shared)}
             {/* A task's box (O8) and the node's icon (docs/plans/page-icons-and-covers.md), each mounted only when the row has one. */}
             {taskState !== null && <TaskCheckbox blockId={item.block.id} state={taskState} onToggle={taskActions.click} />}
-            {nodeIconMark(nodeIcon, 'node-icon--row')}
+            {remote?.lead ?? nodeIconMark(nodeIcon, 'node-icon--row')}
             <BlockTitleText
               morphKey={decoration.motion ? `row:${rowKey}` : null}
               {...content.cellProps}
@@ -631,6 +632,7 @@ function OutlineItemRow(props: OutlineItemProps) {
                   ref={divRef}
                   data-block-id={item.block.id}
                   className="block-editor-input"
+                  title={remote?.textTitle}
                   data-placeholder={untitledLabel(item.block.kind)}
                   data-code={isCodeKind ? '' : undefined}
                   contentEditable={!readOnly}
@@ -777,6 +779,7 @@ function OutlineItemRow(props: OutlineItemProps) {
             )}
             {(shownTags.length === 0 || inlineTags) && detailsSlot}
             {publishedMark}
+            {remote?.extras}
             {nameTakenChip}
             {parentKind === FIELDS_KIND && tagContext && role.role === 'property-definition' && (
               // A binding inside a tag's `Fields` container carries the one

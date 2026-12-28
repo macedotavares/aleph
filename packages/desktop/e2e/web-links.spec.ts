@@ -374,6 +374,70 @@ ${drawer('wl000000-0000-4000-a000-000000000021')}`)
   }
 })
 
+test('a reference to another person’s node takes a person’s mark, its centre the capitals’, and its own toolbar and menu (docs/plans/n5-remote-nodes.md, 4.6)', async () => {
+  // An instance nothing answers at, so the node can't be read and the pill keeps the file's name.
+  const address = `http://localhost:9/@${'c'.repeat(64)}/0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b`
+  const ws = await launchWith(`* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** SEE [[${address}][OK 2026]] NOW
+${drawer('wl000000-0000-4000-a000-000000000031')}`, { env: { ALEPH_IDENTITY: '1' } })
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Notebook')
+    const see = row(page, /^SEE/)
+    const link = see.locator('.web-link')
+    await expect(link).toHaveAttribute('data-remote', '')
+    await expect(page.locator('html.remote-on')).toHaveCount(1)
+    for (const theme of ['light', 'dark'] as const) {
+      await page.evaluate((t) => { document.documentElement.setAttribute('data-theme', t) }, theme)
+      // The mark: from the pill's start to a pixel short of its label's, clear of the label's line.
+      const clip = await link.evaluate((pill) => {
+        const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+        const box = inPage(pill.getClientRects()[0])
+        const label = inPage(pill.querySelector('.web-link-label')).getBoundingClientRect()
+        return { x: box.left, y: box.top - 2, width: label.left - box.left - 1, height: box.height + 4 }
+      })
+      const mark = await inkIn(page, clip, 60)
+      expect(mark, theme).not.toBeNull()
+      const caps = await textInk(page, see, 'OK 2026')
+      expect(Math.abs(centreBelow(present(mark), caps)), theme).toBeLessThanOrEqual(0.75)
+    }
+
+    // Its instance has no yes yet: a web link's toolbar, with Read as a node.
+    const { mid } = await textBox(see, 'OK 2026')
+    await page.mouse.click(mid.x, mid.y)
+    await expect(toolbar(page).locator('[data-action="link.read"]')).toBeVisible()
+    await expect(toolbar(page).locator('[data-action="link.edit"]')).toBeVisible()
+    await page.keyboard.press('Escape')
+
+    // With a yes, its own entries, the node unread, so no Update name.
+    await page.evaluate(async () => {
+      await window.aleph.remoteAllow('localhost:9', true)
+      window.dispatchEvent(new Event('focus'))
+    })
+    await expect.poll(async () => {
+      await page.mouse.click(mid.x, mid.y)
+      const names = await toolbar(page).locator('button').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')))
+      await page.keyboard.press('Escape')
+      return names
+    }).toEqual(['Open link', 'Copy address', 'Show node', 'Check for changes', 'Remove link'])
+    await link.click({ button: 'right' })
+    const items = page.locator('.block-context-menu-item')
+    await expect(items.first()).toHaveText('Open link')
+    expect((await items.allInnerTexts()).slice(0, 5).map((t) => t.trim())).toEqual(['Open link', 'Copy address', 'Show node', 'Check for changes', 'Remove link'])
+    await page.keyboard.press('Escape')
+
+    // Check for changes says why nothing could be read.
+    await page.mouse.click(mid.x, mid.y)
+    await toolbar(page).locator('[data-action="link.check"]').click()
+    await expect(page.locator('.toast').first()).toContainText('localhost:9 didn’t answer')
+    // The file keeps the link as it was.
+    expect(readOrg(ws)).toContain(`*** SEE [[${address}][OK 2026]] NOW`)
+  } finally {
+    await ws.close()
+  }
+})
+
 test('the Link picker takes an address, opens on a link a selection covers, and takes it off', async () => {
   const ws = await launchWith(SOURCE)
   const { page } = ws

@@ -17,6 +17,8 @@ interface KeptPerson {
   known: boolean
   following: boolean
   blocked: boolean
+  /** The followed person's public nodes this person opened, each with the time of what they read. */
+  seen?: Record<string, string>
 }
 
 const PEOPLE_FILE = 'people.json'
@@ -114,6 +116,12 @@ export class People {
     const domain = this.home()
     const answer = await clientFor(domain, this.send).readAuthor({ params: { author: you } })
     return answer.ok && answer.value.name !== undefined ? { handle: answer.value.name, domain } : null
+  }
+
+  /** Where to read `person`'s public nodes, and which of them this person has opened. Null for someone no instance is known for. */
+  reading(person: PublicKeyHex): { client: ReturnType<typeof clientFor>; seen: Readonly<Record<string, string>> } | null {
+    const row = this.kept.get(person)
+    return row === undefined || row.domain === null ? null : { client: clientFor(row.domain, this.send), seen: row.seen ?? {} }
   }
 
   /** Asks this person's own instance for the handle and the name of `person`, once a run: someone who shared a node is named by their key alone. */

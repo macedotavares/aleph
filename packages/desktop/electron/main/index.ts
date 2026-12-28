@@ -36,6 +36,7 @@ import { settleSharing, sharingWindowLoaded, startSharing, stopSharing } from '.
 import { identityWindowArgs } from './identity/gate.js'
 import { systemSignals } from './system-signals.js'
 import { sharingOn } from './sharing/gate.js'
+import { startRemote, stopRemote } from './remote-ipc.js'
 import { startWritingMode } from './writing-mode.js'
 import { assetFileFor } from './services/asset-arrival.js'
 import { CARD_THUMBS_DIR } from './services/card-thumbs.js'
@@ -513,19 +514,24 @@ function bootstrap(): void {
   )
   session = current
   startUpdates(preferences)
+  // What the identity, publishing and reading channels each start from.
+  const run = { dataDir: appDataDir, appName: app.getName(), env: process.env, windows: () => BrowserWindow.getAllWindows() }
+  const workspaceFolder = (): string | null => {
+    const open = current.getStatus()
+    return open.status === 'ready' ? open.dir : null
+  }
+  const online = {
+    // Asked of `net` at each request, which needs the app ready.
+    fetch: (input: string | URL | Request, init?: RequestInit) => net.fetch(input instanceof URL ? input.href : input, init),
+    getCtx: () => current.getCtx(),
+  }
   // The identity channels (docs/plans/n1-identity.md): answered as off unless the channel has identity (D19).
   startIdentity({
-    dataDir: appDataDir,
-    appName: app.getName(),
-    env: process.env,
+    ...run,
     safeStorage,
     // `safeStorage` says "not available" until the app is ready, and this runs before it.
     ready: app.whenReady(),
-    windows: () => BrowserWindow.getAllWindows(),
-    workspaceFolder: () => {
-      const open = current.getStatus()
-      return open.status === 'ready' ? open.dir : null
-    },
+    workspaceFolder,
     computerName,
     // A key made, opened or forgotten changes what this computer signs as: the shared nodes follow it.
     changed: settleSharing,
@@ -564,16 +570,9 @@ function bootstrap(): void {
     windows: () => BrowserWindow.getAllWindows(),
   })
   // Publishing (docs/plans/n4-publish.md): on exactly where identity is (D16).
-  startPublished({
-    dataDir: appDataDir,
-    appName: app.getName(),
-    env: process.env,
-    // Asked of `net` at each request, which needs the app ready.
-    fetch: (input, init) => net.fetch(input instanceof URL ? input.href : input, init),
-    getCtx: () => current.getCtx(),
-    identity: identityService(),
-    windows: () => BrowserWindow.getAllWindows(),
-  })
+  startPublished({ ...run, ...online, identity: identityService() })
+  // Other people's published nodes (docs/plans/n5-remote-nodes.md): read where publishing is (Q1).
+  startRemote({ ...run, ...online, workspaceFolder })
   startWritingMode()
 
   registerIpc({
@@ -788,6 +787,7 @@ let quitHeld = false
 let quitReady = false
 app.on('before-quit', (event) => {
   if (quitReady) {
+    void stopRemote()
     stopPublished()
     stopIdentity()
     connections?.stop()

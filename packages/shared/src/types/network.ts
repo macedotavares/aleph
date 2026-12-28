@@ -38,6 +38,8 @@ export type NetworkAction =
   | { do: 'stop' | 'link'; node: string }
   | { do: 'audience'; node: string; audience: NodeAudience }
   | { do: 'follow'; person: PublicKeyHex; on: boolean }
+  | { do: 'public'; person: PublicKeyHex }
+  | { do: 'seen'; person: PublicKeyHex; node: string; at: string }
   | { do: 'accept' | 'decline' | 'block'; room: PublicKeyHex }
   | { do: 'leave' | 'forget'; node: string }
   | { do: 'place'; node: string; under: string }
@@ -45,4 +47,11 @@ export type NetworkAction =
 export type NetworkFailure = 'bad-handle' | 'nobody' | 'yourself' | 'unreachable' | 'off' | 'no-account' | 'not-found' | 'not-owner' | 'failed'
 
 /** The answer of a call: the person a handle names, or that it was done. */
-export type NetworkAnswer = { ok: true; person?: NetworkPerson; node?: string; link?: string } | { ok: false; reason: NetworkFailure }
+export type NetworkAnswer = { ok: true; person?: NetworkPerson; node?: string; link?: string; nodes?: PublicNode[] } | { ok: false; reason: NetworkFailure }
+
+/** A node someone made public, as Following lists it: when readers last got something of it, and what this person makes of that. */
+export interface PublicNode {
+  reference: { domain: string; author: PublicKeyHex; id: string }
+  at: string
+  mark: 'new' | 'updated' | null
+}

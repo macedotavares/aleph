@@ -41,6 +41,8 @@ export const RANK = {
   children: 50,
   /** The node items of the list a formula gives, after its typed rows (FX6, docs/plans/fx6-nodes-and-lists.md D29). */
   formulaList: 55,
+  /** The rows under another person's node, after the row's own rows (docs/plans/n5-remote-nodes.md, D22). */
+  remote: 57,
   /** An empty outline's add row. */
   add: 60,
   /** References at a page's foot, after its rows. */

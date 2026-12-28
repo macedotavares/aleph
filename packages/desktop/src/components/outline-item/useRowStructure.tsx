@@ -33,6 +33,7 @@ import { useHeldLinkTags } from '../../lib/link-tags.js'
 import { useShownCheck } from '../../lib/shown-check.js'
 import { useOutlinerContext } from '../../contexts/OutlinerContext.js'
 import type { OutlineItemProps } from './row-shared'
+import { useOpensFirstNode, useRowRemote } from './useRowRemote'
 import type { useRowShape } from './useRowShape'
 import { COUNTS_IDLE_TOPIC, NO_ROWS, PROTECTED_IDS, addFieldKey } from './row-shared'
 
@@ -213,7 +214,7 @@ export function useRowStructure(props: OutlineItemProps, fromShape: ReturnType<t
     loading: childrenLoading,
     held: childrenHeld,
     want: wantChildren,
-  } = useChildren(item.block.id, readsChildren, { within: readUnder })
+  } = useChildren(item.block.id, readsChildren && decoration.belowSlots.includes('children'), { within: readUnder })
   // A long list open here shows its first rows, and a press for the next
   // (EA10, docs/plans/ea10-long-lists-by-window.md, §5): the rows it holds
   // are the list's first, and these many more follow.
@@ -325,11 +326,16 @@ export function useRowStructure(props: OutlineItemProps, fromShape: ReturnType<t
   // A formula whose value is a list shows its items under its rows (FX6, D24, D27): something its fold hides, and shows.
   const formulaList = useKeptList(item.block.kind === FORMULA_KIND && decoration.belowSlots.includes('children') ? item.block.id : null, item.facts?.formula)
   const listsItems = formulaList !== null && formulaList.length > 0
+  // Another person's node, when this row is it or one of the rows under it (N5, docs/plans/n5-remote-nodes.md 4.6): its rows are something its fold hides, and shows.
+  const remote = useRowRemote(item, { rows: hasChildren, task: fromShape.taskState !== null })
+  const remoteHolds = remote?.holds === true
   const openOwnFold = useCallback(() => {
     ensureExpanded(effectiveCollapseKey)
   }, [ensureExpanded, effectiveCollapseKey])
   useOpensFirstList(listsItems, fromShape.editingFrom !== null, openOwnFold)
-  const hasHiddenContent = hasChildren || hasInheritedFields || hasProperties || searchPanel || hasSettingsRows || listsItems
+  // A row that is a node opens once, the first time it shows the node's rows.
+  useOpensFirstNode(remote, item.block, fromShape.editingFrom, effectiveCollapseKey)
+  const hasHiddenContent = hasChildren || hasInheritedFields || hasProperties || searchPanel || hasSettingsRows || listsItems || remoteHolds
   // When this row is the primary row of a non-collapsible host (an in-place
   // portal panel via Alt+Click), `BlockRowShell` forces the body open
   // regardless of the row's own collapse state — so a togglable bullet there
@@ -339,7 +345,7 @@ export function useRowStructure(props: OutlineItemProps, fromShape: ReturnType<t
   const bulletHasHiddenContent = isInNonCollapsibleHost ? false : hasHiddenContent
   // A search node with no results folds its query panel alone, which stays
   // openable from the bullet but draws no disc (#1667).
-  const bulletNoDisc = searchPanel && !hasChildren && !hasInheritedFields && !hasProperties && !hasSettingsRows && !listsItems
+  const bulletNoDisc = searchPanel && !hasChildren && !hasInheritedFields && !hasProperties && !hasSettingsRows && !listsItems && !remoteHolds
   // The row's open fold shows something besides rows: a search node's
   // query, or its Properties section. Cmd+Opt+← closes the row with its
   // level, rows under it or none; the query panel keeps its own state (your
@@ -503,6 +509,7 @@ export function useRowStructure(props: OutlineItemProps, fromShape: ReturnType<t
     portalLinkId,
     readsChildren,
     referencesOpen,
+    remote,
     rowFacts,
     searchPanel,
     searchRegionRef,

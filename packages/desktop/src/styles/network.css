@@ -227,3 +227,12 @@
 .share-add .input {
   font-size: var(--type-body-size);
 }
+
+.network-mark {
+  color: var(--accent);
+  font-weight: var(--weight-medium);
+}
+
+.network-reading {
+  padding: 0 0 var(--space-4) var(--space-5);
+}

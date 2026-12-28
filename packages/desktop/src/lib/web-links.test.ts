@@ -48,6 +48,18 @@ describe('reading a web link', () => {
     expect(renderLinksHTML('see www.x.org')).toContain('<span class="auto-link" contenteditable="false" data-href="https://www.x.org" data-site="x.org"')
   })
 
+  it('marks a reference to another person\'s node, and no page address or other link (docs/plans/n5-remote-nodes.md, 4.6)', () => {
+    const address = `https://pub.example.org/@${'c'.repeat(64)}/0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b`
+    const reference = `[[${address}][Reading list]]`
+    expect(renderLinksHTML(reference)).toContain(`data-href="${address}" data-site="pub.example.org" data-remote=""`)
+    expect(renderLinksHTML(`see ${address}`)).toContain('class="auto-link" contenteditable="false"')
+    expect(renderLinksHTML(`see ${address}`)).toContain('data-remote=""')
+    expect(renderLinksHTML('[[https://pub.example.org/@ana/0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b][Reading list]]')).not.toContain('data-remote')
+    expect(renderLinksHTML(LINK)).not.toContain('data-remote')
+    // The mark is the pill's alone: the file keeps the link as it was written.
+    expect(serializeEditorDOM(editor(`a ${reference} b`))).toBe(`a ${reference} b`)
+  })
+
   it('tells a pasted address and pasted link syntax', () => {
     expect(asWebAddress(' https://example.com/a ')).toBe('https://example.com/a')
     expect(asWebAddress('example.com/a')).toBe('https://example.com/a')

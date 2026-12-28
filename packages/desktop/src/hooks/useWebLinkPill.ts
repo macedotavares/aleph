@@ -10,7 +10,9 @@ import type { MouseEvent as ReactMouseEvent, RefObject } from 'react'
 import { ensureTrailingTextNode, isWebPill, removeAtomFromEditor, setCursorBesideChip } from '../lib/editor-dom.js'
 import { keptPagesOf } from '../lib/ipc.js'
 import { ringRowBell } from '../lib/row-bell.js'
+import { remoteRowId } from '@aleph/shared'
 import { useChipSelection } from './useChipSelection.js'
+import { shownReference } from './useRemoteLink.js'
 
 /** What a surface adds to a web link's pill: its file chips, and in a row its kept page in place. */
 interface WebLinkPillArgs {
@@ -31,8 +33,17 @@ export function removeChip(el: HTMLElement | null, chip: HTMLElement): void {
   el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'deleteContent' }))
 }
 
-/** Alt+press: the address's newest kept page, shown in place; the bell where it has none. */
-function showKeptPage(pill: HTMLElement, editor: HTMLElement, toggle: (pageId: string) => void): void {
+/**
+ * Alt+press: a reference to another person's node shows the node in place
+ * (docs/plans/n5-remote-nodes.md, 4.6), as its toolbar's Show node does; any
+ * other address its newest kept page; the bell where it has none.
+ */
+function showInPlace(pill: HTMLElement, editor: HTMLElement, toggle: (pageId: string) => void): void {
+  const reference = shownReference(pill.dataset['href'] ?? '')
+  if (reference !== null) {
+    toggle(remoteRowId(reference))
+    return
+  }
   void keptPagesOf(pill.dataset['href'] ?? '').then(
     (pages) => {
       if (pages[0] !== undefined) toggle(pages[0].id)
@@ -68,7 +79,7 @@ function pressWebPill(
   }
   e.preventDefault()
   if (e.altKey && d.inPlace !== undefined) {
-    showKeptPage(pill, e.currentTarget, d.inPlace.toggle)
+    showInPlace(pill, e.currentTarget, d.inPlace.toggle)
     return true
   }
   e.currentTarget.focus()

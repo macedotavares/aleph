@@ -19,6 +19,8 @@ import { equalsMakesFormula, nameMakesFormula, shownFormula } from '../../lib/fo
 import { codeFromPrefix, unmakeEmptyCode } from '../../services/code-block.js'
 import { useAutoRenamePills } from '../../hooks/useAutoRenamePills.js'
 import { useShownLinks } from '../../hooks/useShownText.js'
+import { useRemoteHeadsIn } from '../../hooks/useRemoteNode.js'
+import { useRemoteRowText } from './useRowRemote.js'
 import { asWebAddress, parseSoleLink } from '../../lib/render-links.js'
 import { useSearchBlocks } from '../../hooks/useSearchBlocks.js'
 import { firstActive } from '../../lib/near-rows.js'
@@ -180,6 +182,7 @@ export function useRowEditor(
     mentionQuery,
     mentionAnchor,
     insertMention,
+    pickTypedReference,
     ignoreMention,
     tagQuery,
     tagWordStart,
@@ -288,6 +291,10 @@ export function useRowEditor(
   useAutoRenamePills(divRef, item.block.id)
   // A pill to a row whose text holds a formula shows the formula's value (#1641).
   useShownLinks(divRef, editorTextOf(item.block))
+  // A pill of a reference to another person's node draws the node's current name (docs/plans/n5-remote-nodes.md, D29).
+  useRemoteHeadsIn(editorTextOf(item.block))
+  // A row drawn for another person's node takes each new copy's text (D22).
+  useRemoteRowText(divRef, item.block.id, item.block.content)
   // A formula in the sentence, its value on its chip (FX5): where the text takes mentions, and is no formula, code, tag's name or property's name (#1580).
   const { onInlineFormulaKeyDown, inlineAssist } = useInlineFormulas({
     divRef,
@@ -456,6 +463,7 @@ export function useRowEditor(
       tagQuery,
       tagWordStart,
       insertMention: insertMentionAndReread,
+      insertReference: pickTypedReference,
       applyTagAndAdd,
       createTagFromQuery,
       createAndMentionBlock,

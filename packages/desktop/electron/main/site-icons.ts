@@ -15,7 +15,7 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { nativeImage } from 'electron'
-import { siteIconShows, type PreviewSettings } from '@aleph/shared'
+import { siteIconShows, type SiteSettings } from '@aleph/shared'
 import { pageNamedAddress, readWebBody, type WebBody } from './web-read.js'
 
 const FILE = 'site-icons.json'
@@ -125,7 +125,7 @@ async function read(site: string): Promise<string | null> {
  * The icon of `site`, as a data URL, or null: none for a site whose icon
  * doesn't show (`siteIconShows`), or one that has none. Read once, then kept.
  */
-export function siteIcon(appDataDir: string, previews: PreviewSettings | null, site: string): Promise<string | null> {
+export function siteIcon(appDataDir: string, previews: SiteSettings | null, site: string): Promise<string | null> {
   if (!siteIconShows(previews, site)) return Promise.resolve(null)
   const all = load(appDataDir)
   const known = all[site]
@@ -148,7 +148,7 @@ export function siteIcon(appDataDir: string, previews: PreviewSettings | null, s
 }
 
 /** The icons kept, of the sites whose icon shows: the phone's snapshot carries them. */
-export function keptSiteIcons(appDataDir: string, previews: PreviewSettings | null): Record<string, string> {
+export function keptSiteIcons(appDataDir: string, previews: SiteSettings | null): Record<string, string> {
   const all = load(appDataDir)
   const out: Record<string, string> = {}
   for (const [site, icon] of Object.entries(all)) if (siteIconShows(previews, site)) out[site] = icon

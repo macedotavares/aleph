@@ -19,6 +19,7 @@ import { asSharing } from '../services/shared-guard.js'
 import { labelsOf } from './projection.js'
 import type { LiveNode } from './node.js'
 import { linkOf } from './node-duties.js'
+import { publicNodesOf } from './following.js'
 import { grant, leave, remove, setRole } from './network.js'
 import type { People } from './people.js'
 
@@ -96,6 +97,12 @@ export class Network {
       const found = await this.host.people.find(action.typed, this.host.you)
       return found.ok ? { ok: true, person: found.person } : found
     }
+    if (action.do === 'public') return this.publicNodes(action.person)
+    if (action.do === 'seen') {
+      const { seen } = this.host.people.reading(action.person) ?? { seen: {} }
+      this.host.people.note(action.person, { seen: { ...seen, [action.node]: action.at } })
+      return done
+    }
     if (action.do === 'follow') {
       this.host.people.note(action.person, { following: action.on })
       return done
@@ -117,6 +124,13 @@ export class Network {
       return others.length === 0 || remove(node, others)
     })
     return ran === true ? done : failed('failed')
+  }
+
+  /** What someone made public, the latest first. */
+  private async publicNodes(person: PublicKeyHex): Promise<NetworkAnswer> {
+    const reading = this.host.people.reading(person)
+    const nodes = reading === null ? null : await publicNodesOf(reading.client, person, reading.seen)
+    return nodes === null ? failed('unreachable') : { ok: true, nodes }
   }
 
   private async share(node: LiveNode, person: PublicKeyHex, role: MemberRole): Promise<boolean> {

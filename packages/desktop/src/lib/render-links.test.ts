@@ -161,6 +161,22 @@ describe('linkifyTextToHtml', () => {
   it('produces no link wrapping for plain text', () => {
     expect(linkifyTextToHtml('just plain text')).toBe('just plain text')
   })
+
+  it('marks an address of another person\'s node `data-remote`, so its pill takes a person\'s mark (docs/plans/n5-remote-nodes.md, 4.6)', () => {
+    const address = `http://localhost:4400/@${'d'.repeat(64)}/0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b`
+    expect(linkifyTextToHtml(`read ${address}`)).toContain(`data-href="${address}" data-remote=""`)
+    expect(linkifyTextToHtml('visit example.com today')).not.toContain('data-remote')
+  })
+
+  it('gives a reference no site, so no icon is asked of its instance, with a yes or without one (D18)', () => {
+    const address = `https://pub.example.org/@${'d'.repeat(64)}/0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b`
+    for (const html of [linkifyTextToHtml(`read ${address}`), renderLinksHTML(`[[${address}][Reading list]]`)]) {
+      expect(html).toContain('data-remote=""')
+      expect(html).not.toContain('data-site')
+    }
+    // Another page of the same domain is a web link like any other.
+    expect(renderLinksHTML('[[https://pub.example.org/about][About]]')).toContain('data-site="pub.example.org"')
+  })
 })
 
 describe('normalizeAutoLinkUrl', () => {

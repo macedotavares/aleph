@@ -13,6 +13,7 @@
 
 import { DOMAIN, HANDLE_NAME } from './instance-format.js'
 import { isPublishedId } from './published-format.js'
+import { HEX_64 } from './signed-shape.js'
 
 /** The workspace folder holding attachments (`ASSETS_DIR` in the desktop's `services/assets.ts`). */
 const ASSETS_DIR = 'assets'
@@ -158,6 +159,8 @@ const NETWORK_PARTS: Readonly<Record<string, Readonly<Record<string, (value: unk
   decline: { room: isKey },
   block: { room: isKey },
   follow: { person: isKey, on: (on) => typeof on === 'boolean' },
+  public: { person: isKey },
+  seen: { person: isKey, node: isNode, at: (at) => isText(at) && at.length <= 30 },
   audience: { node: isNode, audience: (audience) => AUDIENCES.includes(audience) },
   share: { node: isNode, person: isKey, role: isRole },
   role: { node: isNode, person: isKey, role: isRole },
@@ -176,6 +179,16 @@ function isNetworkAction(value: unknown): boolean {
   const parts = isText(action['do']) && Object.hasOwn(NETWORK_PARTS, action['do']) ? NETWORK_PARTS[action['do']] : undefined
   return parts !== undefined && Object.entries(parts).every(([name, check]) => check(action[name]))
 }
+
+// The channels of other people's published nodes (docs/plans/n5-remote-nodes.md, step 7).
+function remoteReference(value: unknown): string | null {
+  const { domain, author, id } = (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>
+  const known = isText(domain) && DOMAIN.test(domain) && isText(author) && HEX_64.test(author) && isPublishedId(id)
+  return known ? null : 'Another person’s node is named by its instance, its author’s key and its id'
+}
+
+const remoteAddress = (value: unknown): string | null =>
+  isText(value) && value.length <= PUBLISHED_ADDRESS_LIMIT ? null : 'An address to read must be text of a sensible length'
 
 /** The app-level channels, their arguments in the order the bridge sends them. */
 const APP_CHANNELS: Record<string, Check> = {
@@ -252,6 +265,13 @@ const APP_CHANNELS: Record<string, Check> = {
   'sharing:close': ([node]) => sharedNodeId(node),
   'sharing:update': ([node, bytes]) => sharedNodeId(node) ?? sharingBytes(bytes),
   'sharing:presence': ([node, bytes]) => sharedNodeId(node) ?? sharingBytes(bytes),
+  'remote:state': noArguments,
+  'remote:resolve': ([text]) => remoteAddress(text),
+  'remote:head': ([reference]) => remoteReference(reference),
+  'remote:check': ([reference]) => remoteReference(reference),
+  'remote:under': ([reference, parentId, from]) =>
+    remoteReference(reference) ?? publishedId(parentId) ?? (isCount(from, 0, Number.MAX_SAFE_INTEGER) ? null : 'The rows under a node are read from a place'),
+  'remote:allow': ([domain, yes]) => publishedDomainName(domain) ?? (typeof yes === 'boolean' ? null : 'Whether to read from an instance is yes or no'),
 }
 
 /** Why a call to an app-level channel is refused, or null: its arguments as the bridge sends them. */

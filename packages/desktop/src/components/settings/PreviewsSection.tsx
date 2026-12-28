@@ -1,8 +1,10 @@
+import { allowInstance, useRemoteView } from '../../hooks/useRemoteNode.js'
 import { addPreviewsAutomatically, answerPreviewSite, usePreviews } from '../../lib/preview-sites.js'
+import { INSTANCES } from '../../lib/remote-words.js'
 import { Switch } from '../buttons/Switch.js'
 import { Icon } from '../Icon.js'
 import { SettingsEmpty, SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
-import { SETTINGS, previewSiteSetting } from '../../lib/settings-catalog.js'
+import { SETTINGS, instanceSetting, previewSiteSetting } from '../../lib/settings-catalog.js'
 import { Button } from '../buttons/Button.js'
 
 // Settings › Previews (MD3, docs/plans/media-figures.md;
@@ -12,10 +14,16 @@ import { Button } from '../buttons/Button.js'
 // trash (your words of 2026-11-17: no question under a link; the setting
 // adds previews, and never hides one that is there; a link's toolbar shows
 // and removes its own). The workspace's, as every window shows them.
+//
+// Under the sites, while reading other people's published nodes is on and an
+// instance has been asked about, each instance with a switch
+// (docs/plans/n5-remote-nodes.md, D18): Aleph reads from it while it's on.
 
 export function PreviewsSection() {
   const previews = usePreviews()
   const names = Object.keys(previews.sites).sort()
+  const reading = useRemoteView()
+  const instances = Object.keys(reading.instances).sort()
   return (
     <SettingsPage lead="A web link can show a player or a preview card under it. Show or remove one from the link’s toolbar. A preview you’ve shown stays, whatever you set here.">
       <SettingsGroup>
@@ -51,6 +59,19 @@ export function PreviewsSection() {
               </SettingsRow>
             ))
           )}
+        </SettingsGroup>
+      )}
+      {reading.on && instances.length > 0 && (
+        <SettingsGroup title={INSTANCES.group} note={INSTANCES.help}>
+          {instances.map((domain) => (
+            <SettingsRow key={domain} label={domain} setting={instanceSetting(domain).id}>
+              <Switch
+                checked={reading.instances[domain] === true}
+                onChange={(yes) => { allowInstance(domain, yes) }}
+                label={instanceSetting(domain).on}
+              />
+            </SettingsRow>
+          ))}
         </SettingsGroup>
       )}
     </SettingsPage>

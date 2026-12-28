@@ -1,14 +1,93 @@
 // Following (docs/plans/network.md, rule 23): the people this person follows,
-// and the nodes each of them made public.
+// and the nodes each of them made public, the latest first. A node opens in
+// place, read only, and one press puts it on today's page, where it follows
+// its author's releases.
 
 import { useState } from 'react'
-import { failureWords, fullHandle, personName } from '../lib/network-words.js'
+import { now, type NetworkPerson, type PublicNode } from '@aleph/shared'
+import { placePublic, usePublicNodes } from '../hooks/useFollowing.js'
+import { useRemoteHead } from '../hooks/useRemoteNode.js'
 import type { NetworkPage } from '../hooks/useNetwork.js'
+import { failureWords, fullHandle, HANDLE_PLACEHOLDER, personName, releasedAgo } from '../lib/network-words.js'
 import { shareIpc } from '../lib/shared-ipc.js'
 import { Button } from './buttons/Button.js'
 import { TextInput } from './buttons/TextInput.js'
 import { EmptyState } from './EmptyState.js'
+import { OutlineItem } from './OutlineItem.js'
+import { OutlinerShell } from './outliner/OutlinerShell.js'
 import { PersonLine } from './PersonLine.js'
+import { RemoteRows } from './RemoteRows.js'
+
+/** The node's rows, as its author released them. */
+function OpenNode({ node }: { node: PublicNode }) {
+  const place = `following:${node.reference.author}:${node.reference.id}`
+  return (
+    <OutlinerShell collapseStorageKey={null} readOnly className="outliner network-reading">
+      <RemoteRows
+        host={{ blockId: place, placementId: place, place }}
+        parentBlockId=""
+        ancestorIds={[]}
+        tagContext={null}
+        onHoist={() => undefined}
+        reference={node.reference}
+        parentId={node.reference.id}
+        depth={1}
+        Row={OutlineItem}
+      />
+    </OutlinerShell>
+  )
+}
+
+function PublicRow({ node, onOpen }: { node: PublicNode; onOpen: (node: PublicNode) => void }) {
+  const [open, setOpen] = useState(false)
+  const head = useRemoteHead(node.reference)
+  const name = head?.name ?? 'Reading…'
+  return (
+    <li>
+      <div className="network-row">
+        <button
+          type="button"
+          className="picker-item network-open"
+          aria-expanded={open}
+          onClick={() => {
+            setOpen(!open)
+            onOpen(node)
+          }}
+        >
+          <span className="network-title">{name}</span>
+          <span className="network-about">
+            {node.mark !== null && <span className="network-mark">{node.mark === 'new' ? 'New' : 'Updated'}</span>} {releasedAgo(Date.parse(node.at), now())}
+          </span>
+        </button>
+        <Button variant="text" disabled={head?.name == null} onClick={() => void placePublic(node, name)}>
+          Add to today
+        </Button>
+      </div>
+      {open && <OpenNode node={node} />}
+    </li>
+  )
+}
+
+function Followed({ person, page }: { person: NetworkPerson; page: NetworkPage }) {
+  const { nodes, unreachable, open } = usePublicNodes(person)
+  return (
+    <section className="network-group">
+      <div className="network-row">
+        <PersonLine name={personName(person)} handle={fullHandle(person)} />
+        <Button variant="text" onClick={() => void page.act({ do: 'follow', person: person.person, on: false })}>
+          Unfollow
+        </Button>
+      </div>
+      {unreachable && <EmptyState size="list">Aleph can’t reach {person.domain ?? 'their instance'} now.</EmptyState>}
+      {nodes?.length === 0 && !unreachable && <EmptyState size="list">Nothing public yet.</EmptyState>}
+      <ul className="network-list">
+        {nodes?.map((node) => (
+          <PublicRow key={node.reference.id} node={node} onOpen={open} />
+        ))}
+      </ul>
+    </section>
+  )
+}
 
 export function FollowingList({ page }: { page: NetworkPage }) {
   const [typed, setTyped] = useState('')
@@ -28,7 +107,7 @@ export function FollowingList({ page }: { page: NetworkPage }) {
       <div className="share-add network-follow">
         <TextInput
           aria-label="Follow someone"
-          placeholder="@handle, or @handle@instance"
+          placeholder={HANDLE_PLACEHOLDER}
           value={typed}
           autoComplete="off"
           spellCheck={false}
@@ -45,14 +124,9 @@ export function FollowingList({ page }: { page: NetworkPage }) {
       </div>
       {problem !== null && <p className="share-line">{problem}</p>}
       {following.length === 0 && <EmptyState size="list">Follow someone by their handle, and the nodes they make public show here.</EmptyState>}
-      <ul className="network-list">
-        {following.map((person) => (
-          <li key={person.person} className="network-row">
-            <PersonLine name={personName(person)} handle={fullHandle(person)} />
-            <Button onClick={() => void page.act({ do: 'follow', person: person.person, on: false })}>Unfollow</Button>
-          </li>
-        ))}
-      </ul>
+      {following.map((person) => (
+        <Followed key={person.person} person={person} page={page} />
+      ))}
     </>
   )
 }

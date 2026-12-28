@@ -305,7 +305,7 @@ export const devicesAnswer = describes<DevicesAnswer>()(
   }),
 )
 export const removalAnswer = describes<RemovalAnswer>()(z.looseObject({ result: z.enum(['stored', 'unchanged']) }))
-export const wellKnownAnswer = describes<WellKnownAnswer>()(z.looseObject({ names: z.record(handleName, publicKey) }))
+export const wellKnownAnswer = describes<WellKnownAnswer>()(z.looseObject({ names: z.record(handleName, publicKey), instance: domain.exactOptional() }))
 
 /** The schemas the public document names, each with its component's id and description. */
 export const apiSchemas = z.registry<{ id?: string; description: string }>()

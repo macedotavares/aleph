@@ -205,3 +205,31 @@ describe('a link’s preview', () => {
     expect((await linkPreview(url))?.title).toBe('Back')
   })
 })
+
+describe('a reference to another person’s node', () => {
+  beforeEach(() => {
+    fetchMock.mockReset()
+  })
+
+  const reference = `https://pub.example.org/@${'a'.repeat(64)}/019b4f2a-7c00-7000-8000-000000000001`
+
+  it('is never fetched for a card, as written or with space around it, nor as a page’s picture', async () => {
+    const url = fresh()
+    web({
+      [reference]: { body: html('<title>A node</title>') },
+      [url]: { body: html(`<title>A</title><meta property="og:image" content="${reference}">`) },
+    })
+    expect(await linkPreview(reference)).toBeNull()
+    expect(await linkPreview(` ${reference}\n`)).toBeNull()
+    expect(fetchMock).not.toHaveBeenCalled()
+
+    expect((await linkPreview(url))?.title).toBe('A')
+    expect(fetchMock.mock.calls.map((c) => c[0])).toEqual([url])
+  })
+
+  it('leaves a page address of the same instance read as any web page is', async () => {
+    const page = 'https://pub.example.org/@ana/019b4f2a-7c00-7000-8000-000000000001'
+    web({ [page]: { body: html('<title>A page</title>') } })
+    expect((await linkPreview(page))?.title).toBe('A page')
+  })
+})

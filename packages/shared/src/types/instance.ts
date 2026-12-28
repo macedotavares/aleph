@@ -220,4 +220,6 @@ export interface RemovalAnswer {
 /** What `/.well-known/aleph.json` answers: the key of the name asked for, or no name. */
 export interface WellKnownAnswer {
   names: Record<string, PublicKeyHex>
+  /** The domain of the instance that holds the names, in a static file on a domain of a person's own. No instance writes it. */
+  instance?: string
 }

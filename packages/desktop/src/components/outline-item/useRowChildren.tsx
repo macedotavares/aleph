@@ -7,6 +7,7 @@ import { useOwnRowsArrive } from '../../lib/definition-rows.js'
 import { useCallback, useMemo, type ComponentType } from 'react'
 import { ShowMoreRows } from '../ShowMoreRows.js'
 import { FormulaListRows } from '../FormulaListRows.js'
+import { RemoteRows } from '../RemoteRows.js'
 import { LIST_FIRST_WINDOW, FIELDS_KIND, type Block, type BlockWithPlacement, numberRule, type TagContainerKind } from '@aleph/shared'
 import { isDrawnTemplate } from '../../lib/tag-slots.js'
 import { AddBlockRow } from '../AddBlockRow.js'
@@ -119,14 +120,14 @@ export function useRowChildren(
   }
 }
 
-/** A formula's list while its row is folded: nothing drawn, and not nothing. */
+/** A formula's list, or another person's rows, while its row is folded: nothing drawn, and not nothing. */
 const FOLDED_LIST = <></>
 
-/** What follows a row's own rows: a tag slot's + row while the row is open, or the list a formula gives. Null with neither. */
+/** What follows a row's own rows: a tag slot's + row while the row is open, the list a formula gives, or the rows under another person's node. Null with none. */
 function rowsAfter(
   { item, parentBlockId, ancestorIds, onHoist }: OutlineItemProps,
   { effectiveCollapseKey, readOnly, childTagContext }: ReturnType<typeof useRowShape>,
-  { addTagSlotRow, collapsed, formulaList, hasChildren, slotKind }: ReturnType<typeof useRowStructure>,
+  { addTagSlotRow, collapsed, formulaList, hasChildren, remote, slotKind }: ReturnType<typeof useRowStructure>,
   Row: ComponentType<OutlineItemProps>,
 ) {
   // A tag's Fields and Template each end in their + row, open, on its page
@@ -141,6 +142,23 @@ function rowsAfter(
         collapseKey={effectiveCollapseKey}
         blockId={item.block.id}
         addTagSlotRow={addTagSlotRow}
+      />
+    )
+  }
+  // The rows under another person's node (N5, docs/plans/n5-remote-nodes.md D22): each the row primitive, drawn from no block.
+  if (remote?.holds === true) {
+    if (collapsed) return FOLDED_LIST
+    return (
+      <RemoteRows
+        host={{ blockId: item.block.id, placementId: item.placement?.id, place: item.placement?.id ?? item.block.id }}
+        parentBlockId={parentBlockId}
+        ancestorIds={ancestorIds}
+        tagContext={childTagContext}
+        onHoist={onHoist}
+        reference={remote.reference}
+        parentId={remote.parentId}
+        depth={remote.depth}
+        Row={Row}
       />
     )
   }

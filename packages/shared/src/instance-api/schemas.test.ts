@@ -98,6 +98,15 @@ describe('the schemas', () => {
     }
   })
 
+  it('take a well-known answer with or without the instance it names, which is a domain', () => {
+    const names = { ana: 'a'.repeat(64) }
+    expect(schemas.wellKnownAnswer.safeParse({ names }).success).toBe(true)
+    expect(schemas.wellKnownAnswer.safeParse({ names, instance: 'pub.example' }).data).toEqual({ names, instance: 'pub.example' })
+    for (const instance of ['https://pub.example', 'pub.example/ana', '', 1, null]) {
+      expect(schemas.wellKnownAnswer.safeParse({ names, instance }).success, String(instance)).toBe(false)
+    }
+  })
+
   it('take neither . nor .. as an id, in a path or in a body', () => {
     expect(['.', '..'].filter((id) => schemas.blockId.safeParse(id).success)).toEqual([])
     expect(schemas.blockId.safeParse('...').success).toBe(true)

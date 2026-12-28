@@ -72,3 +72,14 @@ export function audienceLine(node: SharedNodeDetails): string {
   const wider = node.audience === 'people' ? null : (AUDIENCES.find((audience) => audience.id === node.audience)?.label ?? null)
   return [named, wider?.toLowerCase()].filter((part) => part != null).join(' · ')
 }
+
+const AGO = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })
+
+/** When readers last got something of a public node: "Released 3 hours ago". */
+export function releasedAgo(at: number, now: number): string {
+  const minutes = Math.round((at - now) / 60_000)
+  if (minutes > -1) return 'Released just now'
+  if (minutes > -60) return `Released ${AGO.format(minutes, 'minute')}`
+  const hours = Math.round(minutes / 60)
+  return `Released ${hours > -24 ? AGO.format(hours, 'hour') : AGO.format(Math.round(hours / 24), 'day')}`
+}
