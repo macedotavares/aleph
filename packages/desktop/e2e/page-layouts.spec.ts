@@ -175,6 +175,43 @@ test('Cards in View…: a grid of closed cards with their fields; a click on a c
   }
 })
 
+test("a row's cards end in a +: it makes a card at the end, the caret in it, and Undo takes it back", async () => {
+  // Backlog #1698: only a page of cards had the +, so a card under a row took the caret in the row and Enter.
+  const ws = await launchWith(withLayout('cards'))
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Notebook')
+    const shelf = main(page)
+      .locator('.outline-item')
+      .filter({ has: rowOf(page, SHELF) })
+      .last()
+    const fold = rowOf(page, SHELF).locator('.outline-item-toggle').first()
+    const cards = shelf.locator('.card-grid > .outline-item.card-row')
+    await expect(async () => {
+      if ((await cards.count()) === 0) await fold.click()
+      await expect(cards).toHaveCount(3, { timeout: 1000 })
+    }).toPass()
+    const add = shelf.getByRole('button', { name: 'Add block' })
+    await expect(add).toHaveCount(1)
+    await page.screenshot({ path: `${process.env['SHOTS'] ?? '/tmp'}/row-cards-add.png` })
+    await add.click()
+    await expect(cards).toHaveCount(4)
+    await page.keyboard.type('Compost')
+    await expect(cards.last()).toContainText('Compost')
+    await expect.poll(() => workspaceText(ws.dir)).toMatch(/\*{4} Loose note\n[^*]*\*{4} Compost\n/u)
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect(async () => {
+      if ((await cards.count()) === 4) await page.keyboard.press('ControlOrMeta+z')
+      await expect(cards).toHaveCount(3, { timeout: 1000 })
+    }).toPass()
+    // Folded, the row shows neither its cards nor their +.
+    await fold.click()
+    await expect(add).toHaveCount(0)
+  } finally {
+    await ws.close()
+  }
+})
+
 // A press on a card's blank opens its page when it is released. Until then
 // no caret may stand in the card: a press on the title's blank, right of its
 // tags, put one at the end of the title, which showed for the frames before

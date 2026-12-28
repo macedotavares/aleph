@@ -6,11 +6,9 @@ import { CollapseProvider } from '../contexts/CollapseContext.js'
 import { InsidePortal } from '../contexts/PortalContext.js'
 import { useHoldReveal } from '../contexts/RevealGate.js'
 import { ExpansionDepthBoundary } from '../contexts/ExpansionDepthContext.js'
-import { useDataVersion } from '../contexts/DataVersion.js'
-import { useOutlinerContext } from '../contexts/OutlinerContext.js'
+import { useAddLastRow } from '../hooks/useAddLastRow.js'
 import { usePortalTarget } from '../hooks/usePortalTarget.js'
 import { useChildren } from '../hooks/useChildren.js'
-import { createRowAt } from '../lib/new-row.js'
 import { OutlineItem } from './OutlineItem.js'
 import { AddBlockRow } from './AddBlockRow.js'
 import { RemoteRows } from './RemoteRows.js'
@@ -98,8 +96,6 @@ function PortalPanel({ hostPlacementId, linkId, hostAncestorIds, onHoist, onClos
   // and fields hold it too, as they load (`useChildren`).
   useHoldReveal(state.status === 'loading')
   useChildren(linkId)
-  const { bump } = useDataVersion()
-  const ctx = useOutlinerContext()
   const containerRef = useRef<HTMLDivElement>(null)
   // The target's row, under the host row, for the visible-rows model.
   useRowList([RANK.portal], state.status !== 'loading' && state.status !== 'missing' ? [state.target.item.placement.id] : [])
@@ -132,11 +128,7 @@ function PortalPanel({ hostPlacementId, linkId, hostAncestorIds, onHoist, onClos
   // affordance for "do something with this node I just peeked at". Keeps
   // working for leaf nodes (no children, no properties) which would
   // otherwise present a dead-end title row.
-  const handleAddChild = useCallback(async () => {
-    const newItem = await createRowAt(linkId, { end: 'last' })
-    bump()
-    ctx.requestFocus(newItem.block.id)
-  }, [linkId, bump, ctx])
+  const handleAddChild = useAddLastRow(linkId)
 
   useEffect(() => {
     if (state.status !== 'missing') return
