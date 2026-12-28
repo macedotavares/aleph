@@ -2,10 +2,11 @@
 // shows its node alone. The sidebar, the titlebar and the side pane fade out
 // and stay mounted, inert; the page's furniture goes; the same command, the
 // View menu's item and Escape bring it back as it was, and a relaunch opens
-// outside it. Part 2, typewriter scrolling: the caret's line stays at 45% of
-// the window's height in every painted frame as Enter makes rows and a
-// paragraph wraps, on a short page and on one of 1,200 rows; a click and a
-// scroll by hand move nothing until the next key; the first and last rows
+// outside it. Part 2, typewriter scrolling: the page glides the caret's line
+// back to 45% of the window's height as Enter makes rows and a paragraph wraps
+// (#2140), and under reduced motion holds it there in every painted frame, on
+// a page of 1,200 rows too; writing-mode-glide.spec.ts reads the glide frame
+// by frame. A click and a scroll by hand move nothing until the next key; the first and last rows
 // reach the line; going out keeps the line where it stands on screen. Part 3,
 // dimming: every row but the caret's, and the title, take 35% of their ink in
 // both themes and stay readable; the dimming passes from row to row over `slow`;
@@ -20,8 +21,9 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG, type Workspace, workspaceText } from './workspace.js'
-import { lineNow, offNow, PAGE, startLineFrames, stopLineFrames, worst } from './line-frames.js'
-import { clickAtEnd, editorWithText } from './rows.js'
+import { expectGlide, glideOf, lineNow, offNow, PAGE, startLineFrames, stopLineFrames } from './line-frames.js'
+import { MODE, PAGE_OF_ROWS, PARAGRAPH, ROWS, clickEnd, longPage, openLongPage, reach, rowId, runAction, twentyEnters, writeFrom } from './typewriter-pages.js'
+import { editorWithText } from './rows.js'
 import { colourDistance, mainColour, pixelsIn, type Rgb } from './ink.js'
 import { drawer } from '../test-support/org-headings.js'
 
@@ -34,17 +36,6 @@ ${drawer('wm130000-0000-4000-a000-000000000003')}*** Workshop
 ${drawer('wm130000-0000-4000-a000-000000000004')}`
 
 const LAYOUT = '.app-layout'
-const MODE = '.app-layout[data-writing-mode="on"]'
-
-async function runAction(page: Page, name: string): Promise<void> {
-  await page.keyboard.press('ControlOrMeta+k')
-  const palette = page.getByRole('dialog', { name: 'Actions' })
-  await expect(palette).toBeVisible()
-  await page.keyboard.type(name)
-  await expect(palette.locator('.palette-item', { hasText: name }).first()).toBeVisible()
-  await page.keyboard.press('Enter')
-  await expect(palette).toHaveCount(0)
-}
 
 async function chromeIs(page: Page, shown: boolean): Promise<void> {
   for (const part of ['.sidebar', '.main-titlebar']) {
@@ -239,96 +230,18 @@ test('the key a person gives it in Settings runs it', async () => {
 
 // ── Typewriter scrolling (part 2) ────────────────────────────────────────────
 
-const ROWS = 40
-const rowId = (i: number) => `wm130000-0000-4000-b000-${String(i).padStart(12, '0')}`
-const PAGE_OF_ROWS = `* Root
-${drawer('00000000-0000-0000-0000-000000000001')}** Home
-${drawer('00000000-0000-0000-0000-000000000008')}${Array.from({ length: ROWS }, (_, i) => `*** Mooring ${i + 1}\n${drawer(rowId(i + 1))}`).join('')}`
-
-const LONG = 'wm130000-0000-4000-c000-000000000001'
-const longId = (i: number) => `wm130000-0000-4000-d000-${String(i).padStart(12, '0')}`
-function longPage(n: number): string {
-  let out = `* Root\n${drawer('00000000-0000-0000-0000-000000000001')}** Home\n${drawer('00000000-0000-0000-0000-000000000008')}`
-  out += `*** See [[id:${LONG}][The long page]]\n${drawer(longId(0))}*** The long page\n${drawer(LONG)}`
-  for (let i = 1; i <= n; i++) out += `**** Row ${i}\n${drawer(longId(i))}`
-  return out
-}
-
-const PARAGRAPH =
-  'The tide came in over the flats while the boats swung on their chains, and the harbour master walked the quay counting hulls against the list he kept in his coat, '.repeat(
-    3,
-  )
-
-/** A click at the end of `text`'s row, where the caret goes. */
-async function clickEnd(page: Page, text: string): Promise<void> {
-  const row = page.locator(`${PAGE} .block-editor-input`, { hasText: new RegExp(`^${text}$`) }).first()
-  await clickAtEnd(row)
-  await expect(row).toBeFocused()
-}
-
-/** In the mode, from the caret at the end of `text`'s row, its line brought to its height. */
-async function writeFrom(page: Page, text: string): Promise<void> {
-  await clickEnd(page, text)
-  await runAction(page, 'Start writing mode')
-  await expect(page.locator(MODE)).toHaveCount(1)
-  await expect.poll(() => offNow(page)).toBeLessThanOrEqual(1)
-}
-
-/** Twenty Enters, each with a word typed after it, every frame read. */
-async function twentyEnters(page: Page): Promise<{ off: number; frames: number }> {
-  await startLineFrames(page)
-  for (let i = 1; i <= 20; i++) {
-    await page.keyboard.press('Enter')
-    await page.keyboard.type(`Line ${i}`, { delay: 15 })
-  }
-  await page.waitForTimeout(150)
-  return worst(await stopLineFrames(page))
-}
-
-/** A long page opened from Home's link. */
-async function openLongPage(ws: Workspace): Promise<void> {
-  await gotoSection(ws.page, 'Notebook')
-  await ws.page.locator('.inline-link', { hasText: 'The long page' }).click()
-  await expect(ws.page.locator(`${PAGE} .hoist-title`)).toHaveText(['The long page'])
-  await expect(ws.page.locator(`${PAGE} .block-editor-input`, { hasText: /^Row 1$/ })).toBeVisible()
-}
-
-/** `text`'s row brought into view: the page scrolled from its top, or from its end, a few rows at a time as their reads land. */
-async function reach(page: Page, text: string, from: 'top' | 'end'): Promise<void> {
-  await page.locator(PAGE).evaluate(
-    async (el, [want, fromEnd]) => {
-      const settle = () => new Promise((resolve) => setTimeout(resolve, 60))
-      const find = () => [...el.querySelectorAll('.block-editor-input')].find((e) => e.textContent === want)
-      el.dispatchEvent(new WheelEvent('wheel', { bubbles: true })) // a hand takes over: a page just out of the mode holds its line
-      el.scrollTo({ top: fromEnd ? el.scrollHeight : 0 })
-      for (let i = 0; i < 600 && find() === undefined; i++) {
-        await settle()
-        if (fromEnd) el.scrollTo({ top: el.scrollHeight })
-        else el.scrollBy({ top: 300 })
-      }
-      find()?.scrollIntoView({ block: 'center' })
-    },
-    [text, from === 'end'] as const,
-  )
-  await expect(page.locator(`${PAGE} .block-editor-input`, { hasText: new RegExp(`^${text}$`) }).first()).toBeVisible()
-}
-
-test('twenty Enters and a wrapped paragraph keep the caret’s line at its height in every painted frame', async () => {
+test('twenty Enters and a wrapped paragraph glide the caret’s line back to its height, and it rests there', async () => {
   const ws = await launchWith(PAGE_OF_ROWS)
   const { page } = ws
   try {
     await gotoSection(page, 'Notebook')
     await writeFrom(page, 'Mooring 4')
-    const enters = await twentyEnters(page)
-    expect(enters.frames).toBeGreaterThan(20)
-    expect(enters.off).toBeLessThanOrEqual(1)
+    expectGlide(await twentyEnters(page), 20)
 
     await startLineFrames(page)
     await page.keyboard.type(PARAGRAPH, { delay: 4 })
-    await page.waitForTimeout(150)
-    const typed = worst(await stopLineFrames(page))
-    expect(typed.frames).toBeGreaterThan(20)
-    expect(typed.off).toBeLessThanOrEqual(1)
+    await page.waitForTimeout(600)
+    expectGlide(glideOf(await stopLineFrames(page)), 6)
     // The paragraph wrapped: its row holds several lines.
     const lines = await page.evaluate(() => {
       const el = document.activeElement as HTMLElement
@@ -406,11 +319,15 @@ test('the first row and the last reach the line, and going out keeps it where it
   }
 })
 
-test('on a page of 1,200 rows, Enters in its middle and at its end keep the line in every painted frame', async () => {
+// Under reduced motion the line lands in each change's own frame, so a
+// correction answered twice (the hold's and the row window's, #2021) shows as
+// a frame off its height. The glide on this page: writing-mode-glide.spec.ts.
+test('under reduced motion, on a page of 1,200 rows, Enters in its middle and at its end keep the line in every painted frame', async () => {
   test.setTimeout(120_000)
   const ws = await launchWith(longPage(1_200))
   const { page } = ws
   try {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
     await openLongPage(ws)
     await reach(page, 'Row 600', 'top')
     await writeFrom(page, 'Row 600')

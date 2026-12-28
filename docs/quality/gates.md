@@ -12,6 +12,7 @@ reports on its first run.
 ```
 pnpm lint            # eslint packages
 pnpm lint:prune      # lowers eslint-suppressions.json after violations were fixed
+pnpm lint:full       # the full run, as the nightly run on GitHub runs it: names each stale count and each violation
 ```
 
 - Configuration: `eslint.config.mjs` at the root. ESLint 10, flat config,
@@ -398,7 +399,8 @@ with `{"decision": "block", "reason": …}`. The default timeout of a command is
   `ratchet.json`, `file-size-ceilings.json`, `advisories-known.json`,
   `dependencies-known.json`, `packages/desktop/audit/budgets.json`), the ratchet
   and the supply-chain checks (`scripts/quality/ratchet.ts`, `ratchet-lib.ts`,
-  `supply-chain-lib.ts`, `audit-deps.ts`, `check-dependencies.ts`), and the folders
+  `supply-chain-lib.ts`, `audit-deps.ts`, `check-dependencies.ts`), the full
+  lint's report (`lint-full.ts`, `lint-full-lib.ts`), and the folders
   `scripts/quality/eslint-rules/`, `scripts/quality/hooks/`, `.claude/hooks/`,
   `.github/workflows/` and `.git/hooks/`, and any `settings.json` or
   `settings.local.json` of a `.claude` folder, the person's own included, since the
@@ -761,9 +763,16 @@ full run (the count frozen), 16 when the file is linted alone, 21 when the
 violation, and can fail on a file whose frozen count it passes by one. So the
 full run is the authority: a hook that lints changed files for speed passes
 `--pass-on-unpruned-suppressions` (a smaller count than the frozen one is no
-failure) and leaves the verdict to the full `pnpm lint`. No hook runs that full
-run: the Stop gate lints the changed files, and the ratchet only checks that
-the frozen list never grows. So a count that a fix left too high stays until
-someone runs `pnpm lint` and `pnpm lint:prune`, and until then the file can take
-one new violation of that rule unseen. Gates prunes when it works; a full run
-after each push is backlog #2138, waiting on the user's word.
+failure) and leaves the verdict to the full run. No hook runs it: the Stop gate
+lints the changed files, and the ratchet only checks that the frozen list never
+grows. A count that a fix left too high would let the file take one new
+violation of that rule unseen, so the nightly run on GitHub runs the full lint
+(`unit.yml`'s `Lint` job, `pnpm lint:full`, backlog #2138). It lints every
+package once with `--prune-suppressions` into a copy of the list, then names
+each count the copy lowered, at its line in `eslint-suppressions.json`, and
+each violation over a count, as the run's annotations. The red run reaches the
+sessions through the board's hook (docs/testing.md, A red run), and a stale
+count goes to the Gates session, which lowers it with `pnpm lint:prune`. Each
+night, at the user's word (2026-12-28): a run after each push would mail him
+for every red push, and main takes 35 to 42 commits a day. So a stale count can
+stay open for up to a day.

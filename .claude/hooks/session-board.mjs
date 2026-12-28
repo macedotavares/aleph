@@ -12,10 +12,11 @@
 //   PostToolUse       the same, at most every 45 seconds, so a long run of tool
 //                     calls still meets a note posted meanwhile
 //
-// It also reads the latest finished run of the unit tests on main
-// (macedotavares/aleph, unit.yml; backlog #1453): at a session's start, and at a
-// prompt when the run changed. A red run prints its id, commit, date and link,
-// its failing tests (the job's check-run annotations) and the note that names
+// It also reads the latest finished nightly run on main (macedotavares/aleph,
+// unit.yml: the unit tests, the full lint since backlog #2138, the instance's
+// image; backlog #1453): at a session's start, and at a prompt when the run
+// changed. A red run prints its id, commit, date and link, the jobs that failed
+// with each one's failures (its check-run annotations) and the note that names
 // it, or the line that says to take it (docs/testing.md, A red run).
 //
 // The same hook watches the user's Inbox (the rows he writes in Aleph under
@@ -86,8 +87,8 @@ function fetchNotes(env) {
 const ghJson = (args, env) => JSON.parse(gh(['api', '-X', 'GET', ...args], env))
 
 /**
- * The latest finished run of the unit tests on main: null when it is green,
- * undefined when it can't be read, else what a session needs to act on it.
+ * The latest finished nightly run on main: null when it is green, undefined when
+ * it can't be read, else what a session needs to act on it, job by failed job.
  */
 function readRedRun(env) {
   try {
@@ -98,40 +99,50 @@ function readRedRun(env) {
     const run = runs.find((r) => r.event !== 'pull_request' && r.conclusion !== 'cancelled' && r.conclusion !== 'skipped')
     if (run === undefined || run.conclusion === 'success') return null
     const { jobs } = ghJson([`repos/${CODE_REPO}/actions/runs/${run.id}/jobs`], env)
-    const job = jobs.find((j) => j.conclusion === 'failure')
+    const failed = jobs.filter((j) => j.conclusion === 'failure' || j.conclusion === 'timed_out')
     // why: a job stopped before it began (billing, a spending limit) has no steps
-    const started = job === undefined || (job.steps ?? []).length > 0
-    let failures = []
-    if (job !== undefined && started) {
+    const started = failed.length === 0 || failed.some((j) => (j.steps ?? []).length > 0)
+    const byJob = failed.map((job) => {
+      if (!started) return { name: job.name, failures: [] }
       const notes = ghJson([`repos/${CODE_REPO}/check-runs/${job.id}/annotations`, '-f', 'per_page=100'], env)
-      failures = [
+      const failures = [
         ...new Set(
           notes
             .filter((a) => a.annotation_level === 'failure' && a.path !== '.github')
             .map((a) => `${a.path}:${a.start_line} ${String(a.message).split('\n')[0].slice(0, 200)}`),
         ),
       ]
-    }
-    return { id: run.id, sha: String(run.head_sha).slice(0, 7), date: String(run.created_at).slice(0, 10), url: run.html_url, started, failures }
+      return { name: job.name, failures }
+    })
+    return { id: run.id, sha: String(run.head_sha).slice(0, 7), date: String(run.created_at).slice(0, 10), url: run.html_url, started, jobs: byJob }
   } catch {
     return undefined
   }
 }
 
+/** `a`, `a and b`, `a, b and c`. */
+const inWords = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`)
+
 function redRunText(red, notes) {
-  const head = `Red run: the unit tests on main failed, run ${red.id} on ${red.sha} (${red.date}), ${red.url}`
+  const names = red.jobs.map((j) => j.name).filter(Boolean)
+  const what = names.length === 0 ? 'the nightly run on main failed' : `the nightly run on main failed in ${inWords(names)}`
+  const head = `Red run: ${what}, run ${red.id} on ${red.sha} (${red.date}), ${red.url}`
   const taken = notes.find((n) => `${n.title}\n${n.body ?? ''}`.includes(String(red.id)))
   const owner =
     taken === undefined
       ? 'No session has taken it: take it before other work (docs/testing.md, A red run).'
       : `Note #${taken.number} names it: read it before other work (docs/testing.md, A red run).`
   if (!red.started) {
-    return `${head}\nThe job never started (a billing or spending-limit stop on the account). Post one for:any note naming it for the user, unless one is open.\n${owner}`
+    return `${head}\nNo job started (a billing or spending-limit stop on the account). Post one for:any note naming it for the user, unless one is open.\n${owner}`
   }
-  const shown = red.failures.slice(0, MAX_FAILURES).map((f) => `- ${f}`)
-  const more = red.failures.length > MAX_FAILURES ? [`- and ${red.failures.length - MAX_FAILURES} more (the run's annotations)`] : []
-  const list = red.failures.length > 0 ? [...shown, ...more].join('\n') : 'No failing test is annotated: read the run.'
-  return `${head}\n${list}\n${owner}`
+  const list = red.jobs.map((job) => {
+    const shown = job.failures.slice(0, MAX_FAILURES).map((f) => `- ${f}`)
+    const more = job.failures.length > MAX_FAILURES ? [`- and ${job.failures.length - MAX_FAILURES} more (the run's annotations)`] : []
+    const lines = job.failures.length > 0 ? [...shown, ...more] : ['No failure is annotated: read the run.']
+    return red.jobs.length > 1 ? [`${job.name}:`, ...lines].join('\n') : lines.join('\n')
+  })
+  if (list.length === 0) list.push('No job is marked failed: read the run.')
+  return `${[head, ...list].join('\n')}\n${owner}`
 }
 
 function age(iso) {
