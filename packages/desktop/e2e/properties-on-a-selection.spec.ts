@@ -250,3 +250,61 @@ test('Repeat gives the property to a row that never had it', async () => {
     await ws.close()
   }
 })
+
+const menuItem = (page: Page, label: string) => page.locator('.block-context-menu-item', { hasText: label })
+
+test('the menu on a selected row sets the property on every selected row', async () => {
+  const ws = await launchWith(TREE)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Notebook')
+    await property(page, 'Season')
+    await select(page, 'Lentil soup', 'Oat crumble')
+    await rowWithText(page, 'Plum tart').click({ button: 'right' })
+    await menuItem(page, 'Set property on 5 nodes…').click()
+    await expect(search(page)).toBeFocused()
+    await choose(page, 'Season')
+    await give(page, 'Season', 'Autumn')
+    await expect(toast(page)).toContainText('Set Season on 5 nodes')
+    await expect.poll(values(ws, 'Season')).toEqual(Array(5).fill('Autumn'))
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(values(ws, 'Season')).toEqual([])
+  } finally {
+    await ws.close()
+  }
+})
+
+test('the menu on a row outside the selection says Add property…', async () => {
+  const ws = await launchWith(TREE)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Notebook')
+    await select(page, 'Lentil soup', 'Flatbread')
+    await rowWithText(page, 'Miso broth').click({ button: 'right' })
+    await expect(menuItem(page, 'Add property…')).toBeVisible()
+    await expect(menuItem(page, 'Set property')).toHaveCount(0)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('the menu’s Set property works on a parent selected with its child', async () => {
+  const ws = await launchWith(STEPS)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Notebook')
+    await property(page, 'Season')
+    await text(page, 'Lentil soup').click()
+    await page.keyboard.press('ControlOrMeta+ArrowDown')
+    await expect(text(page, 'Simmer')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await select(page, 'Lentil soup', 'Rinse the lentils')
+    await rowWithText(page, 'Rinse the lentils').click({ button: 'right' })
+    await menuItem(page, 'Set property on 2 nodes…').click()
+    await choose(page, 'Season')
+    await give(page, 'Season', 'Winter')
+    await expect.poll(values(ws, 'Season')).toEqual(['Winter', 'Winter'])
+  } finally {
+    await ws.close()
+  }
+})

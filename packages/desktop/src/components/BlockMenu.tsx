@@ -8,6 +8,8 @@ import { NodeIconPicker } from './NodeIconPicker.js'
 import { ViewPanel } from './ViewPanel.js'
 import { MoveToPicker } from './picker/MoveToPicker.js'
 import { AddFieldPicker } from './picker/AddFieldPicker.js'
+import { SetFieldPicker } from './picker/SetFieldPicker.js'
+import { useSetPropertyEntry } from '../hooks/useSetPropertyEntry.js'
 import { useAddFieldTo } from '../hooks/useAddedFields.js'
 import type { PromptRendering } from '../hooks/useRequiredFieldPrompt.js'
 import { CalendarDatePicker } from './CalendarDatePicker.js'
@@ -73,6 +75,8 @@ interface BlockMenuProps {
   onDelete: () => void
   deleteAs?: DeleteEntry | undefined
   batch?: MenuBatch | null | undefined
+  /** The nodes of the highlighted rows the menu was opened on, two or more: Set property takes them (#2143). */
+  propertyTargets?: readonly string[] | null | undefined
   /** Put under a new row (backlog #143): this row, or the selection's when `batch` says so. */
   onWrap?: (() => void) | undefined
   /** Unwrap (backlog #150): the row's own rows into its place, the row deleted. */
@@ -138,6 +142,7 @@ export function BlockMenu({
   onDelete,
   deleteAs,
   batch,
+  propertyTargets,
   onDuplicate,
   onWrap,
   onUnwrap,
@@ -218,6 +223,10 @@ export function BlockMenu({
   const inSidePane = useInSidePane()
   const features = useFeatures()
 
+  // On a row of a selection, the property entry sets the highlighted rows' (#2143), while the menu is open:
+  // the palette, read with it closed, keeps the caret's row's.
+  const setProperty = useSetPropertyEntry(at === null ? null : (propertyTargets ?? null), pickerAnchor)
+
   // What the menu offers: drawn by the menu, and read by the palette and `/`
   // while this rendering's text holds the caret (K1).
   const takesFields =
@@ -225,8 +234,9 @@ export function BlockMenu({
   const entryProps = {
     onAddTag,
     addTagMultiCount,
-    // One node's fields: not offered on a multi-selection.
-    onAddField: batch || !takesFields ? undefined : () => { setAddFieldAnchor(pickerAnchor()) },
+    // One node's fields, or one value for a selection's.
+    onAddField: setProperty.run ?? (batch || !takesFields ? undefined : () => { setAddFieldAnchor(pickerAnchor()) }),
+    addFieldMultiCount: setProperty.count,
     // A note belongs to one block: not offered on a multi-selection.
     onEditNote: batch ? undefined : onEditNote,
     onAttachFile: batch ? undefined : onAttachFile,
@@ -328,6 +338,9 @@ export function BlockMenu({
           onClose={() => { setAddFieldAnchor(null) }}
           onAdd={(propertyId) => { void addFieldTo(blockId, propertyId, fieldRendering) }}
         />
+      )}
+      {setProperty.picking && (
+        <SetFieldPicker anchorEl={setProperty.picking.anchor} blockIds={setProperty.picking.blockIds} onClose={setProperty.close} />
       )}
       {moveToAnchor && movablePlacement && (
         <MoveToPicker

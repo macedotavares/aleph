@@ -163,6 +163,24 @@ describe('the keys the row menu shows', () => {
   })
 })
 
+describe('the property entry', () => {
+  const entries = (addFieldMultiCount?: number) => blockMenuEntries({ ...every, onAddField: run, addFieldMultiCount })
+  const entry = (addFieldMultiCount?: number) => entries(addFieldMultiCount).flatMap((e) => (e !== 'divider' && e.id === 'add-field' ? [e] : []))[0]
+  const ids = (addFieldMultiCount?: number) => entries(addFieldMultiCount).map((e) => (e === 'divider' ? e : e.id))
+
+  it('names the entry for a selection, and for one row', () => {
+    expect(entry(5)?.label).toBe('Set property on 5 nodes…')
+    expect(entry(1200)?.label).toBe('Set property on 1,200 nodes…')
+    expect(entry(1)?.label).toBe('Add property…')
+    expect(entry()?.label).toBe('Add property…')
+  })
+
+  it('keeps its place and its icon', () => {
+    expect(ids(5)).toEqual(ids())
+    expect(entry(5)?.icon).toBe('text_field')
+  })
+})
+
 // Every entry has an icon (backlog #2141), so the list is quick to scan, and no two entries that can
 // stand in one menu share one. An entry the menu lists once per property ("Set as …") repeats its own.
 describe('the icons the row menu draws', () => {

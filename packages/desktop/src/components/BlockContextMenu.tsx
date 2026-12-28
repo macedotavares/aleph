@@ -52,6 +52,8 @@ interface BlockContextMenuProps extends Pick<BlockMenuActions, FromTheBlock> {
   // applies the tag to all selected blocks. Caller passes the count;
   // anything > 1 flips the label.
   addTagMultiCount?: number | undefined
+  /** On a selection, how many nodes the property entry sets (#2143); above one it reads "Set property on N nodes…". */
+  addFieldMultiCount?: number | undefined
   // Opens the rendering's note editor (O6). Omitted where the surface shows
   // no notes. `hasNote` picks "Edit note" over "Add note".
   onEditNote?: (() => void) | undefined
@@ -192,7 +194,7 @@ export function blockMenuLayout(p: EntryProps): BlockMenuLayout {
       // What the block holds.
       (add) => {
         add('add-tag', 'tag', many(p.addTagMultiCount) ? `Add tag to ${p.addTagMultiCount} blocks` : 'Add tag', p.onAddTag)
-        add('add-field', 'text_field', 'Add property…', p.onAddField)
+        add('add-field', 'text_field', many(p.addFieldMultiCount) ? `Set property on ${p.addFieldMultiCount.toLocaleString('en')} nodes…` : 'Add property…', p.onAddField)
         add('note', 'note', p.hasNote ? 'Edit note' : 'Add note', p.onEditNote)
         add('checkbox', p.hasCheckbox ? 'square_dismiss' : 'checkbox_checked', p.hasCheckbox ? 'Remove checkbox' : 'Add checkbox', p.onToggleCheckbox)
         add('attach-file', 'attach', 'Attach file…', p.onAttachFile)

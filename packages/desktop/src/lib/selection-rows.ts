@@ -80,6 +80,18 @@ export function selectedNodes(rows: Pick<RowsModel, 'known'>, keys: ReadonlySet<
   return nodesOf(rows.known().filter((r) => keys.has(r.key)))
 }
 
+/**
+ * The nodes the right-click menu's Set property takes on the row `key`: those
+ * of every highlighted row (`selectedNodes`), or null, which leaves the menu's
+ * Add property… on a row outside the selection, on a read-only row and where
+ * the selection holds one node.
+ */
+export function menuPropertyTargets(rows: Pick<RowsModel, 'known'>, selected: ReadonlySet<string>, key: string, readOnly: boolean): string[] | null {
+  if (readOnly || !selected.has(key)) return null
+  const nodes = selectedNodes(rows, selected)
+  return nodes.length > 1 ? nodes : null
+}
+
 /** The rows of the page itself: References and the Properties tables left out. */
 export function pageRows<R extends KnownRow>(rows: readonly R[]): R[] {
   return rows.filter((row) => !row.inReferences && !row.inProperties)
