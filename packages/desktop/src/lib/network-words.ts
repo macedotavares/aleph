@@ -124,3 +124,6 @@ export function sharedBy(node: SharedNodeDetails): string {
     : [ROLE_WORDS[node.role], node.placed ? null : 'not in your outline'].filter((part) => part !== null).join(' · ')
   return `${owner?.name ?? owner?.handle ?? 'Someone'} · ${standing}`
 }
+
+/** Under the title of a node its owner stopped sharing. Its rows stay in the shared document until SN4 brings them back (docs/plans/network-1-people.md, 1d). */
+export const SHARED_WITH_NO_ONE = 'Shared with no one now. It can’t take new rows yet.'

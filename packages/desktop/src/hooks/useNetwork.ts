@@ -14,6 +14,8 @@ import { publishedCalls } from './usePublished.js'
 export interface NetworkPage {
   withMe: SharedNodeDetails[]
   byMe: SharedNodeDetails[]
+  /** This person's nodes that were shared and are now with no one. */
+  stopped: SharedNodeDetails[]
   requests: readonly NetworkRequest[]
   people: readonly NetworkPerson[]
   busy: boolean
@@ -33,6 +35,7 @@ export function useNetwork(): NetworkPage {
   return {
     withMe: nodes.filter((node) => node.owner !== node.you).sort(byTitle),
     byMe: nodes.filter((node) => node.owner === node.you && isShared(node)).sort(byTitle),
+    stopped: nodes.filter((node) => node.owner === node.you && !isShared(node)),
     requests: store.requests(),
     people: store.people(),
     busy,

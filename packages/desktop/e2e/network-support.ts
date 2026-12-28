@@ -46,7 +46,9 @@ export interface Person {
   handle: string
   app: ElectronApplication
   page: Page
+  /** The workspace, and the folder it and the app's data are in. */
   dir: string
+  root: string
   /** What the app printed. */
   lines: string[]
 }
@@ -58,9 +60,12 @@ const PEOPLE: Array<{ name: string; handle: string; org: string; fresh?: boolean
   { name: 'Carla Reis', handle: 'carla', org: CARLA, fresh: true },
 ]
 
-async function open(person: (typeof PEOPLE)[number], instance: ScratchInstance, hidden: boolean): Promise<Person> {
-  const dir = mkdtempSync(join(tmpdir(), `aleph-${person.handle}-`))
-  const data = join(dir, 'userdata')
+async function open(person: (typeof PEOPLE)[number], instance: ScratchInstance, hidden: boolean, scale: number): Promise<Person> {
+  // The workspace is named after its person, as the sidebar shows it, and the app's own data stands beside it.
+  const root = mkdtempSync(join(tmpdir(), `aleph-${person.handle}-`))
+  const dir = join(root, person.name.split(' ')[0] ?? person.handle)
+  const data = join(root, 'userdata')
+  mkdirSync(dir)
   mkdirSync(data, { recursive: true })
   writeWorkspaceText(dir, person.org)
   writeFileSync(join(data, 'config.json'), JSON.stringify({ workspaceDir: dir }), 'utf8')
@@ -77,7 +82,12 @@ async function open(person: (typeof PEOPLE)[number], instance: ScratchInstance, 
   delete env['ELECTRON_RUN_AS_NODE']
   const app = await electron.launch({
     executablePath: String(createRequire(import.meta.url)('electron')),
-    args: [DESKTOP, `--user-data-dir=${data}`, ...(process.platform === 'linux' ? ['--no-sandbox'] : ['--use-mock-keychain'])],
+    args: [
+      DESKTOP,
+      `--user-data-dir=${data}`,
+      ...(scale === 1 ? [] : [`--force-device-scale-factor=${String(scale)}`]),
+      ...(process.platform === 'linux' ? ['--no-sandbox'] : ['--use-mock-keychain']),
+    ],
     env,
   })
   const lines: string[] = []
@@ -88,7 +98,7 @@ async function open(person: (typeof PEOPLE)[number], instance: ScratchInstance, 
   })
   page.on('pageerror', (error) => lines.push(`window: ${error.message}`))
   await page.waitForSelector('.sidebar-item-label', { timeout: 30_000 })
-  if (person.fresh === true) return { name: person.name, handle: person.handle, app, page, dir, lines }
+  if (person.fresh === true) return { name: person.name, handle: person.handle, app, page, dir, root, lines }
   const made = await page.evaluate(
     async ({ passphrase, name, handle, domain }) => {
       const { aleph } = window
@@ -106,7 +116,7 @@ async function open(person: (typeof PEOPLE)[number], instance: ScratchInstance, 
     { passphrase: PASSPHRASE, name: person.name, handle: person.handle, domain: instance.domain },
   )
   if (made !== null) throw new Error(`${person.name} could not be set up (${made}):\n${lines.join('\n')}`)
-  return { name: person.name, handle: person.handle, app, page, dir, lines }
+  return { name: person.name, handle: person.handle, app, page, dir, root, lines }
 }
 
 export interface Network {
@@ -115,8 +125,8 @@ export interface Network {
   stop: () => Promise<void>
 }
 
-/** The instance and the first `count` people, side by side when they show. */
-export async function openNetwork({ hidden, count = 2 }: { hidden: boolean; count?: number }): Promise<Network> {
+/** The instance and the first `count` people, side by side when they show; `scale` draws them larger, for a film. */
+export async function openNetwork({ hidden, count = 2, scale = 1 }: { hidden: boolean; count?: number; scale?: number }): Promise<Network> {
   const instance = await startScratchInstance({ registration: 'open', relay: true })
   const people: Person[] = []
   const stop = async (): Promise<void> => {
@@ -128,12 +138,12 @@ export async function openNetwork({ hidden, count = 2 }: { hidden: boolean; coun
       } catch {
         // why: it quit already.
       }
-      rmSync(person.dir, { recursive: true, force: true })
+      rmSync(person.root, { recursive: true, force: true })
     }
     await instance.stop()
   }
   try {
-    people.push(...(await Promise.all(PEOPLE.slice(0, count).map((person) => open(person, instance, hidden)))))
+    people.push(...(await Promise.all(PEOPLE.slice(0, count).map((person) => open(person, instance, hidden, scale)))))
   } catch (error) {
     await stop()
     throw error

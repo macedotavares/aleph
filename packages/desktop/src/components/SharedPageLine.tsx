@@ -4,7 +4,7 @@
 
 import { useNetwork } from '../hooks/useNetwork.js'
 import { useSharedNodeIds } from '../hooks/useSharedNode.js'
-import { audienceLine, sharedBy } from '../lib/network-words.js'
+import { SHARED_WITH_NO_ONE, audienceLine, sharedBy } from '../lib/network-words.js'
 import '../styles/network.css'
 import { SharedNodeActions } from './SharedNodeActions.js'
 
@@ -13,12 +13,13 @@ export function SharedPageLine({ blockId }: { blockId: string }) {
 }
 
 function Line({ blockId }: { blockId: string }) {
-  const { withMe, byMe, act } = useNetwork()
-  const node = [...withMe, ...byMe].find((held) => held.node === blockId)
+  const { withMe, byMe, stopped, act } = useNetwork()
+  const node = [...withMe, ...byMe, ...stopped].find((held) => held.node === blockId)
   if (node === undefined) return null
+  const about = node.owner !== node.you ? sharedBy(node) : stopped.includes(node) ? SHARED_WITH_NO_ONE : `Shared: ${audienceLine(node)}`
   return (
     <div className="shared-page-line">
-      <span className="network-about">{node.owner === node.you ? `Shared: ${audienceLine(node)}` : sharedBy(node)}</span>
+      <span className="network-about">{about}</span>
       <SharedNodeActions node={node} act={act} />
     </div>
   )
